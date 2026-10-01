@@ -3,6 +3,7 @@ import { adminDb } from '@/lib/firebaseAdmin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { evaluateEquipmentPmStatus, calculateNextPmSchedule } from '@/lib/production/preventiveMaintenanceEngine';
 import { verifyTokenWithMfa } from '@/lib/api-auth';
+import { checkCompanyModules } from '@/lib/subscription/apiModuleGate';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,9 @@ export async function GET(req: NextRequest) {
     const { uid, decoded, userData } = authResult;
     const company_code = userData?.company_code;
     if (!company_code) return NextResponse.json({ error: 'No company' }, { status: 400 });
+
+    const isSubscribed = await checkCompanyModules(company_code, ['production'], userData?.role);
+    if (!isSubscribed) return NextResponse.json({ error: 'MODULE_NOT_SUBSCRIBED' }, { status: 403 });
 
     const snap = await adminDb.collection('Companies').doc(company_code).collection('Equipments').get();
     const nowStr = new Date().toISOString().slice(0, 10);
@@ -46,6 +50,9 @@ export async function POST(req: NextRequest) {
     const { uid, decoded, userData } = authResult;
     const company_code = userData?.company_code;
     if (!company_code) return NextResponse.json({ error: 'No company' }, { status: 400 });
+
+    const isSubscribed = await checkCompanyModules(company_code, ['production'], userData?.role);
+    if (!isSubscribed) return NextResponse.json({ error: 'MODULE_NOT_SUBSCRIBED' }, { status: 403 });
 
     const body = await req.json();
     const { equipment_id, performed_date, technician_name, cost, downtime_minutes, description, interval_value = 90, interval_type = 'DAYS' } = body;

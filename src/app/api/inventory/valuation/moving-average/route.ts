@@ -4,6 +4,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { calculateInboundMovingAverage, calculateOutboundValuation } from '@/lib/inventory/movingAverageValuationEngine';
 import { verifyTokenWithMfa } from '@/lib/api-auth';
 import { listCompanyItems } from '@/lib/inventory/companyItems';
+import { checkCompanyModules } from '@/lib/subscription/apiModuleGate';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,11 @@ export async function POST(req: NextRequest) {
     if (!userData) return NextResponse.json({ error: 'User not found' }, { status: 404 });
     const company_code = userData.company_code;
     if (!company_code) return NextResponse.json({ error: 'No company associated' }, { status: 400 });
+
+    const isSubscribed = await checkCompanyModules(company_code, ['core'], userData.role);
+    if (!isSubscribed) {
+      return NextResponse.json({ error: 'MODULE_NOT_SUBSCRIBED' }, { status: 403 });
+    }
 
     const body = await req.json();
     const { action, payload } = body; // action: 'INBOUND' | 'OUTBOUND' | 'GET_VALUATION'

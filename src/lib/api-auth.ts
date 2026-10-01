@@ -4,6 +4,7 @@ import { adminApp, getAdminDb } from './firebase-admin';
 import { verifyFirebaseIdToken } from './verify-firebase-token';
 import { evaluateAccess, AuthGateOptions } from './authGate';
 import { accessGate } from './mfaPolicy';
+import { modulesForApiPath, checkCompanyModules } from '@/lib/subscription/apiModuleGate';
 
 export { type AuthGateOptions } from './authGate';
 
@@ -144,8 +145,7 @@ export async function verifyTokenWithMfa(
     const userDoc = userDocResult.doc;
     const userData = userDoc.exists ? ((userDoc.data() || {}) as AppUserData) : undefined;
     const pathname = ('nextUrl' in request && request.nextUrl?.pathname)
-      ? request.nextUrl.pathname
-      : (request.url ? new URL(request.url, 'http://localhost').pathname : '');
+      ? request.nextUrl.pathname : (request.url ? new URL(request.url, 'http://localhost').pathname : '');
 
     const gate = accessGate(decoded, userData, pathname);
     if (gate) return { error: gate.error, status: gate.status };
@@ -157,10 +157,7 @@ export async function verifyTokenWithMfa(
   }
 }
 
-export async function verifyUser(
-  request: NextRequest,
-  opts?: AuthGateOptions
-): Promise<VerifiedAuthResult> {
+export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): Promise<VerifiedAuthResult> {
   try {
     const tokenResult = await verifyTokenWithMfa(request);
     if (tokenResult.status !== 200 || !tokenResult.uid) {
@@ -170,6 +167,12 @@ export async function verifyUser(
 
     const gateResult = evaluateAccess(tokenResult.userData, opts);
     if (!gateResult.ok) return { error: gateResult.code, status: gateResult.status };
+
+    const path = ('nextUrl' in request && request.nextUrl?.pathname) ? request.nextUrl.pathname : (request.url ? new URL(request.url, 'http://localhost').pathname : '');
+    const mods = modulesForApiPath(path);
+    if (Array.isArray(mods) && !(await checkCompanyModules(tokenResult.userData.company_code, mods, tokenResult.userData.role))) {
+      return { error: 'MODULE_NOT_SUBSCRIBED', status: 403 };
+    }
     return { uid: tokenResult.uid, userData: tokenResult.userData, status: 200 };
   } catch (error: unknown) {
     console.error('User verification error:', error);
@@ -177,9 +180,7 @@ export async function verifyUser(
   }
 }
 
-export async function verifyIdentity(
-  request: NextRequest
-): Promise<VerifiedIdentityResult> {
+export async function verifyIdentity(request: NextRequest): Promise<VerifiedIdentityResult> {
   try {
     const tokenResult = await verifyTokenWithMfa(request);
     if (tokenResult.status !== 200 || !tokenResult.uid) {

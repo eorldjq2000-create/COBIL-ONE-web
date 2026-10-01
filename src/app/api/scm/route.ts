@@ -5,6 +5,7 @@ import { verifyUser } from "@/lib/api-auth";
 import { handleScmAction } from "@/services/scm/scm.service";
 import { checkWritePermission } from "@/utils/permissions";
 import type { UserPermissions } from "@/contexts/AuthContext";
+import { SCM_ACTION_MODULES, checkCompanyModules } from "@/lib/subscription/apiModuleGate";
 
 function normalizeAction(action: string): string {
   const actionMap: Record<string, string> = {
@@ -40,6 +41,15 @@ export async function POST(request: NextRequest) {
     }
 
     const action = normalizeAction(rawAction);
+
+    const actionModules = SCM_ACTION_MODULES[action];
+    if (!actionModules) {
+      return NextResponse.json({ error: "Unsupported SCM action" }, { status: 400 });
+    }
+    const isSubscribed = await checkCompanyModules(company_code, actionModules, userData.role);
+    if (!isSubscribed) {
+      return NextResponse.json({ error: "MODULE_NOT_SUBSCRIBED" }, { status: 403 });
+    }
 
     // Backend Double RBAC Guard: 창고(기본 모듈) 작업은 입구 차단 예외
     const userRole = userData.role || "staff";

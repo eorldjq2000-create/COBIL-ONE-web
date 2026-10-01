@@ -121,4 +121,43 @@ describe('menuAccess feature mapping', () => {
     expect(res.lock).toBe('billing');
     expect(res.lockLabel).toBe('스마트 SCM & 물류');
   });
+
+  it('4. opens purchase items when scm is disabled, sales is enabled, user has canViewSales and lacks canViewLogistics', () => {
+    const modulesByKey: Record<string, ErpModuleDef> = {
+      scm: {
+        key: 'scm',
+        label: '스마트 SCM & 물류',
+        enabled: false,
+        permissionKey: 'canViewLogistics',
+      } as ErpModuleDef,
+      sales: {
+        key: 'sales',
+        label: '영업 & 구매 사이클',
+        enabled: true,
+        permissionKey: 'canViewSales',
+      } as ErpModuleDef,
+    };
+
+    const appUser = {
+      role: 'staff',
+      custom_permissions: {
+        canViewSales: true,
+        canViewLogistics: false,
+      },
+    };
+
+    const hasPermission = (user: any, permKey: any) => Boolean(user?.custom_permissions?.[permKey]);
+
+    for (const item of purchaseItems) {
+      const res = resolveItemAccess(item, {
+        modulesByKey,
+        globalMenus: {},
+        appUser,
+        hasPermission,
+      });
+
+      expect(res.hidden).toBe(false);
+      expect(res.lock).toBeNull();
+    }
+  });
 });

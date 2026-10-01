@@ -60,6 +60,17 @@ export function resolveItemAccess(
 
   // 4. Permission lock check
   const permissionSources = billingSources.filter(source => {
+    if (modulesByKey[source.module]?.enabled !== true) {
+      const feat = MENU_ITEM_FEATURE[`${source.module}.${source.itemKey}`]
+      if (feat) {
+        const enabledFeatureMods = modulesForFeature(feat)
+          .map(m => modulesByKey[m])
+          .filter(m => m?.enabled === true)
+        if (enabledFeatureMods.length > 0) {
+          return enabledFeatureMods.some(m => !m.permissionKey || hasPermission(appUser, m.permissionKey))
+        }
+      }
+    }
     const mod = modulesByKey[source.module]
     if (!mod?.permissionKey) return true
     return hasPermission(appUser, mod.permissionKey)
