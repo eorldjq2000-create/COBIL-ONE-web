@@ -30,6 +30,7 @@ export const ACCOUNT_CHART: ChartAccount[] = [
   { id: '252', code: '252', name: '지급어음', category: '부채' },
   { id: '253', code: '253', name: '미지급금', category: '부채' },
   { id: '254', code: '254', name: '예수금', category: '부채' },
+  { id: '255', code: '255', name: '부가세예수금', category: '부채' },
   { id: '260', code: '260', name: '단기차입금', category: '부채' },
   { id: '295', code: '295', name: '퇴직급여충당부채', category: '부채' },
 

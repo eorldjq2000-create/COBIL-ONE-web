@@ -6,6 +6,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { checkWritePermission } from '@/utils/permissions';
 import { RankWeight, type RankType } from '@/constants/rankWeight';
 import { isHqBranch, sameBranch } from '@/lib/branch/isHqBranch';
+import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
+import { buildSaleLedger, buildSalesJournal } from '@/services/sales/clientLedger';
 
 const err = (msg: string, status: number) => Object.assign(new Error(msg), { status });
 
@@ -42,23 +44,20 @@ export async function POST(req: NextRequest) {
     const whSnap = await whRef.get();
     if (!whSnap.exists || whSnap.data()?.is_deleted === true) return NextResponse.json({ error: '지정된 출고 창고가 존재하지 않거나 삭제된 창고입니다.' }, { status: 400 });
     if (!salesOrderId || typeof salesOrderId !== 'string' || !salesOrderId.trim()) return NextResponse.json({ error: '수주 건 ID(salesOrderId)가 필요합니다.' }, { status: 400 });
+    let financeOn = false;
+    try { financeOn = Boolean((await (await import('@/lib/moduleEntitlement')).checkModuleEntitlement(userCompanyCode, 'finance', userRole))?.allowed); } catch {}
+    const postingMode = financeOn ? await getPostingMode(db, userCompanyCode) : null;
 
     if (lines !== undefined && lines !== null) {
       if (!Array.isArray(lines) || lines.length === 0) return NextResponse.json({ error: '출하할 품목이 선택되지 않았습니다.' }, { status: 400 });
       const lineKeys = lines.map((l: any) => String(l?.item_key ?? '').trim());
       if (lineKeys.some((k: string) => !k) || new Set(lineKeys).size !== lineKeys.length) return NextResponse.json({ error: '같은 품목이 중복으로 요청되었습니다.' }, { status: 400 });
-      for (const line of lines) {
-        const q = Number(line?.qty);
-        if (!Number.isInteger(q) || q < 1) return NextResponse.json({ error: '출하 수량은 1 이상의 정수여야 합니다.' }, { status: 400 });
-      }
+      for (const line of lines) if (!Number.isInteger(Number(line?.qty)) || Number(line?.qty) < 1) return NextResponse.json({ error: '출하 수량은 1 이상의 정수여야 합니다.' }, { status: 400 });
     }
-
     if (Array.isArray(items) && items.length > 0) {
       const itemKeys = items.map((it: any) => it.item_id || it.docId || it.item_name);
       if (new Set(itemKeys).size !== itemKeys.length) return NextResponse.json({ error: '같은 품목이 중복으로 요청되었습니다.' }, { status: 400 });
-      for (const it of items) {
-        if (it.qty !== undefined && (!Number.isInteger(Number(it.qty)) || Number(it.qty) < 1)) return NextResponse.json({ error: '출하 수량은 1 이상의 정수여야 합니다.' }, { status: 400 });
-      }
+      for (const it of items) if (it.qty !== undefined && (!Number.isInteger(Number(it.qty)) || Number(it.qty) < 1)) return NextResponse.json({ error: '출하 수량은 1 이상의 정수여야 합니다.' }, { status: 400 });
     }
 
     const shipmentRef = db.collection('Companies').doc(userCompanyCode).collection('Shipments').doc();
@@ -68,7 +67,6 @@ export async function POST(req: NextRequest) {
     await db.runTransaction(async (transaction: any) => {
       const salesOrderDoc = await transaction.get(salesOrderRef);
       if (!salesOrderDoc.exists) throw err('해당 수주 건을 찾을 수 없습니다.', 404);
-
       const salesData = salesOrderDoc.data()!;
       if (['CANCELED', 'CANCELLED', 'REJECTED'].includes(salesData.status)) throw err('취소되었거나 거부된 수주 건은 출하할 수 없습니다.', 409);
       if (salesData.status === 'SHIPPED') throw err('이미 전량 출하 완료된 수주 건입니다.', 400);
@@ -117,11 +115,14 @@ export async function POST(req: NextRequest) {
       }
 
       if (requestedItems.length === 0) throw err('출하 가능한 잔여 품목이 없습니다.', 400);
-      let calculatedShipmentAmount = 0;
+      let calculatedShipmentAmount = 0, calculatedSupplyAmount = 0, calculatedVatAmount = 0;
       const updatedOrderItems = currentOrderItems.map((oi: any, idx: number) => {
         const total = Number(oi.quantity ?? oi.qty) || 0, prev = Number(oi.shipped_qty) || 0;
         const req = requestedItems.find((r: any) => r.matchedIdx === idx), shipQty = req ? req.qty : 0, newShipped = prev + shipQty;
-        if (shipQty > 0) calculatedShipmentAmount += shipQty * (Number(oi.price ?? oi.unit_price) || 0);
+        if (shipQty > 0) {
+          const lSupply = shipQty * (Number(oi.price ?? oi.unit_price) || 0);
+          calculatedShipmentAmount += lSupply; calculatedSupplyAmount += lSupply; calculatedVatAmount += Math.floor(lSupply * 0.1);
+        }
         const updated: any = { ...oi, shipped_qty: newShipped, remaining_qty: total - newShipped };
         if (oi.quantity !== undefined) updated.quantity = oi.quantity;
         if (oi.qty !== undefined) updated.qty = oi.qty;
@@ -148,7 +149,6 @@ export async function POST(req: NextRequest) {
         whUpdates.push({ ref: whDocSnap.ref, currentQty: currentWhQty, shipQty, itemId: whDocSnap.id, itemName: it.item_name || whDocSnap.data()?.item_name || it.item_id });
       }
 
-      // 2. WRITE PHASE
       for (const upd of whUpdates) {
         const newQty = upd.currentQty - upd.shipQty;
         transaction.update(upd.ref, { quantity: newQty, updated_at: FieldValue.serverTimestamp() });
@@ -168,9 +168,19 @@ export async function POST(req: NextRequest) {
         shipment_no: shipmentNo, sales_order_id: salesOrderId, sales_order_no: salesData.order_number || '', client_name: clientName || salesData.client || '기타',
         branch_id: branchId || salesData.branch_id || userBranch, warehouse_id: warehouseId, carrier_name: carrierName || '', tracking_number: trackingNumber || '',
         items: requestedItems.map((it: any) => ({ item_id: it.item_id, item_name: it.item_name, spec: it.spec || '', qty: Number(it.qty) || 0, unit_price: Number(it.unit_price) || 0, total_price: (Number(it.qty) || 0) * (Number(it.unit_price) || 0) })),
-        total_amount: calculatedShipmentAmount, status: isFullyShipped ? 'SHIPPED' : 'PARTIAL_SHIPPED', memo: memo || '',
-        shipped_at: new Date(), created_at: new Date(), created_by: uid,
+        total_amount: calculatedShipmentAmount, status: isFullyShipped ? 'SHIPPED' : 'PARTIAL_SHIPPED', memo: memo || '', client_id: salesData.client_id ?? null,
+        supply_amount: calculatedSupplyAmount, vat: calculatedVatAmount, shipped_at: new Date(), created_at: new Date(), created_by: uid,
       });
+
+      const sl = buildSaleLedger({
+        shipmentId: shipmentRef.id, salesOrderId, clientId: salesData.client_id ?? null, clientName: clientName || salesData.client || '기타',
+        supply: calculatedSupplyAmount, vat: calculatedVatAmount, branchId: branchId || salesData.branch_id || userBranch, uid, occurredAt: new Date().toISOString(),
+      });
+      if (sl) transaction.set(db.collection('Companies').doc(userCompanyCode).collection('clientReceivables').doc(sl.id), sl.data);
+      if (financeOn) {
+        const sj = buildSalesJournal({ shipmentId: shipmentRef.id, supply: calculatedSupplyAmount, vat: calculatedVatAmount, status: resolveEntryStatus(postingMode, 'AUTO'), uid, clientId: salesData.client_id ?? null });
+        if (sj) transaction.set(db.collection('Companies').doc(userCompanyCode).collection('JournalEntries').doc(), sj);
+      }
 
       transaction.update(salesOrderRef, {
         items: updatedOrderItems.map(({ ref, docId, ...rest }: any) => rest),

@@ -7,43 +7,32 @@ import { toKstDateString } from '@/lib/kst';
 import { checkWritePermission } from "@/utils/permissions";
 import { FieldValue } from "firebase-admin/firestore";
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
+import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
+import { buildCollectionLedger, buildCollectionJournal } from '@/services/sales/clientLedger';
 
 export async function POST(request: NextRequest) {
   try {
     const auth = await verifyUser(request);
-    if (auth.error || !auth.uid || !auth.userData) {
-      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
-    }
-
-    const { uid, userData } = auth;
-    const adminDb = getAdminDb();
-    const company_code = userData.company_code;
+    if (auth.error || !auth.uid || !auth.userData) return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
+    const { uid, userData } = auth, adminDb = getAdminDb(), company_code = userData.company_code;
     if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 400 });
 
-    // canWriteSales 또는 canWriteFinance 권한 검증 (외화·채권은 canWriteFinance 필수)
     const canWriteFinance = await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb);
     const canWriteSales = await checkWritePermission(uid, company_code, 'canWriteSales', adminDb);
-    if (!canWriteFinance && !canWriteSales) {
-      return NextResponse.json({ error: "canWriteSales 또는 canWriteFinance 권한이 필요합니다." }, { status: 403 });
-    }
+    if (!canWriteFinance && !canWriteSales) return NextResponse.json({ error: "canWriteSales 또는 canWriteFinance 권한이 필요합니다." }, { status: 403 });
 
     const body = await request.json().catch(() => ({}));
     const { payload } = body;
-    if (!payload || typeof payload !== 'object') {
-      return NextResponse.json({ error: "Payload is required" }, { status: 400 });
-    }
+    if (!payload || typeof payload !== 'object') return NextResponse.json({ error: "Payload is required" }, { status: 400 });
+    const clientId = typeof payload.client_id === 'string' && payload.client_id.trim() ? payload.client_id.trim() : null;
 
-    // amount 검증: 양의 정수 필수
     if (payload.amount === undefined || typeof payload.amount !== 'number' || !Number.isInteger(payload.amount) || payload.amount <= 0) {
       return NextResponse.json({ error: "amount는 양의 정수여야 합니다." }, { status: 400 });
     }
-
-    // client 검증: 1~100자 문자열
     if (typeof payload.client !== 'string' || payload.client.trim().length === 0 || payload.client.length > 100) {
       return NextResponse.json({ error: "client는 1~100자 문자열이어야 합니다." }, { status: 400 });
     }
 
-    // date 검증: YYYY-MM-DD (없으면 KST 오늘)
     let collectionDate = toKstDateString();
     if (payload.date !== undefined && payload.date !== null && payload.date !== '') {
       if (typeof payload.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(payload.date)) {
@@ -52,59 +41,49 @@ export async function POST(request: NextRequest) {
       collectionDate = payload.date;
     }
 
-    // 외화 필드 검증: foreign_amount, booking_rate, settlement_rate는 셋 다 있을 때만 양수
     const hasFa = payload.foreign_amount !== undefined && payload.foreign_amount !== null && payload.foreign_amount !== '';
     const hasBr = payload.booking_rate !== undefined && payload.booking_rate !== null && payload.booking_rate !== '';
     const hasSr = payload.settlement_rate !== undefined && payload.settlement_rate !== null && payload.settlement_rate !== '';
-
-    if ((hasFa || hasBr || hasSr) && !(hasFa && hasBr && hasSr)) {
-      return NextResponse.json({ error: "외화 필드(foreign_amount, booking_rate, settlement_rate)는 셋 다 함께 제공되어야 합니다." }, { status: 400 });
-    }
+    if ((hasFa || hasBr || hasSr) && !(hasFa && hasBr && hasSr)) return NextResponse.json({ error: "외화 필드(foreign_amount, booking_rate, settlement_rate)는 셋 다 함께 제공되어야 합니다." }, { status: 400 });
 
     const isFx = hasFa && hasBr && hasSr;
     if (isFx) {
-      const fa = typeof payload.foreign_amount === 'number' ? payload.foreign_amount : Number(payload.foreign_amount);
-      const br = typeof payload.booking_rate === 'number' ? payload.booking_rate : Number(payload.booking_rate);
-      const sr = typeof payload.settlement_rate === 'number' ? payload.settlement_rate : Number(payload.settlement_rate);
-      if (!Number.isFinite(fa) || fa <= 0 || !Number.isFinite(br) || br <= 0 || !Number.isFinite(sr) || sr <= 0) {
-        return NextResponse.json({ error: "외화 필드는 모두 양수여야 합니다." }, { status: 400 });
-      }
+      const fa = Number(payload.foreign_amount), br = Number(payload.booking_rate), sr = Number(payload.settlement_rate);
+      if (!Number.isFinite(fa) || fa <= 0 || !Number.isFinite(br) || br <= 0 || !Number.isFinite(sr) || sr <= 0) return NextResponse.json({ error: "외화 필드는 모두 양수여야 합니다." }, { status: 400 });
     }
 
     const hasReceivable = Boolean(payload.receivable_id);
-    if ((isFx || hasReceivable) && !canWriteFinance) {
-      return NextResponse.json({ error: "외화 전표 또는 채권 연동 시 canWriteFinance 권한이 필요합니다." }, { status: 403 });
-    }
+    if ((isFx || hasReceivable) && !canWriteFinance) return NextResponse.json({ error: "외화 전표 또는 채권 연동 시 canWriteFinance 권한이 필요합니다." }, { status: 403 });
+
+    const userRole = userData.role || 'user';
+    let financeOn = false;
+    try { financeOn = Boolean((await checkModuleEntitlement(company_code, 'finance', userRole))?.allowed); } catch { financeOn = false; }
+    const postingMode = await getPostingMode(adminDb, company_code);
 
     const companyRef = adminDb.collection("Companies").doc(company_code);
-    // 1. 수금 기록(Collections) 준비
     const collectionRef = companyRef.collection("Collections").doc();
     const collectionData: any = {
-      client: payload.client.trim(),
-      amount: payload.amount,
-      date: collectionDate,
-      method: payload.method,
-      memo: payload.memo,
-      created_by: uid,
-      creator_name: userData.user_name || "관리자",
+      client: payload.client.trim(), client_id: clientId, amount: payload.amount, date: collectionDate,
+      method: payload.method, memo: payload.memo, created_by: uid, creator_name: userData.user_name || "관리자",
       created_at: FieldValue.serverTimestamp(),
     };
     let journalRef: any = null, journalData: any = null;
 
-    // 2. 외환 결제 시 외환차손익 자동 연산 및 양변 전표(JournalEntries) 준비
+    const colLedger = buildCollectionLedger({
+      collectionId: collectionRef.id, clientId, clientName: payload.client.trim(),
+      amount: payload.amount, branchId: userData.branch || payload.branch_id || '', uid, occurredAt: collectionDate,
+    });
+
+    if (!isFx && financeOn) {
+      journalData = buildCollectionJournal({ collectionId: collectionRef.id, amount: payload.amount, status: resolveEntryStatus(postingMode, 'AUTO'), uid, clientId, method: payload.method });
+      if (journalData) collectionData.journal_entry_id = (journalRef = companyRef.collection("JournalEntries").doc()).id;
+    }
+
     if (isFx) {
       const transactionType = payload.transaction_type || 'SALES_RECEIVABLE';
-      const fxResult = calculateFxGainLoss({
-        currency: payload.currency || 'USD', foreignAmount: Number(payload.foreign_amount),
-        bookingRate: Number(payload.booking_rate), settlementRate: Number(payload.settlement_rate),
-        transactionType
-      });
-
+      const fxResult = calculateFxGainLoss({ currency: payload.currency || 'USD', foreignAmount: Number(payload.foreign_amount), bookingRate: Number(payload.booking_rate), settlementRate: Number(payload.settlement_rate), transactionType });
       collectionData.fx_result = fxResult;
-
-      const { bookingAmountKrw, settlementAmountKrw, fxDiffKrw, fxType } = fxResult;
-      const absDiff = Math.abs(fxDiffKrw);
-      const lines: any[] = [];
+      const { bookingAmountKrw, settlementAmountKrw, fxDiffKrw, fxType } = fxResult, absDiff = Math.abs(fxDiffKrw), lines: any[] = [];
       let totalAmount = 0;
 
       if (transactionType === 'SALES_RECEIVABLE') {
@@ -131,61 +110,34 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      const sumDebit = lines.reduce((acc, l) => acc + l.debit, 0);
-      const sumCredit = lines.reduce((acc, l) => acc + l.credit, 0);
-      if (sumDebit !== sumCredit || sumDebit !== totalAmount || totalAmount <= 0) {
-        return NextResponse.json({ error: '전표 차대 불일치 또는 금액 오류입니다.' }, { status: 400 });
-      }
-
-      const postingMode = await getPostingMode(adminDb, company_code);
+      const sumDebit = lines.reduce((acc, l) => acc + l.debit, 0), sumCredit = lines.reduce((acc, l) => acc + l.credit, 0);
+      if (sumDebit !== sumCredit || sumDebit !== totalAmount || totalAmount <= 0) return NextResponse.json({ error: '전표 차대 불일치 또는 금액 오류입니다.' }, { status: 400 });
 
       journalRef = companyRef.collection("JournalEntries").doc();
       journalData = {
-        type: 'MANUAL',
-        date: collectionDate,
-        description: `[외환차손익 자동전표] ${payload.client.trim()} (${fxResult.description})`,
-        total_amount: totalAmount,
-        lines,
-        status: resolveEntryStatus(postingMode, 'AUTO'),
-        source: 'FX_SETTLEMENT',
-        currency: payload.currency || 'USD',
-        foreign_amount: Number(payload.foreign_amount),
-        booking_rate: Number(payload.booking_rate),
-        settlement_rate: Number(payload.settlement_rate),
-        created_at: FieldValue.serverTimestamp(),
-        created_by: uid
+        type: 'MANUAL', date: collectionDate, description: `[외환차손익 자동전표] ${payload.client.trim()} (${fxResult.description})`,
+        total_amount: totalAmount, lines, status: resolveEntryStatus(postingMode, 'AUTO'), source: 'FX_SETTLEMENT',
+        currency: payload.currency || 'USD', foreign_amount: Number(payload.foreign_amount),
+        booking_rate: Number(payload.booking_rate), settlement_rate: Number(payload.settlement_rate),
+        created_at: FieldValue.serverTimestamp(), created_by: uid
       };
-
       collectionData.journal_entry_id = journalRef.id;
     }
 
-    // 3. 단일 runTransaction으로 수금 기록·외환 전표·clientReceivables 갱신 (채권 문서 t.get 먼저)
     await adminDb.runTransaction(async (t) => {
-      let recSnap: any = null;
-      let recRef: any = null;
+      let recSnap: any = null, recRef: any = null;
       if (payload.receivable_id) {
         recRef = companyRef.collection("clientReceivables").doc(payload.receivable_id);
         recSnap = await t.get(recRef);
       }
-
       t.set(collectionRef, collectionData);
-
-      if (journalRef && journalData) {
-        t.set(journalRef, journalData);
-      }
-
+      if (colLedger && !payload.receivable_id) t.set(companyRef.collection("clientReceivables").doc(colLedger.id), colLedger.data);
+      if (journalRef && journalData) t.set(journalRef, journalData);
       if (recRef && recSnap && recSnap.exists) {
         const recData = recSnap.data()!;
         const newCollected = Number(recData.totalCollected || 0) + Number(payload.amount);
         const totalSales = Number(recData.totalSales || recData.amount || 0);
-        const isPaid = newCollected >= totalSales;
-
-        t.set(recRef, {
-          totalCollected: newCollected,
-          receivable: Math.max(0, totalSales - newCollected),
-          status: isPaid ? 'PAID' : 'PARTIAL',
-          last_collected_at: FieldValue.serverTimestamp()
-        }, { merge: true });
+        t.set(recRef, { totalCollected: newCollected, receivable: Math.max(0, totalSales - newCollected), status: newCollected >= totalSales ? 'PAID' : 'PARTIAL', last_collected_at: FieldValue.serverTimestamp() }, { merge: true });
       }
     });
 
