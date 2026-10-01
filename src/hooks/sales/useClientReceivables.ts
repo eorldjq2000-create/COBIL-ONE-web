@@ -1,89 +1,86 @@
-import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { doc, getDoc } from 'firebase/firestore'
-import { db } from '@/lib/firebase'
-import { DEMO_COLLECTIONS, DEMO_SALES_ORDERS } from '@/lib/demoData'
-import { normalizeSalesOrder } from '@/lib/sales/salesAggregation'
+import { useQuery } from '@tanstack/react-query';
+import { useApiClient } from '@/lib/apiClient';
 
-interface UseClientReceivablesOptions {
-  clients: any[]
-  collections: any[]
-  company_code: string | undefined
-  isDemoMode: boolean
-  salesOrders: any[]
+export interface ClientReceivableItem {
+  client_id: string | null;
+  name: string;
+  totalSales: number;
+  totalCollected: number;
+  receivable: number;
+  lastActivityAt?: string | null;
+}
+
+export type ClientReceivablesResult = Array<ClientReceivableItem> & {
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+};
+
+interface RawClientItem {
+  client_id?: string | null;
+  client_name?: string | null;
+  name?: string | null;
+  totalSales?: number | null;
+  totalCollected?: number | null;
+  receivable?: number | null;
+  lastActivityAt?: string | null;
+  [key: string]: unknown;
+}
+
+export function mapClientReceivables(rawClients: unknown): ClientReceivableItem[] {
+  if (!Array.isArray(rawClients)) return [];
+  return rawClients.map(raw => {
+    const item = (typeof raw === 'object' && raw !== null ? raw : {}) as RawClientItem;
+    const totalSales = Number(item.totalSales || 0);
+    const totalCollected = Number(item.totalCollected || 0);
+    const receivable = typeof item.receivable === 'number'
+      ? item.receivable
+      : (totalSales - totalCollected);
+    const resolvedName = item.name || item.client_name || '기타';
+    const clientId = typeof item.client_id === 'string' && item.client_id.trim() ? item.client_id.trim() : null;
+
+    return {
+      client_id: clientId,
+      name: String(resolvedName),
+      totalSales,
+      totalCollected,
+      receivable,
+      lastActivityAt: typeof item.lastActivityAt === 'string' ? item.lastActivityAt : null,
+    };
+  });
+}
+
+export interface UseClientReceivablesOptions {
+  company_code?: string | null;
+  isDemoMode?: boolean;
 }
 
 export function useClientReceivables({
-  clients,
-  collections,
   company_code,
   isDemoMode,
-  salesOrders,
-}: UseClientReceivablesOptions) {
-  const previousMonth = useMemo(() => {
-    const kstDate = new Date(Date.now() + 9 * 60 * 60 * 1000)
-    const year = kstDate.getUTCFullYear()
-    const month = kstDate.getUTCMonth() + 1
-    const previousYear = month === 1 ? year - 1 : year
-    const previousMonthNumber = month === 1 ? 12 : month - 1
-    return `${previousYear}-${String(previousMonthNumber).padStart(2, '0')}`
-  }, [])
+}: UseClientReceivablesOptions): ClientReceivablesResult {
+  const apiFetch = useApiClient();
 
-  const { data: snapshotData } = useQuery({
-    queryKey: ['sales_snapshot', company_code, previousMonth],
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ['sales_receivables', company_code, isDemoMode],
     queryFn: async () => {
-      if (!company_code) return null
-      const snapshot = await getDoc(doc(db, 'Companies', company_code, 'sales_snapshots', previousMonth))
-      return snapshot.exists() ? snapshot.data() : null
+      if (!company_code) return [];
+      const res = await apiFetch('/api/sales/receivables');
+      if (!res.ok) {
+        throw new Error('Failed to fetch sales receivables');
+      }
+      const json = await res.json();
+      return mapClientReceivables(json?.clients);
     },
     enabled: !!company_code,
-    staleTime: 5 * 60 * 1000,
-  })
+    staleTime: 60 * 1000,
+  });
 
-  return useMemo(() => {
-    const receivablesByClient: Record<string, { totalSales: number; totalCollected: number }> = {}
-    if (snapshotData?.cumulative_client_balances) {
-      Object.entries(snapshotData.cumulative_client_balances).forEach(([clientName, data]: [string, any]) => {
-        receivablesByClient[clientName] = {
-          totalSales: data.totalSales,
-          totalCollected: data.totalCollected,
-        }
-      })
-    }
+  const list = data || [];
+  const result = [...list] as ClientReceivablesResult;
+  result.isLoading = isLoading;
+  result.isError = isError;
+  result.error = error;
 
-    clients.forEach(client => {
-      if (!receivablesByClient[client.name]) {
-        receivablesByClient[client.name] = { totalSales: 0, totalCollected: 0 }
-      }
-    })
-
-    const effectiveSalesOrders = isDemoMode ? [...DEMO_SALES_ORDERS, ...salesOrders] : salesOrders
-    const effectiveCollections = isDemoMode ? [...DEMO_COLLECTIONS, ...collections] : collections
-    effectiveSalesOrders.forEach(order => {
-      const normalized = normalizeSalesOrder(order)
-      if (normalized.isEligible) {
-        const clientName = normalized.clientName
-        if (!receivablesByClient[clientName]) {
-          receivablesByClient[clientName] = { totalSales: 0, totalCollected: 0 }
-        }
-        receivablesByClient[clientName].totalSales += normalized.amount
-      }
-    })
-    effectiveCollections.forEach(collectionRecord => {
-      const clientName = collectionRecord.client || '기타'
-      if (!receivablesByClient[clientName]) {
-        receivablesByClient[clientName] = { totalSales: 0, totalCollected: 0 }
-      }
-      receivablesByClient[clientName].totalCollected += collectionRecord.amount || 0
-    })
-
-    return Object.entries(receivablesByClient)
-      .map(([name, amounts]) => ({
-        name,
-        totalSales: amounts.totalSales,
-        totalCollected: amounts.totalCollected,
-        receivable: amounts.totalSales - amounts.totalCollected,
-      }))
-      .sort((left, right) => right.receivable - left.receivable)
-  }, [clients, collections, isDemoMode, salesOrders, snapshotData])
+  return result;
 }

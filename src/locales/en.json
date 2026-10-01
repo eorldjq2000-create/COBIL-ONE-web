@@ -5614,5 +5614,15 @@
   "아직 물류 데이터가 없습니다": "No logistics data yet",
   "첫 발주 등록": "Create your first purchase order",
   "아직 등록된 직원이 없습니다": "No employees yet",
-  "권한이 없어 등록할 수 없습니다. 관리자에게 권한을 요청하세요.": "You don't have permission to register. Ask your administrator for access."
+  "권한이 없어 등록할 수 없습니다. 관리자에게 권한을 요청하세요.": "You don't have permission to register. Ask your administrator for access.",
+  "거래처가 지정되지 않은 옛 기록입니다": "This is a legacy record without an assigned client.",
+  "원장 내역이 없습니다.": "No ledger entries found.",
+  "원장 내역을 불러오지 못했습니다.": "Failed to load ledger records.",
+  "일자": "Date",
+  "구분": "Type",
+  "금액": "Amount",
+  "잔액": "Balance",
+  "매출": "Sale",
+  "수금": "Collection",
+  "로딩 중...": "Loading..."
 }

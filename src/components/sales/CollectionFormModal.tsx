@@ -34,16 +34,28 @@ export default function CollectionFormModal({
         {/* Body */}
         <form id="collection-form" onSubmit={onSubmit} className="p-5 overflow-y-auto flex-1 space-y-4">
           <div className="space-y-1">
-            <label htmlFor="collectionformmodal-select-1" className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('거래처')}<span className="text-red-500">*</span></label>
-            <select id="collectionformmodal-select-1"
-              value={colForm.client}
-              onChange={e => setColForm({ ...colForm, client: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-800 focus:ring-2 focus:ring-blue-500 dark:text-white"
+            <label htmlFor="collectionformmodal-select-1" className="text-xs font-bold text-gray-700 dark:text-gray-300">
+              {t('거래처')}<span className="text-red-500">*</span>
+            </label>
+            <select
+              id="collectionformmodal-select-1"
+              value={colForm.client_id || colForm.client || ''}
+              onChange={e => {
+                const selectedVal = e.target.value;
+                const matched = clients.find(c => (c.id ? c.id === selectedVal : c.name === selectedVal));
+                setColForm({
+                  ...colForm,
+                  client_id: matched?.id || selectedVal,
+                  client: matched?.name || selectedVal,
+                });
+              }}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700
+                rounded-lg text-sm bg-white dark:bg-neutral-800 focus:ring-2 focus:ring-blue-500 dark:text-white"
               required
             >
               <option value="">{t('선택하세요')}</option>
               {clients.map(c => (
-                <option key={c.id || c.name} value={c.name}>{c.name}</option>
+                <option key={c.id || c.name} value={c.id || c.name}>{c.name}</option>
               ))}
             </select>
           </div>

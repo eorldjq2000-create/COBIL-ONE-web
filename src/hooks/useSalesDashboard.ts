@@ -17,7 +17,14 @@ export function useSalesDashboard() {
   const { appUser, currentViewBranchId } = useAuth()
   const apiFetch = useApiClient()
   const { isDemoMode } = useFeatureFlags()
-  const tab = (searchParams.get('tab') as 'dashboard' | 'sales' | 'sales-reg' | 'orders' | 'order-approvals' | 'approved-orders' | 'collections') || 'sales'
+  const tab = (searchParams.get('tab') as
+    | 'dashboard'
+    | 'sales'
+    | 'sales-reg'
+    | 'orders'
+    | 'order-approvals'
+    | 'approved-orders'
+    | 'collections') || 'sales'
   const switchTab = (nextTab: string) => router.push(`/sales?tab=${nextTab}`, { scroll: false })
 
   const hasCustomPermission = hasPermission(appUser, 'canViewSales')
@@ -34,7 +41,14 @@ export function useSalesDashboard() {
 
   const [showForm, setShowForm] = useState(false)
   const [showCollectionForm, setShowCollectionForm] = useState(false)
-  const [colForm, setColForm] = useState({ client: '', amount: '', date: new Date().toISOString().slice(0, 10), memo: '', method: '통장입금' })
+  const [colForm, setColForm] = useState({
+    client: '',
+    client_id: '',
+    amount: '',
+    date: new Date().toISOString().slice(0, 10),
+    memo: '',
+    method: '통장입금',
+  })
   const [isSubmittingCollection, setIsSubmittingCollection] = useState(false)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState<string>('ALL')
@@ -71,11 +85,8 @@ export function useSalesDashboard() {
     setShowForm,
   })
   const clientReceivables = useClientReceivables({
-    clients,
-    collections,
     company_code: appUser?.company_code ?? undefined,
     isDemoMode,
-    salesOrders,
   })
 
   return {

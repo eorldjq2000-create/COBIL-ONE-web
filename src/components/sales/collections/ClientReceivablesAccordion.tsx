@@ -2,9 +2,81 @@
 
 import React, { useState, useEffect } from 'react';
 import { Search, ChevronDown, ChevronUp } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { usePagination } from "@/hooks/usePagination";
 import Pagination from "@/components/common/Pagination";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useApiClient } from "@/lib/apiClient";
+
+interface LedgerEntry {
+  occurred_at: string;
+  type: 'SALE' | 'COLLECTION';
+  amount: number;
+  ref_type: string;
+  ref_id: string;
+  balance: number;
+}
+
+function ClientLedgerDetail({ clientId }: { clientId: string }) {
+  const { t, formatCurrency } = useLanguage();
+  const apiFetch = useApiClient();
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['sales_receivables_entries', clientId],
+    queryFn: async () => {
+      const res = await apiFetch(`/api/sales/receivables?client_id=${encodeURIComponent(clientId)}`);
+      if (!res.ok) throw new Error('Failed to load ledger');
+      const json = await res.json();
+      return (json?.entries || []) as LedgerEntry[];
+    },
+    staleTime: 30 * 1000,
+  });
+
+  if (isLoading) return <div className="py-4 text-center text-xs text-gray-400">{t('로딩 중...')}</div>;
+  if (isError) return <div className="py-4 text-center text-xs text-red-500">{t('원장 내역을 불러오지 못했습니다.')}</div>;
+  const entries: LedgerEntry[] = data || [];
+  if (entries.length === 0) return <div className="py-4 text-center text-xs text-gray-400">{t('원장 내역이 없습니다.')}</div>;
+
+  return (
+    <div className="overflow-x-auto border-t border-gray-100 dark:border-neutral-800 pt-2">
+      <table className="w-full text-left text-[11px]">
+        <thead>
+          <tr className="border-b border-gray-100 dark:border-neutral-800 text-gray-400">
+            <th className="py-1.5 px-2">{t('일자')}</th>
+            <th className="py-1.5 px-2">{t('구분')}</th>
+            <th className="py-1.5 px-2 text-right">{t('금액')}</th>
+            <th className="py-1.5 px-2 text-right">{t('잔액')}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-50 dark:divide-neutral-850">
+          {entries.map((entry, idx) => {
+            const isSale = entry.type === 'SALE';
+            const badgeCls = isSale
+              ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
+              : 'bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400';
+            const amtCls = isSale ? 'text-blue-600' : 'text-green-600';
+            return (
+              <tr key={`${entry.ref_id || idx}-${entry.occurred_at}`} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/40">
+                <td className="py-1.5 px-2 text-gray-600 dark:text-gray-300">{entry.occurred_at}</td>
+                <td className="py-1.5 px-2">
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${badgeCls}`}>
+                    {isSale ? t('매출') : t('수금')}
+                  </span>
+                </td>
+                <td className={`py-1.5 px-2 text-right font-semibold ${amtCls}`}>
+                  {isSale ? formatCurrency(entry.amount) : `-${formatCurrency(Math.abs(entry.amount))}`}
+                </td>
+                <td className="py-1.5 px-2 text-right font-extrabold text-gray-900 dark:text-white">
+                  {formatCurrency(entry.balance)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 interface ClientReceivablesAccordionProps {
   clientReceivables: any[];
@@ -19,14 +91,14 @@ export default function ClientReceivablesAccordion({ clientReceivables }: Client
     c.name.toLowerCase().includes(receiveSearch.toLowerCase())
   );
 
-  const { 
-    paginatedData: paginatedReceivables, 
-    currentPage: currentRecPage, 
-    totalPages: totalRecPages, 
-    totalCount: totalRecCount, 
-    itemsPerPage: recItemsPerPage, 
-    setCurrentPage: setRecPage, 
-    resetPage: resetRecPage 
+  const {
+    paginatedData: paginatedReceivables,
+    currentPage: currentRecPage,
+    totalPages: totalRecPages,
+    totalCount: totalRecCount,
+    itemsPerPage: recItemsPerPage,
+    setCurrentPage: setRecPage,
+    resetPage: resetRecPage,
   } = usePagination(filteredReceivables, 10);
 
   useEffect(() => {
@@ -58,9 +130,10 @@ export default function ClientReceivablesAccordion({ clientReceivables }: Client
             const rate = c.totalSales > 0 ? Math.round((c.totalCollected / c.totalSales) * 100) : 0;
             return (
               <div key={c.name} className="border border-gray-100 dark:border-neutral-800 rounded-xl overflow-hidden text-xs">
-                <div 
+                <div
                   onClick={() => setExpandedClient(isExpanded ? null : c.name)}
-                  className="p-3 bg-gray-50/50 dark:bg-neutral-850 hover:bg-gray-100 dark:hover:bg-neutral-800 transition flex items-center justify-between cursor-pointer"
+                  className="p-3 bg-gray-50/50 dark:bg-neutral-850 hover:bg-gray-100
+                    dark:hover:bg-neutral-800 transition flex items-center justify-between cursor-pointer"
                 >
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-gray-900 dark:text-white">{c.name}</span>
@@ -70,7 +143,6 @@ export default function ClientReceivablesAccordion({ clientReceivables }: Client
                       <span className="px-1.5 py-0.5 rounded text-[10px] bg-green-100 text-green-700 font-bold">{t('완납')}</span>
                     )}
                   </div>
-
                   <div className="flex items-center gap-3">
                     <div className="text-right">
                       <span className="font-extrabold text-red-500">{formatCurrency(c.receivable)}</span>
@@ -81,7 +153,7 @@ export default function ClientReceivablesAccordion({ clientReceivables }: Client
                 </div>
 
                 {isExpanded && (
-                  <div className="p-3 bg-white dark:bg-neutral-900 border-t border-gray-100 dark:border-neutral-800 space-y-2 animate-in fade-in">
+                  <div className="p-3 bg-white dark:bg-neutral-900 border-t border-gray-100 dark:border-neutral-800 space-y-3 animate-in fade-in">
                     <div className="flex justify-between text-[11px] text-gray-500">
                       <span>{t('총 누적 매출:')}<strong>{formatCurrency(c.totalSales)}</strong></span>
                       <span>{t('총 수금 완료:')}<strong className="text-green-600">{formatCurrency(c.totalCollected)}</strong></span>
@@ -89,6 +161,14 @@ export default function ClientReceivablesAccordion({ clientReceivables }: Client
                     <div className="w-full bg-gray-100 dark:bg-neutral-800 h-2 rounded-full overflow-hidden">
                       <div className="bg-indigo-500 h-full rounded-full" style={{ width: `${Math.min(100, rate)}%` }} />
                     </div>
+
+                    {c.client_id ? (
+                      <ClientLedgerDetail clientId={c.client_id} />
+                    ) : (
+                      <div className="py-3 text-center text-xs text-gray-400 border-t border-gray-100 dark:border-neutral-800">
+                        {t('거래처가 지정되지 않은 옛 기록입니다')}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

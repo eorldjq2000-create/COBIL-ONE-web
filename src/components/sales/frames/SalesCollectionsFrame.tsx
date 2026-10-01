@@ -1,33 +1,25 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
-import { CreditCard } from "lucide-react";
+import React from 'react';
 import CollectionsTab from '@/components/sales/CollectionsTab';
-import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 
-const MASTER_RANK_WEIGHT = 100; // 적절한 마스터 권한 점수로 변경 가능 (예: 100)
-
-const getCollectionsQuery = (db: any, user: any, company_code: string) => {
-  const baseRef = collection(db, 'Companies', company_code, 'clientReceivables');
-  
-  // 본사 마스터 권한이 아닐 때만 지점 필터링 쿼리를 동적으로 추가
-  if (user.rankWeight < MASTER_RANK_WEIGHT) {
-    return query(baseRef, where('branch', '==', user.branch), orderBy('dueDate', 'asc'));
-  }
-  
-  // 마스터 권한은 전사 데이터 조회 가능
-  return query(baseRef, orderBy('dueDate', 'asc'));
-};
+interface SalesCollectionsFrameProps {
+  collections: any[];
+  clientReceivables: any[];
+  canWrite: boolean;
+  setShowCollectionForm: (show: boolean) => void;
+  handleDeleteCollection: (id: string) => void;
+}
 
 export default function SalesCollectionsFrame({
-  collections, clientReceivables, canWrite, setShowCollectionForm, handleDeleteCollection
-}: any) {
-    const { t } = useLanguage();
-  const { appUser } = useAuth();
-
+  collections,
+  clientReceivables,
+  canWrite,
+  setShowCollectionForm,
+  handleDeleteCollection,
+}: SalesCollectionsFrameProps) {
+  const { t } = useLanguage();
 
   return (
     <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
@@ -46,7 +38,7 @@ export default function SalesCollectionsFrame({
           handleDeleteCollection={handleDeleteCollection}
         />
       </div>
-      
+
       {/* Spacer for bottom scroll padding (Epic rule) */}
       <div className="h-[200px] shrink-0 w-full" />
     </div>

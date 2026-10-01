@@ -4,7 +4,15 @@ import { toast } from 'sonner';
 interface SalesCollectionActionParams { [key: string]: any; }
 
 export function useSalesCollectionActions(params: SalesCollectionActionParams) {
-  const { apiFetch, appUser, colForm, collections, loadCollections, setColForm, setIsSubmittingCollection, setShowCollectionForm } = params;
+  const {
+    apiFetch,
+    appUser,
+    colForm,
+    loadCollections,
+    setColForm,
+    setIsSubmittingCollection,
+    setShowCollectionForm,
+  } = params;
 
   const handleCreateCollection = async (e: React.FormEvent) => {
       e.preventDefault();
@@ -21,6 +29,7 @@ export function useSalesCollectionActions(params: SalesCollectionActionParams) {
           body: JSON.stringify({
             payload: {
               client: colForm.client,
+              client_id: colForm.client_id || undefined,
               amount: Number(colForm.amount),
               date: colForm.date,
               method: colForm.method,
@@ -34,7 +43,14 @@ export function useSalesCollectionActions(params: SalesCollectionActionParams) {
         }
         toast.success("수금 기록이 성공적으로 등록되었습니다.");
         setShowCollectionForm(false);
-        setColForm({ client: "", amount: "", date: new Date().toISOString().slice(0, 10), memo: "", method: "통장입금" });
+        setColForm({
+          client: "",
+          client_id: "",
+          amount: "",
+          date: new Date().toISOString().slice(0, 10),
+          memo: "",
+          method: "통장입금"
+        });
         // onSnapshot이 자동 처리하므로 await loadCollections() 제거
       } catch (e) {
         console.error(e);
