@@ -1,0 +1,11 @@
+{
+  "allowedFiles": [
+    "src/components/Sidebar.tsx",
+    "src/components/mobile/MobileRightDrawer.tsx",
+    "src/components/dashboard/WeatherParticles.tsx",
+    "src/components/common/SlideOverManualDrawer.tsx",
+    "src/components/finance/budget/BudgetEntriesPanel.tsx",
+    "src/components/dynamic/DynamicModals.tsx",
+    "src/components/common/InteractiveGuideTour.tsx"
+  ]
+}

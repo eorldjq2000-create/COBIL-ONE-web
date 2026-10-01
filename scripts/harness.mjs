@@ -22,6 +22,7 @@ const gates = [
   { name: 'kst-guard', cmd: 'node scripts/harness/kst-guard.mjs' },
   { name: 'error-leak', cmd: 'node scripts/harness/error-leak-guard.mjs' },
   { name: 'view-inline', cmd: 'node scripts/harness/view-inline-guard.mjs' },
+  { name: 'modal-portal', cmd: 'node scripts/harness/modal-portal-guard.mjs' },
 ];
 
 let completedCount = 0;
