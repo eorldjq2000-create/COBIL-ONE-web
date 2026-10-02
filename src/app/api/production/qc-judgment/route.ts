@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
 
@@ -19,7 +18,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { orderId, result, notes, targetWarehouseId, sampleSize = 10, passCount = 10, failCount = 0 } = body;
+    const { orderId, result, notes, sampleSize = 10, passCount = 10, failCount = 0 } = body;
 
     if (!orderId || !result) {
       return NextResponse.json({ error: '필수 파라미터가 누락되었습니다.' }, { status: 400 });
@@ -53,20 +52,13 @@ export async function POST(request: NextRequest) {
         throw new Error('ALREADY_JUDGED: 이미 품질 판정이 완료된 지시입니다.');
       }
 
-      // 실제 수량 파싱 (없는 qty 대신 실제 필드 순차 참조)
-      const actualQty = Number(orderData?.planned_qty ?? orderData?.target_qty ?? orderData?.quantity ?? 0);
-
-      // PASS 판정 시 인벤토리 읽기를 쓰기 작업 전에 반드시 선행
-      const whId = targetWarehouseId || orderData?.warehouse_id;
-      const productName = orderData?.product_name || orderData?.bom_name;
-      let existingItemDoc: FirebaseFirestore.QueryDocumentSnapshot | null = null;
-      let itemsColRef: FirebaseFirestore.CollectionReference | null = null;
-
-      if (result === 'PASS' && whId && productName) {
-        itemsColRef = companyRef.collection('Lists').doc(whId).collection('Items');
-        const invSnap = await transaction.get(itemsColRef);
-        existingItemDoc = invSnap.docs.find(d => d.data().item_name === productName) || null;
+      // 지시서가 COMPLETED 가 아니면 판정 409 ORDER_NOT_COMPLETED (완료 후 판정)
+      if (orderData?.status !== 'COMPLETED') {
+        throw new Error('ORDER_NOT_COMPLETED: 생산 완료(COMPLETED) 상태의 지시서만 품질 판정이 가능합니다.');
       }
+
+      const actualQty = Number(orderData?.planned_qty ?? orderData?.target_qty ?? orderData?.quantity ?? 0);
+      const productName = orderData?.product_name || orderData?.bom_name;
 
       // 2. 모든 쓰기(Write) 작업 실행
       const qcRecordRef = orderRef.collection('QCRecords').doc();
@@ -89,24 +81,7 @@ export async function POST(request: NextRequest) {
         last_qc_by: verifiedUserName,
       });
 
-      if (result === 'PASS' && whId && productName && itemsColRef) {
-        if (existingItemDoc) {
-          transaction.update(existingItemDoc.ref, {
-            quantity: FieldValue.increment(actualQty),
-            updated_at: timestamp,
-          });
-        } else {
-          const newItemRef = itemsColRef.doc();
-          transaction.set(newItemRef, {
-            item_name: productName,
-            sku_code: `SKU-${orderData?.bom_id || orderId}`,
-            quantity: actualQty,
-            unit: orderData?.unit || 'EA',
-            price: 0,
-            created_at: timestamp,
-          });
-        }
-      } else if (result === 'FAIL') {
+      if (result === 'FAIL') {
         const transferRef = companyRef.collection('Transfer_Logs').doc();
         transaction.set(transferRef, {
           from_list_id: orderData?.warehouse_id || '생산라인',
@@ -129,13 +104,16 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true, message: `QC 판정(${result})이 정상 등록되었습니다.` });
-  } catch (err: any) {
-    if (err.message?.startsWith('DUPLICATE_TRANSACTION') || err.message?.startsWith('ALREADY_JUDGED')) {
-      return NextResponse.json({ error: err.message }, { status: 409 });
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Server error';
+    if (errorMsg.startsWith('DUPLICATE_TRANSACTION') ||
+        errorMsg.startsWith('ALREADY_JUDGED') ||
+        errorMsg.startsWith('ORDER_NOT_COMPLETED')) {
+      return NextResponse.json({ error: errorMsg }, { status: 409 });
     }
-    if (err.message?.startsWith('해당 생산지시를 찾을 수 없습니다')) {
-      return NextResponse.json({ error: err.message }, { status: 404 });
+    if (errorMsg.startsWith('해당 생산지시를 찾을 수 없습니다')) {
+      return NextResponse.json({ error: errorMsg }, { status: 404 });
     }
-    return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 });
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 }

@@ -93,7 +93,7 @@ describe('POST /api/production/qc-judgment', () => {
           }
           return {
             exists: true,
-            data: () => ({ status: 'PRODUCING', qc_status: 'PASS', warehouse_id: 'WH-01' }),
+            data: () => ({ status: 'COMPLETED', qc_status: 'PASS', warehouse_id: 'WH-01' }),
           };
         }),
         set: vi.fn(),
@@ -143,7 +143,7 @@ describe('POST /api/production/qc-judgment', () => {
             return {
               exists: true,
               data: () => ({
-                status: 'PRODUCING',
+                status: 'COMPLETED',
                 warehouse_id: 'WH-01',
                 product_name: 'PROD-A',
                 planned_qty: 25

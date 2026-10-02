@@ -1,21 +1,21 @@
 import { Transaction, FieldValue, Firestore } from 'firebase-admin/firestore';
+import { resolveYield } from './productionYield';
+
+interface RawMaterialItem {
+  name?: string; raw_material_name?: string; item_name?: string;
+  required_qty?: number; required_quantity?: number; qty?: number; unit?: string;
+}
 
 interface ProductionOrderData {
-  product_name?: string;
-  order_no?: string;
-  target_qty?: number;
-  planned_qty?: number;
-  warehouse_name?: string;
-  unit?: string;
-  required_materials?: { name: string; required_qty: number; unit?: string }[];
+  product_name?: string; item_name?: string; order_no?: string;
+  target_qty?: number; planned_qty?: number; quantity?: number;
+  warehouse_id?: string; warehouse_name?: string; unit?: string;
+  required_materials?: RawMaterialItem[]; materials?: RawMaterialItem[];
   [key: string]: unknown;
 }
 
 interface InventoryDocItem {
-  id: string;
-  item_name?: string;
-  quantity?: number;
-  [key: string]: unknown;
+  id: string; item_name?: string; quantity?: number; [key: string]: unknown;
 }
 
 interface MaterialRefAction {
@@ -32,10 +32,12 @@ interface ExecuteProductionCompleteParams {
   orderData: ProductionOrderData;
   whId: string;
   verifiedUid: string;
+  good_qty?: number;
+  defect_qty?: number;
 }
 
 export async function executeProductionComplete({
-  db, targetCompanyCode, orderId, idempotencyKey, orderData, whId, verifiedUid
+  db, targetCompanyCode, orderId, idempotencyKey, orderData, whId, verifiedUid, good_qty, defect_qty
 }: ExecuteProductionCompleteParams): Promise<void> {
   const companyRef = db.collection('Companies').doc(targetCompanyCode);
   const idempotencyRef = companyRef.collection('IdempotentKeys').doc(idempotencyKey);
@@ -48,12 +50,10 @@ export async function executeProductionComplete({
 
     const orderSnap = await transaction.get(orderRef);
     if (!orderSnap.exists) throw new Error("VALIDATION_ERROR: 해당 생산지시를 찾을 수 없습니다.");
-    const freshOrder = orderSnap.data() || orderData;
+    const freshOrder = (orderSnap.data() || orderData) as ProductionOrderData;
 
-    // 트랜잭션 내부에서 COMPLETED 검증 (이중 완료 원천 차단)
     if (freshOrder.status === 'COMPLETED') throw new Error("ALREADY_COMPLETED");
 
-    // 수량 확인: planned_qty ?? target_qty ?? quantity
     const effectiveQty = freshOrder.planned_qty ?? freshOrder.target_qty ?? freshOrder.quantity;
     if (effectiveQty == null || isNaN(Number(effectiveQty)) || Number(effectiveQty) <= 0) {
       throw new Error("VALIDATION_ERROR: 생산 수량이 유효하지 않거나 누락되었습니다.");
@@ -62,26 +62,29 @@ export async function executeProductionComplete({
     const productName = String(freshOrder.product_name || freshOrder.item_name || '').trim();
     if (!productName) throw new Error("VALIDATION_ERROR: 생산 제품명이 누락되었습니다.");
 
+    const { good: goodQty, defect: defectQty } = resolveYield({
+      planned: finalQty,
+      good: good_qty,
+      defect: defect_qty,
+    });
+
     const targetWhId = freshOrder.warehouse_id || whId;
     if (!targetWhId) throw new Error("VALIDATION_ERROR: 작업 창고가 지정되지 않았습니다.");
     const targetWhName = freshOrder.warehouse_name || orderData.warehouse_name || '';
 
-    // 자재 확인: required_materials ?? materials
     const rawMats = freshOrder.required_materials ?? freshOrder.materials;
     if (!rawMats || !Array.isArray(rawMats)) {
       throw new Error("VALIDATION_ERROR: 투입 자재 목록 정보가 올바르지 않습니다.");
     }
 
-    // 창고 인벤토리 로드
     const invQuery = companyRef.collection('Lists').doc(targetWhId).collection('Items');
     const invSnap = await transaction.get(invQuery);
     const inventoryDocs: InventoryDocItem[] = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-    // 자재 검증
     const materialRefs: MaterialRefAction[] = [];
     for (const rm of rawMats) {
-      const matName = String((rm as any).name || (rm as any).raw_material_name || (rm as any).item_name || '').trim();
-      const reqQty = Number((rm as any).required_qty ?? (rm as any).required_quantity ?? (rm as any).qty);
+      const matName = String(rm.name || rm.raw_material_name || rm.item_name || '').trim();
+      const reqQty = Number(rm.required_qty ?? rm.required_quantity ?? rm.qty);
       if (!matName || isNaN(reqQty) || reqQty < 0) {
         throw new Error("VALIDATION_ERROR: 자재 항목의 이름 또는 소요량이 유효하지 않습니다.");
       }
@@ -126,59 +129,62 @@ export async function executeProductionComplete({
       });
     }
 
-    // 완성품 입고
-    if (productInvItem) {
-      const pRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc(productInvItem.id);
-      transaction.update(pRef, {
-        quantity: (productInvItem.quantity || 0) + finalQty,
-        updated_at: FieldValue.serverTimestamp()
-      });
-      const txRef = companyRef.collection('Inventory_Transactions').doc();
-      transaction.set(txRef, {
-        company_code: targetCompanyCode,
-        type: 'IN',
-        sub_type: '생산입고',
-        item_id: productInvItem.id,
-        item_name: productInvItem.item_name || productName,
-        warehouse_id: targetWhId,
-        warehouse_name: targetWhName,
-        quantity: finalQty,
-        date: dateStr,
-        created_at: FieldValue.serverTimestamp(),
-        created_by: verifiedUid,
-        note: '생산 완료 입고'
-      });
-    } else {
-      const newInvRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc();
-      transaction.set(newInvRef, {
-        company_code: targetCompanyCode,
-        item_name: productName,
-        warehouse_id: targetWhId,
-        warehouse_name: targetWhName,
-        quantity: finalQty,
-        created_at: FieldValue.serverTimestamp(),
-        created_by: verifiedUid,
-        updated_at: FieldValue.serverTimestamp(),
-      });
-      const txRef = companyRef.collection('Inventory_Transactions').doc();
-      transaction.set(txRef, {
-        company_code: targetCompanyCode,
-        type: 'IN',
-        sub_type: '생산입고',
-        item_id: newInvRef.id,
-        item_name: productName,
-        warehouse_id: targetWhId,
-        warehouse_name: targetWhName,
-        quantity: finalQty,
-        date: dateStr,
-        created_at: FieldValue.serverTimestamp(),
-        created_by: verifiedUid,
-        note: '생산 완료 입고 (신규 생성)'
-      });
+    if (goodQty > 0) {
+      if (productInvItem) {
+        const pRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc(productInvItem.id);
+        transaction.update(pRef, {
+          quantity: (productInvItem.quantity || 0) + goodQty,
+          updated_at: FieldValue.serverTimestamp()
+        });
+        const txRef = companyRef.collection('Inventory_Transactions').doc();
+        transaction.set(txRef, {
+          company_code: targetCompanyCode,
+          type: 'IN',
+          sub_type: '생산입고',
+          item_id: productInvItem.id,
+          item_name: productInvItem.item_name || productName,
+          warehouse_id: targetWhId,
+          warehouse_name: targetWhName,
+          quantity: goodQty,
+          date: dateStr,
+          created_at: FieldValue.serverTimestamp(),
+          created_by: verifiedUid,
+          note: '생산 완료 입고'
+        });
+      } else {
+        const newInvRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc();
+        transaction.set(newInvRef, {
+          company_code: targetCompanyCode,
+          item_name: productName,
+          warehouse_id: targetWhId,
+          warehouse_name: targetWhName,
+          quantity: goodQty,
+          created_at: FieldValue.serverTimestamp(),
+          created_by: verifiedUid,
+          updated_at: FieldValue.serverTimestamp(),
+        });
+        const txRef = companyRef.collection('Inventory_Transactions').doc();
+        transaction.set(txRef, {
+          company_code: targetCompanyCode,
+          type: 'IN',
+          sub_type: '생산입고',
+          item_id: newInvRef.id,
+          item_name: productName,
+          warehouse_id: targetWhId,
+          warehouse_name: targetWhName,
+          quantity: goodQty,
+          date: dateStr,
+          created_at: FieldValue.serverTimestamp(),
+          created_by: verifiedUid,
+          note: '생산 완료 입고 (신규 생성)'
+        });
+      }
     }
 
     transaction.update(orderRef, {
       status: 'COMPLETED',
+      good_qty: goodQty,
+      defect_qty: defectQty,
       completed_at: FieldValue.serverTimestamp(),
       completed_by: verifiedUid,
       updated_at: FieldValue.serverTimestamp()

@@ -4,6 +4,14 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
 import { executeProductionComplete } from './executeProductionComplete';
+import { z } from 'zod';
+
+const CompleteOrderSchema = z.object({
+  orderId: z.string().min(1, '필수 파라미터가 누락되었습니다.'),
+  company_code: z.string().optional(),
+  good_qty: z.number().int().nonnegative().optional(),
+  defect_qty: z.number().int().nonnegative().optional(),
+});
 
 export async function POST(request: NextRequest) {
   try {
@@ -21,12 +29,14 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { orderId, company_code } = body;
-    const targetCompanyCode = company_code || userCompanyCode;
-
-    if (!orderId || !targetCompanyCode) {
-      return NextResponse.json({ error: '필수 파라미터가 누락되었습니다.' }, { status: 400 });
+    const parseResult = CompleteOrderSchema.safeParse(body);
+    if (!parseResult.success) {
+      const issue = parseResult.error.issues[0];
+      return NextResponse.json({ error: issue?.message || 'Invalid parameters' }, { status: 400 });
     }
+
+    const { orderId, company_code, good_qty, defect_qty } = parseResult.data;
+    const targetCompanyCode = company_code || userCompanyCode;
 
     if (userCompanyCode !== targetCompanyCode) {
       return NextResponse.json({ error: '🚨 [보안 거부] 타사 생산 오더 처리 권한이 없습니다.' }, { status: 403 });
@@ -37,19 +47,19 @@ export async function POST(request: NextRequest) {
     if (!canWrite) {
       return NextResponse.json({ error: '생산/MES 쓰기 권한이 없습니다. (권한: canWriteProduction)' }, { status: 403 });
     }
-    
+
     // 1. 오더 정보 조회
     const companyRef = db.collection('Companies').doc(targetCompanyCode);
     const orderRef = companyRef.collection('ProductionOrders').doc(orderId);
     const orderSnap = await orderRef.get();
-    
+
     if (!orderSnap.exists) {
       return NextResponse.json({ error: '해당 생산지시를 찾을 수 없습니다.' }, { status: 404 });
     }
 
     const orderData = orderSnap.data();
     if (!orderData) throw new Error('Data not found');
-    
+
     if (orderData.status === 'COMPLETED') {
       return NextResponse.json({ error: '이미 생산이 완료된 지시입니다.' }, { status: 409 });
     }
@@ -68,24 +78,26 @@ export async function POST(request: NextRequest) {
         idempotencyKey,
         orderData,
         whId,
-        verifiedUid
+        verifiedUid,
+        good_qty,
+        defect_qty,
       });
-    } catch (err: any) {
-      if (err.message === "ALREADY_PROCESSED") {
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Server error';
+      if (errorMsg === "ALREADY_PROCESSED") {
         return NextResponse.json({ success: true, message: 'Already processed' }, { status: 200 });
       }
-      if (err.message === "ALREADY_COMPLETED") {
+      if (errorMsg === "ALREADY_COMPLETED") {
         return NextResponse.json({ error: '이미 생산이 완료된 지시입니다.' }, { status: 409 });
       }
-      if (err.message?.startsWith("VALIDATION_ERROR:")) {
-        return NextResponse.json({ error: err.message.replace("VALIDATION_ERROR: ", "") }, { status: 400 });
+      if (errorMsg.startsWith("VALIDATION_ERROR:")) {
+        return NextResponse.json({ error: errorMsg.replace("VALIDATION_ERROR: ", "") }, { status: 400 });
       }
       throw err;
     }
 
     return NextResponse.json({ success: true, message: '생산 처리가 성공적으로 완료되었습니다.' }, { status: 200 });
-
-  } catch (error: any) {
+  } catch (error: unknown) {
     return apiError(error);
   }
 }
