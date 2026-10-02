@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => {
     txMock: tx,
     createTxMock,
     verifyTokenWithMfa: vi.fn(),
+    checkCompanyModules: vi.fn(),
     mockDb: { collection: vi.fn(), runTransaction: tx },
     mockCompanyDoc: { collection: vi.fn() },
     mockEntryDoc: { id: 'entry_sev_123', set: vi.fn() },
@@ -28,6 +29,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@/lib/api-auth', () => ({ verifyTokenWithMfa: mocks.verifyTokenWithMfa }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: mocks.mockDb }));
+vi.mock('@/lib/subscription/apiModuleGate', () => ({ checkCompanyModules: mocks.checkCompanyModules }));
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
 }));
@@ -39,6 +41,7 @@ describe('POST /api/hr/severance/provision', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.checkCompanyModules.mockResolvedValue(true);
     idempotencyMap = new Map();
     mocks.mockDb.runTransaction = mocks.txMock;
     mocks.mockDb.collection.mockImplementation((c: string) => c === 'Companies' ? { doc: vi.fn(() => mocks.mockCompanyDoc) } : {});

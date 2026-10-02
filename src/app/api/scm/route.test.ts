@@ -6,12 +6,20 @@ const mocks = vi.hoisted(() => ({
   getAdminDb: vi.fn(),
   checkWritePermission: vi.fn(),
   handleScmAction: vi.fn(),
+  checkCompanyModules: vi.fn(),
 }));
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
 vi.mock('@/services/scm/scm.service', () => ({ handleScmAction: mocks.handleScmAction }));
+vi.mock('@/lib/subscription/apiModuleGate', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/subscription/apiModuleGate')>();
+  return {
+    ...actual,
+    checkCompanyModules: mocks.checkCompanyModules,
+  };
+});
 
 import { POST } from './route';
 
@@ -28,6 +36,7 @@ describe('POST /api/scm - PROCESS_RETURN permission guard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.checkCompanyModules.mockResolvedValue(true);
     runTransaction = vi.fn();
     mockDb = {
       collection: vi.fn(() => ({

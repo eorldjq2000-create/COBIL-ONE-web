@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-const mocks = vi.hoisted(() => ({
-  verifyUser: vi.fn(), getAdminDb: vi.fn(), checkWritePermission: vi.fn(), createPayroll: vi.fn(),
-}));
+const mocks = vi.hoisted(() => ({ verifyUser: vi.fn(), getAdminDb: vi.fn(), checkWritePermission: vi.fn(), createPayroll: vi.fn(), checkModuleEntitlement: vi.fn() }));
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
 vi.mock('@/services/hr.service', () => ({ hrService: { createPayroll: mocks.createPayroll } }));
+vi.mock('@/lib/moduleEntitlement', () => ({ checkModuleEntitlement: mocks.checkModuleEntitlement }));
 import { POST, PUT } from './route';
 
 describe('Payroll API Guardrails (/api/hr/payroll)', () => {
@@ -14,7 +13,7 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'admin-1', userData: validUserData });
-    mocks.checkWritePermission.mockResolvedValue(true);
+    mocks.checkWritePermission.mockResolvedValue(true); mocks.checkModuleEntitlement.mockResolvedValue({ allowed: true });
   });
   const createReq = (body: any, headers: Record<string, string> = { 'Idempotency-Key': 'key-payroll-001' }) =>
     new NextRequest('http://localhost:3000/api/hr/payroll', { method: 'POST', headers, body: JSON.stringify(body) });

@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
   };
   return {
     verifyTokenWithMfa: vi.fn(),
+    checkCompanyModules: vi.fn(),
     adminDb: {
       collection: vi.fn(),
       runTransaction: vi.fn(async (cb: any) => cb(createTx())),
@@ -28,6 +29,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@/lib/api-auth', () => ({ verifyTokenWithMfa: mocks.verifyTokenWithMfa }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: mocks.adminDb }));
+vi.mock('@/lib/subscription/apiModuleGate', () => ({ checkCompanyModules: mocks.checkCompanyModules }));
 
 import { GET, POST } from './route';
 
@@ -56,6 +58,7 @@ describe('HR Severance Pay & Provision Unit Logic', () => {
 describe('HR Severance Provision API Routes (/api/hr/severance/provision)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.checkCompanyModules.mockResolvedValue(true);
     mocks.adminDb.runTransaction = vi.fn(async (cb: any) => cb(mocks.createTx()));
   });
 

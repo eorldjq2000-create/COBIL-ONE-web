@@ -5,13 +5,14 @@ let hasWritten = false;
 const mocks = vi.hoisted(() => {
   const transaction = { get: vi.fn(), set: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const runTransaction = vi.fn(async (cb: (tx: any) => Promise<any>) => cb(transaction));
-  const doc = vi.fn(), collection = vi.fn(), verifyUser = vi.fn(), checkWritePermission = vi.fn();
-  return { transaction, runTransaction, doc, collection, verifyUser, checkWritePermission, db: { collection, runTransaction } };
+  const doc = vi.fn(), collection = vi.fn(), verifyUser = vi.fn(), checkWritePermission = vi.fn(), checkModuleEntitlement = vi.fn();
+  return { transaction, runTransaction, doc, collection, verifyUser, checkWritePermission, checkModuleEntitlement, db: { collection, runTransaction } };
 });
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebaseAdmin', () => ({ db: mocks.db }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
+vi.mock('@/lib/moduleEntitlement', () => ({ checkModuleEntitlement: mocks.checkModuleEntitlement }));
 vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: vi.fn(() => 'MOCK_TIMESTAMP') } }));
 
 import { POST } from './route';
@@ -34,6 +35,7 @@ describe('POST /api/logistics/shipments', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.checkModuleEntitlement.mockResolvedValue({ allowed: false });
     hasWritten = false;
     process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000';
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-ship-1', userData: { company_code: 'COMP-A', branch: 'HQ', role: 'user', rank: '사원', user_name: '물류' } });

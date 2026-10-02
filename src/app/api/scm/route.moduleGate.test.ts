@@ -6,11 +6,20 @@ const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
   handleScmAction: vi.fn(),
   checkWritePermission: vi.fn(),
+  checkCompanyModules: vi.fn(),
 }));
 
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: mocks.getAdminDb,
 }));
+
+vi.mock('@/lib/subscription/apiModuleGate', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/subscription/apiModuleGate')>();
+  return {
+    ...actual,
+    checkCompanyModules: mocks.checkCompanyModules,
+  };
+});
 
 vi.mock('@/lib/api-auth', () => ({
   verifyUser: mocks.verifyUser,
@@ -27,7 +36,7 @@ vi.mock('@/utils/permissions', () => ({
 import { POST } from './route';
 
 describe('scm/route moduleGate', () => {
-  let companiesDocGet: ReturnType<typeof vi.fn>;
+  let companiesDocGet: any;
 
   const postReq = (body: Record<string, unknown>) =>
     new NextRequest('http://localhost/api/scm', {
@@ -39,6 +48,14 @@ describe('scm/route moduleGate', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     companiesDocGet = vi.fn();
+    mocks.checkCompanyModules.mockImplementation(async (_comp: string, modules: string[], role?: string) => {
+      if (role === 'admin') return true;
+      const doc = await companiesDocGet();
+      if (!doc || !doc.exists) return false;
+      const data = typeof doc.data === 'function' ? doc.data() : doc.data;
+      if (data?.subscriptionStatus !== 'ACTIVE') return false;
+      return modules.some((m) => data?.activeModules?.[m]?.status === 'ACTIVE');
+    });
 
     mocks.verifyUser.mockResolvedValue({
       uid: 'user-1',

@@ -2,18 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  verifyUser: vi.fn(),
-  checkWritePermission: vi.fn(),
-  mockDb: { collection: vi.fn(), runTransaction: vi.fn() },
-  mockCompanyDoc: { collection: vi.fn() },
+  verifyUser: vi.fn(), checkWritePermission: vi.fn(), checkModuleEntitlement: vi.fn(),
+  mockDb: { collection: vi.fn(), runTransaction: vi.fn() }, mockCompanyDoc: { collection: vi.fn() },
 }));
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
+vi.mock('@/lib/moduleEntitlement', () => ({ checkModuleEntitlement: mocks.checkModuleEntitlement }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: vi.fn(() => mocks.mockDb) }));
-vi.mock('firebase-admin/firestore', () => ({
-  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
-}));
+vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') } }));
 
 import { POST } from './route';
 
@@ -31,6 +28,7 @@ describe('POST /api/trade/collections', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.checkModuleEntitlement.mockResolvedValue({ allowed: false });
     txSets = [];
     txCalled = false;
     hasWritten = false;

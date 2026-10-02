@@ -9,6 +9,7 @@ const { mockDocRef, mockAdminDb } = vi.hoisted(() => {
 });
 vi.mock('@/lib/firebase-admin', () => ({ adminApp: {}, getAdminDb: () => mockAdminDb, adminDb: mockAdminDb }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminApp: {}, adminDb: mockAdminDb, db: mockAdminDb }));
+vi.mock('firebase-admin/firestore', () => ({ FieldValue: { delete: vi.fn(() => 'FIELD_DELETE'), serverTimestamp: vi.fn(() => 'SERVER_TIMESTAMP') }, Timestamp: { fromMillis: vi.fn((ms: number) => ({ toMillis: () => ms })) } }));
 vi.mock('@/lib/api-auth');
 vi.mock('@/lib/audit/wormLogger', () => ({ logWORMEvent: vi.fn().mockResolvedValue({ logId: '1' }) }));
 
@@ -24,12 +25,11 @@ describe('connection route tests', () => {
   const testPassword = 'Pw!test-9f3a';
   const VALID_HEX_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
   const VALID_CONSENTS = { collection: true, third_party: true, version: CODEF_CONSENT_VERSION };
-  let testPublicKeyPem: string;
+  const testPublicKeyPem = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'pem' }).toString();
 
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.CODEF_DATA_KEY = VALID_HEX_KEY;
-    testPublicKeyPem = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'pem' }).toString();
     vi.spyOn(rateLimit, 'checkRateLimit').mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: Date.now() + 3600000 });
     vi.spyOn(codefConfig, 'isKillSwitchActive').mockResolvedValue(false);
     vi.spyOn(codefConfig, 'isCodefCardEnabledFor').mockResolvedValue(true);
