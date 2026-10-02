@@ -5961,5 +5961,6 @@
   "역분개 사유를 입력하세요.": "Please enter the reason for reversal.",
   "전표가 역분개되었습니다.": "Journal entry has been reversed.",
   "역분개할 수 없는 상태입니다.": "Cannot reverse entry in its current status.",
-  "역분개 처리에 실패했습니다.": "Failed to process reversal."
+  "역분개 처리에 실패했습니다.": "Failed to process reversal.",
+  "재무/회계 수정 권한이 없습니다.": "You do not have permission to edit finance/accounting records."
 }
