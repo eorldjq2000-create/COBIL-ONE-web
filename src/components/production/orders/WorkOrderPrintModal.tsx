@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { X, Printer, Download, FileText } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { exportElementToPdf } from '@/lib/pdf/exportElementToPdf';
+import DocumentCompanyHeader from '@/components/documents/DocumentCompanyHeader';
 
 interface MaterialItem {
   name: string;
@@ -106,6 +107,7 @@ export default function WorkOrderPrintModal({
             className="doc-print bg-white text-black p-8 rounded-xl shadow-sm border border-gray-200 mx-auto max-w-xl"
             style={{ fontFamily: 'Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif' }}
           >
+            <DocumentCompanyHeader layout="banner" showSeal={true} className="mb-4" />
             <div className="text-center pb-4 mb-6 border-b-2 border-black">
               <h1 className="text-2xl font-black tracking-widest text-black mb-1">{t('작 업 지 시 서')}</h1>
               <p className="text-xs text-gray-500 font-medium">WORK ORDER / PRODUCTION ORDER</p>

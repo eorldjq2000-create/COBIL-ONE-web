@@ -8,6 +8,7 @@ import { exportElementToPdf } from '@/lib/pdf/exportElementToPdf';
 import { toKstDateString } from '@/lib/kst';
 import { Shipment } from './types';
 import ModalPortal from '@/components/common/ModalPortal';
+import DocumentCompanyHeader from '@/components/documents/DocumentCompanyHeader';
 
 interface ShipmentsTableProps {
   shipments: Shipment[];
@@ -445,12 +446,17 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
                   <p>배송방법: {deliveryNoteShipment.carrier_name || deliveryNoteShipment.carrier || '직접배송/택배'}</p>
                   <p>운송장: {deliveryNoteShipment.tracking_number || deliveryNoteShipment.invoice_no || '-'}</p>
                 </div>
-                <div className="border border-neutral-300 p-3 rounded">
-                  <h4 className="font-bold border-b border-neutral-200 pb-1 mb-2 text-blue-900">공급자 (당사)</h4>
-                  <p className="font-bold text-sm mb-1">{appUser?.company_code || 'COBIL-ONE ERP'}</p>
-                  <p>출하 사업장: {deliveryNoteShipment.branch_id || '본사'}</p>
-                  <p>출하 창고: {deliveryNoteShipment.warehouse_id || '기본창고'}</p>
-                </div>
+                <DocumentCompanyHeader
+                  appUser={appUser}
+                  title={t('공급자 (당사)')}
+                  showSeal={true}
+                  extraChildren={
+                    <>
+                      <p>{t('출하 사업장')}: {deliveryNoteShipment.branch_id || '본사'}</p>
+                      <p>{t('출하 창고')}: {deliveryNoteShipment.warehouse_id || '기본창고'}</p>
+                    </>
+                  }
+                />
               </div>
 
               {/* 품목 리스트 */}

@@ -7,6 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext"
 import ModalPortal from "@/components/common/ModalPortal"
 import { exportElementToPdf } from "@/lib/pdf/exportElementToPdf"
 import { toast } from "sonner"
+import DocumentCompanyHeader from "@/components/documents/DocumentCompanyHeader"
 
 interface PurchaseOrderDetailModalProps {
   selectedPO: PurchaseOrder | null; setSelectedPO: (po: PurchaseOrder | null) => void
@@ -78,6 +79,7 @@ export default function PurchaseOrderDetailModal({
           <button data-html2canvas-ignore="true" onClick={() => setSelectedPO(null)} className="absolute top-4 right-4 p-2 hover:bg-neutral-100 rounded-full transition-colors">
             <X className="w-5 h-5 text-neutral-400" />
           </button>
+          <DocumentCompanyHeader layout="banner" showSeal={true} className="mb-4" />
           <div className="flex items-center space-x-3 mb-6">
             <FileText className="w-6 h-6 text-blue-600" />
             <div>

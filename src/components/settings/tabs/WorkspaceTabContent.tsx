@@ -1,5 +1,6 @@
 import React from 'react'
 import CompanyCodeSection from "@/components/settings/CompanyCodeSection"
+import CompanyProfileSection from "@/components/settings/CompanyProfileSection"
 import SubscriptionSection from "@/components/settings/SubscriptionSection"
 
 interface WorkspaceTabContentProps {
@@ -25,6 +26,7 @@ export function WorkspaceTabContent({
         handleCopyCode={handleCopyCode}
         router={router}
       />
+      <CompanyProfileSection appUser={appUser} />
       <SubscriptionSection
         appUser={appUser}
         scheduledPlan={scheduledPlan}

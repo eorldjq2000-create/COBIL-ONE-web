@@ -12,6 +12,7 @@ import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import ModalPortal from "@/components/common/ModalPortal";
+import DocumentCompanyHeader from "@/components/documents/DocumentCompanyHeader";
 
 export default function QuotationsPage() {
   const params = useParams();
@@ -650,13 +651,18 @@ export default function QuotationsPage() {
                   <p>대표자: {selectedQuotation.client_ceo || '-'}</p>
                   <p>연락처: {selectedQuotation.client_phone || '-'}</p>
                 </div>
-                <div className="border border-neutral-300 p-3 rounded">
-                  <h4 className="font-bold border-b border-neutral-200 pb-1 mb-2 text-blue-900">공급자 (당사)</h4>
-                  <p className="font-bold text-sm mb-1">{appUser?.company_code || 'COBIL-ONE'}</p>
-                  <p>지점: {selectedQuotation.branch_id || '본사'}</p>
-                  <p>견적일자: {new Date(selectedQuotation.created_at?.seconds ? selectedQuotation.created_at.seconds * 1000 : Date.now()).toLocaleDateString()}</p>
-                  <p>유효기간: {selectedQuotation.valid_until || '발행일로부터 15일'}</p>
-                </div>
+                <DocumentCompanyHeader
+                  appUser={appUser}
+                  title={t('공급자 (당사)')}
+                  showSeal={true}
+                  extraChildren={
+                    <>
+                      <p>{t('지점')}: {selectedQuotation.branch_id || '본사'}</p>
+                      <p>{t('견적일자')}: {new Date(selectedQuotation.created_at?.seconds ? selectedQuotation.created_at.seconds * 1000 : Date.now()).toLocaleDateString()}</p>
+                      <p>{t('유효기간')}: {selectedQuotation.valid_until || '발행일로부터 15일'}</p>
+                    </>
+                  }
+                />
               </div>
 
               {/* Items Table */}

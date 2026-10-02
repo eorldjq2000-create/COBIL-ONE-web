@@ -5,6 +5,7 @@ import { Download, Printer } from 'lucide-react';
 import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { exportElementToPdf } from '@/lib/pdf/exportElementToPdf';
+import DocumentCompanyHeader from '@/components/documents/DocumentCompanyHeader';
 import type { QmsCoaData } from '@/hooks/qms/useQmsCoa';
 
 interface QcCoaModalProps {
@@ -40,6 +41,7 @@ export function QcCoaModal({ coa, onClose }: QcCoaModalProps) {
       <div className={MODAL_OVERLAY_CLASS}>
         <div className={MODAL_CONTAINER_CLASS}>
           <div ref={printRef} className="doc-print space-y-5">
+            <DocumentCompanyHeader layout="banner" showSeal={true} />
             <div className="flex justify-between items-center border-b pb-4">
               <div>
                 <h2 className="text-xl font-black tracking-tight text-gray-900">
