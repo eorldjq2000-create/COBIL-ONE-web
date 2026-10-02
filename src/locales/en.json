@@ -2475,7 +2475,7 @@
   "바코드:": "Barcode:",
   "박민수": "Minsu Park",
   "반갑습니다 대표님! 뭐든지 찾아드려요~ 👋": "Nice to meet you, CEO! We'll find anything for you~ 👋",
-  "반려": "companion",
+  "반려": "Reject",
   "반려 (REJECTED)": "반려 (REJECTED)",
   "반려 사유 *": "반려 사유 *",
   "반려 사유를 기재해 주세요.": "Please specify the reason for rejection.",
@@ -5642,5 +5642,12 @@
   "발주가 잔량 마감되었습니다.": "Purchase order remaining quantity closed.",
   "지급 완료 처리되었습니다.": "Marked as paid successfully.",
   "지급 완료가 취소되었습니다.": "Payment marked as unpaid.",
-  "이미 지급 완료 처리된 발주입니다.": "Purchase order is already marked as paid."
+  "이미 지급 완료 처리된 발주입니다.": "Purchase order is already marked as paid.",
+  "검토중": "Under Review",
+  "반려 사유를 입력하세요:": "Please enter the reason for rejection:",
+  "휴가가 승인되었습니다.": "Leave request has been approved.",
+  "휴가가 반려되었습니다.": "Leave request has been rejected.",
+  "승인 처리에 실패했습니다.": "Failed to process approval.",
+  "반려 처리에 실패했습니다.": "Failed to process rejection.",
+  "처리 중 오류가 발생했습니다.": "An error occurred during processing."
 }

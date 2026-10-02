@@ -29,6 +29,7 @@ export function HrLeaveFrame({ hr, visibleBranches }: HrLeaveFrameProps) {
           expandedBranches={hr.expandedBranches}
           toggleBranch={hr.toggleBranch}
           isDirectorOrAbove={Boolean(hr.isDirectorOrAbove)}
+          onRefresh={hr.loadAll}
         />
         <div className="h-[200px] shrink-0 w-full" />
       </main>

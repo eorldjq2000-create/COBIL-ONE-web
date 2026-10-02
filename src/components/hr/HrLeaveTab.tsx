@@ -5,6 +5,7 @@ import { Building2, ChevronUp, ChevronDown } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { LeavePolicyPanel } from "./LeavePolicyPanel";
 import LeaveSummaryCards from "./LeaveSummaryCards";
+import { useLeaveDecision } from "./useLeaveDecision";
 
 interface HrLeaveTabProps {
   leaves: any[];
@@ -18,6 +19,7 @@ interface HrLeaveTabProps {
   expandedBranches: Record<string, boolean>;
   toggleBranch: (branch: string) => void;
   isDirectorOrAbove: boolean;
+  onRefresh?: () => void | Promise<void>;
 }
 
 export function HrLeaveTab({
@@ -32,8 +34,10 @@ export function HrLeaveTab({
   expandedBranches,
   toggleBranch,
   isDirectorOrAbove,
+  onRefresh,
 }: HrLeaveTabProps) {
   const { t } = useLanguage();
+  const { decide, processingId } = useLeaveDecision({ onRefresh });
 
   const [year, month] = leaveMonth.split("-").map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -145,17 +149,37 @@ export function HrLeaveTab({
                           <span className="text-xs text-gray-400">{l.rank}</span> · {l.type} ({l.start_date} ~ {l.end_date}){" "}
                           {l.reason && <span className="text-gray-400">- {l.reason}</span>}
                         </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                            l.status === "APPROVED"
-                              ? "bg-green-100 text-green-700"
-                              : l.status === "REJECTED"
-                              ? "bg-red-100 text-red-600"
-                              : "bg-yellow-100 text-yellow-700"
-                          }`}
-                        >
-                          {l.status === "APPROVED" ? "승인" : l.status === "REJECTED" ? "반려" : "검토중"}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                            l.status === "APPROVED" ? "bg-green-100 text-green-700" :
+                            l.status === "REJECTED" ? "bg-red-100 text-red-600" : "bg-yellow-100 text-yellow-700"
+                          }`}>
+                            {l.status === "APPROVED" ? t("승인") : l.status === "REJECTED" ? t("반려") : t("검토중")}
+                          </span>
+                          {isDirectorOrAbove && l.status !== "APPROVED" && l.status !== "REJECTED" && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => decide(l.id, "APPROVED")}
+                                disabled={processingId === l.id}
+                                className="px-2 py-0.5 text-xs font-medium rounded bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                              >
+                                {t("승인")}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const reason = window.prompt(t("반려 사유를 입력하세요:"));
+                                  if (reason !== null) decide(l.id, "REJECTED", reason.trim() || undefined);
+                                }}
+                                disabled={processingId === l.id}
+                                className="px-2 py-0.5 text-xs font-medium rounded bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
+                              >
+                                {t("반려")}
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </li>
                     ))
                   )}
