@@ -8,6 +8,7 @@ export interface BomMaterial {
   name: string
   qty: string | number
   unit: string
+  sku_code?: string
 }
 
 export interface BomFormType {
@@ -53,7 +54,12 @@ export function useBomManagement(appUser: AppUser | null, warehouses: any[], loa
           unit: bomForm.unit,
           warehouse_ids: bomForm.warehouse_ids,
           warehouse_name: whNames,
-          materials: validMaterials.map(m => ({ name: m.name, qty: Number(m.qty), unit: m.unit }))
+          materials: validMaterials.map(m => ({
+            name: m.name,
+            qty: Number(m.qty),
+            unit: m.unit,
+            ...(m.sku_code ? { sku_code: m.sku_code } : {})
+          }))
         })
       })
 

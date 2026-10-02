@@ -4,6 +4,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
+import { matchInventoryItem } from '@/lib/production/matchInventoryItem';
 
 interface ReturnMaterialItem {
   name: string;
@@ -19,6 +20,8 @@ interface RawMaterial {
   required_qty?: number;
   required_quantity?: number;
   qty?: number;
+  sku_code?: string;
+  raw_material_id?: string;
 }
 
 const ReturnItemSchema = z.object({
@@ -95,19 +98,35 @@ export async function POST(request: NextRequest) {
 
       const itemsColRef = companyRef.collection('Lists').doc(whId).collection('Items');
       const invSnap = await transaction.get(itemsColRef);
-      const inventoryDocs = invSnap.docs;
+      interface ReturnInvDoc {
+        id: string; ref: FirebaseFirestore.DocumentReference;
+        item_name?: string; sku_code?: string; quantity?: number;
+      }
+      const inventoryDocs: ReturnInvDoc[] = invSnap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id, ref: d.ref,
+          item_name: typeof data.item_name === 'string' ? data.item_name : undefined,
+          sku_code: typeof data.sku_code === 'string' ? data.sku_code : undefined,
+          quantity: typeof data.quantity === 'number' ? data.quantity : undefined,
+        };
+      });
 
       // 2. 모든 쓰기 작업 실행
       const dateStr = new Date().toISOString().split('T')[0];
       const nowIso = new Date().toISOString();
 
       for (const item of items) {
-        const invDoc = inventoryDocs.find(d => d.data().item_name === item.name);
+        const reqMat = rawMats.find(rm => (rm.name || rm.raw_material_name || rm.item_name) === item.name);
+        const matSku = reqMat?.sku_code || (
+          reqMat?.raw_material_id && reqMat.raw_material_id !== item.name ? reqMat.raw_material_id : undefined
+        );
+        const invDoc = matchInventoryItem(inventoryDocs, { sku_code: matSku, name: item.name }, { allowNotFound: true });
         let itemId: string;
         if (invDoc) {
           itemId = invDoc.id;
-          transaction.update(invDoc.ref, {
-            quantity: (invDoc.data().quantity || 0) + item.qty,
+          transaction.update(invDoc.ref as FirebaseFirestore.DocumentReference, {
+            quantity: (Number(invDoc.quantity) || 0) + item.qty,
             updated_at: FieldValue.serverTimestamp(),
           });
         } else {
@@ -119,6 +138,7 @@ export async function POST(request: NextRequest) {
             warehouse_id: whId,
             warehouse_name: whName,
             company_code,
+            ...(matSku ? { sku_code: matSku } : {}),
             created_at: FieldValue.serverTimestamp(),
             updated_at: FieldValue.serverTimestamp(),
           });

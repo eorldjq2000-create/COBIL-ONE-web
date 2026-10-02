@@ -1,9 +1,11 @@
 import { Transaction, FieldValue, Firestore } from 'firebase-admin/firestore';
 import { resolveYield } from './productionYield';
+import { matchInventoryItem } from '@/lib/production/matchInventoryItem';
 
 interface RawMaterialItem {
   name?: string; raw_material_name?: string; item_name?: string;
   required_qty?: number; required_quantity?: number; qty?: number; unit?: string;
+  sku_code?: string; raw_material_id?: string;
 }
 
 interface ProductionOrderData {
@@ -11,29 +13,21 @@ interface ProductionOrderData {
   target_qty?: number; planned_qty?: number; quantity?: number;
   warehouse_id?: string; warehouse_name?: string; unit?: string;
   required_materials?: RawMaterialItem[]; materials?: RawMaterialItem[];
-  [key: string]: unknown;
+  product_code?: string; sku_code?: string; [key: string]: unknown;
 }
 
 interface InventoryDocItem {
-  id: string; item_name?: string; quantity?: number; [key: string]: unknown;
+  id: string; item_name?: string; sku_code?: string; quantity?: number; [key: string]: unknown;
 }
 
 interface MaterialRefAction {
-  ref: FirebaseFirestore.DocumentReference;
-  decreaseQty: number;
-  invItem: InventoryDocItem;
+  ref: FirebaseFirestore.DocumentReference; decreaseQty: number; invItem: InventoryDocItem;
 }
 
 interface ExecuteProductionCompleteParams {
-  db: Firestore;
-  targetCompanyCode: string;
-  orderId: string;
-  idempotencyKey: string;
-  orderData: ProductionOrderData;
-  whId: string;
-  verifiedUid: string;
-  good_qty?: number;
-  defect_qty?: number;
+  db: Firestore; targetCompanyCode: string; orderId: string; idempotencyKey: string;
+  orderData: ProductionOrderData; whId: string; verifiedUid: string;
+  good_qty?: number; defect_qty?: number;
 }
 
 export async function executeProductionComplete({
@@ -63,9 +57,7 @@ export async function executeProductionComplete({
     if (!productName) throw new Error("VALIDATION_ERROR: 생산 제품명이 누락되었습니다.");
 
     const { good: goodQty, defect: defectQty } = resolveYield({
-      planned: finalQty,
-      good: good_qty,
-      defect: defect_qty,
+      planned: finalQty, good: good_qty, defect: defect_qty,
     });
 
     const targetWhId = freshOrder.warehouse_id || whId;
@@ -90,7 +82,10 @@ export async function executeProductionComplete({
       }
       if (reqQty === 0) continue;
 
-      const invItem = inventoryDocs.find(inv => inv.item_name === matName);
+      const matSku = rm.sku_code || (
+        rm.raw_material_id && rm.raw_material_id !== matName ? rm.raw_material_id : undefined
+      );
+      const invItem = matchInventoryItem(inventoryDocs, { sku_code: matSku, name: matName });
       if (!invItem) throw new Error(`[${matName}] 자재가 ${targetWhName || targetWhId} 창고에 존재하지 않습니다.`);
       if ((invItem.quantity || 0) < reqQty) {
         throw new Error(`[${matName}] 자재가 부족합니다. (현재: ${invItem.quantity || 0}, 필요: ${reqQty})`);
@@ -102,7 +97,13 @@ export async function executeProductionComplete({
       });
     }
 
-    const productInvItem = inventoryDocs.find(inv => inv.item_name === productName);
+    const prdCode = typeof freshOrder.product_code === 'string' ? freshOrder.product_code : '';
+    const prdSku = typeof freshOrder.sku_code === 'string' ? freshOrder.sku_code : prdCode;
+    const productInvItem = matchInventoryItem(
+      inventoryDocs,
+      { sku_code: prdSku.trim() || undefined, name: productName },
+      { allowNotFound: true }
+    );
     const dateStr = new Date().toISOString().split('T')[0];
 
     // 2. 모든 쓰기 작업 실행 (읽기 완료 후)
@@ -159,6 +160,7 @@ export async function executeProductionComplete({
           warehouse_id: targetWhId,
           warehouse_name: targetWhName,
           quantity: goodQty,
+          ...(prdSku.trim() ? { sku_code: prdSku.trim() } : {}),
           created_at: FieldValue.serverTimestamp(),
           created_by: verifiedUid,
           updated_at: FieldValue.serverTimestamp(),
@@ -187,13 +189,10 @@ export async function executeProductionComplete({
       defect_qty: defectQty,
       completed_at: FieldValue.serverTimestamp(),
       completed_by: verifiedUid,
-      updated_at: FieldValue.serverTimestamp()
+      updated_at: FieldValue.serverTimestamp(),
     });
-
     transaction.set(idempotencyRef, {
-      processedAt: new Date().toISOString(),
-      path: "/api/production/complete",
-      method: "POST"
+      processedAt: new Date().toISOString(), path: '/api/production/complete', method: 'POST',
     });
   });
 }

@@ -5995,5 +5995,11 @@
   "견적일자": "Quotation Date",
   "유효기간": "Validity Period",
   "출하 사업장": "Shipping Branch",
-  "출하 창고": "Shipping Warehouse"
+  "출하 창고": "Shipping Warehouse",
+  "자재명 검색 또는 직접 입력": "Search material name or enter directly",
+  "품목 마스터에서 선택": "Select from item master",
+  "재료비:": "Material Cost:",
+  "일부 단가 없음": "Some costs missing",
+  "재료비 합계:": "Total Material Cost:",
+  "단가 없음": "No Unit Cost"
 }

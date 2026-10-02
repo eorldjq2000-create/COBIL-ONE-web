@@ -5,6 +5,8 @@ import { Plus, X, ArrowRightLeft } from "lucide-react"
 import { BomFormType } from "@/hooks/useProduction"
 import { useLanguage } from "@/contexts/LanguageContext";
 import ModalPortal from '@/components/common/ModalPortal';
+import { useMasterItems } from '@/hooks/useMasterItems';
+import BomMaterialPicker from './BomMaterialPicker';
 
 interface BomFormProps {
   showBomForm: boolean
@@ -34,6 +36,7 @@ export default function BomForm({
   handleBomMove
 }: BomFormProps) {
   const { t } = useLanguage();
+  const { items: masterItems } = useMasterItems();
   const [isSubmitting, setIsSubmitting] = React.useState(false)
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -93,7 +96,25 @@ export default function BomForm({
                 <div className="space-y-2">
                   {bomForm.materials.map((m, i) => (
                     <div key={i} className="flex gap-2 items-center bg-white p-2 rounded-lg border border-gray-200">
-                      <input placeholder={t('자재명')} value={m.name} onChange={e => { const ms = [...bomForm.materials]; ms[i].name = e.target.value; setBomForm(f => ({ ...f, materials: ms })) }} className="flex-1 px-3 py-2 border-none rounded text-sm outline-none bg-transparent" />
+                      <BomMaterialPicker
+                        name={m.name}
+                        sku_code={m.sku_code}
+                        unit={m.unit}
+                        items={masterItems}
+                        onSelect={(sel) => {
+                          const ms = [...bomForm.materials];
+                          ms[i].name = sel.name;
+                          ms[i].sku_code = sel.sku_code;
+                          if (sel.unit) ms[i].unit = sel.unit;
+                          setBomForm((f) => ({ ...f, materials: ms }));
+                        }}
+                        onChangeName={(newName) => {
+                          const ms = [...bomForm.materials];
+                          ms[i].name = newName;
+                          ms[i].sku_code = undefined;
+                          setBomForm((f) => ({ ...f, materials: ms }));
+                        }}
+                      />
                       <input placeholder={t('수량')} type="number" step="0.01" value={m.qty} onChange={e => { const ms = [...bomForm.materials]; ms[i].qty = e.target.value; setBomForm(f => ({ ...f, materials: ms })) }} className="w-20 px-3 py-2 border-none rounded text-sm text-right font-medium outline-none bg-transparent" />
                       <select value={m.unit} onChange={e => { const ms = [...bomForm.materials]; ms[i].unit = e.target.value; setBomForm(f => ({ ...f, materials: ms })) }} className="w-20 px-2 py-2 border-none rounded text-sm font-medium outline-none cursor-pointer bg-transparent">
                         {['개', 'BOX', 'kg', 'g', 'L', 'ml', 'm', 'cm', 'set'].map(u => <option key={u} value={u}>{u}</option>)}

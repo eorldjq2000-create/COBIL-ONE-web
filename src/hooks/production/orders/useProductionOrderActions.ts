@@ -29,8 +29,11 @@ export function useProductionOrderActions({
       return;
     }
     const bom = boms.find(b => b.id === orderForm.bom_id);
-    const requiredMaterials = bom?.materials?.map((m: any) => ({
-      raw_material_id: m.name, raw_material_name: m.name, required_quantity: Number(m.qty)
+    const requiredMaterials = bom?.materials?.map((m: { name: string; qty: number | string; sku_code?: string }) => ({
+      raw_material_id: m.sku_code || null,
+      raw_material_name: m.name,
+      required_quantity: Number(m.qty),
+      sku_code: m.sku_code || null,
     }));
     try {
       const response = await apiFetch('/api/trade/production-orders', {

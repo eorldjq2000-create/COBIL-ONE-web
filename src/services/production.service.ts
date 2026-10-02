@@ -19,16 +19,40 @@ export class ProductionService {
 
       // 2. BOM 하위 원자재 및 소요량 계산
       const requiredMaterials = payload.bom_items && payload.bom_items.length > 0
-        ? payload.bom_items.map((bom: any) => ({
-            name: bom.raw_material_name || bom.name,
-            required_qty: Math.floor((bom.required_quantity || bom.qty || 1) * payload.quantity),
-            unit: bom.unit || '개'
-          }))
+        ? payload.bom_items.map((bom: {
+            raw_material_id?: string | null;
+            raw_material_name?: string;
+            name?: string;
+            required_quantity?: number;
+            qty?: number;
+            unit?: string;
+            sku_code?: string | null;
+          }) => {
+            const rawMatName = bom.raw_material_name || bom.name || '';
+            const sku = bom.sku_code || (
+              bom.raw_material_id && bom.raw_material_id !== rawMatName ? bom.raw_material_id : undefined
+            );
+            const matItem: {
+              name: string;
+              required_qty: number;
+              unit: string;
+              sku_code?: string;
+            } = {
+              name: rawMatName,
+              required_qty: Math.floor((bom.required_quantity || bom.qty || 1) * payload.quantity),
+              unit: bom.unit || '개',
+            };
+            if (sku) {
+              matItem.sku_code = sku;
+            }
+            return matItem;
+          })
         : [];
 
       // 3. 지시서 본체 기록
-      const targetWarehouseId = (payload as any).warehouse_id || payload.branch_id;
-      const targetBranchId = (payload as any).user_branch || payload.branch_id;
+      const rawPayload = payload as Record<string, unknown>;
+      const targetWarehouseId = (typeof rawPayload.warehouse_id === 'string' ? rawPayload.warehouse_id : null) || payload.branch_id;
+      const targetBranchId = (typeof rawPayload.user_branch === 'string' ? rawPayload.user_branch : null) || payload.branch_id;
 
       const orderData = {
         product_id: payload.product_id,

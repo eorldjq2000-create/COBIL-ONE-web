@@ -9,6 +9,7 @@ interface BomMaterialInput {
   name: string;
   qty: number | string;
   unit: string;
+  sku_code?: string;
 }
 
 export async function POST(request: NextRequest) {
@@ -40,6 +41,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '창고를 1개 이상 선택해주세요.' }, { status: 400 });
     }
 
+    for (const m of materials as BomMaterialInput[]) {
+      if (m.sku_code !== undefined && m.sku_code !== null) {
+        if (typeof m.sku_code !== 'string' || m.sku_code.trim().length > 64) {
+          return NextResponse.json({ error: '자재 SKU 코드는 1~64자의 문자열이어야 합니다.' }, { status: 400 });
+        }
+      }
+    }
+
     const bomRef = adminDb.collection('Companies').doc(company_code).collection('BOM').doc();
 
     await bomRef.set({
@@ -48,11 +57,17 @@ export async function POST(request: NextRequest) {
       unit: unit || '개',
       warehouse_ids,
       warehouse_name: warehouse_name || '',
-      materials: (materials as BomMaterialInput[]).map((m) => ({
-        name: m.name,
-        qty: Number(m.qty),
-        unit: m.unit
-      })),
+      materials: (materials as BomMaterialInput[]).map((m) => {
+        const mat: { name: string; qty: number; unit: string; sku_code?: string } = {
+          name: m.name,
+          qty: Number(m.qty),
+          unit: m.unit
+        };
+        if (typeof m.sku_code === 'string' && m.sku_code.trim().length > 0) {
+          mat.sku_code = m.sku_code.trim();
+        }
+        return mat;
+      }),
       created_at: FieldValue.serverTimestamp(),
       created_by: uid
     });
