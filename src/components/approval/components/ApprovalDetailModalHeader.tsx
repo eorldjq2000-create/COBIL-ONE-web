@@ -1,21 +1,44 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { X, Printer } from "lucide-react";
+import { X, Printer, Download } from "lucide-react";
+import { exportElementToPdf } from "@/lib/pdf/exportElementToPdf";
+import { toast } from "sonner";
 
 interface ApprovalDetailModalHeaderProps {
   docType?: string;
   title?: string;
   onClose: () => void;
+  getPrintElement?: () => HTMLElement | null;
+  docNumber?: string;
 }
 
 export default function ApprovalDetailModalHeader({
   docType,
   title,
   onClose,
+  getPrintElement,
+  docNumber,
 }: ApprovalDetailModalHeaderProps) {
   const { t } = useLanguage();
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+
+  const handleExportPdf = async () => {
+    if (!getPrintElement || isExportingPdf) return;
+    const el = getPrintElement();
+    if (!el) return;
+    setIsExportingPdf(true);
+    try {
+      const fileName = `결재_${docNumber || title || "문서"}`;
+      await exportElementToPdf(el, fileName);
+    } catch (err) {
+      console.error("Approval PDF export error:", err);
+      toast.error(t("PDF 저장에 실패했습니다."));
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
 
   return (
     <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850 shrink-0 bg-gray-50/50 dark:bg-neutral-950/50 print:border-b-2 print:border-black print:bg-white">
@@ -29,6 +52,23 @@ export default function ApprovalDetailModalHeader({
       </div>
 
       <div className="flex items-center gap-1.5 print:hidden">
+        {Boolean(getPrintElement) && (
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={isExportingPdf}
+            className={
+              "p-1.5 text-gray-500 hover:text-gray-700 dark:text-neutral-400 " +
+              "dark:hover:text-white transition rounded-lg hover:bg-gray-100 " +
+              "dark:hover:bg-neutral-800 flex items-center gap-1 text-xs font-bold disabled:opacity-50"
+            }
+          >
+            <Download className="w-4 h-4" />
+            <span className="hidden sm:inline">
+              {isExportingPdf ? t("PDF 저장중...") : t("PDF 저장")}
+            </span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => window.print()}

@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Printer, FileText, Scan, Camera, CheckCircle2, AlertTriangle, Volume2 } from 'lucide-react';
+import { X, Printer, FileText, Scan, Camera, CheckCircle2, AlertTriangle, Volume2, Download } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ShipmentTracker } from '@/components/dashboard/ShipmentTracker';
 import { toast } from 'sonner';
+import { exportElementToPdf } from '@/lib/pdf/exportElementToPdf';
 import { Shipment } from './types';
 import ModalPortal from '@/components/common/ModalPortal';
 
@@ -17,6 +18,26 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
   const { appUser } = useAuth();
   const [selectedShipment, setSelectedShipment] = useState<Shipment | null>(null);
   const [deliveryNoteShipment, setDeliveryNoteShipment] = useState<any | null>(null);
+  const deliveryNotePrintRef = useRef<HTMLDivElement | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+
+  const handleExportDeliveryNotePdf = async () => {
+    if (!deliveryNotePrintRef.current || !deliveryNoteShipment || isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const client = deliveryNoteShipment.client_name || '거래처';
+      const shippedDate = deliveryNoteShipment.shipped_at?.seconds
+        ? new Date(deliveryNoteShipment.shipped_at.seconds * 1000).toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10);
+      const fileName = `거래명세표_${client}_${shippedDate}`;
+      await exportElementToPdf(deliveryNotePrintRef.current, fileName);
+    } catch (err) {
+      console.error('Delivery note PDF export error:', err);
+      toast.error(t('PDF 저장에 실패했습니다.'));
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
 
   // Barcode Inspection State
   const [isScannerOpen, setIsScannerOpen] = useState(false);
@@ -382,6 +403,15 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
               </div>
               <div className="flex gap-2">
                 <button
+                  type="button"
+                  onClick={handleExportDeliveryNotePdf}
+                  disabled={isExportingPdf}
+                  className="bg-neutral-800 hover:bg-neutral-900 disabled:opacity-50 text-white font-bold px-4 py-2 rounded-xl text-sm flex items-center gap-1.5 shadow-md"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>{isExportingPdf ? t('PDF 저장중...') : t('PDF 저장')}</span>
+                </button>
+                <button
                   onClick={() => window.print()}
                   className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-xl text-sm flex items-center gap-1.5 shadow-md"
                 >
@@ -397,7 +427,7 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
             </div>
 
             {/* A4 Printable Document Body */}
-            <div className="border border-neutral-300 p-8 rounded-lg bg-white print:border-none print:p-0">
+            <div ref={deliveryNotePrintRef} className="doc-print border border-neutral-300 p-8 rounded-lg bg-white print:border-none print:p-0">
               <div className="text-center mb-8 border-b-2 border-black pb-4">
                 <h1 className="text-3xl font-extrabold tracking-widest uppercase mb-1">거 래 명 세 표 (공급받는자 보관용)</h1>
                 <p className="text-xs text-neutral-500 font-mono">

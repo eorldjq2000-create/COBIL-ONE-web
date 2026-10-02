@@ -8,7 +8,46 @@ export interface PrintItem {
   list_id?: string;
 }
 
-export const printItems = (title: string, items: PrintItem[], includeBarcode: boolean = true) => {
+function renderBarcodeSvg(
+  JsBarcode: (svg: SVGElement, value: string, options?: Record<string, unknown>) => void,
+  code: string
+): string {
+  if (typeof document === "undefined" || !code) return "";
+  try {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "barcode");
+    JsBarcode(svg, code, {
+      height: 40,
+      width: 1.5,
+      margin: 0,
+      displayValue: false,
+    });
+    return svg.outerHTML;
+  } catch (err) {
+    console.warn("Barcode rendering failed for", code, err);
+    return "";
+  }
+}
+
+export const printItems = async (
+  title: string,
+  items: PrintItem[],
+  includeBarcode: boolean = true
+): Promise<void> => {
+  let JsBarcode: ((svg: SVGElement, value: string, options?: Record<string, unknown>) => void) | null = null;
+  if (includeBarcode && items.some((item) => item.sku_code)) {
+    try {
+      const mod = await import("jsbarcode");
+      JsBarcode = (mod.default || mod) as unknown as (
+        svg: SVGElement,
+        value: string,
+        options?: Record<string, unknown>
+      ) => void;
+    } catch (e) {
+      console.warn("Failed to load jsbarcode dynamically", e);
+    }
+  }
+
   // Create an iframe to print from so we don't mess up the current document
   const iframe = document.createElement("iframe");
   iframe.style.position = "fixed";
@@ -25,23 +64,47 @@ export const printItems = (title: string, items: PrintItem[], includeBarcode: bo
     return;
   }
 
-  const currentDate = new Date().toLocaleDateString("ko-KR", { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const currentDate = new Date().toLocaleDateString("ko-KR", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
   // Generate table rows
-  const rowsHtml = items.map((item, index) => `
+  const rowsHtml = items
+    .map((item, index) => {
+      let barcodeHtml = item.sku_code || "-";
+      if (includeBarcode && item.sku_code) {
+        const svgString = JsBarcode ? renderBarcodeSvg(JsBarcode, item.sku_code) : "";
+        barcodeHtml = svgString
+          ? `${svgString}<div style="font-size: 10px; margin-top: 2px;">${item.sku_code}</div>`
+          : item.sku_code;
+      }
+
+      return `
     <tr>
       <td style="text-align: center;">${index + 1}</td>
-      <td><strong>${item.item_name || '-'}</strong></td>
+      <td><strong>${item.item_name || "-"}</strong></td>
       <td style="text-align: center;">
-        ${includeBarcode && item.sku_code 
-          ? `<svg class="barcode" jsbarcode-value="${item.sku_code.replace(/"/g, '&quot;')}" jsbarcode-height="40" jsbarcode-width="1.5" jsbarcode-margin="0" jsbarcode-displayValue="false"></svg><div style="font-size: 10px; margin-top: 2px;">${item.sku_code}</div>` 
-          : (item.sku_code || '-')}
+        ${barcodeHtml}
       </td>
       <td style="text-align: center; font-weight: bold;">${item.quantity || 0}</td>
-      <td style="text-align: center;">${item.unit || '개'}</td>
-      <td style="text-align: center;">${item.status === '정상' ? '🟢 정상' : item.status === '부족' ? '🟡 부족' : item.status === '경고' ? '🔴 경고' : item.status || '-'}</td>
+      <td style="text-align: center;">${item.unit || "개"}</td>
+      <td style="text-align: center;">${
+        item.status === "정상"
+          ? "🟢 정상"
+          : item.status === "부족"
+          ? "🟡 부족"
+          : item.status === "경고"
+          ? "🔴 경고"
+          : item.status || "-"
+      }</td>
     </tr>
-  `).join('');
+  `;
+    })
+    .join("");
 
   const html = `
     <!DOCTYPE html>
@@ -51,65 +114,23 @@ export const printItems = (title: string, items: PrintItem[], includeBarcode: bo
       <title>${title} - 인쇄</title>
       <style>
         @page { size: A4 portrait; margin: 15mm; }
-        body {
-          font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
-          color: #333;
-          margin: 0;
-          padding: 0;
-        }
-        .header {
-          text-align: center;
-          margin-bottom: 20px;
-          border-bottom: 2px solid #333;
-          padding-bottom: 10px;
-        }
-        .header h1 {
-          margin: 0;
-          font-size: 24px;
-          color: #111;
-        }
-        .header p {
-          margin: 5px 0 0 0;
-          font-size: 12px;
-          color: #666;
-        }
-        table {
-          width: 100%;
-          border-collapse: collapse;
-          font-size: 13px;
-        }
-        th, td {
-          border: 1px solid #ddd;
-          padding: 8px;
-        }
-        th {
-          background-color: #f8f9fa;
-          color: #333;
-          font-weight: bold;
-          text-align: center;
-        }
-        tr:nth-child(even) {
-          background-color: #fafafa;
-        }
-        .footer {
-          margin-top: 30px;
-          text-align: right;
-          font-size: 11px;
-          color: #888;
-        }
-        .barcode {
-          max-width: 100%;
-          height: auto;
-        }
+        body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #333; margin: 0; padding: 0; }
+        .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 10px; }
+        .header h1 { margin: 0; font-size: 24px; color: #111; }
+        .header p { margin: 5px 0 0 0; font-size: 12px; color: #666; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { border: 1px solid #ddd; padding: 8px; }
+        th { background-color: #f8f9fa; color: #333; font-weight: bold; text-align: center; }
+        tr:nth-child(even) { background-color: #fafafa; }
+        .footer { margin-top: 30px; text-align: right; font-size: 11px; color: #888; }
+        .barcode { max-width: 100%; height: auto; }
       </style>
-      <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
     </head>
     <body>
       <div class="header">
         <h1>${title}</h1>
         <p>인쇄 일시: ${currentDate} | 총 품목 수: ${items.length}개</p>
       </div>
-      
       <table>
         <thead>
           <tr>
@@ -125,18 +146,7 @@ export const printItems = (title: string, items: PrintItem[], includeBarcode: bo
           ${rowsHtml}
         </tbody>
       </table>
-
-      <div class="footer">
-        Powered by COVILONE
-      </div>
-      
-      <script>
-        window.onload = function() {
-          if (window.JsBarcode) {
-            JsBarcode(".barcode").init();
-          }
-        }
-      </script>
+      <div class="footer">Powered by COVILONE</div>
     </body>
     </html>
   `;
@@ -145,13 +155,12 @@ export const printItems = (title: string, items: PrintItem[], includeBarcode: bo
   doc.write(html);
   doc.close();
 
-  // Wait for scripts to load and images to render
+  // Wait for images to render
   setTimeout(() => {
     iframe.contentWindow?.focus();
     iframe.contentWindow?.print();
-    // Remove iframe after printing dialog is done
     setTimeout(() => {
       document.body.removeChild(iframe);
     }, 1000);
-  }, 1000);
+  }, 500);
 };

@@ -376,6 +376,8 @@
   "PDF 다운로드": "Download PDF",
   "PDF 또는 이미지(2MB 이하) 업로드 시 서버 해시 계산 후 인사 담당자 검토 대기열에 등록됩니다.": "Upload PDF or image (max 2MB) to compute server hash and register in HR review queue.",
   "PDF 성적서 다운로드": "Download PDF report",
+  "PDF 저장": "Save PDF",
+  "PDF 저장에 실패했습니다.": "Failed to save PDF.",
   "PDF 저장중...": "Saving PDF...",
   "PDF 파일만 업로드 가능합니다.": "Only PDF files can be uploaded.",
   "PII 법정보존기한": "PII 법정보존기한",
