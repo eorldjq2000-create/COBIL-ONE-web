@@ -63,8 +63,10 @@ export function computeApprovalCategories(allDocs: ApprovalDocItem[], appUser: A
   const myProgress = myDrafts.filter(d => d.status === "PENDING");
   // 6. 내 문서 - 완료
   const myCompleted = myDrafts.filter(d => d.status === "APPROVED");
-  // 7. 내 문서 - 반려
-  const myRejected = myDrafts.filter(d => d.status === "REJECTED");
+  // 7. 내 문서 - 반려 / 회수
+  const myRejected = myDrafts.filter(d => d.status === "REJECTED" || d.status === "WITHDRAWN");
+  // 내 문서 - 회수됨
+  const myWithdrawn = myDrafts.filter(d => d.status === "WITHDRAWN");
   // 8. 내 문서 - 임시 저장
   const myTemp: ApprovalDocItem[] = [];
 
@@ -77,7 +79,7 @@ export function computeApprovalCategories(allDocs: ApprovalDocItem[], appUser: A
   // 10. 문서함 - 참조 문서
   const refDocs = allDocsVisible.filter(d => d.requester_uid !== myUid && d.status === "APPROVED");
 
-  const getFilteredList = (category: ApprovalCategory): ApprovalDocItem[] => {
+  const getFilteredList = (category: ApprovalCategory | string): ApprovalDocItem[] => {
     switch (category) {
       case "pending": return pendingDocs;
       case "to_check": return toCheckDocs;
@@ -86,6 +88,7 @@ export function computeApprovalCategories(allDocs: ApprovalDocItem[], appUser: A
       case "my_progress": return myProgress;
       case "my_completed": return myCompleted;
       case "my_rejected": return myRejected;
+      case "my_withdrawn": return myWithdrawn;
       case "my_temp": return myTemp;
       case "all_docs": return allDocsVisible;
       case "ref_docs": return refDocs;
@@ -102,3 +105,23 @@ export function computeApprovalCategories(allDocs: ApprovalDocItem[], appUser: A
 
   return { getFilteredList, counts };
 }
+
+/**
+ * 결재 문서 검색 필터 (순수 함수)
+ * - 제목, 기안자 이름, 문서 종류 대상
+ * - 대소문자 및 공백 무시
+ */
+export function filterBySearch(docs: ApprovalDocItem[], q: string): ApprovalDocItem[] {
+  if (!docs || !Array.isArray(docs)) return [];
+  if (!q || !q.trim()) return docs;
+  const normalize = (val: unknown) => String(val || '').toLowerCase().replace(/\s+/g, '');
+  const needle = normalize(q);
+  if (!needle) return docs;
+  return docs.filter((doc) => {
+    const title = normalize(doc.title);
+    const drafter = normalize(doc.requester_name || doc.drafter_name || doc.employee_name);
+    const docType = normalize(doc.doc_type || doc.type);
+    return title.includes(needle) || drafter.includes(needle) || docType.includes(needle);
+  });
+}
+

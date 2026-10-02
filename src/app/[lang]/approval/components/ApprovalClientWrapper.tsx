@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useApprovalDashboard } from '@/hooks/useApprovalDashboard';
@@ -11,6 +11,8 @@ import ApprovalAiBriefingCard from '@/components/approval/ApprovalAiBriefingCard
 import ApprovalTimelineWidget from '@/components/approval/ApprovalTimelineWidget';
 import ApprovalFormManage from '@/components/approval/ApprovalFormManage';
 import ApprovalPolicyManage from '@/components/approval/policy/ApprovalPolicyManage';
+import ApprovalSearchBox from '@/components/approval/components/ApprovalSearchBox';
+import { filterBySearch } from '@/hooks/approval-dashboard/filterUtils';
 import { useApprovalPolicy } from '@/hooks/useApprovalPolicy';
 import { ApprovalKpiCards } from '@/components/approval/ApprovalKpiCards';
 import { FileText, Plus, Sparkles, BookOpen } from "lucide-react";
@@ -23,23 +25,14 @@ export function ApprovalClientWrapper() {
   const { startTour, openManual } = useGuideTour();
   const searchParams = useSearchParams();
   const {
-    loading,
-    activeCategory,
-    setActiveCategory,
-    showFormModal,
-    setShowFormModal,
-    selectedDoc,
-    setSelectedDoc,
-    comment,
-    setComment,
-    filteredDocs,
-    counts,
-    handleCreateDocument,
-    handleProcessDocument,
-    handleReserveDocument,
-    targetMonth,
-    setTargetMonth
+    loading, activeCategory, setActiveCategory, showFormModal, setShowFormModal,
+    selectedDoc, setSelectedDoc, comment, setComment, filteredDocs, counts,
+    handleCreateDocument, handleProcessDocument, handleReserveDocument,
+    targetMonth, setTargetMonth,
   } = useApprovalDashboard();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchedDocs = useMemo(() => filterBySearch(filteredDocs, searchQuery), [filteredDocs, searchQuery]);
 
   useEffect(() => {
     const tab = searchParams?.get("tab");
@@ -154,6 +147,9 @@ export function ApprovalClientWrapper() {
         </div>
       )}
 
+      {/* 결재 문서 통합 검색 */}
+      <ApprovalSearchBox searchQuery={searchQuery} onSearchChange={setSearchQuery} />
+
       {/* 본문 레이아웃 (사이드바 + 메인 테이블 이원화) */}
       <div className="flex flex-col md:flex-row gap-6 md:items-start">
         <ApprovalSidebar
@@ -169,7 +165,7 @@ export function ApprovalClientWrapper() {
           <ApprovalPolicyManage />
         ) : (
           <ApprovalDocTable
-            filteredDocs={filteredDocs}
+            filteredDocs={searchedDocs}
             loading={loading}
             selectedDoc={selectedDoc}
             setSelectedDoc={setSelectedDoc}

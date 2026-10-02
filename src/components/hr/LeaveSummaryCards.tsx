@@ -11,6 +11,7 @@ import { LeaveGrantHistory } from "./LeaveGrantHistory";
 import { toKstDateString } from "@/lib/kst";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import LeavePromotionBadge from "./LeavePromotionBadge";
 import { toast } from "sonner";
 import ModalPortal from "@/components/common/ModalPortal";
 
@@ -25,9 +26,7 @@ export default function LeaveSummaryCards({ usedSickDays = 0, targetUid }: Leave
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
-
   const hasHrPerm = canManageHr(appUser);
-
   const [selectedUid, setSelectedUid] = useState<string>(targetUid || appUser?.uid || "");
   const [staffList, setStaffList] = useState([] as Array<{ uid: string; name: string; rank?: string }>);
   const [showHistory, setShowHistory] = useState(false), [showAdjustModal, setShowAdjustModal] = useState(false);
@@ -78,14 +77,12 @@ export default function LeaveSummaryCards({ usedSickDays = 0, targetUid }: Leave
       toast.error(err.message || t("조정 오류"));
     } finally { setAdjusting(false); }
   };
-
   const annAvail = balance?.annual?.available_hours || 0, monAvail = balance?.monthly?.available_hours || 0;
   const totalAvail = annAvail + monAvail, isOverused = totalAvail < 0;
   const isMonthly = monAvail > 0, isPositive = adjSign > 0;
   const totalUsed = (balance?.annual?.used_hours || 0) + (balance?.monthly?.used_hours || 0);
   const totalPending = (balance?.annual?.pending_hours || 0) + (balance?.monthly?.pending_hours || 0);
   const expireDate = balance?.annual?.period_end || balance?.monthly?.period_end || "-";
-
   return (
     <div className="space-y-4">
       {hasHrPerm && staffList.length > 0 && (
@@ -127,7 +124,10 @@ export default function LeaveSummaryCards({ usedSickDays = 0, targetUid }: Leave
               <span className="text-xs font-bold text-gray-400 dark:text-neutral-500">{isMonthly ? t("남은 휴가") : t("남은 연차 잔여량")}</span>
               <h2 className={`text-xl font-extrabold font-mono ${isOverused ? "text-red-500" : "text-neutral-950 dark:text-white"}`}>{formatDaysAndHours(totalAvail)} {isOverused && `(${t("초과 사용")})`}</h2>
               <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold font-mono">{t("연차")} {formatDaysAndHours(annAvail)} · {t("월차")} {formatDaysAndHours(monAvail)}</p>
-              <p className="text-[10px] text-gray-400 font-mono">{t("소멸")} {expireDate}</p>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <p className="text-[10px] text-gray-400 font-mono">{t("소멸")} {expireDate}</p>
+                <LeavePromotionBadge availableHours={totalAvail} periodEnd={expireDate} />
+              </div>
             </div>
             <div className="p-3 bg-indigo-50 dark:bg-indigo-950/30 rounded-2xl text-indigo-650 dark:text-indigo-400"><CalendarRange className="w-6 h-6" /></div>
           </div>

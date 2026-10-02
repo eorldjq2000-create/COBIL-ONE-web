@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Check, X, ShieldAlert, Zap } from 'lucide-react';
+import { Check, X, ShieldAlert, Zap, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import DigitalSignaturePad from '../DigitalSignaturePad';
 import ApprovalStampSignSelector from './ApprovalStampSignSelector';
@@ -19,6 +19,8 @@ interface ApprovalActionFooterProps {
   userStampUrl?: string;
   userName?: string;
   onOpenStampUploader?: () => void;
+  canWithdraw?: boolean;
+  onWithdraw?: () => Promise<void>;
 }
 
 export default function ApprovalActionFooter({
@@ -32,6 +34,8 @@ export default function ApprovalActionFooter({
   userStampUrl,
   userName = '결재자',
   onOpenStampUploader,
+  canWithdraw,
+  onWithdraw,
 }: ApprovalActionFooterProps) {
   const { t, formatCurrency } = useLanguage();
 
@@ -135,6 +139,17 @@ export default function ApprovalActionFooter({
 
       {/* 5. 최종 결재/반려 액션 버튼 */}
       <div className="flex gap-2">
+        {canWithdraw && onWithdraw && (
+          <button
+            type="button"
+            onClick={onWithdraw}
+            disabled={processing}
+            className="py-2.5 px-3 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+          >
+            <RotateCcw className="w-4 h-4" /> {processing ? t('처리 중...') : t('회수')}
+          </button>
+        )}
+
         <button
           onClick={() => onAction("REJECTED")}
           disabled={processing}

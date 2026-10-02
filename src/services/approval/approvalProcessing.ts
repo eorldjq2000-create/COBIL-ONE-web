@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { FinanceService } from '../finance.service';
 import { notifyBudgetCrossing } from '@/services/budget/expenseBudgetGate';
 import { resolveApproverAuth } from './approvalAuth';
+import { computeApprovalContentHash } from './approvalContentHash';
 import { ApprovalPolicyConfig, DEFAULT_APPROVAL_POLICY } from '@/types/approvalPolicy';
 import { RankWeight, RankType } from '@/constants/rankWeight';
 
@@ -223,11 +224,20 @@ export async function processApprovalRequest(
         }
       }
 
+      const isWorkflowCompleted = nextStatus === 'COMPLETED';
+      const workflowHashFields = isWorkflowCompleted
+        ? {
+            content_hash: computeApprovalContentHash({ ...data, approval_line: updatedLine, status: 'COMPLETED' }),
+            hashed_at: new Date().toISOString(),
+          }
+        : {};
+
       t.update(docRef, {
         current_step_order: nextOrder,
         approval_line: updatedLine,
         status: nextStatus,
         pending_since: nextStatus === 'COMPLETED' ? null : new Date().toISOString(),
+        ...workflowHashFields,
         updated_at: FieldValue.serverTimestamp()
       });
       return { success: true, status: nextStatus };
@@ -286,9 +296,18 @@ export async function processApprovalRequest(
         action,
         time: new Date().toISOString()
       };
+      const isSimpleApproved = action === 'APPROVED';
+      const simpleHashFields = isSimpleApproved
+        ? {
+            content_hash: computeApprovalContentHash({ ...data, status: 'APPROVED' }),
+            hashed_at: new Date().toISOString(),
+          }
+        : {};
+
       t.update(docRef, {
         status: action,
         comments: FieldValue.arrayUnion(newComment),
+        ...simpleHashFields,
         updated_at: FieldValue.serverTimestamp()
       });
 
@@ -380,6 +399,7 @@ export async function processApprovalRequest(
           await verifyLeaveBalanceInTransaction(t, db, company_code, data, docRequester, docId);
         }
 
+        const finalDocForHash = { ...data, approval_line: line, current_step_index: nextIndex, status: 'APPROVED' };
         t.update(docRef, {
           status: 'APPROVED',
           current_step_index: nextIndex,
@@ -390,6 +410,8 @@ export async function processApprovalRequest(
             action: 'APPROVED',
             time: new Date().toISOString()
           }),
+          content_hash: computeApprovalContentHash(finalDocForHash),
+          hashed_at: new Date().toISOString(),
           updated_at: FieldValue.serverTimestamp()
         });
 

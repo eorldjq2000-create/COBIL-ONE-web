@@ -25,7 +25,32 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { action = 'PROCESS', collectionName = 'Approvals', approvalId, payload, comment, isProxy, actualApproverStr, approvalAction, signatureDataUrl } = body;
+    const {
+      action = 'PROCESS', collectionName = 'Approvals', approvalId, payload,
+      comment, isProxy, actualApproverStr, approvalAction, signatureDataUrl, updates,
+    } = body;
+
+    if (action === 'WITHDRAW') {
+      if (!approvalId) {
+        return NextResponse.json({ error: "결재 문서 ID가 없습니다." }, { status: 400 });
+      }
+      const { withdrawApprovalRequest } = await import('@/services/approval/approvalWithdraw');
+      const result = await withdrawApprovalRequest(
+        company_code, collectionName, approvalId, uid, comment, actualApproverStr
+      );
+      return NextResponse.json(result, { status: 200 });
+    }
+
+    if (action === 'RESUBMIT') {
+      if (!approvalId) {
+        return NextResponse.json({ error: "결재 문서 ID가 없습니다." }, { status: 400 });
+      }
+      const { resubmitApprovalRequest } = await import('@/services/approval/approvalWithdraw');
+      const result = await resubmitApprovalRequest(
+        company_code, collectionName, approvalId, uid, updates, comment, actualApproverStr
+      );
+      return NextResponse.json(result, { status: 200 });
+    }
 
     if (action === 'CREATE') {
       if (!payload) {
@@ -36,8 +61,9 @@ export async function POST(request: NextRequest) {
     }
 
     const ALLOWED_APPROVAL_COLLECTIONS = ['Approvals', 'LeaveRequests', 'Workflow_Docs'] as const;
+    type AllowedCollection = (typeof ALLOWED_APPROVAL_COLLECTIONS)[number];
     if (action !== 'CREATE') {
-      if (!collectionName || !ALLOWED_APPROVAL_COLLECTIONS.includes(collectionName as any)) {
+      if (!collectionName || !ALLOWED_APPROVAL_COLLECTIONS.includes(collectionName as AllowedCollection)) {
         return NextResponse.json({ error: "허용되지 않은 결재 대상 컬렉션입니다." }, { status: 400 });
       }
     }
@@ -69,6 +95,12 @@ export async function POST(request: NextRequest) {
         { error: msg, code: 'BUDGET_BLOCKED', budget_check: error.budget_check },
         { status: 409 }
       );
+    }
+    if (error.code === 'ALREADY_IN_REVIEW' || error.status === 409 || error.code === 409) {
+      return NextResponse.json({ error: msg, code: error.code || 'CONFLICT' }, { status: 409 });
+    }
+    if (error.code === 'NOT_SUPPORTED') {
+      return NextResponse.json({ error: msg, code: 'NOT_SUPPORTED' }, { status: 400 });
     }
     if (error.status === 403 || error.code === 403 || msg.includes('기안자 본인') || msg.includes('대표(master)만') || msg.includes('대표(master) 또는')) {
       return NextResponse.json({ error: msg }, { status: 403 });

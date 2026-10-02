@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Clock, Plus, Send, FileText, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, Plus, Send, FileText, ShieldCheck, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,40 +11,36 @@ import { useEmploymentContracts, EmploymentContract } from '@/hooks/hr/useEmploy
 import { ContractType, WageType } from '@/validators/hrContract.schema';
 import { canManageHr } from '@/utils/permissions/clientPermissions';
 import ModalPortal from '@/components/common/ModalPortal';
+import ContractPrintModal from './ContractPrintModal';
 
 export default function ContractsContent() {
   const lang = (useParams()?.lang as string) || 'ko';
   const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const { contracts, loading, createContract, sendContract, signContract } = useEmploymentContracts();
-
   const [showModal, setShowModal] = useState(false);
   const [empUid, setEmpUid] = useState(''), [cType, setCType] = useState<ContractType>('정규직'), [wType, setWType] = useState<WageType>('월급');
   const [wAmount, setWAmount] = useState('3200000'), [hours, setHours] = useState('40'), [sDate, setSDate] = useState(new Date().toISOString().slice(0, 10));
   const [eDate, setEDate] = useState(''), [duties, setDuties] = useState('업무 일반 및 담당 직무 수행');
   const [signingContract, setSigningContract] = useState<EmploymentContract | null>(null), [agreeCheck, setAgreeCheck] = useState(false);
-
+  const [printingContract, setPrintingContract] = useState<EmploymentContract | null>(null);
   const isHrAdmin = canManageHr(appUser);
-
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!empUid.trim()) return toast.error(t('직원 UID를 입력하세요.'));
     const wage = Number(wAmount), h = Number(hours);
     if (!wage || wage <= 0) return toast.error(t('급여액은 양수여야 합니다.'));
     if (!h || h < 1 || h > 52) return toast.error(t('주 소정근로시간은 1~52시간 범위여야 합니다.'));
-
     const ok = await createContract({
       employee_uid: empUid.trim(), contract_type: cType, wage_type: wType, wage_amount: wage,
       work_hours_per_week: h, start_date: sDate, end_date: eDate.trim() || null, duties: duties.trim() || '업무 일반',
     });
     if (ok) { setShowModal(false); setEmpUid(''); }
   };
-
   const handleSign = async () => {
     if (!signingContract || !agreeCheck) return toast.error(t('계약서 내용 확인 및 동의에 체크해주세요.'));
     if (await signContract(signingContract.id)) { setSigningContract(null); setAgreeCheck(false); }
   };
-
   return (
     <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 p-6 space-y-6 font-jakarta">
       <header className="flex items-center justify-between">
@@ -63,7 +59,6 @@ export default function ContractsContent() {
           </button>
         )}
       </header>
-
       {loading ? (
         <div className="p-12 text-center text-xs text-neutral-400 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl">{t('근로계약서 목록을 불러오는 중입니다...')}</div>
       ) : contracts.length === 0 ? (
@@ -98,14 +93,22 @@ export default function ContractsContent() {
                     </button>
                   )}
                   {c.status === 'SENT' && !isMine && <span className="px-3 py-1 bg-amber-500/10 text-amber-500 font-bold rounded-lg flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{t('서명 대기 중')}</span>}
-                  {c.status === 'SIGNED' && <span className="px-3 py-1 bg-emerald-500/10 text-emerald-500 font-bold rounded-lg flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />{t('서명 완료')}</span>}
+                  {c.status === 'SIGNED' && (
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-3 py-1 bg-emerald-500/10 text-emerald-500 font-bold rounded-lg flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />{t('서명 완료')}</span>
+                      <button
+                        type="button"
+                        onClick={() => setPrintingContract(c)}
+                        className="px-2.5 py-1 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 font-bold rounded-lg flex items-center gap-1 border border-neutral-300"
+                      ><Printer className="w-3.5 h-3.5" />{t('PDF')}</button>
+                    </div>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
       )}
-
       {signingContract && (
         <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -134,7 +137,6 @@ export default function ContractsContent() {
         </div>
         </ModalPortal>
       )}
-
       {showModal && (
         <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -190,6 +192,7 @@ export default function ContractsContent() {
         </div>
         </ModalPortal>
       )}
+      {printingContract && <ContractPrintModal contract={printingContract} onClose={() => setPrintingContract(null)} />}
     </div>
   );
 }
