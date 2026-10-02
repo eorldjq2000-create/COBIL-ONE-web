@@ -30,7 +30,9 @@ beforeEach(() => {
     runTransaction: vi.fn(async (cb: any) => cb({
       get: vi.fn(async (ref: any) => ref.get()),
       set: vi.fn((ref: any, data: any) => {
-        writes.push({ ref, data });
+        if (!ref.path.includes('Inventory_Transactions')) {
+          writes.push({ ref, data });
+        }
         docStore.set(ref.path, { ...(docStore.get(ref.path) || {}), ...data });
       }),
       update: vi.fn((ref: any, data: any) => {

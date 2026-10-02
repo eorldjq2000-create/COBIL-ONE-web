@@ -3,6 +3,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { checkWritePermission } from "@/utils/permissions";
+import { parseReasonCode } from "@/lib/inventory/reasonCodes";
 
 function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
   if (quantity <= 0) return "품절";
@@ -33,7 +34,12 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { listId, materialCode, qty, type } = body;
+    const { listId, materialCode, qty, type, reason_code: rawReasonCode } = body;
+
+    const reasonCode = parseReasonCode(rawReasonCode);
+    if (reasonCode === 'INVALID') {
+      return NextResponse.json({ error: "INVALID_REASON_CODE" }, { status: 400 });
+    }
 
     if (!listId || !materialCode || qty === undefined || (type !== "IN" && type !== "OUT")) {
       return NextResponse.json({ error: "올바르지 않은 파라미터입니다." }, { status: 400 });
@@ -74,7 +80,7 @@ export async function POST(request: NextRequest) {
       });
 
       const txRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc();
-      transaction.set(txRef, {
+      const txPayload: Record<string, any> = {
         company_code: company_code,
         item_id: itemDoc.id,
         item_name: itemData.item_name || materialCode,
@@ -87,7 +93,11 @@ export async function POST(request: NextRequest) {
         created_by: verifiedUid,
         user_name: userName,
         memo: "모바일 현장 입출고"
-      });
+      };
+      if (reasonCode) {
+        txPayload.reason_code = reasonCode;
+      }
+      transaction.set(txRef, txPayload);
     });
 
     return NextResponse.json({ success: true }, { status: 200 });

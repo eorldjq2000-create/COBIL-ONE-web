@@ -3,6 +3,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { checkWritePermission } from "@/utils/permissions";
+import { parseReasonCode } from "@/lib/inventory/reasonCodes";
 
 function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
   if (quantity <= 0) return "품절";
@@ -35,7 +36,22 @@ export async function POST(request: NextRequest) {
     }
 
     const payload = await request.json();
-    const { listId, scannedItem, actionType, qty, memo, serialsToAdd, selectedSerialsToSubtract, userName } = payload;
+    const {
+      listId,
+      scannedItem,
+      actionType,
+      qty,
+      memo,
+      serialsToAdd,
+      selectedSerialsToSubtract,
+      userName,
+      reason_code: rawReasonCode,
+    } = payload;
+
+    const reasonCode = parseReasonCode(rawReasonCode);
+    if (reasonCode === 'INVALID') {
+      return NextResponse.json({ error: "INVALID_REASON_CODE" }, { status: 400 });
+    }
 
     if (!listId || !scannedItem || !actionType) {
       return NextResponse.json({ error: "Bad Request: Missing required parameters" }, { status: 400 });
@@ -82,7 +98,7 @@ export async function POST(request: NextRequest) {
       
       // Log transaction
       const txRef = adminDb.collection("Companies").doc(userCompanyCode).collection("Inventory_Transactions").doc();
-      transaction.set(txRef, {
+      const txPayload: Record<string, any> = {
         company_code: userCompanyCode,
         item_id: scannedItem.id,
         item_name: scannedItem.item_name,
@@ -96,7 +112,11 @@ export async function POST(request: NextRequest) {
         user_name: userName || "Unknown",
         memo: memo?.trim() || null,
         serials: actionType === 'add' ? (serialsToAdd || []) : (selectedSerialsToSubtract || [])
-      });
+      };
+      if (reasonCode) {
+        txPayload.reason_code = reasonCode;
+      }
+      transaction.set(txRef, txPayload);
 
       // Write serial numbers status
       if (actionType === 'add' && serialsToAdd) {

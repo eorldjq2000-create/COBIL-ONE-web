@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from "@/lib/api-auth";
 import { checkWritePermission } from "@/utils/permissions";
+import { parseReasonCode } from "@/lib/inventory/reasonCodes";
 
 function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
   if (quantity <= 0) return "품절";
@@ -20,7 +21,12 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     // eslint-disable-next-line no-restricted-syntax -- payload body key fallback compatibility for clients sending companyCode
     const company_code = body.company_code || body.companyCode;
-    const { listId, item, type, qty, memo, newUnit, idempotencyKey } = body;
+    const { listId, item, type, qty, memo, newUnit, idempotencyKey, reason_code: rawReasonCode } = body;
+
+    const reasonCode = parseReasonCode(rawReasonCode);
+    if (reasonCode === 'INVALID') {
+      return NextResponse.json({ success: false, error: "INVALID_REASON_CODE" }, { status: 400 });
+    }
 
     if (!company_code || !listId || !item || !idempotencyKey) {
       return NextResponse.json({ success: false, error: "Missing required fields (including idempotencyKey)" }, { status: 400 });
@@ -81,7 +87,7 @@ export async function POST(req: NextRequest) {
 
       if (newQty < 0) throw new Error("INSUFFICIENT_STOCK");
 
-      const safetyStock = Number(itemDoc.data()?.safety_stock || 0);
+      const safetyStock = Number(itemDoc.data()?.safety_stock ?? 10);
       const status = calculateStatus(newQty, safetyStock);
 
       const updatePayload: { quantity: number; status: string; updated_at: any; unit?: string } = {
@@ -94,13 +100,17 @@ export async function POST(req: NextRequest) {
 
       if (txType && diff > 0) {
         const txLogRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc();
-        transaction.set(txLogRef, {
+        const txLogPayload: Record<string, any> = {
           company_code, list_id: listId, item_id: item.item_id, item_name: item.item_name,
           sku_code: item.sku_code || null, type: txType, quantity: Number(diff),
           prev_quantity: Number(currentQty), next_quantity: Number(newQty),
           memo: memo || "관리자 직접 재고수정", created_at: FieldValue.serverTimestamp(),
           created_by: uid || null, manager_name: userProfile?.user_name || null
-        });
+        };
+        if (reasonCode) {
+          txLogPayload.reason_code = reasonCode;
+        }
+        transaction.set(txLogRef, txLogPayload);
       }
 
       transaction.create(idempotencyRef, {

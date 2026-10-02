@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from "@/lib/api-auth";
 import { checkWritePermission } from "@/utils/permissions";
+import { updateInventoryItem } from "@/services/inventory/itemUpdate";
 
 export async function POST(req: NextRequest) {
   try {
@@ -113,15 +114,24 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: true, message: "Items moved successfully" }, { status: 200 });
     }
 
-    const docRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc(itemId);
-    await docRef.update({
-      ...updateData,
-      updated_at: FieldValue.serverTimestamp()
+    const userName = userData.user_name || userData.name || userData.email || "담당자";
+    await updateInventoryItem({
+      adminDb,
+      company_code,
+      listId,
+      itemId,
+      updateData: updateData || {},
+      uid,
+      userName,
     });
 
     return NextResponse.json({ success: true, message: "Item updated successfully" }, { status: 200 });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: error.message === "Unauthorized" ? 401 : 500 });
+    const status = error.status || (error.message === "Unauthorized" ? 401 : 500);
+    return NextResponse.json(
+      { success: false, error: error.message, field: error.field },
+      { status }
+    );
   }
 }
 

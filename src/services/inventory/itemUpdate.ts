@@ -1,0 +1,174 @@
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import type { Firestore } from 'firebase-admin/firestore';
+import { calculateItemStatus } from '@/lib/inventory/companyItems';
+
+export const EDITABLE_ITEM_FIELDS = [
+  'item_name',
+  'sku_code',
+  'unit',
+  'quantity',
+  'price',
+  'safety_stock',
+  'max_stock',
+  'spec',
+  'location',
+  'item_type',
+  'expiration_date',
+  'target_client',
+  'status',
+  'folder_id',
+] as const;
+
+export interface UpdateInventoryItemParams {
+  adminDb: Firestore;
+  company_code: string;
+  listId: string;
+  itemId: string;
+  updateData: Record<string, unknown>;
+  uid: string;
+  userName: string;
+}
+
+export class FieldNotEditableError extends Error {
+  readonly status = 400;
+  readonly code = 'FIELD_NOT_EDITABLE';
+  readonly field: string;
+  constructor(field: string) {
+    super(`FIELD_NOT_EDITABLE: ${field}`);
+    this.name = 'FieldNotEditableError';
+    this.field = field;
+  }
+}
+
+export class InvalidQuantityError extends Error {
+  readonly status = 400;
+  readonly code = 'INVALID_QUANTITY';
+  constructor(message = '유효하지 않은 수량입니다.') {
+    super(message);
+    this.name = 'InvalidQuantityError';
+  }
+}
+
+export class ItemNotFoundError extends Error {
+  readonly status = 404;
+  readonly code = 'NOT_FOUND';
+  constructor(message = '품목을 찾을 수 없습니다.') {
+    super(message);
+    this.name = 'ItemNotFoundError';
+  }
+}
+
+export async function updateInventoryItem(params: UpdateInventoryItemParams) {
+  const { adminDb, company_code, listId, itemId, updateData, uid, userName } = params;
+
+  for (const key of Object.keys(updateData)) {
+    if (!(EDITABLE_ITEM_FIELDS as readonly string[]).includes(key)) {
+      throw new FieldNotEditableError(key);
+    }
+  }
+
+  const docRef = adminDb
+    .collection('Companies')
+    .doc(company_code)
+    .collection('Lists')
+    .doc(listId)
+    .collection('Items')
+    .doc(itemId);
+
+  await adminDb.runTransaction(async (transaction) => {
+    const snap = await transaction.get(docRef);
+    if (!snap.exists) {
+      throw new ItemNotFoundError();
+    }
+    const currentData = (snap.data() || {}) as Record<string, unknown>;
+    if (currentData.is_deleted === true) {
+      throw new ItemNotFoundError('삭제된 품목입니다.');
+    }
+
+    const updatePayload: Record<string, unknown> = {};
+
+    let quantityChanged = false;
+    let newQty = 0;
+
+    if ('quantity' in updateData) {
+      const parsedQty = Number(updateData.quantity);
+      if (isNaN(parsedQty) || parsedQty < 0 || !Number.isFinite(parsedQty)) {
+        throw new InvalidQuantityError('수량은 0 이상의 숫자여야 합니다.');
+      }
+      newQty = parsedQty;
+      const currentQty = Number(currentData.quantity ?? 0);
+
+      if (newQty !== currentQty) {
+        quantityChanged = true;
+        const diff = Math.abs(newQty - currentQty);
+        const txType = newQty > currentQty ? 'IN' : 'OUT';
+
+        const txRef = adminDb
+          .collection('Companies')
+          .doc(company_code)
+          .collection('Inventory_Transactions')
+          .doc();
+
+        const itemName = typeof updateData.item_name === 'string' && updateData.item_name
+          ? updateData.item_name
+          : (typeof currentData.item_name === 'string' ? currentData.item_name : '');
+
+        transaction.set(txRef, {
+          company_code,
+          item_id: itemId,
+          item_name: itemName,
+          list_id: listId,
+          type: txType,
+          quantity: diff,
+          previous_quantity: currentQty,
+          new_quantity: newQty,
+          created_at: FieldValue.serverTimestamp(),
+          created_by: uid,
+          user_name: userName,
+          memo: '목록에서 직접 수정',
+          reason_code: 'MANUAL_EDIT',
+        });
+
+        const rawSafety = updateData.safety_stock ?? currentData.safety_stock ?? 10;
+        const safetyStock = Number(rawSafety);
+        updatePayload.status = calculateItemStatus(newQty, isNaN(safetyStock) ? 10 : safetyStock);
+      }
+      updatePayload.quantity = newQty;
+    }
+
+    if ('price' in updateData) {
+      const parsedPrice = Number(updateData.price);
+      if (!isNaN(parsedPrice) && Number.isFinite(parsedPrice)) {
+        const currentPrice = currentData.price !== undefined ? Number(currentData.price) : undefined;
+        if (parsedPrice !== currentPrice) {
+          const rawHistory = Array.isArray(currentData.price_history) ? currentData.price_history : [];
+          const history = [...rawHistory];
+          history.push({
+            prev_price: currentPrice !== undefined && !isNaN(currentPrice) ? currentPrice : null,
+            price: parsedPrice,
+            changed_at: Timestamp.now(),
+            changed_by: uid,
+          });
+          if (history.length > 20) {
+            history.splice(0, history.length - 20);
+          }
+          updatePayload.price_history = history;
+        }
+        updatePayload.price = parsedPrice;
+      }
+    }
+
+    for (const [key, val] of Object.entries(updateData)) {
+      if (key === 'quantity' || key === 'price') {
+        continue;
+      }
+      if (key === 'status' && quantityChanged) {
+        continue;
+      }
+      updatePayload[key] = val;
+    }
+
+    updatePayload.updated_at = FieldValue.serverTimestamp();
+    transaction.update(docRef, updatePayload);
+  });
+}
