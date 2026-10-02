@@ -7,7 +7,16 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 interface MasterItemFormProps {
   warehouses: Warehouse[]
-  onAdd: (warehouseId: string, name: string, sku: string, unit: string, safetyStock: number, price: number) => Promise<boolean>
+  onAdd: (
+    warehouseId: string,
+    name: string,
+    sku: string,
+    unit: string,
+    safetyStock: number,
+    price: number,
+    packUnit?: string | null,
+    packSize?: number | null
+  ) => Promise<boolean>
   onClose: () => void
 }
 
@@ -17,6 +26,8 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
   const [sku, setSku] = useState("")
   const [unit, setUnit] = useState("개")
   const [safetyStock, setSafetyStock] = useState(10)
+  const [packUnit, setPackUnit] = useState("")
+  const [packSize, setPackSize] = useState<number | "">("")
   const [price, setPrice] = useState(0)
   const [warehouseId, setWarehouseId] = useState(warehouses[0]?.id || "")
   const [submitting, setSubmitting] = useState(false)
@@ -24,7 +35,18 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSubmitting(true)
-    const success = await onAdd(warehouseId, name.trim(), sku.trim(), unit, safetyStock, price)
+    const parsedPackSize = packSize === "" ? null : Number(packSize)
+    const trimmedPackUnit = packUnit.trim() || null
+    const success = await onAdd(
+      warehouseId,
+      name.trim(),
+      sku.trim(),
+      unit,
+      safetyStock,
+      price,
+      trimmedPackUnit,
+      parsedPackSize
+    )
     setSubmitting(false)
     if (success) {
       onClose()
@@ -40,7 +62,7 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div>
           <label htmlFor="masteritemform-select-1" className="block text-xs font-semibold text-neutral-500 mb-1">{t('소속 창고')}</label>
           <select id="masteritemform-select-1"
@@ -54,7 +76,7 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
             ))}
           </select>
         </div>
-        <div className="md:col-span-2">
+        <div className="md:col-span-2 lg:col-span-1">
           <label htmlFor="masteritemform-input-2" className="block text-xs font-semibold text-neutral-500 mb-1">{t('품목명')}</label>
           <input id="masteritemform-input-2"
             type="text"
@@ -99,6 +121,29 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
             disabled={submitting}
             value={safetyStock}
             onChange={e => setSafetyStock(Number(e.target.value) || 0)}
+            className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm text-right font-bold"
+          />
+        </div>
+        <div>
+          <label htmlFor="masteritemform-input-packunit" className="block text-xs font-semibold text-neutral-500 mb-1">{t('포장 단위')}</label>
+          <input id="masteritemform-input-packunit"
+            type="text"
+            disabled={submitting}
+            value={packUnit}
+            onChange={e => setPackUnit(e.target.value)}
+            placeholder={t('박스, 카톤 등')}
+            className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm"
+          />
+        </div>
+        <div>
+          <label htmlFor="masteritemform-input-packsize" className="block text-xs font-semibold text-neutral-500 mb-1">{t('입수량')}</label>
+          <input id="masteritemform-input-packsize"
+            type="number"
+            min={2}
+            disabled={submitting}
+            value={packSize}
+            onChange={e => setPackSize(e.target.value === '' ? '' : Number(e.target.value))}
+            placeholder={t('1박스당 수량')}
             className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm text-right font-bold"
           />
         </div>

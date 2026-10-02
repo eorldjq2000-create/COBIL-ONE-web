@@ -4,6 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from "@/lib/api-auth";
 import { checkWritePermission } from "@/utils/permissions";
 import { updateInventoryItem } from "@/services/inventory/itemUpdate";
+import { validateItemCreate, buildCreatedItemPayload } from "@/services/inventory/itemCreate";
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,9 +16,9 @@ export async function POST(req: NextRequest) {
     const userData = auth.userData;
 
     const body = await req.json();
-    const { company_code, listId, folderId, ...itemData } = body;
+    const { company_code, listId, folderId, ...rawItemData } = body;
 
-    if (!company_code || !listId || !folderId || !itemData.item_name) {
+    if (!company_code || !listId || !folderId || !rawItemData.item_name) {
       return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
     }
 
@@ -31,20 +32,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
     }
 
+    const validated = validateItemCreate(rawItemData);
+    const itemPayload = buildCreatedItemPayload(rawItemData, validated, {
+      company_code,
+      folder_id: folderId,
+    });
+
     const batch = adminDb.batch();
     const docRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc();
     const userName = userData.user_name || userData.name || userData.email || "시스템 사용자";
 
     batch.set(docRef, {
-      ...itemData,
-      folder_id: folderId,
-      company_code: company_code,
-      is_deleted: false,
+      ...itemPayload,
       created_at: FieldValue.serverTimestamp(),
-      updated_at: FieldValue.serverTimestamp()
+      updated_at: FieldValue.serverTimestamp(),
     });
 
-    const initQty = Number(itemData.quantity || 0);
+    const initQty = validated.quantity;
     if (initQty > 0) {
       const txRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc();
       const now = new Date();
@@ -57,8 +61,8 @@ export async function POST(req: NextRequest) {
         list_id: listId,
         folder_id: folderId,
         item_id: docRef.id,
-        item_name: itemData.item_name,
-        sku_code: itemData.sku_code || "",
+        item_name: rawItemData.item_name,
+        sku_code: rawItemData.sku_code || "",
         type: "IN",
         quantity: initQty,
         memo: "신규 자재 직접 등록 (초기 입고)",
@@ -66,7 +70,8 @@ export async function POST(req: NextRequest) {
         created_by: uid,
         date: kstDate,
         month: kstMonth,
-        created_at: FieldValue.serverTimestamp()
+        created_at: FieldValue.serverTimestamp(),
+        reason_code: "RECEIPT",
       });
     }
 
@@ -74,7 +79,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, message: "Item created successfully", id: docRef.id }, { status: 200 });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: error.message === "Unauthorized" ? 401 : 500 });
+    const status = error.status || (error.message === "Unauthorized" ? 401 : 500);
+    return NextResponse.json(
+      { success: false, error: error.message, code: error.code, field: error.field },
+      { status }
+    );
   }
 }
 

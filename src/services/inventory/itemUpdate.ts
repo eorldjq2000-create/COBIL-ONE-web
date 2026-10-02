@@ -1,6 +1,9 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { Firestore } from 'firebase-admin/firestore';
 import { calculateItemStatus } from '@/lib/inventory/companyItems';
+import { applyPackFieldsUpdate, InvalidPackFieldsError } from '@/lib/inventory/packUnit';
+
+export { InvalidPackFieldsError };
 
 export const EDITABLE_ITEM_FIELDS = [
   'item_name',
@@ -17,6 +20,8 @@ export const EDITABLE_ITEM_FIELDS = [
   'target_client',
   'status',
   'folder_id',
+  'pack_unit',
+  'pack_size',
 ] as const;
 
 export interface UpdateInventoryItemParams {
@@ -169,8 +174,17 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
       }
     }
 
+    applyPackFieldsUpdate(updateData, updatePayload);
+
     for (const [key, val] of Object.entries(updateData)) {
-      if (key === 'quantity' || key === 'price' || key === 'status' || key === 'safety_stock') {
+      if (
+        key === 'quantity' ||
+        key === 'price' ||
+        key === 'status' ||
+        key === 'safety_stock' ||
+        key === 'pack_unit' ||
+        key === 'pack_size'
+      ) {
         continue;
       }
       updatePayload[key] = val;

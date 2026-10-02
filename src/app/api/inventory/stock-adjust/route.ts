@@ -4,6 +4,11 @@ import { verifyUser } from "@/lib/api-auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { checkWritePermission } from "@/utils/permissions";
 import { parseReasonCode } from "@/lib/inventory/reasonCodes";
+import {
+  canOverrideNegativeStock,
+  NegativeOverrideForbiddenError,
+  ReasonRequiredError,
+} from "@/lib/inventory/negativeOverride";
 
 function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
   if (quantity <= 0) return "품절";
@@ -34,7 +39,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { listId, materialCode, qty, type, reason_code: rawReasonCode } = body;
+    const { listId, materialCode, qty, type, reason_code: rawReasonCode, allow_negative } = body;
 
     const reasonCode = parseReasonCode(rawReasonCode);
     if (reasonCode === 'INVALID') {
@@ -66,8 +71,19 @@ export async function POST(request: NextRequest) {
       const currentQty = Number(itemData.quantity || 0);
       const safetyStock = Number(itemData.safety_stock ?? 10);
 
+      let isNegativeOverride = false;
       if (type === "OUT" && currentQty < adjustQty) {
-        throw new Error(`[음수 재고 방지 차단] 현재 재고(${currentQty}개)보다 출고 요청 수량(${adjustQty}개)이 큽니다.`);
+        if (allow_negative === true) {
+          if (!canOverrideNegativeStock(authResult.userData)) {
+            throw new NegativeOverrideForbiddenError();
+          }
+          if (!reasonCode) {
+            throw new ReasonRequiredError();
+          }
+          isNegativeOverride = true;
+        } else {
+          throw new Error(`[음수 재고 방지 차단] 현재 재고(${currentQty}개)보다 출고 요청 수량(${adjustQty}개)이 큽니다.`);
+        }
       }
 
       const newQty = type === "IN" ? currentQty + adjustQty : currentQty - adjustQty;
@@ -97,6 +113,9 @@ export async function POST(request: NextRequest) {
       if (reasonCode) {
         txPayload.reason_code = reasonCode;
       }
+      if (isNegativeOverride) {
+        txPayload.negative_override = true;
+      }
       transaction.set(txRef, txPayload);
     });
 
@@ -106,8 +125,14 @@ export async function POST(request: NextRequest) {
     if (error.message === "NOT_FOUND") {
       return NextResponse.json({ error: "해당 창고에 등록된 자재를 찾을 수 없습니다." }, { status: 404 });
     }
+    if (error instanceof NegativeOverrideForbiddenError || error.code === 'NEGATIVE_OVERRIDE_FORBIDDEN') {
+      return NextResponse.json({ error: error.message, code: "NEGATIVE_OVERRIDE_FORBIDDEN" }, { status: 403 });
+    }
+    if (error instanceof ReasonRequiredError || error.code === 'REASON_REQUIRED') {
+      return NextResponse.json({ error: error.message, code: "REASON_REQUIRED" }, { status: 400 });
+    }
     if (error.message && error.message.includes("[음수 재고 방지 차단]")) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ error: error.message, code: "INSUFFICIENT_STOCK" }, { status: 400 });
     }
     return NextResponse.json({ error: "재고 처리 중 서버 오류가 발생했습니다." }, { status: 500 });
   }

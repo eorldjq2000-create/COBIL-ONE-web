@@ -4,6 +4,7 @@ import { Minus, Plus, FileCheck, Trash2, History } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
 import LiquidGlassCard from "@/components/common/LiquidGlassCard"
 import type { Item } from "@/hooks/useItemTable"
+import { formatPackQty } from "@/lib/inventory/packUnit"
 
 interface ItemMobileCardsProps {
   items: Item[]
@@ -55,7 +56,13 @@ export function ItemMobileCards({
               <div className="flex justify-between items-center text-neutral-600 dark:text-neutral-300">
                 <span>{t('보유 수량')}</span>
                 <span className="font-extrabold text-base text-blue-600 dark:text-blue-400 font-mono">
-                  {item.quantity.toLocaleString()} {item.unit || "개"}
+                  {formatPackQty(
+                    item.quantity,
+                    item.unit,
+                    (item as Item & { pack_size?: number | null }).pack_size,
+                    (item as Item & { pack_unit?: string | null }).pack_unit,
+                    { useGrouping: true }
+                  )}
                 </span>
               </div>
               <div className="flex justify-between items-center text-neutral-500 text-xs">

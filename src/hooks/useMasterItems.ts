@@ -40,7 +40,16 @@ export function useMasterItems() {
     return calculateItemStatus(qty, safety)
   }
 
-  const addItem = async (warehouseId: string, name: string, sku: string, unit: string, safetyStock: number, price: number) => {
+  const addItem = async (
+    warehouseId: string,
+    name: string,
+    sku: string,
+    unit: string,
+    safetyStock: number,
+    price: number,
+    packUnit?: string | null,
+    packSize?: number | null
+  ) => {
     if (!appUser?.company_code || !warehouseId) return false
     const company_code = appUser.company_code
 
@@ -54,21 +63,29 @@ export function useMasterItems() {
         return false
       }
 
+      const payload: Record<string, unknown> = {
+        company_code,
+        listId: warehouseId,
+        folderId: 'unassigned',
+        item_name: name,
+        sku_code: sku,
+        quantity: 0,
+        unit,
+        safety_stock: safetyStock,
+        price,
+      }
+      if (packUnit && packSize) {
+        payload.pack_unit = packUnit
+        payload.pack_size = Number(packSize)
+      } else if (packUnit === null && packSize === null) {
+        payload.pack_unit = null
+        payload.pack_size = null
+      }
+
       const res = await apiFetch('/api/inventory/items', {
         method: 'POST',
-        body: JSON.stringify({
-          company_code,
-          listId: warehouseId,
-          folderId: 'unassigned',
-          item_name: name,
-          sku_code: sku,
-          quantity: 0,
-          unit,
-          safety_stock: safetyStock,
-          price
-        })
+        body: JSON.stringify(payload)
       })
-
       if (!res.ok) {
         const errData = await res.json()
         throw new Error(errData.error || '품목 등록 실패')
@@ -84,10 +101,35 @@ export function useMasterItems() {
     }
   }
 
-  const editItem = async (item: Item, name: string, sku: string, unit: string, safetyStock: number, price: number) => {
+  const editItem = async (
+    item: Item,
+    name: string,
+    sku: string,
+    unit: string,
+    safetyStock: number,
+    price: number,
+    packUnit?: string | null,
+    packSize?: number | null
+  ) => {
     if (!appUser?.company_code) return false
     try {
       const company_code = appUser.company_code
+
+      const updateData: Record<string, unknown> = {
+        item_name: name,
+        sku_code: sku,
+        unit,
+        safety_stock: Number(safetyStock) || 0,
+        price: Number(price) || 0,
+        status: calculateItemStatus(item.quantity, Number(safetyStock) || 0)
+      }
+      if (packUnit && packSize) {
+        updateData.pack_unit = packUnit
+        updateData.pack_size = Number(packSize)
+      } else if (packUnit === null && packSize === null) {
+        updateData.pack_unit = null
+        updateData.pack_size = null
+      }
 
       const res = await apiFetch('/api/inventory/items', {
         method: 'PUT',
@@ -95,14 +137,7 @@ export function useMasterItems() {
           company_code,
           listId: item.listId,
           itemId: item.id,
-          updateData: {
-            item_name: name,
-            sku_code: sku,
-            unit,
-            safety_stock: Number(safetyStock) || 0,
-            price: Number(price) || 0,
-            status: calculateItemStatus(item.quantity, Number(safetyStock) || 0)
-          }
+          updateData
         })
       })
 
@@ -136,12 +171,10 @@ export function useMasterItems() {
           itemId: item.id
         })
       })
-
       if (!res.ok) {
         const errData = await res.json()
         throw new Error(errData.error || '품목 삭제 실패')
       }
-
       toast.success("품목 마스터가 삭제되었습니다.")
       await fetchInitialData()
       return true

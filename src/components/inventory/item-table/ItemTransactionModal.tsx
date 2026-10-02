@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import type { Item } from '@/hooks/useItemTable'
@@ -30,8 +31,20 @@ export function ItemTransactionModal({
   onClose,
   onSubmit,
 }: ItemTransactionModalProps) {
+  const [unitMode, setUnitMode] = useState<'BASE' | 'PACK'>('BASE')
+
+  useEffect(() => {
+    setUnitMode('BASE')
+  }, [item])
+
   if (!item || !transactionType || typeof document === 'undefined') return null
 
+  const itemWithPack = item as Item & { pack_size?: number | null; pack_unit?: string | null }
+  const hasPack =
+    typeof itemWithPack.pack_size === 'number' &&
+    itemWithPack.pack_size >= 2 &&
+    Boolean(itemWithPack.pack_unit)
+  const packUnitName = itemWithPack.pack_unit || '박스'
   const reasons = transactionType === 'IN' ? IN_REASONS : OUT_REASONS
 
   return createPortal(
@@ -50,13 +63,46 @@ export function ItemTransactionModal({
             <div className="text-sm font-bold text-neutral-800 dark:text-neutral-250">{item.item_name}</div>
           </Field>
           <Field label={t('수량 *')}>
-            <input
-              type="number"
-              placeholder={t('증감할 수량 입력')}
-              value={quantity}
-              onChange={(event) => onQuantityChange(event.target.value)}
-              className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none"
-            />
+            <div className="flex gap-1.5 items-center">
+              <input
+                type="number"
+                placeholder={t('증감할 수량 입력')}
+                value={quantity}
+                onChange={(event) => onQuantityChange(event.target.value)}
+                className="flex-1 p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none"
+              />
+              {hasPack && (
+                <div className="inline-flex rounded-xl border border-neutral-300 dark:border-neutral-700 p-0.5 bg-neutral-100 dark:bg-neutral-800 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setUnitMode('BASE')}
+                    className={`px-2.5 py-1.5 rounded-lg font-medium transition-colors ${
+                      unitMode === 'BASE'
+                        ? 'bg-white dark:bg-neutral-950 text-blue-600 shadow-sm'
+                        : 'text-neutral-500'
+                    }`}
+                  >
+                    {t('낱개')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUnitMode('PACK')}
+                    className={`px-2.5 py-1.5 rounded-lg font-medium transition-colors ${
+                      unitMode === 'PACK'
+                        ? 'bg-white dark:bg-neutral-950 text-blue-600 shadow-sm'
+                        : 'text-neutral-500'
+                    }`}
+                  >
+                    {packUnitName}
+                  </button>
+                </div>
+              )}
+            </div>
+            {hasPack && unitMode === 'PACK' && (
+              <div className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-1">
+                = {((Number(quantity) || 0) * (itemWithPack.pack_size || 1)).toLocaleString()}{item.unit || t('개')}
+              </div>
+            )}
           </Field>
           <Field label={t('사유')}>
             <select
@@ -102,7 +148,11 @@ export function ItemTransactionModal({
           </button>
           <button
             onClick={() => {
-              onSubmit(item, transactionType, quantity, memo, reasonCode)
+              const finalQty =
+                unitMode === 'PACK' && hasPack
+                  ? String((Number(quantity) || 0) * (itemWithPack.pack_size || 1))
+                  : quantity
+              onSubmit(item, transactionType, finalQty, memo, reasonCode)
               onClose()
             }}
             className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-lg"

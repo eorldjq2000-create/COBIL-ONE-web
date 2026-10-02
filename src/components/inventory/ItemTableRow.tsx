@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Item } from "@/hooks/useItemTable";
+import { formatPackQty } from "@/lib/inventory/packUnit";
 import { Edit2 } from "lucide-react";
 import ItemTableRowStatusBadge from "./item-table-row/ItemTableRowStatusBadge";
 import ItemTableRowActions from "./item-table-row/ItemTableRowActions";
@@ -141,7 +142,14 @@ export default function ItemTableRow({
           />
         ) : (
           <div className="inline-flex items-center gap-1 font-extrabold text-neutral-900 dark:text-neutral-100 group-hover/qty:text-blue-500">
-            <span>{item.quantity} {item.unit || "개"}</span>
+            <span>
+              {formatPackQty(
+                item.quantity,
+                item.unit,
+                (item as Item & { pack_size?: number | null }).pack_size,
+                (item as Item & { pack_unit?: string | null }).pack_unit
+              )}
+            </span>
             <span className="text-xs font-normal text-neutral-400 opacity-0 group-hover/qty:opacity-100 transition-opacity"><Edit2 className="w-3 h-3" /></span>
           </div>
         )}
