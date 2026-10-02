@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyUser } from "@/lib/api-auth";
 import { checkWritePermission } from "@/utils/permissions";
 import { apiError } from "@/lib/apiErrorResponse";
+import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
 
 export async function POST(req: NextRequest) {
   try {
@@ -100,11 +101,22 @@ export async function POST(req: NextRequest) {
 
       const existingData = docSnapshot.data() || {};
 
-      // 승인된 전표(APPROVED) 수정 잠금 -> 409
-      if (existingData.status === 'APPROVED') {
-        const approvedErr: any = new Error("승인된 전표는 직접 수정할 수 없습니다. 역분개 전표를 발행해 주세요.");
-        approvedErr.status = 409;
-        throw approvedErr;
+      // 승인(APPROVED) 또는 확정(POSTED) 전표 수정 잠금 -> 409 POSTED_ENTRY_IMMUTABLE
+      if (
+        existingData.status === 'APPROVED' ||
+        (existingData.status === 'POSTED' && (existingData.date || sanitizedPayload.date))
+      ) {
+        const immutableErr = new Error("확정된 전표는 수정할 수 없습니다. 역분개 후 새 전표를 만드세요");
+        Object.assign(immutableErr, { status: 409, code: 'POSTED_ENTRY_IMMUTABLE' });
+        throw immutableErr;
+      }
+
+      // 기존 전표 date 월과 새 date 월 둘 다 검사
+      if (existingData.date) {
+        await assertMonthOpen(adminDb, company_code, String(existingData.date), transaction);
+      }
+      if (sanitizedPayload.date && sanitizedPayload.date !== existingData.date) {
+        await assertMonthOpen(adminDb, company_code, String(sanitizedPayload.date), transaction);
       }
       
       // Optimistic Locking: version 대조
@@ -135,6 +147,18 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ message: "Journal updated successfully" }, { status: 200 });
   } catch (error: any) {
+    if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
+      return NextResponse.json(
+        { error: `${error.month}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' },
+        { status: 409 }
+      );
+    }
+    if (error?.code === 'POSTED_ENTRY_IMMUTABLE') {
+      return NextResponse.json(
+        { error: error.message, code: 'POSTED_ENTRY_IMMUTABLE' },
+        { status: 409 }
+      );
+    }
     if (error.status === 409) {
       return NextResponse.json({ error: error.message, serverData: error.serverData }, { status: 409 });
     }

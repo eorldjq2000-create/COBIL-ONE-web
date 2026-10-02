@@ -13,6 +13,7 @@ import {
   assertBalanced,
 } from '@/validators/journalEntry.schema';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
+import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
 
 export async function GET(req: NextRequest) {
   try {
@@ -133,6 +134,13 @@ export async function POST(req: NextRequest) {
         }));
       }
 
+      // 회계 월 마감 잠금 검사
+      for (const entry of entriesToCheck) {
+        if (entry.date) {
+          await assertMonthOpen(db, cc, entry.date, transaction);
+        }
+      }
+
       const newIds: string[] = [];
 
       if (Array.isArray(body)) {
@@ -207,6 +215,12 @@ export async function POST(req: NextRequest) {
 
   } catch (error: any) {
     console.error('POST journal-entries API error:', error);
+    if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
+      return NextResponse.json(
+        { error: `${error.month}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' },
+        { status: 409 }
+      );
+    }
     if (error.message.startsWith('{') && error.message.includes('Already processed')) {
       const parsed = JSON.parse(error.message);
       if (parsed.isArray) {

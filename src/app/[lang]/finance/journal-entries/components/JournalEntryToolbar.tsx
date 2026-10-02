@@ -1,10 +1,17 @@
 import { useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Download, Plus, ScanText, Upload, Info, Settings } from 'lucide-react'
+import { ArrowLeft, Download, Plus, ScanText, Upload, Info, Settings, CalendarCheck } from 'lucide-react'
 import { downloadModuleExcelTemplate } from '@/lib/excelUtils'
 import { useAuth } from '@/contexts/AuthContext'
 import { hasPermission } from '@/utils/permissions'
 import { PostingModeSetting } from './PostingModeSetting'
+import { MonthLockModal } from './MonthLockModal'
+
+const OUTLINE_BTN = [
+  'px-3 py-2 border border-neutral-300 dark:border-neutral-700 font-medium rounded-lg',
+  'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800',
+  'flex items-center gap-2 transition-colors',
+].join(' ')
 
 interface JournalEntryToolbarProps {
   aiTokenBalance?: number
@@ -24,6 +31,7 @@ export function JournalEntryToolbar({
   onOpenManualForm,
 }: JournalEntryToolbarProps) {
   const [isSettingOpen, setIsSettingOpen] = useState(false);
+  const [isMonthLockOpen, setIsMonthLockOpen] = useState(false);
   const { appUser } = useAuth();
   const canConfigure = hasPermission(appUser, 'canWriteFinance');
 
@@ -41,14 +49,24 @@ export function JournalEntryToolbar({
         </h1>
         <div className="flex items-center gap-2 no-print">
           {canConfigure && (
-            <button
-              type="button"
-              onClick={() => setIsSettingOpen(true)}
-              className="px-3 py-2 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 font-medium rounded-lg flex items-center gap-2 transition-colors"
-            >
-              <Settings className="w-4 h-4" />
-              {t('전표 반영 설정')}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setIsMonthLockOpen(true)}
+                className={OUTLINE_BTN}
+              >
+                <CalendarCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                {t('월 마감')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSettingOpen(true)}
+                className={OUTLINE_BTN}
+              >
+                <Settings className="w-4 h-4" />
+                {t('전표 반영 설정')}
+              </button>
+            </>
           )}
           <button
             onClick={() => downloadModuleExcelTemplate('FINANCE')}
@@ -105,6 +123,7 @@ export function JournalEntryToolbar({
         </div>
       </div>
       <PostingModeSetting isOpen={isSettingOpen} onClose={() => setIsSettingOpen(false)} />
+      <MonthLockModal isOpen={isMonthLockOpen} onClose={() => setIsMonthLockOpen(false)} />
     </>
   );
 }

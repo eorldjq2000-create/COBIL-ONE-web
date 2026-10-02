@@ -5852,5 +5852,21 @@
   "등록된 소요 자재가 없습니다.": "No registered required materials.",
   "소요:": "Req:",
   "기반납:": "Returned:",
-  "반납가능:": "Returnable:"
+  "반납가능:": "Returnable:",
+  "월 마감": "Month Lock",
+  "회계 월 마감 관리": "Accounting Month Lock Management",
+  "회계 마감 시 해당 월의 모든 전표 등록·수정·삭제 및 연동 쓰기가 차단됩니다.": "When an accounting month is locked, all journal entry creation, editing, deletion, and integrated writes for that month are blocked.",
+  "대상 월 선택": "Select Target Month",
+  "마감 상태": "Lock Status",
+  "열림": "Open",
+  "마감된 월을 해제하시겠습니까?": "Are you sure you want to unlock this month?",
+  "마감 해제 시 수정 및 삭제가 가능해집니다.": "Unlocking allows edits and deletions for that month.",
+  "해제 확인": "Confirm Unlock",
+  "마감 해제": "Unlock Month",
+  "월 마감 실행": "Lock Month",
+  "회계 월이 마감되었습니다.": "Accounting month has been locked.",
+  "회계 월 마감이 해제되었습니다.": "Accounting month lock has been released.",
+  "마감 상태 조회에 실패했습니다.": "Failed to fetch month lock status.",
+  "마감 설정 변경에 실패했습니다.": "Failed to update month lock settings.",
+  "설정 변경에 실패했습니다.": "Failed to change settings."
 }

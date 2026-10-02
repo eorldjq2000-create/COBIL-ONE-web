@@ -8,6 +8,7 @@ import { toKstDateString } from '@/lib/kst';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
 import { ensureAccount135 } from '@/lib/finance/ensureAccount135';
+import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
 
 export async function POST(request: NextRequest) {
   try {
@@ -63,6 +64,7 @@ export async function POST(request: NextRequest) {
     };
 
     if (type === '매입' && tax > 0) {
+      await assertMonthOpen(adminDb, company_code, invoiceDate);
       await ensureAccount135(adminDb, company_code);
       const postingMode = await getPostingMode(adminDb, company_code);
       const journalRef = companyDocRef.collection('JournalEntries').doc();
@@ -92,7 +94,10 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, id: invoiceRef.id, status: 'ISSUE_PENDING' });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
+    if (error instanceof AccountingMonthLockedError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return apiError(error);
   }
 }

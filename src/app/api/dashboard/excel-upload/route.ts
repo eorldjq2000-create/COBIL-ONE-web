@@ -10,6 +10,7 @@ import { ExcelUploadRequestSchema, type ExcelUploadType } from "@/validators/exc
 import { ACCOUNT_CHART } from "@/lib/finance/accountChart";
 import { parseJournalRows } from "@/lib/finance/journalExcelParser";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
+import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
 
 const REQUIRED_PERMISSIONS: Record<ExcelUploadType, { key: "canManageWarehouse" | "canWriteFinance" | "canWriteSales"; label: string }> = {
   items: { key: "canManageWarehouse", label: "사창/재고 관리" },
@@ -71,7 +72,37 @@ export async function POST(req: NextRequest) {
           errors,
         }, { status: 400 });
       }
-      parsedEntries = entries;
+      const unlockedEntries: typeof entries = [];
+      const failedRows: Array<{ date: string; description: string; error: string }> = [];
+
+      for (const entry of entries) {
+        try {
+          await assertMonthOpen(db, cc, entry.date);
+          unlockedEntries.push(entry);
+        } catch (lockErr: unknown) {
+          if (
+            lockErr instanceof AccountingMonthLockedError ||
+            (lockErr as { code?: string })?.code === 'ACCOUNTING_MONTH_LOCKED'
+          ) {
+            const m = (lockErr as { month?: string })?.month || entry.date?.slice(0, 7);
+            failedRows.push({
+              date: entry.date,
+              description: entry.description || '',
+              error: `${m}은 회계 마감된 달입니다`,
+            });
+          } else {
+            throw lockErr;
+          }
+        }
+      }
+
+      if (unlockedEntries.length === 0 && failedRows.length > 0) {
+        return NextResponse.json({
+          error: `업로드할 전표가 모두 마감된 달에 속해 있습니다. (${failedRows.length}건 실패)`,
+          errors: failedRows.map((f) => `${f.date}: ${f.error}`),
+        }, { status: 400 });
+      }
+      parsedEntries = unlockedEntries;
     }
 
     // 2. 멱등성 해시 검증

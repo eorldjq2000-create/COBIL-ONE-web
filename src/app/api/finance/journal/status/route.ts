@@ -6,6 +6,7 @@ import { checkWritePermission } from "@/utils/permissions";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { assertBalanced } from "@/validators/journalEntry.schema";
 import { logWORMEvent } from "@/lib/audit/wormLogger";
+import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
 
 const RawStatusRequestSchema = z.object({
   ids: z.array(z.string().min(1)).min(1, 'ids는 최소 1개 이상이어야 합니다.').max(100, 'ids는 최대 100개까지 가능합니다.').optional(),
@@ -101,6 +102,13 @@ export async function POST(req: NextRequest) {
         });
       }
 
+      // 대상 전표 회계 월 마감 잠금 검사
+      for (const item of toUpdate) {
+        if (item.data.date) {
+          await assertMonthOpen(db, company_code, String(item.data.date), transaction);
+        }
+      }
+
       // POSTED 대상은 assertBalanced 통과 필수
       if (targetStatus === 'POSTED') {
         const unbalancedIds: string[] = [];
@@ -167,6 +175,12 @@ export async function POST(req: NextRequest) {
       skipped: txResult.skipped,
     }, { status: 200 });
   } catch (error: any) {
+    if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
+      return NextResponse.json(
+        { error: `${error.month}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' },
+        { status: 409 }
+      );
+    }
     if (error.statusCode === 404) {
       return NextResponse.json({ error: '전표 문서를 찾을 수 없습니다.' }, { status: 404 });
     }

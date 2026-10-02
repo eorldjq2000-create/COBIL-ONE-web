@@ -9,6 +9,7 @@ import { buildExpenseJournal } from '@/services/budget/expenseJournal';
 import { notifyBudgetCrossing } from '@/services/budget/expenseBudgetGate';
 import { createApprovalRequest } from '@/services/approval/approvalCreation';
 import { getEffectivePermissionBreakdownBatch } from '@/utils/permissions/serverPermissions';
+import { assertMonthOpen } from '@/lib/finance/monthLock';
 
 export const QuickExpenseInputSchema = z.object({
   idempotency_key: IdemKeySchema,
@@ -24,15 +25,7 @@ export type QuickExpenseInput = z.infer<typeof QuickExpenseInputSchema>;
 
 export async function processQuickExpense(
   db: Firestore, company_code: string, uid: string, userData: any, payload: QuickExpenseInput
-): Promise<{
-  success: boolean;
-  duplicate?: boolean;
-  mode?: string;
-  expense_id?: string;
-  journal_id?: string | null;
-  approval_id?: string;
-  budget?: any;
-}> {
+): Promise<{ success: boolean; duplicate?: boolean; mode?: string; expense_id?: string; journal_id?: string | null; approval_id?: string; budget?: any; }> {
   const allowedDomains = [process.env.R2_PUBLIC_DOMAIN, process.env.NEXT_PUBLIC_R2_PUBLIC_URL, 'https://assets.cobil.kr']
     .filter((d): d is string => Boolean(d && typeof d === 'string' && d.trim()))
     .map(d => d.trim().replace(/\/+$/, ''));
@@ -112,6 +105,9 @@ export async function processQuickExpense(
     const counterSnap = await transaction.get(counterRef);
     const currentTotal = counterSnap.exists ? (Number(counterSnap.data()?.total) || 0) : 0;
     const isDirect = single_max > 0 && monthly_max > 0 && payload.amount <= single_max && (currentTotal + payload.amount) <= monthly_max;
+    if (isDirect) {
+      await assertMonthOpen(db, company_code, dateStr, transaction);
+    }
     if (!isDirect) {
       transaction.set(idempotencyRef, {
         mode: 'APPROVAL',

@@ -2,6 +2,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { ExpensePayload } from '@/validators/finance.schema';
 import { toKstDateString } from '@/lib/kst';
 import { buildExpenseJournal } from '@/services/budget/expenseJournal';
+import { assertMonthOpen } from '@/lib/finance/monthLock';
 
 export class FinanceService {
   /** 지출 등록 트랜잭션 (멱등성 보장 및 회계 전표 자동 연동) */
@@ -14,6 +15,8 @@ export class FinanceService {
     return await db.runTransaction(async (transaction) => {
       const idLogDoc = await transaction.get(idempotencyRef);
       if (idLogDoc.exists) throw new Error('Idempotency collision: Duplicate request detected');
+
+      await assertMonthOpen(db, company_code, payload.date, transaction);
 
       if (payload.department_id && payload.department_id !== 'COMMON') {
         const deptRef = db.collection('Companies').doc(company_code).collection('Departments').doc(payload.department_id);
@@ -74,6 +77,8 @@ export class FinanceService {
     const isValidDate = typeof payload.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.date);
     const todayStr = isValidDate ? payload.date! : toKstDateString();
 
+    await assertMonthOpen(db, company_code, todayStr);
+
     const parsedJournal = buildExpenseJournal({
       title: payload.title, category: payload.category || '지출결의', amount: safeAmount, date: todayStr,
       branch: payload.branch || '본사', memo: payload.memo, created_by: payload.created_by,
@@ -130,6 +135,11 @@ export class FinanceService {
       if (data?.journal_id) {
         journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc(data.journal_id);
         journalDoc = await transaction.get(journalRef);
+      }
+
+      const jDate = journalDoc?.data()?.date;
+      if (journalDoc?.exists && jDate) {
+        await assertMonthOpen(db, company_code, String(jDate), transaction);
       }
 
       if (journalDoc?.exists && journalDoc.data()?.status !== 'VOID') {

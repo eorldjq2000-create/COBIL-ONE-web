@@ -12,6 +12,7 @@ import { findAccount } from '@/lib/finance/accountChart';
 import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
 import { checkWritePermission } from '@/utils/permissions';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
+import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
 
 export async function POST(req: NextRequest) {
   try {
@@ -103,6 +104,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '🚨 [보안 거부] 타사 회계 전표 작성 권한이 없습니다.' }, { status: 403 });
     }
 
+    if (journalData?.date) {
+      await assertMonthOpen(adminDb, company_code_str, journalData.date);
+    }
+
     const companyRef = adminDb.collection('Companies').doc(company_code_str);
     const journalId = uuidv4();
     let objectKey = '';
@@ -172,6 +177,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, id: journalId });
   } catch (error: any) {
     console.error('OCR Submit Error:', error);
+    if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
+      return NextResponse.json(
+        { error: `${error.month}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' },
+        { status: 409 }
+      );
+    }
     if (error.code === 'INSUFFICIENT_TOKENS' || error.message === 'Insufficient coins during transaction') {
       return NextResponse.json({ error: '영수증 원본 보관을 위한 잔여 코인(100코인)이 부족합니다.' }, { status: 402 });
     }

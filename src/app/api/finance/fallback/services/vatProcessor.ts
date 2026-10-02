@@ -8,6 +8,7 @@ import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
 import { FieldValue } from 'firebase-admin/firestore';
 import { ensureAccount135 } from '@/lib/finance/ensureAccount135';
+import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
 import { MAX_ROWS, MAX_SHEETS, BATCH_CHUNK_SIZE, FallbackProcessingError } from '../types';
 
 export async function processVatFallback({
@@ -23,11 +24,7 @@ export async function processVatFallback({
   const jsonRows: Record<string, unknown>[] = worksheetToJson(worksheet);
   if (jsonRows.length > MAX_ROWS) throw new Error(`처리 가능한 최대 행 수를 초과했습니다 (최대 ${MAX_ROWS}행 허용).`);
 
-  const parsedRows: Array<NonNullable<ReturnType<typeof parseTaxInvoiceExcelRow>>> = [];
-  for (const row of jsonRows) {
-    const parsed = parseTaxInvoiceExcelRow(row);
-    if (parsed) parsedRows.push(parsed);
-  }
+  const parsedRows = jsonRows.map(parseTaxInvoiceExcelRow).filter((p): p is NonNullable<typeof p> => Boolean(p));
   if (parsedRows.length === 0) throw new Error(`PARSE_EMPTY: [${fileName}] 파싱 가능한 세금계산서 데이터가 없습니다. 파일 형식을 확인해주세요.`);
 
   const postingMode = await getPostingMode(db, userCompanyCode);
@@ -61,46 +58,42 @@ export async function processVatFallback({
     }
 
     if (parsed.type === '매입') {
+      const normDate = parsed.date ? normalizeUsageDate(parsed.date) : toKstDateString();
+      const roundedTax = Math.round(parsed.tax_amount);
       if (parsed.type_explicit !== true) {
         journalSkippedReason = 'TYPE_NOT_EXPLICIT';
+      } else if (!normDate) {
+        journalSkippedReason = 'INVALID_DATE';
+      } else if (roundedTax <= 0) {
+        journalSkippedReason = 'SCHEMA_INVALID';
       } else {
-        const normDate = parsed.date ? normalizeUsageDate(parsed.date) : toKstDateString();
-        if (!normDate) {
-          journalSkippedReason = 'INVALID_DATE';
+        const candidateData = {
+          type: 'MANUAL' as const,
+          date: normDate,
+          total_amount: roundedTax,
+          description: `[매입 부가세] ${parsed.client}`,
+          source: 'PURCHASE_VAT',
+          source_doc_id: invoiceDocId,
+          status: entryStatus,
+          lines: [
+            { account_code: '135', account_name: '부가세대급금', debit: roundedTax, credit: 0, memo: `[매입 부가세] ${parsed.client}` },
+            { account_code: '251', account_name: '외상매입금', debit: 0, credit: roundedTax, memo: `[매입 부가세] ${parsed.client}` },
+          ],
+          created_at: timestamp,
+          created_by: uid,
+        };
+
+        const parseResult = JournalEntrySchema.safeParse(candidateData);
+        let isValid = false;
+        if (parseResult.success) {
+          try { assertBalanced(parseResult.data); isValid = true; } catch { isValid = false; }
+        }
+
+        if (isValid) {
+          journalData = candidateData;
+          journalDocId = candidateId;
         } else {
-          const roundedTax = Math.round(parsed.tax_amount);
-          if (roundedTax <= 0) {
-            journalSkippedReason = 'SCHEMA_INVALID';
-          } else {
-            const candidateData = {
-              type: 'MANUAL' as const,
-              date: normDate,
-              total_amount: roundedTax,
-              description: `[매입 부가세] ${parsed.client}`,
-              source: 'PURCHASE_VAT',
-              source_doc_id: invoiceDocId,
-              status: entryStatus,
-              lines: [
-                { account_code: '135', account_name: '부가세대급금', debit: roundedTax, credit: 0, memo: `[매입 부가세] ${parsed.client}` },
-                { account_code: '251', account_name: '외상매입금', debit: 0, credit: roundedTax, memo: `[매입 부가세] ${parsed.client}` },
-              ],
-              created_at: timestamp,
-              created_by: uid,
-            };
-
-            const parseResult = JournalEntrySchema.safeParse(candidateData);
-            let isValid = false;
-            if (parseResult.success) {
-              try { assertBalanced(parseResult.data); isValid = true; } catch { isValid = false; }
-            }
-
-            if (isValid) {
-              journalData = candidateData;
-              journalDocId = candidateId;
-            } else {
-              journalSkippedReason = 'SCHEMA_INVALID';
-            }
-          }
+          journalSkippedReason = 'SCHEMA_INVALID';
         }
       }
     }
@@ -115,11 +108,8 @@ export async function processVatFallback({
   const existingJournalIds = new Set<string>();
   const journalRefs = Array.from(journalRefMap.values());
   for (let i = 0; i < journalRefs.length; i += 100) {
-    const chunk = journalRefs.slice(i, i + 100);
-    const snapshots = await db.getAll(...chunk);
-    for (const snap of snapshots) {
-      if (snap.exists) existingJournalIds.add(snap.id);
-    }
+    const snapshots = await db.getAll(...journalRefs.slice(i, i + 100));
+    for (const snap of snapshots) if (snap.exists) existingJournalIds.add(snap.id);
   }
 
   let parsedCount = 0;
@@ -138,12 +128,28 @@ export async function processVatFallback({
     const pvatExists = existingJournalIds.has(pvatId);
 
     if (journalDocId && journalData) {
-      taxInvoiceDoc.journal_id = journalDocId;
-      taxInvoiceDoc.journal_skipped_reason = FieldValue.delete();
       if (!pvatExists) {
-        existingJournalIds.add(journalDocId);
-        batch.set(db.collection('Companies').doc(userCompanyCode).collection('JournalEntries').doc(journalDocId), journalData);
-        opCount++;
+        let isLocked = false;
+        try {
+          await assertMonthOpen(db, userCompanyCode, journalData.date);
+        } catch (err) {
+          if (err instanceof AccountingMonthLockedError) isLocked = true;
+          else throw err;
+        }
+        if (isLocked) {
+          taxInvoiceDoc.journal_skipped_reason = 'ACCOUNTING_MONTH_LOCKED';
+          taxInvoiceDoc.journal_id = FieldValue.delete();
+          journalSkippedCount++;
+        } else {
+          taxInvoiceDoc.journal_id = journalDocId;
+          taxInvoiceDoc.journal_skipped_reason = FieldValue.delete();
+          existingJournalIds.add(journalDocId);
+          batch.set(db.collection('Companies').doc(userCompanyCode).collection('JournalEntries').doc(journalDocId), journalData);
+          opCount++;
+        }
+      } else {
+        taxInvoiceDoc.journal_id = journalDocId;
+        taxInvoiceDoc.journal_skipped_reason = FieldValue.delete();
       }
     } else if (pvatExists) {
       taxInvoiceDoc.journal_id = pvatId;

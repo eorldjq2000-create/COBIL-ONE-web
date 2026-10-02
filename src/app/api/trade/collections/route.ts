@@ -9,6 +9,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
 import { buildCollectionLedger, buildCollectionJournal } from '@/services/sales/clientLedger';
+import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
 
 export async function POST(request: NextRequest) {
   try {
@@ -130,6 +131,9 @@ export async function POST(request: NextRequest) {
         recRef = companyRef.collection("clientReceivables").doc(payload.receivable_id);
         recSnap = await t.get(recRef);
       }
+      if (journalData) {
+        await assertMonthOpen(adminDb, company_code, journalData.date || collectionDate, t);
+      }
       t.set(collectionRef, collectionData);
       if (colLedger && !payload.receivable_id) t.set(companyRef.collection("clientReceivables").doc(colLedger.id), colLedger.data);
       if (journalRef && journalData) t.set(journalRef, journalData);
@@ -142,7 +146,10 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true, docId: collectionRef.id, journal_entry_id: journalRef?.id });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    if (error instanceof AccountingMonthLockedError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return apiError(error);
   }
 }
