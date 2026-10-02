@@ -9,6 +9,7 @@ import { checkWritePermission } from "@/utils/permissions";
 import { toKstDateString } from "@/lib/kst";
 import { FieldValue } from "firebase-admin/firestore";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
+import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
 
 export const dynamic = "force-dynamic";
 
@@ -101,8 +102,17 @@ export async function POST(request: NextRequest) {
           const idempSnap = await t.get(idempotencyRef);
           if (idempSnap.exists) {
             const data = idempSnap.data();
-            return { success: true, journal_entry_id: data?.journal_entry_id, verifiedAmount: data?.amount, method: result.method, rate: result.rate, idempotent: true };
+            return {
+              success: true,
+              journal_entry_id: data?.journal_entry_id,
+              verifiedAmount: data?.amount,
+              method: result.method,
+              rate: result.rate,
+              idempotent: true,
+            };
           }
+
+          await assertMonthOpen(adminDb, company_code, toKstDateString(), t);
 
           const roundedAmount = Math.round(serverCalculated);
           const entryData = {
@@ -168,6 +178,12 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Unsupported finance action" }, { status: 400 });
     }
   } catch (error: any) {
+    if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
+      return NextResponse.json(
+        { error: `${error.month || ''}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' },
+        { status: 409 }
+      );
+    }
     return apiError(error);
   }
 }

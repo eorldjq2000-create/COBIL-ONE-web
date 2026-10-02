@@ -4,7 +4,7 @@ import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { toKstDateString } from '@/lib/kst';
 import { FieldValue } from 'firebase-admin/firestore';
-
+import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
 export interface BuildPayrollJournalParams {
   payrollId: string; gross: number; deduction: number; netPay: number;
   status?: 'DRAFT' | 'POSTED'; uid?: string; date: string;
@@ -22,7 +22,6 @@ export const PAYROLL_UPDATE_WHITELIST = [
   ...AMOUNT_FIELDS, 'working_days', 'total_working_hours', 'overtime_hours', 'extended_hours',
   'night_hours', 'holiday_hours', 'hourly_wage', 'dependents', 'children_8_20', 'withholding_rate', 'status', 'tax_type', 'is_external',
 ];
-
 export function buildPayrollJournal({
   payrollId, gross, deduction, netPay, status = 'DRAFT', uid = 'HR_SERVICE',
   date, employeeName = '직원', month = '', branch = '본사', category = '인건비/급여',
@@ -38,7 +37,6 @@ export function buildPayrollJournal({
   assertBalanced(parsed);
   return parsed;
 }
-
 export function buildPayrollPaymentJournal({
   payrollId, netPay, status = 'DRAFT', uid = 'HR_SERVICE', date, employeeName = '직원', branch = '본사',
 }: BuildPaymentJournalParams) {
@@ -66,7 +64,6 @@ export function validateAmounts(data: Record<string, any>): string | null {
   }
   return null;
 }
-
 export function validateTaxOptions(data: Record<string, any>): string | null {
   const c = data.children_8_20, w = data.withholding_rate;
   if (c !== undefined && c !== null && c !== '' && (isNaN(Number(c)) || !Number.isInteger(Number(c)) || Number(c) < 0 || Number(c) > 20)) {
@@ -77,7 +74,6 @@ export function validateTaxOptions(data: Record<string, any>): string | null {
   }
   return null;
 }
-
 export async function isPayrollMonthLocked(adminDb: any, company_code: string, month: string): Promise<boolean> {
   if (!month || !/^\d{4}-\d{2}$/.test(month)) return false;
   try {
@@ -94,19 +90,16 @@ export async function handlePayrollPutSync({
 }: HandlePayrollPutParams): Promise<{ error?: string; code?: string; status?: number; safeUpdates?: Record<string, any> }> {
   const valError = validateAmounts(updateFields) || validateTaxOptions(updateFields);
   if (valError) return { error: valError, status: 400 };
-
   const ent = await checkModuleEntitlement(company_code, 'finance', role);
   const pMode = await getPostingMode(adminDb, company_code);
   const col = (name: string) => adminDb.collection('Companies').doc(company_code).collection(name);
   const payrollRef = col('Payrolls').doc(payrollId);
   const newPaymentJournalRef = col('JournalEntries').doc();
-
   return await adminDb.runTransaction(async (transaction: any) => {
     const payrollSnap = await transaction.get(payrollRef);
     if (!payrollSnap.exists) return { error: '급여 명세서를 찾을 수 없습니다.', status: 404 };
     const existingPayroll = payrollSnap.data() || {};
     const month = (existingPayroll.month || updateFields.month || '') as string;
-
     const lockRef = (month && /^\d{4}-\d{2}$/.test(month)) ? col('PayrollLocks').doc(month) : null;
     const lockSnap = lockRef ? await transaction.get(lockRef) : null;
     if (lockSnap?.exists && Boolean(lockSnap.data()?.locked)) {
@@ -117,7 +110,6 @@ export async function handlePayrollPutSync({
     const jSnap = jRef ? await transaction.get(jRef) : null;
     const pjRef = existingPayroll.payment_journal_id ? col('JournalEntries').doc(existingPayroll.payment_journal_id) : null;
     const pjSnap = pjRef ? await transaction.get(pjRef) : null;
-
     const safeUpdates: Record<string, any> = {};
     for (const k of PAYROLL_UPDATE_WHITELIST) {
       if (Object.prototype.hasOwnProperty.call(updateFields, k)) safeUpdates[k] = updateFields[k];
@@ -126,7 +118,6 @@ export async function handlePayrollPutSync({
     const targetStatus = updateFields.status;
     let deletePj = false;
     let createPjData: any = null;
-
     if (curStatus === 'PAID') {
       if (targetStatus !== 'UNPAID' || AMOUNT_FIELDS.some((f) => f !== 'net_pay' && updateFields[f] !== undefined)) {
         return { error: '지급 완료된 급여 명세서는 수정할 수 없습니다.', status: 409 };
@@ -140,7 +131,6 @@ export async function handlePayrollPutSync({
       }
       Object.assign(safeUpdates, { status: 'UNPAID', paid_at: null, paid_by: null, payment_journal_id: null });
     }
-
     if (curStatus !== 'PAID' && targetStatus === 'PAID') {
       if (ent.allowed && !existingPayroll.payment_journal_id && Number(existingPayroll.net_pay || 0) > 0) {
         const pj = buildPayrollPaymentJournal({
@@ -152,11 +142,9 @@ export async function handlePayrollPutSync({
       }
       Object.assign(safeUpdates, { status: 'PAID', paid_at: new Date().toISOString(), paid_by: uid });
     }
-
     const toInt = (v: any) => Math.floor(Number(v) || 0);
     const amountChanged = AMOUNT_FIELDS.filter((f) => f !== 'net_pay' && updateFields[f] !== undefined);
     let updateJData: any = null;
-
     if (amountChanged.length > 0 && curStatus !== 'PAID') {
       const m = { ...existingPayroll, ...safeUpdates };
       const gF = ['base_salary', 'bonus', 'meals', 'car_allowance', 'child_allowance', 'tenure_allowance', 'other_allowance'];
@@ -181,17 +169,28 @@ export async function handlePayrollPutSync({
         }
       }
     }
-
     const prevHist = Array.isArray(existingPayroll.revision_history) ? existingPayroll.revision_history : [];
     safeUpdates.revision_history = [...prevHist, { at: new Date().toISOString(), by: uid, changed_fields: Object.keys(safeUpdates) }].slice(-20);
     safeUpdates.updated_at = FieldValue.serverTimestamp();
     safeUpdates.updated_by = uid;
-
+    try {
+      if (createPjData) {
+        await assertMonthOpen(adminDb, company_code, toKstDateString(), transaction);
+      }
+      if (updateJData && jRef) {
+        const dateStr = typeof month === 'string' && /^\d{4}-\d{2}$/.test(month) ? `${month}-01` : toKstDateString();
+        await assertMonthOpen(adminDb, company_code, dateStr, transaction);
+      }
+    } catch (err: any) {
+      if (err instanceof AccountingMonthLockedError || err?.code === 'ACCOUNTING_MONTH_LOCKED') {
+        return { error: `${err.month}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED', status: 409 };
+      }
+      throw err;
+    }
     if (deletePj && pjRef) transaction.delete(pjRef);
     if (createPjData) transaction.set(newPaymentJournalRef, createPjData);
     if (updateJData && jRef) transaction.update(jRef, updateJData);
     transaction.update(payrollRef, safeUpdates);
-
     return { safeUpdates };
   });
 }

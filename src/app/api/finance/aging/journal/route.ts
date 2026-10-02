@@ -8,6 +8,7 @@ import { computeArAging } from "@/lib/finance/arAging";
 import { toKstDateString } from "@/lib/kst";
 import { FieldValue } from "firebase-admin/firestore";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
+import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
 
 export const dynamic = "force-dynamic";
 
@@ -20,19 +21,15 @@ export async function POST(request: NextRequest) {
     if (!isAllowedOrigin(origin, siteUrl)) {
       return NextResponse.json({ error: "CSRF Token missing or invalid origin" }, { status: 403 });
     }
-
     const authResult = await verifyUser(request);
     if (authResult.error || !authResult.userData) {
       return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
     }
-
     const uid = authResult.uid;
     const company_code = authResult.userData.company_code;
-
     if (!uid || !company_code) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
     const adminDb = getAdminDb();
     const callerRole = authResult.userData.role || '';
     const isMasterOrAdmin = callerRole === 'master' || callerRole === 'admin' || callerRole === '대표';
@@ -40,7 +37,6 @@ export async function POST(request: NextRequest) {
     if (!hasPerm) {
       return NextResponse.json({ error: "canWriteFinance 권한이 필요합니다." }, { status: 403 });
     }
-
     const idempotencyKey = request.headers.get("Idempotency-Key") || request.headers.get("idempotency-key");
     if (!idempotencyKey || !/^[A-Za-z0-9-]{8,64}$/.test(idempotencyKey)) {
       return NextResponse.json({ error: "유효한 Idempotency-Key 헤더(영숫자·하이픈 8~64자)가 필요합니다." }, { status: 400 });
@@ -104,6 +100,7 @@ export async function POST(request: NextRequest) {
       }
 
       await t.get(lockRef);
+      await assertMonthOpen(adminDb, company_code, toKstDateString(), t);
 
       const journalQuery = companyRef.collection('JournalEntries').where('source', '==', 'BAD_DEBT_ALLOWANCE');
       const journalSnap = await t.get(journalQuery);
@@ -186,10 +183,14 @@ export async function POST(request: NextRequest) {
         additionalAmount: txResult.additionalAmount,
       }, { status: 409 });
     }
-
     return NextResponse.json(txResult, { status: 200 });
-
   } catch (error: any) {
+    if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
+      return NextResponse.json(
+        { error: `${error.month || ''}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' },
+        { status: 409 }
+      );
+    }
     return apiError(error, "aging_journal_create_error");
   }
 }

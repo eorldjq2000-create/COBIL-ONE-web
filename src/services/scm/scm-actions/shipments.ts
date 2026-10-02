@@ -3,6 +3,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { processConfirmShipment } from "@/lib/db/processConfirmShipment";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 import { preparePurchaseJournal, recordPurchaseJournal } from "./purchaseJournal";
+import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
+import { toKstDateString } from "@/lib/kst";
 import type { ScmActionContext } from "./types";
 export async function handleInboundCheck(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
@@ -11,11 +13,9 @@ export async function handleInboundCheck(context: ScmActionContext) {
     const poId = payload?.order_id || inboundData?.order_id || inboundData?.purchase_order_id || inboundData?.po_id;
     const whId = payload?.warehouse_id || inboundData?.warehouse_id || inboundData?.warehouseId;
     const rawItems = payload?.items || inboundData?.items;
-
     if (!poId || typeof poId !== "string" || !poId.trim()) return NextResponse.json({ error: "발주서 ID(order_id)는 필수입니다." }, { status: 400 });
     if (!whId || typeof whId !== "string" || !whId.trim()) return NextResponse.json({ error: "입고 창고 ID(warehouse_id)는 필수입니다." }, { status: 400 });
     if (!Array.isArray(rawItems) || rawItems.length === 0) return NextResponse.json({ error: "검수 대상 품목 목록이 비어있습니다." }, { status: 400 });
-
     for (const item of rawItems) {
       if (!item || !item.item_id || typeof item.item_id !== "string" || !item.item_id.trim()) return NextResponse.json({ error: "유효한 품목 ID(item_id)는 필수입니다." }, { status: 400 });
       const goodQty = item.good_qty, defectQty = item.defect_qty ?? 0;
@@ -25,24 +25,19 @@ export async function handleInboundCheck(context: ScmActionContext) {
     }
     const itemIds = rawItems.map((it: any) => it.item_id);
     if (new Set(itemIds).size !== itemIds.length) return NextResponse.json({ error: "중복된 품목 ID가 존재합니다." }, { status: 400 });
-
     const postingMode = await getPostingMode(adminDb, company_code);
     const inboundRef = companyRef.collection("InboundOrders").doc();
-
     await adminDb.runTransaction(async (transaction: any) => {
       // 1. READ PHASE (ALL transaction.get calls)
       const whRef = companyRef.collection("Inventory_Lists").doc(whId);
       const whSnap = await transaction.get(whRef);
       if (!whSnap.exists || whSnap.data()?.is_deleted === true) throw Object.assign(new Error("창고를 찾을 수 없거나 삭제된 창고입니다."), { status: 400 });
-
       const poRef = companyRef.collection("PurchaseOrders").doc(poId);
       const poSnap = await transaction.get(poRef);
       if (!poSnap.exists) throw Object.assign(new Error("발주서를 찾을 수 없습니다."), { status: 404 });
-
       const poData = poSnap.data()!;
       if (poData.status === "RECEIVED" || poData.status === "COMPLETED") throw Object.assign(new Error("이미 전량 입고 완료된 발주 건입니다."), { status: 409 });
       if (poData.status !== "APPROVED" && poData.status !== "PENDING_INBOUND") throw Object.assign(new Error(`입고 가능한 발주 상태가 아닙니다. (현재 상태: ${poData.status})`), { status: 409 });
-
       const poItemsSubSnap = await transaction.get(poRef.collection("Items"));
       const poItemsMap = new Map<string, { ref?: any; item_id: string; item_name?: string; quantity: number; received_qty: number }>();
       if (!poItemsSubSnap.empty) {
@@ -80,9 +75,11 @@ export async function handleInboundCheck(context: ScmActionContext) {
           }
         }
       }
-
       const pjPrep = preparePurchaseJournal({ poItemsSnap: poItemsSubSnap, poData, items: rawItems });
-
+      if ('lines' in pjPrep && pjPrep.total > 0) {
+        const lockDb = typeof adminDb?.collection === "function" ? adminDb : { collection: () => ({ doc: () => companyRef }) };
+        await assertMonthOpen(lockDb, company_code, toKstDateString(), transaction);
+      }
       // 2. WRITE PHASE (ALL writes: set, update, delete)
       const inboundPayload: Record<string, any> = {
         order_id: poId, warehouse_id: whId, company_code, inspected_by: uid, status: "COMPLETED", created_at: new Date().toISOString(),
@@ -151,13 +148,18 @@ export async function handleInboundCheck(context: ScmActionContext) {
     });
     return NextResponse.json({ success: true, inboundId: inboundRef.id });
   } catch (error: any) {
+    if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
+      return NextResponse.json(
+        { error: `${error.month || ''}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' },
+        { status: 409 }
+      );
+    }
     const rawStatus = error?.status ?? error?.statusCode;
     const isValidStatus = typeof rawStatus === 'number' && Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599;
     if (isValidStatus) return NextResponse.json({ error: error.message || "입고 검수 처리 실패" }, { status: rawStatus });
     return NextResponse.json({ error: "서버 내부 오류가 발생했습니다." }, { status: 500 });
   }
 }
-
 export async function handleCreateShipment(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
   const { shipmentData, items } = payload, shipmentRef = companyRef.collection("Shipments").doc();
@@ -171,23 +173,19 @@ export async function handleCreateShipment(context: ScmActionContext) {
   });
   return NextResponse.json({ success: true, shipmentId: shipmentRef.id });
 }
-
 export async function handleConfirmShipment(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
   const { shipmentId, lcNumber } = payload, whId = payload.warehouseId || payload.warehouse_id;
   if (!whId) return NextResponse.json({ error: "출하 창고 ID(warehouseId)가 필요합니다." }, { status: 400 });
-
   const lcRef = companyRef.collection("LetterOfCredits").doc(lcNumber || "default_lc");
   const lcSnap = await lcRef.get(), lcStatus = lcSnap.exists ? lcSnap.data()! : { is_expired: false, insurance_coverage_percent: 110 };
   if (lcStatus.is_expired || Number(lcStatus.insurance_coverage_percent || 0) < 110) {
     return NextResponse.json({ error: "수출 대금 거절 리스크 감지로 인해 출하가 잠금되었습니다.", details: "UCP 600 D-Day 기한 초과 또는 적하보험 가입액 110% 미달 하자 감지." }, { status: 403 });
   }
-
   const reserveSnap = await companyRef.collection("InventoryReservations").where("shipment_id", "==", shipmentId).get();
   for (const doc of reserveSnap.docs) {
     await processConfirmShipment({ shipmentId, productId: doc.data().item_id, quantity: Number(doc.data().qty), warehouseId: whId, company_code });
   }
-
   await adminDb.runTransaction(async (transaction: any) => {
     for (const doc of reserveSnap.docs) {
       transaction.set(companyRef.collection("InboundTransactions").doc(), { item_id: doc.data().item_id, qty: -Number(doc.data().qty), type: "OUTBOUND", created_at: new Date().toISOString() });

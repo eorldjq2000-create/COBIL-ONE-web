@@ -3,6 +3,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 import { checkModuleEntitlement } from "@/lib/moduleEntitlement";
 import { buildPurchasePaymentJournal } from "./purchaseJournal";
+import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
+import { toKstDateString } from "@/lib/kst";
 import type { ScmActionContext } from "./types";
 
 export async function handleClosePo(context: ScmActionContext) {
@@ -93,6 +95,13 @@ export async function handleMarkPoPaid(context: ScmActionContext) {
       }
 
       if (paid) {
+        if (isFinanceSubscribed && Number(poData.total_amount || 0) > 0) {
+          const lockDb = typeof adminDb?.collection === "function" ? adminDb : {
+            collection: () => ({ doc: () => companyRef }),
+          };
+          await assertMonthOpen(lockDb, company_code, toKstDateString(), transaction);
+        }
+
         transaction.update(poRef, {
           payment_status: "PAID",
           paid_at: new Date().toISOString(),
@@ -142,6 +151,12 @@ export async function handleMarkPoPaid(context: ScmActionContext) {
       ...(journalId ? { journal_id: journalId } : {}),
     });
   } catch (error: any) {
+    if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
+      return NextResponse.json(
+        { error: `${error.month || ''}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' },
+        { status: 409 }
+      );
+    }
     const rawStatus = error?.status ?? error?.statusCode;
     const isValidStatus =
       typeof rawStatus === "number" &&

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 import { getPoPrice, recordReturnJournal, stripUndefined, checkReturnJournalCap } from "./qualityHelpers";
+import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
+import { toKstDateString } from "@/lib/kst";
 import type { ScmActionContext } from "./types";
 
 export async function handleVisionFeedback(context: ScmActionContext) {
@@ -130,6 +132,10 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
         journalSkippedReason = capResult.reason;
       }
 
+      if (!journalSkippedReason && capResult.allowed && unitPrice != null && amount && amount > 0) {
+        await assertMonthOpen(adminDb, company_code, toKstDateString(), tx);
+      }
+
       tx.update(whStockRef, { quantity: whStockQty - qty, updated_at: FieldValue.serverTimestamp() });
       tx.set(companyRef.collection("Inventory_Transactions").doc(), {
         company_code, item_id: itId, item_name: stockItemName || itemName || "", list_id: whId, type: "OUT",
@@ -158,6 +164,12 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
     });
     return NextResponse.json({ success: true, returnId: returnRef.id });
   } catch (error: any) {
+    if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
+      return NextResponse.json(
+        { error: `${error.month || ''}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' },
+        { status: 409 }
+      );
+    }
     const s = error?.status ?? error?.statusCode;
     if (typeof s === "number" && s >= 400 && s <= 599) return NextResponse.json({ error: error.message || "입고 후 반품 처리 실패" }, { status: s });
     return NextResponse.json({ error: "서버 내부 오류가 발생했습니다." }, { status: 500 });

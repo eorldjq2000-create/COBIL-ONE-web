@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { toKstDateString } from '@/lib/kst';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { buildPayrollJournal } from './hr/payrollJournal';
+import { assertMonthOpen } from '@/lib/finance/monthLock';
 
 export const hrService = {
   /**
@@ -127,6 +128,7 @@ export const hrService = {
       journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
       const isValidMonth = typeof payload.month === 'string' && /^\d{4}-\d{2}$/.test(payload.month);
       const dateStr = isValidMonth ? `${payload.month}-01` : toKstDateString();
+      await assertMonthOpen(db, company_code, dateStr);
       parsedJournal = buildPayrollJournal({
         payrollId: docRef.id,
         gross: grossAmount,

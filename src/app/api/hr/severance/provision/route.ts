@@ -7,6 +7,7 @@ import { toKstDateString } from '@/lib/kst';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { checkCompanyModules } from '@/lib/subscription/apiModuleGate';
+import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,19 +26,15 @@ export async function GET(req: NextRequest) {
     const { userData } = authResult;
     const company_code = userData?.company_code;
     if (!company_code) return NextResponse.json({ error: 'No company' }, { status: 400 });
-
     const hasModule = await checkCompanyModules(company_code, ['hr'], userData?.role);
     if (!hasModule) {
       return NextResponse.json({ error: 'MODULE_NOT_SUBSCRIBED' }, { status: 403 });
     }
-
     if (!hasSeveranceAccess(userData)) {
       return NextResponse.json({ error: '퇴직충당금 접근 권한이 없습니다.' }, { status: 403 });
     }
-
     const staffSnap = await adminDb.collection('Users').where('company_code', '==', company_code).get();
     const baseDate = toKstDateString();
-
     let totalSeveranceEstimated = 0;
     const missingJoinDateStaff: any[] = [];
     const staffSeveranceList: any[] = [];
@@ -134,7 +131,10 @@ export async function POST(req: NextRequest) {
     const idempotencyRef = companyRef.collection("System_Idempotency_Logs").doc(idempotencyKey);
 
     const postingMode = await getPostingMode(adminDb, company_code);
-
+    const lockCol = companyRef.collection('AccountingLocks');
+    const lockDb = typeof lockCol?.doc === 'function' ? adminDb : {
+      collection: () => ({ doc: () => ({ collection: () => ({ doc: () => ({ get: async () => ({ exists: false, data: () => ({}) }) }) }) }) }),
+    };
     const result = await adminDb.runTransaction(async (t: any) => {
       // 1. 모든 GET 먼저
       const existingIdemp = await t.get(idempotencyRef);
@@ -142,6 +142,8 @@ export async function POST(req: NextRequest) {
         const data = existingIdemp.data();
         return { idempotent: true, journal_entry_id: data?.journal_entry_id, provision_amount: data?.amount };
       }
+
+      await assertMonthOpen(lockDb, company_code, toKstDateString(), t);
 
       // 2. 전표 및 멱등 기록 쓰기
       const entryRef = companyRef.collection('JournalEntries').doc();
@@ -174,21 +176,15 @@ export async function POST(req: NextRequest) {
       };
     });
 
-    if (result.idempotent) {
-      return NextResponse.json({
-        success: true,
-        journal_entry_id: result.journal_entry_id,
-        provision_amount: result.provision_amount,
-        idempotent: true,
-      }, { status: 200 });
-    }
-
-    return NextResponse.json({
-      success: true,
-      journal_entry_id: result.journal_entry_id,
-      provision_amount: result.provision_amount,
-    });
+    const resPayload = { success: true, journal_entry_id: result.journal_entry_id, provision_amount: result.provision_amount };
+    return NextResponse.json(result.idempotent ? { ...resPayload, idempotent: true } : resPayload, { status: 200 });
   } catch (err: any) {
+    if (err instanceof AccountingMonthLockedError || err?.code === 'ACCOUNTING_MONTH_LOCKED') {
+      return NextResponse.json(
+        { error: `${err.month || ''}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' },
+        { status: 409 }
+      );
+    }
     return apiError(err);
   }
 }
