@@ -7,6 +7,8 @@ export interface WorksheetToJsonOptions {
   includeEmptyRows?: boolean;
   /** Whether to convert Date objects to ISO string (YYYY-MM-DD). Defaults to false */
   formatDateToString?: boolean;
+  /** Whether to attach original 1-based row number as __row. Defaults to false */
+  withRowNumber?: boolean;
 }
 
 /**
@@ -73,6 +75,7 @@ export function worksheetToJson<T = Record<string, any>>(
     headerRowIndex = 1,
     includeEmptyRows = false,
     formatDateToString = false,
+    withRowNumber = false,
   } = options;
 
   const headerRow = worksheet.getRow(headerRowIndex);
@@ -118,6 +121,9 @@ export function worksheetToJson<T = Record<string, any>>(
     }
 
     if (hasData || includeEmptyRows) {
+      if (withRowNumber) {
+        rowData.__row = r;
+      }
       results.push(rowData as T);
     }
   }

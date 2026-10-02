@@ -14,6 +14,7 @@ vi.mock("@/lib/firebase-admin", () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock("@/utils/permissions", () => ({ checkWritePermission: mocks.checkWritePermission }));
 vi.mock("firebase-admin/firestore", () => ({
   FieldValue: { serverTimestamp: () => "MOCK_SERVER_TIMESTAMP" },
+  Timestamp: { now: () => "MOCK_SERVER_TIMESTAMP" },
 }));
 
 import { POST } from "./route";

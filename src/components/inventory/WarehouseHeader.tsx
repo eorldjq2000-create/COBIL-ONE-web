@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { exportToExcel, importFromExcel, downloadExcelTemplate } from '@/lib/excelUtils'
 import { useLanguage } from "@/contexts/LanguageContext";
 import PrintOptionModal from "@/components/dashboard/PrintOptionModal";
+import InventoryImportModal from "@/components/inventory/import/InventoryImportModal";
 
 import type { AppUser } from "@/contexts/AuthContext";
 
@@ -40,6 +41,8 @@ export default function WarehouseHeader({
   const { t } = useLanguage();
   const [isPrintModalOpen, setIsPrintModalOpen] = React.useState(false);
   const [printSelectedList, setPrintSelectedList] = React.useState(listId);
+  const [isImportModalOpen, setIsImportModalOpen] = React.useState(false);
+  const [selectedImportFile, setSelectedImportFile] = React.useState<File | null>(null);
 
   return (
     <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
@@ -86,21 +89,30 @@ export default function WarehouseHeader({
         </button>
         
         <label 
-          className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors cursor-pointer border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
+          className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors cursor-pointer border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1"
           onClick={(e) => {
             if (!canUseExcel) {
-              e.preventDefault()
-              toast.error("엑셀 업로드 기능은 베이직 요금제 이상에서 제공됩니다.")
+              e.preventDefault();
+              toast.error(t("엑셀 업로드 기능은 베이직 요금제 이상에서 제공됩니다."));
             }
           }}
         >
           <Upload className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
           <span className="hidden md:inline whitespace-nowrap">{t('엑셀 업로드')}</span>
-          <input type="file" accept=".xlsx, .xls" className="hidden" disabled={!canUseExcel} onChange={(e) => {
-            const rawType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")
-            const fType: "GENERAL" | "CONSUMABLE" = rawType === "CONSUMABLE" ? "CONSUMABLE" : "GENERAL"
-            importFromExcel(e, listId, selectedFolderId, appUser?.company_code || null, fType)
-          }} />
+          <input
+            type="file"
+            accept=".xlsx, .xls"
+            className="hidden"
+            disabled={!canUseExcel}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                setSelectedImportFile(file);
+                setIsImportModalOpen(true);
+                e.target.value = '';
+              }
+            }}
+          />
         </label>
 
         <button 
@@ -149,6 +161,24 @@ export default function WarehouseHeader({
           setIsPrintModalOpen(false);
           window.print();
         }}
+      />
+
+      <InventoryImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => {
+          setIsImportModalOpen(false);
+          setSelectedImportFile(null);
+        }}
+        listId={listId}
+        folderId={selectedFolderId}
+        folderType={
+          selectedFolderId === 'all'
+            ? 'GENERAL'
+            : folders.find((f) => f.folder_id === selectedFolderId)?.folder_type === 'CONSUMABLE'
+            ? 'CONSUMABLE'
+            : 'GENERAL'
+        }
+        initialFile={selectedImportFile}
       />
     </header>
   )
