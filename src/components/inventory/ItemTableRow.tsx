@@ -33,6 +33,7 @@ interface ItemTableRowProps {
   setOrderQty: (q: string) => void;
   setOrderClient: (c: string) => void;
   setItemToDelete: (item: Item | null) => void;
+  setHistoryItem?: (item: Item | null) => void;
 }
 
 export default function ItemTableRow({
@@ -60,6 +61,7 @@ export default function ItemTableRow({
   setOrderQty,
   setOrderClient,
   setItemToDelete,
+  setHistoryItem,
 }: ItemTableRowProps) {
   return (
     <tr
@@ -177,6 +179,7 @@ export default function ItemTableRow({
           setOrderQty={setOrderQty}
           setOrderClient={setOrderClient}
           setItemToDelete={setItemToDelete}
+          setHistoryItem={setHistoryItem}
         />
       </td>
     </tr>

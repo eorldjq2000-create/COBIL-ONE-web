@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ShipmentTracker } from '@/components/dashboard/ShipmentTracker';
 import { toast } from 'sonner';
 import { exportElementToPdf } from '@/lib/pdf/exportElementToPdf';
+import { toKstDateString } from '@/lib/kst';
 import { Shipment } from './types';
 import ModalPortal from '@/components/common/ModalPortal';
 
@@ -27,8 +28,8 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
     try {
       const client = deliveryNoteShipment.client_name || '거래처';
       const shippedDate = deliveryNoteShipment.shipped_at?.seconds
-        ? new Date(deliveryNoteShipment.shipped_at.seconds * 1000).toISOString().slice(0, 10)
-        : new Date().toISOString().slice(0, 10);
+        ? toKstDateString(new Date(deliveryNoteShipment.shipped_at.seconds * 1000))
+        : toKstDateString();
       const fileName = `거래명세표_${client}_${shippedDate}`;
       await exportElementToPdf(deliveryNotePrintRef.current, fileName);
     } catch (err) {

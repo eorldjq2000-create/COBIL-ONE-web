@@ -128,12 +128,23 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
           memo: '목록에서 직접 수정',
           reason_code: 'MANUAL_EDIT',
         });
-
-        const rawSafety = updateData.safety_stock ?? currentData.safety_stock ?? 10;
-        const safetyStock = Number(rawSafety);
-        updatePayload.status = calculateItemStatus(newQty, isNaN(safetyStock) ? 10 : safetyStock);
       }
       updatePayload.quantity = newQty;
+    }
+
+    if ('safety_stock' in updateData) {
+      const parsedSafety = Number(updateData.safety_stock);
+      updatePayload.safety_stock = isNaN(parsedSafety) ? 10 : parsedSafety;
+    }
+
+    if ('quantity' in updateData || 'safety_stock' in updateData) {
+      const finalQty = 'quantity' in updatePayload
+        ? (updatePayload.quantity as number)
+        : Number(currentData.quantity ?? 0);
+      const finalSafety = 'safety_stock' in updatePayload
+        ? (updatePayload.safety_stock as number)
+        : Number(currentData.safety_stock ?? 10);
+      updatePayload.status = calculateItemStatus(finalQty, isNaN(finalSafety) ? 10 : finalSafety);
     }
 
     if ('price' in updateData) {
@@ -159,10 +170,7 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
     }
 
     for (const [key, val] of Object.entries(updateData)) {
-      if (key === 'quantity' || key === 'price') {
-        continue;
-      }
-      if (key === 'status' && quantityChanged) {
+      if (key === 'quantity' || key === 'price' || key === 'status' || key === 'safety_stock') {
         continue;
       }
       updatePayload[key] = val;

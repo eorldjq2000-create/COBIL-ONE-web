@@ -34,6 +34,7 @@ interface ItemDesktopTableProps {
   setOrderQty: (q: string) => void
   setOrderClient: (c: string) => void
   setItemToDelete: (item: Item | null) => void
+  setHistoryItem?: (item: Item | null) => void
 }
 
 export function ItemDesktopTable({
@@ -64,6 +65,7 @@ export function ItemDesktopTable({
   setOrderQty,
   setOrderClient,
   setItemToDelete,
+  setHistoryItem,
 }: ItemDesktopTableProps) {
   const { t } = useLanguage()
 
@@ -146,6 +148,7 @@ export function ItemDesktopTable({
                 setOrderQty={setOrderQty}
                 setOrderClient={setOrderClient}
                 setItemToDelete={setItemToDelete}
+                setHistoryItem={setHistoryItem}
               />
             ))
           )}

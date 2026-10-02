@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Item } from "@/hooks/useItemTable";
-import { Plus, Minus, FileCheck, Trash2 } from "lucide-react";
+import { Plus, Minus, FileCheck, Trash2, History } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ItemTableRowActionsProps {
@@ -15,6 +15,7 @@ interface ItemTableRowActionsProps {
   setOrderQty: (q: string) => void;
   setOrderClient: (c: string) => void;
   setItemToDelete: (item: Item | null) => void;
+  setHistoryItem?: (item: Item | null) => void;
 }
 
 export default function ItemTableRowActions({
@@ -27,6 +28,7 @@ export default function ItemTableRowActions({
   setOrderQty,
   setOrderClient,
   setItemToDelete,
+  setHistoryItem,
 }: ItemTableRowActionsProps) {
   const { t } = useLanguage();
 
@@ -67,6 +69,15 @@ export default function ItemTableRowActions({
       >
         <FileCheck className="w-4 h-4" />
       </button>
+      {setHistoryItem && (
+        <button
+          onClick={() => setHistoryItem(item)}
+          className="p-1 text-neutral-500 hover:text-blue-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded transition-colors"
+          title={t('이력')}
+        >
+          <History className="w-4 h-4" />
+        </button>
+      )}
       <button
         onClick={() => setItemToDelete(item)}
         className="p-1 text-neutral-400 hover:text-red-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded transition-colors"

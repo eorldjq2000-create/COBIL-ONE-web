@@ -10,25 +10,37 @@ interface UseItemTableSubmitActionsParams { [key: string]: any; }
 export function useItemTableSubmitActions(params: UseItemTableSubmitActionsParams) {
   const { company_code, dispatchApi, listId, setIsSubmittingOrder, setIsSubmittingTx, setItems } = params;
 
-  const handleTransactionSubmit = async (item: Item, type: "IN" | "OUT", qtyStr: string, memo: string) => {
-        if (!company_code || !listId) return;
-        const qty = Number(qtyStr);
-        if (!qty || qty <= 0) {
-          toast.error("올바른 수량을 입력해주세요.");
-          return;
-        }
-        setIsSubmittingTx(true);
-        try {
-          const idempotencyKey = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2);
-          await dispatchApi("/api/inventory/transactions", "POST", {
-            company_code,
-            listId,
-            item,
-            type,
-            qty,
-            memo: memo.trim() || null,
-            idempotencyKey
-          });
+  const handleTransactionSubmit = async (
+    item: Item,
+    type: "IN" | "OUT",
+    qtyStr: string,
+    memo: string,
+    reasonCode?: string
+  ) => {
+    if (!company_code || !listId) return;
+    const qty = Number(qtyStr);
+    if (!qty || qty <= 0) {
+      toast.error("올바른 수량을 입력해주세요.");
+      return;
+    }
+    setIsSubmittingTx(true);
+    try {
+      const idempotencyKey = crypto.randomUUID
+        ? crypto.randomUUID()
+        : Math.random().toString(36).substring(2);
+      const payload: Record<string, unknown> = {
+        company_code,
+        listId,
+        item,
+        type,
+        qty,
+        memo: memo.trim() || null,
+        idempotencyKey,
+      };
+      if (reasonCode && reasonCode.trim() !== "") {
+        payload.reason_code = reasonCode.trim();
+      }
+      await dispatchApi("/api/inventory/transactions", "POST", payload);
           setItems((prev: Item[]) => prev.map((p: Item) => {
             if (p.item_id === item.item_id) {
               let newQty = p.quantity;

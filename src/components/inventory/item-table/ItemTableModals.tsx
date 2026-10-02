@@ -2,6 +2,7 @@ import MoveItemsModal from "../MoveItemsModal"
 import { ItemTransactionModal } from "./ItemTransactionModal"
 import { ItemDeleteModal } from "./ItemDeleteModal"
 import { ItemOrderModal } from "./ItemOrderModal"
+import { ItemHistoryModal } from "./ItemHistoryModal"
 import type { Item } from "@/hooks/useItemTable"
 import type { useItemTableModalState } from "./useItemTableModalState"
 
@@ -16,10 +17,17 @@ interface ItemTableModalsProps {
   handleDeleteItem: (item: Item) => void
   clients: { id: string; name: string }[]
   isSubmittingOrder: boolean
-  handleTransactionSubmit: (item: Item, type: "IN" | "OUT", qty: string, memo: string) => void
+  handleTransactionSubmit: (
+    item: Item,
+    type: "IN" | "OUT",
+    qty: string,
+    memo: string,
+    reasonCode?: string
+  ) => void
   handleOrderSubmit: (item: Item, qty: string, client: string, userName: string) => void
   appUserName?: string
   t: (key: string) => string
+  listId?: string
 }
 
 export function ItemTableModals({
@@ -37,6 +45,7 @@ export function ItemTableModals({
   handleOrderSubmit,
   appUserName,
   t,
+  listId,
 }: ItemTableModalsProps) {
   return (
     <>
@@ -52,10 +61,15 @@ export function ItemTableModals({
         transactionType={modalState.transactionType}
         quantity={modalState.txQty}
         memo={modalState.txMemo}
+        reasonCode={modalState.reasonCode}
         t={t}
         onQuantityChange={modalState.setTxQty}
         onMemoChange={modalState.setTxMemo}
-        onClose={() => modalState.setTransactionItem(null)}
+        onReasonChange={modalState.setReasonCode}
+        onClose={() => {
+          modalState.setTransactionItem(null)
+          modalState.setReasonCode("")
+        }}
         onSubmit={handleTransactionSubmit}
       />
 
@@ -81,6 +95,13 @@ export function ItemTableModals({
           handleOrderSubmit(item, qty, client, appUserName || "")
           modalState.setOrderItem(null)
         }}
+      />
+
+      <ItemHistoryModal
+        item={modalState.historyItem}
+        listId={listId || ""}
+        onClose={() => modalState.setHistoryItem(null)}
+        t={t}
       />
     </>
   )

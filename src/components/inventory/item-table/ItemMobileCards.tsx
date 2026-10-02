@@ -1,6 +1,6 @@
 "use client"
 
-import { Minus, Plus, FileCheck, Trash2 } from "lucide-react"
+import { Minus, Plus, FileCheck, Trash2, History } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
 import LiquidGlassCard from "@/components/common/LiquidGlassCard"
 import type { Item } from "@/hooks/useItemTable"
@@ -10,6 +10,7 @@ interface ItemMobileCardsProps {
   onOpenTx: (item: Item, type: "IN" | "OUT") => void
   onOpenOrder: (item: Item) => void
   onOpenDelete: (item: Item) => void
+  onOpenHistory?: (item: Item) => void
 }
 
 export function ItemMobileCards({
@@ -17,6 +18,7 @@ export function ItemMobileCards({
   onOpenTx,
   onOpenOrder,
   onOpenDelete,
+  onOpenHistory,
 }: ItemMobileCardsProps) {
   const { t, formatCurrency } = useLanguage()
 
@@ -100,6 +102,18 @@ export function ItemMobileCards({
                 >
                   <FileCheck className="w-4.5 h-4.5" />
                 </button>
+                {onOpenHistory && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onOpenHistory(item)
+                    }}
+                    className="p-2 text-neutral-400 hover:text-blue-500 transition-colors"
+                    title={t('이력')}
+                  >
+                    <History className="w-4.5 h-4.5" />
+                  </button>
+                )}
                 <button
                   onClick={(e) => {
                     e.stopPropagation()

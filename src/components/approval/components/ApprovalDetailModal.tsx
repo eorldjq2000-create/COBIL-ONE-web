@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { FastForward } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toKstDateString } from '@/lib/kst';
 import { RankWeight, type RankType } from '@/constants/rankWeight';
 import { toast } from 'sonner';
 import WorkflowApprovalStampBox from '@/components/workflow/WorkflowApprovalStampBox';
@@ -39,6 +40,7 @@ export default function ApprovalDetailModal({
   const [processing, setProcessing] = useState(false);
   const [showStampModal, setShowStampModal] = useState(false);
   const [currentUserStampUrl, setCurrentUserStampUrl] = useState<string>(appUser?.stamp_url || '');
+  const bodyRef = useRef<HTMLDivElement | null>(null);
 
   if (!selectedDoc) return null;
 
@@ -98,15 +100,36 @@ export default function ApprovalDetailModal({
   };
 
   const stampSteps = (selectedDoc.approval_line || [
-    { role_title: '기안', approver_name: selectedDoc.requester_name || '기안자', status: 'APPROVED', approved_at: typeof selectedDoc.created_at === 'string' ? selectedDoc.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10), stamp_url: selectedDoc.requester_stamp_url || (selectedDoc.requester_uid === appUser?.uid ? (currentUserStampUrl || appUser?.stamp_url) : undefined) },
-    { role_title: '승인', approver_name: selectedDoc.approver_name || '대표', status: selectedDoc.status === 'APPROVED' ? 'APPROVED' : selectedDoc.status === 'REJECTED' ? 'REJECTED' : 'PENDING', approved_at: selectedDoc.status === 'APPROVED' ? new Date().toISOString().slice(0, 10) : undefined }
+    {
+      role_title: '기안',
+      approver_name: selectedDoc.requester_name || '기안자',
+      status: 'APPROVED',
+      approved_at: typeof selectedDoc.created_at === 'string' ? selectedDoc.created_at.slice(0, 10) : toKstDateString(),
+      stamp_url: selectedDoc.requester_stamp_url || (
+        selectedDoc.requester_uid === appUser?.uid ? (currentUserStampUrl || appUser?.stamp_url) : undefined
+      ),
+    },
+    {
+      role_title: '승인',
+      approver_name: selectedDoc.approver_name || '대표',
+      status: selectedDoc.status === 'APPROVED' ? 'APPROVED' : selectedDoc.status === 'REJECTED' ? 'REJECTED' : 'PENDING',
+      approved_at: selectedDoc.status === 'APPROVED' ? toKstDateString() : undefined,
+    },
   ]).map((step: any, index: number) => ({
     role_title: step.rank || step.role_title || (index === 0 ? '기안' : '결재'),
-    approver_name: step.actual_approver_name || step.name || step.approver_name || (index === 0 ? (selectedDoc.requester_name || '기안자') : '결재자'),
-    status: step.status === 'SKIPPED' ? 'SKIPPED' : (step.is_auto_approved && step.status === 'PENDING' ? 'RESERVED' : (step.status || 'PENDING')),
+    approver_name: step.actual_approver_name || step.name || step.approver_name || (
+      index === 0 ? (selectedDoc.requester_name || '기안자') : '결재자'
+    ),
+    status: step.status === 'SKIPPED' ? 'SKIPPED' : (
+      step.is_auto_approved && step.status === 'PENDING' ? 'RESERVED' : (step.status || 'PENDING')
+    ),
     skip_reason: step.skip_reason,
-    approved_at: step.actedAt || (step.status === 'APPROVED' ? new Date().toISOString().slice(0, 10) : undefined),
-    stamp_url: step.stamp_url || (index === 0 ? (selectedDoc.requester_stamp_url || (selectedDoc.requester_uid === appUser?.uid ? (currentUserStampUrl || appUser?.stamp_url) : undefined)) : (step.uid === appUser?.uid ? (currentUserStampUrl || appUser?.stamp_url) : undefined))
+    approved_at: step.actedAt || (step.status === 'APPROVED' ? toKstDateString() : undefined),
+    stamp_url: step.stamp_url || (
+      index === 0
+        ? (selectedDoc.requester_stamp_url || (selectedDoc.requester_uid === appUser?.uid ? (currentUserStampUrl || appUser?.stamp_url) : undefined))
+        : (step.uid === appUser?.uid ? (currentUserStampUrl || appUser?.stamp_url) : undefined)
+    ),
   }));
 
   return createPortal(
@@ -114,9 +137,19 @@ export default function ApprovalDetailModal({
       <DigitalStampUploaderModal isOpen={showStampModal} onClose={() => setShowStampModal(false)} targetName={appUser?.user_name || "사용자"} onSaveStamp={handleSaveStamp} />
 
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] border border-gray-200 dark:border-neutral-800 overflow-hidden flex flex-col animate-in zoom-in-95 print:shadow-none print:border-none print:max-h-none print:w-full print:max-w-none">
-        <ApprovalDetailModalHeader docType={selectedDoc.doc_type} title={selectedDoc.title} onClose={onClose} />
+        <ApprovalDetailModalHeader
+          docType={selectedDoc.doc_type}
+          title={selectedDoc.title}
+          onClose={onClose}
+          getPrintElement={() => bodyRef.current}
+          docNumber={selectedDoc.id}
+        />
 
-        <div className="p-5 space-y-4 flex-1 overflow-y-auto custom-scrollbar print:overflow-visible print:p-0 print:pt-4">
+        <div
+          ref={bodyRef}
+          data-pdf-expand="true"
+          className="p-5 space-y-4 flex-1 overflow-y-auto custom-scrollbar print:overflow-visible print:p-0 print:pt-4"
+        >
           <ApprovalDocInfoGrid requesterName={selectedDoc.requester_name} approverName={selectedDoc.approver_name} hasMultiLine={selectedDoc.approval_line?.length > 0} amount={selectedDoc.amount} />
           <div className="pt-2">
             <WorkflowApprovalStampBox docId={selectedDoc.id} docTitle={selectedDoc.title || selectedDoc.doc_type || '결재 문서'} docStatus={selectedDoc.status} steps={stampSteps} />

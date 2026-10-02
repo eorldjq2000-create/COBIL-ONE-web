@@ -6,6 +6,7 @@ import { AlertTriangle } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
 import { printItems } from "@/lib/printUtils"
+import { printLabels } from "@/lib/print/printLabels"
 import { getPlanLimits } from "@/lib/planLimits"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { useDesignMode } from "@/contexts/DesignModeContext"
@@ -71,6 +72,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         }}
         onMoveSelected={() => table.setIsMoveModalOpen(true)}
         onPrintSelected={() => printItems('선택 자재 목록', table.items.filter(item => table.selectedItemIds.has(item.item_id)))}
+        onPrintLabels={() => printLabels(table.items.filter(item => table.selectedItemIds.has(item.item_id)))}
         onSearchChange={table.setSearchQuery}
         searchQuery={table.searchQuery}
         selectedCount={table.selectedItemIds.size}
@@ -96,6 +98,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           onOpenTx={modalState.openTx}
           onOpenOrder={modalState.openOrder}
           onOpenDelete={table.setItemToDelete}
+          onOpenHistory={modalState.setHistoryItem}
         />
       ) : (
         <ItemDesktopTable
@@ -126,6 +129,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           setOrderQty={modalState.setOrderQty}
           setOrderClient={modalState.setOrderClient}
           setItemToDelete={table.setItemToDelete}
+          setHistoryItem={modalState.setHistoryItem}
         />
       )}
 
@@ -152,6 +156,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         handleOrderSubmit={table.handleOrderSubmit}
         appUserName={appUser?.user_name}
         t={t}
+        listId={listId}
       />
     </div>
   )

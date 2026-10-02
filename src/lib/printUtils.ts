@@ -8,7 +8,7 @@ export interface PrintItem {
   list_id?: string;
 }
 
-function renderBarcodeSvg(
+export function renderBarcodeSvg(
   JsBarcode: (svg: SVGElement, value: string, options?: Record<string, unknown>) => void,
   code: string
 ): string {
