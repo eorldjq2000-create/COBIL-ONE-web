@@ -58,7 +58,8 @@ export const RAW_CATEGORIES: RawCategory[] = [
       ['sales', 'shipments'],
       ['scm', 'shipments', 'catitem.shipments_scm', 'scm-shipments'],
       ['sales', 'pricing'],
-      ['sales', 'portal']
+      ['sales', 'portal'],
+      ['sales', 'crm']
     ]],
     ['purchase', 'catgroup.purchase', '구매', [
       ['scm', 'estimates', 'catitem.supplier_quotes'],
@@ -128,7 +129,8 @@ export const RAW_CATEGORIES: RawCategory[] = [
     ['attendance', 'catgroup.attendance', '근태·휴가', [
       ['hr', 'dashboard'],
       ['hr', 'attendance'],
-      ['hr', 'leave']
+      ['hr', 'leave'],
+      ['hr', 'compliance']
     ]],
     ['payroll', 'catgroup.payroll', '급여', [
       ['hr', 'payroll'],
@@ -136,8 +138,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
     ]],
     ['personnel', 'catgroup.personnel', '인사', [
       ['hr', 'staff'],
-      ['hr', 'contracts'],
-      ['hr', 'compliance']
+      ['hr', 'contracts']
     ]],
     ['recruiting-eval', 'catgroup.recruiting_eval', '채용·평가', [
       ['hr', 'recruiting'],

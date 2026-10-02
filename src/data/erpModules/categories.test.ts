@@ -20,7 +20,7 @@ describe('categories and menuAccess', () => {
     expect(categories[7].key).toBe('cat-collab')
   })
 
-  it('maps all 67 old (module, itemKey) pairs into new tree sources exactly once', () => {
+  it('maps all 68 old (module, itemKey) pairs into new tree sources exactly once', () => {
     const oldModules = getErpModules(dummyT, allModulesEnabled)
     const oldPairs: string[] = []
     for (const mod of oldModules) {
@@ -30,7 +30,7 @@ describe('categories and menuAccess', () => {
         }
       }
     }
-    expect(oldPairs.length).toBe(67)
+    expect(oldPairs.length).toBe(68)
 
     const categories = getErpCategories(dummyT, allModulesEnabled)
     const newSources: string[] = []
@@ -43,8 +43,8 @@ describe('categories and menuAccess', () => {
         }
       }
     }
-    expect(newSources.length).toBe(67)
-    expect(new Set(newSources).size).toBe(67)
+    expect(newSources.length).toBe(68)
+    expect(new Set(newSources).size).toBe(68)
     for (const pair of oldPairs) {
       expect(newSources).toContain(pair)
     }

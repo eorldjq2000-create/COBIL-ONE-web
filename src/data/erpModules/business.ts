@@ -18,7 +18,8 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
             { key: "quotes", href: "/orders/estimates", label: t('sub.sales.quotes') || '견적 관리' },
             { key: "orders", href: "/sales?tab=orders", label: t('sub.sales.orders') || '수주 등록' },
             { key: "approvals", href: "/sales?tab=approvals", label: t('sub.sales.approvals') || '발주 결재함' },
-            { key: "collections", href: "/sales?tab=collections", label: t('sub.sales.collections') || '수금 관리' }
+            { key: "collections", href: "/sales?tab=collections", label: t('sub.sales.collections') || '수금 관리' },
+            { key: "crm", href: "/sales?tab=crm", label: t('sub.sales.crm') || '고객 관리(CRM)' }
           ]
         },
         {
@@ -91,7 +92,8 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
             { key: "dashboard", href: "/hr", label: t('sub.hr.dashboard') },
             { key: "attendance", href: "/hr?tab=attendance", label: t('sub.hr.attendance') },
             { key: "payroll", href: "/hr?tab=payroll", label: t('sub.hr.payroll') },
-            { key: "leave", href: "/hr?tab=leave", label: t('sub.hr.leave') }
+            { key: "leave", href: "/hr?tab=leave", label: t('sub.hr.leave') },
+            { key: "compliance", href: "/hr?tab=compliance", label: t('sub.hr.compliance') || '근로기준·퇴직금' }
           ]
         },
         {
@@ -105,8 +107,7 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
             { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('sub.hr.recruiting_logs') || '채용 데이터 다운로드 이력' },
             { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation') || '360도 인사평가' },
             { key: "mbo", href: "/hr/mbo", label: t('sub.hr.mbo') || 'MBO 평가' },
-            { key: "wbs-timesheet", href: "/hr/wbs-timesheet", label: t('sub.hr.wbs_timesheet') || 'WBS 타임시트' },
-            { key: "compliance", href: "/hr?tab=compliance", label: t('sub.hr.compliance') || '법정 안전교육 이수 관리' }
+            { key: "wbs-timesheet", href: "/hr/wbs-timesheet", label: t('sub.hr.wbs_timesheet') || 'WBS 타임시트' }
           ]
         }
       ]

@@ -8,6 +8,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useWarehouseDashboard } from "@/hooks/warehouse/useWarehouseDashboard";
 import { Package, Sparkles, BookOpen } from "lucide-react";
 import { useGuideTour } from "@/contexts/GuideTourContext";
+import MovingAverageValuation from "@/components/warehouse/valuation/MovingAverageValuation";
 
 export default function WarehouseDashboardContent() {
   const { t } = useLanguage();
@@ -119,7 +120,7 @@ export default function WarehouseDashboardContent() {
             </button>
           </div>
         </div>
-
+        <MovingAverageValuation />
         <InventoryTab {...inventoryTabProps} />
 
         <PrintOptionModal

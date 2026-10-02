@@ -6,6 +6,7 @@ import { verifyTokenWithMfa } from '@/lib/api-auth';
 import { toKstDateString } from '@/lib/kst';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
+import { checkCompanyModules } from '@/lib/subscription/apiModuleGate';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,11 @@ export async function GET(req: NextRequest) {
     const { userData } = authResult;
     const company_code = userData?.company_code;
     if (!company_code) return NextResponse.json({ error: 'No company' }, { status: 400 });
+
+    const hasModule = await checkCompanyModules(company_code, ['hr'], userData?.role);
+    if (!hasModule) {
+      return NextResponse.json({ error: 'MODULE_NOT_SUBSCRIBED' }, { status: 403 });
+    }
 
     if (!hasSeveranceAccess(userData)) {
       return NextResponse.json({ error: '퇴직충당금 접근 권한이 없습니다.' }, { status: 403 });
@@ -101,6 +107,11 @@ export async function POST(req: NextRequest) {
     const { uid, userData } = authResult;
     const company_code = userData?.company_code;
     if (!company_code) return NextResponse.json({ error: 'No company' }, { status: 400 });
+
+    const hasModule = await checkCompanyModules(company_code, ['hr'], userData?.role);
+    if (!hasModule) {
+      return NextResponse.json({ error: 'MODULE_NOT_SUBSCRIBED' }, { status: 403 });
+    }
 
     if (!hasSeveranceAccess(userData)) {
       return NextResponse.json({ error: '퇴직충당금 전표 설정 권한이 없습니다.' }, { status: 403 });
