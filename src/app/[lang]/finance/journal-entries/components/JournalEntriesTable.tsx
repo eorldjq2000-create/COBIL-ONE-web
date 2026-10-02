@@ -1,6 +1,7 @@
 import { Filter } from 'lucide-react';
 import type { JournalEntry } from './types';
 import { JournalConfirmButtons } from './JournalConfirmButtons';
+import { JournalReverseButton } from './JournalReverseButton';
 
 interface JournalEntriesTableProps {
   entries: JournalEntry[];
@@ -9,6 +10,7 @@ interface JournalEntriesTableProps {
   t: (key: string) => string;
   onConfirm?: (id: string) => Promise<void> | void;
   onReject?: (id: string, reason: string) => Promise<void> | void;
+  onReverse?: (id: string, reason: string) => Promise<void> | void;
 }
 
 export function JournalEntriesTable({
@@ -18,6 +20,7 @@ export function JournalEntriesTable({
   t,
   onConfirm,
   onReject,
+  onReverse,
 }: JournalEntriesTableProps) {
   return (
     <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-gray-200 dark:border-neutral-800 overflow-hidden">
@@ -48,6 +51,7 @@ export function JournalEntriesTable({
                   t={t}
                   onConfirm={onConfirm}
                   onReject={onReject}
+                  onReverse={onReverse}
                 />
               ))
             )}
@@ -85,12 +89,14 @@ function JournalEntryRow({
   t,
   onConfirm,
   onReject,
+  onReverse,
 }: {
   entry: JournalEntry;
   isHighlighted: boolean;
   t: (key: string) => string;
   onConfirm?: (id: string) => Promise<void> | void;
   onReject?: (id: string, reason: string) => Promise<void> | void;
+  onReverse?: (id: string, reason: string) => Promise<void> | void;
 }) {
   const display = getDisplayType(entry);
   const statusBadge = getStatusBadge(entry.status, t);
@@ -106,12 +112,25 @@ function JournalEntryRow({
     >
       <td className="px-6 py-4 whitespace-nowrap text-gray-600 dark:text-gray-400">{entry.date}</td>
       <td className="px-6 py-4 whitespace-nowrap">
-        <div className="flex items-center">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <span className={`px-2.5 py-1 text-xs font-medium rounded-full ${statusBadge.className}`}>
             {statusBadge.label}
           </span>
+          {entry.reversed_by && (
+            <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+              {t('역분개됨')}
+            </span>
+          )}
+          {entry.reverse_of && (
+            <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
+              {t('역분개 전표')}
+            </span>
+          )}
           {onConfirm && onReject && (
             <JournalConfirmButtons entry={entry} onConfirm={onConfirm} onReject={onReject} />
+          )}
+          {onReverse && (
+            <JournalReverseButton entry={entry} onReverse={onReverse} />
           )}
         </div>
       </td>

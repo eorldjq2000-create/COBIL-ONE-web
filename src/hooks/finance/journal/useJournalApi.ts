@@ -101,12 +101,52 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
     }
   };
 
+  const handleReverse = async (
+    entryId: string,
+    reason: string
+  ): Promise<boolean> => {
+    try {
+      const res = await apiFetch('/api/finance/journal/reverse', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          entryId,
+          reason,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 409) {
+          toast.error(data.error || t('역분개할 수 없는 상태입니다.'));
+        } else if (res.status === 403) {
+          toast.error(data.error || t('재무/회계 수정 권한이 없습니다.'));
+        } else if (res.status === 400) {
+          toast.error(data.error || t('잘못된 요청입니다.'));
+        } else {
+          toast.error(data.error || t('역분개 처리에 실패했습니다.'));
+        }
+        return false;
+      }
+      toast.success(t('전표가 역분개되었습니다.'));
+      return true;
+    } catch (err: unknown) {
+      console.error(err);
+      reportError(err, { action: 'journal_reverse', severity: 'ERROR' });
+      const message = err instanceof Error ? err.message : t('역분개 처리에 실패했습니다.');
+      toast.error(message);
+      return false;
+    }
+  };
+
   return {
     apiEntries,
     setApiEntries,
     isLoadingApi,
     loadEntries,
     uploadJournalEntries,
-    handleStatusChange
+    handleStatusChange,
+    handleReverse,
   };
 }

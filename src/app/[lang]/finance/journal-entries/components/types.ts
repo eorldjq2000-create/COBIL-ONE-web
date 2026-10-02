@@ -27,6 +27,10 @@ export interface JournalEntry {
   client_name?: string
   project_name?: string
   creator_name?: string
+  reverse_of?: string | null
+  reversed_by?: string | null
+  reversed_at?: string | null
+  source?: string | null
 }
 
 export interface JournalUploadEntry {

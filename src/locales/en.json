@@ -5954,5 +5954,12 @@
   "본 성적서는 COBIL-ONE MES 품질 검증 시스템을 통해 전자 인증되었습니다.": "This certificate has been electronically certified through the COBIL-ONE MES quality verification system.",
   "QC 판정 요청 중 오류 발생": "Error occurred during QC judgment request",
   "QC 판정이 정상 처리되었습니다.": "QC judgment has been processed successfully.",
-  "QC 판정 등록 실패": "Failed to register QC judgment"
+  "QC 판정 등록 실패": "Failed to register QC judgment",
+  "역분개": "Reverse",
+  "역분개됨": "Reversed",
+  "역분개 전표": "Reversal Entry",
+  "역분개 사유를 입력하세요.": "Please enter the reason for reversal.",
+  "전표가 역분개되었습니다.": "Journal entry has been reversed.",
+  "역분개할 수 없는 상태입니다.": "Cannot reverse entry in its current status.",
+  "역분개 처리에 실패했습니다.": "Failed to process reversal."
 }

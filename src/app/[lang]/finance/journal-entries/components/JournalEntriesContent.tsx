@@ -8,6 +8,8 @@ import JournalEntryForm from '@/components/finance/JournalEntryForm';
 import MobileERPWrapper from '@/components/mobile/MobileERPWrapper';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useApiClient } from '@/lib/apiClient';
+import { useJournalApi } from '@/hooks/finance/journal/useJournalApi';
 import { useJournalEntries } from '@/hooks/finance/useJournalEntries';
 import { filterJournalEntries } from './filterJournalEntries';
 import { JournalEntriesTable } from './JournalEntriesTable';
@@ -64,6 +66,12 @@ export function JournalEntriesContent() {
   const handleFormCancel = () => { setShowForm(false); ocr.clearOcrData(); };
   const openManualForm = () => { ocr.openManualForm(); setShowForm(true); };
 
+  const apiFetch = useApiClient();
+  const { handleReverse } = useJournalApi({
+    company_code: appUser?.company_code ?? undefined,
+    apiFetch,
+  });
+
   const handleConfirm = async (id: string) => {
     const ok = await handleStatusChange(id, 'POSTED');
     if (ok) await loadEntries();
@@ -71,6 +79,11 @@ export function JournalEntriesContent() {
 
   const handleReject = async (id: string, reason: string) => {
     const ok = await handleStatusChange(id, 'REJECTED', reason);
+    if (ok) await loadEntries();
+  };
+
+  const handleReverseEntry = async (id: string, reason: string) => {
+    const ok = await handleReverse(id, reason);
     if (ok) await loadEntries();
   };
 
@@ -147,6 +160,7 @@ export function JournalEntriesContent() {
                 t={t}
                 onConfirm={handleConfirm}
                 onReject={handleReject}
+                onReverse={handleReverseEntry}
               />
             </>
           )}
