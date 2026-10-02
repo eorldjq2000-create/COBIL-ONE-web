@@ -6098,5 +6098,14 @@
   "대장 기록용 등록입니다. 국세청 전송은 홈택스에서 직접 진행해야 합니다.": "This is a ledger record only. NTS transmission must be completed directly via Hometax.",
   "세금계산서 등록(대장 기록 — 국세청 전송은 홈택스에서)": "Register Tax Invoice (Ledger Record - Submit to NTS via Hometax)",
   "세금계산서 대장 등록": "Register Tax Invoice to Ledger",
-  "VAT 세금계산서 수동 업로드 완료 (WORM 감사 보존)": "VAT tax invoice manual upload completed (WORM audit preserved)"
+  "VAT 세금계산서 수동 업로드 완료 (WORM 감사 보존)": "VAT tax invoice manual upload completed (WORM audit preserved)",
+  "신용 한도": "Credit Limit",
+  "현재 미수": "Current AR Balance",
+  "수주 가능액": "Available Credit",
+  "수주 금액이 잔여 신용 한도를 초과했습니다.": "Order amount exceeds the available credit limit.",
+  "한도 초과 승인 사유": "Credit Limit Override Reason",
+  "한도 초과 승인 사유 입력 (1~200자)": "Enter override reason (1-200 characters)",
+  "한도 초과 승인 후 등록": "Submit with Credit Override",
+  "한도 초과 승인은 지점장(가중치 80) 이상 또는 관리자만 가능합니다.": "Credit limit override is only permitted for Branch Managers (weight 80+) or Administrators.",
+  "신용 정보 조회 중...": "Checking credit limit..."
 }

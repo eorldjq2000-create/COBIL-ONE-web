@@ -6,7 +6,7 @@ import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
 import { apiError } from '@/lib/apiErrorResponse';
 import { checkCustomerCreditLimit } from '@/lib/sales/creditLimitGuard';
 
-// POST /api/sales/credit-check - 고객사 신용한도 조회
+// POST /api/sales/credit-check - 거래처 신용한도 조회
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
@@ -25,20 +25,22 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { customer_id, order_amount = 0 } = body;
+    const { customer_id, client_id, order_amount = 0 } = body;
+    const targetClientId = client_id || customer_id;
 
-    if (!customer_id) {
-      return NextResponse.json({ error: 'customer_id는 필수 필드입니다.' }, { status: 400 });
+    if (!targetClientId) {
+      return NextResponse.json({ error: 'client_id는 필수 필드입니다.' }, { status: 400 });
     }
 
     const result = await checkCustomerCreditLimit({
       company_code: company_code,
-      customerId: customer_id,
+      clientId: targetClientId,
+      customerId: targetClientId,
       orderAmount: Number(order_amount || 0),
     });
 
     return NextResponse.json({ success: true, result });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return apiError(error);
   }
 }

@@ -1,4 +1,5 @@
 import { getAdminDb } from '@/lib/firebase-admin';
+import { computeClientExposure, type ClientExposureLedgerEntry } from './clientExposure';
 
 export interface CreditCheckResult {
   allowed: boolean;
@@ -6,36 +7,59 @@ export interface CreditCheckResult {
   currentArBalance: number;
   requestedAmount: number;
   totalExposure: number;
-  availableCredit: number;
+  availableCredit: number | null;
   exceededAmount: number;
   message: string;
 }
 
 /**
- * 고객사 신용 한도(Credit Limit) & 미수금 잔액 원자적 검증 가드
+ * 거래처(Clients) 신용 한도(credit_limit) 및 원장(clientReceivables) 기준 미수금 잔액 검증
  */
 export async function checkCustomerCreditLimit(params: {
   company_code: string;
-  customerId: string;
+  customerId?: string;
+  clientId?: string;
   orderAmount: number;
 }): Promise<CreditCheckResult> {
-  const { company_code, customerId, orderAmount } = params;
+  const { company_code, orderAmount } = params;
+  const targetId = params.clientId || params.customerId;
 
-  if (!company_code || !customerId) {
+  if (!company_code || !targetId) {
     throw new Error('company_code and customerId are required.');
   }
 
   const adminDb = getAdminDb();
-  const custDoc = await adminDb
+  const clientDoc = await adminDb
     .collection('Companies')
     .doc(company_code)
-    .collection('crm_customers')
-    .doc(customerId)
+    .collection('Clients')
+    .doc(targetId)
     .get();
 
-  const custData = custDoc.exists ? custDoc.data()! : {};
-  const creditLimit = Number(custData.credit_limit || 0); // 0이면 한도 무제한 또는 미설정
-  const currentArBalance = Number(custData.ar_balance || custData.outstanding_balance || 0);
+  const clientData = clientDoc.exists
+    ? (clientDoc.data() as { credit_limit?: number; ar_balance?: number; outstanding_balance?: number })
+    : null;
+  const creditLimit = Number(clientData?.credit_limit || 0);
+
+  let currentArBalance = 0;
+  const receivablesColl = adminDb
+    .collection('Companies')
+    .doc(company_code)
+    .collection('clientReceivables');
+
+  if (typeof receivablesColl?.where === 'function') {
+    const receivablesSnap = await receivablesColl.where('client_id', '==', targetId).get();
+    const entries: ClientExposureLedgerEntry[] = receivablesSnap?.docs
+      ? receivablesSnap.docs.map((d: { data: () => unknown }) => d.data() as ClientExposureLedgerEntry)
+      : [];
+    currentArBalance =
+      entries.length > 0
+        ? computeClientExposure(entries)
+        : Number(clientData?.ar_balance || clientData?.outstanding_balance || 0);
+  } else {
+    currentArBalance = Number(clientData?.ar_balance || clientData?.outstanding_balance || 0);
+  }
+
   const requestedAmount = Number(orderAmount || 0);
   const totalExposure = currentArBalance + requestedAmount;
 
@@ -46,7 +70,7 @@ export async function checkCustomerCreditLimit(params: {
       currentArBalance,
       requestedAmount,
       totalExposure,
-      availableCredit: Infinity,
+      availableCredit: null,
       exceededAmount: 0,
       message: '신용 한도가 설정되지 않아 주문이 승인되었습니다.',
     };

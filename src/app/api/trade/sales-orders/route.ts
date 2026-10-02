@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { SalesOrderPayloadSchema } from '@/validators/scm.schema';
-import { SalesService } from '@/services/sales.service';
+import { SalesService, type UserRankContext } from '@/services/sales.service';
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,7 +11,6 @@ export async function POST(req: NextRequest) {
     }
 
     const company_code = auth.userData.company_code;
-
     if (!company_code) {
       return NextResponse.json({ error: 'Company code not found in token' }, { status: 403 });
     }
@@ -22,13 +21,56 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid payload', details: result.error.issues }, { status: 400 });
     }
 
-    const orderId = await SalesService.createOrder(company_code, result.data, auth.uid, auth.userData.role as string);
+    let creditOverride: { reason: string } | undefined = undefined;
+    if (body.credit_override !== undefined) {
+      if (
+        !body.credit_override ||
+        typeof body.credit_override !== 'object' ||
+        typeof body.credit_override.reason !== 'string' ||
+        body.credit_override.reason.trim().length < 1 ||
+        body.credit_override.reason.length > 200
+      ) {
+        return NextResponse.json(
+          { error: 'credit_override.reason must be between 1 and 200 characters' },
+          { status: 400 }
+        );
+      }
+      creditOverride = { reason: body.credit_override.reason.trim() };
+    }
+
+    const orderId = await SalesService.createOrder(
+      company_code,
+      result.data,
+      auth.uid,
+      auth.userData as UserRankContext,
+      { credit_override: creditOverride }
+    );
 
     return NextResponse.json({ success: true, orderId });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('API /trade/sales-orders POST error:', error);
-    if (error.message?.includes('Idempotency collision')) {
-       return NextResponse.json({ error: 'Duplicate request blocked' }, { status: 409 });
+    const err = error as { code?: string; message?: string; detail?: unknown };
+    if (err.code === 'CREDIT_LIMIT_EXCEEDED') {
+      return NextResponse.json(
+        {
+          error: (error as Error).message,
+          code: 'CREDIT_LIMIT_EXCEEDED',
+          detail: err.detail,
+        },
+        { status: 409 }
+      );
+    }
+    if (err.code === 'CREDIT_OVERRIDE_FORBIDDEN') {
+      return NextResponse.json(
+        {
+          error: (error as Error).message,
+          code: 'CREDIT_OVERRIDE_FORBIDDEN',
+        },
+        { status: 403 }
+      );
+    }
+    if (typeof err.message === 'string' && err.message.includes('Idempotency collision')) {
+      return NextResponse.json({ error: 'Duplicate request blocked' }, { status: 409 });
     }
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

@@ -59,7 +59,8 @@ export function useSalesOrders() {
     clientId: string,
     deliveryDate: string,
     memo: string,
-    items: Array<OrderItem & { item_id?: string | null }>
+    items: Array<OrderItem & { item_id?: string | null }>,
+    credit_override?: { reason: string }
   ) => {
     if (!appUser?.company_code || !clientId || !deliveryDate) {
       toast.error("필수 정보를 입력해주세요");
@@ -86,16 +87,30 @@ export function useSalesOrders() {
           branch_id: appUser.branch || "본사",
           delivery_date: deliveryDate,
           ...(memo ? { memo } : {}),
-          items: mappedItems
+          items: mappedItems,
+          ...(credit_override ? { credit_override } : {})
         })
       });
 
       if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
         if (response.status === 409) {
-           toast.error("이미 처리중인 요청입니다. (중복 방지)");
-           return false;
+          if (data.code === 'CREDIT_LIMIT_EXCEEDED') {
+            toast.error(data.error || "거래처 신용 한도를 초과했습니다.");
+            return { success: false, code: 'CREDIT_LIMIT_EXCEEDED', error: data.error as string, detail: data.detail };
+          }
+          toast.error("이미 처리중인 요청입니다. (중복 방지)");
+          return { success: false, code: 'IDEMPOTENCY_COLLISION', error: data.error as string };
         }
-        throw new Error('API Request Failed');
+        if (response.status === 403) {
+          if (data.code === 'CREDIT_OVERRIDE_FORBIDDEN') {
+            toast.error(data.error || "신용 한도 초과 승인 권한이 없습니다.");
+            return { success: false, code: 'CREDIT_OVERRIDE_FORBIDDEN', error: data.error as string };
+          }
+          toast.error(data.error || "접근 권한이 없습니다.");
+          return { success: false, code: 'FORBIDDEN', error: data.error as string };
+        }
+        throw new Error(data.error || 'API Request Failed');
       }
 
       toast.success("영업 수주가 성공적으로 등록되었습니다.");
@@ -168,13 +183,6 @@ export function useSalesOrders() {
   };
 
   return {
-    salesOrders,
-    clients,
-    loading,
-    hasMore,
-    isLoadingMore,
-    loadMore,
-    createOrder,
-    getOrderItems
+    salesOrders, clients, loading, hasMore, isLoadingMore, loadMore, createOrder, getOrderItems,
   };
 }

@@ -7,22 +7,42 @@ vi.mock('@/lib/firebase-admin', () => ({
 }));
 
 describe('checkCustomerCreditLimit', () => {
-  let mockGet: ReturnType<typeof vi.fn>;
+  let mockClientGet: ReturnType<typeof vi.fn>;
+  let mockReceivablesGet: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGet = vi.fn();
-    (getAdminDb as any).mockReturnValue({
-      collection: vi.fn().mockReturnValue({
-        doc: vi.fn().mockReturnValue({
-          collection: vi.fn().mockReturnValue({
-            doc: vi.fn().mockReturnValue({
-              get: mockGet,
-            }),
-          }),
-        }),
+    mockClientGet = vi.fn();
+    mockReceivablesGet = vi.fn();
+
+    const mockWhere = vi.fn(() => ({
+      get: mockReceivablesGet,
+    }));
+
+    const mockClientsDoc = vi.fn(() => ({
+      get: mockClientGet,
+    }));
+
+    const mockCompanyDoc = vi.fn(() => ({
+      collection: vi.fn((subCol: string) => {
+        if (subCol === 'Clients') {
+          return { doc: mockClientsDoc };
+        }
+        if (subCol === 'clientReceivables') {
+          return { where: mockWhere };
+        }
+        return { doc: vi.fn(() => ({ get: vi.fn() })) };
       }),
-    });
+    }));
+
+    vi.mocked(getAdminDb).mockReturnValue({
+      collection: vi.fn((col: string) => {
+        if (col === 'Companies') {
+          return { doc: mockCompanyDoc };
+        }
+        return { doc: vi.fn() };
+      }),
+    } as unknown as ReturnType<typeof getAdminDb>);
   });
 
   it('필수 파라미터 누락 시 예외를 던진다', async () => {
@@ -36,12 +56,21 @@ describe('checkCustomerCreditLimit', () => {
   });
 
   it('신용 한도가 0이거나 미설정된 경우 무조건 승인한다', async () => {
-    mockGet.mockResolvedValue({
+    mockClientGet.mockResolvedValue({
       exists: true,
       data: () => ({
         credit_limit: 0,
-        ar_balance: 5000000,
       }),
+    });
+    mockReceivablesGet.mockResolvedValue({
+      docs: [
+        {
+          data: () => ({
+            type: 'SALE',
+            amount: 5000000,
+          }),
+        },
+      ],
     });
 
     const result = await checkCustomerCreditLimit({
@@ -51,17 +80,26 @@ describe('checkCustomerCreditLimit', () => {
     });
 
     expect(result.allowed).toBe(true);
-    expect(result.availableCredit).toBe(Infinity);
+    expect(result.availableCredit).toBe(null);
     expect(result.exceededAmount).toBe(0);
   });
 
   it('신용 한도 내의 주문은 정상 승인된다', async () => {
-    mockGet.mockResolvedValue({
+    mockClientGet.mockResolvedValue({
       exists: true,
       data: () => ({
         credit_limit: 10000000, // 1000만원 한도
-        ar_balance: 4000000,   // 미수금 400만원
       }),
+    });
+    mockReceivablesGet.mockResolvedValue({
+      docs: [
+        {
+          data: () => ({
+            type: 'SALE',
+            amount: 4000000, // 미수금 400만원
+          }),
+        },
+      ],
     });
 
     const result = await checkCustomerCreditLimit({
@@ -77,12 +115,21 @@ describe('checkCustomerCreditLimit', () => {
   });
 
   it('신용 한도를 초과하는 주문은 차단되고 초과 금액이 정확히 계산된다', async () => {
-    mockGet.mockResolvedValue({
+    mockClientGet.mockResolvedValue({
       exists: true,
       data: () => ({
-        credit_limit: 5000000,  // 500만원 한도
-        ar_balance: 4000000,    // 미수금 400만원
+        credit_limit: 5000000, // 500만원 한도
       }),
+    });
+    mockReceivablesGet.mockResolvedValue({
+      docs: [
+        {
+          data: () => ({
+            type: 'SALE',
+            amount: 4000000, // 미수금 400만원
+          }),
+        },
+      ],
     });
 
     const result = await checkCustomerCreditLimit({

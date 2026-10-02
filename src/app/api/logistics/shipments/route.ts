@@ -37,7 +37,8 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { salesOrderId, clientName, branchId, warehouseId, trackingNumber, carrierName, items, lines, memo } = body;
+    const { salesOrderId, branchId, warehouseId, trackingNumber, carrierName, items, lines, memo } = body;
+    const clientName = body.clientName || body.client_name;
     if (!warehouseId || typeof warehouseId !== 'string' || !warehouseId.trim()) return NextResponse.json({ error: '출고 창고 지정(warehouseId)은 필수입니다.' }, { status: 400 });
 
     const whRef = db.collection('Companies').doc(userCompanyCode).collection('Inventory_Lists').doc(warehouseId);
@@ -164,8 +165,9 @@ export async function POST(req: NextRequest) {
         for (const oi of updatedOrderItems) if (oi.ref) transaction.update(oi.ref, { shipped_qty: oi.shipped_qty, remaining_qty: oi.remaining_qty, updated_at: FieldValue.serverTimestamp() });
       }
 
+      const resolvedClientName = clientName || salesData.client_name || salesData.client || '기타';
       transaction.set(shipmentRef, {
-        shipment_no: shipmentNo, sales_order_id: salesOrderId, sales_order_no: salesData.order_number || '', client_name: clientName || salesData.client || '기타',
+        shipment_no: shipmentNo, sales_order_id: salesOrderId, sales_order_no: salesData.order_number || '', client_name: resolvedClientName,
         branch_id: branchId || salesData.branch_id || userBranch, warehouse_id: warehouseId, carrier_name: carrierName || '', tracking_number: trackingNumber || '',
         items: requestedItems.map((it: any) => ({ item_id: it.item_id, item_name: it.item_name, spec: it.spec || '', qty: Number(it.qty) || 0, unit_price: Number(it.unit_price) || 0, total_price: (Number(it.qty) || 0) * (Number(it.unit_price) || 0) })),
         total_amount: calculatedShipmentAmount, status: isFullyShipped ? 'SHIPPED' : 'PARTIAL_SHIPPED', memo: memo || '', client_id: salesData.client_id ?? null,
@@ -173,7 +175,7 @@ export async function POST(req: NextRequest) {
       });
 
       const sl = buildSaleLedger({
-        shipmentId: shipmentRef.id, salesOrderId, clientId: salesData.client_id ?? null, clientName: clientName || salesData.client || '기타',
+        shipmentId: shipmentRef.id, salesOrderId, clientId: salesData.client_id ?? null, clientName: resolvedClientName,
         supply: calculatedSupplyAmount, vat: calculatedVatAmount, branchId: branchId || salesData.branch_id || userBranch, uid, occurredAt: new Date().toISOString(),
       });
       if (sl) transaction.set(db.collection('Companies').doc(userCompanyCode).collection('clientReceivables').doc(sl.id), sl.data);
@@ -181,7 +183,6 @@ export async function POST(req: NextRequest) {
         const sj = buildSalesJournal({ shipmentId: shipmentRef.id, supply: calculatedSupplyAmount, vat: calculatedVatAmount, status: resolveEntryStatus(postingMode, 'AUTO'), uid, clientId: salesData.client_id ?? null });
         if (sj) transaction.set(db.collection('Companies').doc(userCompanyCode).collection('JournalEntries').doc(), sj);
       }
-
       transaction.update(salesOrderRef, {
         items: updatedOrderItems.map(({ ref, docId, ...rest }: any) => rest),
         status: isFullyShipped ? 'SHIPPED' : 'PARTIALLY_SHIPPED', shipped_at: new Date(), updated_at: new Date(),

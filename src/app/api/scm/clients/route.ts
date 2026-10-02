@@ -5,7 +5,8 @@ import { verifyUser } from "@/lib/api-auth";
 
 export async function POST(req: NextRequest) {
   try {
-    const { client_name, contact, email, warehouse_ids } = await req.json();
+    const body = await req.json();
+    const { client_name, contact, email, warehouse_ids, credit_limit } = body;
 
     // 1. Verify User and extract company_code server-side (BOLA Protection)
     const { status, userData, error } = await verifyUser(req);
@@ -18,6 +19,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    let validatedCreditLimit = 0;
+    if (credit_limit !== undefined) {
+      if (typeof credit_limit !== 'number' || !Number.isInteger(credit_limit) || credit_limit < 0) {
+        return NextResponse.json({ error: "Invalid credit_limit" }, { status: 400 });
+      }
+      validatedCreditLimit = credit_limit;
+    }
+
     // 2. Perform DB write securely
     const newClientRef = adminDb.collection("Companies").doc(company_code).collection("Clients").doc();
     
@@ -26,12 +35,13 @@ export async function POST(req: NextRequest) {
       contact: contact || "",
       email: email || "",
       warehouse_ids: warehouse_ids || ['ALL'],
+      credit_limit: validatedCreditLimit,
       company_code,
       created_at: new Date().toISOString()
     });
 
     return NextResponse.json({ message: "Client added successfully", id: newClientRef.id }, { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return apiError(error);
   }
 }

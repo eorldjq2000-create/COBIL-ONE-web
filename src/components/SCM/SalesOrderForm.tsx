@@ -8,29 +8,23 @@ import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import { Trash2, X } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext";
+import SalesOrderCreditInfo, { type CreditErrorState } from "./SalesOrderCreditInfo";
 
 export interface FormOrderItem extends OrderItem {
   item_id?: string | null;
 }
 
 interface MasterItem {
-  id: string;
-  name?: string;
-  item_name?: string;
-  price?: number;
-  unit_price?: number;
-  spec?: string;
+  id: string; name?: string; item_name?: string; price?: number; unit_price?: number; spec?: string;
 }
 
 interface SalesOrderFormProps {
   clients: Client[];
-  onCreate: (c: string, d: string, m: string, items: FormOrderItem[]) => Promise<boolean>;
+  onCreate: (
+    c: string, d: string, m: string, items: FormOrderItem[], override?: { reason: string }
+  ) => Promise<boolean | { success?: boolean; code?: string; error?: string; detail?: unknown }>;
   onClose: () => void;
-  initialDraft?: {
-    clientId: string;
-    memo: string;
-    items: FormOrderItem[];
-  };
+  initialDraft?: { clientId: string; memo: string; items: FormOrderItem[] };
 }
 
 export default function SalesOrderForm({ clients, onCreate, onClose, initialDraft }: SalesOrderFormProps) {
@@ -46,6 +40,7 @@ export default function SalesOrderForm({ clients, onCreate, onClose, initialDraf
       : [{ item_id: null, item_name: "", qty: 1, unit_price: 0 }]
   );
   const [submitting, setSubmitting] = useState(false);
+  const [creditError, setCreditError] = useState<CreditErrorState | null>(null);
 
   useEffect(() => {
     if (!appUser?.company_code) return;
@@ -89,12 +84,22 @@ export default function SalesOrderForm({ clients, onCreate, onClose, initialDraf
     setItems(updated);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent, overrideReason?: string) => {
+    if (e) e.preventDefault();
     setSubmitting(true);
-    const success = await onCreate(selectedClientId, deliveryDate, memo, items);
+    setCreditError(null);
+    const override = overrideReason ? { reason: overrideReason } : undefined;
+    const res = await onCreate(selectedClientId, deliveryDate, memo, items, override);
     setSubmitting(false);
-    if (success) onClose();
+
+    if (res === true || (typeof res === "object" && (res as { success?: boolean })?.success)) {
+      onClose();
+    } else if (
+      typeof res === "object" &&
+      (res as { code?: string })?.code === "CREDIT_LIMIT_EXCEEDED"
+    ) {
+      setCreditError(res as CreditErrorState);
+    }
   };
 
   const totalAmount = items.reduce((sum, item) => sum + (item.qty * item.unit_price), 0);
@@ -109,7 +114,7 @@ export default function SalesOrderForm({ clients, onCreate, onClose, initialDraf
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label htmlFor="salesorderform-select-2" className="block text-xs font-semibold text-neutral-500 mb-1">{t('고객 거래처')}</label>
-          <select id="salesorderform-select-2" required value={selectedClientId} disabled={submitting} onChange={e => setSelectedClientId(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
+          <select id="salesorderform-select-2" required value={selectedClientId} disabled={submitting} onChange={e => { setSelectedClientId(e.target.value); setCreditError(null); }} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
             <option value="">{t('거래처 선택')}</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.client_name}</option>)}
           </select>
@@ -119,6 +124,16 @@ export default function SalesOrderForm({ clients, onCreate, onClose, initialDraf
           <input id="salesorderform-input-3" type="date" required value={deliveryDate} disabled={submitting} onChange={e => setDeliveryDate(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
         </div>
       </div>
+
+      {selectedClientId && (
+        <SalesOrderCreditInfo
+          clientId={selectedClientId}
+          totalAmount={totalAmount}
+          serverError={creditError}
+          onOverrideSubmit={(reason) => handleSubmit(undefined, reason)}
+          submitting={submitting}
+        />
+      )}
 
       <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4">
         <div className="flex justify-between items-center mb-3">

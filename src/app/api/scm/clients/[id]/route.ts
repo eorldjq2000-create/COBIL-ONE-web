@@ -5,7 +5,8 @@ import { verifyUser } from "@/lib/api-auth";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const { client_name, contact, email, warehouse_ids } = await req.json();
+    const body = await req.json();
+    const { client_name, contact, email, warehouse_ids, credit_limit } = body;
     const { id } = await params;
 
     // BOLA Protection
@@ -19,16 +20,26 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    if (credit_limit !== undefined) {
+      if (typeof credit_limit !== 'number' || !Number.isInteger(credit_limit) || credit_limit < 0) {
+        return NextResponse.json({ error: "Invalid credit_limit" }, { status: 400 });
+      }
+    }
+
     const docRef = adminDb.collection("Companies").doc(company_code).collection("Clients").doc(id);
-    await docRef.update({
+    const updateData: Record<string, unknown> = {
       client_name,
       contact: contact || "",
       email: email || "",
       warehouse_ids: warehouse_ids || ['ALL'],
-    });
+    };
+    if (credit_limit !== undefined) {
+      updateData.credit_limit = credit_limit;
+    }
+    await docRef.update(updateData);
 
     return NextResponse.json({ message: "Client updated successfully" }, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return apiError(error);
   }
 }
