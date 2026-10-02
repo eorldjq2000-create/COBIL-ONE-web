@@ -8,6 +8,12 @@ import StaffEmailInput from "./StaffEmailInput";
 import StaffTermsSection from "./StaffTermsSection";
 import { useRegisterStaffForm } from "../hooks/useRegisterStaffForm";
 
+const inputCls = [
+  "w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800",
+  "rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow",
+].join(" ");
+const codeInputCls = `${inputCls} font-mono text-center tracking-widest uppercase`;
+
 export default function RegisterStaffContent() {
   const { t } = useLanguage();
   const {
@@ -25,6 +31,8 @@ export default function RegisterStaffContent() {
     setPassword,
     company_code,
     setCompanyCode,
+    inviteCode,
+    setInviteCode,
     loading,
     agreeTerms,
     setAgreeTerms,
@@ -56,9 +64,37 @@ export default function RegisterStaffContent() {
               maxLength={15}
               value={company_code}
               onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
-              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-center tracking-widest uppercase transition-shadow"
+              className={codeInputCls}
               placeholder={t('X7A9B2D4 또는 BR-XXXXXX')}
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="staff-invite-code"
+              className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1 flex items-center justify-between"
+            >
+              <span>{t('초대 코드 (선택)')}</span>
+              {inviteCode && (
+                <span className="text-xs text-blue-600 dark:text-blue-400 font-normal">
+                  {t('초대 코드가 적용되었습니다')}
+                </span>
+              )}
+            </label>
+            <input
+              id="staff-invite-code"
+              type="text"
+              maxLength={20}
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+              className={codeInputCls}
+              placeholder={t('XXXX-XXXX-XXXX')}
+            />
+            {inviteCode && (
+              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                ✓ {t('초대 코드로 가입 시 관리자 승인 없이 즉시 이용할 수 있습니다.')}
+              </p>
+            )}
           </div>
 
           <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800">
@@ -71,7 +107,7 @@ export default function RegisterStaffContent() {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+              className={inputCls}
               placeholder={t('직원 이름')}
             />
           </div>
@@ -98,7 +134,7 @@ export default function RegisterStaffContent() {
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+              className={inputCls}
               placeholder="••••••••"
             />
           </div>

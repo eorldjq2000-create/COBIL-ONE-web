@@ -11,12 +11,14 @@ import { CompanyCodeCard } from "./staff/CompanyCodeCard";
 import { TransferAlertBanner } from "./staff/TransferAlertBanner";
 import { StaffManagementTabs } from "./staff/StaffManagementTabs";
 import { exportStaffToExcel } from "./staff/exportStaffExcel";
+import { StaffInviteImportModal } from "./staff/invites/StaffInviteImportModal";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function StaffManagement() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const [mgmtTab, setMgmtTab] = useState<"rank" | "dept" | "mbo">("rank");
+  const [mgmtTab, setMgmtTab] = useState<"rank" | "dept" | "mbo" | "invites">("rank");
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const {
     staff,
     selectedPermissionsUser,
@@ -54,6 +56,7 @@ export default function StaffManagement() {
   const isBranchManager = myRankWeight === RankWeight["지점장"];
   const isDirectorOrAbove = myRankWeight >= RankWeight["이사"] || appUser?.role === "master";
   const isMasterUser = appUser?.role === "master";
+  const isMasterOrAdmin = appUser?.role === "master" || appUser?.role === "admin";
 
   return (
     <div className="space-y-6">
@@ -89,14 +92,33 @@ export default function StaffManagement() {
               * {t("신규 승인 및 지점별 권한을 설정할 수 있습니다.")}
             </span>
           </div>
-          {isDirectorOrAbove && (
-            <button
-              onClick={() => exportStaffToExcel(staff, false)}
-              className="px-3 py-1.5 bg-green-50 hover:bg-green-100 dark:bg-green-900/30 dark:hover:bg-green-900/50 text-green-700 dark:text-green-400 text-xs font-bold rounded-lg transition-colors border border-green-200 dark:border-green-800/50 flex items-center gap-1 shadow-sm"
-            >
-              📥 {t("엑셀 다운로드")}
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {isMasterOrAdmin && (
+              <button
+                type="button"
+                onClick={() => setShowInviteModal(true)}
+                className={[
+                  "px-3 py-1.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-900/50",
+                  "text-blue-700 dark:text-blue-400 text-xs font-bold rounded-lg transition-colors",
+                  "border border-blue-200 dark:border-blue-800/50 flex items-center gap-1 shadow-sm",
+                ].join(" ")}
+              >
+                📤 {t("엑셀로 직원 등록")}
+              </button>
+            )}
+            {isDirectorOrAbove && (
+              <button
+                onClick={() => exportStaffToExcel(staff, false)}
+                className={[
+                  "px-3 py-1.5 bg-green-50 hover:bg-green-100 dark:bg-green-900/30 dark:hover:bg-green-900/50",
+                  "text-green-700 dark:text-green-400 text-xs font-bold rounded-lg transition-colors",
+                  "border border-green-200 dark:border-green-800/50 flex items-center gap-1 shadow-sm",
+                ].join(" ")}
+              >
+                📥 {t("엑셀 다운로드")}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* 권한 및 조직 관리 섹션 (탭) */}
@@ -108,6 +130,7 @@ export default function StaffManagement() {
           companyBranches={companyBranches}
           staff={staff}
           appUser={appUser}
+          onOpenImportModal={() => setShowInviteModal(true)}
         />
 
         <StaffTable
@@ -130,7 +153,7 @@ export default function StaffManagement() {
         />
       </div>
 
-      {/* 권한 상세 모달 */}
+      {/* 권한 편집 모달 */}
       <StaffEditModal
         selectedPermissionsUser={selectedPermissionsUser}
         setSelectedPermissionsUser={setSelectedPermissionsUser}
@@ -162,6 +185,11 @@ export default function StaffManagement() {
         companyBranches={companyBranches}
         isDirectorOrAbove={isDirectorOrAbove}
         onSubmit={handleRequestTransfer}
+      />
+
+      <StaffInviteImportModal
+        isOpen={showInviteModal}
+        onClose={() => setShowInviteModal(false)}
       />
     </div>
   );
