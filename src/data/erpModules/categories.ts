@@ -106,7 +106,8 @@ export const RAW_CATEGORIES: RawCategory[] = [
     ['entries', 'catgroup.entries', '전표·장부', [
       ['finance', 'dashboard'],
       ['finance', 'journal-entries'],
-      ['finance', 'general-ledger']
+      ['finance', 'general-ledger'],
+      ['finance', 'statements']
     ]],
     ['treasury', 'catgroup.treasury', '자금', [
       ['finance', 'bank'],

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Lock } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -9,11 +10,16 @@ import { toKstDateString } from '@/lib/kst';
 import { useGeneralLedger } from './ledger/useGeneralLedger';
 import { GeneralLedgerFilterBar } from './ledger/GeneralLedgerFilterBar';
 import { GeneralLedgerTable } from './ledger/GeneralLedgerTable';
+import { FinancialStatementsPanel } from './statements/FinancialStatementsPanel';
 
 export default function GeneralLedgerFrame() {
   const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const hasCustomPermission = hasPermission(appUser, 'canViewFinance', appUser?.companyDefaultWriteRank);
+
+  const searchParams = useSearchParams();
+  const initialMainTab = searchParams.get('tab') === 'statements' ? 'statements' : 'ledger';
+  const [activeMainTab, setActiveMainTab] = useState<'ledger' | 'statements'>(initialMainTab);
 
   const today = toKstDateString();
   const [startDate, setStartDate] = useState(today);
@@ -84,44 +90,75 @@ export default function GeneralLedgerFrame() {
 
   return (
     <div className="space-y-6">
-      <GeneralLedgerFilterBar
-        selectedAccountCode={selectedAccountCode}
-        setSelectedAccountCode={setSelectedAccountCode}
-        accounts={accounts}
-        monthInput={monthInput}
-        isRecentWeek={isRecentWeek}
-        startDate={startDate}
-        endDate={endDate}
-        today={today}
-        handleMonthChange={handleMonthChange}
-        handleRecentWeekToggle={handleRecentWeekToggle}
-        handleSetToday={handleSetToday}
-        t={t}
-      />
+      <div className="flex border-b border-gray-200 dark:border-neutral-800 gap-8">
+        <button
+          type="button"
+          onClick={() => setActiveMainTab('ledger')}
+          className={`pb-3 text-base font-bold border-b-2 transition ${
+            activeMainTab === 'ledger'
+              ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
+              : 'border-transparent text-gray-400 hover:text-gray-600 dark:text-neutral-500 dark:hover:text-neutral-300'
+          }`}
+        >
+          {t('계정별 원장')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveMainTab('statements')}
+          className={`pb-3 text-base font-bold border-b-2 transition ${
+            activeMainTab === 'statements'
+              ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
+              : 'border-transparent text-gray-400 hover:text-gray-600 dark:text-neutral-500 dark:hover:text-neutral-300'
+          }`}
+        >
+          {t('재무제표')}
+        </button>
+      </div>
 
-      <GeneralLedgerTable
-        isLoading={isLoading}
-        selectedAccountCode={selectedAccountCode}
-        ledgerData={ledgerData}
-        startDate={startDate}
-        endDate={endDate}
-        today={today}
-        isRecentWeek={isRecentWeek}
-        formatCurrency={formatCurrency}
-        t={t}
-      />
+      {activeMainTab === 'statements' ? (
+        <FinancialStatementsPanel />
+      ) : (
+        <>
+          <GeneralLedgerFilterBar
+            selectedAccountCode={selectedAccountCode}
+            setSelectedAccountCode={setSelectedAccountCode}
+            accounts={accounts}
+            monthInput={monthInput}
+            isRecentWeek={isRecentWeek}
+            startDate={startDate}
+            endDate={endDate}
+            today={today}
+            handleMonthChange={handleMonthChange}
+            handleRecentWeekToggle={handleRecentWeekToggle}
+            handleSetToday={handleSetToday}
+            t={t}
+          />
 
-      {hasMore && (
-        <div className="flex justify-center pt-2 pb-4">
-          <button
-            type="button"
-            onClick={loadMore}
-            disabled={isLoadingMore}
-            className="px-6 py-2.5 bg-white dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-neutral-700 transition disabled:opacity-50 shadow-sm"
-          >
-            {isLoadingMore ? t('불러오는 중...') : `${t('개 더보기')} (100)`}
-          </button>
-        </div>
+          <GeneralLedgerTable
+            isLoading={isLoading}
+            selectedAccountCode={selectedAccountCode}
+            ledgerData={ledgerData}
+            startDate={startDate}
+            endDate={endDate}
+            today={today}
+            isRecentWeek={isRecentWeek}
+            formatCurrency={formatCurrency}
+            t={t}
+          />
+
+          {hasMore && (
+            <div className="flex justify-center pt-2 pb-4">
+              <button
+                type="button"
+                onClick={loadMore}
+                disabled={isLoadingMore}
+                className="px-6 py-2.5 bg-white dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-neutral-700 transition disabled:opacity-50 shadow-sm"
+              >
+                {isLoadingMore ? t('불러오는 중...') : `${t('개 더보기')} (100)`}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
