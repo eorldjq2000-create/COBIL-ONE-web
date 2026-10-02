@@ -1,21 +1,28 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useApiClient } from '@/lib/apiClient';
 import SubscriptionGuard from '@/components/SubscriptionGuard';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, FileSpreadsheet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { doc, getDoc, collection, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { TaxInvoice } from '@/hooks/useTaxFinance';
 import { hasPermission } from '@/utils/permissions';
-
+import { getDefaultQuarterRange, buildVatLedger } from '@/components/finance/vat/vatLedgerRows';
+import { exportVatLedgerExcel } from '@/components/finance/vat/exportVatLedgerExcel';
 import { VatStatusBanner } from '../components/VatStatusBanner';
 import { VatConfigCard } from '../components/VatConfigCard';
 import { VatFallbackSection } from '../components/VatFallbackSection';
 import { VatInvoicesTable } from '../components/VatInvoicesTable';
+
+const inputCls =
+  "px-2.5 py-1.5 text-xs bg-gray-50 dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg text-gray-700 dark:text-gray-200";
+const exportBtnCls =
+  "flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition disabled:opacity-50";
+const fmtNum = (n: number) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 export default function VatContent() {
   const { t } = useLanguage();
@@ -23,89 +30,57 @@ export default function VatContent() {
   const apiFetch = useApiClient();
   const [isApiConnected, setIsApiConnected] = useState<boolean | null>(null);
   const [taxInvoices, setTaxInvoices] = useState<TaxInvoice[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
 
-  // VAT API Config State
-  const [configEnabled, setConfigEnabled] = useState<boolean>(false);
+  const defaultQuarter = useMemo(() => getDefaultQuarterRange(), []);
+  const [from, setFrom] = useState(defaultQuarter.from);
+  const [to, setTo] = useState(defaultQuarter.to);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const [configEnabled, setConfigEnabled] = useState(false);
   const [provider, setProvider] = useState<'POPBILL' | 'HOMETAX_DIRECT' | 'CARD_SCRAPING'>('POPBILL');
-  const [apiKey, setApiKey] = useState<string>('');
-  const [apiSecret, setApiSecret] = useState<string>('');
-  const [hasSecret, setHasSecret] = useState<boolean>(false);
+  const [apiKey, setApiKey] = useState('');
+  const [apiSecret, setApiSecret] = useState('');
+  const [hasSecret, setHasSecret] = useState(false);
 
-  const fetchVatConfig = async (company_code: string) => {
-    try {
-      const res = await apiFetch(`/api/finance/vat?company_code=${company_code}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.apiConfig) {
-          setConfigEnabled(data.apiConfig.enabled ?? false);
-          setProvider(data.apiConfig.provider || 'POPBILL');
-          setApiKey(data.apiConfig.apiKey || '');
-          if (data.apiConfig.hasApiSecret) {
-            setHasSecret(true);
-            setApiSecret('••••••••');
-          } else {
-            setHasSecret(false);
-            setApiSecret('');
-          }
-          setIsApiConnected(data.apiConfig.enabled);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to load VAT API config:', err);
-    }
-  };
+  const ledger = useMemo(() => buildVatLedger(taxInvoices, { from, to }), [taxInvoices, from, to]);
 
   useEffect(() => {
-    async function checkApiKey() {
-      if (!appUser?.company_code) {
-        setIsApiConnected(false);
-        return;
-      }
+    async function initCheck() {
+      if (!appUser?.company_code) { setIsApiConnected(false); return; }
       try {
-        await fetchVatConfig(appUser.company_code);
-
-        // Fallback check on company doc if API config doc is not enabled
-        const docRef = doc(db, 'Companies', appUser.company_code);
-        const snap = await getDoc(docRef);
-        const data = snap.data();
-        const hometaxKey = data?.apiKeys?.hometax || data?.hometax_api_key || data?.barobill_api_key;
-        if (hometaxKey && isApiConnected === null) {
+        const res = await apiFetch(`/api/finance/vat?company_code=${appUser.company_code}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.apiConfig) {
+            setConfigEnabled(data.apiConfig.enabled ?? false);
+            setProvider(data.apiConfig.provider || 'POPBILL');
+            setApiKey(data.apiConfig.apiKey || '');
+            setHasSecret(Boolean(data.apiConfig.hasApiSecret));
+            setApiSecret(data.apiConfig.hasApiSecret ? '••••••••' : '');
+            setIsApiConnected(data.apiConfig.enabled);
+          }
+        }
+        const snap = await getDoc(doc(db, 'Companies', appUser.company_code));
+        const d = snap.data();
+        if ((d?.apiKeys?.hometax || d?.hometax_api_key || d?.barobill_api_key) && isApiConnected === null) {
           setIsApiConnected(true);
         }
       } catch (err) {
-        console.error('Failed to check VAT/Hometax API key:', err);
+        console.error('Check VAT API failed:', err);
         setIsApiConnected(false);
       }
     }
-    checkApiKey();
+    initCheck();
   }, [appUser?.company_code]);
 
   useEffect(() => {
-    if (!appUser?.company_code) {
-      setTaxInvoices([]);
+    if (!appUser?.company_code) { setTaxInvoices([]); setLoading(false); return; }
+    const q = query(collection(db, 'Companies', appUser.company_code, 'TaxInvoices'), orderBy('created_at', 'desc'));
+    const unsubscribe = onSnapshot(q, (s) => {
+      setTaxInvoices(s.docs.map((d) => ({ id: d.id, ...d.data() } as TaxInvoice)));
       setLoading(false);
-      return;
-    }
-
-    const q = query(
-      collection(db, 'Companies', appUser.company_code, 'TaxInvoices'),
-      orderBy('created_at', 'desc')
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const docs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as TaxInvoice));
-        setTaxInvoices(docs);
-        setLoading(false);
-      },
-      (err) => {
-        console.error('TaxInvoices sync error:', err);
-        setLoading(false);
-      }
-    );
-
+    }, (err) => { console.error('TaxInvoices error:', err); setLoading(false); });
     return () => unsubscribe();
   }, [appUser?.company_code]);
 
@@ -114,22 +89,26 @@ export default function VatContent() {
     formData.append('file', file);
     formData.append('provider', selectedProvider);
     formData.append('channelType', 'MANUAL_VAT');
-
-    const res = await fetch('/api/finance/fallback', {
-      method: 'POST',
-      body: formData,
-    });
-
+    const res = await fetch('/api/finance/fallback', { method: 'POST', body: formData });
     const result = await res.json();
-    if (!res.ok) {
-      throw new Error(result.error || 'VAT 세금계산서 엑셀 업로드 실패');
-    }
-    toast.success(t(`${selectedProvider} VAT 세금계산서 수동 업로드 완료 (WORM 감사 보존)`));
+    if (!res.ok) throw new Error(result.error || 'VAT 세금계산서 엑셀 업로드 실패');
+    toast.success(t('VAT 세금계산서 수동 업로드 완료 (WORM 감사 보존)'));
   };
 
-  const hasCustomPermission = hasPermission(appUser, 'canViewFinance');
+  const handleExportExcel = async () => {
+    setIsExporting(true);
+    try {
+      await exportVatLedgerExcel(ledger);
+      toast.success(t('매입매출장 엑셀을 다운로드했습니다.'));
+    } catch (err) {
+      console.error(err);
+      toast.error(t('엑셀 다운로드 중 오류가 발생했습니다.'));
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
-  if (!hasCustomPermission) {
+  if (!hasPermission(appUser, 'canViewFinance')) {
     return (
       <div className="p-8 flex items-center justify-center h-full min-h-[50vh]">
         <div className="bg-white dark:bg-neutral-900 p-8 rounded-xl shadow-sm text-center border border-neutral-200 dark:border-neutral-800">
@@ -139,6 +118,27 @@ export default function VatContent() {
       </div>
     );
   }
+
+  const statCards = [
+    {
+      title: `${t('매출 합계')} (${ledger.sales.totals.count}${t('건')})`,
+      amount: ledger.sales.totals.total_amount,
+      sub: `${t('공급가')} ${fmtNum(ledger.sales.totals.supply_amount)} / ${t('세액')} ${fmtNum(ledger.sales.totals.tax_amount)}`,
+      theme: 'bg-blue-50/60 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/40 text-blue-700 dark:text-blue-300',
+    },
+    {
+      title: `${t('매입 합계')} (${ledger.purchases.totals.count}${t('건')})`,
+      amount: ledger.purchases.totals.total_amount,
+      sub: `${t('공급가')} ${fmtNum(ledger.purchases.totals.supply_amount)} / ${t('세액')} ${fmtNum(ledger.purchases.totals.tax_amount)}`,
+      theme: 'bg-purple-50/60 dark:bg-purple-950/20 border-purple-200 dark:border-purple-900/40 text-purple-700 dark:text-purple-300',
+    },
+    {
+      title: t('예상 차감 납부세액'),
+      amount: ledger.overallTotals.netVatPayable,
+      sub: `${t('매출세액')} - ${t('매입세액')}`,
+      theme: 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-300',
+    },
+  ];
 
   return (
     <SubscriptionGuard moduleId="finance">
@@ -151,26 +151,47 @@ export default function VatContent() {
           <VatStatusBanner isApiConnected={isApiConnected} />
         </div>
 
-        {/* VAT API 연동 설정 폼 */}
-        <VatConfigCard
-          company_code={appUser?.company_code ?? undefined}
-          configEnabled={configEnabled}
-          setConfigEnabled={setConfigEnabled}
-          provider={provider}
-          setProvider={setProvider}
-          apiKey={apiKey}
-          setApiKey={setApiKey}
-          apiSecret={apiSecret}
-          setApiSecret={setApiSecret}
-          hasSecret={hasSecret}
-          setHasSecret={setHasSecret}
-          setIsApiConnected={setIsApiConnected}
-        />
+        {/* 매입매출장 기간 필터 및 합계 카드 */}
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-gray-600 dark:text-neutral-300">{t('조회 기간')}</span>
+              <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
+              <span className="text-xs text-gray-400">~</span>
+              <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
+            </div>
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={isExporting}
+              className={exportBtnCls}
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>{isExporting ? t('생성 중...') : t('매입매출장 엑셀')}</span>
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {statCards.map((card, idx) => (
+              <div key={idx} className={`p-3.5 border rounded-xl ${card.theme}`}>
+                <span className="text-xs font-bold">{card.title}</span>
+                <div className="text-base font-extrabold text-neutral-900 dark:text-neutral-100 mt-1">
+                  {fmtNum(card.amount)} {t('원')}
+                </div>
+                <div className="text-[11px] opacity-80 mt-0.5">{card.sub}</div>
+              </div>
+            ))}
+          </div>
+        </div>
 
-        {/* 연동 상태 또는 수동 폴백 뷰 */}
+        <VatConfigCard company_code={appUser?.company_code ?? undefined}
+          configEnabled={configEnabled} setConfigEnabled={setConfigEnabled}
+          provider={provider} setProvider={setProvider}
+          apiKey={apiKey} setApiKey={setApiKey}
+          apiSecret={apiSecret} setApiSecret={setApiSecret}
+          hasSecret={hasSecret} setHasSecret={setHasSecret}
+          setIsApiConnected={setIsApiConnected} />
+
         <VatFallbackSection isApiConnected={isApiConnected} onFileUpload={handleFileUpload} />
-
-        {/* 세금계산서 실데이터 구독 리스트 */}
         <VatInvoicesTable taxInvoices={taxInvoices} loading={loading} />
       </div>
     </SubscriptionGuard>

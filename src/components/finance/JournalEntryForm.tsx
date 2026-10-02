@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useJournalEntryForm } from '@/hooks/useJournalEntryForm';
 import { useAuth } from '@/contexts/AuthContext';
 import PermissionGuard from '@/components/PermissionGuard';
+import { JournalTemplateMenu } from './journal/JournalTemplateMenu';
 
 interface JournalEntryFormProps {
   onSuccess: () => void;
@@ -74,6 +75,10 @@ export default function JournalEntryForm({ onSuccess, onCancel, ocrFile, initial
           <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
             {t('간편 전표 입력')}<span className="text-xs font-normal px-2 py-1 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 rounded-full">{t('단식부기 지원')}</span>
           </h2>
+          <JournalTemplateMenu
+            onApplyTemplate={actions.applyTemplate}
+            currentLines={actions.getCurrentTemplateLines()}
+          />
         </div>
 
         <form onSubmit={actions.handleSubmit} className="space-y-6">

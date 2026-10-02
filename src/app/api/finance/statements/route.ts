@@ -8,6 +8,7 @@ import {
   buildBalanceSheet,
   StatementRawEntry,
 } from '@/lib/finance/statements';
+import { buildMonthlyPnl } from '@/lib/finance/monthlyPnl';
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -68,6 +69,9 @@ export async function GET(req: NextRequest) {
     const incomeStatement = buildIncomeStatement(tbResult);
     const balanceSheet = buildBalanceSheet(tbResult);
 
+    const groupBy = searchParams.get('groupBy');
+    const monthly = groupBy === 'month' ? buildMonthlyPnl(entries, from, to) : undefined;
+
     const trialBalance = {
       rows: tbResult.rows,
       totals: tbResult.totals,
@@ -79,6 +83,7 @@ export async function GET(req: NextRequest) {
         trialBalance,
         incomeStatement,
         balanceSheet,
+        ...(monthly ? { monthly } : {}),
         warnings: tbResult.warnings,
         truncated,
       },

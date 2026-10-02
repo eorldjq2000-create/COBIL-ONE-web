@@ -84,6 +84,10 @@ export default function TaxInvoiceForm({
         )}
       </div>
 
+      <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300">
+        💡 {t('대장 기록용 등록입니다. 국세청 전송은 홈택스에서 직접 진행해야 합니다.')}
+      </div>
+
       <div className="flex items-center justify-end gap-2 pt-2">
         <button
           type="button"
@@ -97,7 +101,7 @@ export default function TaxInvoiceForm({
           disabled={isSubmitting}
           className="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow disabled:opacity-50"
         >
-          {isSubmitting ? t('발급 중...') : t('전자세금계산서 발급')}
+          {isSubmitting ? t('등록 중...') : t('세금계산서 등록(대장 기록 — 국세청 전송은 홈택스에서)')}
         </button>
       </div>
     </form>

@@ -44,39 +44,21 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
 
   useEffect(() => {
     if (initialData && !isInitializing) {
-      if (initialData.issue_date) {
-        setDate(initialData.issue_date.split(' ')[0])
+      if (initialData.issue_date) setDate(initialData.issue_date.split(' ')[0]);
+      if (initialData.total_amount) setAmount(Number(initialData.total_amount));
+      setDescription(initialData.summary_report || initialData.company_name || '');
+      setType(initialData.transaction_type === 'IN' ? 'IN' : 'OUT');
+      if (['CASH', 'BANK', 'CARD'].includes(initialData.payment_method)) {
+        setPaymentMethod(resolvePaymentAccount(initialData.payment_method, accounts));
       }
-      if (initialData.total_amount) {
-        setAmount(Number(initialData.total_amount))
-      }
-      
-      if (initialData.summary_report) {
-        setDescription(initialData.summary_report)
-      } else if (initialData.company_name) {
-        setDescription(initialData.company_name)
-      }
-
-      if (initialData.transaction_type === 'IN') {
-        setType('IN')
-      } else {
-        setType('OUT')
-      }
-
-      if (initialData.payment_method === 'CASH' || initialData.payment_method === 'BANK' || initialData.payment_method === 'CARD') {
-        setPaymentMethod(resolvePaymentAccount(initialData.payment_method, accounts))
-      }
-
       if (initialData.account_code) {
-        setAccountCode(initialData.account_code)
+        setAccountCode(initialData.account_code);
       } else if (initialData.recommended_account_category) {
-        const bestAccount = selectBestAccountCategory(initialData.recommended_account_category, accounts)
-        if (bestAccount) {
-          setAccountCode(bestAccount.code)
-        }
+        const best = selectBestAccountCategory(initialData.recommended_account_category, accounts);
+        if (best) setAccountCode(best.code);
       }
     }
-  }, [initialData, isInitializing, accounts])
+  }, [initialData, isInitializing, accounts]);
 
   const loadInitialData = async () => {
     if (!appUser?.company_code) return
@@ -110,26 +92,13 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
     setIsLoading(true)
     try {
       await executeJournalSubmit({
-        amount,
-        accountCode,
-        accounts,
-        paymentMethod,
-        type,
-        description,
-        clientId,
-        clients,
-        projectId,
-        projects,
-        date,
-        isReceiptStored,
-        ocrFile,
-        company_code: appUser?.company_code ?? undefined,
-        apiFetch,
-        enqueueAction
-      })
-      
-      toast.success('전표가 성공적으로 저장되었습니다.')
-      onSuccess()
+        amount, accountCode, accounts, paymentMethod, type, description,
+        clientId, clients, projectId, projects, date, isReceiptStored,
+        ocrFile, company_code: appUser?.company_code ?? undefined,
+        apiFetch, enqueueAction,
+      });
+      toast.success('전표가 성공적으로 저장되었습니다.');
+      onSuccess();
     } catch (error: any) {
       console.error(error)
       toast.error(error.message || '전표 저장에 실패했습니다.')
@@ -137,6 +106,50 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
       setIsLoading(false)
     }
   }
+
+  const applyTemplate = (tmpl: {
+    name?: string;
+    description?: string;
+    lines: Array<{ account_code: string; account_name?: string; side: 'debit' | 'credit'; memo?: string }>;
+  }) => {
+    if (!tmpl.lines || tmpl.lines.length === 0) return;
+    const debitLine = tmpl.lines.find((l) => l.side === 'debit');
+    const creditLine = tmpl.lines.find((l) => l.side === 'credit');
+
+    if (debitLine?.account_code.startsWith('10')) {
+      setType('IN');
+      setPaymentMethod(debitLine.account_code);
+      if (creditLine) setAccountCode(creditLine.account_code);
+      setDescription(creditLine?.memo || debitLine.memo || tmpl.description || '');
+    } else if (creditLine?.account_code.startsWith('10')) {
+      setType('OUT');
+      setPaymentMethod(creditLine.account_code);
+      if (debitLine) setAccountCode(debitLine.account_code);
+      setDescription(debitLine?.memo || creditLine.memo || tmpl.description || '');
+    } else {
+      if (debitLine) setAccountCode(debitLine.account_code);
+      if (creditLine) setPaymentMethod(creditLine.account_code);
+      setType('OUT');
+      setDescription(debitLine?.memo || creditLine?.memo || tmpl.description || '');
+    }
+    setAmount('');
+  };
+
+  const getCurrentTemplateLines = () => {
+    const sel = accounts.find((a) => a.code === accountCode);
+    const pay = accounts.find((a) => a.code === paymentMethod);
+    if (type === 'OUT') {
+      return [
+        { account_code: accountCode, account_name: sel?.name || '', side: 'debit' as const, memo: description },
+        { account_code: paymentMethod, account_name: pay?.name || '', side: 'credit' as const, memo: description },
+      ];
+    } else {
+      return [
+        { account_code: paymentMethod, account_name: pay?.name || '', side: 'debit' as const, memo: description },
+        { account_code: accountCode, account_name: sel?.name || '', side: 'credit' as const, memo: description },
+      ];
+    }
+  };
 
   return {
     state: {
@@ -165,10 +178,12 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
       setProjectId,
       setDescription,
       setIsReceiptStored,
-      handleSubmit
+      applyTemplate,
+      getCurrentTemplateLines,
+      handleSubmit,
     },
     refs: {
-      fileInputRef
-    }
-  }
+      fileInputRef,
+    },
+  };
 }

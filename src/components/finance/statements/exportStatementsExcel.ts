@@ -1,8 +1,10 @@
 import { loadExcelJsEngine } from '@/lib/excel/excelEngine';
 import { downloadWorkbook } from '@/lib/excel/downloadWorkbook';
+import { safeCell } from '@/lib/excel/safeCell';
 import { FinancialStatementsData } from '@/hooks/finance/useFinancialStatements';
+import { MonthlyPnlResult } from '@/lib/finance/monthlyPnl';
 
-type StatementTab = 'trial-balance' | 'income-statement' | 'balance-sheet';
+export type StatementTab = 'trial-balance' | 'income-statement' | 'balance-sheet' | 'monthly-pnl';
 
 interface ExcelCellRow {
   values: (string | number)[];
@@ -21,7 +23,8 @@ export async function exportStatementsExcel(
   tab: StatementTab,
   data: FinancialStatementsData,
   from: string,
-  to: string
+  to: string,
+  monthly?: MonthlyPnlResult | null
 ): Promise<void> {
   const ExcelJS = await loadExcelJsEngine('export-statements-excel');
   if (!ExcelJS) return;
@@ -93,6 +96,26 @@ export async function exportStatementsExcel(
     sheet.addRow(['자본', 'NET_INCOME', '당기순이익(미처분)', Number(data.balanceSheet.retainedEarnings)]);
     sheet.addRow(['자본 총계', '', '', Number(data.balanceSheet.totalEquity)]);
     sheet.addRow(['부채 및 자본 총계', '', '', Number(data.balanceSheet.totalLiabilitiesAndEquity)]);
+  } else if (tab === 'monthly-pnl' && monthly) {
+    const sheet = workbook.addWorksheet('월별손익');
+    sheet.addRow([`월별 손익 (${from} ~ ${to})`]);
+    sheet.addRow(['월', '수익 (매출)', '비용', '당기순손익']);
+
+    monthly.rows.forEach((r) => {
+      sheet.addRow([
+        safeCell(r.month) as string,
+        Number(r.revenue),
+        Number(r.expense),
+        Number(r.netIncome),
+      ]);
+    });
+
+    sheet.addRow([
+      '합계',
+      Number(monthly.totals.revenue),
+      Number(monthly.totals.expense),
+      Number(monthly.totals.netIncome),
+    ]);
   }
 
   const fileName = `재무제표_${tab}_${from}_${to}.xlsx`;
