@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(), getAdminDb: vi.fn(), checkWritePermission: vi.fn(), createPayroll: vi.fn(),
 }));
@@ -8,40 +7,46 @@ vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
 vi.mock('@/services/hr.service', () => ({ hrService: { createPayroll: mocks.createPayroll } }));
-
 import { POST, PUT } from './route';
 
 describe('Payroll API Guardrails (/api/hr/payroll)', () => {
   const validUserData = { company_code: 'COMP-A', role: 'admin', custom_permissions: { canViewAllPayroll: true } };
-
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'admin-1', userData: validUserData });
     mocks.checkWritePermission.mockResolvedValue(true);
   });
-
   const createReq = (body: any, headers: Record<string, string> = { 'Idempotency-Key': 'key-payroll-001' }) =>
     new NextRequest('http://localhost:3000/api/hr/payroll', { method: 'POST', headers, body: JSON.stringify(body) });
 
-  const mockAdminDbSubDoc = (
-    docSnap: any = { exists: false }, setMock = vi.fn().mockResolvedValue(undefined), deleteMock = vi.fn().mockResolvedValue(undefined),
-    payrollSnap: any = { exists: false }, createMock?: any,
-  ) => {
+  const mockAdminDbSubDoc = (docSnap: any = { exists: false }, setMock = vi.fn().mockResolvedValue(undefined),
+    deleteMock = vi.fn().mockResolvedValue(undefined), payrollSnap: any = { exists: false }, createMock?: any) => {
     const defaultCreate = vi.fn(async () => {
       if (docSnap?.exists) { const err: any = new Error('ALREADY_EXISTS'); err.code = 6; throw err; }
       return { writeTime: new Date() };
     });
+    const subDoc = (subCol: string) => {
+      if (subCol === 'Payrolls') return {
+        get: vi.fn().mockImplementation(async () => (payrollSnap instanceof Function ? payrollSnap() : payrollSnap)),
+        update: vi.fn().mockResolvedValue(undefined),
+      };
+      if (subCol === 'PayrollLocks') return { get: vi.fn().mockResolvedValue({ exists: false, data: () => ({ locked: false }) }) };
+      if (subCol === 'JournalEntries') return { get: vi.fn().mockResolvedValue({ exists: false }), delete: vi.fn(), update: vi.fn() };
+      if (subCol === 'Users') return { get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ company_code: 'COMP-A' }) }) };
+      return { get: vi.fn().mockResolvedValue(docSnap), set: setMock, create: createMock || defaultCreate, delete: deleteMock };
+    };
+    const runTransaction = vi.fn(async (cb: (tx: any) => Promise<any>) => cb({
+      get: vi.fn(async (r: any) => (r?.get ? r.get() : { exists: false })),
+      set: vi.fn(async (r: any, d: any, o?: any) => (r?.set ? r.set(d, o) : undefined)),
+      update: vi.fn(async (r: any, d: any) => (r?.update ? r.update(d) : undefined)),
+      delete: vi.fn(async (r: any) => (r?.delete ? r.delete() : undefined)),
+    }));
     mocks.getAdminDb.mockReturnValue({
+      runTransaction,
       collection: vi.fn(() => ({
         doc: vi.fn(() => ({
           get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ company_code: 'COMP-A' }) }),
-          collection: vi.fn((subCol: string) => ({
-            doc: vi.fn(() => {
-              if (subCol === 'Payrolls') return { get: vi.fn().mockImplementation(async () => (payrollSnap instanceof Function ? payrollSnap() : payrollSnap)) };
-              if (subCol === 'Users') return { get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ company_code: 'COMP-A' }) }) };
-              return { get: vi.fn().mockResolvedValue(docSnap), set: setMock, create: createMock || defaultCreate, delete: deleteMock };
-            }),
-          })),
+          collection: vi.fn((subCol: string) => ({ doc: vi.fn(() => subDoc(subCol)) })),
         })),
       })),
     });
@@ -185,6 +190,8 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
     const res = await POST(createReq({ employee_uid: 'emp-1', base_salary: 3000000, children_8_20: 2, withholding_rate: 120 }, { 'Idempotency-Key': 'key-valid-tax-save' }));
     expect(res.status).toBe(200);
     expect(mocks.createPayroll).toHaveBeenCalledTimes(1);
-    expect(mocks.createPayroll).toHaveBeenCalledWith('COMP-A', expect.objectContaining({ children_8_20: 2, withholding_rate: 120 }), { docId: 'key-valid-tax-save' });
+    expect(mocks.createPayroll).toHaveBeenCalledWith('COMP-A',
+      expect.objectContaining({ children_8_20: 2, withholding_rate: 120 }),
+      expect.objectContaining({ docId: 'key-valid-tax-save' }));
   });
 });

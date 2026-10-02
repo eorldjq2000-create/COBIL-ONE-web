@@ -35,27 +35,15 @@ describe('hrService.createPayroll', () => {
 
   it('수당 7종 포함 총지급·공제 7종·실지급으로 801/254/253 차대 일치 및 batch 커밋', async () => {
     const payload = {
-      month: '2026-09',
-      employee_name: '홍길동',
-      base_salary: 3000000,
-      bonus: 500000,
-      meals: 200000,
-      car_allowance: 100000,
-      child_allowance: 100000,
-      tenure_allowance: 50000,
-      other_allowance: 50000, // 총지급 = 4,000,000
-      health: 140000,
-      long_term_care: 18000,
-      pension: 180000,
-      employment: 36000,
-      income_tax: 150000,
-      local_tax: 15000,
-      other_deduction: 61000, // 총공제 = 600,000
-      net_pay: 3400000, // 실지급 = 3,400,000 (4,000,000 - 600,000)
-      created_by: 'hr-admin',
+      month: '2026-09', employee_name: '홍길동',
+      base_salary: 3000000, bonus: 500000, meals: 200000, car_allowance: 100000,
+      child_allowance: 100000, tenure_allowance: 50000, other_allowance: 50000,
+      health: 140000, long_term_care: 18000, pension: 180000, employment: 36000,
+      income_tax: 150000, local_tax: 15000, other_deduction: 61000,
+      net_pay: 3400000, created_by: 'hr-admin',
     };
 
-    const result = await hrService.createPayroll('COMP_A', payload);
+    const result = await hrService.createPayroll('COMP_A', payload, { hasFinanceSubscription: true });
     expect(result.id).toBeDefined();
     expect(batchCommitCalled).toBe(true);
     expect(batchSets).toHaveLength(2);
@@ -109,7 +97,7 @@ describe('hrService.createPayroll', () => {
       created_by: 'alba-manager',
     };
 
-    const result = await hrService.createPayroll('COMP_A', albaPayload);
+    const result = await hrService.createPayroll('COMP_A', albaPayload, { hasFinanceSubscription: true });
     expect(result.id).toBeDefined();
     expect(batchCommitCalled).toBe(true);
     expect(batchSets).toHaveLength(2);
@@ -167,7 +155,10 @@ describe('hrService.createPayroll', () => {
       created_by: 'hr-admin',
     };
 
-    const result = await hrService.createPayroll('COMP_A', payload, { docId: 'idemp-key-custom-123' });
+    const result = await hrService.createPayroll('COMP_A', payload, {
+      docId: 'idemp-key-custom-123',
+      hasFinanceSubscription: true,
+    });
     expect(result.id).toBe('idemp-key-custom-123');
     expect(batchCommitCalled).toBe(true);
     expect(batchCreates).toHaveLength(1);
@@ -176,5 +167,28 @@ describe('hrService.createPayroll', () => {
     // journalRef 는 여전히 batch.set
     expect(batchSets).toHaveLength(1);
     expect(batchSets[0].ref.path).toContain('JournalEntries');
+  });
+
+  it('회계 미구독(hasFinanceSubscription: false) 시 전표 미생성 및 Payrolls 문서만 저장', async () => {
+    const payload = {
+      month: '2026-09',
+      employee_name: '비구독직원',
+      base_salary: 2500000,
+      deduction: 200000,
+      net_pay: 2300000,
+      created_by: 'hr-admin',
+    };
+
+    const result = await hrService.createPayroll('COMP_A', payload, { hasFinanceSubscription: false });
+    expect(result.id).toBeDefined();
+    expect(result.journalId).toBeUndefined();
+    expect(batchCommitCalled).toBe(true);
+    expect(batchSets).toHaveLength(1);
+
+    const payrollDoc = batchSets.find((s) => s.ref.path.includes('Payrolls'));
+    const journalDoc = batchSets.find((s) => s.ref.path.includes('JournalEntries'));
+    expect(payrollDoc).toBeDefined();
+    expect(journalDoc).toBeUndefined();
+    expect(payrollDoc.data.journal_entry_id).toBeUndefined();
   });
 });

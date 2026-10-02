@@ -1,9 +1,8 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { toKstDateString } from '@/lib/kst';
-import { findAccount } from '@/lib/finance/accountChart';
-import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
+import { buildPayrollJournal } from './hr/payrollJournal';
 
 export const hrService = {
   /**
@@ -71,7 +70,11 @@ export const hrService = {
   /**
    * 서버 측에서 마스터 DB 기준으로 급여를 계산하여 조작을 방지합니다.
    */
-  async createPayroll(company_code: string, payload: any, options?: { docId?: string }) {
+  async createPayroll(
+    company_code: string,
+    payload: any,
+    options?: { docId?: string; hasFinanceSubscription?: boolean }
+  ) {
     const db = getAdminDb();
     const toInt = (val: any) => Math.floor(Number(val) || 0);
 
@@ -115,45 +118,36 @@ export const hrService = {
     const docRef = options?.docId
       ? db.collection('Companies').doc(company_code).collection('Payrolls').doc(options.docId)
       : db.collection('Companies').doc(company_code).collection('Payrolls').doc();
-    const journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
+
+    const hasFinance = options?.hasFinanceSubscription === true;
+    let journalRef: any = null;
+    let parsedJournal: any = null;
+
+    if (hasFinance) {
+      journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
+      const isValidMonth = typeof payload.month === 'string' && /^\d{4}-\d{2}$/.test(payload.month);
+      const dateStr = isValidMonth ? `${payload.month}-01` : toKstDateString();
+      parsedJournal = buildPayrollJournal({
+        payrollId: docRef.id,
+        gross: grossAmount,
+        deduction: deductionAmount,
+        netPay,
+        status: resolveEntryStatus(postingMode, 'AUTO'),
+        uid: payload.created_by || 'HR_SERVICE',
+        date: dateStr,
+        employeeName: payload.employee_name || '직원',
+        month: payload.month || '',
+        branch: payload.branch || '본사',
+      });
+    }
 
     const payrollData = {
       ...payload,
       net_pay: netPay,
       created_at: FieldValue.serverTimestamp(),
       status: payload.status || 'PENDING',
+      ...(journalRef ? { journal_entry_id: journalRef.id } : {}),
     };
-
-    const isValidMonth = typeof payload.month === 'string' && /^\d{4}-\d{2}$/.test(payload.month);
-    const dateStr = isValidMonth ? `${payload.month}-01` : toKstDateString();
-    const empName = payload.employee_name || '직원';
-
-    const lines: any[] = [
-      { account_code: '801', account_name: findAccount('801')?.name || '급여', debit: grossAmount, credit: 0, memo: `급여지급 (${empName})` }
-    ];
-    if (deductionAmount > 0) {
-      lines.push({ account_code: '254', account_name: findAccount('254')?.name || '예수금', debit: 0, credit: deductionAmount, memo: `급여공제 (${empName})` });
-    }
-    if (netPay > 0) {
-      lines.push({ account_code: '253', account_name: findAccount('253')?.name || '미지급금', debit: 0, credit: netPay, memo: `급여실지급액 (${empName})` });
-    }
-
-    const journalData = {
-      type: 'MANUAL' as const,
-      date: dateStr,
-      total_amount: grossAmount,
-      description: `[급여명세] ${payload.employee_name || '직원'} (${payload.month || ''})`,
-      status: resolveEntryStatus(postingMode, 'AUTO'),
-      category: '인건비/급여',
-      branch: payload.branch || '본사',
-      source: 'PAYROLL',
-      source_doc_id: docRef.id,
-      lines,
-      created_by: payload.created_by || 'HR_SERVICE',
-    };
-
-    const parsedJournal = JournalEntrySchema.parse(journalData);
-    assertBalanced(parsedJournal);
 
     const batch = db.batch();
     if (options?.docId) {
@@ -161,14 +155,16 @@ export const hrService = {
     } else {
       batch.set(docRef, payrollData);
     }
-    batch.set(journalRef, {
-      ...parsedJournal,
-      created_at: FieldValue.serverTimestamp(),
-    });
+    if (journalRef && parsedJournal) {
+      batch.set(journalRef, {
+        ...parsedJournal,
+        created_at: FieldValue.serverTimestamp(),
+      });
+    }
 
     await batch.commit();
 
-    return { id: docRef.id, journalId: journalRef.id };
+    return { id: docRef.id, journalId: journalRef?.id };
   },
 
   /**

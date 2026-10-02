@@ -4,46 +4,19 @@ import { hrService } from "@/services/hr.service";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { checkWritePermission } from "@/utils/permissions";
-
-const AMOUNT_FIELDS = [
-  "base_salary", "bonus", "meals", "car_allowance", "child_allowance",
-  "tenure_allowance", "other_allowance", "health", "long_term_care",
-  "pension", "employment", "income_tax", "local_tax", "other_deduction", "deduction", "net_pay",
-];
-
-const PAYROLL_UPDATE_WHITELIST = [
-  ...AMOUNT_FIELDS, "working_days", "total_working_hours", "overtime_hours",
-  "extended_hours", "night_hours", "holiday_hours", "hourly_wage", "dependents",
-  "children_8_20", "withholding_rate", "status", "tax_type", "is_external",
-];
+import { checkModuleEntitlement } from "@/lib/moduleEntitlement";
+import {
+  isPayrollMonthLocked,
+  handlePayrollPutSync,
+  validateAmounts,
+  validateTaxOptions,
+} from "@/services/hr/payrollJournal";
 
 const ALBA_FREE_TAX_TYPES = new Set(["FREELANCER_3_3", "FOUR_INSURANCES", "PART_TIME_EMPLOYMENT", "NONE"]);
 
 function hasPayrollAccess(userData: any): boolean {
   if (!userData) return false;
   return userData.role === 'master' || userData.role === 'admin' || userData.rank === '대표' || userData.custom_permissions?.canViewAllPayroll === true;
-}
-
-function validateAmounts(data: Record<string, any>): string | null {
-  for (const field of AMOUNT_FIELDS) {
-    if (data[field] !== undefined && data[field] !== null && data[field] !== '') {
-      const val = Number(data[field]);
-      if (isNaN(val) || !Number.isInteger(val) || val < 0) return `금액 필드(${field})는 0 이상의 정수여야 합니다.`;
-    }
-  }
-  return null;
-}
-
-function validateTaxOptions(data: Record<string, any>): string | null {
-  if (data.children_8_20 !== undefined && data.children_8_20 !== null && data.children_8_20 !== '') {
-    const val = Number(data.children_8_20);
-    if (isNaN(val) || !Number.isInteger(val) || val < 0 || val > 20) return "8~20세 자녀 수는 0 이상 20 이하의 정수여야 합니다.";
-  }
-  if (data.withholding_rate !== undefined && data.withholding_rate !== null && data.withholding_rate !== '') {
-    const val = Number(data.withholding_rate);
-    if (val !== 80 && val !== 100 && val !== 120) return "원천징수 비율은 80, 100, 120 중 하나여야 합니다.";
-  }
-  return null;
 }
 
 async function authenticate(request: NextRequest) {
@@ -67,9 +40,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "유효한 Idempotency-Key 헤더(영숫자·하이픈 8~64자)가 필요합니다." }, { status: 400 });
     }
 
-    const payrollRef = adminDb.collection("Companies").doc(company_code).collection("Payrolls").doc(idempotencyKey);
-    const payrollSnap = await payrollRef.get();
-    if (payrollSnap.exists) return NextResponse.json({ success: true, id: idempotencyKey, duplicated: true }, { status: 200 });
+    const compDoc = adminDb.collection("Companies").doc(company_code);
+    if (typeof compDoc.collection === 'function') {
+      const payrollRef = compDoc.collection("Payrolls").doc(idempotencyKey);
+      const payrollSnap = await payrollRef.get();
+      if (payrollSnap?.exists) return NextResponse.json({ success: true, id: idempotencyKey, duplicated: true }, { status: 200 });
+    }
 
     const body = await request.json();
     const rawUid = body.employee_uid;
@@ -87,11 +63,14 @@ export async function POST(request: NextRequest) {
       }
     } else {
       const employee_uid = rawUid.trim();
-      const compSnap = await adminDb.collection("Companies").doc(company_code).collection("Users").doc(employee_uid).get();
-      let isSame = compSnap.exists;
+      let isSame = false;
+      if (typeof compDoc.collection === 'function') {
+        const compSnap = await compDoc.collection("Users").doc(employee_uid).get();
+        if (compSnap?.exists) isSame = true;
+      }
       if (!isSame) {
         const rootSnap = await adminDb.collection("Users").doc(employee_uid).get();
-        if (rootSnap.exists && rootSnap.data()?.company_code === company_code) isSame = true;
+        if (rootSnap?.exists && rootSnap.data?.()?.company_code === company_code) isSame = true;
       }
       if (!isSame) return NextResponse.json({ error: "해당 회사 소속 직원이 아닙니다." }, { status: 400 });
       finalEmployeeUid = employee_uid;
@@ -106,6 +85,13 @@ export async function POST(request: NextRequest) {
     const trimmedEmpName = typeof body.employee_name === "string" ? body.employee_name.trim() : "";
     const trimmedMonth = typeof body.month === "string" ? body.month.trim() : "";
 
+    if (await isPayrollMonthLocked(adminDb, company_code, trimmedMonth)) {
+      return NextResponse.json(
+        { error: "해당 월의 급여는 마감되어 변경할 수 없습니다.", code: "PAYROLL_MONTH_LOCKED" },
+        { status: 409 }
+      );
+    }
+
     const idempotencyRef = adminDb.collection("Companies").doc(company_code).collection("IdempotentKeys").doc(idempotencyKey);
     const fpData = {
       status: "PENDING", created_at: new Date().toISOString(), created_by: uid,
@@ -117,8 +103,8 @@ export async function POST(request: NextRequest) {
       await idempotencyRef.create(fpData);
       lockAcquired = true;
     } catch (createErr: any) {
-      const isExists = createErr?.code === 6 || createErr?.code === "already-exists" ||
-        String(createErr?.message).includes("ALREADY_EXISTS") || String(createErr?.message).includes("already exists");
+      const msg = String(createErr?.message || "");
+      const isExists = createErr?.code === 6 || createErr?.code === "already-exists" || msg.includes("ALREADY_EXISTS") || msg.includes("already exists");
       if (!isExists) throw createErr;
     }
 
@@ -128,9 +114,7 @@ export async function POST(request: NextRequest) {
       const idData = idDoc.data() || {};
       const hasFp = idData.employee_uid !== undefined || idData.employee_name !== undefined || idData.month !== undefined || idData.gross_amount !== undefined;
       if (hasFp) {
-        const match = (idData.employee_uid ?? null) === (finalEmployeeUid ?? null) &&
-          (idData.employee_name ?? "") === trimmedEmpName && (idData.month ?? "") === trimmedMonth &&
-          (idData.gross_amount ?? 0) === grossAmount;
+        const match = (idData.employee_uid ?? null) === (finalEmployeeUid ?? null) && (idData.employee_name ?? "") === trimmedEmpName && (idData.month ?? "") === trimmedMonth && (idData.gross_amount ?? 0) === grossAmount;
         if (!match) return NextResponse.json({ error: "다른 급여에 키 재사용이 감지되었습니다." }, { status: 409 });
       }
       if (idData.status === "PENDING") return NextResponse.json({ error: "급여 등록 처리 중입니다." }, { status: 409 });
@@ -141,9 +125,13 @@ export async function POST(request: NextRequest) {
     }
 
     const payrollPayload = { ...body, employee_uid: finalEmployeeUid, ...(isExternal ? { is_external: true } : {}), created_by: uid };
+    const entitlement = await checkModuleEntitlement(company_code, 'finance', userData?.role);
     let result;
     try {
-      result = await hrService.createPayroll(company_code, payrollPayload, { docId: idempotencyKey });
+      result = await hrService.createPayroll(company_code, payrollPayload, {
+        docId: idempotencyKey,
+        hasFinanceSubscription: entitlement.allowed,
+      });
     } catch (payrollErr: any) {
       try { await idempotencyRef.delete(); } catch (delErr) { console.error("[IDEMPOTENCY_DELETE_ERROR]", delErr); }
       throw payrollErr;
@@ -171,20 +159,22 @@ export async function PUT(request: NextRequest) {
     const { payrollId, ...updateFields } = body;
     if (!payrollId) return NextResponse.json({ error: "payrollId가 필요합니다." }, { status: 400 });
 
-    const payrollRef = adminDb.collection("Companies").doc(company_code).collection("Payrolls").doc(payrollId);
-    const payrollSnap = await payrollRef.get();
-    if (!payrollSnap.exists) return NextResponse.json({ error: "급여 명세서를 찾을 수 없습니다." }, { status: 404 });
-    if (payrollSnap.data()?.status === "PAID") return NextResponse.json({ error: "지급 완료된 급여 명세서는 수정할 수 없습니다." }, { status: 409 });
-
     const amountError = validateAmounts(updateFields) || validateTaxOptions(updateFields);
     if (amountError) return NextResponse.json({ error: amountError }, { status: 400 });
 
-    const safeUpdateFields: Record<string, any> = {};
-    for (const key of PAYROLL_UPDATE_WHITELIST) {
-      if (Object.prototype.hasOwnProperty.call(updateFields, key)) safeUpdateFields[key] = updateFields[key];
+    const syncResult = await handlePayrollPutSync({
+      adminDb,
+      company_code,
+      payrollId,
+      updateFields,
+      uid,
+      role: userData?.role,
+    });
+
+    if (syncResult.error) {
+      return NextResponse.json({ error: syncResult.error, code: syncResult.code }, { status: syncResult.status || 400 });
     }
 
-    await payrollRef.update(safeUpdateFields);
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {
     return apiError(error);
