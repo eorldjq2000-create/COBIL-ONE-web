@@ -27,6 +27,11 @@ interface FirestoreTransaction {
 
 export async function POST(req: NextRequest) {
   try {
+    const { uid, userData, status, error } = await verifyUser(req);
+    if (status !== 200 || !userData) {
+      return NextResponse.json({ error: error || 'Unauthorized' }, { status: 401 });
+    }
+
     const rawBody = await req.json().catch(() => null);
     const parsedBody = ReverseBodySchema.safeParse(rawBody);
     if (!parsedBody.success) {
@@ -35,10 +40,6 @@ export async function POST(req: NextRequest) {
     }
 
     const { entryId, reason } = parsedBody.data;
-    const { uid, userData, status, error } = await verifyUser(req);
-    if (status !== 200 || !userData) {
-      return NextResponse.json({ error: error || 'Unauthorized' }, { status: 401 });
-    }
 
     const company_code = userData.company_code;
     if (!company_code) {

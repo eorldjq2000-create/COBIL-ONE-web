@@ -7,8 +7,8 @@ describe('src/lib/finance/accountChart', () => {
     const codes = ACCOUNT_CHART.map((acc) => acc.code);
     const uniqueCodes = new Set(codes);
     expect(uniqueCodes.size).toBe(codes.length);
-    // 255 부가세예수금 추가 반영
-    expect(codes.length).toBe(40);
+    // 255 부가세예수금, 375 이월이익잉여금 추가
+    expect(codes.length).toBe(41);
   });
 
   it('ensures every account belongs to one of the 5 canonical categories', () => {

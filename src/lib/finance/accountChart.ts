@@ -34,8 +34,9 @@ export const ACCOUNT_CHART: ChartAccount[] = [
   { id: '260', code: '260', name: '단기차입금', category: '부채' },
   { id: '295', code: '295', name: '퇴직급여충당부채', category: '부채' },
 
-  // 자본 (1종)
+  // 자본 (2종)
   { id: '331', code: '331', name: '자본금', category: '자본' },
+  { id: '375', code: '375', name: '이월이익잉여금', category: '자본' },
 
   // 수익 (3종)
   { id: '401', code: '401', name: '상품매출', category: '수익' },

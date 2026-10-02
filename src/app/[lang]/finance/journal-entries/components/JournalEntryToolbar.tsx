@@ -1,11 +1,12 @@
 import { useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Download, Plus, ScanText, Upload, Info, Settings, CalendarCheck } from 'lucide-react'
+import { ArrowLeft, Download, Plus, ScanText, Upload, Info, Settings, CalendarCheck, Coins } from 'lucide-react'
 import { downloadModuleExcelTemplate } from '@/lib/excelUtils'
 import { useAuth } from '@/contexts/AuthContext'
 import { hasPermission } from '@/utils/permissions'
 import { PostingModeSetting } from './PostingModeSetting'
 import { MonthLockModal } from './MonthLockModal'
+import { OpeningBalanceModal } from './OpeningBalanceModal'
 
 const OUTLINE_BTN = [
   'px-3 py-2 border border-neutral-300 dark:border-neutral-700 font-medium rounded-lg',
@@ -32,8 +33,10 @@ export function JournalEntryToolbar({
 }: JournalEntryToolbarProps) {
   const [isSettingOpen, setIsSettingOpen] = useState(false);
   const [isMonthLockOpen, setIsMonthLockOpen] = useState(false);
+  const [isOpeningBalanceOpen, setIsOpeningBalanceOpen] = useState(false);
   const { appUser } = useAuth();
   const canConfigure = hasPermission(appUser, 'canWriteFinance');
+  const isMasterOrAdmin = appUser?.role === 'master' || appUser?.role === 'admin';
 
   return (
     <>
@@ -48,6 +51,16 @@ export function JournalEntryToolbar({
           {t('일반전표 관리')}
         </h1>
         <div className="flex items-center gap-2 no-print">
+          {isMasterOrAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsOpeningBalanceOpen(true)}
+              className={OUTLINE_BTN}
+            >
+              <Coins className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              {t('기초잔액')}
+            </button>
+          )}
           {canConfigure && (
             <>
               <button
@@ -124,6 +137,7 @@ export function JournalEntryToolbar({
       </div>
       <PostingModeSetting isOpen={isSettingOpen} onClose={() => setIsSettingOpen(false)} />
       <MonthLockModal isOpen={isMonthLockOpen} onClose={() => setIsMonthLockOpen(false)} />
+      <OpeningBalanceModal isOpen={isOpeningBalanceOpen} onClose={() => setIsOpeningBalanceOpen(false)} />
     </>
   );
 }
