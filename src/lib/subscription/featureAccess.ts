@@ -1,12 +1,13 @@
 import type { ModuleId } from './moduleCatalog';
 
-export type FeatureKey = 'purchase' | 'salesDocs' | 'trade' | 'qualityClaims';
+export type FeatureKey = 'purchase' | 'salesDocs' | 'trade' | 'qualityClaims' | 'qualityControl';
 
 export const FEATURE_ACCESS: Record<FeatureKey, readonly ModuleId[]> = {
   purchase: ['sales', 'scm'],
   salesDocs: ['sales', 'scm'],
   trade: ['sales', 'scm'],
   qualityClaims: ['qms', 'scm'],
+  qualityControl: ['qms'],
 };
 
 export const MENU_ITEM_FEATURE: Record<string, FeatureKey> = {
@@ -19,6 +20,7 @@ export const MENU_ITEM_FEATURE: Record<string, FeatureKey> = {
   'scm.estimates': 'purchase',
   'scm.trade': 'trade',
   'scm.quality-claims': 'qualityClaims',
+  'production.qc': 'qualityControl',
 };
 
 export function modulesForFeature(f: FeatureKey): readonly ModuleId[] {

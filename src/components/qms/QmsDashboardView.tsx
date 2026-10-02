@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { isModuleAllowed } from "@/lib/subscription/trialRule";
 import { useGuideTour } from "@/contexts/GuideTourContext";
 import ModalPortal from "@/components/common/ModalPortal";
 
@@ -19,6 +21,7 @@ import { QmsStatsCards } from "./components/QmsStatsCards";
 import { QmsInspectionsTab } from "./tabs/QmsInspectionsTab";
 import { QmsNcrsTab } from "./tabs/QmsNcrsTab";
 import { QmsHoldsTab } from "./tabs/QmsHoldsTab";
+import { QmsFinishedGoodsTab } from "./tabs/QmsFinishedGoodsTab";
 import { QmsInspectionModal } from "./modals/QmsInspectionModal";
 import { QmsNcrModal } from "./modals/QmsNcrModal";
 import { QmsHoldModal } from "./modals/QmsHoldModal";
@@ -37,8 +40,23 @@ const MobileBarcodeScanner = dynamic(
 
 export default function QmsDashboardView() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
   const { startTour, openManual } = useGuideTour();
-  const [activeTab, setActiveTab] = useState<"inspections" | "ncrs" | "holds" | "instruments">("inspections");
+  const [activeTab, setActiveTab] = useState<
+    "inspections" | "ncrs" | "holds" | "instruments" | "finishedGoods"
+  >("inspections");
+
+  const u = appUser as Record<string, unknown> | null | undefined;
+  const hasProductionModule = Boolean(
+    isModuleAllowed({
+      subscriptionStatus: appUser?.subscriptionStatus,
+      trial_ends_at: u?.trial_ends_at,
+      created_at: u?.created_at,
+      subscription_end_date: u?.subscription_end_date,
+      moduleStatus: appUser?.activeModules?.production?.status,
+      role: appUser?.role,
+    })
+  );
 
   const [inspections, setInspections] = useState<any[]>([]);
   const [ncrs, setNcrs] = useState<any[]>([]);
@@ -333,6 +351,18 @@ export default function QmsDashboardView() {
           >
             {t("계측기 교정 이력")}
           </button>
+          {hasProductionModule && (
+            <button
+              onClick={() => setActiveTab("finishedGoods")}
+              className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+                activeTab === "finishedGoods"
+                  ? "bg-white dark:bg-neutral-700 text-indigo-600 dark:text-indigo-300 shadow"
+                  : "text-neutral-600 dark:text-neutral-400"
+              }`}
+            >
+              {t("완제품 판정")}
+            </button>
+          )}
         </div>
 
         <div className="flex items-center flex-wrap gap-2">
@@ -399,6 +429,7 @@ export default function QmsDashboardView() {
       {activeTab === "ncrs" && <QmsNcrsTab ncrs={ncrs} onDisposition={handleDisposition} />}
       {activeTab === "holds" && <QmsHoldsTab holds={holds} onReleaseHold={handleReleaseHold} loadError={holdsError} />}
       {activeTab === "instruments" && <QmsInstrumentsTab />}
+      {activeTab === "finishedGoods" && hasProductionModule && <QmsFinishedGoodsTab />}
 
       {/* 5. 모달 컴포넌트 */}
       <QmsInspectionModal

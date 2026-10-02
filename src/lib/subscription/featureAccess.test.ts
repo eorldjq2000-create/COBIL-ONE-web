@@ -12,6 +12,7 @@ describe('featureAccess', () => {
     expect(modulesForFeature('salesDocs')).toEqual(['sales', 'scm']);
     expect(modulesForFeature('trade')).toEqual(['sales', 'scm']);
     expect(modulesForFeature('qualityClaims')).toEqual(['qms', 'scm']);
+    expect(modulesForFeature('qualityControl')).toEqual(['qms']);
   });
 
   it('ensures all values in MENU_ITEM_FEATURE are valid FEATURE_ACCESS keys', () => {
@@ -31,5 +32,6 @@ describe('featureAccess', () => {
     expect(MENU_ITEM_FEATURE['scm.estimates']).toBe('purchase');
     expect(MENU_ITEM_FEATURE['scm.trade']).toBe('trade');
     expect(MENU_ITEM_FEATURE['scm.quality-claims']).toBe('qualityClaims');
+    expect(MENU_ITEM_FEATURE['production.qc']).toBe('qualityControl');
   });
 });

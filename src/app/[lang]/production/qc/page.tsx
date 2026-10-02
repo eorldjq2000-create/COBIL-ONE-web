@@ -4,7 +4,7 @@ import QmsDashboardView from "@/components/qms/QmsDashboardView";
 
 export default function QualityControlPage() {
   return (
-    <SubscriptionGuard moduleId="production">
+    <SubscriptionGuard feature="qualityControl">
       <QmsDashboardView />
     </SubscriptionGuard>
   );

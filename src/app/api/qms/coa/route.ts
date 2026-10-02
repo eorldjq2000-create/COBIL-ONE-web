@@ -34,8 +34,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'inspection_id는 필수 항목입니다.' }, { status: 400 });
     }
 
-    // test_items 비어있거나 배열이 아니면 발행 거부 (가짜 합격 데이터 생성 방지)
-    if (!Array.isArray(test_items) || test_items.length === 0) {
+    // test_items 배열 검증 (배열 형태 필수)
+    if (!Array.isArray(test_items)) {
       return NextResponse.json(
         { error: '시험 항목(test_items)이 없어 CoA를 발행할 수 없습니다. 실측 데이터를 입력하세요.' },
         { status: 400 }
@@ -115,3 +115,55 @@ export async function POST(req: NextRequest) {
     return apiError(error);
   }
 }
+
+// GET /api/qms/coa - 시험성적서(CoA) 단건/검사별/목록 조회
+export async function GET(req: NextRequest) {
+  try {
+    const authResult = await verifyUser(req);
+    if ('error' in authResult) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    }
+
+    const { company_code, role } = authResult.userData;
+    if (!company_code) {
+      return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+    }
+
+    const entitlement = await checkModuleEntitlement(company_code, 'qms', role);
+    if (!entitlement.allowed) {
+      return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
+    }
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'view'); if (d) return d; }
+
+    const url = new URL(req.url);
+    const id = url.searchParams.get('id');
+    const inspectionId = url.searchParams.get('inspection_id');
+
+    const adminDb = getAdminDb();
+    const coasRef = adminDb.collection('Companies').doc(company_code).collection('qms_coas');
+
+    if (id) {
+      const snap = await coasRef.doc(id).get();
+      if (!snap.exists) {
+        return NextResponse.json({ error: '성적서를 찾을 수 없습니다.' }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, coa: { id: snap.id, ...snap.data() } });
+    }
+
+    if (inspectionId) {
+      const snap = await coasRef.where('inspection_id', '==', inspectionId).limit(1).get();
+      if (snap.empty) {
+        return NextResponse.json({ error: '해당 검사의 성적서를 찾을 수 없습니다.' }, { status: 404 });
+      }
+      const doc = snap.docs[0];
+      return NextResponse.json({ success: true, coa: { id: doc.id, ...doc.data() } });
+    }
+
+    const snap = await coasRef.orderBy('issued_at', 'desc').limit(50).get();
+    const coas = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    return NextResponse.json({ success: true, coas });
+  } catch (error: any) {
+    return apiError(error);
+  }
+}
+

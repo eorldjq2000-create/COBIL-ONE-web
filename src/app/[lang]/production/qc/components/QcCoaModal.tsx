@@ -1,71 +1,167 @@
 'use client';
 
-import React from 'react';
-import { Download } from 'lucide-react';
+import React, { useRef } from 'react';
+import { Download, Printer } from 'lucide-react';
 import ModalPortal from '@/components/common/ModalPortal';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { exportElementToPdf } from '@/lib/pdf/exportElementToPdf';
+import type { QmsCoaData } from '@/hooks/qms/useQmsCoa';
 
 interface QcCoaModalProps {
-  coaModalOrder: any;
-  company_code?: string;
+  coa: QmsCoaData | null;
   onClose: () => void;
-  onPrint: () => void;
 }
 
-export function QcCoaModal({
-  coaModalOrder,
-  company_code,
-  onClose,
-  onPrint
-}: QcCoaModalProps) {
-  if (!coaModalOrder) return null;
+const MODAL_OVERLAY_CLASS =
+  'fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs';
+const MODAL_CONTAINER_CLASS =
+  'bg-white text-gray-900 border border-gray-200 w-full max-w-2xl rounded-2xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto';
+
+export function QcCoaModal({ coa, onClose }: QcCoaModalProps) {
+  const { t } = useLanguage();
+  const printRef = useRef<HTMLDivElement>(null);
+
+  if (!coa) return null;
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const handlePdfExport = async () => {
+    if (!printRef.current) return;
+    const coaNum = coa.coa_number || 'COA';
+    await exportElementToPdf(printRef.current, `성적서_${coaNum}`);
+  };
+
+  const testItems = Array.isArray(coa.test_items) ? coa.test_items : [];
 
   return (
     <ModalPortal>
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="bg-white text-gray-900 border border-gray-200 w-full max-w-2xl rounded-2xl p-8 shadow-2xl space-y-6">
-        <div className="flex justify-between items-center border-b pb-4">
-          <div>
-            <h2 className="text-xl font-black tracking-tight text-gray-900">CERTIFICATE OF ANALYSIS (COA)</h2>
-            <p className="text-xs text-gray-500">품질 보증 테스트 검사 성적서</p>
+      <div className={MODAL_OVERLAY_CLASS}>
+        <div className={MODAL_CONTAINER_CLASS}>
+          <div ref={printRef} className="doc-print space-y-5">
+            <div className="flex justify-between items-center border-b pb-4">
+              <div>
+                <h2 className="text-xl font-black tracking-tight text-gray-900">
+                  CERTIFICATE OF ANALYSIS (COA)
+                </h2>
+                <p className="text-xs text-gray-500">
+                  {t('품질 보증 테스트 검사 성적서')}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 print:hidden">
+                <button
+                  type="button"
+                  onClick={handlePdfExport}
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center gap-1 shadow-sm"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {t('PDF 저장')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="px-3 py-1.5 bg-gray-600 hover:bg-gray-700 text-white font-bold text-xs rounded-xl flex items-center gap-1 shadow-sm"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  {t('인쇄')}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs bg-gray-50 p-4 rounded-xl border border-gray-100">
+              <div>
+                <span className="font-bold text-gray-500">{t('성적서 번호')}:</span> {coa.coa_number || '-'}
+              </div>
+              <div>
+                <span className="font-bold text-gray-500">{t('품목명')}:</span> {coa.item_name || coa.item_code || '-'}
+              </div>
+              <div>
+                <span className="font-bold text-gray-500">{t('LOT 번호')}:</span> {coa.lot_number || '-'}
+              </div>
+              <div>
+                <span className="font-bold text-gray-500">{t('고객사')}:</span> {coa.customer_name || '-'}
+              </div>
+              <div>
+                <span className="font-bold text-gray-500">{t('발행자')}:</span> {coa.issued_by_name || '-'}
+              </div>
+              <div>
+                <span className="font-bold text-gray-500">{t('발행일')}:</span>{' '}
+                {coa.issued_at ? new Date(coa.issued_at).toLocaleDateString() : '-'}
+              </div>
+            </div>
+
+            <div className="border rounded-xl p-4 bg-white space-y-3 text-xs">
+              <div className="font-bold text-gray-700 border-b pb-2 flex justify-between items-center">
+                <span>{t('품질 검사 세부 결과')}</span>
+                <span className="text-[11px] font-semibold text-gray-500">
+                  {t('최종 판정')}:{' '}
+                  <span
+                    className={
+                      coa.final_judgment === 'PASS'
+                        ? 'text-emerald-600 font-extrabold'
+                        : 'text-rose-600 font-extrabold'
+                    }
+                  >
+                    {coa.final_judgment || 'PASS'}
+                  </span>
+                </span>
+              </div>
+
+              {testItems.length === 0 ? (
+                <div className="text-center py-4 text-gray-400 font-medium">
+                  {t('검사 항목 없음')}
+                </div>
+              ) : (
+                <table className="w-full text-left text-xs border border-gray-100 rounded-lg overflow-hidden">
+                  <thead className="bg-gray-100 text-gray-600 font-bold">
+                    <tr>
+                      <th className="p-2">{t('항목')}</th>
+                      <th className="p-2">{t('기준')}</th>
+                      <th className="p-2">{t('측정값')}</th>
+                      <th className="p-2 text-right">{t('판정')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {testItems.map((item, idx) => (
+                      <tr key={idx} className="hover:bg-gray-50">
+                        <td className="p-2 font-medium">{item.item_name || '-'}</td>
+                        <td className="p-2 text-gray-600">{item.specification || '-'}</td>
+                        <td className="p-2 font-mono">{item.result || '-'}</td>
+                        <td className="p-2 text-right">
+                          <span
+                            className={
+                              item.judgment === 'PASS'
+                                ? 'text-emerald-600 font-bold'
+                                : 'text-rose-600 font-bold'
+                            }
+                          >
+                            {item.judgment || 'PASS'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="text-[11px] text-gray-400 text-center border-t pt-3">
+              {t('본 성적서는 COBIL-ONE MES 품질 검증 시스템을 통해 전자 인증되었습니다.')}
+            </div>
           </div>
-          <button
-            onClick={onPrint}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm"
-          >
-            <Download className="w-4 h-4" /> 인쇄 / PDF 저장
-          </button>
-        </div>
 
-        <div className="grid grid-cols-2 gap-4 text-xs">
-          <div><span className="font-bold text-gray-500">발행 기업:</span> {company_code || 'COBIL-ONE'}</div>
-          <div><span className="font-bold text-gray-500">성적서 번호:</span> COA-{coaModalOrder.id.slice(0, 8)}</div>
-          <div><span className="font-bold text-gray-500">품목명:</span> {coaModalOrder.bom_name}</div>
-          <div><span className="font-bold text-gray-500">생산 수량:</span> {coaModalOrder.qty} {coaModalOrder.unit}</div>
-          <div><span className="font-bold text-gray-500">검사일자:</span> {new Date(coaModalOrder.last_qc_at || Date.now()).toLocaleDateString()}</div>
-          <div><span className="font-bold text-gray-500">책임 검사원:</span> {coaModalOrder.last_qc_by || '품질관리팀'}</div>
-        </div>
-
-        <div className="border rounded-xl p-4 bg-gray-50 space-y-2 text-xs">
-          <div className="font-bold text-gray-700 border-b pb-1">품질 검사 세부 결과</div>
-          <div className="flex justify-between"><span>외관 및 치수 규격:</span> <span className="font-extrabold text-emerald-600">PASS (적합)</span></div>
-          <div className="flex justify-between"><span>내구성 및 인장 강도:</span> <span className="font-extrabold text-emerald-600">PASS (적합)</span></div>
-          <div className="flex justify-between"><span>종합 품질 판정:</span> <span className="font-extrabold text-emerald-600">FINAL APPROVED</span></div>
-        </div>
-
-        <div className="text-[11px] text-gray-400 text-center border-t pt-4">
-          본 성적서는 COBIL-ONE MES 품질 검증 시스템을 통해 전자 인증되었습니다.
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-bold text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition"
-          >
-            닫기
-          </button>
+          <div className="flex justify-end print:hidden">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-bold text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition"
+            >
+              {t('닫기')}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
     </ModalPortal>
   );
 }
