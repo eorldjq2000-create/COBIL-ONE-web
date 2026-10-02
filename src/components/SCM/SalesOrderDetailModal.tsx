@@ -1,6 +1,6 @@
 import React from "react";
 import { SalesOrder, OrderItem } from "@/hooks/useSalesOrders";
-import { X, FileText, Cpu } from "lucide-react";
+import { X, FileText, Cpu, Copy } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import ModalPortal from "@/components/common/ModalPortal";
@@ -10,6 +10,7 @@ interface SalesOrderDetailModalProps {
   onClose: () => void;
   items: OrderItem[];
   loading: boolean;
+  onCopy?: (order: SalesOrder, items: OrderItem[]) => void;
 }
 
 export function SalesOrderDetailModal({
@@ -17,6 +18,7 @@ export function SalesOrderDetailModal({
   onClose,
   items,
   loading,
+  onCopy,
 }: SalesOrderDetailModalProps) {
   const { t, formatCurrency } = useLanguage();
   const router = useLocalizedRouter();
@@ -97,6 +99,18 @@ export function SalesOrderDetailModal({
             <span className="font-bold text-xl text-blue-600 dark:text-blue-400 font-mono">{formatCurrency(selectedOrder.total_amount)}</span>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                onCopy?.(selectedOrder, items);
+                onClose();
+              }}
+              className="py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl font-bold transition-all text-xs flex items-center gap-1.5 shadow-md"
+            >
+              <Copy className="w-4 h-4" />
+              {t('주문 복사')}
+            </button>
             <button
               onClick={handleGoToMRP}
               className="py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition-all text-xs flex items-center gap-1.5 shadow-md"

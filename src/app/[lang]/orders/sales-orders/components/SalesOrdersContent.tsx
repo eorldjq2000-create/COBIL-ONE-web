@@ -6,12 +6,32 @@ import SalesOrderForm from "@/components/SCM/SalesOrderForm";
 import SalesOrderTable from "@/components/SCM/SalesOrderTable";
 import { Search, Plus, X, ShoppingBag } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { toCopyDraft, SalesOrderCopyDraft } from "@/components/SCM/salesOrderCopy";
+import { SalesOrder, OrderItem } from "@/hooks/useSalesOrders";
 
 export default function SalesOrdersContent() {
   const { t } = useLanguage();
   const { salesOrders, clients, loading, createOrder, getOrderItems } = useSalesOrders();
   const [searchTerm, setSearchTerm] = useState("");
   const [isAdding, setIsAdding] = useState(false);
+  const [copyDraft, setCopyDraft] = useState<SalesOrderCopyDraft | null>(null);
+  const [formKey, setFormKey] = useState(0);
+
+  const handleStartNew = () => {
+    setCopyDraft(null);
+    setFormKey((k) => k + 1);
+    setIsAdding(true);
+  };
+
+  const handleCopyOrder = (order: SalesOrder, items: OrderItem[]) => {
+    const draft = toCopyDraft(order, items);
+    setCopyDraft(draft);
+    setFormKey((k) => k + 1);
+    setIsAdding(true);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   return (
     <main className="w-full max-w-[95%] mx-auto p-4 md:p-8 flex flex-col min-h-screen">
@@ -28,7 +48,8 @@ export default function SalesOrdersContent() {
         </div>
 
         <button
-          onClick={() => setIsAdding(!isAdding)}
+          type="button"
+          onClick={isAdding ? () => setIsAdding(false) : handleStartNew}
           className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3.5 rounded-2xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20"
         >
           {isAdding ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
@@ -39,9 +60,14 @@ export default function SalesOrdersContent() {
       {/* Add Form */}
       {isAdding && (
         <SalesOrderForm
+          key={formKey}
           clients={clients}
           onCreate={createOrder}
-          onClose={() => setIsAdding(false)}
+          onClose={() => {
+            setIsAdding(false);
+            setCopyDraft(null);
+          }}
+          initialDraft={copyDraft || undefined}
         />
       )}
 
@@ -76,6 +102,7 @@ export default function SalesOrdersContent() {
           orders={salesOrders}
           searchTerm={searchTerm}
           onGetItems={getOrderItems}
+          onCopyOrder={handleCopyOrder}
         />
       )}
     </main>

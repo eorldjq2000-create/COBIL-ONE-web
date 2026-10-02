@@ -26,16 +26,25 @@ interface SalesOrderFormProps {
   clients: Client[];
   onCreate: (c: string, d: string, m: string, items: FormOrderItem[]) => Promise<boolean>;
   onClose: () => void;
+  initialDraft?: {
+    clientId: string;
+    memo: string;
+    items: FormOrderItem[];
+  };
 }
 
-export default function SalesOrderForm({ clients, onCreate, onClose }: SalesOrderFormProps) {
+export default function SalesOrderForm({ clients, onCreate, onClose, initialDraft }: SalesOrderFormProps) {
   const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
-  const [selectedClientId, setSelectedClientId] = useState("");
+  const [selectedClientId, setSelectedClientId] = useState(initialDraft?.clientId || "");
   const [deliveryDate, setDeliveryDate] = useState("");
-  const [memo, setMemo] = useState("");
+  const [memo, setMemo] = useState(initialDraft?.memo || "");
   const [masterItems, setMasterItems] = useState<MasterItem[]>([]);
-  const [items, setItems] = useState<FormOrderItem[]>([{ item_id: null, item_name: "", qty: 1, unit_price: 0 }]);
+  const [items, setItems] = useState<FormOrderItem[]>(
+    initialDraft?.items && initialDraft.items.length > 0
+      ? initialDraft.items
+      : [{ item_id: null, item_name: "", qty: 1, unit_price: 0 }]
+  );
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {

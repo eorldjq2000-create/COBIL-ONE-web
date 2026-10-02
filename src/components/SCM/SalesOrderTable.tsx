@@ -2,7 +2,7 @@
 
 import React, { useState } from "react"
 import { SalesOrder, OrderItem } from "@/hooks/useSalesOrders"
-import { Eye } from "lucide-react"
+import { Eye, Copy } from "lucide-react"
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -14,9 +14,10 @@ interface SalesOrderTableProps {
   orders: SalesOrder[]
   searchTerm: string
   onGetItems: (orderId: string) => Promise<OrderItem[]>
+  onCopyOrder?: (order: SalesOrder, items: OrderItem[]) => void
 }
 
-export default function SalesOrderTable({ orders, searchTerm, onGetItems }: SalesOrderTableProps) {
+export default function SalesOrderTable({ orders, searchTerm, onGetItems, onCopyOrder }: SalesOrderTableProps) {
   const { t, formatCurrency } = useLanguage();
   const { isLiquidGlassActive } = useDesignMode();
   const [selectedOrder, setSelectedOrder] = useState<SalesOrder | null>(null)
@@ -31,6 +32,14 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
     setItems(orderItems)
     setLoading(false)
   }
+
+  const handleCopyOrder = async (order: SalesOrder, existingItems?: OrderItem[]) => {
+    let orderItems = existingItems;
+    if (!orderItems || orderItems.length === 0) {
+      orderItems = await onGetItems(order.id);
+    }
+    onCopyOrder?.(order, orderItems || []);
+  };
 
   const filteredOrders = orders.filter(
     o => o.order_number.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -61,9 +70,19 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
                 </span>
               }
               action={
-                <button onClick={() => handleViewDetails(order)} className="p-1.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl text-xs font-bold">
-                  {t('상세')}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyOrder(order)}
+                    className="p-1.5 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 rounded-xl text-xs font-bold flex items-center gap-1"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    {t('복사')}
+                  </button>
+                  <button onClick={() => handleViewDetails(order)} className="p-1.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl text-xs font-bold">
+                    {t('상세')}
+                  </button>
+                </div>
               }
             >
               <div className="space-y-2 text-sm">
@@ -115,8 +134,23 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
                   }`}>{order.status === 'SHIPPED' ? '출고 완료' : order.status === 'PENDING' ? '출고 대기' : '취소됨'}</span>
                 </td>
                 <td className="p-4 pr-6 text-right">
-                  <button onClick={() => handleViewDetails(order)} className="p-2 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors inline-flex items-center gap-1 font-semibold text-xs">
-                    <Eye className="w-4 h-4" /> {t('상세 보기')}</button>
+                  <div className="inline-flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyOrder(order)}
+                      className="p-2 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors inline-flex items-center gap-1 font-semibold text-xs"
+                    >
+                      <Copy className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
+                      {t('복사')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleViewDetails(order)}
+                      className="p-2 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors inline-flex items-center gap-1 font-semibold text-xs"
+                    >
+                      <Eye className="w-4 h-4" /> {t('상세 보기')}
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -141,6 +175,7 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
         onClose={() => setSelectedOrder(null)}
         items={items}
         loading={loading}
+        onCopy={handleCopyOrder}
       />
     </div>
   )

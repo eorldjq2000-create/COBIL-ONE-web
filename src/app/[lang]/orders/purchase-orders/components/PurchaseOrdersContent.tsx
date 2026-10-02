@@ -4,14 +4,16 @@ import React, { useState } from "react";
 import { usePurchaseOrders } from "@/hooks/usePurchaseOrders";
 import PurchaseOrderForm from "@/components/SCM/PurchaseOrderForm";
 import PurchaseOrderTable from "@/components/SCM/PurchaseOrderTable";
-import { Search, Plus, X, Truck } from "lucide-react";
+import { Search, Plus, X, Truck, FileSpreadsheet } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import UnreceivedReportModal from "@/components/SCM/purchase/UnreceivedReportModal";
 
 export default function PurchaseOrdersContent() {
   const { t } = useLanguage();
   const { purchaseOrders, suppliers, loading, createPO, approvePO, getPOItems } = usePurchaseOrders();
   const [searchTerm, setSearchTerm] = useState("");
   const [isAdding, setIsAdding] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
   const [filterMode, setFilterMode] = useState<"ALL" | "UNRECEIVED">("ALL");
 
   const filteredOrders = purchaseOrders.filter((po) => {
@@ -35,13 +37,24 @@ export default function PurchaseOrdersContent() {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsAdding(!isAdding)}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3.5 rounded-2xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20"
-        >
-          {isAdding ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
-          {t('page.purchaseOrders.new')}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsReportOpen(true)}
+            className="bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-bold px-4 py-3.5 rounded-2xl flex items-center gap-2 transition-all border border-neutral-200 dark:border-neutral-700"
+          >
+            <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+            {t('미입고 보고서')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsAdding(!isAdding)}
+            className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3.5 rounded-2xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20"
+          >
+            {isAdding ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+            {t('page.purchaseOrders.new')}
+          </button>
+        </div>
       </div>
 
       {/* Add Form */}
@@ -111,6 +124,13 @@ export default function PurchaseOrdersContent() {
           onApprove={approvePO}
         />
       )}
+
+      <UnreceivedReportModal
+        isOpen={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        orders={purchaseOrders}
+        getPOItems={getPOItems}
+      />
     </main>
   );
 }
