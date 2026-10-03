@@ -18,6 +18,7 @@ import InventoryTab from '@/components/dashboard/InventoryTab';
 import LockedModuleModal from '@/components/dashboard/LockedModuleModal';
 import WeatherParticles from '@/components/dashboard/WeatherParticles';
 import type { MascotMood } from '@/components/dashboard/Mascot3D';
+import { OnboardingCard } from '@/components/dashboard/OnboardingCard';
 import { DashboardTabs } from './DashboardTabs';
 import { DashboardWeatherStyles } from './DashboardWeatherStyles';
 import { UnassignedUserState } from './UnassignedUserState';
@@ -117,6 +118,7 @@ export function DashboardContent() {
       {dashboard.weather && <WeatherParticles status={dashboard.weather.status} />}
       <DashboardHeader companyName={appUser?.company_name || ''} weather={dashboard.weather}
         aiTokens={appUser?.ai_token_balance ?? 10000} />
+      <OnboardingCard />
       <FirstDataEmptyState isEmpty={!isDemoMode && dashboard.lists.length === 0} message={t('아직 등록된 창고가 없습니다')}
         actionLabel={t('첫 창고 만들기')} href={`/${lang}/warehouse`} canCreate={hasPermission(appUser, 'canManageWarehouse')} />
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
