@@ -120,8 +120,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {
     console.error("Stock Adjust API Error:", error);
-    if (error instanceof QcHoldInsufficientError || error?.code === 'QC_HOLD_INSUFFICIENT' || error?.status === 409) {
-      return NextResponse.json({ error: error.message, code: 'QC_HOLD_INSUFFICIENT' }, { status: 409 });
+    if (error instanceof QcHoldInsufficientError) {
+      return NextResponse.json({ error: error.publicMessage, code: 'QC_HOLD_INSUFFICIENT' }, { status: 409 });
     }
     if (error.message === "NOT_FOUND") {
       return NextResponse.json({ error: "해당 창고에 등록된 자재를 찾을 수 없습니다." }, { status: 404 });

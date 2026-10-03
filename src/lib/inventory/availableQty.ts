@@ -5,13 +5,17 @@ export class QcHoldInsufficientError extends Error {
   readonly holdQty: number;
   readonly available: number;
   readonly requestedQty: number;
+  readonly publicMessage: string;
 
-  constructor(message: string, holdQty = 0, available = 0, requestedQty = 0) {
+  constructor(message: string, holdQty = 0, available = 0, requestedQty = 0, publicMessage?: string) {
     super(message);
     this.name = 'QcHoldInsufficientError';
     this.holdQty = holdQty;
     this.available = available;
     this.requestedQty = requestedQty;
+    this.publicMessage =
+      publicMessage ??
+      `검사 보류 ${holdQty}개를 제외한 가용 수량 ${available}개보다 많이 요청했습니다.`;
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }
@@ -34,6 +38,7 @@ export function assertAvailable(
   if (available < qty) {
     const prefix = label ? `[${label}] ` : '';
     const message = `${prefix}재고가 부족합니다. (검사 보류 ${holdQty}개 제외 가용 ${available}개, 요청: ${qty}개)`;
-    throw new QcHoldInsufficientError(message, holdQty, available, qty);
+    const publicMessage = `검사 보류 ${holdQty}개를 제외한 가용 수량 ${available}개보다 많이 요청했습니다.`;
+    throw new QcHoldInsufficientError(message, holdQty, available, qty, publicMessage);
   }
 }

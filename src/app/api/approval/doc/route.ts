@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import {
@@ -136,10 +137,6 @@ export async function GET(request: NextRequest) {
       doc: docResponse,
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : '서버 오류';
-    return NextResponse.json(
-      { error: message },
-      { status: 500 }
-    );
+    return apiError(error, '결재 문서를 불러오지 못했습니다.');
   }
 }

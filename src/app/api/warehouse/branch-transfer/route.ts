@@ -4,7 +4,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { checkWritePermission } from '@/utils/permissions';
-import { assertAvailable } from '@/lib/inventory/availableQty';
+import { assertAvailable, QcHoldInsufficientError } from '@/lib/inventory/availableQty';
 
 // POST: 지점간 재고 이동 트랜잭션
 export async function POST(request: NextRequest) {
@@ -129,8 +129,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: '재고 이동이 완료되었습니다.' });
   } catch (error: any) {
-    if (error.code === 'QC_HOLD_INSUFFICIENT' || error.status === 409) {
-      return NextResponse.json({ error: error.message, code: error.code || 'QC_HOLD_INSUFFICIENT' }, { status: 409 });
+    if (error instanceof QcHoldInsufficientError) {
+      return NextResponse.json({ error: error.publicMessage, code: 'QC_HOLD_INSUFFICIENT' }, { status: 409 });
     }
     if (error.message?.includes('재고가 부족합니다') || error.message?.includes('존재하지 않습니다')) {
       return NextResponse.json({ error: error.message }, { status: 400 });
