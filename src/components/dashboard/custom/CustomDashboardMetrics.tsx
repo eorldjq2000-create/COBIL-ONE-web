@@ -2,17 +2,7 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import {
-  Calculator,
-  ShoppingBag,
-  Factory,
-  FileCheck,
-  ShieldCheck,
-  Users,
-  Gauge,
-  TrendingUp,
-  ArrowUpRight,
-} from "lucide-react";
+import { Calculator, ShoppingBag, Factory, FileCheck, ShieldCheck, Users, Gauge, TrendingUp, ArrowUpRight } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFinanceDashboard } from "@/hooks/useFinanceDashboard";
 import HelpTooltip from "@/components/common/HelpTooltip";
@@ -23,19 +13,13 @@ interface CustomDashboardMetricsProps {
   salesSummary: { totalOrders: number; activePurchases: number };
   mesSummary: { activeOrderCount: number; topOrderName: string; progress: number };
   approvalSummary: { pendingCount: number };
-  qmsSummary: { totalInspections: number; passRate: number; activeNcrs: number };
-  hrSummary: { totalStaff: number; attendanceRate: number };
-  oeeSummary: { oeePercent: number; grade: string };
+  qmsSummary: { totalInspections: number; passRate: number | null; activeNcrs: number };
+  hrSummary: { totalStaff: number; attendanceRate: number | null };
+  oeeSummary: { oeePercent: number; grade: string } | null;
 }
 
 export function CustomDashboardMetrics({
-  visibleWidgets,
-  salesSummary,
-  mesSummary,
-  approvalSummary,
-  qmsSummary,
-  hrSummary,
-  oeeSummary,
+  visibleWidgets, salesSummary, mesSummary, approvalSummary, qmsSummary, hrSummary, oeeSummary,
 }: CustomDashboardMetricsProps) {
   const router = useRouter();
   const { t, formatCurrency } = useLanguage();
@@ -176,7 +160,11 @@ export function CustomDashboardMetrics({
           </div>
           <div className="mt-3 space-y-1">
             <div className="text-2xl font-black text-neutral-900 dark:text-white">
-              {qmsSummary.passRate}% <span className="text-sm font-normal text-neutral-500">{t("합격률")}</span>
+              {qmsSummary.passRate !== null ? (
+                <>{qmsSummary.passRate}% <span className="text-sm font-normal text-neutral-500">{t("합격률")}</span></>
+              ) : (
+                <span className="text-lg font-medium text-neutral-400">{t("데이터 없음")}</span>
+              )}
             </div>
             <div className="text-xs text-neutral-500 flex justify-between">
               <span>{t("활성 부적합(NCR)")}: <strong className="text-rose-500 font-bold">{qmsSummary.activeNcrs}건</strong></span>
@@ -207,7 +195,7 @@ export function CustomDashboardMetrics({
               {hrSummary.totalStaff} <span className="text-sm font-normal text-neutral-500">{t("명 재직")}</span>
             </div>
             <div className="text-xs text-neutral-500 flex justify-between">
-              <span>{t("주52시간 준수율")}: 100%</span>
+              <span>{t("근태율")}: {hrSummary.attendanceRate !== null ? `${hrSummary.attendanceRate}%` : t("데이터 없음")}</span>
             </div>
           </div>
         </div>
@@ -233,12 +221,20 @@ export function CustomDashboardMetrics({
             </span>
           </div>
           <div className="mt-3 space-y-1">
-            <div className="text-2xl font-black text-neutral-900 dark:text-white">
-              {oeeSummary.oeePercent}% <span className="text-sm font-normal text-neutral-500">{t("OEE")}</span>
-            </div>
-            <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
-              <span>{t("World Class 고효율 가동")}</span>
-            </div>
+            {oeeSummary ? (
+              <>
+                <div className="text-2xl font-black text-neutral-900 dark:text-white">
+                  {oeeSummary.oeePercent}% <span className="text-sm font-normal text-neutral-500">{t("OEE")}</span>
+                </div>
+                <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                  <span>{t("World Class 고효율 가동")}</span>
+                </div>
+              </>
+            ) : (
+              <div className="text-2xl font-black text-neutral-900 dark:text-white">
+                <span className="text-lg font-medium text-neutral-400">{t("데이터 없음")}</span>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/apiClient';
 import { compressOcrImage } from '@/utils/ocrCompressor';
 import { cleanAmount, sanitizeDate, sanitizeBusinessNumber } from '@/utils/ocrSanitizer';
 import { OcrScannerResultView } from './OcrScannerResultView';
+import { toast } from 'sonner';
 
 interface OcrDocumentScannerModalProps {
   lang?: string;
@@ -81,6 +82,11 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
           fileSize: targetFile?.size
         }),
       });
+      if (res.status === 501) {
+        const errJson = await res.json().catch(() => ({}));
+        toast.error(errJson.message || '영수증 인식은 전표 화면의 OCR 스캔을 이용해 주세요.');
+        return;
+      }
       const json = await res.json();
       if (json.success && json.data) {
         // ocrSanitizer 적용

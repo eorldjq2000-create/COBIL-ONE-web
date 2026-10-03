@@ -6663,5 +6663,8 @@
   "이 약관의 면책 및 책임 제한에 관한 조항은 회사의 고의 또는 중대한 과실로 인한 손해에는 적용되지 않습니다.": "The provisions concerning disclaimer and limitation of liability in these Terms do not apply to damages caused by the company's intent or gross negligence.",
   "인사평가를 볼 권한이 없습니다.": "You do not have permission to view HR evaluations.",
   "미평가": "Not evaluated",
-  "점수는 0에서 50 사이의 정수여야 합니다.": "Score must be an integer between 0 and 50."
+  "점수는 0에서 50 사이의 정수여야 합니다.": "Score must be an integer between 0 and 50.",
+  "데이터 없음": "No Data",
+  "근태율": "Attendance Rate",
+  "영수증 인식은 전표 화면의 OCR 스캔을 이용해 주세요.": "Please use OCR scan in the journal entries screen for receipt recognition."
 }

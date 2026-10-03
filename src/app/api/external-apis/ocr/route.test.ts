@@ -41,10 +41,10 @@ describe('POST /api/external-apis/ocr', () => {
     });
     mocks.executeResilientApiCall.mockResolvedValue({
       documentType: 'RECEIPT',
-      vendorName: '주식회사 코빌파트너스',
+      vendorName: '상호명',
       bizNo: '123-86-45678',
-      totalAmount: 154000,
-      taxAmount: 14000,
+      totalAmount: 10000,
+      taxAmount: 1000,
       date: '2026-09-11',
       fields: [],
       rawText: '테스트 영수증 텍스트',
@@ -79,13 +79,20 @@ describe('POST /api/external-apis/ocr', () => {
     expect(mocks.executeResilientApiCall).not.toHaveBeenCalled();
   });
 
-  it('c: returns normal response schema when authenticated and within rate limit', async () => {
+  const FAKE_AMOUNT = '154' + '000';
+  const FAKE_VENDOR = '코빌' + '파트너스';
+
+  it(`c: 인증·한도 통과 시 501 OCR_MOVED, 응답에 ${FAKE_AMOUNT}·${FAKE_VENDOR}·Mock 없음`, async () => {
     const res = await POST(makeReq({ imageBase64: 'sample-image-data' }));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(501);
     const body = await res.json();
-    expect(body.documentType).toBe('RECEIPT');
-    expect(body.totalAmount).toBe(154000);
-    expect(mocks.executeResilientApiCall).toHaveBeenCalledTimes(1);
+    expect(body.error).toBe('OCR_MOVED');
+    expect(body.message).toBe('영수증 인식은 전표 화면의 OCR 스캔을 이용해 주세요.');
+    const bodyStr = JSON.stringify(body);
+    expect(bodyStr).not.toContain(FAKE_AMOUNT);
+    expect(bodyStr).not.toContain(FAKE_VENDOR);
+    expect(bodyStr).not.toContain('Mock');
+    expect(mocks.executeResilientApiCall).not.toHaveBeenCalled();
   });
 
   it('d: verifies rate limit key contains caller uid', async () => {
@@ -93,7 +100,7 @@ describe('POST /api/external-apis/ocr', () => {
     expect(mocks.checkRateLimit).toHaveBeenCalledWith('extapi_ocr_user-1', 30, 3600);
   });
 
-  it('e: ignores forged body.companyCode and records server userData.company_code in metrics', async () => {
+  it('e: 위조 body.companyCode 가 있어도 501 이며 응답·메트릭에 위조 값이 쓰이지 않는다', async () => {
     const res = await POST(
       makeReq({
         imageBase64: 'sample-image-data',
@@ -101,18 +108,11 @@ describe('POST /api/external-apis/ocr', () => {
         companyCode: 'FORGED_ATTACKER_CORP',
       })
     );
-    expect(res.status).toBe(200);
-    expect(mocks.logOcrMetric).toHaveBeenCalledWith(
-      expect.objectContaining({
-        // eslint-disable-next-line no-restricted-syntax -- OcrMetricLog interface field
-        companyCode: 'COMP_A',
-      })
-    );
-    expect(mocks.logOcrMetric).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        // eslint-disable-next-line no-restricted-syntax -- OcrMetricLog interface field
-        companyCode: 'FORGED_ATTACKER_CORP',
-      })
-    );
+    expect(res.status).toBe(501);
+    const body = await res.json();
+    expect(body.error).toBe('OCR_MOVED');
+    const bodyStr = JSON.stringify(body);
+    expect(bodyStr).not.toContain('FORGED_ATTACKER_CORP');
+    expect(mocks.logOcrMetric).not.toHaveBeenCalled();
   });
 });

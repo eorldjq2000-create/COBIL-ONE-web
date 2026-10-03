@@ -10,28 +10,34 @@ import { fetchHybridApprovalDocs } from "@/hooks/approval-dashboard/fetchApprova
 import { toKstYearMonth } from "@/lib/kst";
 
 export interface DashboardWidgetVisibility {
-  finance: boolean;
-  sales: boolean;
-  warehouse: boolean;
-  mes: boolean;
-  approval: boolean;
-  qms: boolean;
-  hr: boolean;
-  oee: boolean;
-  cashflow: boolean;
+  finance: boolean; sales: boolean; warehouse: boolean; mes: boolean;
+  approval: boolean; qms: boolean; hr: boolean; oee: boolean; cashflow: boolean;
 }
 
 export const DEFAULT_WIDGET_VISIBILITY: DashboardWidgetVisibility = {
-  finance: true,
-  sales: true,
-  warehouse: true,
-  mes: true,
-  approval: true,
-  qms: true,
-  hr: true,
-  oee: true,
-  cashflow: true,
+  finance: true, sales: true, warehouse: true, mes: true, approval: true,
+  qms: true, hr: true, oee: true, cashflow: true,
 };
+
+export interface QmsSummaryData { totalInspections: number; passRate: number | null; activeNcrs: number; }
+export interface HrSummaryData { totalStaff: number; attendanceRate: number | null; }
+export interface OeeSummaryData { oeePercent: number; grade: string; }
+
+export function computePassRate(total: number, passed: number): number | null {
+  return total <= 0 ? null : Math.round((passed / total) * 100);
+}
+
+export function computeAttendanceRate(recordsCount: number, presentCount: number): number | null {
+  return recordsCount <= 0 ? null : Math.round((presentCount / recordsCount) * 100);
+}
+
+export function getInitialDashboardMetrics() {
+  return {
+    qms: { totalInspections: 0, passRate: null as number | null, activeNcrs: 0 },
+    hr: { totalStaff: 0, attendanceRate: null as number | null },
+    oee: null as OeeSummaryData | null,
+  };
+}
 
 export function useCustomDashboardData() {
   const { appUser } = useAuth();
@@ -40,12 +46,13 @@ export function useCustomDashboardData() {
   const [visibleWidgets, setVisibleWidgets] = useState<DashboardWidgetVisibility>(DEFAULT_WIDGET_VISIBILITY);
   const [isSaving, setIsSaving] = useState(false);
 
+  const initial = getInitialDashboardMetrics();
   const [salesSummary, setSalesSummary] = useState({ totalOrders: 0, activePurchases: 0 });
   const [mesSummary, setMesSummary] = useState({ activeOrderCount: 0, topOrderName: "", progress: 0 });
   const [approvalSummary, setApprovalSummary] = useState({ pendingCount: 0 });
-  const [qmsSummary, setQmsSummary] = useState({ totalInspections: 0, passRate: 100, activeNcrs: 0 });
-  const [hrSummary, setHrSummary] = useState({ totalStaff: 0, attendanceRate: 98 });
-  const [oeeSummary, setOeeSummary] = useState({ oeePercent: 88.5, grade: "WORLD_CLASS" });
+  const [qmsSummary, setQmsSummary] = useState<QmsSummaryData>(initial.qms);
+  const [hrSummary, setHrSummary] = useState<HrSummaryData>(initial.hr);
+  const [oeeSummary, setOeeSummary] = useState<OeeSummaryData | null>(initial.oee);
 
   useEffect(() => {
     const fetchWidgetSettingsAndSummaries = async () => {
@@ -55,7 +62,6 @@ export function useCustomDashboardData() {
       }
 
       try {
-        // 1. 위젯 설정을 Firestore에서 1회 조회
         const userRef = doc(db, "Users", appUser.uid);
         const snap = await getDoc(userRef);
         if (snap.exists() && snap.data().dashboard_widgets) {
@@ -70,10 +76,7 @@ export function useCustomDashboardData() {
           const salesSnap = await getDocs(query(salesRef, limit(20)));
           const purchaseRef = collection(db, "Companies", compCode, "PurchaseOrders");
           const purchaseSnap = await getDocs(query(purchaseRef, limit(20)));
-          setSalesSummary({
-            totalOrders: salesSnap.size,
-            activePurchases: purchaseSnap.size,
-          });
+          setSalesSummary({ totalOrders: salesSnap.size, activePurchases: purchaseSnap.size });
         } catch (e) {
           console.error("Sales/Purchase summary fetch error:", e);
         }
@@ -98,7 +101,7 @@ export function useCustomDashboardData() {
           console.error("MES summary fetch error:", e);
         }
 
-        // 4. 결재 대기 문서 요약 조회 (로그인 사용자가 현재 결재 차례인 건수)
+        // 4. 결재 대기 문서 요약 조회
         try {
           const currentMonthStr = toKstYearMonth();
           const docs = await fetchHybridApprovalDocs(compCode, currentMonthStr, apiFetch);
@@ -123,33 +126,23 @@ export function useCustomDashboardData() {
           if (inspRes.ok && ncrRes.ok) {
             const inspData = await inspRes.json();
             const ncrData = await ncrRes.json();
-            const inspItems: Array<{ judgment?: string }> = Array.isArray(inspData.items)
-              ? inspData.items.slice(0, 30)
-              : [];
-            const ncrItems: Array<{ stage?: string }> = Array.isArray(ncrData.items)
-              ? ncrData.items
-              : [];
+            const inspItems: Array<{ judgment?: string }> = Array.isArray(inspData.items) ? inspData.items.slice(0, 30) : [];
+            const ncrItems: Array<{ stage?: string }> = Array.isArray(ncrData.items) ? ncrData.items : [];
             const total = inspItems.length;
             const passed = inspItems.filter(d => d.judgment === "PASS").length;
-            const passRate = total > 0 ? Math.round((passed / total) * 100) : 98;
             setQmsSummary({
               totalInspections: total,
-              passRate,
+              passRate: computePassRate(total, passed),
               activeNcrs: ncrItems.filter(n => n.stage === "UNDER_REVIEW").length,
             });
           }
-        } catch {
-          // 권한 없음 등 오류 시 상태 갱신 없이 넘어감
-        }
+        } catch {}
 
         // 6. HR 인사 데이터 요약 조회
         try {
           const staffRef = collection(db, "Companies", compCode, "Users");
           const staffSnap = await getDocs(query(staffRef, limit(50)));
-          setHrSummary({
-            totalStaff: staffSnap.size || 5,
-            attendanceRate: 98,
-          });
+          setHrSummary({ totalStaff: staffSnap.size, attendanceRate: null });
         } catch (e) {
           console.error("HR summary fetch error:", e);
         }

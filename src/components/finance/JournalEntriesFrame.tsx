@@ -10,21 +10,24 @@ import JournalEntriesTable from "./journal/JournalEntriesTable";
 import JournalEntryImageModal from "./journal/JournalEntryImageModal";
 import JournalEntryExtensionModal from "./journal/JournalEntryExtensionModal";
 
-import { OcrDocumentScannerModal } from '@/components/common/OcrDocumentScannerModal';
 import { Camera } from 'lucide-react';
 import { toast } from 'sonner';
 import { useApiClient } from '@/lib/apiClient';
+import { useJournalOcr } from '@/hooks/finance/journal/useJournalOcr';
 
 export default function JournalEntriesFrame() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
   const hasWritePermission = hasPermission(appUser, 'canWriteFinance');
-  const { entries, isUploading, handleFileUpload, handleStatusChange } = useJournalEntries();
+  const { entries, handleStatusChange } = useJournalEntries();
+  const { isUploading, handleFileUpload } = useJournalOcr({
+    company_code: appUser?.company_code ?? undefined,
+    apiFetch,
+  });
   
   const [viewImage, setViewImage] = useState<string | null>(null);
   const [showExtensionModal, setShowExtensionModal] = useState(false);
-  const [showOcrModal, setShowOcrModal] = useState(false);
 
   const handleBulkExtension = async (count: number) => {
     try {
@@ -45,41 +48,6 @@ export default function JournalEntriesFrame() {
 
   return (
     <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm space-y-6">
-      {showOcrModal && (
-        <OcrDocumentScannerModal
-          onClose={() => setShowOcrModal(false)}
-          onApply={async (scannedData) => {
-            setShowOcrModal(false);
-            if (!appUser?.company_code) return;
-            try {
-              const idempotencyKey = crypto.randomUUID();
-              const res = await apiFetch("/api/finance/journal/ocr-submit", {
-                method: "POST",
-                headers: {
-                  "Idempotency-Key": idempotencyKey,
-                },
-                body: JSON.stringify({
-                  company_code: appUser.company_code,
-                  vendorName: scannedData.vendorName || "미상호",
-                  totalAmount: scannedData.totalAmount || 0,
-                  date: scannedData.date || new Date().toISOString().slice(0, 10),
-                  rawText: scannedData.rawText || "",
-                }),
-              });
-              if (res.ok) {
-                toast.success(t("OCR 스캔 데이터가 일반전표에 성공적으로 자동 반영되었습니다."));
-              } else {
-                const errData = await res.json().catch(() => ({}));
-                toast.error(errData.error || t("OCR 전표 자동 생성 중 오류가 발생했습니다."));
-              }
-            } catch (err) {
-              console.error(err);
-              toast.error(t("OCR 전표 반영 실패"));
-            }
-          }}
-        />
-      )}
-      
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h3 className="text-lg font-black text-neutral-900 dark:text-white flex items-center gap-2">
@@ -93,13 +61,19 @@ export default function JournalEntriesFrame() {
         </div>
         
         <div className="flex items-center gap-3">
-          <button 
-            disabled={!hasWritePermission}
-            onClick={() => setShowOcrModal(true)}
-            className="px-4 py-2 text-sm font-bold bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800 rounded-lg hover:bg-amber-100 transition disabled:opacity-50 flex items-center gap-1.5"
+          <label 
+            className={`px-4 py-2 text-sm font-bold bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800 rounded-lg hover:bg-amber-100 transition flex items-center gap-1.5 ${isUploading || !hasWritePermission ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}`}
           >
-            <Camera className="w-4 h-4" /> {t('📷 AI 영수증/카드 OCR 스캔')}
-          </button>
+            <Camera className="w-4 h-4" /> {isUploading ? t('서버 AI 분석 중...') : t('📷 AI 영수증/카드 OCR 스캔')}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              disabled={!hasWritePermission || isUploading}
+              onChange={handleFileUpload}
+            />
+          </label>
 
           <button 
             disabled={!hasWritePermission}
