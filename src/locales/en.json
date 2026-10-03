@@ -6654,5 +6654,8 @@
   "현재 배정된 인원보다 적은 좌석으로는 결제할 수 없습니다. 추가 인원을 늘려주세요.": "You cannot subscribe with fewer seats than the currently assigned staff. Please increase extra seats.",
   "배정 인원 충족을 위해 추가 인원을 조정했습니다.": "Extra seats have been adjusted to meet assigned staff requirements.",
   "배정 인원 충족을 위해 추가 인원을 조정했습니다. ({req}명 필요, 추가 +{needed}명)": "Extra seats adjusted to meet assigned staff. ({req} required, +{needed} added)",
-  "추가 인원 판매 전 — 이 모듈 배정을 {n}명 줄이세요": "Extra seats not yet for sale — please reduce assignment for this module by {n} staff."
+  "추가 인원 판매 전 — 이 모듈 배정을 {n}명 줄이세요": "Extra seats not yet for sale — please reduce assignment for this module by {n} staff.",
+  "결제일부터 1개월간 이용할 수 있습니다. 만료 전에 다시 결제하면 이어서 이용할 수 있으며, 언제든지 설정에서 해지할 수 있습니다.": "Available for 1 month from the payment date. You can continue using the service by paying again before expiration, and you can cancel anytime in settings.",
+  "해지 예약 (만료일까지 이용)": "Cancellation Scheduled (Active until expiry)",
+  "정상 이용 중": "Active"
 }

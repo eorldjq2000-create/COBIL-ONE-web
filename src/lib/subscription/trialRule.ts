@@ -80,6 +80,11 @@ export function isModuleAllowed(params: IsModuleAllowedParams): boolean {
   }
 
   if (status === 'ACTIVE') {
+    const rawEnd = params.subscription_end_date ?? params.subscriptionEndDate;
+    const endMs = toEpochMs(rawEnd);
+    if (endMs !== null && endMs <= nowMs) {
+      return false;
+    }
     return params.moduleStatus === 'ACTIVE' || params.moduleStatus === 'TRIAL';
   }
 

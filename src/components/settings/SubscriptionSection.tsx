@@ -107,7 +107,9 @@ export default function SubscriptionSection({
         : '무료'
 
   const subStatusLabel = appUser?.subscriptionStatus === 'ACTIVE' 
-    ? <span className="text-green-600 font-bold">{t('정상 이용 중 (자동 결제 활성화)')}</span> 
+    ? (appUser?.auto_renew === false
+        ? <span className="text-orange-500 font-bold">{t('해지 예약 (만료일까지 이용)')}</span>
+        : <span className="text-green-600 font-bold">{t('정상 이용 중')}</span>)
     : appUser?.subscriptionStatus === 'CANCELED' 
       ? (appUser?.subscription_end_date && new Date(appUser.subscription_end_date.seconds * 1000) > new Date() 
         ? <span className="text-orange-500 font-bold">{t('해지예약 (만료 후 무료 전환)')}</span> 

@@ -1,6 +1,7 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from '@/lib/api-auth';
 import { PricingConfigData } from '@/types/payment';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
@@ -23,12 +24,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '결제 관리 권한이 없습니다.' }, { status: 403 });
     }
 
-    const portoneSecret = process.env.PORTONE_API_SECRET;
-    if (!portoneSecret) {
-      console.error('PORTONE_API_SECRET is not set');
-      return NextResponse.json({ error: '서버 설정 오류' }, { status: 500 });
-    }
-
     // 1. Firestore에서 회사 정보 조회
     const companyRef = getAdminDb().collection('Companies').doc(company_code);
     const companySnap = await companyRef.get();
@@ -42,7 +37,36 @@ export async function POST(request: NextRequest) {
     const planType = companyData?.planType;
     const endDateTimestamp = companyData?.subscription_end_date;
 
-    if (!billingKey || !planType || !endDateTimestamp) {
+    if (!endDateTimestamp) {
+      return NextResponse.json({ error: '재구독을 위한 정보(빌링키 또는 만료일)가 부족합니다.' }, { status: 400 });
+    }
+
+    const endDate = typeof endDateTimestamp?.toDate === 'function'
+      ? endDateTimestamp.toDate()
+      : (endDateTimestamp instanceof Date ? endDateTimestamp : new Date(endDateTimestamp));
+    const now = new Date();
+
+    if (endDate < now) {
+      return NextResponse.json({ error: '구독이 이미 완전히 만료되었습니다. 요금제를 새로 결제해주세요.' }, { status: 400 });
+    }
+
+    // billingKey 없는 경우 (단건 결제 해지 예약 철회)
+    if (!billingKey) {
+      const userRef = getAdminDb().collection('Users').doc(uid);
+      const updateData = {
+        auto_renew: true,
+        cancel_requested_at: FieldValue.delete(),
+        cancel_reason: FieldValue.delete(),
+      };
+
+      await companyRef.update(updateData);
+      await userRef.update(updateData);
+
+      return NextResponse.json({ success: true, message: '해지 예약이 철회되었습니다.' });
+    }
+
+    // billingKey 있는 경우 (기존 빌링키 정기결제 연장 경로)
+    if (!planType) {
       return NextResponse.json({ error: '재구독을 위한 정보(빌링키 또는 만료일)가 부족합니다.' }, { status: 400 });
     }
 
@@ -51,11 +75,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '이미 정상적으로 구독(자동 연장) 중입니다.' }, { status: 400 });
     }
 
-    const endDate = endDateTimestamp.toDate();
-    const now = new Date();
-
-    if (endDate < now) {
-      return NextResponse.json({ error: '구독이 이미 완전히 만료되었습니다. 요금제를 새로 결제해주세요.' }, { status: 400 });
+    const portoneSecret = process.env.PORTONE_API_SECRET;
+    if (!portoneSecret) {
+      console.error('PORTONE_API_SECRET is not set');
+      return NextResponse.json({ error: '서버 설정 오류' }, { status: 500 });
     }
 
     // 2. 타겟 요금제의 정가 가져오기 (예약용)

@@ -164,7 +164,7 @@ export function BillingSummaryCard({
         </div>
 
         <p className="text-xs text-center text-neutral-400 mt-3 leading-relaxed">
-          {t('구독 활성화 시 카드 정보가 안전하게 저장되며, 매월 동일한 일자에 자동 결제됩니다. 언제든지 설정에서 구독을 해지하실 수 있습니다.')}
+          {t('결제일부터 1개월간 이용할 수 있습니다. 만료 전에 다시 결제하면 이어서 이용할 수 있으며, 언제든지 설정에서 해지할 수 있습니다.')}
         </p>
 
         <div className="mt-8 p-5 bg-purple-50 dark:bg-purple-900/10 border border-purple-200 dark:border-purple-800 rounded-2xl">
