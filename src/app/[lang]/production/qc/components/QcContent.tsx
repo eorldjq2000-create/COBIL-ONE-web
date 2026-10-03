@@ -55,6 +55,10 @@ export default function QcContent({ isEmbedded = false }: QcContentProps) {
     const unsub = onSnapshot(q, (snap) => {
       setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       setLoading(false);
+    }, (error) => {
+      console.error("QC 생산 오더 조회 실패:", error);
+      setOrders([]);
+      setLoading(false);
     });
     return () => unsub();
   }, [appUser]);

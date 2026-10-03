@@ -51,6 +51,9 @@ export default function AiAnomalyGuardCard() {
         const others = prev.filter(a => a.type !== "inventory");
         return [...newAnomalies, ...others].slice(0, 5); // 최근 5건
       });
+    }, (error) => {
+      console.error("재고 이상 감지 리스너 오류:", error);
+      setLiveAnomalies(prev => prev.filter(a => a.type !== "inventory"));
     });
 
 
@@ -74,6 +77,9 @@ export default function AiAnomalyGuardCard() {
         const others = prev.filter(a => a.type !== "expense");
         return [...newAnomalies, ...others].slice(0, 5);
       });
+    }, (error) => {
+      console.error("고액 지출 이상 감지 리스너 오류:", error);
+      setLiveAnomalies(prev => prev.filter(a => a.type !== "expense"));
     });
 
     return () => {

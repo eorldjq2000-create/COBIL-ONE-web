@@ -26,19 +26,27 @@ export function usePayStubAttendance({
       setAttError(null)
 
       try {
+        const targetUid = payroll?.employee_uid
         const firstDay = `${payroll?.month}-01`
         const lastDay = `${payroll?.month}-31`
-        const attendanceQuery = query(
-          collection(db, 'Companies', company_code, 'Attendance'),
-          where('date', '>=', firstDay),
-          where('date', '<=', lastDay)
-        )
+        const attendanceQuery = targetUid
+          ? query(
+              collection(db, 'Companies', company_code, 'Attendance'),
+              where('uid', '==', targetUid)
+            )
+          : query(
+              collection(db, 'Companies', company_code, 'Attendance'),
+              where('date', '>=', firstDay),
+              where('date', '<=', lastDay)
+            )
         const snapshot = await getDocs(attendanceQuery)
         const records = snapshot.docs.map(document => document.data())
-        const targetUid = payroll?.employee_uid
         const targetName = (payroll?.employee_name || '').trim()
         const monthRecords = records.filter(record => {
-          if (targetUid && record.uid) return record.uid === targetUid
+          if (targetUid) {
+            const d = record.date || ''
+            return d >= firstDay && d <= lastDay
+          }
 
           const employeeName = (record.employee_name || record.user_name || record.name || '').trim()
           return employeeName === targetName

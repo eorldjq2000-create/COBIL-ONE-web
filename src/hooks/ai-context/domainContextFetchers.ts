@@ -44,12 +44,19 @@ export async function fetchApprovalsContext(cc: string, appUser: AppUser | null)
 
 export async function fetchHrContext(cc: string, appUser: AppUser | null, hasPermission: (module: string) => boolean): Promise<string> {
   try {
-    const [paySnap, leaveSnap] = await Promise.all([
+    const [payRes, leaveRes] = await Promise.allSettled([
       getDocs(collection(db, "Companies", cc, "Payrolls")),
       getDocs(collection(db, "Companies", cc, "LeaveRequests"))
     ]);
-    const allPayrolls = paySnap.docs.map(d => d.data() as { employee_uid?: string; employee_name?: string; month?: string; base_salary?: number });
-    const allLeaves = leaveSnap.docs.map(d => d.data() as { uid?: string; user_name?: string; status?: string });
+    if (payRes.status === "rejected" && leaveRes.status === "rejected") {
+      return "";
+    }
+    const allPayrolls = payRes.status === "fulfilled"
+      ? payRes.value.docs.map(d => d.data() as { employee_uid?: string; employee_name?: string; month?: string; base_salary?: number })
+      : [];
+    const allLeaves = leaveRes.status === "fulfilled"
+      ? leaveRes.value.docs.map(d => d.data() as { uid?: string; user_name?: string; status?: string })
+      : [];
     
     if (!hasPermission("hr")) {
       const myPayrolls = allPayrolls.filter((p) => p.employee_uid === appUser?.uid || p.employee_name === appUser?.user_name);
