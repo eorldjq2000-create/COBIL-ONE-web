@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     const company_code = userData.company_code;
 
     if (!company_code) {
-      return NextResponse.json({ error: "No company associated" }, { status: 400 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await request.json();
@@ -69,8 +69,8 @@ export async function POST(request: NextRequest) {
         const ins = Number(insuranceAmount);
         
         // 최소 110% 부보 가이드 검증 (UCP 600 제28조 f항 ii호)
-        const requiredIns = inv * 1.1;
-        const isRatioValid = ins >= requiredIns;
+        const requiredIns = Math.round(inv * 110) / 100;
+        const isRatioValid = Math.round(ins * 100) >= Math.round(inv * 110);
 
         // 보험 개시일 선적일 대조 (UCP 600 제28조 e항: 보험 개시일은 선적일보다 늦어서는 안 됨)
         const onboardTime = new Date(onboardDate).getTime();

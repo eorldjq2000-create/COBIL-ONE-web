@@ -159,7 +159,7 @@ describe('POST /api/finance/journal/ocr', () => {
     expect(mocks.executeJournalOcr).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: 테넌트 격리 위반 — formData의 companyCode를 세션 검증 없이 그대로 사용하여 타 테넌트 코인 차감 가능 (src/app/api/finance/journal/ocr/route.ts:27, 60)', async () => {
+  it('BUG: 테넌트 격리 위반 — formData의 companyCode를 세션 검증 없이 그대로 사용하여 타 테넌트 코인 차감 가능 (src/app/api/finance/journal/ocr/route.ts:27, 60)', async () => {
     // 기대: formData의 companyCode가 세션의 company_code와 일치하는지 검증하고 불일치 시 차단해야 함.
     // 실제: 세션 검증 없이 formData.get('companyCode')를 그대로 acquireOcrLock에 전달하여 타 테넌트 코인을 차감할 수 있음.
     const res = await POST(createReq({ companyCode: 'VICTIM_COMP' }));

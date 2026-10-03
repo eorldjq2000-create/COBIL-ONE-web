@@ -20,11 +20,14 @@ const COLLECTION_PERMISSION_MAP: Record<string, string> = {
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if (authResult.error || !authResult.userData || !authResult.userData.company_code) {
+    if (authResult.error || !authResult.userData) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
     const { company_code: cc, role, name, position_name, branch_code } = authResult.userData;
+    if (!cc) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const uid = authResult.uid;
     const db = getAdminDb();
 

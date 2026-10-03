@@ -6,11 +6,14 @@ import { readTokenState, writeConsume } from '@/services/tokens/tokenLedger';
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if (authResult.error || !authResult.userData || !authResult.userData.company_code) {
+    if (authResult.error || !authResult.userData) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
     const { company_code: cc, role } = authResult.userData;
+    if (!cc) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const uid = authResult.uid;
     
     // 권한 통제: 대표(master) 또는 관리자만 구독을 갱신할 수 있음

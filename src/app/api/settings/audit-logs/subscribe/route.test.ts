@@ -83,7 +83,7 @@ describe('POST /api/settings/audit-logs/subscribe', () => {
     expect(mocks.writeConsume).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환 (src/app/api/settings/audit-logs/subscribe/route.ts:10)', async () => {
+  it('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환 (src/app/api/settings/audit-logs/subscribe/route.ts:10)', async () => {
     // 기대: verifyUser 성공(200) 후 company_code 누락 시 401 Unauthorized를 반환해야 함.
     // 실제: route.ts 10행에서 { status: authResult.status || 401 }을 사용하여 authResult.status=200일 때 HTTP 200을 반환함.
     mocks.verifyUser.mockResolvedValue({

@@ -73,7 +73,7 @@ describe('POST /api/summarize', () => {
     expect(mocks.generateContent).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: verifyUser가 200이어도 company_code 누락 시 401 거부 없이 토큰 체크를 우회하고 무료로 AI 요약을 진행함 (src/app/api/summarize/route.ts:24-35)', async () => {
+  it('BUG: verifyUser가 200이어도 company_code 누락 시 401 거부 없이 토큰 체크를 우회하고 무료로 AI 요약을 진행함 (src/app/api/summarize/route.ts:24-35)', async () => {
     // 기대: verifyUser가 200이어도 company_code가 없으면 401 Unauthorized를 반환해야 함.
     // 실제: route.ts 28행에서 if (company_code) 조건문으로 감싸져 있어 company_code가 없으면 토큰 체크와 차감을 건너뛰고 무료로 AI 호출을 실행함.
     mocks.verifyUser.mockResolvedValue({

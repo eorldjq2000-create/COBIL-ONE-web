@@ -67,7 +67,7 @@ describe('GET /api/analytics/abc', () => {
     expect(mocks.getSalesOrders).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: verifyUser가 200이어도 company_code 누락 시 401 대신 403 반환 (src/app/api/analytics/abc/route.ts:24-26)', async () => {
+  it('BUG: verifyUser가 200이어도 company_code 누락 시 401 대신 403 반환 (src/app/api/analytics/abc/route.ts:24-26)', async () => {
     // 기대: 인증 성공 후 세션에 company_code가 누락되면 401 Unauthorized를 반환해야 함.
     // 실제: route.ts 25행에서 403 Forbidden을 반환함.
     mocks.verifyUser.mockResolvedValue({

@@ -35,8 +35,19 @@ export async function POST(req: NextRequest) {
     const adminDb = getAdminDb();
     const companyRef = adminDb.collection('Companies').doc(company_code);
     const companySnap = await companyRef.get();
-    if (companySnap.exists && companySnap.data()?.demo_seeded_at) {
-      return NextResponse.json({ error: '이미 데모 데이터가 시딩된 회사입니다.' }, { status: 409 });
+    if (companySnap.exists) {
+      const companyData = companySnap.data();
+      if (companyData?.demo_seeded_at) {
+        return NextResponse.json({ error: '이미 데모 데이터가 시딩된 회사입니다.' }, { status: 409 });
+      }
+    }
+
+    const operationalCollections = ['Inventory_Lists', 'SalesOrders', 'JournalEntries'] as const;
+    for (const col of operationalCollections) {
+      const snap = await companyRef.collection(col).limit(1).get();
+      if (!snap.empty) {
+        return NextResponse.json({ error: '실제 데이터가 있는 회사에는 데모 데이터를 넣을 수 없습니다.' }, { status: 409 });
+      }
     }
 
     const batch = adminDb.batch();

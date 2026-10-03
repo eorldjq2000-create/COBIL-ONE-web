@@ -25,13 +25,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
 
     const userData = auth.userData;
-    if (userData.role !== 'master' && userData.role !== 'admin') {
-      return NextResponse.json({ error: '초대 재발급 권한이 없습니다 (master/admin 전용).', code: 'FORBIDDEN' }, { status: 403 });
-    }
-
     const company_code = userData.company_code;
     if (!company_code) {
-      return NextResponse.json({ error: '소속 회사 정보가 없습니다.', code: 'INVALID_COMPANY' }, { status: 400 });
+      return NextResponse.json({ error: '소속 회사 정보가 없습니다.', code: 'UNAUTHORIZED' }, { status: 401 });
+    }
+
+    if (userData.role !== 'master' && userData.role !== 'admin') {
+      return NextResponse.json({ error: '초대 재발급 권한이 없습니다 (master/admin 전용).', code: 'FORBIDDEN' }, { status: 403 });
     }
 
     const { id } = await context.params;

@@ -22,16 +22,17 @@ export async function POST(req: NextRequest) {
     }
 
     const company_code = authResult.userData?.company_code;
+    if (!company_code) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const adminDb = getAdminDb();
 
     // 1. 최상단 사전 검사 (ai_token_balance >= 10)
-    if (company_code) {
-      const currentTokens = await getBalanceForPrecheck(adminDb, company_code);
-      if (currentTokens < 10) {
-        return NextResponse.json({ 
-          error: "AI 잔여 토큰이 부족합니다. (최소 10 Tokens 필요) 결제 및 구독 관리 페이지에서 AI 토큰을 충전해 주세요." 
-        }, { status: 402 });
-      }
+    const currentTokens = await getBalanceForPrecheck(adminDb, company_code);
+    if (currentTokens < 10) {
+      return NextResponse.json({ 
+        error: "AI 잔여 토큰이 부족합니다. (최소 10 Tokens 필요) 결제 및 구독 관리 페이지에서 AI 토큰을 충전해 주세요." 
+      }, { status: 402 });
     }
 
     const { contents } = await req.json()

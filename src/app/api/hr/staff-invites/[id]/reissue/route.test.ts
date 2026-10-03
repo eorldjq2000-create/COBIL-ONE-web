@@ -43,7 +43,7 @@ describe('POST /api/hr/staff-invites/[id]/reissue', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: verifyUser가 200이어도 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/staff-invites/[id]/reissue/route.ts:33-35)', async () => {
+  it('BUG: verifyUser가 200이어도 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/staff-invites/[id]/reissue/route.ts:33-35)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_01', userData: { role: 'admin' } });
     const res = await POST(createReq(), createParams());
     expect(res.status).toBe(401);

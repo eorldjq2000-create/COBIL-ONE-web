@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     const userCompanyCode = authResult.userData.company_code;
 
     if (!userCompanyCode) {
-      return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
+      return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 401 });
     }
 
     // 1. SalesOrders 조회를 통한 (수량 x 자재 단가) 금액 산출 (최대 1000건 안전 제한)

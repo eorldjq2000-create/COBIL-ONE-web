@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     const company_code = userData.company_code;
 
     if (!company_code) {
-      return NextResponse.json({ error: "No company associated" }, { status: 400 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     // [Gotcha 5] 인사담당자 권한 검사 (Role-Based Access Control) 가드 결합

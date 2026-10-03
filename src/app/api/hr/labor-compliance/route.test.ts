@@ -52,7 +52,7 @@ describe('POST /api/hr/labor-compliance', () => {
     expect(mocks.checkWeekly52Hours).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: verifyUser가 200이어도 company_code 존재 여부를 검사하지 않고 계산을 수행함 (src/app/api/hr/labor-compliance/route.ts:12-16)', async () => {
+  it('BUG: verifyUser가 200이어도 company_code 존재 여부를 검사하지 않고 계산을 수행함 (src/app/api/hr/labor-compliance/route.ts:12-16)', async () => {
     // 기대: 코빌원 멀티 테넌트 원칙상 세션에 company_code가 누락되면 401 Unauthorized를 반환해야 함.
     // 실제: route.ts 12-16행에서 error 여부만 검사하고 company_code 검증 없이 계산을 수행함.
     mocks.verifyUser.mockResolvedValue({

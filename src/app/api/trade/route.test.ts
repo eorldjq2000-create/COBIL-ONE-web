@@ -55,7 +55,7 @@ describe('POST /api/trade', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: verifyUser가 200이어도 company_code 누락 시 401 대신 400 반환 (src/app/api/trade/route.ts:18-20)', async () => {
+  it('BUG: verifyUser가 200이어도 company_code 누락 시 401 대신 400 반환 (src/app/api/trade/route.ts:18-20)', async () => {
     // 기대: 인증된 세션이라도 company_code가 없으면 401 Unauthorized를 반환해야 함.
     // 실제: route.ts 18-20행에서 400을 반환함.
     mocks.verifyUser.mockResolvedValue({
@@ -115,7 +115,7 @@ describe('POST /api/trade', () => {
     expect(json.errorMsg).toBe('');
   });
 
-  it.skip('BUG: IEEE 754 부동소수점 오차로 인해 정확히 110% 부보(100,000 / 110,000) 시 100000 * 1.1 = 110000.00000000001이 되어 기각됨 (src/app/api/trade/route.ts:72-73)', async () => {
+  it('BUG: IEEE 754 부동소수점 오차로 인해 정확히 110% 부보(100,000 / 110,000) 시 100000 * 1.1 = 110000.00000000001이 되어 기각됨 (src/app/api/trade/route.ts:72-73)', async () => {
     // 기대: 인보이스 100,000에 대해 정확히 110%인 110,000 부보 시 isRatioValid가 true여야 함.
     // 실제: 100000 * 1.1 연산 시 110000.00000000001이 되어 ins >= requiredIns가 false가 됨.
     const req = createReq({

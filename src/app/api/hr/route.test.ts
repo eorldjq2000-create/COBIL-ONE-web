@@ -66,7 +66,7 @@ describe('POST /api/hr', () => {
     expect(writes).toHaveLength(0);
   });
 
-  it.skip('BUG: verifyUser가 200이어도 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/route.ts:18-20)', async () => {
+  it('BUG: verifyUser가 200이어도 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/route.ts:18-20)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_NO_COMP', userData: { role: 'ADMIN' } });
     const res = await POST(createReq({ action: 'PURGE_EXPIRED_APPLICATIONS', payload: { applicationIds: ['APP_1'] } }));
     expect(res.status).toBe(401);

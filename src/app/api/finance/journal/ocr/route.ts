@@ -15,6 +15,10 @@ export async function POST(req: NextRequest) {
     if (auth.error || !auth.uid || !auth.userData) {
       return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
+    const company_code = auth.userData.company_code;
+    if (!company_code) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
     // 2. 헤더 및 입력값 검증
     const idempotencyKey = req.headers.get('Idempotency-Key');
@@ -24,9 +28,9 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const file = formData.get('file') as File;
-    const company_code = formData.get('companyCode') as string;
+    const formCompanyCode = formData.get('companyCode') as string;
 
-    if (!file || !company_code) {
+    if (!file || !formCompanyCode) {
       return NextResponse.json({ error: 'Missing file or companyCode' }, { status: 400 });
     }
 

@@ -52,6 +52,12 @@ describe('POST /api/companies/seed-demo', () => {
                 id: subId || `AUTO_${Math.random().toString(36).substring(7)}`,
                 path: `${docPath}/${subCol}/${subId || 'AUTO'}`,
               }),
+              limit: (limitCount: number) => ({
+                get: vi.fn(async () => ({
+                  empty: !companyData?.is_real_operational_company,
+                  docs: companyData?.is_real_operational_company ? [{ id: 'mock' }] : [],
+                })),
+              }),
             }),
           };
         },
@@ -121,7 +127,7 @@ describe('POST /api/companies/seed-demo', () => {
     expect(batchCommitCalled).toBe(false);
   });
 
-  it.skip('BUG: 실제 운영 데이터가 존재하는 회사인지 사전 검증하는 가드가 부재하여 demo_seeded_at이 없으면 기존 데이터를 덮어쓸 위험 (src/app/api/companies/seed-demo/route.ts:38)', async () => {
+  it('BUG: 실제 운영 데이터가 존재하는 회사인지 사전 검증하는 가드가 부재하여 demo_seeded_at이 없으면 기존 데이터를 덮어쓸 위험 (src/app/api/companies/seed-demo/route.ts:38)', async () => {
     // 기대: 회사에 이미 실제 주문/품목 데이터가 존재한다면 demo_seeded_at 플래그 유무와 무관하게 덮어쓰기 방지 가드로 409를 반환해야 함.
     // 실제: route.ts 38행에서는 오직 demo_seeded_at 존재 여부만 검사하므로 실제 운영 데이터가 있어도 덮어쓰기가 진행됨.
     companyData = { is_real_operational_company: true }; // demo_seeded_at 없음

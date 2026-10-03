@@ -77,7 +77,7 @@ describe('POST /api/sync/universal', () => {
     expect(mocks.executeUniversalSync).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환 (src/app/api/sync/universal/route.ts:24)', async () => {
+  it('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환 (src/app/api/sync/universal/route.ts:24)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_01', userData: { role: 'master' } });
     const res = await POST(createReq({ actionType: 'CREATE', targetCollection: 'SalesOrders', data: { amount: 100 } }));
     expect(res.status).toBe(401);

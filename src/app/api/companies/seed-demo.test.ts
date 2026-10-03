@@ -48,6 +48,9 @@ describe('Seed Demo Data Route - CRM, QMS, Warehouse, Production Samples', () =>
       get: vi.fn().mockResolvedValue(mockCompanySnap),
       collection: vi.fn().mockReturnValue({
         doc: vi.fn().mockReturnValue(mockDocRef),
+        limit: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({ empty: true, docs: [] }),
+        }),
       }),
     };
 
