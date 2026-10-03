@@ -31,7 +31,7 @@ describe('GET /api/finance/bank/transactions/[id]/candidates', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: company_code 누락 시 401 대신 400 반환 (bankApi.ts:27)', async () => {
+  it('BUG: company_code 누락 시 401 대신 400 반환 (bankApi.ts:27)', async () => {
     auth.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'user-1',

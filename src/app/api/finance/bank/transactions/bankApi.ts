@@ -24,7 +24,7 @@ export async function authorize(req: NextRequest, mode: 'view' | 'write'): Promi
   const r = await verifyUser(req);
   if (r.error || !r.userData || !r.uid) return deny(r.error || 'Unauthorized', r.status || 401);
   const cc = r.userData.company_code as string | undefined;
-  if (!cc) return deny('소속 회사 정보가 누락되었습니다.', 400);
+  if (!cc) return deny('소속 회사 정보가 누락되었습니다.', 401);
   if (mode === 'view') {
     const ok = await checkViewPermission(r.uid, cc, 'canViewFinance', db, r.userData);
     return ok ? { ok: true, uid: r.uid, cc, userData: r.userData } : deny('재무 열람 권한이 없습니다.', 403);

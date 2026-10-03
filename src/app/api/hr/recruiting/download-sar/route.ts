@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { verifyUser } from "@/lib/api-auth";
+import { canReadCandidates } from '@/utils/permissions/hrReadGuards';
 import JSZip from 'jszip';
 import { FieldValue } from 'firebase-admin/firestore';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
@@ -59,7 +60,12 @@ export async function POST(request: NextRequest) {
     }
     const requestedByUid = auth.uid;
     const company_code = auth.userData.company_code;
-    if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 400 });
+    if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 401 });
+
+    const isAuthorized = auth.userData.role === 'admin' || canReadCandidates(auth.userData as any);
+    if (!isAuthorized) {
+      return NextResponse.json({ error: "접근 권한이 없습니다." }, { status: 403 });
+    }
 
     const { applicantId } = await request.json();
 

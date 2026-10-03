@@ -61,7 +61,7 @@ describe('POST /api/hr/recruiting/download-sar', () => {
     expect(mocks.candidateGet).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: company_code 누락 시 401 대신 400 반환 (route.ts:62)', async () => {
+  it('BUG: company_code 누락 시 401 대신 400 반환 (route.ts:62)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'hr-user-1', userData: { role: 'admin' } });
     const req = new NextRequest('http://localhost/api/hr/recruiting/download-sar', {
       method: 'POST',
@@ -71,7 +71,7 @@ describe('POST /api/hr/recruiting/download-sar', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: download-sar 에 인사·채용 권한 검증(canManageHrServer 등) 부재하여 일반 사용자 허용 (route.ts:56)', async () => {
+  it('BUG: download-sar 에 인사·채용 권한 검증(canManageHrServer 등) 부재하여 일반 사용자 허용 (route.ts:56)', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'staff-user-1',
