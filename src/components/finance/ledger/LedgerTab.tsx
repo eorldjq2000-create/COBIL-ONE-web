@@ -9,9 +9,10 @@ import { LedgerDetailTable } from './LedgerDetailTable';
 import { LedgerAgingTable } from './LedgerAgingTable';
 import { ManualLedgerModal } from './ManualLedgerModal';
 import { AddCounterpartyModal } from './AddCounterpartyModal';
+import { EditCounterpartyModal } from './EditCounterpartyModal';
 import { AllocationSuggestModal } from './AllocationSuggestModal';
 import { VoidAllocationModal } from './VoidAllocationModal';
-import { Plus, PlusCircle, RefreshCw, BarChart2, BookOpen } from 'lucide-react';
+import { Plus, PlusCircle, RefreshCw, BarChart2, BookOpen, Edit } from 'lucide-react';
 
 export function LedgerTab() {
   const { t } = useLanguage();
@@ -31,6 +32,7 @@ export function LedgerTab() {
   const [viewMode, setViewMode] = useState<'LEDGER' | 'AGING'>('LEDGER');
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [isAddCounterpartyOpen, setIsAddCounterpartyOpen] = useState(false);
+  const [isEditCounterpartyOpen, setIsEditCounterpartyOpen] = useState(false);
   const [isSuggestModalOpen, setIsSuggestModalOpen] = useState(false);
   const [isVoidModalOpen, setIsVoidModalOpen] = useState(false);
 
@@ -54,7 +56,6 @@ export function LedgerTab() {
     await applyAllocations(side, [{ debit_ref: dId, credit_ref: cId, amount: amt }]);
     refresh();
   };
-
   const handleVoidSubmit = async (allocId: string, reason: string) => {
     await voidAllocation(allocId, reason);
     refresh();
@@ -119,6 +120,14 @@ export function LedgerTab() {
           </button>
           <button
             type="button"
+            onClick={() => { fetchCounterparties(); setIsEditCounterpartyOpen(true); }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded-xl"
+          >
+            <Edit className="w-4 h-4" />
+            {t('거래처 수정')}
+          </button>
+          <button
+            type="button"
             onClick={() => { fetchCounterparties(); setIsManualModalOpen(true); }}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm"
           >
@@ -154,17 +163,14 @@ export function LedgerTab() {
         </div>
       )}
 
-      <ManualLedgerModal
-        isOpen={isManualModalOpen}
-        side={side}
+      <ManualLedgerModal isOpen={isManualModalOpen} side={side} counterparties={counterparties} onClose={() => setIsManualModalOpen(false)} onSubmit={createManualEntry} />
+      <AddCounterpartyModal isOpen={isAddCounterpartyOpen} onClose={() => setIsAddCounterpartyOpen(false)} onSubmit={addCounterparty} />
+      <EditCounterpartyModal
+        isOpen={isEditCounterpartyOpen}
+        counterparty={counterparties.find(c => c.id === selectedClientId || c.client_name === selectedName) || null}
         counterparties={counterparties}
-        onClose={() => setIsManualModalOpen(false)}
-        onSubmit={createManualEntry}
-      />
-      <AddCounterpartyModal
-        isOpen={isAddCounterpartyOpen}
-        onClose={() => setIsAddCounterpartyOpen(false)}
-        onSubmit={addCounterparty}
+        onClose={() => setIsEditCounterpartyOpen(false)}
+        onSuccess={() => { fetchCounterparties(); refresh(); }}
       />
       <AllocationSuggestModal
         isOpen={isSuggestModalOpen}

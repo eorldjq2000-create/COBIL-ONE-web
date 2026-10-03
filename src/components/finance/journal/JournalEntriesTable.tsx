@@ -5,6 +5,7 @@ import ModalPortal from '@/components/common/ModalPortal';
 import { isDocumentAccessible, canUserOverrideRetentionLock } from '@/lib/retentionAccess';
 import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
+import EditDraftJournalModal from './EditDraftJournalModal';
 
 interface JournalEntriesTableProps {
   entries: any[];
@@ -19,6 +20,7 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
   const apiFetch = useApiClient();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [unlockedIds, setUnlockedIds] = useState<Record<string, boolean>>({});
+  const [editEntry, setEditEntry] = useState<any | null>(null);
 
   // Audit Override Modal State
   const [auditModalEntryId, setAuditModalEntryId] = useState<string | null>(null);
@@ -192,6 +194,7 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
                     )}
                   </td>
                   <td className="px-4 py-3 text-center space-x-2">
+                    {entry.status === 'DRAFT' && <button onClick={() => setEditEntry(entry)} className="text-xs font-medium text-blue-600 hover:underline">{t('수정')}</button>}
                     <button onClick={() => onStatusChange(entry.id, 'APPROVED')} className="text-xs font-medium text-emerald-600 hover:underline">{t('승인')}</button>
                     <button onClick={() => onStatusChange(entry.id, 'REJECTED')} className="text-xs font-medium text-red-600 hover:underline">{t('반려')}</button>
                   </td>
@@ -253,6 +256,7 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
           })}
         </tbody>
       </table>
+      {editEntry && <EditDraftJournalModal isOpen={!!editEntry} entry={editEntry} onClose={() => setEditEntry(null)} onSaved={() => setEditEntry(null)} />}
     </div>
   );
 }
