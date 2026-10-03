@@ -75,6 +75,7 @@ describe('GET /api/cron/sweep-ocr-jobs', () => {
         },
         {
           id: 'job-key-2',
+          // eslint-disable-next-line no-restricted-syntax -- 옛 필드명(companyCode) 문서 호환 검증용 픽스처
           data: () => ({ status: 'PROCESSING', companyCode: 'COMP-B' }),
         },
       ],
