@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs';
+import { PERMISSIONS_POLICY } from './src/lib/security/permissionsPolicy';
 
 const nextConfig: NextConfig = {
   images: {
@@ -55,6 +56,10 @@ const nextConfig: NextConfig = {
           {
             key: 'Content-Security-Policy-Report-Only',
             value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.googleapis.com https://cdn.portone.io; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://api.portone.io https://*.r2.dev https://*.cloudfunctions.net; frame-src 'self' https://*.portone.io;",
+          },
+          {
+            key: 'Permissions-Policy',
+            value: PERMISSIONS_POLICY,
           },
         ],
       },
