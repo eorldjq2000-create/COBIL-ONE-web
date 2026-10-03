@@ -91,7 +91,7 @@ export default function TermsContent() {
                   <li>{t('가. 서비스 내 일부 개별 기능의 오류 및 오작동(부분 오류)')}</li>
                   <li>{t('나. 사전 공지된 인프라 정기 점검 및 유지보수 시간')}</li>
                   <li>{t('다. 고객사의 귀책사유(계정 관리 소홀, 필수 프로그램 임의 삭제, 사내 네트워크 장애 등)')}</li>
-                  <li>{t('라. 제3자의 불법 침입(DDoS 등 해킹) 또는 클라우드 인프라 제공사(AWS, NCP 등)의 광역적 장애')}</li>
+                  <li>{t('라. 제3자의 불법 침입(DDoS 등 해킹) 또는 클라우드 인프라 제공사(Vercel, Google Cloud, Cloudflare 등)의 광역적 장애')}</li>
                 </ul>
               </li>
             </ul>
@@ -117,6 +117,13 @@ export default function TermsContent() {
               <li>{t('회사와 별도의 서면 계약(세금계산서 발행 계약 등)을 체결한 고객사의 토큰 유효기간·환불은 그 계약에서 정한 바에 따르며, 계약에서 정하지 않은 사항은 이 조를 따릅니다.')}</li>
               <li>{t('회사는 토큰의 가격, 차감 기준(기능별 차감 수량)을 서비스 화면에 게시합니다. 차감 기준을 고객사에 불리하게 바꾸는 경우 적용일 30일 전에 알립니다.')}</li>
             </ul>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제11조 (책임 제한의 예외)')}</h2>
+            <p>
+              {t('이 약관의 면책 및 책임 제한에 관한 조항은 회사의 고의 또는 중대한 과실로 인한 손해에는 적용되지 않습니다.')}
+            </p>
           </section>
         </div>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useParams } from "next/navigation";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { PolicyType } from "@/components/PolicyModal";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -25,6 +26,8 @@ export default function RegisterTermsSection({
   onOpenPolicyModal,
 }: RegisterTermsSectionProps) {
   const { t } = useLanguage();
+  const params = useParams();
+  const lang = (params?.lang as string) || "ko";
   const [isTermsExpanded, setIsTermsExpanded] = useState(false);
 
   const handleToggleAll = (checked: boolean) => {
@@ -70,13 +73,14 @@ export default function RegisterTermsSection({
                 {t('(필수) 서비스 이용약관 동의')}
               </span>
             </label>
-            <button 
-              type="button" 
-              onClick={() => onOpenPolicyModal('terms')}
+            <a 
+              href={`/${lang}/terms`}
+              target="_blank"
+              rel="noopener noreferrer"
               className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
             >
               {t('전문보기')}
-            </button>
+            </a>
           </div>
           
           <div className="flex items-center justify-between">
