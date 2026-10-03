@@ -1,11 +1,21 @@
 import { NextResponse } from 'next/server';
 import { apiError } from '@/lib/apiErrorResponse';
 import { fetchKoreanHolidays } from '@/lib/holidays/koreanHolidays';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { getClientIp } from '@/lib/http/clientIp';
 
 export const revalidate = 86400; // 하루 (24시간) 캐싱
 
 export async function GET(request: Request) {
   try {
+    const rateLimit = await checkRateLimit(`pub_holidays_${getClientIp(request)}`, 60, 60);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: 'RATE_LIMITED' },
+        { status: 429, headers: { 'Retry-After': '60' } }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const solYear = searchParams.get('solYear') || new Date().getFullYear().toString();
     const rawMonth = searchParams.get('solMonth');

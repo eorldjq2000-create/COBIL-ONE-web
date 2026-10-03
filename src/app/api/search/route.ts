@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server"
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { getClientIp } from '@/lib/http/clientIp';
 
 export async function GET(req: NextRequest) {
   try {
+    const rateLimit = await checkRateLimit(`pub_search_${getClientIp(req)}`, 60, 60);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: 'RATE_LIMITED' },
+        { status: 429, headers: { 'Retry-After': '60' } }
+      );
+    }
+
     const { searchParams } = new URL(req.url)
     const q = searchParams.get("q")
     if (!q || !q.trim()) {

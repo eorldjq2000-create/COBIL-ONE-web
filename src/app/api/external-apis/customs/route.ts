@@ -2,6 +2,8 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { getClientIp } from '@/lib/http/clientIp';
 
 export const revalidate = 1800; // 30분 캐싱
 
@@ -16,6 +18,14 @@ export interface CustomsClearanceItem {
 
 export async function GET(req: NextRequest) {
   try {
+    const rateLimit = await checkRateLimit(`pub_customs_${getClientIp(req)}`, 60, 60);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: 'RATE_LIMITED' },
+        { status: 429, headers: { 'Retry-After': '60' } }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const cargNo = searchParams.get('cargNo'); // 화물관리번호 or HBL
 

@@ -3,6 +3,8 @@ import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { reverseGeocodeKo } from '@/lib/geo/reverseGeocode';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { getClientIp } from '@/lib/http/clientIp';
 
 // Lambert Conformal Conic coordinate projection formula for KMA grid (nx, ny)
 function mapToGrid(lat: number, lon: number) {
@@ -44,6 +46,14 @@ function mapToGrid(lat: number, lon: number) {
 
 export async function GET(req: NextRequest) {
   try {
+    const rateLimit = await checkRateLimit(`pub_finance_weather_${getClientIp(req)}`, 60, 60);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: 'RATE_LIMITED' },
+        { status: 429, headers: { 'Retry-After': '60' } }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const latStr = searchParams.get('lat') || '37.5665'; // default: Seoul
     const lonStr = searchParams.get('lon') || '126.9780';

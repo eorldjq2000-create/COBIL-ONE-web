@@ -3,11 +3,21 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { SupportedCurrency, CurrencyRateSnapshot } from '@/types/multiCurrency';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { getClientIp } from '@/lib/http/clientIp';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
+    const rateLimit = await checkRateLimit(`pub_currency_snapshot_${getClientIp(req)}`, 60, 60);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: 'RATE_LIMITED' },
+        { status: 429, headers: { 'Retry-After': '60' } }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const currency = (searchParams.get('currency')?.toUpperCase() || 'USD') as SupportedCurrency;
     const now = new Date();
