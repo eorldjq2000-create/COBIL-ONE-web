@@ -45,7 +45,7 @@ describe('Token Lots Signup (SPEC §3-2 G4 & §4)', () => {
     const req = new NextRequest('http://localhost:3000/api/auth/register-master', {
       method: 'POST',
       headers: { Authorization: 'Bearer test-token' },
-      body: JSON.stringify({ companyName: '신규 주식회사', userName: '홍길동' }),
+      body: JSON.stringify({ companyName: '신규 주식회사', userName: '홍길동', agreeTerms: true, agreePrivacy: true }),
     });
 
     const res = await registerMasterPost(req);
