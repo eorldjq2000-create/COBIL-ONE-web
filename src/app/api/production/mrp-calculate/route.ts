@@ -45,28 +45,14 @@ export async function POST(req: NextRequest) {
 
     const itemCount = orderData.items?.length || 0
 
-    // 2. FaaS 2원화 분산 (Bifurcation)
+    // 2. 수주 규모 제한 (50개 초과 가드)
     const IS_HEAVY_LOAD = itemCount > 50
 
     if (IS_HEAVY_LOAD) {
-      // 대규모 수주: Firebase Cloud Functions로 오프로딩 (최대 9분 실행 지원)
-      // 실제 프로덕션 환경에서는 Cloud Functions 엔드포인트로 Fetch 전송
-      console.log(`[MRP Bifurcation] Heavy load detected (${itemCount} items). Offloading to Cloud Functions...`)
-      /*
-      const cloudFnUrl = process.env.CLOUD_FUNCTION_URL + '/mrpCalculateHeavy'
-      const response = await fetch(cloudFnUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ company_code, orderId, items: orderData.items })
-      })
-      if(!response.ok) throw new Error("Cloud Function offload failed")
-      */
-      
-      // 데모를 위해 비동기로 넘겼다고 가정하고 캐싱 응답 처리 (실제로는 Pub/Sub 또는 Webhook 적용)
-      return NextResponse.json({ 
-        success: true, 
-        message: "Heavy MRP calculation offloaded to Cloud Functions successfully." 
-      }, { status: 202 })
+      return NextResponse.json({
+        error: 'MRP_TOO_MANY_ITEMS',
+        message: '품목 50개를 초과하는 수주는 MRP 화면의 전개 기능을 이용해 주세요.'
+      }, { status: 422 })
     }
 
     // 3. 일상 수주: 단일 트랜잭션 BOM 평탄화 및 캐싱 (Next.js Route Handler)
