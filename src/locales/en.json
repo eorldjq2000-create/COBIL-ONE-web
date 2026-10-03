@@ -6660,5 +6660,8 @@
   "정상 이용 중": "Active",
   "라. 제3자의 불법 침입(DDoS 등 해킹) 또는 클라우드 인프라 제공사(Vercel, Google Cloud, Cloudflare 등)의 광역적 장애": "la. Illegal intrusion by a third party (DDoS, etc. hacking) or wide-area failure of a cloud infrastructure provider (Vercel, Google Cloud, Cloudflare, etc.)",
   "제11조 (책임 제한의 예외)": "Article 11 (Exceptions to Limitation of Liability)",
-  "이 약관의 면책 및 책임 제한에 관한 조항은 회사의 고의 또는 중대한 과실로 인한 손해에는 적용되지 않습니다.": "The provisions concerning disclaimer and limitation of liability in these Terms do not apply to damages caused by the company's intent or gross negligence."
+  "이 약관의 면책 및 책임 제한에 관한 조항은 회사의 고의 또는 중대한 과실로 인한 손해에는 적용되지 않습니다.": "The provisions concerning disclaimer and limitation of liability in these Terms do not apply to damages caused by the company's intent or gross negligence.",
+  "인사평가를 볼 권한이 없습니다.": "You do not have permission to view HR evaluations.",
+  "미평가": "Not evaluated",
+  "점수는 0에서 50 사이의 정수여야 합니다.": "Score must be an integer between 0 and 50."
 }
