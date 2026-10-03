@@ -2,6 +2,8 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyUser } from "@/lib/api-auth";
+import { checkWritePermission } from "@/utils/permissions";
+import { canOverrideCreditLimit } from "@/services/sales.service";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -10,8 +12,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params;
 
     // BOLA Protection
-    const { status, userData, error } = await verifyUser(req);
-    if (status !== 200 || !userData) {
+    const { status, userData, uid, error } = await verifyUser(req);
+    if (status !== 200 || !userData || !uid) {
       return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
     }
 
@@ -20,9 +22,23 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    const isMasterOrAdmin = userData.role === 'master' || userData.role === 'admin';
+    if (!isMasterOrAdmin) {
+      const [canSales, canWh] = await Promise.all([
+        checkWritePermission(uid, company_code, 'canWriteSales', adminDb),
+        checkWritePermission(uid, company_code, 'canManageWarehouse', adminDb),
+      ]);
+      if (!canSales && !canWh) {
+        return NextResponse.json({ error: "CLIENT_WRITE_FORBIDDEN" }, { status: 403 });
+      }
+    }
+
     if (credit_limit !== undefined) {
       if (typeof credit_limit !== 'number' || !Number.isInteger(credit_limit) || credit_limit < 0) {
         return NextResponse.json({ error: "Invalid credit_limit" }, { status: 400 });
+      }
+      if (!canOverrideCreditLimit(userData)) {
+        return NextResponse.json({ error: "CREDIT_LIMIT_FORBIDDEN" }, { status: 403 });
       }
     }
 
@@ -63,7 +79,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     await docRef.delete();
 
     return NextResponse.json({ message: "Client deleted successfully" }, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return apiError(error);
   }
 }

@@ -2,6 +2,8 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyUser } from "@/lib/api-auth";
+import { checkWritePermission } from "@/utils/permissions";
+import { canOverrideCreditLimit } from "@/services/sales.service";
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,8 +11,8 @@ export async function POST(req: NextRequest) {
     const { client_name, contact, email, warehouse_ids, credit_limit } = body;
 
     // 1. Verify User and extract company_code server-side (BOLA Protection)
-    const { status, userData, error } = await verifyUser(req);
-    if (status !== 200 || !userData) {
+    const { status, userData, uid, error } = await verifyUser(req);
+    if (status !== 200 || !userData || !uid) {
       return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
     }
 
@@ -19,10 +21,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    const isMasterOrAdmin = userData.role === 'master' || userData.role === 'admin';
+    if (!isMasterOrAdmin) {
+      const [canSales, canWh] = await Promise.all([
+        checkWritePermission(uid, company_code, 'canWriteSales', adminDb),
+        checkWritePermission(uid, company_code, 'canManageWarehouse', adminDb),
+      ]);
+      if (!canSales && !canWh) {
+        return NextResponse.json({ error: "CLIENT_WRITE_FORBIDDEN" }, { status: 403 });
+      }
+    }
+
     let validatedCreditLimit = 0;
     if (credit_limit !== undefined) {
       if (typeof credit_limit !== 'number' || !Number.isInteger(credit_limit) || credit_limit < 0) {
         return NextResponse.json({ error: "Invalid credit_limit" }, { status: 400 });
+      }
+      if (credit_limit !== 0 && !canOverrideCreditLimit(userData)) {
+        return NextResponse.json({ error: "CREDIT_LIMIT_FORBIDDEN" }, { status: 403 });
       }
       validatedCreditLimit = credit_limit;
     }

@@ -16,6 +16,7 @@ function normalizeAction(action: string): string {
 }
 
 export async function POST(request: NextRequest) {
+  let ikeyRef: { delete: () => Promise<unknown> } | null = null;
   try {
     const auth = await verifyUser(request);
     if (auth.error || !auth.uid || !auth.userData) {
@@ -56,7 +57,8 @@ export async function POST(request: NextRequest) {
     const permissions = (userData.custom_permissions || {}) as UserPermissions;
     const isWarehouseAction = action === 'AUDIT_INVENTORY' || action === 'PROCESS_RETURN' || action === 'INBOUND_CHECK' || action === 'CFO_RESOLVE_AUDIT';
 
-    if (!isWarehouseAction && userRole !== "admin" && userRole !== "master" && (permissions.canViewLogistics === false || permissions.canViewOrders === false)) {
+    const hasBlockedPerm = permissions.canViewLogistics === false || permissions.canViewOrders === false;
+    if (!isWarehouseAction && userRole !== "admin" && userRole !== "master" && hasBlockedPerm) {
       return NextResponse.json({ error: "Access Denied: Insufficient SCM privileges." }, { status: 403 });
     }
 
@@ -86,29 +88,60 @@ export async function POST(request: NextRequest) {
     const companyRef = adminDb.collection("Companies").doc(company_code);
 
     // [멱등성 가드레일]: idempotency_key를 단기 캐시(IdempotentKeys) 컬렉션에서 대조
-    if (payload?.idempotency_key) {
-      const ikeyRef = companyRef.collection("IdempotentKeys").doc(payload.idempotency_key);
-      const ikeySnap = await ikeyRef.get();
-      if (ikeySnap.exists) {
-        return NextResponse.json({ success: true, bypassed: true });
+    if (payload?.idempotency_key !== undefined) {
+      const ikey = payload.idempotency_key;
+      if (typeof ikey !== 'string' || ikey.length < 1 || ikey.length > 128 || ikey.includes('/')) {
+        return NextResponse.json({ error: "Invalid idempotency_key" }, { status: 400 });
       }
-      await ikeyRef.set({
-        created_at: new Date().toISOString(),
-        ttl: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
-      });
+      const docRef = companyRef.collection("IdempotentKeys").doc(ikey);
+      try {
+        await docRef.create({
+          created_at: new Date().toISOString(),
+          ttl: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+        });
+        ikeyRef = docRef;
+      } catch (err: unknown) {
+        const errObj = err as { code?: unknown; message?: unknown };
+        const code = errObj?.code;
+        const msg = typeof errObj?.message === 'string' ? errObj.message : '';
+        const isAlreadyExists = code === 6 || code === 'ALREADY_EXISTS' ||
+          (typeof code === 'string' && code.toUpperCase().includes('ALREADY_EXISTS')) ||
+          msg.includes('ALREADY_EXISTS');
+        if (isAlreadyExists) {
+          return NextResponse.json({ success: true, bypassed: true });
+        }
+        return NextResponse.json({ error: "Idempotency key check failed" }, { status: 500 });
+      }
     }
 
     // 2. SCM 액션 분기 (scm.service.ts 서비스에 액션들이 이미 완전 분리되어 있음)
     const handled = await handleScmAction(action, payload, companyRef, adminDb, uid, company_code, userData.role);
+    if (ikeyRef && (!handled || handled.status >= 400)) {
+      try {
+        await ikeyRef.delete();
+      } catch {
+        // ignore delete failure
+      }
+    }
     if (handled) return handled;
 
     return NextResponse.json({ error: "Unsupported SCM action" }, { status: 400 });
 
-  } catch (error: any) {
-    const rawStatus = error?.status ?? error?.statusCode;
-    const isValidStatus = typeof rawStatus === 'number' && Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599;
+  } catch (error: unknown) {
+    if (ikeyRef) {
+      try {
+        await ikeyRef.delete();
+      } catch {
+        // ignore delete failure
+      }
+    }
+    const err = error as { status?: unknown; statusCode?: unknown; message?: unknown };
+    const rawStatus = err?.status ?? err?.statusCode;
+    const isValidStatus = typeof rawStatus === 'number' && Number.isInteger(rawStatus)
+      && rawStatus >= 400 && rawStatus <= 599;
     if (isValidStatus) {
-      return NextResponse.json({ error: error.message || '요청 처리 실패' }, { status: rawStatus });
+      const msg = typeof err?.message === 'string' ? err.message : '요청 처리 실패';
+      return NextResponse.json({ error: msg }, { status: rawStatus });
     }
     return NextResponse.json({ error: '서버 내부 오류가 발생했습니다.' }, { status: 500 });
   }

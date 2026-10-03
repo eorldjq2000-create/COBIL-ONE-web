@@ -30,6 +30,21 @@ export async function POST(req: NextRequest) {
       const userRef = getAdminDb().collection('Users').doc(uid);
       const userSnap = await transaction.get(userRef);
 
+      const existingUserData = userSnap.data();
+      const existingCompanyCode = existingUserData?.company_code;
+
+      if (existingCompanyCode) {
+        if (existingCompanyCode === cleanCompanyCode) {
+          throw new Error('ALREADY_IN_COMPANY');
+        }
+        const existingCompanyRef = getAdminDb().collection('Companies').doc(existingCompanyCode);
+        const existingCompanySnap = await transaction.get(existingCompanyRef);
+        // eslint-disable-next-line no-restricted-syntax -- 기존 소속 회사 planType 검사
+        if (existingCompanySnap.data()?.planType !== 'PERSONAL') {
+          throw new Error('ALREADY_IN_COMPANY');
+        }
+      }
+
       const companyRef = getAdminDb().collection('Companies').doc(cleanCompanyCode);
       const companySnap = await transaction.get(companyRef);
 
@@ -96,19 +111,25 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, companyName });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Join company error:', error);
-    if (error.message === 'INVALID_COMPANY') {
+    const err = error as { message?: string };
+    if (err?.message === 'ALREADY_IN_COMPANY') {
+      return NextResponse.json({ error: 'ALREADY_IN_COMPANY' }, { status: 409 });
+    }
+    if (err?.message === 'INVALID_COMPANY') {
       return NextResponse.json({ error: '유효하지 않은 회사 코드입니다.' }, { status: 404 });
     }
-    if (error.message === 'PERSONAL_PLAN') {
+    if (err?.message === 'PERSONAL_PLAN') {
       return NextResponse.json({ error: '개인용 체험판 계정에는 직원을 가입시킬 수 없습니다.' }, { status: 400 });
     }
-    if (error.message === 'BLOCKED_COMPANY') {
+    if (err?.message === 'BLOCKED_COMPANY') {
       return NextResponse.json({ error: '현재 사용이 정지된 회사입니다.' }, { status: 403 });
     }
-    if (error.message === 'LIMIT_EXCEEDED') {
-      return NextResponse.json({ error: '회사의 직원 수 한도를 초과했습니다. 대표자에게 요금제 업그레이드를 요청하세요.' }, { status: 403 });
+    if (err?.message === 'LIMIT_EXCEEDED') {
+      return NextResponse.json({
+        error: '회사의 직원 수 한도를 초과했습니다. 대표자에게 요금제 업그레이드를 요청하세요.'
+      }, { status: 403 });
     }
     return NextResponse.json({ error: '서버 오류가 발생했습니다.' }, { status: 500 });
   }

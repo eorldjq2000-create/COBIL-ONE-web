@@ -42,6 +42,11 @@ vi.mock('@/lib/firebaseAdmin', () => ({
   adminDb: mocks.adminDb,
 }));
 
+vi.mock('@/lib/firebase-admin', () => ({
+  getAdminDb: vi.fn(),
+  adminApp: {},
+}));
+
 import { POST } from './route';
 import { PUT } from './[id]/route';
 
@@ -50,6 +55,7 @@ describe('Clients credit_limit API', () => {
     vi.clearAllMocks();
     mocks.verifyUser.mockResolvedValue({
       status: 200,
+      uid: 'user_1',
       userData: { company_code: 'TEST_CO', uid: 'user_1', role: 'admin' },
     });
   });

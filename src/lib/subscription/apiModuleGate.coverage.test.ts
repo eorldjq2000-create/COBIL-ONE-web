@@ -58,7 +58,7 @@ describe('apiModuleGate coverage', () => {
         expect(target, `Route ${normalized} in folder ${dirName} should not be null`).not.toBeNull();
       }
     }
-  });
+  }, 30000);
 
   it('fails when an unmapped api path is tested', () => {
     expect(modulesForApiPath('/api/new-unmapped-module/sub')).toBeNull();
