@@ -3,7 +3,6 @@ import { ApprovalStep } from "../usePurchaseOrders";
 import type { ApprovalDocItem } from "./types";
 import { toast } from "sonner";
 import { DEMO_APPROVAL_DOCS } from "@/lib/demoData";
-
 export interface ApprovalFormData {
   is_enterprise_auto?: boolean;
   amount?: string | number;
@@ -26,7 +25,6 @@ export interface ApprovalFormData {
   onCancelled?: () => void;
   [key: string]: unknown;
 }
-
 export async function createApprovalDocAction(
   formData: ApprovalFormData,
   approvalLine: ApprovalStep[],
@@ -35,7 +33,6 @@ export async function createApprovalDocAction(
 ): Promise<boolean> {
   if (!appUser?.company_code) return false;
   const t = tr || (typeof formData.t === 'function' ? (formData.t as (k: string) => string) : (k: string) => k);
-
   try {
     const baseData = {
       requester_uid: appUser.uid,
@@ -47,7 +44,6 @@ export async function createApprovalDocAction(
       pending_since: new Date().toISOString(),
       comments: []
     };
-
     let payload: Record<string, unknown> | null = null;
 
     if (formData.is_enterprise_auto) {
@@ -220,9 +216,13 @@ export async function processApprovalDocAction(
   }
 
   try {
+    const bodyData = {
+      action: "PROCESS", collectionName, approvalId: id, approvalAction: action,
+      comment, isProxy, actualApproverStr, signatureDataUrl, expected_step_index: currentIndex
+    };
     const res = await fetch("/api/approval/approve", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "PROCESS", collectionName, approvalId: id, approvalAction: action, comment, isProxy, actualApproverStr, signatureDataUrl })
+      body: JSON.stringify(bodyData)
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || "처리에 실패했습니다.");
@@ -303,4 +303,3 @@ export async function resubmitApprovalDocAction(
     return false;
   }
 }
-

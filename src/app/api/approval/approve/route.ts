@@ -28,6 +28,7 @@ export async function POST(request: NextRequest) {
     const {
       action = 'PROCESS', collectionName = 'Approvals', approvalId, payload,
       comment, isProxy, actualApproverStr, approvalAction, signatureDataUrl, updates,
+      expected_step_index,
     } = body;
 
     if (action === 'WITHDRAW') {
@@ -83,13 +84,20 @@ export async function POST(request: NextRequest) {
       comment,
       isProxy,
       actualApproverStr,
-      signatureDataUrl
+      signatureDataUrl,
+      ...(expected_step_index !== undefined ? [expected_step_index] : [])
     );
 
     return NextResponse.json({ ...result, success: true }, { status: 200 });
   } catch (error: any) {
     console.error("Approval API Error:", error);
     const msg = String(error?.message || '');
+    if (error.code === 'STEP_ALREADY_PROCESSED') {
+      return NextResponse.json(
+        { error: msg || '이미 처리된 결재 단계입니다.', code: 'STEP_ALREADY_PROCESSED' },
+        { status: 409 }
+      );
+    }
     if (error.code === 'BUDGET_BLOCKED') {
       return NextResponse.json(
         { error: msg, code: 'BUDGET_BLOCKED', budget_check: error.budget_check },

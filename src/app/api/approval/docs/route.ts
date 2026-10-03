@@ -4,6 +4,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { apiError } from "@/lib/apiErrorResponse";
 import { Timestamp } from "firebase-admin/firestore";
 import { checkViewPermission } from "@/utils/permissions/serverPermissions";
+import { checkModuleEntitlement } from "@/lib/moduleEntitlement";
 import {
   canSeeApproval,
   canSeeLeave,
@@ -86,23 +87,44 @@ export async function GET(request: NextRequest) {
     const padLastDay = String(lastDay).padStart(2, "0");
     const startOfMonth = new Date(`${month}-01T00:00:00+09:00`);
     const endOfMonth = new Date(`${month}-${padLastDay}T23:59:59.999+09:00`);
-
     const startTs = Timestamp.fromDate(startOfMonth);
     const endTs = Timestamp.fromDate(endOfMonth);
-
     const adminDb = getAdminDb();
     const compRef = adminDb.collection("Companies").doc(company_code);
     const approvalsRef = compRef.collection("Approvals");
     const leavesRef = compRef.collection("LeaveRequests");
 
-    // ponytail: 쿼리당 1000건 상한 — 넘는 고객이 생기면 결재자 기준(participant_uids) 쿼리로 교체
-    const [pendAppSnap, monthAppSnap, pendLeaveSnap, monthLeaveSnap] = await Promise.all([
+    let hrAllowed = false;
+    try {
+      const hrEnt = await checkModuleEntitlement(company_code, "hr");
+      hrAllowed = Boolean(hrEnt?.allowed);
+    } catch {
+      hrAllowed = false;
+    }
+
+    const appQueries = [
       approvalsRef.where("status", "==", "PENDING").limit(DOCS_LIMIT).get(),
       approvalsRef.where("created_at", ">=", startTs).where("created_at", "<=", endTs).limit(DOCS_LIMIT).get(),
-      leavesRef.where("status", "==", "PENDING").limit(DOCS_LIMIT).get(),
-      leavesRef.where("created_at", ">=", startTs).where("created_at", "<=", endTs).limit(DOCS_LIMIT).get(),
+    ];
+    const leaveQueries = hrAllowed
+      ? [
+          leavesRef.where("status", "==", "PENDING").limit(DOCS_LIMIT).get(),
+          leavesRef.where("created_at", ">=", startTs).where("created_at", "<=", endTs).limit(DOCS_LIMIT).get(),
+        ]
+      : [];
+
+    const [appSnaps, leaveSnaps] = await Promise.all([
+      Promise.all(appQueries),
+      Promise.all(leaveQueries),
     ]);
-    const truncated = [pendAppSnap, monthAppSnap, pendLeaveSnap, monthLeaveSnap].some((s) => s.size >= DOCS_LIMIT);
+
+    const pendAppSnap = appSnaps[0];
+    const monthAppSnap = appSnaps[1];
+    const pendLeaveSnap = leaveSnaps[0];
+    const monthLeaveSnap = leaveSnaps[1];
+
+    const allSnaps = [...appSnaps, ...leaveSnaps];
+    const truncated = allSnaps.some((s) => s.size >= DOCS_LIMIT);
 
     const uniqueApprovals = new Map<string, Record<string, unknown>>();
     [...pendAppSnap.docs, ...monthAppSnap.docs].forEach((d) => {
@@ -110,9 +132,11 @@ export async function GET(request: NextRequest) {
     });
 
     const uniqueLeaves = new Map<string, Record<string, unknown>>();
-    [...pendLeaveSnap.docs, ...monthLeaveSnap.docs].forEach((d) => {
-      uniqueLeaves.set(d.id, { id: d.id, ...d.data() });
-    });
+    if (hrAllowed && pendLeaveSnap && monthLeaveSnap) {
+      [...pendLeaveSnap.docs, ...monthLeaveSnap.docs].forEach((d) => {
+        uniqueLeaves.set(d.id, { id: d.id, ...d.data() });
+      });
+    }
 
     const canViewHR = await checkViewPermission(uid, company_code, "canViewHR", adminDb, userData);
     const viewer: Viewer = {

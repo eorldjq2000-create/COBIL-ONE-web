@@ -90,11 +90,21 @@ export function useWorkflowEngine() {
   }, [appUser?.company_code]);
 
   // 3. 다단계 승인/반려 트랜잭션 처리 (서버 API 경유)
-  const processApprovalStep = async (docId: string, action: 'APPROVE' | 'REJECT', comment?: string) => {
+  const processApprovalStep = async (
+    docId: string,
+    action: 'APPROVE' | 'REJECT',
+    comment?: string,
+    expectedStepIndex?: number
+  ) => {
     if (!appUser?.company_code || !appUser?.uid) return;
     setIsSubmitting(true);
 
     try {
+      const targetDoc = docs.find((d) => d.id === docId);
+      const stepIdx = typeof expectedStepIndex === 'number'
+        ? expectedStepIndex
+        : (targetDoc ? (typeof targetDoc.current_step_order === 'number' ? targetDoc.current_step_order - 1 : 0) : undefined);
+
       const res = await fetch("/api/approval/approve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -103,7 +113,8 @@ export function useWorkflowEngine() {
           collectionName: "Workflow_Docs",
           approvalId: docId,
           approvalAction: action === 'APPROVE' ? 'APPROVED' : 'REJECTED',
-          comment
+          comment,
+          ...(typeof stepIdx === 'number' ? { expected_step_index: stepIdx } : {})
         })
       });
 

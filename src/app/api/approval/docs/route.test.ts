@@ -26,6 +26,12 @@ function makeChainedQuery(docs: Array<{ id: string; data: Record<string, unknown
   return q;
 }
 
+const mockActiveHrGet = () =>
+  vi.fn().mockResolvedValue({
+    exists: true,
+    data: () => ({ subscriptionStatus: "ACTIVE", activeModules: { hr: { status: "ACTIVE" } } }),
+  });
+
 describe("GET /api/approval/docs", () => {
   let docMock: ReturnType<typeof vi.fn>;
   let approvQuery: ReturnType<typeof makeChainedQuery>;
@@ -39,6 +45,7 @@ describe("GET /api/approval/docs", () => {
 
     docMock = vi.fn().mockReturnValue({
       collection: vi.fn((c: string) => (c === "Approvals" ? approvQuery : c === "LeaveRequests" ? leaveQuery : makeChainedQuery([]))),
+      get: mockActiveHrGet(),
     });
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn((c: string) => (c === "Companies" ? { doc: docMock } : { doc: vi.fn() })),
@@ -89,6 +96,7 @@ describe("GET /api/approval/docs", () => {
     leaveQuery = makeChainedQuery(leaves);
     docMock.mockReturnValue({
       collection: vi.fn((c: string) => (c === "LeaveRequests" ? leaveQuery : approvQuery)),
+      get: mockActiveHrGet(),
     });
 
     mocks.verifyUser.mockResolvedValue({
@@ -110,9 +118,10 @@ describe("GET /api/approval/docs", () => {
     approvQuery = makeChainedQuery([{ id: "appr-1", data: { title: "문서1", created_at: { toMillis: () => 1727481600000 } } }]);
     docMock.mockReturnValue({
       collection: vi.fn((c: string) => (c === "Approvals" ? approvQuery : leaveQuery)),
+      get: mockActiveHrGet(),
     });
     mocks.verifyUser.mockResolvedValue({
-      status: 200, uid: "u-hq", userData: { company_code: "COMP_A", branch_id: "HQ", is_approved: true },
+      status: 200, uid: "u-hq", userData: { company_code: "COMP_A", branch_id: "HQ", rank: "이사", is_approved: true },
     });
     const res = await GET(new NextRequest("http://localhost/api/approval/docs?month=2026-09"));
     const body = await res.json();
@@ -143,9 +152,12 @@ describe("GET /api/approval/docs", () => {
       { id: "app-null", data: { title: "본사", branch_id: null, created_at: 300 } },
     ];
     approvQuery = makeChainedQuery(apps);
-    docMock.mockReturnValue({ collection: vi.fn((c: string) => (c === "Approvals" ? approvQuery : leaveQuery)) });
+    docMock.mockReturnValue({
+      collection: vi.fn((c: string) => (c === "Approvals" ? approvQuery : leaveQuery)),
+      get: mockActiveHrGet(),
+    });
     mocks.verifyUser.mockResolvedValue({
-      status: 200, uid: "u-gn", userData: { company_code: "COMP_A", branch_id: "강남", is_approved: true },
+      status: 200, uid: "u-gn", userData: { company_code: "COMP_A", branch_id: "강남", rank: "이사", is_approved: true },
     });
     const res = await GET(new NextRequest("http://localhost/api/approval/docs?month=2026-02"));
     const body = await res.json();
@@ -158,7 +170,10 @@ describe("GET /api/approval/docs", () => {
   it("checkViewPermission true 면 사원이 타인 휴가 수신", async () => {
     mocks.checkViewPermission.mockResolvedValue(true);
     leaveQuery = makeChainedQuery([{ id: "lr-other", data: { uid: "other-u", employee_name: "타인", created_at: 100 } }]);
-    docMock.mockReturnValue({ collection: vi.fn((c: string) => (c === "LeaveRequests" ? leaveQuery : approvQuery)) });
+    docMock.mockReturnValue({
+      collection: vi.fn((c: string) => (c === "LeaveRequests" ? leaveQuery : approvQuery)),
+      get: mockActiveHrGet(),
+    });
     mocks.verifyUser.mockResolvedValue({
       status: 200, uid: "staff-1", userData: { company_code: "COMP_A", role: "staff", rank: "사원", is_approved: true },
     });

@@ -21,9 +21,21 @@ export const approvalService = {
     comment?: string,
     isProxy?: boolean,
     actualApproverStr?: string,
-    signatureDataUrl?: string
+    signatureDataUrl?: string,
+    expectedStepIndex?: number | null
   ) {
-    return processApprovalRequest(company_code, collectionName, docId, approverUid, action, comment, isProxy, actualApproverStr, signatureDataUrl);
+    return processApprovalRequest(
+      company_code,
+      collectionName,
+      docId,
+      approverUid,
+      action,
+      comment,
+      isProxy,
+      actualApproverStr,
+      signatureDataUrl,
+      expectedStepIndex
+    );
   },
 
   /**

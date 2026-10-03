@@ -35,6 +35,13 @@ describe("GET /api/approval/docs 조회 상한", () => {
     leaveQuery = makeQuery(leaveSize);
     const docMock = vi.fn().mockReturnValue({
       collection: vi.fn((c: string) => (c === "Approvals" ? approvQuery : leaveQuery)),
+      get: vi.fn().mockResolvedValue({
+        exists: true,
+        data: () => ({
+          subscriptionStatus: "ACTIVE",
+          activeModules: { hr: { status: "ACTIVE" } },
+        }),
+      }),
     });
     mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc: docMock })) });
   };

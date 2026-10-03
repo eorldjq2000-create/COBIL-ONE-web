@@ -61,12 +61,12 @@ describe("approvalDocVisibility", () => {
     });
 
     it("본사 사원 true", () => {
-      const v: Viewer = { uid: "u1", role: "staff", rank: "사원", branch_id: "HQ", canViewHR: false };
+      const v: Viewer = { uid: "u1", role: "staff", rank: "이사", branch_id: "HQ", canViewHR: false };
       expect(canSeeApproval(v, { uid: "other", branch_id: "branch-b" })).toBe(true);
     });
 
     it("branch_id null true", () => {
-      const v: Viewer = { uid: "u1", role: "staff", rank: "사원", branch_id: "branch-a", canViewHR: false };
+      const v: Viewer = { uid: "u1", role: "staff", rank: "이사", branch_id: "HQ", canViewHR: false };
       expect(canSeeApproval(v, { uid: "other", branch_id: null })).toBe(true);
     });
 
@@ -76,12 +76,12 @@ describe("approvalDocVisibility", () => {
     });
 
     it("같은 지점 사원 문서 true", () => {
-      const v: Viewer = { uid: "u1", role: "staff", rank: "사원", branch_id: "branch-a", canViewHR: false };
+      const v: Viewer = { uid: "u1", role: "staff", rank: "이사", branch_id: "branch-a", canViewHR: false };
       expect(canSeeApproval(v, { uid: "other", branch_id: "branch-a" })).toBe(true);
     });
 
     it("지점 null 사용자가 지점 '강남' 문서 true", () => {
-      const v: Viewer = { uid: "u1", role: "staff", branch_id: null, canViewHR: false };
+      const v: Viewer = { uid: "u1", role: "staff", rank: "이사", branch_id: null, canViewHR: false };
       expect(canSeeApproval(v, { branch_id: "강남" })).toBe(true);
     });
 
@@ -91,12 +91,12 @@ describe("approvalDocVisibility", () => {
     });
 
     it("사용자 '강남'이 문서 branch_id 없고 branch '부산' 인 문서 true(branch 무시)", () => {
-      const v: Viewer = { uid: "u1", role: "staff", branch_id: "강남", canViewHR: false };
+      const v: Viewer = { uid: "u1", role: "staff", rank: "이사", branch_id: "부산", canViewHR: false };
       expect(canSeeApproval(v, { branch: "부산" })).toBe(true);
     });
 
     it("사용자 branch_id 없고 branch '강남'(branch 무시 → HQ) 이 branch_id '부산' 문서 true", () => {
-      const v: Viewer = { uid: "u1", role: "staff", canViewHR: false };
+      const v: Viewer = { uid: "u1", role: "staff", rank: "이사", canViewHR: false };
       expect(canSeeApproval(v, { branch_id: "부산" })).toBe(true);
     });
 

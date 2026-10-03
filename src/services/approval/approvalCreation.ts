@@ -1,6 +1,7 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { findAccount } from '@/lib/finance/accountChart';
+import { isExpenseDoc } from './expenseDoc';
 
 export interface CreateApprovalOptions {
   cardTransactionId?: string;
@@ -18,17 +19,19 @@ export async function createApprovalRequest(
 ) {
   const db = getAdminDb();
 
-  if (payload.doc_type === '지출결의서') {
+  if (isExpenseDoc(payload)) {
     const rawAmount = payload.amount;
     const numAmount = typeof rawAmount === 'number' ? rawAmount : Number(rawAmount);
-    if (rawAmount === null || rawAmount === undefined || rawAmount === '' || typeof rawAmount === 'boolean' || isNaN(numAmount) || !Number.isInteger(numAmount) || numAmount <= 0) {
+    const isInvalid = rawAmount === null || rawAmount === undefined || rawAmount === '' ||
+      typeof rawAmount === 'boolean' || isNaN(numAmount) || !Number.isInteger(numAmount) || numAmount <= 0;
+    if (isInvalid) {
       const err: any = new Error('지출결의서는 1원 이상의 양의 정수 금액이어야 합니다.');
       err.status = 400;
       throw err;
     }
   }
 
-  const isEnterpriseAuto = payload.doc_type === '지출결의서' ? false : Boolean(payload.is_enterprise_auto);
+  const isEnterpriseAuto = isExpenseDoc(payload) ? false : Boolean(payload.is_enterprise_auto);
 
   const targetCollection = isEnterpriseAuto
     ? 'Workflow_Docs'
@@ -68,7 +71,7 @@ export async function createApprovalRequest(
   }
 
   let budgetResult: any = null;
-  if (payload.doc_type === '지출결의서') {
+  if (isExpenseDoc(payload)) {
     const { prepareExpenseBudget } = await import('@/services/budget/expenseBudgetGate');
     budgetResult = await prepareExpenseBudget(db, company_code, requesterUid, payload, options);
     payload.department_id = budgetResult.department_id;

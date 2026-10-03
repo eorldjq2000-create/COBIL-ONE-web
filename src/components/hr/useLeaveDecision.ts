@@ -10,12 +10,14 @@ export interface LeaveDecisionPayload {
   approvalId: string;
   approvalAction: "APPROVED" | "REJECTED";
   comment?: string;
+  expected_step_index?: number;
 }
 
 export function buildLeaveDecisionBody(
   leaveId: string,
   action: "APPROVED" | "REJECTED",
-  comment?: string
+  comment?: string,
+  expectedStepIndex?: number
 ): LeaveDecisionPayload {
   const payload: LeaveDecisionPayload = {
     collectionName: "LeaveRequests",
@@ -24,6 +26,9 @@ export function buildLeaveDecisionBody(
   };
   if (comment !== undefined && comment.trim() !== "") {
     payload.comment = comment.trim();
+  }
+  if (typeof expectedStepIndex === "number") {
+    payload.expected_step_index = expectedStepIndex;
   }
   return payload;
 }
@@ -37,10 +42,15 @@ export function useLeaveDecision(options?: UseLeaveDecisionOptions) {
   const { t } = useLanguage();
 
   const decide = useCallback(
-    async (leaveId: string, action: "APPROVED" | "REJECTED", comment?: string) => {
+    async (
+      leaveId: string,
+      action: "APPROVED" | "REJECTED",
+      comment?: string,
+      expectedStepIndex?: number
+    ) => {
       setProcessingId(leaveId);
       try {
-        const body = buildLeaveDecisionBody(leaveId, action, comment);
+        const body = buildLeaveDecisionBody(leaveId, action, comment, expectedStepIndex);
         const res = await apiFetch("/api/approval/approve", {
           method: "POST",
           body: JSON.stringify(body),

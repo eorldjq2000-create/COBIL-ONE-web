@@ -19,6 +19,8 @@ export interface ApprovalDocLike {
   requester_uid?: string;
   drafter_uid?: string;
   branch_id?: string | null;
+  branch?: string | null;
+  cc_uids?: string[] | null;
   approval_line?: ApprovalStepLike[];
   [key: string]: unknown;
 }
@@ -48,17 +50,27 @@ export function canSeeApproval(viewer: Viewer, doc: ApprovalDocLike): boolean {
     }
   }
 
-  const myBranch = !viewer.branch_id || viewer.branch_id === "" ? "HQ" : viewer.branch_id;
-  const docBranchId = doc.branch_id ?? null;
+  if (Array.isArray(doc.cc_uids) && doc.cc_uids.includes(viewer.uid)) {
+    return true;
+  }
 
-  const isHqUser = new Set(["HQ", "본사"]).has(myBranch);
-  return (
-    isHqUser ||
-    docBranchId === null ||
-    docBranchId === undefined ||
-    docBranchId === "common" ||
-    myBranch === docBranchId
-  );
+  const userRank: RankType =
+    viewer.rank && Object.prototype.hasOwnProperty.call(RankWeight, viewer.rank)
+      ? (viewer.rank as RankType)
+      : "사원";
+
+  const isDirectorOrAbove = RankWeight[userRank] >= RankWeight["이사"];
+  if (isDirectorOrAbove) {
+    const myBranch = !viewer.branch_id || viewer.branch_id === "" ? "HQ" : viewer.branch_id;
+    const isHqUser = new Set(["HQ", "본사"]).has(myBranch);
+    if (isHqUser) {
+      return true;
+    }
+    const docBranch = doc.branch_id ?? doc.branch ?? null;
+    return docBranch === null || docBranch === myBranch || docBranch === "common";
+  }
+
+  return false;
 }
 
 export function canSeeLeave(viewer: Viewer, doc: ApprovalDocLike): boolean {

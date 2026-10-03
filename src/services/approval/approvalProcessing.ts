@@ -6,6 +6,7 @@ import { resolveApproverAuth } from './approvalAuth';
 import { computeApprovalContentHash } from './approvalContentHash';
 import { ApprovalPolicyConfig, DEFAULT_APPROVAL_POLICY } from '@/types/approvalPolicy';
 import { RankWeight, RankType } from '@/constants/rankWeight';
+import { isExpenseDoc, assertExpectedStepIndex, postApprovedExpenseJournal } from './expenseDoc';
 
 export const ALLOWED_APPROVAL_COLLECTIONS = ['Approvals', 'LeaveRequests', 'Workflow_Docs'] as const;
 export type AllowedApprovalCollection = typeof ALLOWED_APPROVAL_COLLECTIONS[number];
@@ -140,7 +141,8 @@ export async function processApprovalRequest(
   comment?: string,
   isProxy?: boolean,
   actualApproverStr?: string,
-  signatureDataUrl?: string
+  signatureDataUrl?: string,
+  expected_step_index?: number | null
 ) {
   if (!collectionName || !ALLOWED_APPROVAL_COLLECTIONS.includes(collectionName as any)) {
     const err: any = new Error(`허용되지 않은 결재 대상 컬렉션입니다: ${collectionName}`);
@@ -161,6 +163,11 @@ export async function processApprovalRequest(
     if (action !== 'RESERVE' && data.status !== 'PENDING' && data.status !== 'IN_PROGRESS') {
       throw new Error('이미 처리 완료된 결재 문서입니다.');
     }
+
+    const currentStepIdx = typeof data.current_step_index === 'number'
+      ? data.current_step_index
+      : (typeof data.current_step_order === 'number' ? data.current_step_order - 1 : 0);
+    assertExpectedStepIndex(currentStepIdx, expected_step_index);
 
     // 기안자 본인은 어떤 경우에도 승인 불가 (403)
     const docRequester = data.requester_uid || data.uid;
@@ -312,23 +319,8 @@ export async function processApprovalRequest(
       });
 
       if (action === 'APPROVED') {
-        // 지출결의서 승인 시 회계 전표 자동 생성
-        const docType = data.doc_type || data.type || '';
-        const docTitle = data.title || '';
-        if (docType === '지출결의서' || docType === 'EXPENSE' || docTitle.includes('지출결의')) {
-          const res = await FinanceService.createApprovedExpenseAndJournalInTransaction(db, t, company_code, {
-            title: docTitle || '지출결의',
-            category: data.category || '지출결의',
-            amount: data.amount || 0,
-            date: data.date,
-            branch: data.branch,
-            memo: data.reason || data.memo,
-            created_by: data.requester_uid || approverUid,
-            approval_doc_id: docId,
-            account_code: data.account_code,
-            department_id: data.department_id ?? null,
-          });
-          if (res?.posting) posted.push(res.posting);
+        if (isExpenseDoc(data)) {
+          await postApprovedExpenseJournal(db, t, company_code, data, approverUid, docId, posted);
         }
 
         if (data.card_transaction_id) {
@@ -415,23 +407,8 @@ export async function processApprovalRequest(
           updated_at: FieldValue.serverTimestamp()
         });
 
-        // 지출결의서 최종 승인 시 회계 전표 자동 생성
-        const docType = data.doc_type || data.type || '';
-        const docTitle = data.title || '';
-        if (docType === '지출결의서' || docType === 'EXPENSE' || docTitle.includes('지출결의')) {
-          const res = await FinanceService.createApprovedExpenseAndJournalInTransaction(db, t, company_code, {
-            title: docTitle || '지출결의',
-            category: data.category || '지출결의',
-            amount: data.amount || 0,
-            date: data.date,
-            branch: data.branch,
-            memo: data.reason || data.memo,
-            created_by: data.requester_uid || approverUid,
-            approval_doc_id: docId,
-            account_code: data.account_code,
-            department_id: data.department_id ?? null,
-          });
-          if (res?.posting) posted.push(res.posting);
+        if (isExpenseDoc(data)) {
+          await postApprovedExpenseJournal(db, t, company_code, data, approverUid, docId, posted);
         }
 
         if (data.card_transaction_id) {
