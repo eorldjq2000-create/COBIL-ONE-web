@@ -6667,5 +6667,7 @@
   "데이터 없음": "No Data",
   "근태율": "Attendance Rate",
   "영수증 인식은 전표 화면의 OCR 스캔을 이용해 주세요.": "Please use OCR scan in the journal entries screen for receipt recognition.",
-  "발주 요청이 기록되었습니다. 구매 담당자가 발주 화면에서 처리합니다.": "Order request recorded. The purchasing manager will process it in the purchase order screen."
+  "발주 요청이 기록되었습니다. 구매 담당자가 발주 화면에서 처리합니다.": "Order request recorded. The purchasing manager will process it in the purchase order screen.",
+  "정식 출하 화면에서 재고와 함께 처리합니다.": "Process along with inventory on the official shipment screen.",
+  "입고 검수 화면에서 창고·품목별로 검수합니다.": "Inspect by warehouse and item on the inbound inspection screen."
 }

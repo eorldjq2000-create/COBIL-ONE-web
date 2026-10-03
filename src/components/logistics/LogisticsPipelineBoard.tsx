@@ -1,19 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
-import { useLogisticsPipeline, PipelineOrder, PipelinePurchaseOrder } from "@/hooks/logistics/useLogisticsPipeline";
+import React from "react";
+import { useLogisticsPipeline } from "@/hooks/logistics/useLogisticsPipeline";
 import { Package, ArrowRight, CheckCircle2, ScanBarcode } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import ShipmentProcessingModal from "./ShipmentProcessingModal";
-import ReceiptInspectionModal from "./ReceiptInspectionModal";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function LogisticsPipelineBoard() {
   const { t } = useLanguage();
-  const { pendingShipments, pendingReceipts, isLoading } = useLogisticsPipeline();
-  
-  const [selectedShipment, setSelectedShipment] = useState<PipelineOrder | null>(null);
-  const [selectedReceipt, setSelectedReceipt] = useState<PipelinePurchaseOrder | null>(null);
+  const { pendingShipments, pendingReceipts, isLoading, processShipment, processReceiptAndInspection } = useLogisticsPipeline();
 
   if (isLoading) {
     return (
@@ -61,7 +56,7 @@ export default function LogisticsPipelineBoard() {
                     <div className="text-sm text-muted-foreground mt-1">{t('고객사')}: {order.client_name}</div>
                     <div className="text-xs text-muted-foreground mt-1">{t('수량')}: {order.quantity} EA</div>
                   </div>
-                  <Button size="sm" variant="outline" className="gap-2" onClick={() => setSelectedShipment(order)}>
+                  <Button size="sm" variant="outline" className="gap-2" onClick={() => processShipment(order.id)}>
                     <ScanBarcode className="w-4 h-4" /> {t('출하 처리')}
                   </Button>
                 </div>
@@ -95,7 +90,7 @@ export default function LogisticsPipelineBoard() {
                     <div className="text-sm text-muted-foreground mt-1">{t('공급사')}: {po.supplier_name}</div>
                     <div className="text-xs text-muted-foreground mt-1">{t('도착 수량')}: {po.order_quantity} EA</div>
                   </div>
-                  <Button size="sm" variant="default" className="gap-2" onClick={() => setSelectedReceipt(po)}>
+                  <Button size="sm" variant="default" className="gap-2" onClick={() => processReceiptAndInspection(po)}>
                     {t('검수 및 입고')}
                   </Button>
                 </div>
@@ -104,22 +99,6 @@ export default function LogisticsPipelineBoard() {
           </div>
         </div>
       </div>
-
-      {selectedShipment && (
-        <ShipmentProcessingModal 
-          isOpen={!!selectedShipment} 
-          onClose={() => setSelectedShipment(null)} 
-          order={selectedShipment} 
-        />
-      )}
-      
-      {selectedReceipt && (
-        <ReceiptInspectionModal 
-          isOpen={!!selectedReceipt} 
-          onClose={() => setSelectedReceipt(null)} 
-          po={selectedReceipt} 
-        />
-      )}
     </div>
   );
 }
