@@ -26,6 +26,13 @@ import { QmsInspectionModal } from "./modals/QmsInspectionModal";
 import { QmsNcrModal } from "./modals/QmsNcrModal";
 import { QmsHoldModal } from "./modals/QmsHoldModal";
 import { QmsInstrumentsTab } from "./instruments/QmsInstrumentsTab";
+import { QmsQueueTab } from "./tabs/QmsQueueTab";
+import { QmsSpecsTab } from "./tabs/QmsSpecsTab";
+import { QmsInspectionEntryModal } from "./modals/QmsInspectionEntryModal";
+import { QmsSpecEditorModal } from "./modals/QmsSpecEditorModal";
+import { QmsConcessionModal } from "./modals/QmsConcessionModal";
+import type { QmsSpec } from "@/lib/qms/qmsSpecTypes";
+import { apiFetch } from "@/lib/apiClient";
 import {
   parseQmsList,
   buildDispositionRequest,
@@ -43,8 +50,13 @@ export default function QmsDashboardView() {
   const { appUser } = useAuth();
   const { startTour, openManual } = useGuideTour();
   const [activeTab, setActiveTab] = useState<
-    "inspections" | "ncrs" | "holds" | "instruments" | "finishedGoods"
+    "queue" | "inspections" | "ncrs" | "holds" | "instruments" | "finishedGoods" | "specs"
   >("inspections");
+  const [selectedQueueInsp, setSelectedQueueInsp] = useState<Record<string, unknown> | null>(null);
+  const [showEntryModal, setShowEntryModal] = useState(false);
+  const [showSpecModal, setShowSpecModal] = useState(false);
+  const [editingSpec, setEditingSpec] = useState<QmsSpec | null>(null);
+  const [concessionInsp, setConcessionInsp] = useState<Record<string, unknown> | null>(null);
 
   const u = appUser as Record<string, unknown> | null | undefined;
   const hasProductionModule = Boolean(
@@ -268,6 +280,24 @@ export default function QmsDashboardView() {
     }
   };
 
+  const handleSaveSpec = async (payload: Partial<QmsSpec>) => {
+    const res = await apiFetch("/api/qms/specs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || t("기준서 저장 실패"));
+      (err as { code?: string; active_spec_id?: string }).code = data.code;
+      (err as { code?: string; active_spec_id?: string }).active_spec_id = data.active_spec_id;
+      throw err;
+    }
+    toast.success(t("기준서가 저장되었습니다."));
+    setShowSpecModal(false);
+    setEditingSpec(null);
+  };
+
   const handleStartQmsTour = () => {
     startTour([
       {
@@ -311,6 +341,16 @@ export default function QmsDashboardView() {
       {/* 3. 탭 네비게이션 & 액션 버튼 */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 qms-tabs-area">
         <div className="flex items-center gap-2 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg">
+          <button
+            onClick={() => setActiveTab("queue")}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === "queue"
+                ? "bg-white dark:bg-neutral-700 text-indigo-600 dark:text-indigo-300 shadow"
+                : "text-neutral-600 dark:text-neutral-400"
+            }`}
+          >
+            {t("검사 대기")}
+          </button>
           <button
             onClick={() => setActiveTab("inspections")}
             className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
@@ -357,12 +397,22 @@ export default function QmsDashboardView() {
               className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
                 activeTab === "finishedGoods"
                   ? "bg-white dark:bg-neutral-700 text-indigo-600 dark:text-indigo-300 shadow"
-                  : "text-neutral-600 dark:text-neutral-400"
+                : "text-neutral-600 dark:text-neutral-400"
               }`}
             >
               {t("완제품 판정")}
             </button>
           )}
+          <button
+            onClick={() => setActiveTab("specs")}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === "specs"
+                ? "bg-white dark:bg-neutral-700 text-indigo-600 dark:text-indigo-300 shadow"
+                : "text-neutral-600 dark:text-neutral-400"
+            }`}
+          >
+            {t("검사 기준서")}
+          </button>
         </div>
 
         <div className="flex items-center flex-wrap gap-2">
@@ -391,6 +441,16 @@ export default function QmsDashboardView() {
             <QrCode className="w-4 h-4" />
             {t("현장 바코드 스캔")}
           </button>
+
+          {activeTab === "queue" && (
+            <button
+              onClick={() => setShowInspModal(true)}
+              className="flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+            >
+              <Plus className="w-4 h-4" />
+              {t("+ 대기 등록")}
+            </button>
+          )}
 
           {activeTab === "inspections" && (
             <button
@@ -421,15 +481,54 @@ export default function QmsDashboardView() {
               {t("+ LOT 보류 격리")}
             </button>
           )}
+
+          {activeTab === "specs" && (
+            <button
+              onClick={() => {
+                setEditingSpec(null);
+                setShowSpecModal(true);
+              }}
+              className="flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+            >
+              <Plus className="w-4 h-4" />
+              {t("+ 기준서 등록")}
+            </button>
+          )}
         </div>
       </div>
 
       {/* 4. 탭별 뷰 컴포넌트 */}
-      {activeTab === "inspections" && <QmsInspectionsTab inspections={inspections} />}
+      {activeTab === "queue" && (
+        <QmsQueueTab
+          onSelectInspection={(insp) => {
+            setSelectedQueueInsp(insp);
+            setShowEntryModal(true);
+          }}
+          onOpenCreatePendingModal={() => setShowInspModal(true)}
+        />
+      )}
+      {activeTab === "inspections" && (
+        <QmsInspectionsTab
+          inspections={inspections}
+          onRequestConcession={(insp) => setConcessionInsp(insp)}
+        />
+      )}
       {activeTab === "ncrs" && <QmsNcrsTab ncrs={ncrs} onDisposition={handleDisposition} />}
       {activeTab === "holds" && <QmsHoldsTab holds={holds} onReleaseHold={handleReleaseHold} loadError={holdsError} />}
       {activeTab === "instruments" && <QmsInstrumentsTab />}
       {activeTab === "finishedGoods" && hasProductionModule && <QmsFinishedGoodsTab />}
+      {activeTab === "specs" && (
+        <QmsSpecsTab
+          onOpenCreateSpec={(baseSpec) => {
+            setEditingSpec(baseSpec || null);
+            setShowSpecModal(true);
+          }}
+          onViewSpec={(spec) => {
+            setEditingSpec(spec);
+            setShowSpecModal(true);
+          }}
+        />
+      )}
 
       {/* 5. 모달 컴포넌트 */}
       <QmsInspectionModal
@@ -454,6 +553,44 @@ export default function QmsDashboardView() {
         holdForm={holdForm}
         setHoldForm={setHoldForm}
         onSubmit={handleHoldLot}
+      />
+
+      <QmsInspectionEntryModal
+        isOpen={showEntryModal}
+        onClose={() => {
+          setShowEntryModal(false);
+          setSelectedQueueInsp(null);
+        }}
+        inspection={selectedQueueInsp}
+        onCompleted={() => {
+          setShowEntryModal(false);
+          setSelectedQueueInsp(null);
+          fetchQmsData();
+        }}
+        onRequestConcession={() => {
+          setConcessionInsp(selectedQueueInsp);
+          setShowEntryModal(false);
+        }}
+      />
+
+      <QmsSpecEditorModal
+        isOpen={showSpecModal}
+        onClose={() => {
+          setShowSpecModal(false);
+          setEditingSpec(null);
+        }}
+        baseSpec={editingSpec}
+        onSave={handleSaveSpec}
+      />
+
+      <QmsConcessionModal
+        isOpen={Boolean(concessionInsp)}
+        onClose={() => setConcessionInsp(null)}
+        inspection={concessionInsp}
+        onSuccess={() => {
+          setConcessionInsp(null);
+          fetchQmsData();
+        }}
       />
 
       {/* 바코드 스캐너 모달 */}

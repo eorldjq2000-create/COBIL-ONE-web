@@ -8,162 +8,168 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
 
-// POST /api/qms/coa - 시험성적서(CoA) 발행
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if ('error' in authResult) {
-      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
-    }
+    if ('error' in authResult) return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    const { company_code, uid, user_name } = authResult.userData;
+    if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
 
-    const { company_code, role, uid, user_name } = authResult.userData;
-    if (!company_code) {
-      return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
-    }
-
-    const entitlement = await checkModuleEntitlement(company_code, 'qms', role);
-    if (!entitlement.allowed) {
-      return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
-    }
-    { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
+    const entitlement = await checkModuleEntitlement(company_code, 'qms');
+    if (!entitlement.allowed) return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
+    const d = await qmsDenied(authResult.uid, authResult.userData, 'write');
+    if (d) return d;
 
     const body = await req.json();
     const { inspection_id, customer_name = '고객사', test_items, remarks } = body;
-
-    if (!inspection_id) {
-      return NextResponse.json({ error: 'inspection_id는 필수 항목입니다.' }, { status: 400 });
-    }
-
-    // test_items 배열 검증 (배열 형태 필수)
-    if (!Array.isArray(test_items)) {
-      return NextResponse.json(
-        { error: '시험 항목(test_items)이 없어 CoA를 발행할 수 없습니다. 실측 데이터를 입력하세요.' },
-        { status: 400 }
-      );
-    }
+    if (!inspection_id) return NextResponse.json({ error: 'inspection_id는 필수 항목입니다.' }, { status: 400 });
 
     const adminDb = getAdminDb();
     const companyRef = adminDb.collection('Companies').doc(company_code);
+    const coasColl = companyRef.collection('qms_coas');
+
     const inspRef = companyRef.collection('qms_inspection_results').doc(inspection_id);
     const inspSnap = await inspRef.get();
-
-    if (!inspSnap.exists) {
-      return NextResponse.json({ error: '검사 결과를 찾을 수 없습니다.' }, { status: 404 });
-    }
+    if (!inspSnap.exists) return NextResponse.json({ error: '검사 결과를 찾을 수 없습니다.' }, { status: 404 });
 
     const inspData = inspSnap.data()!;
-    let finalJudgment = inspData.judgment;
+    const finalJudgment = inspData.effective_judgment ?? inspData.judgment;
 
-    // WORM 정정 하위컬렉션(corrections) 이력 확인: 가장 최근 정정 판정으로 최종 판정 판단
-    const correctionsRef = inspRef.collection('corrections');
-    const correctionsSnap = await correctionsRef.orderBy('created_at', 'desc').get();
+    if (finalJudgment !== 'PASS' && finalJudgment !== 'CONDITIONAL_PASS') {
+      return NextResponse.json({
+        error: `합격(PASS) 또는 특채(CONDITIONAL_PASS) 판정된 검사만 CoA를 발행할 수 있습니다. (현재 판정: ${finalJudgment || '미정'})`,
+      }, { status: 400 });
+    }
 
-    if (correctionsSnap && !correctionsSnap.empty) {
-      const docs = [...correctionsSnap.docs].sort((a: any, b: any) => {
-        const dateA = a.data()?.created_at || '';
-        const dateB = b.data()?.created_at || '';
-        return dateB.localeCompare(dateA);
-      });
+    let finalTestItems: Array<Record<string, unknown>> = [];
+    let testItemsSource = 'CLIENT';
 
-      for (const cDoc of docs) {
-        const cData = cDoc.data() || {};
-        const correctedJudgment = cData.corrected_fields?.judgment ?? cData.judgment;
-        if (correctedJudgment !== undefined && correctedJudgment !== null) {
-          finalJudgment = correctedJudgment;
-          break;
+    if (Array.isArray(inspData.item_summary) && inspData.item_summary.length > 0) {
+      testItemsSource = 'MEASURED';
+      finalTestItems = inspData.item_summary.map((it: Record<string, unknown>) => {
+        let specStr = '합/부';
+        if (it.lower !== null && it.lower !== undefined && it.upper !== null && it.upper !== undefined) {
+          specStr = `${it.lower} ~ ${it.upper}`;
+        } else if (it.lower !== null && it.lower !== undefined) {
+          specStr = `≥ ${it.lower}`;
+        } else if (it.upper !== null && it.upper !== undefined) {
+          specStr = `≤ ${it.upper}`;
         }
+
+        let resultStr = it.ng === 0 ? '전수 OK' : `${it.ng}건 NG`;
+        if (it.min !== null && it.min !== undefined && it.max !== null && it.max !== undefined) {
+          resultStr = `${it.min} ~ ${it.max}`;
+        }
+
+        return {
+          name: it.name,
+          unit: it.unit || '',
+          spec: specStr,
+          result: resultStr,
+          judgment: it.judgment || (Number(it.ng || 0) === 0 ? 'PASS' : 'FAIL'),
+        };
+      });
+    } else {
+      if (!Array.isArray(test_items)) {
+        return NextResponse.json({ error: '시험 항목(test_items)이 없어 CoA를 발행할 수 없습니다. 실측 데이터를 입력하세요.' }, { status: 400 });
       }
+      finalTestItems = test_items;
     }
 
-    if (finalJudgment !== 'PASS') {
-      return NextResponse.json(
-        { error: `합격(PASS) 판정된 검사만 CoA를 발행할 수 있습니다. (현재 판정: ${finalJudgment || '미정'})` },
-        { status: 400 }
-      );
-    }
+    const coaDocId = `COA_${inspection_id}_${finalJudgment}`;
+    const coaDocRef = coasColl.doc(coaDocId);
 
-    const coaNumber = await generateDocNumber({
-      company_code: company_code,
-      prefix: 'COA',
+    const txResult = await adminDb.runTransaction(async (tx) => {
+      const existingCoaSnap = await tx.get(coaDocRef);
+      if (existingCoaSnap.exists) {
+        const id = existingCoaSnap.id || coaDocRef.id;
+        return {
+          idempotent: true,
+          status: 200,
+          coaId: id,
+          coa: { id, ...existingCoaSnap.data() },
+        };
+      }
+
+      const coaNumber = await generateDocNumber({
+        company_code,
+        prefix: 'COA',
+        transaction: tx,
+      });
+      const nowIso = new Date().toISOString();
+
+      const coaRecord = {
+        coa_number: coaNumber,
+        inspection_id,
+        inspection_number: inspData.inspection_number || '',
+        item_code: inspData.item?.item_code || inspData.item?.sku_code || inspData.item_code || '',
+        item_name: inspData.item?.item_name || inspData.item_name || '',
+        lot_number: inspData.lot?.lot_number || inspData.lot_number || '',
+        customer_name,
+        test_items: finalTestItems,
+        test_items_source: testItemsSource,
+        final_judgment: finalJudgment,
+        concession_reason: finalJudgment === 'CONDITIONAL_PASS' ? (inspData.concession?.reason || '') : null,
+        remarks: remarks || '',
+        issued_by: uid,
+        issued_by_name: user_name || '검사원',
+        issued_at: nowIso,
+        created_at: nowIso,
+      };
+
+      tx.create(coaDocRef, coaRecord);
+      return {
+        idempotent: false,
+        status: 201,
+        coaId: coaDocRef.id,
+        coa: { id: coaDocRef.id, ...coaRecord },
+      };
     });
 
-    const coaDocRef = companyRef.collection('qms_coas').doc();
-    const coaRecord = {
-      coa_number: coaNumber,
-      inspection_id,
-      inspection_number: inspData.inspection_number || '',
-      item_code: inspData.item?.item_code || inspData.item_code || '',
-      item_name: inspData.item?.item_name || inspData.item_name || '',
-      lot_number: inspData.lot?.lot_number || inspData.lot_number || '',
-      customer_name,
-      test_items,
-      final_judgment: 'PASS',
-      remarks: remarks || '',
-      issued_by: uid,
-      issued_by_name: user_name || '검사원',
-      issued_at: new Date().toISOString(),
-      created_at: new Date().toISOString(),
-    };
-
-    await coaDocRef.set(coaRecord);
-
-    return NextResponse.json(
-      { success: true, coaId: coaDocRef.id, coa: { id: coaDocRef.id, ...coaRecord } },
-      { status: 201 }
-    );
-  } catch (error: any) {
-    return apiError(error);
+    const { status = 201, ...rest } = txResult;
+    return NextResponse.json({ success: true, ...rest }, { status });
+  } catch (error: unknown) {
+    const err = error as { status?: number; code?: string; message?: string };
+    const status = err.status && Number.isInteger(err.status) && err.status >= 400 && err.status <= 599 ? err.status : 500;
+    return NextResponse.json({ error: err.message || 'Server error', code: err.code }, { status });
   }
 }
 
-// GET /api/qms/coa - 시험성적서(CoA) 단건/검사별/목록 조회
 export async function GET(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if ('error' in authResult) {
-      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
-    }
+    if ('error' in authResult) return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    const { company_code } = authResult.userData;
+    if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
 
-    const { company_code, role } = authResult.userData;
-    if (!company_code) {
-      return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
-    }
-
-    const entitlement = await checkModuleEntitlement(company_code, 'qms', role);
-    if (!entitlement.allowed) {
-      return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
-    }
-    { const d = await qmsDenied(authResult.uid, authResult.userData, 'view'); if (d) return d; }
+    const entitlement = await checkModuleEntitlement(company_code, 'qms');
+    if (!entitlement.allowed) return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
+    const d = await qmsDenied(authResult.uid, authResult.userData, 'view');
+    if (d) return d;
 
     const url = new URL(req.url);
     const id = url.searchParams.get('id');
     const inspectionId = url.searchParams.get('inspection_id');
-
     const adminDb = getAdminDb();
     const coasRef = adminDb.collection('Companies').doc(company_code).collection('qms_coas');
 
     if (id) {
       const snap = await coasRef.doc(id).get();
-      if (!snap.exists) {
-        return NextResponse.json({ error: '성적서를 찾을 수 없습니다.' }, { status: 404 });
-      }
+      if (!snap.exists) return NextResponse.json({ error: '성적서를 찾을 수 없습니다.' }, { status: 404 });
       return NextResponse.json({ success: true, coa: { id: snap.id, ...snap.data() } });
     }
 
     if (inspectionId) {
       const snap = await coasRef.where('inspection_id', '==', inspectionId).limit(1).get();
-      if (snap.empty) {
-        return NextResponse.json({ error: '해당 검사의 성적서를 찾을 수 없습니다.' }, { status: 404 });
-      }
+      if (snap.empty) return NextResponse.json({ error: '해당 검사의 성적서를 찾을 수 없습니다.' }, { status: 404 });
       const doc = snap.docs[0];
       return NextResponse.json({ success: true, coa: { id: doc.id, ...doc.data() } });
     }
 
     const snap = await coasRef.orderBy('issued_at', 'desc').limit(50).get();
-    const coas = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const coas = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
     return NextResponse.json({ success: true, coas });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return apiError(error);
   }
 }
-

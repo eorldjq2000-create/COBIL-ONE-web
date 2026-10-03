@@ -10,6 +10,7 @@ import { QcCoaModal } from "@/app/[lang]/production/qc/components/QcCoaModal";
 
 interface QmsInspectionsTabProps {
   inspections: any[];
+  onRequestConcession?: (insp: any) => void;
 }
 
 const COA_BTN_CLASS = [
@@ -17,7 +18,7 @@ const COA_BTN_CLASS = [
   'text-[11px] font-bold transition inline-flex items-center gap-1',
 ].join(' ');
 
-export function QmsInspectionsTab({ inspections }: QmsInspectionsTabProps) {
+export function QmsInspectionsTab({ inspections, onRequestConcession }: QmsInspectionsTabProps) {
   const { t } = useLanguage();
   const { coa, isOpen, open, close, getByInspection, issue } = useQmsCoa();
 
@@ -121,6 +122,11 @@ export function QmsInspectionsTab({ inspections }: QmsInspectionsTabProps) {
                     >
                       {i.judgment}
                     </span>
+                    {i.effective_judgment === "CONDITIONAL_PASS" && (
+                      <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                        {t("특채")}
+                      </span>
+                    )}
                   </td>
                   <td className="p-3 text-neutral-400">
                     {new Date(i.created_at || Date.now()).toLocaleDateString()}
@@ -134,6 +140,15 @@ export function QmsInspectionsTab({ inspections }: QmsInspectionsTabProps) {
                       >
                         <FileText className="w-3 h-3" />
                         {t("성적서")}
+                      </button>
+                    )}
+                    {i.judgment === "FAIL" && i.effective_judgment !== "CONDITIONAL_PASS" && onRequestConcession && (
+                      <button
+                        type="button"
+                        onClick={() => onRequestConcession(i)}
+                        className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-[11px] font-bold transition inline-flex items-center gap-1"
+                      >
+                        {t("특채")}
                       </button>
                     )}
                   </td>

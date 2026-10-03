@@ -6,6 +6,15 @@ const mockDbStore: Record<string, any> = {};
 
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: vi.fn(() => ({
+    runTransaction: vi.fn(async (cb: any) => {
+      const tx = {
+        get: vi.fn(async (ref: any) => ref.get()),
+        set: vi.fn(async (ref: any, data: any, opts?: any) => ref.set(data, opts)),
+        update: vi.fn(async (ref: any, data: any) => (ref.update ? ref.update(data) : ref.set(data, { merge: true }))),
+        create: vi.fn(async (ref: any, data: any) => ref.set(data)),
+      };
+      return cb(tx);
+    }),
     collection: vi.fn(() => ({
       doc: vi.fn((docId?: string) => {
         const id = docId || 'mock-doc-id';

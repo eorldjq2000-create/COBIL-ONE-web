@@ -59,10 +59,13 @@ export async function evaluateSupplierQuality(params: {
 
   for (const doc of inspSnap.docs) {
     const data = doc.data();
+    if (data.status === 'PENDING_INSPECTION' || data.status === 'CANCELLED') {
+      continue;
+    }
     // 공급사 필터링 (품목 또는 lot 매핑)
     if (data.lot?.supplier_id === supplierId || data.item?.supplier_id === supplierId || !supplierId) {
       totalInspections++;
-      if (data.judgment === 'PASS') {
+      if (data.judgment === 'PASS' || data.effective_judgment === 'CONDITIONAL_PASS') {
         passedInspections++;
       } else {
         failedInspections++;

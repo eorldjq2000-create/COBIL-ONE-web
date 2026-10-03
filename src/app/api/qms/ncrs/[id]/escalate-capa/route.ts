@@ -7,21 +7,17 @@ import { generateDocNumber } from '@/lib/counters/docCounters';
 import { apiError } from '@/lib/apiErrorResponse';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
 
-// POST /api/qms/ncrs/[id]/escalate-capa - NCR을 8D 시정조치(CAPA)로 상향 발의
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const authResult = await verifyUser(req);
-    if ('error' in authResult) {
-      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
-    }
+    if ('error' in authResult) return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     const { company_code, uid, user_name } = authResult.userData;
-    if (!company_code) {
-      return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
-    }
-    { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
+    if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+    const d = await qmsDenied(authResult.uid, authResult.userData, 'write');
+    if (d) return d;
 
     const { id: ncrId } = await params;
     const body = await req.json().catch(() => ({}));
@@ -35,71 +31,77 @@ export async function POST(
     const adminDb = getAdminDb();
     const companyRef = adminDb.collection('Companies').doc(company_code);
     const ncrRef = companyRef.collection('qms_ncrs').doc(ncrId);
-    const ncrSnap = await ncrRef.get();
 
-    if (!ncrSnap.exists) {
-      return NextResponse.json({ error: '해당 NCR 문서를 찾을 수 없습니다.' }, { status: 404 });
-    }
+    const txResult = await adminDb.runTransaction(async (tx) => {
+      const ncrSnap = await tx.get(ncrRef);
+      if (!ncrSnap.exists) {
+        throw Object.assign(new Error('해당 NCR 문서를 찾을 수 없습니다.'), { status: 404 });
+      }
 
-    const ncrData = ncrSnap.data()!;
-    const itemCode = ncrData.item?.matCode || ncrData.item?.canonicalCode || ncrData.item?.item_code || '';
-    const itemName = ncrData.item?.itemName || ncrData.item?.item_name || '부적합 품목';
-    const lotNumber = ncrData.lot?.lotNumber || ncrData.lot?.lot_number || '';
-    const defectDesc = ncrData.notes || ncrData.defect_description || ncrData.title || '';
+      const ncrData = ncrSnap.data()!;
+      if (ncrData.stage === 'CAPA_ESCALATED' && ncrData.capa_id) {
+        return {
+          idempotent: true,
+          id: ncrData.capa_id,
+          capaNumber: ncrData.capa_number || '',
+        };
+      }
 
-    // 1. CAPA 문서 번호 원자적 채번
-    const capaDocNo = await generateDocNumber({
-      company_code: company_code,
-      prefix: 'CAPA',
-    });
+      const itemCode = ncrData.item?.matCode || ncrData.item?.canonicalCode || ncrData.item?.item_code || '';
+      const itemName = ncrData.item?.itemName || ncrData.item?.item_name || '부적합 품목';
+      const lotNumber = ncrData.lot?.lotNumber || ncrData.lot?.lot_number || '';
+      const defectDesc = ncrData.notes || ncrData.defect_description || ncrData.title || '';
 
-    // 2. qms_capas 신규 문서 생성
-    const capaRef = companyRef.collection('qms_capas').doc();
-    const capaRecord = {
-      capa_number: capaDocNo,
-      title: title || `[${ncrData.ncr_number || ncrId}] ${itemName} 부적합 시정조치 요구서`,
-      source: 'NCR_ESCALATION',
-      ncr_id: ncrId,
-      ncr_number: ncrData.ncr_number || '',
-      item_code: itemCode,
-      item_name: itemName,
-      lot_number: lotNumber,
-      affected_qty: Number(ncrData.affected_qty || 0),
-      status: 'D1_TEAM_ASSIGNED', // D1_TEAM_ASSIGNED -> D2_D3_CONTAINMENT -> D4_ROOT_CAUSE -> D5_D6_ACTION -> D7_PREVENTION -> CLOSED
-      d1_team: Array.isArray(d1_team) ? d1_team : [d1_team],
-      d2_problem: `[${itemName} / LOT: ${lotNumber}] ${defectDesc}`,
-      d3_containment,
-      d4_root_cause_5why: '',
-      d5_corrective_action: '',
-      d6_implementation_plan: '',
-      d7_prevent_recurrence: '',
-      target_date: target_date || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-      issuer_id: uid,
-      issuer_name: user_name || '품질관리자',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
+      const capaDocNo = await generateDocNumber({
+        company_code,
+        prefix: 'CAPA',
+        transaction: tx,
+      });
 
-    await capaRef.set(capaRecord);
+      const capaRef = companyRef.collection('qms_capas').doc();
+      const nowIso = new Date().toISOString();
+      const capaRecord = {
+        capa_number: capaDocNo,
+        title: title || `[${ncrData.ncr_number || ncrId}] ${itemName} 부적합 시정조치 요구서`,
+        source: 'NCR_ESCALATION',
+        ncr_id: ncrId,
+        ncr_number: ncrData.ncr_number || '',
+        item_code: itemCode,
+        item_name: itemName,
+        lot_number: lotNumber,
+        affected_qty: Number(ncrData.affected_qty || 0),
+        status: 'D1_TEAM_ASSIGNED',
+        d1_team: Array.isArray(d1_team) ? d1_team : [d1_team],
+        d2_problem: `[${itemName} / LOT: ${lotNumber}] ${defectDesc}`,
+        d3_containment,
+        d4_root_cause_5why: '',
+        d5_corrective_action: '',
+        d6_implementation_plan: '',
+        d7_prevent_recurrence: '',
+        target_date: target_date || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+        issuer_id: uid,
+        issuer_name: user_name || '품질관리자',
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
 
-    // 3. 원본 NCR 문서 상태를 'CAPA_ESCALATED'로 전이 및 CAPA ID 연계
-    await ncrRef.set(
-      {
+      tx.set(capaRef, capaRecord);
+      tx.update(ncrRef, {
         stage: 'CAPA_ESCALATED',
         capa_id: capaRef.id,
         capa_number: capaDocNo,
-        updated_at: new Date().toISOString(),
-      },
-      { merge: true }
-    );
+        updated_at: nowIso,
+      });
 
-    return NextResponse.json({
-      success: true,
-      id: capaRef.id,
-      capaNumber: capaDocNo,
-      capa: { id: capaRef.id, ...capaRecord },
-    }, { status: 201 });
-  } catch (error: any) {
+      return {
+        id: capaRef.id,
+        capaNumber: capaDocNo,
+        capa: { id: capaRef.id, ...capaRecord },
+      };
+    });
+
+    return NextResponse.json({ success: true, ...txResult }, { status: txResult.idempotent ? 200 : 201 });
+  } catch (error: unknown) {
     return apiError(error);
   }
 }

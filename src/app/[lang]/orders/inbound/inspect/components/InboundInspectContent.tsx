@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
@@ -22,6 +22,8 @@ export default function InboundInspectContent() {
   const [selectedWarehouseId, setSelectedWarehouseId] = useState("");
   const [inspectItems, setInspectItems] = useState<InspectItem[]>([]);
   const [barcodeInput, setBarcodeInput] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const inboundKeyRef = useRef<string>("");
 
   useEffect(() => {
     const cc = appUser?.company_code;
@@ -41,6 +43,11 @@ export default function InboundInspectContent() {
 
   const handleOrderChange = async (orderId: string) => {
     setSelectedOrderId(orderId);
+    if (orderId) {
+      inboundKeyRef.current = typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `inb_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+    }
     const cc = appUser?.company_code;
     if (!orderId || !cc) return setInspectItems([]);
     const match = orders.find((o) => o.id === orderId);
@@ -95,21 +102,34 @@ export default function InboundInspectContent() {
       return toast.error("전송할 검수 품목이 없습니다. 입고 수량을 입력해 주세요.");
     }
 
+    if (!inboundKeyRef.current) {
+      inboundKeyRef.current = typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `inb_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+    }
+    const inboundKey = inboundKeyRef.current;
     const payload = {
+      inbound_key: inboundKey,
       order_id: selectedOrderId,
       warehouse_id: selectedWarehouseId,
       items: validItems,
     };
+    setIsSubmitting(true);
     try {
       const res = await apiFetch("/api/scm", { method: "POST", body: JSON.stringify({ action: "INBOUND_CHECK", payload }) });
       if (res.ok) {
-        toast.success("입고 검수가 성공적으로 등록 완료되었습니다.");
+        const data = await res.json().catch(() => ({}));
+        toast.success(t("입고 검수가 성공적으로 등록 완료되었습니다."));
+        if (data.qms_pending && Number(data.qms_pending) > 0) {
+          toast.info(`${t("품질 검사 대기")} ${data.qms_pending}${t("건이 생겼습니다.")}`);
+        }
         router.push("/orders/inbound");
       } else {
         const data = await res.json().catch(() => ({}));
         toast.error(data.error || "입고 처리에 실패했습니다.");
       }
     } catch { toast.error("서버 통신 중 오류가 발생했습니다."); }
+    finally { setIsSubmitting(false); }
   };
 
   return (
@@ -140,7 +160,13 @@ export default function InboundInspectContent() {
         <InspectItemList items={inspectItems} onQtyChange={handleQtyChange} />
         {inspectItems.length > 0 && (
           <div className="flex justify-end border-t border-slate-100 dark:border-slate-800 pt-6">
-            <button onClick={handleSubmitInspect} className="flex items-center space-x-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md shadow-indigo-600/10 transition-colors">
+            <button
+              onClick={handleSubmitInspect}
+              disabled={isSubmitting}
+              className={`flex items-center space-x-2 px-6 py-3 rounded-xl font-bold shadow-md shadow-indigo-600/10 transition-colors ${
+                isSubmitting ? "bg-indigo-400 cursor-not-allowed text-white" : "bg-indigo-600 hover:bg-indigo-700 text-white"
+              }`}
+            >
               <Send className="w-4 h-4" /><span>{t("검수 결과 전송")}</span>
             </button>
           </div>

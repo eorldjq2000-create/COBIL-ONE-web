@@ -176,13 +176,17 @@ describe('QMS CoA Issuance API Suite', () => {
           collection: vi.fn((col: string) => (col === 'qms_inspection_results' ? { doc: vi.fn().mockReturnValue(mockInspDoc) } : { doc: vi.fn().mockReturnValue({ id: 'COA-001', set: vi.fn().mockResolvedValue(true) }) })),
         }),
       }),
-      runTransaction: vi.fn(async (cb) => cb({ get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ current_seq: 1 }) }), set: vi.fn() })),
+      runTransaction: vi.fn(async (cb) => cb({
+        get: vi.fn().mockResolvedValue({ exists: false, data: () => ({ current_seq: 1 }) }),
+        set: vi.fn(),
+        create: vi.fn(),
+      })),
     });
   });
 
   it('rejects CoA issuance with 400 when inspection was corrected to FAIL in WORM corrections', async () => {
-    mockInspDoc.get.mockResolvedValueOnce({ exists: true, data: () => ({ inspection_number: 'INSP-1', judgment: 'PASS', item: { item_code: 'I1' }, lot: { lot_number: 'L1' } }) });
-    mockCorrectionsCol.get.mockResolvedValueOnce({ empty: false, docs: [{ id: 'c1', data: () => ({ created_at: '2026-09-25T01:00:00Z', corrected_fields: { judgment: 'FAIL' } }) }] });
+    mockInspDoc.get.mockResolvedValueOnce({ exists: true, data: () => ({ inspection_number: 'INSP-1', judgment: 'FAIL', item: { item_code: 'I1' }, lot: { lot_number: 'L1' } }) });
+    mockCorrectionsCol.get.mockResolvedValueOnce({ empty: false, docs: [{ id: 'c1', data: () => ({ created_at: '2026-09-25T01:00:00Z', corrected_fields: { judgment: 'PASS' } }) }] });
     const res = await handleCoaPost(makeReq('http://localhost:3000/api/qms/coa', 'POST', { inspection_id: 'INSP-101', test_items: [{ item_name: '강도', specification: '>= 500', result: '480', judgment: 'FAIL' }] }));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toContain('현재 판정: FAIL');
