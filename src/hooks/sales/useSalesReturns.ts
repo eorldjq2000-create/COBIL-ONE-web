@@ -14,6 +14,7 @@ export interface SalesReturnHistoryEntry {
   returnId: string;
   returnNo: string;
   created_at: string;
+  returned_at?: string;
   reason_code: string;
   restock: boolean;
   items: SalesReturnRecordItem[];
@@ -28,6 +29,7 @@ export interface SubmitSalesReturnPayload {
   reason_code: string;
   memo?: string;
   restock: boolean;
+  returned_at?: string;
   items: Array<{ item_id: string; qty: number }>;
 }
 
@@ -36,6 +38,7 @@ export interface SubmitSalesReturnResponse {
   idempotent?: boolean;
   returnId: string;
   returnNo: string;
+  returned_at?: string;
   supply_amount: number;
   vat: number;
   total_amount: number;

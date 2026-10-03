@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { X, CheckCircle2, Loader2 } from 'lucide-react';
+import { X, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSubmitSalesReturn, SubmitSalesReturnResponse } from '@/hooks/sales/useSalesReturns';
 import { hasPermission } from '@/utils/permissions/clientPermissions';
+import { toKstDateString, formatKstDate } from '@/lib/kst';
 import { toast } from 'sonner';
 import ModalPortal from '@/components/common/ModalPortal';
 import { Shipment } from './types';
+import { SalesReturnResult } from './SalesReturnResult';
 
 interface SalesReturnModalProps {
   shipment: Shipment; onClose: () => void; onSuccess?: () => void;
@@ -19,10 +21,12 @@ export function SalesReturnModal({ shipment, onClose, onSuccess }: SalesReturnMo
   const canManageWh = hasPermission(appUser, 'canManageWarehouse');
 
   const [returnItems, setReturnItems] = useState(() => (shipment.items || []).map((it: any) => ({
-    item_id: String(it.item_id), item_name: it.item_name || it.item_id,
-    qty: Number(it.qty || 0), returned_qty: Number(it.returned_qty || 0),
-    unit_price: Number(it.unit_price || 0), return_qty: 0, hasInv: Boolean(it.inventory_item_id),
+    item_id: String(it.item_id), item_name: it.item_name || it.item_id, qty: Number(it.qty || 0),
+    returned_qty: Number(it.returned_qty || 0), unit_price: Number(it.unit_price || 0), return_qty: 0, hasInv: Boolean(it.inventory_item_id),
   })));
+  const todayKst = toKstDateString();
+  const shipDateKst = formatKstDate(shipment.shipped_at || shipment.created_at);
+  const [returnedAt, setReturnedAt] = useState(() => todayKst);
   const [reasonCode, setReasonCode] = useState('DAMAGED');
   const [memo, setMemo] = useState('');
   const [restockOverridden, setRestockOverridden] = useState(false);
@@ -56,7 +60,7 @@ export function SalesReturnModal({ shipment, onClose, onSuccess }: SalesReturnMo
         idempotencyKey,
         payload: {
           shipmentId: shipment.id, reason_code: reasonCode, memo: memo.trim(),
-          restock: isRestockDisabled ? false : restock, items,
+          restock: isRestockDisabled ? false : restock, returned_at: returnedAt, items,
         },
       });
       setResult(res);
@@ -67,14 +71,16 @@ export function SalesReturnModal({ shipment, onClose, onSuccess }: SalesReturnMo
 
   const reasons = [
     { code: 'DAMAGED', label: t('파손') }, { code: 'WRONG_ITEM', label: t('오배송') },
-    { code: 'CHANGE_OF_MIND', label: t('고객 변심') }, { code: 'DEFECT', label: t('품질 불량') },
-    { code: 'OTHER', label: t('기타') },
+    { code: 'CHANGE_OF_MIND', label: t('고객 변심') }, { code: 'DEFECT', label: t('품질 불량') }, { code: 'OTHER', label: t('기타') },
   ];
 
   return (
     <ModalPortal>
       <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-neutral-200 dark:border-slate-800 p-6 max-w-xl w-full shadow-2xl relative text-xs">
+        <div
+          className="bg-white dark:bg-slate-900 rounded-3xl border border-neutral-200
+            dark:border-slate-800 p-6 max-w-xl w-full shadow-2xl relative text-xs"
+        >
           <div className="flex justify-between items-center mb-4 pb-3 border-b border-neutral-100 dark:border-slate-800">
             <div>
               <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -82,32 +88,14 @@ export function SalesReturnModal({ shipment, onClose, onSuccess }: SalesReturnMo
               </h3>
               <p className="text-[11px] text-slate-400 font-mono mt-0.5">{shipment.shipment_no} · {shipment.client_name}</p>
             </div>
-            <button onClick={() => { if (result) onSuccess?.(); onClose(); }} className="p-1.5 text-slate-400 hover:text-black dark:hover:text-white rounded-lg"><X className="w-5 h-5" /></button>
+            <button
+              onClick={() => { if (result) onSuccess?.(); onClose(); }}
+              className="p-1.5 text-slate-400 hover:text-black dark:hover:text-white rounded-lg"
+            ><X className="w-5 h-5" /></button>
           </div>
 
           {result ? (
-            <div className="space-y-4 py-2">
-              <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200 text-emerald-800 dark:text-emerald-300">
-                <div className="flex items-center gap-2 font-bold text-sm mb-1">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>{t('반품이 성공적으로 처리되었습니다')}</span>
-                </div>
-                <p className="font-mono text-xs text-emerald-700 dark:text-emerald-400">{result.returnNo}</p>
-              </div>
-              <div className="space-y-2 border border-slate-100 dark:border-slate-800 rounded-xl p-3.5 text-slate-600 dark:text-slate-300">
-                {[
-                  [t('거래처 미수금 차감'), <strong key="a" className="text-red-500 font-mono">-{formatCurrency(result.total_amount)}</strong>],
-                  [t('재고 복귀'), result.restocked ? t('재고 복귀 완료') : t('재고에 넣지 않음(불량/미지정)')],
-                  [t('회계 반품 전표'), result.journalCreated ? t('생성됨') : t('생성 안 됨')],
-                ].map(([k, v], i) => <div key={i} className="flex justify-between"><span>{k}</span>{v}</div>)}
-              </div>
-              <div className="flex justify-end pt-2">
-                <button onClick={() => { onSuccess?.(); onClose(); }}
-                  className="px-5 py-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold">
-                  {t('확인')}
-                </button>
-              </div>
-            </div>
+            <SalesReturnResult result={result} shipment={shipment} onClose={onClose} onSuccess={onSuccess} />
           ) : (
             <div className="space-y-3.5">
               <div className="overflow-x-auto border border-neutral-100 dark:border-slate-800 rounded-xl">
@@ -145,18 +133,24 @@ export function SalesReturnModal({ shipment, onClose, onSuccess }: SalesReturnMo
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t('환입일(실제 입고일)')}</label>
+                  <input type="date" value={returnedAt} max={todayKst} min={shipDateKst || undefined}
+                    onChange={(e) => setReturnedAt(e.target.value)} className="w-full p-1.5 border rounded-lg bg-transparent font-mono" />
+                </div>
+                <div>
                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t('반품 사유*')}</label>
                   <select value={reasonCode} onChange={(e) => handleReasonChange(e.target.value)}
                     className="w-full p-1.5 border rounded-lg bg-transparent">
                     {reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
                   </select>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t('메모')}</label>
-                  <input type="text" value={memo} onChange={(e) => setMemo(e.target.value)}
-                    placeholder={reasonCode === 'OTHER' ? t('사유 필수 입력') : t('메모')}
-                    className="w-full p-1.5 border rounded-lg bg-transparent" />
-                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">{t('메모')}</label>
+                <input type="text" value={memo} onChange={(e) => setMemo(e.target.value)}
+                  placeholder={reasonCode === 'OTHER' ? t('사유 필수 입력') : t('메모')}
+                  className="w-full p-1.5 border rounded-lg bg-transparent" />
               </div>
 
               <div className="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20">

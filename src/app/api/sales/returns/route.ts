@@ -5,7 +5,8 @@ import { checkWritePermission } from '@/utils/permissions';
 import { isHqBranch, sameBranch } from '@/lib/branch/isHqBranch';
 import { RankWeight, type RankType } from '@/constants/rankWeight';
 import { apiError } from '@/lib/apiErrorResponse';
-import { computeRequestHash, createSalesReturnError } from '@/services/sales/returnAmounts';
+import { createSalesReturnError } from '@/services/sales/returnAmounts';
+import { computeRequestHash, validateReturnDate } from '@/services/sales/returnDate';
 import { processSalesReturn } from '@/services/sales/salesReturn';
 
 const VALID_REASONS = ['DAMAGED', 'WRONG_ITEM', 'CHANGE_OF_MIND', 'DEFECT', 'OTHER'];
@@ -13,11 +14,11 @@ const IDEMPOTENCY_REGEX = /^[A-Za-z0-9_-]{8,64}$/;
 
 function validateReturnBody(body: any) {
   if (!body || typeof body !== 'object') throw createSalesReturnError('요청 본문이 올바르지 않습니다.', 400, 'INVALID_INPUT');
-  const allowed = ['shipmentId', 'reason_code', 'memo', 'restock', 'items'];
+  const allowed = ['shipmentId', 'reason_code', 'memo', 'restock', 'items', 'returned_at'];
   for (const k of Object.keys(body)) {
     if (!allowed.includes(k)) throw createSalesReturnError(`알 수 없는 필드입니다: ${k}`, 400, 'INVALID_INPUT');
   }
-  const { shipmentId, reason_code, memo, restock, items } = body;
+  const { shipmentId, reason_code, memo, restock, items, returned_at } = body;
   if (!shipmentId || typeof shipmentId !== 'string' || shipmentId.trim().length === 0 || shipmentId.length > 128) {
     throw createSalesReturnError('shipmentId는 1~128자 문자열이어야 합니다.', 400, 'INVALID_INPUT');
   }
@@ -26,6 +27,12 @@ function validateReturnBody(body: any) {
   const memoStr = typeof memo === 'string' ? memo.trim() : '';
   if (memoStr.length > 500) throw createSalesReturnError('메모는 500자 이하여야 합니다.', 400, 'INVALID_INPUT');
   if (reason_code === 'OTHER' && memoStr.length === 0) throw createSalesReturnError('사유가 기타인 경우 메모는 필수입니다.', 400, 'INVALID_INPUT');
+
+  let validatedReturnedAt: string | undefined;
+  if (returned_at !== undefined && returned_at !== null) {
+    validatedReturnedAt = validateReturnDate(returned_at);
+  }
+
   if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
     throw createSalesReturnError('items는 1~100개의 배열이어야 합니다.', 400, 'INVALID_INPUT');
   }
@@ -41,6 +48,7 @@ function validateReturnBody(body: any) {
   }
   return {
     shipmentId: shipmentId.trim(), reason_code, memo: memoStr, restock,
+    ...(validatedReturnedAt ? { returned_at: validatedReturnedAt } : {}),
     items: items.map((i: any) => ({ item_id: String(i.item_id).trim(), qty: Number(i.qty) })),
   };
 }
@@ -139,6 +147,7 @@ export async function GET(req: NextRequest) {
       }
       return {
         returnId: d.return_id || d.id, returnNo: d.return_no, created_at: isoDate,
+        returned_at: d.returned_at || (d.created_at ? String(d.created_at).slice(0, 10) : ''),
         reason_code: d.reason_code, restock: d.restock, items: d.items || [],
         supply_amount: d.supply_amount, vat: d.vat, total_amount: d.total_amount, memo: d.memo || '',
       };

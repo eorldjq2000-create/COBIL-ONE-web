@@ -6240,5 +6240,11 @@
   "AQL": "AQL",
   "등록일자": "Registration Date",
   "보관": "Archived",
-  "새 버전": "New Version"
+  "새 버전": "New Version",
+  "결재 후 변경 없음": "Unchanged After Approval",
+  "결재 후 내용 변경 감지": "Content Modification Detected After Approval",
+  "시스템 기록 기준의 변경 여부 확인이며, 법적 원본 증명이나 전자서명이 아닙니다.": "This verifies change status based on system records and does not constitute a legal original document certificate or digital signature.",
+  "환입일(실제 입고일)": "Return Date (Actual Stock Receipt Date)",
+  "수정세금계산서는 별도 발급이 필요합니다 — 작성일: 환입일, 비고: 당초 세금계산서 작성일, 금액: 음(-)의 표시 (부가가치세법 시행령 제70조제1항제1호)": "A revised tax invoice must be issued separately — Date of Issue: Return Date, Remarks: Original Tax Invoice Date, Amount: Negative (-) value (Article 70, Paragraph 1, Item 1 of the Enforcement Decree of the Value-Added Tax Act)",
+  "당초 출하일": "Original Shipment Date"
 }

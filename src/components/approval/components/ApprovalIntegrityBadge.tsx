@@ -41,6 +41,8 @@ export default function ApprovalIntegrityBadge({
     );
   }
 
+  const tooltip = t("시스템 기록 기준의 변경 여부 확인이며, 법적 원본 증명이나 전자서명이 아닙니다.");
+
   if (currentStatus === "verified") {
     return (
       <span
@@ -48,9 +50,10 @@ export default function ApprovalIntegrityBadge({
           text-[10px] font-bold bg-emerald-50 text-emerald-700 border
           border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400
           dark:border-emerald-800 print:hidden"
+        title={tooltip}
       >
         <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-        {t("원본 확인됨")}
+        {t("결재 후 변경 없음")}
       </span>
     );
   }
@@ -62,9 +65,10 @@ export default function ApprovalIntegrityBadge({
           text-[10px] font-bold bg-rose-50 text-rose-700 border
           border-rose-200 dark:bg-rose-950/40 dark:text-rose-400
           dark:border-rose-800 print:hidden"
+        title={tooltip}
       >
         <ShieldAlert className="w-3 h-3 text-rose-600 dark:text-rose-400" />
-        {t("내용이 결재 후 변경됨")}
+        {t("결재 후 내용 변경 감지")}
       </span>
     );
   }
@@ -76,6 +80,7 @@ export default function ApprovalIntegrityBadge({
           text-[10px] font-bold bg-gray-100 text-gray-600 border
           border-gray-200 dark:bg-neutral-800 dark:text-neutral-400
           dark:border-neutral-700 print:hidden"
+        title={tooltip}
       >
         <Shield className="w-3 h-3 text-gray-500 dark:text-neutral-400" />
         {t("원본 확인 정보 없음")}
@@ -90,6 +95,7 @@ export default function ApprovalIntegrityBadge({
         text-[10px] font-bold bg-gray-100 text-gray-500 border
         border-gray-200 dark:bg-neutral-800 dark:text-neutral-400
         dark:border-neutral-700 print:hidden"
+      title={tooltip}
     >
       <Shield className="w-3 h-3 text-gray-400 dark:text-neutral-500" />
       {t("확인 실패")}

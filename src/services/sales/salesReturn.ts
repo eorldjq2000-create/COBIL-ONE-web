@@ -1,18 +1,13 @@
 import { db } from '@/lib/firebaseAdmin';
 import { FieldValue } from 'firebase-admin/firestore';
-import { toKstDateString } from '@/lib/kst';
 import { assertMonthOpen } from '@/lib/finance/monthLock';
 import { generateDocNumber } from '@/lib/counters/docCounters';
-import { logWORMEvent } from '@/lib/audit/wormLogger';
 import { buildReturnLedger, buildSalesReturnJournal } from './clientLedger';
-import { calculateReturnAmounts, checkBranchAccess, computeRequestHash, createSalesReturnError } from './returnAmounts';
+import { calculateReturnAmounts, checkBranchAccess, createSalesReturnError } from './returnAmounts';
+import { computeRequestHash, validateReturnDate, logSalesReturnAudit, type ProcessSalesReturnParams } from './returnDate';
 
 export { computeRequestHash, createSalesReturnError };
-export interface ProcessSalesReturnParams {
-  company_code: string; uid: string; userName: string; userRole: string; userBranch: string;
-  userRank?: string; idempotencyKey: string; requestHash: string;
-  payload: { shipmentId: string; reason_code: string; memo?: string; restock: boolean; items: Array<{ item_id: string; qty: number }>; };
-}
+export type { ProcessSalesReturnParams };
 
 export async function processSalesReturn(params: ProcessSalesReturnParams) {
   const { company_code, uid, userName, userRole, userBranch, userRank = '사원', idempotencyKey, requestHash, payload } = params;
@@ -27,9 +22,10 @@ export async function processSalesReturn(params: ProcessSalesReturnParams) {
       if (ex.request_hash && ex.request_hash !== requestHash) throw createSalesReturnError('IDEMPOTENCY_KEY_REUSED', 409, 'IDEMPOTENCY_KEY_REUSED');
       checkBranchAccess(userBranch, userRank, userRole, ex.branch_id || '');
       return {
-        idempotent: true, returnId: ex.return_id || returnId, returnNo: ex.return_no, supply_amount: ex.supply_amount,
-        vat: ex.vat, total_amount: ex.total_amount, restocked: ex.restock, journalCreated: Boolean(ex.journal_entry_id),
-        salesOrderStatus: ex.sales_order_status || 'PARTIALLY_SHIPPED', remainingQtyByItem: ex.remaining_qty_by_item || {},
+        idempotent: true, returnId: ex.return_id || returnId, returnNo: ex.return_no, returned_at: ex.returned_at || '',
+        supply_amount: ex.supply_amount, vat: ex.vat, total_amount: ex.total_amount, restocked: ex.restock,
+        journalCreated: Boolean(ex.journal_entry_id), salesOrderStatus: ex.sales_order_status || 'PARTIALLY_SHIPPED',
+        remainingQtyByItem: ex.remaining_qty_by_item || {},
       };
     }
     const shipSnap = await tx.get(shipmentRef);
@@ -39,6 +35,7 @@ export async function processSalesReturn(params: ProcessSalesReturnParams) {
       throw createSalesReturnError('반품 가능한 출하 건이 아닙니다.', 409, 'NOT_RETURNABLE');
     }
     if (ship.return_status === 'FULL') throw createSalesReturnError('이미 전량 반품된 출하 건입니다.', 409, 'ALREADY_FULLY_RETURNED');
+    const returnedAt = validateReturnDate(payload.returned_at, ship.shipped_at || ship.created_at);
     const soRef = db.collection('Companies').doc(company_code).collection('SalesOrders').doc(ship.sales_order_id);
     const soSnap = await tx.get(soRef);
     if (!soSnap.exists) throw createSalesReturnError('해당 수주 건을 찾을 수 없습니다.', 409, 'NOT_RETURNABLE');
@@ -66,7 +63,7 @@ export async function processSalesReturn(params: ProcessSalesReturnParams) {
     const st = origJStatus ?? 'POSTED';
     const isVoidOrRejected = ['REJECTED', 'VOID', 'CANCELLED', 'CANCELED'].includes(st);
     const isDraftOrPending = ['DRAFT', 'PENDING'].includes(st);
-    if (hasOrigJ && !isVoidOrRejected && !isDraftOrPending) await assertMonthOpen(db, company_code, toKstDateString(), tx);
+    if (hasOrigJ && !isVoidOrRejected && !isDraftOrPending) await assertMonthOpen(db, company_code, returnedAt, tx);
 
     const invTransactions: Array<{ itemId: string; itemName: string; listId: string; addQty: number }> = [];
     const whDocUpdates = new Map<string, { ref: any; currentQty: number; totalAddQty: number }>();
@@ -127,7 +124,11 @@ export async function processSalesReturn(params: ProcessSalesReturnParams) {
         user_name: userName || '담당자', memo: `판매 반품 (${returnNo})`,
       });
     }
-    if (!itemsSubSnap.empty) for (const oi of newOrderItems) if (oi.ref) tx.update(oi.ref, { shipped_qty: oi.shipped_qty, remaining_qty: oi.remaining_qty, updated_at: FieldValue.serverTimestamp() });
+    if (!itemsSubSnap.empty) {
+      for (const oi of newOrderItems) {
+        if (oi.ref) tx.update(oi.ref, { shipped_qty: oi.shipped_qty, remaining_qty: oi.remaining_qty, updated_at: FieldValue.serverTimestamp() });
+      }
+    }
     const isAllZero = newOrderItems.every((oi: any) => (oi.shipped_qty || 0) === 0);
     const newSoStatus = isAllZero ? 'WAITING_SHIPMENT' : 'PARTIALLY_SHIPPED';
     tx.update(soRef, { items: newOrderItems.map(({ ref, docId, ...rest }: any) => rest), status: newSoStatus, updated_at: new Date() });
@@ -144,8 +145,7 @@ export async function processSalesReturn(params: ProcessSalesReturnParams) {
     const rLedger = buildReturnLedger({
       returnId, shipmentId: payload.shipmentId, salesOrderId: ship.sales_order_id,
       clientId: ship.client_id ?? so.client_id ?? null, clientName: ship.client_name || so.client_name || '기타',
-      supply: amounts.supply_amount, vat: amounts.vat, branchId: ledgerBranchId, uid,
-      occurredAt: new Date().toISOString(),
+      supply: amounts.supply_amount, vat: amounts.vat, branchId: ledgerBranchId, uid, occurredAt: returnedAt,
     });
     if (rLedger) {
       returnLedgerId = rLedger.id;
@@ -158,6 +158,7 @@ export async function processSalesReturn(params: ProcessSalesReturnParams) {
         status: isDraftOrPending ? 'DRAFT' : 'POSTED', uid, clientId: ship.client_id ?? so.client_id ?? null,
       });
       if (retJ) {
+        retJ.date = returnedAt;
         const jRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
         jId = jRef.id;
         tx.set(jRef, retJ);
@@ -172,27 +173,22 @@ export async function processSalesReturn(params: ProcessSalesReturnParams) {
       client_name: ship.client_name || so.client_name || '', branch_id: ledgerBranchId, warehouse_id: ship.warehouse_id || '',
       items: amounts.items, supply_amount: amounts.supply_amount, vat: amounts.vat, total_amount: amounts.total_amount,
       reason_code: payload.reason_code, memo: payload.memo || '', restock: payload.restock, status: 'COMPLETED',
-      request_hash: requestHash, ledger_id: returnLedgerId, journal_entry_id: jId, sales_order_status: newSoStatus,
-      remaining_qty_by_item: remainingQtyByItem, created_by: uid, created_at: FieldValue.serverTimestamp(),
+      returned_at: returnedAt, request_hash: requestHash, ledger_id: returnLedgerId, journal_entry_id: jId,
+      sales_order_status: newSoStatus, remainingQtyByItem, created_by: uid, created_at: FieldValue.serverTimestamp(),
     });
     tx.set(db.collection('Companies').doc(company_code).collection('AuditOutbox').doc(returnId), {
       return_id: returnId, company_code, operator_uid: uid, action_type: 'CREATE', target_module: 'SALES_RETURN',
       payload: { returnNo, shipmentId: payload.shipmentId, totalAmount: amounts.total_amount }, created_at: FieldValue.serverTimestamp(),
     });
     return {
-      returnId, returnNo, supply_amount: amounts.supply_amount, vat: amounts.vat, total_amount: amounts.total_amount,
-      restocked: payload.restock, journalCreated: Boolean(jId), salesOrderStatus: newSoStatus, remainingQtyByItem,
+      returnId, returnNo, returned_at: returnedAt, supply_amount: amounts.supply_amount, vat: amounts.vat,
+      total_amount: amounts.total_amount, restocked: payload.restock, journalCreated: Boolean(jId),
+      salesOrderStatus: newSoStatus, remainingQtyByItem,
     };
   });
 
   if (!txResult.idempotent) {
-    try {
-      await logWORMEvent({
-        actionType: 'CREATE', targetModule: 'SALES_RETURN', targetId: returnId, company_code,
-        operator_uid: uid, changesAfter: { returnNo: txResult.returnNo, shipmentId: payload.shipmentId, total: txResult.total_amount },
-      });
-      await db.collection('Companies').doc(company_code).collection('AuditOutbox').doc(returnId).delete().catch(() => {});
-    } catch (e) { console.error('WORM audit log failed:', e); }
+    await logSalesReturnAudit(company_code, uid, returnId, txResult.returnNo, payload.shipmentId, txResult.total_amount);
   }
   return txResult;
 }
