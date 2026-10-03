@@ -49,7 +49,7 @@ export function useBillingPaymentActions({
         return true
       }
     } else {
-      toast.error(t('추가 인원 판매 전 — 이 모듈 배정을 n명 줄이세요').replace('{n}', String(needed)).replace('n명', `${needed}명`).replace(/\bn\b/, String(needed)))
+      toast.error(t('추가 인원 판매 전 — 이 모듈 배정을 {n}명 줄이세요').replace('{n}', String(needed)))
       return true
     }
     return false

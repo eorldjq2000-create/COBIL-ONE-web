@@ -18,11 +18,11 @@ import { BillingHistoryTab } from './tabs/BillingHistoryTab';
 import { Layers, Zap, FileText } from 'lucide-react';
 
 const TABS = [
-  { id: 'subscription', icon: Layers, label: '1. 구독 플랜 & 모듈 관리',
+  { id: 'subscription', icon: Layers,
     activeClass: 'border-blue-600 text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-900/10' },
-  { id: 'ai-tokens', icon: Zap, label: '2. AI 스마트 토큰 충전',
+  { id: 'ai-tokens', icon: Zap,
     activeClass: 'border-purple-600 text-purple-600 dark:text-purple-400 bg-purple-50/50 dark:bg-purple-900/10' },
-  { id: 'history', icon: FileText, label: '3. 결제 수단 & 영수증 이력',
+  { id: 'history', icon: FileText,
     activeClass: 'border-slate-800 dark:border-white text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800/60' },
 ] as const;
 
@@ -147,7 +147,7 @@ export default function BillingPageContent() {
               }`}
             >
               <Icon className="w-4 h-4" />
-              <span>{t(tab.label)}</span>
+              <span>{{ subscription: t('1. 구독 플랜 & 모듈 관리'), 'ai-tokens': t('2. AI 스마트 토큰 충전'), history: t('3. 결제 수단 & 영수증 이력') }[tab.id]}</span>
             </button>
           );
         })}
