@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { checkWritePermission } from '@/utils/permissions';
 import { SalesOrderPayloadSchema } from '@/validators/scm.schema';
 import { SalesService, type UserRankContext } from '@/services/sales.service';
 
@@ -13,6 +15,18 @@ export async function POST(req: NextRequest) {
     const company_code = auth.userData.company_code;
     if (!company_code) {
       return NextResponse.json({ error: 'Company code not found in token' }, { status: 403 });
+    }
+
+    const callerRole = auth.userData.role as string | undefined;
+    if (callerRole !== 'master' && callerRole !== 'admin') {
+      const adminDb = getAdminDb();
+      const hasPerm = await checkWritePermission(auth.uid, company_code, 'canWriteSales', adminDb);
+      if (!hasPerm) {
+        return NextResponse.json(
+          { error: 'Forbidden: Insufficient permissions (canWriteSales required)' },
+          { status: 403 }
+        );
+      }
     }
 
     const body = await req.json();

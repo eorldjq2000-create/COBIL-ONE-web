@@ -1,5 +1,7 @@
 import { verifyUser } from '@/lib/api-auth';
 import { NextRequest, NextResponse } from 'next/server';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { checkWritePermission } from '@/utils/permissions';
 import { ScmPipelineService } from '@/services/scm-pipeline.service';
 import { z } from 'zod';
 
@@ -12,7 +14,7 @@ const PipelineActionSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if (authResult.status !== 200 || !authResult.userData) {
+    if (authResult.status !== 200 || !authResult.userData || !authResult.uid) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
@@ -21,9 +23,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Company code not found in user profile' }, { status: 403 });
     }
 
-    const role = authResult.userData.role as string;
-    if (role !== 'master' && role !== 'admin' && role !== 'MANAGER') {
-      return NextResponse.json({ error: 'Forbidden: Insufficient privileges for pipeline action' }, { status: 403 });
+    const role = authResult.userData.role as string | undefined;
+    const uid = authResult.uid;
+    const adminDb = getAdminDb();
+    const hasPermission =
+      role === 'master' ||
+      role === 'admin' ||
+      role === 'MANAGER' ||
+      (await checkWritePermission(uid, company_code, 'canApproveOrders', adminDb));
+
+    if (!hasPermission) {
+      return NextResponse.json(
+        { error: 'Forbidden: Insufficient privileges for pipeline action' },
+        { status: 403 }
+      );
     }
 
     const body = await req.json();

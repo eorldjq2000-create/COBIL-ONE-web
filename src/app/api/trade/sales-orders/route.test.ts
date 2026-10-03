@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
   createOrder: vi.fn(),
+  checkWritePermission: vi.fn(),
 }));
 
 vi.mock('@/lib/api-auth', () => ({
@@ -14,6 +15,10 @@ vi.mock('@/services/sales.service', () => ({
 }));
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminApp: vi.fn(),
+  getAdminDb: vi.fn(() => ({})),
+}));
+vi.mock('@/utils/permissions', () => ({
+  checkWritePermission: mocks.checkWritePermission,
 }));
 
 import { POST } from './route';
@@ -22,6 +27,7 @@ describe('POST /api/trade/sales-orders', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.FIREBASE_PROJECT_ID = 'test-project';
+    mocks.checkWritePermission.mockResolvedValue(true);
   });
 
   it('rejects unauthenticated requests without Bearer token', async () => {

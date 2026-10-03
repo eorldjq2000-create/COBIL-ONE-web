@@ -158,7 +158,13 @@ export default function ApprovalDetailModal({
         >
           <ApprovalDocInfoGrid requesterName={selectedDoc.requester_name} approverName={selectedDoc.approver_name} hasMultiLine={selectedDoc.approval_line?.length > 0} amount={selectedDoc.amount} />
           <div className="pt-2">
-            <WorkflowApprovalStampBox docId={selectedDoc.id} docTitle={selectedDoc.title || selectedDoc.doc_type || '결재 문서'} docStatus={selectedDoc.status} steps={stampSteps} />
+            <WorkflowApprovalStampBox
+              docId={selectedDoc.id}
+              docTitle={selectedDoc.title || selectedDoc.doc_type || '결재 문서'}
+              docStatus={selectedDoc.status}
+              steps={stampSteps}
+              wormHash={selectedDoc.content_hash || undefined}
+            />
           </div>
           <div>
             <label className="text-xs text-gray-400 font-bold block mb-1">{t('기안 상세 내용') || '기안 상세 내용'}</label>

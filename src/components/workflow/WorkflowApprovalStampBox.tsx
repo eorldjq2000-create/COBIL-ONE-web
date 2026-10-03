@@ -24,7 +24,7 @@ export default function WorkflowApprovalStampBox({
   docTitle,
   steps,
   docStatus = 'APPROVED',
-  wormHash = 'SHA256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+  wormHash,
 }: WorkflowApprovalStampBoxProps) {
   const isCompleted = docStatus === 'APPROVED' || docStatus === 'COMPLETED';
   const isRejected = docStatus === 'REJECTED';
@@ -156,13 +156,15 @@ export default function WorkflowApprovalStampBox({
       </table>
       </div>
 
-      {/* WORM SHA-256 Integrity Hash Watermark */}
-      <div className="bg-slate-950 rounded-xl p-2.5 border border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 font-mono">
-        <span className="flex items-center gap-1 text-slate-300">
-          <span>🛡️ WORM 감사 체인 해시:</span>
-        </span>
-        <span className="text-indigo-400 truncate max-w-xs">{wormHash}</span>
-      </div>
+      {/* Content Hash Watermark */}
+      {wormHash && wormHash.trim().length > 0 ? (
+        <div className="bg-slate-950 rounded-xl p-2.5 border border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 font-mono">
+          <span className="flex items-center gap-1 text-slate-300">
+            <span>🛡️ 결재 내용 해시:</span>
+          </span>
+          <span className="text-indigo-400 truncate max-w-xs">{wormHash}</span>
+        </div>
+      ) : null}
     </div>
   );
 }
