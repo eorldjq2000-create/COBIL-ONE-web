@@ -204,7 +204,7 @@ export async function processApprovalDocAction(
   let actualApproverStr = appUser.user_name || "결재자";
 
   if (line.length > 0 && !isMyTurn) {
-    if (!isBranchManager && !isHQAdmin) {
+    if (!isBranchManager && !isHQAdmin && target.proxy_for_current_step !== true) {
       const hoursPending = target.pending_since ? (Date.now() - new Date(target.pending_since).getTime()) / 3600000 : 0;
       if (hoursPending < 24) {
         toast.error("결재 권한이 없습니다 (24시간 타임아웃 미달).");
@@ -212,7 +212,7 @@ export async function processApprovalDocAction(
       }
     }
     isProxy = true;
-    actualApproverStr = `${appUser.user_name} ${appUser.rank || ''} (직권/대리 결재)`;
+    actualApproverStr = target.proxy_for_current_step === true ? `${appUser.user_name} ${appUser.rank || ''} (대결)` : `${appUser.user_name} ${appUser.rank || ''} (직권/대리 결재)`;
   }
 
   try {

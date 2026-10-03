@@ -1,5 +1,6 @@
 import { NotificationTriggerService } from '@/services/notification-trigger.service';
 import type { ApprovalNoticePayload } from '@/lib/approval/types';
+import { getActiveProxyUids } from '@/lib/approval/activeDelegations';
 
 /**
  * 결재 단계 및 상태 변경에 따른 알림 생성 및 발송 모듈
@@ -40,13 +41,28 @@ export async function sendApprovalNotices(
     return;
   }
 
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
   for (const notice of notices) {
     try {
       if (!notice.recipients || notice.recipients.length === 0) continue;
 
+      const expandedRecipients: string[] = [...notice.recipients];
+      for (const rUid of notice.recipients) {
+        try {
+          const proxyUids = await getActiveProxyUids(firestore, company_code, rUid);
+          if (Array.isArray(proxyUids) && proxyUids.length > 0) {
+            expandedRecipients.push(...proxyUids);
+          }
+        } catch (e) {
+          console.warn(`[approvalNotify] Failed to get active proxies for ${rUid}:`, e);
+        }
+      }
+      const uniqueRecipients = Array.from(new Set(expandedRecipients));
+
       // REVIEW #12: 수신자 회사 소속 검증
       const verifiedRecipients: string[] = [];
-      for (const rUid of notice.recipients) {
+      for (const rUid of uniqueRecipients) {
         try {
           const userDoc = await firestore?.collection?.('Users')?.doc?.(rUid)?.get?.();
           if (userDoc?.exists && userDoc?.data?.()?.company_code === company_code) {

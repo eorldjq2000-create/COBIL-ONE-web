@@ -17,6 +17,7 @@ import {
   stripSignaturesForSlim,
 } from "@/lib/approval/docSerialization";
 import { canActOnCurrentStep } from "@/lib/approval/lineHelpers";
+import { getActiveDelegatorUids } from "@/lib/approval/activeDelegations";
 
 const DOCS_LIMIT = 1000;
 
@@ -125,25 +126,37 @@ export async function GET(request: NextRequest) {
       canViewHR,
     };
 
+    const delegatorUids = await getActiveDelegatorUids(adminDb, company_code, uid);
+
     const visibleApprovals = Array.from(uniqueApprovals.values())
-      .filter((doc) => canSeeApproval(viewer, doc as ApprovalDocLike))
+      .filter((doc) => canSeeApproval(viewer, doc as ApprovalDocLike, delegatorUids))
       .map((doc) => {
+        const isProxy =
+          delegatorUids.length > 0 &&
+          !canSeeApproval(viewer, doc as ApprovalDocLike, []) &&
+          canSeeApproval(viewer, doc as ApprovalDocLike, delegatorUids);
         const raw = serializeTimestamps(doc) as Record<string, unknown>;
         return {
           _originalCollection: "Approvals",
           ...raw,
+          ...(isProxy ? { proxy_for_current_step: true } : {}),
           id: doc.id,
           created_at: parseCreatedAtMillis(doc.created_at),
         };
       });
 
     const visibleLeaves = Array.from(uniqueLeaves.values())
-      .filter((doc) => canSeeLeave(viewer, doc as ApprovalDocLike))
+      .filter((doc) => canSeeLeave(viewer, doc as ApprovalDocLike, delegatorUids))
       .map((data) => {
+        const isProxy =
+          delegatorUids.length > 0 &&
+          !canSeeLeave(viewer, data as ApprovalDocLike, []) &&
+          canSeeLeave(viewer, data as ApprovalDocLike, delegatorUids);
         const raw = serializeTimestamps(data) as Record<string, unknown>;
         return {
           id: data.id,
           _originalCollection: "LeaveRequests",
+          ...(isProxy ? { proxy_for_current_step: true } : {}),
           doc_type: "휴가신청서",
           title: `${String(data.employee_name ?? "")} 휴가 신청 (${String(data.type ?? "")})`,
           requester_uid: data.uid,

@@ -25,7 +25,47 @@ export interface ApprovalDocLike {
   [key: string]: unknown;
 }
 
-export function canSeeApproval(viewer: Viewer, doc: ApprovalDocLike): boolean {
+export function hasDelegatorInCurrentStep(
+  doc: ApprovalDocLike,
+  delegatorUids: string[] = []
+): boolean {
+  if (!Array.isArray(delegatorUids) || delegatorUids.length === 0) return false;
+  const status = typeof doc.status === "string" ? doc.status : "";
+  if (status !== "PENDING" && status !== "IN_PROGRESS") return false;
+
+  const delegatorSet = new Set(delegatorUids);
+
+  if (Array.isArray(doc.approval_line) && doc.approval_line.length > 0) {
+    const currentIndex =
+      typeof doc.current_step_index === "number" ? doc.current_step_index : 0;
+    const currentStep = doc.approval_line[currentIndex];
+    if (!currentStep) return false;
+
+    const singleUid = currentStep.uid || currentStep.approverUid;
+    if (typeof singleUid === "string" && delegatorSet.has(singleUid)) {
+      return true;
+    }
+
+    return false;
+  }
+
+  if (Array.isArray(doc.pending_uids)) {
+    return doc.pending_uids.some(
+      (u) => typeof u === "string" && delegatorSet.has(u)
+    );
+  }
+  if (typeof doc.approver_uid === "string" && delegatorSet.has(doc.approver_uid)) {
+    return true;
+  }
+
+  return false;
+}
+
+export function canSeeApproval(
+  viewer: Viewer,
+  doc: ApprovalDocLike,
+  delegatorUids: string[] = []
+): boolean {
   if (viewer.role === "master" || viewer.role === "admin") {
     return true;
   }
@@ -77,10 +117,18 @@ export function canSeeApproval(viewer: Viewer, doc: ApprovalDocLike): boolean {
     return docBranch === null || docBranch === myBranch || docBranch === "common";
   }
 
+  if (hasDelegatorInCurrentStep(doc, delegatorUids)) {
+    return true;
+  }
+
   return false;
 }
 
-export function canSeeLeave(viewer: Viewer, doc: ApprovalDocLike): boolean {
+export function canSeeLeave(
+  viewer: Viewer,
+  doc: ApprovalDocLike,
+  delegatorUids: string[] = []
+): boolean {
   if (viewer.role === "master" || viewer.role === "admin") {
     return true;
   }
@@ -124,5 +172,10 @@ export function canSeeLeave(viewer: Viewer, doc: ApprovalDocLike): boolean {
     }
   }
 
+  if (hasDelegatorInCurrentStep(doc, delegatorUids)) {
+    return true;
+  }
+
   return false;
 }
+
