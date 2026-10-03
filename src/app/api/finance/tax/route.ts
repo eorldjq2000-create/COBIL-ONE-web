@@ -8,7 +8,8 @@ import { toKstDateString } from '@/lib/kst';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
 import { ensureAccount135 } from '@/lib/finance/ensureAccount135';
-import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
+import { assertMonthOpen, AccountingMonthLockedError, AccountingMonthFormatError } from '@/lib/finance/monthLock';
+import { buildVatPayable } from '@/lib/finance/supplierLedger';
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,20 +24,46 @@ export async function POST(request: NextRequest) {
 
     // 권한 검증: canWriteFinance (대표/관리자 또는 canWriteFinance)
     const isMasterOrAdmin = userData.role === 'master' || userData.role === 'admin';
-    const canWrite = isMasterOrAdmin || await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb);
+    const canWrite = isMasterOrAdmin || (await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb));
     if (!canWrite) {
       return NextResponse.json({ error: '재무/회계 쓰기 권한이 없습니다. (권한: canWriteFinance)' }, { status: 403 });
     }
 
     const data = await request.json();
     const { cc, type, client, supply_amount, date } = data;
+    const clientId = data.client_id || data.clientId;
 
     // Cross-tenant IDOR 방어: 클라이언트가 보낸 cc가 세션의 company_code와 다르면 즉시 차단
     if (cc && cc !== company_code) {
       return NextResponse.json({ error: 'Forbidden: Company code mismatch' }, { status: 403 });
     }
 
-    if (!client || supply_amount === undefined || supply_amount === null || isNaN(Number(supply_amount))) {
+    if (supply_amount === undefined || supply_amount === null || isNaN(Number(supply_amount))) {
+      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+
+    const isPurchase = type === '매입';
+    const companyDocRef = adminDb.collection('Companies').doc(company_code);
+    let resolvedClientName = client ? String(client).trim() : '';
+    let validatedClientId: string | null = null;
+
+    if (isPurchase) {
+      if (!clientId || typeof clientId !== 'string' || !clientId.trim()) {
+        return NextResponse.json({
+          error: '매입 세금계산서는 거래처 ID(client_id)가 필수입니다.',
+          code: 'CLIENT_ID_REQUIRED',
+        }, { status: 400 });
+      }
+      const clientSnap = await companyDocRef.collection('Clients').doc(clientId.trim()).get();
+      if (!clientSnap.exists) {
+        return NextResponse.json({
+          error: '유효한 거래처를 찾을 수 없습니다.',
+          code: 'CLIENT_NOT_FOUND',
+        }, { status: 400 });
+      }
+      validatedClientId = clientId.trim();
+      if (!resolvedClientName) resolvedClientName = String(clientSnap.data()?.client_name || '').trim();
+    } else if (!resolvedClientName) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
@@ -44,16 +71,13 @@ export async function POST(request: NextRequest) {
     // 공급가·세액을 서버에서 재계산 (세액 = 공급가 * 0.1 원 단위 반올림)
     const tax = Math.round(sup * 0.1);
     const invoiceDate = date || toKstDateString();
-    const clientName = String(client).trim();
 
-    // 회사 코드에 세금계산서 등록 (검증된 company_code 사용)
-    const companyDocRef = adminDb.collection('Companies').doc(company_code);
     const invoiceRef = companyDocRef.collection('TaxInvoices').doc();
     const batch = adminDb.batch();
 
     const invoiceData: Record<string, any> = {
       type: type || '매출',
-      client: clientName,
+      client: resolvedClientName,
       supply_amount: sup,
       tax_amount: tax,
       date: invoiceDate,
@@ -62,8 +86,13 @@ export async function POST(request: NextRequest) {
       created_at: FieldValue.serverTimestamp(),
       created_by: uid,
     };
+    if (validatedClientId) {
+      invoiceData.client_id = validatedClientId;
+    } else if (isPurchase) {
+      invoiceData.ledger_skipped_reason = 'SUPPLIER_MISSING';
+    }
 
-    if (type === '매입' && tax > 0) {
+    if (isPurchase && tax > 0) {
       await assertMonthOpen(adminDb, company_code, invoiceDate);
       await ensureAccount135(adminDb, company_code);
       const postingMode = await getPostingMode(adminDb, company_code);
@@ -72,13 +101,15 @@ export async function POST(request: NextRequest) {
         type: 'MANUAL' as const,
         date: invoiceDate,
         total_amount: tax,
-        description: `[매입 부가세] ${clientName}`,
+        description: `[매입 부가세] ${resolvedClientName}`,
         source: 'PURCHASE_VAT',
         source_doc_id: invoiceRef.id,
         status: resolveEntryStatus(postingMode, 'AUTO'),
+        client_id: validatedClientId || null,
+        client_name: resolvedClientName || null,
         lines: [
-          { account_code: '135', account_name: '부가세대급금', debit: tax, credit: 0, memo: `[매입 부가세] ${clientName}` },
-          { account_code: '251', account_name: '외상매입금', debit: 0, credit: tax, memo: `[매입 부가세] ${clientName}` },
+          { account_code: '135', account_name: '부가세대급금', debit: tax, credit: 0, memo: `[매입 부가세] ${resolvedClientName}` },
+          { account_code: '251', account_name: '외상매입금', debit: 0, credit: tax, memo: `[매입 부가세] ${resolvedClientName}` },
         ],
         created_at: new Date().toISOString(),
         created_by: uid,
@@ -87,6 +118,21 @@ export async function POST(request: NextRequest) {
       assertBalanced(journalData);
       invoiceData.journal_id = journalRef.id;
       batch.set(journalRef, journalData);
+
+      if (validatedClientId) {
+        const vatPayable = buildVatPayable({
+          invoiceId: invoiceRef.id,
+          taxAmount: tax,
+          supplierId: validatedClientId,
+          supplierName: resolvedClientName,
+          invoiceDate,
+          journalId: journalRef.id,
+          uid,
+        });
+        if ('data' in vatPayable) {
+          batch.set(companyDocRef.collection('supplierPayables').doc(vatPayable.id), vatPayable.data);
+        }
+      }
     }
 
     batch.set(invoiceRef, invoiceData);
@@ -96,6 +142,9 @@ export async function POST(request: NextRequest) {
 
   } catch (error: unknown) {
     if (error instanceof AccountingMonthLockedError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
+    if (error instanceof AccountingMonthFormatError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     return apiError(error);

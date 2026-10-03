@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("firebase-admin/firestore", () => ({
-  FieldValue: {
-    serverTimestamp: vi.fn(() => "MOCK_TIMESTAMP"),
-    increment: vi.fn((n) => n),
-  },
+  FieldValue: { serverTimestamp: vi.fn(() => "MOCK_TIMESTAMP"), increment: vi.fn((n) => n) },
 }));
 
 vi.mock("@/lib/moduleEntitlement", () => ({
@@ -35,14 +32,19 @@ describe("purchaseOrderActions", () => {
         if (hasWritten) throw new Error("Firestore transactions require all reads to execute before writes.");
         return { exists: false, data: () => ({}) };
       }),
-      set: vi.fn(() => { hasWritten = true; }),
-      update: vi.fn(() => { hasWritten = true; }),
-      delete: vi.fn(() => { hasWritten = true; }),
+      set: vi.fn(() => { hasWritten = true; }), create: vi.fn(() => { hasWritten = true; }),
+      update: vi.fn(() => { hasWritten = true; }), delete: vi.fn(() => { hasWritten = true; }),
     };
     adminDb = { runTransaction: vi.fn(async (cb: any) => cb(transaction)) };
     companyRef = {
       collection: vi.fn((name: string) => ({
-        doc: vi.fn(() => (name === "PurchaseOrders" ? poRef : name === "JournalEntries" ? journalRef : { id: "other" }))
+        doc: vi.fn(() => (name === "PurchaseOrders" ? poRef : name === "JournalEntries" ? journalRef : { id: "other" })),
+        where: vi.fn(() => ({
+          get: vi.fn(async () => {
+            if (hasWritten) throw new Error("Firestore transactions require all reads to execute before writes.");
+            return { empty: true, docs: [] };
+          }),
+        })),
       })),
     };
   });
@@ -109,7 +111,7 @@ describe("purchaseOrderActions", () => {
         payment_status: "PAID", paid_by: "user-buyer"
       }));
 
-      expect(transaction.set).toHaveBeenCalledTimes(1);
+      expect(transaction.set).toHaveBeenCalledTimes(2);
       expect(transaction.set).toHaveBeenCalledWith(
         journalRef,
         expect.objectContaining({

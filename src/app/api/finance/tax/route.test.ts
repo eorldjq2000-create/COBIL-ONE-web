@@ -35,11 +35,21 @@ describe('POST /api/finance/tax', () => {
           collection: vi.fn((colName: string) => {
             if (colName === 'TaxInvoices') return { doc: vi.fn(() => invoiceRef) };
             if (colName === 'JournalEntries') return { doc: vi.fn(() => journalRef || { id: 'je_default' }) };
+            if (colName === 'Clients') {
+              return {
+                doc: vi.fn((cid: string) => ({
+                  get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ client_name: '공급사 케이' }) }),
+                })),
+              };
+            }
+            if (colName === 'supplierPayables') return { doc: vi.fn((id: string) => ({ id })) };
             if (colName === 'Accounts') return {
               limit: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ empty: accountsEmpty, docs: accountsEmpty ? [] : [{ id: '101' }] }) })),
               doc: vi.fn((id: string) => ({ id, get: vi.fn().mockResolvedValue({ exists: false }), create: mockAccountCreate })),
             };
-            if (colName === 'config') return { doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ posting_mode: postingMode }) }) })) };
+            if (colName === 'config') {
+              return { doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ posting_mode: postingMode }) }) })) };
+            }
             return { doc: vi.fn(() => ({ id: 'other' })) };
           }),
         })),
@@ -91,10 +101,10 @@ describe('POST /api/finance/tax', () => {
     setupAdminDb(invoiceRef, journalRef, 'IMMEDIATE');
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_123', userData: { company_code: 'COMPANY_A', role: 'admin' } });
 
-    const res = await POST(postReq({ cc: 'COMPANY_A', client: '공급사 케이', supply_amount: 50000, type: '매입', date: '2026-09-26' }));
+    const res = await POST(postReq({ cc: 'COMPANY_A', client: '공급사 케이', client_id: 'client_k', supply_amount: 50000, type: '매입', date: '2026-09-26' }));
     expect(res.status).toBe(200);
     expect(mockBatchCommit).toHaveBeenCalledTimes(1);
-    expect(mockBatchSet).toHaveBeenCalledTimes(2);
+    expect(mockBatchSet).toHaveBeenCalledTimes(3);
 
     const journalEntry = mockBatchSet.mock.calls[0][1];
     expect(mockBatchSet.mock.calls[0][0]).toBe(journalRef);
@@ -110,8 +120,8 @@ describe('POST /api/finance/tax', () => {
       { account_code: '251', account_name: '외상매입금', debit: 0, credit: 5000, memo: '[매입 부가세] 공급사 케이' },
     ]);
 
-    const savedInvoice = mockBatchSet.mock.calls[1][1];
-    expect(mockBatchSet.mock.calls[1][0]).toBe(invoiceRef);
+    const savedInvoice = mockBatchSet.mock.calls[2][1];
+    expect(mockBatchSet.mock.calls[2][0]).toBe(invoiceRef);
     expect(savedInvoice.type).toBe('매입');
     expect(savedInvoice.journal_id).toBe('je_vat_1');
     expect(savedInvoice.supply_amount).toBe(50000);
@@ -133,7 +143,7 @@ describe('POST /api/finance/tax', () => {
     setupAdminDb({ id: 'inv_zero_1' });
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_123', userData: { company_code: 'COMPANY_A', role: 'admin' } });
 
-    const res = await POST(postReq({ cc: 'COMPANY_A', client: '영세율 거래처', supply_amount: 0, type: '매입' }));
+    const res = await POST(postReq({ cc: 'COMPANY_A', client: '영세율 거래처', client_id: 'client_k', supply_amount: 0, type: '매입' }));
     expect(res.status).toBe(200);
     expect(mockBatchCommit).toHaveBeenCalledTimes(1);
     expect(mockBatchSet).toHaveBeenCalledTimes(1);
@@ -144,7 +154,7 @@ describe('POST /api/finance/tax', () => {
     setupAdminDb({ id: 'inv_purchase_acc1' }, { id: 'je_vat_acc1' }, 'IMMEDIATE');
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_123', userData: { company_code: 'COMPANY_A', role: 'admin' } });
 
-    const res = await POST(postReq({ cc: 'COMPANY_A', client: '공급사 케이', supply_amount: 50000, type: '매입' }));
+    const res = await POST(postReq({ cc: 'COMPANY_A', client: '공급사 케이', client_id: 'client_k', supply_amount: 50000, type: '매입' }));
     expect(res.status).toBe(200);
     expect(mockAccountCreate).toHaveBeenCalledTimes(1);
     expect(mockAccountCreate).toHaveBeenCalledWith(expect.objectContaining({ code: '135', name: '부가세대급금' }));
@@ -155,7 +165,7 @@ describe('POST /api/finance/tax', () => {
     mockAccountCreate.mockRejectedValue(Object.assign(new Error('Document already exists'), { code: 6 }));
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_123', userData: { company_code: 'COMPANY_A', role: 'admin' } });
 
-    const res = await POST(postReq({ cc: 'COMPANY_A', client: '공급사 케이', supply_amount: 50000, type: '매입' }));
+    const res = await POST(postReq({ cc: 'COMPANY_A', client: '공급사 케이', client_id: 'client_k', supply_amount: 50000, type: '매입' }));
     expect(res.status).toBe(200);
     expect(mockAccountCreate).toHaveBeenCalledTimes(1);
   });
@@ -164,7 +174,7 @@ describe('POST /api/finance/tax', () => {
     setupAdminDb({ id: 'inv_purchase_acc3' }, { id: 'je_vat_acc3' }, 'IMMEDIATE', true);
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_123', userData: { company_code: 'COMPANY_A', role: 'admin' } });
 
-    const res = await POST(postReq({ cc: 'COMPANY_A', client: '공급사 케이', supply_amount: 50000, type: '매입' }));
+    const res = await POST(postReq({ cc: 'COMPANY_A', client: '공급사 케이', client_id: 'client_k', supply_amount: 50000, type: '매입' }));
     expect(res.status).toBe(200);
     expect(mockAccountCreate).not.toHaveBeenCalled();
   });

@@ -25,7 +25,8 @@ export function usePurchaseOrders() {
 
     const userRank = (appUser.rank as any) || '사원', userBranch = (appUser as any).branch_id || appUser.branch || ''
     const rankWeight = userRank in RankWeight ? (RankWeight as any)[userRank] : 10
-    const isHQAdmin = appUser.role === 'master' || userRank === '대표' || rankWeight >= 100 || (isHqBranch(userBranch) && (userRank === '이사' || rankWeight >= 90))
+    const isHQAdmin = appUser.role === 'master' || userRank === '대표' || rankWeight >= 100
+      || (isHqBranch(userBranch) && (userRank === '이사' || rankWeight >= 90))
 
     const qOrders = isHQAdmin
       ? query(collection(db, "Companies", company_code, "PurchaseOrders"), orderBy("created_at", "desc"), limit(200))
@@ -43,6 +44,7 @@ export function usePurchaseOrders() {
           memo: data.memo || "", approval_line: data.approval_line || [], current_step_index: data.current_step_index || 0,
           pending_since: toIso(data.pending_since), payment_status: data.payment_status || "UNPAID",
           closed_reason: data.closed_reason || "", closed_at: data.closed_at || null, paid_at: data.paid_at || null,
+          cumulative_paid_amount: Number(data.cumulative_paid_amount || 0), payment_seq: Number(data.payment_seq || 0),
         };
       }) as PurchaseOrder[];
 
@@ -143,7 +145,10 @@ export function usePurchaseOrders() {
       if (!snap.empty) {
         return snap.docs.map((d) => {
           const item = d.data();
-          return { ...item, item_id: item.item_id || d.id, qty: Number(item.quantity ?? item.qty ?? 0), received_qty: Number(item.received_qty ?? 0) } as POItem;
+          return {
+            ...item, item_id: item.item_id || d.id,
+            qty: Number(item.quantity ?? item.qty ?? 0), received_qty: Number(item.received_qty ?? 0),
+          } as POItem;
         });
       }
       const poDoc = await getDoc(doc(db, "Companies", appUser.company_code, "PurchaseOrders", poId));
@@ -153,9 +158,7 @@ export function usePurchaseOrders() {
         })) as POItem[];
       }
       return [];
-    } catch {
-      return [];
-    }
+    } catch { return []; }
   };
 
   const closePO = async (orderId: string, reason: string) => {
@@ -168,27 +171,23 @@ export function usePurchaseOrders() {
       if (!res.ok) { toast.error(data.error || "발주 마감 실패"); return false; }
       toast.success("발주가 잔량 마감되었습니다.");
       return true;
-    } catch {
-      toast.error("발주 마감 처리 중 오류가 발생했습니다.");
-      return false;
-    }
+    } catch { toast.error("발주 마감 처리 중 오류가 발생했습니다."); return false; }
   };
 
-  const markPOPaid = async (orderId: string, paid: boolean) => {
+  const markPOPaid = async (orderId: string, paid: boolean, payment_amount?: number) => {
     if (!appUser?.company_code || !orderId) return false;
     try {
+      const payload: Record<string, any> = { order_id: orderId, paid };
+      if (typeof payment_amount === "number") payload.payment_amount = payment_amount;
       const res = await apiFetch("/api/scm", {
-        method: "POST", body: JSON.stringify({ action: "MARK_PO_PAID", payload: { order_id: orderId, paid } }),
+        method: "POST", body: JSON.stringify({ action: "MARK_PO_PAID", payload }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { toast.error(data.error || "지급 상태 변경 실패"); return false; }
       if (data.alreadyPaid) toast.info("이미 지급 완료 처리된 발주입니다.");
       else toast.success(paid ? "지급 완료 처리되었습니다." : "지급 완료가 취소되었습니다.");
       return true;
-    } catch {
-      toast.error("지급 상태 변경 중 오류가 발생했습니다.");
-      return false;
-    }
+    } catch { toast.error("지급 상태 변경 중 오류가 발생했습니다."); return false; }
   };
 
   return { purchaseOrders, suppliers, loading, createPO, approvePO, reserveApproval, getPOItems, closePO, markPOPaid };

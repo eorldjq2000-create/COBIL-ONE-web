@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "react-hot-toast";
 import { toKstDateString } from "@/lib/kst";
+import { db } from "@/lib/firebase";
+import { collection, query, limit, getDocs, doc, getDoc } from "firebase/firestore";
 import { TaxInvoice, CardTransaction } from "./tax-finance/types";
 import { useApiConfigState } from "./tax-finance/useApiConfigState";
 import { useTaxSubscriptions } from "./tax-finance/useTaxSubscriptions";
@@ -25,6 +27,16 @@ export function useTaxFinance() {
   const [client, setClient] = useState("");
   const [supplyAmount, setSupplyAmount] = useState<number | "">("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [clients, setClients] = useState<{ id: string; client_name: string }[]>([]);
+
+  useEffect(() => {
+    if (!appUser?.company_code) return;
+    getDocs(query(collection(db, "Companies", appUser.company_code, "Clients"), limit(100)))
+      .then((snap) => {
+        setClients(snap.docs.map((d) => ({ id: d.id, client_name: d.data().client_name || "" })));
+      })
+      .catch((err) => console.error("Failed to load clients:", err));
+  }, [appUser?.company_code]);
 
   // 0. 글로벌 & 테넌트 API 연동 상태
   const { isPopbillEnabled, isCodefCardEnabled } = useApiConfigState(appUser?.company_code ?? undefined);
@@ -46,13 +58,33 @@ export function useTaxFinance() {
       const tax = Math.round(sup * 0.1);
       const dateStr = toKstDateString();
 
+      let resolvedClientId: string | undefined = undefined;
+      let resolvedClientName = client.trim();
+
+      if (invoiceType === '매입') {
+        const matched = clients.find((c) => c.id === client.trim() || c.client_name === client.trim());
+        if (matched) {
+          resolvedClientId = matched.id;
+          resolvedClientName = matched.client_name;
+        } else {
+          try {
+            const snap = await getDoc(doc(db, "Companies", appUser.company_code, "Clients", client.trim()));
+            if (snap.exists()) {
+              resolvedClientId = snap.id;
+              resolvedClientName = snap.data()?.client_name || client.trim();
+            }
+          } catch {}
+        }
+      }
+
       const response = await fetch('/api/finance/tax', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           cc: appUser.company_code,
           type: invoiceType,
-          client: client.trim(),
+          client: resolvedClientName,
+          client_id: resolvedClientId || (invoiceType === '매입' ? client.trim() : undefined),
           supply_amount: sup,
           tax_amount: tax,
           date: dateStr,
@@ -148,6 +180,7 @@ export function useTaxFinance() {
     handleOpenCardManual,
     salesTax,
     purchaseTax,
-    estimatedVatPayable
+    estimatedVatPayable,
+    clients
   };
 }

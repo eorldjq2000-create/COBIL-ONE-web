@@ -6262,5 +6262,14 @@
   "배정 저장": "Save assignments",
   "이 모듈 좌석이 배정되지 않았습니다": "No seat is assigned for this module",
   "대표(또는 관리자)에게 \"직원 관리 > 모듈 이용 좌석\"에서 배정을 요청하세요.": "Ask the owner (or an admin) to assign one in \"Staff > Module seats\".",
-  "뒤로 가기": "Go back"
+  "뒤로 가기": "Go back",
+  "대금 지급 관리": "Payment Management",
+  "기지급액": "Paid Amount",
+  "미지급 잔액": "Unpaid Balance",
+  "전액 지급 완료": "Fully Paid",
+  "마지막 지급 취소": "Cancel Last Payment",
+  "지급액 입력": "Enter payment amount",
+  "지급 실행": "Execute Payment",
+  "거래처 선택 (매입처)": "Select Supplier",
+  "거래처 ID 또는 회사명 입력": "Enter Client ID or Company Name"
 }

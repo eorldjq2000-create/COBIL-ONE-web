@@ -1,3 +1,12 @@
+import { toKstDateString } from '@/lib/kst';
+import {
+  AccountingMonthFormatError,
+  StrictDateError,
+  assertStrictKstDate,
+} from './strictDate';
+
+export { AccountingMonthFormatError, StrictDateError, assertStrictKstDate };
+
 export interface AccountingLockData {
   locked: boolean;
   locked_at?: string;
@@ -19,31 +28,23 @@ export class AccountingMonthLockedError extends Error {
   }
 }
 
-export class AccountingMonthFormatError extends Error {
-  readonly status = 400;
-  readonly code = 'INVALID_MONTH_FORMAT';
-
-  constructor(message: string) {
-    super(message);
-    this.name = 'AccountingMonthFormatError';
-  }
-}
-
 /**
  * 날짜 문자열(YYYY-MM-DD, YYYY-MM 등)에서 YYYY-MM 월 문자열을 추출하고 형식을 검증합니다.
  */
-export function extractYearMonth(dateOrMonth: string): string {
-  if (!dateOrMonth || typeof dateOrMonth !== 'string') {
+export function extractYearMonth(dateOrMonth: string | Date): string {
+  let target = dateOrMonth;
+  if ((target as unknown) instanceof Date) {
+    target = toKstDateString(target as Date);
+  }
+  if (!target || typeof target !== 'string') {
     throw new AccountingMonthFormatError('날짜 또는 월 정보가 필요합니다.');
   }
-  const trimmed = dateOrMonth.trim();
-  const match = trimmed.match(/^(\d{4})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?/);
-  if (!match) {
-    throw new AccountingMonthFormatError(
-      '유효한 날짜 또는 월 형식(YYYY-MM 또는 YYYY-MM-DD)이 필요합니다.'
-    );
+  const trimmed = target.trim();
+  if (/^\d{4}-(?:0[1-9]|1[0-2])$/.test(trimmed)) {
+    return trimmed;
   }
-  return `${match[1]}-${match[2]}`;
+  assertStrictKstDate(trimmed);
+  return trimmed.slice(0, 7);
 }
 
 export interface FirestoreReadable {
@@ -68,7 +69,7 @@ export interface TransactionReadable {
 export async function assertMonthOpen(
   db: FirestoreReadable,
   company_code: string,
-  dateOrMonth: string,
+  dateOrMonth: string | Date,
   tx?: TransactionReadable
 ): Promise<void> {
   if (!company_code) {

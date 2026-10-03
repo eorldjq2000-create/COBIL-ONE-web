@@ -4,6 +4,7 @@ import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 import { getPoPrice, recordReturnJournal, stripUndefined, checkReturnJournalCap } from "./qualityHelpers";
 import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
 import { toKstDateString } from "@/lib/kst";
+import { buildReturnPayable } from "@/lib/finance/supplierLedger";
 import type { ScmActionContext } from "./types";
 
 export async function handleVisionFeedback(context: ScmActionContext) {
@@ -19,13 +20,9 @@ export async function handleVisionFeedback(context: ScmActionContext) {
 
 export async function handleProcessReturn(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
-  if (
-    payload?.action === "CREATE_POST_RECEIPT_RETURN" ||
-    payload?.return_type === "POST_RECEIPT" ||
-    (!payload?.returnId && (payload?.order_id || payload?.inbound_id))
-  ) {
-    return handleCreatePostReceiptReturn(context);
-  }
+  const isPost = payload?.action === "CREATE_POST_RECEIPT_RETURN" || payload?.return_type === "POST_RECEIPT" ||
+    (!payload?.returnId && (payload?.order_id || payload?.inbound_id));
+  if (isPost) return handleCreatePostReceiptReturn(context);
   try {
     const returnId = payload?.returnId || payload?.return_id || payload?.id;
     if (!returnId || typeof returnId !== "string" || !returnId.trim()) {
@@ -143,6 +140,15 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
         created_at: FieldValue.serverTimestamp(), created_by: uid, memo: "입고 후 반품",
       });
 
+      let pRes: ReturnType<typeof buildReturnPayable> | null = null, jRef: any = null;
+      if (!journalSkippedReason && capResult.allowed && unitPrice != null && amount && amount > 0) {
+        jRef = companyRef.collection("JournalEntries").doc();
+        pRes = buildReturnPayable({
+          returnId: returnRef.id, poId: resolvedPoId, inboundId: inbId, amount, supplierId,
+          supplierName: poData?.supplier_name, branchId: poData?.branch_id, journalId: jRef.id, uid,
+        });
+      }
+
       const retDoc = stripUndefined({
         return_type: "POST_RECEIPT", status: "COMPLETED", source_inbound: inbId || null,
         order_id: resolvedPoId || null, item_id: itId, qty, reason: reason || "입고 후 반품",
@@ -150,25 +156,19 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
         created_at: new Date().toISOString(), supplier_id: supplierId,
         unit_price: unitPrice ?? null, amount,
         journal_skipped_reason: journalSkippedReason,
+        ledger_skipped_reason: pRes && 'skipped' in pRes ? pRes.skipped : undefined,
       });
       tx.set(returnRef, retDoc);
 
-      if (!journalSkippedReason && capResult.allowed && unitPrice != null && amount && amount > 0) {
-        recordReturnJournal(
-          companyRef.collection("JournalEntries").doc(),
-          tx, uid, returnRef.id,
-          `입고 후 반품 전표 (${returnRef.id})`,
-          amount, entryStatus, inbId, resolvedPoId
-        );
+      if (pRes && 'data' in pRes && jRef) {
+        recordReturnJournal(jRef, tx, uid, returnRef.id, `입고 후 반품 전표 (${returnRef.id})`, amount || 0, entryStatus, inbId, resolvedPoId);
+        tx.set(companyRef.collection("supplierPayables").doc(pRes.id), pRes.data);
       }
     });
     return NextResponse.json({ success: true, returnId: returnRef.id });
   } catch (error: any) {
     if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
-      return NextResponse.json(
-        { error: `${error.month || ''}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' },
-        { status: 409 }
-      );
+      return NextResponse.json({ error: `${error.month || ''}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' }, { status: 409 });
     }
     const s = error?.status ?? error?.statusCode;
     if (typeof s === "number" && s >= 400 && s <= 599) return NextResponse.json({ error: error.message || "입고 후 반품 처리 실패" }, { status: s });

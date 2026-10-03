@@ -7,6 +7,7 @@ import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/month
 import { toKstDateString } from "@/lib/kst";
 import { planQmsInbound, verifyQmsInboundInTx, writeQmsInboundInTx } from "@/lib/qms/inboundQuality";
 import { validateIdempotencyKey, hashRequestBody } from "@/lib/qms/inspectionService";
+import { buildInboundPayable } from "@/lib/finance/supplierLedger";
 import type { ScmActionContext } from "./types";
 export async function handleInboundCheck(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
@@ -23,14 +24,12 @@ export async function handleInboundCheck(context: ScmActionContext) {
         return NextResponse.json({ error: "검수 수량은 0 이상의 정수여야 하며 합계는 1 이상이어야 합니다." }, { status: 400 });
       }
     }
-    const itemIds = rawItems.map((it: any) => it.item_id);
-    if (new Set(itemIds).size !== itemIds.length) return NextResponse.json({ error: "중복된 품목 ID가 존재합니다." }, { status: 400 });
+    if (new Set(rawItems.map((it: any) => it.item_id)).size !== rawItems.length) return NextResponse.json({ error: "중복된 품목 ID가 존재합니다." }, { status: 400 });
     const inKey = payload?.inbound_key || inb?.inbound_key;
-    if (inKey !== undefined && inKey !== null && (typeof inKey !== "string" || !validateIdempotencyKey(inKey))) {
+    if (inKey != null && (typeof inKey !== "string" || !validateIdempotencyKey(inKey))) {
       return NextResponse.json({ error: "유효하지 않은 입고 멱등키(inbound_key)입니다." }, { status: 400 });
     }
-    const reqHash = hashRequestBody({ poId, whId, items: rawItems });
-    const inId = inKey ? `IB_${String(inKey).trim()}` : undefined;
+    const reqHash = hashRequestBody({ poId, whId, items: rawItems }), inId = inKey ? `IB_${String(inKey).trim()}` : undefined;
     const inboundRef = inId ? companyRef.collection("InboundOrders").doc(inId) : companyRef.collection("InboundOrders").doc();
     if (inKey) {
       const existSnap = await inboundRef.get();
@@ -40,8 +39,7 @@ export async function handleInboundCheck(context: ScmActionContext) {
         return NextResponse.json({ success: true, inboundId: existSnap.id || inboundRef.id, idempotent: true });
       }
     }
-    const qmsPlan = await planQmsInbound(adminDb, company_code, rawItems);
-    const postingMode = await getPostingMode(adminDb, company_code);
+    const [qmsPlan, postingMode] = await Promise.all([planQmsInbound(adminDb, company_code, rawItems), getPostingMode(adminDb, company_code)]);
     let qmsResult = { qms_pending: 0 }, isIdempotentTx = false;
     await adminDb.runTransaction(async (transaction: any) => {
       // 1. READ PHASE (ALL transaction.get calls)
@@ -69,8 +67,9 @@ export async function handleInboundCheck(context: ScmActionContext) {
           poItemsMap.set(itemId, { ref: d.ref, item_id: itemId, item_name: data.item_name, quantity: Number(data.quantity ?? data.qty ?? 0), received_qty: Number(data.received_qty ?? 0) });
         });
       } else if (Array.isArray(poData.items)) {
-        poData.items.forEach((item: any) => {
-          if (item.item_id) poItemsMap.set(item.item_id, { item_id: item.item_id, item_name: item.item_name, quantity: Number(item.quantity ?? item.qty ?? 0), received_qty: Number(item.received_qty ?? 0) });
+        poData.items.forEach((it: any) => {
+          if (it.item_id) poItemsMap.set(it.item_id, { item_id: it.item_id, item_name: it.item_name,
+            quantity: Number(it.quantity ?? it.qty ?? 0), received_qty: Number(it.received_qty ?? 0) });
         });
       }
       for (const item of rawItems) {
@@ -100,9 +99,14 @@ export async function handleInboundCheck(context: ScmActionContext) {
       // 2. WRITE PHASE (ALL writes: set, update, delete)
       const inboundPayload: Record<string, any> = { order_id: poId, warehouse_id: whId, company_code, inspected_by: uid, status: "COMPLETED", request_hash: reqHash, inbound_key: inKey || null, created_at: new Date().toISOString() };
       if ('lines' in pjPrep && pjPrep.total > 0) {
-        const journalRef = companyRef.collection("JournalEntries").doc();
-        recordPurchaseJournal(journalRef, transaction, { uid, poId, inboundId: inboundRef.id, total: pjPrep.total, status: resolveEntryStatus(postingMode, 'AUTO'), supplierId: poData.supplier_id || poData.vendor_id || undefined });
-        inboundPayload.journal_id = journalRef.id;
+        const jRef = companyRef.collection("JournalEntries").doc(), supId = poData.supplier_id || poData.vendor_id;
+        recordPurchaseJournal(jRef, transaction, { uid, poId, inboundId: inboundRef.id, total: pjPrep.total,
+          status: resolveEntryStatus(postingMode, 'AUTO'), supplierId: supId || undefined });
+        inboundPayload.journal_id = jRef.id;
+        const pRes = buildInboundPayable({ inboundId: inboundRef.id, poId, total: pjPrep.total, supplierId: supId,
+          supplierName: poData.supplier_name, branchId: poData.branch_id, journalId: jRef.id, uid });
+        if ('data' in pRes) transaction.set(companyRef.collection("supplierPayables").doc(pRes.id), pRes.data);
+        else inboundPayload.ledger_skipped_reason = pRes.skipped;
       } else if ('skipped' in pjPrep) {
         inboundPayload.journal_skipped_reason = pjPrep.skipped;
         if (pjPrep.skipped === 'NO_UNIT_PRICE') inboundPayload.journal_missing_price_items = pjPrep.missing;
@@ -146,15 +150,11 @@ export async function handleInboundCheck(context: ScmActionContext) {
         transaction.update(poRef, { items: updatedItems });
       }
       const nowTs = FieldValue.serverTimestamp();
-      if (allItemsCompleted) {
-        transaction.update(poRef, { status: "RECEIVED", updated_at: nowTs, received_at: nowTs });
-      } else if (rawItems.some((it: any) => (Number(it.good_qty) || 0) > 0)) {
-        transaction.update(poRef, { status: "PENDING_INBOUND", updated_at: nowTs });
-      }
+      if (allItemsCompleted) transaction.update(poRef, { status: "RECEIVED", updated_at: nowTs, received_at: nowTs });
+      else if (rawItems.some((it: any) => (Number(it.good_qty) || 0) > 0)) transaction.update(poRef, { status: "PENDING_INBOUND", updated_at: nowTs });
     });
     if (isIdempotentTx) return NextResponse.json({ success: true, inboundId: inboundRef.id, idempotent: true });
-    const qmsPendingData = qmsPlan?.qmsSubscribed ? { qms_pending: qmsResult.qms_pending } : {};
-    return NextResponse.json({ success: true, inboundId: inboundRef.id, ...qmsPendingData });
+    return NextResponse.json({ success: true, inboundId: inboundRef.id, ...(qmsPlan?.qmsSubscribed ? { qms_pending: qmsResult.qms_pending } : {}) });
   } catch (error: any) {
     if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
       return NextResponse.json({ error: `${error.month || ''}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' }, { status: 409 });
@@ -181,8 +181,8 @@ export async function handleConfirmShipment(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
   const { shipmentId, lcNumber } = payload, whId = payload.warehouseId || payload.warehouse_id;
   if (!whId) return NextResponse.json({ error: "출하 창고 ID(warehouseId)가 필요합니다." }, { status: 400 });
-  const lcRef = companyRef.collection("LetterOfCredits").doc(lcNumber || "default_lc");
-  const lcSnap = await lcRef.get(), lcStatus = lcSnap.exists ? lcSnap.data()! : { is_expired: false, insurance_coverage_percent: 110 };
+  const lcRef = companyRef.collection("LetterOfCredits").doc(lcNumber || "default_lc"), lcSnap = await lcRef.get();
+  const lcStatus = lcSnap.exists ? lcSnap.data()! : { is_expired: false, insurance_coverage_percent: 110 };
   if (lcStatus.is_expired || Number(lcStatus.insurance_coverage_percent || 0) < 110) {
     return NextResponse.json({ error: "수출 대금 거절 리스크 감지로 인해 출하가 잠금되었습니다.", details: "UCP 600 D-Day 기한 초과 또는 적하보험 가입액 110% 미달 하자 감지." }, { status: 403 });
   }
