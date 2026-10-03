@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     snapshot.docs.forEach(docSnap => {
       const data = docSnap.data() as ReceivableRecord;
       const docItem: ReceivableRecord = { id: docSnap.id, ...data };
-      if (docItem.type !== 'SALE' && docItem.type !== 'COLLECTION') return;
+      if (docItem.type !== 'SALE' && docItem.type !== 'COLLECTION' && docItem.type !== 'RETURN') return;
       if (!isCompanyWide && docItem.branch_id && !sameBranch(docItem.branch_id, userBranch)) return;
       validDocs.push(docItem);
     });
@@ -64,6 +64,7 @@ export async function GET(request: NextRequest) {
       client_name: string;
       totalSales: number;
       totalCollected: number;
+      totalReturned: number;
       lastActivityAt: string | null;
     }>();
 
@@ -78,6 +79,7 @@ export async function GET(request: NextRequest) {
           client_name: clientName,
           totalSales: 0,
           totalCollected: 0,
+          totalReturned: 0,
           lastActivityAt: null,
         });
       }
@@ -92,6 +94,8 @@ export async function GET(request: NextRequest) {
         g.totalSales += rawAmount > 0 ? rawAmount : -rawAmount;
       } else if (d.type === 'COLLECTION') {
         g.totalCollected += rawAmount < 0 ? -rawAmount : rawAmount;
+      } else if (d.type === 'RETURN') {
+        g.totalReturned += rawAmount < 0 ? -rawAmount : rawAmount;
       }
 
       const activityDate = d.occurred_at || (d.created_at ? String(d.created_at).slice(0, 10) : null);
@@ -105,7 +109,8 @@ export async function GET(request: NextRequest) {
       client_name: g.client_name,
       totalSales: g.totalSales,
       totalCollected: g.totalCollected,
-      receivable: g.totalSales - g.totalCollected,
+      ...(g.totalReturned > 0 ? { totalReturned: g.totalReturned } : {}),
+      receivable: g.totalSales - g.totalCollected - g.totalReturned,
       lastActivityAt: g.lastActivityAt,
     })).sort((a, b) => b.receivable - a.receivable);
 
@@ -114,7 +119,7 @@ export async function GET(request: NextRequest) {
 
     let entries: Array<{
       occurred_at: string;
-      type: 'SALE' | 'COLLECTION';
+      type: 'SALE' | 'COLLECTION' | 'RETURN';
       amount: number;
       ref_type: string;
       ref_id: string;
@@ -139,9 +144,9 @@ export async function GET(request: NextRequest) {
         runningBalance += signedAmt;
         return {
           occurred_at: d.occurred_at || (d.created_at ? String(d.created_at).slice(0, 10) : ''),
-          type: d.type as 'SALE' | 'COLLECTION',
+          type: d.type as 'SALE' | 'COLLECTION' | 'RETURN',
           amount: signedAmt,
-          ref_type: d.ref_type || (isSale ? 'SHIPMENT' : 'COLLECTION'),
+          ref_type: d.ref_type || (isSale ? 'SHIPMENT' : (d.type === 'RETURN' ? 'SALES_RETURN' : 'COLLECTION')),
           ref_id: d.ref_id || d.id || '',
           balance: runningBalance,
         };

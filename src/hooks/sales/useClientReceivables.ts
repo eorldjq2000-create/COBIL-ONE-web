@@ -6,6 +6,7 @@ export interface ClientReceivableItem {
   name: string;
   totalSales: number;
   totalCollected: number;
+  totalReturned?: number;
   receivable: number;
   lastActivityAt?: string | null;
 }
@@ -22,6 +23,7 @@ interface RawClientItem {
   name?: string | null;
   totalSales?: number | null;
   totalCollected?: number | null;
+  totalReturned?: number | null;
   receivable?: number | null;
   lastActivityAt?: string | null;
   [key: string]: unknown;
@@ -33,9 +35,10 @@ export function mapClientReceivables(rawClients: unknown): ClientReceivableItem[
     const item = (typeof raw === 'object' && raw !== null ? raw : {}) as RawClientItem;
     const totalSales = Number(item.totalSales || 0);
     const totalCollected = Number(item.totalCollected || 0);
+    const totalReturned = Number(item.totalReturned || 0);
     const receivable = typeof item.receivable === 'number'
       ? item.receivable
-      : (totalSales - totalCollected);
+      : (totalSales - totalCollected - totalReturned);
     const resolvedName = item.name || item.client_name || '기타';
     const clientId = typeof item.client_id === 'string' && item.client_id.trim() ? item.client_id.trim() : null;
 
@@ -44,6 +47,7 @@ export function mapClientReceivables(rawClients: unknown): ClientReceivableItem[
       name: String(resolvedName),
       totalSales,
       totalCollected,
+      ...(totalReturned > 0 ? { totalReturned } : {}),
       receivable,
       lastActivityAt: typeof item.lastActivityAt === 'string' ? item.lastActivityAt : null,
     };

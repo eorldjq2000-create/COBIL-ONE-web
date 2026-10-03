@@ -12,7 +12,7 @@ export default function CollectionSummaryCards({ clientReceivables }: Collection
 
   const totalSales = clientReceivables.reduce((sum, c) => sum + (c.totalSales || 0), 0);
   const totalCollected = clientReceivables.reduce((sum, c) => sum + (c.totalCollected || 0), 0);
-  const totalReceivables = totalSales - totalCollected;
+  const totalReceivables = clientReceivables.reduce((sum, c) => sum + (c.receivable ?? 0), 0);
   const collectRate = totalSales > 0 ? Math.round((totalCollected / totalSales) * 100) : 0;
 
   return (

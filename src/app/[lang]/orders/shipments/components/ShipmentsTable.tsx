@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { X, Printer, FileText, Scan, Camera, CheckCircle2, AlertTriangle, Volume2, Download } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,6 +10,17 @@ import { toKstDateString } from '@/lib/kst';
 import { Shipment } from './types';
 import ModalPortal from '@/components/common/ModalPortal';
 import DocumentCompanyHeader from '@/components/documents/DocumentCompanyHeader';
+import { SalesReturnModal } from './SalesReturnModal';
+import { SalesReturnHistory } from './SalesReturnHistory';
+import { hasPermission } from '@/utils/permissions/clientPermissions';
+
+type ShipmentWithReturn = Shipment & { return_status?: 'PARTIAL' | 'FULL' | string; supply_amount?: number };
+
+const RETURN_BTN_CLS = [
+  'px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/50',
+  'bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white',
+  'text-rose-700 dark:text-rose-300 text-xs font-bold transition-all shadow-sm',
+].join(' ');
 
 interface ShipmentsTableProps {
   shipments: Shipment[];
@@ -18,7 +30,10 @@ interface ShipmentsTableProps {
 export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const router = useRouter();
   const [selectedShipment, setSelectedShipment] = useState<Shipment | null>(null);
+  const [returnShipment, setReturnShipment] = useState<Shipment | null>(null);
+  const canWriteSales = hasPermission(appUser, 'canWriteSales');
   const [deliveryNoteShipment, setDeliveryNoteShipment] = useState<any | null>(null);
   const deliveryNotePrintRef = useRef<HTMLDivElement | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -179,17 +194,31 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
                     <td className="px-6 py-4 text-xs">{s.carrier_name || s.carrier || 'CJ대한통운'}</td>
                     <td className="px-6 py-4 font-mono text-xs">{s.tracking_number || s.invoice_no || '-'}</td>
                     <td className="px-6 py-4">
-                      <span
-                        className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
-                          currentStatus === 'DELIVERED' || currentStatus === 'SHIPPED'
-                            ? 'bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400'
-                            : currentStatus === 'PARTIAL_SHIPPED'
-                            ? 'bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400'
-                            : 'bg-indigo-50 text-indigo-600 border-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400'
-                        }`}
-                      >
-                        {currentStatus === 'DELIVERED' || currentStatus === 'SHIPPED' ? t('출하완료') : currentStatus === 'PARTIAL_SHIPPED' ? t('부분출하') : t('출하준비')}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
+                            currentStatus === 'DELIVERED' || currentStatus === 'SHIPPED'
+                              ? 'bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400'
+                              : currentStatus === 'PARTIAL_SHIPPED'
+                              ? 'bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400'
+                              : 'bg-indigo-50 text-indigo-600 border-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400'
+                          }`}
+                        >
+                          {currentStatus === 'DELIVERED' || currentStatus === 'SHIPPED'
+                            ? t('출하완료')
+                            : currentStatus === 'PARTIAL_SHIPPED' ? t('부분출하') : t('출하준비')}
+                        </span>
+                        {(s as ShipmentWithReturn).return_status === 'PARTIAL' && (
+                          <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+                            {t('부분반품')}
+                          </span>
+                        )}
+                        {(s as ShipmentWithReturn).return_status === 'FULL' && (
+                          <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-100 text-rose-700 border border-rose-300">
+                            {t('전량반품')}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex justify-end gap-1.5">
@@ -216,6 +245,20 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
                         >
                           명세표
                         </button>
+                        {canWriteSales && (s.status === 'SHIPPED' || s.status === 'PARTIAL_SHIPPED'
+                          || currentStatus === 'SHIPPED' || currentStatus === 'PARTIAL_SHIPPED')
+                          && Boolean(s.sales_order_id) && (s as ShipmentWithReturn).return_status !== 'FULL'
+                          && (s as ShipmentWithReturn).supply_amount !== undefined && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setReturnShipment(s);
+                            }}
+                            className={RETURN_BTN_CLS}
+                          >
+                            {t('반품')}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -387,6 +430,9 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
               shipmentId={selectedShipment.invoice_no || selectedShipment.tracking_number || selectedShipment.id}
               statusHistory={selectedShipment.status_history || []}
             />
+            <div className="p-4 border-t border-slate-100 dark:border-slate-800 max-h-60 overflow-y-auto">
+              <SalesReturnHistory shipmentId={selectedShipment.id} />
+            </div>
           </div>
         </div>
         </ModalPortal>
@@ -506,6 +552,17 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
           </div>
         </div>
         </ModalPortal>
+      )}
+
+      {returnShipment && (
+        <SalesReturnModal
+          shipment={returnShipment}
+          onClose={() => setReturnShipment(null)}
+          onSuccess={() => {
+            setReturnShipment(null);
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );

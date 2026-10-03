@@ -8,6 +8,8 @@ import { RankWeight, type RankType } from '@/constants/rankWeight';
 import { isHqBranch, sameBranch } from '@/lib/branch/isHqBranch';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { buildSaleLedger, buildSalesJournal } from '@/services/sales/clientLedger';
+import { toKstDateString } from '@/lib/kst';
+import { assertMonthOpen } from '@/lib/finance/monthLock';
 
 const err = (msg: string, status: number) => Object.assign(new Error(msg), { status });
 
@@ -28,8 +30,7 @@ export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
     if (authResult.error || !authResult.userData) return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
-    const uid = authResult.uid, userCompanyCode = authResult.userData.company_code;
-    const userRole = authResult.userData.role || 'user', userBranch = authResult.userData.branch || '';
+    const { uid, userData } = authResult, userCompanyCode = userData.company_code, userRole = userData.role || 'user', userBranch = userData.branch || '';
 
     if (userRole !== 'master' && userRole !== 'admin') {
       const canManage = await checkWritePermission(uid, userCompanyCode, 'canManageWarehouse', db);
@@ -37,8 +38,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { salesOrderId, branchId, warehouseId, trackingNumber, carrierName, items, lines, memo } = body;
-    const clientName = body.clientName || body.client_name;
+    const { salesOrderId, warehouseId, trackingNumber, carrierName, items, lines, memo, clientName = body.client_name } = body;
     if (!warehouseId || typeof warehouseId !== 'string' || !warehouseId.trim()) return NextResponse.json({ error: '출고 창고 지정(warehouseId)은 필수입니다.' }, { status: 400 });
 
     const whRef = db.collection('Companies').doc(userCompanyCode).collection('Inventory_Lists').doc(warehouseId);
@@ -49,21 +49,21 @@ export async function POST(req: NextRequest) {
     try { financeOn = Boolean((await (await import('@/lib/moduleEntitlement')).checkModuleEntitlement(userCompanyCode, 'finance', userRole))?.allowed); } catch {}
     const postingMode = financeOn ? await getPostingMode(db, userCompanyCode) : null;
 
-    if (lines !== undefined && lines !== null) {
+    if (lines != null) {
       if (!Array.isArray(lines) || lines.length === 0) return NextResponse.json({ error: '출하할 품목이 선택되지 않았습니다.' }, { status: 400 });
-      const lineKeys = lines.map((l: any) => String(l?.item_key ?? '').trim());
-      if (lineKeys.some((k: string) => !k) || new Set(lineKeys).size !== lineKeys.length) return NextResponse.json({ error: '같은 품목이 중복으로 요청되었습니다.' }, { status: 400 });
-      for (const line of lines) if (!Number.isInteger(Number(line?.qty)) || Number(line?.qty) < 1) return NextResponse.json({ error: '출하 수량은 1 이상의 정수여야 합니다.' }, { status: 400 });
+      const lk = lines.map((l: any) => String(l?.item_key ?? '').trim());
+      if (lk.some((k: string) => !k) || new Set(lk).size !== lk.length) return NextResponse.json({ error: '같은 품목이 중복으로 요청되었습니다.' }, { status: 400 });
+      for (const l of lines) if (!Number.isInteger(Number(l?.qty)) || Number(l?.qty) < 1) return NextResponse.json({ error: '출하 수량은 1 이상의 정수여야 합니다.' }, { status: 400 });
     }
     if (Array.isArray(items) && items.length > 0) {
-      const itemKeys = items.map((it: any) => it.item_id || it.docId || it.item_name);
-      if (new Set(itemKeys).size !== itemKeys.length) return NextResponse.json({ error: '같은 품목이 중복으로 요청되었습니다.' }, { status: 400 });
+      const ik = items.map((it: any) => it.item_id || it.docId || it.item_name);
+      if (new Set(ik).size !== ik.length) return NextResponse.json({ error: '같은 품목이 중복으로 요청되었습니다.' }, { status: 400 });
       for (const it of items) if (it.qty !== undefined && (!Number.isInteger(Number(it.qty)) || Number(it.qty) < 1)) return NextResponse.json({ error: '출하 수량은 1 이상의 정수여야 합니다.' }, { status: 400 });
     }
 
     const shipmentRef = db.collection('Companies').doc(userCompanyCode).collection('Shipments').doc();
     const salesOrderRef = db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').doc(salesOrderId);
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, ''), shipmentNo = `SH-${dateStr}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const shipmentNo = `SH-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     await db.runTransaction(async (transaction: any) => {
       const salesOrderDoc = await transaction.get(salesOrderRef);
@@ -74,17 +74,15 @@ export async function POST(req: NextRequest) {
 
       const targetBranch = salesData.branch_id || '';
       const isCallerHQ = isHqBranch(userBranch), callerRank = (authResult.userData.rank as RankType) || '사원', isMasterOrAdmin = userRole === 'master' || userRole === 'admin';
-      if (!targetBranch) {
-        if (!isMasterOrAdmin && !isCallerHQ) throw err('본사 수주에 대한 출고 권한이 없습니다.', 403);
-      } else {
-        const isHQDirectorOrAbove = isMasterOrAdmin || callerRank === '대표' || (isCallerHQ && (callerRank === '이사' || (RankWeight[callerRank] ?? 0) >= 90));
-        if (!sameBranch(userBranch, targetBranch) && !isHQDirectorOrAbove) throw err('타 지점 수주에 대한 출고 권한이 없습니다.', 403);
+      if (!targetBranch && !isMasterOrAdmin && !isCallerHQ) throw err('본사 수주에 대한 출고 권한이 없습니다.', 403);
+      if (targetBranch) {
+        const isHQDirector = isMasterOrAdmin || callerRank === '대표' || (isCallerHQ && (callerRank === '이사' || (RankWeight[callerRank] ?? 0) >= 90));
+        if (!sameBranch(userBranch, targetBranch) && !isHQDirector) throw err('타 지점 수주에 대한 출고 권한이 없습니다.', 403);
       }
 
       const itemsSubSnap = await transaction.get(salesOrderRef.collection('Items'));
       const hasSubcollection = !itemsSubSnap.empty;
-      let currentOrderItems = hasSubcollection
-        ? itemsSubSnap.docs.map((d: any) => ({ docId: d.id, ref: d.ref, ...d.data() }))
+      let currentOrderItems = hasSubcollection ? itemsSubSnap.docs.map((d: any) => ({ docId: d.id, ref: d.ref, ...d.data() }))
         : (Array.isArray(salesData.items) ? salesData.items.map((it: any, idx: number) => ({ docId: it.item_id || `item_${idx}`, ...it })) : []);
 
       if (currentOrderItems.length === 0) throw err('수주 건에 품목이 존재하지 않습니다.', 400);
@@ -124,10 +122,7 @@ export async function POST(req: NextRequest) {
           const lSupply = shipQty * (Number(oi.price ?? oi.unit_price) || 0);
           calculatedShipmentAmount += lSupply; calculatedSupplyAmount += lSupply; calculatedVatAmount += Math.floor(lSupply * 0.1);
         }
-        const updated: any = { ...oi, shipped_qty: newShipped, remaining_qty: total - newShipped };
-        if (oi.quantity !== undefined) updated.quantity = oi.quantity;
-        if (oi.qty !== undefined) updated.qty = oi.qty;
-        return updated;
+        return { ...oi, shipped_qty: newShipped, remaining_qty: total - newShipped, ...(oi.quantity !== undefined ? { quantity: oi.quantity } : {}), ...(oi.qty !== undefined ? { qty: oi.qty } : {}) };
       });
 
       const whItemsRef = db.collection('Companies').doc(userCompanyCode).collection('Lists').doc(warehouseId).collection('Items');
@@ -147,36 +142,42 @@ export async function POST(req: NextRequest) {
         }
         const currentWhQty = whDocSnap && (whDocSnap.exists || whDocSnap.data) ? Number(whDocSnap.data()?.quantity || 0) : 0;
         if (!whDocSnap || currentWhQty < shipQty) throw err(`[출하 재고 부족] ${it.item_name || it.item_id}의 창고 재고(${currentWhQty}개)가 출하 요청 수량(${shipQty}개)보다 부족합니다.`, 409);
+        it.inventory_item_id = whDocSnap.id;
+        it.inventory_list_id = warehouseId;
         whUpdates.push({ ref: whDocSnap.ref, currentQty: currentWhQty, shipQty, itemId: whDocSnap.id, itemName: it.item_name || whDocSnap.data()?.item_name || it.item_id });
       }
+
+      if (financeOn && (calculatedSupplyAmount + calculatedVatAmount > 0)) await assertMonthOpen(db, userCompanyCode, toKstDateString(), transaction);
 
       for (const upd of whUpdates) {
         const newQty = upd.currentQty - upd.shipQty;
         transaction.update(upd.ref, { quantity: newQty, updated_at: FieldValue.serverTimestamp() });
         transaction.set(db.collection('Companies').doc(userCompanyCode).collection('Inventory_Transactions').doc(), {
-          company_code: userCompanyCode, item_id: upd.itemId, item_name: upd.itemName, list_id: warehouseId,
-          type: 'OUT', quantity: upd.shipQty, previous_quantity: upd.currentQty, new_quantity: newQty,
-          created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: authResult.userData.user_name || '담당자', memo: `수주 출하 (${salesData.order_number || salesOrderId})`,
+          company_code: userCompanyCode, item_id: upd.itemId, item_name: upd.itemName, list_id: warehouseId, type: 'OUT',
+          quantity: upd.shipQty, previous_quantity: upd.currentQty, new_quantity: newQty, created_at: FieldValue.serverTimestamp(),
+          created_by: uid, user_name: authResult.userData.user_name || '담당자', memo: `수주 출하 (${salesData.order_number || salesOrderId})`,
         });
       }
 
       const isFullyShipped = updatedOrderItems.every((it: any) => it.remaining_qty === 0);
-      if (hasSubcollection) {
-        for (const oi of updatedOrderItems) if (oi.ref) transaction.update(oi.ref, { shipped_qty: oi.shipped_qty, remaining_qty: oi.remaining_qty, updated_at: FieldValue.serverTimestamp() });
-      }
+      if (hasSubcollection) for (const oi of updatedOrderItems) if (oi.ref) transaction.update(oi.ref, { shipped_qty: oi.shipped_qty, remaining_qty: oi.remaining_qty, updated_at: FieldValue.serverTimestamp() });
 
+      const finalBranchId = salesData.branch_id || userBranch || '본사';
       const resolvedClientName = clientName || salesData.client_name || salesData.client || '기타';
       transaction.set(shipmentRef, {
         shipment_no: shipmentNo, sales_order_id: salesOrderId, sales_order_no: salesData.order_number || '', client_name: resolvedClientName,
-        branch_id: branchId || salesData.branch_id || userBranch, warehouse_id: warehouseId, carrier_name: carrierName || '', tracking_number: trackingNumber || '',
-        items: requestedItems.map((it: any) => ({ item_id: it.item_id, item_name: it.item_name, spec: it.spec || '', qty: Number(it.qty) || 0, unit_price: Number(it.unit_price) || 0, total_price: (Number(it.qty) || 0) * (Number(it.unit_price) || 0) })),
+        branch_id: finalBranchId, warehouse_id: warehouseId, carrier_name: carrierName || '', tracking_number: trackingNumber || '',
+        items: requestedItems.map((it: any) => ({
+          item_id: it.item_id, item_name: it.item_name, spec: it.spec || '', qty: Number(it.qty) || 0, unit_price: Number(it.unit_price) || 0,
+          total_price: (Number(it.qty) || 0) * (Number(it.unit_price) || 0), inventory_item_id: it.inventory_item_id || null, inventory_list_id: it.inventory_list_id || warehouseId,
+        })),
         total_amount: calculatedShipmentAmount, status: isFullyShipped ? 'SHIPPED' : 'PARTIAL_SHIPPED', memo: memo || '', client_id: salesData.client_id ?? null,
         supply_amount: calculatedSupplyAmount, vat: calculatedVatAmount, shipped_at: new Date(), created_at: new Date(), created_by: uid,
       });
 
       const sl = buildSaleLedger({
         shipmentId: shipmentRef.id, salesOrderId, clientId: salesData.client_id ?? null, clientName: resolvedClientName,
-        supply: calculatedSupplyAmount, vat: calculatedVatAmount, branchId: branchId || salesData.branch_id || userBranch, uid, occurredAt: new Date().toISOString(),
+        supply: calculatedSupplyAmount, vat: calculatedVatAmount, branchId: finalBranchId, uid, occurredAt: new Date().toISOString(),
       });
       if (sl) transaction.set(db.collection('Companies').doc(userCompanyCode).collection('clientReceivables').doc(sl.id), sl.data);
       if (financeOn) {
@@ -192,7 +193,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, shipmentId: shipmentRef.id, shipmentNo });
   } catch (error: any) {
     const s = error?.status ?? error?.statusCode;
-    if (typeof s === 'number' && Number.isInteger(s) && s >= 400 && s <= 599) return NextResponse.json({ error: error.message || '요청 처리 실패' }, { status: s });
-    return NextResponse.json({ error: '서버 내부 오류가 발생했습니다.' }, { status: 500 });
+    const ok = typeof s === 'number' && Number.isInteger(s) && s >= 400 && s <= 599;
+    return NextResponse.json({ error: ok ? error.message || '요청 처리 실패' : '서버 내부 오류가 발생했습니다.' }, { status: ok ? s : 500 });
   }
 }
