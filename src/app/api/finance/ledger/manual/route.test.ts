@@ -54,7 +54,7 @@ describe('POST /api/finance/ledger/manual', () => {
     expect(mocks.processManualLedger).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환', async () => {
+  it('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환', async () => {
     // 기대: userData.company_code 누락 시 401. 실제: manual/route.ts 20행 { status: authResult.status || 401 } 로 200 반환
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_01', userData: {} });
     const res = await POST(postRequest({ side: 'AR', kind: 'SALE' }));
@@ -80,7 +80,7 @@ describe('POST /api/finance/ledger/manual', () => {
     expect(mocks.processManualLedger).toHaveBeenCalledTimes(1);
   });
 
-  it.skip('BUG: Idempotency-Key 헤더 누락 시 라우트 계층에서 400 사전 차단 부재', async () => {
+  it('BUG: Idempotency-Key 헤더 누락 시 라우트 계층에서 400 사전 차단 부재', async () => {
     // 기대: Idempotency-Key 헤더 누락 시 라우트 계층에서 400 차단. 실제: route.ts 36행 빈 문자열 허용해 서비스로 전달
     const req = new NextRequest('http://localhost/api/finance/ledger/manual', {
       method: 'POST',

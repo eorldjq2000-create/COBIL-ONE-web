@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     if (authResult.status !== 200 || !authResult.uid || !authResult.userData?.company_code) {
       return NextResponse.json(
         { error: authResult.error || 'Unauthorized' },
-        { status: authResult.status || 401 }
+        { status: authResult.status !== 200 ? authResult.status : 401 }
       );
     }
     const { uid, userData } = authResult;

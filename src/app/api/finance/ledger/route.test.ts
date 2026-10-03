@@ -50,7 +50,7 @@ describe('GET /api/finance/ledger', () => {
     expect(mocks.queryLedgerDetail).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환', async () => {
+  it('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환', async () => {
     // 기대: userData.company_code가 누락되면 401 Unauthorized를 반환해야 함.
     // 실제: route.ts 20행에서 `{ status: authResult.status || 401 }`을 사용하여 authResult.status=200일 때 HTTP 200과 함께 에러 JSON을 반환함.
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_01', userData: {} });
@@ -90,7 +90,7 @@ describe('GET /api/finance/ledger', () => {
     expect(mocks.queryLedgerDetail).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: client_id가 있을 때 음수 또는 NaN limit에 대한 라우트 계층 사전 검증 부재', async () => {
+  it('BUG: client_id가 있을 때 음수 또는 NaN limit에 대한 라우트 계층 사전 검증 부재', async () => {
     // 기대: limit이 음수(-1)나 유효하지 않은 문자열이면 라우트 계층에서 400 반환해야 함.
     // 실제: 라우트에서 parseInt만 수행하고 유효성 검증 없이 서비스로 그대로 전달함.
     const req = new NextRequest('http://localhost/api/finance/ledger?side=AR&client_id=CLI_1&limit=-10');

@@ -52,7 +52,7 @@ describe('POST /api/finance/ledger/allocations', () => {
     expect(mocks.createLedgerAllocations).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환', async () => {
+  it('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환', async () => {
     // 기대: userData.company_code 누락 시 401. 실제: route.ts 18행 { status: authResult.status || 401 } 로 200 반환
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_01', userData: {} });
     const res = await POST(postRequest({ side: 'AR', pairs: [] }));
@@ -91,7 +91,7 @@ describe('POST /api/finance/ledger/allocations', () => {
     expect(mocks.createLedgerAllocations).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: malformed json 요청 시 라우트에서 400 대신 500 반환', async () => {
+  it('BUG: malformed json 요청 시 라우트에서 400 대신 500 반환', async () => {
     // 기대: 잘못된 JSON 본문 요청 시 400. 실제: allocations/route.ts 42행 req.json()에 .catch() 없어 500
     const req = new NextRequest('http://localhost/api/finance/ledger/allocations', {
       method: 'POST',

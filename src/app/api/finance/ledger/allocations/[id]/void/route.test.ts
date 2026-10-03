@@ -57,7 +57,7 @@ describe('POST /api/finance/ledger/allocations/[id]/void', () => {
     expect(mocks.voidLedgerAllocation).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환', async () => {
+  it('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환', async () => {
     // 기대: userData.company_code 누락 시 401 Unauthorized 반환.
     // 실제: void/route.ts 22행에서 { status: authResult.status || 401 } 로 인해 200 반환.
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_01', userData: {} });

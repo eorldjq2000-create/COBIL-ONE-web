@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     if (authResult.status !== 200 || !authResult.uid || !authResult.userData?.company_code) {
       return NextResponse.json(
         { error: authResult.error || 'Unauthorized' },
-        { status: authResult.status || 401 }
+        { status: authResult.status !== 200 ? authResult.status : 401 }
       );
     }
     const { uid, userData } = authResult;
@@ -39,7 +39,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: '잘못된 요청 형식입니다.' }, { status: 400 });
+    }
     const result = await createLedgerAllocations(adminDb, company_code, uid, idempotencyKey, body);
     return NextResponse.json(result);
   } catch (caught: unknown) {

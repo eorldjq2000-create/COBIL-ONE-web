@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
     if (authResult.status !== 200 || !authResult.uid || !authResult.userData) {
-      return NextResponse.json({ success: false, error: authResult.error || '인증에 실패했습니다.' }, { status: authResult.status || 401 });
+      return NextResponse.json({ success: false, error: authResult.error || '인증에 실패했습니다.' }, { status: authResult.status !== 200 ? authResult.status : 401 });
     }
 
     const company_code = authResult.userData.company_code;

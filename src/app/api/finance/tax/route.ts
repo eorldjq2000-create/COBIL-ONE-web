@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
   try {
     const authResult = await verifyUser(request);
     if (authResult.status !== 200 || !authResult.uid || !authResult.userData?.company_code) {
-      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status !== 200 ? authResult.status : 401 });
     }
     const { uid, userData } = authResult;
     const company_code = userData.company_code;

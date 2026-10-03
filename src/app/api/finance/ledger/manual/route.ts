@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     if (authResult.status !== 200 || !authResult.uid || !authResult.userData?.company_code) {
       return NextResponse.json(
         { error: authResult.error || 'Unauthorized' },
-        { status: authResult.status || 401 }
+        { status: authResult.status !== 200 ? authResult.status : 401 }
       );
     }
     const { uid, userData } = authResult;
@@ -34,6 +34,12 @@ export async function POST(req: NextRequest) {
     }
 
     const idempotencyKey = req.headers.get('Idempotency-Key') || req.headers.get('idempotency-key') || '';
+    if (!idempotencyKey) {
+      return NextResponse.json(
+        { error: '유효한 Idempotency-Key 헤더(8~64자)가 필요합니다.', code: 'IDEMPOTENCY_KEY_REQUIRED' },
+        { status: 400 }
+      );
+    }
     const body = await req.json().catch(() => ({}));
 
     const result = await processManualLedger(adminDb, company_code, uid, idempotencyKey, body);

@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     if (authResult.status !== 200 || !authResult.uid || !authResult.userData?.company_code) {
       return NextResponse.json(
         { error: authResult.error || 'Unauthorized' },
-        { status: authResult.status || 401 }
+        { status: authResult.status !== 200 ? authResult.status : 401 }
       );
     }
     const { uid, userData } = authResult;
@@ -42,11 +42,22 @@ export async function GET(req: NextRequest) {
     }
     const side: LedgerSide = sideParam;
 
+    const limitParam = searchParams.get('limit');
+    let limit: number | undefined = undefined;
+    if (limitParam !== null) {
+      const parsed = Number(limitParam);
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 500) {
+        return NextResponse.json(
+          { error: 'limit 파라미터는 1~500 사이의 정수여야 합니다.', code: 'INVALID_LIMIT' },
+          { status: 400 }
+        );
+      }
+      limit = parsed;
+    }
+
     const clientId = searchParams.get('client_id');
     if (clientId) {
       const cursor = searchParams.get('cursor') || undefined;
-      const limitParam = searchParams.get('limit');
-      const limit = limitParam ? parseInt(limitParam, 10) : undefined;
       const detail = await queryLedgerDetail(adminDb, company_code, side, clientId, { cursor, limit });
       return NextResponse.json({ success: true, ...detail });
     }

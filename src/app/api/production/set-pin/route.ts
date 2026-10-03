@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
   try {
     const authResult = await verifyUser(request);
     if (authResult.status !== 200 || !authResult.userData || !authResult.uid) {
-      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status !== 200 ? authResult.status : 401 });
     }
     const uid = authResult.uid;
 
