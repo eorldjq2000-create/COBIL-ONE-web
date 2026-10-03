@@ -1,6 +1,6 @@
  "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
@@ -31,6 +31,7 @@ export function useShipmentCreator() {
   // 배송 정보 상태
   const [carrier, setCarrier] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
+  const orderKeysRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
     const cc = appUser?.company_code;
@@ -84,6 +85,11 @@ export function useShipmentCreator() {
     const token = localStorage.getItem("cobil_auth_token") || "";
     const cc = appUser?.company_code || "";
 
+    if (!orderKeysRef.current[selectedOrderId]) {
+      orderKeysRef.current[selectedOrderId] = crypto.randomUUID();
+    }
+    const idempotencyKey = orderKeysRef.current[selectedOrderId];
+
     try {
       const res = await fetch("/api/scm", {
         method: "POST",
@@ -94,6 +100,7 @@ export function useShipmentCreator() {
         body: JSON.stringify({
           action: "CREATE_SHIPMENT",
           payload: {
+            idempotency_key: idempotencyKey,
             shipmentData: {
               order_id: selectedOrderId,
               order_number: orders.find(o => o.id === selectedOrderId)?.order_number || "",
@@ -107,6 +114,7 @@ export function useShipmentCreator() {
       });
 
       if (res.ok) {
+        delete orderKeysRef.current[selectedOrderId];
         toast.success("출하 지시 및 배송 송장 등록이 완료되었습니다.");
         router.push("/orders/shipments");
       } else {

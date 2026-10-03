@@ -1,6 +1,5 @@
 "use client";
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { PackageCheck, Truck, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
@@ -10,14 +9,14 @@ import { collection, query, where, getDocs } from "firebase/firestore";
 import { toast } from 'sonner';
 
 interface SalesShipmentFrameProps { salesOrders: any[]; canWrite: boolean; onRefresh?: () => void; }
-
 export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }: SalesShipmentFrameProps) {
   const { t } = useLanguage(), { appUser } = useAuth(), apiFetch = useApiClient();
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState("");
   const [lineQtys, setLineQtys] = useState<Record<string, Record<string, number>>>({});
-
+  const orderKeysRef = useRef<Record<string, string>>({});
+  const orderLinesHashRef = useRef<Record<string, string>>({});
   useEffect(() => {
     const cc = appUser?.company_code;
     if (!cc) return;
@@ -25,22 +24,17 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
       .then((snap) => setWarehouses(snap.docs.map((d) => ({ id: d.id, name: `[${d.data().branch_id || "공통"}] ${d.data().list_name || d.data().name || d.id}` }))))
       .catch(console.error);
   }, [appUser]);
-
-  const pendingOrders = salesOrders.filter(o => o.status !== 'SHIPPED' && o.status !== 'CANCELED' && o.status !== 'CANCELLED' && o.status !== 'REJECTED');
+  const pendingOrders = salesOrders.filter(o => !['SHIPPED', 'CANCELED', 'CANCELLED', 'REJECTED'].includes(o.status));
   const shippedOrders = salesOrders.filter(o => o.status === 'SHIPPED');
-
   const handleQtyChange = (orderId: string, itemKey: string, val: number, maxQty: number) => {
     const clamped = Math.max(0, Math.min(maxQty, Math.floor(val)));
     setLineQtys(prev => ({ ...prev, [orderId]: { ...(prev[orderId] || {}), [itemKey]: isNaN(clamped) ? 0 : clamped } }));
   };
-
   const handleProcessShipment = async (order: any) => {
     if (!canWrite) return toast.error(t('출하 처리 권한이 없습니다.'));
     if (!selectedWarehouseId) return toast.error(t('창고를 선택해주세요.'));
-
     const orderItems = Array.isArray(order.items) ? order.items : [];
     let lines: { item_key: string; qty: number }[] | undefined = undefined;
-
     if (orderItems.length > 0) {
       const builtLines: { item_key: string; qty: number }[] = [];
       for (let idx = 0; idx < orderItems.length; idx++) {
@@ -53,39 +47,47 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
       if (builtLines.length === 0) return toast.error(t('출하할 수량을 1개 이상 입력해주세요.'));
       lines = builtLines;
     }
-
+    const orderId = order.id;
+    const linesKey = JSON.stringify(lines ?? []);
+    if (!orderKeysRef.current[orderId] || orderLinesHashRef.current[orderId] !== linesKey) {
+      orderKeysRef.current[orderId] = crypto.randomUUID();
+      orderLinesHashRef.current[orderId] = linesKey;
+    }
+    const idemKey = orderKeysRef.current[orderId];
     setSubmittingId(order.id);
     try {
+      const payload = {
+        salesOrderId: order.id, clientName: order.client, branchId: order.branch_id,
+        warehouseId: selectedWarehouseId, totalAmount: order.amount, lines,
+      };
       const res = await apiFetch('/api/logistics/shipments', {
         method: 'POST',
-        body: JSON.stringify({ salesOrderId: order.id, clientName: order.client, branchId: order.branch_id, warehouseId: selectedWarehouseId, totalAmount: order.amount, lines })
+        headers: { 'Idempotency-Key': idemKey },
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('출하 처리 중 오류가 발생했습니다.'));
+      delete orderKeysRef.current[orderId];
+      delete orderLinesHashRef.current[orderId];
       toast.success(t('성공적으로 출하 처리되었습니다.'));
       if (onRefresh) onRefresh();
     } catch (err: any) {
       toast.error(err.message || t('출하 처리 실패'));
     } finally { setSubmittingId(null); }
   };
-
   const handleEdiDownload = async (orderId: string) => {
     try {
       const res = await apiFetch('/api/scm/edi856/sftp', { method: 'POST', body: JSON.stringify({ orderId }) });
       const data = await res.json();
       if (!res.ok || !data.success) return toast.error(data.error || 'EDI 856 처리 실패');
-      if (data.mode === 'auto') {
-        toast.success(t('거래처 SFTP로 자동 전송되었습니다.'));
-      } else {
-        const blob = new Blob([data.ediText], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob), a = document.createElement('a');
-        a.href = url; a.download = `EDI856_ASN_${orderId}.edi`; a.click();
-        URL.revokeObjectURL(url);
-        toast.success(t('ASN 파일이 다운로드되었습니다.'));
-      }
+      if (data.mode === 'auto') return toast.success(t('거래처 SFTP로 자동 전송되었습니다.'));
+      const blob = new Blob([data.ediText], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = `EDI856_ASN_${orderId}.edi`; a.click();
+      URL.revokeObjectURL(url);
+      toast.success(t('ASN 파일이 다운로드되었습니다.'));
     } catch (err: any) { toast.error(err.message || 'EDI 856 요청 실패'); }
   };
-
   return (
     <div className="w-full h-full p-6 bg-slate-50 dark:bg-neutral-900 overflow-y-auto">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -105,7 +107,6 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
             </select>
           </div>
         </div>
-
         <div className="space-y-4">
           <h2 className="text-lg font-bold text-slate-700 dark:text-neutral-300 flex items-center gap-2">
             <AlertCircle className="w-5 h-5 text-amber-500" />{t('출하 대기 수주 목록')} ({pendingOrders.length})
@@ -129,7 +130,6 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
                       </div>
                       <span className="text-base font-bold text-blue-600">₩{(order.amount || 0).toLocaleString()}</span>
                     </div>
-
                     {orderItems.length > 0 && (
                       <div className="space-y-2 border-t border-slate-100 dark:border-neutral-700/60 pt-3">
                         <div className="text-xs font-bold text-slate-600 dark:text-neutral-400">{t('품목별 출하 수량')}</div>
@@ -154,7 +154,6 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
                         </div>
                       </div>
                     )}
-
                     <button onClick={() => handleProcessShipment(order)} disabled={submittingId === order.id} className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow transition flex items-center justify-center gap-2 disabled:opacity-50">
                       <PackageCheck className="w-4 h-4" />{submittingId === order.id ? t('처리 중...') : t('1-클릭 출하 확정')}
                     </button>
@@ -164,7 +163,6 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
             </div>
           )}
         </div>
-
         <div className="space-y-4 pt-6">
           <h2 className="text-lg font-bold text-slate-700 dark:text-neutral-300 flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5 text-emerald-500" />{t('최근 출하 완료 이력')} ({shippedOrders.length})
