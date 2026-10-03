@@ -14,6 +14,12 @@ vi.mock('@/lib/verify-firebase-token', () => ({
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: mocks.getAdminDb,
 }));
+vi.mock('firebase-admin/firestore', () => ({
+  FieldValue: {
+    serverTimestamp: vi.fn(() => 'server-timestamp'),
+    increment: vi.fn((n: number) => ({ _increment: n })),
+  },
+}));
 vi.mock('@/lib/rateLimit', () => ({
   checkRateLimit: mocks.checkRateLimit,
 }));
@@ -42,11 +48,13 @@ describe('POST /api/auth/register-staff - Input Validation (Zod)', () => {
       email: 'tester@cobil.kr',
     });
     runTransactionMock = vi.fn();
+    const queryMock = { where: vi.fn(() => queryMock) };
+    const colMock = {
+      doc: vi.fn((id: string) => ({ id, collection: vi.fn(() => colMock) })),
+      where: vi.fn(() => queryMock),
+    };
     mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn(() => ({
-        doc: vi.fn((id: string) => ({ id })),
-        where: vi.fn(() => ({})),
-      })),
+      collection: vi.fn(() => colMock),
       runTransaction: runTransactionMock,
     });
   });
@@ -148,7 +156,8 @@ describe('POST /api/auth/register-staff - Input Validation (Zod)', () => {
               data: () => ({ planType: 'COMPANY_15', currentStaffCount: 1 }),
             };
           }
-          return { exists: false };
+          if (ref?.id) return { exists: false };
+          return { docs: [] };
         }),
         set: vi.fn(),
         update: vi.fn(),

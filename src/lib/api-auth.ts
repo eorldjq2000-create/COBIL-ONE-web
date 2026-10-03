@@ -4,7 +4,7 @@ import { adminApp, getAdminDb } from './firebase-admin';
 import { verifyFirebaseIdToken } from './verify-firebase-token';
 import { evaluateAccess, AuthGateOptions } from './authGate';
 import { accessGate } from './mfaPolicy';
-import { modulesForApiPath, checkCompanyModules } from '@/lib/subscription/apiModuleGate';
+import { checkApiModuleAccess } from '@/lib/billing/userModuleGate';
 
 export { type AuthGateOptions } from './authGate';
 
@@ -168,11 +168,12 @@ export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): 
     const gateResult = evaluateAccess(tokenResult.userData, opts);
     if (!gateResult.ok) return { error: gateResult.code, status: gateResult.status };
 
-    const path = ('nextUrl' in request && request.nextUrl?.pathname) ? request.nextUrl.pathname : (request.url ? new URL(request.url, 'http://localhost').pathname : '');
-    const mods = modulesForApiPath(path);
-    if (Array.isArray(mods) && !(await checkCompanyModules(tokenResult.userData.company_code, mods, tokenResult.userData.role))) {
-      return { error: 'MODULE_NOT_SUBSCRIBED', status: 403 };
-    }
+    const path = ('nextUrl' in request && request.nextUrl?.pathname)
+      ? request.nextUrl.pathname : (request.url ? new URL(request.url, 'http://localhost').pathname : '');
+    const gateCheck = await checkApiModuleAccess({
+      company_code: tokenResult.userData.company_code, path, userData: tokenResult.userData,
+    });
+    if (!gateCheck.ok) return { error: gateCheck.error || 'MODULE_NOT_SUBSCRIBED', status: gateCheck.status || 403 };
     return { uid: tokenResult.uid, userData: tokenResult.userData, status: 200 };
   } catch (error: unknown) {
     console.error('User verification error:', error);
@@ -183,9 +184,7 @@ export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): 
 export async function verifyIdentity(request: NextRequest): Promise<VerifiedIdentityResult> {
   try {
     const tokenResult = await verifyTokenWithMfa(request);
-    if (tokenResult.status !== 200 || !tokenResult.uid) {
-      return { error: tokenResult.error || 'Unauthorized', status: tokenResult.status };
-    }
+    if (tokenResult.status !== 200 || !tokenResult.uid) return { error: tokenResult.error || 'Unauthorized', status: tokenResult.status };
     if (!tokenResult.userData) return { uid: tokenResult.uid, status: 200 };
 
     const gateResult = evaluateAccess(tokenResult.userData, { allowPending: true });

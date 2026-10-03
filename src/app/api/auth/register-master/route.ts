@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
       const now = new Date();
       const trialEndsAt = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString();
 
-      // 3. Companies 문서 생성 (currentStaffCount = 1 포함)
+      // 3. Companies 문서 생성 (seat_assignment_started_at 포함)
       transaction.set(companyRef, {
         company_code,
         company_name: companyName,
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
         trial_ends_at: trialEndsAt,
         maxStaff: 1,
         maxLists: 9999,
-        currentStaffCount: 1,
+        seat_assignment_started_at: now,
         ai_token_balance: DEFAULT_SIGNUP_TOKENS,
         token_lots_migrated_at: now,
         created_at: now
@@ -141,12 +141,13 @@ export async function POST(req: NextRequest) {
       companyCode: result
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Register master error:', error);
-    if (error.message === 'ALREADY_REGISTERED') {
+    const msg = (error as { message?: string })?.message;
+    if (msg === 'ALREADY_REGISTERED') {
       return NextResponse.json({ error: '이미 가입된 유저이거나 소속된 회사가 있습니다.' }, { status: 409 });
     }
-    if (error.message === 'CODE_COLLISION') {
+    if (msg === 'CODE_COLLISION') {
       return NextResponse.json({ error: '코드 생성 충돌. 다시 시도해주세요.' }, { status: 500 });
     }
     return NextResponse.json({ error: '서버 오류가 발생했습니다.' }, { status: 500 });

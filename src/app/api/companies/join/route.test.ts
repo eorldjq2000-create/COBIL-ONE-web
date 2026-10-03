@@ -14,19 +14,33 @@ vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: mocks.getAdminDb,
 }));
 vi.mock('firebase-admin/firestore', () => ({
-  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
+  FieldValue: {
+    serverTimestamp: vi.fn(() => 'server-timestamp'),
+    increment: vi.fn((n: number) => ({ _increment: n })),
+  },
 }));
 
 import { POST } from './route';
 
 function setupDb(getImpl: (ref: any) => any, updateMock = vi.fn(), setMock = vi.fn()) {
   const runTransaction = vi.fn(async (cb) => cb({
-    get: vi.fn().mockImplementation(getImpl),
+    get: vi.fn().mockImplementation(async (ref: any) => {
+      const res = await getImpl(ref);
+      if (res && (res.exists !== undefined || res.docs !== undefined)) return res;
+      return { docs: [] };
+    }),
     update: updateMock,
     set: setMock,
   }));
+  const queryObj = {
+    where: vi.fn(() => queryObj),
+  };
+  const colObj = {
+    doc: vi.fn((id: string) => ({ id, collection: vi.fn(() => colObj) })),
+    where: vi.fn(() => queryObj),
+  };
   mocks.getAdminDb.mockReturnValue({
-    collection: vi.fn(() => ({ doc: vi.fn((id: string) => ({ id })) })),
+    collection: vi.fn(() => colObj),
     runTransaction,
   });
   return { updateMock, setMock, runTransaction };

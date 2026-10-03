@@ -3,7 +3,15 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { generateInviteCode, formatInviteCode, hashInviteCode } from '@/lib/hr/staffInvites/inviteCode';
+import { getPricingConfig } from '@/lib/billing/seatPolicy.server';
 import { getPlanLimits } from '@/lib/planLimits';
+import {
+  getSeatTable,
+  tallySeats,
+  type ModuleId,
+  type UserLike,
+  type InviteLike,
+} from '@/lib/billing/seatPolicy';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -41,13 +49,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
     await adminDb.runTransaction(async (transaction) => {
       const inviteSnap = await transaction.get(inviteRef);
-      if (!inviteSnap.exists) {
-        throw new Error('INVITE_NOT_FOUND');
-      }
+      if (!inviteSnap.exists) throw new Error('INVITE_NOT_FOUND');
 
       const inviteData = inviteSnap.data();
       const currentStatus = inviteData?.status;
-
       if (currentStatus === 'ACCEPTED' || currentStatus === 'CANCELED') {
         throw new Error('INVITE_NOT_REISSUABLE');
       }
@@ -56,33 +61,53 @@ export async function POST(req: NextRequest, context: RouteContext) {
         (inviteData?.expires_at && inviteData.expires_at.toDate() <= now);
 
       const companySnap = await transaction.get(companyRef);
-      if (!companySnap.exists) {
-        throw new Error('INVALID_COMPANY');
-      }
+      if (!companySnap.exists) throw new Error('INVALID_COMPANY');
 
-      const companyData = companySnap.data();
+      const companyData = companySnap.data() || {};
+      const pricing = await getPricingConfig(transaction);
+      const seatTable = getSeatTable(companyData, pricing);
 
       if (isExpired) {
-        let currentStaffCount = companyData?.currentStaffCount || 0;
-        if (currentStaffCount === 0) {
-          const usersSnap = await transaction.get(
-            adminDb.collection('Users').where('company_code', '==', company_code)
-          );
-          currentStaffCount = usersSnap.size || 0;
+        const usersSnap = await transaction.get(
+          adminDb.collection('Users').where('company_code', '==', company_code)
+        );
+        const nonWithdrawn: UserLike[] = [];
+        for (const doc of usersSnap.docs) {
+          const u = doc.data() as UserLike;
+          if (u.status === 'WITHDRAWN' || u.is_withdrawn === true) continue;
+          nonWithdrawn.push({
+            uid: doc.id, role: u.role, moduleAccess: u.moduleAccess,
+            status: u.status, is_withdrawn: u.is_withdrawn,
+            created_at: u.created_at,
+          });
         }
 
         const pendingSnap = await transaction.get(
           adminDb.collection('Companies').doc(company_code).collection('StaffInvites').where('status', '==', 'PENDING')
         );
+        const otherPending: InviteLike[] = [];
+        for (const doc of pendingSnap.docs) {
+          if (doc.id === id) continue;
+          const inv = doc.data() as InviteLike;
+          otherPending.push({
+            id: doc.id, status: inv.status, module_access: inv.module_access,
+            expires_at: inv.expires_at, expiresAt: inv.expiresAt,
+          });
+        }
 
-        const pendingCount = (pendingSnap.docs || []).filter((d) => {
-          if (d.id === id) return false;
-          const exp = d.data()?.expires_at;
-          return exp && exp.toDate() > now;
-        }).length;
-
-        const maxStaff = getPlanLimits(companyData).maxStaff;
-        if (currentStaffCount + pendingCount + 1 > maxStaff) {
+        if (companyData.subscriptionStatus === 'ACTIVE') {
+          const inviteMods: ModuleId[] = Array.isArray(inviteData?.module_access)
+            ? inviteData.module_access
+            : seatTable.seatModules;
+          const currentTally = tallySeats(nonWithdrawn, otherPending, seatTable.seatModules, companyData, now.getTime());
+          for (const m of inviteMods) {
+            const used = currentTally[m]?.used || 0;
+            const capacity = seatTable.modules[m]?.capacity || 0;
+            if (used + 1 > capacity) {
+              throw new Error('SEAT_LIMIT');
+            }
+          }
+        } else if (nonWithdrawn.length + otherPending.length + 1 > getPlanLimits(companyData).maxStaff) {
           throw new Error('SEAT_LIMIT');
         }
       }
@@ -101,19 +126,9 @@ export async function POST(req: NextRequest, context: RouteContext) {
     });
 
     const link = `/ko/register-staff#invite=${formattedCode}`;
-
     return NextResponse.json(
-      {
-        inviteId: id,
-        code: formattedCode,
-        link,
-        expires_at: newExpiresDate.toISOString(),
-      },
-      {
-        headers: {
-          'Cache-Control': 'no-store, private',
-        },
-      }
+      { inviteId: id, code: formattedCode, link, expires_at: newExpiresDate.toISOString() },
+      { headers: { 'Cache-Control': 'no-store, private' } }
     );
   } catch (error: unknown) {
     const msg = (error as { message?: string })?.message;

@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
         const companyData = companySnap.data();
         const currentStaffCount = companyData?.currentStaffCount || 0;
         transaction.update(companyRef, {
-          currentStaffCount: Math.max(0, currentStaffCount - 1)
+          currentStaffCount: Math.max(0, currentStaffCount - 1),
         });
       }
 
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
         custom_permissions: {},
         branch: null,
         branch_id: null,
-        is_approved: null // Clear approval state
+        is_approved: null, // Clear approval state
       });
     });
 

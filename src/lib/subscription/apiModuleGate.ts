@@ -12,6 +12,7 @@ export const API_ROUTE_MODULES: Record<string, ApiRouteGateTarget> = {
   '/api/payments': 'EXEMPT',
   '/api/settings': 'EXEMPT',
   '/api/companies': 'EXEMPT',
+  '/api/company': 'EXEMPT',
   '/api/ai': 'EXEMPT',
   '/api/summarize': 'EXEMPT',
   '/api/sync': 'EXEMPT',
@@ -63,6 +64,7 @@ export const API_ROUTE_MODULES: Record<string, ApiRouteGateTarget> = {
   '/api/analytics/abc': ['sales', 'finance', 'scm'],
 
   // hr
+  '/api/hr/staff-invites': ['core', 'scm', 'production', 'sales', 'finance', 'hr', 'approval', 'qms'],
   '/api/hr': ['hr'],
 
   // qms

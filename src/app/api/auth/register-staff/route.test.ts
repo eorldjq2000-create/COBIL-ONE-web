@@ -13,7 +13,10 @@ vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: mocks.getAdminDb,
 }));
 vi.mock('firebase-admin/firestore', () => ({
-  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
+  FieldValue: {
+    serverTimestamp: vi.fn(() => 'server-timestamp'),
+    increment: vi.fn((n: number) => ({ _increment: n })),
+  },
 }));
 
 import { POST } from './route';
@@ -41,7 +44,7 @@ describe('POST /api/auth/register-staff', () => {
     const runTransaction = vi.fn(async (cb) => {
       const transaction = {
         get: vi.fn().mockImplementation(async (ref: any) => {
-          if (ref.id === 'COMP-A') {
+          if (ref?.id === 'COMP-A') {
             return {
               exists: true,
               data: () => ({
@@ -52,7 +55,8 @@ describe('POST /api/auth/register-staff', () => {
               }),
             };
           }
-          return { exists: false };
+          if (ref?.id) return { exists: false };
+          return { docs: [] };
         }),
         set: setMock,
         update: updateMock,
@@ -60,9 +64,13 @@ describe('POST /api/auth/register-staff', () => {
       return await cb(transaction);
     });
 
-    const docMock = vi.fn((id: string) => ({ id }));
+    const queryMock = { where: vi.fn(() => queryMock) };
+    const colMock = {
+      doc: vi.fn((id: string) => ({ id, collection: vi.fn(() => colMock) })),
+      where: vi.fn(() => queryMock),
+    };
     mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn(() => ({ doc: docMock })),
+      collection: vi.fn(() => colMock),
       runTransaction,
     });
 

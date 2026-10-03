@@ -7,6 +7,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/verify-firebase-token', () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
+vi.mock('firebase-admin/firestore', () => ({
+  FieldValue: {
+    serverTimestamp: vi.fn(() => 'server-timestamp'),
+    increment: vi.fn((n: number) => ({ _increment: n })),
+  },
+}));
 vi.mock('@/lib/rateLimit', () => ({ checkRateLimit: mocks.checkRateLimit }));
 vi.mock('@/services/hr/acceptStaffInvite', async () => {
   const actual = await vi.importActual<typeof import('@/services/hr/acceptStaffInvite')>('@/services/hr/acceptStaffInvite');
@@ -30,12 +36,18 @@ describe('POST /api/auth/register-staff - Invite Code integration', () => {
     });
 
     const setMock = vi.fn();
+    const queryMock = { where: vi.fn(() => queryMock) };
+    const colMock = {
+      doc: vi.fn((id: string) => ({ id, collection: vi.fn(() => colMock) })),
+      where: vi.fn(() => queryMock),
+    };
     mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn(() => ({ doc: vi.fn((id: string) => ({ id })), where: vi.fn(() => ({})) })),
+      collection: vi.fn(() => colMock),
       runTransaction: vi.fn(async (cb) => cb({
         get: vi.fn().mockImplementation(async (ref: { id?: string }) => {
-          if (ref.id === 'COMP-INV') return { exists: true, data: () => ({ company_name: 'Invite Corp', planType: 'COMPANY_15', currentStaffCount: 5 }) };
-          return { exists: false };
+          if (ref?.id === 'COMP-INV') return { exists: true, data: () => ({ company_name: 'Invite Corp', planType: 'COMPANY_15', currentStaffCount: 5 }) };
+          if (ref?.id) return { exists: false };
+          return { docs: [] };
         }),
         set: setMock, update: vi.fn(),
       })),
@@ -69,12 +81,18 @@ describe('POST /api/auth/register-staff - Invite Code integration', () => {
     mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'uid-err', email: 'err@cobil.kr' });
     mocks.acceptStaffInvite.mockRejectedValue(new StaffInviteError('유효하지 않은 초대 코드입니다.', 'INVALID_INVITE', 400));
 
+    const queryMock = { where: vi.fn(() => queryMock) };
+    const colMock = {
+      doc: vi.fn((id: string) => ({ id, collection: vi.fn(() => colMock) })),
+      where: vi.fn(() => queryMock),
+    };
     mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn(() => ({ doc: vi.fn((id: string) => ({ id })) })),
+      collection: vi.fn(() => colMock),
       runTransaction: vi.fn(async (cb) => cb({
         get: vi.fn().mockImplementation(async (ref: { id?: string }) => {
-          if (ref.id === 'COMP-A') return { exists: true, data: () => ({ company_name: 'Test Corp', planType: 'COMPANY_15', currentStaffCount: 2 }) };
-          return { exists: false };
+          if (ref?.id === 'COMP-A') return { exists: true, data: () => ({ company_name: 'Test Corp', planType: 'COMPANY_15', currentStaffCount: 2 }) };
+          if (ref?.id) return { exists: false };
+          return { docs: [] };
         }),
         set: vi.fn(), update: vi.fn(),
       })),
@@ -93,12 +111,29 @@ describe('POST /api/auth/register-staff - Invite Code integration', () => {
     mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'regular-uid', email: 'reg@cobil.kr' });
     const futureDate = new Date(Date.now() + 1000000);
 
+    const userDocs = Array.from({ length: 13 }, (_, i) => ({
+      data: () => ({ uid: `u-${i}`, status: 'ACTIVE' }),
+    }));
+    const inviteDocs = [
+      { data: () => ({ expires_at: { toDate: () => futureDate } }) },
+      { data: () => ({ expires_at: { toDate: () => futureDate } }) },
+    ];
+
+    const colMock = {
+      doc: vi.fn((id: string) => ({ id, collection: vi.fn(() => colMock) })),
+      where: vi.fn((field: string) => ({
+        _type: field === 'company_code' ? 'users' : 'invites',
+      })),
+    };
+
     mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn(() => ({ doc: vi.fn((id: string) => ({ id })), where: vi.fn(() => ({})) })),
+      collection: vi.fn(() => colMock),
       runTransaction: vi.fn(async (cb) => cb({
-        get: vi.fn().mockImplementation(async (ref: { id?: string }) => {
-          if (ref.id === 'COMP-FULL') return { exists: true, data: () => ({ company_name: 'Full Corp', planType: 'COMPANY_15', currentStaffCount: 13 }) };
-          return { docs: [{ data: () => ({ expires_at: { toDate: () => futureDate } }) }, { data: () => ({ expires_at: { toDate: () => futureDate } }) }] };
+        get: vi.fn().mockImplementation(async (ref: any) => {
+          if (ref?.id === 'COMP-FULL') return { exists: true, data: () => ({ company_name: 'Full Corp', planType: 'COMPANY_15', currentStaffCount: 13 }) };
+          if (ref?._type === 'users') return { docs: userDocs };
+          if (ref?._type === 'invites') return { docs: inviteDocs };
+          return { docs: [] };
         }),
         set: vi.fn(), update: vi.fn(),
       })),

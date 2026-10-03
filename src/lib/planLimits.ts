@@ -28,7 +28,7 @@ export const getPlanLimits = (userDataOrPlanType?: any | null) => {
   const trialEndsAt = userDataOrPlanType?.trial_ends_at || userDataOrPlanType?.trialEndsAt;
   const isTrialActive = trialEndsAt ? new Date(trialEndsAt).getTime() > Date.now() : false;
 
-  if (type === 'TRIAL' || type === 'PRO_BUSINESS' || isTrialActive) {
+  if (type === 'TRIAL' || type === 'PRO_BUSINESS' || isTrialActive || userDataOrPlanType?.subscriptionStatus === 'TRIAL') {
     return {
       maxLists: 50,
       maxStaff: 50,

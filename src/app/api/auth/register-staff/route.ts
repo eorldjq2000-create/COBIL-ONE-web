@@ -3,9 +3,11 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
-import { getPlanLimits } from '@/lib/planLimits';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { acceptStaffInvite, StaffInviteError } from '@/services/hr/acceptStaffInvite';
+import { hashInviteCode } from '@/lib/hr/staffInvites/inviteCode';
+import { getPricingConfig } from '@/lib/billing/seatPolicy.server';
+import { getSeatTable, type ModuleId } from '@/lib/billing/seatPolicy';
 
 const registerStaffBodySchema = z.object({
   company_code: z.string().min(1),
@@ -70,9 +72,7 @@ export async function POST(req: NextRequest) {
       const userRef = getAdminDb().collection('Users').doc(uid);
       const userDoc = await transaction.get(userRef);
 
-      if (userDoc.exists) {
-        throw new Error('ALREADY_REGISTERED');
-      }
+      if (userDoc.exists) throw new Error('ALREADY_REGISTERED');
 
       let actualCompanyCode = cleanCode;
       let targetBranchName: string | null = null;
@@ -91,28 +91,27 @@ export async function POST(req: NextRequest) {
 
       const companyRef = getAdminDb().collection('Companies').doc(actualCompanyCode);
       const companySnap = await transaction.get(companyRef);
-
-      if (!companySnap.exists) {
-        throw new Error('INVALID_COMPANY');
-      }
+      if (!companySnap.exists) throw new Error('INVALID_COMPANY');
 
       const companyData = companySnap.data();
       if (companyData?.planType === 'PERSONAL') throw new Error('PERSONAL_PLAN');
       if (companyData?.is_blocked) throw new Error('BLOCKED_COMPANY');
 
-      let currentStaffCount = companyData?.currentStaffCount || 0;
-      if (currentStaffCount === 0) {
-        const usersSnap = await transaction.get(
-          getAdminDb().collection('Users').where('company_code', '==', actualCompanyCode)
-        );
-        currentStaffCount = usersSnap.size || 0;
-      }
-
-      const planLimits = getPlanLimits(companyData);
-      const maxStaff = planLimits.maxStaff;
+      const pricing = await getPricingConfig(transaction);
+      const seatTable = getSeatTable(companyData || {}, pricing);
       const now = new Date();
 
       if (invite_code) {
+        const compDoc = getAdminDb().collection('Companies').doc(actualCompanyCode);
+        const invitesCol = compDoc.collection('StaffInvites');
+        let explicitModuleAccess: ModuleId[] | undefined = undefined;
+        const codeHash = hashInviteCode(actualCompanyCode, invite_code);
+        const inviteSnap = await transaction.get(invitesCol.where('code_hash', '==', codeHash));
+        if (inviteSnap && !inviteSnap.empty && inviteSnap.docs?.[0]) {
+          const invData = inviteSnap.docs[0].data();
+          if (Array.isArray(invData.module_access)) explicitModuleAccess = invData.module_access;
+        }
+
         const accepted = await acceptStaffInvite({
           transaction,
           company_code: actualCompanyCode,
@@ -122,11 +121,10 @@ export async function POST(req: NextRequest) {
         });
 
         transaction.update(companyRef, {
-          currentStaffCount: currentStaffCount + 1,
           invite_quota_rev: FieldValue.increment(1),
         });
 
-        transaction.set(userRef, {
+        const userDataToSet: Record<string, unknown> = {
           uid, email: decodedToken.email || '',
           company_code: actualCompanyCode, company_name: companyData?.company_name || null,
           branch: accepted.branch, role: 'staff', rank: accepted.rank, custom_permissions: {},
@@ -136,22 +134,33 @@ export async function POST(req: NextRequest) {
           invited_via: accepted.inviteId, sessionId: sessionId || '',
           marketing_consent: Boolean(agreeMarketing),
           marketing_consent_date: agreeMarketing ? now : null,
-        });
+        };
+        if (explicitModuleAccess !== undefined) {
+          userDataToSet.moduleAccess = explicitModuleAccess;
+        }
+
+        transaction.set(userRef, userDataToSet);
       } else {
+        const usersCol = getAdminDb().collection('Users');
+        const usersSnap = await transaction.get(usersCol.where('company_code', '==', actualCompanyCode));
+        const nonWithdrawn = (usersSnap?.docs || []).filter((d) => {
+          const u = d.data();
+          return u.status !== 'WITHDRAWN' && u.is_withdrawn !== true;
+        }).length;
+
         const invitesCol = getAdminDb().collection(`Companies/${actualCompanyCode}/StaffInvites`);
-        const invitesQuery = invitesCol.where ? invitesCol.where('status', '==', 'PENDING') : invitesCol;
-        const pendingSnap = await transaction.get(invitesQuery);
+        const pendingSnap = await transaction.get(invitesCol.where('status', '==', 'PENDING'));
         const pendingCount = (pendingSnap?.docs || []).filter((d) => {
           const exp = d.data()?.expires_at;
           return exp && exp.toDate() > now;
         }).length;
 
-        if (currentStaffCount + pendingCount >= maxStaff) {
+        if (nonWithdrawn + pendingCount >= seatTable.joinCap) {
           throw new Error('LIMIT_EXCEEDED');
         }
 
         transaction.update(companyRef, {
-          currentStaffCount: currentStaffCount + 1,
+          invite_quota_rev: FieldValue.increment(1),
         });
 
         transaction.set(userRef, {
@@ -170,13 +179,11 @@ export async function POST(req: NextRequest) {
     if (error instanceof StaffInviteError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
-
     const msg = (error as { message?: string })?.message || '';
     const mapped = ERROR_MAP[msg];
     if (mapped) {
       return NextResponse.json({ error: mapped.error, code: mapped.code }, { status: mapped.status });
     }
-
     return NextResponse.json({ error: '서버 오류가 발생했습니다.', code: 'SERVER_ERROR' }, { status: 500 });
   }
 }
