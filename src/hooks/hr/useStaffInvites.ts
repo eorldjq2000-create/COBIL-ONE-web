@@ -98,22 +98,27 @@ export function useStaffInvites() {
   );
 
   const sendImport = useCallback(
-    async <T>(file: File, mode: 'preview' | 'commit'): Promise<T> => {
+    async <T>(file: File, mode: 'preview' | 'commit', moduleAccess?: string[]): Promise<T> => {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('mode', mode);
+      if (moduleAccess && moduleAccess.length > 0) {
+        formData.append('module_access', JSON.stringify(moduleAccess));
+      }
       return request<T>('/api/hr/staff-invites/import', { method: 'POST', body: formData });
     },
     [request]
   );
 
   const preview = useCallback(
-    (file: File) => sendImport<StaffInvitePreviewResponse>(file, 'preview'),
+    (file: File, moduleAccess?: string[]) =>
+      sendImport<StaffInvitePreviewResponse>(file, 'preview', moduleAccess),
     [sendImport]
   );
 
   const commit = useCallback(
-    (file: File) => sendImport<StaffInviteCommitResponse>(file, 'commit'),
+    (file: File, moduleAccess?: string[]) =>
+      sendImport<StaffInviteCommitResponse>(file, 'commit', moduleAccess),
     [sendImport]
   );
 

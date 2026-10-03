@@ -5,6 +5,7 @@ import { StaffUser, WorkType } from "@/hooks/useStaffManagement";
 import { RankWeight } from "@/contexts/AuthContext";
 import { StaffRowActions } from "./StaffRowActions";
 import { EmployeeIdCell } from "./EmployeeIdCell";
+import { StaffModuleCells } from "./StaffModuleCells";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { maskEmail } from "@/lib/security/masking";
 
@@ -27,6 +28,10 @@ interface StaffTableRowProps {
   activeBranches: string[];
   workTypes: WorkType[];
   canManageEmployeeId?: boolean;
+  subscribedModules?: import("@/lib/billing/seatTypes").ModuleId[];
+  assignedModules?: import("@/lib/billing/seatTypes").ModuleId[];
+  onToggleModule?: (uid: string, modId: import("@/lib/billing/seatTypes").ModuleId) => void;
+  isModuleFull?: (modId: import("@/lib/billing/seatTypes").ModuleId) => boolean;
 }
 
 export function StaffTableRow({
@@ -48,6 +53,10 @@ export function StaffTableRow({
   activeBranches,
   workTypes,
   canManageEmployeeId = false,
+  subscribedModules,
+  assignedModules,
+  onToggleModule,
+  isModuleFull,
 }: StaffTableRowProps) {
   const { t } = useLanguage();
 
@@ -151,6 +160,16 @@ export function StaffTableRow({
           </span>
         )}
       </td>
+      {subscribedModules && subscribedModules.length > 0 && (
+        <StaffModuleCells
+          user={user}
+          subscribedModules={subscribedModules}
+          assignedModules={assignedModules}
+          canEdit={isMasterUser}
+          onToggle={(modId) => onToggleModule?.(user.uid, modId)}
+          isModuleFull={isModuleFull}
+        />
+      )}
       <td className="py-3 px-4 text-right">
         <StaffRowActions
           user={user}

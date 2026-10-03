@@ -1,6 +1,13 @@
 import { User } from "firebase/auth";
 import { AppUser } from "./types";
 import { resolveCompanyMatrix } from "@/utils/permissions/clientPermissions";
+import type { ModuleId } from "@/lib/billing/seatTypes";
+
+declare module "./types" {
+  interface AppUser {
+    moduleAccess?: ModuleId[];
+  }
+}
 
 /**
  * Builds standard AppUser object for admin users.
@@ -127,6 +134,9 @@ export function buildAppUserFromData(
       rankPermissionMatrix: resolveCompanyMatrix(companyDataCache),
       mfa_enabled: merged.mfa_enabled === true,
       mfa_enrolled_at: merged.mfa_enrolled_at || null,
+      moduleAccess: Array.isArray(merged.moduleAccess)
+        ? (merged.moduleAccess as ModuleId[])
+        : undefined,
     };
   }
 

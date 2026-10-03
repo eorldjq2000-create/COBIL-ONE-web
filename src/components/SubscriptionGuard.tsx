@@ -9,13 +9,15 @@ import { isBillingAdmin } from "@/components/billing/billingAccessGuard";
 import { toast } from "sonner";
 import { useModuleGuard } from "@/hooks/useModuleGuard";
 import ModuleUsageConfirmModal from "@/components/subscription/ModuleUsageConfirmModal";
-import { isModuleAllowed } from "@/lib/subscription/trialRule";
+import ModuleNotAssigned from "@/components/subscription/ModuleNotAssigned";
+import { checkModuleAccess } from "@/hooks/sidebar/hasModuleForUser";
 import type { ModuleId } from "@/lib/subscription/moduleCatalog";
 import { type FeatureKey, modulesForFeature } from "@/lib/subscription/featureAccess";
 
 type SubscriptionGuardBaseProps = {
   children: React.ReactNode;
   fallback?: React.ReactNode;
+  errorCode?: string | null;
 };
 
 export type SubscriptionGuardProps = SubscriptionGuardBaseProps & (
@@ -24,29 +26,16 @@ export type SubscriptionGuardProps = SubscriptionGuardBaseProps & (
 );
 
 export default function SubscriptionGuard(props: SubscriptionGuardProps) {
-  const { children, moduleId, feature, fallback } = props;
+  const { children, moduleId, feature, fallback, errorCode } = props;
   const { t } = useLanguage();
   const { appUser, loading } = useAuth();
-  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
+  const [apiErrorCode, setApiErrorCode] = useState<string | null>(errorCode || null);
 
   const candidateModules: readonly ModuleId[] = feature
     ? modulesForFeature(feature)
     : (moduleId ? [moduleId] : []);
 
-  const firstAllowedModule = candidateModules.find(m => {
-    const mod = appUser?.activeModules?.[m];
-    const moduleStatus = mod?.status as string | undefined;
-    const u = appUser as Record<string, unknown> | null | undefined;
-    return isModuleAllowed({
-      subscriptionStatus: appUser?.subscriptionStatus,
-      trial_ends_at: u?.trial_ends_at,
-      created_at: u?.created_at,
-      subscription_end_date: u?.subscription_end_date,
-      moduleStatus,
-      role: appUser?.role,
-    });
-  });
-
+  const firstAllowedModule = candidateModules.find(m => checkModuleAccess(appUser, m).allowed);
   const targetModule: ModuleId = firstAllowedModule || candidateModules[0] || 'core';
 
   const canManageBilling = isBillingAdmin(appUser);
@@ -59,6 +48,21 @@ export default function SubscriptionGuard(props: SubscriptionGuardProps) {
 
   const [sessionDismissed, setSessionDismissed] = useState(false);
   const { showWarning, confirmUsage, cancelUsage, checkGuard } = useModuleGuard(targetModule);
+
+  useEffect(() => {
+    setApiErrorCode(errorCode || null);
+  }, [errorCode]);
+
+  useEffect(() => {
+    const handleNotAssigned = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (!detail?.moduleId || candidateModules.includes(detail.moduleId)) {
+        setApiErrorCode('MODULE_NOT_ASSIGNED');
+      }
+    };
+    window.addEventListener('cobil:module_not_assigned', handleNotAssigned);
+    return () => window.removeEventListener('cobil:module_not_assigned', handleNotAssigned);
+  }, [candidateModules]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -105,27 +109,7 @@ export default function SubscriptionGuard(props: SubscriptionGuardProps) {
     toast.success(t('대표자(관리자) 계정에서 모듈을 추가 결제한 후 이용해 주세요.'));
   };
 
-  useEffect(() => {
-    if (loading) return;
-
-    const allowed = candidateModules.some(m => {
-      const mod = appUser?.activeModules?.[m];
-      const moduleStatus = mod?.status as string | undefined;
-      const u = appUser as Record<string, unknown> | null | undefined;
-      return isModuleAllowed({
-        subscriptionStatus: appUser?.subscriptionStatus,
-        trial_ends_at: u?.trial_ends_at,
-        created_at: u?.created_at,
-        subscription_end_date: u?.subscription_end_date,
-        moduleStatus,
-        role: appUser?.role,
-      });
-    });
-
-    setIsAuthorized(allowed);
-  }, [appUser, loading, moduleId, feature]);
-
-  if ((loading && !appUser) || isAuthorized === null) {
+  if (loading && !appUser) {
     return (
       <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6 animate-pulse">
         <div className="h-16 bg-neutral-200 dark:bg-neutral-800 rounded-xl" />
@@ -138,7 +122,19 @@ export default function SubscriptionGuard(props: SubscriptionGuardProps) {
     );
   }
 
-  if (!isAuthorized) {
+  const accessResult = candidateModules.length > 0
+    ? checkModuleAccess(appUser, targetModule)
+    : { allowed: true as const };
+
+  const isNotAssigned = apiErrorCode === 'MODULE_NOT_ASSIGNED' ||
+    (!accessResult.allowed && accessResult.reason === 'MODULE_NOT_ASSIGNED');
+
+  if (isNotAssigned) {
+    if (fallback) return <>{fallback}</>;
+    return <ModuleNotAssigned moduleName={getModuleName(targetModule)} moduleId={targetModule} />;
+  }
+
+  if (!accessResult.allowed) {
     if (fallback) return <>{fallback}</>;
     return (
       <div className="flex flex-col items-center justify-center p-8 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl max-w-lg mx-auto mt-12 text-center shadow-sm space-y-4">

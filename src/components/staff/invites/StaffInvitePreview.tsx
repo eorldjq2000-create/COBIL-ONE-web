@@ -21,7 +21,8 @@ export function StaffInvitePreview({
   isCommitting,
 }: StaffInvitePreviewProps) {
   const { t } = useLanguage();
-  const { total, valid, invalid, seat, ignoredColumns, rows } = previewData;
+  const { total, valid, invalid, ignoredColumns, rows } = previewData;
+  const seat = previewData.seat as typeof previewData.seat & { allowed?: boolean; moduleAccess?: string[] };
 
   const sortedRows = useMemo(() => {
     return [...rows].sort((a, b) => {
@@ -31,7 +32,7 @@ export function StaffInvitePreview({
     });
   }, [rows]);
 
-  const isSeatExceeded = seat.remaining < 0;
+  const isSeatExceeded = seat.remaining < 0 || seat.allowed === false;
   const hasErrors = invalid > 0;
   const canCommit = !hasErrors && !isSeatExceeded;
 
@@ -61,6 +62,12 @@ export function StaffInvitePreview({
           </div>
         </div>
 
+        {Array.isArray(seat.moduleAccess) && seat.moduleAccess.length > 0 && (
+          <div className="text-neutral-500 dark:text-neutral-400">
+            {t("배정 모듈")}: {seat.moduleAccess.join(", ")}
+          </div>
+        )}
+
         {ignoredColumns && ignoredColumns.length > 0 && (
           <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -70,7 +77,9 @@ export function StaffInvitePreview({
 
         {isSeatExceeded && (
           <div className="text-rose-600 dark:text-rose-400 font-bold">
-            {t("정원이 부족합니다. 요금제 업그레이드가 필요합니다.")}
+            {seat.allowed === false && seat.remaining >= 0
+              ? t("모듈 좌석 한도를 초과했습니다. 추가 인원 구매가 필요합니다.")
+              : t("정원이 부족합니다. 요금제 업그레이드가 필요합니다.")}
           </div>
         )}
       </div>

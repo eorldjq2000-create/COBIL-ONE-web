@@ -1,63 +1,87 @@
 import { useState, useEffect } from "react";
-import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
-import { useAuth, RankWeight } from "@/contexts/AuthContext";
+import { useAuth } from "@/contexts/AuthContext";
 
-export function useCompanyLimitCheck(isAuthPage: boolean) {
+export interface CompanyLimitCheckResult {
+  isBlocked: boolean;
+  blockReason: string;
+  isWarning: boolean;
+  warningMessage: string;
+  warning: boolean;
+}
+
+export interface SeatStatusInput {
+  joinCap: number;
+  headcount: number;
+}
+
+export function evaluateCompanyLimit(
+  seatStatus: SeatStatusInput,
+  role: string | null | undefined
+): { isBlocked: boolean; blockReason: string; isWarning: boolean; warningMessage: string } {
+  const joinCap = Number(seatStatus.joinCap || 0);
+  const headcount = Number(seatStatus.headcount || 0);
+
+  // 기존 직원은 절대 차단하지 않는다 (초과면 대표에게만 경고 배너, 직원은 통과)
+  const isBlocked = false;
+  const blockReason = "";
+
+  const isExceeded = joinCap > 0 && headcount > joinCap;
+  const isWarning = isExceeded && role === 'master';
+  const warningMessage = isWarning
+    ? `현재 회사의 이용 인원(${headcount}명)이 허용 정원(${joinCap}명)을 초과했습니다.`
+    : "";
+
+  return { isBlocked, blockReason, isWarning, warningMessage };
+}
+
+export function useCompanyLimitCheck(
+  isAuthPage: boolean,
+  options?: { fetchFn?: typeof fetch }
+): CompanyLimitCheckResult {
   const { appUser } = useAuth();
-  const [isBlocked, setIsBlocked] = useState(false);
-  const [blockReason, setBlockReason] = useState("");
+  const [state, setState] = useState({
+    isBlocked: false,
+    blockReason: "",
+    isWarning: false,
+    warningMessage: "",
+  });
 
   useEffect(() => {
     const checkLimit = async () => {
-      if (isAuthPage || !appUser || !appUser.company_code || appUser.role === 'personal' || appUser.is_approved === false) {
+      if (
+        isAuthPage ||
+        !appUser ||
+        !appUser.company_code ||
+        appUser.role === 'personal' ||
+        appUser.is_approved === false
+      ) {
+        setState({ isBlocked: false, blockReason: "", isWarning: false, warningMessage: "" });
         return;
       }
-      
-      try {
-        const companyRef = doc(db, "Companies", appUser.company_code);
-        const companySnap = await getDoc(companyRef);
-        let maxStaff = 1;
-        if (companySnap.exists()) {
-          const companyData = companySnap.data();
-          maxStaff = companyData.maxStaff || 1;
-          if (companyData.planType === 'FREE') maxStaff = 1;
-        }
 
-        const usersQuery = query(collection(db, "Users"), where("company_code", "==", appUser.company_code));
-        const usersSnap = await getDocs(usersQuery);
-        
-        if (usersSnap.size > maxStaff) {
-          const allUsers = usersSnap.docs.map(doc => doc.data() as any);
-          
-          allUsers.sort((a, b) => {
-            const rankA = a.rank ? RankWeight[a.rank as keyof typeof RankWeight] || 1 : 1;
-            const rankB = b.rank ? RankWeight[b.rank as keyof typeof RankWeight] || 1 : 1;
-            
-            if (rankB !== rankA) {
-              return rankB - rankA;
-            }
-            
-            const timeA = a.joined_at?.toMillis ? a.joined_at.toMillis() : 0;
-            const timeB = b.joined_at?.toMillis ? b.joined_at.toMillis() : 0;
-            return timeA - timeB;
-          });
-          
-          const allowedUsers = allUsers.slice(0, maxStaff);
-          const isAllowed = allowedUsers.some(u => u.uid === appUser.uid);
-          
-          if (!isAllowed) {
-            setIsBlocked(true);
-            setBlockReason(`현재 회사의 이용 인원 한도(${maxStaff}명)를 초과하여, 직급 및 가입일 기준으로 하위 순위인 본 계정의 접속이 임시 차단되었습니다. 대표자에게 요금제 업그레이드 또는 직원 관리를 요청하세요.`);
-          }
-        }
+      try {
+        const fetcher = options?.fetchFn || (typeof fetch !== 'undefined' ? fetch : undefined);
+        if (!fetcher) return;
+
+        const res = await fetcher('/api/company/seat-status');
+        if (!res.ok) return;
+
+        const data = await res.json();
+        const evalResult = evaluateCompanyLimit(
+          { joinCap: Number(data.joinCap || 0), headcount: Number(data.headcount || 0) },
+          appUser.role
+        );
+        setState(evalResult);
       } catch (err) {
         console.error("Failed to check limit", err);
       }
     };
-    
-    checkLimit();
-  }, [appUser, isAuthPage]);
 
-  return { isBlocked, blockReason };
+    checkLimit();
+  }, [appUser, isAuthPage, options?.fetchFn]);
+
+  return {
+    ...state,
+    warning: state.isWarning,
+  };
 }

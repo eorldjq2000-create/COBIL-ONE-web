@@ -7,6 +7,7 @@ import { useStaffInvites, StaffInvitePreviewResponse, StaffInviteCommitResponse 
 import { downloadInviteTemplate, downloadInviteErrors } from '@/lib/hr/staffInvites/inviteExcel';
 import { StaffInvitePreview } from './StaffInvitePreview';
 import { StaffInviteResult } from './StaffInviteResult';
+import { InviteModuleStep } from './InviteModuleStep';
 import { X, UploadCloud, Download, FileSpreadsheet, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -21,6 +22,9 @@ export function StaffInviteImportModal({ isOpen, onClose, onSuccess }: StaffInvi
   const [mounted, setMounted] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedModules, setSelectedModules] = useState<string[]>([
+    'core', 'sales', 'finance', 'production', 'hr', 'approval'
+  ]);
   const [previewData, setPreviewData] = useState<StaffInvitePreviewResponse | null>(null);
   const [commitResult, setCommitResult] = useState<StaffInviteCommitResponse | null>(null);
   const [isCommitting, setIsCommitting] = useState(false);
@@ -38,11 +42,15 @@ export function StaffInviteImportModal({ isOpen, onClose, onSuccess }: StaffInvi
   if (!mounted || !isOpen) return null;
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (selectedModules.length === 0) {
+      toast.error(t('최소 1개 이상의 모듈을 선택해야 합니다.'));
+      return;
+    }
     const file = e.target.files?.[0];
     if (!file) return;
     setSelectedFile(file);
     try {
-      const data = await preview(file);
+      const data = await preview(file, selectedModules);
       setPreviewData(data);
       setStep(2);
     } catch { /* error handled by hook */ }
@@ -52,7 +60,7 @@ export function StaffInviteImportModal({ isOpen, onClose, onSuccess }: StaffInvi
     if (!selectedFile) return;
     setIsCommitting(true);
     try {
-      const res = await commit(selectedFile);
+      const res = await commit(selectedFile, selectedModules);
       setCommitResult(res);
       setStep(3);
       onSuccess?.();
@@ -116,6 +124,7 @@ export function StaffInviteImportModal({ isOpen, onClose, onSuccess }: StaffInvi
                   <Download className="w-3.5 h-3.5 text-blue-600" /> {t("양식 다운로드 (.xlsx)")}
                 </button>
               </div>
+              <InviteModuleStep selectedModules={selectedModules} onChange={setSelectedModules} />
               <div
                 onClick={() => fileInputRef.current?.click()}
                 className={[
