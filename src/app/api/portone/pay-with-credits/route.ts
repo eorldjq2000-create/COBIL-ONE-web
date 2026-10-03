@@ -1,18 +1,27 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
+import { FieldValue } from 'firebase-admin/firestore';
+import crypto from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { computeSubscriptionTotal, normalizeCredits } from '@/lib/billing/subscriptionPricing';
-import { toPurchasedModules } from '@/lib/billing/purchasedModules';
 import { MODULE_CATALOG, MODULE_IDS, isPurchasable } from '@/lib/subscription/moduleCatalog';
+import { validateAndCalculateExtraSeats, hashSubscriptionIdempotencyKey, hashRequestBody } from '@/lib/billing/seatPurchase';
+import { applySubscriptionPayment } from '@/lib/billing/applySubscriptionPayment';
+import { kstEndOfDayAfter } from '@/lib/kst';
 
 const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
 
 class InsufficientCreditsError extends Error { name = 'InsufficientCreditsError'; }
 class InvalidSubscriptionError extends Error { name = 'InvalidSubscriptionError'; }
+class IdempotencyReusedError extends Error { name = 'IdempotencyReusedError'; }
 class ModuleNotForSaleError extends Error {
   name = 'ModuleNotForSaleError';
   constructor(public moduleId: string) { super(`MODULE_NOT_FOR_SALE: ${moduleId}`); }
+}
+class SeatBelowAssignedError extends Error {
+  name = 'SeatBelowAssignedError';
+  constructor(message: string, public module?: string, public capacity?: number, public required?: number) { super(message); }
 }
 
 const ALLOWED = new Set<string>(MODULE_IDS);
@@ -30,153 +39,161 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const { selectedModules, idempotencyKey } = body || {};
-
+    const { selectedModules, extraSeats, idempotencyKey } = body || {};
     if (!idempotencyKey || typeof idempotencyKey !== 'string') {
       return NextResponse.json({ error: 'idempotencyKey is required' }, { status: 400 });
     }
 
     const company_code = userData.company_code || uid;
     const adminDb = getAdminDb();
-
-    // [Idempotency]
-    const lockRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
-    try {
-      await lockRef.create({
-        created_at: new Date().toISOString(),
-        action: 'portone_pay_with_credits',
-      });
-    } catch (err: any) {
-      if (err.code === 6) return NextResponse.json({ message: 'Already processed' }, { status: 200 });
-      throw err;
-    }
+    const bodyHash = hashRequestBody({ selectedModules, extraSeats: extraSeats ?? {} });
+    const idemDocId = hashSubscriptionIdempotencyKey(company_code, uid, 'credits:' + idempotencyKey);
+    const idemRef = adminDb.collection('IdempotencyKeys').doc(idemDocId);
 
     const companyRef = adminDb.collection('Companies').doc(company_code);
-    const userRef = adminDb.collection('Users').doc(uid);
     const pricingRef = adminDb.collection('SystemConfig').doc('Pricing');
 
-    try {
-      const txResult = await adminDb.runTransaction(async (tx) => {
-        // (1) 읽기를 전부 먼저 한다 — Firestore 트랜잭션 규칙
-        const companySnap = await tx.get(companyRef);
-        const userSnap = await tx.get(userRef);
-        const pricingDocSnap = await tx.get(pricingRef);
+    const txResult = await adminDb.runTransaction(async (tx) => {
+      // 1. 멱등성 검증 (REVIEW #7, #12 — 한 트랜잭션 내부)
+      const idemSnap = await tx.get(idemRef);
+      if (idemSnap.exists) {
+        const idemData = idemSnap.data() || {};
+        if (idemData.body_hash !== bodyHash) throw new IdempotencyReusedError();
+        if (idemData.status === 'SUCCESS') return { alreadyProcessed: true, response: idemData.response };
+      }
 
-        const companyData = companySnap.data() || {};
+      // 2. 회사 및 가격 정보 조회 (모든 읽기)
+      const companySnap = await tx.get(companyRef);
+      const pricingDocSnap = await tx.get(pricingRef);
+      const companyData = companySnap.data() || {};
 
-        for (const modId of Object.keys(selectedModules || {})) {
-          if (ALLOWED.has(modId) && selectedModules[modId] && !isPurchasable(modId, companyData.activeModules)) {
-            throw new ModuleNotForSaleError(modId);
-          }
+      for (const modId of Object.keys(selectedModules || {})) {
+        if (ALLOWED.has(modId) && selectedModules[modId] && !isPurchasable(modId, companyData.activeModules)) {
+          throw new ModuleNotForSaleError(modId);
         }
+      }
 
-        const rawCredits = companyData.serviceCredits ?? 0;
-        const credits = normalizeCredits(rawCredits);
-        const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, any>) : {};
+      const rawCredits = companyData.serviceCredits ?? 0;
+      const credits = normalizeCredits(rawCredits);
+      const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, any>) : {};
 
-        const modules = MODULE_CATALOG.map((def) => {
-          const unitPrice = (pricingConfig[def.priceKey] ?? def.price) * (1 - (pricingConfig[def.discountKey] ?? 0) / 100);
-          return { id: def.id, price: unitPrice, required: false };
-        });
+      let extraAmount = 0;
+      let seatCalc: ReturnType<typeof validateAndCalculateExtraSeats> | undefined;
+      if (extraSeats && typeof extraSeats === 'object') {
+        seatCalc = validateAndCalculateExtraSeats(selectedModules || {}, extraSeats, pricingConfig);
+        if (!seatCalc.valid) throw new InvalidSubscriptionError(seatCalc.error || 'Invalid extra seats');
+        extraAmount = seatCalc.seatAmount;
+      }
 
-        let totalResult;
-        try {
-          totalResult = computeSubscriptionTotal(modules, selectedModules, rawCredits, ALLOWED);
-        } catch (err: any) {
-          throw new InvalidSubscriptionError(err.message || 'Invalid subscription request');
-        }
-
-        if (totalResult.invalidModules.length > 0) {
-          throw new InvalidSubscriptionError(`Unknown module: ${totalResult.invalidModules[0]}`);
-        }
-        if (totalResult.invalid) {
-          throw new InvalidSubscriptionError(totalResult.invalidReason || 'Invalid subscription request');
-        }
-
-        const amountToDeduct = totalResult.discountedPrice;
-        if (amountToDeduct <= 0) {
-          throw new InvalidSubscriptionError('Invalid subscription amount');
-        }
-
-        // (2) 잔액 검사 — 트랜잭션 안에서 수행
-        if (credits < amountToDeduct) {
-          throw new InsufficientCreditsError(
-            `보유 크레딧(${formatCurrency(credits)})이 결제 금액(${formatCurrency(amountToDeduct)})보다 부족합니다.`
-          );
-        }
-
-        // (3) 쓰기
-        const remainingCredits = credits - amountToDeduct;
-        const now = new Date().toISOString();
-
-        const activeModulesData: Record<string, any> = {};
-        if (selectedModules) {
-          Object.keys(selectedModules).forEach(modId => {
-            if (selectedModules[modId]) activeModulesData[modId] = { status: 'ACTIVE', activated_at: now };
-          });
-        }
-
-        const subPlanData = {
-          serviceCredits: remainingCredits,
-          activeModules: activeModulesData,
-          planType: 'CUSTOM_MODULES',
-          updated_at: now,
-        };
-        tx.set(companyRef, subPlanData, { merge: true });
-        tx.set(userRef, subPlanData, { merge: true });
-
-        const paymentHistoryRef = adminDb.collection('PaymentHistory').doc();
-        tx.set(paymentHistoryRef, {
-          uid,
-          user_id: uid,
-          company_code,
-          amount: amountToDeduct,
-          payMethod: 'SERVICE_CREDITS',
-          description: 'SLA 보유 크레딧 100% 전액 차감 모듈 구독',
-          status: 'success',
-          created_at: new Date(),
-        });
-
-        const creditPaymentId = `CREDIT_${Date.now()}`;
-        const paymentRef = adminDb.collection('payments').doc();
-        tx.set(paymentRef, {
-          payment_id: creditPaymentId,
-          paymentId: creditPaymentId,
-          uid,
-          user_id: uid,
-          company_code,
-          amount: amountToDeduct,
-          purchased_modules: toPurchasedModules(selectedModules),
-          provider: 'credits',
-          pay_method: 'SERVICE_CREDITS',
-          payMethod: 'SERVICE_CREDITS',
-          description: 'SLA 보유 크레딧 100% 전액 차감 모듈 구독',
-          status: 'success',
-          plan_type: 'CUSTOM_MODULES',
-          created_at: new Date(),
-        });
-
-        return { remainingCredits, amountToDeduct };
+      const modules = MODULE_CATALOG.map((def) => {
+        const unitPrice = (pricingConfig[def.priceKey] ?? def.price) * (1 - (pricingConfig[def.discountKey] ?? 0) / 100);
+        return { id: def.id, price: unitPrice, required: false };
       });
 
-      return NextResponse.json({
+      let totalResult;
+      try {
+        totalResult = computeSubscriptionTotal(modules, selectedModules, rawCredits, ALLOWED, extraAmount);
+      } catch (err: any) {
+        throw new InvalidSubscriptionError(err.message || 'Invalid subscription request');
+      }
+
+      if (totalResult.invalidModules.length > 0) {
+        throw new InvalidSubscriptionError(`Unknown module: ${totalResult.invalidModules[0]}`);
+      }
+      if (totalResult.invalid) {
+        throw new InvalidSubscriptionError(totalResult.invalidReason || 'Invalid subscription request');
+      }
+
+      const amountToDeduct = totalResult.discountedPrice + (totalResult.extraAmount || 0);
+      if (amountToDeduct <= 0) throw new InvalidSubscriptionError('Invalid subscription amount');
+
+      if (credits < amountToDeduct) {
+        throw new InsufficientCreditsError(
+          `보유 크레딧(${formatCurrency(credits)})이 결제 금액(${formatCurrency(amountToDeduct)})보다 부족합니다.`
+        );
+      }
+
+      const remainingCredits = credits - amountToDeduct;
+      const creditPaymentId = `CREDIT_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+      const now = new Date();
+      const endDate = kstEndOfDayAfter(now, { months: 1 });
+
+      // 3. applySubscriptionPayment 호출 (별도 개통 구현 삭제, REVIEW #3)
+      const applyResult = await applySubscriptionPayment({
+        db: adminDb,
+        tx,
+        paymentId: creditPaymentId,
+        pendingData: {
+          company_code,
+          uid,
+          amount: amountToDeduct,
+          selectedModules,
+          extra_seats: seatCalc?.extraSeats,
+          seat_unit_prices: seatCalc?.seatUnitPrices,
+          pricing_version: seatCalc?.pricingVersion,
+          remainingCredits,
+          subscription_revision: Number(companyData.subscription_revision ?? 0),
+          invite_quota_rev: Number(companyData.invite_quota_rev ?? 0),
+        },
+        now,
+        endDate,
+        provider: 'credits',
+      });
+
+      if (!applyResult.success) {
+        if (applyResult.code === 'SEAT_BELOW_ASSIGNED') {
+          throw new SeatBelowAssignedError(applyResult.message || 'SEAT_BELOW_ASSIGNED', applyResult.module, applyResult.capacity, applyResult.required);
+        }
+        throw new Error(applyResult.code || 'ACTIVATION_FAILED');
+      }
+
+      const paymentHistoryRef = adminDb.collection('PaymentHistory').doc();
+      tx.set(paymentHistoryRef, {
+        uid, user_id: uid, company_code, amount: amountToDeduct, payMethod: 'SERVICE_CREDITS',
+        description: 'SLA 보유 크레딧 100% 전액 차감 모듈 구독', status: 'success', created_at: now,
+      });
+
+      const responsePayload = {
         success: true,
-        message: `보유 크레딧 ${formatCurrency(txResult.amountToDeduct)}이 차감되어 모듈 구독이 100% 완료되었습니다!`,
-        remainingCredits: txResult.remainingCredits,
+        message: `보유 크레딧 ${formatCurrency(amountToDeduct)}이 차감되어 모듈 구독이 100% 완료되었습니다!`,
+        remainingCredits,
+      };
+
+      tx.set(idemRef, {
+        status: 'SUCCESS',
+        idempotency_key: idempotencyKey,
+        body_hash: bodyHash,
+        company_code,
+        uid,
+        payment_id: creditPaymentId,
+        response: responsePayload,
+        created_at: FieldValue.serverTimestamp(),
       });
-    } catch (error: any) {
-      if (error instanceof InsufficientCreditsError || error instanceof InvalidSubscriptionError) {
-        await lockRef.delete();
-        return NextResponse.json({ error: error.message }, { status: 400 });
-      }
-      if (error instanceof ModuleNotForSaleError) {
-        await lockRef.delete();
-        return NextResponse.json({ error: 'MODULE_NOT_FOR_SALE', module: error.moduleId }, { status: 400 });
-      }
-      // 커밋 여부를 모르는 오류(예: 커밋 뒤 DEADLINE_EXCEEDED)에서는 락을 남긴다 — 지우면 같은 키 재요청이 이중 차감될 수 있다(fail-closed).
-      return apiError(error);
-    }
+
+      return { alreadyProcessed: false, response: responsePayload };
+    });
+
+    return NextResponse.json(txResult.response);
   } catch (error: any) {
+    if (error instanceof IdempotencyReusedError) {
+      return NextResponse.json({ error: 'IDEMPOTENCY_KEY_REUSED', message: '동일한 멱등 키에 다른 요청 본문' }, { status: 409 });
+    }
+    if (error instanceof InsufficientCreditsError || error instanceof InvalidSubscriptionError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    if (error instanceof ModuleNotForSaleError) {
+      return NextResponse.json({ error: '현재 판매 중이지 않은 모듈이 포함되어 있습니다.', module: error.moduleId }, { status: 400 });
+    }
+    if (error instanceof SeatBelowAssignedError || (error instanceof Error && error.message?.includes('SEAT_BELOW_ASSIGNED'))) {
+      const seatErr = error instanceof SeatBelowAssignedError ? error : undefined;
+      return NextResponse.json({
+        error: 'SEAT_BELOW_ASSIGNED',
+        message: '현재 배정 인원보다 적은 좌석으로 축소할 수 없습니다.',
+        module: seatErr?.module,
+        capacity: seatErr?.capacity,
+        required: seatErr?.required,
+      }, { status: 409 });
+    }
     return apiError(error);
   }
 }

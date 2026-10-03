@@ -18,7 +18,15 @@ export async function POST(request: NextRequest) {
     }
     
     const { uid: authUid, userData } = authResult;
-    const { company_code, uid, targetPlanType } = await request.json();
+    const body = await request.json();
+    const { company_code, uid, targetPlanType, extraSeats } = body;
+
+    if (extraSeats) {
+      return NextResponse.json(
+        { error: '좌석 변경은 prepare-subscription 경로를 통해서만 가능합니다.' },
+        { status: 400 }
+      );
+    }
 
     if (!company_code || !uid || !targetPlanType) {
       return NextResponse.json({ error: '필수 파라미터가 누락되었습니다.' }, { status: 400 });
@@ -87,11 +95,6 @@ export async function POST(request: NextRequest) {
     if (newPlanType === 'PRO') newPlanType = 'COMPANY_10';
     if (newPlanType === 'PREMIUM') newPlanType = 'COMPANY_15';
     
-    let selectedPlan = 1;
-    if (newPlanType === 'COMPANY_5') selectedPlan = 5;
-    if (newPlanType === 'COMPANY_10') selectedPlan = 10;
-    if (newPlanType === 'COMPANY_15') selectedPlan = 15;
-
     const nextPaymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 9)}_renew`;
     await schedulePortOneNextRenewal({
       nextPaymentId,
@@ -110,7 +113,6 @@ export async function POST(request: NextRequest) {
       const paymentRef = getAdminDb().collection('payments').doc(newPaymentId);
       
       transaction.update(cRef, { 
-        maxStaff: selectedPlan,
         planType: newPlanType,
         subscriptionStatus: "ACTIVE",
         subscription_end_date: endDate,
@@ -122,7 +124,6 @@ export async function POST(request: NextRequest) {
       });
 
       transaction.update(uRef, {
-        maxStaff: selectedPlan,
         planType: newPlanType,
         subscriptionStatus: "ACTIVE",
         subscription_status: "active",

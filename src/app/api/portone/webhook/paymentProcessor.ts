@@ -3,8 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { readTokenState, writeGrant } from '@/services/tokens/tokenLedger';
 import { expiresAtFor } from '@/lib/tokens/tokenPolicy';
-import { buildActiveModules } from '@/lib/billing/activateModules';
-import { toPurchasedModules } from '@/lib/billing/purchasedModules';
+import { applySubscriptionPayment } from '@/lib/billing/applySubscriptionPayment';
 
 export async function processAiTokenPurchase(
   pendingData: any,
@@ -59,6 +58,10 @@ export interface SubscriptionProcessParams {
   nextPaymentId?: string;
 }
 
+export class ActivationRejectedError extends Error {
+  constructor(public code: string) { super(code); this.name = 'ActivationRejectedError'; }
+}
+
 export async function processSubscriptionPayment({
   pendingData,
   paymentData,
@@ -67,84 +70,25 @@ export async function processSubscriptionPayment({
   endDate,
   nextPaymentId,
 }: SubscriptionProcessParams): Promise<void> {
-  const { company_code, planType, uid, selectedPlan } = pendingData;
-
-  let newPlanType = planType || 'BASIC';
-  if (newPlanType === 'BASIC') newPlanType = 'COMPANY_5';
-  if (newPlanType === 'PRO') newPlanType = 'COMPANY_10';
-  if (newPlanType === 'PREMIUM') newPlanType = 'COMPANY_15';
-
+  const isRenewal = Boolean(pendingData?.isRenewal);
   const now = new Date();
-  const isRenewal = pendingData?.isRenewal;
 
-  await getAdminDb().runTransaction(async (transaction) => {
-    const cRef = getAdminDb().collection('Companies').doc(company_code);
-    const uRef = getAdminDb().collection('Users').doc(uid);
-    const paymentRef = getAdminDb().collection('payments').doc(paymentId);
+  const result = await getAdminDb().runTransaction((transaction) => applySubscriptionPayment({
+    db: getAdminDb(),
+    tx: transaction,
+    paymentId,
+    pendingData: isRenewal ? { ...pendingData, amount: amountPaid } : pendingData,
+    now,
+    endDate,
+    isRenewal,
+    actualPayment: paymentData,
+    provider: 'portone_v2_webhook',
+    nextPaymentId,
+  }));
 
-    const processedPaymentRef = cRef.collection('processedPayments').doc(paymentId);
-    const processedDoc = await transaction.get(processedPaymentRef);
-    if (processedDoc.exists) {
-      throw new Error('Already processed');
-    }
-
-    if (!isRenewal) {
-      const pRef = getAdminDb().collection('PendingPayments').doc(paymentId);
-      const pDoc = await transaction.get(pRef);
-      if (pDoc.data()?.status === 'SUCCESS') {
-        throw new Error('Already processed');
-      }
-      transaction.update(pRef, { status: 'SUCCESS', verifiedAt: now, verifiedBy: 'webhook' });
-    }
-
-    transaction.set(processedPaymentRef, { paymentId, processedAt: now, amount: amountPaid });
-
-    const companyUpdateData: Record<string, unknown> = {
-      planType: newPlanType,
-      subscriptionStatus: 'ACTIVE',
-      subscription_end_date: endDate,
-      billingCycle: 'MONTHLY',
-      auto_renew: true,
-      updated_at: now,
-    };
-    if (typeof selectedPlan === 'number') companyUpdateData.maxStaff = selectedPlan;
-    if (!isRenewal && pendingData?.selectedModules) {
-      companyUpdateData.activeModules = buildActiveModules(pendingData.selectedModules, now.toISOString());
-    }
-    if (nextPaymentId) companyUpdateData.next_payment_id = nextPaymentId;
-    transaction.update(cRef, companyUpdateData);
-
-    const userUpdateData: Record<string, unknown> = {
-      planType: newPlanType,
-      subscriptionStatus: 'ACTIVE',
-      subscription_status: 'active',
-      subscription_end_date: endDate,
-      billingCycle: 'MONTHLY',
-      auto_renew: true,
-      updated_at: now,
-    };
-    if (typeof selectedPlan === 'number') userUpdateData.maxStaff = selectedPlan;
-    transaction.update(uRef, userUpdateData);
-
-    const paymentRecordData: Record<string, unknown> = {
-      payment_id: paymentId,
-      order_id: paymentId,
-      user_id: uid,
-      company_code,
-      amount: amountPaid,
-      plan_type: newPlanType,
-      billing_cycle: 'MONTHLY',
-      status: 'success',
-      provider: 'portone_v2_webhook',
-      is_renewal: isRenewal || false,
-      portone_data: paymentData,
-      created_at: now,
-    };
-    if (!isRenewal && pendingData?.selectedModules) {
-      paymentRecordData.purchased_modules = toPurchasedModules(pendingData.selectedModules);
-    }
-    transaction.set(paymentRef, paymentRecordData);
-  });
+  if (!result.success) {
+    throw new ActivationRejectedError(result.code || 'SUBSCRIPTION_ACTIVATION_FAILED');
+  }
 }
 
 export async function scheduleNextRecurringPayment({
@@ -179,7 +123,7 @@ export async function scheduleNextRecurringPayment({
         timeToPay: endDate.toISOString(),
       }),
     }, 10000);
-  } catch (err) {
-    console.error('Failed to schedule next payment in webhook:', err);
+  } catch (error) {
+    console.error('Failed to schedule next recurring payment:', error);
   }
 }

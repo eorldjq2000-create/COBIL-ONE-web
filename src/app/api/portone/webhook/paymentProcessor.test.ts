@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { processSubscriptionPayment } from './paymentProcessor';
+import { createStrictTx } from '@/lib/billing/testing/strictTx';
 
 const mocks = vi.hoisted(() => ({
   getAdminDb: vi.fn(),
@@ -29,7 +30,7 @@ describe('paymentProcessor', () => {
       update: vi.fn(),
     };
 
-    mocks.runTransaction.mockImplementation(async (cb: any) => cb(mockTransaction));
+    mocks.runTransaction.mockImplementation(async (cb: any) => cb(createStrictTx(mockTransaction)));
 
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn().mockReturnValue({
@@ -95,7 +96,7 @@ describe('paymentProcessor', () => {
       expect(mockTransaction.set).toHaveBeenCalledTimes(2); // processedPayments set, payments set
     });
 
-    it('플랜명이 BASIC -> COMPANY_5, PRO -> COMPANY_10, PREMIUM -> COMPANY_15로 매핑되고 미지정 시 기본값 COMPANY_5가 설정된다', async () => {
+    it('planType 미지정 갱신은 COMPANY_5 로 강제하지 않고 기존 planType 을 건드리지 않는다 (2차 3번)', async () => {
       mockTransaction.get.mockResolvedValueOnce({ exists: false });
 
       const endDate = new Date();
@@ -109,9 +110,10 @@ describe('paymentProcessor', () => {
 
       await processSubscriptionPayment(params);
 
-      // Verify update call payload contains planType: 'COMPANY_5'
+      // 갱신 update 에 planType 을 쓰지 않는다(COMPANY_5 기본값·maxStaff 5 고정 삭제)
       const companyUpdateArg = mockTransaction.update.mock.calls[0][1];
-      expect(companyUpdateArg.planType).toBe('COMPANY_5');
+      expect(companyUpdateArg.planType).toBeUndefined();
+      expect(companyUpdateArg).not.toHaveProperty('maxStaff');
       expect(companyUpdateArg.subscriptionStatus).toBe('ACTIVE');
     });
 

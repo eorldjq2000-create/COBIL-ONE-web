@@ -23,6 +23,7 @@ export interface SubscriptionTotalResult {
   discountAmount: number;
   discountRate: number;
   discountedPrice: number;
+  extraAmount?: number;
   finalPrice: number;
   invalidModules: string[];
   invalid: boolean;
@@ -50,6 +51,7 @@ function makeInvalidResult(
     discountAmount: 0,
     discountRate: 0,
     discountedPrice: 0,
+    extraAmount: 0,
     finalPrice: 0,
     invalidModules,
     invalid: true,
@@ -62,31 +64,34 @@ function makeInvalidResult(
  * - 어떤 입력에도 throw 하지 않고 결과 객체(invalid, invalidReason)로 반환
  * - Object.keys + Set 기반 허용목록 검사로 상속 및 프로토타입 키 차단
  * - Number.isFinite 기반 유한수 검증
- * - 선택 모듈별 할인율(3개 이상 10%, 6개 이상 25%) 적용
- * - normalizeCredits를 거친 크레딧 차감 반영
+ * - 선택 모듈별 할인율(3개 이상 10%, 6개 이상 25%) 적용 (모듈 기본료에만)
+ * - 추가 좌석 금액(extraAmount) 합산 후 크레딧 차감 반영
  */
 export function computeSubscriptionTotal(
   modules: SubscriptionPricingModule[],
   selectedModules: Record<string, boolean>,
   rawCredits?: unknown,
-  allowedKeys?: Set<string> | Iterable<string>
+  allowedKeys?: Set<string> | Iterable<string>,
+  extraAmount: number = 0
 ): SubscriptionTotalResult {
   if (!selectedModules || typeof selectedModules !== 'object' || Array.isArray(selectedModules)) {
     return makeInvalidResult('INVALID_SELECTION');
   }
 
   const safeModules = Array.isArray(modules) ? modules : [];
+  const safeExtraAmount = typeof extraAmount === 'number' && Number.isFinite(extraAmount) && extraAmount >= 0
+    ? extraAmount
+    : 0;
 
   const isIterable =
     allowedKeys &&
-    typeof (allowedKeys as any)[Symbol.iterator] === 'function';
+    typeof (allowedKeys as Iterable<string>)[Symbol.iterator] === 'function';
 
   const allowedSet = isIterable
     ? (allowedKeys instanceof Set ? allowedKeys : new Set(allowedKeys))
     : new Set(safeModules.map((m) => m?.id));
 
   const invalidModules: string[] = [];
-  // 상속 키 / 프로토타입 오염 방지를 위해 Object.keys로 own property만 검사
   for (const k of Object.keys(selectedModules)) {
     if (!allowedSet.has(k)) {
       invalidModules.push(k);
@@ -121,9 +126,10 @@ export function computeSubscriptionTotal(
     return makeInvalidResult('INVALID_DISCOUNTED', invalidModules);
   }
 
+  const subtotal = discountedPrice + safeExtraAmount;
   const serviceCredits = normalizeCredits(rawCredits);
-  const appliedCredits = Math.min(serviceCredits, discountedPrice);
-  const finalPrice = discountedPrice - appliedCredits;
+  const appliedCredits = Math.min(serviceCredits, subtotal);
+  const finalPrice = subtotal - appliedCredits;
 
   if (!Number.isFinite(finalPrice) || finalPrice < 0) {
     return makeInvalidResult('INVALID_CREDITS', invalidModules);
@@ -136,6 +142,7 @@ export function computeSubscriptionTotal(
     discountAmount,
     discountRate,
     discountedPrice,
+    extraAmount: safeExtraAmount,
     finalPrice,
     invalidModules,
     invalid: false,

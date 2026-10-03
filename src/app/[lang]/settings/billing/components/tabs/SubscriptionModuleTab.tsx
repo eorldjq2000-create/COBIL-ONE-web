@@ -3,7 +3,8 @@
 import React from 'react';
 import { Check, Layers } from 'lucide-react';
 import type { BillingModule } from '../billingData';
-import { BillingSummaryCard } from '../BillingSummaryCard';
+import { BillingSummaryCard, ExtraSeatDetailItem } from '../BillingSummaryCard';
+import { ExtraSeatsInput } from '../ExtraSeatsInput';
 
 interface SubscriptionModuleTabProps {
   modules: BillingModule[];
@@ -23,6 +24,13 @@ interface SubscriptionModuleTabProps {
   onSubscribe: () => void;
   formatCurrency: (value: number) => string;
   t: (key: string) => string;
+  extraSeats?: Record<string, number>;
+  onExtraSeatsChange?: (moduleId: string, count: number) => void;
+  seatStatus?: any;
+  extraSeatAmount?: number;
+  extraSeatsDetail?: ExtraSeatDetailItem[];
+  subscriptionEndDate?: unknown;
+  seatShortfall?: boolean;
 }
 
 export function SubscriptionModuleTab({
@@ -36,6 +44,13 @@ export function SubscriptionModuleTab({
   onSubscribe,
   formatCurrency,
   t,
+  extraSeats = {},
+  onExtraSeatsChange,
+  seatStatus,
+  extraSeatAmount = 0,
+  extraSeatsDetail = [],
+  subscriptionEndDate,
+  seatShortfall,
 }: SubscriptionModuleTabProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
@@ -48,11 +63,13 @@ export function SubscriptionModuleTab({
 
         {modules.map((module) => {
           const isSelected = selectedModules[module.id];
+          const modSeatInfo = seatStatus?.modules?.[module.id];
+
           return (
             <div
               key={module.id}
               onClick={() => onToggleModule(module.id)}
-              className={`p-5 border-2 rounded-2xl transition-all flex items-start gap-4 ${
+              className={`p-5 border-2 rounded-2xl transition-all ${
                 module.required
                   ? 'opacity-90 bg-neutral-50 dark:bg-neutral-900/50 cursor-default'
                   : 'cursor-pointer hover:border-blue-400'
@@ -62,57 +79,73 @@ export function SubscriptionModuleTab({
                   : 'border-neutral-200 dark:border-neutral-800'
               }`}
             >
-              <div
-                className={`mt-1 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition-colors ${
-                  isSelected
-                    ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
-                    : 'border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900'
-                }`}
-              >
-                {isSelected && <Check className="w-4 h-4 stroke-[3]" />}
-              </div>
-
-              <div className="flex-1">
-                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1 gap-2">
-                  <div className="flex items-center gap-2">
-                    <div className="text-blue-600 dark:text-blue-400">{module.icon}</div>
-                    <h3 className="font-bold text-lg">
-                      {module.nameKey && t(module.nameKey) !== module.nameKey
-                        ? t(module.nameKey)
-                        : t(module.name)}
-                    </h3>
-                    {isSelected && (
-                      <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md text-xs font-bold">
-                        ✓ {t('선택됨')}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                    {(module.discountRate || 0) > 0 && (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full">
-                          {module.discountRate}
-                          {t('% 할인')}
-                        </span>
-                        <span className="text-sm text-neutral-400 line-through">
-                          {module.originalPrice ? formatCurrency(module.originalPrice) : ''}
-                        </span>
-                      </div>
-                    )}
-                    <span className="font-bold text-lg whitespace-nowrap">
-                      {formatCurrency(module.price)}
-                      <span className="text-sm text-neutral-500 font-normal">{t('/월')}</span>
-                    </span>
-                  </div>
+              <div className="flex items-start gap-4">
+                <div
+                  className={`mt-1 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition-colors ${
+                    isSelected
+                      ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                      : 'border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900'
+                  }`}
+                >
+                  {isSelected && <Check className="w-4 h-4 stroke-[3]" />}
                 </div>
 
-                <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                  {module.descKey && t(module.descKey) !== module.descKey
-                    ? t(module.descKey)
-                    : t(module.desc)}
-                </p>
+                <div className="flex-1">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1 gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="text-blue-600 dark:text-blue-400">{module.icon}</div>
+                      <h3 className="font-bold text-lg">
+                        {module.nameKey && t(module.nameKey) !== module.nameKey
+                          ? t(module.nameKey)
+                          : t(module.name)}
+                      </h3>
+                      {isSelected && (
+                        <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md text-xs font-bold">
+                          ✓ {t('선택됨')}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      {(module.discountRate || 0) > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full">
+                            {module.discountRate}
+                            {t('% 할인')}
+                          </span>
+                          <span className="text-sm text-neutral-400 line-through">
+                            {module.originalPrice ? formatCurrency(module.originalPrice) : ''}
+                          </span>
+                        </div>
+                      )}
+                      <span className="font-bold text-lg whitespace-nowrap">
+                        {formatCurrency(module.price)}
+                        <span className="text-sm text-neutral-500 font-normal">{t('/월')}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-sm text-neutral-500 dark:text-neutral-400">
+                    {module.descKey && t(module.descKey) !== module.descKey
+                      ? t(module.descKey)
+                      : t(module.desc)}
+                  </p>
+                </div>
               </div>
+
+              {isSelected && modSeatInfo && onExtraSeatsChange && (
+                <ExtraSeatsInput
+                  moduleId={module.id}
+                  count={extraSeats[module.id] || 0}
+                  onChange={(count) => onExtraSeatsChange(module.id, count)}
+                  included={modSeatInfo.included ?? 5}
+                  bonus={modSeatInfo.bonus ?? 0}
+                  used={modSeatInfo.used ?? 0}
+                  unitPrice={modSeatInfo.unitPrice ?? 0}
+                  formatCurrency={formatCurrency}
+                  t={t}
+                />
+              )}
             </div>
           );
         })}
@@ -136,6 +169,10 @@ export function SubscriptionModuleTab({
           onSubscribe={onSubscribe}
           serviceCredits={serviceCredits}
           t={t}
+          extraSeatAmount={extraSeatAmount}
+          extraSeatsDetail={extraSeatsDetail}
+          subscriptionEndDate={subscriptionEndDate}
+          seatShortfall={seatShortfall}
         />
       </div>
     </div>

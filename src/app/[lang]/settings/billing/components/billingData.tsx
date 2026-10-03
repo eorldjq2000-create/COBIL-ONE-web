@@ -88,7 +88,12 @@ export function calculateAiTokenPrice(amount: number, config: AiPricingConfig) {
   return { originalPrice, finalPrice: Math.floor(originalPrice * (1 - discountRate / 100)), discountRate }
 }
 
-export function calculateSubscriptionTotal(modules: BillingModule[], selectedModules: Record<string, boolean>, serviceCredits: number) {
-  return computeSubscriptionTotal(modules, selectedModules, serviceCredits)
+export function calculateSubscriptionTotal(
+  modules: BillingModule[],
+  selectedModules: Record<string, boolean>,
+  serviceCredits: number,
+  extraAmount: number = 0
+) {
+  return computeSubscriptionTotal(modules, selectedModules, serviceCredits, undefined, extraAmount)
 }
 

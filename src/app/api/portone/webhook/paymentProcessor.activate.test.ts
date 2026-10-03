@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { processSubscriptionPayment } from './paymentProcessor';
+import { createStrictTx } from '@/lib/billing/testing/strictTx';
 
 const mocks = vi.hoisted(() => ({
   getAdminDb: vi.fn(),
@@ -28,29 +29,31 @@ describe('paymentProcessor - module activation and idempotency', () => {
     pendingDocState = { exists: true, status: 'PENDING' };
 
     mockTransaction = {
-      get: vi.fn((docRef: string) => {
-        if (typeof docRef === 'string' && docRef.includes('processed')) {
-          return Promise.resolve({ exists: processedDocState.exists });
+      get: vi.fn((ref: any) => {
+        if (ref?._q) return Promise.resolve({ docs: [] });
+        const p: string = ref?._path || '';
+        if (p.includes('processedPayments')) return Promise.resolve({ exists: processedDocState.exists });
+        if (p.startsWith('PendingPayments')) {
+          return Promise.resolve({ exists: pendingDocState.exists, data: () => ({ status: pendingDocState.status }) });
         }
-        return Promise.resolve({
-          exists: pendingDocState.exists,
-          data: () => ({ status: pendingDocState.status }),
-        });
+        if (p.startsWith('Companies') || p.startsWith('Users')) return Promise.resolve({ id: p.split('/').pop(), exists: true, data: () => ({}) });
+        return Promise.resolve({ exists: false, data: () => ({}) });
       }),
       set: vi.fn(),
       update: vi.fn(),
     };
 
-    mocks.runTransaction.mockImplementation(async (cb: any) => cb(mockTransaction));
+    mocks.runTransaction.mockImplementation(async (cb: any) => cb(createStrictTx(mockTransaction)));
 
+    const refAt = (path: string): any => ({
+      _path: path,
+      collection: (sub: string) => ({ doc: (id: string) => refAt(`${path}/${sub}/${id}`), where: () => ({ _q: `${path}/${sub}` }) }),
+    });
     mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn((colName: string) => ({
-        doc: vi.fn((docId: string) => ({
-          collection: vi.fn((subCol: string) => ({
-            doc: vi.fn((subDocId: string) => `processed_${colName}_${docId}_${subCol}_${subDocId}`),
-          })),
-        })),
-      })),
+      collection: (colName: string) => ({
+        doc: (docId: string) => refAt(`${colName}/${docId}`),
+        where: () => ({ _q: colName }),
+      }),
       runTransaction: mocks.runTransaction,
     });
   });

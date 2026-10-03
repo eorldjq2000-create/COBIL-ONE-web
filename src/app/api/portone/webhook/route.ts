@@ -42,14 +42,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
     }
 
-    const { type, data } = body;
-
-    // 포트원 결제 상태 변경 이벤트인지 확인
-    if (type !== 'Transaction.StatusChanged' && type !== 'Payment.StatusChanged') {
+    let paymentId: string | undefined;
+    if (body?.type === 'Transaction.Paid') {
+      paymentId = body?.data?.paymentId;
+    } else if (
+      !body?.type &&
+      (body?.payment_id || body?.paymentId) &&
+      (body?.status === 'Paid' || body?.status === 'PAID')
+    ) {
+      paymentId = body.payment_id || body.paymentId;
+    } else {
       return NextResponse.json({ message: 'Unhandled webhook type' }, { status: 200 });
     }
 
-    const paymentId = data?.paymentId;
     if (!paymentId) {
       return NextResponse.json({ error: 'Missing paymentId in webhook' }, { status: 400 });
     }
@@ -133,6 +138,9 @@ export async function POST(request: Request) {
     console.error('Webhook Processing Exception:', error);
     if (error.message === 'Already processed') {
       return NextResponse.json({ message: 'Already processed payment' }, { status: 200 });
+    }
+    if (error?.name === 'ActivationRejectedError') {
+      return NextResponse.json({ message: '결제는 완료됐으나 개통할 수 없어 환불 예정입니다 — 고객센터 안내', code: error.code }, { status: 200 });
     }
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

@@ -7,6 +7,7 @@ vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 
 import { POST } from './route';
+import { refDelegatingTx } from '@/lib/billing/testing/refTx';
 
 const postReq = (body: any) =>
   new NextRequest('http://localhost/api/portone/prepare-subscription', {
@@ -32,20 +33,24 @@ describe('POST /api/portone/prepare-subscription', () => {
     });
 
     mocks.getAdminDb.mockReturnValue({
+      runTransaction: async (cb: any) => cb(refDelegatingTx()),
       collection: (col: string) => ({
+        where: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ docs: [] }) })),
         doc: (id: string) => {
           if (col === 'SystemConfig') return { get: mockPricingGet };
-          if (col === 'Companies') return { get: mockCompanyGet };
+          if (col === 'Companies') return {
+            get: async () => ({ id: id || 'AUTH_COMPANY', ...(await mockCompanyGet()) }), update: vi.fn(),
+            collection: vi.fn(() => ({ where: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ docs: [] }) })) })),
+          };
           if (col === 'PendingPayments') {
             capturedDocIds.push(id);
             return {
-              create: vi.fn(async (data: any) => {
+              create: vi.fn((data: any) => {
                 mockCreate(data);
                 if (pendingDocsMap.has(id)) { const err: any = new Error('Document already exists'); err.code = 6; throw err; }
                 pendingDocsMap.set(id, { ...data });
               }),
-              set: mockSet,
-              update: mockUpdate,
+              set: mockSet, update: mockUpdate,
               get: vi.fn(async () => ({ exists: pendingDocsMap.has(id), data: () => pendingDocsMap.get(id) })),
             };
           }
@@ -85,7 +90,6 @@ describe('POST /api/portone/prepare-subscription', () => {
     expect(saved.paymentId).not.toBe('evil_other_company_order');
     expect(saved.amount).toBe(10000); expect(saved.amount).not.toBe(1);
     expect(saved.amount_source).toBe('server');
-    console.log('[Tamper Check #3] Client sent amount: 1 vs Server saved amount:', saved.amount, '(amount_source:', saved.amount_source, ') | Client paymentId: evil_other_company_order vs Server docId:', capturedId);
   });
 
   it('4. 본문에 남의 company_code 를 넣어 보냄 -> 저장된 company_code 가 토큰의 값', async () => {
@@ -168,10 +172,9 @@ describe('POST /api/portone/prepare-subscription', () => {
     expect(json.error).toBe('INVALID_PRICE');
     expect(mockCreate).toHaveBeenCalledTimes(0);
     expect(mockSet).toHaveBeenCalledTimes(0); expect(mockUpdate).toHaveBeenCalledTimes(0);
-    console.log('[Invalid Check #10] 400 Bad Request (INVALID_PRICE) -> mockCreate: 0, mockSet: 0, mockUpdate: 0');
   });
 
-  it('11. 회사 문서엔 serviceCredits 없음 + 사용자 데이터에 serviceCredits 9,999,999 -> 크레딧 0 으로 계산(저장·응답 amount 가 크레딧 미적용 금액과 같음, Use pay-with-credits 400 이 아님)', async () => {
+  it('11. 회사 문서에 크레딧 없음 + 유저 데이터에 크레딧 존재 -> 회사 기준 0으로 계산', async () => {
     mockCompanyGet.mockResolvedValueOnce({ exists: true, data: () => ({}) });
     mocks.verifyUser.mockResolvedValueOnce({ uid: 'user_master_123', userData: { company_code: 'AUTH_COMPANY', role: 'master', serviceCredits: 9999999 } });
     const res = await POST(postReq({ selectedModules: { core: true } }));
@@ -180,7 +183,6 @@ describe('POST /api/portone/prepare-subscription', () => {
     expect(json.amount).toBe(10000); expect(mockCreate).toHaveBeenCalledTimes(1);
     const saved = mockCreate.mock.calls[0][0];
     expect(saved.amount).toBe(10000); expect(saved.credits_applied).toBe(0);
-    console.log('[Credit Fallback Check #11] User has 9,999,999 credits, Company has none -> rawCredits: 0, finalPrice: 10000 (not 400 Use pay-with-credits)');
   });
 
   it('12. 회사 문서에 serviceCredits 3000 + 사용자 데이터에 9,999,999 -> 3000 만 차감된 금액', async () => {
@@ -192,6 +194,5 @@ describe('POST /api/portone/prepare-subscription', () => {
     expect(json.amount).toBe(7000); expect(mockCreate).toHaveBeenCalledTimes(1);
     const saved = mockCreate.mock.calls[0][0];
     expect(saved.amount).toBe(7000); expect(saved.credits_applied).toBe(3000);
-    console.log('[Credit Single-Source Check #12] User has 9,999,999 credits, Company has 3000 -> only 3000 deducted, finalPrice: 7000');
   });
 });

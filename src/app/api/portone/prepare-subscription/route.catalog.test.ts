@@ -6,6 +6,7 @@ vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 
 import { POST } from './route';
+import { refDelegatingTx } from '@/lib/billing/testing/refTx';
 
 const postReq = (body: any) =>
   new NextRequest('http://localhost/api/portone/prepare-subscription', {
@@ -33,10 +34,15 @@ describe('POST /api/portone/prepare-subscription (Catalog & Sale Rules)', () => 
     });
 
     mocks.getAdminDb.mockReturnValue({
+      runTransaction: async (cb: any) => cb(refDelegatingTx()),
       collection: (col: string) => ({
+        where: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ docs: [] }) })),
         doc: (id: string) => {
           if (col === 'SystemConfig') return { get: mockPricingGet };
-          if (col === 'Companies') return { get: mockCompanyGet };
+          if (col === 'Companies') return {
+            get: async () => ({ id: id || 'AUTH_COMPANY', ...(await mockCompanyGet()) }), update: vi.fn(),
+            collection: vi.fn(() => ({ where: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ docs: [] }) })) })),
+          };
           if (col === 'PendingPayments') {
             return {
               create: mockCreate,

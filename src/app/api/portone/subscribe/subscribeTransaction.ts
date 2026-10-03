@@ -61,7 +61,6 @@ export async function executeSubscribeTransaction({
 
     // Companies 요금제 업데이트 및 빌링키 저장
     transaction.update(cRef, { 
-      maxStaff: selectedPlan,
       planType: newPlanType,
       subscriptionStatus: "ACTIVE",
       subscription_end_date: endDate,
@@ -74,7 +73,6 @@ export async function executeSubscribeTransaction({
 
     // Users 요금제 업데이트
     transaction.update(uRef, {
-      maxStaff: selectedPlan,
       planType: newPlanType,
       subscriptionStatus: "ACTIVE",
       subscription_status: "active",

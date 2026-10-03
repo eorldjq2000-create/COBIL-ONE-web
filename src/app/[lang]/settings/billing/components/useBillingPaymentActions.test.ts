@@ -14,6 +14,11 @@ vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }))
 
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
+  useRef: <T,>(initial: T) => ({ current: initial }),
+}))
+
 describe('useBillingPaymentActions - handleChargeTokens', () => {
   const defaultOptions = {
     agreePenalty: true,

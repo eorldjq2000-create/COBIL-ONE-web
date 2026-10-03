@@ -18,6 +18,7 @@ vi.mock('firebase-admin/firestore', () => ({
 }));
 
 import { POST } from './route';
+import { createFakeDb } from '@/lib/billing/testing/fakeDb';
 
 describe('POST /api/portone/webhook', () => {
   const rawSecret = 'mfkq9r8gabcdefghijklmnopqrstuvwxyz0123456789+/=';
@@ -47,7 +48,7 @@ describe('POST /api/portone/webhook', () => {
   });
 
   it('rejects requests with missing webhook headers with 401', async () => {
-    const payload = JSON.stringify({ type: 'Payment.StatusChanged', data: { paymentId: 'pay_123' } });
+    const payload = JSON.stringify({ type: 'Transaction.Paid', data: { paymentId: 'pay_123' } });
     const req = new NextRequest('http://localhost/api/portone/webhook', {
       method: 'POST',
       body: payload,
@@ -62,7 +63,7 @@ describe('POST /api/portone/webhook', () => {
   it('rejects requests when PORTONE_WEBHOOK_SECRET is not configured with 500', async () => {
     delete process.env.PORTONE_WEBHOOK_SECRET;
 
-    const payload = JSON.stringify({ type: 'Payment.StatusChanged', data: { paymentId: 'pay_123' } });
+    const payload = JSON.stringify({ type: 'Transaction.Paid', data: { paymentId: 'pay_123' } });
     const headers = createSignedHeaders(payload);
     const req = new NextRequest('http://localhost/api/portone/webhook', {
       method: 'POST',
@@ -75,7 +76,7 @@ describe('POST /api/portone/webhook', () => {
   });
 
   it('rejects expired webhook timestamps with 400', async () => {
-    const payload = JSON.stringify({ type: 'Payment.StatusChanged', data: { paymentId: 'pay_123' } });
+    const payload = JSON.stringify({ type: 'Transaction.Paid', data: { paymentId: 'pay_123' } });
     const oldTimestamp = Math.floor(Date.now() / 1000) - 400; // 400 seconds ago (> 300s limit)
     const headers = createSignedHeaders(payload, oldTimestamp);
     const req = new NextRequest('http://localhost/api/portone/webhook', {
@@ -91,7 +92,7 @@ describe('POST /api/portone/webhook', () => {
   });
 
   it('rejects invalid signature with 401', async () => {
-    const payload = JSON.stringify({ type: 'Payment.StatusChanged', data: { paymentId: 'pay_123' } });
+    const payload = JSON.stringify({ type: 'Transaction.Paid', data: { paymentId: 'pay_123' } });
     const headers = createSignedHeaders(payload);
     headers['webhook-signature'] = 'v1,invalid_forged_signature_value=';
 
@@ -127,7 +128,7 @@ describe('POST /api/portone/webhook', () => {
     vi.setSystemTime(new Date('2026-09-12T05:00:00Z'));
     try {
       const paymentId = 'pay_webhook_valid';
-      const payload = JSON.stringify({ type: 'Transaction.StatusChanged', data: { paymentId } });
+      const payload = JSON.stringify({ type: 'Transaction.Paid', data: { paymentId } });
       const headers = createSignedHeaders(payload);
       const req = new NextRequest('http://localhost/api/portone/webhook', {
         method: 'POST',
@@ -137,43 +138,28 @@ describe('POST /api/portone/webhook', () => {
 
       mocks.fetchWithTimeout.mockResolvedValue({
         ok: true,
-        json: vi.fn().mockResolvedValue({ status: 'PAID', amount: { total: 50000 } }),
+        json: vi.fn().mockResolvedValue({ status: 'PAID', currency: 'KRW', amount: { total: 50000 }, customer: { id: 'user-1' } }),
       });
 
-      const pendingSnap = {
-        exists: true,
-        data: () => ({ status: 'PENDING', amount: 50000, company_code: 'COMP-A', uid: 'user-1', planType: 'BASIC', selectedPlan: 5, amount_source: 'server' }),
-      };
-
-      const updateMock = vi.fn();
-      const setMock = vi.fn();
-      const runTransaction = vi.fn(async (cb) => {
-        return await cb({
-          get: vi.fn().mockImplementation((ref) => (ref?.path?.includes?.('processedPayments') ? { exists: false } : pendingSnap)),
-          update: updateMock,
-          set: setMock,
-        });
+      const db = createFakeDb({
+        [`PendingPayments/${paymentId}`]: {
+          type: 'subscription', expires_at: new Date(Date.now() + 1800000),
+          status: 'PENDING', amount: 50000, company_code: 'COMP-A', uid: 'user-1', planType: 'BASIC', selectedPlan: 5, amount_source: 'server',
+        },
+        'Companies/COMP-A': { subscriptionStatus: 'ACTIVE' },
+        'Users/user-1': { company_code: 'COMP-A', role: 'master' },
       });
-
-      mocks.getAdminDb.mockReturnValue({
-        collection: vi.fn((coll) => ({
-          doc: vi.fn((docId) => ({
-            get: vi.fn().mockResolvedValue(pendingSnap),
-            path: `${coll}/${docId}`,
-            collection: vi.fn((sub) => ({ doc: vi.fn((subId) => ({ path: `${coll}/${docId}/${sub}/${subId}` })) })),
-          })),
-        })),
-        runTransaction,
-      });
+      mocks.getAdminDb.mockReturnValue(db);
 
       const res = await POST(req);
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.message).toContain('Webhook processed successfully');
-      expect(updateMock).toHaveBeenCalled();
-      const expiryCall = updateMock.mock.calls.find((call) => call[1]?.subscription_end_date);
+      const updates = db.writes.filter((w) => w.type === 'update');
+      expect(updates.length).toBeGreaterThan(0);
+      const expiryCall = updates.find((w) => w.data?.subscription_end_date);
       expect(expiryCall).toBeDefined();
-      expect(expiryCall![1].subscription_end_date.toISOString().endsWith('14:59:59.999Z')).toBe(true);
+      expect(expiryCall!.data.subscription_end_date.toISOString().endsWith('14:59:59.999Z')).toBe(true);
     } finally {
       vi.useRealTimers();
     }

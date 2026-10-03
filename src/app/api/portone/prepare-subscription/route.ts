@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
+import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { FieldValue } from 'firebase-admin/firestore';
 import { apiError } from '@/lib/apiErrorResponse';
-import crypto from 'crypto';
-import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing';
 import { MODULE_CATALOG, MODULE_IDS, isPurchasable } from '@/lib/subscription/moduleCatalog';
+import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing';
+import {
+  validateAndCalculateExtraSeats, checkCapacityAgainstUsage,
+  hashSubscriptionIdempotencyKey, hashRequestBody, unionPayerModuleAccess,
+} from '@/lib/billing/seatPurchase';
+import { buildActiveModules } from '@/lib/billing/activateModules';
+import { tallySeats } from '@/lib/billing/seatPolicy';
 
 const ALLOWED = new Set<string>(MODULE_IDS);
 
@@ -16,50 +22,49 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const uid = authResult.uid;
-    const userData = authResult.userData;
-    const company_code = userData.company_code;
-
-    if (!uid || !company_code) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (userData.role !== 'master') {
-      return NextResponse.json({ error: '결제 관리 권한이 없습니다.' }, { status: 403 });
-    }
+    const uid = String(authResult.uid || '');
+    const userData: Record<string, unknown> = authResult.userData;
+    const company_code = String(userData.company_code || '');
+    if (!uid || !company_code) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (userData.role !== 'master') return NextResponse.json({ error: '결제 관리 권한이 없습니다.' }, { status: 403 });
 
     const body = await request.json().catch(() => ({}));
-    const { selectedModules } = body || {};
+    const { selectedModules, extraSeats } = body || {};
 
     if (!selectedModules || typeof selectedModules !== 'object' || Array.isArray(selectedModules)) {
       return NextResponse.json({ error: '선택된 모듈 정보가 올바르지 않습니다.' }, { status: 400 });
     }
-
     for (const k of Object.keys(selectedModules)) {
-      if (!ALLOWED.has(k)) {
-        return NextResponse.json({ error: `Unknown module: ${k}` }, { status: 400 });
-      }
+      if (!ALLOWED.has(k)) return NextResponse.json({ error: `Unknown module: ${k}` }, { status: 400 });
     }
 
-    const selectedModuleIds = Object.keys(selectedModules).filter(
-      (modId) => Boolean(selectedModules[modId])
-    );
+    const selectedModuleIds = MODULE_IDS.filter((m) => Boolean(selectedModules[m]));
+    if (selectedModuleIds.length === 0) return NextResponse.json({ error: '선택된 모듈이 없습니다.' }, { status: 400 });
 
-    if (selectedModuleIds.length === 0) {
-      return NextResponse.json({ error: '선택된 모듈이 없습니다.' }, { status: 400 });
+    const idempotencyKey = request.headers.get('idempotency-key') || request.headers.get('Idempotency-Key');
+    const validKey = !idempotencyKey || /^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey);
+    if (!validKey || (extraSeats !== undefined && !idempotencyKey)) {
+      return NextResponse.json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, { status: 400 });
     }
 
     const adminDb = getAdminDb();
+    let idemDocId = '';
+    let bodyHash = '';
+
+    if (idempotencyKey) {
+      idemDocId = hashSubscriptionIdempotencyKey(company_code, uid, idempotencyKey);
+      bodyHash = hashRequestBody({ selectedModules, extraSeats: extraSeats ?? {} });
+    }
+
     const pricingRef = adminDb.collection('SystemConfig').doc('Pricing');
     const companyRef = adminDb.collection('Companies').doc(company_code);
 
-    const [pricingDocSnap, companySnap] = await Promise.all([
-      pricingRef.get(),
-      companyRef.get(),
-    ]);
-
-    const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, any>) : {};
-    const companyData = companySnap.exists ? (companySnap.data() || {}) : {};
+    const [pricingDocSnap, companySnap] = await Promise.all([pricingRef.get(), companyRef.get()]);
+    if (!companySnap?.exists || companySnap.id !== company_code) {
+      return NextResponse.json({ error: 'COMPANY_NOT_FOUND', message: '회사 정보를 찾을 수 없습니다.' }, { status: 409 });
+    }
+    const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, unknown>) : {};
+    const companyData = companySnap.data() || {};
 
     for (const modId of selectedModuleIds) {
       if (!isPurchasable(modId, companyData.activeModules)) {
@@ -67,66 +72,124 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const rawCredits = companyData.serviceCredits ?? 0;
+    const seatValidation = validateAndCalculateExtraSeats(selectedModules, extraSeats, pricingConfig);
+    if (!seatValidation.valid) {
+      return NextResponse.json({
+        error: seatValidation.error, module: seatValidation.module, message: seatValidation.message,
+      }, { status: seatValidation.status || 400 });
+    }
 
+    // 구매 후 정원 검사 (SEAT_BELOW_ASSIGNED - 3차 1번: extraSeats 유무와 무관하게 항상 검사)
+    const [uSnap, iSnap] = await Promise.all([
+      adminDb.collection('Users').where('company_code', '==', company_code).get(),
+      adminDb.collection('Companies').doc(company_code).collection('StaffInvites').where('status', '==', 'PENDING').get(),
+    ]);
+    const usersList = (uSnap.docs || []).map((d) => ({ ...d.data(), uid: d.id }));
+    const invitesList = (iSnap.docs || []).map((d) => ({ ...d.data(), id: d.id }));
+    const candActive = buildActiveModules(selectedModules, new Date().toISOString());
+    const candCompany = { ...companyData, subscriptionStatus: 'ACTIVE', activeModules: candActive };
+    const effectiveUsers = unionPayerModuleAccess(usersList, uid, selectedModuleIds);
+    const tally = tallySeats(effectiveUsers, invitesList, selectedModuleIds, candCompany, Date.now());
+    const capCheck = checkCapacityAgainstUsage(selectedModules, seatValidation.extraSeats, companyData, pricingConfig, tally);
+
+    if (!capCheck.ok) {
+      return NextResponse.json({
+        error: 'SEAT_BELOW_ASSIGNED', module: capCheck.failedModule,
+        capacity: capCheck.capacity, required: capCheck.required,
+      }, { status: 409 });
+    }
+
+    const rawCredits = companyData.serviceCredits ?? 0;
     const modules = MODULE_CATALOG.map((def) => {
-      const unitPrice = (pricingConfig[def.priceKey] ?? def.price) * (1 - (pricingConfig[def.discountKey] ?? 0) / 100);
-      return {
-        id: def.id,
-        price: unitPrice,
-        required: false,
-      };
+      const rawPrice = pricingConfig[def.priceKey];
+      const base = typeof rawPrice === 'number' ? rawPrice : def.price;
+      const rawDiscount = pricingConfig[def.discountKey];
+      const discount = typeof rawDiscount === 'number' ? rawDiscount : 0;
+      return { id: def.id, price: base * (1 - discount / 100), required: false };
     });
 
-    let totalResult;
-    try {
-      totalResult = computeSubscriptionTotal(modules, selectedModules, rawCredits, ALLOWED);
-    } catch (err: any) {
-      return NextResponse.json({ error: err.message || 'Invalid subscription request' }, { status: 400 });
-    }
-
-    if (totalResult.invalidModules.length > 0) {
-      return NextResponse.json({ error: `Unknown module: ${totalResult.invalidModules[0]}` }, { status: 400 });
-    }
-
+    const totalResult = computeSubscriptionTotal(modules, selectedModules, rawCredits, ALLOWED, seatValidation.seatAmount);
     if (totalResult.invalid) {
       return NextResponse.json({ error: totalResult.invalidReason || 'Invalid subscription request' }, { status: 400 });
     }
 
     const finalAmount = totalResult.finalPrice;
-    if (finalAmount <= 0) {
-      return NextResponse.json({ error: 'Use pay-with-credits' }, { status: 400 });
-    }
+    if (finalAmount <= 0) return NextResponse.json({ error: 'Use pay-with-credits' }, { status: 400 });
 
     const paymentId = `subscription_${crypto.randomUUID()}`;
-    const pendingRef = adminDb.collection('PendingPayments').doc(paymentId);
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
 
+    // 멱등 조회·진행 중 결제 잠김·SUPERSEDED 처리를 한 트랜잭션으로 (3차 4번)
+    type TxOutcome = { type: 'REUSED' } | { type: 'SUCCESS'; response: unknown } | { type: 'OK'; paymentId: string; amount: number };
+
+    let txOutcome: TxOutcome;
     try {
-      await pendingRef.create({
-        type: 'subscription',
-        paymentId,
-        amount: finalAmount,
-        amount_source: 'server',
-        uid,
-        company_code,
-        selectedModules,
-        status: 'PENDING',
-        credits_applied: totalResult.appliedCredits,
-        created_at: FieldValue.serverTimestamp(),
+      txOutcome = await adminDb.runTransaction(async (tx): Promise<TxOutcome> => {
+        const idemRef = (idempotencyKey && idemDocId) ? adminDb.collection('IdempotencyKeys').doc(idemDocId) : null;
+        const idemSnap = idemRef ? await tx.get(idemRef) : null;
+
+        if (idemSnap?.exists) {
+          const d = idemSnap.data() || {};
+          if (d.body_hash !== bodyHash) return { type: 'REUSED' };
+          if (d.status === 'SUCCESS') {
+            return { type: 'SUCCESS', response: d.response || { success: true, paymentId: d.payment_id, amount: d.amount } };
+          }
+          if (d.status === 'PENDING' && d.payment_id) {
+            const pSnap = await tx.get(adminDb.collection('PendingPayments').doc(d.payment_id));
+            const p = pSnap.data() || {};
+            const exp = p.expires_at ? new Date(p.expires_at.toDate?.() || p.expires_at).getTime() : 0;
+            if (pSnap.exists && p.status === 'PENDING' && exp > Date.now()) {
+              return { type: 'OK', paymentId: d.payment_id, amount: d.amount };
+            }
+          }
+        }
+
+        const cSnap = await tx.get(companyRef);
+        const cData = cSnap.data() || {};
+        const prevPendingId = cData.pending_payment_id;
+        const prevPendingRef = prevPendingId ? adminDb.collection('PendingPayments').doc(prevPendingId) : null;
+        const prevSnap = prevPendingRef ? await tx.get(prevPendingRef) : null;
+
+        const pendingRef = adminDb.collection('PendingPayments').doc(paymentId);
+        tx.create(pendingRef, {
+          type: 'subscription', paymentId, amount: finalAmount, amount_source: 'server',
+          uid, company_code, selectedModules, extra_seats: seatValidation.extraSeats,
+          seat_unit_prices: seatValidation.seatUnitPrices, seat_amount: seatValidation.seatAmount,
+          pricing_version: seatValidation.pricingVersion,
+          subscription_revision: Number(cData.subscription_revision ?? 0),
+          invite_quota_rev: Number(cData.invite_quota_rev ?? 0),
+          idempotency_doc_id: idemDocId || null,
+          status: 'PENDING', credits_applied: totalResult.appliedCredits,
+          planType: 'CUSTOM_MODULES', expires_at: expiresAt, created_at: FieldValue.serverTimestamp(),
+        });
+
+        if (prevPendingRef && prevSnap?.exists && prevSnap.data()?.status === 'PENDING') {
+          tx.update(prevPendingRef, { status: 'SUPERSEDED', superseded_by: paymentId, updated_at: new Date() });
+        }
+        tx.update(companyRef, { pending_payment_id: paymentId, updated_at: new Date() });
+
+        if (idemRef) {
+          tx.set(idemRef, {
+            idempotency_key: idempotencyKey, body_hash: bodyHash, payment_id: paymentId,
+            amount: finalAmount, status: 'PENDING', company_code, uid,
+            created_at: FieldValue.serverTimestamp(), expires_at: expiresAt,
+          });
+        }
+        return { type: 'OK', paymentId, amount: finalAmount };
       });
-    } catch (err: any) {
-      if (err?.code === 6) {
+    } catch (txError: unknown) {
+      if ((txError as { code?: number })?.code === 6) {
         return NextResponse.json({ error: 'Payment already exists' }, { status: 409 });
       }
-      throw err;
+      throw txError;
     }
 
-    return NextResponse.json({
-      success: true,
-      paymentId,
-      amount: finalAmount,
-    });
-  } catch (error: any) {
+    if (txOutcome.type === 'REUSED') {
+      return NextResponse.json({ error: 'IDEMPOTENCY_KEY_REUSED', message: '동일한 멱등 키에 다른 요청 본문' }, { status: 409 });
+    }
+    if (txOutcome.type === 'SUCCESS') return NextResponse.json(txOutcome.response);
+    return NextResponse.json({ success: true, paymentId: txOutcome.paymentId, amount: txOutcome.amount });
+  } catch (error: unknown) {
     return apiError(error);
   }
 }
