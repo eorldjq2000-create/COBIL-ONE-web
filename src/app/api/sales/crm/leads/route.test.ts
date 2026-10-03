@@ -103,7 +103,7 @@ describe('Sales CRM Leads Route API', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: 영업 쓰기 권한(canWriteSales) 없는 사용자 차단 검증 부재 (src/app/api/sales/crm/leads/route.ts:61)', async () => {
+  it('BUG: 영업 쓰기 권한(canWriteSales) 없는 사용자 차단 검증 부재 (src/app/api/sales/crm/leads/route.ts:61)', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200, uid: 'USR_VIEWER',
       userData: { company_code: 'COMP_A', role: 'viewer', permissions: { canWriteSales: false } },

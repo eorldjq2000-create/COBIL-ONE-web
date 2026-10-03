@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     const { company_code, role } = authResult.userData;
     const uid = authResult.uid;
     if (!company_code) {
-      return NextResponse.json({ error: 'Company code missing' }, { status: 400 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     // 대표 판정은 서버에서 role === 'master'
@@ -76,7 +76,7 @@ export async function DELETE(req: NextRequest) {
     const { company_code, role } = authResult.userData;
     const uid = authResult.uid;
     if (!company_code) {
-      return NextResponse.json({ error: 'Company code missing' }, { status: 400 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const isMaster = role === 'master';

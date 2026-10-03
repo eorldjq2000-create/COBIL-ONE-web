@@ -55,7 +55,7 @@ describe('POST /api/ai/tokens/refund-requests', () => {
     expect(mocks.requestRefund).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: POST company_code 누락 시 401 대신 400 반환 (route.ts 19행)', async () => {
+  it('BUG: POST company_code 누락 시 401 대신 400 반환 (route.ts 19행)', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'USR_MASTER', userData: { role: 'master' } });
     expect((await POST(createPostReq({ lot_id: 'LOT_1', idempotency_key: validUuid }))).status).toBe(401);
   });
@@ -124,7 +124,7 @@ describe('DELETE /api/ai/tokens/refund-requests', () => {
     expect(mocks.cancelRefund).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: DELETE company_code 누락 시 401 대신 400 반환 (route.ts 79행)', async () => {
+  it('BUG: DELETE company_code 누락 시 401 대신 400 반환 (route.ts 79행)', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'USR_MASTER', userData: { role: 'master' } });
     expect((await DELETE(createDeleteReq('?lot_id=LOT_1'))).status).toBe(401);
   });

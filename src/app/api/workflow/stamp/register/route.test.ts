@@ -54,7 +54,7 @@ describe('Workflow Stamp Register Route API', () => {
     expect(Object.keys(mockStore)).toHaveLength(0);
   });
 
-  it.skip('BUG: company_code 누락 시 401 대신 400 반환 또는 검사 없이 개인 도장 등록 진행 (src/app/api/workflow/stamp/register/route.ts:51, 62)', async () => {
+  it('BUG: company_code 누락 시 401 대신 400 반환 또는 검사 없이 개인 도장 등록 진행 (src/app/api/workflow/stamp/register/route.ts:51, 62)', async () => {
     // 기대: 소속 회사 코드 없으면 401. 실제: CORPORATE는 400, PERSONAL은 검사 없이 Users 문서 갱신.
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_STAFF_01', userData: { role: 'STAFF' } });
     const res = await POST(new NextRequest('http://localhost/api/workflow/stamp/register', {

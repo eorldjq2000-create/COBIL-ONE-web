@@ -14,7 +14,7 @@ interface UserData {
 export async function handleGetBranches(adminDb: Firestore, uid: string, userData: UserData) {
   const company_code = userData.company_code;
   if (!company_code) {
-    return NextResponse.json({ error: "No company associated" }, { status: 400 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   // 3개 쿼리 동시 실행 (순차 → 병렬)

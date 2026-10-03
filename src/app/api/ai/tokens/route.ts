@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
 
     const { company_code, role } = authResult.userData;
     if (!company_code) {
-      return NextResponse.json({ error: 'Company code missing' }, { status: 400 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const isMaster = role === 'master';

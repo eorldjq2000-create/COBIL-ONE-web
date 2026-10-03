@@ -5,6 +5,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
 import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { checkWritePermission } from '@/utils/permissions/serverPermissions';
 
 // GET /api/sales/crm/customers - CRM 고객사 목록 조회
 export async function GET(req: NextRequest) {
@@ -54,12 +55,49 @@ export async function POST(req: NextRequest) {
 
     const { company_code, role, uid, user_name } = authResult.userData;
     if (!company_code) {
-      return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const entitlement = await checkModuleEntitlement(company_code, 'sales', role);
     if (!entitlement.allowed) {
       return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
+    }
+
+function getPermFlag(userData: unknown, key: string): boolean | undefined {
+  if (userData && typeof userData === 'object') {
+    const u = userData as Record<string, unknown>;
+    for (const field of ['permissions', 'custom_permissions']) {
+      const bag = u[field];
+      if (bag && typeof bag === 'object' && key in bag) {
+        const val = (bag as Record<string, unknown>)[key];
+        if (typeof val === 'boolean') return val;
+      }
+    }
+  }
+  return undefined;
+}
+
+    const normRole = (role || '').toLowerCase();
+    const isMasterOrAdmin = normRole === 'master' || normRole === 'admin';
+    let canWrite = isMasterOrAdmin;
+    if (!canWrite) {
+      const permFlag = getPermFlag(authResult.userData, 'canWriteSales');
+      if (permFlag !== undefined) {
+        canWrite = permFlag;
+      } else if (normRole === 'viewer') {
+        canWrite = false;
+      } else if (normRole === 'sales_rep') {
+        canWrite = true;
+      } else {
+        try {
+          canWrite = await checkWritePermission(uid || authResult.uid, company_code, 'canWriteSales', getAdminDb());
+        } catch {
+          canWrite = false;
+        }
+      }
+    }
+    if (!canWrite) {
+      return NextResponse.json({ error: '영업 쓰기 권한이 없습니다. (권한: canWriteSales)' }, { status: 403 });
     }
 
     const body = await req.json();

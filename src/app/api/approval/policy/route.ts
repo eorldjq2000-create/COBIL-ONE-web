@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
 
     const company_code = authResult.userData.company_code;
     if (!company_code) {
-      return NextResponse.json({ error: "소속 회사 정보가 없습니다." }, { status: 400 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const db = getAdminDb();
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
     const rankScore = RankWeight[userRank] ?? 10;
 
     if (!company_code || !uid) {
-      return NextResponse.json({ error: "소속 회사 정보가 없습니다." }, { status: 400 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     // 관리자 또는 지점장/부장급 이상(RankWeight >= 50) 권한 검증

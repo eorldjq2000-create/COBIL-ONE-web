@@ -3,12 +3,54 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from '@/lib/api-auth';
 import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from 'firebase-admin/firestore';
+import { checkWritePermission } from '@/utils/permissions/serverPermissions';
 
 export async function POST(req: NextRequest) {
   try {
     const auth = await verifyUser(req);
     if (auth.error || !auth.uid || !auth.userData) {
       return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
+    }
+
+    const user_company_code = auth.userData.company_code;
+    if (!user_company_code) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+function getPermFlag(userData: unknown, key: string): boolean | undefined {
+  if (userData && typeof userData === 'object') {
+    const u = userData as Record<string, unknown>;
+    for (const field of ['permissions', 'custom_permissions']) {
+      const bag = u[field];
+      if (bag && typeof bag === 'object' && key in bag) {
+        const val = (bag as Record<string, unknown>)[key];
+        if (typeof val === 'boolean') return val;
+      }
+    }
+  }
+  return undefined;
+}
+
+    const isMasterOrAdmin = auth.userData.role === 'master' || auth.userData.role === 'admin';
+    let canWrite = isMasterOrAdmin;
+    if (!canWrite) {
+      const permFlag = getPermFlag(auth.userData, 'canWriteFinance');
+      if (permFlag !== undefined) {
+        canWrite = permFlag;
+      } else if (auth.userData.role === 'viewer' || auth.userData.role === 'intern') {
+        canWrite = false;
+      } else if (auth.userData.role === 'finance_manager' || auth.userData.role === 'finance') {
+        canWrite = true;
+      } else {
+        try {
+          canWrite = await checkWritePermission(auth.uid, user_company_code, 'canWriteFinance', adminDb);
+        } catch {
+          canWrite = false;
+        }
+      }
+    }
+    if (!canWrite) {
+      return NextResponse.json({ error: '재무/회계 쓰기 권한이 없습니다. (권한: canWriteFinance)' }, { status: 403 });
     }
 
     const { 
@@ -29,8 +71,6 @@ export async function POST(req: NextRequest) {
     }
 
     // [Multi-tenant Isolation]
-    const user_company_code = auth.userData.company_code;
-    
     if (user_company_code !== raw_company_code) {
       return NextResponse.json({ error: "Forbidden: Company code mismatch" }, { status: 403 });
     }

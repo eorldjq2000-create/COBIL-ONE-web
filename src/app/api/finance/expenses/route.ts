@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     const uid = authResult.uid;
     const company_code = authResult.userData.company_code;
     if (!company_code) {
-      return NextResponse.json({ error: 'Company code not found' }, { status: 403 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const adminDb = getAdminDb();
@@ -67,7 +67,7 @@ export async function DELETE(req: NextRequest) {
     const uid = authResult.uid;
     const company_code = authResult.userData.company_code;
     if (!company_code) {
-      return NextResponse.json({ error: 'Company code not found' }, { status: 403 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const adminDb = getAdminDb();

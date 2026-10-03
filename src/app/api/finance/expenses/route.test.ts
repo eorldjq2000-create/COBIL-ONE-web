@@ -46,7 +46,7 @@ describe('POST /api/finance/expenses', () => {
     expect(mocks.createExpense).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: POST company_code 누락 시 401 대신 403 반환 (route.ts 19행)', async () => {
+  it('BUG: POST company_code 누락 시 401 대신 403 반환 (route.ts 19행)', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'USR_FIN_01', userData: {} });
     expect((await POST(createPostReq(validPayload))).status).toBe(401);
   });
@@ -97,7 +97,7 @@ describe('DELETE /api/finance/expenses', () => {
     expect(mocks.deleteExpense).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: DELETE company_code 누락 시 401 대신 403 반환 (route.ts 70행)', async () => {
+  it('BUG: DELETE company_code 누락 시 401 대신 403 반환 (route.ts 70행)', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'USR_FIN_01', userData: {} });
     expect((await DELETE(createDeleteReq('?id=EXP_001'))).status).toBe(401);
   });

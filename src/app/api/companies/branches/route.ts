@@ -33,6 +33,9 @@ export async function POST(request: NextRequest) {
     if (auth.error || !auth.uid || !auth.userData) {
       return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: auth.status || 401 });
     }
+    if (!auth.userData.company_code) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     const userData = auth.userData;
     const adminDb = getAdminDb();

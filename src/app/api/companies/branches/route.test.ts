@@ -89,7 +89,7 @@ describe('Companies Branches Route API', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: GET 요청 시 company_code 누락 시 401 대신 400 반환 (src/app/api/companies/branches/handlers/getBranchesHandler.ts:17)', async () => {
+  it('BUG: GET 요청 시 company_code 누락 시 401 대신 400 반환 (src/app/api/companies/branches/handlers/getBranchesHandler.ts:17)', async () => {
     // 기대: company_code 누락 시 401. 실제: 400("No company associated") 반환.
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'U1', userData: { role: 'master' } });
     const res = await GET(new NextRequest('http://localhost/api/companies/branches'));
@@ -124,7 +124,7 @@ describe('Companies Branches Route API', () => {
     expect(res.status).toBe(403);
   });
 
-  it.skip('BUG: POST 요청 시 company_code 누락 시 401 대신 400 반환 (src/app/api/companies/branches/route.ts:52)', async () => {
+  it('BUG: POST 요청 시 company_code 누락 시 401 대신 400 반환 (src/app/api/companies/branches/route.ts:52)', async () => {
     // 기대: company_code 누락 시 401. 실제: 400("Invalid request parameters") 반환.
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'U1', userData: { role: 'master', permission_level: 99 } });
     const res = await POST(new NextRequest('http://localhost/api/companies/branches', {

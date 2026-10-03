@@ -75,7 +75,7 @@ describe('POST /api/auth/mfa/verify-and-enroll', () => {
     expect(Object.keys(store)).toHaveLength(0);
   });
 
-  it.skip('BUG: verifyUser status 200이나 company_code 누락 시 401 기대 (route.ts 15행 미검증으로 통과됨)', async () => {
+  it('BUG: verifyUser status 200이나 company_code 누락 시 401 기대 (route.ts 15행 미검증으로 통과됨)', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'USR_MFA_01', userData: { email: 'test@cobil.com' } });
     const res = await POST(createReq({ secret: 'mock_sec', code: '123456' }));
     expect(res.status).toBe(401);

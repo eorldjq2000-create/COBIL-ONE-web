@@ -98,7 +98,7 @@ describe('POST /api/auth/mfa/unenroll', () => {
     expect(mocks.verifyCurrentMfaCode).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: verifyUser 200이나 company_code 누락 시 401 기대', async () => {
+  it('BUG: verifyUser 200이나 company_code 누락 시 401 기대', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'USR_UNENROLL_01', userData: {} });
     const req = createReq({ code: '123456' });
     const res = await POST(req);

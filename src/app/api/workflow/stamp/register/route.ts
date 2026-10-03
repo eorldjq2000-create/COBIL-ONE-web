@@ -20,6 +20,10 @@ export async function POST(req: NextRequest) {
     const verifiedRole = (authResult.userData.role || 'STAFF').toUpperCase();
     const company_code = authResult.userData.company_code;
 
+    if (!company_code) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await req.json();
     const { target_type, stamp_url, stamp_verified, extracted_name } = body;
 

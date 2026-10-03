@@ -66,7 +66,7 @@ describe('Collaboration Calendar Route API', () => {
     expect(Object.keys(mockStore)).toHaveLength(0);
   });
 
-  it.skip('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 400 반환 (src/app/api/collaboration/calendar/route.ts:18)', async () => {
+  it('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 400 반환 (src/app/api/collaboration/calendar/route.ts:18)', async () => {
     // 기대: company_code 누락 시 401. 실제: 400("No company associated") 반환.
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_CAL_01', userData: { user_name: '일정담당자' } });
     const res = await POST(new NextRequest('http://localhost/api/collaboration/calendar', {

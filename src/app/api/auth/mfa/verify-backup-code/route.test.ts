@@ -79,7 +79,7 @@ describe('POST /api/auth/mfa/verify-backup-code', () => {
     expect(mocks.hashBackupCode).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: verifyUser 200이나 company_code 누락 시 401 기대', async () => {
+  it('BUG: verifyUser 200이나 company_code 누락 시 401 기대', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'USR_MFA_02', userData: {} });
     const res = await POST(createReq({ code: 'BACKUP_1' }));
     expect(res.status).toBe(401);

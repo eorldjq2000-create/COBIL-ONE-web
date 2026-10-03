@@ -104,7 +104,7 @@ describe('Sales CRM Opportunities Route API', () => {
       expect(res.status).toBe(401);
     });
 
-    it.skip('BUG: 영업 쓰기 권한(canWriteSales) 없는 사용자 차단 검증 부재 (src/app/api/sales/crm/opportunities/route.ts:62)', async () => {
+    it('BUG: 영업 쓰기 권한(canWriteSales) 없는 사용자 차단 검증 부재 (src/app/api/sales/crm/opportunities/route.ts:62)', async () => {
       // 기대: canWriteSales 없는 사용자 403 차단 및 DB 쓰기 0회. 실제: 모듈 구독만 보고 통과시켜 201 생성.
       mocks.verifyUser.mockResolvedValue({
         status: 200, uid: 'U1', userData: { company_code: 'COMP_A', permissions: { canWriteSales: false } },
@@ -153,7 +153,7 @@ describe('Sales CRM Opportunities Route API', () => {
       expect(res.status).toBe(401);
     });
 
-    it.skip('BUG: 영업 쓰기 권한(canWriteSales) 없는 사용자 PATCH 차단 부재 (src/app/api/sales/crm/opportunities/route.ts:139)', async () => {
+    it('BUG: 영업 쓰기 권한(canWriteSales) 없는 사용자 PATCH 차단 부재 (src/app/api/sales/crm/opportunities/route.ts:139)', async () => {
       // 기대: canWriteSales 없는 사용자 403 차단. 실제: 검증 없이 전이 수행.
       mocks.verifyUser.mockResolvedValue({
         status: 200, uid: 'U1', userData: { company_code: 'COMP_A', permissions: { canWriteSales: false } },

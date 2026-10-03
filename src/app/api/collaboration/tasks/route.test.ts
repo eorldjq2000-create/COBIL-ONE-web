@@ -66,7 +66,7 @@ describe('Collaboration Tasks Route API', () => {
     expect(Object.keys(mockStore)).toHaveLength(0);
   });
 
-  it.skip('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 400 반환 (src/app/api/collaboration/tasks/route.ts:16)', async () => {
+  it('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 400 반환 (src/app/api/collaboration/tasks/route.ts:16)', async () => {
     // 기대: company_code 누락 시 401. 실제: 400("No company associated") 반환.
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_01', userData: { user_name: '홍길동' } });
     const res = await POST(new NextRequest('http://localhost/api/collaboration/tasks', {
@@ -113,7 +113,7 @@ describe('Collaboration Tasks Route API', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: PATCH 요청 시 company_code 누락 시 401 대신 400 반환 (src/app/api/collaboration/tasks/route.ts:58)', async () => {
+  it('BUG: PATCH 요청 시 company_code 누락 시 401 대신 400 반환 (src/app/api/collaboration/tasks/route.ts:58)', async () => {
     // 기대: company_code 누락 시 401. 실제: 400("No company associated") 반환.
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_01', userData: { user_name: '홍길동' } });
     const res = await PATCH(new NextRequest('http://localhost/api/collaboration/tasks', {

@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
 
   const company_code = auth.userData.company_code;
   if (!company_code) {
-    return NextResponse.json({ error: "No company associated" }, { status: 400 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
@@ -55,7 +55,7 @@ export async function PATCH(request: NextRequest) {
 
   const company_code = auth.userData.company_code;
   if (!company_code) {
-    return NextResponse.json({ error: "No company associated" }, { status: 400 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {

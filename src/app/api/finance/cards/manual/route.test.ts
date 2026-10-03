@@ -64,7 +64,7 @@ describe('Finance Cards Manual Route API', () => {
     expect(Object.keys(getMockStore())).toHaveLength(0);
   });
 
-  it.skip('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 400/403 반환 (src/app/api/finance/cards/manual/route.ts:27, 34)', async () => {
+  it('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 400/403 반환 (src/app/api/finance/cards/manual/route.ts:27, 34)', async () => {
     // 기대: company_code 누락 시 401. 실제: 27행 필수값 검증 또는 34행 회사코드 불일치 검증으로 400/403 반환.
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'USR_FIN_01', userData: { role: 'finance' } });
     const res = await POST(new NextRequest('http://localhost/api/finance/cards/manual', {
@@ -74,7 +74,7 @@ describe('Finance Cards Manual Route API', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: 법인카드 수기 등록 시 재무 쓰기 권한(canWriteFinance) 검증 부재 (src/app/api/finance/cards/manual/route.ts:7)', async () => {
+  it('BUG: 법인카드 수기 등록 시 재무 쓰기 권한(canWriteFinance) 검증 부재 (src/app/api/finance/cards/manual/route.ts:7)', async () => {
     // 기대: canWriteFinance 권한 없는 직원은 403 차단 및 DB 쓰기 0회. 실제: 권한 검증 없어 임의 직원이 등록 가능.
     mocks.verifyUser.mockResolvedValue({
       status: 200, uid: 'USR_INTERN',

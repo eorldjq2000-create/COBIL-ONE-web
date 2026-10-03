@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     const uid = auth.uid;
     const userData = auth.userData;
     const company_code = userData.company_code;
-    if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 400 });
+    if (!company_code) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const adminDb = getAdminDb();
 

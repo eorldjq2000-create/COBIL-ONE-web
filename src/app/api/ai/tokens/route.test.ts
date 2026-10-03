@@ -74,7 +74,7 @@ describe('GET /api/ai/tokens', () => {
     expect((await GET(createReq())).status).toBe(401);
   });
 
-  it.skip('BUG: company_code 누락 시 401 대신 400 반환 (route.ts 18행)', async () => {
+  it('BUG: company_code 누락 시 401 대신 400 반환 (route.ts 18행)', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'USR_01', userData: { role: 'member' } });
     expect((await GET(createReq())).status).toBe(401);
   });

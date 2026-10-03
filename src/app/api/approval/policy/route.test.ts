@@ -72,7 +72,7 @@ describe('GET /api/approval/policy', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: GET company_code 누락 시 401 대신 400 반환 (route.ts 18행)', async () => {
+  it('BUG: GET company_code 누락 시 401 대신 400 반환 (route.ts 18행)', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'USR_01', userData: {} });
 
     const res = await GET(createGetReq());
@@ -128,7 +128,7 @@ describe('POST /api/approval/policy', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: POST company_code 누락 시 401 대신 400 반환 (route.ts 51행)', async () => {
+  it('BUG: POST company_code 누락 시 401 대신 400 반환 (route.ts 51행)', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'USR_ADMIN_01', userData: { role: 'admin' } });
 
     const res = await POST(createPostReq({ signPolicyMode: 'SEQUENTIAL' }));

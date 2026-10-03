@@ -9,10 +9,10 @@ import { hashBackupCode } from "@/lib/mfaBackupCodes";
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if (!authResult.uid) {
+    if (!authResult.uid || !authResult.userData?.company_code) {
       return NextResponse.json(
         { error: authResult.error || "Unauthorized" },
-        { status: authResult.status || 401 }
+        { status: 401 }
       );
     }
 
