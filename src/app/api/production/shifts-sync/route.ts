@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { checkWritePermission } from '@/utils/permissions';
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,6 +21,15 @@ export async function POST(request: NextRequest) {
     }
 
     const adminDb = getAdminDb();
+    const callerRole = verifiedUserData.role as string | undefined;
+    const isMasterOrAdmin = callerRole === 'master' || callerRole === 'admin' || verifiedUserData.user_name === '관리자';
+    if (!isMasterOrAdmin) {
+      const canWrite = await checkWritePermission(authResult.uid, userCompanyCode, 'canWriteProduction', adminDb);
+      if (!canWrite) {
+        return NextResponse.json({ error: '근무표 작성 권한이 없습니다. (권한: canWriteProduction)' }, { status: 403 });
+      }
+    }
+
     const companyRef = adminDb.collection('Companies').doc(userCompanyCode);
 
     // 1. ShiftSchedules 문서에 로스터 저장

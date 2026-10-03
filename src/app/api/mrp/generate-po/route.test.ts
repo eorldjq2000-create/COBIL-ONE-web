@@ -23,12 +23,15 @@ const mocks = vi.hoisted(() => {
       })),
     })),
   };
-  return { verifyUser: vi.fn(), checkWritePermission: vi.fn(), batchMock, mockDb };
+  return { verifyUser: vi.fn(), checkWritePermission: vi.fn(), createOrder: vi.fn(), batchMock, mockDb };
 });
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebaseAdmin', () => ({ db: mocks.mockDb }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
+vi.mock('@/services/purchase.service', () => ({
+  PurchaseService: { createOrder: mocks.createOrder },
+}));
 vi.mock('@/lib/inventory/companyItems', () => ({
   listCompanyItems: vi.fn(async () => [
     {
@@ -45,6 +48,7 @@ import { POST } from './route';
 describe('POST /api/mrp/generate-po', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.createOrder.mockResolvedValue('PO-20260925-1111');
     mocks.checkWritePermission.mockResolvedValue(true);
     mocks.verifyUser.mockResolvedValue({
       status: 200,
@@ -140,9 +144,9 @@ describe('POST /api/mrp/generate-po', () => {
     expect((await res.json()).success).toBe(true);
     expect(mocks.batchMock.commit).toHaveBeenCalledTimes(1);
 
-    const poSetCall = mocks.batchMock.set.mock.calls.find((c: any[]) => c[1]?.po_number);
-    expect(poSetCall).toBeDefined();
-    expect(poSetCall![1].total_amount).toBe(35000);
-    expect(poSetCall![1].items[0].unit_price).toBe(3500);
+    expect(mocks.createOrder).toHaveBeenCalledTimes(1);
+    const orderPayload = mocks.createOrder.mock.calls[0][1];
+    expect(orderPayload.items[0].unit_price).toBe(3500);
+    expect(orderPayload.items[0].unit_price).not.toBe(999999);
   });
 });

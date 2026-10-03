@@ -121,7 +121,7 @@ export function useItemTableSubmitActions(params: UseItemTableSubmitActionsParam
             orderClient: orderClient || null,
             managerName: managerName || null
           });
-          toast.success("발주 요청 상신이 완료되었습니다.");
+          toast.success(t("발주 요청이 기록되었습니다. 구매 담당자가 발주 화면에서 처리합니다."));
         } catch (e: any) {
           console.error(e);
           toast.error(e.message || "발주 요청 실패");

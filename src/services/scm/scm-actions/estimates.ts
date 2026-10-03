@@ -47,50 +47,65 @@ export async function handleCreateEstimate(context: ScmActionContext) {
 
 export async function handleAcceptEstimate(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
-  {
-        const { estimateId } = payload;
-        if (!estimateId) {
-          return NextResponse.json({ error: "estimateId is required" }, { status: 400 });
-        }
-  
-        const estimateRef = companyRef.collection("Estimates").doc(estimateId);
-  
-        await adminDb.runTransaction(async (transaction: any) => {
-          const estSnap = await transaction.get(estimateRef);
-          if (!estSnap.exists) {
-            throw new Error("Estimate not found");
-          }
-  
-          const estData = estSnap.data()!;
-          transaction.update(estimateRef, {
-            status: "ACCEPTED",
-            accepted_by: uid,
-            accepted_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          });
-  
-          const poRef = companyRef.collection("PurchaseOrders").doc();
-          transaction.set(poRef, {
-            estimate_id: estimateId,
-            company_code: company_code,
-            status: "CREATED_FROM_ESTIMATE",
-            supplier_id: estData.supplier_id || "default_supplier",
-            total_amount: estData.total_amount || 0,
-            created_by: uid,
-            created_at: new Date().toISOString(),
-          });
-  
-          if (estData.supplier_id) {
-            const supplierRef = companyRef.collection("SupplierQualityStats").doc(estData.supplier_id);
-            transaction.set(supplierRef, {
-              accepted_estimate_count: FieldValue.increment(1),
-              last_accepted_at: new Date().toISOString()
-            }, { merge: true });
-          }
-        });
-  
-        return NextResponse.json({ success: true, message: "Estimate accepted and PurchaseOrder created" });
+  try {
+    const { estimateId } = payload;
+    if (!estimateId) {
+      return NextResponse.json({ error: "estimateId is required" }, { status: 400 });
+    }
+
+    const estimateRef = companyRef.collection("Estimates").doc(estimateId);
+
+    await adminDb.runTransaction(async (transaction: any) => {
+      const estSnap = await transaction.get(estimateRef);
+      if (!estSnap.exists) {
+        throw Object.assign(new Error("Estimate not found"), { status: 404 });
       }
+
+      const estData = estSnap.data()!;
+      if (estData.status === "ACCEPTED") {
+        throw Object.assign(new Error("이미 수락된 견적입니다."), { status: 409 });
+      }
+
+      transaction.update(estimateRef, {
+        status: "ACCEPTED",
+        accepted_by: uid,
+        accepted_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      });
+
+      const poRef = companyRef.collection("PurchaseOrders").doc();
+      transaction.set(poRef, {
+        estimate_id: estimateId,
+        company_code: company_code,
+        status: "CREATED_FROM_ESTIMATE",
+        supplier_id: estData.supplier_id || "default_supplier",
+        total_amount: estData.total_amount || 0,
+        created_by: uid,
+        created_at: new Date().toISOString(),
+      });
+
+      if (estData.supplier_id) {
+        const supplierRef = companyRef.collection("SupplierQualityStats").doc(estData.supplier_id);
+        transaction.set(supplierRef, {
+          accepted_estimate_count: FieldValue.increment(1),
+          last_accepted_at: new Date().toISOString()
+        }, { merge: true });
+      }
+    });
+
+    return NextResponse.json({ success: true, message: "Estimate accepted and PurchaseOrder created" });
+  } catch (error: any) {
+    const rawStatus = error?.status ?? error?.statusCode;
+    const isValidStatus =
+      typeof rawStatus === "number" &&
+      Number.isInteger(rawStatus) &&
+      rawStatus >= 400 &&
+      rawStatus <= 599;
+    if (isValidStatus) {
+      return NextResponse.json({ error: error.message || "견적 수락 실패" }, { status: rawStatus });
+    }
+    return NextResponse.json({ error: "서버 내부 오류가 발생했습니다." }, { status: 500 });
+  }
 }
 
 export async function handleDeleteEstimate(context: ScmActionContext) {

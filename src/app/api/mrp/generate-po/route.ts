@@ -4,6 +4,8 @@ import { db } from '@/lib/firebaseAdmin';
 import { checkWritePermission } from '@/utils/permissions';
 import { NextRequest, NextResponse } from 'next/server';
 import { listCompanyItems } from '@/lib/inventory/companyItems';
+import type { PurchaseOrderPayload } from '@/validators/scm.schema';
+import { PurchaseService } from '@/services/purchase.service';
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,7 +21,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
     }
 
-    const canWrite = await checkWritePermission(uid, company_code, 'canWriteProduction', db);
+    const callerRole = authResult.userData.role as string | undefined;
+    const isMasterOrAdmin = callerRole === 'master' || callerRole === 'admin';
+    const canWrite =
+      isMasterOrAdmin ||
+      (await checkWritePermission(uid, company_code, 'canWriteProduction', db)) ||
+      (await checkWritePermission(uid, company_code, 'canManageWarehouse', db));
     if (!canWrite) {
       return NextResponse.json({ error: '발주 권한이 없습니다. (권한: canWriteProduction)' }, { status: 403 });
     }
@@ -95,52 +102,51 @@ export async function POST(req: NextRequest) {
       vendorGroups[vendorName].push(m);
     });
 
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const createdPoIds: string[] = [];
     const batch = db.batch();
 
     for (const [vendorName, items] of Object.entries(vendorGroups)) {
-      const poRef = companyRef.collection('PurchaseOrders').doc();
-      const poNo = `PO-${dateStr}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-      let totalAmount = 0;
       const mappedItems = items.map((it: any) => {
         const orderQty = Number(it.moqRoundedQty ?? it.netRequiredQty);
-        const itemId = it.itemId || it.item_id || '';
-        // 클라이언트가 보낸 단가는 무시하고 서버의 품목 원장 매입가로 강제 적용
+        const itemId = String(it.itemId || it.item_id || '').trim();
         const unitPrice = masterItemPrices.has(itemId)
           ? (masterItemPrices.get(itemId) || 0)
           : (it.sku_code && masterItemPrices.has(it.sku_code)
             ? (masterItemPrices.get(it.sku_code) || 0)
             : Number(it.master_price ?? it.cost_price ?? 0));
         const itemTotal = orderQty * unitPrice;
-        totalAmount += itemTotal;
 
         return {
           item_id: itemId,
-          item_name: it.itemName || it.name || '',
+          item_name: String(it.itemName || it.name || '자재').trim(),
+          ...(it.leadTimeDays ? { spec: `리드타임: ${it.leadTimeDays}일` } : {}),
+          quantity: orderQty,
           order_qty: orderQty,
+          price: unitPrice,
           unit_price: unitPrice,
-          total_price: itemTotal,
-          suggested_order_date: it.suggestedOrderDate || '',
-          lead_time_days: it.leadTimeDays || 0
+          total_price: itemTotal
         };
       });
 
-      batch.set(poRef, {
-        po_number: poNo,
+      const firstItem = items[0] || {};
+      const vendorId = String(firstItem.preferredVendorId || firstItem.vendor_id || firstItem.vendorId || vendorName).trim();
+      const rawDate = firstItem.suggestedOrderDate;
+      const expectedDate = (typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawDate))
+        ? rawDate
+        : new Date().toISOString().slice(0, 10);
+
+      const vendorSafeKey = vendorName.replace(/[\/\\:]/g, '_');
+      const payload: PurchaseOrderPayload = {
+        idempotency_key: `mrp:${company_code}:${idempotencyKey}:${vendorSafeKey}`,
+        vendor_id: vendorId,
         vendor_name: vendorName,
         branch_id: userBranch,
-        status: 'SUBMITTED',
-        total_amount: totalAmount,
-        items: mappedItems,
-        memo: 'MRP II 자동 전개 기반 부족 자재 일괄 발주',
-        created_by: uid,
-        created_at: new Date(),
-        updated_at: new Date()
-      });
+        expected_date: expectedDate,
+        items: mappedItems
+      };
 
-      createdPoIds.push(poNo);
+      const poId = await PurchaseService.createOrder(company_code, payload, uid);
+      createdPoIds.push(poId);
     }
 
     // 멱등성 키 기록
