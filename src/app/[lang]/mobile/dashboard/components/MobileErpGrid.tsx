@@ -1,6 +1,10 @@
-import React from 'react';
+"use client";
+
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { TrendingUp, Users, FileText, Factory, ShieldCheck, Package } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { canActOnCurrentStep } from '@/lib/approval/lineHelpers';
 
 interface MobileErpGridProps {
   lang: string;
@@ -8,6 +12,26 @@ interface MobileErpGridProps {
 }
 
 export function MobileErpGrid({ lang, t }: MobileErpGridProps) {
+  const { appUser } = useAuth();
+  const [pendingApprovalCount, setPendingApprovalCount] = useState<number>(0);
+
+  useEffect(() => {
+    if (!appUser?.company_code || !appUser?.uid) return;
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    fetch(`/api/approval/docs?month=${month}&pending=1&slim=1`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.docs)) {
+          const myPending = data.docs.filter((d: unknown) =>
+            canActOnCurrentStep(d, appUser.uid, appUser.rank ?? undefined, appUser.role ?? undefined)
+          );
+          setPendingApprovalCount(myPending.length);
+        }
+      })
+      .catch(() => {});
+  }, [appUser?.company_code, appUser?.uid, appUser?.rank, appUser?.role]);
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -62,9 +86,9 @@ export function MobileErpGrid({ lang, t }: MobileErpGridProps) {
           </span>
         </Link>
 
-        {/* 4. 생산 (Production) */}
+        {/* 4. 생산·MES (Production) */}
         <Link 
-          href={`/${lang}/production/orders`} 
+          href={`/${lang}/production`} 
           prefetch={false} 
           className="flex flex-col items-center justify-center p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl min-h-[88px] active:scale-95 transition-all shadow-sm hover:border-purple-300"
         >
@@ -76,12 +100,17 @@ export function MobileErpGrid({ lang, t }: MobileErpGridProps) {
           </span>
         </Link>
 
-        {/* 5. 전자결재 (Approval) */}
+        {/* 5. 전자결재 (Approval) - 모바일 결재 진입 및 대기 배지 */}
         <Link 
-          href={`/${lang}/approval`} 
+          href={`/${lang}/mobile/approval`} 
           prefetch={false} 
-          className="flex flex-col items-center justify-center p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl min-h-[88px] active:scale-95 transition-all shadow-sm hover:border-amber-300"
+          className="relative flex flex-col items-center justify-center p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl min-h-[88px] active:scale-95 transition-all shadow-sm hover:border-amber-300"
         >
+          {pendingApprovalCount > 0 && (
+            <span className="absolute top-2 right-2 flex items-center justify-center min-w-5 h-5 px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full font-mono shadow-sm">
+              {pendingApprovalCount > 99 ? '99+' : pendingApprovalCount}
+            </span>
+          )}
           <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1.5">
             <ShieldCheck className="w-5 h-5" />
           </div>

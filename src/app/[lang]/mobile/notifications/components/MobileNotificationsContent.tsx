@@ -2,25 +2,31 @@
 
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { ChevronLeft, Bell, CheckCheck, Inbox, ShieldAlert, Sparkles, Filter } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { ChevronLeft, CheckCheck, Inbox } from 'lucide-react';
+import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { collection, query, orderBy, limit, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { formatKstTime } from '@/lib/kst';
+import { formatKstTime, type DateLike } from '@/lib/kst';
 
 interface NotificationItem {
   id: string;
   title: string;
   body: string;
   type?: string;
-  created_at: any;
+  created_at: DateLike;
   is_read: boolean;
+  link?: string;
+  doc_id?: string;
+  approval_id?: string;
+  target_id?: string;
 }
 
 export default function MobileNotificationsContent() {
   const { t } = useLanguage();
   const router = useRouter();
+  const params = useParams();
+  const lang = (params?.lang as string) || 'ko';
   const { appUser } = useAuth();
   
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -63,6 +69,28 @@ export default function MobileNotificationsContent() {
       );
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  const handleNotificationClick = (item: NotificationItem) => {
+    if (!item.is_read && appUser?.uid) {
+      updateDoc(doc(db, "Users", appUser.uid, "Notifications", item.id), { is_read: true }).catch(() => {});
+    }
+
+    if (item.link) {
+      const cleanLink = item.link.startsWith('/') ? item.link : `/${item.link}`;
+      router.push(`/${lang}${cleanLink}`);
+      return;
+    }
+
+    const isApproval = item.type === 'APPROVAL' ||
+      (item.title && (item.title.includes('결재') || item.title.includes('승인') || item.title.includes('반려')));
+
+    const targetId = item.doc_id || item.approval_id || item.target_id;
+    if (isApproval && targetId) {
+      router.push(`/${lang}/mobile/approval?id=${encodeURIComponent(targetId)}`);
+    } else if (isApproval) {
+      router.push(`/${lang}/mobile/approval`);
     }
   };
 
@@ -113,8 +141,10 @@ export default function MobileNotificationsContent() {
 
         {/* Notifications List */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-20 text-neutral-400 text-xs">
-            {t('알림을 불러오는 중...')}
+          <div className="space-y-3">
+            {[1, 2, 3].map(n => (
+              <div key={n} className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 animate-pulse h-20" />
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
@@ -129,7 +159,14 @@ export default function MobileNotificationsContent() {
             {filtered.map((item) => (
               <div 
                 key={item.id} 
-                className={`p-4 rounded-2xl border transition-all ${item.is_read ? 'bg-white dark:bg-neutral-900/60 border-neutral-200/60 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400' : 'bg-white dark:bg-neutral-900 border-blue-500/40 shadow-sm text-neutral-900 dark:text-white'}`}
+                onClick={() => handleNotificationClick(item)}
+                role="button"
+                tabIndex={0}
+                className={`p-4 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] ${
+                  item.is_read
+                    ? 'bg-white dark:bg-neutral-900/60 border-neutral-200/60 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400'
+                    : 'bg-white dark:bg-neutral-900 border-blue-500/40 shadow-sm text-neutral-900 dark:text-white'
+                }`}
               >
                 <div className="flex justify-between items-start mb-1.5">
                   <span className="font-bold text-sm text-blue-600 dark:text-blue-400">{item.title}</span>
