@@ -14,34 +14,27 @@ import ApprovalDocInfoGrid from './ApprovalDocInfoGrid';
 import ApprovalDetailModalHeader from './ApprovalDetailModalHeader';
 import ApprovalIntegrityBadge from './ApprovalIntegrityBadge';
 import DigitalStampUploaderModal from '@/components/user/DigitalStampUploaderModal';
+import { useApprovalWithdraw } from '@/hooks/approval/useApprovalWithdraw';
 import { ApprovalPolicyConfig } from '@/types/approvalPolicy';
 
 interface ApprovalDetailModalProps {
-  selectedDoc: any | null;
-  onClose: () => void;
-  comment: string;
-  setComment: (val: string) => void;
+  selectedDoc: any | null; onClose: () => void;
+  comment: string; setComment: (val: string) => void;
   onProcess: (id: string, action: "APPROVED" | "REJECTED", signatureDataUrl?: string) => Promise<void>;
   onReserve: (id: string) => Promise<void>;
-  appUser: any;
-  policy?: ApprovalPolicyConfig;
+  appUser: any; policy?: ApprovalPolicyConfig;
 }
 
 export default function ApprovalDetailModal({
-  selectedDoc,
-  onClose,
-  comment,
-  setComment,
-  onProcess,
-  onReserve,
-  appUser,
-  policy
+  selectedDoc, onClose, comment, setComment,
+  onProcess, onReserve, appUser, policy,
 }: ApprovalDetailModalProps) {
   const { t } = useLanguage();
   const [processing, setProcessing] = useState(false);
   const [showStampModal, setShowStampModal] = useState(false);
   const [currentUserStampUrl, setCurrentUserStampUrl] = useState<string>(appUser?.stamp_url || '');
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const { canWithdraw, onWithdraw, isWithdrawing } = useApprovalWithdraw(selectedDoc, appUser, onClose);
 
   if (!selectedDoc) return null;
 
@@ -57,10 +50,12 @@ export default function ApprovalDetailModal({
   const isBranchManager = (appUser?.rank === '지점장' || (RankWeight[uRank] ?? 10) >= 50) && appUser?.branch === selectedDoc?.branch;
   const isHQAdmin = (RankWeight[uRank] ?? 10) >= 50 || appUser?.role === 'master';
   const hoursPending = selectedDoc?.pending_since ? (Date.now() - new Date(selectedDoc.pending_since).getTime()) / 3600000 : 0;
-  const canProcess = selectedDoc?.status === 'PENDING' && (isMyTurn || isBranchManager || isHQAdmin || hoursPending >= 24 || selectedDoc?.id?.startsWith('demo-'));
+  const canProcess = selectedDoc?.status === 'PENDING' && (
+    isMyTurn || isBranchManager || isHQAdmin || hoursPending >= 24 || selectedDoc?.id?.startsWith('demo-')
+  );
 
   const handleAction = async (action: "APPROVED" | "REJECTED", signatureDataUrl?: string) => {
-    if (!selectedDoc || processing) return;
+    if (!selectedDoc || processing || !canProcess) return;
     if (action === "REJECTED") {
       if (policy?.requireCommentOnReject !== false && !comment.trim()) {
         toast.error(t("반려 시에는 결재 의견(반려 사유)을 입력해 주세요.") || "반려 시에는 결재 의견(반려 사유)을 입력해 주세요.");
@@ -84,12 +79,8 @@ export default function ApprovalDetailModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          user_uid: appUser.uid,
-          user_role: appUser.role || "STAFF",
-          target_type: "PERSONAL",
-          stamp_url: stampUrl,
-          stamp_verified: metadata.isOcrVerified,
-          extracted_name: metadata.extractedText,
+          user_uid: appUser.uid, user_role: appUser.role || "STAFF", target_type: "PERSONAL",
+          stamp_url: stampUrl, stamp_verified: metadata.isOcrVerified, extracted_name: metadata.extractedText,
         }),
       });
       if (!res.ok) throw new Error((await res.json()).error || "직인 등록 실패");
@@ -104,17 +95,14 @@ export default function ApprovalDetailModal({
 
   const stampSteps = (selectedDoc.approval_line || [
     {
-      role_title: '기안',
-      approver_name: selectedDoc.requester_name || '기안자',
-      status: 'APPROVED',
+      role_title: '기안', approver_name: selectedDoc.requester_name || '기안자', status: 'APPROVED',
       approved_at: typeof selectedDoc.created_at === 'string' ? selectedDoc.created_at.slice(0, 10) : toKstDateString(),
       stamp_url: selectedDoc.requester_stamp_url || (
         selectedDoc.requester_uid === appUser?.uid ? (currentUserStampUrl || appUser?.stamp_url) : undefined
       ),
     },
     {
-      role_title: '승인',
-      approver_name: selectedDoc.approver_name || '대표',
+      role_title: '승인', approver_name: selectedDoc.approver_name || '대표',
       status: selectedDoc.status === 'APPROVED' ? 'APPROVED' : selectedDoc.status === 'REJECTED' ? 'REJECTED' : 'PENDING',
       approved_at: selectedDoc.status === 'APPROVED' ? toKstDateString() : undefined,
     },
@@ -187,9 +175,18 @@ export default function ApprovalDetailModal({
           )}
         </div>
 
-        {canProcess && (
+        {(canProcess || canWithdraw) && (
           <div className="print:hidden">
-            <ApprovalActionFooter comment={comment} setComment={setComment} processing={processing} onAction={handleAction} policy={policy} docAmount={selectedDoc?.amount} docType={selectedDoc?.doc_type} userStampUrl={currentUserStampUrl || appUser?.stamp_url} userName={appUser?.user_name} onOpenStampUploader={() => setShowStampModal(true)} />
+            <ApprovalActionFooter
+              comment={comment} setComment={setComment}
+              processing={processing || isWithdrawing}
+              onAction={handleAction} policy={policy}
+              docAmount={selectedDoc?.amount} docType={selectedDoc?.doc_type}
+              userStampUrl={currentUserStampUrl || appUser?.stamp_url}
+              userName={appUser?.user_name}
+              onOpenStampUploader={() => setShowStampModal(true)}
+              canWithdraw={canWithdraw} onWithdraw={onWithdraw}
+            />
           </div>
         )}
       </div>

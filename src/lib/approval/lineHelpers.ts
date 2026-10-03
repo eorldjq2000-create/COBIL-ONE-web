@@ -87,3 +87,41 @@ export function canActOnCurrentStep(
   if (stepUid === userUid) return s.status === 'PENDING';
   return isDirectorOrAbove;
 }
+
+export function canWithdrawDoc(doc: unknown, userUid: string): boolean {
+  if (!doc || typeof doc !== 'object' || !userUid) return false;
+  const d = doc as {
+    status?: string;
+    requester_uid?: string;
+    uid?: string;
+    approval_line?: Array<{
+      status?: string;
+      approvers?: Array<{ status?: string }>;
+    }>;
+    current_step_index?: number;
+    current_step_order?: number;
+    _originalCollection?: string;
+    collectionName?: string;
+  };
+  const requester = d.requester_uid || d.uid;
+  if (!requester || requester !== userUid) return false;
+
+  const isPendingOrProgress = d.status === 'PENDING' || d.status === 'IN_PROGRESS';
+  if (!isPendingOrProgress) return false;
+
+  const isWorkflow = d._originalCollection === 'Workflow_Docs' ||
+    d.collectionName === 'Workflow_Docs' ||
+    d.current_step_order !== undefined;
+  const stepIdx = isWorkflow
+    ? Number(d.current_step_order || 1) - 1
+    : Number(d.current_step_index || 0);
+
+  const line = Array.isArray(d.approval_line) ? d.approval_line : [];
+  const hasActed = stepIdx > 0 || line.some((s) =>
+    (Boolean(s?.status) && s.status !== 'PENDING') ||
+    (Array.isArray(s?.approvers) && s.approvers.some((a) => Boolean(a?.status) && a.status !== 'PENDING'))
+  );
+
+  return !hasActed;
+}
+
