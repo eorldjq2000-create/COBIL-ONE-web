@@ -22,7 +22,7 @@ export async function authorizePriceList(req: NextRequest, mode: 'V' | 'W'): Pro
     return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
   }
   const company_code = auth.userData.company_code as string | undefined;
-  if (!company_code) return NextResponse.json({ error: 'Company code not found in token' }, { status: 403 });
+  if (!company_code) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const role = auth.userData.role as string | undefined;
   if (role !== 'master' && role !== 'admin') {
     const db = getAdminDb();

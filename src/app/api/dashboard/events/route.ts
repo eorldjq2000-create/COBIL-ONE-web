@@ -13,7 +13,7 @@ export async function DELETE(request: NextRequest) {
     const userCompanyCode = authResult.userData.company_code;
 
     if (!userCompanyCode) {
-      return NextResponse.json({ error: "Forbidden: No company code found for user" }, { status: 403 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     // URL 파라미터 파싱

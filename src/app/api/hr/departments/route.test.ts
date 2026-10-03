@@ -47,7 +47,7 @@ describe('POST /api/hr/departments', () => {
     expect(mocks.handleCreateDepartment).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환 (route.ts:15)', async () => {
+  it('BUG: authResult.status가 200이고 company_code 누락 시 401 대신 200 반환 (route.ts:15)', async () => {
     // 기대: userData.company_code가 누락되면 401 Unauthorized를 반환해야 함
     // 실제: route.ts:15에서 { status: authResult.status || 401 }로 인해 status=200 반환
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-1', userData: { role: 'admin' } });

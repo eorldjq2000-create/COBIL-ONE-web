@@ -22,8 +22,8 @@ export async function POST(req: NextRequest) {
     const uid = authResult.uid;
     const userCompanyCode = authResult.userData.company_code;
 
-    if (!userCompanyCode) {
-      return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
+    if (!userCompanyCode || !uid) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const payload: AuditLogPayload = await req.json();
@@ -33,9 +33,15 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await logWORMEvent({
+      actionType: payload.actionType,
+      targetModule: payload.targetModule,
+      targetId: payload.targetId,
+      changesBefore: payload.changesBefore,
+      changesAfter: payload.changesAfter,
+      userIp: payload.userIp,
+      userAgent: payload.userAgent,
       company_code: userCompanyCode,
       operator_uid: uid,
-      ...payload,
     });
 
     return NextResponse.json({

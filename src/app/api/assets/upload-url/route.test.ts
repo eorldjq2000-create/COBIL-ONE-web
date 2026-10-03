@@ -45,7 +45,7 @@ describe('POST /api/assets/upload-url', () => {
     expect(mocks.getSignedUrl).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: company_code 누락 시 401 대신 403 반환 (route.ts:33)', async () => {
+  it('BUG: company_code 누락 시 401 대신 403 반환 (route.ts:33)', async () => {
     // 기대: 회사 정보가 없는 미인증 세션은 401이어야 함
     // 실제: route.ts:33에서 403 반환
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-asset-1', userData: { role: 'staff' } });
@@ -55,17 +55,6 @@ describe('POST /api/assets/upload-url', () => {
     });
     const res = await POST(req);
     expect(res.status).toBe(401);
-  });
-
-  it('company_code 누락 시 403 반환 (현재 구현 검증)', async () => {
-    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-asset-1', userData: { role: 'staff' } });
-    const req = new NextRequest('http://localhost:3000/api/assets/upload-url', {
-      method: 'POST',
-      body: JSON.stringify({ fileName: 'test.png', fileType: 'image/png' }),
-    });
-    const res = await POST(req);
-    expect(res.status).toBe(403);
-    expect(mocks.getSignedUrl).not.toHaveBeenCalled();
   });
 
   it('fileName 누락 시 400 반환', async () => {

@@ -38,7 +38,7 @@ describe('GET /api/hr/staff/effective-permissions', () => {
     expect(mocks.getAdminDb).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: company_code 누락 시 401 대신 200 반환 (route.ts:12)', async () => {
+  it('BUG: company_code 누락 시 401 대신 200 반환 (route.ts:12)', async () => {
     // 기대: 회사 코드가 없으면 401 Unauthorized를 반환해야 함
     // 실제: authResult.status=200을 그대로 사용하여 HTTP 200 반환
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-admin', userData: { role: 'admin' } });
@@ -84,7 +84,7 @@ describe('GET /api/hr/staff/effective-permissions', () => {
     expect(res.status).toBe(403);
   });
 
-  it.skip('BUG: 일반 직원이 타 직원의 권한을 조회할 때 본인/관리자 권한 검사 부재', async () => {
+  it('BUG: 일반 직원이 타 직원의 권한을 조회할 때 본인/관리자 권한 검사 부재', async () => {
     // 기대: 요청자가 본인(targetUid)이 아니고 admin/master가 아니면 403이어야 함
     // 실제: 같은 회사이기만 하면 일반 직원도 타 직원의 권한을 조회 가능
     mocks.verifyUser.mockResolvedValue({

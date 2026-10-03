@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     const uid = authResult.uid || '';
 
     if (!company_code) {
-      return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const canOverride = canUserOverrideRetentionLock({ role, rank });

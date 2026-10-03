@@ -11,8 +11,11 @@ import { handleDeleteDepartment, handleAssignMembers } from './deleteAssignDept'
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if (authResult.error || !authResult.userData || !authResult.userData.company_code) {
+    if (authResult.error || !authResult.userData) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+    }
+    if (!authResult.userData.company_code) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { uid: authUid, userData } = authResult;

@@ -31,7 +31,7 @@ describe('DELETE /api/dashboard/events', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: company_code 누락 시 401 대신 403 반환 (route.ts:16)', async () => {
+  it('BUG: company_code 누락 시 401 대신 403 반환 (route.ts:16)', async () => {
     // 기대: 회사 정보가 없는 미인증 세션은 401이어야 함
     // 실제: route.ts:16에서 403 반환
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-1', userData: { role: 'staff' } });

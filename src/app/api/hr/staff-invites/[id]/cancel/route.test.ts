@@ -30,7 +30,7 @@ describe('POST /api/hr/staff-invites/[id]/cancel', () => {
     expect(mocks.getAdminDb).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: company_code 누락 시 401 대신 400 반환 (route.ts:24)', async () => {
+  it('BUG: company_code 누락 시 401 대신 400 반환 (route.ts:24)', async () => {
     // 기대: 회사 정보가 없는 미인증 세션은 401이어야 함
     // 실제: route.ts:24에서 400 반환
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-admin', userData: { role: 'admin' } });
@@ -39,18 +39,6 @@ describe('POST /api/hr/staff-invites/[id]/cancel', () => {
       { params: Promise.resolve({ id: 'inv-1' }) }
     );
     expect(res.status).toBe(401);
-  });
-
-  it('company_code 누락 시 400 및 INVALID_COMPANY 반환 (현재 구현)', async () => {
-    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-admin', userData: { role: 'admin' } });
-    const res = await POST(
-      new NextRequest('http://localhost:3000/api/hr/staff-invites/inv-1/cancel', { method: 'POST' }),
-      { params: Promise.resolve({ id: 'inv-1' }) }
-    );
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.code).toBe('INVALID_COMPANY');
-    expect(mocks.getAdminDb).not.toHaveBeenCalled();
   });
 
   it('일반 직원(role: staff) 접근 시 403 반환 및 DB 0건', async () => {

@@ -36,7 +36,7 @@ describe('POST /api/audit/retention-override', () => {
     expect(mocks.logWORMEvent).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: company_code 누락 시 401 대신 403 반환 (route.ts:18)', async () => {
+  it('BUG: company_code 누락 시 401 대신 403 반환 (route.ts:18)', async () => {
     // 기대: 소속 회사 정보가 없으면 인증 실패로 401 반환해야 함
     // 실제: route.ts:18에서 403을 반환함
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-1', userData: { role: 'master', rank: '대표' } });
@@ -46,17 +46,6 @@ describe('POST /api/audit/retention-override', () => {
     });
     const res = await POST(req);
     expect(res.status).toBe(401);
-  });
-
-  it('company_code 누락 시 403 반환 (현재 구현 검증)', async () => {
-    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-1', userData: { role: 'master', rank: '대표' } });
-    const req = new NextRequest('http://localhost:3000/api/audit/retention-override', {
-      method: 'POST',
-      body: JSON.stringify({ targetModule: 'FINANCE', targetId: 'doc-1', audit_access_reason: '사유' }),
-    });
-    const res = await POST(req);
-    expect(res.status).toBe(403);
-    expect(mocks.logWORMEvent).not.toHaveBeenCalled();
   });
 
   it('권한 없는 사용자(일반 직원) 접근 시 403 반환 및 WORM 기록 0건', async () => {

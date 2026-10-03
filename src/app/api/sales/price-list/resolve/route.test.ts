@@ -48,7 +48,7 @@ describe('POST /api/sales/price-list/resolve', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: company_code 누락 시 401 대신 403 반환 (_auth.ts:25)', async () => {
+  it('BUG: company_code 누락 시 401 대신 403 반환 (_auth.ts:25)', async () => {
     // 기대: 회사 정보가 없는 미인증 세션은 401을 반환해야 함
     // 실제: _auth.ts:25에서 403 반환
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-sales-1', userData: { role: 'admin' } });

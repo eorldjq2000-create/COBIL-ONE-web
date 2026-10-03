@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     const role = authResult.userData.role;
 
     if (!company_code || !uid) {
-      return NextResponse.json({ error: "소속 회사 정보가 없습니다." }, { status: 400 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     // 관리자/마스터 권한 검증

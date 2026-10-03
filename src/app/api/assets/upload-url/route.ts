@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
 
     const company_code = authResult.userData.company_code;
     if (!company_code) {
-      return NextResponse.json({ error: "Company code required" }, { status: 403 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { fileName, fileType } = await request.json();

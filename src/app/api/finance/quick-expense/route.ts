@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     const company_code = userData.company_code;
 
     if (!company_code) {
-      return NextResponse.json({ error: "회사 코드가 없습니다." }, { status: 400 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const body = await request.json();

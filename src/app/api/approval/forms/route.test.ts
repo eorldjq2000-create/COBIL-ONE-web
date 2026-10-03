@@ -43,7 +43,7 @@ describe('POST /api/approval/forms', () => {
     expect(mocks.createForm).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: company_code 누락 시 401 대신 400 반환 (route.ts:17)', async () => {
+  it('BUG: company_code 누락 시 401 대신 400 반환 (route.ts:17)', async () => {
     // 기대: 회사 정보가 없는 세션은 401을 반환해야 함
     // 실제: route.ts:17에서 400 반환
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-admin-1', userData: { role: 'admin' } });
