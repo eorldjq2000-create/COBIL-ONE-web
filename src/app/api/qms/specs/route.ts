@@ -5,6 +5,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
 import { validateSpecMeta, validateSpecItems } from '@/lib/qms/qmsSpecValidator';
+import { buildSpecRecord } from '@/lib/qms/qmsSpecRecord';
 import type { QmsSpec } from '@/lib/qms/qmsSpecTypes';
 
 export async function GET(req: NextRequest) {
@@ -131,37 +132,7 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const matchKeys = Array.from(new Set([body.item_key.trim(), ...(Array.isArray(body.match_keys) ? body.match_keys : [])])).filter(Boolean);
-
-      const normalizedItems = body.items.map((it: any, idx: number) => ({
-        item_no: Number(it.item_no ?? idx + 1),
-        name: String(it.name).trim(),
-        type: it.type,
-        critical: Boolean(it.critical),
-        unit: it.unit ? String(it.unit).trim() : null,
-        method: it.method ? String(it.method).trim() : null,
-        lower: typeof it.lower === 'number' ? it.lower : null,
-        upper: typeof it.upper === 'number' ? it.upper : null,
-        target: typeof it.target === 'number' ? it.target : null,
-      }));
-
-      const specRecord = {
-        item_key: body.item_key.trim(),
-        match_keys: matchKeys,
-        item_name: body.item_name.trim(),
-        inspection_type: body.inspection_type,
-        version,
-        active: true,
-        supersedes: body.supersedes || null,
-        superseded_by: null,
-        aql_level: body.aql_level || 'II',
-        aql_value: Number(body.aql_value || 2.5),
-        items: normalizedItems,
-        change_note: body.change_note?.trim() || '',
-        created_by: uid,
-        created_by_name: user_name || '검사원',
-        created_at: new Date().toISOString(),
-      };
+      const specRecord = buildSpecRecord(body, version, uid, user_name);
 
       tx.set(newDocRef, specRecord);
       return { specId: newDocRef.id, version };

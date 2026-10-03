@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, CheckCircle2, AlertTriangle, Send } from "lucide-react";
+import { X, Send } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiFetch } from "@/lib/apiClient";
 import { useInspectionEntry } from "@/hooks/qms/useInspectionEntry";
 import type { QmsSpec } from "@/lib/qms/qmsSpecTypes";
+import { QmsInspectionEntryTable } from "./QmsInspectionEntryTable";
+import { QmsInspectionEntryResult } from "./QmsInspectionEntryResult";
 import ModalPortal from "@/components/common/ModalPortal";
 
 interface QmsInspectionEntryModalProps {
@@ -130,55 +132,7 @@ export function QmsInspectionEntryModal({
                 />
               </div>
 
-              <div className="overflow-x-auto border border-neutral-200 dark:border-neutral-700 rounded-xl">
-                <table className="w-full text-center">
-                  <thead className="bg-neutral-50 dark:bg-neutral-900/60 font-semibold text-neutral-600 dark:text-neutral-300">
-                    <tr>
-                      <th className="px-3 py-2 border-r border-neutral-200 dark:border-neutral-700 w-12">#</th>
-                      {spec.items.map((it) => (
-                        <th key={it.item_no} className="px-3 py-2 border-r border-neutral-200 dark:border-neutral-700">
-                          <div>{it.name}{it.critical && <span className="text-rose-500 ml-0.5">*</span>}</div>
-                          <div className="text-[10px] text-neutral-400 font-normal">
-                            {it.type === "NUMERIC" ? `${it.lower ?? ""} ~ ${it.upper ?? ""} ${it.unit || ""}` : t("합/부")}
-                          </div>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-100 dark:divide-neutral-700">
-                    {samples.map((row, rIdx) => (
-                      <tr key={rIdx} className="hover:bg-neutral-50 dark:hover:bg-neutral-700/40">
-                        <td className="px-2 py-1.5 font-mono text-neutral-400 border-r border-neutral-200 dark:border-neutral-700">{rIdx + 1}</td>
-                        {spec.items.map((it) => {
-                          const val = row[String(it.item_no)];
-                          return (
-                            <td key={it.item_no} className="px-2 py-1 border-r border-neutral-200 dark:border-neutral-700">
-                              {it.type === "NUMERIC" ? (
-                                <input
-                                  type="number"
-                                  step="any"
-                                  value={val === undefined || val === null ? "" : String(val)}
-                                  onChange={(e) => updateCell(rIdx, it.item_no, e.target.value === "" ? "" : Number(e.target.value))}
-                                  className="w-24 text-center px-1 py-1 border border-neutral-300 dark:border-neutral-600 rounded dark:bg-neutral-700"
-                                />
-                              ) : (
-                                <select
-                                  value={String(val || "OK")}
-                                  onChange={(e) => updateCell(rIdx, it.item_no, e.target.value)}
-                                  className="px-2 py-1 border border-neutral-300 dark:border-neutral-600 rounded dark:bg-neutral-700"
-                                >
-                                  <option value="OK">OK</option>
-                                  <option value="NG">NG</option>
-                                </select>
-                              )}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <QmsInspectionEntryTable spec={spec} samples={samples} updateCell={updateCell} />
 
               {preview && (
                 <div className="p-3 bg-neutral-50 dark:bg-neutral-900/60 rounded-xl flex justify-between items-center font-semibold">
@@ -202,29 +156,7 @@ export function QmsInspectionEntryModal({
           )}
 
           {completedResult && (
-            <div className="p-6 text-center space-y-3">
-              {completedResult.judgment === "PASS" ? (
-                <div className="text-emerald-600 dark:text-emerald-400 space-y-1">
-                  <CheckCircle2 className="w-12 h-12 mx-auto" />
-                  <h4 className="font-bold text-base">{t("품질 검사 합격 완료 (PASS)")}</h4>
-                  <p className="text-xs text-neutral-500">{t("해당 LOT이 정상 출고 가능 상태(RELEASED)로 전환되었습니다.")}</p>
-                </div>
-              ) : (
-                <div className="text-rose-600 dark:text-rose-400 space-y-1">
-                  <AlertTriangle className="w-12 h-12 mx-auto" />
-                  <h4 className="font-bold text-base">{t("품질 검사 불합격 (FAIL)")}</h4>
-                  <p className="text-xs text-neutral-500">{t("해당 LOT이 보류(HELD) 처리되었으며 부적합 보고서 대상입니다.")}</p>
-                  {onRequestConcession && (
-                    <button
-                      onClick={() => onRequestConcession(inspectionId)}
-                      className="mt-3 px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-semibold text-xs"
-                    >
-                      {t("특채(조건부 합격) 승인 요청")}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+            <QmsInspectionEntryResult completedResult={completedResult} inspectionId={inspectionId} onRequestConcession={onRequestConcession} />
           )}
         </div>
 
