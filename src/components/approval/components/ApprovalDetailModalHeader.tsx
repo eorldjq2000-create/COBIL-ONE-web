@@ -12,6 +12,7 @@ interface ApprovalDetailModalHeaderProps {
   onClose: () => void;
   getPrintElement?: () => HTMLElement | null;
   docNumber?: string;
+  integrity?: React.ReactNode;
 }
 
 export default function ApprovalDetailModalHeader({
@@ -20,6 +21,7 @@ export default function ApprovalDetailModalHeader({
   onClose,
   getPrintElement,
   docNumber,
+  integrity,
 }: ApprovalDetailModalHeaderProps) {
   const { t } = useLanguage();
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -49,6 +51,7 @@ export default function ApprovalDetailModalHeader({
         <h3 className="font-extrabold text-base text-gray-900 dark:text-white truncate max-w-[300px] print:text-black">
           {title}
         </h3>
+        {integrity}
       </div>
 
       <div className="flex items-center gap-1.5 print:hidden">

@@ -59,6 +59,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       hashed: computed,
+      has_hash: Boolean(stored),
       match,
       hashed_at: docData.hashed_at || null,
     });

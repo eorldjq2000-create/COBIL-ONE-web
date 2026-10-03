@@ -6107,5 +6107,10 @@
   "한도 초과 승인 사유 입력 (1~200자)": "Enter override reason (1-200 characters)",
   "한도 초과 승인 후 등록": "Submit with Credit Override",
   "한도 초과 승인은 지점장(가중치 80) 이상 또는 관리자만 가능합니다.": "Credit limit override is only permitted for Branch Managers (weight 80+) or Administrators.",
-  "신용 정보 조회 중...": "Checking credit limit..."
+  "신용 정보 조회 중...": "Checking credit limit...",
+  "원본 확인됨": "Original Verified",
+  "내용이 결재 후 변경됨": "Content modified after approval",
+  "원본 확인 정보 없음": "No verification data",
+  "확인 실패": "Verification failed",
+  "확인 중...": "Verifying..."
 }

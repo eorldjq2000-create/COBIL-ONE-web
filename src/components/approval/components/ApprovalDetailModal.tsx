@@ -12,6 +12,7 @@ import ApprovalCommentHistory from './ApprovalCommentHistory';
 import ApprovalActionFooter from './ApprovalActionFooter';
 import ApprovalDocInfoGrid from './ApprovalDocInfoGrid';
 import ApprovalDetailModalHeader from './ApprovalDetailModalHeader';
+import ApprovalIntegrityBadge from './ApprovalIntegrityBadge';
 import DigitalStampUploaderModal from '@/components/user/DigitalStampUploaderModal';
 import { ApprovalPolicyConfig } from '@/types/approvalPolicy';
 
@@ -43,6 +44,8 @@ export default function ApprovalDetailModal({
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
   if (!selectedDoc) return null;
+
+  const isApprovedOrCompleted = selectedDoc?.status === 'COMPLETED' || selectedDoc?.status === 'APPROVED';
 
   const canReserve = selectedDoc?.status === 'PENDING' && selectedDoc?.approval_line?.some(
     (s: any, idx: number) => idx > selectedDoc.current_step_index && s.uid === appUser?.uid && !s.is_auto_approved
@@ -143,6 +146,9 @@ export default function ApprovalDetailModal({
           onClose={onClose}
           getPrintElement={() => bodyRef.current}
           docNumber={selectedDoc.id}
+          integrity={isApprovedOrCompleted ? (
+            <ApprovalIntegrityBadge approvalId={selectedDoc.id} enabled={isApprovedOrCompleted} />
+          ) : undefined}
         />
 
         <div
