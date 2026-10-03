@@ -69,6 +69,7 @@ export async function acceptStaffInvite(params: AcceptStaffInviteParams): Promis
     status: 'ACCEPTED',
     accepted_uid: uid,
     accepted_at: FieldValue.serverTimestamp(),
+    name: FieldValue.delete(),
     email: FieldValue.delete(),
     phone: FieldValue.delete(),
   });
