@@ -1,4 +1,7 @@
+import * as Sentry from '@sentry/nextjs';
 import { pickSentryConfig } from '@/lib/observability/sentryRuntime';
+
+export const onRequestError = Sentry.captureRequestError;
 
 export async function register() {
   const target = pickSentryConfig(process.env.NEXT_RUNTIME);
