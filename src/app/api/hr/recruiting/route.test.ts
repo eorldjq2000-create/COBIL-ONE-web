@@ -70,13 +70,13 @@ describe('POST /api/hr/recruiting', () => {
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: verifyUser status 200이나 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/recruiting/route.ts:16)', async () => {
+  it('BUG: verifyUser status 200이나 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/recruiting/route.ts:16)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'HR_01', userData: {} });
     const res = await POST(postReq({ action: 'CREATE_TEMPLATE', payload: {} }));
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: 인사/채용 관리 권한이 없는 일반 직원의 채용 공고 생성 시 403 차단 및 DB 쓰기 0회여야 하나 권한 검증 누락으로 통과됨 (src/app/api/hr/recruiting/route.ts:7-72)', async () => {
+  it('BUG: 인사/채용 관리 권한이 없는 일반 직원의 채용 공고 생성 시 403 차단 및 DB 쓰기 0회여야 하나 권한 검증 누락으로 통과됨 (src/app/api/hr/recruiting/route.ts:7-72)', async () => {
     // 기대: canManageHr 또는 admin/master 권한이 없는 일반 계정은 403 반환
     // 실제: 라우트에서 role/permission 확인 없이 모든 인증 사용자 통과
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'EMP_01', userData: { company_code: 'COMP_A', role: 'member' } });

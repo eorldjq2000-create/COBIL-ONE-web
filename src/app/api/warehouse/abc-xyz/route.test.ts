@@ -51,7 +51,7 @@ describe('POST /api/warehouse/abc-xyz', () => {
     expect((await res.json()).error).toBe('Company code missing');
   });
 
-  it.skip('BUG: userData 누락 시 401 대신 500 반환 (warehouse/abc-xyz/route.ts:17)', async () => {
+  it('BUG: userData 누락 시 401 대신 500 반환 (warehouse/abc-xyz/route.ts:17)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_wh' });
     const res = await POST(postReq({ itemCode: 'ITEM-1' }));
     expect(res.status).toBe(401);

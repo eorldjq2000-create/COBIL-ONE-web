@@ -6,8 +6,11 @@ import { calculateOEE } from '@/lib/production/oeeEngine';
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if ('error' in authResult) {
-      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    if ('error' in authResult && authResult.error) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+    }
+    if (!authResult.uid || !authResult.userData?.company_code) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const body = await req.json();

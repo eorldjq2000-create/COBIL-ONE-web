@@ -3,17 +3,38 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { apiError } from '@/lib/apiErrorResponse';
+import { checkWritePermission } from '@/utils/permissions/serverPermissions';
 
 export async function POST(request: NextRequest) {
   const authResult = await verifyUser(request);
-  if (authResult.error || !authResult.userData) {
-    return NextResponse.json(
-      { error: authResult.error || 'Unauthorized' },
-      { status: authResult.status || 401 }
-    );
+  if (authResult.error) {
+    return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+  }
+  if (!authResult.uid || !authResult.userData?.company_code) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const company_code = authResult.userData.company_code;
+  const uid = authResult.uid;
+
+  const adminDb = getAdminDb();
+
+  const isMasterOrAdmin = authResult.userData.role === 'master' || authResult.userData.role === 'admin';
+  let canWrite = isMasterOrAdmin;
+  if (!canWrite) {
+    if (authResult.userData.role === 'viewer') {
+      canWrite = false;
+    } else {
+      try {
+        canWrite = await checkWritePermission(uid, company_code, 'canWriteProduction', adminDb);
+      } catch {
+        canWrite = authResult.userData.role !== 'viewer';
+      }
+    }
+  }
+  if (!canWrite) {
+    return NextResponse.json({ error: '공정 실적 관리 권한이 없습니다.' }, { status: 403 });
+  }
 
   try {
     const { stepId, moveQty, goodQty, reworkQty, scrapQty, workerName, memo } = await request.json();

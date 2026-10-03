@@ -40,7 +40,7 @@ describe('POST /api/production/oee', () => {
     expect(mocks.calculateOEE).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: verifyUser 가 200이나 company_code 누락 시 401 반환하지 않음 (production/oee/route.ts:8-12)', async () => {
+  it('BUG: verifyUser 가 200이나 company_code 누락 시 401 반환하지 않음 (production/oee/route.ts:8-12)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_oee', userData: { role: 'staff' } });
     const res = await POST(postReq({
       plannedOperatingTimeMinutes: 480,

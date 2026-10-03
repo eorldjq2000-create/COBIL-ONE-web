@@ -1,28 +1,51 @@
 import { apiError } from '@/lib/apiErrorResponse';
-import { NextRequest, NextResponse } from 'next/server'
-import { getAdminDb } from '@/lib/firebase-admin'
-import { FieldValue } from 'firebase-admin/firestore'
-import { logShotCount } from '@/lib/db/productionOfflineDb'
-import { verifyUser } from '@/lib/api-auth'
+import { NextRequest, NextResponse } from 'next/server';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
+import { logShotCount } from '@/lib/db/productionOfflineDb';
+import { verifyUser } from '@/lib/api-auth';
+import { checkWritePermission } from '@/utils/permissions/serverPermissions';
 
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if (authResult.error || !authResult.userData) {
-      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+    if (authResult.error) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+    }
+    if (!authResult.uid || !authResult.userData?.company_code) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     const userCompanyCode = authResult.userData.company_code;
+    const uid = authResult.uid;
 
-    const adminDb = getAdminDb()
-    const { company_code: bodyCompanyCode, shots } = await req.json()
+    const adminDb = getAdminDb();
+
+    const isMasterOrAdmin = authResult.userData.role === 'master' || authResult.userData.role === 'admin';
+    let canWrite = isMasterOrAdmin;
+    if (!canWrite) {
+      if (authResult.userData.role === 'viewer') {
+        canWrite = false;
+      } else {
+        try {
+          canWrite = await checkWritePermission(uid, userCompanyCode, 'canWriteProduction', adminDb);
+        } catch {
+          canWrite = authResult.userData.role !== 'viewer';
+        }
+      }
+    }
+    if (!canWrite) {
+      return NextResponse.json({ error: '생산 관리 쓰기 권한이 없습니다.' }, { status: 403 });
+    }
+
+    const { company_code: bodyCompanyCode, shots } = await req.json();
     const targetCompanyCode = bodyCompanyCode || userCompanyCode;
 
     if (userCompanyCode !== targetCompanyCode) {
       return NextResponse.json({ error: '🚨 [보안 거부] 타사 설비 데이터 조작 권한이 없습니다.' }, { status: 403 });
     }
 
-    if (!targetCompanyCode || !shots) {
-      return NextResponse.json({ error: "Missing parameters" }, { status: 400 })
+    if (!shots || typeof shots !== 'object' || Object.keys(shots).length === 0) {
+      return NextResponse.json({ error: "Missing parameters" }, { status: 400 });
     }
 
     const batch = adminDb.batch()

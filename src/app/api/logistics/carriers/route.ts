@@ -10,13 +10,13 @@ import { trackKoreaPostShipment } from "@/lib/scm/carriers/koreaPost";
 export async function GET(request: NextRequest) {
   try {
     const authResult = await verifyUser(request);
-    if (authResult.error || !authResult.userData) {
-      return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
+    if (authResult.error) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+    }
+    if (!authResult.uid || !authResult.userData?.company_code) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const company_code = authResult.userData.company_code;
-    if (!company_code) {
-      return NextResponse.json({ error: "소속 회사 정보가 존재하지 않습니다." }, { status: 403 });
-    }
 
     const { searchParams } = new URL(request.url);
     const carrierParam = searchParams.get("carrier") || "CJ";

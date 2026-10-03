@@ -87,7 +87,7 @@ describe('POST /api/hr/attendance', () => {
     expect(mocks.punchAttendance).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: 필수값(punch type/근태 구분 등) 누락 시 400 차단 및 쓰기 0회여야 하나 라우트 입력 검증 없이 서비스를 호출함 (src/app/api/hr/attendance/route.ts:29-35)', async () => {
+  it('BUG: 필수값(punch type/근태 구분 등) 누락 시 400 차단 및 쓰기 0회여야 하나 라우트 입력 검증 없이 서비스를 호출함 (src/app/api/hr/attendance/route.ts:29-35)', async () => {
     // 기대: 본문이 비어있거나 필수값 누락 시 라우트 계층에서 400 반환 및 서비스 호출 0회여야 함.
     // 실제: 라우트에서 스키마 검증 없이 body를 그대로 서비스로 전달하여 200이 반환됨.
     const req = createReq({});

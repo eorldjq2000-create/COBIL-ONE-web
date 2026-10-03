@@ -8,11 +8,11 @@ import { checkWritePermission } from '@/utils/permissions';
 // POST: 폴더 생성
 export async function POST(request: NextRequest) {
   const authResult = await verifyUser(request);
-  if (authResult.error || !authResult.userData) {
-    return NextResponse.json(
-      { error: authResult.error || 'Unauthorized' },
-      { status: authResult.status || 401 }
-    );
+  if (authResult.error) {
+    return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+  }
+  if (!authResult.uid || !authResult.userData?.company_code) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const company_code = authResult.userData.company_code;
@@ -52,11 +52,11 @@ export async function POST(request: NextRequest) {
 // PUT: 폴더 이름 변경
 export async function PUT(request: NextRequest) {
   const authResult = await verifyUser(request);
-  if (authResult.error || !authResult.userData) {
-    return NextResponse.json(
-      { error: authResult.error || 'Unauthorized' },
-      { status: authResult.status || 401 }
-    );
+  if (authResult.error) {
+    return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+  }
+  if (!authResult.uid || !authResult.userData?.company_code) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const company_code = authResult.userData.company_code;
@@ -94,11 +94,11 @@ export async function PUT(request: NextRequest) {
 // DELETE: 폴더 삭제 (품목 처리 옵션 포함)
 export async function DELETE(request: NextRequest) {
   const authResult = await verifyUser(request);
-  if (authResult.error || !authResult.userData) {
-    return NextResponse.json(
-      { error: authResult.error || 'Unauthorized' },
-      { status: authResult.status || 401 }
-    );
+  if (authResult.error) {
+    return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+  }
+  if (!authResult.uid || !authResult.userData?.company_code) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const company_code = authResult.userData.company_code;

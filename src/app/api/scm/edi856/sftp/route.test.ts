@@ -85,7 +85,7 @@ describe('POST /api/scm/edi856/sftp', () => {
     expect((await res.json()).error).toBe('회사 코드 정보가 없습니다.');
   });
 
-  it.skip('BUG: 쓰기/전송 권한(canWriteSales) 검사 누락 — 일반 직원도 EDI 856 SFTP 전송 트리거 가능 (scm/edi856/sftp/route.ts)', async () => {
+  it('BUG: 쓰기/전송 권한(canWriteSales) 검사 누락 — 일반 직원도 EDI 856 SFTP 전송 트리거 가능 (scm/edi856/sftp/route.ts)', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'viewer_user',

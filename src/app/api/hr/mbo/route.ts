@@ -21,8 +21,11 @@ import {
 export async function GET(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if (authResult.error || !authResult.userData || !authResult.userData.company_code) {
-      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+    if (authResult.error) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+    }
+    if (!authResult.uid || !authResult.userData?.company_code) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { uid: authUid, userData } = authResult;
@@ -50,8 +53,11 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if (authResult.error || !authResult.userData || !authResult.userData.company_code) {
-      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+    if (authResult.error) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+    }
+    if (!authResult.uid || !authResult.userData?.company_code) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { uid: authUid, userData } = authResult;

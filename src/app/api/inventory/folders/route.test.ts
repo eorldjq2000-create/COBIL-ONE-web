@@ -77,7 +77,7 @@ describe('POST /api/inventory/folders', () => {
     expect(mocks.set).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: verifyUser 가 200이나 company_code 누락 시 401 반환하지 않음 (inventory/folders/route.ts:18)', async () => {
+  it('BUG: verifyUser 가 200이나 company_code 누락 시 401 반환하지 않음 (inventory/folders/route.ts:18)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'u1', userData: { role: 'staff' } });
     const res = await POST(req({ listId: 'l1', folder_name: '보관함' }));
     expect(res.status).toBe(401);

@@ -7,17 +7,16 @@ import { FieldValue } from "firebase-admin/firestore";
 export async function POST(request: NextRequest) {
   try {
     const authResult = await verifyUser(request);
-    if (authResult.error || !authResult.userData) {
-      return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
+    if (authResult.error) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+    }
+    if (!authResult.uid || !authResult.userData?.company_code) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const uid = authResult.uid;
     const userData = authResult.userData;
     const company_code = userData.company_code;
-
-    if (!company_code) {
-      return NextResponse.json({ error: "No company associated" }, { status: 400 });
-    }
 
     const isMaster = userData.role === "master";
     if (!isMaster) {

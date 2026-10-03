@@ -10,14 +10,14 @@ import { analyzeAbcXyz } from '@/lib/warehouse/abcXyzEngine';
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if ('error' in authResult) {
-      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    if ('error' in authResult && authResult.error) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+    }
+    if (!authResult.uid || !authResult.userData || !authResult.userData.company_code) {
+      return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
     }
 
     const { company_code, role } = authResult.userData;
-    if (!company_code) {
-      return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
-    }
 
     const entitlement = await checkModuleEntitlement(company_code, 'scm', role);
     if (!entitlement.allowed) {

@@ -94,7 +94,7 @@ describe('Leave Policy Route /api/hr/leave-policy', () => {
       expect(mocks.getLeavePolicy).not.toHaveBeenCalled();
     });
 
-    it.skip('BUG: GET - verifyUser status 200이나 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/leave-policy/route.ts:20)', async () => {
+    it('BUG: GET - verifyUser status 200이나 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/leave-policy/route.ts:20)', async () => {
       mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'CEO_01', userData: {} });
       const req = new NextRequest('http://localhost:3000/api/hr/leave-policy');
       const res = await GET(req);
@@ -126,7 +126,7 @@ describe('Leave Policy Route /api/hr/leave-policy', () => {
       expect(mocks.hrDocSet).not.toHaveBeenCalled();
     });
 
-    it.skip('BUG: POST - verifyUser status 200이나 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/leave-policy/route.ts:40)', async () => {
+    it('BUG: POST - verifyUser status 200이나 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/leave-policy/route.ts:40)', async () => {
       mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'CEO_01', userData: { rank: '대표' } });
       const res = await POST(postReq({ mode: 'HIRE_DATE' }));
       expect(res.status).toBe(401);

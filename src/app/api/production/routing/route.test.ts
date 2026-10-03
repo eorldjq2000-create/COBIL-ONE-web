@@ -79,13 +79,13 @@ describe('POST /api/production/routing', () => {
     expect(mocks.runTransaction).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: verifyUser 가 200이나 company_code 누락 시 401 반환 검사 없음 (production/routing/route.ts:16)', async () => {
+  it('BUG: verifyUser 가 200이나 company_code 누락 시 401 반환 검사 없음 (production/routing/route.ts:16)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_routing', userData: { name: '김기술' } });
     const res = await POST(postReq({ stepId: 'step_1', goodQty: 10 }));
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: 쓰기 권한(canWriteProduction) 검사 누락 — 비권한자도 공정 실적 및 불량 집계 쓰기 가능 (production/routing/route.ts)', async () => {
+  it('BUG: 쓰기 권한(canWriteProduction) 검사 누락 — 비권한자도 공정 실적 및 불량 집계 쓰기 가능 (production/routing/route.ts)', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'no_perm_user',

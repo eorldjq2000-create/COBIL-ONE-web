@@ -3,24 +3,35 @@ import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from '@/lib/api-auth';
 import { consumeTokens } from '@/services/tokens/tokenLedger';
+import { canManageHrServer } from '@/utils/permissions/serverPermissions';
 
 export async function POST(request: NextRequest) {
   try {
     const authResult = await verifyUser(request);
     if (authResult.status !== 200 || !authResult.userData) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: authResult.status !== 200 ? authResult.status : 401 });
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status && authResult.status !== 200 ? authResult.status : 401 });
     }
 
     const company_code = authResult.userData.company_code;
     if (!company_code) {
-      return NextResponse.json({ error: 'No company code found' }, { status: 400 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const uid = authResult.uid || authResult.userData?.uid;
     const body = await request.json();
     const { action, payload } = body;
 
     if (!action || !payload) {
       return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+    }
+
+    if (action !== 'DEDUCT_AI_COIN') {
+      if (!uid) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      if (!canManageHrServer(authResult.userData)) {
+        return NextResponse.json({ error: '인사 관리 권한이 필요합니다.' }, { status: 403 });
+      }
     }
 
     if (action === 'CREATE_TEMPLATE') {

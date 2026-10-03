@@ -11,15 +11,14 @@ import { toKstDateString } from '@/lib/kst';
 export async function GET(request: NextRequest) {
   try {
     const auth = await verifyUser(request);
-    if (auth.error || !auth.uid || !auth.userData) {
-      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
+    if (auth.error) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status || 401 });
+    }
+    if (!auth.uid || !auth.userData?.company_code) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const company_code = auth.userData.company_code;
-    if (!company_code) {
-      return NextResponse.json({ error: 'No company associated' }, { status: 400 });
-    }
-
     const policy = await getLeavePolicy(company_code);
     return NextResponse.json(policy);
   } catch (error: any) {
@@ -30,15 +29,15 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const auth = await verifyUser(request);
-    if (auth.error || !auth.uid || !auth.userData) {
-      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
+    if (auth.error) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status || 401 });
+    }
+    if (!auth.uid || !auth.userData?.company_code) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { uid, userData } = auth;
     const company_code = userData.company_code;
-    if (!company_code) {
-      return NextResponse.json({ error: 'No company associated' }, { status: 400 });
-    }
 
     // 대표(master 또는 rank==='대표') 권한 확인
     const isMaster = userData.role === 'master';

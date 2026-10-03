@@ -13,12 +13,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     // BOLA Protection
     const { status, userData, uid, error } = await verifyUser(req);
-    if (status !== 200 || !userData || !uid) {
+    if (status !== 200 || !userData || !uid || !userData.company_code) {
       return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
     }
 
     const company_code = userData.company_code;
-    if (!company_code || !id || !client_name) {
+    if (!id || !client_name) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
@@ -65,14 +65,25 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const { id } = await params;
 
     // BOLA Protection
-    const { status, userData, error } = await verifyUser(req);
-    if (status !== 200 || !userData) {
+    const { status, userData, uid, error } = await verifyUser(req);
+    if (status !== 200 || !userData || !uid || !userData.company_code) {
       return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
     }
 
     const company_code = userData.company_code;
-    if (!company_code || !id) {
+    if (!id) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+
+    const isMasterOrAdmin = userData.role === 'master' || userData.role === 'admin';
+    if (!isMasterOrAdmin) {
+      const [canSales, canWh] = await Promise.all([
+        checkWritePermission(uid, company_code, 'canWriteSales', adminDb),
+        checkWritePermission(uid, company_code, 'canManageWarehouse', adminDb),
+      ]);
+      if (!canSales && !canWh) {
+        return NextResponse.json({ error: "CLIENT_WRITE_FORBIDDEN" }, { status: 403 });
+      }
     }
 
     const docRef = adminDb.collection("Companies").doc(company_code).collection("Clients").doc(id);

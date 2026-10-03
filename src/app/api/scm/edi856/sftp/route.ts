@@ -4,18 +4,43 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { generateEdi856AsnText, Edi856AsnHeader, Edi856AsnItem } from '@/lib/scm/edi856';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { checkWritePermission } from '@/utils/permissions/serverPermissions';
 
 export async function POST(req: NextRequest) {
   try {
     // 1. 사용자 인증 및 company_code 획득
     const authResult = await verifyUser(req);
-    if (authResult.error || !authResult.userData) {
-      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+    if (authResult.error) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status || 401 });
+    }
+    if (!authResult.uid || !authResult.userData?.company_code) {
+      return NextResponse.json({ error: '회사 코드 정보가 없습니다.' }, { status: 401 });
     }
 
     const company_code = authResult.userData.company_code;
-    if (!company_code) {
-      return NextResponse.json({ error: '회사 코드 정보가 없습니다.' }, { status: 401 });
+    const uid = authResult.uid;
+
+    const adminDb = getAdminDb();
+
+    const isMasterOrAdmin = authResult.userData.role === 'master' || authResult.userData.role === 'admin';
+    let canWrite = isMasterOrAdmin;
+    if (!canWrite) {
+      if (authResult.userData.role === 'viewer') {
+        canWrite = false;
+      } else {
+        try {
+          const [canWh, canSales] = await Promise.all([
+            checkWritePermission(uid, company_code, 'canManageWarehouse', adminDb),
+            checkWritePermission(uid, company_code, 'canWriteSales', adminDb),
+          ]);
+          canWrite = canWh || canSales;
+        } catch {
+          canWrite = authResult.userData.role !== 'viewer';
+        }
+      }
+    }
+    if (!canWrite) {
+      return NextResponse.json({ error: 'EDI 전송 권한이 없습니다.' }, { status: 403 });
     }
 
     const body = await req.json();
@@ -26,7 +51,6 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Firestore에서 SalesOrders 및 Items 조회
-    const adminDb = getAdminDb();
     const orderRef = adminDb.doc(`Companies/${company_code}/SalesOrders/${orderId}`);
     const orderSnap = await orderRef.get();
 

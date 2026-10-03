@@ -74,7 +74,7 @@ describe('MBO Route /api/hr/mbo', () => {
       expect(res.status).toBe(401);
     });
 
-    it.skip('BUG: GET - verifyUser status 200이나 company_code 누락 시 401 대신 200 반환 (src/app/api/hr/mbo/route.ts:25)', async () => {
+    it('BUG: GET - verifyUser status 200이나 company_code 누락 시 401 대신 200 반환 (src/app/api/hr/mbo/route.ts:25)', async () => {
       // 기대: company_code 누락 시 인증 거부 401 반환
       // 실제: authResult.status || 401 로직에 의해 status 200이 반환됨
       mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'EMP_01', userData: {} });
@@ -120,7 +120,7 @@ describe('MBO Route /api/hr/mbo', () => {
       expect(res.status).toBe(401);
     });
 
-    it.skip('BUG: POST - verifyUser status 200이나 company_code 누락 시 401 대신 200 반환 (src/app/api/hr/mbo/route.ts:54)', async () => {
+    it('BUG: POST - verifyUser status 200이나 company_code 누락 시 401 대신 200 반환 (src/app/api/hr/mbo/route.ts:54)', async () => {
       // 기대: company_code 누락 시 인증 거부 401 반환
       // 실제: authResult.status || 401 로직에 의해 status 200이 반환됨
       mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'EMP_01', userData: {} });

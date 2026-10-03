@@ -26,7 +26,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Object.keys(body).length === 0) {
+      return NextResponse.json({ error: "필수 입력값이 누락되었습니다." }, { status: 400 });
+    }
 
     const result = await hrService.punchAttendance(company_code, {
       ...body,

@@ -59,13 +59,13 @@ describe('POST /api/production/flush-shots', () => {
     expect(mocks.batchCommit).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: verifyUser 가 200이나 company_code 누락 시 401 대신 400 반환 (production/flush-shots/route.ts:24)', async () => {
+  it('BUG: verifyUser 가 200이나 company_code 누락 시 401 대신 400 반환 (production/flush-shots/route.ts:24)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'prod_worker', userData: { role: 'staff' } });
     const res = await POST(postReq({ shots: { EQ_1: 10 } }));
     expect(res.status).toBe(401);
   });
 
-  it.skip('BUG: 쓰기 권한(canWriteProduction) 검사 누락 — 비권한자도 설비 샷수 갱신 가능 (production/flush-shots/route.ts)', async () => {
+  it('BUG: 쓰기 권한(canWriteProduction) 검사 누락 — 비권한자도 설비 샷수 갱신 가능 (production/flush-shots/route.ts)', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'unauthorized_user',

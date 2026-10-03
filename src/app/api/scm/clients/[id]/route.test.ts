@@ -65,7 +65,7 @@ describe('PUT & DELETE /api/scm/clients/[id]', () => {
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: verifyUser 가 200이나 company_code 누락 시 401 대신 400 반환 (scm/clients/[id]/route.ts:21)', async () => {
+  it('BUG: verifyUser 가 200이나 company_code 누락 시 401 대신 400 반환 (scm/clients/[id]/route.ts:21)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_scm', userData: { role: 'staff' } });
     const res = await PUT(putReq({ client_name: '고객사A' }), routeParams);
     expect(res.status).toBe(401);
@@ -79,7 +79,7 @@ describe('PUT & DELETE /api/scm/clients/[id]', () => {
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: DELETE 시 쓰기 권한(canWriteSales/canManageWarehouse) 검사 누락 (scm/clients/[id]/route.ts:63-85)', async () => {
+  it('BUG: DELETE 시 쓰기 권한(canWriteSales/canManageWarehouse) 검사 누락 (scm/clients/[id]/route.ts:63-85)', async () => {
     mocks.checkWritePermission.mockResolvedValue(false);
     const res = await DELETE(delReq(), routeParams);
     expect(res.status).toBe(403);

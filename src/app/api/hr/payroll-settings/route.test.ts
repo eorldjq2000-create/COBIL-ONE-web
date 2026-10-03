@@ -60,19 +60,12 @@ describe('POST /api/hr/payroll-settings', () => {
     expect(mocks.payrollSet).not.toHaveBeenCalled();
   });
 
-  it.skip('BUG: verifyUser status 200이나 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/payroll-settings/route.ts:19)', async () => {
+  it('BUG: verifyUser status 200이나 company_code 누락 시 401 대신 400 반환 (src/app/api/hr/payroll-settings/route.ts:19)', async () => {
     // 기대: 소속 회사가 없으면 인증 오류(401)를 반환해야 함.
     // 실제: route.ts 19행에서 { status: 400 } "No company associated"를 반환함.
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'MST_01', userData: { role: 'master' } });
     const res = await POST(postReq({ settings: { payday: 25 } }));
     expect(res.status).toBe(401);
-    expect(mocks.payrollSet).not.toHaveBeenCalled();
-  });
-
-  it('company_code 누락 시 400과 함께 DB 쓰기 0회를 확인한다', async () => {
-    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'MST_01', userData: { role: 'master' } });
-    const res = await POST(postReq({ settings: { payday: 25 } }));
-    expect(res.status).toBe(400);
     expect(mocks.payrollSet).not.toHaveBeenCalled();
   });
 
