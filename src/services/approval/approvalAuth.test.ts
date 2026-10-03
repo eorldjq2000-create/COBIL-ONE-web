@@ -97,19 +97,29 @@ describe('services/approval/approvalAuth', () => {
   it('rejects skip approval when approver is 차장 (non-master) with 403', async () => {
     const approverUid = 'deputy-1';
     const mockTransaction = {
-      get: vi.fn().mockResolvedValue({
-        data: () => ({
-          company_code: 'COMP-A',
-          is_approved: true,
-          role: 'staff',
-          rank: '차장',
-          user_name: 'Deputy Kim',
-        }),
-      }),
+      get: vi.fn().mockImplementation(() =>
+        Promise.resolve({
+          data: () => ({
+            company_code: 'COMP-A',
+            is_approved: true,
+            role: 'staff',
+            rank: '차장',
+            user_name: 'Deputy Kim',
+          }),
+          docs: [],
+        })
+      ),
     } as any;
 
+    const mockQuery: any = {
+      where: vi.fn().mockReturnThis(),
+    };
     mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn(() => ({ doc: vi.fn() })),
+      collection: vi.fn(() => ({
+        doc: vi.fn(() => ({
+          collection: vi.fn(() => mockQuery),
+        })),
+      })),
     });
 
     try {

@@ -1,10 +1,15 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { RankType } from '@/constants/rankWeight';
+import { toKstDateString } from '@/lib/kst';
 
 export interface ApproverAuthResult {
   isMyTurn: boolean;
   skipReason: string;
   approverName: string;
+}
+
+interface StatusError extends Error {
+  status?: number;
 }
 
 export async function resolveApproverAuth(
@@ -49,12 +54,46 @@ export async function resolveApproverAuth(
   let skipReason = '';
   if (!isMyTurn) {
     const isMaster = approverRole === 'master' || approverRank === '대표';
-    if (!isMaster) {
-      const err: any = new Error('순번 외 직권 승인은 대표(master)만 가능합니다.');
-      err.status = 403;
-      throw err;
+    if (isMaster) {
+      skipReason = '대표 직권승인';
+    } else {
+      let delegated = false;
+      if (stepUid) {
+        const delegationsQuery = db
+          .collection('Companies')
+          .doc(company_code)
+          .collection('ProxyDelegations')
+          .where('delegator_uid', '==', stepUid)
+          .where('proxy_uid', '==', approverUid)
+          .where('status', '==', 'ACTIVE');
+
+        const delegationSnap = await t.get(delegationsQuery);
+        const today = toKstDateString();
+
+        for (const doc of delegationSnap.docs) {
+          const d = doc.data() || {};
+          const startDate = d.start_date;
+          const endDate = d.end_date;
+          if (
+            typeof startDate === 'string' &&
+            typeof endDate === 'string' &&
+            startDate <= today &&
+            today <= endDate
+          ) {
+            delegated = true;
+            const delegatorName = d.delegator_name || '원결재자';
+            skipReason = `대결(위임자: ${delegatorName})`;
+            break;
+          }
+        }
+      }
+
+      if (!delegated) {
+        const err: StatusError = new Error('순번 외 직권 승인은 대표(master)만 가능합니다.');
+        err.status = 403;
+        throw err;
+      }
     }
-    skipReason = '대표 직권승인';
   }
 
   return {

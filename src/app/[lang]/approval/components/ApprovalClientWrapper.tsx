@@ -7,6 +7,7 @@ import { useApprovalDashboard } from '@/hooks/useApprovalDashboard';
 import ApprovalSidebar from '@/components/approval/ApprovalSidebar';
 import ApprovalDocTable from '@/components/approval/ApprovalDocTable';
 import ApprovalFormModal from '@/components/approval/ApprovalFormModal';
+import ProxyDelegationModal from '@/components/approval/ProxyDelegationModal';
 import ApprovalAiBriefingCard from '@/components/approval/ApprovalAiBriefingCard';
 import ApprovalTimelineWidget from '@/components/approval/ApprovalTimelineWidget';
 import ApprovalFormManage from '@/components/approval/ApprovalFormManage';
@@ -15,7 +16,7 @@ import ApprovalSearchBox from '@/components/approval/components/ApprovalSearchBo
 import { filterBySearch } from '@/hooks/approval-dashboard/filterUtils';
 import { useApprovalPolicy } from '@/hooks/useApprovalPolicy';
 import { ApprovalKpiCards } from '@/components/approval/ApprovalKpiCards';
-import { FileText, Plus, Sparkles, BookOpen } from "lucide-react";
+import { FileText, Plus, Sparkles, BookOpen, UserCheck } from "lucide-react";
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useGuideTour } from '@/contexts/GuideTourContext';
 
@@ -32,36 +33,22 @@ export function ApprovalClientWrapper() {
   } = useApprovalDashboard();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [showProxyModal, setShowProxyModal] = useState(false);
   const searchedDocs = useMemo(() => filterBySearch(filteredDocs, searchQuery), [filteredDocs, searchQuery]);
 
   useEffect(() => {
     const tab = searchParams?.get("tab");
-    if (tab === "mine") {
-      setActiveCategory("my_drafts");
-    } else if (tab === "pending") {
-      setActiveCategory("pending");
-    }
+    if (tab === "mine") setActiveCategory("my_drafts");
+    else if (tab === "pending") setActiveCategory("pending");
   }, [searchParams, setActiveCategory]);
 
   const pendingTargetDoc = filteredDocs.find(d => d.status === "PENDING");
 
   const handleStartApprovalTour = () => {
     startTour([
-      {
-        title: t("📑 스마트 전자결재 1분 가이드"),
-        description: t("다단계 승인선, 모바일 터치 전자서명 및 부재 시 대리 결재(Proxy) 위임을 지원하는 스마트 결재 시스템입니다."),
-        moduleKey: "approval",
-      },
-      {
-        title: t("✍️ 디지털 서명 날인 & 원터치 승인"),
-        description: t("PC 마우스 또는 스마트폰 터치 화면에서 캔버스에 직접 서명을 날인하여 법적 효력을 갖춘 결재를 완료합니다."),
-        moduleKey: "approval",
-      },
-      {
-        title: t("✈️ 부재자 대결(Proxy) 위임"),
-        description: t("출장 및 휴가 기간 동안 대리 결재자에게 권한을 위임하여 결재 병목 현상을 방지합니다."),
-        moduleKey: "approval",
-      },
+      { title: t("📑 스마트 전자결재 1분 가이드"), description: t("다단계 승인선, 모바일 터치 전자서명 및 부재 시 대리 결재(Proxy) 위임을 지원하는 스마트 결재 시스템입니다."), moduleKey: "approval" },
+      { title: t("✍️ 디지털 서명 날인 & 원터치 승인"), description: t("PC 마우스 또는 스마트폰 터치 화면에서 캔버스에 직접 서명을 날인하여 법적 효력을 갖춘 결재를 완료합니다."), moduleKey: "approval" },
+      { title: t("✈️ 부재자 대결(Proxy) 위임"), description: t("출장 및 휴가 기간 동안 대리 결재자에게 권한을 위임하여 결재 병목 현상을 방지합니다."), moduleKey: "approval" },
     ]);
   };
 
@@ -69,7 +56,6 @@ export function ApprovalClientWrapper() {
 
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
-      {/* 상단 헤더 */}
       <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm animate-in fade-in">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-indigo-650">
@@ -93,6 +79,15 @@ export function ApprovalClientWrapper() {
 
           <button
             type="button"
+            onClick={() => setShowProxyModal(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-xl transition shadow-xs"
+          >
+            <UserCheck className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            {t("결재 위임")}
+          </button>
+
+          <button
+            type="button"
             onClick={() => openManual("approval")}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 rounded-xl transition"
           >
@@ -109,7 +104,6 @@ export function ApprovalClientWrapper() {
         </div>
       </div>
 
-      {/* 수신함 AI 결재 브리핑 카드 */}
       {pendingTargetDoc && (
         <ApprovalAiBriefingCard
           docTitle={String(pendingTargetDoc.title || "")}
@@ -125,10 +119,8 @@ export function ApprovalClientWrapper() {
         />
       )}
 
-      {/* 결재 현황 요약 KPI 카드 4종 */}
       <ApprovalKpiCards counts={counts} />
 
-      {/* 선택된 기안서 실시간 수직 타임라인 뷰 */}
       {selectedDoc && (
         <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm">
           <ApprovalTimelineWidget
@@ -147,10 +139,8 @@ export function ApprovalClientWrapper() {
         </div>
       )}
 
-      {/* 결재 문서 통합 검색 */}
       <ApprovalSearchBox searchQuery={searchQuery} onSearchChange={setSearchQuery} />
 
-      {/* 본문 레이아웃 (사이드바 + 메인 테이블 이원화) */}
       <div className="flex flex-col md:flex-row gap-6 md:items-start">
         <ApprovalSidebar
           activeCategory={activeCategory}
@@ -179,13 +169,19 @@ export function ApprovalClientWrapper() {
         )}
       </div>
 
-      {/* 기안서 작성 모달 팝업 */}
       <ApprovalFormModal
         isOpen={showFormModal}
         onClose={() => setShowFormModal(false)}
         onSubmit={handleCreateDocument}
         appUser={appUser}
       />
+
+      {showProxyModal && (
+        <ProxyDelegationModal
+          isOpen={showProxyModal}
+          onClose={() => setShowProxyModal(false)}
+        />
+      )}
     </div>
   );
 }

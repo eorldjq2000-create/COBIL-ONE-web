@@ -10,6 +10,7 @@ import {
 import { POST as handleProxyDelegate } from '@/app/api/approval/proxy-delegate/route';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { toKstDateString } from '@/lib/kst';
 
 vi.mock('@/lib/api-auth', () => ({
   verifyUser: vi.fn(),
@@ -34,19 +35,40 @@ describe('All Modules Enterprise Enhancements - Production OEE, Warehouse ABC-XY
       },
     });
 
-    mockDocRef = {
-      id: 'PROXY-101',
+    mockDocRef = { id: 'PROXY-101', set: vi.fn().mockResolvedValue(true) };
+    const mockLockDocRef = {
+      id: 'USER-DIRECTOR',
+      get: vi.fn().mockResolvedValue({ exists: false, data: () => ({}) }),
       set: vi.fn().mockResolvedValue(true),
     };
+    const mockUsersDocRef = {
+      get: vi.fn().mockResolvedValue({
+        exists: true,
+        data: () => ({ company_code: 'COMP-001', is_approved: true, user_name: '김부장' }),
+      }),
+    };
+    const mockDelegationsQuery = { where: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ docs: [] }) };
 
     mockAdminDb = {
-      collection: vi.fn().mockReturnValue({
-        doc: vi.fn().mockReturnValue({
-          collection: vi.fn().mockReturnValue({
-            doc: vi.fn().mockReturnValue(mockDocRef),
-          }),
-        }),
+      collection: vi.fn().mockImplementation((col: string) => {
+        if (col === 'Users') return { doc: vi.fn().mockReturnValue(mockUsersDocRef) };
+        if (col === 'Companies') {
+          return {
+            doc: vi.fn().mockReturnValue({
+              collection: vi.fn().mockImplementation((subCol: string) => {
+                if (subCol === 'ProxyDelegations') return { doc: vi.fn().mockReturnValue(mockDocRef), where: vi.fn().mockReturnValue(mockDelegationsQuery) };
+                if (subCol === 'ProxyDelegationLocks') return { doc: vi.fn().mockReturnValue(mockLockDocRef) };
+                return {};
+              }),
+            }),
+          };
+        }
+        return {};
       }),
+      runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb({
+        get: vi.fn(async (target: any) => (target === mockLockDocRef ? mockLockDocRef.get() : { docs: [] })),
+        set: vi.fn((ref: any, data: any) => (ref === mockDocRef || ref?.id === 'PROXY-101' ? mockDocRef.set(data) : mockLockDocRef.set(data))),
+      })),
     };
 
     (getAdminDb as any).mockReturnValue(mockAdminDb);
@@ -126,13 +148,15 @@ describe('All Modules Enterprise Enhancements - Production OEE, Warehouse ABC-XY
   });
 
   it('전자결재 대리 결재자 위임(Proxy Delegation) 등록 (POST /api/approval/proxy-delegate)', async () => {
+    const today = toKstDateString();
+    const nextWeek = toKstDateString(new Date(Date.now() + 7 * 86400000));
     const req = new Request('http://localhost/api/approval/proxy-delegate', {
       method: 'POST',
       body: JSON.stringify({
         proxy_uid: 'USER-DEPUTY',
         proxy_name: '김부장',
-        start_date: '2026-09-01',
-        end_date: '2026-09-07',
+        start_date: today,
+        end_date: nextWeek,
         reason: '해외 학회 출장',
       }),
     });

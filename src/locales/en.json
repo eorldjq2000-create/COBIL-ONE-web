@@ -6677,5 +6677,14 @@
   "차변과 대변 합계가 같아야 합니다.": "Debit and credit totals must match.",
   "거래처 수정 실패": "Failed to update counterparty",
   "거래처가 수정되었습니다.": "Counterparty updated.",
-  "거래처 수정": "Edit Counterparty"
+  "거래처 수정": "Edit Counterparty",
+  "결재 위임": "Approval Delegation",
+  "부재자 결재 권한 위임": "Absence Approval Delegation",
+  "대리 결재자 선택": "Select Proxy Approver",
+  "위임 시작일": "Delegation Start Date",
+  "위임 종료일": "Delegation End Date",
+  "위임 사유": "Reason for Delegation",
+  "위임 등록": "Register Delegation",
+  "내 활성 위임 내역": "My Active Delegations",
+  "현재 설정된 대결 위임 내역이 없습니다.": "No active proxy delegations currently configured."
 }
