@@ -4,11 +4,8 @@ import { verifyUser } from "@/lib/api-auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { checkWritePermission } from "@/utils/permissions";
 import { parseReasonCode } from "@/lib/inventory/reasonCodes";
-import {
-  canOverrideNegativeStock,
-  NegativeOverrideForbiddenError,
-  ReasonRequiredError,
-} from "@/lib/inventory/negativeOverride";
+import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequiredError } from "@/lib/inventory/negativeOverride";
+import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
 
 function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
   if (quantity <= 0) return "품절";
@@ -72,17 +69,18 @@ export async function POST(request: NextRequest) {
       const safetyStock = Number(itemData.safety_stock ?? 10);
 
       let isNegativeOverride = false;
-      if (type === "OUT" && currentQty < adjustQty) {
-        if (allow_negative === true) {
-          if (!canOverrideNegativeStock(authResult.userData)) {
-            throw new NegativeOverrideForbiddenError();
+      if (type === "OUT") {
+        if (Number(itemData?.qc_hold_qty || 0) > 0) {
+          assertAvailable(itemData, adjustQty, itemData.item_name || materialCode);
+        }
+        if (currentQty < adjustQty) {
+          if (allow_negative === true) {
+            if (!canOverrideNegativeStock(authResult.userData)) throw new NegativeOverrideForbiddenError();
+            if (!reasonCode) throw new ReasonRequiredError();
+            isNegativeOverride = true;
+          } else {
+            throw new Error(`[음수 재고 방지 차단] 현재 재고(${currentQty}개)보다 출고 요청 수량(${adjustQty}개)이 큽니다.`);
           }
-          if (!reasonCode) {
-            throw new ReasonRequiredError();
-          }
-          isNegativeOverride = true;
-        } else {
-          throw new Error(`[음수 재고 방지 차단] 현재 재고(${currentQty}개)보다 출고 요청 수량(${adjustQty}개)이 큽니다.`);
         }
       }
 
@@ -122,6 +120,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {
     console.error("Stock Adjust API Error:", error);
+    if (error instanceof QcHoldInsufficientError || error?.code === 'QC_HOLD_INSUFFICIENT' || error?.status === 409) {
+      return NextResponse.json({ error: error.message, code: 'QC_HOLD_INSUFFICIENT' }, { status: 409 });
+    }
     if (error.message === "NOT_FOUND") {
       return NextResponse.json({ error: "해당 창고에 등록된 자재를 찾을 수 없습니다." }, { status: 404 });
     }

@@ -7,6 +7,7 @@ import { qmsDenied } from '@/lib/qms/qmsPermission';
 import { judgeBySpec } from '@/lib/qms/judgeBySpec';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import type { QmsSpec } from '@/lib/qms/qmsSpecTypes';
+import { getItemRefFromLot, adjustQcHoldInTx } from '@/lib/qms/qcHoldSync';
 
 export async function POST(
   req: NextRequest,
@@ -14,12 +15,8 @@ export async function POST(
 ) {
   try {
     const authResult = await verifyUser(req);
-    if ('error' in authResult) {
-      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
-    }
-    const company_code = authResult.userData?.company_code;
-    const uid = authResult.uid || authResult.userData?.uid;
-    const user_name = authResult.userData?.user_name;
+    if ('error' in authResult) return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    const company_code = authResult.userData?.company_code, uid = authResult.uid || authResult.userData?.uid, user_name = authResult.userData?.user_name;
     if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
     const d = await qmsDenied(authResult.uid, authResult.userData, 'write');
     if (d) return d;
@@ -101,11 +98,18 @@ export async function POST(
       if (!Number.isInteger(lotSize) || lotSize < 1) {
         throw Object.assign(new Error('검사 문서의 로트 수량(lot_size)이 1 이상의 정수가 아닙니다.'), { status: 400, code: 'INVALID_INPUT' });
       }
+      let itemRef: FirebaseFirestore.DocumentReference | null = null;
+      let currentItemHold = 0;
       if (lotSnapDoc && lotSnapDoc.exists) {
         const lotData = lotSnapDoc.data()!;
         const lotTotalQty = Number(lotData.quantity ?? lotData.current_qty ?? 0);
         if (lotSize > lotTotalQty) {
           throw Object.assign(new Error('검사 수량이 전체 LOT 수량을 초과합니다.'), { status: 409, code: 'LOT_SIZE_EXCEEDS_LOT' });
+        }
+        itemRef = getItemRefFromLot(companyRef, lotData);
+        if (itemRef) {
+          const itemSnap = await tx.get(itemRef);
+          if (itemSnap.exists) currentItemHold = Number(itemSnap.data()?.qc_hold_qty || 0);
         }
       }
 
@@ -126,25 +130,13 @@ export async function POST(
       const nowIso = new Date().toISOString();
       const recordedLotId = lotRef?.id || inspData.lot_id || null;
       tx.update(inspRef, {
-        status: judgeRes.status,
-        judgment: judgeRes.judgment,
-        effective_judgment: judgeRes.effective_judgment,
-        defect_count: judgeRes.defect_count,
-        lot_id: recordedLotId,
-        spec_id: specData.id,
-        spec_version: specData.version,
-        spec_snapshot: {
-          aql_level: specData.aql_level,
-          aql_value: specData.aql_value,
-          items: specData.items,
-        },
-        samples,
-        item_summary: judgeRes.item_summary,
-        inspector_id: uid,
-        inspector_name: user_name || '검사원',
-        inspected_at: nowIso,
-        updated_at: nowIso,
-        notes: notes || inspData.notes || '',
+        status: judgeRes.status, judgment: judgeRes.judgment,
+        effective_judgment: judgeRes.effective_judgment, defect_count: judgeRes.defect_count,
+        lot_id: recordedLotId, spec_id: specData.id, spec_version: specData.version,
+        spec_snapshot: { aql_level: specData.aql_level, aql_value: specData.aql_value, items: specData.items },
+        samples, item_summary: judgeRes.item_summary,
+        inspector_id: uid, inspector_name: user_name || '검사원',
+        inspected_at: nowIso, updated_at: nowIso, notes: notes || inspData.notes || '',
       });
 
       if (lotRef && lotSnapDoc && lotSnapDoc.exists) {
@@ -152,6 +144,8 @@ export async function POST(
         if (judgeRes.judgment === 'PASS') {
           if (lotData.quality_status === 'PENDING_INSPECTION') {
             tx.update(lotRef, { quality_status: 'RELEASED', updated_at: nowIso });
+            const pendingQty = Number(lotData.quantity ?? lotData.current_qty ?? 0);
+            if (itemRef && pendingQty > 0) adjustQcHoldInTx(tx, itemRef, -pendingQty, currentItemHold);
           }
         } else if (judgeRes.judgment === 'FAIL' && holdDocNo) {
           const lotQty = Number(lotData.quantity ?? lotData.current_qty ?? 0);
@@ -159,24 +153,16 @@ export async function POST(
           const neededHoldQty = Math.max(0, lotQty - currentHoldQty);
 
           if (neededHoldQty > 0) {
-            const holdRef = lotRef.collection('holds').doc();
-            tx.set(holdRef, {
-              hold_number: holdDocNo,
-              lot_id: lotRef.id,
-              hold_qty: neededHoldQty,
-              reason: '품질 검사 불합격',
-              inspection_id: inspectionId,
-              status: 'HELD',
-              source: 'INSPECTION',
-              created_by: uid,
-              created_by_name: user_name || '검사원',
+            tx.set(lotRef.collection('holds').doc(), {
+              hold_number: holdDocNo, lot_id: lotRef.id, hold_qty: neededHoldQty,
+              reason: '품질 검사 불합격', inspection_id: inspectionId, status: 'HELD',
+              source: 'INSPECTION', created_by: uid, created_by_name: user_name || '검사원',
               created_at: nowIso,
             });
-            tx.update(lotRef, {
-              hold_qty: currentHoldQty + neededHoldQty,
-              quality_status: 'HELD',
-              updated_at: nowIso,
-            });
+            tx.update(lotRef, { hold_qty: currentHoldQty + neededHoldQty, quality_status: 'HELD', updated_at: nowIso });
+            if (lotData.quality_status !== 'PENDING_INSPECTION' && itemRef) {
+              adjustQcHoldInTx(tx, itemRef, neededHoldQty, currentItemHold);
+            }
           }
         }
       }

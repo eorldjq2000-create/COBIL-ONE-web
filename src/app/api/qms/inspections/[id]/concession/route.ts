@@ -6,6 +6,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { qmsDenied, isConcessionApprover } from '@/lib/qms/qmsPermission';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 import { requestConcession } from './requestConcession';
+import { getItemRefFromLot, adjustQcHoldInTx } from '@/lib/qms/qcHoldSync';
 
 export async function POST(
   req: NextRequest,
@@ -101,9 +102,18 @@ export async function POST(
       let lotRef: FirebaseFirestore.DocumentReference | null = null;
       let lotSnapDoc: FirebaseFirestore.DocumentSnapshot | null = null;
 
+      let itemRef: FirebaseFirestore.DocumentReference | null = null;
+      let currentItemHold = 0;
       if (lotId) {
         lotRef = companyRef.collection('InventoryLots').doc(lotId);
         lotSnapDoc = await tx.get(lotRef);
+        if (lotSnapDoc.exists) {
+          itemRef = getItemRefFromLot(companyRef, lotSnapDoc.data()!);
+          if (itemRef) {
+            const itemSnap = await tx.get(itemRef);
+            if (itemSnap.exists) currentItemHold = Number(itemSnap.data()?.qc_hold_qty || 0);
+          }
+        }
       }
 
       let holdsQuerySnap: FirebaseFirestore.QuerySnapshot | null = null;
@@ -116,12 +126,8 @@ export async function POST(
         status: 'CONDITIONAL_PASS',
         effective_judgment: 'CONDITIONAL_PASS',
         concession: {
-          reason: reason.trim(),
-          approved_by: uid,
-          approved_by_name: user_name || '승인자',
-          approved_at: nowIso,
-          self_approved: isSelf,
-          single_user_override: singleUserOverrideApplied,
+          reason: reason.trim(), approved_by: uid, approved_by_name: user_name || '승인자',
+          approved_at: nowIso, self_approved: isSelf, single_user_override: singleUserOverrideApplied,
           override_reason: singleUserOverrideApplied ? (override_reason?.trim() || null) : null,
         },
         updated_at: nowIso,
@@ -137,11 +143,8 @@ export async function POST(
             const hQty = Number(holdData.hold_qty || 0);
             releasedQtySum += hQty;
             tx.update(holdDoc.ref, {
-              status: 'RELEASED',
-              release_reason: 'CONCESSION',
-              released_by: uid,
-              released_by_name: user_name || '승인자',
-              released_at: nowIso,
+              status: 'RELEASED', release_reason: 'CONCESSION', released_by: uid,
+              released_by_name: user_name || '승인자', released_at: nowIso,
             });
           }
         });
@@ -150,35 +153,24 @@ export async function POST(
         const newHoldQty = Math.max(0, currentHoldQty - releasedQtySum);
 
         tx.update(lotRef, {
-          hold_qty: newHoldQty,
-          quality_status: newHoldQty === 0 ? 'RELEASED' : 'HELD',
-          concession: true,
-          concession_inspection_id: inspectionId,
-          updated_at: nowIso,
+          hold_qty: newHoldQty, quality_status: newHoldQty === 0 ? 'RELEASED' : 'HELD',
+          concession: true, concession_inspection_id: inspectionId, updated_at: nowIso,
         });
+
+        if (itemRef && releasedQtySum > 0) {
+          adjustQcHoldInTx(tx, itemRef, -releasedQtySum, currentItemHold);
+        }
       }
 
-      return {
-        inspectionId,
-        status: 'CONDITIONAL_PASS',
-        effective_judgment: 'CONDITIONAL_PASS',
-        singleUserOverrideApplied,
-      };
+      return { inspectionId, status: 'CONDITIONAL_PASS', effective_judgment: 'CONDITIONAL_PASS', singleUserOverrideApplied };
     });
 
     if (txResult.singleUserOverrideApplied) {
       try {
         await logWORMEvent({
-          company_code,
-          operator_uid: uid,
-          actionType: 'APPROVAL',
-          targetModule: 'QMS_CONCESSION',
-          targetId: inspectionId,
-          reason: `Single user override concession: ${reason.trim()}`,
-          after_state: {
-            override_reason: override_reason?.trim(),
-            single_user_override: true,
-          },
+          company_code, operator_uid: uid, actionType: 'APPROVAL', targetModule: 'QMS_CONCESSION',
+          targetId: inspectionId, reason: `Single user override concession: ${reason.trim()}`,
+          after_state: { override_reason: override_reason?.trim(), single_user_override: true },
         });
       } catch (wormErr) {
         console.error('[Concession] logWORMEvent failed (non-blocking):', wormErr);

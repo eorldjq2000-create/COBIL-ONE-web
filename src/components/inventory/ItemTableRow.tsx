@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Item } from "@/hooks/useItemTable";
 import { formatPackQty } from "@/lib/inventory/packUnit";
 import { Edit2 } from "lucide-react";
@@ -9,61 +10,33 @@ import ItemTableRowActions from "./item-table-row/ItemTableRowActions";
 import ItemTableRowEditableCells from "./item-table-row/ItemTableRowEditableCells";
 
 interface ItemTableRowProps {
-  item: Item;
-  index: number;
-  selectedItemIds: Set<string>;
-  setSelectedItemIds: (s: Set<string>) => void;
-  setLastSelectedId: (id: string) => void;
+  item: Item; index: number;
+  selectedItemIds: Set<string>; setSelectedItemIds: (s: Set<string>) => void; setLastSelectedId: (id: string) => void;
   handleRowClick: (e: React.MouseEvent, itemId: string) => void;
-  editingId: string | null;
-  editField: string | null;
-  editValue: string;
-  setEditValue: (v: string) => void;
+  editingId: string | null; editField: string | null; editValue: string; setEditValue: (v: string) => void;
   inputRef: React.RefObject<HTMLInputElement | null>;
   handleDoubleClick: (item: Item, field: string) => void;
   handleSaveEdit: (item: Item, field: string, value: string) => void;
   handleKeyDown: (e: React.KeyboardEvent, item: Item) => void;
   clients: { id: string; name: string }[];
-  folderType: "GENERAL" | "CONSUMABLE";
-  folderId: string;
-  setTransactionItem: (item: Item | null) => void;
-  setTransactionType: (type: "IN" | "OUT") => void;
-  setTxQty: (q: string) => void;
-  setTxMemo: (m: string) => void;
-  setOrderItem: (item: Item | null) => void;
-  setOrderQty: (q: string) => void;
-  setOrderClient: (c: string) => void;
-  setItemToDelete: (item: Item | null) => void;
-  setHistoryItem?: (item: Item | null) => void;
+  folderType: "GENERAL" | "CONSUMABLE"; folderId: string;
+  setTransactionItem: (item: Item | null) => void; setTransactionType: (type: "IN" | "OUT") => void;
+  setTxQty: (q: string) => void; setTxMemo: (m: string) => void;
+  setOrderItem: (item: Item | null) => void; setOrderQty: (q: string) => void; setOrderClient: (c: string) => void;
+  setItemToDelete: (item: Item | null) => void; setHistoryItem?: (item: Item | null) => void;
 }
 
 export default function ItemTableRow({
-  item,
-  selectedItemIds,
-  setSelectedItemIds,
-  setLastSelectedId,
-  handleRowClick,
-  editingId,
-  editField,
-  editValue,
-  setEditValue,
-  inputRef,
-  handleDoubleClick,
-  handleSaveEdit,
-  handleKeyDown,
-  clients,
-  folderType,
-  folderId,
-  setTransactionItem,
-  setTransactionType,
-  setTxQty,
-  setTxMemo,
-  setOrderItem,
-  setOrderQty,
-  setOrderClient,
-  setItemToDelete,
-  setHistoryItem,
+  item, selectedItemIds, setSelectedItemIds, setLastSelectedId, handleRowClick,
+  editingId, editField, editValue, setEditValue, inputRef,
+  handleDoubleClick, handleSaveEdit, handleKeyDown, clients, folderType, folderId,
+  setTransactionItem, setTransactionType, setTxQty, setTxMemo,
+  setOrderItem, setOrderQty, setOrderClient, setItemToDelete, setHistoryItem,
 }: ItemTableRowProps) {
+  const { t } = useLanguage();
+  const itemWithHold = item as Item & { qc_hold_qty?: number; available?: number };
+  const holdQty = Number(itemWithHold.qc_hold_qty || 0);
+  const availQty = itemWithHold.available !== undefined ? itemWithHold.available : Math.max(0, item.quantity - holdQty);
   return (
     <tr
       onClick={(e) => handleRowClick(e, item.item_id)}
@@ -141,16 +114,28 @@ export default function ItemTableRow({
             className="w-16 p-1 text-center border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 focus:outline-none font-bold"
           />
         ) : (
-          <div className="inline-flex items-center gap-1 font-extrabold text-neutral-900 dark:text-neutral-100 group-hover/qty:text-blue-500">
-            <span>
-              {formatPackQty(
-                item.quantity,
-                item.unit,
-                (item as Item & { pack_size?: number | null }).pack_size,
-                (item as Item & { pack_unit?: string | null }).pack_unit
-              )}
-            </span>
-            <span className="text-xs font-normal text-neutral-400 opacity-0 group-hover/qty:opacity-100 transition-opacity"><Edit2 className="w-3 h-3" /></span>
+          <div className="flex flex-col items-center">
+            <div className="inline-flex items-center gap-1 font-extrabold text-neutral-900 dark:text-neutral-100 group-hover/qty:text-blue-500">
+              <span>
+                {formatPackQty(
+                  item.quantity,
+                  item.unit,
+                  (item as Item & { pack_size?: number | null }).pack_size,
+                  (item as Item & { pack_unit?: string | null }).pack_unit
+                )}
+              </span>
+              <span className="text-xs font-normal text-neutral-400 opacity-0 group-hover/qty:opacity-100 transition-opacity"><Edit2 className="w-3 h-3" /></span>
+            </div>
+            {holdQty > 0 && (
+              <div className="flex items-center gap-1 mt-0.5 text-[11px]">
+                <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-semibold border border-amber-200 dark:border-amber-700">
+                  {t('검사 보류')} {holdQty}
+                </span>
+                <span className="text-neutral-500 dark:text-neutral-400 font-medium">
+                  ({t('가용')} {availQty})
+                </span>
+              </div>
+            )}
           </div>
         )}
       </td>

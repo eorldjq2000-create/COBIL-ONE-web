@@ -4,11 +4,8 @@ import { verifyUser } from "@/lib/api-auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { checkWritePermission } from "@/utils/permissions";
 import { parseReasonCode } from "@/lib/inventory/reasonCodes";
-import {
-  canOverrideNegativeStock,
-  NegativeOverrideForbiddenError,
-  ReasonRequiredError,
-} from "@/lib/inventory/negativeOverride";
+import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequiredError } from "@/lib/inventory/negativeOverride";
+import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
 
 function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
   if (quantity <= 0) return "품절";
@@ -88,17 +85,18 @@ export async function POST(request: NextRequest) {
       const currentSafety = Number(currentData?.safety_stock ?? 10);
       
       let isNegativeOverride = false;
-      if (actionType === 'subtract' && validQty > currentQty) {
-        if (allow_negative === true) {
-          if (!canOverrideNegativeStock(authResult.userData)) {
-            throw new NegativeOverrideForbiddenError();
+      if (actionType === 'subtract') {
+        if (Number(currentData?.qc_hold_qty || 0) > 0) {
+          assertAvailable(currentData, validQty, scannedItem.item_name);
+        }
+        if (validQty > currentQty) {
+          if (allow_negative === true) {
+            if (!canOverrideNegativeStock(authResult.userData)) throw new NegativeOverrideForbiddenError();
+            if (!reasonCode) throw new ReasonRequiredError();
+            isNegativeOverride = true;
+          } else {
+            throw new Error("INSUFFICIENT_STOCK");
           }
-          if (!reasonCode) {
-            throw new ReasonRequiredError();
-          }
-          isNegativeOverride = true;
-        } else {
-          throw new Error("INSUFFICIENT_STOCK");
         }
       }
       
@@ -175,21 +173,17 @@ export async function POST(request: NextRequest) {
   } catch (caught: unknown) {
     console.error("Error in POST /api/warehouse/barcode:", caught);
     const reason = caught instanceof Error ? caught.message : '';
+    if (caught instanceof QcHoldInsufficientError || (caught as { code?: string })?.code === 'QC_HOLD_INSUFFICIENT') {
+      return NextResponse.json({ error: reason, code: "QC_HOLD_INSUFFICIENT" }, { status: 409 });
+    }
     if (caught instanceof NegativeOverrideForbiddenError || (caught as any)?.code === 'NEGATIVE_OVERRIDE_FORBIDDEN') {
       return NextResponse.json({ error: "마이너스 재고 예외 권한이 없습니다.", code: "NEGATIVE_OVERRIDE_FORBIDDEN" }, { status: 403 });
     }
     if (caught instanceof ReasonRequiredError || (caught as any)?.code === 'REASON_REQUIRED') {
       return NextResponse.json({ error: "마이너스 재고 처리 시 유효한 사유 코드가 필수입니다.", code: "REASON_REQUIRED" }, { status: 400 });
     }
-    if (reason === "INSUFFICIENT_STOCK") {
-      return NextResponse.json({ error: "INSUFFICIENT_STOCK", code: "INSUFFICIENT_STOCK" }, { status: 400 });
-    }
-    if (reason === "Document missing") {
-      return NextResponse.json({ error: "해당 품목을 찾을 수 없습니다." }, { status: 404 });
-    }
-    return NextResponse.json(
-      { error: "재고 처리 중 서버 오류가 발생했습니다." },
-      { status: 500 }
-    );
+    if (reason === "INSUFFICIENT_STOCK") return NextResponse.json({ error: "INSUFFICIENT_STOCK", code: "INSUFFICIENT_STOCK" }, { status: 400 });
+    if (reason === "Document missing") return NextResponse.json({ error: "해당 품목을 찾을 수 없습니다." }, { status: 404 });
+    return NextResponse.json({ error: "재고 처리 중 서버 오류가 발생했습니다." }, { status: 500 });
   }
 }

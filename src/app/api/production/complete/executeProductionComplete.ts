@@ -1,18 +1,14 @@
 import { Transaction, FieldValue, Firestore } from 'firebase-admin/firestore';
 import { resolveYield } from './productionYield';
 import { matchInventoryItem } from '@/lib/production/matchInventoryItem';
+import { assertAvailable } from '@/lib/inventory/availableQty';
 
 interface RawMaterialItem {
-  name?: string; raw_material_name?: string; item_name?: string;
-  required_qty?: number; required_quantity?: number; qty?: number; unit?: string;
-  sku_code?: string; raw_material_id?: string;
+  name?: string; raw_material_name?: string; item_name?: string; required_qty?: number; required_quantity?: number; qty?: number; unit?: string; sku_code?: string; raw_material_id?: string;
 }
-
 interface ProductionOrderData {
-  product_name?: string; item_name?: string; order_no?: string;
-  target_qty?: number; planned_qty?: number; quantity?: number;
-  warehouse_id?: string; warehouse_name?: string; unit?: string;
-  required_materials?: RawMaterialItem[]; materials?: RawMaterialItem[];
+  product_name?: string; item_name?: string; order_no?: string; target_qty?: number; planned_qty?: number; quantity?: number;
+  warehouse_id?: string; warehouse_name?: string; unit?: string; required_materials?: RawMaterialItem[]; materials?: RawMaterialItem[];
   product_code?: string; sku_code?: string; [key: string]: unknown;
 }
 
@@ -87,6 +83,9 @@ export async function executeProductionComplete({
       );
       const invItem = matchInventoryItem(inventoryDocs, { sku_code: matSku, name: matName });
       if (!invItem) throw new Error(`[${matName}] 자재가 ${targetWhName || targetWhId} 창고에 존재하지 않습니다.`);
+      if (Number(invItem.qc_hold_qty || 0) > 0) {
+        assertAvailable(invItem, reqQty, matName);
+      }
       if ((invItem.quantity || 0) < reqQty) {
         throw new Error(`[${matName}] 자재가 부족합니다. (현재: ${invItem.quantity || 0}, 필요: ${reqQty})`);
       }

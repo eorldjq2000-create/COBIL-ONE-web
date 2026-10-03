@@ -4,11 +4,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from "@/lib/api-auth";
 import { checkWritePermission } from "@/utils/permissions";
 import { parseReasonCode } from "@/lib/inventory/reasonCodes";
-import {
-  canOverrideNegativeStock,
-  NegativeOverrideForbiddenError,
-  ReasonRequiredError,
-} from "@/lib/inventory/negativeOverride";
+import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequiredError } from "@/lib/inventory/negativeOverride";
+import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
 
 function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
   if (quantity <= 0) return "품절";
@@ -80,14 +77,13 @@ export async function POST(req: NextRequest) {
         if (txType === "IN") {
           newQty = currentQty + validQty;
         } else if (txType === "OUT") {
+          if (Number(itemDoc.data()?.qc_hold_qty || 0) > 0) {
+            assertAvailable(itemDoc.data(), validQty, item.item_name);
+          }
           if (currentQty < validQty) {
             if (allow_negative === true) {
-              if (!canOverrideNegativeStock(userProfile)) {
-                throw new NegativeOverrideForbiddenError();
-              }
-              if (!reasonCode) {
-                throw new ReasonRequiredError();
-              }
+              if (!canOverrideNegativeStock(userProfile)) throw new NegativeOverrideForbiddenError();
+              if (!reasonCode) throw new ReasonRequiredError();
               isNegativeOverride = true;
             } else {
               throw new Error("INSUFFICIENT_STOCK");
@@ -101,6 +97,9 @@ export async function POST(req: NextRequest) {
         newQty = validQty;
         diff = Math.abs(validQty - currentQty);
         txType = validQty > currentQty ? "IN" : (validQty < currentQty ? "OUT" : null);
+        if (validQty < currentQty && Number(itemDoc.data()?.qc_hold_qty || 0) > 0) {
+          assertAvailable(itemDoc.data(), diff, item.item_name);
+        }
       }
 
       if (newQty < 0 && !isNegativeOverride) {
@@ -159,29 +158,20 @@ export async function POST(req: NextRequest) {
   } catch (caught: unknown) {
     console.error("Inventory Transaction Error:", caught);
     const reason = caught instanceof Error ? caught.message : '';
+    if (caught instanceof QcHoldInsufficientError || (caught as { code?: string })?.code === 'QC_HOLD_INSUFFICIENT') {
+      return NextResponse.json({ success: false, error: reason, code: "QC_HOLD_INSUFFICIENT" }, { status: 409 });
+    }
     if (caught instanceof NegativeOverrideForbiddenError || (caught as any)?.code === 'NEGATIVE_OVERRIDE_FORBIDDEN') {
-      return NextResponse.json({
-        success: false,
-        error: "마이너스 재고 예외 권한이 없습니다.",
-        code: "NEGATIVE_OVERRIDE_FORBIDDEN"
-      }, { status: 403 });
+      return NextResponse.json({ success: false, error: "마이너스 재고 예외 권한이 없습니다.", code: "NEGATIVE_OVERRIDE_FORBIDDEN" }, { status: 403 });
     }
     if (caught instanceof ReasonRequiredError || (caught as any)?.code === 'REASON_REQUIRED') {
-      return NextResponse.json({
-        success: false,
-        error: "마이너스 재고 처리 시 유효한 사유 코드가 필수입니다.",
-        code: "REASON_REQUIRED"
-      }, { status: 400 });
+      return NextResponse.json({ success: false, error: "마이너스 재고 처리 시 유효한 사유 코드가 필수입니다.", code: "REASON_REQUIRED" }, { status: 400 });
     }
     if (reason === "INSUFFICIENT_STOCK" || reason.includes("재고가 부족합니다")) {
       return NextResponse.json({ success: false, error: "재고가 부족합니다.", code: "INSUFFICIENT_STOCK" }, { status: 400 });
     }
-    if (reason === "Document does not exist!") {
-      return NextResponse.json({ success: false, error: "해당 품목을 찾을 수 없습니다." }, { status: 404 });
-    }
-    if (reason === "INVALID_TYPE") {
-      return NextResponse.json({ success: false, error: "올바르지 않은 거래 유형입니다." }, { status: 400 });
-    }
+    if (reason === "Document does not exist!") return NextResponse.json({ success: false, error: "해당 품목을 찾을 수 없습니다." }, { status: 404 });
+    if (reason === "INVALID_TYPE") return NextResponse.json({ success: false, error: "올바르지 않은 거래 유형입니다." }, { status: 400 });
     return NextResponse.json({ success: false, error: "재고 처리 중 오류가 발생했습니다." }, { status: 500 });
   }
 }

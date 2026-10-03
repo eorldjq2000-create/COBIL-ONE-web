@@ -1,5 +1,8 @@
 {
   "4": "4",
+  "검사 보류": "QC Hold",
+  "가용": "Available",
+  "가용 수량": "Available Qty",
   "원천징수 집계 엑셀": "Withholding Tax Excel",
   "이번 달 급여 마감": "Lock This Month's Payroll",
   "급여 마감 해제": "Unlock Payroll",

@@ -1,6 +1,7 @@
 import { isModuleAllowed } from '@/lib/subscription/trialRule';
 import { toKstDateString } from '@/lib/kst';
 import { getKstYearMonth, hashString } from '@/lib/qms/inspectionService';
+import { adjustQcHoldInTx } from './qcHoldSync';
 
 export interface QmsInboundPlan {
   qmsSubscribed: boolean;
@@ -151,21 +152,17 @@ export function writeQmsInboundInTx(
     const qualityStatus = hasSpec ? 'PENDING_INSPECTION' : 'RELEASED';
 
     transaction.set(lotRef, {
-      lot_number: lotDocNumber,
-      sku_code: itemId,
-      item_name: item.item_name || '',
-      quantity: goodQty,
-      hold_qty: 0,
-      quality_status: qualityStatus,
-      source: 'INBOUND',
-      inbound_id: inboundRef.id,
-      po_id: finalPoId,
-      warehouse_id: finalWhId,
-      supplier_id: poData.supplier_id || poData.vendor_id || null,
-      created_by: uid,
-      created_at: nowIso,
-      updated_at: nowIso,
+      lot_number: lotDocNumber, sku_code: itemId, item_name: item.item_name || '',
+      quantity: goodQty, hold_qty: 0, quality_status: qualityStatus, source: 'INBOUND',
+      inbound_id: inboundRef.id, po_id: finalPoId, warehouse_id: finalWhId,
+      inventory_list_id: finalWhId, inventory_item_id: String(item.inventory_item_id || item.item_id),
+      supplier_id: poData.supplier_id || poData.vendor_id || null, created_by: uid, created_at: nowIso, updated_at: nowIso,
     });
+
+    if (hasSpec && finalWhId) {
+      const itRef = companyRef.collection('Lists').doc(finalWhId).collection('Items').doc(String(item.inventory_item_id || item.item_id));
+      adjustQcHoldInTx(transaction, itRef, goodQty, 0);
+    }
 
     if (hasSpec && specInfo) {
       pendingCount++;

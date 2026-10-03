@@ -6,6 +6,7 @@ import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/month
 import { toKstDateString } from "@/lib/kst";
 import { buildReturnPayable } from "@/lib/finance/supplierLedger";
 import type { ScmActionContext } from "./types";
+import { assertAvailable } from "@/lib/inventory/availableQty";
 
 export async function handleVisionFeedback(context: ScmActionContext) {
   const { payload, companyRef, uid, company_code } = context;
@@ -38,15 +39,11 @@ export async function handleProcessReturn(context: ScmActionContext) {
 
       const qty = Number(retData.qty ?? retData.quantity ?? 0), inbId = retData.source_inbound || retData.inbound_id;
       let inbData: any = null;
-      if (inbId) {
-        const inbSnap = await tx.get(companyRef.collection("InboundOrders").doc(inbId));
-        if (inbSnap.exists) inbData = inbSnap.data();
-      }
+      if (inbId) { const s = await tx.get(companyRef.collection("InboundOrders").doc(inbId)); if (s.exists) inbData = s.data(); }
       const poId = retData.order_id || inbData?.order_id || retData.purchase_order_id;
       let poData: any = null, poItemsSnap: any = null;
       if (poId) {
-        const pRef = companyRef.collection("PurchaseOrders").doc(poId);
-        const pSnap = await tx.get(pRef);
+        const pRef = companyRef.collection("PurchaseOrders").doc(poId), pSnap = await tx.get(pRef);
         if (pSnap.exists) poData = pSnap.data();
         poItemsSnap = await tx.get(pRef.collection("Items"));
       }
@@ -90,19 +87,21 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
 
       const whItemsColl = companyRef.collection("Lists").doc(whId).collection("Items"), byIdRef = whItemsColl.doc(itId);
       const byIdSnap = await tx.get(byIdRef);
-      let whStockRef = byIdRef, whStockQty = 0, stockItemName = "";
+      let whStockRef = byIdRef, whStockQty = 0, stockItemName = "", itemData: any = null;
       if (byIdSnap.exists) {
-        whStockQty = Number(byIdSnap.data()?.quantity || 0);
-        stockItemName = byIdSnap.data()?.item_name || "";
+        itemData = byIdSnap.data();
+        whStockQty = Number(itemData?.quantity || 0);
+        stockItemName = itemData?.item_name || "";
       } else {
         const skuSnap = await tx.get(whItemsColl.where("sku_code", "==", itId).limit(1));
         if (!skuSnap.empty) {
           whStockRef = skuSnap.docs[0].ref;
-          whStockQty = Number(skuSnap.docs[0].data()?.quantity || 0);
-          stockItemName = skuSnap.docs[0].data()?.item_name || "";
+          itemData = skuSnap.docs[0].data();
+          whStockQty = Number(itemData?.quantity || 0);
+          stockItemName = itemData?.item_name || "";
         }
       }
-      if (whStockQty < qty) throw Object.assign(new Error(`창고 재고가 부족합니다. (재고: ${whStockQty}, 요청: ${qty})`), { status: 409 });
+      assertAvailable(itemData, qty, stockItemName || itId);
 
       let resolvedPoId = poId;
       if (!resolvedPoId && inbId) {

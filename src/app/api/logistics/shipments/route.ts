@@ -11,6 +11,7 @@ import { buildSaleLedger, buildSalesJournal } from '@/services/sales/clientLedge
 import { toKstDateString } from '@/lib/kst';
 import { assertMonthOpen } from '@/lib/finance/monthLock';
 import { checkShipmentIdempotency, computeShipmentRequestHash, parseShipmentIdempotencyKey } from '@/lib/logistics/shipmentIdempotency';
+import { assertAvailable } from '@/lib/inventory/availableQty';
 
 const err = (msg: string, status: number, code?: string) => Object.assign(new Error(msg), { status, code });
 
@@ -129,16 +130,17 @@ export async function POST(req: NextRequest) {
         if (it.item_id) {
           const snap = await transaction.get(whItemsRef.doc(it.item_id));
           if (snap.exists) whDocSnap = snap;
-          if (!whDocSnap) { const qSnap = await transaction.get(whItemsRef.where('sku_code', '==', it.item_id).limit(1)); if (!qSnap.empty) whDocSnap = qSnap.docs[0]; }
+          else { const qSnap = await transaction.get(whItemsRef.where('sku_code', '==', it.item_id).limit(1)); if (!qSnap.empty) whDocSnap = qSnap.docs[0]; }
         }
         if (!whDocSnap && it.item_name) {
           const nameSnap = await transaction.get(whItemsRef.where('item_name', '==', it.item_name).limit(1));
           if (!nameSnap.empty) whDocSnap = nameSnap.docs[0];
         }
-        const currentWhQty = whDocSnap && (whDocSnap.exists || whDocSnap.data) ? Number(whDocSnap.data()?.quantity || 0) : 0;
-        if (!whDocSnap || currentWhQty < shipQty) throw err(`[출하 재고 부족] ${it.item_name || it.item_id}의 창고 재고(${currentWhQty}개)가 출하 요청 수량(${shipQty}개)보다 부족합니다.`, 409);
-        it.inventory_item_id = whDocSnap.id;
-        it.inventory_list_id = warehouseId;
+        if (!whDocSnap) throw err(`[출하 재고 부족] ${it.item_name || it.item_id}의 창고 재고가 존재하지 않습니다.`, 409);
+        const whData = typeof whDocSnap.data === 'function' ? whDocSnap.data() : whDocSnap.data;
+        assertAvailable(whData, shipQty, it.item_name || it.item_id);
+        const currentWhQty = Number(whData?.quantity || 0);
+        it.inventory_item_id = whDocSnap.id; it.inventory_list_id = warehouseId;
         whUpdates.push({ ref: whDocSnap.ref, currentQty: currentWhQty, shipQty, itemId: whDocSnap.id, itemName: it.item_name || whDocSnap.data()?.item_name || it.item_id });
       }
       if (financeOn && (calculatedSupplyAmount + calculatedVatAmount > 0)) await assertMonthOpen(db, userCompanyCode, toKstDateString(), transaction);

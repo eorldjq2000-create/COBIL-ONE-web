@@ -2,26 +2,14 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { Firestore } from 'firebase-admin/firestore';
 import { calculateItemStatus } from '@/lib/inventory/companyItems';
 import { applyPackFieldsUpdate, InvalidPackFieldsError } from '@/lib/inventory/packUnit';
+import { assertAvailable } from '@/lib/inventory/availableQty';
 
 export { InvalidPackFieldsError };
 
 export const EDITABLE_ITEM_FIELDS = [
-  'item_name',
-  'sku_code',
-  'unit',
-  'quantity',
-  'price',
-  'safety_stock',
-  'max_stock',
-  'spec',
-  'location',
-  'item_type',
-  'expiration_date',
-  'target_client',
-  'status',
-  'folder_id',
-  'pack_unit',
-  'pack_size',
+  'item_name', 'sku_code', 'unit', 'quantity', 'price', 'safety_stock',
+  'max_stock', 'spec', 'location', 'item_type', 'expiration_date', 'target_client',
+  'status', 'folder_id', 'pack_unit', 'pack_size',
 ] as const;
 
 export interface UpdateInventoryItemParams {
@@ -102,6 +90,11 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
       }
       newQty = parsedQty;
       const currentQty = Number(currentData.quantity ?? 0);
+      const qcHold = Number(currentData.qc_hold_qty ?? 0);
+      if (newQty < qcHold) {
+        const itemLabel = typeof updateData.item_name === 'string' ? updateData.item_name : (currentData.item_name as string) || itemId;
+        assertAvailable(currentData, currentQty > newQty ? currentQty - newQty : 1, itemLabel);
+      }
 
       if (newQty !== currentQty) {
         quantityChanged = true;

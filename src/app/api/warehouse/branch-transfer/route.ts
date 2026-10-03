@@ -4,6 +4,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { checkWritePermission } from '@/utils/permissions';
+import { assertAvailable } from '@/lib/inventory/availableQty';
 
 // POST: 지점간 재고 이동 트랜잭션
 export async function POST(request: NextRequest) {
@@ -66,7 +67,11 @@ export async function POST(request: NextRequest) {
         throw new Error('출발 창고에 해당 상품이 존재하지 않습니다.');
       }
 
-      const currentQty = Number(sourceDoc.data()!.quantity || 0);
+      const sourceData = sourceDoc.data();
+      if (Number(sourceData?.qc_hold_qty || 0) > 0) {
+        assertAvailable(sourceData, validAmount, sourceData?.item_name || itemId);
+      }
+      const currentQty = Number(sourceData?.quantity || 0);
       if (currentQty < validAmount) {
         throw new Error(`재고가 부족합니다. (현재 재고: ${currentQty})`);
       }
@@ -124,6 +129,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: '재고 이동이 완료되었습니다.' });
   } catch (error: any) {
+    if (error.code === 'QC_HOLD_INSUFFICIENT' || error.status === 409) {
+      return NextResponse.json({ error: error.message, code: error.code || 'QC_HOLD_INSUFFICIENT' }, { status: 409 });
+    }
     if (error.message?.includes('재고가 부족합니다') || error.message?.includes('존재하지 않습니다')) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }

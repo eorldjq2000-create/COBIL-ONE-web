@@ -8,6 +8,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { listHeldLots } from './listHeldLots';
 import { checkViewPermission, checkWritePermission } from '@/utils/permissions/serverPermissions';
+import { getItemRefFromLot, adjustQcHoldInTx } from '@/lib/qms/qcHoldSync';
 
 // POST /api/qms/lots/holds - LOT 보류/해제 트랜잭션 처리
 export async function POST(req: NextRequest) {
@@ -57,6 +58,12 @@ export async function POST(req: NextRequest) {
       const lotData = lotSnap.data()!;
       const currentQuantity = Number(lotData.quantity || lotData.current_qty || 0);
       const currentHoldQty = Number(lotData.hold_qty || 0);
+      const itemRef = getItemRefFromLot(companyRef, lotData);
+      let currentItemHold = 0;
+      if (itemRef) {
+        const itemSnap = await tx.get(itemRef);
+        if (itemSnap.exists) currentItemHold = Number(itemSnap.data()?.qc_hold_qty || 0);
+      }
 
       if (action === 'HOLD') {
         const numHoldQty = Number(hold_qty);
@@ -75,26 +82,15 @@ export async function POST(req: NextRequest) {
         });
 
         const holdRef = lotRef.collection('holds').doc();
-        const holdRecord = {
-          hold_number: holdDocNo,
-          lot_id,
-          hold_qty: numHoldQty,
-          reason: reason || '',
-          ncr_id: ncr_id || null,
-          status: 'HELD',
-          created_by: uid,
-          created_by_name: user_name || '담당자',
-          created_at: new Date().toISOString(),
-        };
-
-        tx.set(holdRef, holdRecord);
+        tx.set(holdRef, {
+          hold_number: holdDocNo, lot_id, hold_qty: numHoldQty, reason: reason || '',
+          ncr_id: ncr_id || null, status: 'HELD', created_by: uid,
+          created_by_name: user_name || '담당자', created_at: new Date().toISOString(),
+        });
 
         const newHoldQty = currentHoldQty + numHoldQty;
-        tx.update(lotRef, {
-          hold_qty: newHoldQty,
-          quality_status: 'HELD',
-          updated_at: new Date().toISOString(),
-        });
+        tx.update(lotRef, { hold_qty: newHoldQty, quality_status: 'HELD', updated_at: new Date().toISOString() });
+        if (itemRef) adjustQcHoldInTx(tx, itemRef, numHoldQty, currentItemHold);
 
         return {
           action: 'HOLD',
@@ -123,19 +119,18 @@ export async function POST(req: NextRequest) {
         const releasedQty = Number(holdData.hold_qty || 0);
         const newHoldQty = Math.max(0, currentHoldQty - releasedQty);
         const newQualityStatus = newHoldQty === 0 ? 'RELEASED' : 'HELD';
+        const nowIso = new Date().toISOString();
 
         tx.update(holdRef, {
-          status: 'RELEASED',
-          released_by: uid,
-          released_by_name: user_name || '담당자',
-          released_at: new Date().toISOString(),
+          status: 'RELEASED', released_by: uid, released_by_name: user_name || '담당자',
+          released_at: nowIso,
         });
 
         tx.update(lotRef, {
-          hold_qty: newHoldQty,
-          quality_status: newQualityStatus,
-          updated_at: new Date().toISOString(),
+          hold_qty: newHoldQty, quality_status: newQualityStatus, updated_at: nowIso,
         });
+
+        if (itemRef && releasedQty > 0) adjustQcHoldInTx(tx, itemRef, -releasedQty, currentItemHold);
 
         return {
           action: 'RELEASE',

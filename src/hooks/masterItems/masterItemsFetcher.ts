@@ -17,6 +17,8 @@ export interface Item {
   safety_stock: number
   status: "정상" | "부족" | "품절"
   price?: number
+  qc_hold_qty?: number
+  available?: number
 }
 
 export const calculateItemStatus = (qty: number, safety: number): "정상" | "부족" | "품절" => {
@@ -44,13 +46,17 @@ export async function fetchMasterData(company_code: string): Promise<{ warehouse
       itemsSnap.docs.forEach(d => {
         const data = d.data()
         if (data.is_deleted === true) return
+        const quantity = data.quantity ?? 0
+        const qc_hold_qty = Number(data.qc_hold_qty || 0)
         allItems.push({
           id: d.id,
           listId: wh.id,
           listName: wh.list_name,
           item_name: data.item_name || "",
           sku_code: data.sku_code || "",
-          quantity: data.quantity ?? 0,
+          quantity,
+          qc_hold_qty,
+          available: Math.max(0, quantity - qc_hold_qty),
           unit: data.unit || "개",
           safety_stock: data.safety_stock ?? 10,
           status: data.status || "정상",
