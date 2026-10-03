@@ -1,0 +1,62 @@
+export const dynamic = 'force-dynamic';
+
+import { NextRequest, NextResponse } from 'next/server';
+import { verifyUser } from '@/lib/api-auth';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { checkViewPermission } from '@/utils/permissions/serverPermissions';
+import {
+  queryLedgerSummary,
+  queryLedgerDetail,
+  LedgerQueryError,
+  type LedgerSide,
+} from '@/services/finance/ledgerQuery';
+
+export async function GET(req: NextRequest) {
+  try {
+    const authResult = await verifyUser(req);
+    if (authResult.status !== 200 || !authResult.uid || !authResult.userData?.company_code) {
+      return NextResponse.json(
+        { error: authResult.error || 'Unauthorized' },
+        { status: authResult.status || 401 }
+      );
+    }
+    const { uid, userData } = authResult;
+    const company_code = userData.company_code;
+    const adminDb = getAdminDb();
+
+    const canView = await checkViewPermission(uid, company_code, 'canViewFinance', adminDb, userData);
+    if (!canView) {
+      return NextResponse.json(
+        { error: '재무/회계 조회 권한이 없습니다. (권한: canViewFinance)' },
+        { status: 403 }
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    const sideParam = searchParams.get('side');
+    if (sideParam !== 'AR' && sideParam !== 'AP') {
+      return NextResponse.json(
+        { error: 'side 파라미터는 AR 또는 AP 여야 합니다.', code: 'INVALID_SIDE' },
+        { status: 400 }
+      );
+    }
+    const side: LedgerSide = sideParam;
+
+    const clientId = searchParams.get('client_id');
+    if (clientId) {
+      const cursor = searchParams.get('cursor') || undefined;
+      const limitParam = searchParams.get('limit');
+      const limit = limitParam ? parseInt(limitParam, 10) : undefined;
+      const detail = await queryLedgerDetail(adminDb, company_code, side, clientId, { cursor, limit });
+      return NextResponse.json({ success: true, ...detail });
+    }
+
+    const summary = await queryLedgerSummary(adminDb, company_code, side);
+    return NextResponse.json({ success: true, side, summary });
+  } catch (caught: unknown) {
+    if (caught instanceof LedgerQueryError) {
+      return NextResponse.json({ error: caught.message, code: caught.code }, { status: caught.status });
+    }
+    return NextResponse.json({ error: '서버 오류가 발생했습니다.' }, { status: 500 });
+  }
+}
