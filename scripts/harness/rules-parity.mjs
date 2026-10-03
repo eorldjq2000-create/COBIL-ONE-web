@@ -134,13 +134,22 @@ function main() {
     return;
   }
 
-  if (isWorktreeLane(rootDir)) {
+  const localRulesPath = process.env.RULES_PARITY_LOCAL || path.join(rootDir, 'firestore.rules');
+  const targetRulesPath = process.env.RULES_PARITY_TARGET || path.resolve(rootDir, '../COBIL-admin/firestore.rules');
+
+  if (!process.env.RULES_PARITY_TARGET && isWorktreeLane(rootDir)) {
     console.log('[Rules Parity] SKIP(레인): 워크트리에서는 사본 비교를 하지 않는다 — main 에서 실제 실행');
     process.exit(0);
   }
 
-  const localRulesPath = path.join(rootDir, 'firestore.rules');
-  const targetRulesPath = path.resolve(rootDir, '../COBIL-admin/firestore.rules');
+  if (!fs.existsSync(targetRulesPath)) {
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      console.log('[SKIP] CI 에는 형제 저장소 COBIL-admin 이 없다 — 로컬·pre-push 에서 검사');
+      process.exit(0);
+    }
+    console.error(`[Rules Parity] FAIL: 상대 저장소 규칙 파일이 존재하지 않습니다: ${targetRulesPath}`);
+    process.exit(1);
+  }
 
   const result = verifyRulesParity(localRulesPath, targetRulesPath);
 

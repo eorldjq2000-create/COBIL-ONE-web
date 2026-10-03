@@ -164,14 +164,25 @@ function main() {
     runSelfTest();
     return;
   }
-  if (isWorktreeLane(rootDir)) {
+  const currentDir = path.basename(rootDir);
+  const targetDir = currentDir === 'MY-DB' ? 'COBIL-admin' : 'MY-DB';
+  const localPath = process.env.INDEXES_PARITY_LOCAL || path.join(rootDir, 'firestore.indexes.json');
+  const targetPath = process.env.INDEXES_PARITY_TARGET || path.resolve(rootDir, `../${targetDir}/firestore.indexes.json`);
+
+  if (!process.env.INDEXES_PARITY_TARGET && isWorktreeLane(rootDir)) {
     console.log('[Indexes Parity] SKIP(레인): 워크트리에서는 사본 비교를 하지 않는다 — main 에서 실제 실행');
     process.exit(0);
   }
-  const currentDir = path.basename(rootDir);
-  const targetDir = currentDir === 'MY-DB' ? 'COBIL-admin' : 'MY-DB';
-  const localPath = path.join(rootDir, 'firestore.indexes.json');
-  const targetPath = path.resolve(rootDir, `../${targetDir}/firestore.indexes.json`);
+
+  if (!fs.existsSync(targetPath)) {
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      console.log('[SKIP] CI 에는 형제 저장소 COBIL-admin 이 없다 — 로컬·pre-push 에서 검사');
+      process.exit(0);
+    }
+    console.error(`[Indexes Parity] FAIL: 상대 저장소 인덱스 파일 부재: ${targetPath}`);
+    process.exit(1);
+  }
+
   const result = verifyIndexesParity(localPath, targetPath);
 
   if (result.error) {

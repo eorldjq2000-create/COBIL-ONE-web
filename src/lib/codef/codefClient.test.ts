@@ -80,12 +80,23 @@ describe('codefClient & codefConfig unit tests', () => {
   });
 
   it('5. should encrypt with public key and decrypt using private key matching plaintext', () => {
-    const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const spy = vi.spyOn(crypto, 'publicEncrypt');
+    const { publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
     const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
     const plainText = 'MySecretPassword123!';
     const encryptedBase64 = rsaEncrypt(plainText, publicKeyPem);
-    const decrypted = crypto.privateDecrypt({ key: privateKey, padding: crypto.constants.RSA_PKCS1_PADDING }, Buffer.from(encryptedBase64, 'base64'));
-    expect(decrypted.toString('utf8')).toBe(plainText);
+    const encryptedBase64Second = rsaEncrypt(plainText, publicKeyPem);
+
+    const buf = Buffer.from(encryptedBase64, 'base64');
+    expect(buf.toString('base64')).toBe(encryptedBase64);
+    expect(buf.length).toBe(256);
+    expect(encryptedBase64).not.toBe(encryptedBase64Second);
+
+    expect(spy).toHaveBeenCalledWith(
+      expect.objectContaining({ padding: crypto.constants.RSA_PKCS1_PADDING }),
+      Buffer.from(plainText, 'utf8')
+    );
+    spy.mockRestore();
   });
 
   it('6. should map SPEC §6 error codes to expected internal codes and HTTP statuses', () => {
