@@ -1,0 +1,43 @@
+# REVIEW_RAW — 코덱스(gpt-5.6-sol) 적대 검수 원문 (2026-10-03)
+
+판정: **현 상태로 구현 착수 불가**입니다. 가격 15,000원은 실제 카탈로그와 일치하지만, 모듈 경계·문서 가시성·상신 멱등성에서 치명적인 구멍이 있습니다.
+
+1. **치명 — [PRD.md:5](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/PRD.md:5>)·[SPEC.md:92](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:92>) — 문제 —** `approval.own/general`을 전제로 하지만 실제 API 게이트는 `/api/approval` 전체를 approval·hr·finance·sales 중 하나만 구독해도 열어 줍니다([apiModuleGate.ts:75](<A:/안티그래비티/코빌원/MY-DB/src/lib/subscription/apiModuleGate.ts:75>)). 병렬 상신만 approval 구독을 검사하므로 finance 단독사가 일반 순차 기안·조회·처리를 사용할 수 있습니다. **고칠 문장 —** “모든 결재 API는 서버에서 문서 도메인을 판별한다. `approval.general`은 일반 기안만, `approval.own`은 구독 모듈 소유 문서만 허용하며 CREATE·LIST·DETAIL·PROCESS·WITHDRAW 각각에 동일한 권한표를 적용한다.”
+
+2. **치명 — [SPEC.md:80·90](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:80>) — 문제 —** 상세 API가 재사용한다는 `canSeeApproval`은 생성 코드의 `branch`가 아니라 `branch_id`를 읽고, 지점 값이 없으면 누구에게나 허용합니다([approvalCreation.ts:149](<A:/안티그래비티/코빌원/MY-DB/src/services/approval/approvalCreation.ts:149>), [approvalDocVisibility.ts:50](<A:/안티그래비티/코빌원/MY-DB/src/services/approval/approvalDocVisibility.ts:50>)). 결과적으로 같은 회사 직원에게 비참여 결재 문서가 노출될 수 있습니다. **고칠 문장 —** “일반 사용자의 열람은 기안자·결재선 참여자·명시적 감사 권한으로 제한하고, 지점 필드는 `branch`로 통일한다. `branch` 누락은 전체 공개가 아니라 접근 거부로 처리한다.”
+
+3. **치명 — [SPEC.md:90·116](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:90>) — 문제 —** 목록은 `Approvals`와 `LeaveRequests`를 무조건 함께 읽고, 상세도 두 컬렉션을 허용합니다. approval 단독사의 master는 HR 구독 없이 전 직원 휴가 문서를 볼 수 있습니다([docs/route.ts:95](<A:/안티그래비티/코빌원/MY-DB/src/app/api/approval/docs/route.ts:95>), [approvalDocVisibility.ts:62](<A:/안티그래비티/코빌원/MY-DB/src/services/approval/approvalDocVisibility.ts:62>)). **고칠 문장 —** “목록·상세 컬렉션은 구독 도메인별로 제한한다. approval 단독사는 일반 `Approvals`만, hr 단독사는 `LeaveRequests`만, finance 단독사는 지출결의 문서만 조회할 수 있다.”
+
+4. **치명 — [PRD.md:43·45](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/PRD.md:43>)·[SPEC.md:137](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:137>) — 문제 —** 처리 동시성만 다루고 상신 멱등성은 누락했습니다. 현재 구현은 `idempotency_key` 조회 후 별도 `add`여서 동시 요청 두 건이 모두 생성될 수 있습니다([approvalCreation.ts:39](<A:/안티그래비티/코빌원/MY-DB/src/services/approval/approvalCreation.ts:39>), [approvalCreation.ts:194](<A:/안티그래비티/코빌원/MY-DB/src/services/approval/approvalCreation.ts:194>)). **고칠 문장 —** “상신은 `company_code+requester_uid+idempotency_key`로 결정적 멱등 문서를 트랜잭션에서 선점하고, 동일 키 동시 요청은 하나의 결재 ID만 반환한다.”
+
+5. **치명 — [SPEC.md:116](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:116>)·[WIREFRAME.md:56](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/WIREFRAME.md:56>) — 문제 —** 회사 전체 PENDING 문서를 1,000건 읽은 뒤 서버 메모리에서 사용자별 필터링합니다([docs/route.ts:98](<A:/안티그래비티/코빌원/MY-DB/src/app/api/approval/docs/route.ts:98>)). 1,000건을 넘으면 내 결재가 목록에서 사라지며, 안내만으로는 실제 업무가 정확히 돌지 않습니다. **고칠 문장 —** “문서에 `participant_uids`와 `current_approver_uids`를 저장하고 사용자별 서버 쿼리와 cursor pagination으로 조회한다. truncation 때문에 사용자 문서가 누락되는 동작은 허용하지 않는다.”
+
+6. **치명 — [SPEC.md:34·92](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:34>) — 문제 —** 같은 회사인지와 이름 재조회만 규정합니다. 실제 처리 권한은 `is_approved=true`를 요구하므로, 비승인·정지·탈퇴 사용자를 조작된 요청으로 넣으면 영구 정체 문서가 만들어집니다. **고칠 문장 —** “상신 시 모든 합의자는 존재·동일 회사·승인 상태·비정지·비탈퇴를 서버가 검증하며 하나라도 실패하면 문서를 생성하지 않는다.”
+
+7. **치명 — [PRD.md:55·56](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/PRD.md:55>) — 문제 —** `stamp_url` 크기를 ‘나중에 실측’으로 남겼습니다. data URL 다섯 장과 본문·댓글이 Firestore 1MiB를 넘으면 마지막 결재에서 문서가 영구적으로 완료되지 않습니다. **고칠 문장 —** “구현 전 서명 MIME·픽셀·인코딩 바이트 상한과 문서 전체 예상 크기 상한을 확정하고, 초과 이미지는 Storage URL로 저장하며 승인 전에 서버가 크기를 거부한다.”
+
+8. **치명 — [PRD.md:28](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/PRD.md:28>)·[SPEC.md:69](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:69>) — 문제 —** 골든 해시 3건만으로 “기존 완료 문서 전부 불변”을 보장할 수 없습니다. 기존 데이터에 빈 `approvers` 같은 동명 필드가 있으면 새 계산식이 과거 해시를 바꿉니다. 해시 버전 필드도 없습니다. **고칠 문장 —** “기존 해시는 `hash_version` 부재 시 v1 계산식을 영구 사용하고, 병렬 신규 문서는 `hash_version:2`로 계산한다. 배포 전 운영 완료 문서 전수 재계산으로 불일치 0건을 확인한다.”
+
+9. **치명 — [FLOW.md:78](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/FLOW.md:78>) — 문제 —** “해지 뒤 진행 문서는 계속 처리”라고 했지만 현재 `/api/approval` 게이트는 활성 모듈이 하나도 없으면 라우트 진입 자체를 막습니다. 문서의 상신 당시 구독 상태도 저장하지 않습니다. **고칠 문장 —** “해지 전에 생성된 진행 중 문서는 `entitlement_snapshot`을 근거로 PROCESS·REJECT·WITHDRAW만 허용하고, 신규 CREATE와 결재선 변경은 즉시 차단한다.”
+
+10. **치명 — [SPEC.md:92](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:92>) — 문제 —** 지출결의 금액 검증은 실제 코드에서 `doc_type === '지출결의서'`에만 적용되지만, 전표 생성은 `EXPENSE`나 제목에 ‘지출결의’가 들어간 경우에도 실행됩니다([approvalCreation.ts:21](<A:/안티그래비티/코빌원/MY-DB/src/services/approval/approvalCreation.ts:21>), [approvalProcessing.ts:418](<A:/안티그래비티/코빌원/MY-DB/src/services/approval/approvalProcessing.ts:418>)). 별칭 경로로 0원·음수·비정수 문서가 들어갈 수 있습니다. **고칠 문장 —** “서버가 문서 유형을 단일 enum으로 정규화하고, 전표 생성 대상 모든 유형에 동일한 양의 정수 금액 검증을 적용한다. 제목 문자열로 회계 문서를 판정하지 않는다.”
+
+11. **중요 — [PRD.md:71·73](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/PRD.md:71>)·[SPEC.md:111](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:111>) — 문제 —** 알림 실패를 로그만 남기면 결재는 진행됐지만 다음 결재자는 영원히 모를 수 있습니다. 알림 문서도 임의 ID라 재처리 시 중복을 제어할 수 없습니다. **고칠 문장 —** “결재 트랜잭션에 결정적 `event_id`의 알림 outbox를 함께 기록하고 재시도 워커가 발송한다. 동일 event는 수신자별 한 번만 생성하며 영구 실패를 운영 화면에 노출한다.”
+
+12. **중요 — [SPEC.md:107·112](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:107>) — 문제 —** 알림 서비스는 명시된 UID가 해당 회사 소속인지 확인하지 않습니다([notification-trigger.service.ts:20](<A:/안티그래비티/코빌원/MY-DB/src/services/notification-trigger.service.ts:20>)). 기존 오염 문서나 구현 실수로 타사 사용자에게 문서 제목과 링크가 유출될 수 있습니다. **고칠 문장 —** “알림 발송 전 모든 수신자의 현재 `company_code`를 검증하고 불일치 UID는 발송하지 않으며 보안 이벤트로 기록한다.”
+
+13. **중요 — [SPEC.md:53](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:53>) — 문제 —** 미충족 승인 때 `comments: arrayUnion('합의 n/m')` 문자열을 넣도록 했지만 기존 UI는 `{author,text,action,time}` 객체를 전제로 렌더링합니다([ApprovalCommentHistory.tsx:21](<A:/안티그래비티/코빌원/MY-DB/src/components/approval/components/ApprovalCommentHistory.tsx:21>)). 화면에 `undefined`가 표시됩니다. **고칠 문장 —** “모든 처리 이력은 `{author,text,action,time,stepIndex,progress}` 객체로 저장하며 문자열 댓글은 쓰지 않는다.”
+
+14. **중요 — [SPEC.md:57·116](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:57>)·[WIREFRAME.md:108](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/WIREFRAME.md:108>) — 문제 —** ANY 완료 후 미처리자는 PENDING으로 남기는데, “처리 완료” 탭은 본인이 PENDING이 아닌 경우만 포함합니다. 이 사용자의 문서는 대기·처리 완료 어느 탭에도 나타나지 않습니다. **고칠 문장 —** “처리 완료 분류는 ‘본인 처리 완료 또는 본인이 속한 ANY 단계가 이미 충족됨’으로 정의하고, 후자는 ‘합의 충족·미처리’로 구분 표시한다.”
+
+15. **중요 — [SPEC.md:48](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:48>) — 문제 —** “member(또는 대표) 상태 REJECTED”라고 했지만 직권 대표는 `approvers[]`의 member가 아닙니다. 어느 레코드에 반려자·서명·시각을 남기고 해시에 무엇을 넣는지 불명확합니다. **고칠 문장 —** “비구성원 대표의 직권 반려는 합의자 배열을 변조하지 않고 단계에 `decision_actor_uid/name`, `decision_kind:'OVERRIDE_REJECT'`, `actedAt`, `comment`를 기록해 해시에 포함한다.”
+
+16. **중요 — [PRD.md:76·80](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/PRD.md:76>) — 문제 —** 반려·직권·푸시 정책을 ‘사장님 결정 필요’로 남겨 두었는데 SPEC·FLOW·WIREFRAME는 추천안을 이미 확정 규칙처럼 사용합니다. 구현자가 서로 다른 해석을 할 수 있습니다. **고칠 문장 —** “결정 1~4는 구현 전 `확정/보류` 상태를 표시한다. 보류 항목을 참조하는 SPEC·FLOW·화면은 확정 전 구현 금지로 표시한다.”
+
+17. **중요 — [SPEC.md:137·138](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:137>) — 문제 —** ‘동시 테스트’가 실제로는 호출을 직렬화하는 mock입니다. Firestore 충돌 재시도·재시도 소진·후행 부작용 1회성을 검증하지 못합니다. **고칠 문장 —** “ALL·ANY·반려·회수 경합은 Firestore Emulator에서 실제 병렬 트랜잭션으로 필수 검증하고, 포인터·전표·카드 상태·알림 outbox가 각각 정확히 한 번 생성됨을 단언한다.”
+
+18. **중요 — [SPEC.md:96·139](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:96>)·[FLOW.md:72](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/FLOW.md:72>) — 문제 —** 동일 ANY 단계의 두 번째 합법적 승인 요청이 경합 순서에 따라 403·400·409로 달라집니다. 재시도 클라이언트가 권한 오류와 이미 완료를 구분할 수 없습니다. **고칠 문장 —** “요청 UID가 완료된 직전 단계의 구성원이면 항상 409 `STEP_ALREADY_COMPLETED`를 반환하고, 실제 비구성원만 403 `NOT_YOUR_TURN`으로 반환한다.”
+
+19. **경미 — [FLOW.md:25](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/FLOW.md:25>)·[WIREFRAME.md:90](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/WIREFRAME.md:90>) — 문제 —** FLOW는 반려 사유를 “필수, 정책을 따름”이라고 써서 항상 필수인지 정책 조건부인지 모순됩니다. **고칠 문장 —** “`requireCommentOnReject=true`일 때만 사유를 필수로 하고, false이면 빈 사유를 허용하되 서버 기본 문구를 기록한다.”
+
+20. **경미 — [SPEC.md:89·90](<A:/안티그래비티/코빌원/MY-DB/docs/design/approval-parallel-mobile/SPEC.md:89>) — 문제 —** 새 복합 인덱스 필요 여부가 명시되지 않았습니다. 현재 설계 그대로면 단일 필드 자동 인덱스로 충분하지만, 1,000건 누락을 고치는 사용자별 쿼리는 복합 인덱스가 필요할 가능성이 큽니다. **고칠 문장 —** “현 slim/detail 구현만으로는 신규 복합 인덱스가 없다. 단, `current_approver_uids array-contains + status + created_at` 페이지 쿼리를 도입하며 필요한 복합 인덱스를 `firestore.indexes.json`에 추가하고 에뮬레이터에서 검증한다.”
