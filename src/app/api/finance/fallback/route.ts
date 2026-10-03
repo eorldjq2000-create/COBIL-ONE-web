@@ -1,20 +1,20 @@
-import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
-import crypto from 'crypto';
+import { apiError } from '@/lib/apiErrorResponse';
 import { validateSpreadsheetFile } from './types';
-import {
-  uploadToR2Storage,
-  recordRejectedAuditLog,
-  recordSuccessAuditLog,
-} from './services/storageAndAudit';
 import {
   processBankFallback,
   processCardFallback,
   processVatFallback,
 } from './services/channelProcessors';
+import {
+  uploadToR2Storage,
+  recordRejectedAuditLog,
+  recordSuccessAuditLog,
+} from './services/storageAndAudit';
 
 export async function POST(req: NextRequest) {
   try {
@@ -41,8 +41,17 @@ export async function POST(req: NextRequest) {
     const file = formData.get('file') as File;
     const provider = formData.get('provider') as string;
     const channelType = formData.get('channelType') as string;
+    const rawAccountId = (formData.get('account_id') as string) || (formData.get('accountId') as string) || '';
+    const account_id = rawAccountId.trim();
     if (!file || !provider || !channelType) {
       return NextResponse.json({ error: '필수 파라미터 누락' }, { status: 400 });
+    }
+
+    if (channelType === 'MANUAL_BANK' && account_id) {
+      const accDoc = await db.collection('Companies').doc(userCompanyCode).collection('BankAccounts').doc(account_id).get();
+      if (!accDoc.exists) {
+        return NextResponse.json({ error: '존재하지 않는 계좌입니다.' }, { status: 404 });
+      }
     }
 
     // 1. 파일 원본 검증 (Magic bytes 포함) 및 해시 산출
@@ -69,7 +78,13 @@ export async function POST(req: NextRequest) {
     try {
       await db.runTransaction(async (transaction: FirebaseFirestore.Transaction) => {
         const hashDocSnap = await transaction.get(hashDocRef as unknown as FirebaseFirestore.DocumentReference);
-        if (hashDocSnap.exists) throw new Error('DUPLICATE_FILE');
+        if (hashDocSnap.exists) {
+          const prevData = typeof hashDocSnap.data === 'function' ? hashDocSnap.data() : undefined;
+          const prevStatus = prevData?.status;
+          if (prevStatus !== 'FAILED') {
+            throw new Error('DUPLICATE_FILE');
+          }
+        }
         transaction.set(hashDocRef, {
           channelType, provider, fileName: file.name, fileSize: file.size,
           fileObjectKey: objectKey, uploadedBy: uid, status: 'PENDING', created_at: timestamp,
@@ -98,9 +113,13 @@ export async function POST(req: NextRequest) {
 
     // 4. 채널별 파싱 및 실데이터 반영
     let vatResult: any = null;
+    let bankResult: any = null;
     try {
       if (channelType === 'MANUAL_BANK') {
-        await processBankFallback({ userCompanyCode, buffer, provider, objectKey, hash, timestamp, fileName: file.name });
+        bankResult = await processBankFallback({
+          userCompanyCode, buffer, provider, objectKey, hash, timestamp, fileName: file.name,
+          account_id, updateBalance: false,
+        });
       } else if (channelType === 'MANUAL_CARD') {
         await processCardFallback({ userCompanyCode, buffer, objectKey, hash, timestamp, fileName: file.name, uid });
       } else if (channelType === 'MANUAL_VAT') {
@@ -133,6 +152,15 @@ export async function POST(req: NextRequest) {
     };
     if (channelType === 'MANUAL_VAT' && vatResult && typeof vatResult.journal_skipped === 'number') {
       responsePayload.journal_skipped = vatResult.journal_skipped;
+    }
+    if (channelType === 'MANUAL_BANK' && bankResult) {
+      responsePayload.newCount = bankResult.newCount ?? 0;
+      responsePayload.skippedCount = bankResult.skippedCount ?? 0;
+      responsePayload.invalidDateCount = bankResult.invalidDateCount ?? 0;
+      responsePayload.duplicateOccurrenceCount = bankResult.duplicateOccurrenceCount ?? 0;
+      responsePayload.failedRows = bankResult.failedRows ?? [];
+      responsePayload.newTransactions = bankResult.newCount ?? 0;
+      responsePayload.skippedTransactions = bankResult.skippedCount ?? 0;
     }
 
     return NextResponse.json(responsePayload);
