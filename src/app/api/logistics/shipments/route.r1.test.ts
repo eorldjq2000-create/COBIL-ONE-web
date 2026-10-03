@@ -34,9 +34,8 @@ vi.mock('@/lib/finance/monthLock', () => ({
     }
   },
 }));
-vi.mock('firebase-admin/firestore', () => ({
-  FieldValue: { serverTimestamp: vi.fn(() => 'MOCK_TIMESTAMP') },
-}));
+vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: vi.fn(() => 'MOCK_TIMESTAMP') } }));
+vi.mock('@/lib/counters/docCounters', () => ({ generateDocNumber: vi.fn(async () => 'SH-202610-00001') }));
 
 import { POST } from './route';
 import { AccountingMonthLockedError } from '@/lib/finance/monthLock';

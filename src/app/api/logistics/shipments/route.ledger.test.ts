@@ -19,6 +19,7 @@ vi.mock('@/lib/finance/postingMode', async (importOriginal) => ({
   getPostingMode: mocks.getPostingMode,
 }));
 vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: vi.fn(() => 'MOCK_TIMESTAMP') } }));
+vi.mock('@/lib/counters/docCounters', () => ({ generateDocNumber: vi.fn(async () => 'SH-202610-00001') }));
 
 import { POST } from './route';
 

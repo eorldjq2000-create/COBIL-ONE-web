@@ -12,6 +12,7 @@ import { toKstDateString } from '@/lib/kst';
 import { assertMonthOpen } from '@/lib/finance/monthLock';
 import { checkShipmentIdempotency, computeShipmentRequestHash, parseShipmentIdempotencyKey } from '@/lib/logistics/shipmentIdempotency';
 import { assertAvailable } from '@/lib/inventory/availableQty';
+import { generateDocNumber } from '@/lib/counters/docCounters';
 
 const err = (msg: string, status: number, code?: string) => Object.assign(new Error(msg), { status, code });
 
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest) {
     const shipCol = db.collection('Companies').doc(userCompanyCode).collection('Shipments');
     const shipmentRef = key ? shipCol.doc(`SHP_${key}`) : shipCol.doc();
     const salesOrderRef = db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').doc(salesOrderId);
-    const shipmentNo = `SH-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const shipmentNo = await generateDocNumber({ company_code: userCompanyCode, prefix: 'SH' });
     const txResult = await db.runTransaction(async (transaction: any) => {
       const idem = await checkShipmentIdempotency(transaction, shipmentRef, key, requestHash);
       if (idem) return idem;
