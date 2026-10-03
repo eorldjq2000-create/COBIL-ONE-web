@@ -42,8 +42,12 @@ describe('GET /api/public/site-config', () => {
     expect(headers.get('Cache-Control')).toContain('s-maxage=60');
 
     const body = await res.json();
-    expect(body).toEqual({ corePrice: 10800 });
-    expect(Object.keys(body)).toHaveLength(1);
+    expect(body).toEqual({
+      corePrice: 10800,
+      modules: expect.any(Array),
+      fromPrice: expect.any(Number),
+    });
+    expect(Object.keys(body)).toHaveLength(3);
     expect(Object.keys(body)[0]).toBe('corePrice');
   });
 
@@ -57,7 +61,8 @@ describe('GET /api/public/site-config', () => {
     expect(res.status).toBe(200);
 
     const body = await res.json();
-    expect(body).toEqual({ corePrice: 10000 });
+    expect(body).toMatchObject({ corePrice: 10000, fromPrice: 10000 });
+    expect(Array.isArray(body.modules)).toBe(true);
   });
 
   it('3. get() throw 시 -> 200, {corePrice:10000}, Cache-Control no-store', async () => {
@@ -71,6 +76,7 @@ describe('GET /api/public/site-config', () => {
     expect(headers.get('Cache-Control')).toBe('no-store');
 
     const body = await res.json();
-    expect(body).toEqual({ corePrice: 10000 });
+    expect(body).toMatchObject({ corePrice: 10000, fromPrice: 10000 });
+    expect(Array.isArray(body.modules)).toBe(true);
   });
 });
