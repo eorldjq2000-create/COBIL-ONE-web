@@ -5,6 +5,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { qmsDenied, isConcessionApprover } from '@/lib/qms/qmsPermission';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
+import { apiError } from '@/lib/apiErrorResponse';
 import { requestConcession } from './requestConcession';
 import { getItemRefFromLot, adjustQcHoldInTx } from '@/lib/qms/qcHoldSync';
 
@@ -181,6 +182,9 @@ export async function POST(
   } catch (error: unknown) {
     const err = error as { status?: number; code?: string; message?: string };
     const status = err.status && Number.isInteger(err.status) && err.status >= 400 && err.status <= 599 ? err.status : 500;
-    return NextResponse.json({ error: err.message || 'Server error', code: err.code }, { status });
+    if (status < 500) {
+      return NextResponse.json({ error: err.message || 'Server error', code: err.code }, { status });
+    }
+    return apiError(error, 'Server error');
   }
 }

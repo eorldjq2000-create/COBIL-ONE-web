@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export async function POST(request: NextRequest) {
   const authResult = await verifyUser(request);
@@ -115,7 +116,6 @@ export async function POST(request: NextRequest) {
       message: '공정 실적 및 불량/수율이 성공적으로 집계되었습니다.'
     });
   } catch (error: any) {
-    console.error('[API /api/production/routing POST Error]', error);
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    return apiError(error, 'Server Error');
   }
 }

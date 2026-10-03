@@ -129,9 +129,7 @@ export async function POST(req: NextRequest) {
     const { status = 201, ...rest } = txResult;
     return NextResponse.json({ success: true, ...rest }, { status });
   } catch (error: unknown) {
-    const err = error as { status?: number; code?: string; message?: string };
-    const status = err.status && Number.isInteger(err.status) && err.status >= 400 && err.status <= 599 ? err.status : 500;
-    return NextResponse.json({ error: err.message || 'Server error', code: err.code }, { status });
+    return apiError(error, 'Server error');
   }
 }
 

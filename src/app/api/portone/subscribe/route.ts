@@ -142,13 +142,9 @@ export async function POST(request: NextRequest) {
 
   } catch (error: any) {
     console.error('Subscription Exception:', error);
-    try {
-      if (error?.message === 'Already processed') {
-         return NextResponse.json({ message: '이미 처리된 결제입니다.' });
-      }
-      return NextResponse.json({ error: `서버 내부 오류: ${error?.message || '알 수 없는 에러'}` }, { status: 500 });
-    } catch (fallbackError: any) {
-    return apiError(fallbackError);
-  }
+    if (error?.message === 'Already processed') {
+      return NextResponse.json({ message: '이미 처리된 결제입니다.' });
+    }
+    return apiError(error, '서버 내부 오류가 발생했습니다.');
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse, NextRequest } from 'next/server';
+import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -101,6 +102,6 @@ export async function POST(req: NextRequest) {
     if (error.message === 'PROCESSING_COLLISION') {
       return NextResponse.json({ error: '이미 병합 처리 중입니다.' }, { status: 409 });
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiError(error, '동기화 처리 중 오류가 발생했습니다.');
   }
 }

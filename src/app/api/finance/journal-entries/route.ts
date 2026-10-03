@@ -230,8 +230,8 @@ export async function POST(req: NextRequest) {
       }
     }
     if (error.message === 'Already processed (idempotency hit)') {
-      return NextResponse.json({ success: true, bypassed: true, message: error.message }, { status: 200 });
+      return NextResponse.json({ success: true, bypassed: true, message: 'Already processed (idempotency hit)' }, { status: 200 });
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiError(error, '분개 전표 저장 중 오류가 발생했습니다.');
   }
 }

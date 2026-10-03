@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, results: snippets })
   } catch (e: any) {
-    console.error("Search API Error:", e)
-    return NextResponse.json({ success: false, error: e.message || "Failed to search" })
+    console.error("Search API Error:", e);
+    return NextResponse.json({ success: false, error: "Failed to search" }, { status: 500 });
   }
 }

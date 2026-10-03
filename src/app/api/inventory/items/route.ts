@@ -79,10 +79,17 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, message: "Item created successfully", id: docRef.id }, { status: 200 });
   } catch (error: any) {
-    const status = error.status || (error.message === "Unauthorized" ? 401 : 500);
+    console.error('[Inventory Items POST Error]:', error);
+    const status = error?.status;
+    if (typeof status === 'number' && status < 500) {
+      return NextResponse.json(
+        { success: false, error: error.message, code: error?.code, field: error?.field },
+        { status }
+      );
+    }
     return NextResponse.json(
-      { success: false, error: error.message, code: error.code, field: error.field },
-      { status }
+      { success: false, error: '서버 오류가 발생했습니다.', code: error?.code, field: error?.field },
+      { status: 500 }
     );
   }
 }
@@ -136,10 +143,17 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ success: true, message: "Item updated successfully" }, { status: 200 });
   } catch (error: any) {
-    const status = error.status || (error.message === "Unauthorized" ? 401 : 500);
+    console.error('[Inventory Items PUT Error]:', error);
+    const status = error?.status;
+    if (typeof status === 'number' && status < 500) {
+      return NextResponse.json(
+        { success: false, error: error.message, field: error?.field },
+        { status }
+      );
+    }
     return NextResponse.json(
-      { success: false, error: error.message, field: error.field },
-      { status }
+      { success: false, error: '서버 오류가 발생했습니다.', field: error?.field },
+      { status: 500 }
     );
   }
 }
@@ -179,6 +193,7 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ success: true, message: "Item deleted successfully" }, { status: 200 });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: error.message === "Unauthorized" ? 401 : 500 });
+    console.error('[Inventory Items DELETE Error]:', error);
+    return NextResponse.json({ success: false, error: "서버 오류가 발생했습니다." }, { status: 500 });
   }
 }

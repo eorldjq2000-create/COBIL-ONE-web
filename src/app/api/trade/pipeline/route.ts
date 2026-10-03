@@ -1,4 +1,5 @@
 import { verifyUser } from '@/lib/api-auth';
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { checkWritePermission } from '@/utils/permissions';
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
     if (error.message?.includes('Idempotency collision')) {
        return NextResponse.json({ error: 'Duplicate action blocked' }, { status: 409 });
     }
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(error, 'Internal Server Error');
   }
 }
 

@@ -8,6 +8,7 @@ import { judgeBySpec } from '@/lib/qms/judgeBySpec';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import type { QmsSpec } from '@/lib/qms/qmsSpecTypes';
 import { getItemRefFromLot, adjustQcHoldInTx } from '@/lib/qms/qcHoldSync';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export async function POST(
   req: NextRequest,
@@ -180,6 +181,9 @@ export async function POST(
   } catch (error: unknown) {
     const err = error as { status?: number; code?: string; message?: string; active_spec_id?: string; details?: unknown };
     const status = err.status && Number.isInteger(err.status) && err.status >= 400 && err.status <= 599 ? err.status : 500;
-    return NextResponse.json({ error: err.message || 'Server error', code: err.code, active_spec_id: err.active_spec_id, details: err.details }, { status });
+    if (status < 500) {
+      return NextResponse.json({ error: err.message || 'Server error', code: err.code, active_spec_id: err.active_spec_id, details: err.details }, { status });
+    }
+    return apiError(error, 'Server error');
   }
 }

@@ -1,17 +1,15 @@
 export const dynamic = 'force-dynamic';
-
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
+import { apiError } from '@/lib/apiErrorResponse';
 
 // GET /api/qms/ncrs - NCR 목록 조회
 export async function GET(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if ('error' in authResult) {
-      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
-    }
+    if ('error' in authResult) return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     const { company_code } = authResult.userData;
     if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
     { const d = await qmsDenied(authResult.uid, authResult.userData, 'view'); if (d) return d; }
@@ -21,8 +19,7 @@ export async function GET(req: NextRequest) {
     const items = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
     return NextResponse.json({ success: true, items });
   } catch (error: any) {
-    console.error('[QMS NCRs GET Error]', error);
-    return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });
+    return apiError(error, 'Server error');
   }
 }
 
@@ -30,9 +27,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if ('error' in authResult) {
-      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
-    }
+    if ('error' in authResult) return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     const { company_code, uid, user_name } = authResult.userData;
     if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
     { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
@@ -60,8 +55,7 @@ export async function POST(req: NextRequest) {
     await docRef.set(ncrRecord);
     return NextResponse.json({ success: true, ncrId: docRef.id, record: ncrRecord }, { status: 201 });
   } catch (error: any) {
-    console.error('[QMS NCRs POST Error]', error);
-    return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });
+    return apiError(error, 'Server error');
   }
 }
 
@@ -69,9 +63,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if ('error' in authResult) {
-      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
-    }
+    if ('error' in authResult) return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     const { company_code, uid, user_name } = authResult.userData;
     if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
     { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
@@ -194,6 +186,9 @@ export async function PATCH(req: NextRequest) {
   } catch (error: any) {
     console.error('[QMS NCRs PATCH Error]', error);
     const status = error?.statusCode || error?.status || 500;
-    return NextResponse.json({ error: error.message || 'Server error' }, { status });
+    if (status < 500) {
+      return NextResponse.json({ error: error.message || 'Server error' }, { status });
+    }
+    return apiError(error, 'Server error');
   }
 }

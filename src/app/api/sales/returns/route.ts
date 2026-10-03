@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, ...result }, { status });
   } catch (error: any) {
     const status = error?.status ?? error?.statusCode;
-    if (typeof status === 'number' && Number.isInteger(status) && status >= 400 && status <= 599) {
+    if (typeof status === 'number' && Number.isInteger(status) && status >= 400 && status < 500) {
       return NextResponse.json({ error: error.message || '요청 처리 실패', code: error.code || 'ERROR' }, { status });
     }
     return apiError(error);

@@ -7,6 +7,7 @@ import { qmsDenied } from '@/lib/qms/qmsPermission';
 import { validateSpecMeta, validateSpecItems } from '@/lib/qms/qmsSpecValidator';
 import { buildSpecRecord } from '@/lib/qms/qmsSpecRecord';
 import type { QmsSpec } from '@/lib/qms/qmsSpecTypes';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export async function GET(req: NextRequest) {
   try {
@@ -56,8 +57,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, items });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Server error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return apiError(error, 'Server error');
   }
 }
 
@@ -142,7 +142,10 @@ export async function POST(req: NextRequest) {
   } catch (error: unknown) {
     const err = error as { status?: number; code?: string; message?: string; active_spec_id?: string };
     const status = err.status && Number.isInteger(err.status) && err.status >= 400 && err.status <= 599 ? err.status : 500;
-    return NextResponse.json({ error: err.message || 'Server error', code: err.code, active_spec_id: err.active_spec_id }, { status });
+    if (status < 500) {
+      return NextResponse.json({ error: err.message || 'Server error', code: err.code, active_spec_id: err.active_spec_id }, { status });
+    }
+    return apiError(error, 'Server error');
   }
 }
 
@@ -180,7 +183,6 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ error: '기준서의 활성화는 새 버전을 등록해야 합니다.' }, { status: 400 });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Server error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return apiError(error, 'Server error');
   }
 }

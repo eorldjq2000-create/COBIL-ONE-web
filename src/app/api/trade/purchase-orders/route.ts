@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Duplicate request blocked' }, { status: 409 });
     }
     const rawStatus = error?.status ?? error?.statusCode;
-    const isValidStatus = typeof rawStatus === 'number' && Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599;
+    const isValidStatus = typeof rawStatus === 'number' && Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus < 500;
     if (isValidStatus) {
       return NextResponse.json({ error: error.message || '요청 처리 실패' }, { status: rawStatus });
     }

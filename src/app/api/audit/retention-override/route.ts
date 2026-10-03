@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { canUserOverrideRetentionLock } from '@/lib/retentionAccess';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export async function POST(req: NextRequest) {
   try {
@@ -63,7 +64,6 @@ export async function POST(req: NextRequest) {
       wormHash: wormResult.wormHash,
     });
   } catch (error: any) {
-    console.error('Audit retention override error:', error);
-    return NextResponse.json({ error: error.message || '서버 오류' }, { status: 500 });
+    return apiError(error, '서버 오류');
   }
 }

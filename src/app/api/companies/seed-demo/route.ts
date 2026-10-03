@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { apiError } from '@/lib/apiErrorResponse';
 import {
   DEMO_CRM_LEADS,
   DEMO_CRM_CUSTOMERS,
@@ -142,7 +143,6 @@ export async function POST(req: NextRequest) {
       },
     }, { status: 201 });
   } catch (error: any) {
-    console.error('[Seed Demo Data Error]', error);
-    return NextResponse.json({ error: error.message || '서버 오류' }, { status: 500 });
+    return apiError(error, '서버 오류');
   }
 }

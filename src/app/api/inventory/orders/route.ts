@@ -43,6 +43,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, message: "Order request created successfully", id: docRef.id }, { status: 200 });
   } catch (error: any) {
     console.error("Order Request Error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: error.message === "Unauthorized" ? 401 : 500 });
+    return NextResponse.json({ success: false, error: "주문 요청 처리 중 오류가 발생했습니다." }, { status: 500 });
   }
 }

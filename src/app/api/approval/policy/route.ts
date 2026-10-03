@@ -4,6 +4,7 @@ import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { DEFAULT_APPROVAL_POLICY, type ApprovalPolicyConfig } from "@/types/approvalPolicy";
 import { RankWeight, type RankType } from "@/constants/rankWeight";
+import { apiError } from "@/lib/apiErrorResponse";
 
 export async function GET(request: NextRequest) {
   try {
@@ -96,7 +97,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, policy: validatedPolicy });
   } catch (error: any) {
-    console.error("Failed to update approval policy:", error);
-    return NextResponse.json({ error: error?.message || "결재 정책 저장 중 오류가 발생했습니다." }, { status: 500 });
+    return apiError(error, "결재 정책 저장 중 오류가 발생했습니다.");
   }
 }

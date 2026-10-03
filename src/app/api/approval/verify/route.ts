@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { canSeeApproval, Viewer } from '@/services/approval/approvalDocVisibility';
 import { computeApprovalContentHash } from '@/services/approval/approvalContentHash';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export async function GET(request: NextRequest) {
   try {
@@ -64,7 +65,6 @@ export async function GET(request: NextRequest) {
       hashed_at: docData.hashed_at || null,
     });
   } catch (error: any) {
-    console.error('[Approval Verify Error]:', error);
-    return NextResponse.json({ error: error?.message || '검증 처리 중 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error, '검증 처리 중 오류가 발생했습니다.');
   }
 }
