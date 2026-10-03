@@ -24,7 +24,7 @@ export function useSalesOrderActions(params: SalesOrderActionParams) {
       const payload = {
         idempotency_key: idempotencyKey,
         client_id: form.client_id || form.client,
-        client_name: form.client,
+        client_name: form.client_name || form.client,
         branch_id: form.branch_id || appUser?.branch || "본사",
         delivery_date: form.delivery_date || toKstDateString(),
         ...(form.memo ? { memo: form.memo } : {}),
@@ -49,7 +49,7 @@ export function useSalesOrderActions(params: SalesOrderActionParams) {
         }
         toast.success("거래 내역이 등록되었습니다.");
         setShowForm(false);
-        setForm({ client: "", title: "", amount: "", memo: "", type: "SALE" });
+        setForm({ client: "", client_name: "", title: "", amount: "", memo: "", type: "SALE" });
         await loadSalesOrders();
       } catch (err) {
         console.error(err);

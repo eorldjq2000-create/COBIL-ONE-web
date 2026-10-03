@@ -49,7 +49,10 @@ export async function POST(req: NextRequest) {
     const { action, orderId, reason } = result.data;
 
     if (action === 'APPROVE_SALES') {
-      const res = await ScmPipelineService.approveSalesOrder(company_code, orderId, authResult.uid);
+      const res = await ScmPipelineService.approveSalesOrder(company_code, orderId, authResult.uid, {
+        role,
+        canApprovePrice: hasPermission,
+      });
       return NextResponse.json({ success: true, status: res.status });
     }
 

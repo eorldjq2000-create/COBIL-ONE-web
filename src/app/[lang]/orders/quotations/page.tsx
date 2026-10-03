@@ -13,6 +13,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import ModalPortal from "@/components/common/ModalPortal";
 import DocumentCompanyHeader from "@/components/documents/DocumentCompanyHeader";
+import { useResolvePrices } from "@/hooks/sales/useClientPriceList";
+import { calculateOrderAmounts } from "@/lib/sales/orderAmounts";
 
 export default function QuotationsPage() {
   const params = useParams();
@@ -20,11 +22,11 @@ export default function QuotationsPage() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
+  const resolvePrices = useResolvePrices();
 
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [clients, setClients] = useState<any[]>([]);
   const [masterItems, setMasterItems] = useState<any[]>([]);
-  const [priceContracts, setPriceContracts] = useState<any[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -64,9 +66,6 @@ export default function QuotationsPage() {
       const iSnap = await getDocs(query(collectionGroup(db, "Items"), where("company_code", "==", cc), limit(200)));
       setMasterItems(iSnap.docs.filter(d => d.ref.path.includes('/Lists/') && d.data().is_deleted !== true).map(d => ({ id: d.id, ...d.data() })));
 
-      // 3. 단가 계약표 (Price Master)
-      const pSnap = await getDocs(query(collection(db, "Companies", cc, "PriceContracts"), limit(200)));
-      setPriceContracts(pSnap.docs.map(d => ({ id: d.id, ...d.data() })));
     } catch (err) {
       console.error("마스터 데이터 로드 실패:", err);
     }
@@ -83,29 +82,24 @@ export default function QuotationsPage() {
     }
   };
 
-  const handleSelectItemMaster = (index: number, itemId: string) => {
+  const handleSelectItemMaster = async (index: number, itemId: string) => {
     const mItem = masterItems.find(it => it.id === itemId || it.sku === itemId);
     if (!mItem) return;
 
-    // 해당 거래처와의 전용 단가 계약(Price Master)이 있는지 확인
-    const contract = priceContracts.find(
-      p => (p.vendor_id === selectedClientId || p.client_id === selectedClientId) && (p.item_id === mItem.id || p.item_name === mItem.name)
-    );
+    // 거래처별 단가표(서버 resolve)가 있으면 우선 적용 — 구매 단가계약(PriceContracts)은 쓰지 않는다
+    const hit = selectedClientId ? (await resolvePrices(selectedClientId, [{ item_id: mItem.id }]))[0] : undefined;
+    const isContract = hit?.source === "PRICE_LIST";
+    const unitPrice = hit?.unit_price || mItem.price || mItem.unit_price || 0;
 
-    const unitPrice = contract?.contract_unit_price || mItem.price || mItem.unit_price || 0;
-    const isContract = Boolean(contract);
-
-    const updated = [...items];
-    updated[index] = {
-      ...updated[index],
+    setItems(prev => prev.map((it, i) => i !== index ? it : {
+      ...it,
       item_id: mItem.id,
       item_name: mItem.name || mItem.item_name || "",
       spec: mItem.spec || mItem.specification || "",
       unit_price: unitPrice,
       is_contract: isContract,
       remark: isContract ? "단가계약 적용" : ""
-    };
-    setItems(updated);
+    }));
     if (isContract) {
       toast.info(`[${mItem.name}] 거래처 우대 계약 단가(${unitPrice.toLocaleString()}원)가 자동 적용되었습니다.`);
     }
@@ -143,24 +137,15 @@ export default function QuotationsPage() {
     setItems(updated);
   };
 
+  // 수주와 같은 공용 금액 함수(절사)를 쓴다 — 견적→수주 전환 금액이 1원도 달라지지 않게
   const calculateTotals = () => {
-    let supply = 0;
-    let vat = 0;
-    items.forEach(it => {
-      const q = Number(it.qty) || 0;
-      const p = Number(it.unit_price) || 0;
-      if (vatIncluded) {
-        const tot = q * p;
-        const s = Math.round(tot / 1.1);
-        supply += s;
-        vat += (tot - s);
-      } else {
-        const s = q * p;
-        supply += s;
-        vat += Math.round(s * 0.1);
-      }
-    });
-    return { supply, vat, total: supply + vat };
+    try {
+      const valid = items.filter(it => Number(it.qty) > 0).map(it => ({ quantity: Number(it.qty), unit_price: Number(it.unit_price) || 0 }));
+      const r = calculateOrderAmounts(valid, vatIncluded);
+      return { supply: r.total_supply_amount, vat: r.total_vat, total: r.total_amount };
+    } catch {
+      return { supply: 0, vat: 0, total: 0 };
+    }
   };
 
   const handleCreateQuotation = async (e: React.FormEvent) => {
@@ -178,6 +163,7 @@ export default function QuotationsPage() {
       const res = await apiFetch('/api/trade/quotations', {
         method: 'POST',
         body: JSON.stringify({
+          client_id: selectedClientId || undefined,
           client_name: clientName,
           client_biz_no: clientBizNo,
           client_ceo: clientCeo,
@@ -187,7 +173,7 @@ export default function QuotationsPage() {
           payment_terms: paymentTerms,
           vat_included: vatIncluded,
           memo,
-          items
+          items: items.filter(it => it.item_name?.trim() || Number(it.unit_price) !== 0)
         })
       });
       const data = await res.json();

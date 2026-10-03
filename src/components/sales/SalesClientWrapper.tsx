@@ -8,6 +8,7 @@ import SalesApprovalsFrame from '@/components/sales/frames/SalesApprovalsFrame';
 import SalesCollectionsFrame from '@/components/sales/frames/SalesCollectionsFrame';
 import SalesShipmentFrame from '@/components/sales/frames/SalesShipmentFrame';
 import SalesCrmFrame from '@/components/sales/frames/SalesCrmFrame';
+import PriceListFrame from '@/components/sales/price-list/PriceListFrame';
 import SalesTargetCard from '@/components/sales/SalesTargetCard';
 import { useSalesDashboard } from '@/hooks/useSalesDashboard';
 import { Lock, CreditCard } from 'lucide-react';
@@ -165,6 +166,11 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       {/* 6. 스마트 CRM & 영업 파이프라인 */}
       <section id="sales-crm" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
         <SalesCrmFrame />
+      </section>
+
+      {/* 7. 거래처별 단가표 */}
+      <section id="sales-pricing" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+        <PriceListFrame canWrite={Boolean(canWrite && canApproveOrders)} />
       </section>
 
       {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}

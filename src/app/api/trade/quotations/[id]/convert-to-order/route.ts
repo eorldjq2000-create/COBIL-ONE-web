@@ -3,6 +3,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { db } from '@/lib/firebaseAdmin';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { toKstDateString } from '@/lib/kst';
+import { calculateLineAmount } from '@/lib/sales/orderAmounts';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(
@@ -68,8 +69,9 @@ export async function POST(
       const orderItems = (qData.items || []).map((item: any) => {
         const quantity = Number(item.qty ?? item.quantity) || 0;
         const price = Number(item.unit_price ?? item.price) || 0;
-        const supply_amount = Number(item.supply_amount) || Math.floor(price * quantity);
-        const vat = Number(item.vat) || Math.floor(supply_amount * 0.1);
+        const fallback = calculateLineAmount({ quantity: Math.max(1, quantity), unit_price: Math.max(0, price) });
+        const supply_amount = Number(item.supply_amount) || fallback.supply_amount;
+        const vat = Number(item.vat) || fallback.vat;
         const total_price = Number(item.total_amount ?? item.total_price) || (supply_amount + vat);
         return {
           item_id: item.item_id,
@@ -81,7 +83,9 @@ export async function POST(
           vat,
           total_price,
           shipped_qty: 0,
-          remaining_qty: quantity
+          remaining_qty: quantity,
+          price_source: 'QUOTATION',
+          list_price: price,
         };
       });
 

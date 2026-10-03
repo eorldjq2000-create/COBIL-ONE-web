@@ -76,7 +76,8 @@ describe('POST /api/trade/pipeline - Permission Guard', () => {
     expect(mocks.approveSalesOrder).toHaveBeenCalledWith(
       'COMP-A',
       'SO-2026-0001',
-      'user-manager-1'
+      'user-manager-1',
+      { role: 'staff', canApprovePrice: true }
     );
     expect(mocks.checkWritePermission).toHaveBeenCalledWith(
       'user-manager-1',

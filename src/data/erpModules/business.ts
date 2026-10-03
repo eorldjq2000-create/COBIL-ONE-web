@@ -27,7 +27,7 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
           label: t('group.sales.shipment') || "출하 & 단가 관리",
           items: [
             { key: "shipments", href: "/sales?tab=shipment", label: t('sub.sales.shipments') || '영업 출하 관리' },
-            { key: "pricing", href: "/sales?tab=pricing", label: t('sub.sales.pricing') || '거래처별 단가표', disabled: true },
+            { key: "pricing", href: "/sales?tab=pricing", label: t('sub.sales.pricing') || '거래처별 단가표' },
             { key: "portal", href: "/sales?tab=portal", label: t('sub.sales.portal') || '고객 수주 포털', disabled: true }
           ]
         }

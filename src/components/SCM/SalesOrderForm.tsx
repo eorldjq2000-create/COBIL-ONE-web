@@ -9,9 +9,12 @@ import { toast } from "sonner"
 import { Trash2, X } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext";
 import SalesOrderCreditInfo, { type CreditErrorState } from "./SalesOrderCreditInfo";
+import { useResolvedOrderPrices } from "@/hooks/sales/useClientPriceList";
+import PriceSourceBadge from "@/components/sales/price-list/PriceSourceBadge";
 
 export interface FormOrderItem extends OrderItem {
   item_id?: string | null;
+  list_price?: number; price_list_version?: number; price_source?: string;
 }
 
 interface MasterItem {
@@ -41,6 +44,7 @@ export default function SalesOrderForm({ clients, onCreate, onClose, initialDraf
   );
   const [submitting, setSubmitting] = useState(false);
   const [creditError, setCreditError] = useState<CreditErrorState | null>(null);
+  const { refresh: refreshPrices } = useResolvedOrderPrices(selectedClientId, items, setItems);
 
   useEffect(() => {
     if (!appUser?.company_code) return;
@@ -99,7 +103,7 @@ export default function SalesOrderForm({ clients, onCreate, onClose, initialDraf
       (res as { code?: string })?.code === "CREDIT_LIMIT_EXCEEDED"
     ) {
       setCreditError(res as CreditErrorState);
-    }
+    } else if (typeof res === "object" && (res as { code?: string })?.code === "PRICE_CHANGED") refreshPrices();
   };
 
   const totalAmount = items.reduce((sum, item) => sum + (item.qty * item.unit_price), 0);
@@ -158,6 +162,7 @@ export default function SalesOrderForm({ clients, onCreate, onClose, initialDraf
               </div>
               <div className="w-full md:w-44">
                 <input type="number" required min={0} disabled={submitting} value={item.unit_price} onChange={e => handleItemChange(idx, "unit_price", e.target.value)} className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-bold text-right" />
+                <PriceSourceBadge source={item.price_source} />
               </div>
               <div className="w-full md:w-44 p-2.5 bg-neutral-50 dark:bg-neutral-800/40 rounded-xl text-right text-sm font-mono font-bold text-neutral-700 dark:text-neutral-300">
                 {formatCurrency((item.qty * item.unit_price))}</div>

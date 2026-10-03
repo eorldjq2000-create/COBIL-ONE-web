@@ -5,8 +5,11 @@ export const OrderItemSchema = z.object({
   item_name: z.string().min(1, "Item Name is required"),
   spec: z.string().max(200, "Spec must be at most 200 characters").optional(),
   quantity: z.number().int().positive("Quantity must be positive integer"),
-  price: z.number().int("Price must be integer").optional(), // Client provided price (can be overridden)
-  total_price: z.number().int("Total price must be integer").optional()
+  price: z.number().int("Price must be integer").optional(),
+  total_price: z.number().int("Total price must be integer").optional(),
+  price_key: z.string().max(40).optional(),
+  expected_price: z.number().int().optional(),
+  price_list_version: z.number().int().optional()
 });
 
 export const SalesOrderPayloadSchema = z.object({
@@ -18,7 +21,7 @@ export const SalesOrderPayloadSchema = z.object({
   quotation_id: z.string().min(1, "Quotation ID is required").optional(),
   memo: z.string().max(1000, "Memo must be at most 1000 characters").optional(),
   supply_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Supply date must be YYYY-MM-DD").optional(),
-  items: z.array(OrderItemSchema).min(1, "At least one item is required")
+  items: z.array(OrderItemSchema).min(1, "At least one item is required").max(200, "Maximum 200 items allowed")
 });
 
 export const PurchaseOrderItemSchema = z.object({

@@ -1,9 +1,10 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { SalesOrderPayload } from '@/validators/scm.schema';
-import { normalizeItemIdentifier } from '@/lib/scm/itemIdentifierAdapter';
 import { listCompanyItems } from '@/lib/inventory/companyItems';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { computeClientExposure, type ClientExposureLedgerEntry } from '@/lib/sales/clientExposure';
+import { toKstDateString } from '@/lib/kst';
+import { resolveOrderPricing, ClientNotFoundError } from '@/services/sales/orderPricing';
 import { RankWeight, type RankType } from '@/constants/rankWeight';
 
 export interface UserRankContext {
@@ -69,11 +70,13 @@ export class SalesService {
 
     const companyItems = await listCompanyItems(db, company_code);
     const masterPrices = new Map<string, number>();
+    const companyItemsMap = new Map<string, { id?: string; sku_code?: string }>();
     for (const it of companyItems) {
       const p = Number(it.data.price) || 0;
       if (!masterPrices.has(it.id)) masterPrices.set(it.id, p);
       const sku = typeof it.data.sku_code === 'string' ? it.data.sku_code : '';
       if (sku && !masterPrices.has(sku)) masterPrices.set(sku, p);
+      companyItemsMap.set(it.id, { id: it.id, sku_code: sku });
     }
 
     return await db.runTransaction(async (transaction) => {
@@ -85,10 +88,13 @@ export class SalesService {
 
       const clientRef = db.collection('Companies').doc(company_code).collection('Clients').doc(payload.client_id);
       const clientDoc = await transaction.get(clientRef);
-      let currentArBalance = 0;
       let clientLimit = 0;
+      let currentArBalance = 0;
       if (clientDoc.exists) {
-        const clientData = clientDoc.data() as { credit_limit?: number } | undefined;
+        const clientData = clientDoc.data() as { credit_limit?: number; is_deleted?: boolean; status?: string } | undefined;
+        if (clientData?.is_deleted || clientData?.status === 'INACTIVE') {
+          throw new ClientNotFoundError('비활성화되었거나 삭제된 거래처입니다.');
+        }
         clientLimit = Number(clientData?.credit_limit ?? 0);
         if (clientLimit > 0) {
           const recCol = db.collection('Companies').doc(company_code).collection('clientReceivables');
@@ -99,57 +105,20 @@ export class SalesService {
         }
       }
 
-      // 2. 단가 검증 및 품목 계산
-      let needsPriceApproval = false;
-      let totalSupplyAmount = 0;
-      let totalVat = 0;
-
-      const itemsToSave = payload.items.map((clientItem) => {
-        let finalPrice = 0;
-        if (clientItem.item_id === null || clientItem.item_id === undefined) {
-          finalPrice = clientItem.price ?? 0;
-          if (role !== 'master' && role !== 'admin' && role !== 'MANAGER') needsPriceApproval = true;
-        } else {
-          const masterPrice = masterPrices.get(clientItem.item_id) || 0;
-          finalPrice = masterPrice;
-          if (clientItem.price !== undefined && clientItem.price !== masterPrice) {
-            if (role === 'master' || role === 'admin' || role === 'MANAGER') {
-              finalPrice = clientItem.price;
-            } else {
-              finalPrice = clientItem.price;
-              needsPriceApproval = true;
-            }
-          }
-        }
-
-        const supplyAmount = Math.floor(finalPrice * clientItem.quantity);
-        const vat = Math.floor(supplyAmount * 0.1);
-        const totalPrice = supplyAmount + vat;
-        totalSupplyAmount += supplyAmount;
-        totalVat += vat;
-
-        const canonical = normalizeItemIdentifier({
-          item_id: clientItem.item_id,
-          itemName: clientItem.item_name,
-          spec: clientItem.spec,
-        });
-
-        return {
-          ...clientItem,
-          item_id: clientItem.item_id ?? null,
-          spec: clientItem.spec || '',
-          canonical_code: canonical.canonicalCode,
-          mat_code: canonical.matCode,
-          sku_code: canonical.skuCode,
-          price: finalPrice,
-          supply_amount: supplyAmount,
-          vat: vat,
-          total_price: totalPrice,
-          shipped_qty: 0,
-          remaining_qty: clientItem.quantity,
-        };
+      // 2. 단가 검증 및 품목 계산 (resolveOrderPricing)
+      const {
+        itemsToSave, totalSupplyAmount, totalVat, totalOrderAmount, needsPriceApproval
+      } = await resolveOrderPricing({
+        company_code,
+        client_id: payload.client_id,
+        items: payload.items,
+        transaction,
+        db,
+        masterPrices,
+        companyItemsMap,
+        todayKst: toKstDateString(),
+        userAuth,
       });
-      const totalOrderAmount = totalSupplyAmount + totalVat;
       // 3. 신용 한도 강제 검증 (채번 및 쓰기 전)
       let creditOverrideRecord: { by: string; reason: string; at: string; exceeded_amount: number } | null = null;
       if (clientDoc.exists && clientLimit > 0) {

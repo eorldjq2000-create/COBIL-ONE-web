@@ -59,7 +59,7 @@ export function useSalesOrders() {
     clientId: string,
     deliveryDate: string,
     memo: string,
-    items: Array<OrderItem & { item_id?: string | null }>,
+    items: Array<OrderItem & { item_id?: string | null; list_price?: number; price_list_version?: number }>,
     credit_override?: { reason: string }
   ) => {
     if (!appUser?.company_code || !clientId || !deliveryDate) {
@@ -72,7 +72,9 @@ export function useSalesOrders() {
       item_id: item.item_id ?? null,
       item_name: item.item_name,
       quantity: item.qty,
-      price: item.unit_price
+      price: item.unit_price,
+      ...(item.list_price ? { expected_price: item.list_price } : {}),
+      ...(item.price_list_version !== undefined ? { price_list_version: item.price_list_version } : {})
     }));
 
     try {
@@ -98,6 +100,10 @@ export function useSalesOrders() {
           if (data.code === 'CREDIT_LIMIT_EXCEEDED') {
             toast.error(data.error || "거래처 신용 한도를 초과했습니다.");
             return { success: false, code: 'CREDIT_LIMIT_EXCEEDED', error: data.error as string, detail: data.detail };
+          }
+          if (data.code === 'PRICE_CHANGED') {
+            toast.error(data.error || "단가가 변경되었습니다. 새 단가를 확인한 뒤 다시 등록해 주세요.");
+            return { success: false, code: 'PRICE_CHANGED', error: data.error as string };
           }
           toast.error("이미 처리중인 요청입니다. (중복 방지)");
           return { success: false, code: 'IDEMPOTENCY_COLLISION', error: data.error as string };

@@ -88,19 +88,19 @@ export class ScmPipelineService {
         (err as any).status = 400;
         throw err;
       }
-
-      const itemIds = orderItems.map(i => i.item_id).filter(Boolean);
-      if (itemIds.length === 0) {
+      const nonFItems = orderItems.filter(i => !(Boolean(i.price_key?.startsWith('F:') || i.item_key?.startsWith('F:')) && !i.item_id));
+      if (nonFItems.length > 0 && nonFItems.map(i => i.item_id).filter(Boolean).length === 0) {
         const err = new Error('유효한 품목 식별자가 없습니다.');
         (err as any).status = 400;
         throw err;
       }
-
       let isStockShortage = false;
       const purchaseOrderItems: Record<string, any[]> = {};
       const unmatchedItemIds: string[] = [];
 
       for (const orderItem of orderItems) {
+        const isF = Boolean((orderItem.price_key?.startsWith('F:') || orderItem.item_key?.startsWith('F:')) && !orderItem.item_id);
+        if (isF) continue;
         const masterItem = itemMap.get(orderItem.item_id) || (orderItem.sku_code ? itemMap.get(orderItem.sku_code) : undefined);
         if (!masterItem) {
           unmatchedItemIds.push(orderItem.item_id);

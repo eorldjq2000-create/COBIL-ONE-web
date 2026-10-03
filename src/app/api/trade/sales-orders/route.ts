@@ -83,6 +83,31 @@ export async function POST(req: NextRequest) {
         { status: 403 }
       );
     }
+    if (err.code === 'PRICE_CHANGED') {
+      const pErr = error as { message?: string; itemName?: string; latestPrice?: number; latestVersion?: number };
+      return NextResponse.json(
+        {
+          error: (error as Error).message,
+          code: 'PRICE_CHANGED',
+          itemName: pErr.itemName,
+          latestPrice: pErr.latestPrice,
+          latestVersion: pErr.latestVersion,
+        },
+        { status: 409 }
+      );
+    }
+    if (err.code === 'CLIENT_NOT_FOUND') {
+      return NextResponse.json(
+        { error: (error as Error).message, code: 'CLIENT_NOT_FOUND' },
+        { status: 404 }
+      );
+    }
+    if (err.code === 'AMOUNT_OVERFLOW' || err.code === 'INVALID_PRICE') {
+      return NextResponse.json(
+        { error: (error as Error).message, code: err.code },
+        { status: 400 }
+      );
+    }
     if (typeof err.message === 'string' && err.message.includes('Idempotency collision')) {
       return NextResponse.json({ error: 'Duplicate request blocked' }, { status: 409 });
     }

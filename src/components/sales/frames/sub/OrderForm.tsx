@@ -37,7 +37,7 @@ export default function OrderForm({
     const { t } = useLanguage();
   const clientOptions = [
     { label: '거래처 선택...', value: '' },
-    ...clients.map(c => ({ label: c.name, value: c.name }))
+    ...clients.map(c => ({ label: c.name, value: c.id }))
   ];
 
   return (
@@ -60,7 +60,10 @@ export default function OrderForm({
             <GooDropdown 
               options={clientOptions}
               value={form.client}
-              onChange={(val) => setForm(p => ({ ...p, client: val }))}
+              onChange={(val) => {
+                const sel = clients.find(c => c.id === val);
+                setForm((p: any) => ({ ...p, client: val, client_name: sel ? sel.name : val }));
+              }}
               placeholder={t('거래처를 선택하세요')}
             />
           </div>
