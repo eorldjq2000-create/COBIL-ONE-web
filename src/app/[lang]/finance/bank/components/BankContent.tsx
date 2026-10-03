@@ -12,6 +12,7 @@ import { ApiFallbackView } from '@/components/common/ApiFallbackView';
 import { doc, getDoc, collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import BankUploadResult, { BankUploadResultData } from './BankUploadResult';
+import BankReconcile from './BankReconcile';
 interface BankAccount {
   id: string; bankName: string; accountNumber: string; alias: string; balance: number; lastSyncedAt: string;
 }
@@ -170,6 +171,7 @@ export default function BankContent() {
             ))}
           </div>
         )}
+        {accounts.length > 0 && <BankReconcile accounts={accounts} />}
         {!hasApiKey && (
           <div className="flex flex-col items-center pt-4 space-y-3">
             {accounts.length > 0 && (

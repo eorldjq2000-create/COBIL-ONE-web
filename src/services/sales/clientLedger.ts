@@ -83,7 +83,7 @@ export function buildSalesJournal(p: {
 
 export function buildCollectionJournal(p: {
   collectionId: string; amount: number; status: 'DRAFT' | 'POSTED';
-  uid: string; clientId?: string | null; method?: string | null;
+  uid: string; clientId?: string | null; method?: string | null; date?: string;
 }) {
   const amount = Math.round(p.amount);
   if (amount <= 0) return null;
@@ -96,7 +96,7 @@ export function buildCollectionJournal(p: {
   ];
 
   const entry = {
-    type: 'MANUAL' as const, date: toKstDateString(), total_amount: amount,
+    type: 'MANUAL' as const, date: p.date ?? toKstDateString(), total_amount: amount,
     description: `[수금] 수금 ${p.collectionId} 수금 전표`, source: 'COLLECTION', source_doc_id: p.collectionId,
     status: p.status, method: p.method ?? null, client_id: p.clientId ?? null,
     lines, created_at: new Date().toISOString(), created_by: p.uid,
