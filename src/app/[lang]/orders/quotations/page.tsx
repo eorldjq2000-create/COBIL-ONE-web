@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useAuth } from "@/contexts/AuthContext";
+import { vatOf } from "@/lib/sales/orderAmounts"; import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
 import { toast } from "sonner";
@@ -368,7 +368,7 @@ export default function QuotationsPage() {
                     const q = Number(it.qty) || 0;
                     const p = Number(it.unit_price) || 0;
                     let supply = q * p;
-                    let vat = Math.round(supply * 0.1);
+                    let vat = vatOf(supply);
                     if (vatIncluded) {
                       const tot = q * p;
                       supply = Math.round(tot / 1.1);

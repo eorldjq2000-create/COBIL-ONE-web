@@ -1,4 +1,4 @@
-import { apiError } from '@/lib/apiErrorResponse';
+import { apiError } from '@/lib/apiErrorResponse'; import { vatOf } from '@/lib/sales/orderAmounts';
 import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
 
     const sup = Number(supply_amount);
     // 공급가·세액을 서버에서 재계산 (세액 = 공급가 * 0.1 원 단위 반올림)
-    const tax = Math.round(sup * 0.1);
+    const tax = vatOf(sup);
     const invoiceDate = date || toKstDateString();
 
     const invoiceRef = companyDocRef.collection('TaxInvoices').doc();

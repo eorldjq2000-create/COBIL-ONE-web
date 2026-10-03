@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useAuth } from "@/contexts/AuthContext";
+import { vatOf } from "@/lib/sales/orderAmounts"; import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { collection, query, limit, getDocs } from "firebase/firestore";
 
@@ -136,7 +136,7 @@ export default function TaxInvoiceForm({
         />
         {supplyAmount && Number(supplyAmount) > 0 && (
           <p className="text-xs text-neutral-500 mt-1">
-            {t('부가세(10%)')}: {formatCurrency(Math.round(Number(supplyAmount) * 0.1))} / {t('합계')}: {formatCurrency(Math.round(Number(supplyAmount) * 1.1))}
+            {t('부가세(10%)')}: {formatCurrency(vatOf(Number(supplyAmount)))} / {t('합계')}: {formatCurrency(Number(supplyAmount) + vatOf(Number(supplyAmount)))}
           </p>
         )}
       </div>

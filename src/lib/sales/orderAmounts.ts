@@ -44,6 +44,12 @@ export function assertSafeInteger(value: number, fieldName: string): void {
   }
 }
 
+export function vatOf(supply: number): number {
+  const vat = Math.floor(supply * 0.1);
+  assertSafeInteger(vat, 'vat');
+  return vat;
+}
+
 export function calculateLineAmount(input: LineAmountInput): LineAmountResult {
   const { quantity, unit_price, vat_included = false } = input;
 
@@ -72,7 +78,7 @@ export function calculateLineAmount(input: LineAmountInput): LineAmountResult {
   } else {
     supply_amount = Math.floor(unit_price * rawQty);
     assertSafeInteger(supply_amount, '공급가');
-    vat = Math.floor(supply_amount * 0.1);
+    vat = vatOf(supply_amount);
     assertSafeInteger(vat, '부가세');
     total_amount = supply_amount + vat;
     assertSafeInteger(total_amount, '총액');

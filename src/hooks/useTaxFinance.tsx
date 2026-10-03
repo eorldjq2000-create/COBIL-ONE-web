@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useAuth } from "@/contexts/AuthContext";
+import { vatOf } from "@/lib/sales/orderAmounts"; import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "react-hot-toast";
 import { toKstDateString } from "@/lib/kst";
@@ -55,7 +55,7 @@ export function useTaxFinance() {
     setIsSubmitting(true);
     try {
       const sup = Number(supplyAmount);
-      const tax = Math.round(sup * 0.1);
+      const tax = vatOf(sup);
       const dateStr = toKstDateString();
 
       let resolvedClientId: string | undefined = undefined;

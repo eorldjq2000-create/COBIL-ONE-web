@@ -6,7 +6,7 @@ export interface StandardTransaction {
   type: 'DEPOSIT' | 'WITHDRAWAL';
 }
 
-import { classifyMerchant } from './cardClassifier';
+import { classifyMerchant } from './cardClassifier'; import { vatOf } from './sales/orderAmounts';
 import { toKstDateString } from './kst';
 
 export interface StandardCardTransaction {
@@ -132,7 +132,7 @@ export function parseTaxInvoiceExcelRow(row: Record<string, any>): StandardTaxIn
   if (rawTax !== undefined && rawTax !== null && String(rawTax).trim() !== '') {
     tax_amount = Number(rawTax);
   } else {
-    tax_amount = Math.round(supply_amount * 0.1);
+    tax_amount = vatOf(supply_amount);
   }
 
   const typeCandidates = [row['구분'], row['유형'], row['Type']];
