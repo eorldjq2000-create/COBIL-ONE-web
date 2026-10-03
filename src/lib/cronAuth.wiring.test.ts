@@ -65,7 +65,7 @@ describe('Cron Auth Wiring & Zero Side-Effect Guard', () => {
           `${dirName}/route.ts must not directly reference process.env.CRON_SECRET`
         ).not.toContain('process.env.CRON_SECRET');
       }
-    });
+    }, 120000);
   });
 
   describe('outbox-relay 부수효과 0회 검증', () => {

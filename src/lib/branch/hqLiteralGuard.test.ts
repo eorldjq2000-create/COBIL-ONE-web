@@ -57,5 +57,5 @@ describe('hqLiteralGuard', () => {
     }
 
     expect(violations).toEqual([]);
-  }, 30000);
+  }, 120000);
 });

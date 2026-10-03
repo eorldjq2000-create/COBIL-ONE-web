@@ -1,0 +1,7 @@
+[
+  {
+    "ghsa": "GHSA-vfj7-8cjw-p6xm",
+    "reason": "braces ≤3.0.3 ReDoS, 수정 버전 없음, 개발 도구(tailwindcss 3·firebase-tools)에만 존재 — 운영 의존성 영향 없음(npm audit --omit=dev high 0)",
+    "expires": "2026-11-03"
+  }
+]
