@@ -55,7 +55,7 @@ describe('POST /api/auth/register-staff - Invite Code integration', () => {
 
     const res = await POST(new NextRequest('http://localhost:3000/api/auth/register-staff', {
       method: 'POST', headers: { Authorization: 'Bearer valid-token' },
-      body: JSON.stringify({ company_code: 'comp-inv', userName: '공격자이름', role: 'master', invite_code: 'ABCD-EFGH-JKL2' }),
+      body: JSON.stringify({ company_code: 'comp-inv', userName: '공격자이름', role: 'master', invite_code: 'ABCD-EFGH-JKL2', agreeTerms: true, agreePrivacy: true }),
     }));
 
     expect(res.status).toBe(200);
@@ -70,7 +70,7 @@ describe('POST /api/auth/register-staff - Invite Code integration', () => {
 
     const res = await POST(new NextRequest('http://localhost:3000/api/auth/register-staff', {
       method: 'POST', headers: { Authorization: 'Bearer valid-token' },
-      body: JSON.stringify({ company_code: 'COMP-A', userName: '스팸유저', invite_code: 'ABCD-EFGH-JKL2' }),
+      body: JSON.stringify({ company_code: 'COMP-A', userName: '스팸유저', invite_code: 'ABCD-EFGH-JKL2', agreeTerms: true, agreePrivacy: true }),
     }));
 
     expect(res.status).toBe(429);
@@ -100,7 +100,7 @@ describe('POST /api/auth/register-staff - Invite Code integration', () => {
 
     const res = await POST(new NextRequest('http://localhost:3000/api/auth/register-staff', {
       method: 'POST', headers: { Authorization: 'Bearer valid-token' },
-      body: JSON.stringify({ company_code: 'COMP-A', userName: '에러유저', invite_code: 'INVALID-CODE' }),
+      body: JSON.stringify({ company_code: 'COMP-A', userName: '에러유저', invite_code: 'INVALID-CODE', agreeTerms: true, agreePrivacy: true }),
     }));
 
     expect(res.status).toBe(400);
@@ -141,7 +141,7 @@ describe('POST /api/auth/register-staff - Invite Code integration', () => {
 
     const res = await POST(new NextRequest('http://localhost:3000/api/auth/register-staff', {
       method: 'POST', headers: { Authorization: 'Bearer valid-token' },
-      body: JSON.stringify({ company_code: 'COMP-FULL', userName: '일반가입자' }),
+      body: JSON.stringify({ company_code: 'COMP-FULL', userName: '일반가입자', agreeTerms: true, agreePrivacy: true }),
     }));
 
     expect(res.status).toBe(403);

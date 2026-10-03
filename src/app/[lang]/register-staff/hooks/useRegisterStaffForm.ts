@@ -78,6 +78,8 @@ export function useRegisterStaffForm() {
       const payload: Record<string, unknown> = {
         company_code: company_code.trim().toUpperCase(),
         userName: name,
+        agreeTerms,
+        agreePrivacy,
         agreeMarketing,
         sessionId,
       };

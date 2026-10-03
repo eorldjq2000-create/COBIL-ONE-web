@@ -8,6 +8,7 @@ import { acceptStaffInvite, StaffInviteError } from '@/services/hr/acceptStaffIn
 import { hashInviteCode } from '@/lib/hr/staffInvites/inviteCode';
 import { getPricingConfig } from '@/lib/billing/seatPolicy.server';
 import { getSeatTable, type ModuleId } from '@/lib/billing/seatPolicy';
+import { TERMS_VERSION, PRIVACY_VERSION } from '@/lib/legal/policyVersions';
 
 const registerStaffBodySchema = z.object({
   company_code: z.string().min(1),
@@ -44,6 +45,10 @@ export async function POST(req: NextRequest) {
     const rawBody = await req.json().catch(() => null);
     if (!rawBody || typeof rawBody !== 'object') {
       return NextResponse.json({ error: '잘못된 입력 형식입니다.', code: 'INVALID_INPUT' }, { status: 400 });
+    }
+
+    if (rawBody.agreeTerms !== true || rawBody.agreePrivacy !== true) {
+      return NextResponse.json({ error: 'REQUIRED_CONSENT_MISSING' }, { status: 400 });
     }
 
     const parseResult = registerStaffBodySchema.safeParse(rawBody);
@@ -134,6 +139,8 @@ export async function POST(req: NextRequest) {
           invited_via: accepted.inviteId, sessionId: sessionId || '',
           marketing_consent: Boolean(agreeMarketing),
           marketing_consent_date: agreeMarketing ? now : null,
+          terms_agreed_at: now, terms_version: TERMS_VERSION,
+          privacy_agreed_at: now, privacy_version: PRIVACY_VERSION,
         };
         if (explicitModuleAccess !== undefined) {
           userDataToSet.moduleAccess = explicitModuleAccess;
@@ -170,6 +177,8 @@ export async function POST(req: NextRequest) {
           user_name: userName, permission_level: 1, is_approved: false, joined_at: now,
           sessionId: sessionId || '', marketing_consent: Boolean(agreeMarketing),
           marketing_consent_date: agreeMarketing ? now : null,
+          terms_agreed_at: now, terms_version: TERMS_VERSION,
+          privacy_agreed_at: now, privacy_version: PRIVACY_VERSION,
         });
       }
     });

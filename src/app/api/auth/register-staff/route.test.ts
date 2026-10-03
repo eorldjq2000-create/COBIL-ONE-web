@@ -81,6 +81,8 @@ describe('POST /api/auth/register-staff', () => {
         body: JSON.stringify({
           company_code: 'comp-a',
           userName: 'Staff Park',
+          agreeTerms: true,
+          agreePrivacy: true,
           agreeMarketing: false,
         }),
       })

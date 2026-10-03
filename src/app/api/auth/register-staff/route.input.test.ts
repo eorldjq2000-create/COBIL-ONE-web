@@ -70,7 +70,7 @@ describe('POST /api/auth/register-staff - Input Validation (Zod)', () => {
   };
 
   it('rejects missing company_code with 400 INVALID_INPUT and 0 writes', async () => {
-    const res = await sendRequest({ userName: '홍길동' });
+    const res = await sendRequest({ userName: '홍길동', agreeTerms: true, agreePrivacy: true });
     expect(res.status).toBe(400);
     const data = await res.json();
     expect(data.code).toBe('INVALID_INPUT');
@@ -78,7 +78,7 @@ describe('POST /api/auth/register-staff - Input Validation (Zod)', () => {
   });
 
   it('rejects empty string company_code with 400 INVALID_INPUT and 0 writes', async () => {
-    const res = await sendRequest({ company_code: '', userName: '홍길동' });
+    const res = await sendRequest({ company_code: '', userName: '홍길동', agreeTerms: true, agreePrivacy: true });
     expect(res.status).toBe(400);
     const data = await res.json();
     expect(data.code).toBe('INVALID_INPUT');
@@ -86,7 +86,7 @@ describe('POST /api/auth/register-staff - Input Validation (Zod)', () => {
   });
 
   it('rejects non-string company_code with 400 INVALID_INPUT and 0 writes', async () => {
-    const res = await sendRequest({ company_code: 12345, userName: '홍길동' });
+    const res = await sendRequest({ company_code: 12345, userName: '홍길동', agreeTerms: true, agreePrivacy: true });
     expect(res.status).toBe(400);
     const data = await res.json();
     expect(data.code).toBe('INVALID_INPUT');
@@ -94,7 +94,7 @@ describe('POST /api/auth/register-staff - Input Validation (Zod)', () => {
   });
 
   it('rejects missing userName with 400 INVALID_INPUT and 0 writes', async () => {
-    const res = await sendRequest({ company_code: 'COMP-A' });
+    const res = await sendRequest({ company_code: 'COMP-A', agreeTerms: true, agreePrivacy: true });
     expect(res.status).toBe(400);
     const data = await res.json();
     expect(data.code).toBe('INVALID_INPUT');
@@ -102,7 +102,7 @@ describe('POST /api/auth/register-staff - Input Validation (Zod)', () => {
   });
 
   it('rejects non-string userName with 400 INVALID_INPUT and 0 writes', async () => {
-    const res = await sendRequest({ company_code: 'COMP-A', userName: { name: '홍길동' } });
+    const res = await sendRequest({ company_code: 'COMP-A', userName: { name: '홍길동' }, agreeTerms: true, agreePrivacy: true });
     expect(res.status).toBe(400);
     const data = await res.json();
     expect(data.code).toBe('INVALID_INPUT');
@@ -114,6 +114,8 @@ describe('POST /api/auth/register-staff - Input Validation (Zod)', () => {
       company_code: 'COMP-A',
       userName: '홍길동',
       invite_code: 987654321,
+      agreeTerms: true,
+      agreePrivacy: true,
     });
     expect(res.status).toBe(400);
     const data = await res.json();
@@ -126,6 +128,8 @@ describe('POST /api/auth/register-staff - Input Validation (Zod)', () => {
       company_code: 'COMP-A',
       userName: '홍길동',
       invite_code: '123456789012345678901',
+      agreeTerms: true,
+      agreePrivacy: true,
     });
     expect(res.status).toBe(400);
     const data = await res.json();
@@ -169,6 +173,8 @@ describe('POST /api/auth/register-staff - Input Validation (Zod)', () => {
       company_code: 'COMP-A',
       userName: '홍길동',
       invite_code: 'ABCD-EFGH-JKL2',
+      agreeTerms: true,
+      agreePrivacy: true,
     });
     expect(res.status).toBe(200);
     const data = await res.json();

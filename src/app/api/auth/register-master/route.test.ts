@@ -61,6 +61,8 @@ describe('POST /api/auth/register-master', () => {
         body: JSON.stringify({
           companyName: 'New Frontier Corp',
           userName: 'CEO Lee',
+          agreeTerms: true,
+          agreePrivacy: true,
           agreeMarketing: true,
         }),
       })

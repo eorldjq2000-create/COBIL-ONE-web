@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { DEFAULT_SIGNUP_TOKENS, expiresAtFor } from '@/lib/tokens/tokenPolicy';
+import { TERMS_VERSION, PRIVACY_VERSION } from '@/lib/legal/policyVersions';
 
 const generateCompanyCode = () => Math.random().toString(36).substring(2, 10).toUpperCase();
 
@@ -24,7 +25,11 @@ export async function POST(req: NextRequest) {
 
     const uid = decodedToken.uid;
     const body = await req.json();
-    const { companyName, userName, agreeMarketing, sessionId } = body;
+    const { companyName, userName, agreeTerms, agreePrivacy, agreeMarketing, sessionId } = body;
+
+    if (agreeTerms !== true || agreePrivacy !== true) {
+      return NextResponse.json({ error: 'REQUIRED_CONSENT_MISSING' }, { status: 400 });
+    }
 
     if (!companyName || !userName) {
       return NextResponse.json({ error: '필수 정보가 누락되었습니다.' }, { status: 400 });
@@ -128,7 +133,11 @@ export async function POST(req: NextRequest) {
         joined_at: now,
         sessionId: sessionId || '',
         marketing_consent: !!agreeMarketing,
-        marketing_consent_date: agreeMarketing ? now : null
+        marketing_consent_date: agreeMarketing ? now : null,
+        terms_agreed_at: now,
+        terms_version: TERMS_VERSION,
+        privacy_agreed_at: now,
+        privacy_version: PRIVACY_VERSION
       });
 
       return company_code;

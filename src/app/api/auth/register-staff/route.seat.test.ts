@@ -107,6 +107,8 @@ describe('POST /api/auth/register-staff seat assignment and concurrency', () => 
       company_code: 'COMP-1',
       userName: 'Invited Staff',
       invite_code: 'INV123',
+      agreeTerms: true,
+      agreePrivacy: true,
     }));
 
     expect(res.status).toBe(200);
@@ -157,6 +159,8 @@ describe('POST /api/auth/register-staff seat assignment and concurrency', () => 
     const res = await POST(createReq({
       company_code: 'COMP-1',
       userName: 'Direct Staff',
+      agreeTerms: true,
+      agreePrivacy: true,
     }));
 
     expect(res.status).toBe(403);

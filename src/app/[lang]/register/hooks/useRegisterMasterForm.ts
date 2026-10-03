@@ -74,6 +74,8 @@ export function useRegisterMasterForm() {
         body: JSON.stringify({
           companyName,
           userName: name,
+          agreeTerms,
+          agreePrivacy,
           agreeMarketing,
           sessionId
         })
