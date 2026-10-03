@@ -1,12 +1,17 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
-import { FinanceService } from '../finance.service';
 import { notifyBudgetCrossing } from '@/services/budget/expenseBudgetGate';
 import { resolveApproverAuth } from './approvalAuth';
 import { computeApprovalContentHash } from './approvalContentHash';
 import { ApprovalPolicyConfig, DEFAULT_APPROVAL_POLICY } from '@/types/approvalPolicy';
 import { RankWeight, RankType } from '@/constants/rankWeight';
 import { isExpenseDoc, assertExpectedStepIndex, postApprovedExpenseJournal } from './expenseDoc';
+import { isParallelStep } from '@/lib/approval/lineHelpers';
+import { applyParallelAction } from './approvalParallel';
+import { calculatePendingUids } from './approvalCreationParallel';
+import { buildApprovalNotice, sendApprovalNotices } from './approvalNotify';
+import { processWorkflowDocInTransaction } from './approvalProcessingWorkflow';
+import { APPROVAL_POLICY } from '@/lib/approval/approvalPolicy';
 
 export const ALLOWED_APPROVAL_COLLECTIONS = ['Approvals', 'LeaveRequests', 'Workflow_Docs'] as const;
 export type AllowedApprovalCollection = typeof ALLOWED_APPROVAL_COLLECTIONS[number];
@@ -15,7 +20,7 @@ function isSignatureRequired(policy: ApprovalPolicyConfig, docType: string, amou
   const effectiveMode = policy.form_policies?.[docType] || policy.signPolicyMode;
   if (effectiveMode === 'SIGNATURE_REQUIRED') return true;
   if (effectiveMode === 'AMOUNT_THRESHOLD') return amount >= policy.thresholdAmount;
-  return false; // FLEXIBLE, STAMP_ONLY는 서명 강제 없음
+  return false;
 }
 
 async function verifyLeaveBalanceInTransaction(
@@ -85,9 +90,9 @@ async function verifyLeaveBalanceInTransaction(
   let usedMonthly = 0;
   let usedAnnual = 0;
   reqSnap.forEach((doc: any) => {
-    if (doc.id === currentDocId) return; // 현재 승인 중인 문서는 제외
+    if (doc.id === currentDocId) return;
     const req = doc.data();
-    if (req.status !== 'APPROVED') return; // 이미 승인 완료된 건만 사용량에 포함
+    if (req.status !== 'APPROVED') return;
 
     const bucket = req.leave_bucket || resolveLeaveBucket({
       type: req.type,
@@ -129,9 +134,6 @@ async function verifyLeaveBalanceInTransaction(
   }
 }
 
-/**
- * 결재 승인/반려/예약 처리 및 알림 생성 (단일 트랜잭션)
- */
 export async function processApprovalRequest(
   company_code: string,
   collectionName: string,
@@ -144,32 +146,79 @@ export async function processApprovalRequest(
   signatureDataUrl?: string,
   expected_step_index?: number | null
 ) {
-  if (!collectionName || !ALLOWED_APPROVAL_COLLECTIONS.includes(collectionName as any)) {
-    const err: any = new Error(`허용되지 않은 결재 대상 컬렉션입니다: ${collectionName}`);
+  if (!ALLOWED_APPROVAL_COLLECTIONS.includes(collectionName as AllowedApprovalCollection)) {
+    const err: any = new Error('허용되지 않은 결재 대상 컬렉션입니다.');
     err.status = 400;
     throw err;
   }
+
+  if (signatureDataUrl) {
+    const byteLen = Buffer.byteLength(signatureDataUrl, 'utf8');
+    if (byteLen > APPROVAL_POLICY.MAX_SIGNATURE_DATA_URL_BYTES) {
+      const err: any = new Error('서명 데이터 크기가 제한(200KB)을 초과했습니다.');
+      err.status = 400;
+      err.code = 'SIGNATURE_TOO_LARGE';
+      throw err;
+    }
+  }
+
   const db = getAdminDb();
   const targetCol = collectionName;
   const docRef = db.collection('Companies').doc(company_code).collection(targetCol).doc(docId);
 
   let posted: any[] = [];
+  const notices: any[] = [];
+
   const result = await db.runTransaction(async (t) => {
     posted = [];
+    notices.length = 0;
     const docSnap = await t.get(docRef);
     if (!docSnap.exists) throw new Error('결재 문서를 찾을 수 없습니다.');
 
     const data = docSnap.data()!;
-    if (action !== 'RESERVE' && data.status !== 'PENDING' && data.status !== 'IN_PROGRESS') {
-      throw new Error('이미 처리 완료된 결재 문서입니다.');
-    }
+    const line = Array.isArray(data.approval_line) ? [...data.approval_line] : [];
+    const safeUpdate = (ref: any, updates: Record<string, any>) => {
+      if (Buffer.byteLength(JSON.stringify({ ...data, ...updates }), 'utf8') > APPROVAL_POLICY.MAX_DOCUMENT_ESTIMATED_BYTES) {
+        throw Object.assign(new Error('문서 전체 크기가 제한(900KB)을 초과했습니다.'), { status: 400, code: 'DOCUMENT_TOO_LARGE' });
+      }
+      t.update(ref, updates);
+    };
 
-    const currentStepIdx = typeof data.current_step_index === 'number'
+    const currentIndex = typeof data.current_step_index === 'number'
       ? data.current_step_index
       : (typeof data.current_step_order === 'number' ? data.current_step_order - 1 : 0);
-    assertExpectedStepIndex(currentStepIdx, expected_step_index);
 
-    // 기안자 본인은 어떤 경우에도 승인 불가 (403)
+    // REVIEW #18 & 2차: 종결 단락은 문서 status가 APPROVED이고 그 ANY 단계가 APPROVED일 때만
+    if (action !== 'RESERVE' && data.status !== 'PENDING' && data.status !== 'IN_PROGRESS') {
+      if (data.status === 'APPROVED' && action === 'APPROVED') {
+        const approvedAnyStep = line.find((s: any) =>
+          isParallelStep(s) && s.mode === 'ANY' && s.status === 'APPROVED' && s.approvers.some((a: any) => a.uid === approverUid)
+        );
+        if (approvedAnyStep) {
+          return { success: true, code: 'ALREADY_COMPLETED', message: '이미 다른 결재자에 의해 합의가 완료된 단계입니다.', stepDone: true };
+        }
+      }
+      const err: any = new Error('이미 처리 완료된 결재 문서입니다.');
+      err.status = 400;
+      throw err;
+    }
+
+    const currentStep = line[currentIndex] || {};
+    const isCurrentStepMember = isParallelStep(currentStep)
+      ? currentStep.approvers?.some((a: any) => a.uid === approverUid)
+      : ((currentStep.uid || currentStep.approverUid) === approverUid);
+
+    if (!isCurrentStepMember) {
+      const pastAnyStep = line.slice(0, currentIndex).find((s: any) =>
+        isParallelStep(s) && s.mode === 'ANY' && s.status === 'APPROVED' && s.approvers.some((a: any) => a.uid === approverUid)
+      );
+      if (pastAnyStep && action === 'APPROVED') {
+        return { success: true, code: 'ALREADY_COMPLETED', message: '이미 다른 결재자에 의해 합의가 완료된 단계입니다.', stepDone: true };
+      }
+    }
+
+    assertExpectedStepIndex(currentIndex, expected_step_index);
+
     const docRequester = data.requester_uid || data.uid;
     if (docRequester && approverUid === docRequester) {
       const err: any = new Error('기안자 본인은 결재를 승인할 수 없습니다.');
@@ -177,11 +226,15 @@ export async function processApprovalRequest(
       throw err;
     }
 
-    const policyRef = db.collection('Companies').doc(company_code).collection('Settings').doc('approval_policy');
-    const policySnap = await t.get(policyRef);
+    const policySnap = await t.get(db.collection('Companies').doc(company_code).collection('Settings').doc('approval_policy'));
     const policy: ApprovalPolicyConfig = policySnap.exists
-      ? { ...DEFAULT_APPROVAL_POLICY, ...(policySnap.data() as ApprovalPolicyConfig) }
-      : DEFAULT_APPROVAL_POLICY;
+      ? { ...DEFAULT_APPROVAL_POLICY, ...(policySnap.data() as ApprovalPolicyConfig) } : DEFAULT_APPROVAL_POLICY;
+
+    if (action === 'REJECTED' && (APPROVAL_POLICY.REQUIRE_COMMENT_ON_REJECT || policy.requireCommentOnReject) && !comment?.trim()) {
+      const err: any = new Error('반려 시 의견 작성이 필수입니다.');
+      err.status = 400;
+      throw err;
+    }
 
     const docType = data.doc_type || data.type || '';
     const docAmount = Number(data.amount || data.total_amount || 0);
@@ -191,263 +244,203 @@ export async function processApprovalRequest(
     }
 
     if (targetCol === 'Workflow_Docs') {
-      const currentOrder = data.current_step_order || 1;
-      const line = data.approval_line || [];
-      const currentStep = line.find((s: any) => s.stepOrder === currentOrder) || line[currentOrder - 1];
-
-      // Workflow_Docs BOLA 재검증 (pending_since 우선 사용)
-      const pendingTime = data.pending_since || (typeof data.created_at?.toDate === 'function' ? data.created_at.toDate().toISOString() : typeof data.created_at === 'string' ? data.created_at : undefined);
-      const authResult = await resolveApproverAuth(t, company_code, approverUid, currentStep?.approverUid, pendingTime, data.branch, docRequester);
-
-      const updatedLine = line.map((step: any) => {
-        if (step.stepOrder === currentOrder) {
-          const isProxyStep = !authResult.isMyTurn;
-          const statusVal = action === 'REJECTED' ? 'REJECTED' : (isProxyStep ? 'SKIPPED' : 'APPROVED');
-          const nameVal = actualApproverStr || (isProxyStep ? `${authResult.approverName} (${authResult.skipReason || '직권/대리 결재'})` : authResult.approverName);
-          return {
-            ...step,
-            approverUid,
-            approverName: nameVal,
-            status: statusVal,
-            skip_reason: isProxyStep ? authResult.skipReason : undefined,
-            comment: comment || (action === 'APPROVED' ? (isProxyStep ? `${authResult.skipReason || '직권/대리'} 승인합니다.` : '승인합니다.') : '반려합니다.'),
-            actedAt: new Date().toISOString(),
-            ...(action === 'APPROVED' && signatureDataUrl ? { stamp_url: signatureDataUrl } : {})
-          };
-        }
-        return step;
+      return processWorkflowDocInTransaction({
+        t, company_code, docRef, data, approverUid, action,
+        comment, actualApproverStr, signatureDataUrl, docRequester
       });
-
-      let nextOrder = currentOrder;
-      let nextStatus = data.status;
-
-      if (action === 'REJECTED') {
-        nextStatus = 'REJECTED';
-      } else {
-        if (currentOrder >= (data.total_steps || updatedLine.length)) {
-          nextStatus = 'COMPLETED';
-        } else {
-          nextOrder = currentOrder + 1;
-        }
-      }
-
-      const isWorkflowCompleted = nextStatus === 'COMPLETED';
-      const workflowHashFields = isWorkflowCompleted
-        ? {
-            content_hash: computeApprovalContentHash({ ...data, approval_line: updatedLine, status: 'COMPLETED' }),
-            hashed_at: new Date().toISOString(),
-          }
-        : {};
-
-      t.update(docRef, {
-        current_step_order: nextOrder,
-        approval_line: updatedLine,
-        status: nextStatus,
-        pending_since: nextStatus === 'COMPLETED' ? null : new Date().toISOString(),
-        ...workflowHashFields,
-        updated_at: FieldValue.serverTimestamp()
-      });
-      return { success: true, status: nextStatus };
     }
 
-    // Approvals & LeaveRequests
-    const line = Array.isArray(data.approval_line) ? [...data.approval_line] : [];
-    const currentIndex = data.current_step_index || 0;
-
     if (action === 'RESERVE') {
-      const myStepIdx = line.findIndex((s: any, idx: number) => idx > currentIndex && s.uid === approverUid);
+      const myStepIdx = line.findIndex((s: any, idx: number) => idx > currentIndex && (s.uid === approverUid || s.approverUid === approverUid));
       if (myStepIdx === -1) throw Object.assign(new Error('결재 예약 대상이 아닙니다.'), { status: 400 });
+      if (isParallelStep(line[myStepIdx])) {
+        throw Object.assign(new Error('합의 단계는 결재 예약을 지원하지 않습니다.'), { status: 400, code: 'PARALLEL_NOT_SUPPORTED' });
+      }
       line[myStepIdx].is_auto_approved = true;
-      t.update(docRef, {
-        approval_line: line,
-        updated_at: FieldValue.serverTimestamp()
-      });
+      t.update(docRef, { approval_line: line, updated_at: FieldValue.serverTimestamp() });
       return { success: true };
     }
 
-    // 단순 결재 (결재선 없는 문서: 기안자 403, 대표/이사 이상만 허용)
     if (line.length === 0) {
       const approverDocSnap = await t.get(db.collection('Users').doc(approverUid));
       const approverData = approverDocSnap.data() || {};
-
       if (approverData.company_code && approverData.company_code !== company_code) {
-        const err: any = new Error('타 회사의 사용자 문서입니다.');
-        err.status = 403;
-        throw err;
+        throw Object.assign(new Error('타 회사의 사용자 문서입니다.'), { status: 403 });
       }
-
       if (approverData.is_approved !== true) {
-        const err: any = new Error('미승인 계정은 결재를 수행할 수 없습니다.');
-        err.status = 403;
-        throw err;
+        throw Object.assign(new Error('미승인 계정은 결재를 수행할 수 없습니다.'), { status: 403 });
       }
-
       const approverRank: RankType = (approverData.rank as RankType) || '사원';
       const approverRole = approverData.role || 'STAFF';
       const approverWeight = RankWeight[approverRank] || 10;
-      const isDirectorOrMaster = approverRole === 'master' || approverRank === '대표' || approverWeight >= (RankWeight['이사'] || 90);
-
-      if (!isDirectorOrMaster) {
-        const err: any = new Error('단순 결재는 대표(master) 또는 직급 가중치 이사 이상만 승인할 수 있습니다.');
-        err.status = 403;
-        throw err;
+      if (approverRole !== 'master' && approverRank !== '대표' && approverWeight < (RankWeight['이사'] || 90)) {
+        throw Object.assign(new Error('단순 결재는 대표(master) 또는 직급 가중치 이사 이상만 승인할 수 있습니다.'), { status: 403 });
       }
-
       if (action === 'APPROVED' && collectionName === 'LeaveRequests' && data.leave_bucket) {
         await verifyLeaveBalanceInTransaction(t, db, company_code, data, docRequester, docId);
       }
-
       const newComment = {
         author: actualApproverStr || approverData.user_name || '결재자',
         text: comment || (action === 'APPROVED' ? '승인합니다.' : '반려합니다.'),
-        action,
-        time: new Date().toISOString()
+        action, time: new Date().toISOString()
       };
       const isSimpleApproved = action === 'APPROVED';
-      const simpleHashFields = isSimpleApproved
-        ? {
-            content_hash: computeApprovalContentHash({ ...data, status: 'APPROVED' }),
-            hashed_at: new Date().toISOString(),
-          }
+      const simpleHash = isSimpleApproved
+        ? { content_hash: computeApprovalContentHash({ ...data, status: 'APPROVED' }), hashed_at: new Date().toISOString() }
         : {};
-
       t.update(docRef, {
-        status: action,
-        comments: FieldValue.arrayUnion(newComment),
-        ...simpleHashFields,
-        updated_at: FieldValue.serverTimestamp()
+        status: action, pending_uids: [], comments: FieldValue.arrayUnion(newComment),
+        ...simpleHash, updated_at: FieldValue.serverTimestamp()
       });
-
       if (action === 'APPROVED') {
-        if (isExpenseDoc(data)) {
-          await postApprovedExpenseJournal(db, t, company_code, data, approverUid, docId, posted);
-        }
-
+        if (isExpenseDoc(data)) await postApprovedExpenseJournal(db, t, company_code, data, approverUid, docId, posted);
         if (data.card_transaction_id) {
-          const cardTxRef = db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id);
-          t.set(cardTxRef, {
-            claimStatus: 'APPROVED',
-            updated_at: FieldValue.serverTimestamp()
-          }, { merge: true });
+          t.set(db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id),
+            { claimStatus: 'APPROVED', updated_at: FieldValue.serverTimestamp() }, { merge: true });
         }
-      } else if (action === 'REJECTED') {
+        notices.push(buildApprovalNotice('COMPLETED', { docId, collectionName, title: data.title, recipients: [docRequester], actorUid: approverUid }));
+      } else {
         if (data.card_transaction_id) {
-          const cardTxRef = db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id);
-          t.set(cardTxRef, {
-            claimStatus: 'APPROVAL_NEEDED',
-            claim_attempt: FieldValue.increment(1),
-            updated_at: FieldValue.serverTimestamp()
-          }, { merge: true });
+          t.set(db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id),
+            { claimStatus: 'APPROVAL_NEEDED', claim_attempt: FieldValue.increment(1), updated_at: FieldValue.serverTimestamp() }, { merge: true });
         }
+        notices.push(buildApprovalNotice('REJECTED', {
+          docId, collectionName, title: data.title, recipients: [docRequester], actorUid: approverUid, reason: comment
+        }));
       }
-
       return { success: true };
     }
 
-    // 다단계 결재 권한 검증 (BOLA & 타임아웃 서버 이중 검증)
-    const currentStep = line[currentIndex] || {};
-    const authResult = await resolveApproverAuth(t, company_code, approverUid, currentStep.uid, data.pending_since, data.branch, docRequester);
+    let stepDone = false;
+    let parallelProgress: any = null;
 
-    if (!authResult.isMyTurn) {
-      line[currentIndex].status = 'SKIPPED';
-      line[currentIndex].skip_reason = authResult.skipReason;
-      line[currentIndex].actual_approver_name = actualApproverStr || `${authResult.approverName} (${authResult.skipReason || '직권/대리 결재'})`;
+    if (isParallelStep(currentStep)) {
+      const approverDocSnap = await t.get(db.collection('Users').doc(approverUid));
+      const approverData = approverDocSnap.data() || {};
+      if (approverData.company_code && approverData.company_code !== company_code) {
+        throw Object.assign(new Error('타 회사의 사용자 문서입니다.'), { status: 403 });
+      }
+      if (approverData.is_approved !== true) {
+        throw Object.assign(new Error('미승인 계정은 결재를 수행할 수 없습니다.'), { status: 403 });
+      }
+      const approverRank: RankType = (approverData.rank as RankType) || '사원';
+      const approverRole = approverData.role || 'STAFF';
+      const isRepresentative = approverRole === 'master' || approverRank === '대표';
+
+      const pRes = applyParallelAction({
+        step: currentStep, approverUid, action, comment, signatureDataUrl,
+        actualApproverStr, isRepresentative, representativeName: approverData.user_name || '대표'
+      });
+      line[currentIndex] = pRes.updatedStep;
+      stepDone = pRes.stepDone;
+      parallelProgress = pRes.progress;
+
+      if (pRes.docRejected) {
+        safeUpdate(docRef, {
+          status: 'REJECTED', approval_line: line, pending_uids: [],
+          comments: FieldValue.arrayUnion({
+            author: actualApproverStr || approverData.user_name || '결재자',
+            text: comment || '반려합니다.', action: 'REJECTED', time: new Date().toISOString(),
+            stepIndex: currentIndex, progress: pRes.progress,
+          }),
+          updated_at: FieldValue.serverTimestamp()
+        });
+        if (data.card_transaction_id) {
+          t.set(db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id),
+            { claimStatus: 'APPROVAL_NEEDED', claim_attempt: FieldValue.increment(1), updated_at: FieldValue.serverTimestamp() }, { merge: true });
+        }
+        notices.push(buildApprovalNotice('REJECTED', {
+          docId, collectionName, title: data.title, recipients: [docRequester], actorUid: approverUid, reason: comment
+        }));
+        return { success: true, status: 'REJECTED', stepDone: true, progress: pRes.progress };
+      }
+
+      if (!stepDone) {
+        const nextPending = calculatePendingUids(line, currentIndex);
+        safeUpdate(docRef, {
+          approval_line: line, pending_uids: nextPending,
+          comments: FieldValue.arrayUnion({
+            author: actualApproverStr || approverData.user_name || '결재자',
+            text: comment || `합의 (${pRes.progress.approved}/${pRes.progress.total})`,
+            action: 'APPROVED', time: new Date().toISOString(),
+            stepIndex: currentIndex, progress: pRes.progress,
+          }),
+          updated_at: FieldValue.serverTimestamp()
+        });
+        return { success: true, status: data.status, stepDone: false, progress: pRes.progress };
+      }
     } else {
-      line[currentIndex].status = action;
-      line[currentIndex].actual_approver_name = actualApproverStr || authResult.approverName;
+      const authResult = await resolveApproverAuth(t, company_code, approverUid, currentStep.uid, data.pending_since, data.branch, docRequester);
+      if (!authResult.isMyTurn) {
+        line[currentIndex].status = 'SKIPPED';
+        line[currentIndex].skip_reason = authResult.skipReason;
+        line[currentIndex].actual_approver_name = actualApproverStr || `${authResult.approverName} (${authResult.skipReason || '직권/대리 결재'})`;
+      } else {
+        line[currentIndex].status = action;
+        line[currentIndex].actual_approver_name = actualApproverStr || authResult.approverName;
+      }
+      if (action === 'APPROVED' && signatureDataUrl) line[currentIndex].stamp_url = signatureDataUrl;
+
+      if (action === 'REJECTED') {
+        safeUpdate(docRef, {
+          status: 'REJECTED', approval_line: line, pending_uids: [],
+          comments: FieldValue.arrayUnion({ author: actualApproverStr, text: comment || '반려합니다.', action: 'REJECTED', time: new Date().toISOString() }),
+          updated_at: FieldValue.serverTimestamp()
+        });
+        if (data.card_transaction_id) {
+          t.set(db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id),
+            { claimStatus: 'APPROVAL_NEEDED', claim_attempt: FieldValue.increment(1), updated_at: FieldValue.serverTimestamp() }, { merge: true });
+        }
+        notices.push(buildApprovalNotice('REJECTED', {
+          docId, collectionName, title: data.title, recipients: [docRequester], actorUid: approverUid, reason: comment
+        }));
+        return { success: true, status: 'REJECTED' };
+      }
+      stepDone = true;
     }
 
-    if (action === 'APPROVED' && signatureDataUrl) {
-      line[currentIndex].stamp_url = signatureDataUrl;
-    }
+    const nextIndex = currentIndex + 1;
+    const isLastStep = nextIndex >= line.length;
 
-    if (action === 'REJECTED') {
-      t.update(docRef, {
-        status: 'REJECTED',
-        approval_line: line,
-        comments: FieldValue.arrayUnion({
-          author: actualApproverStr,
-          text: comment || '반려합니다.',
-          action: 'REJECTED',
-          time: new Date().toISOString()
-        }),
+    if (isLastStep) {
+      if (action === 'APPROVED' && collectionName === 'LeaveRequests' && data.leave_bucket) {
+        await verifyLeaveBalanceInTransaction(t, db, company_code, data, docRequester, docId);
+      }
+      const finalDoc = { ...data, approval_line: line, current_step_index: nextIndex, status: 'APPROVED' };
+      safeUpdate(docRef, {
+        status: 'APPROVED', current_step_index: nextIndex, approval_line: line, pending_uids: [],
+        comments: FieldValue.arrayUnion({ author: actualApproverStr, text: comment || '승인합니다.', action: 'APPROVED', time: new Date().toISOString() }),
+        content_hash: computeApprovalContentHash(finalDoc), hashed_at: new Date().toISOString(), updated_at: FieldValue.serverTimestamp()
+      });
+      if (isExpenseDoc(data)) await postApprovedExpenseJournal(db, t, company_code, data, approverUid, docId, posted);
+      if (data.card_transaction_id) {
+        t.set(db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id),
+          { claimStatus: 'APPROVED', updated_at: FieldValue.serverTimestamp() }, { merge: true });
+      }
+      notices.push(buildApprovalNotice('COMPLETED', { docId, collectionName, title: data.title, recipients: [docRequester], actorUid: approverUid }));
+      return { success: true, status: 'APPROVED', stepDone: true, ...(parallelProgress ? { progress: parallelProgress } : {}) };
+    } else {
+      const nextStep = line[nextIndex];
+      const nextPendingUids = calculatePendingUids(line, nextIndex);
+      safeUpdate(docRef, {
+        current_step_index: nextIndex, approver_name: nextStep.name || nextStep.approver_name || '차순위 결재자',
+        pending_since: new Date().toISOString(), approval_line: line, pending_uids: nextPendingUids,
+        comments: FieldValue.arrayUnion({ author: actualApproverStr, text: comment || '승인 (다음 단계 진행)', action: 'APPROVED', time: new Date().toISOString() }),
         updated_at: FieldValue.serverTimestamp()
       });
-
-      if (data.card_transaction_id) {
-        const cardTxRef = db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id);
-        t.set(cardTxRef, {
-          claimStatus: 'APPROVAL_NEEDED',
-          claim_attempt: FieldValue.increment(1),
-          updated_at: FieldValue.serverTimestamp()
-        }, { merge: true });
-      }
-    } else {
-      const nextIndex = currentIndex + 1;
-      const isLastStep = nextIndex >= line.length;
-
-      if (isLastStep) {
-        if (action === 'APPROVED' && collectionName === 'LeaveRequests' && data.leave_bucket) {
-          await verifyLeaveBalanceInTransaction(t, db, company_code, data, docRequester, docId);
-        }
-
-        const finalDocForHash = { ...data, approval_line: line, current_step_index: nextIndex, status: 'APPROVED' };
-        t.update(docRef, {
-          status: 'APPROVED',
-          current_step_index: nextIndex,
-          approval_line: line,
-          comments: FieldValue.arrayUnion({
-            author: actualApproverStr,
-            text: comment || '승인합니다.',
-            action: 'APPROVED',
-            time: new Date().toISOString()
-          }),
-          content_hash: computeApprovalContentHash(finalDocForHash),
-          hashed_at: new Date().toISOString(),
-          updated_at: FieldValue.serverTimestamp()
-        });
-
-        if (isExpenseDoc(data)) {
-          await postApprovedExpenseJournal(db, t, company_code, data, approverUid, docId, posted);
-        }
-
-        if (data.card_transaction_id) {
-          const cardTxRef = db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id);
-          t.set(cardTxRef, {
-            claimStatus: 'APPROVED',
-            updated_at: FieldValue.serverTimestamp()
-          }, { merge: true });
-        }
-      } else {
-        const nextStep = line[nextIndex];
-        t.update(docRef, {
-          current_step_index: nextIndex,
-          approver_name: nextStep.name || nextStep.approver_name || '차순위 결재자',
-          pending_since: new Date().toISOString(),
-          approval_line: line,
-          comments: FieldValue.arrayUnion({
-            author: actualApproverStr,
-            text: comment || '승인 (다음 단계 진행)',
-            action: 'APPROVED',
-            time: new Date().toISOString()
-          }),
-          updated_at: FieldValue.serverTimestamp()
-        });
-      }
+      notices.push(buildApprovalNotice('STEP_ADVANCE', { docId, collectionName, title: data.title, recipients: nextPendingUids, actorUid: approverUid }));
+      return { success: true, status: data.status, stepDone: true, ...(parallelProgress ? { progress: parallelProgress } : {}) };
     }
-
-    return { success: true };
   });
 
   for (const p of posted) {
     await notifyBudgetCrossing({
-      db,
-      company_code,
-      department_id: p.department_id,
-      account_code: p.account_code,
-      date: p.date,
-      amount: p.amount,
+      db, company_code, department_id: p.department_id, account_code: p.account_code, date: p.date, amount: p.amount,
     }).catch(err => console.warn('[approvalProcessing] notify error:', err));
+  }
+
+  if (notices.length > 0) {
+    await sendApprovalNotices(db, company_code, notices).catch(err => console.warn('[approvalProcessing] notices error:', err));
   }
 
   return result;

@@ -6271,5 +6271,18 @@
   "지급액 입력": "Enter payment amount",
   "지급 실행": "Execute Payment",
   "거래처 선택 (매입처)": "Select Supplier",
-  "거래처 ID 또는 회사명 입력": "Enter Client ID or Company Name"
+  "거래처 ID 또는 회사명 입력": "Enter Client ID or Company Name",
+  "1인 이상": "At Least One (ANY)",
+  "결재선 지정 (합의 단계 포함 - 순서 수동 조정)": "Set Approval Line (Includes Parallel Steps - Manual Reorder)",
+  "단계 풀기": "Unbundle Step",
+  "방식": "Method",
+  "상신 처리에 실패했습니다.": "Failed to submit approval request.",
+  "앞 결재자와 합의": "Bundle as Parallel",
+  "앞 결재자와 합의로 묶기": "Bundle with Previous Approver",
+  "전원 합의": "All Approvers (ALL)",
+  "제목을 입력해주세요.": "Please enter a title.",
+  "지정 가능한 동료가 없어 대표님 단독 승인으로 상신됩니다.": "No colleagues available to assign; submitting for CEO solo approval.",
+  "최소 1명 이상의 결재권자를 지정해주세요.": "Please specify at least one approver.",
+  "합의 단계": "Parallel Step",
+  "휴가 시작일을 입력해주세요.": "Please enter the leave start date."
 }

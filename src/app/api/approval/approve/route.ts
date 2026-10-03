@@ -57,6 +57,10 @@ export async function POST(request: NextRequest) {
       if (!payload) {
         return NextResponse.json({ error: "기안 데이터가 없습니다." }, { status: 400 });
       }
+      const headerIdem = request.headers.get("Idempotency-Key") || request.headers.get("idempotency-key");
+      if (headerIdem && !payload.idempotency_key) {
+        payload.idempotency_key = headerIdem;
+      }
       const result = await approvalService.createRequest(company_code, payload, uid);
       return NextResponse.json({ success: true, ...result }, { status: 200 });
     }
@@ -92,10 +96,23 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error("Approval API Error:", error);
     const msg = String(error?.message || '');
-    if (error.code === 'STEP_ALREADY_PROCESSED') {
+    if (error.code === 'STEP_ALREADY_PROCESSED' || error.code === 'ALREADY_ACTED' || error.code === 'IDEMPOTENCY_CONFLICT') {
       return NextResponse.json(
-        { error: msg || '이미 처리된 결재 단계입니다.', code: 'STEP_ALREADY_PROCESSED' },
+        { error: msg || '이미 처리되었거나 충돌이 발생했습니다.', code: error.code },
         { status: 409 }
+      );
+    }
+    if (error.code === 'PARALLEL_STEP_INVALID' || error.code === 'PARALLEL_NOT_SUPPORTED' ||
+        error.code === 'SIGNATURE_TOO_LARGE' || error.code === 'DOCUMENT_TOO_LARGE') {
+      return NextResponse.json(
+        { error: msg || '잘못된 요청입니다.', code: error.code },
+        { status: 400 }
+      );
+    }
+    if (error.code === 'MODULE_NOT_SUBSCRIBED' || error.code === 'NOT_YOUR_TURN') {
+      return NextResponse.json(
+        { error: msg || '권한이 없습니다.', code: error.code },
+        { status: 403 }
       );
     }
     if (error.code === 'BUDGET_BLOCKED') {
@@ -113,7 +130,12 @@ export async function POST(request: NextRequest) {
     if (error.status === 403 || error.code === 403 || msg.includes('기안자 본인') || msg.includes('대표(master)만') || msg.includes('대표(master) 또는')) {
       return NextResponse.json({ error: msg }, { status: 403 });
     }
-    if (error.status === 400 || error.code === 400 || msg.includes('허용되지 않은 결재') || msg.includes('결재선') || msg === '결재 권한이 없습니다.' || msg === '이미 처리된 결재입니다.' || msg === '이미 처리 완료된 결재 문서입니다.' || msg === '결재 문서를 찾을 수 없습니다.' || msg === '이 결재 문서는 회사 정책상 자필 서명이 필수입니다. 서명 후 다시 시도해주세요.') {
+    const badReqKeywords = [
+      '허용되지 않은 결재', '결재선', '결재 권한이 없습니다.',
+      '이미 처리된 결재입니다.', '이미 처리 완료된 결재 문서입니다.',
+      '결재 문서를 찾을 수 없습니다.', '자필 서명이 필수입니다'
+    ];
+    if (error.status === 400 || error.code === 400 || badReqKeywords.some(k => msg.includes(k))) {
       return NextResponse.json({ error: msg }, { status: 400 });
     }
     if (msg === 'Unauthorized') {

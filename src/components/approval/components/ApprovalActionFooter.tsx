@@ -21,6 +21,7 @@ interface ApprovalActionFooterProps {
   onOpenStampUploader?: () => void;
   canWithdraw?: boolean;
   onWithdraw?: () => Promise<void>;
+  touch?: boolean;
 }
 
 export default function ApprovalActionFooter({
@@ -36,6 +37,7 @@ export default function ApprovalActionFooter({
   onOpenStampUploader,
   canWithdraw,
   onWithdraw,
+  touch = false,
 }: ApprovalActionFooterProps) {
   const { t, formatCurrency } = useLanguage();
 
@@ -83,6 +85,8 @@ export default function ApprovalActionFooter({
     setSignatureDataUrl(dataUrl);
     toast.success(t('서명이 적용되었습니다.') || '서명이 적용되었습니다.');
   };
+
+  const btnH = touch ? 'min-h-11 py-3' : 'py-2.5';
 
   return (
     <div className="p-4 bg-gray-50/90 dark:bg-neutral-950/90 border-t dark:border-neutral-850 shrink-0 space-y-3">
@@ -133,39 +137,47 @@ export default function ApprovalActionFooter({
         value={comment}
         onChange={(e) => setComment(e.target.value)}
         placeholder={t("결재/반려 의견 (반려 시 필수 입력)...") || "결재/반려 의견 (반려 시 필수 입력)..."}
-        className="w-full text-xs p-3 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none dark:text-white resize-none"
+        className={[
+          "w-full text-xs p-3 bg-white dark:bg-neutral-900 border border-gray-200",
+          "dark:border-neutral-800 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none dark:text-white resize-none"
+        ].join(" ")}
         rows={2}
       />
 
       {/* 5. 최종 결재/반려 액션 버튼 */}
-      <div className="flex gap-2">
-        {canWithdraw && onWithdraw && (
-          <button
-            type="button"
-            onClick={onWithdraw}
-            disabled={processing}
-            className="py-2.5 px-3 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50"
-          >
-            <RotateCcw className="w-4 h-4" /> {processing ? t('처리 중...') : t('회수')}
-          </button>
-        )}
+      {(() => {
+        const btnBase = "rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50";
+        return (
+          <div className="flex gap-2">
+            {canWithdraw && onWithdraw && (
+              <button
+                type="button"
+                onClick={onWithdraw}
+                disabled={processing}
+                className={`${btnH} px-3 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 ${btnBase}`}
+              >
+                <RotateCcw className="w-4 h-4" /> {processing ? t('처리 중...') : t('회수')}
+              </button>
+            )}
 
-        <button
-          onClick={() => onAction("REJECTED")}
-          disabled={processing}
-          className="flex-1 py-2.5 bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-900/60 text-red-600 dark:text-red-400 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50"
-        >
-          <X className="w-4 h-4" /> {processing ? '처리 중...' : (t('app.btnReject') || '반려')}
-        </button>
+            <button
+              onClick={() => onAction("REJECTED")}
+              disabled={processing}
+              className={`flex-1 ${btnH} bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-900/60 text-red-600 dark:text-red-400 ${btnBase}`}
+            >
+              <X className="w-4 h-4" /> {processing ? '처리 중...' : (t('app.btnReject') || '반려')}
+            </button>
 
-        <button
-          onClick={handleApproveClick}
-          disabled={processing}
-          className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-md shadow-emerald-500/20"
-        >
-          <Check className="w-4 h-4" /> {processing ? '처리 중...' : (t('app.btnApprove') || '결재 승인')}
-        </button>
-      </div>
+            <button
+              onClick={handleApproveClick}
+              disabled={processing}
+              className={`flex-1 ${btnH} bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20 ${btnBase}`}
+            >
+              <Check className="w-4 h-4" /> {processing ? '처리 중...' : (t('app.btnApprove') || '결재 승인')}
+            </button>
+          </div>
+        );
+      })()}
     </div>
   );
 }

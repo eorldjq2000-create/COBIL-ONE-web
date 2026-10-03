@@ -13,11 +13,13 @@ export async function fetchHybridApprovalDocs(
   company_code: string,
   targetMonth: string,
   apiFetch: ApiFetchFn,
-  onTruncated?: () => void
+  onTruncated?: () => void,
+  options?: { pending?: boolean }
 ): Promise<ApprovalDocItem[]> {
   if (!company_code || !apiFetch) return [];
 
-  const res = await apiFetch(`/api/approval/docs?month=${encodeURIComponent(targetMonth)}`);
+  const pendingParam = options?.pending ? "&pending=1" : "";
+  const res = await apiFetch(`/api/approval/docs?month=${encodeURIComponent(targetMonth)}${pendingParam}`);
   if (!res.ok) {
     const errorData = (await res.json().catch(() => ({}))) as ApprovalDocsResponse;
     throw new Error(errorData.error || `결재 문서 조회 실패 (${res.status})`);
@@ -40,4 +42,13 @@ export async function fetchHybridApprovalDocs(
       created_at: created_at as Timestamp,
     };
   });
+}
+
+export async function fetchPendingApprovalDocs(
+  company_code: string,
+  targetMonth: string,
+  apiFetch: ApiFetchFn,
+  onTruncated?: () => void
+): Promise<ApprovalDocItem[]> {
+  return fetchHybridApprovalDocs(company_code, targetMonth, apiFetch, onTruncated, { pending: true });
 }

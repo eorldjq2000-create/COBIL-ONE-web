@@ -11,45 +11,14 @@ import {
   type Viewer,
   type ApprovalDocLike,
 } from "@/services/approval/approvalDocVisibility";
+import {
+  parseCreatedAtMillis,
+  serializeTimestamps,
+  stripSignaturesForSlim,
+} from "@/lib/approval/docSerialization";
+import { canActOnCurrentStep } from "@/lib/approval/lineHelpers";
 
 const DOCS_LIMIT = 1000;
-
-interface TimestampLike {
-  toMillis: () => number;
-}
-
-function isTimestampLike(obj: unknown): obj is TimestampLike {
-  return typeof obj === "object" && obj !== null && "toMillis" in obj;
-}
-
-function parseCreatedAtMillis(val: unknown): number {
-  if (!val) return 0;
-  if (typeof val === "number") return val;
-  if (val instanceof Timestamp) return val.toMillis();
-  if (isTimestampLike(val)) return val.toMillis();
-  if (val instanceof Date) return val.getTime();
-  if (typeof val === "string") {
-    const parsed = Date.parse(val);
-    return isNaN(parsed) ? 0 : parsed;
-  }
-  return 0;
-}
-
-function serializeTimestamps(val: unknown): unknown {
-  if (val === null || val === undefined) return val;
-  if (val instanceof Timestamp) return val.toMillis();
-  if (isTimestampLike(val)) return val.toMillis();
-  if (val instanceof Date) return val.getTime();
-  if (Array.isArray(val)) return val.map(serializeTimestamps);
-  if (typeof val === "object") {
-    const result: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
-      result[k] = serializeTimestamps(v);
-    }
-    return result;
-  }
-  return val;
-}
 
 export async function GET(request: NextRequest) {
   try {
@@ -102,39 +71,48 @@ export async function GET(request: NextRequest) {
       hrAllowed = false;
     }
 
-    const appQueries = [
-      approvalsRef.where("status", "==", "PENDING").limit(DOCS_LIMIT).get(),
-      approvalsRef.where("created_at", ">=", startTs).where("created_at", "<=", endTs).limit(DOCS_LIMIT).get(),
-    ];
-    const leaveQueries = hrAllowed
-      ? [
-          leavesRef.where("status", "==", "PENDING").limit(DOCS_LIMIT).get(),
-          leavesRef.where("created_at", ">=", startTs).where("created_at", "<=", endTs).limit(DOCS_LIMIT).get(),
-        ]
-      : [];
+    const pendingOnly = searchParams.get("pending") === "1" || searchParams.get("pending_uids") === "1";
+    const appQueries = pendingOnly
+      ? [approvalsRef.where("pending_uids", "array-contains", uid).limit(DOCS_LIMIT).get(),
+         approvalsRef.where("status", "==", "PENDING").limit(DOCS_LIMIT).get()]
+      : [approvalsRef.where("status", "==", "PENDING").limit(DOCS_LIMIT).get(),
+         approvalsRef.where("created_at", ">=", startTs).where("created_at", "<=", endTs).limit(DOCS_LIMIT).get()];
+
+    const leaveQueries = hrAllowed ? (pendingOnly
+      ? [leavesRef.where("pending_uids", "array-contains", uid).limit(DOCS_LIMIT).get(),
+         leavesRef.where("status", "==", "PENDING").limit(DOCS_LIMIT).get()]
+      : [leavesRef.where("status", "==", "PENDING").limit(DOCS_LIMIT).get(),
+         leavesRef.where("created_at", ">=", startTs).where("created_at", "<=", endTs).limit(DOCS_LIMIT).get()]) : [];
 
     const [appSnaps, leaveSnaps] = await Promise.all([
       Promise.all(appQueries),
       Promise.all(leaveQueries),
     ]);
 
-    const pendAppSnap = appSnaps[0];
-    const monthAppSnap = appSnaps[1];
-    const pendLeaveSnap = leaveSnaps[0];
-    const monthLeaveSnap = leaveSnaps[1];
-
     const allSnaps = [...appSnaps, ...leaveSnaps];
     const truncated = allSnaps.some((s) => s.size >= DOCS_LIMIT);
 
+    const filterLegacy = (docData: Record<string, unknown>, qIdx: number) => {
+      if (!pendingOnly || qIdx === 0) return true;
+      if (docData.pending_uids && Array.isArray(docData.pending_uids)) return false;
+      return canActOnCurrentStep(docData, uid, userData.rank, userData.role);
+    };
+
     const uniqueApprovals = new Map<string, Record<string, unknown>>();
-    [...pendAppSnap.docs, ...monthAppSnap.docs].forEach((d) => {
-      uniqueApprovals.set(d.id, { id: d.id, ...d.data() });
+    appSnaps.forEach((snap, qIdx) => {
+      snap.docs.forEach((d) => {
+        const data = d.data();
+        if (filterLegacy(data, qIdx)) uniqueApprovals.set(d.id, { id: d.id, ...data });
+      });
     });
 
     const uniqueLeaves = new Map<string, Record<string, unknown>>();
-    if (hrAllowed && pendLeaveSnap && monthLeaveSnap) {
-      [...pendLeaveSnap.docs, ...monthLeaveSnap.docs].forEach((d) => {
-        uniqueLeaves.set(d.id, { id: d.id, ...d.data() });
+    if (hrAllowed && leaveSnaps.length > 0) {
+      leaveSnaps.forEach((snap, qIdx) => {
+        snap.docs.forEach((d) => {
+          const data = d.data();
+          if (filterLegacy(data, qIdx)) uniqueLeaves.set(d.id, { id: d.id, ...data });
+        });
       });
     }
 
@@ -191,7 +169,15 @@ export async function GET(request: NextRequest) {
     const combined = [...visibleApprovals, ...visibleLeaves];
     combined.sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
 
-    return NextResponse.json(truncated ? { docs: combined, truncated } : { docs: combined }, { status: 200 });
+    const finalDocs: unknown[] =
+      searchParams.get("slim") === "1"
+        ? combined.map((d) => stripSignaturesForSlim(d))
+        : combined;
+
+    return NextResponse.json(
+      truncated ? { docs: finalDocs, truncated } : { docs: finalDocs },
+      { status: 200 }
+    );
   } catch (error: unknown) {
     return apiError(error);
   }

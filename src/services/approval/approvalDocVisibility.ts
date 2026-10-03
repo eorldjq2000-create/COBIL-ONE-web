@@ -42,9 +42,16 @@ export function canSeeApproval(viewer: Viewer, doc: ApprovalDocLike): boolean {
   }
 
   if (Array.isArray(doc.approval_line)) {
-    const isStepApprover = doc.approval_line.some(
-      (step) => step && (step.approverUid === viewer.uid || step.uid === viewer.uid)
-    );
+    const isStepApprover = doc.approval_line.some((step) => {
+      if (!step) return false;
+      if (step.approverUid === viewer.uid || step.uid === viewer.uid) return true;
+      if (Array.isArray(step.approvers)) {
+        return step.approvers.some(
+          (a) => a && (a.uid === viewer.uid || a.approverUid === viewer.uid)
+        );
+      }
+      return false;
+    });
     if (isStepApprover) {
       return true;
     }
@@ -102,9 +109,16 @@ export function canSeeLeave(viewer: Viewer, doc: ApprovalDocLike): boolean {
   }
 
   if (Array.isArray(doc.approval_line)) {
-    const isStepApprover = doc.approval_line.some(
-      (step) => step && (step.approverUid === viewer.uid || step.uid === viewer.uid)
-    );
+    const isStepApprover = doc.approval_line.some((step) => {
+      if (!step) return false;
+      if (step.approverUid === viewer.uid || step.uid === viewer.uid) return true;
+      if (Array.isArray(step.approvers)) {
+        return step.approvers.some(
+          (a) => a && (a.uid === viewer.uid || a.approverUid === viewer.uid)
+        );
+      }
+      return false;
+    });
     if (isStepApprover) {
       return true;
     }

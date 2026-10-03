@@ -4,20 +4,21 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { ApprovalStep } from '@/hooks/usePurchaseOrders';
 import { LEAVE_TYPES } from './constants';
 import { approvalFormBridge } from './ExpenseAccountSelect';
+import type { ApprovalFormStepItem } from './useApprovalFormData';
 
 interface UseApprovalFormSubmitProps {
-  appUser: any;
-  onSubmit: (data: any, approvalLine: ApprovalStep[]) => Promise<void>;
+  appUser: Record<string, unknown> | null;
+  onSubmit: (data: Record<string, unknown>, approvalLine: ApprovalStep[]) => Promise<void>;
   onClose: () => void;
-  availableStaff: any[];
-  selectedApproverIds: string[];
+  availableStaff: Record<string, unknown>[];
+  selectedApproverIds: ApprovalFormStepItem[];
   idempotencyKey: string;
 }
 
 export function buildGeneralApprovalPayload(params: {
   idempotencyKey?: string; docType: string; title: string; content: string;
   amount: string; accountCode: string; isEnterpriseAuto: boolean;
-  fileAttachmentUrl?: string; appUser?: any;
+  fileAttachmentUrl?: string; appUser?: Record<string, unknown> | null;
 }) {
   return {
     idempotency_key: params.idempotencyKey || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'temp-id'),
@@ -27,7 +28,7 @@ export function buildGeneralApprovalPayload(params: {
     is_enterprise_auto: params.docType === '지출결의서' ? false : params.isEnterpriseAuto,
     attached_file_url: params.fileAttachmentUrl || null, leave_type: null,
     start_date: '', end_date: '', reason: '',
-    requester_stamp_url: params.appUser?.stamp_url || null
+    requester_stamp_url: (params.appUser?.stamp_url as string) || null
   };
 }
 
@@ -40,18 +41,18 @@ export function useApprovalFormSubmit({
   idempotencyKey
 }: UseApprovalFormSubmitProps) {
   const { t } = useLanguage();
-  const [docType, setDocTypeState] = useState('기안서');
-  const [accountCode, setAccountCodeState] = useState('');
+  const [docType, setDocTypeState] = useState<string>('기안서');
+  const [accountCode, setAccountCodeState] = useState<string>('');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [amount, setAmount] = useState('');
-  const [leaveType, setLeaveType] = useState('ANNUAL_DAY');
+  const [fileAttachmentUrl, setFileAttachmentUrl] = useState('');
+  const [leaveType, setLeaveType] = useState<string>('ANNUAL_DAY');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
-  const [leaveHours, setLeaveHours] = useState('1'); 
-  const [isEnterpriseAuto, setIsEnterpriseAuto] = useState(false);
-  const [fileAttachmentUrl, setFileAttachmentUrl] = useState<string>('');
+  const [leaveHours, setLeaveHours] = useState('1');
+  const [isEnterpriseAuto, setIsEnterpriseAuto] = useState<boolean>(true);
   const [processing, setProcessing] = useState(false);
 
   const setDocType = (type: string) => {
@@ -79,86 +80,96 @@ export function useApprovalFormSubmit({
     e.preventDefault();
     setProcessing(true);
 
-    const approvalLine: ApprovalStep[] = selectedApproverIds.map(uid => {
-      const s = availableStaff.find(x => x.id === uid);
+    const approvalLine: Record<string, unknown>[] = selectedApproverIds.map((step) => {
+      if (typeof step === 'object' && step !== null && 'uids' in step) {
+        const approvers = step.uids.map((uid) => {
+          const s = availableStaff.find((x) => x.id === uid);
+          return {
+            uid,
+            name: String(s?.user_name || '이름 없음'),
+            rank: String(s?.rank || '사원'),
+            status: 'PENDING',
+          };
+        });
+        return {
+          mode: step.mode || 'ALL',
+          approvers,
+          status: 'PENDING',
+        };
+      }
+
+      const uid = typeof step === 'string' ? step : '';
+      const s = availableStaff.find((x) => x.id === uid);
       return {
-        uid: s.id,
-        name: s.user_name || '이름 없음',
-        rank: s.rank || '사원',
-        status: "PENDING"
+        uid,
+        name: String(s?.user_name || '이름 없음'),
+        rank: String(s?.rank || '사원'),
+        status: 'PENDING',
       };
     });
 
     if (approvalLine.length === 0) {
       if (availableStaff.length > 0) {
-        toast.error("최소 1명 이상의 결재권자를 지정해주세요.");
+        toast.error(t("최소 1명 이상의 결재권자를 지정해주세요.") || "최소 1명 이상의 결재권자를 지정해주세요.");
         setProcessing(false);
         return;
       } else {
-        toast.info("지정 가능한 동료가 없어 대표님 단독 승인으로 상신됩니다.");
+        toast.info(t("지정 가능한 동료가 없어 대표님 단독 승인으로 상신됩니다.") || "지정 가능한 동료가 없어 대표님 단독 승인으로 상신됩니다.");
       }
     }
 
     try {
       if (docType === '휴가신청서') {
         if (!startDate) {
-          toast.error("휴가 시작일을 입력해주세요.");
+          toast.error(t("휴가 시작일을 입력해주세요.") || "휴가 시작일을 입력해주세요.");
           setProcessing(false);
           return;
         }
         const isAnnualHour = leaveType === 'ANNUAL_HOUR';
         const finalHours = isAnnualHour ? Number(leaveHours || 1) : (leaveType.startsWith('HALF') ? 4 : 8);
         const selectedLeaveLabel = LEAVE_TYPES.find(l => l.id === leaveType)?.label || '';
-        
-        await onSubmit({
-          idempotency_key: idempotencyKey || crypto.randomUUID(),
+        const defaultTitle = `${String(appUser?.user_name || '기안자')} 휴가 신청 (${selectedLeaveLabel})`;
+
+        const leavePayload = {
+          idempotency_key: idempotencyKey,
           doc_type: '휴가신청서',
-          leave_type: selectedLeaveLabel,
-          start_date: startDate,
-          end_date: isAnnualHour ? startDate : (endDate || startDate),
-          reason: reason || '',
-          leave_hours: finalHours,
-          title: `${appUser?.user_name || '기안자'} 휴가 신청 (${selectedLeaveLabel})`,
-          content: `유형: ${selectedLeaveLabel}\n기간: ${startDate} ~ ${isAnnualHour ? startDate : (endDate || startDate)}\n사용 시간: ${finalHours}시간\n사유: ${reason}`,
+          title: title || defaultTitle,
+          content: `기간: ${startDate} ~ ${endDate || startDate}\n사유: ${reason}`,
           amount: null,
-          requester_stamp_url: appUser?.stamp_url || null
-        }, approvalLine);
+          account_code: null,
+          is_enterprise_auto: false,
+          attached_file_url: fileAttachmentUrl || null,
+          leave_type: leaveType,
+          start_date: startDate,
+          end_date: endDate || startDate,
+          reason,
+          use_days: isAnnualHour ? finalHours / 8 : (leaveType.startsWith('HALF') ? 0.5 : 1),
+          requester_stamp_url: (appUser?.stamp_url as string) || null
+        };
+        await onSubmit(leavePayload, approvalLine as unknown as ApprovalStep[]);
       } else {
         if (!title.trim()) {
-          toast.error("제목을 기입해주세요.");
+          toast.error(t("제목을 입력해주세요.") || "제목을 입력해주세요.");
           setProcessing(false);
           return;
         }
-
+        const generalPayload = buildGeneralApprovalPayload({
+          idempotencyKey, docType, title, content, amount,
+          accountCode, isEnterpriseAuto, fileAttachmentUrl, appUser
+        });
         if (docType === '지출결의서') {
-          const numAmount = Number(amount);
-          if (!amount || isNaN(numAmount) || numAmount <= 0) {
-            toast.error("지출결의서는 1원 이상의 금액 입력이 필수입니다.");
-            setProcessing(false);
-            return;
-          }
+          const bridgeSpendDate = approvalFormBridge.getSpendDate();
+          const bridgeDeptId = approvalFormBridge.getDepartmentId();
+          if (bridgeSpendDate) (generalPayload as Record<string, unknown>).spend_date = bridgeSpendDate;
+          if (bridgeDeptId) (generalPayload as Record<string, unknown>).department_id = bridgeDeptId;
         }
-
-        const bridgeSpendDate = approvalFormBridge.getSpendDate();
-        const bridgeDeptId = approvalFormBridge.getDepartmentId();
-        let isCancelled = false;
-        const payload = {
-          ...buildGeneralApprovalPayload({
-            idempotencyKey, docType, title, content, amount, accountCode, isEnterpriseAuto, fileAttachmentUrl, appUser
-          }),
-          ...(bridgeSpendDate ? { date: bridgeSpendDate } : (docType === '지출결의서' ? { date: new Date().toISOString().slice(0, 10) } : {})),
-          ...(bridgeDeptId ? { department_id: bridgeDeptId } : {}),
-          t,
-          onCancelled: () => { isCancelled = true; },
-        };
-
-        await onSubmit(payload, approvalLine);
-        if (isCancelled) return;
+        await onSubmit(generalPayload, approvalLine as unknown as ApprovalStep[]);
       }
-      onClose();
       resetForm();
-    } catch {
-      toast.error("결재 기안 제출에 실패했습니다.");
+      onClose();
+    } catch (err: unknown) {
+      console.error("Submission failed", err);
+      toast.error((err as { message?: string })?.message || t("상신 처리에 실패했습니다."));
     } finally {
       setProcessing(false);
     }
