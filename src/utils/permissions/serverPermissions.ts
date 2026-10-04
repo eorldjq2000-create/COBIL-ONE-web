@@ -54,7 +54,7 @@ export async function fetchPermissionContext(
           });
         });
 
-        deptAllowedModules = allowedUnion;
+        deptAllowedModules = allowedUnion.size > 0 ? allowedUnion : null;
       }
     }
   }
@@ -102,7 +102,7 @@ export function evaluateEffectivePermission(
   if (customValue === true) return { allowed: true, source: 'individual' };
   if (customValue === false) return { allowed: false, source: 'individual' };
 
-  if (WRITE_PERMISSION_KEYS.has(moduleKey) && deptAllowedModules !== null) {
+  if (WRITE_PERMISSION_KEYS.has(moduleKey) && deptAllowedModules !== null && deptAllowedModules.size > 0) {
     if (!deptAllowedModules.has(moduleKey as string)) {
       return { allowed: false, source: 'department_block' };
     }
