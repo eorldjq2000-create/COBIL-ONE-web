@@ -9,6 +9,7 @@ import { MODULE_CATALOG, MODULE_IDS, isPurchasable } from '@/lib/subscription/mo
 import { validateAndCalculateExtraSeats, hashSubscriptionIdempotencyKey, hashRequestBody } from '@/lib/billing/seatPurchase';
 import { applySubscriptionPayment } from '@/lib/billing/applySubscriptionPayment';
 import { kstEndOfDayAfter } from '@/lib/kst';
+import { computeRenewalEndDate, isSameModuleConfig } from '@/lib/billing/renewalEndDate';
 
 const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
 
@@ -16,12 +17,10 @@ class InsufficientCreditsError extends Error { name = 'InsufficientCreditsError'
 class InvalidSubscriptionError extends Error { name = 'InvalidSubscriptionError'; }
 class IdempotencyReusedError extends Error { name = 'IdempotencyReusedError'; }
 class ModuleNotForSaleError extends Error {
-  name = 'ModuleNotForSaleError';
-  constructor(public moduleId: string) { super(`MODULE_NOT_FOR_SALE: ${moduleId}`); }
+  name = 'ModuleNotForSaleError'; constructor(public moduleId: string) { super(`MODULE_NOT_FOR_SALE: ${moduleId}`); }
 }
 class SeatBelowAssignedError extends Error {
-  name = 'SeatBelowAssignedError';
-  constructor(message: string, public module?: string, public capacity?: number, public required?: number) { super(message); }
+  name = 'SeatBelowAssignedError'; constructor(message: string, public module?: string, public capacity?: number, public required?: number) { super(message); }
 }
 
 const ALLOWED = new Set<string>(MODULE_IDS);
@@ -116,7 +115,10 @@ export async function POST(request: NextRequest) {
       const remainingCredits = credits - amountToDeduct;
       const creditPaymentId = `CREDIT_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
       const now = new Date();
-      const endDate = kstEndOfDayAfter(now, { months: 1 });
+      const isSameConfig = isSameModuleConfig(companyData, selectedModules, extraSeats);
+      const rawEnd = companyData.subscription_end_date;
+      const currentEnd = rawEnd?.toDate ? rawEnd.toDate() : (rawEnd ? new Date(rawEnd) : null);
+      const endDate = isSameConfig ? computeRenewalEndDate(currentEnd, now, 1) : kstEndOfDayAfter(now, { months: 1 });
 
       // 3. applySubscriptionPayment 호출 (별도 개통 구현 삭제, REVIEW #3)
       const applyResult = await applySubscriptionPayment({
@@ -187,11 +189,8 @@ export async function POST(request: NextRequest) {
     if (error instanceof SeatBelowAssignedError || (error instanceof Error && error.message?.includes('SEAT_BELOW_ASSIGNED'))) {
       const seatErr = error instanceof SeatBelowAssignedError ? error : undefined;
       return NextResponse.json({
-        error: 'SEAT_BELOW_ASSIGNED',
-        message: '현재 배정 인원보다 적은 좌석으로 축소할 수 없습니다.',
-        module: seatErr?.module,
-        capacity: seatErr?.capacity,
-        required: seatErr?.required,
+        error: 'SEAT_BELOW_ASSIGNED', message: '현재 배정 인원보다 적은 좌석으로 축소할 수 없습니다.',
+        module: seatErr?.module, capacity: seatErr?.capacity, required: seatErr?.required,
       }, { status: 409 });
     }
     return apiError(error);
