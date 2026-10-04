@@ -50,7 +50,7 @@ function createReq(code: string, token?: string) {
   return new NextRequest('http://localhost:3000/api/companies/join', {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    body: JSON.stringify({ companyCode: code }),
+    body: JSON.stringify({ companyCode: code, agreeTerms: true, agreePrivacy: true }),
   });
 }
 

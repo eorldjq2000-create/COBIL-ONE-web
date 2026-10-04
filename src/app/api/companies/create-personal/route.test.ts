@@ -67,6 +67,7 @@ describe('POST /api/companies/create-personal MFA & Auth', () => {
     const req = new NextRequest('http://localhost:3000/api/companies/create-personal', {
       method: 'POST',
       headers: { Authorization: 'Bearer test-token' },
+      body: JSON.stringify({ agreeTerms: true, agreePrivacy: true }),
     });
 
     const res = await POST(req);

@@ -8,18 +8,35 @@ import { toast } from "sonner";
 import { Users, LogOut } from "lucide-react";
 import { signOut } from "firebase/auth";
 import { useLanguage } from "@/contexts/LanguageContext";
+import RegisterTermsSection from "@/app/[lang]/register/components/RegisterTermsSection";
+import PolicyModal, { PolicyType } from "@/components/PolicyModal";
 
 export default function JoinCompanyContent() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const [company_code, setCompany_code] = useState("");
   const [loading, setLoading] = useState(false);
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [agreeMarketing, setAgreeMarketing] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalType, setModalType] = useState<PolicyType>('terms');
   const router = useRouter();
   const { currentUser } = useAuth();
+
+  const handleOpenPolicyModal = (type: PolicyType) => {
+    setModalType(type);
+    setIsModalOpen(true);
+  };
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
       toast.error("인증 정보가 없습니다.");
+      return;
+    }
+
+    if (!agreeTerms || !agreePrivacy) {
+      toast.error(t('필수 약관에 동의해주세요.'));
       return;
     }
 
@@ -34,7 +51,9 @@ export default function JoinCompanyContent() {
         },
         body: JSON.stringify({
           // eslint-disable-next-line no-restricted-syntax -- API 요청 바디 기존 키 companyCode
-          companyCode: company_code
+          companyCode: company_code,
+          agreeTerms,
+          agreePrivacy,
         })
       });
 
@@ -60,6 +79,11 @@ export default function JoinCompanyContent() {
 
   const handleCreatePersonalWorkspace = async () => {
     if (!currentUser) return;
+
+    if (!agreeTerms || !agreePrivacy) {
+      toast.error(t('필수 약관에 동의해주세요.'));
+      return;
+    }
     
     setLoading(true);
     try {
@@ -67,8 +91,13 @@ export default function JoinCompanyContent() {
       const res = await fetch("/api/companies/create-personal", {
         method: "POST",
         headers: {
+          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`
-        }
+        },
+        body: JSON.stringify({
+          agreeTerms,
+          agreePrivacy,
+        })
       });
 
       const data = await res.json();
@@ -116,6 +145,16 @@ export default function JoinCompanyContent() {
             />
           </div>
 
+          <RegisterTermsSection
+            agreeTerms={agreeTerms}
+            setAgreeTerms={setAgreeTerms}
+            agreePrivacy={agreePrivacy}
+            setAgreePrivacy={setAgreePrivacy}
+            agreeMarketing={agreeMarketing}
+            setAgreeMarketing={setAgreeMarketing}
+            onOpenPolicyModal={handleOpenPolicyModal}
+          />
+
           <button
             type="submit"
             disabled={loading}
@@ -143,6 +182,8 @@ export default function JoinCompanyContent() {
           </div>
         </form>
       </div>
+
+      <PolicyModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} type={modalType} />
     </main>
   );
 }

@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
         try {
           canWrite = await checkWritePermission(uid, userCompanyCode, 'canWriteProduction', adminDb);
         } catch {
-          canWrite = authResult.userData.role !== 'viewer';
+          return NextResponse.json({ error: '권한 확인 실패' }, { status: 403 });
         }
       }
     }

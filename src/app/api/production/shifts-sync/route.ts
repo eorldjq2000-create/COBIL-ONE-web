@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
 
     const adminDb = getAdminDb();
     const callerRole = verifiedUserData.role as string | undefined;
-    const isMasterOrAdmin = callerRole === 'master' || callerRole === 'admin' || verifiedUserData.user_name === '관리자';
+    const isMasterOrAdmin = callerRole === 'master' || callerRole === 'admin';
     if (!isMasterOrAdmin) {
       const canWrite = await checkWritePermission(authResult.uid, userCompanyCode, 'canWriteProduction', adminDb);
       if (!canWrite) {

@@ -8,9 +8,13 @@ const mocks = vi.hoisted(() => ({
   orderGet: vi.fn(),
   itemsGet: vi.fn(),
   configGet: vi.fn(),
+  checkWritePermission: vi.fn(),
 }));
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkWritePermission: mocks.checkWritePermission,
+}));
 vi.mock('@/lib/fetchWithTimeout', () => ({ fetchWithTimeout: mocks.fetchWithTimeout }));
 vi.mock('@/lib/scm/edi856', () => ({
   generateEdi856AsnText: mocks.generateEdi856AsnText,
@@ -42,6 +46,7 @@ describe('POST /api/scm/edi856/sftp', () => {
       uid: 'user_edi',
       userData: { company_code: 'COMP_A', role: 'staff' },
     });
+    mocks.checkWritePermission.mockResolvedValue(true);
     mocks.generateEdi856AsnText.mockReturnValue('MOCK_EDI_856_CONTENT');
     mocks.orderGet.mockResolvedValue({
       exists: true,

@@ -7,9 +7,13 @@ const mocks = vi.hoisted(() => ({
   txUpdate: vi.fn(),
   txSet: vi.fn(),
   runTransaction: vi.fn(),
+  checkWritePermission: vi.fn(),
 }));
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkWritePermission: mocks.checkWritePermission,
+}));
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: { serverTimestamp: () => 'MOCK_TIMESTAMP' },
 }));
@@ -43,6 +47,7 @@ describe('POST /api/production/routing', () => {
       uid: 'user_routing',
       userData: { company_code: 'COMP_A', name: '김기술', role: 'staff' },
     });
+    mocks.checkWritePermission.mockResolvedValue(true);
 
     mocks.runTransaction.mockImplementation(async (cb: (tx: any) => Promise<any>) => {
       const tx = {

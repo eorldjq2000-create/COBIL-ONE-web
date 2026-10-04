@@ -34,7 +34,7 @@ describe('POST /api/trade/purchase-orders', () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'user-1',
-      userData: { company_code: 'COMP-A' },
+      userData: { company_code: 'COMP-A', role: 'admin' },
     });
 
     mocks.createOrder.mockResolvedValue('PO-2026-0001');

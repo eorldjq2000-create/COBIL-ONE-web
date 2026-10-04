@@ -29,7 +29,7 @@ describe('POST /api/production/shifts-sync', () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'admin-1',
-      userData: { company_code: 'COMP-A', user_name: '관리자' },
+      userData: { company_code: 'COMP-A', role: 'admin', user_name: '관리자' },
     });
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn(() => ({

@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
           ]);
           canWrite = canWh || canSales;
         } catch {
-          canWrite = authResult.userData.role !== 'viewer';
+          return NextResponse.json({ error: '권한 확인 실패' }, { status: 403 });
         }
       }
     }

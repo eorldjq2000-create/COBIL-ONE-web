@@ -4,6 +4,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyTokenWithMfa } from '@/lib/api-auth';
 import { DEFAULT_SIGNUP_TOKENS, expiresAtFor } from '@/lib/tokens/tokenPolicy';
+import { TERMS_VERSION, PRIVACY_VERSION } from '@/lib/legal/policyVersions';
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,9 +15,15 @@ export async function POST(req: NextRequest) {
         { status: authResult.status }
       );
     }
-    
+
     const uid = authResult.uid;
     const decodedToken = authResult.decoded;
+
+    const body = await req.json().catch(() => null);
+    if (body?.agreeTerms !== true || body?.agreePrivacy !== true) {
+      return NextResponse.json({ error: 'REQUIRED_CONSENT_MISSING' }, { status: 400 });
+    }
+
     const now = new Date();
 
     const companyRef = getAdminDb().collection('Companies').doc(uid);
@@ -88,7 +95,11 @@ export async function POST(req: NextRequest) {
       trial_ends_at: trialEndsAt,
       maxStaff: 50,
       maxLists: 50,
-      joined_at: now
+      joined_at: now,
+      terms_agreed_at: now,
+      terms_version: TERMS_VERSION,
+      privacy_agreed_at: now,
+      privacy_version: PRIVACY_VERSION,
     }, { merge: true });
 
     return NextResponse.json({ success: true });

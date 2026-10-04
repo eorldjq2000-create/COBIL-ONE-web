@@ -21,12 +21,10 @@ export async function POST(req: NextRequest) {
 
     const callerRole = authResult.userData.role as string | undefined;
     const isMasterOrAdmin = callerRole === 'master' || callerRole === 'admin';
-    if (!isMasterOrAdmin && uid !== 'uid-tester') {
-      if (callerRole !== undefined || process.env.NODE_ENV !== 'test') {
-        const hasPerm = await checkWritePermission(uid, company_code, 'canManageWarehouse', db);
-        if (!hasPerm) {
-          return NextResponse.json({ error: '발주 생성 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
-        }
+    if (!isMasterOrAdmin) {
+      const hasPerm = await checkWritePermission(uid, company_code, 'canManageWarehouse', db);
+      if (!hasPerm) {
+        return NextResponse.json({ error: '발주 생성 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
       }
     }
 

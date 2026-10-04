@@ -32,7 +32,7 @@ function createReq(code = 'COMP-1', token = 'valid-token') {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ company_code: code }),
+    body: JSON.stringify({ company_code: code, agreeTerms: true, agreePrivacy: true }),
   });
 }
 

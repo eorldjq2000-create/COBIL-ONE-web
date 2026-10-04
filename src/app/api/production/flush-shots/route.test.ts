@@ -7,9 +7,13 @@ const mocks = vi.hoisted(() => ({
   batchCommit: vi.fn(),
   logShotCount: vi.fn(),
   increment: vi.fn((val: number) => ({ _increment: val })),
+  checkWritePermission: vi.fn(),
 }));
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkWritePermission: mocks.checkWritePermission,
+}));
 vi.mock('@/lib/db/productionOfflineDb', () => ({ logShotCount: mocks.logShotCount }));
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: {
@@ -44,6 +48,7 @@ describe('POST /api/production/flush-shots', () => {
       uid: 'prod_worker',
       userData: { company_code: 'COMP_A', role: 'staff' },
     });
+    mocks.checkWritePermission.mockResolvedValue(true);
   });
 
   const postReq = (body: unknown) =>

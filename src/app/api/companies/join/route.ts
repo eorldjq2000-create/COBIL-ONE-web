@@ -4,6 +4,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyTokenWithMfa } from '@/lib/api-auth';
 import { getPricingConfig } from '@/lib/billing/seatPolicy.server';
 import { getSeatTable } from '@/lib/billing/seatPolicy';
+import { TERMS_VERSION, PRIVACY_VERSION } from '@/lib/legal/policyVersions';
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,7 +18,12 @@ export async function POST(req: NextRequest) {
 
     const uid = authResult.uid;
     const decodedToken = authResult.decoded;
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+
+    if (body?.agreeTerms !== true || body?.agreePrivacy !== true) {
+      return NextResponse.json({ error: 'REQUIRED_CONSENT_MISSING' }, { status: 400 });
+    }
+
     const company_code = body?.company_code ?? body?.['companyCode'];
 
     if (!company_code || typeof company_code !== 'string') {
@@ -98,6 +104,10 @@ export async function POST(req: NextRequest) {
           user_name: userSnap.data()?.user_name || decodedToken.name || decodedToken.email?.split('@')[0] || '직원',
           is_approved: false,
           planType: companyData?.planType || 'COMPANY_5',
+          terms_agreed_at: now,
+          terms_version: TERMS_VERSION,
+          privacy_agreed_at: now,
+          privacy_version: PRIVACY_VERSION,
         },
         { merge: true }
       );
