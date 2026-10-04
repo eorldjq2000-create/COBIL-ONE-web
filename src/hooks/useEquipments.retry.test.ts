@@ -29,7 +29,7 @@ describe('useEquipments retry behavior (UX-403)', () => {
 
     const ctx: FlushContext = {
       memoryBuffer,
-      companyCode: 'TEST_CO',
+      company_code: 'TEST_CO',
       apiFetch,
       edgeDb: mockEdgeDb,
       t: (key: string) => key,
@@ -97,7 +97,7 @@ describe('useEquipments retry behavior (UX-403)', () => {
 
     const ctx: FlushContext = {
       memoryBuffer,
-      companyCode: 'TEST_CO',
+      company_code: 'TEST_CO',
       apiFetch,
       edgeDb: mockEdgeDb,
       t: (key: string) => key,

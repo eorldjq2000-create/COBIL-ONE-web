@@ -95,10 +95,10 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
-    const companyCode = String(pendingData.company_code || authResult.userData.company_code || '').trim();
+    const company_code = String(pendingData.company_code || authResult.userData.company_code || '').trim();
 
     const applyResult = await adminDb.runTransaction(async (transaction) => {
-      const companyRef = adminDb.collection('Companies').doc(companyCode);
+      const companyRef = adminDb.collection('Companies').doc(company_code);
       const companySnap = await transaction.get(companyRef);
       const companyData = companySnap.data() || {};
 

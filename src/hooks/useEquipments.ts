@@ -21,7 +21,7 @@ const edgeDb = new EdgeQueueDB()
 
 export interface FlushContext {
   memoryBuffer: Record<string, number>;
-  companyCode: string;
+  company_code: string;
   apiFetch: (url: string, init?: RequestInit) => Promise<{ ok: boolean; status: number }>;
   edgeDb?: {
     shotsQueue: {
@@ -47,14 +47,14 @@ export async function executeFlushShots(ctx: FlushContext): Promise<boolean> {
     return false;
   }
   const keys = Object.keys(ctx.memoryBuffer);
-  if (keys.length === 0 || !ctx.companyCode) return false;
+  if (keys.length === 0 || !ctx.company_code) return false;
 
   const payload = { ...ctx.memoryBuffer };
 
   try {
     const res = await ctx.apiFetch("/api/production/flush-shots", {
       method: "POST",
-      body: JSON.stringify({ company_code: ctx.companyCode, shots: payload })
+      body: JSON.stringify({ company_code: ctx.company_code, shots: payload })
     });
 
     if (!res.ok) {
@@ -170,7 +170,7 @@ export function useEquipments() {
     }
     return executeFlushShots({
       memoryBuffer: memoryBufferRef.current,
-      companyCode: appUser?.company_code || '',
+      company_code: appUser?.company_code || '',
       apiFetch,
       edgeDb: typeof window !== 'undefined' ? edgeDb : undefined,
       t,

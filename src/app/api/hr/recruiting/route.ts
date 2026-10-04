@@ -33,7 +33,6 @@ export async function POST(request: NextRequest) {
       const userData = authResult.userData;
       const canManageHr = canManageHrServer(userData) ||
         userData.rank === '대표' ||
-        (userData.custom_permissions as Record<string, unknown> | undefined)?.canViewHR === true ||
         resolveViewPermission(userData, null, 'canViewHR');
       if (!canManageHr) {
         return NextResponse.json({ error: '인사 관리 권한이 필요합니다.' }, { status: 403 });

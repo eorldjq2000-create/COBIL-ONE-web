@@ -101,6 +101,7 @@ describe('Token Lots Signup (SPEC §3-2 G4 & §4)', () => {
     const req = new NextRequest('http://localhost:3000/api/companies/create-personal', {
       method: 'POST',
       headers: { Authorization: 'Bearer test-token' },
+      body: JSON.stringify({ agreeTerms: true, agreePrivacy: true }),
     });
 
     const res = await createPersonalPost(req);
@@ -151,6 +152,7 @@ describe('Token Lots Signup (SPEC §3-2 G4 & §4)', () => {
     const req = new NextRequest('http://localhost:3000/api/companies/create-personal', {
       method: 'POST',
       headers: { Authorization: 'Bearer test-token' },
+      body: JSON.stringify({ agreeTerms: true, agreePrivacy: true }),
     });
 
     const res = await createPersonalPost(req);

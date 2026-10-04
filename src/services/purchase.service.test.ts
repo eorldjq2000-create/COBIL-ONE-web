@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PurchaseService } from './purchase.service';
 import { POST as tradePurchaseOrdersPOST } from '@/app/api/trade/purchase-orders/route';
 import { NextRequest } from 'next/server';
+import { verifyUser } from '@/lib/api-auth';
 
 let hasWritten = false;
 const mocks = vi.hoisted(() => {
@@ -95,6 +96,11 @@ describe('PurchaseService.createOrder', () => {
   });
 
   it('trade purchase-orders route returns 500 when error.status is not an integer in 400..599 (e.g. "abc")', async () => {
+    vi.mocked(verifyUser).mockResolvedValueOnce({
+      status: 200,
+      uid: 'uid-tester',
+      userData: { uid: 'uid-tester', company_code: 'COMP-A', role: 'master' },
+    });
     vi.spyOn(PurchaseService, 'createOrder').mockRejectedValueOnce(Object.assign(new Error('Internal boom'), { status: 'abc' }));
     const payload = {
       idempotency_key: '11111111-1111-4111-8111-111111111111', vendor_id: 'V-100', vendor_name: 'Vendor', branch_id: 'HQ', expected_date: '2026-10-01',
