@@ -24,4 +24,4 @@ description: API 키, 패스워드, 그리고 Access Token 등 민감한 자격 
 ---
 
 ## 3. Git 및 설정 추적 방어
-* **.gitignore 검사:** 새로운 환경 변수 파일(`.env.local`, `.env.production`) 또는 임시 자격 증명 json 파일 등이 추가되었을 때, 이 파일들이 [.gitignore](file:///c:/Users/cs376/안티그래비티/COBIL-admin/.gitignore) 파일에 정확히 등록되어 Git 추적에서 제외되는지 매번 확인해야 합니다.
+* **.gitignore 검사:** 새로운 환경 변수 파일(`.env.local`, `.env.production`) 또는 임시 자격 증명 json 파일 등이 추가되었을 때, 이 파일들이 [.gitignore](file:///A:/안티그래비티/COBIL-admin/.gitignore) 파일에 정확히 등록되어 Git 추적에서 제외되는지 매번 확인해야 합니다.
