@@ -87,7 +87,7 @@ describe('calculateOEE', () => {
     expect(Number.isNaN(r.oeePercent)).toBe(false);
   });
 
-  it.skip('BUG: 총생산 NaN 이면 엔진은 NaN 반환(oeeEngine.ts:40-42), 결과는 0~1 범위여야 함', () => {
+  it('총생산 NaN 이어도 결과는 0~1 범위 유한수', () => {
     const r = calculateOEE({ ...base, totalPiecesProduced: NaN });
     expect(Number.isFinite(r.oee)).toBe(true);
     expect(r.oee).toBeGreaterThanOrEqual(0);

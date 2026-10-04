@@ -1,4 +1,4 @@
-import { toKstDateString } from '../kst';
+import { toKstDateString, kstDateStringAfterDays } from '../kst';
 
 export interface CashFlowInflow {
   dueDate: string; // YYYY-MM-DD
@@ -57,8 +57,7 @@ export function forecastCashFlow(input: CashFlowForecastInput): CashFlowForecast
   const today = new Date();
 
   for (let i = 1; i <= daysAhead; i++) {
-    const targetDate = new Date(today.getTime() + (i * 24 * 60 * 60 * 1000));
-    const dateStr = targetDate.toISOString().split('T')[0];
+    const dateStr = kstDateStringAfterDays(i, today);
 
     // 해당 일자 인입/지출 집계
     const dayInflow = inflows

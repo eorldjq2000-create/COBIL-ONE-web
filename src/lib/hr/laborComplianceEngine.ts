@@ -30,7 +30,13 @@ export interface AnnualLeaveAllowanceResult {
  * 근로기준법 제53조 주 52시간 근로시간 준수 여부 검증 가드
  */
 export function checkWeekly52Hours(hours: WorkHoursWeekly): Weekly52HourResult {
-  const { regularHours, overtimeHours, holidayHours } = hours;
+  if (![hours.regularHours, hours.overtimeHours, hours.holidayHours].every(Number.isFinite)) {
+    return { totalHours: 0, isCompliant: false, overtimeExceededHours: 0, status: 'VIOLATION', message: '근무시간 입력값이 올바르지 않습니다.' };
+  }
+  const nonNeg = (v: number) => Math.max(0, v);
+  const regularHours = nonNeg(hours.regularHours);
+  const overtimeHours = nonNeg(hours.overtimeHours);
+  const holidayHours = nonNeg(hours.holidayHours);
   const totalOvertime = overtimeHours + holidayHours;
   const totalHours = regularHours + totalOvertime;
 

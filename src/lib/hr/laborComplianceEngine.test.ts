@@ -55,7 +55,7 @@ describe('checkWeekly52Hours', () => {
     expect(r.status).toBe('NORMAL');
   });
 
-  it.skip('BUG: NaN 입력이면 isCompliant=false 인데 status=NORMAL 로 모순(laborComplianceEngine.ts:38,41)', () => {
+  it('NaN 입력이면 isCompliant=false 이고 status 가 NORMAL 이 아니다(모순 없음)', () => {
     const r = checkWeekly52Hours(hrs(NaN));
     expect(r.isCompliant === false && r.status === 'NORMAL').toBe(false);
   });

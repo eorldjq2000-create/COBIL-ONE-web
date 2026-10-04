@@ -98,7 +98,7 @@ describe('forecastCashFlow', () => {
     expect(r.dailyProjections.map(d => d.dayIndex)).toEqual([1, 6, 11]);
   });
 
-  it.skip('BUG: 날짜 문자열이 UTC 기준(cashFlowForecastEngine.ts:61 toISOString), 법·규칙은 KST', () => {
+  it('예측 날짜는 KST 기준(UTC 16:00 이후 입력에서도 하루 어긋나지 않음)', () => {
     // UTC 2026-03-01T16:00 = KST 2026-03-02 01:00 → 첫 예측일은 KST 기준 03-03 이어야 함
     vi.setSystemTime(new Date('2026-03-01T16:00:00Z'));
     const r = forecastCashFlow({ initialCashBalance: 0, inflows: [], outflows: [], daysAhead: 3 });

@@ -21,13 +21,12 @@ export interface OeeResult {
  * OEE = Availability × Performance × Quality
  */
 export function calculateOEE(input: OeeInput): OeeResult {
-  const {
-    plannedOperatingTimeMinutes,
-    downtimeMinutes,
-    idealCycleTimeSeconds,
-    totalPiecesProduced,
-    goodPiecesProduced,
-  } = input;
+  const n = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const plannedOperatingTimeMinutes = n(input.plannedOperatingTimeMinutes);
+  const downtimeMinutes = n(input.downtimeMinutes);
+  const idealCycleTimeSeconds = n(input.idealCycleTimeSeconds);
+  const totalPiecesProduced = n(input.totalPiecesProduced);
+  const goodPiecesProduced = n(input.goodPiecesProduced);
 
   // 1. 시간 가동률 (Availability)
   const actualOperatingTimeMinutes = Math.max(0, plannedOperatingTimeMinutes - downtimeMinutes);
