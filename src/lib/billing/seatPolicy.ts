@@ -53,7 +53,7 @@ export function getSeatModules(company: CompanyLike, nowMs: number = Date.now())
     return MODULE_IDS.filter((id) => mods[id]?.status === 'ACTIVE' || mods[id]?.status === 'TRIAL');
   }
   const state = getSubscriptionState(company, nowMs);
-  if (state === 'TRIAL') return ['core', 'production', 'sales', 'finance', 'hr', 'approval'];
+  if (state === 'TRIAL') return [...MODULE_IDS];
   if (state === 'LEGACY') return [...MODULE_IDS];
   return [];
 }
@@ -82,6 +82,8 @@ export function getSeatTable(
   let joinCap = 1;
   if (company.subscriptionStatus === 'ACTIVE') {
     joinCap = seatModules.reduce((acc, m) => acc + modules[m].capacity, 0) + 5;
+  } else if (state === 'TRIAL') {
+    joinCap = seatModules.reduce((acc, m) => acc + modules[m].included, 0) + 5;
   } else {
     const limits = getPlanLimits(company);
     joinCap = limits.maxStaff;

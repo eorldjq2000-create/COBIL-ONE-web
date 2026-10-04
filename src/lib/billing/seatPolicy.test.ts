@@ -27,7 +27,21 @@ describe('seatPolicy unit tests', () => {
     const company = { subscriptionStatus: 'TRIAL', trial_ends_at: future };
     const state = getSubscriptionState(company);
     expect(state).toBe('TRIAL');
-    expect(getSeatModules(company)).toEqual(['core', 'production', 'sales', 'finance', 'hr', 'approval']);
+    expect(getSeatModules(company)).toEqual([...MODULE_IDS]);
+  });
+
+  it('trial company gets all 8 modules, joinCap of 45 (8*5+5), and included 5 per module', () => {
+    const future = new Date(Date.now() + 86400000).toISOString();
+    const company = { subscriptionStatus: 'TRIAL', trial_ends_at: future, trial_end: future };
+    const seatModules = getSeatModules(company);
+    expect(seatModules.length).toBe(8);
+    expect(seatModules).toEqual([...MODULE_IDS]);
+
+    const table = getSeatTable(company, dummyPricing);
+    expect(table.joinCap).toBe(45);
+    for (const m of MODULE_IDS) {
+      expect(table.modules[m].included).toBe(5);
+    }
   });
 
   it('determines active module subscription state', () => {
@@ -65,7 +79,7 @@ describe('seatPolicy unit tests', () => {
     expect(table.modules.hr.capacity).toBe(5);
   });
 
-  it('in trial mode, joinCap is 50 and extra seats are ignored', () => {
+  it('in trial mode, joinCap is 45 and extra seats are ignored', () => {
     const future = new Date(Date.now() + 86400000).toISOString();
     const company = {
       subscriptionStatus: 'TRIAL',
@@ -73,7 +87,7 @@ describe('seatPolicy unit tests', () => {
       moduleSeats: { sales: { extra: 10 } },
     };
     const table = getSeatTable(company, dummyPricing);
-    expect(table.joinCap).toBe(50);
+    expect(table.joinCap).toBe(45);
     expect(table.modules.sales.capacity).toBe(5); // default included 5, extra ignored in trial
   });
 
