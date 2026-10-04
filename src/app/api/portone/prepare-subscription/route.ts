@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
     const paymentId = `subscription_${crypto.randomUUID()}`;
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
     // 멱등 조회·진행 중 결제 재시도·SUPERSEDED 처리 등을 트랜잭션으로 (3~4회 읽기/쓰기)
-    type TxOutcome = { type: 'REUSED' } | { type: 'SUCCESS'; response: unknown } | { type: 'OK'; paymentId: string; amount: number; mid_term?: boolean; mid_term_end_date?: string; };
+    type TxOutcome = { type: 'REUSED' } | { type: 'CHANGED' } | { type: 'SUCCESS'; response: unknown } | { type: 'OK'; paymentId: string; amount: number; mid_term?: boolean; mid_term_end_date?: string; };
     let txOutcome: TxOutcome;
     try {
       txOutcome = await adminDb.runTransaction(async (tx): Promise<TxOutcome> => {
@@ -138,6 +138,8 @@ export async function POST(request: NextRequest) {
         }
         const cSnap = await tx.get(companyRef);
         const cData = cSnap.data() || {};
+        // 금액은 트랜잭션 밖 companyData 로 계산했다 — 그 사이 구독이 바뀌었으면 낡은 금액으로 pending 을 만들지 않는다.
+        if (Number(cData.subscription_revision ?? 0) !== Number(companyData.subscription_revision ?? 0)) return { type: 'CHANGED' };
         const prevPendingId = cData.pending_payment_id;
         const prevPendingRef = prevPendingId ? adminDb.collection('PendingPayments').doc(prevPendingId) : null;
         const prevSnap = prevPendingRef ? await tx.get(prevPendingRef) : null;
@@ -180,6 +182,9 @@ export async function POST(request: NextRequest) {
     }
     if (txOutcome.type === 'REUSED') {
       return NextResponse.json({ error: 'IDEMPOTENCY_KEY_REUSED', message: '동일한 멱등 키에 다른 요청 본문' }, { status: 409 });
+    }
+    if (txOutcome.type === 'CHANGED') {
+      return NextResponse.json({ error: 'SUBSCRIPTION_CHANGED' }, { status: 409 });
     }
     if (txOutcome.type === 'SUCCESS') return NextResponse.json(txOutcome.response);
     const resPayload: any = { success: true, paymentId: txOutcome.paymentId, amount: txOutcome.amount };

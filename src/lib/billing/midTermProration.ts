@@ -1,4 +1,4 @@
-import { computeSubscriptionTotal, SubscriptionPricingModule } from './subscriptionPricing';
+import { computeSubscriptionTotal, normalizeCredits, SubscriptionPricingModule } from './subscriptionPricing';
 import { isSameModuleConfig } from './renewalEndDate';
 import { getSeatPriceKey, MODULE_IDS, type ModuleId } from './seatPolicy';
 
@@ -21,6 +21,10 @@ export function computeMidTermCharge(params: {
   const end = companyData.subscription_end_date as any;
   const endDateMs = end && typeof end.toDate === 'function' ? end.toDate().getTime() : (end ? new Date(end).getTime() : 0);
 
+  if (Number.isNaN(endDateMs)) {
+    return { midTerm: false };
+  }
+
   const remainingMs = endDateMs - now;
   if (remainingMs < 24 * 60 * 60 * 1000) {
     return { midTerm: false };
@@ -30,28 +34,37 @@ export function computeMidTermCharge(params: {
     return { midTerm: false };
   }
 
+  // 카탈로그(판매 모듈 목록) 안의 모듈만 비교한다 — 카탈로그 밖 키는 무시.
   const activeMods = (companyData.activeModules || {}) as Record<string, any>;
   const moduleSeats = (companyData.moduleSeats || {}) as Record<string, any>;
+  const toExtra = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
   const oldSelectedMods: Record<string, boolean> = {};
   let oldSeatAmount = 0;
+  let downgrade = false;
+  let upgrade = false;
 
-  for (const mId of Object.keys(activeMods)) {
-    if (activeMods[mId]?.status === 'ACTIVE') {
-      oldSelectedMods[mId] = true;
-      const extra = moduleSeats[mId]?.extra || 0;
-      if (extra > 0) {
-        let unitPrice = 0;
-        if (typeof moduleSeats[mId]?.extraUnitPrice === 'number') {
-          unitPrice = moduleSeats[mId].extraUnitPrice;
-        } else {
-          const pKey = (MODULE_IDS as readonly string[]).includes(mId) ? getSeatPriceKey(mId as ModuleId) : null;
-          if (pKey && typeof pricingConfig[pKey] === 'number') {
-            unitPrice = pricingConfig[pKey] as number;
-          }
-        }
-        oldSeatAmount += extra * unitPrice;
-      }
-    }
+  for (const { id } of modules) {
+    const wasActive = activeMods[id]?.status === 'ACTIVE';
+    const nowSelected = Boolean((selectedModules as Record<string, unknown>)[id]);
+    const oldExtra = wasActive ? toExtra(moduleSeats[id]?.extra) : 0;
+    const newExtra = nowSelected ? toExtra((extraSeats as Record<string, unknown>)[id]) : 0;
+    if (wasActive && !nowSelected) downgrade = true;
+    if (wasActive && nowSelected && newExtra < oldExtra) downgrade = true;
+    if (!wasActive && nowSelected) upgrade = true;
+    if (wasActive && nowSelected && newExtra > oldExtra) upgrade = true;
+    if (!wasActive) continue;
+    oldSelectedMods[id] = true;
+    // 기존 좌석도 저장된 옛 단가가 아니라 현재 단가로 — 신규 좌석(newSeatAmount)과 같은 기준.
+    const pKey = (MODULE_IDS as readonly string[]).includes(id) ? getSeatPriceKey(id as ModuleId) : null;
+    const unitPrice = pKey && typeof pricingConfig[pKey] === 'number' ? (pricingConfig[pKey] as number) : 0;
+    oldSeatAmount += oldExtra * unitPrice;
+  }
+
+  if (downgrade) {
+    return { midTerm: true, error: 'MIDTERM_DOWNGRADE' };
+  }
+  if (!upgrade) {
+    return { midTerm: false };
   }
 
   const oldTotal = computeSubscriptionTotal(modules, oldSelectedMods, 0, allowed, oldSeatAmount);
@@ -62,14 +75,10 @@ export function computeMidTermCharge(params: {
 
   const delta = newMonthlyPrice - oldMonthlyPrice;
 
-  if (delta <= 0) {
-    return { midTerm: true, error: 'MIDTERM_DOWNGRADE' };
-  }
-
+  // 비율 상한 없음: 조기갱신으로 잔여가 30일을 넘으면 그만큼 더 받는다.
   const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-  const ratio = Math.min(1, remainingMs / thirtyDaysMs);
-  let amount = Math.floor((ratio * delta) / 10) * 10;
-  amount = Math.max(100, amount);
+  const ratio = remainingMs / thirtyDaysMs;
+  const amount = Math.max(100, Math.floor((ratio * Math.max(delta, 0)) / 10) * 10);
 
   return { midTerm: true, amount, endDate: new Date(endDateMs), proratedFromMonthly: newMonthlyPrice };
 }
@@ -83,4 +92,25 @@ export function resolvePendingEndDate(pendingData: Record<string, any> | null | 
     return null;
   }
   return d;
+}
+
+// 만료일 이후에 처리된 mid_term 결제는 일반 분기(오늘+1개월)로 새지 않게 막는다.
+export function midTermGuard(
+  pendingData: Record<string, any> | null | undefined,
+  now: number,
+): { kind: 'none' } | { kind: 'keep'; endDate: Date } | { kind: 'expired' } {
+  if (pendingData?.mid_term !== true) return { kind: 'none' };
+  const endDate = resolvePendingEndDate(pendingData, now);
+  return endDate ? { kind: 'keep', endDate } : { kind: 'expired' };
+}
+
+// 카드 결제분 크레딧 차감: remainingCredits 가 있으면 그 값, 없으면 트랜잭션에서 읽은 잔액 − credits_applied.
+export function creditsAfterCardPayment(
+  companyData: Record<string, unknown>,
+  pendingData: Record<string, unknown>,
+): number | undefined {
+  if (pendingData.remainingCredits !== undefined) return Number(pendingData.remainingCredits);
+  const applied = Number(pendingData.credits_applied);
+  if (!Number.isFinite(applied) || applied <= 0) return undefined;
+  return Math.max(0, normalizeCredits(companyData.serviceCredits) - applied);
 }

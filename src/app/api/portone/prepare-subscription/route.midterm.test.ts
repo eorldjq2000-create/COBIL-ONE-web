@@ -129,4 +129,26 @@ describe('POST /api/portone/prepare-subscription midterm', () => {
     expect(mockCreate).toHaveBeenCalledTimes(0);
     expect(mockUpdate).toHaveBeenCalledTimes(0);
   });
+
+  it('트랜잭션 안·밖 subscription_revision 이 다르면 409 SUBSCRIPTION_CHANGED, create 0회', async () => {
+    const endDate = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
+    const company = (rev: number) => ({
+      exists: true,
+      data: () => ({
+        serviceCredits: 0, subscriptionStatus: 'ACTIVE', subscription_end_date: endDate, subscription_revision: rev,
+        activeModules: { scm: { status: 'ACTIVE' } }, moduleSeats: { scm: { extra: 0 } },
+      }),
+    });
+    mockCompanyGet = vi.fn().mockResolvedValueOnce(company(1)).mockResolvedValueOnce(company(2));
+
+    const req = postReq({ selectedModules: { scm: true }, extraSeats: { scm: 1 } });
+    req.headers.set('idempotency-key', 'idem-1236');
+
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(json.error).toBe('SUBSCRIPTION_CHANGED');
+    expect(mockCreate).toHaveBeenCalledTimes(0);
+  });
 });

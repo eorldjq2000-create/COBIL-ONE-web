@@ -4,6 +4,7 @@ import { loadSeatState } from './seatPolicy.server';
 import { buildActiveModules } from './activateModules';
 import { toPurchasedModules } from './purchasedModules';
 import { unionPayerModuleAccess } from './seatPurchase';
+import { midTermGuard, creditsAfterCardPayment } from './midTermProration';
 
 export interface ApplySubscriptionPaymentParams {
   db: Firestore;
@@ -114,9 +115,13 @@ export async function applySubscriptionPayment({
     }
     return { success: false, code: 'SUBSCRIPTION_REVISION_MISMATCH', message: '구독 상태가 변경되어 개통할 수 없습니다.' };
   }
-
+  const guard = midTermGuard(pendingData, now.getTime());
+  if (guard.kind === 'expired') {
+    if (livePending) tx.update(livePending, { status: 'MIDTERM_EXPIRED_REFUND_REQUIRED', error: 'MIDTERM_EXPIRED', updated_at: now });
+    return { success: false, code: 'MIDTERM_EXPIRED_REFUND_REQUIRED', message: '기간 중 변경 결제가 만료일 이후 처리되어 개통할 수 없습니다 (환불 대상).' };
+  }
+  if (guard.kind === 'keep') endDate = guard.endDate;
   const currentInviteRev = Number(companyData.invite_quota_rev ?? 0);
-
   // 좌석 사용량 재계산 및 정원 축소 방어 (REVIEW #9 — 항상 loadSeatState 로 재집계)
   const selMods = (pendingData.selectedModules || {}) as Record<string, boolean>;
   const candMods = MODULE_IDS.filter((m) => Boolean(selMods[m]));
@@ -149,9 +154,8 @@ export async function applySubscriptionPayment({
     subscription_revision: currentSubRev + 1, invite_quota_rev: currentInviteRev + 1,
     pending_payment_id: null, updated_at: now,
   };
-  if (pendingData.remainingCredits !== undefined) {
-    companyUpdates.serviceCredits = Number(pendingData.remainingCredits);
-  }
+  const credits = creditsAfterCardPayment(companyData, pendingData);
+  if (credits !== undefined) companyUpdates.serviceCredits = credits;
 
   const seatPrices = (pendingData.seat_unit_prices || {}) as Record<string, number>;
   const pricingVer = String(pendingData.pricing_version || 'v0');
