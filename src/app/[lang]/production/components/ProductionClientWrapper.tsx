@@ -29,6 +29,9 @@ export function ProductionClientWrapper() {
   
   // 실시간 기상 센서 수신 데이터 상태
   const [realtimeEnv, setRealtimeEnv] = React.useState<MesWeatherData | null>(null);
+  const handleWeatherFetched = React.useCallback((data: MesWeatherData) => {
+    setRealtimeEnv(data);
+  }, []);
 
   // 산안법 연동 공장 환경 안전점검 가드 (기상청 API 실시간 데이터 피드)
   const climateSafeguard = evaluateMesClimateSafeguard({
@@ -89,7 +92,7 @@ export function ProductionClientWrapper() {
         message={t('아직 등록된 BOM 이 없습니다')} actionLabel={t('BOM 등록하기')} href={`/${lang}/production?tab=bom`}
         canCreate={hasPermission(appUser, 'canWriteProduction')} />
       <SnapScrollContainer onSnapChange={handleSnapChange} initialId={initialId}>
-        <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} onWeatherFetched={(data) => setRealtimeEnv(data)} />
+        <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} onWeatherFetched={handleWeatherFetched} />
         <ProductionBomFrame {...productionState} />
         <ProductionOrdersFrame {...productionState} />
 

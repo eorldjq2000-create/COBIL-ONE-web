@@ -53,7 +53,9 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || 'API Error');
+        const err = new Error(errorData.error || 'API Error');
+        Object.assign(err, { status: res.status });
+        throw err;
       }
       return res.json();
     },
@@ -62,8 +64,14 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
       toast.loading(t('저장 중... (임시 상태)'), { id: 'card-save-toast' });
       return { previousCardNo: cardNo };
     },
-    onError: (err) => {
-      toast.error(t('저장 중 오류가 발생했습니다. 다시 시도해주세요.'), { id: 'card-save-toast' });
+    onError: (err: unknown) => {
+      const status = typeof err === 'object' && err !== null && 'status' in err ? (err as { status: unknown }).status : undefined;
+      const message = err instanceof Error ? err.message : '';
+      if (status === 403) {
+        toast.error(message || t('권한이 없습니다.'), { id: 'card-save-toast' });
+      } else {
+        toast.error(t('저장 중 오류가 발생했습니다. 다시 시도해주세요.'), { id: 'card-save-toast' });
+      }
       console.error('Error adding manual card log:', err);
     },
     onSuccess: () => {

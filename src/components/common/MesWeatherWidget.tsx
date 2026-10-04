@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { MesWeatherData } from '@/app/api/external-apis/weather/route';
 import { SyncStatus } from '@/lib/external-apis/apiProxy';
 
@@ -38,6 +38,10 @@ export function MesWeatherWidget({ lang = 'ko', location = '화성 스마트공�
   };
 
   const t = lang === 'en' ? texts.en : texts.ko;
+  const onDataFetchedRef = useRef(onDataFetched);
+  useEffect(() => {
+    onDataFetchedRef.current = onDataFetched;
+  }, [onDataFetched]);
 
   useEffect(() => {
     async function loadEnvData() {
@@ -47,14 +51,14 @@ export function MesWeatherWidget({ lang = 'ko', location = '화성 스마트공�
         if (json.success && json.data) {
           setData(json.data);
           setSyncStatus(json.syncStatus);
-          if (onDataFetched) onDataFetched(json.data);
+          if (onDataFetchedRef.current) onDataFetchedRef.current(json.data);
         }
       } catch {
         setSyncStatus('MOCK_ACTIVE');
       }
     }
     loadEnvData();
-  }, [location, onDataFetched]);
+  }, [location]);
 
   return (
     <div className="p-4 bg-slate-900/90 border border-slate-800 rounded-xl text-slate-100 space-y-3 shadow-lg backdrop-blur-md">

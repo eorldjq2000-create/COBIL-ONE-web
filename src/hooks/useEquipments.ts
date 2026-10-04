@@ -5,10 +5,11 @@ import { collection, onSnapshot } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import Dexie, { Table } from 'dexie'
 import { useApiClient } from '@/lib/apiClient'
+import { useLanguage } from '@/contexts/LanguageContext'
 
 // 8. 로컬 DB 보안 종속성 강제 제어 (Dexie.js v3.2.2+ 락다운 적용)
 class EdgeQueueDB extends Dexie {
-  shotsQueue!: Table<{ equipmentId: string; shots: number }>
+  shotsQueue!: Table<{ equipmentId: string; shots: number; status?: string }>
   constructor() {
     super('CobilEdgeQueueDB')
     this.version(1).stores({
@@ -18,16 +19,114 @@ class EdgeQueueDB extends Dexie {
 }
 const edgeDb = new EdgeQueueDB()
 
+export interface FlushContext {
+  memoryBuffer: Record<string, number>;
+  companyCode: string;
+  apiFetch: (url: string, init?: RequestInit) => Promise<{ ok: boolean; status: number }>;
+  edgeDb?: {
+    shotsQueue: {
+      put: (item: { equipmentId: string; shots: number; status?: string }) => Promise<unknown>;
+      bulkDelete: (keys: string[]) => Promise<unknown>;
+    };
+  };
+  t: (key: string) => string;
+  toast: {
+    error: (msg: string) => void;
+    success: (msg: string) => void;
+  };
+  state: {
+    permissionDenied: boolean;
+    permissionWarned: boolean;
+    retryTimer: NodeJS.Timeout | null;
+  };
+  scheduleRetry: (delayMs?: number) => void;
+}
+
+export async function executeFlushShots(ctx: FlushContext): Promise<boolean> {
+  if (ctx.state.permissionDenied) {
+    return false;
+  }
+  const keys = Object.keys(ctx.memoryBuffer);
+  if (keys.length === 0 || !ctx.companyCode) return false;
+
+  const payload = { ...ctx.memoryBuffer };
+
+  try {
+    const res = await ctx.apiFetch("/api/production/flush-shots", {
+      method: "POST",
+      body: JSON.stringify({ company_code: ctx.companyCode, shots: payload })
+    });
+
+    if (!res.ok) {
+      if (res.status === 403) {
+        ctx.state.permissionDenied = true;
+        if (ctx.edgeDb) {
+          try {
+            for (const eqId of Object.keys(payload)) {
+              await ctx.edgeDb.shotsQueue.put({ equipmentId: eqId, shots: payload[eqId], status: '권한 없음' });
+            }
+          } catch (err) {
+            console.warn("Dexie status update error", err);
+          }
+        }
+        if (!ctx.state.permissionWarned) {
+          ctx.toast.error(ctx.t('설비 샷수를 기록할 권한이 없습니다. 생산 담당자에게 요청하세요.'));
+          ctx.state.permissionWarned = true;
+        }
+        return false;
+      }
+      throw new Error(`Sync Failed: ${res.status}`);
+    }
+
+    for (const eqId of Object.keys(payload)) {
+      ctx.memoryBuffer[eqId] -= payload[eqId];
+      if (ctx.memoryBuffer[eqId] <= 0) delete ctx.memoryBuffer[eqId];
+    }
+
+    if (ctx.edgeDb) {
+      try {
+        await ctx.edgeDb.shotsQueue.bulkDelete(Object.keys(payload));
+      } catch (err) {
+        console.warn("Dexie delete error", err);
+      }
+    }
+    ctx.toast.success(ctx.t("타발수 동기화 완료"));
+    ctx.scheduleRetry(10000);
+    return true;
+  } catch (err) {
+    console.error("Flush error. Keeping data in Dexie/Memory.", err);
+    ctx.scheduleRetry(10000);
+    return false;
+  }
+}
+
 export function useEquipments() {
   const { appUser } = useAuth()
   const apiFetch = useApiClient()
+  const { t } = useLanguage()
   const [equipments, setEquipments] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
-  // 1. 메모리 버퍼 (휘발성)
   const memoryBufferRef = useRef<{ [eqId: string]: number }>({})
+  const stateRef = useRef<{
+    permissionDenied: boolean;
+    permissionWarned: boolean;
+    retryTimer: NodeJS.Timeout | null;
+  }>({
+    permissionDenied: false,
+    permissionWarned: false,
+    retryTimer: null,
+  })
 
-  // 2. 비휘발성 Dexie.js 버퍼 초기화 (전원 차단 유실 방어)
+  const scheduleRetry = (delayMs = 10000) => {
+    if (stateRef.current.retryTimer) {
+      clearTimeout(stateRef.current.retryTimer);
+    }
+    stateRef.current.retryTimer = setTimeout(() => {
+      flushShots();
+    }, delayMs);
+  };
+
   useEffect(() => {
     if (typeof window === 'undefined') return
     const restoreOfflineQueue = async () => {
@@ -43,7 +142,6 @@ export function useEquipments() {
     restoreOfflineQueue()
   }, [])
 
-  // 장비 목록 구독
   useEffect(() => {
     if (!appUser?.company_code) return
     const cc = appUser.company_code
@@ -54,12 +152,8 @@ export function useEquipments() {
     return () => unsub()
   }, [appUser])
 
-  // 타발수 누적 (2중 에지 로깅: 메모리 + Dexie)
   const incrementShot = async (equipmentId: string, count: number = 1) => {
-    // 1) 메모리 로깅
     memoryBufferRef.current[equipmentId] = (memoryBufferRef.current[equipmentId] || 0) + count
-
-    // 2) Dexie.js 동시 로깅 (7번 요구사항: Dual Edge Logging)
     if (typeof window !== 'undefined') {
       try {
         await edgeDb.shotsQueue.put({ equipmentId, shots: memoryBufferRef.current[equipmentId] })
@@ -69,53 +163,27 @@ export function useEquipments() {
     }
   }
 
-  // FIFO 파이프라인 안전 동기화 (Flush)
   const flushShots = async () => {
-    const keys = Object.keys(memoryBufferRef.current)
-    if (keys.length === 0 || !appUser?.company_code) return
-
-    // 백업본 만들기
-    const payload = { ...memoryBufferRef.current }
-    
-    try {
-      // API 전송 (서버에서 Firestore increment() 및 SQLite 단일 큐 엔진 기록)
-      const res = await apiFetch("/api/production/flush-shots", {
-        method: "POST",
-        body: JSON.stringify({ company_code: appUser.company_code, shots: payload })
-      })
-
-      if (!res.ok) throw new Error("Sync Failed")
-
-      // 동기화 성공 시 양쪽 버퍼(메모리 + Dexie) 동시 영구 삭제 (2중 로깅 소멸)
-      for (const eqId of Object.keys(payload)) {
-        memoryBufferRef.current[eqId] -= payload[eqId]
-        if (memoryBufferRef.current[eqId] <= 0) delete memoryBufferRef.current[eqId]
-      }
-
-      if (typeof window !== 'undefined') {
-        try {
-          await edgeDb.shotsQueue.bulkDelete(Object.keys(payload))
-        } catch(err) {
-           console.warn("Dexie delete error", err)
-        }
-      }
-      toast.success("타발수 동기화 완료")
-
-    } catch (err) {
-      console.error("Flush error. Keeping data in Dexie/Memory.", err)
+    if (stateRef.current.retryTimer) {
+      clearTimeout(stateRef.current.retryTimer);
+      stateRef.current.retryTimer = null;
     }
+    return executeFlushShots({
+      memoryBuffer: memoryBufferRef.current,
+      companyCode: appUser?.company_code || '',
+      apiFetch,
+      edgeDb: typeof window !== 'undefined' ? edgeDb : undefined,
+      t,
+      toast,
+      state: stateRef.current,
+      scheduleRetry,
+    });
   }
 
-  // 매 10초마다 배치 Flush (Firestore 과금 최적화 및 500 규칙 우회)
   useEffect(() => {
-    const interval = setInterval(flushShots, 10000)
-    return () => clearInterval(interval)
+    scheduleRetry(10000)
+    return () => { if (stateRef.current.retryTimer) clearTimeout(stateRef.current.retryTimer) }
   }, [appUser])
 
-  return {
-    equipments,
-    loading,
-    incrementShot,
-    flushShots
-  }
+  return { equipments, loading, incrementShot, flushShots }
 }

@@ -4,6 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from '@/lib/api-auth';
 import { consumeTokens } from '@/services/tokens/tokenLedger';
 import { canManageHrServer } from '@/utils/permissions/serverPermissions';
+import { resolveViewPermission } from '@/utils/permissions/viewPermissions';
 
 export async function POST(request: NextRequest) {
   try {
@@ -29,7 +30,12 @@ export async function POST(request: NextRequest) {
       if (!uid) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }
-      if (!canManageHrServer(authResult.userData)) {
+      const userData = authResult.userData;
+      const canManageHr = canManageHrServer(userData) ||
+        userData.rank === '대표' ||
+        (userData.custom_permissions as Record<string, unknown> | undefined)?.canViewHR === true ||
+        resolveViewPermission(userData, null, 'canViewHR');
+      if (!canManageHr) {
         return NextResponse.json({ error: '인사 관리 권한이 필요합니다.' }, { status: 403 });
       }
     }

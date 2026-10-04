@@ -6,8 +6,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { hasPermission } from '@/utils/permissions/clientPermissions';
 import { useProductionRouting, RoutingStep } from '@/hooks/useProductionRouting';
-
 import { RoutingBypassModal } from '@/components/production/RoutingBypassModal';
 import { ShieldAlert } from 'lucide-react';
 import ModalPortal from '@/components/common/ModalPortal';
@@ -17,14 +17,14 @@ export default function RoutingContent() {
   const lang = (params?.lang as string) || 'ko';
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const canWriteProduction = hasPermission(appUser, 'canWriteProduction');
   const { steps, loading, isSubmitting, advanceStep, recordWorkResult } = useProductionRouting();
   const [bypassStep, setBypassStep] = useState<RoutingStep | null>(null);
   const [workModalStep, setWorkModalStep] = useState<RoutingStep | null>(null);
   const [goodQtyInput, setGoodQtyInput] = useState<number>(10);
   const [reworkQtyInput, setReworkQtyInput] = useState<number>(0);
   const [scrapQtyInput, setScrapQtyInput] = useState<number>(0);
-  const [workerNameInput, setWorkerNameInput] = useState<string>('');
-  const [memoInput, setMemoInput] = useState<string>('');
+  const [workerNameInput, setWorkerNameInput] = useState<string>(''); const [memoInput, setMemoInput] = useState<string>('');
 
   const handleRecordResult = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,7 +108,7 @@ export default function RoutingContent() {
                     </div>
                   </div>
 
-                  {step.status !== 'COMPLETED' && (
+                  {step.status !== 'COMPLETED' && canWriteProduction && (
                     <div className="pt-1 flex justify-end gap-2">
                       <button onClick={() => setBypassStep(step)} className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 font-bold text-xs rounded-xl flex items-center gap-1">
                         <ShieldAlert className="w-3.5 h-3.5" />{t('긴급 공정 우회')}
@@ -117,10 +117,8 @@ export default function RoutingContent() {
                         onClick={() => {
                           setWorkModalStep(step);
                           setGoodQtyInput(Math.min(10, step.totalQty - step.completedQty));
-                          setReworkQtyInput(0);
-                          setScrapQtyInput(0);
+                          setReworkQtyInput(0); setScrapQtyInput(0); setMemoInput('');
                           setWorkerNameInput((appUser as any)?.name || (appUser as any)?.display_name || '작업자');
-                          setMemoInput('');
                         }}
                         className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl flex items-center gap-1 shadow-sm"
                       >
@@ -208,13 +206,15 @@ export default function RoutingContent() {
               >
                 취소
               </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow disabled:opacity-50"
-              >
-                {isSubmitting ? '등록 중...' : '실적 확정 저장'}
-              </button>
+              {canWriteProduction && (
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow disabled:opacity-50"
+                >
+                  {isSubmitting ? '등록 중...' : '실적 확정 저장'}
+                </button>
+              )}
             </div>
           </form>
         </div>

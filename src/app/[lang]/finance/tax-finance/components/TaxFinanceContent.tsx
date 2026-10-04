@@ -4,12 +4,16 @@ import React from 'react';
 import { ArrowLeft, RefreshCw, Sparkles, PencilLine, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from '@/contexts/AuthContext';
+import { hasPermission } from '@/utils/permissions/clientPermissions';
 import { useTaxFinance } from '@/hooks/useTaxFinance';
 import TaxModal from '@/components/finance/TaxModal';
 import ManualCardModal from '@/components/finance/ManualCardModal';
 
 export default function TaxFinanceContent() {
   const { t, formatCurrency } = useLanguage();
+  const { appUser } = useAuth();
+  const canWriteFinance = hasPermission(appUser, 'canWriteFinance');
   const {
     activeTab, setActiveTab, taxInvoices, cardLogs, loading, isScraping,
     isModalOpen, setIsModalOpen, isManualCardModalOpen, setIsManualCardModalOpen,
@@ -47,21 +51,23 @@ export default function TaxFinanceContent() {
               <><PencilLine className="w-4 h-4" />{t('세금계산서 대장 등록')}</>
             )}
           </button>
-          <button 
-            onClick={isCodefCardEnabled ? handleRunScraping : handleOpenCardManual} 
-            disabled={isScraping} 
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs shadow transition disabled:opacity-50 ${
-              isCodefCardEnabled
-                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                : 'bg-neutral-800 hover:bg-neutral-900 dark:bg-neutral-100 dark:hover:bg-white text-white dark:text-neutral-900'
-            }`}
-          >
-            {isCodefCardEnabled ? (
-              <><RefreshCw className={`w-4 h-4 ${isScraping ? 'animate-spin' : ''}`} />{t('CODEF 실시간 스크래핑')}</>
-            ) : (
-              <><PencilLine className="w-4 h-4" />{t('법인카드 내역 수동 등록')}</>
-            )}
-          </button>
+          {(isCodefCardEnabled || canWriteFinance) && (
+            <button 
+              onClick={isCodefCardEnabled ? handleRunScraping : handleOpenCardManual} 
+              disabled={isScraping} 
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs shadow transition disabled:opacity-50 ${
+                isCodefCardEnabled
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  : 'bg-neutral-800 hover:bg-neutral-900 dark:bg-neutral-100 dark:hover:bg-white text-white dark:text-neutral-900'
+              }`}
+            >
+              {isCodefCardEnabled ? (
+                <><RefreshCw className={`w-4 h-4 ${isScraping ? 'animate-spin' : ''}`} />{t('CODEF 실시간 스크래핑')}</>
+              ) : (
+                <><PencilLine className="w-4 h-4" />{t('법인카드 내역 수동 등록')}</>
+              )}
+            </button>
+          )}
         </div>
       </div>
 

@@ -165,7 +165,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
 
       {/* 6. 스마트 CRM & 영업 파이프라인 */}
       <section id="sales-crm" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
-        <SalesCrmFrame />
+        <SalesCrmFrame canWrite={canWrite} />
       </section>
 
       {/* 7. 거래처별 단가표 */}

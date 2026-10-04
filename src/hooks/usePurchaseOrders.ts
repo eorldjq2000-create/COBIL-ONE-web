@@ -108,14 +108,16 @@ export function usePurchaseOrders() {
            toast.error("이미 처리중인 요청입니다. (중복 방지)");
            return false;
         }
-        throw new Error('API Request Failed');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || '기안 상신 오류');
       }
       
       toast.success("발주 기안이 성공적으로 상신되었습니다.")
       return true
-    } catch (err) {
+    } catch (err: unknown) {
       console.error(err)
-      toast.error("기안 상신 오류")
+      const message = err instanceof Error ? err.message : '';
+      toast.error(message || "기안 상신 오류")
       return false
     }
   }

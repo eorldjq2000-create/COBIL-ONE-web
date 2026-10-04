@@ -11,35 +11,29 @@ import { CrmCustomersTab } from "./crm/CrmCustomersTab";
 import { CrmLeadModal } from "./crm/CrmLeadModal";
 import { CrmOpportunityModal } from "./crm/CrmOpportunityModal";
 
-export default function SalesCrmFrame() {
+interface SalesCrmFrameProps {
+  canWrite?: boolean;
+}
+
+export default function SalesCrmFrame({ canWrite = true }: SalesCrmFrameProps) {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<"opportunities" | "leads" | "customers">("opportunities");
-
   const [opportunities, setOpportunities] = useState<any[]>([]);
   const [leads, setLeads] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-
-  // 모달 상태
   const [showOppModal, setShowOppModal] = useState(false);
   const [showLeadModal, setShowLeadModal] = useState(false);
 
   // 폼 상태
   const [leadForm, setLeadForm] = useState({
-    company_name: "",
-    contact_name: "",
-    contact_phone: "",
-    contact_email: "",
-    interest_item: "",
-    estimated_budget: 0,
+    company_name: "", contact_name: "", contact_phone: "",
+    contact_email: "", interest_item: "", estimated_budget: 0,
   });
 
   const [oppForm, setOppForm] = useState({
-    opportunity_name: "",
-    customer_name: "",
-    expected_amount: 0,
-    expected_close_date: "",
-    win_probability: 20,
+    opportunity_name: "", customer_name: "", expected_amount: 0,
+    expected_close_date: "", win_probability: 20,
   });
 
   const fetchCrmData = async () => {
@@ -86,7 +80,10 @@ export default function SalesCrmFrame() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(leadForm),
       });
-      if (!res.ok) throw new Error("리드 등록 실패");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || t("리드 등록 실패"));
+      }
       toast.success(t("신규 리드가 성공적으로 등록되었습니다."));
       setShowLeadModal(false);
       setLeadForm({ company_name: "", contact_name: "", contact_phone: "", contact_email: "", interest_item: "", estimated_budget: 0 });
@@ -108,7 +105,10 @@ export default function SalesCrmFrame() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(oppForm),
       });
-      if (!res.ok) throw new Error("영업 기회 등록 실패");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || t("영업 기회 등록 실패"));
+      }
       toast.success(t("신규 영업 기회가 등록되었습니다."));
       setShowOppModal(false);
       setOppForm({ opportunity_name: "", customer_name: "", expected_amount: 0, expected_close_date: "", win_probability: 20 });
@@ -119,11 +119,9 @@ export default function SalesCrmFrame() {
   };
 
   const handleAdvanceStage = async (oppId: string, currentStage: string) => {
+    if (!canWrite) return;
     const nextMap: Record<string, string> = {
-      LEAD: "QUALIFIED",
-      QUALIFIED: "PROPOSAL",
-      PROPOSAL: "NEGOTIATION",
-      NEGOTIATION: "WON",
+      LEAD: "QUALIFIED", QUALIFIED: "PROPOSAL", PROPOSAL: "NEGOTIATION", NEGOTIATION: "WON"
     };
     const nextStage = nextMap[currentStage];
     if (!nextStage) return;
@@ -135,7 +133,7 @@ export default function SalesCrmFrame() {
         body: JSON.stringify({ opportunityId: oppId, nextStage }),
       });
       if (!res.ok) {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "단계 변경 실패");
       }
       toast.success(t(`단계가 ${nextStage}(으)로 상향되었습니다.`));
@@ -193,7 +191,7 @@ export default function SalesCrmFrame() {
             </button>
           </div>
 
-          {activeTab === "opportunities" && (
+          {canWrite && activeTab === "opportunities" && (
             <button
               onClick={() => setShowOppModal(true)}
               className="flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
@@ -203,7 +201,7 @@ export default function SalesCrmFrame() {
             </button>
           )}
 
-          {activeTab === "leads" && (
+          {canWrite && activeTab === "leads" && (
             <button
               onClick={() => setShowLeadModal(true)}
               className="flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
@@ -217,10 +215,12 @@ export default function SalesCrmFrame() {
 
       {/* 탭별 뷰 컴포넌트 */}
       {activeTab === "opportunities" && (
-        <CrmOpportunitiesTab
-          opportunities={opportunities}
-          onAdvanceStage={handleAdvanceStage}
-        />
+        <div className={canWrite ? "flex-1 flex flex-col" : "flex-1 flex flex-col [&_button]:hidden"}>
+          <CrmOpportunitiesTab
+            opportunities={opportunities}
+            onAdvanceStage={handleAdvanceStage}
+          />
+        </div>
       )}
       {activeTab === "leads" && <CrmLeadsTab leads={leads} />}
       {activeTab === "customers" && <CrmCustomersTab customers={customers} />}
