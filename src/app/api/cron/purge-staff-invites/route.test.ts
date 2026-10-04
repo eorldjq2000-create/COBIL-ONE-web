@@ -56,10 +56,10 @@ describe('GET /api/cron/purge-staff-invites', () => {
     expect(mockBatchDelete).not.toHaveBeenCalled();
   });
 
-  it('만료 31일 PENDING 만 삭제하고 나머지는 유지, collectionGroup 호출 0회', async () => {
+  it('만료 91일 PENDING 만 삭제하고 나머지는 유지, collectionGroup 호출 0회', async () => {
     mockInvites.push(
-      { id: 'old', data: { status: 'PENDING', expires_at: ts(31) } },
-      { id: 'recent', data: { status: 'PENDING', expires_at: ts(29) } },
+      { id: 'old', data: { status: 'PENDING', expires_at: ts(91) } },
+      { id: 'recent', data: { status: 'PENDING', expires_at: ts(89) } },
       { id: 'future', data: { status: 'PENDING', expires_at: ts(-5) } },
       { id: 'noexp', data: { status: 'PENDING' } },
     );

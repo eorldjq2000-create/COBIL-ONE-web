@@ -1,3 +1,4 @@
+import { resolvePendingEndDate } from '@/lib/billing/midTermProration';
 import { NextResponse } from 'next/server';
 import { verifyPortOneWebhookSignature } from './verify';
 import { resolvePendingPayment } from './paymentResolver';
@@ -103,7 +104,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'AI token purchase processed successfully' }, { status: 200 });
     }
 
-    const endDate = kstEndOfDayAfter(new Date(), { months: 1 });
+    const resolvedEnd = resolvePendingEndDate(pendingData, Date.now());
+    const endDate = resolvedEnd || kstEndOfDayAfter(new Date(), { months: 1 });
 
     const isRenewal = pendingData?.isRenewal;
     const billingKey = pendingData?.billingKey;

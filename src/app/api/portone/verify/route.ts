@@ -1,3 +1,4 @@
+import { resolvePendingEndDate } from '@/lib/billing/midTermProration';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
@@ -110,7 +111,10 @@ export async function POST(request: NextRequest) {
       );
 
       let endDate: Date;
-      if (isRenewal || isSameConfig) {
+      const keep = resolvePendingEndDate(pendingData, now.getTime());
+      if (keep) {
+        endDate = keep;
+      } else if (isRenewal || isSameConfig) {
         const rawEnd = companyData.subscription_end_date;
         const currentEnd = rawEnd?.toDate ? rawEnd.toDate() : (rawEnd ? new Date(rawEnd) : null);
         endDate = computeRenewalEndDate(currentEnd, now, 1);
