@@ -89,13 +89,13 @@ describe('priceBookEngine', () => {
     expect(result.discountAmount).toBe(0);
   });
 
-  it.skip('BUG: 음수 수량 입력 시 totalAmount가 음수로 계산됨(src/lib/sales/priceBookEngine.ts:45), 0 이상이어야 함', () => {
+  it('음수 수량은 0 으로 — totalAmount 0 이상', () => {
     // 음수 수량(-5) 입력 시 totalAmount가 음수가 아닌 0 이상이어야 함
     const result = calculateTieredPrice({ basePrice: 10000, qty: -5 });
     expect(result.totalAmount).toBeGreaterThanOrEqual(0);
   });
 
-  it.skip('BUG: 수량 NaN 입력 시 totalAmount가 NaN으로 전파됨(src/lib/sales/priceBookEngine.ts:45), 유효한 숫자여야 함', () => {
+  it('NaN 수량이어도 totalAmount 는 유한수', () => {
     // NaN 수량 입력 시 totalAmount가 NaN이 아닌 유효한 유한수(Finite)여야 함
     const result = calculateTieredPrice({ basePrice: 10000, qty: NaN });
     expect(Number.isFinite(result.totalAmount)).toBe(true);

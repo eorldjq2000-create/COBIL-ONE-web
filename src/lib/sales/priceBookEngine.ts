@@ -26,7 +26,10 @@ export function calculateTieredPrice(params: {
   totalAmount: number;
   discountAmount: number;
 } {
-  const { basePrice, customerGrade = 'STANDARD', qty = 1, customDiscountRate } = params;
+  const { basePrice, customerGrade = 'STANDARD', customDiscountRate } = params;
+  // 음수·NaN 수량은 0 으로 — 합계가 음수·NaN 으로 화면·전표에 번지지 않게.
+  const rawQty = params.qty ?? 1;
+  const qty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 0;
 
   let discountRate = DEFAULT_PRICE_TIERS[customerGrade.toUpperCase()] ?? 0;
 

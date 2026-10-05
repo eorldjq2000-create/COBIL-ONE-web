@@ -158,7 +158,7 @@ describe('qmsSpecValidator', () => {
     expect(validateSpecMeta({ item_key: 'KEY', item_name: '볼트', inspection_type: 'INCOMING', aql_value: 9.9 }).valid).toBe(false);
   });
 
-  it.skip('BUG: PASS_FAIL 항목에 lower: null 전달 시 유효하지 않음으로 거부됨(src/lib/qms/qmsSpecValidator.ts:57)', () => {
+  it('합/부 항목의 lower·upper null 은 "지정 안 함"으로 통과', () => {
     // QmsSpecItem 타입에서 lower는 number | null | undefined이나 소스에서 it.lower !== undefined로 검사하여 null도 거부함
     const items: QmsSpecItem[] = [
       { item_no: 1, name: '외관검사', type: 'PASS_FAIL', lower: null, upper: null, critical: false },

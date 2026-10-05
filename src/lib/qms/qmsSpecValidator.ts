@@ -54,7 +54,8 @@ export function validateSpecItems(items: QmsSpecItem[]): { valid: boolean; error
         return { valid: false, error: `항목 '${trimmedName}'의 하한값(${it.lower})이 상한값(${it.upper})보다 큽니다.` };
       }
     } else {
-      if (it.lower !== undefined || it.upper !== undefined) {
+      // 타입상 lower·upper 는 number | null | undefined — null 은 "지정 안 함"이다(측정형 분기 :42-43 과 같은 기준).
+      if ((it.lower !== undefined && it.lower !== null) || (it.upper !== undefined && it.upper !== null)) {
         return { valid: false, error: `합/부형 항목 '${trimmedName}'은 하한/상한값을 지정할 수 없습니다.` };
       }
     }
