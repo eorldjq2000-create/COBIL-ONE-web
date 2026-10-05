@@ -8,30 +8,43 @@ describe('HR MBO Period Actions Behavior — mboPeriodActions', () => {
   let deptsStore: Map<string, any>;
   let batchCommitCount: number;
 
+  const makePeriodDoc = (id?: string) => {
+    const docId = id || `period_${periodsStore.size + 1}`;
+    return {
+      id: docId,
+      type: 'period',
+      get: async () => ({ id: docId, exists: periodsStore.has(docId), data: () => periodsStore.get(docId) }),
+      set: async (data: any) => periodsStore.set(docId, data),
+      update: async (data: any) => {
+        const prev = periodsStore.get(docId) || {};
+        periodsStore.set(docId, { ...prev, ...data });
+      },
+    };
+  };
+
+  const makePeriodQuery = (filters: Array<{ f: string; v: any }>) => ({
+    where: (f2: string, _op2: string, v2: any) => makePeriodQuery([...filters, { f: f2, v: v2 }]),
+    get: async () => {
+      const docs: any[] = [];
+      periodsStore.forEach((d, id) => {
+        if (filters.every((flt) => d[flt.f] === flt.v)) docs.push({ id, exists: true, data: () => d });
+      });
+      return { empty: docs.length === 0, docs };
+    },
+  });
+
   const mockCompanyRef = {
     collection: (colName: string) => {
       if (colName === 'MboEvaluationPeriods') {
         return {
-          doc: (id?: string) => {
-            const docId = id || `period_${periodsStore.size + 1}`;
-            return {
-              id: docId,
-              set: async (data: any) => periodsStore.set(docId, data),
-              update: async (data: any) => {
-                const prev = periodsStore.get(docId) || {};
-                periodsStore.set(docId, { ...prev, ...data });
-              },
-            };
-          },
+          doc: (id?: string) => makePeriodDoc(id),
+          where: (f: string, _op: string, v: any) => makePeriodQuery([{ f, v }]),
         };
       }
       if (colName === 'Departments') {
         return {
           get: async () => ({
-            docs: Array.from(deptsStore.entries()).map(([id, data]) => ({
-              id,
-              data: () => data,
-            })),
+            docs: Array.from(deptsStore.entries()).map(([id, data]) => ({ id, data: () => data })),
           }),
         };
       }
@@ -39,7 +52,7 @@ describe('HR MBO Period Actions Behavior — mboPeriodActions', () => {
         return {
           doc: (id?: string) => {
             const docId = id || `eval_${evaluationsStore.size + 1}`;
-            return { id: docId };
+            return { id: docId, type: 'eval' };
           },
         };
       }
@@ -69,7 +82,13 @@ describe('HR MBO Period Actions Behavior — mboPeriodActions', () => {
         commit: async () => {
           if (failBatch) throw new Error('Firestore batch commit failure');
           batchCommitCount++;
-          ops.forEach((op) => evaluationsStore.set(op.ref.id, op.data));
+          ops.forEach((op) => {
+            if (op.ref.type === 'period') {
+              periodsStore.set(op.ref.id, op.data);
+            } else {
+              evaluationsStore.set(op.ref.id, op.data);
+            }
+          });
         },
       };
     },
@@ -103,23 +122,22 @@ describe('HR MBO Period Actions Behavior — mboPeriodActions', () => {
       expect(batchCommitCount).toBe(0);
     });
 
-    it('정상 경로: 기간 생성 및 부서 소속 직원별 평가 문서 일괄 생성 (부서 미소속/미존재는 제외)', async () => {
+    it('정상 경로: 기간 생성 및 부서 소속 직원별 평가 문서 일괄 생성', async () => {
       const db = createMockDb();
       const res = await createEvaluationPeriod(mockCompanyRef, db, 'COMP_A', 'admin_1', {
         name: '2026년 상반기 MBO',
         start_date: '2026-01-01',
         end_date: '2026-06-30',
       });
-
       expect(res.success).toBe(true);
-      expect(res.created_evaluations_count).toBe(3); // u1(2개) + u2(1개) = 3개
+      expect(res.created_evaluations_count).toBe(3);
       expect(batchCommitCount).toBe(1);
       expect(periodsStore.size).toBe(1);
       expect(periodsStore.get(res.period_id).status).toBe('OPEN');
     });
 
-    it('부분 실패 [결함 후보]: 배치 커밋 실패 시 period 문서는 이미 생성되어 남는 비원자적 결함 고정', async () => {
-      const dbFail = createMockDb(true); // batch.commit()에서 에러 발생
+    it('부분 실패 방어: 배치 커밋 실패 시 period 문서도 생성되지 않음 (원자적 보장)', async () => {
+      const dbFail = createMockDb(true);
       await expect(
         createEvaluationPeriod(mockCompanyRef, dbFail, 'COMP_A', 'admin_1', {
           name: '2026 상반기',
@@ -128,21 +146,19 @@ describe('HR MBO Period Actions Behavior — mboPeriodActions', () => {
         })
       ).rejects.toThrow('Firestore batch commit failure');
 
-      // periodRef.set()은 이미 실행되었으므로 기간 문서는 잔존 (원자성 결함 후보)
-      expect(periodsStore.size).toBe(1);
+      expect(periodsStore.size).toBe(0);
       expect(evaluationsStore.size).toBe(0);
     });
 
-    it('중복 재시도 [결함 후보]: 동일 이름으로 2회 생성 시 중복 방지 없이 각각 신규 생성', async () => {
+    it('중복 방어: 동일 기간으로 2회 생성 시 409 반환 및 쓰기 0회', async () => {
       const db = createMockDb();
       const payload = { name: '동일기간', start_date: '2026-01-01', end_date: '2026-06-30' };
       const r1 = await createEvaluationPeriod(mockCompanyRef, db, 'COMP_A', 'admin_1', payload);
-      const r2 = await createEvaluationPeriod(mockCompanyRef, db, 'COMP_A', 'admin_1', payload);
-
       expect(r1.success).toBe(true);
-      expect(r2.success).toBe(true);
-      expect(r1.period_id).not.toBe(r2.period_id);
-      expect(periodsStore.size).toBe(2);
+      const r2 = await createEvaluationPeriod(mockCompanyRef, db, 'COMP_A', 'admin_1', payload);
+      expect(r2.status).toBe(409);
+      expect(r2.error).toBe('같은 평가 기간이 이미 있습니다.');
+      expect(periodsStore.size).toBe(1);
     });
   });
 
@@ -151,6 +167,12 @@ describe('HR MBO Period Actions Behavior — mboPeriodActions', () => {
       const res = await closeEvaluationPeriod(mockCompanyRef, 'admin_1', {});
       expect(res.status).toBe(400);
       expect(res.error).toBe('period_id가 필요합니다.');
+    });
+
+    it('미존재 기간 종료: 404 반환', async () => {
+      const res = await closeEvaluationPeriod(mockCompanyRef, 'admin_1', { period_id: 'period_none' });
+      expect(res.status).toBe(404);
+      expect(res.error).toBe('평가 기간을 찾을 수 없습니다.');
     });
 
     it('정상 종료: period 문서 status를 CLOSED로 갱신', async () => {

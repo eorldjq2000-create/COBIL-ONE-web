@@ -31,33 +31,51 @@ describe('HR Department Actions Behavior — createUpdateDept', () => {
     ]);
     writeCount = 0;
 
+    const makeDeptDoc = (deptId?: string) => {
+      const id = deptId || `dept_${deptsStore.size + 1}`;
+      return {
+        id,
+        get: async () => ({ id, exists: deptsStore.has(id), data: () => deptsStore.get(id) }),
+        set: async (data: any, opts?: any) => {
+          writeCount++;
+          deptsStore.set(id, { ...(opts?.merge ? deptsStore.get(id) || {} : {}), ...data });
+        },
+        update: async (data: any) => {
+          writeCount++;
+          deptsStore.set(id, { ...(deptsStore.get(id) || {}), ...data });
+        },
+      };
+    };
+
+    const makeDeptQuery = (filters: Array<{ f: string; v: any }>) => ({
+      where: (f2: string, _op2: string, v2: any) => makeDeptQuery([...filters, { f: f2, v: v2 }]),
+      get: async () => {
+        const docs = Array.from(deptsStore.entries())
+          .filter(([, d]) => filters.every((flt) => d[flt.f] === flt.v))
+          .map(([id, d]) => ({ id, exists: true, data: () => d }));
+        return { empty: docs.length === 0, docs };
+      },
+    });
+
     mocks.getAdminDb.mockReturnValue({
+      runTransaction: async (fn: any) => {
+        let hasWritten = false;
+        return await fn({
+          get: async (target: any) => {
+            if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes');
+            return target.get();
+          },
+          set: (ref: any, data: any, opts?: any) => { hasWritten = true; return ref.set(data, opts); },
+          update: (ref: any, data: any) => { hasWritten = true; return ref.update(data); },
+        });
+      },
       collection: (colName: string) => {
         if (colName === 'Companies') {
           return {
-            doc: (_cCode: string) => ({
-              collection: (_sName: string) => ({
-                doc: (deptId?: string) => {
-                  const id = deptId || `dept_${deptsStore.size + 1}`;
-                  return {
-                    id,
-                    get: async () => ({
-                      id,
-                      exists: deptsStore.has(id),
-                      data: () => deptsStore.get(id),
-                    }),
-                    set: async (data: any, opts?: any) => {
-                      writeCount++;
-                      const prev = opts?.merge ? deptsStore.get(id) || {} : {};
-                      deptsStore.set(id, { ...prev, ...data });
-                    },
-                    update: async (data: any) => {
-                      writeCount++;
-                      const prev = deptsStore.get(id) || {};
-                      deptsStore.set(id, { ...prev, ...data });
-                    },
-                  };
-                },
+            doc: () => ({
+              collection: () => ({
+                doc: (id?: string) => makeDeptDoc(id),
+                where: (f: string, _op: string, v: any) => makeDeptQuery([{ f, v }]),
               }),
             }),
           };
@@ -66,15 +84,10 @@ describe('HR Department Actions Behavior — createUpdateDept', () => {
           return {
             doc: (uid: string) => ({
               id: uid,
-              get: async () => ({
-                id: uid,
-                exists: usersStore.has(uid),
-                data: () => usersStore.get(uid),
-              }),
+              get: async () => ({ id: uid, exists: usersStore.has(uid), data: () => usersStore.get(uid) }),
               update: async (data: any) => {
                 writeCount++;
-                const prev = usersStore.get(uid) || {};
-                usersStore.set(uid, { ...prev, ...data });
+                usersStore.set(uid, { ...(usersStore.get(uid) || {}), ...data });
               },
             }),
           };
@@ -88,15 +101,14 @@ describe('HR Department Actions Behavior — createUpdateDept', () => {
     it('입력 검증 실패: dept_name 또는 branch 누락 시 400 및 쓰기 0회', async () => {
       const res1 = await handleCreateDepartment({ branch: '본사' }, ctxDir);
       const res2 = await handleCreateDepartment({ dept_name: '영업부' }, ctxDir);
-      expect(res1.status).toBe(400);
-      expect(res2.status).toBe(400);
+      expect([res1.status, res2.status]).toEqual([400, 400]);
       expect(writeCount).toBe(0);
     });
 
     it('입력 검증 실패: 유효하지 않은 allowed_modules 시 400 및 쓰기 0회', async () => {
       const res = await handleCreateDepartment({ dept_name: '영업부', branch: '본사', allowed_modules: ['invalidKey'] }, ctxDir);
       expect(res.status).toBe(400);
-      expect(res.data.error).toContain('유효하지 않은 허용 모듈 키입니다');
+      expect((res.data as any).error).toContain('유효하지 않은 허용 모듈 키입니다');
       expect(writeCount).toBe(0);
     });
 
@@ -115,18 +127,28 @@ describe('HR Department Actions Behavior — createUpdateDept', () => {
     it('정상 경로: 본인 지점 지점장 정상 생성 및 Users 부서장 dept_ids 반영', async () => {
       const res = await handleCreateDepartment({ dept_name: '영업부', branch: '본사', head_uid: 'head_1' }, ctxBM_HQ);
       expect(res.status).toBe(200);
-      expect(res.data.success).toBe(true);
-      expect(deptsStore.get(res.data.dept_id!)?.dept_name).toBe('영업부');
-      expect(usersStore.get('head_1')?.dept_ids).toContain(res.data.dept_id!);
+      expect((res.data as any).success).toBe(true);
+      expect(deptsStore.get((res.data as any).dept_id)?.dept_name).toBe('영업부');
+      expect(usersStore.get('head_1')?.dept_ids).toContain((res.data as any).dept_id);
       expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
     });
 
-    it('중복 재시도 [결함 후보]: 동일 부서명으로 2회 생성 시 중복 방지 없이 각각 신규 생성', async () => {
+    it('원자적 방어: 부서장 유저 미존재 시 400 반환 및 쓰기 0회', async () => {
+      const res = await handleCreateDepartment({ dept_name: '신규팀', branch: '본사', head_uid: 'ghost_user' }, ctxDir);
+      expect(res.status).toBe(400);
+      expect((res.data as any).error).toBe('부서장으로 지정한 직원을 찾을 수 없습니다.');
+      expect(writeCount).toBe(0);
+      expect(deptsStore.size).toBe(0);
+    });
+
+    it('중복 재시도: 동일 부서명으로 2회 생성 시 409 반환 및 쓰기 0회', async () => {
       const res1 = await handleCreateDepartment({ dept_name: '마케팅부', branch: '본사' }, ctxDir);
-      const res2 = await handleCreateDepartment({ dept_name: '마케팅부', branch: '본사' }, ctxDir);
       expect(res1.status).toBe(200);
-      expect(res2.status).toBe(200);
-      expect(res1.data.dept_id).not.toBe(res2.data.dept_id);
+      const writesAfterFirst = writeCount;
+      const res2 = await handleCreateDepartment({ dept_name: '마케팅부', branch: '본사' }, ctxDir);
+      expect(res2.status).toBe(409);
+      expect((res2.data as any).error).toBe('같은 이름의 부서가 이미 있습니다.');
+      expect(writeCount).toBe(writesAfterFirst);
     });
   });
 
@@ -162,6 +184,14 @@ describe('HR Department Actions Behavior — createUpdateDept', () => {
       expect(updated.member_uids).toContain('head_2');
       expect(usersStore.get('head_2')?.dept_ids).toContain('dept_1');
       expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('수정 시 중복 방어: 타 부서와 이름 중복 시 409 반환', async () => {
+      deptsStore.set('dept_1', { dept_name: '영업팀', branch: '본사' });
+      deptsStore.set('dept_2', { dept_name: '개발팀', branch: '본사' });
+      const res = await handleUpdateDepartment({ dept_id: 'dept_2', dept_name: '영업팀' }, ctxDir);
+      expect(res.status).toBe(409);
+      expect(res.data.error).toBe('같은 이름의 부서가 이미 있습니다.');
     });
   });
 

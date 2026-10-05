@@ -10,6 +10,18 @@ export async function createEvaluationPeriod(
     return { error: 'name, start_date, end_date가 필요합니다.', status: 400 };
   }
 
+  // 평가 기간 중복 검증
+  const existingPeriodSnap = await companyRef
+    .collection('MboEvaluationPeriods')
+    .where('name', '==', name)
+    .where('start_date', '==', start_date)
+    .where('end_date', '==', end_date)
+    .get();
+
+  if (!existingPeriodSnap.empty) {
+    return { error: '같은 평가 기간이 이미 있습니다.', status: 409 };
+  }
+
   const periodRef = companyRef.collection('MboEvaluationPeriods').doc();
   const periodData = {
     name,
@@ -19,7 +31,6 @@ export async function createEvaluationPeriod(
     created_by: authUid,
     created_at: new Date().toISOString(),
   };
-  await periodRef.set(periodData);
 
   // 전 직원 및 부서 데이터 조회하여 (직원, 소속부서) 조합마다 평가 문서 일괄 생성
   const usersSnap = await db.collection('Users').where('company_code', '==', company_code).get();
@@ -30,8 +41,7 @@ export async function createEvaluationPeriod(
     deptsMap.set(doc.id, { id: doc.id, ...doc.data() });
   });
 
-  const batch = db.batch();
-  let evalCount = 0;
+  const evalDocsToCreate: { ref: any; data: any }[] = [];
 
   for (const uDoc of usersSnap.docs) {
     const uData = uDoc.data();
@@ -78,13 +88,32 @@ export async function createEvaluationPeriod(
         created_at: new Date().toISOString(),
       };
 
-      batch.set(evalRef, evalData);
-      evalCount++;
+      evalDocsToCreate.push({ ref: evalRef, data: evalData });
     }
   }
 
-  await batch.commit();
-  return { success: true, period_id: periodRef.id, created_evaluations_count: evalCount };
+  // 기간 문서 set을 평가 문서들과 같은 batch에 넣어 원자적 commit
+  const firstBatch = db.batch();
+  firstBatch.set(periodRef, periodData);
+
+  const firstBatchEvals = evalDocsToCreate.slice(0, 499);
+  for (const ev of firstBatchEvals) {
+    firstBatch.set(ev.ref, ev.data);
+  }
+  await firstBatch.commit();
+
+  let remaining = evalDocsToCreate.slice(499);
+  while (remaining.length > 0) {
+    const chunk = remaining.slice(0, 500);
+    remaining = remaining.slice(500);
+    const nextBatch = db.batch();
+    for (const ev of chunk) {
+      nextBatch.set(ev.ref, ev.data);
+    }
+    await nextBatch.commit();
+  }
+
+  return { success: true, period_id: periodRef.id, created_evaluations_count: evalDocsToCreate.length };
 }
 
 export async function closeEvaluationPeriod(companyRef: any, authUid: string, payload: any) {
@@ -92,7 +121,12 @@ export async function closeEvaluationPeriod(companyRef: any, authUid: string, pa
   if (!period_id) {
     return { error: 'period_id가 필요합니다.', status: 400 };
   }
-  await companyRef.collection('MboEvaluationPeriods').doc(period_id).update({
+  const periodDocRef = companyRef.collection('MboEvaluationPeriods').doc(period_id);
+  const periodDoc = await periodDocRef.get();
+  if (!periodDoc.exists) {
+    return { error: '평가 기간을 찾을 수 없습니다.', status: 404 };
+  }
+  await periodDocRef.update({
     status: 'CLOSED',
     closed_at: new Date().toISOString(),
     closed_by: authUid,

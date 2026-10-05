@@ -165,11 +165,12 @@ describe('HR Department Actions Behavior — deleteAssignDept', () => {
       expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
     });
 
-    it('[결함 후보]: 존재하지 않는 userUid 배정 시 Users 업데이트는 스킵되나 부서 문서에는 등록됨', async () => {
+    it('외래키 방어: 존재하지 않는 userUid 배정 시 400 반환 및 쓰기 0회', async () => {
       const res = await handleAssignMembers({ dept_id: 'dept_1', member_uids: ['u_ghost_999'] }, ctxDir);
-      expect(res.status).toBe(200);
-      expect(deptsStore.get('dept_1').member_uids).toContain('u_ghost_999');
-      expect(usersStore.has('u_ghost_999')).toBe(false);
+      expect(res.status).toBe(400);
+      expect(res.data.error).toBe('존재하지 않는 직원이 포함되어 있습니다.');
+      expect(commitCount).toBe(0);
+      expect(deptsStore.get('dept_1').member_uids).not.toContain('u_ghost_999');
     });
   });
 });

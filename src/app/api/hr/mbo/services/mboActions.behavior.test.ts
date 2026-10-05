@@ -9,24 +9,40 @@ describe('HR MBO Submission Actions Behavior — mboSubmissionActions', () => {
   let evalStore: Map<string, any>;
   let updateCount: number;
 
+  const makeEvalDoc = (id: string) => ({
+    id,
+    get: async () => ({
+      id,
+      exists: evalStore.has(id),
+      data: () => evalStore.get(id),
+    }),
+    update: async (data: any) => {
+      updateCount++;
+      const prev = evalStore.get(id) || {};
+      evalStore.set(id, { ...prev, ...data });
+    },
+  });
+
   const companyRef = {
+    firestore: {
+      runTransaction: async (fn: (tx: any) => Promise<any>) => {
+        let hasWritten = false;
+        const tx = {
+          get: async (docRef: any) => {
+            if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes');
+            return docRef.get();
+          },
+          update: (docRef: any, data: any) => {
+            hasWritten = true;
+            return docRef.update(data);
+          },
+        };
+        return await fn(tx);
+      },
+    },
     collection: (colName: string) => {
       if (colName !== 'MboEvaluations') throw new Error(`Unexpected collection: ${colName}`);
-      return {
-        doc: (id: string) => ({
-          id,
-          get: async () => ({
-            id,
-            exists: evalStore.has(id),
-            data: () => evalStore.get(id),
-          }),
-          update: async (data: any) => {
-            updateCount++;
-            const prev = evalStore.get(id) || {};
-            evalStore.set(id, { ...prev, ...data });
-          },
-        }),
-      };
+      return { doc: (id: string) => makeEvalDoc(id) };
     },
   };
 
@@ -74,10 +90,11 @@ describe('HR MBO Submission Actions Behavior — mboSubmissionActions', () => {
       expect(updateCount).toBe(0);
     });
 
-    it('상태 거부: SELF_PENDING이 아닐 때 400 및 쓰기 0회', async () => {
+    it('상태 거부: SELF_PENDING이 아닐 때 409 및 쓰기 0회', async () => {
       evalStore.get('eval_1').status = 'MANAGER_PENDING';
       const res = await submitSelfEvaluation(companyRef, 'emp_1', { eval_id: 'eval_1', self_score: 80 });
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(409);
+      expect(res.error).toBe('이미 처리된 평가입니다.');
       expect(updateCount).toBe(0);
     });
 
@@ -89,6 +106,15 @@ describe('HR MBO Submission Actions Behavior — mboSubmissionActions', () => {
       expect(ev.self_score).toBe(80);
       expect(ev.self_comment).toBe('열심히 함');
       expect(ev.status).toBe('MANAGER_PENDING');
+    });
+
+    it('동시 제출 방어: 동일 평가 2회 순차 호출 시 두 번째는 409 반환', async () => {
+      const r1 = await submitSelfEvaluation(companyRef, 'emp_1', { eval_id: 'eval_1', self_score: 80 });
+      expect(r1.success).toBe(true);
+      const r2 = await submitSelfEvaluation(companyRef, 'emp_1', { eval_id: 'eval_1', self_score: 85 });
+      expect(r2.status).toBe(409);
+      expect(r2.error).toBe('이미 처리된 평가입니다.');
+      expect(updateCount).toBe(1);
     });
   });
 
