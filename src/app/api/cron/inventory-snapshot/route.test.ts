@@ -100,6 +100,6 @@ describe('POST /api/cron/inventory-snapshot', () => {
     const res = await POST(req);
     expect(res.status).toBe(500);
     const data = await res.json();
-    expect(data.error).toBe('Internal Server Error');
+    expect(data.error).toBe('재고 스냅샷 생성 중 서버 오류가 발생했습니다.');
   });
 });

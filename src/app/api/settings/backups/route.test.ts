@@ -123,7 +123,7 @@ describe('settings/backups route tests', () => {
     const res = await POST(req);
     expect(res.status).toBe(500);
     const data = await res.json();
-    expect(data.error).toBe('Storage connection timeout');
+    expect(data.error).toBe('백업 생성 중 서버 오류가 발생했습니다.');
     expect(data.stack).toBeUndefined();
     expect(mockDocUpdate).toHaveBeenCalledWith(expect.objectContaining({ status: 'FAILED', error_summary: 'Storage connection timeout' }));
   });

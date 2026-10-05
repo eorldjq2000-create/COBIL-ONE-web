@@ -44,7 +44,7 @@ describe('POST /api/companies/join - Error Leak Guard', () => {
     const req = new NextRequest('http://localhost:3000/api/companies/join', {
       method: 'POST',
       body: JSON.stringify({
-        companyCode: 'TESTCO',
+        company_code: 'TESTCO',
         agreeTerms: true,
         agreePrivacy: true,
       }),

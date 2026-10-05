@@ -143,7 +143,7 @@ describe('POST /api/logistics/shipments', () => {
     });
     const res = await postReq({ salesOrderId: 'SO-1', warehouseId: 'WH-CENTRAL' });
     expect(res.status).toBe(500);
-    expect((await res.json()).error).toBe('서버 내부 오류가 발생했습니다.');
+    expect((await res.json()).error).toBe('출하 처리 중 서버 오류가 발생했습니다.');
   });
 
   it('partial shipment: ships 4 of 10, sets status to PARTIALLY_SHIPPED, and deducts 4 from warehouse', async () => {

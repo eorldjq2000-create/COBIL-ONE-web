@@ -6,7 +6,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { validateSpreadsheetFile, BATCH_CHUNK_SIZE } from '@/lib/excelValidation';
 import { worksheetToJson } from '@/lib/excel/exceljsRead';
-import { validateInviteRows, RawRowItem } from '@/lib/hr/staffInvites/inviteRows';
+import { validateInviteRows, type RawRowItem } from '@/lib/hr/staffInvites/inviteRows';
 import { generateInviteCode, formatInviteCode, hashInviteCode } from '@/lib/hr/staffInvites/inviteCode';
 import { computeSeatUsage } from '@/lib/hr/staffInvites/inviteQuota';
 import { getPlanLimits } from '@/lib/planLimits';
@@ -26,7 +26,6 @@ export async function POST(req: NextRequest) {
     if (userData.role !== 'master' && userData.role !== 'admin') return NextResponse.json({ error: 'HR 관리 권한이 없습니다 (master/admin 전용).', code: 'FORBIDDEN' }, { status: 403 });
     const company_code = userData.company_code;
     if (!company_code) return NextResponse.json({ error: '소속 회사 정보가 없습니다.', code: 'INVALID_COMPANY' }, { status: 400 });
-
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
     const mode = (formData.get('mode') as string) || 'preview';
@@ -193,10 +192,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ mode: 'commit', created: createdItems.length, expires_at: expIso, items: createdItems }, { status: 201, headers: { 'Cache-Control': 'no-store, private' } });
   } catch (error: unknown) {
     if (error instanceof StaffImportError) return NextResponse.json({ error: error.message, code: error.code, ...(error.details || {}) }, { status: error.status });
-    const isLim = (error as { message?: string })?.message === 'SEAT_LIMIT';
-    if (isLim) {
-      return NextResponse.json({ error: '정원이 부족합니다.', code: 'SEAT_LIMIT' }, { status: 400 });
-    }
+    if ((error as { message?: string })?.message === 'SEAT_LIMIT') return NextResponse.json({ error: '정원이 부족합니다.', code: 'SEAT_LIMIT' }, { status: 400 });
     return apiError(error, '직원 초대 일괄 등록 중 서버 오류가 발생했습니다.', 500);
   }
 }

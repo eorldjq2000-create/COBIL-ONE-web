@@ -110,7 +110,7 @@ describe('PurchaseService.createOrder', () => {
     const routeRes = await tradePurchaseOrdersPOST(req);
     expect(routeRes.status).toBe(500);
     const body = await routeRes.json();
-    expect(body.error).toBe('서버 내부 오류가 발생했습니다.');
+    expect(body.error).toBe('발주서 등록 중 서버 오류가 발생했습니다.');
   });
 
   it('successfully creates PO with PENDING_APPROVAL, supplier_id, and real item_id with no read-after-write', async () => {

@@ -101,7 +101,10 @@ export async function POST(request: NextRequest) {
         error_summary: errorSummary,
         updated_at: new Date(),
       });
-      return apiError(exportErr, '백업 생성 중 서버 오류가 발생했습니다.', 500);
+      const errorMsg = (exportErr instanceof Error && exportErr.message === '문서 수 상한 초과')
+        ? '문서 수 상한 초과'
+        : '백업 생성 중 서버 오류가 발생했습니다.';
+      return apiError(exportErr, errorMsg, 500);
     }
 
   } catch (error: any) {
