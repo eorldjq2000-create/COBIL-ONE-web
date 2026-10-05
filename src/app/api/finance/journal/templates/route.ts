@@ -5,6 +5,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { checkWritePermission } from '@/utils/permissions';
 import { checkViewPermission } from '@/utils/permissions/serverPermissions';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export interface TemplateLine {
   account_code: string;
@@ -58,8 +59,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json({ templates }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Internal Server Error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return apiError(error, '분개 템플릿 조회 중 서버 오류가 발생했습니다.', 500);
   }
 }
 
@@ -146,8 +146,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (error instanceof Error && error.message === 'LIMIT_EXCEEDED') {
       return NextResponse.json({ error: '템플릿은 최대 50개까지 저장할 수 있습니다.' }, { status: 400 });
     }
-    const msg = error instanceof Error ? error.message : 'Internal Server Error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return apiError(error, '분개 템플릿 저장 중 서버 오류가 발생했습니다.', 500);
   }
 }
 
@@ -178,7 +177,6 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Internal Server Error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return apiError(error, '분개 템플릿 삭제 중 서버 오류가 발생했습니다.', 500);
   }
 }

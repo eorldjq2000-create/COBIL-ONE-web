@@ -80,6 +80,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, paymentId });
   } catch (error: any) {
-    return apiError(error);
+    return apiError(error, '토큰 결제 준비 중 오류가 발생했습니다.', 500);
   }
 }

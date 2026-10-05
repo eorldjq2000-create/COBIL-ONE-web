@@ -4,6 +4,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { checkWritePermission } from '@/utils/permissions';
 import { SalesOrderPayloadSchema } from '@/validators/scm.schema';
 import { SalesService, type UserRankContext } from '@/services/sales.service';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export async function POST(req: NextRequest) {
   try {
@@ -111,6 +112,6 @@ export async function POST(req: NextRequest) {
     if (typeof err.message === 'string' && err.message.includes('Idempotency collision')) {
       return NextResponse.json({ error: 'Duplicate request blocked' }, { status: 409 });
     }
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return apiError(error, '수주 등록 중 서버 오류가 발생했습니다.', 500);
   }
 }

@@ -5,6 +5,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { consumeTokens } from '@/services/tokens/tokenLedger';
 import { canManageHrServer } from '@/utils/permissions/serverPermissions';
 import { resolveViewPermission } from '@/utils/permissions/viewPermissions';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export async function POST(request: NextRequest) {
   try {
@@ -190,6 +191,6 @@ export async function POST(request: NextRequest) {
     if (error.code === 'INSUFFICIENT_TOKENS' || error.message === 'NOT_ENOUGH_COIN') {
       return NextResponse.json({ error: 'Not enough AI coins' }, { status: 402 });
     }
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return apiError(error, '채용 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

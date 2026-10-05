@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export async function POST(request: NextRequest) {
   try {
@@ -114,6 +115,6 @@ export async function POST(request: NextRequest) {
     if (errorMsg.startsWith('해당 생산지시를 찾을 수 없습니다')) {
       return NextResponse.json({ error: errorMsg }, { status: 404 });
     }
-    return NextResponse.json({ error: errorMsg }, { status: 500 });
+    return apiError(err, 'QC 판정 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

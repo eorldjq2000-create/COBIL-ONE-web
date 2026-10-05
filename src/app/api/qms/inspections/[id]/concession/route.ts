@@ -185,6 +185,6 @@ export async function POST(
     if (status < 500) {
       return NextResponse.json({ error: err.message || 'Server error', code: err.code }, { status });
     }
-    return apiError(error, 'Server error');
+    return apiError(error, '특채 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

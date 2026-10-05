@@ -4,6 +4,7 @@ import { PurchaseOrderPayloadSchema } from '@/validators/scm.schema';
 import { PurchaseService } from '@/services/purchase.service';
 import { db } from '@/lib/firebaseAdmin';
 import { checkWritePermission } from '@/utils/permissions';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export async function POST(req: NextRequest) {
   try {
@@ -47,6 +48,6 @@ export async function POST(req: NextRequest) {
     if (isValidStatus) {
       return NextResponse.json({ error: error.message || '요청 처리 실패' }, { status: rawStatus });
     }
-    return NextResponse.json({ error: '서버 내부 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error, '발주서 등록 중 서버 오류가 발생했습니다.', 500);
   }
 }

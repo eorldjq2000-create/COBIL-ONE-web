@@ -101,11 +101,11 @@ export async function POST(request: NextRequest) {
         error_summary: errorSummary,
         updated_at: new Date(),
       });
-      return NextResponse.json({ error: errorSummary }, { status: 500 });
+      return apiError(exportErr, '백업 생성 중 서버 오류가 발생했습니다.', 500);
     }
 
   } catch (error: any) {
-    return apiError(error);
+    return apiError(error, '백업 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }
 
@@ -172,6 +172,6 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ backups });
   } catch (error: any) {
-    return apiError(error);
+    return apiError(error, '백업 목록 조회 중 서버 오류가 발생했습니다.', 500);
   }
 }

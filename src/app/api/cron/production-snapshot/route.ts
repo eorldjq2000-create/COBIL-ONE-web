@@ -33,12 +33,12 @@ export async function GET(request: Request) {
         results.push({ company: company_code, status: 'success' });
       } catch (err: any) {
         console.error(`[ProductionSnapshot] Error for ${company_code}:`, err);
-        results.push({ company: company_code, status: 'error', error: err.message });
+        results.push({ company: company_code, status: 'error', error: '생산 스냅샷 생성 실패' });
       }
     }
 
     return NextResponse.json({ success: true, targetMonth, results });
   } catch (error: any) {
-    return apiError(error);
+    return apiError(error, '생산 스냅샷 생성 중 서버 오류가 발생했습니다.', 500);
   }
 }

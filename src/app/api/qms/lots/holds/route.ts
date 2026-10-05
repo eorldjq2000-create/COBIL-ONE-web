@@ -148,7 +148,7 @@ export async function POST(req: NextRequest) {
     if (error?.message && (error.message.includes('보류 수량') || error.message.includes('hold_qty') || error.message.includes('Target LOT') || error.message.includes('RELEASE') || error.message.includes('초과할 수 없습니다'))) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
-    return apiError(error);
+    return apiError(error, 'LOT 보류 처리 중 오류가 발생했습니다.', 500);
   }
 }
 
@@ -177,7 +177,7 @@ export async function GET(req: NextRequest) {
     const items = await listHeldLots(adminDb, company_code);
     return NextResponse.json({ success: true, items });
   } catch (error: any) {
-    return apiError(error);
+    return apiError(error, 'LOT 보류 목록 조회 중 오류가 발생했습니다.', 500);
   }
 }
 

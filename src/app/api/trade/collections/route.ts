@@ -150,6 +150,6 @@ export async function POST(request: NextRequest) {
     if (error instanceof AccountingMonthLockedError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
-    return apiError(error);
+    return apiError(error, '수금/지급 등록 중 서버 오류가 발생했습니다.', 500);
   }
 }

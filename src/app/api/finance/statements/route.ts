@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { checkViewPermission } from '@/utils/permissions/serverPermissions';
+import { apiError } from '@/lib/apiErrorResponse';
 import {
   buildTrialBalance,
   buildIncomeStatement,
@@ -92,7 +93,6 @@ export async function GET(req: NextRequest) {
       }
     );
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Internal Server Error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return apiError(error, '재무제표 조회 중 서버 오류가 발생했습니다.', 500);
   }
 }

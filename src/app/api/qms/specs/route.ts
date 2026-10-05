@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, items });
   } catch (error: unknown) {
-    return apiError(error, 'Server error');
+    return apiError(error, '품질 규격 조회 중 서버 오류가 발생했습니다.', 500);
   }
 }
 
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
     if (status < 500) {
       return NextResponse.json({ error: err.message || 'Server error', code: err.code, active_spec_id: err.active_spec_id }, { status });
     }
-    return apiError(error, 'Server error');
+    return apiError(error, '품질 규격 등록 중 서버 오류가 발생했습니다.', 500);
   }
 }
 
@@ -183,6 +183,6 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ error: '기준서의 활성화는 새 버전을 등록해야 합니다.' }, { status: 400 });
   } catch (error: unknown) {
-    return apiError(error, 'Server error');
+    return apiError(error, '품질 규격 변경 중 서버 오류가 발생했습니다.', 500);
   }
 }

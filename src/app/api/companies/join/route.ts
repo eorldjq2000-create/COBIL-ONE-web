@@ -5,6 +5,7 @@ import { verifyTokenWithMfa } from '@/lib/api-auth';
 import { getPricingConfig } from '@/lib/billing/seatPolicy.server';
 import { getSeatTable } from '@/lib/billing/seatPolicy';
 import { TERMS_VERSION, PRIVACY_VERSION } from '@/lib/legal/policyVersions';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export async function POST(req: NextRequest) {
   try {
@@ -136,6 +137,6 @@ export async function POST(req: NextRequest) {
         error: '회사의 직원 수 한도를 초과했습니다. 대표자에게 요금제 업그레이드를 요청하세요.',
       }, { status: 403 });
     }
-    return NextResponse.json({ error: '서버 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error, '회사 참여 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

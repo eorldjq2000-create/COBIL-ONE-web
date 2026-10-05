@@ -6,6 +6,7 @@ import { checkWritePermission } from "@/utils/permissions";
 import { parseReasonCode } from "@/lib/inventory/reasonCodes";
 import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequiredError } from "@/lib/inventory/negativeOverride";
 import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
+import { apiError } from "@/lib/apiErrorResponse";
 
 function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
   if (quantity <= 0) return "품절";
@@ -135,7 +136,7 @@ export async function POST(request: NextRequest) {
     if (error.message && error.message.includes("[음수 재고 방지 차단]")) {
       return NextResponse.json({ error: error.message, code: "INSUFFICIENT_STOCK" }, { status: 400 });
     }
-    return NextResponse.json({ error: "재고 처리 중 서버 오류가 발생했습니다." }, { status: 500 });
+    return apiError(error, "재고 처리 중 서버 오류가 발생했습니다.", 500);
   }
 }
 

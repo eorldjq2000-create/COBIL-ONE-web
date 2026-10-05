@@ -6,6 +6,7 @@ import { RankWeight, RankType } from "@/contexts/AuthContext";
 import { checkWritePermission } from "@/utils/permissions";
 import { isAllowedOrigin } from "@/lib/security/originGuard";
 import { isHqBranch, sameBranch } from "@/lib/branch/isHqBranch";
+import { apiError } from "@/lib/apiErrorResponse";
 
 export async function POST(request: NextRequest) {
   try {
@@ -160,6 +161,6 @@ export async function POST(request: NextRequest) {
     if (msg === "BRANCH_MISMATCH" || msg === "NO_APPROVAL_PERMISSION") {
       return NextResponse.json({ error: "현재 결재 권한이 없습니다. (지점 불일치 또는 상급자 결재 필요)" }, { status: 403 });
     }
-    return NextResponse.json({ error: "시스템 처리 중 오류가 발생했습니다. (Err-500)" }, { status: 500 });
+    return apiError(error, "발주 결재 처리 중 서버 오류가 발생했습니다.", 500);
   }
 }

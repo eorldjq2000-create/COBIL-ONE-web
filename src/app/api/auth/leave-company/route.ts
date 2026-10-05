@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyTokenWithMfa } from '@/lib/api-auth';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export async function POST(req: NextRequest) {
   try {
@@ -72,6 +73,6 @@ export async function POST(req: NextRequest) {
     if (error.message === 'MASTER_CANNOT_LEAVE') {
       return NextResponse.json({ error: '대표자는 퇴사할 수 없습니다. 회사 폐업을 진행해주세요.' }, { status: 400 });
     }
-    return NextResponse.json({ error: '퇴사 처리 중 서버 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error, '퇴사 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

@@ -5,6 +5,7 @@ import { isAuthorizedCron } from '@/lib/cronAuth';
 import { GoogleAuth } from 'google-auth-library';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { apiError } from '@/lib/apiErrorResponse';
 
 async function logBackupResult(data: {
   status: 'SUCCESS' | 'FAIL';
@@ -169,9 +170,6 @@ export async function POST(request: Request) {
       outputUriPrefix,
       error: errorMsg,
     });
-    return NextResponse.json(
-      { error: 'Internal Server Error', message: errorMsg },
-      { status: 500 }
-    );
+    return apiError(error, '백업 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

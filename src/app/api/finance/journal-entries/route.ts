@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ entries });
   } catch (error: any) {
-    return apiError(error);
+    return apiError(error, '전표 조회 중 서버 오류가 발생했습니다.', 500);
   }
 }
 
