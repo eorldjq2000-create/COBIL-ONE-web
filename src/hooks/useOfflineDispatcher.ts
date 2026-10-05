@@ -124,7 +124,7 @@ export function useOfflineDispatcher() {
       return data;
     } else {
       const action: ApiPendingAction = {
-        id: Math.random().toString(36).substring(2, 9),
+        id: crypto.randomUUID(),
         apiRoute: route,
         apiMethod: method,
         body,

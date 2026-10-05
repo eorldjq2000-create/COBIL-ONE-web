@@ -108,7 +108,23 @@ describe('outboxRelay.behavior - outboxPostgresRelay 동작 검증', () => {
   });
 
   it('일시 오류 이벤트: processed 목록에 미포함(재시도 보장) 및 DLQ attempts 증가', async () => {
-    const events = [{ outbox_id: 'err_empty', event_type: 'INVENTORY_ADJUSTMENT', payload: null }];
+    const events = [
+      {
+        outbox_id: 'err_transient',
+        event_type: 'INVENTORY_ADJUSTMENT',
+        payload: JSON.stringify({ company_code: 'C1', item_code: 'ITM1', new_qty: 3 }),
+      },
+    ];
+    const origDoc = ctx.adminDb.doc;
+    ctx.adminDb.doc = (path: string) => {
+      const ref = origDoc(path);
+      if (path === 'Companies/C1/Items/ITM1') {
+        ref.set = vi.fn(async () => {
+          throw new Error('Firestore unavailable');
+        });
+      }
+      return ref;
+    };
     ctx.client.query.mockImplementation(async (sql: string, params?: any[]) => {
       ctx.queryLogs.push({ text: sql, values: params });
       if (sql.includes('SELECT outbox_id')) return { rowCount: 1, rows: events };
@@ -117,10 +133,10 @@ describe('outboxRelay.behavior - outboxPostgresRelay 동작 검증', () => {
 
     const dispatched = await processPostgresOutboxRelay(ctx.client, ctx.adminDb);
     expect(dispatched).toEqual([]);
-    const dlqDoc = ctx.store.get('System_DLQ/err_empty');
+    const dlqDoc = ctx.store.get('System_DLQ/err_transient');
     expect(dlqDoc).toBeDefined();
     expect(dlqDoc.attempts).toBe(1);
-    expect(dlqDoc.last_error).toContain('Empty payload');
+    expect(dlqDoc.last_error).toContain('Firestore unavailable');
     const updateCall = ctx.queryLogs.find((q) => q.text.includes('WHERE outbox_id = ANY'));
     expect(updateCall).toBeUndefined();
   });

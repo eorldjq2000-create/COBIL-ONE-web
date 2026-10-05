@@ -1,6 +1,8 @@
 import { PoolClient } from "pg";
 import { Firestore, FieldValue } from "firebase-admin/firestore";
 
+const MAX_DLQ_ATTEMPTS = 5;
+
 export async function processPostgresOutboxRelay(client: PoolClient, adminDb: Firestore): Promise<string[]> {
   // 1. PostgreSQL 30분 초과 예약 재고 자동 릴리즈 쿼리 수행
   const releaseReservationsQuery = `
@@ -26,9 +28,12 @@ export async function processPostgresOutboxRelay(client: PoolClient, adminDb: Fi
 
   const dispatchedIds: string[] = [];
   for (const event of pendingEvents) {
-    let isJsonParseError = false;
+    let isPermanentError = false;
     try {
-      if (!event.payload) throw new Error("Empty payload in outbox event");
+      if (!event.payload) {
+        isPermanentError = true;
+        throw new Error("Empty payload in outbox event");
+      }
 
       // [Outbox Relay 멱등성(Idempotency) 중복 방어 체크]
       const idempotencyRef = adminDb.collection("ProcessedOutboxEvents").doc(String(event.outbox_id));
@@ -45,7 +50,7 @@ export async function processPostgresOutboxRelay(client: PoolClient, adminDb: Fi
         try {
           payload = JSON.parse(event.payload);
         } catch (jsonErr) {
-          isJsonParseError = true;
+          isPermanentError = true;
           throw jsonErr;
         }
       } else {
@@ -96,23 +101,41 @@ export async function processPostgresOutboxRelay(client: PoolClient, adminDb: Fi
       try {
         const errorMsg = String(dispatchError?.message || dispatchError).slice(0, 200);
         const lastError = dispatchError?.name ? `${dispatchError.name}: ${errorMsg}` : errorMsg;
-        await adminDb.collection("System_DLQ").doc(String(event.outbox_id)).set({
+        const dlqRef = adminDb.collection("System_DLQ").doc(String(event.outbox_id));
+        const prev = await dlqRef.get();
+        const nextAttempts = (Number(prev.exists ? prev.data()?.attempts : 0) || 0) + 1;
+        const isPermanent = isPermanentError || nextAttempts >= MAX_DLQ_ATTEMPTS;
+
+        let rawPayload: string | null = null;
+        if (typeof event.payload === 'string') {
+          rawPayload = event.payload;
+        } else if (event.payload != null) {
+          try {
+            rawPayload = JSON.stringify(event.payload);
+          } catch {
+            rawPayload = String(event.payload);
+          }
+        }
+
+        await dlqRef.set({
           original_action: {
             source: "PostgreSQL_Outbox",
             event_type: event.event_type,
             aggregate_id: event.aggregate_id,
-            raw_payload: String(event.payload),
+            raw_payload: rawPayload,
           },
           last_error: lastError,
+          error_reason: lastError,
           last_failed_at: new Date().toISOString(),
           attempts: FieldValue.increment(1),
           resolved: false,
           type: "dlq_alert",
           company_code: null,
-          created_at: FieldValue.serverTimestamp(),
+          ...(prev.exists ? {} : { created_at: FieldValue.serverTimestamp() }),
+          permanent: isPermanent,
         }, { merge: true });
 
-        if (isJsonParseError) {
+        if (isPermanent) {
           dispatchedIds.push(event.outbox_id);
         }
       } catch (dlqError) {
