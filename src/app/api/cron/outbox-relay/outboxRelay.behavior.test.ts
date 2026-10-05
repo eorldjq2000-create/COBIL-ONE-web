@@ -10,7 +10,6 @@ vi.mock('firebase-admin/firestore', () => ({
 
 function createPgRelayContext() {
   const store = new Map<string, any>();
-  const dlqEntries: any[] = [];
   const queryLogs: Array<{ text: string; values?: any[] }> = [];
 
   const createDocRef = (path: string): any => ({
@@ -21,7 +20,12 @@ function createPgRelayContext() {
       data: () => store.get(path),
     })),
     set: vi.fn(async (data: any, opts?: any) => {
-      const merged = opts?.merge && store.has(path) ? { ...store.get(path), ...data } : data;
+      const existing = store.get(path) || {};
+      const merged = opts?.merge && store.has(path) ? { ...existing, ...data } : { ...data };
+      if (data.attempts && typeof data.attempts._increment === 'number') {
+        const prev = typeof existing.attempts === 'number' ? existing.attempts : 0;
+        merged.attempts = prev + data.attempts._increment;
+      }
       store.set(path, merged);
     }),
   });
@@ -30,10 +34,6 @@ function createPgRelayContext() {
     doc: (p: string) => createDocRef(p),
     collection: (col: string) => ({
       doc: (id: string) => createDocRef(`${col}/${id}`),
-      add: vi.fn(async (data: any) => {
-        dlqEntries.push(data);
-        return { id: 'DLQ_ID' };
-      }),
     }),
   };
 
@@ -47,7 +47,7 @@ function createPgRelayContext() {
     }),
   };
 
-  return { client, adminDb, store, dlqEntries, queryLogs };
+  return { client, adminDb, store, queryLogs };
 }
 
 describe('outboxRelay.behavior - outboxPostgresRelay 동작 검증', () => {
@@ -107,7 +107,7 @@ describe('outboxRelay.behavior - outboxPostgresRelay 동작 검증', () => {
     expect(ctx.store.has('Companies/C1/Items/ITM1')).toBe(false);
   });
 
-  it('부분 실패 및 [결함 후보]: payload 누락 시 System_DLQ에 기록되나 dispatchedIds에 포함되어 processed=true로 갱신됨', async () => {
+  it('일시 오류 이벤트: processed 목록에 미포함(재시도 보장) 및 DLQ attempts 증가', async () => {
     const events = [{ outbox_id: 'err_empty', event_type: 'INVENTORY_ADJUSTMENT', payload: null }];
     ctx.client.query.mockImplementation(async (sql: string, params?: any[]) => {
       ctx.queryLogs.push({ text: sql, values: params });
@@ -116,16 +116,16 @@ describe('outboxRelay.behavior - outboxPostgresRelay 동작 검증', () => {
     });
 
     const dispatched = await processPostgresOutboxRelay(ctx.client, ctx.adminDb);
-    expect(ctx.dlqEntries).toHaveLength(1);
-    expect(ctx.dlqEntries[0].error_reason).toContain('Empty payload');
-
-    // 결함 후보: 오류 발생 건이 dispatchedIds에 들어가 OutboundTransactions가 processed=true로 마킹됨 (재시도 불가)
-    expect(dispatched).toEqual(['err_empty']);
+    expect(dispatched).toEqual([]);
+    const dlqDoc = ctx.store.get('System_DLQ/err_empty');
+    expect(dlqDoc).toBeDefined();
+    expect(dlqDoc.attempts).toBe(1);
+    expect(dlqDoc.last_error).toContain('Empty payload');
     const updateCall = ctx.queryLogs.find((q) => q.text.includes('WHERE outbox_id = ANY'));
-    expect(updateCall?.values?.[0]).toEqual(['err_empty']);
+    expect(updateCall).toBeUndefined();
   });
 
-  it('[결함 후보] 잘못된 JSON payload 시 DLQ add 블록의 JSON.parse 재실행으로 DLQ 저장마저 실패하고 dispatchedIds 누락됨', async () => {
+  it('잘못된 JSON 이벤트: DLQ 기록 성공(raw_payload 보존) 및 영구 불량 종결(processed 표시)', async () => {
     const events = [{ outbox_id: 'err_json', event_type: 'INVENTORY_ADJUSTMENT', payload: 'INVALID_JSON{' }];
     ctx.client.query.mockImplementation(async (sql: string, params?: any[]) => {
       ctx.queryLogs.push({ text: sql, values: params });
@@ -134,15 +134,40 @@ describe('outboxRelay.behavior - outboxPostgresRelay 동작 검증', () => {
     });
 
     const dispatched = await processPostgresOutboxRelay(ctx.client, ctx.adminDb);
-    expect(ctx.dlqEntries).toHaveLength(0); // DLQ 저장 실패
-    expect(dispatched).toEqual([]); // 결함으로 인해 PostgreSQL 업데이트 목록에서 누락됨
+    expect(dispatched).toEqual(['err_json']);
+    const dlqDoc = ctx.store.get('System_DLQ/err_json');
+    expect(dlqDoc).toBeDefined();
+    expect(dlqDoc.original_action.raw_payload).toBe('INVALID_JSON{');
+    expect(dlqDoc.attempts).toBe(1);
+    const updateCall = ctx.queryLogs.find((q) => q.text.includes('WHERE outbox_id = ANY'));
+    expect(updateCall?.values?.[0]).toEqual(['err_json']);
+  });
+
+  it('동일 이벤트 연속 실패: DLQ 문서 1개 유지 및 attempts 2로 증가 (중복 방지)', async () => {
+    const events = [{ outbox_id: 'err_repeat', event_type: 'INVENTORY_ADJUSTMENT', payload: null }];
+    ctx.client.query.mockImplementation(async (sql: string, params?: any[]) => {
+      ctx.queryLogs.push({ text: sql, values: params });
+      if (sql.includes('SELECT outbox_id')) return { rowCount: 1, rows: events };
+      return { rowCount: 0, rows: [] };
+    });
+
+    await processPostgresOutboxRelay(ctx.client, ctx.adminDb);
+    await processPostgresOutboxRelay(ctx.client, ctx.adminDb);
+
+    const dlqKeys = Array.from(ctx.store.keys()).filter((k) => k.startsWith('System_DLQ/'));
+    expect(dlqKeys).toEqual(['System_DLQ/err_repeat']);
+    const dlqDoc = ctx.store.get('System_DLQ/err_repeat');
+    expect(dlqDoc.attempts).toBe(2);
   });
 
   it('DLQ 저장 자체의 DB 에러 시: 해당 outbox_id는 dispatchedIds에 추가되지 않음', async () => {
     const events = [{ outbox_id: 'fatal_err', event_type: 'INVENTORY_ADJUSTMENT', payload: null }];
     ctx.adminDb.collection = () => ({
-      doc: (id: string) => ({ id, get: async () => ({ exists: false }) }),
-      add: vi.fn(async () => { throw new Error('Firestore DLQ quota exceeded'); }),
+      doc: (id: string) => ({
+        id,
+        get: async () => ({ exists: false }),
+        set: vi.fn(async () => { throw new Error('Firestore DLQ quota exceeded'); }),
+      }),
     });
     ctx.client.query.mockImplementation(async (sql: string, params?: any[]) => {
       ctx.queryLogs.push({ text: sql, values: params });

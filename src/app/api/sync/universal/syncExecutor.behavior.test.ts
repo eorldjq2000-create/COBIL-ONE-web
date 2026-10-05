@@ -8,6 +8,7 @@ vi.mock('firebase-admin/firestore', () => ({
 function createTestContext() {
   const store = new Map<string, any>();
   const writeOps: Array<{ type: string; path: string; data?: any }> = [];
+  let hasWritten = false;
 
   const createDocRef = (path: string): any => ({
     id: path.split('/').pop()!,
@@ -18,26 +19,37 @@ function createTestContext() {
   });
 
   const mockTx: any = {
-    get: vi.fn(async (ref: any) => ({
-      exists: store.has(ref.path),
-      data: () => store.get(ref.path),
-    })),
+    get: vi.fn(async (ref: any) => {
+      if (hasWritten) {
+        throw new Error('Firestore transactions require all reads to be executed before all writes (reads after writes)');
+      }
+      return {
+        exists: store.has(ref.path),
+        data: () => store.get(ref.path),
+      };
+    }),
     set: vi.fn((ref: any, data: any, opts?: any) => {
+      hasWritten = true;
       writeOps.push({ type: 'set', path: ref.path, data });
       store.set(ref.path, opts?.merge && store.has(ref.path) ? { ...store.get(ref.path), ...data } : data);
     }),
     update: vi.fn((ref: any, data: any) => {
+      hasWritten = true;
       writeOps.push({ type: 'update', path: ref.path, data });
       store.set(ref.path, { ...(store.get(ref.path) || {}), ...data });
     }),
     delete: vi.fn((ref: any) => {
+      hasWritten = true;
       writeOps.push({ type: 'delete', path: ref.path });
       store.delete(ref.path);
     }),
   };
 
   const db: any = {
-    runTransaction: vi.fn(async (fn: any) => fn(mockTx)),
+    runTransaction: vi.fn(async (fn: any) => {
+      hasWritten = false;
+      return fn(mockTx);
+    }),
     collection: (col: string) => ({ doc: (id?: string) => createDocRef(`${col}/${id || 'AUTO_1'}`) }),
   };
 

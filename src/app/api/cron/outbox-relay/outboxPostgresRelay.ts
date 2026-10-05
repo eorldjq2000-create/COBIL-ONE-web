@@ -26,6 +26,7 @@ export async function processPostgresOutboxRelay(client: PoolClient, adminDb: Fi
 
   const dispatchedIds: string[] = [];
   for (const event of pendingEvents) {
+    let isJsonParseError = false;
     try {
       if (!event.payload) throw new Error("Empty payload in outbox event");
 
@@ -39,7 +40,17 @@ export async function processPostgresOutboxRelay(client: PoolClient, adminDb: Fi
         continue;
       }
 
-      const payload = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
+      let payload: any;
+      if (typeof event.payload === 'string') {
+        try {
+          payload = JSON.parse(event.payload);
+        } catch (jsonErr) {
+          isJsonParseError = true;
+          throw jsonErr;
+        }
+      } else {
+        payload = event.payload;
+      }
 
       // event_type별 Firestore 비즈니스 문서 실시간 분기 처리
       if (event.event_type === 'INVENTORY_ADJUSTMENT' && payload.company_code && payload.item_code) {
@@ -83,21 +94,27 @@ export async function processPostgresOutboxRelay(client: PoolClient, adminDb: Fi
     } catch (dispatchError: any) {
       console.error(`[Outbox Relay Failure] Event ID #${event.outbox_id} failed to dispatch: `, dispatchError);
       try {
-        await adminDb.collection("System_DLQ").add({
+        const errorMsg = String(dispatchError?.message || dispatchError).slice(0, 200);
+        const lastError = dispatchError?.name ? `${dispatchError.name}: ${errorMsg}` : errorMsg;
+        await adminDb.collection("System_DLQ").doc(String(event.outbox_id)).set({
           original_action: {
             source: "PostgreSQL_Outbox",
             event_type: event.event_type,
             aggregate_id: event.aggregate_id,
-            data: typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload
+            raw_payload: String(event.payload),
           },
-          error_reason: dispatchError.message || String(dispatchError),
-          timestamp: new Date().toISOString(),
+          last_error: lastError,
+          last_failed_at: new Date().toISOString(),
+          attempts: FieldValue.increment(1),
           resolved: false,
           type: "dlq_alert",
-          // 회사 화면에는 안 보이게 null 명시(관리자앱에서 따로 본다)
-          company_code: null, created_at: FieldValue.serverTimestamp(),
-        });
-        dispatchedIds.push(event.outbox_id);
+          company_code: null,
+          created_at: FieldValue.serverTimestamp(),
+        }, { merge: true });
+
+        if (isJsonParseError) {
+          dispatchedIds.push(event.outbox_id);
+        }
       } catch (dlqError) {
         console.error("[Fatal Error] Failed to write to System_DLQ:", dlqError);
       }

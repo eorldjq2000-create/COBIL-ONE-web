@@ -31,32 +31,25 @@ export async function executeUniversalSync({
   isOfflineSync,
 }: ExecuteSyncParams) {
   return await db.runTransaction(async (transaction) => {
-    // 중복 요청 확인
+    // 1. 모든 읽기(Reads) 선행 실행 (Read-After-Write 방지)
     const ikeyDoc = await transaction.get(idempotencyRef);
     if (ikeyDoc.exists) {
-      // [Phase 5] isOfflineSync면 바이패스 또는 5분 TTL 점검
+      const keyData = ikeyDoc.data();
       if (!isOfflineSync) {
-        const keyData = ikeyDoc.data();
         const now = Date.now();
         const created_at = keyData?.created_at?.toMillis ? keyData.created_at.toMillis() : 0;
         if (now - created_at < 300000) {
           throw new Error(JSON.stringify({ message: 'Already processed', id: keyData?.id || docId }));
         }
       } else {
-        // 오프라인 큐는 무조건 통과 (대조 안 함) -> 단, 상태가 PROCESSING이면 충돌 방어
-        if (ikeyDoc.data()?.status === 'PROCESSING') {
+        if (keyData?.status === 'PROCESSING') {
           throw new Error('PROCESSING_COLLISION');
+        }
+        if (keyData?.status === 'COMPLETED') {
+          return { success: true, duplicate: true, id: keyData?.id || docId };
         }
       }
     }
-
-    // 락(Lock)
-    transaction.set(idempotencyRef, {
-      status: 'PROCESSING',
-      created_at: FieldValue.serverTimestamp(),
-      api: 'universal-sync',
-      uid,
-    });
 
     let targetRef: DocumentReference;
     let finalDocId: string = docId || '';
@@ -68,6 +61,33 @@ export async function executeUniversalSync({
         targetRef = db.collection('Companies').doc(cc).collection(targetCollection).doc();
         finalDocId = targetRef.id;
       }
+    } else if (['UPDATE', 'SET', 'DELETE'].includes(actionType)) {
+      if (!docId) {
+        throw new Error('Invalid actionType or missing docId for UPDATE/SET/DELETE');
+      }
+      targetRef = db.collection('Companies').doc(cc).collection(targetCollection).doc(docId);
+    } else {
+      throw new Error('Invalid actionType or missing docId for UPDATE/SET/DELETE');
+    }
+
+    // 대상 문서 읽기 (UPDATE, SET, DELETE)
+    let currentDoc: any = null;
+    let beforeData: any = {};
+    if (['UPDATE', 'SET', 'DELETE'].includes(actionType)) {
+      currentDoc = await transaction.get(targetRef);
+      beforeData = currentDoc.exists ? currentDoc.data() : {};
+    }
+
+    // 2. 모든 쓰기(Writes) 후속 실행
+    // 락(Lock)
+    transaction.set(idempotencyRef, {
+      status: 'PROCESSING',
+      created_at: FieldValue.serverTimestamp(),
+      api: 'universal-sync',
+      uid,
+    });
+
+    if (actionType === 'CREATE') {
       transaction.set(targetRef, {
         ...data,
         created_at: FieldValue.serverTimestamp(),
@@ -85,11 +105,7 @@ export async function executeUniversalSync({
         documentId: finalDocId,
         afterData: data,
       });
-    } else if (actionType === 'UPDATE' && docId) {
-      targetRef = db.collection('Companies').doc(cc).collection(targetCollection).doc(docId);
-      const currentDoc = await transaction.get(targetRef);
-      const beforeData = currentDoc.exists ? currentDoc.data() : {};
-
+    } else if (actionType === 'UPDATE') {
       transaction.update(targetRef, {
         ...data,
         updated_at: FieldValue.serverTimestamp(),
@@ -107,11 +123,7 @@ export async function executeUniversalSync({
         beforeData: beforeData,
         afterData: data,
       });
-    } else if (actionType === 'SET' && docId) {
-      targetRef = db.collection('Companies').doc(cc).collection(targetCollection).doc(docId);
-      const currentDoc = await transaction.get(targetRef);
-      const beforeData = currentDoc.exists ? currentDoc.data() : {};
-
+    } else if (actionType === 'SET') {
       transaction.set(
         targetRef,
         {
@@ -133,11 +145,7 @@ export async function executeUniversalSync({
         beforeData: currentDoc.exists ? beforeData : undefined,
         afterData: data,
       });
-    } else if (actionType === 'DELETE' && docId) {
-      targetRef = db.collection('Companies').doc(cc).collection(targetCollection).doc(docId);
-      const currentDoc = await transaction.get(targetRef);
-      const beforeData = currentDoc.exists ? currentDoc.data() : {};
-
+    } else if (actionType === 'DELETE') {
       transaction.delete(targetRef);
 
       logAuditAction(transaction, db, {
@@ -151,8 +159,6 @@ export async function executeUniversalSync({
         documentId: finalDocId,
         beforeData: beforeData,
       });
-    } else {
-      throw new Error('Invalid actionType or missing docId for UPDATE/SET/DELETE');
     }
 
     // 성공 후 락 완료
