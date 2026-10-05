@@ -1,5 +1,5 @@
 {
-  "maxMatches": 108,
-  "measuredAt": "2026-10-05",
-  "note": "CO-5 ERR1 API route 에러 원문(e.message / err.message / error.message) 노출 래칫 기준선 (매치 건수 기준). 신규 추가 차단."
+  "maxMatches": 94,
+  "measuredAt": "2026-10-06",
+  "note": "CO-5 ERR1 API route 에러 원문(e.message / err.message / error.message) 노출 래칫 기준선 (매치 건수 기준). 신규 추가 차단. 2026-10-06 ERRLEAK2(60개 route 의 500 응답 apiError 전환) 뒤 실측 108→94 — 남은 매치는 대부분 로그·4xx 의도 메시지."
 }
