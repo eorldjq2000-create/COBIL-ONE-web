@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError } from '@/lib/apiErrorResponse';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
@@ -48,7 +49,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, items });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Server error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return apiError(error, '로트 목록 조회 중 서버 오류가 발생했습니다.', 500);
   }
 }

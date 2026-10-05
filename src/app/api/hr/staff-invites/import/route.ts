@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError } from '@/lib/apiErrorResponse';
 import ExcelJS from 'exceljs';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -193,6 +194,9 @@ export async function POST(req: NextRequest) {
   } catch (error: unknown) {
     if (error instanceof StaffImportError) return NextResponse.json({ error: error.message, code: error.code, ...(error.details || {}) }, { status: error.status });
     const isLim = (error as { message?: string })?.message === 'SEAT_LIMIT';
-    return NextResponse.json({ error: isLim ? '정원이 부족합니다.' : '직원 등록 중 오류', code: isLim ? 'SEAT_LIMIT' : 'SERVER_ERROR' }, { status: isLim ? 400 : 500 });
+    if (isLim) {
+      return NextResponse.json({ error: '정원이 부족합니다.', code: 'SEAT_LIMIT' }, { status: 400 });
+    }
+    return apiError(error, '직원 초대 일괄 등록 중 서버 오류가 발생했습니다.', 500);
   }
 }

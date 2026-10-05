@@ -1,5 +1,6 @@
 import { resolvePendingEndDate } from '@/lib/billing/midTermProration';
 import { NextResponse } from 'next/server';
+import { apiError } from '@/lib/apiErrorResponse';
 import { verifyPortOneWebhookSignature } from './verify';
 import { resolvePendingPayment } from './paymentResolver';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
@@ -144,6 +145,6 @@ export async function POST(request: Request) {
     if (error?.name === 'ActivationRejectedError') {
       return NextResponse.json({ message: '결제는 완료됐으나 개통할 수 없어 환불 예정입니다 — 고객센터 안내', code: error.code }, { status: 200 });
     }
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return apiError(error, '웹훅 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

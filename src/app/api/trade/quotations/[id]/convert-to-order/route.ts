@@ -132,12 +132,12 @@ export async function POST(
       orderNumber: result.orderNumber
     });
   } catch (error: any) {
-    if (error?.status && typeof error.status === 'number') {
+    if (typeof error?.status === 'number' && error.status >= 400 && error.status < 500) {
       return NextResponse.json(
         { error: error.message, ...(error.extra || {}) },
         { status: error.status }
       );
     }
-    return apiError(error);
+    return apiError(error, '수주 전환 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

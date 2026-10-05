@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError } from '@/lib/apiErrorResponse';
 import { verifyUser, AppUserData } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { documentProfileSchema } from '@/lib/company/companyProfile';
@@ -51,8 +52,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, profile });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Internal Server Error';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return apiError(err, '회사 프로필 조회 중 서버 오류가 발생했습니다.', 500);
   }
 }
 
@@ -108,7 +108,6 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ success: true, profile: parsed.data });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Internal Server Error';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return apiError(err, '회사 프로필 수정 중 서버 오류가 발생했습니다.', 500);
   }
 }

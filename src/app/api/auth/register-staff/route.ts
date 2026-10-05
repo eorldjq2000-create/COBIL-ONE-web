@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError } from '@/lib/apiErrorResponse';
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -193,6 +194,6 @@ export async function POST(req: NextRequest) {
     if (mapped) {
       return NextResponse.json({ error: mapped.error, code: mapped.code }, { status: mapped.status });
     }
-    return NextResponse.json({ error: '서버 오류가 발생했습니다.', code: 'SERVER_ERROR' }, { status: 500 });
+    return apiError(error, '직원 가입 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

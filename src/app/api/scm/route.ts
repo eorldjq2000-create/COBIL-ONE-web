@@ -137,12 +137,10 @@ export async function POST(request: NextRequest) {
     }
     const err = error as { status?: unknown; statusCode?: unknown; message?: unknown };
     const rawStatus = err?.status ?? err?.statusCode;
-    const isValidStatus = typeof rawStatus === 'number' && Number.isInteger(rawStatus)
-      && rawStatus >= 400 && rawStatus <= 599;
-    if (isValidStatus) {
+    if (typeof rawStatus === 'number' && Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus < 500) {
       const msg = typeof err?.message === 'string' ? err.message : '요청 처리 실패';
       return NextResponse.json({ error: msg }, { status: rawStatus });
     }
-    return NextResponse.json({ error: '서버 내부 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error, 'SCM 발주 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

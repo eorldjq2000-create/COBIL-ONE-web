@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { apiError } from "@/lib/apiErrorResponse";
 import { isAuthorizedCron } from "@/lib/cronAuth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { createMonthlyInventorySnapshot } from "@/services/snapshot.service";
@@ -55,10 +56,6 @@ export async function POST(request: Request) {
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
-    console.error("Cron inventory snapshot error:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error", message: error.message },
-      { status: 500 }
-    );
+    return apiError(error, '재고 스냅샷 생성 중 서버 오류가 발생했습니다.', 500);
   }
 }

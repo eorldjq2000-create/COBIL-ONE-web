@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
@@ -189,6 +190,6 @@ export async function POST(request: NextRequest) {
     if (errorMsg.startsWith('NOT_FOUND:')) {
       return NextResponse.json({ error: errorMsg.replace('NOT_FOUND: ', '') }, { status: 404 });
     }
-    return NextResponse.json({ error: errorMsg }, { status: 500 });
+    return apiError(err, '자재 반납 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

@@ -187,8 +187,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, ...txResult });
   } catch (error: any) {
     const s = error?.status ?? error?.statusCode;
-    const ok = typeof s === 'number' && Number.isInteger(s) && s >= 400 && s <= 599;
-    const msg = ok ? error.message || '요청 처리 실패' : '서버 내부 오류가 발생했습니다.';
-    return NextResponse.json({ error: msg, ...(error?.code ? { code: error.code } : {}) }, { status: ok ? s : 500 });
+    if (typeof s === 'number' && Number.isInteger(s) && s >= 400 && s < 500) {
+      return NextResponse.json({ error: error.message || '요청 처리 실패', ...(error?.code ? { code: error.code } : {}) }, { status: s });
+    }
+    return apiError(error, '출하 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -81,6 +82,6 @@ export async function POST(req: NextRequest) {
     if (error.code === 'INSUFFICIENT_TOKENS' || error.message === 'INSUFFICIENT_COINS') {
       return NextResponse.json({ error: '보관 기한 연장을 위한 잔여 코인이 부족합니다. (100코인 필요)' }, { status: 402 });
     }
-    return NextResponse.json({ error: '서버 오류' }, { status: 500 });
+    return apiError(error, '전표 보관 연장 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

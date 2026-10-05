@@ -35,7 +35,7 @@ export async function GET(request: Request) {
         results.push({ company: company_code, status: 'success' });
       } catch (err: any) {
         console.error(`[SalesSnapshot] Error for ${company_code}:`, err);
-        results.push({ company: company_code, status: 'error', error: err.message });
+        results.push({ company: company_code, status: 'error', error: '매출 스냅샷 생성에 실패했습니다.' });
       }
     }
 
