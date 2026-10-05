@@ -1,7 +1,7 @@
 {
-  "A": 117,
+  "A": 86,
   "B": 2,
-  "C": 5,
-  "measuredAt": "2026-09-12",
-  "note": "KST 표시용 날짜 래칫 기준선. A: toLocale* without timeZone, B: 9*3600*1000, C: JSX toISOString. 10개 핵심 파일 교체 완료 후 실측치."
+  "C": 1,
+  "measuredAt": "2026-10-05",
+  "note": "KST 표시용 날짜 래칫 기준선. A: toLocale* without timeZone, B: 9*3600*1000, C: JSX toISOString. 2026-10-05 KSTFIX1 뒤 실측(A 117→86 — 남은 A 는 대부분 금액·수량 숫자 toLocaleString, C 5→1)."
 }
