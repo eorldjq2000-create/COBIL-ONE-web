@@ -113,7 +113,7 @@ export async function handleUpdateDepartment(body: DepartmentUpdateBody, ctx: Au
   const permCheck = checkDepartmentPermission(ctx.userRole, ctx.userRank, ctx.userBranch, targetBranch);
   if (!permCheck.allowed) return { status: 403, data: { error: permCheck.reason } };
 
-  if (dept_name !== undefined) {
+  if (dept_name !== undefined && dept_name.trim() !== String(deptData.dept_name ?? '').trim()) {
     const trimmedName = dept_name.trim();
     let dupQuery: any = db.collection('Companies').doc(ctx.company_code).collection('Departments').where('dept_name', '==', trimmedName);
     if (targetBranch) dupQuery = dupQuery.where('branch', '==', targetBranch);
