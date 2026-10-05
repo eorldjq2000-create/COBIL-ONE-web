@@ -134,8 +134,8 @@ export async function POST(req: NextRequest) {
                 entries: details
               });
             } catch (err: unknown) {
-              const errMsg = err instanceof Error ? err.message : String(err);
-              return JSON.stringify({ error: `데이터베이스 오류 발생: ${errMsg}` });
+              console.error('[ai/advanced] tool db error', err);
+              return JSON.stringify({ error: '데이터를 불러오지 못했습니다.' });
             }
           }
         } as any),

@@ -1,5 +1,6 @@
 import { resolvePendingEndDate } from '@/lib/billing/midTermProration';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { checkRateLimit } from '@/lib/rateLimit';
@@ -141,11 +142,10 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ message: '결제 검증 및 요금제 적용 완료' });
   } catch (error: unknown) {
-    console.error('Verify error:', error);
     const msg = error instanceof Error ? error.message : '';
     if (msg === 'Already processed') {
       return NextResponse.json({ message: '이미 처리된 결제입니다.' });
     }
-    return NextResponse.json({ error: `서버 내부 오류: ${msg || '알 수 없는 에러'}` }, { status: 500 });
+    return apiError(error, '결제 처리 중 서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', 500);
   }
 }

@@ -105,7 +105,6 @@ export async function POST(request: NextRequest) {
           error: "UNAUTHORIZED",
           code: "INVALID_TOKEN",
           message: "유효하지 않거나 만료된 ID 토큰입니다.",
-          details: authError?.message || String(authError)
         },
         { status: 401 }
       );
@@ -123,7 +122,6 @@ export async function POST(request: NextRequest) {
         error: "INTERNAL_SERVER_ERROR",
         code: error?.code || "UNKNOWN_ERROR",
         message: "세션 처리 중 예상치 못한 서버 오류가 발생했습니다.",
-        details: error?.message || String(error),
       },
       { status: 500 }
     );
