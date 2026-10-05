@@ -89,7 +89,7 @@ export function QcTable({
                     </div>
                   </td>
                   <td className="p-3 text-gray-500 text-[11px]">
-                    {o.last_qc_at ? `${new Date(o.last_qc_at).toLocaleDateString()} (${o.last_qc_by || '담당자'})` : '-'}
+                    {o.last_qc_at ? `${new Date(o.last_qc_at).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' })} (${o.last_qc_by || '담당자'})` : '-'}
                   </td>
                   <td className="p-3 text-right space-x-2">
                     <button

@@ -89,7 +89,7 @@ export const ShipmentTracker: React.FC<ShipmentTrackerProps> = ({ shipmentId, st
               {/* 시간 기록 */}
               {history && (
                 <span className="text-[10px] text-slate-400 font-mono mt-1">
-                  {new Date(history.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {new Date(history.updated_at).toLocaleTimeString([], { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' })}
                 </span>
               )}
 
@@ -117,7 +117,7 @@ export const ShipmentTracker: React.FC<ShipmentTrackerProps> = ({ shipmentId, st
                     {STEPS.find(s => s.key === entry.status)?.label || entry.status}
                   </span>
                   <span className="text-[11px] text-slate-400 font-mono">
-                    {new Date(entry.updated_at).toLocaleString()}
+                    {new Date(entry.updated_at).toLocaleString(undefined, { timeZone: 'Asia/Seoul' })}
                   </span>
                 </div>
                 <p className="text-xs text-slate-400 mt-0.5">

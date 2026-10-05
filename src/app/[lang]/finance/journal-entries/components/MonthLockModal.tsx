@@ -86,7 +86,7 @@ export function MonthLockModal({ isOpen, onClose }: MonthLockModalProps) {
                 </span>
               </div>
               {lockStatus?.locked_at && (
-                <div className="text-xs text-neutral-500">{new Date(lockStatus.locked_at).toLocaleDateString()}</div>
+                <div className="text-xs text-neutral-500">{new Date(lockStatus.locked_at).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' })}</div>
               )}
             </div>
 

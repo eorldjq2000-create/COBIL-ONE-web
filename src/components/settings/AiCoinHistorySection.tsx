@@ -126,7 +126,7 @@ export default function AiCoinHistorySection({ appUser }: AiCoinHistorySectionPr
                 }
 
                 const label = getTransactionLabel(item.type, item.description, isRefund);
-                const dateStr = txTime?.toDate ? txTime.toDate().toLocaleString() : txTime?.seconds ? new Date(txTime.seconds * 1000).toLocaleString() : '';
+                const dateStr = txTime?.toDate ? txTime.toDate().toLocaleString(undefined, { timeZone: 'Asia/Seoul' }) : txTime?.seconds ? new Date(txTime.seconds * 1000).toLocaleString(undefined, { timeZone: 'Asia/Seoul' }) : '';
 
                 return (
                   <div key={item.id} className="flex items-center justify-between p-3 bg-white dark:bg-neutral-900 rounded-lg border border-neutral-100 dark:border-neutral-800 shadow-sm">

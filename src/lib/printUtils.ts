@@ -65,7 +65,7 @@ export const printItems = async (
   }
 
   const currentDate = new Date().toLocaleDateString("ko-KR", {
-    year: "numeric",
+    timeZone: "Asia/Seoul", year: "numeric",
     month: "long",
     day: "numeric",
     hour: "2-digit",

@@ -644,7 +644,7 @@ export default function QuotationsPage() {
                   extraChildren={
                     <>
                       <p>{t('지점')}: {selectedQuotation.branch_id || '본사'}</p>
-                      <p>{t('견적일자')}: {new Date(selectedQuotation.created_at?.seconds ? selectedQuotation.created_at.seconds * 1000 : Date.now()).toLocaleDateString()}</p>
+                      <p>{t('견적일자')}: {new Date(selectedQuotation.created_at?.seconds ? selectedQuotation.created_at.seconds * 1000 : Date.now()).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' })}</p>
                       <p>{t('유효기간')}: {selectedQuotation.valid_until || '발행일로부터 15일'}</p>
                     </>
                   }

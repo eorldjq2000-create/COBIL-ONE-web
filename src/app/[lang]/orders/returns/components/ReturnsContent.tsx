@@ -74,7 +74,7 @@ export default function ReturnsContent() {
                       </span>
                     </td>
                     <td className="px-6 py-4 font-mono">{ret.order_number || ret.order_id || ret.source_inbound || "-"}</td>
-                    <td className="px-6 py-4">{new Date(ret.inspect_date || ret.created_at || Date.now()).toLocaleDateString()}</td>
+                    <td className="px-6 py-4">{new Date(ret.inspect_date || ret.created_at || Date.now()).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' })}</td>
                     <td className="px-6 py-4">
                       <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
                         ret.status === "COMPLETED"

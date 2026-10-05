@@ -68,7 +68,7 @@ export default function ComplianceContent() {
       id: `LOG-${Date.now().toString().slice(-4)}`,
       action: `[WORM 감사] ${label} 정책이 ${nextVal ? '활성화' : '비활성화'}됨`,
       actor: `${appUser?.user_name || '관리자'}(${appUser?.role || 'Admin'})`,
-      timestamp: new Date().toLocaleString(),
+      timestamp: new Date().toLocaleString(undefined, { timeZone: 'Asia/Seoul' }),
       ip: '127.0.0.1'
     };
 

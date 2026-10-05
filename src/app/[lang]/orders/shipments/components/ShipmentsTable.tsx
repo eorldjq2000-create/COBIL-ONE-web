@@ -488,7 +488,7 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
                 <div className="border border-neutral-300 p-3 rounded">
                   <h4 className="font-bold border-b border-neutral-200 pb-1 mb-2 text-blue-900">공급받는자 (고객)</h4>
                   <p className="font-bold text-sm mb-1">{deliveryNoteShipment.client_name || '거래처 귀하'}</p>
-                  <p>납품일자: {new Date(deliveryNoteShipment.shipped_at?.seconds ? deliveryNoteShipment.shipped_at.seconds * 1000 : Date.now()).toLocaleDateString()}</p>
+                  <p>납품일자: {new Date(deliveryNoteShipment.shipped_at?.seconds ? deliveryNoteShipment.shipped_at.seconds * 1000 : Date.now()).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' })}</p>
                   <p>배송방법: {deliveryNoteShipment.carrier_name || deliveryNoteShipment.carrier || '직접배송/택배'}</p>
                   <p>운송장: {deliveryNoteShipment.tracking_number || deliveryNoteShipment.invoice_no || '-'}</p>
                 </div>

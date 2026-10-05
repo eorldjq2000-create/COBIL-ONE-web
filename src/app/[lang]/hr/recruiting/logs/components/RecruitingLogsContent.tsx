@@ -66,7 +66,7 @@ export default function RecruitingLogsContent() {
         log.id,
         log.applicantId,
         log.downloadedBy,
-        log.downloadedAt.toLocaleString(),
+        log.downloadedAt.toLocaleString(undefined, { timeZone: 'Asia/Seoul' }),
       ]);
       worksheet.addRows(rows);
 
@@ -129,7 +129,7 @@ export default function RecruitingLogsContent() {
                   <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap text-gray-900 dark:text-gray-100 flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-gray-400" />
-                      {log.downloadedAt.toLocaleString()}
+                      {log.downloadedAt.toLocaleString(undefined, { timeZone: 'Asia/Seoul' })}
                     </td>
                     <td className="px-6 py-4 font-mono text-xs text-blue-600 dark:text-blue-400">{log.downloadedBy}</td>
                     <td className="px-6 py-4 text-gray-600 dark:text-gray-300 font-mono text-xs">{log.applicantId}</td>

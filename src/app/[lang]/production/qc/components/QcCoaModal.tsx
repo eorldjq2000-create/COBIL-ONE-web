@@ -89,7 +89,7 @@ export function QcCoaModal({ coa, onClose }: QcCoaModalProps) {
               </div>
               <div>
                 <span className="font-bold text-gray-500">{t('발행일')}:</span>{' '}
-                {coa.issued_at ? new Date(coa.issued_at).toLocaleDateString() : '-'}
+                {coa.issued_at ? new Date(coa.issued_at).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' }) : '-'}
               </div>
             </div>
 

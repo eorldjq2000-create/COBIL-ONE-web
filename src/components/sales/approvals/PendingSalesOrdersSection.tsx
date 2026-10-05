@@ -65,9 +65,9 @@ export function PendingSalesOrdersSection({
               paginatedData.map((order) => {
                 const createdDate = order.created_at
                   ? typeof order.created_at === "string"
-                    ? new Date(order.created_at).toLocaleString()
+                    ? new Date(order.created_at).toLocaleString(undefined, { timeZone: 'Asia/Seoul' })
                     : order.created_at.toMillis
-                    ? new Date(order.created_at.toMillis()).toLocaleString()
+                    ? new Date(order.created_at.toMillis()).toLocaleString(undefined, { timeZone: 'Asia/Seoul' })
                     : "-"
                   : "-";
                 const totalAmt = order.total_amount || order.amount || 0;

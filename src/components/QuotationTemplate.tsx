@@ -13,7 +13,7 @@ interface QuotationProps {
 
 export function QuotationTemplate({ companyName, selectedModules, basePrice, discountAmount, finalPrice }: QuotationProps) {
     const { t, formatCurrency } = useLanguage();
-  const today = new Date().toLocaleDateString('ko-KR');
+  const today = new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' });
 
   return (
     <div id="quotation-pdf-template" className="bg-white p-12 w-[800px] text-black" style={{ position: 'absolute', left: '-9999px', top: '-9999px' }}>

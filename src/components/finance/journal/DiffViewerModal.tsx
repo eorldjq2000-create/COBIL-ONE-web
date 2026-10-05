@@ -70,7 +70,7 @@ export default function DiffViewerModal({ serverData, clientData, onClose, onMer
             {serverData.last_modified_by && (
               <div className="flex items-center gap-4 text-xs font-medium opacity-80 mt-2">
                 <span className="flex items-center gap-1"><User className="w-4 h-4" /> {t('최종 수정자')}: {serverData.last_modified_by}</span>
-                <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> {t('수정 일시')}: {new Date(serverData.updated_at).toLocaleString()}</span>
+                <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> {t('수정 일시')}: {new Date(serverData.updated_at).toLocaleString(undefined, { timeZone: 'Asia/Seoul' })}</span>
               </div>
             )}
           </div>

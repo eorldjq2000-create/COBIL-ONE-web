@@ -72,7 +72,7 @@ export default function SyncCenterContent() {
                       {item.type} <span className="text-neutral-400 font-normal">| {item.collectionName}</span>
                     </p>
                     <p className="text-xs text-neutral-500 mt-1">
-                      {new Date(item.timestamp).toLocaleString('ko-KR')}
+                      {new Date(item.timestamp).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
                     </p>
                   </div>
                 </div>

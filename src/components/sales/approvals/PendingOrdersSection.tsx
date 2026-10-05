@@ -62,7 +62,7 @@ export function PendingOrdersSection({
             ) : (
               paginatedData.map((order) => {
                 const createdDate = order.created_at?.toMillis
-                  ? new Date(order.created_at.toMillis()).toLocaleString()
+                  ? new Date(order.created_at.toMillis()).toLocaleString(undefined, { timeZone: 'Asia/Seoul' })
                   : "-";
                 return (
                   <tr

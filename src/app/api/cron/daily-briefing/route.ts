@@ -42,7 +42,7 @@ export async function GET(req: Request) {
 
     const message = `
 🤖 *코빌원 AI 에이전트 일일 브리핑* 🤖
-날짜: ${yesterday.toLocaleDateString('ko-KR')}
+날짜: ${yesterday.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}
 
 *1. 피드백 수집 현황*
 - 총 피드백 수: ${totalCount}건

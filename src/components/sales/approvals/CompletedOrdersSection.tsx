@@ -50,7 +50,7 @@ export function CompletedOrdersSection({ orders }: CompletedOrdersSectionProps) 
             ) : (
               paginatedData.map((order) => {
                 const createdDate = order.created_at?.toMillis
-                  ? new Date(order.created_at.toMillis()).toLocaleString()
+                  ? new Date(order.created_at.toMillis()).toLocaleString(undefined, { timeZone: 'Asia/Seoul' })
                   : "-";
                 const isApproved = order.status === "APPROVED";
 

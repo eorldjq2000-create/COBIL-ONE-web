@@ -108,7 +108,7 @@ interface OfflineQueueItemData {
             items.map((item) => (
               <div key={item.id} className="bg-gray-50 dark:bg-neutral-800/50 rounded-xl p-4 border border-gray-100 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <div className="text-xs text-gray-500 mb-1">{new Date(item.timestamp).toLocaleString()}</div>
+                  <div className="text-xs text-gray-500 mb-1">{new Date(item.timestamp).toLocaleString(undefined, { timeZone: 'Asia/Seoul' })}</div>
                   <div className="text-sm font-semibold text-gray-900 dark:text-white truncate">
                     {item.requestData?.endpoint || t('알 수 없는 엔드포인트')}
                   </div>

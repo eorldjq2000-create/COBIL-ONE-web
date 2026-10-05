@@ -27,7 +27,7 @@ export default function MicroStopChart() {
       const docs = snap.docs.map(d => {
         const dData = d.data();
         return {
-          time: dData.time || new Date().toLocaleTimeString("ko-KR", { hour: '2-digit', minute: '2-digit' }),
+          time: dData.time || new Date().toLocaleTimeString("ko-KR", { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' }),
           loss_seconds: Number(dData.loss_seconds || 0),
         };
       }).reverse();

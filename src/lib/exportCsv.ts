@@ -17,7 +17,7 @@ export function exportToCsv(filename: string, rows: any[], headers: string[]) {
         } else if (typeof field === 'object') {
           // Handle Firestore Timestamps
           if (field.seconds) {
-            field = new Date(field.seconds * 1000).toLocaleString('ko-KR');
+            field = new Date(field.seconds * 1000).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
           } else {
             field = JSON.stringify(field);
           }

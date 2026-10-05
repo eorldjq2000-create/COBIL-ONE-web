@@ -129,7 +129,7 @@ export function QmsInspectionsTab({ inspections, onRequestConcession }: QmsInspe
                     )}
                   </td>
                   <td className="p-3 text-neutral-400">
-                    {new Date(i.created_at || Date.now()).toLocaleDateString()}
+                    {new Date(i.created_at || Date.now()).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' })}
                   </td>
                   <td className="p-3 text-right">
                     {i.judgment === "PASS" && (

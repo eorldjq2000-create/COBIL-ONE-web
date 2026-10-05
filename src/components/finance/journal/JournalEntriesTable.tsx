@@ -244,7 +244,7 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
                           </table>
                           <div className="pt-4 mt-4 border-t text-xs text-gray-400">
                             <p>{t('승인번호:')} {entry.approval_no || '-'}</p>
-                            <p>{t('보관만료일:')} {entry.expires_at ? new Date(entry.expires_at).toLocaleDateString() : '-'}</p>
+                            <p>{t('보관만료일:')} {entry.expires_at ? new Date(entry.expires_at).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' }) : '-'}</p>
                           </div>
                         </div>
                       </div>

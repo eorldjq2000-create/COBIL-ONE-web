@@ -298,7 +298,7 @@ export default function MfaRecoveryPage() {
             }}
             onDownloadCodes={() => {
               if (backupCodes.length > 0) {
-                const text = `[COBIL-ONE MFA Backup Codes]\nGenerated: ${new Date().toLocaleString()}\n\n${backupCodes.join("\n")}\n\n* Keep these codes safe. Each code can only be used once.`;
+                const text = `[COBIL-ONE MFA Backup Codes]\nGenerated: ${new Date().toLocaleString(undefined, { timeZone: 'Asia/Seoul' })}\n\n${backupCodes.join("\n")}\n\n* Keep these codes safe. Each code can only be used once.`;
                 const blob = new Blob([text], { type: "text/plain" });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");

@@ -139,7 +139,7 @@ export default function InboundContent() {
                   {logs.map((log) => (
                     <tr key={log.id} className="border-b border-slate-50 dark:border-slate-800/50">
                       <td className="px-4 py-3 font-mono font-semibold text-slate-800 dark:text-slate-100">{log.order_number}</td>
-                      <td className="px-4 py-3">{new Date(log.inspect_date).toLocaleString()}</td>
+                      <td className="px-4 py-3">{new Date(log.inspect_date).toLocaleString(undefined, { timeZone: 'Asia/Seoul' })}</td>
                       <td className="px-4 py-3">
                         <span className="text-emerald-500 font-semibold text-xs flex items-center space-x-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />

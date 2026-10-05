@@ -99,7 +99,7 @@ export default function InventoryAuditContent() {
                 <div key={draft.id} className="p-4 bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800/50 rounded-2xl space-y-3">
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-mono text-slate-400">ID: {draft.id.slice(0, 8).toUpperCase()}</span>
-                    <span className="text-slate-400">{new Date(draft.audit_date).toLocaleDateString()}</span>
+                    <span className="text-slate-400">{new Date(draft.audit_date).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' })}</span>
                   </div>
                   <div>
                     <span className="text-xs text-slate-400">{t('오차 총 손실액')}</span>

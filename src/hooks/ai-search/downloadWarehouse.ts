@@ -49,7 +49,7 @@ export async function exportWarehouseData(
         d.safety_stock ?? 0,
         d.unit || "개",
         d.location || "-",
-        d.updated_at ? (d.updated_at.toDate ? d.updated_at.toDate().toLocaleString() : String(d.updated_at)) : "-",
+        d.updated_at ? (d.updated_at.toDate ? d.updated_at.toDate().toLocaleString(undefined, { timeZone: 'Asia/Seoul' }) : String(d.updated_at)) : "-",
       ];
     });
 
@@ -107,7 +107,7 @@ export async function exportAllWarehousesData(
             d.safety_stock || 0,
             d.unit || "개",
             d.location || "",
-            d.updated_at ? new Date(d.updated_at.seconds * 1000).toLocaleString() : "",
+            d.updated_at ? new Date(d.updated_at.seconds * 1000).toLocaleString(undefined, { timeZone: 'Asia/Seoul' }) : "",
           ];
         });
         worksheet.addRow(headers);

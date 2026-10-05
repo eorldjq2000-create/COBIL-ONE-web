@@ -111,8 +111,8 @@ export function useDashboardInventoryTable({
             Number(data.price) || 0,
             data.status || "정상",
             data.expiration_date || "",
-            data.created_at?.toDate ? data.created_at.toDate().toLocaleString() : "",
-            data.updated_at?.toDate ? data.updated_at.toDate().toLocaleString() : "",
+            data.created_at?.toDate ? data.created_at.toDate().toLocaleString(undefined, { timeZone: 'Asia/Seoul' }) : "",
+            data.updated_at?.toDate ? data.updated_at.toDate().toLocaleString(undefined, { timeZone: 'Asia/Seoul' }) : "",
             data.manager_name || ""
           ]);
         });

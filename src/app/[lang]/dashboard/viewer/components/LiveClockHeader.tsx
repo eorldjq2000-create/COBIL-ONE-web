@@ -8,9 +8,9 @@ export default function LiveClockHeader() {
   const [now, setNow] = useState("");
 
   useEffect(() => {
-    setNow(new Date().toLocaleTimeString());
+    setNow(new Date().toLocaleTimeString(undefined, { timeZone: 'Asia/Seoul' }));
     const interval = setInterval(() => {
-      setNow(new Date().toLocaleTimeString());
+      setNow(new Date().toLocaleTimeString(undefined, { timeZone: 'Asia/Seoul' }));
     }, 1000);
     return () => clearInterval(interval);
   }, []);
