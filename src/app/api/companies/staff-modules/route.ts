@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getPricingConfig } from '@/lib/billing/seatPolicy.server';
+import { apiError } from '@/lib/apiErrorResponse';
 import {
   getSeatTable,
   tallySeats,
@@ -162,7 +163,6 @@ export async function POST(req: NextRequest) {
     if (error instanceof StaffModuleError) {
       return NextResponse.json({ error: error.message, code: error.code, ...(error.details || {}) }, { status: error.status });
     }
-    console.error('POST staff-modules error:', error);
-    return NextResponse.json({ error: '모듈 배정 저장에 실패했습니다.' }, { status: 500 });
+    return apiError(error, '모듈 배정 저장에 실패했습니다.', 500);
   }
 }

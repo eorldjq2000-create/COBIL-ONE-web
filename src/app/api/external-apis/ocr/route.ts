@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { checkRateLimit } from '@/lib/rateLimit';
+import { apiError } from '@/lib/apiErrorResponse';
 
 export interface OcrFieldItem {
   name: string; // e.g. '승인번호', '공급가액', '부가세', '대표자명', '상호명'
@@ -39,9 +40,6 @@ export async function POST(req: NextRequest) {
       { status: 501 }
     );
   } catch (err) {
-    return NextResponse.json(
-      { success: false, message: err instanceof Error ? err.message : '서버 오류가 발생했습니다.' },
-      { status: 500 }
-    );
+    return apiError(err, 'OCR 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

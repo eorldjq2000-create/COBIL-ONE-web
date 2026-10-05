@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { apiError } from '@/lib/apiErrorResponse';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { r2Client } from '@/lib/r2';
 import { v4 as uuidv4 } from 'uuid';
@@ -189,6 +190,6 @@ export async function POST(req: NextRequest) {
     if (error.message === 'Duplicate request detected during transaction') {
       return NextResponse.json({ error: 'Duplicate request detected' }, { status: 409 });
     }
-    return NextResponse.json({ error: '서버 내부 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error, '서버 내부 오류가 발생했습니다.', 500);
   }
 }

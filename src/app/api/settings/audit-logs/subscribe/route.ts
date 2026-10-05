@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { apiError } from '@/lib/apiErrorResponse';
 import { readTokenState, writeConsume } from '@/services/tokens/tokenLedger';
 
 export async function POST(req: NextRequest) {
@@ -84,6 +85,6 @@ export async function POST(req: NextRequest) {
     if (error.message?.includes('AI 코인이 부족') || error.code === 'INSUFFICIENT_TOKENS') {
       return NextResponse.json({ error: error.message || 'AI 코인이 부족합니다.' }, { status: 400 });
     }
-    return NextResponse.json({ error: '서버 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error, '보안 감사 로그 구독 중 서버 오류가 발생했습니다.', 500);
   }
 }

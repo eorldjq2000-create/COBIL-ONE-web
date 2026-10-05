@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { apiError } from '@/lib/apiErrorResponse';
 import { checkWritePermission } from '@/utils/permissions';
 import { ProductionOrderPayloadSchema } from '@/validators/scm.schema';
 import { ProductionService } from '@/services/production.service';
@@ -38,6 +39,6 @@ export async function POST(req: NextRequest) {
     if (errorMsg.includes('Idempotency collision')) {
       return NextResponse.json({ error: 'Duplicate request blocked' }, { status: 409 });
     }
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return apiError(error, '생산 오더 등록 중 서버 오류가 발생했습니다.', 500);
   }
 }

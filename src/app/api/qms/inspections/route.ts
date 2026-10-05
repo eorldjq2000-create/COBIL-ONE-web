@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { apiError } from '@/lib/apiErrorResponse';
 import { getAqlSampleSize, InspectionLevel, AqlValue } from '@/lib/qms/aqlSamplingTable';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
 import {
@@ -72,8 +73,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, items, next_cursor: nextCursor, pending_count: pendingCount });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Server error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return apiError(error, '검사 결과 조회 중 서버 오류가 발생했습니다.', 500);
   }
 }
 
@@ -217,8 +217,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ success: true, inspectionId: docRef.id, judgment, record: { id: docRef.id, ...legacyRecord } }, { status: 201 });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Server error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return apiError(error, '검사 등록 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }
 
@@ -266,7 +265,6 @@ export async function PATCH(req: NextRequest) {
     await correctionRef.set(correctionRecord);
     return NextResponse.json({ success: true, correctionId: correctionRef.id, record: correctionRecord });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Server error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return apiError(error, '검사 정정 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }

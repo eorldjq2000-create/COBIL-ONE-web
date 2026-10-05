@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { approvalService } from "@/services/approval.service";
 import { verifyUser } from "@/lib/api-auth";
 import { isAllowedOrigin } from "@/lib/security/originGuard";
+import { apiError } from "@/lib/apiErrorResponse";
 
 export async function POST(request: NextRequest) {
   try {
@@ -142,7 +143,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const status = error.status || 500;
-    const errorMsg = status >= 500 ? "시스템 처리 중 오류가 발생했습니다. (Err-500)" : (msg || "오류가 발생했습니다.");
-    return NextResponse.json({ error: errorMsg }, { status });
+    return apiError(error, '결재 처리 중 서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', status);
   }
 }
