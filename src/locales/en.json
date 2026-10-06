@@ -6697,5 +6697,15 @@
   "(필수) 개인정보 처리위탁 약정 동의": "(Required) Consent to Personal Data Processing Entrustment Agreement",
   "개인정보 처리위탁 약정서": "Personal Data Processing Entrustment Agreement",
   "처리위탁 약정서 보기": "View Data Processing Agreement",
-  "동의일": "Agreed Date"
+  "동의일": "Agreed Date",
+  "데이터 내보내기": "Data Export",
+  "업무 데이터를 CSV 또는 엑셀 파일로 다운로드합니다.": "Download business data as CSV or Excel files.",
+  "내보내기 대상": "Export Target",
+  "파일 형식": "File Format",
+  "내보내기": "Export",
+  "내보내는 중...": "Exporting...",
+  "이 데이터를 내보낼 권한이 없습니다.": "You do not have permission to export this data.",
+  "데이터 내보내기에 실패했습니다.": "Failed to export data.",
+  "데이터 내보내기가 완료되었습니다.": "Data export completed.",
+  "요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.": "Rate limit exceeded. Please try again later."
 }
