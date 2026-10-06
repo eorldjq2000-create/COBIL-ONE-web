@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
+import { logPiiView } from '@/lib/audit/accessBeacon';
 import { collection, query, onSnapshot, doc, orderBy } from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
 import { canReadCandidates as checkCanReadCandidates } from '@/utils/permissions/hrReadGuards';
@@ -84,6 +85,7 @@ export function useRecruitingAts() {
         return { id: d.id, ...data, dataRetentionDaysLeft: daysLeft, isExpired } as CandidateExtended;
       });
       setCandidates(cands);
+      void logPiiView('hr.recruiting', { ids: cands.map(c => c.id).slice(0, 50) });
     }, (err) => { console.error('[Recruiting ATS] Candidates subscription error:', err); });
 
     return () => unsubCandidates();

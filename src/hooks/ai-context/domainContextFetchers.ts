@@ -2,6 +2,7 @@ import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { getPlanLimits } from "@/lib/planLimits";
 import type { AppUser } from "@/contexts/AuthContext";
+import { logPiiView } from "@/lib/audit/accessBeacon";
 
 const formatCurrency = (val: number | string | null | undefined) => Number(val || 0).toLocaleString();
 
@@ -57,6 +58,8 @@ export async function fetchHrContext(cc: string, appUser: AppUser | null, hasPer
     const allLeaves = leaveRes.status === "fulfilled"
       ? leaveRes.value.docs.map(d => d.data() as { uid?: string; user_name?: string; status?: string })
       : [];
+    const targetUids = Array.from(new Set([...allPayrolls.map(p => p.employee_uid), ...allLeaves.map(l => l.uid)].filter(Boolean) as string[])).slice(0, 50);
+    void logPiiView('ai.hr-context', { ids: targetUids });
     
     if (!hasPermission("hr")) {
       const myPayrolls = allPayrolls.filter((p) => p.employee_uid === appUser?.uid || p.employee_name === appUser?.user_name);

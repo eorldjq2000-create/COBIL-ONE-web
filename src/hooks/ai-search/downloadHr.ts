@@ -2,6 +2,7 @@ import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
+import { logPiiDownload } from "@/lib/audit/accessBeacon";
 
 export async function exportPayrollsData(
   cc: string,
@@ -31,6 +32,9 @@ export async function exportPayrollsData(
       toast.error(`${m}월 급여대장 데이터가 존재하지 않습니다.`);
       return;
     }
+    const targetUids = snap.docs.map((d) => (d.data() as any).employee_uid).filter(Boolean).slice(0, 50);
+    if (!(await logPiiDownload('dl.ai-payroll', { ids: targetUids, count: data.length }))) return;
+
     const formatted = data.map((d) => [
       d.month || "",
       d.employee_name || "",
@@ -47,19 +51,7 @@ export async function exportPayrollsData(
     const ExcelJS = await loadExcelJsEngine("excel-load-payrolls");
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("급여대장");
-    const headers = [
-      "귀속월",
-      "사원명",
-      "기본급",
-      "식대",
-      "자가운전보조",
-      "상여금",
-      "소득세",
-      "국민연금",
-      "건강보험",
-      "고용보험",
-      "실지급액",
-    ];
+    const headers = ["귀속월", "사원명", "기본급", "식대", "자가운전보조", "상여금", "소득세", "국민연금", "건강보험", "고용보험", "실지급액"];
     worksheet.addRow(headers);
     worksheet.addRows(formatted);
 
@@ -106,6 +98,9 @@ export async function exportAttendanceData(
       toast.error(`${m}월 근태기록 데이터가 존재하지 않습니다.`);
       return;
     }
+    const targetUids = snap.docs.map((d) => (d.data() as any).uid).filter(Boolean).slice(0, 50);
+    if (!(await logPiiDownload('dl.ai-attendance', { ids: targetUids, count: data.length }))) return;
+
     const formatted = data.map((d) => [
       d.date || "",
       d.employee_name || "",
@@ -161,6 +156,9 @@ export async function exportLeavesData(
       toast.error("휴가신청 내역 데이터가 존재하지 않습니다.");
       return;
     }
+    const targetUids = snap.docs.map((d) => (d.data() as any).uid).filter(Boolean).slice(0, 50);
+    if (!(await logPiiDownload('dl.ai-leave', { ids: targetUids, count: data.length }))) return;
+
     const formatted = data.map((d) => [
       d.employee_name || "",
       d.leave_type || "",

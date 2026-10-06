@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_STAFF, DEMO_PAYROLLS } from "@/lib/demoData";
+import { logPiiView } from "@/lib/audit/accessBeacon";
 export const DEFAULT_BRANCH = "본사";
 interface UseHrDashboardLoaderParams { [key: string]: any; }
 export function useHrDashboardLoader(params: UseHrDashboardLoaderParams) {
@@ -172,6 +173,7 @@ export function useHrDashboardLoader(params: UseHrDashboardLoaderParams) {
         setPayrolls(sortDesc(canViewAllPayroll ? allPayrolls : allPayrolls.filter(p => p.employee_name === (appUser as any).name || p.employee_name === appUser.user_name)));
         setLeaves(sortDesc(leaveSnap.docs.map(d => attachBranch({ id: d.id, ...d.data() }))));
         if (hrSettingsData.payday) setPayday(hrSettingsData.payday);
+        void logPiiView('hr.dashboard', { ids: mappedStaff.map((s: any) => s.uid).filter(Boolean).slice(0, 50) });
       } catch (e) {
         console.error(e);
         toast.error("데이터 로드 실패");

@@ -6,6 +6,7 @@ import { db } from "@/lib/firebase";
 import { useAuth, RankWeight, UserPermissions } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
+import { logPiiView } from "@/lib/audit/accessBeacon";
 import { StaffUser, BranchTransfer, PermTab, WorkType } from "./staff-management/types";
 import { addBranchAction, renameBranchAction, deleteBranchAction } from "./staff-management/branchActions";
 import { requestTransferAction, acceptTransferAction, rejectTransferAction, changeBranchImmediateAction } from "./staff-management/transferActions";
@@ -33,7 +34,6 @@ export function useStaffManagement() {
   const [transfers, setTransfers] = useState<BranchTransfer[]>([]);
   const [showTransferModal, setShowTransferModal] = useState<StaffUser | null>(null);
   const [transferTargetBranch, setTransferTargetBranch] = useState("");
-  
   const [editingBranch, setEditingBranch] = useState<string | null>(null);
   const [editingBranchName, setEditingBranchName] = useState("");
 
@@ -101,6 +101,7 @@ export function useStaffManagement() {
       }) as StaffUser[];
       usersData.sort((a, b) => (RankWeight[b.rank || "사원"] || 1) - (RankWeight[a.rank || "사원"] || 1));
       setStaff(usersData);
+      void logPiiView('hr.staff', { ids: usersData.map(u => u.uid).slice(0, 50) });
     }, (err) => console.error("StaffManagement users load error:", err));
 
     return () => {

@@ -1,5 +1,6 @@
 import { loadExcelJsEngine } from '@/lib/excel/excelEngine';
 import { nonTaxable } from '@/lib/payroll/incomeTax';
+import { logPiiDownload } from '@/lib/audit/accessBeacon';
 
 export interface PayStubExcelData {
   payroll: any;
@@ -30,6 +31,8 @@ export interface PayStubExcelData {
 }
 
 export async function exportPayStubToExcel(data: PayStubExcelData) {
+  if (!(await logPiiDownload('dl.paystub', { ids: data.payroll?.employee_uid ? [data.payroll.employee_uid] : [], count: 1 }))) return;
+
   const ExcelJS = await loadExcelJsEngine("excel-load-paystub");
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('급여명세서');

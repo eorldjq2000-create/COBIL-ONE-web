@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { computeTaxablePay, nonTaxable } from '@/lib/payroll/incomeTax';
 import { loadExcelJsEngine } from '@/lib/excel/excelEngine';
 import { downloadWorkbook } from '@/lib/excel/downloadWorkbook';
+import { logPiiDownload } from '@/lib/audit/accessBeacon';
 
 export interface WithholdingRow {
   name: string;
@@ -127,6 +128,9 @@ export function useWithholdingExport() {
             summary.netPay,
           ],
         ];
+
+        const targetUids = targetList.map((p) => (p.employee_uid || p.uid) as string).filter(Boolean).slice(0, 50);
+        if (!(await logPiiDownload('dl.withholding', { ids: targetUids, count: targetList.length }))) return;
 
         const ExcelJS = await loadExcelJsEngine('excel-load-withholding');
         const workbook = new ExcelJS.Workbook();

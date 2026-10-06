@@ -1,10 +1,13 @@
 import { StaffUser } from "@/hooks/useStaffManagement";
 import { toast } from "sonner";
+import { logPiiDownload } from "@/lib/audit/accessBeacon";
 
-export function exportStaffToExcel(staff: StaffUser[], filterMarketingOnly = false) {
+export async function exportStaffToExcel(staff: StaffUser[], filterMarketingOnly = false) {
+  const targetStaff = filterMarketingOnly ? staff.filter((s) => s.marketing_consent) : staff;
+  if (!(await logPiiDownload('dl.staff', { ids: targetStaff.map((s) => s.uid).slice(0, 50), count: targetStaff.length }))) return;
+
   const BOM = "\uFEFF";
   const headers = ["이름", "이메일", "지점", "직급", "근무형태", "승인여부", "마케팅동의", "동의일시"];
-  const targetStaff = filterMarketingOnly ? staff.filter((s) => s.marketing_consent) : staff;
 
   const rows = targetStaff.map((s) => {
     let consentDateStr = "-";

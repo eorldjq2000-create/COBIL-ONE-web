@@ -2,6 +2,7 @@ import { safeCell } from '@/lib/excel/safeCell';
 import { loadExcelJsEngine } from '@/lib/excel/excelEngine';
 import { downloadWorkbook } from '@/lib/excel/downloadWorkbook';
 import { toKstDateString } from '@/lib/kst';
+import { logPiiDownload } from '@/lib/audit/accessBeacon';
 
 export interface InviteResultItem {
   inviteId?: string;
@@ -154,6 +155,9 @@ export async function downloadInviteResult(
     worksheet.addRow(row);
   }
 
+  const targetUids = items.map((it) => it.inviteId).filter(Boolean).slice(0, 50) as string[];
+  if (!(await logPiiDownload('dl.invite-codes', { ids: targetUids, count: items.length }))) return;
+
   const dateSuffix = toKstDateString().replace(/-/g, '');
   await downloadWorkbook(workbook, `직원초대코드_${dateSuffix}.xlsx`);
 }
@@ -168,6 +172,8 @@ export async function downloadInviteErrors(rows: InviteErrorRow[]): Promise<void
   for (const row of errorRows) {
     worksheet.addRow(row);
   }
+
+  if (!(await logPiiDownload('dl.invite-errors', { count: rows.length }))) return;
 
   const dateSuffix = toKstDateString().replace(/-/g, '');
   await downloadWorkbook(workbook, `직원등록_오류목록_${dateSuffix}.xlsx`);

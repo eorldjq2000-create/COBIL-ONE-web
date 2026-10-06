@@ -13,6 +13,7 @@ import { calcMonthlyIncomeTax, computeTaxablePay } from "@/lib/payroll/incomeTax
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_STAFF, DEMO_PAYROLLS } from "@/lib/demoData";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
+import { logPiiDownload } from "@/lib/audit/accessBeacon";
 
 export const DEFAULT_BRANCH = "본사";
 
@@ -115,7 +116,10 @@ export function usePayrollLedgerDownload({
           r.memo || ""
         ]);
       });
-  
+
+      const targetUids = activeStaff.map(s => s.uid).filter(Boolean).slice(0, 50);
+      if (!(await logPiiDownload('dl.payroll-ledger', { ids: targetUids, count: activeStaff.length }))) return;
+
       const ExcelJS = await loadExcelJsEngine("excel-load-payroll");
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet("급여대장");

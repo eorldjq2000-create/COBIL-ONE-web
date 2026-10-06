@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { collection, getDocs, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { AttendanceStats, emptyAttendanceStats } from './types'
+import { logPiiView } from '@/lib/audit/accessBeacon'
 
 interface UsePayStubAttendanceOptions {
   company_code: string
@@ -139,6 +140,7 @@ export function usePayStubAttendance({
           nightHours: Number(nightHours.toFixed(1)),
           holidayHours: Number(holidayHours.toFixed(1)),
         })
+        void logPiiView('hr.paystub', { ids: payroll?.employee_uid ? [payroll.employee_uid] : [] })
       } catch (error: any) {
         console.error('Failed to fetch attendance for pay stub', error)
         setAttError(`근태 데이터를 불러오는 중 오류가 발생했습니다: ${error.message}`)

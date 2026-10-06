@@ -4,6 +4,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
+import { logPiiView, logPiiDownload } from "@/lib/audit/accessBeacon";
 import { MarketingConsentUser, MarketingFilterStatus } from "./types";
 
 export function useMarketingConsentList() {
@@ -42,6 +43,7 @@ export function useMarketingConsentList() {
         });
         setUsers(list);
         setLoading(false);
+        void logPiiView('settings.marketing-consent', { ids: list.map((u) => u.uid).slice(0, 50) });
       },
       (err) => {
         console.error("[MARKETING_CENTER_ERR]", err);
@@ -90,7 +92,14 @@ export function useMarketingConsentList() {
   });
 
   // 엑셀 추출 함수
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+    const exportList =
+      statusFilter === "AGREED"
+        ? users.filter((u) => u.marketing_consent)
+        : filteredUsers;
+
+    if (!(await logPiiDownload('dl.marketing-consent', { ids: exportList.map((u) => u.uid).slice(0, 50), count: exportList.length }))) return;
+
     const BOM = "\uFEFF";
     const headers = [
       "성명",
@@ -100,11 +109,6 @@ export function useMarketingConsentList() {
       "마케팅 동의여부",
       "동의 일시(KST)",
     ];
-
-    const exportList =
-      statusFilter === "AGREED"
-        ? users.filter((u) => u.marketing_consent)
-        : filteredUsers;
 
     const rows = exportList.map((u) => {
       let consentDateStr = "-";
