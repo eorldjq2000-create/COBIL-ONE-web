@@ -50,10 +50,10 @@ describe('clientPrice — 순수 단가 계산 및 기간 관리 모듈', () => 
   });
 
   describe('할인율 계산 (calculateDiscountedPrice)', () => {
-    it('기준가 대비 N% 할인 시 정수 원으로 반올림 환산', () => {
+    it('기준가 대비 N% 할인 시 정수 원으로 절사 환산', () => {
       expect(calculateDiscountedPrice(1500, 20)).toBe(1200);
       expect(calculateDiscountedPrice(1000, 15)).toBe(850);
-      expect(calculateDiscountedPrice(333, 10)).toBe(300); // 333 * 0.9 = 299.7 -> 300
+      expect(calculateDiscountedPrice(333, 10)).toBe(299); // 333 * 0.9 = 299.7 -> 299
     });
   });
 

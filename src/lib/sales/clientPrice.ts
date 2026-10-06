@@ -68,7 +68,11 @@ export function itemPriceKey(master: { id?: string; sku_code?: string } | null, 
 export function calculateDiscountedPrice(basePrice: number, discountPercent: number): number {
   if (!Number.isFinite(basePrice) || basePrice < 0) return 0;
   const pct = Math.max(0, Math.min(100, discountPercent));
-  return Math.round(basePrice * (1 - pct / 100));
+  return Math.floor(basePrice * (1 - pct / 100));
+}
+
+export function generateDiscountNote(basePrice: number, discountPercent: number, discountedPrice: number): string {
+  return `기준가 ${basePrice.toLocaleString()}원 -${discountPercent}% → ${discountedPrice.toLocaleString()}원 (등록 시점 환산)`;
 }
 
 export function resolvePeriod(periods: PricePeriod[] | undefined, todayKst: string): PricePeriod | null {

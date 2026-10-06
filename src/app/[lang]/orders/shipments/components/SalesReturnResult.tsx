@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, FileText } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { formatKstDate } from '@/lib/kst';
 import { SubmitSalesReturnResponse } from '@/hooks/sales/useSalesReturns';
+import AmendedTaxInvoiceGuide from '@/components/finance/AmendedTaxInvoiceGuide';
 import { Shipment } from './types';
 
 interface SalesReturnResultProps {
@@ -19,6 +20,7 @@ export function SalesReturnResult({
   onSuccess,
 }: SalesReturnResultProps) {
   const { t, formatCurrency } = useLanguage();
+  const [showGuide, setShowGuide] = useState(false);
 
   const originalShipDate = formatKstDate(shipment.shipped_at || shipment.created_at);
 
@@ -64,9 +66,30 @@ export function SalesReturnResult({
                   {t('당초 출하일')}: {originalShipDate}
                 </p>
               )}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowGuide(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>{t('수정세금계산서 발급 안내')}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
+      )}
+
+      {showGuide && (
+        <AmendedTaxInvoiceGuide
+          isOpen={showGuide}
+          initialReason="RETURN"
+          initialOriginalWriteDate={originalShipDate || undefined}
+          initialEventDate={result.returned_at || undefined}
+          initialSupplyDelta={result.supply_amount || result.total_amount}
+          onClose={() => setShowGuide(false)}
+        />
       )}
 
       <div className="flex justify-end pt-2">

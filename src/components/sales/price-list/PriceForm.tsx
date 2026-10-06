@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { calculateDiscountedPrice } from "@/lib/sales/clientPrice";
+import { calculateDiscountedPrice, generateDiscountNote } from "@/lib/sales/clientPrice";
 import { toKstDateString } from "@/lib/kst";
 import type { ClientPriceRow, PricePeriodRow, SavePriceBody } from "@/hooks/sales/useClientPriceList";
 
@@ -29,8 +29,15 @@ export default function PriceForm({ clientId, rows, target, save, onDone }: Prop
   const [busy, setBusy] = useState(false);
 
   const applyDiscount = () => {
-    const v = calculateDiscountedPrice(Number(basePrice), Number(pct));
-    if (v > 0) setPrice(String(v));
+    const b = Number(basePrice);
+    const p = Number(pct);
+    const v = calculateDiscountedPrice(b, p);
+    if (v > 0) {
+      setPrice(String(v));
+      if (!note.trim()) {
+        setNote(generateDiscountNote(b, p, v));
+      }
+    }
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -74,6 +81,9 @@ export default function PriceForm({ clientId, rows, target, save, onDone }: Prop
             </button>
           </div>
         )}
+        <p className="mt-1 text-[11px] text-neutral-400">
+          {t('사후 리베이트·장려금은 단가표가 아니라 별도 정산으로 처리하세요')}
+        </p>
       </div>
       <div>
         <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('시작일')}</label>

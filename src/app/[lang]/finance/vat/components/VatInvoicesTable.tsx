@@ -1,9 +1,10 @@
 "use client";
 
-import React from 'react';
+import React, { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { TaxInvoice } from '@/hooks/useTaxFinance';
+import AmendedTaxInvoiceGuide from '@/components/finance/AmendedTaxInvoiceGuide';
 
 interface VatInvoicesTableProps {
   taxInvoices: TaxInvoice[];
@@ -12,6 +13,7 @@ interface VatInvoicesTableProps {
 
 export function VatInvoicesTable({ taxInvoices, loading }: VatInvoicesTableProps) {
   const { t, formatCurrency } = useLanguage();
+  const [guideInvoice, setGuideInvoice] = useState<TaxInvoice | null>(null);
 
   return (
     <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
@@ -38,6 +40,7 @@ export function VatInvoicesTable({ taxInvoices, loading }: VatInvoicesTableProps
                 <th className="py-2.5 px-3">{t('거래처명')}</th>
                 <th className="py-2.5 px-3 text-right">{t('공급가액')}</th>
                 <th className="py-2.5 px-3 text-right">{t('세액(10%)')}</th>
+                <th className="py-2.5 px-3 text-center">{t('수정 안내')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800 font-mono">
@@ -57,11 +60,31 @@ export function VatInvoicesTable({ taxInvoices, loading }: VatInvoicesTableProps
                   <td className="py-3 px-3 font-bold">{inv.client}</td>
                   <td className="py-3 px-3 text-right">{formatCurrency(inv.supply_amount || 0)}</td>
                   <td className="py-3 px-3 text-right font-bold text-blue-600">{formatCurrency(inv.tax_amount || 0)}</td>
+                  <td className="py-3 px-3 text-center">
+                    {inv.type === '매출' && (
+                      <button
+                        type="button"
+                        onClick={() => setGuideInvoice(inv)}
+                        className="px-2 py-1 rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold hover:bg-blue-100 dark:hover:bg-blue-900/60 text-xs"
+                      >
+                        {t('수정 안내')}
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+      {guideInvoice && (
+        <AmendedTaxInvoiceGuide
+          isOpen={Boolean(guideInvoice)}
+          initialReason="RETURN"
+          initialOriginalWriteDate={guideInvoice.date || undefined}
+          initialSupplyDelta={guideInvoice.supply_amount || 0}
+          onClose={() => setGuideInvoice(null)}
+        />
       )}
     </div>
   );
