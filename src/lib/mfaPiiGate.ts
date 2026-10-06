@@ -7,6 +7,7 @@ import {
 import {
   fetchPermissionContext,
   evaluateEffectivePermission,
+  hasStrictOptInServer,
 } from '@/utils/permissions/serverPermissions';
 
 export type PiiMfaGateResult =
@@ -45,9 +46,7 @@ export async function piiMfaGate(
       if (key === 'canViewHR' || key === 'canViewFinance') {
         return evaluateEffectivePermission(ctx, key).allowed;
       }
-      const custom = (ctx.userData as { custom_permissions?: Record<string, unknown> } | null | undefined)
-        ?.custom_permissions;
-      return custom?.[key] === true;
+      return hasStrictOptInServer(ctx.userData, key);
     });
 
     if (isPiiMandatory) {

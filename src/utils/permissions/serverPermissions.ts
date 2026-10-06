@@ -187,3 +187,8 @@ export function canManageHrServer(userData: any): boolean {
     userData.custom_permissions?.canViewAllPayroll === true;
 }
 
+/** 엄격 opt-in 권한 키 — custom_permissions 에 정확히 true 일 때만 허용(문자열 "true" 불가). OTP-PII 판정용. */
+export function hasStrictOptInServer(userData: unknown, key: string): boolean {
+  const perms = (userData as { custom_permissions?: Record<string, unknown> } | null | undefined)?.custom_permissions;
+  return perms?.[key] === true;
+}

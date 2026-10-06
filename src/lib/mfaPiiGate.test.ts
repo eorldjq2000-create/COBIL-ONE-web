@@ -5,10 +5,16 @@ const mocks = vi.hoisted(() => ({
   evaluateEffectivePermission: vi.fn(),
 }));
 
-vi.mock('@/utils/permissions/serverPermissions', () => ({
-  fetchPermissionContext: mocks.fetchPermissionContext,
-  evaluateEffectivePermission: mocks.evaluateEffectivePermission,
-}));
+vi.mock('@/utils/permissions/serverPermissions', async () => {
+  const actual = await vi.importActual<typeof import('@/utils/permissions/serverPermissions')>(
+    '@/utils/permissions/serverPermissions'
+  );
+  return {
+    ...actual,
+    fetchPermissionContext: mocks.fetchPermissionContext,
+    evaluateEffectivePermission: mocks.evaluateEffectivePermission,
+  };
+});
 
 import { piiMfaGate } from './mfaPiiGate';
 
