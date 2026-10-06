@@ -23,6 +23,8 @@ export function useParcelTracking(props: ParcelTrackingModalProps) {
   const [confirming, setConfirming] = useState(false);
   const [manualMode, setManualMode] = useState(false);
   const [manualMessage, setManualMessage] = useState('');
+  const [notConnected, setNotConnected] = useState(false);
+  const [notConnectedText, setNotConnectedText] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [data, setData] = useState<ParcelTrackingData | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('SYNCED');
@@ -32,6 +34,8 @@ export function useParcelTracking(props: ParcelTrackingModalProps) {
     setLoading(true);
     setManualMode(false);
     setManualMessage('');
+    setNotConnected(false);
+    setNotConnectedText('');
     setData(null);
 
     try {
@@ -52,24 +56,29 @@ export function useParcelTracking(props: ParcelTrackingModalProps) {
           );
         } else if (json.success && json.tracking) {
           const tracking: TrackingResult = json.tracking;
-          const isDelivered = tracking.status === 'DELIVERED';
-          setData({
-            courierName: tracking.carrier,
-            invoiceNo: tracking.trackingNumber,
-            receiverName: '고객님',
-            itemLevel: isDelivered ? 4 : 2,
-            statusText: tracking.statusText,
-            isDelivered,
-            steps: [
-              {
-                time: tracking.updated_at ? tracking.updated_at.slice(0, 16).replace('T', ' ') : '',
-                location: tracking.location || 'Hub Terminal',
-                status: tracking.statusText,
-                description: `상태: ${tracking.statusText}${tracking.location ? ` (${tracking.location})` : ''}`,
-              },
-            ],
-          });
-          setSyncStatus('SYNCED');
+          if (tracking.status === 'NOT_CONNECTED' || json.connected === false) {
+            setNotConnected(true);
+            setNotConnectedText(tracking.statusText || '배송 조회가 연결되지 않았습니다.');
+          } else {
+            const isDelivered = tracking.status === 'DELIVERED';
+            setData({
+              courierName: tracking.carrier,
+              invoiceNo: tracking.trackingNumber,
+              receiverName: '고객님',
+              itemLevel: isDelivered ? 4 : 2,
+              statusText: tracking.statusText,
+              isDelivered,
+              steps: [
+                {
+                  time: tracking.updated_at ? tracking.updated_at.slice(0, 16).replace('T', ' ') : '',
+                  location: tracking.location || 'Hub Terminal',
+                  status: tracking.statusText,
+                  description: `상태: ${tracking.statusText}${tracking.location ? ` (${tracking.location})` : ''}`,
+                },
+              ],
+            });
+            setSyncStatus('SYNCED');
+          }
         } else if (json.error) {
           setManualMode(true);
           setManualMessage(json.error);
@@ -154,6 +163,8 @@ export function useParcelTracking(props: ParcelTrackingModalProps) {
     confirming,
     manualMode,
     manualMessage,
+    notConnected,
+    notConnectedText,
     confirmed,
     data,
     syncStatus,

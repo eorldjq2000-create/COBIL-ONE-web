@@ -63,13 +63,12 @@ describe('outboxRelay.behavior - outboxPostgresRelay 동작 검증', () => {
     expect(ctx.queryLogs.find((q) => q.text.includes('WHERE outbox_id = ANY'))).toBeUndefined();
   });
 
-  it('정상 경로: 4가지 event_type별 기대 Firestore 경로 쓰기 및 상태 마킹 쿼리 호출', async () => {
+  it('정상 경로: 4가지 event_type별 기대 Firestore 경로 쓰기 및 상태 마킹 쿼리 호출 (HONEST1 정직 상태)', async () => {
     const events = [
       { outbox_id: 'e1', event_type: 'INVENTORY_ADJUSTMENT', payload: { company_code: 'C1', item_code: 'ITM1', new_qty: 45 } },
       { outbox_id: 'e2', event_type: 'SALES_ORDER_CLOSED', payload: JSON.stringify({ company_code: 'C1', order_id: 'SO1' }) },
       { outbox_id: 'e3', event_type: 'EDI_856_DISPATCH', payload: { company_code: 'C1', asn_number: 'ASN99' } },
-      { outbox_id: 'e4', event_type: 'ShipmentConfirmedEvent', payload: { company_code: 'C1', productId: 'PRD1', quantity: 10 } },
-    ];
+      { outbox_id: 'e4', event_type: 'ShipmentConfirmedEvent', payload: { company_code: 'C1', productId: 'PRD1', quantity: 10 } }];
     ctx.client.query.mockImplementation(async (sql: string, params?: any[]) => {
       ctx.queryLogs.push({ text: sql, values: params });
       if (sql.includes('UPDATE InventoryReservations')) return { rowCount: 0, rows: [] };
@@ -82,7 +81,8 @@ describe('outboxRelay.behavior - outboxPostgresRelay 동작 검증', () => {
 
     expect(ctx.store.get('Companies/C1/Items/ITM1').stock_qty).toBe(45);
     expect(ctx.store.get('Companies/C1/SalesOrders/SO1').status).toBe('COMPLETED');
-    expect(ctx.store.get('Companies/C1/EdiAsnLogs/ASN99').status).toBe('SENT');
+    expect(ctx.store.get('Companies/C1/EdiAsnLogs/ASN99').status).toBe('PENDING_TRANSPORT');
+    expect(ctx.store.get('Companies/C1/EdiAsnLogs/ASN99').queued_at).toBeDefined();
     expect(ctx.store.get('Companies/C1/Items/PRD1').quantity).toEqual({ _increment: -10 });
 
     for (const id of ['e1', 'e2', 'e3', 'e4']) {

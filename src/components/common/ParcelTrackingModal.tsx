@@ -22,6 +22,8 @@ export function ParcelTrackingModal(props: ParcelTrackingModalProps) {
     confirming,
     manualMode,
     manualMessage,
+    notConnected,
+    notConnectedText,
     confirmed,
     data,
     syncStatus,
@@ -91,7 +93,13 @@ export function ParcelTrackingModal(props: ParcelTrackingModalProps) {
         />
       )}
 
-      {data && !manualMode && (
+      {notConnected && !manualMode && (
+        <div className="p-4 bg-slate-800/60 rounded-xl border border-slate-700/60 text-xs text-slate-400 text-center leading-relaxed">
+          {notConnectedText}
+        </div>
+      )}
+
+      {data && !manualMode && !notConnected && (
         <ParcelTrackingTimelineView
           data={data}
           syncStatus={syncStatus}

@@ -1,7 +1,7 @@
 export interface TrackingResult {
   carrier: string;
   trackingNumber: string;
-  status: "REGISTERED" | "IN_TRANSIT" | "OUT_FOR_DELIVERY" | "DELIVERED" | "EXCEPTION";
+  status: "REGISTERED" | "IN_TRANSIT" | "OUT_FOR_DELIVERY" | "DELIVERED" | "EXCEPTION" | "NOT_CONNECTED";
   statusText: string;
   location?: string;
   updated_at: string;
@@ -13,13 +13,12 @@ export interface TrackingResult {
 export async function trackDhlShipment(trackingNumber: string, apiKey?: string): Promise<TrackingResult> {
   const now = new Date().toISOString();
   if (!apiKey) {
-    // API 키 미설정 시 시뮬레이션 상태 반환
     return {
       carrier: "DHL",
       trackingNumber,
-      status: "IN_TRANSIT",
-      statusText: "DHL 해외 계류장 출고 완료 (시뮬레이션)",
-      location: "DHL Frankfurt Hub",
+      status: "NOT_CONNECTED",
+      statusText: "DHL 실시간 조회가 연결되지 않았습니다. 관리자 설정에서 DHL API 키를 등록하면 조회됩니다.",
+      location: "",
       updated_at: now,
     };
   }

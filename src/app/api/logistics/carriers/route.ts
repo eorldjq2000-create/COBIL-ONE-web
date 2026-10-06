@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({
           success: true,
           manualMode: true,
+          connected: false,
           message: `관리자가 ${carrierUpper} API를 연결하면 여기서 바로 실시간 조회할 수 있습니다. 지금은 공식 조회 페이지에서 확인해 주세요.`
         });
       }
@@ -49,11 +50,19 @@ export async function GET(request: NextRequest) {
         result = await trackFedexShipment(trackingNumber, effectiveKey);
       }
 
-      return NextResponse.json({ success: true, tracking: result });
+      return NextResponse.json({
+        success: true,
+        tracking: result,
+        connected: result.status !== "NOT_CONNECTED",
+      });
     }
 
     const result = await trackKoreaPostShipment(carrierParam as "CJ" | "EPOST", trackingNumber);
-    return NextResponse.json({ success: true, tracking: result });
+    return NextResponse.json({
+      success: true,
+      tracking: result,
+      connected: result.status !== "NOT_CONNECTED",
+    });
   } catch (error: any) {
     return apiError(error);
   }

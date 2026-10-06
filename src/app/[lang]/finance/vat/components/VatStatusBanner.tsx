@@ -16,7 +16,7 @@ export function VatStatusBanner({ isApiConnected }: VatStatusBannerProps) {
   return isApiConnected ? (
     <div className="flex items-center gap-2 px-3 py-1.5 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 rounded-full text-sm font-semibold">
       <CheckCircle2 className="w-4 h-4" />
-      {t('홈택스/바로빌 API 연동 중')}
+      {t('홈택스 자동 연동 준비 중 — 지금은 합계표 엑셀 업로드로 반영됩니다')}
     </div>
   ) : (
     <div

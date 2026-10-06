@@ -9,9 +9,9 @@ export async function trackFedexShipment(trackingNumber: string, apiKey?: string
     return {
       carrier: "FEDEX",
       trackingNumber,
-      status: "IN_TRANSIT",
-      statusText: "FedEx 글로벌 허브 통과 (시뮬레이션)",
-      location: "FedEx Memphis Hub",
+      status: "NOT_CONNECTED",
+      statusText: "FedEx 실시간 조회가 연결되지 않았습니다. 관리자 설정에서 FedEx API 키를 등록하면 조회됩니다.",
+      location: "",
       updated_at: now,
     };
   }

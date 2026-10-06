@@ -73,11 +73,11 @@ export async function processPostgresOutboxRelay(client: PoolClient, adminDb: Fi
           last_outbox_id: event.outbox_id
         }, { merge: true });
       } else if (event.event_type === 'EDI_856_DISPATCH' && payload.company_code && payload.asn_number) {
-        console.log(`[Outbox EDI 856 Dispatch] Automatically sending ASN #${payload.asn_number} to buyer SFTP server.`);
+        // 실제 SFTP/웹훅 전송은 연동 6번(고객 웹훅)에서
         const asnRef = adminDb.doc(`Companies/${payload.company_code}/EdiAsnLogs/${payload.asn_number}`);
         await asnRef.set({
-          status: 'SENT',
-          sftp_sent_at: new Date().toISOString(),
+          status: 'PENDING_TRANSPORT',
+          queued_at: new Date().toISOString(),
           last_outbox_id: event.outbox_id
         }, { merge: true });
       } else if (event.event_type === 'ShipmentConfirmedEvent' && payload.company_code && payload.productId) {

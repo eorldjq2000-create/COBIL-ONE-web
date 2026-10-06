@@ -46,11 +46,17 @@ export default function TaxFinanceContent() {
             }`}
           >
             {isPopbillEnabled ? (
-              <><Sparkles className="w-4 h-4 text-yellow-300" />{t('Popbill 연동 발급')}</>
+              <Sparkles className="w-4 h-4 text-yellow-300" />
             ) : (
-              <><PencilLine className="w-4 h-4" />{t('세금계산서 대장 등록')}</>
+              <PencilLine className="w-4 h-4" />
             )}
+            {t('세금계산서 대장 등록 (국세청 미전송)')}
           </button>
+          {isPopbillEnabled && (
+            <span className="text-[11px] text-neutral-400">
+              {t('팝빌 자동 발행 준비 중')}
+            </span>
+          )}
           {(isCodefCardEnabled || canWriteFinance) && (
             <button 
               onClick={isCodefCardEnabled ? handleRunScraping : handleOpenCardManual} 
@@ -177,21 +183,13 @@ export default function TaxFinanceContent() {
       )}
 
       <TaxModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSubmit={handleCreateTaxInvoice}
-        invoiceType={invoiceType}
-        setInvoiceType={setInvoiceType}
-        client={client}
-        setClient={setClient}
-        supplyAmount={supplyAmount}
-        setSupplyAmount={setSupplyAmount}
-        isSubmitting={isSubmitting}
+        isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSubmit={handleCreateTaxInvoice}
+        invoiceType={invoiceType} setInvoiceType={setInvoiceType} client={client} setClient={setClient}
+        supplyAmount={supplyAmount} setSupplyAmount={setSupplyAmount} isSubmitting={isSubmitting}
       />
       
       <ManualCardModal
-        isOpen={isManualCardModalOpen}
-        onClose={() => setIsManualCardModalOpen(false)}
+        isOpen={isManualCardModalOpen} onClose={() => setIsManualCardModalOpen(false)}
       />
     </div>
   );

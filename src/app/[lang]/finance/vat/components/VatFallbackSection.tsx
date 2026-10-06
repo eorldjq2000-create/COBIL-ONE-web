@@ -27,7 +27,7 @@ export function VatFallbackSection({ isApiConnected, onFileUpload }: VatFallback
         <div className="text-center py-12">
           <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
           <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-            {t('홈택스/바로빌 스크래핑 파이프라인 가동 중')}
+            {t('수동 업로드 모드 (홈택스에서 받은 합계표를 올려 주세요)')}
           </h2>
           <p className="text-gray-500 mt-2">
             {t('매일 새벽 4~6시 사이 백그라운드 스케줄러를 통해 국세청 데이터가 자동 수합됩니다.')}
