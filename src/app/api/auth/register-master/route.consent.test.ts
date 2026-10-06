@@ -124,6 +124,7 @@ describe('POST /api/auth/register-master - Consent validation & audit logging (L
       userName: 'Master CEO',
       agreeTerms: true,
       agreePrivacy: true,
+      agreeDpa: true,
       agreeMarketing: true,
     });
 

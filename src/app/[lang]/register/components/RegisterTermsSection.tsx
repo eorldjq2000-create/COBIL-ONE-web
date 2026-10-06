@@ -11,6 +11,8 @@ interface RegisterTermsSectionProps {
   setAgreeTerms: (val: boolean) => void;
   agreePrivacy: boolean;
   setAgreePrivacy: (val: boolean) => void;
+  agreeDpa?: boolean;
+  setAgreeDpa?: (val: boolean) => void;
   agreeMarketing: boolean;
   setAgreeMarketing: (val: boolean) => void;
   onOpenPolicyModal: (type: PolicyType) => void;
@@ -21,6 +23,8 @@ export default function RegisterTermsSection({
   setAgreeTerms,
   agreePrivacy,
   setAgreePrivacy,
+  agreeDpa,
+  setAgreeDpa,
   agreeMarketing,
   setAgreeMarketing,
   onOpenPolicyModal,
@@ -33,6 +37,7 @@ export default function RegisterTermsSection({
   const handleToggleAll = (checked: boolean) => {
     setAgreeTerms(checked);
     setAgreePrivacy(checked);
+    if (setAgreeDpa) setAgreeDpa(checked);
     setAgreeMarketing(checked);
   };
 
@@ -48,7 +53,7 @@ export default function RegisterTermsSection({
         >
           <input 
             type="checkbox"
-            checked={agreeTerms && agreePrivacy && agreeMarketing}
+            checked={agreeTerms && agreePrivacy && (setAgreeDpa ? !!agreeDpa : true) && agreeMarketing}
             onChange={(e) => handleToggleAll(e.target.checked)}
             className="w-5 h-5 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
           />
@@ -103,6 +108,29 @@ export default function RegisterTermsSection({
               {t('전문보기')}
             </button>
           </div>
+
+          {setAgreeDpa && (
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-3 cursor-pointer flex-1">
+                <input 
+                  type="checkbox"
+                  checked={agreeDpa}
+                  onChange={(e) => setAgreeDpa(e.target.checked)}
+                  className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-sm text-neutral-600 dark:text-neutral-400">
+                  {t('(필수) 개인정보 처리위탁 약정 동의')}
+                </span>
+              </label>
+              <button 
+                type="button" 
+                onClick={() => onOpenPolicyModal('dpa')}
+                className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
+              >
+                {t('전문보기')}
+              </button>
+            </div>
+          )}
 
           <div className="flex items-center justify-between">
             <label className="flex items-center gap-3 cursor-pointer flex-1">

@@ -6693,5 +6693,9 @@
   "홈택스 자동 연동 준비 중 — 지금은 합계표 엑셀 업로드로 반영됩니다": "Hometax auto-sync in preparation — currently reflected via aggregate table Excel upload",
   "수동 업로드 모드 (홈택스에서 받은 합계표를 올려 주세요)": "Manual upload mode (Please upload the summary table downloaded from Hometax)",
   "세금계산서 대장 등록 (국세청 미전송)": "Register Tax Invoice Ledger (Not Transmitted to NTS)",
-  "팝빌 자동 발행 준비 중": "Popbill auto-issuance in preparation"
+  "팝빌 자동 발행 준비 중": "Popbill auto-issuance in preparation",
+  "(필수) 개인정보 처리위탁 약정 동의": "(Required) Consent to Personal Data Processing Entrustment Agreement",
+  "개인정보 처리위탁 약정서": "Personal Data Processing Entrustment Agreement",
+  "처리위탁 약정서 보기": "View Data Processing Agreement",
+  "동의일": "Agreed Date"
 }

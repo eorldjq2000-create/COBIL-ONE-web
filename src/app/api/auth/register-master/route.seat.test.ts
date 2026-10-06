@@ -72,6 +72,7 @@ describe('POST /api/auth/register-master seat initialization', () => {
       userName: 'Master User',
       agreeTerms: true,
       agreePrivacy: true,
+      agreeDpa: true,
     }));
 
     expect(res.status).toBe(200);

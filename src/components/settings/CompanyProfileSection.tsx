@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Building2, Upload, Stamp, Trash2, Save, Loader2 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCompanyProfile } from "@/hooks/settings/useCompanyProfile";
 import DigitalStampUploaderModal from "@/components/user/DigitalStampUploaderModal";
+import PolicyModal from "@/components/PolicyModal";
+import { toKstDateString } from "@/lib/kst";
+import { db } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
 import {
   formatBizNo,
   getBase64ByteLength,
@@ -13,16 +17,30 @@ import {
 } from "@/lib/company/companyProfile";
 import { toast } from "sonner";
 
-export default function CompanyProfileSection({
-  appUser,
-}: {
-  appUser?: { role?: string; rank?: string } | null;
-}) {
+export default function CompanyProfileSection({ appUser }: { appUser?: { role?: string; rank?: string } | null }) {
   const { t } = useLanguage();
-  const { profile, setProfile, loading, saving, canEdit, saveProfile } =
-    useCompanyProfile(appUser || undefined);
+  const { profile, setProfile, loading, saving, canEdit, saveProfile } = useCompanyProfile(appUser || undefined);
   const [isStampOpen, setIsStampOpen] = useState(false);
+  const [isDpaOpen, setIsDpaOpen] = useState(false);
+  const [dpaInfo, setDpaInfo] = useState<{ agreedAt?: any; version?: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!appUser) return;
+    const u = appUser as any;
+    if (u.dpa_agreed_at) return setDpaInfo({ agreedAt: u.dpa_agreed_at, version: u.dpa_version });
+    if (u.company_code && db) {
+      getDoc(doc(db, "Companies", u.company_code)).then((s) => {
+        if (s.exists() && s.data()?.dpa_agreed_at) setDpaInfo({ agreedAt: s.data().dpa_agreed_at, version: s.data().dpa_version });
+      }).catch(() => {});
+    }
+  }, [appUser]);
+
+  const formatDpaDate = (val: any): string => {
+    if (!val) return "";
+    const d = typeof val?.toDate === "function" ? val.toDate() : new Date(val);
+    return isNaN(d.getTime()) ? "" : toKstDateString(d);
+  };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -30,10 +48,7 @@ export default function CompanyProfileSection({
     try {
       const resized = await resizeImageToDataUrl(file);
       const b64 = resized.split(";base64,")[1] || "";
-      if (getBase64ByteLength(b64) > MAX_IMAGE_BYTES) {
-        toast.error(t("로고 이미지 용량이 200KB를 초과합니다."));
-        return;
-      }
+      if (getBase64ByteLength(b64) > MAX_IMAGE_BYTES) return toast.error(t("로고 이미지 용량이 200KB를 초과합니다."));
       setProfile((prev) => ({ ...prev, logo_data_url: resized }));
     } catch {
       toast.error(t("이미지 처리에 실패했습니다."));
@@ -42,9 +57,7 @@ export default function CompanyProfileSection({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile.company_name.trim()) {
-      return toast.error(t("회사명을 입력해주세요."));
-    }
+    if (!profile.company_name.trim()) return toast.error(t("회사명을 입력해주세요."));
     await saveProfile(profile);
   };
 
@@ -76,6 +89,16 @@ export default function CompanyProfileSection({
           <p className="text-xs text-neutral-500 mt-1">
             {t("거래명세표, 견적서, 발주서, 성적서, 작업지시서 등 인쇄·PDF 문서 머리에 표시되는 공식 회사 정보입니다.")}
           </p>
+          <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
+            <button type="button" onClick={() => setIsDpaOpen(true)} className="text-blue-600 dark:text-blue-400 hover:underline font-medium">
+              {t("처리위탁 약정서 보기")}
+            </button>
+            {dpaInfo?.agreedAt && (
+              <span className="text-neutral-500 dark:text-neutral-400">
+                {t("동의일")}: {formatDpaDate(dpaInfo.agreedAt)} ({t("버전")} {dpaInfo.version || "2026-10-06"})
+              </span>
+            )}
+          </div>
         </div>
         {!canEdit && (
           <span className="text-xs bg-neutral-100 dark:bg-neutral-800 text-neutral-500 px-3 py-1 rounded-full self-start">
@@ -92,9 +115,7 @@ export default function CompanyProfileSection({
                 {f.label} {f.required && <span className="text-rose-500">*</span>}
               </label>
               <input
-                type={f.type || "text"}
-                disabled={!canEdit}
-                maxLength={f.max}
+                type={f.type || "text"} disabled={!canEdit} maxLength={f.max}
                 value={f.format ? f.format(profile[f.key]) : profile[f.key] || ""}
                 onChange={(e) => setProfile((p) => ({ ...p, [f.key]: e.target.value }))}
                 placeholder={f.ph}
@@ -116,11 +137,7 @@ export default function CompanyProfileSection({
             </div>
             <div className="flex items-center gap-4">
               <div className="w-24 h-16 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-700 flex items-center justify-center bg-white dark:bg-neutral-900 overflow-hidden">
-                {profile.logo_data_url ? (
-                  <img src={profile.logo_data_url} alt="Logo" className="max-h-full max-w-full object-contain" />
-                ) : (
-                  <span className="text-[10px] text-neutral-400">{t("로고 없음")}</span>
-                )}
+                {profile.logo_data_url ? <img src={profile.logo_data_url} alt="Logo" className="max-h-full max-w-full object-contain" /> : <span className="text-[10px] text-neutral-400">{t("로고 없음")}</span>}
               </div>
               {canEdit && (
                 <div>
@@ -145,11 +162,7 @@ export default function CompanyProfileSection({
             </div>
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-700 flex items-center justify-center bg-white dark:bg-neutral-900 overflow-hidden">
-                {profile.seal_data_url ? (
-                  <img src={profile.seal_data_url} alt="Seal" className="max-h-full max-w-full object-contain" />
-                ) : (
-                  <span className="text-[10px] text-neutral-400">{t("(인)")}</span>
-                )}
+                {profile.seal_data_url ? <img src={profile.seal_data_url} alt="Seal" className="max-h-full max-w-full object-contain" /> : <span className="text-[10px] text-neutral-400">{t("(인)")}</span>}
               </div>
               {canEdit && (
                 <div>
@@ -174,16 +187,10 @@ export default function CompanyProfileSection({
       </form>
 
       <DigitalStampUploaderModal
-        isOpen={isStampOpen}
-        onClose={() => setIsStampOpen(false)}
-        targetName={profile.company_name || t("회사")}
-        isCorporate={true}
-        onSaveStamp={(stampUrl) => {
-          setProfile((prev) => ({ ...prev, seal_data_url: stampUrl }));
-          setIsStampOpen(false);
-          toast.success(t("법인 직인이 등록되었습니다. 저장 버튼을 눌러 적용하세요."));
-        }}
+        isOpen={isStampOpen} onClose={() => setIsStampOpen(false)} targetName={profile.company_name || t("회사")} isCorporate={true}
+        onSaveStamp={(url) => { setProfile((p) => ({ ...p, seal_data_url: url })); setIsStampOpen(false); toast.success(t("법인 직인이 등록되었습니다. 저장 버튼을 눌러 적용하세요.")); }}
       />
+      <PolicyModal isOpen={isDpaOpen} onClose={() => setIsDpaOpen(false)} type="dpa" />
     </section>
   );
 }

@@ -63,6 +63,7 @@ describe('POST /api/auth/register-master', () => {
           userName: 'CEO Lee',
           agreeTerms: true,
           agreePrivacy: true,
+          agreeDpa: true,
           agreeMarketing: true,
         }),
       })

@@ -3,8 +3,9 @@
 import { X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import ModalPortal from '@/components/common/ModalPortal';
+import { DPA_TEXT } from "@/lib/legal/dpaText";
 
-export type PolicyType = 'terms' | 'privacy' | 'marketing';
+export type PolicyType = 'terms' | 'privacy' | 'marketing' | 'dpa';
 interface PolicyModalProps { isOpen: boolean; onClose: () => void; type: PolicyType; }
 
 export const POLICY_CONTENTS = {
@@ -156,15 +157,20 @@ OpenAI, Google, Upstage 등 AI 제공업체로 전송되는 데이터는 요청 
 제9조 (개인정보 처리방침의 변경 및 고지 의무)
 본 개인정보 처리방침은 2026년 10월 4일부터 적용됩니다.
 내용의 추가, 삭제 및 수정이 있을 시에는 시행 7일 전부터 서비스 공지사항을 통해 고지합니다. 단, 수집하는 개인정보 항목의 변경, 제3자 제공 및 국외 이전 등 이용자의 권리에 중대한 변화가 발생하는 경우에는 시행 최소 30일 전에 공지합니다.`,
-
-  marketing: "마케팅 정보 수신 동의 (선택)\n\n1. 수집 및 이용 목적\n- 신규 서비스(제품) 출시 안내\n- 이벤트, 프로모션 안내 및 광고성 정보 제공\n- 인구통계학적 특성에 따른 맞춤형 서비스 제공 및 광고 게재\n\n2. 수집 항목\n- 이름, 이메일 주소, 휴대전화 번호, 접속 로그\n\n3. 보유 및 이용 기간\n- 동의 철회 시 또는 회원 탈퇴 시까지\n\n4. 동의 거부 권리 고지\n귀하는 본 선택 항목에 대한 동의를 거부할 수 있으며, 거부하셔도 코빌원의 기본 서비스 이용에는 아무런 제한이 없습니다. 다만 동의를 거부하실 경우 유용한 이벤트 및 혜택 정보를 받으실 수 없습니다."
+  marketing: "마케팅 정보 수신 동의 (선택)\n\n1. 수집 및 이용 목적\n- 신규 서비스(제품) 출시 안내\n- 이벤트, 프로모션 안내 및 광고성 정보 제공\n- 인구통계학적 특성에 따른 맞춤형 서비스 제공 및 광고 게재\n\n2. 수집 항목\n- 이름, 이메일 주소, 휴대전화 번호, 접속 로그\n\n3. 보유 및 이용 기간\n- 동의 철회 시 또는 회원 탈퇴 시까지\n\n4. 동의 거부 권리 고지\n귀하는 본 선택 항목에 대한 동의를 거부할 수 있으며, 거부하셔도 코빌원의 기본 서비스 이용에는 아무런 제한이 없습니다. 다만 동의를 거부하실 경우 유용한 이벤트 및 혜택 정보를 받으실 수 없습니다.",
+  dpa: DPA_TEXT,
 };
 
 export default function PolicyModal({ isOpen, onClose, type }: PolicyModalProps) {
   const { t } = useLanguage();
   if (!isOpen) return null;
 
-  const titles = { terms: "서비스 이용약관", privacy: "개인정보 처리방침", marketing: "마케팅 정보 수신 동의" };
+  const titles: Record<PolicyType, string> = {
+    terms: "서비스 이용약관",
+    privacy: "개인정보 처리방침",
+    marketing: "마케팅 정보 수신 동의",
+    dpa: "개인정보 처리위탁 약정서",
+  };
   const content = POLICY_CONTENTS[type];
 
   return (

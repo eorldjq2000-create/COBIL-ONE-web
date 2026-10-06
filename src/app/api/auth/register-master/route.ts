@@ -3,7 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { DEFAULT_SIGNUP_TOKENS, expiresAtFor } from '@/lib/tokens/tokenPolicy';
-import { TERMS_VERSION, PRIVACY_VERSION } from '@/lib/legal/policyVersions';
+import { TERMS_VERSION, PRIVACY_VERSION, DPA_VERSION } from '@/lib/legal/policyVersions';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { getClientIp } from '@/lib/http/clientIp';
 
@@ -27,9 +27,9 @@ export async function POST(req: NextRequest) {
 
     const uid = decodedToken.uid;
     const body = await req.json();
-    const { companyName, userName, agreeTerms, agreePrivacy, agreeMarketing, sessionId } = body;
+    const { companyName, userName, agreeTerms, agreePrivacy, agreeDpa, agreeMarketing, sessionId } = body;
 
-    if (agreeTerms !== true || agreePrivacy !== true) {
+    if (agreeTerms !== true || agreePrivacy !== true || agreeDpa !== true) {
       return NextResponse.json({ error: 'REQUIRED_CONSENT_MISSING' }, { status: 400 });
     }
 
@@ -95,7 +95,9 @@ export async function POST(req: NextRequest) {
         seat_assignment_started_at: now,
         ai_token_balance: DEFAULT_SIGNUP_TOKENS,
         token_lots_migrated_at: now,
-        created_at: now
+        created_at: now,
+        dpa_agreed_at: now,
+        dpa_version: DPA_VERSION,
       });
 
       // 3-1 & 3-2. SIGNUP 보너스 묶음 및 원장 생성
@@ -152,7 +154,9 @@ export async function POST(req: NextRequest) {
         terms_agreed_at: now,
         terms_version: TERMS_VERSION,
         privacy_agreed_at: now,
-        privacy_version: PRIVACY_VERSION
+        privacy_version: PRIVACY_VERSION,
+        dpa_agreed_at: now,
+        dpa_version: DPA_VERSION,
       });
 
       return company_code;
