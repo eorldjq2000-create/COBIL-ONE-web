@@ -67,7 +67,6 @@ export async function applyRenewalPayment({
     companyUpdates['billing.status'] = 'ACTIVE';
     companyUpdates['billing.attempt'] = 0;
     companyUpdates['billing.inflight_payment_id'] = null;
-    companyUpdates['billing.auto_pay'] = true;
     if (pendingData.monthly_amount !== undefined) {
       companyUpdates['billing.locked_amount'] = Number(pendingData.monthly_amount);
     }
@@ -95,7 +94,7 @@ export async function applyRenewalPayment({
     billing_cycle: 'MONTHLY', status: 'success', provider,
     is_renewal: true, portone_data: actualPayment || null, created_at: now,
     charge_kind: 'RENEWAL',
-    period_start: currentEnd || now,
+    period_start: now,
     previous_end_date: currentEnd,
     new_end_date: newEndDate,
     buyer_type: pendingData.buyer_type || 'CONSUMER',

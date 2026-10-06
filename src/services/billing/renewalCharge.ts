@@ -4,55 +4,17 @@ import { planRenewalCharge, renewalPaymentId } from '@/lib/billing/renewalPlan';
 import { calculateExpectedRenewalAmount } from '@/lib/billing/monthlyPrice';
 import { applyRenewalPayment } from '@/lib/billing/applyRenewalPayment';
 import { payWithBillingKey, getPayment } from '@/lib/billing/portoneBilling';
-import { NotificationTriggerService } from '../notification-trigger.service';
+import {
+  resolveBillingOwnerUid, sendOwnerNotification, processInflightCleanup,
+  handleDeclinedOutcome, handleKeyInvalidOutcome,
+} from './renewalOutcome';
 
-export async function resolveBillingOwnerUid(company_code: string, consentUid?: string, db?: Firestore): Promise<string | null> {
-  if (consentUid && typeof consentUid === 'string' && consentUid.trim()) return consentUid.trim();
-  if (!db) return null;
-  const snap = await db.collection('Users').where('company_code', '==', company_code).where('role', '==', 'master').limit(1).get();
-  return !snap.empty ? snap.docs[0].id : null;
-}
+export { resolveBillingOwnerUid, sendOwnerNotification, processInflightCleanup };
 
-export async function sendOwnerNotification(company_code: string, consentUid: string | undefined, payload: { title: string; message: string; type: 'INFO' | 'WARNING' | 'ERROR' | 'SUCCESS' }, db: Firestore) {
-  const uid = await resolveBillingOwnerUid(company_code, consentUid, db);
-  if (uid) await NotificationTriggerService.sendNotification(company_code, { ...payload, recipients: [uid] });
-}
-
-export async function processInflightCleanup(company_code: string, companyData: Record<string, any>, policy: BillingPolicy, now: Date, db: Firestore): Promise<{ handled: string } | null> {
-  const billing = companyData.billing || {};
-  const inflightId = billing.inflight_payment_id;
-  if (!inflightId) return null;
-
-  const res = await getPayment(inflightId);
-  const companyRef = db.collection('Companies').doc(company_code);
-
-  if (res.ok && res.data?.status === 'PAID') {
-    const pendingSnap = await db.collection('PendingPayments').doc(inflightId).get();
-    const pendingData = pendingSnap.data() || {};
-    await db.runTransaction(async (tx) => {
-      await applyRenewalPayment({ db, tx, paymentId: inflightId, pendingData: { ...pendingData, charge_kind: 'RENEWAL' }, now, actualPayment: res.data, provider: 'portone_v2' });
-    });
-    return { handled: 'INFLIGHT_APPLIED' };
-  }
-
-  if ((res.ok && (res.data?.status === 'FAILED' || res.data?.status === 'CANCELLED')) || (!res.ok && res.error !== 'UNKNOWN')) {
-    const attempt = Number(billing.attempt || 1);
-    const isLast = attempt >= policy.renewal_max_attempts;
-    const upd: Record<string, unknown> = {
-      'billing.inflight_payment_id': null, 'billing.status': isLast ? 'ENDED' : 'PAST_DUE',
-      'billing.last_failure': { code: 'FAILED', at: now }, 'billing.updated_at': now,
-    };
-    if (isLast) { upd['billing.end_reason'] = 'PAYMENT_FAILED'; upd['billing.auto_pay'] = false; }
-    await companyRef.update(upd);
-    await sendOwnerNotification(company_code, billing.consent_uid, {
-      title: isLast ? '정기결제 최종 실패' : '정기결제 실패', message: isLast ? '정기결제가 최종 실패하여 자동결제가 종료되었습니다.' : '정기결제에 실패하여 내일 다시 시도됩니다.', type: isLast ? 'ERROR' : 'WARNING',
-    }, db);
-    return { handled: 'INFLIGHT_FAILED' };
-  }
-  return { handled: 'INFLIGHT_KEPT' };
-}
-
-export async function processDueRenewal(company_code: string, companyData: Record<string, any>, policy: BillingPolicy, today: string, now: Date, db: Firestore): Promise<{ handled: string; pgCalled?: boolean }> {
+export async function processDueRenewal(
+  company_code: string, companyData: Record<string, any>, policy: BillingPolicy,
+  today: string, now: Date, db: Firestore
+): Promise<{ handled: string; pgCalled?: boolean }> {
   const billing = companyData.billing || {};
   if (billing.auto_pay !== true || !billing.next_charge_on || billing.next_charge_on > today) return { handled: 'SKIPPED' };
   if (billing.last_attempt_on === today || Number(billing.attempt || 0) >= policy.renewal_max_attempts) return { handled: 'SKIPPED' };
@@ -63,13 +25,18 @@ export async function processDueRenewal(company_code: string, companyData: Recor
   const lockedPrice = Number(billing.locked_amount ?? currentPrice);
   const noticeSnap = await companyRef.collection('PriceNotices').doc(billing.next_charge_on).get();
   const noticeData = noticeSnap.exists ? (noticeSnap.data() as any) : null;
-  const plan = planRenewalCharge({ locked: lockedPrice, current: currentPrice, notice: noticeData, chargeOn: billing.next_charge_on });
+  const plan = planRenewalCharge({
+    locked: lockedPrice, current: currentPrice, notice: noticeData, chargeOn: billing.next_charge_on,
+  });
 
   if (plan.action === 'END_NO_CONSENT') {
     await companyRef.update({
-      'billing.status': 'ENDED', 'billing.end_reason': 'NO_PRICE_CONSENT', 'billing.auto_pay': false, 'billing.next_charge_on': FieldValue.delete(), 'billing.updated_at': now,
+      'billing.status': 'ENDED', 'billing.end_reason': 'NO_PRICE_CONSENT', 'billing.auto_pay': false,
+      'billing.next_charge_on': FieldValue.delete(), 'billing.updated_at': now,
     });
-    await sendOwnerNotification(company_code, billing.consent_uid, { title: '정기결제 종료', message: '구독료 인상 미동의로 인해 자동결제가 종료되었습니다.', type: 'WARNING' }, db);
+    await sendOwnerNotification(company_code, billing.consent_uid, {
+      title: '정기결제 종료', message: '구독료 인상 미동의로 인해 자동결제가 종료되었습니다.', type: 'WARNING',
+    }, db);
     return { handled: 'END_NO_CONSENT' };
   }
 
@@ -79,7 +46,18 @@ export async function processDueRenewal(company_code: string, companyData: Recor
   const periodKey = billing.next_charge_on.replace(/-/g, '');
   const attempt = Number(billing.attempt || 0) + 1;
   const paymentId = renewalPaymentId(company_code, periodKey, attempt);
-  const selModules = Object.fromEntries(Object.entries(companyData.activeModules || {}).filter(([_, v]: any) => v?.status === 'ACTIVE').map(([k]) => [k, true]));
+  const selModules = Object.fromEntries(
+    Object.entries(companyData.activeModules || {})
+      .filter(([_, v]: any) => v?.status === 'ACTIVE')
+      .map(([k]) => [k, true])
+  );
+
+  const privSnap = await companyRef.collection('Private').doc('billing').get();
+  const priv = privSnap.data?.();
+  const customerId = priv?.customer_id || billing.consent_uid || '';
+
+  // ponytail: 웹훅이 다음 날 정리보다 늦게 와도 만료로 오판하지 않게 3일
+  const expiresAt = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
 
   await db.runTransaction(async (tx) => {
     const cDoc = await tx.get(companyRef);
@@ -89,14 +67,15 @@ export async function processDueRenewal(company_code: string, companyData: Recor
     if ((await tx.get(pRef)).exists) throw new Error('Pending payment already exists');
 
     tx.create(pRef, {
-      company_code, uid: billing.consent_uid || companyData.master_uid || '',
+      company_code, uid: customerId, type: 'subscription', amount_source: 'server',
       amount: chargeAmount, monthly_amount: plan.amount, credits_applied: creditsApplied,
       charge_kind: 'RENEWAL', isRenewal: true, period_key: periodKey, attempt,
       next_charge_lead_days: policy.renewal_lead_days, price_notice_target: noticeData ? billing.next_charge_on : null,
-      status: 'PENDING', created_at: now, expires_at: new Date(now.getTime() + 10 * 60 * 1000), selectedModules: selModules,
+      status: 'PENDING', created_at: now, expires_at: expiresAt, selectedModules: selModules,
     });
     tx.update(companyRef, {
-      'billing.inflight_payment_id': paymentId, 'billing.attempt': attempt, 'billing.last_attempt_on': today, 'billing.period_key': periodKey,
+      'billing.inflight_payment_id': paymentId, 'billing.attempt': attempt,
+      'billing.last_attempt_on': today, 'billing.period_key': periodKey,
     });
   });
 
@@ -104,26 +83,26 @@ export async function processDueRenewal(company_code: string, companyData: Recor
     await db.runTransaction(async (tx) => {
       await applyRenewalPayment({
         db, tx, paymentId, pendingData: {
-          company_code, uid: billing.consent_uid || '', amount: 0, monthly_amount: plan.amount, credits_applied: creditsApplied,
+          company_code, uid: customerId, amount: 0, monthly_amount: plan.amount, credits_applied: creditsApplied,
           charge_kind: 'RENEWAL', pay_method: 'SERVICE_CREDITS', next_charge_lead_days: policy.renewal_lead_days,
           price_notice_target: noticeData ? billing.next_charge_on : null, selectedModules: selModules,
+          type: 'subscription', amount_source: 'server', expires_at: expiresAt,
         }, now, provider: 'service_credits',
       });
     });
-    await sendOwnerNotification(company_code, billing.consent_uid, { title: '정기구독 갱신 완료', message: '보유 크레딧으로 구독이 전액 결제되었습니다.', type: 'SUCCESS' }, db);
+    await sendOwnerNotification(company_code, billing.consent_uid, {
+      title: '정기구독 갱신 완료', message: '보유 크레딧으로 구독이 전액 결제되었습니다.', type: 'SUCCESS',
+    }, db);
     return { handled: 'CHARGED_CREDITS' };
   }
 
-  const privSnap = await companyRef.collection('Private').doc('billing').get();
-  const priv = privSnap.data();
   if (!priv?.billing_key || priv?.status === 'DELETED') {
-    await companyRef.update({ 'billing.status': 'ENDED', 'billing.end_reason': 'KEY_INVALID', 'billing.auto_pay': false, 'billing.inflight_payment_id': null });
-    await sendOwnerNotification(company_code, billing.consent_uid, { title: '자동결제 종료', message: '유효한 결제 수단이 없어 정기결제가 종료되었습니다.', type: 'ERROR' }, db);
+    await handleKeyInvalidOutcome(company_code, paymentId, billing, now, db, '유효한 결제 수단이 없어 정기결제가 종료되었습니다.');
     return { handled: 'KEY_INVALID' };
   }
 
   const pgRes = await payWithBillingKey(paymentId, {
-    billingKey: priv.billing_key, orderName: 'COBIL 정기구독 갱신', customerId: priv.customer_id || billing.consent_uid || '', amount: chargeAmount,
+    billingKey: priv.billing_key, orderName: 'COBIL 정기구독 갱신', customerId, amount: chargeAmount,
   });
 
   if (pgRes.ok || pgRes.error === 'ALREADY_PAID') {
@@ -132,34 +111,27 @@ export async function processDueRenewal(company_code: string, companyData: Recor
       await db.runTransaction(async (tx) => {
         await applyRenewalPayment({
           db, tx, paymentId, pendingData: {
-            company_code, uid: billing.consent_uid || '', amount: chargeAmount, monthly_amount: plan.amount, credits_applied: creditsApplied,
+            company_code, uid: customerId, amount: chargeAmount, monthly_amount: plan.amount, credits_applied: creditsApplied,
             charge_kind: 'RENEWAL', next_charge_lead_days: policy.renewal_lead_days, price_notice_target: noticeData ? billing.next_charge_on : null,
-            selectedModules: selModules,
+            selectedModules: selModules, type: 'subscription', amount_source: 'server', expires_at: expiresAt,
           }, now, actualPayment: getRes.data, provider: 'portone_v2',
         });
       });
-      await sendOwnerNotification(company_code, billing.consent_uid, { title: '정기구독 결제 완료', message: `정기구독이 정상 갱신되었습니다. (${chargeAmount.toLocaleString()}원)`, type: 'SUCCESS' }, db);
+      await sendOwnerNotification(company_code, billing.consent_uid, {
+        title: '정기구독 결제 완료', message: `정기구독이 정상 갱신되었습니다. (${chargeAmount.toLocaleString()}원)`, type: 'SUCCESS',
+      }, db);
       return { handled: 'PAID', pgCalled: true };
     }
     return { handled: 'INFLIGHT_KEPT', pgCalled: true };
   }
 
   if (pgRes.error === 'DECLINED') {
-    const isLast = attempt >= policy.renewal_max_attempts;
-    const upd: Record<string, unknown> = {
-      'billing.inflight_payment_id': null, 'billing.status': isLast ? 'ENDED' : 'PAST_DUE', 'billing.last_failure': { code: 'DECLINED', at: now },
-    };
-    if (isLast) { upd['billing.end_reason'] = 'PAYMENT_FAILED'; upd['billing.auto_pay'] = false; }
-    await companyRef.update(upd);
-    await sendOwnerNotification(company_code, billing.consent_uid, {
-      title: isLast ? '정기결제 최종 실패' : '정기결제 실패 안내', message: isLast ? '정기결제가 최종 실패하여 자동결제가 종료되었습니다.' : `카드 결제가 거절되었습니다. 내일 재시도됩니다. (${attempt}/${policy.renewal_max_attempts})`, type: isLast ? 'ERROR' : 'WARNING',
-    }, db);
+    await handleDeclinedOutcome(company_code, paymentId, billing, attempt, policy, now, db);
     return { handled: 'DECLINED', pgCalled: true };
   }
 
   if (pgRes.error === 'KEY_INVALID') {
-    await companyRef.update({ 'billing.status': 'ENDED', 'billing.end_reason': 'KEY_INVALID', 'billing.auto_pay': false, 'billing.inflight_payment_id': null });
-    await sendOwnerNotification(company_code, billing.consent_uid, { title: '자동결제 종료', message: '등록된 카드가 유효하지 않아 자동결제가 종료되었습니다.', type: 'ERROR' }, db);
+    await handleKeyInvalidOutcome(company_code, paymentId, billing, now, db, '등록된 카드가 유효하지 않아 자동결제가 종료되었습니다.');
     return { handled: 'KEY_INVALID', pgCalled: true };
   }
 

@@ -9,7 +9,7 @@ interface PayWithBillingKeyParams {
 
 export type PortoneNormalizedResult<T = void> = 
   | { ok: true; data: T }
-  | { ok: false; error: 'ALREADY_PAID' | 'DECLINED' | 'KEY_INVALID' | 'UNKNOWN' };
+  | { ok: false; error: 'ALREADY_PAID' | 'DECLINED' | 'KEY_INVALID' | 'UNKNOWN' | 'NOT_FOUND' };
 
 function getSecret() {
   const secret = process.env.PORTONE_API_SECRET;
@@ -76,6 +76,10 @@ export async function getPayment(paymentId: string): Promise<PortoneNormalizedRe
     if (res.ok) {
       const data = await res.json();
       return { ok: true, data };
+    }
+
+    if (res.status === 404) {
+      return { ok: false, error: 'NOT_FOUND' };
     }
 
     const body = await res.text();

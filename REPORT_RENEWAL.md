@@ -104,3 +104,58 @@
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
 ```
+
+---
+
+## 5. attempt 2
+
+### 1~6 대비 변경 표
+
+| 번호 | 항목 | 수정 파일 | 변경 내용 요약 | 상태 |
+|---|---|---|---|---|
+| 1 | 실패 시 pending FAILED | `src/services/billing/renewalCharge.ts`<br>`src/services/billing/renewalOutcome.ts` | 거절(DECLINED)·키 무효(사전검사 및 PG)·정리 실패(FAILED·CANCELLED·NOT_FOUND) 시 `PendingPayments/{paymentId}`를 `{ status: 'FAILED', failure_code, updated_at }`로 업데이트 | 완료 |
+| 2 | 404 구분 | `src/lib/billing/portoneBilling.ts`<br>`src/services/billing/renewalOutcome.ts` | `portoneBilling.ts`의 `getPayment`가 HTTP 404 시 `{ ok: false, error: 'NOT_FOUND' }` 반환. inflight 정리는 NOT_FOUND를 실패 처리하여 pending FAILED 및 inflight 해제, UNKNOWN만 유지 | 완료 |
+| 3 | 갱신 pending 필드 | `src/services/billing/renewalCharge.ts` | pending에 `type: 'subscription'`, `amount_source: 'server'`, `uid: priv.customer_id || billing.consent_uid`(PG customerId 일치), `expires_at: now + 3일` 주석 반영 | 완료 |
+| 4 | applyRenewalPayment 원복 | `src/lib/billing/applyRenewalPayment.ts` | `period_start`를 원래대로 `now`로 원복(모든 경로), RENEWAL 블록에서 `'billing.auto_pay' = true` 줄 삭제 | 완료 |
+| 5 | billingDaily 회사별 격리 | `src/services/billing/billingDaily.ts` | for 루프 본문 전체를 회사 단위 `try / catch`로 격리. 에러 발생 시 `console.error('[billingDaily]', cc, ...)` 후 다음 회사 진행. 응답에 `failedCount` 추가 | 완료 |
+| 6 | 가격 인상 고지·사전 안내 문구 | `src/services/billing/renewalNotices.ts`<br>`src/services/billing/billingDaily.ts` | `renewalNotices.ts` 순수 함수로 분리: 가격 인상 고지에 적용 결제일, 변경 전/후 금액(`toLocaleString('ko-KR')` + '원'), 등록 카드 라벨, 미동의 시 자동결제 종료, 설정>구독 해지 안내 포함. 사전 안내에 예정 금액 및 설정>구독 해지 포함 | 완료 |
+
+### 테스트 이름 목록
+
+#### `src/lib/billing/portoneBilling.notfound.test.ts`
+- `404 응답 시 NOT_FOUND 반환`
+- `500 응답 시 UNKNOWN 반환`
+- `네트워크 오류 시 UNKNOWN 반환`
+
+#### `src/services/billing/renewalCharge.fix2.test.ts`
+- `거절 → pending FAILED·회사 PAST_DUE`
+- `마지막 거절 → pending FAILED·ENDED·auto_pay false`
+- `사전검사 키 없음 → pending FAILED·PG 0`
+- `PG KEY_INVALID → pending FAILED`
+- `정리 NOT_FOUND → pending FAILED·inflight null`
+- `정리 UNKNOWN → 쓰기 0`
+- `생성 pending 필드 및 웹훅 검증 통과`
+
+#### `src/lib/billing/applyRenewalPayment.fix2.test.ts`
+- `RENEWAL 적용 시 billing.auto_pay 키 쓰기 없음 및 period_start === now`
+- `비RENEWAL 경로에서도 payments 기록의 period_start === now`
+
+#### `src/services/billing/billingDaily.fix2.test.ts`
+- `회사 A 에서 throw 시 회사 B 는 정상 처리되고 failedCount 1 반환`
+- `가격 인상 고지 문구에 변경 전·후 금액·"자동결제가 종료"·"설정 > 구독" 포함`
+- `사전 안내 문구에 금액 및 "설정 > 구독" 포함`
+
+### verify 끝 10줄
+
+```text
+[kst-guard] 실측치: A(toLocale)=86, B(+9h)=2, C(JSX toISO)=1
+[kst-guard] 기준선: A=86, B=2, C=1
+[kst-guard] PASS: KST 래칫 기준선 검사를 통과했습니다.
+[Error Leak Guard] 에러 원문 노출 매치 건수: 92 (기준선: 94)
+[Error Leak Guard] PASS: 기준선을 92로 낮출 수 있습니다. (현재: 92 / 기존: 94)
+
+Test Files  95 passed (95)
+Tests  476 passed (476)
+[Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
