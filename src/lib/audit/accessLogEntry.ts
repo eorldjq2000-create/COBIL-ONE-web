@@ -24,6 +24,7 @@ export const ALLOWED_SUBJECT_KEYS = new Set([
   'employee_uid',
   'employeeUid',
   'userId',
+  'user_id',
   'staffId',
   'applicantId',
   'candidateId',

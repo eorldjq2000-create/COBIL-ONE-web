@@ -56,7 +56,7 @@ describe('accessLogEntry', () => {
       targetUid: 'user with space',
       applicantId: 'user@email.com',
       workerUid: 'a'.repeat(129),
-      userId: 'valid_user_1',
+      user_id: 'valid_user_1',
     };
     const subjects = extractSubjects(body);
     expect(subjects).toEqual(['valid_user_1']);
