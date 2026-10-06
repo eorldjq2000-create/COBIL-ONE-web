@@ -19,6 +19,7 @@ vi.mock('./verify-firebase-token', () => ({
   verifyFirebaseIdToken: mocks.verifyFirebaseIdToken,
 }));
 vi.mock('./mfaPiiGate', () => ({ piiMfaGate: vi.fn(async () => null) }));
+vi.mock('@/lib/audit/accessLog', () => ({ recordApiAccess: vi.fn() }));
 
 import { verifyUser } from './api-auth';
 

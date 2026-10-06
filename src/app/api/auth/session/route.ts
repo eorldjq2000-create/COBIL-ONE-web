@@ -4,6 +4,7 @@ import { isDummyAdmin } from "@/lib/firebase-admin";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { isAllowedOrigin } from "@/lib/security/originGuard";
+import { recordLoginIfFresh } from "@/lib/audit/accessLog";
 
 const sessionSchema = z.object({
   idToken: z.string().optional(),
@@ -74,6 +75,7 @@ export async function POST(request: NextRequest) {
     // 4단계: Firebase 세션 쿠키 발급 시도 (토큰 만료/오류 시 401 Unauthorized 분기)
     try {
       const { sessionCookie, expiresIn } = await authService.createSessionCookie(authToken!);
+      await recordLoginIfFresh(authToken!, request);
       const response = NextResponse.json(
         { success: true, message: "세션이 성공적으로 생성되었습니다." },
         { status: 200 }

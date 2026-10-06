@@ -6,6 +6,7 @@ import { evaluateAccess, AuthGateOptions } from './authGate';
 import { accessGate } from './mfaPolicy';
 import { piiMfaGate } from './mfaPiiGate';
 import { checkApiModuleAccess } from '@/lib/billing/userModuleGate';
+import { requestPathname } from '@/lib/audit/accessLogScope'; import { recordApiAccess } from '@/lib/audit/accessLog';
 
 export { type AuthGateOptions } from './authGate';
 
@@ -145,12 +146,12 @@ export async function verifyTokenWithMfa(
 
     const userDoc = userDocResult.doc;
     const userData = userDoc.exists ? ((userDoc.data() || {}) as AppUserData) : undefined;
-    const pathname = ('nextUrl' in request && request.nextUrl?.pathname)
-      ? request.nextUrl.pathname : (request.url ? new URL(request.url, 'http://localhost').pathname : '');
-
+    const pathname = requestPathname(request);
     const gate = accessGate(decoded, userData, pathname);
+    const pii = gate ? null : await piiMfaGate(uid, userData, pathname, getAdminDb());
+    await recordApiAccess(request, pathname, uid, userData, (gate ?? pii)?.error);
     if (gate) return { error: gate.error, status: gate.status };
-    const pii = await piiMfaGate(uid, userData, pathname, getAdminDb()); if (pii) return { error: pii.error, status: pii.status };
+    if (pii) return { error: pii.error, status: pii.status };
 
     return { uid, decoded, userData, status: 200 };
   } catch (error: unknown) {
@@ -170,8 +171,7 @@ export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): 
     const gateResult = evaluateAccess(tokenResult.userData, opts);
     if (!gateResult.ok) return { error: gateResult.code, status: gateResult.status };
 
-    const path = ('nextUrl' in request && request.nextUrl?.pathname)
-      ? request.nextUrl.pathname : (request.url ? new URL(request.url, 'http://localhost').pathname : '');
+    const path = requestPathname(request);
     const gateCheck = await checkApiModuleAccess({
       company_code: tokenResult.userData.company_code, path, userData: tokenResult.userData,
     });

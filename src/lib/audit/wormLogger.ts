@@ -4,7 +4,7 @@ import crypto from 'crypto';
 export interface WORMLogInput {
   company_code: string;
   operator_uid: string;
-  actionType: 'CREATE' | 'UPDATE' | 'DELETE' | 'APPROVAL' | 'LOGIN' | 'ASSIGN_MEMBERS' | 'UPDATE_ALLOWED_MODULES';
+  actionType: 'CREATE' | 'UPDATE' | 'DELETE' | 'APPROVAL' | 'LOGIN' | 'ASSIGN_MEMBERS' | 'UPDATE_ALLOWED_MODULES' | 'ACCESS_LOG_SEAL' | 'ACCESS_LOG_REVIEW';
   targetModule: string;
   targetId: string;
   reason?: string;

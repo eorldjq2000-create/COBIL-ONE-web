@@ -12,6 +12,7 @@ vi.mock('./firebase-admin', () => ({ getAdminDb: mocks.getAdminDb, adminApp: moc
 vi.mock('firebase-admin/auth', () => ({ getAuth: vi.fn(() => ({ verifySessionCookie: mocks.verifySessionCookie })) }));
 vi.mock('./verify-firebase-token', () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
 vi.mock('./mfaPiiGate', () => ({ piiMfaGate: vi.fn(async () => null) }));
+vi.mock('@/lib/audit/accessLog', () => ({ recordApiAccess: vi.fn() }));
 
 import { verifyUser, verifyIdentity } from './api-auth';
 
