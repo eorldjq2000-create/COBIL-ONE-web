@@ -67,7 +67,7 @@ export async function handleGetBranches(adminDb: Firestore, uid: string, userDat
 
   return NextResponse.json({
     branches: hrData.branches || [],
-    branch_codes: hrData.branch_codes || {},
+    branch_codes: hasHrPermission ? (hrData.branch_codes || {}) : {},
     payday: hrData.payday || '',
     transfers: hasHrPermission ? transfers : transfers.filter((t: any) => t.staff_uid === uid),
     staff: staff

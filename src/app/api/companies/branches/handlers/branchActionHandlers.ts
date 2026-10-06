@@ -106,12 +106,17 @@ export async function handleDeleteBranch(
     if (!branches.includes(branchName)) throw new BranchApiError(404, "존재하지 않는 지점입니다.");
 
     branches = branches.filter((b: string) => b !== branchName);
-    const codeToDelete = branchCodes[branchName];
+    const targetCode = branchCodes[branchName];
     delete branchCodes[branchName];
 
-    t.update(hrRef, { branches, branch_codes: branchCodes });
-    const targetCode = codeToDelete || branchCodeToDelete;
+    let targetCodeDoc = null;
     if (targetCode) {
+      targetCodeDoc = await t.get(adminDb.collection("BranchCodes").doc(targetCode));
+    }
+
+    t.update(hrRef, { branches, branch_codes: branchCodes });
+
+    if (targetCode && targetCodeDoc?.exists && targetCodeDoc.data()?.company_code === company_code) {
       t.delete(adminDb.collection("BranchCodes").doc(targetCode));
     }
   });

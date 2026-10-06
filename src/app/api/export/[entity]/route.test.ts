@@ -53,8 +53,8 @@ describe('GET /api/export/[entity]', () => {
 
   it('returns 401 when unauthorized', async () => {
     mockVerifyUser.mockResolvedValue({ error: 'Unauthorized', status: 401 });
-    const req = new NextRequest('http://localhost/api/export/items');
-    const res = await GET(req, { params: Promise.resolve({ entity: 'items' }) });
+    const req = new NextRequest('http://localhost/api/export/clients');
+    const res = await GET(req, { params: Promise.resolve({ entity: 'clients' }) });
     expect(res.status).toBe(401);
   });
 
@@ -74,8 +74,8 @@ describe('GET /api/export/[entity]', () => {
       userData: { company_code: 'COMP_A', uid: 'user_1' },
     });
     mockCheckRateLimit.mockResolvedValue({ success: false, remaining: 0 });
-    const req = new NextRequest('http://localhost/api/export/items');
-    const res = await GET(req, { params: Promise.resolve({ entity: 'items' }) });
+    const req = new NextRequest('http://localhost/api/export/clients');
+    const res = await GET(req, { params: Promise.resolve({ entity: 'clients' }) });
     expect(res.status).toBe(429);
   });
 
@@ -85,8 +85,8 @@ describe('GET /api/export/[entity]', () => {
       userData: { company_code: 'COMP_A', uid: 'user_1', role: 'employee' },
     });
     mockCheckViewPermission.mockResolvedValue(false);
-    const req = new NextRequest('http://localhost/api/export/items');
-    const res = await GET(req, { params: Promise.resolve({ entity: 'items' }) });
+    const req = new NextRequest('http://localhost/api/export/clients');
+    const res = await GET(req, { params: Promise.resolve({ entity: 'clients' }) });
     expect(res.status).toBe(403);
     expect(mockCollectionGet).not.toHaveBeenCalled();
   });
@@ -99,17 +99,17 @@ describe('GET /api/export/[entity]', () => {
     mockCollectionGet.mockResolvedValue({
       docs: [
         {
-          id: 'item-1',
-          data: () => ({ sku_code: 'SKU-001', item_name: '상품A', quantity: 10 }),
+          id: 'client-1',
+          data: () => ({ client_name: '고객사A', business_number: '123-45-67890' }),
         },
       ],
     });
 
-    const req = new NextRequest('http://localhost/api/export/items?format=csv');
-    const res = await GET(req, { params: Promise.resolve({ entity: 'items' }) });
+    const req = new NextRequest('http://localhost/api/export/clients?format=csv');
+    const res = await GET(req, { params: Promise.resolve({ entity: 'clients' }) });
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('text/csv; charset=utf-8');
-    expect(res.headers.get('Content-Disposition')).toMatch(/attachment; filename="items-\d{8}\.csv"/);
+    expect(res.headers.get('Content-Disposition')).toMatch(/attachment; filename="clients-\d{8}\.csv"/);
 
     const arrayBuffer = await res.arrayBuffer();
     const buf = Buffer.from(arrayBuffer);
@@ -118,30 +118,30 @@ describe('GET /api/export/[entity]', () => {
     expect(buf[2]).toBe(0xBF);
 
     const bodyText = buf.toString('utf-8');
-    expect(bodyText).toContain('SKU-001');
-    expect(bodyText).toContain('상품A');
+    expect(bodyText).toContain('거래처명');
+    expect(bodyText).toContain('고객사A');
   });
 
-  it('truncates to 10000 docs and sets X-Export-Truncated: 1 when over 10000 docs', async () => {
+  it('truncates to 5000 docs and sets X-Export-Truncated: 1 when over 5000 docs', async () => {
     mockVerifyUser.mockResolvedValue({
       status: 200,
       userData: { company_code: 'COMP_A', uid: 'user_1', role: 'admin' },
     });
 
-    const mockDocs = Array.from({ length: 10001 }, (_, i) => ({
+    const mockDocs = Array.from({ length: 5001 }, (_, i) => ({
       id: `doc-${i}`,
-      data: () => ({ sku_code: `SKU-${i}`, item_name: `아이템-${i}` }),
+      data: () => ({ client_name: `고객사-${i}`, business_number: `123-${i}` }),
     }));
     mockCollectionGet.mockResolvedValue({ docs: mockDocs });
 
-    const req = new NextRequest('http://localhost/api/export/items');
-    const res = await GET(req, { params: Promise.resolve({ entity: 'items' }) });
+    const req = new NextRequest('http://localhost/api/export/clients');
+    const res = await GET(req, { params: Promise.resolve({ entity: 'clients' }) });
     expect(res.status).toBe(200);
     expect(res.headers.get('X-Export-Truncated')).toBe('1');
 
     const bodyText = await res.text();
     const rows = bodyText.replace(/^\uFEFF/, '').trim().split('\r\n');
-    // 헤더 1행 + 10000건 데이터 = 10001행
-    expect(rows.length).toBe(10001);
+    // 헤더 1행 + 5000건 데이터 = 5001행
+    expect(rows.length).toBe(5001);
   });
 });

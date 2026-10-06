@@ -30,8 +30,14 @@ export async function GET(
       return NextResponse.json({ error: 'Not Found' }, { status: 404 });
     }
 
-    const rateLimitResult = await checkRateLimit(`export:${uid}`, 20, 600);
-    if (!rateLimitResult.success) {
+    // ponytail: 무료 읽기 하루 5만 중 최대 2만(4회×5천)을 내보내기에 배정, Blaze 전환 시 상향.
+    const userRateLimit = await checkRateLimit(`export:${uid}`, 3, 600);
+    if (!userRateLimit.success) {
+      return NextResponse.json({ error: '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.' }, { status: 429 });
+    }
+
+    const companyRateLimit = await checkRateLimit(`export:company:${company_code}`, 4, 86400);
+    if (!companyRateLimit.success) {
       return NextResponse.json({ error: '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.' }, { status: 429 });
     }
 
@@ -44,16 +50,70 @@ export async function GET(
     const { searchParams } = new URL(req.url);
     const format = (searchParams.get('format') || 'csv').toLowerCase();
 
-    const snap = await adminDb
-      .collection('Companies')
-      .doc(company_code)
-      .collection(spec.collection)
-      .limit(10001)
-      .get();
+    const EXPORT_MAX = 5000;
+    const FETCH_LIMIT = EXPORT_MAX + 1;
 
-    const isTruncated = snap.docs.length > 10000;
-    const docsToExport = isTruncated ? snap.docs.slice(0, 10000) : snap.docs;
-    const docs = docsToExport.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
+    let docs: { id: string; data: Record<string, unknown> }[] = [];
+    let isTruncated = false;
+
+    if (entity === 'items') {
+      const listsSnap = await adminDb
+        .collection('Companies')
+        .doc(company_code)
+        .collection('Lists')
+        .limit(500)
+        .get();
+
+      for (const listDoc of listsSnap.docs) {
+        const remainingToFetch = FETCH_LIMIT - docs.length;
+        if (remainingToFetch <= 0) {
+          isTruncated = true;
+          break;
+        }
+
+        const listData = listDoc.data() || {};
+        const listName = (listData.list_name || listData.name || listData.title || listDoc.id) as string;
+
+        const itemsSnap = await adminDb
+          .collection('Companies')
+          .doc(company_code)
+          .collection('Lists')
+          .doc(listDoc.id)
+          .collection('Items')
+          .limit(remainingToFetch)
+          .get();
+
+        for (const itemDoc of itemsSnap.docs) {
+          if (docs.length < EXPORT_MAX) {
+            docs.push({
+              id: itemDoc.id,
+              data: {
+                ...itemDoc.data(),
+                list_name: listName,
+              },
+            });
+          } else {
+            isTruncated = true;
+            break;
+          }
+        }
+
+        if (isTruncated) {
+          break;
+        }
+      }
+    } else {
+      const snap = await adminDb
+        .collection('Companies')
+        .doc(company_code)
+        .collection(spec.collection)
+        .limit(FETCH_LIMIT)
+        .get();
+
+      isTruncated = snap.docs.length > EXPORT_MAX;
+      const docsToExport = isTruncated ? snap.docs.slice(0, EXPORT_MAX) : snap.docs;
+      docs = docsToExport.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
+    }
 
     const rows = toRows(entity as ExportEntity, docs);
     const todayYmd = toKstDateString().replace(/-/g, '');

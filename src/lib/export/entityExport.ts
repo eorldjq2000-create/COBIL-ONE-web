@@ -21,6 +21,7 @@ export const EXPORT_SPECS: Record<ExportEntity, ExportSpec> = {
     collection: 'Items',
     viewKey: 'canViewWarehouse',
     columns: [
+      { key: 'list_name', header: '목록', fallbackKeys: ['name', 'title'] },
       { key: 'sku_code', header: '품목코드' },
       { key: 'item_name', header: '품목명' },
       { key: 'spec', header: '규격' },
