@@ -173,7 +173,7 @@ export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): 
 
     const path = requestPathname(request);
     const gateCheck = await checkApiModuleAccess({
-      company_code: tokenResult.userData.company_code, path, userData: tokenResult.userData,
+      company_code: tokenResult.userData.company_code, path, userData: tokenResult.userData, method: request.method, uid: tokenResult.uid,
     });
     if (!gateCheck.ok) return { error: gateCheck.error || 'MODULE_NOT_SUBSCRIBED', status: gateCheck.status || 403 };
     return { uid: tokenResult.uid, userData: tokenResult.userData, status: 200 };

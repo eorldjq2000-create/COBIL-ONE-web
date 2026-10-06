@@ -77,7 +77,9 @@ describe('paymentProcessor', () => {
     });
 
     it('정기 갱신(isRenewal === true)이면 PendingPayments 조회를 스킵하고 갱신 작업을 수행한다', async () => {
-      mockTransaction.get.mockResolvedValueOnce({ exists: false }); // processedDoc only
+      mockTransaction.get.mockResolvedValueOnce({ exists: false }) // processedDoc
+                         .mockResolvedValueOnce({ exists: false }) // processedDoc again
+                         .mockResolvedValueOnce({ exists: true, data: () => ({}) }); // companyDoc
 
       const endDate = new Date();
       const params = {
@@ -90,14 +92,16 @@ describe('paymentProcessor', () => {
 
       await processSubscriptionPayment(params);
 
-      // PendingPayments get was NOT called (transaction.get was called only once for processedDoc)
-      expect(mockTransaction.get).toHaveBeenCalledTimes(1);
+      // PendingPayments get was NOT called (transaction.get was called 3 times total: processedDoc x2, companyDoc)
+      expect(mockTransaction.get).toHaveBeenCalledTimes(3);
       expect(mockTransaction.update).toHaveBeenCalledTimes(2); // Companies and Users update
       expect(mockTransaction.set).toHaveBeenCalledTimes(2); // processedPayments set, payments set
     });
 
     it('planType 미지정 갱신은 COMPANY_5 로 강제하지 않고 기존 planType 을 건드리지 않는다 (2차 3번)', async () => {
-      mockTransaction.get.mockResolvedValueOnce({ exists: false });
+      mockTransaction.get.mockResolvedValueOnce({ exists: false })
+                         .mockResolvedValueOnce({ exists: false })
+                         .mockResolvedValueOnce({ exists: true, data: () => ({}) });
 
       const endDate = new Date();
       const params = {
@@ -118,7 +122,9 @@ describe('paymentProcessor', () => {
     });
 
     it('nextPaymentId가 전달된 경우에만 next_payment_id가 기록된다', async () => {
-      mockTransaction.get.mockResolvedValueOnce({ exists: false });
+      mockTransaction.get.mockResolvedValueOnce({ exists: false }) // processedDoc
+                         .mockResolvedValueOnce({ exists: false }) // processedDoc again
+                         .mockResolvedValueOnce({ exists: true, data: () => ({}) }); // companyDoc
 
       const endDate = new Date();
       const params = {

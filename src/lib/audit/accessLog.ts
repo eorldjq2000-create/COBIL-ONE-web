@@ -147,6 +147,7 @@ export async function recordClientEvent(params: {
     kind: params.kind,
     gateResult: 'OK',
   });
+  if (params.kind === 'DOWNLOAD') require('@/lib/billing/usageStamp').queueDownloadStamp(params.company_code, params.uid, params.screen);
   await writeEvent(params.company_code, params.uid, params.userData, event, params.userAgent, { throwOnError: true });
 }
 

@@ -6,6 +6,7 @@ import {
   getSeatModules,
   type ModuleId,
 } from './seatPolicy';
+import { queueUsageStamp } from './usageStamp';
 
 export const MASTER_EXEMPT_PATH_PREFIXES = [
   '/api/companies',
@@ -39,8 +40,10 @@ export async function checkApiModuleAccess(params: {
     created_at?: unknown;
     [key: string]: unknown;
   };
+  method?: string;
+  uid?: string;
 }): Promise<GateCheckResult> {
-  const { company_code, path, userData } = params;
+  const { company_code, path, userData, method, uid } = params;
 
   const mods = modulesForApiPath(path);
   if (!Array.isArray(mods) || mods.length === 0) {
@@ -99,12 +102,30 @@ export async function checkApiModuleAccess(params: {
     return { ok: false, status: 403, error: 'MODULE_NOT_SUBSCRIBED' };
   }
 
+  let assignedMod: ModuleId | null = null;
   if (subStatus === 'ACTIVE') {
     const seatModulesList = getSeatModules(companyData);
     const effective = getEffectiveAccess(userData, companyData, seatModulesList);
-    const hasAssignedModule = mods.some((m) => effective.includes(m));
+    const hasAssignedModule = mods.some((m) => {
+      if (effective.includes(m)) {
+        assignedMod = m;
+        return true;
+      }
+      return false;
+    });
     if (!hasAssignedModule) {
       return { ok: false, status: 403, error: 'MODULE_NOT_ASSIGNED' };
+    }
+  } else {
+    assignedMod = mods[0];
+  }
+
+  if (uid && assignedMod) {
+    const m = (method || 'GET').toUpperCase();
+    if (path.startsWith('/api/export')) {
+      queueUsageStamp(company_code, uid, assignedMod, 'DOWNLOAD', path);
+    } else if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(m)) {
+      queueUsageStamp(company_code, uid, assignedMod, 'WRITE', path);
     }
   }
 

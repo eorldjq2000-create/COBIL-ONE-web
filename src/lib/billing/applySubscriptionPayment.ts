@@ -47,28 +47,8 @@ export async function applySubscriptionPayment({
   if (processedDoc.exists) throw new Error('Already processed');
 
   if (isRenewal) {
-    // 갱신은 activeModules·moduleSeats 보존(REVIEW #8) — 기간만 연장
-    const companyUpdates: Record<string, unknown> = {
-      subscriptionStatus: 'ACTIVE', subscription_end_date: endDate,
-      billingCycle: 'MONTHLY', auto_renew: true, updated_at: now,
-    };
-    if (nextPaymentId) companyUpdates.next_payment_id = nextPaymentId;
-    tx.update(companyRef, companyUpdates);
-
-    tx.update(userRef, {
-      subscriptionStatus: 'ACTIVE', subscription_status: 'active',
-      subscription_end_date: endDate, billingCycle: 'MONTHLY',
-      auto_renew: true, updated_at: now,
-    });
-
-    tx.set(processedRef, { paymentId, processedAt: now, amount: pendingData.amount });
-    tx.set(paymentRef, {
-      payment_id: paymentId, order_id: paymentId, user_id: uid, uid, company_code,
-      amount: pendingData.amount, plan_type: pendingData.planType || 'CUSTOM_MODULES',
-      billing_cycle: 'MONTHLY', status: 'success', provider,
-      is_renewal: true, portone_data: actualPayment || null, created_at: now,
-    });
-    return { success: true };
+    const { applyRenewalPayment } = await import('./applyRenewalPayment');
+    return applyRenewalPayment({ db, tx, paymentId, pendingData, now, actualPayment, provider, nextPaymentId });
   }
 
   const pDoc = pendingRef ? await tx.get(pendingRef) : null;
@@ -188,12 +168,31 @@ export async function applySubscriptionPayment({
   if (idemRef) tx.set(idemRef, { status: 'SUCCESS', verifiedAt: now }, { merge: true });
 
   tx.set(processedRef, { paymentId, processedAt: now, amount: pendingData.amount });
-  tx.set(paymentRef, {
+  const { extractPaymentRecordFields } = await import('./paymentRecordFields');
+  const recordFields = extractPaymentRecordFields({
+    isRenewal: false,
+    isMidTerm: guard.kind === 'keep', // If guard.kind is 'keep' it means we are in mid-term
+    companyData,
+    selectedModules: selMods,
+    extraSeats: extraSeatsMap,
+    now,
+    newEndDate: endDate,
+  });
+
+  const finalPaymentData: Record<string, unknown> = {
     payment_id: paymentId, paymentId, order_id: paymentId, user_id: uid, uid, company_code,
     amount: pendingData.amount, plan_type: newPlanType,
     purchased_modules: toPurchasedModules(selMods), billing_cycle: 'MONTHLY', status: 'success',
     provider, portone_data: actualPayment || null, created_at: now,
-  });
+    buyer_type: pendingData.buyer_type || 'CONSUMER',
+    paid_at: now,
+    ...recordFields
+  };
+  if (credits !== undefined) {
+    finalPaymentData.credits_applied = credits;
+  }
+
+  tx.set(paymentRef, finalPaymentData);
 
   return { success: true };
 }
