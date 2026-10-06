@@ -3,6 +3,7 @@ import CompanyCodeSection from "@/components/settings/CompanyCodeSection"
 import CompanyProfileSection from "@/components/settings/CompanyProfileSection"
 import SubscriptionSection from "@/components/settings/SubscriptionSection"
 import DataExportCard from "@/components/settings/tabs/DataExportCard"
+import IntegrationCenterCard from "@/components/settings/tabs/IntegrationCenterCard"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { getRouteLocale } from "@/utils/locale"
 import { apiFetch } from "@/lib/apiClient"
@@ -47,6 +48,7 @@ export function WorkspaceTabContent({
         router={router}
       />
       <CompanyProfileSection appUser={appUser} />
+      <IntegrationCenterCard />
       <DataExportCard />
       {isMasterOrAdmin && (
         <div className={[
