@@ -11,12 +11,14 @@ export async function GET() {
 
     let data = {
       isAutoScrapingReady: false,
+      isAutoPayReady: false,
     };
 
     if (docSnap.exists) {
       const docData = docSnap.data();
       if (docData) {
         data.isAutoScrapingReady = !!docData.isAutoScrapingReady;
+        data.isAutoPayReady = !!docData.isAutoPayReady;
       }
     }
 
@@ -30,7 +32,7 @@ export async function GET() {
     console.error('Failed to fetch feature flags:', error);
     // 에러 시 폴백(fallback)으로 false 반환하여 랜딩페이지 깨짐 방지
     return NextResponse.json(
-      { isAutoScrapingReady: false },
+      { isAutoScrapingReady: false, isAutoPayReady: false },
       { 
         status: 200, 
         headers: { 'Cache-Control': 'no-store' } 
@@ -38,3 +40,4 @@ export async function GET() {
     );
   }
 }
+

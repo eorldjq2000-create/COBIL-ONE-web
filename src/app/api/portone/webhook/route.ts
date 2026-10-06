@@ -7,7 +7,6 @@ import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import {
   processAiTokenPurchase,
   processSubscriptionPayment,
-  scheduleNextRecurringPayment,
 } from './paymentProcessor';
 import { kstEndOfDayAfter } from '@/lib/kst';
 
@@ -108,10 +107,6 @@ export async function POST(request: Request) {
     const resolvedEnd = resolvePendingEndDate(pendingData, Date.now());
     const endDate = resolvedEnd || kstEndOfDayAfter(new Date(), { months: 1 });
 
-    const isRenewal = pendingData?.isRenewal;
-    const billingKey = pendingData?.billingKey;
-    const nextPaymentId = isRenewal ? `pay_${Date.now()}_${Math.random().toString(36).substring(2, 9)}_renew` : undefined;
-
     // 4. Firestore 상태 업데이트 (트랜잭션)
     await processSubscriptionPayment({
       pendingData,
@@ -119,21 +114,7 @@ export async function POST(request: Request) {
       paymentId,
       amountPaid,
       endDate,
-      nextPaymentId,
     });
-
-    // 5. 다음 달 예약 결제 스케줄링 (자동 갱신일 경우)
-    if (isRenewal && billingKey && nextPaymentId) {
-      await scheduleNextRecurringPayment({
-        nextPaymentId,
-        billingKey,
-        planType: pendingData.planType,
-        amountPaid,
-        uid: pendingData.uid,
-        endDate,
-        portoneSecret,
-      });
-    }
 
     return NextResponse.json({ message: 'Webhook processed successfully' }, { status: 200 });
 

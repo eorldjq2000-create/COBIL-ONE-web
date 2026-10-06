@@ -1,14 +1,11 @@
-import { resolvePendingEndDate } from '@/lib/billing/midTermProration';
+import { applyVerifiedSubscription } from '@/lib/billing/applyVerifiedSubscription';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { verifyUser } from '@/lib/api-auth';
-import { kstEndOfDayAfter } from '@/lib/kst';
 import { validateSubscriptionPayment } from '@/lib/billing/paymentValidation';
-import { applySubscriptionPayment } from '@/lib/billing/applySubscriptionPayment';
-import { computeRenewalEndDate, isSameModuleConfig } from '@/lib/billing/renewalEndDate';
 
 export async function POST(request: NextRequest) {
   try {
@@ -99,41 +96,13 @@ export async function POST(request: NextRequest) {
     const now = new Date();
     const company_code = String(pendingData.company_code || authResult.userData.company_code || '').trim();
 
-    const applyResult = await adminDb.runTransaction(async (transaction) => {
-      const companyRef = adminDb.collection('Companies').doc(company_code);
-      const companySnap = await transaction.get(companyRef);
-      const companyData = companySnap.data() || {};
-
-      const isRenewal = Boolean(pendingData.isRenewal);
-      const isSameConfig = isSameModuleConfig(
-        companyData,
-        pendingData.selectedModules as Record<string, unknown>,
-        pendingData.extra_seats as Record<string, unknown>
-      );
-
-      let endDate: Date;
-      const keep = resolvePendingEndDate(pendingData, now.getTime());
-      if (keep) {
-        endDate = keep;
-      } else if (isRenewal || isSameConfig) {
-        const rawEnd = companyData.subscription_end_date;
-        const currentEnd = rawEnd?.toDate ? rawEnd.toDate() : (rawEnd ? new Date(rawEnd) : null);
-        endDate = computeRenewalEndDate(currentEnd, now, 1);
-      } else {
-        endDate = kstEndOfDayAfter(now, { months: 1 });
-      }
-
-      return applySubscriptionPayment({
-        db: adminDb,
-        tx: transaction,
-        paymentId,
-        pendingData,
-        now,
-        endDate,
-        isRenewal,
-        actualPayment: paymentData,
-        provider: 'portone_v2',
-      });
+    const applyResult = await applyVerifiedSubscription(adminDb, {
+      paymentId,
+      company_code,
+      pendingData,
+      paymentData,
+      now,
+      provider: 'portone_v2',
     });
 
     if (!applyResult.success) {

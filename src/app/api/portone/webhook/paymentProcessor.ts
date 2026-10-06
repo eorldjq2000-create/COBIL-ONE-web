@@ -1,6 +1,5 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
-import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { readTokenState, writeGrant } from '@/services/tokens/tokenLedger';
 import { expiresAtFor } from '@/lib/tokens/tokenPolicy';
 import { applySubscriptionPayment } from '@/lib/billing/applySubscriptionPayment';
@@ -88,42 +87,5 @@ export async function processSubscriptionPayment({
 
   if (!result.success) {
     throw new ActivationRejectedError(result.code || 'SUBSCRIPTION_ACTIVATION_FAILED');
-  }
-}
-
-export async function scheduleNextRecurringPayment({
-  nextPaymentId,
-  billingKey,
-  planType,
-  amountPaid,
-  uid,
-  endDate,
-  portoneSecret,
-}: {
-  nextPaymentId: string;
-  billingKey: string;
-  planType: string;
-  amountPaid: number;
-  uid: string;
-  endDate: Date;
-  portoneSecret: string;
-}): Promise<void> {
-  try {
-    await fetchWithTimeout(`https://api.portone.io/payments/${nextPaymentId}/schedule`, {
-      method: 'POST',
-      headers: { 'Authorization': `PortOne ${portoneSecret}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        payment: {
-          billingKey,
-          orderName: `코빌원 ${planType} 월간 정기구독 (자동연장)`,
-          amount: { total: amountPaid },
-          currency: 'KRW',
-          customer: { id: uid },
-        },
-        timeToPay: endDate.toISOString(),
-      }),
-    }, 10000);
-  } catch (error) {
-    console.error('Failed to schedule next recurring payment:', error);
   }
 }

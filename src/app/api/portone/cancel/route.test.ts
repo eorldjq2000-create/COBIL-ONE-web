@@ -42,6 +42,11 @@ describe('POST /api/portone/cancel', () => {
       activeModules: {
         core: { status: 'ACTIVE', activated_at: '2026-10-01T00:00:00.000Z' },
       },
+      billing: {
+        auto_pay: true,
+        status: 'ACTIVE',
+        next_charge_on: '2026-11-01',
+      },
     };
     companyUpdates = [];
     userUpdates = [];
@@ -50,12 +55,6 @@ describe('POST /api/portone/cancel', () => {
       uid: 'master-1',
       userData: { company_code: 'COMP_A', role: 'master' },
       status: 200,
-    });
-
-    mocks.fetchWithTimeout.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ status: 'SCHEDULE_DELETED' }),
     });
 
     const mockCompanyDocRef = {
@@ -86,7 +85,7 @@ describe('POST /api/portone/cancel', () => {
     });
   });
 
-  it('① master 아님 -> 403 반환 및 쓰기 0회', async () => {
+  it('① 권한 없음 -> 403 반환 및 쓰기 0회, PG 호출 0회', async () => {
     mocks.verifyUser.mockResolvedValue({
       uid: 'staff-1',
       userData: { company_code: 'COMP_A', role: 'staff' },
@@ -95,30 +94,19 @@ describe('POST /api/portone/cancel', () => {
 
     const res = await POST(makeReq({ reason: '해지 요청' }));
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'MASTER_ONLY' });
     expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
     expect(companyUpdates).toHaveLength(0);
     expect(userUpdates).toHaveLength(0);
   });
 
-  it('② 정상 -> PortOne DELETE 1회 + auto_renew false, activeModules 변경 없음', async () => {
+  it('② 정상 해지 -> PG 호출 0회 + next_charge_on 삭제 및 auto_pay false', async () => {
     const res = await POST(makeReq({ reason: '서비스 만족하나 비용 절감' }));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.ok).toBe(true);
 
-    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1);
-    expect(mocks.fetchWithTimeout).toHaveBeenCalledWith(
-      'https://api.portone.io/payment-schedules',
-      expect.objectContaining({
-        method: 'DELETE',
-        headers: expect.objectContaining({
-          Authorization: 'PortOne test-secret',
-        }),
-        body: JSON.stringify({ billingKey: 'bkey_123' }),
-      }),
-      10000
-    );
+    // C4a: 포트원 예약 결제 삭제 호출 제거(PG 0회)
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(0);
 
     expect(companyUpdates).toHaveLength(1);
     expect(companyUpdates[0]).toEqual(
@@ -127,9 +115,12 @@ describe('POST /api/portone/cancel', () => {
         cancel_requested_at: 'SERVER_TIMESTAMP',
         cancel_reason: '서비스 만족하나 비용 절감',
         next_payment_id: 'FIELD_DELETE',
+        'billing.auto_pay': false,
+        'billing.status': 'ENDED',
+        'billing.end_reason': 'CANCELLED',
+        'billing.next_charge_on': 'FIELD_DELETE',
       })
     );
-    expect(companyUpdates[0].activeModules).toBeUndefined();
 
     expect(userUpdates).toHaveLength(1);
     expect(userUpdates[0]).toEqual(
@@ -140,25 +131,11 @@ describe('POST /api/portone/cancel', () => {
         next_payment_id: 'FIELD_DELETE',
       })
     );
-    expect(userUpdates[0].activeModules).toBeUndefined();
   });
 
-  it('③ PortOne 실패 -> 502 반환 및 DB 변경 0회', async () => {
-    mocks.fetchWithTimeout.mockResolvedValue({
-      ok: false,
-      status: 500,
-      json: async () => ({ error: 'PortOne internal error' }),
-    });
-
-    const res = await POST(makeReq({ reason: '해지 요청' }));
-    expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: 'PAYMENT_CANCEL_FAILED' });
-    expect(companyUpdates).toHaveLength(0);
-    expect(userUpdates).toHaveLength(0);
-  });
-
-  it('④ 이미 해지(auto_renew !== true) -> 200 alreadyCancelled 및 외부 호출 0회', async () => {
+  it('③ 이미 해지됨 -> 200 alreadyCancelled 및 외부 호출 0회, 쓰기 0회', async () => {
     companyDoc!.auto_renew = false;
+    companyDoc!.billing = { auto_pay: false };
 
     const res = await POST(makeReq({ reason: '이미 해지됨' }));
     expect(res.status).toBe(200);
@@ -168,29 +145,18 @@ describe('POST /api/portone/cancel', () => {
     expect(userUpdates).toHaveLength(0);
   });
 
-  it('⑤ 본문에 amount·modId를 넣어도 무시(쓰기에 반영 0)', async () => {
+  it('④ 본문에 임의 필드 주입해도 무시됨', async () => {
     const res = await POST(
       makeReq({
         amount: 99999,
         modId: 'core',
-        paymentId: 'pay_old',
         reason: '단순 변심',
       })
     );
     expect(res.status).toBe(200);
-    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1);
-
+    expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
     expect(companyUpdates).toHaveLength(1);
     expect(companyUpdates[0]).not.toHaveProperty('amount');
-    expect(companyUpdates[0]).not.toHaveProperty('refundAmount');
-    expect(companyUpdates[0]).not.toHaveProperty('refunded_amount');
-    expect(companyUpdates[0]).not.toHaveProperty('activeModules.core.status');
-    expect(companyUpdates[0]).not.toHaveProperty('activeModules');
     expect(companyUpdates[0].cancel_reason).toBe('단순 변심');
-
-    expect(userUpdates).toHaveLength(1);
-    expect(userUpdates[0]).not.toHaveProperty('amount');
-    expect(userUpdates[0]).not.toHaveProperty('refundAmount');
-    expect(userUpdates[0]).not.toHaveProperty('refunded_amount');
   });
 });

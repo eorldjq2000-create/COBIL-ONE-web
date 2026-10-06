@@ -14,11 +14,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
-vi.mock('./portone-service', () => ({
-  executeImmediateUpgradePayment: mocks.executeImmediateUpgradePayment,
-  revokeOldPortOneSchedules: mocks.revokeOldPortOneSchedules,
-  schedulePortOneNextRenewal: mocks.schedulePortOneNextRenewal,
-}));
 
 import { POST, GET } from './route';
 

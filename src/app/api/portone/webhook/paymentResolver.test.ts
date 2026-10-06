@@ -10,7 +10,6 @@ vi.mock('@/lib/firebase-admin', () => ({
 
 import { resolvePendingPayment } from './paymentResolver';
 
-// 통일된 검증이 요구하는 필수 필드(type·expires_at·uid)와 포트원 응답(PAID·KRW) — 픽스처 보강
 const PD = () => ({ type: 'subscription', uid: 'user-1', expires_at: new Date(Date.now() + 1800000) });
 const paid = (total: number) => ({ status: 'PAID', currency: 'KRW', amount: { total }, customer: { id: 'user-1' } });
 
@@ -103,77 +102,81 @@ describe('resolvePendingPayment', () => {
     });
   });
 
-  describe('Auto-renewal branch (PendingPayments not found)', () => {
-    it('returns earlyResponse 200 when customerId is missing in paymentData', async () => {
+  describe('PendingPayments missing branch (C4a UNMATCHED_PAID_REVIEW_REQUIRED)', () => {
+    it('returns earlyResponse 200 and records review when customerId is missing', async () => {
       const pendingSnap = { exists: false };
+      const createMock = vi.fn().mockResolvedValue({});
 
       mocks.getAdminDb.mockReturnValue({
         collection: vi.fn(() => ({
           doc: vi.fn(() => ({
             get: vi.fn().mockResolvedValue(pendingSnap),
+            create: createMock,
           })),
         })),
       });
 
       const res = await resolvePendingPayment('renew-no-customer', {}, 50000);
       expect(res.earlyResponse).toEqual({
-        message: 'Pending payment not found and no customerId in payment. Ignore.',
+        message: 'Pending payment not found. UNMATCHED_PAID_REVIEW_REQUIRED recorded.',
         status: 200,
       });
+      expect(createMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'UNMATCHED_PAID_REVIEW_REQUIRED',
+          amount: 50000,
+        })
+      );
     });
 
-    it('returns earlyResponse 200 when customer user does not exist', async () => {
+    it('returns earlyResponse 200 when customer user exists and company_code is captured', async () => {
       const pendingSnap = { exists: false };
-      const userSnap = { exists: false };
+      const createMock = vi.fn().mockResolvedValue({});
+      const userSnap = {
+        exists: true,
+        data: () => ({ company_code: 'COMP-RENEW' }),
+      };
 
       mocks.getAdminDb.mockReturnValue({
         collection: vi.fn((coll) => ({
           doc: vi.fn(() => ({
             get: vi.fn().mockResolvedValue(coll === 'PendingPayments' ? pendingSnap : userSnap),
+            create: createMock,
           })),
         })),
       });
 
-      const res = await resolvePendingPayment('renew-no-user', { customer: { id: 'user-missing' } }, 50000);
-      expect(res.earlyResponse).toEqual({ message: 'Customer not found. Ignore.', status: 200 });
+      const res = await resolvePendingPayment('renew-valid', { customer: { id: 'cust-1' }, status: 'PAID' }, 50000);
+      expect(res.earlyResponse).toEqual({
+        message: 'Pending payment not found. UNMATCHED_PAID_REVIEW_REQUIRED recorded.',
+        status: 200,
+      });
+      expect(res.pendingData).toBeUndefined();
+      expect(createMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'UNMATCHED_PAID_REVIEW_REQUIRED',
+          company_code: 'COMP-RENEW',
+          uid: 'cust-1',
+          amount: 50000,
+        })
+      );
     });
 
-    it('returns pendingData with renewal flags when company is subscribed with billing key', async () => {
+    it('returns earlyResponse 200 even if create throws (already exists)', async () => {
       const pendingSnap = { exists: false };
-      const userSnap = {
-        exists: true,
-        data: () => ({ company_code: 'COMP-RENEW' }),
-      };
-      const companySnap = {
-        exists: true,
-        data: () => ({
-          auto_renew: true,
-          billingKey: 'bkey_test_123',
-          planType: 'PRO',
-          maxStaff: 10,
-        }),
-      };
+      const createMock = vi.fn().mockRejectedValue(new Error('Already exists'));
 
       mocks.getAdminDb.mockReturnValue({
-        collection: vi.fn((coll) => ({
+        collection: vi.fn(() => ({
           doc: vi.fn(() => ({
-            get: vi.fn().mockResolvedValue(
-              coll === 'PendingPayments' ? pendingSnap : coll === 'Users' ? userSnap : companySnap
-            ),
+            get: vi.fn().mockResolvedValue(pendingSnap),
+            create: createMock,
           })),
         })),
       });
 
-      const res = await resolvePendingPayment('renew-valid', { customer: { id: 'cust-1' } }, 50000);
-      expect(res.pendingData).toEqual({
-        company_code: 'COMP-RENEW',
-        planType: 'PRO',
-        uid: 'cust-1',
-        selectedPlan: 10,
-        billingCycle: 'MONTHLY',
-        isRenewal: true,
-        billingKey: 'bkey_test_123',
-      });
+      const res = await resolvePendingPayment('renew-exists', {}, 50000);
+      expect(res.earlyResponse?.status).toBe(200);
     });
   });
 });

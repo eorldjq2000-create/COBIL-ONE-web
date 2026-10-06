@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { BILLING_CONSENT_VERSION } from '@/lib/legal/policyVersions';
 
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
@@ -11,10 +12,7 @@ vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('@/lib/fetchWithTimeout', () => ({ fetchWithTimeout: mocks.fetchWithTimeout }));
 vi.mock('firebase-admin/firestore', () => ({
-  FieldValue: {
-    delete: () => 'FIELD_DELETE',
-    serverTimestamp: () => 'SERVER_TIMESTAMP',
-  },
+  FieldValue: { delete: () => 'FIELD_DELETE', serverTimestamp: () => 'SERVER_TIMESTAMP' },
 }));
 
 import { POST } from './route';
@@ -25,20 +23,17 @@ const makeReq = (body: object) =>
     body: JSON.stringify(body),
   });
 
-describe('POST /api/portone/resume - no billing key flow', () => {
+describe('POST /api/portone/resume', () => {
   let companyDoc: Record<string, unknown> | null;
-  let companyDocExists: boolean;
+  let privateBillingDoc: Record<string, unknown> | null;
   const companyUpdates: Record<string, unknown>[] = [];
   const userUpdates: Record<string, unknown>[] = [];
-  const transactionUpdates: Record<string, unknown>[] = [];
 
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.PORTONE_API_SECRET = 'test-secret';
-    companyDocExists = true;
     companyUpdates.length = 0;
     userUpdates.length = 0;
-    transactionUpdates.length = 0;
+    privateBillingDoc = null;
 
     mocks.verifyUser.mockResolvedValue({
       uid: 'master-1',
@@ -46,27 +41,20 @@ describe('POST /api/portone/resume - no billing key flow', () => {
       status: 200,
     });
 
+    const mockPrivateBillingDocRef = {
+      get: vi.fn(async () => ({ exists: Boolean(privateBillingDoc), data: () => privateBillingDoc })),
+    };
+
     const mockCompanyDocRef = {
-      get: vi.fn(async () => ({
-        exists: companyDocExists,
-        data: () => companyDoc,
+      get: vi.fn(async () => ({ exists: Boolean(companyDoc), data: () => companyDoc })),
+      update: vi.fn(async (data: Record<string, unknown>) => { companyUpdates.push(data); }),
+      collection: vi.fn((subCol: string) => ({
+        doc: vi.fn((docId: string) => docId === 'billing' ? mockPrivateBillingDocRef : { get: vi.fn() }),
       })),
-      update: vi.fn(async (data: Record<string, unknown>) => {
-        companyUpdates.push(data);
-      }),
     };
 
     const mockUserDocRef = {
-      update: vi.fn(async (data: Record<string, unknown>) => {
-        userUpdates.push(data);
-      }),
-    };
-
-    const mockPricingDocRef = {
-      get: vi.fn(async () => ({
-        exists: true,
-        data: () => ({ monthlyBasic: 25000 }),
-      })),
+      update: vi.fn(async (data: Record<string, unknown>) => { userUpdates.push(data); }),
     };
 
     mocks.getAdminDb.mockReturnValue({
@@ -74,100 +62,91 @@ describe('POST /api/portone/resume - no billing key flow', () => {
         doc: vi.fn((id: string) => {
           if (colName === 'Companies') return mockCompanyDocRef;
           if (colName === 'Users') return mockUserDocRef;
-          if (colName === 'SystemConfig' && id === 'Pricing') return mockPricingDocRef;
+          if (colName === 'SystemConfig' && id === 'Pricing') {
+            return { get: vi.fn(async () => ({ exists: true, data: () => ({ priceCore: 25000, discountCore: 0 }) })) };
+          }
           return { get: vi.fn(), update: vi.fn() };
         }),
       })),
-      runTransaction: vi.fn(async (callback: (tx: { get: () => Promise<unknown>; update: (ref: unknown, data: Record<string, unknown>) => void }) => Promise<unknown>) => {
-        const tx = {
-          get: vi.fn(),
-          update: vi.fn((_ref: unknown, data: Record<string, unknown>) => {
-            transactionUpdates.push(data);
-          }),
-        };
-        return callback(tx);
-      }),
     });
   });
 
   it('빌링키 없음 + 만료 전 -> 200, update 인자 정확, fetch 0회', async () => {
-    const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     companyDoc = {
       planType: 'BASIC',
-      subscription_end_date: futureDate,
+      subscription_end_date: new Date(Date.now() + 7 * 86400000),
       auto_renew: false,
       subscriptionStatus: 'ACTIVE',
     };
 
     const res = await POST(makeReq({ company_code: 'COMP_A', uid: 'master-1' }));
     expect(res.status).toBe(200);
-
-    const body = await res.json();
-    expect(body).toEqual({
-      success: true,
-      message: '해지 예약이 철회되었습니다.',
-    });
-
+    expect(await res.json()).toEqual({ success: true, message: '해지 예약이 철회되었습니다.' });
     expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(0);
-
     expect(companyUpdates).toHaveLength(1);
     expect(companyUpdates[0]).toEqual({
       auto_renew: true,
       cancel_requested_at: 'FIELD_DELETE',
       cancel_reason: 'FIELD_DELETE',
     });
-
     expect(userUpdates).toHaveLength(1);
-    expect(userUpdates[0]).toEqual({
-      auto_renew: true,
-      cancel_requested_at: 'FIELD_DELETE',
-      cancel_reason: 'FIELD_DELETE',
-    });
   });
 
   it('빌링키 없음 + 만료 후 -> 400, update 0회, fetch 0회', async () => {
-    const pastDate = new Date(Date.now() - 1000);
     companyDoc = {
       planType: 'BASIC',
-      subscription_end_date: pastDate,
+      subscription_end_date: new Date(Date.now() - 1000),
       auto_renew: false,
       subscriptionStatus: 'ACTIVE',
     };
 
     const res = await POST(makeReq({ company_code: 'COMP_A', uid: 'master-1' }));
     expect(res.status).toBe(400);
-
-    const body = await res.json();
-    expect(body.error).toBe('구독이 이미 완전히 만료되었습니다. 요금제를 새로 결제해주세요.');
-
+    expect((await res.json()).error).toBe('구독이 이미 완전히 만료되었습니다. 요금제를 새로 결제해주세요.');
     expect(companyUpdates).toHaveLength(0);
-    expect(userUpdates).toHaveLength(0);
     expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(0);
   });
 
-  it('빌링키 있음 -> 기존 경로 진입', async () => {
-    const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  it('빌링키 있음 + 재개 동의 없음 -> 400 CONSENT_REQUIRED, fetch 0회', async () => {
     companyDoc = {
-      billingKey: 'bkey_123',
-      planType: 'BASIC',
-      subscription_end_date: futureDate,
+      subscription_end_date: new Date(Date.now() + 7 * 86400000),
       auto_renew: false,
       subscriptionStatus: 'ACTIVE',
     };
-
-    mocks.fetchWithTimeout.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ status: 'SCHEDULED' }),
-    });
+    privateBillingDoc = { billing_key: 'bkey_active_123', status: 'ACTIVE' };
 
     const res = await POST(makeReq({ company_code: 'COMP_A', uid: 'master-1' }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('CONSENT_REQUIRED');
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(0);
+    expect(companyUpdates).toHaveLength(0);
+  });
+
+  it('빌링키 있음 + 올바른 동의 -> 200, locked_amount 세팅 및 auto_pay true, fetch 0회', async () => {
+    companyDoc = {
+      subscription_end_date: new Date(Date.now() + 7 * 86400000),
+      auto_renew: false,
+      subscriptionStatus: 'ACTIVE',
+      activeModules: { core: { status: 'ACTIVE' } },
+    };
+    privateBillingDoc = { billing_key: 'bkey_active_123', status: 'ACTIVE' };
+
+    const res = await POST(makeReq({
+      company_code: 'COMP_A',
+      uid: 'master-1',
+      consent: { version: BILLING_CONSENT_VERSION },
+    }));
     expect(res.status).toBe(200);
-
-    const body = await res.json();
-    expect(body.message).toBe('구독 해지가 철회되고 정상적으로 재구독 처리되었습니다.');
-
-    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1);
-    expect(transactionUpdates).toHaveLength(2);
+    expect((await res.json()).ok).toBe(true);
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(0);
+    expect(companyUpdates).toHaveLength(1);
+    expect(companyUpdates[0]).toEqual(
+      expect.objectContaining({
+        auto_renew: true,
+        'billing.auto_pay': true,
+        'billing.status': 'ACTIVE',
+        'billing.consent_version': BILLING_CONSENT_VERSION,
+      })
+    );
   });
 });
