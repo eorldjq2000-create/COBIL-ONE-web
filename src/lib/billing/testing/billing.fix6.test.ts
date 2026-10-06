@@ -22,7 +22,9 @@ vi.mock('firebase-admin/firestore', () => ({
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
   useRef: <T,>(initial: T) => ({ current: initial }),
+  useEffect: vi.fn(),
 }));
+vi.mock('@/contexts/FeatureFlagContext', () => ({ useFeatureFlags: () => ({ isAutoPayReady: false }) }));
 
 import { POST as creditPost } from '@/app/api/portone/pay-with-credits/route';
 import { POST as preparePost } from '@/app/api/portone/prepare-subscription/route';
