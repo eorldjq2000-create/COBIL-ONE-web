@@ -41,3 +41,25 @@
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
 ```
+
+## attempt 2
+
+### 변경 3줄 요약
+1. `useAutoPayCheckout.ts`: `isAutoPayReady`를 옵션 기본값으로 받지 않고 `useFeatureFlags()` 훅에서 동적으로 직접 읽도록 수정하여 플래그 꺼짐 시 `run` 및 `resumeFromRedirect` 동작 차단. `useEffect(() => { resumeFromRedirect(); }, [])`를 추가하여 컴포넌트 마운트 시 리다이렉트 복귀를 자동 시도하고 쿼리의 `billingKey`·`code`를 `window.history.replaceState`로 제거.
+2. `useAutoPayCheckout.test.ts` & `useBillingPaymentActions.test.ts`: `useFeatureFlags()` 훅을 목(mock) 처리하여 기존 테스트 호환성 유지.
+3. `useAutoPayCheckout.wiring.test.ts`: 마운트 시 쿼리 billingKey + sessionStorage pending 수신 시 activate 1회 호출 및 쿼리 파라미터 제거 동작 검증 wiring 테스트 신규 작성.
+
+### verify 끝 10줄
+
+```text
+ RUN  v4.1.11 A:/안티그래비티/코빌원/MY-DB-c4b
+
+ Test Files  3 passed (3)
+      Tests  15 passed (15)
+   Start at  05:50:59
+   Duration  472ms (transform 167ms, setup 0ms, import 359ms, tests 150ms, environment 0ms)
+
+[Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
+
