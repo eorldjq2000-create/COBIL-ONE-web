@@ -10,16 +10,16 @@ export async function GET(req: NextRequest) {
   if (!isBillingOwner(auth.uid, auth.userData)) return NextResponse.json({ error: '결제 관리 권한이 없습니다.' }, { status: 403 });
 
   const db = getAdminDb();
-  const companyCode = auth.userData.company_code || auth.uid;
+  const company_code = auth.userData.company_code || auth.uid;
 
   const snap = await db.collection('payments')
-    .where('company_code', '==', companyCode)
+    .where('company_code', '==', company_code)
     .orderBy('created_at', 'desc')
     .limit(100)
     .get();
 
   const reqSnap = await db.collection('SubscriptionRefundRequests')
-    .where('company_code', '==', companyCode)
+    .where('company_code', '==', company_code)
     .get();
   
   const requestMap = new Map<string, any>();
