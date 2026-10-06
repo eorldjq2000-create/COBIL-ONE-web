@@ -8,11 +8,13 @@ import { useAuth } from '@/contexts/AuthContext';
 interface FeatureFlagState {
   isAutoScrapingReady: boolean;
   isDemoMode: boolean;
+  isAutoPayReady: boolean;
 }
 
 const defaultState: FeatureFlagState = {
   isAutoScrapingReady: false,
   isDemoMode: false,
+  isAutoPayReady: false,
 };
 
 const FeatureFlagContext = createContext<FeatureFlagState>(defaultState);
@@ -44,12 +46,14 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
           setFlags({
             isAutoScrapingReady: !!(globalData.isAutoScrapingReady || companyData.isAutoScrapingReady),
             isDemoMode: !!(globalData.isDemoMode || companyData.isDemoMode),
+            isAutoPayReady: !!globalData.isAutoPayReady,
           });
         });
       } else {
         setFlags({
           isAutoScrapingReady: !!globalData.isAutoScrapingReady,
           isDemoMode: !!globalData.isDemoMode,
+          isAutoPayReady: !!globalData.isAutoPayReady,
         });
       }
     }, (error) => {

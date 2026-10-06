@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { validateBrnChecksum } from '@/lib/billing/buyerType';
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
+import { AutoPayConsentSection } from './AutoPayConsentSection';
 
 export const CONSUMER_REFUND_NOTICE =
   '개인 이용자는 결제일(갱신은 새 이용 기간 시작일)부터 7일 이내에 청약을 철회할 수 있고 3영업일 이내에 환불됩니다. 7일이 지나면 당월 요금은 환불하지 않으며, 해지하면 다음 결제부터 청구되지 않습니다.';
@@ -17,6 +19,9 @@ export interface BuyerInfo {
 export interface CheckoutConsent {
   agreed: boolean;
   buyer: BuyerInfo;
+  payMethod?: 'auto' | 'once';
+  autoAgreed?: boolean;
+  refundAgreed?: boolean;
 }
 
 export interface CheckoutConsentBoxProps {
@@ -24,6 +29,14 @@ export interface CheckoutConsentBoxProps {
   onChange: (consent: CheckoutConsent) => void;
   userRole?: string | null;
   t: (key: string) => string;
+  isAutoPayReady?: boolean;
+  monthlyAmount?: number;
+}
+
+function computeAgreed(method: 'auto' | 'once', isAutoAgreed: boolean, isRefundAgreed: boolean, validBusiness: boolean): boolean {
+  if (!validBusiness || !isRefundAgreed) return false;
+  if (method === 'auto') return isAutoAgreed;
+  return true;
 }
 
 export function CheckoutConsentBox({
@@ -31,7 +44,21 @@ export function CheckoutConsentBox({
   onChange,
   userRole,
   t,
+  isAutoPayReady: propIsAutoPayReady,
+  monthlyAmount = 0,
 }: CheckoutConsentBoxProps) {
+  let isAutoPayReady = propIsAutoPayReady;
+  if (isAutoPayReady === undefined) {
+    try {
+      isAutoPayReady = useFeatureFlags().isAutoPayReady;
+    } catch {
+      isAutoPayReady = false;
+    }
+  }
+
+  const hasBillingChannel = Boolean(process.env.NEXT_PUBLIC_PORTONE_BILLING_CHANNEL_KEY);
+  const showAutoPay = Boolean(isAutoPayReady && hasBillingChannel);
+
   const isMaster = userRole === 'master';
   const isBusiness = Boolean(consent.buyer?.is_business);
   const brn = consent.buyer?.brn || '';
@@ -39,45 +66,60 @@ export function CheckoutConsentBox({
   const isBrnValid = validateBrnChecksum(cleanBrn);
   const canAgree = !isBusiness || isBrnValid;
 
+  const payMethod = consent.payMethod || 'once';
+  const autoAgreed = Boolean(consent.autoAgreed);
+  const refundAgreed = Boolean(consent.refundAgreed ?? consent.agreed);
+
   const handleToggleBusiness = (checked: boolean) => {
     if (checked) {
       const valid = validateBrnChecksum(cleanBrn);
-      onChange({
-        agreed: valid ? consent.agreed : false,
-        buyer: { is_business: true, brn },
-      });
+      const newAgreed = computeAgreed(payMethod, autoAgreed, refundAgreed, valid);
+      onChange({ ...consent, agreed: newAgreed, refundAgreed, buyer: { is_business: true, brn } });
     } else {
-      onChange({
-        agreed: consent.agreed,
-        buyer: { is_business: false },
-      });
+      const newAgreed = computeAgreed(payMethod, autoAgreed, refundAgreed, true);
+      onChange({ ...consent, agreed: newAgreed, refundAgreed, buyer: { is_business: false } });
     }
   };
 
   const handleBrnChange = (val: string) => {
     const raw = val.replace(/[^0-9]/g, '').slice(0, 10);
     const valid = validateBrnChecksum(raw);
-    onChange({
-      agreed: valid ? consent.agreed : false,
-      buyer: { is_business: true, brn: raw },
-    });
+    const newAgreed = computeAgreed(payMethod, autoAgreed, refundAgreed, valid);
+    onChange({ ...consent, agreed: newAgreed, refundAgreed, buyer: { is_business: true, brn: raw } });
   };
 
   const handleToggleAgree = (checked: boolean) => {
     if (!canAgree) {
-      onChange({ ...consent, agreed: false });
+      onChange({ ...consent, agreed: false, refundAgreed: false });
       return;
     }
-    onChange({
-      ...consent,
-      agreed: checked,
-    });
+    const newAgreed = computeAgreed(payMethod, autoAgreed, checked, true);
+    onChange({ ...consent, refundAgreed: checked, agreed: newAgreed });
   };
 
-  const activeNotice = isBusiness ? BUSINESS_REFUND_NOTICE : CONSUMER_REFUND_NOTICE;
+  const handlePayMethodChange = (newMethod: 'auto' | 'once') => {
+    const newAgreed = computeAgreed(newMethod, autoAgreed, refundAgreed, canAgree);
+    onChange({ ...consent, payMethod: newMethod, agreed: newAgreed });
+  };
+
+  const handleAutoAgreedChange = (newAutoAgreed: boolean) => {
+    const newAgreed = computeAgreed(payMethod, newAutoAgreed, refundAgreed, canAgree);
+    onChange({ ...consent, autoAgreed: newAutoAgreed, agreed: newAgreed });
+  };
 
   return (
     <div className="mb-6 p-4 bg-red-50/50 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30 space-y-3">
+      {showAutoPay && (
+        <AutoPayConsentSection
+          value={payMethod}
+          onChange={handlePayMethodChange}
+          autoAgreed={autoAgreed}
+          onAutoAgreedChange={handleAutoAgreedChange}
+          monthlyAmount={monthlyAmount}
+          t={t}
+        />
+      )}
+
       {isMaster && (
         <div className="pb-3 border-b border-red-100 dark:border-red-900/30 space-y-2">
           <label className="flex items-center gap-2 cursor-pointer text-sm font-semibold text-neutral-800 dark:text-neutral-200">
@@ -100,9 +142,7 @@ export function CheckoutConsentBox({
                 className="w-full text-xs p-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               {brn.length > 0 && !isBrnValid && (
-                <p className="text-xs text-red-500">
-                  {t('유효한 사업자등록번호 10자리를 입력해 주세요.')}
-                </p>
+                <p className="text-xs text-red-500">{t('유효한 사업자등록번호 10자리를 입력해 주세요.')}</p>
               )}
             </div>
           )}
@@ -124,7 +164,7 @@ export function CheckoutConsentBox({
         <input
           type="checkbox"
           className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 shrink-0"
-          checked={consent.agreed}
+          checked={refundAgreed}
           disabled={!canAgree}
           onChange={(e) => handleToggleAgree(e.target.checked)}
         />
