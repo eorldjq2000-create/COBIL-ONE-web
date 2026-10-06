@@ -32,7 +32,7 @@ describe('POST /api/portone/prepare-subscription (seat tests)', () => {
       subscriptionStatus: 'ACTIVE',
       subscription_revision: 3,
       invite_quota_rev: 7,
-      activeModules: { sales: { status: 'ACTIVE' } },
+      activeModules: { core: { status: 'ACTIVE' }, sales: { status: 'ACTIVE' } },
     };
 
     mockTx = {

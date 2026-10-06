@@ -6,7 +6,7 @@ import crypto from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { computeSubscriptionTotal, normalizeCredits } from '@/lib/billing/subscriptionPricing';
-import { MODULE_CATALOG, MODULE_IDS, isPurchasable } from '@/lib/subscription/moduleCatalog';
+import { MODULE_CATALOG, MODULE_IDS, isPurchasable, missingRequiredModules } from '@/lib/subscription/moduleCatalog';
 import { validateAndCalculateExtraSeats, hashSubscriptionIdempotencyKey, hashRequestBody } from '@/lib/billing/seatPurchase';
 import { applySubscriptionPayment } from '@/lib/billing/applySubscriptionPayment';
 import { kstEndOfDayAfter } from '@/lib/kst';
@@ -56,6 +56,7 @@ export async function POST(request: NextRequest) {
       const companySnap = await tx.get(companyRef);
       const pricingDocSnap = await tx.get(pricingRef);
       const companyData = companySnap.data() || {};
+      if (missingRequiredModules(selectedModules, companyData.activeModules).length > 0) throw new InvalidSubscriptionError('CORE_MODULE_REQUIRED');
       for (const modId of Object.keys(selectedModules || {})) {
         if (ALLOWED.has(modId) && selectedModules[modId] && !isPurchasable(modId, companyData.activeModules)) {
           throw new ModuleNotForSaleError(modId);
@@ -93,8 +94,9 @@ export async function POST(request: NextRequest) {
       const rawEnd = companyData.subscription_end_date;
       const currentEnd = rawEnd?.toDate ? rawEnd.toDate() : (rawEnd ? new Date(rawEnd) : null);
       let endDate = isSameConfig ? computeRenewalEndDate(currentEnd, now, 1) : kstEndOfDayAfter(now, { months: 1 });
+      const midTermSelected = (companyData.activeModules?.core?.status === 'ACTIVE' || companyData.activeModules?.core?.status === 'TRIAL') ? { ...selectedModules, core: true } : selectedModules;
       const midCharge = computeMidTermCharge({
-        companyData, selectedModules: selectedModules as Record<string, unknown>, extraSeats: extraSeats || {},
+        companyData, selectedModules: midTermSelected as Record<string, unknown>, extraSeats: extraSeats || {},
         modules, allowed: ALLOWED, newSeatAmount: seatCalc?.seatAmount || 0, pricingConfig, now: now.getTime()
       });
       if (midCharge.midTerm) {

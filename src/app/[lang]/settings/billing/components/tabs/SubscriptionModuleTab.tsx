@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Check, Layers } from 'lucide-react';
+import { isRequiredModule } from '@/lib/subscription/moduleCatalog';
 import type { BillingModule } from '../billingData';
 import { BillingSummaryCard, ExtraSeatDetailItem } from '../BillingSummaryCard';
 import { ExtraSeatsInput } from '../ExtraSeatsInput';
@@ -64,13 +65,14 @@ export function SubscriptionModuleTab({
         {modules.map((module) => {
           const isSelected = selectedModules[module.id];
           const modSeatInfo = seatStatus?.modules?.[module.id];
+          const isReq = module.required || isRequiredModule(module.id);
 
           return (
             <div
               key={module.id}
               onClick={() => onToggleModule(module.id)}
               className={`p-5 border-2 rounded-2xl transition-all ${
-                module.required
+                isReq
                   ? 'opacity-90 bg-neutral-50 dark:bg-neutral-900/50 cursor-default'
                   : 'cursor-pointer hover:border-blue-400'
               } ${
@@ -99,7 +101,12 @@ export function SubscriptionModuleTab({
                           ? t(module.nameKey)
                           : t(module.name)}
                       </h3>
-                      {isSelected && (
+                      {isReq && (
+                        <span className="px-2 py-0.5 text-xs border border-neutral-300 dark:border-neutral-600 text-neutral-500 dark:text-neutral-400 rounded-md">
+                          {t('필수')}
+                        </span>
+                      )}
+                      {isSelected && !isReq && (
                         <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md text-xs font-bold">
                           ✓ {t('선택됨')}
                         </span>

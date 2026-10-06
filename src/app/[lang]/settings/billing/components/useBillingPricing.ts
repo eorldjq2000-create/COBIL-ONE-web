@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
-import { isPurchasable } from '@/lib/subscription/moduleCatalog'
+import { isPurchasable, isRequiredModule } from '@/lib/subscription/moduleCatalog'
 import {
   AiPricingConfig,
   BillingModule,
@@ -42,7 +42,7 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
 
   useEffect(() => {
     if (!appUser?.activeModules) return
-    const currentSelection: Record<string, boolean> = {}
+    const currentSelection: Record<string, boolean> = { core: true }
     Object.entries(appUser.activeModules).forEach(([moduleId, moduleState]: [string, any]) => {
       if (moduleState?.status === 'ACTIVE') currentSelection[moduleId] = true
     })
@@ -50,6 +50,7 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
   }, [appUser])
 
   const toggleModule = (moduleId: string) => {
+    if (isRequiredModule(moduleId)) return
     setSelectedModules(previous => ({ ...previous, [moduleId]: !previous[moduleId] }))
   }
 

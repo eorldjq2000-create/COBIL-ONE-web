@@ -4,7 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { apiError } from '@/lib/apiErrorResponse';
-import { MODULE_CATALOG, MODULE_IDS, isPurchasable } from '@/lib/subscription/moduleCatalog';
+import { MODULE_CATALOG, MODULE_IDS, isPurchasable, missingRequiredModules } from '@/lib/subscription/moduleCatalog';
 import { computeSubscriptionTotal, normalizeCredits } from '@/lib/billing/subscriptionPricing';
 import { validateAndCalculateExtraSeats, checkCapacityAgainstUsage, hashSubscriptionIdempotencyKey, hashRequestBody, unionPayerModuleAccess } from '@/lib/billing/seatPurchase';
 import { buildActiveModules } from '@/lib/billing/activateModules';
@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
     }
     const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, unknown>) : {};
     const companyData = companySnap.data() || {};
+    if (missingRequiredModules(selectedModules, companyData.activeModules).length > 0) return NextResponse.json({ error: 'CORE_MODULE_REQUIRED', message: '기본 모듈은 모든 구독에 필수입니다.' }, { status: 400 });
     for (const modId of selectedModuleIds) {
       if (!isPurchasable(modId, companyData.activeModules)) {
         return NextResponse.json({ error: 'MODULE_NOT_FOR_SALE', module: modId }, { status: 400 });
@@ -93,13 +94,11 @@ export async function POST(request: NextRequest) {
     if (totalResult.invalid) {
       return NextResponse.json({ error: totalResult.invalidReason || 'Invalid subscription request' }, { status: 400 });
     }
-        let finalAmount = totalResult.finalPrice;
-    let appliedCredits = totalResult.appliedCredits;
-    let midTerm = false;
-    let midTermEndDate: string | undefined;
-    let proratedFromMonthly: number | undefined;
+    let finalAmount = totalResult.finalPrice, appliedCredits = totalResult.appliedCredits;
+    let midTerm = false, midTermEndDate: string | undefined, proratedFromMonthly: number | undefined;
+    const midTermSelected = (companyData.activeModules?.core?.status === 'ACTIVE' || companyData.activeModules?.core?.status === 'TRIAL') ? { ...selectedModules, core: true } : selectedModules;
     const midCharge = computeMidTermCharge({
-      companyData, selectedModules: selectedModules as Record<string, unknown>, extraSeats: extraSeats || {}, modules, allowed: ALLOWED,
+      companyData, selectedModules: midTermSelected as Record<string, unknown>, extraSeats: extraSeats || {}, modules, allowed: ALLOWED,
       newSeatAmount: seatValidation.seatAmount, pricingConfig, now: Date.now()
     });
     if (midCharge.midTerm) {

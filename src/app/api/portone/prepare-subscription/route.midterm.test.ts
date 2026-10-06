@@ -79,7 +79,7 @@ describe('POST /api/portone/prepare-subscription midterm', () => {
         serviceCredits: 0,
         subscriptionStatus: 'ACTIVE',
         subscription_end_date: endDate,
-        activeModules: { scm: { status: 'ACTIVE' } }, moduleSeats: { scm: { extra: 0 } }
+        activeModules: { core: { status: 'ACTIVE' }, scm: { status: 'ACTIVE' } }, moduleSeats: { scm: { extra: 0 } }
       })
     });
 
@@ -111,7 +111,7 @@ describe('POST /api/portone/prepare-subscription midterm', () => {
         serviceCredits: 0,
         subscriptionStatus: 'ACTIVE',
         subscription_end_date: endDate,
-        activeModules: { scm: { status: 'ACTIVE' } }, moduleSeats: { scm: { extra: 2 } }
+        activeModules: { core: { status: 'ACTIVE' }, scm: { status: 'ACTIVE' } }, moduleSeats: { scm: { extra: 2 } }
       })
     });
 
@@ -136,7 +136,7 @@ describe('POST /api/portone/prepare-subscription midterm', () => {
       exists: true,
       data: () => ({
         serviceCredits: 0, subscriptionStatus: 'ACTIVE', subscription_end_date: endDate, subscription_revision: rev,
-        activeModules: { scm: { status: 'ACTIVE' } }, moduleSeats: { scm: { extra: 0 } },
+        activeModules: { core: { status: 'ACTIVE' }, scm: { status: 'ACTIVE' } }, moduleSeats: { scm: { extra: 0 } },
       }),
     });
     mockCompanyGet = vi.fn().mockResolvedValueOnce(company(1)).mockResolvedValueOnce(company(2));

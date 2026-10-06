@@ -15,7 +15,7 @@ describe('POST /api/portone/pay-with-credits', () => {
   const idemKeys = () => [...db.store.keys()].filter((k) => k.startsWith('IdempotencyKeys/'));
   const setCreditsMock = (comp: number, user = 0, extra: Record<string, any> = {}) => {
     db = createFakeDb({
-      [`Companies/${CC}`]: { serviceCredits: comp, activeModules: { scm: { status: 'ACTIVE' } } },
+      [`Companies/${CC}`]: { serviceCredits: comp, activeModules: { core: { status: 'ACTIVE' }, scm: { status: 'ACTIVE' } } },
       'Users/dummy-uid-1': { company_code: CC, serviceCredits: user, role: 'master' },
       ...(Object.keys(extra).length > 0 ? { 'SystemConfig/Pricing': extra } : {}),
     });

@@ -39,7 +39,7 @@ describe('POST /api/portone/pay-with-credits midterm', () => {
     setupDb({
       subscriptionStatus: 'ACTIVE',
       subscription_end_date: endDate,
-      activeModules: { scm: { status: 'ACTIVE' } },
+      activeModules: { core: { status: 'ACTIVE' }, scm: { status: 'ACTIVE' } },
       moduleSeats: { scm: { extra: 0 } },
     });
 
@@ -61,7 +61,7 @@ describe('POST /api/portone/pay-with-credits midterm', () => {
     setupDb({
       subscriptionStatus: 'ACTIVE',
       subscription_end_date: endDate,
-      activeModules: { scm: { status: 'ACTIVE' } },
+      activeModules: { core: { status: 'ACTIVE' }, scm: { status: 'ACTIVE' } },
       moduleSeats: { scm: { extra: 2 } },
     });
 

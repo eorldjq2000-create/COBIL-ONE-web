@@ -118,6 +118,25 @@ export function getCatalogModule(id: string): CatalogModule | undefined {
   return MODULE_CATALOG.find((m) => m.id === id);
 }
 
+export const REQUIRED_MODULE_IDS: readonly ModuleId[] = ['core'];
+
+export function isRequiredModule(id: string): boolean {
+  return (REQUIRED_MODULE_IDS as readonly string[]).includes(id);
+}
+
+/** 필수 모듈이 이번 선택에도 없고 회사에서 ACTIVE/TRIAL 도 아니면 그 id 목록. */
+export function missingRequiredModules(
+  selected: Record<string, unknown> | null | undefined,
+  activeModules?: Record<string, { status?: string } | undefined>
+): string[] {
+  return REQUIRED_MODULE_IDS.filter((id) => {
+    const inSelected = Boolean(selected?.[id]);
+    const state = activeModules?.[id];
+    const inCompany = state?.status === 'ACTIVE' || state?.status === 'TRIAL';
+    return !inSelected && !inCompany;
+  });
+}
+
 export function isPurchasable(
   id: string,
   activeModules?: Record<string, { status?: string } | undefined>

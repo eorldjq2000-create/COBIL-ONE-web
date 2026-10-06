@@ -30,7 +30,7 @@ describe('POST /api/portone/prepare-subscription (Catalog & Sale Rules)', () => 
     });
     mockCompanyGet = vi.fn().mockResolvedValue({
       exists: true,
-      data: () => ({ serviceCredits: 0 }),
+      data: () => ({ serviceCredits: 0, activeModules: { core: { status: 'ACTIVE' } } }),
     });
 
     mocks.getAdminDb.mockReturnValue({
@@ -70,7 +70,7 @@ describe('POST /api/portone/prepare-subscription (Catalog & Sale Rules)', () => 
   it('② scm 선택 + 회사에 scm 없음 -> 400 MODULE_NOT_FOR_SALE + PendingPayments 쓰기 0', async () => {
     mockCompanyGet.mockResolvedValueOnce({
       exists: true,
-      data: () => ({ serviceCredits: 0 }),
+      data: () => ({ serviceCredits: 0, activeModules: { core: { status: 'ACTIVE' } } }),
     });
     const res = await POST(postReq({ selectedModules: { scm: true } }));
     expect(res.status).toBe(400);
@@ -84,7 +84,7 @@ describe('POST /api/portone/prepare-subscription (Catalog & Sale Rules)', () => 
       exists: true,
       data: () => ({
         serviceCredits: 0,
-        activeModules: { scm: { status: 'ACTIVE' } },
+        activeModules: { core: { status: 'ACTIVE' }, scm: { status: 'ACTIVE' } },
       }),
     });
     const res = await POST(postReq({ selectedModules: { scm: true } }));

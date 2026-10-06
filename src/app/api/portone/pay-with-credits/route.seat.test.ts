@@ -43,7 +43,7 @@ describe('POST /api/portone/pay-with-credits — 좌석 결제 (엄격 tx 가짜
 
   it('정원 축소: 409 SEAT_BELOW_ASSIGNED, 잔액·개통·멱등 키 모두 변화 없음(쓰기 0회)', async () => {
     const db = seedBilling({
-      company: { serviceCredits: 100000, activeModules: { sales: { status: 'ACTIVE' } } }, staff: 7,
+      company: { serviceCredits: 100000, activeModules: { core: { status: 'ACTIVE' }, sales: { status: 'ACTIVE' } } }, staff: 7,
     });
     mocks.getAdminDb.mockReturnValue(db);
     const res = await postReq({ selectedModules: { sales: true }, extraSeats: { sales: 0 }, idempotencyKey: 'k-cap-fail' });

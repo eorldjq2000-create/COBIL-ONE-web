@@ -50,7 +50,7 @@ describe('6차 수정 - 결제 및 좌석 단위 테스트 (*.fix6.test.ts)', ()
 
   it('2. 크레딧 결제 409 SEAT_BELOW_ASSIGNED 응답에 module, capacity, required 포함', async () => {
     const db = seedBilling({
-      company: { serviceCredits: 100000, activeModules: { sales: { status: 'ACTIVE' } } },
+      company: { serviceCredits: 100000, activeModules: { core: { status: 'ACTIVE' }, sales: { status: 'ACTIVE' } } },
       pricing: { seatIncludedSales: 5, seatPriceSales: 3000, priceSales: 35000 },
       staff: 7,
     });
