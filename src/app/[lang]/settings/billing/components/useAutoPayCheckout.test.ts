@@ -3,6 +3,16 @@ import { useAutoPayCheckout } from './useAutoPayCheckout';
 import { BILLING_CONSENT_VERSION } from '@/lib/legal/policyVersions';
 import { toast } from 'sonner';
 
+let mockIsAutoPayReady = true;
+vi.mock('@/contexts/FeatureFlagContext', () => ({
+  useFeatureFlags: () => ({ isAutoPayReady: mockIsAutoPayReady }),
+}));
+
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
+  useEffect: (cb: any) => cb(),
+}));
+
 vi.mock('sonner', () => ({
   toast: {
     error: vi.fn(),
@@ -17,6 +27,7 @@ describe('useAutoPayCheckout', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockSessionStorage = {};
+    mockIsAutoPayReady = true;
 
     global.sessionStorage = {
       getItem: vi.fn((key: string) => mockSessionStorage[key] || null),
@@ -36,10 +47,11 @@ describe('useAutoPayCheckout', () => {
   });
 
   it('플래그 꺼짐 -> 발급 호출 0', async () => {
+    mockIsAutoPayReady = false;
     const issueBillingKey = vi.fn();
     (global as any).window = { PortOne: { requestIssueBillingKey: issueBillingKey } };
 
-    const { run } = useAutoPayCheckout({ isAutoPayReady: false });
+    const { run } = useAutoPayCheckout();
     await run('pay_123', { customerId: 'user_1' });
 
     expect(issueBillingKey).not.toHaveBeenCalled();
@@ -50,7 +62,6 @@ describe('useAutoPayCheckout', () => {
     (global as any).window = { PortOne: { requestIssueBillingKey: issueBillingKey } };
 
     const { run } = useAutoPayCheckout({
-      isAutoPayReady: true,
       consent: { agreed: false, buyer: { is_business: false }, payMethod: 'auto', autoAgreed: false },
     });
     await run('pay_123', { customerId: 'user_1' });
@@ -63,7 +74,7 @@ describe('useAutoPayCheckout', () => {
     (global as any).window = { PortOne: { requestIssueBillingKey: issueBillingKey } };
     const apiFetch = vi.fn();
 
-    const { run } = useAutoPayCheckout({ isAutoPayReady: true, apiFetch });
+    const { run } = useAutoPayCheckout({ apiFetch });
     await run('pay_123', { customerId: 'user_1' });
 
     expect(issueBillingKey).toHaveBeenCalledTimes(1);
@@ -80,7 +91,7 @@ describe('useAutoPayCheckout', () => {
       json: async () => ({ success: true, auto_pay_registered: true }),
     });
 
-    const { run } = useAutoPayCheckout({ isAutoPayReady: true, apiFetch });
+    const { run } = useAutoPayCheckout({ apiFetch });
     await run('pay_prepared_999', { customerId: 'user_1', fullName: '홍길동', email: 'test@cobil.io' });
 
     expect(issueBillingKey).toHaveBeenCalledTimes(1);
@@ -105,7 +116,7 @@ describe('useAutoPayCheckout', () => {
       json: async () => ({ success: true, auto_pay_registered: false }),
     });
 
-    const { run } = useAutoPayCheckout({ isAutoPayReady: true, apiFetch });
+    const { run } = useAutoPayCheckout({ apiFetch });
     await run('pay_555', { customerId: 'user_1' });
 
     expect(toast.error).toHaveBeenCalledWith(
@@ -120,7 +131,7 @@ describe('useAutoPayCheckout', () => {
     });
     (global as any).window = { location: { search: '' } };
 
-    const { resumeFromRedirect } = useAutoPayCheckout({ isAutoPayReady: true, apiFetch });
+    const { resumeFromRedirect } = useAutoPayCheckout({ apiFetch });
 
     // 1) 저장 없음 -> 0
     await resumeFromRedirect(new URLSearchParams('?billingKey=bkey_redirect_111'));

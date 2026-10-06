@@ -14,9 +14,14 @@ vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }))
 
+vi.mock('@/contexts/FeatureFlagContext', () => ({
+  useFeatureFlags: () => ({ isAutoPayReady: true }),
+}))
+
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
   useRef: <T,>(initial: T) => ({ current: initial }),
+  useEffect: vi.fn(),
 }))
 
 describe('useBillingPaymentActions - handleChargeTokens', () => {
