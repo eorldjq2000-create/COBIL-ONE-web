@@ -1,3 +1,4 @@
+import { isBillingOwner } from '@/lib/billing/billingOwner';
 import { computeMidTermCharge } from '@/lib/billing/midTermProration';
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: authResult.error || '인증 실패' }, { status: authResult.status || 401 });
     }
     const { uid, userData } = authResult;
-    if (userData.role !== 'master') {
+    if (!isBillingOwner(uid, userData)) {
       return NextResponse.json({ error: '결제 관리 권한이 없습니다.' }, { status: 403 });
     }
     const body = await request.json().catch(() => ({}));

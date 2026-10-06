@@ -10,6 +10,8 @@ import { validateAndCalculateExtraSeats, checkCapacityAgainstUsage, hashSubscrip
 import { buildActiveModules } from '@/lib/billing/activateModules';
 import { tallySeats } from '@/lib/billing/seatPolicy';
 import { computeMidTermCharge } from '@/lib/billing/midTermProration';
+import { isBillingOwner } from '@/lib/billing/billingOwner';
+import { parseBuyer } from '@/lib/billing/buyerType';
 const ALLOWED = new Set<string>(MODULE_IDS);
 export async function POST(request: NextRequest) {
   try {
@@ -21,9 +23,18 @@ export async function POST(request: NextRequest) {
     const userData: Record<string, unknown> = authResult.userData;
     const company_code = String(userData.company_code || '');
     if (!uid || !company_code) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    if (userData.role !== 'master') return NextResponse.json({ error: '결제 관리 권한이 없습니다.' }, { status: 403 });
+    if (!isBillingOwner(uid, userData)) return NextResponse.json({ error: '결제 관리 권한이 없습니다.' }, { status: 403 });
     const body = await request.json().catch(() => ({}));
-    const { selectedModules, extraSeats } = body || {};
+    const { selectedModules, extraSeats, is_business, brn } = body || {};
+    
+    let buyer;
+    try {
+      buyer = parseBuyer(userData, { is_business, brn });
+    } catch (err: any) {
+      const { message } = err;
+      if (message === 'INVALID_BRN') return NextResponse.json({ error: 'INVALID_BRN', message: '사업자등록번호가 유효하지 않습니다.' }, { status: 400 });
+      throw err;
+    }
     if (!selectedModules || typeof selectedModules !== 'object' || Array.isArray(selectedModules)) {
       return NextResponse.json({ error: '선택된 모듈 정보가 올바르지 않습니다.' }, { status: 400 });
     }
@@ -59,29 +70,14 @@ export async function POST(request: NextRequest) {
       }
     }
     const seatValidation = validateAndCalculateExtraSeats(selectedModules, extraSeats, pricingConfig);
-    if (!seatValidation.valid) {
-      return NextResponse.json({
-        error: seatValidation.error, module: seatValidation.module, message: seatValidation.message,
-      }, { status: seatValidation.status || 400 });
-    }
+    if (!seatValidation.valid) return NextResponse.json({ error: seatValidation.error, module: seatValidation.module, message: seatValidation.message }, { status: seatValidation.status || 400 });
     // 구매 후 정원 검사 (SEAT_BELOW_ASSIGNED - 3차 1번: extraSeats 유무와 무관하게 항상 검사)
-    const [uSnap, iSnap] = await Promise.all([
-      adminDb.collection('Users').where('company_code', '==', company_code).get(),
-      adminDb.collection('Companies').doc(company_code).collection('StaffInvites').where('status', '==', 'PENDING').get(),
-    ]);
+    const [uSnap, iSnap] = await Promise.all([adminDb.collection('Users').where('company_code', '==', company_code).get(), adminDb.collection('Companies').doc(company_code).collection('StaffInvites').where('status', '==', 'PENDING').get()]);
     const usersList = (uSnap.docs || []).map((d) => ({ ...d.data(), uid: d.id }));
     const invitesList = (iSnap.docs || []).map((d) => ({ ...d.data(), id: d.id }));
-    const candActive = buildActiveModules(selectedModules, new Date().toISOString());
-    const candCompany = { ...companyData, subscriptionStatus: 'ACTIVE', activeModules: candActive };
-    const effectiveUsers = unionPayerModuleAccess(usersList, uid, selectedModuleIds);
-    const tally = tallySeats(effectiveUsers, invitesList, selectedModuleIds, candCompany, Date.now());
-    const capCheck = checkCapacityAgainstUsage(selectedModules, seatValidation.extraSeats, companyData, pricingConfig, tally);
-    if (!capCheck.ok) {
-      return NextResponse.json({
-        error: 'SEAT_BELOW_ASSIGNED', module: capCheck.failedModule,
-        capacity: capCheck.capacity, required: capCheck.required,
-      }, { status: 409 });
-    }
+    const candCompany = { ...companyData, subscriptionStatus: 'ACTIVE', activeModules: buildActiveModules(selectedModules, new Date().toISOString()) };
+    const capCheck = checkCapacityAgainstUsage(selectedModules, seatValidation.extraSeats, companyData, pricingConfig, tallySeats(unionPayerModuleAccess(usersList, uid, selectedModuleIds), invitesList, selectedModuleIds, candCompany, Date.now()));
+    if (!capCheck.ok) return NextResponse.json({ error: 'SEAT_BELOW_ASSIGNED', module: capCheck.failedModule, capacity: capCheck.capacity, required: capCheck.required }, { status: 409 });
     const rawCredits = companyData.serviceCredits ?? 0;
     const modules = MODULE_CATALOG.map((def) => {
       const rawPrice = pricingConfig[def.priceKey];
@@ -147,23 +143,21 @@ export async function POST(request: NextRequest) {
           type: 'subscription', paymentId, amount: finalAmount, amount_source: 'server',
           uid, company_code, selectedModules, extra_seats: seatValidation.extraSeats,
           seat_unit_prices: seatValidation.seatUnitPrices, seat_amount: seatValidation.seatAmount,
-          pricing_version: seatValidation.pricingVersion,
-          subscription_revision: Number(cData.subscription_revision ?? 0),
-          invite_quota_rev: Number(cData.invite_quota_rev ?? 0),
-          idempotency_doc_id: idemDocId || null,
-          status: 'PENDING', credits_applied: appliedCredits,
-          planType: 'CUSTOM_MODULES', expires_at: expiresAt, created_at: FieldValue.serverTimestamp(),
+          pricing_version: seatValidation.pricingVersion, subscription_revision: Number(cData.subscription_revision ?? 0),
+          invite_quota_rev: Number(cData.invite_quota_rev ?? 0), idempotency_doc_id: idemDocId || null,
+          status: 'PENDING', credits_applied: appliedCredits, planType: 'CUSTOM_MODULES', expires_at: expiresAt,
+          created_at: FieldValue.serverTimestamp(), buyer_type: buyer.type, ...(buyer.brn && { buyer_brn: buyer.brn }),
+          ...(midTerm && { mid_term: true, mid_term_end_date: midTermEndDate, prorated_from_monthly: proratedFromMonthly })
         };
-        if (midTerm) {
-          pendingDataToSave.mid_term = true;
-          pendingDataToSave.mid_term_end_date = midTermEndDate;
-          pendingDataToSave.prorated_from_monthly = proratedFromMonthly;
-        }
         tx.create(pendingRef, pendingDataToSave);
         if (prevPendingRef && prevSnap?.exists && prevSnap.data()?.status === 'PENDING') {
           tx.update(prevPendingRef, { status: 'SUPERSEDED', superseded_by: paymentId, updated_at: new Date() });
         }
-        tx.update(companyRef, { pending_payment_id: paymentId, updated_at: new Date() });
+        const companyUpdate: any = { pending_payment_id: paymentId, updated_at: new Date() };
+        if (buyer.type === 'BUSINESS') {
+          companyUpdate.buyer_profile = { type: 'BUSINESS', brn: buyer.brn, confirmed_at: FieldValue.serverTimestamp(), confirmed_by: uid };
+        }
+        tx.update(companyRef, companyUpdate);
         if (idemRef) {
           tx.set(idemRef, {
             idempotency_key: idempotencyKey, body_hash: bodyHash, payment_id: paymentId,
