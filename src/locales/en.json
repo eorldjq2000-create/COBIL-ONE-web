@@ -6739,5 +6739,9 @@
   "개발 중 — 파트너사 연동 준비 중": "In development — Partner integration in prep",
   "개발 중 — REST API 릴리즈 예정": "In development — REST API release planned",
   "설정 > 데이터 내보내기": "Settings > Data Export",
-  "자동 스냅샷 백업 켜짐": "Auto snapshot backup enabled"
+  "자동 스냅샷 백업 켜짐": "Auto snapshot backup enabled",
+  "접속기록 점검": "Access Log Review",
+  "접속기록 보기": "View Access Logs",
+  "점검 결과 기록": "Record Review Result",
+  "일자별 봉인 상태": "Daily Seal Status"
 }

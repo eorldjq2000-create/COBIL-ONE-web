@@ -7,6 +7,7 @@ import { GET as sweepOcrJobs } from '../sweep-ocr-jobs/route';
 import { GET as tokenLots } from '../token-lots/route';
 import { GET as outboxRelay } from '../outbox-relay/route';
 import { GET as companyPurge } from '../company-purge/route';
+import { GET as accessLogSeal } from '../access-log-seal/route';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -20,13 +21,31 @@ async function dispatchCron(request: Request) {
   try {
     const results: Record<string, number> = {};
 
+    // 0. 접속기록 일일 봉인 (고시 제8조③) — 앞 작업 실패에 묻히지 않도록 맨 앞
+    try {
+      const sealRes = await accessLogSeal(request as any);
+      results.accessLogSeal = sealRes.status;
+    } catch (err) {
+      console.warn('[minutely-dispatcher] Failed to run accessLogSeal:', err);
+    }
+
     // 1. OCR 찌꺼기 청소
-    const ocrRes = await sweepOcrJobs(request);
-    results.sweepOcrJobs = ocrRes.status;
+    try {
+      const ocrRes = await sweepOcrJobs(request);
+      results.sweepOcrJobs = ocrRes.status;
+    } catch (err) {
+      console.warn('[minutely-dispatcher] Failed to run sweepOcrJobs:', err);
+      results.sweepOcrJobs = 500;
+    }
 
     // 2. 오프라인 큐 트랜잭션 릴레이 (Phase 8)
-    const outboxRes = await outboxRelay(request as any);
-    results.outboxRelay = outboxRes.status;
+    try {
+      const outboxRes = await outboxRelay(request as any);
+      results.outboxRelay = outboxRes.status;
+    } catch (err) {
+      console.warn('[minutely-dispatcher] Failed to run outboxRelay:', err);
+      results.outboxRelay = 500;
+    }
 
     // 3. 탈퇴 90일 파기 (PURGE90)
     try {

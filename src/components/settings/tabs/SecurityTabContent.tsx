@@ -94,6 +94,23 @@ export function SecurityTabContent({
         </div>
       </div>
 
+      {/* 접속기록 점검 진입 카드 */}
+      <div className="p-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm flex items-center justify-between mt-4">
+        <div>
+          <h3 className="font-bold text-neutral-900 dark:text-white text-base flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-indigo-500" />
+            {t('접속기록 점검')}
+          </h3>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+            {t('개인정보 취급자의 접속기록을 점검하고 보존합니다.')}
+          </p>
+        </div>
+        <button onClick={() => nextRouter.push(`/${lang}/settings/access-logs`)}
+          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition whitespace-nowrap">
+          {t('접속기록 보기')}
+        </button>
+      </div>
+
       <AlarmCenterSection
         appUser={appUser}
         enableAbnormalQty={enableAbnormalQty}
