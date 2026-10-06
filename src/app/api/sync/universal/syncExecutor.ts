@@ -16,6 +16,16 @@ export interface ExecuteSyncParams {
   isOfflineSync: boolean;
 }
 
+const CLIENT_BRANCH_FIELDS = ['branch_uid', 'branch_id', 'branchCode'];
+
+// 지점 소속 필드는 서버만 정한다 — 클라이언트 data 의 해당 키를 제거한 사본(원본 불변)
+export function stripClientBranchFields(data: any) {
+  if (!data || typeof data !== 'object') return data;
+  const copy = { ...data };
+  for (const k of CLIENT_BRANCH_FIELDS) delete copy[k];
+  return copy;
+}
+
 export async function executeUniversalSync({
   db,
   cc,
@@ -89,7 +99,7 @@ export async function executeUniversalSync({
 
     if (actionType === 'CREATE') {
       transaction.set(targetRef, {
-        ...data,
+        ...stripClientBranchFields(data),
         created_at: FieldValue.serverTimestamp(),
         created_by: uid,
       });
@@ -107,7 +117,7 @@ export async function executeUniversalSync({
       });
     } else if (actionType === 'UPDATE') {
       transaction.update(targetRef, {
-        ...data,
+        ...stripClientBranchFields(data),
         updated_at: FieldValue.serverTimestamp(),
       });
 
@@ -127,7 +137,7 @@ export async function executeUniversalSync({
       transaction.set(
         targetRef,
         {
-          ...data,
+          ...stripClientBranchFields(data),
           updated_at: FieldValue.serverTimestamp(),
         },
         { merge: true }

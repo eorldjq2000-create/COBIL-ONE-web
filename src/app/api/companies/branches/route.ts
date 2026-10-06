@@ -7,7 +7,8 @@ import {
   handleSetPayday,
   handleCreateBranch,
   handleDeleteBranch,
-  handleRenameBranch
+  handleRenameBranch,
+  BranchApiError
 } from "./handlers/branchActionHandlers";
 
 export async function GET(request: NextRequest) {
@@ -73,6 +74,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     }
   } catch (error: any) {
+    if (error instanceof BranchApiError) {
+      if (error.status < 500) return apiError(error, undefined, error.status);
+      return NextResponse.json({ error: "초대 코드를 발급하지 못했습니다. 잠시 후 다시 시도하세요." }, { status: error.status });
+    }
     return apiError(error);
   }
 }

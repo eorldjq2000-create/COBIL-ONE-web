@@ -31,13 +31,19 @@ const makeDocRef = (p: string) => ({
 const mockDb = {
   collection: (col: string) => ({
     doc: (id = 'doc') => makeDocRef(`${col}/${id}`),
-    where: (f: string, op: string, v: unknown) => ({
-      get: async () => {
-        const docs = Object.keys(mockStore).filter((k) => k.startsWith(`${col}/`) && mockStore[k]?.[f] === v)
-          .map((k) => ({ id: k.split('/').pop()!, ref: makeDocRef(k), data: () => mockStore[k] }));
-        return { docs, size: docs.length };
-      },
-    }),
+    where: (f: string, op: string, v: unknown) => {
+      const filters: Array<[string, unknown]> = [[f, v]];
+      const q: any = {
+        where: (f2: string, _op2: string, v2: unknown) => { filters.push([f2, v2]); return q; }, // (BR-SEC1) 체이닝
+        limit: () => q,
+        get: async () => {
+          const docs = Object.keys(mockStore).filter((k) => k.startsWith(`${col}/`) && filters.every(([ff, vv]) => mockStore[k]?.[ff] === vv))
+            .map((k) => ({ id: k.split('/').pop()!, ref: makeDocRef(k), data: () => mockStore[k] }));
+          return { docs, size: docs.length };
+        },
+      };
+      return q;
+    },
     get: async () => {
       const docs = Object.keys(mockStore).filter((k) => k.startsWith(`${col}/`))
         .map((k) => ({ id: k.split('/').pop()!, ref: makeDocRef(k), data: () => mockStore[k] }));
