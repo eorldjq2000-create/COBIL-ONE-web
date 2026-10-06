@@ -28,10 +28,10 @@ describe('buildPublicSiteConfig modules', () => {
     expect(c.modules.find((m) => m.id === 'hr')).toMatchObject({ includedSeats: 5, extraSeatPrice: 0 });
   });
 
-  it('비판매(scm·qms) 제외', () => {
+  it('판매 재개 모듈(scm·qms) 포함 (카드 18 B)', () => {
     const c = buildPublicSiteConfig({ priceScm: 1, priceQms: 1 });
-    expect(ids(c)).not.toContain('scm');
-    expect(ids(c)).not.toContain('qms');
+    expect(ids(c)).toContain('scm');
+    expect(ids(c)).toContain('qms');
     expect(ids(c)).toContain('core');
   });
 

@@ -39,8 +39,8 @@ describe('Cron Auth Wiring & Zero Side-Effect Guard', () => {
     const entries = fs.readdirSync(cronBaseDir, { withFileTypes: true });
     const cronDirs = entries.filter((e) => e.isDirectory()).map((e) => e.name);
 
-    it('크론 라우트 폴더는 정확히 16개여야 한다', () => {
-      expect(cronDirs).toHaveLength(16);
+    it('크론 라우트 폴더는 정확히 17개여야 한다', () => {
+      expect(cronDirs).toHaveLength(17);
     });
 
     it('daily-briefing을 제외한 모든 크론 라우트는 isAuthorizedCron을 사용하고 process.env.CRON_SECRET을 직접 쓰지 않아야 한다', () => {

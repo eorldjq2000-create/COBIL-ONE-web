@@ -164,6 +164,7 @@ describe('POST /api/auth/register-master rate limit', () => {
         userName: 'CEO Kim',
         agreeTerms: true,
         agreePrivacy: true,
+        agreeDpa: true,
       }),
     });
 

@@ -67,16 +67,17 @@ describe('POST /api/portone/prepare-subscription (Catalog & Sale Rules)', () => 
     expect(mockCreate.mock.calls[0][0].amount).toBe(10000);
   });
 
-  it('② scm 선택 + 회사에 scm 없음 -> 400 MODULE_NOT_FOR_SALE + PendingPayments 쓰기 0', async () => {
+  it('② scm 선택 + 회사에 scm 없음 -> 200 정상 진행 (카드 18 B 판매 재개)', async () => {
     mockCompanyGet.mockResolvedValueOnce({
       exists: true,
       data: () => ({ serviceCredits: 0, activeModules: { core: { status: 'ACTIVE' } } }),
     });
     const res = await POST(postReq({ selectedModules: { scm: true } }));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json).toEqual({ error: 'MODULE_NOT_FOR_SALE', module: 'scm' });
-    expect(mockCreate).toHaveBeenCalledTimes(0);
+    expect(json.success).toBe(true);
+    expect(json.amount).toBe(20000);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
   it('③ scm 선택 + 회사 scm ACTIVE -> 200, 금액 = 20,000원 (기존 보유 갱신)', async () => {
@@ -95,12 +96,13 @@ describe('POST /api/portone/prepare-subscription (Catalog & Sale Rules)', () => 
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
-  it('④ qms 선택 -> 400 MODULE_NOT_FOR_SALE + PendingPayments 쓰기 0', async () => {
+  it('④ qms 선택 -> 200 정상 진행 (카드 18 B 판매 재개)', async () => {
     const res = await POST(postReq({ selectedModules: { qms: true } }));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json).toEqual({ error: 'MODULE_NOT_FOR_SALE', module: 'qms' });
-    expect(mockCreate).toHaveBeenCalledTimes(0);
+    expect(json.success).toBe(true);
+    expect(json.amount).toBe(25000);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
   it('⑤ 빈 선택 -> 기존 400 유지 + PendingPayments 쓰기 0', async () => {
