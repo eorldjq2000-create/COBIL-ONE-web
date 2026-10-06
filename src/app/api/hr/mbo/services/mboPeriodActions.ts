@@ -1,3 +1,5 @@
+import { createHash } from 'crypto';
+
 export async function createEvaluationPeriod(
   companyRef: any,
   db: any,
@@ -10,7 +12,10 @@ export async function createEvaluationPeriod(
     return { error: 'name, start_date, end_date가 필요합니다.', status: 400 };
   }
 
-  // 평가 기간 중복 검증
+  const periodId = 'p_' + createHash('sha256').update(`${company_code}|${name}|${start_date}|${end_date}`).digest('hex').slice(0, 24);
+  const periodRef = companyRef.collection('MboEvaluationPeriods').doc(periodId);
+
+  // 평가 기간 중복 검증 (옛 임의 ID 기간 포함)
   const existingPeriodSnap = await companyRef
     .collection('MboEvaluationPeriods')
     .where('name', '==', name)
@@ -18,19 +23,18 @@ export async function createEvaluationPeriod(
     .where('end_date', '==', end_date)
     .get();
 
-  if (!existingPeriodSnap.empty) {
+  const duplicateDocs = existingPeriodSnap.docs.filter((doc: any) => {
+    const data = doc.data() || {};
+    return !(doc.id === periodId && data.status === 'CREATING');
+  });
+  if (duplicateDocs.length > 0) {
     return { error: '같은 평가 기간이 이미 있습니다.', status: 409 };
   }
 
-  const periodRef = companyRef.collection('MboEvaluationPeriods').doc();
-  const periodData = {
-    name,
-    status: 'OPEN',
-    start_date,
-    end_date,
-    created_by: authUid,
-    created_at: new Date().toISOString(),
-  };
+  const existing = await periodRef.get();
+  if (existing.exists && existing.data()?.status !== 'CREATING') {
+    return { error: '같은 평가 기간이 이미 있습니다.', status: 409 };
+  }
 
   // 전 직원 및 부서 데이터 조회하여 (직원, 소속부서) 조합마다 평가 문서 일괄 생성
   const usersSnap = await db.collection('Users').where('company_code', '==', company_code).get();
@@ -60,7 +64,7 @@ export async function createEvaluationPeriod(
       const deptObj = deptsMap.get(deptId);
       if (!deptObj) continue;
 
-      const evalRef = companyRef.collection('MboEvaluations').doc();
+      const evalRef = companyRef.collection('MboEvaluations').doc(`${periodId}_${empUid}_${deptObj.id}`);
       const evalData = {
         period_id: periodRef.id,
         period_name: name,
@@ -92,25 +96,51 @@ export async function createEvaluationPeriod(
     }
   }
 
-  // 기간 문서 set을 평가 문서들과 같은 batch에 넣어 원자적 commit
-  const firstBatch = db.batch();
-  firstBatch.set(periodRef, periodData);
-
-  const firstBatchEvals = evalDocsToCreate.slice(0, 499);
-  for (const ev of firstBatchEvals) {
-    firstBatch.set(ev.ref, ev.data);
-  }
-  await firstBatch.commit();
-
-  let remaining = evalDocsToCreate.slice(499);
-  while (remaining.length > 0) {
-    const chunk = remaining.slice(0, 500);
-    remaining = remaining.slice(500);
-    const nextBatch = db.batch();
-    for (const ev of chunk) {
-      nextBatch.set(ev.ref, ev.data);
+  // ponytail: 평가 문서 500 초과는 원자 batch 한도 때문에 CREATING→OPEN 재개 방식.
+  if (evalDocsToCreate.length <= 499) {
+    const periodData = {
+      name,
+      status: 'OPEN',
+      start_date,
+      end_date,
+      created_by: authUid,
+      created_at: new Date().toISOString(),
+    };
+    const firstBatch = db.batch();
+    firstBatch.set(periodRef, periodData);
+    for (const ev of evalDocsToCreate) {
+      firstBatch.set(ev.ref, ev.data);
     }
-    await nextBatch.commit();
+    await firstBatch.commit();
+  } else {
+    const periodData = {
+      name,
+      status: 'CREATING',
+      start_date,
+      end_date,
+      created_by: authUid,
+      created_at: new Date().toISOString(),
+    };
+    const firstBatch = db.batch();
+    firstBatch.set(periodRef, periodData);
+    const firstBatchEvals = evalDocsToCreate.slice(0, 499);
+    for (const ev of firstBatchEvals) {
+      firstBatch.set(ev.ref, ev.data);
+    }
+    await firstBatch.commit();
+
+    let remaining = evalDocsToCreate.slice(499);
+    while (remaining.length > 0) {
+      const chunk = remaining.slice(0, 500);
+      remaining = remaining.slice(500);
+      const nextBatch = db.batch();
+      for (const ev of chunk) {
+        nextBatch.set(ev.ref, ev.data);
+      }
+      await nextBatch.commit();
+    }
+
+    await periodRef.update({ status: 'OPEN' });
   }
 
   return { success: true, period_id: periodRef.id, created_evaluations_count: evalDocsToCreate.length };

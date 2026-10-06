@@ -3,10 +3,12 @@ import { checkIsDirectorOrAbove } from './mboPermissions';
 
 export async function getMboPeriods(companyRef: any) {
   const periodsSnap = await companyRef.collection('MboEvaluationPeriods').get();
-  return periodsSnap.docs.map((doc: any) => ({
-    id: doc.id,
-    ...doc.data(),
-  }));
+  return periodsSnap.docs
+    .map((doc: any) => ({
+      id: doc.id,
+      ...doc.data(),
+    }))
+    .filter((period: any) => period.status !== 'CREATING');
 }
 
 export async function getMboEvaluations(companyRef: any, authUid: string, userData: any) {
