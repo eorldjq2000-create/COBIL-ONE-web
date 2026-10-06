@@ -78,6 +78,14 @@ export const API_ROUTE_MODULES: Record<string, ApiRouteGateTarget> = {
 
   // approval|hr|finance|sales
   '/api/approval': ['approval', 'hr', 'finance', 'sales'],
+
+  // export (EXPORT1) — 내보내는 데이터의 모듈과 같게
+  '/api/export': ['core'],
+  '/api/export/items': ['core'],
+  '/api/export/clients': ['core', 'sales', 'scm'],
+  '/api/export/sales-orders': ['sales', 'scm'],
+  '/api/export/purchase-orders': ['sales', 'scm'],
+  '/api/export/journal-entries': ['finance'],
 };
 
 export const SCM_ACTION_MODULES: Record<string, readonly ModuleId[]> = {
