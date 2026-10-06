@@ -7,6 +7,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
 import { formatKstDate } from "@/lib/kst";
 
+import { isBillingOwner } from '@/lib/billing/billingOwner';
+
 interface SubscriptionSectionProps {
   appUser: any
   scheduledPlan: string | null
@@ -20,7 +22,7 @@ export default function SubscriptionSection({
 }: SubscriptionSectionProps) {
   const { t, formatCurrency } = useLanguage();
   const apiFetch = useApiClient();
-  if (appUser?.role !== "master" || appUser?.planType === "PERSONAL") return null
+  if (!isBillingOwner(appUser?.uid, appUser)) return null;
 
   const handleCancelSubscription = async () => {
     const confirmed = window.confirm("정말로 구독을 해지하시겠습니까?\n해지하더라도 다음 결제일 전까지는 현재 혜택이 유지되며, 이후 기본(무료) 플랜으로 전환됩니다.")

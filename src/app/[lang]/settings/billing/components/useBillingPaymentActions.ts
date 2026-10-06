@@ -9,8 +9,10 @@ declare global {
   }
 }
 
+import { CheckoutConsent } from '@/components/billing/CheckoutConsentBox'
+
 interface UseBillingPaymentActionsOptions {
-  agreePenalty: boolean; aiPricingConfig: AiPricingConfig
+  agreePenalty: boolean | CheckoutConsent; aiPricingConfig: AiPricingConfig
   apiFetch: (url: string, options?: RequestInit) => Promise<Response>; appUser: any
   selectedModules: Record<string, boolean>; extraSeats?: Record<string, number>
   setExtraSeats?: (updater: (prev: Record<string, number>) => Record<string, number>) => void
@@ -73,7 +75,10 @@ export function useBillingPaymentActions({
     isSubscribingRef.current = true
     try {
       if (subscriptionTotal.invalid) { toast.error(t('가격 정보를 불러오지 못했습니다.')); return }
-      if (!agreePenalty) { toast.error(t('중도 해지 및 환불 불가 정책에 동의해 주세요.')); return }
+      const consent: CheckoutConsent = (typeof agreePenalty === 'object' && agreePenalty !== null)
+        ? (agreePenalty as CheckoutConsent)
+        : { agreed: Boolean(agreePenalty), buyer: { is_business: false } }
+      if (!consent.agreed) { toast.error(t('환불 정책 및 결제 조건에 동의해 주세요.')); return }
 
       const filteredSeats = filterExtraSeats(selectedModules, extraSeats)
       if (!attemptKeyRef.current) attemptKeyRef.current = crypto.randomUUID()
@@ -87,6 +92,11 @@ export function useBillingPaymentActions({
 
       const prepareBody: Record<string, unknown> = { selectedModules }
       if (filteredSeats) prepareBody.extraSeats = filteredSeats
+      if (consent.buyer) {
+        prepareBody.is_business = Boolean(consent.buyer.is_business)
+        if (consent.buyer.brn) prepareBody.brn = consent.buyer.brn
+        prepareBody.buyer = consent.buyer
+      }
       const prepareResponse = await apiFetch('/api/portone/prepare-subscription', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },

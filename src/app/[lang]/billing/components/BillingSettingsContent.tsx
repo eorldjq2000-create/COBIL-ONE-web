@@ -17,6 +17,7 @@ import { usePackageTokenPayment } from './usePackageTokenPayment';
 
 import { isBillingAdmin } from '@/components/billing/billingAccessGuard';
 import BillingAccessRestrictedView from '@/components/billing/BillingAccessRestrictedView';
+import { CheckoutConsent } from '@/components/billing/CheckoutConsentBox';
 
 export default function BillingSettingsContent() {
   const { t, formatCurrency } = useLanguage();
@@ -38,12 +39,12 @@ export default function BillingSettingsContent() {
   const aiTokenPackages = useAiTokenPackages();
   const [selectedAiTokenPkg, setSelectedAiTokenPkg] = useState<string | null>(null);
   const [isChargingTokens, setIsChargingTokens] = useState(false);
-  const [agreePenalty, setAgreePenalty] = useState(false);
+  const [consent, setConsent] = useState<CheckoutConsent>({ agreed: false, buyer: { is_business: false } });
   const [unusedAiTokenAmount, setUnusedAiTokenAmount] = useState(100);
   const subscriptionTotal = calculateSubscriptionTotal(modules, selectedModules, serviceCredits);
   const selectedPackage = aiTokenPackages.find(packageOption => packageOption.id === selectedAiTokenPkg);
   const { handleSubscribe } = useBillingPaymentActions({
-    agreePenalty,
+    agreePenalty: consent,
     aiPricingConfig,
     apiFetch,
     appUser,
@@ -103,7 +104,7 @@ export default function BillingSettingsContent() {
           })}
           <AiTokenPackageSelection packages={aiTokenPackages} selectedPackageId={selectedAiTokenPkg} onSelectPackage={setSelectedAiTokenPkg} formatCurrency={formatCurrency} t={t} />
         </div>
-        <PackageBillingSummary agreePenalty={agreePenalty} appliedCredits={subscriptionTotal.appliedCredits} basePrice={subscriptionTotal.basePrice} discountAmount={subscriptionTotal.discountAmount} discountRate={subscriptionTotal.discountRate} finalPrice={subscriptionTotal.finalPrice} invalid={subscriptionTotal.invalid} isChargingTokens={isChargingTokens} onAgreePenaltyChange={setAgreePenalty} onChargeTokens={handleChargeTokens} onSubscribe={handleSubscribe} selectedPackage={selectedPackage} serviceCredits={serviceCredits} formatCurrency={formatCurrency} t={t} />
+        <PackageBillingSummary agreePenalty={consent} appliedCredits={subscriptionTotal.appliedCredits} basePrice={subscriptionTotal.basePrice} discountAmount={subscriptionTotal.discountAmount} discountRate={subscriptionTotal.discountRate} finalPrice={subscriptionTotal.finalPrice} invalid={subscriptionTotal.invalid} isChargingTokens={isChargingTokens} onAgreePenaltyChange={setConsent} onChargeTokens={handleChargeTokens} onSubscribe={handleSubscribe} selectedPackage={selectedPackage} serviceCredits={serviceCredits} formatCurrency={formatCurrency} t={t} userRole={appUser?.role} />
       </div>
     </div>
   );

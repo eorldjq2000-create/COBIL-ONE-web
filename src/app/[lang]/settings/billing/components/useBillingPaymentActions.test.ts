@@ -126,4 +126,44 @@ describe('useBillingPaymentActions - handleChargeTokens', () => {
     })
     expect(toast.success).toHaveBeenCalledWith('크레딧 차감 후 차액 결제가 완료되었습니다!')
   })
+
+  it('미동의 상태(consent.agreed === false)이면 prepare-subscription을 호출하지 않는다', async () => {
+    const options = {
+      ...defaultOptions,
+      agreePenalty: { agreed: false, buyer: { is_business: false } },
+      subscriptionTotal: { appliedCredits: 0, finalPrice: 50000, invalid: false },
+      selectedModules: { core: true },
+    }
+
+    const { handleSubscribe } = useBillingPaymentActions(options)
+    await handleSubscribe()
+
+    expect(mocks.apiFetch).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('환불 정책 및 결제 조건에 동의해 주세요.')
+  })
+
+  it('사업자 구매 동의 시 prepare-subscription 본문에 buyer 정보가 포함된다', async () => {
+    mocks.apiFetch.mockResolvedValueOnce({
+      ok: true,
+      json: vi.fn().mockResolvedValue({ paymentId: 'sub_pay_biz_1', amount: 50000 }),
+    })
+    mocks.requestPayment.mockResolvedValue({ code: 'USER_CANCEL' })
+
+    const options = {
+      ...defaultOptions,
+      agreePenalty: { agreed: true, buyer: { is_business: true, brn: '1208147521' } },
+      subscriptionTotal: { appliedCredits: 0, finalPrice: 50000, invalid: false },
+      selectedModules: { core: true },
+    }
+
+    const { handleSubscribe } = useBillingPaymentActions(options)
+    await handleSubscribe()
+
+    expect(mocks.apiFetch).toHaveBeenCalledTimes(1)
+    expect(mocks.apiFetch.mock.calls[0][0]).toBe('/api/portone/prepare-subscription')
+    const body = JSON.parse(mocks.apiFetch.mock.calls[0][1].body)
+    expect(body.buyer).toEqual({ is_business: true, brn: '1208147521' })
+    expect(body.is_business).toBe(true)
+    expect(body.brn).toBe('1208147521')
+  })
 })

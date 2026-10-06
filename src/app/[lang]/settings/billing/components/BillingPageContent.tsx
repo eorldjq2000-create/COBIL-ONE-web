@@ -16,6 +16,7 @@ import { SubscriptionModuleTab } from './tabs/SubscriptionModuleTab';
 import { AiTokenPurchaseTab } from './tabs/AiTokenPurchaseTab';
 import { BillingHistoryTab } from './tabs/BillingHistoryTab';
 import { Layers, Zap, FileText } from 'lucide-react';
+import { CheckoutConsent } from '@/components/billing/CheckoutConsentBox';
 
 const TABS = [
   { id: 'subscription', icon: Layers,
@@ -40,7 +41,7 @@ export default function BillingPageContent() {
   const [activeTab, setActiveTab] = useState<'subscription' | 'ai-tokens' | 'history'>('subscription');
   const [aiTokenAmount, setAiTokenAmount] = useState(100);
   const [isChargingTokens, setIsChargingTokens] = useState(false);
-  const [agreePenalty, setAgreePenalty] = useState(false);
+  const [consent, setConsent] = useState<CheckoutConsent>({ agreed: false, buyer: { is_business: false } });
   const [extraSeats, setExtraSeats] = useState<Record<string, number>>({});
   const [seatStatus, setSeatStatus] = useState<any>(null);
 
@@ -109,7 +110,7 @@ export default function BillingPageContent() {
   const aiTokenPrice = calculateAiTokenPrice(aiTokenAmount, aiPricingConfig);
 
   const { handleChargeTokens, handleSubscribe } = useBillingPaymentActions({
-    agreePenalty, aiPricingConfig, apiFetch, appUser, selectedModules, extraSeats, setExtraSeats, seatStatus,
+    agreePenalty: consent, aiPricingConfig, apiFetch, appUser, selectedModules, extraSeats, setExtraSeats, seatStatus,
     setAiTokenAmount, setIsChargingTokens, subscriptionTotal, t,
   });
 
@@ -161,8 +162,8 @@ export default function BillingPageContent() {
             onToggleModule={toggleModule}
             subscriptionTotal={subscriptionTotal}
             serviceCredits={serviceCredits}
-            agreePenalty={agreePenalty}
-            onAgreePenaltyChange={setAgreePenalty}
+            agreePenalty={consent as any}
+            onAgreePenaltyChange={setConsent as any}
             onSubscribe={handleSubscribe}
             formatCurrency={formatCurrency}
             t={t}

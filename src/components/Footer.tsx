@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { BUSINESS_INFO } from "@/lib/legal/businessInfo";
 
 export default function Footer() {
     const { t } = useLanguage();
@@ -14,17 +15,17 @@ export default function Footer() {
             <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="flex items-center gap-2 mb-4 w-fit hover:opacity-80 transition-opacity">
               <Image src="/logo_transparent_white.png" alt="COBIL-ONE" width={180} height={48} className="h-12 w-auto object-contain" />
             </button>
-            <p className="mb-2">{t('상호명: 코빌(COBIL)')}</p>
-            <p className="mb-2">{t('대표자명: 정지우 | 사업자등록번호: 143-29-02140')}</p>
-            <p className="mb-2">{t('주소: 부산광역시 사상구 백양대로 880, 113동 501호(모라동, 우신아파트)')}</p>
-            <p>{t('통신판매업신고번호: 제 2026-부산사상구-0315 호')}</p>
+            <p className="mb-2">{t('상호명:')} {BUSINESS_INFO.companyName}</p>
+            <p className="mb-2">{t('대표자명:')} {BUSINESS_INFO.ceoName} | {t('사업자등록번호:')} {BUSINESS_INFO.businessNumber}</p>
+            <p className="mb-2">{t('주소:')} {BUSINESS_INFO.address}</p>
+            <p>{t('통신판매업신고번호:')} {BUSINESS_INFO.mailOrderReportNumber}</p>
           </div>
           
           <div>
             <h4 className="text-white font-bold mb-4">{t('고객센터')}</h4>
-            <p className="mb-2">{t('전화: 010-9275-9991')}</p>
-            <p className="mb-2">{t('이메일: eorldjq2000@gmail.com')}</p>
-            <p>{t('운영시간: 평일 10시~17시 (주말 및 공휴일 휴무)')}</p>
+            <p className="mb-2">{t('전화:')} {BUSINESS_INFO.customerCenter.phone}</p>
+            <p className="mb-2">{t('이메일:')} {BUSINESS_INFO.customerCenter.email}</p>
+            <p>{t('운영시간:')} {BUSINESS_INFO.customerCenter.operatingHours}</p>
           </div>
 
           <div>

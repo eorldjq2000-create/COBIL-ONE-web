@@ -1,19 +1,21 @@
 import React from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { toKstDateString } from '@/lib/kst'
+import { useAuth } from '@/contexts/AuthContext'
+import { CheckoutConsentBox, CheckoutConsent } from '@/components/billing/CheckoutConsentBox'
 
 export interface ExtraSeatDetailItem {
   moduleId: string; moduleName: string; count: number; unitPrice: number; amount: number
 }
 
 interface BillingSummaryCardProps {
-  agreePenalty: boolean; aiTokenAmount: number; appliedCredits: number; basePrice: number
+  agreePenalty: boolean | CheckoutConsent; aiTokenAmount: number; appliedCredits: number; basePrice: number
   discountAmount: number; discountRate: number; finalPrice: number; invalid?: boolean
-  isChargingTokens: boolean; onAgreePenaltyChange: (isAgreed: boolean) => void
+  isChargingTokens: boolean; onAgreePenaltyChange: (val: any) => void
   onChargeTokens: () => void; onSubscribe: () => void; serviceCredits: number
   formatCurrency: (value: number) => string; t: (key: string) => string
   extraSeatAmount?: number; extraSeatsDetail?: ExtraSeatDetailItem[]; subscriptionEndDate?: unknown
-  seatShortfall?: boolean
+  seatShortfall?: boolean; userRole?: string | null
 }
 
 function parseEndDate(raw: unknown): { dateStr: string; isFuture: boolean } | null {
@@ -27,10 +29,6 @@ function parseEndDate(raw: unknown): { dateStr: string; isFuture: boolean } | nu
   } catch { return null }
 }
 
-const AMBER_BOX = [
-  'mb-4 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200',
-  'dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300 font-medium',
-].join(' ')
 const BLUE_BOX = [
   'mb-4 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200',
   'dark:border-blue-800 rounded-xl text-xs text-blue-800 dark:text-blue-300 font-medium',
@@ -40,9 +38,14 @@ export function BillingSummaryCard({
   agreePenalty, aiTokenAmount, appliedCredits, basePrice, discountAmount, discountRate,
   finalPrice, invalid = false, isChargingTokens, onAgreePenaltyChange, onChargeTokens,
   onSubscribe, serviceCredits, formatCurrency, t, extraSeatAmount = 0, extraSeatsDetail = [],
-  subscriptionEndDate, seatShortfall = false,
+  subscriptionEndDate, seatShortfall = false, userRole,
 }: BillingSummaryCardProps) {
-  const canSubscribe = agreePenalty && !invalid && !seatShortfall
+  const { appUser } = useAuth()
+  const effectiveRole = userRole !== undefined ? userRole : appUser?.role
+  const consent: CheckoutConsent = (typeof agreePenalty === 'object' && agreePenalty !== null)
+    ? (agreePenalty as CheckoutConsent)
+    : { agreed: Boolean(agreePenalty), buyer: { is_business: false } }
+  const canSubscribe = consent.agreed && !invalid && !seatShortfall
   const endInfo = parseEndDate(subscriptionEndDate)
   const shouldShowExpirationNotice = finalPrice > 0 && Boolean(endInfo?.isFuture)
 
@@ -101,8 +104,8 @@ export function BillingSummaryCard({
         </div>
 
         {shouldShowExpirationNotice ? (
-          <div className={AMBER_BOX}>
-            <span>⚠️ {t('오늘부터 새 결제 기간이 시작되며 기존 남은 기간(~{date})은 소멸합니다').replace('{date}', endInfo!.dateStr)}</span>
+          <div className={BLUE_BOX}>
+            <span>ℹ️ {t('기존 남은 이용 기간(~{date})에 이어 새 이용 기간이 연장되거나 일할 계산됩니다.').replace('{date}', endInfo!.dateStr)}</span>
           </div>
         ) : (
           <div className={BLUE_BOX}>
@@ -119,25 +122,12 @@ export function BillingSummaryCard({
           </div>
         )}
 
-        <div className="mb-6 p-4 bg-red-50/50 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30">
-          <label className="flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 shrink-0"
-              checked={agreePenalty}
-              onChange={(e) => onAgreePenaltyChange(e.target.checked)}
-            />
-            <span className="text-sm text-neutral-700 dark:text-neutral-300 leading-tight">
-              {shouldShowExpirationNotice
-                ? t(
-                    '[필수] 기존 남은 이용 기간(~{date})은 오늘부로 소멸하며, 결제 후 7일이 경과했거나 시스템 사용 이력이 존재할 경우 당월 중도 환불 및 일할 정산은 전면 불가함을 확인하였으며, 서비스 환불 정책에 동의합니다.'
-                  ).replace('{date}', endInfo!.dateStr)
-                : t(
-                    '[필수] 결제 후 7일이 경과했거나 시스템 사용 이력이 존재할 경우 당월 중도 환불 및 일할 정산은 전면 불가함을 확인하였으며, 서비스 환불 정책에 동의합니다.'
-                  )}
-            </span>
-          </label>
-        </div>
+        <CheckoutConsentBox
+          consent={consent}
+          onChange={onAgreePenaltyChange}
+          userRole={effectiveRole}
+          t={t}
+        />
 
         <button
           onClick={onSubscribe}
@@ -188,7 +178,7 @@ export function BillingSummaryCard({
         ].join(' ')}>
           <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">{t('구독 해지 및 서비스 정책 안내')}</h4>
           <p>• <strong>{t('14일 무상 테스트 제공:')}</strong> {t('코빌원은 결제 전 14일간의 전체 모듈 무제한 무료 체험 기간을 선제 제공합니다.')}</p>
-          <p>• <strong>{t('정기 자동결제 해지:')}</strong> {t('결제 후 서비스 이용 특성상 중도 환불은 제공되지 않으며, 구독 해지 신청 시 해당 결제 주기 종료일까지 서비스 정상 이용 후 익월부터 자동 결제가 정지됩니다.')}</p>
+          <p>• <strong>{t('정기 자동결제 해지:')}</strong> {t('구독 해지 신청 시 해당 결제 주기 종료일까지 서비스를 정상 이용할 수 있으며, 환불은 결제일로부터 7일 이내 정책(개인: 7일 이내 청약철회, 사업자: 7일 이내 미사용 시 환불)에 따라 적용됩니다.')}</p>
         </div>
       </div>
     </div>
