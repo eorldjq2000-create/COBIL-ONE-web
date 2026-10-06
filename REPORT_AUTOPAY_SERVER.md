@@ -54,3 +54,36 @@ A:\안티그래비티\코빌원\MY-DB-c4a\src\app\api\billing\payments\route.ts
 
 - **Exit Code**: `0`
 - **모든 가드 통과**: `view-inline-guard` (0 violations), `kst-guard` (PASS), `error-leak-guard` (92/94 PASS), `tsc` (0 errors), `eslint` (0 errors), `vitest` (62 passed, 347 tests 100% 통과), `line-guard` (28/28 PASS).
+
+---
+
+## 4. attempt 2
+
+### 변경 표
+
+| 항목 | 변경 내용 | 관련 파일 |
+|---|---|---|
+| 1. pay-renew 및 typeof 분기 제거 | `paymentResolver.ts`: `pay-renew` 분기(주석 포함) 통째로 삭제. PendingPayments 없으면 무조건 UNMATCHED 기록 경로. `typeof userSnap?.data === 'function'`, `typeof pendingRef.create === 'function'` 제거 | `src/app/api/portone/webhook/paymentResolver.ts` |
+| 2. resume subscriptionStatus 확인 | `resume/route.ts`: `typeof companyRef.collection === 'function'` 제거, Private/billing 직접 조회. 빌링키 ACTIVE 경로에서 `subscriptionStatus !== 'ACTIVE'` 시 400 `{ error: 'SUBSCRIPTION_NOT_ACTIVE' }` (쓰기 0회) 반환 | `src/app/api/portone/resume/route.ts` |
+| 3. 카드 교체 previous 기록 & ALREADY_PAID 키 미등록 | `autoPayActivate.ts`: 이전 ACTIVE 키 존재 시 `previous: { billing_key, status: 'REPLACED', replaced_at }` 함께 기록. `ALREADY_PAID` 시 `Companies.billing` 및 `billing_consent` 쓰기 생략, `deleteBillingKey` 호출, 응답 `auto_pay_registered: false` (정상 시 `true`) | `src/services/billing/autoPayActivate.ts` |
+| 4. 테스트 정비 및 신규 작성 | `webhook.seat.test.ts`: 갱신 테스트를 PendingPayments 문서 기반으로 갱신(4개 단언 유지). 신규 테스트 `paymentResolver.unmatched.test.ts`(UNMATCHED 및 pay-renew 검증), `route.active.test.ts`(EXPIRED 및 ACTIVE 재개 검증), `autoPayActivate.fix2.test.ts`(엄격 tx 목, 이전 키 REPLACED 및 ALREADY_PAID 검증) 작성 | `src/app/api/portone/webhook/webhook.seat.test.ts`<br>`src/app/api/portone/webhook/paymentResolver.unmatched.test.ts`<br>`src/app/api/portone/resume/route.active.test.ts`<br>`src/services/billing/autoPayActivate.fix2.test.ts` |
+
+### 5번 grep 결과
+
+명령어: `grep -rn "pay-renew\|=== 'function'" src/app/api/portone src/services/billing --include=*.ts | grep -v "\.test\."`
+결과: **0건 일치 (출력 없음, exit code 1)**
+
+### verify 끝 10줄
+
+```text
+ RUN  v4.1.11 A:/안티그래비티/코빌원/MY-DB-c4a
+
+
+ Test Files  65 passed (65)
+      Tests  356 passed (356)
+   Start at  05:11:15
+   Duration  7.75s (transform 4.97s, setup 0ms, import 70.56s, tests 1.24s, environment 10ms)
+
+[Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```

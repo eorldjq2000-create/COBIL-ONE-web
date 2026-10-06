@@ -89,42 +89,61 @@ export async function activateAutoPay(params: AutoPayActivateParams): Promise<Au
   const txRes = await db.runTransaction(async (tx) => {
     const [privateBillingSnap, companySnap] = await Promise.all([tx.get(privateBillingRef), tx.get(companyRef)]);
     const companyData = companySnap.data() || {};
+    const prevBilling = privateBillingSnap.exists ? privateBillingSnap.data() : null;
 
     const applyRes = await applyVerifiedSubscriptionInTx(tx, db, { paymentId, company_code, pendingData, paymentData, now, provider: 'portone_v2' });
     if (!applyRes.success) return { success: false, applyRes };
 
     if (!isAlreadyPaid) {
-      tx.set(privateBillingRef, { billing_key: billingKey, status: 'ACTIVE', customer_id: uid, issued_at: now.toISOString(), registered_by: uid });
+      const newBillingData: Record<string, any> = {
+        billing_key: billingKey,
+        status: 'ACTIVE',
+        customer_id: uid,
+        issued_at: now.toISOString(),
+        registered_by: uid,
+      };
+
+      if (prevBilling?.status === 'ACTIVE' && prevBilling?.billing_key && prevBilling.billing_key !== billingKey) {
+        newBillingData.previous = {
+          billing_key: prevBilling.billing_key,
+          status: 'REPLACED',
+          replaced_at: now.toISOString(),
+        };
+      }
+
+      tx.set(privateBillingRef, newBillingData);
+
+      const lockedAmount = (pendingData.charge_kind === 'MID_TERM' || pendingData.isMidTerm)
+        ? Number(pendingData.prorated_from_monthly ?? pendingData.amount)
+        : (Number(pendingData.amount) + Number(pendingData.credits_applied || 0));
+
+      let endDate: Date;
+      const keep = resolvePendingEndDate(pendingData, now.getTime());
+      if (keep) endDate = keep;
+      else if (pendingData.isRenewal || isSameModuleConfig(companyData, pendingData.selectedModules as any, pendingData.extra_seats as any)) {
+        const rawEnd = companyData.subscription_end_date;
+        endDate = computeRenewalEndDate(rawEnd?.toDate ? rawEnd.toDate() : (rawEnd ? new Date(rawEnd) : null), now, 1);
+      } else endDate = kstEndOfDayAfter(now, { months: 1 });
+
+      const nextChargeOn = kstDateStringAfterDays(-1, endDate);
+      const cardLabel = paymentData?.card_label || paymentData?.cardLabel || paymentData?.card?.name;
+
+      tx.set(companyRef, {
+        billing: {
+          auto_pay: true, status: 'ACTIVE', locked_amount: lockedAmount, next_charge_on: nextChargeOn,
+          consent_version: consent.version, consent_at: now.toISOString(), consent_uid: uid,
+          ...(cardLabel ? { card_label: cardLabel } : {}),
+        },
+      }, { merge: true });
+
+      tx.set(pendingRef, {
+        billing_consent: { at: now.toISOString(), uid, ip: ip || null, ua: ua || null, version: consent.version, amount: pendingData.amount, next_charge_on: nextChargeOn },
+      }, { merge: true });
+
+      return { success: true, nextChargeOn };
     }
 
-    const lockedAmount = (pendingData.charge_kind === 'MID_TERM' || pendingData.isMidTerm)
-      ? Number(pendingData.prorated_from_monthly ?? pendingData.amount)
-      : (Number(pendingData.amount) + Number(pendingData.credits_applied || 0));
-
-    let endDate: Date;
-    const keep = resolvePendingEndDate(pendingData, now.getTime());
-    if (keep) endDate = keep;
-    else if (pendingData.isRenewal || isSameModuleConfig(companyData, pendingData.selectedModules as any, pendingData.extra_seats as any)) {
-      const rawEnd = companyData.subscription_end_date;
-      endDate = computeRenewalEndDate(rawEnd?.toDate ? rawEnd.toDate() : (rawEnd ? new Date(rawEnd) : null), now, 1);
-    } else endDate = kstEndOfDayAfter(now, { months: 1 });
-
-    const nextChargeOn = kstDateStringAfterDays(-1, endDate);
-    const cardLabel = paymentData?.card_label || paymentData?.cardLabel || paymentData?.card?.name;
-
-    tx.set(companyRef, {
-      billing: {
-        auto_pay: true, status: 'ACTIVE', locked_amount: lockedAmount, next_charge_on: nextChargeOn,
-        consent_version: consent.version, consent_at: now.toISOString(), consent_uid: uid,
-        ...(cardLabel ? { card_label: cardLabel } : {}),
-      },
-    }, { merge: true });
-
-    tx.set(pendingRef, {
-      billing_consent: { at: now.toISOString(), uid, ip: ip || null, ua: ua || null, version: consent.version, amount: pendingData.amount, next_charge_on: nextChargeOn },
-    }, { merge: true });
-
-    return { success: true, nextChargeOn };
+    return { success: true };
   });
 
   if (isAlreadyPaid) await deleteBillingKey(billingKey).catch(() => {});
@@ -132,5 +151,12 @@ export async function activateAutoPay(params: AutoPayActivateParams): Promise<Au
     const r = (txRes as any).applyRes;
     return { status: 400, error: r?.code || 'APPLY_FAILED', message: r?.message || '구독 적용에 실패했습니다.' };
   }
-  return { status: 200, data: { success: true, next_charge_on: (txRes as any).nextChargeOn } };
+  return {
+    status: 200,
+    data: {
+      success: true,
+      auto_pay_registered: !isAlreadyPaid,
+      ...(!isAlreadyPaid ? { next_charge_on: (txRes as any).nextChargeOn } : {}),
+    },
+  };
 }

@@ -47,15 +47,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '구독이 이미 완전히 만료되었습니다. 요금제를 새로 결제해주세요.' }, { status: 400 });
     }
 
-    // Private/billing 문서 조회 (모의 객체 방어)
     let hasActiveBillingKey = false;
-    if (typeof companyRef.collection === 'function') {
-      const privateBillingSnap = await companyRef.collection('Private').doc('billing').get();
-      if (privateBillingSnap.exists) {
-        const pData = privateBillingSnap.data();
-        if (pData?.status === 'ACTIVE' && pData?.billing_key) {
-          hasActiveBillingKey = true;
-        }
+    const privateBillingSnap = await companyRef.collection('Private').doc('billing').get();
+    if (privateBillingSnap.exists) {
+      const pData = privateBillingSnap.data();
+      if (pData?.status === 'ACTIVE' && pData?.billing_key) {
+        hasActiveBillingKey = true;
       }
     }
 
@@ -72,6 +69,10 @@ export async function POST(request: NextRequest) {
       await userRef.update(updateData);
 
       return NextResponse.json({ success: true, message: '해지 예약이 철회되었습니다.' }, { status: 200 });
+    }
+
+    if (companyData.subscriptionStatus !== 'ACTIVE') {
+      return NextResponse.json({ error: 'SUBSCRIPTION_NOT_ACTIVE' }, { status: 400 });
     }
 
     // 빌링키 있는 정기결제 재개: 동의 필수 (동의 없으면 400)

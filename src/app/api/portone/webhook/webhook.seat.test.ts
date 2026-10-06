@@ -59,11 +59,24 @@ describe('POST /api/portone/webhook — 좌석 결제 확정 (엄격 tx 가짜 D
     const activeModules = { sales: { status: 'ACTIVE' } };
     const db = seedBilling({
       company: { planType: 'CUSTOM_MODULES', auto_renew: true, billingKey: 'bil_1', moduleSeats, activeModules },
+      pending: {
+        'pay-renewal-test': {
+          type: 'subscription',
+          status: 'PENDING',
+          amount_source: 'server',
+          isRenewal: true,
+          amount: 50000,
+          selectedModules: { sales: true },
+          uid: 'cust-1',
+          company_code: CC,
+          expires_at: new Date(Date.now() + 1800000),
+        },
+      },
       extra: { 'Users/cust-1': { company_code: CC } },
     });
     mocks.getAdminDb.mockReturnValue(db);
     paid({ customer: { id: 'cust-1' } });
-    const res = await POST(makeReq('pay-renew'));
+    const res = await POST(makeReq('pay-renewal-test'));
     expect(res.status).toBe(200);
     expect(company(db).moduleSeats).toEqual(moduleSeats);
     expect(company(db).activeModules).toEqual(activeModules);

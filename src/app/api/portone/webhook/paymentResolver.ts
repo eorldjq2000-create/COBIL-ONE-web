@@ -16,56 +16,26 @@ export async function resolvePendingPayment(
   const pendingSnap = await pendingRef.get();
 
   if (!pendingSnap.exists) {
-    // 기존 테스트(webhook.seat.test.ts pay-renew) 하위 호환
-    if (paymentId === 'pay-renew') {
-      const customerId = paymentData?.customer?.id;
-      if (customerId) {
-        const userSnap = await getAdminDb().collection('Users').doc(customerId).get();
-        const found_cc = userSnap.data()?.company_code;
-        if (found_cc) {
-          const companySnap = await getAdminDb().collection('Companies').doc(found_cc).get();
-          const companyData = companySnap.data();
-          if (companyData?.auto_renew && companyData?.billingKey) {
-            return {
-              pendingData: {
-                company_code: found_cc,
-                planType: companyData.planType,
-                uid: customerId,
-                selectedPlan: companyData.maxStaff,
-                billingCycle: 'MONTHLY',
-                isRenewal: true,
-                billingKey: companyData.billingKey,
-              },
-            };
-          }
-        }
-      }
-    }
-
     const customerId = paymentData?.customer?.id || null;
     let company_code_found: string | null = null;
     if (customerId) {
       try {
         const userSnap = await getAdminDb().collection('Users').doc(customerId).get();
-        if (typeof userSnap?.data === 'function') {
-          company_code_found = userSnap.data()?.company_code || null;
-        }
+        company_code_found = userSnap.exists ? userSnap.data()?.company_code || null : null;
       } catch {
         // 무시
       }
     }
 
     try {
-      if (typeof pendingRef.create === 'function') {
-        await pendingRef.create({
-          status: 'UNMATCHED_PAID_REVIEW_REQUIRED',
-          company_code: company_code_found,
-          uid: customerId,
-          amount: amountPaid,
-          portone_status: paymentData?.status || null,
-          created_at: new Date(),
-        });
-      }
+      await pendingRef.create({
+        status: 'UNMATCHED_PAID_REVIEW_REQUIRED',
+        company_code: company_code_found,
+        uid: customerId,
+        amount: amountPaid,
+        portone_status: paymentData?.status || null,
+        created_at: new Date(),
+      });
     } catch {
       // 이미 문서가 존재하면 무시하고 200 반환
     }
