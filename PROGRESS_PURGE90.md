@@ -31,9 +31,9 @@ PASS view-inline guard: 0 violations found
  RUN  v4.1.11 A:/안티그래비티/코빌원/MY-DB-purge
 
  Test Files  14 passed (14)
-      Tests  84 passed (84)
-   Start at  19:07:23
-   Duration  1.75s (transform 795ms, setup 0ms, import 3.90s, tests 225ms, environment 2ms)
+      Tests  86 passed (86)
+   Start at  19:26:15
+   Duration  1.73s (transform 790ms, setup 0ms, import 3.89s, tests 215ms, environment 2ms)
 
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.

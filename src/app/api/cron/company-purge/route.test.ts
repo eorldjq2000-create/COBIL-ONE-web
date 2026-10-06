@@ -17,6 +17,7 @@ describe('GET /api/cron/company-purge', () => {
   let deletedPaths: string[] = [];
   let setCalls: Array<{ path: string; data: any }> = [];
   let recursiveDeleteThrow = false;
+  let listCollectionsThrow = false;
 
   const createCompanyDoc = (id: string, data: any, subColNames: string[] = []) => ({
     id,
@@ -24,7 +25,10 @@ describe('GET /api/cron/company-purge', () => {
     ref: {
       id,
       path: `Companies/${id}`,
-      listCollections: vi.fn().mockResolvedValue(subColNames.map((n) => ({ id: n, path: `Companies/${id}/${n}` }))),
+      listCollections: vi.fn().mockImplementation(async () => {
+        if (listCollectionsThrow) throw new Error('listCollections failure');
+        return subColNames.map((n) => ({ id: n, path: `Companies/${id}/${n}` }));
+      }),
       set: vi.fn().mockImplementation((val) => setCalls.push({ path: `Companies/${id}`, data: val })),
     },
   });
@@ -46,13 +50,16 @@ describe('GET /api/cron/company-purge', () => {
     deletedPaths = [];
     setCalls = [];
     recursiveDeleteThrow = false;
+    listCollectionsThrow = false;
     mocks.isAuthorizedCron.mockReturnValue(true);
 
     mocks.getAdminDb.mockReturnValue({
       collection: (col: string) => ({
         where: () => ({
           get: async () => ({ docs: col === 'Companies' ? mockCompanies : mockUsers }),
-          limit: () => ({ get: async () => ({ docs: mockUsers }) }),
+          limit: (num?: number) => ({
+            get: async () => ({ docs: typeof num === 'number' ? mockUsers.slice(0, num) : mockUsers }),
+          }),
         }),
       }),
       recursiveDelete: vi.fn().mockImplementation(async (subRef: any) => {
@@ -149,5 +156,29 @@ describe('GET /api/cron/company-purge', () => {
     const res = await GET(new Request('http://localhost/api/cron/company-purge'));
     expect(res.status).toBe(500);
     expect(setCalls.filter((c) => c.path === 'Companies/COMP_ERR')).toHaveLength(0);
+  });
+
+  it('8. listCollections 가 throw → 응답은 오류지만 회사 문서 set 호출 0회', async () => {
+    listCollectionsThrow = true;
+    mockCompanies = [createCompanyDoc('COMP_LIST_ERR', { status: 'DELETED', purge_after: new Date(Date.now() - 1000) }, ['SubCol'])];
+    const res = await GET(new Request('http://localhost/api/cron/company-purge'));
+    expect(res.status).toBe(500);
+    expect(setCalls.filter((c) => c.path === 'Companies/COMP_LIST_ERR')).toHaveLength(0);
+  });
+
+  it('9. 기한 전 사용자 50명 + 기한 지난 1명 → 기한 지난 1명이 처리됨', async () => {
+    const now = Date.now();
+    const unexpired = Array.from({ length: 50 }, (_, i) =>
+      createUserDoc(`u_recent_${i}`, {
+        status: 'WITHDRAWN', withdrawn_at: new Date(now - 10 * 86400000), uid: `u_recent_${i}`,
+      })
+    );
+    const expired = createUserDoc('u_exp', {
+      status: 'WITHDRAWN', withdrawn_at: new Date(now - 95 * 86400000), uid: 'u_exp',
+    });
+    mockUsers = [...unexpired, expired];
+    const res = await GET(new Request('http://localhost/api/cron/company-purge'));
+    expect((await res.json()).usersPurged).toBe(1);
+    expect(setCalls.find((c) => c.path === 'Users/u_exp')).toBeDefined();
   });
 });

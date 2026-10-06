@@ -70,8 +70,7 @@ export async function GET(request: Request | NextRequest) {
       const companyData = targetCompanyDoc.data() || {};
       const companyId = targetCompanyDoc.id;
 
-      const subcollections =
-        typeof companyRef.listCollections === 'function' ? await companyRef.listCollections() : [];
+      const subcollections = await companyRef.listCollections();
       const subNames = subcollections.map((c) => c.id);
       const toDeleteNames = subcollectionsToDelete(subNames);
 
@@ -109,8 +108,9 @@ export async function GET(request: Request | NextRequest) {
       }
     }
 
-    // 2. 탈퇴 사용자 파기: status == 'WITHDRAWN' 대상 중 90일 경과자 (최대 50명)
-    const usersSnap = await db.collection('Users').where('status', '==', 'WITHDRAWN').limit(50).get();
+    // 2. 탈퇴 사용자 파기: status == 'WITHDRAWN' 대상 중 90일 경과자 (최대 500명)
+    // ponytail: status + withdrawn_at 복합 인덱스 필요 방지를 위해 orderBy 대신 limit 500으로 올려 기한 미도래 사용자 뒤의 파기 대상이 누락되지 않도록 처리
+    const usersSnap = await db.collection('Users').where('status', '==', 'WITHDRAWN').limit(500).get();
 
     for (const userDoc of usersSnap.docs) {
       const uData = userDoc.data() || {};
