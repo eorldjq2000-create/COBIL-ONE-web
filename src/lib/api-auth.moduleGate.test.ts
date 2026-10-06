@@ -18,6 +18,7 @@ vi.mock('firebase-admin/auth', () => ({
 vi.mock('./verify-firebase-token', () => ({
   verifyFirebaseIdToken: mocks.verifyFirebaseIdToken,
 }));
+vi.mock('./mfaPiiGate', () => ({ piiMfaGate: vi.fn(async () => null) }));
 
 import { verifyUser } from './api-auth';
 

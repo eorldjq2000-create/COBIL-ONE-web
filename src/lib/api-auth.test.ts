@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('./firebase-admin', () => ({ getAdminDb: mocks.getAdminDb, adminApp: mocks.adminApp }));
 vi.mock('firebase-admin/auth', () => ({ getAuth: vi.fn(() => ({ verifySessionCookie: mocks.verifySessionCookie })) }));
 vi.mock('./verify-firebase-token', () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
+vi.mock('./mfaPiiGate', () => ({ piiMfaGate: vi.fn(async () => null) }));
 
 import { verifyUser, verifyIdentity } from './api-auth';
 

@@ -69,6 +69,10 @@ export async function apiFetch(
         if (auth.currentUser.emailVerified === true) {
           return apiFetch(url, options, true, freshToken);
         }
+      } else if (data?.error === 'MFA_ENROLL_REQUIRED') {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('cobil:mfa-enroll-required'));
+        }
       }
     } catch {
       // ignore json parse error or token reload error

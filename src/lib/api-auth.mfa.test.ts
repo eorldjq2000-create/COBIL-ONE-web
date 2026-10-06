@@ -13,6 +13,7 @@ vi.mock('firebase-admin/auth', () => ({
   getAuth: vi.fn(() => ({ verifySessionCookie: mocks.verifySessionCookie })),
 }));
 vi.mock('./verify-firebase-token', () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
+vi.mock('./mfaPiiGate', () => ({ piiMfaGate: vi.fn(async () => null) }));
 
 import { verifyUser, verifyIdentity, verifyTokenWithMfa } from './api-auth';
 import { apiFetch, _resetMfaRedirectingForTest } from './apiClient';

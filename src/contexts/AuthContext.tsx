@@ -5,7 +5,8 @@ import { User, signOut } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import MfaSetupModal from "@/components/settings/MfaSetupModal";
-import { isMfaMandatory } from "@/lib/mfaPolicy";
+import { isMfaMandatory, isMfaMandatoryForPii } from "@/lib/mfaPolicy";
+import { hasPermission } from "@/utils/permissions/clientPermissions";
 import { AppUser, RankType, RankWeight, UserPermissions } from "./auth/types";
 import { useAuthState } from "./auth/useAuthState";
 import { useRouteProtection } from "./auth/useRouteProtection";
@@ -45,6 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [currentViewBranchId, setCurrentViewBranchId] = useState<string | null>(null);
   const [isMaintenance, setIsMaintenance] = useState(false);
   const [maintenanceMsg, setMaintenanceMsg] = useState('');
+  const [forcedEnroll, setForcedEnroll] = useState(false);
   const pathname = usePathname();
 
   useRouteProtection(currentUser, appUser, loading);
@@ -62,6 +64,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.warn("점검 모드 실시간 감지 오류:", error);
     });
     return () => unsubscribeMaintenance();
+  }, []);
+
+  useEffect(() => {
+    const handler = () => setForcedEnroll(true);
+    window.addEventListener('cobil:mfa-enroll-required', handler);
+    return () => window.removeEventListener('cobil:mfa-enroll-required', handler);
   }, []);
 
   useEffect(() => {
@@ -129,9 +137,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setCurrentViewBranchId
   }), [currentUser, appUser, loading, currentViewBranchId]);
 
-  const isMandatoryMfaRequired = currentUser && appUser && isMfaMandatory(appUser);
+  const isMandatoryMfaRequired = currentUser && appUser && (isMfaMandatory(appUser) || isMfaMandatoryForPii((k) => hasPermission(appUser, k)));
   const isMfaEnrolled = appUser?.mfa_enabled === true;
-  const needsMandatoryMfaModal = isMandatoryMfaRequired && !isMfaEnrolled && !isPublicPage(pathname);
+  const needsMandatoryMfaModal = (isMandatoryMfaRequired || forcedEnroll) && !isMfaEnrolled && !isPublicPage(pathname);
 
   return (
     <AuthContext.Provider value={memoizedValue}>

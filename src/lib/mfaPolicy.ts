@@ -87,3 +87,18 @@ export function accessGate(
   }
   return null;
 }
+
+// 개인정보(직원·급여·평가·재무·설정·사번) 열람·처리 권한 — 고시 제6조제2항 대상. 사장님 2026-10-06 카드 1 A.
+export const MFA_PII_PERMISSION_KEYS = [
+  'canViewHR',
+  'canViewAllPayroll',
+  'canViewEvaluations',
+  'canViewFinance',
+  'canManageSettings',
+  'canManageEmployeeId',
+] as const;
+export type MfaPiiPermissionKey = typeof MFA_PII_PERMISSION_KEYS[number];
+export function isMfaMandatoryForPii(has: (key: MfaPiiPermissionKey) => boolean): boolean {
+  return MFA_PII_PERMISSION_KEYS.some((k) => has(k));
+}
+

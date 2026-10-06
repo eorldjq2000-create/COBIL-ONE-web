@@ -4,6 +4,7 @@ import { adminApp, getAdminDb } from './firebase-admin';
 import { verifyFirebaseIdToken } from './verify-firebase-token';
 import { evaluateAccess, AuthGateOptions } from './authGate';
 import { accessGate } from './mfaPolicy';
+import { piiMfaGate } from './mfaPiiGate';
 import { checkApiModuleAccess } from '@/lib/billing/userModuleGate';
 
 export { type AuthGateOptions } from './authGate';
@@ -149,6 +150,7 @@ export async function verifyTokenWithMfa(
 
     const gate = accessGate(decoded, userData, pathname);
     if (gate) return { error: gate.error, status: gate.status };
+    const pii = await piiMfaGate(uid, userData, pathname, getAdminDb()); if (pii) return { error: pii.error, status: pii.status };
 
     return { uid, decoded, userData, status: 200 };
   } catch (error: unknown) {
