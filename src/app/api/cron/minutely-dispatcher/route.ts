@@ -6,6 +6,7 @@ import { toKstDateString } from '@/lib/kst';
 import { GET as sweepOcrJobs } from '../sweep-ocr-jobs/route';
 import { GET as tokenLots } from '../token-lots/route';
 import { GET as outboxRelay } from '../outbox-relay/route';
+import { GET as companyPurge } from '../company-purge/route';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -26,6 +27,14 @@ async function dispatchCron(request: Request) {
     // 2. 오프라인 큐 트랜잭션 릴레이 (Phase 8)
     const outboxRes = await outboxRelay(request as any);
     results.outboxRelay = outboxRes.status;
+
+    // 3. 탈퇴 90일 파기 (PURGE90)
+    try {
+      const purgeRes = await companyPurge(request as any);
+      results.companyPurge = purgeRes.status;
+    } catch (err) {
+      console.warn('[minutely-dispatcher] Failed to run companyPurge:', err);
+    }
 
     // 3. 토큰 만료/알림/발행잔액 (KST 09:00 이후 + 오늘 미실행 시 호출)
     const kstDate = new Date(Date.now() + 9 * 60 * 60 * 1000);

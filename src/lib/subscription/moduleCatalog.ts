@@ -33,7 +33,7 @@ export const MODULE_CATALOG: readonly CatalogModule[] = [
     price: 20000,
     priceKey: 'priceScm',
     discountKey: 'discountScm',
-    sellable: false,
+    sellable: true,
   },
   {
     id: 'production',
@@ -99,7 +99,7 @@ export const MODULE_CATALOG: readonly CatalogModule[] = [
     price: 25000,
     priceKey: 'priceQms',
     discountKey: 'discountQms',
-    sellable: false,
+    sellable: true,
   },
 ] as const;
 

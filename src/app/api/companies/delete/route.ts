@@ -1,6 +1,7 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { purgeAfterFrom } from '@/lib/retention/purgePolicy';
 import { verifyUser } from '@/lib/api-auth';
 
 export async function POST(req: NextRequest) {
@@ -24,10 +25,10 @@ export async function POST(req: NextRequest) {
 
     const db = getAdminDb();
     const now = new Date();
-    const purgeAfter = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const purgeAfter = purgeAfterFrom(now);
 
     // 1. 회사 문서를 DELETED 및 purge_after로 표시
-    // 영구 삭제는 purge_after 이후 예약 작업이 한다(아직 없음).
+    // cron/company-purge 가 파기(유예 90일)
     await db.collection('Companies').doc(company_code).update({
       status: 'DELETED',
       deleted_at: now,
