@@ -72,6 +72,21 @@ export async function resolvePendingPayment(
     return { earlyResponse: { message: `Already recorded ${pendingData.status}`, status: 200 } };
   }
 
+  if (pendingData.status === 'FAILED' && paymentData?.status === 'PAID') {
+    await pendingRef.update({
+      status: 'PAID_AFTER_FAILED_REFUND_REQUIRED',
+      error: 'PAID_AFTER_FAILED',
+      portone_status: 'PAID',
+      updated_at: new Date(),
+    });
+    return {
+      earlyResponse: {
+        message: 'Payment arrived as PAID after being marked FAILED. Recorded PAID_AFTER_FAILED_REFUND_REQUIRED.',
+        status: 200,
+      },
+    };
+  }
+
   if (!pendingData.expires_at) {
     if (paymentData?.status === 'PAID') {
       await pendingRef.update({

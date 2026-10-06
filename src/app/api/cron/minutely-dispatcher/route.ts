@@ -8,6 +8,7 @@ import { GET as tokenLots } from '../token-lots/route';
 import { GET as outboxRelay } from '../outbox-relay/route';
 import { GET as companyPurge } from '../company-purge/route';
 import { GET as accessLogSeal } from '../access-log-seal/route';
+import { billingDaily } from '@/services/billing/billingDaily';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -74,6 +75,34 @@ async function dispatchCron(request: Request) {
       if (shouldRun) {
         const tokenLotsRes = await tokenLots(request);
         results.tokenLots = tokenLotsRes.status;
+      }
+    }
+
+    // 4. 자동결제 갱신 일일 크론 (C5: KST 09:00 이후 + 오늘 미실행 시 호출)
+    if (kstHour >= 9) {
+      const todayKst = toKstDateString(new Date());
+      let shouldRunBilling = false;
+      const db = getAdminDb();
+      try {
+        const billingSnap = await db.collection('AdminMetrics').doc('billing_daily').get();
+        if (billingSnap.data()?.run_date !== todayKst) {
+          shouldRunBilling = true;
+        }
+      } catch (err) {
+        console.warn('[minutely-dispatcher] Failed to read billing_daily run_date:', err);
+      }
+      if (shouldRunBilling) {
+        try {
+          const billingRes = await billingDaily(db);
+          results.billingDaily = billingRes.success ? 200 : 500;
+          await db.collection('AdminMetrics').doc('billing_daily').set({
+            run_date: todayKst,
+            updated_at: new Date(),
+          }, { merge: true });
+        } catch (err) {
+          console.warn('[minutely-dispatcher] Failed to run billingDaily:', err);
+          results.billingDaily = 500;
+        }
       }
     }
 

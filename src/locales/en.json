@@ -6844,5 +6844,13 @@
   "자동결제가 정상적으로 재개되었습니다.": "Auto-pay has been successfully resumed.",
   "자동결제 재개를 위한 약관 동의가 필요합니다.": "Consent to terms is required to resume auto-pay.",
   "활성 상태의 구독이 아닙니다.": "The subscription is not in an active state.",
-  "자동결제 재개 중 오류가 발생했습니다.": "An error occurred while resuming auto-pay."
+  "자동결제 재개 중 오류가 발생했습니다.": "An error occurred while resuming auto-pay.",
+  "정기구독 요금 변경 안내": "Notice of Subscription Price Change",
+  "{날짜} 정기결제부터 월 구독료가 {이전금액}에서 {변경금액}으로 변경될 예정입니다.": "Starting from the {날짜} billing date, the monthly subscription fee will change from {이전금액} to {변경금액}.",
+  "인상 동의": "Agree to Price Increase",
+  "거절 (자동결제 해지)": "Decline (Cancel Auto-Pay)",
+  "구독료 인상을 거절하시면 정기결제가 해지되며 만료일까지 이용 후 자동 종료됩니다. 거절하시겠습니까?": "If you decline the price increase, auto-pay will be cancelled and access will end on the expiration date. Do you want to decline?",
+  "구독료 인상에 동의하셨습니다. 변경된 금액은 다음 결제일부터 적용됩니다.": "You agreed to the price increase. The updated price will apply from the next billing date.",
+  "인상 거절로 인해 자동결제가 해지되었습니다.": "Auto-pay has been cancelled due to declining the price increase."
 }
+

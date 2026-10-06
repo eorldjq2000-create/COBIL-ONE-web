@@ -1,13 +1,12 @@
 import React from 'react'
 import { CreditCard } from 'lucide-react'
-import { db } from "@/lib/firebase"
-import { doc } from "firebase/firestore"
 import { toast } from "sonner"
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
 import { formatKstDate } from "@/lib/kst";
 import { isBillingOwner } from '@/lib/billing/billingOwner';
 import { AutoPayStatus } from '@/components/billing/AutoPayStatus';
+import { PriceChangeBanner } from '@/components/billing/PriceChangeBanner';
 
 interface SubscriptionSectionProps {
   appUser: any
@@ -131,6 +130,7 @@ export default function SubscriptionSection({
       <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
         <CreditCard className="w-5 h-5 text-blue-500" />
         {t('결제 및 구독 관리')}</h2>
+      <PriceChangeBanner appUser={appUser} />
       <div className="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 flex flex-col md:flex-row gap-6 items-center justify-between">
         <div>
           <h3 className="font-bold text-neutral-900 dark:text-white mb-1">
