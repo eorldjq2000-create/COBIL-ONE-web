@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
-import { processConfirmShipment } from "@/lib/db/processConfirmShipment";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 import { preparePurchaseJournal, recordPurchaseJournal } from "./purchaseJournal";
 import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
@@ -165,31 +164,23 @@ export async function handleInboundCheck(context: ScmActionContext) {
     return NextResponse.json({ error: "서버 내부 오류가 발생했습니다." }, { status: 500 });
   }
 }
-export async function handleCreateShipment(context: ScmActionContext) {
-  const { payload, companyRef, adminDb, uid, company_code } = context;
-  const { shipmentData, items } = payload, shipmentRef = companyRef.collection("Shipments").doc();
-  await adminDb.runTransaction(async (transaction: any) => {
-    transaction.set(shipmentRef, { ...shipmentData, company_code, created_by: uid, created_at: new Date().toISOString(), status_history: [{ status: "READY", updated_at: new Date().toISOString(), processor_id: uid }] });
-    if (Array.isArray(items)) items.forEach((item) => transaction.set(companyRef.collection("InventoryReservations").doc(), { shipment_id: shipmentRef.id, item_id: item.item_id, qty: item.qty, status: "RESERVED", created_at: new Date().toISOString() }));
-  });
-  return NextResponse.json({ success: true, shipmentId: shipmentRef.id });
+export async function handleCreateShipment(_context?: ScmActionContext) {
+  return NextResponse.json(
+    {
+      error: '옛 출하 경로는 종료되었습니다. 출하 지시는 "신규 출하 지시" 화면, 출하 확정·배송 완료는 출하 대장 버튼을 사용하세요.',
+      code: 'USE_CANONICAL_FLOW',
+    },
+    { status: 409 }
+  );
 }
-export async function handleConfirmShipment(context: ScmActionContext) {
-  const { payload, companyRef, adminDb, uid, company_code } = context;
-  const { shipmentId, lcNumber } = payload, whId = payload.warehouseId || payload.warehouse_id;
-  if (!whId) return NextResponse.json({ error: "출하 창고 ID(warehouseId)가 필요합니다." }, { status: 400 });
-  const lcRef = companyRef.collection("LetterOfCredits").doc(lcNumber || "default_lc"), lcSnap = await lcRef.get();
-  const lcStatus = lcSnap.exists ? lcSnap.data()! : { is_expired: false, insurance_coverage_percent: 110 };
-  if (lcStatus.is_expired || Number(lcStatus.insurance_coverage_percent || 0) < 110) {
-    return NextResponse.json({ error: "수출 대금 거절 리스크 감지로 인해 출하가 잠금되었습니다.", details: "UCP 600 D-Day 기한 초과 또는 적하보험 가입액 110% 미달 하자 감지." }, { status: 403 });
-  }
-  const reserveSnap = await companyRef.collection("InventoryReservations").where("shipment_id", "==", shipmentId).get();
-  for (const doc of reserveSnap.docs) await processConfirmShipment({ shipmentId, productId: doc.data().item_id, quantity: Number(doc.data().qty), warehouseId: whId, company_code });
-  await adminDb.runTransaction(async (transaction: any) => {
-    for (const doc of reserveSnap.docs) {
-      transaction.set(companyRef.collection("InboundTransactions").doc(), { item_id: doc.data().item_id, qty: -Number(doc.data().qty), type: "OUTBOUND", created_at: new Date().toISOString() });
-      transaction.delete(doc.ref);
-    }
-  });
-  return NextResponse.json({ success: true });
+
+export async function handleConfirmShipment(_context?: ScmActionContext) {
+  return NextResponse.json(
+    {
+      error: '옛 출하 경로는 종료되었습니다. 출하 지시는 "신규 출하 지시" 화면, 출하 확정·배송 완료는 출하 대장 버튼을 사용하세요.',
+      code: 'USE_CANONICAL_FLOW',
+    },
+    { status: 409 }
+  );
 }
+
