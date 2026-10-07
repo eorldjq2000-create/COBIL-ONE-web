@@ -7,6 +7,8 @@ import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/month
 import { toKstDateString } from "@/lib/kst";
 import { buildPaymentPayable, buildPaymentReversalPayable } from "@/lib/finance/supplierLedger";
 import { buildReversalEntry } from "@/lib/finance/reversal";
+import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
+import { findCancelablePayment } from "./purchasePayment.parts";
 import type { PurchaseOrder } from "@/hooks/purchaseOrders/types";
 import type { ScmActionContext } from "./types";
 
@@ -18,8 +20,11 @@ export async function handlePurchasePayment(context: ScmActionContext) {
       return NextResponse.json({ error: "발주서 ID(order_id)는 필수입니다." }, { status: 400 });
     }
     const paid = Boolean(payload?.paid);
-    const isFinanceSubscribed = (await checkModuleEntitlement(company_code, "finance", role)).allowed;
-    const postingMode = isFinanceSubscribed ? await getPostingMode(adminDb, company_code) : null;
+    const [isFinanceSubscribed, postingMode, actorBranch] = await Promise.all([
+      checkModuleEntitlement(company_code, "finance", role).then(res => res.allowed),
+      getPostingMode(adminDb, company_code),
+      (context as any).userData ? Promise.resolve(actorBranchUid((context as any).userData)) : resolveActorBranchUid(adminDb, company_code, uid),
+    ]);
     const poRef = companyRef.collection("PurchaseOrders").doc(orderId);
     let alreadyPaid = false, resultStatus: "PAID" | "UNPAID" | "PARTIALLY_PAID" = "PAID";
 
@@ -27,6 +32,7 @@ export async function handlePurchasePayment(context: ScmActionContext) {
       const poSnap = await transaction.get(poRef);
       if (!poSnap.exists) throw Object.assign(new Error("발주서를 찾을 수 없습니다."), { status: 404 });
       const poData = poSnap.data() as PurchaseOrder;
+      const branchUid = docBranchUid({ actor: actorBranch, source: poData as any });
 
       const payColl = companyRef.collection("supplierPayables");
       const pSnap = await transaction.get(payColl.where("po_id", "==", orderId));
@@ -75,7 +81,7 @@ export async function handlePurchasePayment(context: ScmActionContext) {
           const journalRef = companyRef.collection("JournalEntries").doc();
           const jData = buildPurchasePaymentJournal({
             uid, poId: orderId, total: paymentAmount, status: resolveEntryStatus(postingMode, "AUTO"),
-            supplierId: poData.supplier_id || poData.vendor_id || undefined,
+            supplierId: poData.supplier_id || poData.vendor_id || undefined, branchUid,
           });
           transaction.set(journalRef, jData);
           journalId = journalRef.id;
@@ -104,29 +110,7 @@ export async function handlePurchasePayment(context: ScmActionContext) {
         };
         transaction.update(poRef, poUpdates);
       } else {
-        const payDocs = payableDocs.filter((d: any) => d.type === "PAYMENT" && (d.ref_type === "PO_PAYMENT" || d.id.startsWith("PAY_")));
-        const payRevDocs = payableDocs.filter((d: any) => d.type === "PAYMENT" && (d.ref_type === "PO_PAYMENT_REVERSAL" || d.id.startsWith("PAYREV_")));
-        const revSeqs = new Set(payRevDocs.map((d: any) => d.payment_seq ?? (d.ref_id ? Number(d.ref_id.split("_").pop()) : null)).filter(Boolean));
-        const revPayIds = new Set(payRevDocs.map((d: any) => d.ref_id || `PAY_${orderId}_${d.payment_seq}`).filter(Boolean));
-        const unrevPayDocs = payDocs.filter((d: any) => {
-          const seq = d.payment_seq ?? Number(d.id.split("_").pop());
-          return !revSeqs.has(seq) && !revPayIds.has(d.id);
-        });
-
-        if (unrevPayDocs.length === 0) {
-          throw Object.assign(new Error("원장 이전 지급은 전표 역분개로 처리"), { status: 409, code: "NO_CANCELABLE_PAYMENT" });
-        }
-
-        unrevPayDocs.sort((a: any, b: any) => {
-          const sA = a.payment_seq ?? Number(a.id.split("_").pop()) ?? 0;
-          const sB = b.payment_seq ?? Number(b.id.split("_").pop()) ?? 0;
-          return sB - sA;
-        });
-        const targetPay = unrevPayDocs[0], targetSeq = targetPay.payment_seq ?? Number(targetPay.id.split("_").pop()) ?? 1;
-
-        if (Number(targetPay.allocated_amount || 0) > 0) {
-          throw Object.assign(new Error("이미 반제된 지급 건은 취소할 수 없습니다. 먼저 반제를 해제하세요."), { status: 409, code: "PAYMENT_ALLOCATED" });
-        }
+        const { targetPay, targetSeq, unrevPayDocs } = findCancelablePayment(payableDocs, orderId);
 
         const cancelledAmount = Math.abs(Number(targetPay.amount || 0)), origJId = targetPay.journal_id;
         let revJId: string | undefined;
@@ -142,7 +126,7 @@ export async function handlePurchasePayment(context: ScmActionContext) {
               await assertMonthOpen(lockDb, company_code, toKstDateString(), transaction);
               const revEntry = {
                 ...buildReversalEntry({ ...origJData, id: origJRef.id }, { uid, date: toKstDateString(), reason: `발주 ${orderId} 지급 취소 역분개` }),
-                company_code, created_at: new Date().toISOString(),
+                company_code, created_at: new Date().toISOString(), branch_uid: branchUid,
               };
               const revJRef = companyRef.collection("JournalEntries").doc();
               transaction.set(revJRef, revEntry);

@@ -8,6 +8,7 @@ import { planQmsInbound, verifyQmsInboundInTx, writeQmsInboundInTx } from "@/lib
 import { validateIdempotencyKey, hashRequestBody } from "@/lib/qms/inspectionService";
 import { buildInboundPayable } from "@/lib/finance/supplierLedger";
 import { applyInboundStockInTx } from "./shipmentsInboundStock";
+import { docBranchUid, actorBranchUid, resolveActorBranchUid } from "@/lib/branch/docBranch";
 import type { ScmActionContext } from "./types";
 export async function handleInboundCheck(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
@@ -39,7 +40,11 @@ export async function handleInboundCheck(context: ScmActionContext) {
         return NextResponse.json({ success: true, inboundId: existSnap.id || inboundRef.id, idempotent: true });
       }
     }
-    const [qmsPlan, postingMode] = await Promise.all([planQmsInbound(adminDb, company_code, rawItems), getPostingMode(adminDb, company_code)]);
+    const [qmsPlan, postingMode, actorBranch] = await Promise.all([
+      planQmsInbound(adminDb, company_code, rawItems),
+      getPostingMode(adminDb, company_code),
+      (context as any).userData ? Promise.resolve(actorBranchUid((context as any).userData)) : resolveActorBranchUid(adminDb, company_code, uid),
+    ]);
     let qmsResult = { qms_pending: 0 }, isIdempotentTx = false;
     await adminDb.runTransaction(async (transaction: any) => {
       // 1. READ PHASE (ALL transaction.get calls)
@@ -59,6 +64,7 @@ export async function handleInboundCheck(context: ScmActionContext) {
       const poData = poSnap.data()!;
       if (poData.status === "RECEIVED" || poData.status === "COMPLETED") throw Object.assign(new Error("이미 전량 입고 완료된 발주 건입니다."), { status: 409 });
       if (poData.status !== "APPROVED" && poData.status !== "PENDING_INBOUND") throw Object.assign(new Error(`입고 가능한 발주 상태가 아닙니다. (현재 상태: ${poData.status})`), { status: 409 });
+      const branchUid = docBranchUid({ actor: actorBranch, source: poData });
       const poItemsSubSnap = await transaction.get(poRef.collection("Items"));
       const poItemsMap = new Map<string, { ref?: any; item_id: string; item_name?: string; quantity: number; received_qty: number; unit_price: number | null }>();
       if (!poItemsSubSnap.empty) {
@@ -100,10 +106,10 @@ export async function handleInboundCheck(context: ScmActionContext) {
         await assertMonthOpen(lockDb, company_code, toKstDateString(), transaction);
       }
       // 2. WRITE PHASE (ALL writes: set, update, delete)
-      const inboundPayload: Record<string, any> = { order_id: poId, warehouse_id: whId, company_code, inspected_by: uid, status: "COMPLETED", request_hash: reqHash, inbound_key: inKey || null, created_at: new Date().toISOString() };
+      const inboundPayload: Record<string, any> = { order_id: poId, warehouse_id: whId, company_code, inspected_by: uid, status: "COMPLETED", request_hash: reqHash, inbound_key: inKey || null, created_at: new Date().toISOString(), branch_uid: branchUid };
       if ('lines' in pjPrep && pjPrep.total > 0) {
         const jRef = companyRef.collection("JournalEntries").doc(), supId = poData.supplier_id || poData.vendor_id;
-        recordPurchaseJournal(jRef, transaction, { uid, poId, inboundId: inboundRef.id, total: pjPrep.total, status: resolveEntryStatus(postingMode, 'AUTO'), supplierId: supId || undefined });
+        recordPurchaseJournal(jRef, transaction, { uid, poId, inboundId: inboundRef.id, total: pjPrep.total, status: resolveEntryStatus(postingMode, 'AUTO'), supplierId: supId || undefined, branchUid });
         inboundPayload.journal_id = jRef.id;
         const pRes = buildInboundPayable({ inboundId: inboundRef.id, poId, total: pjPrep.total, supplierId: supId, supplierName: poData.supplier_name, branchId: poData.branch_id, journalId: jRef.id, uid });
         if ('data' in pRes) transaction.set(companyRef.collection("supplierPayables").doc(pRes.id), pRes.data);
@@ -119,10 +125,10 @@ export async function handleInboundCheck(context: ScmActionContext) {
         if (goodQty > 0) {
           const whStock = whItemReadResults.get(item.item_id)!, poItem = poItemsMap.get(item.item_id);
           applyInboundStockInTx({ transaction, companyRef, whStock, itemId: item.item_id, itemName,
-            goodQty, poUnitPrice: poItem?.unit_price ?? null, whId, company_code, uid, poId });
+            goodQty, poUnitPrice: poItem?.unit_price ?? null, whId, company_code, uid, poId, branchUid });
         }
         if (defectQty > 0) {
-          transaction.set(companyRef.collection("Returns").doc(), { source_inbound: inboundRef.id, item_id: item.item_id, qty: defectQty, reason: "검수 불량 검출", status: "PENDING_CONFIRM", created_at: new Date().toISOString() });
+          transaction.set(companyRef.collection("Returns").doc(), { source_inbound: inboundRef.id, item_id: item.item_id, qty: defectQty, reason: "검수 불량 검출", status: "PENDING_CONFIRM", created_at: new Date().toISOString(), branch_uid: branchUid });
           const supplierId = poData.supplier_id || poData.vendor_id;
           if (supplierId) {
             transaction.set(companyRef.collection("SupplierQualityStats").doc(supplierId), { total_claims: FieldValue.increment(1), total_checked_units: FieldValue.increment(goodQty + defectQty), defective_units: FieldValue.increment(defectQty), updated_at: new Date().toISOString() }, { merge: true });

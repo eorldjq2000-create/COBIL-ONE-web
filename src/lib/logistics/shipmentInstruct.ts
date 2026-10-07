@@ -9,6 +9,7 @@ import {
 } from './executeShipment.parts';
 import { checkShipmentIdempotency } from './shipmentIdempotency';
 import { NormalizedShipmentLine } from './shipmentLines';
+import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export interface ExecuteShipmentInstructParams {
   company_code: string;
@@ -24,6 +25,7 @@ export interface ExecuteShipmentInstructParams {
   carrierName?: string;
   trackingNumber?: string;
   memo?: string;
+  userData?: any;
 }
 
 export interface ShipmentInstructResult {
@@ -51,7 +53,12 @@ export async function executeShipmentInstruct(
     carrierName,
     trackingNumber,
     memo,
+    userData,
   } = params;
+
+  const actorBranch = userData
+    ? actorBranchUid(userData)
+    : (userBranch ? actorBranchUid(userBranch) : await resolveActorBranchUid(db, company_code, uid));
 
   const shipmentRef = db.collection('Companies').doc(company_code).collection('Shipments').doc(`INS_${key}`);
   const salesOrderRef = db.collection('Companies').doc(company_code).collection('SalesOrders').doc(salesOrderId);
@@ -138,6 +145,7 @@ export async function executeShipmentInstruct(
 
     // 4. 쓰기는 Shipments 1건만 수행
     const now = new Date();
+    const branchUid = docBranchUid({ actor: actorBranch, source: soData });
     const shipmentData = {
       status: 'READY',
       status_history: [{ status: 'READY', at: now, by: uid }],
@@ -153,6 +161,7 @@ export async function executeShipmentInstruct(
       company_code,
       request_hash: requestHash,
       branch_id: soData.branch_id ?? '',
+      branch_uid: branchUid,
     };
 
     tx.set(shipmentRef, shipmentData);

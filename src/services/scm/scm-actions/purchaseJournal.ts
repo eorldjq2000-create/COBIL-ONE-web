@@ -78,6 +78,7 @@ export function recordPurchaseJournal(
     total: number;
     status: 'DRAFT' | 'POSTED';
     supplierId?: string;
+    branchUid?: string;
   }
 ) {
   const data = {
@@ -99,7 +100,11 @@ export function recordPurchaseJournal(
   };
   JournalEntrySchema.parse(data);
   assertBalanced(data);
-  tx.set(ref, data);
+  const finalData = {
+    ...data,
+    ...(params.branchUid ? { branch_uid: params.branchUid } : {}),
+  };
+  tx.set(ref, finalData);
 }
 
 export function buildPurchasePaymentJournal(params: {
@@ -108,6 +113,7 @@ export function buildPurchasePaymentJournal(params: {
   total: number;
   status: 'DRAFT' | 'POSTED';
   supplierId?: string;
+  branchUid?: string;
 }) {
   const roundedTotal = Math.round(params.total);
   const data = {
@@ -140,6 +146,9 @@ export function buildPurchasePaymentJournal(params: {
   };
   JournalEntrySchema.parse(data);
   assertBalanced(data);
-  return data;
+  return {
+    ...data,
+    ...(params.branchUid ? { branch_uid: params.branchUid } : {}),
+  };
 }
 

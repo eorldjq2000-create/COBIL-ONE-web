@@ -1,5 +1,9 @@
+import { FieldValue } from 'firebase-admin/firestore';
+import { NextResponse } from 'next/server';
 import { toKstDateString } from "@/lib/kst";
 import { JournalEntrySchema, assertBalanced } from "@/validators/journalEntry.schema";
+import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
+import type { ScmActionContext } from './types';
 
 export function getPoPrice(poItemsSnap: any, poData: any, itemId: string, fallback?: any) {
   let found: any = null;
@@ -22,7 +26,8 @@ export function recordReturnJournal(
   amount: number,
   status: 'DRAFT' | 'POSTED' = 'DRAFT',
   inboundId?: string | null,
-  orderId?: string | null
+  orderId?: string | null,
+  branchUid?: string
 ) {
   const data: Record<string, any> = {
     type: "MANUAL" as const,
@@ -43,7 +48,36 @@ export function recordReturnJournal(
   };
   JournalEntrySchema.parse(data);
   assertBalanced(data as any);
-  tx.set(ref, data);
+  const finalData = {
+    ...data,
+    ...(branchUid ? { branch_uid: branchUid } : {}),
+  };
+  tx.set(ref, finalData);
+}
+
+export async function handleClaimQuality(context: ScmActionContext) {
+  const { payload, companyRef, adminDb, uid, company_code } = context;
+  const claimData = payload.claimData || payload, claimRef = companyRef.collection("QualityClaims").doc();
+  const supplierId = claimData.supplier_id || claimData.supplierId || claimData.order_number || "default_supplier";
+  const actorBranch = (context as any).userData
+    ? actorBranchUid((context as any).userData)
+    : await resolveActorBranchUid(adminDb, company_code, uid);
+  const branchUid = docBranchUid({ actor: actorBranch, source: null });
+  await adminDb.runTransaction(async (tx: any) => {
+    tx.set(claimRef, { ...claimData, company_code, created_by: uid, created_at: new Date().toISOString(), status: "PENDING", branch_uid: branchUid });
+    const defectQty = Number(claimData.defect_qty || claimData.quantity || 0);
+    tx.set(companyRef.collection("SupplierQualityStats").doc(supplierId), {
+      total_claims: FieldValue.increment(1), defective_units: FieldValue.increment(defectQty),
+      last_claim_date: new Date().toISOString(), updated_at: new Date().toISOString()
+    }, { merge: true });
+  });
+  return NextResponse.json({ success: true, claimId: claimRef.id });
+}
+
+export async function handleResolveQualityClaim(context: ScmActionContext) {
+  const { payload, companyRef, uid } = context;
+  await companyRef.collection("QualityClaims").doc(payload.claimId).update({ status: "RESOLVED", resolved_by: uid, resolved_at: new Date().toISOString() });
+  return NextResponse.json({ success: true });
 }
 
 export async function checkReturnJournalCap(

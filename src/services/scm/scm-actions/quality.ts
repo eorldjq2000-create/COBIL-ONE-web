@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
-import { getPoPrice, recordReturnJournal, stripUndefined, checkReturnJournalCap } from "./qualityHelpers";
+import { getPoPrice, recordReturnJournal, stripUndefined, checkReturnJournalCap, handleClaimQuality, handleResolveQualityClaim } from "./qualityHelpers";
 import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
 import { toKstDateString } from "@/lib/kst";
 import { buildReturnPayable } from "@/lib/finance/supplierLedger";
 import type { ScmActionContext } from "./types";
 import { assertAvailable } from "@/lib/inventory/availableQty";
 import { stockChangeFor } from "@/lib/inventory/stockChangeFor";
+import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
+
+export { handleClaimQuality, handleResolveQualityClaim };
 
 export async function handleVisionFeedback(context: ScmActionContext) {
   const { payload, companyRef, uid, company_code } = context;
@@ -79,7 +82,10 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
     if (typeof qty !== "number" || !Number.isInteger(qty) || qty <= 0) return NextResponse.json({ error: "반품 수량은 1 이상의 정수여야 합니다." }, { status: 400 });
 
     const returnRef = companyRef.collection("Returns").doc();
-    const postingMode = await getPostingMode(adminDb, company_code);
+    const [postingMode, actorBranch] = await Promise.all([
+      getPostingMode(adminDb, company_code),
+      (context as any).userData ? Promise.resolve(actorBranchUid((context as any).userData)) : resolveActorBranchUid(adminDb, company_code, uid),
+    ]);
     const entryStatus = resolveEntryStatus(postingMode, "AUTO");
 
     await adminDb.runTransaction(async (tx: any) => {
@@ -116,6 +122,7 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
         if (pSnap.exists) poData = pSnap.data();
         poItemsSnap = await tx.get(pRef.collection("Items"));
       }
+      const branchUid = docBranchUid({ actor: actorBranch, source: poData });
 
       const supplierId = poData?.supplier_id || poData?.vendor_id || (void 0);
       const { unitPrice, itemName } = getPoPrice(poItemsSnap, poData, itId);
@@ -139,6 +146,7 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
         company_code, item_id: itId, item_name: stockItemName || itemName || "", list_id: whId, type: "OUT",
         quantity: qty, previous_quantity: whStockQty, new_quantity: whStockQty - qty, ...chg.txPatch,
         created_at: FieldValue.serverTimestamp(), created_by: uid, memo: "입고 후 반품",
+        branch_uid: branchUid,
       });
 
       let pRes: ReturnType<typeof buildReturnPayable> | null = null, jRef: any = null;
@@ -158,11 +166,12 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
         unit_price: unitPrice ?? null, amount,
         journal_skipped_reason: journalSkippedReason,
         ledger_skipped_reason: pRes && 'skipped' in pRes ? pRes.skipped : undefined,
+        branch_uid: branchUid,
       });
       tx.set(returnRef, retDoc);
 
       if (pRes && 'data' in pRes && jRef) {
-        recordReturnJournal(jRef, tx, uid, returnRef.id, `입고 후 반품 전표 (${returnRef.id})`, amount || 0, entryStatus, inbId, resolvedPoId);
+        recordReturnJournal(jRef, tx, uid, returnRef.id, `입고 후 반품 전표 (${returnRef.id})`, amount || 0, entryStatus, inbId, resolvedPoId, branchUid);
         tx.set(companyRef.collection("supplierPayables").doc(pRes.id), pRes.data);
       }
     });
@@ -175,25 +184,4 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
     if (typeof s === "number" && s >= 400 && s <= 599) return NextResponse.json({ error: error.message || "입고 후 반품 처리 실패" }, { status: s });
     return NextResponse.json({ error: "서버 내부 오류가 발생했습니다." }, { status: 500 });
   }
-}
-
-export async function handleClaimQuality(context: ScmActionContext) {
-  const { payload, companyRef, adminDb, uid, company_code } = context;
-  const claimData = payload.claimData || payload, claimRef = companyRef.collection("QualityClaims").doc();
-  const supplierId = claimData.supplier_id || claimData.supplierId || claimData.order_number || "default_supplier";
-  await adminDb.runTransaction(async (tx: any) => {
-    tx.set(claimRef, { ...claimData, company_code, created_by: uid, created_at: new Date().toISOString(), status: "PENDING" });
-    const defectQty = Number(claimData.defect_qty || claimData.quantity || 0);
-    tx.set(companyRef.collection("SupplierQualityStats").doc(supplierId), {
-      total_claims: FieldValue.increment(1), defective_units: FieldValue.increment(defectQty),
-      last_claim_date: new Date().toISOString(), updated_at: new Date().toISOString()
-    }, { merge: true });
-  });
-  return NextResponse.json({ success: true, claimId: claimRef.id });
-}
-
-export async function handleResolveQualityClaim(context: ScmActionContext) {
-  const { payload, companyRef, uid } = context;
-  await companyRef.collection("QualityClaims").doc(payload.claimId).update({ status: "RESOLVED", resolved_by: uid, resolved_at: new Date().toISOString() });
-  return NextResponse.json({ success: true });
 }

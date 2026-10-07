@@ -13,6 +13,7 @@ import {
   checkExistingShipment,
   recordShipmentAccounting,
 } from './executeShipment.parts';
+import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export interface ExecuteShipmentOptions {
   company_code: string;
@@ -37,6 +38,7 @@ export interface ExecuteShipmentOptions {
   financeOn?: boolean;
   postingMode?: any;
   existingShipmentRef?: any;
+  userData?: any;
 }
 
 export interface ExecuteShipmentResult {
@@ -53,8 +55,12 @@ export async function executeShipment(
     company_code, salesOrderId, warehouseId, lines, key = null, requestHash, shipmentRef,
     salesOrderRef, shipmentNo, uid, userRole = 'user', userBranch = '', callerRank = '사원',
     userName = '담당자', trackingNumber, carrierName, memo, clientName,
-    financeOn = false, postingMode = null, existingShipmentRef,
+    financeOn = false, postingMode = null, existingShipmentRef, userData,
   } = options;
+
+  const actorBranch = userData
+    ? actorBranchUid(userData)
+    : (userBranch ? actorBranchUid(userBranch) : await resolveActorBranchUid(db, company_code, uid));
 
   return await db.runTransaction(async (transaction: any) => {
     const targetShipmentRef = existingShipmentRef || shipmentRef;
@@ -81,6 +87,8 @@ export async function executeShipment(
 
     validateOrderBranchPermission(salesData, userBranch, userRole, callerRank);
 
+    const branchUid = docBranchUid({ actor: actorBranch, source: salesData });
+
     const itemsSubSnap = await transaction.get(salesOrderRef.collection('Items'));
     const { hasSubcollection, currentOrderItems } = parseAndValidateOrderItems(salesData, itemsSubSnap);
     const requestedItems = resolveRequestedItems(currentOrderItems, lines);
@@ -94,7 +102,7 @@ export async function executeShipment(
       await assertMonthOpen(db, company_code, toKstDateString(), transaction);
     }
 
-    applyWarehouseUpdates(transaction, db, company_code, warehouseId, whUpdates, uid, userName, salesData.order_number || salesOrderId);
+    applyWarehouseUpdates(transaction, db, company_code, warehouseId, whUpdates, uid, userName, salesData.order_number || salesOrderId, branchUid);
 
     const isFullyShipped = updatedOrderItems.every((it: any) => it.remaining_qty === 0);
     if (hasSubcollection) {
@@ -127,13 +135,14 @@ export async function executeShipment(
     } else {
       shipmentPayload.created_at = new Date();
       shipmentPayload.created_by = uid;
+      shipmentPayload.branch_uid = branchUid;
       transaction.set(targetShipmentRef, shipmentPayload);
     }
 
     recordShipmentAccounting(
       transaction, db, company_code, targetShipmentRef.id, salesOrderId,
       salesData, resolvedClientName, calculatedSupplyAmount, calculatedVatAmount,
-      finalBranchId, uid, financeOn, postingMode
+      finalBranchId, uid, financeOn, postingMode, branchUid
     );
 
     transaction.update(salesOrderRef, {

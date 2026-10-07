@@ -107,7 +107,11 @@ export async function processWarehouseItems(transaction: any, whItemsRef: any, w
   return whUpdates;
 }
 
-export function applyWarehouseUpdates(transaction: any, db: any, company_code: string, warehouseId: string, whUpdates: any[], uid: string, userName: string, orderNumberOrId: string) {
+export function applyWarehouseUpdates(
+  transaction: any, db: any, company_code: string, warehouseId: string,
+  whUpdates: any[], uid: string, userName: string, orderNumberOrId: string,
+  branchUid?: string
+) {
   for (const upd of whUpdates) {
     const newQty = upd.currentQty - upd.shipQty;
     // 출고라 평균 단가는 그대로, 재고 상태 정본 갱신 + 안전재고 아래로 내려가는 순간 알람
@@ -117,6 +121,7 @@ export function applyWarehouseUpdates(transaction: any, db: any, company_code: s
       company_code, item_id: upd.itemId, item_name: upd.itemName, list_id: warehouseId, type: 'OUT',
       quantity: upd.shipQty, previous_quantity: upd.currentQty, new_quantity: newQty, created_at: FieldValue.serverTimestamp(),
       created_by: uid, user_name: userName || '담당자', memo: `수주 출하 (${orderNumberOrId})`, ...change.txPatch,
+      ...(branchUid ? { branch_uid: branchUid } : {}),
     });
   }
 }
@@ -142,17 +147,28 @@ export async function checkExistingShipment(
 export function recordShipmentAccounting(
   transaction: any, db: any, company_code: string, shipmentId: string, salesOrderId: string,
   salesData: any, resolvedClientName: string, calculatedSupplyAmount: number, calculatedVatAmount: number,
-  finalBranchId: string, uid: string, financeOn: boolean, postingMode: any
+  finalBranchId: string, uid: string, financeOn: boolean, postingMode: any,
+  branchUid?: string
 ) {
   const sl = buildSaleLedger({
     shipmentId, salesOrderId, clientId: salesData.client_id ?? null, clientName: resolvedClientName,
     supply: calculatedSupplyAmount, vat: calculatedVatAmount, branchId: finalBranchId, uid, occurredAt: new Date().toISOString(),
   });
-  if (sl) transaction.set(db.collection('Companies').doc(company_code).collection('clientReceivables').doc(sl.id), sl.data);
+  if (sl) {
+    transaction.set(
+      db.collection('Companies').doc(company_code).collection('clientReceivables').doc(sl.id),
+      { ...sl.data, ...(branchUid ? { branch_uid: branchUid } : {}) }
+    );
+  }
   if (financeOn) {
     const sj = buildSalesJournal({
       shipmentId, supply: calculatedSupplyAmount, vat: calculatedVatAmount, status: resolveEntryStatus(postingMode, 'AUTO'), uid, clientId: salesData.client_id ?? null,
     });
-    if (sj) transaction.set(db.collection('Companies').doc(company_code).collection('JournalEntries').doc(), sj);
+    if (sj) {
+      transaction.set(
+        db.collection('Companies').doc(company_code).collection('JournalEntries').doc(),
+        { ...sj, ...(branchUid ? { branch_uid: branchUid } : {}) }
+      );
+    }
   }
 }

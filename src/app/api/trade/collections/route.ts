@@ -10,6 +10,7 @@ import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
 import { buildCollectionLedger, buildCollectionJournal } from '@/services/sales/clientLedger';
 import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 export async function POST(request: NextRequest) {
   try {
@@ -131,11 +132,15 @@ export async function POST(request: NextRequest) {
         recRef = companyRef.collection("clientReceivables").doc(payload.receivable_id);
         recSnap = await t.get(recRef);
       }
+      const sourceRec = recSnap?.exists ? recSnap.data() : null;
+      const branchUid = docBranchUid({ actor: userData, source: sourceRec });
+      collectionData.branch_uid = branchUid;
       if (journalData) {
+        journalData.branch_uid = branchUid;
         await assertMonthOpen(adminDb, company_code, journalData.date || collectionDate, t);
       }
       t.set(collectionRef, collectionData);
-      if (colLedger && !payload.receivable_id) t.set(companyRef.collection("clientReceivables").doc(colLedger.id), colLedger.data);
+      if (colLedger && !payload.receivable_id) t.set(companyRef.collection("clientReceivables").doc(colLedger.id), { ...colLedger.data, branch_uid: branchUid });
       if (journalRef && journalData) t.set(journalRef, journalData);
       if (recRef && recSnap && recSnap.exists) {
         const recData = recSnap.data()!;

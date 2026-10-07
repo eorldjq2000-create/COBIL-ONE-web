@@ -75,6 +75,7 @@ export async function POST(req: NextRequest) {
       clientName,
       financeOn,
       postingMode,
+      userData,
     });
     return NextResponse.json({ success: true, ...txResult });
   } catch (error: any) {

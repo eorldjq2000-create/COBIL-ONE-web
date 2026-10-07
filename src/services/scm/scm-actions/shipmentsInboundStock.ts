@@ -20,6 +20,7 @@ export interface InboundStockParams {
   company_code: string;
   uid: string;
   poId: string;
+  branchUid?: string;
 }
 
 /**
@@ -38,6 +39,7 @@ export function applyInboundStockInTx(params: InboundStockParams): void {
     company_code,
     uid,
     poId,
+    branchUid,
   } = params;
 
   if (goodQty <= 0) return;
@@ -90,6 +92,7 @@ export function applyInboundStockInTx(params: InboundStockParams): void {
       created_by: uid,
       memo: `입고 검수 합격 입고 (${poId})`,
       ...stockChange.txPatch,
+      ...(branchUid ? { branch_uid: branchUid } : {}),
     });
   } else {
     const stockChange = buildStockChange({
@@ -132,6 +135,7 @@ export function applyInboundStockInTx(params: InboundStockParams): void {
       created_by: uid,
       memo: `입고 검수 합격 입고 (${poId})`,
       ...stockChange.txPatch,
+      ...(branchUid ? { branch_uid: branchUid } : {}),
     });
   }
 }
