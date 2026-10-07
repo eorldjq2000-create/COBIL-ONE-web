@@ -42,12 +42,12 @@ function createMockFirestore(initialDocs: Record<string, Record<string, unknown>
 }
 
 describe('processManualLedger branch_uid 격리 (BR-D2)', () => {
-  const companyCode = 'COMP_TEST';
+  const testCompany = 'COMP_TEST';
   let db: any;
 
   beforeEach(() => {
     db = createMockFirestore({
-      'Companies/COMP_TEST/Clients/client_1': { company_code: companyCode, client_name: '고객사A' },
+      'Companies/COMP_TEST/Clients/client_1': { company_code: testCompany, client_name: '고객사A' },
       'Users/u-b1': { branch_uid: 'B1' },
       'Users/u-nohq': {},
     });
@@ -59,7 +59,7 @@ describe('processManualLedger branch_uid 격리 (BR-D2)', () => {
   };
 
   it('(a) 작성자 Users branch_uid B1 → clientReceivables & JournalEntries branch_uid B1', async () => {
-    await processManualLedger(db as unknown as Firestore, companyCode, 'u-b1', 'idem_key_0001', baseInput);
+    await processManualLedger(db as unknown as Firestore, testCompany, 'u-b1', 'idem_key_0001', baseInput);
     const rec = db._committedSets.find((s: any) => s.path.includes('clientReceivables'));
     const jnl = db._committedSets.find((s: any) => s.path.includes('JournalEntries'));
     expect(rec).toBeDefined();
@@ -69,7 +69,7 @@ describe('processManualLedger branch_uid 격리 (BR-D2)', () => {
   });
 
   it('(b) 작성자 지점 없음 → HQ', async () => {
-    await processManualLedger(db as unknown as Firestore, companyCode, 'u-nohq', 'idem_key_0002', baseInput);
+    await processManualLedger(db as unknown as Firestore, testCompany, 'u-nohq', 'idem_key_0002', baseInput);
     const rec = db._committedSets.find((s: any) => s.path.includes('clientReceivables'));
     const jnl = db._committedSets.find((s: any) => s.path.includes('JournalEntries'));
     expect(rec.data.branch_uid).toBe('HQ');
@@ -78,7 +78,7 @@ describe('processManualLedger branch_uid 격리 (BR-D2)', () => {
 
   it('(c) input 에 임의의 branch_uid 전달되어도 actor branch_uid 유지', async () => {
     const forgedInput = { ...baseInput, branch_uid: 'FORGED' } as any;
-    await processManualLedger(db as unknown as Firestore, companyCode, 'u-b1', 'idem_key_0003', forgedInput);
+    await processManualLedger(db as unknown as Firestore, testCompany, 'u-b1', 'idem_key_0003', forgedInput);
     const rec = db._committedSets.find((s: any) => s.path.includes('clientReceivables'));
     const jnl = db._committedSets.find((s: any) => s.path.includes('JournalEntries'));
     expect(rec.data.branch_uid).toBe('B1');
@@ -86,7 +86,7 @@ describe('processManualLedger branch_uid 격리 (BR-D2)', () => {
   });
 
   it('(d) actorOrBranch 직접 전달 시 그 지점 반영', async () => {
-    await processManualLedger(db as unknown as Firestore, companyCode, 'u-b1', 'idem_key_0004', baseInput, { branch_uid: 'BRANCH_CUSTOM' });
+    await processManualLedger(db as unknown as Firestore, testCompany, 'u-b1', 'idem_key_0004', baseInput, { branch_uid: 'BRANCH_CUSTOM' });
     const rec = db._committedSets.find((s: any) => s.path.includes('clientReceivables'));
     const jnl = db._committedSets.find((s: any) => s.path.includes('JournalEntries'));
     expect(rec.data.branch_uid).toBe('BRANCH_CUSTOM');
@@ -95,12 +95,12 @@ describe('processManualLedger branch_uid 격리 (BR-D2)', () => {
 
   it('(f) 유효성 오류(음수 금액) 시 쓰기 0', async () => {
     const invalidInput = { ...baseInput, amount: -50000 };
-    await expect(processManualLedger(db as unknown as Firestore, companyCode, 'u-b1', 'idem_key_0005', invalidInput)).rejects.toThrow();
+    await expect(processManualLedger(db as unknown as Firestore, testCompany, 'u-b1', 'idem_key_0005', invalidInput)).rejects.toThrow();
     expect(db._committedSets).toHaveLength(0);
   });
 
   it('필드 보존 확인: 맨 끝에 branch_uid 위치', async () => {
-    await processManualLedger(db as unknown as Firestore, companyCode, 'u-b1', 'idem_key_0006', baseInput);
+    await processManualLedger(db as unknown as Firestore, testCompany, 'u-b1', 'idem_key_0006', baseInput);
     const rec = db._committedSets.find((s: any) => s.path.includes('clientReceivables')).data;
     const jnl = db._committedSets.find((s: any) => s.path.includes('JournalEntries')).data;
 

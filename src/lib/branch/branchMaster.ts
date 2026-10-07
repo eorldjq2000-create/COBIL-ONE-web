@@ -28,7 +28,8 @@ type Reader = Firestore | Transaction;
 
 async function runQuery(reader: Reader, db: Firestore, cc: string, name: string) {
   const q = branchesCol(db, cc).where('name', '==', name);
-  const snap: any = 'runTransaction' in reader ? await q.get() : await (reader as Transaction).get(q);
+  // Firestore 는 collection() 이 있고 Transaction 은 없다(트랜잭션 안이면 t.get 으로 읽어야 순서 규칙이 지켜진다)
+  const snap: any = 'collection' in reader ? await q.get() : await (reader as Transaction).get(q);
   return snap.docs as Array<{ id: string; ref: any; data: () => any }>;
 }
 

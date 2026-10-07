@@ -34,6 +34,19 @@ describe('D-15 P2 rankUnify tests (approve-staff & staff-update)', () => {
             })),
           };
         }
+        // BR-C2 이후 changeBranch 는 지점 마스터로 지점을 확인한다 — '강남' 지점이 있는 회사 목(목 추가만)
+        if (col === 'Companies') {
+          const branchDocs = [{ id: 'B-GN', data: () => ({ name: '강남', status: 'ACTIVE' }) }];
+          return {
+            doc: vi.fn(() => ({
+              get: vi.fn(async () => ({ exists: true, data: () => ({}) })),
+              collection: vi.fn(() => ({
+                where: vi.fn(() => ({ get: vi.fn(async () => ({ docs: branchDocs, empty: false })) })),
+                doc: vi.fn((id: string) => ({ get: vi.fn(async () => ({ exists: id === 'B-GN', data: () => branchDocs[0].data() })) })),
+              })),
+            })),
+          };
+        }
         return {};
       }),
     });
