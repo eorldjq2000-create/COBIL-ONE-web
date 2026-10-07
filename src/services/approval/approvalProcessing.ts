@@ -1,3 +1,4 @@
+import { mergeParticipantUids } from './participantUids';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { notifyBudgetCrossing } from '@/services/budget/expenseBudgetGate';
@@ -178,6 +179,10 @@ export async function processApprovalRequest(
     const data = docSnap.data()!;
     const line = Array.isArray(data.approval_line) ? [...data.approval_line] : [];
     const safeUpdate = (ref: any, updates: Record<string, any>) => {
+      // BR-C3: 결재선이 바뀌면 참여자 목록을 누적(감소 없음) — 결재 문서(Approvals)만
+      if (targetCol === 'Approvals' && Array.isArray(updates.approval_line)) {
+        updates = { ...updates, participant_uids: mergeParticipantUids(data.participant_uids, { ...data, approval_line: updates.approval_line }) };
+      }
       if (Buffer.byteLength(JSON.stringify({ ...data, ...updates }), 'utf8') > APPROVAL_POLICY.MAX_DOCUMENT_ESTIMATED_BYTES) {
         throw Object.assign(new Error('문서 전체 크기가 제한(900KB)을 초과했습니다.'), { status: 400, code: 'DOCUMENT_TOO_LARGE' });
       }
@@ -257,7 +262,7 @@ export async function processApprovalRequest(
         throw Object.assign(new Error('합의 단계는 결재 예약을 지원하지 않습니다.'), { status: 400, code: 'PARALLEL_NOT_SUPPORTED' });
       }
       line[myStepIdx].is_auto_approved = true;
-      t.update(docRef, { approval_line: line, updated_at: FieldValue.serverTimestamp() });
+      safeUpdate(docRef, { approval_line: line, updated_at: FieldValue.serverTimestamp() });
       return { success: true };
     }
 

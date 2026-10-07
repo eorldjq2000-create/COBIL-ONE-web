@@ -1,6 +1,5 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
-import { findAccount } from '@/lib/finance/accountChart';
 import { isExpenseDoc } from './expenseDoc';
 import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
 import { isParallelStep } from '@/lib/approval/lineHelpers';
@@ -11,6 +10,9 @@ import {
   ApprovalCreationError,
 } from './approvalCreationParallel';
 import { buildApprovalNotice, sendApprovalNotices } from './approvalNotify';
+import { buildGeneralApprovalDoc } from './approvalDocData';
+import { computeParticipantUids } from './participantUids';
+import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export interface CreateApprovalOptions {
   cardTransactionId?: string;
@@ -122,37 +124,16 @@ export async function createApprovalRequest(
       is_enterprise_auto: Boolean(payload.is_enterprise_auto), created_at: FieldValue.serverTimestamp(),
     };
   } else {
-    let sanitizedAccountCode: string | null = null;
-    if (payload.account_code) {
-      const acc = findAccount(String(payload.account_code));
-      if (acc && acc.category === '비용' && acc.code.startsWith('8')) sanitizedAccountCode = acc.code;
-    }
+    data = buildGeneralApprovalDoc({
+      payload, company_code, requesterUid, idempotencyKey, reqHash, isEnterpriseAuto, budgetResult,
+      cardTransactionId: options?.cardTransactionId, pendingUids, nowIso,
+    });
+  }
 
-    const allowedData: Record<string, any> = {
-      doc_type: payload.doc_type || '기안서', title: payload.title || '', content: payload.content || '',
-      amount: payload.amount !== undefined ? (payload.amount === null ? null : Number(payload.amount)) : null,
-      branch: payload.branch || null, approval_line: Array.isArray(payload.approval_line) ? payload.approval_line : [],
-      idempotency_key: idempotencyKey || null, request_hash: reqHash, account_code: sanitizedAccountCode,
-      is_enterprise_auto: isEnterpriseAuto, attached_file_url: payload.attached_file_url || null,
-      requester_stamp_url: payload.requester_stamp_url || null, requester_name: payload.requester_name || null,
-      leave_type: payload.leave_type || null, start_date: payload.start_date || '', end_date: payload.end_date || '',
-      reason: payload.reason || '', comments: Array.isArray(payload.comments) ? payload.comments : [],
-      doc_title: payload.doc_title || null, total_amount: payload.total_amount ? Number(payload.total_amount) : null,
-      current_step_order: payload.current_step_order ?? null, total_steps: payload.total_steps ?? null,
-      company_code, employee_name: payload.employee_name || null,
-      leave_hours: payload.leave_hours ?? null, type: payload.type || null, category: payload.category || null,
-      date: payload.date || null, memo: payload.memo || null,
-      department_id: budgetResult?.department_id ?? (payload.department_id || null),
-      budget_check: budgetResult?.budget_check ?? null, budget_override: budgetResult?.budget_override ?? null,
-    };
-    if (options?.cardTransactionId) allowedData.card_transaction_id = options.cardTransactionId;
-
-    data = {
-      ...allowedData, requester_uid: requesterUid, uid: requesterUid,
-      status: isEnterpriseAuto ? 'IN_PROGRESS' : 'PENDING',
-      current_step_index: 0, pending_since: nowIso, pending_uids: pendingUids,
-      created_at: FieldValue.serverTimestamp(),
-    };
+  // 지점 격리(BR-C3): 결재 문서에만 작성자 지점·참여자 목록을 서버가 기록(클라이언트 값 무시 — 맨 끝에 덮어씀)
+  if (targetCollection === 'Approvals') {
+    const actorBranch = await resolveActorBranchUid(db, company_code, requesterUid);
+    data = { ...data, branch_uid: docBranchUid({ actor: actorBranch }), participant_uids: computeParticipantUids(data) };
   }
 
   let createdId = '';
