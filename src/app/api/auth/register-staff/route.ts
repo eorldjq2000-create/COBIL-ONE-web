@@ -10,21 +10,13 @@ import { hashInviteCode } from '@/lib/hr/staffInvites/inviteCode';
 import { getPricingConfig } from '@/lib/billing/seatPolicy.server';
 import { getSeatTable, type ModuleId } from '@/lib/billing/seatPolicy';
 import { TERMS_VERSION, PRIVACY_VERSION } from '@/lib/legal/policyVersions';
+import { resolveJoinBranch, REGISTER_ERROR_MAP } from './resolveJoinBranch';
 
 const registerStaffBodySchema = z.object({
   company_code: z.string().min(1),
   userName: z.string().min(1),
   invite_code: z.string().max(20).nullable().optional(),
 }).passthrough();
-
-const ERROR_MAP: Record<string, { error: string; code: string; status: number }> = {
-  ALREADY_REGISTERED: { error: '이미 가입된 유저이거나 소속된 회사가 있습니다.', code: 'ALREADY_REGISTERED', status: 409 },
-  INVALID_COMPANY: { error: '유효하지 않은 회사 코드입니다.', code: 'INVALID_COMPANY', status: 404 },
-  PERSONAL_PLAN: { error: '개인용 체험판 계정에는 직원을 가입시킬 수 없습니다.', code: 'PERSONAL_PLAN', status: 400 },
-  BLOCKED_COMPANY: { error: '현재 사용이 정지된 회사입니다.', code: 'BLOCKED_COMPANY', status: 403 },
-  LIMIT_EXCEEDED: { error: '회사의 직원 수 한도를 초과했습니다.', code: 'LIMIT_EXCEEDED', status: 403 },
-  INVALID_BRANCH_CODE: { error: '유효하지 않은 지점 코드입니다.', code: 'INVALID_BRANCH_CODE', status: 400 },
-};
 
 export async function POST(req: NextRequest) {
   try {
@@ -82,12 +74,14 @@ export async function POST(req: NextRequest) {
 
       let actualCompanyCode = cleanCode;
       let targetBranchName: string | null = null;
+      let codeDoc: Record<string, any> | null = null;
 
       if (cleanCode.startsWith('BR-')) {
         const branchCodeRef = getAdminDb().collection('BranchCodes').doc(cleanCode);
         const branchCodeSnap = await transaction.get(branchCodeRef);
         if (branchCodeSnap.exists) {
           const bd = branchCodeSnap.data();
+          codeDoc = bd ?? null;
           actualCompanyCode = bd?.company_code;
           targetBranchName = bd?.branch_name || null;
         } else {
@@ -113,10 +107,13 @@ export async function POST(req: NextRequest) {
         let explicitModuleAccess: ModuleId[] | undefined = undefined;
         const codeHash = hashInviteCode(actualCompanyCode, invite_code);
         const inviteSnap = await transaction.get(invitesCol.where('code_hash', '==', codeHash));
-        if (inviteSnap && !inviteSnap.empty && inviteSnap.docs?.[0]) {
-          const invData = inviteSnap.docs[0].data();
-          if (Array.isArray(invData.module_access)) explicitModuleAccess = invData.module_access;
-        }
+        const invData = inviteSnap && !inviteSnap.empty ? inviteSnap.docs?.[0]?.data() ?? null : null;
+        if (Array.isArray(invData?.module_access)) explicitModuleAccess = invData.module_access;
+        // 지점 해석은 쓰기 전에(acceptStaffInvite 가 초대 문서를 쓴다). 초대에 지점이 있으면 그것이 우선
+        const joinBranch = await resolveJoinBranch(transaction, getAdminDb(), actualCompanyCode, {
+          codeDoc: invData?.branch ? null : codeDoc, inviteBranchName: invData?.branch ?? null,
+          switchOn: companyData?.branch_isolation === true,
+        });
 
         const accepted = await acceptStaffInvite({
           transaction,
@@ -133,7 +130,8 @@ export async function POST(req: NextRequest) {
         const userDataToSet: Record<string, unknown> = {
           uid, email: decodedToken.email || '',
           company_code: actualCompanyCode, company_name: companyData?.company_name || null,
-          branch: accepted.branch, role: 'staff', rank: accepted.rank, custom_permissions: {},
+          branch: joinBranch.branch ?? accepted.branch, branch_uid: joinBranch.branch_uid,
+          role: 'staff', rank: accepted.rank, custom_permissions: {},
           user_name: accepted.user_name, permission_level: accepted.permission_level,
           is_approved: true, joined_at: now, join_date: accepted.join_date,
           employee_id: accepted.employee_id, phone: accepted.phone, department: accepted.department,
@@ -166,6 +164,7 @@ export async function POST(req: NextRequest) {
         if (nonWithdrawn + pendingCount >= seatTable.joinCap) {
           throw new Error('LIMIT_EXCEEDED');
         }
+        const joinBranch = await resolveJoinBranch(transaction, getAdminDb(), actualCompanyCode, { codeDoc, switchOn: false });
 
         transaction.update(companyRef, {
           invite_quota_rev: FieldValue.increment(1),
@@ -174,7 +173,8 @@ export async function POST(req: NextRequest) {
         transaction.set(userRef, {
           uid, email: decodedToken.email || '',
           company_code: actualCompanyCode, company_name: companyData?.company_name || null,
-          branch: targetBranchName, role: 'staff', rank: '사원', custom_permissions: {},
+          branch: joinBranch.branch ?? targetBranchName, branch_uid: joinBranch.branch_uid,
+          role: 'staff', rank: '사원', custom_permissions: {},
           user_name: userName, permission_level: 1, is_approved: false, joined_at: now,
           sessionId: sessionId || '', marketing_consent: Boolean(agreeMarketing),
           marketing_consent_date: agreeMarketing ? now : null,
@@ -190,7 +190,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     const msg = (error as { message?: string })?.message || '';
-    const mapped = ERROR_MAP[msg];
+    const mapped = REGISTER_ERROR_MAP[msg];
     if (mapped) {
       return NextResponse.json({ error: mapped.error, code: mapped.code }, { status: mapped.status });
     }

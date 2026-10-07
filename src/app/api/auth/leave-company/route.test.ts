@@ -172,6 +172,8 @@ describe('POST /api/auth/leave-company', () => {
         dept_ids: [],
         branch: null,
         branch_id: null,
+        branch_uid: null,
+        allowed_branch_uids: [],
         is_approved: null,
       }
     );

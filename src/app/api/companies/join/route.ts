@@ -100,6 +100,8 @@ export async function POST(req: NextRequest) {
           custom_permissions: {},
           branch: null,
           branch_id: null,
+          branch_uid: null,
+          allowed_branch_uids: [],
           permission_level: 1,
           joined_at: now,
           user_name: userSnap.data()?.user_name || decodedToken.name || decodedToken.email?.split('@')[0] || '직원',

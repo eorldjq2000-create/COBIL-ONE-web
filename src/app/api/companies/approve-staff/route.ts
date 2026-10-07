@@ -4,6 +4,8 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { RankWeight, RankType } from '@/constants/rankWeight';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
+import { resolveBranchRef } from '@/lib/branch/branchMaster';
+import { readBranchSwitch } from '@/lib/branch/serverScope';
 
 export async function POST(req: NextRequest) {
   try {
@@ -74,10 +76,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '이미 승인 완료된 직원입니다.' }, { status: 400 });
     }
 
+    // 7-1. 지점 지정(BR-C1): body.branch_uid 가 오면 지점 마스터로 검증. 스위치 켠 회사는 지점 필수
+    const update: Record<string, unknown> = { is_approved: true };
+    const rawBranchUid = body?.branch_uid;
+    if (rawBranchUid !== undefined && rawBranchUid !== null && rawBranchUid !== '') {
+      const ref = typeof rawBranchUid === 'string' ? await resolveBranchRef(db, myCompanyCode, { branch_uid: rawBranchUid }) : null;
+      if (!ref) return NextResponse.json({ error: '존재하지 않는 지점입니다.', code: 'BRANCH_NOT_FOUND' }, { status: 400 });
+      update.branch_uid = ref.uid;
+      update.branch = ref.name;
+    } else {
+      const switchOn = await readBranchSwitch(db, myCompanyCode);
+      if (switchOn && !targetData?.branch_uid) {
+        return NextResponse.json({ error: '승인할 직원의 지점을 지정하세요.', code: 'BRANCH_REQUIRED' }, { status: 400 });
+      }
+    }
+
     // 8. 승인 업데이트 및 WORM 기록
-    await targetUserRef.update({
-      is_approved: true,
-    });
+    await targetUserRef.update(update);
 
     try {
       await logWORMEvent({

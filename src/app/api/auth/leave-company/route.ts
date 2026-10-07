@@ -58,6 +58,8 @@ export async function POST(req: NextRequest) {
         dept_ids: [],
         branch: null,
         branch_id: null,
+        branch_uid: null,
+        allowed_branch_uids: [],
         is_approved: null, // Clear approval state
       });
     });
