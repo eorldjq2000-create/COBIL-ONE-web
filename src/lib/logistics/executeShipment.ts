@@ -1,14 +1,18 @@
-import { FieldValue } from 'firebase-admin/firestore';
-import { RankWeight, type RankType } from '@/constants/rankWeight';
-import { isHqBranch, sameBranch } from '@/lib/branch/isHqBranch';
-import { resolveEntryStatus } from '@/lib/finance/postingMode';
-import { buildSaleLedger, buildSalesJournal } from '@/services/sales/clientLedger';
+import { type RankType } from '@/constants/rankWeight';
 import { toKstDateString } from '@/lib/kst';
 import { assertMonthOpen } from '@/lib/finance/monthLock';
 import { checkShipmentIdempotency } from '@/lib/logistics/shipmentIdempotency';
-import { assertAvailable } from '@/lib/inventory/availableQty';
-
-const err = (msg: string, status: number, code?: string) => Object.assign(new Error(msg), { status, code });
+import {
+  err,
+  validateOrderBranchPermission,
+  parseAndValidateOrderItems,
+  resolveRequestedItems,
+  calculateShipmentOrderItems,
+  processWarehouseItems,
+  applyWarehouseUpdates,
+  checkExistingShipment,
+  recordShipmentAccounting,
+} from './executeShipment.parts';
 
 export interface ExecuteShipmentOptions {
   company_code: string;
@@ -32,7 +36,7 @@ export interface ExecuteShipmentOptions {
   clientName?: string;
   financeOn?: boolean;
   postingMode?: any;
-  existingShipmentRef?: any; // LG2 에서 구현
+  existingShipmentRef?: any;
 }
 
 export interface ExecuteShipmentResult {
@@ -45,148 +49,100 @@ export async function executeShipment(
   db: any,
   options: ExecuteShipmentOptions
 ): Promise<ExecuteShipmentResult> {
-  // LG2 에서 구현: existingShipmentRef 가 있을 때 READY 문서 확인 및 merge 처리 예정
   const {
-    company_code,
-    salesOrderId,
-    warehouseId,
-    lines,
-    items,
-    key = null,
-    requestHash,
-    shipmentRef,
-    salesOrderRef,
-    shipmentNo,
-    uid,
-    userRole = 'user',
-    userBranch = '',
-    callerRank = '사원',
-    userName = '담당자',
-    trackingNumber,
-    carrierName,
-    memo,
-    clientName,
-    financeOn = false,
-    postingMode = null,
+    company_code, salesOrderId, warehouseId, lines, key = null, requestHash, shipmentRef,
+    salesOrderRef, shipmentNo, uid, userRole = 'user', userBranch = '', callerRank = '사원',
+    userName = '담당자', trackingNumber, carrierName, memo, clientName,
+    financeOn = false, postingMode = null, existingShipmentRef,
   } = options;
 
   return await db.runTransaction(async (transaction: any) => {
-    const idem = await checkShipmentIdempotency(transaction, shipmentRef, key ?? null, requestHash);
-    if (idem) return idem;
+    const targetShipmentRef = existingShipmentRef || shipmentRef;
+    let existingData: any = null, finalShipmentNo = shipmentNo;
+
+    if (existingShipmentRef) {
+      const existCheck = await checkExistingShipment(transaction, existingShipmentRef, company_code, shipmentNo);
+      if (existCheck.idempotentResult) return existCheck.idempotentResult;
+      existingData = existCheck.existingData;
+      if (existingData?.shipment_no) finalShipmentNo = existingData.shipment_no;
+    } else {
+      const idem = await checkShipmentIdempotency(transaction, targetShipmentRef, key ?? null, requestHash);
+      if (idem) return idem;
+    }
+
     const salesOrderDoc = await transaction.get(salesOrderRef);
     if (!salesOrderDoc.exists) throw err('해당 수주 건을 찾을 수 없습니다.', 404);
     const salesData = salesOrderDoc.data()!;
     if (['CANCELED', 'CANCELLED', 'REJECTED'].includes(salesData.status)) throw err('취소되었거나 거부된 수주 건은 출하할 수 없습니다.', 409);
+    if (salesData.status === 'PENDING' || salesData.status === 'PENDING_PRICE_APPROVAL') {
+      throw err('승인되지 않은 수주는 출하할 수 없습니다.', 409, 'ORDER_NOT_APPROVED');
+    }
     if (salesData.status === 'SHIPPED') throw err('이미 전량 출하 완료된 수주 건입니다.', 400);
-    const targetBranch = salesData.branch_id || '';
-    const isCallerHQ = isHqBranch(userBranch), isMasterOrAdmin = userRole === 'master' || userRole === 'admin';
-    if (!targetBranch && !isMasterOrAdmin && !isCallerHQ) throw err('본사 수주에 대한 출고 권한이 없습니다.', 403);
-    if (targetBranch) {
-      const isHQDirector = isMasterOrAdmin || callerRank === '대표' || (isCallerHQ && (callerRank === '이사' || (RankWeight[callerRank as RankType] ?? 0) >= 90));
-      if (!sameBranch(userBranch, targetBranch) && !isHQDirector) throw err('타 지점 수주에 대한 출고 권한이 없습니다.', 403);
-    }
+
+    validateOrderBranchPermission(salesData, userBranch, userRole, callerRank);
+
     const itemsSubSnap = await transaction.get(salesOrderRef.collection('Items'));
-    const hasSubcollection = !itemsSubSnap.empty;
-    let currentOrderItems = hasSubcollection ? itemsSubSnap.docs.map((d: any) => ({ docId: d.id, ref: d.ref, ...d.data() }))
-      : (Array.isArray(salesData.items) ? salesData.items.map((it: any, idx: number) => ({ docId: it.item_id || `item_${idx}`, ...it })) : []);
-    if (currentOrderItems.length === 0) throw err('수주 건에 품목이 존재하지 않습니다.', 400);
-    const itemKeys = currentOrderItems.map((it: any) => it.item_id || it.docId);
-    if (new Set(itemKeys).size !== itemKeys.length) throw err('수주 품목 목록에 중복된 품목이 존재합니다.', 400);
-    for (const oi of currentOrderItems) {
-      const rawQty = oi.quantity !== undefined ? oi.quantity : oi.qty;
-      if (rawQty === undefined || rawQty === null || rawQty === '' || isNaN(Number(rawQty)) || Number(rawQty) <= 0) throw err('수주 품목의 원래 수량 정보가 없거나 유효하지 않습니다.', 400);
-    }
-    let requestedItems: any[] = [];
-    const matchedIdxSet = new Set<number>();
-    if (Array.isArray(lines) && lines.length > 0) {
-      for (const line of lines) {
-        const lk = String(line.item_key ?? '').trim();
-        const matchedIdx = currentOrderItems.findIndex((oi: any, idx: number) =>
-          lk === String(oi.docId) || (oi.item_id && lk === String(oi.item_id)) || String(idx) === lk
-        );
-        if (matchedIdx === -1) throw err(`수주 품목을 찾을 수 없습니다: ${lk}`, 400);
-        if (matchedIdxSet.has(matchedIdx)) throw err('같은 품목이 중복으로 요청되었습니다.', 400);
-        matchedIdxSet.add(matchedIdx);
-        const shipQty = Number(line.qty);
-        if (!Number.isInteger(shipQty) || shipQty < 1) throw err('출하 수량은 1 이상의 정수여야 합니다.', 400);
-        const oi = currentOrderItems[matchedIdx], rem = (Number(oi.quantity ?? oi.qty) || 0) - (Number(oi.shipped_qty) || 0);
-        if (shipQty > rem) throw err(`출하 수량(${shipQty}개)이 품목(${oi.item_name || oi.docId})의 잔여 수량(${rem}개)을 초과할 수 없습니다.`, 400);
-        requestedItems.push({ item_id: oi.item_id || oi.docId, item_name: oi.item_name || oi.docId, spec: oi.spec || '', qty: shipQty, unit_price: Number(oi.price ?? oi.unit_price ?? 0), matchedIdx });
-      }
-    } else {
-      requestedItems = currentOrderItems.map((oi: any, idx: number) => ({ item_id: oi.item_id || oi.docId, item_name: oi.item_name || oi.docId, spec: oi.spec || '', qty: (Number(oi.quantity ?? oi.qty) || 0) - (Number(oi.shipped_qty) || 0), unit_price: Number(oi.price ?? oi.unit_price ?? 0), matchedIdx: idx })).filter((it: any) => it.qty > 0);
-    }
-    if (requestedItems.length === 0) throw err('출하 가능한 잔여 품목이 없습니다.', 400);
-    let calculatedShipmentAmount = 0, calculatedSupplyAmount = 0, calculatedVatAmount = 0;
-    const updatedOrderItems = currentOrderItems.map((oi: any, idx: number) => {
-      const total = Number(oi.quantity ?? oi.qty) || 0, prev = Number(oi.shipped_qty) || 0;
-      const req = requestedItems.find((r: any) => r.matchedIdx === idx), shipQty = req ? req.qty : 0, newShipped = prev + shipQty;
-      if (shipQty > 0) {
-        const lSupply = shipQty * (Number(oi.price ?? oi.unit_price) || 0);
-        calculatedShipmentAmount += lSupply; calculatedSupplyAmount += lSupply; calculatedVatAmount += Math.floor(lSupply * 0.1);
-      }
-      return { ...oi, shipped_qty: newShipped, remaining_qty: total - newShipped, ...(oi.quantity !== undefined ? { quantity: oi.quantity } : {}), ...(oi.qty !== undefined ? { qty: oi.qty } : {}) };
-    });
+    const { hasSubcollection, currentOrderItems } = parseAndValidateOrderItems(salesData, itemsSubSnap);
+    const requestedItems = resolveRequestedItems(currentOrderItems, lines);
+    const { updatedOrderItems, calculatedShipmentAmount, calculatedSupplyAmount, calculatedVatAmount } =
+      calculateShipmentOrderItems(currentOrderItems, requestedItems);
+
     const whItemsRef = db.collection('Companies').doc(company_code).collection('Lists').doc(warehouseId).collection('Items');
-    const whUpdates: { ref: any; currentQty: number; shipQty: number; itemId: string; itemName: string }[] = [];
-    for (const it of requestedItems) {
-      const shipQty = Number(it.qty) || 0;
-      if (shipQty <= 0) continue;
-      let whDocSnap: any = null;
-      if (it.item_id) {
-        const snap = await transaction.get(whItemsRef.doc(it.item_id));
-        if (snap.exists) whDocSnap = snap;
-        else { const qSnap = await transaction.get(whItemsRef.where('sku_code', '==', it.item_id).limit(1)); if (!qSnap.empty) whDocSnap = qSnap.docs[0]; }
-      }
-      if (!whDocSnap && it.item_name) {
-        const nameSnap = await transaction.get(whItemsRef.where('item_name', '==', it.item_name).limit(1));
-        if (!nameSnap.empty) whDocSnap = nameSnap.docs[0];
-      }
-      if (!whDocSnap) throw err(`[출하 재고 부족] ${it.item_name || it.item_id}의 창고 재고가 존재하지 않습니다.`, 409);
-      const whData = typeof whDocSnap.data === 'function' ? whDocSnap.data() : whDocSnap.data;
-      assertAvailable(whData, shipQty, it.item_name || it.item_id);
-      const currentWhQty = Number(whData?.quantity || 0);
-      it.inventory_item_id = whDocSnap.id; it.inventory_list_id = warehouseId;
-      whUpdates.push({ ref: whDocSnap.ref, currentQty: currentWhQty, shipQty, itemId: whDocSnap.id, itemName: it.item_name || whDocSnap.data()?.item_name || it.item_id });
+    const whUpdates = await processWarehouseItems(transaction, whItemsRef, warehouseId, requestedItems);
+
+    if (financeOn && (calculatedSupplyAmount + calculatedVatAmount > 0)) {
+      await assertMonthOpen(db, company_code, toKstDateString(), transaction);
     }
-    if (financeOn && (calculatedSupplyAmount + calculatedVatAmount > 0)) await assertMonthOpen(db, company_code, toKstDateString(), transaction);
-    for (const upd of whUpdates) {
-      const newQty = upd.currentQty - upd.shipQty;
-      transaction.update(upd.ref, { quantity: newQty, updated_at: FieldValue.serverTimestamp() });
-      transaction.set(db.collection('Companies').doc(company_code).collection('Inventory_Transactions').doc(), {
-        company_code: company_code, item_id: upd.itemId, item_name: upd.itemName, list_id: warehouseId, type: 'OUT',
-        quantity: upd.shipQty, previous_quantity: upd.currentQty, new_quantity: newQty, created_at: FieldValue.serverTimestamp(),
-        created_by: uid, user_name: userName || '담당자', memo: `수주 출하 (${salesData.order_number || salesOrderId})`,
-      });
-    }
+
+    applyWarehouseUpdates(transaction, db, company_code, warehouseId, whUpdates, uid, userName, salesData.order_number || salesOrderId);
+
     const isFullyShipped = updatedOrderItems.every((it: any) => it.remaining_qty === 0);
-    if (hasSubcollection) for (const oi of updatedOrderItems) if (oi.ref) transaction.update(oi.ref, { shipped_qty: oi.shipped_qty, remaining_qty: oi.remaining_qty, updated_at: FieldValue.serverTimestamp() });
+    if (hasSubcollection) {
+      for (const oi of updatedOrderItems) {
+        if (oi.ref) transaction.update(oi.ref, { shipped_qty: oi.shipped_qty, remaining_qty: oi.remaining_qty, updated_at: new Date() });
+      }
+    }
+
     const finalBranchId = salesData.branch_id || userBranch || '본사';
     const resolvedClientName = clientName || salesData.client_name || salesData.client || '기타';
-    transaction.set(shipmentRef, {
-      shipment_no: shipmentNo, sales_order_id: salesOrderId, sales_order_no: salesData.order_number || '', client_name: resolvedClientName,
+    const statusToSet = isFullyShipped ? 'SHIPPED' : 'PARTIAL_SHIPPED';
+
+    const shipmentPayload: any = {
+      shipment_no: finalShipmentNo, sales_order_id: salesOrderId, sales_order_no: salesData.order_number || '', client_name: resolvedClientName,
       branch_id: finalBranchId, warehouse_id: warehouseId, carrier_name: carrierName || '', tracking_number: trackingNumber || '',
       items: requestedItems.map((it: any) => ({
         item_id: it.item_id, item_name: it.item_name, spec: it.spec || '', qty: Number(it.qty) || 0, unit_price: Number(it.unit_price) || 0,
         total_price: (Number(it.qty) || 0) * (Number(it.unit_price) || 0), inventory_item_id: it.inventory_item_id || null, inventory_list_id: it.inventory_list_id || warehouseId,
       })),
-      total_amount: calculatedShipmentAmount, status: isFullyShipped ? 'SHIPPED' : 'PARTIAL_SHIPPED', memo: memo || '', client_id: salesData.client_id ?? null,
-      supply_amount: calculatedSupplyAmount, vat: calculatedVatAmount, shipped_at: new Date(), created_at: new Date(), created_by: uid,
-      request_hash: requestHash,
-    });
-    const sl = buildSaleLedger({
-      shipmentId: shipmentRef.id, salesOrderId, clientId: salesData.client_id ?? null, clientName: resolvedClientName,
-      supply: calculatedSupplyAmount, vat: calculatedVatAmount, branchId: finalBranchId, uid, occurredAt: new Date().toISOString(),
-    });
-    if (sl) transaction.set(db.collection('Companies').doc(company_code).collection('clientReceivables').doc(sl.id), sl.data);
-    if (financeOn) {
-      const sj = buildSalesJournal({ shipmentId: shipmentRef.id, supply: calculatedSupplyAmount, vat: calculatedVatAmount, status: resolveEntryStatus(postingMode, 'AUTO'), uid, clientId: salesData.client_id ?? null });
-      if (sj) transaction.set(db.collection('Companies').doc(company_code).collection('JournalEntries').doc(), sj);
+      total_amount: calculatedShipmentAmount, status: statusToSet, memo: memo || '', client_id: salesData.client_id ?? null,
+      supply_amount: calculatedSupplyAmount, vat: calculatedVatAmount, shipped_at: new Date(), request_hash: requestHash,
+    };
+
+    if (existingShipmentRef) {
+      const existingHistory = Array.isArray(existingData?.status_history) ? existingData.status_history : [];
+      shipmentPayload.status_history = [...existingHistory, { status: statusToSet, at: new Date(), by: uid }];
+      shipmentPayload.updated_at = new Date();
+      shipmentPayload.updated_by = uid;
+      transaction.set(targetShipmentRef, shipmentPayload, { merge: true });
+    } else {
+      shipmentPayload.created_at = new Date();
+      shipmentPayload.created_by = uid;
+      transaction.set(targetShipmentRef, shipmentPayload);
     }
+
+    recordShipmentAccounting(
+      transaction, db, company_code, targetShipmentRef.id, salesOrderId,
+      salesData, resolvedClientName, calculatedSupplyAmount, calculatedVatAmount,
+      finalBranchId, uid, financeOn, postingMode
+    );
+
     transaction.update(salesOrderRef, {
       items: updatedOrderItems.map(({ ref, docId, ...rest }: any) => rest),
-      status: isFullyShipped ? 'SHIPPED' : 'PARTIALLY_SHIPPED', shipped_at: new Date(), updated_at: new Date(),
+      status: isFullyShipped ? 'SHIPPED' : 'PARTIALLY_SHIPPED',
+      shipped_at: new Date(),
+      updated_at: new Date(),
     });
-    return { shipmentId: shipmentRef.id, shipmentNo };
+
+    return { shipmentId: targetShipmentRef.id, shipmentNo: finalShipmentNo };
   });
 }
