@@ -137,11 +137,8 @@ service cloud.firestore {
     function getUserProfile() { return hasUserProfile() ? get(/databases/$(database)/documents/Users/$(request.auth.uid)).data : null; }
     
     function getUserCompanyCode() {
-      // 1. 토큰에 company_code claim이 있으면 DB Read 없이 즉시 반환
-      // 2. 없으면 기존처럼 Users 콜렉션 1회 조회 (Fallback)
-      return ('company_code' in request.auth.token) 
-        ? request.auth.token.company_code 
-        : (getUserProfile() == null ? null : getUserProfile().get('company_code', null));
+      // 2026-10-07 D-15: claim 은 갱신되지 않아 낡는다 — 프로필만 신뢰
+      return getUserProfile() == null ? null : getUserProfile().get('company_code', null);
     }
     function getUserBranchId() {
       let profile = getUserProfile();
@@ -555,8 +552,8 @@ service cloud.firestore {
       // [신설] 구매 발주 (Phase 4: 지점 격리 및 Custom Claims 읽기 비용 Zero 최적화)
       match /PurchaseOrders/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && (
-          // 본사 임원(이사 7등급 / rankWeight >= 50 등)이거나
-          (request.auth.token.rankWeight != null && request.auth.token.rankWeight >= 50) || 
+          // 2026-10-07 D-15: claim 대신 프로필 기준 직급 판정 (차장 이상)
+          rankLevelOf(getUserProfile()) >= 5 || 
           isMaster() || isAdmin() ||
           // 동일 지점 소속인 경우만 열람 허용 (비용 Zero 검증)
           hasBranchAccess(resource.data.get('branch_id', null))
@@ -746,7 +743,7 @@ service cloud.firestore {
       // [신설] 협업 타스크 및 기타 컬렉션
       
       match /CashFlows/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
-      match /Timesheets/{docId} { allow read, write: if isAuthenticated() && belongsToCompany(companyCode); }
+      match /Timesheets/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); allow write: if false; }
       match /JobTemplates/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
       match /JobPostings/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
@@ -754,7 +751,7 @@ service cloud.firestore {
       }
       match /config/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
       match /Sales/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
-      match /Notifications/{docId} { allow read, write: if isAuthenticated() && belongsToCompany(companyCode); }
+      match /Notifications/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); allow write: if false; }
       match /Tasks/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
         allow write: if false;
