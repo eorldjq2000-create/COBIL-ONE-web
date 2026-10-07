@@ -72,10 +72,8 @@ export function useCustomDashboardData() {
 
         // 2. 영업/구매 요약 데이터 조회
         try {
-          const salesRef = collection(db, "Companies", compCode, "SalesOrders");
-          const salesSnap = await getDocs(query(salesRef, limit(20)));
-          const purchaseRef = collection(db, "Companies", compCode, "PurchaseOrders");
-          const purchaseSnap = await getDocs(query(purchaseRef, limit(20)));
+          const salesSnap = await getDocs(query(collection(db, "Companies", compCode, "SalesOrders"), limit(20)));
+          const purchaseSnap = await getDocs(query(collection(db, "Companies", compCode, "PurchaseOrders"), limit(20)));
           setSalesSummary({ totalOrders: salesSnap.size, activePurchases: purchaseSnap.size });
         } catch (e) {
           console.error("Sales/Purchase summary fetch error:", e);
@@ -83,20 +81,15 @@ export function useCustomDashboardData() {
 
         // 3. MES 생산 요약 데이터 조회
         try {
-          const prodRef = collection(db, "Companies", compCode, "ProductionOrders");
-          const prodSnap = await getDocs(query(prodRef, limit(10)));
+          const prodSnap = await getDocs(query(collection(db, "Companies", compCode, "ProductionOrders"), limit(10)));
           const activeOrders = prodSnap.docs
             .map(d => d.data() as { status?: string; product_name?: string; item_name?: string; progress?: number; completion_rate?: number })
             .filter(d => d.status === "IN_PROGRESS" || d.status === "PLANNED");
-          if (activeOrders.length > 0) {
-            setMesSummary({
-              activeOrderCount: activeOrders.length,
-              topOrderName: activeOrders[0].product_name || activeOrders[0].item_name || "생산 지시건",
-              progress: activeOrders[0].progress || activeOrders[0].completion_rate || 65,
-            });
-          } else {
-            setMesSummary({ activeOrderCount: prodSnap.size, topOrderName: "생산 오더 대기중", progress: 0 });
-          }
+          setMesSummary(activeOrders.length > 0 ? {
+            activeOrderCount: activeOrders.length,
+            topOrderName: activeOrders[0].product_name || activeOrders[0].item_name || "생산 지시건",
+            progress: activeOrders[0].progress || activeOrders[0].completion_rate || 65,
+          } : { activeOrderCount: prodSnap.size, topOrderName: "생산 오더 대기중", progress: 0 });
         } catch (e) {
           console.error("MES summary fetch error:", e);
         }
@@ -140,12 +133,25 @@ export function useCustomDashboardData() {
 
         // 6. HR 인사 데이터 요약 조회
         try {
-          const staffRef = collection(db, "Companies", compCode, "Users");
-          const staffSnap = await getDocs(query(staffRef, limit(50)));
+          const staffSnap = await getDocs(query(collection(db, "Companies", compCode, "Users"), limit(50)));
           setHrSummary({ totalStaff: staffSnap.size, attendanceRate: null });
         } catch (e) {
           console.error("HR summary fetch error:", e);
         }
+
+        // 7. OEE 설비 종합 효율 요약 조회
+        try {
+          const oeeRes = await apiFetch('/api/production/oee/records?days=7');
+          if (oeeRes.ok) {
+            const oeeData = await oeeRes.json();
+            if (oeeData?.average) {
+              setOeeSummary({
+                oeePercent: oeeData.average.oeePercent,
+                grade: oeeData.average.grade,
+              });
+            }
+          }
+        } catch {}
 
       } catch (err) {
         console.error("CustomDashboard tab loading error:", err);

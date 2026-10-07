@@ -14,6 +14,7 @@ import { useApiClient } from '@/lib/apiClient';
 import { AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import EquipmentPmPanel from './EquipmentPmPanel';
+import OeeRecordPanel from './OeeRecordPanel';
 
 export default function EquipmentContent() {
   const { t } = useLanguage();
@@ -122,6 +123,7 @@ export default function EquipmentContent() {
         onCreateWorkOrder={handleCreateWorkOrder}
       />
       <EquipmentPmPanel />
+      <OeeRecordPanel equipments={equipments} />
 
       {/* 설비 리스트 카드 그리드 */}
       {loading ? (
