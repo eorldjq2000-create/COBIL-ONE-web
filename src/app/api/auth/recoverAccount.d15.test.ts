@@ -22,7 +22,7 @@ import { POST } from './recover-account/route';
 describe('D-15 P3 recoverAccount tests (#48, #49)', () => {
   const newUid = 'new-uid-1';
   const email = 'test@cobil.kr';
-  const companyCode = 'COMP_X';
+  const company_code = 'COMP_X';
   let userSetMock: any;
   let oldDocDeleteMock: any;
 
@@ -98,7 +98,7 @@ describe('D-15 P3 recoverAccount tests (#48, #49)', () => {
       role: 'staff',
       rank: '대리',
       permission_level: 10,
-      company_code: companyCode,
+      company_code: company_code,
       custom_permissions: { canViewSales: true, canWriteSales: false },
     };
     const oldDoc = {
@@ -117,7 +117,7 @@ describe('D-15 P3 recoverAccount tests (#48, #49)', () => {
     const wormPayload = mocks.logWORMEvent.mock.calls[0][0];
     expect(wormPayload.targetModule).toBe('ACCOUNT_RECOVERY');
     expect(wormPayload.actionType).toBe('UPDATE');
-    expect(wormPayload.company_code).toBe(companyCode);
+    expect(wormPayload.company_code).toBe(company_code);
     expect(wormPayload.operator_uid).toBe(newUid);
     expect(wormPayload.targetId).toBe(newUid);
     expect(wormPayload.reason).toBe('동일 인증 이메일 계정 승계');
@@ -129,7 +129,7 @@ describe('D-15 P3 recoverAccount tests (#48, #49)', () => {
 
     expect(mocks.sendNotification).toHaveBeenCalledTimes(1);
     const [notifCc, notifPayload] = mocks.sendNotification.mock.calls[0];
-    expect(notifCc).toBe(companyCode);
+    expect(notifCc).toBe(company_code);
     expect(notifPayload.title).toBe('계정 복구 승계');
     expect(notifPayload.message).toContain('te***@cobil.kr');
     expect(notifPayload.recipients).toEqual(['master-1']);
@@ -153,7 +153,7 @@ describe('D-15 P3 recoverAccount tests (#48, #49)', () => {
       email,
       role: 'staff',
       rank: '사원',
-      company_code: companyCode,
+      company_code: company_code,
     };
     setupEnv([{ id: oldUid, data: () => oldData, ref: { delete: oldDocDeleteMock } }]);
 
@@ -172,7 +172,7 @@ describe('D-15 P3 recoverAccount tests (#48, #49)', () => {
       email,
       role: 'master',
       rank: '대표',
-      company_code: companyCode,
+      company_code: company_code,
     };
     const masterDocs = [
       { id: oldUid, data: () => ({ role: 'master' }) },
