@@ -388,9 +388,9 @@ describe('SEC-2 Firestore Security Rules', () => {
       await assertFails(bMasterDb.collection('BranchCodes').doc('code_a').get());
     });
 
-    it('정상: 같은 회사 사용자의 BranchCodes get', async () => {
+    it('거부: 같은 회사 사용자의 BranchCodes get(서버 API 전용)', async () => {
       const aMasterDb = testEnv.authenticatedContext('master_a').firestore();
-      await assertSucceeds(aMasterDb.collection('BranchCodes').doc('code_a').get());
+      await assertFails(aMasterDb.collection('BranchCodes').doc('code_a').get());
     });
   });
 

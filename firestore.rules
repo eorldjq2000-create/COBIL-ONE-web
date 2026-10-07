@@ -348,7 +348,7 @@ service cloud.firestore {
 
     // BranchCodes Collection
     match /BranchCodes/{code} {
-      allow read: if isAuthenticated() && belongsToCompany(resource.data.company_code);
+      allow read: if false;
     }
 
     // Users Collection
@@ -404,15 +404,7 @@ service cloud.firestore {
 
       match /BranchTransfers/{transferId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create: if isAuthenticated() && belongsToCompany(companyCode)
-          && request.resource.data.status == 'PENDING'
-          && request.resource.data.keys().hasOnly(['staff_uid', 'staff_name', 'from_branch', 'to_branch', 'status', 'requested_at', 'requested_by_name', 'requested_by_uid'])
-          && request.resource.data.get('staff_uid', '') is string && request.resource.data.staff_uid != ''
-          && request.resource.data.get('to_branch', '') is string && request.resource.data.to_branch != ''
-          && request.resource.data.requested_by_uid == request.auth.uid
-          && request.resource.data.requested_at == request.time
-          && exists(/databases/$(database)/documents/Users/$(request.resource.data.staff_uid))
-          && get(/databases/$(database)/documents/Users/$(request.resource.data.staff_uid)).data.company_code == companyCode;
+        allow create: if false;
         allow update, delete: if false;
       }
 

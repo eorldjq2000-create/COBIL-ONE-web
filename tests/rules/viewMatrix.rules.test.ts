@@ -263,8 +263,8 @@ describe('viewMatrix & BUNDLE-C rules tests', () => {
     }));
   });
 
-  it('BranchTransfers: 정상 PENDING 생성 성공 (본인 uid, serverTimestamp, 같은 회사 대상)', async () => {
-    await assertSucceeds(getDb('vm_staff_a').collection('Companies').doc('VM_COMP_A').collection('BranchTransfers').doc('t_new').set({
+  it('거부: 직원의 BranchTransfers 직접 생성(서버 API 전용)', async () => {
+    await assertFails(getDb('vm_staff_a').collection('Companies').doc('VM_COMP_A').collection('BranchTransfers').doc('t_new').set({
       staff_uid: 'vm_staff_a_custom_false',
       staff_name: '직원',
       from_branch: 'HQ',
@@ -274,6 +274,10 @@ describe('viewMatrix & BUNDLE-C rules tests', () => {
       requested_by_name: '신청자',
       requested_by_uid: 'vm_staff_a',
     }));
+    await testEnv.withSecurityRulesDisabled(async (c) => {
+      const snap = await c.firestore().collection('Companies').doc('VM_COMP_A').collection('BranchTransfers').doc('t_new').get();
+      expect(snap.exists).toBe(false);
+    });
   });
 
   it('BranchTransfers: status APPROVED 생성 실패 및 DB 불변 검증', async () => {
