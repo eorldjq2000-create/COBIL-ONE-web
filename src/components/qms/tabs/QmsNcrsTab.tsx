@@ -1,17 +1,46 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Lock } from "lucide-react";
+import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { isDocumentAccessible } from "@/lib/retentionAccess";
 
 interface QmsNcrsTabProps {
   ncrs: any[];
   onDisposition: (ncrId: string, action: string) => void;
+  onRefresh?: () => void;
 }
 
-export function QmsNcrsTab({ ncrs, onDisposition }: QmsNcrsTabProps) {
+export function QmsNcrsTab({ ncrs, onDisposition, onRefresh }: QmsNcrsTabProps) {
   const { t } = useLanguage();
+  const [escalatingId, setEscalatingId] = useState<string | null>(null);
+
+  const handleEscalate = async (ncr: any) => {
+    if (escalatingId) return;
+    setEscalatingId(ncr.id);
+    try {
+      const res = await fetch(`/api/qms/ncrs/${ncr.id}/escalate-capa`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: ncr.title }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || t("CAPA 승격 실패"));
+        return;
+      }
+      const capaNo = data.capaNumber || data.id || "";
+      toast.success(capaNo ? `${capaNo}: ${t("CAPA 승격 완료")}` : t("CAPA 승격 완료"));
+      if (onRefresh) {
+        onRefresh();
+      }
+    } catch {
+      toast.error(t("CAPA 승격 중 오류가 발생했습니다."));
+    } finally {
+      setEscalatingId(null);
+    }
+  };
 
   return (
     <div className="bg-white dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700 rounded-xl overflow-hidden shadow-sm">
@@ -84,22 +113,37 @@ export function QmsNcrsTab({ ncrs, onDisposition }: QmsNcrsTabProps) {
                     )}
                   </td>
                   <td className="p-3 text-right">
-                    {n.stage !== "CLOSED" && n.status !== "CLOSED" && (
-                      <div className="flex items-center justify-end gap-1">
+                    <div className="flex items-center justify-end gap-1 flex-wrap">
+                      {n.stage === "CAPA_ESCALATED" || n.capa_id ? (
+                        <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 font-mono">
+                          {n.capa_number || n.capa_id || t("CAPA 승격됨")}
+                        </span>
+                      ) : (
                         <button
-                          onClick={() => onDisposition(n.id, "SCRAP")}
-                          className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400 rounded text-[10px] font-bold transition"
+                          disabled={escalatingId === n.id}
+                          onClick={() => handleEscalate(n)}
+                          className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 rounded text-[10px] font-bold transition disabled:opacity-50"
                         >
-                          {t("폐기")}
+                          {escalatingId === n.id ? t("승격 중...") : t("CAPA 승격")}
                         </button>
-                        <button
-                          onClick={() => onDisposition(n.id, "REWORK")}
-                          className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400 rounded text-[10px] font-bold transition"
-                        >
-                          {t("재작업")}
-                        </button>
-                      </div>
-                    )}
+                      )}
+                      {n.stage !== "CLOSED" && n.status !== "CLOSED" && (
+                        <>
+                          <button
+                            onClick={() => onDisposition(n.id, "SCRAP")}
+                            className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400 rounded text-[10px] font-bold transition"
+                          >
+                            {t("폐기")}
+                          </button>
+                          <button
+                            onClick={() => onDisposition(n.id, "REWORK")}
+                            className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400 rounded text-[10px] font-bold transition"
+                          >
+                            {t("재작업")}
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );

@@ -23,8 +23,8 @@ export async function POST(
     const body = await req.json().catch(() => ({}));
     const {
       title,
-      d1_team = ['품질보증팀', '생산기술팀'],
-      d3_containment = '해당 LOT 즉시 출고 보류 및 전수 선별 검사',
+      d1_team,
+      d3_containment,
       target_date,
     } = body;
 
@@ -71,9 +71,9 @@ export async function POST(
         lot_number: lotNumber,
         affected_qty: Number(ncrData.affected_qty || 0),
         status: 'D1_TEAM_ASSIGNED',
-        d1_team: Array.isArray(d1_team) ? d1_team : [d1_team],
+        d1_team: Array.isArray(d1_team) ? d1_team : (d1_team ? [d1_team] : []),
         d2_problem: `[${itemName} / LOT: ${lotNumber}] ${defectDesc}`,
-        d3_containment,
+        d3_containment: typeof d3_containment === 'string' ? d3_containment : '',
         d4_root_cause_5why: '',
         d5_corrective_action: '',
         d6_implementation_plan: '',

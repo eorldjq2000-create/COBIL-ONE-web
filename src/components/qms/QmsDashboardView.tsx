@@ -12,6 +12,7 @@ import ModalPortal from "@/components/common/ModalPortal";
 import { QmsStatsCards } from "./components/QmsStatsCards";
 import { QmsInspectionsTab } from "./tabs/QmsInspectionsTab";
 import { QmsNcrsTab } from "./tabs/QmsNcrsTab";
+import { QmsCapasTab } from "./tabs/QmsCapasTab";
 import { QmsHoldsTab } from "./tabs/QmsHoldsTab";
 import { QmsFinishedGoodsTab } from "./tabs/QmsFinishedGoodsTab";
 import { QmsInspectionModal } from "./modals/QmsInspectionModal";
@@ -25,20 +26,11 @@ import { QmsSpecEditorModal } from "./modals/QmsSpecEditorModal";
 import { QmsConcessionModal } from "./modals/QmsConcessionModal";
 import type { QmsSpec } from "@/lib/qms/qmsSpecTypes";
 import { apiFetch } from "@/lib/apiClient";
-import {
-  parseQmsList,
-  buildDispositionRequest,
-  buildInspectionRequest,
-  buildReleaseHoldRequest,
-} from "./qmsDashboardData";
-
+import { parseQmsList, buildDispositionRequest, buildInspectionRequest, buildReleaseHoldRequest } from "./qmsDashboardData";
 import { QmsTabNav, type QmsTab } from "./components/QmsTabNav";
 import { QmsHeaderActions } from "./components/QmsHeaderActions";
 
-const MobileBarcodeScanner = dynamic(
-  () => import("@/components/mobile/MobileBarcodeScanner"),
-  { ssr: false }
-);
+const MobileBarcodeScanner = dynamic(() => import("@/components/mobile/MobileBarcodeScanner"), { ssr: false });
 
 export default function QmsDashboardView() {
   const { t } = useLanguage();
@@ -349,7 +341,8 @@ export default function QmsDashboardView() {
           onRequestConcession={(insp) => setConcessionInsp(insp)}
         />
       )}
-      {activeTab === "ncrs" && <QmsNcrsTab ncrs={ncrs} onDisposition={handleDisposition} />}
+      {activeTab === "ncrs" && <QmsNcrsTab ncrs={ncrs} onDisposition={handleDisposition} onRefresh={fetchQmsData} />}
+      {activeTab === "capas" && <QmsCapasTab />}
       {activeTab === "holds" && <QmsHoldsTab holds={holds} onReleaseHold={handleReleaseHold} loadError={holdsError} />}
       {activeTab === "instruments" && <QmsInstrumentsTab />}
       {activeTab === "finishedGoods" && hasProductionModule && <QmsFinishedGoodsTab />}

@@ -157,6 +157,36 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'capaId는 필수 필드입니다.' }, { status: 400 });
     }
 
+    const ARRAY_8D_KEYS = new Set(['d1_team', 'd4_root_cause_5why']);
+    const STRING_8D_KEYS = new Set([
+      'd2_problem',
+      'd3_containment',
+      'd5_corrective_action',
+      'd6_implementation_plan',
+      'd7_prevent_recurrence',
+    ]);
+    const ALLOWED_8D_KEYS = new Set([...ARRAY_8D_KEYS, ...STRING_8D_KEYS]);
+
+    const sanitized8D: Record<string, string | string[]> = {};
+    if (eightDUpdates && typeof eightDUpdates === 'object' && !Array.isArray(eightDUpdates)) {
+      for (const [key, val] of Object.entries(eightDUpdates)) {
+        if (!ALLOWED_8D_KEYS.has(key)) {
+          continue;
+        }
+        if (ARRAY_8D_KEYS.has(key)) {
+          if (!Array.isArray(val) || !val.every((item) => typeof item === 'string')) {
+            return NextResponse.json({ error: 'INVALID_8D_FIELD' }, { status: 400 });
+          }
+          sanitized8D[key] = val;
+        } else if (STRING_8D_KEYS.has(key)) {
+          if (typeof val !== 'string' || val.length > 2000) {
+            return NextResponse.json({ error: 'INVALID_8D_FIELD' }, { status: 400 });
+          }
+          sanitized8D[key] = val;
+        }
+      }
+    }
+
     const adminDb = getAdminDb();
     const docRef = adminDb
       .collection('Companies')
@@ -191,11 +221,9 @@ export async function PATCH(req: NextRequest) {
         patchFields.effectiveness_verified = effectiveness_verified;
       }
 
-      if (eightDUpdates && typeof eightDUpdates === 'object') {
-        Object.keys(eightDUpdates).forEach((k) => {
-          patchFields[k] = eightDUpdates[k];
-        });
-      }
+      Object.keys(sanitized8D).forEach((k) => {
+        patchFields[k] = sanitized8D[k];
+      });
 
       tx.update(docRef, patchFields);
 
