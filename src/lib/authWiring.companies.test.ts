@@ -13,6 +13,10 @@ vi.mock('@/lib/api-auth', () => ({
   verifyUser: mocks.verifyUser,
 }));
 
+vi.mock('@/lib/audit/wormLogger', () => ({
+  logWORMEvent: vi.fn().mockResolvedValue({ success: true }),
+}));
+
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: () => ({
     collection: vi.fn(() => ({
