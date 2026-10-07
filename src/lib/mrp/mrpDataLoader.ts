@@ -44,12 +44,12 @@ export async function loadMrpInput(
 
   if (!bomData) {
     const qSnap = await companyRef.collection('BOM').where('product_id', '==', targetProductId).limit(1).get();
-    readCount += qSnap.docs.length;
+    readCount += qSnap.empty ? 0 : qSnap.docs.length;
     if (!qSnap.empty) {
       bomData = qSnap.docs[0].data() as Record<string, unknown>;
     } else {
       const cSnap = await companyRef.collection('BOM').where('product_code', '==', targetProductId).limit(1).get();
-      readCount += cSnap.docs.length;
+      readCount += cSnap.empty ? 0 : cSnap.docs.length;
       if (!cSnap.empty) bomData = cSnap.docs[0].data() as Record<string, unknown>;
     }
   }
@@ -110,7 +110,7 @@ export async function loadMrpInput(
         if (!flags.cycleProductCodes.includes(m.sku_code)) flags.cycleProductCodes.push(m.sku_code);
       } else if (depth < MAX_DEPTH) {
         const subSnap = await companyRef.collection('BOM').where('product_code', '==', m.sku_code).limit(1).get();
-        readCount += subSnap.docs.length;
+        readCount += subSnap.empty ? 0 : subSnap.docs.length;
         if (!subSnap.empty) {
           const subData = subSnap.docs[0].data() as Record<string, unknown>;
           const subMats = (Array.isArray(subData.materials) ? subData.materials : []) as RawMaterial[];

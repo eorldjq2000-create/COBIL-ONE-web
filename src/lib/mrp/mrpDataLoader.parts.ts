@@ -113,24 +113,28 @@ export async function loadOpenPoItems(
 ): Promise<{ openPoItems: OpenPoItem[]; poReadCount: number }> {
   let poReadCount = 0;
   const poSnap = await companyRef.collection('PurchaseOrders').limit(200).get();
-  poReadCount += poSnap.docs.length;
-  if (poSnap.docs.length >= 200) flags.openPoTruncated = true;
+  poReadCount += poSnap.empty ? 0 : poSnap.docs.length;
+  if (!poSnap.empty && poSnap.docs.length >= 200) flags.openPoTruncated = true;
 
   const openPoItems: OpenPoItem[] = [];
-  for (const poDoc of poSnap.docs) {
-    const st = String(poDoc.data()?.status || '').toUpperCase().trim();
-    if (CLOSED_PO_STATUSES.has(st)) continue;
-    const itemsSnap = await poDoc.ref.collection('Items').get();
-    poReadCount += itemsSnap.docs.length;
-    for (const itDoc of itemsSnap.docs) {
-      const d = itDoc.data() || {};
-      const q = Number(d.quantity ?? d.qty ?? d.order_qty ?? 0) || 0;
-      if (q > 0) {
-        openPoItems.push({
-          sku: d.sku_code || d.item_id ? String(d.sku_code || d.item_id).replace(/\s+/g, '').toUpperCase() : undefined,
-          name: d.item_name || d.name ? String(d.item_name || d.name).trim() : undefined,
-          qty: q,
-        });
+  if (!poSnap.empty) {
+    for (const poDoc of poSnap.docs) {
+      const st = String(poDoc.data()?.status || '').toUpperCase().trim();
+      if (CLOSED_PO_STATUSES.has(st)) continue;
+      const itemsSnap = await poDoc.ref.collection('Items').get();
+      poReadCount += itemsSnap.empty ? 0 : itemsSnap.docs.length;
+      if (!itemsSnap.empty) {
+        for (const itDoc of itemsSnap.docs) {
+          const d = itDoc.data() || {};
+          const q = Number(d.quantity ?? d.qty ?? d.order_qty ?? 0) || 0;
+          if (q > 0) {
+            openPoItems.push({
+              sku: d.sku_code || d.item_id ? String(d.sku_code || d.item_id).replace(/\s+/g, '').toUpperCase() : undefined,
+              name: d.item_name || d.name ? String(d.item_name || d.name).trim() : undefined,
+              qty: q,
+            });
+          }
+        }
       }
     }
   }
