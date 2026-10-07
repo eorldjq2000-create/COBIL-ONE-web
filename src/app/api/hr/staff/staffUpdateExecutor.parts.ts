@@ -1,0 +1,77 @@
+import { Firestore, WriteBatch } from "firebase-admin/firestore";
+import { resolveBranchRef } from "@/lib/branch/branchMaster";
+
+export class StaffUpdateError extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.name = 'StaffUpdateError';
+    this.status = status;
+  }
+}
+
+export async function resolveAllowedBranchUids(
+  adminDb: Firestore,
+  company_code: string,
+  allowedBranches: unknown
+): Promise<string[]> {
+  if (allowedBranches === null) return [];
+  if (!Array.isArray(allowedBranches)) {
+    throw new StaffUpdateError('허용 지점 목록 형식이 올바르지 않습니다.', 400);
+  }
+  if (allowedBranches.length === 0) return [];
+  if (allowedBranches.length > 28) {
+    throw new StaffUpdateError('허용 지점은 최대 28개까지 지정할 수 있습니다.', 400);
+  }
+
+  const uids: string[] = [];
+  for (const rawName of allowedBranches) {
+    if (typeof rawName !== 'string' || !rawName.trim()) {
+      throw new StaffUpdateError('존재하지 않는 지점입니다.', 400);
+    }
+    const ref = await resolveBranchRef(adminDb, company_code, { branch_name: rawName });
+    if (!ref) {
+      throw new StaffUpdateError('존재하지 않는 지점입니다.', 400);
+    }
+    // 본사 별칭 제외 (본사는 항상 허용이라 uid null)
+    if (ref.uid === null) continue;
+    uids.push(ref.uid);
+  }
+
+  const uniqueUids = Array.from(new Set(uids));
+  if (uniqueUids.length > 28) {
+    throw new StaffUpdateError('허용 지점은 최대 28개까지 지정할 수 있습니다.', 400);
+  }
+  return uniqueUids;
+}
+
+export async function removeTargetFromDepartments(
+  adminDb: Firestore,
+  company_code: string,
+  targetUid: string,
+  prevDeptIds: string[],
+  batch: WriteBatch
+): Promise<void> {
+  if (!Array.isArray(prevDeptIds) || prevDeptIds.length === 0) return;
+  const chunkSize = 10;
+  for (let i = 0; i < prevDeptIds.length; i += chunkSize) {
+    const chunk = prevDeptIds.slice(i, i + chunkSize);
+    const deptDocs = await adminDb
+      .collection("Companies")
+      .doc(company_code)
+      .collection("Departments")
+      .where("__name__", "in", chunk)
+      .get();
+
+    deptDocs.forEach((dDoc) => {
+      const dData = dDoc.data();
+      const memberUids: string[] = dData.member_uids || [];
+      const updatedMembers = memberUids.filter((u) => u !== targetUid);
+      const deptUpdate: any = { member_uids: updatedMembers };
+      if (dData.head_uid === targetUid) {
+        deptUpdate.head_uid = null;
+      }
+      batch.update(dDoc.ref, deptUpdate);
+    });
+  }
+}

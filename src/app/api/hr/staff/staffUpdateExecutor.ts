@@ -1,12 +1,22 @@
 import { FieldValue, Firestore, DocumentSnapshot } from "firebase-admin/firestore";
 import { logWORMEvent } from "@/lib/audit/wormLogger";
 import { notifyMasterOfStaffChange } from "./staffChangeNotify";
+import { actorBranchUid } from "@/lib/branch/docBranch";
+import {
+  StaffUpdateError,
+  resolveAllowedBranchUids,
+  removeTargetFromDepartments,
+} from "./staffUpdateExecutor.parts";
+
+export { StaffUpdateError };
 
 export interface ExecuteStaffUpdateParams {
   adminDb: Firestore;
   company_code: string;
   uid: string;
   callerRole?: string;
+  callerUser?: any;
+  caller?: any;
   targetUid: string;
   targetUserDoc: DocumentSnapshot;
   safeUpdates: Record<string, any>;
@@ -20,9 +30,12 @@ export async function executeStaffUpdate({
   company_code,
   uid,
   callerRole,
+  callerUser,
+  caller,
   targetUid,
   targetUserDoc,
   safeUpdates,
+  updates,
   prevWorkType,
   isTransitioningToRestricted,
 }: ExecuteStaffUpdateParams) {
@@ -43,36 +56,26 @@ export async function executeStaffUpdate({
     join_date: prevJoinDate,
   };
 
+  // BR-C2: custom_permissions.allowedBranches 가 오면 지점 마스터로 uid 배열 검증
+  const targetAllowedBranches =
+    safeUpdates.custom_permissions?.allowedBranches !== undefined
+      ? safeUpdates.custom_permissions.allowedBranches
+      : updates?.custom_permissions?.allowedBranches;
+
+  if (targetAllowedBranches !== undefined) {
+    const uids = await resolveAllowedBranchUids(adminDb, company_code, targetAllowedBranches);
+    safeUpdates.allowed_branch_uids = uids;
+  }
+
   if (isTransitioningToRestricted) {
     safeUpdates.rank = '사원';
     safeUpdates.permission_level = 1;
     safeUpdates.dept_ids = [];
     safeUpdates.custom_permissions = FieldValue.delete();
+    safeUpdates.allowed_branch_uids = [];
 
     const prevDeptIds: string[] = Array.isArray(prevData.dept_ids) ? prevData.dept_ids : [];
-    if (prevDeptIds.length > 0) {
-      const chunkSize = 10;
-      for (let i = 0; i < prevDeptIds.length; i += chunkSize) {
-        const chunk = prevDeptIds.slice(i, i + chunkSize);
-        const deptDocs = await adminDb
-          .collection("Companies")
-          .doc(company_code)
-          .collection("Departments")
-          .where("__name__", "in", chunk)
-          .get();
-
-        deptDocs.forEach((dDoc) => {
-          const dData = dDoc.data();
-          const memberUids: string[] = dData.member_uids || [];
-          const updatedMembers = memberUids.filter((u) => u !== targetUid);
-          const deptUpdate: any = { member_uids: updatedMembers };
-          if (dData.head_uid === targetUid) {
-            deptUpdate.head_uid = null;
-          }
-          batch.update(dDoc.ref, deptUpdate);
-        });
-      }
-    }
+    await removeTargetFromDepartments(adminDb, company_code, targetUid, prevDeptIds, batch);
   }
 
   batch.update(targetUserRef, safeUpdates);
@@ -97,18 +100,11 @@ export async function executeStaffUpdate({
   if (isTransitioningToRestricted) {
     try {
       await logWORMEvent({
-        company_code,
-        operator_uid: uid,
-        actionType: 'UPDATE',
-        targetModule: 'Users',
-        targetId: targetUid,
-        changesBefore,
+        company_code, operator_uid: uid, actionType: 'UPDATE', targetModule: 'Users',
+        targetId: targetUid, changesBefore,
         changesAfter: {
-          rank: newRank,
-          work_type: newWorkType,
-          dept_ids: nextData.dept_ids,
-          custom_permissions: newCustomPerms,
-          join_date: newJoinDate,
+          rank: newRank, work_type: newWorkType, dept_ids: nextData.dept_ids,
+          custom_permissions: newCustomPerms, join_date: newJoinDate,
         },
       });
     } catch (e) {
@@ -179,9 +175,17 @@ export async function executeStaffUpdate({
   }
 
   // 3. 레거시 감사 로그 (Audit Trail)
+  let callerUserObj = callerUser || caller;
+  if (!callerUserObj && uid) {
+    const callerDoc = await adminDb.collection("Users").doc(uid).get();
+    callerUserObj = callerDoc.exists ? callerDoc.data() : null;
+  }
+  const callerBranchUid = actorBranchUid(callerUserObj);
+
   const auditRef = adminDb.collection("Companies").doc(company_code).collection("AuditTrailLogs").doc();
   await auditRef.set({
     event_type: "UPDATE_STAFF", operator_id: uid, target_uid: targetUid, changes: safeUpdates,
     timestamp: FieldValue.serverTimestamp(),
+    branch_uid: callerBranchUid,
   });
 }

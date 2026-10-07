@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { RankWeight, RankType } from '@/constants/rankWeight';
-import { isHqBranch, sameBranch } from '@/lib/branch/isHqBranch';
+import { resolveBranchRef, BranchRef } from '@/lib/branch/branchMaster';
+import { resolveBranchInput, handleRequestTransfer } from './transferHandlers.parts';
+
+export { handleRequestTransfer };
 
 export interface StaffTransferContext {
   db: any;
@@ -20,7 +23,9 @@ export interface StaffTransferContext {
 }
 
 export async function handleImmediateTransfer(ctx: StaffTransferContext): Promise<NextResponse> {
-  const { isDirectorOrAbove, targetUid, myUid, isMaster, targetWeight, myWeight, payload, targetRef } = ctx;
+  const {
+    isDirectorOrAbove, targetUid, myUid, isMaster, targetWeight, myWeight, payload, targetRef, targetData, db, myCompany,
+  } = ctx;
   if (!isDirectorOrAbove) {
     return NextResponse.json({ error: '이사급 이상만 즉시 인사이동할 수 있습니다.' }, { status: 403 });
   }
@@ -30,14 +35,38 @@ export async function handleImmediateTransfer(ctx: StaffTransferContext): Promis
   if (!isMaster && targetWeight >= myWeight) {
     return NextResponse.json({ error: '동급 또는 상급자는 인사이동할 수 없습니다.' }, { status: 403 });
   }
-  const { toBranch } = payload || {};
-  if (!toBranch) return NextResponse.json({ error: '이동할 지점 정보가 필요합니다.' }, { status: 400 });
-  await targetRef.update({ branch: toBranch, custom_permissions: {} });
+
+  const ref = await resolveBranchInput(db, myCompany, payload);
+  if (!ref) {
+    return NextResponse.json({ error: '존재하지 않는 지점입니다.' }, { status: 400 });
+  }
+
+  const fromBranch = targetData.branch || '본사';
+  const batch = db.batch();
+  batch.update(targetRef, {
+    branch: ref.name,
+    branch_uid: ref.uid,
+    custom_permissions: {},
+    allowed_branch_uids: [],
+  });
+
+  const transferRef = db.collection('Companies').doc(myCompany).collection('BranchTransfers').doc();
+  batch.set(transferRef, {
+    status: 'IMMEDIATE',
+    staff_uid: targetUid,
+    from_branch: fromBranch,
+    to_branch: ref.name,
+    to_branch_uid: ref.uid,
+    approved_at: FieldValue.serverTimestamp(),
+    requested_by_uid: myUid,
+  });
+  await batch.commit();
+
   return NextResponse.json({ success: true });
 }
 
 export async function handleAcceptTransfer(ctx: StaffTransferContext): Promise<NextResponse> {
-  const { isManagerOrAbove, payload, db, myCompany, isMaster, myWeight } = ctx;
+  const { isManagerOrAbove, payload, db, myCompany, isMaster, myWeight, myUid } = ctx;
   if (!isManagerOrAbove) {
     return NextResponse.json({ error: '지점장급 이상만 인사이동을 승인할 수 있습니다.' }, { status: 403 });
   }
@@ -74,9 +103,42 @@ export async function handleAcceptTransfer(ctx: StaffTransferContext): Promise<N
     return NextResponse.json({ error: '동급 또는 상급자의 인사이동은 승인할 수 없습니다.' }, { status: 403 });
   }
 
+  let targetBranchRef: BranchRef | null = null;
+  let queryFailed = false;
+  try {
+    targetBranchRef = await resolveBranchRef(db, myCompany, {
+      branch_uid: transferData.to_branch_uid,
+      branch_name: transferData.to_branch,
+    });
+  } catch {
+    queryFailed = true;
+  }
+
+  if (!queryFailed && !targetBranchRef) {
+    return NextResponse.json({
+      error: '대상 지점이 변경되었거나 삭제되었습니다.',
+      code: 'BRANCH_CHANGED',
+    }, { status: 409 });
+  }
+
   const batch = db.batch();
-  batch.update(staffRef, { branch: transferData.to_branch, custom_permissions: {} });
-  batch.update(transferRef, { status: 'APPROVED' });
+  if (targetBranchRef) {
+    batch.update(staffRef, {
+      branch: targetBranchRef.name,
+      branch_uid: targetBranchRef.uid,
+      custom_permissions: {},
+      allowed_branch_uids: [],
+    });
+    batch.update(transferRef, {
+      status: 'APPROVED',
+      approved_at: FieldValue.serverTimestamp(),
+      approved_by_uid: myUid,
+      to_branch_uid: targetBranchRef.uid,
+    });
+  } else {
+    batch.update(staffRef, { branch: transferData.to_branch, custom_permissions: {} });
+    batch.update(transferRef, { status: 'APPROVED' });
+  }
   await batch.commit();
 
   return NextResponse.json({ success: true });
@@ -101,80 +163,5 @@ export async function handleRejectTransfer(ctx: StaffTransferContext): Promise<N
   await transferRef.update({
     status: 'REJECTED',
   });
-  return NextResponse.json({ success: true });
-}
-
-export async function handleRequestTransfer(ctx: StaffTransferContext): Promise<NextResponse> {
-  const {
-    db,
-    myCompany,
-    myUid,
-    myData,
-    myWeight,
-    isMaster,
-    isManagerOrAbove,
-    targetUid,
-    targetData,
-    targetWeight,
-    payload,
-  } = ctx;
-
-  if (!isManagerOrAbove) {
-    return NextResponse.json({ error: '부장급 이상만 인사이동을 요청할 수 있습니다.' }, { status: 403 });
-  }
-  if (targetUid === myUid) {
-    return NextResponse.json({ error: '본인을 인사이동할 수 없습니다.' }, { status: 400 });
-  }
-  if (!isMaster && targetWeight >= myWeight) {
-    return NextResponse.json({ error: '동급 또는 상급자는 인사이동할 수 없습니다.' }, { status: 403 });
-  }
-
-  const toBranch = payload?.toBranch;
-  if (!toBranch || typeof toBranch !== 'string') {
-    return NextResponse.json({ error: '이동할 지점 정보가 필요합니다.' }, { status: 400 });
-  }
-
-  const hrDoc = await db.collection('Companies').doc(myCompany).collection('Settings').doc('HR').get();
-  const hrData = hrDoc.exists ? hrDoc.data() : null;
-  const hrBranches: string[] = Array.isArray(hrData?.branches) ? hrData.branches : [];
-
-  const isValidBranch = hrBranches.includes(toBranch) || isHqBranch(toBranch);
-  if (!isValidBranch) {
-    return NextResponse.json({ error: '유효하지 않은 지점입니다.' }, { status: 400 });
-  }
-
-  const currentBranch = targetData.branch;
-  const currentIsHq = !currentBranch || isHqBranch(currentBranch);
-  const isSameBranch = currentIsHq ? isHqBranch(toBranch) : sameBranch(currentBranch, toBranch);
-  if (isSameBranch) {
-    return NextResponse.json({ error: '현재 소속 지점과 동일한 지점으로는 이동할 수 없습니다.' }, { status: 400 });
-  }
-
-  const transferSnap = await db
-    .collection('Companies')
-    .doc(myCompany)
-    .collection('BranchTransfers')
-    .where('staff_uid', '==', targetUid)
-    .get();
-
-  const hasPending = transferSnap.docs.some((doc: any) => doc.data()?.status === 'PENDING');
-  if (hasPending) {
-    return NextResponse.json({ error: '이미 대기 중인 인사이동 요청이 있습니다.' }, { status: 409 });
-  }
-
-  const fromBranch = targetData.branch || '본사';
-  const newTransferRef = db.collection('Companies').doc(myCompany).collection('BranchTransfers').doc();
-  const transferRecord = {
-    staff_uid: targetUid,
-    staff_name: targetData.user_name || '',
-    from_branch: fromBranch,
-    to_branch: toBranch,
-    status: 'PENDING' as const,
-    requested_at: FieldValue.serverTimestamp(),
-    requested_by_name: myData.user_name || '',
-    requested_by_uid: myUid,
-  };
-
-  await newTransferRef.set(transferRecord);
   return NextResponse.json({ success: true });
 }

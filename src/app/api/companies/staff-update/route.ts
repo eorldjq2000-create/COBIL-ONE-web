@@ -10,6 +10,7 @@ import {
   handleRejectTransfer,
   handleRequestTransfer,
 } from './transferHandlers';
+import { resolveBranchInput } from './transferHandlers.parts';
 
 export async function POST(req: NextRequest) {
   try {
@@ -98,6 +99,7 @@ export async function POST(req: NextRequest) {
         await targetRef.update({
           company_code: null, company_name: null, role: 'user', planType: 'PERSONAL', permission_level: 0, rank: '사원',
           custom_permissions: {}, moduleAccess: {}, dept_ids: [], branch: null, branch_id: null,
+          branch_uid: null, allowed_branch_uids: [],
         });
         return NextResponse.json({ success: true });
       }
@@ -110,8 +112,14 @@ export async function POST(req: NextRequest) {
         if (!isMaster && targetUid !== myUid && targetWeight >= myWeight) {
           return NextResponse.json({ error: '동급 또는 상급자의 지점은 변경할 수 없습니다.' }, { status: 403 });
         }
-        const { branch } = payload || {};
-        await targetRef.update({ branch: branch || null });
+        const ref = await resolveBranchInput(db, myCompany, payload);
+        if (!ref) {
+          return NextResponse.json({ error: '존재하지 않는 지점입니다.' }, { status: 400 });
+        }
+        await targetRef.update({
+          branch: ref.name,
+          branch_uid: ref.uid,
+        });
         return NextResponse.json({ success: true });
       }
 
