@@ -1,14 +1,18 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { ProductionOrderPayload } from '@/validators/scm.schema';
+import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export class ProductionService {
   /**
    * 생산 지시서 생성 (BOM 하위 품목 연산 및 재고 예약 뼈대)
    */
-  static async createOrder(company_code: string, payload: ProductionOrderPayload, uid: string) {
+  static async createOrder(company_code: string, payload: ProductionOrderPayload, uid: string, actorBranch?: string) {
     const db = getFirestore();
     const idempotencyRef = db.collection('Companies').doc(company_code).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
     const orderRef = db.collection('Companies').doc(company_code).collection('ProductionOrders').doc();
+
+    const actorBranchUidValue = actorBranch ?? await resolveActorBranchUid(db, company_code, uid);
+    const branchUid = docBranchUid({ actor: actorBranchUidValue });
 
     return await db.runTransaction(async (transaction) => {
       // 1. 멱등성 검증
@@ -65,7 +69,8 @@ export class ProductionService {
         status: "PLANNED",
         required_materials: requiredMaterials,
         created_at: FieldValue.serverTimestamp(),
-        created_by: uid
+        created_by: uid,
+        branch_uid: branchUid
       };
 
       transaction.set(orderRef, orderData);

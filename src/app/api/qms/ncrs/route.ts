@@ -4,6 +4,8 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
 import { apiError } from '@/lib/apiErrorResponse';
+import { docBranchUid } from '@/lib/branch/docBranch';
+import { buildNcrRecord, buildReworkWorkOrderData } from './route.parts';
 
 // GET /api/qms/ncrs - NCR 목록 조회
 export async function GET(req: NextRequest) {
@@ -38,20 +40,9 @@ export async function POST(req: NextRequest) {
     const companyRef = adminDb.collection('Companies').doc(company_code);
     const docRef = companyRef.collection('qms_ncrs').doc();
 
-    const ncrRecord = {
-      ncr_number: `NCR-${new Date().toISOString().slice(0, 7).replace('-', '')}-${docRef.id.slice(0, 5).toUpperCase()}`,
-      title: title || '부적합 보고서',
-      source: source || 'INSPECTION_FAILURE',
-      item: item || {},
-      lot: lot || {},
-      affected_qty: Number(affected_qty || 0),
-      disposed_qty_total: 0,
-      stage: 'UNDER_REVIEW',
-      issuer_name: user_name || '품질담당자',
-      issuer_id: uid,
-      notes: notes || '',
-      created_at: new Date().toISOString(),
-    };
+    const ncrRecord = buildNcrRecord({
+      docId: docRef.id, title, source, item, lot, affected_qty, notes, user_name, uid
+    });
     await docRef.set(ncrRecord);
     return NextResponse.json({ success: true, ncrId: docRef.id, record: ncrRecord }, { status: 201 });
   } catch (error: any) {
@@ -133,25 +124,20 @@ export async function PATCH(req: NextRequest) {
         }
 
         if (!hasExistingRework) {
+          const branchUid = docBranchUid({ source: ncrData, actor: authResult.userData });
           const workOrderRef = companyRef.collection('WorkOrders').doc();
           createdWorkOrderId = workOrderRef.id;
-          const workOrderData = {
-            order_number: `WO-REWORK-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${workOrderRef.id.slice(0, 4).toUpperCase()}`,
-            order_type: 'REWORK',
-            status: 'PENDING',
-            ncr_id: ncrId,
-            ncr_number: ncrData.ncr_number || '',
-            rework_reason: reason || ncrData.title || 'NCR 부적합 재작업',
-            target_item: ncrData.item || {},
-            target_lot: ncrData.lot || {},
-            target_quantity: newQty,
+          const workOrderData = buildReworkWorkOrderData({
+            workOrderId: workOrderRef.id,
+            ncrId,
+            ncrData,
+            newQty,
+            reason,
             company_code,
-            created_by_worker: uid,
-            created_by_name: user_name || '품질부서',
-            created_at: new Date().toISOString(),
-            emergency_bypass_active: false,
-            notes: `QMS NCR 처분결정에 따른 자동 생성 재작업 지시서 (NCR ID: ${ncrId})`,
-          };
+            uid,
+            user_name,
+            branchUid,
+          });
           transaction.set(workOrderRef, workOrderData);
           transaction.set(companyRef.collection('AuditTrailLogs').doc(), {
             event_type: 'CREATE_REWORK_WORKORDER_FROM_NCR',
@@ -160,6 +146,7 @@ export async function PATCH(req: NextRequest) {
             description: `NCR(${ncrId}) REWORK 처분에 따른 자동 재작업지시(WO: ${workOrderRef.id}) 생성`,
             ncr_id: ncrId,
             work_order_id: workOrderRef.id,
+            branch_uid: branchUid,
           });
         }
       }

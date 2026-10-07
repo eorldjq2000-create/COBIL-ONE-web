@@ -1,39 +1,27 @@
-import { Transaction, FieldValue, Firestore } from 'firebase-admin/firestore';
+import { Transaction, FieldValue } from 'firebase-admin/firestore';
 import { resolveYield } from './productionYield';
 import { matchInventoryItem } from '@/lib/production/matchInventoryItem';
 import { assertAvailable } from '@/lib/inventory/availableQty';
 import { stockChangeFor } from '@/lib/inventory/stockChangeFor';
 import { toKstDateString } from '@/lib/kst';
+import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
+import type {
+  ProductionOrderData,
+  InventoryDocItem,
+  MaterialRefAction,
+  ExecuteProductionCompleteParams,
+} from './executeProductionComplete.parts';
 
-interface RawMaterialItem {
-  name?: string; raw_material_name?: string; item_name?: string; required_qty?: number; required_quantity?: number; qty?: number; unit?: string; sku_code?: string; raw_material_id?: string;
-}
-interface ProductionOrderData {
-  product_name?: string; item_name?: string; order_no?: string; target_qty?: number; planned_qty?: number; quantity?: number;
-  warehouse_id?: string; warehouse_name?: string; unit?: string; required_materials?: RawMaterialItem[]; materials?: RawMaterialItem[];
-  product_code?: string; sku_code?: string; [key: string]: unknown;
-}
-
-interface InventoryDocItem {
-  id: string; item_name?: string; sku_code?: string; quantity?: number; [key: string]: unknown;
-}
-
-interface MaterialRefAction {
-  ref: FirebaseFirestore.DocumentReference; decreaseQty: number; invItem: InventoryDocItem;
-}
-
-interface ExecuteProductionCompleteParams {
-  db: Firestore; targetCompanyCode: string; orderId: string; idempotencyKey: string;
-  orderData: ProductionOrderData; whId: string; verifiedUid: string;
-  good_qty?: number; defect_qty?: number;
-}
+export type { ExecuteProductionCompleteParams, ProductionOrderData };
 
 export async function executeProductionComplete({
-  db, targetCompanyCode, orderId, idempotencyKey, orderData, whId, verifiedUid, good_qty, defect_qty
+  db, targetCompanyCode, orderId, idempotencyKey, orderData, whId, verifiedUid, good_qty, defect_qty, actorBranchUid
 }: ExecuteProductionCompleteParams): Promise<void> {
   const companyRef = db.collection('Companies').doc(targetCompanyCode);
   const idempotencyRef = companyRef.collection('IdempotentKeys').doc(idempotencyKey);
   const orderRef = companyRef.collection('ProductionOrders').doc(orderId);
+
+  const actorBranch = actorBranchUid ?? await resolveActorBranchUid(db, targetCompanyCode, verifiedUid);
 
   await db.runTransaction(async (transaction: Transaction) => {
     // 1. 모든 읽기(Read) 작업 선행
@@ -45,6 +33,8 @@ export async function executeProductionComplete({
     const freshOrder = (orderSnap.data() || orderData) as ProductionOrderData;
 
     if (freshOrder.status === 'COMPLETED') throw new Error("ALREADY_COMPLETED");
+
+    const branchUid = docBranchUid({ source: freshOrder, actor: actorBranch });
 
     const effectiveQty = freshOrder.planned_qty ?? freshOrder.target_qty ?? freshOrder.quantity;
     if (effectiveQty == null || isNaN(Number(effectiveQty)) || Number(effectiveQty) <= 0) {
@@ -125,7 +115,9 @@ export async function executeProductionComplete({
         date: dateStr,
         created_at: FieldValue.serverTimestamp(),
         created_by: verifiedUid,
-        note: `[${productName}] 생산 출고`, ...chg.txPatch
+        note: `[${productName}] 생산 출고`,
+        ...chg.txPatch,
+        branch_uid: branchUid,
       });
     }
 
@@ -148,7 +140,8 @@ export async function executeProductionComplete({
           date: dateStr,
           created_at: FieldValue.serverTimestamp(),
           created_by: verifiedUid,
-          note: '생산 완료 입고'
+          note: '생산 완료 입고',
+          branch_uid: branchUid,
         });
       } else {
         const newInvRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc();
@@ -176,7 +169,8 @@ export async function executeProductionComplete({
           date: dateStr,
           created_at: FieldValue.serverTimestamp(),
           created_by: verifiedUid,
-          note: '생산 완료 입고 (신규 생성)'
+          note: '생산 완료 입고 (신규 생성)',
+          branch_uid: branchUid,
         });
       }
     }

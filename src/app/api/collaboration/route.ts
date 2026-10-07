@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
 import { checkWritePermission } from "@/utils/permissions";
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 export async function POST(request: NextRequest) {
   try {
@@ -98,13 +99,15 @@ export async function POST(request: NextRequest) {
         });
         await batch.commit();
 
+        const branchUid = docBranchUid({ actor: userData });
         const auditRef = companyRef.collection("AuditTrailLogs").doc();
         await auditRef.set({
           event_type: "RESIGNATION_CONTRACT_MIGRATION",
           operator_id: uid,
           timestamp: new Date().toISOString(),
           description: `사직 승인 완료 및 계약 권한 자동 이양 성공 (퇴사자: ${employeeId} ➡️ 후임자: ${successorId})`,
-          raw_payload: payload
+          raw_payload: payload,
+          branch_uid: branchUid,
         });
 
         return NextResponse.json({ success: true, migratedCount: contractSnap.size });

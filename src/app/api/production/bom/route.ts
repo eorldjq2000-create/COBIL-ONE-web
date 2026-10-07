@@ -4,6 +4,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { checkWritePermission } from '@/utils/permissions';
 import { FieldValue } from 'firebase-admin/firestore';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 interface BomMaterialInput {
   name: string;
@@ -69,7 +70,8 @@ export async function POST(request: NextRequest) {
         return mat;
       }),
       created_at: FieldValue.serverTimestamp(),
-      created_by: uid
+      created_by: uid,
+      branch_uid: docBranchUid({ common: true })
     });
 
     return NextResponse.json({ success: true, id: bomRef.id, message: 'BOM이 성공적으로 등록되었습니다.' });

@@ -7,6 +7,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { checkWritePermission } from '@/utils/permissions';
 import { normalizeItemIdentifier } from '@/lib/scm/itemIdentifierAdapter';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 export async function PATCH(request: NextRequest) {
   const authResult = await verifyUser(request);
@@ -87,6 +88,7 @@ export async function POST(request: NextRequest) {
 
     const batch = adminDb.batch();
     const ordersCol = adminDb.collection('Companies').doc(company_code).collection('ProductionOrders');
+    const branchUid = docBranchUid({ actor: authResult.userData });
 
     let count = 0;
     for (const rawItem of items) {
@@ -112,7 +114,8 @@ export async function POST(request: NextRequest) {
           materials: rawItem.materials || [],
           created_by: uid,
           creator_name: userName,
-          created_at: FieldValue.serverTimestamp()
+          created_at: FieldValue.serverTimestamp(),
+          branch_uid: branchUid,
         });
         count++;
       }
