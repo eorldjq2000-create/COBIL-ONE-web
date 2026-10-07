@@ -68,7 +68,7 @@ describe('/api/production/pm MFA & Auth', () => {
     mocks.verifyTokenWithMfa.mockResolvedValue({
       uid: 'staff-1',
       decoded: { auth_time: 1000, mfa_auth_time: 1000, email: 'tech@cobil.com' },
-      userData: { company_code: 'COMP-1' },
+      userData: { company_code: 'COMP-1', role: 'admin' },
       status: 200,
     });
     const updateMock = vi.fn();

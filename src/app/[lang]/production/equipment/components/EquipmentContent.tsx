@@ -13,6 +13,7 @@ import { evaluateMoldMaintenanceSafeguard } from '@/lib/production/moldMaintenan
 import { useApiClient } from '@/lib/apiClient';
 import { AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
+import EquipmentPmPanel from './EquipmentPmPanel';
 
 export default function EquipmentContent() {
   const { t } = useLanguage();
@@ -120,6 +121,7 @@ export default function EquipmentContent() {
         equipments={equipments}
         onCreateWorkOrder={handleCreateWorkOrder}
       />
+      <EquipmentPmPanel />
 
       {/* 설비 리스트 카드 그리드 */}
       {loading ? (
