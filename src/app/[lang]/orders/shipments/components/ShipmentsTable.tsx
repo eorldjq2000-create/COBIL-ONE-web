@@ -13,6 +13,9 @@ import DocumentCompanyHeader from '@/components/documents/DocumentCompanyHeader'
 import { SalesReturnModal } from './SalesReturnModal';
 import { SalesReturnHistory } from './SalesReturnHistory';
 import { hasPermission } from '@/utils/permissions/clientPermissions';
+import { getShipmentStatus, getCarrier, getTracking, getOrderNo } from '@/lib/logistics/shipmentStatus';
+import { ShipmentStatusBadge } from './ShipmentStatusBadge';
+import { ShipmentRowActions } from './ShipmentRowActions';
 
 type ShipmentWithReturn = Shipment & { return_status?: 'PARTIAL' | 'FULL' | string; supply_amount?: number };
 
@@ -177,7 +180,7 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
             </thead>
             <tbody>
               {shipments.map((s) => {
-                const currentStatus = s.status || s.status_history?.[s.status_history.length - 1]?.status || 'READY';
+                const currentStatus = getShipmentStatus(s);
                 return (
                   <tr
                     key={s.id}
@@ -189,39 +192,16 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
                     >
                       {s.shipment_no || (s.id ? s.id.slice(0, 8).toUpperCase() : '-')}
                     </td>
-                    <td className="px-6 py-4 font-mono text-xs">{s.sales_order_no || s.order_number || s.sales_order_id || '-'}</td>
+                    <td className="px-6 py-4 font-mono text-xs">{getOrderNo(s) || s.sales_order_id || '-'}</td>
                     <td className="px-6 py-4 font-semibold text-xs">{s.client_name || '-'}</td>
-                    <td className="px-6 py-4 text-xs">{s.carrier_name || s.carrier || 'CJ대한통운'}</td>
-                    <td className="px-6 py-4 font-mono text-xs">{s.tracking_number || s.invoice_no || '-'}</td>
+                    <td className="px-6 py-4 text-xs">{getCarrier(s) || '-'}</td>
+                    <td className="px-6 py-4 font-mono text-xs">{getTracking(s) || '-'}</td>
                     <td className="px-6 py-4">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
-                            currentStatus === 'DELIVERED' || currentStatus === 'SHIPPED'
-                              ? 'bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400'
-                              : currentStatus === 'PARTIAL_SHIPPED'
-                              ? 'bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400'
-                              : 'bg-indigo-50 text-indigo-600 border-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400'
-                          }`}
-                        >
-                          {currentStatus === 'DELIVERED' || currentStatus === 'SHIPPED'
-                            ? t('출하완료')
-                            : currentStatus === 'PARTIAL_SHIPPED' ? t('부분출하') : t('출하준비')}
-                        </span>
-                        {(s as ShipmentWithReturn).return_status === 'PARTIAL' && (
-                          <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-50 text-rose-600 border border-rose-200">
-                            {t('부분반품')}
-                          </span>
-                        )}
-                        {(s as ShipmentWithReturn).return_status === 'FULL' && (
-                          <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-100 text-rose-700 border border-rose-300">
-                            {t('전량반품')}
-                          </span>
-                        )}
-                      </div>
+                      <ShipmentStatusBadge shipment={s} />
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex justify-end gap-1.5">
+                        <ShipmentRowActions shipment={s} />
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -245,8 +225,7 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
                         >
                           명세표
                         </button>
-                        {canWriteSales && (s.status === 'SHIPPED' || s.status === 'PARTIAL_SHIPPED'
-                          || currentStatus === 'SHIPPED' || currentStatus === 'PARTIAL_SHIPPED')
+                        {canWriteSales && ['SHIPPED', 'PARTIAL_SHIPPED', 'DELIVERED'].includes(currentStatus)
                           && Boolean(s.sales_order_id) && (s as ShipmentWithReturn).return_status !== 'FULL'
                           && (s as ShipmentWithReturn).supply_amount !== undefined && (
                           <button

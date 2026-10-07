@@ -6944,5 +6944,14 @@
   "창고 목록을 불러오지 못했습니다.": "Failed to load warehouses.",
   "수주 대장 목록을 불러오지 못했습니다.": "Failed to load sales orders.",
   "서버 통신 실패": "Server communication failed",
-  "출하 대상 수주서를 선택해 주세요.": "Please select a sales order to ship."
+  "출하 대상 수주서를 선택해 주세요.": "Please select a sales order to ship.",
+  "출하 준비": "Ready to Ship",
+  "배송완료": "Delivered",
+  "출하 확정": "Confirm Shipment",
+  "한 번 더 누르면 확정": "Press again to confirm",
+  "한 번 더 누르면 배송 완료": "Press again to mark delivered",
+  "출하가 확정되었습니다.": "Shipment confirmed.",
+  "배송 완료로 처리했습니다.": "Marked as delivered.",
+  "품목이 없는 옛 출하 지시입니다. 새 출하 지시 화면에서 다시 등록하세요.": "This is a legacy shipment order with no items. Please register it again on the new shipment order screen.",
+  "처리에 실패했습니다.": "Failed to process."
 }
