@@ -60,19 +60,23 @@ export async function GET(
       const listsSnap = await adminDb
         .collection('Companies')
         .doc(company_code)
-        .collection('Lists')
+        .collection('Inventory_Lists')
         .limit(500)
         .get();
 
       for (const listDoc of listsSnap.docs) {
+        const listData = listDoc.data() || {};
+        if (listData.is_deleted === true) {
+          continue;
+        }
+
         const remainingToFetch = FETCH_LIMIT - docs.length;
         if (remainingToFetch <= 0) {
           isTruncated = true;
           break;
         }
 
-        const listData = listDoc.data() || {};
-        const listName = (listData.list_name || listData.name || listData.title || listDoc.id) as string;
+        const listName = (listData.list_name || listDoc.id) as string;
 
         const itemsSnap = await adminDb
           .collection('Companies')

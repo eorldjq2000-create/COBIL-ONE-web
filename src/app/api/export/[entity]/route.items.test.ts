@@ -17,36 +17,30 @@ const mockAdminDb: any = {
     return {
       doc: () => ({
         collection: (subCol: string) => {
-          if (subCol === 'Lists') {
+          if (subCol === 'Inventory_Lists') {
             return {
               limit: (limitCount: number) => ({
                 get: async () => {
                   mocks.firestoreReads += 1;
-                  return {
-                    docs: listsData.slice(0, limitCount).map((l) => ({
-                      id: l.id,
-                      data: () => ({ list_name: l.name }),
-                    })),
-                  };
+                  return { docs: listsData.slice(0, limitCount).map((l) => ({ id: l.id, data: () => ({ list_name: l.name }) })) };
                 },
               }),
+            };
+          }
+          if (subCol === 'Lists') {
+            return {
               doc: (listId: string) => ({
-                collection: (nestedCol: string) => {
-                  if (nestedCol === 'Items') {
-                    return {
-                      limit: (itemLimit: number) => ({
-                        get: async () => {
-                          mocks.firestoreReads += 1;
-                          mocks.itemsQueriedLists.push(listId);
-                          const list = listsData.find((l) => l.id === listId);
-                          const items = list ? list.items.slice(0, itemLimit) : [];
-                          return { docs: items.map((it, idx) => ({ id: `item-${idx}`, data: () => it })) };
-                        },
-                      }),
-                    };
-                  }
-                  return {};
-                },
+                collection: (nestedCol: string) => nestedCol !== 'Items' ? {} : ({
+                  limit: (itemLimit: number) => ({
+                    get: async () => {
+                      mocks.firestoreReads += 1;
+                      mocks.itemsQueriedLists.push(listId);
+                      const list = listsData.find((l) => l.id === listId);
+                      const items = list ? list.items.slice(0, itemLimit) : [];
+                      return { docs: items.map((it, idx) => ({ id: `item-${idx}`, data: () => it })) };
+                    },
+                  }),
+                }),
               }),
             };
           }
