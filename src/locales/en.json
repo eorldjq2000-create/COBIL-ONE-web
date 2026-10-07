@@ -7133,5 +7133,9 @@
   "품질": "Quality",
   "최근 7일 기록": "Recent 7 Days Records",
   "설비": "Equipment",
-  "최근 7일간 OEE 기록이 없습니다.": "No OEE records in the last 7 days."
+  "최근 7일간 OEE 기록이 없습니다.": "No OEE records in the last 7 days.",
+  "코드 재발급": "Reissue Code",
+  "재발급 중...": "Reissuing...",
+  "초대 코드가 재발급되었습니다.": "Invitation code has been reissued.",
+  "코드 재발급 중 오류가 발생했습니다.": "An error occurred while reissuing the code."
 }

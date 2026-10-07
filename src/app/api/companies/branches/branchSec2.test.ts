@@ -118,7 +118,7 @@ describe('지점 보안 테스트 FIX-SX (branchSec2)', () => {
     expect(store[HR].branches).not.toContain('지점A');
   });
 
-  it('일반 직원 GET → branch_codes {}', async () => {
+  it('일반 직원 GET → branch_codes 키 없음', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'U1',
@@ -130,10 +130,10 @@ describe('지점 보안 테스트 FIX-SX (branchSec2)', () => {
     const res = await get();
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.branch_codes).toEqual({});
+    expect(body).not.toHaveProperty('branch_codes');
   });
 
-  it('HR 권한 GET → 코드 포함', async () => {
+  it('대표 GET → branch_codes 키 없음(코드는 codes API)', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'M1',
@@ -144,6 +144,6 @@ describe('지점 보안 테스트 FIX-SX (branchSec2)', () => {
     const res = await get();
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.branch_codes).toEqual({ 지점A: 'BR-SECRET' });
+    expect(body).not.toHaveProperty('branch_codes');
   });
 });

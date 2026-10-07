@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
 import { logPiiView } from "@/lib/audit/accessBeacon";
 import { StaffUser, BranchTransfer, PermTab, WorkType } from "./staff-management/types";
-import { addBranchAction, renameBranchAction, deleteBranchAction } from "./staff-management/branchActions";
+import { addBranchAction, renameBranchAction, deleteBranchAction, fetchBranchCodes } from "./staff-management/branchActions";
 import { requestTransferAction, acceptTransferAction, rejectTransferAction, changeBranchImmediateAction } from "./staff-management/transferActions";
 import { approveStaffAction, revokeStaffAction, toggleApproveAction, changeWorkTypeAction, changeRankAction, changeEmployeeIdAction } from "./staff-management/staffActions";
 
@@ -64,7 +64,11 @@ export function useStaffManagement() {
         if (res.ok) {
           const data = await res.json();
           setCompanyBranches(data.branches || []);
-          setBranchCodes(data.branch_codes || {});
+        }
+        if (appUser.role === "master") {
+          setBranchCodes(await fetchBranchCodes(apiFetch));
+        } else {
+          setBranchCodes({});
         }
       } catch (e) {
         console.error("StaffManagement branches load api error:", e);
@@ -177,7 +181,7 @@ export function useStaffManagement() {
     handleRevokeStaff: (uid: string, name: string) => revokeStaffAction(callApi, uid, name),
     handleAddBranch: (name: string) => addBranchAction(apiFetch, appUser?.company_code ?? undefined, name),
     handleRenameBranch: (oldName: string, newName: string) => renameBranchAction(apiFetch, appUser?.company_code ?? undefined, oldName, newName),
-    handleDeleteBranch: (branch: string) => deleteBranchAction(apiFetch, appUser?.company_code ?? undefined, branchCodes, branch),
+    handleDeleteBranch: (branch: string) => deleteBranchAction(apiFetch, appUser?.company_code ?? undefined, branch),
     handleRequestTransfer: (target: string) => requestTransferAction(showTransferModal, target, appUser, callApi),
     handleAcceptTransfer: (tr: BranchTransfer) => acceptTransferAction(tr, appUser?.company_code ?? undefined, callApi),
     handleRejectTransfer: (tr: BranchTransfer) => rejectTransferAction(tr, appUser?.company_code ?? undefined, callApi),

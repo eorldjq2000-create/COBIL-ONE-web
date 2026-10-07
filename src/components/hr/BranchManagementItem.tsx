@@ -2,10 +2,14 @@
 
 import React from 'react';
 import { Edit2, Check, Trash2 } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface BranchManagementItemProps {
   branch: string;
   branchCode?: string;
+  isMaster?: boolean;
+  isReissuing?: boolean;
+  onReissueCode?: (branchName: string) => void;
   editingBranch: string | null;
   editingBranchName: string;
   setEditingBranch: (b: string | null) => void;
@@ -17,6 +21,9 @@ interface BranchManagementItemProps {
 export function BranchManagementItem({
   branch,
   branchCode,
+  isMaster,
+  isReissuing,
+  onReissueCode,
   editingBranch,
   editingBranchName,
   setEditingBranch,
@@ -24,6 +31,7 @@ export function BranchManagementItem({
   handleRename,
   handleDelete,
 }: BranchManagementItemProps) {
+  const { t } = useLanguage();
   const isEditing = editingBranch === branch;
 
   return (
@@ -62,7 +70,18 @@ export function BranchManagementItem({
 
       {/* 지점 액션 버튼 */}
       {!isEditing && (
-        <div className="flex gap-1 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
+          {isMaster && (
+            <button
+              type="button"
+              disabled={isReissuing}
+              onClick={() => onReissueCode?.(branch)}
+              className="px-2 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg disabled:opacity-50 transition"
+              title={t('코드 재발급')}
+            >
+              {isReissuing ? t('재발급 중...') : t('코드 재발급')}
+            </button>
+          )}
           <button
             onClick={() => {
               setEditingBranch(branch);

@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
     if (action === "create") {
       return await handleCreateBranch(adminDb, company_code, branchName);
     } else if (action === "delete") {
-      return await handleDeleteBranch(adminDb, company_code, branchName, branchCodeToDelete);
+      return await handleDeleteBranch(adminDb, company_code, branchName);
     } else if (action === "rename") {
       return await handleRenameBranch(adminDb, company_code, oldBranchName, newBranchNameField);
     } else {

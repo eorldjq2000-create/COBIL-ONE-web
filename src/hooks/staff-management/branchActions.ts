@@ -30,13 +30,12 @@ export async function renameBranchAction(apiFetch: any, company_code: string | u
   }
 }
 
-export async function deleteBranchAction(apiFetch: any, company_code: string | undefined, branchCodes: Record<string, string>, branch: string) {
+export async function deleteBranchAction(apiFetch: any, company_code: string | undefined, branch: string) {
   if (!confirm(`'${branch}' 지점을 삭제하시겠습니까?`) || !company_code) return;
   try {
-    const codeToDelete = branchCodes[branch];
     const res = await apiFetch("/api/companies/branches", {
       method: "POST",
-      body: JSON.stringify({ action: "delete", company_code, branchName: branch, branchCodeToDelete: codeToDelete })
+      body: JSON.stringify({ action: "delete", company_code, branchName: branch })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
@@ -44,4 +43,13 @@ export async function deleteBranchAction(apiFetch: any, company_code: string | u
   } catch (error: any) {
     toast.error(error.message || "지점 삭제 실패");
   }
+}
+
+export async function fetchBranchCodes(apiFetch: any): Promise<Record<string, string>> {
+  const res = await apiFetch("/api/companies/branches/codes");
+  if (!res.ok) return {};
+  const { codes } = await res.json();
+  const map: Record<string, string> = {};
+  (codes || []).forEach((c: any) => { if (c.branch_name) map[c.branch_name] = c.code; });
+  return map;
 }

@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { useApiClient } from "@/lib/apiClient";
 import { BranchManagementItem } from './BranchManagementItem';
 import { isHqBranch } from '@/lib/branch/isHqBranch';
 
@@ -28,10 +30,37 @@ export default function BranchManagementModal({
   onRenameBranch,
 }: BranchManagementModalProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const apiFetch = useApiClient();
+  const isMaster = appUser?.role === "master";
+
   const [newBranchName, setNewBranchName] = useState("");
   const [editingBranch, setEditingBranch] = useState<string | null>(null);
   const [editingBranchName, setEditingBranchName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [reissuingBranch, setReissuingBranch] = useState<string | null>(null);
+  const [reissuedCodes, setReissuedCodes] = useState<Record<string, string>>({});
+
+  const currentBranchCodes = { ...branchCodes, ...reissuedCodes };
+
+  const handleReissueCode = async (branchName: string) => {
+    if (reissuingBranch) return;
+    try {
+      setReissuingBranch(branchName);
+      const res = await apiFetch("/api/companies/branches/codes", {
+        method: "POST",
+        body: JSON.stringify({ action: "reissue", branch_name: branchName })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "코드 재발급 실패");
+      setReissuedCodes(prev => ({ ...prev, [branchName]: data.code }));
+      toast.success(t('초대 코드가 재발급되었습니다.'));
+    } catch (e: any) {
+      toast.error(e.message || t('코드 재발급 중 오류가 발생했습니다.'));
+    } finally {
+      setReissuingBranch(null);
+    }
+  };
 
   const handleAdd = async () => {
     const trimmed = newBranchName.trim();
@@ -142,7 +171,10 @@ export default function BranchManagementModal({
               <BranchManagementItem
                 key={branch}
                 branch={branch}
-                branchCode={branchCodes[branch]}
+                branchCode={currentBranchCodes[branch]}
+                isMaster={isMaster}
+                isReissuing={reissuingBranch === branch}
+                onReissueCode={handleReissueCode}
                 editingBranch={editingBranch}
                 editingBranchName={editingBranchName}
                 setEditingBranch={setEditingBranch}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Firestore } from "firebase-admin/firestore";
+import { Firestore, FieldValue } from "firebase-admin/firestore";
 import { checkViewPermission } from "@/utils/permissions/serverPermissions";
 
 interface UserData {
@@ -65,9 +65,19 @@ export async function handleGetBranches(adminDb: Firestore, uid: string, userDat
     };
   });
 
+  if (hrDoc.exists && hrData.branch_codes !== undefined) {
+    try {
+      // ponytail: BR2 이관 뒤 제거
+      await adminDb.collection("Companies").doc(company_code).collection("Settings").doc("HR").update({
+        branch_codes: FieldValue.delete()
+      });
+    } catch {
+      // 실패해도 GET 200 유지
+    }
+  }
+
   return NextResponse.json({
     branches: hrData.branches || [],
-    branch_codes: hasHrPermission ? (hrData.branch_codes || {}) : {},
     payday: hrData.payday || '',
     transfers: hasHrPermission ? transfers : transfers.filter((t: any) => t.staff_uid === uid),
     staff: staff

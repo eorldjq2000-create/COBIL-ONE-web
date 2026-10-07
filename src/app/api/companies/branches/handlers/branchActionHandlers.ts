@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Firestore } from "firebase-admin/firestore";
+import { Firestore, FieldValue } from "firebase-admin/firestore";
 import crypto from "node:crypto";
 import { validateBranchName } from "@/lib/branch/branchName";
 
@@ -15,7 +15,7 @@ export class BranchApiError extends Error {
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_CODE_ATTEMPTS = 5;
 
-function generateCode(): string {
+export function generateCode(): string {
   let s = "";
   for (let i = 0; i < 8; i++) s += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
   return "BR-" + s;
@@ -43,12 +43,10 @@ export async function handleCreateBranch(adminDb: Firestore, company_code: strin
   const newCode = await adminDb.runTransaction(async (t) => {
     const hrDoc = await t.get(hrRef);
     let branches: string[] = [];
-    let branchCodes: Record<string, string> = {};
 
     if (hrDoc.exists) {
       const data = hrDoc.data();
       branches = data?.branches || [];
-      branchCodes = data?.branch_codes || {};
     }
 
     if (branches.includes(branchName)) {
@@ -65,9 +63,8 @@ export async function handleCreateBranch(adminDb: Firestore, company_code: strin
     if (!code) throw new BranchApiError(503, "초대 코드를 발급하지 못했습니다. 잠시 후 다시 시도하세요.");
 
     branches.push(branchName);
-    branchCodes[branchName] = code;
 
-    t.set(hrRef, { branches, branch_codes: branchCodes }, { merge: true });
+    t.set(hrRef, { branches, branch_codes: FieldValue.delete() }, { merge: true });
     t.set(adminDb.collection("BranchCodes").doc(code), {
       company_code: company_code,
       branch_name: branchName,
@@ -82,8 +79,7 @@ export async function handleCreateBranch(adminDb: Firestore, company_code: strin
 export async function handleDeleteBranch(
   adminDb: Firestore,
   company_code: string,
-  branchName: string,
-  branchCodeToDelete?: string
+  branchName: string
 ) {
   const hrRef = adminDb.collection("Companies").doc(company_code).collection("Settings").doc("HR");
 
@@ -96,28 +92,34 @@ export async function handleDeleteBranch(
     throw new BranchApiError(409, "소속 직원이 있는 지점은 삭제할 수 없습니다. 직원을 다른 지점으로 옮긴 뒤 삭제하세요.");
   }
 
+  const codeSnap = await adminDb.collection("BranchCodes")
+    .where("company_code", "==", company_code)
+    .where("branch_name", "==", branchName)
+    .get();
+
   await adminDb.runTransaction(async (t) => {
     const hrDoc = await t.get(hrRef);
     if (!hrDoc.exists) throw new BranchApiError(404, "존재하지 않는 지점입니다.");
 
     const data = hrDoc.data();
     let branches: string[] = data?.branches || [];
-    let branchCodes: Record<string, string> = data?.branch_codes || {};
     if (!branches.includes(branchName)) throw new BranchApiError(404, "존재하지 않는 지점입니다.");
 
     branches = branches.filter((b: string) => b !== branchName);
-    const targetCode = branchCodes[branchName];
-    delete branchCodes[branchName];
 
-    let targetCodeDoc = null;
-    if (targetCode) {
-      targetCodeDoc = await t.get(adminDb.collection("BranchCodes").doc(targetCode));
+    const legacyCode = data?.branch_codes?.[branchName];
+    let legacyCodeDoc = null;
+    if (legacyCode) {
+      legacyCodeDoc = await t.get(adminDb.collection("BranchCodes").doc(legacyCode));
     }
 
-    t.update(hrRef, { branches, branch_codes: branchCodes });
+    t.update(hrRef, { branches, branch_codes: FieldValue.delete() });
 
-    if (targetCode && targetCodeDoc?.exists && targetCodeDoc.data()?.company_code === company_code) {
-      t.delete(adminDb.collection("BranchCodes").doc(targetCode));
+    for (const doc of codeSnap.docs) {
+      t.delete(doc.ref);
+    }
+    if (legacyCode && legacyCodeDoc?.exists && legacyCodeDoc.data()?.company_code === company_code) {
+      t.delete(adminDb.collection("BranchCodes").doc(legacyCode));
     }
   });
 
@@ -143,24 +145,26 @@ export async function handleRenameBranch(
 
   const hrRef = adminDb.collection("Companies").doc(company_code).collection("Settings").doc("HR");
 
+  const codeSnap = await adminDb.collection("BranchCodes")
+    .where("company_code", "==", company_code)
+    .where("branch_name", "==", finalOld)
+    .get();
+
   await adminDb.runTransaction(async (t) => {
     const hrDoc = await t.get(hrRef);
     if (!hrDoc.exists) throw new BranchApiError(404, "존재하지 않는 지점입니다.");
     const data = hrDoc.data()!;
     let branches: string[] = data.branches || [];
-    let branchCodes: Record<string, string> = data.branch_codes || {};
 
     if (!branches.includes(finalOld)) throw new BranchApiError(404, "존재하지 않는 지점입니다.");
     if (branches.includes(finalNew)) throw new BranchApiError(409, "이미 같은 이름의 지점이 있습니다.");
 
     branches = branches.map((b: string) => b === finalOld ? finalNew : b);
-    const code = branchCodes[finalOld];
-    if (code) {
-      branchCodes[finalNew] = code;
-      delete branchCodes[finalOld];
-      t.update(adminDb.collection("BranchCodes").doc(code), { branch_name: finalNew });
+
+    for (const doc of codeSnap.docs) {
+      t.update(doc.ref, { branch_name: finalNew });
     }
-    t.update(hrRef, { branches, branch_codes: branchCodes });
+    t.update(hrRef, { branches, branch_codes: FieldValue.delete() });
   });
 
   // 해당 지점 소속 직원 branch 필드 일괄 업데이트 (복합 인덱스 회피)

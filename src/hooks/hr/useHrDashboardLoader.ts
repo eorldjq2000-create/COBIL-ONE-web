@@ -30,7 +30,7 @@ export function useHrDashboardLoader(params: UseHrDashboardLoaderParams) {
             if (res.ok) {
               const data = await res.json();
               return {
-                hrSettingsData: { branches: data.branches, branch_codes: data.branch_codes, payday: data.payday || "" },
+                hrSettingsData: { branches: data.branches, payday: data.payday || "" },
                 usersData: data.staff || []
               };
             }
