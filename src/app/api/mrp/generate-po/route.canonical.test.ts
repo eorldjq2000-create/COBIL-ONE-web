@@ -3,29 +3,35 @@ import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => {
   const batchMock = { set: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) };
+  const clientStore: Record<string, any> = { 'VEND-A': { name: '공급사A' }, 'VEND-B': { name: '공급사B' } };
   const mockDb = {
     batch: vi.fn(() => batchMock),
     collection: vi.fn(() => ({
       doc: vi.fn((docId: string) => ({
         id: docId || 'mock-id',
         get: vi.fn().mockResolvedValue({ exists: false, data: () => ({}) }),
-        collection: vi.fn(() => ({
+        collection: vi.fn((col: string) => ({
           doc: vi.fn((subId: string) => ({
             id: subId || 'mock-sub-id',
-            get: vi.fn().mockResolvedValue({ exists: false, data: () => ({}) }),
+            get: vi.fn().mockResolvedValue({
+              exists: col === 'Clients' && Boolean(clientStore[subId]),
+              id: subId,
+              data: () => clientStore[subId] || ({}),
+            }),
             set: vi.fn().mockResolvedValue(undefined),
+          })),
+          where: vi.fn((_f: string, _op: string, val: string) => ({
+            limit: vi.fn(() => ({
+              get: vi.fn().mockResolvedValue({
+                docs: val === 'Vendor A' ? [{ id: 'VEND-A', data: () => ({ name: 'Vendor A' }) }] : [],
+              }),
+            })),
           })),
         })),
       })),
     })),
   };
-  return {
-    verifyUser: vi.fn(),
-    checkWritePermission: vi.fn(),
-    createOrder: vi.fn(),
-    batchMock,
-    mockDb,
-  };
+  return { verifyUser: vi.fn(), checkWritePermission: vi.fn(), createOrder: vi.fn(), batchMock, mockDb };
 });
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
@@ -36,16 +42,8 @@ vi.mock('@/services/purchase.service', () => ({
 }));
 vi.mock('@/lib/inventory/companyItems', () => ({
   listCompanyItems: vi.fn(async () => [
-    {
-      id: 'ITEM-FRAME-01',
-      listId: 'wh1',
-      data: { purchase_price: 3500 },
-    },
-    {
-      id: 'ITEM-BOLT-01',
-      listId: 'wh1',
-      data: { purchase_price: 150 },
-    },
+    { id: 'ITEM-FRAME-01', listId: 'wh1', data: { purchase_price: 3500 } },
+    { id: 'ITEM-BOLT-01', listId: 'wh1', data: { purchase_price: 150 } },
   ]),
 }));
 
@@ -59,12 +57,7 @@ describe('POST /api/mrp/generate-po (Canonical PurchaseService)', () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'user-planner-1',
-      userData: {
-        uid: 'user-planner-1',
-        company_code: 'COMP-A',
-        branch: '본사',
-        role: 'staff',
-      },
+      userData: { uid: 'user-planner-1', company_code: 'COMP-A', branch: '본사', role: 'staff' },
     });
   });
 

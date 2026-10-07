@@ -126,6 +126,17 @@ describe('POST /api/mrp/generate-po', () => {
           if (colName === 'IdempotentKeys') {
             return { doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: false }) })) };
           }
+          if (colName === 'Clients') {
+            return {
+              where: vi.fn(() => ({
+                limit: vi.fn(() => ({
+                  get: vi.fn().mockResolvedValue({
+                    docs: [{ id: 'CLIENT-ALU-01', data: () => ({ name: '(주)한국알루미늄' }) }],
+                  }),
+                })),
+              })),
+            };
+          }
           return { doc: vi.fn(() => ({ id: 'PO-DOC-1', get: vi.fn().mockResolvedValue({ exists: false }) })) };
         }),
       })),

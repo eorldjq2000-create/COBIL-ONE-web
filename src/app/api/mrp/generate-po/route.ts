@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { listCompanyItems } from '@/lib/inventory/companyItems';
 import type { PurchaseOrderPayload } from '@/validators/scm.schema';
 import { PurchaseService } from '@/services/purchase.service';
+import { resolveVendors, type ResolvedVendor } from './vendorResolve';
 
 export async function POST(req: NextRequest) {
   try {
@@ -40,7 +41,6 @@ export async function POST(req: NextRequest) {
     const idempotencyRef = companyRef.collection('IdempotentKeys').doc(idempotencyKey);
     const idKeySnap = await idempotencyRef.get();
     if (idKeySnap.exists) {
-      // 회사 단위 중복 무시: 기존 완료 내역 반환 (추가 쓰기 0회)
       const existingData = idKeySnap.data();
       return NextResponse.json({
         success: true,
@@ -56,7 +56,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '발주할 부족 자재 목록이 없습니다.' }, { status: 400 });
     }
 
-    // 발주가 필요한 항목들만 필터링 (moqRoundedQty > 0 || netRequiredQty > 0)
     const neededMaterials = materials.filter((m: any) => {
       const rawQty = m.moqRoundedQty ?? m.netRequiredQty;
       return rawQty != null && rawQty > 0;
@@ -66,20 +65,34 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '부족한 수량이 있는 자재가 없습니다.' }, { status: 400 });
     }
 
-    // 수량 양의 정수 검증 및 거래처 검증
     for (const m of neededMaterials) {
       const orderQty = m.moqRoundedQty ?? m.netRequiredQty;
       if (typeof orderQty !== 'number' || !Number.isInteger(orderQty) || orderQty <= 0) {
         return NextResponse.json({ error: '발주 수량은 양의 정수여야 합니다.' }, { status: 400 });
       }
-
-      const vendor = m.preferredVendorName || m.vendor_name || m.vendorName;
-      if (!vendor || String(vendor).trim() === '' || String(vendor).trim() === '미지정') {
-        return NextResponse.json({ error: `[${m.itemName || m.name || '자재'}] 거래처 정보가 누락되었습니다.` }, { status: 400 });
-      }
     }
 
-    // 서버가 품목 원장 매입가 조회 (클라이언트 단가 무시)
+    const resolvedVendorMap = await resolveVendors(db, company_code, neededMaterials);
+    const validMaterialsWithVendor: { item: any; vendor: ResolvedVendor }[] = [];
+    const excludedItems: string[] = [];
+
+    neededMaterials.forEach((m: any, idx: number) => {
+      const resolved = resolvedVendorMap.get(idx);
+      if (resolved && resolved.vendorId) {
+        validMaterialsWithVendor.push({ item: m, vendor: resolved });
+      } else {
+        const matName = String(m.itemName || m.name || '자재').trim();
+        excludedItems.push(matName);
+      }
+    });
+
+    if (validMaterialsWithVendor.length === 0) {
+      const firstExcluded = excludedItems[0] || '자재';
+      return NextResponse.json({
+        error: `[${firstExcluded}] 거래처 정보가 누락되었습니다. 품목에 실제 거래처를 지정하세요.`
+      }, { status: 400 });
+    }
+
     const companyItems = await listCompanyItems(db, company_code);
     const masterItemPrices = new Map<string, number>();
     for (const it of companyItems) {
@@ -92,20 +105,20 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 공급업체(Vendor)별로 그룹화
-    const vendorGroups: Record<string, any[]> = {};
-    neededMaterials.forEach((m: any) => {
-      const vendorName = String(m.preferredVendorName || m.vendor_name || m.vendorName).trim();
-      if (!vendorGroups[vendorName]) {
-        vendorGroups[vendorName] = [];
+    const vendorGroups: Record<string, { vendor: ResolvedVendor; items: any[] }> = {};
+    for (const { item, vendor } of validMaterialsWithVendor) {
+      if (!vendorGroups[vendor.vendorId]) {
+        vendorGroups[vendor.vendorId] = { vendor, items: [] };
       }
-      vendorGroups[vendorName].push(m);
-    });
+      vendorGroups[vendor.vendorId].items.push(item);
+    }
 
     const createdPoIds: string[] = [];
     const batch = db.batch();
 
-    for (const [vendorName, items] of Object.entries(vendorGroups)) {
+    for (const [vendorId, group] of Object.entries(vendorGroups)) {
+      const { vendor, items } = group;
+      const vendorName = vendor.vendorName;
       const mappedItems = items.map((it: any) => {
         const orderQty = Number(it.moqRoundedQty ?? it.netRequiredQty);
         const itemId = String(it.itemId || it.item_id || '').trim();
@@ -129,7 +142,6 @@ export async function POST(req: NextRequest) {
       });
 
       const firstItem = items[0] || {};
-      const vendorId = String(firstItem.preferredVendorId || firstItem.vendor_id || firstItem.vendorId || vendorName).trim();
       const rawDate = firstItem.suggestedOrderDate;
       const expectedDate = (typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawDate))
         ? rawDate
@@ -149,7 +161,6 @@ export async function POST(req: NextRequest) {
       createdPoIds.push(poId);
     }
 
-    // 멱등성 키 기록
     batch.set(idempotencyRef, {
       createdPoCount: createdPoIds.length,
       poNumbers: createdPoIds,
@@ -162,7 +173,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       createdPoCount: createdPoIds.length,
-      poNumbers: createdPoIds
+      poNumbers: createdPoIds,
+      excludedCount: excludedItems.length,
+      excludedItems
     });
   } catch (error: any) {
     return apiError(error);
