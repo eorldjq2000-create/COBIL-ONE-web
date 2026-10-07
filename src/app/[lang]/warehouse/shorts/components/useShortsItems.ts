@@ -71,8 +71,8 @@ export function useShortsItems({ company_code, userName, formatCurrency, t }: Us
               const listName = listMap[listId] || data.list_name || t("본사 메인 창고");
 
               const qty = Number(data.quantity || 0);
-              const safeQty = Number(data.safety_stock || 10);
-              const progress = Math.min(Math.round((qty / (safeQty * 2)) * 100), 100);
+              const safeQty = Number(data.safety_stock ?? 10);
+              const progress = safeQty <= 0 ? 100 : Math.min(Math.round((qty / (safeQty * 2)) * 100), 100);
 
               const status = data.status || (qty <= 0 ? "품절" : "부족");
               const itemTitle = `${data.item_name || data.name || "자재 품목"} (${data.sku_code || data.sku || "SKU-000"})`;
