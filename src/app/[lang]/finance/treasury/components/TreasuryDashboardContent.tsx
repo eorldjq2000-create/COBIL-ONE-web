@@ -4,6 +4,7 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TrendingUp, TrendingDown, DollarSign, Plus, AlertCircle } from "lucide-react";
 import { TreasuryAlert } from '@/components/finance/TreasuryAlert';
+import CashFlowForecastPanel from '@/components/finance/CashFlowForecastPanel';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTreasuryFlows } from "@/hooks/useTreasuryFlows";
 import TreasuryModal from "@/components/finance/TreasuryModal";
@@ -60,6 +61,8 @@ export default function TreasuryDashboardContent() {
           <CardContent><div className="text-3xl font-bold text-red-600 font-mono">{formatCurrency(totalOut)}</div></CardContent>
         </Card>
       </div>
+
+      <CashFlowForecastPanel />
 
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
         <h3 className="font-extrabold text-base text-neutral-900 dark:text-white border-b border-neutral-200 dark:border-neutral-800 pb-4">{t('실시간 입출금 수지 내역')}</h3>
