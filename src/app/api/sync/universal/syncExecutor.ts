@@ -1,5 +1,9 @@
 import { DocumentReference, FieldValue, Firestore } from 'firebase-admin/firestore';
 import { logAuditAction } from '@/utils/auditLogger';
+import { canSeeDoc, type BranchUser } from '@/lib/branch/branchScope';
+import { isIsolatedCollection, actorBranchUid, BranchForbiddenError } from '@/lib/branch/docBranch';
+
+export { BranchForbiddenError };
 
 export interface ExecuteSyncParams {
   db: Firestore;
@@ -14,6 +18,8 @@ export interface ExecuteSyncParams {
   data: any;
   idempotencyRef: DocumentReference;
   isOfflineSync: boolean;
+  actor?: (BranchUser & { uid?: string }) | null;
+  switchOn?: boolean;
 }
 
 const CLIENT_BRANCH_FIELDS = ['branch_uid', 'branch_id', 'branchCode'];
@@ -27,18 +33,9 @@ export function stripClientBranchFields(data: any) {
 }
 
 export async function executeUniversalSync({
-  db,
-  cc,
-  branch_code,
-  uid,
-  name,
-  position_name,
-  actionType,
-  targetCollection,
-  docId,
-  data,
-  idempotencyRef,
-  isOfflineSync,
+  db, cc, branch_code, uid, name, position_name,
+  actionType, targetCollection, docId, data, idempotencyRef, isOfflineSync,
+  actor, switchOn,
 }: ExecuteSyncParams) {
   return await db.runTransaction(async (transaction) => {
     // 1. 모든 읽기(Reads) 선행 실행 (Read-After-Write 방지)
@@ -52,9 +49,7 @@ export async function executeUniversalSync({
           throw new Error(JSON.stringify({ message: 'Already processed', id: keyData?.id || docId }));
         }
       } else {
-        if (keyData?.status === 'PROCESSING') {
-          throw new Error('PROCESSING_COLLISION');
-        }
+        if (keyData?.status === 'PROCESSING') throw new Error('PROCESSING_COLLISION');
         if (keyData?.status === 'COMPLETED') {
           return { success: true, duplicate: true, id: keyData?.id || docId };
         }
@@ -72,9 +67,7 @@ export async function executeUniversalSync({
         finalDocId = targetRef.id;
       }
     } else if (['UPDATE', 'SET', 'DELETE'].includes(actionType)) {
-      if (!docId) {
-        throw new Error('Invalid actionType or missing docId for UPDATE/SET/DELETE');
-      }
+      if (!docId) throw new Error('Invalid actionType or missing docId for UPDATE/SET/DELETE');
       targetRef = db.collection('Companies').doc(cc).collection(targetCollection).doc(docId);
     } else {
       throw new Error('Invalid actionType or missing docId for UPDATE/SET/DELETE');
@@ -88,8 +81,15 @@ export async function executeUniversalSync({
       beforeData = currentDoc.exists ? currentDoc.data() : {};
     }
 
-    // 2. 모든 쓰기(Writes) 후속 실행
-    // 락(Lock)
+    const isIsolated = isIsolatedCollection(targetCollection);
+    if (isIsolated && currentDoc?.exists) {
+      const effectiveActor = actor ?? { uid, branch_uid: branch_code };
+      if (!canSeeDoc(effectiveActor, switchOn ?? false, beforeData, effectiveActor.uid || uid)) {
+        throw new BranchForbiddenError();
+      }
+    }
+
+    // 2. 모든 쓰기(Writes) 후속 실행 (첫 쓰기 전에 권한 체크 통과 필수)
     transaction.set(idempotencyRef, {
       status: 'PROCESSING',
       created_at: FieldValue.serverTimestamp(),
@@ -98,22 +98,19 @@ export async function executeUniversalSync({
     });
 
     if (actionType === 'CREATE') {
-      transaction.set(targetRef, {
+      const createPayload: Record<string, any> = {
         ...stripClientBranchFields(data),
         created_at: FieldValue.serverTimestamp(),
         created_by: uid,
-      });
+      };
+      if (isIsolated && actor) createPayload.branch_uid = actorBranchUid(actor);
+      transaction.set(targetRef, createPayload);
 
       logAuditAction(transaction, db, {
-        company_code: cc,
-        branchCode: branch_code || 'HQ',
-        uid,
-        name: name || 'Unknown',
-        rank: position_name || '사원',
-        module: targetCollection,
-        action: 'CREATE',
-        documentId: finalDocId,
-        afterData: data,
+        company_code: cc, branchCode: branch_code || 'HQ', uid,
+        name: name || 'Unknown', rank: position_name || '사원',
+        module: targetCollection, action: 'CREATE',
+        documentId: finalDocId, afterData: data,
       });
     } else if (actionType === 'UPDATE') {
       transaction.update(targetRef, {
@@ -122,61 +119,41 @@ export async function executeUniversalSync({
       });
 
       logAuditAction(transaction, db, {
-        company_code: cc,
-        branchCode: branch_code || 'HQ',
-        uid,
-        name: name || 'Unknown',
-        rank: position_name || '사원',
-        module: targetCollection,
-        action: 'UPDATE',
-        documentId: finalDocId,
-        beforeData: beforeData,
-        afterData: data,
+        company_code: cc, branchCode: branch_code || 'HQ', uid,
+        name: name || 'Unknown', rank: position_name || '사원',
+        module: targetCollection, action: 'UPDATE',
+        documentId: finalDocId, beforeData, afterData: data,
       });
     } else if (actionType === 'SET') {
-      transaction.set(
-        targetRef,
-        {
-          ...stripClientBranchFields(data),
-          updated_at: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
+      const setPayload: Record<string, any> = {
+        ...stripClientBranchFields(data),
+        updated_at: FieldValue.serverTimestamp(),
+      };
+      if (isIsolated && !currentDoc?.exists && actor) {
+        setPayload.branch_uid = actorBranchUid(actor);
+      }
+      transaction.set(targetRef, setPayload, { merge: true });
 
       logAuditAction(transaction, db, {
-        company_code: cc,
-        branchCode: branch_code || 'HQ',
-        uid,
-        name: name || 'Unknown',
-        rank: position_name || '사원',
-        module: targetCollection,
-        action: currentDoc.exists ? 'UPDATE' : 'CREATE',
-        documentId: finalDocId,
-        beforeData: currentDoc.exists ? beforeData : undefined,
+        company_code: cc, branchCode: branch_code || 'HQ', uid,
+        name: name || 'Unknown', rank: position_name || '사원',
+        module: targetCollection, action: currentDoc.exists ? 'UPDATE' : 'CREATE',
+        documentId: finalDocId, beforeData: currentDoc.exists ? beforeData : undefined,
         afterData: data,
       });
     } else if (actionType === 'DELETE') {
       transaction.delete(targetRef);
 
       logAuditAction(transaction, db, {
-        company_code: cc,
-        branchCode: branch_code || 'HQ',
-        uid,
-        name: name || 'Unknown',
-        rank: position_name || '사원',
-        module: targetCollection,
-        action: 'DELETE',
-        documentId: finalDocId,
-        beforeData: beforeData,
+        company_code: cc, branchCode: branch_code || 'HQ', uid,
+        name: name || 'Unknown', rank: position_name || '사원',
+        module: targetCollection, action: 'DELETE',
+        documentId: finalDocId, beforeData,
       });
     }
 
     // 성공 후 락 완료
-    transaction.update(idempotencyRef, {
-      status: 'COMPLETED',
-      id: finalDocId,
-    });
-
+    transaction.update(idempotencyRef, { status: 'COMPLETED', id: finalDocId });
     return { success: true, id: finalDocId };
   });
 }

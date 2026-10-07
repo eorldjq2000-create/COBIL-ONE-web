@@ -6,6 +6,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { checkWritePermission } from '@/utils/permissions';
 import { UserPermissions } from '@/contexts/AuthContext';
 import { executeUniversalSync } from './syncExecutor';
+import { readBranchSwitch } from '@/lib/branch/serverScope';
+import { BranchForbiddenError } from '@/lib/branch/docBranch';
 
 // 🚀 [Phase 7] 서버 사이드 화이트리스트 (클라이언트 임의 컬렉션 접근 원천 차단)
 const COLLECTION_PERMISSION_MAP: Record<string, string> = {
@@ -30,6 +32,8 @@ export async function POST(req: NextRequest) {
     }
     const uid = authResult.uid;
     const db = getAdminDb();
+    const switchOn = await readBranchSwitch(db, cc);
+    const actor = { ...authResult.userData, uid };
 
     // 🚀 [Phase 5] 멱등성 검증
     const idempotencyKey = req.headers.get('Idempotency-Key');
@@ -93,11 +97,16 @@ export async function POST(req: NextRequest) {
       data,
       idempotencyRef,
       isOfflineSync,
+      actor,
+      switchOn,
     });
 
     return NextResponse.json(result);
   } catch (error: any) {
     console.error('Universal Sync API error:', error);
+    if ((BranchForbiddenError && error instanceof BranchForbiddenError) || error?.name === 'BranchForbiddenError') {
+      return NextResponse.json({ error: '다른 지점 문서는 수정할 수 없습니다.' }, { status: 403 });
+    }
     if (error.message.startsWith('{') && error.message.includes('Already processed')) {
       const parsed = JSON.parse(error.message);
       return NextResponse.json({ success: true, bypassed: true, id: parsed.id }, { status: 200 });
