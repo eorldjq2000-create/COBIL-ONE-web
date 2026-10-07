@@ -74,9 +74,9 @@ describe('bomExplosionEngine - explodeBOM', () => {
     expect(subAssy?.netRequiredQty).toBe(3); // 5 - 2
 
     const copper = result.materials.find((m) => m.itemId === 'RAW-COPPER');
-    expect(copper?.grossRequiredQty).toBe(25); // 5 * 5
-    expect(copper?.netRequiredQty).toBe(15); // 25 - 10
-    expect(copper?.estimatedCost).toBe(15000);
+    expect(copper?.grossRequiredQty).toBe(15); // 만들 반제품 3 × 5 (상위 재고 2 차감 후 전개)
+    expect(copper?.netRequiredQty).toBe(5); // 15 - 재고 10
+    expect(copper?.estimatedCost).toBe(5000); // 5 × 1000
   });
 
   it('detects circular references and prevents infinite recursion', () => {
