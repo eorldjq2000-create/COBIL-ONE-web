@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { processConfirmShipment } from "@/lib/db/processConfirmShipment";
+import { docBranchUid, resolveActorBranchUid } from "@/lib/branch/docBranch";
 import type { ScmActionContext } from "./types";
 
 export async function handleQuarantineStaleTrx(context: ScmActionContext) {
@@ -20,6 +21,7 @@ export async function handleCreateEstimate(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
   {
         const { estimateData, items } = payload;
+        const branchUid = await resolveActorBranchUid(adminDb, company_code, uid);
         const estimateRef = companyRef.collection("Estimates").doc();
         
         await adminDb.runTransaction(async (transaction: any) => {
@@ -28,6 +30,7 @@ export async function handleCreateEstimate(context: ScmActionContext) {
             company_code: company_code,
             created_by: uid,
             created_at: new Date().toISOString(),
+            branch_uid: branchUid,
           });
   
           if (Array.isArray(items)) {
@@ -53,6 +56,7 @@ export async function handleAcceptEstimate(context: ScmActionContext) {
       return NextResponse.json({ error: "estimateId is required" }, { status: 400 });
     }
 
+    const actorBranch = await resolveActorBranchUid(adminDb, company_code, uid);
     const estimateRef = companyRef.collection("Estimates").doc(estimateId);
 
     await adminDb.runTransaction(async (transaction: any) => {
@@ -73,6 +77,7 @@ export async function handleAcceptEstimate(context: ScmActionContext) {
         updated_at: new Date().toISOString()
       });
 
+      const poBranchUid = docBranchUid({ actor: actorBranch, source: estData });
       const poRef = companyRef.collection("PurchaseOrders").doc();
       transaction.set(poRef, {
         estimate_id: estimateId,
@@ -82,6 +87,7 @@ export async function handleAcceptEstimate(context: ScmActionContext) {
         total_amount: estData.total_amount || 0,
         created_by: uid,
         created_at: new Date().toISOString(),
+        branch_uid: poBranchUid,
       });
 
       if (estData.supplier_id) {

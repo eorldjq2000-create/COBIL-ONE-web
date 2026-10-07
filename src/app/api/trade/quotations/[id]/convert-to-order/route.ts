@@ -4,6 +4,7 @@ import { db } from '@/lib/firebaseAdmin';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { toKstDateString } from '@/lib/kst';
 import { calculateLineAmount } from '@/lib/sales/orderAmounts';
+import { docBranchUid } from '@/lib/branch/docBranch';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(
@@ -107,7 +108,8 @@ export async function POST(
         items: orderItems,
         created_by: uid,
         created_at: new Date(),
-        updated_at: new Date()
+        updated_at: new Date(),
+        branch_uid: docBranchUid({ actor: authResult.userData, source: qData }),
       };
 
       // 6. 단일 트랜잭션 내에서 수주 생성 및 견적서 상태 'CONVERTED' 업데이트

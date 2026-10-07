@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from "@/lib/api-auth";
+import { actorBranchUid } from "@/lib/branch/docBranch";
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
     }
 
     const docRef = adminDb.collection("Companies").doc(company_code).collection("OrderRequests").doc();
+    const branchUid = actorBranchUid(userProfile);
     await docRef.set({
       company_code,
       item_id: item.item_id,
@@ -37,7 +39,8 @@ export async function POST(req: NextRequest) {
       manager_name: managerName || null,
       status: "PENDING",
       created_at: FieldValue.serverTimestamp(),
-      created_by: uid || null
+      created_by: uid || null,
+      branch_uid: branchUid,
     });
 
     return NextResponse.json({ success: true, message: "Order request created successfully", id: docRef.id }, { status: 200 });

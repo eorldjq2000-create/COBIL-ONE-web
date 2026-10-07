@@ -5,6 +5,7 @@ import { explodeBOM } from '@/lib/mrp/bomExplosionEngine';
 import { computeRunId, saveMrpRun } from '@/lib/mrp/mrpRunStore';
 import { normalizeItemIdentifier } from '@/lib/scm/itemIdentifierAdapter';
 import { kstDateStringAfterDays } from '@/lib/kst';
+import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export type MpsPlanRunStatus =
   | 'CREATED'
@@ -28,6 +29,7 @@ export async function executeMpsPlanRun(
   uid: string
 ): Promise<MpsPlanRunResultItem[]> {
   const companyRef = db.collection('Companies').doc(company_code);
+  const actorBranch = await resolveActorBranchUid(db, company_code, uid);
   const results: MpsPlanRunResultItem[] = [];
 
   for (const planId of planIds) {
@@ -153,6 +155,7 @@ export async function executeMpsPlanRun(
       mrp_run_id: mrpRunId,
       created_by: uid,
       created_at: FieldValue.serverTimestamp(),
+      branch_uid: docBranchUid({ actor: actorBranch, source: plan }),
     };
 
     try {

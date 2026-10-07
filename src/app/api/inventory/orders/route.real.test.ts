@@ -112,6 +112,7 @@ describe('POST /api/inventory/orders (OrderRequests Write Verification)', () => 
       status: 'PENDING',
       created_at: 'SERVER_TIMESTAMP',
       created_by: 'user-001',
+      branch_uid: 'HQ',
     });
   });
 

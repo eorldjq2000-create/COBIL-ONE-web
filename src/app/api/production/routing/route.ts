@@ -4,6 +4,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { apiError } from '@/lib/apiErrorResponse';
 import { checkWritePermission } from '@/utils/permissions/serverPermissions';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 export async function POST(request: NextRequest) {
   const authResult = await verifyUser(request);
@@ -60,6 +61,7 @@ export async function POST(request: NextRequest) {
       status?: string;
       stationName?: string;
       item?: string;
+      branch_uid?: unknown;
       [key: string]: unknown;
     }
 
@@ -127,7 +129,8 @@ export async function POST(request: NextRequest) {
           defect_reason: memo || '제조 공정 중 불량 폐기 판정',
           reported_by: workerName || authResult.userData.name || '작업자',
           created_at: FieldValue.serverTimestamp(),
-          updated_at: FieldValue.serverTimestamp()
+          updated_at: FieldValue.serverTimestamp(),
+          branch_uid: docBranchUid({ actor: authResult.userData, source: data }),
         });
       }
     });

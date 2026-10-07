@@ -5,6 +5,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
+import { docBranchUid } from '@/lib/branch/docBranch';
 import {
   DEMO_CRM_LEADS,
   DEMO_CRM_CUSTOMERS,
@@ -126,6 +127,7 @@ export async function POST(req: NextRequest) {
         created_by_name: user_name || '영업담당자',
         created_at: new Date().toISOString(),
         is_sample: true,
+        branch_uid: docBranchUid({ common: true }),
       });
     });
 

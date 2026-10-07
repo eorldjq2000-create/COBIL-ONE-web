@@ -6,6 +6,7 @@ import { computeClientExposure, type ClientExposureLedgerEntry } from '@/lib/sal
 import { toKstDateString } from '@/lib/kst';
 import { resolveOrderPricing, ClientNotFoundError } from '@/services/sales/orderPricing';
 import { RankWeight, type RankType } from '@/constants/rankWeight';
+import { actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export interface UserRankContext {
   role?: string | null; rank?: string | null; company_code?: string; [key: string]: unknown;
@@ -65,6 +66,9 @@ export class SalesService {
     const creditOverride = options?.credit_override ?? payload.credit_override;
 
     const db = getFirestore();
+    const branchUid = (userAuth as any)?.branch_uid
+      ? actorBranchUid(userAuth)
+      : (uid ? await resolveActorBranchUid(db, company_code, uid) : actorBranchUid(userAuth));
     const idempotencyRef = db.collection('Companies').doc(company_code).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
     const orderRef = db.collection('Companies').doc(company_code).collection('SalesOrders').doc();
 
@@ -153,6 +157,7 @@ export class SalesService {
         total_amount: totalOrderAmount, schema_version: 2,
         status: needsPriceApproval ? 'PENDING_PRICE_APPROVAL' : 'PENDING',
         created_at: FieldValue.serverTimestamp(), created_by: uid,
+        branch_uid: branchUid,
       };
       transaction.set(orderRef, orderData);
       // 6. 멱등성 로그 기록

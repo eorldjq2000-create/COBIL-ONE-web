@@ -1,13 +1,25 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { PurchaseOrderPayload } from '@/validators/scm.schema';
 import { generateDocNumber } from '@/lib/counters/docCounters';
+import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export class PurchaseService {
   /**
    * 구매 발주 생성 (매입 단가 검증 및 원자성 트랜잭션)
    */
-  static async createOrder(company_code: string, payload: PurchaseOrderPayload, uid: string) {
+  static async createOrder(
+    company_code: string,
+    payload: PurchaseOrderPayload,
+    uid: string,
+    options?: { branchSource?: { branch_uid?: unknown } | null; userData?: unknown }
+  ) {
     const db = getFirestore();
+    const actorBranch = options?.userData
+      ? actorBranchUid(options.userData)
+      : await resolveActorBranchUid(db, company_code, uid);
+    const branchUid = options?.branchSource
+      ? docBranchUid({ actor: actorBranch, source: options.branchSource })
+      : actorBranch;
     const idempotencyRef = db.collection('Companies').doc(company_code).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
     const orderRef = db.collection('Companies').doc(company_code).collection('PurchaseOrders').doc();
 
@@ -107,7 +119,8 @@ export class PurchaseService {
         status: "PENDING_APPROVAL",
         created_at: FieldValue.serverTimestamp(),
         created_by: uid,
-        pending_since: FieldValue.serverTimestamp()
+        pending_since: FieldValue.serverTimestamp(),
+        branch_uid: branchUid,
       };
 
       transaction.set(orderRef, orderData);
