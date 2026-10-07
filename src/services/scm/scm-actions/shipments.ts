@@ -8,6 +8,7 @@ import { toKstDateString } from "@/lib/kst";
 import { planQmsInbound, verifyQmsInboundInTx, writeQmsInboundInTx } from "@/lib/qms/inboundQuality";
 import { validateIdempotencyKey, hashRequestBody } from "@/lib/qms/inspectionService";
 import { buildInboundPayable } from "@/lib/finance/supplierLedger";
+import { applyInboundStockInTx } from "./shipmentsInboundStock";
 import type { ScmActionContext } from "./types";
 export async function handleInboundCheck(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
@@ -60,16 +61,19 @@ export async function handleInboundCheck(context: ScmActionContext) {
       if (poData.status === "RECEIVED" || poData.status === "COMPLETED") throw Object.assign(new Error("이미 전량 입고 완료된 발주 건입니다."), { status: 409 });
       if (poData.status !== "APPROVED" && poData.status !== "PENDING_INBOUND") throw Object.assign(new Error(`입고 가능한 발주 상태가 아닙니다. (현재 상태: ${poData.status})`), { status: 409 });
       const poItemsSubSnap = await transaction.get(poRef.collection("Items"));
-      const poItemsMap = new Map<string, { ref?: any; item_id: string; item_name?: string; quantity: number; received_qty: number }>();
+      const poItemsMap = new Map<string, { ref?: any; item_id: string; item_name?: string; quantity: number; received_qty: number; unit_price: number | null }>();
       if (!poItemsSubSnap.empty) {
         poItemsSubSnap.docs.forEach((d: any) => {
-          const data = d.data(), itemId = data.item_id || d.id;
-          poItemsMap.set(itemId, { ref: d.ref, item_id: itemId, item_name: data.item_name, quantity: Number(data.quantity ?? data.qty ?? 0), received_qty: Number(data.received_qty ?? 0) });
+          const data = d.data(), itemId = data.item_id || d.id, rawPrice = data.price ?? data.unit_price;
+          const unitPrice = typeof rawPrice === "number" && Number.isFinite(rawPrice) ? rawPrice : null;
+          poItemsMap.set(itemId, { ref: d.ref, item_id: itemId, item_name: data.item_name, quantity: Number(data.quantity ?? data.qty ?? 0), received_qty: Number(data.received_qty ?? 0), unit_price: unitPrice });
         });
       } else if (Array.isArray(poData.items)) {
         poData.items.forEach((it: any) => {
-          if (it.item_id) poItemsMap.set(it.item_id, { item_id: it.item_id, item_name: it.item_name,
-            quantity: Number(it.quantity ?? it.qty ?? 0), received_qty: Number(it.received_qty ?? 0) });
+          if (it.item_id) {
+            const rawPrice = it.price ?? it.unit_price, unitPrice = typeof rawPrice === "number" && Number.isFinite(rawPrice) ? rawPrice : null;
+            poItemsMap.set(it.item_id, { item_id: it.item_id, item_name: it.item_name, quantity: Number(it.quantity ?? it.qty ?? 0), received_qty: Number(it.received_qty ?? 0), unit_price: unitPrice });
+          }
         });
       }
       for (const item of rawItems) {
@@ -100,11 +104,9 @@ export async function handleInboundCheck(context: ScmActionContext) {
       const inboundPayload: Record<string, any> = { order_id: poId, warehouse_id: whId, company_code, inspected_by: uid, status: "COMPLETED", request_hash: reqHash, inbound_key: inKey || null, created_at: new Date().toISOString() };
       if ('lines' in pjPrep && pjPrep.total > 0) {
         const jRef = companyRef.collection("JournalEntries").doc(), supId = poData.supplier_id || poData.vendor_id;
-        recordPurchaseJournal(jRef, transaction, { uid, poId, inboundId: inboundRef.id, total: pjPrep.total,
-          status: resolveEntryStatus(postingMode, 'AUTO'), supplierId: supId || undefined });
+        recordPurchaseJournal(jRef, transaction, { uid, poId, inboundId: inboundRef.id, total: pjPrep.total, status: resolveEntryStatus(postingMode, 'AUTO'), supplierId: supId || undefined });
         inboundPayload.journal_id = jRef.id;
-        const pRes = buildInboundPayable({ inboundId: inboundRef.id, poId, total: pjPrep.total, supplierId: supId,
-          supplierName: poData.supplier_name, branchId: poData.branch_id, journalId: jRef.id, uid });
+        const pRes = buildInboundPayable({ inboundId: inboundRef.id, poId, total: pjPrep.total, supplierId: supId, supplierName: poData.supplier_name, branchId: poData.branch_id, journalId: jRef.id, uid });
         if ('data' in pRes) transaction.set(companyRef.collection("supplierPayables").doc(pRes.id), pRes.data);
         else inboundPayload.ledger_skipped_reason = pRes.skipped;
       } else if ('skipped' in pjPrep) {
@@ -116,13 +118,9 @@ export async function handleInboundCheck(context: ScmActionContext) {
         const goodQty = item.good_qty, defectQty = item.defect_qty ?? 0, itemName = item.item_name || poItemsMap.get(item.item_id)?.item_name || "";
         transaction.set(companyRef.collection("InboundTransactions").doc(), { item_id: item.item_id, qty: goodQty, type: "INBOUND", created_at: new Date().toISOString() });
         if (goodQty > 0) {
-          const whStock = whItemReadResults.get(item.item_id)!;
-          if (whStock.exists) {
-            transaction.update(whStock.ref, { quantity: whStock.prevQty + goodQty, updated_at: FieldValue.serverTimestamp() });
-          } else {
-            transaction.set(whStock.ref, { sku_code: item.item_id, item_name: itemName, company_code, warehouse_id: whId, quantity: goodQty, created_at: FieldValue.serverTimestamp(), updated_at: FieldValue.serverTimestamp() });
-          }
-          transaction.set(companyRef.collection("Inventory_Transactions").doc(), { company_code, item_id: item.item_id, item_name: itemName, list_id: whId, type: "IN", quantity: goodQty, previous_quantity: whStock.prevQty, new_quantity: whStock.prevQty + goodQty, created_at: FieldValue.serverTimestamp(), created_by: uid, memo: `입고 검수 합격 입고 (${poId})` });
+          const whStock = whItemReadResults.get(item.item_id)!, poItem = poItemsMap.get(item.item_id);
+          applyInboundStockInTx({ transaction, companyRef, whStock, itemId: item.item_id, itemName,
+            goodQty, poUnitPrice: poItem?.unit_price ?? null, whId, company_code, uid, poId });
         }
         if (defectQty > 0) {
           transaction.set(companyRef.collection("Returns").doc(), { source_inbound: inboundRef.id, item_id: item.item_id, qty: defectQty, reason: "검수 불량 검출", status: "PENDING_CONFIRM", created_at: new Date().toISOString() });
@@ -143,7 +141,8 @@ export async function handleInboundCheck(context: ScmActionContext) {
         });
       } else if (Array.isArray(poData.items) && poData.items.length > 0) {
         const updatedItems = poData.items.map((pi: any) => {
-          const matched = rawItems.find((it: any) => it.item_id === pi.item_id), inc = matched ? matched.good_qty : 0, newReceived = Number(pi.received_qty || 0) + inc, targetQty = Number(pi.quantity ?? pi.qty ?? 0);
+          const matched = rawItems.find((it: any) => it.item_id === pi.item_id), inc = matched ? matched.good_qty : 0;
+          const newReceived = Number(pi.received_qty || 0) + inc, targetQty = Number(pi.quantity ?? pi.qty ?? 0);
           if (newReceived < targetQty) allItemsCompleted = false;
           return { ...pi, received_qty: newReceived };
         });
@@ -171,9 +170,7 @@ export async function handleCreateShipment(context: ScmActionContext) {
   const { shipmentData, items } = payload, shipmentRef = companyRef.collection("Shipments").doc();
   await adminDb.runTransaction(async (transaction: any) => {
     transaction.set(shipmentRef, { ...shipmentData, company_code, created_by: uid, created_at: new Date().toISOString(), status_history: [{ status: "READY", updated_at: new Date().toISOString(), processor_id: uid }] });
-    if (Array.isArray(items)) {
-      items.forEach((item) => transaction.set(companyRef.collection("InventoryReservations").doc(), { shipment_id: shipmentRef.id, item_id: item.item_id, qty: item.qty, status: "RESERVED", created_at: new Date().toISOString() }));
-    }
+    if (Array.isArray(items)) items.forEach((item) => transaction.set(companyRef.collection("InventoryReservations").doc(), { shipment_id: shipmentRef.id, item_id: item.item_id, qty: item.qty, status: "RESERVED", created_at: new Date().toISOString() }));
   });
   return NextResponse.json({ success: true, shipmentId: shipmentRef.id });
 }
