@@ -3,6 +3,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { calculateItemStatus } from '@/lib/inventory/companyItems';
 import { applyPackFieldsUpdate, InvalidPackFieldsError } from '@/lib/inventory/packUnit';
 import { assertAvailable } from '@/lib/inventory/availableQty';
+import { resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export { InvalidPackFieldsError };
 
@@ -20,6 +21,7 @@ export interface UpdateInventoryItemParams {
   updateData: Record<string, unknown>;
   uid: string;
   userName: string;
+  actorBranchUid?: string;
 }
 
 export class FieldNotEditableError extends Error {
@@ -67,6 +69,8 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
     .doc(listId)
     .collection('Items')
     .doc(itemId);
+
+  const branchUid = params.actorBranchUid ?? (await resolveActorBranchUid(adminDb, company_code, uid));
 
   await adminDb.runTransaction(async (transaction) => {
     const snap = await transaction.get(docRef);
@@ -125,6 +129,7 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
           user_name: userName,
           memo: '목록에서 직접 수정',
           reason_code: 'MANUAL_EDIT',
+          branch_uid: branchUid,
         });
       }
       updatePayload.quantity = newQty;

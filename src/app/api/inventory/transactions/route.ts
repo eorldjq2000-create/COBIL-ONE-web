@@ -7,6 +7,7 @@ import { parseReasonCode } from "@/lib/inventory/reasonCodes";
 import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequiredError } from "@/lib/inventory/negativeOverride";
 import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
 import { buildStockChange } from "@/lib/inventory/stockChange";
+import { docBranchUid } from "@/lib/branch/docBranch";
 
 export async function POST(req: NextRequest) {
   try {
@@ -145,6 +146,7 @@ export async function POST(req: NextRequest) {
         if (isNegativeOverride) {
           txLogPayload.negative_override = true;
         }
+        txLogPayload.branch_uid = docBranchUid({ actor: userProfile });
         transaction.set(txLogRef, txLogPayload);
       }
 

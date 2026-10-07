@@ -8,6 +8,7 @@ import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequire
 import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
 import { apiError } from "@/lib/apiErrorResponse";
 import { buildStockChange } from "@/lib/inventory/stockChange";
+import { docBranchUid } from "@/lib/branch/docBranch";
 
 export async function POST(request: NextRequest) {
   try {
@@ -117,6 +118,7 @@ export async function POST(request: NextRequest) {
       if (isNegativeOverride) {
         txPayload.negative_override = true;
       }
+      txPayload.branch_uid = docBranchUid({ actor: authResult.userData });
       transaction.set(txRef, txPayload);
     });
 

@@ -2,6 +2,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { Firestore, DocumentReference } from 'firebase-admin/firestore';
 import { calculateItemStatus } from '@/lib/inventory/companyItems';
 import { buildCreatedItemPayload, validateItemCreate } from '@/services/inventory/itemCreate';
+import { resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export interface ValidatedImportRow {
   row: number;
@@ -35,6 +36,7 @@ export interface CommitImportParams {
   userName: string;
   rows: ValidatedImportRow[];
   existingItems: ExistingInventoryItem[];
+  actorBranchUid?: string;
 }
 
 export interface CommitImportResult {
@@ -56,6 +58,7 @@ function toNum(v: unknown, fallback: number): number {
 
 export async function executeExcelImportCommit(params: CommitImportParams): Promise<CommitImportResult> {
   const { db, company_code, listId, folderId, folderType, uid, userName, rows, existingItems } = params;
+  const actorBranch = params.actorBranchUid ?? (await resolveActorBranchUid(db, company_code, uid));
   const targetFolderId = folderId === 'all' ? 'unassigned' : (folderId || 'unassigned');
   const itemsRef = db.collection('Companies').doc(company_code).collection('Lists').doc(listId).collection('Items');
   const txRef = db.collection('Companies').doc(company_code).collection('Inventory_Transactions');
@@ -126,7 +129,7 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
             company_code, item_id: match.id, item_name: itemName, list_id: listId, type: 'IN',
             quantity: addQty, previous_quantity: prevQty, new_quantity: newQty,
             created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: userName,
-            memo: '엑셀 일괄 등록', reason_code: 'RECEIPT',
+            memo: '엑셀 일괄 등록', reason_code: 'RECEIPT', branch_uid: actorBranch,
           },
         });
       }
@@ -161,7 +164,7 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
             company_code, item_id: newDocRef.id, item_name: itemName, list_id: listId, type: 'IN',
             quantity: initQty, previous_quantity: 0, new_quantity: initQty,
             created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: userName,
-            memo: '엑셀 일괄 등록', reason_code: 'RECEIPT',
+            memo: '엑셀 일괄 등록', reason_code: 'RECEIPT', branch_uid: actorBranch,
           },
         });
       }

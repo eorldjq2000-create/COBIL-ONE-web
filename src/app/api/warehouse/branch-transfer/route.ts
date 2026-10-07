@@ -6,6 +6,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { checkWritePermission } from '@/utils/permissions';
 import { assertAvailable, QcHoldInsufficientError } from '@/lib/inventory/availableQty';
 import { stockChangeFor } from '@/lib/inventory/stockChangeFor';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 // POST: 지점간 재고 이동 트랜잭션
 export async function POST(request: NextRequest) {
@@ -121,7 +122,8 @@ export async function POST(request: NextRequest) {
         transaction.set(companyRef.collection('Inventory_Transactions').doc(), {
           company_code, item_id: itemId, item_name: item_name || '', list_id: fromListId, type: 'OUT', quantity: validAmount,
           previous_quantity: currentQty, new_quantity: currentQty - validAmount, memo: 'BRANCH_TRANSFER_OUT',
-          created_at: FieldValue.serverTimestamp(), created_by: uid, ...sChg.txPatch
+          created_at: FieldValue.serverTimestamp(), created_by: uid, ...sChg.txPatch,
+          branch_uid: docBranchUid({ actor: authResult.userData, source: sourceData })
         });
       }
 

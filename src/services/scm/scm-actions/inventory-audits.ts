@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { stockChangeFor } from "@/lib/inventory/stockChangeFor";
+import { docBranchUid, resolveActorBranchUid } from "@/lib/branch/docBranch";
 import type { ScmActionContext } from "./types";
 
 function isValidPhysicalQty(qty: unknown): qty is number {
@@ -10,6 +11,7 @@ function isValidPhysicalQty(qty: unknown): qty is number {
 export async function handleAuditInventory(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
   const { auditData, items = [] } = payload;
+  const { branch_uid: _clientBranchUid, ...safeAuditData } = auditData || {};
   const auditRef = companyRef.collection("InventoryAuditDrafts").doc();
 
   if (!Array.isArray(items) || items.length === 0) {
@@ -22,6 +24,8 @@ export async function handleAuditInventory(context: ScmActionContext) {
       return NextResponse.json({ error: "유효하지 않은 품목 또는 실사 수량입니다." }, { status: 400 });
     }
   }
+
+  const actorBranch = (context as any).actorBranchUid ?? (await resolveActorBranchUid(adminDb, company_code, uid));
 
   let finalStatus = "COMPLETED";
   let totalLossAmount = 0;
@@ -49,8 +53,8 @@ export async function handleAuditInventory(context: ScmActionContext) {
 
     finalStatus = totalLossAmount >= 500000 ? "PENDING_CFO" : "COMPLETED";
     transaction.set(auditRef, {
-      ...auditData, status: finalStatus, total_loss: totalLossAmount, company_code, created_by: uid,
-      created_at: new Date().toISOString(), items: itemDetails,
+      ...safeAuditData, status: finalStatus, total_loss: totalLossAmount, company_code, created_by: uid,
+      created_at: new Date().toISOString(), items: itemDetails, branch_uid: actorBranch,
     });
 
     if (finalStatus === "COMPLETED") {
@@ -75,6 +79,7 @@ export async function handleAuditInventory(context: ScmActionContext) {
             previous_quantity: currentQty, new_quantity: it.physical_qty, ...chg.txPatch,
             created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: "시스템 (실사 자동반영)",
             memo: "재고 실사 반영", reason_code: "AUDIT_DIFF", audit_draft_id: auditRef.id,
+            branch_uid: actorBranch,
           });
         }
       }
@@ -88,6 +93,8 @@ export async function handleCfoResolveAudit(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid } = context;
   const { draftId } = payload;
   const draftRef = companyRef.collection("InventoryAuditDrafts").doc(draftId);
+
+  const actorBranch = (context as any).actorBranchUid ?? (await resolveActorBranchUid(adminDb, context.company_code, uid));
 
   await adminDb.runTransaction(async (transaction: any) => {
     const draftSnap = await transaction.get(draftRef);
@@ -140,6 +147,7 @@ export async function handleCfoResolveAudit(context: ScmActionContext) {
           previous_quantity: currentQty, new_quantity: it.physical_qty, ...chg.txPatch,
           created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: "CFO 승인자",
           memo: "재고 실사 반영", reason_code: "AUDIT_DIFF", audit_draft_id: draftId,
+          branch_uid: docBranchUid({ actor: { branch_uid: actorBranch }, source: draftData }),
         });
       }
     }
