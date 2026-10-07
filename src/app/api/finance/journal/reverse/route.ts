@@ -8,6 +8,7 @@ import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/month
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 import { toKstDateString } from '@/lib/kst';
 import { buildReversalEntry, type ReversalOriginalEntry } from '@/lib/finance/reversal';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 const ReverseBodySchema = z.object({
   entryId: z.string().min(1, '전표 ID가 필요합니다.'),
@@ -100,6 +101,7 @@ export async function POST(req: NextRequest) {
       );
 
       const nowIso = new Date().toISOString();
+      const branch_uid = docBranchUid({ actor: userData, source: origData });
       const reversalDoc = {
         ...reversalData,
         id: reversalEntryId,
@@ -109,6 +111,7 @@ export async function POST(req: NextRequest) {
         creator_name: userData.displayName || userData.email || '시스템',
         company_code,
         version: 1,
+        branch_uid,
       };
 
       transaction.set(reversalRef, reversalDoc);

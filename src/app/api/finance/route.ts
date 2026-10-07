@@ -10,38 +10,15 @@ import { toKstDateString } from "@/lib/kst";
 import { FieldValue } from "firebase-admin/firestore";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
+import { docBranchUid } from "@/lib/branch/docBranch";
+import {
+  DepDoubleCheckSchema,
+  DepPostSchema,
+  CalcTaxPenaltySchema,
+  ProcessIfrs18ClassifySchema,
+} from "./route.parts";
 
 export const dynamic = "force-dynamic";
-
-const DepDoubleCheckSchema = z.object({
-  cost: z.number().nonnegative(),
-  salvage: z.number().nonnegative().default(0),
-  life: z.number().positive(),
-  currentYear: z.number().positive(),
-  bookValuePrev: z.number().nonnegative().optional(),
-  clientCalculated: z.number(),
-  method: z.enum(['STRAIGHT_LINE', 'DECLINING_BALANCE']).optional().default('DECLINING_BALANCE'),
-});
-
-const DepPostSchema = z.object({
-  cost: z.number().nonnegative(),
-  salvage: z.number().nonnegative().default(0),
-  life: z.number().positive(),
-  currentYear: z.number().positive(),
-  bookValuePrev: z.number().nonnegative().optional(),
-  method: z.enum(['STRAIGHT_LINE', 'DECLINING_BALANCE']).optional().default('DECLINING_BALANCE'),
-  description: z.string().optional(),
-});
-
-const CalcTaxPenaltySchema = z.object({
-  unpaidTax: z.number().nonnegative(),
-  delayDays: z.number().nonnegative(),
-});
-
-const ProcessIfrs18ClassifySchema = z.object({
-  relationType: z.string().optional(),
-  transactionData: z.record(z.string(), z.any()).optional(),
-});
 
 export async function POST(request: NextRequest) {
   try {
@@ -115,6 +92,7 @@ export async function POST(request: NextRequest) {
           await assertMonthOpen(adminDb, company_code, toKstDateString(), t);
 
           const roundedAmount = Math.round(serverCalculated);
+          const branch_uid = docBranchUid({ actor: auth.userData });
           const entryData = {
             type: 'MANUAL',
             date: toKstDateString(),
@@ -128,6 +106,7 @@ export async function POST(request: NextRequest) {
             source: 'DEPRECIATION',
             created_by: auth.uid,
             created_at: FieldValue.serverTimestamp(),
+            branch_uid,
           };
 
           t.set(entryRef, entryData);

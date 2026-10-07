@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { apiError } from '@/lib/apiErrorResponse';
-import { PutObjectCommand } from '@aws-sdk/client-s3';
-import { r2Client } from '@/lib/r2';
 import { v4 as uuidv4 } from 'uuid';
 import { FieldValue } from 'firebase-admin/firestore';
 import { readTokenState, writeConsume } from '@/services/tokens/tokenLedger';
@@ -14,6 +12,8 @@ import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.sc
 import { checkWritePermission } from '@/utils/permissions';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
+import { docBranchUid } from '@/lib/branch/docBranch';
+import { uploadReceiptToR2 } from './route.parts';
 
 export async function POST(req: NextRequest) {
   try {
@@ -130,20 +130,7 @@ export async function POST(req: NextRequest) {
       const ym = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}`;
       objectKey = `${company_code_str}/receipts/${ym}/${journalId}.jpg`;
 
-      let s3Retries = 3;
-      while (s3Retries > 0) {
-        try {
-          await r2Client.send(new PutObjectCommand({
-            Bucket: process.env.R2_BUCKET_NAME || 'cobil-receipts', Key: objectKey,
-            Body: buffer, ContentLength: buffer.length, ContentType: file.type || 'image/jpeg',
-          }));
-          break;
-        } catch (uploadError: any) {
-          s3Retries--;
-          if (s3Retries === 0) throw new Error(`R2 Upload failed after retries: ${uploadError.message}`);
-          await new Promise(r => setTimeout(r, 1000));
-        }
-      }
+      await uploadReceiptToR2(buffer, objectKey, file.type || 'image/jpeg');
 
       await adminDb.runTransaction(async (t) => {
         const idempotencyRef = idempotencyKey ? adminDb.collection('IdempotencyKeys').doc(idempotencyKey) : null;
@@ -168,11 +155,13 @@ export async function POST(req: NextRequest) {
     const newEntryRef = companyRef.collection('JournalEntries').doc(journalId);
     const userDoc = await adminDb.collection('Users').doc(verifiedUid).get();
     const userData = userDoc.data() || {};
+    const branch_uid = docBranchUid({ actor: authResult.userData });
 
     await newEntryRef.set({
       id: journalId, ...journalData, r2_object_key: objectKey || null,
       created_at: FieldValue.serverTimestamp(), created_by: verifiedUid,
       creator_name: userData.name || userData.user_name || '관리자',
+      branch_uid,
     });
 
     return NextResponse.json({ success: true, id: journalId });

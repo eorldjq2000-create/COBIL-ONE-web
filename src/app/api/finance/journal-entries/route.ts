@@ -14,6 +14,7 @@ import {
 } from '@/validators/journalEntry.schema';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 export async function GET(req: NextRequest) {
   try {
@@ -143,6 +144,8 @@ export async function POST(req: NextRequest) {
 
       const newIds: string[] = [];
 
+      const branch_uid = docBranchUid({ actor: userData });
+
       if (Array.isArray(body)) {
         // Bulk insert
         body.forEach((entry) => {
@@ -153,6 +156,7 @@ export async function POST(req: NextRequest) {
             created_at: FieldValue.serverTimestamp(),
             created_by: uid,
             creator_name: userData.name || userData.user_name || '관리자',
+            branch_uid,
           };
           transaction.set(newEntryRef, entryData);
           newIds.push(newEntryRef.id);
@@ -178,6 +182,7 @@ export async function POST(req: NextRequest) {
           created_at: FieldValue.serverTimestamp(),
           created_by: uid,
           creator_name: userData.name || userData.user_name || '관리자',
+          branch_uid,
         };
         transaction.set(newEntryRef, entryData);
         newIds.push(newEntryRef.id);

@@ -8,16 +8,10 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { checkCompanyModules } from '@/lib/subscription/apiModuleGate';
 import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
+import { docBranchUid } from '@/lib/branch/docBranch';
+import { hasSeveranceAccess } from './route.parts';
 
 export const dynamic = 'force-dynamic';
-
-function hasSeveranceAccess(userData: any): boolean {
-  if (!userData) return false;
-  if (userData.role === 'master' || userData.role === 'admin') return true;
-  if (userData.rank === '대표') return true;
-  if (userData.custom_permissions?.canViewAllPayroll === true) return true;
-  return false;
-}
 
 export async function GET(req: NextRequest) {
   try {
@@ -148,6 +142,7 @@ export async function POST(req: NextRequest) {
       // 2. 전표 및 멱등 기록 쓰기
       const entryRef = companyRef.collection('JournalEntries').doc();
       const roundedAmount = provision_amount;
+      const branch_uid = docBranchUid({ actor: userData });
 
       t.set(entryRef, {
         type: 'MANUAL',
@@ -162,6 +157,7 @@ export async function POST(req: NextRequest) {
         source: 'SEVERANCE_PROVISION',
         created_by: uid,
         created_at: FieldValue.serverTimestamp(),
+        branch_uid,
       });
 
       t.set(idempotencyRef, {

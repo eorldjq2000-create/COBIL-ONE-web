@@ -7,6 +7,7 @@ import {
 } from '@/services/finance/bankJournalTemplates';
 import { txDateYmd, txSignedAmount, type BankTxLike } from '@/services/finance/bankReconcile';
 import { BankApiError, companyRef } from './bankApi';
+import { docBranchUid, isIsolatedCollection, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export interface BankJournalInput {
   template: BankTemplate; client_id?: string; supplier_id?: string; counter_account?: string;
@@ -18,12 +19,16 @@ const fail = (s: number, code: string, msg: string) => new BankApiError(s, code,
 /** 금액·날짜는 거래 문서의 서버값. 본문 금액은 읽지 않는다. 읽기는 모두 쓰기 앞에서 끝낸다 */
 export async function createJournalFromBank(p: {
   cc: string; txId: string; uid: string; branchId: string; postingMode: PostingMode; input: BankJournalInput;
+  actor?: unknown;
 }) {
   const { input } = p;
   const co = companyRef(p.cc);
   const txRef = co.collection('BankTransactions').doc(p.txId);
   const jRef = co.collection('JournalEntries').doc();
   const partyId = input.template === 'COLLECTION' ? input.client_id : input.template === 'SUPPLIER_PAYMENT' ? input.supplier_id : null;
+  const actorBranch = p.actor
+    ? actorBranchUid(p.actor)
+    : (p.branchId ? actorBranchUid(p.branchId) : await resolveActorBranchUid(db, p.cc, p.uid));
   return db.runTransaction(async (t: FirebaseFirestore.Transaction) => {
     const txSnap = await t.get(txRef);
     if (!txSnap.exists) throw fail(404, 'NOT_FOUND', '거래를 찾을 수 없습니다.');
@@ -70,8 +75,11 @@ export async function createJournalFromBank(p: {
       entry = buildExpenseFromBankJournal({ ...base, counterAccount: input.counter_account! });
     }
     if (!entry) throw fail(400, 'INVALID_INPUT', '전표를 만들 수 없습니다.');
-    t.set(jRef, { ...entry, id: jRef.id, company_code: p.cc, updated_at: at, version: 1 });
-    if (ledger && ledgerCol) t.set(co.collection(ledgerCol).doc(ledger.id), ledger.data);
+    const branch_uid = docBranchUid({ actor: actorBranch, source: txSnap.data() });
+    t.set(jRef, { ...entry, id: jRef.id, company_code: p.cc, updated_at: at, version: 1, branch_uid });
+    if (ledger && ledgerCol) {
+      t.set(co.collection(ledgerCol).doc(ledger.id), isIsolatedCollection(ledgerCol) ? { ...ledger.data, branch_uid } : ledger.data);
+    }
     t.set(co.collection('BankJournalLinks').doc(jRef.id), { bank_tx_id: p.txId, matched_at: at, matched_by: p.uid });
     // DRAFT 는 확정 전이라 대사 완료로 치지 않는다(REVIEW #4). 확정 뒤 같은 전표로 match 를 다시 호출하면 완료된다
     t.update(txRef, {

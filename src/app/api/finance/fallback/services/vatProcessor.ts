@@ -10,6 +10,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { ensureAccount135 } from '@/lib/finance/ensureAccount135';
 import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
 import { MAX_ROWS, MAX_SHEETS, BATCH_CHUNK_SIZE, FallbackProcessingError } from '../types';
+import { resolveActorBranchUid } from '@/lib/branch/docBranch';
+import type { PreparedRow } from './vatProcessor.parts';
 
 export async function processVatFallback({
   userCompanyCode, buffer, objectKey, hash: _hash, timestamp, fileName, uid,
@@ -29,16 +31,10 @@ export async function processVatFallback({
 
   const postingMode = await getPostingMode(db, userCompanyCode);
   const entryStatus = resolveEntryStatus(postingMode, 'AUTO');
+  const branch_uid = await resolveActorBranchUid(db, userCompanyCode, uid);
 
   let journalSkippedCount = 0;
   const hashCounts = new Map<string, number>();
-  interface PreparedRow {
-    parsed: NonNullable<ReturnType<typeof parseTaxInvoiceExcelRow>>;
-    journalData?: any;
-    journalDocId?: string;
-    invoiceDocId: string;
-    journalSkippedReason?: string;
-  }
 
   const preparedRows: PreparedRow[] = [];
   const journalRefMap = new Map<string, any>();
@@ -81,6 +77,7 @@ export async function processVatFallback({
           ],
           created_at: timestamp,
           created_by: uid,
+          branch_uid,
         };
 
         const parseResult = JournalEntrySchema.safeParse(candidateData);

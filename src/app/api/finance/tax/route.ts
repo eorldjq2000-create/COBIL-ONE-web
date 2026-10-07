@@ -10,6 +10,7 @@ import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.sc
 import { ensureAccount135 } from '@/lib/finance/ensureAccount135';
 import { assertMonthOpen, AccountingMonthLockedError, AccountingMonthFormatError } from '@/lib/finance/monthLock';
 import { buildVatPayable } from '@/lib/finance/supplierLedger';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 export async function POST(request: NextRequest) {
   try {
@@ -97,6 +98,7 @@ export async function POST(request: NextRequest) {
       await ensureAccount135(adminDb, company_code);
       const postingMode = await getPostingMode(adminDb, company_code);
       const journalRef = companyDocRef.collection('JournalEntries').doc();
+      const branch_uid = docBranchUid({ actor: userData, source: invoiceData });
       const journalData = {
         type: 'MANUAL' as const,
         date: invoiceDate,
@@ -113,6 +115,7 @@ export async function POST(request: NextRequest) {
         ],
         created_at: new Date().toISOString(),
         created_by: uid,
+        branch_uid,
       };
       JournalEntrySchema.parse(journalData);
       assertBalanced(journalData);

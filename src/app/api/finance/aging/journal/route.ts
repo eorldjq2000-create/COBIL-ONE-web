@@ -9,6 +9,8 @@ import { toKstDateString } from "@/lib/kst";
 import { FieldValue } from "firebase-admin/firestore";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
+import { docBranchUid } from "@/lib/branch/docBranch";
+import { calculateCurrentAllowance } from "./route.parts";
 
 export const dynamic = "force-dynamic";
 
@@ -106,21 +108,7 @@ export async function POST(request: NextRequest) {
       const journalSnap = await t.get(journalQuery);
 
       // 이미 설정된 대손충당금 합계 계산 (source == 'BAD_DEBT_ALLOWANCE' 이고 status != 'REJECTED' 인 109 대변 합)
-      let currentAllowance = 0;
-      journalSnap.docs.forEach((doc: any) => {
-        const data = doc.data();
-        if (data.status !== 'REJECTED') {
-          if (Array.isArray(data.lines)) {
-            data.lines.forEach((l: any) => {
-              if (l.account_code === '109') {
-                currentAllowance += Number(l.credit || 0);
-              }
-            });
-          } else {
-            currentAllowance += Number(data.credit || data.total_amount || 0);
-          }
-        }
-      });
+      const currentAllowance = calculateCurrentAllowance(journalSnap.docs);
 
       // 추가 설정액 = 목표액 - 기설정액
       const additionalAmount = targetAllowance - currentAllowance;
@@ -134,6 +122,7 @@ export async function POST(request: NextRequest) {
       }
 
       const roundedAmount = Math.round(additionalAmount);
+      const branch_uid = docBranchUid({ actor: authResult.userData });
 
       const journalData = {
         type: 'MANUAL',
@@ -148,6 +137,7 @@ export async function POST(request: NextRequest) {
         source: 'BAD_DEBT_ALLOWANCE',
         created_by: uid,
         created_at: FieldValue.serverTimestamp(),
+        branch_uid,
       };
 
       t.set(entryRef, journalData);

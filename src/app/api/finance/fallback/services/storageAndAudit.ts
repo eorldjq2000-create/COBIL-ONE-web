@@ -1,6 +1,7 @@
 import { db } from '@/lib/firebaseAdmin';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { r2Client } from '@/lib/r2';
+import { resolveActorBranchUid, actorBranchUid } from '@/lib/branch/docBranch';
 
 export async function uploadToR2Storage(
   buffer: Buffer,
@@ -27,6 +28,7 @@ export async function recordRejectedAuditLog({
   reason,
   operatorUid,
   timestamp,
+  actor,
 }: {
   userCompanyCode: string;
   provider: string;
@@ -36,11 +38,15 @@ export async function recordRejectedAuditLog({
   reason: string;
   operatorUid: string;
   timestamp: string;
+  actor?: unknown;
 }) {
   const auditLogsRef = db
     .collection('Companies')
     .doc(userCompanyCode)
     .collection('AuditTrailLogs');
+  const branch_uid = actor
+    ? actorBranchUid(actor)
+    : await resolveActorBranchUid(db, userCompanyCode, operatorUid);
   await auditLogsRef.add({
     event_type: 'FINANCE_FALLBACK_UPLOAD_REJECTED',
     actionType: 'REJECT',
@@ -52,6 +58,7 @@ export async function recordRejectedAuditLog({
     reason,
     operator_uid: operatorUid,
     timestamp,
+    branch_uid,
   });
 }
 
@@ -64,6 +71,7 @@ export async function recordSuccessAuditLog({
   objectKey,
   operatorUid,
   timestamp,
+  actor,
 }: {
   userCompanyCode: string;
   hash: string;
@@ -73,11 +81,15 @@ export async function recordSuccessAuditLog({
   objectKey: string;
   operatorUid: string;
   timestamp: string;
+  actor?: unknown;
 }) {
   const auditLogsRef = db
     .collection('Companies')
     .doc(userCompanyCode)
     .collection('AuditTrailLogs');
+  const branch_uid = actor
+    ? actorBranchUid(actor)
+    : await resolveActorBranchUid(db, userCompanyCode, operatorUid);
   await auditLogsRef.add({
     event_type: 'FINANCE_FALLBACK_UPLOAD',
     actionType: 'CREATE',
@@ -92,5 +104,6 @@ export async function recordSuccessAuditLog({
     timestamp,
     retention_years: 5,
     is_locked: true,
+    branch_uid,
   });
 }

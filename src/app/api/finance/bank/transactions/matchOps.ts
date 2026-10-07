@@ -8,6 +8,7 @@ import {
   type BankTxLike, type JournalLike,
 } from '@/services/finance/bankReconcile';
 import { BankApiError, companyRef } from './bankApi';
+import { docBranchUid, isIsolatedCollection } from '@/lib/branch/docBranch';
 
 const fail = (s: number, code: string, msg: string) => new BankApiError(s, code, msg);
 const CLEARED = {
@@ -91,14 +92,16 @@ export async function unmatchBankTransaction(p: { cc: string; txId: string; uid:
     if (reverseJournal) {
       const revRef = co.collection('JournalEntries').doc();
       const rev = buildReversalEntry(j as ReversalOriginalEntry, { uid: p.uid, date: today, reason: p.reason });
-      t.set(revRef, { ...rev, id: revRef.id, created_at: at, updated_at: at, creator_name: p.uname, company_code: p.cc, version: 1 });
+      const branch_uid = docBranchUid({ source: j as { branch_uid?: unknown } });
+      t.set(revRef, { ...rev, id: revRef.id, created_at: at, updated_at: at, creator_name: p.uname, company_code: p.cc, version: 1, branch_uid });
       t.update(jRef, { reversed_by: revRef.id, reversed_at: at, reversed_reason: p.reason, updated_at: at });
     } else if (j && j.status === 'DRAFT') {
       t.update(jRef, { status: 'REJECTED', rejected_reason: p.reason, updated_at: at });
     }
     if (cancelLedger && gSnap && gRef && rRef) {
       const rev = buildLedgerReversal(ledgerId!, gSnap.data() as Record<string, unknown>, { uid: p.uid, date: today, reason: p.reason });
-      t.set(rRef, rev.data);
+      const ledgerBranchUid = docBranchUid({ source: gSnap.data() });
+      t.set(rRef, isIsolatedCollection(ledgerCol) ? { ...rev.data, branch_uid: ledgerBranchUid } : rev.data);
     }
     t.delete(lRef);
     t.update(txRef, { ...CLEARED, ...audit });
