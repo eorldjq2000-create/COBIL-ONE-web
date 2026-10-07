@@ -10,6 +10,7 @@ import { notifyBudgetCrossing } from '@/services/budget/expenseBudgetGate';
 import { createApprovalRequest } from '@/services/approval/approvalCreation';
 import { getEffectivePermissionBreakdownBatch } from '@/utils/permissions/serverPermissions';
 import { assertMonthOpen } from '@/lib/finance/monthLock';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 export const QuickExpenseInputSchema = z.object({
   idempotency_key: IdemKeySchema,
@@ -128,7 +129,7 @@ export async function processQuickExpense(
       account_code: payload.account_code, department_id, post_review: 'PENDING',
       source: 'QUICK_EXPENSE', receipt_url: payload.receipt_url, description: `[간이지출] ${payload.memo || '간이지출'}`,
     });
-    if (journal) transaction.set(journalRef, { ...journal, created_at: FieldValue.serverTimestamp() });
+    if (journal) transaction.set(journalRef, { ...journal, created_at: FieldValue.serverTimestamp(), branch_uid: docBranchUid({ actor: userData }) });
 
     transaction.set(expenseRef, {
       title: `[간이지출] ${payload.memo || ''}`, category: '간이지출', amount: safeAmount,

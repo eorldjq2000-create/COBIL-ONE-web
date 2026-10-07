@@ -5,6 +5,7 @@ import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { toKstDateString } from '@/lib/kst';
 import { FieldValue } from 'firebase-admin/firestore';
 import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
+import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 export interface BuildPayrollJournalParams {
   payrollId: string; gross: number; deduction: number; netPay: number;
   status?: 'DRAFT' | 'POSTED'; uid?: string; date: string;
@@ -54,42 +55,21 @@ export function buildPayrollPaymentJournal({
   return parsed;
 }
 
-export function validateAmounts(data: Record<string, any>): string | null {
-  for (const f of AMOUNT_FIELDS) {
-    const v = data[f];
-    if (v !== undefined && v !== null && v !== '') {
-      const n = Number(v);
-      if (isNaN(n) || !Number.isInteger(n) || n < 0) return `금액 필드(${f})는 0 이상의 정수여야 합니다.`;
-    }
-  }
-  return null;
-}
-export function validateTaxOptions(data: Record<string, any>): string | null {
-  const c = data.children_8_20, w = data.withholding_rate;
-  if (c !== undefined && c !== null && c !== '' && (isNaN(Number(c)) || !Number.isInteger(Number(c)) || Number(c) < 0 || Number(c) > 20)) {
-    return '8~20세 자녀 수는 0 이상 20 이하의 정수여야 합니다.';
-  }
-  if (w !== undefined && w !== null && w !== '' && ![80, 100, 120].includes(Number(w))) {
-    return '원천징수 비율은 80, 100, 120 중 하나여야 합니다.';
-  }
-  return null;
-}
-export async function isPayrollMonthLocked(adminDb: any, company_code: string, month: string): Promise<boolean> {
-  if (!month || !/^\d{4}-\d{2}$/.test(month)) return false;
-  try {
-    const snap = await adminDb.collection('Companies').doc(company_code).collection('PayrollLocks').doc(month).get();
-    return Boolean(snap.exists && snap.data()?.locked);
-  } catch { return false; }
-}
+export { validateAmounts, validateTaxOptions, isPayrollMonthLocked } from './payrollJournal.parts';
+import { validateAmounts, validateTaxOptions } from './payrollJournal.parts';
 export interface HandlePayrollPutParams {
   adminDb: any; company_code: string; payrollId: string;
   existingPayroll?: Record<string, any>; updateFields: Record<string, any>; uid: string; role?: string;
+  actorOrBranch?: any;
 }
 export async function handlePayrollPutSync({
-  adminDb, company_code, payrollId, updateFields, uid, role,
+  adminDb, company_code, payrollId, updateFields, uid, role, actorOrBranch,
 }: HandlePayrollPutParams): Promise<{ error?: string; code?: string; status?: number; safeUpdates?: Record<string, any> }> {
   const valError = validateAmounts(updateFields) || validateTaxOptions(updateFields);
   if (valError) return { error: valError, status: 400 };
+  const actorBranch = actorOrBranch
+    ? docBranchUid({ actor: actorOrBranch })
+    : await resolveActorBranchUid(adminDb, company_code, uid);
   const ent = await checkModuleEntitlement(company_code, 'finance', role);
   const pMode = await getPostingMode(adminDb, company_code);
   const col = (name: string) => adminDb.collection('Companies').doc(company_code).collection(name);
@@ -137,7 +117,8 @@ export async function handlePayrollPutSync({
           payrollId, netPay: Number(existingPayroll.net_pay), status: resolveEntryStatus(pMode, 'AUTO'),
           uid, date: toKstDateString(), employeeName: existingPayroll.employee_name || '직원', branch: existingPayroll.branch || '본사',
         });
-        createPjData = { ...pj, created_at: FieldValue.serverTimestamp() };
+        const pjBranch = docBranchUid({ source: existingPayroll, actor: actorBranch });
+        createPjData = { ...pj, created_at: FieldValue.serverTimestamp(), branch_uid: pjBranch };
         safeUpdates.payment_journal_id = newPaymentJournalRef.id;
       }
       Object.assign(safeUpdates, { status: 'PAID', paid_at: new Date().toISOString(), paid_by: uid });

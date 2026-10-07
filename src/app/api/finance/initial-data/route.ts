@@ -3,6 +3,7 @@ import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { DEFAULT_ACCOUNTS } from '@/lib/defaultAccounts';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 export async function GET(req: NextRequest) {
   try {
@@ -35,7 +36,13 @@ export async function GET(req: NextRequest) {
       await Promise.all(
         DEFAULT_ACCOUNTS.map(async (acc) => {
           const docRef = accountsRef.doc(acc.code);
-          const accData = { ...acc, created_at: new Date(), is_default: true, active: true };
+          const accData = {
+            ...acc,
+            created_at: new Date(),
+            is_default: true,
+            active: true,
+            branch_uid: docBranchUid({ common: true }),
+          };
           try {
             await docRef.create(accData);
           } catch {
@@ -56,7 +63,13 @@ export async function GET(req: NextRequest) {
         description: '부가세대급금 계정',
       };
       const docRef = accountsRef.doc('135');
-      const accData = { ...default135, created_at: new Date(), is_default: true, active: true };
+      const accData = {
+        ...default135,
+        created_at: new Date(),
+        is_default: true,
+        active: true,
+        branch_uid: docBranchUid({ common: true }),
+      };
       try {
         await docRef.create(accData);
         activeAccounts.push({ id: '135', ...accData });

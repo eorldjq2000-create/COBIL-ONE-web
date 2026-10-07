@@ -11,6 +11,7 @@ import { ACCOUNT_CHART } from "@/lib/finance/accountChart";
 import { parseJournalRows } from "@/lib/finance/journalExcelParser";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
+import { docBranchUid } from "@/lib/branch/docBranch";
 
 const REQUIRED_PERMISSIONS: Record<ExcelUploadType, { key: "canManageWarehouse" | "canWriteFinance" | "canWriteSales"; label: string }> = {
   items: { key: "canManageWarehouse", label: "사창/재고 관리" },
@@ -142,6 +143,7 @@ export async function POST(req: NextRequest) {
         if (item.voucher_no) payload.voucher_no = item.voucher_no;
         if (item.client_name) payload.client_name = item.client_name;
         if (item.project_name) payload.project_name = item.project_name;
+        payload.branch_uid = docBranchUid({ actor: userData });
       } else if (detectedType === "clients") {
         payload = {
           client_name: String(item["거래처명"] || item["상호"] || "미지정 거래처").trim(),

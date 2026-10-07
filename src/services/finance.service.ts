@@ -3,11 +3,15 @@ import { ExpensePayload } from '@/validators/finance.schema';
 import { toKstDateString } from '@/lib/kst';
 import { buildExpenseJournal } from '@/services/budget/expenseJournal';
 import { assertMonthOpen } from '@/lib/finance/monthLock';
+import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export class FinanceService {
   /** 지출 등록 트랜잭션 (멱등성 보장 및 회계 전표 자동 연동) */
-  static async createExpense(company_code: string, payload: ExpensePayload, uid: string) {
+  static async createExpense(company_code: string, payload: ExpensePayload, uid: string, actorOrBranch?: any) {
     const db = getFirestore();
+    const actorBranch = actorOrBranch
+      ? docBranchUid({ actor: actorOrBranch })
+      : await resolveActorBranchUid(db, company_code, uid);
     const idempotencyRef = db.collection('Companies').doc(company_code).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
     const expenseRef = db.collection('Companies').doc(company_code).collection('Expenses').doc();
     const journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
@@ -36,7 +40,11 @@ export class FinanceService {
       });
 
       if (journalEntry) {
-        transaction.set(journalRef, { ...journalEntry, created_at: FieldValue.serverTimestamp() });
+        transaction.set(journalRef, {
+          ...journalEntry,
+          created_at: FieldValue.serverTimestamp(),
+          branch_uid: actorBranch,
+        });
       }
 
       const expenseData = {
@@ -69,8 +77,15 @@ export class FinanceService {
       title: string; category?: string; amount: number; date?: string; branch?: string;
       memo?: string; created_by: string; approval_doc_id?: string; account_code?: string;
       department_id?: string | null;
-    }
+      branch_uid?: string;
+    },
+    actorOrBranch?: any
   ) {
+    const branchUid = actorOrBranch
+      ? docBranchUid({ source: payload, actor: actorOrBranch })
+      : (payload.branch_uid
+        ? docBranchUid({ source: payload })
+        : await resolveActorBranchUid(db, company_code, payload.created_by));
     const expenseRef = db.collection('Companies').doc(company_code).collection('Expenses').doc();
     const journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
     const safeAmount = Math.floor(payload.amount || 0);
@@ -96,7 +111,7 @@ export class FinanceService {
 
     if (!parsedJournal) return { expenseId: expenseRef.id, journalId: null, posting: null };
 
-    t.set(journalRef, { ...parsedJournal, created_at: FieldValue.serverTimestamp() });
+    t.set(journalRef, { ...parsedJournal, created_at: FieldValue.serverTimestamp(), branch_uid: branchUid });
     const expCode = parsedJournal.lines?.[0]?.account_code || payload.account_code || '848';
     return {
       expenseId: expenseRef.id, journalId: journalRef.id,

@@ -4,6 +4,7 @@ import { toKstDateString } from '@/lib/kst';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { buildPayrollJournal } from './hr/payrollJournal';
 import { assertMonthOpen } from '@/lib/finance/monthLock';
+import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export const hrService = {
   /**
@@ -74,7 +75,7 @@ export const hrService = {
   async createPayroll(
     company_code: string,
     payload: any,
-    options?: { docId?: string; hasFinanceSubscription?: boolean }
+    options?: { docId?: string; hasFinanceSubscription?: boolean; actor?: any; branch_uid?: string }
   ) {
     const db = getAdminDb();
     const toInt = (val: any) => Math.floor(Number(val) || 0);
@@ -158,9 +159,14 @@ export const hrService = {
       batch.set(docRef, payrollData);
     }
     if (journalRef && parsedJournal) {
+      const branchUid = docBranchUid({
+        source: payload,
+        actor: options?.actor ?? options?.branch_uid ?? (payload.created_by ? await resolveActorBranchUid(db, company_code, payload.created_by) : undefined),
+      });
       batch.set(journalRef, {
         ...parsedJournal,
         created_at: FieldValue.serverTimestamp(),
+        branch_uid: branchUid,
       });
     }
 

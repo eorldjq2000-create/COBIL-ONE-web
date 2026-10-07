@@ -1,4 +1,5 @@
 import { ACCOUNT_CHART } from './accountChart';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 export async function ensureAccount135(adminDb: any, cc: string): Promise<void> {
   try {
@@ -30,6 +31,7 @@ export async function ensureAccount135(adminDb: any, cc: string): Promise<void> 
       is_default: true,
       active: true,
       created_at: new Date(),
+      branch_uid: docBranchUid({ common: true }),
     };
 
     try {

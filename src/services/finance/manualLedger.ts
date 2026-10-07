@@ -1,8 +1,11 @@
-import crypto from 'crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { assertStrictKstDate } from '@/lib/finance/strictDate';
 import { assertMonthOpen } from '@/lib/finance/monthLock';
 import { assertBalanced, type JournalLine } from '@/validators/journalEntry.schema';
+import { ManualLedgerError, canonicalHash } from './manualLedger.parts';
+import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
+
+export { ManualLedgerError } from './manualLedger.parts';
 
 export type ManualLedgerKind = 'SALE' | 'COLLECTION' | 'OPENING_AR' | 'PURCHASE' | 'PAYMENT' | 'OPENING_AP';
 
@@ -18,29 +21,13 @@ export interface ManualLedgerInput {
   vat?: number;
 }
 
-export class ManualLedgerError extends Error {
-  status: number;
-  code: string;
-  constructor(message: string, status: number, code: string) {
-    super(message);
-    this.name = 'ManualLedgerError';
-    this.status = status;
-    this.code = code;
-  }
-}
-
-function canonicalHash(obj: Record<string, unknown>): string {
-  const keys = Object.keys(obj).sort();
-  const canonical = '{' + keys.map(k => `${JSON.stringify(k)}:${JSON.stringify(obj[k])}`).join(',') + '}';
-  return crypto.createHash('sha256').update(canonical).digest('hex');
-}
-
 export async function processManualLedger(
   db: Firestore,
   company_code: string,
   uid: string,
   idempotencyKey: string,
-  input: ManualLedgerInput
+  input: ManualLedgerInput,
+  actorOrBranch?: any
 ) {
   if (!idempotencyKey || !/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey)) {
     throw new ManualLedgerError('유효한 Idempotency-Key 헤더(8~64자)가 필요합니다.', 400, 'IDEMPOTENCY_KEY_REQUIRED');
@@ -73,6 +60,10 @@ export async function processManualLedger(
   const isOpening = input.kind === 'OPENING_AR' || input.kind === 'OPENING_AP';
   const ledgerId = isOpening ? `OPN_${idempotencyKey}` : `MAN_${idempotencyKey}`;
   const journalId = isOpening ? null : `JOURNAL_MAN_${idempotencyKey}`;
+
+  const actorBranch = actorOrBranch
+    ? docBranchUid({ actor: actorOrBranch })
+    : await resolveActorBranchUid(db, company_code, uid);
 
   return await db.runTransaction(async (tx) => {
     const idempRef = db.collection('Companies').doc(company_code).collection('System_Idempotency_Logs').doc(idempotencyKey);
@@ -120,6 +111,7 @@ export async function processManualLedger(
         journal_id: journalId,
         created_by: uid,
         created_at: now,
+        branch_uid: actorBranch,
       };
     } else {
       ledgerRef = db.collection('Companies').doc(company_code).collection('supplierPayables').doc(ledgerId);
@@ -173,6 +165,7 @@ export async function processManualLedger(
         description: memo, status: 'POSTED', client_id: input.client_id,
         client_name: clientName, lines, source: 'MANUAL_LEDGER',
         source_doc_id: ledgerId, created_by: uid, created_at: now,
+        branch_uid: actorBranch,
       };
     }
 
