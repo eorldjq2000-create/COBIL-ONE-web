@@ -2,11 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-
-const RankWeight: Record<string, number> = {
-  "사원": 1, "대리": 3, "과장": 4, "차장": 5,
-  "부장": 6, "지점장": 6, "이사": 7, "대표": 99
-};
+import { RankWeight, RankType } from '@/constants/rankWeight';
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,12 +22,12 @@ export async function POST(req: NextRequest) {
     const myCompany = myData.company_code;
     const myRole = myData.role;
     const myRank = (typeof myData.rank === 'string' && Object.prototype.hasOwnProperty.call(RankWeight, myData.rank))
-      ? myData.rank : (myRole === 'master' ? '대표' : '사원');
-    const myWeight = RankWeight[myRank] || 1;
+      ? (myData.rank as RankType) : (myRole === 'master' ? '대표' : '사원');
+    const myWeight = RankWeight[myRank] || RankWeight['사원'];
 
     const isMaster = myRole === 'master';
     const isDirectorOrAbove = isMaster || myWeight >= RankWeight['이사'];
-    const isManagerOrAbove = myWeight >= RankWeight['지점장'];
+    const isManagerOrAbove = myWeight >= RankWeight['부장'];
 
     // 대상 직원 조회
     const targetRef = db.collection('Users').doc(targetUid);
@@ -41,8 +37,8 @@ export async function POST(req: NextRequest) {
     }
     const targetData = targetDoc.data()!;
     const targetRank = (typeof targetData.rank === 'string' && Object.prototype.hasOwnProperty.call(RankWeight, targetData.rank))
-      ? targetData.rank : '사원';
-    const targetWeight = RankWeight[targetRank] || 1;
+      ? (targetData.rank as RankType) : '사원';
+    const targetWeight = RankWeight[targetRank] || RankWeight['사원'];
 
     // 같은 회사 소속 체크
     if (targetData.company_code !== myCompany) {
@@ -144,8 +140,8 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: '같은 회사의 직원만 관리할 수 있습니다.' }, { status: 403 });
         }
         const staffRank = (typeof staffData.rank === 'string' && Object.prototype.hasOwnProperty.call(RankWeight, staffData.rank))
-          ? staffData.rank : '사원';
-        const staffWeight = RankWeight[staffRank] || 1;
+          ? (staffData.rank as RankType) : '사원';
+        const staffWeight = RankWeight[staffRank] || RankWeight['사원'];
         if (!isMaster && staffWeight >= myWeight) {
           return NextResponse.json({ error: '동급 또는 상급자의 인사이동은 승인할 수 없습니다.' }, { status: 403 });
         }

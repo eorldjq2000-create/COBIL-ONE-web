@@ -1,10 +1,12 @@
 import { FieldValue, Firestore, DocumentSnapshot } from "firebase-admin/firestore";
 import { logWORMEvent } from "@/lib/audit/wormLogger";
+import { notifyMasterOfStaffChange } from "./staffChangeNotify";
 
 export interface ExecuteStaffUpdateParams {
   adminDb: Firestore;
   company_code: string;
   uid: string;
+  callerRole?: string;
   targetUid: string;
   targetUserDoc: DocumentSnapshot;
   safeUpdates: Record<string, any>;
@@ -17,22 +19,28 @@ export async function executeStaffUpdate({
   adminDb,
   company_code,
   uid,
+  callerRole,
   targetUid,
   targetUserDoc,
   safeUpdates,
-  updates,
   prevWorkType,
   isTransitioningToRestricted,
 }: ExecuteStaffUpdateParams) {
   const targetUserRef = targetUserDoc.ref;
   const batch = adminDb.batch();
 
+  const prevData = targetUserDoc.data() || {};
+  const prevRank = prevData.rank ?? '사원';
+  const prevApproved = prevData.is_approved ?? false;
+  const prevCustomPerms = prevData.custom_permissions ?? null;
+  const prevJoinDate = prevData.join_date ?? null;
+
   const changesBefore: any = {
-    rank: targetUserDoc.data()?.rank,
+    rank: prevRank,
     work_type: prevWorkType,
-    dept_ids: targetUserDoc.data()?.dept_ids,
-    custom_permissions: targetUserDoc.data()?.custom_permissions,
-    join_date: targetUserDoc.data()?.join_date,
+    dept_ids: prevData.dept_ids,
+    custom_permissions: prevCustomPerms,
+    join_date: prevJoinDate,
   };
 
   if (isTransitioningToRestricted) {
@@ -41,10 +49,7 @@ export async function executeStaffUpdate({
     safeUpdates.dept_ids = [];
     safeUpdates.custom_permissions = FieldValue.delete();
 
-    // 소속 부서들 cleanup
-    const prevDeptIds: string[] = Array.isArray(targetUserDoc.data()?.dept_ids)
-      ? targetUserDoc.data()?.dept_ids
-      : [];
+    const prevDeptIds: string[] = Array.isArray(prevData.dept_ids) ? prevData.dept_ids : [];
     if (prevDeptIds.length > 0) {
       const chunkSize = 10;
       for (let i = 0; i < prevDeptIds.length; i += chunkSize) {
@@ -74,15 +79,21 @@ export async function executeStaffUpdate({
   await batch.commit();
 
   const updatedTargetDoc = await targetUserRef.get();
-  const changesAfter: any = {
-    rank: updatedTargetDoc.data()?.rank,
-    work_type: updatedTargetDoc.data()?.work_type,
-    dept_ids: updatedTargetDoc.data()?.dept_ids,
-    custom_permissions: updatedTargetDoc.data()?.custom_permissions,
-    join_date: updatedTargetDoc.data()?.join_date,
-  };
+  const nextData = updatedTargetDoc.data() || {};
+  const newRank = nextData.rank ?? '사원';
+  const newApproved = nextData.is_approved ?? false;
+  const newWorkType = nextData.work_type ?? null;
+  const newCustomPerms = nextData.custom_permissions ?? null;
+  const newJoinDate = nextData.join_date ?? null;
 
-  // WORM 감사 로그 기록
+  const rankChanged = safeUpdates.rank !== undefined && prevRank !== newRank;
+  const approvedChanged = safeUpdates.is_approved !== undefined && prevApproved !== newApproved;
+  const workTypeChanged = safeUpdates.work_type !== undefined && prevWorkType !== newWorkType;
+  const customPermsChanged =
+    safeUpdates.custom_permissions !== undefined &&
+    JSON.stringify(prevCustomPerms ?? {}) !== JSON.stringify(newCustomPerms ?? {});
+
+  // 1. WORM 감사 로그 기록
   if (isTransitioningToRestricted) {
     try {
       await logWORMEvent({
@@ -92,55 +103,85 @@ export async function executeStaffUpdate({
         targetModule: 'Users',
         targetId: targetUid,
         changesBefore,
-        changesAfter,
+        changesAfter: {
+          rank: newRank,
+          work_type: newWorkType,
+          dept_ids: nextData.dept_ids,
+          custom_permissions: newCustomPerms,
+          join_date: newJoinDate,
+        },
       });
     } catch (e) {
       console.error('[WORM] Transition to restricted log failed:', e);
     }
-  } else if (updates.custom_permissions !== undefined) {
-    try {
-      await logWORMEvent({
-        company_code,
-        operator_uid: uid,
-        actionType: 'UPDATE',
-        targetModule: 'CustomPermissions',
-        targetId: targetUid,
-        changesBefore: { custom_permissions: targetUserDoc.data()?.custom_permissions },
-        changesAfter: { custom_permissions: updates.custom_permissions },
-      });
-    } catch (e) {
-      console.error('[WORM] Custom permissions update log failed:', e);
-    }
-  }
-
-  if (updates.join_date !== undefined) {
-    const prevJoinDate = targetUserDoc.data()?.join_date ?? null;
-    const newJoinDate = updatedTargetDoc.data()?.join_date ?? null;
-    if (prevJoinDate !== newJoinDate) {
+  } else {
+    if (rankChanged) {
       try {
         await logWORMEvent({
-          company_code,
-          operator_uid: uid,
-          actionType: 'UPDATE',
-          targetModule: 'Users.join_date',
-          targetId: targetUid,
-          reason: '직원 입사일 변경',
-          changesBefore: { join_date: prevJoinDate },
-          changesAfter: { join_date: newJoinDate },
+          company_code, operator_uid: uid, actionType: 'UPDATE', targetModule: 'Users.rank',
+          targetId: targetUid, reason: '직원 직급 변경',
+          changesBefore: { rank: prevRank }, changesAfter: { rank: newRank },
         });
-      } catch (e) {
-        console.error('[WORM] Join date update log failed:', e);
-      }
+      } catch (e) { console.error('[WORM] Rank update log failed:', e); }
+    }
+    if (approvedChanged) {
+      try {
+        await logWORMEvent({
+          company_code, operator_uid: uid, actionType: 'UPDATE', targetModule: 'Users.is_approved',
+          targetId: targetUid, reason: '직원 승인 상태 변경',
+          changesBefore: { is_approved: prevApproved }, changesAfter: { is_approved: newApproved },
+        });
+      } catch (e) { console.error('[WORM] Approval update log failed:', e); }
+    }
+    if (workTypeChanged) {
+      try {
+        await logWORMEvent({
+          company_code, operator_uid: uid, actionType: 'UPDATE', targetModule: 'Users.work_type',
+          targetId: targetUid, reason: '직원 근무형태 변경',
+          changesBefore: { work_type: prevWorkType }, changesAfter: { work_type: newWorkType },
+        });
+      } catch (e) { console.error('[WORM] Work type update log failed:', e); }
+    }
+    if (customPermsChanged) {
+      try {
+        await logWORMEvent({
+          company_code, operator_uid: uid, actionType: 'UPDATE', targetModule: 'CustomPermissions',
+          targetId: targetUid,
+          changesBefore: { custom_permissions: prevCustomPerms },
+          changesAfter: { custom_permissions: newCustomPerms },
+        });
+      } catch (e) { console.error('[WORM] Custom permissions update log failed:', e); }
     }
   }
 
-  // 레거시 감사 로그 (Audit Trail)
+  if (safeUpdates.join_date !== undefined && prevJoinDate !== newJoinDate) {
+    try {
+      await logWORMEvent({
+        company_code, operator_uid: uid, actionType: 'UPDATE', targetModule: 'Users.join_date',
+        targetId: targetUid, reason: '직원 입사일 변경',
+        changesBefore: { join_date: prevJoinDate }, changesAfter: { join_date: newJoinDate },
+      });
+    } catch (e) { console.error('[WORM] Join date update log failed:', e); }
+  }
+
+  // 2. 대표 알림 (실제 변경 발생 시)
+  const changedItems: string[] = [];
+  if (rankChanged) changedItems.push('직급');
+  if (customPermsChanged) changedItems.push('권한');
+  if (approvedChanged) changedItems.push('승인 상태');
+  if (workTypeChanged) changedItems.push('근무형태');
+
+  if (changedItems.length > 0) {
+    const targetName = prevData.user_name || prevData.name || targetUid;
+    await notifyMasterOfStaffChange({
+      adminDb, company_code, callerUid: uid, callerRole, targetUid, targetName, changedItems,
+    });
+  }
+
+  // 3. 레거시 감사 로그 (Audit Trail)
   const auditRef = adminDb.collection("Companies").doc(company_code).collection("AuditTrailLogs").doc();
   await auditRef.set({
-    event_type: "UPDATE_STAFF",
-    operator_id: uid,
-    target_uid: targetUid,
-    changes: safeUpdates,
+    event_type: "UPDATE_STAFF", operator_id: uid, target_uid: targetUid, changes: safeUpdates,
     timestamp: FieldValue.serverTimestamp(),
   });
 }

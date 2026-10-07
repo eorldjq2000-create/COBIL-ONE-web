@@ -6,10 +6,10 @@ import { FieldValue } from "firebase-admin/firestore";
 import { RankWeight } from "@/constants/rankWeight";
 import { executeStaffUpdate } from "./staffUpdateExecutor";
 import { runStaffGuard } from "./guardRequest";
+import { checkStaffEntryGate } from "./staffEntryGate";
 import { RANK_PERMISSION_LEVELS } from "@/lib/noticePermission";
 import { toKstDateString } from "@/lib/kst";
 import { addDaysCivil } from "@/lib/hr/leaveEntitlement";
-import { canManageHrServer } from "@/utils/permissions/serverPermissions";
 
 export async function POST(request: NextRequest) {
   try {
@@ -29,11 +29,6 @@ export async function POST(request: NextRequest) {
 
     const isMaster = userData.role === "master";
     const isAdmin = userData.role === "admin";
-    const hasHrPermission = canManageHrServer(userData);
-
-    if (!hasHrPermission) {
-      return NextResponse.json({ error: "HR 관리 권한이 없습니다." }, { status: 403 });
-    }
 
     const body = await request.json();
     const { targetUid, updates } = body;
@@ -50,6 +45,16 @@ export async function POST(request: NextRequest) {
 
     if (targetUserDoc.data()?.company_code !== company_code) {
       return NextResponse.json({ error: "타 회사 직원은 수정할 수 없습니다." }, { status: 403 });
+    }
+
+    // 1. 입장 게이트 (canManagePermissions vs canWriteHR 분리 검증)
+    const entryRes = checkStaffEntryGate({
+      callerUserData: userData,
+      updates,
+      prevWorkType: targetUserDoc.data()?.work_type,
+    });
+    if (!entryRes.ok) {
+      return NextResponse.json({ error: entryRes.error }, { status: entryRes.status });
     }
 
     const guardRes = await runStaffGuard(
@@ -171,6 +176,7 @@ export async function POST(request: NextRequest) {
       adminDb,
       company_code,
       uid,
+      callerRole: userData.role,
       targetUid,
       targetUserDoc,
       safeUpdates,

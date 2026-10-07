@@ -102,12 +102,12 @@ describe('staffMutationGuard unit tests', () => {
     const res = guardStaffMutation({ caller: { uid: 'mgr-1', role: 'staff', rank: '부장', custom_permissions: { canViewHR: true } }, target: { uid: 'staff-1', rank: '사원', custom_permissions: {} }, updates: { custom_permissions: { canWriteFinance: true } } });
     expect(res).toEqual({ ok: false, status: 403, error: '본인에게 없는 권한은 부여할 수 없습니다.' });
   });
-  it('canViewHR 부여 ok(본인 보유)', () => {
-    const res = guardStaffMutation({ caller: { uid: 'mgr-1', role: 'staff', rank: '부장', custom_permissions: { canViewHR: true } }, target: { uid: 'staff-1', rank: '사원', custom_permissions: {} }, updates: { custom_permissions: { canViewHR: true } } });
+  it('canViewSales 부여 ok(본인 보유)', () => {
+    const res = guardStaffMutation({ caller: { uid: 'mgr-1', role: 'staff', rank: '부장', custom_permissions: { canViewSales: true } }, target: { uid: 'staff-1', rank: '사원', custom_permissions: {} }, updates: { custom_permissions: { canViewSales: true } } });
     expect(res).toEqual({ ok: true });
   });
-  it('canViewAllBranches 부여 403', () => {
-    const res = guardStaffMutation({ caller: { uid: 'mgr-1', role: 'staff', rank: '부장', custom_permissions: { canViewHR: true } }, target: { uid: 'staff-1', rank: '사원', custom_permissions: {} }, updates: { custom_permissions: { canViewAllBranches: true } } });
+  it('canViewFinance 부여 403', () => {
+    const res = guardStaffMutation({ caller: { uid: 'mgr-1', role: 'staff', rank: '부장', custom_permissions: { canViewSales: true } }, target: { uid: 'staff-1', rank: '사원', custom_permissions: {} }, updates: { custom_permissions: { canViewFinance: true } } });
     expect(res).toEqual({ ok: false, status: 403, error: '본인에게 없는 권한은 부여할 수 없습니다.' });
   });
   it('사원이 이사에게 work_type "퇴직자" 403', () => {

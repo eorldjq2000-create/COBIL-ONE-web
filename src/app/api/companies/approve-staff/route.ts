@@ -2,16 +2,8 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-
-const RankWeight: Record<string, number> = {
-  "사원": 1,
-  "대리": 3,
-  "과장": 4,
-  "차장": 5,
-  "부장": 6,
-  "이사": 7,
-  "대표": 99
-};
+import { RankWeight, RankType } from '@/constants/rankWeight';
+import { logWORMEvent } from '@/lib/audit/wormLogger';
 
 export async function POST(req: NextRequest) {
   try {
@@ -27,15 +19,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '대상 직원 식별자가 필요합니다.' }, { status: 400 });
     }
 
+    if (targetUid === auth.uid) {
+      return NextResponse.json({ error: '본인은 승인할 수 없습니다.' }, { status: 403 });
+    }
+
     // 1. 요청자(나)의 정보
     const myData = auth.userData;
     const myRole = myData.role;
-    const myRank = (myData.rank as string) || (myRole === 'master' ? '대표' : '사원');
-    const myWeight = RankWeight[myRank] || 1;
+    const myRank = (typeof myData.rank === 'string' && Object.prototype.hasOwnProperty.call(RankWeight, myData.rank))
+      ? (myData.rank as RankType)
+      : (myRole === 'master' ? '대표' : '사원');
+    const myWeight = RankWeight[myRank] || RankWeight['사원'];
     const myCompanyCode = myData.company_code;
 
     // 2. 권한 검증 (대표이거나 부장급 이상이어야 함)
-    const hasAuthority = myRole === 'master' || myWeight >= 6;
+    const hasAuthority = myRole === 'master' || myWeight >= RankWeight['부장'];
     if (!hasAuthority || !myCompanyCode) {
       return NextResponse.json({ error: '직원을 승인할 권한이 없습니다.' }, { status: 403 });
     }
@@ -49,21 +47,52 @@ export async function POST(req: NextRequest) {
     }
 
     const targetData = targetUserDoc.data();
-    
+
     // 4. 동일 회사 소속인지 검증
     if (targetData?.company_code !== myCompanyCode) {
       return NextResponse.json({ error: '동일한 소속의 직원만 승인할 수 있습니다.' }, { status: 403 });
     }
 
-    // 5. 이미 승인된 경우
+    // 5. 대상 role 보호 (master 또는 admin 대상 승인 시도 차단)
+    if (targetData?.role === 'master' || targetData?.role === 'admin') {
+      return NextResponse.json({ error: '관리자 또는 대표 계정은 승인할 수 없습니다.' }, { status: 403 });
+    }
+
+    // 6. 대상 서열 검사 (비master는 대상 직급 < 호출자 직급일 때만)
+    if (myRole !== 'master') {
+      const targetRank = (typeof targetData?.rank === 'string' && Object.prototype.hasOwnProperty.call(RankWeight, targetData.rank))
+        ? (targetData.rank as RankType)
+        : '사원';
+      const targetWeight = RankWeight[targetRank] || RankWeight['사원'];
+      if (targetWeight >= myWeight) {
+        return NextResponse.json({ error: '동급 또는 상급 직원은 승인할 수 없습니다.' }, { status: 403 });
+      }
+    }
+
+    // 7. 이미 승인된 경우
     if (targetData?.is_approved === true) {
       return NextResponse.json({ error: '이미 승인 완료된 직원입니다.' }, { status: 400 });
     }
 
-    // 6. 승인 업데이트
+    // 8. 승인 업데이트 및 WORM 기록
     await targetUserRef.update({
-      is_approved: true
+      is_approved: true,
     });
+
+    try {
+      await logWORMEvent({
+        company_code: myCompanyCode,
+        operator_uid: auth.uid,
+        actionType: 'UPDATE',
+        targetModule: 'Users.is_approved',
+        targetId: targetUid,
+        reason: '직원 승인',
+        changesBefore: { is_approved: false },
+        changesAfter: { is_approved: true },
+      });
+    } catch (e) {
+      console.error('[WORM] Approve staff log failed:', e);
+    }
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

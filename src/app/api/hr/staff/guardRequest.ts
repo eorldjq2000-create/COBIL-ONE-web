@@ -34,6 +34,7 @@ export async function runStaffGuard(
     },
     target: {
       uid: targetUid,
+      role: targetData?.role,
       rank: targetData?.rank,
       custom_permissions: targetData?.custom_permissions,
       is_approved: targetData?.is_approved,

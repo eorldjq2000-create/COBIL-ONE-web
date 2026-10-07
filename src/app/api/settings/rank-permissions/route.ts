@@ -2,21 +2,14 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { RankWeight } from '@/constants/rankWeight';
 import { resolveCompanyMatrix } from '@/utils/permissions/clientPermissions';
 import type { RankPermissionMatrix } from '@/utils/permissions/types';
 import { resolveViewPermission, VIEW_KEYS } from '@/utils/permissions/viewPermissions';
 import { ALLOWED_RANKS, RankPermissionMatrixSchema } from '@/validators/rankPermissions.schema';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 
-// 매트릭스를 수정할 수 있는 최소 RankWeight (이사=90, 대표=100)
-const MATRIX_EDIT_MIN_WEIGHT = 90;
-
-function canEditMatrix(role?: string, rank?: string): boolean {
-  if (role === 'master' || role === 'admin') return true;
-  if (!rank) return false;
-  const weight = RankWeight[rank as keyof typeof RankWeight] ?? 0;
-  return weight >= MATRIX_EDIT_MIN_WEIGHT;
+function canEditMatrix(role?: string): boolean {
+  return role === 'master' || role === 'admin';
 }
 
 export async function GET(req: NextRequest) {
@@ -75,10 +68,10 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const { company_code: cc, role, rank } = authResult.userData;
+    const { company_code: cc, role } = authResult.userData;
 
-    if (!canEditMatrix(role, rank)) {
-      return NextResponse.json({ error: '매트릭스 편집 권한이 없습니다. (이사/대표 이상 또는 master만 가능)' }, { status: 403 });
+    if (!canEditMatrix(role)) {
+      return NextResponse.json({ error: '매트릭스 편집 권한이 없습니다. (master 또는 admin만 가능)' }, { status: 403 });
     }
 
     const body = await req.json();

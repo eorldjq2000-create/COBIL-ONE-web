@@ -75,7 +75,7 @@ describe('/api/settings/rank-permissions', () => {
       mocks.verifyUser.mockResolvedValue({
         status: 200,
         uid: 'user-isa',
-        userData: { company_code: 'COMP_A', role: 'staff', rank: '이사' },
+        userData: { company_code: 'COMP_A', role: 'master', rank: '이사' },
       });
       const matrix = makeValidMatrix();
       (matrix['사원'] as any).canViewAllPayroll = true;
@@ -89,7 +89,7 @@ describe('/api/settings/rank-permissions', () => {
       mocks.verifyUser.mockResolvedValue({
         status: 200,
         uid: 'user-isa',
-        userData: { company_code: 'COMP_A', role: 'staff', rank: '이사' },
+        userData: { company_code: 'COMP_A', role: 'master', rank: '이사' },
       });
       const matrix = makeValidMatrix();
       (matrix as any)['고문'] = makeValidRow();
@@ -102,7 +102,7 @@ describe('/api/settings/rank-permissions', () => {
       mocks.verifyUser.mockResolvedValue({
         status: 200,
         uid: 'user-isa',
-        userData: { company_code: 'COMP_A', role: 'staff', rank: '이사' },
+        userData: { company_code: 'COMP_A', role: 'master', rank: '이사' },
       });
       const matrix = makeValidMatrix();
       (matrix['사원'] as any).unknownField = true;
@@ -115,7 +115,7 @@ describe('/api/settings/rank-permissions', () => {
       mocks.verifyUser.mockResolvedValue({
         status: 200,
         uid: 'user-isa',
-        userData: { company_code: 'COMP_A', role: 'staff', rank: '이사' },
+        userData: { company_code: 'COMP_A', role: 'master', rank: '이사' },
       });
       const matrix = makeValidMatrix();
       (matrix['사원'] as any).canWriteFinance = 'true';
@@ -128,7 +128,7 @@ describe('/api/settings/rank-permissions', () => {
       mocks.verifyUser.mockResolvedValue({
         status: 200,
         uid: 'user-isa',
-        userData: { company_code: 'COMP_A', role: 'staff', rank: '이사' },
+        userData: { company_code: 'COMP_A', role: 'master', rank: '이사' },
       });
       const matrix = makeValidMatrix();
       const res = await PUT(makeReq('PUT', { matrix }));

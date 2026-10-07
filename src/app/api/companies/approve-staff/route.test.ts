@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
   getAdminDb: vi.fn(),
+  logWORMEvent: vi.fn(),
 }));
 
 vi.mock('@/lib/api-auth', () => ({
@@ -11,6 +12,9 @@ vi.mock('@/lib/api-auth', () => ({
 }));
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: mocks.getAdminDb,
+}));
+vi.mock('@/lib/audit/wormLogger', () => ({
+  logWORMEvent: mocks.logWORMEvent,
 }));
 
 import { POST } from './route';
@@ -73,6 +77,8 @@ describe('POST /api/companies/approve-staff', () => {
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn(() => ({ doc: docMock })),
     });
+
+    mocks.logWORMEvent = vi.fn().mockResolvedValue({ success: true });
 
     const res = await POST(
       new NextRequest('http://localhost:3000/api/companies/approve-staff', {
