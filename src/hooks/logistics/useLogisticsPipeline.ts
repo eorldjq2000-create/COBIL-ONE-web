@@ -1,46 +1,34 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, query, onSnapshot, where } from "firebase/firestore";
+import { collection, query, onSnapshot, where, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
-import { toast } from "sonner";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { useRouter, useParams } from "next/navigation";
+import {
+  PIPELINE_LIMIT,
+  RECEIVABLE_PO_STATUSES,
+  SHIPPABLE_ORDER_STATUSES,
+  newestFirst,
+  toOrderCard,
+  toPoCard,
+  type PipelineOrderCard,
+  type PipelinePoCard,
+} from "./pipelineMappers";
 
-export interface PipelineOrder {
-  id: string;
-  client_name: string;
-  product_id: string;
-  product_name: string;
-  quantity: number;
-  status: "PENDING" | "CONFIRMED" | "SHIPPED";
-  created_at: any;
-}
-
-export interface PipelinePurchaseOrder {
-  id: string;
-  supplier_name: string;
-  product_id: string;
-  product_name: string;
-  order_quantity: number;
-  received_quantity: number;
-  status: "PENDING" | "CONFIRMED" | "RECEIVED" | "INSPECTED";
-  created_at: any;
-}
+export type { PipelineOrderCard, PipelinePoCard };
 
 export function useLogisticsPipeline() {
   const { appUser } = useAuth();
-  const { t } = useLanguage();
   const router = useRouter();
   const params = useParams();
   const lang = (params?.lang as string) || "ko";
-  
-  const [pendingShipments, setPendingShipments] = useState<PipelineOrder[]>([]);
-  const [pendingReceipts, setPendingReceipts] = useState<PipelinePurchaseOrder[]>([]);
+
+  const [pendingShipments, setPendingShipments] = useState<PipelineOrderCard[]>([]);
+  const [pendingReceipts, setPendingReceipts] = useState<PipelinePoCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 실시간 구독 (가짜 데이터 제로화 원칙 적용)
+  // 실시간 구독 — 승인된 수주(출하 대기)·승인된 발주(입고 대기). 회사 경로로 범위가 정해지므로 단일 필드 쿼리만(복합 색인 불필요).
   useEffect(() => {
     if (!appUser?.company_code) {
       setPendingShipments([]);
@@ -51,43 +39,26 @@ export function useLogisticsPipeline() {
 
     const company_code = appUser.company_code;
 
-    // 1. 출하 대기열 (수주 확정 및 진행 건)
-    const ordersRef = collection(db, 'Companies', company_code, 'Orders');
     const ordersQuery = query(
-      ordersRef,
-      where("company_code", "==", company_code),
-      where("status", "in", ["CONFIRMED", "PROCESSING", "PICKING"])
+      collection(db, "Companies", company_code, "SalesOrders"),
+      where("status", "in", [...SHIPPABLE_ORDER_STATUSES]),
+      limit(PIPELINE_LIMIT)
     );
-    
     const unsubscribeOrders = onSnapshot(ordersQuery, (snapshot) => {
-      const orders = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as PipelineOrder));
-      orders.sort((a, b) => {
-        const timeA = a.created_at?.toMillis ? a.created_at.toMillis() : 0;
-        const timeB = b.created_at?.toMillis ? b.created_at.toMillis() : 0;
-        return timeB - timeA;
-      });
-      setPendingShipments(orders);
-      setIsLoading(false); 
+      setPendingShipments(newestFirst(snapshot.docs.map((d) => toOrderCard(d.id, d.data()))));
+      setIsLoading(false);
     }, (error) => {
-      console.error("Firestore sync error (Orders):", error);
+      console.error("Firestore sync error (SalesOrders):", error);
+      setIsLoading(false);
     });
 
-    // 2. 입고 대기열 (발주 확정, 진행 및 가입고건)
-    const posRef = collection(db, 'Companies', company_code, 'PurchaseOrders');
     const posQuery = query(
-      posRef,
-      where("company_code", "==", company_code),
-      where("status", "in", ["CONFIRMED", "RECEIVED", "PROCESSING"])
+      collection(db, "Companies", company_code, "PurchaseOrders"),
+      where("status", "in", [...RECEIVABLE_PO_STATUSES]),
+      limit(PIPELINE_LIMIT)
     );
-
     const unsubscribePos = onSnapshot(posQuery, (snapshot) => {
-      const pos = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as PipelinePurchaseOrder));
-      pos.sort((a, b) => {
-        const timeA = a.created_at?.toMillis ? a.created_at.toMillis() : 0;
-        const timeB = b.created_at?.toMillis ? b.created_at.toMillis() : 0;
-        return timeB - timeA;
-      });
-      setPendingReceipts(pos);
+      setPendingReceipts(newestFirst(snapshot.docs.map((d) => toPoCard(d.id, d.data()))));
     }, (error) => {
       console.error("Firestore sync error (PurchaseOrders):", error);
     });
@@ -98,19 +69,13 @@ export function useLogisticsPipeline() {
     };
   }, [appUser]);
 
-  // 출하 처리 -> 정식 출하 화면으로 리다이렉트
-  const processShipment = async (_orderId?: string) => {
-    toast.info(t('정식 출하 화면에서 재고와 함께 처리합니다.'));
-    router.push(`/${lang}/orders/shipments`);
+  // 출하 지시 → 정식 출하 지시 화면(품목·창고·수량 입력)
+  const processShipment = () => {
+    router.push(`/${lang}/orders/shipments/new`);
   };
 
-  // 입고 및 검수 처리 -> 정식 입고 검수 화면으로 리다이렉트
-  const processReceiptAndInspection = async (
-    _po?: PipelinePurchaseOrder,
-    _passedQty?: number,
-    _failedQty?: number
-  ) => {
-    toast.info(t('입고 검수 화면에서 창고·품목별로 검수합니다.'));
+  // 입고 검수 → 정식 입고 검수 화면
+  const processReceiptAndInspection = () => {
     router.push(`/${lang}/orders/inbound/inspect`);
   };
 

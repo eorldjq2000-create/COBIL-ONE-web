@@ -26,7 +26,7 @@ export default function LogisticsPipelineBoard() {
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold tracking-tight">{t('통합 물류 파이프라인')}</h2>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> {t('실시간 DB 연동 중')}</span>
+          <span className="flex items-center gap-1">{t('최근 100건 기준')}</span>
         </div>
       </div>
 
@@ -36,7 +36,7 @@ export default function LogisticsPipelineBoard() {
           <div className="p-6 pb-4 border-b flex items-center justify-between">
             <h3 className="font-semibold flex items-center gap-2">
               <ArrowRight className="w-4 h-4 text-blue-500" />
-              {t('출하 대기열 (수주 확정)')}
+              {t('출하 대기열 (승인된 수주)')}
             </h3>
             <span className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs font-bold px-2 py-1 rounded-full">
               {pendingShipments.length}{t('건')}
@@ -52,12 +52,15 @@ export default function LogisticsPipelineBoard() {
               pendingShipments.map(order => (
                 <div key={order.id} className="p-4 rounded-lg border bg-muted/30 hover:bg-muted/50 transition-colors flex items-start justify-between">
                   <div>
-                    <div className="font-medium">{order.product_name}</div>
-                    <div className="text-sm text-muted-foreground mt-1">{t('고객사')}: {order.client_name}</div>
-                    <div className="text-xs text-muted-foreground mt-1">{t('수량')}: {order.quantity} EA</div>
+                    <div className="font-medium">
+                      {order.first_item_name}
+                      {order.extra_item_count > 0 && <span className="text-muted-foreground"> {t('외')} {order.extra_item_count}{t('건')}</span>}
+                    </div>
+                    <div className="text-sm text-muted-foreground mt-1">{t('고객사')}: {order.client_name} · {order.order_no}</div>
+                    <div className="text-xs text-muted-foreground mt-1">{t('남은 수량')}: {order.remaining_qty}</div>
                   </div>
-                  <Button size="sm" variant="outline" className="gap-2" onClick={() => processShipment(order.id)}>
-                    <ScanBarcode className="w-4 h-4" /> {t('출하 처리')}
+                  <Button size="sm" variant="outline" className="gap-2" onClick={processShipment}>
+                    <ScanBarcode className="w-4 h-4" /> {t('출하 지시')}
                   </Button>
                 </div>
               ))
@@ -70,7 +73,7 @@ export default function LogisticsPipelineBoard() {
           <div className="p-6 pb-4 border-b flex items-center justify-between">
             <h3 className="font-semibold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              {t('입고/검수 대기열 (발주 도착)')}
+              {t('입고/검수 대기열 (승인된 발주)')}
             </h3>
             <span className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 text-xs font-bold px-2 py-1 rounded-full">
               {pendingReceipts.length}{t('건')}
@@ -86,11 +89,11 @@ export default function LogisticsPipelineBoard() {
               pendingReceipts.map(po => (
                 <div key={po.id} className="p-4 rounded-lg border bg-muted/30 hover:bg-muted/50 transition-colors flex items-start justify-between">
                   <div>
-                    <div className="font-medium">{po.product_name}</div>
+                    <div className="font-medium">{po.po_no}</div>
                     <div className="text-sm text-muted-foreground mt-1">{t('공급사')}: {po.supplier_name}</div>
-                    <div className="text-xs text-muted-foreground mt-1">{t('도착 수량')}: {po.order_quantity} EA</div>
+                    {po.expected_date && <div className="text-xs text-muted-foreground mt-1">{t('입고 예정일')}: {po.expected_date}</div>}
                   </div>
-                  <Button size="sm" variant="default" className="gap-2" onClick={() => processReceiptAndInspection(po)}>
+                  <Button size="sm" variant="default" className="gap-2" onClick={processReceiptAndInspection}>
                     {t('검수 및 입고')}
                   </Button>
                 </div>

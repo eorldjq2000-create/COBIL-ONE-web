@@ -6925,5 +6925,11 @@
   "제조오더 초안 생성 실패": "Failed to create production order drafts",
   "초안 {created}건 · 이미 실행 {already}건 · BOM 없음 {noBom}건": "Drafts: {created} · Already run: {already} · No BOM: {noBom}",
   "자재소요 화면에서 거래처를 지정하세요": "Please assign vendors on the MRP screen",
-  "제조오더 초안 생성 중 오류가 발생했습니다.": "An error occurred while creating production order drafts."
+  "제조오더 초안 생성 중 오류가 발생했습니다.": "An error occurred while creating production order drafts.",
+  "외": "and",
+  "남은 수량": "Remaining Qty",
+  "출하 지시": "Instruct Shipment",
+  "최근 100건 기준": "Latest 100",
+  "출하 대기열 (승인된 수주)": "Shipment Queue (Approved Orders)",
+  "입고/검수 대기열 (승인된 발주)": "Receiving Queue (Approved POs)"
 }
