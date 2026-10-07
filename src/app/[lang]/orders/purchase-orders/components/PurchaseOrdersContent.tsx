@@ -7,6 +7,7 @@ import PurchaseOrderTable from "@/components/SCM/PurchaseOrderTable";
 import { Search, Plus, X, Truck, FileSpreadsheet } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import UnreceivedReportModal from "@/components/SCM/purchase/UnreceivedReportModal";
+import OrderRequestsPanel from "./OrderRequestsPanel";
 
 export default function PurchaseOrdersContent() {
   const { t } = useLanguage();
@@ -15,6 +16,7 @@ export default function PurchaseOrdersContent() {
   const [isAdding, setIsAdding] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [filterMode, setFilterMode] = useState<"ALL" | "UNRECEIVED">("ALL");
+  const [activeTab, setActiveTab] = useState<"ORDERS" | "REQUESTS">("ORDERS");
 
   const filteredOrders = purchaseOrders.filter((po) => {
     if (filterMode === "UNRECEIVED") {
@@ -66,6 +68,36 @@ export default function PurchaseOrdersContent() {
         />
       )}
 
+      {/* Tabs */}
+      <div className="flex items-center gap-2 mb-6">
+        <button
+          type="button"
+          onClick={() => setActiveTab("ORDERS")}
+          className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all ${
+            activeTab === "ORDERS"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200"
+          }`}
+        >
+          {t('발주 목록')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("REQUESTS")}
+          className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all ${
+            activeTab === "REQUESTS"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200"
+          }`}
+        >
+          {t('발주 요청')}
+        </button>
+      </div>
+
+      {activeTab === "REQUESTS" ? (
+        <OrderRequestsPanel />
+      ) : (
+        <>
       {/* Search Bar & Filter */}
       <div className="flex flex-col sm:flex-row gap-4 mb-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-5 shadow-sm">
         <div className="flex-1 relative">
@@ -123,6 +155,8 @@ export default function PurchaseOrdersContent() {
           onGetItems={getPOItems}
           onApprove={approvePO}
         />
+      )}
+      </>
       )}
 
       <UnreceivedReportModal
