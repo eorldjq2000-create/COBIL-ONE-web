@@ -50,13 +50,33 @@ export async function POST(req: NextRequest) {
       }
 
       const plans = rawPlans as MpsPlanInput[];
-      const mpsBatch = adminDb.batch()
-      plans.forEach((plan) => {
-        const pRef = companyRef.collection('MpsPlans').doc(plan.plan_id)
-        mpsBatch.set(pRef, { ...plan, created_at: new Date().toISOString() }, { merge: true })
-      })
-      await mpsBatch.commit()
-      return NextResponse.json({ success: true, message: `MPS 주생산계획 ${plans.length}건 확정 완료` })
+      const mpsBatch = adminDb.batch();
+      const nowIso = new Date().toISOString();
+      plans.forEach((rawPlan) => {
+        const {
+          status: _s,
+          production_order_id: _poid,
+          mrp_run_id: _mrid,
+          confirmed_by: _cb,
+          confirmed_at: _ca,
+          ...cleanPlan
+        } = rawPlan;
+
+        const pRef = companyRef.collection('MpsPlans').doc(rawPlan.plan_id);
+        mpsBatch.set(
+          pRef,
+          {
+            ...cleanPlan,
+            status: 'CONFIRMED',
+            confirmed_by: authResult.uid,
+            confirmed_at: nowIso,
+            created_at: nowIso,
+          },
+          { merge: true }
+        );
+      });
+      await mpsBatch.commit();
+      return NextResponse.json({ success: true, message: `MPS 주생산계획 ${plans.length}건 확정 완료` });
     }
 
     if (action === 'RECORD_STAMPING') {

@@ -11,6 +11,7 @@ import { evaluateMoldMaintenanceSafeguard } from '@/lib/production/moldMaintenan
 import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
 import { filterAndParseDemands, extractProductionLines, getPrimaryMoldData } from './mpsRealData';
+import MpsPlanRunButton from './MpsPlanRunButton';
 
 export default function MpsContent() {
   const { t } = useLanguage();
@@ -21,6 +22,7 @@ export default function MpsContent() {
   const [demands, setDemands] = useState<SalesOrderDemand[]>([]);
   const [excludedCount, setExcludedCount] = useState(0);
   const [equipments, setEquipments] = useState<any[]>([]);
+  const [confirmedPlanIds, setConfirmedPlanIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (!appUser?.company_code) return;
@@ -73,6 +75,7 @@ export default function MpsContent() {
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || 'MPS 확정 실패');
+      setConfirmedPlanIds(scheduledPlans.map((p) => p.plan_id));
       toast.success(t('MPS 주생산계획이 백엔드에 안전하게 확정 등록되었습니다!'));
     } catch (err: any) {
       console.error(err);
@@ -100,14 +103,17 @@ export default function MpsContent() {
           </h2>
           <p className="text-neutral-500 font-medium mt-0.5">{t('수주 납기일 vs 공장 캐파 자동 분배 & 예방 보전 (실시간 DB 연동)')}</p>
         </div>
-        <button
-          onClick={handleConfirmMps}
-          disabled={isConfirmDisabled}
-          className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
-        >
-          {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-          {t('MPS 주생산계획 확정')}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleConfirmMps}
+            disabled={isConfirmDisabled}
+            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+          >
+            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+            {t('MPS 주생산계획 확정')}
+          </button>
+          <MpsPlanRunButton planIds={confirmedPlanIds} company_code={appUser?.company_code} />
+        </div>
       </div>
 
       {/* 1. 라인 캐파 vs MPS 주생산계획 목록 */}

@@ -6920,5 +6920,10 @@
   "CONVERTED": "Converted",
   "REJECTED": "Rejected",
   "CANCELED": "Canceled",
-  "ALL": "All"
+  "ALL": "All",
+  "제조오더 초안 만들기": "Create Production Order Drafts",
+  "제조오더 초안 생성 실패": "Failed to create production order drafts",
+  "초안 {created}건 · 이미 실행 {already}건 · BOM 없음 {noBom}건": "Drafts: {created} · Already run: {already} · No BOM: {noBom}",
+  "자재소요 화면에서 거래처를 지정하세요": "Please assign vendors on the MRP screen",
+  "제조오더 초안 생성 중 오류가 발생했습니다.": "An error occurred while creating production order drafts."
 }
