@@ -7,6 +7,8 @@ import { consumeTokens } from '@/services/tokens/tokenLedger';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { streamText, tool } from 'ai';
 import { z } from 'zod';
+import { assertDailyAiCap } from '@/lib/ai/dailyCap';
+import { maskSensitiveText } from '@/lib/security/maskSensitiveText';
 
 // 허용된 권한 목록
 const REQUIRED_FINANCE_PERMISSIONS = ['finance_read', 'admin'];
@@ -56,6 +58,15 @@ export async function POST(req: NextRequest) {
     // 예: 이사, 대표, 부장, 회계 등은 finance 권한이 있다고 간주 (간단한 RBAC 체크)
     const hasFinanceAccess = ['대표', '이사', '부장', '회계'].includes(userRank) || ['ADMIN', 'MANAGER'].includes(userRole.toUpperCase());
 
+    // 2.5 일일 AI 토큰 한도 검사
+    const capCheck = await assertDailyAiCap(db, company_code, authResult.uid, 10);
+    if (!capCheck.ok) {
+      return NextResponse.json({
+        error: 'DAILY_AI_CAP',
+        message: '오늘 AI 사용 한도를 초과했습니다. 내일 다시 시도하거나 관리자에게 한도 조정을 요청하세요.',
+      }, { status: 429 });
+    }
+
     // 3. 토큰 차감 (선불제 방식)
     try {
       await consumeTokens(db, company_code, {
@@ -75,11 +86,14 @@ export async function POST(req: NextRequest) {
       throw tokenErr;
     }
 
-    // 4. Vercel AI SDK 스트리밍
+    // 4. Vercel AI SDK 스트리밍 (민감정보 마스킹)
+    const maskedPrompt = typeof prompt === 'string' ? maskSensitiveText(prompt) : prompt;
+    const maskedSystemPrompt = typeof systemPrompt === 'string' ? maskSensitiveText(systemPrompt) : systemPrompt;
+
     const result = await streamText({
       model: google('gemini-1.5-flash'), // or gemini-1.5-pro
-      system: systemPrompt,
-      prompt: prompt,
+      system: maskedSystemPrompt,
+      prompt: maskedPrompt,
       tools: {
         get_today_sales: tool({
           description: '오늘의 총 매출액과 전표 요약 데이터를 조회합니다.',

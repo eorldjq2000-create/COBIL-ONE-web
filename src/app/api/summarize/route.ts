@@ -8,11 +8,33 @@ import { getBalanceForPrecheck } from '@/services/tokens/tokenPrecheck';
 import { consumeTokens } from '@/services/tokens/tokenLedger';
 
 import { Redis } from '@upstash/redis';
+import { assertDailyAiCap } from '@/lib/ai/dailyCap';
+import { maskSensitiveText } from '@/lib/security/maskSensitiveText';
 
 // 환경변수에서 Redis 정보를 가져옵니다.
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
 const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
 const redis = (redisUrl && redisToken) ? new Redis({ url: redisUrl, token: redisToken }) : null;
+
+function maskContents(contents: any): any {
+  if (typeof contents === 'string') {
+    return maskSensitiveText(contents);
+  }
+  if (Array.isArray(contents)) {
+    return contents.map((item) => maskContents(item));
+  }
+  if (contents && typeof contents === 'object') {
+    const copy: any = { ...contents };
+    if (typeof copy.text === 'string') {
+      copy.text = maskSensitiveText(copy.text);
+    }
+    if (Array.isArray(copy.parts)) {
+      copy.parts = copy.parts.map((p: any) => maskContents(p));
+    }
+    return copy;
+  }
+  return contents;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -41,6 +63,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing or invalid contents parameter" }, { status: 400 })
     }
 
+    // 사원 일일 AI 토큰 한도 검사
+    const capCheck = await assertDailyAiCap(adminDb, company_code, authResult.uid || '', 10);
+    if (!capCheck.ok) {
+      return NextResponse.json({
+        error: 'DAILY_AI_CAP',
+        message: '오늘 AI 사용 한도를 초과했습니다. 내일 다시 시도하거나 관리자에게 한도 조정을 요청하세요.',
+      }, { status: 429 });
+    }
+
     const apiKeys = await getGeminiKeys(adminDb);
     if (apiKeys.length === 0) {
       return NextResponse.json({ error: "Gemini API Keys are not configured in Admin." }, { status: 500 })
@@ -62,6 +93,8 @@ export async function POST(req: NextRequest) {
       nextIndex = Math.floor(Math.random() * apiKeys.length);
     }
 
+    const maskedContents = maskContents(contents);
+
     // Circuit Breaker: 429 에러 등 발생 시 다음 키로 즉시 우회(Fallback)
     for (let i = 0; i < apiKeys.length; i++) {
       const idx = (nextIndex + i) % apiKeys.length;
@@ -70,7 +103,7 @@ export async function POST(req: NextRequest) {
       try {
         const genAI = new GoogleGenerativeAI(currentKey);
         const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
-        const result = await model.generateContent(contents);
+        const result = await model.generateContent(maskedContents);
         summary = result.response.text();
         success = true;
         break; // 성공 시 루프 탈출
