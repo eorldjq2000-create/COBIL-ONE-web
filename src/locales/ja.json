@@ -1099,7 +1099,7 @@
   "sub.finance.ledger": "総勘定元帳",
   "sub.finance.rental_aging": "レンタル・債権追跡",
   "sub.finance.tax": "金融・税務統合管理",
-  "sub.finance.tax_finance": "電子税務計算書",
+  "sub.finance.tax_finance": "税務計算書発行台帳",
   "sub.finance.treasury": "資金執行・出納",
   "sub.finance.vat": "VAT 申告",
   "sub.hr.attendance": "勤怠記録",

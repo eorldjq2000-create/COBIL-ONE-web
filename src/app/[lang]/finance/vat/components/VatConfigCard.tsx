@@ -83,10 +83,10 @@ export function VatConfigCard({
       <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-4">
         <div className="flex items-center gap-2">
           <Settings className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-          <h2 className="text-base font-bold text-neutral-900 dark:text-white">{t('VAT API 연동 설정')}</h2>
+          <h2 className="text-base font-bold text-neutral-900 dark:text-white">{t('부가세 자료 연동 설정(준비 중)')}</h2>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-neutral-500">{t('자동 스크래핑 연동')}</span>
+          <span className="text-xs text-neutral-500">{t('외부 연동 사용(준비 중 · 현재는 엑셀 업로드로 반영)')}</span>
           <label className="relative inline-flex items-center cursor-pointer">
             <input
               type="checkbox"
@@ -113,7 +113,7 @@ export function VatConfigCard({
             >
               <option value="POPBILL">{t('팝빌 (POPBILL)')}</option>
               <option value="HOMETAX_DIRECT">{t('국세청 홈택스 직접 연동')}</option>
-              <option value="CARD_SCRAPING">{t('여신금융협회/카드 스크래핑')}</option>
+              <option value="CARD_SCRAPING">{t('카드사 연동(준비 중)')}</option>
             </select>
           </div>
 

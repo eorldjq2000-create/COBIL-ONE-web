@@ -64,7 +64,7 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
           label: t('group.finance.tax_mgmt') || "세무관리",
           items: [
             { key: "vat", href: "/finance/vat", label: t('sub.finance.vat') || '부가세 신고 자료' },
-            { key: "tax-finance", href: "/finance/tax-finance", label: t('sub.finance.tax_finance') || '전자세금계산서' }
+            { key: "tax-finance", href: "/finance/tax-finance", label: t('sub.finance.tax_finance') || '세금계산서 발행대장' }
           ]
         },
         {

@@ -1099,7 +1099,7 @@
   "sub.finance.ledger": "总分类账",
   "sub.finance.rental_aging": "租赁与应收账款跟踪",
   "sub.finance.tax": "金融税务综合管理",
-  "sub.finance.tax_finance": "电子发票",
+  "sub.finance.tax_finance": "税务发票开具台账",
   "sub.finance.treasury": "资金执行与收付",
   "sub.finance.vat": "增值税申报",
   "sub.hr.attendance": "考勤打卡记录",

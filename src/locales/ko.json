@@ -1092,7 +1092,7 @@
   "sub.finance.general_ledger": "총계정원장",
   "sub.finance.journal_entries": "일반전표",
   "sub.finance.rental_aging": "렌탈/채권 추적",
-  "sub.finance.tax_finance": "전자세금계산서",
+  "sub.finance.tax_finance": "세금계산서 발행대장",
   "sub.finance.treasury": "자금 집행/입출금",
   "sub.finance.vat": "부가세 신고",
   "sub.hr.attendance": "근태 기록",

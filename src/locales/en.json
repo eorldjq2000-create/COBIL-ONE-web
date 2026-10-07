@@ -1099,7 +1099,7 @@
   "sub.finance.general_ledger": "General Ledger",
   "sub.finance.journal_entries": "Journal Entries",
   "sub.finance.rental_aging": "Rental & Aging Receivable Tracker",
-  "sub.finance.tax_finance": "E-Tax Invoices",
+  "sub.finance.tax_finance": "Tax Invoice Ledger",
   "sub.finance.treasury": "Treasury & Disbursements",
   "sub.finance.vat": "VAT Return",
   "sub.hr.attendance": "Attendance Log",

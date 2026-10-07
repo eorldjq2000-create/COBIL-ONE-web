@@ -32,7 +32,7 @@ export default function TaxFinanceContent() {
           </Link>
           <div>
             <h1 className="text-3xl font-black text-neutral-900 dark:text-white">{t('금융 & 세무 통합 통제 센터')}</h1>
-            <p className="text-sm text-neutral-500 mt-1">{t('국세청 Hometax 전자세금계산서 및 법인카드 지출 증빙 자동화')}</p>
+            <p className="text-sm text-neutral-500 mt-1">{t('세금계산서 발행 기록과 법인카드 승인내역(CODEF) 동기화 · 국세청 전송은 외부 발행 서비스에서 진행')}</p>
           </div>
         </div>
 
@@ -94,10 +94,10 @@ export default function TaxFinanceContent() {
 
       <div className="flex border-b border-neutral-200 dark:border-neutral-800 gap-4">
         <button onClick={() => setActiveTab('vat')} className={`pb-3 font-extrabold text-sm border-b-2 transition ${activeTab === 'vat' ? 'border-blue-600 text-blue-600' : 'border-transparent text-neutral-400'}`}>
-          {t('전자세금계산서 대장')} ({taxInvoices.length})
+          {t('세금계산서 발행대장')} ({taxInvoices.length})
         </button>
         <button onClick={() => setActiveTab('scraping')} className={`pb-3 font-extrabold text-sm border-b-2 transition ${activeTab === 'scraping' ? 'border-blue-600 text-blue-600' : 'border-transparent text-neutral-400'}`}>
-          {t('법인카드 Scraping 증빙')} ({cardLogs.length})
+          {t('법인카드 승인내역(CODEF)')} ({cardLogs.length})
         </button>
       </div>
 
@@ -106,7 +106,7 @@ export default function TaxFinanceContent() {
           {loading ? <div className="h-16 bg-neutral-100 dark:bg-neutral-800 rounded-xl animate-pulse" /> : taxInvoices.length === 0 ? (
             <div className="p-8 text-center bg-neutral-50 dark:bg-neutral-950 rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 space-y-3">
               <AlertCircle className="w-10 h-10 text-neutral-400 mx-auto" />
-              <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('등록된 전자세금계산서 내역이 없습니다.')}</p>
+              <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('등록된 세금계산서 발행 기록이 없습니다.')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -141,7 +141,7 @@ export default function TaxFinanceContent() {
                             ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
                             : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
                         }`}>
-                          {inv.status === 'ISSUE_PENDING' ? t('국세청 미전송') : (inv.status || t('전송 완료'))}
+                          {inv.status === 'ISSUE_PENDING' ? t('국세청 미전송(내부 기록)') : inv.status}
                         </span>
                       </td>
                     </tr>
