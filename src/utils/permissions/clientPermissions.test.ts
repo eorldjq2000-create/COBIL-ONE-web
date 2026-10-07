@@ -184,7 +184,7 @@ describe('utils/permissions/clientPermissions', () => {
       expect(canManageHr(mkUser('admin'))).toBe(true);
     });
     it('개인 canViewHR true -> true, 개인 canViewAllPayroll true -> true', () => {
-      expect(canManageHr(mkUser('staff', { canViewHR: true }))).toBe(true);
+      expect(canManageHr(mkUser('staff', { canViewHR: true, canWriteHR: true }))).toBe(true);
       expect(canManageHr(mkUser('staff', { canViewAllPayroll: true }))).toBe(true);
     });
     it('권한표만 canViewHR true(개인 없음) -> false, 개인 canViewHR false -> false', () => {

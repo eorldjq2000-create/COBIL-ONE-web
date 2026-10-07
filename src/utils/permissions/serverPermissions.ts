@@ -3,10 +3,8 @@ import { RankType, RankWeight } from "@/constants/rankWeight";
 import { resolveCompanyMatrix, STRICT_OPT_IN_KEYS } from "./clientPermissions";
 import { isViewKey, resolveViewPermission, type ViewKey } from "./viewPermissions";
 import {
-  WRITE_PERMISSION_KEYS,
-  type RankPermissionMatrix,
-  type EffectivePermissionSource,
-  type PermissionContext
+  WRITE_PERMISSION_KEYS, type RankPermissionMatrix,
+  type EffectivePermissionSource, type PermissionContext,
 } from "./types";
 
 export async function fetchPermissionContext(
@@ -15,14 +13,10 @@ export async function fetchPermissionContext(
   adminDb: FirebaseFirestore.Firestore
 ): Promise<PermissionContext> {
   const userDoc = await adminDb.collection('Users').doc(uid).get();
-  if (!userDoc.exists) {
+  if (!userDoc.exists || userDoc.data()?.company_code !== company_code) {
     return { userData: null, deptAllowedModules: null, matrix: null, isLegacyFallback: false };
   }
-
   const userData = userDoc.data()!;
-  if (userData.company_code !== company_code) {
-    return { userData: null, deptAllowedModules: null, matrix: null, isLegacyFallback: false };
-  }
 
   let deptAllowedModules: Set<string> | null = null;
 
@@ -141,11 +135,7 @@ export async function getEffectivePermissionBreakdownBatch(
   const context = await fetchPermissionContext(uid, company_code, adminDb);
   return moduleKeys.map((moduleKey) => {
     const res = evaluateEffectivePermission(context, moduleKey);
-    return {
-      moduleKey,
-      allowed: res.allowed,
-      source: res.source,
-    };
+    return { moduleKey, allowed: res.allowed, source: res.source };
   });
 }
 
@@ -180,11 +170,20 @@ export async function checkViewPermission(
   return evaluateEffectivePermission(context, key).allowed;
 }
 
-export function canManageHrServer(userData: any): boolean {
+export function canWriteHrServer(userData: any): boolean {
   if (!userData || typeof userData !== 'object') return false;
   return userData.role === 'master' || userData.role === 'admin' ||
-    userData.custom_permissions?.canViewHR === true ||
+    userData.custom_permissions?.canWriteHR === true ||
     userData.custom_permissions?.canViewAllPayroll === true;
+}
+
+export function canViewHrServer(userData: any): boolean {
+  return canWriteHrServer(userData) || userData?.custom_permissions?.canViewHR === true;
+}
+
+// 2026-10-07 D-15: 보기 키(canViewHR)는 더 이상 관리 권한이 아니다
+export function canManageHrServer(userData: any): boolean {
+  return canWriteHrServer(userData);
 }
 
 /** 엄격 opt-in 권한 키 — custom_permissions 에 정확히 true 일 때만 허용(문자열 "true" 불가). OTP-PII 판정용. */

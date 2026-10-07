@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { canManageHrServer } from '@/utils/permissions/serverPermissions';
+import { canViewHrServer } from '@/utils/permissions/serverPermissions';
 
 export async function GET(req: NextRequest) {
   try {
@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
     }
 
     const userData = auth.userData;
-    if (!canManageHrServer(userData)) {
+    if (!canViewHrServer(userData)) {
       return NextResponse.json({ error: 'HR 관리 권한이 없습니다.', code: 'FORBIDDEN' }, { status: 403 });
     }
 

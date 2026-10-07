@@ -182,7 +182,7 @@ describe('serverPermissions', () => {
       expect(canManageHrServer({ role: 'admin' })).toBe(true);
     });
     it('개인 canViewHR true -> true, 개인 canViewAllPayroll true -> true', () => {
-      expect(canManageHrServer({ role: 'staff', custom_permissions: { canViewHR: true } })).toBe(true);
+      expect(canManageHrServer({ role: 'staff', custom_permissions: { canViewHR: true, canWriteHR: true } })).toBe(true);
       expect(canManageHrServer({ role: 'staff', custom_permissions: { canViewAllPayroll: true } })).toBe(true);
     });
     it('권한표만 canViewHR true (개인 없음) -> false, 개인 canViewHR false -> false', () => {

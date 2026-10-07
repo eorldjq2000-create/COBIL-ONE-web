@@ -18,10 +18,13 @@ export interface UserPermissions {
   canWriteFinance?: boolean;
   canWriteSales?: boolean;
   canWriteProduction?: boolean;
+  canWriteHR?: boolean;
+  canManagePermissions?: boolean;
   canViewAllPayroll?: boolean;
   canViewEvaluations?: boolean;
   payrollAlertEnabled?: boolean;
   canViewAllBranches?: boolean;
+  canViewAllBranchFinance?: boolean;
   canManageWarehouse?: boolean;
   canViewWarehouse?: boolean;
   receiveStockAlerts?: boolean;

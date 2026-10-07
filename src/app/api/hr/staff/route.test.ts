@@ -78,7 +78,7 @@ describe('/api/hr/staff route tests', () => {
   });
 
   it('2. 지점장이 다른 지점 직원의 입사일 수정 시도 시 403 반환 및 쓰기 0회', async () => {
-    const callerUser = { uid: 'manager-branch-a', company_code, role: 'staff', rank: '부장', permission_level: 80, branch: '강남지점', custom_permissions: { canViewHR: true } };
+    const callerUser = { uid: 'manager-branch-a', company_code, role: 'staff', rank: '부장', permission_level: 80, branch: '강남지점', custom_permissions: { canViewHR: true, canWriteHR: true } };
     mocks.verifyUser.mockResolvedValue({ uid: 'manager-branch-a', userData: callerUser, status: 200 });
     const { batchCommitMock } = setupMockDb({ company_code, branch: '서초지점', join_date: '2024-01-01', work_type: '근무자' }, callerUser);
     const req = new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { join_date: '2024-02-01' } }) });
@@ -113,7 +113,7 @@ describe('/api/hr/staff route tests', () => {
   });
 
   it('5. canViewHR 직원이 본인 rank 를 "대표" 로 → 403 및 executeStaffUpdate 0회·Users update 0회', async () => {
-    const callerUser = { uid: 'hr-user-1', company_code, role: 'staff', rank: '사원', custom_permissions: { canViewHR: true }, branch: '본사' };
+    const callerUser = { uid: 'hr-user-1', company_code, role: 'staff', rank: '사원', custom_permissions: { canViewHR: true, canWriteHR: true }, branch: '본사' };
     mocks.verifyUser.mockResolvedValue({ uid: 'hr-user-1', userData: callerUser, status: 200 });
     const { batchCommitMock, batchUpdateMock } = setupMockDb({ company_code, branch: '본사', rank: '사원' }, callerUser);
     const req = new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'hr-user-1', updates: { rank: '대표' } }) });
@@ -126,7 +126,7 @@ describe('/api/hr/staff route tests', () => {
   });
 
   it('6. canViewHR 부장이 사원 대상에게 canViewAllPayroll true → 403·쓰기 0회', async () => {
-    const callerUser = { uid: 'mgr-1', company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true }, branch: '본사' };
+    const callerUser = { uid: 'mgr-1', company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true, canWriteHR: true }, branch: '본사' };
     mocks.verifyUser.mockResolvedValue({ uid: 'mgr-1', userData: callerUser, status: 200 });
     const { batchCommitMock, batchUpdateMock } = setupMockDb({ company_code, branch: '본사', rank: '사원', custom_permissions: {} }, callerUser);
     const req = new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { custom_permissions: { canViewAllPayroll: true } } }), });
@@ -139,7 +139,7 @@ describe('/api/hr/staff route tests', () => {
   });
 
   it('7. 정상: 부장이 사원 대상 rank "대리" → 200·executeStaffUpdate 1회 및 permission_level 3 포함', async () => {
-    const callerUser = { uid: 'mgr-1', company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true }, branch: '본사' };
+    const callerUser = { uid: 'mgr-1', company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true, canWriteHR: true }, branch: '본사' };
     mocks.verifyUser.mockResolvedValue({ uid: 'mgr-1', userData: callerUser, status: 200 });
     const { batchCommitMock, batchUpdateMock } = setupMockDb({ company_code, branch: '본사', rank: '사원', work_type: '근무자' }, callerUser);
     const req = new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { rank: '대리' } }) });
@@ -152,7 +152,7 @@ describe('/api/hr/staff route tests', () => {
   });
 
   it('8. 퇴직자 전환 시 permission_level 1 포함', async () => {
-    const callerUser = { uid: 'mgr-1', company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true }, branch: '본사' };
+    const callerUser = { uid: 'mgr-1', company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true, canWriteHR: true }, branch: '본사' };
     mocks.verifyUser.mockResolvedValue({ uid: 'mgr-1', userData: callerUser, status: 200 });
     const { batchCommitMock, batchUpdateMock } = setupMockDb({ company_code, branch: '본사', rank: '대리', work_type: '근무자' }, callerUser);
     const req = new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { work_type: '퇴직자' } }) });
@@ -164,7 +164,7 @@ describe('/api/hr/staff route tests', () => {
   });
 
   it('9. 사원이 상급자 퇴직자 전환 403·쓰기 0회', async () => {
-    const callerUser = { uid: 'staff-1', company_code, role: 'staff', rank: '사원', custom_permissions: { canViewHR: true }, branch: '본사' };
+    const callerUser = { uid: 'staff-1', company_code, role: 'staff', rank: '사원', custom_permissions: { canViewHR: true, canWriteHR: true }, branch: '본사' };
     mocks.verifyUser.mockResolvedValue({ uid: 'staff-1', userData: callerUser, status: 200 });
     const { batchCommitMock, batchUpdateMock } = setupMockDb({ company_code, branch: '본사', rank: '이사', work_type: '근무자' }, callerUser);
     const req = new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { work_type: '퇴직자' } }) });
@@ -176,7 +176,7 @@ describe('/api/hr/staff route tests', () => {
   });
 
   it('10. 가드가 회사 권한표·합성 기준을 읽어 넘기는지 확인 (권한표 보유 200, 쓰기 기준 미달(90) 403, 기준 미설정 시 기본 40으로 200)', async () => {
-    const callerUser = { uid: 'mgr-1', company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true }, branch: '본사' };
+    const callerUser = { uid: 'mgr-1', company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true, canWriteHR: true }, branch: '본사' };
     mocks.verifyUser.mockResolvedValue({ uid: 'mgr-1', userData: callerUser, status: 200 });
     const postReq = (updates: any) => new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates }) });
 

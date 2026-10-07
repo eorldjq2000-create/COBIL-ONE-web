@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { canViewHrServer } from '@/utils/permissions/serverPermissions';
 import { canSeeApproval, Viewer } from '@/services/approval/approvalDocVisibility';
 import { computeApprovalContentHash } from '@/services/approval/approvalContentHash';
 import { apiError } from '@/lib/apiErrorResponse';
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
       role: typeof authResult.userData.role === 'string' ? authResult.userData.role : undefined,
       rank: typeof authResult.userData.rank === 'string' ? authResult.userData.rank : undefined,
       branch_id: typeof branchVal === 'string' ? branchVal : null,
-      canViewHR: Boolean(authResult.userData.canViewHR),
+      canViewHR: Boolean(canViewHrServer(authResult.userData)),
     };
 
     if (!canSeeApproval(viewer, docData)) {

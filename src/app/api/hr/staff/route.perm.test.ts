@@ -96,7 +96,7 @@ describe('/api/hr/staff route permission tests', () => {
   });
 
   it('1-1. 개인 canViewHR true (custom_permissions: { canViewHR: true }) → 허용 (200) 및 executeStaffUpdate 1회', async () => {
-    const callerUser = { uid: 'staff-caller', company_code, role: 'staff', rank: '부장', branch: '본사', custom_permissions: { canViewHR: true } };
+    const callerUser = { uid: 'staff-caller', company_code, role: 'staff', rank: '부장', branch: '본사', custom_permissions: { canViewHR: true, canWriteHR: true } };
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'staff-caller', userData: callerUser });
     mocks.checkViewPermission.mockResolvedValue(true);
     setupMockDb({ rank: '사원', work_type: '근무자' }, callerUser);

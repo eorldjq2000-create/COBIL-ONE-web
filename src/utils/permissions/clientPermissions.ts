@@ -48,9 +48,8 @@ export function resolveCompanyMatrix(companyData: any): RankPermissionMatrix | n
 }
 
 export const STRICT_OPT_IN_KEYS = new Set<string>([
-  'canManageEmployeeId',
-  'canViewAllPayroll',
-  'canViewEvaluations'
+  'canManageEmployeeId', 'canViewAllPayroll', 'canViewEvaluations',
+  'canWriteHR', 'canManagePermissions', 'canViewAllBranches', 'canViewAllBranchFinance',
 ]);
 
 /**
@@ -188,6 +187,6 @@ export function getViewableBranchSet(
 export function canManageHr(user: AppUser | null | undefined): boolean {
   if (!user) return false;
   return user.role === 'master' || user.role === 'admin' ||
-    user.custom_permissions?.canViewHR === true ||
+    user.custom_permissions?.canWriteHR === true ||
     user.custom_permissions?.canViewAllPayroll === true;
 }

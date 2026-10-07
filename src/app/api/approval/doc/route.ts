@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { canViewHrServer } from '@/utils/permissions/serverPermissions';
 import {
   canSeeApproval,
   canSeeLeave,
@@ -109,7 +110,7 @@ export async function GET(request: NextRequest) {
       role: typeof userData.role === 'string' ? userData.role : undefined,
       rank: typeof userData.rank === 'string' ? userData.rank : undefined,
       branch_id: typeof branchVal === 'string' ? branchVal : null,
-      canViewHR: Boolean(userData.canViewHR),
+      canViewHR: Boolean(canViewHrServer(userData)),
     };
 
     const isVisible =

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
 import { toKstDateString } from '@/lib/kst';
-import { canManageHrServer } from '@/utils/permissions/serverPermissions';
+import { canManageHrServer, canViewHrServer } from '@/utils/permissions/serverPermissions';
 import crypto from 'crypto';
 
 class RecordNotFoundError extends Error {}
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest) {
     if (action === 'VALIDATE_OCR_CERTIFICATE') {
       const { ocrParsedData, fileBase64, fileData, fileBytes, employee_id, employeeId } = payload || {};
       let finalEmpId = uid;
-      if (canManageHrServer(userData)) {
+      if (canViewHrServer(userData)) {
         const requestedEmpId = employee_id || employeeId;
         if (requestedEmpId && requestedEmpId !== uid) {
           const targetUserDoc = await db.collection('Users').doc(requestedEmpId).get();

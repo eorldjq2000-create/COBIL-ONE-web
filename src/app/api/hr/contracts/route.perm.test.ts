@@ -105,7 +105,7 @@ describe('/api/hr/contracts route permission tests (attempt 4)', () => {
       company_code,
       role: 'staff',
       rank: '사원',
-      custom_permissions: { canViewHR: true },
+      custom_permissions: { canViewHR: true, canWriteHR: true },
     };
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'hr-personal', userData: callerUser });
 

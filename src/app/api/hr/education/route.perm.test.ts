@@ -69,7 +69,7 @@ describe('/api/hr/education route permission tests', () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'u-caller',
-      userData: { company_code, role: 'member', custom_permissions: { canViewHR: true } },
+      userData: { company_code, role: 'member', custom_permissions: { canViewHR: true, canWriteHR: true } },
     });
     mocks.checkViewPermission.mockResolvedValue(true);
 

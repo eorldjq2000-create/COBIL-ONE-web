@@ -12,6 +12,7 @@ vi.mock('@/lib/api-auth', () => ({
 }));
 vi.mock('@/utils/permissions/serverPermissions', () => ({
   canManageHrServer: mocks.canManageHrServer,
+  canViewHrServer: mocks.canManageHrServer,
 }));
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: mocks.getAdminDb,

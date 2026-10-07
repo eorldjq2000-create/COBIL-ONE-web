@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { getEffectivePermissionBreakdownBatch, WRITE_PERMISSION_KEYS } from "@/utils/permissions";
-import { canManageHrServer } from "@/utils/permissions/serverPermissions";
+import { canViewHrServer } from "@/utils/permissions/serverPermissions";
 import { UserPermissions } from "@/contexts/AuthContext";
 
 export async function GET(req: NextRequest) {
@@ -28,9 +28,9 @@ export async function GET(req: NextRequest) {
     const callerUid = authResult.uid;
     const isSelf = callerUid === targetUid;
     const isMasterOrAdmin = authResult.userData.role === 'master' || authResult.userData.role === 'admin';
-    const canManageHr = canManageHrServer(authResult.userData);
+    const canViewHr = canViewHrServer(authResult.userData);
 
-    if (!isSelf && !isMasterOrAdmin && !canManageHr) {
+    if (!isSelf && !isMasterOrAdmin && !canViewHr) {
       return NextResponse.json({ error: "권한이 없습니다." }, { status: 403 });
     }
 

@@ -83,7 +83,7 @@ describe('/api/hr/leave/adjust', () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'caller-hr',
-      userData: { company_code, role: 'staff', rank: '대리', branch: '본사', custom_permissions: { canViewHR: true } },
+      userData: { company_code, role: 'staff', rank: '대리', branch: '본사', custom_permissions: { canViewHR: true, canWriteHR: true } },
     });
     const { addMock } = setupDb({ company_code, branch: '본사' });
 
@@ -127,7 +127,7 @@ describe('/api/hr/leave/adjust', () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'caller-1',
-      userData: { company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true }, branch: '본사' },
+      userData: { company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true, canWriteHR: true }, branch: '본사' },
     });
     mocks.checkViewPermission.mockResolvedValueOnce(true);
     const { addMock } = setupDb({ company_code, branch: '본사' });
