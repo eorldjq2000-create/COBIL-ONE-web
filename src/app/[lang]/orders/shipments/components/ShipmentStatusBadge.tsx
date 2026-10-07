@@ -18,11 +18,16 @@ export function ShipmentStatusBadge({ shipment }: { shipment: any }) {
   const status = getShipmentStatus(shipment);
   const badge = STATUS_BADGE[status];
   const returnStatus = shipment?.return_status;
+  // 리터럴 t() 로 둬야 i18n 추출·동적 호출 래칫에 걸리지 않는다
+  const labels: Record<string, string> = {
+    READY: t('출하준비'), PARTIAL_SHIPPED: t('부분출하'), SHIPPED: t('출하완료'),
+    DELIVERED: t('배송완료'), CANCELED: t('취소'), CANCELLED: t('취소'),
+  };
 
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
       <span className={`${BADGE_BASE} ${badge ? badge.cls : STATUS_BADGE.CANCELED.cls}`}>
-        {badge ? t(badge.label) : status}
+        {labels[status] ?? status}
       </span>
       {returnStatus === 'PARTIAL' && (
         <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-50 text-rose-600 border border-rose-200">

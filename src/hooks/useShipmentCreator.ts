@@ -109,11 +109,11 @@ export function useShipmentCreator() {
     });
     if (!built.ok) {
       const msg = {
-        NO_ORDER: "출하 대상 수주서를 선택해 주세요.",
-        NO_WAREHOUSE: "출하 창고를 선택해 주세요.",
-        NO_LINES: "지시할 수량을 입력해 주세요.",
+        NO_ORDER: t("출하 대상 수주서를 선택해 주세요."),
+        NO_WAREHOUSE: t("출하 창고를 선택해 주세요."),
+        NO_LINES: t("지시할 수량을 입력해 주세요."),
       }[built.reason];
-      toast.error(t(msg));
+      toast.error(msg);
       return;
     }
 
