@@ -18,7 +18,7 @@ import { TransactionDetailModal } from "./transactions/TransactionDetailModal"
 import ExcelPasteGridWrapper from "@/components/common/ExcelPasteGridWrapper"
 import { useColumnViewPresets, ColumnConfig } from "@/hooks/useColumnViewPresets"
 import { ColumnMapping } from "@/lib/grid/clipboardGridParser"
-import { toast } from "sonner"
+import { useBulkTransactionPaste } from "@/hooks/warehouse/useBulkTransactionPaste"
 
 const TX_DEFAULT_COLUMNS: ColumnConfig[] = [
   { id: "timestamp", label: "일시", width: 160, visible: true },
@@ -63,9 +63,10 @@ export default function TransactionsContent() {
     { key: 'memo', label: t('메모') },
   ], [t])
 
-  const handleExcelPasteSuccess = (parsedRows: Partial<Transaction>[]) => {
-    toast.success(t(`${parsedRows.length}건의 수불 내역이 검증되었습니다. 등록 팝업에서 저장해 주세요.`))
-  }
+  const { handleBulkPaste, isProcessing } = useBulkTransactionPaste({
+    company_code: appUser?.company_code,
+    selectedListId,
+  })
 
   useEffect(() => {
     if (activeHighlightId && !loading && transactions.length > 0) {
@@ -106,7 +107,7 @@ export default function TransactionsContent() {
         filterType={filterType} setFilterType={setFilterType}
       />
 
-      <ExcelPasteGridWrapper columnMappings={txColumnMappings} onPasteSuccess={handleExcelPasteSuccess}>
+      <ExcelPasteGridWrapper columnMappings={txColumnMappings} onPasteSuccess={handleBulkPaste} disabled={isProcessing}>
         <TransactionsTableView
           loading={loading} isDataEmpty={isDataEmpty} selectedMonth={selectedMonth} paginatedData={paginatedData}
           activeHighlightId={activeHighlightId} sortDirection={sortDirection}

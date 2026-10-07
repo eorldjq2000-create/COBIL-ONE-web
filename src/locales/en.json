@@ -6879,5 +6879,14 @@
   "🔒 민감 데이터 자동 마스킹": "🔒 Automatic Masking of Sensitive Data",
   "AI에 보내는 질문 속 주민등록번호·카드번호·계좌번호(패턴 기준)를 자동으로 가립니다": "Automatically masks resident registration numbers, card numbers, and bank account numbers (pattern-based) in questions sent to AI",
   "⚡ 전사 AI 토큰 쿼터 캡": "⚡ Company-wide AI Token Quota Cap",
-  "사원 1인당 하루 기본 1,000 토큰까지 사용할 수 있습니다(회사 설정으로 조정, 0이면 무제한). 사용 이력은 AI 사용량 화면에서 확인합니다": "Each employee can use up to 1,000 tokens per day by default (configurable in company settings, 0 for unlimited). Usage history can be checked on the AI Usage screen"
+  "사원 1인당 하루 기본 1,000 토큰까지 사용할 수 있습니다(회사 설정으로 조정, 0이면 무제한). 사용 이력은 AI 사용량 화면에서 확인합니다": "Each employee can use up to 1,000 tokens per day by default (configurable in company settings, 0 for unlimited). Usage history can be checked on the AI Usage screen",
+  "붙여넣기 전에 창고를 선택하세요": "Please select a warehouse before pasting",
+  "한 번에 200행까지 붙여넣을 수 있습니다": "You can paste up to 200 rows at a time",
+  "구분 없음": "Missing type",
+  "수량 오류": "Quantity error",
+  "품목 없음": "Item not found",
+  "품목명 중복": "Duplicate item name",
+  "엑셀 붙여넣기": "Excel paste",
+  "권한 없음": "Permission denied",
+  "요청 실패": "Request failed"
 }
