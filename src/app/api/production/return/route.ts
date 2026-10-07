@@ -6,6 +6,7 @@ import { checkWritePermission } from '@/utils/permissions';
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { matchInventoryItem } from '@/lib/production/matchInventoryItem';
+import { stockChangeFor } from '@/lib/inventory/stockChangeFor';
 
 interface ReturnMaterialItem {
   name: string;
@@ -101,12 +102,12 @@ export async function POST(request: NextRequest) {
       const invSnap = await transaction.get(itemsColRef);
       interface ReturnInvDoc {
         id: string; ref: FirebaseFirestore.DocumentReference;
-        item_name?: string; sku_code?: string; quantity?: number;
+        item_name?: string; sku_code?: string; quantity?: number; raw: Record<string, unknown>;
       }
       const inventoryDocs: ReturnInvDoc[] = invSnap.docs.map((d) => {
         const data = d.data();
         return {
-          id: d.id, ref: d.ref,
+          id: d.id, ref: d.ref, raw: data,
           item_name: typeof data.item_name === 'string' ? data.item_name : undefined,
           sku_code: typeof data.sku_code === 'string' ? data.sku_code : undefined,
           quantity: typeof data.quantity === 'number' ? data.quantity : undefined,
@@ -123,11 +124,13 @@ export async function POST(request: NextRequest) {
           reqMat?.raw_material_id && reqMat.raw_material_id !== item.name ? reqMat.raw_material_id : undefined
         );
         const invDoc = matchInventoryItem(inventoryDocs, { sku_code: matSku, name: item.name }, { allowNotFound: true });
+        const prevQ = Number(invDoc?.quantity) || 0, chg = stockChangeFor(invDoc?.raw, prevQ, prevQ + item.qty, { qty: item.qty, unitCost: null }, item.name);
         let itemId: string;
         if (invDoc) {
           itemId = invDoc.id;
           transaction.update(invDoc.ref as FirebaseFirestore.DocumentReference, {
-            quantity: (Number(invDoc.quantity) || 0) + item.qty,
+            quantity: prevQ + item.qty,
+            ...chg.itemPatch,
             updated_at: FieldValue.serverTimestamp(),
           });
         } else {
@@ -135,7 +138,7 @@ export async function POST(request: NextRequest) {
           itemId = newDocRef.id;
           transaction.set(newDocRef, {
             item_name: item.name,
-            quantity: item.qty,
+            quantity: item.qty, status: chg.itemPatch.status,
             warehouse_id: whId,
             warehouse_name: whName,
             company_code,
@@ -161,6 +164,7 @@ export async function POST(request: NextRequest) {
           date: dateStr,
           created_at: FieldValue.serverTimestamp(),
           created_by: uid,
+          ...chg.txPatch,
           note: `생산 자재 반납 (${orderId})`,
         });
       }

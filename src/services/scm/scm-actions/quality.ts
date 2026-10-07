@@ -7,6 +7,7 @@ import { toKstDateString } from "@/lib/kst";
 import { buildReturnPayable } from "@/lib/finance/supplierLedger";
 import type { ScmActionContext } from "./types";
 import { assertAvailable } from "@/lib/inventory/availableQty";
+import { stockChangeFor } from "@/lib/inventory/stockChangeFor";
 
 export async function handleVisionFeedback(context: ScmActionContext) {
   const { payload, companyRef, uid, company_code } = context;
@@ -132,10 +133,11 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
         await assertMonthOpen(adminDb, company_code, toKstDateString(), tx);
       }
 
-      tx.update(whStockRef, { quantity: whStockQty - qty, updated_at: FieldValue.serverTimestamp() });
+      const chg = stockChangeFor(itemData, whStockQty, whStockQty - qty, undefined, stockItemName || itemName);
+      tx.update(whStockRef, { quantity: whStockQty - qty, ...chg.itemPatch, updated_at: FieldValue.serverTimestamp() });
       tx.set(companyRef.collection("Inventory_Transactions").doc(), {
         company_code, item_id: itId, item_name: stockItemName || itemName || "", list_id: whId, type: "OUT",
-        quantity: qty, previous_quantity: whStockQty, new_quantity: whStockQty - qty,
+        quantity: qty, previous_quantity: whStockQty, new_quantity: whStockQty - qty, ...chg.txPatch,
         created_at: FieldValue.serverTimestamp(), created_by: uid, memo: "입고 후 반품",
       });
 

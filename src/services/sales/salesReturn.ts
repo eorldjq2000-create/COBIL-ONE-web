@@ -6,6 +6,7 @@ import { buildReturnLedger, buildSalesReturnJournal } from './clientLedger';
 import { calculateReturnAmounts, checkBranchAccess, createSalesReturnError } from './returnAmounts';
 import { computeRequestHash, validateReturnDate, logSalesReturnAudit, type ProcessSalesReturnParams } from './returnDate';
 import { getShipmentStatus } from '@/lib/logistics/shipmentStatus';
+import { stockChangeFor } from '@/lib/inventory/stockChangeFor';
 
 export { computeRequestHash, createSalesReturnError };
 export type { ProcessSalesReturnParams };
@@ -67,8 +68,8 @@ export async function processSalesReturn(params: ProcessSalesReturnParams) {
     const isDraftOrPending = ['DRAFT', 'PENDING'].includes(st);
     if (hasOrigJ && !isVoidOrRejected && !isDraftOrPending) await assertMonthOpen(db, company_code, returnedAt, tx);
 
-    const invTransactions: Array<{ itemId: string; itemName: string; listId: string; addQty: number }> = [];
-    const whDocUpdates = new Map<string, { ref: any; currentQty: number; totalAddQty: number }>();
+    const invTransactions: Array<{ itemId: string; itemName: string; listId: string; addQty: number; path: string }> = [];
+    const whDocUpdates = new Map<string, { ref: any; currentQty: number; totalAddQty: number; item?: Record<string, unknown>; chg?: ReturnType<typeof stockChangeFor> }>();
     if (payload.restock) {
       for (const reqIt of payload.items) {
         const sIt = (ship.items || []).find((it: any) => String(it.item_id) === String(reqIt.item_id));
@@ -80,11 +81,11 @@ export async function processSalesReturn(params: ProcessSalesReturnParams) {
         if (!entry) {
           const whSnap = await tx.get(whItemRef);
           if (!whSnap.exists) throw createSalesReturnError('RESTOCK_TARGET_MISSING', 409, 'RESTOCK_TARGET_MISSING');
-          entry = { ref: whItemRef, currentQty: Number(whSnap.data()?.quantity || 0), totalAddQty: 0 };
+          entry = { ref: whItemRef, currentQty: Number(whSnap.data()?.quantity || 0), totalAddQty: 0, item: whSnap.data() };
           whDocUpdates.set(path, entry);
         }
         entry.totalAddQty += reqIt.qty;
-        invTransactions.push({ itemId: sIt.inventory_item_id, itemName: sIt.item_name || sIt.item_id, listId, addQty: reqIt.qty });
+        invTransactions.push({ itemId: sIt.inventory_item_id, itemName: sIt.item_name || sIt.item_id, listId, addQty: reqIt.qty, path });
       }
     }
     const allShipItems = (ship.items || []).map((it: any) => ({
@@ -118,10 +119,10 @@ export async function processSalesReturn(params: ProcessSalesReturnParams) {
       prevReturnedVat: Number(ship.returned_vat || 0), returnItems: returnItemInputs, allShipmentItems: allShipItems,
     });
     const returnNo = await generateDocNumber({ company_code, prefix: 'SR', transaction: tx });
-    for (const w of whDocUpdates.values()) tx.update(w.ref, { quantity: w.currentQty + w.totalAddQty, updated_at: FieldValue.serverTimestamp() });
+    for (const w of whDocUpdates.values()) { w.chg = stockChangeFor(w.item, w.currentQty, w.currentQty + w.totalAddQty, { qty: w.totalAddQty, unitCost: null }); tx.update(w.ref, { quantity: w.currentQty + w.totalAddQty, ...w.chg.itemPatch, updated_at: FieldValue.serverTimestamp() }); }
     for (const t of invTransactions) {
       tx.set(db.collection('Companies').doc(company_code).collection('Inventory_Transactions').doc(), {
-        company_code, item_id: t.itemId, item_name: t.itemName, list_id: t.listId, type: 'IN', reason_code: 'RETURN',
+        company_code, item_id: t.itemId, item_name: t.itemName, list_id: t.listId, type: 'IN', reason_code: 'RETURN', ...whDocUpdates.get(t.path)?.chg?.txPatch,
         sub_type: '판매반품', quantity: t.addQty, created_at: FieldValue.serverTimestamp(), created_by: uid,
         user_name: userName || '담당자', memo: `판매 반품 (${returnNo})`,
       });

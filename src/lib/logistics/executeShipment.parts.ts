@@ -5,6 +5,7 @@ import { assertAvailable } from '@/lib/inventory/availableQty';
 import { resolveEntryStatus } from '@/lib/finance/postingMode';
 import { buildSaleLedger, buildSalesJournal } from '@/services/sales/clientLedger';
 import { getShipmentStatus } from './shipmentStatus';
+import { buildStockChange } from '@/lib/inventory/stockChange';
 
 export const err = (msg: string, status: number, code?: string) => Object.assign(new Error(msg), { status, code });
 
@@ -81,7 +82,7 @@ export function calculateShipmentOrderItems(currentOrderItems: any[], requestedI
 }
 
 export async function processWarehouseItems(transaction: any, whItemsRef: any, warehouseId: string, requestedItems: any[]) {
-  const whUpdates: { ref: any; currentQty: number; shipQty: number; itemId: string; itemName: string }[] = [];
+  const whUpdates: { ref: any; currentQty: number; shipQty: number; itemId: string; itemName: string; safety?: number; prevAvg?: unknown }[] = [];
   for (const it of requestedItems) {
     const shipQty = Number(it.qty) || 0;
     if (shipQty <= 0) continue;
@@ -100,7 +101,8 @@ export async function processWarehouseItems(transaction: any, whItemsRef: any, w
     assertAvailable(whData, shipQty, it.item_name || it.item_id);
     const currentWhQty = Number(whData?.quantity || 0);
     it.inventory_item_id = whDocSnap.id; it.inventory_list_id = warehouseId;
-    whUpdates.push({ ref: whDocSnap.ref, currentQty: currentWhQty, shipQty, itemId: whDocSnap.id, itemName: it.item_name || whDocSnap.data()?.item_name || it.item_id });
+    whUpdates.push({ ref: whDocSnap.ref, currentQty: currentWhQty, shipQty, itemId: whDocSnap.id, itemName: it.item_name || whData?.item_name || it.item_id,
+      safety: whData?.safety_stock == null ? undefined : Number(whData.safety_stock), prevAvg: whData?.moving_average_cost });
   }
   return whUpdates;
 }
@@ -108,11 +110,13 @@ export async function processWarehouseItems(transaction: any, whItemsRef: any, w
 export function applyWarehouseUpdates(transaction: any, db: any, company_code: string, warehouseId: string, whUpdates: any[], uid: string, userName: string, orderNumberOrId: string) {
   for (const upd of whUpdates) {
     const newQty = upd.currentQty - upd.shipQty;
-    transaction.update(upd.ref, { quantity: newQty, updated_at: FieldValue.serverTimestamp() });
+    // 출고라 평균 단가는 그대로, 재고 상태 정본 갱신 + 안전재고 아래로 내려가는 순간 알람
+    const change = buildStockChange({ prevQty: upd.currentQty, newQty, safety: upd.safety, prevAvg: upd.prevAvg, itemName: upd.itemName });
+    transaction.update(upd.ref, { quantity: newQty, updated_at: FieldValue.serverTimestamp(), ...change.itemPatch });
     transaction.set(db.collection('Companies').doc(company_code).collection('Inventory_Transactions').doc(), {
       company_code, item_id: upd.itemId, item_name: upd.itemName, list_id: warehouseId, type: 'OUT',
       quantity: upd.shipQty, previous_quantity: upd.currentQty, new_quantity: newQty, created_at: FieldValue.serverTimestamp(),
-      created_by: uid, user_name: userName || '담당자', memo: `수주 출하 (${orderNumberOrId})`,
+      created_by: uid, user_name: userName || '담당자', memo: `수주 출하 (${orderNumberOrId})`, ...change.txPatch,
     });
   }
 }

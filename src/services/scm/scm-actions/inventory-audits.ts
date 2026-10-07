@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
-import { calculateItemStatus } from "@/lib/inventory/companyItems";
+import { stockChangeFor } from "@/lib/inventory/stockChangeFor";
 import type { ScmActionContext } from "./types";
 
 function isValidPhysicalQty(qty: unknown): qty is number {
@@ -59,10 +59,11 @@ export async function handleAuditInventory(context: ScmActionContext) {
         if (!isValidPhysicalQty(it.physical_qty)) throw Object.assign(new Error("400 INVALID_PHYSICAL_QTY"), { status: 400 });
         const itemData = itemSnaps[i].data() || {};
         const currentQty = Number(itemData.quantity ?? 0);
+        const chg = stockChangeFor(itemData, currentQty, it.physical_qty, it.physical_qty > currentQty ? { qty: it.physical_qty - currentQty, unitCost: null } : undefined);
         const itemRef = companyRef.collection("Lists").doc(it.list_id).collection("Items").doc(it.item_id);
         transaction.update(itemRef, {
           quantity: it.physical_qty,
-          status: calculateItemStatus(it.physical_qty, Number(itemData.safety_stock ?? 10)),
+          ...chg.itemPatch,
           updated_at: new Date().toISOString(),
         });
         if (it.physical_qty !== currentQty) {
@@ -71,7 +72,7 @@ export async function handleAuditInventory(context: ScmActionContext) {
           transaction.set(txRef, {
             company_code, item_id: it.item_id, item_name: itemData.item_name || it.item_id,
             list_id: it.list_id, type: it.physical_qty > currentQty ? "IN" : "OUT", quantity: diff,
-            previous_quantity: currentQty, new_quantity: it.physical_qty,
+            previous_quantity: currentQty, new_quantity: it.physical_qty, ...chg.txPatch,
             created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: "시스템 (실사 자동반영)",
             memo: "재고 실사 반영", reason_code: "AUDIT_DIFF", audit_draft_id: auditRef.id,
           });
@@ -122,10 +123,11 @@ export async function handleCfoResolveAudit(context: ScmActionContext) {
       if (!isValidPhysicalQty(it.physical_qty)) throw Object.assign(new Error("400 INVALID_PHYSICAL_QTY"), { status: 400 });
       const itemData = itemSnaps[i].data() || {};
       const currentQty = Number(itemData.quantity ?? 0);
+      const chg = stockChangeFor(itemData, currentQty, it.physical_qty, it.physical_qty > currentQty ? { qty: it.physical_qty - currentQty, unitCost: null } : undefined);
       const itemRef = companyRef.collection("Lists").doc(it.list_id).collection("Items").doc(it.item_id);
       transaction.update(itemRef, {
         quantity: it.physical_qty,
-        status: calculateItemStatus(it.physical_qty, Number(itemData.safety_stock ?? 10)),
+        ...chg.itemPatch,
         updated_at: new Date().toISOString(),
       });
       if (it.physical_qty !== currentQty) {
@@ -135,7 +137,7 @@ export async function handleCfoResolveAudit(context: ScmActionContext) {
           company_code: context.company_code || draftData.company_code,
           item_id: it.item_id, item_name: itemData.item_name || it.item_id,
           list_id: it.list_id, type: it.physical_qty > currentQty ? "IN" : "OUT", quantity: diff,
-          previous_quantity: currentQty, new_quantity: it.physical_qty,
+          previous_quantity: currentQty, new_quantity: it.physical_qty, ...chg.txPatch,
           created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: "CFO 승인자",
           memo: "재고 실사 반영", reason_code: "AUDIT_DIFF", audit_draft_id: draftId,
         });

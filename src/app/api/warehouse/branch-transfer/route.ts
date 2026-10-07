@@ -5,6 +5,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { checkWritePermission } from '@/utils/permissions';
 import { assertAvailable, QcHoldInsufficientError } from '@/lib/inventory/availableQty';
+import { stockChangeFor } from '@/lib/inventory/stockChangeFor';
 
 // POST: 지점간 재고 이동 트랜잭션
 export async function POST(request: NextRequest) {
@@ -86,8 +87,10 @@ export async function POST(request: NextRequest) {
         const destItemDoc = destSnap.docs[0];
         const destItemRef = destItemDoc.ref;
         const destQty = Number(destItemDoc.data()?.quantity || 0);
+        const dChg = stockChangeFor(destItemDoc.data(), destQty, destQty + validAmount, { qty: validAmount, unitCost: null }, item_name);
         transaction.update(destItemRef, {
           quantity: destQty + validAmount,
+          ...dChg.itemPatch,
           updated_at: FieldValue.serverTimestamp()
         });
       } else {
@@ -98,6 +101,7 @@ export async function POST(request: NextRequest) {
           sku_code: sku_code,
           price: Number(price) || 0,
           quantity: validAmount,
+          status: stockChangeFor(null, 0, validAmount, undefined, item_name).itemPatch.status,
           image_url: sourceDoc.data()!.image_url || '',
           created_at: FieldValue.serverTimestamp(),
           updated_at: FieldValue.serverTimestamp(),
@@ -107,10 +111,19 @@ export async function POST(request: NextRequest) {
       }
 
       // 3. 출발 창고 재고 차감
+      const sChg = stockChangeFor(sourceData, currentQty, currentQty - validAmount, undefined, item_name);
       transaction.update(sourceItemRef, {
         quantity: currentQty - validAmount,
+        ...sChg.itemPatch,
         updated_at: FieldValue.serverTimestamp()
       });
+      if (sChg.txPatch.is_alarm) {
+        transaction.set(companyRef.collection('Inventory_Transactions').doc(), {
+          company_code, item_id: itemId, item_name: item_name || '', list_id: fromListId, type: 'OUT', quantity: validAmount,
+          previous_quantity: currentQty, new_quantity: currentQty - validAmount, memo: 'BRANCH_TRANSFER_OUT',
+          created_at: FieldValue.serverTimestamp(), created_by: uid, ...sChg.txPatch
+        });
+      }
 
       // 4. Transfer_Logs 기록
       const logRef = companyRef.collection('Transfer_Logs').doc();

@@ -2,6 +2,8 @@ import { Transaction, FieldValue, Firestore } from 'firebase-admin/firestore';
 import { resolveYield } from './productionYield';
 import { matchInventoryItem } from '@/lib/production/matchInventoryItem';
 import { assertAvailable } from '@/lib/inventory/availableQty';
+import { stockChangeFor } from '@/lib/inventory/stockChangeFor';
+import { toKstDateString } from '@/lib/kst';
 
 interface RawMaterialItem {
   name?: string; raw_material_name?: string; item_name?: string; required_qty?: number; required_quantity?: number; qty?: number; unit?: string; sku_code?: string; raw_material_id?: string;
@@ -103,14 +105,12 @@ export async function executeProductionComplete({
       { sku_code: prdSku.trim() || undefined, name: productName },
       { allowNotFound: true }
     );
-    const dateStr = new Date().toISOString().split('T')[0];
+    const dateStr = toKstDateString();
 
     // 2. 모든 쓰기 작업 실행 (읽기 완료 후)
     for (const mat of materialRefs) {
-      transaction.update(mat.ref, {
-        quantity: (mat.invItem.quantity || 0) - mat.decreaseQty,
-        updated_at: FieldValue.serverTimestamp()
-      });
+      const prev = mat.invItem.quantity || 0, chg = stockChangeFor(mat.invItem, prev, prev - mat.decreaseQty);
+      transaction.update(mat.ref, { quantity: prev - mat.decreaseQty, updated_at: FieldValue.serverTimestamp(), ...chg.itemPatch });
 
       const txRef = companyRef.collection('Inventory_Transactions').doc();
       transaction.set(txRef, {
@@ -125,17 +125,16 @@ export async function executeProductionComplete({
         date: dateStr,
         created_at: FieldValue.serverTimestamp(),
         created_by: verifiedUid,
-        note: `[${productName}] 생산 출고`
+        note: `[${productName}] 생산 출고`, ...chg.txPatch
       });
     }
 
     if (goodQty > 0) {
       if (productInvItem) {
         const pRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc(productInvItem.id);
-        transaction.update(pRef, {
-          quantity: (productInvItem.quantity || 0) + goodQty,
-          updated_at: FieldValue.serverTimestamp()
-        });
+        const prevP = productInvItem.quantity || 0;
+        const pChg = stockChangeFor(productInvItem, prevP, prevP + goodQty, { qty: goodQty, unitCost: null }, productName);
+        transaction.update(pRef, { quantity: prevP + goodQty, updated_at: FieldValue.serverTimestamp(), ...pChg.itemPatch });
         const txRef = companyRef.collection('Inventory_Transactions').doc();
         transaction.set(txRef, {
           company_code: targetCompanyCode,
@@ -158,7 +157,7 @@ export async function executeProductionComplete({
           item_name: productName,
           warehouse_id: targetWhId,
           warehouse_name: targetWhName,
-          quantity: goodQty,
+          quantity: goodQty, status: stockChangeFor(null, 0, goodQty, undefined, productName).itemPatch.status,
           ...(prdSku.trim() ? { sku_code: prdSku.trim() } : {}),
           created_at: FieldValue.serverTimestamp(),
           created_by: verifiedUid,
