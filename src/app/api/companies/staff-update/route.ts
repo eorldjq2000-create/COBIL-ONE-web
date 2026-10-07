@@ -3,6 +3,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { RankWeight, RankType } from '@/constants/rankWeight';
+import {
+  StaffTransferContext,
+  handleImmediateTransfer,
+  handleAcceptTransfer,
+  handleRejectTransfer,
+  handleRequestTransfer,
+} from './transferHandlers';
 
 export async function POST(req: NextRequest) {
   try {
@@ -45,6 +52,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '같은 회사의 직원만 관리할 수 있습니다.' }, { status: 403 });
     }
 
+    const transferCtx: StaffTransferContext = {
+      db,
+      myCompany,
+      myUid,
+      myData,
+      myWeight,
+      isMaster,
+      isDirectorOrAbove,
+      isManagerOrAbove,
+      targetUid,
+      targetRef,
+      targetData,
+      targetWeight,
+      payload,
+    };
+
     // === 액션별 처리 ===
     switch (action) {
 
@@ -55,7 +78,7 @@ export async function POST(req: NextRequest) {
         if (!isMaster && targetUid !== myUid && targetWeight >= myWeight) {
           return NextResponse.json({ error: '동급 또는 상급자의 이름은 수정할 수 없습니다.' }, { status: 403 });
         }
-        const { name } = payload;
+        const { name } = payload || {};
         if (!name) return NextResponse.json({ error: '이름 정보가 필요합니다.' }, { status: 400 });
         await targetRef.update({ user_name: name });
         return NextResponse.json({ success: true });
@@ -87,95 +110,22 @@ export async function POST(req: NextRequest) {
         if (!isMaster && targetUid !== myUid && targetWeight >= myWeight) {
           return NextResponse.json({ error: '동급 또는 상급자의 지점은 변경할 수 없습니다.' }, { status: 403 });
         }
-        const { branch } = payload;
+        const { branch } = payload || {};
         await targetRef.update({ branch: branch || null });
         return NextResponse.json({ success: true });
       }
 
-      case 'immediateTransfer': {
-        // 즉시 인사이동 (이사/대표 전용)
-        if (!isDirectorOrAbove) {
-          return NextResponse.json({ error: '이사급 이상만 즉시 인사이동할 수 있습니다.' }, { status: 403 });
-        }
-        if (targetUid === myUid) {
-          return NextResponse.json({ error: '본인을 인사이동할 수 없습니다.' }, { status: 400 });
-        }
-        if (!isMaster && targetWeight >= myWeight) {
-          return NextResponse.json({ error: '동급 또는 상급자는 인사이동할 수 없습니다.' }, { status: 403 });
-        }
-        const { toBranch } = payload;
-        if (!toBranch) return NextResponse.json({ error: '이동할 지점 정보가 필요합니다.' }, { status: 400 });
-        await targetRef.update({ branch: toBranch, custom_permissions: {} });
-        return NextResponse.json({ success: true });
-      }
+      case 'immediateTransfer':
+        return await handleImmediateTransfer(transferCtx);
 
-      case 'acceptTransfer': {
-        // 인사이동 승인
-        if (!isManagerOrAbove) {
-          return NextResponse.json({ error: '지점장급 이상만 인사이동을 승인할 수 있습니다.' }, { status: 403 });
-        }
-        const { transferId, staffUid } = payload;
-        if (!transferId || !staffUid) {
-          return NextResponse.json({ error: '인사이동 정보가 부족합니다.' }, { status: 400 });
-        }
-        const transferRef = db.collection('Companies').doc(myCompany).collection('BranchTransfers').doc(transferId);
-        const transferDoc = await transferRef.get();
-        if (!transferDoc.exists) {
-          return NextResponse.json({ error: '인사이동 요청을 찾을 수 없습니다.' }, { status: 404 });
-        }
-        const transferData = transferDoc.data()!;
-        if (transferData.status !== 'PENDING') {
-          return NextResponse.json({ error: '대기 중인 인사이동 요청만 승인할 수 있습니다.' }, { status: 409 });
-        }
-        if (transferData.staff_uid !== staffUid) {
-          return NextResponse.json({ error: '대상 직원 정보가 일치하지 않습니다.' }, { status: 400 });
-        }
+      case 'acceptTransfer':
+        return await handleAcceptTransfer(transferCtx);
 
-        const staffRef = db.collection('Users').doc(staffUid);
-        const staffDoc = await staffRef.get();
-        if (!staffDoc.exists) {
-          return NextResponse.json({ error: '대상 직원을 찾을 수 없습니다.' }, { status: 404 });
-        }
-        const staffData = staffDoc.data()!;
-        if (staffData.company_code !== myCompany) {
-          return NextResponse.json({ error: '같은 회사의 직원만 관리할 수 있습니다.' }, { status: 403 });
-        }
-        const staffRank = (typeof staffData.rank === 'string' && Object.prototype.hasOwnProperty.call(RankWeight, staffData.rank))
-          ? (staffData.rank as RankType) : '사원';
-        const staffWeight = RankWeight[staffRank] || RankWeight['사원'];
-        if (!isMaster && staffWeight >= myWeight) {
-          return NextResponse.json({ error: '동급 또는 상급자의 인사이동은 승인할 수 없습니다.' }, { status: 403 });
-        }
+      case 'rejectTransfer':
+        return await handleRejectTransfer(transferCtx);
 
-        const batch = db.batch();
-        batch.update(staffRef, { branch: transferData.to_branch, custom_permissions: {} });
-        batch.update(transferRef, { status: 'APPROVED' });
-        await batch.commit();
-
-        return NextResponse.json({ success: true });
-      }
-
-      case 'rejectTransfer': {
-        // 인사이동 거절
-        if (!isManagerOrAbove) {
-          return NextResponse.json({ error: '지점장급 이상만 인사이동을 거절할 수 있습니다.' }, { status: 403 });
-        }
-        const { transferId } = payload;
-        if (!transferId) return NextResponse.json({ error: '인사이동 ID가 필요합니다.' }, { status: 400 });
-        const transferRef = db.collection('Companies').doc(myCompany).collection('BranchTransfers').doc(transferId);
-        const transferDoc = await transferRef.get();
-        if (!transferDoc.exists) {
-          return NextResponse.json({ error: '인사이동 요청을 찾을 수 없습니다.' }, { status: 404 });
-        }
-        const transferData = transferDoc.data()!;
-        if (transferData.status !== 'PENDING') {
-          return NextResponse.json({ error: '대기 중인 인사이동 요청만 거절할 수 있습니다.' }, { status: 409 });
-        }
-        await transferRef.update({
-          status: 'REJECTED'
-        });
-        return NextResponse.json({ success: true });
-      }
+      case 'requestTransfer':
+        return await handleRequestTransfer(transferCtx);
 
       default:
         return NextResponse.json({ error: '알 수 없는 액션입니다.' }, { status: 400 });

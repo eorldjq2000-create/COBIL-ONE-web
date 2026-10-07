@@ -1,5 +1,3 @@
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { RankWeight } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { StaffUser, BranchTransfer } from "./types";
@@ -29,21 +27,15 @@ export async function requestTransferAction(
     return;
   }
 
-  if (!db) return;
   try {
-    await addDoc(collection(db, "Companies", appUser.company_code, "BranchTransfers"), {
-      staff_uid: showTransferModal.uid,
-      staff_name: showTransferModal.user_name,
-      from_branch: appUser.branch || "본사",
-      to_branch: targetBranch,
-      status: "PENDING",
-      requested_at: serverTimestamp(),
-      requested_by_name: appUser.user_name,
-      requested_by_uid: appUser.uid
+    await callApi("/api/companies/staff-update", {
+      action: "requestTransfer",
+      targetUid: showTransferModal.uid,
+      payload: { toBranch: targetBranch }
     });
     toast.success("인사이동 이동 요청이 전송되었습니다.");
-  } catch (error) {
-    toast.error("이동 요청 전송 실패");
+  } catch (error: any) {
+    toast.error(error?.message || "이동 요청 전송 실패");
   }
 }
 
