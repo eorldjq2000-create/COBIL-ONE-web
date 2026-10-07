@@ -5,7 +5,7 @@ import { db } from '@/lib/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
 
-interface FeatureFlagState {
+export interface FeatureFlagState {
   isAutoScrapingReady: boolean;
   isDemoMode: boolean;
   isAutoPayReady: boolean;
@@ -16,6 +16,27 @@ const defaultState: FeatureFlagState = {
   isDemoMode: false,
   isAutoPayReady: false,
 };
+
+export function resolveFeatureFlags(
+  globalData: Record<string, any> = {},
+  companyData: Record<string, any> = {},
+  hasCompany: boolean = false
+): FeatureFlagState {
+  if (hasCompany) {
+    return {
+      isAutoScrapingReady: !!(globalData.isAutoScrapingReady || companyData.isAutoScrapingReady),
+      // 2026-10-07: 전역 데모 플래그가 전 고객 화면에 가짜 데이터를 섞었다 — 데모가 필요하면 그 회사 문서에만 켠다
+      isDemoMode: !!companyData.isDemoMode,
+      isAutoPayReady: !!globalData.isAutoPayReady,
+    };
+  }
+  return {
+    isAutoScrapingReady: !!globalData.isAutoScrapingReady,
+    // 2026-10-07: 전역 데모 플래그가 전 고객 화면에 가짜 데이터를 섞었다 — 데모가 필요하면 그 회사 문서에만 켠다
+    isDemoMode: false,
+    isAutoPayReady: !!globalData.isAutoPayReady,
+  };
+}
 
 const FeatureFlagContext = createContext<FeatureFlagState>(defaultState);
 
@@ -43,18 +64,10 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
         unsubscribeCompany(); // Clean up previous listener
         unsubscribeCompany = onSnapshot(companyFlagRef, (companySnap) => {
           const companyData = companySnap.exists() ? companySnap.data() : {};
-          setFlags({
-            isAutoScrapingReady: !!(globalData.isAutoScrapingReady || companyData.isAutoScrapingReady),
-            isDemoMode: !!(globalData.isDemoMode || companyData.isDemoMode),
-            isAutoPayReady: !!globalData.isAutoPayReady,
-          });
+          setFlags(resolveFeatureFlags(globalData, companyData, true));
         });
       } else {
-        setFlags({
-          isAutoScrapingReady: !!globalData.isAutoScrapingReady,
-          isDemoMode: !!globalData.isDemoMode,
-          isAutoPayReady: !!globalData.isAutoPayReady,
-        });
+        setFlags(resolveFeatureFlags(globalData, {}, false));
       }
     }, (error) => {
       console.error('Feature Flag subscription error:', error);

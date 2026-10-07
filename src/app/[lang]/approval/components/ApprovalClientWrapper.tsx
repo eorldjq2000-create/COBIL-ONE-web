@@ -110,7 +110,8 @@ export function ApprovalClientWrapper() {
           drafterName={String(pendingTargetDoc.requester_name || pendingTargetDoc.employee_name || "")}
           category={String(pendingTargetDoc.doc_type || "결재기안")}
           amount={typeof pendingTargetDoc.amount === 'number' ? pendingTargetDoc.amount : undefined}
-          aiSummary={String(pendingTargetDoc.ai_summary || pendingTargetDoc.content || "")}
+          aiSummary={pendingTargetDoc.ai_summary ? String(pendingTargetDoc.ai_summary) : ""}
+          contentPreview={pendingTargetDoc.content ? String(pendingTargetDoc.content).slice(0, 200) : ""}
           onQuickApprove={
             (pendingTargetDoc.approver_name === appUser?.user_name)
               ? () => handleProcessDocument(pendingTargetDoc.id, "APPROVED")
