@@ -66,15 +66,27 @@ describe('/api/scm/price-master MFA & Auth', () => {
     mocks.verifyTokenWithMfa.mockResolvedValue({
       uid: 'staff-1',
       decoded: { auth_time: 1000, mfa_auth_time: 1000 },
-      userData: { company_code: 'COMP-1' },
+      userData: { company_code: 'COMP-1', role: 'admin' },
       status: 200,
     });
     const setMock = vi.fn();
     mocks.adminDb.collection.mockReturnValue({
       doc: vi.fn(() => ({
-        collection: vi.fn(() => ({
-          doc: vi.fn(() => ({ id: 'contract-123', set: setMock })),
-        })),
+        collection: vi.fn((colName: string) => {
+          if (colName === 'Clients') {
+            return {
+              doc: vi.fn(() => ({
+                get: vi.fn().mockResolvedValue({
+                  exists: true,
+                  data: () => ({ name: '공급사', client_name: '공급사' }),
+                }),
+              })),
+            };
+          }
+          return {
+            doc: vi.fn(() => ({ id: 'contract-123', set: setMock })),
+          };
+        }),
       })),
     });
 
@@ -113,6 +125,12 @@ describe('/api/scm/price-master MFA & Auth', () => {
       doc: vi.fn(() => ({
         collection: vi.fn(() => ({
           where: vi.fn(() => ({
+            limit: vi.fn(() => ({
+              get: vi.fn().mockResolvedValue({ docs: [] }),
+            })),
+            get: vi.fn().mockResolvedValue({ docs: [] }),
+          })),
+          limit: vi.fn(() => ({
             get: vi.fn().mockResolvedValue({ docs: [] }),
           })),
           get: vi.fn().mockResolvedValue({ docs: [] }),
@@ -167,4 +185,3 @@ describe('/api/scm/price-master MFA & Auth', () => {
     expect(setMock).toHaveBeenCalledTimes(0);
   });
 });
-

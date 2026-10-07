@@ -8,6 +8,7 @@ import { Search, Plus, X, Truck, FileSpreadsheet } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import UnreceivedReportModal from "@/components/SCM/purchase/UnreceivedReportModal";
 import OrderRequestsPanel from "./OrderRequestsPanel";
+import PriceContractsPanel from "./PriceContractsPanel";
 
 export default function PurchaseOrdersContent() {
   const { t } = useLanguage();
@@ -16,7 +17,7 @@ export default function PurchaseOrdersContent() {
   const [isAdding, setIsAdding] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [filterMode, setFilterMode] = useState<"ALL" | "UNRECEIVED">("ALL");
-  const [activeTab, setActiveTab] = useState<"ORDERS" | "REQUESTS">("ORDERS");
+  const [activeTab, setActiveTab] = useState<"ORDERS" | "REQUESTS" | "CONTRACTS">("ORDERS");
 
   const filteredOrders = purchaseOrders.filter((po) => {
     if (filterMode === "UNRECEIVED") {
@@ -92,10 +93,23 @@ export default function PurchaseOrdersContent() {
         >
           {t('발주 요청')}
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("CONTRACTS")}
+          className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all ${
+            activeTab === "CONTRACTS"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200"
+          }`}
+        >
+          {t('단가 계약')}
+        </button>
       </div>
 
       {activeTab === "REQUESTS" ? (
         <OrderRequestsPanel />
+      ) : activeTab === "CONTRACTS" ? (
+        <PriceContractsPanel />
       ) : (
         <>
       {/* Search Bar & Filter */}
