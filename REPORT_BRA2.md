@@ -47,3 +47,25 @@
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
 ```
+
+---
+
+## 5. attempt 2
+
+- `transferHandlers.ts`: `handleRequestTransfer` 권한 검사를 `isDirectorOrAbove`에서 `isManagerOrAbove`로 변경 (부장급 이상 허용 및 에러 메시지 갱신)
+- `transfer.request.test.ts`: 부장 요청자 정상 set 1회 테스트 추가 및 대리 요청자 403 검증 픽스처 반영 (총 19개 테스트 패스)
+
+### verify 검증 실행 결과 (끝 10줄)
+
+```text
+ RUN  v4.1.11 A:/안티그래비티/코빌원/MY-DB-bra2
+
+ Test Files  2 passed (2)
+      Tests  19 passed (19)
+   Start at  04:57:01
+   Duration  1.51s (transform 132ms, setup 0ms, import 2.12s, tests 50ms, environment 0ms)
+
+[Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
+

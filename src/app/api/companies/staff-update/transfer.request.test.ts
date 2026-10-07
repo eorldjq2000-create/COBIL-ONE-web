@@ -132,15 +132,26 @@ describe('/api/companies/staff-update transfer.request tests', () => {
     expectZeroWrites();
   });
 
-  it('권한 없는 사용자(부장 이하) 403·쓰기 0회', async () => {
+  it('권한 없는 사용자(대리 등 부장 미만) 403·쓰기 0회', async () => {
+    usersDb['target-1'] = { company_code: 'COMP_A', rank: '사원', user_name: '이직원', branch: '본사' };
+    hrDb['COMP_A/HR'] = { branches: ['본사', '판교점'] };
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'sub-1', userData: { company_code: 'COMP_A', role: 'staff', rank: '대리', user_name: '정대리' }, status: 200,
+    });
+    const res = await POST(makeReq('requestTransfer', 'target-1', { toBranch: '판교점' }));
+    expect(res.status).toBe(403);
+    expectZeroWrites();
+  });
+
+  it('부장 요청자 정상 요청: set 1회', async () => {
     usersDb['target-1'] = { company_code: 'COMP_A', rank: '사원', user_name: '이직원', branch: '본사' };
     hrDb['COMP_A/HR'] = { branches: ['본사', '판교점'] };
     mocks.verifyUser.mockResolvedValue({
       uid: 'mgr-1', userData: { company_code: 'COMP_A', role: 'staff', rank: '부장', user_name: '최부장' }, status: 200,
     });
     const res = await POST(makeReq('requestTransfer', 'target-1', { toBranch: '판교점' }));
-    expect(res.status).toBe(403);
-    expectZeroWrites();
+    expect(res.status).toBe(200);
+    expect(mocks.transferSet).toHaveBeenCalledTimes(1);
   });
 
   it('본인 대상 400 및 동급/상급자 대상 403·쓰기 0회', async () => {
@@ -150,10 +161,8 @@ describe('/api/companies/staff-update transfer.request tests', () => {
     mocks.verifyUser.mockResolvedValue({
       uid: 'dir-1', userData: { company_code: 'COMP_A', role: 'staff', rank: '이사', user_name: '김이사' }, status: 200,
     });
-
     const res1 = await POST(makeReq('requestTransfer', 'dir-1', { toBranch: '판교점' }));
     expect(res1.status).toBe(400);
-
     const res2 = await POST(makeReq('requestTransfer', 'rep-1', { toBranch: '판교점' }));
     expect(res2.status).toBe(403);
     expectZeroWrites();
@@ -166,11 +175,7 @@ describe('/api/companies/staff-update transfer.request tests', () => {
       uid: 'dir-1', userData: { company_code: 'COMP_A', role: 'admin', rank: '이사', user_name: '김이사' }, status: 200,
     });
     const res = await POST(makeReq('requestTransfer', 'target-1', {
-      toBranch: '판교점',
-      from_branch: '해킹지점',
-      requested_by_uid: 'hacker-uid',
-      status: 'APPROVED',
-      extraField: 'inject',
+      toBranch: '판교점', from_branch: '해킹지점', requested_by_uid: 'hacker-uid', status: 'APPROVED', extraField: 'inject',
     }));
     expect(res.status).toBe(200);
     expect(mocks.transferSet).toHaveBeenCalledTimes(1);
@@ -179,10 +184,7 @@ describe('/api/companies/staff-update transfer.request tests', () => {
     expect(mocks.batchCommit).toHaveBeenCalledTimes(0);
 
     const saved = mocks.transferSet.mock.calls[0][0];
-    const expectedKeys = [
-      'from_branch', 'requested_at', 'requested_by_name', 'requested_by_uid',
-      'staff_name', 'staff_uid', 'status', 'to_branch',
-    ];
+    const expectedKeys = ['from_branch', 'requested_at', 'requested_by_name', 'requested_by_uid', 'staff_name', 'staff_uid', 'status', 'to_branch'];
     expect(Object.keys(saved).sort()).toEqual(expectedKeys.sort());
     expect(saved.staff_uid).toBe('target-1');
     expect(saved.staff_name).toBe('이신입');

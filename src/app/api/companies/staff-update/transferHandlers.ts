@@ -112,15 +112,15 @@ export async function handleRequestTransfer(ctx: StaffTransferContext): Promise<
     myData,
     myWeight,
     isMaster,
-    isDirectorOrAbove,
+    isManagerOrAbove,
     targetUid,
     targetData,
     targetWeight,
     payload,
   } = ctx;
 
-  if (!isDirectorOrAbove) {
-    return NextResponse.json({ error: '이사급 이상만 인사이동을 요청할 수 있습니다.' }, { status: 403 });
+  if (!isManagerOrAbove) {
+    return NextResponse.json({ error: '부장급 이상만 인사이동을 요청할 수 있습니다.' }, { status: 403 });
   }
   if (targetUid === myUid) {
     return NextResponse.json({ error: '본인을 인사이동할 수 없습니다.' }, { status: 400 });
