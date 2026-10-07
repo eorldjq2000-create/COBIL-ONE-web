@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Firestore, FieldValue } from "firebase-admin/firestore";
 import { checkViewPermission } from "@/utils/permissions/serverPermissions";
+import { listActiveBranches } from "@/lib/branch/branchMaster";
 
 interface UserData {
   company_code?: string;
@@ -18,10 +19,11 @@ export async function handleGetBranches(adminDb: Firestore, uid: string, userDat
   }
 
   // 3개 쿼리 동시 실행 (순차 → 병렬)
-  const [hrDoc, transfersSnap, usersSnap] = await Promise.all([
+  const [hrDoc, transfersSnap, usersSnap, branchList] = await Promise.all([
     adminDb.collection("Companies").doc(company_code).collection("Settings").doc("HR").get(),
     adminDb.collection("Companies").doc(company_code).collection("BranchTransfers").get(),
-    adminDb.collection("Users").where("company_code", "==", company_code).get()
+    adminDb.collection("Users").where("company_code", "==", company_code).get(),
+    listActiveBranches(adminDb, company_code),
   ]);
 
   // 명시적 HR 권한 검사 (RBAC & Permission Level)
@@ -50,6 +52,7 @@ export async function handleGetBranches(adminDb: Firestore, uid: string, userDat
         role: d.role,
         rank: d.role === "master" ? "대표" : (d.rank || "사원"),
         branch: d.branch,
+        branch_uid: d.branch_uid ?? null,
         is_approved: d.is_approved,
         joined_at: d.joined_at,
         custom_permissions: d.custom_permissions
@@ -78,6 +81,7 @@ export async function handleGetBranches(adminDb: Firestore, uid: string, userDat
 
   return NextResponse.json({
     branches: hrData.branches || [],
+    branch_list: branchList,
     payday: hrData.payday || '',
     transfers: hasHrPermission ? transfers : transfers.filter((t: any) => t.staff_uid === uid),
     staff: staff
