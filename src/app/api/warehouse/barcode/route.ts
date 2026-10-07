@@ -6,12 +6,7 @@ import { checkWritePermission } from "@/utils/permissions";
 import { parseReasonCode } from "@/lib/inventory/reasonCodes";
 import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequiredError } from "@/lib/inventory/negativeOverride";
 import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
-
-function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
-  if (quantity <= 0) return "품절";
-  if (quantity < safetyStock) return "부족";
-  return "정상";
-}
+import { buildStockChange } from "@/lib/inventory/stockChange";
 
 export async function POST(request: NextRequest) {
   try {
@@ -82,7 +77,6 @@ export async function POST(request: NextRequest) {
       
       const currentData = snap.data();
       const currentQty = Number(currentData?.quantity || 0);
-      const currentSafety = Number(currentData?.safety_stock ?? 10);
       
       let isNegativeOverride = false;
       if (actionType === 'subtract') {
@@ -115,9 +109,18 @@ export async function POST(request: NextRequest) {
         }
       }
       
+      const stockChange = buildStockChange({
+        prevQty: currentQty,
+        newQty,
+        safety: currentData?.safety_stock == null ? undefined : Number(currentData?.safety_stock),
+        prevAvg: currentData?.moving_average_cost,
+        itemName: scannedItem.item_name || currentData?.item_name || "",
+        inbound: actionType === 'add' ? { qty: validQty, unitCost: null } : undefined,
+      });
+
       transaction.update(itemRef, {
         quantity: Number(newQty),
-        status: calculateStatus(newQty, currentSafety),
+        ...stockChange.itemPatch,
         updated_at: FieldValue.serverTimestamp()
       });
       
@@ -136,7 +139,8 @@ export async function POST(request: NextRequest) {
         created_by: verifiedUid,
         user_name: userName || "Unknown",
         memo: memo?.trim() || null,
-        serials: actionType === 'add' ? (serialsToAdd || []) : (selectedSerialsToSubtract || [])
+        serials: actionType === 'add' ? (serialsToAdd || []) : (selectedSerialsToSubtract || []),
+        ...stockChange.txPatch,
       };
       if (reasonCode) {
         txPayload.reason_code = reasonCode;

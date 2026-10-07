@@ -6,12 +6,7 @@ import { checkWritePermission } from "@/utils/permissions";
 import { parseReasonCode } from "@/lib/inventory/reasonCodes";
 import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequiredError } from "@/lib/inventory/negativeOverride";
 import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
-
-function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
-  if (quantity <= 0) return "품절";
-  if (quantity < safetyStock) return "부족";
-  return "정상";
-}
+import { buildStockChange } from "@/lib/inventory/stockChange";
 
 export async function POST(req: NextRequest) {
   try {
@@ -67,7 +62,8 @@ export async function POST(req: NextRequest) {
       const itemDoc = await transaction.get(itemRef);
       if (!itemDoc.exists) throw new Error("Document does not exist!");
 
-      const currentQty = Number(itemDoc.data()?.quantity || 0);
+      const itemData = itemDoc.data() || {};
+      const currentQty = Number(itemData.quantity || 0);
       let newQty = currentQty;
       let txType = type;
       let diff = validQty;
@@ -77,8 +73,8 @@ export async function POST(req: NextRequest) {
         if (txType === "IN") {
           newQty = currentQty + validQty;
         } else if (txType === "OUT") {
-          if (Number(itemDoc.data()?.qc_hold_qty || 0) > 0) {
-            assertAvailable(itemDoc.data(), validQty, item.item_name);
+          if (Number(itemData.qc_hold_qty || 0) > 0) {
+            assertAvailable(itemData, validQty, item.item_name);
           }
           if (currentQty < validQty) {
             if (allow_negative === true) {
@@ -97,8 +93,8 @@ export async function POST(req: NextRequest) {
         newQty = validQty;
         diff = Math.abs(validQty - currentQty);
         txType = validQty > currentQty ? "IN" : (validQty < currentQty ? "OUT" : null);
-        if (validQty < currentQty && Number(itemDoc.data()?.qc_hold_qty || 0) > 0) {
-          assertAvailable(itemDoc.data(), diff, item.item_name);
+        if (validQty < currentQty && Number(itemData.qc_hold_qty || 0) > 0) {
+          assertAvailable(itemData, diff, item.item_name);
         }
       }
 
@@ -116,12 +112,18 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const safetyStock = Number(itemDoc.data()?.safety_stock ?? 10);
-      const status = calculateStatus(newQty, safetyStock);
+      const stockChange = buildStockChange({
+        prevQty: currentQty,
+        newQty,
+        safety: itemData.safety_stock == null ? undefined : Number(itemData.safety_stock),
+        prevAvg: itemData.moving_average_cost,
+        itemName: item.item_name || itemData.item_name || "",
+        inbound: newQty > currentQty ? { qty: newQty - currentQty, unitCost: null } : undefined,
+      });
 
       const updatePayload: { quantity: number; status: string; updated_at: any; unit?: string } = {
         quantity: Number(newQty),
-        status,
+        ...stockChange.itemPatch,
         updated_at: FieldValue.serverTimestamp(),
       };
       if (newUnit) updatePayload.unit = newUnit;
@@ -134,7 +136,8 @@ export async function POST(req: NextRequest) {
           sku_code: item.sku_code || null, type: txType, quantity: Number(diff),
           prev_quantity: Number(currentQty), next_quantity: Number(newQty),
           memo: memo || "관리자 직접 재고수정", created_at: FieldValue.serverTimestamp(),
-          created_by: uid || null, manager_name: userProfile?.user_name || null
+          created_by: uid || null, manager_name: userProfile?.user_name || null,
+          ...stockChange.txPatch,
         };
         if (reasonCode) {
           txLogPayload.reason_code = reasonCode;

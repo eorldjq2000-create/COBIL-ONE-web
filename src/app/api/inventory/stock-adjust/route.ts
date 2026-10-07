@@ -7,12 +7,7 @@ import { parseReasonCode } from "@/lib/inventory/reasonCodes";
 import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequiredError } from "@/lib/inventory/negativeOverride";
 import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
 import { apiError } from "@/lib/apiErrorResponse";
-
-function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
-  if (quantity <= 0) return "품절";
-  if (quantity < safetyStock) return "부족";
-  return "정상";
-}
+import { buildStockChange } from "@/lib/inventory/stockChange";
 
 export async function POST(request: NextRequest) {
   try {
@@ -67,7 +62,6 @@ export async function POST(request: NextRequest) {
       const itemData = itemDoc.data();
 
       const currentQty = Number(itemData.quantity || 0);
-      const safetyStock = Number(itemData.safety_stock ?? 10);
 
       let isNegativeOverride = false;
       if (type === "OUT") {
@@ -86,11 +80,18 @@ export async function POST(request: NextRequest) {
       }
 
       const newQty = type === "IN" ? currentQty + adjustQty : currentQty - adjustQty;
-      const newStatus = calculateStatus(newQty, safetyStock);
+      const stockChange = buildStockChange({
+        prevQty: currentQty,
+        newQty,
+        safety: itemData.safety_stock == null ? undefined : Number(itemData.safety_stock),
+        prevAvg: itemData.moving_average_cost,
+        itemName: itemData.item_name || materialCode,
+        inbound: type === "IN" ? { qty: adjustQty, unitCost: null } : undefined,
+      });
 
       transaction.update(itemRef, {
         quantity: newQty,
-        status: newStatus,
+        ...stockChange.itemPatch,
         updated_at: FieldValue.serverTimestamp()
       });
 
@@ -107,7 +108,8 @@ export async function POST(request: NextRequest) {
         created_at: FieldValue.serverTimestamp(),
         created_by: verifiedUid,
         user_name: userName,
-        memo: "모바일 현장 입출고"
+        memo: "모바일 현장 입출고",
+        ...stockChange.txPatch,
       };
       if (reasonCode) {
         txPayload.reason_code = reasonCode;
