@@ -58,3 +58,26 @@
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
 ```
+
+## attempt 2
+
+### 변경 사항
+1. `src/lib/logistics/shipmentInstruct.ts`: whItemsRef 경로를 `Inventory_Lists`에서 `Lists/{warehouseId}/Items`로 정정 (executeShipment.ts:90과 동일)
+2. `src/lib/logistics/shipmentInstruct.ts`: 창고 품목 조회 키를 요청 품목 `item_id`(없으면 `line.item_key`) 기준 doc → sku_code → item_name 순으로 정정
+3. `src/app/api/logistics/shipments/instruct/route.test.ts`: 목 경로 `Lists` 반영 및 재고 충분(warnings 빈 배열) / Inventory_Lists 격리(경고 발생) 테스트 2건 추가
+
+### verify 실행 결과 (끝 10줄)
+
+```text
+ RUN  v4.1.11 A:/안티그래비티/코빌원/MY-DB-lg34
+
+
+ Test Files  31 passed (31)
+      Tests  190 passed (190)
+   Start at  00:03:35
+   Duration  22.53s (transform 10.92s, setup 0ms, import 204.60s, tests 1.67s, environment 6ms)
+
+[Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
+

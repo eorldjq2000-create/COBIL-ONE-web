@@ -55,7 +55,7 @@ export async function executeShipmentInstruct(
 
   const shipmentRef = db.collection('Companies').doc(company_code).collection('Shipments').doc(`INS_${key}`);
   const salesOrderRef = db.collection('Companies').doc(company_code).collection('SalesOrders').doc(salesOrderId);
-  const whItemsRef = db.collection('Companies').doc(company_code).collection('Inventory_Lists').doc(warehouseId).collection('Items');
+  const whItemsRef = db.collection('Companies').doc(company_code).collection('Lists').doc(warehouseId).collection('Items');
 
   return await db.runTransaction(async (tx: any) => {
     // 1. 멱등성 검사 (읽기)
@@ -105,20 +105,25 @@ export async function executeShipmentInstruct(
         );
       });
       const requestedQty = req ? Number(req.qty) : Number(line.qty);
+      const targetId = (req?.item_id ? String(req.item_id).trim() : '') || lk;
+      const targetName = req?.item_name || '';
 
       let whDocSnap: any = null;
-      const snap = await tx.get(whItemsRef.doc(lk));
-      if (snap.exists) {
-        whDocSnap = snap;
-      } else {
-        const qSnap = await tx.get(whItemsRef.where('sku_code', '==', lk).limit(1));
-        if (!qSnap.empty) {
-          whDocSnap = qSnap.docs[0];
-        } else if (req?.item_name) {
-          const nameSnap = await tx.get(whItemsRef.where('item_name', '==', req.item_name).limit(1));
-          if (!nameSnap.empty) {
-            whDocSnap = nameSnap.docs[0];
+      if (targetId) {
+        const snap = await tx.get(whItemsRef.doc(targetId));
+        if (snap.exists) {
+          whDocSnap = snap;
+        } else {
+          const qSnap = await tx.get(whItemsRef.where('sku_code', '==', targetId).limit(1));
+          if (!qSnap.empty) {
+            whDocSnap = qSnap.docs[0];
           }
+        }
+      }
+      if (!whDocSnap && targetName) {
+        const nameSnap = await tx.get(whItemsRef.where('item_name', '==', targetName).limit(1));
+        if (!nameSnap.empty) {
+          whDocSnap = nameSnap.docs[0];
         }
       }
 

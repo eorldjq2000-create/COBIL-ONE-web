@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 let hasWritten = false;
-const writtenSets: any[] = [];
-const writtenUpdates: any[] = [];
+const writtenSets: any[] = [], writtenUpdates: any[] = [];
 
 const mocks = vi.hoisted(() => {
   const transaction = { get: vi.fn(), set: vi.fn(), update: vi.fn(), delete: vi.fn() };
@@ -21,7 +20,8 @@ import { POST } from './route';
 describe('POST /api/logistics/shipments/instruct', () => {
   const salesOrderRef = { id: 'SO-1', collection: vi.fn(() => ({ empty: true, docs: [] })) };
   const shipmentRef = { id: 'INS_IDEM_KEY_1' };
-  const whItemsCol = { doc: vi.fn(() => ({ id: 'ITEM-1' })), where: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })) };
+  const whItemsCol = { doc: vi.fn((id?: string) => ({ id: id || 'ITEM-1', _col: 'Lists' })), where: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })) };
+  const invListItemsCol = { doc: vi.fn((id?: string) => ({ id: id || 'ITEM-1', _col: 'Inventory_Lists' })), where: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })) };
 
   const createReq = (body: any, key: string | null = 'IDEM_KEY_1') => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -34,13 +34,17 @@ describe('POST /api/logistics/shipments/instruct', () => {
     items: [{ item_id: 'ITEM-1', item_name: '상품A', quantity: 10, shipped_qty: 2, remaining_qty: 8 }],
   };
 
-  const setupTxReads = (opts: { soData?: any; soExists?: boolean; idemDoc?: any; whQty?: number }) => {
+  const setupTxReads = (opts: { soData?: any; soExists?: boolean; idemDoc?: any; whQty?: number; listsQty?: number; invListQty?: number }) => {
     mocks.transaction.get.mockImplementation(async (ref: any) => {
       if (hasWritten) throw new Error('Firestore read after write violation');
       if (ref === shipmentRef || ref?.id === 'INS_IDEM_KEY_1') return opts.idemDoc ? { exists: true, data: () => opts.idemDoc } : { exists: false, data: () => null };
       if (ref === salesOrderRef || ref?.id === 'SO-1') return { exists: opts.soExists !== false && !!opts.soData, data: () => opts.soData };
       if (ref?.empty !== undefined) return ref;
-      return { exists: opts.whQty !== undefined, data: () => ({ quantity: opts.whQty ?? 20 }) };
+      if (ref?._col === 'Inventory_Lists') {
+        return { exists: opts.invListQty !== undefined, data: () => ({ quantity: opts.invListQty ?? 0 }) };
+      }
+      const q = opts.listsQty ?? opts.whQty;
+      return { exists: q !== undefined, data: () => ({ quantity: q ?? 20 }) };
     });
   };
 
@@ -58,7 +62,10 @@ describe('POST /api/logistics/shipments/instruct', () => {
           if (sub === 'SalesOrders') return { doc: vi.fn(() => salesOrderRef) };
           if (sub === 'Shipments') return { doc: vi.fn(() => shipmentRef) };
           if (sub === 'Inventory_Lists') {
-            return { doc: vi.fn((whId?: string) => ({ get: vi.fn(async () => ({ exists: whId === 'WH-1', data: () => ({ is_deleted: false }) })), collection: vi.fn(() => whItemsCol) })) };
+            return { doc: vi.fn((whId?: string) => ({ get: vi.fn(async () => ({ exists: whId === 'WH-1', data: () => ({ is_deleted: false }) })), collection: vi.fn(() => invListItemsCol) })) };
+          }
+          if (sub === 'Lists') {
+            return { doc: vi.fn(() => ({ collection: vi.fn(() => whItemsCol) })) };
           }
           return { doc: vi.fn() };
         }),
@@ -168,5 +175,25 @@ describe('POST /api/logistics/shipments/instruct', () => {
     const res = await POST(createReq({ salesOrderId: 'SO-1', warehouseId: 'WH-1', lines: [{ item_key: 'ITEM-1', qty: 1 }] }));
     expect(res.status).toBe(403);
     expect(writtenSets.length).toBe(0);
+  });
+
+  it('재고 충분(Lists 에 수량 있음) 시 stockWarnings는 빈 배열이다', async () => {
+    setupTxReads({ soData: defaultSo, listsQty: 50 });
+    const res = await POST(createReq({ salesOrderId: 'SO-1', warehouseId: 'WH-1', lines: [{ item_key: 'ITEM-1', qty: 3 }] }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.stockWarnings).toEqual([]);
+    expect(writtenSets.length).toBe(1);
+  });
+
+  it('Inventory_Lists 하위에만 품목이 있으면 Lists를 조회해 경고가 발생한다', async () => {
+    setupTxReads({ soData: defaultSo, invListQty: 50 });
+    const res = await POST(createReq({ salesOrderId: 'SO-1', warehouseId: 'WH-1', lines: [{ item_key: 'ITEM-1', qty: 3 }] }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.stockWarnings).toEqual([{ item_key: 'ITEM-1', available: 0, requested: 3 }]);
+    expect(writtenSets.length).toBe(1);
   });
 });
