@@ -9,6 +9,7 @@ import { useWarehouseDashboard } from "@/hooks/warehouse/useWarehouseDashboard";
 import { Package, Sparkles, BookOpen } from "lucide-react";
 import { useGuideTour } from "@/contexts/GuideTourContext";
 import MovingAverageValuation from "@/components/warehouse/valuation/MovingAverageValuation";
+import AbcXyzPanel from "@/components/warehouse/AbcXyzPanel";
 
 export default function WarehouseDashboardContent() {
   const { t } = useLanguage();
@@ -47,7 +48,7 @@ export default function WarehouseDashboardContent() {
       },
       {
         title: t("📊 ABC-XYZ 9분면 분류 & 안전재고/ROP"),
-        description: t("품목별 출고 금액(ABC)과 수요 변동성(XYZ)을 자동 분석하여 적정 안전재고량과 재발주점(ROP)을 산출합니다."),
+        description: t("품목별 출고 금액(ABC)과 수요 변동성(XYZ)을 자동 분석하여 적정 안전재고량과 재발주점(ROP)을 산출합니다. 창고 대시보드의 분석 실행 버튼으로 조회할 수 있습니다."),
         moduleKey: "warehouse",
       },
       {
@@ -121,6 +122,7 @@ export default function WarehouseDashboardContent() {
           </div>
         </div>
         <MovingAverageValuation />
+        <AbcXyzPanel />
         <InventoryTab {...inventoryTabProps} />
 
         <PrintOptionModal

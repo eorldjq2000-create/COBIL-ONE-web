@@ -74,7 +74,7 @@ export function getManualData(t: (k: string) => string): Record<ManualModuleKey,
         summary: t("스마트폰 카메라로 QR/바코드를 스캔하여 입출고를 신속 처리하고 지점 간 재고를 안전하게 이관합니다."),
         details: [
           t("현장에서 바코드 스캔 모달을 열고 자재 바코드를 스캔합니다."),
-          t("이동 대상 지점 및 수량을 입력하면 관리자 승인 후 수불이 확정됩니다."),
+          t("이동 대상 지점과 수량을 입력하면 즉시 이동이 확정되고 이동 기록이 남습니다."),
         ],
       },
     ],
