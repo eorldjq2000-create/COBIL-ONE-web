@@ -73,7 +73,8 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: '동급 또는 상급자의 직원은 내보낼 수 없습니다.' }, { status: 403 });
         }
         await targetRef.update({
-          company_code: null, company_name: null, role: 'user', planType: 'PERSONAL', permission_level: 0, rank: '사원'
+          company_code: null, company_name: null, role: 'user', planType: 'PERSONAL', permission_level: 0, rank: '사원',
+          custom_permissions: {}, moduleAccess: {}, dept_ids: [], branch: null, branch_id: null,
         });
         return NextResponse.json({ success: true });
       }

@@ -4,6 +4,7 @@ import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { apiError } from "@/lib/apiErrorResponse";
 import { getRouteLocale } from "@/utils/locale";
+import { recordRecoverAudit } from "./recoverAudit";
 
 export async function POST(req: NextRequest) {
   try {
@@ -126,6 +127,22 @@ export async function POST(req: NextRequest) {
 
         await bestDoc.ref.delete().catch((err) => console.error("BestDoc delete error:", err));
         isRecovered = true;
+
+        if (oldData.company_code) {
+          try {
+            await recordRecoverAudit({
+              adminDb,
+              company_code: oldData.company_code,
+              newUid: uid,
+              oldUid: bestDoc.id,
+              oldData,
+              email: userEmail,
+            });
+          } catch (auditErr) {
+            console.error("[recover-account] audit failed:", auditErr);
+          }
+        }
+
         userDoc = await adminDb.collection("Users").doc(uid).get();
         userData = userDoc.data();
       }

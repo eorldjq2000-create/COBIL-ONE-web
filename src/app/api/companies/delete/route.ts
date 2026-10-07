@@ -52,6 +52,8 @@ export async function POST(req: NextRequest) {
           permission_level: 1,
           rank: '사원',
           custom_permissions: {},
+          moduleAccess: {},
+          dept_ids: [],
           branch: null,
           branch_id: null
         });

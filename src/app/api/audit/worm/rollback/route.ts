@@ -37,8 +37,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '복원 대상 문서 경로(docPath)는 필수입니다.' }, { status: 400 });
     }
 
-    // 타사 문서 롤백 시도 방어
-    if (!docPath.includes(company_code)) {
+    // 타사 문서 롤백 시도 및 경로 탐색 방어
+    if (docPath.includes('..') || docPath.includes('//')) {
+      return NextResponse.json({ error: '🚨 [보안 거부] 유효하지 않은 문서 경로입니다.' }, { status: 400 });
+    }
+
+    const prefix = `Companies/${company_code}/`;
+    if (!(docPath === `Companies/${company_code}` || docPath.startsWith(prefix))) {
       return NextResponse.json({ error: '🚨 [보안 거부] 타사 데이터는 복원할 수 없습니다.' }, { status: 403 });
     }
 

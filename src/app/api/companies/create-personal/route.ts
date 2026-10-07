@@ -24,6 +24,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'REQUIRED_CONSENT_MISSING' }, { status: 400 });
     }
 
+    const userRef = getAdminDb().collection('Users').doc(uid);
+    const userSnap = await userRef.get();
+    const existingCompanyCode = userSnap.data()?.company_code;
+    if (existingCompanyCode && existingCompanyCode !== uid) {
+      return NextResponse.json(
+        { error: 'ALREADY_IN_COMPANY', message: '먼저 현재 회사에서 나가기를 해 주세요.' },
+        { status: 409 }
+      );
+    }
+
     const now = new Date();
 
     const companyRef = getAdminDb().collection('Companies').doc(uid);
@@ -77,9 +87,6 @@ export async function POST(req: NextRequest) {
         });
       }
     }
-
-    const userRef = getAdminDb().collection('Users').doc(uid);
-    const userSnap = await userRef.get();
 
     await userRef.set({
       uid: uid,
