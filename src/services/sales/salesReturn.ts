@@ -5,6 +5,7 @@ import { generateDocNumber } from '@/lib/counters/docCounters';
 import { buildReturnLedger, buildSalesReturnJournal } from './clientLedger';
 import { calculateReturnAmounts, checkBranchAccess, createSalesReturnError } from './returnAmounts';
 import { computeRequestHash, validateReturnDate, logSalesReturnAudit, type ProcessSalesReturnParams } from './returnDate';
+import { getShipmentStatus } from '@/lib/logistics/shipmentStatus';
 
 export { computeRequestHash, createSalesReturnError };
 export type { ProcessSalesReturnParams };
@@ -31,7 +32,8 @@ export async function processSalesReturn(params: ProcessSalesReturnParams) {
     const shipSnap = await tx.get(shipmentRef);
     if (!shipSnap.exists) throw createSalesReturnError('출하 문서를 찾을 수 없습니다.', 404, 'NOT_FOUND');
     const ship = shipSnap.data();
-    if (!ship.sales_order_id || !['SHIPPED', 'PARTIAL_SHIPPED'].includes(ship.status)) {
+    const shipStatus = getShipmentStatus(ship);
+    if (!ship.sales_order_id || !['SHIPPED', 'PARTIAL_SHIPPED', 'DELIVERED'].includes(shipStatus)) {
       throw createSalesReturnError('반품 가능한 출하 건이 아닙니다.', 409, 'NOT_RETURNABLE');
     }
     if (ship.return_status === 'FULL') throw createSalesReturnError('이미 전량 반품된 출하 건입니다.', 409, 'ALREADY_FULLY_RETURNED');
