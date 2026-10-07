@@ -1,33 +1,48 @@
- "use client";
+"use client";
 
 import { useState, useEffect, useRef } from "react";
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { apiFetch } from "@/lib/apiClient";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import {
+  buildInstructBody,
+  buildInstructLines,
+  clampLineQty,
+  type InstructLine,
+  type OrderItemInput,
+} from "./shipmentInstructLines";
 
 export interface SalesOrder {
   id: string;
   order_number: string;
   client_name: string;
-  items?: { item_id?: string | null; item_name?: string; qty?: number; quantity?: number; bin_location_code?: string }[];
+  items?: OrderItemInput[];
 }
 
-export interface PickingItem {
-  item_id: string;
-  item_name: string;
-  qty: number;
-  bin_location_code: string;
+export type PickingItem = InstructLine;
+
+export interface WarehouseOption {
+  id: string;
+  name: string;
 }
+
+const INSTRUCTABLE_STATUSES = ["WAITING_SHIPMENT", "PARTIALLY_SHIPPED", "APPROVED"];
 
 export function useShipmentCreator() {
   const { appUser } = useAuth();
+  const { t } = useLanguage();
   const router = useRouter();
   const [orders, setOrders] = useState<SalesOrder[]>([]);
+  const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState("");
   const [selectedOrderId, setSelectedOrderId] = useState("");
   const [pickingList, setPickingList] = useState<PickingItem[]>([]);
-  
+  const [submitting, setSubmitting] = useState(false);
+
   // 배송 정보 상태
   const [carrier, setCarrier] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
@@ -39,102 +54,118 @@ export function useShipmentCreator() {
 
     const loadOrders = async () => {
       try {
-        const q = query(collection(db, "Companies", cc, "SalesOrders"), where("status", "==", "PENDING"), limit(100));
+        const q = query(
+          collection(db, "Companies", cc, "SalesOrders"),
+          where("status", "in", INSTRUCTABLE_STATUSES),
+          limit(100)
+        );
         const snap = await getDocs(q);
-        setOrders(snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any })));
-      } catch (err) {
-        toast.error("수주 대장 목록을 불러오지 못했습니다.");
+        setOrders(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SalesOrder, "id">) })));
+      } catch {
+        toast.error(t("수주 대장 목록을 불러오지 못했습니다."));
+      }
+    };
+
+    const loadWarehouses = async () => {
+      try {
+        const q = query(collection(db, "Companies", cc, "Inventory_Lists"), where("is_deleted", "==", false));
+        const snap = await getDocs(q);
+        const list = snap.docs.map((d) => {
+          const data = d.data();
+          return { id: d.id, name: `[${data.branch_id || t("공통")}] ${data.list_name || ""}` };
+        });
+        setWarehouses(list);
+        if (list.length === 1) setSelectedWarehouseId(list[0].id);
+      } catch {
+        toast.error(t("창고 목록을 불러오지 못했습니다."));
       }
     };
 
     loadOrders();
+    loadWarehouses();
   }, [appUser]);
 
-  // 수주서 선택 시 최적 피킹 동선 정렬 및 로드
+  // 수주서 선택 시 남은 수량 기준 지시 행 구성 (bin_location_code 피킹 동선 정렬)
   const handleOrderChange = (orderId: string) => {
     setSelectedOrderId(orderId);
-    const match = orders.find(o => o.id === orderId);
-    if (!match || !match.items) {
-      setPickingList([]);
-      return;
-    }
+    const match = orders.find((o) => o.id === orderId);
+    setPickingList(match ? buildInstructLines(match) : []);
+  };
 
-    // [피킹 동선 최적화]: bin_location_code(WH-ZONE-COL-ROW)를 파싱하여 Zone 및 Col 우선으로 정렬
-    const sorted = [...match.items].map(it => ({
-      item_id: it.item_id || "",
-      item_name: it.item_name || "",
-      qty: (it.qty ?? it.quantity) || 0,
-      bin_location_code: it.bin_location_code || "WH01-ZONE_UNKNOWN-COL00-ROW0"
-    })).sort((a, b) => {
-      return a.bin_location_code.localeCompare(b.bin_location_code);
-    });
-
-    setPickingList(sorted);
+  const setLineQty = (itemKey: string, n: number) => {
+    setPickingList((prev) =>
+      prev.map((l) => (l.item_key === itemKey ? { ...l, qty: clampLineQty(l, n) } : l))
+    );
   };
 
   const handleCreateShipment = async () => {
-    if (!selectedOrderId) {
-      toast.error("출하 대상 수주서를 선택해 주세요.");
+    if (submitting) return;
+    const built = buildInstructBody({
+      salesOrderId: selectedOrderId,
+      warehouseId: selectedWarehouseId,
+      lines: pickingList,
+      carrier,
+      invoiceNo,
+    });
+    if (!built.ok) {
+      const msg = {
+        NO_ORDER: "출하 대상 수주서를 선택해 주세요.",
+        NO_WAREHOUSE: "출하 창고를 선택해 주세요.",
+        NO_LINES: "지시할 수량을 입력해 주세요.",
+      }[built.reason];
+      toast.error(t(msg));
       return;
     }
-    if (!invoiceNo.trim()) {
-      toast.error("배송 송장 번호를 입력해 주세요.");
-      return;
-    }
-
-    const token = localStorage.getItem("cobil_auth_token") || "";
-    const cc = appUser?.company_code || "";
 
     if (!orderKeysRef.current[selectedOrderId]) {
       orderKeysRef.current[selectedOrderId] = crypto.randomUUID();
     }
     const idempotencyKey = orderKeysRef.current[selectedOrderId];
 
+    setSubmitting(true);
     try {
-      const res = await fetch("/api/scm", {
+      const res = await apiFetch("/api/logistics/shipments/instruct", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          action: "CREATE_SHIPMENT",
-          payload: {
-            idempotency_key: idempotencyKey,
-            shipmentData: {
-              order_id: selectedOrderId,
-              order_number: orders.find(o => o.id === selectedOrderId)?.order_number || "",
-              carrier,
-              invoice_no: invoiceNo,
-              bin_location_code: pickingList[0]?.bin_location_code || "HQ", // 대표 최적 위치
-              status: "READY"
-            }
-          }
-        })
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify(built.body),
       });
-
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         delete orderKeysRef.current[selectedOrderId];
-        toast.success("출하 지시 및 배송 송장 등록이 완료되었습니다.");
+        const warnings: { item_key: string; available: number; requested: number }[] = data.stockWarnings || [];
+        if (warnings.length > 0) {
+          const nameOf = (k: string) => pickingList.find((l) => l.item_key === k)?.item_name || k;
+          const detail = warnings
+            .map((w) => `${nameOf(w.item_key)} (${t("가용")} ${w.available} / ${t("요청")} ${w.requested})`)
+            .join(", ");
+          toast.warning(`${t("재고 부족 경고")}: ${detail}`);
+        }
+        toast.success(t("출하 지시가 등록되었습니다."));
         router.push("/orders/shipments");
       } else {
-        const data = await res.json();
-        toast.error(data.error || "출하 처리에 실패했습니다.");
+        toast.error(data.error || t("출하 처리에 실패했습니다."));
       }
-    } catch (err) {
-      toast.error("서버 통신 실패");
+    } catch {
+      toast.error(t("서버 통신 실패"));
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return {
     orders,
+    warehouses,
+    selectedWarehouseId,
+    setSelectedWarehouseId,
     selectedOrderId,
     pickingList,
+    setLineQty,
+    submitting,
     carrier,
     setCarrier,
     invoiceNo,
     setInvoiceNo,
     handleOrderChange,
-    handleCreateShipment
+    handleCreateShipment,
   };
 }
