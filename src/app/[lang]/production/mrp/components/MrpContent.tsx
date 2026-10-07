@@ -2,13 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useParams } from 'next/navigation';
-import { Cpu, Play, ShoppingCart, Calendar, Clock, Building, Send, CheckCircle2, ShoppingBag } from "lucide-react";
+import { Cpu, Play, ShoppingCart, Calendar, Building, Send, ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
-import { ExplodedMaterial } from '@/lib/mrp/bomExplosionEngine';
+import MrpWarningsBanner from './MrpWarningsBanner';
+import MrpRunsHistory, { MrpRunDetail } from './MrpRunsHistory';
+import { vendorLabel, poResultSummary, MrpFlags, MrpMaterial } from './mrpView.logic';
 
 export default function MrpContent() {
   const params = useParams();
@@ -28,24 +29,26 @@ export default function MrpContent() {
   const [targetDueDate, setTargetDueDate] = useState<string>(
     linkedDueDate || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
   );
-  const [materials, setMaterials] = useState<ExplodedMaterial[]>([]);
+  const [materials, setMaterials] = useState<MrpMaterial[]>([]);
   const [totalCost, setTotalCost] = useState<number>(0);
   const [loading, setLoading] = useState(false);
   const [isGeneratingPo, setIsGeneratingPo] = useState(false);
+  const [flags, setFlags] = useState<MrpFlags | null>(null);
+  const [cycleItems, setCycleItems] = useState<string[] | null>(null);
+  const [, setRunId] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState<number>(0);
 
-  // 수주 연동 파라미터가 있을 시 자동 1회 연산 실행
   useEffect(() => {
     if (linkedOrderNo && linkedQty) {
       toast.info(`수주 [${linkedOrderNo}](${linkedClientName || '거래처'}) 기반 생산 목표 수량이 자동 동기화되었습니다.`);
     }
-  }, [linkedOrderNo]);
+  }, [linkedOrderNo, linkedQty, linkedClientName]);
 
   const handleRunMRP = async () => {
     if (targetQty <= 0) {
       toast.error(t('유효한 목표 수량을 입력하세요.'));
       return;
     }
-
     if (!selectedProductId.trim()) {
       toast.error(t('BOM을 선택하세요'));
       return;
@@ -55,20 +58,17 @@ export default function MrpContent() {
     try {
       const res = await apiFetch('/api/mrp/explode', {
         method: 'POST',
-        body: JSON.stringify({
-          targetOrderQty: targetQty,
-          targetDueDate,
-          productId: selectedProductId.trim()
-        })
+        body: JSON.stringify({ targetOrderQty: targetQty, targetDueDate, productId: selectedProductId.trim() })
       });
-
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || t('MRP 연산 실패'));
-      }
+      if (!res.ok) throw new Error(data.error || t('MRP 연산 실패'));
 
       setMaterials(data.materials || []);
       setTotalCost(data.totalEstimatedCost || 0);
+      setFlags(data.flags || null);
+      setCycleItems(data.cycleItems || null);
+      setRunId(data.runId || null);
+      setRefreshKey((prev) => prev + 1);
       toast.success(t('MRP II 자재 소요량 전개가 완료되었습니다. (리드타임 및 MOQ 반영)'));
     } catch (err: any) {
       console.error(err);
@@ -78,13 +78,23 @@ export default function MrpContent() {
     }
   };
 
+  const handleLoadRun = (detail: MrpRunDetail) => {
+    if (detail.productId) setSelectedProductId(detail.productId);
+    if (detail.qty) setTargetQty(detail.qty);
+    if (detail.dueDate) setTargetDueDate(detail.dueDate);
+    setMaterials(detail.materials || []);
+    setTotalCost(detail.totalEstimatedCost || 0);
+    setFlags(detail.flags || null);
+    setCycleItems(detail.cycleItems || null);
+    setRunId(detail.runId || null);
+  };
+
   const handleGeneratePurchaseOrders = async () => {
     const needed = materials.filter(m => (m.moqRoundedQty || m.netRequiredQty) > 0);
     if (needed.length === 0) {
       toast.info('발주가 필요한 부족 자재가 없습니다.');
       return;
     }
-
     if (!confirm(`부족 자재 ${needed.length}개 품목에 대해 협력사별 구매발주서(PO)를 일괄 자동 생성하시겠습니까?`)) {
       return;
     }
@@ -93,15 +103,17 @@ export default function MrpContent() {
     try {
       const res = await apiFetch('/api/mrp/generate-po', {
         method: 'POST',
-        headers: {
-          'Idempotency-Key': crypto.randomUUID()
-        },
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({ materials })
       });
-
       const data = await res.json();
       if (data.success) {
         toast.success(`총 ${data.createdPoCount}건의 구매발주서가 성공적으로 자동 발행되었습니다! [${data.poNumbers.join(', ')}]`);
+        const summary = poResultSummary(data);
+        if (summary.excluded > 0) {
+          const topExcluded = summary.excludedItems.slice(0, 5).join(', ');
+          toast.warning(`${t('거래처가 확인되지 않은 자재')} ${summary.excluded}${t('건은 제외했습니다')}: ${topExcluded}`);
+        }
       } else {
         toast.error(data.error || '발주서 생성 실패');
       }
@@ -125,13 +137,10 @@ export default function MrpContent() {
         </div>
       </header>
 
-      {/* 연산 콘솔 바 */}
       <div className="p-6 bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-2xl space-y-4 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-3 bg-indigo-500/10 text-indigo-500 rounded-xl">
-              <Cpu className="w-6 h-6" />
-            </div>
+            <div className="p-3 bg-indigo-500/10 text-indigo-500 rounded-xl"><Cpu className="w-6 h-6" /></div>
             <div>
               <h3 className="font-bold text-sm">{t('목표 생산 수량 및 최종 납기일 설정')}</h3>
               <p className="text-xs text-slate-400">{t('지정된 납기일에 맞춰 자재별 조달 리드타임을 역산하여 발주일자를 자동 추천합니다.')}</p>
@@ -141,38 +150,18 @@ export default function MrpContent() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2 bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 px-3 py-1.5 rounded-xl text-xs font-semibold">
               <span>{t('제품 코드')}:</span>
-              <input
-                type="text"
-                value={selectedProductId}
-                onChange={(e) => setSelectedProductId(e.target.value)}
-                placeholder={t('제품명 / 코드 검색...')}
-                className="w-28 font-mono outline-none bg-transparent"
-              />
+              <input type="text" value={selectedProductId} onChange={(e) => setSelectedProductId(e.target.value)} placeholder={t('제품명 / 코드 검색...')} className="w-28 font-mono outline-none bg-transparent" />
             </div>
             <div className="flex items-center gap-2 bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 px-3 py-1.5 rounded-xl text-xs font-semibold">
               <Calendar className="w-4 h-4 text-neutral-400" />
-              <span>완제품 목표일:</span>
-              <input
-                type="date"
-                value={targetDueDate}
-                onChange={(e) => setTargetDueDate(e.target.value)}
-                className="bg-transparent font-mono outline-none"
-              />
+              <span>{t('완제품 목표일')}:</span>
+              <input type="date" value={targetDueDate} onChange={(e) => setTargetDueDate(e.target.value)} className="bg-transparent font-mono outline-none" />
             </div>
             <div className="flex items-center gap-2 bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 px-3 py-1.5 rounded-xl text-xs font-semibold">
-              <span>수량:</span>
-              <input
-                type="number"
-                value={targetQty}
-                onChange={(e) => setTargetQty(Number(e.target.value))}
-                className="w-20 text-center font-bold font-mono outline-none bg-transparent"
-              />
+              <span>{t('수량')}:</span>
+              <input type="number" value={targetQty} onChange={(e) => setTargetQty(Number(e.target.value))} className="w-20 text-center font-bold font-mono outline-none bg-transparent" />
             </div>
-            <button
-              onClick={handleRunMRP}
-              disabled={loading}
-              className="py-2.5 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-2 disabled:opacity-50"
-            >
+            <button onClick={handleRunMRP} disabled={loading} className="py-2.5 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-2 disabled:opacity-50">
               <Play className="w-4 h-4 fill-white" />
               {loading ? t('BOM 전개 연산 중...') : t('MRP II 전개 실행')}
             </button>
@@ -180,7 +169,8 @@ export default function MrpContent() {
         </div>
       </div>
 
-      {/* 결과 집계 요약 및 자재 수량 테이블 */}
+      <MrpWarningsBanner flags={flags} cycleItems={cycleItems} />
+
       {materials.length > 0 && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
@@ -193,14 +183,9 @@ export default function MrpContent() {
                 {t('예상 총 발주 비용 (MOQ 반영)')}: ₩{totalCost.toLocaleString()}
               </span>
             </div>
-
-            <button
-              onClick={handleGeneratePurchaseOrders}
-              disabled={isGeneratingPo}
-              className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-2 transition-all disabled:opacity-50"
-            >
+            <button onClick={handleGeneratePurchaseOrders} disabled={isGeneratingPo} className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-2 transition-all disabled:opacity-50">
               <Send className="w-4 h-4" />
-              {isGeneratingPo ? '발주서 자동 생성 중...' : '부족 자재 1클릭 일괄 구매발주(PO) 상신'}
+              {isGeneratingPo ? t('발주서 자동 생성 중...') : t('부족 자재 1클릭 일괄 구매발주(PO) 상신')}
             </button>
           </div>
 
@@ -221,41 +206,53 @@ export default function MrpContent() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
-                  {materials.map((m) => (
-                    <tr key={m.itemId} className="hover:bg-slate-50 dark:hover:bg-neutral-850">
-                      <td className="p-3.5">
-                        <div className="font-bold text-slate-800 dark:text-white">{m.itemName}</div>
-                        <div className="text-[11px] text-neutral-400 font-normal flex items-center gap-1">
-                          <Building className="w-3 h-3" /> {m.preferredVendorName || '협력사'}
-                        </div>
-                      </td>
-                      <td className="p-3.5 text-right font-mono text-slate-600 dark:text-neutral-400">{m.grossRequiredQty.toLocaleString()}개</td>
-                      <td className="p-3.5 text-right font-mono text-slate-500">
-                        {m.currentStockQty.toLocaleString()}개 <span className="text-[10px] text-blue-500">(+{m.inFlightQty || 0})</span>
-                      </td>
-                      <td className="p-3.5 text-right font-bold font-mono">
-                        <span className={m.netRequiredQty > 0 ? 'text-rose-500' : 'text-emerald-500'}>
-                          {m.netRequiredQty.toLocaleString()}개
-                        </span>
-                      </td>
-                      <td className="p-3.5 text-right font-extrabold font-mono text-indigo-600 dark:text-indigo-400">
-                        {m.moqRoundedQty?.toLocaleString() || m.netRequiredQty.toLocaleString()}개
-                      </td>
-                      <td className="p-3.5 text-center font-mono">{m.leadTimeDays || 3}일</td>
-                      <td className="p-3.5 text-center font-mono font-bold text-blue-600 dark:text-blue-400">
-                        {m.suggestedOrderDate || '-'}
-                      </td>
-                      <td className="p-3.5 text-right font-mono text-slate-500">₩{m.unitPrice.toLocaleString()}</td>
-                      <td className="p-3.5 text-right font-mono font-bold text-slate-800 dark:text-white">₩{m.estimatedCost.toLocaleString()}</td>
-                    </tr>
-                  ))}
+                  {materials.map((m) => {
+                    const label = vendorLabel(m);
+                    return (
+                      <tr key={m.itemId} className="hover:bg-slate-50 dark:hover:bg-neutral-850">
+                        <td className="p-3.5">
+                          <div className="font-bold text-slate-800 dark:text-white">{m.itemName}</div>
+                          <div className="text-[11px] text-neutral-400 font-normal flex items-center gap-1">
+                            <Building className="w-3 h-3" />
+                            {label.unassigned ? (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                {t('거래처 미지정')}
+                              </span>
+                            ) : (
+                              <span>{label.text}</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-3.5 text-right font-mono text-slate-600 dark:text-neutral-400">{m.grossRequiredQty.toLocaleString()}{t('개')}</td>
+                        <td className="p-3.5 text-right font-mono text-slate-500">
+                          {m.currentStockQty.toLocaleString()}{t('개')} <span className="text-[10px] text-blue-500">(+{m.inFlightQty || 0})</span>
+                        </td>
+                        <td className="p-3.5 text-right font-bold font-mono">
+                          <span className={m.netRequiredQty > 0 ? 'text-rose-500' : 'text-emerald-500'}>{m.netRequiredQty.toLocaleString()}{t('개')}</span>
+                        </td>
+                        <td className="p-3.5 text-right font-extrabold font-mono text-indigo-600 dark:text-indigo-400">
+                          {(m.moqRoundedQty ?? m.netRequiredQty).toLocaleString()}{t('개')}
+                        </td>
+                        <td className="p-3.5 text-center font-mono">
+                          <span>{m.leadTimeDays || 3}{t('일')}</span>
+                          {m.leadTimeAssumed && (
+                            <span className="ml-1 text-[10px] text-amber-600 dark:text-amber-400 font-normal">({t('추정')})</span>
+                          )}
+                        </td>
+                        <td className="p-3.5 text-center font-mono font-bold text-blue-600 dark:text-blue-400">{m.suggestedOrderDate || '-'}</td>
+                        <td className="p-3.5 text-right font-mono text-slate-500">₩{m.unitPrice.toLocaleString()}</td>
+                        <td className="p-3.5 text-right font-mono font-bold text-slate-800 dark:text-white">₩{m.estimatedCost.toLocaleString()}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
         </div>
       )}
+
+      <MrpRunsHistory onLoadRun={handleLoadRun} refreshKey={refreshKey} />
     </div>
   );
 }
-
