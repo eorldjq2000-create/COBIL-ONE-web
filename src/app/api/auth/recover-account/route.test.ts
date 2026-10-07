@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/api-auth", () => ({ verifyUser: mocks.verifyUser }));
 vi.mock("@/lib/verify-firebase-token", () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
 vi.mock("@/lib/firebase-admin", () => ({ getAdminDb: mocks.getAdminDb }));
+vi.mock("@/lib/audit/wormLogger", () => ({ logWORMEvent: vi.fn().mockResolvedValue({ logId: 'mock' }) }));
 
 import { POST } from "./route";
 
@@ -58,7 +59,16 @@ function setupMockEnv(opts: MockEnvOptions = {}) {
       if (name === "Users") {
         return {
           doc: (id: string) => (id === uid ? userDocRef : { delete: deleteMock }),
-          where: () => ({ get: vi.fn().mockResolvedValue({ docs: allDocs }) }),
+          where: (field: string) => {
+            if (field === "company_code") {
+              return {
+                where: () => ({
+                  get: vi.fn().mockResolvedValue({ docs: [] }),
+                }),
+              };
+            }
+            return { get: vi.fn().mockResolvedValue({ docs: allDocs }) };
+          },
         };
       }
       return {};
