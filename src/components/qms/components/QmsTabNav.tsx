@@ -2,7 +2,7 @@
 
 import { useLanguage } from "@/contexts/LanguageContext";
 
-export type QmsTab = "queue" | "inspections" | "ncrs" | "capas" | "holds" | "instruments" | "finishedGoods" | "specs";
+export type QmsTab = "queue" | "inspections" | "ncrs" | "capas" | "sqm" | "holds" | "instruments" | "finishedGoods" | "specs";
 
 interface Props {
   activeTab: QmsTab;
@@ -55,6 +55,16 @@ export function QmsTabNav({ activeTab, setActiveTab, inspectionCount, ncrCount, 
         }`}
       >
         {t("CAPA")}
+      </button>
+      <button
+        onClick={() => setActiveTab("sqm")}
+        className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+          activeTab === "sqm"
+            ? "bg-white dark:bg-neutral-700 text-indigo-600 dark:text-indigo-300 shadow"
+            : "text-neutral-600 dark:text-neutral-400"
+        }`}
+      >
+        {t("공급사 품질")}
       </button>
       <button
         onClick={() => setActiveTab("holds")}

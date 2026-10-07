@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
 import { apiError } from '@/lib/apiErrorResponse';
-import { evaluateSupplierQuality } from '@/lib/qms/supplierQualityEngine';
+import { evaluateSupplierQuality, evaluateAllSuppliers } from '@/lib/qms/supplierQualityEngine';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
 
 // GET /api/qms/sqm - 공급사 품질 평가 (SQM) 리포트 조회
@@ -29,13 +29,18 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const supplierId = searchParams.get('supplierId') || '';
 
-    const report = await evaluateSupplierQuality({
-      company_code: company_code,
-      supplierId,
-    });
+    if (supplierId) {
+      const report = await evaluateSupplierQuality({
+        company_code,
+        supplierId,
+      });
+      return NextResponse.json({ success: true, report });
+    }
 
-    return NextResponse.json({ success: true, report });
+    const all = await evaluateAllSuppliers({ company_code });
+    return NextResponse.json({ success: true, ...all });
   } catch (error: any) {
-    return apiError(error);
+    const status = typeof error?.status === 'number' ? error.status : 500;
+    return apiError(error, '서버 오류가 발생했습니다.', status);
   }
 }

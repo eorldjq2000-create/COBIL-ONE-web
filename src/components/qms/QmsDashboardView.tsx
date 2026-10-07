@@ -13,6 +13,7 @@ import { QmsStatsCards } from "./components/QmsStatsCards";
 import { QmsInspectionsTab } from "./tabs/QmsInspectionsTab";
 import { QmsNcrsTab } from "./tabs/QmsNcrsTab";
 import { QmsCapasTab } from "./tabs/QmsCapasTab";
+import { QmsSqmTab } from "./tabs/QmsSqmTab";
 import { QmsHoldsTab } from "./tabs/QmsHoldsTab";
 import { QmsFinishedGoodsTab } from "./tabs/QmsFinishedGoodsTab";
 import { QmsInspectionModal } from "./modals/QmsInspectionModal";
@@ -304,13 +305,7 @@ export default function QmsDashboardView() {
 
       {/* 3. 탭 네비게이션 & 액션 버튼 */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 qms-tabs-area">
-        <QmsTabNav
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          inspectionCount={inspections.length}
-          ncrCount={ncrs.length}
-          hasProductionModule={hasProductionModule}
-        />
+        <QmsTabNav activeTab={activeTab} setActiveTab={setActiveTab} inspectionCount={inspections.length} ncrCount={ncrs.length} hasProductionModule={hasProductionModule} />
 
         <QmsHeaderActions
           activeTab={activeTab}
@@ -343,6 +338,7 @@ export default function QmsDashboardView() {
       )}
       {activeTab === "ncrs" && <QmsNcrsTab ncrs={ncrs} onDisposition={handleDisposition} onRefresh={fetchQmsData} />}
       {activeTab === "capas" && <QmsCapasTab />}
+      {activeTab === "sqm" && <QmsSqmTab />}
       {activeTab === "holds" && <QmsHoldsTab holds={holds} onReleaseHold={handleReleaseHold} loadError={holdsError} />}
       {activeTab === "instruments" && <QmsInstrumentsTab />}
       {activeTab === "finishedGoods" && hasProductionModule && <QmsFinishedGoodsTab />}

@@ -7072,5 +7072,21 @@
   "MOQ는 양의 정수여야 합니다.": "MOQ must be a positive integer.",
   "리드타임은 0 이상 365 이하의 정수여야 합니다.": "Lead time must be an integer between 0 and 365.",
   "종료일은 시작일 이후여야 합니다.": "End date must be after start date.",
-  "입력 정보를 확인하세요.": "Please check the entered information."
+  "입력 정보를 확인하세요.": "Please check the entered information.",
+  "공급사 품질": "Supplier Quality",
+  "공급사 품질 데이터를 불러오지 못했습니다.": "Failed to load supplier quality data.",
+  "데이터를 불러오는 중...": "Loading data...",
+  "공급사 품질 분석": "Supplier Quality Analysis",
+  "최근 수입검사 200건 기준": "Based on last 200 incoming inspections",
+  "검사 표본": "Inspection Samples",
+  "공급사 미지정 검사": "Unassigned Supplier Inspections",
+  "A등급 (우수)": "Grade A (Excellent)",
+  "B등급 (양호)": "Grade B (Good)",
+  "C등급 (주의)": "Grade C (Caution)",
+  "D등급 (경고)": "Grade D (Warning)",
+  "신규 발주 주의 권고": "New Order Warning Recommended",
+  "수입검사 이력이 있는 공급사가 없습니다.": "No suppliers with incoming inspection history.",
+  "검사 수": "Inspections",
+  "품질 등급": "Quality Grade",
+  "신규 발주 주의": "Order Warning"
 }
