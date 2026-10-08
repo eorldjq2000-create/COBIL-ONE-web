@@ -1,14 +1,15 @@
 import { Transaction, FieldValue } from 'firebase-admin/firestore';
 import { resolveYield } from './productionYield';
 import { matchInventoryItem } from '@/lib/production/matchInventoryItem';
-import { assertAvailable } from '@/lib/inventory/availableQty';
 import { stockChangeFor } from '@/lib/inventory/stockChangeFor';
 import { toKstDateString } from '@/lib/kst';
 import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
+import {
+  processMaterials,
+} from './aggregateMaterials';
 import type {
   ProductionOrderData,
   InventoryDocItem,
-  MaterialRefAction,
   ExecuteProductionCompleteParams,
 } from './executeProductionComplete.parts';
 
@@ -61,32 +62,12 @@ export async function executeProductionComplete({
     const invSnap = await transaction.get(invQuery);
     const inventoryDocs: InventoryDocItem[] = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-    const materialRefs: MaterialRefAction[] = [];
-    for (const rm of rawMats) {
-      const matName = String(rm.name || rm.raw_material_name || rm.item_name || '').trim();
-      const reqQty = Number(rm.required_qty ?? rm.required_quantity ?? rm.qty);
-      if (!matName || isNaN(reqQty) || reqQty < 0) {
-        throw new Error("VALIDATION_ERROR: 자재 항목의 이름 또는 소요량이 유효하지 않습니다.");
-      }
-      if (reqQty === 0) continue;
-
-      const matSku = rm.sku_code || (
-        rm.raw_material_id && rm.raw_material_id !== matName ? rm.raw_material_id : undefined
-      );
-      const invItem = matchInventoryItem(inventoryDocs, { sku_code: matSku, name: matName });
-      if (!invItem) throw new Error(`[${matName}] 자재가 ${targetWhName || targetWhId} 창고에 존재하지 않습니다.`);
-      if (Number(invItem.qc_hold_qty || 0) > 0) {
-        assertAvailable(invItem, reqQty, matName);
-      }
-      if ((invItem.quantity || 0) < reqQty) {
-        throw new Error(`[${matName}] 자재가 부족합니다. (현재: ${invItem.quantity || 0}, 필요: ${reqQty})`);
-      }
-      materialRefs.push({
-        ref: companyRef.collection('Lists').doc(targetWhId).collection('Items').doc(invItem.id),
-        decreaseQty: reqQty,
-        invItem
-      });
-    }
+    const aggregated = processMaterials({
+      rawMats,
+      inventoryDocs,
+      targetWhId,
+      targetWhName,
+    });
 
     const prdCode = typeof freshOrder.product_code === 'string' ? freshOrder.product_code : '';
     const prdSku = typeof freshOrder.sku_code === 'string' ? freshOrder.sku_code : prdCode;
@@ -95,30 +76,44 @@ export async function executeProductionComplete({
       { sku_code: prdSku.trim() || undefined, name: productName },
       { allowNotFound: true }
     );
+    if (productInvItem && aggregated.some(agg => agg.invItem.id === productInvItem.id)) {
+      throw new Error('VALIDATION_ERROR: 완제품과 자재가 같은 품목입니다.');
+    }
     const dateStr = toKstDateString();
 
     // 2. 모든 쓰기 작업 실행 (읽기 완료 후)
-    for (const mat of materialRefs) {
-      const prev = mat.invItem.quantity || 0, chg = stockChangeFor(mat.invItem, prev, prev - mat.decreaseQty);
-      transaction.update(mat.ref, { quantity: prev - mat.decreaseQty, updated_at: FieldValue.serverTimestamp(), ...chg.itemPatch });
-
-      const txRef = companyRef.collection('Inventory_Transactions').doc();
-      transaction.set(txRef, {
-        company_code: targetCompanyCode,
-        type: 'OUT',
-        sub_type: '생산출고',
-        item_id: mat.invItem.id,
-        item_name: mat.invItem.item_name || '',
-        warehouse_id: targetWhId,
-        warehouse_name: targetWhName,
-        quantity: mat.decreaseQty,
-        date: dateStr,
-        created_at: FieldValue.serverTimestamp(),
-        created_by: verifiedUid,
-        note: `[${productName}] 생산 출고`,
-        ...chg.txPatch,
-        branch_uid: branchUid,
+    for (const agg of aggregated) {
+      const prev = agg.invItem.quantity || 0;
+      const totalDec = agg.totalDecrease;
+      const chg = stockChangeFor(agg.invItem, prev, prev - totalDec);
+      const itemRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc(agg.invItem.id);
+      transaction.update(itemRef, {
+        quantity: prev - totalDec,
+        updated_at: FieldValue.serverTimestamp(),
+        ...chg.itemPatch,
       });
+
+      for (let i = 0; i < agg.rows.length; i++) {
+        const row = agg.rows[i];
+        const isLast = i === agg.rows.length - 1;
+        const txRef = companyRef.collection('Inventory_Transactions').doc();
+        transaction.set(txRef, {
+          company_code: targetCompanyCode,
+          type: 'OUT',
+          sub_type: '생산출고',
+          item_id: agg.invItem.id,
+          item_name: agg.invItem.item_name || '',
+          warehouse_id: targetWhId,
+          warehouse_name: targetWhName,
+          quantity: row.decreaseQty,
+          date: dateStr,
+          created_at: FieldValue.serverTimestamp(),
+          created_by: verifiedUid,
+          note: `[${productName}] 생산 출고`,
+          ...(isLast ? chg.txPatch : {}),
+          branch_uid: branchUid,
+        });
+      }
     }
 
     if (goodQty > 0) {

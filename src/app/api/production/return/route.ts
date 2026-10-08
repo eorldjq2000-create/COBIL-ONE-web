@@ -4,9 +4,13 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
 import { FieldValue } from 'firebase-admin/firestore';
-import { matchInventoryItem } from '@/lib/production/matchInventoryItem';
-import { stockChangeFor } from '@/lib/inventory/stockChangeFor';
+import { toKstDateString } from '@/lib/kst';
 import { docBranchUid } from '@/lib/branch/docBranch';
+import {
+  validateReturnLimits,
+  aggregateReturns,
+  executeReturnWrites,
+} from './aggregateReturns';
 import {
   ReturnBodySchema,
   type ReturnMaterialItem,
@@ -65,18 +69,7 @@ export async function POST(request: NextRequest) {
       const rawMats = (orderData.required_materials ?? orderData.materials ?? []) as RawMaterial[];
       const existingReturns = (orderData.returned_materials ?? []) as ReturnMaterialItem[];
 
-      for (const item of items) {
-        const reqMat = rawMats.find(rm => (rm.name || rm.raw_material_name || rm.item_name) === item.name);
-        const reqQty = Number(reqMat?.required_qty ?? reqMat?.required_quantity ?? reqMat?.qty ?? 0);
-        const prevReturned = existingReturns
-          .filter(rm => rm.name === item.name)
-          .reduce((sum, rm) => sum + Number(rm.qty || 0), 0);
-        if (prevReturned + item.qty > reqQty) {
-          throw new Error(
-            `VALIDATION_ERROR: [${item.name}] 반납 합계(${prevReturned + item.qty})가 소요량(${reqQty})을 초과합니다.`
-          );
-        }
-      }
+      validateReturnLimits({ items, rawMats, existingReturns });
 
       const itemsColRef = companyRef.collection('Lists').doc(whId).collection('Items');
       const invSnap = await transaction.get(itemsColRef);
@@ -90,61 +83,29 @@ export async function POST(request: NextRequest) {
         };
       });
 
+      const aggregated = aggregateReturns({
+        items,
+        rawMats,
+        inventoryDocs,
+      });
+
       // 2. 모든 쓰기 작업 실행
-      const dateStr = new Date().toISOString().split('T')[0];
+      const dateStr = toKstDateString();
       const nowIso = new Date().toISOString();
 
-      for (const item of items) {
-        const reqMat = rawMats.find(rm => (rm.name || rm.raw_material_name || rm.item_name) === item.name);
-        const matSku = reqMat?.sku_code || (
-          reqMat?.raw_material_id && reqMat.raw_material_id !== item.name ? reqMat.raw_material_id : undefined
-        );
-        const invDoc = matchInventoryItem(inventoryDocs, { sku_code: matSku, name: item.name }, { allowNotFound: true });
-        const prevQ = Number(invDoc?.quantity) || 0, chg = stockChangeFor(invDoc?.raw, prevQ, prevQ + item.qty, { qty: item.qty, unitCost: null }, item.name);
-        let itemId: string;
-        if (invDoc) {
-          itemId = invDoc.id;
-          transaction.update(invDoc.ref as FirebaseFirestore.DocumentReference, {
-            quantity: prevQ + item.qty,
-            ...chg.itemPatch,
-            updated_at: FieldValue.serverTimestamp(),
-          });
-        } else {
-          const newDocRef = itemsColRef.doc();
-          itemId = newDocRef.id;
-          transaction.set(newDocRef, {
-            item_name: item.name,
-            quantity: item.qty, status: chg.itemPatch.status,
-            warehouse_id: whId,
-            warehouse_name: whName,
-            company_code,
-            ...(matSku ? { sku_code: matSku } : {}),
-            created_at: FieldValue.serverTimestamp(),
-            updated_at: FieldValue.serverTimestamp(),
-          });
-        }
-
-        const txRef = companyRef.collection('Inventory_Transactions').doc();
-        transaction.set(txRef, {
-          company_code,
-          type: 'IN',
-          sub_type: '자재반납',
-          reason_code: 'RETURN',
-          memo: '생산 자재 반납',
-          order_id: orderId,
-          item_id: itemId,
-          item_name: item.name,
-          warehouse_id: whId,
-          warehouse_name: whName,
-          quantity: item.qty,
-          date: dateStr,
-          created_at: FieldValue.serverTimestamp(),
-          created_by: uid,
-          ...chg.txPatch,
-          note: `생산 자재 반납 (${orderId})`,
-          branch_uid: branchUid,
-        });
-      }
+      executeReturnWrites({
+        transaction,
+        companyRef,
+        itemsColRef,
+        aggregated,
+        orderId,
+        whId,
+        whName,
+        company_code,
+        dateStr,
+        uid,
+        branchUid,
+      });
 
       const newReturnedMaterials: ReturnMaterialItem[] = [
         ...existingReturns,
