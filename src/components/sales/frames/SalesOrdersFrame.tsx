@@ -3,9 +3,10 @@
 import React, { useState } from 'react';
 import OrderForm from './sub/OrderForm';
 import OrderList from './sub/OrderList';
-import { Plus } from 'lucide-react';
+import { Plus, FileSpreadsheet } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import ModalPortal from '@/components/common/ModalPortal';
+import SalesOrderImportPanel from '../SalesOrderImportPanel';
 
 interface SalesOrdersFrameProps {
   salesOrders: any[];
@@ -32,15 +33,28 @@ export default function SalesOrdersFrame({
 }: SalesOrdersFrameProps) {
     const { t } = useLanguage();
   const [showMobileForm, setShowMobileForm] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   return (
     <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
       <div className="flex flex-col min-h-full p-4 md:p-6 gap-6">
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
-          <div>
-            <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">{t('주문 및 수주 관리')}</h2>
-            <p className="text-xs text-neutral-500 mt-1">{t('매출 및 매입 거래 내역을 등록하고 관리합니다.')}</p>
+          <div className="flex items-center gap-3">
+            <div>
+              <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">{t('주문 및 수주 관리')}</h2>
+              <p className="text-xs text-neutral-500 mt-1">{t('매출 및 매입 거래 내역을 등록하고 관리합니다.')}</p>
+            </div>
+            {canWrite && (
+              <button
+                type="button"
+                onClick={() => setShowImportModal(true)}
+                className="ml-2 px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border border-neutral-200 dark:border-neutral-700 shadow-sm"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                {t('엑셀로 가져오기')}
+              </button>
+            )}
           </div>
           
           {/* Mobile action button to show form as a modal */}
@@ -105,6 +119,15 @@ export default function SalesOrdersFrame({
             </div>
           </div>
           </ModalPortal>
+        )}
+
+        {showImportModal && (
+          <SalesOrderImportPanel
+            onClose={() => setShowImportModal(false)}
+            onImported={() => {
+              setShowImportModal(false);
+            }}
+          />
         )}
       </div>
 
