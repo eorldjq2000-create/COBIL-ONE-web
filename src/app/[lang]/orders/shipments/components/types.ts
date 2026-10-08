@@ -27,4 +27,10 @@ export interface Shipment {
   status_history?: StatusHistoryEntry[];
   shipped_at?: any;
   created_at?: any;
+  waybills?: any[];
+  tracking_numbers?: string[];
+  carrier_code?: string;
+  tracking_status?: string;
+  tracking_source?: string;
+  tracking_checked_at?: any;
 }

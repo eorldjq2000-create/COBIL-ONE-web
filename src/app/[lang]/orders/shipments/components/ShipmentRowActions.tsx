@@ -5,10 +5,17 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/apiClient';
 import { hasPermission } from '@/utils/permissions/clientPermissions';
 import { getRowActions, actionErrorMessage, LEGACY_READY_NO_LINES_MSG, type RowAction } from './shipmentRowActions.logic';
+import { getShipmentStatus } from '@/lib/logistics/shipmentStatus';
+import { WaybillModal } from './WaybillModal';
 
 const BTN_CLS = [
   'px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-sm disabled:opacity-50',
   'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white',
+].join(' ');
+
+const WAYBILL_BTN_CLS = [
+  'px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-sm',
+  'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white',
 ].join(' ');
 
 const ACTION_META: Record<RowAction, { path: string }> = {
@@ -16,13 +23,17 @@ const ACTION_META: Record<RowAction, { path: string }> = {
   deliver: { path: 'deliver' },
 };
 
-
 export function ShipmentRowActions({ shipment }: { shipment: any }) {
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const [armed, setArmed] = useState<RowAction | null>(null);
-  const actions = getRowActions(shipment, hasPermission(appUser, 'canManageWarehouse'));
+  const [isWaybillOpen, setIsWaybillOpen] = useState(false);
+
+  const canManage = hasPermission(appUser, 'canManageWarehouse');
+  const actions = getRowActions(shipment, canManage);
+  const status = getShipmentStatus(shipment);
+  const showWaybill = canManage && (status === 'READY' || status === 'SHIPPED' || status === 'PARTIAL_SHIPPED');
 
   const toastText = (msg: string) =>
     msg === LEGACY_READY_NO_LINES_MSG ? t('품목이 없는 옛 출하 지시입니다. 새 출하 지시 화면에서 다시 등록하세요.') : msg;
@@ -52,6 +63,18 @@ export function ShipmentRowActions({ shipment }: { shipment: any }) {
 
   return (
     <>
+      {showWaybill && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsWaybillOpen(true);
+          }}
+          className={WAYBILL_BTN_CLS}
+        >
+          {t('운송장')}
+        </button>
+      )}
       {actions.map((action) => (
         <button
           key={action}
@@ -68,6 +91,13 @@ export function ShipmentRowActions({ shipment }: { shipment: any }) {
             : (action === 'confirm' ? t('출하 확정') : t('배송 완료'))}
         </button>
       ))}
+      {isWaybillOpen && (
+        <WaybillModal
+          isOpen={isWaybillOpen}
+          onClose={() => setIsWaybillOpen(false)}
+          shipment={shipment}
+        />
+      )}
     </>
   );
 }
