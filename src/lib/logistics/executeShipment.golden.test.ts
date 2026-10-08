@@ -1,15 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeShipment } from './executeShipment';
+import { applyWarehouseUpdates } from './executeShipment.parts';
 
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: { serverTimestamp: () => 'SENTINEL_TS' },
 }));
 
-interface WriteOp {
-  op: 'update' | 'set';
-  path: string;
-  data: Record<string, unknown>;
-}
+interface WriteOp { op: 'update' | 'set'; path: string; data: Record<string, unknown>; }
 
 describe('executeShipment — Golden Tests', () => {
   let writes: WriteOp[] = [];
@@ -21,13 +18,8 @@ describe('executeShipment — Golden Tests', () => {
     delete: vi.fn(),
   };
 
-  const makeDocRef = (path: string, id: string) => ({
-    id, path, collection: (sub: string) => makeColRef(`${path}/${sub}`),
-  });
-  const makeColRef = (path: string) => ({
-    path, doc: (id = 'mock-id') => makeDocRef(`${path}/${id}`, id),
-    where: () => ({ limit: () => ({ path }) }),
-  });
+  const makeDocRef = (path: string, id: string) => ({ id, path, collection: (sub: string) => makeColRef(`${path}/${sub}`) });
+  const makeColRef = (path: string) => ({ path, doc: (id = 'mock-id') => makeDocRef(`${path}/${id}`, id), where: () => ({ limit: () => ({ path }) }) });
   const mockDb = {
     runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(mockTx)),
     collection: (name: string) => makeColRef(name),
@@ -39,10 +31,7 @@ describe('executeShipment — Golden Tests', () => {
   const whItem1Ref = makeDocRef('Companies/COMP-A/Lists/WH-1/Items/ITEM-1', 'ITEM-1');
   const whItem2Ref = makeDocRef('Companies/COMP-A/Lists/WH-1/Items/ITEM-2', 'ITEM-2');
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    writes = [];
-  });
+  beforeEach(() => { vi.clearAllMocks(); writes = []; });
 
   it('1품목 출하(알람 교차)', async () => {
     mockTx.get.mockImplementation(async (ref: any) => {
@@ -92,10 +81,7 @@ describe('executeShipment — Golden Tests', () => {
       },
       {
         op: 'update', path: 'Companies/COMP-A/SalesOrders/SO-1',
-        data: {
-          items: [{ item_name: '부품1', item_id: 'ITEM-1', quantity: 3, price: 1000, shipped_qty: 3, remaining_qty: 0 }],
-          status: 'SHIPPED', shipped_at: expect.any(Date), updated_at: expect.any(Date),
-        },
+        data: { items: [{ item_name: '부품1', item_id: 'ITEM-1', quantity: 3, price: 1000, shipped_qty: 3, remaining_qty: 0 }], status: 'SHIPPED', shipped_at: expect.any(Date), updated_at: expect.any(Date) },
       },
     ]);
   });
@@ -127,18 +113,12 @@ describe('executeShipment — Golden Tests', () => {
     expect(writes[0]).toEqual({ op: 'update', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1', data: { quantity: 8, status: '정상', updated_at: 'SENTINEL_TS' } });
     expect(writes[1]).toEqual({
       op: 'set', path: 'Companies/COMP-A/Inventory_Transactions/mock-id',
-      data: {
-        company_code: 'COMP-A', item_id: 'ITEM-1', item_name: '부품1', list_id: 'WH-1', type: 'OUT',
-        quantity: 2, previous_quantity: 10, new_quantity: 8, created_at: 'SENTINEL_TS', created_by: 'user-1', user_name: '관리자', memo: '수주 출하 (SO-102)', branch_uid: 'HQ',
-      },
+      data: { company_code: 'COMP-A', item_id: 'ITEM-1', item_name: '부품1', list_id: 'WH-1', type: 'OUT', quantity: 2, previous_quantity: 10, new_quantity: 8, created_at: 'SENTINEL_TS', created_by: 'user-1', user_name: '관리자', memo: '수주 출하 (SO-102)', branch_uid: 'HQ' },
     });
     expect(writes[2]).toEqual({ op: 'update', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-2', data: { quantity: 6, status: '정상', updated_at: 'SENTINEL_TS' } });
     expect(writes[3]).toEqual({
       op: 'set', path: 'Companies/COMP-A/Inventory_Transactions/mock-id',
-      data: {
-        company_code: 'COMP-A', item_id: 'ITEM-2', item_name: '부품2', list_id: 'WH-1', type: 'OUT',
-        quantity: 4, previous_quantity: 10, new_quantity: 6, created_at: 'SENTINEL_TS', created_by: 'user-1', user_name: '관리자', memo: '수주 출하 (SO-102)', branch_uid: 'HQ',
-      },
+      data: { company_code: 'COMP-A', item_id: 'ITEM-2', item_name: '부품2', list_id: 'WH-1', type: 'OUT', quantity: 4, previous_quantity: 10, new_quantity: 6, created_at: 'SENTINEL_TS', created_by: 'user-1', user_name: '관리자', memo: '수주 출하 (SO-102)', branch_uid: 'HQ' },
     });
   });
 
@@ -173,5 +153,36 @@ describe('executeShipment — Golden Tests', () => {
     });
     expect(res.idempotent).toBe(true);
     expect(writes).toEqual([]);
+  });
+});
+
+describe('executeShipment — same doc buffer accumulation', () => {
+  it('출하 요청의 두 품목이 같은 창고 문서로 매칭되면 update의 quantity가 두 차감의 누적값', () => {
+    const writes: WriteOp[] = [];
+    const mockTx = {
+      update: vi.fn((ref: { path: string }, data: any) => writes.push({ op: 'update', path: ref.path, data })),
+      set: vi.fn((ref: { path: string }, data: any) => writes.push({ op: 'set', path: ref.path, data })),
+    };
+    const makeDocRef = (path: string, id: string) => ({ id, path, collection: (sub: string) => makeColRef(`${path}/${sub}`) });
+    const makeColRef = (path: string) => ({ path, doc: (id = 'mock-id') => makeDocRef(`${path}/${id}`, id) });
+    const mockDb = { collection: (name: string) => makeColRef(name) };
+
+    const sharedRef = makeDocRef('Companies/COMP-A/Lists/WH-1/Items/SHARED-ITEM', 'SHARED-ITEM');
+    const whUpdates = [
+      { ref: sharedRef, currentQty: 10, shipQty: 2, itemId: 'SHARED-ITEM', itemName: '공통품목' },
+      { ref: sharedRef, currentQty: 10, shipQty: 3, itemId: 'SHARED-ITEM', itemName: '공통품목' },
+    ];
+
+    applyWarehouseUpdates(mockTx, mockDb, 'COMP-A', 'WH-1', whUpdates, 'user-1', '담당', 'SO-SAME');
+
+    const updateOps = writes.filter(w => w.op === 'update' && w.path === sharedRef.path);
+    expect(updateOps).toHaveLength(2);
+    expect(updateOps[0].data.quantity).toBe(8);
+    expect(updateOps[1].data.quantity).toBe(5);
+
+    const itOps = writes.filter(w => w.op === 'set');
+    expect(itOps).toHaveLength(2);
+    expect(itOps[0].data).toMatchObject({ quantity: 2, previous_quantity: 10, new_quantity: 8 });
+    expect(itOps[1].data).toMatchObject({ quantity: 3, previous_quantity: 8, new_quantity: 5 });
   });
 });

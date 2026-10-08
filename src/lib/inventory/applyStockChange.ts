@@ -23,7 +23,9 @@ export interface ApplyStockChangeParams {
   itemRef: { path: string };
   item?: Record<string, unknown> | null;
   prevQty: number;
-  nextQty: number;
+  nextQty?: number;
+  qtyDelta?: number;
+  mode?: 'update' | 'create';
   inbound?: {
     qty: number;
     unitCost: number | null;
@@ -42,7 +44,7 @@ export function applyStockChangeInTx(
   buffer: StockTxBuffer,
   params: ApplyStockChangeParams
 ): StockChangeResult {
-  const { itemRef, item, prevQty, nextQty, inbound, itemExtra, itRef, itDoc, fallbackName } = params;
+  const { itemRef, item, prevQty, nextQty, qtyDelta, mode = 'update', inbound, itemExtra, itRef, itDoc, fallbackName } = params;
   const path = itemRef.path;
   const buffered = buffer.get(path);
 
@@ -53,9 +55,15 @@ export function applyStockChangeInTx(
   const safety = item?.safety_stock == null ? undefined : Number(item?.safety_stock);
   const itemName = String(item?.item_name || fallbackName || '');
 
+  const targetNextQty = nextQty !== undefined
+    ? nextQty
+    : qtyDelta !== undefined
+      ? effectivePrevQty + qtyDelta
+      : effectivePrevQty;
+
   const chg = buildStockChange({
     prevQty: effectivePrevQty,
-    newQty: nextQty,
+    newQty: targetNextQty,
     safety,
     prevAvg: effectivePrevAvg,
     itemName,
@@ -67,15 +75,21 @@ export function applyStockChangeInTx(
     : effectivePrevAvg;
 
   buffer.set(path, {
-    qty: nextQty,
+    qty: targetNextQty,
     avgCost: nextAvg,
   });
 
-  tx.update(itemRef, {
-    quantity: nextQty,
+  const writeData = {
+    quantity: targetNextQty,
     ...chg.itemPatch,
     ...itemExtra,
-  });
+  };
+
+  if (mode === 'create') {
+    tx.set(itemRef, writeData);
+  } else {
+    tx.update(itemRef, writeData);
+  }
 
   if (itRef && itDoc) {
     tx.set(itRef, {

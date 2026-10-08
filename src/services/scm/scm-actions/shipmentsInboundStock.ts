@@ -1,5 +1,5 @@
 import { FieldValue } from 'firebase-admin/firestore';
-import { buildStockChange } from '@/lib/inventory/stockChange';
+import { createStockTxBuffer, applyStockChangeInTx, type StockTxBuffer } from '@/lib/inventory/applyStockChange';
 
 export interface WhStockTarget {
   ref: any;
@@ -21,6 +21,7 @@ export interface InboundStockParams {
   uid: string;
   poId: string;
   branchUid?: string;
+  buffer?: StockTxBuffer;
 }
 
 /**
@@ -28,114 +29,58 @@ export interface InboundStockParams {
  */
 export function applyInboundStockInTx(params: InboundStockParams): void {
   const {
-    transaction,
-    companyRef,
-    whStock,
-    itemId,
-    itemName,
-    goodQty,
-    poUnitPrice,
-    whId,
-    company_code,
-    uid,
-    poId,
-    branchUid,
+    transaction, companyRef, whStock, itemId, itemName, goodQty,
+    poUnitPrice, whId, company_code, uid, poId, branchUid, buffer: txBuffer,
   } = params;
 
   if (goodQty <= 0) return;
 
-  const newQty = whStock.prevQty + goodQty;
+  const buffer = txBuffer || createStockTxBuffer();
+  const itRef = companyRef.collection('Inventory_Transactions').doc();
 
   if (whStock.exists) {
-    const snapData =
-      (typeof whStock.snapDoc?.data === 'function'
-        ? whStock.snapDoc.data()
-        : whStock.snapDoc?.data) || {};
-
+    const snapData = (typeof whStock.snapDoc?.data === 'function' ? whStock.snapDoc.data() : whStock.snapDoc?.data) || {};
     const rawSafety = snapData.safety_stock ?? snapData.safety;
-    const safety =
-      typeof rawSafety === 'number' && Number.isFinite(rawSafety)
-        ? rawSafety
-        : rawSafety != null && !isNaN(Number(rawSafety))
-          ? Number(rawSafety)
-          : undefined;
-    const prevAvg = snapData.moving_average_cost;
+    const safety = typeof rawSafety === 'number' && Number.isFinite(rawSafety)
+      ? rawSafety
+      : rawSafety != null && !isNaN(Number(rawSafety))
+        ? Number(rawSafety)
+        : undefined;
 
-    const stockChange = buildStockChange({
+    applyStockChangeInTx(transaction, buffer, {
+      itemRef: whStock.ref,
+      item: { safety_stock: safety, moving_average_cost: snapData.moving_average_cost, item_name: itemName },
       prevQty: whStock.prevQty,
-      newQty,
-      safety,
-      prevAvg,
-      itemName,
-      inbound: {
-        qty: goodQty,
-        unitCost: poUnitPrice,
+      nextQty: whStock.prevQty + goodQty,
+      inbound: { qty: goodQty, unitCost: poUnitPrice },
+      itemExtra: { updated_at: FieldValue.serverTimestamp() },
+      itRef,
+      itDoc: {
+        company_code, item_id: itemId, item_name: itemName, list_id: whId, type: 'IN',
+        quantity: goodQty, previous_quantity: whStock.prevQty, new_quantity: whStock.prevQty + goodQty,
+        created_at: FieldValue.serverTimestamp(), created_by: uid, memo: `입고 검수 합격 입고 (${poId})`,
+        ...(branchUid ? { branch_uid: branchUid } : {}),
       },
-    });
-
-    transaction.update(whStock.ref, {
-      quantity: newQty,
-      updated_at: FieldValue.serverTimestamp(),
-      ...stockChange.itemPatch,
-    });
-
-    transaction.set(companyRef.collection('Inventory_Transactions').doc(), {
-      company_code,
-      item_id: itemId,
-      item_name: itemName,
-      list_id: whId,
-      type: 'IN',
-      quantity: goodQty,
-      previous_quantity: whStock.prevQty,
-      new_quantity: newQty,
-      created_at: FieldValue.serverTimestamp(),
-      created_by: uid,
-      memo: `입고 검수 합격 입고 (${poId})`,
-      ...stockChange.txPatch,
-      ...(branchUid ? { branch_uid: branchUid } : {}),
     });
   } else {
-    const stockChange = buildStockChange({
+    applyStockChangeInTx(transaction, buffer, {
+      mode: 'create',
+      itemRef: whStock.ref,
+      item: { item_name: itemName },
       prevQty: 0,
-      newQty: goodQty,
-      safety: undefined,
-      prevAvg: undefined,
-      itemName,
-      inbound: {
-        qty: goodQty,
-        unitCost: poUnitPrice,
+      nextQty: goodQty,
+      inbound: { qty: goodQty, unitCost: poUnitPrice },
+      itemExtra: {
+        sku_code: itemId, item_name: itemName, company_code, warehouse_id: whId,
+        created_at: FieldValue.serverTimestamp(), updated_at: FieldValue.serverTimestamp(),
       },
-    });
-
-    const hasUnitPrice =
-      typeof poUnitPrice === 'number' && Number.isFinite(poUnitPrice);
-
-    transaction.set(whStock.ref, {
-      sku_code: itemId,
-      item_name: itemName,
-      company_code,
-      warehouse_id: whId,
-      quantity: goodQty,
-      status: stockChange.itemPatch.status,
-      ...(hasUnitPrice ? { moving_average_cost: poUnitPrice } : {}),
-      created_at: FieldValue.serverTimestamp(),
-      updated_at: FieldValue.serverTimestamp(),
-    });
-
-    transaction.set(companyRef.collection('Inventory_Transactions').doc(), {
-      company_code,
-      item_id: itemId,
-      item_name: itemName,
-      list_id: whId,
-      type: 'IN',
-      quantity: goodQty,
-      previous_quantity: 0,
-      new_quantity: goodQty,
-      created_at: FieldValue.serverTimestamp(),
-      created_by: uid,
-      memo: `입고 검수 합격 입고 (${poId})`,
-      ...stockChange.txPatch,
-      ...(branchUid ? { branch_uid: branchUid } : {}),
+      itRef,
+      itDoc: {
+        company_code, item_id: itemId, item_name: itemName, list_id: whId, type: 'IN',
+        quantity: goodQty, previous_quantity: 0, new_quantity: goodQty,
+        created_at: FieldValue.serverTimestamp(), created_by: uid, memo: `입고 검수 합격 입고 (${poId})`,
+        ...(branchUid ? { branch_uid: branchUid } : {}),
+      },
     });
   }
 }

@@ -7,7 +7,7 @@ import { toKstDateString } from "@/lib/kst";
 import { buildReturnPayable } from "@/lib/finance/supplierLedger";
 import type { ScmActionContext } from "./types";
 import { assertAvailable } from "@/lib/inventory/availableQty";
-import { stockChangeFor } from "@/lib/inventory/stockChangeFor";
+import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/applyStockChange";
 import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export { handleClaimQuality, handleResolveQualityClaim };
@@ -89,6 +89,7 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
     const entryStatus = resolveEntryStatus(postingMode, "AUTO");
 
     await adminDb.runTransaction(async (tx: any) => {
+      const stockBuffer = createStockTxBuffer();
       const whSnap = await tx.get(companyRef.collection("Inventory_Lists").doc(whId));
       if (!whSnap.exists || whSnap.data()?.is_deleted === true) throw Object.assign(new Error("창고를 찾을 수 없습니다."), { status: 400 });
 
@@ -140,13 +141,20 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
         await assertMonthOpen(adminDb, company_code, toKstDateString(), tx);
       }
 
-      const chg = stockChangeFor(itemData, whStockQty, whStockQty - qty, undefined, stockItemName || itemName);
-      tx.update(whStockRef, { quantity: whStockQty - qty, ...chg.itemPatch, updated_at: FieldValue.serverTimestamp() });
-      tx.set(companyRef.collection("Inventory_Transactions").doc(), {
-        company_code, item_id: itId, item_name: stockItemName || itemName || "", list_id: whId, type: "OUT",
-        quantity: qty, previous_quantity: whStockQty, new_quantity: whStockQty - qty, ...chg.txPatch,
-        created_at: FieldValue.serverTimestamp(), created_by: uid, memo: "입고 후 반품",
-        branch_uid: branchUid,
+      applyStockChangeInTx(tx, stockBuffer, {
+        itemRef: whStockRef,
+        item: itemData,
+        fallbackName: stockItemName || itemName,
+        prevQty: whStockQty,
+        nextQty: whStockQty - qty,
+        itemExtra: { updated_at: FieldValue.serverTimestamp() },
+        itRef: companyRef.collection("Inventory_Transactions").doc(),
+        itDoc: {
+          company_code, item_id: itId, item_name: stockItemName || itemName || "", list_id: whId, type: "OUT",
+          quantity: qty, previous_quantity: whStockQty, new_quantity: whStockQty - qty,
+          created_at: FieldValue.serverTimestamp(), created_by: uid, memo: "입고 후 반품",
+          branch_uid: branchUid,
+        },
       });
 
       let pRes: ReturnType<typeof buildReturnPayable> | null = null, jRef: any = null;

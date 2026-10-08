@@ -6,7 +6,7 @@ import { buildReturnLedger, buildSalesReturnJournal } from './clientLedger';
 import { calculateReturnAmounts, checkBranchAccess, createSalesReturnError } from './returnAmounts';
 import { computeRequestHash, validateReturnDate, logSalesReturnAudit, type ProcessSalesReturnParams } from './returnDate';
 import { getShipmentStatus } from '@/lib/logistics/shipmentStatus';
-import { stockChangeFor } from '@/lib/inventory/stockChangeFor';
+import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/applyStockChange';
 import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 import { collectRestockUpdates, computeNewOrderItems } from './salesReturn.parts';
 
@@ -24,6 +24,7 @@ export async function processSalesReturn(params: ProcessSalesReturnParams & { us
     : (userBranch ? actorBranchUid(userBranch) : await resolveActorBranchUid(db, company_code, uid));
 
   const txResult = await db.runTransaction(async (tx: any) => {
+    const stockBuffer = createStockTxBuffer();
     const existingSnap = await tx.get(returnRef);
     if (existingSnap.exists) {
       const ex = existingSnap.data();
@@ -100,8 +101,14 @@ export async function processSalesReturn(params: ProcessSalesReturnParams & { us
     });
     const returnNo = await generateDocNumber({ company_code, prefix: 'SR', transaction: tx });
     for (const w of whDocUpdates.values()) {
-      w.chg = stockChangeFor(w.item, w.currentQty, w.currentQty + w.totalAddQty, { qty: w.totalAddQty, unitCost: null });
-      tx.update(w.ref, { quantity: w.currentQty + w.totalAddQty, ...w.chg.itemPatch, updated_at: FieldValue.serverTimestamp() });
+      w.chg = applyStockChangeInTx(tx, stockBuffer, {
+        itemRef: w.ref,
+        item: w.item,
+        prevQty: w.currentQty,
+        nextQty: w.currentQty + w.totalAddQty,
+        inbound: { qty: w.totalAddQty, unitCost: null },
+        itemExtra: { updated_at: FieldValue.serverTimestamp() },
+      });
     }
     for (const t of invTransactions) {
       tx.set(db.collection('Companies').doc(company_code).collection('Inventory_Transactions').doc(), {

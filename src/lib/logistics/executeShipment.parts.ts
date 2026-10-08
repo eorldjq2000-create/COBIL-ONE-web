@@ -5,7 +5,7 @@ import { assertAvailable } from '@/lib/inventory/availableQty';
 import { resolveEntryStatus } from '@/lib/finance/postingMode';
 import { buildSaleLedger, buildSalesJournal } from '@/services/sales/clientLedger';
 import { getShipmentStatus } from './shipmentStatus';
-import { buildStockChange } from '@/lib/inventory/stockChange';
+import { createStockTxBuffer, applyStockChangeInTx, type StockTxBuffer } from '@/lib/inventory/applyStockChange';
 
 export const err = (msg: string, status: number, code?: string) => Object.assign(new Error(msg), { status, code });
 
@@ -110,18 +110,27 @@ export async function processWarehouseItems(transaction: any, whItemsRef: any, w
 export function applyWarehouseUpdates(
   transaction: any, db: any, company_code: string, warehouseId: string,
   whUpdates: any[], uid: string, userName: string, orderNumberOrId: string,
-  branchUid?: string
+  branchUid?: string,
+  txBuffer?: StockTxBuffer
 ) {
+  const buffer = txBuffer || createStockTxBuffer();
   for (const upd of whUpdates) {
-    const newQty = upd.currentQty - upd.shipQty;
-    // 출고라 평균 단가는 그대로, 재고 상태 정본 갱신 + 안전재고 아래로 내려가는 순간 알람
-    const change = buildStockChange({ prevQty: upd.currentQty, newQty, safety: upd.safety, prevAvg: upd.prevAvg, itemName: upd.itemName });
-    transaction.update(upd.ref, { quantity: newQty, updated_at: FieldValue.serverTimestamp(), ...change.itemPatch });
-    transaction.set(db.collection('Companies').doc(company_code).collection('Inventory_Transactions').doc(), {
-      company_code, item_id: upd.itemId, item_name: upd.itemName, list_id: warehouseId, type: 'OUT',
-      quantity: upd.shipQty, previous_quantity: upd.currentQty, new_quantity: newQty, created_at: FieldValue.serverTimestamp(),
-      created_by: uid, user_name: userName || '담당자', memo: `수주 출하 (${orderNumberOrId})`, ...change.txPatch,
-      ...(branchUid ? { branch_uid: branchUid } : {}),
+    const buffered = buffer.get(upd.ref.path);
+    const effectivePrev = buffered !== undefined ? buffered.qty : upd.currentQty;
+    const newQty = effectivePrev - upd.shipQty;
+    applyStockChangeInTx(transaction, buffer, {
+      itemRef: upd.ref,
+      item: { moving_average_cost: upd.prevAvg, safety_stock: upd.safety, item_name: upd.itemName },
+      prevQty: effectivePrev,
+      nextQty: newQty,
+      itemExtra: { updated_at: FieldValue.serverTimestamp() },
+      itRef: db.collection('Companies').doc(company_code).collection('Inventory_Transactions').doc(),
+      itDoc: {
+        company_code, item_id: upd.itemId, item_name: upd.itemName, list_id: warehouseId, type: 'OUT',
+        quantity: upd.shipQty, previous_quantity: effectivePrev, new_quantity: newQty, created_at: FieldValue.serverTimestamp(),
+        created_by: uid, user_name: userName || '담당자', memo: `수주 출하 (${orderNumberOrId})`,
+        ...(branchUid ? { branch_uid: branchUid } : {}),
+      },
     });
   }
 }
