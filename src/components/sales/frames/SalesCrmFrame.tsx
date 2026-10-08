@@ -223,7 +223,7 @@ export default function SalesCrmFrame({ canWrite = true }: SalesCrmFrameProps) {
         </div>
       )}
       {activeTab === "leads" && <CrmLeadsTab leads={leads} />}
-      {activeTab === "customers" && <CrmCustomersTab customers={customers} />}
+      {activeTab === "customers" && <CrmCustomersTab customers={customers} canWrite={canWrite} onRefresh={fetchCrmData} />}
 
       {/* 모달 컴포넌트 */}
       <CrmLeadModal
