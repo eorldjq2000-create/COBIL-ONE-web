@@ -105,7 +105,7 @@ describe('All Modules Enterprise Enhancements - Production OEE, Warehouse ABC-XY
   });
 
   it('30/60/90일 현금흐름(Cash Flow) 유동성 워터폴 예측이 정확하다', () => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = toKstDateString();
     const res = forecastCashFlow({
       initialCashBalance: 50000000, // 5000만원
       inflows: [{ dueDate: todayStr, amount: 20000000, customerName: '삼성' }],

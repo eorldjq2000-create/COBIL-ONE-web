@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { toKstDateString } from '@/lib/kst';
 
 const mocks = vi.hoisted(() => {
   return {
@@ -102,7 +103,7 @@ describe('/api/hr/insurance/reconcile', () => {
     expect(mocks.eventCreateMock).toHaveBeenCalledTimes(2);
 
     // Second call: Events now contain the previously created events
-    const today = new Date().toISOString().slice(0, 10);
+    const today = toKstDateString();
     mocks.eventGetMock.mockResolvedValue({
       docs: [
         { id: 'ACQUIRE_u_new_2026-03-01' },
