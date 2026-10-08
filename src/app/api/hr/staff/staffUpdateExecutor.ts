@@ -123,6 +123,13 @@ export async function executeStaffUpdate({
       approvedChanged, prevApproved, newApproved, customPermsChanged, prevCustomPerms, newCustomPerms,
     });
 
+    if (approvedChanged && newApproved === true) {
+      await Promise.resolve(emitInsuranceEvent(adminDb, {
+        type: 'ACQUIRE', cc: company_code, uid: targetUid, name: targetName,
+        date: nextData.join_date, workType: nextData.work_type, source: 'APPROVE_STAFF', actor: callerUser || caller,
+      })).catch(() => {});
+    }
+
     if (workTypeChanged) {
       try {
         await logWORMEvent({

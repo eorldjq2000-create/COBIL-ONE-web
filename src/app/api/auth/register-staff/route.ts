@@ -10,7 +10,7 @@ import { getPricingConfig } from '@/lib/billing/seatPolicy.server';
 import { getSeatTable, type ModuleId } from '@/lib/billing/seatPolicy';
 import { TERMS_VERSION, PRIVACY_VERSION } from '@/lib/legal/policyVersions';
 import { resolveJoinBranch } from './resolveJoinBranch';
-import { emitInsuranceEvent } from '@/services/hr/insurance/emitInsuranceEvent';
+import { emitRegisterAcquire } from './registerStaffInsurance';
 import { handleRegisterStaffError } from './registerStaffErrors';
 
 const registerStaffBodySchema = z.object({
@@ -61,8 +61,7 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanCode = company_code.trim().toUpperCase();
-    let acceptedStaff: AcceptedStaffData | null = null;
-    let registeredCompanyCode: string = '';
+    let acceptedStaff: AcceptedStaffData | null = null, registeredCompanyCode = '', registeredBranchUid: string | null = null;
 
     await getAdminDb().runTransaction(async (transaction) => {
       const userRef = getAdminDb().collection('Users').doc(uid);
@@ -112,6 +111,7 @@ export async function POST(req: NextRequest) {
           codeDoc: invData?.branch ? null : codeDoc, inviteBranchName: invData?.branch ?? null,
           switchOn: companyData?.branch_isolation === true,
         });
+        registeredBranchUid = joinBranch.branch_uid ?? null;
 
         const accepted = await acceptStaffInvite({
           transaction,
@@ -165,6 +165,7 @@ export async function POST(req: NextRequest) {
           throw new Error('LIMIT_EXCEEDED');
         }
         const joinBranch = await resolveJoinBranch(transaction, getAdminDb(), actualCompanyCode, { codeDoc, switchOn: false });
+        registeredBranchUid = joinBranch.branch_uid ?? null;
 
         transaction.update(companyRef, {
           invite_quota_rev: FieldValue.increment(1),
@@ -185,10 +186,7 @@ export async function POST(req: NextRequest) {
     });
     const staff = acceptedStaff as AcceptedStaffData | null;
     if (staff && registeredCompanyCode) {
-      await Promise.resolve(emitInsuranceEvent(getAdminDb(), {
-        type: 'ACQUIRE', cc: registeredCompanyCode, uid, name: staff.user_name || userName,
-        date: staff.join_date, source: 'REGISTER_STAFF', actor: { uid, branch_uid: staff.branch },
-      })).catch(() => {});
+      await emitRegisterAcquire(getAdminDb(), { cc: registeredCompanyCode, uid, name: staff.user_name || userName, date: staff.join_date, branchUid: registeredBranchUid });
     }
 
     return NextResponse.json({ success: true });
