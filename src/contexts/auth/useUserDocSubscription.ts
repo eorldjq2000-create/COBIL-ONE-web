@@ -9,6 +9,9 @@ import {
   handleTokenRefreshOnChange,
 } from "./userValidationHelpers";
 import { toast } from "sonner";
+import { branchScope } from "@/lib/branch/branchScope";
+import { setClientBranchScope } from "@/lib/branch/clientScope";
+import { fillLegacyUserDates } from "./useUserDocSubscription.parts";
 
 interface UseUserDocSubscriptionParams {
   currentUser: User | null;
@@ -74,17 +77,13 @@ export function useUserDocSubscription({
         isAdminFlag
       );
       if (builtUser) {
-        const u = builtUser as any;
-        if (u.trial_ends_at === undefined) {
-          u.trial_ends_at = companyDataCache?.trial_ends_at ?? baseUserData?.trial_ends_at ?? null;
-        }
-        if (u.created_at === undefined) {
-          u.created_at = companyDataCache?.created_at ?? baseUserData?.created_at ?? null;
-        }
-        if (u.subscription_end_date === undefined || u.subscription_end_date === null) {
-          u.subscription_end_date = companyDataCache?.subscription_end_date ?? companyDataCache?.subscriptionEndDate ?? null;
-        }
+        fillLegacyUserDates(builtUser, companyDataCache, baseUserData);
       }
+      setClientBranchScope(
+        builtUser
+          ? branchScope(builtUser, builtUser.branch_isolation === true)
+          : null
+      );
       setAppUser(builtUser);
     };
 

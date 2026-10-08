@@ -42,6 +42,9 @@ export function buildAdminAppUser(currentUser: User): AppUser {
     custom_permissions: null,
     companyDefaultWriteRank: 1,
     rankPermissionMatrix: null,
+    branch_uid: null,
+    allowed_branch_uids: [],
+    branch_isolation: false,
   };
 }
 
@@ -137,6 +140,16 @@ export function buildAppUserFromData(
       moduleAccess: Array.isArray(merged.moduleAccess)
         ? (merged.moduleAccess as ModuleId[])
         : undefined,
+      branch_uid:
+        typeof merged.branch_uid === "string"
+          ? merged.branch_uid
+          : null,
+      allowed_branch_uids: Array.isArray(merged.allowed_branch_uids)
+        ? merged.allowed_branch_uids.filter(
+            (id: unknown): id is string => typeof id === "string"
+          )
+        : [],
+      branch_isolation: companyDataCache?.branch_isolation === true,
     };
   }
 

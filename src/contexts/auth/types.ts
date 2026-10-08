@@ -63,4 +63,7 @@ export interface AppUser {
   rankPermissionMatrix?: RankPermissionMatrix | null;
   mfa_enabled?: boolean;
   mfa_enrolled_at?: any;
+  branch_uid?: string | null;
+  allowed_branch_uids?: string[];
+  branch_isolation?: boolean;
 }

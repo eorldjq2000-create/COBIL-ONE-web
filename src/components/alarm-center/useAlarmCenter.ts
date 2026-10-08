@@ -3,6 +3,7 @@ import { collection, query, where, onSnapshot, orderBy, limit } from "firebase/f
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { Alarm } from "../alarm-center/AlarmItemList";
+import { subscribeScoped } from "@/lib/branch/clientScope";
 
 export function useAlarmCenter() {
   const { appUser } = useAuth();
@@ -25,7 +26,7 @@ export function useAlarmCenter() {
       limit(50)
     );
 
-    const unsubscribe = onSnapshot(
+    const unsubscribe = subscribeScoped(
       q,
       (snapshot) => {
         const data = snapshot.docs.map((d) => {
@@ -49,7 +50,8 @@ export function useAlarmCenter() {
       },
       (error) => {
         console.error("Failed to fetch alarms:", error);
-      }
+      },
+      { orderBy: "created_at", direction: "desc", limit: 50 }
     );
 
     return () => unsubscribe();
