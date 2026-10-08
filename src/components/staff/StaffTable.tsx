@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { StaffUser, WorkType } from "@/hooks/useStaffManagement";
 import { EffectivePermissionModal } from "./EffectivePermissionModal";
 import { StaffTableRow } from "./StaffTableRow";
+import { useApproveWithBranch } from "./useApproveWithBranch";
+import { ApproveBranchModal } from "./ApproveBranchModal";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useStaffModuleSeats } from "@/hooks/staff/useStaffModuleSeats";
 import type { ModuleId } from "@/lib/billing/seatTypes";
@@ -47,6 +49,14 @@ export function StaffTable({
 }: StaffTableProps) {
   const { t } = useLanguage();
   const [effectiveUser, setEffectiveUser] = useState<StaffUser | null>(null);
+  const {
+    requestApprove,
+    modalUser,
+    branchOptions: modalBranchOptions,
+    confirm: handleConfirmApproveBranch,
+    closeModal: handleCloseApproveModal,
+    isSubmitting: isApprovingBranch,
+  } = useApproveWithBranch(handleToggleApprove);
   const activeBranches = companyBranches.includes("본사") ? companyBranches : ["본사", ...companyBranches];
   const workTypes: WorkType[] = ["근무자", "알바", "프리랜서", "퇴직자"];
 
@@ -135,7 +145,7 @@ export function StaffTable({
                   isMasterUser={isMasterUser}
                   isManagerOrAbove={isManagerOrAbove}
                   isDirectorOrAbove={isDirectorOrAbove}
-                  handleToggleApprove={handleToggleApprove}
+                  handleToggleApprove={requestApprove}
                   handleWorkTypeChange={handleWorkTypeChange}
                   handleRankChange={handleRankChange}
                   handleEmployeeIdChange={handleEmployeeIdChange}
@@ -166,6 +176,16 @@ export function StaffTable({
         user={effectiveUser}
         onClose={() => setEffectiveUser(null)}
       />
+
+      {modalUser && (
+        <ApproveBranchModal
+          user={modalUser}
+          branches={modalBranchOptions}
+          onConfirm={handleConfirmApproveBranch}
+          onClose={handleCloseApproveModal}
+          isSubmitting={isApprovingBranch}
+        />
+      )}
     </div>
   );
 }
