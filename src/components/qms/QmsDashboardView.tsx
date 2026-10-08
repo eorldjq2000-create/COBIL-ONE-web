@@ -22,6 +22,7 @@ import { QmsHoldModal } from "./modals/QmsHoldModal";
 import { QmsInstrumentsTab } from "./instruments/QmsInstrumentsTab";
 import { QmsQueueTab } from "./tabs/QmsQueueTab";
 import { QmsSpecsTab } from "./tabs/QmsSpecsTab";
+import { QmsSpcTab } from "./tabs/QmsSpcTab";
 import { QmsInspectionEntryModal } from "./modals/QmsInspectionEntryModal";
 import { QmsSpecEditorModal } from "./modals/QmsSpecEditorModal";
 import { QmsConcessionModal } from "./modals/QmsConcessionModal";
@@ -354,6 +355,7 @@ export default function QmsDashboardView() {
           }}
         />
       )}
+      {activeTab === "spc" && <QmsSpcTab />}
 
       {/* 5. 모달 컴포넌트 */}
       <QmsInspectionModal

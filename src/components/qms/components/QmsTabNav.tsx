@@ -2,7 +2,7 @@
 
 import { useLanguage } from "@/contexts/LanguageContext";
 
-export type QmsTab = "queue" | "inspections" | "ncrs" | "capas" | "sqm" | "holds" | "instruments" | "finishedGoods" | "specs";
+export type QmsTab = "queue" | "inspections" | "ncrs" | "capas" | "sqm" | "holds" | "instruments" | "finishedGoods" | "specs" | "spc";
 
 interface Props {
   activeTab: QmsTab;
@@ -107,6 +107,16 @@ export function QmsTabNav({ activeTab, setActiveTab, inspectionCount, ncrCount, 
         }`}
       >
         {t("검사 기준서")}
+      </button>
+      <button
+        onClick={() => setActiveTab("spc")}
+        className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+          activeTab === "spc"
+            ? "bg-white dark:bg-neutral-700 text-indigo-600 dark:text-indigo-300 shadow"
+            : "text-neutral-600 dark:text-neutral-400"
+        }`}
+      >
+        {t("관리도")}
       </button>
     </div>
   );

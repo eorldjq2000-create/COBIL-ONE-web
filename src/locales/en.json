@@ -7475,5 +7475,19 @@
   "칸": "Bin",
   "위치명": "Location Name",
   "등록된 보관위치가 없습니다": "No storage locations registered",
-  "재사용": "Reactivate"
+  "재사용": "Reactivate",
+  "관리도": "Control Chart (SPC)",
+  "기준서 선택": "Select Spec",
+  "측정 항목 선택": "Select Inspection Item",
+  "공정능력(Cp/Cpk)은 다음 단계": "Process Capability (Cp/Cpk) in next phase",
+  "조회할 수치형 측정 항목이 없습니다.": "No numeric inspection items to display.",
+  "조회 건수가 200건을 초과하여 최근 200건만 표시됩니다.": "Query results exceed 200 items; only the latest 200 are shown.",
+  "관리 한계 계산에 필요한 점이 부족합니다 (최소 5개 이상 필요).": "Insufficient points to compute control limits (at least 5 points required).",
+  "지원되지 않는 시료 크기입니다 (부분군 크기 2~10만 지원).": "Unsupported sample size (only subgroup sizes 2 to 10 are supported).",
+  "관리 한계 이탈 또는 규격 이탈 점이 감지되었습니다.": "Out-of-control or out-of-spec points detected.",
+  "관리도 데이터를 불러오는 중...": "Loading control chart data...",
+  "기준서와 측정 항목을 선택해주세요.": "Please select a spec and an inspection item.",
+  "검사 데이터가 없습니다.": "No inspection data found.",
+  "X̄ 관리도 (평균)": "X̄ Chart (Mean)",
+  "R 관리도 (범위)": "R Chart (Range)"
 }
