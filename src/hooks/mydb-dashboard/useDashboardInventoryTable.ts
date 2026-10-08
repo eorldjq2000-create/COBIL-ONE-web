@@ -3,6 +3,7 @@ import { collection, doc, getDocs, query } from "firebase/firestore";
 import { toast } from "sonner";
 import type { AppUser } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
+import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import type { InventoryList, InventorySortColumn, Item } from "./types";
 interface UseDashboardInventoryTableParams {
   allItems: Item[];
@@ -73,18 +74,7 @@ export function useDashboardInventoryTable({
     if (!db || !appUser?.company_code) return;
     setIsDownloading(true);
     try {
-      if (!(window as any).ExcelJS) {
-        toast.loading("고급 엑셀 엔진을 불러오는 중입니다...", { id: "excel-load" });
-        await new Promise<void>((resolve, reject) => {
-          const script = document.createElement("script");
-          script.src = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js";
-          script.onload = () => resolve();
-          script.onerror = () => reject(new Error("엑셀 엔진 로드 실패"));
-          document.head.appendChild(script);
-        });
-        toast.dismiss("excel-load");
-      }
-      const ExcelJS = (window as any).ExcelJS;
+      const ExcelJS = await loadExcelJsEngine("excel-load");
       if (!ExcelJS) throw new Error("ExcelJS 라이브러리를 찾을 수 없습니다.");
       const workbook = new ExcelJS.Workbook();
       let hasData = false;

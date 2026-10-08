@@ -4,6 +4,7 @@ import React from "react";
 import { Item } from "@/hooks/useItemTable";
 import { Edit2 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { getExpirationDays } from "@/components/inventory/item-table/getItemExpirationStatus";
 
 interface ItemTableRowEditableCellsProps {
   item: Item;
@@ -35,6 +36,7 @@ export default function ItemTableRowEditableCells({
   folderId,
 }: ItemTableRowEditableCellsProps) {
   const { t, formatCurrency } = useLanguage();
+  const expiryDays = getExpirationDays(item.expiration_date);
 
   return (
     <>
@@ -131,6 +133,16 @@ export default function ItemTableRowEditableCells({
             <div className="flex items-center gap-1 group-hover/exp:text-blue-500">
               <span className="text-[10px] text-neutral-400 group-hover/exp:opacity-100 opacity-0 transition-opacity"><Edit2 className="w-3 h-3" /></span>
               {item.expiration_date || "-"}
+              {expiryDays !== null && expiryDays < 0 && (
+                <span className="px-1.5 py-0.5 text-[10px] rounded bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400">
+                  {t('inventory.expiry.expired') || '만료'}
+                </span>
+              )}
+              {expiryDays !== null && expiryDays >= 0 && expiryDays <= 30 && (
+                <span className="px-1.5 py-0.5 text-[10px] rounded bg-orange-50 text-orange-600 dark:bg-orange-950/40 dark:text-orange-400">
+                  {(t('inventory.expiry.soon') || '임박') + ' D-' + expiryDays}
+                </span>
+              )}
             </div>
           )}
         </td>
