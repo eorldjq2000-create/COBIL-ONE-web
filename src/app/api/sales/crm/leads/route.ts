@@ -35,10 +35,12 @@ export async function GET(req: NextRequest) {
       .limit(100)
       .get();
 
-    const leads = snapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    }));
+    const leads = snapshot.docs
+      .map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }))
+      .filter((l: any) => l.is_deleted !== true);
 
     return NextResponse.json({ success: true, leads });
   } catch (error: any) {
@@ -144,6 +146,7 @@ function getPermFlag(userData: unknown, key: string): boolean | undefined {
       source,
       status: 'NEW',
       notes: notes || '',
+      is_deleted: false,
       created_by: uid,
       created_by_name: user_name || '담당자',
       created_at: new Date().toISOString(),
