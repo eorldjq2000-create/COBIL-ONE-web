@@ -64,6 +64,7 @@ export async function getAbcXyzSummary(company_code: string): Promise<AbcXyzSumm
   for (const doc of txSnapshot.docs) {
     const data = doc.data();
     if (data.type !== 'OUT' || !data.item_id) continue;
+    if (data.sub_type === '지점이동' || data.memo === 'BRANCH_TRANSFER_OUT') continue;
     const qty = Math.max(0, Number(data.quantity) || 0);
     const ym = getKstYearMonth(data.created_at);
     let agg = itemMap.get(data.item_id);

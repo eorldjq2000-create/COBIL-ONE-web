@@ -20,7 +20,7 @@ export interface StockTxWriter {
 }
 
 export interface ApplyStockChangeParams {
-  itemRef: { path: string };
+  itemRef: { path?: string; id?: string } | any;
   item?: Record<string, unknown> | null;
   prevQty: number;
   nextQty?: number;
@@ -31,7 +31,7 @@ export interface ApplyStockChangeParams {
     unitCost: number | null;
   };
   itemExtra?: Record<string, unknown>;
-  itRef?: { path: string };
+  itRef?: { path?: string; id?: string } | any;
   itDoc?: Record<string, unknown>;
   fallbackName?: string;
   noAlarm?: boolean;
@@ -47,7 +47,7 @@ export function applyStockChangeInTx(
   params: ApplyStockChangeParams
 ): StockChangeResult {
   const { itemRef, item, prevQty, nextQty, qtyDelta, mode = 'update', inbound, itemExtra, itRef, itDoc, fallbackName } = params;
-  const path = itemRef.path;
+  const path = (itemRef as any)?.path || (itemRef as any)?.id || '';
   const buffered = buffer.get(path);
 
   const effectivePrevQty = buffered !== undefined ? buffered.qty : prevQty;

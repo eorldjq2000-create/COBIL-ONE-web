@@ -5,17 +5,14 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { checkWritePermission } from '@/utils/permissions';
 import { assertAvailable, QcHoldInsufficientError } from '@/lib/inventory/availableQty';
-import { stockChangeFor } from '@/lib/inventory/stockChangeFor';
 import { docBranchUid } from '@/lib/branch/docBranch';
+import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/applyStockChange';
 
 // POST: 지점간 재고 이동 트랜잭션
 export async function POST(request: NextRequest) {
   const authResult = await verifyUser(request);
   if (authResult.error || !authResult.userData) {
-    return NextResponse.json(
-      { error: authResult.error || 'Unauthorized' },
-      { status: authResult.status || 401 }
-    );
+    return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
   }
 
   const company_code = authResult.userData.company_code;
@@ -31,10 +28,7 @@ export async function POST(request: NextRequest) {
   // 1. canManageWarehouse 서버 권한 검증 (없으면 403)
   const canManage = await checkWritePermission(uid, company_code, 'canManageWarehouse', adminDb);
   if (!canManage) {
-    return NextResponse.json(
-      { error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
   }
 
   try {
@@ -43,7 +37,6 @@ export async function POST(request: NextRequest) {
     if (!fromListId || !toListId || !itemId || !sku_code) {
       return NextResponse.json({ error: '필수 파라미터가 누락되었습니다.' }, { status: 400 });
     }
-
     if (fromListId === toListId) {
       return NextResponse.json({ error: '출발 지점과 도착 지점은 같을 수 없습니다.' }, { status: 400 });
     }
@@ -61,10 +54,11 @@ export async function POST(request: NextRequest) {
     const companyRef = adminDb.collection('Companies').doc(company_code);
 
     await adminDb.runTransaction(async (transaction) => {
+      const buffer = createStockTxBuffer();
+
       // 1. 출발 창고 재고 검증
       const sourceItemRef = companyRef.collection('Lists').doc(fromListId).collection('Items').doc(itemId);
       const sourceDoc = await transaction.get(sourceItemRef);
-
       if (!sourceDoc.exists) {
         throw new Error('출발 창고에 해당 상품이 존재하지 않습니다.');
       }
@@ -78,67 +72,95 @@ export async function POST(request: NextRequest) {
         throw new Error(`재고가 부족합니다. (현재 재고: ${currentQty})`);
       }
 
+      // Transfer_Logs doc ref 먼저 생성하여 transfer_log_id 확보
+      const logRef = companyRef.collection('Transfer_Logs').doc();
+      const transfer_log_id = logRef.id;
+
       // 2. 도착 창고에서 동일 SKU 조회 (트랜잭션 내부에서 수행)
       const destItemsRef = companyRef.collection('Lists').doc(toListId).collection('Items');
       const destQuery = destItemsRef.where('sku_code', '==', sku_code).limit(1);
       const destSnap = await transaction.get(destQuery);
+      const inTxRef = companyRef.collection('Inventory_Transactions').doc();
 
       if (!destSnap.empty) {
         // 기존 품목 증가
         const destItemDoc = destSnap.docs[0];
         const destItemRef = destItemDoc.ref;
-        const destQty = Number(destItemDoc.data()?.quantity || 0);
-        const dChg = stockChangeFor(destItemDoc.data(), destQty, destQty + validAmount, { qty: validAmount, unitCost: null }, item_name);
-        transaction.update(destItemRef, {
-          quantity: destQty + validAmount,
-          ...dChg.itemPatch,
-          updated_at: FieldValue.serverTimestamp()
+        const destData = destItemDoc.data();
+        const destQty = Number(destData?.quantity || 0);
+        const destItemId = destItemDoc.id;
+
+        applyStockChangeInTx(transaction, buffer, {
+          itemRef: destItemRef,
+          item: destData,
+          prevQty: destQty,
+          nextQty: destQty + validAmount,
+          fallbackName: item_name || destData?.item_name || '',
+          inbound: { qty: validAmount, unitCost: null },
+          itemExtra: { updated_at: FieldValue.serverTimestamp() },
+          itRef: inTxRef,
+          itDoc: {
+            company_code, item_id: destItemId, item_name: item_name || destData?.item_name || '',
+            list_id: toListId, type: 'IN', sub_type: '지점이동', quantity: validAmount,
+            previous_quantity: destQty, new_quantity: destQty + validAmount, memo: 'BRANCH_TRANSFER_IN',
+            transfer_log_id, counterpart_list_id: fromListId, created_at: FieldValue.serverTimestamp(),
+            created_by: uid, branch_uid: docBranchUid({ actor: authResult.userData, source: destData }),
+          },
+          noAlarm: true,
         });
       } else {
         // 도착 창고에 없으면 신규 생성
         const newItemRef = destItemsRef.doc();
-        transaction.set(newItemRef, {
-          item_name: item_name || '',
-          sku_code: sku_code,
-          price: Number(price) || 0,
-          quantity: validAmount,
-          status: stockChangeFor(null, 0, validAmount, undefined, item_name).itemPatch.status,
-          image_url: sourceDoc.data()!.image_url || '',
-          created_at: FieldValue.serverTimestamp(),
-          updated_at: FieldValue.serverTimestamp(),
-          created_by: uid,
-          is_deleted: false
+        const destItemId = newItemRef.id;
+
+        applyStockChangeInTx(transaction, buffer, {
+          itemRef: newItemRef,
+          prevQty: 0,
+          nextQty: validAmount,
+          mode: 'create',
+          fallbackName: item_name || '',
+          itemExtra: {
+            item_name: item_name || '', sku_code, price: Number(price) || 0,
+            image_url: sourceData?.image_url || '', created_at: FieldValue.serverTimestamp(),
+            updated_at: FieldValue.serverTimestamp(), created_by: uid, is_deleted: false,
+          },
+          itRef: inTxRef,
+          itDoc: {
+            company_code, item_id: destItemId, item_name: item_name || '',
+            list_id: toListId, type: 'IN', sub_type: '지점이동', quantity: validAmount,
+            previous_quantity: 0, new_quantity: validAmount, memo: 'BRANCH_TRANSFER_IN',
+            transfer_log_id, counterpart_list_id: fromListId, created_at: FieldValue.serverTimestamp(),
+            created_by: uid, branch_uid: docBranchUid({ actor: authResult.userData, source: null }),
+          },
+          noAlarm: true,
         });
       }
 
-      // 3. 출발 창고 재고 차감
-      const sChg = stockChangeFor(sourceData, currentQty, currentQty - validAmount, undefined, item_name);
-      transaction.update(sourceItemRef, {
-        quantity: currentQty - validAmount,
-        ...sChg.itemPatch,
-        updated_at: FieldValue.serverTimestamp()
-      });
-      if (sChg.txPatch.is_alarm) {
-        transaction.set(companyRef.collection('Inventory_Transactions').doc(), {
-          company_code, item_id: itemId, item_name: item_name || '', list_id: fromListId, type: 'OUT', quantity: validAmount,
+      // 3. 출발 창고 재고 차감 (항상 OUT 이력 1건 + 알람 txPatch)
+      const outTxRef = companyRef.collection('Inventory_Transactions').doc();
+      applyStockChangeInTx(transaction, buffer, {
+        itemRef: sourceItemRef,
+        item: sourceData,
+        prevQty: currentQty,
+        nextQty: currentQty - validAmount,
+        fallbackName: item_name || sourceData?.item_name || '',
+        itemExtra: { updated_at: FieldValue.serverTimestamp() },
+        itRef: outTxRef,
+        itDoc: {
+          company_code, item_id: itemId, item_name: item_name || sourceData?.item_name || '',
+          list_id: fromListId, type: 'OUT', sub_type: '지점이동', quantity: validAmount,
           previous_quantity: currentQty, new_quantity: currentQty - validAmount, memo: 'BRANCH_TRANSFER_OUT',
-          created_at: FieldValue.serverTimestamp(), created_by: uid, ...sChg.txPatch,
-          branch_uid: docBranchUid({ actor: authResult.userData, source: sourceData })
-        });
-      }
+          transfer_log_id, counterpart_list_id: toListId, created_at: FieldValue.serverTimestamp(),
+          created_by: uid, branch_uid: docBranchUid({ actor: authResult.userData, source: sourceData }),
+        },
+        noAlarm: false,
+      });
 
       // 4. Transfer_Logs 기록
-      const logRef = companyRef.collection('Transfer_Logs').doc();
       transaction.set(logRef, {
-        from_list_id: fromListId,
-        to_list_id: toListId,
-        barcode: sku_code,
-        product_name: item_name || '',
-        amount: validAmount,
-        status: 'COMPLETED',
-        created_at: FieldValue.serverTimestamp(),
-        created_by: uid,
-        created_by_name: userName
+        from_list_id: fromListId, to_list_id: toListId, barcode: sku_code, product_name: item_name || '',
+        amount: validAmount, status: 'COMPLETED', created_at: FieldValue.serverTimestamp(),
+        created_by: uid, created_by_name: userName,
       });
     });
 

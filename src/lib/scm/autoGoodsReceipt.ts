@@ -2,7 +2,7 @@
  * COBIL-ONE SCM - Auto Goods Receipt Engine (택배 완료 시 자동 입고)
  * Automatically converts purchase orders to 'RECEIVED' status and increments stock upon delivery completion.
  */
-import { buildStockChange } from '@/lib/inventory/stockChange';
+import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/applyStockChange';
 
 export interface AutoGoodsReceiptInput {
   purchaseOrderId: string;
@@ -78,6 +78,8 @@ export async function executeAutoGoodsReceipt(
     let wasAlreadyReceived = false;
 
     await adminDb.runTransaction(async (transaction) => {
+      const buffer = createStockTxBuffer();
+
       // 1. 발주 문서 읽기
       const poDoc = await transaction.get(poRef);
       if (!poDoc.exists) {
@@ -127,33 +129,29 @@ export async function executeAutoGoodsReceipt(
         },
       }, { merge: true });
 
-      // 5. 물리 재고 수량 갱신 (이미 읽은 품목 스냅샷 기반 읽기-계산-쓰기)
+      // 5. 물리 재고 수량 갱신 및 재고 이력 기록
       if (itemRef && warehouseItemSnap) {
         const whData: any = (typeof warehouseItemSnap.data === 'function' ? warehouseItemSnap.data() : warehouseItemSnap.data) || {};
         const prevQty = Number(whData.quantity || 0);
         const newQty = prevQty + input.orderQuantity;
-        const rawSafety = whData.safety_stock ?? whData.safety;
-        const safety = typeof rawSafety === 'number' && Number.isFinite(rawSafety)
-          ? rawSafety
-          : (rawSafety != null && !isNaN(Number(rawSafety)) ? Number(rawSafety) : undefined);
-        const prevAvg = whData.moving_average_cost;
+        const itRef = adminDb.collection(`Companies/${company_code}/Inventory_Transactions`).doc();
 
-        const stockChange = buildStockChange({
+        applyStockChangeInTx(transaction, buffer, {
+          itemRef,
+          item: whData,
           prevQty,
-          newQty,
-          safety,
-          prevAvg,
-          itemName: input.itemName || whData.item_name || '',
-          inbound: {
-            qty: input.orderQuantity,
-            unitCost: poUnitPrice,
+          nextQty: newQty,
+          fallbackName: input.itemName || whData.item_name || '',
+          inbound: { qty: input.orderQuantity, unitCost: poUnitPrice },
+          itemExtra: { updated_at: FieldValue.serverTimestamp() },
+          itRef,
+          itDoc: {
+            company_code, item_id: input.itemId, item_name: input.itemName || whData.item_name || '',
+            list_id: input.warehouseId, type: 'IN', sub_type: '택배자동입고', quantity: input.orderQuantity,
+            previous_quantity: prevQty, new_quantity: newQty, memo: '택배 자동입고',
+            source_po_id: input.purchaseOrderId, courier_code: input.courierCode, invoice_no: input.invoiceNo,
+            created_at: FieldValue.serverTimestamp(), created_by: 'SYSTEM_AUTO_RECEIPT',
           },
-        });
-
-        transaction.update(itemRef, {
-          quantity: newQty,
-          updated_at: FieldValue.serverTimestamp(),
-          ...stockChange.itemPatch,
         });
       }
 
