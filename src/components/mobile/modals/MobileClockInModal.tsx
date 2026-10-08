@@ -32,7 +32,7 @@ export function MobileClockInModal({ isOpen, onClose }: QuickModalProps) {
     } catch (err) {
       console.error(err);
       setGpsError(true);
-      toast.error(t('GPS 위치 수신 거부 또는 예외로 사유 기반 처리되었습니다.'));
+      toast.error(t('출퇴근 기록에 실패했습니다. 지점과 사유를 확인해 주세요.'));
     }
   };
 
@@ -43,7 +43,7 @@ export function MobileClockInModal({ isOpen, onClose }: QuickModalProps) {
         <div className="flex justify-between items-center border-b border-white/10 pb-3">
           <h3 className="font-bold text-sm flex items-center gap-2">
             <Clock className="w-4 h-4 text-blue-400" />
-            {t('GPS 스마트 출퇴근 체크')}
+            {t('스마트 출퇴근 체크')}
           </h3>
           <button onClick={onClose} className="p-1 text-neutral-400 hover:text-white">✕</button>
         </div>
@@ -75,7 +75,7 @@ export function MobileClockInModal({ isOpen, onClose }: QuickModalProps) {
           {gpsError && (
             <div className="p-3 bg-amber-500/10 border border-amber-500/20 text-amber-400 rounded-xl flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 shrink-0" />
-              <span>{t('GPS 예외 수신으로 사업장 지정 사유 출퇴근이 기록됩니다.')}</span>
+              <span>{t('선택한 사업장과 사유로 출퇴근이 기록됩니다.')}</span>
             </div>
           )}
 
@@ -84,7 +84,7 @@ export function MobileClockInModal({ isOpen, onClose }: QuickModalProps) {
             disabled={loading}
             className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow-lg transition-colors mt-2"
           >
-            {loading ? t('출퇴근 체크 중...') : t('200m 반경 GPS 출퇴근 체크')}
+            {loading ? t('출퇴근 체크 중...') : t('출퇴근 체크')}
           </button>
         </div>
       </div>

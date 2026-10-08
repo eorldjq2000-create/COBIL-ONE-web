@@ -117,7 +117,7 @@ export function DashboardContent() {
       <DashboardWeatherStyles />
       {dashboard.weather && <WeatherParticles status={dashboard.weather.status} />}
       <DashboardHeader companyName={appUser?.company_name || ''} weather={dashboard.weather}
-        aiTokens={appUser?.ai_token_balance ?? 10000} />
+        aiTokens={appUser?.ai_token_balance ?? 10000} region={dashboard.region} setRegion={dashboard.setRegion} />
       <OnboardingCard />
       <FirstDataEmptyState isEmpty={!isDemoMode && dashboard.lists.length === 0} message={t('아직 등록된 창고가 없습니다')}
         actionLabel={t('첫 창고 만들기')} href={`/${lang}/warehouse`} canCreate={hasPermission(appUser, 'canManageWarehouse')} />

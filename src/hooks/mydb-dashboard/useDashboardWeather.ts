@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  findWeatherRegion,
+  DEFAULT_WEATHER_REGION,
+} from "@/lib/weather/regions";
 
 export interface DashboardWeather {
   temp: number;
@@ -9,7 +13,7 @@ export interface DashboardWeather {
 const FALLBACK_WEATHER: DashboardWeather = {
   temp: 22,
   status: "맑음",
-  location: "서울(기본 위치)",
+  location: "서울",
 };
 
 function normalizeWeather(payload: unknown, fallbackLocation: string): DashboardWeather {
@@ -31,74 +35,78 @@ function normalizeWeather(payload: unknown, fallbackLocation: string): Dashboard
   };
 }
 
+const REGION_STORAGE_KEY = "cobil_weather_region";
+
+function getInitialRegion(): string {
+  if (typeof window === "undefined") return DEFAULT_WEATHER_REGION;
+  try {
+    const saved = window.localStorage.getItem(REGION_STORAGE_KEY);
+    if (saved && findWeatherRegion(saved)) {
+      return saved;
+    }
+  } catch (error) {
+    console.warn("Saved weather region read error", error);
+  }
+  return DEFAULT_WEATHER_REGION;
+}
+
 export function useDashboardWeather() {
+  const [region, setRegionState] = useState<string>(getInitialRegion);
   const [weather, setWeather] = useState<DashboardWeather | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [customMascotBubble, setCustomMascotBubble] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    const storageKey = "cobil_last_weather";
+  const fetchWeather = useCallback(async (code: string) => {
+    const regionInfo = findWeatherRegion(code) || findWeatherRegion(DEFAULT_WEATHER_REGION)!;
+    const fallbackLocation = regionInfo.name;
+    const cacheKey = `cobil_last_weather:${regionInfo.code}`;
 
-    const applyWeather = (nextWeather: DashboardWeather) => {
-      if (cancelled) return;
-      setWeather(nextWeather);
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(nextWeather));
-      } catch (error) {
-        console.warn("Saved weather parse error", error);
-      }
-    };
-
-    const fetchWeather = async (lat: number, lon: number, defaultLocation?: string) => {
-      setWeatherLoading(true);
-      try {
-        const response = await fetch("/api/finance/weather?lat=" + lat + "&lon=" + lon + "&accept-language=ko");
-        if (!response.ok) throw new Error("Weather request failed");
-        const json = await response.json();
-        const location = defaultLocation ?? (
-          typeof json?.location === "string" && json.location.trim()
-            ? json.location.trim()
-            : "현재 위치"
-        );
-        const normalized = normalizeWeather(json, location);
-        applyWeather({
-          ...normalized,
-          location,
-        });
-      } catch (error) {
-        console.warn("Failed to load KMA weather data", error);
-        applyWeather({ ...FALLBACK_WEATHER, location: defaultLocation ?? "현재 위치" });
-      } finally {
-        if (!cancelled) setWeatherLoading(false);
-      }
-    };
-
+    setWeatherLoading(true);
     try {
-      const saved = window.localStorage.getItem(storageKey);
+      const response = await fetch(`/api/finance/weather?region=${encodeURIComponent(regionInfo.code)}`);
+      if (!response.ok) throw new Error("Weather request failed");
+      const json = await response.json();
+      const normalized = normalizeWeather(json, fallbackLocation);
+      setWeather(normalized);
+      try {
+        window.localStorage.setItem(cacheKey, JSON.stringify(normalized));
+      } catch (e) {
+        console.warn("Weather cache save error", e);
+      }
+    } catch (error) {
+      console.warn("Failed to load KMA weather data", error);
+      setWeather({ ...FALLBACK_WEATHER, location: fallbackLocation });
+    } finally {
+      setWeatherLoading(false);
+    }
+  }, []);
+
+  const setRegion = useCallback((code: string) => {
+    const valid = findWeatherRegion(code) ? code : DEFAULT_WEATHER_REGION;
+    setRegionState(valid);
+    try {
+      window.localStorage.setItem(REGION_STORAGE_KEY, valid);
+    } catch (e) {
+      console.warn("Weather region save error", e);
+    }
+    void fetchWeather(valid);
+  }, [fetchWeather]);
+
+  useEffect(() => {
+    const currentRegion = findWeatherRegion(region) || findWeatherRegion(DEFAULT_WEATHER_REGION)!;
+    const cacheKey = `cobil_last_weather:${currentRegion.code}`;
+    try {
+      const saved = window.localStorage.getItem(cacheKey);
       if (saved) {
-        const parsed = normalizeWeather(JSON.parse(saved), FALLBACK_WEATHER.location);
+        const parsed = normalizeWeather(JSON.parse(saved), currentRegion.name);
         setWeather(parsed);
       }
     } catch (error) {
       console.warn("Saved weather parse error", error);
     }
 
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      void fetchWeather(37.5665, 126.9780, "서울(기본 위치)");
-      return () => { cancelled = true; };
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        void fetchWeather(position.coords.latitude, position.coords.longitude);
-      },
-      () => { void fetchWeather(37.5665, 126.9780, "서울(기본 위치)"); },
-      { timeout: 7000 },
-    );
-
-    return () => { cancelled = true; };
-  }, []);
+    void fetchWeather(currentRegion.code);
+  }, [region, fetchWeather]);
 
   const defaultMascotBubble = useMemo(() => {
     if (!weather) return "오늘도 안전하고 활기찬 하루 되세요!";
@@ -111,5 +119,7 @@ export function useDashboardWeather() {
     setMascotBubble: setCustomMascotBubble,
     weather,
     weatherLoading,
+    region,
+    setRegion,
   };
 }

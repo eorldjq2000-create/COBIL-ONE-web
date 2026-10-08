@@ -1,18 +1,27 @@
 "use client"
 
-import { Navigation, Sparkles, Clock, LogIn, LogOut } from "lucide-react"
+import { Navigation, Sparkles, Clock, LogIn } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { useState, useEffect } from "react"
 import { useHrDashboard } from "@/hooks/useHrDashboard"
+import { KOREA_WEATHER_REGIONS } from "@/lib/weather/regions"
 
 interface DashboardHeaderProps {
   companyName: string
   weather: { temp: number; status: string; location: string } | null
   aiTokens?: number
+  region?: string
+  setRegion?: (region: string) => void
 }
 
-export default function DashboardHeader({ companyName, weather, aiTokens = 10000 }: DashboardHeaderProps) {
-  const { t, formatCurrency } = useLanguage()
+export default function DashboardHeader({
+  companyName,
+  weather,
+  aiTokens = 10000,
+  region,
+  setRegion,
+}: DashboardHeaderProps) {
+  const { t } = useLanguage()
   const { handleCheckIn } = useHrDashboard()
 
   const [mounted, setMounted] = useState(false)
@@ -38,18 +47,34 @@ export default function DashboardHeader({ companyName, weather, aiTokens = 10000
 
   return (
     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 w-full px-1">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
         <Sparkles className="w-5.5 h-5.5 text-blue-500 animate-pulse" />
         <h1 className="text-lg font-black text-neutral-850 dark:text-white">
           {companyName || "COBIL-ONE"} {t('dash.headerSuffix') || "대시보드"}
         </h1>
         {weather && (
-          <span className="ml-2 px-3 py-1 bg-blue-50 dark:bg-neutral-800 text-blue-700 dark:text-blue-300 font-bold rounded-full text-xs flex items-center gap-1.5 border border-blue-200 dark:border-neutral-700 shadow-sm">
-            <Navigation className="w-3 h-3 text-blue-500 rotate-45 shrink-0" />
-            <span key={`${weather.location}_${weather.temp}_${weather.status}`} className="weather-text-fade">
-              {weather.location} {weather.temp}°C ({weather.status})
+          <div className="ml-2 flex items-center gap-1.5">
+            <span className="px-3 py-1 bg-blue-50 dark:bg-neutral-800 text-blue-700 dark:text-blue-300 font-bold rounded-full text-xs flex items-center gap-1.5 border border-blue-200 dark:border-neutral-700 shadow-sm">
+              <Navigation className="w-3 h-3 text-blue-500 rotate-45 shrink-0" />
+              <span key={`${weather.location}_${weather.temp}_${weather.status}`} className="weather-text-fade">
+                {weather.location} {weather.temp}°C ({weather.status})
+              </span>
             </span>
-          </span>
+            {region && setRegion && (
+              <select
+                aria-label={t('날씨 지역')}
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                className="text-xs bg-white dark:bg-neutral-800 border border-blue-200 dark:border-neutral-700 rounded-lg px-2 py-1 font-medium text-neutral-700 dark:text-neutral-300 outline-none focus:border-blue-500 cursor-pointer"
+              >
+                {KOREA_WEATHER_REGIONS.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         )}
       </div>
 

@@ -4,7 +4,7 @@ import { PERMISSIONS_POLICY } from './permissionsPolicy';
 describe('PERMISSIONS_POLICY', () => {
   it('should allow in-use browser features with (self)', () => {
     expect(PERMISSIONS_POLICY).toContain('camera=(self)');
-    expect(PERMISSIONS_POLICY).toContain('geolocation=(self)');
+    expect(PERMISSIONS_POLICY).toContain('geolocation=()');
     expect(PERMISSIONS_POLICY).toContain('microphone=(self)');
     expect(PERMISSIONS_POLICY).toContain('payment=(self)');
   });

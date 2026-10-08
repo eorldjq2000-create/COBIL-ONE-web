@@ -1,14 +1,4 @@
-// 타 지역 위경도 매핑 딕셔너리 (기상청 API 연계용)
-const LOCATION_COORDS: Record<string, { lat: number; lon: number }> = {
-  서울: { lat: 37.5665, lon: 126.9780 },
-  부산: { lat: 35.1796, lon: 129.0756 },
-  제주: { lat: 33.4996, lon: 126.5312 },
-  대구: { lat: 35.8714, lon: 128.6014 },
-  광주: { lat: 35.1595, lon: 126.8526 },
-  대전: { lat: 36.3504, lon: 127.3845 },
-  울산: { lat: 35.5389, lon: 129.3114 },
-  인천: { lat: 37.4563, lon: 126.7052 }
-};
+import { findRegionByName, DEFAULT_WEATHER_REGION } from '@/lib/weather/regions';
 
 export async function fetchExternalContext(userQuery: string): Promise<string> {
   let externalContext = "";
@@ -32,20 +22,15 @@ export async function fetchExternalContext(userQuery: string): Promise<string> {
 
   // 날씨 수급 (인천 항구 등 날씨 분석)
   promises.push((async () => {
-    let region = "서울";
-    for (const loc of Object.keys(LOCATION_COORDS)) {
-      if (userQuery.includes(loc)) {
-        region = loc;
-        break;
-      }
-    }
-    
+    const matched = findRegionByName(userQuery);
+    const regionCode = matched ? matched.code : DEFAULT_WEATHER_REGION;
+    const regionName = matched ? matched.name : '서울';
+
     try {
-      const coord = LOCATION_COORDS[region];
-      const res = await fetch(`/api/finance/weather?lat=${coord.lat}&lon=${coord.lon}`);
+      const res = await fetch(`/api/finance/weather?region=${encodeURIComponent(regionCode)}`);
       if (res.ok) {
         const data = await res.json();
-        externalContext += `* [실시간 날씨 - ${region}] 상태: ${data.status || '맑음'}, 온도: ${data.temp || 22}°C\n`;
+        externalContext += `* [실시간 날씨 - ${regionName}] 상태: ${data.status || '맑음'}, 온도: ${data.temp || 22}°C\n`;
       }
     } catch (e) {
       console.error("외부 날씨 RAG 실패:", e);

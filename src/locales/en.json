@@ -1,8 +1,8 @@
 {
+  "4": "4",
   "위치 미지정": "Location Not Assigned",
   "같은 이름 품목 여러 개": "Multiple Items with Same Name",
   "창고에 없음": "Not in Warehouse",
-  "4": "4",
   "검사 보류": "QC Hold",
   "가용": "Available",
   "가용 수량": "Available Qty",
@@ -7494,5 +7494,10 @@
   "X̄ 관리도 (평균)": "X̄ Chart (Mean)",
   "R 관리도 (범위)": "R Chart (Range)",
   "보관 위치 선택": "Select storage location",
-  "직접 입력": "Direct input"
+  "직접 입력": "Direct input",
+  "스마트 출퇴근 체크": "Smart Clock-in Check",
+  "출퇴근 체크": "Clock-in Check",
+  "출퇴근 기록에 실패했습니다. 지점과 사유를 확인해 주세요.": "Failed to record clock-in. Please check the branch and reason.",
+  "선택한 사업장과 사유로 출퇴근이 기록됩니다.": "Clock-in will be recorded with the selected branch and reason.",
+  "날씨 지역": "Weather Region"
 }
