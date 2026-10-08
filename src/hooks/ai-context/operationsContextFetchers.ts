@@ -2,6 +2,7 @@ import { collection, getDocs, limit, query, Timestamp, where } from "firebase/fi
 import { db } from "@/lib/firebase";
 import type { AppUser } from "@/contexts/AuthContext";
 import { normalizeSalesOrder } from "@/lib/sales/salesAggregation";
+import { getScopedDocs } from "@/lib/branch/clientScope";
 
 const formatCurrency = (val: number | string | null | undefined) => Number(val || 0).toLocaleString();
 
@@ -36,7 +37,7 @@ export async function fetchShipmentsContext(cc: string, hasPermission: (module: 
     return "* [권한 거부] 영업 및 창고 데이터 열람 권한이 없어 출하 정보를 볼 수 없습니다.\n";
   }
   try {
-    const snap = await getDocs(collection(db, "Companies", cc, "Shipments"));
+    const snap = await getScopedDocs(collection(db, "Companies", cc, "Shipments"));
     const shipments = snap.docs.map(doc => doc.data() as {
       invoice_no?: string;
       status_history?: { status?: string }[];
@@ -92,7 +93,7 @@ export async function fetchSalesContext(cc: string, hasPermission: (module: stri
       where("created_at", "<", Timestamp.fromDate(endOfMonth)),
       limit(100)
     );
-    const snap = await getDocs(q);
+    const snap = await getScopedDocs(q, { limit: 100 });
     const total = snap.docs.reduce((sum, doc) => {
       const norm = normalizeSalesOrder(doc.data());
       return norm.isEligible ? sum + norm.amount : sum;
@@ -109,7 +110,7 @@ export async function fetchProductionContext(cc: string, hasPermission: (module:
     return "* [권한 거부] 생산 관리 데이터 열람 권한이 없습니다.\n";
   }
   try {
-    const snap = await getDocs(collection(db, "Companies", cc, "ProductionOrders"));
+    const snap = await getScopedDocs(collection(db, "Companies", cc, "ProductionOrders"));
     const orders = snap.docs.map(doc => doc.data() as { status?: string });
     const active = orders.filter((o) => o.status !== "COMPLETED");
     return `* [ERP 생산 관리] 진행 중인 생산 지시: ${active.length}건\n`;

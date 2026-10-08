@@ -11,6 +11,7 @@ import MobileHeaderLogo from "@/components/mobile/MobileHeaderLogo";
 import MobileAttendanceWidget from "@/components/mobile/MobileAttendanceWidget";
 import { collection, query, where, getDocs, doc, getDoc, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { getScopedDocs } from "@/lib/branch/clientScope";
 import { MobileAiBriefingBanner } from "./MobileAiBriefingBanner";
 import { MobileFinanceKpiCards } from "./MobileFinanceKpiCards";
 import { MobileProductionWidget } from "./MobileProductionWidget";
@@ -54,7 +55,7 @@ export default function MobileDashboardContent() {
       try {
         const prodRef = collection(db, "Companies", appUser.company_code, "ProductionOrders");
         const q = query(prodRef, where("status", "==", "생산중"), limit(10));
-        const prodSnap = await getDocs(q).catch(() => null);
+        const prodSnap = await getScopedDocs(q, { limit: 10 }).catch(() => null);
         
         if (prodSnap && !prodSnap.empty) {
           const sortedDocs = [...prodSnap.docs].sort((a, b) => {

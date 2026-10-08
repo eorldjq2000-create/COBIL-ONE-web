@@ -8,6 +8,7 @@ import { collection, query, where, onSnapshot } from "firebase/firestore"
 import { AlertCircle, X, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { subscribeScoped } from "@/lib/branch/clientScope";
 
 export default function LimitWarningBanner() {
     const { t } = useLanguage();
@@ -22,7 +23,7 @@ export default function LimitWarningBanner() {
     
     // Check Lists
     const qLists = query(collection(db, "Companies", appUser.company_code, "Inventory_Lists"), where("is_deleted", "==", false))
-    const unSubLists = onSnapshot(qLists, (snap) => {
+    const unSubLists = subscribeScoped(qLists, (snap) => {
       const listsCount = snap.size
       if (maxLists < 999 && listsCount >= maxLists * 0.8 && listsCount <= maxLists) {
         setWarningMessage(`창고 생성 한도에 임박했습니다 (${listsCount}/${maxLists}). 추가 창고가 필요하신가요?`)

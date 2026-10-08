@@ -3,6 +3,7 @@ import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import { downloadWorkbook } from "@/lib/excel/downloadWorkbook";
+import { getScopedDocs } from "@/lib/branch/clientScope";
 
 export { exportProductionOrdersData, exportBOMData } from "./downloadProductionAndBom";
 
@@ -13,7 +14,7 @@ export async function exportSalesOrdersData(
   setIsExporting("sales");
   try {
     const [salesSnap, ordersSnap] = await Promise.all([
-      getDocs(query(collection(db, "Companies", cc, "SalesOrders"), limit(100))),
+      getScopedDocs(query(collection(db, "Companies", cc, "SalesOrders"), limit(100)), { limit: 100 }),
       getDocs(collection(db, "Companies", cc, "Orders")),
     ]);
     interface SalesMergedItem {

@@ -3,6 +3,7 @@ import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import { findAccount } from "@/lib/finance/accountChart";
+import { getScopedDocs } from "@/lib/branch/clientScope";
 
 export async function exportExpensesData(
   cc: string,
@@ -75,7 +76,7 @@ export async function exportJournalEntriesData(
       lines?: JournalLineItem[];
     }
 
-    const snap = await getDocs(query(collection(db, "Companies", cc, "JournalEntries"), limit(100)));
+    const snap = await getScopedDocs(query(collection(db, "Companies", cc, "JournalEntries"), limit(100)), { limit: 100 });
     const filtered = snap.docs
       .map((doc) => ({ id: doc.id, ...(doc.data() as object) } as JournalEntryItem))
       .filter((e) => {

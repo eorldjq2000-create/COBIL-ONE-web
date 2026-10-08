@@ -3,6 +3,7 @@ import { db } from "@/lib/firebase";
 import { getPlanLimits } from "@/lib/planLimits";
 import type { AppUser } from "@/contexts/AuthContext";
 import { logPiiView } from "@/lib/audit/accessBeacon";
+import { getScopedDocs } from "@/lib/branch/clientScope";
 
 const formatCurrency = (val: number | string | null | undefined) => Number(val || 0).toLocaleString();
 
@@ -26,7 +27,7 @@ export async function fetchInventoryContext(cc: string, hasPermission: (module: 
 
 export async function fetchApprovalsContext(cc: string, appUser: AppUser | null): Promise<string> {
   try {
-    const appSnap = await getDocs(collection(db, "Companies", cc, "Approvals"));
+    const appSnap = await getScopedDocs(collection(db, "Companies", cc, "Approvals"));
     const allApprovals = appSnap.docs.map(d => d.data() as { status?: string; approver_name?: string; drafter_uid?: string; drafter_name?: string; title?: string });
     const myPendingInbox = allApprovals.filter((d) => d.status === "PENDING" && d.approver_name === appUser?.user_name);
     const myPendingOutbox = allApprovals.filter((d) => d.status === "PENDING" && d.drafter_uid === appUser?.uid);

@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, getDocs, limit } from 'firebase/firestore';
+import { getScopedDocs } from '@/lib/branch/clientScope';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { hasPermission } from '@/utils/permissions';
@@ -44,10 +45,10 @@ export function ScmDashboardContent() {
       setLoading(true);
       try {
         const [shipSnap, inSnap, retSnap, claimSnap] = await Promise.all([
-          getDocs(query(collection(db, 'Companies', cc, 'Shipments'), limit(50))),
-          getDocs(query(collection(db, 'Companies', cc, 'InboundOrders'), limit(50))),
-          getDocs(query(collection(db, 'Companies', cc, 'Returns'), limit(50))),
-          getDocs(query(collection(db, 'Companies', cc, 'QualityClaims'), limit(50))),
+          getScopedDocs(query(collection(db, 'Companies', cc, 'Shipments'), limit(50)), { limit: 50 }),
+          getScopedDocs(query(collection(db, 'Companies', cc, 'InboundOrders'), limit(50)), { limit: 50 }),
+          getScopedDocs(query(collection(db, 'Companies', cc, 'Returns'), limit(50)), { limit: 50 }),
+          getScopedDocs(query(collection(db, 'Companies', cc, 'QualityClaims'), limit(50)), { limit: 50 }),
         ]);
 
         setKpiData({

@@ -11,6 +11,7 @@ import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_MARGIN_DATA, DEMO_ACCUM_REVENUE, DEMO_EXPECTED_RECEIVABLES } from "@/lib/demoData";
 import { hasPermission } from "@/utils/permissions";
 import { useQuery } from "@tanstack/react-query";
+import { getScopedDocs } from "@/lib/branch/clientScope";
 
 
 export function useFinanceDashboard() {
@@ -78,7 +79,7 @@ export function useFinanceDashboard() {
         
         const [expSnap, revSnap] = await Promise.all([
           getDocs(expQuery).catch(() => null),
-          getDocs(revQuery).catch(() => null)
+          getScopedDocs(revQuery).catch(() => null)
         ]);
         
         if (expSnap && !expSnap.empty) {

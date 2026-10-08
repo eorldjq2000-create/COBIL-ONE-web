@@ -3,6 +3,7 @@ import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import { downloadWorkbook } from "@/lib/excel/downloadWorkbook";
+import { getScopedDocs } from "@/lib/branch/clientScope";
 
 export async function exportProductionOrdersData(
   cc: string,
@@ -20,7 +21,7 @@ export async function exportProductionOrdersData(
       memo?: string;
     }
 
-    const snap = await getDocs(collection(db, "Companies", cc, "ProductionOrders"));
+    const snap = await getScopedDocs(collection(db, "Companies", cc, "ProductionOrders"));
     const data = snap.docs.map((doc) => doc.data() as ProductionOrderItem);
     if (data.length === 0) {
       toast.error("생산지시 데이터가 존재하지 않습니다.");
@@ -76,7 +77,7 @@ export async function exportBOMData(
       memo?: string;
     }
 
-    const snap = await getDocs(collection(db, "Companies", cc, "BOM"));
+    const snap = await getScopedDocs(collection(db, "Companies", cc, "BOM"));
     const data = snap.docs.map((doc) => doc.data() as BomItem);
     if (data.length === 0) {
       toast.error("BOM 데이터가 존재하지 않습니다.");

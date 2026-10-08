@@ -8,36 +8,28 @@ import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
 import { fetchHybridApprovalDocs } from "@/hooks/approval-dashboard/fetchApprovalData";
 import { toKstYearMonth } from "@/lib/kst";
+import { getScopedDocs } from "@/lib/branch/clientScope";
+import {
+  type DashboardWidgetVisibility,
+  type QmsSummaryData,
+  type HrSummaryData,
+  type OeeSummaryData,
+  DEFAULT_WIDGET_VISIBILITY,
+  computePassRate,
+  computeAttendanceRate,
+  getInitialDashboardMetrics,
+} from "./useCustomDashboardData.parts";
 
-export interface DashboardWidgetVisibility {
-  finance: boolean; sales: boolean; warehouse: boolean; mes: boolean;
-  approval: boolean; qms: boolean; hr: boolean; oee: boolean; cashflow: boolean;
-}
-
-export const DEFAULT_WIDGET_VISIBILITY: DashboardWidgetVisibility = {
-  finance: true, sales: true, warehouse: true, mes: true, approval: true,
-  qms: true, hr: true, oee: true, cashflow: true,
+export {
+  type DashboardWidgetVisibility,
+  type QmsSummaryData,
+  type HrSummaryData,
+  type OeeSummaryData,
+  DEFAULT_WIDGET_VISIBILITY,
+  computePassRate,
+  computeAttendanceRate,
+  getInitialDashboardMetrics,
 };
-
-export interface QmsSummaryData { totalInspections: number; passRate: number | null; activeNcrs: number; }
-export interface HrSummaryData { totalStaff: number; attendanceRate: number | null; }
-export interface OeeSummaryData { oeePercent: number; grade: string; }
-
-export function computePassRate(total: number, passed: number): number | null {
-  return total <= 0 ? null : Math.round((passed / total) * 100);
-}
-
-export function computeAttendanceRate(recordsCount: number, presentCount: number): number | null {
-  return recordsCount <= 0 ? null : Math.round((presentCount / recordsCount) * 100);
-}
-
-export function getInitialDashboardMetrics() {
-  return {
-    qms: { totalInspections: 0, passRate: null as number | null, activeNcrs: 0 },
-    hr: { totalStaff: 0, attendanceRate: null as number | null },
-    oee: null as OeeSummaryData | null,
-  };
-}
 
 export function useCustomDashboardData() {
   const { appUser } = useAuth();
@@ -72,8 +64,8 @@ export function useCustomDashboardData() {
 
         // 2. 영업/구매 요약 데이터 조회
         try {
-          const salesSnap = await getDocs(query(collection(db, "Companies", compCode, "SalesOrders"), limit(20)));
-          const purchaseSnap = await getDocs(query(collection(db, "Companies", compCode, "PurchaseOrders"), limit(20)));
+          const salesSnap = await getScopedDocs(query(collection(db, "Companies", compCode, "SalesOrders"), limit(20)), { limit: 20 });
+          const purchaseSnap = await getScopedDocs(query(collection(db, "Companies", compCode, "PurchaseOrders"), limit(20)), { limit: 20 });
           setSalesSummary({ totalOrders: salesSnap.size, activePurchases: purchaseSnap.size });
         } catch (e) {
           console.error("Sales/Purchase summary fetch error:", e);
@@ -81,7 +73,7 @@ export function useCustomDashboardData() {
 
         // 3. MES 생산 요약 데이터 조회
         try {
-          const prodSnap = await getDocs(query(collection(db, "Companies", compCode, "ProductionOrders"), limit(10)));
+          const prodSnap = await getScopedDocs(query(collection(db, "Companies", compCode, "ProductionOrders"), limit(10)), { limit: 10 });
           const activeOrders = prodSnap.docs
             .map(d => d.data() as { status?: string; product_name?: string; item_name?: string; progress?: number; completion_rate?: number })
             .filter(d => d.status === "IN_PROGRESS" || d.status === "PLANNED");

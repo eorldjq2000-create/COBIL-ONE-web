@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from "@/lib/firebase";
 import { collection, query, onSnapshot, orderBy } from "firebase/firestore";
+import { subscribeScoped } from "@/lib/branch/clientScope";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import {
@@ -38,7 +39,7 @@ export function useShadowTracker() {
       orderBy("created_at", "desc")
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribe = subscribeScoped(q, (snapshot) => {
       const docs: ErpProcessItem[] = snapshot.docs.map((d) => {
         const data = d.data();
         const orderNum = data.order_number || data.work_order || `PRC-${d.id.substring(0, 5)}`;
@@ -60,7 +61,7 @@ export function useShadowTracker() {
       setErpDb(docs);
     }, (err) => {
       console.error("Shadow tracker ERP db sync error:", err);
-    });
+    }, { orderBy: "created_at", direction: "desc" });
 
     return () => unsubscribe();
   }, [appUser?.company_code]);
