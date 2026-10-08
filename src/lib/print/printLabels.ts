@@ -1,4 +1,5 @@
 import { renderBarcodeSvg } from '@/lib/printUtils';
+import { pickBarcodeFormat } from '@/lib/barcode/format';
 
 export interface LabelItem {
   item_name: string;
@@ -139,7 +140,11 @@ export async function printLabels(
   if (JsBarcode) {
     for (const item of itemsWithSku) {
       if (item.sku_code && !svgs[item.sku_code]) {
-        svgs[item.sku_code] = renderBarcodeSvg(JsBarcode, item.sku_code);
+        svgs[item.sku_code] = renderBarcodeSvg(
+          JsBarcode,
+          item.sku_code,
+          pickBarcodeFormat(item.sku_code)
+        );
       }
     }
   }

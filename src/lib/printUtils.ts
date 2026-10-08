@@ -1,3 +1,5 @@
+import { pickBarcodeFormat } from '@/lib/barcode/format';
+
 export interface PrintItem {
   item_name: string;
   sku_code: string;
@@ -10,20 +12,37 @@ export interface PrintItem {
 
 export function renderBarcodeSvg(
   JsBarcode: (svg: SVGElement, value: string, options?: Record<string, unknown>) => void,
-  code: string
+  code: string,
+  format?: string
 ): string {
   if (typeof document === "undefined" || !code) return "";
+  const options: Record<string, unknown> = {
+    height: 40,
+    width: 1.5,
+    margin: 0,
+    displayValue: false,
+    ...(format ? { format } : {}),
+  };
   try {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("class", "barcode");
-    JsBarcode(svg, code, {
-      height: 40,
-      width: 1.5,
-      margin: 0,
-      displayValue: false,
-    });
+    JsBarcode(svg, code, options);
     return svg.outerHTML;
   } catch (err) {
+    if (format && format.toUpperCase() !== "CODE128") {
+      try {
+        const retrySvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        retrySvg.setAttribute("class", "barcode");
+        JsBarcode(retrySvg, code, {
+          ...options,
+          format: "CODE128",
+        });
+        return retrySvg.outerHTML;
+      } catch (retryErr) {
+        console.warn("Barcode retry with CODE128 failed for", code, retryErr);
+        return "";
+      }
+    }
     console.warn("Barcode rendering failed for", code, err);
     return "";
   }
@@ -77,7 +96,8 @@ export const printItems = async (
     .map((item, index) => {
       let barcodeHtml = item.sku_code || "-";
       if (includeBarcode && item.sku_code) {
-        const svgString = JsBarcode ? renderBarcodeSvg(JsBarcode, item.sku_code) : "";
+        const format = pickBarcodeFormat(item.sku_code);
+        const svgString = JsBarcode ? renderBarcodeSvg(JsBarcode, item.sku_code, format) : "";
         barcodeHtml = svgString
           ? `${svgString}<div style="font-size: 10px; margin-top: 2px;">${item.sku_code}</div>`
           : item.sku_code;
