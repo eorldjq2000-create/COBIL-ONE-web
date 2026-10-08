@@ -8,7 +8,7 @@ import { DEMO_BRANCHES, DEMO_TASKS } from "@/lib/demoData";
 import { db } from "@/lib/firebase";
 import { collection, query, onSnapshot, orderBy, doc } from "firebase/firestore";
 import { logCollaborationActivity } from "@/lib/collaborationActivity";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
 
 export interface TaskItem {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCoinConfirm } from '@/contexts/CoinConfirmContext';
 import { reportError } from '@/lib/logger';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import { compressImage } from './compressImage';
 
 interface UseJournalOcrProps {

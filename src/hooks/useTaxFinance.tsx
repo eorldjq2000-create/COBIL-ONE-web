@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { vatOf } from "@/lib/sales/orderAmounts"; import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { toKstDateString } from "@/lib/kst";
 import { db } from "@/lib/firebase";
 import { collection, query, limit, getDocs, doc, getDoc } from "firebase/firestore";
@@ -123,25 +123,18 @@ export function useTaxFinance() {
         throw new Error(data.message || data.error || 'Scraping failed');
       }
       if (data.status === 'PARTIAL') {
-        toast(`${t('일부 카드사 동기화 완료')} (${t('신규')} ${data.written ?? 0}${t('건')})`, { icon: '⚠️' });
+        toast.warning(`${t('일부 카드사 동기화 완료')} (${t('신규')} ${data.written ?? 0}${t('건')})`);
         return;
       }
       toast.success(t('카드 승인내역 동기화 완료'));
     } catch (error) {
-      toast((toastInstance) => (
-        <div className="flex flex-col gap-3">
-          <p className="font-bold text-sm">{t('스크래핑 연동 중 오류가 발생했습니다.')}</p>
-          <button 
-            onClick={() => {
-              toast.dismiss(toastInstance.id);
-              handleOpenCardManual();
-            }}
-            className="px-3 py-2 bg-neutral-900 text-white rounded-lg text-xs font-bold w-full"
-          >
-            {t('법인카드 수동 등록하기')}
-          </button>
-        </div>
-      ), { duration: 5000, icon: '⚠️' });
+      toast.error(t('스크래핑 연동 중 오류가 발생했습니다.'), {
+        duration: 5000,
+        action: {
+          label: t('법인카드 수동 등록하기'),
+          onClick: () => handleOpenCardManual(),
+        },
+      });
     } finally {
       setIsScraping(false);
     }

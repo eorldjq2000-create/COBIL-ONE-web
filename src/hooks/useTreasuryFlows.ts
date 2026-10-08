@@ -5,7 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { collection, query, onSnapshot, orderBy, limit } from "firebase/firestore";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
 
 export interface CashFlow {

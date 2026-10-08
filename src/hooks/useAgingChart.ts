@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
 
 export interface AgingBucket {

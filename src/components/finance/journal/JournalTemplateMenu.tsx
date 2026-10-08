@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Bookmark, FolderOpen, Trash2, X, Loader2 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import ModalPortal from '@/components/common/ModalPortal';
 
 export interface TemplateLine {

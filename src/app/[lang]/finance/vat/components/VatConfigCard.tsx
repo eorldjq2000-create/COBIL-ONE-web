@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Settings, Key, ShieldCheck, Save, Loader2 } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import { useApiClient } from '@/lib/apiClient';
 
 interface VatConfigCardProps {

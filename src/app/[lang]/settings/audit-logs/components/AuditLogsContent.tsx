@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { db } from '@/lib/firebase'
 import { collection, query, orderBy, limit, startAfter, getDocs, where } from 'firebase/firestore'
-import toast from 'react-hot-toast'
+import { toast } from 'sonner'
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 
 interface AuditLog {

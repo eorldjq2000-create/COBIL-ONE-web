@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toKstDateString, toKstYearMonth } from '@/lib/kst';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 export interface BudgetAccountInfo {
   code: string; name: string; controlled: boolean; actual: number; pending: number;

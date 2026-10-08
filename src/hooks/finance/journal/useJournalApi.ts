@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { reportError } from '@/lib/logger';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 interface UseJournalApiProps {
   company_code?: string;

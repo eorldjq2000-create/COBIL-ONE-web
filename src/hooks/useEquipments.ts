@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
-import toast from 'react-hot-toast'
+import { toast } from 'sonner'
 import { collection } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { useApiClient } from '@/lib/apiClient'

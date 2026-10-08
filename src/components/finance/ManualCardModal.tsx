@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useApiClient } from '@/lib/apiClient';
-import { toast } from 'react-hot-toast';
+import { toast } from 'sonner';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import ManualCardFormFields from './manual-card/ManualCardFormFields';
 import ModalPortal from '@/components/common/ModalPortal';

@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useApiClient } from '@/lib/apiClient';
 import SubscriptionGuard from '@/components/SubscriptionGuard';
 import { AlertTriangle, FileSpreadsheet } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { doc, getDoc, collection, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';

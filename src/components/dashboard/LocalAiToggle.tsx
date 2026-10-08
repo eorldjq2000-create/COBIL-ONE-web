@@ -5,7 +5,7 @@ import { Sparkles, AlertCircle, HelpCircle, ChevronDown, Check } from "lucide-re
 import { useLanguage } from "@/contexts/LanguageContext";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 
 interface LocalAiToggleProps {
   isAiActive: boolean
