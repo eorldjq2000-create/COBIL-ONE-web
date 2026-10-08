@@ -94,7 +94,7 @@ export const EXPORT_SPECS: Record<ExportEntity, ExportSpec> = {
   },
 };
 
-const SENSITIVE_KEY_REGEX = /(?:password|secret|account_number|account_no|resident_id|rrn|card_number|token|salt|uid_list)/i;
+export const SENSITIVE_KEY_REGEX = /(?:password|secret|account_number|account_no|resident_id|rrn|card_number|token|salt|uid_list)/i;
 
 function extractValue(col: ExportColumn, data: Record<string, unknown>): string | number | null {
   if (col.key.startsWith('_') || SENSITIVE_KEY_REGEX.test(col.key)) {
