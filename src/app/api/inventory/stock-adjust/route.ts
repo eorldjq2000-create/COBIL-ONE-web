@@ -7,7 +7,7 @@ import { parseReasonCode } from "@/lib/inventory/reasonCodes";
 import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequiredError } from "@/lib/inventory/negativeOverride";
 import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
 import { apiError } from "@/lib/apiErrorResponse";
-import { buildStockChange } from "@/lib/inventory/stockChange";
+import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/applyStockChange";
 import { docBranchUid } from "@/lib/branch/docBranch";
 import { emitWebhook } from "@/lib/webhooks/emitWebhook";
 
@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
 
     let pendingAdjustId: string | null = null, pendingAdjustData: Record<string, any> | null = null;
     await adminDb.runTransaction(async (transaction) => {
+      const stockBuffer = createStockTxBuffer();
       pendingAdjustId = null;
       pendingAdjustData = null;
       const itemsRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items");
@@ -85,23 +86,9 @@ export async function POST(request: NextRequest) {
       }
 
       const newQty = type === "IN" ? currentQty + adjustQty : currentQty - adjustQty;
-      const stockChange = buildStockChange({
-        prevQty: currentQty,
-        newQty,
-        safety: itemData.safety_stock == null ? undefined : Number(itemData.safety_stock),
-        prevAvg: itemData.moving_average_cost,
-        itemName: itemData.item_name || materialCode,
-        inbound: type === "IN" ? { qty: adjustQty, unitCost: null } : undefined,
-      });
-
-      transaction.update(itemRef, {
-        quantity: newQty,
-        ...stockChange.itemPatch,
-        updated_at: FieldValue.serverTimestamp()
-      });
 
       const txRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc();
-      const txPayload: Record<string, any> = {
+      const itDoc: Record<string, any> = {
         company_code: company_code,
         item_id: itemDoc.id,
         item_name: itemData.item_name || materialCode,
@@ -114,16 +101,25 @@ export async function POST(request: NextRequest) {
         created_by: verifiedUid,
         user_name: userName,
         memo: "모바일 현장 입출고",
-        ...stockChange.txPatch,
       };
       if (reasonCode) {
-        txPayload.reason_code = reasonCode;
+        itDoc.reason_code = reasonCode;
       }
       if (isNegativeOverride) {
-        txPayload.negative_override = true;
+        itDoc.negative_override = true;
       }
-      txPayload.branch_uid = docBranchUid({ actor: authResult.userData });
-      transaction.set(txRef, txPayload);
+      itDoc.branch_uid = docBranchUid({ actor: authResult.userData });
+
+      applyStockChangeInTx(transaction, stockBuffer, {
+        itemRef,
+        item: { ...itemData, item_name: itemData.item_name || materialCode },
+        prevQty: currentQty,
+        nextQty: newQty,
+        inbound: type === "IN" ? { qty: adjustQty, unitCost: null } : undefined,
+        itemExtra: { updated_at: FieldValue.serverTimestamp() },
+        itRef: txRef,
+        itDoc,
+      });
       pendingAdjustId = txRef.id;
       pendingAdjustData = {
         id: txRef.id,

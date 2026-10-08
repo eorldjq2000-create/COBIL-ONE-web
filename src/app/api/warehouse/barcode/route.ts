@@ -6,7 +6,7 @@ import { checkWritePermission } from "@/utils/permissions";
 import { parseReasonCode } from "@/lib/inventory/reasonCodes";
 import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequiredError } from "@/lib/inventory/negativeOverride";
 import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
-import { buildStockChange } from "@/lib/inventory/stockChange";
+import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/applyStockChange";
 import { docBranchUid } from "@/lib/branch/docBranch";
 
 export async function POST(request: NextRequest) {
@@ -73,6 +73,7 @@ export async function POST(request: NextRequest) {
     const itemRef = adminDb.collection("Companies").doc(userCompanyCode).collection("Lists").doc(listId).collection("Items").doc(scannedItem.id);
     
     await adminDb.runTransaction(async (transaction) => {
+      const stockBuffer = createStockTxBuffer();
       const snap = await transaction.get(itemRef);
       if (!snap.exists) throw new Error("Document missing");
       
@@ -109,25 +110,10 @@ export async function POST(request: NextRequest) {
           throw new Error("INSUFFICIENT_STOCK");
         }
       }
-      
-      const stockChange = buildStockChange({
-        prevQty: currentQty,
-        newQty,
-        safety: currentData?.safety_stock == null ? undefined : Number(currentData?.safety_stock),
-        prevAvg: currentData?.moving_average_cost,
-        itemName: scannedItem.item_name || currentData?.item_name || "",
-        inbound: actionType === 'add' ? { qty: validQty, unitCost: null } : undefined,
-      });
 
-      transaction.update(itemRef, {
-        quantity: Number(newQty),
-        ...stockChange.itemPatch,
-        updated_at: FieldValue.serverTimestamp()
-      });
-      
       // Log transaction
       const txRef = adminDb.collection("Companies").doc(userCompanyCode).collection("Inventory_Transactions").doc();
-      const txPayload: Record<string, any> = {
+      const itDoc: Record<string, any> = {
         company_code: userCompanyCode,
         item_id: scannedItem.id,
         item_name: scannedItem.item_name,
@@ -141,16 +127,25 @@ export async function POST(request: NextRequest) {
         user_name: userName || "Unknown",
         memo: memo?.trim() || null,
         serials: actionType === 'add' ? (serialsToAdd || []) : (selectedSerialsToSubtract || []),
-        ...stockChange.txPatch,
       };
       if (reasonCode) {
-        txPayload.reason_code = reasonCode;
+        itDoc.reason_code = reasonCode;
       }
       if (isNegativeOverride) {
-        txPayload.negative_override = true;
+        itDoc.negative_override = true;
       }
-      txPayload.branch_uid = docBranchUid({ actor: authResult.userData });
-      transaction.set(txRef, txPayload);
+      itDoc.branch_uid = docBranchUid({ actor: authResult.userData });
+
+      applyStockChangeInTx(transaction, stockBuffer, {
+        itemRef,
+        item: { ...currentData, item_name: scannedItem.item_name || currentData?.item_name || "" },
+        prevQty: currentQty,
+        nextQty: Number(newQty),
+        inbound: actionType === 'add' ? { qty: validQty, unitCost: null } : undefined,
+        itemExtra: { updated_at: FieldValue.serverTimestamp() },
+        itRef: txRef,
+        itDoc,
+      });
 
       // Write serial numbers status
       if (actionType === 'add' && serialsToAdd) {

@@ -6,7 +6,7 @@ import { checkWritePermission } from "@/utils/permissions";
 import { parseReasonCode } from "@/lib/inventory/reasonCodes";
 import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequiredError } from "@/lib/inventory/negativeOverride";
 import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
-import { buildStockChange } from "@/lib/inventory/stockChange";
+import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/applyStockChange";
 import { docBranchUid } from "@/lib/branch/docBranch";
 import { emitWebhook } from "@/lib/webhooks/emitWebhook";
 
@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
     let isDuplicate = false, pendingWebhookId: string | null = null, pendingWebhookData: Record<string, any> | null = null;
 
     await adminDb.runTransaction(async (transaction: any) => {
+      const stockBuffer = createStockTxBuffer();
       pendingWebhookId = null;
       pendingWebhookData = null;
       const idempDoc = await transaction.get(idempotencyRef);
@@ -116,41 +117,40 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const stockChange = buildStockChange({
-        prevQty: currentQty,
-        newQty,
-        safety: itemData.safety_stock == null ? undefined : Number(itemData.safety_stock),
-        prevAvg: itemData.moving_average_cost,
-        itemName: item.item_name || itemData.item_name || "",
-        inbound: newQty > currentQty ? { qty: newQty - currentQty, unitCost: null } : undefined,
-      });
-
-      const updatePayload: { quantity: number; status: string; updated_at: any; unit?: string } = {
-        quantity: Number(newQty),
-        ...stockChange.itemPatch,
-        updated_at: FieldValue.serverTimestamp(),
-      };
-      if (newUnit) updatePayload.unit = newUnit;
-      transaction.update(itemRef, updatePayload);
+      let txLogRef: any = null;
+      let itDoc: Record<string, any> | undefined = undefined;
 
       if (txType && diff > 0) {
-        const txLogRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc();
-        const txLogPayload: Record<string, any> = {
+        txLogRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc();
+        itDoc = {
           company_code, list_id: listId, item_id: item.item_id, item_name: item.item_name,
           sku_code: item.sku_code || null, type: txType, quantity: Number(diff),
           prev_quantity: Number(currentQty), next_quantity: Number(newQty),
           memo: memo || "관리자 직접 재고수정", created_at: FieldValue.serverTimestamp(),
           created_by: uid || null, manager_name: userProfile?.user_name || null,
-          ...stockChange.txPatch,
         };
-        if (reasonCode) {
-          txLogPayload.reason_code = reasonCode;
-        }
-        if (isNegativeOverride) {
-          txLogPayload.negative_override = true;
-        }
-        txLogPayload.branch_uid = docBranchUid({ actor: userProfile });
-        transaction.set(txLogRef, txLogPayload);
+        if (reasonCode) itDoc.reason_code = reasonCode;
+        if (isNegativeOverride) itDoc.negative_override = true;
+        itDoc.branch_uid = docBranchUid({ actor: userProfile });
+      }
+
+      const itemExtra: Record<string, any> = {
+        updated_at: FieldValue.serverTimestamp(),
+        ...(newUnit ? { unit: newUnit } : {}),
+      };
+
+      applyStockChangeInTx(transaction, stockBuffer, {
+        itemRef,
+        item: { ...itemData, item_name: item.item_name || itemData.item_name || "" },
+        prevQty: currentQty,
+        nextQty: Number(newQty),
+        inbound: newQty > currentQty ? { qty: newQty - currentQty, unitCost: null } : undefined,
+        itemExtra,
+        itRef: txLogRef,
+        itDoc,
+      });
+
+      if (txLogRef) {
         pendingWebhookId = txLogRef.id;
         pendingWebhookData = {
           id: txLogRef.id, list_id: listId, item_id: item.item_id, sku_code: item.sku_code || null,
