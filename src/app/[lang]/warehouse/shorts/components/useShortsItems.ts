@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, collectionGroup, getDocs, getCountFromServer, onSnapshot, query, where } from "firebase/firestore";
+import { collection, collectionGroup, getCountFromServer, onSnapshot, query, where } from "firebase/firestore";
 import { getScopedDocs } from "@/lib/branch/clientScope";
 import { db } from "@/lib/firebase";
+import { toKstDateString, toKstDateTimeString } from "@/lib/kst";
 import type { WarehouseShortsItem } from "./types";
+import { safetyOf, shortageQty } from "./shorts.logic";
 
 interface UseShortsItemsParams {
   company_code?: string | null;
@@ -26,6 +28,7 @@ export function useShortsItems({ company_code, userName, formatCurrency, t }: Us
 
     let unsubscribe: (() => void) | undefined;
     let isCancelled = false;
+    const numFmt = new Intl.NumberFormat('ko-KR');
 
     const fetchListsAndSubscribe = async () => {
       const listMap: Record<string, string> = {};
@@ -72,37 +75,51 @@ export function useShortsItems({ company_code, userName, formatCurrency, t }: Us
               const listName = listMap[listId] || data.list_name || t("본사 메인 창고");
 
               const qty = Number(data.quantity || 0);
-              const safeQty = Number(data.safety_stock ?? 10);
-              const progress = safeQty <= 0 ? 100 : Math.min(Math.round((qty / (safeQty * 2)) * 100), 100);
+              const safety = safetyOf(data.safety_stock);
+              const shortage = shortageQty(qty, safety);
+
+              const progress = safety === null || safety <= 0
+                ? 0
+                : Math.min(Math.round((qty / (safety * 2)) * 100), 100);
 
               const status = data.status || (qty <= 0 ? "품절" : "부족");
-              const itemTitle = `${data.item_name || data.name || "자재 품목"} (${data.sku_code || data.sku || "SKU-000"})`;
+              const rawItemName = data.item_name || data.name || t("자재 품목");
+              const itemTitle = `${rawItemName} (${data.sku_code || data.sku || "SKU-000"})`;
 
               const createdDate = data.created_at?.seconds
-                ? new Date(data.created_at.seconds * 1000).toISOString().split("T")[0]
+                ? toKstDateString(new Date(data.created_at.seconds * 1000))
                 : data.updated_at?.seconds
-                ? new Date(data.updated_at.seconds * 1000).toISOString().split("T")[0]
-                : new Date().toISOString().split("T")[0];
+                ? toKstDateString(new Date(data.updated_at.seconds * 1000))
+                : toKstDateString();
 
               const unitPrice = Number(data.price || data.unit_price || 0);
+              const safetyDetail = safety !== null
+                ? `${numFmt.format(safety)} EA`
+                : t("안전재고 미설정");
 
               return {
                 id: d.id,
+                itemId: d.id,
+                listId,
+                name: rawItemName,
                 title: itemTitle,
-                status: status,
-                assignee: data.created_by || userName || "창고 관리자",
+                status,
+                assignee: data.created_by || userName || t("창고 관리자"),
                 date: createdDate,
-                progress: progress,
+                progress,
+                safety,
+                shortage,
+                quantity: qty,
                 relations: [
                   { id: "r1", name: t("소속 창고"), detail: listName },
-                  { id: "r2", name: t("현재 수량 / 안전 재고"), detail: `${qty.toLocaleString()} EA / ${safeQty.toLocaleString()} EA` },
+                  { id: "r2", name: t("현재 수량 / 안전 재고"), detail: `${numFmt.format(qty)} EA / ${safetyDetail}` },
                   { id: "r3", name: t("단가 / 잔액"), detail: `${formatCurrency(unitPrice)} (합계: ${formatCurrency(qty * unitPrice)})` },
                 ],
                 logs: [
                   {
                     id: "l1",
-                    timestamp: new Date().toISOString().replace("T", " ").substring(0, 16),
-                    user: userName || "시스템",
+                    timestamp: toKstDateTimeString().substring(0, 16),
+                    user: userName || t("시스템"),
                     action: t("실시간 재고 상태 트래킹 동기화"),
                   },
                 ],

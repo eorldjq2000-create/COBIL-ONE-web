@@ -7405,5 +7405,17 @@
   "거래처 여신 한도를 초과했습니다.": "Client credit limit exceeded.",
   "수주 등록에 실패했습니다.": "Failed to create sales order.",
   "가져올 엑셀 파일을 선택하세요.": "Please select an Excel file to import.",
-  "업로드 양식 다운로드 실패": "Failed to download upload template."
+  "업로드 양식 다운로드 실패": "Failed to download upload template.",
+  "안전재고 미설정": "Safety Stock Not Set",
+  "자재 품목": "Material Item",
+  "창고 관리자": "Warehouse Manager",
+  "시스템": "System",
+  "구매요청 만들기": "Create Purchase Request",
+  "한 번에 50개까지": "Up to 50 items at a time",
+  "구매요청 초안을 만들었습니다": "Purchase request draft created",
+  "삭제된 품목이 포함되어 있습니다": "Contains deleted items",
+  "구매요청 생성 실패": "Failed to create purchase request",
+  "구매요청 바로가기": "Go to Purchase Requests",
+  "전체 선택": "Select All",
+  "선택 해제": "Deselect All"
 }
