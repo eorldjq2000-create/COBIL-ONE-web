@@ -4,12 +4,13 @@ import { calculateItemStatus } from '@/lib/inventory/companyItems';
 import { applyPackFieldsUpdate, InvalidPackFieldsError } from '@/lib/inventory/packUnit';
 import { assertAvailable } from '@/lib/inventory/availableQty';
 import { resolveActorBranchUid } from '@/lib/branch/docBranch';
+import { handleItemLocationUpdate } from './itemLocation';
 
 export { InvalidPackFieldsError };
 
 export const EDITABLE_ITEM_FIELDS = [
   'item_name', 'sku_code', 'unit', 'quantity', 'price', 'safety_stock',
-  'max_stock', 'spec', 'location', 'item_type', 'expiration_date', 'target_client',
+  'max_stock', 'spec', 'location', 'location_id', 'item_type', 'expiration_date', 'target_client',
   'status', 'folder_id', 'pack_unit', 'pack_size',
 ] as const;
 
@@ -22,6 +23,7 @@ export interface UpdateInventoryItemParams {
   uid: string;
   userName: string;
   actorBranchUid?: string;
+  actor?: any;
 }
 
 export class FieldNotEditableError extends Error {
@@ -62,31 +64,28 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
     }
   }
 
-  const docRef = adminDb
-    .collection('Companies')
-    .doc(company_code)
-    .collection('Lists')
-    .doc(listId)
-    .collection('Items')
-    .doc(itemId);
-
+  const docRef = adminDb.collection('Companies').doc(company_code).collection('Lists').doc(listId).collection('Items').doc(itemId);
   const branchUid = params.actorBranchUid ?? (await resolveActorBranchUid(adminDb, company_code, uid));
 
   await adminDb.runTransaction(async (transaction) => {
     const snap = await transaction.get(docRef);
-    if (!snap.exists) {
-      throw new ItemNotFoundError();
-    }
+    if (!snap.exists) throw new ItemNotFoundError();
     const currentData = (snap.data() || {}) as Record<string, unknown>;
-    if (currentData.is_deleted === true) {
-      throw new ItemNotFoundError('삭제된 품목입니다.');
-    }
+    if (currentData.is_deleted === true) throw new ItemNotFoundError('삭제된 품목입니다.');
 
     const updatePayload: Record<string, unknown> = {};
 
-    let quantityChanged = false;
-    let newQty = 0;
+    await handleItemLocationUpdate(
+      transaction,
+      adminDb,
+      company_code,
+      listId,
+      updateData,
+      updatePayload,
+      params.actor ?? (branchUid ? { branch_uid: branchUid } : undefined)
+    );
 
+    let newQty = 0;
     if ('quantity' in updateData) {
       const parsedQty = Number(updateData.quantity);
       if (isNaN(parsedQty) || parsedQty < 0 || !Number.isFinite(parsedQty)) {
@@ -101,16 +100,9 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
       }
 
       if (newQty !== currentQty) {
-        quantityChanged = true;
         const diff = Math.abs(newQty - currentQty);
         const txType = newQty > currentQty ? 'IN' : 'OUT';
-
-        const txRef = adminDb
-          .collection('Companies')
-          .doc(company_code)
-          .collection('Inventory_Transactions')
-          .doc();
-
+        const txRef = adminDb.collection('Companies').doc(company_code).collection('Inventory_Transactions').doc();
         const itemName = typeof updateData.item_name === 'string' && updateData.item_name
           ? updateData.item_name
           : (typeof currentData.item_name === 'string' ? currentData.item_name : '');
@@ -163,9 +155,7 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
             changed_at: Timestamp.now(),
             changed_by: uid,
           });
-          if (history.length > 20) {
-            history.splice(0, history.length - 20);
-          }
+          if (history.length > 20) history.splice(0, history.length - 20);
           updatePayload.price_history = history;
         }
         updatePayload.price = parsedPrice;
@@ -181,7 +171,9 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
         key === 'status' ||
         key === 'safety_stock' ||
         key === 'pack_unit' ||
-        key === 'pack_size'
+        key === 'pack_size' ||
+        key === 'location_id' ||
+        (key === 'location' && typeof updateData.location_id === 'string' && updateData.location_id.trim() !== '')
       ) {
         continue;
       }

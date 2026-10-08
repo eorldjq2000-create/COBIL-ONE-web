@@ -3,53 +3,25 @@ import type { Firestore, DocumentReference } from 'firebase-admin/firestore';
 import { calculateItemStatus } from '@/lib/inventory/companyItems';
 import { buildCreatedItemPayload, validateItemCreate } from '@/services/inventory/itemCreate';
 import { resolveActorBranchUid } from '@/lib/branch/docBranch';
+import { matchLocationByCode } from './itemLocation';
 
 export interface ValidatedImportRow {
-  row: number;
-  values: Record<string, unknown>;
-  raw: Record<string, unknown>;
-  errors: string[];
+  row: number; values: Record<string, unknown>; raw: Record<string, unknown>; errors: string[];
 }
-
 export interface ExistingInventoryItem {
-  id: string;
-  item_name?: string;
-  sku_code?: string;
-  quantity: number;
-  safety_stock: number;
-  price?: number;
-  price_history?: Array<{
-    prev_price: number | null;
-    price: number;
-    changed_at: unknown;
-    changed_by: string;
-  }>;
+  id: string; item_name?: string; sku_code?: string; quantity: number; safety_stock: number; price?: number;
+  price_history?: Array<{ prev_price: number | null; price: number; changed_at: unknown; changed_by: string }>;
 }
-
 export interface CommitImportParams {
-  db: Firestore;
-  company_code: string;
-  listId: string;
-  folderId: string;
-  folderType: string;
-  uid: string;
-  userName: string;
-  rows: ValidatedImportRow[];
-  existingItems: ExistingInventoryItem[];
-  actorBranchUid?: string;
+  db: Firestore; company_code: string; listId: string; folderId: string; folderType: string;
+  uid: string; userName: string; rows: ValidatedImportRow[]; existingItems: ExistingInventoryItem[]; actorBranchUid?: string;
 }
-
 export interface CommitImportResult {
-  mode: 'commit';
-  success: boolean;
-  countNew: number;
-  countUpdate: number;
-  totalProcessed: number;
+  mode: 'commit'; success: boolean; countNew: number; countUpdate: number; totalProcessed: number;
   failedRows: Array<{ row: number; errors: string[]; raw: Record<string, unknown> }>;
 }
 
 const BATCH_CHUNK_SIZE = 200;
-
 function toNum(v: unknown, fallback: number): number {
   if (v === undefined || v === null || v === '') return fallback;
   const n = typeof v === 'number' ? v : Number(v);
@@ -63,12 +35,20 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
   const itemsRef = db.collection('Companies').doc(company_code).collection('Lists').doc(listId).collection('Items');
   const txRef = db.collection('Companies').doc(company_code).collection('Inventory_Transactions');
 
+  let activeLocations: Array<{ id: string; code: string; code_norm?: string; is_active?: boolean; warehouse_id?: string }> = [];
+  try {
+    const locSnap = await db.collection('Companies').doc(company_code).collection('Locations')
+      .where('warehouse_id', '==', listId).get();
+    activeLocations = locSnap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
+  } catch {
+    activeLocations = [];
+  }
+
   const failedRows: CommitImportResult['failedRows'] = [];
   const operations: Array<
     | { type: 'set'; ref: DocumentReference; data: Record<string, unknown> }
     | { type: 'update'; ref: DocumentReference; data: Record<string, unknown> }
   > = [];
-
   let countNew = 0;
   let countUpdate = 0;
 
@@ -83,7 +63,6 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
       failedRows.push({ row: item.row, errors: ['품목명 없음'], raw: item.raw });
       continue;
     }
-
     const skuCode = values.sku_code !== undefined ? String(values.sku_code).trim() : '';
     const match = existingItems.find((i) => i.item_name === itemName && (i.sku_code || '').trim() === skuCode);
 
@@ -101,6 +80,10 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
       for (const k of ['spec', 'location', 'item_type', 'unit', 'pack_unit', 'pack_size', 'target_client']) {
         if (values[k] !== undefined) updateData[k] = values[k];
       }
+      if (values.location !== undefined) {
+        const matched = matchLocationByCode(activeLocations, values.location, listId);
+        if (matched) updateData.location_id = matched.id;
+      }
       if (folderType === 'CONSUMABLE' && values.expiration_date !== undefined) {
         updateData.expiration_date = values.expiration_date;
       }
@@ -108,10 +91,11 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
         const newPrice = toNum(values.price, 0);
         const currPrice = match.price !== undefined ? toNum(match.price, 0) : undefined;
         if (currPrice === undefined || newPrice !== currPrice) {
-          const history = [...(Array.isArray(match.price_history) ? match.price_history : [])];
+          const rawHistory = Array.isArray(match.price_history) ? match.price_history : [];
+          const history = [...rawHistory];
           history.push({
-            prev_price: currPrice !== undefined && Number.isFinite(currPrice) ? currPrice : null,
-            price: newPrice, changed_at: Timestamp.now(), changed_by: uid,
+            prev_price: currPrice !== undefined ? currPrice : null, price: newPrice,
+            changed_at: Timestamp.now(), changed_by: uid,
           });
           if (history.length > 20) history.splice(0, history.length - 20);
           updateData.price_history = history;
@@ -120,7 +104,6 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
         updateData.price = newPrice;
         match.price = newPrice;
       }
-
       operations.push({ type: 'update', ref: itemsRef.doc(match.id), data: updateData });
       if (addQty > 0) {
         operations.push({
@@ -146,6 +129,8 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
         location: String(values.location || '').trim(), item_type: String(values.item_type || '원자재').trim(),
         quantity: initQty, unit: String(values.unit || '개').trim(), safety_stock: initSafety, price: initPrice,
       };
+      const matched = matchLocationByCode(activeLocations, values.location, listId);
+      if (matched) itemCreateData.location_id = matched.id;
       if (folderType === 'CONSUMABLE' && values.expiration_date) itemCreateData.expiration_date = values.expiration_date;
       for (const k of ['max_stock', 'pack_unit', 'pack_size', 'target_client']) {
         if (values[k] !== undefined) itemCreateData[k] = values[k];

@@ -72,7 +72,7 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
       setIsAddingItem(true);
       try {
         const status = newItem.quantity <= newItem.safety_stock ? (newItem.quantity === 0 ? "품절" : "부족") : "정상";
-        const payload = {
+        const payload: Record<string, any> = {
           company_code,
           listId,
           folderId,
@@ -90,6 +90,9 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
           target_client: newItem.target_client || null,
           status
         };
+        if ((newItem as any).location_id) {
+          payload.location_id = (newItem as any).location_id;
+        }
         const res = await dispatchApi("/api/inventory/items", "POST", payload);
         if (res.id) {
           setItems((prev: Item[]) => [{ ...payload, item_id: res.id, updated_at: new Date() } as unknown as Item, ...prev]);
@@ -100,6 +103,7 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
           item_name: "",
           spec: "",
           location: "",
+          location_id: "",
           item_type: "원자재",
           sku_code: "",
           quantity: 0,
@@ -109,7 +113,7 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
           max_stock: 0,
           expiration_date: "",
           target_client: ""
-        });
+        } as any);
       } catch (error: any) {
         console.error(error);
         toast.error(error.message || "자재 등록 실패");

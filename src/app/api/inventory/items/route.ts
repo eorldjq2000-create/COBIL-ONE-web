@@ -6,6 +6,7 @@ import { checkWritePermission } from "@/utils/permissions";
 import { updateInventoryItem } from "@/services/inventory/itemUpdate";
 import { validateItemCreate, buildCreatedItemPayload } from "@/services/inventory/itemCreate";
 import { docBranchUid } from "@/lib/branch/docBranch";
+import { readLocationForItem, applyLocation } from "@/services/inventory/itemLocation";
 
 export async function POST(req: NextRequest) {
   try {
@@ -38,6 +39,11 @@ export async function POST(req: NextRequest) {
       company_code,
       folder_id: folderId,
     });
+
+    if (typeof rawItemData.location_id === 'string' && rawItemData.location_id.trim() !== '') {
+      const loc = await readLocationForItem(null, adminDb, company_code, listId, rawItemData.location_id.trim(), userData);
+      applyLocation(itemPayload, loc);
+    }
 
     const batch = adminDb.batch();
     const docRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc();
@@ -141,6 +147,7 @@ export async function PUT(req: NextRequest) {
       updateData: updateData || {},
       uid,
       userName,
+      actor: userData,
     });
 
     return NextResponse.json({ success: true, message: "Item updated successfully" }, { status: 200 });
@@ -149,12 +156,12 @@ export async function PUT(req: NextRequest) {
     const status = error?.status;
     if (typeof status === 'number' && status < 500) {
       return NextResponse.json(
-        { success: false, error: error.message, field: error?.field },
+        { success: false, error: error.message, code: error?.code, field: error?.field },
         { status }
       );
     }
     return NextResponse.json(
-      { success: false, error: '서버 오류가 발생했습니다.', field: error?.field },
+      { success: false, error: '서버 오류가 발생했습니다.', code: error?.code, field: error?.field },
       { status: 500 }
     );
   }
