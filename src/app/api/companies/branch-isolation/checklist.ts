@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { isRankAtLeast } from '@/lib/branch/rank';
 import { ISOLATED_COLLECTIONS } from '@/lib/branch/docBranch';
+import { HQ_BRANCH_UID } from '@/lib/branch/branchScope';
+import { isHqBranch } from '@/lib/branch/isHqBranch';
 
 export interface ResidualSummary {
   total: number;
@@ -58,14 +60,12 @@ export function classifyCompanyWide(users: any[]): CompanyWideStaff[] {
     const reasons: CompanyWideReason[] = [];
 
     const bUid = typeof user.branch_uid === 'string' ? user.branch_uid.trim() : user.branch_uid;
-    if (!bUid || bUid === 'HQ') {
+    if (!bUid || bUid === HQ_BRANCH_UID) {
       reasons.push('HQ');
     }
-
     if (user.role === 'admin') {
       reasons.push('ROLE');
     }
-
     if (isRankAtLeast(user.rank, '이사')) {
       reasons.push('RANK');
     }
@@ -110,7 +110,7 @@ export function countOrphans(
     }
     const bName = typeof user.branch === 'string' ? user.branch.trim() : '';
     const bUid = typeof user.branch_uid === 'string' ? user.branch_uid.trim() : '';
-    const isHqAlias = bName === '본사' || bName.toUpperCase() === 'HQ';
+    const isHqAlias = isHqBranch(bName);
     if (bName !== '' && !isHqAlias && !bUid) {
       staff++;
     }

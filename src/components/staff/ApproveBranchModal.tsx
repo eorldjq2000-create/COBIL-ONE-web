@@ -5,6 +5,7 @@ import { X, Building2 } from "lucide-react";
 import ModalPortal from "@/components/common/ModalPortal";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { StaffUser } from "@/hooks/useStaffManagement";
+import { HQ_BRANCH_UID } from "@/lib/branch/branchScope";
 import { BranchOption } from "./approveWithBranch.logic";
 
 export interface ApproveBranchModalProps {
@@ -81,7 +82,7 @@ export function ApproveBranchModal({
                       className="w-4 h-4 text-blue-600 focus:ring-blue-500 border-gray-300 dark:border-neutral-700"
                     />
                     <span className="text-sm">
-                      {b.uid === "HQ" ? t("본사") : b.label}
+                      {b.uid === HQ_BRANCH_UID ? t("본사") : b.label}
                     </span>
                   </label>
                 );
