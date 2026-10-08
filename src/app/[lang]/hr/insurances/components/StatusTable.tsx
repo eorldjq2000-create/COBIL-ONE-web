@@ -5,6 +5,7 @@ import { Search, RefreshCw, Users, Edit3, X, Check } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type { InsuranceStatus, InsuranceStatusState } from '@/lib/hr/insurance/types';
 import { formatMonthlyIncome, formatEmployeeName, getInsuranceStatusBadge } from './insuranceView.logic';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface StatusTableProps {
   statuses: InsuranceStatus[];
@@ -151,7 +152,8 @@ export default function StatusTable({
         </div>
       </div>
       {editingItem && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold">{t('보험 정보 수정')} - {editingItem.employee_name}</h3>
@@ -182,6 +184,7 @@ export default function StatusTable({
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

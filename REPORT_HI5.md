@@ -55,3 +55,27 @@ Duration  1.23s (transform 350ms, setup 0ms, import 854ms, tests 46ms, environme
 - `src/hooks/hr/useInsuranceFiling.parts.ts` (신규 parts, 103줄)
 - `src/locales/ko.json` (신규 키 65개 추가, 0 BOM)
 - `REPORT_HI5.md` (본 보고서)
+
+## 5. attempt 2 — 모달 포털 적용 (2026-10-08)
+
+### 수정한 파일 목록 (`owns` 대조)
+- `src/app/[lang]/hr/insurances/components/EventsTable.tsx` (197줄, ModalPortal 적용)
+- `src/app/[lang]/hr/insurances/components/StatusTable.tsx` (192줄, ModalPortal 적용)
+- `REPORT_HI5.md`
+
+### verify 실행 결과 (끝 10줄)
+```
+[Modal Portal] PASS: 903 files scanned, 0 unportaled modal elements (allowed baseline: 8 in 7 files)
+PASS view-inline guard: 0 violations found
+
+ RUN  v4.1.11 A:/안티그래비티/코빌원/MY-DB-p4hi5
+
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  22:52:33
+   Duration  634ms (transform 106ms, setup 0ms, import 146ms, tests 33ms, environment 0ms)
+
+[Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```

@@ -7,6 +7,7 @@ import type { InsuranceEvent, InsuranceStatus, InsuranceFilingState } from '@/li
 import type { HrFilingProfile } from '@/lib/hr/insurance/filingColumns';
 import { formatMonthlyIncome, formatEmployeeName, getEventTypeBadge, getFilingStateBadge, determineBanner } from './insuranceView.logic';
 import FilingDownload from './FilingDownload';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface EventsTableProps {
   events: InsuranceEvent[]; statuses: InsuranceStatus[]; profile: HrFilingProfile | null;
@@ -158,7 +159,8 @@ export default function EventsTable({
         </div>
       </div>
       {editingItem && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold">{t('신고 정보 수정')} - {editingItem.employee_name}</h3>
@@ -187,6 +189,7 @@ export default function EventsTable({
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );
