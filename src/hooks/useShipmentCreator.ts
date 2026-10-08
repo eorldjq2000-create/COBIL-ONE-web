@@ -13,6 +13,7 @@ import {
   buildInstructBody,
   buildInstructLines,
   clampLineQty,
+  applyPreview,
   type InstructLine,
   type OrderItemInput,
 } from "./shipmentInstructLines";
@@ -85,6 +86,22 @@ export function useShipmentCreator() {
     loadOrders();
     loadWarehouses();
   }, [appUser]);
+
+  const previewSeqRef = useRef(0);
+
+  useEffect(() => {
+    if (!selectedOrderId || !selectedWarehouseId) return;
+    const seq = ++previewSeqRef.current;
+    const q = new URLSearchParams({ salesOrderId: selectedOrderId, warehouseId: selectedWarehouseId });
+    apiFetch(`/api/logistics/shipments/picking-preview?${q}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (seq === previewSeqRef.current && data?.rows) {
+          setPickingList((prev) => applyPreview(prev, data.rows));
+        }
+      })
+      .catch(() => {});
+  }, [selectedOrderId, selectedWarehouseId]);
 
   // 수주서 선택 시 남은 수량 기준 지시 행 구성 (bin_location_code 피킹 동선 정렬)
   const handleOrderChange = (orderId: string) => {

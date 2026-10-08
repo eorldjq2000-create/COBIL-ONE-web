@@ -14,9 +14,48 @@ export interface InstructLine {
   remaining: number;
   qty: number;
   bin_location_code: string;
+  match?: 'EXACT' | 'AMBIGUOUS' | 'NOT_FOUND';
+  available?: number;
 }
 
-const DEFAULT_BIN = "WH01-ZONE_UNKNOWN-COL00-ROW0";
+export const DEFAULT_BIN = "WH01-ZONE_UNKNOWN-COL00-ROW0";
+
+export interface PreviewRowInput {
+  item_key: string;
+  location_code?: string | null;
+  match?: 'EXACT' | 'AMBIGUOUS' | 'NOT_FOUND';
+  available?: number;
+}
+
+export function applyPreview(lines: InstructLine[], previewRows?: PreviewRowInput[] | null): InstructLine[] {
+  if (!previewRows || previewRows.length === 0) {
+    return lines;
+  }
+  const previewMap = new Map(previewRows.map((r) => [r.item_key, r]));
+  const updated = lines.map((line) => {
+    const p = previewMap.get(line.item_key);
+    if (!p) return line;
+    const loc = typeof p.location_code === 'string' && p.location_code.trim() ? p.location_code.trim() : null;
+    return {
+      ...line,
+      bin_location_code: loc !== null ? loc : line.bin_location_code,
+      match: p.match,
+      available: p.available,
+    };
+  });
+
+  return [...updated].sort((a, b) => {
+    const aHas = a.bin_location_code !== DEFAULT_BIN && a.bin_location_code.trim() !== '';
+    const bHas = b.bin_location_code !== DEFAULT_BIN && b.bin_location_code.trim() !== '';
+    if (aHas && !bHas) return -1;
+    if (!aHas && bHas) return 1;
+    if (aHas && bHas) {
+      const cmp = a.bin_location_code.localeCompare(b.bin_location_code);
+      if (cmp !== 0) return cmp;
+    }
+    return (a.item_name || '').localeCompare(b.item_name || '');
+  });
+}
 
 export function buildInstructLines(order: { items?: OrderItemInput[] }): InstructLine[] {
   return (order.items ?? [])

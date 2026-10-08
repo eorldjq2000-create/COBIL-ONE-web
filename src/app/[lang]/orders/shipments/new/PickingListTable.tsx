@@ -3,6 +3,7 @@
 import React from "react";
 import { Navigation, MapPin } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { DEFAULT_BIN } from "@/hooks/shipmentInstructLines";
 
 interface PickingItem {
   item_key: string;
@@ -10,6 +11,7 @@ interface PickingItem {
   remaining: number;
   qty: number;
   bin_location_code: string;
+  match?: 'EXACT' | 'AMBIGUOUS' | 'NOT_FOUND';
 }
 
 interface PickingListTableProps {
@@ -68,9 +70,25 @@ export default function PickingListTable({ pickingList, onQtyChange }: PickingLi
                   />
                 </td>
 
-                <td className="py-3 font-mono text-indigo-500 dark:text-indigo-400 flex items-center space-x-1">
-                  <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
-                  <span>{item.bin_location_code}</span>
+                <td className="py-3 font-mono text-indigo-500 dark:text-indigo-400">
+                  <div className="flex items-center space-x-1.5 flex-wrap gap-y-1">
+                    <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>
+                      {!item.bin_location_code || item.bin_location_code === DEFAULT_BIN
+                        ? t('위치 미지정')
+                        : item.bin_location_code}
+                    </span>
+                    {item.match === 'AMBIGUOUS' && (
+                      <span className="text-[11px] font-sans px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                        {t('같은 이름 품목 여러 개')}
+                      </span>
+                    )}
+                    {item.match === 'NOT_FOUND' && (
+                      <span className="text-[11px] font-sans px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
+                        {t('창고에 없음')}
+                      </span>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

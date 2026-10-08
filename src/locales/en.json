@@ -1,4 +1,7 @@
 {
+  "위치 미지정": "Location Not Assigned",
+  "같은 이름 품목 여러 개": "Multiple Items with Same Name",
+  "창고에 없음": "Not in Warehouse",
   "4": "4",
   "검사 보류": "QC Hold",
   "가용": "Available",
