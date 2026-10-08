@@ -4,6 +4,7 @@ import CompanyProfileSection from "@/components/settings/CompanyProfileSection"
 import SubscriptionSection from "@/components/settings/SubscriptionSection"
 import DataExportCard from "@/components/settings/tabs/DataExportCard"
 import IntegrationCenterCard from "@/components/settings/tabs/IntegrationCenterCard"
+import ApiKeysPanel from "@/components/settings/integrations/ApiKeysPanel"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { getRouteLocale } from "@/utils/locale"
 import { apiFetch } from "@/lib/apiClient"
@@ -49,6 +50,7 @@ export function WorkspaceTabContent({
       />
       <CompanyProfileSection appUser={appUser} />
       <IntegrationCenterCard />
+      <ApiKeysPanel />
       <DataExportCard />
       {isMasterOrAdmin && (
         <div className={[
