@@ -1,0 +1,877 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "COBIL-ONE Public API & Webhooks",
+    "version": "1.0.0",
+    "description": "# COBIL-ONE 공개 API 및 웹훅 연동 규격서\n\n본 문서는 COBIL-ONE ERP와 외부 시스템 간의 기계적 연동을 위한 공개 API 및 웹훅 사양서입니다.\n\n---\n\n## 1. 인증 (Authentication)\n- **Bearer 토큰 인증**: 모든 API 요청은 HTTP `Authorization` 헤더에 API 키를 담아 전송해야 합니다.\n  ```http\n  Authorization: Bearer cbk_<keyId>_<secret>\n  ```\n- **키 발급 및 보안**: API 키는 COBIL-ONE 설정 화면에서 관리자가 직접 발급하며, 생성 시 단 1회만 노출됩니다. 키 유출 시 즉시 폐기하고 재발급해야 합니다.\n- 문서 내 표기된 `cbk_<keyId>_<secret>`는 자리표시자(Placeholder)입니다.\n\n---\n\n## 2. 요청 한도 및 일일 쿼터 (Rate Limits & Quota)\n- **분당 요청 한도**: 클라이언트 IP 기준 분당 120회, API 키 기준 분당 60회입니다. 초과 시 `429 RATE_LIMITED` 오류가 반환됩니다.\n- **일일 요청 쿼터 (KST 기준)**: 각 API 키별 하루 요청 **300회**, 문서 읽기 **3,000건**으로 제한됩니다. (회사당 활성 키 최대 2개 지원)\n- **고객 권고 사항**:\n  > \"전체 동기화는 하루 1회 이하로 하고, 변경분은 웹훅 + 단건 조회로 받을 것\"\n  대규모 데이터 전송 시 시스템 부하 방지를 위해 주기적인 전체 조회를 지양하고 실시간 웹훅을 연계해 증분 변경분만 동기화하십시오.\n\n---\n\n## 3. 페이지네이션 (Pagination)\n- 커서 기반 페이지네이션을 지원합니다. (`limit`, `cursor` 쿼리 파라미터)\n- `limit`: 1회 요청 시 최대 반환 건수 (기본 50, 최대 100)\n- `cursor`: 이전 응답의 `next_cursor` 값을 다음 요청의 `cursor`로 전달합니다.\n- `has_more`가 `false`이거나 `next_cursor`가 `null`이면 마지막 페이지입니다.\n\n---\n\n## 4. 오류 처리 (Errors)\n모든 오류 응답은 HTTP 상태 코드와 함께 통일된 JSON 구조로 반환됩니다:\n```json\n{\n  \"error\": {\n    \"code\": \"INVALID_API_KEY\",\n    \"message\": \"유효하지 않은 API 키입니다.\"\n  }\n}\n```\n주요 오류 코드: `INVALID_API_KEY`(401), `INSUFFICIENT_SCOPE`(403), `NOT_FOUND`(404), `RATE_LIMITED`(429), `DAILY_QUOTA_EXCEEDED`(429) 등\n\n---\n\n## 5. 웹훅 서명 검증 (Webhook Signature Verification)\nStandard Webhooks(standardwebhooks.com) 표준 규격을 준수합니다.\n\n### 5.1 요청 헤더\n- `webhook-id`: 고유 이벤트 ID (`evt_...`). 중복 수신 방지를 위한 멱등성 키로 사용합니다.\n- `webhook-timestamp`: 발송 시각의 유닉스 타임스탬프(초 단위, 재시도 시 갱신).\n- `webhook-signature`: `v1,` + base64(HMAC-SHA256(key, `\"{webhook-id}.{webhook-timestamp}.{body}\"`)).\n- `user-agent`: `COBIL-ONE-Webhooks/1`\n\n### 5.2 서명 검증 방법\n웹훅 시크릿 키는 `whsec_<secret>` 형식으로 제공됩니다. HMAC 계산 시 반드시 `whsec_` 접두사를 제거한 뒤 base64로 디코딩한 바이너리 바이트 키를 사용해야 합니다.\n\n```js\n// Node.js 서명 검증 예시\nconst crypto = require('node:crypto');\n\nfunction verifyWebhookSignature(secret, id, ts, rawBody, sigHeader, nowSec) {\n  const key = Buffer.from(secret.slice('whsec_'.length), 'base64');\n  const expected = crypto.createHmac('sha256', key).update(`${id}.${ts}.${rawBody}`).digest('base64');\n  const ok = sigHeader.split(' ').some(s => s.startsWith('v1,') && crypto.timingSafeEqual(Buffer.from(s.slice(3)), Buffer.from(expected))) && Math.abs(nowSec - Number(ts)) <= 300;\n  return ok;\n}\n```\n\n---\n\n## 6. 웹훅 전달 정책 및 고객 권고 사항\n- **순서 비보장**: 분산 네트워크 특성상 이벤트 순서는 보장되지 않습니다. 페이로드의 `timestamp`를 기준으로 정렬하십시오.\n- **중복 수신 가능**: 일시적 네트워크 장애, 동시 발송, 수동 재전송 등으로 인해 동일한 `webhook-id`가 2회 이상 수신될 수 있으므로 `webhook-id`로 반드시 멱등성 처리를 구현하십시오.\n- **시간 오차 검증**: 수신 시각과 `webhook-timestamp`의 차이가 5분(300초) 이내인지 검증하여 재생 공격(Replay Attack)을 차단하십시오.\n- **재시도 및 DLQ 정책**: 즉시 발송 실패 시 매일 09:00 크론 작업에서 최대 3회 재시도(총 4회 실패 시 DEAD 상태로 전환)되며, 72시간 이상 지속 실패 시 엔드포인트가 자동 중지됩니다.\n- **이력 보존**: 웹훅 발송 이력은 생성 후 14일간 보존됩니다."
+  },
+  "servers": [
+    {
+      "url": "https://{host}",
+      "description": "COBIL-ONE 운영 서버",
+      "variables": {
+        "host": {
+          "default": "api.cobil.net",
+          "description": "서비스 호스트 도메인"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/api/v1/{entity}": {
+      "get": {
+        "summary": "엔터티 목록 조회",
+        "description": "지정된 엔터티 컬렉션의 목록을 커서 기반 페이지네이션으로 조회합니다.",
+        "operationId": "listEntities",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entity",
+            "in": "path",
+            "required": true,
+            "description": "조회할 엔터티 유형",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "items",
+                "clients",
+                "sales-orders",
+                "purchase-orders",
+                "journal-entries"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "페이지당 조회 건수 (1~100, 기본값 50)",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "다음 페이지 조회를 위한 커서 문자열",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "목록 조회 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "파라미터 유효성 검증 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API 키 인증 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 부족 또는 플랜 미구독",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "지원하지 않는 엔터티",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청 한도 또는 일일 쿼터 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "공개 API 서비스 일시 중지",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/{entity}/{id}": {
+      "get": {
+        "summary": "엔터티 단건 조회",
+        "description": "식별자(ID)를 기준으로 단건 엔터티 문서를 조회합니다.",
+        "operationId": "getEntityById",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entity",
+            "in": "path",
+            "required": true,
+            "description": "조회할 엔터티 유형",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "items",
+                "clients",
+                "sales-orders",
+                "purchase-orders",
+                "journal-entries"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "엔터티 문서 식별자",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "단건 조회 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "식별자 형식 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API 키 인증 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 부족 또는 플랜 미구독",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "문서를 찾을 수 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청 한도 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "공개 API 서비스 일시 중지",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "sales_order.confirmed": {
+      "post": {
+        "summary": "수주 확정 이벤트",
+        "description": "수주 주문이 확정(승인)되었을 때 발송됩니다.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "고유 이벤트 식별자 (evt_...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "발송 시각 유닉스 초",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "HMAC-SHA256 서명 (v1,...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user-agent",
+            "in": "header",
+            "required": true,
+            "description": "COBIL-ONE-Webhooks/1",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "수신 성공 (2xx 응답)"
+          }
+        }
+      }
+    },
+    "shipment.created": {
+      "post": {
+        "summary": "출하 등록 이벤트",
+        "description": "상품 출하 및 배송 등록이 완료되었을 때 발송됩니다.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "고유 이벤트 식별자 (evt_...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "발송 시각 유닉스 초",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "HMAC-SHA256 서명 (v1,...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user-agent",
+            "in": "header",
+            "required": true,
+            "description": "COBIL-ONE-Webhooks/1",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "수신 성공 (2xx 응답)"
+          }
+        }
+      }
+    },
+    "inventory.adjusted": {
+      "post": {
+        "summary": "재고 조정 이벤트",
+        "description": "재고 실사 또는 수불 조정이 반영되었을 때 발송됩니다.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "고유 이벤트 식별자 (evt_...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "발송 시각 유닉스 초",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "HMAC-SHA256 서명 (v1,...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user-agent",
+            "in": "header",
+            "required": true,
+            "description": "COBIL-ONE-Webhooks/1",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "수신 성공 (2xx 응답)"
+          }
+        }
+      }
+    },
+    "approval.completed": {
+      "post": {
+        "summary": "전자결재 승인 완료 이벤트",
+        "description": "전자결재 문서가 최종 승인 처리되었을 때 발송됩니다.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "고유 이벤트 식별자 (evt_...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "발송 시각 유닉스 초",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "HMAC-SHA256 서명 (v1,...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user-agent",
+            "in": "header",
+            "required": true,
+            "description": "COBIL-ONE-Webhooks/1",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "수신 성공 (2xx 응답)"
+          }
+        }
+      }
+    },
+    "tax_invoice.registered": {
+      "post": {
+        "summary": "세금계산서 등록 이벤트",
+        "description": "전자세금계산서가 발행 및 등록되었을 때 발송됩니다.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "고유 이벤트 식별자 (evt_...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "발송 시각 유닉스 초",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "HMAC-SHA256 서명 (v1,...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user-agent",
+            "in": "header",
+            "required": true,
+            "description": "COBIL-ONE-Webhooks/1",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "수신 성공 (2xx 응답)"
+          }
+        }
+      }
+    },
+    "webhook.test": {
+      "post": {
+        "summary": "웹훅 연결 테스트 이벤트",
+        "description": "웹훅 엔드포인트 연동 검증용 테스트 핑 이벤트입니다.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "description": "고유 이벤트 식별자 (evt_...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "description": "발송 시각 유닉스 초",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "description": "HMAC-SHA256 서명 (v1,...)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user-agent",
+            "in": "header",
+            "required": true,
+            "description": "COBIL-ONE-Webhooks/1",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "수신 성공 (2xx 응답)"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "API Key",
+        "description": "API 키 인증 (`Authorization: Bearer cbk_<keyId>_<secret>`)"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_API_KEY",
+                  "API_KEY_REVOKED",
+                  "API_KEY_EXPIRED",
+                  "INSUFFICIENT_SCOPE",
+                  "PLAN_REQUIRED",
+                  "MODULE_NOT_SUBSCRIBED",
+                  "NOT_FOUND",
+                  "INVALID_PARAM",
+                  "UNKNOWN_PARAM",
+                  "INVALID_CURSOR",
+                  "INVALID_ID",
+                  "RATE_LIMITED",
+                  "DAILY_QUOTA_EXCEEDED",
+                  "PUBLIC_API_DISABLED",
+                  "SERVICE_UNAVAILABLE",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "EntityListResponse": {
+        "type": "object",
+        "required": ["items", "has_more"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "엔터티 레코드 목록",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next_cursor": {
+            "type": ["string", "null"],
+            "description": "다음 페이지 커서 (마지막 페이지인 경우 null)"
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "추가 페이지 존재 여부"
+          }
+        }
+      },
+      "EntityItemResponse": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "엔터티 문서 식별자"
+          }
+        }
+      },
+      "WebhookPayload": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "timestamp",
+          "company_code",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "이벤트 고유 식별자 (evt_...)"
+          },
+          "type": {
+            "type": "string",
+            "description": "이벤트 유형",
+            "enum": [
+              "sales_order.confirmed",
+              "shipment.created",
+              "inventory.adjusted",
+              "approval.completed",
+              "tax_invoice.registered",
+              "webhook.test"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "enum": [1],
+            "description": "페이로드 스키마 버전 (현재: 1)"
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "발송 시각 (KST ISO 8601, e.g. 2026-10-08T15:00:00+09:00)"
+          },
+          "company_code": {
+            "type": "string",
+            "description": "회사 코드"
+          },
+          "data": {
+            "type": "object",
+            "description": "이벤트 페이로드 데이터"
+          }
+        }
+      },
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "description": "품목 식별자" },
+          "item_id": { "type": "string", "description": "품목 고유 번호" },
+          "list_id": { "type": ["string", "null"], "description": "목록 식별자" },
+          "list_name": { "type": ["string", "null"], "description": "목록" },
+          "sku_code": { "type": ["string", "null"], "description": "품목코드" },
+          "item_name": { "type": ["string", "null"], "description": "품목명" },
+          "spec": { "type": ["string", "null"], "description": "규격" },
+          "unit": { "type": ["string", "null"], "description": "단위" },
+          "quantity": { "type": ["number", "null"], "description": "재고수량" },
+          "safety_stock": { "type": ["number", "null"], "description": "안전재고" },
+          "price": { "type": ["number", "null"], "description": "단가" },
+          "status": { "type": ["string", "null"], "description": "상태" },
+          "location": { "type": ["string", "null"], "description": "보관위치" },
+          "item_type": { "type": ["string", "null"], "description": "품목구분" },
+          "expiration_date": { "type": ["string", "null"], "description": "유효기간" },
+          "created_at": { "type": ["string", "null"], "description": "등록일시" }
+        }
+      },
+      "clients": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "description": "거래처 식별자" },
+          "client_name": { "type": ["string", "null"], "description": "거래처명" },
+          "business_number": { "type": ["string", "null"], "description": "사업자등록번호" },
+          "contact": { "type": ["string", "null"], "description": "담당자연락처" },
+          "email": { "type": ["string", "null"], "description": "이메일" },
+          "credit_limit": { "type": ["number", "null"], "description": "신용여신한도" },
+          "created_at": { "type": ["string", "null"], "description": "등록일시" }
+        }
+      },
+      "sales-orders": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "description": "수주 식별자" },
+          "client_id": { "type": ["string", "null"], "description": "거래처 식별자" },
+          "order_number": { "type": ["string", "null"], "description": "수주번호" },
+          "client_name": { "type": ["string", "null"], "description": "거래처명" },
+          "status": { "type": ["string", "null"], "description": "상태" },
+          "delivery_date": { "type": ["string", "null"], "description": "납기일자" },
+          "supply_amount": { "type": ["number", "null"], "description": "공급가액" },
+          "vat": { "type": ["number", "null"], "description": "부가세액" },
+          "total_amount": { "type": ["number", "null"], "description": "합계금액" },
+          "memo": { "type": ["string", "null"], "description": "메모" },
+          "items": {
+            "type": "array",
+            "description": "수주 품목 목록",
+            "items": { "$ref": "#/components/schemas/SalesOrderItem" }
+          },
+          "items_truncated": { "type": ["boolean", "null"], "description": "품목 잘림 여부" },
+          "created_at": { "type": ["string", "null"], "description": "등록일시" }
+        }
+      },
+      "purchase-orders": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "description": "발주 식별자" },
+          "po_number": { "type": ["string", "null"], "description": "발주번호" },
+          "supplier_name": { "type": ["string", "null"], "description": "공급사명" },
+          "expected_date": { "type": ["string", "null"], "description": "납기요청일" },
+          "total_amount": { "type": ["number", "null"], "description": "발주총액" },
+          "status": { "type": ["string", "null"], "description": "상태" },
+          "created_at": { "type": ["string", "null"], "description": "등록일시" }
+        }
+      },
+      "journal-entries": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "description": "전표 식별자" },
+          "date": { "type": ["string", "null"], "description": "전표일자" },
+          "type": { "type": ["string", "null"], "description": "구분" },
+          "description": { "type": ["string", "null"], "description": "적요" },
+          "total_amount": { "type": ["number", "null"], "description": "총금액" },
+          "supply_amount": { "type": ["number", "null"], "description": "공급가액" },
+          "tax_amount": { "type": ["number", "null"], "description": "세액" },
+          "status": { "type": ["string", "null"], "description": "상태" },
+          "client_name": { "type": ["string", "null"], "description": "거래처명" },
+          "project_name": { "type": ["string", "null"], "description": "프로젝트명" },
+          "category": { "type": ["string", "null"], "description": "카테고리" },
+          "lines": {
+            "type": "array",
+            "description": "분개 라인 목록",
+            "items": { "$ref": "#/components/schemas/JournalEntryLine" }
+          },
+          "lines_truncated": { "type": ["boolean", "null"], "description": "라인 잘림 여부" },
+          "created_at": { "type": ["string", "null"], "description": "등록일시" }
+        }
+      },
+      "SalesOrderItem": {
+        "type": "object",
+        "properties": {
+          "item_id": { "type": ["string", "null"] },
+          "sku_code": { "type": ["string", "null"] },
+          "item_name": { "type": ["string", "null"] },
+          "quantity": { "type": ["number", "null"] },
+          "price": { "type": ["number", "null"] },
+          "supply_amount": { "type": ["number", "null"] },
+          "vat": { "type": ["number", "null"] },
+          "total_price": { "type": ["number", "null"] },
+          "shipped_qty": { "type": ["number", "null"] },
+          "remaining_qty": { "type": ["number", "null"] }
+        }
+      },
+      "JournalEntryLine": {
+        "type": "object",
+        "properties": {
+          "account_code": { "type": ["string", "null"] },
+          "account_name": { "type": ["string", "null"] },
+          "debit": { "type": ["number", "null"] },
+          "credit": { "type": ["number", "null"] },
+          "memo": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}
