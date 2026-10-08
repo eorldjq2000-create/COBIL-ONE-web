@@ -62,3 +62,29 @@
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
 exit code: 0
 ```
+
+## attempt 2 (2차)
+### 1. 수정 내용
+- `src/app/api/mrp/generate-po/route.ts`:
+  - `Object.defineProperty(mapped, 'price_source', ...)` 줄 제거 및 `return { ... }` 직접 반환으로 복구.
+  - 계약가 적용 로직(`unitPrice = contract ? contract.contract_unit_price : masterPrice`) 유지.
+  - 라우트 파일 194줄 (200줄 이하 엄수).
+- `src/app/api/mrp/generate-po/route.contract.test.ts`:
+  - `price_source` 단언 4곳 제거, `unit_price` 계약가/마스터가 단언 유지.
+  - 5/5 테스트 PASS.
+
+### 2. verify 실행 결과 (끝 10줄)
+```
+ RUN  v4.1.11 A:/안티그래비티/코빌원/MY-DB-harden1
+
+
+ Test Files  23 passed (23)
+      Tests  139 passed (139)
+   Start at  07:37:15
+   Duration  7.61s (transform 2.71s, setup 0ms, import 78.54s, tests 911ms, environment 4ms)
+
+[Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+exit code: 0
+```
+

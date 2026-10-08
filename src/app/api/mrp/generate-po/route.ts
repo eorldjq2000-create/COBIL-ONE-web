@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
         const unitPrice = contract ? contract.contract_unit_price : masterPrice;
         const itemTotal = orderQty * unitPrice;
 
-        const mapped = {
+        return {
           item_id: itemId,
           item_name: String(it.itemName || it.name || '자재').trim(),
           ...(it.leadTimeDays ? { spec: `리드타임: ${it.leadTimeDays}일` } : {}),
@@ -150,8 +150,6 @@ export async function POST(req: NextRequest) {
           unit_price: unitPrice,
           total_price: itemTotal
         };
-        Object.defineProperty(mapped, 'price_source', { value: contract ? 'CONTRACT' : 'MASTER', enumerable: false, writable: true });
-        return mapped;
       });
 
       const firstItem = items[0] || {};

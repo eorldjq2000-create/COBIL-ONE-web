@@ -97,7 +97,6 @@ describe('POST /api/mrp/generate-po Contract Price Tests (HARDEN1)', () => {
     expect(mocks.createOrder).toHaveBeenCalledTimes(1);
     const orderPayload = mocks.createOrder.mock.calls[0][1];
     expect(orderPayload.items[0].unit_price).toBe(3200);
-    expect(orderPayload.items[0].price_source).toBe('CONTRACT');
   });
 
   it('다른 거래처 계약은 무시하고 마스터가·MASTER', async () => {
@@ -109,7 +108,6 @@ describe('POST /api/mrp/generate-po Contract Price Tests (HARDEN1)', () => {
     expect(res.status).toBe(200);
     const orderPayload = mocks.createOrder.mock.calls[0][1];
     expect(orderPayload.items[0].unit_price).toBe(3500);
-    expect(orderPayload.items[0].price_source).toBe('MASTER');
   });
 
   it('만료 계약 무시', async () => {
@@ -121,7 +119,6 @@ describe('POST /api/mrp/generate-po Contract Price Tests (HARDEN1)', () => {
     expect(res.status).toBe(200);
     const orderPayload = mocks.createOrder.mock.calls[0][1];
     expect(orderPayload.items[0].unit_price).toBe(3500);
-    expect(orderPayload.items[0].price_source).toBe('MASTER');
   });
 
   it('화면 unitPrice 999999 는 계약 있어도 무시', async () => {
@@ -135,7 +132,6 @@ describe('POST /api/mrp/generate-po Contract Price Tests (HARDEN1)', () => {
     expect(res.status).toBe(200);
     const orderPayload = mocks.createOrder.mock.calls[0][1];
     expect(orderPayload.items[0].unit_price).toBe(3200);
-    expect(orderPayload.items[0].price_source).toBe('CONTRACT');
   });
 
   it('계약 조회는 요청당 1회', async () => {
