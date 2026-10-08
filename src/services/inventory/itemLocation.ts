@@ -1,3 +1,4 @@
+import type { Transaction } from 'firebase-admin/firestore';
 import { isCompanyWide, allowedBranchUids, normalizeBranchValue } from '@/lib/branch/branchScope';
 import { readBranchSwitch } from '@/lib/branch/serverScope';
 import { tryNormalizeLocationCode } from '@/lib/inventory/locations/locationCode';
@@ -29,7 +30,7 @@ function assertBranchAccess(
 }
 
 export async function readLocationForItem(
-  tx: any,
+  tx: Transaction | null,
   db: any,
   cc: string,
   listId: string,
@@ -37,7 +38,7 @@ export async function readLocationForItem(
   actor?: LocationActor | any
 ): Promise<{ id: string; code: string }> {
   const locRef = db.collection('Companies').doc(cc).collection('Locations').doc(locationId);
-  const locSnap = tx && typeof tx.get === 'function' ? await tx.get(locRef) : await locRef.get();
+  const locSnap = tx ? await tx.get(locRef) : await locRef.get();
 
   if (!locSnap || !locSnap.exists) {
     throw new ItemLocationError('LOCATION_NOT_FOUND', 400, '지정된 보관 위치를 찾을 수 없습니다.');
@@ -113,7 +114,7 @@ export function matchLocationByCode<T extends {
 }
 
 export async function handleItemLocationUpdate(
-  tx: any,
+  tx: Transaction | null,
   db: any,
   cc: string,
   listId: string,

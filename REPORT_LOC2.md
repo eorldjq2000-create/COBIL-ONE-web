@@ -53,3 +53,9 @@
 
 ## 5. 범위 밖이라 안 고친 발견 사항
 - 없음
+
+## 6. attempt 2 — typeof 분기 제거 및 트랜잭션 보장
+- `src/services/inventory/itemLocation.ts`: `readLocationForItem` 및 `handleItemLocationUpdate`의 `tx` 매개변수 타입을 `Transaction | null`로 명시하고, `typeof tx.get === 'function'` 분기를 제거하여 `const locSnap = tx ? await tx.get(locRef) : await locRef.get();`로 외과적 수정 완료.
+- `src/services/inventory/itemLocation.test.ts`: `tx` 객체가 전달될 때 `tx.get(locRef)`을 호출하여 위치를 정상 조회하는지 검증하는 단위 테스트 추가.
+- `grep -rn "typeof .*\.get === 'function'" src/services/inventory/itemLocation.ts`: 0건 확인 완료.
+- `verify`: 전체 게이트 exit code 0 확인 완료.

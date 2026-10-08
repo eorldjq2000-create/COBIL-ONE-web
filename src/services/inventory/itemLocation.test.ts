@@ -49,6 +49,20 @@ describe('itemLocation service', () => {
       expect(result).toEqual({ id: 'loc-1', code: 'A-01' });
     });
 
+    it('tx 가 제공되면 tx.get 을 호출하여 위치를 조회한다', async () => {
+      const db = mockDbHelper(null);
+      const mockTx = {
+        get: vi.fn(async () => ({
+          exists: true,
+          id: 'loc-tx-1',
+          data: () => ({ warehouse_id: 'wh-1', is_active: true, code: 'B-02' }),
+        })),
+      };
+      const result = await readLocationForItem(mockTx as any, db, 'COMP_1', 'wh-1', 'loc-tx-1');
+      expect(result).toEqual({ id: 'loc-tx-1', code: 'B-02' });
+      expect(mockTx.get).toHaveBeenCalledTimes(1);
+    });
+
     it('지점 격리 켜짐 상태에서 타 지점 창고 위치 접근 시 BRANCH_FORBIDDEN (403) 에러를 던진다', async () => {
       const db = mockDbHelper({ warehouse_id: 'wh-1', is_active: true, code: 'A-01', branch_uid: 'B2' }, true);
       const actor = { uid: 'u1', role: 'MEMBER' as const, branch_uid: 'B1' };
