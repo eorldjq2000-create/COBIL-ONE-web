@@ -54,7 +54,9 @@ const ACCOUNT_DESCRIPTIONS: Record<string, string> = {
   '835': '회수 불능 채권의 대손상각 비용',
   '848': '기타 소액 영업비용',
   '907': '외환 거래 및 환평가 이익',
+  '914': '유형자산 처분으로 발생한 이익',
   '952': '외환 거래 및 환평가 손실',
+  '954': '유형자산 처분으로 발생한 손실',
 };
 
 export const DEFAULT_ACCOUNTS: AccountModel[] = ACCOUNT_CHART.map((acc) => ({

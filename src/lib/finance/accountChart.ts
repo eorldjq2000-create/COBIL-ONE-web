@@ -38,12 +38,13 @@ export const ACCOUNT_CHART: ChartAccount[] = [
   { id: '331', code: '331', name: '자본금', category: '자본' },
   { id: '375', code: '375', name: '이월이익잉여금', category: '자본' },
 
-  // 수익 (3종)
+  // 수익 (4종)
   { id: '401', code: '401', name: '상품매출', category: '수익' },
   { id: '901', code: '901', name: '이자수익', category: '수익' },
   { id: '907', code: '907', name: '외환차익', category: '수익' },
+  { id: '914', code: '914', name: '유형자산처분이익', category: '수익' },
 
-  // 비용 (19종)
+  // 비용 (20종)
   { id: '801', code: '801', name: '급여', category: '비용' },
   { id: '806', code: '806', name: '퇴직급여', category: '비용' },
   { id: '811', code: '811', name: '복리후생비', category: '비용' },
@@ -63,6 +64,7 @@ export const ACCOUNT_CHART: ChartAccount[] = [
   { id: '835', code: '835', name: '대손상각비', category: '비용' },
   { id: '848', code: '848', name: '잡비', category: '비용' },
   { id: '952', code: '952', name: '외환차손', category: '비용' },
+  { id: '954', code: '954', name: '유형자산처분손실', category: '비용' },
 ];
 
 export function findAccount(code: string): ChartAccount | undefined {
