@@ -6,17 +6,9 @@ import { checkWritePermission } from '@/utils/permissions';
 import { FieldValue } from 'firebase-admin/firestore';
 import { toKstDateString } from '@/lib/kst';
 import { docBranchUid } from '@/lib/branch/docBranch';
-import {
-  validateReturnLimits,
-  aggregateReturns,
-  executeReturnWrites,
-} from './aggregateReturns';
-import {
-  ReturnBodySchema,
-  type ReturnMaterialItem,
-  type RawMaterial,
-  type ReturnInvDoc,
-} from './route.parts';
+import { validateReturnLimits, aggregateReturns } from './aggregateReturns';
+import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/applyStockChange';
+import { ReturnBodySchema, type ReturnMaterialItem, type RawMaterial, type ReturnInvDoc } from './route.parts';
 
 export async function POST(request: NextRequest) {
   try {
@@ -93,19 +85,81 @@ export async function POST(request: NextRequest) {
       const dateStr = toKstDateString();
       const nowIso = new Date().toISOString();
 
-      executeReturnWrites({
-        transaction,
-        companyRef,
-        itemsColRef,
-        aggregated,
-        orderId,
-        whId,
-        whName,
-        company_code,
-        dateStr,
-        uid,
-        branchUid,
-      });
+      const stockBuffer = createStockTxBuffer();
+      for (const m of aggregated.matched) {
+        const prevQ = Number(m.invDoc.quantity) || 0;
+        const firstRow = m.rows[0];
+        const hasSingleRow = m.rows.length === 1;
+        const chg = applyStockChangeInTx(transaction, stockBuffer, {
+          itemRef: m.invDoc.ref as any,
+          item: m.invDoc.raw,
+          prevQty: prevQ,
+          nextQty: prevQ + m.totalQty,
+          inbound: { qty: m.totalQty, unitCost: null },
+          fallbackName: firstRow.name,
+          itemExtra: { updated_at: FieldValue.serverTimestamp() },
+          itRef: hasSingleRow ? companyRef.collection('Inventory_Transactions').doc() : undefined,
+          itDoc: hasSingleRow ? {
+            company_code, type: 'IN', sub_type: '자재반납', reason_code: 'RETURN', memo: '생산 자재 반납',
+            order_id: orderId, item_id: m.invDoc.id, item_name: firstRow.name,
+            warehouse_id: whId, warehouse_name: whName, quantity: firstRow.qty, date: dateStr,
+            created_at: FieldValue.serverTimestamp(), created_by: uid, note: `생산 자재 반납 (${orderId})`, branch_uid: branchUid,
+          } : undefined,
+        });
+
+        if (!hasSingleRow) {
+          for (const row of m.rows) {
+            const txRef = companyRef.collection('Inventory_Transactions').doc();
+            transaction.set(txRef, {
+              company_code, type: 'IN', sub_type: '자재반납', reason_code: 'RETURN', memo: '생산 자재 반납',
+              order_id: orderId, item_id: m.invDoc.id, item_name: row.name,
+              warehouse_id: whId, warehouse_name: whName, quantity: row.qty, date: dateStr,
+              created_at: FieldValue.serverTimestamp(), created_by: uid, ...chg.txPatch,
+              note: `생산 자재 반납 (${orderId})`, branch_uid: branchUid,
+            });
+          }
+        }
+      }
+
+      for (const u of aggregated.unmatched) {
+        const newDocRef = itemsColRef.doc();
+        const itemId = newDocRef.id;
+        const firstRow = u.rows[0];
+        const hasSingleRow = u.rows.length === 1;
+        const chg = applyStockChangeInTx(transaction, stockBuffer, {
+          mode: 'create',
+          itemRef: newDocRef as any,
+          prevQty: 0,
+          nextQty: u.totalQty,
+          inbound: { qty: u.totalQty, unitCost: null },
+          fallbackName: u.name,
+          itemExtra: {
+            item_name: u.name, warehouse_id: whId, warehouse_name: whName, company_code,
+            ...(u.matSku ? { sku_code: u.matSku } : {}),
+            created_at: FieldValue.serverTimestamp(), updated_at: FieldValue.serverTimestamp(),
+          },
+          itRef: hasSingleRow ? companyRef.collection('Inventory_Transactions').doc() : undefined,
+          itDoc: hasSingleRow ? {
+            company_code, type: 'IN', sub_type: '자재반납', reason_code: 'RETURN', memo: '생산 자재 반납',
+            order_id: orderId, item_id: itemId, item_name: firstRow.name,
+            warehouse_id: whId, warehouse_name: whName, quantity: firstRow.qty, date: dateStr,
+            created_at: FieldValue.serverTimestamp(), created_by: uid, note: `생산 자재 반납 (${orderId})`, branch_uid: branchUid,
+          } : undefined,
+        });
+
+        if (!hasSingleRow) {
+          for (const row of u.rows) {
+            const txRef = companyRef.collection('Inventory_Transactions').doc();
+            transaction.set(txRef, {
+              company_code, type: 'IN', sub_type: '자재반납', reason_code: 'RETURN', memo: '생산 자재 반납',
+              order_id: orderId, item_id: itemId, item_name: row.name,
+              warehouse_id: whId, warehouse_name: whName, quantity: row.qty, date: dateStr,
+              created_at: FieldValue.serverTimestamp(), created_by: uid, ...chg.txPatch,
+              note: `생산 자재 반납 (${orderId})`, branch_uid: branchUid,
+            });
+          }
+        }
+      }
 
       const newReturnedMaterials: ReturnMaterialItem[] = [
         ...existingReturns,

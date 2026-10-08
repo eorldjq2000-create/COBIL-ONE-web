@@ -1,7 +1,7 @@
 import { Transaction, FieldValue } from 'firebase-admin/firestore';
 import { resolveYield } from './productionYield';
 import { matchInventoryItem } from '@/lib/production/matchInventoryItem';
-import { stockChangeFor } from '@/lib/inventory/stockChangeFor';
+import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/applyStockChange';
 import { toKstDateString } from '@/lib/kst';
 import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 import {
@@ -82,37 +82,46 @@ export async function executeProductionComplete({
     const dateStr = toKstDateString();
 
     // 2. 모든 쓰기 작업 실행 (읽기 완료 후)
+    const stockBuffer = createStockTxBuffer();
     for (const agg of aggregated) {
       const prev = agg.invItem.quantity || 0;
       const totalDec = agg.totalDecrease;
-      const chg = stockChangeFor(agg.invItem, prev, prev - totalDec);
       const itemRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc(agg.invItem.id);
-      transaction.update(itemRef, {
-        quantity: prev - totalDec,
-        updated_at: FieldValue.serverTimestamp(),
-        ...chg.itemPatch,
+      const firstRow = agg.rows[0];
+      const hasSingleRow = agg.rows.length === 1;
+
+      const chg = applyStockChangeInTx(transaction, stockBuffer, {
+        itemRef: itemRef as any,
+        item: agg.invItem,
+        prevQty: prev,
+        nextQty: prev - totalDec,
+        itemExtra: { updated_at: FieldValue.serverTimestamp() },
+        itRef: hasSingleRow ? companyRef.collection('Inventory_Transactions').doc() : undefined,
+        itDoc: hasSingleRow ? {
+          company_code: targetCompanyCode, type: 'OUT', sub_type: '생산출고',
+          item_id: agg.invItem.id, item_name: agg.invItem.item_name || '',
+          warehouse_id: targetWhId, warehouse_name: targetWhName,
+          quantity: firstRow.decreaseQty, date: dateStr,
+          created_at: FieldValue.serverTimestamp(), created_by: verifiedUid,
+          note: `[${productName}] 생산 출고`, branch_uid: branchUid,
+        } : undefined,
       });
 
-      for (let i = 0; i < agg.rows.length; i++) {
-        const row = agg.rows[i];
-        const isLast = i === agg.rows.length - 1;
-        const txRef = companyRef.collection('Inventory_Transactions').doc();
-        transaction.set(txRef, {
-          company_code: targetCompanyCode,
-          type: 'OUT',
-          sub_type: '생산출고',
-          item_id: agg.invItem.id,
-          item_name: agg.invItem.item_name || '',
-          warehouse_id: targetWhId,
-          warehouse_name: targetWhName,
-          quantity: row.decreaseQty,
-          date: dateStr,
-          created_at: FieldValue.serverTimestamp(),
-          created_by: verifiedUid,
-          note: `[${productName}] 생산 출고`,
-          ...(isLast ? chg.txPatch : {}),
-          branch_uid: branchUid,
-        });
+      if (!hasSingleRow) {
+        for (let i = 0; i < agg.rows.length; i++) {
+          const row = agg.rows[i];
+          const isLast = i === agg.rows.length - 1;
+          const txRef = companyRef.collection('Inventory_Transactions').doc();
+          transaction.set(txRef, {
+            company_code: targetCompanyCode, type: 'OUT', sub_type: '생산출고',
+            item_id: agg.invItem.id, item_name: agg.invItem.item_name || '',
+            warehouse_id: targetWhId, warehouse_name: targetWhName,
+            quantity: row.decreaseQty, date: dateStr,
+            created_at: FieldValue.serverTimestamp(), created_by: verifiedUid,
+            note: `[${productName}] 생산 출고`,
+            ...(isLast ? chg.txPatch : {}), branch_uid: branchUid,
+          });
+        }
       }
     }
 
@@ -120,52 +129,50 @@ export async function executeProductionComplete({
       if (productInvItem) {
         const pRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc(productInvItem.id);
         const prevP = productInvItem.quantity || 0;
-        const pChg = stockChangeFor(productInvItem, prevP, prevP + goodQty, { qty: goodQty, unitCost: null }, productName);
-        transaction.update(pRef, { quantity: prevP + goodQty, updated_at: FieldValue.serverTimestamp(), ...pChg.itemPatch });
         const txRef = companyRef.collection('Inventory_Transactions').doc();
-        transaction.set(txRef, {
-          company_code: targetCompanyCode,
-          type: 'IN',
-          sub_type: '생산입고',
-          item_id: productInvItem.id,
-          item_name: productInvItem.item_name || productName,
-          warehouse_id: targetWhId,
-          warehouse_name: targetWhName,
-          quantity: goodQty,
-          date: dateStr,
-          created_at: FieldValue.serverTimestamp(),
-          created_by: verifiedUid,
-          note: '생산 완료 입고',
-          branch_uid: branchUid,
+        applyStockChangeInTx(transaction, stockBuffer, {
+          itemRef: pRef as any,
+          item: productInvItem,
+          prevQty: prevP,
+          nextQty: prevP + goodQty,
+          inbound: { qty: goodQty, unitCost: null },
+          fallbackName: productName,
+          itemExtra: { updated_at: FieldValue.serverTimestamp() },
+          itRef: txRef,
+          itDoc: {
+            company_code: targetCompanyCode, type: 'IN', sub_type: '생산입고',
+            item_id: productInvItem.id, item_name: productInvItem.item_name || productName,
+            warehouse_id: targetWhId, warehouse_name: targetWhName,
+            quantity: goodQty, date: dateStr,
+            created_at: FieldValue.serverTimestamp(), created_by: verifiedUid,
+            note: '생산 완료 입고', branch_uid: branchUid,
+          },
         });
       } else {
         const newInvRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc();
-        transaction.set(newInvRef, {
-          company_code: targetCompanyCode,
-          item_name: productName,
-          warehouse_id: targetWhId,
-          warehouse_name: targetWhName,
-          quantity: goodQty, status: stockChangeFor(null, 0, goodQty, undefined, productName).itemPatch.status,
-          ...(prdSku.trim() ? { sku_code: prdSku.trim() } : {}),
-          created_at: FieldValue.serverTimestamp(),
-          created_by: verifiedUid,
-          updated_at: FieldValue.serverTimestamp(),
-        });
         const txRef = companyRef.collection('Inventory_Transactions').doc();
-        transaction.set(txRef, {
-          company_code: targetCompanyCode,
-          type: 'IN',
-          sub_type: '생산입고',
-          item_id: newInvRef.id,
-          item_name: productName,
-          warehouse_id: targetWhId,
-          warehouse_name: targetWhName,
-          quantity: goodQty,
-          date: dateStr,
-          created_at: FieldValue.serverTimestamp(),
-          created_by: verifiedUid,
-          note: '생산 완료 입고 (신규 생성)',
-          branch_uid: branchUid,
+        applyStockChangeInTx(transaction, stockBuffer, {
+          mode: 'create',
+          itemRef: newInvRef as any,
+          prevQty: 0,
+          nextQty: goodQty,
+          fallbackName: productName,
+          itemExtra: {
+            company_code: targetCompanyCode, item_name: productName,
+            warehouse_id: targetWhId, warehouse_name: targetWhName,
+            ...(prdSku.trim() ? { sku_code: prdSku.trim() } : {}),
+            created_at: FieldValue.serverTimestamp(), created_by: verifiedUid,
+            updated_at: FieldValue.serverTimestamp(),
+          },
+          itRef: txRef,
+          itDoc: {
+            company_code: targetCompanyCode, type: 'IN', sub_type: '생산입고',
+            item_id: newInvRef.id, item_name: productName,
+            warehouse_id: targetWhId, warehouse_name: targetWhName,
+            quantity: goodQty, date: dateStr,
+            created_at: FieldValue.serverTimestamp(), created_by: verifiedUid,
+            note: '생산 완료 입고 (신규 생성)', branch_uid: branchUid,
+          },
         });
       }
     }

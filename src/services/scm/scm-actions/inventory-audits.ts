@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
-import { stockChangeFor } from "@/lib/inventory/stockChangeFor";
+import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/applyStockChange";
 import { docBranchUid, resolveActorBranchUid } from "@/lib/branch/docBranch";
 import type { ScmActionContext } from "./types";
 
@@ -31,6 +31,7 @@ export async function handleAuditInventory(context: ScmActionContext) {
   let totalLossAmount = 0;
 
   await adminDb.runTransaction(async (transaction: any) => {
+    const stockBuffer = createStockTxBuffer();
     const itemRefs = items.map((it: any) => companyRef.collection("Lists").doc(it.list_id).collection("Items").doc(it.item_id));
     const itemSnaps = await Promise.all(itemRefs.map((ref: any) => transaction.get(ref)));
 
@@ -63,25 +64,29 @@ export async function handleAuditInventory(context: ScmActionContext) {
         if (!isValidPhysicalQty(it.physical_qty)) throw Object.assign(new Error("400 INVALID_PHYSICAL_QTY"), { status: 400 });
         const itemData = itemSnaps[i].data() || {};
         const currentQty = Number(itemData.quantity ?? 0);
-        const chg = stockChangeFor(itemData, currentQty, it.physical_qty, it.physical_qty > currentQty ? { qty: it.physical_qty - currentQty, unitCost: null } : undefined);
         const itemRef = companyRef.collection("Lists").doc(it.list_id).collection("Items").doc(it.item_id);
-        transaction.update(itemRef, {
-          quantity: it.physical_qty,
-          ...chg.itemPatch,
-          updated_at: new Date().toISOString(),
+        const hasDiff = it.physical_qty !== currentQty;
+        const diff = Math.abs(it.physical_qty - currentQty);
+        const txRef = hasDiff ? companyRef.collection("Inventory_Transactions").doc() : undefined;
+        const itDoc = hasDiff ? {
+          company_code, item_id: it.item_id, item_name: itemData.item_name || it.item_id,
+          list_id: it.list_id, type: it.physical_qty > currentQty ? "IN" : "OUT", quantity: diff,
+          previous_quantity: currentQty, new_quantity: it.physical_qty,
+          created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: "시스템 (실사 자동반영)",
+          memo: "재고 실사 반영", reason_code: "AUDIT_DIFF", audit_draft_id: auditRef.id,
+          branch_uid: actorBranch,
+        } : undefined;
+
+        applyStockChangeInTx(transaction, stockBuffer, {
+          itemRef,
+          item: itemData,
+          prevQty: currentQty,
+          nextQty: it.physical_qty,
+          inbound: it.physical_qty > currentQty ? { qty: it.physical_qty - currentQty, unitCost: null } : undefined,
+          itemExtra: { updated_at: new Date().toISOString() },
+          itRef: txRef,
+          itDoc,
         });
-        if (it.physical_qty !== currentQty) {
-          const diff = Math.abs(it.physical_qty - currentQty);
-          const txRef = companyRef.collection("Inventory_Transactions").doc();
-          transaction.set(txRef, {
-            company_code, item_id: it.item_id, item_name: itemData.item_name || it.item_id,
-            list_id: it.list_id, type: it.physical_qty > currentQty ? "IN" : "OUT", quantity: diff,
-            previous_quantity: currentQty, new_quantity: it.physical_qty, ...chg.txPatch,
-            created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: "시스템 (실사 자동반영)",
-            memo: "재고 실사 반영", reason_code: "AUDIT_DIFF", audit_draft_id: auditRef.id,
-            branch_uid: actorBranch,
-          });
-        }
       }
     }
   });
@@ -97,6 +102,7 @@ export async function handleCfoResolveAudit(context: ScmActionContext) {
   const actorBranch = (context as any).actorBranchUid ?? (await resolveActorBranchUid(adminDb, context.company_code, uid));
 
   await adminDb.runTransaction(async (transaction: any) => {
+    const stockBuffer = createStockTxBuffer();
     const draftSnap = await transaction.get(draftRef);
     if (!draftSnap.exists) throw Object.assign(new Error("Draft not found"), { status: 404 });
     const draftData = draftSnap.data()!;
@@ -130,26 +136,30 @@ export async function handleCfoResolveAudit(context: ScmActionContext) {
       if (!isValidPhysicalQty(it.physical_qty)) throw Object.assign(new Error("400 INVALID_PHYSICAL_QTY"), { status: 400 });
       const itemData = itemSnaps[i].data() || {};
       const currentQty = Number(itemData.quantity ?? 0);
-      const chg = stockChangeFor(itemData, currentQty, it.physical_qty, it.physical_qty > currentQty ? { qty: it.physical_qty - currentQty, unitCost: null } : undefined);
       const itemRef = companyRef.collection("Lists").doc(it.list_id).collection("Items").doc(it.item_id);
-      transaction.update(itemRef, {
-        quantity: it.physical_qty,
-        ...chg.itemPatch,
-        updated_at: new Date().toISOString(),
+      const hasDiff = it.physical_qty !== currentQty;
+      const diff = Math.abs(it.physical_qty - currentQty);
+      const txRef = hasDiff ? companyRef.collection("Inventory_Transactions").doc() : undefined;
+      const itDoc = hasDiff ? {
+        company_code: context.company_code || draftData.company_code,
+        item_id: it.item_id, item_name: itemData.item_name || it.item_id,
+        list_id: it.list_id, type: it.physical_qty > currentQty ? "IN" : "OUT", quantity: diff,
+        previous_quantity: currentQty, new_quantity: it.physical_qty,
+        created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: "CFO 승인자",
+        memo: "재고 실사 반영", reason_code: "AUDIT_DIFF", audit_draft_id: draftId,
+        branch_uid: docBranchUid({ actor: { branch_uid: actorBranch }, source: draftData }),
+      } : undefined;
+
+      applyStockChangeInTx(transaction, stockBuffer, {
+        itemRef,
+        item: itemData,
+        prevQty: currentQty,
+        nextQty: it.physical_qty,
+        inbound: it.physical_qty > currentQty ? { qty: it.physical_qty - currentQty, unitCost: null } : undefined,
+        itemExtra: { updated_at: new Date().toISOString() },
+        itRef: txRef,
+        itDoc,
       });
-      if (it.physical_qty !== currentQty) {
-        const diff = Math.abs(it.physical_qty - currentQty);
-        const txRef = companyRef.collection("Inventory_Transactions").doc();
-        transaction.set(txRef, {
-          company_code: context.company_code || draftData.company_code,
-          item_id: it.item_id, item_name: itemData.item_name || it.item_id,
-          list_id: it.list_id, type: it.physical_qty > currentQty ? "IN" : "OUT", quantity: diff,
-          previous_quantity: currentQty, new_quantity: it.physical_qty, ...chg.txPatch,
-          created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: "CFO 승인자",
-          memo: "재고 실사 반영", reason_code: "AUDIT_DIFF", audit_draft_id: draftId,
-          branch_uid: docBranchUid({ actor: { branch_uid: actorBranch }, source: draftData }),
-        });
-      }
     }
   });
 
