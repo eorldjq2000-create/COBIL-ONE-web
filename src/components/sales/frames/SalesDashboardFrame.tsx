@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import SalesCopilotSection from './sub/SalesCopilotSection';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useGuideTour } from "@/contexts/GuideTourContext";
+import SalesReportPanel from '@/components/sales/report/SalesReportPanel';
 
 const SalesRevenueChart = dynamic(() => import('./sub/SalesRevenueChart'), {
   ssr: false,
@@ -171,6 +172,9 @@ export default function SalesDashboardFrame({
              {t('지난 달 대비 코호트 리텐션 및 신규 영업 성공률이 소폭 상승했습니다.')}</p>
         </div>
       </div>
+
+      {/* Sales Report Panel (SREP1) */}
+      <SalesReportPanel />
 
       {/* Middle Chart */}
       <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm shrink-0">

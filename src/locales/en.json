@@ -7435,5 +7435,19 @@
   "정말 이 고객사를 삭제하시겠습니까?": "Are you sure you want to delete this customer?",
   "고객사가 성공적으로 삭제되었습니다.": "Customer has been deleted successfully.",
   "고객사 삭제 실패": "Failed to delete customer",
-  "활성": "Active"
+  "활성": "Active",
+  "영업 보고서": "Sales Report",
+  "5,000건까지만 집계했습니다": "Aggregated up to 5,000 orders only",
+  "이번 달": "This Month",
+  "지난 달": "Last Month",
+  "올해": "This Year",
+  "데이터를 불러오지 못했습니다.": "Failed to load data.",
+  "월별 매출": "Monthly Sales",
+  "년월": "Year/Month",
+  "수주 건수": "Order Count",
+  "거래처 상위": "Top Clients",
+  "거래처 상위 20": "Top 20 Clients",
+  "순위": "Rank",
+  "상태별 건수": "Count by Status",
+  "데이터가 없습니다.": "No data available."
 }
