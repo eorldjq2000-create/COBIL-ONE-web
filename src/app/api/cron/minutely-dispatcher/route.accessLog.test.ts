@@ -17,6 +17,7 @@ vi.mock('../sweep-ocr-jobs/route', () => ({ GET: mockSweepOcrJobs }));
 vi.mock('../token-lots/route', () => ({ GET: vi.fn().mockResolvedValue({ status: 200 }) }));
 vi.mock('../outbox-relay/route', () => ({ GET: vi.fn().mockResolvedValue({ status: 200 }) }));
 vi.mock('../company-purge/route', () => ({ GET: vi.fn().mockResolvedValue({ status: 200 }) }));
+vi.mock('@/lib/webhooks/webhookMaintenance', () => ({ runWebhookMaintenance: vi.fn().mockResolvedValue({ companies: 0, retried: 0, delivered: 0, dead: 0, disabled: 0, purged: 0 }) }));
 
 vi.mock('@/lib/cronAuth', () => ({ isAuthorizedCron: vi.fn().mockReturnValue(true) }));
 

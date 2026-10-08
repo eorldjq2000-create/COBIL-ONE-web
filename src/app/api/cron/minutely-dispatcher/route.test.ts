@@ -27,6 +27,7 @@ vi.mock('../token-lots/route', () => ({
 vi.mock('../outbox-relay/route', () => ({
   GET: (req: any) => mockOutboxRelay(req),
 }));
+vi.mock('@/lib/webhooks/webhookMaintenance', () => ({ runWebhookMaintenance: vi.fn().mockResolvedValue({ companies: 0, retried: 0, delivered: 0, dead: 0, disabled: 0, purged: 0 }) }));
 
 let mockRunDate: string | undefined = undefined;
 let mockDbThrow = false;

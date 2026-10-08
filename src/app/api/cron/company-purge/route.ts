@@ -82,6 +82,13 @@ export async function GET(request: Request | NextRequest) {
         }
       }
 
+      // WebhookConfigs 및 PublicApiKeys 삭제 (실패 시 PURGED로 변경하지 않고 중단)
+      await db.collection('WebhookConfigs').doc(companyId).delete();
+      const keysSnap = await db.collection('PublicApiKeys').where('company_code', '==', companyId).get();
+      for (const keyDoc of keysSnap.docs) {
+        await keyDoc.ref.delete();
+      }
+
       // (2) 회사 문서 tombstone + PURGED 완전 덮어쓰기
       const purgedCompanyData = {
         ...tombstone(companyData, COMPANY_TOMBSTONE_FIELDS),

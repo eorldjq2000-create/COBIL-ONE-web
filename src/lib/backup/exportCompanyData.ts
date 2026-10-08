@@ -1,6 +1,6 @@
 import { getAdminDb, getBackupBucket } from '@/lib/firebase-admin';
 
-export const EXCLUDED_COLLECTIONS = new Set(['Backups', 'IdempotentKeys', 'Idempotent_Hashes', 'Private', 'AccessLogs']);
+export const EXCLUDED_COLLECTIONS = new Set(['Backups', 'IdempotentKeys', 'Idempotent_Hashes', 'Private', 'AccessLogs', 'WebhookDeliveries']);
 export const MAX_DOCUMENT_LIMIT = 100000;
 
 const SENSITIVE_KEYWORDS_REGEX = /(secret|password|passwd|api_?key|access_?token|refresh_?token|id_?token|fcm_?tokens?|billing_?key)/i;

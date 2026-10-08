@@ -9,6 +9,7 @@ import { GET as outboxRelay } from '../outbox-relay/route';
 import { GET as companyPurge } from '../company-purge/route';
 import { GET as accessLogSeal } from '../access-log-seal/route';
 import { billingDaily } from '@/services/billing/billingDaily';
+import { runWebhookMaintenance } from '@/lib/webhooks/webhookMaintenance';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -104,6 +105,17 @@ async function dispatchCron(request: Request) {
           results.billingDaily = 500;
         }
       }
+    }
+
+    // 5. 웹훅 유지관리 (C-W2b)
+    try {
+      const db = getAdminDb();
+      const webhookSummary = await runWebhookMaintenance(db);
+      console.log('[minutely-dispatcher] webhookMaintenance summary:', webhookSummary);
+      results.webhookMaintenance = 200;
+    } catch (err) {
+      console.warn('[minutely-dispatcher] Failed to run webhookMaintenance:', err);
+      results.webhookMaintenance = 500;
     }
 
     return NextResponse.json({ success: true, results });

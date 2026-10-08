@@ -55,8 +55,9 @@ describe('GET /api/cron/company-purge', () => {
 
     mocks.getAdminDb.mockReturnValue({
       collection: (col: string) => ({
+        doc: () => ({ delete: vi.fn() }),
         where: () => ({
-          get: async () => ({ docs: col === 'Companies' ? mockCompanies : mockUsers }),
+          get: async () => ({ docs: col === 'Companies' ? mockCompanies : col === 'PublicApiKeys' ? [] : mockUsers }),
           limit: (num?: number) => ({
             get: async () => ({ docs: typeof num === 'number' ? mockUsers.slice(0, num) : mockUsers }),
           }),
