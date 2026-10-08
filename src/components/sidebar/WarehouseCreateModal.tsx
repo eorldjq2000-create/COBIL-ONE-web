@@ -5,6 +5,7 @@ import { X, Building2 } from 'lucide-react'
 import { useLanguage } from "@/contexts/LanguageContext";
 import ModalPortal from "@/components/common/ModalPortal";
 import { isHqBranch } from "@/lib/branch/isHqBranch";
+import { HQ_BRANCH_UID, COMMON_BRANCH } from "@/lib/branch/branchScope";
 
 interface WarehouseCreateModalProps {
   isCreateModalOpen: boolean
@@ -32,14 +33,14 @@ export default function WarehouseCreateModal({
     const { t } = useLanguage();
   if (!isCreateModalOpen) return null
 
-  const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || isHqBranch(appUser?.branch) || appUser?.custom_permissions?.canViewAllBranches
+  const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || isHqBranch(appUser?.branch_uid || appUser?.branch) || appUser?.custom_permissions?.canViewAllBranches
 
   // 모달이 열릴 때 지사 사원은 자기 지점으로 강제 세팅
   React.useEffect(() => {
-    if (!isHQAuth && appUser?.branch) {
-      setNewBranchId(appUser.branch)
+    if (!isHQAuth && (appUser?.branch_uid || appUser?.branch)) {
+      setNewBranchId(appUser?.branch_uid || appUser.branch)
     } else {
-      setNewBranchId("") // 본사는 기본 공용창고
+      setNewBranchId(COMMON_BRANCH) // 본사는 기본 공용(공통)창고
     }
   }, [isHQAuth, appUser, setNewBranchId])
 
@@ -85,15 +86,15 @@ export default function WarehouseCreateModal({
                 onChange={e => setNewBranchId(e.target.value)}
                 className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
-                <option value="">{t('-- 없음 (공용 창고) --')}</option>
-                <option value="본사">{t('본사 (본사 전용)')}</option>
+                <option value={COMMON_BRANCH}>{t('-- 없음 (공용 창고) --')}</option>
+                <option value={HQ_BRANCH_UID}>{t('본사 (본사 전용)')}</option>
                 {branches.map(b => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}
               </select>
             ) : (
               <div className="px-3 py-2 border border-neutral-200 dark:border-neutral-800 rounded-lg bg-neutral-50 dark:bg-neutral-950 text-xs font-bold text-neutral-600 dark:text-neutral-450">
-                {t('소속 지점 자동 지정: [')}{appUser?.branch || "미확인 지사"}]
+                {t('소속 지점 자동 지정: [')}{appUser?.branch_uid || appUser?.branch || "미확인 지사"}]
               </div>
             )}
             <p className="text-[10px] text-neutral-400 mt-1 pl-1">

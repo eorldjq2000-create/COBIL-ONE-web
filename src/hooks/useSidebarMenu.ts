@@ -3,6 +3,7 @@
 import { useSidebarAuth } from "./sidebar/useSidebarAuth"
 import { useSidebarUI } from "./sidebar/useSidebarUI"
 import { useSidebarWarehouse } from "./sidebar/useSidebarWarehouse"
+import { resolveWarehouseBranchUid } from "./sidebar/useWarehouseMutations"
 import { getPlanLimits } from "@/lib/planLimits"
 import { addDoc, collection, serverTimestamp } from "firebase/firestore"
 import { db } from "@/lib/firebase"
@@ -55,10 +56,14 @@ export function useSidebarMenu(onClose: () => void) {
       return
     }
 
+    const branchUid = resolveWarehouseBranchUid(auth.appUser, ui.newBranchId)
+
     warehouse.createListMutation.mutate({
       company_code: auth.appUser.company_code,
       list_name: ui.newListName.trim(),
-      branch_id: ui.newBranchId
+      branch_id: ui.newBranchId || null,
+      branch_uid: branchUid,
+      appUser: auth.appUser
     }, {
       onSuccess: () => {
         ui.setNewListName("")
@@ -86,11 +91,13 @@ export function useSidebarMenu(onClose: () => void) {
   const handleCreateFolder = async () => {
     if (!ui.newFolderName.trim() || !auth.appUser?.company_code) return
     try {
+      const folderBranchUid = resolveWarehouseBranchUid(auth.appUser)
       await addDoc(collection(db, "Companies", auth.appUser.company_code, "Inventory_Folders"), {
         folder_name: ui.newFolderName.trim(),
         order: warehouse.folders.length,
         company_code: auth.appUser.company_code,
         branch_id: (auth.appUser as any).branch_id ?? auth.appUser.branch ?? null,
+        branch_uid: folderBranchUid,
         created_at: serverTimestamp()
       })
       toast.success("새 폴더가 추가되었습니다.")

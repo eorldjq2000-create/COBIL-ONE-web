@@ -1,33 +1,67 @@
 import { z } from "zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { db } from "@/lib/firebase"
+import { HQ_BRANCH_UID, COMMON_BRANCH, normalizeBranchValue } from "@/lib/branch/branchScope"
+import { isHqBranch } from "@/lib/branch/isHqBranch"
 import { warehouseQueryKeys } from "./warehouseQueryKeys"
+
+export function resolveWarehouseBranchUid(user?: any, selectedBranch?: string | null): string {
+  const isHQ = user?.role === 'master' || user?.role === 'admin' || isHqBranch(user?.branch_uid || user?.branch) || Boolean(user?.custom_permissions?.canViewAllBranches)
+  if (!isHQ) {
+    const rawBranch = user?.branch_uid || user?.branch
+    const norm = normalizeBranchValue(rawBranch)
+    if (!norm || norm === HQ_BRANCH_UID || norm === COMMON_BRANCH || isHqBranch(norm)) return HQ_BRANCH_UID
+    return norm
+  }
+  if (selectedBranch !== undefined && selectedBranch !== null && selectedBranch !== '') {
+    if (isHqBranch(selectedBranch) || selectedBranch === HQ_BRANCH_UID) return HQ_BRANCH_UID
+    if (selectedBranch === COMMON_BRANCH || normalizeBranchValue(selectedBranch) === COMMON_BRANCH) return COMMON_BRANCH
+    const norm = normalizeBranchValue(selectedBranch)
+    return norm ?? selectedBranch
+  }
+  if (isHqBranch(user?.branch_uid || user?.branch)) return HQ_BRANCH_UID
+  return COMMON_BRANCH
+}
 
 export const ListSchema = z.object({
   list_name: z.coerce.string().min(1, "창고 이름을 입력해주세요."),
-  branch_id: z.string().nullish().catch(null)
+  branch_id: z.string().nullish().catch(null),
+  branch_uid: z.string().nullish().catch(null)
 })
 
-export function useWarehouseMutations(company_code: string | undefined) {
+export function useWarehouseMutations(company_code: string | undefined, appUser?: any) {
   const queryClient = useQueryClient()
 
   const createListMutation = useMutation({
-    mutationFn: async (payload: { company_code: string, list_name: string, branch_id: string }) => {
+    mutationFn: async (payload: { company_code: string, list_name: string, branch_id?: string | null, branch_uid?: string | null, appUser?: any }) => {
       const parseResult = ListSchema.safeParse(payload)
       if (!parseResult.success) {
         console.error("Validation Error:", parseResult.error.issues)
         throw new Error(parseResult.error.issues[0].message)
       }
 
+      const currentUser = payload.appUser ?? appUser
+      let resolvedUid: string | null = null
+      if (currentUser) {
+        resolvedUid = resolveWarehouseBranchUid(currentUser, payload.branch_uid ?? payload.branch_id)
+      } else if (payload.branch_uid !== undefined && payload.branch_uid !== null) {
+        resolvedUid = resolveWarehouseBranchUid(undefined, payload.branch_uid)
+      }
+
       const { addDoc, collection, serverTimestamp } = await import("firebase/firestore")
-      return addDoc(collection(db, "Companies", payload.company_code, "Inventory_Lists"), {
+      const docData: Record<string, any> = {
         company_code: payload.company_code,
         list_name: parseResult.data.list_name,
         branch_id: parseResult.data.branch_id || null,
         is_deleted: false,
         created_at: serverTimestamp(),
         version: 1
-      })
+      }
+      if (resolvedUid !== null) {
+        docData.branch_uid = resolvedUid
+      }
+
+      return addDoc(collection(db, "Companies", payload.company_code, "Inventory_Lists"), docData)
     },
     onMutate: async (variables) => {
       const { toast } = await import("sonner")
@@ -57,7 +91,7 @@ export function useWarehouseMutations(company_code: string | undefined) {
   })
 
   const updateListMutation = useMutation({
-    mutationFn: async (payload: { company_code: string, listId: string, list_name: string, branch_id?: string }) => {
+    mutationFn: async (payload: { company_code: string, listId: string, list_name: string, branch_id?: string | null, branch_uid?: string | null }) => {
       const parseResult = ListSchema.safeParse(payload)
       if (!parseResult.success) {
         console.error("Validation Error:", parseResult.error.issues)
