@@ -88,6 +88,8 @@ export interface YearEndSettlementResult {
   determinedLocalTax: number;
   paidTax: number;
   settlement: number;
+  localTaxPaid: number;
+  localSettlement: number;
   warnings: string[];
   verified: boolean;
 }

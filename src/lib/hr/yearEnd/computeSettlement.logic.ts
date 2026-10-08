@@ -4,62 +4,11 @@ import {
   YearEndDeductionInputs,
   YearEndSettlementResult,
 } from './types';
-
-/**
- * [원 단위 절사 규칙]
- * 국세기본법 제86조 및 소득세법 제136조에 따라 세액(산출세액, 세액공제액, 결정세액, 지방소득세 등) 계산 시
- * 10원 미만의 단수는 절사(버림)합니다. (예: 12,349원 -> 12,340원)
- */
-function truncate10(amount: number): number {
-  if (!Number.isFinite(amount) || amount <= 0) return 0;
-  return Math.floor(amount / 10) * 10;
-}
-
-/**
- * 근로소득공제 계산 (소득세법 제47조)
- */
-function calcEarnedIncomeDeduction(salary: number, table: TaxTable): number {
-  if (salary <= 0) return 0;
-  const brackets = table.earnedIncomeDeduction.brackets;
-  let deduction = 0;
-  const matched = brackets.find((b) => salary > b.min && (b.max === null || salary <= b.max));
-  if (matched) {
-    const excess = Math.max(0, salary - matched.excessOver);
-    deduction = matched.baseDeduction + excess * matched.rate;
-  }
-  if (table.earnedIncomeDeduction.maxDeduction > 0) {
-    deduction = Math.min(deduction, table.earnedIncomeDeduction.maxDeduction);
-  }
-  return Math.min(salary, Math.floor(deduction));
-}
-
-/**
- * 근로소득세액공제 계산 (소득세법 제59조)
- */
-function calcEarnedIncomeCredit(calculatedTax: number, salary: number, table: TaxTable): number {
-  if (calculatedTax <= 0) return 0;
-  const rule = table.earnedIncomeCredit;
-  const creditAmount =
-    calculatedTax <= rule.taxThreshold
-      ? calculatedTax * rule.belowRate
-      : rule.aboveBase + (calculatedTax - rule.taxThreshold) * rule.aboveRate;
-
-  let limit = 740_000;
-  for (const lim of rule.limits) {
-    if (lim.maxSalary === null || salary <= lim.maxSalary) {
-      if (lim.excessRate && lim.excessThreshold) {
-        const excessSalary = Math.max(0, salary - lim.excessThreshold);
-        const computedLimit = lim.baseLimit - excessSalary * lim.excessRate;
-        limit = lim.minLimitFloor ? Math.max(lim.minLimitFloor, computedLimit) : computedLimit;
-      } else {
-        limit = lim.baseLimit;
-      }
-      break;
-    }
-  }
-
-  return truncate10(Math.min(creditAmount, limit));
-}
+import {
+  calcEarnedIncomeCredit,
+  calcEarnedIncomeDeduction,
+  truncate10,
+} from './computeSettlement.parts';
 
 /**
  * 2026 귀속 연말정산 결정세액 및 차감징수세액 순수 계산 함수
@@ -179,6 +128,20 @@ export function computeSettlement(
   const paidTax = Math.floor(rawPaidTax);
   const settlement = determinedTax - paidTax;
 
+  let localTaxPaid = 0;
+  if (typeof annual.localTaxPaid === 'number' && Number.isFinite(annual.localTaxPaid)) {
+    if (annual.localTaxPaid < 0) {
+      warnings.push(`지방소득세 기납부액은 음수일 수 없습니다: ${annual.localTaxPaid}`);
+      localTaxPaid = 0;
+    } else {
+      localTaxPaid = Math.floor(annual.localTaxPaid);
+    }
+  } else {
+    localTaxPaid = truncate10(paidTax * table.localTaxRate);
+    warnings.push('지방소득세 기납부액 미입력 — 소득세 기납부의 10%로 추정');
+  }
+  const localSettlement = determinedLocalTax - localTaxPaid;
+
   return {
     earnedIncomeDeduction,
     personalDeduction,
@@ -190,6 +153,8 @@ export function computeSettlement(
     determinedLocalTax,
     paidTax,
     settlement,
+    localTaxPaid,
+    localSettlement,
     warnings,
     verified: Boolean(table.verified),
   };

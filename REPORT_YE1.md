@@ -44,3 +44,26 @@
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
 ```
+
+## attempt 2 — 지방소득세 기납부·차감징수 추가 (코덱스 교차 검수 정정)
+
+### 1. 변경 내역
+- `src/lib/hr/yearEnd/types.ts`: `YearEndSettlementResult`에 `localTaxPaid: number`, `localSettlement: number` 추가 (기존 필드 보존).
+- `src/lib/hr/yearEnd/computeSettlement.parts.ts`: 200줄 제한 준수를 위해 순수 헬퍼 함수(`truncate10`, `calcEarnedIncomeDeduction`, `calcEarnedIncomeCredit`)를 분리 생성 (58줄).
+- `src/lib/hr/yearEnd/computeSettlement.logic.ts`: 지방소득세 기납부액(`localTaxPaid`) 유한수 입력 처리(음수 시 0 보정 + 경고) 및 미입력 시 소득세 기납부의 10% 추정(`truncate10(paidTax * table.localTaxRate)`) + 안내 경고 추가, 차감징수 지방소득세(`localSettlement = determinedLocalTax - localTaxPaid`) 계산 로직 반영 (162줄).
+- `src/lib/hr/yearEnd/computeSettlement.local.test.ts`: 입력값 반영, 미입력 10% 추정 + 경고, 음수 입력 0 + 경고, 환급(음수 localSettlement), 결정세액 0일 때 determinedLocalTax 0, 1차 계산 필드 정합성 등 6개 단위 테스트 작성 및 통과 (75줄).
+
+### 2. verify 실행 결과 끝 10줄
+
+```text
+ RUN  v4.1.11 A:/안티그래비티/코빌원/MY-DB-p4ye1
+
+
+ Test Files  3 passed (3)
+      Tests  20 passed (20)
+   Start at  21:00:21
+   Duration  286ms (transform 118ms, setup 0ms, import 185ms, tests 14ms, environment 0ms)
+
+[Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
