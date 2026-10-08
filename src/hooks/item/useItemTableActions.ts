@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { collection, query, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { Item } from "./types";
+import { calculateItemStatus } from "@/lib/inventory/itemStatus";
 import { useItemTableSubmitActions } from "./useItemTableSubmitActions";
 interface UseItemTableActionsParams { [key: string]: any; listId: string; folderId: string; }
 export function useItemTableActions(params: UseItemTableActionsParams) {
@@ -71,7 +72,7 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
       }
       setIsAddingItem(true);
       try {
-        const status = newItem.quantity <= newItem.safety_stock ? (newItem.quantity === 0 ? "품절" : "부족") : "정상";
+        const status = calculateItemStatus(newItem.quantity, newItem.safety_stock);
         const payload: Record<string, any> = {
           company_code,
           listId,

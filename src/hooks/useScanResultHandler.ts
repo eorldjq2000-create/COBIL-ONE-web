@@ -10,6 +10,7 @@ import { useUnifiedScan } from "@/hooks/scan/useUnifiedScan";
 import type { ScanResolveItem } from "@/lib/barcode/resolveScan";
 import { useSerialManager } from "./scan-handler/useSerialManager";
 import { useScanApiActions } from "./scan-handler/useScanApiActions";
+import { calculateItemStatus } from "@/lib/inventory/itemStatus";
 
 interface UseScanResultHandlerProps {
   listId: string;
@@ -32,10 +33,6 @@ export function useScanResultHandler({ listId, onClose }: UseScanResultHandlerPr
   const serialManager = useSerialManager(setActionQty);
   const apiActions = useScanApiActions({ listId, onClose, setIsProcessing });
 
-  const calculateStatus = (qty: number, safety: number) => {
-    if (qty === 0) return "품절";
-    return qty < safety ? "부족" : "정상";
-  };
 
   const loadItemDetails = async (itemId: string, code: string) => {
     if (!appUser?.company_code) return;
@@ -160,7 +157,7 @@ export function useScanResultHandler({ listId, onClose }: UseScanResultHandlerPr
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
-    await apiActions.handleRegisterSubmit({ e, scanResult, newItemName, newItemQty, calculateStatus });
+    await apiActions.handleRegisterSubmit({ e, scanResult, newItemName, newItemQty, calculateStatus: calculateItemStatus });
   };
 
   const resetState = () => {

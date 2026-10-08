@@ -22,11 +22,7 @@ export interface Item {
   available?: number
 }
 
-export const calculateItemStatus = (qty: number, safety: number): "정상" | "부족" | "품절" => {
-  if (qty === 0) return "품절"
-  if (qty < safety) return "부족"
-  return "정상"
-}
+export { calculateItemStatus } from '@/lib/inventory/itemStatus';
 
 export async function fetchMasterData(company_code: string): Promise<{ warehouses: Warehouse[]; items: Item[] }> {
   const listsRef = query(
