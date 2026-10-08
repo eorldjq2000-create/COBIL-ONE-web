@@ -8,7 +8,7 @@
 | R1 | 관리자앱 회사 수정 API 가 점검표 없이 `branch_isolation` 을 켤 수 있다(`COBIL-admin/.../companies/[code]/route.ts:9,80-82`) | **채택** | 관리자앱은 `false` 만 허용(긴급 끄기), `true` 는 400 "대표가 코빌원 설정에서 켭니다". 계약 H1-ADM |
 | R2 | 관리자앱 회사 이동이 `is_approved:true, branch_uid:null` 로 만들어 격리 회사의 전사 조회자가 된다(`users/[uid]/route.ts:138-151`) | **채택** | 대상 회사가 켜져 있으면 `is_approved:false`(승인 대기 → 화면 승인 때 지점 필수). 꺼진 회사는 그대로. H1-ADM |
 | R3 | 지점 코드 가입이 삭제·불일치 지점이어도 지점 없이 가입된다(`resolveJoinBranch.ts:32-42` — 초대 이름 경로 :50 은 이미 막음) | **채택** | 켠 회사에서 코드 경로도 branch_uid 미해결이면 `BRANCH_CHANGED`. H1C |
-| R4 | `readBranchSwitch` 가 읽기 실패를 false(꺼짐)로 처리 — 장애 순간 전사 데이터 반환(`serverScope.ts:8-15`) | **채택** | 문서 없음·필드 없음만 false, 읽기 예외는 throw(호출 API 는 기존 apiError 로 500). H1C |
+| R4 | `readBranchSwitch` 가 읽기 실패를 false(꺼짐)로 처리 — 장애 순간 전사 데이터 반환(`serverScope.ts:8-15`) | **채택(변형)** | 문서 없음·필드 없음만 false, 읽기 예외는 **true**(켜진 것으로 간주 — 전사 사용자는 영향 없고 지점 직원만 좁아짐. throw 는 호출 28곳이 500 이 되고 기존 테스트 mock 이 깨져 배제). H1C |
 | R5 | 일반 지점 변경이 `allowed_branch_uids`·`canViewAllBranches` 를 유지 | **기각** | 상위 설계 §3 의 의도된 분리: 추가 열람 지점·전 지점 권한은 대표가 권한 탭에서 명시적으로 준 것. 대신 점검표 R9 명단에 이 사람들이 보이게 해 켜기 전 대표가 확인 |
 | R6 | 전근 승인 중 지점 조회 오류면 이름만 기록하고 성공(`transferHandlers.ts:106-142`) | **채택** | 켠 회사에서는 조회 오류·미해결이면 409 `BRANCH_CHANGED`, 이름만 기록 금지. 꺼진 회사는 그대로. H1C |
 | R7 | 점검표가 `''`·삭제된 지점 uid·잘못된 타입을 정상으로 센다 | **부분 채택** | `''` 은 잔여로: `count(where('branch_uid','>',''))` 로 변경(문자열 외 타입은 범위 필터에서 자동 제외 = 잔여). 삭제된 지점 uid 는 기각 — 새는 방향이 아니라 지점 직원에게 안 보이는 방향(fail-closed) |
