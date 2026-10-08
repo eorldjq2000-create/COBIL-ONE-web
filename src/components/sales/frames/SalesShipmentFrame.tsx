@@ -7,6 +7,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { toast } from 'sonner';
+import { getScopedDocs } from "@/lib/branch/clientScope";
+import { downloadEdi856 } from "./SalesShipmentFrame.parts";
 
 interface SalesShipmentFrameProps { salesOrders: any[]; canWrite: boolean; onRefresh?: () => void; }
 export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }: SalesShipmentFrameProps) {
@@ -20,7 +22,7 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
   useEffect(() => {
     const cc = appUser?.company_code;
     if (!cc) return;
-    getDocs(query(collection(db, "Companies", cc, "Inventory_Lists"), where("is_deleted", "==", false)))
+    getScopedDocs(query(collection(db, "Companies", cc, "Inventory_Lists"), where("is_deleted", "==", false)))
       .then((snap) => setWarehouses(snap.docs.map((d) => ({ id: d.id, name: `[${d.data().branch_id || "공통"}] ${d.data().list_name || d.data().name || d.id}` }))))
       .catch(console.error);
   }, [appUser]);
@@ -75,18 +77,8 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
       toast.error(err.message || t('출하 처리 실패'));
     } finally { setSubmittingId(null); }
   };
-  const handleEdiDownload = async (orderId: string) => {
-    try {
-      const res = await apiFetch('/api/scm/edi856/sftp', { method: 'POST', body: JSON.stringify({ orderId }) });
-      const data = await res.json();
-      if (!res.ok || !data.success) return toast.error(data.error || 'EDI 856 처리 실패');
-      if (data.mode === 'auto') return toast.success(t('거래처 SFTP로 자동 전송되었습니다.'));
-      const blob = new Blob([data.ediText], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob), a = document.createElement('a');
-      a.href = url; a.download = `EDI856_ASN_${orderId}.edi`; a.click();
-      URL.revokeObjectURL(url);
-      toast.success(t('ASN 파일이 다운로드되었습니다.'));
-    } catch (err: any) { toast.error(err.message || 'EDI 856 요청 실패'); }
+  const handleEdiDownload = (orderId: string) => {
+    void downloadEdi856(apiFetch, orderId, t);
   };
   return (
     <div className="w-full h-full p-6 bg-slate-50 dark:bg-neutral-900 overflow-y-auto">

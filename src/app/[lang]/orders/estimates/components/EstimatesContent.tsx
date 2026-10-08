@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { collection, onSnapshot, getDocs } from "firebase/firestore";
+import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Estimate, EstimateItem } from "../types";
 import { EstimateDetailModal } from "./EstimateDetailModal";
+import { subscribeScoped } from "@/lib/branch/clientScope";
 
 export default function EstimatesContent() {
   const { t, formatCurrency } = useLanguage();
@@ -26,7 +27,7 @@ export default function EstimatesContent() {
     if (!cc) return;
 
     // 1. 실시간 견적서 목록 로드 (onSnapshot 연동)
-    const unsub = onSnapshot(
+    const unsub = subscribeScoped(
       collection(db, "Companies", cc, "Estimates"),
       (snap) => {
         const list = snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any }));

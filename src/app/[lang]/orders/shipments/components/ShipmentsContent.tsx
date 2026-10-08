@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { collection, onSnapshot, query, orderBy, limit } from "firebase/firestore";
+import { collection, query, orderBy, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
+import { subscribeScoped } from "@/lib/branch/clientScope";
 
 import { Shipment } from "./types";
 import { ShipmentsHeader } from "./ShipmentsHeader";
@@ -29,7 +30,7 @@ export default function ShipmentsContent() {
       orderBy("created_at", "desc"),
       limit(200)
     );
-    const unsub = onSnapshot(
+    const unsub = subscribeScoped(
       q,
       (snap) => {
         const list = snap.docs.map((doc) => ({ id: doc.id, ...(doc.data() as any) }));
@@ -39,7 +40,8 @@ export default function ShipmentsContent() {
       (err) => {
         console.error("출하 목록 로드 실패:", err);
         setLoading(false);
-      }
+      },
+      { orderBy: "created_at", direction: "desc", limit: 200 }
     );
 
     return () => unsub();

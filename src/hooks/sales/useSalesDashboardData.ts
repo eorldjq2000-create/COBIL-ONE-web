@@ -3,6 +3,7 @@ import { collection, getDocs, limit, onSnapshot, orderBy, query, where } from 'f
 import { db } from '@/lib/firebase'
 import { getViewableBranchSet, isCompanyWideScope } from '@/utils/permissions'
 import { isHqBranch } from '@/lib/branch/isHqBranch'
+import { getScopedDocs, subscribeScoped, getClientBranchScope } from '@/lib/branch/clientScope'
 
 interface UseSalesDashboardDataOptions {
   appUser: any
@@ -45,7 +46,8 @@ export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSales
       const month = kstDate.getUTCMonth() + 1
       const startDate = `${year}-${String(month).padStart(2, '0')}-01`
       const startOfMonthDate = new Date(`${startDate}T00:00:00+09:00`)
-      const filterBranch = getFilterBranch()
+      const isScoped = getClientBranchScope() !== 'ALL'
+      const filterBranch = isScoped ? null : getFilterBranch()
       let salesOrderQuery = query(
         collection(db, 'Companies', appUser.company_code, 'SalesOrders'),
         where('created_at', '>=', startOfMonthDate)
@@ -57,7 +59,7 @@ export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSales
       }
       // ponytail: 규칙상 목록 100건 상한 — 월 100건 넘는 고객은 서버 집계 API 로
       salesOrderQuery = query(salesOrderQuery, limit(100))
-      const snapshot = await getDocs(salesOrderQuery)
+      const snapshot = await getScopedDocs(salesOrderQuery, { limit: 100 })
       const orders = snapshot.docs.map(document => ({ id: document.id, ...(document.data() as any) }))
       orders.sort((left: any, right: any) =>
         (right.created_at?.toMillis?.() || 0) - (left.created_at?.toMillis?.() || 0)
@@ -94,7 +96,8 @@ export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSales
   const loadInventoryAlarms = useCallback(() => {
     if (!appUser?.company_code) return
 
-    const filterBranch = getFilterBranch()
+    const isScoped = getClientBranchScope() !== 'ALL'
+    const filterBranch = isScoped ? null : getFilterBranch()
     const constraints: any[] = [where('is_alarm', '==', true)]
     if (filterBranch) {
       constraints.push(
@@ -105,7 +108,7 @@ export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSales
     }
     constraints.push(orderBy('created_at', 'desc'), limit(50))
 
-    return onSnapshot(
+    return subscribeScoped(
       query(collection(db, 'Companies', appUser.company_code, 'Inventory_Transactions'), ...constraints),
       snapshot => {
         const alarms = snapshot.docs.map(document => ({ id: document.id, ...(document.data() as any) }))
@@ -113,7 +116,9 @@ export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSales
           (right.created_at?.toMillis?.() || 0) - (left.created_at?.toMillis?.() || 0)
         )
         setInventoryAlarms(alarms)
-      }
+      },
+      undefined,
+      { orderBy: 'created_at', direction: 'desc', limit: 50 }
     )
   }, [appUser?.company_code, getFilterBranch])
 

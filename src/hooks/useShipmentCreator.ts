@@ -8,6 +8,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { apiFetch } from "@/lib/apiClient";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { getScopedDocs } from "@/lib/branch/clientScope";
 import {
   buildInstructBody,
   buildInstructLines,
@@ -59,7 +60,7 @@ export function useShipmentCreator() {
           where("status", "in", INSTRUCTABLE_STATUSES),
           limit(100)
         );
-        const snap = await getDocs(q);
+        const snap = await getScopedDocs(q, { baseDisjunctions: 3, limit: 100 });
         setOrders(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SalesOrder, "id">) })));
       } catch {
         toast.error(t("수주 대장 목록을 불러오지 못했습니다."));
@@ -69,7 +70,7 @@ export function useShipmentCreator() {
     const loadWarehouses = async () => {
       try {
         const q = query(collection(db, "Companies", cc, "Inventory_Lists"), where("is_deleted", "==", false));
-        const snap = await getDocs(q);
+        const snap = await getScopedDocs(q);
         const list = snap.docs.map((d) => {
           const data = d.data();
           return { id: d.id, name: `[${data.branch_id || t("공통")}] ${data.list_name || ""}` };

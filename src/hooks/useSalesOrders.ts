@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
-import { collection, query, getDocs, getDoc, doc, onSnapshot, orderBy, limit, startAfter } from "firebase/firestore";
+import { collection, query, getDocs, orderBy, limit, startAfter } from "firebase/firestore";
 import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
 import { Client, Estimate, SalesOrder, OrderItem, mapSalesOrderDoc } from "./sales-orders/salesOrderTypes";
+import { subscribeScoped, getScopedDocs, getClientBranchScope } from "@/lib/branch/clientScope";
+import { fetchOrderItems } from "./useSalesOrders.parts";
 
 export type { Client, Estimate, SalesOrder, OrderItem };
 
@@ -28,15 +30,20 @@ export function useSalesOrders() {
       orderBy("created_at", "desc"),
       limit(50)
     );
-    const unsubOrders = onSnapshot(qOrders, (snapshot) => {
-      const ordersData = snapshot.docs.map(mapSalesOrderDoc);
-      setSalesOrders(ordersData);
-      if (snapshot.docs.length > 0) {
-        setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
-      }
-      setHasMore(snapshot.docs.length === 50);
-      setLoading(false);
-    });
+    const unsubOrders = subscribeScoped(
+      qOrders,
+      (snapshot) => {
+        const ordersData = snapshot.docs.map(mapSalesOrderDoc);
+        setSalesOrders(ordersData);
+        if (snapshot.docs.length > 0) {
+          setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
+        }
+        setHasMore(snapshot.docs.length === 50);
+        setLoading(false);
+      },
+      undefined,
+      { orderBy: "created_at", direction: "desc", limit: 50 }
+    );
 
     fetchClients();
 
@@ -130,33 +137,17 @@ export function useSalesOrders() {
 
   const getOrderItems = async (orderId: string) => {
     if (!appUser?.company_code) return [];
-    try {
-      const orderRef = doc(db, "Companies", appUser.company_code, "SalesOrders", orderId);
-      const orderSnap = await getDoc(orderRef);
-      if (orderSnap.exists()) {
-        const orderData = orderSnap.data();
-        if (Array.isArray(orderData?.items) && orderData.items.length > 0) {
-          return orderData.items.map((it: Record<string, unknown>) => ({
-            item_name: String(it.item_name || ""),
-            qty: Number(it.quantity ?? it.qty) || 0,
-            unit_price: Number(it.price ?? it.unit_price) || 0,
-            item_id: (it.item_id as string | null) ?? null,
-          })) as OrderItem[];
-        }
-      }
-      const snap = await getDocs(
-        collection(db, "Companies", appUser.company_code, "SalesOrders", orderId, "Items")
-      );
-      return snap.docs.map(d => d.data() as OrderItem);
-    } catch (err) {
-      console.error(err);
-      toast.error("수주서 상세 품목 로드 실패");
-      return [];
-    }
+    return fetchOrderItems(appUser.company_code, orderId);
   };
 
   const loadMore = async () => {
     if (!appUser?.company_code || !lastVisible || !hasMore || isLoadingMore) return;
+
+    const scope = getClientBranchScope();
+    if (Array.isArray(scope) && scope.length > 28) {
+      console.warn("branch scope exceeds 28, cursor pagination limited to first page");
+      return;
+    }
 
     setIsLoadingMore(true);
     try {
@@ -166,7 +157,11 @@ export function useSalesOrders() {
         startAfter(lastVisible),
         limit(50)
       );
-      const snapshot = await getDocs(nextQ);
+      const snapshot = await getScopedDocs(nextQ, {
+        orderBy: "created_at",
+        direction: "desc",
+        limit: 50,
+      });
       const ordersData = snapshot.docs.map(mapSalesOrderDoc);
 
       setSalesOrders(prev => {

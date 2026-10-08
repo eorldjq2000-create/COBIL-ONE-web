@@ -3,6 +3,7 @@ import { collection, getDocs, onSnapshot, query, where, limit } from 'firebase/f
 import { db } from '@/lib/firebase'
 import { getViewableBranchSet, isCompanyWideScope } from '@/utils/permissions'
 import { isHqBranch } from '@/lib/branch/isHqBranch'
+import { getScopedDocs, subscribeScoped, getClientBranchScope } from '@/lib/branch/clientScope'
 
 interface UseSalesCatalogDataOptions {
   appUser: any
@@ -19,7 +20,7 @@ export function useSalesCatalogData({ appUser, currentViewBranchId }: UseSalesCa
 
     const kstDate = new Date(Date.now() + 9 * 60 * 60 * 1000)
     const startDate = `${kstDate.getUTCFullYear()}-${String(kstDate.getUTCMonth() + 1).padStart(2, '0')}-01`
-    return onSnapshot(
+    return subscribeScoped(
       query(
         collection(db, 'Companies', appUser.company_code, 'Collections'),
         where('date', '>=', startDate)
@@ -54,34 +55,38 @@ export function useSalesCatalogData({ appUser, currentViewBranchId }: UseSalesCa
 
     const loadItems = async () => {
       try {
-        const listsSnapshot = await getDocs(
+        const listsSnapshot = await getScopedDocs(
           query(
             collection(db, 'Companies', appUser.company_code, 'Inventory_Lists'),
             where('is_deleted', '==', false)
           )
         )
         let listDocuments = listsSnapshot.docs
-        const isCompanyWide = isCompanyWideScope(appUser?.rank, appUser?.role)
-        const isHeadquartersView =
-          !currentViewBranchId || currentViewBranchId === 'ALL' || isHqBranch(currentViewBranchId)
+        const isScoped = getClientBranchScope() !== 'ALL'
 
-        if (!isCompanyWide || !isHeadquartersView) {
-          if (isCompanyWide) {
-            listDocuments = listDocuments.filter(document => {
-              const branchId = document.data().branch_id || '공통'
-              return branchId === '공통' || branchId === currentViewBranchId
-            })
-          } else {
-            const viewableBranches = getViewableBranchSet(
-              appUser?.rank,
-              appUser?.role,
-              appUser?.branch,
-              appUser?.custom_permissions?.allowedBranches
-            )
-            listDocuments = listDocuments.filter(document => {
-              const branchId = document.data().branch_id || '공통'
-              return branchId === '공통' || (viewableBranches !== 'ALL' && viewableBranches.has(branchId))
-            })
+        if (!isScoped) {
+          const isCompanyWide = isCompanyWideScope(appUser?.rank, appUser?.role)
+          const isHeadquartersView =
+            !currentViewBranchId || currentViewBranchId === 'ALL' || isHqBranch(currentViewBranchId)
+
+          if (!isCompanyWide || !isHeadquartersView) {
+            if (isCompanyWide) {
+              listDocuments = listDocuments.filter(document => {
+                const branchId = document.data().branch_id || '공통'
+                return branchId === '공통' || branchId === currentViewBranchId
+              })
+            } else {
+              const viewableBranches = getViewableBranchSet(
+                appUser?.rank,
+                appUser?.role,
+                appUser?.branch,
+                appUser?.custom_permissions?.allowedBranches
+              )
+              listDocuments = listDocuments.filter(document => {
+                const branchId = document.data().branch_id || '공통'
+                return branchId === '공통' || (viewableBranches !== 'ALL' && viewableBranches.has(branchId))
+              })
+            }
           }
         }
 

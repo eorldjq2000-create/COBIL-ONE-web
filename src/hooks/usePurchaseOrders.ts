@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { db } from "@/lib/firebase"
-import { collection, query, where, getDocs, getDoc, doc, onSnapshot, orderBy, limit } from "firebase/firestore"
+import { collection, query, where, getDocs, orderBy, limit } from "firebase/firestore"
 import { toast } from "sonner"
 import { useApiClient } from "@/lib/apiClient"
 import { Client, ApprovalStep, PurchaseOrder as BasePurchaseOrder, POItem } from "./purchaseOrders/types"
 import { isHqBranch } from "@/lib/branch/isHqBranch"
+import { subscribeScoped, getClientBranchScope } from "@/lib/branch/clientScope"
+import { fetchPOItems, requestClosePO, requestMarkPOPaid } from "./usePurchaseOrders.parts"
 
 export type { Client, ApprovalStep, POItem }
 export type PurchaseOrder = Omit<BasePurchaseOrder, "status"> & {
@@ -28,11 +30,14 @@ export function usePurchaseOrders() {
     const isHQAdmin = appUser.role === 'master' || userRank === '대표' || rankWeight >= 100
       || (isHqBranch(userBranch) && (userRank === '이사' || rankWeight >= 90))
 
-    const qOrders = isHQAdmin
+    const isScoped = getClientBranchScope() !== 'ALL';
+    const qOrders = isScoped
       ? query(collection(db, "Companies", company_code, "PurchaseOrders"), orderBy("created_at", "desc"), limit(200))
-      : query(collection(db, "Companies", company_code, "PurchaseOrders"), where("branch_id", "==", userBranch), limit(200))
+      : (isHQAdmin
+          ? query(collection(db, "Companies", company_code, "PurchaseOrders"), orderBy("created_at", "desc"), limit(200))
+          : query(collection(db, "Companies", company_code, "PurchaseOrders"), where("branch_id", "==", userBranch), limit(200)))
 
-    const unsubOrders = onSnapshot(qOrders, (snapshot) => {
+    const unsubOrders = subscribeScoped(qOrders, (snapshot) => {
       const ordersData = snapshot.docs.map(d => {
         const data = d.data(), toIso = (v: any) => v?.toDate?.()?.toISOString?.() || (typeof v === 'string' ? v : null);
         return {
@@ -55,7 +60,7 @@ export function usePurchaseOrders() {
       setLoading(false)
     }, (err) => {
        console.error("Orders sync error:", err)
-    })
+    }, { orderBy: "created_at", direction: "desc", limit: 200 })
 
     fetchSuppliers()
     return () => unsubOrders()
@@ -140,56 +145,19 @@ export function usePurchaseOrders() {
   const reserveApproval = (po: PurchaseOrder) => sendApproval(po, 'reserve');
   const approvePO = (po: PurchaseOrder) => sendApproval(po, 'approve');
 
-  const getPOItems = async (poId: string) => {
-    if (!appUser?.company_code) return [];
-    try {
-      const snap = await getDocs(collection(db, "Companies", appUser.company_code, "PurchaseOrders", poId, "Items"));
-      if (!snap.empty) {
-        return snap.docs.map((d) => {
-          const item = d.data();
-          return {
-            ...item, item_id: item.item_id || d.id,
-            qty: Number(item.quantity ?? item.qty ?? 0), received_qty: Number(item.received_qty ?? 0),
-          } as POItem;
-        });
-      }
-      const poDoc = await getDoc(doc(db, "Companies", appUser.company_code, "PurchaseOrders", poId));
-      if (poDoc.exists() && Array.isArray(poDoc.data().items)) {
-        return poDoc.data().items.map((it: any) => ({
-          ...it, qty: Number(it.quantity ?? it.qty ?? 0), received_qty: Number(it.received_qty ?? 0),
-        })) as POItem[];
-      }
-      return [];
-    } catch { return []; }
+  const getPOItems = (poId: string) => {
+    if (!appUser?.company_code) return Promise.resolve([]);
+    return fetchPOItems(appUser.company_code, poId);
   };
 
-  const closePO = async (orderId: string, reason: string) => {
-    if (!appUser?.company_code || !orderId) return false;
-    try {
-      const res = await apiFetch("/api/scm", {
-        method: "POST", body: JSON.stringify({ action: "CLOSE_PO", payload: { order_id: orderId, reason } }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast.error(data.error || "발주 마감 실패"); return false; }
-      toast.success("발주가 잔량 마감되었습니다.");
-      return true;
-    } catch { toast.error("발주 마감 처리 중 오류가 발생했습니다."); return false; }
+  const closePO = (orderId: string, reason: string) => {
+    if (!appUser?.company_code || !orderId) return Promise.resolve(false);
+    return requestClosePO(apiFetch, orderId, reason);
   };
 
-  const markPOPaid = async (orderId: string, paid: boolean, payment_amount?: number) => {
-    if (!appUser?.company_code || !orderId) return false;
-    try {
-      const payload: Record<string, any> = { order_id: orderId, paid };
-      if (typeof payment_amount === "number") payload.payment_amount = payment_amount;
-      const res = await apiFetch("/api/scm", {
-        method: "POST", body: JSON.stringify({ action: "MARK_PO_PAID", payload }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast.error(data.error || "지급 상태 변경 실패"); return false; }
-      if (data.alreadyPaid) toast.info("이미 지급 완료 처리된 발주입니다.");
-      else toast.success(paid ? "지급 완료 처리되었습니다." : "지급 완료가 취소되었습니다.");
-      return true;
-    } catch { toast.error("지급 상태 변경 중 오류가 발생했습니다."); return false; }
+  const markPOPaid = (orderId: string, paid: boolean, payment_amount?: number) => {
+    if (!appUser?.company_code || !orderId) return Promise.resolve(false);
+    return requestMarkPOPaid(apiFetch, orderId, paid, payment_amount);
   };
 
   return { purchaseOrders, suppliers, loading, createPO, approvePO, reserveApproval, getPOItems, closePO, markPOPaid };

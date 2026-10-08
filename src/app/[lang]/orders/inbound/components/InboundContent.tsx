@@ -1,13 +1,14 @@
  "use client";
 
 import { useState, useEffect } from "react";
-import { collection, onSnapshot, getDocs, query, collectionGroup, where, limit } from "firebase/firestore";
+import { collection, onSnapshot, query, collectionGroup, where, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Plus, ClipboardList, CheckCircle2, Package, AlertTriangle, ExternalLink } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { subscribeScoped } from "@/lib/branch/clientScope";
 
 interface InboundLog {
   id: string;
@@ -37,7 +38,7 @@ export default function InboundContent() {
     if (!cc) return;
 
     // 1. 입고 검수 완료 로그 실시간 조회 (onSnapshot)
-    const unsubLogs = onSnapshot(
+    const unsubLogs = subscribeScoped(
       collection(db, "Companies", cc, "InboundOrders"),
       (snap) => {
         setLogs(snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any })));

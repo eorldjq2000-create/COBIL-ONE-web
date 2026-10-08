@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { subscribeScoped } from "@/lib/branch/clientScope";
 
 export interface ReturnOrder {
   id: string;
@@ -33,7 +34,7 @@ export function useReturnProcessor() {
     const cc = appUser?.company_code;
     if (!cc) return;
 
-    const unsub = onSnapshot(
+    const unsub = subscribeScoped(
       collection(db, "Companies", cc, "Returns"),
       (snap) => {
         setReturns(snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any })));

@@ -12,6 +12,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
 import InspectOrderSelector, { PurchaseOrder } from "./InspectOrderSelector";
 import InspectItemList, { InspectItem } from "./InspectItemList";
+import { getScopedDocs } from "@/lib/branch/clientScope";
 
 export default function InboundInspectContent() {
   const { t } = useLanguage(), { appUser } = useAuth(), router = useRouter(), apiFetch = useApiClient();
@@ -28,13 +29,13 @@ export default function InboundInspectContent() {
   useEffect(() => {
     const cc = appUser?.company_code;
     if (!cc) return;
-    getDocs(query(collection(db, "Companies", cc, "PurchaseOrders"), where("status", "in", ["APPROVED", "PENDING_INBOUND"])))
+    getScopedDocs(query(collection(db, "Companies", cc, "PurchaseOrders"), where("status", "in", ["APPROVED", "PENDING_INBOUND"])), { baseDisjunctions: 2 })
       .then((s) => setOrders(s.docs.map((d) => {
         const data = d.data();
         return { id: d.id, order_number: data.po_number || data.order_number || d.id, client_name: data.supplier_name || data.vendor_name || data.client_name || "공급처", items: data.items };
       }))).catch(() => toast.error("발주서 목록을 불러오는 데 실패했습니다."));
 
-    getDocs(query(collection(db, "Companies", cc, "Inventory_Lists"), where("is_deleted", "==", false)))
+    getScopedDocs(query(collection(db, "Companies", cc, "Inventory_Lists"), where("is_deleted", "==", false)))
       .then((s) => setWarehouses(s.docs.map((d) => {
         const data = d.data();
         return { id: d.id, name: `[${data.branch_id || "공통"}] ${data.list_name || data.name || d.id}` };

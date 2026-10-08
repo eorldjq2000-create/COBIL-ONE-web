@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, query, onSnapshot, where, limit } from "firebase/firestore";
+import { collection, query, where, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter, useParams } from "next/navigation";
+import { subscribeScoped } from "@/lib/branch/clientScope";
 import {
   PIPELINE_LIMIT,
   RECEIVABLE_PO_STATUSES,
@@ -44,24 +45,24 @@ export function useLogisticsPipeline() {
       where("status", "in", [...SHIPPABLE_ORDER_STATUSES]),
       limit(PIPELINE_LIMIT)
     );
-    const unsubscribeOrders = onSnapshot(ordersQuery, (snapshot) => {
+    const unsubscribeOrders = subscribeScoped(ordersQuery, (snapshot) => {
       setPendingShipments(newestFirst(snapshot.docs.map((d) => toOrderCard(d.id, d.data()))));
       setIsLoading(false);
     }, (error) => {
       console.error("Firestore sync error (SalesOrders):", error);
       setIsLoading(false);
-    });
+    }, { baseDisjunctions: SHIPPABLE_ORDER_STATUSES.length, limit: PIPELINE_LIMIT });
 
     const posQuery = query(
       collection(db, "Companies", company_code, "PurchaseOrders"),
       where("status", "in", [...RECEIVABLE_PO_STATUSES]),
       limit(PIPELINE_LIMIT)
     );
-    const unsubscribePos = onSnapshot(posQuery, (snapshot) => {
+    const unsubscribePos = subscribeScoped(posQuery, (snapshot) => {
       setPendingReceipts(newestFirst(snapshot.docs.map((d) => toPoCard(d.id, d.data()))));
     }, (error) => {
       console.error("Firestore sync error (PurchaseOrders):", error);
-    });
+    }, { baseDisjunctions: RECEIVABLE_PO_STATUSES.length, limit: PIPELINE_LIMIT });
 
     return () => {
       unsubscribeOrders();
