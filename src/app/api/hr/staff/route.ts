@@ -10,6 +10,7 @@ import { checkStaffEntryGate } from "./staffEntryGate";
 import { RANK_PERMISSION_LEVELS } from "@/lib/noticePermission";
 import { toKstDateString } from "@/lib/kst";
 import { addDaysCivil } from "@/lib/hr/leaveEntitlement";
+import { applyApprovalBranch } from "./approvalBranch";
 
 export async function POST(request: NextRequest) {
   try {
@@ -88,6 +89,9 @@ export async function POST(request: NextRequest) {
         safeUpdates[key] = updates[key];
       }
     }
+
+    const ab = await applyApprovalBranch(adminDb, company_code, targetUserDoc.data(), safeUpdates, body.approveBranchUid);
+    if (!ab.ok) return NextResponse.json({ error: ab.error, code: ab.code }, { status: ab.status });
 
     // join_date 수정 시 권한(본인 수정 금지) 및 유효성 검증
     if (safeUpdates.join_date !== undefined) {
