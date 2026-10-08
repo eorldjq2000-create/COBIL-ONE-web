@@ -2,6 +2,7 @@ import { db } from '@/lib/firebaseAdmin';
 import ExcelJS from 'exceljs';
 import { worksheetToJson } from '@/lib/excel/exceljsRead';
 import { normalizeBankRow } from '@/lib/bank/bankRowNormalize';
+import { detectHeaderRow, remapRow } from '@/lib/bank/bankLayoutDetect';
 import { MAX_ROWS, MAX_SHEETS, BATCH_CHUNK_SIZE, FallbackProcessingError } from '../types';
 
 export interface ProcessBankOptions {
@@ -27,7 +28,18 @@ export async function processBankFallback({
   if (workbook.worksheets.length > MAX_SHEETS) throw new Error(`과도한 시트 개수입니다 (최대 ${MAX_SHEETS}개 허용).`);
   const worksheet = workbook.worksheets[0];
   if (!worksheet) throw new Error(`PARSE_EMPTY: [${fileName}] 파일에 시트가 존재하지 않습니다.`);
-  const jsonRows: Record<string, unknown>[] = worksheetToJson(worksheet);
+  const scanRows: unknown[][] = [];
+  const maxScan = Math.min(worksheet.rowCount || 30, 30);
+  for (let r = 1; r <= maxScan; r++) {
+    const v = worksheet.getRow(r).values;
+    scanRows.push(Array.isArray(v) ? v.slice(1) : []);
+  }
+  const detectedHeaderRow = detectHeaderRow(scanRows);
+  const headerRow = detectedHeaderRow ?? 1;
+  const rawRows: Record<string, unknown>[] = detectedHeaderRow
+    ? worksheetToJson(worksheet, { headerRowIndex: detectedHeaderRow })
+    : worksheetToJson(worksheet);
+  const jsonRows: Record<string, unknown>[] = rawRows.map((r) => remapRow(r));
   if (jsonRows.length > MAX_ROWS) throw new Error(`처리 가능한 최대 행 수를 초과했습니다 (최대 ${MAX_ROWS}행 허용).`);
 
   const fingerprintMap = new Map<string, number>();
@@ -50,7 +62,7 @@ export async function processBankFallback({
     }> = [];
 
     for (let i = 0; i < jsonRows.length; i++) {
-      const rowNumber = i + 2;
+      const rowNumber = i + headerRow + 1;
       const res = normalizeBankRow(actualAccountNumber, jsonRows[i], rowNumber, fingerprintMap);
       if (!res.valid) {
         if (failedRows.length < 50) failedRows.push({ rowNumber, rowIndex: rowNumber, reason: res.reason || '오류 행' });
@@ -131,7 +143,7 @@ export async function processBankFallback({
   let parsedCount = 0, batch = db.batch(), opCount = 0, committedCount = 0, committedBatches = 0;
 
   for (let i = 0; i < jsonRows.length; i++) {
-    const rowNumber = i + 2;
+    const rowNumber = i + headerRow + 1;
     const res = normalizeBankRow('UNASSIGNED', jsonRows[i], rowNumber, fingerprintMap);
     if (!res.valid) {
       if (failedRows.length < 50) failedRows.push({ rowNumber, rowIndex: rowNumber, reason: res.reason || '오류 행' });
