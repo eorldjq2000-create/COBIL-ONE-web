@@ -8,6 +8,9 @@ import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import { apiError } from '@/lib/apiErrorResponse';
 import { toKstDateString } from '@/lib/kst';
 import { EXPORT_SPECS, toRows, toCsv, type ExportEntity } from '@/lib/export/entityExport';
+import { isIsolatedCollection } from '@/lib/branch/docBranch';
+import { readBranchSwitch, filterByScope } from '@/lib/branch/serverScope';
+import { branchScope } from '@/lib/branch/branchScope';
 
 export async function GET(
   req: NextRequest,
@@ -114,9 +117,28 @@ export async function GET(
         .limit(FETCH_LIMIT)
         .get();
 
-      isTruncated = snap.docs.length > EXPORT_MAX;
-      const docsToExport = isTruncated ? snap.docs.slice(0, EXPORT_MAX) : snap.docs;
-      docs = docsToExport.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
+      if (isIsolatedCollection(spec.collection)) {
+        const switchOn = await readBranchSwitch(adminDb, company_code);
+        const scope = branchScope(authResult.userData, switchOn);
+        if (scope === 'ALL') {
+          isTruncated = snap.docs.length > EXPORT_MAX;
+          const docsToExport = isTruncated ? snap.docs.slice(0, EXPORT_MAX) : snap.docs;
+          docs = docsToExport.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
+        } else {
+          const itemsWithBranch = snap.docs.map((d) => {
+            const data = d.data() as Record<string, unknown>;
+            return { id: d.id, data, branch_uid: data?.branch_uid };
+          });
+          const filtered = filterByScope(itemsWithBranch, scope);
+          isTruncated = filtered.length > EXPORT_MAX;
+          const docsToExport = isTruncated ? filtered.slice(0, EXPORT_MAX) : filtered;
+          docs = docsToExport.map((d) => ({ id: d.id, data: d.data }));
+        }
+      } else {
+        isTruncated = snap.docs.length > EXPORT_MAX;
+        const docsToExport = isTruncated ? snap.docs.slice(0, EXPORT_MAX) : snap.docs;
+        docs = docsToExport.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
+      }
     }
 
     const rows = toRows(entity as ExportEntity, docs);

@@ -577,7 +577,7 @@ export default function QuotationsPage() {
                       >
                         <Printer className="w-3.5 h-3.5" /> 인쇄
                       </button>
-                      {q.status !== 'ACCEPTED' && (
+                      {q.status !== 'ACCEPTED' && (q.status as string) !== 'CONVERTED' && (
                         <button
                           onClick={() => handleConvertToOrder(q)}
                           className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm"

@@ -26,6 +26,9 @@ vi.mock('@/lib/counters/docCounters', () => ({ generateDocNumber: mocks.generate
 vi.mock('@/lib/firebaseAdmin', () => ({
   db: mocks.mockDb,
 }));
+vi.mock('@/utils/permissions', () => ({
+  checkWritePermission: vi.fn(async () => true),
+}));
 
 import { POST } from './route';
 

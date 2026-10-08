@@ -1,6 +1,7 @@
 import { verifyUser } from '@/lib/api-auth';
 import { apiError } from '@/lib/apiErrorResponse';
 import { db } from '@/lib/firebaseAdmin';
+import { checkWritePermission } from '@/utils/permissions';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { toKstDateString } from '@/lib/kst';
 import { calculateLineAmount } from '@/lib/sales/orderAmounts';
@@ -19,6 +20,14 @@ export async function POST(
     const company_code = authResult.userData.company_code;
     const uid = authResult.uid;
     const { id } = await params;
+
+    const role = authResult.userData.role;
+    if (role !== 'master' && role !== 'admin') {
+      const hasPerm = await checkWritePermission(uid, company_code, 'canWriteSales', db);
+      if (!hasPerm) {
+        return NextResponse.json({ error: '수주를 만들 권한이 없습니다.' }, { status: 403 });
+      }
+    }
 
     const quotationRef = db.collection('Companies').doc(company_code).collection('Quotations').doc(id);
     const todayKst = toKstDateString();
