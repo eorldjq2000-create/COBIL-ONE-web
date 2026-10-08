@@ -5,6 +5,7 @@ import SubscriptionSection from "@/components/settings/SubscriptionSection"
 import DataExportCard from "@/components/settings/tabs/DataExportCard"
 import IntegrationCenterCard from "@/components/settings/tabs/IntegrationCenterCard"
 import ApiKeysPanel from "@/components/settings/integrations/ApiKeysPanel"
+import WebhooksPanel from "@/components/settings/integrations/WebhooksPanel"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { getRouteLocale } from "@/utils/locale"
 import { apiFetch } from "@/lib/apiClient"
@@ -51,6 +52,7 @@ export function WorkspaceTabContent({
       <CompanyProfileSection appUser={appUser} />
       <IntegrationCenterCard />
       <ApiKeysPanel />
+      <WebhooksPanel />
       <DataExportCard />
       {isMasterOrAdmin && (
         <div className={[
