@@ -1,11 +1,11 @@
-import { redirect } from "next/navigation";
+import React from "react";
+import SubscriptionGuard from "@/components/SubscriptionGuard";
+import RequisitionContent from "./components/RequisitionContent";
 
-export default async function OrdersRequestRedirect({
-  params,
-}: {
-  params: Promise<{ lang?: string }>;
-}) {
-  const resolvedParams = await params;
-  const lang = resolvedParams?.lang || "ko";
-  redirect(`/${lang}/sales?tab=orders`);
+export default function OrdersRequestPage() {
+  return (
+    <SubscriptionGuard feature="purchase">
+      <RequisitionContent />
+    </SubscriptionGuard>
+  );
 }
