@@ -73,6 +73,7 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
           items: [
             { key: "expenses", href: "/finance/expenses", label: t('sub.finance.expenses') || '경비 청구' },
             { key: "budget", href: "/finance/budget", label: t('sub.finance.budget') || '예산 관리' },
+            { key: "fixed-assets", href: "/finance/fixed-assets", label: t('sub.finance.fixed_assets') || '고정자산 대장' },
             { key: "aging", href: "/finance/aging", label: t('sub.finance.aging') || '채권/채무 연체분석' }
           ]
         }
@@ -103,6 +104,7 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
             { key: "staff", href: "/hr?tab=staff", label: t('sub.hr.staff') },
             { key: "contracts", href: "/hr/contracts", label: t('sub.hr.contracts') || '전자 근로계약서' },
             { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') || '4대보험 정산' },
+            { key: "year-end", href: "/hr/year-end", label: t('sub.hr.year_end') || '연말정산' },
             { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') || '채용 관리 (ATS)' },
             { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('sub.hr.recruiting_logs') || '채용 데이터 다운로드 이력' },
             { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation') || '360도 인사평가' },

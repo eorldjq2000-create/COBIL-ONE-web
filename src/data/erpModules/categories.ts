@@ -63,6 +63,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
     ]],
     ['purchase', 'catgroup.purchase', '구매', [
       ['scm', 'estimates', 'catitem.supplier_quotes'],
+      ['scm', 'purchase-request'],
       ['scm', 'purchase-orders'],
       ['scm', 'inbound'],
       ['scm', 'returns']
@@ -122,7 +123,8 @@ export const RAW_CATEGORIES: RawCategory[] = [
     ]],
     ['expenses', 'catgroup.expenses', '경비·예산', [
       ['finance', 'expenses'],
-      ['finance', 'budget']
+      ['finance', 'budget'],
+      ['finance', 'fixed-assets']
     ]]
   ]],
   ['cat-hr', 'cat.hr', '인사·급여', Users, [
@@ -134,7 +136,8 @@ export const RAW_CATEGORIES: RawCategory[] = [
     ]],
     ['payroll', 'catgroup.payroll', '급여', [
       ['hr', 'payroll'],
-      ['hr', 'insurances']
+      ['hr', 'insurances'],
+      ['hr', 'year-end']
     ]],
     ['personnel', 'catgroup.personnel', '인사', [
       ['hr', 'staff'],

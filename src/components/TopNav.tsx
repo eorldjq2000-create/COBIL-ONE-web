@@ -55,6 +55,7 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true, onToggleSidebar }: To
       if (tab === 'shipments' || path.startsWith('/orders/shipments')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.shipments', '출하 및 배송추적')];
       if (tab === 'returns' || path.startsWith('/orders/returns')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.returns', '반품/회수 심사')];
       if (tab === 'quality-claims' || path.startsWith('/orders/quality-claims')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.claims', '품질 하자 클레임')];
+      if (path.includes('/orders/request')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.purchase_request', '구매요청서')];
       return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.dashboard', 'SCM 대시보드')];
     }
 
@@ -81,6 +82,7 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true, onToggleSidebar }: To
       if (tab === 'journal' || path.includes('/finance/journal-entries')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.journal', '일반전표 관리')];
       if (tab === 'tax' || path.includes('/finance/tax-finance')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.tax', '금융/세무 통합관리')];
       if (path.includes('/finance/budget')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.budget', '예산 관리')];
+      if (path.includes('/finance/fixed-assets')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.fixed_assets', '고정자산 대장')];
       if (path.includes('/finance/cards')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.cards', '법인카드 관리')];
       if (path.includes('/finance/vat')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.vat', '부가세 신고')];
       return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.dashboard', '회계 대시보드')];
@@ -97,6 +99,7 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true, onToggleSidebar }: To
       if (path.includes('/hr/contracts')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.contracts', '근로계약서')];
       if (path.includes('/hr/evaluation')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.evaluation', '인사 평가')];
       if (path.includes('/hr/insurances')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.insurances', '4대 보험')];
+      if (path.includes('/hr/year-end')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.year_end', '연말정산')];
       return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.dashboard', '인사 대시보드')];
     }
 
