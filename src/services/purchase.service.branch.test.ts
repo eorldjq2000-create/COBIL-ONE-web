@@ -25,7 +25,7 @@ describe('PurchaseService.createOrder branch_uid (BR-D3)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.generateDocNumber.mockResolvedValue('PO-202610-0001');
-    mocks.transaction.get.mockResolvedValue({ exists: false });
+    mocks.transaction.get.mockResolvedValue({ exists: false, docs: [] });
     mocks.collection.mockImplementation((name: string) => {
       if (name === 'Users') {
         return {
@@ -38,6 +38,7 @@ describe('PurchaseService.createOrder branch_uid (BR-D3)', () => {
         doc: vi.fn(() => ({
           collection: vi.fn((sub: string) => {
             if (sub === 'PurchaseOrders') return { doc: vi.fn(() => mockOrderRef) };
+            if (sub === 'PriceContracts') return { where: vi.fn(() => ({ limit: vi.fn(() => ({ id: 'mock-price-contracts' })) })) };
             return { doc: vi.fn(() => ({ id: 'doc-id' })) };
           }),
         })),

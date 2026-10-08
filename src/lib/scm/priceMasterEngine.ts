@@ -78,3 +78,27 @@ export function recommendBestVendor(
     recommendationReason: reason,
   };
 }
+
+/**
+ * 3. 거래처 및 품목 기준 유효 최저 계약 단가 조회
+ */
+export function findContractPrice(
+  contracts: VendorItemPriceContract[],
+  vendorId: string,
+  itemId: string,
+  dateStr: string = toKstDateString()
+): VendorItemPriceContract | null {
+  if (!contracts || contracts.length === 0 || !vendorId || !itemId) return null;
+
+  const valid = contracts.filter((c) => {
+    if (c.vendor_id !== vendorId || c.item_id !== itemId) return false;
+    if (!isContractValid(c, dateStr)) return false;
+    return !c.currency || c.currency === 'KRW';
+  });
+
+  if (valid.length === 0) return null;
+
+  return valid.reduce((lowest, curr) =>
+    curr.contract_unit_price < lowest.contract_unit_price ? curr : lowest
+  );
+}

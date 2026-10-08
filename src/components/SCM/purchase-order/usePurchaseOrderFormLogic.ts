@@ -9,6 +9,9 @@ import { RankWeight, type RankType } from "@/constants/rankWeight";
 import type { Item } from "@/hooks/useItemTable";
 import { usePOCreditRisk } from "./usePOCreditRisk";
 
+import { apiFetch } from "@/lib/apiClient";
+import { findContractPrice } from "@/lib/scm/priceMasterEngine";
+
 interface UsePurchaseOrderFormLogicProps {
   suppliers: Client[];
   onCreate: (
@@ -44,36 +47,21 @@ export function usePurchaseOrderFormLogic({
     0
   );
 
-  const creditRiskResult = usePOCreditRisk(
-    selectedSupplierId,
-    suppliers,
-    totalAmount
-  );
+  const creditRiskResult = usePOCreditRisk(selectedSupplierId, suppliers, totalAmount);
 
   useEffect(() => {
     if (!appUser?.company_code) return;
     const fetchStaff = async () => {
       try {
-        const q = query(
-          collection(db, "Users"),
-          where("company_code", "==", appUser.company_code),
-          where("is_approved", "==", true)
-        );
+        const q = query(collection(db, "Users"), where("company_code", "==", appUser.company_code), where("is_approved", "==", true));
         const snap = await getDocs(q);
-        const staff = snap.docs
-          .map((d: any) => ({ id: d.id, ...d.data() }))
-          .filter((s: any) => {
-            if (s.id === appUser.uid) return false;
-            const staffRank = (s.rank as RankType) || "사원";
-            const userRank = (appUser.rank as RankType) || "사원";
-            const isHQAdmin =
-              (RankWeight[staffRank] ?? 10) >= 50 || s.role === "master";
-            const isSameBranchHigherRank =
-              s.branch === appUser.branch &&
-              (RankWeight[staffRank] ?? 10) >=
-                (RankWeight[userRank] ?? 10);
-            return isHQAdmin || isSameBranchHigherRank;
-          });
+        const staff = snap.docs.map((d: any) => ({ id: d.id, ...d.data() })).filter((s: any) => {
+          if (s.id === appUser.uid) return false;
+          const staffRank = (s.rank as RankType) || "사원", userRank = (appUser.rank as RankType) || "사원";
+          const isHQ = (RankWeight[staffRank] ?? 10) >= 50 || s.role === "master";
+          const isSameBranch = s.branch === appUser.branch && (RankWeight[staffRank] ?? 10) >= (RankWeight[userRank] ?? 10);
+          return isHQ || isSameBranch;
+        });
         setAvailableStaff(staff);
       } catch (err) {
         console.error("Staff fetch error", err);
@@ -110,20 +98,35 @@ export function usePurchaseOrderFormLogic({
       unit_price: item.price || 0,
     };
     setItems(updated);
+
+    if (selectedSupplierId && item.item_id) {
+      apiFetch('/api/scm/price-master?item_id=' + encodeURIComponent(item.item_id))
+        .then(async (res) => {
+          if (!res.ok) return;
+          const data = await res.json();
+          const contract = findContractPrice(data?.contracts || [], selectedSupplierId, item.item_id);
+          if (contract) {
+            setItems((prev) => {
+              const target = prev[index];
+              if (!target || target.item_name !== item.item_name) return prev;
+              const next = [...prev];
+              next[index] = { ...target, unit_price: contract.contract_unit_price };
+              return next;
+            });
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const handleApproverSelect = (uid: string) => {
-    if (!uid) return;
-    if (selectedApproverIds.includes(uid)) return;
-    const newIds = [...selectedApproverIds, uid];
-    newIds.sort((a, b) => {
+    if (!uid || selectedApproverIds.includes(uid)) return;
+    const newIds = [...selectedApproverIds, uid].sort((a, b) => {
       const staffA = availableStaff.find((s) => s.id === a);
       const staffB = availableStaff.find((s) => s.id === b);
       const rankA = (staffA?.rank as RankType) || "사원";
       const rankB = (staffB?.rank as RankType) || "사원";
-      return (
-        (RankWeight[rankA] ?? 10) - (RankWeight[rankB] ?? 10)
-      );
+      return (RankWeight[rankA] ?? 10) - (RankWeight[rankB] ?? 10);
     });
     setSelectedApproverIds(newIds);
   };
@@ -142,12 +145,7 @@ export function usePurchaseOrderFormLogic({
 
     const approvalLine: ApprovalStep[] = selectedApproverIds.map((uid) => {
       const s = availableStaff.find((x) => x.id === uid);
-      return {
-        uid: s.id,
-        name: s.user_name || "이름 없음",
-        rank: s.rank || "사원",
-        status: "PENDING",
-      };
+      return { uid: s.id, name: s.user_name || "이름 없음", rank: s.rank || "사원", status: "PENDING" };
     });
 
     const success = await onCreate(
@@ -179,6 +177,9 @@ export function usePurchaseOrderFormLogic({
     totalAmount,
     creditRiskResult,
     handleItemChange,
+    handleAddItem,
+    handleRemoveItem,
+    handleSelectPredefinedItem,
     handleApproverSelect,
     handleRemoveApprover,
     handleSubmit,

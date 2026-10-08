@@ -2,6 +2,9 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { PurchaseOrderPayload } from '@/validators/scm.schema';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
+import { findContractPrice } from '@/lib/scm/priceMasterEngine';
+import { VendorItemPriceContract } from '@/types/priceMaster';
+import { toKstDateString } from '@/lib/kst';
 
 export class PurchaseService {
   /**
@@ -83,17 +86,54 @@ export class PurchaseService {
         throw err;
       }
 
+      let contracts: VendorItemPriceContract[] = [];
+      if (payload.vendor_id) {
+        const contractsRef = db.collection('Companies').doc(company_code).collection('PriceContracts');
+        const snap = await transaction.get(contractsRef.where('vendor_id', '==', payload.vendor_id).limit(500));
+        contracts = snap.docs ? snap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })) : [];
+      }
+
+      const orderDateStr = typeof payload.expected_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(payload.expected_date)
+        ? payload.expected_date.substring(0, 10)
+        : toKstDateString();
+
       let totalOrderAmount = 0;
       const itemsToSave = payload.items.map(clientItem => {
-        const cost = typeof clientItem.price === 'number' && clientItem.price >= 0 ? clientItem.price : 0;
-        const finalAmount = Math.floor(cost * clientItem.quantity);
+        const cleanItemId = clientItem.item_id.trim();
+        const matched = payload.vendor_id ? findContractPrice(contracts, payload.vendor_id, cleanItemId, orderDateStr) : null;
+        const clientPrice = typeof clientItem.price === 'number' && clientItem.price >= 0 ? clientItem.price : 0;
+
+        let finalPrice = clientPrice;
+        let priceSource: 'CONTRACT' | 'MANUAL' = 'MANUAL';
+        let contractPrice: number | undefined;
+        let priceDeviation: boolean | undefined;
+
+        if (matched) {
+          if (clientPrice === 0) {
+            finalPrice = matched.contract_unit_price;
+            priceSource = 'CONTRACT';
+          } else if (clientPrice !== matched.contract_unit_price) {
+            finalPrice = clientPrice;
+            priceSource = 'MANUAL';
+            contractPrice = matched.contract_unit_price;
+            priceDeviation = true;
+          } else {
+            finalPrice = clientPrice;
+            priceSource = 'CONTRACT';
+          }
+        }
+
+        const finalAmount = Math.floor(finalPrice * clientItem.quantity);
         totalOrderAmount += finalAmount;
-        
+
         return {
           ...clientItem,
-          item_id: clientItem.item_id.trim(),
-          price: cost,
-          total_price: finalAmount
+          item_id: cleanItemId,
+          price: finalPrice,
+          total_price: finalAmount,
+          price_source: priceSource,
+          ...(contractPrice !== undefined ? { contract_price: contractPrice } : {}),
+          ...(priceDeviation !== undefined ? { price_deviation: priceDeviation } : {}),
         };
       });
 

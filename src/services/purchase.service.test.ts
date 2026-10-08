@@ -39,7 +39,7 @@ describe('PurchaseService.createOrder', () => {
       if (ref === mockMasterItemRef || ref?.id === 'ITEM-REAL-99') {
         return { id: 'ITEM-REAL-99', exists: true, data: () => ({ cost: 2000, price: 2000 }) };
       }
-      return { exists: false, forEach: vi.fn() };
+      return { exists: false, forEach: vi.fn(), docs: [] };
     });
     mocks.transaction.set.mockImplementation(() => { hasWritten = true; });
     mocks.transaction.update.mockImplementation(() => { hasWritten = true; });
@@ -61,6 +61,7 @@ describe('PurchaseService.createOrder', () => {
           if (subColl === 'System_Idempotency_Logs') return { doc: vi.fn(() => mockIdempRef) };
           if (subColl === 'Clients') return { doc: vi.fn(() => ({ id: 'client-1' })) };
           if (subColl === 'Master_Items') return { doc: vi.fn((id: string) => ({ id, isMasterItem: true })) };
+          if (subColl === 'PriceContracts') return { where: vi.fn(() => ({ limit: vi.fn(() => ({ id: 'mock-price-query' })) })) };
           return { doc: vi.fn() };
         }),
       })),
