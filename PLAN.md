@@ -1,31 +1,22 @@
 ---
-intent: C4b attempt 2 — 클로드 검수 정정(cb4901b4 위). ① useAutoPayCheckout.ts:119 resumeFromRedirect 가 어디서도 호출되지 않음(호출부 0건) → 모바일 리다이렉트 복귀 시 activate 안 됨 ② useAutoPayCheckout.ts:33 `isAutoPayReady = true` 기본값 + 호출부(useBillingPaymentActions)가 값을 안 넘김 → 클라이언트 플래그 확인이 사실상 꺼짐.
-risk: low
+intent: PUSH-P5F — 재고 이력 3가지 STK5(사장님 결정 10-09 1a2a3a: 지점 이동 이력·택배 자동입고 이력·실사<보류 자동 축소) + 실사 화면 보류분 입력 STK6 + 소형 결함 SMALL1(시리얼 개수=수량·같은 창고 SKU 중복 차단·인사 대시보드 데모 혼합 제거) 배포(사장님 밤사이 배포 승인 10-09 — 하네스 16/16 통과분). 코빌원 main af2181ac = 1e400562(배포됨) 이후 합류분. 클로드가 main 하네스 16/16 확인(401.8s).
+risk: medium
 owns:
-  - src/app/[lang]/settings/billing/components/useAutoPayCheckout.ts
-  - src/app/[lang]/settings/billing/components/useAutoPayCheckout.wiring.test.ts
-  - src/app/[lang]/settings/billing/components/useAutoPayCheckout.test.ts
-  - REPORT_AUTOPAY_UI.md
-owns_source: 클로드 확인 — grep "resumeFromRedirect" 결과 정의(:119)·return(:173) 뿐, useBillingPaymentActions.ts 는 `useAutoPayCheckout({ apiFetch, t })` 로만 호출. FeatureFlagContext 는 isAutoPayReady 를 전역 문서에서 제공(useFeatureFlags 훅 — 파일에서 export 이름 확인)
-verify: npx tsc --noEmit -p . && npx eslint --max-warnings=0 "src/app/[lang]/settings/billing/components/useAutoPayCheckout.ts" && npx vitest run "src/app/[lang]/settings/billing" && node scripts/harness/line-guard.mjs
-attempt: 2
-prior_failure:
-  - 리다이렉트 복귀 함수를 만들고 호출부를 안 붙임(정의만 있고 진입점 연결 0)
+  - REPORT_PUSH_P5F.md
+owns_source: 클로드 확인 — git log -1 = af2181ac, 하네스 16/16 PASS(401.8s)
+verify: git ls-remote origin main
+attempt: 1
 open:
   - none
 ---
 
-# C4b attempt 2
+# PUSH-P5F — git push 만
 
-포그라운드로만. `npm install` 금지. 설계 문서 읽지 마라. 하위 에이전트 금지. 200줄 이하.
+포그라운드로만. 파일 수정·하위 에이전트 금지.
 
-1. `useAutoPayCheckout.ts`: `isAutoPayReady` 를 옵션 기본값으로 받지 말고 **훅 안에서 FeatureFlagContext 의 훅으로 읽는다**(옵션 필드 제거). 꺼져 있으면 run·resumeFromRedirect 모두 발급·activate 0.
-2. 같은 훅 안에 `useEffect(() => { resumeFromRedirect() }, [])` 를 추가해 훅이 마운트될 때(결제 화면 진입·복귀) 한 번 실행되게 한다. 쿼리에 billingKey·code 가 없으면 아무것도 안 한다(지금 로직 그대로). 처리 후 `window.history.replaceState` 로 쿼리의 billingKey·code 를 지워 새로고침 시 재실행 방지.
-3. 기존 테스트 파일은 옵션 제거 때문에 깨지는 **목 구성만**(FeatureFlagContext 훅 목) 고쳐도 된다 — expect 삭제·수정 금지. 그 외 새 테스트는 `useAutoPayCheckout.wiring.test.ts`: 마운트 시 쿼리 billingKey + sessionStorage pending → activate 1회 + 쿼리 제거 / 쿼리 없음 → activate 0 / 플래그 꺼짐 + 쿼리 billingKey → activate 0.
-
-## 끝
-owns + (깨진 목만 고친 경우) 기존 테스트 파일 add → `git -c core.hooksPath=/dev/null commit -m "fix(billing-ui): C4b 모바일 복귀 처리 연결(마운트 시 1회·쿼리 제거)·자동결제 플래그를 컨텍스트에서 읽기"`
-`REPORT_AUTOPAY_UI.md` 하단 "attempt 2": 변경 3줄, verify 끝 10줄.
+1. `git rev-parse --short HEAD` 가 `af2181ac` 가 아니면 멈추고 REPORT.
+2. 같은 셸에서 `SMOKE_BASE_URL=https://cobilone.cobil.kr` 설정 후 `git push origin main` — pre-push 하네스 끝까지 기다려라(최대 15분). coverage·test 시간 초과로만 실패하면 1회 재시도, 그 외 원문 끝 20줄 REPORT.
+3. `REPORT_PUSH_P5F.md` 를 새로 써라: `git ls-remote origin main` 과 `git rev-parse HEAD`.
 
 ## 금지
-owns 밖 수정(단 위 3번의 기존 테스트 목 수정은 허용), expect 삭제, 테스트 환경 감지 분기, typeof 메서드 분기, push, 금고 접근.
+`--no-verify`·강제 푸시, 파일 수정, firebase deploy, 백필 스크립트 실행, 금고 접근.
