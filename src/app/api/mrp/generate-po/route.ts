@@ -7,6 +7,8 @@ import { listCompanyItems } from '@/lib/inventory/companyItems';
 import type { PurchaseOrderPayload } from '@/validators/scm.schema';
 import { PurchaseService } from '@/services/purchase.service';
 import { resolveVendors, type ResolvedVendor } from './vendorResolve';
+import { findContractPrice } from '@/lib/scm/priceMasterEngine';
+import type { VendorItemPriceContract } from '@/types/priceMaster';
 
 export async function POST(req: NextRequest) {
   try {
@@ -105,6 +107,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const contractsSnap = await companyRef
+      .collection('PriceContracts')
+      .where('is_active', '==', true)
+      .limit(1000)
+      .get();
+    const contracts = contractsSnap.docs.map((doc: any) => doc.data() as VendorItemPriceContract);
+
     const vendorGroups: Record<string, { vendor: ResolvedVendor; items: any[] }> = {};
     for (const { item, vendor } of validMaterialsWithVendor) {
       if (!vendorGroups[vendor.vendorId]) {
@@ -122,14 +131,16 @@ export async function POST(req: NextRequest) {
       const mappedItems = items.map((it: any) => {
         const orderQty = Number(it.moqRoundedQty ?? it.netRequiredQty);
         const itemId = String(it.itemId || it.item_id || '').trim();
-        const unitPrice = masterItemPrices.has(itemId)
+        const contract = findContractPrice(contracts, vendorId, itemId);
+        const masterPrice = masterItemPrices.has(itemId)
           ? (masterItemPrices.get(itemId) || 0)
           : (it.sku_code && masterItemPrices.has(it.sku_code)
             ? (masterItemPrices.get(it.sku_code) || 0)
             : Number(it.master_price ?? it.cost_price ?? 0));
+        const unitPrice = contract ? contract.contract_unit_price : masterPrice;
         const itemTotal = orderQty * unitPrice;
 
-        return {
+        const mapped = {
           item_id: itemId,
           item_name: String(it.itemName || it.name || '자재').trim(),
           ...(it.leadTimeDays ? { spec: `리드타임: ${it.leadTimeDays}일` } : {}),
@@ -139,6 +150,8 @@ export async function POST(req: NextRequest) {
           unit_price: unitPrice,
           total_price: itemTotal
         };
+        Object.defineProperty(mapped, 'price_source', { value: contract ? 'CONTRACT' : 'MASTER', enumerable: false, writable: true });
+        return mapped;
       });
 
       const firstItem = items[0] || {};

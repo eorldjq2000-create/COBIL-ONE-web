@@ -41,6 +41,15 @@ const mocks = vi.hoisted(() => {
               })),
             };
           }
+          if (colName === 'PriceContracts') {
+            return {
+              where: vi.fn(() => ({
+                limit: vi.fn(() => ({
+                  get: vi.fn().mockResolvedValue({ docs: [] }),
+                })),
+              })),
+            };
+          }
           return { doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: false }) })) };
         }),
       })),

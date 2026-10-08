@@ -137,6 +137,15 @@ describe('POST /api/mrp/generate-po', () => {
               })),
             };
           }
+          if (colName === 'PriceContracts') {
+            return {
+              where: vi.fn(() => ({
+                limit: vi.fn(() => ({
+                  get: vi.fn().mockResolvedValue({ docs: [] }),
+                })),
+              })),
+            };
+          }
           return { doc: vi.fn(() => ({ id: 'PO-DOC-1', get: vi.fn().mockResolvedValue({ exists: false }) })) };
         }),
       })),

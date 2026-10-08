@@ -58,12 +58,25 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     if (!snap.exists) return NextResponse.json({ error: '리드를 찾을 수 없습니다.' }, { status: 404 });
     const currentData = snap.data() || {};
     if (currentData.is_deleted === true) return NextResponse.json({ error: '삭제된 리드입니다.' }, { status: 404 });
-    if (currentData.status === 'CONVERTED') {
+    if (currentData.converted_customer_id || currentData.status === 'CONVERTED') {
       return NextResponse.json({ error: '이미 전환된 리드는 상태를 변경할 수 없습니다.' }, { status: 409 });
     }
     const updatePayload = buildLeadPatchPayload(parsed.data.status, auth.uid, new Date().toISOString());
-    await auth.leadRef.update(updatePayload);
-    return NextResponse.json({ success: true, lead: { id: auth.id, ...currentData, ...updatePayload } });
+    const txResult = await auth.adminDb.runTransaction(async (tx: any) => {
+      const txSnap = await tx.get(auth.leadRef);
+      if (!txSnap.exists) return { status: 404, error: '리드를 찾을 수 없습니다.' };
+      const txData = txSnap.data() || {};
+      if (txData.is_deleted === true) return { status: 404, error: '삭제된 리드입니다.' };
+      if (txData.converted_customer_id || txData.status === 'CONVERTED') {
+        return { status: 409, error: '이미 전환된 리드는 상태를 변경할 수 없습니다.' };
+      }
+      tx.update(auth.leadRef, updatePayload);
+      return { status: 200, lead: { id: auth.id, ...txData, ...updatePayload } };
+    });
+    if (txResult.error) {
+      return NextResponse.json({ error: txResult.error }, { status: txResult.status });
+    }
+    return NextResponse.json({ success: true, lead: txResult.lead });
   } catch (error: any) {
     return apiError(error);
   }
@@ -104,7 +117,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       if (!leadSnap.exists) return { status: 404, error: '리드를 찾을 수 없습니다.' };
       const lead = leadSnap.data() || {};
       if (lead.is_deleted === true) return { status: 404, error: '삭제된 리드입니다.' };
-      if (lead.status === 'CONVERTED' && lead.converted_customer_id) {
+      if (lead.converted_customer_id) {
         return { status: 200, alreadyConverted: true, customerId: lead.converted_customer_id };
       }
       const validation = validateAndBuildCustomerRecord({ lead, leadId: id, customer_code, uid, user_name, now });
