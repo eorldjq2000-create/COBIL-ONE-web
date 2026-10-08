@@ -6,6 +6,8 @@ import { verifyTokenWithMfa } from '@/lib/api-auth';
 import { checkCompanyModules } from '@/lib/subscription/apiModuleGate';
 import { toKstDateString } from '@/lib/kst';
 import { checkWritePermission } from '@/utils/permissions';
+import { readBranchSwitch, scopeAdminQuery } from '@/lib/branch/serverScope';
+import { branchScope } from '@/lib/branch/branchScope';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +22,11 @@ export async function GET(req: NextRequest) {
     const isSubscribed = await checkCompanyModules(company_code, ['production'], userData?.role);
     if (!isSubscribed) return NextResponse.json({ error: 'MODULE_NOT_SUBSCRIBED' }, { status: 403 });
 
-    const snap = await adminDb.collection('Companies').doc(company_code).collection('Equipments').get();
+    const switchOn = await readBranchSwitch(adminDb, company_code);
+    const scope = branchScope(userData, switchOn);
+    const equipCol = adminDb.collection('Companies').doc(company_code).collection('Equipments');
+    const equipQuery = scope === 'ALL' ? equipCol : scopeAdminQuery(equipCol, scope);
+    const snap = await equipQuery.get();
     const nowStr = toKstDateString();
 
     const equipments = snap.docs.map((doc: FirebaseFirestore.QueryDocumentSnapshot) => {

@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { normalizeSalesOrder } from '@/lib/sales/salesAggregation';
+import { readBranchSwitch, scopeAdminQuery, filterByScope } from '@/lib/branch/serverScope';
+import { branchScope } from '@/lib/branch/branchScope';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +23,9 @@ export async function GET(req: NextRequest) {
     }
 
     const companyRef = adminDb.collection("Companies").doc(company_code);
+    const switchOn = await readBranchSwitch(adminDb, company_code);
+    const scope = branchScope(userProfile, switchOn);
+    const scoped = <T extends FirebaseFirestore.Query>(q: T): T => (scope === 'ALL' ? q : scopeAdminQuery(q, scope));
 
     // KST 기준 이번 달 시작 일시 계산 (UTC+9)
     const now = new Date();
@@ -31,7 +36,7 @@ export async function GET(req: NextRequest) {
     // 1. 전체 수주 건수 (SalesOrders)
     let salesCount = 0;
     try {
-      const salesSnapshot = await companyRef.collection("SalesOrders").count().get();
+      const salesSnapshot = await scoped(companyRef.collection("SalesOrders")).count().get();
       salesCount = salesSnapshot.data().count;
     } catch (e) {
       console.warn("SalesOrders count failed, fallbacking to zero:", e);
@@ -41,18 +46,21 @@ export async function GET(req: NextRequest) {
     let approvalCount = 0;
     let pendingApprovalsCount = 0;
     try {
-      const approvalsSnapshot = await companyRef.collection("Approvals").count().get();
+      const approvalsSnapshot = await scoped(companyRef.collection("Approvals")).count().get();
       approvalCount = approvalsSnapshot.data().count;
     } catch (e) {
       console.warn("Approvals count failed:", e);
     }
     try {
-      const pendingSnap = await companyRef.collection("Approvals").where("status", "==", "PENDING").count().get();
+      const pendingSnap = await scoped(companyRef.collection("Approvals").where("status", "==", "PENDING")).count().get();
       pendingApprovalsCount = pendingSnap.data().count;
     } catch {
       try {
         const appSnap = await companyRef.collection("Approvals").get();
-        pendingApprovalsCount = appSnap.docs.filter((d: any) => d.data().status === 'PENDING').length;
+        pendingApprovalsCount = appSnap.docs.filter((d: any) => {
+          if (scope !== 'ALL' && filterByScope([d.data()], scope).length === 0) return false;
+          return d.data().status === 'PENDING';
+        }).length;
       } catch (err) {
         console.warn("Pending approvals count failed:", err);
       }
@@ -81,9 +89,11 @@ export async function GET(req: NextRequest) {
     let monthlySalesCount = 0;
     const clientAmountMap: Record<string, number> = {};
     try {
-      const soSnap = await companyRef.collection("SalesOrders").where("created_at", ">=", startOfMonthKst).get();
+      const soSnap = await scoped(companyRef.collection("SalesOrders")).where("created_at", ">=", startOfMonthKst).get();
       for (const doc of (soSnap.docs as any[])) {
-        const normalized = normalizeSalesOrder(doc.data());
+        const data = doc.data();
+        if (scope !== 'ALL' && filterByScope([data], scope).length === 0) continue;
+        const normalized = normalizeSalesOrder(data);
         if (normalized.isEligible) {
           monthlySalesTotal += normalized.amount;
           monthlySalesCount += 1;
@@ -95,6 +105,7 @@ export async function GET(req: NextRequest) {
         const soSnap = await companyRef.collection("SalesOrders").get();
         for (const doc of (soSnap.docs as any[])) {
           const data = doc.data();
+          if (scope !== 'ALL' && filterByScope([data], scope).length === 0) continue;
           const ca = data.created_at;
           const date = ca?.toDate ? ca.toDate() : (ca ? new Date(ca) : null);
           if (date && date >= startOfMonthKst) {
@@ -119,11 +130,11 @@ export async function GET(req: NextRequest) {
     // 5. 창고/재고 변동건
     let warehouseCount = 0;
     try {
-      const inventoryTxSnapshot = await companyRef.collection("Inventory_Transactions").count().get();
+      const inventoryTxSnapshot = await scoped(companyRef.collection("Inventory_Transactions")).count().get();
       warehouseCount = inventoryTxSnapshot.data().count;
     } catch {
       try {
-        const invSnap = await companyRef.collection("inventory").count().get();
+        const invSnap = await scoped(companyRef.collection("inventory")).count().get();
         warehouseCount = invSnap.data().count;
       } catch (err) {
         console.warn("Inventory count failed:", err);
@@ -135,8 +146,8 @@ export async function GET(req: NextRequest) {
     try {
       const prodCollection = companyRef.collection("ProductionOrders");
       const [allOrdersSnap, inProgressSnap] = await Promise.all([
-        prodCollection.count().get(),
-        prodCollection.where("status", "in", ["IN_PROGRESS", "CONFIRMED", "PLANNED"]).count().get()
+        scoped(prodCollection).count().get(),
+        scoped(prodCollection.where("status", "in", ["IN_PROGRESS", "CONFIRMED", "PLANNED"])).count().get()
       ]);
       const totalOrders = allOrdersSnap.data().count;
       const inProgressOrders = inProgressSnap.data().count;

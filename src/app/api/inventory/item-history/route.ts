@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyUser } from "@/lib/api-auth";
+import { readBranchSwitch, scopeAdminQuery } from "@/lib/branch/serverScope";
+import { branchScope } from "@/lib/branch/branchScope";
 
 function serializeDate(val: unknown): string | null {
   if (!val) return null;
@@ -26,6 +28,9 @@ export async function GET(req: NextRequest) {
     if (!company_code) {
       return NextResponse.json({ error: "회사 코드가 없습니다." }, { status: 400 });
     }
+
+    const switchOn = await readBranchSwitch(adminDb, company_code);
+    const scope = branchScope(auth.userData, switchOn);
 
     const { searchParams } = new URL(req.url);
     const listId = searchParams.get("listId");
@@ -61,7 +66,10 @@ export async function GET(req: NextRequest) {
       .doc(company_code)
       .collection("Inventory_Transactions");
 
-    const querySnap = await txCol.where("item_id", "==", itemId).limit(500).get();
+    const baseTxQuery = txCol.where("item_id", "==", itemId);
+    const scopedTxQuery = scope === "ALL" ? baseTxQuery : scopeAdminQuery(baseTxQuery, scope);
+
+    const querySnap = await scopedTxQuery.limit(500).get();
 
     type TxRecord = Record<string, unknown> & {
       id: string;

@@ -10,16 +10,32 @@ import { computeShipmentRequestHash, parseShipmentIdempotencyKey } from '@/lib/l
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { validateAndNormalizeShipmentLines } from '@/lib/logistics/shipmentLines';
 import { executeShipment } from '@/lib/logistics/executeShipment';
+import { readBranchSwitch, scopeAdminQuery } from '@/lib/branch/serverScope';
+import { branchScope } from '@/lib/branch/branchScope';
 
 export async function GET(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
     if (authResult.error || !authResult.userData) return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     const company_code = authResult.userData.company_code, branch = authResult.userData.branch || '';
-    const isHQ = isHqBranch(branch) || authResult.userData.role === 'master' || authResult.userData.role === 'admin';
-    let q = db.collection('Companies').doc(company_code).collection('Shipments').orderBy('created_at', 'desc').limit(100);
-    if (!isHQ && branch) q = db.collection('Companies').doc(company_code).collection('Shipments').where('branch_id', '==', branch).orderBy('created_at', 'desc').limit(100) as any;
-    const snap = await q.get(), shipments = snap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }));
+    const switchOn = await readBranchSwitch(db, company_code);
+    const scope = branchScope(authResult.userData, switchOn);
+
+    const shipCol = db.collection('Companies').doc(company_code).collection('Shipments');
+    let q: any;
+    if (scope === 'ALL') {
+      const isHQ = isHqBranch(branch) || authResult.userData.role === 'master' || authResult.userData.role === 'admin';
+      q = shipCol.orderBy('created_at', 'desc').limit(100);
+      if (!isHQ && branch) q = shipCol.where('branch_id', '==', branch).orderBy('created_at', 'desc').limit(100);
+    } else {
+      q = scopeAdminQuery(shipCol, scope).orderBy('created_at', 'desc').limit(100);
+    }
+
+    const snap = await q.get().catch(async () => {
+      if (scope !== 'ALL') return scopeAdminQuery(shipCol, scope).limit(100).get();
+      return shipCol.limit(100).get();
+    });
+    const shipments = snap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }));
     return NextResponse.json({ success: true, shipments });
   } catch (error: any) { return apiError(error); }
 }

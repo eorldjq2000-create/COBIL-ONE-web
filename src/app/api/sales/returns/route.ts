@@ -8,6 +8,8 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { createSalesReturnError } from '@/services/sales/returnAmounts';
 import { computeRequestHash, validateReturnDate } from '@/services/sales/returnDate';
 import { processSalesReturn } from '@/services/sales/salesReturn';
+import { readBranchSwitch, scopeAdminQuery } from '@/lib/branch/serverScope';
+import { branchScope } from '@/lib/branch/branchScope';
 
 const VALID_REASONS = ['DAMAGED', 'WRONG_ITEM', 'CHANGE_OF_MIND', 'DEFECT', 'OTHER'];
 const IDEMPOTENCY_REGEX = /^[A-Za-z0-9_-]{8,64}$/;
@@ -115,15 +117,28 @@ export async function GET(req: NextRequest) {
     const shipmentId = (searchParams.get('shipmentId') || '').trim();
     if (!shipmentId) return NextResponse.json({ error: 'shipmentId 파라미터가 필요합니다.' }, { status: 400 });
 
-    const snap = await db.collection('Companies').doc(company_code).collection('SalesReturns').where('shipment_id', '==', shipmentId).get();
+    const switchOn = await readBranchSwitch(db, company_code);
+    const scope = branchScope(auth.userData, switchOn);
+
+    const returnsCol = db.collection('Companies').doc(company_code).collection('SalesReturns');
+    const baseQuery = returnsCol.where('shipment_id', '==', shipmentId);
+    const query = scope === 'ALL' ? baseQuery : scopeAdminQuery(baseQuery, scope);
+
+    const snap = await query.get().catch(async () => {
+      if (scope !== 'ALL') return scopeAdminQuery(returnsCol, scope).get();
+      return baseQuery.get();
+    });
+
     const isHQ = isHqBranch(branch);
     const callerRank = (rank as RankType) || '사원';
     const isDirectorPlus = isMasterOrAdmin || callerRank === '대표' || (isHQ && (callerRank === '이사' || (RankWeight[callerRank] ?? 0) >= 90));
 
     const docs = snap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
-    for (const d of docs) {
-      if (d.branch_id && !sameBranch(branch, d.branch_id) && !isDirectorPlus) {
-        return NextResponse.json({ error: '타 지점 반품 이력에 대한 조회 권한이 없습니다.' }, { status: 403 });
+    if (scope === 'ALL') {
+      for (const d of docs) {
+        if (d.branch_id && !sameBranch(branch, d.branch_id) && !isDirectorPlus) {
+          return NextResponse.json({ error: '타 지점 반품 이력에 대한 조회 권한이 없습니다.' }, { status: 403 });
+        }
       }
     }
 

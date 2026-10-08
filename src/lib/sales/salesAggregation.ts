@@ -13,6 +13,7 @@ export interface NormalizedSalesOrder {
   amount: number;
   isEligible: boolean;
   rawStatus: string | null;
+  branch_uid?: string | null;
 }
 
 export function isExcludedSalesStatus(status?: string | null): boolean {
@@ -33,10 +34,15 @@ export function normalizeSalesOrder(order: any): NormalizedSalesOrder {
   const parsed = Number(rawAmount);
   const amount = Number.isFinite(parsed) ? parsed : 0;
 
+  const branch_uid = typeof order?.branch_uid === 'string'
+    ? order.branch_uid.trim()
+    : (order?.branch_uid === null ? null : undefined);
+
   return {
     clientName,
     amount,
     isEligible,
-    rawStatus
+    rawStatus,
+    branch_uid
   };
 }

@@ -5,6 +5,8 @@ import { RankType, RankWeight } from '@/constants/rankWeight';
 import { checkViewPermission, checkWritePermission, canManageHrServer } from '@/utils/permissions/serverPermissions';
 import { apiError } from '@/lib/apiErrorResponse';
 import { WbsActionSchema } from '@/validators/wbsTimesheet.schema';
+import { readBranchSwitch, scopeAdminQuery } from '@/lib/branch/serverScope';
+import { branchScope } from '@/lib/branch/branchScope';
 
 const getKstIso = () => new Date(Date.now() + 9 * 3600000).toISOString().replace('Z', '+09:00');
 
@@ -37,9 +39,13 @@ export async function GET(request: NextRequest) {
     if (!cc) return NextResponse.json({ error: '소속 회사 코드가 없습니다' }, { status: 400 });
 
     const adminDb = getAdminDb();
+    const switchOn = await readBranchSwitch(adminDb, cc);
+    const scope = branchScope(userData, switchOn);
     const isManager = await checkIsManager(uid, cc, userData, adminDb);
 
-    const pSnap = await adminDb.collection('Companies').doc(cc).collection('Projects').get();
+    const pCol = adminDb.collection('Companies').doc(cc).collection('Projects');
+    const pQuery = scope === 'ALL' ? pCol : scopeAdminQuery(pCol, scope);
+    const pSnap = await pQuery.get();
     const projects = pSnap.docs.map(doc => {
       const d = doc.data();
       const budget = typeof d.budget === 'number' ? d.budget : (typeof d.total_budget === 'number' ? d.total_budget : null);

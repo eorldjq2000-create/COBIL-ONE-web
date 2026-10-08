@@ -2,6 +2,8 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
+import { readBranchSwitch, filterByScope } from '@/lib/branch/serverScope';
+import { branchScope } from '@/lib/branch/branchScope';
 
 export interface ABCItem {
   itemId: string;
@@ -24,6 +26,9 @@ export async function GET(req: NextRequest) {
     if (!userCompanyCode) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 401 });
     }
+
+    const switchOn = await readBranchSwitch(db, userCompanyCode);
+    const scope = branchScope(authResult.userData, switchOn);
 
     // 1. SalesOrders 조회를 통한 (수량 x 자재 단가) 금액 산출 (최대 1000건 안전 제한)
     const { searchParams } = new URL(req.url);
@@ -55,8 +60,16 @@ export async function GET(req: NextRequest) {
       [key: string]: unknown;
     }
 
-    salesSnap.forEach((doc: FirebaseFirestore.QueryDocumentSnapshot) => {
-      const data = doc.data();
+    const rawList = Array.isArray(salesSnap?.docs)
+      ? salesSnap.docs
+      : (Array.isArray(salesSnap) ? salesSnap : (typeof (salesSnap as any)?.forEach === 'function' ? salesSnap : []));
+    const rawDocs: any[] = [];
+    rawList.forEach((doc: any) => {
+      rawDocs.push(typeof doc?.data === 'function' ? doc.data() : doc);
+    });
+    const orderDocs = scope === 'ALL' ? rawDocs : filterByScope(rawDocs, scope);
+
+    orderDocs.forEach((data: any) => {
       if (data.status !== 'CANCELED' && Array.isArray(data.items)) {
         (data.items as SalesOrderItem[]).forEach((item) => {
           const id = item.item_id || item.item_name || 'UNKNOWN';

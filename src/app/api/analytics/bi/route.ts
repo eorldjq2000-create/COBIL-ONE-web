@@ -5,6 +5,8 @@ import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
 import { isExcludedSalesStatus } from '@/lib/sales/salesAggregation';
 import { listCompanyItems } from '@/lib/inventory/companyItems';
+import { readBranchSwitch, filterByScope } from '@/lib/branch/serverScope';
+import { branchScope } from '@/lib/branch/branchScope';
 
 export interface BiProductMargin {
   product_id: string;
@@ -26,6 +28,9 @@ export async function GET(req: NextRequest) {
     if (!company_code) return NextResponse.json({ error: 'No company associated' }, { status: 400 });
 
     const adminDb = getAdminDb();
+    const switchOn = await readBranchSwitch(adminDb, company_code);
+    const scope = branchScope(auth.userData, switchOn);
+
     const ninetyDaysAgoIso = new Date(Date.now() - 90 * 86400000).toISOString();
     const companyRef = adminDb.collection('Companies').doc(company_code);
     const soCol = companyRef.collection('SalesOrders');
@@ -35,6 +40,7 @@ export async function GET(req: NextRequest) {
 
     for (const doc of ordersSnap.docs) {
       const data = doc.data();
+      if (scope !== 'ALL' && filterByScope([data], scope).length === 0) continue;
       if (isExcludedSalesStatus(data.status)) continue;
       const orderDateIso = typeof data.created_at === 'string' ? data.created_at : data.created_at?.toDate?.()?.toISOString();
       if (orderDateIso && orderDateIso < ninetyDaysAgoIso) continue;

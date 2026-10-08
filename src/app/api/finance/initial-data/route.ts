@@ -4,6 +4,8 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { DEFAULT_ACCOUNTS } from '@/lib/defaultAccounts';
 import { docBranchUid } from '@/lib/branch/docBranch';
+import { readBranchSwitch, scopeAdminQuery } from '@/lib/branch/serverScope';
+import { branchScope } from '@/lib/branch/branchScope';
 
 export async function GET(req: NextRequest) {
   try {
@@ -14,10 +16,13 @@ export async function GET(req: NextRequest) {
 
     const cc = authResult.userData.company_code;
     const db = getAdminDb();
+    const switchOn = await readBranchSwitch(db, cc);
+    const scope = branchScope(authResult.userData, switchOn);
 
     // 1. Fetch Accounts
     const accountsRef = db.collection('Companies').doc(cc).collection('Accounts');
-    let accountsSnap = await accountsRef.get();
+    const accountsQuery = scope === 'ALL' ? accountsRef : scopeAdminQuery(accountsRef, scope);
+    let accountsSnap = await accountsQuery.get();
     
     interface AccountDoc {
       id?: string;
@@ -90,9 +95,11 @@ export async function GET(req: NextRequest) {
     const sortedAccounts = uniqueAccounts.sort((a, b) => a.code.localeCompare(b.code));
 
     // 2. Fetch Clients & Projects
+    const projectsCol = db.collection('Companies').doc(cc).collection('Projects');
+    const projectsQuery = scope === 'ALL' ? projectsCol : scopeAdminQuery(projectsCol, scope);
     const [clientsSnap, projectsSnap] = await Promise.all([
       db.collection('Companies').doc(cc).collection('Clients').get(),
-      db.collection('Companies').doc(cc).collection('Projects').get()
+      projectsQuery.get()
     ]);
 
     const clients = clientsSnap.docs.map(doc => ({ id: doc.id, client_name: doc.data().client_name || doc.data().name || '' }));

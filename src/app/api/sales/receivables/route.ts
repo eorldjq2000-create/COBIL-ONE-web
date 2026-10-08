@@ -5,6 +5,8 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { isCompanyWideScope } from '@/utils/permissions';
 import type { RankType } from '@/constants/rankWeight';
 import { isHqBranch, sameBranch } from '@/lib/branch/isHqBranch';
+import { readBranchSwitch, scopeAdminQuery } from '@/lib/branch/serverScope';
+import { branchScope } from '@/lib/branch/branchScope';
 
 interface ReceivableRecord {
   id?: string;
@@ -16,6 +18,7 @@ interface ReceivableRecord {
   ref_type?: string;
   ref_id?: string;
   branch_id?: string;
+  branch_uid?: string;
   occurred_at?: string;
   created_at?: string;
   [key: string]: unknown;
@@ -44,18 +47,28 @@ export async function GET(request: NextRequest) {
     const isCompanyWide = isMasterOrAdmin || isHeadquarters || isCompanyWideScope(userRank, userData.role);
 
     const adminDb = getAdminDb();
-    const snapshot = await adminDb
+    const switchOn = await readBranchSwitch(adminDb, company_code);
+    const scope = branchScope(userData, switchOn);
+
+    const receivablesCol = adminDb
       .collection('Companies')
       .doc(company_code)
-      .collection('clientReceivables')
-      .get();
+      .collection('clientReceivables');
+
+    const query = scope === 'ALL'
+      ? receivablesCol
+      : scopeAdminQuery(receivablesCol, scope);
+
+    const snapshot = await query.get();
 
     const validDocs: ReceivableRecord[] = [];
     snapshot.docs.forEach(docSnap => {
       const data = docSnap.data() as ReceivableRecord;
       const docItem: ReceivableRecord = { id: docSnap.id, ...data };
       if (docItem.type !== 'SALE' && docItem.type !== 'COLLECTION' && docItem.type !== 'RETURN') return;
-      if (!isCompanyWide && docItem.branch_id && !sameBranch(docItem.branch_id, userBranch)) return;
+      if (scope === 'ALL') {
+        if (!isCompanyWide && docItem.branch_id && !sameBranch(docItem.branch_id, userBranch)) return;
+      }
       validDocs.push(docItem);
     });
 
