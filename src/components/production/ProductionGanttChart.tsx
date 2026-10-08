@@ -22,15 +22,7 @@ interface ProductionGanttChartProps {
   totalDays?: number;
 }
 
-const DEFAULT_TASKS: GanttTask[] = [
-  { id: 'T-1', name: '원자재 입고 및 수입검사', processCode: 'PROC-IN', startDay: 1, durationDays: 3, progress: 100, status: 'COMPLETED', assignedTo: '김자재' },
-  { id: 'T-2', name: 'PCB SMT 실장 공정', processCode: 'PROC-SMT', startDay: 4, durationDays: 6, progress: 80, status: 'IN_PROGRESS', assignedTo: '이생산' },
-  { id: 'T-3', name: '외장 기구 사출 및 조립', processCode: 'PROC-ASSY', startDay: 8, durationDays: 7, progress: 30, status: 'IN_PROGRESS', assignedTo: '박조립' },
-  { id: 'T-4', name: '기능 에이징 & 신뢰성 시험', processCode: 'PROC-TEST', startDay: 14, durationDays: 5, progress: 0, status: 'PENDING', assignedTo: '최품질' },
-  { id: 'T-5', name: '최종 포장 및 출하 대기', processCode: 'PROC-SHIP', startDay: 19, durationDays: 4, progress: 0, status: 'PENDING', assignedTo: '정출하' },
-];
-
-export default function ProductionGanttChart({ tasks = DEFAULT_TASKS, totalDays = 24 }: ProductionGanttChartProps) {
+export default function ProductionGanttChart({ tasks = [], totalDays = 24 }: ProductionGanttChartProps) {
   const { t } = useLanguage();
   const { startTour, openManual } = useGuideTour();
   const [selectedTask, setSelectedTask] = useState<GanttTask | null>(null);
@@ -130,39 +122,45 @@ export default function ProductionGanttChart({ tasks = DEFAULT_TASKS, totalDays 
 
           {/* 타스크 행 목록 */}
           <div className="divide-y divide-neutral-100 dark:divide-neutral-800/60 pt-1">
-            {tasks.map(task => {
-              const leftPercent = Math.min(100, ((task.startDay - 1) / totalDays) * 100);
-              const widthPercent = Math.min(100, (task.durationDays / totalDays) * 100);
+            {tasks.length === 0 ? (
+              <div className="py-8 text-center text-xs text-neutral-400">
+                {t('production.gantt.empty') || '표시할 생산지시가 없습니다.'}
+              </div>
+            ) : (
+              tasks.map(task => {
+                const leftPercent = Math.min(100, ((task.startDay - 1) / totalDays) * 100);
+                const widthPercent = Math.min(100, (task.durationDays / totalDays) * 100);
 
-              return (
-                <div
-                  key={task.id}
-                  onClick={() => setSelectedTask(task)}
-                  className="grid grid-cols-12 gap-1 py-3 items-center hover:bg-neutral-50 dark:hover:bg-neutral-800/40 rounded-lg cursor-pointer transition px-1"
-                >
-                  <div className="col-span-4 flex items-center gap-2">
-                    <div className="font-semibold text-xs truncate">{task.name}</div>
-                    <span className="text-[10px] px-1.5 py-0.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-500 rounded font-mono">
-                      {task.assignedTo}
-                    </span>
-                  </div>
-                  <div className="col-span-8 relative h-7 bg-neutral-100 dark:bg-neutral-800/50 rounded-lg overflow-hidden flex items-center">
-                    <div
-                      style={{
-                        marginLeft: `${leftPercent}%`,
-                        width: `${widthPercent}%`,
-                      }}
-                      className={`h-5 rounded-md px-2 flex items-center justify-between text-[10px] font-bold shadow-sm transition-all ${getStatusColor(
-                        task.status
-                      )}`}
-                    >
-                      <span className="truncate">{task.progress}%</span>
-                      <Clock className="w-3 h-3 opacity-80" />
+                return (
+                  <div
+                    key={task.id}
+                    onClick={() => setSelectedTask(task)}
+                    className="grid grid-cols-12 gap-1 py-3 items-center hover:bg-neutral-50 dark:hover:bg-neutral-800/40 rounded-lg cursor-pointer transition px-1"
+                  >
+                    <div className="col-span-4 flex items-center gap-2">
+                      <div className="font-semibold text-xs truncate">{task.name}</div>
+                      <span className="text-[10px] px-1.5 py-0.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-500 rounded font-mono">
+                        {task.assignedTo}
+                      </span>
+                    </div>
+                    <div className="col-span-8 relative h-7 bg-neutral-100 dark:bg-neutral-800/50 rounded-lg overflow-hidden flex items-center">
+                      <div
+                        style={{
+                          marginLeft: `${leftPercent}%`,
+                          width: `${widthPercent}%`,
+                        }}
+                        className={`h-5 rounded-md px-2 flex items-center justify-between text-[10px] font-bold shadow-sm transition-all ${getStatusColor(
+                          task.status
+                        )}`}
+                      >
+                        <span className="truncate">{task.progress}%</span>
+                        <Clock className="w-3 h-3 opacity-80" />
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </div>
       </div>

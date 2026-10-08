@@ -7519,5 +7519,6 @@
   "journal.bulk.confirm": "Confirm all pending shown",
   "journal.bulk.confirm_ask": "Confirm all pending journal entries shown? Posted entries can only be undone by a reversing entry.",
   "ai.feedback.reason_prompt": "What could be better? (optional)",
-  "ai.feedback.thanks": "Thanks for your feedback"
+  "ai.feedback.thanks": "Thanks for your feedback",
+  "production.gantt.empty": "No production orders to show."
 }

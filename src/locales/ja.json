@@ -7493,5 +7493,6 @@
   "journal.bulk.confirm": "表示中の承認待ち伝票を一括確定",
   "journal.bulk.confirm_ask": "表示中の承認待ち伝票をすべて確定します。確定後は反対仕訳でのみ取り消せます。続行しますか？",
   "ai.feedback.reason_prompt": "改善してほしい点は？(任意)",
-  "ai.feedback.thanks": "ご意見ありがとうございます"
+  "ai.feedback.thanks": "ご意見ありがとうございます",
+  "production.gantt.empty": "表示する製造指示がありません。"
 }
