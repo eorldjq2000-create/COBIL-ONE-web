@@ -5,6 +5,7 @@ export type ApiRouteGateTarget = readonly ModuleId[] | 'EXEMPT';
 
 export const API_ROUTE_MODULES: Record<string, ApiRouteGateTarget> = {
   // EXEMPT
+  '/api/v1': 'EXEMPT',
   '/api/auth': 'EXEMPT', '/api/public': 'EXEMPT', '/api/cron': 'EXEMPT',
   '/api/portone': 'EXEMPT', '/api/billing': 'EXEMPT', '/api/payments': 'EXEMPT',
   '/api/settings': 'EXEMPT', '/api/companies': 'EXEMPT', '/api/company': 'EXEMPT',

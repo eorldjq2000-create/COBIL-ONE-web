@@ -11,6 +11,7 @@ export const LOGGED_PATH_PREFIXES = [
   '/api/crm',
   '/api/sales/crm',
   '/api/scm/clients',
+  '/api/v1/clients',
   '/api/finance/expenses',
   '/api/finance/quick-expense',
   '/api/finance/cards',
