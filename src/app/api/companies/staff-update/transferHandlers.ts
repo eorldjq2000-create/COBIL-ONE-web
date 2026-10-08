@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { RankWeight, RankType } from '@/constants/rankWeight';
 import { resolveBranchRef, BranchRef } from '@/lib/branch/branchMaster';
+import { readBranchSwitch } from '@/lib/branch/serverScope';
 import { resolveBranchInput, handleRequestTransfer } from './transferHandlers.parts';
 
 export { handleRequestTransfer };
@@ -112,6 +113,16 @@ export async function handleAcceptTransfer(ctx: StaffTransferContext): Promise<N
     });
   } catch {
     queryFailed = true;
+  }
+
+  if (queryFailed) {
+    const switchOn = await readBranchSwitch(db, myCompany);
+    if (switchOn) {
+      return NextResponse.json({
+        error: '대상 지점을 확인하지 못했습니다. 잠시 후 다시 시도하세요.',
+        code: 'BRANCH_CHANGED',
+      }, { status: 409 });
+    }
   }
 
   if (!queryFailed && !targetBranchRef) {

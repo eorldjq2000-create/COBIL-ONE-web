@@ -11,7 +11,8 @@ export async function readBranchSwitch(
     if (!snap?.exists) return false;
     return snap.data()?.branch_isolation === true;
   } catch {
-    return false;
+    console.error('[BRANCH_SWITCH] read failed');
+    return true;
   }
 }
 

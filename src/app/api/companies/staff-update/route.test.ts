@@ -24,6 +24,7 @@ vi.mock('@/lib/firebase-admin', () => ({
       if (colName === 'Companies') {
         return {
           doc: vi.fn(() => ({
+            get: vi.fn(async () => ({ exists: true, data: () => ({}) })),
             collection: vi.fn((subCol: string) => subCol === 'BranchTransfers' ? {
               doc: vi.fn((tid: string) => ({
                 get: vi.fn(async () => ({ exists: Boolean(transfersDb[tid]), data: () => transfersDb[tid] })),

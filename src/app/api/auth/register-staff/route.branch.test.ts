@@ -31,9 +31,11 @@ describe('가입 지점 해석 (BR-C1)', () => {
     expect(await resolveJoinBranch(t, db, CC, { codeDoc: { branch_name: '강남' }, switchOn: true }))
       .toEqual({ branch: '강남', branch_uid: 'B1' });
   });
-  it('코드의 uid·이름 둘 다 못 찾음 → 이름만 유지(uid null)', async () => {
-    expect(await resolveJoinBranch(t, db, CC, { codeDoc: { branch_uid: 'OLD', branch_name: '판교' }, switchOn: true }))
+  it('코드의 uid·이름 둘 다 못 찾음: 스위치 꺼짐 → 이름만(uid null), 켜짐 → BRANCH_CHANGED', async () => {
+    expect(await resolveJoinBranch(t, db, CC, { codeDoc: { branch_uid: 'OLD', branch_name: '판교' }, switchOn: false }))
       .toEqual({ branch: '판교', branch_uid: null });
+    await expect(resolveJoinBranch(t, db, CC, { codeDoc: { branch_uid: 'OLD', branch_name: '판교' }, switchOn: true }))
+      .rejects.toThrow('BRANCH_CHANGED');
   });
   it("초대 '강남' → uid / 본사 별칭 → 본사·null", async () => {
     expect(await resolveJoinBranch(t, db, CC, { inviteBranchName: '강남', switchOn: true })).toEqual({ branch: '강남', branch_uid: 'B1' });

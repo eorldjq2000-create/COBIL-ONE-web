@@ -37,9 +37,14 @@ export async function resolveJoinBranch(
       if (d && d.status !== 'DELETED' && !d.is_hq) return { branch: String(d.name), branch_uid: uid };
     }
     const name = typeof p.codeDoc.branch_name === 'string' ? p.codeDoc.branch_name : null;
-    if (!name) return { branch: null, branch_uid: null };
+    if (!name) {
+      if (p.switchOn) throw new Error('BRANCH_CHANGED');
+      return { branch: null, branch_uid: null };
+    }
     const hit = await findBranchByName(t, db, cc, name);
-    return hit ? { branch: hit.name, branch_uid: hit.uid } : { branch: name, branch_uid: null };
+    if (hit) return { branch: hit.name, branch_uid: hit.uid };
+    if (p.switchOn) throw new Error('BRANCH_CHANGED');
+    return { branch: name, branch_uid: null };
   }
 
   const inviteName = typeof p.inviteBranchName === 'string' && p.inviteBranchName.trim() ? p.inviteBranchName.trim() : null;
