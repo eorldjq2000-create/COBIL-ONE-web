@@ -1,21 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiError } from '@/lib/apiErrorResponse';
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { checkRateLimit } from '@/lib/rateLimit';
-import { acceptStaffInvite, StaffInviteError } from '@/services/hr/acceptStaffInvite';
+import { acceptStaffInvite, type AcceptedStaffData } from '@/services/hr/acceptStaffInvite';
 import { hashInviteCode } from '@/lib/hr/staffInvites/inviteCode';
 import { getPricingConfig } from '@/lib/billing/seatPolicy.server';
 import { getSeatTable, type ModuleId } from '@/lib/billing/seatPolicy';
 import { TERMS_VERSION, PRIVACY_VERSION } from '@/lib/legal/policyVersions';
-import { resolveJoinBranch, REGISTER_ERROR_MAP } from './resolveJoinBranch';
+import { resolveJoinBranch } from './resolveJoinBranch';
+import { emitInsuranceEvent } from '@/services/hr/insurance/emitInsuranceEvent';
+import { handleRegisterStaffError } from './registerStaffErrors';
 
 const registerStaffBodySchema = z.object({
-  company_code: z.string().min(1),
-  userName: z.string().min(1),
-  invite_code: z.string().max(20).nullable().optional(),
+  company_code: z.string().min(1), userName: z.string().min(1), invite_code: z.string().max(20).nullable().optional(),
 }).passthrough();
 
 export async function POST(req: NextRequest) {
@@ -57,14 +56,13 @@ export async function POST(req: NextRequest) {
       const rateLimitKey = `register_invite:${clientIp}:${uid}`;
       const rateLimit = await checkRateLimit(rateLimitKey, 10, 600);
       if (!rateLimit.success) {
-        return NextResponse.json(
-          { error: '너무 많은 가입 시도가 발생했습니다. 잠시 후 다시 시도해주세요.', code: 'RATE_LIMITED' },
-          { status: 429 }
-        );
+        return NextResponse.json({ error: '너무 많은 가입 시도가 발생했습니다. 잠시 후 다시 시도해주세요.', code: 'RATE_LIMITED' }, { status: 429 });
       }
     }
 
     const cleanCode = company_code.trim().toUpperCase();
+    let acceptedStaff: AcceptedStaffData | null = null;
+    let registeredCompanyCode: string = '';
 
     await getAdminDb().runTransaction(async (transaction) => {
       const userRef = getAdminDb().collection('Users').doc(uid);
@@ -122,6 +120,8 @@ export async function POST(req: NextRequest) {
           uid,
           targetBranchName,
         });
+        acceptedStaff = accepted;
+        registeredCompanyCode = actualCompanyCode;
 
         transaction.update(companyRef, {
           invite_quota_rev: FieldValue.increment(1),
@@ -183,17 +183,16 @@ export async function POST(req: NextRequest) {
         });
       }
     });
+    const staff = acceptedStaff as AcceptedStaffData | null;
+    if (staff && registeredCompanyCode) {
+      await Promise.resolve(emitInsuranceEvent(getAdminDb(), {
+        type: 'ACQUIRE', cc: registeredCompanyCode, uid, name: staff.user_name || userName,
+        date: staff.join_date, source: 'REGISTER_STAFF', actor: { uid, branch_uid: staff.branch },
+      })).catch(() => {});
+    }
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
-    if (error instanceof StaffInviteError) {
-      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
-    }
-    const msg = (error as { message?: string })?.message || '';
-    const mapped = REGISTER_ERROR_MAP[msg];
-    if (mapped) {
-      return NextResponse.json({ error: mapped.error, code: mapped.code }, { status: mapped.status });
-    }
-    return apiError(error, '직원 가입 처리 중 서버 오류가 발생했습니다.', 500);
+    return handleRegisterStaffError(error);
   }
 }

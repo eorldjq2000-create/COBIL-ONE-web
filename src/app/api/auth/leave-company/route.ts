@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyTokenWithMfa } from '@/lib/api-auth';
 import { apiError } from '@/lib/apiErrorResponse';
+import { emitInsuranceEvent } from '@/services/hr/insurance/emitInsuranceEvent';
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,6 +15,9 @@ export async function POST(req: NextRequest) {
     }
 
     const uid = authResult.uid;
+    let leavingCompanyCode: string | null = null;
+    let leavingUserName = '';
+    let leavingUserData: any = null;
 
     await getAdminDb().runTransaction(async (transaction) => {
       const userRef = getAdminDb().collection('Users').doc(uid);
@@ -31,6 +35,10 @@ export async function POST(req: NextRequest) {
       if (userData.role === 'master') {
         throw new Error('MASTER_CANNOT_LEAVE');
       }
+
+      leavingCompanyCode = userData.company_code;
+      leavingUserName = userData.user_name || userData.name || '';
+      leavingUserData = userData;
 
       const company_code = userData.company_code;
       const companyRef = getAdminDb().collection('Companies').doc(company_code);
@@ -63,6 +71,17 @@ export async function POST(req: NextRequest) {
         is_approved: null, // Clear approval state
       });
     });
+
+    if (leavingCompanyCode) {
+      await Promise.resolve(emitInsuranceEvent(getAdminDb(), {
+        type: 'LOSE',
+        cc: leavingCompanyCode,
+        uid,
+        name: leavingUserName,
+        source: 'LEAVE_COMPANY',
+        actor: leavingUserData,
+      })).catch(() => {});
+    }
 
     return NextResponse.json({ success: true });
 

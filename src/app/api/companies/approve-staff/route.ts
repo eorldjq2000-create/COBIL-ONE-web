@@ -6,6 +6,7 @@ import { RankWeight, RankType } from '@/constants/rankWeight';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 import { resolveBranchRef } from '@/lib/branch/branchMaster';
 import { readBranchSwitch } from '@/lib/branch/serverScope';
+import { emitInsuranceEvent } from '@/services/hr/insurance/emitInsuranceEvent';
 
 export async function POST(req: NextRequest) {
   try {
@@ -93,6 +94,17 @@ export async function POST(req: NextRequest) {
 
     // 8. 승인 업데이트 및 WORM 기록
     await targetUserRef.update(update);
+
+    await Promise.resolve(emitInsuranceEvent(db, {
+      type: 'ACQUIRE',
+      cc: myCompanyCode,
+      uid: targetUid,
+      name: targetData?.user_name || targetData?.name || '',
+      date: targetData?.join_date,
+      source: 'APPROVE_STAFF',
+      workType: targetData?.work_type,
+      actor: auth.userData,
+    })).catch(() => {});
 
     try {
       await logWORMEvent({

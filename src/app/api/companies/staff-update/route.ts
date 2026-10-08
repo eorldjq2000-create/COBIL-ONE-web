@@ -11,6 +11,7 @@ import {
   handleRequestTransfer,
 } from './transferHandlers';
 import { resolveBranchInput } from './transferHandlers.parts';
+import { emitInsuranceEvent } from '@/services/hr/insurance/emitInsuranceEvent';
 
 export async function POST(req: NextRequest) {
   try {
@@ -101,6 +102,14 @@ export async function POST(req: NextRequest) {
           custom_permissions: {}, moduleAccess: {}, dept_ids: [], branch: null, branch_id: null,
           branch_uid: null, allowed_branch_uids: [],
         });
+        await Promise.resolve(emitInsuranceEvent(db, {
+          type: 'LOSE',
+          cc: myCompany,
+          uid: targetUid,
+          name: targetData?.user_name || targetData?.name || '',
+          source: 'REVOKE',
+          actor: myData,
+        })).catch(() => {});
         return NextResponse.json({ success: true });
       }
 

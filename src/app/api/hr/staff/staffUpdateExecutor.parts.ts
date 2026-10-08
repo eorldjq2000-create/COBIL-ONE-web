@@ -1,5 +1,7 @@
-import { Firestore, WriteBatch } from "firebase-admin/firestore";
+import { Firestore, WriteBatch, FieldValue } from "firebase-admin/firestore";
 import { resolveBranchRef } from "@/lib/branch/branchMaster";
+import { actorBranchUid } from "@/lib/branch/docBranch";
+import { logWORMEvent } from "@/lib/audit/wormLogger";
 
 export class StaffUpdateError extends Error {
   status: number;
@@ -75,3 +77,94 @@ export async function removeTargetFromDepartments(
     });
   }
 }
+
+export async function recordLegacyAuditTrail({
+  adminDb,
+  company_code,
+  uid,
+  callerUser,
+  caller,
+  targetUid,
+  safeUpdates,
+}: {
+  adminDb: Firestore;
+  company_code: string;
+  uid: string;
+  callerUser?: any;
+  caller?: any;
+  targetUid: string;
+  safeUpdates: Record<string, any>;
+}): Promise<void> {
+  let callerUserObj = callerUser || caller;
+  if (!callerUserObj && uid) {
+    const callerDoc = await adminDb.collection("Users").doc(uid).get();
+    callerUserObj = callerDoc.exists ? callerDoc.data() : null;
+  }
+  const callerBranchUid = actorBranchUid(callerUserObj);
+
+  const auditRef = adminDb.collection("Companies").doc(company_code).collection("AuditTrailLogs").doc();
+  await auditRef.set({
+    event_type: "UPDATE_STAFF", operator_id: uid, target_uid: targetUid, changes: safeUpdates,
+    timestamp: FieldValue.serverTimestamp(),
+    branch_uid: callerBranchUid,
+  });
+}
+
+export async function logStaffFieldChanges({
+  company_code,
+  uid,
+  targetUid,
+  rankChanged,
+  prevRank,
+  newRank,
+  approvedChanged,
+  prevApproved,
+  newApproved,
+  customPermsChanged,
+  prevCustomPerms,
+  newCustomPerms,
+}: {
+  company_code: string;
+  uid: string;
+  targetUid: string;
+  rankChanged: boolean;
+  prevRank: any;
+  newRank: any;
+  approvedChanged: boolean;
+  prevApproved: any;
+  newApproved: any;
+  customPermsChanged: boolean;
+  prevCustomPerms: any;
+  newCustomPerms: any;
+}): Promise<void> {
+  if (rankChanged) {
+    try {
+      await logWORMEvent({
+        company_code, operator_uid: uid, actionType: 'UPDATE', targetModule: 'Users.rank',
+        targetId: targetUid, reason: '직원 직급 변경',
+        changesBefore: { rank: prevRank }, changesAfter: { rank: newRank },
+      });
+    } catch (e) { console.error('[WORM] Rank update log failed:', e); }
+  }
+  if (approvedChanged) {
+    try {
+      await logWORMEvent({
+        company_code, operator_uid: uid, actionType: 'UPDATE', targetModule: 'Users.is_approved',
+        targetId: targetUid, reason: '직원 승인 상태 변경',
+        changesBefore: { is_approved: prevApproved }, changesAfter: { is_approved: newApproved },
+      });
+    } catch (e) { console.error('[WORM] Approval update log failed:', e); }
+  }
+  if (customPermsChanged) {
+    try {
+      await logWORMEvent({
+        company_code, operator_uid: uid, actionType: 'UPDATE', targetModule: 'CustomPermissions',
+        targetId: targetUid,
+        changesBefore: { custom_permissions: prevCustomPerms },
+        changesAfter: { custom_permissions: newCustomPerms },
+      });
+    } catch (e) { console.error('[WORM] Custom permissions update log failed:', e); }
+  }
+}
+
+
