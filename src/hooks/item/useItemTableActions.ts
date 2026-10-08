@@ -17,7 +17,7 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
         return;
       }
       const updatePayload = { 
-        [field as string]: ['quantity', 'price', 'safety_stock', 'max_stock'].includes(field as string) ? Number(cleanVal) || 0 : cleanVal 
+        [field as string]: ['quantity', 'price', 'safety_stock', 'max_stock', 'lead_time_days', 'moq'].includes(field as string) ? Number(cleanVal) || 0 : cleanVal 
       };
       try {
         await dispatchApi("/api/inventory/items", "PUT", {

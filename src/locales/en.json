@@ -7512,5 +7512,8 @@
   "보류분 수량이 유효하지 않습니다.": "Hold quantity is invalid.",
   "inventory.audit.scan_placeholder": "Scan a barcode or type an item code and press Enter",
   "inventory.audit.scan_not_found": "Item not in this audit list",
-  "inventory.audit.scanned": "Scanned"
+  "inventory.audit.scanned": "Scanned",
+  "inventory.plan.lead_time": "Lead time",
+  "inventory.plan.moq": "MOQ",
+  "inventory.plan.days": "days"
 }

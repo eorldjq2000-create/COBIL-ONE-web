@@ -7486,5 +7486,8 @@
   "보류분 수량이 유효하지 않습니다.": "保留数量が無効です。",
   "inventory.audit.scan_placeholder": "バーコードをスキャンまたは品目コードを入力してEnter",
   "inventory.audit.scan_not_found": "この棚卸リストにない品目です",
-  "inventory.audit.scanned": "スキャン済"
+  "inventory.audit.scanned": "スキャン済",
+  "inventory.plan.lead_time": "リードタイム",
+  "inventory.plan.moq": "最小発注",
+  "inventory.plan.days": "日"
 }

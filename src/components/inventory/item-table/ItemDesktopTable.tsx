@@ -98,6 +98,8 @@ export function ItemDesktopTable({
             </th>
             <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("item_name")}>{t('자재명')}<SortIcon col="item_name" /></th>
             <th className="py-3 px-4 text-right cursor-pointer" onClick={() => handleSort("price")}>{t('단가')}<SortIcon col="price" /></th>
+            <th className="py-3 px-4 text-right">{t('inventory.plan.lead_time') || '리드타임'}</th>
+            <th className="py-3 px-4 text-right">{t('inventory.plan.moq') || '최소발주'}</th>
             <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("sku_code")}>{t('바코드/SKU')}<SortIcon col="sku_code" /></th>
             <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("target_client")}>{t('주요 납품처')}<SortIcon col="target_client" /></th>
             {(folderType === "CONSUMABLE" || folderId === "all") && (
@@ -112,7 +114,7 @@ export function ItemDesktopTable({
         <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
           {paginatedItems.length === 0 ? (
             <tr>
-              <td colSpan={(folderType === "CONSUMABLE" || folderId === "all") ? 10 : 9} className="py-12 text-center text-neutral-500 dark:text-neutral-400">
+              <td colSpan={(folderType === "CONSUMABLE" || folderId === "all") ? 12 : 11} className="py-12 text-center text-neutral-500 dark:text-neutral-400">
                 <div className="flex flex-col items-center gap-2">
                   <Search className="w-8 h-8 text-neutral-300 dark:text-neutral-600" />
                   <p>{t('표시할 자재가 없습니다.')}</p>

@@ -7484,5 +7484,8 @@
   "보류분 수량이 유효하지 않습니다.": "保留数量无效。",
   "inventory.audit.scan_placeholder": "扫描条码或输入品目代码后按回车",
   "inventory.audit.scan_not_found": "此盘点清单中没有该品目",
-  "inventory.audit.scanned": "已扫描"
+  "inventory.audit.scanned": "已扫描",
+  "inventory.plan.lead_time": "交货期",
+  "inventory.plan.moq": "最小订货量",
+  "inventory.plan.days": "天"
 }

@@ -1,14 +1,17 @@
 import { useState, useEffect, useDeferredValue, useMemo, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import type { Item } from "./item/types";
-export type { Item } from "./item/types";
+import type { Item as BaseItem } from "./item/types";
+export interface Item extends BaseItem {
+  lead_time_days?: number;
+  moq?: number;
+}
 import { toast } from "sonner";
 import { useItemPagination } from "./useItemPagination";
 import { useOfflineDispatcher } from "./useOfflineDispatcher";
 import { collection, query, getDocs, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useItemTableActions } from "./item/useItemTableActions";
-export type EditableItemField = "quantity" | "safety_stock" | "max_stock" | "expiration_date" | "price" | "target_client" | "sku_code" | "spec" | "location";
+export type EditableItemField = "quantity" | "safety_stock" | "max_stock" | "expiration_date" | "price" | "target_client" | "sku_code" | "spec" | "location" | "lead_time_days" | "moq";
 
 export function useItemTable(listId: string, folderId: string) {
   const { appUser } = useAuth();

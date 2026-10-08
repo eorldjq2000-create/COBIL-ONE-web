@@ -63,6 +63,50 @@ export default function ItemTableRowEditableCells({
         )}
       </td>
       <td
+        className="py-3 px-4 text-right cursor-pointer"
+        onClick={e => e.stopPropagation()}
+        onDoubleClick={() => handleDoubleClick(item, "lead_time_days")}
+      >
+        {editingId === item.item_id && editField === "lead_time_days" ? (
+          <input
+            ref={inputRef}
+            type="number"
+            value={editValue}
+            onChange={e => setEditValue(e.target.value)}
+            onBlur={() => handleSaveEdit(item, "lead_time_days", editValue)}
+            onKeyDown={e => handleKeyDown(e, item)}
+            className="w-20 p-1 text-right border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 focus:outline-none"
+          />
+        ) : (
+          <div className="flex items-center justify-end gap-1 text-neutral-600 dark:text-neutral-400 group-hover:text-blue-500">
+            <span className="text-xs text-neutral-400 group-hover:opacity-100 opacity-0 transition-opacity"><Edit2 className="w-3 h-3" /></span>
+            {item.lead_time_days !== undefined && item.lead_time_days !== null && item.lead_time_days !== ('' as any) ? `${item.lead_time_days}${t('inventory.plan.days') || '일'}` : "-"}
+          </div>
+        )}
+      </td>
+      <td
+        className="py-3 px-4 text-right cursor-pointer"
+        onClick={e => e.stopPropagation()}
+        onDoubleClick={() => handleDoubleClick(item, "moq")}
+      >
+        {editingId === item.item_id && editField === "moq" ? (
+          <input
+            ref={inputRef}
+            type="number"
+            value={editValue}
+            onChange={e => setEditValue(e.target.value)}
+            onBlur={() => handleSaveEdit(item, "moq", editValue)}
+            onKeyDown={e => handleKeyDown(e, item)}
+            className="w-20 p-1 text-right border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 focus:outline-none"
+          />
+        ) : (
+          <div className="flex items-center justify-end gap-1 text-neutral-600 dark:text-neutral-400 group-hover:text-blue-500">
+            <span className="text-xs text-neutral-400 group-hover:opacity-100 opacity-0 transition-opacity"><Edit2 className="w-3 h-3" /></span>
+            {item.moq !== undefined && item.moq !== null && item.moq !== ('' as any) ? `${Number(item.moq).toLocaleString()}` : "-"}
+          </div>
+        )}
+      </td>
+      <td
         className="py-3 px-4 text-neutral-500 font-mono text-xs cursor-pointer group/sku"
         onClick={e => e.stopPropagation()}
         onDoubleClick={() => handleDoubleClick(item, "sku_code")}

@@ -9,9 +9,9 @@ import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/apply
 export { InvalidPackFieldsError };
 
 export const EDITABLE_ITEM_FIELDS = [
-  'item_name', 'sku_code', 'unit', 'quantity', 'price', 'safety_stock', 'max_stock',
-  'spec', 'location', 'location_id', 'item_type', 'expiration_date', 'target_client',
-  'status', 'folder_id', 'pack_unit', 'pack_size',
+  'item_name', 'sku_code', 'unit', 'quantity', 'price', 'safety_stock', 'max_stock', 'spec',
+  'location', 'location_id', 'item_type', 'expiration_date', 'target_client', 'status',
+  'folder_id', 'pack_unit', 'pack_size', 'lead_time_days', 'moq',
 ] as const;
 
 export interface UpdateInventoryItemParams {
@@ -30,29 +30,22 @@ export class FieldNotEditableError extends Error {
   readonly status = 400;
   readonly code = 'FIELD_NOT_EDITABLE';
   readonly field: string;
-  constructor(field: string) {
-    super(`FIELD_NOT_EDITABLE: ${field}`);
-    this.name = 'FieldNotEditableError';
-    this.field = field;
-  }
+  constructor(field: string) { super(`FIELD_NOT_EDITABLE: ${field}`); this.name = 'FieldNotEditableError'; this.field = field; }
 }
-
+export class InvalidPlanningFieldError extends Error {
+  readonly status = 400;
+  readonly code = 'INVALID_PLANNING_FIELD';
+  constructor(message = '유효하지 않은 계획 필드 값입니다.') { super(message); this.name = 'InvalidPlanningFieldError'; }
+}
 export class InvalidQuantityError extends Error {
   readonly status = 400;
   readonly code = 'INVALID_QUANTITY';
-  constructor(message = '유효하지 않은 수량입니다.') {
-    super(message);
-    this.name = 'InvalidQuantityError';
-  }
+  constructor(message = '유효하지 않은 수량입니다.') { super(message); this.name = 'InvalidQuantityError'; }
 }
-
 export class ItemNotFoundError extends Error {
   readonly status = 404;
   readonly code = 'NOT_FOUND';
-  constructor(message = '품목을 찾을 수 없습니다.') {
-    super(message);
-    this.name = 'ItemNotFoundError';
-  }
+  constructor(message = '품목을 찾을 수 없습니다.') { super(message); this.name = 'ItemNotFoundError'; }
 }
 
 export async function updateInventoryItem(params: UpdateInventoryItemParams) {
@@ -63,6 +56,16 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
       throw new FieldNotEditableError(key);
     }
   }
+
+  const validateInt = (v: unknown, min: number, max: number, label: string) => {
+    const n = typeof v === 'string' && v.trim() === '' ? NaN : Number(v);
+    if (typeof v === 'boolean' || !Number.isInteger(n) || n < min || n > max) {
+      throw new InvalidPlanningFieldError(`${label}은(는) ${min}~${max.toLocaleString()} 사이의 정수여야 합니다.`);
+    }
+    return n;
+  };
+  if ('lead_time_days' in updateData) updateData.lead_time_days = validateInt(updateData.lead_time_days, 0, 365, '리드타임');
+  if ('moq' in updateData) updateData.moq = validateInt(updateData.moq, 1, 1000000, '최소 발주량');
 
   const docRef = adminDb.collection('Companies').doc(company_code).collection('Lists').doc(listId).collection('Items').doc(itemId);
   const branchUid = params.actorBranchUid ?? (await resolveActorBranchUid(adminDb, company_code, uid));
