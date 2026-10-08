@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { X, Printer, FileText, Scan, Camera, CheckCircle2, AlertTriangle, Volume2, Download } from 'lucide-react';
+import { X, Printer, FileText, Scan, Download } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ShipmentTracker } from '@/components/dashboard/ShipmentTracker';
@@ -16,6 +16,7 @@ import { hasPermission } from '@/utils/permissions/clientPermissions';
 import { getShipmentStatus, getCarrier, getTracking, getOrderNo } from '@/lib/logistics/shipmentStatus';
 import { ShipmentStatusBadge } from './ShipmentStatusBadge';
 import { ShipmentRowActions } from './ShipmentRowActions';
+import { ShipmentScanInspectModal } from './ShipmentScanInspectModal';
 
 type ShipmentWithReturn = Shipment & { return_status?: 'PARTIAL' | 'FULL' | string; supply_amount?: number };
 
@@ -60,102 +61,7 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
   };
 
   // Barcode Inspection State
-  const [isScannerOpen, setIsScannerOpen] = useState(false);
-  const [inspectingShipment, setInspectingShipment] = useState<any | null>(null);
-  const [scannedItems, setScannedItems] = useState<{ [itemId: string]: number }>({});
-  const [lastScannedCode, setLastScannedCode] = useState<string>('');
-  const [scanStatusMessage, setScanStatusMessage] = useState<{ text: string; type: 'success' | 'error' | 'idle' }>({
-    text: '바코드 또는 QR코드를 카메라에 비춰주세요.',
-    type: 'idle'
-  });
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-
-  // Beep Audio Feedback via Web Audio API
-  const playBeep = (isSuccess: boolean) => {
-    try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = isSuccess ? 'sine' : 'sawtooth';
-      osc.frequency.setValueAtTime(isSuccess ? 880 : 220, audioCtx.currentTime); // A5 high note vs A3 low buzz
-      gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + (isSuccess ? 0.15 : 0.4));
-    } catch (e) {
-      console.warn("Audio Context not allowed:", e);
-    }
-  };
-
-  // Camera start/stop lifecycle
-  useEffect(() => {
-    if (isScannerOpen) {
-      navigator.mediaDevices?.getUserMedia({ video: { facingMode: 'environment' } })
-        .then((stream) => {
-          streamRef.current = stream;
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        })
-        .catch((err) => {
-          console.error("Camera access failed:", err);
-          toast.error("카메라를 켤 수 없습니다. 권한을 확인해주세요.");
-        });
-    } else {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-        streamRef.current = null;
-      }
-    }
-    return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-      }
-    };
-  }, [isScannerOpen]);
-
-  const handleSimulateScan = (code: string) => {
-    if (!inspectingShipment || !inspectingShipment.items) return;
-    const cleanCode = code.trim().toLowerCase();
-    setLastScannedCode(code);
-
-    const matchedItem = inspectingShipment.items.find(
-      (it: any) =>
-        (it.item_id && it.item_id.toLowerCase().includes(cleanCode)) ||
-        (it.item_name && it.item_name.toLowerCase().includes(cleanCode)) ||
-        (it.spec && it.spec.toLowerCase().includes(cleanCode))
-    );
-
-    if (matchedItem) {
-      const currentCount = scannedItems[matchedItem.item_id] || 0;
-      const targetQty = Number(matchedItem.qty) || Number(matchedItem.quantity) || 1;
-
-      if (currentCount >= targetQty) {
-        playBeep(false);
-        setScanStatusMessage({
-          text: `[${matchedItem.item_name}] 이미 출하 수량(${targetQty}개)을 모두 검수 완료했습니다!`,
-          type: 'error'
-        });
-      } else {
-        playBeep(true);
-        setScannedItems(prev => ({ ...prev, [matchedItem.item_id]: currentCount + 1 }));
-        setScanStatusMessage({
-          text: `[${matchedItem.item_name}] 검수 확인 (+1개) ➔ (${currentCount + 1}/${targetQty}개)`,
-          type: 'success'
-        });
-        toast.success(`[${matchedItem.item_name}] 1개 검수 확인`);
-      }
-    } else {
-      playBeep(false);
-      setScanStatusMessage({
-        text: `오출하 경고! [${code}] 는 본 출하 건의 품목 목록에 없습니다.`,
-        type: 'error'
-      });
-      toast.error(`오출하 경고: ${code}`);
-    }
-  };
+  const [inspectingShipment, setInspectingShipment] = useState<Shipment | null>(null);
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 p-6 shadow-sm">
@@ -206,15 +112,11 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
                           onClick={(e) => {
                             e.stopPropagation();
                             setInspectingShipment(s);
-                            setScannedItems({});
-                            setLastScannedCode('');
-                            setScanStatusMessage({ text: '바코드 스캐너가 활성화되었습니다.', type: 'idle' });
-                            setIsScannerOpen(true);
                           }}
                           className="px-2.5 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 text-blue-700 dark:text-blue-300 text-xs font-bold transition-all flex items-center gap-1 shadow-sm"
-                          title="스마트폰/웹캠 바코드 출하 검수"
+                          title={t('스마트폰/웹캠 바코드 출하 검수')}
                         >
-                          <Scan className="w-3.5 h-3.5" /> 검수
+                          <Scan className="w-3.5 h-3.5" /> {t('검수')}
                         </button>
                         <button
                           onClick={(e) => {
@@ -249,149 +151,11 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
       )}
 
       {/* 스마트폰/웹캠 실시간 바코드 출하 검수 모달 */}
-      {isScannerOpen && inspectingShipment && (
-        <ModalPortal>
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-[32px] border border-neutral-200 dark:border-slate-800 p-6 md:p-8 max-w-2xl w-full shadow-2xl relative">
-            <div className="flex justify-between items-center mb-4 pb-3 border-b border-neutral-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 bg-blue-100 dark:bg-blue-950/60 rounded-xl text-blue-600">
-                  <Scan className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-base">바코드·QR 실시간 출하 검수기</h3>
-                  <p className="text-xs text-neutral-500 font-mono">
-                    송장: {inspectingShipment.shipment_no || inspectingShipment.id} ({inspectingShipment.client_name || '거래처'})
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsScannerOpen(false)}
-                className="p-2 text-neutral-400 hover:text-black dark:hover:text-white rounded-xl"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Video Camera Viewfinder */}
-            <div className="relative w-full h-56 bg-black rounded-2xl overflow-hidden mb-4 border border-neutral-200 dark:border-neutral-700 flex items-center justify-center">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 border-2 border-dashed border-blue-500/60 rounded-2xl pointer-events-none flex items-center justify-center">
-                <div className="w-48 h-28 border-2 border-emerald-400 rounded-lg animate-pulse"></div>
-              </div>
-              <div className="absolute bottom-2 left-2 right-2 bg-black/60 backdrop-blur-sm text-white text-[11px] px-3 py-1.5 rounded-lg flex justify-between items-center">
-                <span className="flex items-center gap-1"><Camera className="w-3.5 h-3.5 text-blue-400" /> 카메라 스캐너 작동중</span>
-                <span className="text-emerald-400 font-mono">Audio Beep ON</span>
-              </div>
-            </div>
-
-            {/* Barcode Quick Input / Scanner Input */}
-            <div className="mb-4">
-              <label className="block text-xs font-bold text-neutral-500 mb-1">
-                바코드 스캐너 리더기 입력 / 시뮬레이터 테스트
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="바코드 번호 또는 품목명 입력 후 Enter..."
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && e.currentTarget.value) {
-                      handleSimulateScan(e.currentTarget.value);
-                      e.currentTarget.value = '';
-                    }
-                  }}
-                  className="flex-1 px-4 py-2 rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-800 text-xs font-mono"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const firstItem = inspectingShipment.items?.[0];
-                    if (firstItem) handleSimulateScan(firstItem.item_id || firstItem.item_name);
-                  }}
-                  className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold"
-                >
-                  자동인식 테스트
-                </button>
-              </div>
-            </div>
-
-            {/* Status Message Alert */}
-            <div className={`p-3 rounded-xl text-xs font-bold mb-4 flex items-center gap-2 ${
-              scanStatusMessage.type === 'success' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' :
-              scanStatusMessage.type === 'error' ? 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300' :
-              'bg-neutral-100 text-neutral-600 dark:bg-slate-800 dark:text-neutral-300'
-            }`}>
-              {scanStatusMessage.type === 'success' ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> :
-               scanStatusMessage.type === 'error' ? <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" /> :
-               <Volume2 className="w-4 h-4 text-blue-600 shrink-0" />}
-              <span>{scanStatusMessage.text}</span>
-            </div>
-
-            {/* Items Checklist Table */}
-            <div className="border border-neutral-200 dark:border-slate-800 rounded-2xl overflow-hidden mb-6">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-neutral-50 dark:bg-slate-800/60 font-bold border-b border-neutral-200 dark:border-slate-800">
-                  <tr>
-                    <th className="p-2.5">품목명</th>
-                    <th className="p-2.5 text-center">출하 수량</th>
-                    <th className="p-2.5 text-center">스캔 검수 수량</th>
-                    <th className="p-2.5 text-center">검수 상태</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100 dark:divide-slate-800">
-                  {(inspectingShipment.items || []).map((it: any, idx: number) => {
-                    const targetQty = Number(it.qty) || Number(it.quantity) || 1;
-                    const scannedQty = scannedItems[it.item_id] || 0;
-                    const isDone = scannedQty >= targetQty;
-                    return (
-                      <tr key={idx} className={isDone ? 'bg-emerald-50/40 dark:bg-emerald-950/20' : ''}>
-                        <td className="p-2.5 font-semibold">
-                          {it.item_name} <span className="text-neutral-400 font-mono text-[10px]">({it.item_id || it.spec})</span>
-                        </td>
-                        <td className="p-2.5 text-center font-mono font-bold">{targetQty}개</td>
-                        <td className="p-2.5 text-center font-mono font-bold text-blue-600">{scannedQty}개</td>
-                        <td className="p-2.5 text-center">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            isDone ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' :
-                            scannedQty > 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' :
-                            'bg-neutral-100 text-neutral-500 dark:bg-slate-800 dark:text-neutral-400'
-                          }`}>
-                            {isDone ? '검수 완료 ✓' : scannedQty > 0 ? '검수 중' : '미검수'}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setIsScannerOpen(false)}
-                className="px-5 py-2.5 rounded-xl border border-neutral-200 dark:border-slate-800 font-bold text-xs"
-              >
-                닫기
-              </button>
-              <button
-                onClick={() => {
-                  toast.success("출하 검수 승인이 완료되었습니다!");
-                  setIsScannerOpen(false);
-                }}
-                className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md"
-              >
-                검수 완료 및 패킹 확정
-              </button>
-            </div>
-          </div>
-        </div>
-        </ModalPortal>
+      {inspectingShipment && (
+        <ShipmentScanInspectModal
+          shipment={inspectingShipment}
+          onClose={() => setInspectingShipment(null)}
+        />
       )}
 
       {/* 배송 상태 추적 모달 */}
