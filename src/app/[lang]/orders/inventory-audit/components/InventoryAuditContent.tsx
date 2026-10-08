@@ -5,11 +5,12 @@ import { useInventoryAudit } from "@/hooks/useInventoryAudit";
 import { ArrowLeft, CheckSquare, AlertCircle, ArrowUpRight, ArrowDownRight, UserCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { needsHoldInput, validateHold, holdWarning } from "./inventoryAuditHold.logic";
 
 export default function InventoryAuditContent() {
   const { t, formatCurrency } = useLanguage();
   const router = useRouter();
-  const { auditInputs, drafts, loading, handleQtyChange, handleAuditSubmit, handleCfoApprove } = useInventoryAudit();
+  const { auditInputs, drafts, loading, handleQtyChange, handleHoldQtyChange, handleAuditSubmit, handleCfoApprove } = useInventoryAudit();
 
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-6 text-slate-800 dark:text-white">
@@ -45,48 +46,79 @@ export default function InventoryAuditContent() {
                   <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
                     <th className="py-3 px-2">{t('자재 품목명')}</th>
                     <th className="py-3 px-2 w-40">{t('전산 재고 수량')}</th>
-                    <th className="py-3 px-2 w-48">{t('실물 계수 수량')}</th>
+                    <th className="py-3 px-2 w-56">{t('실물 계수 수량')}</th>
                     <th className="py-3 px-2 w-40 text-right">{t('조정 차이량')}</th>
                   </tr>
                 </thead>
-              <tbody>
-                {auditInputs.map((input) => {
-                  const diff = input.physical_qty - input.system_qty;
-                  return (
-                    <tr key={input.item_id} className="border-b border-slate-50 dark:border-slate-800/40 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
-                      <td className="py-4 px-2 font-semibold text-slate-700 dark:text-slate-200">{input.item_name}</td>
-                      <td className="py-4 px-2 font-mono font-bold">{input.system_qty}{t('개')}</td>
-                      <td className="py-4 px-2">
-                        <input
-                          type="number"
-                          min={0}
-                          value={input.physical_qty}
-                          onChange={(e) => handleQtyChange(input.item_id, Number(e.target.value))}
-                          className="w-32 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2.5 py-1 text-sm font-mono"
-                        />
-                      </td>
-                      <td className="py-4 px-2 text-right">
-                        {diff === 0 ? (
-                          <span className="text-slate-400 font-mono">-</span>
-                        ) : diff > 0 ? (
-                          <span className="text-emerald-500 font-bold font-mono flex items-center justify-end space-x-0.5">
-                            <ArrowUpRight className="w-4 h-4" />
-                            <span>+{diff}{t('개 (잉여)')}</span>
-                          </span>
-                        ) : (
-                          <span className="text-rose-500 font-bold font-mono flex items-center justify-end space-x-0.5">
-                            <ArrowDownRight className="w-4 h-4" />
-                            <span>{diff}{t('개 (감모)')}</span>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                <tbody>
+                  {auditInputs.map((input) => {
+                    const diff = input.physical_qty - input.system_qty;
+                    const hasHold = needsHoldInput({ qc_hold_qty: input.qc_hold_qty });
+                    const holdVal = input.hold_qty_counted ?? 0;
+                    const normalQty = input.physical_qty - holdVal;
+                    const isValid = !hasHold || validateHold(input.physical_qty, input.hold_qty_counted);
+                    const warnKey = holdWarning({ qc_hold_qty: input.qc_hold_qty }, input.physical_qty, input.hold_qty_counted);
+
+                    return (
+                      <tr key={input.item_id} className="border-b border-slate-50 dark:border-slate-800/40 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
+                        <td className="py-4 px-2 font-semibold text-slate-700 dark:text-slate-200">{input.item_name}</td>
+                        <td className="py-4 px-2 font-mono font-bold">{input.system_qty}{t('개')}</td>
+                        <td className="py-4 px-2">
+                          <input
+                            type="number"
+                            min={0}
+                            value={input.physical_qty}
+                            onChange={(e) => handleQtyChange(input.item_id, Number(e.target.value))}
+                            className="w-32 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2.5 py-1 text-sm font-mono"
+                          />
+                          {hasHold && (
+                            <div className="mt-2 space-y-1">
+                              <div className="flex items-center space-x-1.5 text-xs">
+                                <span className="text-slate-400 font-medium">{t('보류분')}:</span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={holdVal}
+                                  onChange={(e) => handleHoldQtyChange(input.item_id, Number(e.target.value))}
+                                  className="w-20 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded px-1.5 py-0.5 text-xs font-mono"
+                                />
+                                <span className="text-slate-400">{t('개')}</span>
+                              </div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                <span>{t('정상분')}: </span>
+                                <span className="font-mono font-bold">{normalQty}{t('개')}</span>
+                              </div>
+                              {!isValid && (
+                                <div className="text-xs text-rose-500 font-medium">{t('보류분 수량이 유효하지 않습니다.')}</div>
+                              )}
+                              {warnKey && (
+                                <div className="text-xs text-amber-500 font-medium">{t('보류량이 실사 수량으로 줄어듭니다')}</div>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-4 px-2 text-right">
+                          {diff === 0 ? (
+                            <span className="text-slate-400 font-mono">-</span>
+                          ) : diff > 0 ? (
+                            <span className="text-emerald-500 font-bold font-mono flex items-center justify-end space-x-0.5">
+                              <ArrowUpRight className="w-4 h-4" />
+                              <span>+{diff}{t('개 (잉여)')}</span>
+                            </span>
+                          ) : (
+                            <span className="text-rose-500 font-bold font-mono flex items-center justify-end space-x-0.5">
+                              <ArrowDownRight className="w-4 h-4" />
+                              <span>{diff}{t('개 (감모)')}</span>
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-bold flex items-center space-x-2">
