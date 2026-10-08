@@ -1,8 +1,12 @@
 "use client";
 
-import { Sparkles, BookOpen, QrCode, Plus, Lock } from "lucide-react";
+import { useState } from "react";
+import { Sparkles, BookOpen, QrCode, Plus, Lock, FileSpreadsheet } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useGuideTour } from "@/contexts/GuideTourContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { hasPermission } from "@/utils/permissions";
+import { QmsReportModal } from "../report/QmsReportModal";
 import type { QmsTab } from "./QmsTabNav";
 
 interface Props {
@@ -17,6 +21,9 @@ interface Props {
 export function QmsHeaderActions({ activeTab, onScan, onCreateInsp, onCreateNcr, onCreateHold, onCreateSpec }: Props) {
   const { t } = useLanguage();
   const { startTour, openManual } = useGuideTour();
+  const { appUser } = useAuth();
+  const [showReportModal, setShowReportModal] = useState(false);
+  const canViewReport = hasPermission(appUser, "canViewProduction");
 
   const handleStartQmsTour = () => {
     startTour([
@@ -66,6 +73,17 @@ export function QmsHeaderActions({ activeTab, onScan, onCreateInsp, onCreateNcr,
         {t("현장 바코드 스캔")}
       </button>
 
+      {canViewReport && (
+        <button
+          type="button"
+          onClick={() => setShowReportModal(true)}
+          className="flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 px-3 py-1.5 rounded-lg text-xs font-bold transition border border-emerald-200 dark:border-emerald-800"
+        >
+          <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+          {t("품질 보고서")}
+        </button>
+      )}
+
       {activeTab === "queue" && (
         <button
           onClick={onCreateInsp}
@@ -114,6 +132,13 @@ export function QmsHeaderActions({ activeTab, onScan, onCreateInsp, onCreateNcr,
           <Plus className="w-4 h-4" />
           {t("+ 기준서 등록")}
         </button>
+      )}
+
+      {showReportModal && (
+        <QmsReportModal
+          isOpen={showReportModal}
+          onClose={() => setShowReportModal(false)}
+        />
       )}
     </div>
   );
