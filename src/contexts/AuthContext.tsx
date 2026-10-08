@@ -12,6 +12,7 @@ import { useAuthState } from "./auth/useAuthState";
 import { useRouteProtection } from "./auth/useRouteProtection";
 import { usePathname } from "next/navigation";
 import { Package, AlertTriangle } from "lucide-react";
+import { useBranchSwitchTransition } from "@/hooks/useBranchSwitchTransition";
 
 export type { RankType, UserPermissions, AppUser };
 export { RankWeight };
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   useRouteProtection(currentUser, appUser, loading);
+  useBranchSwitchTransition(appUser);
 
   useEffect(() => {
     const unsubscribeMaintenance = onSnapshot(doc(db, "system_config", "maintenance"), (docSnap) => {

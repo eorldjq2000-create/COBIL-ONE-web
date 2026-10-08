@@ -66,4 +66,5 @@ export interface AppUser {
   branch_uid?: string | null;
   allowed_branch_uids?: string[];
   branch_isolation?: boolean;
+  branch_isolation_state?: 'unknown' | 'off' | 'on';
 }

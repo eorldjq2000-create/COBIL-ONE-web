@@ -45,6 +45,7 @@ export function buildAdminAppUser(currentUser: User): AppUser {
     branch_uid: null,
     allowed_branch_uids: [],
     branch_isolation: false,
+    branch_isolation_state: 'off',
   };
 }
 
@@ -150,6 +151,11 @@ export function buildAppUserFromData(
           )
         : [],
       branch_isolation: companyDataCache?.branch_isolation === true,
+      branch_isolation_state: !companyDataCache
+        ? 'unknown'
+        : companyDataCache.branch_isolation === true
+        ? 'on'
+        : 'off',
     };
   }
 
