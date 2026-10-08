@@ -7489,5 +7489,7 @@
   "inventory.plan.moq": "最小订货量",
   "inventory.plan.days": "天",
   "journal.bulk.confirm": "批量确认显示的待审批凭证",
-  "journal.bulk.confirm_ask": "将确认所有显示的待审批凭证。确认后只能通过冲销凭证撤销。是否继续？"
+  "journal.bulk.confirm_ask": "将确认所有显示的待审批凭证。确认后只能通过冲销凭证撤销。是否继续？",
+  "ai.feedback.reason_prompt": "哪里可以改进？(可选)",
+  "ai.feedback.thanks": "感谢您的反馈"
 }

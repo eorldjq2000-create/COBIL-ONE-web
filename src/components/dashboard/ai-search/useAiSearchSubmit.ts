@@ -1,5 +1,7 @@
 import { toast } from 'sonner'
 import type { DashboardShortcut } from '@/app/[lang]/dashboard/components/dashboardTypes'
+import { apiFetch } from '@/lib/apiClient'
+import { extractFirstUrl, buildWebContext } from './aiSearchUrl.logic'
 
 type AiMode = 'off' | 'basic' | 'advanced'
 type ExcelRow = Record<string, unknown>
@@ -31,8 +33,30 @@ export function useAiSearchSubmit(options: UseAiSearchSubmitOptions) {
 
     options.setResponse('')
     const ragContext = await options.buildAiContext(searchQuery)
+    let webContext = ''
+    const url = extractFirstUrl(searchQuery)
+    if (url) {
+      try {
+        const scrapeRes = await apiFetch('/api/ai/scrape', {
+          method: 'POST',
+          body: JSON.stringify({ url }),
+        })
+        if (scrapeRes.ok) {
+          const scrapeData = await scrapeRes.json()
+          if (typeof scrapeData?.markdown === 'string') {
+            webContext = buildWebContext(url, scrapeData.markdown)
+          } else {
+            toast.warning('웹페이지를 읽지 못해 질문만으로 답변합니다.')
+          }
+        } else {
+          toast.warning('웹페이지를 읽지 못해 질문만으로 답변합니다.')
+        }
+      } catch {
+        toast.warning('웹페이지를 읽지 못해 질문만으로 답변합니다.')
+      }
+    }
     const excelContext = buildExcelContext(options.excelData, options.excelFileName)
-    const prompt = `${options.systemPrompt}\n\n${ragContext}${excelContext}`
+    const prompt = `${options.systemPrompt}\n\n${ragContext}${webContext}${excelContext}`
     if (options.aiMode !== 'advanced') { await options.askLocalAi(searchQuery, prompt); return }
 
     options.setIsGenerating(true)

@@ -32,13 +32,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
+    const ALLOWED_TYPES = new Set(['positive', 'negative', 'model_judgment']);
+    if (typeof type !== 'string' || !ALLOWED_TYPES.has(type)) {
+      return NextResponse.json({ error: 'Invalid feedback type' }, { status: 400 });
+    }
+
+    if (typeof query !== 'string' || typeof response !== 'string') {
+      return NextResponse.json({ error: 'Query and response must be strings' }, { status: 400 });
+    }
+
+    const trimmedQuery = query.slice(0, 4000);
+    const trimmedResponse = response.slice(0, 4000);
+    const trimmedReason = typeof reason === 'string' ? reason.slice(0, 200) : null;
+
     const feedbackRef = adminDb.collection('AiFeedbacks').doc();
     await feedbackRef.set({
       type,
-      query,
-      response,
-      reason: reason || null,
-      user_id: user_id || authResult.uid || 'anonymous',
+      query: trimmedQuery,
+      response: trimmedResponse,
+      reason: trimmedReason,
+      user_id: authResult.uid || 'anonymous',
+      company_code: authResult.userData.company_code || null,
       created_at: new Date()
     });
 

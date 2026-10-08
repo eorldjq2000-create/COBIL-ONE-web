@@ -1,10 +1,11 @@
 "use client";
-"use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Sparkles, Database, Check, Loader2 } from "lucide-react";
 import { ExcelDataType } from "@/hooks/useExcelUploader";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { toast } from "sonner";
+import { apiFetch } from "@/lib/apiClient";
 
 interface LocalAiResultViewProps {
   isGenerating: boolean;
@@ -29,6 +30,32 @@ export default function LocalAiResultView({
 }: LocalAiResultViewProps) {
   const { t } = useLanguage();
   const [uploadSuccess, setUploadSuccess] = useState(false);
+  const [feedbackSent, setFeedbackSent] = useState(false);
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
+
+  useEffect(() => { setFeedbackSent(false); }, [response]);
+
+  const handleFeedback = async (type: 'positive' | 'negative') => {
+    if (feedbackSent || isSubmittingFeedback) return;
+    let reason: string | null = null;
+    if (type === 'negative') {
+      const promptVal = window.prompt(t('ai.feedback.reason_prompt') || '어떤 점이 아쉬웠나요? (선택)');
+      if (promptVal?.trim()) reason = promptVal.trim();
+    }
+    setIsSubmittingFeedback(true);
+    try {
+      const res = await apiFetch('/api/ai/feedback', {
+        method: 'POST',
+        body: JSON.stringify({ type, query: searchQuery, response, reason }),
+      });
+      if (res.ok) setFeedbackSent(true);
+      else toast.error('피드백 전송에 실패했습니다.');
+    } catch {
+      toast.error('피드백 전송에 실패했습니다.');
+    } finally {
+      setIsSubmittingFeedback(false);
+    }
+  };
 
   if (!isGenerating && !response) return null;
 
@@ -84,6 +111,32 @@ export default function LocalAiResultView({
           <p className="text-xs md:text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-wrap font-bold">
             {displayResponse}
           </p>
+
+          {Boolean(displayResponse?.trim()) && !isGenerating && (
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={feedbackSent || isSubmittingFeedback}
+                onClick={() => handleFeedback('positive')}
+                className="inline-flex items-center justify-center w-7 h-7 text-xs rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                <span>👍</span>
+              </button>
+              <button
+                type="button"
+                disabled={feedbackSent || isSubmittingFeedback}
+                onClick={() => handleFeedback('negative')}
+                className="inline-flex items-center justify-center w-7 h-7 text-xs rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                <span>👎</span>
+              </button>
+              {feedbackSent && (
+                <span className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">
+                  {t('ai.feedback.thanks') || '의견 감사합니다'}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* 말로 요구 시 실시간 엑셀 다운로드 1클릭 퀵 액션 카드 */}
           {isDownloadRequested && (
