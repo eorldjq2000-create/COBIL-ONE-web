@@ -11,6 +11,7 @@ import { assertDailyAiCap } from '@/lib/ai/dailyCap';
 import { maskSensitiveText } from '@/lib/security/maskSensitiveText';
 import { branchScope } from '@/lib/branch/branchScope';
 import { readBranchSwitch, filterByScope } from '@/lib/branch/serverScope';
+import { GEMINI_FLASH } from '@/lib/ai/geminiModels';
 
 // 허용된 권한 목록
 const REQUIRED_FINANCE_PERMISSIONS = ['finance_read', 'admin'];
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
     const maskedSystemPrompt = typeof systemPrompt === 'string' ? maskSensitiveText(systemPrompt) : systemPrompt;
 
     const result = await streamText({
-      model: google('gemini-1.5-flash'), // or gemini-1.5-pro
+      model: google(GEMINI_FLASH),
       system: maskedSystemPrompt,
       prompt: maskedPrompt,
       tools: {

@@ -36,7 +36,10 @@ export async function GET(request: NextRequest) {
   try {
     const authResult = await verifyUser(request);
     if (authResult.error || !authResult.userData) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(
+        { error: authResult.error || 'Unauthorized' },
+        { status: authResult.status || 401 }
+      );
     }
 
     const { userData } = authResult;

@@ -2,6 +2,7 @@ import FormData from 'form-data';
 import { fetchWithRetry } from '@/utils/upstageClient';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { extractGeminiKeys } from '@/lib/geminiKeys';
+import { GEMINI_FLASH } from '@/lib/ai/geminiModels';
 
 export interface ExtractOcrParams {
   activeProvider: string;
@@ -59,7 +60,7 @@ Strip all commas and currency symbols from the amount and return as an integer. 
     const geminiKey = extractGeminiKeys(apiKeys)[0];
     if (!geminiKey) throw new Error('Gemini key missing');
 
-    const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
+    const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_FLASH}:generateContent?key=${geminiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

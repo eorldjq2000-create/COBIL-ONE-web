@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
 
     const { company_code, uid } = authResult.userData;
     if (!company_code) {
-      return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+      return NextResponse.json({ error: 'Company code missing' }, { status: 400 });
     }
 
     const denied = await qmsDenied(uid, authResult.userData, 'view');

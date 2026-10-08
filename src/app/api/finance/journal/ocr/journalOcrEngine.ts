@@ -5,6 +5,7 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import type { z } from 'zod';
 import { ocrSchema, systemPrompt } from './ocrConfig';
+import { GEMINI_FLASH } from '@/lib/ai/geminiModels';
 
 export type OcrExtractedData = z.infer<typeof ocrSchema>;
 
@@ -109,7 +110,7 @@ export async function executeJournalOcr({
     });
 
     const { object } = await generateObject({
-      model: googleAI('models/gemini-1.5-flash'),
+      model: googleAI('models/' + GEMINI_FLASH),
       schema: ocrSchema,
       system: systemPrompt,
       messages: [
