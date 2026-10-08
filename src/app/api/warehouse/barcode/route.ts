@@ -27,10 +27,7 @@ export async function POST(request: NextRequest) {
     // 1. canManageWarehouse 서버 권한 검증 (없으면 403)
     const canWrite = await checkWritePermission(verifiedUid, userCompanyCode, 'canManageWarehouse', adminDb);
     if (!canWrite) {
-      return NextResponse.json(
-        { error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' },
-        { status: 403 }
-      );
+      return NextResponse.json({ error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
     }
 
     const payload = await request.json();
@@ -69,6 +66,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "수량은 1 이상의 정수여야 합니다." }, { status: 400 });
     }
     const validQty = parsedQty;
+
+    const targetSerials = actionType === 'add' ? serialsToAdd : selectedSerialsToSubtract;
+    if (Array.isArray(targetSerials)) {
+      if (targetSerials.length !== validQty) {
+        return NextResponse.json({ error: '시리얼 개수가 수량과 다릅니다.', code: 'SERIAL_COUNT_MISMATCH' }, { status: 400 });
+      }
+      if (new Set(targetSerials).size !== targetSerials.length) {
+        return NextResponse.json({ error: '중복된 시리얼 번호가 있습니다.', code: 'SERIAL_DUPLICATE' }, { status: 400 });
+      }
+    }
     
     const itemRef = adminDb.collection("Companies").doc(userCompanyCode).collection("Lists").doc(listId).collection("Items").doc(scannedItem.id);
     

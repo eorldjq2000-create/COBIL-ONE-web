@@ -46,6 +46,14 @@ export async function POST(req: NextRequest) {
       applyLocation(itemPayload, loc);
     }
 
+    const trimmedSku = typeof rawItemData.sku_code === 'string' ? rawItemData.sku_code.trim() : '';
+    if (trimmedSku !== '') {
+      const existing = await adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").where("sku_code", "==", trimmedSku).limit(2).get();
+      if (existing.docs.some((d: any) => d.data()?.is_deleted !== true)) {
+        return NextResponse.json({ success: false, error: '같은 창고에 같은 SKU 품목이 있습니다.', code: 'SKU_DUPLICATE' }, { status: 409 });
+      }
+    }
+
     const batch = adminDb.batch();
     const stockBuffer = createStockTxBuffer();
     const docRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc();
@@ -108,15 +116,9 @@ export async function POST(req: NextRequest) {
     console.error('[Inventory Items POST Error]:', error);
     const status = error?.status;
     if (typeof status === 'number' && status < 500) {
-      return NextResponse.json(
-        { success: false, error: error.message, code: error?.code, field: error?.field },
-        { status }
-      );
+      return NextResponse.json({ success: false, error: error.message, code: error?.code, field: error?.field }, { status });
     }
-    return NextResponse.json(
-      { success: false, error: '서버 오류가 발생했습니다.', code: error?.code, field: error?.field },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: '서버 오류가 발생했습니다.', code: error?.code, field: error?.field }, { status: 500 });
   }
 }
 
