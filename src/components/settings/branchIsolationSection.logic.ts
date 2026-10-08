@@ -109,3 +109,7 @@ export function reasonLabelKey(
       return reason;
   }
 }
+
+export function formatCount(n: number): string {
+  return new Intl.NumberFormat('ko-KR').format(n);
+}

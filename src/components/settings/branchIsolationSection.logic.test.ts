@@ -3,6 +3,7 @@ import {
   checklistRows,
   canEnable,
   reasonLabelKey,
+  formatCount,
   type Checklist,
 } from './branchIsolationSection.logic';
 
@@ -118,6 +119,13 @@ describe('branchIsolationSection.logic', () => {
       expect(reasonLabelKey('RANK')).toBe('이사 이상');
       expect(reasonLabelKey('ALL_BRANCHES')).toBe('전 지점 권한');
       expect(reasonLabelKey('EXTRA_BRANCHES')).toBe('추가 열람 지점');
+    });
+  });
+
+  describe('formatCount', () => {
+    it('formats numbers with comma separator', () => {
+      expect(formatCount(1240)).toBe('1,240');
+      expect(formatCount(0)).toBe('0');
     });
   });
 });

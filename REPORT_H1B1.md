@@ -34,3 +34,22 @@
 ```
 
 Exit code: 0
+
+## attempt 2
+- `branchIsolationSection.logic.ts`에 `formatCount(n: number)` 추가 (`Intl.NumberFormat('ko-KR')`)
+- `BranchIsolationSection.tsx`의 `.toLocaleString('ko-KR')` 4곳을 `formatCount`로 교체하여 kst-guard A 래칫(86/86) 준수
+- `branchIsolationSection.logic.test.ts`에 `formatCount` 단위 테스트(1240 → '1,240', 0 → '0') 추가
+
+### Verify 실행 결과 (끝 10줄)
+```
+[i18n-checker] Hardcoded Korean JSX ratchet baseline (maxHardcodedKoreanJsx): 697
+[i18n-checker] Dynamic t(identifier) calls ratchet baseline (maxDynamicI18nCalls): 97
+✅ [i18n-checker] 0 dot-notation translation keys missing.
+✅ [i18n-checker] Other missing keys count (54) within ratchet limit (129).
+✅ [i18n-checker] Dynamic t(identifier) calls count (97) within ratchet limit (97).
+✅ [i18n-checker] Hardcoded Korean JSX count (649) within ratchet limit (697).
+✅ [i18n-checker] All i18n checks passed cleanly!
+[Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
+Exit code: 0

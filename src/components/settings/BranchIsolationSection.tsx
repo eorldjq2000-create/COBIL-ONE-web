@@ -8,6 +8,7 @@ import { useBranchIsolation } from './useBranchIsolation';
 import {
   checklistRows,
   canEnable,
+  formatCount,
   type CompanyWideStaffMember,
 } from './branchIsolationSection.logic';
 
@@ -102,12 +103,12 @@ export default function BranchIsolationSection() {
                 {residualRow.ok ? <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /> : <X className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />}
                 <div>
                   <div className="font-medium text-zinc-800 dark:text-zinc-200">
-                    {t('지점 표시가 없는 기존 문서')} {residualRow.count.toLocaleString('ko-KR')}{t('건')}
+                    {t('지점 표시가 없는 기존 문서')} {formatCount(residualRow.count)}{t('건')}
                   </div>
                   {!residualRow.ok && (
                     <div className="mt-1 text-zinc-500 dark:text-zinc-400 space-y-0.5">
                       {topResiduals.length > 0 && (
-                        <p>{topResiduals.map((r) => `${r.name} ${r.count.toLocaleString('ko-KR')}`).join(' · ')} ({t('상위 3종')})</p>
+                        <p>{topResiduals.map((r) => `${r.name} ${formatCount(r.count)}`).join(' · ')} ({t('상위 3종')})</p>
                       )}
                       <p className="text-amber-600 dark:text-amber-400">→ {t('데이터 정리 작업이 끝나야 켤 수 있습니다.')}</p>
                     </div>
@@ -118,7 +119,7 @@ export default function BranchIsolationSection() {
               <div className="flex items-center gap-2">
                 {orphanRow.ok ? <Check className="w-4 h-4 text-emerald-600 shrink-0" /> : <X className="w-4 h-4 text-red-500 shrink-0" />}
                 <div className="font-medium text-zinc-800 dark:text-zinc-200">
-                  {t('지점 장부에 없는 지점 이름')} {orphanRow.count.toLocaleString('ko-KR')}{t('건')}
+                  {t('지점 장부에 없는 지점 이름')} {formatCount(orphanRow.count)}{t('건')}
                 </div>
               </div>
 
@@ -127,7 +128,7 @@ export default function BranchIsolationSection() {
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="rounded border-zinc-300 text-zinc-900" />
                     <span className="font-medium text-zinc-800 dark:text-zinc-200">
-                      {t('전 지점 문서를 보는 직원')} {staffRow.count.toLocaleString('ko-KR')}
+                      {t('전 지점 문서를 보는 직원')} {formatCount(staffRow.count)}
                       {confirmed ? t('명(본사 소속·이사 이상·관리자·전 지점 권한·추가 열람 지점)을 확인했습니다') : t('명(본사 소속·이사 이상·관리자·전 지점 권한·추가 열람 지점)')}
                     </span>
                   </label>
