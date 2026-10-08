@@ -5,6 +5,17 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { buildIntegrationRows } from '@/lib/integrations/integrationStatus';
 import { isCodefCardEnabledFor } from '@/lib/codef/codefConfig';
 import { getConnectionDoc } from '@/lib/codef/codefConnectionStore';
+import { isIntegrationEnabled, isPaidPlan } from '@/lib/integrations/integrationPolicy';
+import { isWebhookKeyConfigured } from '@/lib/webhooks/webhookCrypto';
+import { toEpochMs } from '@/lib/subscription/trialRule';
+
+async function getDoc(db: any, path: string) {
+  if (typeof db.doc === 'function') {
+    return await db.doc(path).get();
+  }
+  const [col, docId] = path.split('/');
+  return await db.collection(col).doc(docId).get();
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -28,14 +39,14 @@ export async function GET(req: NextRequest) {
     const adminDb = getAdminDb();
 
     // 1. global tracking_enabled & key
-    const globalSnap = await adminDb.doc('system_config/global_apis').get();
+    const globalSnap = await getDoc(adminDb, 'system_config/global_apis');
     const globalData = globalSnap.exists ? globalSnap.data() : null;
     const trackingConfigured = Boolean(
       globalData?.tracking_enabled && globalData?.tracking_api_key?.trim()
     );
 
     // 2. tenant carrier_apis
-    const apisSnap = await adminDb.doc(`Companies/${cc}/Settings/APIs`).get();
+    const apisSnap = await getDoc(adminDb, `Companies/${cc}/Settings/APIs`);
     const apisData = apisSnap.exists ? apisSnap.data() : null;
     const dhlKey = Boolean(apisData?.carrier_apis?.dhl?.api_key?.trim());
     const fedexKey = Boolean(apisData?.carrier_apis?.fedex?.api_key?.trim());
@@ -46,12 +57,60 @@ export async function GET(req: NextRequest) {
     const codefCardConnected = Boolean(connDoc?.connected_id_enc?.trim());
 
     // 4. VatApiConfig
-    const vatSnap = await adminDb.doc(`Companies/${cc}/Settings/VatApiConfig`).get();
+    const vatSnap = await getDoc(adminDb, `Companies/${cc}/Settings/VatApiConfig`);
     const vatData = vatSnap.exists ? vatSnap.data() : null;
     const vatProvider = vatData?.provider || null;
 
     // 5. env backup bucket
     const backupBucketConfigured = Boolean(process.env.FIRESTORE_BACKUP_BUCKET?.trim());
+
+    // 6. Kill switches (cached)
+    const [publicApiEnabled, webhookEnabled] = await Promise.all([
+      isIntegrationEnabled('public_api', adminDb),
+      isIntegrationEnabled('customer_webhook', adminDb),
+    ]);
+
+    // 7. Company doc 1 read -> planPaid
+    const compSnap = await getDoc(adminDb, `Companies/${cc}`);
+    const compData = compSnap?.exists
+      ? (typeof compSnap.data === 'function' ? compSnap.data() : compSnap.data)
+      : null;
+    const planPaid = isPaidPlan(compData, Date.now());
+
+    // 8. WebhookConfigs doc 1 read -> activeEndpoints, webhookFailing
+    const webhookConfigSnap = await getDoc(adminDb, `WebhookConfigs/${cc}`);
+    const webhookConfigData = webhookConfigSnap?.exists
+      ? (typeof webhookConfigSnap.data === 'function' ? webhookConfigSnap.data() : webhookConfigSnap.data)
+      : null;
+    const epMap = (webhookConfigData?.endpoints && typeof webhookConfigData.endpoints === 'object')
+      ? webhookConfigData.endpoints
+      : {};
+    let activeEndpoints = 0;
+    let webhookFailing = false;
+    for (const ep of Object.values(epMap) as any[]) {
+      if (ep && ep.status !== 'DISABLED') {
+        activeEndpoints++;
+      }
+      if (Boolean(ep?.failing_since) || ep?.disabled_reason === 'AUTO_FAILING') {
+        webhookFailing = true;
+      }
+    }
+    const webhookKeyConfigured = isWebhookKeyConfigured();
+
+    // 9. PublicApiKeys query 1 read -> activeApiKeys
+    let activeApiKeys = 0;
+    if (typeof adminDb.collection === 'function') {
+      const keysSnap = await adminDb.collection('PublicApiKeys').where('company_code', '==', cc).get();
+      const nowMs = Date.now();
+      const keyDocs = keysSnap?.docs || [];
+      for (const kDoc of keyDocs) {
+        const kd: any = typeof kDoc.data === 'function' ? kDoc.data() : (kDoc as any).data;
+        if (kd?.revoked === true) continue;
+        const exp = toEpochMs(kd?.expires_at ?? kd?.expiresAt);
+        if (exp !== null && exp <= nowMs) continue;
+        activeApiKeys++;
+      }
+    }
 
     const rows = buildIntegrationRows({
       trackingConfigured,
@@ -61,6 +120,13 @@ export async function GET(req: NextRequest) {
       codefCardConnected,
       vatProvider,
       backupBucketConfigured,
+      publicApiEnabled,
+      webhookEnabled,
+      planPaid,
+      activeApiKeys,
+      activeEndpoints,
+      webhookFailing,
+      webhookKeyConfigured,
     });
 
     return NextResponse.json({ rows });

@@ -14,6 +14,13 @@ export interface BuildIntegrationRowsInput {
   codefCardConnected: boolean;
   vatProvider: string | null;
   backupBucketConfigured: boolean;
+  publicApiEnabled?: boolean;
+  webhookEnabled?: boolean;
+  planPaid?: boolean;
+  activeApiKeys?: number;
+  activeEndpoints?: number;
+  webhookFailing?: boolean;
+  webhookKeyConfigured?: boolean;
 }
 
 export function buildIntegrationRows(input: BuildIntegrationRowsInput): IntegrationRow[] {
@@ -25,6 +32,46 @@ export function buildIntegrationRows(input: BuildIntegrationRowsInput): Integrat
     codefCardConnected,
     backupBucketConfigured,
   } = input;
+
+  const publicApiEnabled = Boolean(input.publicApiEnabled);
+  const webhookEnabled = Boolean(input.webhookEnabled);
+  const planPaid = Boolean(input.planPaid);
+  const activeApiKeys = typeof input.activeApiKeys === 'number' ? input.activeApiKeys : 0;
+  const activeEndpoints = typeof input.activeEndpoints === 'number' ? input.activeEndpoints : 0;
+  const webhookFailing = Boolean(input.webhookFailing);
+  const webhookKeyConfigured = Boolean(input.webhookKeyConfigured);
+
+  let publicApiState: IntegrationState = 'CONNECTED';
+  let publicApiDetail = 'API 키 사용 중';
+  if (!publicApiEnabled) {
+    publicApiState = 'PREPARING';
+    publicApiDetail = '개발 중 — REST API 릴리즈 예정';
+  } else if (!planPaid) {
+    publicApiState = 'NOT_CONNECTED';
+    publicApiDetail = '유료 요금제에서 사용 가능';
+  } else if (activeApiKeys <= 0) {
+    publicApiState = 'NOT_CONNECTED';
+    publicApiDetail = 'API 키 발급 필요';
+  }
+
+  let webhookState: IntegrationState = 'CONNECTED';
+  let webhookDetail = '엔드포인트 연결됨';
+  if (!webhookEnabled) {
+    webhookState = 'PREPARING';
+    webhookDetail = '개발 중 — 파트너사 연동 준비 중';
+  } else if (!planPaid) {
+    webhookState = 'NOT_CONNECTED';
+    webhookDetail = '유료 요금제에서 사용 가능';
+  } else if (!webhookKeyConfigured) {
+    webhookState = 'NOT_CONNECTED';
+    webhookDetail = '운영자 설정 필요';
+  } else if (activeEndpoints <= 0) {
+    webhookState = 'NOT_CONNECTED';
+    webhookDetail = '엔드포인트 등록 필요';
+  } else if (webhookFailing) {
+    webhookState = 'NOT_CONNECTED';
+    webhookDetail = '전송 실패 — 확인 필요';
+  }
 
   return [
     {
@@ -73,13 +120,13 @@ export function buildIntegrationRows(input: BuildIntegrationRowsInput): Integrat
     },
     {
       id: 'webhook',
-      state: 'PREPARING',
-      detail: '개발 중 — 파트너사 연동 준비 중',
+      state: webhookState,
+      detail: webhookDetail,
     },
     {
       id: 'public_api',
-      state: 'PREPARING',
-      detail: '개발 중 — REST API 릴리즈 예정',
+      state: publicApiState,
+      detail: publicApiDetail,
     },
     {
       id: 'export',
