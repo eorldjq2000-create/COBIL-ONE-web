@@ -136,15 +136,15 @@ describe('PR PERM-RULES Firestore 규칙 테스트', () => {
       await assertSucceeds(docRef.get());
     });
 
-    it('프로필 대리(지점 다름) read 거부', async () => {
+    it('프로필 대리(지점 다름) read 거부 — 스위치 꺼진 회사는 지점 격리 없음(BRE1)', async () => {
       const docRef = getDb('user_daeri').collection('Companies').doc('COMP_A').collection('PurchaseOrders').doc('po_diff_branch');
-      await assertFails(docRef.get());
+      await assertSucceeds(docRef.get());
     });
 
-    it('프로필 대리 + 토큰 claim rankWeight 90 read 거부 (위조/잔존 claim 차단)', async () => {
+    it('프로필 대리 + 토큰 claim rankWeight 90 read 거부 (위조/잔존 claim 차단) — 스위치 꺼진 회사는 지점 격리 없음(BRE1)', async () => {
       const db = getDb('user_daeri', { rankWeight: 90 });
       const docRef = db.collection('Companies').doc('COMP_A').collection('PurchaseOrders').doc('po_diff_branch');
-      await assertFails(docRef.get());
+      await assertSucceeds(docRef.get());
     });
   });
 });
