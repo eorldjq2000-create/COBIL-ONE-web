@@ -3,6 +3,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useApiClient } from '@/lib/apiClient';
 import { db } from '@/lib/firebase';
 import { collection, query, orderBy, onSnapshot, limit, startAfter } from 'firebase/firestore';
+import { subscribeScoped, getScopedDocs, getClientBranchScope } from '@/lib/branch/clientScope';
 import { useJournalOcr } from './journal/useJournalOcr';
 import { useJournalApi } from './journal/useJournalApi';
 
@@ -42,14 +43,19 @@ export const useJournalEntries = () => {
       limit(50)
     );
     
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
-      setEntries(data);
-      if (snapshot.docs.length > 0) {
-        setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
-      }
-      setHasMore(snapshot.docs.length === 50);
-    });
+    const unsubscribe = subscribeScoped(
+      q,
+      (snapshot) => {
+        const data = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
+        setEntries(data);
+        if (snapshot.docs.length > 0) {
+          setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
+        }
+        setHasMore(snapshot.docs.length === 50);
+      },
+      undefined,
+      { orderBy: 'created_at', direction: 'desc', limit: 50 }
+    );
     
     return () => unsubscribe();
   }, [appUser]);
@@ -58,9 +64,15 @@ export const useJournalEntries = () => {
   const loadMore = async () => {
     if (!appUser?.company_code || !lastVisible || !hasMore || isLoadingMore) return;
     
+    const scope = getClientBranchScope();
+    if (scope !== 'ALL' && scope.length > 28) {
+      console.warn("다중 지점(28개 초과) 커서 쿼리는 지원되지 않아 첫 페이지만 유지합니다.");
+      setHasMore(false);
+      return;
+    }
+
     setIsLoadingMore(true);
     try {
-      const { getDocs } = await import('firebase/firestore');
       const nextQ = query(
         collection(db, 'Companies', appUser.company_code, 'JournalEntries'),
         orderBy('created_at', 'desc'),
@@ -68,7 +80,7 @@ export const useJournalEntries = () => {
         limit(50)
       );
       
-      const snapshot = await getDocs(nextQ);
+      const snapshot = await getScopedDocs(nextQ, { orderBy: 'created_at', direction: 'desc', limit: 50 });
       const data = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
       
       setEntries(prev => {

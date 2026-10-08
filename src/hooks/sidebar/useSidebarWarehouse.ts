@@ -8,6 +8,7 @@ import { warehouseQueryKeys } from "./warehouseQueryKeys"
 import { useWarehouseMutations, ListSchema } from "./useWarehouseMutations"
 import { sortWarehouseLists } from "@/lib/warehouse/warehouseSort"
 import { isHqBranch } from "@/lib/branch/isHqBranch"
+import { subscribeScoped, getClientBranchScope } from "@/lib/branch/clientScope"
 
 export { warehouseQueryKeys, ListSchema }
 
@@ -27,7 +28,7 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
       where("is_deleted", "==", false)
     )
     
-    const unsubscribe = onSnapshot(listsQuery, (snapshot) => {
+    const unsubscribe = subscribeScoped(listsQuery, (snapshot) => {
       const data = snapshot.docs.map(doc => {
         const d = doc.data()
         const b = d.branch_id || "공통"
@@ -41,23 +42,26 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
 
       const sortedData = sortWarehouseLists(data);
       
-      const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
-      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId);
+      let filteredData = sortedData;
+      if (getClientBranchScope() === 'ALL') {
+        const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
+        const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId);
 
-      const filteredData = sortedData.filter(item => {
-        if (!item.branch_id) return true
-        
-        if (isMaster && !isHQView) {
-          return item.branch_id === currentViewBranchId || item.branch_id === "공통" || item.list_name === currentViewBranchId;
-        }
+        filteredData = sortedData.filter(item => {
+          if (!item.branch_id) return true
+          
+          if (isMaster && !isHQView) {
+            return item.branch_id === currentViewBranchId || item.branch_id === "공통" || item.list_name === currentViewBranchId;
+          }
 
-        if (isMaster) return true;
+          if (isMaster) return true;
 
-        const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
-        if (viewable === 'ALL') return true;
+          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+          if (viewable === 'ALL') return true;
 
-        return item.branch_id === "공통" || viewable.has(item.branch_id) || viewable.has(item.list_name);
-      })
+          return item.branch_id === "공통" || viewable.has(item.branch_id) || viewable.has(item.list_name);
+        })
+      }
         
       setLists(filteredData)
       // QueryClient에도 캐싱해두어 다른 곳에서 쉽게 참조하도록 함

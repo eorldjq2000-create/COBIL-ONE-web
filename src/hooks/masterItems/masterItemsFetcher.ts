@@ -1,5 +1,6 @@
 import { db } from "@/lib/firebase"
 import { collection, getDocs, query, where } from "firebase/firestore"
+import { getScopedDocs } from "@/lib/branch/clientScope"
 
 export interface Warehouse {
   id: string
@@ -32,7 +33,7 @@ export async function fetchMasterData(company_code: string): Promise<{ warehouse
     collection(db, "Companies", company_code, "Inventory_Lists"),
     where("is_deleted", "==", false)
   )
-  const listsSnap = await getDocs(listsRef)
+  const listsSnap = await getScopedDocs(listsRef)
   const warehouseData: Warehouse[] = listsSnap.docs.map(d => ({
     id: d.id,
     list_name: d.data().list_name || "이름 없음"

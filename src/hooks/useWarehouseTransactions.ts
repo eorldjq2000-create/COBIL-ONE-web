@@ -6,6 +6,7 @@ import { db } from "@/lib/firebase"
 import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions"
 import { AppUser } from "@/contexts/AuthContext"
 import { isHqBranch } from "@/lib/branch/isHqBranch"
+import { subscribeScoped, getClientBranchScope } from "@/lib/branch/clientScope"
 
 export interface Transaction {
   id: string
@@ -57,7 +58,7 @@ export function useWarehouseTransactions(appUser: AppUser | null, currentViewBra
       collection(db, "Companies", company_code, "Inventory_Lists"),
       where("is_deleted", "==", false)
     )
-    const unsubLists = onSnapshot(listsQuery, snap => {
+    const unsubLists = subscribeScoped(listsQuery, snap => {
       let fetchedLists = snap.docs.map(doc => {
         const data = doc.data()
         const b = data.branch_id || "공통"
@@ -68,19 +69,21 @@ export function useWarehouseTransactions(appUser: AppUser | null, currentViewBra
         }
       });
       
-      const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
-      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId);
-      
-      if (!isMaster || !isHQView) {
-        if (isMaster) {
-          fetchedLists = fetchedLists.filter(list => 
-            list.branch_id === "공통" || list.branch_id === currentViewBranchId
-          );
-        } else {
-          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
-          fetchedLists = fetchedLists.filter(list => 
-            list.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(list.branch_id))
-          );
+      if (getClientBranchScope() === 'ALL') {
+        const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
+        const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId);
+        
+        if (!isMaster || !isHQView) {
+          if (isMaster) {
+            fetchedLists = fetchedLists.filter(list => 
+              list.branch_id === "공통" || list.branch_id === currentViewBranchId
+            );
+          } else {
+            const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+            fetchedLists = fetchedLists.filter(list => 
+              list.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(list.branch_id))
+            );
+          }
         }
       }
 
@@ -117,7 +120,7 @@ export function useWarehouseTransactions(appUser: AppUser | null, currentViewBra
       limit(1000)
     )
 
-    const unsub = onSnapshot(q, (snapshot) => {
+    const unsub = subscribeScoped(q, (snapshot) => {
       const allData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
 
       const filtered = allData.filter(item => {
@@ -148,7 +151,7 @@ export function useWarehouseTransactions(appUser: AppUser | null, currentViewBra
     }, (error) => {
       console.error("Transactions fetch error:", error);
       setLoading(false);
-    });
+    }, { orderBy: "created_at", direction: "desc", limit: 1000 });
 
     return () => unsub();
   }, [appUser?.company_code, selectedMonth]);

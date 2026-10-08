@@ -7,6 +7,7 @@ import { isCompanyWideScope, getViewableBranchSet } from '@/utils/permissions'
 import type { RankType } from "@/contexts/AuthContext"
 import type { Client, WarehouseOption } from "./types"
 import { isHqBranch } from "@/lib/branch/isHqBranch"
+import { subscribeScoped, getClientBranchScope } from "@/lib/branch/clientScope"
 
 interface UseClientsDataParams {
   company_code?: string | null
@@ -43,29 +44,31 @@ export function useClientsData({
         ...doc.data()
       })) as Client[]
 
-      const isMaster = isCompanyWideScope(rank ?? undefined, role)
-      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId)
+      if (getClientBranchScope() === 'ALL') {
+        const isMaster = isCompanyWideScope(rank ?? undefined, role)
+        const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId)
 
-      if (!isMaster || !isHQView) {
-        if (isMaster) {
-          fetched = fetched.filter(client => {
-            const wIds = client.warehouse_ids || ['ALL']
-            if (wIds.includes('ALL')) return true
-            const assignedBranches = warehouses
-              .filter(w => wIds.includes(w.id))
-              .map(w => w.name.split('] ')[0]?.replace('[', '') || '공통')
-            return assignedBranches.includes('공통') || assignedBranches.includes(currentViewBranchId!)
-          })
-        } else {
-          const viewable = getViewableBranchSet(rank ?? undefined, role, branch, allowedBranches)
-          fetched = fetched.filter(client => {
-            const wIds = client.warehouse_ids || ['ALL']
-            if (wIds.includes('ALL')) return true
-            const assignedBranches = warehouses
-              .filter(w => wIds.includes(w.id))
-              .map(w => w.name.split('] ')[0]?.replace('[', '') || '공통')
-            return assignedBranches.includes('공통') || (viewable !== 'ALL' && assignedBranches.some(b => viewable.has(b)))
-          })
+        if (!isMaster || !isHQView) {
+          if (isMaster) {
+            fetched = fetched.filter(client => {
+              const wIds = client.warehouse_ids || ['ALL']
+              if (wIds.includes('ALL')) return true
+              const assignedBranches = warehouses
+                .filter(w => wIds.includes(w.id))
+                .map(w => w.name.split('] ')[0]?.replace('[', '') || '공통')
+              return assignedBranches.includes('공통') || assignedBranches.includes(currentViewBranchId!)
+            })
+          } else {
+            const viewable = getViewableBranchSet(rank ?? undefined, role, branch, allowedBranches)
+            fetched = fetched.filter(client => {
+              const wIds = client.warehouse_ids || ['ALL']
+              if (wIds.includes('ALL')) return true
+              const assignedBranches = warehouses
+                .filter(w => wIds.includes(w.id))
+                .map(w => w.name.split('] ')[0]?.replace('[', '') || '공통')
+              return assignedBranches.includes('공통') || (viewable !== 'ALL' && assignedBranches.some(b => viewable.has(b)))
+            })
+          }
         }
       }
 
@@ -77,7 +80,7 @@ export function useClientsData({
       where("is_deleted", "==", false)
     )
 
-    const unsubLists = onSnapshot(listsQuery, snap => {
+    const unsubLists = subscribeScoped(listsQuery, snap => {
       let fetched = snap.docs.map(doc => {
         const data = doc.data()
         const b = data.branch_id || "공통"
@@ -88,19 +91,21 @@ export function useClientsData({
         }
       })
 
-      const isMaster = isCompanyWideScope(rank ?? undefined, role)
-      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId)
+      if (getClientBranchScope() === 'ALL') {
+        const isMaster = isCompanyWideScope(rank ?? undefined, role)
+        const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId)
 
-      if (!isMaster || !isHQView) {
-        if (isMaster) {
-          fetched = fetched.filter(list => 
-            list.branch_id === "공통" || list.branch_id === currentViewBranchId
-          );
-        } else {
-          const viewable = getViewableBranchSet(rank ?? undefined, role, branch, allowedBranches)
-          fetched = fetched.filter(list => 
-            list.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(list.branch_id))
-          );
+        if (!isMaster || !isHQView) {
+          if (isMaster) {
+            fetched = fetched.filter(list => 
+              list.branch_id === "공통" || list.branch_id === currentViewBranchId
+            );
+          } else {
+            const viewable = getViewableBranchSet(rank ?? undefined, role, branch, allowedBranches)
+            fetched = fetched.filter(list => 
+              list.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(list.branch_id))
+            );
+          }
         }
       }
 

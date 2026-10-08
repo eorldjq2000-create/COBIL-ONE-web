@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { collection, collectionGroup, onSnapshot, query, where } from "firebase/firestore";
+import { subscribeScoped } from "@/lib/branch/clientScope";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -73,7 +74,7 @@ export function useInventoryAudit() {
 
     // 미결 CFO 승인 대기 실사 초안 로드
     const q = query(collection(db, "Companies", cc, "InventoryAuditDrafts"), where("status", "==", "PENDING_CFO"));
-    const unsubDrafts = onSnapshot(q, (snap) => {
+    const unsubDrafts = subscribeScoped(q, (snap) => {
       setDrafts(snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any })));
     });
 

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { collection, collectionGroup, getDocs, getCountFromServer, onSnapshot, query, where } from "firebase/firestore";
+import { getScopedDocs } from "@/lib/branch/clientScope";
 import { db } from "@/lib/firebase";
 import type { WarehouseShortsItem } from "./types";
 
@@ -31,7 +32,7 @@ export function useShortsItems({ company_code, userName, formatCurrency, t }: Us
       const cc = company_code;
 
       try {
-        const invListsSnap = await getDocs(collection(db, "Companies", cc, "Inventory_Lists"));
+        const invListsSnap = await getScopedDocs(collection(db, "Companies", cc, "Inventory_Lists"));
         invListsSnap.docs.forEach((doc) => {
           const d = doc.data();
           if (d.list_name) listMap[doc.id] = d.list_name;

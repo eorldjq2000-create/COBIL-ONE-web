@@ -14,6 +14,7 @@ const MobileBarcodeScanner = dynamic(() => import('../MobileBarcodeScanner'), {
 });
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
+import { getScopedDocs } from '@/lib/branch/clientScope';
 
 interface QuickModalProps {
   isOpen: boolean;
@@ -49,7 +50,7 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
           collection(db, "Companies", cc, "Inventory_Lists"),
           where("is_deleted", "==", false)
         );
-        const snap = await getDocs(q);
+        const snap = await getScopedDocs(q);
         if (!isMounted) return;
 
         const list: WarehouseOption[] = snap.docs.map(doc => ({

@@ -6,6 +6,7 @@ import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions"
 import { AppUser } from "@/contexts/AuthContext"
 import { Branch, TransferLog } from "./types"
 import { isHqBranch } from "@/lib/branch/isHqBranch"
+import { subscribeScoped, getClientBranchScope } from "@/lib/branch/clientScope"
 
 export function useBranchTransferSubscriptions(
   appUser: AppUser | null,
@@ -23,7 +24,7 @@ export function useBranchTransferSubscriptions(
       where("is_deleted", "==", false)
     )
 
-    const unsubscribe = onSnapshot(q, (snap) => {
+    const unsubscribe = subscribeScoped(q, (snap) => {
       const fetched = snap.docs.map(doc => {
         const data = doc.data()
         const b = data.branch_id || "공통"
@@ -39,16 +40,18 @@ export function useBranchTransferSubscriptions(
       const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role)
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId)
       
-      if (!isMaster || !isHQView) {
-        if (isMaster) {
-          filteredBranches = fetched.filter(item => 
-            item.branch_id === "공통" || item.branch_id === currentViewBranchId
-          );
-        } else {
-          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches)
-          filteredBranches = fetched.filter(item => 
-            item.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(item.branch_id))
-          );
+      if (getClientBranchScope() === 'ALL') {
+        if (!isMaster || !isHQView) {
+          if (isMaster) {
+            filteredBranches = fetched.filter(item => 
+              item.branch_id === "공통" || item.branch_id === currentViewBranchId
+            );
+          } else {
+            const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches)
+            filteredBranches = fetched.filter(item => 
+              item.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(item.branch_id))
+            );
+          }
         }
       }
       const getPriority = (branchId: string) => {

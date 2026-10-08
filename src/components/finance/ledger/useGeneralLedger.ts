@@ -11,6 +11,7 @@ import {
   DocumentSnapshot,
   QueryConstraint
 } from 'firebase/firestore';
+import { getScopedDocs, getClientBranchScope } from '@/lib/branch/clientScope';
 import { toKstDateString, kstDateStringAfterDays } from '@/lib/kst';
 import { AccountItem, DEFAULT_KOREAN_ACCOUNTS, LedgerCalculationResult } from './types';
 
@@ -50,12 +51,12 @@ export function useGeneralLedger(
       setIsLoading(true);
       try {
         const accPromise = accounts.length === 0
-          ? getDocs(collection(db, 'Companies', company_code, 'Accounts'))
+          ? getScopedDocs(collection(db, 'Companies', company_code, 'Accounts'))
           : Promise.resolve(null);
 
         const [accSnap, entSnap] = await Promise.all([
           accPromise,
-          getDocs(buildLedgerQuery(company_code, filterStart, filterEnd))
+          getScopedDocs(buildLedgerQuery(company_code, filterStart, filterEnd), { orderBy: 'date', direction: 'asc', limit: 100 })
         ]);
         if (!isMounted) return;
 
@@ -90,9 +91,18 @@ export function useGeneralLedger(
 
   const loadMore = useCallback(async () => {
     if (!company_code || !lastDoc || !hasMore || isLoadingMore) return;
+    const scope = getClientBranchScope();
+    if (scope !== 'ALL' && scope.length > 28) {
+      console.warn('다중 지점(28개 초과) 커서 쿼리는 지원되지 않아 첫 페이지만 유지합니다.');
+      setHasMore(false);
+      return;
+    }
     setIsLoadingMore(true);
     try {
-      const snap = await getDocs(buildLedgerQuery(company_code, filterStart, filterEnd, lastDoc));
+      const snap = await getScopedDocs(
+        buildLedgerQuery(company_code, filterStart, filterEnd, lastDoc),
+        { orderBy: 'date', direction: 'asc', limit: 100 }
+      );
       const moreData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setAllEntries(prev => [...prev, ...moreData]);
       setLastDoc(snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null);
