@@ -12,6 +12,7 @@ import { validateAndNormalizeShipmentLines } from '@/lib/logistics/shipmentLines
 import { executeShipment } from '@/lib/logistics/executeShipment';
 import { readBranchSwitch, scopeAdminQuery } from '@/lib/branch/serverScope';
 import { branchScope } from '@/lib/branch/branchScope';
+import { emitWebhook } from '@/lib/webhooks/emitWebhook';
 
 export async function GET(req: NextRequest) {
   try {
@@ -69,7 +70,46 @@ export async function POST(req: NextRequest) {
     const salesOrderRef = db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').doc(salesOrderId);
     const shipmentNo = await generateDocNumber({ company_code: userCompanyCode, prefix: 'SH' });
 
-    const txResult = await executeShipment(db, {
+    let shipEvt: any = null;
+    const wrappedDb = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop === 'runTransaction') {
+          return async (cb: (transaction: any) => Promise<any>) => {
+            return target.runTransaction(async (transaction: any) => {
+              shipEvt = null;
+              const wrappedTx = new Proxy(transaction, {
+                get(txTarget, txProp, txReceiver) {
+                  if (txProp === 'set') {
+                    return (ref: any, data: any, ...args: any[]) => {
+                      if (ref === shipmentRef || ref?.id === shipmentRef?.id) {
+                        shipEvt = {
+                          id: ref.id,
+                          shipment_no: data.shipment_no,
+                          sales_order_id: data.sales_order_id,
+                          sales_order_no: data.sales_order_no || '',
+                          client_id: data.client_id ?? null,
+                          client_name: data.client_name,
+                          status: data.status,
+                          total_amount: data.total_amount,
+                        };
+                      }
+                      return txTarget.set(ref, data, ...args);
+                    };
+                  }
+                  const val = Reflect.get(txTarget, txProp, txReceiver);
+                  return typeof val === 'function' ? val.bind(txTarget) : val;
+                },
+              });
+              return await cb(wrappedTx);
+            });
+          };
+        }
+        const val = Reflect.get(target, prop, receiver);
+        return typeof val === 'function' ? val.bind(target) : val;
+      },
+    });
+
+    const txResult = await executeShipment(wrappedDb, {
       company_code: userCompanyCode,
       salesOrderId,
       warehouseId,
@@ -93,6 +133,9 @@ export async function POST(req: NextRequest) {
       postingMode,
       userData,
     });
+    if (shipEvt) {
+      emitWebhook(userCompanyCode, 'shipment.created', shipEvt.id, shipEvt);
+    }
     return NextResponse.json({ success: true, ...txResult });
   } catch (error: any) {
     const s = error?.status ?? error?.statusCode;

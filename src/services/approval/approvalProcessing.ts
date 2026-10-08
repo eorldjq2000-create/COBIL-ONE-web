@@ -13,6 +13,7 @@ import { calculatePendingUids } from './approvalCreationParallel';
 import { buildApprovalNotice, sendApprovalNotices } from './approvalNotify';
 import { processWorkflowDocInTransaction } from './approvalProcessingWorkflow';
 import { APPROVAL_POLICY } from '@/lib/approval/approvalPolicy';
+import { emitWebhook } from '@/lib/webhooks/emitWebhook';
 
 export const ALLOWED_APPROVAL_COLLECTIONS = ['Approvals', 'LeaveRequests', 'Workflow_Docs'] as const;
 export type AllowedApprovalCollection = typeof ALLOWED_APPROVAL_COLLECTIONS[number];
@@ -446,6 +447,16 @@ export async function processApprovalRequest(
 
   if (notices.length > 0) {
     await sendApprovalNotices(db, company_code, notices).catch(err => console.warn('[approvalProcessing] notices error:', err));
+  }
+
+  const resStatus = (result as any)?.status;
+  if (notices.some((n: any) => n.event === 'COMPLETED') || (targetCol === 'Workflow_Docs' && resStatus === 'COMPLETED')) {
+    emitWebhook(company_code, 'approval.completed', `${targetCol}/${docId}`, {
+      object: 'approval',
+      id: docId,
+      collection: targetCol,
+      status: resStatus ?? 'APPROVED',
+    });
   }
 
   return result;

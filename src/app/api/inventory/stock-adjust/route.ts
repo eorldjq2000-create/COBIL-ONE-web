@@ -9,6 +9,7 @@ import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availa
 import { apiError } from "@/lib/apiErrorResponse";
 import { buildStockChange } from "@/lib/inventory/stockChange";
 import { docBranchUid } from "@/lib/branch/docBranch";
+import { emitWebhook } from "@/lib/webhooks/emitWebhook";
 
 export async function POST(request: NextRequest) {
   try {
@@ -49,7 +50,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "수량은 0보다 커야 합니다." }, { status: 400 });
     }
 
+    let pendingAdjustId: string | null = null, pendingAdjustData: Record<string, any> | null = null;
     await adminDb.runTransaction(async (transaction) => {
+      pendingAdjustId = null;
+      pendingAdjustData = null;
       const itemsRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items");
       const q = itemsRef.where("sku_code", "==", materialCode).limit(1);
       const querySnap = await transaction.get(q);
@@ -120,7 +124,25 @@ export async function POST(request: NextRequest) {
       }
       txPayload.branch_uid = docBranchUid({ actor: authResult.userData });
       transaction.set(txRef, txPayload);
+      pendingAdjustId = txRef.id;
+      pendingAdjustData = {
+        id: txRef.id,
+        list_id: listId,
+        item_id: itemDoc.id,
+        sku_code: itemData.sku_code || materialCode || null,
+        item_name: itemData.item_name || materialCode,
+        type,
+        quantity: adjustQty,
+        previous_quantity: currentQty,
+        new_quantity: newQty,
+        reason_code: reasonCode || null,
+        source: 'mobile',
+      };
     });
+
+    if (pendingAdjustId && pendingAdjustData) {
+      emitWebhook(company_code, 'inventory.adjusted', pendingAdjustId, pendingAdjustData);
+    }
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {

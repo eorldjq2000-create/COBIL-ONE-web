@@ -11,6 +11,7 @@ import { ensureAccount135 } from '@/lib/finance/ensureAccount135';
 import { assertMonthOpen, AccountingMonthLockedError, AccountingMonthFormatError } from '@/lib/finance/monthLock';
 import { buildVatPayable } from '@/lib/finance/supplierLedger';
 import { docBranchUid } from '@/lib/branch/docBranch';
+import { emitWebhook } from '@/lib/webhooks/emitWebhook';
 
 export async function POST(request: NextRequest) {
   try {
@@ -140,6 +141,18 @@ export async function POST(request: NextRequest) {
 
     batch.set(invoiceRef, invoiceData);
     await batch.commit();
+
+    emitWebhook(company_code, 'tax_invoice.registered', invoiceRef.id, {
+      id: invoiceRef.id,
+      type: invoiceData.type,
+      date: invoiceData.date,
+      client_id: validatedClientId || (clientId ? String(clientId).trim() : null),
+      client_name: resolvedClientName,
+      supply_amount: sup,
+      tax_amount: tax,
+      status: 'ISSUE_PENDING',
+      nts_transmitted: false,
+    });
 
     return NextResponse.json({ success: true, id: invoiceRef.id, status: 'ISSUE_PENDING' });
 

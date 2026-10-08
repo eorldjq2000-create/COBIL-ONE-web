@@ -8,6 +8,7 @@ import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequire
 import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
 import { buildStockChange } from "@/lib/inventory/stockChange";
 import { docBranchUid } from "@/lib/branch/docBranch";
+import { emitWebhook } from "@/lib/webhooks/emitWebhook";
 
 export async function POST(req: NextRequest) {
   try {
@@ -51,9 +52,11 @@ export async function POST(req: NextRequest) {
 
     const itemRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc(item.item_id);
     const idempotencyRef = adminDb.collection("IdempotencyKeys").doc(idempotencyKey);
-    let isDuplicate = false;
+    let isDuplicate = false, pendingWebhookId: string | null = null, pendingWebhookData: Record<string, any> | null = null;
 
     await adminDb.runTransaction(async (transaction: any) => {
+      pendingWebhookId = null;
+      pendingWebhookData = null;
       const idempDoc = await transaction.get(idempotencyRef);
       if (idempDoc.exists) {
         isDuplicate = true;
@@ -148,6 +151,13 @@ export async function POST(req: NextRequest) {
         }
         txLogPayload.branch_uid = docBranchUid({ actor: userProfile });
         transaction.set(txLogRef, txLogPayload);
+        pendingWebhookId = txLogRef.id;
+        pendingWebhookData = {
+          id: txLogRef.id, list_id: listId, item_id: item.item_id, sku_code: item.sku_code || null,
+          item_name: item.item_name, type: txType, quantity: Number(diff),
+          previous_quantity: Number(currentQty), new_quantity: Number(newQty),
+          reason_code: reasonCode || null, source: 'desktop',
+        };
       }
 
       transaction.create(idempotencyRef, {
@@ -158,6 +168,9 @@ export async function POST(req: NextRequest) {
 
     if (isDuplicate) {
       return NextResponse.json({ success: true, message: "Transaction completed successfully (Idempotent replay)" }, { status: 200 });
+    }
+    if (pendingWebhookId && pendingWebhookData) {
+      emitWebhook(company_code, 'inventory.adjusted', pendingWebhookId, pendingWebhookData);
     }
     return NextResponse.json({ success: true, message: "Transaction completed successfully" }, { status: 200 });
   } catch (caught: unknown) {

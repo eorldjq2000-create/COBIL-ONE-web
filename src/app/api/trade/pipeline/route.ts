@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { checkWritePermission } from '@/utils/permissions';
 import { ScmPipelineService } from '@/services/scm-pipeline.service';
+import { emitWebhook } from '@/lib/webhooks/emitWebhook';
 import { z } from 'zod';
 
 const PipelineActionSchema = z.object({
@@ -54,6 +55,7 @@ export async function POST(req: NextRequest) {
         role,
         canApprovePrice: hasPermission,
       });
+      emitWebhook(company_code, 'sales_order.confirmed', orderId);
       return NextResponse.json({ success: true, status: res.status });
     }
 
