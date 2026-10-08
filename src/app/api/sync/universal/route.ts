@@ -10,12 +10,12 @@ import { readBranchSwitch } from '@/lib/branch/serverScope';
 import { BranchForbiddenError } from '@/lib/branch/docBranch';
 
 // 🚀 [Phase 7] 서버 사이드 화이트리스트 (클라이언트 임의 컬렉션 접근 원천 차단)
+// Inventory_Transactions 는 서버 재고 API 전용(이력 위조 방지, 10-09 SEC6)
 const COLLECTION_PERMISSION_MAP: Record<string, string> = {
   SalesOrders: 'canApproveOrders',
   PurchaseOrders: 'canApproveOrders',
   Estimates: 'canApproveOrders',
   Clients: 'canManageWarehouse',
-  Inventory_Transactions: 'canManageWarehouse',
   Projects: 'canWriteFinance',
 };
 
