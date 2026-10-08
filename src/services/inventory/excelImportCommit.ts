@@ -1,6 +1,6 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { Firestore, DocumentReference } from 'firebase-admin/firestore';
-import { calculateItemStatus } from '@/lib/inventory/companyItems';
+import { createStockTxBuffer, applyStockChangeInTx, type StockTxWriter } from '@/lib/inventory/applyStockChange';
 import { buildCreatedItemPayload, validateItemCreate } from '@/services/inventory/itemCreate';
 import { resolveActorBranchUid } from '@/lib/branch/docBranch';
 import { matchLocationByCode } from './itemLocation';
@@ -44,11 +44,16 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
     activeLocations = [];
   }
 
+  const stockBuffer = createStockTxBuffer();
   const failedRows: CommitImportResult['failedRows'] = [];
   const operations: Array<
     | { type: 'set'; ref: DocumentReference; data: Record<string, unknown> }
     | { type: 'update'; ref: DocumentReference; data: Record<string, unknown> }
   > = [];
+  const opWriter: StockTxWriter = {
+    update: (ref, data) => operations.push({ type: 'update', ref, data }),
+    set: (ref, data) => operations.push({ type: 'set', ref, data }),
+  };
   let countNew = 0;
   let countUpdate = 0;
 
@@ -72,10 +77,9 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
       const newQty = prevQty + addQty;
       const prevSafety = toNum(match.safety_stock, 10);
       const newSafety = values.safety_stock !== undefined ? toNum(values.safety_stock, prevSafety) : prevSafety;
-      const status = calculateItemStatus(newQty, newSafety);
 
       const updateData: Record<string, unknown> = {
-        quantity: newQty, safety_stock: newSafety, status, updated_at: FieldValue.serverTimestamp(),
+        safety_stock: newSafety, updated_at: FieldValue.serverTimestamp(),
       };
       for (const k of ['spec', 'location', 'item_type', 'unit', 'pack_unit', 'pack_size', 'target_client']) {
         if (values[k] !== undefined) updateData[k] = values[k];
@@ -104,18 +108,26 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
         updateData.price = newPrice;
         match.price = newPrice;
       }
-      operations.push({ type: 'update', ref: itemsRef.doc(match.id), data: updateData });
-      if (addQty > 0) {
-        operations.push({
-          type: 'set', ref: txRef.doc(),
-          data: {
+
+      applyStockChangeInTx(opWriter, stockBuffer, {
+        mode: 'update',
+        itemRef: itemsRef.doc(match.id),
+        item: { safety_stock: newSafety, item_name: itemName },
+        prevQty,
+        nextQty: newQty,
+        fallbackName: itemName,
+        itemExtra: updateData,
+        noAlarm: true,
+        ...(addQty > 0 ? {
+          itRef: txRef.doc(),
+          itDoc: {
             company_code, item_id: match.id, item_name: itemName, list_id: listId, type: 'IN',
             quantity: addQty, previous_quantity: prevQty, new_quantity: newQty,
             created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: userName,
             memo: '엑셀 일괄 등록', reason_code: 'RECEIPT', branch_uid: actorBranch,
           },
-        });
-      }
+        } : {}),
+      });
       match.quantity = newQty;
       match.safety_stock = newSafety;
       countUpdate++;
@@ -141,18 +153,25 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
       payload.updated_at = FieldValue.serverTimestamp();
 
       const newDocRef = itemsRef.doc();
-      operations.push({ type: 'set', ref: newDocRef, data: payload });
-      if (initQty > 0) {
-        operations.push({
-          type: 'set', ref: txRef.doc(),
-          data: {
+      applyStockChangeInTx(opWriter, stockBuffer, {
+        mode: 'create',
+        itemRef: newDocRef,
+        item: { safety_stock: initSafety, item_name: itemName },
+        prevQty: 0,
+        nextQty: initQty,
+        fallbackName: itemName,
+        itemExtra: payload,
+        noAlarm: true,
+        ...(initQty > 0 ? {
+          itRef: txRef.doc(),
+          itDoc: {
             company_code, item_id: newDocRef.id, item_name: itemName, list_id: listId, type: 'IN',
             quantity: initQty, previous_quantity: 0, new_quantity: initQty,
             created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: userName,
             memo: '엑셀 일괄 등록', reason_code: 'RECEIPT', branch_uid: actorBranch,
           },
-        });
-      }
+        } : {}),
+      });
       existingItems.push({ id: newDocRef.id, item_name: itemName, sku_code: skuCode, quantity: initQty, safety_stock: initSafety, price: initPrice });
       countNew++;
     }

@@ -1,16 +1,16 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import type { Firestore } from 'firebase-admin/firestore';
-import { calculateItemStatus } from '@/lib/inventory/companyItems';
 import { applyPackFieldsUpdate, InvalidPackFieldsError } from '@/lib/inventory/packUnit';
 import { assertAvailable } from '@/lib/inventory/availableQty';
 import { resolveActorBranchUid } from '@/lib/branch/docBranch';
 import { handleItemLocationUpdate } from './itemLocation';
+import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/applyStockChange';
 
 export { InvalidPackFieldsError };
 
 export const EDITABLE_ITEM_FIELDS = [
-  'item_name', 'sku_code', 'unit', 'quantity', 'price', 'safety_stock',
-  'max_stock', 'spec', 'location', 'location_id', 'item_type', 'expiration_date', 'target_client',
+  'item_name', 'sku_code', 'unit', 'quantity', 'price', 'safety_stock', 'max_stock',
+  'spec', 'location', 'location_id', 'item_type', 'expiration_date', 'target_client',
   'status', 'folder_id', 'pack_unit', 'pack_size',
 ] as const;
 
@@ -68,6 +68,7 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
   const branchUid = params.actorBranchUid ?? (await resolveActorBranchUid(adminDb, company_code, uid));
 
   await adminDb.runTransaction(async (transaction) => {
+    const stockBuffer = createStockTxBuffer();
     const snap = await transaction.get(docRef);
     if (!snap.exists) throw new ItemNotFoundError();
     const currentData = (snap.data() || {}) as Record<string, unknown>;
@@ -86,60 +87,33 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
     );
 
     let newQty = 0;
-    if ('quantity' in updateData) {
+    const hasQtyChange = 'quantity' in updateData;
+    const currentQty = Number(currentData.quantity ?? 0);
+
+    if (hasQtyChange) {
       const parsedQty = Number(updateData.quantity);
       if (isNaN(parsedQty) || parsedQty < 0 || !Number.isFinite(parsedQty)) {
         throw new InvalidQuantityError('수량은 0 이상의 숫자여야 합니다.');
       }
       newQty = parsedQty;
-      const currentQty = Number(currentData.quantity ?? 0);
       const qcHold = Number(currentData.qc_hold_qty ?? 0);
       if (newQty < qcHold) {
         const itemLabel = typeof updateData.item_name === 'string' ? updateData.item_name : (currentData.item_name as string) || itemId;
         assertAvailable(currentData, currentQty > newQty ? currentQty - newQty : 1, itemLabel);
       }
-
-      if (newQty !== currentQty) {
-        const diff = Math.abs(newQty - currentQty);
-        const txType = newQty > currentQty ? 'IN' : 'OUT';
-        const txRef = adminDb.collection('Companies').doc(company_code).collection('Inventory_Transactions').doc();
-        const itemName = typeof updateData.item_name === 'string' && updateData.item_name
-          ? updateData.item_name
-          : (typeof currentData.item_name === 'string' ? currentData.item_name : '');
-
-        transaction.set(txRef, {
-          company_code,
-          item_id: itemId,
-          item_name: itemName,
-          list_id: listId,
-          type: txType,
-          quantity: diff,
-          previous_quantity: currentQty,
-          new_quantity: newQty,
-          created_at: FieldValue.serverTimestamp(),
-          created_by: uid,
-          user_name: userName,
-          memo: '목록에서 직접 수정',
-          reason_code: 'MANUAL_EDIT',
-          branch_uid: branchUid,
-        });
-      }
-      updatePayload.quantity = newQty;
     }
 
-    if ('safety_stock' in updateData) {
+    const hasSafetyChange = 'safety_stock' in updateData;
+    let finalSafety: number | undefined;
+    if (hasSafetyChange) {
       const parsedSafety = Number(updateData.safety_stock);
-      updatePayload.safety_stock = isNaN(parsedSafety) ? 10 : parsedSafety;
-    }
-
-    if ('quantity' in updateData || 'safety_stock' in updateData) {
-      const finalQty = 'quantity' in updatePayload
-        ? (updatePayload.quantity as number)
-        : Number(currentData.quantity ?? 0);
-      const finalSafety = 'safety_stock' in updatePayload
-        ? (updatePayload.safety_stock as number)
-        : Number(currentData.safety_stock ?? 10);
-      updatePayload.status = calculateItemStatus(finalQty, isNaN(finalSafety) ? 10 : finalSafety);
+      finalSafety = isNaN(parsedSafety) ? 10 : parsedSafety;
+      updatePayload.safety_stock = finalSafety;
+    } else if (currentData.safety_stock !== undefined) {
+      const parsed = Number(currentData.safety_stock);
+      finalSafety = isNaN(parsed) ? 10 : parsed;
+    } else {
+      finalSafety = 10;
     }
 
     if ('price' in updateData) {
@@ -181,6 +155,40 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
     }
 
     updatePayload.updated_at = FieldValue.serverTimestamp();
-    transaction.update(docRef, updatePayload);
+
+    if (hasQtyChange || hasSafetyChange) {
+      const finalQty = hasQtyChange ? newQty : currentQty;
+      const isQtyDiff = hasQtyChange && newQty !== currentQty;
+      const diff = Math.abs(newQty - currentQty);
+      const txType = newQty > currentQty ? 'IN' : 'OUT';
+      const txRef = isQtyDiff
+        ? adminDb.collection('Companies').doc(company_code).collection('Inventory_Transactions').doc()
+        : undefined;
+      const itemName = typeof updateData.item_name === 'string' && updateData.item_name
+        ? updateData.item_name
+        : (typeof currentData.item_name === 'string' ? currentData.item_name : '');
+
+      const itDoc = isQtyDiff ? {
+        company_code, item_id: itemId, item_name: itemName, list_id: listId, type: txType,
+        quantity: diff, previous_quantity: currentQty, new_quantity: newQty,
+        created_at: FieldValue.serverTimestamp(), created_by: uid, user_name: userName,
+        memo: '목록에서 직접 수정', reason_code: 'MANUAL_EDIT', branch_uid: branchUid,
+      } : undefined;
+
+      applyStockChangeInTx(transaction, stockBuffer, {
+        itemRef: docRef,
+        item: { ...currentData, safety_stock: finalSafety, item_name: itemName },
+        prevQty: currentQty,
+        nextQty: finalQty,
+        fallbackName: itemName,
+        itemExtra: updatePayload,
+        itRef: txRef,
+        itDoc,
+        noAlarm: true,
+        omitQuantity: !hasQtyChange,
+      });
+    } else {
+      transaction.update(docRef, updatePayload);
+    }
   });
 }

@@ -34,6 +34,8 @@ export interface ApplyStockChangeParams {
   itRef?: { path: string };
   itDoc?: Record<string, unknown>;
   fallbackName?: string;
+  noAlarm?: boolean;
+  omitQuantity?: boolean;
 }
 
 /**
@@ -80,7 +82,7 @@ export function applyStockChangeInTx(
   });
 
   const writeData = {
-    quantity: targetNextQty,
+    ...(params.omitQuantity ? {} : { quantity: targetNextQty }),
     ...chg.itemPatch,
     ...itemExtra,
   };
@@ -94,7 +96,7 @@ export function applyStockChangeInTx(
   if (itRef && itDoc) {
     tx.set(itRef, {
       ...itDoc,
-      ...chg.txPatch,
+      ...(params.noAlarm ? {} : chg.txPatch),
     });
   }
 

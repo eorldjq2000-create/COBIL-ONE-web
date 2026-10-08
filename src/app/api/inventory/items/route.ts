@@ -7,6 +7,7 @@ import { updateInventoryItem } from "@/services/inventory/itemUpdate";
 import { validateItemCreate, buildCreatedItemPayload } from "@/services/inventory/itemCreate";
 import { docBranchUid } from "@/lib/branch/docBranch";
 import { readLocationForItem, applyLocation } from "@/services/inventory/itemLocation";
+import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/applyStockChange";
 
 export async function POST(req: NextRequest) {
   try {
@@ -46,24 +47,24 @@ export async function POST(req: NextRequest) {
     }
 
     const batch = adminDb.batch();
+    const stockBuffer = createStockTxBuffer();
     const docRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc();
     const userName = userData.user_name || userData.name || userData.email || "시스템 사용자";
 
-    batch.set(docRef, {
-      ...itemPayload,
-      created_at: FieldValue.serverTimestamp(),
-      updated_at: FieldValue.serverTimestamp(),
-    });
-
     const initQty = validated.quantity;
-    if (initQty > 0) {
-      const txRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc();
+    const hasInitQty = initQty > 0;
+    const txRef = hasInitQty
+      ? adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc()
+      : undefined;
+
+    let itDoc: Record<string, unknown> | undefined;
+    if (hasInitQty) {
       const now = new Date();
       const kstDate = new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
       const kstMonth = kstDate.slice(0, 7);
 
-      batch.set(txRef, {
-        company_code: company_code,
+      itDoc = {
+        company_code,
         branch_id: userData.branch || "공통",
         list_id: listId,
         folder_id: folderId,
@@ -80,8 +81,25 @@ export async function POST(req: NextRequest) {
         created_at: FieldValue.serverTimestamp(),
         reason_code: "RECEIPT",
         branch_uid: docBranchUid({ actor: userData }),
-      });
+      };
     }
+
+    applyStockChangeInTx(batch, stockBuffer, {
+      mode: 'create',
+      itemRef: docRef,
+      item: { safety_stock: validated.safetyStock, item_name: rawItemData.item_name },
+      prevQty: 0,
+      nextQty: initQty,
+      fallbackName: rawItemData.item_name,
+      itemExtra: {
+        ...itemPayload,
+        created_at: FieldValue.serverTimestamp(),
+        updated_at: FieldValue.serverTimestamp(),
+      },
+      itRef: txRef,
+      itDoc,
+      noAlarm: true,
+    });
 
     await batch.commit();
 
