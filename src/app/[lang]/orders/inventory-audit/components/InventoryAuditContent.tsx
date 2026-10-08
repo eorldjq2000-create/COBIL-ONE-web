@@ -1,16 +1,44 @@
 "use client";
 
-import React from "react";
+import React, { useState, useRef } from "react";
 import { useInventoryAudit } from "@/hooks/useInventoryAudit";
 import { ArrowLeft, CheckSquare, AlertCircle, ArrowUpRight, ArrowDownRight, UserCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useApiClient } from "@/lib/apiClient";
+import { toast } from "sonner";
 import { needsHoldInput, validateHold, holdWarning } from "./inventoryAuditHold.logic";
+import { resolveScanAuditItem } from "./auditScan.logic";
 
 export default function InventoryAuditContent() {
   const { t, formatCurrency } = useLanguage();
-  const router = useRouter();
+  const router = useRouter(), apiFetch = useApiClient();
   const { auditInputs, drafts, loading, handleQtyChange, handleHoldQtyChange, handleAuditSubmit, handleCfoApprove } = useInventoryAudit();
+
+  const [barcodeInput, setBarcodeInput] = useState(""), [scannedCounts, setScannedCounts] = useState<Record<string, number>>({});
+  const inputRef = useRef<HTMLInputElement>(null), isSubmittingRef = useRef(false);
+
+  const handleScanSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmittingRef.current) return;
+    const rawCode = barcodeInput.trim();
+    if (!rawCode) return;
+    isSubmittingRef.current = true;
+    try {
+      const res = await resolveScanAuditItem(rawCode, auditInputs, scannedCounts, apiFetch);
+      if (res.status === "FOUND" && res.targetId && res.qty !== undefined && res.nextScanned) {
+        setScannedCounts(res.nextScanned);
+        handleQtyChange(res.targetId, res.qty);
+        toast.success(`${res.itemName} ${res.qty}`);
+      } else {
+        toast.error(t('inventory.audit.scan_not_found') || '이 실사 목록에 없는 품목입니다');
+      }
+      setBarcodeInput("");
+    } finally {
+      isSubmittingRef.current = false;
+      inputRef.current?.focus();
+    }
+  };
 
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-6 text-slate-800 dark:text-white">
@@ -31,14 +59,22 @@ export default function InventoryAuditContent() {
                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
                 <span>{t('오차액 손실이 50만 원 이상일 시 CFO의 2차 다단계 승인을 획득해야만 실재고에 최종 반영됩니다.')}</span>
               </div>
-              <button
-                onClick={handleAuditSubmit}
-                className="flex items-center space-x-1.5 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow-md shadow-indigo-600/10 transition-colors"
-              >
-                <CheckSquare className="w-4 h-4" />
-                <span>{t('실사 전표 상신')}</span>
+              <button onClick={handleAuditSubmit} className="flex items-center space-x-1.5 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow-md shadow-indigo-600/10 transition-colors">
+                <CheckSquare className="w-4 h-4" /><span>{t('실사 전표 상신')}</span>
               </button>
             </div>
+
+            <form onSubmit={handleScanSubmit} className="relative">
+              <input
+                ref={inputRef}
+                autoFocus
+                type="text"
+                value={barcodeInput}
+                onChange={(e) => setBarcodeInput(e.target.value)}
+                placeholder={t('inventory.audit.scan_placeholder') || '바코드를 스캔하거나 품목 코드를 입력 후 Enter'}
+                className="w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+              />
+            </form>
 
             <div className="overflow-x-auto">
               <table className="w-full min-w-[600px] text-left text-sm text-slate-600 dark:text-slate-300">
@@ -54,8 +90,7 @@ export default function InventoryAuditContent() {
                   {auditInputs.map((input) => {
                     const diff = input.physical_qty - input.system_qty;
                     const hasHold = needsHoldInput({ qc_hold_qty: input.qc_hold_qty });
-                    const holdVal = input.hold_qty_counted ?? 0;
-                    const normalQty = input.physical_qty - holdVal;
+                    const holdVal = input.hold_qty_counted ?? 0, normalQty = input.physical_qty - holdVal;
                     const isValid = !hasHold || validateHold(input.physical_qty, input.hold_qty_counted);
                     const warnKey = holdWarning({ qc_hold_qty: input.qc_hold_qty }, input.physical_qty, input.hold_qty_counted);
 
@@ -64,51 +99,43 @@ export default function InventoryAuditContent() {
                         <td className="py-4 px-2 font-semibold text-slate-700 dark:text-slate-200">{input.item_name}</td>
                         <td className="py-4 px-2 font-mono font-bold">{input.system_qty}{t('개')}</td>
                         <td className="py-4 px-2">
-                          <input
-                            type="number"
-                            min={0}
-                            value={input.physical_qty}
-                            onChange={(e) => handleQtyChange(input.item_id, Number(e.target.value))}
-                            className="w-32 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2.5 py-1 text-sm font-mono"
-                          />
+                          <div className="flex items-center space-x-2">
+                            <input
+                              type="number"
+                              min={0}
+                              value={input.physical_qty}
+                              onChange={(e) => handleQtyChange(input.item_id, Number(e.target.value))}
+                              className="w-32 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2.5 py-1 text-sm font-mono"
+                            />
+                            {scannedCounts[input.item_id] ? (
+                              <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-medium whitespace-nowrap">
+                                {t('inventory.audit.scanned') || '스캔'} {scannedCounts[input.item_id]}
+                              </span>
+                            ) : null}
+                          </div>
                           {hasHold && (
                             <div className="mt-2 space-y-1">
                               <div className="flex items-center space-x-1.5 text-xs">
                                 <span className="text-slate-400 font-medium">{t('보류분')}:</span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  value={holdVal}
-                                  onChange={(e) => handleHoldQtyChange(input.item_id, Number(e.target.value))}
-                                  className="w-20 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded px-1.5 py-0.5 text-xs font-mono"
-                                />
+                                <input type="number" min={0} value={holdVal} onChange={(e) => handleHoldQtyChange(input.item_id, Number(e.target.value))} className="w-20 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded px-1.5 py-0.5 text-xs font-mono" />
                                 <span className="text-slate-400">{t('개')}</span>
                               </div>
                               <div className="text-xs text-slate-500 dark:text-slate-400">
-                                <span>{t('정상분')}: </span>
-                                <span className="font-mono font-bold">{normalQty}{t('개')}</span>
+                                <span>{t('정상분')}: </span><span className="font-mono font-bold">{normalQty}{t('개')}</span>
                               </div>
-                              {!isValid && (
-                                <div className="text-xs text-rose-500 font-medium">{t('보류분 수량이 유효하지 않습니다.')}</div>
-                              )}
-                              {warnKey && (
-                                <div className="text-xs text-amber-500 font-medium">{t('보류량이 실사 수량으로 줄어듭니다')}</div>
-                              )}
+                              {!isValid && <div className="text-xs text-rose-500 font-medium">{t('보류분 수량이 유효하지 않습니다.')}</div>}
+                              {warnKey && <div className="text-xs text-amber-500 font-medium">{t('보류량이 실사 수량으로 줄어듭니다')}</div>}
                             </div>
                           )}
                         </td>
                         <td className="py-4 px-2 text-right">
-                          {diff === 0 ? (
-                            <span className="text-slate-400 font-mono">-</span>
-                          ) : diff > 0 ? (
+                          {diff === 0 ? <span className="text-slate-400 font-mono">-</span> : diff > 0 ? (
                             <span className="text-emerald-500 font-bold font-mono flex items-center justify-end space-x-0.5">
-                              <ArrowUpRight className="w-4 h-4" />
-                              <span>+{diff}{t('개 (잉여)')}</span>
+                              <ArrowUpRight className="w-4 h-4" /><span>+{diff}{t('개 (잉여)')}</span>
                             </span>
                           ) : (
                             <span className="text-rose-500 font-bold font-mono flex items-center justify-end space-x-0.5">
-                              <ArrowDownRight className="w-4 h-4" />
-                              <span>{diff}{t('개 (감모)')}</span>
+                              <ArrowDownRight className="w-4 h-4" /><span>{diff}{t('개 (감모)')}</span>
                             </span>
                           )}
                         </td>
@@ -135,8 +162,7 @@ export default function InventoryAuditContent() {
                   </div>
                   <div>
                     <span className="text-xs text-slate-400">{t('오차 총 손실액')}</span>
-                    <div className="text-lg font-black text-rose-500 font-mono">
-                      {formatCurrency(draft.total_loss)}</div>
+                    <div className="text-lg font-black text-rose-500 font-mono">{formatCurrency(draft.total_loss)}</div>
                   </div>
                   <div className="text-xs space-y-1">
                     {draft.items.map((it, idx) => (
@@ -146,17 +172,16 @@ export default function InventoryAuditContent() {
                       </div>
                     ))}
                   </div>
-                  <button
-                    onClick={() => handleCfoApprove(draft.id)}
-                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm"
-                  >
-                    {t('CFO 2차 승인 (2차인증 가상 인증)')}</button>
+                  <button onClick={() => handleCfoApprove(draft.id)} className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm">
+                    {t('CFO 2차 승인 (2차인증 가상 인증)')}
+                  </button>
                 </div>
               ))}
 
               {drafts.length === 0 && (
                 <div className="col-span-2 text-center py-8 text-xs text-slate-400">
-                  {t('현재 CFO 승인 대기 중인 고액 오차 실사 전표가 존재하지 않습니다.')}</div>
+                  {t('현재 CFO 승인 대기 중인 고액 오차 실사 전표가 존재하지 않습니다.')}
+                </div>
               )}
             </div>
           </div>
