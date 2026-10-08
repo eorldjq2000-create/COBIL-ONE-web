@@ -2,12 +2,14 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ScanBarcode, Upload, Download, Printer } from 'lucide-react'
+import { ArrowLeft, ScanBarcode, Upload, Download, Printer, MapPin } from 'lucide-react'
 import { toast } from 'sonner'
 import { exportToExcel, importFromExcel, downloadExcelTemplate } from '@/lib/excelUtils'
 import { useLanguage } from "@/contexts/LanguageContext";
 import PrintOptionModal from "@/components/dashboard/PrintOptionModal";
 import InventoryImportModal from "@/components/inventory/import/InventoryImportModal";
+import LocationManagerModal from "@/components/warehouse/locations/LocationManagerModal";
+import { hasPermission } from "@/utils/permissions/clientPermissions";
 
 import type { AppUser } from "@/contexts/AuthContext";
 
@@ -39,10 +41,12 @@ export default function WarehouseHeader({
   setIsScannerOpen
 }: WarehouseHeaderProps) {
   const { t } = useLanguage();
+  const [isLocationModalOpen, setIsLocationModalOpen] = React.useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = React.useState(false);
   const [printSelectedList, setPrintSelectedList] = React.useState(listId);
   const [isImportModalOpen, setIsImportModalOpen] = React.useState(false);
   const [selectedImportFile, setSelectedImportFile] = React.useState<File | null>(null);
+  const canManageWarehouse = hasPermission(appUser, 'canManageWarehouse');
 
   return (
     <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
@@ -61,6 +65,17 @@ export default function WarehouseHeader({
       </div>
       
       <div className="flex flex-wrap items-center gap-2">
+        {canManageWarehouse && (
+          <button 
+            onClick={() => setIsLocationModalOpen(true)}
+            className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
+            title={t('보관위치 관리')}
+          >
+            <MapPin className="w-4 h-4 md:w-5 md:h-5 shrink-0 text-blue-500" />
+            <span className="hidden md:inline whitespace-nowrap">{t('보관위치 관리')}</span>
+          </button>
+        )}
+
         <button 
           onClick={() => setIsPrintModalOpen(true)}
           className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
@@ -157,28 +172,23 @@ export default function WarehouseHeader({
         printSelectedList={printSelectedList}
         setPrintSelectedList={setPrintSelectedList}
         lists={[{ list_id: listId, list_name: listName }]}
-        handlePrint={() => {
-          setIsPrintModalOpen(false);
-          window.print();
-        }}
+        handlePrint={() => { setIsPrintModalOpen(false); window.print(); }}
       />
 
       <InventoryImportModal
         isOpen={isImportModalOpen}
-        onClose={() => {
-          setIsImportModalOpen(false);
-          setSelectedImportFile(null);
-        }}
+        onClose={() => { setIsImportModalOpen(false); setSelectedImportFile(null); }}
         listId={listId}
         folderId={selectedFolderId}
-        folderType={
-          selectedFolderId === 'all'
-            ? 'GENERAL'
-            : folders.find((f) => f.folder_id === selectedFolderId)?.folder_type === 'CONSUMABLE'
-            ? 'CONSUMABLE'
-            : 'GENERAL'
-        }
+        folderType={selectedFolderId === 'all' ? 'GENERAL' : (folders.find((f) => f.folder_id === selectedFolderId)?.folder_type === 'CONSUMABLE' ? 'CONSUMABLE' : 'GENERAL')}
         initialFile={selectedImportFile}
+      />
+
+      <LocationManagerModal
+        isOpen={isLocationModalOpen}
+        onClose={() => setIsLocationModalOpen(false)}
+        warehouseId={listId}
+        warehouseName={listName}
       />
     </header>
   )
