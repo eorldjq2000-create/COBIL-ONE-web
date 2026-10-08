@@ -7487,5 +7487,7 @@
   "inventory.audit.scanned": "已扫描",
   "inventory.plan.lead_time": "交货期",
   "inventory.plan.moq": "最小订货量",
-  "inventory.plan.days": "天"
+  "inventory.plan.days": "天",
+  "journal.bulk.confirm": "批量确认显示的待审批凭证",
+  "journal.bulk.confirm_ask": "将确认所有显示的待审批凭证。确认后只能通过冲销凭证撤销。是否继续？"
 }

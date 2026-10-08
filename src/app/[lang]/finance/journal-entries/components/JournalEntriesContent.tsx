@@ -12,6 +12,7 @@ import { useApiClient } from '@/lib/apiClient';
 import { useJournalApi } from '@/hooks/finance/journal/useJournalApi';
 import { useJournalEntries } from '@/hooks/finance/useJournalEntries';
 import { filterJournalEntries } from './filterJournalEntries';
+import { JournalBulkConfirmButton } from './JournalBulkConfirmButton';
 import { JournalEntriesTable } from './JournalEntriesTable';
 import { JournalEntryToolbar } from './JournalEntryToolbar';
 import { JournalFilterBar } from './JournalFilterBar';
@@ -152,6 +153,7 @@ export function JournalEntriesContent() {
                   />
                   <span>{t('승인 대기만')}</span>
                 </label>
+                <JournalBulkConfirmButton entries={displayEntries} visible={onlyDraft} onDone={loadEntries} />
               </div>
               <JournalEntriesTable
                 entries={displayEntries}

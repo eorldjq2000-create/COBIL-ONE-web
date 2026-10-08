@@ -7515,5 +7515,7 @@
   "inventory.audit.scanned": "Scanned",
   "inventory.plan.lead_time": "Lead time",
   "inventory.plan.moq": "MOQ",
-  "inventory.plan.days": "days"
+  "inventory.plan.days": "days",
+  "journal.bulk.confirm": "Confirm all pending shown",
+  "journal.bulk.confirm_ask": "Confirm all pending journal entries shown? Posted entries can only be undone by a reversing entry."
 }
