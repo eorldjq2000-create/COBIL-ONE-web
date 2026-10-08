@@ -12,6 +12,7 @@ export interface StatementRawEntry {
   date: string;
   status?: string | null;
   lines?: StatementEntryLine[] | null;
+  branch_uid?: unknown;
 }
 
 export interface TrialBalanceRow {

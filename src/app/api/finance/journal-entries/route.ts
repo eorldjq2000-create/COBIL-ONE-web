@@ -15,6 +15,8 @@ import {
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
 import { docBranchUid } from '@/lib/branch/docBranch';
+import { branchScope } from '@/lib/branch/branchScope';
+import { readBranchSwitch, scopeAdminQuery, filterByScope } from '@/lib/branch/serverScope';
 
 export async function GET(req: NextRequest) {
   try {
@@ -30,6 +32,9 @@ export async function GET(req: NextRequest) {
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
 
+    const switchOn = await readBranchSwitch(db, cc);
+    const scope = branchScope(authResult.userData, switchOn);
+
     let journalQuery: FirebaseFirestore.Query = db.collection('Companies').doc(cc).collection('JournalEntries');
 
     if (startDate) {
@@ -39,23 +44,29 @@ export async function GET(req: NextRequest) {
       journalQuery = journalQuery.where('date', '<=', endDate);
     }
 
+    journalQuery = scopeAdminQuery(journalQuery, scope);
+
     const snap = await journalQuery
       .orderBy('date', 'desc')
       .limit(limitCount)
       .get()
       .catch(async () => {
-        return db.collection('Companies').doc(cc).collection('JournalEntries').limit(limitCount).get();
+        let fallbackQuery: FirebaseFirestore.Query = db.collection('Companies').doc(cc).collection('JournalEntries');
+        fallbackQuery = scopeAdminQuery(fallbackQuery, scope);
+        return fallbackQuery.limit(limitCount).get();
       });
     
     // We cannot send Timestamp objects directly via JSON. We need to convert them.
-    const entries = snap.docs.map(doc => {
+    const rawEntries = snap.docs.map(doc => {
       const data = doc.data();
       return {
         id: doc.id,
+        branch_uid: data.branch_uid,
         ...data,
         created_at: data.created_at?.toDate ? data.created_at.toDate().toISOString() : data.created_at
       };
     });
+    const entries = filterByScope(rawEntries, scope);
 
     return NextResponse.json({ entries });
   } catch (error: any) {

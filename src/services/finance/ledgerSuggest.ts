@@ -1,5 +1,6 @@
 import type { Firestore, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import type { LedgerSide } from './ledgerQuery';
+import { filterByScope } from '@/lib/branch/serverScope';
 
 export interface SuggestedPair {
   debit_ref: string;
@@ -67,7 +68,8 @@ export async function suggestLedgerAllocations(
   db: Firestore,
   company_code: string,
   side: LedgerSide,
-  clientId: string
+  clientId: string,
+  scope: 'ALL' | string[] = 'ALL'
 ): Promise<SuggestionResult> {
   const colName = side === 'AR' ? 'clientReceivables' : 'supplierPayables';
   const fieldName = side === 'AR' ? 'client_id' : 'supplier_id';
@@ -77,8 +79,20 @@ export async function suggestLedgerAllocations(
   const debits: ItemEntry[] = [];
   const credits: ItemEntry[] = [];
 
-  snap.docs.forEach(docSnap => {
-    const item = parseItem(docSnap, side);
+  interface ScopedSuggestDoc {
+    _docSnap: QueryDocumentSnapshot;
+    branch_uid?: unknown;
+    [key: string]: any;
+  }
+  const rawDocs: ScopedSuggestDoc[] = snap.docs.map((d) => ({
+    _docSnap: d,
+    branch_uid: d.data().branch_uid,
+    ...d.data(),
+  }));
+  const scopedDocs = filterByScope(rawDocs, scope);
+
+  scopedDocs.forEach(docItem => {
+    const item = parseItem(docItem._docSnap, side);
     if (!item || item.remaining <= 0) return;
     if (item.amount > 0) debits.push(item);
     else credits.push(item);

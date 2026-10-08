@@ -7,6 +7,7 @@ import {
   type AgingBucketKey,
 } from '@/lib/finance/agingBuckets';
 import type { LedgerSide } from './ledgerQuery';
+import { filterByScope } from '@/lib/branch/serverScope';
 
 export interface ClientAgingSummary {
   client_id: string;
@@ -43,7 +44,8 @@ export async function queryLedgerAging(
   company_code: string,
   side: LedgerSide,
   clientId?: string | null,
-  overrideToday?: string
+  overrideToday?: string,
+  scope: 'ALL' | string[] = 'ALL'
 ): Promise<LedgerAgingResult> {
   const colName = side === 'AR' ? 'clientReceivables' : 'supplierPayables';
   const collRef = db.collection('Companies').doc(company_code).collection(colName);
@@ -52,7 +54,20 @@ export async function queryLedgerAging(
   const today = overrideToday || toKstDateString();
   const clientMap = new Map<string, ClientAgingSummary>();
 
-  snap.docs.forEach((docSnap: QueryDocumentSnapshot) => {
+  interface ScopedAgingDoc {
+    _docSnap: QueryDocumentSnapshot;
+    branch_uid?: unknown;
+    [key: string]: any;
+  }
+  const rawDocs: ScopedAgingDoc[] = snap.docs.map((d) => ({
+    _docSnap: d,
+    branch_uid: d.data().branch_uid,
+    ...d.data(),
+  }));
+  const scopedDocs = filterByScope(rawDocs, scope);
+
+  scopedDocs.forEach((docItem) => {
+    const docSnap = docItem._docSnap;
     const data = docSnap.data();
     const rawType = String(data.type || '');
     const valid = side === 'AR' ? ['SALE', 'COLLECTION', 'RETURN'] : ['PURCHASE', 'PAYMENT', 'RETURN'];

@@ -9,6 +9,8 @@ import { streamText, tool } from 'ai';
 import { z } from 'zod';
 import { assertDailyAiCap } from '@/lib/ai/dailyCap';
 import { maskSensitiveText } from '@/lib/security/maskSensitiveText';
+import { branchScope } from '@/lib/branch/branchScope';
+import { readBranchSwitch, filterByScope } from '@/lib/branch/serverScope';
 
 // 허용된 권한 목록
 const REQUIRED_FINANCE_PERMISSIONS = ['finance_read', 'admin'];
@@ -24,6 +26,9 @@ export async function POST(req: NextRequest) {
     const company_code = authResult.userData.company_code;
     const uid = authResult.uid;
     const db = getAdminDb();
+
+    const switchOn = await readBranchSwitch(db, company_code);
+    const scope = branchScope(authResult.userData, switchOn);
 
     // 1. 시스템 전역 API 키 조회 (시스템 관리자 DB)
     // 참고: 클라이언트가 아닌 어드민 프로젝트의 DB라고 가정, 
@@ -121,8 +126,14 @@ export async function POST(req: NextRequest) {
               let totalSales = 0;
               const details: string[] = [];
 
-              for (const doc of entriesSnap.docs) {
-                const data = doc.data();
+              const rawDocs = entriesSnap.docs.map((d) => ({
+                id: d.id,
+                branch_uid: d.data().branch_uid,
+                ...d.data(),
+              }));
+              const scopedDocs = filterByScope(rawDocs, scope);
+
+              for (const data of scopedDocs as any[]) {
                 const st = data.status ? String(data.status).toUpperCase() : '';
                 if (st !== 'POSTED' && st !== 'APPROVED') continue;
 

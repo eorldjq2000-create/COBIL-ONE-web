@@ -5,6 +5,8 @@ import { verifyUser } from '@/lib/api-auth';
 import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import { computeArAging } from '@/lib/finance/arAging';
 import { toKstDateString } from '@/lib/kst';
+import { branchScope } from '@/lib/branch/branchScope';
+import { readBranchSwitch, filterByScope } from '@/lib/branch/serverScope';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,14 +27,20 @@ export async function GET(req: NextRequest) {
     }
     const companyRef = db.collection('Companies').doc(cc);
 
+    const switchOn = await readBranchSwitch(db, cc);
+    const scope = branchScope(authResult.userData, switchOn);
+
     // 1. SalesOrders 및 Collections 조회
     const [ordersSnap, collectionsSnap] = await Promise.all([
       companyRef.collection('SalesOrders').get(),
       companyRef.collection('Collections').get(),
     ]);
 
-    const orders = ordersSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    const collections = collectionsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const rawOrders = ordersSnap.docs.map((d) => ({ id: d.id, branch_uid: d.data()?.branch_uid, ...d.data() }));
+    const rawCollections = collectionsSnap.docs.map((d) => ({ id: d.id, branch_uid: d.data()?.branch_uid, ...d.data() }));
+
+    const orders = filterByScope(rawOrders, scope);
+    const collections = filterByScope(rawCollections, scope);
 
     const agingResult = computeArAging(orders, collections, toKstDateString());
 
@@ -42,9 +50,11 @@ export async function GET(req: NextRequest) {
       .where('source', '==', 'BAD_DEBT_ALLOWANCE')
       .get();
 
+    const rawJournals = journalSnap.docs.map((d) => ({ id: d.id, branch_uid: d.data()?.branch_uid, ...d.data() }));
+    const journalDocs = filterByScope(rawJournals, scope);
+
     let currentAllowance = 0;
-    journalSnap.docs.forEach((doc) => {
-      const data = doc.data();
+    journalDocs.forEach((data: any) => {
       if (data.status !== 'REJECTED') {
         if (Array.isArray(data.lines)) {
           data.lines.forEach((l: any) => {

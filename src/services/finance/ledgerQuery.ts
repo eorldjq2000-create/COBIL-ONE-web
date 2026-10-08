@@ -47,66 +47,28 @@ export class LedgerQueryError extends Error {
   }
 }
 
-interface RawLedgerDoc {
-  id: string;
-  client_id: string;
-  name: string;
-  type: string;
-  ref_type?: string;
-  ref_id?: string;
-  account_code?: string;
-  amount: number;
-  allocated_amount: number;
-  occurred_at: string;
-  created_at: string;
-  memo?: string;
-  journal_id?: string | null;
-}
-
-function parseDoc(d: QueryDocumentSnapshot, side: LedgerSide): RawLedgerDoc | null {
-  const data = d.data();
-  const rawType = String(data.type || '');
-  const validTypes = side === 'AR' ? ['SALE', 'COLLECTION', 'RETURN'] : ['PURCHASE', 'PAYMENT', 'RETURN'];
-  if (!validTypes.includes(rawType)) return null;
-
-  const clientId = String(side === 'AR' ? data.client_id || '' : data.supplier_id || data.client_id || '').trim();
-  const name = String(side === 'AR' ? data.client_name || '' : data.supplier_name || data.client_name || '').trim();
-  const rawAmount = Number(data.amount || 0);
-
-  const abs = Math.abs(Math.round(rawAmount));
-  const isCredit = side === 'AR'
-    ? (rawType === 'COLLECTION' || rawType === 'RETURN')
-    : (rawType === 'PAYMENT' || rawType === 'RETURN');
-  const amount = isCredit ? -abs : abs;
-
-  const allocated = Math.max(0, Math.round(Number(data.allocated_amount || 0)));
-  const occurredAt = String(data.occurred_at || (data.created_at ? String(data.created_at).slice(0, 10) : ''));
-  const created_at = String(data.created_at || '');
-
-  return {
-    id: d.id, client_id: clientId, name: name || '기타', type: rawType,
-    ref_type: data.ref_type ? String(data.ref_type) : undefined,
-    ref_id: data.ref_id ? String(data.ref_id) : undefined,
-    account_code: data.account_code ? String(data.account_code) : undefined,
-    amount, allocated_amount: allocated, occurred_at: occurredAt, created_at,
-    memo: data.memo ? String(data.memo) : undefined,
-    journal_id: data.journal_id ? String(data.journal_id) : null,
-  };
-}
+import { filterByScope } from '@/lib/branch/serverScope';
+import { RawLedgerDoc, parseDoc } from './ledgerQuery.parts';
 
 export async function queryLedgerSummary(
   db: Firestore,
   company_code: string,
-  side: LedgerSide
+  side: LedgerSide,
+  scope: 'ALL' | string[] = 'ALL'
 ): Promise<LedgerSummaryItem[]> {
   const colName = side === 'AR' ? 'clientReceivables' : 'supplierPayables';
   const collRef = db.collection('Companies').doc(company_code).collection(colName);
   const snap = await collRef.get();
   const groups = new Map<string, LedgerSummaryItem>();
 
+  const rawDocs: RawLedgerDoc[] = [];
   snap.docs.forEach((docSnap: QueryDocumentSnapshot) => {
     const parsed = parseDoc(docSnap, side);
-    if (!parsed) return;
+    if (parsed) rawDocs.push(parsed);
+  });
+  const scopedDocs = filterByScope(rawDocs, scope);
+
+  scopedDocs.forEach((parsed) => {
     const cid = parsed.client_id || 'unknown';
 
     if (!groups.has(cid)) {
@@ -141,19 +103,21 @@ export async function queryLedgerDetail(
   company_code: string,
   side: LedgerSide,
   clientId: string,
-  options: { cursor?: string; limit?: number } = {}
+  options: { cursor?: string; limit?: number; scope?: 'ALL' | string[] } = {}
 ): Promise<LedgerDetailResult> {
   const colName = side === 'AR' ? 'clientReceivables' : 'supplierPayables';
   const fieldName = side === 'AR' ? 'client_id' : 'supplier_id';
   const collRef = db.collection('Companies').doc(company_code).collection(colName);
 
   const snap = await collRef.where(fieldName, '==', clientId).get();
-  const allDocs: RawLedgerDoc[] = [];
+  const rawDocs: RawLedgerDoc[] = [];
 
   snap.docs.forEach((docSnap: QueryDocumentSnapshot) => {
     const parsed = parseDoc(docSnap, side);
-    if (parsed) allDocs.push(parsed);
+    if (parsed) rawDocs.push(parsed);
   });
+
+  const allDocs = filterByScope(rawDocs, options.scope || 'ALL');
 
   allDocs.sort((a, b) => {
     if (a.occurred_at !== b.occurred_at) return a.occurred_at.localeCompare(b.occurred_at);

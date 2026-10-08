@@ -10,6 +10,8 @@ import {
   LedgerQueryError,
   type LedgerSide,
 } from '@/services/finance/ledgerQuery';
+import { branchScope } from '@/lib/branch/branchScope';
+import { readBranchSwitch } from '@/lib/branch/serverScope';
 
 export async function GET(req: NextRequest) {
   try {
@@ -55,14 +57,21 @@ export async function GET(req: NextRequest) {
       limit = parsed;
     }
 
+    const switchOn = await readBranchSwitch(adminDb, company_code);
+    const scope = branchScope(userData, switchOn);
+
     const clientId = searchParams.get('client_id');
     if (clientId) {
       const cursor = searchParams.get('cursor') || undefined;
-      const detail = await queryLedgerDetail(adminDb, company_code, side, clientId, { cursor, limit });
+      const detail = scope === 'ALL'
+        ? await queryLedgerDetail(adminDb, company_code, side, clientId, { cursor, limit })
+        : await queryLedgerDetail(adminDb, company_code, side, clientId, { cursor, limit, scope });
       return NextResponse.json({ success: true, ...detail });
     }
 
-    const summary = await queryLedgerSummary(adminDb, company_code, side);
+    const summary = scope === 'ALL'
+      ? await queryLedgerSummary(adminDb, company_code, side)
+      : await queryLedgerSummary(adminDb, company_code, side, scope);
     return NextResponse.json({ success: true, side, summary });
   } catch (caught: unknown) {
     if (caught instanceof LedgerQueryError) {

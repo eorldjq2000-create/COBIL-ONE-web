@@ -10,6 +10,8 @@ import {
   StatementRawEntry,
 } from '@/lib/finance/statements';
 import { buildMonthlyPnl } from '@/lib/finance/monthlyPnl';
+import { branchScope } from '@/lib/branch/branchScope';
+import { readBranchSwitch, filterByScope } from '@/lib/branch/serverScope';
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -53,18 +55,22 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const switchOn = await readBranchSwitch(adminDb, company_code);
+    const scope = branchScope(authResult.userData, switchOn);
+
     const snap = await adminDb
       .collection('Companies')
       .doc(company_code)
       .collection('JournalEntries')
       .where('date', '<=', to)
-      .select('date', 'status', 'lines')
+      .select('date', 'status', 'lines', 'branch_uid')
       .limit(20001)
       .get();
 
     const truncated = snap.docs.length > 20000;
     const docs = truncated ? snap.docs.slice(0, 20000) : snap.docs;
-    const entries: StatementRawEntry[] = docs.map((doc) => doc.data() as StatementRawEntry);
+    const rawEntries: StatementRawEntry[] = docs.map((doc) => ({ id: doc.id, ...doc.data() }) as StatementRawEntry);
+    const entries = filterByScope(rawEntries, scope);
 
     const tbResult = buildTrialBalance(entries, from, to);
     const incomeStatement = buildIncomeStatement(tbResult);

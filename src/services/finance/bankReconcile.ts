@@ -14,7 +14,7 @@ export interface JournalLineLike {
 export interface JournalLike {
   id: string; status?: string; date?: string; description?: string; total_amount?: number;
   lines?: JournalLineLike[] | null; reversed_by?: string | null; reverse_of?: string | null;
-  source?: string | null; created_at?: unknown;
+  source?: string | null; created_at?: unknown; branch_uid?: unknown;
 }
 export type CandidateKind = 'ACCOUNT' | 'LEGACY';
 export interface Candidate {

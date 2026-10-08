@@ -6,6 +6,8 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import { queryLedgerAging } from '@/services/finance/ledgerAging';
 import type { LedgerSide } from '@/services/finance/ledgerQuery';
+import { branchScope } from '@/lib/branch/branchScope';
+import { readBranchSwitch } from '@/lib/branch/serverScope';
 
 export async function GET(req: NextRequest) {
   try {
@@ -39,7 +41,12 @@ export async function GET(req: NextRequest) {
     const side: LedgerSide = sideParam;
     const clientId = searchParams.get('client_id') || undefined;
 
-    const result = await queryLedgerAging(adminDb, company_code, side, clientId);
+    const switchOn = await readBranchSwitch(adminDb, company_code);
+    const scope = branchScope(userData, switchOn);
+
+    const result = scope === 'ALL'
+      ? await queryLedgerAging(adminDb, company_code, side, clientId)
+      : await queryLedgerAging(adminDb, company_code, side, clientId, undefined, scope);
     return NextResponse.json({ success: true, ...result });
   } catch (caught: unknown) {
     const msg = caught instanceof Error ? caught.message : '서버 오류가 발생했습니다.';
