@@ -41,6 +41,7 @@ export interface AttachInput {
   carrier_code: CarrierCode;
   tracking_number: string;
   boxes: number;
+  issued_via?: string; issue_id?: string; issue_ref?: string; issue_env?: string;
 }
 
 export type PrepareAttachResult =
@@ -72,13 +73,14 @@ export function prepareAttachWaybill(
     throw err('운송장은 최대 20개까지만 등록할 수 있습니다.', 400, 'MAX_WAYBILLS_EXCEEDED');
   }
 
-  const newRecord: WaybillRecord = {
+  const newRecord: WaybillRecord & Record<string, any> = {
     carrier_code: input.carrier_code,
     tracking_number: normalizedNo,
     boxes: input.boxes,
     added_at: now,
     added_by: uid,
     status: 'REGISTERED',
+    ...(input.issued_via && { issued_via: input.issued_via, issue_id: input.issue_id, issue_ref: input.issue_ref, issue_env: input.issue_env }),
   };
 
   const nextWaybills = mergeWaybills(existingWaybills, newRecord);
