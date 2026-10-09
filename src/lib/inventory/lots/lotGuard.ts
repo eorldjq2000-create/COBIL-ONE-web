@@ -185,3 +185,5 @@ export function resolveLotWrite(input: ResolveLotWriteInput) {
 
   return { isLotItem: true, patch, lotUpdates, movements };
 }
+
+export function reconcileClearedPatch() { return { lot_counter_mismatch: false } as const; }
