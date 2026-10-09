@@ -58,6 +58,7 @@
         "gray-matter": "^4.0.3",
         "html2canvas": "^1.4.1",
         "html5-qrcode": "^2.3.8",
+        "iconv-lite": "0.7.3",
         "idb-keyval": "^6.3.0",
         "jsbarcode": "^3.12.3",
         "jsondiffpatch": "^0.7.6",
