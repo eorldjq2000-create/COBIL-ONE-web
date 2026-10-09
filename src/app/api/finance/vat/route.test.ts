@@ -30,7 +30,8 @@ describe('/api/finance/vat', () => {
     it('returns VAT summary and transactions for authenticated user', async () => {
       mocks.verifyUser.mockResolvedValue({
         status: 200,
-        userData: { company_code: 'COMP-A' },
+        uid: 'u-fin',
+        userData: { company_code: 'COMP-A', role: 'master' },
       });
 
       const configGet = vi.fn().mockResolvedValue({
