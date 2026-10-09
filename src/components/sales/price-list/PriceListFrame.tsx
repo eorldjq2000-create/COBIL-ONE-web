@@ -3,17 +3,21 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Download, Plus, Search } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useClientPriceList, useClientSearch } from "@/hooks/sales/useClientPriceList";
 import PriceForm, { type PriceFormTarget } from "./PriceForm";
 import PriceImportPanel from "./PriceImportPanel";
 import PriceHistoryList from "./PriceHistoryList";
 import { exportPriceListExcel } from "./exportPriceListExcel";
+import { periodRowActions, type PeriodActionInput } from "./priceListRow.logic";
 
 interface ClientOption { id: string; client_name: string }
 
 export default function PriceListFrame({ canWrite }: { canWrite: boolean }) {
   const { t, formatCurrency } = useLanguage();
+  const lang = (useParams()?.lang as string) || "ko";
   const searchClients = useClientSearch();
   const [q, setQ] = useState("");
   const [options, setOptions] = useState<ClientOption[]>([]);
@@ -99,18 +103,31 @@ export default function PriceListFrame({ canWrite }: { canWrite: boolean }) {
                 {canWrite && <button type="button" onClick={() => setForm({ row, period: null })} className="text-blue-600 font-semibold">{t('새 기간')}</button>}
               </div>
             </div>
-            {[...row.periods].sort((a, b) => b.valid_from.localeCompare(a.valid_from)).map(p => (
-              <div key={p.version} className="flex justify-between text-xs bg-neutral-50 dark:bg-neutral-800/40 rounded-lg px-3 py-2">
-                <span>{p.valid_from} ~ {p.valid_to || t('무기한')}</span>
-                <span className="font-mono font-bold">{formatCurrency(p.unit_price)}</span>
-                {canWrite && (
-                  <span className="flex gap-2">
-                    <button type="button" onClick={() => setForm({ row, period: p })} className="text-blue-600">{t('수정')}</button>
-                    <button type="button" onClick={() => onDelete(row.priceId, p.version, row.rev)} className="text-red-500">{t('삭제')}</button>
-                  </span>
-                )}
-              </div>
-            ))}
+            {[...row.periods].sort((a, b) => b.valid_from.localeCompare(a.valid_from)).map(p => {
+              const act = periodRowActions(p as unknown as PeriodActionInput);
+              return (
+                <div key={p.version} className="flex justify-between items-center text-xs bg-neutral-50 dark:bg-neutral-800/40 rounded-lg px-3 py-2">
+                  <span>{p.valid_from} ~ {p.valid_to || t('무기한')}</span>
+                  <span className="font-mono font-bold">{formatCurrency(p.unit_price)}</span>
+                  {act.kind === "CONTRACT" ? (
+                    <Link href={`/${lang}/orders/sales-contracts?id=${act.contractId}`}
+                      className="text-blue-600 hover:underline whitespace-normal">
+                      {t('contract.price_row.badge').replace('{no}', act.contractNo)}
+                    </Link>
+                  ) : (
+                    <span className="flex items-center gap-2">
+                      {act.resumed && <span className="text-neutral-400 text-xs">{t('contract.price_row.resumed')}</span>}
+                      {canWrite && (
+                        <>
+                          <button type="button" onClick={() => setForm({ row, period: p })} className="text-blue-600">{t('수정')}</button>
+                          <button type="button" onClick={() => onDelete(row.priceId, p.version, row.rev)} className="text-red-500">{t('삭제')}</button>
+                        </>
+                      )}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
             {openHistory === row.priceId && <PriceHistoryList priceId={row.priceId} load={history} />}
           </div>
         ))}

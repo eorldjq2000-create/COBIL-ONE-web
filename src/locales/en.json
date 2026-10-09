@@ -7716,5 +7716,7 @@
   "contract.screen.state.ACTIVE_RUNNING": "Active",
   "contract.screen.state.EXPIRING": "Expiring",
   "contract.screen.state.EXPIRED": "Expired",
-  "contract.screen.state.TERMINATED": "Terminated"
+  "contract.screen.state.TERMINATED": "Terminated",
+  "contract.price_row.badge": "Contract {no} ›",
+  "contract.price_row.resumed": "(Resumed after contract)"
 }

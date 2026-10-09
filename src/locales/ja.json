@@ -7690,5 +7690,7 @@
   "contract.screen.state.ACTIVE_RUNNING": "適用中",
   "contract.screen.state.EXPIRING": "満了間近",
   "contract.screen.state.EXPIRED": "満了",
-  "contract.screen.state.TERMINATED": "解約済"
+  "contract.screen.state.TERMINATED": "解約済",
+  "contract.price_row.badge": "契約 {no} ›",
+  "contract.price_row.resumed": "(契約後再適用)"
 }

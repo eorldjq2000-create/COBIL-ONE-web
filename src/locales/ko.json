@@ -7853,5 +7853,7 @@
   "contract.screen.state.ACTIVE_RUNNING": "적용 중",
   "contract.screen.state.EXPIRING": "만료 임박",
   "contract.screen.state.EXPIRED": "만료",
-  "contract.screen.state.TERMINATED": "해지됨"
+  "contract.screen.state.TERMINATED": "해지됨",
+  "contract.price_row.badge": "계약 {no} ›",
+  "contract.price_row.resumed": "(계약 후 재적용)"
 }

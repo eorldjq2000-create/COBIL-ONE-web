@@ -7688,5 +7688,7 @@
   "contract.screen.state.ACTIVE_RUNNING": "生效中",
   "contract.screen.state.EXPIRING": "即将到期",
   "contract.screen.state.EXPIRED": "已到期",
-  "contract.screen.state.TERMINATED": "已解除"
+  "contract.screen.state.TERMINATED": "已解除",
+  "contract.price_row.badge": "合同 {no} ›",
+  "contract.price_row.resumed": "(合同后重新适用)"
 }
