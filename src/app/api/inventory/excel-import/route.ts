@@ -93,6 +93,10 @@ export async function POST(req: NextRequest) {
         safety_stock: safeNum(data.safety_stock, 10),
         price: safeNum(data.price, 0),
         price_history: Array.isArray(data.price_history) ? data.price_history : [],
+        lot_tracked: Boolean(data.lot_tracked),
+        is_food: Boolean(data.is_food),
+        lot_assigned_qty: safeNum(data.lot_assigned_qty, 0),
+        lot_counter_mismatch: Boolean(data.lot_counter_mismatch),
       };
     });
 

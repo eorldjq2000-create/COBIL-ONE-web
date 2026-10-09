@@ -4,6 +4,7 @@ import { createStockTxBuffer, applyStockChangeInTx, type StockTxWriter } from '@
 import { buildCreatedItemPayload, validateItemCreate } from '@/services/inventory/itemCreate';
 import { resolveActorBranchUid } from '@/lib/branch/docBranch';
 import { matchLocationByCode } from './itemLocation';
+import { isLotItem } from '@/lib/inventory/lots/lotGuard';
 
 export interface ValidatedImportRow {
   row: number; values: Record<string, unknown>; raw: Record<string, unknown>; errors: string[];
@@ -11,6 +12,7 @@ export interface ValidatedImportRow {
 export interface ExistingInventoryItem {
   id: string; item_name?: string; sku_code?: string; quantity: number; safety_stock: number; price?: number;
   price_history?: Array<{ prev_price: number | null; price: number; changed_at: unknown; changed_by: string }>;
+  lot_tracked?: boolean; is_food?: boolean; lot_assigned_qty?: number; lot_counter_mismatch?: boolean;
 }
 export interface CommitImportParams {
   db: Firestore; company_code: string; listId: string; folderId: string; folderType: string;
@@ -74,6 +76,10 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
     if (match) {
       const prevQty = toNum(match.quantity, 0);
       const addQty = values.quantity !== undefined ? toNum(values.quantity, 0) : 0;
+      if (addQty < 0 && isLotItem(match)) {
+        failedRows.push({ row: item.row, errors: ['LOT_EXCEL_NEGATIVE'], raw: item.raw });
+        continue;
+      }
       const newQty = prevQty + addQty;
       const prevSafety = toNum(match.safety_stock, 10);
       const newSafety = values.safety_stock !== undefined ? toNum(values.safety_stock, prevSafety) : prevSafety;

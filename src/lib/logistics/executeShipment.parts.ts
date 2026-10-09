@@ -82,7 +82,7 @@ export function calculateShipmentOrderItems(currentOrderItems: any[], requestedI
 }
 
 export async function processWarehouseItems(transaction: any, whItemsRef: any, warehouseId: string, requestedItems: any[]) {
-  const whUpdates: { ref: any; currentQty: number; shipQty: number; itemId: string; itemName: string; safety?: number; prevAvg?: unknown }[] = [];
+  const whUpdates: { ref: any; currentQty: number; shipQty: number; itemId: string; itemName: string; safety?: number; prevAvg?: unknown; item?: any }[] = [];
   for (const it of requestedItems) {
     const shipQty = Number(it.qty) || 0;
     if (shipQty <= 0) continue;
@@ -101,8 +101,14 @@ export async function processWarehouseItems(transaction: any, whItemsRef: any, w
     assertAvailable(whData, shipQty, it.item_name || it.item_id);
     const currentWhQty = Number(whData?.quantity || 0);
     it.inventory_item_id = whDocSnap.id; it.inventory_list_id = warehouseId;
-    whUpdates.push({ ref: whDocSnap.ref, currentQty: currentWhQty, shipQty, itemId: whDocSnap.id, itemName: it.item_name || whData?.item_name || it.item_id,
-      safety: whData?.safety_stock == null ? undefined : Number(whData.safety_stock), prevAvg: whData?.moving_average_cost });
+    whUpdates.push({
+      ref: whDocSnap.ref,
+      currentQty: currentWhQty,
+      shipQty,
+      itemId: whDocSnap.id,
+      itemName: it.item_name || whData?.item_name || it.item_id,
+      item: whData,
+    });
   }
   return whUpdates;
 }
@@ -120,7 +126,8 @@ export function applyWarehouseUpdates(
     const newQty = effectivePrev - upd.shipQty;
     applyStockChangeInTx(transaction, buffer, {
       itemRef: upd.ref,
-      item: { moving_average_cost: upd.prevAvg, safety_stock: upd.safety, item_name: upd.itemName },
+      item: upd.item || upd,
+      fallbackName: upd.itemName,
       prevQty: effectivePrev,
       nextQty: newQty,
       itemExtra: { updated_at: FieldValue.serverTimestamp() },
