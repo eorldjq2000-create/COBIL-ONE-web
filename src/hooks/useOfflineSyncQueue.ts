@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { toast } from "sonner";
 import { get, set } from "idb-keyval";
 import { PendingAction } from "./offline-sync/types";
 import { processEnqueue } from "./offline-sync/processEnqueue";
 import { processFlush } from "./offline-sync/processFlush";
+import { visiblePendingQueue } from "./offline-sync/pendingQueueView.logic";
 
 export type { PendingAction };
 
@@ -161,10 +162,12 @@ export function useOfflineSyncQueue() {
     }
   };
 
+  const visibleQueue = useMemo(() => visiblePendingQueue(pendingQueue), [pendingQueue]);
+
   return {
     isOnline,
-    pendingQueue,
-    pendingQueueCount: pendingQueue.length,
+    pendingQueue: visibleQueue,
+    pendingQueueCount: visibleQueue.length,
     enqueueAction,
     flushQueue
   };
