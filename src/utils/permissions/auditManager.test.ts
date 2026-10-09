@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isAuditManager } from './auditManagerAuth';
+import { isAuditManager } from './auditManager';
 
 describe('isAuditManager', () => {
   it('master 역할은 true', () => {

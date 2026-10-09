@@ -3,7 +3,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { loadDay, verifyDay, findAnomalies, DayData } from '@/lib/audit/accessLogSeal';
-import { isAuditManager } from '@/app/api/audit/auditManagerAuth';
+import { isAuditManager } from '@/utils/permissions/auditManager';
 
 export const dynamic = 'force-dynamic';
 

@@ -3,7 +3,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
-import { isAuditManager } from '@/app/api/audit/auditManagerAuth';
+import { isAuditManager } from '@/utils/permissions/auditManager';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(req: NextRequest) {
