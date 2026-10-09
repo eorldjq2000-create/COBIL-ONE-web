@@ -18,6 +18,7 @@ interface FilingBatchListProps {
   filter: FilingBatchFilter;
   onFilterChange: (filter: FilingBatchFilter) => void;
   onRetry: () => void;
+  onSelectBatch?: (batchId: string) => void;
 }
 
 export default function FilingBatchList({
@@ -28,44 +29,34 @@ export default function FilingBatchList({
   filter,
   onFilterChange,
   onRetry,
+  onSelectBatch,
 }: FilingBatchListProps) {
   const { t } = useLanguage();
   const displayItems = useMemo(() => filterBatches(items, filter), [items, filter]);
 
-  const renderKind = (k: string) => {
-    if (k === 'ACQ') return t('취득');
-    if (k === 'LOSE') return t('상실');
-    if (k === 'WAGE_TOTAL') return t('보수총액');
-    if (k === 'DAILY_WORK') return t('근로내용확인(일용)');
-    if (k === 'WITHHOLDING_STATEMENT') return t('근로소득 지급명세서');
-    return k;
+  const kindLabels: Record<string, string> = {
+    ACQ: t('취득'),
+    LOSE: t('상실'),
+    WAGE_TOTAL: t('보수총액'),
+    DAILY_WORK: t('근로내용확인(일용)'),
+    WITHHOLDING_STATEMENT: t('근로소득 지급명세서'),
   };
-
-  const renderAgency = (a: string) => {
-    if (a === 'COMWEL') return t('근로복지공단');
-    if (a === 'NPS') return t('국민연금');
-    if (a === 'NHIS') return t('건강보험');
-    if (a === 'NTS') return t('국세청');
-    return a;
+  const agencyLabels: Record<string, string> = {
+    COMWEL: t('근로복지공단'),
+    NPS: t('국민연금'),
+    NHIS: t('건강보험'),
+    NTS: t('국세청'),
   };
+  const renderKind = (k: string) => kindLabels[k] || k;
+  const renderAgency = (a: string) => agencyLabels[a] || a;
 
   const renderStatus = (s: string) => {
-    const cls =
-      s === 'DRAFT'
-        ? 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20'
-        : s === 'GENERATED'
-        ? 'bg-blue-500/10 text-blue-500 border-blue-500/20'
-        : s === 'FILED'
-        ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-        : 'bg-neutral-500/10 text-neutral-500 border-neutral-500/20';
-    const text =
-      s === 'DRAFT'
-        ? t('작성중')
-        : s === 'GENERATED'
-        ? t('파일 만듦')
-        : s === 'FILED'
-        ? t('신고 완료')
-        : t('폐기');
+    const meta: Record<string, { cls: string; text: string }> = {
+      DRAFT: { cls: 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20', text: t('작성중') },
+      GENERATED: { cls: 'bg-blue-500/10 text-blue-500 border-blue-500/20', text: t('파일 만듦') },
+      FILED: { cls: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20', text: t('신고 완료') },
+    };
+    const { cls, text } = meta[s] || { cls: 'bg-neutral-500/10 text-neutral-500 border-neutral-500/20', text: t('폐기') };
     return <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${cls}`}>{text}</span>;
   };
 
@@ -99,12 +90,22 @@ export default function FilingBatchList({
       )}
 
       {error && !loading && (
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900 rounded-xl text-rose-700 dark:text-rose-300 text-xs">
+        <div
+          className={[
+            'flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl text-xs',
+            'bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900',
+            'text-rose-700 dark:text-rose-300',
+          ].join(' ')}
+        >
           <span>{t('목록을 불러오지 못했습니다')}</span>
           <button
             type="button"
             onClick={onRetry}
-            className="min-h-[44px] px-3 py-1.5 font-bold bg-white dark:bg-neutral-900 border border-rose-300 dark:border-rose-800 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/40"
+            className={[
+              'min-h-[44px] px-3 py-1.5 font-bold rounded-lg transition-colors',
+              'bg-white dark:bg-neutral-900 border border-rose-300 dark:border-rose-800',
+              'hover:bg-rose-100 dark:hover:bg-rose-900/40',
+            ].join(' ')}
           >
             {t('다시 시도')}
           </button>
@@ -135,7 +136,11 @@ export default function FilingBatchList({
               </thead>
               <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
                 {displayItems.map((b) => (
-                  <tr key={b.id} className="cursor-default hover:bg-neutral-50/50 dark:hover:bg-neutral-800/50">
+                  <tr
+                    key={b.id}
+                    onClick={() => onSelectBatch?.(b.id)}
+                    className="cursor-pointer hover:bg-neutral-50/80 dark:hover:bg-neutral-800/80 transition-colors"
+                  >
                     <td className="p-3 font-mono font-bold text-neutral-800 dark:text-neutral-200">{batchDisplayNo(b)}</td>
                     <td className="p-3">{renderKind(String(b.kind))}</td>
                     <td className="p-3">{renderAgency(String(b.agency))}</td>
@@ -154,7 +159,14 @@ export default function FilingBatchList({
 
           <div className="sm:hidden space-y-2.5">
             {displayItems.map((b) => (
-              <div key={b.id} className="p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl space-y-2 cursor-default">
+              <div
+                key={b.id}
+                onClick={() => onSelectBatch?.(b.id)}
+                className={[
+                  'p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800',
+                  'rounded-xl space-y-2 cursor-pointer hover:border-neutral-300 dark:hover:border-neutral-700 transition-colors',
+                ].join(' ')}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-bold text-neutral-800 dark:text-neutral-200">{batchDisplayNo(b)}</span>
                   {renderStatus(String(b.status))}

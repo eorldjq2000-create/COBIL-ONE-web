@@ -4,9 +4,12 @@ import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type { HrFilingProfile } from '@/lib/hr/insurance/filingColumns';
 import type { UseFilingBatchesReturn } from '@/hooks/hr/useFilingBatches';
+import { useInsuranceFiling } from '@/hooks/hr/useInsuranceFiling';
 import { summarizeInProgress } from './filingBatch.logic';
 import FilingGuideCard from './FilingGuideCard';
 import FilingBatchList from './FilingBatchList';
+import FilingBatchEditor from './FilingBatchEditor';
+import CreateBatchDialog from './CreateBatchDialog';
 
 interface FilingSectionProps {
   profile: HrFilingProfile | null;
@@ -15,11 +18,31 @@ interface FilingSectionProps {
 
 export default function FilingSection({ profile, batches }: FilingSectionProps) {
   const { t } = useLanguage();
+  const filing = useInsuranceFiling();
   const [listOpen, setListOpen] = useState(false);
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const hasProfile = Boolean(profile?.business_reg_no?.trim() && profile?.insurance_site_no?.trim());
   const inProgressSummary = summarizeInProgress(batches.items);
   const inProgressCount = inProgressSummary.draft + inProgressSummary.generated;
+
+  if (selectedBatchId) {
+    return (
+      <div className="space-y-4">
+        <FilingBatchEditor
+          batchId={selectedBatchId}
+          onBackToList={() => {
+            setSelectedBatchId(null);
+            batches.reload();
+          }}
+          marks={batches.marks}
+          events={filing.events}
+          statuses={filing.statuses}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -27,8 +50,16 @@ export default function FilingSection({ profile, batches }: FilingSectionProps) 
 
       <div className="p-4 sm:p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl space-y-3">
         {!hasProfile ? (
-          <div className="p-3 bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900 rounded-xl text-rose-700 dark:text-rose-300 text-xs font-semibold">
-            {t('사업장 정보를 먼저 입력하세요')}
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900 rounded-xl text-xs">
+            <span className="text-rose-700 dark:text-rose-300 font-semibold">{t('사업장 정보를 먼저 입력하세요')}</span>
+            <button
+              type="button"
+              disabled
+              title={t('사업장 정보를 먼저 입력하세요')}
+              className="min-h-[44px] px-3 font-bold rounded-xl bg-neutral-200 dark:bg-neutral-800 text-neutral-400 cursor-not-allowed opacity-60"
+            >
+              + {t('신고 파일 만들기')}
+            </button>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -42,6 +73,13 @@ export default function FilingSection({ profile, batches }: FilingSectionProps) 
                 {t('사업장관리번호')}: {profile?.insurance_site_no}
               </span>
             </div>
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="min-h-[44px] px-3.5 py-1.5 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+            >
+              + {t('신고 파일 만들기')}
+            </button>
           </div>
         )}
 
@@ -82,9 +120,22 @@ export default function FilingSection({ profile, batches }: FilingSectionProps) 
             filter={batches.filter}
             onFilterChange={batches.setFilter}
             onRetry={batches.reload}
+            onSelectBatch={(id) => setSelectedBatchId(id)}
           />
         )}
       </div>
+
+      <CreateBatchDialog
+        isOpen={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(id) => {
+          setSelectedBatchId(id);
+          batches.reload();
+        }}
+        marks={batches.marks}
+        events={filing.events}
+        statuses={filing.statuses}
+      />
     </div>
   );
 }
