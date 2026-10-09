@@ -29,6 +29,13 @@ function buildMockDb(store: { partner?: any; idem?: any; map?: Record<string, an
   const batchWrites: number[] = [];
 
   return {
+    getAll: vi.fn(async (...refs: any[]) => {
+      return refs.map((ref) => {
+        const id = decodeURIComponent(ref.id);
+        const exists = m[id] !== undefined;
+        return { id, exists, data: () => m[id] };
+      });
+    }),
     collection: vi.fn(() => ({
       doc: vi.fn((docId: string) => ({
         collection: vi.fn((sub: string) => ({
@@ -64,11 +71,20 @@ function buildMockDb(store: { partner?: any; idem?: any; map?: Record<string, an
       const ops: Array<() => void> = [];
       const currentBatch = batchCalls++;
       return {
-        set: vi.fn((ref: any, data: any) => { ops.push(() => { m[ref.id] = data; }); }),
+        set: vi.fn((ref: any, data: any) => { ops.push(() => { m[decodeURIComponent(ref.id)] = data; }); }),
         update: vi.fn((ref: any, data: any) => {
           ops.push(() => {
-            if (ref.id === 'p1') Object.assign(p, data);
-            else if (idm[ref.id]) Object.assign(idm[ref.id], data);
+            if (ref.id === 'p1') {
+              if (data.itemmap_count && typeof (data.itemmap_count as any).operand === 'number') {
+                p.itemmap_count = (p.itemmap_count || 0) + (data.itemmap_count as any).operand;
+              } else if (typeof data.itemmap_count === 'number') {
+                p.itemmap_count = data.itemmap_count;
+              }
+              if (data.updated_at) p.updated_at = data.updated_at;
+              if (data.updated_by) p.updated_by = data.updated_by;
+            } else if (idm[ref.id]) {
+              Object.assign(idm[ref.id], data);
+            }
           });
         }),
         commit: vi.fn(async () => {
@@ -140,7 +156,7 @@ describe('itemMapImport', () => {
 
     // Check batch sizes <= 500
     const writes = dbFail.getBatchWrites();
-    expect(writes.slice(1, 4)).toEqual([401, 401, 201]);
+    expect(writes.slice(1, 4)).toEqual([402, 402, 202]);
     writes.forEach((w) => expect(w).toBeLessThanOrEqual(500));
 
     // 4. DONE retry -> 0 writes, stored result

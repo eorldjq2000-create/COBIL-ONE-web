@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import type { Firestore } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import ExcelJS from 'exceljs';
 import { readBranchSwitch } from '@/lib/branch/serverScope';
 import { canSeeDoc } from '@/lib/branch/branchScope';
@@ -39,9 +40,7 @@ export async function previewImport(
   const worksheet = workbook.worksheets[0];
   if (!worksheet) throw new EdiServiceError(400, 'INVALID_EXCEL');
 
-  let skuCol = 1;
-  let codeCol = 2;
-  let uomCol = 3;
+  let skuCol = 1, codeCol = 2, uomCol = 3;
   worksheet.getRow(1).eachCell((cell, col) => {
     const val = String(cell.value || '').replace(/\s+/g, '');
     if (val.includes('거래처품번') || val === 'partner_sku') skuCol = col;
@@ -117,14 +116,17 @@ export async function commitImport(
   const idemRef = db.collection('Companies').doc(cc).collection('System_Idempotency_Logs').doc(`edi-itemmap-${partnerId}-${idemKey}`);
   const partnerRef = db.collection('Companies').doc(cc).collection('EdiPartners').doc(partnerId);
 
-  const initialSnap = await partnerRef.collection('ItemMap').limit(5000).get();
-  const currentExistingSkus: string[] = [];
-  if (initialSnap.docs) {
-    for (const d of initialSnap.docs) {
-      const row = d.data();
-      if (row.partner_sku) currentExistingSkus.push(row.partner_sku);
-    }
+  const items = await listCompanyItems(db, cc);
+  const preview = await previewImport(buf, items);
+  const validRows = preview.rows.filter((r) => r.status === 'NEW' || r.status === 'UPDATE');
+
+  const allRefs = validRows.map((r) => partnerRef.collection('ItemMap').doc(encodeURIComponent(r.partner_sku)));
+  let existingCount = 0;
+  for (let i = 0; i < allRefs.length; i += 500) {
+    const snaps = await db.getAll(...allRefs.slice(i, i + 500));
+    for (const s of snaps) if (s.exists) existingCount++;
   }
+  const fileNewCount = validRows.length - existingCount;
 
   const txRes = await db.runTransaction(async (tx: any) => {
     const pSnap = await tx.get(partnerRef);
@@ -134,6 +136,9 @@ export async function commitImport(
     const switchOn = await readBranchSwitch(db, cc);
     if (!canSeeDoc(actor.userData, switchOn, pData, actor.uid)) throw new EdiServiceError(404, 'PARTNER_NOT_FOUND');
 
+    const currentCount = Number(pData.itemmap_count) || 0;
+    if (currentCount + fileNewCount > 5000) throw new EdiServiceError(409, 'ITEMMAP_LIMIT');
+
     const idemSnap = await tx.get(idemRef);
     if (idemSnap.exists) {
       const d = idemSnap.data();
@@ -142,36 +147,32 @@ export async function commitImport(
       if (d.status === 'IN_PROGRESS') {
         if (d.lease_until > nowMs) throw new EdiServiceError(409, 'IMPORT_IN_PROGRESS');
         tx.update(idemRef, { lease_until: nowMs + 120_000, updated_at: nowMs });
-        return { isDone: false, skus: (d.initial_skus as string[]) || currentExistingSkus };
+        return { isDone: false, initialNewCount: d.initial_new_count ?? fileNewCount };
       }
     } else {
       tx.set(idemRef, {
         request_hash: reqHash,
         status: 'IN_PROGRESS',
         lease_until: nowMs + 120_000,
-        initial_skus: currentExistingSkus,
+        initial_new_count: fileNewCount,
         created_at: nowMs,
         updated_at: nowMs,
         actor_uid: actor.uid,
       });
     }
-    return { isDone: false, skus: currentExistingSkus };
+    return { isDone: false, initialNewCount: fileNewCount };
   });
 
   if (txRes.isDone) return { status: 200, body: txRes.result };
 
-  const items = await listCompanyItems(db, cc);
-  const baseSkusSet = new Set<string>(txRes.skus);
-  const preview = await previewImport(buf, items, baseSkusSet);
-  const validRows = preview.rows.filter((r) => r.status === 'NEW' || r.status === 'UPDATE');
-  const createdRows = validRows.filter((r) => r.status === 'NEW');
-  const updatedRows = validRows.filter((r) => r.status === 'UPDATE');
-
-  if (baseSkusSet.size + createdRows.length > 5000) throw new EdiServiceError(409, 'ITEMMAP_LIMIT');
-
   const CHUNK_SIZE = 400;
   for (let i = 0; i < validRows.length; i += CHUNK_SIZE) {
     const chunk = validRows.slice(i, i + CHUNK_SIZE);
+    const chunkRefs = chunk.map((r) => partnerRef.collection('ItemMap').doc(encodeURIComponent(r.partner_sku)));
+    const snaps = await db.getAll(...chunkRefs);
+    let chunkNew = 0;
+    for (const s of snaps) if (!s.exists) chunkNew++;
+
     const batch = db.batch();
     for (const row of chunk) {
       batch.set(partnerRef.collection('ItemMap').doc(encodeURIComponent(row.partner_sku)), {
@@ -184,13 +185,13 @@ export async function commitImport(
         updated_by: actor.uid,
       });
     }
+    batch.update(partnerRef, { itemmap_count: FieldValue.increment(chunkNew), updated_at: nowMs, updated_by: actor.uid });
     batch.update(idemRef, { lease_until: nowMs + 120_000, updated_at: nowMs });
     await batch.commit();
   }
 
-  const result = { created: createdRows.length, updated: updatedRows.length, errors: preview.error_count };
+  const result = { created: txRes.initialNewCount, updated: validRows.length - txRes.initialNewCount, errors: preview.error_count };
   const finalBatch = db.batch();
-  finalBatch.update(partnerRef, { itemmap_count: baseSkusSet.size + createdRows.length, updated_at: nowMs, updated_by: actor.uid });
   finalBatch.update(idemRef, { status: 'DONE', lease_until: null, result, updated_at: nowMs });
   await finalBatch.commit();
 
