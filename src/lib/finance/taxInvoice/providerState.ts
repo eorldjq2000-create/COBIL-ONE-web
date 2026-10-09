@@ -1,6 +1,7 @@
 import { readInvoiceFields, NtsStatus, IssueState, ReverseState } from './schema';
 
 export interface ProviderStateInput {
+  found?: boolean;
   notFound?: boolean;
   elapsedMinutes?: number;
   ntsStatus?: NtsStatus;
@@ -61,6 +62,12 @@ export function applyProviderState(
     ignored: false,
   };
 
+  // 0. 모순 입력 방어 (found: true 와 notFound: true 동시 입력 시 상태 변화 0, ignored)
+  if (providerInfo.found === true && providerInfo.notFound === true) {
+    flags.ignored = true;
+    return { nextDoc, flags };
+  }
+
   const currentIssue = (currentDoc.issue_state ?? current.issue_state) as string | undefined;
 
   // 1. 단조화: ISSUED / CANCELED 는 notFound 등 불명 응답으로 절대 내려가지 않음 (그대로 반환)
@@ -93,9 +100,18 @@ export function applyProviderState(
     return { nextDoc, flags };
   }
 
-  // 3. UNKNOWN_REVIEW 에서 조회 발견 (notFound 가 아니거나 ntsStatus 등 제공 시 ISSUED 로 승격)
-  if (currentIssue === 'UNKNOWN_REVIEW') {
-    nextDoc.issue_state = 'ISSUED' as IssueState;
+  // 3. 발행 확인 명시 증거가 있을 때만 ISSUED 로 승격 (TT-F1)
+  const hasIssuedEvidence =
+    providerInfo.found === true ||
+    providerInfo.notFound === false ||
+    (typeof providerInfo.ntsConfirmNum === 'string' && providerInfo.ntsConfirmNum.trim().length > 0) ||
+    providerInfo.ntsStatus === 'SENT' ||
+    providerInfo.ntsStatus === 'SUCCESS';
+
+  if (hasIssuedEvidence) {
+    if (ALLOWED_ISSUE_STATE_TRANSITIONS[currentIssue ?? 'PENDING']?.includes('ISSUED')) {
+      nextDoc.issue_state = 'ISSUED' as IssueState;
+    }
   }
 
   // 4. 승인번호 충돌 처리 (D36: 공급자 성공 보존 + 대사 필요)
@@ -121,9 +137,6 @@ export function applyProviderState(
       nextDoc.nts_status = providerInfo.ntsStatus;
       if (providerInfo.ntsStatus === 'FAILED') {
         flags.shouldPromptReissue = true;
-      }
-      if (ALLOWED_ISSUE_STATE_TRANSITIONS[currentIssue ?? 'PENDING']?.includes('ISSUED')) {
-        nextDoc.issue_state = 'ISSUED' as IssueState;
       }
     } else {
       flags.ignored = true;

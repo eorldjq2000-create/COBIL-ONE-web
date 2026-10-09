@@ -41,7 +41,7 @@ const REQUIRED_FIELDS: Record<DocType, string[]> = {
   PACKING: ['packages_total', 'gross_weight_kg'],
 };
 
-function checkEvidence(val: unknown, evidence?: string): { ok: boolean; reason?: string } {
+export function checkEvidence(val: unknown, evidence?: string): { ok: boolean; reason?: string } {
   if (!evidence || !evidence.trim()) return { ok: false, reason: 'MISSING_EVIDENCE' };
   if (val === null || val === undefined) return { ok: false, reason: 'EMPTY_VALUE' };
 
@@ -53,12 +53,18 @@ function checkEvidence(val: unknown, evidence?: string): { ok: boolean; reason?:
     const str = String(item ?? '').trim();
     if (!str) return { ok: false, reason: 'EMPTY_VALUE' };
 
+    if (/^-?[\d,]*\.?\d+$/.test(str)) {
+      const valNum = Number(str.replace(/,/g, ''));
+      const tokens = normEvidence.match(/-?\d[\d,]*(?:\.\d+)?/g);
+      const matched = tokens?.some(t => Number(t.replace(/,/g, '')) === valNum);
+      if (!matched) return { ok: false, reason: 'VALUE_NOT_IN_EVIDENCE' };
+      continue;
+    }
+
     const chars = Array.from(str).map(c => c.replace(/[/\\^$*+?.()|[\]{}]/g, '\\$&'));
     const patternStr = chars.map((c, i) => (i === 0 ? c : `\\s*${c}`)).join('');
-    const isFirstWord = /[a-zA-Z0-9가-힣]/.test(chars[0]);
-    const isLastWord = /[a-zA-Z0-9가-힣]/.test(chars[chars.length - 1]);
-    const prefix = isFirstWord ? '(?<![a-zA-Z0-9가-힣])' : '';
-    const suffix = isLastWord ? '(?![a-zA-Z0-9가-힣])' : '';
+    const prefix = /[a-zA-Z0-9가-힣]/.test(chars[0]) ? '(?<![a-zA-Z0-9가-힣])' : '';
+    const suffix = /[a-zA-Z0-9가-힣]/.test(chars[chars.length - 1]) ? '(?![a-zA-Z0-9가-힣])' : '';
 
     const regex = new RegExp(`${prefix}${patternStr}${suffix}`, 'iu');
     if (!regex.test(normEvidence)) return { ok: false, reason: 'VALUE_NOT_IN_EVIDENCE' };
