@@ -58,7 +58,10 @@ export class SalesService {
   static async createOrder(
     company_code: string, payload: SalesOrderPayload & { credit_override?: CreditOverridePayload },
     uid: string, roleOrUser: string | UserRankContext,
-    options?: { credit_override?: CreditOverridePayload; userData?: UserRankContext }
+    options?: {
+      credit_override?: CreditOverridePayload; userData?: UserRankContext;
+      external_ref?: { type: 'EDI_850'; doc_id: string; partner_id: string; po_number: string };
+    }
   ) {
     const userAuth: UserRankContext =
       typeof roleOrUser === 'string' ? (options?.userData ?? { role: roleOrUser }) : roleOrUser;
@@ -153,6 +156,7 @@ export class SalesService {
         ...(payload.memo ? { memo: payload.memo } : {}),
         ...(payload.supply_date ? { supply_date: payload.supply_date } : {}),
         ...(creditOverrideRecord ? { credit_override: creditOverrideRecord } : {}),
+        ...(options?.external_ref ? { external_ref: options.external_ref } : {}),
         items: itemsToSave, supply_amount: totalSupplyAmount, vat: totalVat,
         total_amount: totalOrderAmount, schema_version: 2,
         status: needsPriceApproval ? 'PENDING_PRICE_APPROVAL' : 'PENDING',
@@ -163,6 +167,7 @@ export class SalesService {
       // 6. 멱등성 로그 기록
       transaction.set(idempotencyRef, {
         action: 'CREATE_SALES_ORDER',
+        order_id: orderRef.id,
         created_at: FieldValue.serverTimestamp(),
         created_by: uid,
       });
