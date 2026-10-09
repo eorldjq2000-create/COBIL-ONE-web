@@ -7508,5 +7508,15 @@
   "crm.showDeleted": "显示隐藏的客户",
   "crm.restore": "恢复",
   "crm.restoreConfirm": "要将此客户恢复到列表吗？",
-  "crm.noDeleted": "没有隐藏的客户"
+  "crm.noDeleted": "没有隐藏的客户",
+  "qms.cap.title": "过程能力 Cp/Cpk（组内）",
+  "qms.cap.note": "基于组内标准差(R̄/d2) — 最近200条",
+  "qms.cap.excellent": "非常优秀",
+  "qms.cap.good": "良好",
+  "qms.cap.fair": "一般",
+  "qms.cap.poor": "需改进",
+  "qms.cap.noSpec": "没有规格上下限",
+  "qms.cap.noLimits": "无法计算控制图",
+  "qms.cap.unsupportedN": "仅支持子组大小2~10",
+  "qms.cap.zeroSigma": "波动为0无法计算"
 }

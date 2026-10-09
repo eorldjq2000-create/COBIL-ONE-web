@@ -7510,5 +7510,15 @@
   "crm.showDeleted": "非表示の顧客を表示",
   "crm.restore": "復元",
   "crm.restoreConfirm": "この顧客を一覧に戻しますか？",
-  "crm.noDeleted": "非表示の顧客はありません"
+  "crm.noDeleted": "非表示の顧客はありません",
+  "qms.cap.title": "工程能力 Cp/Cpk（群内）",
+  "qms.cap.note": "群内標準偏差(R̄/d2)基準 — 直近200件",
+  "qms.cap.excellent": "非常に優秀",
+  "qms.cap.good": "良好",
+  "qms.cap.fair": "普通",
+  "qms.cap.poor": "要改善",
+  "qms.cap.noSpec": "規格上下限がありません",
+  "qms.cap.noLimits": "管理図を計算できません",
+  "qms.cap.unsupportedN": "サブグループサイズは2〜10のみ対応",
+  "qms.cap.zeroSigma": "ばらつきが0のため計算できません"
 }

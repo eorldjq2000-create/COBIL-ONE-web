@@ -7,6 +7,7 @@ import { useQmsSpecs } from "@/hooks/qms/useQmsSpecs";
 import { useQmsSpc } from "./useQmsSpc";
 import { toKstDateString } from "@/lib/qms/qmsReport";
 import type { SpcReason } from "@/lib/qms/spc";
+import { QmsSpcCapabilityCard } from "./QmsSpcCapabilityCard";
 
 const renderSpcDot = (color: string) => (p: any) => {
   if (!p.cx || !p.cy) return null;
@@ -83,7 +84,6 @@ export function QmsSpcTab() {
             </div>
             <button onClick={reload} disabled={loading} className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-semibold rounded-lg text-neutral-700 dark:text-neutral-300">{t("조회")}</button>
           </div>
-          <div className="text-xs px-2.5 py-1 bg-neutral-100 dark:bg-neutral-800 text-neutral-500 rounded-md">{t("공정능력(Cp/Cpk)은 다음 단계")}</div>
         </div>
         {selectedSpecId && numericItems.length === 0 && !specsLoading && (
           <div className="text-xs text-amber-600 dark:text-amber-400">{t("조회할 수치형 측정 항목이 없습니다.")}</div>
@@ -105,7 +105,8 @@ export function QmsSpcTab() {
       )}
 
       {data && data.points.length > 0 && !loading && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-2">
             <h4 className="text-xs font-bold text-neutral-700 dark:text-neutral-300">{t("X̄ 관리도 (평균)")}</h4>
             <div className="w-full h-64">
@@ -144,6 +145,8 @@ export function QmsSpcTab() {
             </div>
           </div>
         </div>
+        <QmsSpcCapabilityCard limits={data.limits} spec={data.spec} />
+      </>
       )}
     </div>
   );

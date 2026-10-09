@@ -7536,5 +7536,15 @@
   "crm.showDeleted": "Show hidden customers",
   "crm.restore": "Restore",
   "crm.restoreConfirm": "Restore this customer to the list?",
-  "crm.noDeleted": "No hidden customers"
+  "crm.noDeleted": "No hidden customers",
+  "qms.cap.title": "Process capability Cp/Cpk (within)",
+  "qms.cap.note": "Within-subgroup sigma (R̄/d2), latest 200 records",
+  "qms.cap.excellent": "Excellent",
+  "qms.cap.good": "Good",
+  "qms.cap.fair": "Fair",
+  "qms.cap.poor": "Needs improvement",
+  "qms.cap.noSpec": "No spec limits",
+  "qms.cap.noLimits": "Control limits unavailable",
+  "qms.cap.unsupportedN": "Subgroup size must be 2–10",
+  "qms.cap.zeroSigma": "Zero variation"
 }

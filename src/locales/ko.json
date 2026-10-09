@@ -7673,5 +7673,15 @@
   "crm.showDeleted": "숨긴 고객사 보기",
   "crm.restore": "복구",
   "crm.restoreConfirm": "이 고객사를 다시 목록에 표시할까요?",
-  "crm.noDeleted": "숨긴 고객사가 없습니다"
+  "crm.noDeleted": "숨긴 고객사가 없습니다",
+  "qms.cap.title": "공정능력 Cp/Cpk(군내)",
+  "qms.cap.note": "군내 표준편차(R̄/d2) 기준 — 최근 200건",
+  "qms.cap.excellent": "매우 우수",
+  "qms.cap.good": "양호",
+  "qms.cap.fair": "보통",
+  "qms.cap.poor": "개선 필요",
+  "qms.cap.noSpec": "규격 상·하한이 없습니다",
+  "qms.cap.noLimits": "관리도를 계산할 수 없습니다",
+  "qms.cap.unsupportedN": "부분군 크기 2~10 만 지원합니다",
+  "qms.cap.zeroSigma": "산포가 0이라 계산할 수 없습니다"
 }
