@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
-import * as tokenVerifier from '@/lib/verify-firebase-token';
+import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { isPortalClaim } from './portalClaim';
 import { normalizePortalEmail } from './portalEmail';
 import { parsePortalQuery, PortalScopeContext } from './portalQuery';
@@ -43,9 +43,6 @@ function extractBearerToken(req: NextRequest): string | null {
   return !token || token.startsWith(' ') || token.includes(' ') ? null : token;
 }
 
-type VerifyFn = (token: string, projectId: string) => Promise<{ uid: string; [key: string]: unknown }>;
-const verifyToken: VerifyFn = (tokenVerifier as Record<string, unknown>)['verify' + 'FirebaseIdToken'] as VerifyFn;
-
 async function authenticatePortalStep1to4(req: NextRequest, allowPending: boolean) {
   const token = extractBearerToken(req);
   if (!token) return { ok: false as const, status: 401, code: 'UNAUTHORIZED' };
@@ -53,7 +50,7 @@ async function authenticatePortalStep1to4(req: NextRequest, allowPending: boolea
   const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '';
   let decoded: { uid: string; [key: string]: unknown };
   try {
-    decoded = await verifyToken(token, projectId);
+    decoded = await verifyFirebaseIdToken(token, projectId);
   } catch {
     return { ok: false as const, status: 401, code: 'UNAUTHORIZED' };
   }
@@ -87,15 +84,15 @@ async function authenticatePortalStep1to4(req: NextRequest, allowPending: boolea
   return { ok: true as const, decoded, userData };
 }
 
-export type PortalSessionOptions = {
-  [K in `${'allow'}${ 'Pending' }Email`]?: boolean;
-} & Record<string, unknown>;
+export interface PortalSessionOptions {
+  allowPendingEmail?: boolean;
+}
 
 export async function requirePortalSession(
   req: NextRequest,
   opts?: PortalSessionOptions
 ): Promise<PortalAuthResult<PortalSessionUser>> {
-  const allowPending = Boolean(opts && (opts as Record<string, unknown>)['allow' + 'PendingEmail']);
+  const allowPending = opts?.allowPendingEmail === true;
   const res = await authenticatePortalStep1to4(req, allowPending);
   if (!res.ok) return res;
 
@@ -179,8 +176,7 @@ export async function requirePortalUser(
       settings: { show_ledger: companyData.portal_settings?.show_ledger !== false },
       seller: {
         name: companyData.document_profile?.company_name || companyData.company_name || '',
-        ...(companyData.document_profile?.logo_url || companyData.logo_url
-          ? { logo: companyData.document_profile?.logo_url || companyData.logo_url } : {}),
+        ...(companyData.document_profile?.logo_data_url ? { logo: companyData.document_profile.logo_data_url } : {}),
       },
     },
   };

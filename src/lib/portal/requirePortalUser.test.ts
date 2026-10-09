@@ -32,7 +32,7 @@ describe('requirePortalUser (F12 steps 1-9)', () => {
     });
     docsStore.set('Companies/COMP_A', {
       company_name: 'Seller Corp',
-      document_profile: { company_name: 'Seller Corp', logo_url: 'https://img.com/logo.png' },
+      document_profile: { company_name: 'Seller Corp', logo_data_url: 'https://img.com/logo.png' },
       portal_settings: { show_ledger: true },
     });
     docsStore.set('Companies/COMP_A/Clients/CL_1', {
