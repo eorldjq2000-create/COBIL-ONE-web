@@ -13,13 +13,17 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
+    const uid = authResult.uid;
+    if (!uid) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const company_code = authResult.userData.company_code;
     const role = authResult.userData.role;
-    const uid = authResult.uid || (authResult.userData as any).uid;
     const adminDb = getAdminDb();
 
-    if (role !== 'master' && role !== 'admin' && (uid || role)) {
-      const allowed = await checkViewPermission(uid || '', company_code, 'canViewFinance', adminDb, authResult.userData);
+    if (role !== 'master' && role !== 'admin') {
+      const allowed = await checkViewPermission(uid, company_code, 'canViewFinance', adminDb, authResult.userData);
       if (!allowed) {
         return NextResponse.json({ error: '재무 조회 권한이 없습니다.', code: 'FORBIDDEN' }, { status: 403 });
       }

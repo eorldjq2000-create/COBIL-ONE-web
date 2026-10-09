@@ -86,6 +86,34 @@ describe('/api/finance/vat private security tests (TI-S1)', () => {
       expect('apiKey' in json.apiConfig).toBe(false);
       expect(json.apiConfig.hasApiKey).toBe(false);
     });
+
+    it('uid 없는 인증 결과는 401 반환 및 apiConfig 응답 0', async () => {
+      mocks.verifyUser.mockResolvedValue({
+        status: 200,
+        userData: { company_code: 'COMP-A', role: 'master' },
+      });
+
+      const res = await GET(new NextRequest('http://localhost:3000/api/finance/vat'));
+      expect(res.status).toBe(401);
+      const json = await res.json();
+      expect('apiConfig' in json).toBe(false);
+    });
+
+    it('role 없는 사용자는 403 거부 및 apiConfig 응답 0', async () => {
+      mocks.verifyUser.mockResolvedValue({
+        status: 200,
+        uid: 'u_norole',
+        userData: { company_code: 'COMP-A' },
+      });
+      mocks.checkViewPermission.mockResolvedValue(false);
+
+      const res = await GET(new NextRequest('http://localhost:3000/api/finance/vat'));
+      expect(res.status).toBe(403);
+      const json = await res.json();
+      expect(json.error).toBe('재무 조회 권한이 없습니다.');
+      expect(json.code).toBe('FORBIDDEN');
+      expect('apiConfig' in json).toBe(false);
+    });
   });
 
   describe('POST UPDATE_CONFIG apiKey overwrite protection', () => {

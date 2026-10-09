@@ -54,8 +54,14 @@ beforeAll(async () => {
       u_b1_daeri: { role: 'staff', rank: '대리', company_code: 'C_ON', branch_uid: 'B1', is_approved: true },
       u_b1_chajang: { role: 'staff', rank: '차장', company_code: 'C_ON', branch_uid: 'B1', is_approved: true },
       u_b2: { role: 'staff', rank: '사원', company_code: 'C_ON', branch_uid: 'B2', is_approved: true },
-      u_off_b1: { role: 'staff', rank: '사원', company_code: 'C_OFF', branch_uid: 'B1', is_approved: true },
-      u_off_hq: { role: 'staff', rank: '사원', company_code: 'C_OFF', branch_uid: 'HQ', is_approved: true },
+      u_off_b1: {
+        role: 'staff', rank: '사원', company_code: 'C_OFF', branch_uid: 'B1', is_approved: true,
+        custom_permissions: { canViewFinance: true },
+      },
+      u_off_hq: {
+        role: 'staff', rank: '사원', company_code: 'C_OFF', branch_uid: 'HQ', is_approved: true,
+        custom_permissions: { canViewFinance: true },
+      },
       u_hq: { role: 'staff', rank: '사원', company_code: 'C_ON', branch_uid: 'HQ', is_approved: true },
       u_nobranch: { role: 'staff', rank: '사원', company_code: 'C_ON', is_approved: true },
       u_old_b1: { role: 'staff', rank: '사원', company_code: 'C_ON', branch_id: 'B1', is_approved: true },
@@ -94,7 +100,7 @@ beforeAll(async () => {
       await db.collection('Users').doc(uid).set({ email: `${uid}@test.com`, ...udata });
     }
 
-    // 3. 26개 컬렉션 C_OFF 샘플 문서 생성
+    // 3. 27개 컬렉션 C_OFF 샘플 문서 생성
     for (const col of ISOLATED_COLLECTIONS) {
       await db.collection('Companies').doc('C_OFF').collection(col).doc('doc_b2').set({
         company_code: 'C_OFF', branch_uid: 'B2', title: 'B2문서',
@@ -188,7 +194,7 @@ const getDb = (uid: string, claims?: Record<string, unknown>) =>
   testEnv.authenticatedContext(uid, claims).firestore();
 
 describe('BRE1 Firestore 규칙 단위 테스트 (branchIsolation)', () => {
-  describe('변형 1: OFF 매트릭스 (26경로 x {지점, 본사} x {B2문서, 필드없는문서} 전부 허용)', () => {
+  describe('변형 1: OFF 매트릭스 (27경로 x {지점, 본사} x {B2문서, 필드없는문서} 전부 허용)', () => {
     for (const col of ISOLATED_COLLECTIONS) {
       it(`C_OFF ${col}: 지점/본사 직원 B2 문서 및 필드 없는 문서 get 허용`, async () => {
         const docB2 = getDb('u_off_b1').collection('Companies').doc('C_OFF').collection(col).doc('doc_b2');
