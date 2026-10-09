@@ -8,6 +8,7 @@ import { GET as tokenLots } from '../token-lots/route';
 import { GET as outboxRelay } from '../outbox-relay/route';
 import { GET as companyPurge } from '../company-purge/route';
 import { GET as accessLogSeal } from '../access-log-seal/route';
+import { GET as lotReconcileScan } from '../lot-reconcile-scan/route';
 import { relayPendingOutbox } from '@/lib/audit/accessOutbox';
 import { billingDaily } from '@/services/billing/billingDaily';
 import { runWebhookMaintenance } from '@/lib/webhooks/webhookMaintenance';
@@ -122,6 +123,21 @@ async function dispatchCron(request: Request) {
           console.warn('[minutely-dispatcher] Failed to run billingDaily:', err);
           results.billingDaily = 500;
         }
+      }
+
+      // L0c: LOT 카운터 불일치 점검 (하루 1회)
+      try {
+        const lotSnap = await db.collection('AdminMetrics').doc('lot_reconcile_scan').get();
+        if (lotSnap.data()?.run_date !== todayKst) {
+          const lotRes = await lotReconcileScan(request as any);
+          results.lotReconcileScan = lotRes.status;
+          await db.collection('AdminMetrics').doc('lot_reconcile_scan').set({
+            run_date: todayKst,
+            updated_at: new Date(),
+          }, { merge: true });
+        }
+      } catch (err) {
+        console.warn('[minutely-dispatcher] Failed to run lotReconcileScan:', err);
       }
     }
 
