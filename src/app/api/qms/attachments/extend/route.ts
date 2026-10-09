@@ -52,7 +52,11 @@ export async function POST(req: NextRequest) {
 
     const requiredCoins = priceFor(n);
     const adminDb = getAdminDb();
-    const idemRef = adminDb.collection('System_Idempotency_Logs').doc(idempotency_key);
+    const idemRef = adminDb
+      .collection('Companies')
+      .doc(user_company_code)
+      .collection('System_Idempotency_Logs')
+      .doc(idempotency_key);
 
     const txResult = await adminDb.runTransaction(async (t) => {
       // ① System_Idempotency_Logs/{key} get

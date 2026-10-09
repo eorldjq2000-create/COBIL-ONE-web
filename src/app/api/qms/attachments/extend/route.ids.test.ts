@@ -109,13 +109,35 @@ describe('POST /api/qms/attachments/extend ids tests', () => {
   });
 
   it('같은 키 재요청 → 쓰기 0회 및 duplicate 반환', async () => {
-    mockDocs.set(`System_Idempotency_Logs/${validUuid}`, { type: 'QMS_RETENTION_EXTEND', ids: ['insp-1'] });
+    mockDocs.set(`Companies/${cc}/System_Idempotency_Logs/${validUuid}`, { type: 'QMS_RETENTION_EXTEND', ids: ['insp-1'] });
     const res = await POST(postReq({ ids: ['insp-1'], idempotency_key: validUuid }));
     expect(res.status).toBe(200);
     expect((await res.json()).duplicate).toBe(true);
     expect(dbCalls.update).toBe(0);
     expect(dbCalls.set).toBe(0);
     expect(mocks.writeConsume).not.toHaveBeenCalled();
+  });
+
+  it('다른 회사의 같은 키는 중복으로 보지 않는다', async () => {
+    mockDocs.set(`Companies/COMP-A/System_Idempotency_Logs/${validUuid}`, {
+      type: 'QMS_RETENTION_EXTEND',
+      ids: ['insp-a1'],
+    });
+
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'user-b',
+      userData: { company_code: 'COMP-B', role: 'master' },
+    });
+    mockDocs.set('Companies/COMP-B/qms_inspection_results/insp-b1', { created_at: '2020-01-01' });
+
+    const res = await POST(postReq({ ids: ['insp-b1'], idempotency_key: validUuid }));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.success).toBe(true);
+    expect(json.duplicate).toBeUndefined();
+    expect(dbCalls.set).toBe(1);
+    expect(mockDocs.has(`Companies/COMP-B/System_Idempotency_Logs/${validUuid}`)).toBe(true);
   });
 
   it('없는 id 섞임 → 404 + 쓰기 0회', async () => {

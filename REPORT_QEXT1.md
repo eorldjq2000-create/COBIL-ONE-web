@@ -75,3 +75,21 @@ const res = await qmsExtendPOST(makePost('http://localhost/api/qms/attachments/e
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
 ```
+
+## 6. attempt 2 — 멱등 키 회사별 경로 분리
+- **배경**: 프로젝트 공통 관례에 따라 멱등 키를 루트 컬렉션이 아닌 `Companies/{user_company_code}/System_Idempotency_Logs/{idempotency_key}` 하위로 격리 저장.
+- **수정 파일**:
+  1. `src/app/api/qms/attachments/extend/route.ts`: `adminDb.collection('Companies').doc(user_company_code).collection('System_Idempotency_Logs').doc(idempotency_key)`로 경로 변경 (그 외 로직 불변).
+  2. `src/app/api/qms/attachments/extend/route.ids.test.ts`: 목 및 단언을 새 경로에 맞추고 "다른 회사의 같은 키는 중복으로 보지 않는다" 테스트 케이스 1건 추가 (총 8건 통과, 184줄 유지).
+- **verify 전체 실행 결과 (Exit Code 0)**:
+```
+ Test Files  352 passed (352)
+      Tests  2555 passed (2555)
+   Start at  13:12:36
+   Duration  20.39s (transform 16.91s, setup 0ms, import 129.13s, tests 10.07s, environment 70ms)
+
+✅ [i18n-checker] All i18n checks passed cleanly!
+[Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
+
