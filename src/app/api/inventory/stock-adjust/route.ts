@@ -11,6 +11,8 @@ import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/apply
 import { docBranchUid } from "@/lib/branch/docBranch";
 import { emitWebhook } from "@/lib/webhooks/emitWebhook";
 import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacityGuard";
+import { readLotOutCtx, lotPlanFromBody } from "@/lib/inventory/lots/wireLotOut";
+import { withLotMismatchMark } from "@/lib/inventory/lots/lotMismatch";
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,7 +37,8 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { listId, materialCode, qty, type, reason_code: rawReasonCode, allow_negative } = body;
+    const { listId, materialCode, qty, type, reason_code: rawReasonCode, allow_negative, lots } = body;
+    const lotPlan = lotPlanFromBody(lots, body);
 
     const reasonCode = parseReasonCode(rawReasonCode);
     if (reasonCode === 'INVALID') {
@@ -55,10 +58,12 @@ export async function POST(request: NextRequest) {
     const capRes = capacityResponse(capCheck); if (capRes) return capRes;
 
     let pendingAdjustId: string | null = null, pendingAdjustData: Record<string, any> | null = null;
-    await adminDb.runTransaction(async (transaction) => {
-      const stockBuffer = createStockTxBuffer();
-      pendingAdjustId = null;
-      pendingAdjustData = null;
+    const mismatchCtx = { db: adminDb, cc: company_code, listId, itemId: '' };
+    await withLotMismatchMark(async () => {
+      await adminDb.runTransaction(async (transaction) => {
+        const stockBuffer = createStockTxBuffer();
+        pendingAdjustId = null;
+        pendingAdjustData = null;
       const itemsRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items");
       const q = itemsRef.where("sku_code", "==", materialCode).limit(1);
       const querySnap = await transaction.get(q);
@@ -70,6 +75,7 @@ export async function POST(request: NextRequest) {
       const itemDoc = querySnap.docs[0];
       const itemRef = itemDoc.ref;
       const itemData = itemDoc.data();
+      mismatchCtx.itemId = itemDoc.id;
 
       const currentQty = Number(itemData.quantity || 0);
 
@@ -90,6 +96,7 @@ export async function POST(request: NextRequest) {
       }
 
       const newQty = type === "IN" ? currentQty + adjustQty : currentQty - adjustQty;
+      const lotCtx = type === 'OUT' ? await readLotOutCtx(transaction, adminDb, company_code, listId, itemDoc.id, itemData) : undefined;
 
       const txRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc();
       const itDoc: Record<string, any> = {
@@ -123,6 +130,12 @@ export async function POST(request: NextRequest) {
         itemExtra: { updated_at: FieldValue.serverTimestamp() },
         itRef: txRef,
         itDoc,
+        ...(type === 'OUT' ? {
+          lotPurpose: 'ADJUST',
+          lotPlan,
+          lotCtx,
+          actor: { uid: verifiedUid, role: authResult.userData.role || 'staff' },
+        } : {}),
       });
       pendingAdjustId = txRef.id;
       pendingAdjustData = {
@@ -139,6 +152,7 @@ export async function POST(request: NextRequest) {
         source: 'mobile',
       };
     });
+  }, mismatchCtx);
 
     if (pendingAdjustId && pendingAdjustData) {
       emitWebhook(company_code, 'inventory.adjusted', pendingAdjustId, pendingAdjustData);
