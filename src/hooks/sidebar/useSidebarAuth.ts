@@ -11,17 +11,7 @@ export function useSidebarAuth() {
   const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth()
   const apiFetch = useApiClient()
   const [branches, setBranches] = useState<{id: string, name: string}[]>([])
-  const [apiSettings, setApiSettings] = useState<any>(null)
   const [globalMenus, setGlobalMenus] = useState<Record<string, boolean>>({})
-
-  useEffect(() => {
-    if (!appUser?.company_code) return
-    const unsub = onSnapshot(doc(db, "Companies", appUser.company_code, "Settings", "APIs"), snap => {
-      if (snap.exists()) setApiSettings(snap.data())
-      else setApiSettings(null)
-    })
-    return () => unsub()
-  }, [appUser?.company_code])
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, "system_config", "menus"), (docSnap) => {
@@ -74,7 +64,6 @@ export function useSidebarAuth() {
     currentViewBranchId,
     setCurrentViewBranchId,
     branches,
-    apiSettings,
     globalMenus,
     hasModule,
     hasListPermission,
