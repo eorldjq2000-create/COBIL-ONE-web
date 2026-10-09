@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { apiFetch } from '@/lib/apiClient';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import type { SqmPoPolicy } from '@/lib/scm/procurementPolicy';
 
 export default function ProcurementPolicySection() {

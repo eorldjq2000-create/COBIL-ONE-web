@@ -4,7 +4,7 @@ import type { Client } from '@/hooks/useClientsContent'
 import { toggleClientWarehouseSelection, type ClientWarehouse } from './types'
 import { useAuth } from '@/contexts/AuthContext'
 import { apiFetch } from '@/lib/apiClient'
-import toast from 'react-hot-toast'
+import { toast } from 'sonner'
 
 type SortColumn = 'client_name' | 'contact' | 'email'
 
