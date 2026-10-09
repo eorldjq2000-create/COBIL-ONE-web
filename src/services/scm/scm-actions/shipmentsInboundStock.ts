@@ -22,6 +22,7 @@ export interface InboundStockParams {
   poId: string;
   branchUid?: string;
   buffer?: StockTxBuffer;
+  lotPlan?: any; lotCtx?: any; lotPurpose?: any;
 }
 
 /**
@@ -31,6 +32,7 @@ export function applyInboundStockInTx(params: InboundStockParams): void {
   const {
     transaction, companyRef, whStock, itemId, itemName, goodQty,
     poUnitPrice, whId, company_code, uid, poId, branchUid, buffer: txBuffer,
+    lotPlan, lotCtx, lotPurpose,
   } = params;
 
   if (goodQty <= 0) return;
@@ -49,9 +51,10 @@ export function applyInboundStockInTx(params: InboundStockParams): void {
 
     applyStockChangeInTx(transaction, buffer, {
       itemRef: whStock.ref,
-      item: { safety_stock: safety, moving_average_cost: snapData.moving_average_cost, item_name: itemName },
+      item: { safety_stock: safety, moving_average_cost: snapData.moving_average_cost, item_name: itemName, lot_tracked: snapData.lot_tracked, is_food: snapData.is_food, lot_assigned_qty: snapData.lot_assigned_qty, lot_counter_mismatch: snapData.lot_counter_mismatch },
       prevQty: whStock.prevQty,
       nextQty: whStock.prevQty + goodQty,
+      lotPlan, lotCtx, lotPurpose,
       inbound: { qty: goodQty, unitCost: poUnitPrice },
       itemExtra: { updated_at: FieldValue.serverTimestamp() },
       itRef,

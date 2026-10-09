@@ -19,6 +19,7 @@ export const LOT_PURPOSES = [
   'LOT_RETURN',
   'TEST',
   'UNASSIGNED_WRITEOFF',
+  'INBOUND',
 ] as const;
 
 export type LotPurpose = (typeof LOT_PURPOSES)[number];

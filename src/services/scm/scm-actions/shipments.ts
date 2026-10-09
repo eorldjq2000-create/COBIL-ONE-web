@@ -8,6 +8,7 @@ import { planQmsInbound, verifyQmsInboundInTx, writeQmsInboundInTx } from "@/lib
 import { validateIdempotencyKey, hashRequestBody } from "@/lib/qms/inspectionService";
 import { buildInboundPayable } from "@/lib/finance/supplierLedger";
 import { applyInboundStockInTx } from "./shipmentsInboundStock";
+import { prepareLotInboundInTx, writeLotInboundInTx, summarizeLotInbound } from "@/lib/inventory/lots/lotInbound";
 import { docBranchUid, actorBranchUid, resolveActorBranchUid } from "@/lib/branch/docBranch";
 import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacityGuard";
 import type { ScmActionContext } from "./types";
@@ -48,7 +49,7 @@ export async function handleInboundCheck(context: ScmActionContext) {
       checkInboundCapacity(adminDb, company_code, whId, rawItems.map((it: any) => ({ itemId: it.item_id, qty: it.good_qty }))),
     ]);
     const capRes = capacityResponse(capCheck); if (capRes) return capRes;
-    let qmsResult = { qms_pending: 0 }, isIdempotentTx = false;
+    let qmsResult = { qms_pending: 0 }, isIdempotentTx = false, lotsCreated: any[] = [], unassignedInbound: string[] = [];
     await adminDb.runTransaction(async (transaction: any) => {
       // 1. READ PHASE (ALL transaction.get calls)
       if (inId) {
@@ -108,6 +109,8 @@ export async function handleInboundCheck(context: ScmActionContext) {
         const lockDb = typeof adminDb?.collection === "function" ? adminDb : { collection: () => ({ doc: () => companyRef }) };
         await assertMonthOpen(lockDb, company_code, toKstDateString(), transaction);
       }
+      const lotPreps = await Promise.all(rawItems.map((it, idx) => prepareLotInboundInTx(transaction, adminDb, { company_code, warehouseId: whId, itemId: it.item_id, itemSnapshot: whItemReadResults.get(it.item_id)?.snapDoc?.data?.() || whItemReadResults.get(it.item_id)?.snapDoc?.data, goodQty: it.good_qty, lots: it.lots, qmsLotId: qmsPlan?.itemSpecs?.[it.item_id] ? `LOT_${inboundRef.id}_${idx}` : undefined, inboundId: inboundRef.id })));
+      const { v2ByItem, skipLegacyItemIds, lotsCreated: lC, unassigned: uI } = summarizeLotInbound(rawItems, lotPreps); lotsCreated = lC; unassignedInbound = uI;
       // 2. WRITE PHASE (ALL writes: set, update, delete)
       const inboundPayload: Record<string, any> = { order_id: poId, warehouse_id: whId, company_code, inspected_by: uid, status: "COMPLETED", request_hash: reqHash, inbound_key: inKey || null, created_at: new Date().toISOString(), branch_uid: branchUid };
       if ('lines' in pjPrep && pjPrep.total > 0) {
@@ -122,13 +125,16 @@ export async function handleInboundCheck(context: ScmActionContext) {
         if (pjPrep.skipped === 'NO_UNIT_PRICE') inboundPayload.journal_missing_price_items = pjPrep.missing;
       }
       transaction.set(inboundRef, inboundPayload);
-      for (const item of rawItems) {
+      for (let idx = 0; idx < rawItems.length; idx++) {
+        const item = rawItems[idx], lp = lotPreps[idx];
         const goodQty = item.good_qty, defectQty = item.defect_qty ?? 0, itemName = item.item_name || poItemsMap.get(item.item_id)?.item_name || "";
         transaction.set(companyRef.collection("InboundTransactions").doc(), { item_id: item.item_id, qty: goodQty, type: "INBOUND", created_at: new Date().toISOString() });
         if (goodQty > 0) {
           const whStock = whItemReadResults.get(item.item_id)!, poItem = poItemsMap.get(item.item_id);
           applyInboundStockInTx({ transaction, companyRef, whStock, itemId: item.item_id, itemName,
-            goodQty, poUnitPrice: poItem?.unit_price ?? null, whId, company_code, uid, poId, branchUid });
+            goodQty, poUnitPrice: poItem?.unit_price ?? null, whId, company_code, uid, poId, branchUid,
+            lotPlan: lp?.lotPlan, lotCtx: lp?.lotCtx, lotPurpose: lp?.lotPlan ? 'INBOUND' : undefined });
+          writeLotInboundInTx(transaction, companyRef, lp, { company_code, warehouseId: whId, itemId: item.item_id, itemName, inboundId: inboundRef.id, branch_uid: branchUid, uid });
         }
         if (defectQty > 0) {
           transaction.set(companyRef.collection("Returns").doc(), { source_inbound: inboundRef.id, item_id: item.item_id, qty: defectQty, reason: "검수 불량 검출", status: "PENDING_CONFIRM", created_at: new Date().toISOString(), branch_uid: branchUid });
@@ -138,7 +144,7 @@ export async function handleInboundCheck(context: ScmActionContext) {
           }
         }
       }
-      qmsResult = writeQmsInboundInTx(transaction, companyRef, qmsPlan, inboundRef, poData, rawItems, uid, poId, whId);
+      qmsResult = writeQmsInboundInTx(transaction, companyRef, qmsPlan, inboundRef, poData, rawItems, uid, poId, whId, v2ByItem, skipLegacyItemIds);
       let allItemsCompleted = true;
       if (!poItemsSubSnap.empty) {
         poItemsSubSnap.docs.forEach((itemDoc: any) => {
@@ -162,7 +168,7 @@ export async function handleInboundCheck(context: ScmActionContext) {
     });
     if (isIdempotentTx) return NextResponse.json({ success: true, inboundId: inboundRef.id, idempotent: true });
     return NextResponse.json({
-      success: true, inboundId: inboundRef.id,
+      success: true, inboundId: inboundRef.id, lots_created: lotsCreated, ...(unassignedInbound.length > 0 ? { lot_unassigned_inbound: unassignedInbound } : {}),
       ...(qmsPlan?.qmsSubscribed ? { qms_pending: qmsResult.qms_pending } : {}),
       ...(capCheck?.over ? { capacity_warning: { capacity: capCheck.capacity, used: capCheck.used, incomingPallets: capCheck.incomingPallets } } : {}),
     });

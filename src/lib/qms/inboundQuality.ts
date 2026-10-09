@@ -122,7 +122,7 @@ export function writeQmsInboundInTx(
   rawItems: Array<Record<string, unknown>>,
   uid: string,
   poId?: string,
-  whId?: string
+  whId?: string, v2ByItem?: Record<string, any>, skipLegacyItemIds?: Set<string>
 ): { qms_pending: number } {
   if (!plan || !plan.qmsSubscribed) {
     return { qms_pending: 0 };
@@ -144,12 +144,13 @@ export function writeQmsInboundInTx(
     const itemId = String(item.item_id);
     const specInfo = plan.itemSpecs[itemId];
 
+    const hasSpec = Boolean(specInfo);
+    if (!hasSpec && skipLegacyItemIds?.has(itemId)) continue;
+    const qualityStatus = hasSpec ? 'PENDING_INSPECTION' : 'RELEASED';
+
     const lotDocNumber = `LOT-${kstYmd}-${inboundHash8}-${idx + 1}`;
     const lotDocId = `LOT_${inboundRef.id}_${idx}`;
     const lotRef = companyRef.collection('InventoryLots').doc(lotDocId);
-
-    const hasSpec = Boolean(specInfo);
-    const qualityStatus = hasSpec ? 'PENDING_INSPECTION' : 'RELEASED';
 
     transaction.set(lotRef, {
       lot_number: lotDocNumber, sku_code: itemId, item_name: item.item_name || '',
@@ -157,6 +158,7 @@ export function writeQmsInboundInTx(
       inbound_id: inboundRef.id, po_id: finalPoId, warehouse_id: finalWhId,
       inventory_list_id: finalWhId, inventory_item_id: String(item.inventory_item_id || item.item_id),
       supplier_id: poData.supplier_id || poData.vendor_id || null, created_by: uid, created_at: nowIso, updated_at: nowIso,
+      ...(v2ByItem?.[itemId] || {}),
     });
 
     if (hasSpec && finalWhId) {
