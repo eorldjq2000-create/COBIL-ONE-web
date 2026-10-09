@@ -7667,5 +7667,7 @@
   "collection.fx.per100Yen": "100엔당",
   "mrp.createProductionOrder": "생산지시 생성",
   "mrp.createProductionOrderConfirm": "MRP 결과대로 생산지시를 만듭니다. 진행할까요?",
-  "mrp.alreadyCreated": "이미 생성된 생산지시입니다"
+  "mrp.alreadyCreated": "이미 생성된 생산지시입니다",
+  "sales.report.rangeExceeded": "조회 기간은 최대 366일입니다. 기간을 나눠 조회하세요.",
+  "sales.report.splitHint": "기간을 나눠 조회하세요"
 }

@@ -11,15 +11,9 @@ const numberFormatter = new Intl.NumberFormat('ko-KR');
 export default function SalesReportPanel() {
   const { t, formatCurrency } = useLanguage();
   const {
-    from,
-    to,
-    data,
-    loading,
-    error,
-    isForbidden,
-    setThisMonth,
-    setLastMonth,
-    setThisYear,
+    from, to, data, loading,
+    error, errorCode, isForbidden,
+    setThisMonth, setLastMonth, setThisYear,
     handleCustomRange,
   } = useSalesReport();
 
@@ -64,7 +58,7 @@ export default function SalesReportPanel() {
           {data?.truncated && (
             <span className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300 rounded-lg">
               <AlertTriangle className="w-3.5 h-3.5" />
-              {t('5,000건까지만 집계했습니다')}
+              {t('5,000건까지만 집계했습니다')} — {t('sales.report.splitHint') || '기간을 나눠 조회하세요'}
             </span>
           )}
         </div>
@@ -129,7 +123,13 @@ export default function SalesReportPanel() {
       </div>
 
       {loading && <div className="text-center py-8 text-xs font-bold text-neutral-400">{t('조회 중...')}</div>}
-      {error && <div className="text-center py-8 text-xs font-bold text-red-500">{t('데이터를 불러오지 못했습니다.')}</div>}
+      {error && (
+        <div className="text-center py-8 text-xs font-bold text-red-500">
+          {errorCode === 'RANGE_EXCEEDED'
+            ? t('sales.report.rangeExceeded') || '조회 기간은 최대 366일입니다. 기간을 나눠 조회하세요.'
+            : t('데이터를 불러오지 못했습니다.')}
+        </div>
+      )}
 
       {!loading && !error && data && (
         <div className="space-y-5">

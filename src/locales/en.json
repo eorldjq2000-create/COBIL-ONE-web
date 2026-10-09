@@ -7530,5 +7530,7 @@
   "collection.fx.per100Yen": "per 100 JPY",
   "mrp.createProductionOrder": "Create production order",
   "mrp.createProductionOrderConfirm": "Create a production order from this MRP result?",
-  "mrp.alreadyCreated": "Already created"
+  "mrp.alreadyCreated": "Already created",
+  "sales.report.rangeExceeded": "The period can be up to 366 days. Please split the range.",
+  "sales.report.splitHint": "Split the period"
 }

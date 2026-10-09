@@ -11,6 +11,7 @@ export interface WarehouseShortsItem {
   safety: number | null;
   shortage: number | null;
   quantity: number;
+  leadTimeDays?: number | null;
   relations: Array<{ id: string; name: string; detail: string }>;
   logs: Array<{ id: string; timestamp: string; user: string; action: string }>;
 }

@@ -4,6 +4,7 @@ export interface ShortagePrRow {
   shortage?: number | null;
   quantity?: number;
   safety?: number | null;
+  leadTimeDays?: number | null;
 }
 
 export interface PurchaseRequestBody {
@@ -69,13 +70,17 @@ export function addDaysToKstDate(dateStr: string, days: number): string {
 }
 
 /**
- * 구매요청 Body 생성: rows 최대 50개, needed_by = todayKst + 7일
+ * 구매요청 Body 생성: rows 최대 50개, needed_by = todayKst + (선택 행의 max leadTimeDays 또는 7일)
  */
 export function buildPrBody(
   rows: ShortagePrRow[],
   todayKst: string
 ): PurchaseRequestBody {
-  const needed_by = addDaysToKstDate(todayKst, 7);
+  const leadTimes = rows
+    .map((r) => r.leadTimeDays)
+    .filter((d): d is number => typeof d === 'number' && Number.isFinite(d) && d >= 1);
+  const days = leadTimes.length > 0 ? Math.max(...leadTimes) : 7;
+  const needed_by = addDaysToKstDate(todayKst, days);
   return {
     title: '부족재고 보충 ' + todayKst,
     reason: '부족재고 화면에서 생성',

@@ -7502,5 +7502,7 @@
   "collection.fx.per100Yen": "每100日元",
   "mrp.createProductionOrder": "创建生产指令",
   "mrp.createProductionOrderConfirm": "按此MRP结果创建生产指令？",
-  "mrp.alreadyCreated": "已创建"
+  "mrp.alreadyCreated": "已创建",
+  "sales.report.rangeExceeded": "查询期间最长366天，请分段查询。",
+  "sales.report.splitHint": "请分段查询"
 }

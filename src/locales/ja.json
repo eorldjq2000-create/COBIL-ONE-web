@@ -7504,5 +7504,7 @@
   "collection.fx.per100Yen": "100円あたり",
   "mrp.createProductionOrder": "製造指示を作成",
   "mrp.createProductionOrderConfirm": "このMRP結果で製造指示を作成しますか？",
-  "mrp.alreadyCreated": "作成済みです"
+  "mrp.alreadyCreated": "作成済みです",
+  "sales.report.rangeExceeded": "照会期間は最大366日です。期間を分けて照会してください。",
+  "sales.report.splitHint": "期間を分けて照会してください"
 }

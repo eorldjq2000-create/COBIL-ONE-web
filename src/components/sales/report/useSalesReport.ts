@@ -19,25 +19,30 @@ export function useSalesReport() {
   const [data, setData] = useState<SalesReportResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
 
   const fetchData = useCallback(async (f: string, t: string) => {
     setLoading(true);
     setError(null);
+    setErrorCode(null);
     try {
       const res = await fetch(`/api/sales/report?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`);
       if (res.status === 403) {
         setIsForbidden(true);
         setData(null);
+        setErrorCode(null);
         return;
       }
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
+        setErrorCode(typeof body.code === 'string' ? body.code : null);
         throw new Error(body.error || 'Failed to fetch sales report');
       }
       const json = await res.json();
       setData(json);
       setIsForbidden(false);
+      setErrorCode(null);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Unknown error');
       setData(null);
@@ -88,6 +93,7 @@ export function useSalesReport() {
     data,
     loading,
     error,
+    errorCode,
     isForbidden,
     setThisMonth,
     setLastMonth,

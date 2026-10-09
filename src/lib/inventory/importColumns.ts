@@ -19,7 +19,7 @@ export const IMPORT_FIELD_DEFINITIONS: Record<ImportField, ImportFieldMeta> = {
   item_name: { key: 'item_name', label: '자재명', required: true, aliases: ['자재명', 'item_name', '품목명', '자재', '품목', 'name'] },
   sku_code: { key: 'sku_code', label: '바코드(SKU)', aliases: ['바코드(sku)', '바코드', 'sku_code', 'sku', '품번', '자재코드'] },
   spec: { key: 'spec', label: '규격', aliases: ['규격', 'spec', '사양'] },
-  location: { key: 'location', label: '보관위치', aliases: ['보관위치', '위치', 'location', '창고위치', '로케이션'] },
+  location: { key: 'location', label: '보관위치', aliases: ['보관위치', '위치', 'location', '창고위치', '로케이션', '위치코드', 'location_code'] },
   item_type: { key: 'item_type', label: '품목구분', aliases: ['품목구분', '자재유형', '구분', 'item_type', '유형', '분류'] },
   expiration_date: { key: 'expiration_date', label: '유통기한', aliases: ['유통기한', 'expiration_date', '만료일'] },
   quantity: { key: 'quantity', label: '수량', numeric: true, aliases: ['수량', 'quantity', 'qty', '재고수량', '입고수량'] },

@@ -67,7 +67,7 @@ export function useShortsItems({ company_code, userName, formatCurrency, t }: Us
         (snapshot) => {
           if (isCancelled) return;
           const docs: WarehouseShortsItem[] = snapshot.docs
-            .map((d) => {
+            .map((d): WarehouseShortsItem | null => {
               const data = d.data();
               if (data.is_deleted === true) return null;
 
@@ -110,6 +110,7 @@ export function useShortsItems({ company_code, userName, formatCurrency, t }: Us
                 safety,
                 shortage,
                 quantity: qty,
+                leadTimeDays: Number.isInteger(data.lead_time_days) && data.lead_time_days >= 1 ? data.lead_time_days : null,
                 relations: [
                   { id: "r1", name: t("소속 창고"), detail: listName },
                   { id: "r2", name: t("현재 수량 / 안전 재고"), detail: `${numFmt.format(qty)} EA / ${safetyDetail}` },
