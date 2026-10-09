@@ -1,6 +1,5 @@
 import { adminDb } from '@/lib/firebaseAdmin';
 import { toKstDateTimeString } from '@/lib/kst';
-import { docBranchUid } from '@/lib/branch/docBranch';
 import type { InsuranceFilingState } from '@/lib/hr/insurance/types';
 
 const STATE_RANK: Record<string, number> = {
@@ -53,6 +52,14 @@ export async function updateInsuranceFilingState(
   return { success: true, id, filing_state: newState };
 }
 
+const ALLOWED_PROFILE_FIELDS = [
+  'business_reg_no',
+  'insurance_site_no',
+  'employer_name',
+  'company_name',
+  'phone',
+] as const;
+
 export async function getHrFilingProfile(company_code: string) {
   const profileRef = adminDb
     .collection('Companies')
@@ -60,14 +67,24 @@ export async function getHrFilingProfile(company_code: string) {
     .collection('HrFilingProfile')
     .doc('main');
   const snap = await profileRef.get();
-  return snap.exists ? snap.data() : null;
+  if (!snap.exists) return null;
+  const data = snap.data() || {};
+  const projected: Record<string, any> = {};
+  for (const field of ALLOWED_PROFILE_FIELDS) {
+    if (data[field] !== undefined) {
+      projected[field] = data[field];
+    }
+  }
+  if (data.updated_at !== undefined) projected.updated_at = data.updated_at;
+  if (data.updated_by !== undefined) projected.updated_by = data.updated_by;
+  return projected;
 }
 
 export async function updateHrFilingProfile(
   company_code: string,
   body: any,
   operator_uid: string,
-  userData: any
+  _userData?: any
 ) {
   const profileRef = adminDb
     .collection('Companies')
@@ -75,12 +92,15 @@ export async function updateHrFilingProfile(
     .collection('HrFilingProfile')
     .doc('main');
 
-  const profileData = {
-    ...body,
+  const profileData: Record<string, any> = {
     updated_at: toKstDateTimeString(),
     updated_by: operator_uid,
-    branch_uid: docBranchUid({ actor: userData }),
   };
+  for (const field of ALLOWED_PROFILE_FIELDS) {
+    if (body && body[field] !== undefined) {
+      profileData[field] = body[field];
+    }
+  }
 
   await profileRef.set(profileData, { merge: true });
   return profileData;

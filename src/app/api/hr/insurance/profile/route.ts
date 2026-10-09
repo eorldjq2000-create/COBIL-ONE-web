@@ -7,6 +7,10 @@ import {
 } from '@/services/hr/insurance/insuranceService';
 import { containsResidentNumber } from '@/services/hr/insurance/insuranceValidation';
 import { guardInsuranceRequest } from '../insuranceGuard';
+import { adminDb } from '@/lib/firebaseAdmin';
+import { readBranchSwitch } from '@/lib/branch/serverScope';
+import { isCompanyWide } from '@/lib/branch/branchScope';
+import { parseHrFilingProfile } from '@/lib/hr/insurance/profileSchema';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +33,14 @@ export async function PUT(req: NextRequest) {
     if (!guard.success) return guard.response;
     const { company_code, uid, userData } = guard.context;
 
+    const isIsolated = await readBranchSwitch(adminDb, company_code);
+    if (isIsolated && !isCompanyWide(userData)) {
+      return NextResponse.json(
+        { error: 'PROFILE_COMPANY_WIDE_ONLY' },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     if (containsResidentNumber(body)) {
       return NextResponse.json(
@@ -37,9 +49,17 @@ export async function PUT(req: NextRequest) {
       );
     }
 
+    const parsed = parseHrFilingProfile(body);
+    if (!parsed.ok) {
+      return NextResponse.json(
+        { error: 'INVALID_PROFILE', errors: parsed.errors },
+        { status: 400 }
+      );
+    }
+
     const profile = await updateHrFilingProfile(
       company_code,
-      body,
+      parsed.profile,
       uid,
       userData
     );
