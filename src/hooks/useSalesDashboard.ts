@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { toKstDateString } from '@/lib/kst'
 import { useAuth } from '@/contexts/AuthContext'
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
 import { DEMO_COLLECTIONS, DEMO_SALES_ORDERS } from '@/lib/demoData'
@@ -45,9 +46,14 @@ export function useSalesDashboard() {
     client: '',
     client_id: '',
     amount: '',
-    date: new Date().toISOString().slice(0, 10),
+    date: toKstDateString(),
     memo: '',
     method: '통장입금',
+    is_fx: false,
+    currency: 'USD',
+    foreign_amount: '',
+    booking_rate: '',
+    settlement_rate: '',
   })
   const [isSubmittingCollection, setIsSubmittingCollection] = useState(false)
   const [search, setSearch] = useState('')

@@ -7494,5 +7494,12 @@
   "journal.bulk.confirm_ask": "表示中の承認待ち伝票をすべて確定します。確定後は反対仕訳でのみ取り消せます。続行しますか？",
   "ai.feedback.reason_prompt": "改善してほしい点は？(任意)",
   "ai.feedback.thanks": "ご意見ありがとうございます",
-  "production.gantt.empty": "表示する製造指示がありません。"
+  "production.gantt.empty": "表示する製造指示がありません。",
+  "collection.fx.toggle": "外貨入金",
+  "collection.fx.foreignAmount": "外貨金額",
+  "collection.fx.bookingRate": "計上レート",
+  "collection.fx.bookingHint": "売上計上時のレート（手入力）",
+  "collection.fx.settlementRate": "決済レート",
+  "collection.fx.krwPreview": "ウォン換算",
+  "collection.fx.per100Yen": "100円あたり"
 }

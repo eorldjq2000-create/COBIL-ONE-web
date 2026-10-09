@@ -7492,5 +7492,12 @@
   "journal.bulk.confirm_ask": "将确认所有显示的待审批凭证。确认后只能通过冲销凭证撤销。是否继续？",
   "ai.feedback.reason_prompt": "哪里可以改进？(可选)",
   "ai.feedback.thanks": "感谢您的反馈",
-  "production.gantt.empty": "没有可显示的生产指令。"
+  "production.gantt.empty": "没有可显示的生产指令。",
+  "collection.fx.toggle": "外币收款",
+  "collection.fx.foreignAmount": "外币金额",
+  "collection.fx.bookingRate": "入账汇率",
+  "collection.fx.bookingHint": "销售入账时的汇率（手动输入）",
+  "collection.fx.settlementRate": "结算汇率",
+  "collection.fx.krwPreview": "韩元折算",
+  "collection.fx.per100Yen": "每100日元"
 }

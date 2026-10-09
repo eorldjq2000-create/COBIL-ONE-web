@@ -7520,5 +7520,12 @@
   "journal.bulk.confirm_ask": "Confirm all pending journal entries shown? Posted entries can only be undone by a reversing entry.",
   "ai.feedback.reason_prompt": "What could be better? (optional)",
   "ai.feedback.thanks": "Thanks for your feedback",
-  "production.gantt.empty": "No production orders to show."
+  "production.gantt.empty": "No production orders to show.",
+  "collection.fx.toggle": "Foreign currency",
+  "collection.fx.foreignAmount": "Foreign amount",
+  "collection.fx.bookingRate": "Booking rate",
+  "collection.fx.bookingHint": "Rate when the sale was booked (enter manually)",
+  "collection.fx.settlementRate": "Settlement rate",
+  "collection.fx.krwPreview": "KRW equivalent",
+  "collection.fx.per100Yen": "per 100 JPY"
 }

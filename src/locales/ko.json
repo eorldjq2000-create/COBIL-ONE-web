@@ -7657,5 +7657,12 @@
   "journal.bulk.confirm_ask": "표시 중인 승인 대기 전표를 모두 확정합니다. 확정 후에는 역분개로만 되돌릴 수 있습니다. 진행할까요?",
   "ai.feedback.reason_prompt": "어떤 점이 아쉬웠나요? (선택)",
   "ai.feedback.thanks": "의견 감사합니다",
-  "production.gantt.empty": "표시할 생산지시가 없습니다."
+  "production.gantt.empty": "표시할 생산지시가 없습니다.",
+  "collection.fx.toggle": "외화 수금",
+  "collection.fx.foreignAmount": "외화 금액",
+  "collection.fx.bookingRate": "발생 환율",
+  "collection.fx.bookingHint": "매출을 잡을 때의 환율(직접 입력)",
+  "collection.fx.settlementRate": "정산 환율",
+  "collection.fx.krwPreview": "원화 환산",
+  "collection.fx.per100Yen": "100엔당"
 }

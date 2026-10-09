@@ -1,9 +1,11 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, Save } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import ModalPortal from "@/components/common/ModalPortal";
+import CollectionFxFields from './CollectionFxFields';
+import { computeKrwAmount } from './fxCollection.logic';
 
 interface CollectionFormModalProps {
   colForm: any;
@@ -18,6 +20,21 @@ export default function CollectionFormModal({
   colForm, setColForm, clients, onClose, onSubmit, isSubmitting
 }: CollectionFormModalProps) {
     const { t } = useLanguage();
+    const isFx = Boolean(colForm?.is_fx);
+
+    useEffect(() => {
+      if (isFx) {
+        const calculated = computeKrwAmount(
+          colForm?.currency || 'USD',
+          Number(colForm?.foreign_amount),
+          Number(colForm?.settlement_rate)
+        );
+        const nextAmount = calculated != null ? String(calculated) : '';
+        if (colForm?.amount !== nextAmount) {
+          setColForm((prev: any) => ({ ...prev, amount: nextAmount }));
+        }
+      }
+    }, [isFx, colForm?.currency, colForm?.foreign_amount, colForm?.settlement_rate]);
   return (
     <ModalPortal>
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
@@ -87,6 +104,8 @@ export default function CollectionFormModal({
             </select>
           </div>
 
+          <CollectionFxFields colForm={colForm} setColForm={setColForm} t={t} />
+
           <div className="space-y-1">
             <label htmlFor="collectionformmodal-input-4" className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('금액 (원)')}<span className="text-red-500">*</span></label>
             <input id="collectionformmodal-input-4"
@@ -94,7 +113,8 @@ export default function CollectionFormModal({
               value={colForm.amount}
               onChange={e => setColForm({ ...colForm, amount: e.target.value })}
               placeholder="0"
-              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-800 focus:ring-2 focus:ring-blue-500 dark:text-white"
+              readOnly={isFx}
+              className={`w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-800 focus:ring-2 focus:ring-blue-500 dark:text-white ${isFx ? 'bg-gray-100 dark:bg-neutral-900 cursor-not-allowed text-gray-500' : ''}`}
               required
             />
           </div>
