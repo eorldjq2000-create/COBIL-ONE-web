@@ -39,6 +39,7 @@ export const ISOLATED_COLLECTIONS = [
   'Returns',
   'SalesOrders',
   'Shipments',
+  'TaxInvoices',
   'WorkOrders',
   'clientReceivables',
 ] as const;

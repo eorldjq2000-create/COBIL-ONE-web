@@ -7,7 +7,8 @@ import SubscriptionGuard from '@/components/SubscriptionGuard';
 import { AlertTriangle, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
-import { doc, getDoc, collection, query, orderBy, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, collection, query, orderBy } from 'firebase/firestore';
+import { subscribeScoped } from '@/lib/branch/clientScope';
 import { db } from '@/lib/firebase';
 import { TaxInvoice } from '@/hooks/useTaxFinance';
 import { hasPermission } from '@/utils/permissions';
@@ -18,10 +19,8 @@ import { VatConfigCard } from '../components/VatConfigCard';
 import { VatFallbackSection } from '../components/VatFallbackSection';
 import { VatInvoicesTable } from '../components/VatInvoicesTable';
 
-const inputCls =
-  "px-2.5 py-1.5 text-xs bg-gray-50 dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg text-gray-700 dark:text-gray-200";
-const exportBtnCls =
-  "flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition disabled:opacity-50";
+const inputCls = "px-2.5 py-1.5 text-xs bg-gray-50 dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg text-gray-700 dark:text-gray-200";
+const exportBtnCls = "flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition disabled:opacity-50";
 const fmtNum = (n: number) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 export default function VatContent() {
@@ -39,7 +38,7 @@ export default function VatContent() {
 
   const [configEnabled, setConfigEnabled] = useState(false);
   const [provider, setProvider] = useState<'POPBILL' | 'HOMETAX_DIRECT' | 'CARD_SCRAPING'>('POPBILL');
-  const [apiKey, setApiKey] = useState('');
+  const [hasApiKey, setHasApiKey] = useState(false);
   const [apiSecret, setApiSecret] = useState('');
   const [hasSecret, setHasSecret] = useState(false);
 
@@ -55,7 +54,7 @@ export default function VatContent() {
           if (data.success && data.apiConfig) {
             setConfigEnabled(data.apiConfig.enabled ?? false);
             setProvider(data.apiConfig.provider || 'POPBILL');
-            setApiKey(data.apiConfig.apiKey || '');
+            setHasApiKey(Boolean(data.apiConfig.hasApiKey));
             setHasSecret(Boolean(data.apiConfig.hasApiSecret));
             setApiSecret(data.apiConfig.hasApiSecret ? '••••••••' : '');
             setIsApiConnected(data.apiConfig.enabled);
@@ -77,7 +76,7 @@ export default function VatContent() {
   useEffect(() => {
     if (!appUser?.company_code) { setTaxInvoices([]); setLoading(false); return; }
     const q = query(collection(db, 'Companies', appUser.company_code, 'TaxInvoices'), orderBy('created_at', 'desc'));
-    const unsubscribe = onSnapshot(q, (s) => {
+    const unsubscribe = subscribeScoped(q, (s) => {
       setTaxInvoices(s.docs.map((d) => ({ id: d.id, ...d.data() } as TaxInvoice)));
       setLoading(false);
     }, (err) => { console.error('TaxInvoices error:', err); setLoading(false); });
@@ -186,7 +185,7 @@ export default function VatContent() {
         <VatConfigCard company_code={appUser?.company_code ?? undefined}
           configEnabled={configEnabled} setConfigEnabled={setConfigEnabled}
           provider={provider} setProvider={setProvider}
-          apiKey={apiKey} setApiKey={setApiKey}
+          hasApiKey={hasApiKey} setHasApiKey={setHasApiKey}
           apiSecret={apiSecret} setApiSecret={setApiSecret}
           hasSecret={hasSecret} setHasSecret={setHasSecret}
           setIsApiConnected={setIsApiConnected} />

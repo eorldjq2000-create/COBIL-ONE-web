@@ -119,6 +119,7 @@ export async function processVatFallback({
       type: parsed.type, client: parsed.client, supply_amount: parsed.supply_amount,
       tax_amount: parsed.tax_amount, date: parsed.date, app_no: parsed.app_no,
       status: 'SUCCESS', fileObjectKey: objectKey, created_at: timestamp, created_by: uid,
+      branch_uid,
     };
 
     const pvatId = journalDocId || (invoiceDocId.includes('_') ? `PVAT_${invoiceDocId}` : `PVAT_${invoiceDocId}`);

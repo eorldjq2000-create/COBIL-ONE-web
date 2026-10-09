@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { db } from "@/lib/firebase";
 import { collection, query, onSnapshot, orderBy } from "firebase/firestore";
+import { subscribeScoped } from "@/lib/branch/clientScope";
 import { TaxInvoice, CardTransaction } from "./types";
 
 export function useTaxSubscriptions(company_code?: string) {
@@ -21,7 +22,7 @@ export function useTaxSubscriptions(company_code?: string) {
       orderBy("created_at", "desc")
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribe = subscribeScoped(q, (snapshot) => {
       const docs = snapshot.docs.map(d => ({ ...(d.data() as TaxInvoice), id: d.id }));
       setTaxInvoices(docs);
       setLoading(false);

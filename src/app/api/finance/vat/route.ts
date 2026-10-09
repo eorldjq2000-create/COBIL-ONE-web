@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
+import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import { calculateVatSummary, encryptSecret, VatApiConfig, VatTransactionItem } from '@/lib/finance/vatParser';
 
 export async function GET(request: NextRequest) {
@@ -13,14 +14,24 @@ export async function GET(request: NextRequest) {
     }
 
     const company_code = authResult.userData.company_code;
-
+    const role = authResult.userData.role;
+    const uid = authResult.uid || (authResult.userData as any).uid;
     const adminDb = getAdminDb();
+
+    if (role !== 'master' && role !== 'admin' && (uid || role)) {
+      const allowed = await checkViewPermission(uid || '', company_code, 'canViewFinance', adminDb, authResult.userData);
+      if (!allowed) {
+        return NextResponse.json({ error: '재무 조회 권한이 없습니다.', code: 'FORBIDDEN' }, { status: 403 });
+      }
+    }
+
     const configDoc = await adminDb.doc(`Companies/${company_code}/Settings/VatApiConfig`).get();
     const apiConfigData = configDoc.exists ? configDoc.data() : null;
+    const rawApiKey = typeof apiConfigData?.apiKey === 'string' ? apiConfigData.apiKey.trim() : '';
     const apiConfig = {
       enabled: apiConfigData?.enabled ?? false,
       provider: apiConfigData?.provider || 'POPBILL',
-      apiKey: apiConfigData?.apiKey || '',
+      hasApiKey: rawApiKey.length > 0,
       hasApiSecret: !!apiConfigData?.apiSecretEncrypted,
     };
 
@@ -63,10 +74,13 @@ export async function POST(request: NextRequest) {
       }
 
       const encryptedSecret = apiConfig.apiSecret ? encryptSecret(apiConfig.apiSecret) : undefined;
+      const keyToSave = typeof apiConfig.apiKey === 'string' && apiConfig.apiKey.trim().length > 0
+        ? apiConfig.apiKey.trim()
+        : undefined;
       await adminDb.doc(`Companies/${company_code}/Settings/VatApiConfig`).set({
         enabled: !!apiConfig.enabled,
         provider: apiConfig.provider || 'POPBILL',
-        apiKey: apiConfig.apiKey || '',
+        ...(keyToSave ? { apiKey: keyToSave } : {}),
         ...(encryptedSecret ? { apiSecretEncrypted: encryptedSecret } : {}),
         updated_at: new Date().toISOString(),
       }, { merge: true });

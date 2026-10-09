@@ -440,7 +440,7 @@ service cloud.firestore {
       }
 
       match /Settings/{settingId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && settingId != 'APIs';
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && settingId != 'APIs' && settingId != 'VatApiConfig';
       }
 
       match /CoinTransactions/{txId} {
@@ -710,7 +710,7 @@ service cloud.firestore {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
       }
       match /TaxInvoices/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
+        allow read: if (isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true))) && canSeeBranchDoc(companyCode, resource.data.get('branch_uid', null));
       }
       match /CardTransactions/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));

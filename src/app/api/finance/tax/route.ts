@@ -77,6 +77,8 @@ export async function POST(request: NextRequest) {
     const invoiceRef = companyDocRef.collection('TaxInvoices').doc();
     const batch = adminDb.batch();
 
+    const branch_uid = docBranchUid({ actor: userData, source: {} });
+
     const invoiceData: Record<string, any> = {
       type: type || '매출',
       client: resolvedClientName,
@@ -87,6 +89,7 @@ export async function POST(request: NextRequest) {
       app_no: '',
       created_at: FieldValue.serverTimestamp(),
       created_by: uid,
+      branch_uid,
     };
     if (validatedClientId) {
       invoiceData.client_id = validatedClientId;
@@ -99,7 +102,6 @@ export async function POST(request: NextRequest) {
       await ensureAccount135(adminDb, company_code);
       const postingMode = await getPostingMode(adminDb, company_code);
       const journalRef = companyDocRef.collection('JournalEntries').doc();
-      const branch_uid = docBranchUid({ actor: userData, source: invoiceData });
       const journalData = {
         type: 'MANUAL' as const,
         date: invoiceDate,

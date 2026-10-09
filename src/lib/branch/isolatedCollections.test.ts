@@ -4,8 +4,8 @@ import * as path from 'path';
 import { ISOLATED_COLLECTIONS } from './docBranch';
 
 describe('isolatedCollections - firestore.rules 격리 컬렉션 일치성 검증', () => {
-  it('ISOLATED_COLLECTIONS는 26개 컬렉션으로 구성되고 정렬되어 있다', () => {
-    expect(ISOLATED_COLLECTIONS).toHaveLength(26);
+  it('ISOLATED_COLLECTIONS는 27개 컬렉션으로 구성되고 정렬되어 있다', () => {
+    expect(ISOLATED_COLLECTIONS).toHaveLength(27);
     const sortedCopy = [...ISOLATED_COLLECTIONS].sort();
     expect([...ISOLATED_COLLECTIONS]).toEqual(sortedCopy);
   });

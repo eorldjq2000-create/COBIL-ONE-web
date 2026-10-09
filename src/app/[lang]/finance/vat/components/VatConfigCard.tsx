@@ -12,8 +12,8 @@ interface VatConfigCardProps {
   setConfigEnabled: (val: boolean) => void;
   provider: 'POPBILL' | 'HOMETAX_DIRECT' | 'CARD_SCRAPING';
   setProvider: (val: 'POPBILL' | 'HOMETAX_DIRECT' | 'CARD_SCRAPING') => void;
-  apiKey: string;
-  setApiKey: (val: string) => void;
+  hasApiKey: boolean;
+  setHasApiKey: (val: boolean) => void;
   apiSecret: string;
   setApiSecret: (val: string) => void;
   hasSecret: boolean;
@@ -27,8 +27,8 @@ export function VatConfigCard({
   setConfigEnabled,
   provider,
   setProvider,
-  apiKey,
-  setApiKey,
+  hasApiKey,
+  setHasApiKey,
   apiSecret,
   setApiSecret,
   hasSecret,
@@ -37,6 +37,7 @@ export function VatConfigCard({
 }: VatConfigCardProps) {
   const { t } = useLanguage();
   const apiFetch = useApiClient();
+  const [apiKey, setApiKey] = useState('');
   const [savingConfig, setSavingConfig] = useState(false);
 
   const handleSaveConfig = async (e: React.FormEvent) => {
@@ -46,6 +47,7 @@ export function VatConfigCard({
     setSavingConfig(true);
     try {
       const payloadSecret = apiSecret === '••••••••' ? undefined : apiSecret;
+      const trimmedKey = apiKey.trim();
       const res = await apiFetch('/api/finance/vat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -54,7 +56,7 @@ export function VatConfigCard({
           apiConfig: {
             enabled: configEnabled,
             provider,
-            apiKey,
+            ...(trimmedKey ? { apiKey: trimmedKey } : {}),
             ...(payloadSecret ? { apiSecret: payloadSecret } : {}),
           },
         }),
@@ -67,6 +69,10 @@ export function VatConfigCard({
 
       toast.success(t('VAT API 연동 설정이 안전하게 저장되었습니다.'));
       setIsApiConnected(configEnabled);
+      if (trimmedKey) {
+        setHasApiKey(true);
+        setApiKey('');
+      }
       if (payloadSecret) {
         setHasSecret(true);
         setApiSecret('••••••••');
@@ -126,7 +132,7 @@ export function VatConfigCard({
               <input
                 id="vat-api-key-input"
                 type="text"
-                placeholder={t('API Key 입력')}
+                placeholder={hasApiKey ? t('저장됨') : t('API Key 입력')}
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 className="w-full text-sm pl-9 pr-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"

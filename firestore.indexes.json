@@ -367,6 +367,20 @@
       ]
     },
     {
+      "collectionGroup": "TaxInvoices",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "branch_uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "created_at",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "Timesheets",
       "queryScope": "COLLECTION",
       "fields": [
