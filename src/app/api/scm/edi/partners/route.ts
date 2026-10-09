@@ -56,11 +56,11 @@ export async function GET(req: NextRequest) {
     if (auth.status !== 200 || !auth.userData) {
       return NextResponse.json({ error: auth.error || 'UNAUTHORIZED' }, { status: auth.status || 401 });
     }
-    if (!canEdiView(auth.userData)) {
+    const db = getAdminDb();
+    if (!(await canEdiView(auth as any, db))) {
       return NextResponse.json({ error: 'EDI_FORBIDDEN' }, { status: 403 });
     }
 
-    const db = getAdminDb();
     const result = await listPartners(db, auth as any);
     return NextResponse.json(result, { status: 200 });
   } catch (err) {

@@ -191,6 +191,6 @@ export async function getPartner(db: Firestore | any, actor: ActorContext, id: s
   if (data.archived_at) throw new EdiServiceError(404, 'PARTNER_NOT_FOUND');
   const switchOn = await readBranchSwitch(db, cc);
   if (!canSeeDoc(actor.userData, switchOn, data, actor.uid)) throw new EdiServiceError(404, 'PARTNER_NOT_FOUND');
-  if (!canEdiView(actor.userData)) throw new EdiServiceError(403, 'EDI_FORBIDDEN');
+  if (!(await canEdiView(actor, db))) throw new EdiServiceError(403, 'EDI_FORBIDDEN');
   return { partner: projectPartner({ id: snap.id, ...data }) };
 }

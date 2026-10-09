@@ -8,6 +8,16 @@ import * as fbAdmin from '@/lib/firebase-admin';
 vi.mock('@/lib/api-auth');
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: vi.fn(), adminApp: {} }));
 
+let activeServerPermissions: Record<string, boolean> = {};
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkWritePermission: vi.fn(async (_uid: string, _cc: string, moduleKey: string) => {
+    return activeServerPermissions[moduleKey] === true;
+  }),
+  checkViewPermission: vi.fn(async (_uid: string, _cc: string, key: string) => {
+    return activeServerPermissions[key] === true;
+  }),
+}));
+
 describe('EDI Partners Isolation & Permissions Matrix (§8-7, §8-8)', () => {
   let writeCalls = 0;
   let secretsReadCalls = 0;
@@ -75,6 +85,7 @@ describe('EDI Partners Isolation & Permissions Matrix (§8-7, §8-8)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    activeServerPermissions = {};
     writeCalls = 0;
     secretsReadCalls = 0;
     companyData = {
@@ -126,6 +137,7 @@ describe('EDI Partners Isolation & Permissions Matrix (§8-7, §8-8)', () => {
   });
 
   it('§8-8 Permission Matrix: canViewSales has GET only, canWriteSales/canManageWarehouse lack settings', async () => {
+    activeServerPermissions = { canViewSales: true };
     const viewOnly = { uid: 'uVO', userData: { company_code: 'COMP_A', role: 'staff', branch_uid: 'BRANCH_A', custom_permissions: { canViewSales: true } }, status: 200 };
     (authLib.verifyUser as any).mockResolvedValue(viewOnly);
     const params = { id: 'part_A_myBranch' };
@@ -137,6 +149,7 @@ describe('EDI Partners Isolation & Permissions Matrix (§8-7, §8-8)', () => {
     expect(writeCalls).toBe(0);
 
     for (const perm of ['canWriteSales', 'canManageWarehouse']) {
+      activeServerPermissions = { [perm]: true };
       const staffUser = { uid: 'uS', userData: { company_code: 'COMP_A', role: 'staff', branch_uid: 'BRANCH_A', custom_permissions: { [perm]: true } }, status: 200 };
       (authLib.verifyUser as any).mockResolvedValue(staffUser);
       expect((await createPost(new NextRequest('http://localhost/api/scm/edi/partners', { method: 'POST', headers: { 'Idempotency-Key': 'k' }, body: '{}' }))).status).toBe(403);
@@ -146,6 +159,7 @@ describe('EDI Partners Isolation & Permissions Matrix (§8-7, §8-8)', () => {
   });
 
   it('§8-8 Branch Isolation: Branch A user accessing Branch B partner gets 404 across all routes with 0 writes', async () => {
+    activeServerPermissions = { canViewSales: true, canWriteSales: true };
     const userA = {
       uid: 'uA',
       userData: { company_code: 'COMP_A', role: 'staff', rank: '사원', branch_uid: 'BRANCH_A', custom_permissions: { canViewSales: true, canWriteSales: true } },
