@@ -27,8 +27,11 @@ export const LOGGED_PATH_PREFIXES = [
 export const DOWNLOAD_ROUTES = new Set([
   'POST /api/hr/recruiting/download-sar',
   'POST /api/settings/backups',
-  'GET /api/scm/edi/documents/[id]/raw',
 ]);
+
+export const DOWNLOAD_ROUTE_PATTERNS: RegExp[] = [
+  /^GET \/api\/scm\/edi\/documents\/[A-Za-z0-9_-]+\/raw$/,
+];
 
 export const VIEW_SCREEN_IDS = [
   'hr.staff',
@@ -99,7 +102,7 @@ export function isAccessLoggedPath(pathname: string): boolean {
 export function isServerDownload(method: string, pathname: string): boolean {
   const norm = normalizePath(pathname);
   const routeKey = `${(method || 'GET').toUpperCase()} ${norm}`;
-  return DOWNLOAD_ROUTES.has(routeKey);
+  return DOWNLOAD_ROUTES.has(routeKey) || DOWNLOAD_ROUTE_PATTERNS.some((pattern) => pattern.test(routeKey));
 }
 
 export function isValidScreenForKind(kind: 'VIEW' | 'DOWNLOAD', screen: string): boolean {

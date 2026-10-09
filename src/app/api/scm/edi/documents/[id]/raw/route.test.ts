@@ -115,8 +115,8 @@ describe('documents/[id]/raw route', () => {
   it('accessLogScope and apiModuleGate register the new routes (§8-15)', () => {
     expect(isAccessLoggedPath('/api/scm/edi/documents')).toBe(true);
     expect(isAccessLoggedPath('/api/scm/edi')).toBe(true);
-    expect(isServerDownload('GET', '/api/scm/edi/documents/[id]/raw')).toBe(true);
-    expect(isServerDownload('POST', '/api/scm/edi/documents/[id]/raw')).toBe(false);
+    expect(isServerDownload('GET', '/api/scm/edi/documents/OUT856_abc/raw')).toBe(true);
+    expect(isServerDownload('POST', '/api/scm/edi/documents/OUT856_abc/raw')).toBe(false);
 
     expect(API_ROUTE_MODULES['/api/scm/edi']).toEqual(['sales', 'scm']);
   });
