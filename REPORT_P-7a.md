@@ -10,6 +10,7 @@
 - [src/lib/portal/portalOrderView.ts](file:///A:/안티그래비티/코빌원/MY-DB-p-7a/src/lib/portal/portalOrderView.ts)
 - [src/lib/portal/portalOrderView.test.ts](file:///A:/안티그래비티/코빌원/MY-DB-p-7a/src/lib/portal/portalOrderView.test.ts)
 - [src/app/api/portal/isolation.test.ts](file:///A:/안티그래비티/코빌원/MY-DB-p-7a/src/app/api/portal/isolation.test.ts)
+- [src/lib/subscription/apiModuleGate.ts](file:///A:/안티그래비티/코빌원/MY-DB-p-7a/src/lib/subscription/apiModuleGate.ts)
 - [REPORT_P-7a.md](file:///A:/안티그래비티/코빌원/MY-DB-p-7a/REPORT_P-7a.md)
 
 ## 2. 라우트별 구현 결과
@@ -32,6 +33,9 @@
    - `portalOrderStage`: F15 상태 매핑 9종 및 연결 출하 배송완료 판정, 미인식 상태 `UNKNOWN` 반환.
    - `portalOrderView`: 내부 필드 7종 이상 원천 차단 확인.
    - `isolation.test.ts`: §9-A A-1 행렬 8종 전수 통과 (`orders/[id]`, 커서, `summary`, `me`, `SCOPE_MISMATCH`, 내부 토큰 거부, `Companies/C2` 경로 접근 0건 단언).
+6. **attempt 2 (apiModuleGate)**:
+   - `/api/portal`을 `API_ROUTE_MODULES`에 `EXEMPT`로 등록하여 모듈 구독 검사 예외 지정 (`requirePortalUser` 자체 인증 체계 준수).
+   - `src/lib/subscription` 커버리지 테스트 통과 확인.
 
 ## 3. verify 실행 결과 (exit code: 0)
 ```
@@ -43,10 +47,11 @@
 
  RUN  v4.1.11 A:/안티그래비티/코빌원/MY-DB-p-7a
 
- Test Files  17 passed (17)
-      Tests  123 passed (123)
-   Start at  21:51:16
-   Duration  9.76s (transform 8.37s, setup 0ms, import 19.42s, tests 1.75s, environment 3ms)
+
+ Test Files  27 passed (27)
+      Tests  171 passed (171)
+   Start at  22:02:14
+   Duration  2.20s (transform 2.77s, setup 0ms, import 7.28s, tests 1.31s, environment 5ms)
 
 [Portal Auth Points Gate] PASS (모든 검사 통과)
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)

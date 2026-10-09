@@ -15,6 +15,8 @@ export const API_ROUTE_MODULES: Record<string, ApiRouteGateTarget> = {
   '/api/apply': 'EXEMPT', '/api/health': 'EXEMPT', '/api/firebase-config': 'EXEMPT',
   '/api/notifications': 'EXEMPT', '/api/dashboard': 'EXEMPT', '/api/finance/weather': 'EXEMPT',
   '/api/finance/currency/snapshot': 'EXEMPT', '/api/scm': 'EXEMPT', '/api/collaboration': 'EXEMPT',
+  // 포털은 requirePortalUser(별도 인증·회사 구독 상태 검사 F12-5)
+  '/api/portal': 'EXEMPT',
 
   // core
   '/api/collaboration/calendar': ['core'],
