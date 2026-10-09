@@ -21,11 +21,13 @@ export const LOGGED_PATH_PREFIXES = [
   '/api/audit/access-logs',
   '/api/audit/access-log-reviews',
   '/api/logistics/parcel',
+  '/api/scm/edi',
 ] as const;
 
 export const DOWNLOAD_ROUTES = new Set([
   'POST /api/hr/recruiting/download-sar',
   'POST /api/settings/backups',
+  'GET /api/scm/edi/documents/[id]/raw',
 ]);
 
 export const VIEW_SCREEN_IDS = [
