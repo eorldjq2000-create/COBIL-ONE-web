@@ -7,13 +7,14 @@ import { handleItemLocationUpdate } from './itemLocation';
 import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/applyStockChange';
 import { readLotOutCtx, lotPlanFromBody, assertLotsAllowed } from '@/lib/inventory/lots/wireLotOut';
 import { withLotMismatchMark } from '@/lib/inventory/lots/lotMismatch';
+import { parseUnitWeight } from '@/lib/inventory/unitWeight';
 
 export { InvalidPackFieldsError };
 
 export const EDITABLE_ITEM_FIELDS = [
   'item_name', 'sku_code', 'unit', 'quantity', 'price', 'safety_stock', 'max_stock', 'spec',
   'location', 'location_id', 'item_type', 'expiration_date', 'target_client', 'status',
-  'folder_id', 'pack_unit', 'pack_size', 'lead_time_days', 'moq', 'units_per_pallet',
+  'folder_id', 'pack_unit', 'pack_size', 'lead_time_days', 'moq', 'units_per_pallet', 'unit_weight_kg',
 ] as const;
 
 export interface UpdateInventoryItemParams {
@@ -53,6 +54,7 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
   for (const key of Object.keys(updateData)) {
     if (!(EDITABLE_ITEM_FIELDS as readonly string[]).includes(key)) throw new FieldNotEditableError(key);
   }
+  if ('unit_weight_kg' in updateData) updateData.unit_weight_kg = parseUnitWeight(updateData.unit_weight_kg);
 
   const rawLots = params.lots;
   const rawUnassigned = params.lot_unassigned_qty;
