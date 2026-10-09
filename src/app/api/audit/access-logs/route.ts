@@ -3,7 +3,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { loadDay, verifyDay, findAnomalies, DayData } from '@/lib/audit/accessLogSeal';
-import { hasPermission } from '@/utils/permissions/clientPermissions';
+import { isAuditManager } from '@/app/api/audit/auditManagerAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,8 +12,7 @@ export async function GET(req: NextRequest) {
     const auth = await verifyUser(req);
     if (!auth.userData) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     
-    const role = auth.userData.role;
-    const canManage = role === 'master' || role === 'admin' || hasPermission(auth.userData as any, 'canManageSettings');
+    const canManage = isAuditManager(auth.userData);
     if (!canManage) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

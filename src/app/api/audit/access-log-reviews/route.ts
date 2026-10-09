@@ -3,7 +3,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
-import { hasPermission } from '@/utils/permissions/clientPermissions';
+import { isAuditManager } from '@/app/api/audit/auditManagerAuth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(req: NextRequest) {
@@ -11,8 +11,7 @@ export async function POST(req: NextRequest) {
     const auth = await verifyUser(req);
     if (!auth.userData) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     
-    const role = auth.userData.role;
-    const canManage = role === 'master' || role === 'admin' || hasPermission(auth.userData as any, 'canManageSettings');
+    const canManage = isAuditManager(auth.userData);
     if (!canManage) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
