@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import crypto from 'crypto';
 import { createPortalInvite } from './portalInvite';
+import { createStrictTx } from '@/lib/billing/testing/strictTx';
 
 describe('createPortalInvite service', () => {
   const cc = 'CC1';
@@ -59,12 +60,12 @@ describe('createPortalInvite service', () => {
         return {};
       },
       runTransaction: async (cb: any) => {
-        const tx = {
-          get: async (ref: any) => (typeof ref.get === 'function' ? await ref.get() : { size: ref.size ?? 0, docs: ref.docs ?? [] }),
+        const underlyingTx = {
+          get: async (ref: any) => (typeof ref?.get === 'function' ? await ref.get() : { size: ref?.size ?? 0, docs: ref?.docs ?? [] }),
           set: (ref: any, data: any) => { if (ref?.set) ref.set(data); },
           update: (ref: any, data: any) => { if (ref?.update) ref.update(data); },
         };
-        return await cb(tx);
+        return await cb(createStrictTx(underlyingTx));
       },
     } as any;
 
@@ -114,31 +115,40 @@ describe('createPortalInvite service', () => {
     expect(resDis.invite_id).toBeDefined();
   });
 
-  it('이전 PENDING REVOKED(REPLACED) 및 200개 초과 409 INVITE_QUOTA', async () => {
+  it('이전 PENDING REVOKED(REPLACED) 및 200개째 409 INVITE_QUOTA (한도 경계)', async () => {
     const mRep = setupMock({ sameEmailInvites: [{ id: 'old-inv-1' }] });
     await createPortalInvite(mRep.db, authCaller, mRep.adminAuth, validBody, 'k-rep');
     expect(mRep.updatedDocs['old-inv-1']).toMatchObject({ status: 'REVOKED', revoked_reason: 'REPLACED' });
 
-    const mQuota = setupMock({ pendingInvitesCount: 201 });
-    await expect(createPortalInvite(mQuota.db, authCaller, mQuota.adminAuth, validBody, 'k-q')).rejects.toMatchObject({ code: 'INVITE_QUOTA', status: 409 });
+    const mPass199 = setupMock({ pendingInvitesCount: 199 });
+    const res199 = await createPortalInvite(mPass199.db, authCaller, mPass199.adminAuth, validBody, 'k-199');
+    expect(res199.invite_id).toBeDefined();
+
+    const mQuota200 = setupMock({ pendingInvitesCount: 200 });
+    await expect(createPortalInvite(mQuota200.db, authCaller, mQuota200.adminAuth, validBody, 'k-200')).rejects.toMatchObject({ code: 'INVITE_QUOTA', status: 409 });
+
+    const mQuota201 = setupMock({ pendingInvitesCount: 201 });
+    await expect(createPortalInvite(mQuota201.db, authCaller, mQuota201.adminAuth, validBody, 'k-201')).rejects.toMatchObject({ code: 'INVITE_QUOTA', status: 409 });
   });
 
   it('멱등: 같은 키 재요청(토큰/코드 제외 응답·추가 쓰기 0) vs 다른 본문 409', async () => {
-    const savedMeta = { invite_id: 'saved-id', expires_at: 12345, mail: { subject: '제목', body: '본문' } };
+    const savedMeta = { invite_id: 'saved-id', expires_at: 12345, mail: { subject: '제목' }, reissue_required: true };
     const reqHash = crypto.createHash('sha256').update(JSON.stringify(validBody)).digest('hex');
 
     const mIdemp = setupMock({ existingIdemp: { request_hash: reqHash, saved_response: savedMeta } });
     const resReplay = await createPortalInvite(mIdemp.db, authCaller, mIdemp.adminAuth, validBody, 'k-idemp');
     expect(resReplay.invite_id).toBe('saved-id');
-    expect((resReplay as any).link).toBeUndefined();
-    expect((resReplay as any).code).toBeUndefined();
+    expect(resReplay.reissue_required).toBe(true);
+    expect(resReplay.link).toBeUndefined();
+    expect(resReplay.code).toBeUndefined();
+    expect(resReplay.mail.body).toBeUndefined();
     expect(Object.keys(mIdemp.writtenDocs).length).toBe(0);
 
     const mDiff = setupMock({ existingIdemp: { request_hash: 'diff_hash', saved_response: savedMeta } });
     await expect(createPortalInvite(mDiff.db, authCaller, mDiff.adminAuth, validBody, 'k-diff')).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED', status: 409 });
   });
 
-  it('mail.body에 6자리 코드 없고, 문서ID=sha256(token)이며 토큰 원문 미저장', async () => {
+  it('mail.body에 6자리 코드 없고, 문서ID=sha256(token)이며 토큰 원문 미저장 + 멱등로그 토큰/코드/#t= 없음', async () => {
     const { db, adminAuth, writtenDocs } = setupMock({});
     const res = await createPortalInvite(db, authCaller, adminAuth, validBody, 'k-sec');
 
@@ -151,5 +161,24 @@ describe('createPortalInvite service', () => {
     expect(res.invite_id).toBe(expectedId);
     expect(writtenDocs[`invite_${expectedId}`]).toBeDefined();
     expect(JSON.stringify(writtenDocs[`invite_${expectedId}`])).not.toContain(token);
+
+    const idempDoc = writtenDocs['idemp_k-sec'];
+    expect(idempDoc).toBeDefined();
+    const idempJson = JSON.stringify(idempDoc);
+    expect(idempJson).not.toContain(token);
+    expect(idempJson).not.toContain(res.code!);
+    expect(idempJson).not.toContain('#t=');
+    expect(idempDoc.saved_response.mail.body).toBeUndefined();
+    expect(idempDoc.saved_response.reissue_required).toBe(true);
+  });
+
+  it('엄격 트랜잭션 목 동작 확인: 쓰기 뒤 읽기 시 에러 발생', async () => {
+    const { db } = setupMock({});
+    await expect(
+      db.runTransaction(async (tx: any) => {
+        tx.set({ set: () => {} }, { a: 1 });
+        await tx.get({ get: async () => ({}) });
+      })
+    ).rejects.toThrow('reads before writes');
   });
 });

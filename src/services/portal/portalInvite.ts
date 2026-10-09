@@ -23,7 +23,8 @@ export interface CreatePortalInviteResult {
   link?: string;
   code?: string;
   expires_at: number;
-  mail: { subject: string; body: string };
+  mail: { subject: string; body?: string };
+  reissue_required?: boolean;
 }
 
 export async function createPortalInvite(
@@ -103,12 +104,15 @@ export async function createPortalInvite(
     }
 
     const pendingSnap = await tx.get(db.collection('PortalInvites').where('company_code', '==', auth.company_code).where('status', '==', 'PENDING'));
-    if (pendingSnap.size > 200) throw new PortalError('초대 대기 수가 한도를 초과했습니다.', 'INVITE_QUOTA', 409);
-
     const sameEmailSnap = await tx.get(db.collection('PortalInvites').where('company_code', '==', auth.company_code).where('email', '==', normalizedEmail).where('status', '==', 'PENDING'));
-    for (const doc of sameEmailSnap.docs) {
-      tx.update(doc.ref, { status: 'REVOKED', revoked_reason: 'REPLACED', revoked_at: nowMs, revoked_by: auth.uid });
+    const compSnap = await tx.get(db.collection('Companies').doc(auth.company_code));
+
+    if (pendingSnap.size >= 200) {
+      throw new PortalError('초대 대기 수가 한도를 초과했습니다.', 'INVITE_QUOTA', 409);
     }
+
+    const compData = (compSnap.data() || {}) as { document_profile?: { company_name?: string }; company_name?: string };
+    const companyName = compData.document_profile?.company_name || compData.company_name || auth.company_code;
 
     const token = generateInviteToken();
     const tokenHash = hashInviteToken(token);
@@ -116,10 +120,6 @@ export async function createPortalInvite(
     const codeHash = crypto.createHash('sha256').update(tokenHash + ':' + code).digest('hex');
     const link = buildInviteLink(token, lang);
     const expiresAt = nowMs + PORTAL_INVITE_CONSTANTS.expiresMs;
-
-    const compSnap = await tx.get(db.collection('Companies').doc(auth.company_code));
-    const compData = (compSnap.data() || {}) as { document_profile?: { company_name?: string }; company_name?: string };
-    const companyName = compData.document_profile?.company_name || compData.company_name || auth.company_code;
 
     const mailSubject = `[${companyName}] 고객 조회 포털 초대`;
     const mailBody = `${body.name}님, 안녕하세요.\n${companyName}에서 고객 조회 포털에 초대합니다.\n\n아래 링크를 눌러 가입을 완료해 주세요:\n${link}\n\n* 확인 코드는 담당자가 전화·문자로 따로 알려 드립니다.\n* 본 링크는 7일간 유효합니다.`;
@@ -130,13 +130,24 @@ export async function createPortalInvite(
       code_attempters: {}, code_fail_total: 0, reserve_count: 0, status: 'PENDING',
       expires_at: expiresAt, created_by: auth.uid, created_at: nowMs,
     };
-    tx.set(db.collection('PortalInvites').doc(tokenHash), inviteDoc);
 
-    const metaResponse: CreatePortalInviteResult = {
-      invite_id: tokenHash, expires_at: expiresAt, mail: { subject: mailSubject, body: mailBody },
+    const savedMeta: CreatePortalInviteResult = {
+      invite_id: tokenHash, expires_at: expiresAt, mail: { subject: mailSubject }, reissue_required: true,
     };
-    tx.set(idempRef, { request_hash: reqHash, saved_response: metaResponse, created_at: nowMs, uid: auth.uid });
 
-    return { ...metaResponse, link, code };
+    for (const doc of sameEmailSnap.docs) {
+      tx.update(doc.ref, { status: 'REVOKED', revoked_reason: 'REPLACED', revoked_at: nowMs, revoked_by: auth.uid });
+    }
+
+    tx.set(db.collection('PortalInvites').doc(tokenHash), inviteDoc);
+    tx.set(idempRef, { request_hash: reqHash, saved_response: savedMeta, created_at: nowMs, uid: auth.uid });
+
+    return {
+      invite_id: tokenHash,
+      link,
+      code,
+      expires_at: expiresAt,
+      mail: { subject: mailSubject, body: mailBody },
+    };
   });
 }
