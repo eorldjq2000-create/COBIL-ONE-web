@@ -7669,5 +7669,9 @@
   "mrp.createProductionOrderConfirm": "MRP 결과대로 생산지시를 만듭니다. 진행할까요?",
   "mrp.alreadyCreated": "이미 생성된 생산지시입니다",
   "sales.report.rangeExceeded": "조회 기간은 최대 366일입니다. 기간을 나눠 조회하세요.",
-  "sales.report.splitHint": "기간을 나눠 조회하세요"
+  "sales.report.splitHint": "기간을 나눠 조회하세요",
+  "crm.showDeleted": "숨긴 고객사 보기",
+  "crm.restore": "복구",
+  "crm.restoreConfirm": "이 고객사를 다시 목록에 표시할까요?",
+  "crm.noDeleted": "숨긴 고객사가 없습니다"
 }

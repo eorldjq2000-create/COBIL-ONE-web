@@ -7504,5 +7504,9 @@
   "mrp.createProductionOrderConfirm": "按此MRP结果创建生产指令？",
   "mrp.alreadyCreated": "已创建",
   "sales.report.rangeExceeded": "查询期间最长366天，请分段查询。",
-  "sales.report.splitHint": "请分段查询"
+  "sales.report.splitHint": "请分段查询",
+  "crm.showDeleted": "显示隐藏的客户",
+  "crm.restore": "恢复",
+  "crm.restoreConfirm": "要将此客户恢复到列表吗？",
+  "crm.noDeleted": "没有隐藏的客户"
 }

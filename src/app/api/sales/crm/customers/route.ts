@@ -31,6 +31,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
     }
 
+    const isDeletedOnly = new URL(req.url).searchParams.get('deleted') === '1';
+    if (isDeletedOnly) {
+      const normRole = (role || '').toLowerCase();
+      const isMasterOrAdmin = normRole === 'master' || normRole === 'admin';
+      if (!isMasterOrAdmin) {
+        return NextResponse.json({ error: '관리자만 숨긴 고객사를 볼 수 있습니다.' }, { status: 403 });
+      }
+    }
+
     const adminDb = getAdminDb();
     const snapshot = await adminDb
       .collection('Companies')
@@ -45,7 +54,7 @@ export async function GET(req: NextRequest) {
         id: doc.id,
         ...doc.data(),
       }))
-      .filter((doc: any) => doc.is_deleted !== true)
+      .filter((doc: any) => (isDeletedOnly ? doc.is_deleted === true : doc.is_deleted !== true))
       .map(readCustomer);
 
     return NextResponse.json({ success: true, customers });
