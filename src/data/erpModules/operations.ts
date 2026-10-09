@@ -43,6 +43,7 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
           label: t('group.scm.orders') || "수발주 & 영업",
           items: [
             { key: "quotations", href: "/orders/quotations", label: t('sub.scm.quotations') || '견적서 관리' },
+            { key: "sales-contracts", href: "/orders/sales-contracts", label: t('sub.scm.sales_contracts') || '단가 계약' },
             { key: "sales-orders", href: "/orders/sales-orders", label: t('sub.scm.sales_orders') || '수주/매출 관리' },
             { key: "purchase-request", href: "/orders/request", label: t('sub.scm.purchase_request') || '구매요청서' },
             { key: "purchase-orders", href: "/orders/purchase-orders", label: t('sub.scm.purchase') || t('mod.purchase') || '발주/매입 관리' },

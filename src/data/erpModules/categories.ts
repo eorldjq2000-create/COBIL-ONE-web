@@ -52,6 +52,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
     ['sales', 'catgroup.sales', '영업', [
       ['sales', 'dashboard'],
       ['MERGE', 'quotations', '/orders/quotations', 'catitem.quotes', [['sales', 'quotes'], ['scm', 'quotations']]],
+      ['scm', 'sales-contracts', 'catitem.sales_contracts'],
       ['sales', 'orders'],
       ['scm', 'sales-orders', 'catitem.sales_orders_scm'],
       ['sales', 'approvals'],
