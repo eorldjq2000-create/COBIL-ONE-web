@@ -67,7 +67,7 @@ export async function GET(
     if (!snap.exists) {
       return NextResponse.json({ error: '차량을 찾을 수 없습니다.' }, { status: 404 });
     }
-    const data = typeof snap.data === 'function' ? snap.data() : snap.data;
+    const data = snap.data();
 
     const switchOn = await readBranchSwitch(db, cc);
     if (!canSeeDoc(userData, switchOn, data, uid)) {

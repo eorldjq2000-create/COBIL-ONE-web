@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
     const switchOn = await readBranchSwitch(db, cc);
     const scope = branchScope(userData, switchOn);
     const snap = await db.collection('Companies').doc(cc).collection('Drivers').get();
-    const allDocs = snap.docs ? snap.docs.map((d: any) => (typeof d.data === 'function' ? d.data() : d.data)) : [];
+    const allDocs = snap.docs.map((d: any) => d.data());
     const scoped = filterByScope(allDocs, scope);
 
     const filtered = includeInactive ? scoped : scoped.filter((d: any) => d.is_active !== false);

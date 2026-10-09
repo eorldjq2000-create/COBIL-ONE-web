@@ -48,7 +48,7 @@ export async function deliverShipmentInTx(
   if (!shipSnap.exists) {
     throw err('출하 문서를 찾을 수 없습니다.', 404, 'NOT_FOUND');
   }
-  const shipData = (typeof shipSnap.data === 'function' ? shipSnap.data() : shipSnap.data) || {};
+  const shipData = shipSnap.data() || {};
 
   // 2. 권한 및 상태 검증
   const userRole = input.userRole ?? input.actor?.role ?? 'user';

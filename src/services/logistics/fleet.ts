@@ -31,7 +31,7 @@ async function assertFleetAccess(db: any, cc: string, col: string, id: string, a
   const snap = tx ? await tx.get(ref) : await ref.get();
   const notFound = col === 'Vehicles' ? '차량을 찾을 수 없습니다.' : '기사를 찾을 수 없습니다.';
   if (!snap.exists) throw err(notFound, 404);
-  const data = (typeof snap.data === 'function' ? snap.data() : snap.data) || {};
+  const data = snap.data() || {};
   const switchOn = await readBranchSwitch(db, cc);
   if (!canSeeDoc(actor.userData, switchOn, data, actor.userData?.uid || '')) throw err(notFound, 404);
   return { ref, data };
