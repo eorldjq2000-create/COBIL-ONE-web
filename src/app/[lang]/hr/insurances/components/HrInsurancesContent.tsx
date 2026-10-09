@@ -8,6 +8,8 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { calculateDeductions } from '@/lib/insuranceCalculator';
 import { useInsuranceFiling } from '@/hooks/hr/useInsuranceFiling';
+import { useFilingBatches } from '@/hooks/hr/useFilingBatches';
+import FilingSection from '../filing/FilingSection';
 import InsuranceTabs from './InsuranceTabs';
 import StatusTable from './StatusTable';
 import EventsTable from './EventsTable';
@@ -25,6 +27,7 @@ export default function HrInsurancesContent() {
   const [salaryInput, setSalaryInput] = useState('3500000');
 
   const filing = useInsuranceFiling();
+  const batches = useFilingBatches(filing.events, activeTab === 'draft');
   const calc = calculateDeductions(Number(salaryInput) || 0);
 
   return (
@@ -116,20 +119,24 @@ export default function HrInsurancesContent() {
       )}
 
       {activeTab === 'draft' && (
-        <EventsTable
-          events={filing.events}
-          statuses={filing.statuses}
-          profile={filing.profile}
-          loading={filing.loading}
-          error={filing.error}
-          onRefresh={filing.loadEvents}
-          onUpdateEventState={filing.updateEventState}
-          onUpdateStatus={filing.updateStatus}
-          onExportCsv={filing.exportCsv}
-          onExportExcel={filing.exportExcel}
-          onPrint={filing.printFiling}
-          onSaveProfile={filing.updateProfile}
-        />
+        <>
+          <FilingSection profile={filing.profile} batches={batches} />
+          <EventsTable
+            events={filing.events}
+            statuses={filing.statuses}
+            profile={filing.profile}
+            eventMarks={batches.marks}
+            loading={filing.loading}
+            error={filing.error}
+            onRefresh={filing.loadEvents}
+            onUpdateEventState={filing.updateEventState}
+            onUpdateStatus={filing.updateStatus}
+            onExportCsv={filing.exportCsv}
+            onExportExcel={filing.exportExcel}
+            onPrint={filing.printFiling}
+            onSaveProfile={filing.updateProfile}
+          />
+        </>
       )}
 
       {activeTab === 'ledger' && (

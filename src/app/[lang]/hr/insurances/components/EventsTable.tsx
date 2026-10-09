@@ -8,6 +8,7 @@ import type { HrFilingProfile } from '@/lib/hr/insurance/filingColumns';
 import { formatMonthlyIncome, formatEmployeeName, getEventTypeBadge, getFilingStateBadge, determineBanner } from './insuranceView.logic';
 import FilingDownload from './FilingDownload';
 import ModalPortal from '@/components/common/ModalPortal';
+import AgencyChips from '../filing/AgencyChips';
 
 interface EventsTableProps {
   events: InsuranceEvent[]; statuses: InsuranceStatus[]; profile: HrFilingProfile | null;
@@ -15,12 +16,12 @@ interface EventsTableProps {
   onUpdateEventState: (id: string, filing_state: InsuranceFilingState) => Promise<void>;
   onUpdateStatus: (payload: Partial<InsuranceStatus> & { uid: string }) => Promise<void>;
   onExportCsv: () => Promise<void>; onExportExcel: () => Promise<void>; onPrint: () => void;
-  onSaveProfile: (profile: HrFilingProfile) => Promise<void>;
+  onSaveProfile: (profile: HrFilingProfile) => Promise<void>; eventMarks?: Parameters<typeof AgencyChips>[0]['marks'];
 }
 
 export default function EventsTable({
   events, statuses, profile, loading, error, onRefresh,
-  onUpdateEventState, onUpdateStatus, onExportCsv, onExportExcel, onPrint, onSaveProfile,
+  onUpdateEventState, onUpdateStatus, onExportCsv, onExportExcel, onPrint, onSaveProfile, eventMarks,
 }: EventsTableProps) {
   const { t } = useLanguage();
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'ACQUIRE' | 'LOSE'>('ALL');
@@ -144,6 +145,7 @@ export default function EventsTable({
                         >
                           {stateBadge.variant === 'filed' ? t('신고완료') : stateBadge.variant === 'exported' ? t('다운로드완료') : t('초안')}
                         </button>
+                        <AgencyChips eventId={ev.id} marks={eventMarks ?? []} />
                       </td>
                       <td className="p-3.5 text-center">
                         <button type="button" onClick={() => openEdit(ev)} className="p-1 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg text-neutral-400 hover:text-blue-500">
