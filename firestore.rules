@@ -123,6 +123,8 @@ service cloud.firestore {
     // 🚀 [NEXT-GEN ARCHITECTURE] Custom Claims 기반 권한 검증 (DB Read 0회 - 점진적 마이그레이션용 뼈대)
     // 추후 서버 단에서 발행된 토큰의 claim 값을 우선 사용하여 get() 횟수를 획기적으로 줄입니다.
     function isSignedIn() { return request.auth != null; }
+    function isPortalToken() { return request.auth != null && ('portal' in request.auth.token); }
+    function isInternalUser() { return isSignedIn() && !isPortalToken(); }
     // 정지·탈퇴 계정 차단. Users 문서가 아직 없으면(가입 직후) 활성으로 본다
     function isActiveUser() {
       let p = getUserProfile();
@@ -130,7 +132,7 @@ service cloud.firestore {
         && p.get('is_withdrawn', false) != true
         && p.get('status', '') != 'WITHDRAWN');
     }
-    function isAuthenticated() { return isSignedIn() && isActiveUser(); }
+    function isAuthenticated() { return isInternalUser() && isActiveUser(); }
     function getClaimCompanyCode() { return ('company_code' in request.auth.token) ? request.auth.token.company_code : null; }
     function isClaimMaster() { return ('role' in request.auth.token) && request.auth.token.role == 'master'; }
     function isClaimAdmin() { return ('role' in request.auth.token) && request.auth.token.role == 'admin'; }
@@ -378,7 +380,7 @@ service cloud.firestore {
 
     // Users Collection
     match /Users/{userId} {
-      allow read: if (isSignedIn() && request.auth.uid == userId) || (isAuthenticated() && (
+      allow read: if (isInternalUser() && request.auth.uid == userId) || (isAuthenticated() && (
         resource.data.email == request.auth.token.email || 
         isAdmin() || 
         (isMaster() && isApprovedMember() && getUserCompanyCode() == resource.data.company_code) || 
@@ -396,16 +398,16 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['token', 'userAgent', 'updated_at'])
           && request.resource.data.token == tokenId;
         // 정지·탈퇴 직후 차단 화면·로그아웃에서도 정리할 수 있게 delete 는 로그인만 확인
-        allow delete: if isSignedIn() && request.auth.uid == userId;
+        allow delete: if isInternalUser() && request.auth.uid == userId;
         allow read: if false;
       }
       
       // [신설] 모바일 알림함 (Users/{userId}/Notifications)
       match /Notifications/{notificationId} {
-        allow read, delete: if isSignedIn() && request.auth.uid == userId;
-        allow update: if isSignedIn() && request.auth.uid == userId
+        allow read, delete: if isInternalUser() && request.auth.uid == userId;
+        allow update: if isInternalUser() && request.auth.uid == userId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['is_read', 'read', 'read_at', 'status']);
-        allow create: if isSignedIn() && request.auth.uid == userId
+        allow create: if isInternalUser() && request.auth.uid == userId
           && validateDlqNotificationSchema(request.resource.data);
       }
       
@@ -413,7 +415,7 @@ service cloud.firestore {
       allow create, delete: if false;
       
       // [SECURITY] 자기 권한 승격(Privilege Escalation) 차단
-      allow update: if isActiveUser() && request.auth.uid == userId
+      allow update: if isAuthenticated() && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dashboard_widgets', 'email'])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
             || request.resource.data.email == request.auth.token.email);
@@ -901,7 +903,7 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && (!('userEmail' in request.resource.data) || request.resource.data.userEmail == ''
               || request.resource.data.userEmail == request.auth.token.email);
-        allow delete: if isSignedIn() && uid == request.auth.uid
+        allow delete: if isInternalUser() && uid == request.auth.uid
           && docId.split('~')[0] == getUserCompanyCode();
       }
     }
