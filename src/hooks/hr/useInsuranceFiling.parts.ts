@@ -19,7 +19,7 @@ export async function exportFilingCsvHelper(
     return false;
   }
   const targetUids = events.map((e) => e.uid).slice(0, 50);
-  if (!(await (logPiiDownload as any)('dl.insurance', { count: events.length, ids: targetUids }))) {
+  if (!(await logPiiDownload('dl.insurance', { count: events.length, ids: targetUids }))) {
     return false;
   }
   try {
@@ -51,7 +51,7 @@ export async function exportFilingExcelHelper(
     return false;
   }
   const targetUids = events.map((e) => e.uid).slice(0, 50);
-  if (!(await (logPiiDownload as any)('dl.insurance', { count: events.length, ids: targetUids }))) {
+  if (!(await logPiiDownload('dl.insurance', { count: events.length, ids: targetUids }))) {
     return false;
   }
   try {

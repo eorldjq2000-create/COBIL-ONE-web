@@ -50,6 +50,7 @@ export const DOWNLOAD_SCREEN_IDS = [
   'dl.worm-csv',
   'dl.audit-csv',
   'dl.recruiting-logs',
+  'dl.insurance',
 ] as const;
 
 export const SCREEN_IDS = [
