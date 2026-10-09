@@ -6,23 +6,25 @@ import { toKstDateString } from '@/lib/kst';
 import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 import { processMaterials, attachMaterialsLots } from './aggregateMaterials';
 import { withLotMismatchMark } from '@/lib/inventory/lots/lotMismatch';
-import type {
-  ProductionOrderData,
-  InventoryDocItem,
-  ExecuteProductionCompleteParams,
-} from './executeProductionComplete.parts';
+import {
+  prepareProductionLotInbound,
+  writeProductionLotInbound,
+  buildProductInboundLotArgs,
+} from './productionLotInbound';
+import type { ProductionOrderData, InventoryDocItem, ExecuteProductionCompleteParams } from './executeProductionComplete.parts';
 
 export type { ExecuteProductionCompleteParams, ProductionOrderData };
 
 export async function executeProductionComplete({
-  db, targetCompanyCode, orderId, idempotencyKey, orderData, whId, verifiedUid, good_qty, defect_qty, actorBranchUid, material_lots, actorRole
-}: ExecuteProductionCompleteParams & { material_lots?: any[]; actorRole?: string }): Promise<void> {
+  db, targetCompanyCode, orderId, idempotencyKey, orderData, whId, verifiedUid, good_qty, defect_qty, actorBranchUid, material_lots, product_lots, actorRole
+}: ExecuteProductionCompleteParams & { material_lots?: any[]; product_lots?: any[]; actorRole?: string }): Promise<{ lots_created?: any[]; lot_unassigned_inbound?: boolean }> {
   const companyRef = db.collection('Companies').doc(targetCompanyCode);
   const idempotencyRef = companyRef.collection('IdempotentKeys').doc(idempotencyKey);
   const orderRef = companyRef.collection('ProductionOrders').doc(orderId);
 
   const actorBranch = actorBranchUid ?? await resolveActorBranchUid(db, targetCompanyCode, verifiedUid);
   const mismatchCtx = { db, cc: targetCompanyCode, listId: whId, itemId: '' };
+  let prodResult: { lots_created?: any[]; lot_unassigned_inbound?: boolean } = {};
 
   await withLotMismatchMark(async () => {
   await db.runTransaction(async (transaction: Transaction) => {
@@ -64,24 +66,22 @@ export async function executeProductionComplete({
     const inventoryDocs: InventoryDocItem[] = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
     const aggregated = processMaterials({
-      rawMats,
-      inventoryDocs,
-      targetWhId,
-      targetWhName,
-      materialLots: material_lots,
+      rawMats, inventoryDocs, targetWhId, targetWhName, materialLots: material_lots,
     });
     await attachMaterialsLots(transaction, db, targetCompanyCode, targetWhId, aggregated);
 
     const prdCode = typeof freshOrder.product_code === 'string' ? freshOrder.product_code : '';
     const prdSku = typeof freshOrder.sku_code === 'string' ? freshOrder.sku_code : prdCode;
     const productInvItem = matchInventoryItem(
-      inventoryDocs,
-      { sku_code: prdSku.trim() || undefined, name: productName },
-      { allowNotFound: true }
+      inventoryDocs, { sku_code: prdSku.trim() || undefined, name: productName }, { allowNotFound: true }
     );
     if (productInvItem && aggregated.some(agg => agg.invItem.id === productInvItem.id)) {
       throw new Error('VALIDATION_ERROR: 완제품과 자재가 같은 품목입니다.');
     }
+    const prodLotPrep = await prepareProductionLotInbound(transaction, db, {
+      company_code: targetCompanyCode, warehouseId: targetWhId, itemId: productInvItem?.id,
+      itemSnapshot: productInvItem, goodQty, lots: product_lots, inboundId: orderId,
+    }, mismatchCtx, prodResult);
     const dateStr = toKstDateString();
 
     // 2. 모든 쓰기 작업 실행 (읽기 완료 후)
@@ -153,6 +153,11 @@ export async function executeProductionComplete({
             created_at: FieldValue.serverTimestamp(), created_by: verifiedUid,
             note: '생산 완료 입고', branch_uid: branchUid,
           },
+          ...buildProductInboundLotArgs(prodLotPrep),
+        });
+        writeProductionLotInbound(transaction, companyRef, prodLotPrep, {
+          company_code: targetCompanyCode, warehouseId: targetWhId, itemId: productInvItem.id,
+          itemName: productInvItem.item_name || productName, inboundId: orderId, branch_uid: branchUid, uid: verifiedUid,
         });
       } else {
         const newInvRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc();
@@ -184,16 +189,11 @@ export async function executeProductionComplete({
     }
 
     transaction.update(orderRef, {
-      status: 'COMPLETED',
-      good_qty: goodQty,
-      defect_qty: defectQty,
-      completed_at: FieldValue.serverTimestamp(),
-      completed_by: verifiedUid,
-      updated_at: FieldValue.serverTimestamp(),
+      status: 'COMPLETED', good_qty: goodQty, defect_qty: defectQty,
+      completed_at: FieldValue.serverTimestamp(), completed_by: verifiedUid, updated_at: FieldValue.serverTimestamp(),
     });
-    transaction.set(idempotencyRef, {
-      processedAt: new Date().toISOString(), path: '/api/production/complete', method: 'POST',
-    });
+    transaction.set(idempotencyRef, { processedAt: new Date().toISOString(), path: '/api/production/complete', method: 'POST' });
   });
   }, mismatchCtx);
+  return prodResult;
 }

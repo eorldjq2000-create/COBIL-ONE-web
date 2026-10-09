@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { parseReasonCode } from '@/lib/inventory/reasonCodes';
 import { lotPlanFromBody, lotHashPart } from '@/lib/inventory/lots/wireLotOut';
+import { hashInboundLots } from './inboundLots';
 
 export interface TransactionBodyHead {
   company_code: string;
@@ -13,6 +14,7 @@ export interface TransactionBodyHead {
   reasonCode: string | null;
   allow_negative?: boolean;
   lots?: any;
+  inbound_lots?: any;
   rawQty: any;
 }
 
@@ -28,6 +30,7 @@ export interface ParsedTransactionBody {
   reasonCode: string | null;
   allow_negative?: boolean;
   lots?: any;
+  inbound_lots?: any;
   lotPlan?: { consumes: Array<{ lot_id: string; qty: number }>; unassigned_qty: number };
   lotHash: string;
 }
@@ -38,7 +41,7 @@ export function parseTransactionHead(
 ): { errorResponse?: NextResponse; head?: TransactionBodyHead } {
   // eslint-disable-next-line no-restricted-syntax -- payload body key fallback compatibility for clients sending companyCode
   const company_code = body?.company_code || body?.companyCode;
-  const { listId, item, type, qty, memo, newUnit, idempotencyKey, reason_code: rawReasonCode, allow_negative, lots } = body || {};
+  const { listId, item, type, qty, memo, newUnit, idempotencyKey, reason_code: rawReasonCode, allow_negative, lots, inbound_lots } = body || {};
 
   const reasonCode = parseReasonCode(rawReasonCode);
   if (reasonCode === 'INVALID') {
@@ -64,6 +67,7 @@ export function parseTransactionHead(
       reasonCode,
       allow_negative,
       lots,
+      inbound_lots,
       rawQty: qty,
     },
   };
@@ -73,7 +77,7 @@ export function parseTransactionTail(
   head: TransactionBodyHead,
   rawBody?: any
 ): { errorResponse?: NextResponse; parsed?: ParsedTransactionBody } {
-  const { rawQty, lots } = head;
+  const { rawQty, lots, inbound_lots } = head;
   if (rawQty === undefined || rawQty === null || typeof rawQty === 'boolean') {
     return { errorResponse: NextResponse.json({ success: false, error: '수량은 1 이상의 정수여야 합니다.' }, { status: 400 }) };
   }
@@ -83,7 +87,7 @@ export function parseTransactionTail(
   }
 
   const lotPlan = lotPlanFromBody(lots, rawBody);
-  const lotHash = lotHashPart(lots);
+  const lotHash = (inbound_lots ? hashInboundLots(inbound_lots) : '') + lotHashPart(lots);
 
   return {
     parsed: {
@@ -98,6 +102,7 @@ export function parseTransactionTail(
       reasonCode: head.reasonCode,
       allow_negative: head.allow_negative,
       lots,
+      inbound_lots,
       lotPlan,
       lotHash,
     },

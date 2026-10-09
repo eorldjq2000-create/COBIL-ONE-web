@@ -5,10 +5,12 @@ import { isLotItem, LotGuardError } from './lotGuard';
 import { readLotGuardCtxInTx } from './lotGuardCtx';
 import { validateLotInputsOrThrow, type LotInputLine } from './validateLotInputs';
 
+export type InboundKind = 'PURCHASE' | 'PRODUCTION' | 'MANUAL';
+
 export interface PrepareLotInboundOptions {
   company_code: string; warehouseId: string; itemId: string; itemSnapshot?: any;
   goodQty: number; lots?: LotInputLine[] | null; qmsLotId?: string; qmsLotNumber?: string;
-  inboundId?: string; nowMs?: number;
+  inboundId?: string; nowMs?: number; inboundKind?: InboundKind;
 }
 export interface PreparedLotLine {
   lotDocId: string; lot_number: string; qty: number; expiration_date?: string;
@@ -24,7 +26,7 @@ export interface PreparedLotInbound {
 }
 export interface WriteLotInboundContext {
   company_code: string; warehouseId: string; itemId: string; itemName: string;
-  inboundId: string; branch_uid?: string; uid: string; nowMs?: number;
+  inboundId: string; branch_uid?: string; uid: string; nowMs?: number; inboundKind?: InboundKind;
 }
 export interface PrepareLotInboundForItemsOptions {
   rawItems: any[]; whItemReadResults: Map<string, any>;
@@ -58,6 +60,7 @@ export async function prepareLotInboundInTx(
   tx: any, db: any, options: PrepareLotInboundOptions
 ): Promise<PreparedLotInbound> {
   const { company_code, warehouseId, itemId, itemSnapshot, goodQty, lots, qmsLotId, qmsLotNumber, inboundId } = options;
+  const inboundKind = options.inboundKind || 'PURCHASE';
   const nowMs = options.nowMs || Date.now(), isFood = Boolean(itemSnapshot?.is_food), isLot = isLotItem(itemSnapshot);
   const rawLots = Array.isArray(lots) ? lots : [], hasLots = rawLots.length > 0;
 
@@ -78,8 +81,8 @@ export async function prepareLotInboundInTx(
     const mfg = l0.mfg_date ? String(l0.mfg_date).trim() : null;
     const v2Fields = {
       lot_scheme: 'V2', lot_remaining_qty: goodQty, is_open: true, expiration_date: exp, mfg_date: mfg,
-      inbound_kind: 'PURCHASE', is_food: isFood, received_at: FieldValue.serverTimestamp(),
-      inbound_refs: [{ kind: 'PURCHASE', ref_id: inboundId || '', qty: goodQty, at: FieldValue.serverTimestamp() }],
+      inbound_kind: inboundKind, is_food: isFood, received_at: FieldValue.serverTimestamp(),
+      inbound_refs: [{ kind: inboundKind, ref_id: inboundId || '', qty: goodQty, at: FieldValue.serverTimestamp() }],
     };
     return {
       lotPlan: { adds: [{ lot_id: qmsLotId, qty: goodQty }] }, lotCtx,
@@ -116,6 +119,7 @@ export function writeLotInboundInTx(
 ): void {
   if (!prepared || (!prepared.lines.length && !prepared.qmsLotId)) return;
   const { company_code, warehouseId, itemId, itemName, inboundId, branch_uid, uid } = context;
+  const inboundKind = context.inboundKind || 'PURCHASE';
   const nowMs = context.nowMs || Date.now(), nowIso = new Date(nowMs).toISOString();
   const cRef = companyRef.collection ? companyRef : companyRef.doc(company_code);
   const lotsColl = cRef.collection('InventoryLots'), movsColl = cRef.collection('LotMovements');
@@ -134,8 +138,8 @@ export function writeLotInboundInTx(
     if (!line.exists) {
       tx.set(lotRef, {
         lot_scheme: 'V2', lot_number: line.lot_number, lot_remaining_qty: line.qty, quantity: line.qty,
-        hold_qty: 0, is_open: true, quality_status: 'RELEASED', inbound_kind: 'PURCHASE',
-        inbound_refs: [{ kind: 'PURCHASE', ref_id: inboundId, qty: line.qty, at: FieldValue.serverTimestamp() }],
+        hold_qty: 0, is_open: true, quality_status: 'RELEASED', inbound_kind: inboundKind,
+        inbound_refs: [{ kind: inboundKind, ref_id: inboundId, qty: line.qty, at: FieldValue.serverTimestamp() }],
         is_food: prepared.isFood, branch_uid: branch_uid || null, warehouse_id: warehouseId,
         inventory_item_id: itemId, sku_code: itemId, item_name: itemName,
         received_at: FieldValue.serverTimestamp(), expiration_date: line.expiration_date || null,
@@ -143,7 +147,7 @@ export function writeLotInboundInTx(
       });
     } else {
       const prevRefs = Array.isArray(line.existingData?.inbound_refs) ? line.existingData.inbound_refs : [];
-      const newRefs = [...prevRefs, { kind: 'PURCHASE', ref_id: inboundId, qty: line.qty, at: FieldValue.serverTimestamp() }].slice(-50);
+      const newRefs = [...prevRefs, { kind: inboundKind, ref_id: inboundId, qty: line.qty, at: FieldValue.serverTimestamp() }].slice(-50);
       tx.update(lotRef, {
         lot_remaining_qty: (line.existingData?.lot_remaining_qty ?? 0) + line.qty,
         quantity: (line.existingData?.quantity ?? 0) + line.qty,

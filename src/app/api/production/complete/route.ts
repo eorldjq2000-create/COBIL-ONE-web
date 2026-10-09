@@ -12,6 +12,7 @@ const CompleteOrderSchema = z.object({
   good_qty: z.number().int().nonnegative().optional(),
   defect_qty: z.number().int().nonnegative().optional(),
   material_lots: z.array(z.any()).optional(),
+  product_lots: z.array(z.any()).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: issue?.message || 'Invalid parameters' }, { status: 400 });
     }
 
-    const { orderId, company_code, good_qty, defect_qty, material_lots } = parseResult.data;
+    const { orderId, company_code, good_qty, defect_qty, material_lots, product_lots } = parseResult.data;
     const targetCompanyCode = company_code || userCompanyCode;
 
     if (userCompanyCode !== targetCompanyCode) {
@@ -71,19 +72,11 @@ export async function POST(request: NextRequest) {
     }
 
     // 트랜잭션 실행
+    let prodResult: any;
     try {
-      await executeProductionComplete({
-        db,
-        targetCompanyCode,
-        orderId,
-        idempotencyKey,
-        orderData,
-        whId,
-        verifiedUid,
-        good_qty,
-        defect_qty,
-        material_lots,
-        actorRole: verifiedUserData.role || 'staff',
+      prodResult = await executeProductionComplete({
+        db, targetCompanyCode, orderId, idempotencyKey, orderData, whId, verifiedUid,
+        good_qty, defect_qty, material_lots, product_lots, actorRole: verifiedUserData.role || 'staff',
       });
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : 'Server error';
@@ -99,7 +92,11 @@ export async function POST(request: NextRequest) {
       throw err;
     }
 
-    return NextResponse.json({ success: true, message: '생산 처리가 성공적으로 완료되었습니다.' }, { status: 200 });
+    const extra = {
+      ...(prodResult?.lots_created ? { lots_created: prodResult.lots_created } : {}),
+      ...(prodResult?.lot_unassigned_inbound ? { lot_unassigned_inbound: true } : {}),
+    };
+    return NextResponse.json({ success: true, message: '생산 처리가 성공적으로 완료되었습니다.', ...extra }, { status: 200 });
   } catch (error: unknown) {
     return apiError(error);
   }

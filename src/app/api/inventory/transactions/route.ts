@@ -12,13 +12,12 @@ import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacity
 import { parseTransactionHead, parseTransactionTail } from "./parseBody";
 import { readLotOutCtx, assertLotsAllowed } from "@/lib/inventory/lots/wireLotOut";
 import { withLotMismatchMark } from "@/lib/inventory/lots/lotMismatch";
+import { checkInboundLotsPreTx, assertInboundLotFieldsInTx, prepareInboundLotsInTx, writeInboundLotsInTx } from "./inboundLots";
 
 export async function POST(req: NextRequest) {
   try {
     const auth = await verifyUser(req);
-    if (auth.error || !auth.uid || !auth.userData) {
-      return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
-    }
+    if (auth.error || !auth.uid || !auth.userData) return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     const { uid, userData: userProfile } = auth;
     const rawBody = await req.json();
     const { errorResponse: headError, head } = parseTransactionHead(rawBody, userProfile);
@@ -33,8 +32,9 @@ export async function POST(req: NextRequest) {
     if (tailError || !parsed) return tailError!;
     const {
       company_code, listId, item, type, validQty, memo, newUnit,
-      idempotencyKey, reasonCode, allow_negative, lots, lotPlan, lotHash,
+      idempotencyKey, reasonCode, allow_negative, lots, lotPlan, lotHash, inbound_lots,
     } = parsed;
+    const inLotsErr = checkInboundLotsPreTx(type, inbound_lots); if (inLotsErr) return inLotsErr;
 
     const capCheck = type === 'IN' ? await checkInboundCapacity(adminDb, company_code, listId, [{ itemId: item.item_id, qty: validQty }]) : null;
     const capRes = capacityResponse(capCheck); if (capRes) return capRes;
@@ -65,6 +65,7 @@ export async function POST(req: NextRequest) {
 
         const itemData = itemDoc.data() || {};
         assertLotsAllowed(itemData, lots);
+        assertInboundLotFieldsInTx(type, lots, inbound_lots, itemData);
         const currentQty = Number(itemData.quantity || 0);
         let newQty = currentQty;
         let txType: string | null | undefined = type;
@@ -72,13 +73,10 @@ export async function POST(req: NextRequest) {
         let isNegativeOverride = false;
 
         const checkNeg = () => {
-          if (allow_negative === true) {
-            if (!canOverrideNegativeStock(userProfile)) throw new NegativeOverrideForbiddenError();
-            if (!reasonCode) throw new ReasonRequiredError();
-            isNegativeOverride = true;
-          } else {
-            throw new Error("INSUFFICIENT_STOCK");
-          }
+          if (allow_negative !== true) throw new Error("INSUFFICIENT_STOCK");
+          if (!canOverrideNegativeStock(userProfile)) throw new NegativeOverrideForbiddenError();
+          if (!reasonCode) throw new ReasonRequiredError();
+          isNegativeOverride = true;
         };
 
         if (txType) {
@@ -121,6 +119,11 @@ export async function POST(req: NextRequest) {
           };
         }
 
+        const inPrep = type === 'IN' ? await prepareInboundLotsInTx(transaction, adminDb, {
+          company_code, warehouseId: listId, itemId: item.item_id, itemSnapshot: itemData,
+          goodQty: validQty, inbound_lots, inboundId: txLogRef?.id || idempotencyKey,
+        }) : undefined;
+
         applyStockChangeInTx(transaction, stockBuffer, {
           itemRef,
           item: { ...itemData, item_name: item.item_name || itemData.item_name || "" },
@@ -131,11 +134,13 @@ export async function POST(req: NextRequest) {
           itRef: txLogRef,
           itDoc,
           ...(isReduction ? {
-            lotPurpose,
-            lotPlan,
-            lotCtx,
-            actor: { uid, role: userProfile?.role || 'staff' },
-          } : {}),
+            lotPurpose, lotPlan, lotCtx, actor: { uid, role: userProfile?.role || 'staff' },
+          } : (inPrep?.lotPlan ? { lotPurpose: 'INBOUND', lotPlan: inPrep.lotPlan, lotCtx: inPrep.lotCtx } : {})),
+        });
+
+        writeInboundLotsInTx(transaction, adminDb.collection("Companies").doc(company_code), inPrep, {
+          company_code, warehouseId: listId, itemId: item.item_id, itemName: item.item_name || itemData.item_name || '',
+          inboundId: txLogRef?.id || idempotencyKey, branch_uid: docBranchUid({ actor: userProfile }), uid: uid || '',
         });
 
         if (txLogRef) {
@@ -148,12 +153,11 @@ export async function POST(req: NextRequest) {
           };
         }
 
-        const idempPayload: Record<string, any> = {
+        transaction.create(idempotencyRef, {
           created_at: FieldValue.serverTimestamp(),
           ttl: new Date(Date.now() + 24 * 60 * 60 * 1000),
           ...(lotHash ? { request_hash: lotHash } : {}),
-        };
-        transaction.create(idempotencyRef, idempPayload);
+        });
       });
     }, mismatchCtx);
 
@@ -177,8 +181,9 @@ export async function POST(req: NextRequest) {
     if (caught instanceof ReasonRequiredError || (caught as any)?.code === 'REASON_REQUIRED') {
       return NextResponse.json({ success: false, error: "마이너스 재고 처리 시 유효한 사유 코드가 필수입니다.", code: "REASON_REQUIRED" }, { status: 400 });
     }
-    if ((caught as any)?.name === 'LotGuardError' || ((caught as any)?.code && String((caught as any).code).startsWith('LOT_')) || (caught as any)?.code === 'IDEMPOTENCY_KEY_REUSED') {
-      const code = (caught as any).code || 'LOT_ERROR';
+    const cErr = (caught as any)?.code;
+    if ((caught as any)?.name === 'LotGuardError' || (cErr && String(cErr).startsWith('LOT_')) || cErr === 'IDEMPOTENCY_KEY_REUSED') {
+      const code = cErr || 'LOT_ERROR';
       const status = (caught as any).status || 409;
       return NextResponse.json({ success: false, error: code, code }, { status });
     }
