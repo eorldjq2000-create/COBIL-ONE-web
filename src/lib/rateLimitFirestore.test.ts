@@ -74,7 +74,7 @@ describe('rateLimitFirestore', () => {
       { key: 'key2', limit: 10, windowSec: 60 },
     ];
 
-    const res = await checkBucketsInTx(mockDb, keys, 1000000);
+    const res = await checkBucketsInTx(mockDb, keys, 1000000, { jitter: 0 });
     expect(res.ok).toBe(true);
     expect(capturedStrictTx.getWrites().length).toBe(2);
     expect(capturedStrictTx.getHasWritten()).toBe(true);
@@ -112,7 +112,7 @@ describe('rateLimitFirestore', () => {
       { key: 'key2', limit: 3, windowSec: 60 }, // already at 3!
     ];
 
-    const res = await checkBucketsInTx(mockDb, keys, 1000000);
+    const res = await checkBucketsInTx(mockDb, keys, 1000000, { jitter: 0 });
     expect(res.ok).toBe(false);
     if (!res.ok && res.code === 'RATE_LIMITED') {
       expect(res.code).toBe('RATE_LIMITED');
@@ -125,20 +125,49 @@ describe('rateLimitFirestore', () => {
     expect(capturedStrictTx.getHasWritten()).toBe(false);
   });
 
-  it('returns RATE_LIMIT_BUSY when transaction throws', async () => {
+  it('returns RATE_LIMIT_BUSY when transaction throws aborted/contention error', async () => {
     const mockDb = {
       collection: (colName: string) => ({
         doc: (docId: string) => ({ path: `${colName}/${docId}` }),
       }),
       runTransaction: async () => {
-        throw new Error('Transaction contention exhausted');
+        const abortedErr: any = new Error('10 ABORTED: Transaction contention exhausted');
+        abortedErr.code = 10;
+        throw abortedErr;
       },
     };
 
-    const res = await checkBucketsInTx(mockDb, [{ key: 'k', limit: 5, windowSec: 60 }], 1000000);
+    const res = await checkBucketsInTx(
+      mockDb,
+      [{ key: 'k', limit: 5, windowSec: 60 }],
+      1000000,
+      { jitter: 0 }
+    );
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.code).toBe('RATE_LIMIT_BUSY');
     }
+  });
+
+  it('throws non-aborted error without converting to BUSY (permission/network)', async () => {
+    const mockDb = {
+      collection: (colName: string) => ({
+        doc: (docId: string) => ({ path: `${colName}/${docId}` }),
+      }),
+      runTransaction: async () => {
+        const permErr: any = new Error('7 PERMISSION_DENIED: Access denied');
+        permErr.code = 7;
+        throw permErr;
+      },
+    };
+
+    await expect(
+      checkBucketsInTx(
+        mockDb,
+        [{ key: 'k', limit: 5, windowSec: 60 }],
+        1000000,
+        { jitter: 0 }
+      )
+    ).rejects.toThrow('7 PERMISSION_DENIED');
   });
 });

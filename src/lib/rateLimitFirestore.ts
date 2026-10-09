@@ -17,6 +17,10 @@ export interface BucketInfo {
   expiresAt: Date;
 }
 
+export interface CheckBucketsOptions {
+  jitter?: number;
+}
+
 /**
  * 버킷 문서 ID 및 메타데이터 계산
  * - 문서 ID = sha256(key) 앞 32자 + '_' + 창 시작 epoch 초
@@ -36,16 +40,46 @@ export function getBucketDocId(key: string, windowSec: number, nowMs: number): s
   return getBucketInfo(key, windowSec, nowMs).docId;
 }
 
+function isAbortedError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') {
+    return false;
+  }
+  const e = err as { code?: unknown; status?: unknown; message?: unknown };
+  if (e.code === 10 || e.code === '10' || e.status === 10 || e.status === '10') {
+    return true;
+  }
+  const codeStr = String(e.code ?? '').toLowerCase();
+  if (codeStr === 'aborted' || codeStr.includes('aborted')) {
+    return true;
+  }
+  const msgStr = String(e.message ?? '').toLowerCase();
+  if (
+    msgStr.includes('aborted') ||
+    msgStr.includes('contention') ||
+    msgStr.includes('retry attempts')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * 키 묶음을 단일 트랜잭션에서 전부-또는-없음으로 검사 및 증가
  */
 export async function checkBucketsInTx(
   db: any,
   keys: BucketKeySpec[],
-  nowMs: number
+  nowMs: number,
+  opts?: CheckBucketsOptions
 ): Promise<CheckBucketsResult> {
   if (keys.length === 0) {
     return { ok: true };
+  }
+
+  const jitterMs =
+    opts?.jitter !== undefined ? opts.jitter : Math.random() * 25;
+  if (jitterMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, jitterMs));
   }
 
   const runLogic = async (tx: any) => {
@@ -86,11 +120,11 @@ export async function checkBucketsInTx(
   };
 
   try {
-    if (db.runTransaction) {
-      return await db.runTransaction(runLogic);
+    return await db.runTransaction(runLogic, { maxAttempts: 10 });
+  } catch (err: any) {
+    if (isAbortedError(err)) {
+      return { ok: false, code: 'RATE_LIMIT_BUSY' };
     }
-    return await runLogic(db);
-  } catch (_err) {
-    return { ok: false, code: 'RATE_LIMIT_BUSY' };
+    throw err;
   }
 }

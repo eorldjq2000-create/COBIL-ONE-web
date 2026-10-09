@@ -39,6 +39,7 @@ export interface StrictRateLimitOptions {
     limit: number;
   };
   nowMs?: number;
+  jitter?: number;
   redis?: any;
   db?: any;
 }
@@ -131,7 +132,7 @@ export async function checkRateLimitStrict(
     windowSec: k.windowSec,
   }));
 
-  const fsRes = await checkBucketsInTx(db, bucketKeys, nowMs);
+  const fsRes = await checkBucketsInTx(db, bucketKeys, nowMs, { jitter: opts?.jitter });
   if (!fsRes.ok) {
     if (fsRes.code === 'RATE_LIMIT_BUSY') {
       return { allowed: false, code: 'RATE_LIMIT_BUSY', retryAfterSec: 2 };

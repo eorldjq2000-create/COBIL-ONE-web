@@ -30,9 +30,9 @@ describe('rateLimitStrict', () => {
   it('Upstash 환경 없음 -> Firestore 판정 (허용 및 거부)', async () => {
     const db = createMockFirestore();
     const keys = [{ key: 'k1', limit: 2, windowSec: 60 }];
-    expect((await checkRateLimitStrict(keys, { redis: null, db, nowMs: 1000000 })).allowed).toBe(true);
-    expect((await checkRateLimitStrict(keys, { redis: null, db, nowMs: 1000000 })).allowed).toBe(true);
-    const res = await checkRateLimitStrict(keys, { redis: null, db, nowMs: 1000000 });
+    expect((await checkRateLimitStrict(keys, { redis: null, db, nowMs: 1000000, jitter: 0 })).allowed).toBe(true);
+    expect((await checkRateLimitStrict(keys, { redis: null, db, nowMs: 1000000, jitter: 0 })).allowed).toBe(true);
+    const res = await checkRateLimitStrict(keys, { redis: null, db, nowMs: 1000000, jitter: 0 });
     expect(res.allowed).toBe(false);
     expect(res.code).toBe('RATE_LIMITED');
   });
@@ -40,7 +40,7 @@ describe('rateLimitStrict', () => {
   it('Redis 예외 -> 대체로 판정 (Firestore 폴백)', async () => {
     const db = createMockFirestore();
     const redis = { eval: vi.fn().mockRejectedValue(new Error('Connection lost')) };
-    const res = await checkRateLimitStrict([{ key: 'k_fb', limit: 5, windowSec: 60 }], { redis, db, nowMs: 1000000 });
+    const res = await checkRateLimitStrict([{ key: 'k_fb', limit: 5, windowSec: 60 }], { redis, db, nowMs: 1000000, jitter: 0 });
     expect(res.allowed).toBe(true);
     expect(redis.eval).toHaveBeenCalledTimes(1);
   });
@@ -55,7 +55,7 @@ describe('rateLimitStrict', () => {
 
     const db = createMockFirestore(store);
     const keys = [{ key: 'k1', limit: 5, windowSec: 60 }, { key: 'k2', limit: 5, windowSec: 60 }, { key: 'k3', limit: 5, windowSec: 60 }];
-    const res = await checkRateLimitStrict(keys, { redis: null, db, nowMs });
+    const res = await checkRateLimitStrict(keys, { redis: null, db, nowMs, jitter: 0 });
 
     expect(res.allowed).toBe(false);
     expect(res.code).toBe('RATE_LIMITED');
@@ -68,7 +68,7 @@ describe('rateLimitStrict', () => {
   it('전부 여유 -> 세 버킷 +1, 트랜잭션 1회 안에서 읽기 3 쓰기 3 (엄격 tx 목)', async () => {
     const db = createMockFirestore();
     const keys = [{ key: 'k1', limit: 5, windowSec: 60 }, { key: 'k2', limit: 5, windowSec: 60 }, { key: 'k3', limit: 5, windowSec: 60 }];
-    const res = await checkRateLimitStrict(keys, { redis: null, db, nowMs: 1000000 });
+    const res = await checkRateLimitStrict(keys, { redis: null, db, nowMs: 1000000, jitter: 0 });
     expect(res.allowed).toBe(true);
     expect(db.getCapturedTx().getWrites().length).toBe(3);
     expect(db.getCapturedTx().getHasWritten()).toBe(true);
@@ -91,7 +91,7 @@ describe('rateLimitStrict', () => {
       getAll: async () => [{ exists: true, data: () => ({ count: 5 }) }, { exists: true, data: () => ({ count: 5 }) }, ...Array.from({ length: 8 }, () => ({ exists: false }))],
     };
     const res = await checkRateLimitStrict([{ key: 'k', limit: 10, windowSec: 60 }], {
-      redis: null, db: mockShardsDb, companyDayKey: { cc: 'C', dayKst: '2026-10-09', limit: 10 }, nowMs: 1000000,
+      redis: null, db: mockShardsDb, companyDayKey: { cc: 'C', dayKst: '2026-10-09', limit: 10 }, nowMs: 1000000, jitter: 0,
     });
     expect(res.allowed).toBe(false);
     expect(res.code).toBe('RATE_LIMITED');
@@ -113,7 +113,7 @@ describe('rateLimitStrict', () => {
       getAll: async () => Array.from({ length: 10 }, () => ({ exists: false })),
     };
     const res = await checkRateLimitStrict([{ key: 'k', limit: 10, windowSec: 60 }], {
-      redis: null, db: compositeDb, companyDayKey: { cc: 'C', dayKst: '2026-10-09', limit: 10 }, nowMs: 1000000,
+      redis: null, db: compositeDb, companyDayKey: { cc: 'C', dayKst: '2026-10-09', limit: 10 }, nowMs: 1000000, jitter: 0,
     });
     expect(res.allowed).toBe(true);
     expect(shardIncr).toBe(true);
@@ -122,12 +122,40 @@ describe('rateLimitStrict', () => {
   it('대체 트랜잭션 끝내 실패 -> BUSY 및 키 소모 0', async () => {
     const failingDb = {
       collection: () => ({ doc: () => ({ get: async () => ({ exists: false }) }) }),
-      runTransaction: async () => { throw new Error('contention'); },
+      runTransaction: async () => {
+        const err: any = new Error('10 ABORTED: Transaction contention exhausted');
+        err.code = 10;
+        throw err;
+      },
     };
-    const res = await checkRateLimitStrict([{ key: 'k', limit: 5, windowSec: 60 }], { redis: null, db: failingDb, nowMs: 1000000 });
+    const res = await checkRateLimitStrict([{ key: 'k', limit: 5, windowSec: 60 }], {
+      redis: null,
+      db: failingDb,
+      nowMs: 1000000,
+      jitter: 0,
+    });
     expect(res.allowed).toBe(false);
     expect(res.code).toBe('RATE_LIMIT_BUSY');
     expect(res.retryAfterSec).toBe(2);
+  });
+
+  it('대체 트랜잭션 일반 에러(권한 등) -> 예외 그대로 throw (BUSY 로 삼키지 않음)', async () => {
+    const errorDb = {
+      collection: () => ({ doc: () => ({}) }),
+      runTransaction: async () => {
+        const err: any = new Error('7 PERMISSION_DENIED: Access denied');
+        err.code = 7;
+        throw err;
+      },
+    };
+    await expect(
+      checkRateLimitStrict([{ key: 'k', limit: 5, windowSec: 60 }], {
+        redis: null,
+        db: errorDb,
+        nowMs: 1000000,
+        jitter: 0,
+      })
+    ).rejects.toThrow('7 PERMISSION_DENIED');
   });
 
   it('창 경계: 끝 1ms 전 같은 문서, 후 새 문서', () => {
@@ -140,7 +168,12 @@ describe('rateLimitStrict', () => {
 
   it('IP null 이면 IP 키 호출 0 (키 목록에 IP 키 제외)', async () => {
     const db = createMockFirestore();
-    const res = await checkRateLimitStrict([{ key: 'drv:link:123', limit: 20, windowSec: 600 }], { redis: null, db, nowMs: 1000000 });
+    const res = await checkRateLimitStrict([{ key: 'drv:link:123', limit: 20, windowSec: 600 }], {
+      redis: null,
+      db,
+      nowMs: 1000000,
+      jitter: 0,
+    });
     expect(res.allowed).toBe(true);
     expect(db.getCapturedTx().getWrites().length).toBe(1);
   });
