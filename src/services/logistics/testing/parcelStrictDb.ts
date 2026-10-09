@@ -82,7 +82,7 @@ export class MockDocRef {
 }
 
 export interface StrictDbOptions {
-  companyCode?: string;
+  company_code?: string;
   shipment?: Record<string, any>;
   contract?: Record<string, any>;
   pricing?: Record<string, any>;
@@ -94,7 +94,7 @@ export interface StrictDbOptions {
 }
 
 export function createStrictMockDb(options: StrictDbOptions = {}) {
-  const cc = options.companyCode || 'COMP01';
+  const cc = options.company_code || 'COMP01';
   const store = new Map<string, any>();
 
   store.set(`Companies/${cc}/Shipments/ship-1`, {
