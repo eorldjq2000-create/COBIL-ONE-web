@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import ModalPortal from '@/components/common/ModalPortal';
 import FormBadge from './FormBadge';
 import ErrorList from './ErrorList';
 import FilingEditorRows from './FilingEditorRows';
 import CreateBatchTargets from './CreateBatchTargets';
+import BatchActions from './BatchActions';
 import { useFilingBatchEditor } from '@/hooks/hr/useFilingBatchEditor';
 import { activeLineCount, editableFields, type CandidateItem } from './filingEditor.logic';
 import { batchDisplayNo, type EventMark } from './filingBatch.logic';
@@ -24,8 +25,11 @@ export default function FilingBatchEditor({
   batchId, onBackToList, marks = [], events = [], statuses = [],
 }: FilingBatchEditorProps) {
   const { t } = useLanguage();
+  const [currentBatchId, setCurrentBatchId] = useState(batchId);
+  useEffect(() => { setCurrentBatchId(batchId); }, [batchId]);
+
   const { batch, form, validation, saving, savedAt, conflict, error, edit, toggleExclude, addTargets, reload } =
-    useFilingBatchEditor(batchId);
+    useFilingBatchEditor(currentBatchId);
 
   const [focusedField, setFocusedField] = useState<{ uid: string; field: string } | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -54,8 +58,7 @@ export default function FilingBatchEditor({
 
   const handleConfirmAdd = async () => {
     if (modalSelected.length === 0) return;
-    const ids = modalSelected.map((s) => s.key);
-    await addTargets(ids);
+    await addTargets(modalSelected.map((s) => s.key));
     setModalSelected([]);
     setAddModalOpen(false);
   };
@@ -70,9 +73,7 @@ export default function FilingBatchEditor({
           </button>
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-sm font-bold text-neutral-900 dark:text-white">{batchDisplayNo(batch)}</span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
-              {batch.kind} · {batch.agency}
-            </span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">{batch.kind} · {batch.agency}</span>
             <span className="text-neutral-500 font-medium">{activeCount}{t('명')}</span>
             <FormBadge verified={form?.verified ?? false} />
           </div>
@@ -92,10 +93,12 @@ export default function FilingBatchEditor({
         </div>
       </div>
 
+      {/* Returned Banner via BatchActions */}
+      <BatchActions batch={batch} onReload={reload} onNavigateBatch={setCurrentBatchId} placement="banner" />
+
       {/* Conflict Banner */}
       {conflict && (
-        <div className={`flex items-center justify-between p-3.5 rounded-2xl
-          bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200`}>
+        <div className="flex items-center justify-between p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200">
           <span>⚠️ {t('다른 곳에서 바뀌었습니다')}</span>
           <button type="button" onClick={reload} className="min-h-[44px] px-3 font-bold bg-white dark:bg-neutral-900 border border-amber-300 rounded-lg hover:underline">
             {t('새로 불러오기')}
@@ -139,12 +142,15 @@ export default function FilingBatchEditor({
           </div>
         </div>
 
-        <button
-          type="button" disabled title={t('주민등록번호 입력 단계는 준비 중입니다')}
-          className="min-h-[44px] px-5 bg-neutral-300 dark:bg-neutral-800 text-neutral-500 font-bold rounded-xl cursor-not-allowed opacity-60"
-        >
-          {t('파일 만들기')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <BatchActions batch={batch} onReload={reload} onNavigateBatch={setCurrentBatchId} placement="buttons" />
+          <button
+            type="button" disabled title={t('주민등록번호 입력 단계는 준비 중입니다')}
+            className="min-h-[44px] px-5 bg-neutral-300 dark:bg-neutral-800 text-neutral-500 font-bold rounded-xl cursor-not-allowed opacity-60"
+          >
+            {t('파일 만들기')}
+          </button>
+        </div>
       </div>
 
       {/* Add Targets Modal */}
@@ -156,8 +162,7 @@ export default function FilingBatchEditor({
               <div className="flex items-center justify-between p-4 border-b border-neutral-100 dark:border-neutral-800">
                 <h3 className="font-bold text-sm text-neutral-800 dark:text-neutral-200">{t('대상 추가')}</h3>
                 <button
-                  type="button"
-                  onClick={() => setAddModalOpen(false)}
+                  type="button" onClick={() => setAddModalOpen(false)}
                   className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-neutral-600"
                 >
                   ✕

@@ -63,7 +63,7 @@ export function defaultPeriod(kind: FilingBatchKind, todayKst: Date | string = n
 
 export function yearForForm(kind: FilingBatchKind, period: string): number {
   if (kind === 'ACQ' || kind === 'LOSE') {
-    return new Date(Date.now() + KST_OFFSET_MS).getUTCFullYear();
+    return new Date(new Date().getTime() + KST_OFFSET_MS).getUTCFullYear();
   }
   return parseInt((period || defaultPeriod(kind)).slice(0, 4), 10);
 }
@@ -172,10 +172,7 @@ export function buildPatch(
 }
 
 export function newIdemKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  return crypto.randomUUID();
 }
 
 export function idemKeyFor(
