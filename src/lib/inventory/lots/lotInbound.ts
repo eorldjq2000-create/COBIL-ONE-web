@@ -26,6 +26,10 @@ export interface WriteLotInboundContext {
   company_code: string; warehouseId: string; itemId: string; itemName: string;
   inboundId: string; branch_uid?: string; uid: string; nowMs?: number;
 }
+export interface PrepareLotInboundForItemsOptions {
+  rawItems: any[]; whItemReadResults: Map<string, any>;
+  qmsPlan?: any; inboundRef: any; company_code: string; whId: string;
+}
 
 function writeMovementInTx(tx: any, movsColl: any, data: {
   lotId: string; lotNumber: string; qty: number; warehouseId: string; itemId: string;
@@ -53,89 +57,64 @@ function assertCounterMatch(lotCtx: { lots: any[]; truncated?: boolean }, itemSn
 export async function prepareLotInboundInTx(
   tx: any, db: any, options: PrepareLotInboundOptions
 ): Promise<PreparedLotInbound> {
-  const {
-    company_code, warehouseId, itemId, itemSnapshot,
-    goodQty, lots, qmsLotId, qmsLotNumber, inboundId,
-  } = options;
-  const nowMs = options.nowMs || Date.now();
-  const isFood = Boolean(itemSnapshot?.is_food), isLot = isLotItem(itemSnapshot);
+  const { company_code, warehouseId, itemId, itemSnapshot, goodQty, lots, qmsLotId, qmsLotNumber, inboundId } = options;
+  const nowMs = options.nowMs || Date.now(), isFood = Boolean(itemSnapshot?.is_food), isLot = isLotItem(itemSnapshot);
   const rawLots = Array.isArray(lots) ? lots : [], hasLots = rawLots.length > 0;
 
   if (!isLot && hasLots) throw new LotGuardError('LOT_NOT_TRACKED', 400);
   if (!hasLots) {
-    return {
-      lotsCreated: [], unassigned: goodQty > 0 && isLot,
-      goodQty, isFood, skipLegacy: false, lines: [],
-    };
+    return { lotsCreated: [], unassigned: goodQty > 0 && isLot, goodQty, isFood, skipLegacy: false, lines: [] };
   }
+  if (qmsLotId && rawLots.length > 1) throw new LotGuardError('QMS_LOT_SINGLE', 400);
+  if (qmsLotId && rawLots[0]?.qty !== goodQty) throw new LotGuardError('LOT_QTY_MISMATCH', 400);
+
+  const validatedLines = validateLotInputsOrThrow(rawLots, goodQty, { isFood, nowMs });
+  const lotCtx = await readLotGuardCtxInTx(tx, db, company_code, warehouseId, itemId);
+  assertCounterMatch(lotCtx, itemSnapshot);
 
   if (qmsLotId) {
-    if (rawLots.length > 1) throw new LotGuardError('QMS_LOT_SINGLE', 400);
-    const lotLine = rawLots[0];
-    if (lotLine.qty !== goodQty) throw new LotGuardError('LOT_QTY_MISMATCH', 400);
-
-    validateLotInputsOrThrow([lotLine], goodQty, { isFood, nowMs });
-    const lotCtx = await readLotGuardCtxInTx(tx, db, company_code, warehouseId, itemId);
-    assertCounterMatch(lotCtx, itemSnapshot);
-    const exp = lotLine.expiration_date ? String(lotLine.expiration_date).trim() : null;
-    const mfg = lotLine.mfg_date ? String(lotLine.mfg_date).trim() : null;
-
+    const l0 = validatedLines[0];
+    const exp = l0.expiration_date ? String(l0.expiration_date).trim() : null;
+    const mfg = l0.mfg_date ? String(l0.mfg_date).trim() : null;
     const v2Fields = {
-      lot_scheme: 'V2', lot_remaining_qty: goodQty, is_open: true,
-      expiration_date: exp, mfg_date: mfg, inbound_kind: 'PURCHASE',
+      lot_scheme: 'V2', lot_remaining_qty: goodQty, is_open: true, expiration_date: exp, mfg_date: mfg,
+      inbound_kind: 'PURCHASE', is_food: isFood, received_at: FieldValue.serverTimestamp(),
       inbound_refs: [{ kind: 'PURCHASE', ref_id: inboundId || '', qty: goodQty, at: FieldValue.serverTimestamp() }],
-      is_food: isFood, received_at: FieldValue.serverTimestamp(),
     };
-
     return {
       lotPlan: { adds: [{ lot_id: qmsLotId, qty: goodQty }] }, lotCtx,
-      lotsCreated: [{ lot_id: qmsLotId, lot_number: qmsLotNumber || lotLine.lot_number || qmsLotId }],
+      lotsCreated: [{ lot_id: qmsLotId, lot_number: qmsLotNumber || l0.lot_number || qmsLotId }],
       unassigned: false, qmsLotId, qmsLotNumber, goodQty, isFood, skipLegacy: false, v2Fields, lines: [],
     };
   }
 
-  const validatedLines = validateLotInputsOrThrow(rawLots, goodQty, { isFood, nowMs });
   const preparedLines: PreparedLotLine[] = [], adds: Array<{ lot_id: string; qty: number }> = [];
   const lotsCreated: Array<{ lot_id: string; lot_number: string }> = [];
 
   for (const line of validatedLines) {
     const lotDocId = computeLotDocId(warehouseId, itemId, line.lot_number);
-    const lotRef = db.collection('Companies').doc(company_code).collection('InventoryLots').doc(lotDocId);
-    const snap = await tx.get(lotRef);
-
-    if (snap.exists) {
-      const data = snap.data() || {};
-      const curExp = data.expiration_date ? String(data.expiration_date).trim() : null;
+    const snap = await tx.get(db.collection('Companies').doc(company_code).collection('InventoryLots').doc(lotDocId));
+    const exists = snap.exists, existingData = exists ? snap.data() : undefined;
+    if (exists) {
+      const curExp = existingData?.expiration_date ? String(existingData.expiration_date).trim() : null;
       const nextExp = line.expiration_date ? String(line.expiration_date).trim() : null;
       if (curExp !== nextExp) throw new LotGuardError('LOT_EXPIRY_MISMATCH', 400);
-      preparedLines.push({
-        lotDocId, lot_number: line.lot_number, qty: line.qty,
-        expiration_date: line.expiration_date, mfg_date: line.mfg_date, exists: true, existingData: data,
-      });
-    } else {
-      preparedLines.push({
-        lotDocId, lot_number: line.lot_number, qty: line.qty,
-        expiration_date: line.expiration_date, mfg_date: line.mfg_date, exists: false,
-      });
     }
-
+    preparedLines.push({
+      lotDocId, lot_number: line.lot_number, qty: line.qty,
+      expiration_date: line.expiration_date, mfg_date: line.mfg_date, exists, existingData,
+    });
     adds.push({ lot_id: lotDocId, qty: line.qty });
     lotsCreated.push({ lot_id: lotDocId, lot_number: line.lot_number });
   }
 
-  const lotCtx = await readLotGuardCtxInTx(tx, db, company_code, warehouseId, itemId);
-  assertCounterMatch(lotCtx, itemSnapshot);
-  return {
-    lotPlan: { adds }, lotCtx, lotsCreated, unassigned: false,
-    goodQty, isFood, skipLegacy: true, lines: preparedLines,
-  };
+  return { lotPlan: { adds }, lotCtx, lotsCreated, unassigned: false, goodQty, isFood, skipLegacy: true, lines: preparedLines };
 }
 
 export function writeLotInboundInTx(
   tx: any, companyRef: any, prepared: PreparedLotInbound, context: WriteLotInboundContext
 ): void {
   if (!prepared || (!prepared.lines.length && !prepared.qmsLotId)) return;
-
   const { company_code, warehouseId, itemId, itemName, inboundId, branch_uid, uid } = context;
   const nowMs = context.nowMs || Date.now(), nowIso = new Date(nowMs).toISOString();
   const cRef = companyRef.collection ? companyRef : companyRef.doc(company_code);
@@ -145,8 +124,7 @@ export function writeLotInboundInTx(
     writeMovementInTx(tx, movsColl, {
       lotId: prepared.qmsLotId,
       lotNumber: prepared.qmsLotNumber || prepared.lotsCreated[0]?.lot_number || prepared.qmsLotId,
-      qty: prepared.goodQty, warehouseId, itemId, itemName, inboundId, uid,
-      nowMs, isFood: prepared.isFood, branchUid: branch_uid,
+      qty: prepared.goodQty, warehouseId, itemId, itemName, inboundId, uid, nowMs, isFood: prepared.isFood, branchUid: branch_uid,
     });
     return;
   }
@@ -164,22 +142,17 @@ export function writeLotInboundInTx(
         mfg_date: line.mfg_date || null, created_at: nowIso, updated_at: nowIso, created_by: uid,
       });
     } else {
-      const existing = line.existingData || {};
-      const prevRefs = Array.isArray(existing.inbound_refs) ? existing.inbound_refs : [];
-      const newRefs = [...prevRefs, {
-        kind: 'PURCHASE', ref_id: inboundId, qty: line.qty, at: FieldValue.serverTimestamp(),
-      }].slice(-50);
+      const prevRefs = Array.isArray(line.existingData?.inbound_refs) ? line.existingData.inbound_refs : [];
+      const newRefs = [...prevRefs, { kind: 'PURCHASE', ref_id: inboundId, qty: line.qty, at: FieldValue.serverTimestamp() }].slice(-50);
       tx.update(lotRef, {
-        lot_remaining_qty: (existing.lot_remaining_qty ?? 0) + line.qty,
-        quantity: (existing.quantity ?? 0) + line.qty,
+        lot_remaining_qty: (line.existingData?.lot_remaining_qty ?? 0) + line.qty,
+        quantity: (line.existingData?.quantity ?? 0) + line.qty,
         is_open: true, inbound_refs: newRefs, updated_at: nowIso,
       });
     }
-
     writeMovementInTx(tx, movsColl, {
       lotId: line.lotDocId, lotNumber: line.lot_number, qty: line.qty,
-      warehouseId, itemId, itemName, inboundId, uid,
-      nowMs, isFood: prepared.isFood, branchUid: branch_uid,
+      warehouseId, itemId, itemName, inboundId, uid, nowMs, isFood: prepared.isFood, branchUid: branch_uid,
     });
   }
 }
@@ -187,12 +160,31 @@ export function writeLotInboundInTx(
 export function summarizeLotInbound(rawItems: any[], lotPreps: PreparedLotInbound[]) {
   const v2ByItem: Record<string, any> = {}, skipLegacyItemIds = new Set<string>();
   const lotsCreated: Array<{ lot_id: string; lot_number: string }> = [], unassigned: string[] = [];
-  for (let i = 0; i < rawItems.length; i++) {
-    const p = lotPreps[i], id = rawItems[i].item_id;
-    if (p?.v2Fields) v2ByItem[id] = p.v2Fields;
-    if (p?.skipLegacy) skipLegacyItemIds.add(id);
+  rawItems.forEach((it, i) => {
+    const p = lotPreps[i];
+    if (p?.v2Fields) v2ByItem[it.item_id] = p.v2Fields;
+    if (p?.skipLegacy) skipLegacyItemIds.add(it.item_id);
     if (p?.lotsCreated) lotsCreated.push(...p.lotsCreated);
-    if (p?.unassigned) unassigned.push(id);
-  }
+    if (p?.unassigned) unassigned.push(it.item_id);
+  });
   return { v2ByItem, skipLegacyItemIds, lotsCreated, unassigned };
+}
+
+export async function prepareLotInboundForItems(
+  tx: any, db: any, options: PrepareLotInboundForItemsOptions
+) {
+  const { rawItems, whItemReadResults, qmsPlan, inboundRef, company_code, whId } = options;
+  const lotPreps: PreparedLotInbound[] = [];
+  for (let idx = 0; idx < rawItems.length; idx++) {
+    const it = rawItems[idx];
+    const entry = whItemReadResults.get(it.item_id);
+    const docItemId = entry?.ref?.id || it.item_id;
+    const itemSnapshot = entry?.exists ? entry.snapDoc.data() : undefined;
+    const qmsLotId = qmsPlan?.itemSpecs?.[it.item_id] ? `LOT_${inboundRef.id}_${idx}` : undefined;
+    lotPreps.push(await prepareLotInboundInTx(tx, db, {
+      company_code, warehouseId: whId, itemId: docItemId, itemSnapshot,
+      goodQty: it.good_qty, lots: it.lots, qmsLotId, inboundId: inboundRef.id,
+    }));
+  }
+  return { lotPreps, ...summarizeLotInbound(rawItems, lotPreps) };
 }

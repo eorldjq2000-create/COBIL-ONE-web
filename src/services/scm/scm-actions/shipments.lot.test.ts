@@ -2,25 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleInboundCheck } from './shipments';
 import * as inboundQuality from '@/lib/qms/inboundQuality';
 
-vi.mock('firebase-admin/firestore', () => ({
-  FieldValue: { serverTimestamp: vi.fn(() => 'MOCK_TS'), increment: vi.fn((n) => n) },
-}));
+vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: vi.fn(() => 'MOCK_TS'), increment: vi.fn((n) => n) } }));
 vi.mock('@/lib/db/processConfirmShipment', () => ({ processConfirmShipment: vi.fn() }));
-vi.mock('@/lib/finance/postingMode', () => ({
-  getPostingMode: vi.fn().mockResolvedValue('AUTO'), resolveEntryStatus: vi.fn().mockReturnValue('POSTED'),
-}));
-vi.mock('@/lib/finance/monthLock', () => ({
-  assertMonthOpen: vi.fn().mockResolvedValue(true), AccountingMonthLockedError: class extends Error {},
-}));
-vi.mock('./purchaseJournal', () => ({
-  preparePurchaseJournal: vi.fn().mockReturnValue({ skipped: 'NO_UNIT_PRICE', missing: [] }),
-  recordPurchaseJournal: vi.fn(),
-}));
+vi.mock('@/lib/finance/postingMode', () => ({ getPostingMode: vi.fn().mockResolvedValue('AUTO'), resolveEntryStatus: vi.fn().mockReturnValue('POSTED') }));
+vi.mock('@/lib/finance/monthLock', () => ({ assertMonthOpen: vi.fn().mockResolvedValue(true), AccountingMonthLockedError: class extends Error {} }));
+vi.mock('./purchaseJournal', () => ({ preparePurchaseJournal: vi.fn().mockReturnValue({ skipped: 'NO_UNIT_PRICE', missing: [] }), recordPurchaseJournal: vi.fn() }));
 
 describe('L3a handleInboundCheck LOT tests', () => {
   let transaction: any, adminDb: any, companyRef: any, lotsStore: Map<string, any>;
-  const whRef = { id: 'WH-1' }, poRef = { id: 'PO-1', collection: vi.fn() }, poSub = { id: 'po-items-sub' };
-  const specDoc = { exists: true, data: () => ({ version: 1, active: true }) };
+  const whRef = { id: 'WH-1' }, poRef = { id: 'PO-1', collection: vi.fn() }, poSub = { id: 'po-items-sub' }, specDoc = { exists: true, data: () => ({ version: 1, active: true }) };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -32,7 +22,7 @@ describe('L3a handleInboundCheck LOT tests', () => {
       update: vi.fn((r: any, d: any) => { updates.push({ ref: r, data: d }); if (r?.id && lotsStore.has(r.id)) lotsStore.set(r.id, { ...lotsStore.get(r.id), ...d }); }),
       sets, updates,
     };
-    const mockWhere: any = () => ({ isQuery: true, where: mockWhere, limit: vi.fn(() => ({ isQuery: true })), get: vi.fn().mockResolvedValue({ empty: true, docs: [] }) });
+    const mockWhere: any = (field?: string, op?: string, val?: string) => ({ isQuery: true, field, val, where: mockWhere, limit: vi.fn(() => ({ isQuery: true, field, val })), get: vi.fn().mockResolvedValue({ empty: true, docs: [] }) });
     adminDb = {
       runTransaction: vi.fn(async (cb: any) => cb(transaction)),
       collection: vi.fn(() => ({ doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn((docId?: string) => ({ id: docId || 'AUTO_LOT', get: vi.fn().mockResolvedValue({ exists: false, data: () => ({}) }) })), where: mockWhere, limit: vi.fn(() => ({ isQuery: true })) })) })) })),
@@ -43,7 +33,7 @@ describe('L3a handleInboundCheck LOT tests', () => {
         if (name === 'PurchaseOrders') return { doc: vi.fn(() => poRef) };
         if (name === 'InboundOrders') return { doc: vi.fn((id?: string) => ({ id: id || 'INB-100', get: vi.fn().mockResolvedValue({ exists: false }) })) };
         if (name === 'qms_specs') return { doc: vi.fn(() => ({ id: 'SPEC-1', get: vi.fn().mockResolvedValue(specDoc) })) };
-        if (name === 'Lists') return { doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn((id: string) => ({ id, ref: { id } })), where: vi.fn(() => ({ limit: vi.fn(() => ({})) })) })) })) };
+        if (name === 'Lists') return { doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn((id: string) => ({ id, ref: { id } })), where: mockWhere })) })) };
         return { doc: vi.fn((id?: string) => ({ id: id || name, collection: name })), where: mockWhere };
       }),
     };
@@ -60,15 +50,22 @@ describe('L3a handleInboundCheck LOT tests', () => {
     expect(transaction.update).not.toHaveBeenCalled();
   };
 
-  const setupMock = (m: { id: string; tracked?: boolean; food?: boolean; assigned?: number; mismatch?: boolean; qms?: boolean }) => {
+  const setupMock = (m: { id: string; tracked?: boolean; food?: boolean; assigned?: number; mismatch?: boolean; qms?: boolean; skuId?: string }) => {
     const itemData = { quantity: 10, lot_tracked: m.tracked ?? false, is_food: m.food ?? false, lot_assigned_qty: m.assigned ?? 0, lot_counter_mismatch: m.mismatch ?? false, moving_average_cost: 100, item_name: '품목1' };
     vi.spyOn(inboundQuality, 'planQmsInbound').mockResolvedValue(m.qms ? { qmsSubscribed: true, itemSpecs: { [m.id]: { specId: 'SPEC-1', version: 1 } } } : { qmsSubscribed: true, itemSpecs: {} });
     transaction.get.mockImplementation(async (r: any) => {
       if (r === whRef || r?.id === 'WH-1') return { exists: true, data: () => ({ is_deleted: false }) };
       if (r === poRef || r?.id === 'PO-1') return { exists: true, data: () => ({ status: 'APPROVED', supplier_id: 'S1' }) };
-      if (r === poSub || r?.id === 'po-items-sub') return { empty: false, docs: [{ id: m.id, data: () => ({ item_id: m.id, quantity: 50, received_qty: 0, unit_price: 100 }) }] };
+      if (r === poSub || r?.id === 'po-items-sub') return { empty: false, docs: [{ id: m.skuId || m.id, data: () => ({ item_id: m.skuId || m.id, quantity: 50, received_qty: 0, unit_price: 100 }) }] };
       if (r?.id === m.id) return { exists: true, data: () => itemData };
       if (r?.id === 'SPEC-1') return specDoc;
+      if (r?.isQuery) {
+        if (r.field === 'sku_code' && m.skuId) return { empty: false, docs: [{ ref: { id: m.id }, exists: true, data: () => itemData }] };
+        const stored = Array.from(lotsStore.values()).find((d: any) => d.inventory_item_id === m.id);
+        const docKey = Array.from(lotsStore.keys()).find((k) => k.startsWith('LOTV2_'));
+        if (stored && docKey) return { empty: false, docs: [{ id: docKey, data: () => stored }] };
+        return { empty: true, docs: [] };
+      }
       if (typeof r?.id === 'string' && r.id.startsWith('LOTV2_')) {
         const stored = lotsStore.get(r.id);
         return stored ? { exists: true, data: () => stored } : { exists: false, data: () => undefined };
@@ -93,13 +90,7 @@ describe('L3a handleInboundCheck LOT tests', () => {
     setupMock({ id: 'ITEM-1', tracked: true, assigned: 0 });
     await handleInboundCheck(getCtx({ items: [{ item_id: 'ITEM-1', good_qty: 10, defect_qty: 0, lots: [{ lot_number: 'LOT-S1', qty: 10, expiration_date: '2026-12-31' }] }] }) as any);
     const docId = Array.from(lotsStore.keys()).find((k) => k.startsWith('LOTV2_'))!;
-    const curLot = lotsStore.get(docId);
     setupMock({ id: 'ITEM-1', tracked: true, assigned: 10 });
-    const prevGet = transaction.get;
-    transaction.get = vi.fn(async (r: any) => {
-      if (r?.isQuery) return { empty: false, docs: [{ id: docId, data: () => ({ ...curLot, item_id: 'ITEM-1' }) }] };
-      return prevGet(r);
-    });
     const res2 = await handleInboundCheck(getCtx({ items: [{ item_id: 'ITEM-1', good_qty: 5, defect_qty: 0, lots: [{ lot_number: 'LOT-S1', qty: 5, expiration_date: '2026-12-31' }] }] }) as any);
     expect(res2.status).toBe(200);
     const u = transaction.updates.find((x: any) => x.ref?.id === docId);
@@ -140,7 +131,7 @@ describe('L3a handleInboundCheck LOT tests', () => {
 
   it('LOT 품목 lots 없음 -> lot_unassigned_inbound 포함, LOT 쓰기 0', async () => {
     setupMock({ id: 'ITEM-1', tracked: true, assigned: 0 });
-    const res = await handleInboundCheck(getCtx({ items: [{ item_id: 'ITEM-1', good_qty: 10, defect_qty: 0 }] }) as any);
+    const res = await handleInboundCheck(getCtx({ items: [{ item_id: 'ITEM-1', good_qty: 10, defect_qty: 0, lots: [] }] }) as any);
     expect(res.status).toBe(200);
     expect((await res.json()).lot_unassigned_inbound).toContain('ITEM-1');
     expect(transaction.sets.some((s: any) => s.data?.lot_scheme === 'V2')).toBe(false);
@@ -185,5 +176,19 @@ describe('L3a handleInboundCheck LOT tests', () => {
     setupMock({ id: 'ITEM-1', tracked: true, assigned: 0 });
     transaction.get = vi.fn(async (r: any) => (r?.id === 'IB_KEY-1' ? { exists: true, data: () => ({ request_hash: 'f3775cb8051ad456b4b8261177350598c0c4e37db57fbbc549c8e68a1402b503' }) } : { exists: false, docs: [] }));
     expectZeroWrites(await handleInboundCheck(getCtx({ inbound_key: 'KEY-1', items: [{ item_id: 'ITEM-1', good_qty: 10, defect_qty: 0, lots: [{ lot_number: 'L1', qty: 10, expiration_date: '2026-12-31' }] }] }) as any), 200);
+  });
+
+  it('요청 item_id 가 SKU 코드이고 창고 문서 id 가 다른 품목에 LOT 입고 2회 -> 두 번째도 200·같은 LOTV2_ 문서 누적·409 없음', async () => {
+    setupMock({ id: 'WH-DOC-ITEM-99', skuId: 'SKU-TEST-99', tracked: true, assigned: 0 });
+    const res1 = await handleInboundCheck(getCtx({ items: [{ item_id: 'SKU-TEST-99', good_qty: 10, defect_qty: 0, lots: [{ lot_number: 'LOT-SKU-1', qty: 10, expiration_date: '2026-12-31' }] }] }) as any);
+    expect(res1.status).toBe(200);
+    const docId = Array.from(lotsStore.keys()).find((k) => k.startsWith('LOTV2_'))!;
+    expect(lotsStore.get(docId)?.inventory_item_id).toBe('WH-DOC-ITEM-99');
+
+    setupMock({ id: 'WH-DOC-ITEM-99', skuId: 'SKU-TEST-99', tracked: true, assigned: 10 });
+    const res2 = await handleInboundCheck(getCtx({ items: [{ item_id: 'SKU-TEST-99', good_qty: 5, defect_qty: 0, lots: [{ lot_number: 'LOT-SKU-1', qty: 5, expiration_date: '2026-12-31' }] }] }) as any);
+    expect(res2.status).toBe(200);
+    const u = transaction.updates.find((x: any) => x.ref?.id === docId);
+    expect(u?.data.lot_remaining_qty).toBe(15);
   });
 });

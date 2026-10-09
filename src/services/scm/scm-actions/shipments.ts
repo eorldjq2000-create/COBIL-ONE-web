@@ -8,7 +8,7 @@ import { planQmsInbound, verifyQmsInboundInTx, writeQmsInboundInTx } from "@/lib
 import { validateIdempotencyKey, hashRequestBody } from "@/lib/qms/inspectionService";
 import { buildInboundPayable } from "@/lib/finance/supplierLedger";
 import { applyInboundStockInTx } from "./shipmentsInboundStock";
-import { prepareLotInboundInTx, writeLotInboundInTx, summarizeLotInbound } from "@/lib/inventory/lots/lotInbound";
+import { prepareLotInboundForItems, writeLotInboundInTx } from "@/lib/inventory/lots/lotInbound";
 import { docBranchUid, actorBranchUid, resolveActorBranchUid } from "@/lib/branch/docBranch";
 import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacityGuard";
 import type { ScmActionContext } from "./types";
@@ -109,8 +109,8 @@ export async function handleInboundCheck(context: ScmActionContext) {
         const lockDb = typeof adminDb?.collection === "function" ? adminDb : { collection: () => ({ doc: () => companyRef }) };
         await assertMonthOpen(lockDb, company_code, toKstDateString(), transaction);
       }
-      const lotPreps = await Promise.all(rawItems.map((it, idx) => prepareLotInboundInTx(transaction, adminDb, { company_code, warehouseId: whId, itemId: it.item_id, itemSnapshot: whItemReadResults.get(it.item_id)?.snapDoc?.data?.() || whItemReadResults.get(it.item_id)?.snapDoc?.data, goodQty: it.good_qty, lots: it.lots, qmsLotId: qmsPlan?.itemSpecs?.[it.item_id] ? `LOT_${inboundRef.id}_${idx}` : undefined, inboundId: inboundRef.id })));
-      const { v2ByItem, skipLegacyItemIds, lotsCreated: lC, unassigned: uI } = summarizeLotInbound(rawItems, lotPreps); lotsCreated = lC; unassignedInbound = uI;
+      const lotRes = await prepareLotInboundForItems(transaction, adminDb, { rawItems, whItemReadResults, qmsPlan, inboundRef, company_code, whId });
+      lotsCreated = lotRes.lotsCreated; unassignedInbound = lotRes.unassigned;
       // 2. WRITE PHASE (ALL writes: set, update, delete)
       const inboundPayload: Record<string, any> = { order_id: poId, warehouse_id: whId, company_code, inspected_by: uid, status: "COMPLETED", request_hash: reqHash, inbound_key: inKey || null, created_at: new Date().toISOString(), branch_uid: branchUid };
       if ('lines' in pjPrep && pjPrep.total > 0) {
@@ -126,15 +126,15 @@ export async function handleInboundCheck(context: ScmActionContext) {
       }
       transaction.set(inboundRef, inboundPayload);
       for (let idx = 0; idx < rawItems.length; idx++) {
-        const item = rawItems[idx], lp = lotPreps[idx];
-        const goodQty = item.good_qty, defectQty = item.defect_qty ?? 0, itemName = item.item_name || poItemsMap.get(item.item_id)?.item_name || "";
+        const item = rawItems[idx], lp = lotRes.lotPreps[idx], goodQty = item.good_qty, defectQty = item.defect_qty ?? 0, itemName = item.item_name || poItemsMap.get(item.item_id)?.item_name || "";
         transaction.set(companyRef.collection("InboundTransactions").doc(), { item_id: item.item_id, qty: goodQty, type: "INBOUND", created_at: new Date().toISOString() });
         if (goodQty > 0) {
           const whStock = whItemReadResults.get(item.item_id)!, poItem = poItemsMap.get(item.item_id);
           applyInboundStockInTx({ transaction, companyRef, whStock, itemId: item.item_id, itemName,
             goodQty, poUnitPrice: poItem?.unit_price ?? null, whId, company_code, uid, poId, branchUid,
             lotPlan: lp?.lotPlan, lotCtx: lp?.lotCtx, lotPurpose: lp?.lotPlan ? 'INBOUND' : undefined });
-          writeLotInboundInTx(transaction, companyRef, lp, { company_code, warehouseId: whId, itemId: item.item_id, itemName, inboundId: inboundRef.id, branch_uid: branchUid, uid });
+          writeLotInboundInTx(transaction, companyRef, lp,
+            { company_code, warehouseId: whId, itemId: whStock.ref.id, itemName, inboundId: inboundRef.id, branch_uid: branchUid, uid });
         }
         if (defectQty > 0) {
           transaction.set(companyRef.collection("Returns").doc(), { source_inbound: inboundRef.id, item_id: item.item_id, qty: defectQty, reason: "검수 불량 검출", status: "PENDING_CONFIRM", created_at: new Date().toISOString(), branch_uid: branchUid });
@@ -144,7 +144,7 @@ export async function handleInboundCheck(context: ScmActionContext) {
           }
         }
       }
-      qmsResult = writeQmsInboundInTx(transaction, companyRef, qmsPlan, inboundRef, poData, rawItems, uid, poId, whId, v2ByItem, skipLegacyItemIds);
+      qmsResult = writeQmsInboundInTx(transaction, companyRef, qmsPlan, inboundRef, poData, rawItems, uid, poId, whId, lotRes.v2ByItem, lotRes.skipLegacyItemIds);
       let allItemsCompleted = true;
       if (!poItemsSubSnap.empty) {
         poItemsSubSnap.docs.forEach((itemDoc: any) => {

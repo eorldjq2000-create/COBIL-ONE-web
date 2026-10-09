@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   prepareLotInboundInTx,
+  prepareLotInboundForItems,
   writeLotInboundInTx,
   summarizeLotInbound,
   type PreparedLotInbound,
@@ -165,5 +166,22 @@ describe('lotInbound unit tests', () => {
     expect(sum.unassigned).toEqual(['IT2']);
     expect(sum.v2ByItem['IT3']).toEqual({ lot_scheme: 'V2' });
     expect(sum.lotsCreated).toHaveLength(2);
+  });
+
+  it('prepareLotInboundForItems 다중 품목 일괄 준비 및 요약 정상 반환', async () => {
+    const tx = makeMockTx(), db = makeMockDb();
+    const whItemReadResults = new Map<string, any>();
+    whItemReadResults.set('IT1', { ref: { id: 'WH-DOC-1' }, exists: true, snapDoc: { data: () => ({ lot_tracked: true, lot_assigned_qty: 0 }) } });
+    whItemReadResults.set('IT2', { ref: { id: 'WH-DOC-2' }, exists: true, snapDoc: { data: () => ({ lot_tracked: false }) } });
+    const res = await prepareLotInboundForItems(tx, db, {
+      rawItems: [
+        { item_id: 'IT1', good_qty: 10, lots: [{ lot_number: 'L-1', qty: 10, expiration_date: '2026-12-31' }] },
+        { item_id: 'IT2', good_qty: 5 },
+      ],
+      whItemReadResults, inboundRef: { id: 'INB-10' }, company_code: cc, whId,
+    });
+    expect(res.lotPreps).toHaveLength(2);
+    expect(res.lotsCreated).toHaveLength(1);
+    expect(res.skipLegacyItemIds.has('IT1')).toBe(true);
   });
 });

@@ -1,24 +1,24 @@
-# L3a 구매 입고 LOT 기록 완료 보고서
+# L3a 구매 입고 LOT 기록 완료 보고서 (Attempt 2)
 
 ## 1. 수정한 파일 목록 (`owns` 대조)
 
-계약 `owns`에 지정된 파일만 수정 및 생성되었습니다.
+계약 `owns`에 지정된 파일만 수정되었습니다:
 
-- [x] `src/lib/inventory/lots/lotInbound.ts` (신규 생성, 199줄)
-- [x] `src/lib/inventory/lots/lotInbound.test.ts` (신규 생성, 170줄)
-- [x] `src/lib/inventory/lots/lotPurpose.ts` (수정, net +1줄, 59줄)
-- [x] `src/services/scm/scm-actions/shipments.ts` (수정, net +6줄, 194줄)
-- [x] `src/services/scm/scm-actions/shipmentsInboundStock.ts` (수정, net +3줄, 90줄)
-- [x] `src/lib/qms/inboundQuality.ts` (수정, net +2줄, 198줄)
-- [x] `src/services/scm/scm-actions/shipments.lot.test.ts` (신규 생성, 189줄)
-- [x] `REPORT_L3a.md` (신규 생성)
+- [x] `src/lib/inventory/lots/lotInbound.ts` (191줄)
+- [x] `src/lib/inventory/lots/lotInbound.test.ts` (188줄)
+- [x] `src/lib/inventory/lots/lotPurpose.ts` (59줄)
+- [x] `src/services/scm/scm-actions/shipments.ts` (198줄)
+- [x] `src/services/scm/scm-actions/shipmentsInboundStock.ts` (90줄)
+- [x] `src/lib/qms/inboundQuality.ts` (198줄)
+- [x] `src/services/scm/scm-actions/shipments.lot.test.ts` (195줄)
+- [x] `REPORT_L3a.md`
 
 ## 2. 기존 파일 Net 추가 줄 수 한도 대조
 
 | 파일명 | 변경 내역 | Net 추가 줄 수 | 계획서 한도 | 통과 여부 |
 | :--- | :--- | :--- | :--- | :--- |
 | `src/lib/inventory/lots/lotPurpose.ts` | +1, -0 | +1줄 | 1줄 | PASS |
-| `src/services/scm/scm-actions/shipments.ts` | +11, -5 | +6줄 | <= 6줄 | PASS |
+| `src/services/scm/scm-actions/shipments.ts` | +12, -6 | +6줄 | <= 6줄 | PASS |
 | `src/services/scm/scm-actions/shipmentsInboundStock.ts` | +4, -1 | +3줄 | <= 3줄 | PASS |
 | `src/lib/qms/inboundQuality.ts` | +6, -4 | +2줄 | <= 4줄 | PASS |
 
@@ -33,23 +33,26 @@ node scripts/harness/error-leak-guard.mjs && node scripts/harness/kst-guard.mjs 
 
 실행 결과: **Exit Code 0 (ALL PASS)**
 ```
-[Error Leak Guard] 에러 원문 노출 매치 건수: 94 (기준선: 94)
 [Error Leak Guard] PASS: 에러 원문 노출 래칫 기준선 검사를 통과했습니다.
-[kst-guard] 실측치: A(toLocale)=86, B(+9h)=2, C(JSX toISO)=1
-[kst-guard] 기준선: A=86, B=2, C=1
 [kst-guard] PASS: KST 래칫 기준선 검사를 통과했습니다.
-
+TypeScript tsc --noEmit: OK (Exit Code 0)
+ESLint: OK (Exit Code 0)
 Test Files  86 passed (86)
-Tests  559 passed (559)
-
+Tests  561 passed (561)
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
 OK
 ```
 
+Attempt 2 게이트 검증:
+```bash
+node -e "const s=require('fs').readFileSync('src/services/scm/scm-actions/shipments.ts','utf8');if(/data\?\.\(\)/.test(s)||s.split('\n').some(l=>l.includes('LotInbound')&&l.length>180)){console.error('대체 경로 또는 긴 줄');process.exit(1)}console.log('OK')"
+```
+출력: `OK` (Exit Code 0)
+
 ## 4. 처리하지 못한 항목
 
-- 없음 (PLAN.md 의 모든 요구사항 100% 이행)
+- 없음 (PLAN.md 및 attempt 2 요구사항 100% 이행)
 
 ## 5. 범위 밖이라 수정하지 않은 발견 사항
 
@@ -57,4 +60,4 @@ OK
 
 ## 6. 운영 반영 안내
 
-> **중요 안내**: 이 기능도 L4 배포 전에는 운영에서 LOT 품목이 없어 동작하지 않는다(켜는 화면 없음).
+이 기능도 L4 배포 전에는 운영에서 LOT 품목이 없어 동작하지 않는다(켜는 화면 없음).
