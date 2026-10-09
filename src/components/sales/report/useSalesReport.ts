@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toKstDateString } from '@/lib/kst';
 import type { SalesReportResult } from '@/lib/sales/salesReport';
+import { toBranchesParam } from '@/components/common/branchMultiSelect.logic';
 
 export interface SalesReportResponse extends SalesReportResult {
   from: string;
@@ -8,7 +9,7 @@ export interface SalesReportResponse extends SalesReportResult {
   truncated: boolean;
 }
 
-export function useSalesReport() {
+export function useSalesReport(initialBranches: string[] = []) {
   const getInitialRange = () => {
     const today = toKstDateString(new Date());
     const startOfMonth = `${today.slice(0, 7)}-01`;
@@ -16,18 +17,21 @@ export function useSalesReport() {
   };
 
   const [range, setRange] = useState(getInitialRange);
+  const [branches, setBranches] = useState<string[]>(initialBranches);
   const [data, setData] = useState<SalesReportResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
 
-  const fetchData = useCallback(async (f: string, t: string) => {
+  const fetchData = useCallback(async (f: string, t: string, b: string[]) => {
     setLoading(true);
     setError(null);
     setErrorCode(null);
     try {
-      const res = await fetch(`/api/sales/report?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`);
+      const branchParam = toBranchesParam(b);
+      const branchQuery = branchParam ? `&branches=${encodeURIComponent(branchParam)}` : '';
+      const res = await fetch(`/api/sales/report?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}${branchQuery}`);
       if (res.status === 403) {
         setIsForbidden(true);
         setData(null);
@@ -52,8 +56,8 @@ export function useSalesReport() {
   }, []);
 
   useEffect(() => {
-    fetchData(range.from, range.to);
-  }, [fetchData, range.from, range.to]);
+    fetchData(range.from, range.to, branches);
+  }, [fetchData, range.from, range.to, branches]);
 
   const setThisMonth = useCallback(() => {
     const today = toKstDateString(new Date());
@@ -84,8 +88,8 @@ export function useSalesReport() {
   }, []);
 
   const refetch = useCallback(() => {
-    fetchData(range.from, range.to);
-  }, [fetchData, range.from, range.to]);
+    fetchData(range.from, range.to, branches);
+  }, [fetchData, range.from, range.to, branches]);
 
   return {
     from: range.from,
@@ -95,6 +99,8 @@ export function useSalesReport() {
     error,
     errorCode,
     isForbidden,
+    branches,
+    setBranches,
     setThisMonth,
     setLastMonth,
     setThisYear,

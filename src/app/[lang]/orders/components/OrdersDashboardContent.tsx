@@ -6,12 +6,10 @@ import { Package, TrendingUp, Users, Calendar, ArrowRight, Building2 } from "luc
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
 import { toast } from "sonner";
+import BranchMultiSelect from "@/components/common/BranchMultiSelect";
+import { toBranchesParam } from "@/components/common/branchMultiSelect.logic";
 
-interface TopClient {
-  clientName: string;
-  amount: number;
-}
-
+interface TopClient { clientName: string; amount: number; }
 interface OrderStats {
   totalAmount: number;
   newCount: number;
@@ -25,6 +23,7 @@ export default function OrdersDashboardContent({ lang }: { lang: string }) {
   const apiFetch = useApiClient();
 
   const [loading, setLoading] = useState(true);
+  const [selectedBranches, setSelectedBranches] = useState<string[]>([]);
   const [stats, setStats] = useState<OrderStats>({
     totalAmount: 0,
     newCount: 0,
@@ -38,7 +37,9 @@ export default function OrdersDashboardContent({ lang }: { lang: string }) {
     const fetchStats = async () => {
       setLoading(true);
       try {
-        const res = await apiFetch("/api/dashboard/stats");
+        const param = toBranchesParam(selectedBranches);
+        const url = "/api/dashboard/stats" + (param ? "?branches=" + encodeURIComponent(param) : "");
+        const res = await apiFetch(url);
         if (!res.ok) throw new Error("Failed to fetch dashboard stats");
         const data = await res.json();
         if (isMounted && data.orders) {
@@ -52,21 +53,24 @@ export default function OrdersDashboardContent({ lang }: { lang: string }) {
     };
     fetchStats();
     return () => { isMounted = false; };
-  }, [apiFetch]);
+  }, [apiFetch, selectedBranches, t]);
 
   const formatCount = (n: number) => new Intl.NumberFormat().format(n);
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4 bg-gradient-to-r from-blue-500/20 via-indigo-500/10 to-transparent p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
-        <div className="w-16 h-16 bg-white dark:bg-neutral-900 rounded-2xl flex items-center justify-center shadow-sm">
-          <Package className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+      <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-blue-500/20 via-indigo-500/10 to-transparent p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 bg-white dark:bg-neutral-900 rounded-2xl flex items-center justify-center shadow-sm">
+            <Package className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">{t("orders.title")}</h1>
+            <p className="text-neutral-500">{t("orders.subtitle")}</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">{t("orders.title")}</h1>
-          <p className="text-neutral-500">{t("orders.subtitle")}</p>
-        </div>
+        <BranchMultiSelect value={selectedBranches} onChange={setSelectedBranches} />
       </div>
 
       {/* 4 KPI Cards */}

@@ -1,4 +1,7 @@
 {
+  "branch.filter.all": "网点：全部",
+  "branch.filter.count": "网点：{n}个",
+  "branch.filter.reset": "显示全部",
   "scm.poBlocked": "禁止采购",
   "scm.sqmNeedsHq": "质量警告·需总部审批",
   "scm.sqmWarn": "质量警告",

@@ -49,3 +49,34 @@ export function filterByScope<T extends { branch_uid?: unknown }>(
     return val !== null && allowedSet.has(val);
   });
 }
+
+export function applyBranchesParam(
+  scope: 'ALL' | string[],
+  raw: string | null | undefined
+): 'ALL' | string[] {
+  if (scope !== 'ALL') {
+    return scope;
+  }
+  if (!raw || typeof raw !== 'string') {
+    return 'ALL';
+  }
+  const parts = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s !== '');
+  if (parts.length === 0) {
+    return 'ALL';
+  }
+  const deduplicated: string[] = [];
+  const seen = new Set<string>();
+  for (const p of parts) {
+    if (!seen.has(p)) {
+      seen.add(p);
+      deduplicated.push(p);
+      if (deduplicated.length >= 30) {
+        break;
+      }
+    }
+  }
+  return deduplicated.length > 0 ? deduplicated : 'ALL';
+}

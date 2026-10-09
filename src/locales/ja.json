@@ -1,4 +1,7 @@
 {
+  "branch.filter.all": "拠点: すべて",
+  "branch.filter.count": "拠点: {n}件",
+  "branch.filter.reset": "すべて表示",
   "scm.poBlocked": "発注停止",
   "scm.sqmNeedsHq": "品質警告・本社承認",
   "scm.sqmWarn": "品質警告",

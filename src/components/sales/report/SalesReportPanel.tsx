@@ -5,6 +5,7 @@ import { Download, AlertTriangle, FileText } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSalesReport } from './useSalesReport';
 import { exportSalesReportToExcel } from './salesReportExcel';
+import BranchMultiSelect from '@/components/common/BranchMultiSelect';
 
 const numberFormatter = new Intl.NumberFormat('ko-KR');
 
@@ -13,6 +14,7 @@ export default function SalesReportPanel() {
   const {
     from, to, data, loading,
     error, errorCode, isForbidden,
+    branches, setBranches,
     setThisMonth, setLastMonth, setThisYear,
     handleCustomRange,
   } = useSalesReport();
@@ -30,19 +32,11 @@ export default function SalesReportPanel() {
   const handleDownloadExcel = async () => {
     if (!data) return;
     await exportSalesReportToExcel({
-      from,
-      to,
-      report: data,
+      from, to, report: data,
       labels: {
-        monthSheet: t('월별 매출'),
-        monthHeader: t('년월'),
-        amountHeader: t('매출액'),
-        countHeader: t('수주 건수'),
-        clientSheet: t('거래처 상위'),
-        rankHeader: t('순위'),
-        clientNameHeader: t('거래처명'),
-        statusSheet: t('상태별 건수'),
-        statusHeader: t('상태'),
+        monthSheet: t('월별 매출'), monthHeader: t('년월'), amountHeader: t('매출액'), countHeader: t('수주 건수'),
+        clientSheet: t('거래처 상위'), rankHeader: t('순위'), clientNameHeader: t('거래처명'),
+        statusSheet: t('상태별 건수'), statusHeader: t('상태'),
       },
     });
   };
@@ -109,6 +103,8 @@ export default function SalesReportPanel() {
               {t('조회')}
             </button>
           </form>
+
+          <BranchMultiSelect value={branches} onChange={setBranches} />
 
           <button
             type="button"

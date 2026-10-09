@@ -1,4 +1,7 @@
 {
+  "branch.filter.all": "Branches: all",
+  "branch.filter.count": "Branches: {n}",
+  "branch.filter.reset": "Show all",
   "scm.poBlocked": "PO blocked",
   "scm.sqmNeedsHq": "Quality alert · HQ approval",
   "scm.sqmWarn": "Quality alert",

@@ -92,6 +92,7 @@ export async function POST(req: NextRequest) {
         trial_ends_at: trialEndsAt,
         maxStaff: 1,
         maxLists: 9999,
+        branch_isolation: true,
         seat_assignment_started_at: now,
         ai_token_balance: DEFAULT_SIGNUP_TOKENS,
         token_lots_migrated_at: now,
@@ -100,8 +101,17 @@ export async function POST(req: NextRequest) {
         dpa_version: DPA_VERSION,
       });
 
-      // 3-1 & 3-2. SIGNUP 보너스 묶음 및 원장 생성
+      // 3-1. Branches/HQ 본사 지점 문서 생성
       if ('collection' in companyRef) {
+        const hqRef = companyRef.collection('Branches').doc('HQ');
+        transaction.set(hqRef, {
+          name: '본사',
+          status: 'ACTIVE',
+          is_hq: true,
+          created_at: now,
+        });
+
+        // 3-2 & 3-3. SIGNUP 보너스 묶음 및 원장 생성
         const lotRef = companyRef.collection('TokenLots').doc('SIGNUP');
         transaction.set(lotRef, {
           kind: 'BONUS',

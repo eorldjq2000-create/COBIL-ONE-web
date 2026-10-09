@@ -4,7 +4,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { checkViewPermission } from '@/utils/permissions/serverPermissions';
-import { readBranchSwitch, scopeAdminQuery, filterByScope } from '@/lib/branch/serverScope';
+import { readBranchSwitch, scopeAdminQuery, filterByScope, applyBranchesParam } from '@/lib/branch/serverScope';
 import { branchScope } from '@/lib/branch/branchScope';
 import { KST_OFFSET_MS, toKstDateString } from '@/lib/kst';
 import { normalizeSalesOrder } from '@/lib/sales/salesAggregation';
@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
     const endTimestamp = Timestamp.fromDate(endDate);
 
     const switchOn = await readBranchSwitch(adminDb, company_code);
-    const scope = branchScope(userData, switchOn);
+    const scope = applyBranchesParam(branchScope(userData, switchOn), searchParams.get('branches'));
 
     const salesCol = adminDb
       .collection('Companies')

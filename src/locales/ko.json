@@ -1,4 +1,7 @@
 {
+  "branch.filter.all": "지점: 전체",
+  "branch.filter.count": "지점: {n}곳",
+  "branch.filter.reset": "전체 보기",
   "scm.poBlocked": "발주 차단",
   "scm.sqmNeedsHq": "품질 경고 · 본사 승인",
   "scm.sqmWarn": "품질 경고",

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { normalizeSalesOrder } from '@/lib/sales/salesAggregation';
-import { readBranchSwitch, scopeAdminQuery, filterByScope } from '@/lib/branch/serverScope';
+import { readBranchSwitch, scopeAdminQuery, filterByScope, applyBranchesParam } from '@/lib/branch/serverScope';
 import { branchScope } from '@/lib/branch/branchScope';
 
 export const dynamic = 'force-dynamic';
@@ -23,8 +23,9 @@ export async function GET(req: NextRequest) {
     }
 
     const companyRef = adminDb.collection("Companies").doc(company_code);
+    const searchParams = req.nextUrl?.searchParams || new URL(req.url, 'http://localhost').searchParams;
     const switchOn = await readBranchSwitch(adminDb, company_code);
-    const scope = branchScope(userProfile, switchOn);
+    const scope = applyBranchesParam(branchScope(userProfile, switchOn), searchParams.get('branches'));
     const scoped = <T extends FirebaseFirestore.Query>(q: T): T => (scope === 'ALL' ? q : scopeAdminQuery(q, scope));
 
     // KST 기준 이번 달 시작 일시 계산 (UTC+9)
