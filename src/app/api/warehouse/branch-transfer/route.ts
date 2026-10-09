@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
           fallbackName: item_name || '',
           itemExtra: {
             item_name: item_name || '', sku_code, price: Number(price) || 0,
-            image_url: sourceData?.image_url || '', created_at: FieldValue.serverTimestamp(),
+            image_url: sourceData?.image_url || '', lot_tracked: sourceData?.lot_tracked === true, is_food: sourceData?.is_food === true, created_at: FieldValue.serverTimestamp(),
             updated_at: FieldValue.serverTimestamp(), created_by: uid, is_deleted: false,
           },
           itRef: inTxRef,

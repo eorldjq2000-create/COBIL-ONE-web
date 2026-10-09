@@ -35,7 +35,7 @@ export async function applyLotHoldInTransaction(params: LotHoldParams): Promise<
   } = params;
 
   const lotRef = companyRef.collection('InventoryLots').doc(lot_id);
-  const totalQuantity = Number(lot_data.quantity ?? lot_data.current_qty ?? 0);
+  const totalQuantity = lot_data.lot_scheme === 'V2' ? Number(lot_data.lot_remaining_qty ?? 0) : Number(lot_data.quantity ?? lot_data.current_qty ?? 0);
   const currentHoldQty = Number(lot_data.hold_qty ?? 0);
 
   const neededHoldQty = hold_qty !== undefined ? hold_qty : Math.max(0, totalQuantity - currentHoldQty);
