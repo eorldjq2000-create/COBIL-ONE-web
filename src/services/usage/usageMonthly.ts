@@ -39,19 +39,19 @@ export function buildMonthlyReserveUpdates(
   plan: UsagePlan,
   recordedIncludedAtMonth?: number | null
 ): Record<string, any> {
-  const updates: Record<string, any> = {
-    [`${feature}.count`]: FieldValue.increment(plan.units),
-    [`${feature}.included_used`]: FieldValue.increment(plan.includedUnits),
-    [`${feature}.charged_units`]: FieldValue.increment(plan.chargedUnits),
-    [`${feature}.coins`]: FieldValue.increment(plan.coins),
+  const inner: Record<string, any> = {
+    count: FieldValue.increment(plan.units),
+    included_used: FieldValue.increment(plan.includedUnits),
+    charged_units: FieldValue.increment(plan.chargedUnits),
+    coins: FieldValue.increment(plan.coins),
   };
   if (plan.mode === 'TRIAL') {
-    updates[`${feature}.trial_used`] = FieldValue.increment(plan.units);
+    inner.trial_used = FieldValue.increment(plan.units);
   }
   if (typeof recordedIncludedAtMonth !== 'number' && plan.includedAtMonth !== null) {
-    updates[`${feature}.included_at_month`] = plan.includedAtMonth;
+    inner.included_at_month = plan.includedAtMonth;
   }
-  return updates;
+  return { [feature]: inner };
 }
 
 export function buildMonthlyRefundUpdates(
@@ -62,10 +62,12 @@ export function buildMonthlyRefundUpdates(
   coinsToRefund: number
 ): Record<string, any> {
   return {
-    [`${feature}.refunded`]: FieldValue.increment(releaseUnits),
-    [`${feature}.included_used`]: FieldValue.increment(-releaseIncluded),
-    [`${feature}.charged_units`]: FieldValue.increment(-releaseCharged),
-    [`${feature}.coins`]: FieldValue.increment(-coinsToRefund),
+    [feature]: {
+      refunded: FieldValue.increment(releaseUnits),
+      included_used: FieldValue.increment(-releaseIncluded),
+      charged_units: FieldValue.increment(-releaseCharged),
+      coins: FieldValue.increment(-coinsToRefund),
+    },
   };
 }
 
@@ -167,7 +169,7 @@ export function writeUsageExtras(
   extras: UsageExtras
 ): void {
   const { cc, feature, month } = target;
-  const updates: Record<string, any> = {};
+  const inner: Record<string, any> = {};
 
   for (const [key, val] of Object.entries(extras)) {
     if (val === undefined || val === null) continue;
@@ -176,10 +178,10 @@ export function writeUsageExtras(
       (error as any).code = 'USAGE_EXTRA_INVALID';
       throw error;
     }
-    updates[`${feature}.${key}`] = FieldValue.increment(val);
+    inner[key] = FieldValue.increment(val);
   }
 
-  if (Object.keys(updates).length > 0) {
-    t.set(usageMonthlyRef(db, cc, month), updates, { merge: true });
+  if (Object.keys(inner).length > 0) {
+    t.set(usageMonthlyRef(db, cc, month), { [feature]: inner }, { merge: true });
   }
 }

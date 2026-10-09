@@ -31,11 +31,11 @@ describe('usageMonthly service', () => {
       undefined
     );
 
-    expect(updates['waybill_issue.count']).toBeDefined();
-    expect(updates['waybill_issue.included_used']).toBeDefined();
-    expect(updates['waybill_issue.charged_units']).toBeDefined();
-    expect(updates['waybill_issue.coins']).toBeDefined();
-    expect(updates['waybill_issue.included_at_month']).toBe(100);
+    expect(updates.waybill_issue?.count).toBeDefined();
+    expect(updates.waybill_issue?.included_used).toBeDefined();
+    expect(updates.waybill_issue?.charged_units).toBeDefined();
+    expect(updates.waybill_issue?.coins).toBeDefined();
+    expect(updates.waybill_issue?.included_at_month).toBe(100);
   });
 
   it('omits included_at_month when already recorded', () => {
@@ -51,7 +51,7 @@ describe('usageMonthly service', () => {
       },
       100
     );
-    expect(updates['waybill_issue.included_at_month']).toBeUndefined();
+    expect(updates.waybill_issue?.included_at_month).toBeUndefined();
   });
 
   it('writes allowed extras via writeUsageExtras', () => {
@@ -76,8 +76,8 @@ describe('usageMonthly service', () => {
 
     expect(setMock).toHaveBeenCalledTimes(1);
     const updates = setMock.mock.calls[0][1];
-    expect(updates['waybill_issue.succeeded']).toBeDefined();
-    expect(updates['waybill_issue.failed']).toBeDefined();
+    expect(updates.waybill_issue?.succeeded).toBeDefined();
+    expect(updates.waybill_issue?.failed).toBeDefined();
   });
 
   it('throws USAGE_EXTRA_INVALID for disallowed extras', () => {

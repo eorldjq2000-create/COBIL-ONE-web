@@ -29,15 +29,30 @@ describe('meteredUsage service (Conditions 1, 2, 3, 6, 7, 8, 9)', () => {
         return val;
       };
 
-      for (const [k, v] of Object.entries(data)) {
-        if (k.includes('.')) {
-          const [p1, p2] = k.split('.');
-          target[p1] = target[p1] || {};
-          target[p1][p2] = resolveVal(v, target[p1][p2]);
-        } else {
-          target[k] = resolveVal(v, target[k]);
+      const mergeDeep = (dest: Record<string, any>, src: Record<string, any>) => {
+        for (const [k, v] of Object.entries(src)) {
+          if (k.includes('.')) {
+            const [p1, p2] = k.split('.');
+            dest[p1] = dest[p1] || {};
+            dest[p1][p2] = resolveVal(v, dest[p1][p2]);
+          } else if (
+            v &&
+            typeof v === 'object' &&
+            !Array.isArray(v) &&
+            v.operand === undefined &&
+            v.type !== 'increment' &&
+            v.type !== 'serverTimestamp' &&
+            !(v instanceof Date)
+          ) {
+            dest[k] = dest[k] || {};
+            mergeDeep(dest[k], v);
+          } else {
+            dest[k] = resolveVal(v, dest[k]);
+          }
         }
-      }
+      };
+
+      mergeDeep(target, data);
       origSetDoc(path, target, { merge: true });
     };
 
