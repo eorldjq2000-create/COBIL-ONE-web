@@ -3,6 +3,9 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
+import { branchScope } from '@/lib/branch/branchScope';
+import { readBranchSwitch, applyBranchesParam } from '@/lib/branch/serverScope';
+import { filterReportDocs } from '@/lib/qms/qmsReportBranch';
 import {
   buildQmsReport,
   validateRange,
@@ -79,13 +82,44 @@ export async function GET(req: NextRequest) {
     const ncrs = ncrSnap.docs.slice(0, 2000).map((d) => ({ id: d.id, ...d.data() })) as QmsNcrItem[];
     const capas = capaSnap.docs.slice(0, 2000).map((d) => ({ id: d.id, ...d.data() })) as QmsCapaItem[];
 
-    const report = buildQmsReport({ inspections, ncrs, capas }, { from, to });
+    const switchOn = await readBranchSwitch(adminDb, company_code);
+    const scope = branchScope(authResult.userData, switchOn);
+
+    let effectiveScope: 'ALL' | string[] = scope;
+    let finalInspections = inspections;
+    let finalNcrs = ncrs;
+    let finalCapas = capas;
+    let unrecorded = { inspections: 0, ncrs: 0, capas: 0 };
+
+    if (scope === 'ALL') {
+      effectiveScope = applyBranchesParam('ALL', url.searchParams.get('branches'));
+      if (effectiveScope !== 'ALL') {
+        const inspRes = filterReportDocs(inspections, effectiveScope);
+        const ncrRes = filterReportDocs(ncrs, effectiveScope);
+        const capaRes = filterReportDocs(capas, effectiveScope);
+        finalInspections = inspRes.kept;
+        finalNcrs = ncrRes.kept;
+        finalCapas = capaRes.kept;
+        unrecorded = {
+          inspections: inspRes.unrecorded,
+          ncrs: ncrRes.unrecorded,
+          capas: capaRes.unrecorded,
+        };
+      }
+    }
+
+    const report = buildQmsReport(
+      { inspections: finalInspections, ncrs: finalNcrs, capas: finalCapas },
+      { from, to }
+    );
 
     return NextResponse.json({
       from,
       to,
       truncated,
       truncatedCollections,
+      branch_scope: effectiveScope,
+      unrecorded,
       ...report,
     });
   } catch (error: any) {

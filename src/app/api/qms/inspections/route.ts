@@ -6,6 +6,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { getAqlSampleSize, InspectionLevel, AqlValue } from '@/lib/qms/aqlSamplingTable';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
+import { docBranchUid } from '@/lib/branch/docBranch';
 import {
   generateInspectionNumber,
   validateIdempotencyKey,
@@ -133,6 +134,7 @@ export async function POST(req: NextRequest) {
         inspector_name: user_name || '검사원',
         request_hash: idemKey ? hashRequestBody(body) : null,
         created_at: nowIso,
+        branch_uid: docBranchUid({ actor: authResult.userData }),
       };
       try {
         await docRef.create(record);
@@ -202,6 +204,7 @@ export async function POST(req: NextRequest) {
       notes: body.notes || '',
       request_hash: idemKey ? hashRequestBody(body) : null,
       created_at: nowIso,
+      branch_uid: docBranchUid({ actor: authResult.userData }),
     };
     try {
       await docRef.create(legacyRecord);

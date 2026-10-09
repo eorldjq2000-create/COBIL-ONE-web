@@ -7562,5 +7562,8 @@
   "qms.retention.extendButton": "Extend {n} locked records by 12 months",
   "qms.retention.confirm": "{coins} coins will be deducted. Continue?",
   "qms.retention.done": "Retention extended",
-  "qms.retention.insufficient": "Not enough coins"
+  "qms.retention.insufficient": "Not enough coins",
+  "qms.report.allBranches": "All Branches Total",
+  "qms.report.selectedBranches": "Combined Total for {n} Selected Branches",
+  "qms.report.unrecorded": "Excluding {n} unrecorded legacy items"
 }

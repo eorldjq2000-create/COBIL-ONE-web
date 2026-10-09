@@ -8,6 +8,7 @@ export function buildNcrRecord(params: {
   notes?: string;
   user_name?: string;
   uid: string;
+  branchUid?: string;
 }) {
   return {
     ncr_number: `NCR-${new Date().toISOString().slice(0, 7).replace('-', '')}-${params.docId.slice(0, 5).toUpperCase()}`,
@@ -22,6 +23,7 @@ export function buildNcrRecord(params: {
     issuer_id: params.uid,
     notes: params.notes || '',
     created_at: new Date().toISOString(),
+    branch_uid: params.branchUid,
   };
 }
 

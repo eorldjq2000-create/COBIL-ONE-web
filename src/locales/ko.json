@@ -7699,5 +7699,8 @@
   "qms.retention.extendButton": "잠긴 기록 {n}건 12개월 연장",
   "qms.retention.confirm": "{coins}코인이 차감됩니다. 진행할까요?",
   "qms.retention.done": "보관기간을 연장했습니다",
-  "qms.retention.insufficient": "코인이 부족합니다"
+  "qms.retention.insufficient": "코인이 부족합니다",
+  "qms.report.allBranches": "전 지점 합산",
+  "qms.report.selectedBranches": "선택 지점 {n}곳 합산",
+  "qms.report.unrecorded": "지점 미기록 이전 기록 {n}건 제외"
 }

@@ -6,6 +6,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { apiError } from '@/lib/apiErrorResponse';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 export async function POST(
   req: NextRequest,
@@ -83,6 +84,7 @@ export async function POST(
         issuer_name: user_name || '품질관리자',
         created_at: nowIso,
         updated_at: nowIso,
+        branch_uid: docBranchUid({ actor: authResult.userData, source: ncrData }),
       };
 
       tx.set(capaRef, capaRecord);

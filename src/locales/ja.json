@@ -7536,5 +7536,8 @@
   "qms.retention.extendButton": "ロック中の記録{n}件を12か月延長",
   "qms.retention.confirm": "{coins}コインが差し引かれます。続行しますか？",
   "qms.retention.done": "保管期間を延長しました",
-  "qms.retention.insufficient": "コインが不足しています"
+  "qms.retention.insufficient": "コインが不足しています",
+  "qms.report.allBranches": "全拠点合算",
+  "qms.report.selectedBranches": "選択された{n}拠点の合算",
+  "qms.report.unrecorded": "拠点未記録の過去履歴{n}件を除外"
 }

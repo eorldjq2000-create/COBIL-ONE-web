@@ -8,6 +8,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { assertTransition } from '@/lib/state-machines/assertTransition';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
+import { docBranchUid } from '@/lib/branch/docBranch';
 
 // GET /api/qms/capas - CAPA 목록 조회
 export async function GET(req: NextRequest) {
@@ -118,6 +119,7 @@ export async function POST(req: NextRequest) {
       created_by: uid,
       created_by_name: user_name || '담당자',
       created_at: new Date().toISOString(),
+      branch_uid: docBranchUid({ actor: authResult.userData }),
     };
 
     await docRef.set(capaData);

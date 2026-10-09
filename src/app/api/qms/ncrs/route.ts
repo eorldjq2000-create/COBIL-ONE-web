@@ -41,7 +41,8 @@ export async function POST(req: NextRequest) {
     const docRef = companyRef.collection('qms_ncrs').doc();
 
     const ncrRecord = buildNcrRecord({
-      docId: docRef.id, title, source, item, lot, affected_qty, notes, user_name, uid
+      docId: docRef.id, title, source, item, lot, affected_qty, notes, user_name, uid,
+      branchUid: docBranchUid({ actor: authResult.userData }),
     });
     await docRef.set(ncrRecord);
     return NextResponse.json({ success: true, ncrId: docRef.id, record: ncrRecord }, { status: 201 });

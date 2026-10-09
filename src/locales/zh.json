@@ -7534,5 +7534,8 @@
   "qms.retention.extendButton": "将{n}条锁定记录延长12个月",
   "qms.retention.confirm": "将扣除{coins}个币，继续吗？",
   "qms.retention.done": "已延长保管期限",
-  "qms.retention.insufficient": "币不足"
+  "qms.retention.insufficient": "币不足",
+  "qms.report.allBranches": "全部分店合计",
+  "qms.report.selectedBranches": "已选{n}个分店合计",
+  "qms.report.unrecorded": "排除{n}条未记录分店的历史数据"
 }

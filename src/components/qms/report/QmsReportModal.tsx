@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { X, Download, Calendar, AlertCircle } from "lucide-react";
 import ModalPortal from "@/components/common/ModalPortal";
+import BranchMultiSelect from "@/components/common/BranchMultiSelect";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useQmsReportDownload } from "./useQmsReportDownload";
 
@@ -45,9 +46,10 @@ export function QmsReportModal({ isOpen, onClose }: Props) {
   const { loading, error, report, fetchReport, downloadExcel } = useQmsReportDownload();
   const [preset, setPreset] = useState<PeriodPreset>("thisMonth");
   const [dateRange, setDateRange] = useState(() => getKstDateRange("thisMonth"));
+  const [selectedBranches, setSelectedBranches] = useState<string[]>([]);
 
-  const loadReport = useCallback((from: string, to: string) => {
-    fetchReport(from, to);
+  const loadReport = useCallback((from: string, to: string, branches: string[]) => {
+    fetchReport(from, to, branches);
   }, [fetchReport]);
 
   useEffect(() => {
@@ -55,20 +57,36 @@ export function QmsReportModal({ isOpen, onClose }: Props) {
       const range = getKstDateRange("thisMonth");
       setPreset("thisMonth");
       setDateRange(range);
-      loadReport(range.from, range.to);
+      setSelectedBranches([]);
+      loadReport(range.from, range.to, []);
     }
   }, [isOpen, loadReport]);
+
+  const handleBranchChange = (branches: string[]) => {
+    setSelectedBranches(branches);
+    loadReport(dateRange.from, dateRange.to, branches);
+  };
 
   const handleSelectPreset = (p: PeriodPreset) => {
     setPreset(p);
     if (p !== "custom") {
       const range = getKstDateRange(p);
       setDateRange(range);
-      loadReport(range.from, range.to);
+      loadReport(range.from, range.to, selectedBranches);
     }
   };
 
   if (!isOpen) return null;
+
+  const totalUnrecorded =
+    (report?.unrecorded?.inspections || 0) +
+    (report?.unrecorded?.ncrs || 0) +
+    (report?.unrecorded?.capas || 0);
+
+  const branchScopeText =
+    selectedBranches.length === 0
+      ? (t('qms.report.allBranches') || '전 지점 합산')
+      : (t('qms.report.selectedBranches') || '선택 지점 {n}곳 합산').replace('{n}', String(selectedBranches.length));
 
   return (
     <ModalPortal>
@@ -84,11 +102,23 @@ export function QmsReportModal({ isOpen, onClose }: Props) {
             </button>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <button type="button" onClick={() => handleSelectPreset("thisMonth")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "thisMonth" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("이번 달")}</button>
-            <button type="button" onClick={() => handleSelectPreset("lastMonth")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "lastMonth" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("지난 달")}</button>
-            <button type="button" onClick={() => handleSelectPreset("thisYear")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "thisYear" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("올해")}</button>
-            <button type="button" onClick={() => handleSelectPreset("custom")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "custom" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("직접 선택")}</button>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button type="button" onClick={() => handleSelectPreset("thisMonth")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "thisMonth" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("이번 달")}</button>
+              <button type="button" onClick={() => handleSelectPreset("lastMonth")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "lastMonth" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("지난 달")}</button>
+              <button type="button" onClick={() => handleSelectPreset("thisYear")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "thisYear" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("올해")}</button>
+              <button type="button" onClick={() => handleSelectPreset("custom")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "custom" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("직접 선택")}</button>
+            </div>
+            <BranchMultiSelect value={selectedBranches} onChange={handleBranchChange} />
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
+            <span className="font-semibold text-neutral-800 dark:text-neutral-200">{branchScopeText}</span>
+            {totalUnrecorded > 0 && (
+              <span className="text-amber-600 dark:text-amber-400">
+                ({(t('qms.report.unrecorded') || '지점 미기록 이전 기록 {n}건 제외').replace('{n}', String(totalUnrecorded))})
+              </span>
+            )}
           </div>
 
           {preset === "custom" && (
@@ -97,7 +127,7 @@ export function QmsReportModal({ isOpen, onClose }: Props) {
               <input type="date" value={dateRange.from} onChange={(e) => setDateRange((prev) => ({ ...prev, from: e.target.value }))} className="px-2 py-1 rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800" />
               <span>{t("종료일")}:</span>
               <input type="date" value={dateRange.to} onChange={(e) => setDateRange((prev) => ({ ...prev, to: e.target.value }))} className="px-2 py-1 rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800" />
-              <button type="button" onClick={() => loadReport(dateRange.from, dateRange.to)} className="px-3 py-1 bg-indigo-600 text-white font-semibold rounded hover:bg-indigo-700">{t("조회")}</button>
+              <button type="button" onClick={() => loadReport(dateRange.from, dateRange.to, selectedBranches)} className="px-3 py-1 bg-indigo-600 text-white font-semibold rounded hover:bg-indigo-700">{t("조회")}</button>
             </div>
           )}
 
