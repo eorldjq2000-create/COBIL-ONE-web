@@ -58,7 +58,7 @@ export async function loadDay(db: Firestore, cc: string, day: string, tx?: any):
   return snap.docs.map((d: any) => ({ id: d.id, data: d.data() as Record<string, any> }));
 }
 
-/** 하루를 봉인: outbox 0건 확인 → WORM 체인 연결 → 봉인 문서 생성 */
+/** 하루를 봉인: outbox 0건 확인 → WORM 체인 연결 → 트랜잭션 내에서 봉인 문서 생성 */
 export async function sealDay(db: Firestore, cc: string, day: string): Promise<SealDayResult> {
   const outboxCol = db.collection('Companies').doc(cc).collection('AccessLogOutbox');
   const outboxSnap = await outboxCol.where('day', '==', day).limit(1).get();
@@ -70,11 +70,7 @@ export async function sealDay(db: Firestore, cc: string, day: string): Promise<S
     after_state: { digest: sum.digest, docs: sum.docs, events: sum.events },
   });
 
-  const sRef = sealRef(db, cc, day);
-  const sealData = { ...sum, worm_log_id: worm.logId, sealed_at: FieldValue.serverTimestamp() };
-  await sRef.create(sealData);
-
-  return { day, ...sum };
+  return await sealDayCommitInTx(db, cc, day, sum, worm.logId);
 }
 
 /** 트랜잭션 내에서 outbox 0건 재확인 + 버킷 digest 재확인 후 봉인 문서 생성 (SEC-2) */

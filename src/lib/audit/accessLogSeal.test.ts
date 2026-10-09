@@ -42,6 +42,18 @@ function makeDb(initial: Record<string, any> = {}) {
       const ops: string[] = [];
       return { delete: (r: any) => ops.push(r.path), commit: async () => ops.forEach((p) => store.delete(p)) };
     },
+    runTransaction: async (cb: (tx: any) => Promise<any>) => {
+      const txMock = {
+        get: async (target: any) => target.get(),
+        create: async (r: any, d: any) => {
+          if (store.has(r.path)) throw new Error('ALREADY_EXISTS');
+          store.set(r.path, d);
+        },
+        set: async (r: any, d: any) => { store.set(r.path, d); },
+        delete: async (r: any) => { store.delete(r.path); },
+      };
+      return await cb(txMock);
+    },
   };
   return { db, store };
 }
