@@ -12,6 +12,7 @@ import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import ModalPortal from "@/components/common/ModalPortal";
+import ConvertToContractModal from "@/components/sales/contracts/ConvertToContractModal";
 import DocumentCompanyHeader from "@/components/documents/DocumentCompanyHeader";
 import { useResolvePrices } from "@/hooks/sales/useClientPriceList";
 import { calculateOrderAmounts } from "@/lib/sales/orderAmounts";
@@ -33,6 +34,7 @@ export default function QuotationsPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [selectedQuotation, setSelectedQuotation] = useState<Quotation | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [convertingQuotation, setConvertingQuotation] = useState<Quotation | null>(null);
 
   // Form State
   const [selectedClientId, setSelectedClientId] = useState("");
@@ -585,6 +587,11 @@ export default function QuotationsPage() {
                           <ArrowRight className="w-3.5 h-3.5" /> 수주 전환
                         </button>
                       )}
+                      {q.contract_id ? (
+                        <Link href={`/${lang}/orders/sales-contracts?id=${q.contract_id}`} className="px-3 py-1.5 rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50/50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 text-xs font-bold flex items-center gap-1">{t('contract.convert.link_contract').replace('{no}', q.contract_no || q.contract_id || '')}</Link>
+                      ) : (
+                        <button onClick={() => setConvertingQuotation(q)} disabled={q.status === 'REJECTED'} title={q.status === 'REJECTED' ? t('contract.convert.rejected_tooltip') : undefined} className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1 shadow-sm">{t('contract.convert.button')}</button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -592,6 +599,10 @@ export default function QuotationsPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {convertingQuotation && (
+        <ConvertToContractModal quotation={convertingQuotation} onClose={() => setConvertingQuotation(null)} onSuccess={() => { setConvertingQuotation(null); fetchQuotations(); }} />
       )}
 
       {/* A4 Printable Quotation Modal */}

@@ -34,6 +34,9 @@ export interface Quotation {
   status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED';
   sales_order_id?: string;
   sales_order_no?: string;
+  contract_id?: string;
+  contract_no?: string;
+  contracted_at?: unknown;
   memo?: string;
   created_by: string;
   created_at: any;
