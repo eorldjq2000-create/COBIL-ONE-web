@@ -131,7 +131,8 @@ export class PriceListService {
   }
 
   static async deletePeriod(
-    company_code: string, priceId: string, period_version: number, expected_rev: number, uid: string, idempotency_key?: string
+    company_code: string, priceId: string, period_version: number, expected_rev: number, uid: string, idempotency_key?: string,
+    contractId?: string
   ) {
     const db = getFirestore();
     const todayKst = toKstDateString();
@@ -158,6 +159,9 @@ export class PriceListService {
       const periods = (d?.periods as PricePeriod[]) || [];
       const target = periods.find(p => p.version === period_version);
       if (!target) throw new PriceListServiceError('PRICE_NOT_FOUND', '삭제할 기간을 찾을 수 없습니다.', 404);
+      if (target.contract_id && contractId !== target.contract_id) {
+        throw new PriceListServiceError('CONTRACT_LOCKED', '계약으로 정해진 단가 기간은 계약 화면에서만 바꿀 수 있습니다.', 409);
+      }
       if (target.valid_from <= todayKst) {
         throw new PriceListServiceError('PERIOD_ALREADY_STARTED', '이미 시작된 기간은 삭제할 수 없습니다. 종료일을 수정하세요.', 409);
       }

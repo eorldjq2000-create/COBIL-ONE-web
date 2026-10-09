@@ -8,6 +8,7 @@ export const CLIENT_PRICE_POLICY = {
 
 export interface PricePeriod {
   version: number; unit_price: number; valid_from: string; valid_to: string | null; note?: string; by?: string; at?: string;
+  contract_id?: string; contract_no?: string; resumed_by_contract?: string;
 }
 
 export interface ClientPriceDoc {
@@ -95,7 +96,8 @@ export function applyPeriod(
   next: ApplyPeriodInput,
   todayKst: string,
   targetRev: number,
-  editVersion?: number
+  editVersion?: number,
+  opts?: { contractId?: string }
 ): { periods: PricePeriod[]; autoClosedPeriod?: PricePeriod; updatedPeriod: PricePeriod } {
   if (!Number.isInteger(next.unit_price) || next.unit_price < 1 || next.unit_price > 1_000_000_000) {
     throw new ClientPriceError('INVALID_PRICE', '단가는 1 이상 10억 이하의 정수여야 합니다.');
@@ -113,6 +115,10 @@ export function applyPeriod(
     const idx = periods.findIndex(p => p.version === editVersion);
     if (idx === -1) throw new ClientPriceError('PRICE_NOT_FOUND', '수정할 단가 기간을 찾을 수 없습니다.');
     const current = periods[idx];
+
+    if (current.contract_id && opts?.contractId !== current.contract_id) {
+      throw new ClientPriceError('CONTRACT_LOCKED', '계약으로 정해진 단가 기간은 계약 화면에서만 바꿀 수 있습니다.');
+    }
 
     if (current.valid_from <= todayKst) {
       if (next.unit_price !== current.unit_price) throw new ClientPriceError('PERIOD_ALREADY_STARTED', '시작된 기간의 단가는 변경할 수 없습니다.');
@@ -145,6 +151,9 @@ export function applyPeriod(
       if (openIdx !== -1) {
         const openP = periods[openIdx];
         if (openP.valid_from < next.valid_from) {
+          if (openP.contract_id && opts?.contractId !== openP.contract_id) {
+            throw new ClientPriceError('CONTRACT_LOCKED', '계약으로 정해진 단가 기간은 계약 화면에서만 바꿀 수 있습니다.');
+          }
           const autoCloseTo = addDays(next.valid_from, -1);
           if (autoCloseTo < todayKst) {
             throw new ClientPriceError('PERIOD_ALREADY_STARTED', '자동 종료일은 오늘 이전이 될 수 없습니다.');

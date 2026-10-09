@@ -12,7 +12,7 @@ export interface PriceListAuth { uid: string; company_code: string }
 const CODE_STATUS: Record<string, number> = {
   INVALID_INPUT: 400, INVALID_PRICE: 400, INVALID_PERIOD: 400, PRICE_NOT_FOUND: 404, ITEM_NOT_FOUND: 404,
   CLIENT_NOT_FOUND: 404, PRICE_PERIOD_OVERLAP: 409, PRICE_REV_CONFLICT: 409, PERIOD_ALREADY_STARTED: 409,
-  PRICE_PERIODS_LIMIT: 409,
+  PRICE_PERIODS_LIMIT: 409, CONTRACT_LOCKED: 409,
 };
 
 /** V = master/admin 또는 canViewSales, W = master/admin 또는 (canWriteSales ∧ canApproveOrders). 회사 코드는 토큰에서만. */
