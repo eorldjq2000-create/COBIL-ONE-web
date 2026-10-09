@@ -1,0 +1,6 @@
+{
+  "_comment": "공개 명세 기준 예시 — 실제 계약 연계 문서 수령 시 map.ts 와 함께 교체",
+  "success": true,
+  "code": "SUCCESS",
+  "message": "취소 완료"
+}

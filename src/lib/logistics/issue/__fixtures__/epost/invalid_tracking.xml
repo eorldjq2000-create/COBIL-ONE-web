@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 공개 명세 기준 예시 — 실제 계약 연계 문서 수령 시 map.ts 와 함께 교체 -->
+<response>
+  <header>
+    <resCode>0000</resCode>
+    <errMsg>정상</errMsg>
+  </header>
+  <body>
+    <regiNo>689123456789012345678</regiNo>
+  </body>
+</response>
