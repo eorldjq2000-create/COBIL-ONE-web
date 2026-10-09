@@ -7664,5 +7664,8 @@
   "collection.fx.bookingHint": "매출을 잡을 때의 환율(직접 입력)",
   "collection.fx.settlementRate": "정산 환율",
   "collection.fx.krwPreview": "원화 환산",
-  "collection.fx.per100Yen": "100엔당"
+  "collection.fx.per100Yen": "100엔당",
+  "mrp.createProductionOrder": "생산지시 생성",
+  "mrp.createProductionOrderConfirm": "MRP 결과대로 생산지시를 만듭니다. 진행할까요?",
+  "mrp.alreadyCreated": "이미 생성된 생산지시입니다"
 }

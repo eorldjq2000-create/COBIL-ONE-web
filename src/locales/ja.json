@@ -7501,5 +7501,8 @@
   "collection.fx.bookingHint": "売上計上時のレート（手入力）",
   "collection.fx.settlementRate": "決済レート",
   "collection.fx.krwPreview": "ウォン換算",
-  "collection.fx.per100Yen": "100円あたり"
+  "collection.fx.per100Yen": "100円あたり",
+  "mrp.createProductionOrder": "製造指示を作成",
+  "mrp.createProductionOrderConfirm": "このMRP結果で製造指示を作成しますか？",
+  "mrp.alreadyCreated": "作成済みです"
 }

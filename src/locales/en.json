@@ -7527,5 +7527,8 @@
   "collection.fx.bookingHint": "Rate when the sale was booked (enter manually)",
   "collection.fx.settlementRate": "Settlement rate",
   "collection.fx.krwPreview": "KRW equivalent",
-  "collection.fx.per100Yen": "per 100 JPY"
+  "collection.fx.per100Yen": "per 100 JPY",
+  "mrp.createProductionOrder": "Create production order",
+  "mrp.createProductionOrderConfirm": "Create a production order from this MRP result?",
+  "mrp.alreadyCreated": "Already created"
 }

@@ -25,13 +25,13 @@ export function SalesOrderDetailModal({
 
   if (!selectedOrder) return null;
 
-  const totalQuantity = items.reduce((acc, it) => acc + (Number(it.qty) || 0), 0) || 100;
-
-  const handleGoToMRP = () => {
+  const handleGoToMRP = (item: OrderItem) => {
     onClose();
+    const itemId = (item as { item_id?: string | null }).item_id || '';
     const queryParams = new URLSearchParams({
-      orderNo: selectedOrder.order_number,
-      targetQty: String(totalQuantity),
+      orderNo: selectedOrder.order_number || '',
+      productId: itemId,
+      targetQty: String(item.qty || 0),
       dueDate: selectedOrder.delivery_date || '',
       clientName: selectedOrder.client_name || ''
     });
@@ -72,14 +72,24 @@ export function SalesOrderDetailModal({
           ) : (
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
               {items.map((item, idx) => (
-                <div key={idx} className="flex justify-between items-center p-3 bg-neutral-50 dark:bg-neutral-800/20 rounded-xl text-sm border border-neutral-100/50 dark:border-neutral-800">
-                  <div>
-                    <div className="font-bold text-neutral-800 dark:text-neutral-200">{item.item_name}</div>
+                <div key={idx} className="flex justify-between items-center p-3 bg-neutral-50 dark:bg-neutral-800/20 rounded-xl text-sm border border-neutral-100/50 dark:border-neutral-800 gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-neutral-800 dark:text-neutral-200 truncate">{item.item_name}</div>
                     <div className="text-xs text-neutral-400">{t('수량:')}{item.qty}{t('개')}</div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-bold text-neutral-900 dark:text-white font-mono">{formatCurrency((item.qty * item.unit_price))}</div>
-                    <div className="text-[10px] text-neutral-400 font-mono">{t('단가:')}{formatCurrency(item.unit_price)}</div>
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <div className="font-bold text-neutral-900 dark:text-white font-mono">{formatCurrency((item.qty * item.unit_price))}</div>
+                      <div className="text-[10px] text-neutral-400 font-mono">{t('단가:')}{formatCurrency(item.unit_price)}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleGoToMRP(item)}
+                      className="py-1 px-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs flex items-center gap-1 shadow-sm transition-all flex-shrink-0"
+                    >
+                      <Cpu className="w-3.5 h-3.5" />
+                      <span>MRP</span>
+                    </button>
                   </div>
                 </div>
               ))}
@@ -110,13 +120,6 @@ export function SalesOrderDetailModal({
             >
               <Copy className="w-4 h-4" />
               {t('주문 복사')}
-            </button>
-            <button
-              onClick={handleGoToMRP}
-              className="py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition-all text-xs flex items-center gap-1.5 shadow-md"
-            >
-              <Cpu className="w-4 h-4" />
-              {t('MRP II 자재 전개 연동')}
             </button>
             <button onClick={onClose} className="py-2.5 px-5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-xl font-bold transition-colors text-xs">{t('닫기')}</button>
           </div>

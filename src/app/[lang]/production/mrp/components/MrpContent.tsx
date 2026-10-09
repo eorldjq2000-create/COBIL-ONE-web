@@ -9,6 +9,7 @@ import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
 import MrpWarningsBanner from './MrpWarningsBanner';
 import MrpRunsHistory, { MrpRunDetail } from './MrpRunsHistory';
+import MrpCreateProductionOrderButton from './MrpCreateProductionOrderButton';
 import { vendorLabel, poResultSummary, MrpFlags, MrpMaterial } from './mrpView.logic';
 
 export default function MrpContent() {
@@ -35,7 +36,7 @@ export default function MrpContent() {
   const [isGeneratingPo, setIsGeneratingPo] = useState(false);
   const [flags, setFlags] = useState<MrpFlags | null>(null);
   const [cycleItems, setCycleItems] = useState<string[] | null>(null);
-  const [, setRunId] = useState<string | null>(null);
+  const [runId, setRunId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState<number>(0);
 
   useEffect(() => {
@@ -183,10 +184,13 @@ export default function MrpContent() {
                 {t('예상 총 발주 비용 (MOQ 반영)')}: ₩{totalCost.toLocaleString()}
               </span>
             </div>
-            <button onClick={handleGeneratePurchaseOrders} disabled={isGeneratingPo} className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-2 transition-all disabled:opacity-50">
-              <Send className="w-4 h-4" />
-              {isGeneratingPo ? t('발주서 자동 생성 중...') : t('부족 자재 1클릭 일괄 구매발주(PO) 상신')}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <MrpCreateProductionOrderButton bomId={selectedProductId.trim()} quantity={targetQty} dueDate={targetDueDate} runId={runId} />
+              <button onClick={handleGeneratePurchaseOrders} disabled={isGeneratingPo} className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-2 transition-all disabled:opacity-50">
+                <Send className="w-4 h-4" />
+                {isGeneratingPo ? t('발주서 자동 생성 중...') : t('부족 자재 1클릭 일괄 구매발주(PO) 상신')}
+              </button>
+            </div>
           </div>
 
           <div className="bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm">

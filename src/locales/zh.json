@@ -7499,5 +7499,8 @@
   "collection.fx.bookingHint": "销售入账时的汇率（手动输入）",
   "collection.fx.settlementRate": "结算汇率",
   "collection.fx.krwPreview": "韩元折算",
-  "collection.fx.per100Yen": "每100日元"
+  "collection.fx.per100Yen": "每100日元",
+  "mrp.createProductionOrder": "创建生产指令",
+  "mrp.createProductionOrderConfirm": "按此MRP结果创建生产指令？",
+  "mrp.alreadyCreated": "已创建"
 }
