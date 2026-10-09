@@ -5,6 +5,7 @@ import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branc
 import { findContractPrice } from '@/lib/scm/priceMasterEngine';
 import { VendorItemPriceContract } from '@/types/priceMaster';
 import { toKstDateString } from '@/lib/kst';
+import { getSqmPoPolicy, decideSqmGuard, type SqmPoPolicy } from '@/lib/scm/procurementPolicy';
 
 export class PurchaseService {
   /**
@@ -17,73 +18,65 @@ export class PurchaseService {
     options?: { branchSource?: { branch_uid?: unknown } | null; userData?: unknown }
   ) {
     const db = getFirestore();
-    const actorBranch = options?.userData
-      ? actorBranchUid(options.userData)
-      : await resolveActorBranchUid(db, company_code, uid);
-    const branchUid = options?.branchSource
-      ? docBranchUid({ actor: actorBranch, source: options.branchSource })
-      : actorBranch;
+    const actorBranch = options?.userData ? actorBranchUid(options.userData) : await resolveActorBranchUid(db, company_code, uid);
+    const branchUid = options?.branchSource ? docBranchUid({ actor: actorBranch, source: options.branchSource }) : actorBranch;
     const idempotencyRef = db.collection('Companies').doc(company_code).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
     const orderRef = db.collection('Companies').doc(company_code).collection('PurchaseOrders').doc();
 
-    return await db.runTransaction(async (transaction) => {
-      // 1. 멱등성 키 검증
-      const idLogDoc = await transaction.get(idempotencyRef);
-      if (idLogDoc.exists) {
-        throw new Error('Idempotency collision: Duplicate request detected');
-      }
+    let policy: SqmPoPolicy = 'APPROVAL';
+    let sqm: any = null;
+    if (payload.vendor_id) {
+      try { policy = await getSqmPoPolicy(db, company_code); } catch (e) { console.error('getSqmPoPolicy error:', e); }
+      try {
+        const { evaluateSupplierQuality } = await import('@/lib/qms/supplierQualityEngine');
+        sqm = await evaluateSupplierQuality({ company_code, supplierId: payload.vendor_id });
+      } catch (e) { console.error('evaluateSupplierQuality error:', e); }
+    }
 
-      // [부실/휴폐업 거래처 차단 가드레일]
+    return await db.runTransaction(async (transaction) => {
+      const idLogDoc = await transaction.get(idempotencyRef);
+      if (idLogDoc.exists) throw new Error('Idempotency collision: Duplicate request detected');
+
+      let sqmGuardResult = { action: 'NONE', reason: null as string | null };
       if (payload.vendor_id) {
         const clientRef = db.collection('Companies').doc(company_code).collection('Clients').doc(payload.vendor_id);
         const clientSnap = await transaction.get(clientRef);
+        let poBlocked = false;
+        let blockReason: string | null = null;
         if (clientSnap.exists) {
           const clientData = clientSnap.data()!;
+          poBlocked = clientData.po_blocked === true;
+          blockReason = poBlocked ? (clientData.po_block_reason || null) : (sqm?.notes || null);
           const b_stt = clientData.b_stt || (clientData.status === 'CLOSED' ? '폐업자' : clientData.status === 'SUSPENDED' ? '휴업자' : '계속사업자');
           const { evaluateSupplierCreditRisk } = await import('@/lib/scm/supplierCreditGuard');
           const riskCheck = evaluateSupplierCreditRisk(
-            {
-              vendorId: payload.vendor_id,
-              vendorName: payload.vendor_name || clientData.client_name || '거래처',
-              bizNo: clientData.biz_number || clientData.bizNo || '000-00-00000',
-            },
+            { vendorId: payload.vendor_id, vendorName: payload.vendor_name || clientData.client_name || '거래처', bizNo: clientData.biz_number || clientData.bizNo || '000-00-00000' },
             { b_stt, valid: true }
           );
-          if (!riskCheck.isAllowed) {
-            throw new Error(`[부실거래처 차단] ${riskCheck.message}`);
-          }
+          if (!riskCheck.isAllowed) throw new Error(`[부실거래처 차단] ${riskCheck.message}`);
+        }
+        sqmGuardResult = decideSqmGuard({
+          policy,
+          poBlocked,
+          orderBlockRecommended: sqm?.orderBlockRecommended === true,
+          blockReason: blockReason || sqm?.notes || null,
+        });
+        if (sqmGuardResult.action === 'BLOCK') {
+          throw Object.assign(new Error('[품질 차단] ' + sqmGuardResult.reason), { status: 409, statusCode: 409 });
         }
       }
 
-      // [품목 ID 가드레일]: 실제 품목 ID 필수(공백 아닌 문자열 1~100자) 및 중복 검증
       if (!payload.items || !Array.isArray(payload.items) || payload.items.length === 0) {
-        const err: any = new Error('Items list cannot be empty');
-        err.status = 400;
-        err.statusCode = 400;
-        throw err;
+        throw Object.assign(new Error('Items list cannot be empty'), { status: 400, statusCode: 400 });
       }
-
-      for (const clientItem of payload.items) {
-        if (
-          !clientItem.item_id ||
-          typeof clientItem.item_id !== 'string' ||
-          clientItem.item_id.trim().length < 1 ||
-          clientItem.item_id.trim().length > 100
-        ) {
-          const err: any = new Error('Invalid item_id: item ID must be a non-empty string between 1 and 100 characters');
-          err.status = 400;
-          err.statusCode = 400;
-          throw err;
+      for (const item of payload.items) {
+        if (!item.item_id || typeof item.item_id !== 'string' || item.item_id.trim().length < 1 || item.item_id.trim().length > 100) {
+          throw Object.assign(new Error('Invalid item_id: item ID must be a non-empty string between 1 and 100 characters'), { status: 400, statusCode: 400 });
         }
       }
-
-      // 같은 item_id 두 줄이면 400
       const itemIds = payload.items.map(i => i.item_id.trim());
       if (new Set(itemIds).size !== itemIds.length) {
-        const err: any = new Error('Duplicate item_id in items');
-        err.status = 400;
-        err.statusCode = 400;
-        throw err;
+        throw Object.assign(new Error('Duplicate item_id in items'), { status: 400, statusCode: 400 });
       }
 
       let contracts: VendorItemPriceContract[] = [];
@@ -102,7 +95,6 @@ export class PurchaseService {
         const cleanItemId = clientItem.item_id.trim();
         const matched = payload.vendor_id ? findContractPrice(contracts, payload.vendor_id, cleanItemId, orderDateStr) : null;
         const clientPrice = typeof clientItem.price === 'number' && clientItem.price >= 0 ? clientItem.price : 0;
-
         let finalPrice = clientPrice;
         let priceSource: 'CONTRACT' | 'MANUAL' = 'MANUAL';
         let contractPrice: number | undefined;
@@ -125,7 +117,6 @@ export class PurchaseService {
 
         const finalAmount = Math.floor(finalPrice * clientItem.quantity);
         totalOrderAmount += finalAmount;
-
         return {
           ...clientItem,
           item_id: cleanItemId,
@@ -137,15 +128,8 @@ export class PurchaseService {
         };
       });
 
-      // 3. 발주번호 원자적 채번
-      const poNumber = await generateDocNumber({
-        company_code,
-        prefix: 'PO',
-        transaction
-      });
-
-      // 4. 발주서 본체 기록
-      const orderData = {
+      const poNumber = await generateDocNumber({ company_code, prefix: 'PO', transaction });
+      const orderData: Record<string, any> = {
         po_number: poNumber,
         supplier_id: payload.vendor_id,
         supplier_name: payload.vendor_name,
@@ -163,15 +147,16 @@ export class PurchaseService {
         branch_uid: branchUid,
       };
 
+      if (sqmGuardResult.action === 'FLAG') {
+        orderData.sqm_flag = true;
+        orderData.sqm_policy = policy;
+        orderData.sqm_reason = sqmGuardResult.reason;
+      }
+
       transaction.set(orderRef, orderData);
-
-      // 5. 발주서 품목 기록 (실제 품목 ID 문서명 사용 및 원자성 확보)
       itemsToSave.forEach(item => {
-        const itemRef = orderRef.collection('Items').doc(item.item_id);
-        transaction.set(itemRef, item);
+        transaction.set(orderRef.collection('Items').doc(item.item_id), item);
       });
-
-      // 6. 멱등성 로그 기록
       transaction.set(idempotencyRef, {
         action: 'CREATE_PURCHASE_ORDER',
         created_at: FieldValue.serverTimestamp(),

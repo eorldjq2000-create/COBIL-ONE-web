@@ -1,4 +1,13 @@
 {
+  "scm.poBlocked": "禁止采购",
+  "scm.sqmNeedsHq": "质量警告·需总部审批",
+  "scm.sqmWarn": "质量警告",
+  "settings.procurement.title": "不良供应商采购政策",
+  "settings.procurement.warn": "仅警告",
+  "settings.procurement.approval": "需总部审批（默认）",
+  "settings.procurement.block": "禁止采购",
+  "scm.poBlockToggle": "禁止/解除采购",
+  "scm.poBlockReasonPrompt": "禁止原因（可选）",
   "4": "4",
   "위치 미지정": "未指定库位",
   "같은 이름 품목 여러 개": "同名物料重复",

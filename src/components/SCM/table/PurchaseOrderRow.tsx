@@ -154,7 +154,23 @@ export default function PurchaseOrderRow({
     <tr className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/20 transition-colors">
       <td className="p-4 pl-6 font-mono font-bold text-neutral-900 dark:text-white">{po.po_number}</td>
       <td className="p-4">
-        <div className="font-bold text-neutral-800 dark:text-neutral-200">{po.supplier_name}</div>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="font-bold text-neutral-800 dark:text-neutral-200">{po.supplier_name}</span>
+          {(po as any).sqm_flag && (
+            <span
+              title={(po as any).sqm_reason || undefined}
+              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                (po as any).sqm_policy === 'APPROVAL'
+                  ? 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400 border border-red-200 dark:border-red-800'
+                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
+              }`}
+            >
+              {(po as any).sqm_policy === 'APPROVAL'
+                ? (t('scm.sqmNeedsHq') || '품질 경고 · 본사 승인')
+                : (t('scm.sqmWarn') || '품질 경고')}
+            </span>
+          )}
+        </div>
         <div className="text-[10px] text-neutral-400">{t('기안자 UID:')}{po.created_by.substring(0, 6)}</div>
       </td>
       <td className="p-4 text-right font-black text-blue-600 dark:text-blue-400 font-mono">

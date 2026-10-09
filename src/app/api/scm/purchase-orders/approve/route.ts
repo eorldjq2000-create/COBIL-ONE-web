@@ -86,6 +86,10 @@ export async function POST(request: NextRequest) {
         const isHQDirectorOrAbove = isCallerHQ && (callerRank === "이사" || callerRank === "대표" || callerRankWeight >= 90);
         const isHQAdmin = isMasterOrCEO || isHQDirectorOrAbove;
 
+        if (poData.sqm_flag === true && poData.sqm_policy === 'APPROVAL' && !isHQAdmin) {
+          throw new Error("SQM_HQ_APPROVAL_REQUIRED");
+        }
+
         if (!isPoHQ && !isSameBranch && !isHQAdmin) throw new Error("BRANCH_MISMATCH");
 
         const isCurrentApprover = currentStep?.uid === uid && (isSameBranch || isHQAdmin);
@@ -158,6 +162,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "이미 결재 완료되었거나 취소된 발주서입니다. (결재 대기 상태만 승인 가능)" }, { status: 409 });
     }
     if (msg === "SELF_APPROVAL_FORBIDDEN") return NextResponse.json({ error: "보안 위반: 본인이 상신한 기안은 직권 승인(대결)이 불가합니다." }, { status: 403 });
+    if (msg === "SQM_HQ_APPROVAL_REQUIRED") {
+      return NextResponse.json({ error: '품질 경고 공급사 발주는 본사(이사 이상) 승인이 필요합니다.' }, { status: 403 });
+    }
     if (msg === "BRANCH_MISMATCH" || msg === "NO_APPROVAL_PERMISSION") {
       return NextResponse.json({ error: "현재 결재 권한이 없습니다. (지점 불일치 또는 상급자 결재 필요)" }, { status: 403 });
     }

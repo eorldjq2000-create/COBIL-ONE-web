@@ -1,4 +1,13 @@
 {
+  "scm.poBlocked": "発注停止",
+  "scm.sqmNeedsHq": "品質警告・本社承認",
+  "scm.sqmWarn": "品質警告",
+  "settings.procurement.title": "不良サプライヤー発注ポリシー",
+  "settings.procurement.warn": "警告のみ",
+  "settings.procurement.approval": "本社承認が必要（既定）",
+  "settings.procurement.block": "発注を停止",
+  "scm.poBlockToggle": "発注停止/解除",
+  "scm.poBlockReasonPrompt": "停止理由（任意）",
   "4": "4",
   "위치 미지정": "保管場所未指定",
   "같은 이름 품목 여러 개": "同名品目重複",

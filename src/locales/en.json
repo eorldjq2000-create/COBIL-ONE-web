@@ -1,4 +1,13 @@
 {
+  "scm.poBlocked": "PO blocked",
+  "scm.sqmNeedsHq": "Quality alert · HQ approval",
+  "scm.sqmWarn": "Quality alert",
+  "settings.procurement.title": "Low-quality supplier PO policy",
+  "settings.procurement.warn": "Warn only",
+  "settings.procurement.approval": "Require HQ approval (default)",
+  "settings.procurement.block": "Block POs",
+  "scm.poBlockToggle": "Block/unblock POs",
+  "scm.poBlockReasonPrompt": "Reason for blocking (optional)",
   "4": "4",
   "위치 미지정": "Location Not Assigned",
   "같은 이름 품목 여러 개": "Multiple Items with Same Name",

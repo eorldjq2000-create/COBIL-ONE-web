@@ -6,6 +6,8 @@ export interface Client {
   company_code: string
   warehouse_ids?: string[]
   _optimistic?: boolean
+  po_blocked?: boolean
+  po_block_reason?: string | null
 }
 
 export interface WarehouseOption {

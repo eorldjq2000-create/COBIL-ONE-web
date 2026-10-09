@@ -1,4 +1,13 @@
 {
+  "scm.poBlocked": "발주 차단",
+  "scm.sqmNeedsHq": "품질 경고 · 본사 승인",
+  "scm.sqmWarn": "품질 경고",
+  "settings.procurement.title": "불량 공급사 발주 정책",
+  "settings.procurement.warn": "경고만",
+  "settings.procurement.approval": "본사 승인 필요(기본)",
+  "settings.procurement.block": "발주 차단",
+  "scm.poBlockToggle": "발주 차단/해제",
+  "scm.poBlockReasonPrompt": "차단 사유를 입력하세요(선택)",
   "4": "4",
   "위치 미지정": "위치 미지정",
   "같은 이름 품목 여러 개": "같은 이름 품목 여러 개",
