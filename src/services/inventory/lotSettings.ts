@@ -81,10 +81,10 @@ export async function enableLotSettings(
 
     if (skuCode) {
       const listsSnap = await t.get(db.collection('Companies').doc(cc).collection('Lists'));
-      for (const listDoc of listsSnap.docs || []) {
+      for (const listDoc of listsSnap.docs) {
         const q = db.collection('Companies').doc(cc).collection('Lists').doc(listDoc.id).collection('Items').where('sku_code', '==', skuCode);
         const itemSnaps = await t.get(q);
-        for (const itDoc of itemSnaps.docs || []) {
+        for (const itDoc of itemSnaps.docs) {
           itemsToProcess.push({ ref: itDoc.ref, data: itDoc.data() || {}, listId: listDoc.id, id: itDoc.id });
         }
       }
@@ -112,7 +112,7 @@ export async function enableLotSettings(
           .where('inventory_item_id', '==', item.id);
         const lotsSnap = await t.get(lotsQ);
 
-        for (const lDoc of lotsSnap.docs || []) {
+        for (const lDoc of lotsSnap.docs) {
           const lData = lDoc.data() || {};
           if (lData.lot_scheme === 'V2') {
             sigma += Math.max(0, Number(lData.lot_remaining_qty ?? 0));

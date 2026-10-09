@@ -50,10 +50,10 @@ export async function precheckBlockPolicy(
   let unassigned_non_food_items = 0;
 
   const listsSnap = await db.collection('Companies').doc(cc).collection('Lists').get();
-  for (const listDoc of listsSnap?.docs || []) {
+  for (const listDoc of listsSnap.docs) {
     const itemsSnap = await db.collection('Companies').doc(cc).collection('Lists').doc(listDoc.id).collection('Items').get();
-    for (const itemDoc of itemsSnap?.docs || []) {
-      const item = typeof itemDoc.data === 'function' ? itemDoc.data() : itemDoc.data;
+    for (const itemDoc of itemsSnap.docs) {
+      const item = itemDoc.data();
       if (isLotItem(item) && item.is_food !== true) {
         const q = Number(item.quantity || 0);
         const assigned = Number(item.lot_assigned_qty || 0);
@@ -72,7 +72,7 @@ export async function precheckBlockPolicy(
     .where('unresolved', '==', true)
     .get();
 
-  const unresolved_unassigned_shipments = mvSnap?.docs?.length || 0;
+  const unresolved_unassigned_shipments = mvSnap.docs.length;
 
   return {
     unassigned_non_food_items,

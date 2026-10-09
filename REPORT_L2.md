@@ -8,13 +8,13 @@
 
 - `src/lib/inventory/lots/foodReady.ts` (신규, `FOOD_LOT_READY = false`)
 - `src/lib/inventory/lots/foodReady.test.ts` (신규, 값 false 단언)
-- `src/lib/inventory/lots/adminCount.ts` (신규, 활성 대표·관리자 수 카운트)
-- `src/lib/inventory/lots/lotOffCheck.ts` (신규, D17 하드 차단 조건 검사)
+- `src/lib/inventory/lots/adminCount.ts` (신규, 활성 대표·관리자 수 카운트, attempt 2: 표준 doc.data() 적용)
+- `src/lib/inventory/lots/lotOffCheck.ts` (신규, D17 하드 차단 조건 검사, attempt 2: 표준 snap.docs.map() 적용)
 - `src/lib/inventory/lots/lotOffCheck.test.ts` (신규, D17 이유별 차단 검증)
-- `src/lib/inventory/lotPolicy.ts` (신규, LOT 미지정 비율 정책 및 사전점검)
-- `src/services/inventory/lotSettings.ts` (신규, LOT·식품 켜기 비즈니스 서비스)
+- `src/lib/inventory/lotPolicy.ts` (신규, LOT 미지정 비율 정책 및 사전점검, attempt 2: 표준 doc.data() 및 snap.docs 적용)
+- `src/services/inventory/lotSettings.ts` (신규, LOT·식품 켜기 비즈니스 서비스, attempt 2: 표준 snap.docs 적용)
 - `src/services/inventory/lotSettings.test.ts` (신규, 필수 조건 ① 및 Σ 백필, 예외 검증)
-- `src/services/inventory/lotOffRequests.ts` (신규, 끄기 요청 및 승인 서비스)
+- `src/services/inventory/lotOffRequests.ts` (신규, 끄기 요청 및 승인 서비스, attempt 2: 표준 snap.docs 적용)
 - `src/app/api/inventory/lots/settings/route.ts` (신규, PATCH 라우트)
 - `src/app/api/inventory/lots/settings/route.test.ts` (신규, 라우트 단위 테스트)
 - `src/app/api/inventory/lots/settings/off-requests/route.ts` (신규, POST 요청 라우트)
@@ -57,6 +57,11 @@
 5. **QMS 보류 가능량 V2 분기 (`lotHold.ts`)**:
    - `lot_scheme === 'V2'` 인 경우 `lot_remaining_qty - hold_qty` 적용 (1줄 분기).
 
+6. **attempt 2 개선 내역**:
+   - `src/lib/inventory/lotPolicy.ts`, `src/lib/inventory/lots/adminCount.ts`, `src/lib/inventory/lots/lotOffCheck.ts`, `src/services/inventory/lotSettings.ts`, `src/services/inventory/lotOffRequests.ts` 내의 `typeof doc.data === 'function' ? doc.data() : doc.data` 및 `?.docs || []` 형태의 대체 경로 완전 제거.
+   - 항상 Firestore SDK 표준 형태인 `doc.data()` 및 `snap.docs.map(d => d.data())` / `snap.docs`로 통일.
+   - L2 owns 파일 대상 패턴 검사 시 매치 0건(클린) 확인.
+
 ## 3. verify 실행 결과 (exit code 0)
 
 ```
@@ -71,8 +76,8 @@
 
  Test Files  127 passed (127)
       Tests  769 passed (769)
-   Start at  03:10:55
-   Duration  10.25s (transform 8.00s, setup 0ms, import 81.02s, tests 8.28s, environment 27ms)
+   Start at  03:30:57
+   Duration  10.30s (transform 7.23s, setup 0ms, import 80.23s, tests 8.20s, environment 23ms)
 
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
@@ -83,8 +88,8 @@ Verify 종료 10줄:
 ```
  Test Files  127 passed (127)
       Tests  769 passed (769)
-   Start at  03:10:55
-   Duration  10.25s (transform 8.00s, setup 0ms, import 81.02s, tests 8.28s, environment 27ms)
+   Start at  03:30:57
+   Duration  10.30s (transform 7.23s, setup 0ms, import 80.23s, tests 8.20s, environment 23ms)
 
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
@@ -93,4 +98,5 @@ OK
 
 ## 4. 미처리 항목 및 범위 밖 발견 사항
 - 미처리 항목: 없음 (계획서 요구사항 100% 이행)
-- 범위 밖 미수정 항목: 없음
+- 범위 밖 미수정 항목:
+  - `src/lib/inventory/capacityGuard.ts:43,63` 에 기존 CAP1(커밋 61bbb339) 당시 작성된 `typeof whSnap.data === 'function'` 및 `typeof d.data === 'function'` 패턴이 존재하나, L2 `owns` 목록에 포함되지 않은 파일이므로 'Only owns' 원칙에 따라 수정하지 않음.

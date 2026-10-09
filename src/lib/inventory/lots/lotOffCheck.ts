@@ -97,7 +97,7 @@ export async function performLotOffCheck(
     .collection('LotMovements')
     .where('unresolved', '==', true);
   const mvSnap = tx ? await tx.get(mvQuery) : await mvQuery.get();
-  const movements = (mvSnap?.docs || []).map((d: any) => (typeof d.data === 'function' ? d.data() : d.data));
+  const movements = mvSnap.docs.map((d: any) => d.data());
 
   const shipQuery = db
     .collection('Companies')
@@ -105,7 +105,7 @@ export async function performLotOffCheck(
     .collection('Shipments')
     .where('status', '==', 'READY');
   const shipSnap = tx ? await tx.get(shipQuery) : await shipQuery.get();
-  const shipments = (shipSnap?.docs || []).map((d: any) => (typeof d.data === 'function' ? d.data() : d.data));
+  const shipments = shipSnap.docs.map((d: any) => d.data());
 
   return checkLotOffConditions(targetItems, movements, shipments);
 }

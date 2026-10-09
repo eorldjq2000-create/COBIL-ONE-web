@@ -45,10 +45,10 @@ export async function createLotOffRequest(
 
   if (skuCode) {
     const listsSnap = await db.collection('Companies').doc(cc).collection('Lists').get();
-    for (const listDoc of listsSnap.docs || []) {
+    for (const listDoc of listsSnap.docs) {
       const q = db.collection('Companies').doc(cc).collection('Lists').doc(listDoc.id).collection('Items').where('sku_code', '==', skuCode);
       const itemSnaps = await q.get();
-      for (const itDoc of itemSnaps.docs || []) {
+      for (const itDoc of itemSnaps.docs) {
         matchingItems.push({ id: itDoc.id, list_id: listDoc.id, ...itDoc.data() });
       }
     }
@@ -117,10 +117,10 @@ export async function approveLotOffRequest(
 
     if (skuCode) {
       const listsSnap = await t.get(db.collection('Companies').doc(cc).collection('Lists'));
-      for (const listDoc of listsSnap.docs || []) {
+      for (const listDoc of listsSnap.docs) {
         const q = db.collection('Companies').doc(cc).collection('Lists').doc(listDoc.id).collection('Items').where('sku_code', '==', skuCode);
         const itemSnaps = await t.get(q);
-        for (const itDoc of itemSnaps.docs || []) {
+        for (const itDoc of itemSnaps.docs) {
           itemsToUpdate.push({ ref: itDoc.ref, data: { id: itDoc.id, list_id: listDoc.id, ...itDoc.data() } });
         }
       }

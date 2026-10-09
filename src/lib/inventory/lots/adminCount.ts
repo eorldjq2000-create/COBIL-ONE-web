@@ -21,8 +21,8 @@ export async function countActiveAdmins(
   const snap = tx ? await tx.get(usersQuery) : await usersQuery.get();
 
   let count = 0;
-  for (const doc of snap.docs || []) {
-    const data = typeof doc.data === 'function' ? doc.data() : doc.data;
+  for (const doc of snap.docs) {
+    const data = doc.data();
     if (isUserActiveAdmin(data)) {
       count++;
     }
