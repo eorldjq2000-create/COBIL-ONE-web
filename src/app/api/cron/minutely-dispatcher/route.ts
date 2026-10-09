@@ -8,6 +8,7 @@ import { GET as tokenLots } from '../token-lots/route';
 import { GET as outboxRelay } from '../outbox-relay/route';
 import { GET as companyPurge } from '../company-purge/route';
 import { GET as accessLogSeal } from '../access-log-seal/route';
+import { relayPendingOutbox } from '@/lib/audit/accessOutbox';
 import { billingDaily } from '@/services/billing/billingDaily';
 import { runWebhookMaintenance } from '@/lib/webhooks/webhookMaintenance';
 
@@ -22,6 +23,23 @@ async function dispatchCron(request: Request) {
 
   try {
     const results: Record<string, number> = {};
+
+    // -1. 접속기록 outbox 전달 (일일 봉인 전 수행)
+    try {
+      const db = getAdminDb();
+      if (db) {
+        const companies = await db.collection('Companies').get();
+        const ids = (companies?.docs || [])
+          .filter((d: any) => d.data()?.status !== 'PURGED')
+          .map((d: any) => d.id)
+          .sort();
+        for (const cc of ids) {
+          await relayPendingOutbox(db, cc);
+        }
+      }
+    } catch (err) {
+      console.warn('[minutely-dispatcher] Failed to run relayPendingOutbox:', err);
+    }
 
     // 0. 접속기록 일일 봉인 (고시 제8조③) — 앞 작업 실패에 묻히지 않도록 맨 앞
     try {

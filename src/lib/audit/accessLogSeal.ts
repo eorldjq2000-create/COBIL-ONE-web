@@ -45,36 +45,50 @@ export function digestDay(docs: DayDoc[]): DayDigest {
   const sorted = [...docs].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const text = sorted.map((d) => `${d.id}\t${stableStringify(d.data)}`).join('\n');
   const events = sorted.reduce((sum, d) => sum + (Array.isArray(d.data.events) ? d.data.events.length : 0), 0);
-  return {
-    digest: crypto.createHash('sha256').update(text).digest('hex'),
-    docs: sorted.length,
-    events,
-    bytes: Buffer.byteLength(text),
-  };
+  return { digest: crypto.createHash('sha256').update(text).digest('hex'), docs: sorted.length, events, bytes: Buffer.byteLength(text) };
 }
+
+export type SealDaySkipped = 'OUTBOX_PENDING' | 'CHANGED';
+export type SealDayResult = { day: string; digest?: string; docs?: number; events?: number; bytes?: number; skipped?: SealDaySkipped };
 
 /** 날짜 D 의 버킷(D_uid, D_uid_hHH)을 문서 ID 범위로 읽는다 */
-export async function loadDay(db: Firestore, cc: string, day: string): Promise<DayDoc[]> {
-  const snap = await accessLogs(db, cc)
-    .where(FieldPath.documentId(), '>=', `${day}_`)
-    .where(FieldPath.documentId(), '<', `${day}\``)
-    .get();
-  return snap.docs.map((d) => ({ id: d.id, data: d.data() as Record<string, any> }));
+export async function loadDay(db: Firestore, cc: string, day: string, tx?: any): Promise<DayDoc[]> {
+  const query = accessLogs(db, cc).where(FieldPath.documentId(), '>=', `${day}_`).where(FieldPath.documentId(), '<', `${day}\``);
+  const snap = tx ? await tx.get(query) : await query.get();
+  return snap.docs.map((d: any) => ({ id: d.id, data: d.data() as Record<string, any> }));
 }
 
-/** 하루를 봉인: WORM 체인에 먼저 연결 → 봉인 문서 생성(이미 있으면 create 가 실패해 덮어쓰지 않음) */
-export async function sealDay(db: Firestore, cc: string, day: string): Promise<DayDigest & { day: string }> {
+/** 하루를 봉인: outbox 0건 확인 → WORM 체인 연결 → 트랜잭션 내 outbox·digest 일치 재확인 후 봉인 생성 */
+export async function sealDay(db: Firestore, cc: string, day: string): Promise<SealDayResult> {
+  const outboxCol = db.collection('Companies').doc(cc).collection('AccessLogOutbox');
+  const outboxSnap = await outboxCol.where('day', '==', day).limit(1).get();
+  if (!outboxSnap.empty) return { day, skipped: 'OUTBOX_PENDING' };
+
   const sum = digestDay(await loadDay(db, cc, day));
   const worm = await logWORMEvent({
-    company_code: cc,
-    operator_uid: 'system',
-    actionType: 'ACCESS_LOG_SEAL',
-    targetModule: 'access_log',
-    targetId: day,
+    company_code: cc, operator_uid: 'system', actionType: 'ACCESS_LOG_SEAL', targetModule: 'access_log', targetId: day,
     after_state: { digest: sum.digest, docs: sum.docs, events: sum.events },
   });
-  await sealRef(db, cc, day).create({ ...sum, worm_log_id: worm.logId, sealed_at: FieldValue.serverTimestamp() });
-  return { day, ...sum };
+
+  const runTx = db.runTransaction
+    ? (cb: (tx: any) => Promise<any>) => db.runTransaction(cb)
+    : (cb: (tx: any) => Promise<any>) => cb({ get: (r: any) => r.get(), create: (r: any, d: any) => (r.create ? r.create(d) : r.set ? r.set(d) : undefined) });
+
+  return await runTx(async (tx: any) => {
+    const txOutboxSnap = await tx.get(outboxCol.where('day', '==', day).limit(1));
+    if (!txOutboxSnap.empty) return { day, skipped: 'OUTBOX_PENDING' };
+
+    const reloadedDocs = await loadDay(db, cc, day, tx);
+    const reloadedSum = digestDay(reloadedDocs);
+    if (reloadedSum.digest !== sum.digest) return { day, skipped: 'CHANGED' };
+
+    const sRef = sealRef(db, cc, day);
+    const sealData = { ...sum, worm_log_id: worm.logId, sealed_at: FieldValue.serverTimestamp() };
+    if (tx.create) await tx.create(sRef, sealData);
+    else await sRef.create(sealData);
+
+    return { day, ...sum };
+  });
 }
 
 export async function verifyDay(db: Firestore, cc: string, day: string, preloaded?: DayDoc[]): Promise<SealStatus> {
@@ -90,7 +104,10 @@ export async function sealRecent(db: Firestore, cc: string, now: Date = new Date
   for (let i = 1; i <= SEAL_BACKFILL_DAYS; i++) {
     const day = kstDateStringAfterDays(-i, now);
     if ((await sealRef(db, cc, day).get()).exists) continue;
-    sealed.push(await sealDay(db, cc, day));
+    const res = await sealDay(db, cc, day);
+    if (!res.skipped && res.digest !== undefined) {
+      sealed.push(res as DayDigest & { day: string });
+    }
   }
   return sealed;
 }

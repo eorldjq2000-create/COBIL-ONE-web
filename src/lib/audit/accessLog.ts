@@ -1,19 +1,12 @@
 import { NextRequest, after } from 'next/server';
-import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getClientIp } from '@/lib/http/clientIp';
-import { toKstDateString, toKstDateTimeString } from '@/lib/kst';
-import { stripUndefined } from '@/lib/audit/wormLogger';
 import { AppUserData } from '@/lib/api-auth';
 import { isAccessLoggedPath } from './accessLogScope';
-import { AccessLogEvent, bucketId, buildApiEvent, extractSubjects } from './accessLogEntry';
+import { AccessLogEvent, buildApiEvent, extractSubjects } from './accessLogEntry';
+import { buildBucketWrite, isSizeOverflowError } from './accessLogBucket';
 
-export function isSizeOverflowError(err: unknown): boolean {
-  const msg = String((err as any)?.message || '');
-  const code = String((err as any)?.code || '');
-  return /exceed.*(size|limit|bytes)|maximum allowed size|1048576|too large|document.*size/i.test(msg) ||
-    (code.toUpperCase().includes('RESOURCE_EXHAUSTED') && /size|large|bytes/i.test(msg));
-}
+export { isSizeOverflowError } from './accessLogBucket';
 
 export interface WriteEventOptions {
   throwOnError?: boolean;
@@ -27,9 +20,6 @@ export async function writeEvent(
   requestOrUa?: Request | NextRequest | string,
   options?: WriteEventOptions
 ): Promise<void> {
-  const kstDate = toKstDateString(new Date(event.t));
-  const bId = bucketId(kstDate, uid);
-
   let ua: string | undefined;
   if (typeof requestOrUa === 'string') {
     ua = requestOrUa.slice(0, 120);
@@ -38,28 +28,18 @@ export async function writeEvent(
     if (rawUa) ua = rawUa.slice(0, 120);
   }
 
-  const docData = stripUndefined({
-    uid,
-    name: userData?.name || userData?.user_name || undefined,
-    rank: userData?.rank || undefined,
-    role: userData?.role || undefined,
-    ua,
-    count: FieldValue.increment(1),
-    last_at: FieldValue.serverTimestamp(),
-    events: FieldValue.arrayUnion(event),
-  });
+  const { bucketDocId, overflowDocId, data } = buildBucketWrite(event, uid, userData, ua);
 
   const db = getAdminDb();
-  const docRef = db.collection('Companies').doc(company_code).collection('AccessLogs').doc(bId);
+  const docRef = db.collection('Companies').doc(company_code).collection('AccessLogs').doc(bucketDocId);
 
   try {
-    await docRef.set(docData, { merge: true });
+    await docRef.set(data, { merge: true });
   } catch (err: unknown) {
     if (isSizeOverflowError(err)) {
-      const kstHour = toKstDateTimeString(new Date(event.t)).slice(11, 13);
-      const overflowRef = db.collection('Companies').doc(company_code).collection('AccessLogs').doc(bucketId(kstDate, uid, kstHour));
+      const overflowRef = db.collection('Companies').doc(company_code).collection('AccessLogs').doc(overflowDocId);
       try {
-        await overflowRef.set({ ...docData, overflow: true }, { merge: true });
+        await overflowRef.set({ ...data, overflow: true }, { merge: true });
         return;
       } catch (overflowErr) {
         console.error('writeEvent overflow fallback error:', overflowErr);
