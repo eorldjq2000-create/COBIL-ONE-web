@@ -7529,5 +7529,9 @@
   "qms.cap.noSpec": "規格上下限がありません",
   "qms.cap.noLimits": "管理図を計算できません",
   "qms.cap.unsupportedN": "サブグループサイズは2〜10のみ対応",
-  "qms.cap.zeroSigma": "ばらつきが0のため計算できません"
+  "qms.cap.zeroSigma": "ばらつきが0のため計算できません",
+  "qms.retention.extendButton": "ロック中の記録{n}件を12か月延長",
+  "qms.retention.confirm": "{coins}コインが差し引かれます。続行しますか？",
+  "qms.retention.done": "保管期間を延長しました",
+  "qms.retention.insufficient": "コインが不足しています"
 }

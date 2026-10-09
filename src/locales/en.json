@@ -7555,5 +7555,9 @@
   "qms.cap.noSpec": "No spec limits",
   "qms.cap.noLimits": "Control limits unavailable",
   "qms.cap.unsupportedN": "Subgroup size must be 2–10",
-  "qms.cap.zeroSigma": "Zero variation"
+  "qms.cap.zeroSigma": "Zero variation",
+  "qms.retention.extendButton": "Extend {n} locked records by 12 months",
+  "qms.retention.confirm": "{coins} coins will be deducted. Continue?",
+  "qms.retention.done": "Retention extended",
+  "qms.retention.insufficient": "Not enough coins"
 }

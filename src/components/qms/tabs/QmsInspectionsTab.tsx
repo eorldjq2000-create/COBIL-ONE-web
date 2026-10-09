@@ -7,20 +7,42 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { isDocumentAccessible } from "@/lib/retentionAccess";
 import { useQmsCoa } from "@/hooks/qms/useQmsCoa";
 import { QcCoaModal } from "@/app/[lang]/production/qc/components/QcCoaModal";
+import { QmsRetentionExtendBar } from "./QmsRetentionExtendBar";
 
 interface QmsInspectionsTabProps {
   inspections: any[];
   onRequestConcession?: (insp: any) => void;
+  onRefresh?: () => void;
 }
 
-const COA_BTN_CLASS = [
-  'px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded',
-  'text-[11px] font-bold transition inline-flex items-center gap-1',
-].join(' ');
+const COA_BTN_CLASS = 'px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold transition inline-flex items-center gap-1';
 
-export function QmsInspectionsTab({ inspections, onRequestConcession }: QmsInspectionsTabProps) {
+export function QmsInspectionsTab({ inspections, onRequestConcession, onRefresh }: QmsInspectionsTabProps) {
   const { t } = useLanguage();
   const { coa, isOpen, open, close, getByInspection, issue } = useQmsCoa();
+
+  const lockedIds = React.useMemo(() => {
+    return inspections
+      .filter((i) => {
+        const docDate = i.created_at || i.inspection_date || "";
+        const extensionMonths = Number(i.extension_months || 0);
+        return !isDocumentAccessible({
+          documentDate: docDate,
+          extensionMonthsPurchased: extensionMonths,
+          retentionUntil: i.retention_until,
+        });
+      })
+      .map((i) => i.id)
+      .filter(Boolean);
+  }, [inspections]);
+
+  const handleExtendDone = () => {
+    if (onRefresh) {
+      onRefresh();
+    } else {
+      toast.info(t('qms.retention.done') || '보관기간을 연장했습니다');
+    }
+  };
 
   const handleCoaClick = async (insp: any) => {
     try {
@@ -55,35 +77,38 @@ export function QmsInspectionsTab({ inspections, onRequestConcession }: QmsInspe
   };
 
   return (
-    <div className="bg-white dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700 rounded-xl overflow-hidden shadow-sm">
-      <table className="w-full text-left text-xs">
-        <thead className="bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
-          <tr>
-            <th className="p-3">{t("검사 번호")}</th>
-            <th className="p-3">{t("구분")}</th>
-            <th className="p-3">{t("품목명 / 코드")}</th>
-            <th className="p-3">{t("LOT 번호")}</th>
-            <th className="p-3">{t("시료수 / 불량수")}</th>
-            <th className="p-3">{t("판정 (ISO 2859-1)")}</th>
-            <th className="p-3">{t("검사 일시")}</th>
-            <th className="p-3 text-right">{t("성적서")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-neutral-200 dark:divide-neutral-700">
-          {inspections.length === 0 ? (
+    <div>
+      <QmsRetentionExtendBar lockedIds={lockedIds} onDone={handleExtendDone} />
+      <div className="bg-white dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700 rounded-xl overflow-hidden shadow-sm">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
             <tr>
-              <td colSpan={8} className="p-8 text-center text-neutral-400">
-                {t("등록된 품질 검사 내역이 없습니다.")}
-              </td>
+              <th className="p-3">{t("검사 번호")}</th>
+              <th className="p-3">{t("구분")}</th>
+              <th className="p-3">{t("품목명 / 코드")}</th>
+              <th className="p-3">{t("LOT 번호")}</th>
+              <th className="p-3">{t("시료수 / 불량수")}</th>
+              <th className="p-3">{t("판정 (ISO 2859-1)")}</th>
+              <th className="p-3">{t("검사 일시")}</th>
+              <th className="p-3 text-right">{t("성적서")}</th>
             </tr>
-          ) : (
-            inspections.map((i) => {
-              const docDate = i.created_at || i.inspection_date || "";
-              const extensionMonths = Number(i.extension_months || 0);
-              const isAccessible = isDocumentAccessible({
-                documentDate: docDate,
-                extensionMonthsPurchased: extensionMonths,
-              });
+          </thead>
+          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-700">
+            {inspections.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="p-8 text-center text-neutral-400">
+                  {t("등록된 품질 검사 내역이 없습니다.")}
+                </td>
+              </tr>
+            ) : (
+              inspections.map((i) => {
+                const docDate = i.created_at || i.inspection_date || "";
+                const extensionMonths = Number(i.extension_months || 0);
+                const isAccessible = isDocumentAccessible({
+                  documentDate: docDate,
+                  extensionMonthsPurchased: extensionMonths,
+                  retentionUntil: i.retention_until,
+                });
 
               return (
                 <tr
@@ -160,6 +185,7 @@ export function QmsInspectionsTab({ inspections, onRequestConcession }: QmsInspe
       </table>
 
       <QcCoaModal coa={isOpen ? coa : null} onClose={close} />
+      </div>
     </div>
   );
 }

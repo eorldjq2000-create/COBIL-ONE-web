@@ -7527,5 +7527,9 @@
   "qms.cap.noSpec": "没有规格上下限",
   "qms.cap.noLimits": "无法计算控制图",
   "qms.cap.unsupportedN": "仅支持子组大小2~10",
-  "qms.cap.zeroSigma": "波动为0无法计算"
+  "qms.cap.zeroSigma": "波动为0无法计算",
+  "qms.retention.extendButton": "将{n}条锁定记录延长12个月",
+  "qms.retention.confirm": "将扣除{coins}个币，继续吗？",
+  "qms.retention.done": "已延长保管期限",
+  "qms.retention.insufficient": "币不足"
 }

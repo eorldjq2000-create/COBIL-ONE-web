@@ -7692,5 +7692,9 @@
   "qms.cap.noSpec": "규격 상·하한이 없습니다",
   "qms.cap.noLimits": "관리도를 계산할 수 없습니다",
   "qms.cap.unsupportedN": "부분군 크기 2~10 만 지원합니다",
-  "qms.cap.zeroSigma": "산포가 0이라 계산할 수 없습니다"
+  "qms.cap.zeroSigma": "산포가 0이라 계산할 수 없습니다",
+  "qms.retention.extendButton": "잠긴 기록 {n}건 12개월 연장",
+  "qms.retention.confirm": "{coins}코인이 차감됩니다. 진행할까요?",
+  "qms.retention.done": "보관기간을 연장했습니다",
+  "qms.retention.insufficient": "코인이 부족합니다"
 }

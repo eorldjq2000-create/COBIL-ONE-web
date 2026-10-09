@@ -57,8 +57,8 @@ describe('tokenConsumers (C7, C8, C9, C11)', () => {
     it('잔액 부족 시 402 및 쓰기 0회', async () => {
       mocks.verifyUser.mockResolvedValue({ status: 200, userData: { company_code: cc } });
       db._setDoc(`Companies/${cc}`, { ai_token_balance: 50, qms_attachment_extension_credits: 0 });
-
-      const res = await qmsExtendPOST(makePost('http://localhost/api/qms/attachments/extend', { count: 1 }));
+      db._setDoc(`Companies/${cc}/qms_inspection_results/insp-1`, { created_at: '2020-01-01' });
+      const res = await qmsExtendPOST(makePost('http://localhost/api/qms/attachments/extend', { ids: ['insp-1'], idempotency_key: '11111111-2222-4333-8444-555555555551' }));
       expect(res.status).toBe(402);
       const comp = db._getDoc(`Companies/${cc}`).data();
       expect(comp.ai_token_balance).toBe(50);
@@ -69,8 +69,9 @@ describe('tokenConsumers (C7, C8, C9, C11)', () => {
     it('성공 시 크레딧 증가 및 원장 QMS_ATTACHMENT_EXTENSION 기록', async () => {
       mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'u1', userData: { company_code: cc } });
       db._setDoc(`Companies/${cc}`, { ai_token_balance: 200, qms_attachment_extension_credits: 0 });
+      db._setDoc(`Companies/${cc}/qms_inspection_results/insp-1`, { created_at: '2020-01-01' });
 
-      const res = await qmsExtendPOST(makePost('http://localhost/api/qms/attachments/extend', { count: 1 }));
+      const res = await qmsExtendPOST(makePost('http://localhost/api/qms/attachments/extend', { ids: ['insp-1'], idempotency_key: '11111111-2222-4333-8444-555555555552' }));
       expect(res.status).toBe(200);
       const comp = db._getDoc(`Companies/${cc}`).data();
       expect(comp.ai_token_balance).toBe(100);

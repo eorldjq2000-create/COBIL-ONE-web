@@ -1,13 +1,15 @@
 import { RankWeight, RankType } from '@/constants/rankWeight';
+import { kstEndOfDayAfter } from '@/lib/kst';
 
 export interface RetentionAccessParams {
   documentDate: string; // ISO date or YYYY-MM-DD
   extensionMonthsPurchased?: number; // Total purchased extension months
   isAdminOverride?: boolean; // Audit / emergency access override
+  retentionUntil?: string | null; // YYYY-MM-DD
 }
 
 export function isDocumentAccessible(params: RetentionAccessParams): boolean {
-  const { documentDate, extensionMonthsPurchased = 0, isAdminOverride = false } = params;
+  const { documentDate, extensionMonthsPurchased = 0, isAdminOverride = false, retentionUntil } = params;
 
   if (isAdminOverride) {
     return true;
@@ -31,8 +33,22 @@ export function isDocumentAccessible(params: RetentionAccessParams): boolean {
     expiryDate.setMonth(expiryDate.getMonth() + extensionMonthsPurchased);
   }
 
+  let finalExpiry = expiryDate;
+  if (retentionUntil && typeof retentionUntil === 'string') {
+    const trimmed = retentionUntil.trim();
+    if (trimmed) {
+      const untilDate = new Date(trimmed.includes('T') ? trimmed : `${trimmed}T00:00:00+09:00`);
+      if (!isNaN(untilDate.getTime())) {
+        const untilEndOfDay = kstEndOfDayAfter(untilDate);
+        if (untilEndOfDay.getTime() > finalExpiry.getTime()) {
+          finalExpiry = untilEndOfDay;
+        }
+      }
+    }
+  }
+
   const now = new Date();
-  return now <= expiryDate;
+  return now <= finalExpiry;
 }
 
 export function canUserOverrideRetentionLock(user: { role?: string; rank?: string } | null | undefined): boolean {
@@ -44,3 +60,4 @@ export function canUserOverrideRetentionLock(user: { role?: string; rank?: strin
   }
   return false;
 }
+

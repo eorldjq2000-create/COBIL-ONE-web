@@ -4,9 +4,10 @@ import { NextRequest } from 'next/server';
 const dbCalls = { get: 0, set: 0, update: 0, runTransaction: 0 };
 
 const mockTx = {
-  get: vi.fn(async () => {
+  get: vi.fn(async (ref?: { path?: string }) => {
     dbCalls.get++;
-    return { exists: true, data: () => ({}) };
+    const isIdem = ref?.path?.includes('System_Idempotency_Logs');
+    return { exists: !isIdem, data: () => (isIdem ? undefined : { created_at: '2020-01-01' }) };
   }),
   set: vi.fn(async () => {
     dbCalls.set++;
@@ -16,10 +17,12 @@ const mockTx = {
   }),
 };
 
-const makeDocRef = () => ({
+const makeDocRef = (path = ''): any => ({
+  path,
   get: vi.fn(async () => {
     dbCalls.get++;
-    return { exists: true, data: () => ({}) };
+    const isIdem = path.includes('System_Idempotency_Logs');
+    return { exists: !isIdem, data: () => (isIdem ? undefined : { created_at: '2020-01-01' }) };
   }),
   set: vi.fn(async () => {
     dbCalls.set++;
@@ -27,10 +30,11 @@ const makeDocRef = () => ({
   update: vi.fn(async () => {
     dbCalls.update++;
   }),
+  collection: vi.fn((sub: string) => makeCollRef(`${path}/${sub}`)),
 });
 
-const makeCollRef = () => ({
-  doc: vi.fn(() => makeDocRef()),
+const makeCollRef = (collPath = ''): any => ({
+  doc: vi.fn((id = '') => makeDocRef(`${collPath}/${id}`)),
 });
 
 const mocks = vi.hoisted(() => ({
@@ -43,7 +47,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: vi.fn(() => ({
-    collection: vi.fn(() => makeCollRef()),
+    collection: vi.fn((colName: string = '') => makeCollRef(colName)),
     runTransaction: vi.fn(async (cb: (tx: typeof mockTx) => Promise<unknown>) => {
       dbCalls.runTransaction++;
       return await cb(mockTx);
@@ -73,7 +77,8 @@ vi.mock('firebase-admin/firestore', () => ({
 
 import { POST } from './route';
 
-const postReq = (body: Record<string, unknown> = { count: 1 }) =>
+const validIdemKey = '11111111-2222-4333-8444-555555555555';
+const postReq = (body: Record<string, unknown> = { ids: ['insp-1'], idempotency_key: validIdemKey }) =>
   new NextRequest('http://localhost:3000/api/qms/attachments/extend', {
     method: 'POST',
     body: JSON.stringify(body),
@@ -97,7 +102,7 @@ describe('POST /api/qms/attachments/extend permission tests', () => {
     });
     mocks.checkWritePermission.mockResolvedValue(false);
 
-    const res = await POST(postReq({ count: 1 }));
+    const res = await POST(postReq({ ids: ['insp-1'], idempotency_key: validIdemKey }));
 
     expect(res.status).toBe(403);
     const json = await res.json();
@@ -122,7 +127,7 @@ describe('POST /api/qms/attachments/extend permission tests', () => {
     });
     mocks.checkWritePermission.mockResolvedValue(false);
 
-    const res = await POST(postReq({ count: 1 }));
+    const res = await POST(postReq({ ids: ['insp-1'], idempotency_key: validIdemKey }));
 
     expect(res.status).not.toBe(403);
     expect(res.status).toBe(200);
