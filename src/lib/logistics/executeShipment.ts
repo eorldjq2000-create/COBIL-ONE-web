@@ -11,8 +11,8 @@ import {
   processWarehouseItems,
   applyWarehouseUpdates,
   checkExistingShipment,
-  recordShipmentAccounting,
 } from './executeShipment.parts';
+import { recordShipmentAccounting } from './shipmentAccounting';
 import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 
 export interface ExecuteShipmentOptions {
