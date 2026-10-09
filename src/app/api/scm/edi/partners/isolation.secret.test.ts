@@ -7,7 +7,7 @@ const secretKeyB64 = crypto.randomBytes(32).toString('base64');
 const allowedHosts = 'relay.cobil.net';
 
 function buildIsolationMockDb(options: {
-  companyCode: string;
+  company_code: string;
   partnerDoc?: any;
   branchIsolation?: boolean;
 }) {
@@ -28,7 +28,7 @@ function buildIsolationMockDb(options: {
             }),
           };
         }
-        if (coll === 'Companies' && docId === options.companyCode) {
+        if (coll === 'Companies' && docId === options.company_code) {
           return {
             get: async () => ({
               exists: true,
@@ -36,7 +36,7 @@ function buildIsolationMockDb(options: {
             }),
             collection: (sub: string) => ({
               doc: (pId: string) => ({
-                path: `Companies/${options.companyCode}/EdiPartners/${pId}`,
+                path: `Companies/${options.company_code}/EdiPartners/${pId}`,
                 get: async () => ({
                   exists: Boolean(options.partnerDoc),
                   data: () => options.partnerDoc,
@@ -77,7 +77,7 @@ describe('§8-7·8 Secret Isolation & Permissions', () => {
 
   it('rejects access to cross-company partner with 404 (0 writes, 0 fetch)', async () => {
     // Partner exists in COMP_B, but actor queries COMP_A
-    const db = buildIsolationMockDb({ companyCode: 'COMP_A', partnerDoc: null });
+    const db = buildIsolationMockDb({ company_code: 'COMP_A', partnerDoc: null });
     const mockFetch = vi.fn();
 
     await expect(putSecret(db, compAUser, 'partner_b', { kind: 'password', value: 'secret' }, { secretKeyB64 }))
@@ -96,7 +96,7 @@ describe('§8-7·8 Secret Isolation & Permissions', () => {
   it('rejects branch-isolated partner for different branch with 404 (0 writes, 0 fetch)', async () => {
     // Branch isolation ON: user is BR_A, partner is BR_B
     const db = buildIsolationMockDb({
-      companyCode: 'COMP_A',
+      company_code: 'COMP_A',
       branchIsolation: true,
       partnerDoc: { id: 'p1', transport: 'SFTP', branch_uid: 'BR_B', rev: 1 },
     });
@@ -117,7 +117,7 @@ describe('§8-7·8 Secret Isolation & Permissions', () => {
 
   it('rejects canWriteSales-only and viewer users with 403 EDI_FORBIDDEN (0 writes, 0 fetch)', async () => {
     const db = buildIsolationMockDb({
-      companyCode: 'COMP_A',
+      company_code: 'COMP_A',
       partnerDoc: { id: 'p1', transport: 'SFTP', branch_uid: 'BR_A', rev: 1 },
     });
     const mockFetch = vi.fn();
