@@ -29,9 +29,7 @@ export async function readLotGuardCtxInTx(
   const snap = await tx.get(query);
   const rawDocs = snap?.docs ?? [];
   const isTruncated = rawDocs.length > 200;
-  const docs = rawDocs.slice(0, 200).map((d: any) => (
-    typeof d.data === 'function' ? { id: d.id, ...d.data() } : { id: d.id, ...d }
-  ));
+  const docs = rawDocs.slice(0, 200).map((d: any) => ({ id: d.id, ...d.data() }));
 
   const lots = docs.filter((d: any) => {
     if (d.lot_scheme === 'V2') return d.is_open === true;

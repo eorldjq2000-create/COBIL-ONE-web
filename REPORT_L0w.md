@@ -6,9 +6,9 @@
 |---|---|---|
 | `src/lib/inventory/applyStockChange.ts` | O | 선택 인자(`lotPurpose`, `lotPlan`, `lotCtx`, `actor`, `approval`, `lotRef`, `overrideReason`, `refDate`, `nowMs`) 추가, 비LOT 동작 바이트 단위 동일 유지, LOT 품목 가드 판정(`resolveLotWrite`), 거부 시 쓰기 0회 throw, `lot_assigned_qty` 병합, 버퍼 누적(`lot:{lotId}`), 비공개 `writeLotChangesInTx`(`is_food`, `kst_date`, `approval` 기록) |
 | `src/lib/inventory/lots/lotWrite.ts` | O | 모듈 경계 플레이스홀더 (L0w 범위) |
-| `src/lib/inventory/lots/lotGuardCtx.ts` | O | `readLotGuardCtxInTx` 구현 (`InventoryLots` 열린 V2/레거시 LOT 문서 쿼리) |
-| `src/lib/inventory/lots/lotMismatch.ts` | O | `markLotMismatchInTx` (별도 트랜잭션 불일치 조건부 표시) 및 `withLotMismatchMark` 래퍼 구현 |
-| `src/lib/inventory/lots/lotMismatch.test.ts` | O | `lotMismatch` 단위 시험 (5개 테스트 통과) |
+| `src/lib/inventory/lots/lotGuardCtx.ts` | O | `readLotGuardCtxInTx` 구현 (`InventoryLots` 열린 V2/레거시 LOT 문서 쿼리). Attempt 2: `typeof d.data === 'function'` 대체 경로 제거 및 항상 `d.data()` 호출 |
+| `src/lib/inventory/lots/lotMismatch.ts` | O | `markLotMismatchInTx` (별도 트랜잭션 불일치 조건부 표시) 및 `withLotMismatchMark` 래퍼 구현. Attempt 2: `typeof itemSnap.data === 'function'` 대체 경로 제거 및 항상 `itemSnap.data()` 호출 |
+| `src/lib/inventory/lots/lotMismatch.test.ts` | O | `lotMismatch` 단위 시험 (5개 테스트 통과, mock `data()` 함수 제공) |
 | `src/lib/inventory/applyStockChange.lot.test.ts` | O | `applyStockChangeInTx` LOT 동작 단위 시험 (5개 테스트 통과) |
 | `src/lib/inventory/applyStockChange.callers.test.ts` | O | 호출처 22곳 전수 고정 시험, 부분 객체 리터럴 검증, `lot_remaining_qty` 격리 검증, `lot_counter_mismatch: false` 0곳 단언 (6개 테스트 통과) |
 | `src/lib/logistics/executeShipment.parts.ts` | O | 121행 `applyStockChangeInTx` 호출 시 전체 `whData` 스냅샷 전달 (부분 객체 리터럴 제거) |
@@ -53,8 +53,8 @@ Exit code: `0`
 
  Test Files  192 passed (192)
       Tests  1059 passed (1059)
-   Start at  22:07:53
-   Duration  16.43s (transform 9.88s, setup 0ms, import 141.95s, tests 8.67s, environment 36ms)
+   Start at  00:09:29
+   Duration  17.17s (transform 9.58s, setup 0ms, import 145.68s, tests 9.22s, environment 35ms)
 
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
@@ -68,6 +68,7 @@ Exit code: `0`
 ---
 
 ## 5. 작업 중 발견했으나 고치지 않은 것 (범위 밖)
+- `src/lib/inventory/capacityGuard.ts:43,63`: `typeof whSnap.data === 'function'`, `typeof d.data === 'function'` 패턴이 존재하나, CAP1 커밋(`61bbb339`) 기존 코드이며 본 계약 `owns` 범위 밖이므로 `owns` 절대 경계 원칙에 따라 수정하지 않고 보고함. 본 계약 대상인 `src/lib/inventory/lots/` 내의 2곳(`lotGuardCtx.ts:33`, `lotMismatch.ts:37`)은 `typeof ... === 'function'` 분기가 완전히 제거됨.
 - `src/app/api/inventory/transactions/route.ts`: catch 블록에서 4xx 검사 없이 500을 하드코딩 반환 중이나, 본 계약에서는 감소 경로 라우트 수정을 금지하고 있으므로 L0b-1에서 수정하도록 남겨둠.
 - `src/app/api/warehouse/barcode/route.ts`: catch 블록에서 4xx 검사 없이 500을 하드코딩 반환 중이나, 동일하게 L0b-1에서 수정하도록 남겨둠.
 - `src/lib/inventory/lots/lotWrite.ts`: `applyStockChange.ts`가 191줄로 200줄 기준선(<= 200)을 충족하여 분리가 불필요했으므로 파일 분리 없이 플레이스홀더 상태로 유지.

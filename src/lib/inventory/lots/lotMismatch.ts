@@ -34,7 +34,7 @@ export async function markLotMismatchInTx(
     if (!itemSnap || (typeof itemSnap.exists === 'boolean' && !itemSnap.exists)) {
       return;
     }
-    const itemData = typeof itemSnap.data === 'function' ? itemSnap.data() : itemSnap.data;
+    const itemData = itemSnap.data();
     if (!itemData) return;
 
     // 이미 true 면 쓰기 0
