@@ -3,7 +3,7 @@
  * Pure functions: deterministic KST/UTC date string arithmetic.
  */
 
-function parseYmd(dateStr: unknown): { y: number; m: number; d: number } | null {
+export function parseYmd(dateStr: unknown): { y: number; m: number; d: number } | null {
   if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
   const parts = dateStr.split('-').map(Number);
   const y = parts[0];

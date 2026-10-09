@@ -6,7 +6,7 @@
 
 import { normalizePort } from './portAliases';
 import { parseWeightKg } from './tradeAmounts';
-import { bankingDaysElapsed, isStale, presentationDeadline } from './ucpDates';
+import { bankingDaysElapsed, isStale, presentationDeadline, parseYmd } from './ucpDates';
 
 export interface CompareItem {
   rule: string;
@@ -16,18 +16,14 @@ export interface CompareItem {
   note: string;
 }
 
-export interface CompareCounts {
-  candidate: number;
-  unverifiable: number;
-  match: number;
-}
+export interface CompareCounts { candidate: number; unverifiable: number; match: number; }
+export interface CompareResult { items: CompareItem[]; counts: CompareCounts; }
 
-export interface CompareResult {
-  items: CompareItem[];
-  counts: CompareCounts;
-}
+const unwrap = (v: unknown): unknown =>
+  (v !== null && typeof v === 'object' && 'value' in v ? (v as { value: unknown }).value : v);
 
-const unwrap = (v: unknown): unknown => (v !== null && typeof v === 'object' && 'value' in v ? (v as { value: unknown }).value : v);
+const unv = (rule: string, doc: any, lc: any, note: string): CompareItem =>
+  ({ rule, doc_value: doc, lc_value: lc, result: 'UNVERIFIABLE', note });
 
 function normCurr(raw: unknown): string {
   const s = String(raw ?? '').trim().toUpperCase();
@@ -35,107 +31,115 @@ function normCurr(raw: unknown): string {
 }
 
 function portStr(v: unknown): string {
-  if (v && typeof v === 'object') return String((v as Record<string, unknown>).locode || (v as Record<string, unknown>).code || (v as Record<string, unknown>).name || '').trim();
+  if (v && typeof v === 'object') return String((v as any).locode || (v as any).code || (v as any).name || '').trim();
   return String(v ?? '').trim();
 }
+
+function parseMinor(raw: unknown, dec: number): { minor: number; tooFine: boolean; valid: boolean; rawStr: string } {
+  const str = String(raw ?? '').trim().replace(/,/g, '');
+  if (!str || !/^\d+(\.\d+)?$/.test(str)) return { minor: 0, tooFine: false, valid: false, rawStr: str };
+  const [intPart, decPart = ''] = str.split('.');
+  if (decPart.length > dec && /[1-9]/.test(decPart.slice(dec))) return { minor: 0, tooFine: true, valid: false, rawStr: str };
+  const padded = (decPart.slice(0, dec) + '0'.repeat(dec)).slice(0, dec);
+  const minor = parseInt(intPart, 10) * Math.pow(10, dec) + (dec > 0 ? parseInt(padded, 10) : 0);
+  return { minor, tooFine: false, valid: true, rawStr: str };
+}
+
 function checkPort(rule: string, doc: unknown, lc: unknown): CompareItem {
   const d = portStr(doc), l = portStr(lc);
-  if (!d) return { rule, doc_value: null, lc_value: l || null, result: 'UNVERIFIABLE', note: '서류 없음' };
-  if (!l) return { rule, doc_value: d, lc_value: null, result: 'UNVERIFIABLE', note: '신용장 항구 정보 없음' };
+  if (!d) return unv(rule, null, l || null, '서류 없음');
+  if (!l) return unv(rule, d, null, '신용장 항구 정보 없음');
   const dn = normalizePort(d), ln = normalizePort(l);
-  if (dn.status !== 'OK' || !dn.code || ln.status !== 'OK' || !ln.code) {
-    return { rule, doc_value: d, lc_value: l, result: 'UNVERIFIABLE', note: '항구 코드 확인 불가' };
-  }
+  if (dn.status !== 'OK' || !dn.code || ln.status !== 'OK' || !ln.code) return unv(rule, d, l, '항구 코드 확인 불가');
   const match = dn.code === ln.code;
   return { rule, doc_value: d, lc_value: l, result: match ? 'MATCH' : 'CANDIDATE', note: match ? `${rule} 일치` : `${rule} 불일치 후보` };
 }
+
 function checkShipDate(doc: unknown, lc: unknown): CompareItem {
   const d = String(doc ?? '').trim(), l = String(lc ?? '').trim();
-  if (!d) return { rule: '선적일', doc_value: null, lc_value: l || null, result: 'UNVERIFIABLE', note: '서류 없음' };
-  if (!l) return { rule: '선적일', doc_value: d, lc_value: null, result: 'UNVERIFIABLE', note: '신용장 최종 선적일 정보 없음' };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d{4}-\d{2}-\d{2}$/.test(l)) {
-    return { rule: '선적일', doc_value: d, lc_value: l, result: 'UNVERIFIABLE', note: '날짜 형식 오류' };
-  }
+  if (!d) return unv('선적일', null, l || null, '서류 없음');
+  if (!l) return unv('선적일', d, null, '신용장 최종 선적일 정보 없음');
+  if (!parseYmd(d) || !parseYmd(l)) return unv('선적일', d, l, '날짜 확인 불가');
   const match = d <= l;
   return { rule: '선적일', doc_value: d, lc_value: l, result: match ? 'MATCH' : 'CANDIDATE', note: match ? '선적일 기한 내' : '최종 선적일 경과 후보' };
 }
+
 function checkPresentation(onBoard: unknown, pDaysRaw: unknown, pDate?: string, holidays: string[] = []): CompareItem {
   const ob = String(onBoard ?? '').trim(), pDays = Number(pDaysRaw ?? 21) || 21;
-  if (!pDate?.trim()) return { rule: '제시기간', doc_value: null, lc_value: `${pDays}일`, result: 'UNVERIFIABLE', note: '제시일 정보 없음' };
-  if (!ob) return { rule: '제시기간', doc_value: null, lc_value: `${pDays}일`, result: 'UNVERIFIABLE', note: '서류 없음' };
+  if (!pDate?.trim()) return unv('제시기간', null, `${pDays}일`, '제시일 정보 없음');
+  if (!ob) return unv('제시기간', null, `${pDays}일`, '서류 없음');
+  if (!parseYmd(pDate) || !parseYmd(ob)) return unv('제시기간', pDate, `${pDays}일`, '날짜 확인 불가');
   const deadline = presentationDeadline(ob, pDays, holidays);
-  if (!deadline) return { rule: '제시기간', doc_value: pDate, lc_value: `${pDays}일`, result: 'UNVERIFIABLE', note: '날짜 형식 오류' };
+  if (!deadline) return unv('제시기간', pDate, `${pDays}일`, '날짜 확인 불가');
   const match = pDate <= deadline;
   return { rule: '제시기간', doc_value: pDate, lc_value: deadline, result: match ? 'MATCH' : 'CANDIDATE', note: match ? '제시기간 내' : '제시기간 경과 후보' };
 }
+
 function checkBankExam(pDate?: string, todayKst?: string, holidays: string[] = []): CompareItem {
   if (!pDate?.trim() || !todayKst?.trim()) {
-    return { rule: '은행 심사 5영업일 경과', doc_value: null, lc_value: '5영업일', result: 'UNVERIFIABLE', note: !pDate?.trim() ? '제시일 정보 없음' : '오늘 날짜 정보 없음' };
+    return unv('은행 심사 5영업일 경과', null, '5영업일', !pDate?.trim() ? '제시일 정보 없음' : '오늘 날짜 정보 없음');
   }
+  if (!parseYmd(pDate) || !parseYmd(todayKst)) return unv('은행 심사 5영업일 경과', pDate, '5영업일', '날짜 확인 불가');
   const res = bankingDaysElapsed(pDate, todayKst, holidays);
-  if (!res) return { rule: '은행 심사 5영업일 경과', doc_value: pDate, lc_value: '5영업일', result: 'UNVERIFIABLE', note: '날짜 계산 불가' };
+  if (!res) return unv('은행 심사 5영업일 경과', pDate, '5영업일', '날짜 확인 불가');
   const match = !res.isExamPeriodOver;
   return { rule: '은행 심사 5영업일 경과', doc_value: `${res.elapsed}영업일`, lc_value: '5영업일', result: match ? 'MATCH' : 'CANDIDATE', note: match ? '심사 기간 내' : '심사 기간 경과 후보' };
 }
+
 function checkStale(onBoard: unknown, pDaysRaw: unknown, todayKst?: string, holidays: string[] = []): CompareItem {
   const ob = String(onBoard ?? '').trim(), pDays = Number(pDaysRaw ?? 21) || 21;
-  if (!ob || !todayKst?.trim()) {
-    return { rule: 'Stale B/L', doc_value: null, lc_value: `${pDays}일`, result: 'UNVERIFIABLE', note: !ob ? '서류 없음' : '오늘 날짜 정보 없음' };
-  }
+  if (!ob || !todayKst?.trim()) return unv('Stale B/L', null, `${pDays}일`, !ob ? '서류 없음' : '오늘 날짜 정보 없음');
+  if (!parseYmd(ob) || !parseYmd(todayKst)) return unv('Stale B/L', ob, `${pDays}일`, '날짜 확인 불가');
   const res = isStale(ob, pDays, todayKst, holidays);
-  if (!res) return { rule: 'Stale B/L', doc_value: ob, lc_value: `${pDays}일`, result: 'UNVERIFIABLE', note: '날짜 계산 불가' };
+  if (!res) return unv('Stale B/L', ob, `${pDays}일`, '날짜 확인 불가');
   return { rule: 'Stale B/L', doc_value: todayKst, lc_value: res.deadline, result: res.isStale ? 'CANDIDATE' : 'MATCH', note: res.isStale ? 'Stale B/L 후보' : 'Stale B/L 아님' };
 }
+
 function checkWeight(docW: unknown, lcW: unknown): CompareItem {
-  if (docW === null || docW === undefined || String(docW).trim() === '') {
-    return { rule: '총중량', doc_value: null, lc_value: lcW != null ? `${lcW} kg` : null, result: 'UNVERIFIABLE', note: '서류 없음' };
-  }
-  if (lcW === null || lcW === undefined || String(lcW).trim() === '' || Number(lcW) <= 0) {
-    return { rule: '총중량', doc_value: `${docW} kg`, lc_value: null, result: 'UNVERIFIABLE', note: '신용장 최대 중량 정보 없음' };
-  }
+  if (docW === null || docW === undefined || String(docW).trim() === '') return unv('총중량', null, lcW != null ? `${lcW} kg` : null, '서류 없음');
+  if (lcW === null || lcW === undefined || String(lcW).trim() === '' || Number(lcW) <= 0) return unv('총중량', `${docW} kg`, null, '신용장 최대 중량 정보 없음');
   let dKg = Number(docW);
   if (isNaN(dKg)) {
     const p = parseWeightKg(docW);
-    if (!p.ok || p.kg === undefined) return { rule: '총중량', doc_value: String(docW), lc_value: `${lcW} kg`, result: 'UNVERIFIABLE', note: '중량 형식 오류' };
+    if (!p.ok || p.kg === undefined) return unv('총중량', String(docW), `${lcW} kg`, '중량 형식 오류');
     dKg = p.kg;
   }
   const lKg = Number(lcW);
-  if (isNaN(lKg)) return { rule: '총중량', doc_value: `${dKg} kg`, lc_value: String(lcW), result: 'UNVERIFIABLE', note: '신용장 중량 형식 오류' };
+  if (isNaN(lKg)) return unv('총중량', `${dKg} kg`, String(lcW), '신용장 중량 형식 오류');
   const match = dKg <= lKg;
   return { rule: '총중량', doc_value: `${dKg} kg`, lc_value: `${lKg} kg`, result: match ? 'MATCH' : 'CANDIDATE', note: match ? '최대 중량 이하' : '최대 중량 초과 후보' };
 }
+
 function checkAmount(iCur: unknown, iAmt: unknown, lCur: unknown, lAmt: unknown, tolRaw: unknown): CompareItem {
-  if (iAmt === null || iAmt === undefined || String(iAmt).trim() === '') {
-    return { rule: '송장 금액', doc_value: null, lc_value: lAmt != null ? String(lAmt) : null, result: 'UNVERIFIABLE', note: '서류 없음' };
-  }
-  if (lAmt === null || lAmt === undefined || String(lAmt).trim() === '') {
-    return { rule: '송장 금액', doc_value: String(iAmt), lc_value: null, result: 'UNVERIFIABLE', note: '신용장 금액 정보 없음' };
-  }
+  if (iAmt === null || iAmt === undefined || String(iAmt).trim() === '') return unv('송장 금액', null, lAmt != null ? String(lAmt) : null, '서류 없음');
+  if (lAmt === null || lAmt === undefined || String(lAmt).trim() === '') return unv('송장 금액', String(iAmt), null, '신용장 금액 정보 없음');
   const ic = normCurr(iCur), lc = normCurr(lCur);
-  if (!ic || !lc || ic !== lc) {
-    return { rule: '송장 금액', doc_value: `${ic || '미지정'} ${iAmt}`, lc_value: `${lc || '미지정'} ${lAmt}`, result: 'CANDIDATE', note: '통화 불일치 후보' };
-  }
-  const mult = ic === 'KRW' || ic === 'JPY' ? 1 : 100;
-  const iv = Number(String(iAmt).replace(/,/g, '')), lv = Number(String(lAmt).replace(/,/g, ''));
-  if (isNaN(iv) || isNaN(lv)) return { rule: '송장 금액', doc_value: String(iAmt), lc_value: String(lAmt), result: 'UNVERIFIABLE', note: '금액 형식 오류' };
+  if (!ic || !lc || ic !== lc) return { rule: '송장 금액', doc_value: `${ic || '미지정'} ${iAmt}`, lc_value: `${lc || '미지정'} ${lAmt}`, result: 'CANDIDATE', note: '통화 불일치 후보' };
+  const dec = ic === 'KRW' || ic === 'JPY' ? 0 : 2;
+  const ip = parseMinor(iAmt, dec);
+  if (ip.tooFine) return unv('송장 금액', `${ic} ${iAmt}`, `${lc} ${lAmt}`, '금액 자릿수 확인 필요');
+  const lp = parseMinor(lAmt, dec);
+  if (!ip.valid || !lp.valid) return unv('송장 금액', String(iAmt), String(lAmt), '금액 형식 오류');
   const tol = Math.max(0, Number(tolRaw ?? 0) || 0);
-  const maxMinor = Math.floor(Math.round(lv * (1 + tol / 100) * mult));
-  const match = Math.round(iv * mult) <= maxMinor;
-  const lcDisp = tol > 0 ? `${lc} ${lv.toLocaleString()} (+${tol}%)` : `${lc} ${lv.toLocaleString()}`;
-  return { rule: '송장 금액', doc_value: `${ic} ${iv.toLocaleString()}`, lc_value: lcDisp, result: match ? 'MATCH' : 'CANDIDATE', note: match ? '신용장 한도 내' : '신용장 금액 초과 후보' };
+  const limit = Math.floor((lp.minor * (10000 + Math.round(tol * 100))) / 10000);
+  const match = ip.minor <= limit;
+  const lcDisp = tol > 0 ? `${lc} ${Number(lp.rawStr).toLocaleString()} (+${tol}%)` : `${lc} ${Number(lp.rawStr).toLocaleString()}`;
+  return { rule: '송장 금액', doc_value: `${ic} ${Number(ip.rawStr).toLocaleString()}`, lc_value: lcDisp, result: match ? 'MATCH' : 'CANDIDATE', note: match ? '신용장 한도 내' : '신용장 금액 초과 후보' };
 }
+
 function checkLcNumber(invLc: unknown, lcNo: unknown): CompareItem {
   const i = String(invLc ?? '').trim(), l = String(lcNo ?? '').trim();
-  if (!i) return { rule: '송장의 신용장 번호', doc_value: null, lc_value: l || null, result: 'UNVERIFIABLE', note: '송장 신용장 번호 없음' };
-  if (!l) return { rule: '송장의 신용장 번호', doc_value: i, lc_value: null, result: 'UNVERIFIABLE', note: '신용장 번호 정보 없음' };
+  if (!i) return unv('송장의 신용장 번호', null, l || null, '송장 신용장 번호 없음');
+  if (!l) return unv('송장의 신용장 번호', i, null, '신용장 번호 정보 없음');
   const match = i.toUpperCase() === l.toUpperCase();
   return { rule: '송장의 신용장 번호', doc_value: i, lc_value: l, result: match ? 'MATCH' : 'CANDIDATE', note: match ? '신용장 번호 일치' : '신용장 번호 불일치 후보' };
 }
+
 function checkPartial(partialRaw: unknown, bls?: string[]): CompareItem | null {
   if (partialRaw !== 'PROHIBITED') return null;
   const count = new Set((bls || []).map(s => String(s ?? '').trim()).filter(Boolean)).size;
   if (count >= 2) return { rule: '분할선적', doc_value: `${count}건`, lc_value: 'PROHIBITED', result: 'CANDIDATE', note: '분할선적 금지 신용장에 B/L 2건' };
-  return { rule: '분할선적', doc_value: `${count}건`, lc_value: 'PROHIBITED', result: 'UNVERIFIABLE', note: '이 B/L 이 전량인지 서류만으로 알 수 없음' };
+  return unv('분할선적', `${count}건`, 'PROHIBITED', '이 B/L 이 전량인지 서류만으로 알 수 없음');
 }
 
 function extractDocs(docs: unknown): { bl?: Record<string, any>; invoice?: Record<string, any>; packing?: Record<string, any> } {
