@@ -7,6 +7,7 @@ import { checkWritePermission } from '@/utils/permissions';
 import { assertAvailable, QcHoldInsufficientError } from '@/lib/inventory/availableQty';
 import { docBranchUid } from '@/lib/branch/docBranch';
 import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/applyStockChange';
+import { checkInboundCapacity, capacityResponse } from '@/lib/inventory/capacityGuard';
 
 // POST: 지점간 재고 이동 트랜잭션
 export async function POST(request: NextRequest) {
@@ -50,6 +51,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '수량은 1 이상의 정수여야 합니다.' }, { status: 400 });
     }
     const validAmount = parsedAmount;
+    const capCheck = await checkInboundCapacity(adminDb, company_code, toListId, [{ itemId: sku_code, qty: validAmount }]);
+    const capRes = capacityResponse(capCheck); if (capRes) return capRes;
 
     const companyRef = adminDb.collection('Companies').doc(company_code);
 
@@ -164,7 +167,8 @@ export async function POST(request: NextRequest) {
       });
     });
 
-    return NextResponse.json({ success: true, message: '재고 이동이 완료되었습니다.' });
+    const warningPayload = capCheck?.over ? { capacity_warning: { capacity: capCheck.capacity, used: capCheck.used, incomingPallets: capCheck.incomingPallets } } : {};
+    return NextResponse.json({ success: true, message: '재고 이동이 완료되었습니다.', ...warningPayload });
   } catch (error: any) {
     if (error instanceof QcHoldInsufficientError) {
       return NextResponse.json({ error: error.publicMessage, code: 'QC_HOLD_INSUFFICIENT' }, { status: 409 });

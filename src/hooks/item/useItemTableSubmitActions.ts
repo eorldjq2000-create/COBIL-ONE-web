@@ -2,6 +2,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
 import { canOverrideNegativeStock } from "@/lib/inventory/negativeOverride";
+import { formatCapacityWarning } from "@/lib/inventory/capacityWarningText";
 import type { Item } from "./types";
 
 interface UseItemTableSubmitActionsParams { [key: string]: any; }
@@ -41,7 +42,7 @@ export function useItemTableSubmitActions(params: UseItemTableSubmitActionsParam
       if (reasonCode && reasonCode.trim() !== "") {
         payload.reason_code = reasonCode.trim();
       }
-      await dispatchApi("/api/inventory/transactions", "POST", payload);
+      const res = await dispatchApi("/api/inventory/transactions", "POST", payload);
       setItems((prev: Item[]) => prev.map((p: Item) => {
         if (p.item_id === item.item_id) {
           let newQty = p.quantity;
@@ -52,6 +53,9 @@ export function useItemTableSubmitActions(params: UseItemTableSubmitActionsParam
         return p;
       }));
       toast.success(`${type === "IN" ? "입고" : "출고"} 처리가 완료되었습니다.`);
+      if (res?.capacity_warning) {
+        toast.warning(formatCapacityWarning(t('warehouse.capacity.warning') || '입고 후 창고 용량을 넘습니다({used}+{incoming}/{capacity} 파렛트)', res.capacity_warning));
+      }
     } catch (error: any) {
       const isInsufficient = (error as any)?.code === "INSUFFICIENT_STOCK" ||
         error?.message?.includes("INSUFFICIENT_STOCK") ||

@@ -14,6 +14,7 @@ import InspectOrderSelector, { PurchaseOrder } from "./InspectOrderSelector";
 import InspectItemList, { InspectItem } from "./InspectItemList";
 import { applyScan, findMatchingLineItemId } from "./inspectScan.logic";
 import { getScopedDocs } from "@/lib/branch/clientScope";
+import { formatCapacityWarning } from "@/lib/inventory/capacityWarningText";
 
 export default function InboundInspectContent() {
   const { t } = useLanguage(), { appUser } = useAuth(), router = useRouter(), apiFetch = useApiClient();
@@ -140,11 +141,16 @@ export default function InboundInspectContent() {
       if (res.ok) {
         const data = await res.json().catch(() => ({}));
         toast.success(t("입고 검수가 성공적으로 등록 완료되었습니다."));
+        if (data.capacity_warning) toast.warning(formatCapacityWarning(t('warehouse.capacity.warning') || '입고 후 창고 용량을 넘습니다({used}+{incoming}/{capacity} 파렛트)', data.capacity_warning));
         if (data.qms_pending && Number(data.qms_pending) > 0) toast.info(`${t("품질 검사 대기")} ${data.qms_pending}${t("건이 생겼습니다.")}`);
         router.push("/orders/inbound");
       } else {
         const data = await res.json().catch(() => ({}));
-        toast.error(data.error || "입고 처리에 실패했습니다.");
+        if (data.code === 'CAPACITY_EXCEEDED') {
+          toast.error(formatCapacityWarning(t('warehouse.capacity.warning') || '입고 후 창고 용량을 넘습니다({used}+{incoming}/{capacity} 파렛트)', data));
+        } else {
+          toast.error(data.error || "입고 처리에 실패했습니다.");
+        }
       }
     } catch { toast.error("서버 통신 중 오류가 발생했습니다."); }
     finally { setIsSubmitting(false); }

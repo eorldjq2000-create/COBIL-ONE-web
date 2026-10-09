@@ -10,6 +10,7 @@ import { apiError } from "@/lib/apiErrorResponse";
 import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/applyStockChange";
 import { docBranchUid } from "@/lib/branch/docBranch";
 import { emitWebhook } from "@/lib/webhooks/emitWebhook";
+import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacityGuard";
 
 export async function POST(request: NextRequest) {
   try {
@@ -49,6 +50,9 @@ export async function POST(request: NextRequest) {
     if (isNaN(adjustQty) || adjustQty <= 0) {
       return NextResponse.json({ error: "수량은 0보다 커야 합니다." }, { status: 400 });
     }
+
+    const capCheck = type === "IN" ? await checkInboundCapacity(adminDb, company_code, listId, [{ itemId: materialCode, qty: adjustQty }]) : null;
+    const capRes = capacityResponse(capCheck); if (capRes) return capRes;
 
     let pendingAdjustId: string | null = null, pendingAdjustData: Record<string, any> | null = null;
     await adminDb.runTransaction(async (transaction) => {
@@ -140,7 +144,8 @@ export async function POST(request: NextRequest) {
       emitWebhook(company_code, 'inventory.adjusted', pendingAdjustId, pendingAdjustData);
     }
 
-    return NextResponse.json({ success: true }, { status: 200 });
+    const warningPayload = capCheck?.over ? { capacity_warning: { capacity: capCheck.capacity, used: capCheck.used, incomingPallets: capCheck.incomingPallets } } : {};
+    return NextResponse.json({ success: true, ...warningPayload }, { status: 200 });
   } catch (error: any) {
     console.error("Stock Adjust API Error:", error);
     if (error instanceof QcHoldInsufficientError) {
