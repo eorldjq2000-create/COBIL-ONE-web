@@ -1,4 +1,5 @@
 {
+  "4": "4",
   "branch.filter.all": "网点：全部",
   "branch.filter.count": "网点：{n}个",
   "branch.filter.reset": "显示全部",
@@ -11,7 +12,6 @@
   "settings.procurement.block": "禁止采购",
   "scm.poBlockToggle": "禁止/解除采购",
   "scm.poBlockReasonPrompt": "禁止原因（可选）",
-  "4": "4",
   "위치 미지정": "未指定库位",
   "같은 이름 품목 여러 개": "同名物料重复",
   "창고에 없음": "仓库中不存在",
@@ -7537,5 +7537,13 @@
   "qms.retention.insufficient": "币不足",
   "qms.report.allBranches": "全部分店合计",
   "qms.report.selectedBranches": "已选{n}个分店合计",
-  "qms.report.unrecorded": "排除{n}条未记录分店的历史数据"
+  "qms.report.unrecorded": "排除{n}条未记录分店的历史数据",
+  "warehouse.capacity.title": "仓库容量（托盘）",
+  "warehouse.capacity.field": "最大托盘数",
+  "warehouse.capacity.missing": "未填写每托盘数量的品目 {n} 个 — 请通过 Excel 导入的“每托盘数量”列填写",
+  "warehouse.capacity.over": "超出容量",
+  "warehouse.capacity.warning": "入库后将超过仓库容量（{used}+{incoming}/{capacity} 托盘）",
+  "settings.capacity.title": "超出仓库容量时",
+  "settings.capacity.warn": "仅警告（默认）",
+  "settings.capacity.block": "阻止入库"
 }

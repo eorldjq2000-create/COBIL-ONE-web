@@ -10,6 +10,7 @@ import { Package, Sparkles, BookOpen } from "lucide-react";
 import { useGuideTour } from "@/contexts/GuideTourContext";
 import MovingAverageValuation from "@/components/warehouse/valuation/MovingAverageValuation";
 import AbcXyzPanel from "@/components/warehouse/AbcXyzPanel";
+import WarehouseCapacityCard from "@/components/warehouse/WarehouseCapacityCard";
 
 export default function WarehouseDashboardContent() {
   const { t } = useLanguage();
@@ -123,6 +124,7 @@ export default function WarehouseDashboardContent() {
         </div>
         <MovingAverageValuation />
         <AbcXyzPanel />
+        <WarehouseCapacityCard />
         <InventoryTab {...inventoryTabProps} />
 
         <PrintOptionModal

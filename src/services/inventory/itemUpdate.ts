@@ -11,7 +11,7 @@ export { InvalidPackFieldsError };
 export const EDITABLE_ITEM_FIELDS = [
   'item_name', 'sku_code', 'unit', 'quantity', 'price', 'safety_stock', 'max_stock', 'spec',
   'location', 'location_id', 'item_type', 'expiration_date', 'target_client', 'status',
-  'folder_id', 'pack_unit', 'pack_size', 'lead_time_days', 'moq',
+  'folder_id', 'pack_unit', 'pack_size', 'lead_time_days', 'moq', 'units_per_pallet',
 ] as const;
 
 export interface UpdateInventoryItemParams {
@@ -66,7 +66,7 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
   };
   if ('lead_time_days' in updateData) updateData.lead_time_days = validateInt(updateData.lead_time_days, 0, 365, '리드타임');
   if ('moq' in updateData) updateData.moq = validateInt(updateData.moq, 1, 1000000, '최소 발주량');
-
+  if ('units_per_pallet' in updateData) updateData.units_per_pallet = validateInt(updateData.units_per_pallet, 1, 1000000, '팔레트당 적재 수량');
   const docRef = adminDb.collection('Companies').doc(company_code).collection('Lists').doc(listId).collection('Items').doc(itemId);
   const branchUid = params.actorBranchUid ?? (await resolveActorBranchUid(adminDb, company_code, uid));
 

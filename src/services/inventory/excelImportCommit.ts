@@ -81,7 +81,7 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
       const updateData: Record<string, unknown> = {
         safety_stock: newSafety, updated_at: FieldValue.serverTimestamp(),
       };
-      for (const k of ['spec', 'location', 'item_type', 'unit', 'pack_unit', 'pack_size', 'target_client']) {
+      for (const k of ['spec', 'location', 'item_type', 'unit', 'pack_unit', 'pack_size', 'target_client', 'units_per_pallet']) {
         if (values[k] !== undefined) updateData[k] = values[k];
       }
       if (values.location !== undefined) {
@@ -144,7 +144,7 @@ export async function executeExcelImportCommit(params: CommitImportParams): Prom
       const matched = matchLocationByCode(activeLocations, values.location, listId);
       if (matched) itemCreateData.location_id = matched.id;
       if (folderType === 'CONSUMABLE' && values.expiration_date) itemCreateData.expiration_date = values.expiration_date;
-      for (const k of ['max_stock', 'pack_unit', 'pack_size', 'target_client']) {
+      for (const k of ['max_stock', 'pack_unit', 'pack_size', 'target_client', 'units_per_pallet']) {
         if (values[k] !== undefined) itemCreateData[k] = values[k];
       }
 

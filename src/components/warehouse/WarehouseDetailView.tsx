@@ -6,6 +6,7 @@ import WarehouseHeader from "@/components/inventory/WarehouseHeader";
 import WarehouseFolderList from "@/components/inventory/WarehouseFolderList";
 import DeleteFolderConfirmModal from "@/components/inventory/DeleteFolderConfirmModal";
 import ItemTable from "@/components/ItemTable";
+import WarehouseCapacityField from "@/components/warehouse/WarehouseCapacityField";
 import dynamic from "next/dynamic";
 
 const BarcodeScannerModal = dynamic(() => import("@/components/BarcodeScannerModal"), { ssr: false });
@@ -59,6 +60,10 @@ export default function WarehouseDetailView({ listId }: { listId: string }) {
         canUseExcel={canUseExcel}
         setIsScannerOpen={setIsScannerOpen}
       />
+
+      <div className="mt-2 flex justify-end">
+        <WarehouseCapacityField listId={list_id} appUser={appUser} />
+      </div>
 
       {/* Main Content Area */}
       <div className="flex flex-col md:flex-row gap-6 mt-6 flex-1 min-h-0">

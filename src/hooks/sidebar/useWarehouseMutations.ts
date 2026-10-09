@@ -26,14 +26,15 @@ export function resolveWarehouseBranchUid(user?: any, selectedBranch?: string | 
 export const ListSchema = z.object({
   list_name: z.coerce.string().min(1, "창고 이름을 입력해주세요."),
   branch_id: z.string().nullish().catch(null),
-  branch_uid: z.string().nullish().catch(null)
+  branch_uid: z.string().nullish().catch(null),
+  capacity_pallets: z.coerce.number().int().min(0).nullish().catch(null)
 })
 
 export function useWarehouseMutations(company_code: string | undefined, appUser?: any) {
   const queryClient = useQueryClient()
 
   const createListMutation = useMutation({
-    mutationFn: async (payload: { company_code: string, list_name: string, branch_id?: string | null, branch_uid?: string | null, appUser?: any }) => {
+    mutationFn: async (payload: { company_code: string, list_name: string, branch_id?: string | null, branch_uid?: string | null, capacity_pallets?: number | null, appUser?: any }) => {
       const parseResult = ListSchema.safeParse(payload)
       if (!parseResult.success) {
         console.error("Validation Error:", parseResult.error.issues)
@@ -59,6 +60,9 @@ export function useWarehouseMutations(company_code: string | undefined, appUser?
       }
       if (resolvedUid !== null) {
         docData.branch_uid = resolvedUid
+      }
+      if (parseResult.data.capacity_pallets !== undefined && parseResult.data.capacity_pallets !== null) {
+        docData.capacity_pallets = parseResult.data.capacity_pallets
       }
 
       return addDoc(collection(db, "Companies", payload.company_code, "Inventory_Lists"), docData)
@@ -91,7 +95,7 @@ export function useWarehouseMutations(company_code: string | undefined, appUser?
   })
 
   const updateListMutation = useMutation({
-    mutationFn: async (payload: { company_code: string, listId: string, list_name: string, branch_id?: string | null, branch_uid?: string | null }) => {
+    mutationFn: async (payload: { company_code: string, listId: string, list_name: string, branch_id?: string | null, branch_uid?: string | null, capacity_pallets?: number | null }) => {
       const parseResult = ListSchema.safeParse(payload)
       if (!parseResult.success) {
         console.error("Validation Error:", parseResult.error.issues)
@@ -106,6 +110,9 @@ export function useWarehouseMutations(company_code: string | undefined, appUser?
       
       if (payload.branch_id !== undefined) {
         updateData.branch_id = payload.branch_id || null;
+      }
+      if (parseResult.data.capacity_pallets !== undefined) {
+        updateData.capacity_pallets = parseResult.data.capacity_pallets;
       }
       
       return updateDoc(doc(db, "Companies", payload.company_code, "Inventory_Lists", payload.listId), updateData)

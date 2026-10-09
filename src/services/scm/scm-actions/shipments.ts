@@ -9,6 +9,7 @@ import { validateIdempotencyKey, hashRequestBody } from "@/lib/qms/inspectionSer
 import { buildInboundPayable } from "@/lib/finance/supplierLedger";
 import { applyInboundStockInTx } from "./shipmentsInboundStock";
 import { docBranchUid, actorBranchUid, resolveActorBranchUid } from "@/lib/branch/docBranch";
+import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacityGuard";
 import type { ScmActionContext } from "./types";
 export async function handleInboundCheck(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
@@ -40,11 +41,13 @@ export async function handleInboundCheck(context: ScmActionContext) {
         return NextResponse.json({ success: true, inboundId: existSnap.id || inboundRef.id, idempotent: true });
       }
     }
-    const [qmsPlan, postingMode, actorBranch] = await Promise.all([
+    const [qmsPlan, postingMode, actorBranch, capCheck] = await Promise.all([
       planQmsInbound(adminDb, company_code, rawItems),
       getPostingMode(adminDb, company_code),
       (context as any).userData ? Promise.resolve(actorBranchUid((context as any).userData)) : resolveActorBranchUid(adminDb, company_code, uid),
+      checkInboundCapacity(adminDb, company_code, whId, rawItems.map((it: any) => ({ itemId: it.item_id, qty: it.good_qty }))),
     ]);
+    const capRes = capacityResponse(capCheck); if (capRes) return capRes;
     let qmsResult = { qms_pending: 0 }, isIdempotentTx = false;
     await adminDb.runTransaction(async (transaction: any) => {
       // 1. READ PHASE (ALL transaction.get calls)
@@ -158,7 +161,11 @@ export async function handleInboundCheck(context: ScmActionContext) {
       else if (rawItems.some((it: any) => (Number(it.good_qty) || 0) > 0)) transaction.update(poRef, { status: "PENDING_INBOUND", updated_at: nowTs });
     });
     if (isIdempotentTx) return NextResponse.json({ success: true, inboundId: inboundRef.id, idempotent: true });
-    return NextResponse.json({ success: true, inboundId: inboundRef.id, ...(qmsPlan?.qmsSubscribed ? { qms_pending: qmsResult.qms_pending } : {}) });
+    return NextResponse.json({
+      success: true, inboundId: inboundRef.id,
+      ...(qmsPlan?.qmsSubscribed ? { qms_pending: qmsResult.qms_pending } : {}),
+      ...(capCheck?.over ? { capacity_warning: { capacity: capCheck.capacity, used: capCheck.used, incomingPallets: capCheck.incomingPallets } } : {}),
+    });
   } catch (error: any) {
     if (error instanceof AccountingMonthLockedError || error?.code === 'ACCOUNTING_MONTH_LOCKED') {
       return NextResponse.json({ error: `${error.month || ''}은 회계 마감된 달입니다`, code: 'ACCOUNTING_MONTH_LOCKED' }, { status: 409 });
@@ -171,22 +178,10 @@ export async function handleInboundCheck(context: ScmActionContext) {
   }
 }
 export async function handleCreateShipment(_context?: ScmActionContext) {
-  return NextResponse.json(
-    {
-      error: '옛 출하 경로는 종료되었습니다. 출하 지시는 "신규 출하 지시" 화면, 출하 확정·배송 완료는 출하 대장 버튼을 사용하세요.',
-      code: 'USE_CANONICAL_FLOW',
-    },
-    { status: 409 }
-  );
+  return NextResponse.json({ error: '옛 출하 경로는 종료되었습니다. 출하 지시는 "신규 출하 지시" 화면, 출하 확정·배송 완료는 출하 대장 버튼을 사용하세요.', code: 'USE_CANONICAL_FLOW' }, { status: 409 });
 }
 
 export async function handleConfirmShipment(_context?: ScmActionContext) {
-  return NextResponse.json(
-    {
-      error: '옛 출하 경로는 종료되었습니다. 출하 지시는 "신규 출하 지시" 화면, 출하 확정·배송 완료는 출하 대장 버튼을 사용하세요.',
-      code: 'USE_CANONICAL_FLOW',
-    },
-    { status: 409 }
-  );
+  return NextResponse.json({ error: '옛 출하 경로는 종료되었습니다. 출하 지시는 "신규 출하 지시" 화면, 출하 확정·배송 완료는 출하 대장 버튼을 사용하세요.', code: 'USE_CANONICAL_FLOW' }, { status: 409 });
 }
 

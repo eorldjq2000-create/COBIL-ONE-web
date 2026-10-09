@@ -1,4 +1,5 @@
 {
+  "4": "4",
   "branch.filter.all": "지점: 전체",
   "branch.filter.count": "지점: {n}곳",
   "branch.filter.reset": "전체 보기",
@@ -11,7 +12,6 @@
   "settings.procurement.block": "발주 차단",
   "scm.poBlockToggle": "발주 차단/해제",
   "scm.poBlockReasonPrompt": "차단 사유를 입력하세요(선택)",
-  "4": "4",
   "위치 미지정": "위치 미지정",
   "같은 이름 품목 여러 개": "같은 이름 품목 여러 개",
   "창고에 없음": "창고에 없음",
@@ -7702,5 +7702,13 @@
   "qms.retention.insufficient": "코인이 부족합니다",
   "qms.report.allBranches": "전 지점 합산",
   "qms.report.selectedBranches": "선택 지점 {n}곳 합산",
-  "qms.report.unrecorded": "지점 미기록 이전 기록 {n}건 제외"
+  "qms.report.unrecorded": "지점 미기록 이전 기록 {n}건 제외",
+  "warehouse.capacity.title": "창고 용량(파렛트)",
+  "warehouse.capacity.field": "최대 파렛트 수",
+  "warehouse.capacity.missing": "팔레트당 수량 미입력 품목 {n}개 — 엑셀 가져오기 '팔레트적재수량' 열로 입력",
+  "warehouse.capacity.over": "용량 초과",
+  "warehouse.capacity.warning": "입고 후 창고 용량을 넘습니다({used}+{incoming}/{capacity} 파렛트)",
+  "settings.capacity.title": "창고 용량 초과 시",
+  "settings.capacity.warn": "경고만(기본)",
+  "settings.capacity.block": "입고 차단"
 }

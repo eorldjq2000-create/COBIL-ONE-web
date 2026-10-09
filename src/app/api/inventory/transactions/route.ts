@@ -9,6 +9,7 @@ import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availa
 import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/applyStockChange";
 import { docBranchUid } from "@/lib/branch/docBranch";
 import { emitWebhook } from "@/lib/webhooks/emitWebhook";
+import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacityGuard";
 
 export async function POST(req: NextRequest) {
   try {
@@ -49,7 +50,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "수량은 1 이상의 정수여야 합니다." }, { status: 400 });
     }
     const validQty = parsedQty;
-
+    const capCheck = type === 'IN' ? await checkInboundCapacity(adminDb, company_code, listId, [{ itemId: item.item_id, qty: validQty }]) : null;
+    const capRes = capacityResponse(capCheck); if (capRes) return capRes;
     const itemRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc(item.item_id);
     const idempotencyRef = adminDb.collection("IdempotencyKeys").doc(idempotencyKey);
     let isDuplicate = false, pendingWebhookId: string | null = null, pendingWebhookData: Record<string, any> | null = null;
@@ -172,7 +174,8 @@ export async function POST(req: NextRequest) {
     if (pendingWebhookId && pendingWebhookData) {
       emitWebhook(company_code, 'inventory.adjusted', pendingWebhookId, pendingWebhookData);
     }
-    return NextResponse.json({ success: true, message: "Transaction completed successfully" }, { status: 200 });
+    const warningPayload = capCheck?.over ? { capacity_warning: { capacity: capCheck.capacity, used: capCheck.used, incomingPallets: capCheck.incomingPallets } } : {};
+    return NextResponse.json({ success: true, message: "Transaction completed successfully", ...warningPayload }, { status: 200 });
   } catch (caught: unknown) {
     console.error("Inventory Transaction Error:", caught);
     const reason = caught instanceof Error ? caught.message : '';

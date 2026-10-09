@@ -2,7 +2,7 @@ import { parsePackFields } from '@/lib/inventory/packUnit';
 
 export const IMPORT_FIELDS = [
   'item_name', 'sku_code', 'spec', 'location', 'item_type', 'expiration_date',
-  'quantity', 'safety_stock', 'price', 'max_stock', 'unit', 'pack_unit', 'pack_size', 'target_client',
+  'quantity', 'safety_stock', 'price', 'max_stock', 'unit', 'pack_unit', 'pack_size', 'target_client', 'units_per_pallet',
 ] as const;
 
 export type ImportField = (typeof IMPORT_FIELDS)[number];
@@ -30,6 +30,7 @@ export const IMPORT_FIELD_DEFINITIONS: Record<ImportField, ImportFieldMeta> = {
   pack_unit: { key: 'pack_unit', label: '포장단위', aliases: ['포장단위', 'pack_unit'] },
   pack_size: { key: 'pack_size', label: '입수량', numeric: true, aliases: ['입수량', 'pack_size'] },
   target_client: { key: 'target_client', label: '거래처', aliases: ['거래처', 'target_client', 'client', '공급업체'] },
+  units_per_pallet: { key: 'units_per_pallet', label: '팔레트적재수량', numeric: true, aliases: ['팔레트적재수량', '팔레트당수량', 'units_per_pallet'] },
 };
 
 function normalizeHeader(str: string): string {
@@ -61,7 +62,7 @@ export function autoMap(headers: string[]): Record<string, ImportField | null> {
 }
 
 const NUMERIC_LABELS: Record<string, string> = {
-  quantity: '수량', safety_stock: '안전재고', price: '단가', max_stock: '최대재고',
+  quantity: '수량', safety_stock: '안전재고', price: '단가', max_stock: '최대재고', units_per_pallet: '팔레트적재수량',
 };
 
 export function validateRow(
@@ -88,7 +89,7 @@ export function validateRow(
     if (mapped[f] !== undefined) values[f] = String(mapped[f]).trim();
   }
 
-  for (const f of ['quantity', 'safety_stock', 'price', 'max_stock'] as const) {
+  for (const f of ['quantity', 'safety_stock', 'price', 'max_stock', 'units_per_pallet'] as const) {
     if (mapped[f] !== undefined) {
       const val = mapped[f];
       const label = NUMERIC_LABELS[f] || f;

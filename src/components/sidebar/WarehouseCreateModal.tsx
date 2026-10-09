@@ -44,6 +44,8 @@ export default function WarehouseCreateModal({
     }
   }, [isHQAuth, appUser, setNewBranchId])
 
+  const [capacityPallets, setCapacityPallets] = React.useState<string>('')
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     handleCreateList()
@@ -74,6 +76,21 @@ export default function WarehouseCreateModal({
               value={newListName} 
               onChange={e => setNewListName(e.target.value)}
               placeholder={t('예: 서울 제3창고')}
+              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="warehousecreatemodal-input-capacity" className="text-xs font-bold text-neutral-500">
+              {t('warehouse.capacity.field') || '최대 파렛트 수'}
+            </label>
+            <input
+              id="warehousecreatemodal-input-capacity"
+              type="number"
+              min="0"
+              value={capacityPallets}
+              onChange={e => setCapacityPallets(e.target.value)}
+              placeholder={t('예: 100') || '예: 100'}
               className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>

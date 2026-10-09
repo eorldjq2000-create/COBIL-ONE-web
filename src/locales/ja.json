@@ -1,4 +1,5 @@
 {
+  "4": "4",
   "branch.filter.all": "拠点: すべて",
   "branch.filter.count": "拠点: {n}件",
   "branch.filter.reset": "すべて表示",
@@ -11,7 +12,6 @@
   "settings.procurement.block": "発注を停止",
   "scm.poBlockToggle": "発注停止/解除",
   "scm.poBlockReasonPrompt": "停止理由（任意）",
-  "4": "4",
   "위치 미지정": "保管場所未指定",
   "같은 이름 품목 여러 개": "同名品目重複",
   "창고에 없음": "倉庫に未登録",
@@ -7539,5 +7539,13 @@
   "qms.retention.insufficient": "コインが不足しています",
   "qms.report.allBranches": "全拠点合算",
   "qms.report.selectedBranches": "選択された{n}拠点の合算",
-  "qms.report.unrecorded": "拠点未記録の過去履歴{n}件を除外"
+  "qms.report.unrecorded": "拠点未記録の過去履歴{n}件を除外",
+  "warehouse.capacity.title": "倉庫容量（パレット）",
+  "warehouse.capacity.field": "最大パレット数",
+  "warehouse.capacity.missing": "パレット当たり数量未入力品目 {n}個 — エクセル取り込みの「パレット積載数量」列で入力",
+  "warehouse.capacity.over": "容量超過",
+  "warehouse.capacity.warning": "入庫後の倉庫容量を超過します（{used}+{incoming}/{capacity} パレット）",
+  "settings.capacity.title": "倉庫容量超過時",
+  "settings.capacity.warn": "警告のみ（デフォルト）",
+  "settings.capacity.block": "入庫遮断"
 }

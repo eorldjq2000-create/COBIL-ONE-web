@@ -5,6 +5,7 @@ import SubscriptionSection from "@/components/settings/SubscriptionSection"
 import DataExportCard from "@/components/settings/tabs/DataExportCard"
 import BranchIsolationSection from "@/components/settings/BranchIsolationSection"
 import ProcurementPolicySection from "@/components/settings/ProcurementPolicySection"
+import CapacityPolicySection from "@/components/settings/CapacityPolicySection"
 import IntegrationCenterCard from "@/components/settings/tabs/IntegrationCenterCard"
 import ApiKeysPanel from "@/components/settings/integrations/ApiKeysPanel"
 import WebhooksPanel from "@/components/settings/integrations/WebhooksPanel"
@@ -58,6 +59,7 @@ export function WorkspaceTabContent({
       <DataExportCard />
       {appUser?.role === 'master' && <BranchIsolationSection />}
       {isMasterOrAdmin && <ProcurementPolicySection />}
+      {isMasterOrAdmin && <CapacityPolicySection />}
       {isMasterOrAdmin && (
         <div className={[
           'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4',

@@ -1,4 +1,5 @@
 {
+  "4": "4",
   "branch.filter.all": "Branches: all",
   "branch.filter.count": "Branches: {n}",
   "branch.filter.reset": "Show all",
@@ -11,7 +12,6 @@
   "settings.procurement.block": "Block POs",
   "scm.poBlockToggle": "Block/unblock POs",
   "scm.poBlockReasonPrompt": "Reason for blocking (optional)",
-  "4": "4",
   "위치 미지정": "Location Not Assigned",
   "같은 이름 품목 여러 개": "Multiple Items with Same Name",
   "창고에 없음": "Not in Warehouse",
@@ -7565,5 +7565,13 @@
   "qms.retention.insufficient": "Not enough coins",
   "qms.report.allBranches": "All Branches Total",
   "qms.report.selectedBranches": "Combined Total for {n} Selected Branches",
-  "qms.report.unrecorded": "Excluding {n} unrecorded legacy items"
+  "qms.report.unrecorded": "Excluding {n} unrecorded legacy items",
+  "warehouse.capacity.title": "Warehouse Capacity (Pallets)",
+  "warehouse.capacity.field": "Max Pallets",
+  "warehouse.capacity.missing": "{n} items missing units per pallet — import via 'Units Per Pallet' column in Excel",
+  "warehouse.capacity.over": "Capacity Exceeded",
+  "warehouse.capacity.warning": "Warehouse capacity will be exceeded after inbound ({used}+{incoming}/{capacity} pallets)",
+  "settings.capacity.title": "When Warehouse Capacity Exceeded",
+  "settings.capacity.warn": "Warning Only (Default)",
+  "settings.capacity.block": "Block Inbound"
 }
