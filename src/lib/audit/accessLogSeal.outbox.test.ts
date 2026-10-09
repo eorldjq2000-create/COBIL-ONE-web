@@ -8,7 +8,7 @@ vi.mock('@/lib/audit/wormLogger', async (importOriginal) => {
   return { ...actual, logWORMEvent: worm.logWORMEvent };
 });
 
-import { sealDay, verifyDay } from './accessLogSeal';
+import { digestDay, sealDay, sealDayCommitInTx, verifyDay } from './accessLogSeal';
 import { addAccessOutboxInTx, relayAccessOutboxInTx } from './accessOutbox';
 import { buildApiEvent } from './accessLogEntry';
 
@@ -159,5 +159,24 @@ describe('accessLogSeal with outbox (SEC-2)', () => {
     const todayBucket = db.store.get('Companies/c1/AccessLogs/2026-10-09_u1');
     expect(todayBucket).toBeDefined();
     expect(todayBucket.events[0].late_of).toBe(day);
+  });
+
+  it('sealDayCommitInTx: digest 불일치 시 CHANGED, outbox 존재 시 OUTBOX_PENDING', async () => {
+    const day = '2026-10-04';
+    const db = makeMockDb();
+    const dummyDigest = { digest: 'd1', docs: 1, events: 1, bytes: 10 };
+
+    db.store.set(`Companies/c1/AccessLogOutbox/obx_1`, { day });
+    const res1 = await sealDayCommitInTx(db as any, 'c1', day, dummyDigest);
+    expect(res1.skipped).toBe('OUTBOX_PENDING');
+
+    db.store.delete(`Companies/c1/AccessLogOutbox/obx_1`);
+    const res2 = await sealDayCommitInTx(db as any, 'c1', day, dummyDigest);
+    expect(res2.skipped).toBe('CHANGED');
+
+    const emptyDigest = digestDay([]);
+    const res3 = await sealDayCommitInTx(db as any, 'c1', day, emptyDigest, 'w_log');
+    expect(res3.skipped).toBeUndefined();
+    expect(db.store.has(`Companies/c1/AccessLogSeals/${day}`)).toBe(true);
   });
 });

@@ -58,7 +58,7 @@ export async function loadDay(db: Firestore, cc: string, day: string, tx?: any):
   return snap.docs.map((d: any) => ({ id: d.id, data: d.data() as Record<string, any> }));
 }
 
-/** 하루를 봉인: outbox 0건 확인 → WORM 체인 연결 → 트랜잭션 내 outbox·digest 일치 재확인 후 봉인 생성 */
+/** 하루를 봉인: outbox 0건 확인 → WORM 체인 연결 → 봉인 문서 생성 */
 export async function sealDay(db: Firestore, cc: string, day: string): Promise<SealDayResult> {
   const outboxCol = db.collection('Companies').doc(cc).collection('AccessLogOutbox');
   const outboxSnap = await outboxCol.where('day', '==', day).limit(1).get();
@@ -70,24 +70,35 @@ export async function sealDay(db: Firestore, cc: string, day: string): Promise<S
     after_state: { digest: sum.digest, docs: sum.docs, events: sum.events },
   });
 
-  const runTx = db.runTransaction
-    ? (cb: (tx: any) => Promise<any>) => db.runTransaction(cb)
-    : (cb: (tx: any) => Promise<any>) => cb({ get: (r: any) => r.get(), create: (r: any, d: any) => (r.create ? r.create(d) : r.set ? r.set(d) : undefined) });
+  const sRef = sealRef(db, cc, day);
+  const sealData = { ...sum, worm_log_id: worm.logId, sealed_at: FieldValue.serverTimestamp() };
+  await sRef.create(sealData);
 
-  return await runTx(async (tx: any) => {
+  return { day, ...sum };
+}
+
+/** 트랜잭션 내에서 outbox 0건 재확인 + 버킷 digest 재확인 후 봉인 문서 생성 (SEC-2) */
+export async function sealDayCommitInTx(
+  db: Firestore | any,
+  cc: string,
+  day: string,
+  expectedDigest: DayDigest,
+  wormLogId?: string
+): Promise<SealDayResult> {
+  const outboxCol = db.collection('Companies').doc(cc).collection('AccessLogOutbox');
+  return await db.runTransaction(async (tx: any) => {
     const txOutboxSnap = await tx.get(outboxCol.where('day', '==', day).limit(1));
     if (!txOutboxSnap.empty) return { day, skipped: 'OUTBOX_PENDING' };
 
     const reloadedDocs = await loadDay(db, cc, day, tx);
     const reloadedSum = digestDay(reloadedDocs);
-    if (reloadedSum.digest !== sum.digest) return { day, skipped: 'CHANGED' };
+    if (reloadedSum.digest !== expectedDigest.digest) return { day, skipped: 'CHANGED' };
 
     const sRef = sealRef(db, cc, day);
-    const sealData = { ...sum, worm_log_id: worm.logId, sealed_at: FieldValue.serverTimestamp() };
-    if (tx.create) await tx.create(sRef, sealData);
-    else await sRef.create(sealData);
+    const sealData = { ...expectedDigest, worm_log_id: wormLogId, sealed_at: FieldValue.serverTimestamp() };
+    await tx.create(sRef, sealData);
 
-    return { day, ...sum };
+    return { day, ...expectedDigest };
   });
 }
 
