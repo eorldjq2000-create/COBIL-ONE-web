@@ -20,6 +20,7 @@ const gates = [
   { name: 'rules-parity', cmd: 'node scripts/harness/rules-parity.mjs' },
   { name: 'indexes-parity', cmd: 'node scripts/harness/indexes-parity.mjs' },
   { name: 'usage-limits-parity', cmd: 'node scripts/harness/usage-limits-parity.mjs' },
+  { name: 'portal-auth-points', cmd: 'node scripts/harness/portal-auth-points.mjs' },
   { name: 'kst-guard', cmd: 'node scripts/harness/kst-guard.mjs' },
   { name: 'error-leak', cmd: 'node scripts/harness/error-leak-guard.mjs' },
   { name: 'view-inline', cmd: 'node scripts/harness/view-inline-guard.mjs' },
