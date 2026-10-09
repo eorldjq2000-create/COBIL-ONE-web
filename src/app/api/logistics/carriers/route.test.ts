@@ -54,7 +54,7 @@ describe('GET /api/logistics/carriers', () => {
     expect(mockCarrierDoc).not.toHaveBeenCalled();
   });
 
-  it('BUG: verifyUser 가 200이나 company_code 누락 시 401 반환', async () => {
+  it('BUG: verifyUser 가 200이나 company_code 누락 시 401 대신 403 반환 (logistics/carriers/route.ts:18)', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_logis', userData: { role: 'staff' } });
     const res = await GET(getReq('carrier=CJ&tracking_number=123456'));
     expect(res.status).toBe(401);

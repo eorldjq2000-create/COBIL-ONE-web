@@ -46,11 +46,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: auth.error || 'UNAUTHORIZED' }, { status: auth.status || 401 });
   }
 
-  if (!canViewParcelContracts(auth.userData)) {
+  const adminDb = getAdminDb();
+  const allowed = await canViewParcelContracts(
+    { uid: auth.uid, company_code: auth.userData.company_code, userData: auth.userData },
+    adminDb
+  );
+  if (!allowed) {
     return NextResponse.json({ error: 'CONTRACT_FORBIDDEN' }, { status: 403 });
   }
 
-  const adminDb = getAdminDb();
   const contracts = await listContracts(adminDb, { uid: auth.uid, company_code: auth.userData.company_code });
   return NextResponse.json({ success: true, contracts });
 }

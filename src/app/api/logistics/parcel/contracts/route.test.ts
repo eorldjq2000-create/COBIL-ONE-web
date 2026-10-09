@@ -6,10 +6,14 @@ const mocks = vi.hoisted(() => ({
   checkParcelRequestLimit: vi.fn(),
   saveContract: vi.fn(),
   listContracts: vi.fn(),
+  checkWritePermission: vi.fn(),
 }));
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: vi.fn(() => ({})) }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkWritePermission: mocks.checkWritePermission,
+}));
 vi.mock('@/lib/logistics/parcelRateLimit', () => ({
   checkParcelRequestLimit: mocks.checkParcelRequestLimit,
 }));
@@ -23,6 +27,7 @@ import { GET, POST } from './route';
 describe('Contracts API Route (/api/logistics/parcel/contracts)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.checkWritePermission.mockResolvedValue(false);
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'user_admin',
@@ -82,6 +87,7 @@ describe('Contracts API Route (/api/logistics/parcel/contracts)', () => {
   });
 
   it('canManageWarehouse 권한만 가진 직원은 GET 200, POST 403', async () => {
+    mocks.checkWritePermission.mockResolvedValue(true);
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'staff_warehouse',
