@@ -1,4 +1,5 @@
 import { TrackingStatus, WaybillRecord } from './waybill';
+import { createSweettrackerAdapter } from './sweettrackerAdapter';
 
 export interface TrackResult {
   status: TrackingStatus;
@@ -6,6 +7,7 @@ export interface TrackResult {
   status_text?: string;
   checked_at?: Date | string;
   raw?: unknown;
+  events?: Array<{ time: string; location: string; status: string }>;
 }
 
 export type WaybillTrackTarget =
@@ -35,6 +37,8 @@ export interface GlobalApisConfig {
   tracking_enabled?: unknown;
   tracking_api_key?: unknown;
   apiKey?: unknown;
+  tracking_provider?: unknown;
+  sweettracker_api_key?: unknown;
   [key: string]: unknown;
 }
 
@@ -51,7 +55,19 @@ export function selectAdapter(
     return manualAdapter;
   }
 
-  // 2. Key string must be non-empty and not only whitespace
+  // 2. SweetTracker provider branch
+  if (globalApisDoc.tracking_provider === 'sweettracker') {
+    const sweetKey =
+      typeof globalApisDoc.sweettracker_api_key === 'string'
+        ? globalApisDoc.sweettracker_api_key.trim()
+        : '';
+    if (sweetKey.length === 0) {
+      return manualAdapter;
+    }
+    return createSweettrackerAdapter(sweetKey);
+  }
+
+  // 3. Fallback to existing taekbae branch (tracking_provider undefined, 'taekbae', or other)
   const rawKey =
     typeof globalApisDoc.tracking_api_key === 'string'
       ? globalApisDoc.tracking_api_key
@@ -63,7 +79,7 @@ export function selectAdapter(
     return manualAdapter;
   }
 
-  // 3. apiAdapter must be provided
+  // 4. apiAdapter must be provided
   if (!apiAdapter) {
     return manualAdapter;
   }

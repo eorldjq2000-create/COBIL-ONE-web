@@ -1,47 +1,67 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
-import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { checkWritePermission } from '@/utils/permissions';
 import { executeAutoGoodsReceipt } from '@/lib/scm/autoGoodsReceipt';
+import { selectAdapter, TrackResult } from '@/lib/logistics/waybill/adapter';
+import { createTaekbaeNetAdapter } from '@/lib/logistics/waybill/apiAdapter';
+import { getCarrierName } from '@/lib/logistics/waybill/carriers';
 
 export const revalidate = 900;
 
-export interface TrackingStep { time: string; location: string; status: string; description: string; }
-export interface ParcelTrackingData {
-  courierName: string; invoiceNo: string; receiverName?: string;
-  itemLevel: number; statusText: string; isDelivered: boolean; steps: TrackingStep[];
-}
-interface TaekbaeNetResponse {
-  tracking_number?: string; carrier?: { code?: string; name?: string; detected?: boolean };
-  status?: { code?: string; label?: string; is_final?: boolean };
-  events?: { occurred_at?: string; location?: string; status_text?: string; stage?: string }[];
+export interface TrackingStep {
+  time: string;
+  location: string;
+  status: string;
+  description: string;
 }
 
-function mapTaekbaeNet(json: TaekbaeNetResponse, invoiceNo: string): ParcelTrackingData {
-  const isFinal = Boolean(json.status?.is_final);
-  const code = json.status?.code || '';
-  const isDelivered = isFinal && (code === 'delivered' || json.status?.label?.includes('완료') === true);
-  const steps = (json.events || []).map((ev) => ({
-    time: ev.occurred_at || new Date().toISOString().slice(0, 16),
+export interface ParcelTrackingData {
+  courierName: string;
+  invoiceNo: string;
+  receiverName?: string;
+  itemLevel: number;
+  statusText: string;
+  isDelivered: boolean;
+  steps: TrackingStep[];
+}
+
+function mapTrackResultToParcel(
+  result: TrackResult,
+  invoiceNo: string,
+  rawCourier?: string | null
+): ParcelTrackingData {
+  const isDelivered = result.status === 'DELIVERED';
+  const itemLevel = isDelivered ? 4 : result.status === 'OUT_FOR_DELIVERY' ? 3 : 2;
+  const statusText = result.status_text || (isDelivered ? '배달완료' : '이동 중');
+  const courierName = (rawCourier ? getCarrierName(rawCourier) : '') || rawCourier || '택배사';
+  const steps: TrackingStep[] = (result.events || []).map((ev) => ({
+    time: ev.time || '',
     location: ev.location || '물류센터',
-    status: ev.status_text || ev.stage || '이동 중',
+    status: ev.status || '이동 중',
     description: ev.location ? `위치: ${ev.location}` : '정상 수송 중',
   }));
+
   return {
-    courierName: json.carrier?.name || 'taekbae.net 연동',
-    invoiceNo: json.tracking_number || invoiceNo,
+    courierName,
+    invoiceNo,
     receiverName: '고객님',
-    itemLevel: isDelivered ? 4 : code === 'out_for_delivery' ? 3 : 2,
-    statusText: json.status?.label || (isDelivered ? '배달완료' : '이동 중'),
+    itemLevel,
+    statusText,
     isDelivered,
     steps,
   };
 }
 
-async function validatePoQty(db: FirebaseFirestore.Firestore, comp: string, poId: string, itemId: string, qty: number) {
+async function validatePoQty(
+  db: FirebaseFirestore.Firestore,
+  comp: string,
+  poId: string,
+  itemId: string,
+  qty: number
+) {
   const poDoc = await db.doc(`Companies/${comp}/PurchaseOrders/${poId}`).get();
   if (!poDoc.exists) return { valid: false, reason: '해당 발주서를 찾을 수 없습니다.' };
   const d = poDoc.data() || {};
@@ -107,7 +127,16 @@ export async function GET(req: NextRequest) {
 
     const configSnap = await adminDb.doc('system_config/global_apis').get();
     const configData = configSnap.data();
-    if (!configData?.tracking_enabled || !configData?.tracking_api_key?.trim()) {
+
+    const rawKey =
+      typeof configData?.tracking_api_key === 'string'
+        ? configData.tracking_api_key
+        : typeof configData?.apiKey === 'string'
+        ? configData.apiKey
+        : '';
+    const adapter = selectAdapter(configData, createTaekbaeNetAdapter(rawKey));
+
+    if (adapter.mode === 'manual') {
       return NextResponse.json({ success: true, manualMode: true, message: '배송조회 API 미설정' });
     }
 
@@ -121,11 +150,11 @@ export async function GET(req: NextRequest) {
       ttlMs: 1000 * 60 * 15,
       minIntervalMs: 1000,
       fetchFn: async () => {
-        let url = `https://taekbae.net/v1/tracking/${cleanInvoice}?events=full`;
-        if (rawCourier?.trim()) url += `&carrier=${encodeURIComponent(rawCourier.trim().toLowerCase())}`;
-        const res = await fetchWithTimeout(url, { headers: { Authorization: `Bearer ${configData.tracking_api_key.trim()}` } }, 10000);
-        if (!res.ok) throw new Error(`taekbae.net HTTP ${res.status}`);
-        return mapTaekbaeNet(await res.json(), cleanInvoice);
+        const trackResult = await adapter.track({
+          carrier_code: rawCourier || '',
+          tracking_number: cleanInvoice,
+        });
+        return mapTrackResultToParcel(trackResult, cleanInvoice, rawCourier);
       },
       fallbackFn: () => ({
         courierName: '택배사 (Mock)', invoiceNo: cleanInvoice, receiverName: '고객님 (코빌원)',

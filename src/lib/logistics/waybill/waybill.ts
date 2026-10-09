@@ -6,6 +6,7 @@ export type TrackingStatus =
   | 'IN_TRANSIT'
   | 'OUT_FOR_DELIVERY'
   | 'DELIVERED'
+  | 'RETURNED'
   | 'UNKNOWN';
 
 export interface WaybillRecord {

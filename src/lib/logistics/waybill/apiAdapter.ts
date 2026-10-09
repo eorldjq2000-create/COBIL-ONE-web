@@ -70,6 +70,13 @@ export function summarizeTrackingStatus(
     return 'DELIVERED';
   }
 
+  if (
+    statuses.every(s => s === 'DELIVERED' || s === 'RETURNED') &&
+    statuses.some(s => s === 'RETURNED')
+  ) {
+    return 'RETURNED';
+  }
+
   if (statuses.every(s => s === 'UNKNOWN')) {
     return 'UNKNOWN';
   }
