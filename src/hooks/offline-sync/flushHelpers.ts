@@ -1,20 +1,10 @@
 import { toast } from "sonner";
-import { doc, getDoc } from "firebase/firestore";
-import { PendingAction, APP_SCHEMA_VERSION, schemaMigrations } from "./types";
+import { getDoc } from "firebase/firestore";
+import { PendingAction } from "./types";
 import { moveToDLQ } from "./moveToDLQ";
+import { resolveServerTs, isServerNewer } from "./flushClassify.logic";
 
-export function applySchemaMigrations(action: PendingAction): any {
-  let migratedData = action.data;
-  const v = action.app_schema_version || 1;
-  if (v < APP_SCHEMA_VERSION) {
-    for (let curr = v; curr < APP_SCHEMA_VERSION; curr++) {
-      if (schemaMigrations[curr]) {
-        migratedData = schemaMigrations[curr](migratedData);
-      }
-    }
-  }
-  return migratedData;
-}
+export { applySchemaMigrations } from "./flushClassify.logic";
 
 export async function checkServerWinsConflict(
   ref: any,
@@ -26,18 +16,10 @@ export async function checkServerWinsConflict(
   if (!snap.exists()) return false;
 
   const serverData = snap.data() as any;
-  let serverTs = 0;
-  // eslint-disable-next-line no-restricted-syntax -- legacy schema fallback check (updatedAt vs updated_at)
-  if (serverData.updatedAt?.toMillis) serverTs = serverData.updatedAt.toMillis();
-  // eslint-disable-next-line no-restricted-syntax -- legacy schema fallback check (updatedAt vs updated_at)
-  else if (typeof serverData.updatedAt === 'string') serverTs = new Date(serverData.updatedAt).getTime();
-  else if (serverData.updated_at?.toMillis) serverTs = serverData.updated_at.toMillis();
-  else if (typeof serverData.updated_at === 'string') serverTs = new Date(serverData.updated_at).getTime();
-  else if (serverData.created_at?.toMillis) serverTs = serverData.created_at.toMillis();
-  else if (typeof serverData.created_at === 'string') serverTs = new Date(serverData.created_at).getTime();
+  const serverTs = resolveServerTs(serverData);
 
   const SAFE_MARGIN_MS = 1000;
-  if (serverTs > (action.timestamp + SAFE_MARGIN_MS)) {
+  if (isServerNewer(serverTs, action.timestamp, SAFE_MARGIN_MS)) {
     await moveToDLQ(action, "Server-Wins: Server has newer data.");
     toast.error("⛔ [오류] 서버 최신 버전과 충돌하여 동기화를 스킵하고 전송 실패 보관함으로 이송합니다.");
     return true;

@@ -4,6 +4,8 @@ import type { AppUser } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { DEMO_ITEMS } from "@/lib/demoData";
 import type { InventoryList, Item } from "./types";
+import { toKstDateString } from "@/lib/kst";
+import { computeInventorySignals } from "./dashboardInventory.logic";
 
 interface UseDashboardInventorySignalsParams {
   appUser: AppUser | null;
@@ -67,16 +69,7 @@ export function useDashboardInventorySignals({
       items.sort((a, b) => (a.item_name || "").localeCompare(b.item_name || ""));
 
       const targetItems = isDemoMode ? [...DEMO_ITEMS, ...items] : items;
-      const today = new Date();
-
-      const lowStock = targetItems.filter(item => item.status === "부족" || item.status === "품절");
-      const expiring = targetItems.filter(item => {
-        if (!item.expiration_date) return false;
-        const expDate = new Date(item.expiration_date);
-        const diffDays = Math.ceil((expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        (item as any)._diffDays = diffDays;
-        return diffDays <= 30;
-      }).sort((a, b) => ((a as any)._diffDays || 0) - ((b as any)._diffDays || 0));
+      const { lowStock, expiring } = computeInventorySignals(targetItems, toKstDateString());
 
       if (isDemoMode) {
         counts["demo-list"] = DEMO_ITEMS.length;

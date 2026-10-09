@@ -5,6 +5,8 @@ import type { AppUser } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import type { InventoryList, InventorySortColumn, Item } from "./types";
+import { toKstDateString } from "@/lib/kst";
+import { sortDashboardItems, paginate, totalPagesOf } from "./dashboardInventory.logic";
 interface UseDashboardInventoryTableParams {
   allItems: Item[];
   appUser: AppUser | null;
@@ -31,34 +33,12 @@ export function useDashboardInventoryTable({
     );
   }, [allItems, deferredAllItemsSearch]);
   const sortedAllItems = useMemo(() => {
-    return [...filteredAllItems].sort((a, b) => {
-      const getListName = (it: Item) => lists.find(l => l.list_id === it.list_id)?.list_name || "-";
-      const getStatus = (it: Item) => {
-        const today = new Date(); today.setHours(0,0,0,0);
-        const isExpired = it.expiration_date && new Date(it.expiration_date) < today;
-        const isExpiring = it.expiration_date && !isExpired && Math.ceil((new Date(it.expiration_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) <= 30;
-        return isExpired ? "만료됨" : (isExpiring ? "임박" : (it.status || "정상"));
-      };
-      let aVal: any = a.item_name;
-      let bVal: any = b.item_name;
-      if (sortColumn === "item_name") { aVal = a.item_name; bVal = b.item_name; }
-      else if (sortColumn === "sku_code") { aVal = a.sku_code || ""; bVal = b.sku_code || ""; }
-      else if (sortColumn === "quantity") { aVal = a.quantity; bVal = b.quantity; }
-      else if (sortColumn === "safety_stock") { aVal = a.safety_stock; bVal = b.safety_stock; }
-      else if (sortColumn === "list_name") { aVal = getListName(a); bVal = getListName(b); }
-      else if (sortColumn === "status") { aVal = getStatus(a); bVal = getStatus(b); }
-      if (typeof aVal === "number" && typeof bVal === "number") {
-        return sortDirection === "asc" ? aVal - bVal : bVal - aVal;
-      }
-      return sortDirection === "asc"
-        ? String(aVal).localeCompare(String(bVal))
-        : String(bVal).localeCompare(String(aVal));
-    });
+    return sortDashboardItems(filteredAllItems, lists, sortColumn, sortDirection, toKstDateString());
   }, [filteredAllItems, sortColumn, sortDirection, lists]);
   const paginatedItems = useMemo(() => {
-    return sortedAllItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    return paginate(sortedAllItems, currentPage, itemsPerPage);
   }, [sortedAllItems, currentPage]);
-  const totalPages = Math.max(1, Math.ceil(sortedAllItems.length / itemsPerPage));
+  const totalPages = totalPagesOf(sortedAllItems.length, itemsPerPage);
   useEffect(() => {
     setCurrentPage(1);
   }, [allItemsSearch]);

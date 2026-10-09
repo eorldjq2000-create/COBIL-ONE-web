@@ -5,6 +5,7 @@ import { get, set } from "idb-keyval";
 import { PendingAction } from "./types";
 import { moveToDLQ } from "./moveToDLQ";
 import { applySchemaMigrations, checkServerWinsConflict, uploadOfflineFiles, executeCreateSync } from "./flushHelpers";
+import { classifyQueuedAction, retryDecision, remapTempIds } from "./flushClassify.logic";
 
 export const processFlush = async (
   setPendingQueue: (q: PendingAction[]) => void
@@ -25,34 +26,24 @@ export const processFlush = async (
   let failedQueue: any[] = [];
   let orphanedTempIds = new Set<string>();
 
-  const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
   const now = Date.now();
 
   for (let action of queue) {
-    if (action.timestamp && now - action.timestamp > SEVEN_DAYS_MS) {
+    const classification = classifyQueuedAction(action, now, orphanedTempIds);
+    if (classification === 'EXPIRED_REVIEW') {
       if (!action.requiresManualReview) action.requiresManualReview = true;
       failedQueue.push(action);
       continue;
     }
-
-    if (action.requiresManualReview) {
+    if (classification === 'MANUAL_REVIEW') {
       failedQueue.push(action);
       continue;
     }
-
-    let isOrphan = false;
-    for (const orphanedId of Array.from(orphanedTempIds)) {
-      if (action.docId === orphanedId || Object.values(action.data || {}).includes(orphanedId)) {
-        isOrphan = true;
-        break;
-      }
-    }
-    if (isOrphan) {
+    if (classification === 'ORPHAN') {
       await moveToDLQ(action, "Orphaned: Parent transaction failed");
       continue;
     }
-
-    if ((action as any)._flushedAt) {
+    if (classification === 'ALREADY_FLUSHED') {
       failedQueue.push(action);
       continue;
     }
@@ -78,12 +69,7 @@ export const processFlush = async (
           window.dispatchEvent(new CustomEvent('offline_sync_resolved', { detail: { tempId, realId } }));
         }
         
-        for (const qItem of queue) {
-           if (qItem.docId === tempId) qItem.docId = realId;
-           for (const key in qItem.data) {
-               if (qItem.data[key] === tempId) qItem.data[key] = realId;
-           }
-        }
+        remapTempIds(queue, tempId, realId);
       } else if (action.type === "UPDATE" && action.docId) {
         await updateDoc(ref as any, { ...migratedData, updated_at: serverTimestamp() });
       } else if (action.type === "SET" && action.docId) {
@@ -96,23 +82,20 @@ export const processFlush = async (
     } catch (e: any) {
       console.error("동기화 실패 전표:", action, e);
       
-      const permanentErrors = ['permission-denied', 'not-found', 'invalid-argument', 'unauthenticated'];
-      if (e && e.code && permanentErrors.includes(e.code)) {
+      const decision = retryDecision(action, e?.code);
+      if (decision.kind === 'DLQ_PERMANENT') {
         await moveToDLQ(action, `Permanent Error (${e.code}): ${e.message}`);
         toast.error(`⛔ 영구적 오류(${e.code}) 발생. 큐 전체 병목 방지를 위해 전송 실패 보관함으로 이송합니다.`);
         orphanedTempIds.add(`temp_${action.id}`);
         if (action.docId) orphanedTempIds.add(action.docId);
+      } else if (decision.kind === 'DLQ_MAX_RETRIES') {
+        await moveToDLQ(action, `Max Retries Exceeded (5 times): ${e.message || "Unknown error"}`);
+        toast.error(`⚠️ 전표 전송이 5회 연속 실패하여 DLQ로 격리되었습니다. (Poison Message 방어)`);
+        orphanedTempIds.add(`temp_${action.id}`);
+        if (action.docId) orphanedTempIds.add(action.docId);
       } else {
-        const currentRetries = (action.retryCount || 0) + 1;
-        if (currentRetries >= 5) {
-           await moveToDLQ(action, `Max Retries Exceeded (5 times): ${e.message || "Unknown error"}`);
-           toast.error(`⚠️ 전표 전송이 5회 연속 실패하여 DLQ로 격리되었습니다. (Poison Message 방어)`);
-           orphanedTempIds.add(`temp_${action.id}`);
-           if (action.docId) orphanedTempIds.add(action.docId);
-        } else {
-           action.retryCount = currentRetries;
-           failedQueue.push(action);
-        }
+        action.retryCount = decision.retryCount;
+        failedQueue.push(action);
       }
     }
   }
