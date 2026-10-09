@@ -18,6 +18,7 @@
         "check:secret": "node scripts/harness/secret-guard.mjs",
         "check:api-smoke": "node scripts/harness/api-smoke.mjs",
         "test:rules": "firebase emulators:exec --only firestore --project demo-cobil-rules \"vitest run --config vitest.rules.config.mts\"",
+        "test:ratelimit-emu": "firebase emulators:exec --only firestore --project demo-cobil-ratelimit \"vitest run --config vitest.ratelimit-emu.config.mts\"",
         "harness": "node scripts/harness.mjs"
     },
     "dependencies": {
