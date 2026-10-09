@@ -20,15 +20,11 @@ export async function purgePortalForCompany(
   }
 
   // 1. PortalUsers 조회
-  const usersCol = db.collection('PortalUsers');
-  const usersSnap = usersCol && typeof usersCol.where === 'function'
-    ? await usersCol.where('company_code', '==', companyId).get()
-    : { docs: [] };
-
+  const usersSnap = await db.collection('PortalUsers').where('company_code', '==', companyId).get();
   const uids = usersSnap.docs.map((doc) => doc.id);
 
   // 2. Auth deleteUsers 1000개씩 청크 처리
-  if (uids.length > 0 && auth && typeof auth.deleteUsers === 'function') {
+  if (uids.length > 0) {
     for (let i = 0; i < uids.length; i += 1000) {
       const chunk = uids.slice(i, i + 1000);
       const deleteResult = await auth.deleteUsers(chunk);
@@ -52,21 +48,13 @@ export async function purgePortalForCompany(
   }
 
   // 4. PortalInvites 삭제
-  const invitesCol = db.collection('PortalInvites');
-  const invitesSnap = invitesCol && typeof invitesCol.where === 'function'
-    ? await invitesCol.where('company_code', '==', companyId).get()
-    : { docs: [] };
-
+  const invitesSnap = await db.collection('PortalInvites').where('company_code', '==', companyId).get();
   for (const doc of invitesSnap.docs) {
     await doc.ref.delete();
   }
 
   // 5. PortalEmailClaims 삭제
-  const emailClaimsCol = db.collection('PortalEmailClaims');
-  const emailClaimsSnap = emailClaimsCol && typeof emailClaimsCol.where === 'function'
-    ? await emailClaimsCol.where('company_code', '==', companyId).get()
-    : { docs: [] };
-
+  const emailClaimsSnap = await db.collection('PortalEmailClaims').where('company_code', '==', companyId).get();
   for (const doc of emailClaimsSnap.docs) {
     await doc.ref.delete();
   }
