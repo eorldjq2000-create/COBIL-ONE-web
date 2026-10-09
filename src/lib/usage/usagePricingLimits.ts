@@ -1,7 +1,7 @@
 export interface PricingFieldLimit {
   readonly min: number;
   readonly max: number;
-  readonly default: number;
+  readonly default: number | null;
 }
 
 export interface FeaturePricingLimitDef {
@@ -13,29 +13,29 @@ export const usagePricingLimits = {
   waybill_issue: {
     charging_enabled: { default: false },
     fields: {
-      included_per_month: { min: 0, max: 1_000_000, default: 0 },
-      coins_per_extra: { min: 1, max: 1_000, default: 0 },
+      included_per_month: { min: 0, max: 1_000_000, default: null },
+      coins_per_extra: { min: 1, max: 1_000, default: null },
     },
   },
   parcel_tracking: {
     charging_enabled: { default: false },
     fields: {
-      included_per_month: { min: 0, max: 1_000_000, default: 0 },
-      coins_per_extra: { min: 1, max: 1_000, default: 0 },
+      included_per_month: { min: 0, max: 1_000_000, default: null },
+      coins_per_extra: { min: 1, max: 1_000, default: null },
     },
   },
   parcel_tracking_manual: {
     charging_enabled: { default: false },
     fields: {
-      included_per_month: { min: 0, max: 1_000_000, default: 0 },
-      coins_per_extra: { min: 1, max: 1_000, default: 0 },
+      included_per_month: { min: 0, max: 1_000_000, default: null },
+      coins_per_extra: { min: 1, max: 1_000, default: null },
     },
   },
   tax_invoice: {
     charging_enabled: { default: false },
     fields: {
-      included_per_month: { min: 0, max: 1_000_000, default: 0 },
-      coins_per_extra: { min: 1, max: 1_000, default: 0 },
+      included_per_month: { min: 0, max: 1_000_000, default: null },
+      coins_per_extra: { min: 1, max: 1_000, default: null },
     },
   },
   doc_ai: {
@@ -64,15 +64,15 @@ export const usagePricingLimits = {
   sms_driver: {
     charging_enabled: { default: false },
     fields: {
-      included_per_month: { min: 0, max: 1_000_000, default: 0 },
-      coins_per_extra: { min: 1, max: 1_000, default: 0 },
+      included_per_month: { min: 0, max: 1_000_000, default: null },
+      coins_per_extra: { min: 1, max: 1_000, default: null },
     },
   },
 } as const;
 
 export interface IncludedMonthlyPricing {
   charging_enabled: boolean;
-  included_per_month: number;
+  included_per_month: number | null;
   coins_per_extra: number;
 }
 
@@ -95,7 +95,9 @@ export interface ClampedUsagePricing {
   sms_driver: IncludedMonthlyPricing;
 }
 
-function clampInt(val: unknown, min: number, max: number, fallback: number): number {
+function clampInt(val: unknown, min: number, max: number, fallback: number): number;
+function clampInt(val: unknown, min: number, max: number, fallback: number | null): number | null;
+function clampInt(val: unknown, min: number, max: number, fallback: number | null): number | null {
   if (typeof val !== 'number' || !Number.isInteger(val)) return fallback;
   if (val < min || val > max) return fallback;
   return val;
@@ -108,7 +110,7 @@ function clampIncludedMonthly(raw: any, def: FeaturePricingLimitDef): IncludedMo
   return {
     charging_enabled,
     included_per_month: clampInt(isObj ? raw.included_per_month : undefined, f.included_per_month.min, f.included_per_month.max, f.included_per_month.default),
-    coins_per_extra: clampInt(isObj ? raw.coins_per_extra : undefined, f.coins_per_extra.min, f.coins_per_extra.max, f.coins_per_extra.default),
+    coins_per_extra: clampInt(isObj ? raw.coins_per_extra : undefined, f.coins_per_extra.min, f.coins_per_extra.max, f.coins_per_extra.default) as any,
   };
 }
 
@@ -118,10 +120,10 @@ function clampTradeDoc(raw: any, def: FeaturePricingLimitDef): TradeDocPricing {
   const f = def.fields;
   return {
     charging_enabled,
-    coins_per_doc: clampInt(isObj ? raw.coins_per_doc : undefined, f.coins_per_doc.min, f.coins_per_doc.max, f.coins_per_doc.default),
-    page_limit: clampInt(isObj ? raw.page_limit : undefined, f.page_limit.min, f.page_limit.max, f.page_limit.default),
-    extra_page_coins: clampInt(isObj ? raw.extra_page_coins : undefined, f.extra_page_coins.min, f.extra_page_coins.max, f.extra_page_coins.default),
-    free_trial_docs: clampInt(isObj ? raw.free_trial_docs : undefined, f.free_trial_docs.min, f.free_trial_docs.max, f.free_trial_docs.default),
+    coins_per_doc: clampInt(isObj ? raw.coins_per_doc : undefined, f.coins_per_doc.min, f.coins_per_doc.max, f.coins_per_doc.default as number),
+    page_limit: clampInt(isObj ? raw.page_limit : undefined, f.page_limit.min, f.page_limit.max, f.page_limit.default as number),
+    extra_page_coins: clampInt(isObj ? raw.extra_page_coins : undefined, f.extra_page_coins.min, f.extra_page_coins.max, f.extra_page_coins.default as number),
+    free_trial_docs: clampInt(isObj ? raw.free_trial_docs : undefined, f.free_trial_docs.min, f.free_trial_docs.max, f.free_trial_docs.default as number),
   };
 }
 

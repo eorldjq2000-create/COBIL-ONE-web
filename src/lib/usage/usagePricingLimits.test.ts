@@ -45,12 +45,12 @@ describe('usagePricingLimits (Condition 11)', () => {
           },
           "fields": {
             "coins_per_extra": {
-              "default": 0,
+              "default": null,
               "max": 1000,
               "min": 1,
             },
             "included_per_month": {
-              "default": 0,
+              "default": null,
               "max": 1000000,
               "min": 0,
             },
@@ -62,12 +62,12 @@ describe('usagePricingLimits (Condition 11)', () => {
           },
           "fields": {
             "coins_per_extra": {
-              "default": 0,
+              "default": null,
               "max": 1000,
               "min": 1,
             },
             "included_per_month": {
-              "default": 0,
+              "default": null,
               "max": 1000000,
               "min": 0,
             },
@@ -79,12 +79,12 @@ describe('usagePricingLimits (Condition 11)', () => {
           },
           "fields": {
             "coins_per_extra": {
-              "default": 0,
+              "default": null,
               "max": 1000,
               "min": 1,
             },
             "included_per_month": {
-              "default": 0,
+              "default": null,
               "max": 1000000,
               "min": 0,
             },
@@ -96,12 +96,12 @@ describe('usagePricingLimits (Condition 11)', () => {
           },
           "fields": {
             "coins_per_extra": {
-              "default": 0,
+              "default": null,
               "max": 1000,
               "min": 1,
             },
             "included_per_month": {
-              "default": 0,
+              "default": null,
               "max": 1000000,
               "min": 0,
             },
@@ -140,12 +140,12 @@ describe('usagePricingLimits (Condition 11)', () => {
           },
           "fields": {
             "coins_per_extra": {
-              "default": 0,
+              "default": null,
               "max": 1000,
               "min": 1,
             },
             "included_per_month": {
-              "default": 0,
+              "default": null,
               "max": 1000000,
               "min": 0,
             },
@@ -159,7 +159,8 @@ describe('usagePricingLimits (Condition 11)', () => {
     it('returns default fallback when raw is empty or null', () => {
       const clamped = clampUsagePricing(null);
       expect(clamped.waybill_issue.charging_enabled).toBe(false);
-      expect(clamped.waybill_issue.coins_per_extra).toBe(0);
+      expect(clamped.waybill_issue.included_per_month).toBe(null);
+      expect(clamped.waybill_issue.coins_per_extra).toBe(null);
       expect(clamped.doc_ai.included_per_month).toBe(300);
       expect(clamped.trade_doc.coins_per_doc).toBe(10);
     });

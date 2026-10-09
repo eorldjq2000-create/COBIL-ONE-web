@@ -45,6 +45,8 @@ describe('usagePricing service', () => {
     const pricing = await getUsagePricing(mockDb as any);
     expect(pricing.doc_ai.charging_enabled).toBe(false);
     expect(pricing.doc_ai.included_per_month).toBe(300);
+    expect(pricing.waybill_issue.included_per_month).toBe(null);
+    expect(pricing.waybill_issue.coins_per_extra).toBe(null);
   });
 
   it('returns default fallback on read error (Condition 4)', async () => {
@@ -60,5 +62,30 @@ describe('usagePricing service', () => {
 
     const pricing = await getUsagePricing(mockDb as any);
     expect(pricing.doc_ai.charging_enabled).toBe(false);
+    expect(pricing.waybill_issue.included_per_month).toBe(null);
+  });
+
+  it('falls back null-default features to COUNT_ONLY when fields are missing or out of range', async () => {
+    const { planUsage } = await import('@/lib/usage/planUsage');
+    const mockDb = {
+      collection: () => ({
+        doc: () => ({
+          get: async () => ({
+            exists: true,
+            data: () => ({
+              waybill_issue: { charging_enabled: true, included_per_month: -10, coins_per_extra: 999999 },
+            }),
+          }),
+        }),
+      }),
+    };
+
+    const pricing = await getUsagePricing(mockDb as any);
+    expect(pricing.waybill_issue.included_per_month).toBe(null);
+    expect(pricing.waybill_issue.coins_per_extra).toBe(null);
+
+    const plan = planUsage({ feature: 'waybill_issue', pricing });
+    expect(plan.mode).toBe('COUNT_ONLY');
+    expect(plan.coins).toBe(0);
   });
 });
