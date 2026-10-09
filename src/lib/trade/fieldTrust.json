@@ -1,0 +1,41 @@
+{
+  "_format": "Trade document field trust table. All initial accuracies are 0 (all fields start as UNCERTAIN). Updated by scripts/eval/trade-eval.mjs after T-9 evaluation.",
+  "model_version": "gemini-flash",
+  "measured_at": null,
+  "fields": {
+    "BL": {
+      "bl_number": 0,
+      "shipper": 0,
+      "consignee": 0,
+      "notify_party": 0,
+      "vessel": 0,
+      "voyage": 0,
+      "port_of_loading": 0,
+      "port_of_discharge": 0,
+      "on_board_date": 0,
+      "issue_date": 0,
+      "container_numbers": 0,
+      "packages_total": 0,
+      "package_unit": 0,
+      "gross_weight_kg": 0,
+      "measurement_cbm": 0
+    },
+    "INVOICE": {
+      "invoice_number": 0,
+      "invoice_date": 0,
+      "seller": 0,
+      "buyer": 0,
+      "lc_number": 0,
+      "currency": 0,
+      "total_amount": 0,
+      "lines": 0
+    },
+    "PACKING": {
+      "packing_number": 0,
+      "packages_total": 0,
+      "gross_weight_kg": 0,
+      "net_weight_kg": 0,
+      "lines": 0
+    }
+  }
+}
