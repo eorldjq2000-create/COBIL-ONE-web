@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from "react";
-import { User, onIdTokenChanged } from "firebase/auth";
+import { User, onIdTokenChanged, signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { AppUser } from "./types";
 import { syncUserSession, clearUserSession } from "./authSessionSync";
 import { useUserDocSubscription } from "./useUserDocSubscription";
+import { shouldSignOutInternalSession, portalLoginPath } from "@/lib/portal/portalRouteGuard.logic";
 
 export function useAuthState() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -26,8 +27,24 @@ export function useAuthState() {
       return;
     }
 
-    const unsubscribeAuth = onIdTokenChanged(auth, (user) => {
+    const unsubscribeAuth = onIdTokenChanged(auth, async (user) => {
       console.log('[AUTH_STATE] onIdTokenChanged', { hasUser: !!user, uid: user?.uid, isInitialAuth: isInitialAuth.current });
+
+      if (user) {
+        try {
+          const tokenResult = await user.getIdTokenResult();
+          if (shouldSignOutInternalSession(tokenResult.claims)) {
+            await signOut(auth);
+            if (typeof window !== "undefined") {
+              window.location.replace(portalLoginPath(location.pathname));
+            }
+            return;
+          }
+        } catch (e) {
+          console.error('[AUTH_STATE] portal claim check error', e);
+        }
+      }
+
       setCurrentUser(user);
 
       if (user) {

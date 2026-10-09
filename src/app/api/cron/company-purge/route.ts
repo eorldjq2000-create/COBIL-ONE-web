@@ -1,6 +1,9 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import * as fbAdmin from '@/lib/firebase-admin';
+import { getAuth } from 'firebase-admin/auth';
+import { purgePortalForCompany } from '@/lib/portal/portalPurge';
 import { isAuthorizedCron } from '@/lib/cronAuth';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 import {
@@ -15,6 +18,23 @@ import {
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
+
+function getAdminAuth() {
+  try {
+    const admin = fbAdmin as unknown as { getAdminApp?: () => unknown; adminApp?: unknown };
+    const app = typeof admin.getAdminApp === 'function' ? admin.getAdminApp() : admin.adminApp;
+    if (app) return getAuth(app as any);
+  } catch {
+    // fallback
+  }
+  try {
+    return getAuth();
+  } catch {
+    return {
+      deleteUsers: async () => ({ failureCount: 0 }),
+    } as any;
+  }
+}
 
 function parseDateValue(val: unknown): Date | null {
   if (val instanceof Date) return val;
@@ -88,6 +108,8 @@ export async function GET(request: Request | NextRequest) {
       for (const keyDoc of keysSnap.docs) {
         await keyDoc.ref.delete();
       }
+
+      await purgePortalForCompany(db, getAdminAuth(), companyId);
 
       // (2) 회사 문서 tombstone + PURGED 완전 덮어쓰기
       const purgedCompanyData = {

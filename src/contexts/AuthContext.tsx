@@ -13,6 +13,7 @@ import { useRouteProtection } from "./auth/useRouteProtection";
 import { usePathname } from "next/navigation";
 import { Package, AlertTriangle } from "lucide-react";
 import { useBranchSwitchTransition } from "@/hooks/useBranchSwitchTransition";
+import { isPortalPagePath, isPortalApiUrl } from "@/lib/portal/portalRouteGuard.logic";
 
 export type { RankType, UserPermissions, AppUser };
 export { RankWeight };
@@ -37,6 +38,7 @@ const AuthContext = createContext<AuthContextType>({
 
 function isPublicPage(pathname: string | null): boolean {
   if (!pathname) return false;
+  if (isPortalPagePath(pathname)) return true;
   if (pathname === '/') return true;
   if (/^\/[a-z]{2}\/?$/.test(pathname)) return true; // 언어 루트(랜딩)
   return /^\/[a-z]{2}\/(login|register|terms|privacy|forgot-password|mfa-recovery|board\/notice)(\/|$)/.test(pathname);
@@ -85,7 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const urlStr = typeof input === 'string' ? input : (input as any)?.url || input.toString();
 
       // 세션 API 및 시스템 에러 로그 API는 401 재시도 대상에서 바이패스 (무한 루프 방지)
-      if (urlStr.includes('/api/auth/session') || urlStr.includes('/api/auth/') || urlStr.includes('/api/system/error-logs')) {
+      if (isPortalApiUrl(urlStr) || urlStr.includes('/api/auth/session') || urlStr.includes('/api/auth/') || urlStr.includes('/api/system/error-logs')) {
         return response;
       }
 
@@ -161,7 +163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             로그아웃
           </button>
         </div>
-      ) : isMaintenance && appUser?.role !== 'admin' && (!pathname || (!pathname.endsWith('/login') && pathname !== '/' && !/^\/[a-z]{2}(\/)?$/.test(pathname))) ? (
+      ) : isMaintenance && appUser?.role !== 'admin' && !isPortalPagePath(pathname) && (!pathname || (!pathname.endsWith('/login') && pathname !== '/' && !/^\/[a-z]{2}(\/)?$/.test(pathname))) ? (
         <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-black p-4 text-center">
           <AlertTriangle className="w-16 h-16 text-red-500 mb-4" />
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">서버 점검 중입니다</h1>

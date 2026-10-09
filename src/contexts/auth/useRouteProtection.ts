@@ -4,6 +4,7 @@ import { User, signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { AppUser } from "./types";
 import { toast } from "sonner";
+import { isPortalPagePath } from "@/lib/portal/portalRouteGuard.logic";
 
 export function useRouteProtection(currentUser: User | null, appUser: AppUser | null, loading: boolean) {
   const router = useRouter();
@@ -15,6 +16,8 @@ export function useRouteProtection(currentUser: User | null, appUser: AppUser | 
       if (typeof window !== "undefined" && sessionStorage.getItem("isLoggingIn") === "true") {
         return;
       }
+
+      if (isPortalPagePath(pathname)) return;
 
       let cleanPath = pathname || '/';
       const langMatch = cleanPath.match(/^\/([a-z]{2})(?:\/|$)/);
