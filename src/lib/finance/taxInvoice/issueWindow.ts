@@ -5,12 +5,6 @@ export interface TaxIssueWindowResult {
   deadline: string;
 }
 
-export type HolidayInput =
-  | string[]
-  | { date: string }[]
-  | Set<string>
-  | undefined;
-
 function parseYmd(dateStr: string): { y: number; m: number; d: number } {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
     throw new Error(`올바르지 않은 날짜 형식입니다 (YYYY-MM-DD 필요): ${dateStr}`);
@@ -41,20 +35,12 @@ function getDayOfWeek(dateStr: string): number {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
-function normalizeHolidaySet(holidays: HolidayInput): Set<string> {
+function normalizeHolidaySet(holidays: readonly string[]): Set<string> {
   const set = new Set<string>();
   if (!holidays) return set;
-  if (holidays instanceof Set) {
-    for (const h of holidays) set.add(h);
-    return set;
-  }
-  if (Array.isArray(holidays)) {
-    for (const item of holidays) {
-      if (typeof item === 'string') {
-        set.add(item.trim());
-      } else if (item && typeof item === 'object' && typeof item.date === 'string') {
-        set.add(item.date.trim());
-      }
+  for (const item of holidays) {
+    if (typeof item === 'string') {
+      set.add(item.trim());
     }
   }
   return set;
@@ -79,11 +65,12 @@ function rollForwardWeekendHoliday(initialDate: string, holidaySet: Set<string>)
  * - D11: 작성일(공급일) 다음 달 10일까지 (주말·공휴일 이월) → ON_TIME
  * - 그 이후 해당 과세기간 확정신고 기한까지 (1기: 7/25, 2기: 다음 해 1/25 이월) → LATE
  * - 그 이후 → EXPIRED
+ * // 공휴일 목록을 가져오는 일은 호출자(TI-4) 몫이다.
  */
 export function taxIssueWindow(
   writeDate: string,
   today: string,
-  holidays?: HolidayInput
+  holidays: readonly string[]
 ): TaxIssueWindowResult {
   const writeParts = parseYmd(writeDate);
   parseYmd(today);

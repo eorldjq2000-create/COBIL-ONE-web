@@ -129,7 +129,10 @@ export function taxInvoiceDisplayState(
   }
 
   // 8. 옛 문서 (새 필드 없는 기존 문서) 회귀 0 보장
-  if (fields.status === 'SUCCESS') {
+  // status 앞뒤 공백은 trim 뒤 판정 (F12, F13 근거)
+  const trimmedStatus = typeof fields.status === 'string' ? fields.status.trim() : '';
+
+  if (trimmedStatus === 'SUCCESS') {
     // F13: vatLedgerRows.ts 업로드 대체 경로
     return {
       label: '완료',
@@ -138,7 +141,7 @@ export function taxInvoiceDisplayState(
     };
   }
 
-  if (fields.status === 'ISSUE_PENDING') {
+  if (trimmedStatus === 'ISSUE_PENDING') {
     // F12: TaxFinanceContent.tsx 기존 내부 기록 대장
     return {
       label: '국세청 미전송(내부 기록)',
@@ -147,17 +150,19 @@ export function taxInvoiceDisplayState(
     };
   }
 
-  if (fields.status) {
+  if (trimmedStatus) {
+    // 그 밖의 옛 status 는 옛 색(F12: emerald -> tone: 'success') 유지
     return {
-      label: String(fields.status),
-      tone: 'neutral',
+      label: trimmedStatus,
+      tone: 'success',
       isLedgerCounted: true,
     };
   }
 
+  // status 없음: 옛 화면과 같은 빈 표시 (F12 빈칸 '', F13 '-', 새 문구 금지, 옛 색 emerald 유지)
   return {
-    label: '국세청 미전송(내부 기록)',
-    tone: 'warning',
+    label: '',
+    tone: 'success',
     isLedgerCounted: true,
   };
 }

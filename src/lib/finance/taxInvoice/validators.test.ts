@@ -3,11 +3,11 @@ import { validateBizNo, normalizeApprovalNo } from './validators';
 
 describe('taxInvoice/validators (시험 5 & 시험 6)', () => {
   describe('시험 5: 사업자번호 검증 (validateBizNo)', () => {
-    it('정상 사업자번호 검증 성공 (모의 번호 1234567890 및 실제 유효 번호 2208162517)', () => {
-      const res1 = validateBizNo('1234567890');
+    it('정상 사업자번호 검증 성공 (유효 번호 1018100340 및 2208162517)', () => {
+      const res1 = validateBizNo('1018100340');
       expect(res1.ok).toBe(true);
       if (!res1.ok) return;
-      expect(res1.bizNo).toBe('1234567890');
+      expect(res1.bizNo).toBe('1018100340');
 
       const res2 = validateBizNo('2208162517');
       expect(res2.ok).toBe(true);
@@ -27,6 +27,12 @@ describe('taxInvoice/validators (시험 5 & 시험 6)', () => {
       expect(res.ok).toBe(true);
       if (!res.ok) return;
       expect(res.bizNo).toBe('2208162517');
+    });
+
+    it('더미 번호 (1234567890 및 동일 숫자 10개) 거부', () => {
+      expect(validateBizNo('1234567890').ok).toBe(false);
+      expect(validateBizNo('0000000000').ok).toBe(false);
+      expect(validateBizNo('1111111111').ok).toBe(false);
     });
 
     it('체크섬 불일치 (마지막 자리 틀림) 거부', () => {

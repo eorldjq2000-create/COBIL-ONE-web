@@ -23,7 +23,29 @@ export interface ApplyProviderStateResult {
 }
 
 /**
- * 팝빌(공급자) 상태 조회 결과 반영 및 전이 순수 함수 (T8, D30, D36)
+ * 허용 전이 표 (단조 상태 기계 보장 - Opus 적대 검수 A 반영)
+ * - 최종 상태(ISSUED, CANCELED, SUCCESS, FAILED)는 하위 상태로 역행하지 않는다.
+ */
+export const ALLOWED_ISSUE_STATE_TRANSITIONS: Record<string, readonly string[]> = {
+  PENDING: ['PENDING', 'UNKNOWN', 'UNKNOWN_REVIEW', 'ISSUED', 'FAILED', 'CANCELED'],
+  UNKNOWN: ['UNKNOWN', 'UNKNOWN_REVIEW', 'ISSUED', 'FAILED', 'CANCELED'],
+  UNKNOWN_REVIEW: ['UNKNOWN_REVIEW', 'ISSUED', 'FAILED', 'CANCELED'],
+  ISSUED: ['ISSUED', 'CANCELED'],
+  CANCELED: ['CANCELED'],
+  FAILED: ['FAILED'],
+};
+
+export const ALLOWED_NTS_STATUS_TRANSITIONS: Record<string, readonly string[]> = {
+  NONE: ['WAITING', 'SENT', 'SUCCESS', 'FAILED', 'EXTERNAL'],
+  WAITING: ['WAITING', 'SENT', 'SUCCESS', 'FAILED'],
+  SENT: ['SENT', 'SUCCESS', 'FAILED'],
+  SUCCESS: ['SUCCESS'], // 최종 terminal
+  FAILED: ['FAILED'],   // 최종 terminal
+  EXTERNAL: ['EXTERNAL'],
+};
+
+/**
+ * 팝빌(공급자) 상태 조회 결과 반영 및 전이 순수 함수 (T8, D30, D36, attempt 2)
  */
 export function applyProviderState(
   currentDoc: Record<string, unknown>,
@@ -39,36 +61,50 @@ export function applyProviderState(
     ignored: false,
   };
 
-  // 1. SUCCESS / EXTERNAL 뒤 WAITING/SENT 무시 (되돌리지 않음)
-  const isCurrentlyFinished = current.nts_status === 'SUCCESS' || current.nts_status === 'EXTERNAL';
-  if (isCurrentlyFinished && (providerInfo.ntsStatus === 'WAITING' || providerInfo.ntsStatus === 'SENT')) {
-    flags.ignored = true;
-    return { nextDoc, flags };
+  const currentIssue = (currentDoc.issue_state ?? current.issue_state) as string | undefined;
+
+  // 1. 단조화: ISSUED / CANCELED 는 notFound 등 불명 응답으로 절대 내려가지 않음 (그대로 반환)
+  if (currentIssue === 'ISSUED' || currentIssue === 'CANCELED') {
+    if (providerInfo.notFound) {
+      flags.ignored = true;
+      return { nextDoc, flags };
+    }
   }
 
-  // 2. 결과 불명 처리 (D30: notFound 만으로 FAILED 금지)
+  // 2. 결과 불명 처리 (D30: notFound 만으로 FAILED 금지, UNKNOWN_REVIEW 는 UNKNOWN 으로 복귀 금지)
   if (providerInfo.notFound) {
     if (providerInfo.explicitRejection) {
-      nextDoc.issue_state = 'FAILED' as IssueState;
-      flags.shouldPromptReissue = true;
-    } else {
-      const elapsed = providerInfo.elapsedMinutes ?? 0;
-      if (elapsed >= 30) {
-        nextDoc.issue_state = 'UNKNOWN_REVIEW' as IssueState;
+      if (ALLOWED_ISSUE_STATE_TRANSITIONS[currentIssue ?? 'PENDING']?.includes('FAILED')) {
+        nextDoc.issue_state = 'FAILED' as IssueState;
+        flags.shouldPromptReissue = true;
       } else {
-        nextDoc.issue_state = 'UNKNOWN' as IssueState;
+        flags.ignored = true;
+      }
+    } else {
+      if (currentIssue === 'UNKNOWN_REVIEW') {
+        nextDoc.issue_state = 'UNKNOWN_REVIEW' as IssueState;
+      } else if (currentIssue === 'PENDING' || currentIssue === 'UNKNOWN' || !currentIssue) {
+        const elapsed = providerInfo.elapsedMinutes ?? 0;
+        nextDoc.issue_state = (elapsed >= 30 ? 'UNKNOWN_REVIEW' : 'UNKNOWN') as IssueState;
+      } else {
+        flags.ignored = true;
       }
     }
     return { nextDoc, flags };
   }
 
-  // 3. 승인번호 충돌 처리 (D36: 공급자 성공 보존 + 대사 필요)
+  // 3. UNKNOWN_REVIEW 에서 조회 발견 (notFound 가 아니거나 ntsStatus 등 제공 시 ISSUED 로 승격)
+  if (currentIssue === 'UNKNOWN_REVIEW') {
+    nextDoc.issue_state = 'ISSUED' as IssueState;
+  }
+
+  // 4. 승인번호 충돌 처리 (D36: 공급자 성공 보존 + 대사 필요)
   if (providerInfo.confirmConflict) {
     nextDoc.reconcile_state = 'CONFIRM_CONFLICT';
     flags.isConflict = true;
   }
 
-  // 4. 역발행 상태 전이 및 매입 전표 생성 플래그 (D14)
+  // 5. 역발행 상태 전이 및 매입 전표 생성 플래그 (D14)
   if (providerInfo.reverse) {
     nextDoc.reverse_state = providerInfo.reverse;
     const isReverseInvoice = current.issue_type === 'REVERSE' || !!current.reverse_state;
@@ -77,17 +113,24 @@ export function applyProviderState(
     }
   }
 
-  // 5. 국세청 전송 상태 반영
+  // 6. 국세청 전송 상태 반영 (단조: SUCCESS/FAILED 최종값 덮어쓰기 금지)
   if (providerInfo.ntsStatus) {
-    nextDoc.nts_status = providerInfo.ntsStatus;
-    if (providerInfo.ntsStatus === 'FAILED') {
-      flags.shouldPromptReissue = true;
+    const currentNts = current.nts_status ?? 'NONE';
+    const allowed = ALLOWED_NTS_STATUS_TRANSITIONS[currentNts] ?? [];
+    if (allowed.includes(providerInfo.ntsStatus)) {
+      nextDoc.nts_status = providerInfo.ntsStatus;
+      if (providerInfo.ntsStatus === 'FAILED') {
+        flags.shouldPromptReissue = true;
+      }
+      if (ALLOWED_ISSUE_STATE_TRANSITIONS[currentIssue ?? 'PENDING']?.includes('ISSUED')) {
+        nextDoc.issue_state = 'ISSUED' as IssueState;
+      }
+    } else {
+      flags.ignored = true;
     }
-    // 국세청 전송 단계에 도달하면 우리 측 호출은 성공으로 확정
-    nextDoc.issue_state = 'ISSUED' as IssueState;
   }
 
-  // 6. 승인번호 기록
+  // 7. 승인번호 기록
   if (providerInfo.ntsConfirmNum) {
     nextDoc.nts_confirm_no = providerInfo.ntsConfirmNum;
   }

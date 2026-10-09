@@ -13,6 +13,7 @@ export type NormalizeApprovalNoResult =
  * 사업자등록번호 정규화 및 검증 순수 함수
  * - 전각·하이픈·공백 정규화
  * - 13자리 주민등록번호 형태 거부
+ * - 더미 번호(1234567890 및 동일 숫자 10개) 명시 거부 (D 반영)
  * - 10자리 검증식(체크섬) 검증
  */
 export function validateBizNo(raw: unknown): ValidateBizNoResult {
@@ -38,6 +39,11 @@ export function validateBizNo(raw: unknown): ValidateBizNoResult {
   }
 
   if (!/^\d{10}$/.test(clean)) {
+    return { ok: false, reason: 'INVALID_FORMAT' };
+  }
+
+  // 3. 더미 번호 명시 거부 (1234567890 및 동일 숫자 10개)
+  if (clean === '1234567890' || /^(\d)\1{9}$/.test(clean)) {
     return { ok: false, reason: 'INVALID_FORMAT' };
   }
 

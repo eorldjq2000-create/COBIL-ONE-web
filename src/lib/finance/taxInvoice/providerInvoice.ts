@@ -54,6 +54,13 @@ function isStrictInteger(val: unknown): val is number {
   return typeof val === 'number' && Number.isFinite(val) && Number.isInteger(val);
 }
 
+function isValidYmd(y: number, m: number, d: number): boolean {
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const isLeap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const daysInMonth = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return d <= daysInMonth[m - 1];
+}
+
 /**
  * 팝빌(공급자) 전송 형식 변환 및 D27 금액 검증 순수 함수
  */
@@ -142,6 +149,12 @@ export function toProviderInvoice(
   const cleanDate = rawDate.replace(/-/g, '');
   if (!/^\d{8}$/.test(cleanDate)) {
     return { ok: false, code: 'INVALID_DATE', field: 'write_date', message: '작성일자가 올바르지 않습니다.' };
+  }
+  const y = Number(cleanDate.slice(0, 4));
+  const m = Number(cleanDate.slice(4, 6));
+  const d = Number(cleanDate.slice(6, 8));
+  if (!isValidYmd(y, m, d)) {
+    return { ok: false, code: 'INVALID_DATE', field: 'write_date', message: '실재하지 않는 작성일자입니다.' };
   }
 
   return {
