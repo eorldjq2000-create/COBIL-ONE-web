@@ -31,6 +31,7 @@ export const DOWNLOAD_ROUTES = new Set([
 
 export const DOWNLOAD_ROUTE_PATTERNS: RegExp[] = [
   /^GET \/api\/scm\/edi\/documents\/[A-Za-z0-9_-]+\/raw$/,
+  /^GET \/api\/scm\/edi\/documents\/[A-Za-z0-9_-]+\/portal-export$/,
 ];
 
 export const VIEW_SCREEN_IDS = [
