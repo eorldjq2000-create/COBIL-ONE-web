@@ -87,7 +87,7 @@ export async function finalizeBox(
           const prep = prepareAttachWaybill(
             shipData,
             { carrier_code: issueData.carrier_code, tracking_number: normTracking, boxes: 1,
-              issued_via: issueData.issuer, issue_id: issueId, issue_ref: effResult.issueRef, issue_env: issueData.issue_env },
+              issued_via: issueData.issuer, issue_id: issueId, issue_ref: effResult.issueRef ?? null, issue_env: issueData.issue_env },
             actor.uid, new Date(nowMs)
           );
           if (prep.idempotent) {

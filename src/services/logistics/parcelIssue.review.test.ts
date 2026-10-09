@@ -61,7 +61,7 @@ describe('parcelIssue review tests (K1, K3, K6, K7, K8, K9, K10, A, B, BUDGET)',
     db.store.get(`Companies/${cc}/WaybillIssues/${issueId}`).call_started_at = 1050;
     db.store.get(`Companies/${cc}/System_Idempotency_Logs/parcel_issue_` + issueId.split('_')[0]).state = 'PARTIAL';
 
-    const replayRes = await issueParcel(db, actor, input, key, { nowMs: 2000, selectIssuerFn: () => mockIssuer as any });
+    const replayRes = await issueParcel(db, actor, input, key, { nowMs: 126000, selectIssuerFn: () => mockIssuer as any });
     expect(issueCalls).toBe(1);
     expect(replayRes.body.results[0].state).toBe('UNKNOWN');
     expect(replayRes.body.results[0].error_code).toBe('CALL_INTERRUPTED');

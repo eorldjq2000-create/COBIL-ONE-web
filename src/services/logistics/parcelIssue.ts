@@ -79,10 +79,13 @@ export async function issueParcel(
       return { status: 200, body: reserveRes.response };
     }
     const results = reserveRes.response?.results || [];
-    const inProgress = results.length > 0 && results.every((r: any) => r.state === 'PENDING' && !r.call_started_at);
     const created_at = reserveRes.created_at || 0;
-    if (inProgress && nowMs - created_at < 120000) {
+    const hasPending = results.some((r: any) => r.state === 'PENDING');
+    if (hasPending && nowMs - created_at < 120000) {
       return { status: 202, body: { state: 'IN_PROGRESS' } };
+    }
+    if (!hasPending) {
+      return { status: 200, body: reserveRes.response };
     }
   }
 
@@ -120,6 +123,8 @@ export async function issueParcel(
 
   for (let seq = 1; seq <= input.boxes; seq++) {
     const issueId = reserveRes.issueIds[seq - 1];
+    const prevResult = reserveRes.response?.results?.[seq - 1];
+    if (prevResult && prevResult.state !== 'PENDING') continue;
 
     if (outOfBudget || Date.now() - startWallTime >= 45000) {
       outOfBudget = true;
