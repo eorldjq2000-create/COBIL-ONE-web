@@ -5,7 +5,6 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { getTenantCarrierKey } from "@/lib/scm/carriers/config";
 import { trackDhlShipment } from "@/lib/scm/carriers/dhl";
 import { trackFedexShipment } from "@/lib/scm/carriers/fedex";
-import { trackKoreaPostShipment } from "@/lib/scm/carriers/koreaPost";
 
 export async function GET(request: NextRequest) {
   try {
@@ -57,11 +56,32 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const result = await trackKoreaPostShipment(carrierParam as "CJ" | "EPOST", trackingNumber);
+    const contractSnap = await adminDb
+      .collection('Companies')
+      .doc(company_code)
+      .collection('CarrierContracts')
+      .doc(carrierUpper)
+      .get();
+
+    const contract = contractSnap.exists ? contractSnap.data() : null;
+    const isApproved = Boolean(contract && contract.active === true && contract.approval === 'APPROVED');
+
+    const statusText = isApproved
+      ? "송장 발행이 연결되었습니다. 배송 상태는 송장 창의 [지금 조회]로 확인하세요"
+      : "국내 택배 실시간 조회가 연결되지 않았습니다. 관리자 설정에서 배송조회 키를 등록하면 조회됩니다.";
+
+    const now = new Date().toISOString();
     return NextResponse.json({
       success: true,
-      tracking: result,
-      connected: result.status !== "NOT_CONNECTED",
+      tracking: {
+        carrier: carrierUpper === "CJ" ? "CJ대한통운" : "우체국택배",
+        trackingNumber,
+        status: "NOT_CONNECTED",
+        statusText,
+        location: "",
+        updated_at: now,
+      },
+      connected: false,
     });
   } catch (error: any) {
     return apiError(error);

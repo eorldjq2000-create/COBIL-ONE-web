@@ -20,6 +20,7 @@ export const LOGGED_PATH_PREFIXES = [
   '/api/finance/journal/receipt-proxy',
   '/api/audit/access-logs',
   '/api/audit/access-log-reviews',
+  '/api/logistics/parcel',
 ] as const;
 
 export const DOWNLOAD_ROUTES = new Set([

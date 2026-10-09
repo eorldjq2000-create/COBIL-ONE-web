@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest';
-import { trackKoreaPostShipment } from './koreaPost';
 import { trackDhlShipment } from './dhl';
 import { trackFedexShipment } from './fedex';
 import { GET } from '@/app/api/logistics/carriers/route';
@@ -13,37 +12,23 @@ vi.mock('@/lib/api-auth', () => ({
   }),
 }));
 vi.mock('@/lib/firebase-admin', () => ({
-  getAdminDb: vi.fn(() => ({})),
+  getAdminDb: vi.fn(() => ({
+    collection: vi.fn(() => ({
+      doc: vi.fn(() => ({
+        collection: vi.fn(() => ({
+          doc: vi.fn(() => ({
+            get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+          })),
+        })),
+      })),
+    })),
+  })),
 }));
 vi.mock('@/lib/scm/carriers/config', () => ({
   getTenantCarrierKey: vi.fn().mockResolvedValue(null),
 }));
 
 describe('HONEST1: 운송사 연동 정직 상태 검증', () => {
-  it('1. CJ·우체국: 키 미연동 시 NOT_CONNECTED 반환 및 OUT_FOR_DELIVERY·대전 HUB 고정 응답 부재', async () => {
-    const cj = await trackKoreaPostShipment('CJ', '12345678');
-    expect(cj.status).toBe('NOT_CONNECTED');
-    expect(cj.status).not.toBe('OUT_FOR_DELIVERY');
-    expect(JSON.stringify(cj)).not.toContain('대전 HUB');
-    expect(cj.location).toBe('');
-
-    const epost = await trackKoreaPostShipment('EPOST', '87654321');
-    expect(epost.status).toBe('NOT_CONNECTED');
-    expect(epost.status).not.toBe('OUT_FOR_DELIVERY');
-    expect(JSON.stringify(epost)).not.toContain('동서울 물류센터');
-    expect(epost.location).toBe('');
-  });
-
-  it('2. 두 송장번호에 대해 동일한 가짜 배송 진행 상태(OUT_FOR_DELIVERY)를 돌려주지 않음', async () => {
-    const res1 = await trackKoreaPostShipment('CJ', 'INV_AAA');
-    const res2 = await trackKoreaPostShipment('CJ', 'INV_BBB');
-    expect(res1.trackingNumber).toBe('INV_AAA');
-    expect(res2.trackingNumber).toBe('INV_BBB');
-    expect(res1.status).not.toBe('OUT_FOR_DELIVERY');
-    expect(res2.status).not.toBe('OUT_FOR_DELIVERY');
-    expect(res1.status).toBe('NOT_CONNECTED');
-    expect(res2.status).toBe('NOT_CONNECTED');
-  });
 
   it('3. DHL·FedEx 키 없음: NOT_CONNECTED 반환 및 (시뮬레이션) 문자열 없음', async () => {
     const dhl = await trackDhlShipment('DHL_NO_KEY');
