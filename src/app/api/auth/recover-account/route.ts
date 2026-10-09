@@ -13,24 +13,26 @@ export async function POST(req: NextRequest) {
     const { isMobile, lang } = body;
 
     const authHeader = req.headers.get("Authorization");
-    let decodedToken: { uid: string; email?: string; email_verified?: boolean; [key: string]: any } | null = null;
+    let verifiedToken: { uid: string; email?: string; email_verified?: boolean; [key: string]: any } | null = null;
+    let unverifiedClaims: Record<string, any> | null = null;
 
     if (authHeader?.startsWith("Bearer ")) {
       const token = authHeader.split("Bearer ")[1]?.trim();
       if (token) {
         const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
         try {
-          decodedToken = await verifyFirebaseIdToken(token, projectId);
+          verifiedToken = await verifyFirebaseIdToken(token, projectId);
         } catch {
           try {
             const parts = token.split('.');
-            if (parts.length >= 2) decodedToken = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
-          } catch { decodedToken = null; }
+            if (parts.length >= 2) unverifiedClaims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+          } catch { unverifiedClaims = null; }
         }
       }
     }
 
-    if (decodedToken && isPortalClaim(decodedToken)) {
+    const claimsForPortalCheck = verifiedToken || unverifiedClaims;
+    if (claimsForPortalCheck && isPortalClaim(claimsForPortalCheck)) {
       return NextResponse.json(
         { error: "PORTAL_ACCOUNT", code: "PORTAL_ACCOUNT", message: "포털 계정은 내부 계정을 복구할 수 없습니다." },
         { status: 403 }
@@ -48,7 +50,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, code: "ACCOUNT_BLOCKED", message: "이용이 정지된 계정입니다. 관리자에게 문의해 주세요." }, { status: 200 });
       }
       if (authResult.status === 404 || authResult.error === 'User not found') {
-        if (decodedToken?.uid) uid = decodedToken.uid;
+        if (verifiedToken?.uid) uid = verifiedToken.uid;
         else return NextResponse.json({ error: authResult.error || "User not found" }, { status: 404 });
       } else {
         return NextResponse.json({ error: authResult.error || "Unauthorized", code: authResult.error }, { status: authResult.status || 401 });
@@ -56,12 +58,12 @@ export async function POST(req: NextRequest) {
     }
     if (!uid) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    if (decodedToken && authResult.uid && decodedToken.uid !== authResult.uid) {
-      decodedToken = null;
+    if (verifiedToken && authResult.uid && verifiedToken.uid !== authResult.uid) {
+      verifiedToken = null;
     }
 
-    const tokenEmail = decodedToken?.email;
-    const isTokenEmailVerified = decodedToken?.email_verified === true;
+    const tokenEmail = verifiedToken?.email;
+    const isTokenEmailVerified = verifiedToken?.email_verified === true;
     const userEmail = tokenEmail || authResult.userData?.email;
 
     const adminDb = getAdminDb();
