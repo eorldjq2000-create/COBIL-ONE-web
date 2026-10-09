@@ -5,10 +5,12 @@ const mocks = vi.hoisted(() => ({
   isAuthorizedCron: vi.fn(),
   getAdminDb: vi.fn(),
   logWORMEvent: vi.fn().mockResolvedValue({ logId: 'w1', wormHash: 'h1' }),
+  auth: { deleteUsers: vi.fn(async () => ({ successCount: 0, failureCount: 0, errors: [] })) },
 }));
 
 vi.mock('@/lib/cronAuth', () => ({ isAuthorizedCron: mocks.isAuthorizedCron }));
-vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
+vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb, getAdminApp: () => ({}) }));
+vi.mock('firebase-admin/auth', () => ({ getAuth: () => mocks.auth }));
 vi.mock('@/lib/audit/wormLogger', () => ({ logWORMEvent: mocks.logWORMEvent }));
 
 describe('company-purge WebhookConfigs & PublicApiKeys integration (C-W2b)', () => {

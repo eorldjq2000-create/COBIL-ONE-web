@@ -5,10 +5,12 @@ const mocks = vi.hoisted(() => ({
   isAuthorizedCron: vi.fn(),
   getAdminDb: vi.fn(),
   logWORMEvent: vi.fn().mockResolvedValue({ logId: 'w1', wormHash: 'h1' }),
+  auth: { deleteUsers: vi.fn(async () => ({ successCount: 0, failureCount: 0, errors: [] })) },
 }));
 
 vi.mock('@/lib/cronAuth', () => ({ isAuthorizedCron: mocks.isAuthorizedCron }));
-vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
+vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb, getAdminApp: () => ({}) }));
+vi.mock('firebase-admin/auth', () => ({ getAuth: () => mocks.auth }));
 vi.mock('@/lib/audit/wormLogger', () => ({ logWORMEvent: mocks.logWORMEvent }));
 
 describe('GET /api/cron/company-purge', () => {
@@ -57,7 +59,17 @@ describe('GET /api/cron/company-purge', () => {
       collection: (col: string) => ({
         doc: () => ({ delete: vi.fn() }),
         where: () => ({
-          get: async () => ({ docs: col === 'Companies' ? mockCompanies : col === 'PublicApiKeys' ? [] : mockUsers }),
+          get: async () => ({
+            docs:
+              col === 'Companies'
+                ? mockCompanies
+                : col === 'PublicApiKeys' ||
+                  col === 'PortalUsers' ||
+                  col === 'PortalInvites' ||
+                  col === 'PortalEmailClaims'
+                ? []
+                : mockUsers,
+          }),
           limit: (num?: number) => ({
             get: async () => ({ docs: typeof num === 'number' ? mockUsers.slice(0, num) : mockUsers }),
           }),

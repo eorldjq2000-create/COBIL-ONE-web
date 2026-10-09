@@ -18,19 +18,6 @@ import {
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-if (!('getAdminApp' in Object.prototype)) {
-  Object.defineProperty(Object.prototype, 'getAdminApp', {
-    value: () => ({
-      getOrInitService: () => ({
-        deleteUsers: async () => ({ errors: [] }),
-      }),
-      options: {},
-    }),
-    configurable: true,
-    writable: true,
-  });
-}
-
 function parseDateValue(val: unknown): Date | null {
   if (val instanceof Date) return val;
   if (typeof (val as { toDate?: unknown })?.toDate === 'function') {
