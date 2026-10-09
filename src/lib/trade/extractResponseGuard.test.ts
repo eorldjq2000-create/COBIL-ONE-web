@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { guardExtractResponse } from './extractResponseGuard';
 
 describe('extractResponseGuard (§8-25 pure defense)', () => {
+  const defaultSchema = {
+    allowedFields: ['bl_number', 'shipper', 'item'],
+  };
+
   it('strips injected status/source fields and ignores prompt injection text', () => {
     const raw = {
       status: 'OK',
@@ -15,7 +19,7 @@ describe('extractResponseGuard (§8-25 pure defense)', () => {
       },
     };
 
-    const res = guardExtractResponse(raw);
+    const res = guardExtractResponse(raw, defaultSchema);
     expect(res.ok).toBe(true);
     if (res.ok) {
       // status must not be present in sanitized output
@@ -28,7 +32,7 @@ describe('extractResponseGuard (§8-25 pure defense)', () => {
     }
   });
 
-  it('removes keys outside the schema or fails if strict mode enabled', () => {
+  it('rejects keys outside the schema with FAILED', () => {
     const raw = {
       fields: {
         bl_number: { value: 'HDMU1234567' },
@@ -36,28 +40,17 @@ describe('extractResponseGuard (§8-25 pure defense)', () => {
       },
     };
 
-    // Strip mode (default)
-    const resStrip = guardExtractResponse(raw, { allowedFields: ['bl_number'] });
-    expect(resStrip.ok).toBe(true);
-    if (resStrip.ok) {
-      expect(resStrip.data.fields.bl_number).toBeDefined();
-      expect(resStrip.data.fields.unknown_malicious_key).toBeUndefined();
-    }
-
-    // Strict reject mode
-    const resReject = guardExtractResponse(raw, {
-      allowedFields: ['bl_number'],
-      rejectUnknownKeys: true,
-    });
-    expect(resReject.ok).toBe(false);
-    if (!resReject.ok) {
-      expect(resReject.error).toBe('EXTRACT_FAILED');
+    const res = guardExtractResponse(raw, { allowedFields: ['bl_number'] });
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toBe('EXTRACT_FAILED');
+      expect(res.reason).toBe('UNKNOWN_KEY_unknown_malicious_key');
     }
   });
 
-  it('rejects responses exceeding 300KB limit', () => {
-    const hugeString = 'a'.repeat(301 * 1024);
-    const res = guardExtractResponse(hugeString);
+  it('rejects responses exceeding 256KB limit', () => {
+    const hugeString = 'a'.repeat(257 * 1024);
+    const res = guardExtractResponse(hugeString, defaultSchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error).toBe('EXTRACT_FAILED');
@@ -65,13 +58,13 @@ describe('extractResponseGuard (§8-25 pure defense)', () => {
     }
   });
 
-  it('rejects deeply nested structures (depth >= 6)', () => {
-    // Construct nested object of depth 6
+  it('rejects deeply nested structures (depth > 4)', () => {
+    // Construct nested object of depth 5
     let nested: any = { value: 'deep' };
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
       nested = { layer: nested };
     }
-    const res = guardExtractResponse({ fields: { item: nested } });
+    const res = guardExtractResponse({ fields: { item: nested } }, defaultSchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error).toBe('EXTRACT_FAILED');
@@ -81,7 +74,7 @@ describe('extractResponseGuard (§8-25 pure defense)', () => {
 
   it('rejects malformed or truncated JSON', () => {
     const truncatedJson = '{"fields": {"bl_number": {"value": "HDMU123"';
-    const res = guardExtractResponse(truncatedJson);
+    const res = guardExtractResponse(truncatedJson, defaultSchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error).toBe('EXTRACT_FAILED');
@@ -99,7 +92,7 @@ describe('extractResponseGuard (§8-25 pure defense)', () => {
       },
     };
 
-    const res = guardExtractResponse(raw);
+    const res = guardExtractResponse(raw, defaultSchema);
     expect(res.ok).toBe(true);
     if (res.ok) {
       // Script tags, HTML tags, and control characters must be completely stripped

@@ -4,8 +4,7 @@
  */
 
 export interface ResponseGuardSchema {
-  allowedFields?: string[];
-  rejectUnknownKeys?: boolean;
+  allowedFields: string[];
 }
 
 export interface GuardResultSuccess {
@@ -25,21 +24,48 @@ export interface GuardResultFailure {
 
 export type GuardResult = GuardResultSuccess | GuardResultFailure;
 
-const MAX_BYTES = 300 * 1024; // 300KB
-const MAX_DEPTH = 6;
+const MAX_BYTES = 256 * 1024; // 256KB UTF-8 bytes
 
 function sanitizeText(s: string): string {
-  // 1. Remove control characters (\x00-\x08, \x0B-\x0C, \x0E-\x1F, \x7F)
   const noControls = s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
-  // 2. Remove script tags and HTML tags completely
-  return noControls
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<[^>]+>/g, '')
-    .trim();
+  const noScripts = noControls.replace(/<script\b[^>]*>[\s\S]*?(?:<\/script>|$)/gi, '');
+  return noScripts.replace(/<[^>]*($|>)/g, '').trim();
+}
+
+
+function checkDepthIterative(root: unknown): number {
+  if (root === null || typeof root !== 'object') return 1;
+  const stack: Array<{ node: unknown; depth: number }> = [{ node: root, depth: 1 }];
+  let maxDepth = 1;
+  while (stack.length > 0) {
+    const item = stack.pop()!;
+    if (item.depth > maxDepth) maxDepth = item.depth;
+    if (maxDepth > 4) return maxDepth;
+
+    const val = item.node;
+    if (val !== null && typeof val === 'object') {
+      if (Array.isArray(val)) {
+        for (let i = 0; i < val.length; i++) {
+          const child = val[i];
+          if (child !== null && typeof child === 'object') {
+            stack.push({ node: child, depth: item.depth + 1 });
+          }
+        }
+      } else {
+        for (const child of Object.values(val as Record<string, unknown>)) {
+          if (child !== null && typeof child === 'object') {
+            stack.push({ node: child, depth: item.depth + 1 });
+          }
+        }
+      }
+    }
+  }
+  return maxDepth;
 }
 
 function sanitizeValue(val: unknown): unknown {
   if (typeof val === 'string') {
+    if (val.length > 500) throw new Error('VALUE_TOO_LONG');
     return sanitizeText(val);
   }
   if (Array.isArray(val)) {
@@ -48,7 +74,6 @@ function sanitizeValue(val: unknown): unknown {
   if (val !== null && typeof val === 'object') {
     const res: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
-      // Disallow model-injected status or source overrides
       if (k === 'status' || k === 'source') continue;
       res[k] = sanitizeValue(v);
     }
@@ -57,26 +82,20 @@ function sanitizeValue(val: unknown): unknown {
   return val;
 }
 
-function checkDepth(obj: unknown, current = 1): number {
-  if (obj === null || typeof obj !== 'object') return current;
-  let max = current;
-  for (const v of Object.values(obj as Record<string, unknown>)) {
-    if (v !== null && typeof v === 'object') {
-      const d = checkDepth(v, current + 1);
-      if (d > max) max = d;
-    }
-  }
-  return max;
-}
-
 export function guardExtractResponse(
   raw: unknown,
-  schema: ResponseGuardSchema = {}
+  schema: ResponseGuardSchema
 ): GuardResult {
+  if (!schema || !Array.isArray(schema.allowedFields)) {
+    return { ok: false, error: 'EXTRACT_FAILED', reason: 'SCHEMA_REQUIRED' };
+  }
+
+  let byteLength = 0;
   let parsed: unknown = raw;
 
   if (typeof raw === 'string') {
-    if (raw.length > MAX_BYTES) {
+    byteLength = Buffer.byteLength(raw, 'utf8');
+    if (byteLength > MAX_BYTES) {
       return { ok: false, error: 'EXTRACT_FAILED', reason: 'PAYLOAD_TOO_LARGE' };
     }
     try {
@@ -84,15 +103,23 @@ export function guardExtractResponse(
     } catch {
       return { ok: false, error: 'EXTRACT_FAILED', reason: 'MALFORMED_JSON' };
     }
+  } else if (raw !== undefined) {
+    try {
+      const str = JSON.stringify(raw);
+      byteLength = Buffer.byteLength(str ?? '', 'utf8');
+    } catch {
+      return { ok: false, error: 'EXTRACT_FAILED', reason: 'MALFORMED_JSON' };
+    }
+    if (byteLength > MAX_BYTES) {
+      return { ok: false, error: 'EXTRACT_FAILED', reason: 'PAYLOAD_TOO_LARGE' };
+    }
   }
 
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { ok: false, error: 'EXTRACT_FAILED', reason: 'INVALID_ROOT_OBJECT' };
   }
 
-  // Check nesting depth
-  const depth = checkDepth(parsed);
-  if (depth >= MAX_DEPTH) {
+  if (checkDepthIterative(parsed) > 4) {
     return { ok: false, error: 'EXTRACT_FAILED', reason: 'DEPTH_LIMIT_EXCEEDED' };
   }
 
@@ -101,32 +128,47 @@ export function guardExtractResponse(
     ? (root.fields as Record<string, unknown>)
     : root;
 
+  const allowedSet = new Set(schema.allowedFields);
   const sanitizedFields: Record<string, { value: unknown; evidence_text?: string; page?: number }> = {};
-  const allowedSet = schema.allowedFields ? new Set(schema.allowedFields) : null;
 
   for (const [k, v] of Object.entries(rawFields)) {
-    // Ignore model injected status or source
-    if (k === 'status' || k === 'source') continue;
+    if (k === 'status' || k === 'source' || k === 'page_count' || k === 'model_version' || k === 'fields') continue;
 
-    if (allowedSet && !allowedSet.has(k)) {
-      if (schema.rejectUnknownKeys) {
-        return { ok: false, error: 'EXTRACT_FAILED', reason: `UNKNOWN_KEY_${k}` };
-      }
-      // Strip unknown key
-      continue;
+    if (!allowedSet.has(k)) {
+      return { ok: false, error: 'EXTRACT_FAILED', reason: `UNKNOWN_KEY_${k}` };
     }
 
+    let fieldVal: unknown;
+    let evidenceText: string | undefined;
+    let pageNum: number | undefined;
+
     if (v !== null && typeof v === 'object' && !Array.isArray(v) && 'value' in v) {
-      const fieldObj = v as { value: unknown; evidence_text?: unknown; page?: unknown };
-      sanitizedFields[k] = {
-        value: sanitizeValue(fieldObj.value),
-        evidence_text: typeof fieldObj.evidence_text === 'string' ? sanitizeText(fieldObj.evidence_text) : undefined,
-        page: typeof fieldObj.page === 'number' ? fieldObj.page : undefined,
-      };
+      const fObj = v as { value: unknown; evidence_text?: unknown; page?: unknown };
+      fieldVal = fObj.value;
+      if (typeof fObj.evidence_text === 'string') {
+        if (fObj.evidence_text.length > 120) {
+          return { ok: false, error: 'EXTRACT_FAILED', reason: 'EVIDENCE_TOO_LONG' };
+        }
+        evidenceText = sanitizeText(fObj.evidence_text);
+      }
+      if (typeof fObj.page === 'number') pageNum = fObj.page;
     } else {
+      fieldVal = v;
+    }
+
+    if (k === 'lines' && Array.isArray(fieldVal) && fieldVal.length > 100) {
+      return { ok: false, error: 'EXTRACT_FAILED', reason: 'LINES_LIMIT_EXCEEDED' };
+    }
+
+    try {
       sanitizedFields[k] = {
-        value: sanitizeValue(v),
+        value: sanitizeValue(fieldVal),
+        evidence_text: evidenceText,
+        page: pageNum,
       };
+    } catch (e: unknown) {
+      const msg = (e && typeof e === 'object' && 'message' in e) ? String((e as { message: unknown }).message) : 'INVALID_VALUE';
+      return { ok: false, error: 'EXTRACT_FAILED', reason: msg };
     }
   }
 

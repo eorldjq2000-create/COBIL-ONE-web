@@ -6,6 +6,7 @@ describe('Trade Amounts Validation', () => {
     it('parses metric weight with units and commas', () => {
       const res = parseWeightKg('12,345.6 KGS');
       expect(res.ok).toBe(true);
+      expect(res.status).toBe('OK');
       expect(res.kg).toBe(12345.6);
     });
 
@@ -13,19 +14,31 @@ describe('Trade Amounts Validation', () => {
       // 27,000 LBS * 0.45359237 = 12246.99
       const res = parseWeightKg('27,000 LBS');
       expect(res.ok).toBe(true);
+      expect(res.status).toBe('OK');
       expect(res.kg).toBe(12246.99);
     });
 
     it('rejects 0, negative values, and parentheses format', () => {
       expect(parseWeightKg('0 KGS').ok).toBe(false);
+      expect(parseWeightKg('0 KGS').status).toBe('FAILED_CHECK');
       expect(parseWeightKg('-100 KG').ok).toBe(false);
+      expect(parseWeightKg('-100 KG').status).toBe('FAILED_CHECK');
       expect(parseWeightKg('(1,234.56)').ok).toBe(false);
+      expect(parseWeightKg('(1,234.56)').status).toBe('FAILED_CHECK');
     });
 
     it('rejects scientific notation, Infinity, and NaN', () => {
       expect(parseWeightKg('1e5').ok).toBe(false);
+      expect(parseWeightKg('1e5').status).toBe('FAILED_CHECK');
       expect(parseWeightKg('Infinity').ok).toBe(false);
       expect(parseWeightKg('NaN').ok).toBe(false);
+    });
+
+    it('marks non-whitelisted units and European formats as UNCERTAIN', () => {
+      expect(parseWeightKg('20 MT').status).toBe('UNCERTAIN');
+      expect(parseWeightKg('5 TONS').status).toBe('UNCERTAIN');
+      expect(parseWeightKg('500 G').status).toBe('UNCERTAIN');
+      expect(parseWeightKg('12.345,6 KGS').status).toBe('UNCERTAIN');
     });
   });
 
@@ -73,6 +86,10 @@ describe('Trade Amounts Validation', () => {
       const res = validateInvoiceAmount('KRW', '1000000.50');
       expect(res.ok).toBe(false);
       expect(res.status).toBe('FAILED_CHECK');
+
+      const resLine = validateInvoiceAmount('KRW', '1000000', [{ amount: '500000.50' }, { amount: '499999.50' }]);
+      expect(resLine.ok).toBe(false);
+      expect(resLine.status).toBe('FAILED_CHECK');
     });
 
     it('marks European formatted amounts as UNCERTAIN', () => {
@@ -87,9 +104,11 @@ describe('Trade Amounts Validation', () => {
       expect(res.status).toBe('FAILED_CHECK');
     });
 
-    it('rejects negative or scientific amounts', () => {
+    it('rejects negative, scientific amounts, zero or empty total', () => {
       expect(validateInvoiceAmount('USD', '(1,234.56)').status).toBe('FAILED_CHECK');
       expect(validateInvoiceAmount('USD', '1e5').status).toBe('FAILED_CHECK');
+      expect(validateInvoiceAmount('USD', '0').status).toBe('FAILED_CHECK');
+      expect(validateInvoiceAmount('USD', '').status).toBe('FAILED_CHECK');
     });
   });
 });

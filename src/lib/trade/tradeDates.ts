@@ -41,10 +41,13 @@ function pad2(n: number): string {
 
 export function normalizeTradeDate(
   raw: unknown,
-  options?: { today?: string | { getFullYear(): number; getMonth(): number; getDate(): number } }
+  options: { today: string }
 ): TradeDateResult {
   if (typeof raw !== 'string' || !raw.trim()) {
     return { status: 'FAILED_CHECK', reason: 'EMPTY_DATE' };
+  }
+  if (!options || typeof options.today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(options.today)) {
+    return { status: 'FAILED_CHECK', reason: 'INVALID_TODAY_OPTION' };
   }
 
   const s = raw.trim().toUpperCase();
@@ -76,17 +79,13 @@ export function normalizeTradeDate(
         year = Number(slashMatch[3]);
 
         if (p1 <= 12 && p2 <= 12) {
-          // Ambiguous: could be MM/DD or DD/MM
           isAmbiguous = true;
-          // default assume MM/DD or DD/MM, but status will be UNCERTAIN
           month = p1;
           day = p2;
         } else if (p1 > 12 && p2 <= 12) {
-          // DD/MM/YYYY
           day = p1;
           month = p2;
         } else if (p1 <= 12 && p2 > 12) {
-          // MM/DD/YYYY
           month = p1;
           day = p2;
         } else {
@@ -109,29 +108,12 @@ export function normalizeTradeDate(
 
   const isoValue = `${year}-${pad2(month)}-${pad2(day)}`;
 
-  // Future Date Validation (exceeding 40 days from today)
-  if (options?.today) {
-    let tYear = 0, tMonth = 0, tDay = 0;
-    if (typeof options.today === 'string') {
-      const tm = options.today.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
-      if (tm) {
-        tYear = Number(tm[1]);
-        tMonth = Number(tm[2]);
-        tDay = Number(tm[3]);
-      }
-    } else {
-      tYear = options.today.getFullYear();
-      tMonth = options.today.getMonth() + 1;
-      tDay = options.today.getDate();
-    }
-
-    if (tYear > 0) {
-      const todayDays = toEpochDays(tYear, tMonth, tDay);
-      const targetDays = toEpochDays(year, month, day);
-      if (targetDays - todayDays > 40) {
-        return { status: 'FAILED_CHECK', value: isoValue, reason: 'EXCEEDS_40_DAYS_FUTURE' };
-      }
-    }
+  // Future Date Validation (exceeding 31 days from today)
+  const [tYear, tMonth, tDay] = options.today.split('-').map(Number);
+  const todayDays = toEpochDays(tYear, tMonth, tDay);
+  const targetDays = toEpochDays(year, month, day);
+  if (targetDays - todayDays > 31) {
+    return { status: 'FAILED_CHECK', value: isoValue, reason: 'EXCEEDS_31_DAYS_FUTURE' };
   }
 
   if (isAmbiguous) {
@@ -142,12 +124,16 @@ export function normalizeTradeDate(
 }
 
 /**
- * Validates that issue_date <= on_board_date.
- * Returns true if the order is valid, false if issue_date is after on_board_date.
+ * Validates that issue_date >= on_board_date.
+ * Issue date must not precede on_board_date (issue_date < on_board_date is FAILED_CHECK).
  */
-export function validateDateSequence(issueDateRaw: string, onBoardDateRaw: string): boolean {
-  const normIssue = normalizeTradeDate(issueDateRaw);
-  const normOnBoard = normalizeTradeDate(onBoardDateRaw);
+export function validateDateSequence(
+  issueDateRaw: string,
+  onBoardDateRaw: string,
+  options: { today: string }
+): boolean {
+  const normIssue = normalizeTradeDate(issueDateRaw, options);
+  const normOnBoard = normalizeTradeDate(onBoardDateRaw, options);
 
   if (normIssue.status === 'FAILED_CHECK' || normOnBoard.status === 'FAILED_CHECK') {
     return false;
@@ -156,5 +142,5 @@ export function validateDateSequence(issueDateRaw: string, onBoardDateRaw: strin
     return false;
   }
 
-  return normIssue.value <= normOnBoard.value;
+  return normIssue.value >= normOnBoard.value;
 }

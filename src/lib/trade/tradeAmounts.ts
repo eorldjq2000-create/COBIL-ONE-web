@@ -7,6 +7,7 @@ export type AmountValidationStatus = 'OK' | 'UNCERTAIN' | 'FAILED_CHECK';
 
 export interface ParseWeightResult {
   ok: boolean;
+  status: AmountValidationStatus;
   kg?: number;
   error?: string;
 }
@@ -31,115 +32,125 @@ const VALID_CURRENCIES = new Set([
   'NOK', 'DKK', 'AED', 'SAR'
 ]);
 
-// 1. Weight parser (kg / lbs)
+const ALLOWED_WEIGHT_UNITS = new Set(['KG', 'KGS', 'KGM', 'LB', 'LBS']);
+
 export function parseWeightKg(raw: unknown): ParseWeightResult {
   if (raw === null || raw === undefined || raw === '') {
-    return { ok: false, error: 'EMPTY_WEIGHT' };
+    return { ok: false, status: 'FAILED_CHECK', error: 'EMPTY_WEIGHT' };
   }
-
   const s = String(raw).trim();
+  if (!s) return { ok: false, status: 'FAILED_CHECK', error: 'EMPTY_WEIGHT' };
 
-  // Negative in parentheses, e.g. (1,234.56) or -123
   if (/^\(.*\)$/.test(s) || s.startsWith('-')) {
-    return { ok: false, error: 'NEGATIVE_WEIGHT' };
+    return { ok: false, status: 'FAILED_CHECK', error: 'NEGATIVE_WEIGHT' };
   }
-
-  // Reject scientific notation, Infinity, NaN
   if (/e[+-]?\d+/i.test(s) || /infinity|nan/i.test(s)) {
-    return { ok: false, error: 'INVALID_NUMBER' };
+    return { ok: false, status: 'FAILED_CHECK', error: 'INVALID_NUMBER' };
+  }
+  if (/\d\s+\d/.test(s)) {
+    return { ok: false, status: 'UNCERTAIN', error: 'SPACE_IN_NUMBER' };
+  }
+  const isEuropeanDecimal = (s.includes('.') && s.includes(',') && s.indexOf('.') < s.indexOf(',')) ||
+    /,\d{1,2}(\s*[a-zA-Z]+)?$/.test(s);
+  if (isEuropeanDecimal) {
+    return { ok: false, status: 'UNCERTAIN', error: 'COMMA_DECIMAL_FORMAT' };
   }
 
-  const upper = s.toUpperCase();
-  const isLbs = upper.includes('LBS') || upper.includes('LB') || upper.includes('POUND');
 
-  // Strip unit words and whitespace
-  const numStr = upper.replace(/[A-Z\s]/g, '');
-  // Remove thousand commas
-  const cleaned = numStr.replace(/,/g, '');
-  const val = Number(cleaned);
+  const match = s.match(/^([\d,]+(?:\.\d+)?)\s*([a-zA-Z]*)$/);
+  if (!match) {
+    return { ok: false, status: 'UNCERTAIN', error: 'UNRECOGNIZED_WEIGHT_FORMAT' };
+  }
 
+  const numPart = match[1];
+  const unitPart = match[2].toUpperCase();
+
+  if (numPart.includes(',')) {
+    const parts = numPart.split('.')[0].split(',');
+    if (!/^\d{1,3}$/.test(parts[0]) || parts.slice(1).some(p => !/^\d{3}$/.test(p))) {
+      return { ok: false, status: 'UNCERTAIN', error: 'MALFORMED_NUMBER_FORMAT' };
+    }
+  }
+
+  if (!unitPart || !ALLOWED_WEIGHT_UNITS.has(unitPart)) {
+    return { ok: false, status: 'UNCERTAIN', error: 'UNRECOGNIZED_WEIGHT_UNIT' };
+  }
+
+  const val = Number(numPart.replace(/,/g, ''));
   if (isNaN(val) || !isFinite(val) || val <= 0) {
-    return { ok: false, error: 'NON_POSITIVE_WEIGHT' };
+    return { ok: false, status: 'FAILED_CHECK', error: 'NON_POSITIVE_WEIGHT' };
   }
 
-  if (isLbs) {
-    // 1 lb = 0.45359237 kg
-    const kg = Math.round(val * 0.45359237 * 100) / 100;
-    return { ok: true, kg };
-  }
-
-  return { ok: true, kg: Math.round(val * 100) / 100 };
+  const isLbs = unitPart === 'LB' || unitPart === 'LBS';
+  const kg = isLbs ? Math.round(val * 0.45359237 * 100) / 100 : Math.round(val * 100) / 100;
+  return { ok: true, status: 'OK', kg };
 }
 
-// 2. Packing list totals: within +/- 0.5%
 export function validatePackingTotals(lineTotal: number, grandTotal: number): PackingTotalsResult {
-  if (grandTotal <= 0 || lineTotal < 0) {
-    return { ok: false, diffRatio: 1 };
-  }
-
+  if (grandTotal <= 0 || lineTotal < 0) return { ok: false, diffRatio: 1 };
   const diffRatio = Math.abs(lineTotal - grandTotal) / grandTotal;
-  // Threshold: 0.5% = 0.005 (with slight epsilon for floating point representation)
-  const ok = diffRatio <= 0.0050001;
-  return { ok, diffRatio };
+  return { ok: diffRatio <= 0.0050001, diffRatio };
 }
 
-// 3. Invoice amount and line items validation
 export function validateInvoiceAmount(
   currencyRaw: unknown,
   totalRaw: unknown,
   lines?: Array<{ amount: unknown }>
 ): InvoiceAmountResult {
-  // Normalize Currency: e.g. US$ or USD -> USD
+  if (totalRaw === null || totalRaw === undefined || String(totalRaw).trim() === '') {
+    return { ok: false, status: 'FAILED_CHECK', error: 'EMPTY_TOTAL_AMOUNT' };
+  }
+
   let currency = String(currencyRaw ?? '').trim().toUpperCase();
   if (currency === 'US$' || currency === '$') currency = 'USD';
   if (currency === 'WON' || currency === '₩') currency = 'KRW';
-
   if (!VALID_CURRENCIES.has(currency)) {
     return { ok: false, status: 'FAILED_CHECK', error: 'INVALID_CURRENCY' };
   }
 
-  // Parse Total Amount
-  const totalStr = String(totalRaw ?? '').trim();
-
-  // Reject negative in parentheses or minus
+  const totalStr = String(totalRaw).trim();
   if (/^\(.*\)$/.test(totalStr) || totalStr.startsWith('-')) {
     return { ok: false, status: 'FAILED_CHECK', error: 'NEGATIVE_AMOUNT' };
   }
-
-  // Reject scientific notation, Infinity, NaN
   if (/e[+-]?\d+/i.test(totalStr) || /infinity|nan/i.test(totalStr)) {
     return { ok: false, status: 'FAILED_CHECK', error: 'INVALID_NUMBER' };
   }
-
-  // Detect European format: e.g. 1.234,56 (period as thousand, comma as decimal)
-  if (/^\d{1,3}(\.\d{3})*,\d{1,2}$/.test(totalStr) || (totalStr.includes(',') && !totalStr.includes('.'))) {
-    // If comma is used with 2 decimal places, or period for thousand and comma for decimal
-    if (/,\d{2}$/.test(totalStr)) {
-      return { ok: false, status: 'UNCERTAIN', error: 'EUROPEAN_NUMBER_FORMAT' };
+  if (/\d\s+\d/.test(totalStr)) {
+    return { ok: false, status: 'UNCERTAIN', error: 'SPACE_IN_NUMBER' };
+  }
+  if (/,\d+$/.test(totalStr) || (totalStr.includes('.') && totalStr.includes(',') && totalStr.indexOf('.') < totalStr.indexOf(','))) {
+    return { ok: false, status: 'UNCERTAIN', error: 'EUROPEAN_NUMBER_FORMAT' };
+  }
+  if (totalStr.includes(',')) {
+    const parts = totalStr.split('.')[0].split(',');
+    if (!/^\d{1,3}$/.test(parts[0]) || parts.slice(1).some(p => !/^\d{3}$/.test(p))) {
+      return { ok: false, status: 'UNCERTAIN', error: 'MALFORMED_NUMBER_FORMAT' };
     }
   }
 
-  const cleanedTotal = totalStr.replace(/,/g, '');
-  const totalVal = Number(cleanedTotal);
-
-  if (isNaN(totalVal) || !isFinite(totalVal) || totalVal < 0) {
+  const totalVal = Number(totalStr.replace(/,/g, ''));
+  if (isNaN(totalVal) || !isFinite(totalVal) || totalVal <= 0) {
     return { ok: false, status: 'FAILED_CHECK', error: 'INVALID_TOTAL_AMOUNT' };
   }
-
-  // KRW must not have decimals
   if (currency === 'KRW' && totalStr.includes('.')) {
-    const decimals = totalStr.split('.')[1];
-    if (decimals && Number(decimals) !== 0) {
+    const dec = totalStr.split('.')[1];
+    if (dec && Number(dec) !== 0) {
       return { ok: false, status: 'FAILED_CHECK', error: 'KRW_NO_DECIMALS' };
     }
   }
 
-  // Validate Line Items if present
   if (lines && lines.length > 0) {
     let lineSum = 0;
     for (const item of lines) {
-      const itemStr = String(item.amount ?? '').trim().replace(/,/g, '');
-      const itemVal = Number(itemStr);
+      const itemStr = String(item.amount ?? '').trim();
+      if (!itemStr) return { ok: false, status: 'FAILED_CHECK', error: 'INVALID_LINE_AMOUNT' };
+      if (currency === 'KRW' && itemStr.includes('.')) {
+        const dec = itemStr.split('.')[1];
+        if (dec && Number(dec) !== 0) {
+          return { ok: false, status: 'FAILED_CHECK', error: 'KRW_NO_DECIMALS' };
+        }
+      }
+      const itemVal = Number(itemStr.replace(/,/g, ''));
       if (isNaN(itemVal) || itemVal < 0) {
         return { ok: false, status: 'FAILED_CHECK', error: 'INVALID_LINE_AMOUNT' };
       }
@@ -149,11 +160,9 @@ export function validateInvoiceAmount(
     const roundedLineSum = Math.round(lineSum * 100) / 100;
     const roundedTotal = Math.round(totalVal * 100) / 100;
     const diff = Math.abs(roundedLineSum - roundedTotal);
+    const tol = (currency === 'KRW' || currency === 'JPY') ? 1.0001 : 0.010001;
 
-    // Tolerance: 1 unit for zero-decimal currencies (KRW, JPY), 0.01 (1 cent) for others
-    const tolerance = (currency === 'KRW' || currency === 'JPY') ? 1.0001 : 0.010001;
-
-    if (diff > tolerance) {
+    if (diff > tol) {
       return {
         ok: false,
         status: 'FAILED_CHECK',
@@ -163,7 +172,6 @@ export function validateInvoiceAmount(
         error: 'LINE_SUM_MISMATCH',
       };
     }
-
     return {
       ok: true,
       status: 'OK',
@@ -173,10 +181,5 @@ export function validateInvoiceAmount(
     };
   }
 
-  return {
-    ok: true,
-    status: 'OK',
-    normalizedCurrency: currency,
-    normalizedTotal: totalVal,
-  };
+  return { ok: true, status: 'OK', normalizedCurrency: currency, normalizedTotal: totalVal };
 }
