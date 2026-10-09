@@ -1,10 +1,28 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { sendSecurityAlert } from '@/utils/alertWebhook';
+import { isPortalClaim } from '@/lib/portal/portalClaim';
 
 const locales = ['ko', 'en', 'ja', 'zh'];
 const defaultLocale = 'ko';
 const AUTH_PATHS = ['/login', '/register', '/register-staff', '/auth', '/pending-approval', '/join-company', '/forgot-password', '/verify-email', '/apply'];
+
+// 서명 검증을 하지 않으므로 화면 경계도 보안 경계도 아니다 — 포털 계정을 포털로 안내하는 UX 방어일 뿐이다.
+function decodeJwtPayloadUnsafe(token: string): Record<string, unknown> | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2) return null;
+    let b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4 !== 0) b64 += '=';
+    const json = typeof Buffer !== 'undefined'
+      ? Buffer.from(b64, 'base64').toString('utf8')
+      : atob(b64);
+    const parsed = JSON.parse(json);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
 
 function getLocale(request: NextRequest): string {
   const cookieLocale = request.cookies.get('NEXT_LOCALE')?.value;
@@ -34,14 +52,35 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const normalizedPath = pathname.length > 1 && pathname.endsWith('/') 
+    ? pathname.slice(0, -1) 
+    : pathname;
+
+  const isPortalPath = normalizedPath === '/portal' ||
+    normalizedPath.startsWith('/portal/') ||
+    locales.some(locale => normalizedPath === `/${locale}/portal` || normalizedPath.startsWith(`/${locale}/portal/`));
+
+  // 포털 쿠키가 내부 경로에 유입된 경우 쿠키 삭제 후 포털 로그인으로 307 리다이렉트 (화면 안내용 UX 방어)
+  if (!isPortalPath) {
+    const sessionCookie = request.cookies.get('session')?.value;
+    const cobilCookie = request.cookies.get('cobil_auth_token')?.value;
+    const sessionPayload = sessionCookie ? decodeJwtPayloadUnsafe(sessionCookie) : null;
+    const cobilPayload = cobilCookie ? decodeJwtPayloadUnsafe(cobilCookie) : null;
+
+    if (isPortalClaim(sessionPayload) || isPortalClaim(cobilPayload)) {
+      const locale = getLocale(request);
+      url.pathname = `/${locale}/portal/login`;
+      const response = NextResponse.redirect(url, 307);
+      response.cookies.delete('session');
+      response.cookies.delete('cobil_auth_token');
+      return response;
+    }
+  }
+
   let token = request.cookies.get('next-auth.session-token')?.value ||
               request.cookies.get('session')?.value ||
               request.cookies.get('session_token')?.value ||
               request.headers.get('authorization');
-
-  const normalizedPath = pathname.length > 1 && pathname.endsWith('/') 
-    ? pathname.slice(0, -1) 
-    : pathname;
 
   // 2. /mobile 직하위 접근 시 /mobile/dashboard로 자동 리다이렉트 (404 방지)
   const isMobileRoot = normalizedPath === '/mobile' || locales.some(locale => normalizedPath === `/${locale}/mobile`);
@@ -61,7 +100,7 @@ export async function proxy(request: NextRequest) {
   });
 
   // 3. 모바일 접속자 감지 및 전용 경로 리다이렉션
-  if (!isAuthPath && !isMobilePath && !isPublicPath) {
+  if (!isAuthPath && !isMobilePath && !isPublicPath && !isPortalPath) {
     const userAgent = request.headers.get('user-agent') || '';
     const isMobile = /Mobile|Android|iP(hone|od|ad)|IEMobile|BlackBerry|Kindle|Silk-Accelerated|(hpw|web)OS|Opera M(obi|ini)/i.test(userAgent);
 
@@ -85,7 +124,7 @@ export async function proxy(request: NextRequest) {
   // 4. 어드민 경로 보안 체크 (미인증 접근 시 로그인 페이지로 자동 리다이렉트)
   const isAdminRoute = /^\/(?:ko|en|ja|zh)?\/?(warehouse|finance|hr|sales|scm|settings|production|dashboard|crm)(\/.*)?$/i.test(pathname);
 
-  if (isAdminRoute && !token) {
+  if (isAdminRoute && !isPortalPath && !token) {
     const locale = getLocale(request);
     url.pathname = `/${locale}/login`;
     return NextResponse.redirect(url);

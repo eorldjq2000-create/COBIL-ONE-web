@@ -3,14 +3,13 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { isPortalClaim } from '@/lib/portal/portalClaim';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { acceptStaffInvite, type AcceptedStaffData } from '@/services/hr/acceptStaffInvite';
 import { hashInviteCode } from '@/lib/hr/staffInvites/inviteCode';
-import { getPricingConfig } from '@/lib/billing/seatPolicy.server';
-import { getSeatTable, type ModuleId } from '@/lib/billing/seatPolicy';
+import { getPricingConfig } from '@/lib/billing/seatPolicy.server'; import { getSeatTable, type ModuleId } from '@/lib/billing/seatPolicy';
 import { TERMS_VERSION, PRIVACY_VERSION } from '@/lib/legal/policyVersions';
-import { resolveJoinBranch } from './resolveJoinBranch';
-import { emitRegisterAcquire } from './registerStaffInsurance';
+import { resolveJoinBranch } from './resolveJoinBranch'; import { emitRegisterAcquire } from './registerStaffInsurance';
 import { handleRegisterStaffError } from './registerStaffErrors';
 
 const registerStaffBodySchema = z.object({
@@ -33,16 +32,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid token', code: 'INVALID_TOKEN' }, { status: 401 });
     }
 
+    if (isPortalClaim(decodedToken)) {
+      return NextResponse.json({ error: 'PORTAL_ACCOUNT', code: 'PORTAL_ACCOUNT' }, { status: 403 });
+    }
+
     const uid = decodedToken.uid;
     const rawBody = await req.json().catch(() => null);
     if (!rawBody || typeof rawBody !== 'object') {
       return NextResponse.json({ error: '잘못된 입력 형식입니다.', code: 'INVALID_INPUT' }, { status: 400 });
     }
-
     if (rawBody.agreeTerms !== true || rawBody.agreePrivacy !== true) {
       return NextResponse.json({ error: 'REQUIRED_CONSENT_MISSING' }, { status: 400 });
     }
-
     const parseResult = registerStaffBodySchema.safeParse(rawBody);
     if (!parseResult.success) {
       return NextResponse.json({ error: '입력값이 올바르지 않습니다.', code: 'INVALID_INPUT' }, { status: 400 });

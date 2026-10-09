@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { isPortalClaim } from '@/lib/portal/portalClaim';
 import { DEFAULT_SIGNUP_TOKENS, expiresAtFor } from '@/lib/tokens/tokenPolicy';
 import { TERMS_VERSION, PRIVACY_VERSION, DPA_VERSION } from '@/lib/legal/policyVersions';
 import { checkRateLimit } from '@/lib/rateLimit';
@@ -25,6 +26,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
 
+    if (isPortalClaim(decodedToken)) {
+      return NextResponse.json({ error: 'PORTAL_ACCOUNT', code: 'PORTAL_ACCOUNT' }, { status: 403 });
+    }
+
     const uid = decodedToken.uid;
     const body = await req.json();
     const { companyName, userName, agreeTerms, agreePrivacy, agreeDpa, agreeMarketing, sessionId } = body;
@@ -36,11 +41,9 @@ export async function POST(req: NextRequest) {
     if (!companyName || !userName) {
       return NextResponse.json({ error: '필수 정보가 누락되었습니다.' }, { status: 400 });
     }
-
     const ip = getClientIp(req);
     const [rateLimitUid, rateLimitIp] = await Promise.all([
-      checkRateLimit(`register_master_uid_${uid}`, 5, 3600),
-      checkRateLimit(`register_master_ip_${ip}`, 20, 3600),
+      checkRateLimit(`register_master_uid_${uid}`, 5, 3600), checkRateLimit(`register_master_ip_${ip}`, 20, 3600),
     ]);
 
     if (!rateLimitUid.success || !rateLimitIp.success) {

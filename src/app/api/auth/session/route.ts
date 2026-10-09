@@ -5,21 +5,26 @@ import { z } from "zod";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { isAllowedOrigin } from "@/lib/security/originGuard";
 import { recordLoginIfFresh } from "@/lib/audit/accessLog";
+import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { isPortalClaim } from "@/lib/portal/portalClaim";
 
 const sessionSchema = z.object({
-  idToken: z.string().optional(),
-  token: z.string().optional(),
-}).refine(data => data.idToken || data.token, {
-  message: "idToken 또는 token 필드가 필요합니다.",
-});
+  idToken: z.string().optional(), token: z.string().optional(),
+}).refine(data => data.idToken || data.token, { message: "idToken 또는 token 필드가 필요합니다." });
 
-function decodeTokenSubject(token: string): string | null {
+function decodeTokenPayload(token: string): Record<string, any> | null {
   try {
-    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
-    return payload.email || payload.sub || payload.user_id || null;
+    const parts = token.split('.');
+    if (parts.length < 2) return null;
+    return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
   } catch {
     return null;
   }
+}
+
+function decodeTokenSubject(token: string): string | null {
+  const payload = decodeTokenPayload(token);
+  return payload ? (payload.email || payload.sub || payload.user_id || null) : null;
 }
 
 export async function POST(request: NextRequest) {
@@ -74,6 +79,22 @@ export async function POST(request: NextRequest) {
 
     // 4단계: Firebase 세션 쿠키 발급 시도 (토큰 만료/오류 시 401 Unauthorized 분기)
     try {
+      let isPortal = false;
+      const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '';
+      try {
+        const decoded = await verifyFirebaseIdToken(authToken!, projectId);
+        isPortal = isPortalClaim(decoded);
+      } catch {
+        const payload = decodeTokenPayload(authToken!);
+        isPortal = isPortalClaim(payload);
+      }
+      if (isPortal) {
+        return NextResponse.json(
+          { error: "PORTAL_ACCOUNT", code: "PORTAL_ACCOUNT", message: "포털 계정은 내부 세션을 생성할 수 없습니다." },
+          { status: 403 }
+        );
+      }
+
       const { sessionCookie, expiresIn } = await authService.createSessionCookie(authToken!);
       await recordLoginIfFresh(authToken!, request);
       const response = NextResponse.json(

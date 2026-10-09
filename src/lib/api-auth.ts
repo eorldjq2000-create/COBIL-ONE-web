@@ -7,6 +7,7 @@ import { accessGate } from './mfaPolicy';
 import { piiMfaGate } from './mfaPiiGate';
 import { checkApiModuleAccess } from '@/lib/billing/userModuleGate';
 import { requestPathname } from '@/lib/audit/accessLogScope'; import { recordApiAccess } from '@/lib/audit/accessLog';
+import { isPortalClaim } from './portal/portalClaim';
 
 export { type AuthGateOptions } from './authGate';
 
@@ -25,39 +26,14 @@ export interface AppUserData {
   [key: string]: unknown;
 }
 
-export interface VerifiedAuthSuccess {
-  uid: string;
-  userData: AppUserData;
-  error?: undefined;
-  status: 200;
-}
-
-export interface VerifiedAuthFailure {
-  uid?: undefined;
-  userData?: undefined;
-  error: string;
-  status: number;
-}
-
+export interface VerifiedAuthSuccess { uid: string; userData: AppUserData; error?: undefined; status: 200; }
+export interface VerifiedAuthFailure { uid?: undefined; userData?: undefined; error: string; code?: string; status: number; }
 export type VerifiedAuthResult = VerifiedAuthSuccess | VerifiedAuthFailure;
 
-export interface VerifiedIdentitySuccess {
-  uid: string;
-  userData?: AppUserData;
-  error?: undefined;
-  status: 200;
-}
-
+export interface VerifiedIdentitySuccess { uid: string; userData?: AppUserData; error?: undefined; status: 200; }
 export type VerifiedIdentityResult = VerifiedIdentitySuccess | VerifiedAuthFailure;
 
-export interface VerifiedTokenMfaSuccess {
-  uid: string;
-  decoded: Record<string, any>;
-  userData?: AppUserData;
-  error?: undefined;
-  status: 200;
-}
-
+export interface VerifiedTokenMfaSuccess { uid: string; decoded: Record<string, any>; userData?: AppUserData; error?: undefined; status: 200; }
 export type VerifiedTokenMfaResult = VerifiedTokenMfaSuccess | VerifiedAuthFailure;
 
 export async function resolveUidFromRequest(
@@ -138,6 +114,10 @@ export async function verifyTokenWithMfa(
     }
     const uid = authResolution.uid;
     const decoded = authResolution.decoded || {};
+
+    if (isPortalClaim(decoded)) {
+      return { error: 'PORTAL_ACCOUNT', code: 'PORTAL_ACCOUNT', status: 403 };
+    }
 
     const userDocResult = await fetchUserDoc(uid);
     if ('transientError' in userDocResult) {
