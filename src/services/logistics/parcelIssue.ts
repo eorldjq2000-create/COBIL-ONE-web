@@ -71,11 +71,17 @@ export async function issueParcel(
   const reserveRes = await reserveIssue(db, actor, input, { opKey: opK, requestHash, nowMs });
   if (reserveRes.alreadyExisting) {
     if (reserveRes.isDone) {
+      if (reserveRes.response?.status === 402 || reserveRes.response?.code === 'INSUFFICIENT_COINS') {
+        throw Object.assign(new Error(reserveRes.response?.error || '코인이 부족합니다.'), {
+          status: 402, code: 'INSUFFICIENT_COINS',
+        });
+      }
       return { status: 200, body: reserveRes.response };
     }
     const results = reserveRes.response?.results || [];
     const inProgress = results.length > 0 && results.every((r: any) => r.state === 'PENDING' && !r.call_started_at);
-    if (inProgress) {
+    const created_at = reserveRes.created_at || 0;
+    if (inProgress && nowMs - created_at < 120000) {
       return { status: 202, body: { state: 'IN_PROGRESS' } };
     }
   }
@@ -91,16 +97,23 @@ export async function issueParcel(
     pCtxRes = { mode: 'off', ctx: null };
   }
 
-  if (pCtxRes.mode === 'off' || !pCtxRes.ctx) {
+  const keys = pCtxRes.ctx ? {
+    epost_service_key: reserveRes.contract.issuer === 'epost' ? pCtxRes.ctx.serviceKey : undefined,
+    goodsflow_api_key: reserveRes.contract.issuer === 'goodsflow' ? pCtxRes.ctx.serviceKey : undefined,
+  } : {};
+  const issuer = pCtxRes.ctx ? (deps?.selectIssuerFn || selectIssuer)(pCtxRes.mode, reserveRes.contract.issuer, keys) : null;
+
+  if (pCtxRes.mode === 'off' || !pCtxRes.ctx || !issuer) {
     for (const issueId of reserveRes.issueIds) {
-      await finalizeBox(db, actor, { cc, issueId, result: { ok: false, retryable: false, code: 'PROVIDER_OFF', message: '공급자 연동이 꺼져 있습니다.' }, nowMs });
+      await finalizeBox(db, actor, {
+        cc, issueId, preCall: true,
+        result: { ok: false, retryable: false, code: 'PROVIDER_OFF', message: '공급자 연동이 꺼져 있습니다.' }, nowMs,
+      });
     }
     const finalLog = await readParcelIdemLog({ get: async (r: any) => db.doc(r.path).get() }, db, cc, 'parcel_issue', opK);
     return { status: 200, body: finalLog.existing?.response };
   }
 
-  // 8. Box-by-box provider execution
-  const issuer = (deps?.selectIssuerFn || selectIssuer)(pCtxRes.mode, reserveRes.contract.issuer, null);
   const startWallTime = Date.now();
   let outOfBudget = false;
   let rateLimited = false;
@@ -108,17 +121,35 @@ export async function issueParcel(
   for (let seq = 1; seq <= input.boxes; seq++) {
     const issueId = reserveRes.issueIds[seq - 1];
 
-    if (outOfBudget) {
-      await finalizeBox(db, actor, { cc, issueId, result: { ok: false, retryable: false, code: 'BUDGET', message: '시간 예산 초과' }, nowMs });
+    if (outOfBudget || Date.now() - startWallTime >= 45000) {
+      outOfBudget = true;
+      await finalizeBox(db, actor, {
+        cc, issueId, preCall: true,
+        result: { ok: false, retryable: false, code: 'BUDGET', message: '요청 시간 예산이 초과되었습니다.' }, nowMs,
+      });
       continue;
     }
     if (rateLimited) {
-      await finalizeBox(db, actor, { cc, issueId, result: { ok: false, retryable: false, code: 'RATE_LIMITED', message: '한도 초과' }, nowMs });
+      await finalizeBox(db, actor, {
+        cc, issueId, preCall: true,
+        result: { ok: false, retryable: false, code: 'RATE_LIMITED', message: '발행 한도를 초과했습니다.' }, nowMs,
+      });
       continue;
     }
-    if (Date.now() - startWallTime >= 45000) {
-      outOfBudget = true;
-      await finalizeBox(db, actor, { cc, issueId, result: { ok: false, retryable: false, code: 'BUDGET', message: '시간 예산 초과' }, nowMs });
+
+    // Rate limit check BEFORE CAS
+    let limitCheck: { ok: boolean };
+    try {
+      limitCheck = await checkParcelLimit({ cc }, Date.now());
+    } catch {
+      limitCheck = { ok: false };
+    }
+    if (!limitCheck.ok) {
+      rateLimited = true;
+      await finalizeBox(db, actor, {
+        cc, issueId, preCall: true,
+        result: { ok: false, retryable: false, code: 'RATE_LIMITED', message: '발행 한도를 초과했습니다.' }, nowMs,
+      });
       continue;
     }
 
@@ -134,31 +165,22 @@ export async function issueParcel(
 
     if (casStatus === 'SKIP') continue;
     if (casStatus === 'INTERRUPTED') {
-      await finalizeBox(db, actor, { cc, issueId, result: { ok: 'unknown', code: 'CALL_INTERRUPTED', message: '호출 중단' }, nowMs });
-      continue;
-    }
-
-    // Rate limit
-    const limitCheck = await checkParcelLimit({ cc }, Date.now());
-    if (!limitCheck.ok) {
-      rateLimited = true;
-      await finalizeBox(db, actor, { cc, issueId, result: { ok: false, retryable: false, code: 'RATE_LIMITED', message: '호출 한도 초과' }, nowMs });
+      await finalizeBox(db, actor, { cc, issueId, result: { ok: 'unknown', code: 'CALL_INTERRUPTED', message: '호출이 중단되었습니다.' }, nowMs });
       continue;
     }
 
     // K6: Provider call with exception safety
     let issueRes: IssueResult;
     try {
-      if (!issuer) throw new Error('NO_ISSUER');
       issueRes = await issuer.issue({
         issueId,
         vendorOrderNo: vendorOrderNo(opK, seq),
         ctx: pCtxRes.ctx,
         recipient: input.recipient,
         parcel: input.parcel,
-      }, Date.now());
+      });
     } catch {
-      issueRes = { ok: 'unknown', code: 'CALL_FAILED', message: '호출 실패 예외' };
+      issueRes = { ok: 'unknown', code: 'CALL_FAILED', message: '업체 호출 실패 예외' };
     }
 
     await finalizeBox(db, actor, { cc, issueId, result: issueRes, nowMs: Date.now() });

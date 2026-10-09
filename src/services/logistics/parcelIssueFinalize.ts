@@ -9,8 +9,15 @@ import { usageMonthId } from '@/lib/usage/usageFeatures';
 import { planTransition, type IssueState } from './parcelIssueTransitions';
 import type { IssueResult } from '@/lib/logistics/issue/classifyHttp';
 
+const FIXED_ERROR_MSGS: Record<string, string> = {
+  INVALID_INPUT: '입력값이 올바르지 않습니다.', RECIPIENT_INVALID: '수취인 정보가 올바르지 않습니다.',
+  VENDOR_REJECTED: '업체에서 발행을 거부했습니다.', PROVIDER_OFF: '공급자 연동이 꺼져 있습니다.',
+  BUDGET: '요청 시간 예산이 초과되었습니다.', RATE_LIMITED: '발행 한도를 초과했습니다.',
+  INSUFFICIENT_COINS: '코인이 부족합니다.', VENDOR_ERROR: '업체 오류가 발생했습니다.',
+};
+
 export interface FinalizeBoxActor { uid: string; company_code: string; [key: string]: unknown; }
-export interface FinalizeBoxOptions { cc: string; issueId: string; result: IssueResult; nowMs: number; }
+export interface FinalizeBoxOptions { cc: string; issueId: string; result: IssueResult; nowMs: number; preCall?: boolean; }
 
 export async function finalizeBox(
   db: any,
@@ -29,6 +36,11 @@ export async function finalizeBox(
       return { issue_id: issueId, state: issueData.state, tracking_number: issueData.tracking_number, error_code: issueData.error_code };
     }
 
+    let effResult = result;
+    if (options.preCall && issueData.call_started_at) {
+      effResult = { ok: 'unknown', code: 'CALL_INTERRUPTED', message: '호출이 중단되었습니다.' };
+    }
+
     const shipRef = db.collection('Companies').doc(cc).collection('Shipments').doc(issueData.shipment_id);
     const contractRef = db.collection('Companies').doc(cc).collection('CarrierContracts').doc(issueData.carrier_code);
     const [shipSnap, contractSnap, idemLog] = await Promise.all([
@@ -44,28 +56,23 @@ export async function finalizeBox(
       siblingIds.filter((id: string) => id !== issueId).map((id: string) => tx.get(db.collection('Companies').doc(cc).collection('WaybillIssues').doc(id)))
     );
 
-    let dupSnap: any = null;
-    let ledgerSnap: any = null;
-    let refundState: any = null;
-    const normTracking = result.ok === true ? normalizeTrackingNo(result.trackingNumber) : null;
+    let dupSnap: any = null, ledgerSnap: any = null, refundState: any = null;
+    const normTracking = effResult.ok === true ? normalizeTrackingNo(effResult.trackingNumber) : null;
 
-    if (result.ok === true && normTracking) {
+    if (effResult.ok === true && normTracking) {
       dupSnap = await tx.get(db.collection('Companies').doc(cc).collection('Shipments').where('tracking_numbers', 'array-contains', normTracking));
       if (issueData.coin_ledger_id) {
         ledgerSnap = await tx.get(db.collection('Companies').doc(cc).collection('CoinTransactions').doc(issueData.coin_ledger_id));
       }
-    } else if (result.ok === false) {
+    } else if (effResult.ok === false) {
       refundState = await readRefundState(tx, db, { cc, feature: 'waybill_issue', unitKey: issueId });
     }
 
     // 2. State & Attach Determination
-    let targetState: IssueState = 'UNKNOWN';
-    let errorCode: string | undefined;
-    let errorMessage: string | undefined;
-    let shipmentUpdate: Record<string, any> | null = null;
-    let nextWaybills: any[] | null = null;
+    let targetState: IssueState = 'UNKNOWN', errorCode: string | undefined, errorMessage: string | undefined;
+    let shipmentUpdate: Record<string, any> | null = null, nextWaybills: any[] | null = null;
 
-    if (result.ok === true) {
+    if (effResult.ok === true) {
       const shipStatus = getShipmentStatus(shipData);
       if (!normTracking) {
         targetState = 'UNKNOWN'; errorCode = 'VENDOR_NUMBER_INVALID';
@@ -80,13 +87,16 @@ export async function finalizeBox(
           const prep = prepareAttachWaybill(
             shipData,
             { carrier_code: issueData.carrier_code, tracking_number: normTracking, boxes: 1,
-              issued_via: issueData.issuer, issue_id: issueId, issue_ref: result.issueRef, issue_env: issueData.issue_env },
+              issued_via: issueData.issuer, issue_id: issueId, issue_ref: effResult.issueRef, issue_env: issueData.issue_env },
             actor.uid, new Date(nowMs)
           );
           if (prep.idempotent) {
             const match = (shipData.waybills || []).find((w: any) => (normalizeTrackingNo(w.tracking_number) ?? w.tracking_number?.toUpperCase()) === normTracking);
-            if (match?.issue_id === issueId) { targetState = 'ISSUED'; }
-            else { targetState = 'UNKNOWN'; errorCode = 'DUPLICATE_TRACKING_IN_SHIPMENT'; }
+            if (match?.issue_id === issueId) {
+              targetState = 'ISSUED'; nextWaybills = shipData.waybills || [];
+            } else {
+              targetState = 'UNKNOWN'; errorCode = 'DUPLICATE_TRACKING_IN_SHIPMENT';
+            }
           } else {
             targetState = 'ISSUED'; shipmentUpdate = prep.updateData; nextWaybills = prep.nextWaybills;
           }
@@ -95,10 +105,15 @@ export async function finalizeBox(
           else { targetState = 'UNKNOWN'; errorCode = err.code || 'ATTACH_FAILED'; }
         }
       }
-    } else if (result.ok === false) {
-      targetState = 'FAILED'; errorCode = result.code || 'VENDOR_ERROR'; errorMessage = (result.message || '').slice(0, 200);
+    } else if (effResult.ok === false) {
+      targetState = 'FAILED';
+      const rawCode = effResult.code || 'VENDOR_ERROR';
+      errorCode = /^[A-Z0-9_]{1,40}$/.test(rawCode) ? rawCode : 'VENDOR_REJECTED';
+      errorMessage = FIXED_ERROR_MSGS[errorCode] || '업체에서 발행을 거부했습니다.';
     } else {
-      targetState = 'UNKNOWN'; errorCode = result.code || 'CALL_TIMEOUT';
+      targetState = 'UNKNOWN';
+      const rawCode = effResult.code || 'CALL_TIMEOUT';
+      errorCode = /^[A-Z0-9_]{1,40}$/.test(rawCode) ? rawCode : 'CALL_TIMEOUT';
     }
 
     // 3. Counter transitions
@@ -112,12 +127,16 @@ export async function finalizeBox(
     // 4. Writes
     tx.set(contractRef, { in_flight: trans.next.in_flight }, { merge: true });
 
-    if (targetState === 'ISSUED' && shipmentUpdate) {
-      shipmentUpdate.parcel_issue_pending = trans.next.parcel_issue_pending;
-      shipmentUpdate.delivery_method = 'PARCEL';
-      shipmentUpdate.tracking_next_at = nextTrackingAt({ nowMs });
-      tx.set(shipRef, shipmentUpdate, { merge: true });
-      const issueRefVal = result.ok === true ? result.issueRef || null : null;
+    if (targetState === 'ISSUED') {
+      if (shipmentUpdate) {
+        shipmentUpdate.parcel_issue_pending = trans.next.parcel_issue_pending;
+        shipmentUpdate.delivery_method = 'PARCEL';
+        shipmentUpdate.tracking_next_at = nextTrackingAt({ nowMs });
+        tx.set(shipRef, shipmentUpdate, { merge: true });
+      } else {
+        tx.set(shipRef, { parcel_issue_pending: trans.next.parcel_issue_pending }, { merge: true });
+      }
+      const issueRefVal = effResult.ok === true ? effResult.issueRef || null : null;
       tx.set(issueRef, { state: 'ISSUED', tracking_number: normTracking, issue_ref: issueRefVal, finalized_at: nowMs }, { merge: true });
       if (issueData.coin_ledger_id) {
         tx.update(db.collection('Companies').doc(cc).collection('CoinTransactions').doc(issueData.coin_ledger_id), { status: 'COMPLETED' });
@@ -149,20 +168,13 @@ export async function finalizeBox(
     // 5. Idempotency Log update
     const allDone = otherSnaps.every((s: any) => s.exists && s.data().state !== 'PENDING');
     const results = siblingIds.map((id: string) => {
-      if (id === issueId) {
-        return {
-          issue_id: id, state: targetState,
-          ...(targetState === 'ISSUED' && normTracking ? { tracking_number: normTracking } : {}),
-          ...(errorCode ? { error_code: errorCode } : {}),
-        };
-      }
-      const s = otherSnaps.find((x: any) => x.id === id);
-      const d = s?.exists ? s.data() : {};
-      return {
-        issue_id: id, state: d.state || 'PENDING',
-        ...(d.tracking_number ? { tracking_number: d.tracking_number } : {}),
-        ...(d.error_code ? { error_code: d.error_code } : {}),
-      };
+      const isCur = id === issueId;
+      const s = isCur ? null : otherSnaps.find((x: any) => x.id === id);
+      const d = isCur ? {} : (s?.exists ? s.data() : {});
+      const st = isCur ? targetState : (d.state || 'PENDING');
+      const trk = isCur ? (targetState === 'ISSUED' ? normTracking : undefined) : d.tracking_number;
+      const ec = isCur ? errorCode : d.error_code;
+      return { issue_id: id, state: st, ...(trk ? { tracking_number: trk } : {}), ...(ec ? { error_code: ec } : {}) };
     });
 
     if (idemLog.ref) {

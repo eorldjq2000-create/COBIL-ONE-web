@@ -86,6 +86,10 @@ export async function POST(req: NextRequest) {
       else code = 'INTERNAL_SERVER_ERROR';
     }
     const error = ERROR_MESSAGES[code] || '요청 처리 중 오류가 발생했습니다.';
-    return NextResponse.json({ error, code }, { status });
+    const headers: Record<string, string> = {};
+    if (status === 429) {
+      headers['Retry-After'] = String(t?.retryAfterSec ?? 60);
+    }
+    return NextResponse.json({ error, code }, { status, headers });
   }
 }

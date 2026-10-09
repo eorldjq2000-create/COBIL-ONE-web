@@ -85,7 +85,11 @@ async function compensateBox(
 
     const allFinished = otherSnaps.every((s: any) => s.exists && s.data().state !== 'PENDING');
     if (allFinished && idemLog.existing) {
-      t.set(idemLog.ref, { state: 'DONE', updated_at: nowMs }, { merge: true });
+      t.set(idemLog.ref, {
+        state: 'DONE',
+        response: { status: 402, code: 'INSUFFICIENT_COINS', error: '코인이 부족합니다.' },
+        updated_at: nowMs,
+      }, { merge: true });
     }
   });
 }

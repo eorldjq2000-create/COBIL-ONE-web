@@ -6,6 +6,40 @@ describe('parcelIssueCharge', () => {
   const cc = 'COMP01';
   const actor = { uid: 'user-1', company_code: cc };
 
+function assertNoUndef(obj: any, path = '') {
+  if (obj === undefined) throw new Error(`Firestore value cannot be undefined at ${path}`);
+  if (obj && typeof obj === 'object') {
+    for (const [k, v] of Object.entries(obj)) assertNoUndef(v, path ? `${path}.${k}` : k);
+  }
+}
+function isIncrement(val: any): boolean {
+  return Boolean(val && typeof val === 'object' && (val.operand !== undefined || val.type === 'increment' || val.constructor?.name === 'NumericIncrementTransform'));
+}
+function getInc(val: any): number {
+  return typeof val?.operand === 'number' ? val.operand : (typeof val?.value === 'number' ? val.value : 0);
+}
+function mergeData(dest: any, src: any) {
+  for (const [k, v] of Object.entries(src)) {
+    if (k.includes('.')) {
+      const parts = k.split('.');
+      let curr = dest;
+      for (let i = 0; i < parts.length - 1; i++) {
+        curr[parts[i]] = curr[parts[i]] && typeof curr[parts[i]] === 'object' ? curr[parts[i]] : {};
+        curr = curr[parts[i]];
+      }
+      const last = parts[parts.length - 1];
+      curr[last] = isIncrement(v) ? ((typeof curr[last] === 'number' ? curr[last] : 0) + getInc(v)) : v;
+    } else if (isIncrement(v)) {
+      dest[k] = (typeof dest[k] === 'number' ? dest[k] : 0) + getInc(v);
+    } else if (v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date)) {
+      dest[k] = dest[k] && typeof dest[k] === 'object' ? dest[k] : {};
+      mergeData(dest[k], v);
+    } else {
+      dest[k] = v;
+    }
+  }
+}
+
   const createMockDb = (customData: Record<string, any> = {}) => {
     const store = new Map<string, any>();
     store.set(`Companies/${cc}/CarrierContracts/CJ`, { active: true, approval: 'APPROVED', in_flight: 2, ...customData.contract });
@@ -18,46 +52,49 @@ describe('parcelIssueCharge', () => {
     store.set('SystemConfig/UsagePricing', { waybill_issue: { charging_enabled: false }, ...customData.pricing });
     store.set(`Companies/${cc}`, { ai_token_balance: 10000, ...customData.company });
 
+    let autoSeq = 1;
     const makeDocRef = (path: string, id: string): any => ({
       path, id,
       collection: (sub: string) => ({
-        doc: (subId: string) => makeDocRef(`${path}/${sub}/${subId}`, subId),
+        doc: (subId?: string) => {
+          const actualId = subId || `auto_${autoSeq++}`;
+          return makeDocRef(`${path}/${sub}/${actualId}`, actualId);
+        },
         where: () => ({ isQuery: true, get: async () => ({ docs: [] }) }),
       }),
     });
 
     return {
       store,
-      collection: (col: string) => ({ doc: (id: string) => makeDocRef(`${col}/${id}`, id) }),
+      collection: (col: string) => ({
+        doc: (id?: string) => {
+          const actualId = id || `auto_${autoSeq++}`;
+          return makeDocRef(`${col}/${actualId}`, actualId);
+        },
+      }),
       runTransaction: async (fn: any) => {
         const strictTx = new StrictTransaction({
           get: async (ref: any) => {
-            if (ref && (typeof ref.where === 'function' || ref?.isQuery)) return { exists: true, docs: [] };
+            if (ref && ('where' in ref || ref?.isQuery)) return { exists: true, docs: [] };
             const path = ref.path || ref;
             const data = store.get(path);
             return { exists: data !== undefined, docs: [], data: () => data || {} };
           },
-          set: (ref: any, data: any) => {
+          set: (ref: any, data: any, opts?: any) => {
+            assertNoUndef(data);
             const path = ref.path || ref;
             const cur = store.get(path) || {};
-            const next = { ...cur };
-            for (const [k, v] of Object.entries(data)) {
-              if (k.includes('.')) {
-                const [top, sub] = k.split('.');
-                next[top] = next[top] || {};
-                const curVal = next[top][sub] || 0;
-                const inc = (v as any)?.operand !== undefined ? (v as any).operand : (typeof v === 'number' ? v : 0);
-                next[top][sub] = curVal + inc;
-              } else {
-                next[k] = v;
-              }
-            }
+            const next = opts?.merge ? JSON.parse(JSON.stringify(cur)) : {};
+            mergeData(next, data);
             store.set(path, next);
           },
           update: (ref: any, data: any) => {
+            assertNoUndef(data);
             const path = ref.path || ref;
             const cur = store.get(path) || {};
-            store.set(path, { ...cur, ...data });
+            const next = JSON.parse(JSON.stringify(cur));
+            mergeData(next, data);
+            store.set(path, next);
           },
         });
         return fn(strictTx);

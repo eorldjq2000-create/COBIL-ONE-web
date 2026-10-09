@@ -29,6 +29,7 @@ export interface ReserveIssueResult {
   response?: any;
   issueIds: string[];
   contract?: any;
+  created_at?: number;
 }
 
 export async function reserveIssue(
@@ -68,8 +69,9 @@ export async function reserveIssue(
 
     const shipData = shipSnap.exists ? shipSnap.data() : null;
     if (judge.action === 'REPLAY') {
+      const created_at = idemLog.existing?.created_at || 0;
       if (idemLog.existing?.state === 'DONE') {
-        return { alreadyExisting: true, isDone: true, response: judge.response, issueIds: idemLog.existing.issue_ids || [] };
+        return { alreadyExisting: true, isDone: true, response: judge.response, issueIds: idemLog.existing.issue_ids || [], created_at };
       }
       const existingWaybills = Array.isArray(shipData?.waybills) ? shipData.waybills : [];
       const results = issueSnaps.map((s: any, idx: number) => {
@@ -88,6 +90,7 @@ export async function reserveIssue(
         response: { results, shipment: { waybills: existingWaybills } },
         issueIds: idemLog.existing?.issue_ids || targetIssueIds,
         contract: contractSnap.exists ? contractSnap.data() : null,
+        created_at,
       };
     }
 
@@ -158,9 +161,15 @@ export async function reserveIssue(
         issuer: contractDoc.issuer,
         issue_env: contractDoc.issue_env || 'test',
         state: 'PENDING',
-        recipient: input.recipient,
+        recipient: { ...input.recipient, address_detail: input.recipient.address_detail ?? null },
         recipient_purge_at: nowMs + 3 * 365 * 24 * 60 * 60 * 1000,
-        parcel: input.parcel,
+        parcel: {
+          item_name: input.parcel.item_name,
+          size: input.parcel.size,
+          ...(input.parcel.weight_kg !== undefined ? { weight_kg: input.parcel.weight_kg } : {}),
+          ...(input.parcel.fare_type !== undefined ? { fare_type: input.parcel.fare_type } : {}),
+          ...(input.parcel.memo !== undefined ? { memo: input.parcel.memo } : {}),
+        },
         request_hash: requestHash,
         attempts: 0,
         created_at: nowMs,

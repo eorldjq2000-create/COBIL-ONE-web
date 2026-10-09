@@ -36,18 +36,26 @@ describe('parcelIssueReserve', () => {
       }),
     });
 
+    function assertNoUndef(obj: any, path = '') {
+      if (obj === undefined) throw new Error(`Firestore value cannot be undefined at ${path}`);
+      if (obj && typeof obj === 'object') {
+        for (const [k, v] of Object.entries(obj)) assertNoUndef(v, path ? `${path}.${k}` : k);
+      }
+    }
+
     return {
       store,
       collection: (col: string) => ({ doc: (id: string) => makeDocRef(`${col}/${id}`, id) }),
       runTransaction: async (fn: any) => {
         const strictTx = new StrictTransaction({
           get: async (ref: any) => {
-            if (ref && (typeof ref.where === 'function' || ref?.isQuery)) return { exists: true, docs: [] };
+            if (ref && ('where' in ref || ref?.isQuery)) return { exists: true, docs: [] };
             const path = ref.path || ref;
             const data = store.get(path);
             return { exists: data !== undefined, docs: [], data: () => data || {} };
           },
           set: (ref: any, data: any, opts?: any) => {
+            assertNoUndef(data);
             const path = ref.path || ref;
             const cur = store.get(path) || {};
             store.set(path, opts?.merge ? { ...cur, ...data } : data);
@@ -72,6 +80,7 @@ describe('parcelIssueReserve', () => {
     expect(issue1.state).toBe('PENDING');
     expect(issue1.vendor_order_no).toMatch(/^C[a-f0-9]{24}01$/);
     expect(issue1.recipient.name).toBe('홍길동');
+    expect(issue1.recipient.address_detail).toBeNull();
 
     const contract = db.store.get(`Companies/${cc}/CarrierContracts/CJ`);
     expect(contract.in_flight).toBe(2);

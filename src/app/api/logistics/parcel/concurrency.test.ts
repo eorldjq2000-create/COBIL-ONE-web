@@ -51,7 +51,7 @@ describe('Logistics Parcel Concurrency Tests', () => {
         try {
           const strictTx = new StrictTransaction({
             get: async (ref: any) => {
-              if (ref && (typeof ref.where === 'function' || ref?.isQuery)) return { exists: true, docs: [] };
+              if (ref && ('where' in ref || ref?.isQuery)) return { exists: true, docs: [] };
               const path = ref.path || ref;
               const data = store.get(path);
               const id = ref.id || (typeof path === 'string' ? path.split('/').pop() : '');

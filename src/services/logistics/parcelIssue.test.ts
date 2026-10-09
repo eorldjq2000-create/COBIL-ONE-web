@@ -46,7 +46,7 @@ describe('parcelIssue orchestrator', () => {
       runTransaction: async (fn: any) => {
         const strictTx = new StrictTransaction({
           get: async (ref: any) => {
-            if (ref && (typeof ref.where === 'function' || ref?.isQuery)) return { exists: true, docs: customData.dupDocs || [] };
+            if (ref && ('where' in ref || ref?.isQuery)) return { exists: true, docs: customData.dupDocs || [] };
             const path = ref.path || ref;
             const data = store.get(path);
             const id = ref.id || (typeof path === 'string' ? path.split('/').pop() : '');

@@ -32,7 +32,7 @@ describe('parcelIssueFinalize', () => {
       runTransaction: async (fn: any) => {
         const strictTx = new StrictTransaction({
           get: async (ref: any) => {
-            if (ref && (typeof ref.where === 'function' || ref?.isQuery)) return { exists: true, docs: customData.dupDocs || [] };
+            if (ref && ('where' in ref || ref?.isQuery)) return { exists: true, docs: customData.dupDocs || [] };
             const path = ref.path || ref;
             const data = store.get(path);
             return { exists: data !== undefined, docs: [], data: () => data || {} };
@@ -122,5 +122,46 @@ describe('parcelIssueFinalize', () => {
     expect(res.state).toBe('ORPHAN');
     const ship = db.store.get(`Companies/${cc}/Shipments/ship-1`);
     expect(ship.waybills?.length || 0).toBe(0);
+  });
+
+  it('유효하지 않은 송장번호(21자 MOCK-LONG 등)이면 UNKNOWN + VENDOR_NUMBER_INVALID', async () => {
+    const db = createMockDb();
+    const res = await finalizeBox(db, actor, {
+      cc, issueId: 'issue-1', result: { ok: true, trackingNumber: '123456789012345678901', issueRef: 'ref-1' }, nowMs: 1000,
+    });
+    expect(res.state).toBe('UNKNOWN');
+    expect(res.error_code).toBe('VENDOR_NUMBER_INVALID');
+  });
+
+  it('업체가 같은 출하에 중복된 번호를 주면(MOCK-DUP) UNKNOWN + DUPLICATE_TRACKING_IN_SHIPMENT', async () => {
+    const db = createMockDb({
+      shipment: { waybills: [{ carrier_code: 'CJ', tracking_number: '68912345678', issue_id: 'other-issue' }], parcel_issue_pending: 1 },
+    });
+    const res = await finalizeBox(db, actor, {
+      cc, issueId: 'issue-1', result: { ok: true, trackingNumber: '68912345678', issueRef: 'ref-1' }, nowMs: 1000,
+    });
+    expect(res.state).toBe('UNKNOWN');
+    expect(res.error_code).toBe('DUPLICATE_TRACKING_IN_SHIPMENT');
+  });
+
+  it('동일한 issue_id로 재성공 진입 시 ISSUED 상태와 송장을 정상 유지한다', async () => {
+    const db = createMockDb({
+      shipment: { waybills: [{ carrier_code: 'CJ', tracking_number: '68912345678', issue_id: 'issue-1' }], parcel_issue_pending: 1 },
+    });
+    const res = await finalizeBox(db, actor, {
+      cc, issueId: 'issue-1', result: { ok: true, trackingNumber: '68912345678', issueRef: 'ref-1' }, nowMs: 1000,
+    });
+    expect(res.state).toBe('ISSUED');
+  });
+
+  it('preCall이 true이고 call_started_at이 있으면 UNKNOWN(CALL_INTERRUPTED)로 변경하고 환불하지 않는다', async () => {
+    const db = createMockDb({
+      issue: { call_started_at: 1000, state: 'PENDING', carrier_code: 'CJ', shipment_id: 'ship-1', op_key: 'op-1', charged_coins: 100, coin_ledger_id: 'led-1' },
+    });
+    const res = await finalizeBox(db, actor, {
+      cc, issueId: 'issue-1', result: { ok: false, retryable: false, code: 'BUDGET', message: '예산 초과' }, nowMs: 1000, preCall: true,
+    });
+    expect(res.state).toBe('UNKNOWN');
+    expect(res.error_code).toBe('CALL_INTERRUPTED');
   });
 });
