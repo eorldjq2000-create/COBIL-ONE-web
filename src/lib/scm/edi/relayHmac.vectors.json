@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "COBIL EDI SFTP Relay HMAC Test Vectors",
+  "canonicalFormat": "timestamp.nonce.sha256hex(body)",
+  "vectors": [
+    {
+      "id": "vector_1_valid",
+      "name": "정상",
+      "description": "정상 서명 요청 - 모든 헤더 및 서명 일치",
+      "secret": "cobil-edi-relay-secret-key-32b!!",
+      "timestamp": 1773000000000,
+      "nonce": "0123456789abcdef",
+      "body": "{\"action\":\"send\",\"partner_id\":\"partner_123\",\"doc_type\":\"856\"}",
+      "headers": {
+        "x-relay-timestamp": "1773000000000",
+        "x-relay-nonce": "0123456789abcdef",
+        "x-relay-signature": "a4b4019a8ae8c7f0112bad1d5af40e6647fdf438a361b1cd1b58e3ef5f8931b5"
+      },
+      "nowMs": 1773000000000,
+      "seenNonces": [],
+      "expectedOk": true,
+      "expectedCode": "OK"
+    },
+    {
+      "id": "vector_2_body_tampered",
+      "name": "본문 변조",
+      "description": "본문이 전송 중 변경되어 서명 검증 실패",
+      "secret": "cobil-edi-relay-secret-key-32b!!",
+      "timestamp": 1773000000000,
+      "nonce": "0123456789abcdef",
+      "body": "{\"action\":\"send\",\"partner_id\":\"partner_123\",\"doc_type\":\"856\",\"tampered\":true}",
+      "headers": {
+        "x-relay-timestamp": "1773000000000",
+        "x-relay-nonce": "0123456789abcdef",
+        "x-relay-signature": "a4b4019a8ae8c7f0112bad1d5af40e6647fdf438a361b1cd1b58e3ef5f8931b5"
+      },
+      "nowMs": 1773000000000,
+      "seenNonces": [],
+      "expectedOk": false,
+      "expectedCode": "INVALID_SIGNATURE"
+    },
+    {
+      "id": "vector_3_timestamp_tampered",
+      "name": "timestamp 변조",
+      "description": "타임스탬프가 5분 범위를 벗어나 요청 거부 (6분 전 시각)",
+      "secret": "cobil-edi-relay-secret-key-32b!!",
+      "timestamp": 1772999640000,
+      "nonce": "0123456789abcdef",
+      "body": "{\"action\":\"send\",\"partner_id\":\"partner_123\",\"doc_type\":\"856\"}",
+      "headers": {
+        "x-relay-timestamp": "1772999640000",
+        "x-relay-nonce": "0123456789abcdef",
+        "x-relay-signature": "a4b4019a8ae8c7f0112bad1d5af40e6647fdf438a361b1cd1b58e3ef5f8931b5"
+      },
+      "nowMs": 1773000000000,
+      "seenNonces": [],
+      "expectedOk": false,
+      "expectedCode": "TIMESTAMP_OUT_OF_RANGE"
+    },
+    {
+      "id": "vector_4_nonce_tampered",
+      "name": "nonce 변조",
+      "description": "공격자가 nonce만 변경하여 재생 시도 시 서명 불일치로 거부",
+      "secret": "cobil-edi-relay-secret-key-32b!!",
+      "timestamp": 1773000000000,
+      "nonce": "fedcba9876543210",
+      "body": "{\"action\":\"send\",\"partner_id\":\"partner_123\",\"doc_type\":\"856\"}",
+      "headers": {
+        "x-relay-timestamp": "1773000000000",
+        "x-relay-nonce": "fedcba9876543210",
+        "x-relay-signature": "a4b4019a8ae8c7f0112bad1d5af40e6647fdf438a361b1cd1b58e3ef5f8931b5"
+      },
+      "nowMs": 1773000000000,
+      "seenNonces": [],
+      "expectedOk": false,
+      "expectedCode": "INVALID_SIGNATURE"
+    },
+    {
+      "id": "vector_5_nonce_reused",
+      "name": "nonce 재사용",
+      "description": "이미 사용된 nonce가 다시 요청되어 재생 공격으로 거부",
+      "secret": "cobil-edi-relay-secret-key-32b!!",
+      "timestamp": 1773000000000,
+      "nonce": "0123456789abcdef",
+      "body": "{\"action\":\"send\",\"partner_id\":\"partner_123\",\"doc_type\":\"856\"}",
+      "headers": {
+        "x-relay-timestamp": "1773000000000",
+        "x-relay-nonce": "0123456789abcdef",
+        "x-relay-signature": "a4b4019a8ae8c7f0112bad1d5af40e6647fdf438a361b1cd1b58e3ef5f8931b5"
+      },
+      "nowMs": 1773000000000,
+      "seenNonces": [
+        "0123456789abcdef"
+      ],
+      "expectedOk": false,
+      "expectedCode": "NONCE_REUSED"
+    }
+  ]
+}
