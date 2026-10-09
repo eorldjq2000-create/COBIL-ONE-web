@@ -9,6 +9,7 @@
 - [x] `src/app/api/cron/lot-reconcile-scan/route.test.ts` (신규: 크론 인증 401, 일치 0회, 불일치 1회/중복 0회, 응답 수치)
 - [x] `src/app/api/cron/minutely-dispatcher/route.ts` (수정: N6 하루 1회 lot-reconcile-scan 등록)
 - [x] `scripts/lot-reconcile-dryrun.mjs` (신규: 읽기 전용, 쓰기 문자열 0건, 미인증 시 exit 2)
+- [x] `src/lib/cronAuth.wiring.test.ts` (수정: attempt 2 크론 라우트 수 18→19개 갱신)
 - [x] `REPORT_L0c.md` (보고서)
 
 ## 2. N6 등록 위치
@@ -21,6 +22,7 @@
 
 ## 4. verify 실행 결과 (exit 0)
 ```text
+OK
 [Error Leak Guard] 에러 원문 노출 매치 건수: 94 (기준선: 94)
 [Error Leak Guard] PASS: 에러 원문 노출 래칫 기준선 검사를 통과했습니다.
 [kst-guard] 실측치: A(toLocale)=86, B(+9h)=2, C(JSX toISO)=1
@@ -32,8 +34,8 @@
 
  Test Files  69 passed (69)
       Tests  402 passed (402)
-   Start at  01:46:28
-   Duration  6.65s (transform 6.00s, setup 0ms, import 53.32s, tests 4.01s, environment 13ms)
+   Start at  01:52:43
+   Duration  6.79s (transform 6.30s, setup 0ms, import 53.79s, tests 4.10s, environment 13ms)
 
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
