@@ -1,5 +1,6 @@
 import { assertAvailable } from '@/lib/inventory/availableQty';
 import { matchInventoryItem } from '@/lib/production/matchInventoryItem';
+import { assertLotsAllowed, readLotOutCtx, lotPlanFromBody } from '@/lib/inventory/lots/wireLotOut';
 import type { InventoryDocItem, RawMaterialItem } from './executeProductionComplete.parts';
 
 export interface MaterialMatchedRow {
@@ -12,6 +13,9 @@ export interface AggregatedMaterial {
   invItem: InventoryDocItem;
   totalDecrease: number;
   rows: Array<{ matName: string; decreaseQty: number }>;
+  rawLots?: any;
+  lotPlan?: { consumes: Array<{ lot_id: string; qty: number }>; unassigned_qty: number };
+  lotCtx?: { lots: any[]; truncated?: boolean };
 }
 
 /**
@@ -58,11 +62,13 @@ export function processMaterials({
   inventoryDocs,
   targetWhId,
   targetWhName,
+  materialLots,
 }: {
   rawMats: RawMaterialItem[];
   inventoryDocs: InventoryDocItem[];
   targetWhId: string;
   targetWhName: string;
+  materialLots?: any[];
 }): AggregatedMaterial[] {
   const matchedRows: MaterialMatchedRow[] = [];
   for (const rm of rawMats) {
@@ -83,5 +89,36 @@ export function processMaterials({
 
   const aggregated = aggregateMaterials(matchedRows);
   validateAggregatedMaterials(aggregated);
+
+  if (materialLots) {
+    for (const agg of aggregated) {
+      const entry = materialLots.find((m: any) => m && (m.item_id === agg.invItem.id || m.itemId === agg.invItem.id));
+      if (entry) {
+        agg.rawLots = entry.lots;
+        const rawLine = {
+          ...entry,
+          ...(entry.unassigned_qty !== undefined && entry.lot_unassigned_qty === undefined ? { lot_unassigned_qty: entry.unassigned_qty } : {}),
+        };
+        agg.lotPlan = lotPlanFromBody(entry.lots, rawLine);
+      }
+    }
+  }
+
   return aggregated;
+}
+
+/**
+ * 트랜잭션 읽기 단계에서 각 자재 품목의 LOT 컨텍스트를 읽고 검증
+ */
+export async function attachMaterialsLots(
+  tx: any,
+  db: any,
+  cc: string,
+  whId: string,
+  aggregated: AggregatedMaterial[]
+): Promise<void> {
+  for (const agg of aggregated) {
+    assertLotsAllowed(agg.invItem, agg.rawLots);
+    agg.lotCtx = await readLotOutCtx(tx, db, cc, whId, agg.invItem.id, agg.invItem);
+  }
 }

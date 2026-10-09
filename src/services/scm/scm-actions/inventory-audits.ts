@@ -3,6 +3,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/applyStockChange";
 import { docBranchUid, resolveActorBranchUid } from "@/lib/branch/docBranch";
 import { adjustQcHoldInTx } from "@/lib/qms/qcHoldSync";
+import { assertLotsAllowed, readLotOutCtx, lotPlanFromBody } from "@/lib/inventory/lots/wireLotOut";
+import { withLotMismatchMark } from "@/lib/inventory/lots/lotMismatch";
 import type { ScmActionContext } from "./types";
 
 interface AuditWarning {
@@ -14,10 +16,11 @@ const isValidHoldQty = (h: unknown, p: number) => h === undefined || h === null 
 
 function applySingleAuditItem(params: {
   transaction: any; stockBuffer: any; companyRef: any; company_code: string;
-  it: { item_id: string; list_id: string; physical_qty: number; hold_qty_counted?: number };
+  it: { item_id: string; list_id: string; physical_qty: number; hold_qty_counted?: number; lots?: any };
   itemData: any; uid: string; userName: string; auditDraftId: string; branchUid: string; warnings: AuditWarning[];
+  lotCtx?: any; userRole?: string;
 }) {
-  const { transaction, stockBuffer, companyRef, company_code, it, itemData, uid, userName, auditDraftId, branchUid, warnings } = params;
+  const { transaction, stockBuffer, companyRef, company_code, it, itemData, uid, userName, auditDraftId, branchUid, warnings, lotCtx, userRole } = params;
   if (!isValidPhysicalQty(it.physical_qty)) throw Object.assign(new Error("400 INVALID_PHYSICAL_QTY"), { status: 400 });
   const hasHold = it.hold_qty_counted !== undefined && it.hold_qty_counted !== null;
   if (hasHold && !isValidHoldQty(it.hold_qty_counted, it.physical_qty)) throw Object.assign(new Error("400 INVALID_HOLD_QTY"), { status: 400 });
@@ -59,11 +62,23 @@ function applySingleAuditItem(params: {
     ...(isHoldAdjusted ? { qc_hold_adjusted: { from: adjFrom, to: adjTo } } : {}),
   } : undefined;
 
+  const isDec = it.physical_qty < currentQty;
   applyStockChangeInTx(transaction, stockBuffer, {
     itemRef, item: itemData, prevQty: currentQty, nextQty: it.physical_qty,
     inbound: it.physical_qty > currentQty ? { qty: it.physical_qty - currentQty, unitCost: null } : undefined,
     itemExtra: { updated_at: new Date().toISOString() }, itRef: txRef, itDoc,
+    ...(isDec ? { lotPurpose: 'AUDIT', lotPlan: lotPlanFromBody(it.lots, it), lotCtx, actor: { uid, role: userRole || 'staff' } } : {}),
   });
+}
+
+async function readAuditLots(tx: any, db: any, cc: string, items: any[], snaps: any[]) {
+  const map = new Map<string, any>();
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i], d = snaps[i].data() || {};
+    assertLotsAllowed(d, it.lots);
+    if (it.physical_qty < Number(d.quantity ?? 0)) map.set(it.item_id, await readLotOutCtx(tx, db, cc, it.list_id, it.item_id, d));
+  }
+  return map;
 }
 
 export async function handleAuditInventory(context: ScmActionContext) {
@@ -87,8 +102,9 @@ export async function handleAuditInventory(context: ScmActionContext) {
   let finalStatus = "COMPLETED";
   let totalLossAmount = 0;
   const warnings: AuditWarning[] = [];
+  const mismatchCtx = { db: adminDb, cc: company_code, listId: '', itemId: '' };
 
-  await adminDb.runTransaction(async (transaction: any) => {
+  await withLotMismatchMark(() => adminDb.runTransaction(async (transaction: any) => {
     const stockBuffer = createStockTxBuffer();
     const itemRefs = items.map((it: any) => companyRef.collection("Lists").doc(it.list_id).collection("Items").doc(it.item_id));
     const itemSnaps = await Promise.all(itemRefs.map((ref: any) => transaction.get(ref)));
@@ -96,6 +112,8 @@ export async function handleAuditInventory(context: ScmActionContext) {
     for (let i = 0; i < itemSnaps.length; i++) {
       if (!itemSnaps[i].exists) throw Object.assign(new Error(`품목을 찾을 수 없습니다: ${items[i].item_id}`), { status: 404 });
     }
+
+    const lotCtxMap = await readAuditLots(transaction, adminDb, company_code, items, itemSnaps);
 
     totalLossAmount = 0;
     const itemDetails = [];
@@ -118,13 +136,15 @@ export async function handleAuditInventory(context: ScmActionContext) {
 
     if (finalStatus === "COMPLETED") {
       for (let i = 0; i < itemDetails.length; i++) {
+        mismatchCtx.listId = itemDetails[i].list_id; mismatchCtx.itemId = itemDetails[i].item_id;
         applySingleAuditItem({
           transaction, stockBuffer, companyRef, company_code, it: itemDetails[i], itemData: itemSnaps[i].data() || {},
           uid, userName: "시스템 (실사 자동반영)", auditDraftId: auditRef.id, branchUid: actorBranch, warnings,
+          lotCtx: lotCtxMap.get(itemDetails[i].item_id), userRole: (context as any).userData?.role || 'staff',
         });
       }
     }
-  });
+  }), mismatchCtx);
 
   return NextResponse.json({ success: true, status: finalStatus, totalLossAmount, warnings });
 }
@@ -135,8 +155,9 @@ export async function handleCfoResolveAudit(context: ScmActionContext) {
   const draftRef = companyRef.collection("InventoryAuditDrafts").doc(draftId);
   const actorBranch = (context as any).actorBranchUid ?? (await resolveActorBranchUid(adminDb, context.company_code, uid));
   const warnings: AuditWarning[] = [];
+  const mismatchCtx = { db: adminDb, cc: context.company_code || '', listId: '', itemId: '' };
 
-  await adminDb.runTransaction(async (transaction: any) => {
+  await withLotMismatchMark(() => adminDb.runTransaction(async (transaction: any) => {
     const stockBuffer = createStockTxBuffer();
     const draftSnap = await transaction.get(draftRef);
     if (!draftSnap.exists) throw Object.assign(new Error("Draft not found"), { status: 404 });
@@ -160,15 +181,19 @@ export async function handleCfoResolveAudit(context: ScmActionContext) {
       }
     }
 
+    const lotCtxMap = await readAuditLots(transaction, adminDb, context.company_code || draftData.company_code, draftItems, itemSnaps);
+
     transaction.update(draftRef, { status: "COMPLETED", approved_by: uid, approved_at: new Date().toISOString() });
     for (let i = 0; i < draftItems.length; i++) {
+      mismatchCtx.listId = draftItems[i].list_id; mismatchCtx.itemId = draftItems[i].item_id;
       applySingleAuditItem({
         transaction, stockBuffer, companyRef, company_code: context.company_code || draftData.company_code,
         it: draftItems[i], itemData: itemSnaps[i].data() || {}, uid, userName: "CFO 승인자", auditDraftId: draftId,
         branchUid: docBranchUid({ actor: { branch_uid: actorBranch }, source: draftData }), warnings,
+        lotCtx: lotCtxMap.get(draftItems[i].item_id), userRole: (context as any).userData?.role || 'staff',
       });
     }
-  });
+  }), mismatchCtx);
 
   return NextResponse.json({ success: true, warnings });
 }

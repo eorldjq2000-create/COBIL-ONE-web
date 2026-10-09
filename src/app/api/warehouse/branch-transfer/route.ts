@@ -8,6 +8,8 @@ import { assertAvailable, QcHoldInsufficientError } from '@/lib/inventory/availa
 import { docBranchUid } from '@/lib/branch/docBranch';
 import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/applyStockChange';
 import { checkInboundCapacity, capacityResponse } from '@/lib/inventory/capacityGuard';
+import { assertLotsAllowed, readLotOutCtx, lotPlanFromBody } from '@/lib/inventory/lots/wireLotOut';
+import { withLotMismatchMark } from '@/lib/inventory/lots/lotMismatch';
 
 // POST: 지점간 재고 이동 트랜잭션
 export async function POST(request: NextRequest) {
@@ -33,7 +35,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { fromListId, toListId, itemId, sku_code, item_name, price, amount } = await request.json();
+    const payload = await request.json();
+    const { fromListId, toListId, itemId, sku_code, item_name, price, amount, lots } = payload;
 
     if (!fromListId || !toListId || !itemId || !sku_code) {
       return NextResponse.json({ error: '필수 파라미터가 누락되었습니다.' }, { status: 400 });
@@ -55,18 +58,23 @@ export async function POST(request: NextRequest) {
     const capRes = capacityResponse(capCheck); if (capRes) return capRes;
 
     const companyRef = adminDb.collection('Companies').doc(company_code);
+    const lotPlan = lotPlanFromBody(lots, payload);
+    const mismatchCtx = { db: adminDb, cc: company_code, listId: fromListId, itemId };
 
-    await adminDb.runTransaction(async (transaction) => {
-      const buffer = createStockTxBuffer();
+    await withLotMismatchMark(async () => {
+      await adminDb.runTransaction(async (transaction) => {
+        const buffer = createStockTxBuffer();
 
-      // 1. 출발 창고 재고 검증
-      const sourceItemRef = companyRef.collection('Lists').doc(fromListId).collection('Items').doc(itemId);
-      const sourceDoc = await transaction.get(sourceItemRef);
-      if (!sourceDoc.exists) {
-        throw new Error('출발 창고에 해당 상품이 존재하지 않습니다.');
-      }
+        // 1. 출발 창고 재고 검증
+        const sourceItemRef = companyRef.collection('Lists').doc(fromListId).collection('Items').doc(itemId);
+        const sourceDoc = await transaction.get(sourceItemRef);
+        if (!sourceDoc.exists) {
+          throw new Error('출발 창고에 해당 상품이 존재하지 않습니다.');
+        }
 
-      const sourceData = sourceDoc.data();
+        const sourceData = sourceDoc.data();
+        assertLotsAllowed(sourceData, lots);
+        const lotCtx = await readLotOutCtx(transaction, adminDb, company_code, fromListId, itemId, sourceData);
       if (Number(sourceData?.qc_hold_qty || 0) > 0) {
         assertAvailable(sourceData, validAmount, sourceData?.item_name || itemId);
       }
@@ -157,6 +165,10 @@ export async function POST(request: NextRequest) {
           created_by: uid, branch_uid: docBranchUid({ actor: authResult.userData, source: sourceData }),
         },
         noAlarm: false,
+        lotPurpose: 'TRANSFER_OUT',
+        lotPlan,
+        lotCtx,
+        actor: { uid, role: authResult.userData.role || 'staff' },
       });
 
       // 4. Transfer_Logs 기록
@@ -166,6 +178,7 @@ export async function POST(request: NextRequest) {
         created_by: uid, created_by_name: userName,
       });
     });
+    }, mismatchCtx);
 
     const warningPayload = capCheck?.over ? { capacity_warning: { capacity: capCheck.capacity, used: capCheck.used, incomingPallets: capCheck.incomingPallets } } : {};
     return NextResponse.json({ success: true, message: '재고 이동이 완료되었습니다.', ...warningPayload });

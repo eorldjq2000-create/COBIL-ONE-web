@@ -4,9 +4,8 @@ import { matchInventoryItem } from '@/lib/production/matchInventoryItem';
 import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/applyStockChange';
 import { toKstDateString } from '@/lib/kst';
 import { docBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
-import {
-  processMaterials,
-} from './aggregateMaterials';
+import { processMaterials, attachMaterialsLots } from './aggregateMaterials';
+import { withLotMismatchMark } from '@/lib/inventory/lots/lotMismatch';
 import type {
   ProductionOrderData,
   InventoryDocItem,
@@ -16,14 +15,16 @@ import type {
 export type { ExecuteProductionCompleteParams, ProductionOrderData };
 
 export async function executeProductionComplete({
-  db, targetCompanyCode, orderId, idempotencyKey, orderData, whId, verifiedUid, good_qty, defect_qty, actorBranchUid
-}: ExecuteProductionCompleteParams): Promise<void> {
+  db, targetCompanyCode, orderId, idempotencyKey, orderData, whId, verifiedUid, good_qty, defect_qty, actorBranchUid, material_lots, actorRole
+}: ExecuteProductionCompleteParams & { material_lots?: any[]; actorRole?: string }): Promise<void> {
   const companyRef = db.collection('Companies').doc(targetCompanyCode);
   const idempotencyRef = companyRef.collection('IdempotentKeys').doc(idempotencyKey);
   const orderRef = companyRef.collection('ProductionOrders').doc(orderId);
 
   const actorBranch = actorBranchUid ?? await resolveActorBranchUid(db, targetCompanyCode, verifiedUid);
+  const mismatchCtx = { db, cc: targetCompanyCode, listId: whId, itemId: '' };
 
+  await withLotMismatchMark(async () => {
   await db.runTransaction(async (transaction: Transaction) => {
     // 1. 모든 읽기(Read) 작업 선행
     const keyDoc = await transaction.get(idempotencyRef);
@@ -67,7 +68,9 @@ export async function executeProductionComplete({
       inventoryDocs,
       targetWhId,
       targetWhName,
+      materialLots: material_lots,
     });
+    await attachMaterialsLots(transaction, db, targetCompanyCode, targetWhId, aggregated);
 
     const prdCode = typeof freshOrder.product_code === 'string' ? freshOrder.product_code : '';
     const prdSku = typeof freshOrder.sku_code === 'string' ? freshOrder.sku_code : prdCode;
@@ -84,6 +87,7 @@ export async function executeProductionComplete({
     // 2. 모든 쓰기 작업 실행 (읽기 완료 후)
     const stockBuffer = createStockTxBuffer();
     for (const agg of aggregated) {
+      mismatchCtx.itemId = agg.invItem.id;
       const prev = agg.invItem.quantity || 0;
       const totalDec = agg.totalDecrease;
       const itemRef = companyRef.collection('Lists').doc(targetWhId).collection('Items').doc(agg.invItem.id);
@@ -96,6 +100,8 @@ export async function executeProductionComplete({
         prevQty: prev,
         nextQty: prev - totalDec,
         itemExtra: { updated_at: FieldValue.serverTimestamp() },
+        lotPurpose: 'PRODUCTION_INPUT', lotPlan: agg.lotPlan, lotCtx: agg.lotCtx,
+        actor: { uid: verifiedUid, role: actorRole || 'staff' },
         itRef: hasSingleRow ? companyRef.collection('Inventory_Transactions').doc() : undefined,
         itDoc: hasSingleRow ? {
           company_code: targetCompanyCode, type: 'OUT', sub_type: '생산출고',
@@ -189,4 +195,5 @@ export async function executeProductionComplete({
       processedAt: new Date().toISOString(), path: '/api/production/complete', method: 'POST',
     });
   });
+  }, mismatchCtx);
 }

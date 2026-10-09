@@ -11,6 +11,7 @@ const CompleteOrderSchema = z.object({
   company_code: z.string().optional(),
   good_qty: z.number().int().nonnegative().optional(),
   defect_qty: z.number().int().nonnegative().optional(),
+  material_lots: z.array(z.any()).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: issue?.message || 'Invalid parameters' }, { status: 400 });
     }
 
-    const { orderId, company_code, good_qty, defect_qty } = parseResult.data;
+    const { orderId, company_code, good_qty, defect_qty, material_lots } = parseResult.data;
     const targetCompanyCode = company_code || userCompanyCode;
 
     if (userCompanyCode !== targetCompanyCode) {
@@ -81,6 +82,8 @@ export async function POST(request: NextRequest) {
         verifiedUid,
         good_qty,
         defect_qty,
+        material_lots,
+        actorRole: verifiedUserData.role || 'staff',
       });
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : 'Server error';
