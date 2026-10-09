@@ -6,11 +6,7 @@ vi.mock('firebase-admin/firestore', () => ({
   Timestamp: { now: vi.fn(() => ({ toISOString: () => '2026-10-02T00:00:00.000Z' })) },
 }));
 
-interface WriteOp {
-  op: 'update' | 'set';
-  path: string;
-  data: Record<string, unknown>;
-}
+interface WriteOp { op: 'update' | 'set'; path: string; data: Record<string, unknown>; }
 
 describe('updateInventoryItem — LOT Out Tests (L0b-1)', () => {
   let mockDocState: Record<string, unknown> | null;
@@ -22,10 +18,7 @@ describe('updateInventoryItem — LOT Out Tests (L0b-1)', () => {
     vi.clearAllMocks();
     writes = [];
     lotDocs = [];
-    mockDocState = {
-      item_name: '테스트 품목', sku_code: 'TEST-01', quantity: 10,
-      price: 1000, safety_stock: 5, price_history: [], is_deleted: false,
-    };
+    mockDocState = { item_name: '테스트 품목', sku_code: 'TEST-01', quantity: 10, price: 1000, safety_stock: 5, price_history: [], is_deleted: false };
     const mockItemRef = { id: 'item-1', path: 'Companies/COMP-A/Lists/LIST-1/Items/item-1' };
     const mockTxRef = { id: 'tx-new-id', path: 'Companies/COMP-A/Inventory_Transactions/tx-new-id' };
 
@@ -33,41 +26,17 @@ describe('updateInventoryItem — LOT Out Tests (L0b-1)', () => {
       collection: vi.fn((col: string) => ({
         doc: vi.fn((cc?: string) => ({
           collection: vi.fn((sub: string) => {
-            if (sub === 'Inventory_Transactions') {
-              return { doc: vi.fn(() => mockTxRef) };
-            }
-            if (sub === 'InventoryLots') {
-              return {
-                doc: vi.fn((lotId: string) => ({
-                  id: lotId,
-                  path: `${col}/${cc}/${sub}/${lotId}`,
-                })),
-                where: vi.fn().mockReturnThis(),
-                limit: vi.fn(() => ({ _path: `${col}/${cc}/${sub}` })),
-              };
-            }
-            if (sub === 'LotMovements') {
-              return {
-                doc: vi.fn(() => ({
-                  id: 'mv-new-id',
-                  path: `${col}/${cc}/${sub}/mv-new-id`,
-                })),
-              };
-            }
-            return {
-              doc: vi.fn(() => ({
-                collection: vi.fn(() => ({ doc: vi.fn(() => mockItemRef) })),
-              })),
-            };
+            if (sub === 'Inventory_Transactions') return { doc: vi.fn(() => mockTxRef) };
+            if (sub === 'InventoryLots') return { doc: vi.fn((lotId: string) => ({ id: lotId, path: `${col}/${cc}/${sub}/${lotId}` })), where: vi.fn().mockReturnThis(), limit: vi.fn(() => ({ _path: `${col}/${cc}/${sub}` })) };
+            if (sub === 'LotMovements') return { doc: vi.fn(() => ({ id: 'mv-new-id', path: `${col}/${cc}/${sub}/mv-new-id` })) };
+            return { doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn(() => mockItemRef) })) })) };
           }),
         })),
       })),
       runTransaction: vi.fn(async (cb: (tx: any) => Promise<unknown>) => cb({
         get: vi.fn(async (ref: any) => {
           const path = ref.path || ref._path || '';
-          if (path.includes('InventoryLots')) {
-            return { docs: lotDocs.map((d) => ({ id: d.id, data: () => d })) };
-          }
+          if (path.includes('InventoryLots')) return { docs: lotDocs.map((d) => ({ id: d.id, data: () => d })) };
           return { exists: mockDocState !== null, data: () => mockDocState };
         }),
         update: vi.fn((ref: any, data: any) => { writes.push({ op: 'update', path: ref?.path || '', data }); }),
@@ -91,7 +60,8 @@ describe('updateInventoryItem — LOT Out Tests (L0b-1)', () => {
 
     await expect(updateInventoryItem({
       ...baseParams, adminDb: mockAdminDb,
-      updateData: { quantity: 5, lots: [{ lot_id: 'lot-1', qty: 3 }] }, // 3 != 5 (감소량 5)
+      updateData: { quantity: 5 },
+      lots: [{ lot_id: 'lot-1', qty: 3 }], // 3 != 5 (감소량 5)
     })).rejects.toMatchObject({ code: 'LOT_SELECT_REQUIRED', status: 409 });
     expect(writes).toEqual([]);
   });
@@ -104,7 +74,8 @@ describe('updateInventoryItem — LOT Out Tests (L0b-1)', () => {
 
     await expect(updateInventoryItem({
       ...baseParams, adminDb: mockAdminDb,
-      updateData: { quantity: 7, lot_unassigned_qty: 0 },
+      updateData: { quantity: 7 },
+      lot_unassigned_qty: 0,
     })).rejects.toMatchObject({ code: 'LOT_UNASSIGNED_NOT_ALLOWED', status: 400 });
     expect(writes).toEqual([]);
   });
@@ -173,8 +144,31 @@ describe('updateInventoryItem — LOT Out Tests (L0b-1)', () => {
 
     await expect(updateInventoryItem({
       ...baseParams, adminDb: mockAdminDb,
-      updateData: { quantity: 7, lots: [{ lot_id: 'lot-1', qty: 3 }] },
+      updateData: { quantity: 7 },
+      lots: [{ lot_id: 'lot-1', qty: 3 }],
     })).rejects.toMatchObject({ code: 'LOT_FOOD_USE_ADJUST', status: 409 });
     expect(writes).toEqual([]);
   });
+
+  it('updateData.lots 는 예전처럼 400 FIELD_NOT_EDITABLE 유지 (쓰기 0)', async () => {
+    await expect(updateInventoryItem({
+      ...baseParams, adminDb: mockAdminDb,
+      updateData: { quantity: 7, lots: [{ lot_id: 'lot-1', qty: 3 }] } as any,
+    })).rejects.toMatchObject({ code: 'FIELD_NOT_EDITABLE', status: 400 });
+    expect(writes).toEqual([]);
+  });
+
+  it('비LOT 품목 + lots(감소/증가) → 400 LOT_NOT_TRACKED (쓰기 0)', async () => {
+    mockDocState = { item_name: '일반품목', sku_code: 'MAT-01', quantity: 10, safety_stock: 5, lot_tracked: false, is_food: false };
+    for (const q of [7, 15]) {
+      writes = [];
+      await expect(updateInventoryItem({
+        ...baseParams, adminDb: mockAdminDb,
+        updateData: { quantity: q },
+        lots: [{ lot_id: 'lot-1', qty: 3 }],
+      })).rejects.toMatchObject({ code: 'LOT_NOT_TRACKED', status: 400 });
+      expect(writes).toEqual([]);
+    }
+  });
 });
+

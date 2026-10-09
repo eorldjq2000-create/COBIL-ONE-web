@@ -11,7 +11,7 @@ import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/apply
 import { docBranchUid } from "@/lib/branch/docBranch";
 import { emitWebhook } from "@/lib/webhooks/emitWebhook";
 import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacityGuard";
-import { readLotOutCtx, lotPlanFromBody } from "@/lib/inventory/lots/wireLotOut";
+import { readLotOutCtx, lotPlanFromBody, assertLotsAllowed } from "@/lib/inventory/lots/wireLotOut";
 import { withLotMismatchMark } from "@/lib/inventory/lots/lotMismatch";
 
 export async function POST(request: NextRequest) {
@@ -76,6 +76,7 @@ export async function POST(request: NextRequest) {
       const itemRef = itemDoc.ref;
       const itemData = itemDoc.data();
       mismatchCtx.itemId = itemDoc.id;
+      assertLotsAllowed(itemData, lots);
 
       const currentQty = Number(itemData.quantity || 0);
 

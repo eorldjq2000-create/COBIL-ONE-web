@@ -161,4 +161,28 @@ describe('POST /api/inventory/transactions — LOT Out Tests (L0b-1)', () => {
     expect(json.code).toBe('IDEMPOTENCY_KEY_REUSED');
     expect(writes).toEqual([]);
   });
+
+  it('권한 없는 사용자 + 잘못된 qty(0·""·1.5·null) → 403·권한 읽기 1회', async () => {
+    for (const badQty of [0, '', 1.5, null]) {
+      vi.clearAllMocks();
+      mocks.checkWritePermission.mockResolvedValue(false);
+      const res = await sendReq({ qty: badQty });
+      expect(res.status).toBe(403);
+      expect(mocks.checkWritePermission).toHaveBeenCalledTimes(1);
+      expect(writes).toEqual([]);
+    }
+  });
+
+  it('비LOT 품목 + lots(OUT/IN) → 400 LOT_NOT_TRACKED (쓰기 0)', async () => {
+    itemDocData = { quantity: 10, safety_stock: 5, item_name: '일반품목', lot_tracked: false, is_food: false };
+    for (const t of ['OUT', 'IN']) {
+      writes = [];
+      const res = await sendReq({ type: t, qty: 3, lots: [{ lot_id: 'lot-1', qty: 3 }] });
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.code).toBe('LOT_NOT_TRACKED');
+      expect(writes).toEqual([]);
+    }
+  });
 });
+

@@ -139,4 +139,17 @@ describe('POST /api/inventory/stock-adjust — LOT Out Tests (L0b-1)', () => {
     expect(json.code).toBe('LOT_COUNTER_MISMATCH');
     expect(writes.some((w) => w.data && (w.data as any).lot_counter_mismatch === true)).toBe(true);
   });
+
+  it('비LOT 품목 + lots(OUT/IN) → 400 LOT_NOT_TRACKED (쓰기 0)', async () => {
+    itemDocData = { item_name: '일반자재', sku_code: 'MAT-01', quantity: 10, safety_stock: 5, lot_tracked: false, is_food: false };
+    for (const t of ['OUT', 'IN']) {
+      writes = [];
+      const res = await sendReq({ listId: 'list-1', materialCode: 'MAT-01', qty: 3, type: t, lots: [{ lot_id: 'lot-1', qty: 3 }] });
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.code).toBe('LOT_NOT_TRACKED');
+      expect(writes).toEqual([]);
+    }
+  });
 });
+

@@ -9,8 +9,8 @@ import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/apply
 import { docBranchUid } from "@/lib/branch/docBranch";
 import { emitWebhook } from "@/lib/webhooks/emitWebhook";
 import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacityGuard";
-import { parseTransactionBody } from "./parseBody";
-import { readLotOutCtx } from "@/lib/inventory/lots/wireLotOut";
+import { parseTransactionHead, parseTransactionTail } from "./parseBody";
+import { readLotOutCtx, assertLotsAllowed } from "@/lib/inventory/lots/wireLotOut";
 import { withLotMismatchMark } from "@/lib/inventory/lots/lotMismatch";
 
 export async function POST(req: NextRequest) {
@@ -21,17 +21,20 @@ export async function POST(req: NextRequest) {
     }
     const { uid, userData: userProfile } = auth;
     const rawBody = await req.json();
-    const { errorResponse, parsed } = parseTransactionBody(rawBody, userProfile);
-    if (errorResponse || !parsed) return errorResponse!;
-    const {
-      company_code, listId, item, type, validQty, memo, newUnit,
-      idempotencyKey, reasonCode, allow_negative, lotPlan, lotHash,
-    } = parsed;
+    const { errorResponse: headError, head } = parseTransactionHead(rawBody, userProfile);
+    if (headError || !head) return headError!;
 
-    const canManage = await checkWritePermission(uid, company_code, 'canManageWarehouse', adminDb as any);
+    const canManage = await checkWritePermission(uid, head.company_code, 'canManageWarehouse', adminDb as any);
     if (!canManage) {
       return NextResponse.json({ success: false, error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
     }
+
+    const { errorResponse: tailError, parsed } = parseTransactionTail(head, rawBody);
+    if (tailError || !parsed) return tailError!;
+    const {
+      company_code, listId, item, type, validQty, memo, newUnit,
+      idempotencyKey, reasonCode, allow_negative, lots, lotPlan, lotHash,
+    } = parsed;
 
     const capCheck = type === 'IN' ? await checkInboundCapacity(adminDb, company_code, listId, [{ itemId: item.item_id, qty: validQty }]) : null;
     const capRes = capacityResponse(capCheck); if (capRes) return capRes;
@@ -61,6 +64,7 @@ export async function POST(req: NextRequest) {
         if (!itemDoc.exists) throw new Error("Document does not exist!");
 
         const itemData = itemDoc.data() || {};
+        assertLotsAllowed(itemData, lots);
         const currentQty = Number(itemData.quantity || 0);
         let newQty = currentQty;
         let txType: string | null | undefined = type;

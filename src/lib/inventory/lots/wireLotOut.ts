@@ -1,6 +1,21 @@
-import { isLotItem } from './lotGuard';
+import { isLotItem, LotGuardError } from './lotGuard';
 import { readLotGuardCtxInTx } from './lotGuardCtx';
 import { normalizeLotLines } from './lotDto';
+
+/**
+ * LOT 이 아닌 품목에 lots 가 전달되었는지 검증한다.
+ * isLotItem(item) 이 false 인데 lots 가 전달되었으면 400 LOT_NOT_TRACKED 를 던진다.
+ *
+ * @param item 품목 데이터
+ * @param rawLots lots 데이터
+ */
+export function assertLotsAllowed(item: any, rawLots?: any): void {
+  if (isLotItem(item)) return;
+  if (!rawLots) return;
+  if (Array.isArray(rawLots) && rawLots.length === 0) return;
+  throw new LotGuardError('LOT_NOT_TRACKED', 400);
+}
+
 
 /**
  * 트랜잭션 안에서 LOT 가드 컨텍스트를 읽는다.

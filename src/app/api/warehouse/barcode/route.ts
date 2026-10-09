@@ -8,7 +8,7 @@ import { canOverrideNegativeStock, NegativeOverrideForbiddenError, ReasonRequire
 import { assertAvailable, QcHoldInsufficientError } from "@/lib/inventory/availableQty";
 import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/applyStockChange";
 import { docBranchUid } from "@/lib/branch/docBranch";
-import { readLotOutCtx, lotPlanFromBody } from "@/lib/inventory/lots/wireLotOut";
+import { readLotOutCtx, lotPlanFromBody, assertLotsAllowed } from "@/lib/inventory/lots/wireLotOut";
 import { withLotMismatchMark } from "@/lib/inventory/lots/lotMismatch";
 
 export async function POST(request: NextRequest) {
@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
         if (!snap.exists) throw new Error("Document missing");
         
         const currentData = snap.data();
+        assertLotsAllowed(currentData, lots);
         const currentQty = Number(currentData?.quantity || 0);
         
         let isNegativeOverride = false;

@@ -135,4 +135,17 @@ describe('POST /api/warehouse/barcode — LOT Out Tests (L0b-1)', () => {
     expect(movements).toHaveLength(1);
     expect(movements[0].data).toMatchObject({ type: 'OUT_DIRECT', lot_id: 'lot-1', qty: 4, is_food: true });
   });
+
+  it('비LOT 품목 + lots(subtract/add) → 400 LOT_NOT_TRACKED (쓰기 0)', async () => {
+    itemDocData = { quantity: 10, safety_stock: 5, item_name: '일반품목', lot_tracked: false, is_food: false };
+    for (const act of ['subtract', 'add']) {
+      writes = [];
+      const res = await sendReq({ actionType: act, qty: 3, lots: [{ lot_id: 'lot-1', qty: 3 }] });
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.code).toBe('LOT_NOT_TRACKED');
+      expect(writes).toEqual([]);
+    }
+  });
 });
+

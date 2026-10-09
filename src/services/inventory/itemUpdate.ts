@@ -5,7 +5,7 @@ import { assertAvailable } from '@/lib/inventory/availableQty';
 import { resolveActorBranchUid } from '@/lib/branch/docBranch';
 import { handleItemLocationUpdate } from './itemLocation';
 import { createStockTxBuffer, applyStockChangeInTx } from '@/lib/inventory/applyStockChange';
-import { readLotOutCtx, lotPlanFromBody } from '@/lib/inventory/lots/wireLotOut';
+import { readLotOutCtx, lotPlanFromBody, assertLotsAllowed } from '@/lib/inventory/lots/wireLotOut';
 import { withLotMismatchMark } from '@/lib/inventory/lots/lotMismatch';
 
 export { InvalidPackFieldsError };
@@ -51,13 +51,12 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
   const { adminDb, company_code, listId, itemId, updateData, uid, userName } = params;
 
   for (const key of Object.keys(updateData)) {
-    if (key === 'lots' || key === 'lot_unassigned_qty') continue;
     if (!(EDITABLE_ITEM_FIELDS as readonly string[]).includes(key)) throw new FieldNotEditableError(key);
   }
 
-  const rawLots = params.lots ?? (updateData as any)?.lots;
-  const rawUnassigned = params.lot_unassigned_qty ?? (updateData as any)?.lot_unassigned_qty;
-  const lotPlan = lotPlanFromBody(rawLots, rawUnassigned !== undefined ? { lot_unassigned_qty: rawUnassigned } : updateData);
+  const rawLots = params.lots;
+  const rawUnassigned = params.lot_unassigned_qty;
+  const lotPlan = lotPlanFromBody(rawLots, rawUnassigned !== undefined ? { lot_unassigned_qty: rawUnassigned } : undefined);
 
   const validateInt = (v: unknown, min: number, max: number, label: string) => {
     const n = typeof v === 'string' && v.trim() === '' ? NaN : Number(v);
@@ -80,6 +79,7 @@ export async function updateInventoryItem(params: UpdateInventoryItemParams) {
       if (!snap.exists) throw new ItemNotFoundError();
       const currentData = (snap.data() || {}) as Record<string, unknown>;
       if (currentData.is_deleted === true) throw new ItemNotFoundError('삭제된 품목입니다.');
+      assertLotsAllowed(currentData, rawLots);
 
       const updatePayload: Record<string, unknown> = {};
 

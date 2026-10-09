@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { readLotOutCtx, lotPlanFromBody, lotHashPart } from './wireLotOut';
+import { readLotOutCtx, lotPlanFromBody, lotHashPart, assertLotsAllowed } from './wireLotOut';
 
 describe('wireLotOut', () => {
   describe('readLotOutCtx', () => {
@@ -77,4 +77,27 @@ describe('wireLotOut', () => {
       expect(hash1).toBe(JSON.stringify([{ lot_id: 'LOT-A', qty: 3 }, { lot_id: 'LOT-B', qty: 2 }]));
     });
   });
+
+  describe('assertLotsAllowed', () => {
+    const nonLotItem = { id: 'it-1', quantity: 10, lot_tracked: false, is_food: false };
+    const lotItem = { id: 'it-2', quantity: 10, lot_tracked: true };
+
+    it('비LOT 품목 + lots 없음(undefined/null/[]) → 예외 없음', () => {
+      expect(() => assertLotsAllowed(nonLotItem, undefined)).not.toThrow();
+      expect(() => assertLotsAllowed(nonLotItem, null)).not.toThrow();
+      expect(() => assertLotsAllowed(nonLotItem, [])).not.toThrow();
+    });
+
+    it('비LOT 품목 + lots 있음 → 400 LOT_NOT_TRACKED 예외 throw', () => {
+      expect(() => assertLotsAllowed(nonLotItem, [{ lot_id: 'lot-1', qty: 3 }])).toThrowError(
+        expect.objectContaining({ code: 'LOT_NOT_TRACKED', status: 400 })
+      );
+    });
+
+    it('LOT 품목 + lots 있음/없음 → 예외 없음', () => {
+      expect(() => assertLotsAllowed(lotItem, [{ lot_id: 'lot-1', qty: 3 }])).not.toThrow();
+      expect(() => assertLotsAllowed(lotItem, undefined)).not.toThrow();
+    });
+  });
 });
+
