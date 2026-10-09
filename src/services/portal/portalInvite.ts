@@ -27,6 +27,69 @@ export interface CreatePortalInviteResult {
   reissue_required?: boolean;
 }
 
+export interface BuildInviteIssueInput {
+  company_code: string; companyName: string; client_id: string; client_name: string;
+  email: string; name: string; caller_uid: string; purpose?: 'INVITE' | 'RESET';
+  portal_uid?: string; nowMs?: number; lang?: string;
+}
+
+export interface BuiltInviteIssue {
+  token: string; tokenHash: string; code: string; codeHash: string;
+  link: string; expiresAt: number; mailSubject: string; mailBody: string;
+  inviteDoc: Record<string, any>; savedMeta: CreatePortalInviteResult; result: CreatePortalInviteResult;
+}
+
+export function buildInviteIssue(input: BuildInviteIssueInput): BuiltInviteIssue {
+  const nowMs = input.nowMs ?? Date.now();
+  const lang = input.lang ?? 'ko';
+  const token = generateInviteToken();
+  const tokenHash = hashInviteToken(token);
+  const code = generateConfirmCode();
+  const codeHash = crypto.createHash('sha256').update(tokenHash + ':' + code).digest('hex');
+  const link = buildInviteLink(token, lang);
+  const expiresAt = nowMs + PORTAL_INVITE_CONSTANTS.expiresMs;
+
+  const isReset = input.purpose === 'RESET';
+  const mailSubject = isReset ? `[${input.companyName}] 고객 조회 포털 비밀번호 재설정` : `[${input.companyName}] 고객 조회 포털 초대`;
+  const mailBody = isReset
+    ? `${input.name}님, 안녕하세요.\n${input.companyName}에서 고객 조회 포털 비밀번호 재설정 링크를 안내해 드립니다.\n\n아래 링크를 눌러 비밀번호를 재설정해 주세요:\n${link}\n\n* 확인 코드는 담당자가 전화·문자로 따로 알려 드립니다.\n* 본 링크는 7일간 유효합니다.`
+    : `${input.name}님, 안녕하세요.\n${input.companyName}에서 고객 조회 포털에 초대합니다.\n\n아래 링크를 눌러 가입을 완료해 주세요:\n${link}\n\n* 확인 코드는 담당자가 전화·문자로 따로 알려 드립니다.\n* 본 링크는 7일간 유효합니다.`;
+
+  const inviteDoc: Record<string, any> = {
+    company_code: input.company_code, client_id: input.client_id, client_name: input.client_name,
+    email: input.email, name: input.name, purpose: input.purpose || 'INVITE', code_hash: codeHash,
+    code_attempters: {}, code_fail_total: 0, reserve_count: 0, status: 'PENDING',
+    expires_at: expiresAt, created_by: input.caller_uid, created_at: nowMs,
+    ...(input.portal_uid ? { portal_uid: input.portal_uid } : {}),
+  };
+
+  const savedMeta: CreatePortalInviteResult = {
+    invite_id: tokenHash, expires_at: expiresAt, mail: { subject: mailSubject }, reissue_required: true,
+  };
+  const result: CreatePortalInviteResult = {
+    invite_id: tokenHash, link, code, expires_at: expiresAt, mail: { subject: mailSubject, body: mailBody },
+  };
+
+  return { token, tokenHash, code, codeHash, link, expiresAt, mailSubject, mailBody, inviteDoc, savedMeta, result };
+}
+
+export function writeInviteIssueInTx(
+  tx: any, db: Firestore, issue: BuiltInviteIssue,
+  idempRef?: any, reqHash?: string, caller_uid?: string, nowMs: number = Date.now(),
+  revokedDocs?: Array<{ ref: any; reason: string }>
+): CreatePortalInviteResult {
+  if (revokedDocs) {
+    for (const item of revokedDocs) {
+      tx.update(item.ref, { status: 'REVOKED', revoked_reason: item.reason, revoked_at: nowMs, revoked_by: caller_uid || issue.inviteDoc.created_by });
+    }
+  }
+  tx.set(db.collection('PortalInvites').doc(issue.tokenHash), issue.inviteDoc);
+  if (idempRef && reqHash) {
+    tx.set(idempRef, { request_hash: reqHash, saved_response: issue.savedMeta, created_at: nowMs, uid: caller_uid || issue.inviteDoc.created_by });
+  }
+  return issue.result;
+}
+
 export async function createPortalInvite(
   db: Firestore,
   auth: CreatePortalInviteCaller,
@@ -114,40 +177,19 @@ export async function createPortalInvite(
     const compData = (compSnap.data() || {}) as { document_profile?: { company_name?: string }; company_name?: string };
     const companyName = compData.document_profile?.company_name || compData.company_name || auth.company_code;
 
-    const token = generateInviteToken();
-    const tokenHash = hashInviteToken(token);
-    const code = generateConfirmCode();
-    const codeHash = crypto.createHash('sha256').update(tokenHash + ':' + code).digest('hex');
-    const link = buildInviteLink(token, lang);
-    const expiresAt = nowMs + PORTAL_INVITE_CONSTANTS.expiresMs;
+    const issue = buildInviteIssue({
+      company_code: auth.company_code,
+      companyName,
+      client_id: body.client_id,
+      client_name: clientName,
+      email: normalizedEmail,
+      name: body.name,
+      caller_uid: auth.uid,
+      nowMs,
+      lang,
+    });
 
-    const mailSubject = `[${companyName}] 고객 조회 포털 초대`;
-    const mailBody = `${body.name}님, 안녕하세요.\n${companyName}에서 고객 조회 포털에 초대합니다.\n\n아래 링크를 눌러 가입을 완료해 주세요:\n${link}\n\n* 확인 코드는 담당자가 전화·문자로 따로 알려 드립니다.\n* 본 링크는 7일간 유효합니다.`;
-
-    const inviteDoc = {
-      company_code: auth.company_code, client_id: body.client_id, client_name: clientName,
-      email: normalizedEmail, name: body.name, purpose: 'INVITE', code_hash: codeHash,
-      code_attempters: {}, code_fail_total: 0, reserve_count: 0, status: 'PENDING',
-      expires_at: expiresAt, created_by: auth.uid, created_at: nowMs,
-    };
-
-    const savedMeta: CreatePortalInviteResult = {
-      invite_id: tokenHash, expires_at: expiresAt, mail: { subject: mailSubject }, reissue_required: true,
-    };
-
-    for (const doc of sameEmailSnap.docs) {
-      tx.update(doc.ref, { status: 'REVOKED', revoked_reason: 'REPLACED', revoked_at: nowMs, revoked_by: auth.uid });
-    }
-
-    tx.set(db.collection('PortalInvites').doc(tokenHash), inviteDoc);
-    tx.set(idempRef, { request_hash: reqHash, saved_response: savedMeta, created_at: nowMs, uid: auth.uid });
-
-    return {
-      invite_id: tokenHash,
-      link,
-      code,
-      expires_at: expiresAt,
-      mail: { subject: mailSubject, body: mailBody },
-    };
+    const revokedDocs = sameEmailSnap.docs.map((d: any) => ({ ref: d.ref, reason: 'REPLACED' }));
+    return writeInviteIssueInTx(tx, db, issue, idempRef, reqHash, auth.uid, nowMs, revokedDocs);
   });
 }
