@@ -19,6 +19,7 @@
         "check:api-smoke": "node scripts/harness/api-smoke.mjs",
         "test:rules": "firebase emulators:exec --only firestore --project demo-cobil-rules \"vitest run --config vitest.rules.config.mts\"",
         "test:ratelimit-emu": "firebase emulators:exec --only firestore --project demo-cobil-ratelimit \"vitest run --config vitest.ratelimit-emu.config.mts\"",
+        "test:lot-emu": "firebase emulators:exec --only firestore --project demo-cobil-lot \"vitest run --config vitest.lot-emu.config.mts\"",
         "harness": "node scripts/harness.mjs"
     },
     "dependencies": {
