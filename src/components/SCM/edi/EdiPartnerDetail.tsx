@@ -6,6 +6,11 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { EdiPartner } from './ediPartner.logic';
 import EdiStatusBar from './EdiStatusBar';
 import EdiConnectionForm from './EdiConnectionForm';
+import EdiItemMapTab from './EdiItemMapTab';
+import EdiCarrierMapTab from './EdiCarrierMapTab';
+import EdiPortalColumnsTab from './EdiPortalColumnsTab';
+import { useAuth } from '@/contexts/AuthContext';
+import { canEditEdiSettings } from './ediAccess.logic';
 
 interface EdiPartnerDetailProps {
   partner: EdiPartner;
@@ -48,6 +53,9 @@ export default function EdiPartnerDetail({
   error,
 }: EdiPartnerDetailProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const canEdit = canEditEdiSettings(appUser);
+  const [tab, setTab] = React.useState<'conn' | 'item' | 'carrier' | 'portal'>('conn');
 
   const getStatusText = () => {
     if (partner.status === 'SETUP') return t('구축 중');
@@ -100,25 +108,19 @@ export default function EdiPartnerDetail({
       />
 
       <div className="border-b border-zinc-200 dark:border-zinc-800">
-        <nav className="flex space-x-4">
-          <button
-            type="button"
-            className="py-3 px-1 border-b-2 border-indigo-600 text-sm font-semibold text-indigo-600 dark:text-indigo-400 min-h-[44px]"
-          >
-            {t('연결 정보')}
-          </button>
+        <nav className="flex space-x-4 overflow-x-auto min-w-0">
+          <button type="button" onClick={() => setTab('conn')} className={`py-3 px-1 border-b-2 text-sm font-semibold min-h-[44px] whitespace-nowrap ${tab === 'conn' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-zinc-500 hover:text-zinc-700'}`}>{t('연결 정보')}</button>
+          <button type="button" onClick={() => setTab('item')} className={`py-3 px-1 border-b-2 text-sm font-semibold min-h-[44px] whitespace-nowrap ${tab === 'item' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-zinc-500 hover:text-zinc-700'}`}>{t('품번 대응표')}({(partner as any).itemmap_count || 0})</button>
+          <button type="button" onClick={() => setTab('carrier')} className={`py-3 px-1 border-b-2 text-sm font-semibold min-h-[44px] whitespace-nowrap ${tab === 'carrier' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-zinc-500 hover:text-zinc-700'}`}>{t('운송사 코드')}({Object.keys(partner.carrier_map || {}).length})</button>
+          {partner.transport === 'PORTAL' && <button type="button" onClick={() => setTab('portal')} className={`py-3 px-1 border-b-2 text-sm font-semibold min-h-[44px] whitespace-nowrap ${tab === 'portal' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-zinc-500 hover:text-zinc-700'}`}>{t('포털 양식')}</button>}
         </nav>
       </div>
 
       <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 shadow-sm">
-        <EdiConnectionForm
-          partner={partner}
-          isActionLoading={isActionLoading}
-          onSave={onSave}
-          onTestConnection={onTestConnection}
-          onSaveSecret={onSaveSecret}
-          onDeleteSecret={onDeleteSecret}
-        />
+        {tab === 'conn' && <EdiConnectionForm partner={partner} isActionLoading={isActionLoading} onSave={onSave} onTestConnection={onTestConnection} onSaveSecret={onSaveSecret} onDeleteSecret={onDeleteSecret} />}
+        {tab === 'item' && <EdiItemMapTab partnerId={partner.partner_id} canEdit={canEdit} />}
+        {tab === 'carrier' && <EdiCarrierMapTab partner={partner} canEdit={canEdit} onSave={onSave} isActionLoading={isActionLoading} />}
+        {tab === 'portal' && partner.transport === 'PORTAL' && <EdiPortalColumnsTab partner={partner} canEdit={canEdit} onSave={onSave} isActionLoading={isActionLoading} />}
       </div>
     </div>
   );
