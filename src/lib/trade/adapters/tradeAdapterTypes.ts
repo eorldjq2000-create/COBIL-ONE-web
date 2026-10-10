@@ -67,6 +67,7 @@ export interface TradeObjectStore {
   read(key: string): Promise<Uint8Array>;
   promote(i: { uploadKey: string; finalKey: string }): Promise<void>;
   remove(key: string): Promise<void>;
+  presignDownload(i: { key: string; mime: TradeMime }): Promise<{ url: string; expiresInSec: 300 }>;
 }
 
 export const TRADE_LIMITS = {

@@ -146,5 +146,12 @@ export function createMemoryTradeStore(): TradeObjectStore & {
     async remove(targetPath: string) {
       storage.delete(targetPath);
     },
+    async presignDownload(i: { key: string; mime: TradeMime }) {
+      if (!FIN_REGEX.test(i.key)) throw new TradeAdapterError('STORE_ERROR');
+      return {
+        url: `memory://bucket/${i.key}?dl=1`,
+        expiresInSec: 300 as const,
+      };
+    },
   };
 }

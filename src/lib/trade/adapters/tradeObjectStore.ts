@@ -177,6 +177,14 @@ export function createR2TradeStore(deps: R2TradeStoreDeps): TradeObjectStore {
         throw new TradeAdapterError('STORE_ERROR');
       }
     },
+    async presignDownload(i: { key: string; mime: TradeMime }) {
+      if (!FIN_REGEX.test(i.key)) throw new TradeAdapterError('STORE_ERROR');
+      const cmd = new GetObjectCommand({ Bucket: bucketName, Key: i.key, ResponseContentType: i.mime, ResponseContentDisposition: 'inline' });
+      try {
+        const url = await presignFn(deps.client as any, cmd as any, { expiresIn: TRADE_LIMITS.presignExpiresSec });
+        return { url, expiresInSec: 300 as const };
+      } catch { throw new TradeAdapterError('STORE_ERROR'); }
+    },
   };
 
   return store;
