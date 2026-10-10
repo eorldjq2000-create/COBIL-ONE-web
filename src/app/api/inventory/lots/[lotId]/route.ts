@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/apiErrorResponse';
 import { filterByScope } from '@/lib/branch/serverScope';
 import { authorizeLotRead } from '@/lib/inventory/lots/lotReadAuth';
+import { parseFormat, lotExportLimit, xlsxResponse, traceSheets } from '@/lib/inventory/lots/lotXlsx';
 import { buildTrace } from '@/lib/inventory/lots/lotTimeline';
 import {
   readLot,
@@ -25,11 +26,21 @@ export async function GET(
       return NextResponse.json({ error: 'INVALID_LOT_ID' }, { status: 400 });
     }
 
+    const format = parseFormat(new URL(req.url).searchParams.get('format'));
+    if (format === null) {
+      return NextResponse.json({ error: 'INVALID_FORMAT' }, { status: 400 });
+    }
+
     const auth = await authorizeLotRead(req);
     if ('res' in auth) {
       return auth.res;
     }
     const { db, cc, scope, canViewSales, nowMs } = auth.ctx;
+
+    if (format === 'xlsx') {
+      const limitRes = await lotExportLimit(auth.ctx.uid);
+      if (limitRes) return limitRes;
+    }
 
     const lot = await readLot(db, cc, lotId);
     if (!lot || (scope !== 'ALL' && filterByScope([lot], scope).length === 0)) {
@@ -60,6 +71,7 @@ export async function GET(
           holds: holdsRes.truncated,
         },
       });
+      if (format === 'xlsx') return xlsxResponse('lot-trace', nowMs, traceSheets(trace));
       return NextResponse.json(trace);
     }
 
@@ -79,6 +91,7 @@ export async function GET(
         holds: holdsRes.truncated,
       },
     });
+    if (format === 'xlsx') return xlsxResponse('lot-trace', nowMs, traceSheets(trace));
     return NextResponse.json(trace);
   } catch (err: unknown) {
     return apiError(err);

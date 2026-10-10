@@ -5,6 +5,7 @@ import { getLotPolicy } from '@/lib/inventory/lotPolicy';
 import { isLotItem } from '@/lib/inventory/lots/lotGuard';
 import { summarizeLotMonth } from '@/lib/inventory/lots/summarizeLotMonth';
 import { authorizeLotRead } from '@/lib/inventory/lots/lotReadAuth';
+import { parseFormat, lotExportLimit, xlsxResponse, listSheets } from '@/lib/inventory/lots/lotXlsx';
 import {
   isLotFilter,
   buildItemRow,
@@ -48,12 +49,18 @@ export async function GET(req: NextRequest) {
     if (!isLotFilter(filter)) {
       return NextResponse.json({ error: 'INVALID_FILTER' }, { status: 400 });
     }
+    const format = parseFormat(searchParams.get('format'));
+    if (format === null) return NextResponse.json({ error: 'INVALID_FORMAT' }, { status: 400 });
 
     const auth = await authorizeLotRead(req);
     if ('res' in auth) {
       return auth.res;
     }
     const { db, cc, scope, nowMs } = auth.ctx;
+    if (format === 'xlsx') {
+      const limitRes = await lotExportLimit(auth.ctx.uid);
+      if (limitRes) return limitRes;
+    }
 
     const wh = await readWarehouse(db, cc, warehouseId);
     if (!wh || !warehouseInScope(scope, wh)) {
@@ -133,7 +140,7 @@ export async function GET(req: NextRequest) {
     const stats = await readMonthStats(db, cc, month);
     const month_ratio = summarizeLotMonth({ month, stats }).ratio;
 
-    return NextResponse.json({
+    const payload = {
       warehouse: { id: wh.id, name: wh.name },
       filter,
       items: filteredItems,
@@ -144,7 +151,9 @@ export async function GET(req: NextRequest) {
       policy: policyConf.policy,
       next_cursor: nextCursor,
       auto_out_truncated: autoOutTruncated,
-    });
+    };
+    if (format === 'xlsx') return xlsxResponse('lot-list', nowMs, listSheets(payload));
+    return NextResponse.json(payload);
   } catch (err: unknown) {
     return apiError(err);
   }

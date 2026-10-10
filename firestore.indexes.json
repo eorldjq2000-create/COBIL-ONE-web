@@ -997,29 +997,15 @@
       ]
     },
     {
-      "collectionGroup": "WaybillIssues",
-      "queryScope": "COLLECTION_GROUP",
-      "fields": [
-        {
-          "fieldPath": "state",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "recover_next_at",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "WaybillIssues",
+      "collectionGroup": "LotMovements",
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "shipment_id",
+          "fieldPath": "client_id",
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "created_at",
+          "fieldPath": "at",
           "order": "DESCENDING"
         }
       ]
