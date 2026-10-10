@@ -29,6 +29,7 @@ on:
           - inventory-snapshot
           - production-snapshot
           - sales-snapshot
+          - parcel-tracking
 
 jobs:
   cron:
@@ -95,6 +96,18 @@ jobs:
           HTTP_CODE=$(curl -sS -f -o /dev/null -w '%{http_code}' -X POST "$PROD_URL/api/cron/minutely-dispatcher" -H "Authorization: Bearer $CRON_SECRET")
           echo "minutely-dispatcher response: HTTP $HTTP_CODE"
           echo "### Minutely Dispatcher Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: HTTP $HTTP_CODE" >> $GITHUB_STEP_SUMMARY
+
+      - name: Trigger Parcel Tracking
+        if: ${{ !cancelled() && ((github.event_name == 'schedule' && github.event.schedule == '*/10 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'parcel-tracking'))) }}
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          echo "Triggering /api/cron/parcel-tracking..."
+          HTTP_CODE=$(curl -sS -f -o /dev/null -w '%{http_code}' -X POST "$PROD_URL/api/cron/parcel-tracking" -H "Authorization: Bearer $CRON_SECRET")
+          echo "parcel-tracking response: HTTP $HTTP_CODE"
+          echo "### Parcel Tracking Summary" >> $GITHUB_STEP_SUMMARY
           echo "- **Status**: HTTP $HTTP_CODE" >> $GITHUB_STEP_SUMMARY
 
       - name: Trigger Outbox Relay & OCR Sweep

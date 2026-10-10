@@ -18,6 +18,17 @@ export async function resolveCancelPending(
 ): Promise<ResolveIssueResult> {
   const { cc, issueId, issue, issuer, ctx, nowMs } = target;
 
+  const isCronActor = typeof actor?.uid === 'string' && (actor.uid.includes('cron') || actor.uid.startsWith('system:'));
+  if (isCronActor && typeof issue.cancel_requested_at === 'number' && nowMs - issue.cancel_requested_at < 120000) {
+    return {
+      status: 202,
+      body: {
+        state: issue.state,
+        code: 'IN_PROGRESS',
+      },
+    };
+  }
+
   let lookupRes: any;
   try {
     lookupRes = await issuer.lookup(issue.vendor_order_no, ctx);

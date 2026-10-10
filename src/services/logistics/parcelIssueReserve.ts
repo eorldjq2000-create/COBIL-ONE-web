@@ -163,6 +163,7 @@ export async function reserveIssue(
         state: 'PENDING',
         recipient: { ...input.recipient, address_detail: input.recipient.address_detail ?? null },
         recipient_purge_at: nowMs + 3 * 365 * 24 * 60 * 60 * 1000,
+        recover_next_at: nowMs + 600000,
         parcel: {
           item_name: input.parcel.item_name,
           size: input.parcel.size,
