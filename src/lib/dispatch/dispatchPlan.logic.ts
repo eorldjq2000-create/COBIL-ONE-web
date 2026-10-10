@@ -1,3 +1,8 @@
+export const STOP_INPUT_FIELDS = [
+  'shipment_id', 'address', 'address_detail', 'receiver_phone',
+  'lat', 'lng', 'weight_kg', 'weight_unknown_count',
+] as const;
+
 export interface StopWeightResult {
   weight_kg: number;
   unknown_count: number;
@@ -74,7 +79,8 @@ export interface PlanSheetSaveResult {
 export function planSheetSave(
   sheet: { status?: string; vehicle_snapshot?: { max_load_kg?: number | null }; stops?: any[] },
   prevStops: any[] = [],
-  nextStops: any[] = []
+  nextStops: any[] = [],
+  addedShipmentFields: Record<string, any> = {}
 ): PlanSheetSaveResult {
   if (!Array.isArray(nextStops)) {
     throw Object.assign(new Error('정차 목록 형식이 올바르지 않습니다.'), { status: 400 });
@@ -139,9 +145,27 @@ export function planSheetSave(
     totalWeight += weight_kg;
     totalUnknown += unknown_count;
 
+    const filteredStop: Record<string, any> = {};
+    for (const key of STOP_INPUT_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(stop, key) && stop[key] !== undefined) {
+        filteredStop[key] = stop[key];
+      }
+    }
+
+    const addedMeta = !prevMatch && addedShipmentFields ? addedShipmentFields[stop.shipment_id] : null;
+    const newStopDisplay = prevMatch
+      ? {}
+      : {
+          client_id: addedMeta?.client_id ?? null,
+          client_name: addedMeta?.client_name ?? null,
+          shipment_no: addedMeta?.shipment_no ?? null,
+          items_summary: addedMeta?.items_summary ?? null,
+        };
+
     return {
-      ...prevMatch,
-      ...stop,
+      ...(prevMatch || {}),
+      ...newStopDisplay,
+      ...filteredStop,
       seq: idx + 1,
       weight_kg,
       weight_unknown_count: unknown_count,

@@ -2,7 +2,7 @@ import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { readBranchSwitch } from '@/lib/branch/serverScope';
 import { canSeeDoc } from '@/lib/branch/branchScope';
 import { docBranchUid } from '@/lib/branch/docBranch';
-import { nextSheetNo, planSheetSave } from '@/lib/dispatch/dispatchPlan.logic';
+import { nextSheetNo, planSheetSave, summarizeItems } from '@/lib/dispatch/dispatchPlan.logic';
 import { geocodeAddress } from '@/lib/dispatch/geocode';
 
 export const err = (msg: string, status: number, code?: string) =>
@@ -72,9 +72,10 @@ export async function updateDispatchSheet(
     if (sheetData.version !== input.version) throw err('배차표 버전이 일치하지 않습니다. 새로고침 후 다시 시도하세요.', 409, 'VERSION_CONFLICT');
     if (sheetData.status === 'DONE' || sheetData.status === 'CANCELED') throw err('완료되었거나 취소된 배차표는 수정할 수 없습니다.', 409, 'INVALID_STATUS');
 
-    const planResult = planSheetSave(sheetData, sheetData.stops || [], geocodedStops);
+    const initialPlan = planSheetSave(sheetData, sheetData.stops || [], geocodedStops);
     const addedShipSnaps: Array<{ ref: any; id: string }> = [];
-    for (const sid of planResult.addedShipmentIds) {
+    const addedShipmentFields: Record<string, any> = {};
+    for (const sid of initialPlan.addedShipmentIds) {
       const sRef = db.collection('Companies').doc(cc).collection('Shipments').doc(sid);
       const sSnap = await tx.get(sRef);
       if (!sSnap.exists) throw err(`출하 문서를 찾을 수 없습니다: ${sid}`, 404, 'SHIPMENT_NOT_FOUND');
@@ -83,7 +84,15 @@ export async function updateDispatchSheet(
       if (sData.status === 'DELIVERED' || sData.status === 'CANCELED') throw err('완료되었거나 취소된 출하는 배차할 수 없습니다.', 409, 'INVALID_SHIPMENT_STATUS');
       if (sData.tracking_number || sData.delivery_method === 'PARCEL') throw err('택배 송장이 발급된 출하는 배차할 수 없습니다.', 409, 'PARCEL_SHIPMENT');
       addedShipSnaps.push({ ref: sRef, id: sid });
+      const itemsSummary = sData.items_summary ?? (Array.isArray(sData.items) && sData.items.length > 0 ? summarizeItems(sData.items) : null);
+      addedShipmentFields[sid] = {
+        client_id: sData.client_id ?? null,
+        client_name: sData.client_name ?? null,
+        shipment_no: sData.shipment_no ?? null,
+        items_summary: itemsSummary ?? null,
+      };
     }
+    const planResult = planSheetSave(sheetData, sheetData.stops || [], geocodedStops, addedShipmentFields);
 
     const removedShipRefs: any[] = [];
     for (const sid of planResult.removedShipmentIds) {
