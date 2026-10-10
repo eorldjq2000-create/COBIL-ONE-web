@@ -153,7 +153,7 @@ export function resolveLotWrite(input: ResolveLotWriteInput) {
       const curRem = map.has(cand.lot.id) ? map.get(cand.lot.id)!.rem : (cand.lot.lot_remaining_qty ?? 0);
       const curHld = map.has(cand.lot.id) ? map.get(cand.lot.id)!.hold : (cand.lot.hold_qty ?? 0);
       map.set(cand.lot.id, { lotDoc: cand.lot, rem: curRem - take, hold: curHld, used: (map.get(cand.lot.id)?.used ?? 0) + take });
-      autoConsumes.push({ lot_id: cand.lot.id, lot_number: cand.lot.lot_number, qty: take, open_qty: curRem - take });
+      autoConsumes.push({ lot_id: cand.lot.id, lot_number: cand.lot.lot_number, qty: take, open_qty: take });
     }
     if (satisfied < need) throw new LotGuardError('LOT_SELECT_REQUIRED', 409, { need: need - satisfied, blocked });
     currentA -= satisfied;
