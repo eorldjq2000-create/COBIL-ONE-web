@@ -9,30 +9,30 @@ export interface GenerateDocNumberOptions {
   transaction?: Transaction; // 외부 트랜잭션이 있을 경우 주입
 }
 
-/**
- * 기업 및 도메인별 원자적 문서 일련번호 채번 엔진
- * 포맷: {PREFIX}-{YYYYMM}-{00001} (월별 순번 리셋)
- */
-export async function generateDocNumber(options: GenerateDocNumberOptions): Promise<string> {
-  const {
-    company_code,
-    prefix,
-    date = new Date(),
-    padding = 5,
-    transaction: externalTx,
-  } = options;
+export interface DocCounterRead {
+  ref: FirebaseFirestore.DocumentReference;
+  prefix: string;
+  yearMonth: string;
+  nextSeq: number;
+  padding: number;
+  written: boolean;
+}
 
-  if (!company_code || !prefix) {
+function assertCounterOptions(o: { company_code?: string; prefix?: string }): void {
+  if (!o.company_code || !o.prefix) {
     throw new Error('company_code and prefix are required for doc numbering.');
   }
+}
 
-  // KST 기준 연월 계산 (YYYYMM)
+function counterTarget(options: { company_code: string; prefix: string; date?: Date }) {
+  const { company_code, prefix, date = new Date() } = options;
   const kstDate = new Date(date.getTime() + 9 * 60 * 60 * 1000);
   const year = kstDate.getUTCFullYear();
   const month = String(kstDate.getUTCMonth() + 1).padStart(2, '0');
   const yearMonth = `${year}${month}`;
 
-  const counterDocId = `${prefix.toUpperCase()}_${yearMonth}`;
+  const prefixUpper = prefix.toUpperCase();
+  const counterDocId = `${prefixUpper}_${yearMonth}`;
   const adminDb = getAdminDb();
   const counterRef = adminDb
     .collection('Companies')
@@ -40,33 +40,62 @@ export async function generateDocNumber(options: GenerateDocNumberOptions): Prom
     .collection('DocCounters')
     .doc(counterDocId);
 
-  const executeInTx = async (tx: Transaction): Promise<string> => {
-    const snap = await tx.get(counterRef);
-    let nextSeq = 1;
+  return { prefix: prefixUpper, yearMonth, counterRef };
+}
 
-    if (snap.exists) {
-      const currentSeq = Number(snap.data()?.current_seq || 0);
-      nextSeq = currentSeq + 1;
-    }
+// ponytail: 한 트랜잭션에서 같은 접두어 2개는 같은 번호가 나온다 — 필요해지면 count 인자 추가
+export async function readDocCounter(
+  tx: Transaction,
+  options: Omit<GenerateDocNumberOptions, 'transaction'>
+): Promise<DocCounterRead> {
+  assertCounterOptions(options);
+  const { prefix, yearMonth, counterRef } = counterTarget(options);
+  const snap = await tx.get(counterRef);
+  const nextSeq = snap.exists ? Number(snap.data()?.current_seq || 0) + 1 : 1;
 
-    tx.set(
-      counterRef,
-      {
-        prefix: prefix.toUpperCase(),
-        year_month: yearMonth,
-        current_seq: nextSeq,
-        updated_at: new Date().toISOString(),
-      },
-      { merge: true }
-    );
-
-    const seqStr = String(nextSeq).padStart(padding, '0');
-    return `${prefix.toUpperCase()}-${yearMonth}-${seqStr}`;
+  return {
+    ref: counterRef,
+    prefix,
+    yearMonth,
+    nextSeq,
+    padding: options.padding ?? 5,
+    written: false,
   };
+}
+
+export function writeDocCounter(tx: Transaction, read: DocCounterRead): string {
+  if (read.written) {
+    throw new Error('DOC_COUNTER_ALREADY_WRITTEN');
+  }
+
+  tx.set(
+    read.ref,
+    {
+      prefix: read.prefix,
+      year_month: read.yearMonth,
+      current_seq: read.nextSeq,
+      updated_at: new Date().toISOString(),
+    },
+    { merge: true }
+  );
+
+  read.written = true;
+  return `${read.prefix}-${read.yearMonth}-${String(read.nextSeq).padStart(read.padding, '0')}`;
+}
+
+/**
+ * 기업 및 도메인별 원자적 문서 일련번호 채번 엔진
+ * 포맷: {PREFIX}-{YYYYMM}-{00001} (월별 순번 리셋)
+ */
+export async function generateDocNumber(options: GenerateDocNumberOptions): Promise<string> {
+  assertCounterOptions(options);
+
+  const { transaction: externalTx, ...rest } = options;
+  const run = async (tx: Transaction) => writeDocCounter(tx, await readDocCounter(tx, rest));
 
   if (externalTx) {
-    return await executeInTx(externalTx);
+    return await run(externalTx);
   } else {
-    return await adminDb.runTransaction(executeInTx);
+    return await getAdminDb().runTransaction(run);
   }
 }
