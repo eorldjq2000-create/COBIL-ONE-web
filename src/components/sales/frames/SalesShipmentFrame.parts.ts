@@ -1,30 +1,79 @@
-import { toast } from "sonner";
+export type ApiFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-export async function downloadEdi856(
-  apiFetch: any,
-  orderId: string,
-  t: (key: string) => string
-): Promise<void> {
+export interface ApiResult<T> {
+  ok: boolean;
+  status: number;
+  data: T | null;
+  code: string | null;
+}
+
+export const SHIPMENTS_URL = '/api/logistics/shipments';
+export const EDI_PARTNERS_URL = '/api/scm/edi/partners';
+export const ASN_PREVIEW_URL = '/api/scm/edi/outbound/preview';
+export const ASN_GENERATE_URL = '/api/scm/edi/outbound';
+
+async function parseResponse<T>(res: Response): Promise<ApiResult<T>> {
   try {
-    const res = await apiFetch('/api/scm/edi856/sftp', { method: 'POST', body: JSON.stringify({ orderId }) });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      toast.error(data.error || 'EDI 856 처리 실패');
-      return;
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) {
+      return { ok: true, status: res.status, data: body as T, code: null };
     }
-    if (data.mode === 'auto') {
-      toast.success(t('거래처 SFTP로 자동 전송되었습니다.'));
-      return;
-    }
-    const blob = new Blob([data.ediText], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `EDI856_ASN_${orderId}.edi`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success(t('ASN 파일이 다운로드되었습니다.'));
-  } catch (err: any) {
-    toast.error(err.message || 'EDI 856 요청 실패');
+    const code = body.code ?? body.error ?? 'INTERNAL_ERROR';
+    return { ok: false, status: res.status, data: null, code: String(code) };
+  } catch {
+    return { ok: false, status: res.status, data: null, code: 'INTERNAL_ERROR' };
+  }
+}
+
+export async function fetchShipments(apiFetch: ApiFetch): Promise<ApiResult<{ shipments: any[] }>> {
+  try {
+    const res = await apiFetch(SHIPMENTS_URL);
+    return await parseResponse<{ shipments: any[] }>(res);
+  } catch {
+    return { ok: false, status: 0, data: null, code: 'NETWORK_ERROR' };
+  }
+}
+
+export async function fetchEdiPartners(apiFetch: ApiFetch): Promise<ApiResult<{ partners: any[] }>> {
+  try {
+    const res = await apiFetch(EDI_PARTNERS_URL);
+    return await parseResponse<{ partners: any[] }>(res);
+  } catch {
+    return { ok: false, status: 0, data: null, code: 'NETWORK_ERROR' };
+  }
+}
+
+export async function requestAsnPreview(apiFetch: ApiFetch, shipmentId: string): Promise<ApiResult<any>> {
+  try {
+    const res = await apiFetch(ASN_PREVIEW_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shipment_id: shipmentId }),
+    });
+    return await parseResponse<any>(res);
+  } catch {
+    return { ok: false, status: 0, data: null, code: 'NETWORK_ERROR' };
+  }
+}
+
+export async function requestAsnGenerate(
+  apiFetch: ApiFetch,
+  args: { shipmentId: string; planHash: string; idemKey: string }
+): Promise<ApiResult<any>> {
+  try {
+    const res = await apiFetch(ASN_GENERATE_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': args.idemKey,
+      },
+      body: JSON.stringify({
+        shipment_id: args.shipmentId,
+        plan_hash: args.planHash,
+      }),
+    });
+    return await parseResponse<any>(res);
+  } catch {
+    return { ok: false, status: 0, data: null, code: 'NETWORK_ERROR' };
   }
 }

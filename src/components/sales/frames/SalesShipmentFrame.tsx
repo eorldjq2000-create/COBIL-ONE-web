@@ -8,11 +8,13 @@ import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { toast } from 'sonner';
 import { getScopedDocs } from "@/lib/branch/clientScope";
-import { downloadEdi856 } from "./SalesShipmentFrame.parts";
+import ShipmentAsnTable from "./ShipmentAsnTable";
+import { useShipmentAsn } from "@/hooks/scm/useShipmentAsn";
 
 interface SalesShipmentFrameProps { salesOrders: any[]; canWrite: boolean; onRefresh?: () => void; }
 export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }: SalesShipmentFrameProps) {
   const { t } = useLanguage(), { appUser } = useAuth(), apiFetch = useApiClient();
+  const asn = useShipmentAsn();
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState("");
@@ -27,7 +29,6 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
       .catch(console.error);
   }, [appUser]);
   const pendingOrders = salesOrders.filter(o => !['SHIPPED', 'CANCELED', 'CANCELLED', 'REJECTED'].includes(o.status));
-  const shippedOrders = salesOrders.filter(o => o.status === 'SHIPPED');
   const handleQtyChange = (orderId: string, itemKey: string, val: number, maxQty: number) => {
     const clamped = Math.max(0, Math.min(maxQty, Math.floor(val)));
     setLineQtys(prev => ({ ...prev, [orderId]: { ...(prev[orderId] || {}), [itemKey]: isNaN(clamped) ? 0 : clamped } }));
@@ -73,12 +74,10 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
       delete orderLinesHashRef.current[orderId];
       toast.success(t('성공적으로 출하 처리되었습니다.'));
       if (onRefresh) onRefresh();
+      asn.reload();
     } catch (err: any) {
       toast.error(err.message || t('출하 처리 실패'));
     } finally { setSubmittingId(null); }
-  };
-  const handleEdiDownload = (orderId: string) => {
-    void downloadEdi856(apiFetch, orderId, t);
   };
   return (
     <div className="w-full h-full p-6 bg-slate-50 dark:bg-neutral-900 overflow-y-auto">
@@ -157,30 +156,9 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
         </div>
         <div className="space-y-4 pt-6">
           <h2 className="text-lg font-bold text-slate-700 dark:text-neutral-300 flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-emerald-500" />{t('최근 출하 완료 이력')} ({shippedOrders.length})
+            <CheckCircle2 className="w-5 h-5 text-emerald-500" />{t('최근 출하 완료 이력')} ({asn.rows.length})
           </h2>
-          <div className="bg-white dark:bg-neutral-800 rounded-xl border border-slate-200 dark:border-neutral-700 overflow-hidden">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-100 dark:bg-neutral-900/50 text-slate-600 dark:text-neutral-400 border-b border-slate-200 dark:border-neutral-700">
-                <tr><th className="p-4">{t('수주명')}</th><th className="p-4">{t('거래처')}</th><th className="p-4">{t('금액')}</th><th className="p-4">{t('상태')}</th></tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-neutral-700">
-                {shippedOrders.slice(0, 5).map((order) => (
-                  <tr key={order.id} className="hover:bg-slate-50 dark:hover:bg-neutral-750">
-                    <td className="p-4 font-medium text-slate-800 dark:text-white">{order.title}</td>
-                    <td className="p-4 text-slate-600 dark:text-neutral-400">{order.client}</td>
-                    <td className="p-4 font-semibold text-slate-800 dark:text-white">₩{(order.amount || 0).toLocaleString()}</td>
-                    <td className="p-4 flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">
-                        <CheckCircle2 className="w-3.5 h-3.5" />{t('출하 완료')}
-                      </span>
-                      <button onClick={() => handleEdiDownload(order.id)} className="px-2 py-1 text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950 dark:hover:bg-indigo-900 text-indigo-600 dark:text-indigo-400 rounded border border-indigo-200 dark:border-indigo-800 transition">EDI 856 받기</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ShipmentAsnTable rows={asn.rows} loading={asn.loading} error={asn.error} onSent={asn.reload} />
         </div>
       </div>
     </div>

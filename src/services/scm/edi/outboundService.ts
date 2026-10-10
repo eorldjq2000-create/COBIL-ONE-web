@@ -53,6 +53,7 @@ export async function previewAsn(
   const partner = active[0];
   if (!canSeeDoc(actor.userData, switchOn, partner, actor.uid)) throw new EdiServiceError(404, 'PARTNER_NOT_FOUND');
   if (partner.status === 'PAUSED') throw new EdiServiceError(409, 'PARTNER_PAUSED');
+  if (partner.status === 'SETUP') throw new EdiServiceError(409, 'EDI_PARTNER_NOT_LIVE');
 
   const mapSnap = await db.collection('Companies').doc(cc).collection('EdiPartners').doc(partner.id).collection('ItemMap').limit(5000).get();
   const mapEntries: EdiItemMapEntry[] = mapSnap.docs ? mapSnap.docs.map((d: any) => d.data()) : [];
@@ -117,6 +118,7 @@ export async function generateAsn(
     const partner = active[0];
     if (!canSeeDoc(actor.userData, switchOn, partner, actor.uid)) throw new EdiServiceError(404, 'PARTNER_NOT_FOUND');
     if (partner.status === 'PAUSED') throw new EdiServiceError(409, 'PARTNER_PAUSED');
+    if (partner.status === 'SETUP') throw new EdiServiceError(409, 'EDI_PARTNER_NOT_LIVE');
 
     const partnerRef = db.collection('Companies').doc(cc).collection('EdiPartners').doc(partner.id);
     const mapSnap = await tx.get(partnerRef.collection('ItemMap').limit(5000));
