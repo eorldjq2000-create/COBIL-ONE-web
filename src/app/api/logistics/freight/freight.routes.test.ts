@@ -1,33 +1,39 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { GET as getFreight } from './route';
 import { GET as getSummary } from './summary/route';
+import { PATCH as patchCost } from './[costId]/route';
+import { PUT as putParcel } from './parcel/[shipmentId]/route';
+import { POST as postClose } from './close/route';
+import { DELETE as deleteClose } from './close/[month]/route';
 
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
   checkViewPermission: vi.fn(),
+  requireWarehouseWrite: vi.fn(),
   listFreight: vi.fn(),
   loadMonthCosts: vi.fn(),
   buildFreightWorkbook: vi.fn(),
+  updateFreightCost: vi.fn(),
+  putParcelFreight: vi.fn(),
+  closeFreightMonth: vi.fn(),
+  reopenFreightMonth: vi.fn(),
 }));
 
 vi.mock('@/lib/firebaseAdmin', () => ({ db: {} }));
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
-vi.mock('@/utils/permissions/serverPermissions', () => ({
-  checkViewPermission: mocks.checkViewPermission,
-}));
-vi.mock('@/services/logistics/freightLedgerRead', () => ({
-  listFreight: mocks.listFreight,
-  loadMonthCosts: mocks.loadMonthCosts,
-}));
-vi.mock('@/services/logistics/freightXlsx', () => ({
-  buildFreightWorkbook: mocks.buildFreightWorkbook,
-}));
+vi.mock('@/utils/permissions/serverPermissions', () => ({ checkViewPermission: mocks.checkViewPermission }));
+vi.mock('@/lib/dispatch/requireWarehouseWrite', () => ({ requireWarehouseWrite: mocks.requireWarehouseWrite }));
+vi.mock('@/services/logistics/freightLedgerRead', () => ({ listFreight: mocks.listFreight, loadMonthCosts: mocks.loadMonthCosts }));
+vi.mock('@/services/logistics/freightXlsx', () => ({ buildFreightWorkbook: mocks.buildFreightWorkbook }));
+vi.mock('@/services/logistics/freightLedgerWrite', () => ({ updateFreightCost: mocks.updateFreightCost, putParcelFreight: mocks.putParcelFreight }));
+vi.mock('@/services/logistics/freightClose', () => ({ closeFreightMonth: mocks.closeFreightMonth, reopenFreightMonth: mocks.reopenFreightMonth }));
 
-describe('freight routes (DSP-I1a)', () => {
+describe('freight routes (DSP-I1a & DSP-I1b)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.checkViewPermission.mockResolvedValue(true);
+    mocks.requireWarehouseWrite.mockResolvedValue(null);
   });
 
   const authUser = { uid: 'u1', userData: { company_code: 'COMP_A', role: 'admin' } };
@@ -138,6 +144,56 @@ describe('freight routes (DSP-I1a)', () => {
       );
       expect(res.headers.get('Content-Disposition')).toBe('attachment; filename="freight-202610.xlsx"');
       expect(await res.text()).toBe('fake-xlsx-content');
+    });
+  });
+
+  describe('DSP-I1b routes (PATCH, PUT, POST close, DELETE close)', () => {
+    it('인증/권한 실패 시 401/403 및 서비스 호출 0', async () => {
+      mocks.verifyUser.mockResolvedValue({ error: '인증 필요', status: 401 });
+      const res1 = await patchCost(new NextRequest('http://localhost/api/logistics/freight/SHEET_1', { method: 'PATCH' }), { params: Promise.resolve({ costId: 'SHEET_1' }) });
+      expect(res1.status).toBe(401);
+      expect(mocks.updateFreightCost).not.toHaveBeenCalled();
+
+      mocks.verifyUser.mockResolvedValue(authUser);
+      mocks.requireWarehouseWrite.mockResolvedValue(NextResponse.json({ error: '권한 부족' }, { status: 403 }));
+      const res2 = await putParcel(new NextRequest('http://localhost/api/logistics/freight/parcel/sh1', { method: 'PUT' }), { params: Promise.resolve({ shipmentId: 'sh1' }) });
+      expect(res2.status).toBe(403);
+      expect(mocks.putParcelFreight).not.toHaveBeenCalled();
+
+      mocks.verifyUser.mockResolvedValue({ uid: 'u1', userData: { company_code: 'COMP_A', role: 'user' } });
+      const res3 = await postClose(new NextRequest('http://localhost/api/logistics/freight/close', { method: 'POST' }));
+      expect(res3.status).toBe(403);
+      expect(mocks.closeFreightMonth).not.toHaveBeenCalled();
+    });
+
+    it('정상 전달(userData.company_code 사용) 및 4xx/500 전파', async () => {
+      mocks.verifyUser.mockResolvedValue(authUser);
+      mocks.updateFreightCost.mockResolvedValue({ ok: true });
+      mocks.putParcelFreight.mockResolvedValue({ ok: true });
+      mocks.closeFreightMonth.mockResolvedValue({ closed: true });
+      mocks.reopenFreightMonth.mockResolvedValue({ reopened: true });
+
+      const resPatch = await patchCost(new NextRequest('http://localhost/api/logistics/freight/SHEET_1?cc=OTHER', { method: 'PATCH', body: '{"amount":100}' }), { params: Promise.resolve({ costId: 'SHEET_1' }) });
+      expect(resPatch.status).toBe(200);
+      expect(mocks.updateFreightCost).toHaveBeenCalledWith(expect.anything(), 'COMP_A', 'SHEET_1', { amount: 100 }, expect.anything());
+
+      const resPut = await putParcel(new NextRequest('http://localhost/api/logistics/freight/parcel/sh1', { method: 'PUT', body: '{"amount":200}' }), { params: Promise.resolve({ shipmentId: 'sh1' }) });
+      expect(resPut.status).toBe(200);
+
+      const resClose = await postClose(new NextRequest('http://localhost/api/logistics/freight/close', { method: 'POST', body: '{"month":"2026-10"}' }));
+      expect(resClose.status).toBe(200);
+
+      const resReopen = await deleteClose(new NextRequest('http://localhost/api/logistics/freight/close/2026-10', { method: 'DELETE', body: '{"reason":"사유"}' }), { params: Promise.resolve({ month: '2026-10' }) });
+      expect(resReopen.status).toBe(200);
+
+      mocks.updateFreightCost.mockRejectedValue(Object.assign(new Error('잘못된 ID'), { status: 400, code: 'INVALID_ID' }));
+      const resBad = await patchCost(new NextRequest('http://localhost/api/logistics/freight/bad', { method: 'PATCH' }), { params: Promise.resolve({ costId: 'bad' }) });
+      expect(resBad.status).toBe(400);
+
+      mocks.updateFreightCost.mockRejectedValue(new Error('비밀 DB 에러'));
+      const res500 = await patchCost(new NextRequest('http://localhost/api/logistics/freight/SHEET_1', { method: 'PATCH' }), { params: Promise.resolve({ costId: 'SHEET_1' }) });
+      expect(res500.status).toBe(500);
+      expect(await res500.text()).not.toContain('비밀 DB 에러');
     });
   });
 });
