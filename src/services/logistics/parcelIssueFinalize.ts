@@ -2,12 +2,12 @@ import { normalizeTrackingNo } from '@/lib/logistics/waybill/waybill';
 import { prepareAttachWaybill, ALLOWED_WAYBILL_STATUSES } from '@/lib/logistics/waybill/waybillWrite';
 import { getShipmentStatus } from '@/lib/logistics/shipmentStatus';
 import { nextTrackingAt } from '@/lib/logistics/waybill/trackingSchedule';
-import { readParcelIdemLog } from '@/lib/logistics/parcelIdempotencyLog';
 import { readRefundState, writeRefundUsage } from '@/services/usage/meteredUsage';
 import { writeUsageExtras } from '@/services/usage/usageMonthly';
 import { usageMonthId } from '@/lib/usage/usageFeatures';
-import { planTransition, type IssueState } from './parcelIssueTransitions';
+import { planTransition, type IssueState, type TransitionActor } from './parcelIssueTransitions';
 import type { IssueResult } from '@/lib/logistics/issue/classifyHttp';
+import { readIdemSync, writeIdemSync } from './parcelIssueIdemSync';
 
 const FIXED_ERROR_MSGS: Record<string, string> = {
   INVALID_INPUT: '입력값이 올바르지 않습니다.', RECIPIENT_INVALID: '수취인 정보가 올바르지 않습니다.',
@@ -17,7 +17,11 @@ const FIXED_ERROR_MSGS: Record<string, string> = {
 };
 
 export interface FinalizeBoxActor { uid: string; company_code: string; [key: string]: unknown; }
-export interface FinalizeBoxOptions { cc: string; issueId: string; result: IssueResult; nowMs: number; preCall?: boolean; }
+export interface FinalizeBoxOptions {
+  cc: string; issueId: string; result: IssueResult; nowMs: number; preCall?: boolean;
+  from?: IssueState[]; transitionActor?: TransitionActor;
+  failedExtra?: { was_unknown: true; relookup_at: number; failed_reason?: string; failed_by?: string };
+}
 
 export async function finalizeBox(
   db: any,
@@ -25,6 +29,8 @@ export async function finalizeBox(
   options: FinalizeBoxOptions
 ): Promise<{ issue_id: string; state: IssueState; tracking_number?: string; error_code?: string }> {
   const { cc, issueId, result, nowMs } = options;
+  const allowedFrom = options.from ?? ['PENDING'];
+  const transitionActor = options.transitionActor ?? 'FINALIZE';
 
   return db.runTransaction(async (tx: any) => {
     // 1. Reads
@@ -32,7 +38,7 @@ export async function finalizeBox(
     const issueSnap = await tx.get(issueRef);
     if (!issueSnap.exists) throw Object.assign(new Error('발행 건을 찾을 수 없습니다.'), { status: 404, code: 'ISSUE_NOT_FOUND' });
     const issueData = issueSnap.data();
-    if (issueData.state !== 'PENDING') {
+    if (!allowedFrom.includes(issueData.state)) {
       return { issue_id: issueId, state: issueData.state, tracking_number: issueData.tracking_number, error_code: issueData.error_code };
     }
 
@@ -43,27 +49,18 @@ export async function finalizeBox(
 
     const shipRef = db.collection('Companies').doc(cc).collection('Shipments').doc(issueData.shipment_id);
     const contractRef = db.collection('Companies').doc(cc).collection('CarrierContracts').doc(issueData.carrier_code);
-    const [shipSnap, contractSnap, idemLog] = await Promise.all([
-      tx.get(shipRef),
-      tx.get(contractRef),
-      readParcelIdemLog(tx, db, cc, 'parcel_issue', issueData.op_key),
+    const [shipSnap, contractSnap, idemSync] = await Promise.all([
+      tx.get(shipRef), tx.get(contractRef), readIdemSync(tx, db, cc, issueData, issueId),
     ]);
     const shipData = shipSnap.exists ? shipSnap.data() : {};
     const contractDoc = contractSnap.exists ? contractSnap.data() : {};
-
-    const siblingIds: string[] = idemLog.existing?.issue_ids || [];
-    const otherSnaps = await Promise.all(
-      siblingIds.filter((id: string) => id !== issueId).map((id: string) => tx.get(db.collection('Companies').doc(cc).collection('WaybillIssues').doc(id)))
-    );
 
     let dupSnap: any = null, ledgerSnap: any = null, refundState: any = null;
     const normTracking = effResult.ok === true ? normalizeTrackingNo(effResult.trackingNumber) : null;
 
     if (effResult.ok === true && normTracking) {
       dupSnap = await tx.get(db.collection('Companies').doc(cc).collection('Shipments').where('tracking_numbers', 'array-contains', normTracking));
-      if (issueData.coin_ledger_id) {
-        ledgerSnap = await tx.get(db.collection('Companies').doc(cc).collection('CoinTransactions').doc(issueData.coin_ledger_id));
-      }
+      if (issueData.coin_ledger_id) ledgerSnap = await tx.get(db.collection('Companies').doc(cc).collection('CoinTransactions').doc(issueData.coin_ledger_id));
     } else if (effResult.ok === false) {
       refundState = await readRefundState(tx, db, { cc, feature: 'waybill_issue', unitKey: issueId });
     }
@@ -92,11 +89,8 @@ export async function finalizeBox(
           );
           if (prep.idempotent) {
             const match = (shipData.waybills || []).find((w: any) => (normalizeTrackingNo(w.tracking_number) ?? w.tracking_number?.toUpperCase()) === normTracking);
-            if (match?.issue_id === issueId) {
-              targetState = 'ISSUED'; nextWaybills = shipData.waybills || [];
-            } else {
-              targetState = 'UNKNOWN'; errorCode = 'DUPLICATE_TRACKING_IN_SHIPMENT';
-            }
+            if (match?.issue_id === issueId) { targetState = 'ISSUED'; nextWaybills = shipData.waybills || []; }
+            else { targetState = 'UNKNOWN'; errorCode = 'DUPLICATE_TRACKING_IN_SHIPMENT'; }
           } else {
             targetState = 'ISSUED'; shipmentUpdate = prep.updateData; nextWaybills = prep.nextWaybills;
           }
@@ -116,11 +110,20 @@ export async function finalizeBox(
       errorCode = /^[A-Z0-9_]{1,40}$/.test(rawCode) ? rawCode : 'CALL_TIMEOUT';
     }
 
+    // 2-1. Same state result is not a transition
+    if (issueData.state === targetState) {
+      const sameUpdates: Record<string, any> = { last_lookup_at: nowMs };
+      if (errorCode !== undefined) sameUpdates.error_code = errorCode;
+      tx.set(issueRef, sameUpdates, { merge: true });
+      writeIdemSync(tx, idemSync, { issueId, state: targetState, error_code: errorCode, waybills: shipData.waybills || [], nowMs });
+      return { issue_id: issueId, state: targetState, ...(errorCode ? { error_code: errorCode } : {}) };
+    }
+
     // 3. Counter transitions
     const trans = planTransition({
-      from: 'PENDING', to: targetState,
+      from: issueData.state, to: targetState,
       counterValues: { in_flight: contractDoc.in_flight || 0, parcel_issue_pending: shipData.parcel_issue_pending || 0 },
-      ctx: { actor: 'FINALIZE' },
+      ctx: { actor: transitionActor },
     });
     if (!trans.ok) throw Object.assign(new Error(trans.code), { status: 409, code: trans.code });
 
@@ -138,9 +141,7 @@ export async function finalizeBox(
       }
       const issueRefVal = effResult.ok === true ? effResult.issueRef || null : null;
       tx.set(issueRef, { state: 'ISSUED', tracking_number: normTracking, issue_ref: issueRefVal, finalized_at: nowMs }, { merge: true });
-      if (issueData.coin_ledger_id) {
-        tx.update(db.collection('Companies').doc(cc).collection('CoinTransactions').doc(issueData.coin_ledger_id), { status: 'COMPLETED' });
-      }
+      if (issueData.coin_ledger_id) tx.update(db.collection('Companies').doc(cc).collection('CoinTransactions').doc(issueData.coin_ledger_id), { status: 'COMPLETED' });
       writeUsageExtras(tx, db, { cc, feature: 'waybill_issue', month: issueData.usage_month || usageMonthId(new Date(nowMs)) }, { succeeded: 1 });
       if (shipData.client_id) {
         tx.set(db.collection('Companies').doc(cc).collection('ClientDeliveryAddresses').doc(shipData.client_id), {
@@ -157,7 +158,15 @@ export async function finalizeBox(
           if (!refRes.refunded) throw new Error('REFUND_INVARIANT_BROKEN');
         }
         writeUsageExtras(tx, db, { cc, feature: 'waybill_issue', month: issueData.usage_month || usageMonthId(new Date(nowMs)) }, { failed: 1 });
-        tx.set(issueRef, { state: 'FAILED', error_code: errorCode, error_message: errorMessage, finalized_at: nowMs }, { merge: true });
+        const failedDoc: Record<string, any> = { state: 'FAILED', error_code: errorCode, error_message: errorMessage, finalized_at: nowMs };
+        if (options.failedExtra) {
+          const fe = options.failedExtra;
+          if (fe.was_unknown !== undefined) failedDoc.was_unknown = fe.was_unknown;
+          if (fe.relookup_at !== undefined) failedDoc.relookup_at = fe.relookup_at;
+          if (fe.failed_reason !== undefined) failedDoc.failed_reason = fe.failed_reason;
+          if (fe.failed_by !== undefined) failedDoc.failed_by = fe.failed_by;
+        }
+        tx.set(issueRef, failedDoc, { merge: true });
       } else if (targetState === 'ORPHAN') {
         tx.set(issueRef, { state: 'ORPHAN', tracking_number: normTracking || null, finalized_at: nowMs }, { merge: true });
       } else {
@@ -166,24 +175,11 @@ export async function finalizeBox(
     }
 
     // 5. Idempotency Log update
-    const allDone = otherSnaps.every((s: any) => s.exists && s.data().state !== 'PENDING');
-    const results = siblingIds.map((id: string) => {
-      const isCur = id === issueId;
-      const s = isCur ? null : otherSnaps.find((x: any) => x.id === id);
-      const d = isCur ? {} : (s?.exists ? s.data() : {});
-      const st = isCur ? targetState : (d.state || 'PENDING');
-      const trk = isCur ? (targetState === 'ISSUED' ? normTracking : undefined) : d.tracking_number;
-      const ec = isCur ? errorCode : d.error_code;
-      return { issue_id: id, state: st, ...(trk ? { tracking_number: trk } : {}), ...(ec ? { error_code: ec } : {}) };
+    writeIdemSync(tx, idemSync, {
+      issueId, state: targetState,
+      tracking_number: targetState === 'ISSUED' && normTracking ? normTracking : undefined,
+      error_code: errorCode, waybills: nextWaybills || shipData.waybills || [], nowMs,
     });
-
-    if (idemLog.ref) {
-      tx.set(idemLog.ref, {
-        state: allDone ? 'DONE' : 'PARTIAL',
-        response: { results, shipment: { waybills: nextWaybills || shipData.waybills || [] } },
-        updated_at: nowMs,
-      }, { merge: true });
-    }
 
     return {
       issue_id: issueId, state: targetState,
