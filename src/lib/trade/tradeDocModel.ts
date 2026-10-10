@@ -54,6 +54,16 @@ export const TRADE_ERROR_STATUS: Record<string, number> = {
   RATE_LIMITED: 429,
   STORE_ERROR: 502,
   TRADE_STORAGE_NOT_CONFIGURED: 503,
+  UNKNOWN_FIELD: 400,
+  VALUE_INVALID: 400,
+  INVALID_LC: 400,
+  PRESENTATION_DATE_INVALID: 400,
+  REV_CONFLICT: 409,
+  CONFIRM_BLOCKED: 409,
+  INPUT_CHANGED: 409,
+  NOT_CONFIRMED: 409,
+  LC_EXISTS: 409,
+  TRACKING_UNAVAILABLE: 502,
 };
 
 export const TRADE_ERROR_MESSAGES: Record<string, string> = {
@@ -90,20 +100,36 @@ export const TRADE_ERROR_MESSAGES: Record<string, string> = {
   RATE_LIMITED: '요청 속도 한도를 초과했습니다.',
   STORE_ERROR: '스토리지 처리 중 오류가 발생했습니다.',
   TRADE_STORAGE_NOT_CONFIGURED: '무역 서류 스토리지가 설정되지 않았습니다.',
+  UNKNOWN_FIELD: '알 수 없는 칸입니다.',
+  VALUE_INVALID: '칸 값이 올바르지 않습니다.',
+  INVALID_LC: '신용장 입력값이 올바르지 않습니다.',
+  PRESENTATION_DATE_INVALID: '제시일 형식이 올바르지 않습니다.',
+  REV_CONFLICT: '다른 변경이 먼저 저장되었습니다. 새로 고친 뒤 다시 시도하세요.',
+  CONFIRM_BLOCKED: '확정할 수 없는 칸이 남아 있습니다.',
+  INPUT_CHANGED: '대조에 쓰인 서류가 바뀌었습니다. 다시 대조하세요.',
+  NOT_CONFIRMED: '확정된 서류만 조회할 수 있습니다.',
+  LC_EXISTS: '같은 번호의 신용장이 이미 있습니다.',
+  TRACKING_UNAVAILABLE: '화물 진행 조회를 지금 사용할 수 없습니다.',
 };
 
 export class TradeDocError extends Error {
   readonly code: keyof typeof TRADE_ERROR_STATUS;
   readonly status: number;
   readonly retryAfterSec: number | null;
+  readonly detail: Record<string, unknown> | null;
 
-  constructor(code: keyof typeof TRADE_ERROR_STATUS, retryAfterSec: number | null = null) {
+  constructor(
+    code: keyof typeof TRADE_ERROR_STATUS,
+    retryAfterSec: number | null = null,
+    detail: Record<string, unknown> | null = null
+  ) {
     const msg = TRADE_ERROR_MESSAGES[code] || '요청 처리 중 오류가 발생했습니다.';
     super(msg);
     this.name = 'TradeDocError';
     this.code = code;
     this.status = TRADE_ERROR_STATUS[code] || 500;
     this.retryAfterSec = retryAfterSec;
+    this.detail = detail;
   }
 }
 
@@ -113,4 +139,8 @@ export function tradeDocsCol(db: any, cc: string): any {
 
 export function tradeIdemCol(db: any, cc: string): any {
   return db.collection('Companies').doc(cc).collection('TradeIdempotency');
+}
+
+export function lettersOfCreditCol(db: any, cc: string): any {
+  return db.collection('Companies').doc(cc).collection('LettersOfCredit');
 }

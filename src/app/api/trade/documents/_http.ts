@@ -23,7 +23,7 @@ export function tradeErrorResponse(err: unknown): NextResponse {
       headers['Retry-After'] = String(err.retryAfterSec);
     }
     return NextResponse.json(
-      { error: err.message, code: err.code },
+      { ...(err.detail ?? {}), error: err.message, code: err.code },
       { status: err.status, headers }
     );
   }
