@@ -38,7 +38,7 @@ export async function assignStock(
   nowMs?: number
 ): Promise<AssignStockResult> {
   const currentTime = nowMs ?? Date.now();
-  const hash = requestHash(body);
+  const hash = requestHash(body, 'ASSIGN', body.item_id);
 
   return await runLotWork(db, actor.company_code, async (tx, mark) => {
     // ① readMoveKey
@@ -82,13 +82,16 @@ export async function assignStock(
         if (existingLot.lot_scheme !== 'V2') throw new LotGuardError('LOT_NUMBER_TAKEN', 409);
         const expOld = (existingLot.expiration_date || '').trim() || null;
         if (expNew !== expOld) throw new LotGuardError('LOT_EXPIRY_MISMATCH', 400);
+        if (existingLot.quantity === undefined || existingLot.quantity === null) {
+          throw new LotGuardError('LOT_QUANTITY_MISSING', 409);
+        }
         if (existingLot.is_open === false || !lotCtx.lots.some((l: any) => l.id === lotDocId)) {
           lotCtx.lots.push({ id: lotDocId, ...existingLot });
         }
         const existingRefs = existingLot.inbound_refs || [];
         const newRef = { kind: 'ASSIGN', ref_id: body.idem_key, qty: line.qty, at: new Date(currentTime) };
         lotPatches[lotDocId] = {
-          quantity: (existingLot.quantity ?? 0) + line.qty,
+          quantity: existingLot.quantity + line.qty,
           inbound_refs: [...existingRefs, newRef].slice(-50),
           updated_at: new Date(currentTime).toISOString(),
         };
@@ -96,7 +99,7 @@ export async function assignStock(
         lotsCreated.push({ lot_id: lotDocId, lot_number: line.lot_number });
         const newRef = { kind: 'ASSIGN', ref_id: body.idem_key, qty: line.qty, at: new Date(currentTime) };
         lotPatches[lotDocId] = {
-          lot_scheme: 'V2', lot_number: line.lot_number, inbound_kind: 'ASSIGN', inbound_refs: [newRef],
+          lot_scheme: 'V2', lot_number: line.lot_number, quantity: line.qty, inbound_kind: 'ASSIGN', inbound_refs: [newRef],
           created_by: actor.uid, received_at: new Date(currentTime), branch_uid: item.branch_uid ?? null,
           item_name: item.item_name ?? null, sku_code: body.item_id, hold_qty: 0, quality_status: 'RELEASED',
           is_food: Boolean(item.is_food), warehouse_id: body.warehouse_id, inventory_item_id: body.item_id,

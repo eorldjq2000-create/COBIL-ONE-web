@@ -32,7 +32,7 @@ export async function migrateLot(
   nowMs?: number
 ): Promise<MigrateLotResult> {
   const currentTime = nowMs ?? Date.now();
-  const hash = requestHash(body);
+  const hash = requestHash(body, 'MIGRATE', lotId);
 
   const exp = body.expiration_date ? body.expiration_date.trim() : '';
   if (exp && !isValidDateStr(exp)) {
@@ -95,9 +95,12 @@ export async function migrateLot(
       { lot_scheme: 'V2', ['lot_remaining_qty']: body.lot_remaining_qty, reason: body.reason }
     );
 
+    if (applyRes.patch.lot_legacy_open === undefined || applyRes.patch.lot_legacy_open === null) {
+      throw new LotGuardError('LOT_UPDATE_FAILED', 409);
+    }
     const result: MigrateLotResult = {
       lot_id: lotId,
-      legacy_open: applyRes.patch.lot_legacy_open ?? 0,
+      legacy_open: applyRes.patch.lot_legacy_open,
     };
 
     writeMoveKey(tx, moveKeyRes.ref, 'MIGRATE', hash, result, currentTime);

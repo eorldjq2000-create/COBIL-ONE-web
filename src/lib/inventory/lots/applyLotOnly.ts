@@ -71,7 +71,7 @@ export function applyLotOnlyInTx(tx: StockTxWriter, buffer: StockTxBuffer, p: Ap
     }
   } else if (op === 'MIGRATE') {
     if (p.legacyLot.lot_scheme === 'V2') throw new LotGuardError('LOT_ALREADY_V2', 409);
-    const add = p.adds![0], exp = add.expiration_date?.trim() || p.legacyLot.expiration_date;
+    const add = p.adds![0], exp = add.expiration_date?.trim() || (p.legacyLot.expiration_date ? String(p.legacyLot.expiration_date).trim() : null) || null;
     if (item?.is_food === true && !exp) throw new LotGuardError('FOOD_EXPIRY_REQUIRED', 400);
     const nextA = assignedQty + add.qty;
     if (nextA > Q) throw new LotGuardError('LOT_ASSIGN_REQUIRED', 409, { need: nextA - Q });

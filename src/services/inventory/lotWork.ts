@@ -15,8 +15,27 @@ function sortKeys(obj: any): any {
   return sorted;
 }
 
-export function requestHash(body: unknown): string {
-  const canonical = JSON.stringify(sortKeys(body) ?? null);
+export function requestHash(
+  body: unknown,
+  opOrContext?: string | { op?: string; lotId?: string },
+  targetLotId?: string
+): string {
+  let op = '';
+  let lotId = '';
+  if (typeof opOrContext === 'string') {
+    op = opOrContext;
+    lotId = targetLotId || '';
+  } else if (opOrContext && typeof opOrContext === 'object') {
+    op = opOrContext.op || '';
+    lotId = opOrContext.lotId || '';
+  }
+  const meta: Record<string, string> = {};
+  if (op) meta.op = op;
+  if (lotId) meta.lotId = lotId;
+  const canonical = JSON.stringify({
+    ...(Object.keys(meta).length > 0 ? { _meta: meta } : {}),
+    _body: sortKeys(body),
+  });
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 

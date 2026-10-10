@@ -28,7 +28,7 @@ export async function adjustLot(
   }
 
   const currentTime = nowMs ?? Date.now();
-  const hash = requestHash(body);
+  const hash = requestHash(body, 'ADJUST', lotId);
 
   return await runLotWork(db, actor.company_code, async (tx, mark) => {
     const moveKeyRes = await readMoveKey(tx, db, actor.company_code, 'ADJUST', body.idem_key, hash);
@@ -69,7 +69,11 @@ export async function adjustLot(
     });
 
     const updatedLot = applyRes.lotUpdates.find((u: any) => u.lotId === lotId);
-    const actualRem = (updatedLot?.lot_remaining_qty) ?? newRem;
+    const remVal = updatedLot ? (updatedLot['lot_remaining_qty'] as number) : undefined;
+    if (remVal === undefined || remVal === null) {
+      throw new LotGuardError('LOT_UPDATE_FAILED', 409);
+    }
+    const actualRem = remVal;
     const unassigned = (item.quantity ?? 0) - (applyRes.patch.lot_assigned_qty ?? item.lot_assigned_qty ?? 0);
 
     auditLot(

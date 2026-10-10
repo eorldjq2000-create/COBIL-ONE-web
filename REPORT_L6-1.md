@@ -61,3 +61,36 @@
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
 ```
 - Verify 전체 명령 종료 코드: **exit 0**
+
+## 5. Attempt 2 결과 (결함 3건 수정 및 회귀 시험 보강)
+- **1. 결함 A (소비기한 없는 비식품 옛 LOT 이관 시 500 방지)**:
+  - `src/lib/inventory/lots/applyLotOnly.ts`: 소비기한이 입력에도 옛 LOT에도 없으면 `expiration_date: null`로 기록(undefined 방지)
+- **2. 결함 B (부여로 만든 LOT 문서에 quantity 누락 방지)**:
+  - `src/services/inventory/lotAssign.ts`: 새 LOT 문서 생성 시 `quantity: line.qty`, 기존 LOT 누적 시 `quantity: existingLot.quantity + line.qty` 반영
+  - 기존 LOT에 `quantity` 필드가 누락되어 있으면 대체값 없이 409 `LOT_QUANTITY_MISSING` 차단
+- **3. 결함 C (동일 idem_key 대상·작업 오인 방지)**:
+  - `src/services/inventory/lotWork.ts`: `requestHash` 입력에 `op` 및 대상 식별자(`lotId` / `item_id`) 포함
+  - 동일한 `idem_key`로 다른 대상 또는 다른 작업을 요청할 경우 409 `IDEMPOTENCY_CONFLICT`로 차단
+- **4. 죽은 대체 값 제거**:
+  - `lotAdjust.ts`: `updatedLot['lot_remaining_qty']` 없을 시 409 `LOT_UPDATE_FAILED`
+  - `lotMigrate.ts`: `applyRes.patch.lot_legacy_open` 없을 시 409 `LOT_UPDATE_FAILED`
+- **5. 회귀 시험 추가 (`src/services/inventory/l6-1.regress.test.ts`)**:
+  - 5개 회귀 시나리오 작성 및 전체 통과 (엄격 tx 목 + undefined 쓰기 감지 + 없는 문서 update 감지)
+- **6. Verify 실행 결과 (끝 10줄)**:
+```
+[Error Leak Guard] PASS: 에러 원문 노출 래칫 기준선 검사를 통과했습니다.
+[kst-guard] 실측치: A(toLocale)=85, B(+9h)=2, C(JSX toISO)=1
+[kst-guard] 기준선: A=86, B=2, C=1
+[kst-guard] PASS (개선 감지): 기준선을 다음으로 낮출 수 있습니다 -> A: 85 (기준선 86)
+
+ RUN  v4.1.11 A:/안티그래비티/코빌원/MY-DB-l6-1
+
+ Test Files  88 passed (88)
+      Tests  552 passed (552)
+   Start at  17:49:34
+   Duration  7.24s (transform 6.32s, setup 0ms, import 55.01s, tests 5.70s, environment 16ms)
+
+[Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
+- Verify 전체 명령 종료 코드: **exit 0**
