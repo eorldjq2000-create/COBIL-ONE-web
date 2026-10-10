@@ -17,6 +17,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   FORBIDDEN: '접근 권한이 없습니다.',
   BRANCH_MISMATCH: '해당 지점의 출하 문서에 접근할 수 없습니다.',
   INVALID_STATUS: '현재 상태에서는 실패 처리할 수 없습니다.',
+  INTERNAL_SERVER_ERROR: '요청 처리 중 오류가 발생했습니다.',
 };
 
 const reasonSchema = z.object({
@@ -83,7 +84,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
     const t = thrown as Record<string, unknown> | null;
     const status = typeof t?.status === 'number' ? t.status : 500;
     let code = typeof t?.code === 'string' ? t.code : '';
-    if (!code) {
+    if (status >= 500) {
+      code = 'INTERNAL_SERVER_ERROR';
+      console.error('[parcel] mark-failed route error code:', code);
+    } else if (!code) {
       if (status === 404) code = 'NOT_FOUND';
       else if (status === 403) code = 'FORBIDDEN';
       else if (status === 400) code = 'BAD_REQUEST';

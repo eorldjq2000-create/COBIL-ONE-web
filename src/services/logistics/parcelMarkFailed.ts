@@ -95,7 +95,7 @@ export async function markIssueFailed(
     nowMs,
   });
 
-  if (fin.state === 'FAILED' && issue.state === 'UNKNOWN') {
+  if (fin.state === 'FAILED' && fin.transitioned === true) {
     try {
       await logWORMEvent({
         company_code: cc,

@@ -156,7 +156,14 @@ export async function ackOrphan(
     };
   } catch (err: any) {
     const status = typeof err?.status === 'number' ? err.status : 500;
-    const code = typeof err?.code === 'string' ? err.code : 'INTERNAL_SERVER_ERROR';
+    const code = typeof err?.code === 'string' && err.code ? err.code : 'INTERNAL_SERVER_ERROR';
+    if (status >= 500) {
+      console.error('[parcel] ack-orphan error code:', code);
+      return {
+        status: 500,
+        body: { error: '요청 처리 중 오류가 발생했습니다.', code: 'INTERNAL_SERVER_ERROR' },
+      };
+    }
     return {
       status,
       body: {

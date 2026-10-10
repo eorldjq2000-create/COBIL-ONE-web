@@ -21,6 +21,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   RATE_LIMITED: '요청 속도 한도를 초과했습니다.',
   RATE_LIMIT_EXCEEDED: '요청 속도 한도를 초과했습니다.',
   PARCEL_PROVIDER_OFF: '택배사 연동이 꺼져 있습니다.',
+  INTERNAL_SERVER_ERROR: '요청 처리 중 오류가 발생했습니다.',
 };
 
 type RouteContext = { params: Promise<{ issueId: string }> | { issueId: string } };
@@ -83,7 +84,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
     const t = thrown as Record<string, unknown> | null;
     const status = typeof t?.status === 'number' ? t.status : 500;
     let code = typeof t?.code === 'string' ? t.code : '';
-    if (!code) {
+    if (status >= 500) {
+      code = 'INTERNAL_SERVER_ERROR';
+      console.error('[parcel] resolve route error code:', code);
+    } else if (!code) {
       if (status === 404) code = 'NOT_FOUND';
       else if (status === 403) code = 'FORBIDDEN';
       else if (status === 400) code = 'BAD_REQUEST';

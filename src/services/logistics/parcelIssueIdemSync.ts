@@ -1,5 +1,24 @@
 import { readParcelIdemLog } from '@/lib/logistics/parcelIdempotencyLog';
-import type { IssueState } from './parcelIssueTransitions';
+import type { IssueState, TransitionActor } from './parcelIssueTransitions';
+import type { IssueResult } from '@/lib/logistics/issue/classifyHttp';
+
+export interface FinalizeBoxActor { uid: string; company_code: string; [key: string]: unknown; }
+export interface FinalizeBoxOptions {
+  cc: string; issueId: string; result: IssueResult; nowMs: number; preCall?: boolean;
+  from?: IssueState[]; transitionActor?: TransitionActor;
+  failedExtra?: { was_unknown: true; relookup_at: number; failed_reason?: string; failed_by?: string };
+}
+export interface FinalizeBoxReturn {
+  issue_id: string; state: IssueState; tracking_number?: string;
+  error_code?: string; transitioned?: boolean; manual_required?: boolean;
+}
+
+export const FIXED_ERROR_MSGS: Record<string, string> = {
+  INVALID_INPUT: '입력값이 올바르지 않습니다.', RECIPIENT_INVALID: '수취인 정보가 올바르지 않습니다.',
+  VENDOR_REJECTED: '업체에서 발행을 거부했습니다.', PROVIDER_OFF: '공급자 연동이 꺼져 있습니다.',
+  BUDGET: '요청 시간 예산이 초과되었습니다.', RATE_LIMITED: '발행 한도를 초과했습니다.',
+  INSUFFICIENT_COINS: '코인이 부족합니다.', VENDOR_ERROR: '업체 오류가 발생했습니다.',
+};
 
 export interface IdemSyncData {
   ref: any;
