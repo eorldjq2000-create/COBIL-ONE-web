@@ -70,7 +70,7 @@ export async function executeShipment(
     const whItemsRef = db.collection('Companies').doc(company_code).collection('Lists').doc(warehouseId).collection('Items');
     const whUpdates = await processWarehouseItems(transaction, whItemsRef, warehouseId, requestedItems);
 
-    const nowMs = Date.now();
+    const nowMs = (options as any).nowMs ?? Date.now();
     const resolvedClientName = clientName || salesData.client_name || salesData.client || '기타';
     const lotShipment = await prepareLotShipmentInTx(transaction, db, {
       cc: company_code, warehouseId, requestedItems, whUpdates,
@@ -87,7 +87,7 @@ export async function executeShipment(
     });
 
     if (financeOn && (calculatedSupplyAmount + calculatedVatAmount > 0)) {
-      await assertMonthOpen(db, company_code, toKstDateString(), transaction);
+      await assertMonthOpen(db, company_code, toKstDateString(new Date(nowMs)), transaction);
     }
 
     applyWarehouseUpdates(
@@ -102,7 +102,7 @@ export async function executeShipment(
     const isFullyShipped = updatedOrderItems.every((it: any) => it.remaining_qty === 0);
     if (hasSubcollection) {
       for (const oi of updatedOrderItems) {
-        if (oi.ref) transaction.update(oi.ref, { shipped_qty: oi.shipped_qty, remaining_qty: oi.remaining_qty, updated_at: new Date() });
+        if (oi.ref) transaction.update(oi.ref, { shipped_qty: oi.shipped_qty, remaining_qty: oi.remaining_qty, updated_at: new Date(nowMs) });
       }
     }
 
@@ -126,7 +126,7 @@ export async function executeShipment(
         return itemObj;
       }),
       total_amount: calculatedShipmentAmount, status: statusToSet, memo: memo || '', client_id: salesData.client_id ?? null,
-      supply_amount: calculatedSupplyAmount, vat: calculatedVatAmount, shipped_at: new Date(), request_hash: requestHash,
+      supply_amount: calculatedSupplyAmount, vat: calculatedVatAmount, shipped_at: new Date(nowMs), request_hash: requestHash,
     };
 
     if (lotShipment?.appliedOverride) {
@@ -135,12 +135,12 @@ export async function executeShipment(
 
     if (existingShipmentRef) {
       const existingHistory = Array.isArray(existingData?.status_history) ? existingData.status_history : [];
-      shipmentPayload.status_history = [...existingHistory, { status: statusToSet, at: new Date(), by: uid }];
-      shipmentPayload.updated_at = new Date();
+      shipmentPayload.status_history = [...existingHistory, { status: statusToSet, at: new Date(nowMs), by: uid }];
+      shipmentPayload.updated_at = new Date(nowMs);
       shipmentPayload.updated_by = uid;
       transaction.set(targetShipmentRef, shipmentPayload, { merge: true });
     } else {
-      shipmentPayload.created_at = new Date();
+      shipmentPayload.created_at = new Date(nowMs);
       shipmentPayload.created_by = uid;
       shipmentPayload.branch_uid = branchUid;
       transaction.set(targetShipmentRef, shipmentPayload);
@@ -155,8 +155,8 @@ export async function executeShipment(
     transaction.update(salesOrderRef, {
       items: updatedOrderItems.map(({ ref, docId, ...rest }: any) => rest),
       status: isFullyShipped ? 'SHIPPED' : 'PARTIALLY_SHIPPED',
-      shipped_at: new Date(),
-      updated_at: new Date(),
+      shipped_at: new Date(nowMs),
+      updated_at: new Date(nowMs),
     });
 
     const result: ExecuteShipmentResult = { shipmentId: targetShipmentRef.id, shipmentNo: finalShipmentNo };

@@ -10,12 +10,13 @@ import {
 import { checkShipmentIdempotency } from './shipmentIdempotency';
 import { NormalizedShipmentLine } from './shipmentLines';
 import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
+import { buildInstructSavedLines, type InstructLineInput } from './shipmentInstructLots';
 
 export interface ExecuteShipmentInstructParams {
   company_code: string;
   salesOrderId: string;
   warehouseId: string;
-  lines: NormalizedShipmentLine[];
+  lines: InstructLineInput[];
   key: string;
   requestHash: string;
   uid: string;
@@ -101,6 +102,7 @@ export async function executeShipmentInstruct(
 
     // 3. 재고 가용성 확인 (읽기 전용 계산)
     const stockWarnings: Array<{ item_key: string; available: number; requested: number }> = [];
+    const itemDocIds = new Map<string, string>();
     for (const line of lines) {
       const lk = String(line.item_key ?? '').trim();
       const req = requestedItems.find((r: any) => {
@@ -134,6 +136,8 @@ export async function executeShipmentInstruct(
         }
       }
 
+      if (whDocSnap?.id) itemDocIds.set(lk, whDocSnap.id);
+
       const whData = whDocSnap?.exists !== false && whDocSnap
         ? (typeof whDocSnap.data === 'function' ? whDocSnap.data() : whDocSnap.data)
         : null;
@@ -152,7 +156,7 @@ export async function executeShipmentInstruct(
       sales_order_id: salesOrderId,
       sales_order_no: soData.sales_order_no ?? soData.order_number ?? '',
       warehouse_id: warehouseId,
-      lines,
+      lines: buildInstructSavedLines(lines, itemDocIds),
       carrier_name: carrierName ?? '',
       tracking_number: trackingNumber ?? '',
       memo: memo ?? '',

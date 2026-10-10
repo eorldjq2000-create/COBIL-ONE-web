@@ -4,9 +4,11 @@ import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
 import { type RankType } from '@/constants/rankWeight';
 import { apiError } from '@/lib/apiErrorResponse';
-import { computeShipmentRequestHash, parseShipmentIdempotencyKey } from '@/lib/logistics/shipmentIdempotency';
+import { parseShipmentIdempotencyKey } from '@/lib/logistics/shipmentIdempotency';
 import { validateAndNormalizeShipmentLines } from '@/lib/logistics/shipmentLines';
 import { executeShipmentInstruct } from '@/lib/logistics/shipmentInstruct';
+import { normalizeLotLines, computeShipmentLotRequestHash } from '@/lib/inventory/lots/lotDto';
+import { LotGuardError } from '@/lib/inventory/lots/lotGuard';
 
 export async function POST(req: NextRequest) {
   try {
@@ -53,13 +55,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '출하할 품목이 선택되지 않았습니다.' }, { status: 400 });
     }
 
-    const requestHash = computeShipmentRequestHash({ salesOrderId, warehouseId, lines: normalizedLines });
+    const lineLotMap = new Map<string, Array<{ lot_id: string; qty: number }>>();
+    if (Array.isArray(lines)) {
+      const normalizedLots = normalizeLotLines(lines);
+      if (Array.isArray(normalizedLots.lines)) {
+        for (const nl of normalizedLots.lines) {
+          if (nl?.item_key && Array.isArray(nl.lots) && nl.lots.length > 0) {
+            lineLotMap.set(String(nl.item_key).trim(), nl.lots);
+          }
+        }
+      }
+    }
+
+    const linesWithLots = normalizedLines.map((l) => {
+      const lots = lineLotMap.get(l.item_key);
+      return lots ? { ...l, lots } : { ...l };
+    });
+
+    const requestHash = computeShipmentLotRequestHash({ salesOrderId, warehouseId, lines: linesWithLots });
 
     const result = await executeShipmentInstruct(db, {
       company_code: userCompanyCode,
       salesOrderId,
       warehouseId,
-      lines: normalizedLines,
+      lines: linesWithLots,
       key,
       requestHash,
       uid,
@@ -73,6 +92,13 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, ...result });
   } catch (error: any) {
+    if (
+      error instanceof LotGuardError ||
+      error?.name === 'LotGuardError' ||
+      (typeof error?.code === 'string' && error.code.startsWith('LOT_'))
+    ) {
+      return apiError(error);
+    }
     const s = error?.status ?? error?.statusCode;
     if (typeof s === 'number' && Number.isInteger(s) && s >= 400 && s < 500) {
       return NextResponse.json({ error: error.message || '요청 처리 실패', ...(error?.code ? { code: error.code } : {}) }, { status: s });
