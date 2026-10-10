@@ -38,7 +38,6 @@ export const API_ROUTE_MODULES: Record<string, ApiRouteGateTarget> = {
   '/api/trade': ['sales', 'scm'],
   '/api/logistics': ['sales', 'scm'],
   '/api/scm/purchase-orders': ['sales', 'scm'],
-  '/api/scm/edi856': ['sales', 'scm'],
   '/api/scm/edi': ['sales', 'scm'],
   '/api/scm/price-master': ['sales', 'scm'],
 

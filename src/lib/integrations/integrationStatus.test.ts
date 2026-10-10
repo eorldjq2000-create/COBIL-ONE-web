@@ -22,7 +22,7 @@ describe('buildIntegrationRows', () => {
       'tax_invoice',
       'hometax',
       'bank',
-      'edi856',
+      'edi',
       'webhook',
       'public_api',
       'export',

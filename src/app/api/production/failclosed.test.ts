@@ -15,7 +15,6 @@ vi.mock('@/utils/permissions/serverPermissions', () => ({
 
 import { POST as routingPost } from './routing/route';
 import { POST as flushShotsPost } from './flush-shots/route';
-import { POST as edi856Post } from '../scm/edi856/sftp/route';
 
 describe('SEC-BYPASS: Fail-closed on permission check throw', () => {
   beforeEach(() => {
@@ -84,33 +83,5 @@ describe('SEC-BYPASS: Fail-closed on permission check throw', () => {
     expect(body.error).toContain('권한 확인 실패');
     expect(batchMock).toHaveBeenCalledTimes(0);
     expect(batchCommitMock).toHaveBeenCalledTimes(0);
-  });
-
-  it('edi856: checkWritePermission throw 시 403 반환 및 전송/쓰기 0', async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: 'operator-1',
-      userData: { company_code: 'COMP-A', role: 'staff' },
-    });
-    mocks.checkWritePermission.mockRejectedValue(new Error('Firestore connection error'));
-
-    const docMock = vi.fn();
-    mocks.getAdminDb.mockReturnValue({
-      doc: docMock,
-    });
-
-    const res = await edi856Post(
-      new NextRequest('http://localhost:3000/api/scm/edi856/sftp', {
-        method: 'POST',
-        body: JSON.stringify({
-          orderId: 'ORD-01',
-        }),
-      })
-    );
-
-    expect(res.status).toBe(403);
-    const body = await res.json();
-    expect(body.error).toContain('권한 확인 실패');
-    expect(docMock).toHaveBeenCalledTimes(0);
   });
 });

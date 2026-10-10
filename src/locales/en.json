@@ -8344,5 +8344,6 @@
   "발행 결과": "Issuance Results",
   "주소를 고친 뒤 다시 발행하세요": "Please correct the address and retry.",
   "업체 사이트에서 이 발행 건이 없음을 확인했나요?": "Have you verified on the carrier portal that this shipment does not exist?",
-  "업체에는 발행되어 있는 송장입니다. 업체 사이트에서 취소했거나 사용하지 않기로 확인한 뒤 종결하세요.": "This waybill is issued at the carrier. Please ensure it was canceled or discarded before closing."
+  "업체에는 발행되어 있는 송장입니다. 업체 사이트에서 취소했거나 사용하지 않기로 확인한 뒤 종결하세요.": "This waybill is issued at the carrier. Please ensure it was canceled or discarded before closing.",
+  "거래처 EDI": "Partner EDI"
 }

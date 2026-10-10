@@ -130,9 +130,9 @@ export function buildIntegrationRows(input: BuildIntegrationRowsInput): Integrat
       detail: '엑셀 업로드',
     },
     {
-      id: 'edi856',
+      id: 'edi',
       state: 'MANUAL',
-      detail: '파일 다운로드 — 자동 전송 준비 중',
+      detail: '포털 양식',
     },
     {
       id: 'webhook',

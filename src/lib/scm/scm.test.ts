@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateSupplierCreditRisk } from './supplierCreditGuard';
-import { generateEdi856AsnText } from './edi856';
 
 describe('scm/supplierCreditGuard', () => {
   it('blocks orders and triggers critical alarm for closed businesses (폐업자)', () => {
@@ -37,40 +36,5 @@ describe('scm/supplierCreditGuard', () => {
     expect(res.isAllowed).toBe(true);
     expect(res.riskLevel).toBe('SAFE');
     expect(res.alarmPayload).toBeUndefined();
-  });
-});
-
-describe('scm/edi856', () => {
-  it('generates standard ANSI X12 856 ASN EDI transaction text', () => {
-    const header = {
-      asn_number: 'ASN10001',
-      ship_date: '2026-08-18',
-      carrier_code: 'CJGLS',
-      tracking_number: '6543210987',
-      sender_code: 'COBILONE',
-      receiver_code: 'HYUNDAI_MOBIS',
-    };
-
-    const items = [
-      {
-        line_number: 1,
-        item_code: 'PART-001',
-        item_name: 'Engine Valve',
-        lot_number: 'LOT-2026-08',
-        shipped_qty: 500,
-        unit_price: 1500,
-      },
-    ];
-
-    const edi = generateEdi856AsnText(header, items);
-
-    expect(edi).toContain('ISA*00*');
-    expect(edi).toContain('GS*SH*COBILONE*HYUNDAI_MOBIS');
-    expect(edi).toContain('ST*856*0001~');
-    expect(edi).toContain('BSN*00*ASN10001*20260818');
-    expect(edi).toContain('TD5**2*CJGLS****6543210987~');
-    expect(edi).toContain('LIN*1*BP*PART-001*LT*LOT-2026-08~');
-    expect(edi).toContain('SN1**500*EA~');
-    expect(edi).toContain('SE*');
   });
 });

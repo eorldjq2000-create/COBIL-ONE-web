@@ -13,7 +13,7 @@ function getIntegrationName(id: string, t: (k: string) => string): string {
     case 'tax_invoice': return t('전자세금계산서');
     case 'hometax': return t('홈택스 연동');
     case 'bank': return t('은행 거래내역');
-    case 'edi856': return t('EDI 856 출하 통지');
+    case 'edi': return t('거래처 EDI');
     case 'webhook': return t('고객사 웹훅 (Webhook)');
     case 'public_api': return t('공개 REST API');
     case 'export': return t('데이터 백업 내보내기');
@@ -59,7 +59,7 @@ function getIntegrationDetail(detail: string, t: (k: string) => string): string 
     case '대장 등록 — 국세청 미전송, 자동 발행 준비 중': return t('대장 등록 — 국세청 미전송, 자동 발행 준비 중');
     case '합계표 엑셀 업로드': return t('합계표 엑셀 업로드');
     case '엑셀 업로드': return t('엑셀 업로드');
-    case '파일 다운로드 — 자동 전송 준비 중': return t('파일 다운로드 — 자동 전송 준비 중');
+    case '포털 양식': return t('포털 양식');
     case '개발 중 — 파트너사 연동 준비 중': return t('개발 중 — 파트너사 연동 준비 중');
     case '개발 중 — REST API 릴리즈 예정': return t('개발 중 — REST API 릴리즈 예정');
     case '유료 요금제에서 사용 가능': return t('유료 요금제에서 사용 가능');
