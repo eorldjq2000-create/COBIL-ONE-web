@@ -6,6 +6,7 @@ import type { WaybillRecord } from '@/lib/logistics/waybill/waybill';
 import type { Contract } from '@/components/settings/parcel/carrierContract.logic';
 import { type IssueItem, unresolvedKinds, summarizeIssueResponse, keyAfterResponse } from './issueState.logic';
 import { type RecipientForm, type IssueFormState, validateIssueForm, buildIssuePayload, newIdempotencyKey, issueErrorText } from './issueForm.logic';
+import { runTrackingRefresh } from './runTrackingRefresh';
 
 export function useParcelIssue(shipment: any, appUser: unknown) {
   const { t } = useLanguage();
@@ -181,16 +182,11 @@ export function useParcelIssue(shipment: any, appUser: unknown) {
     if (busyActionRef.current.refresh) return;
     busyActionRef.current.refresh = true;
     try {
-      const res = await apiFetch(`/api/logistics/shipments/${shipment.id}/tracking-refresh`, { method: 'POST' });
-      const b = await res.json().catch(() => null);
-      if (res.ok) {
-        if (b?.mode === 'manual') toast.info(t('택배사 연동이 꺼져 있습니다. 번호만 관리됩니다.'));
-        else { toast.success(t('추적 상태가 갱신되었습니다.')); if (b?.waybills) setWaybills(b.waybills); }
-      } else toast.error(issueErrorText(b?.code, t));
-      await reloadIssues();
-    } catch { toast.error(t('추적 갱신에 실패했습니다.')); }
-    finally { busyActionRef.current.refresh = false; }
-  }, [shipment.id, reloadIssues, t]);
+      const r = await runTrackingRefresh({ shipmentId: shipment.id, waybills, t });
+      if (r.waybills) setWaybills(r.waybills);
+      if (r.status !== 'CANCELLED') await reloadIssues();
+    } finally { busyActionRef.current.refresh = false; }
+  }, [shipment.id, waybills, reloadIssues, t]);
 
   return {
     status, contracts, contractDenied, recipientDefault, issues, waybills, busy, lockReason, lastResults, lastErrorCode,

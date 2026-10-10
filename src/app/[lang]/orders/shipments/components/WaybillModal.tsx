@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/apiClient';
 import ModalPortal from '@/components/common/ModalPortal';
 import { printWaybills } from '@/lib/print/printWaybill';
 import type { WaybillRecord } from '@/lib/logistics/waybill/waybill';
+import { runTrackingRefresh } from './parcel/runTrackingRefresh';
 import { IssueTab } from './parcel/IssueTab';
 import {
   CARRIER_OPTIONS,
@@ -96,17 +97,9 @@ export function WaybillModal({ isOpen, onClose, shipment, onSuccess }: WaybillMo
     if (refreshing) return;
     setRefreshing(true);
     try {
-      const res = await apiFetch(`/api/logistics/shipments/${shipment.id}/tracking-refresh`, { method: 'POST' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.mode === 'manual') toast.info(t('택배사 연동이 꺼져 있습니다. 번호만 관리됩니다.'));
-        else { toast.success(t('추적 상태가 갱신되었습니다.')); if (data.waybills) setWaybills(data.waybills); onSuccess?.(); }
-      } else {
-        const body = await res.json().catch(() => ({}));
-        toast.error(body?.error || t('추적 갱신에 실패했습니다.'));
-      }
-    } catch (err: any) { toast.error(err?.message || t('추적 갱신에 실패했습니다.')); }
-    finally { setRefreshing(false); }
+      const r = await runTrackingRefresh({ shipmentId: shipment.id, waybills, t });
+      if (r.waybills) { setWaybills(r.waybills as WaybillRecord[]); onSuccess?.(); }
+    } finally { setRefreshing(false); }
   };
 
   return (

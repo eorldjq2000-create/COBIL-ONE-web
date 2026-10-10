@@ -7,6 +7,7 @@ import BranchIsolationSection from "@/components/settings/BranchIsolationSection
 import ProcurementPolicySection from "@/components/settings/ProcurementPolicySection"
 import CapacityPolicySection from "@/components/settings/CapacityPolicySection"
 import IntegrationCenterCard from "@/components/settings/tabs/IntegrationCenterCard"
+import UsageMonthlyCard from "@/components/settings/usage/UsageMonthlyCard"
 import ApiKeysPanel from "@/components/settings/integrations/ApiKeysPanel"
 import WebhooksPanel from "@/components/settings/integrations/WebhooksPanel"
 import { useLanguage } from "@/contexts/LanguageContext"
@@ -54,6 +55,7 @@ export function WorkspaceTabContent({
       />
       <CompanyProfileSection appUser={appUser} />
       <IntegrationCenterCard />
+      <UsageMonthlyCard />
       <ApiKeysPanel />
       <WebhooksPanel />
       <DataExportCard />
