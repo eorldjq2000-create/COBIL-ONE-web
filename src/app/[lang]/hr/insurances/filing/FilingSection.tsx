@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type { HrFilingProfile } from '@/lib/hr/insurance/filingColumns';
 import type { UseFilingBatchesReturn } from '@/hooks/hr/useFilingBatches';
@@ -22,6 +22,38 @@ export default function FilingSection({ profile, batches }: FilingSectionProps) 
   const [listOpen, setListOpen] = useState(false);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('filing') === 'withholding') {
+      const year = params.get('year');
+      setCreateOpen(true);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('filing');
+      url.searchParams.delete('year');
+      window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+
+      setTimeout(() => {
+        const select = document.querySelector('select') as HTMLSelectElement | null;
+        if (select) {
+          const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set;
+          if (nativeSetter) {
+            nativeSetter.call(select, 'WITHHOLDING_STATEMENT');
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+        const input = document.querySelector('input[type="text"]') as HTMLInputElement | null;
+        if (input && year) {
+          const nativeInputSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+          if (nativeInputSetter) {
+            nativeInputSetter.call(input, year);
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+      }, 50);
+    }
+  }, []);
 
   const hasProfile = Boolean(profile?.business_reg_no?.trim() && profile?.insurance_site_no?.trim());
   const inProgressSummary = summarizeInProgress(batches.items);

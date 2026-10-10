@@ -143,13 +143,14 @@ export default function FilingBatchEditor({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <BatchActions batch={batch} onReload={reload} onNavigateBatch={setCurrentBatchId} placement="buttons" />
-          <button
-            type="button" disabled title={t('주민등록번호 입력 단계는 준비 중입니다')}
-            className="min-h-[44px] px-5 bg-neutral-300 dark:bg-neutral-800 text-neutral-500 font-bold rounded-xl cursor-not-allowed opacity-60"
-          >
-            {t('파일 만들기')}
-          </button>
+          <BatchActions
+            batch={batch}
+            onReload={reload}
+            onNavigateBatch={setCurrentBatchId}
+            placement="buttons"
+            errorCount={validation?.errors?.length ?? 0}
+            submitGuide={form?.submit_guide}
+          />
         </div>
       </div>
 

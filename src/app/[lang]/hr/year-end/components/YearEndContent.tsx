@@ -10,6 +10,7 @@ import SettlementTable from './SettlementTable';
 import DeductionForm from './DeductionForm';
 import ReceiptView from './ReceiptView';
 import { shouldShowUnverifiedBanner, getUnverifiedDisclaimer } from './yearEndView.logic';
+import WithholdingEntry from '../../insurances/filing/WithholdingEntry';
 
 export default function YearEndContent() {
   const params = useParams();
@@ -115,6 +116,7 @@ export default function YearEndContent() {
             <Calculator className="w-3.5 h-3.5" />
             {isRunning ? t('정산 집계 중...') : t('정산 실행')}
           </button>
+          <WithholdingEntry year={year} settlements={settlements} lang={lang} />
         </div>
       </header>
 
