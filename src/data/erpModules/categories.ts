@@ -55,6 +55,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
       ['scm', 'sales-contracts', 'catitem.sales_contracts'],
       ['sales', 'orders'],
       ['scm', 'sales-orders', 'catitem.sales_orders_scm'],
+      ['scm', 'edi', 'catitem.edi'],
       ['sales', 'approvals'],
       ['sales', 'collections'],
       ['sales', 'shipments'],

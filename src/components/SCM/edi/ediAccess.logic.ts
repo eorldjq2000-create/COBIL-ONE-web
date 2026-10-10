@@ -53,3 +53,43 @@ export function canViewEdi(user: unknown): boolean {
     hasPermission(user as any, 'canViewSales')
   );
 }
+
+/**
+ * W: canEditEdiSettings(user) 또는 canWriteSales (850 확정/올리기/반려/다시열기)
+ * is_approved === false 면 false
+ * role === 'viewer' 면 false
+ */
+export function canConfirmEdi(user: unknown): boolean {
+  if (canEditEdiSettings(user)) return true;
+  const info = resolveUser(user);
+  if (!info) return false;
+  if (info.is_approved === false) return false;
+  if (info.role === 'viewer') return false;
+
+  return Boolean(hasPermission(user as any, 'canWriteSales'));
+}
+
+/**
+ * X: canEditEdiSettings(user) 또는 canManageWarehouse 또는 canWriteSales (856 생성·전송)
+ * is_approved === false 면 false
+ * role === 'viewer' 면 false
+ */
+export function canShipEdi(user: unknown): boolean {
+  if (canEditEdiSettings(user)) return true;
+  const info = resolveUser(user);
+  if (!info) return false;
+  if (info.is_approved === false) return false;
+  if (info.role === 'viewer') return false;
+
+  return Boolean(
+    hasPermission(user as any, 'canManageWarehouse') ||
+    hasPermission(user as any, 'canWriteSales')
+  );
+}
+
+/**
+ * W ∪ X: canConfirmEdi(user) || canShipEdi(user) (원문 받기)
+ */
+export function canDownloadRaw(user: unknown): boolean {
+  return canConfirmEdi(user) || canShipEdi(user);
+}

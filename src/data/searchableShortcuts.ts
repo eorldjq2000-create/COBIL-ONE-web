@@ -39,6 +39,7 @@ export const searchableShortcuts: SearchItem[] = [
   { name: "스마트 영업 대시보드", path: "/sales", desc: "영업 실적, 수주 및 파이프라인 관제", moduleId: "sales", permissionKey: "canViewSales", keywords: ["영업", "수주", "실적", "파이프라인"] },
   { name: "견적 관리", path: "/orders/quotations", desc: "영업 견적서 발행 및 단가 승인", moduleId: "sales", permissionKey: "canViewSales", keywords: ["견적", "영업견적", "견적서"] },
   { name: "단가 계약", path: "/orders/sales-contracts", desc: "견적에서 전환한 거래처 단가 계약·만료 관리", moduleId: "sales", permissionKey: "canViewSales", keywords: ["계약", "단가계약", "만료"] },
+  { name: "EDI 문서함", path: "/orders/edi", desc: "거래처 EDI 발주 수신 및 수주 초안 확정", moduleId: "sales", permissionKey: "canViewSales", keywords: ["EDI", "발주", "ASN"] },
   { name: "수주 등록", path: "/sales?tab=orders", desc: "신규 수주 건 등록 및 진행 상태 조회", moduleId: "sales", permissionKey: "canViewSales", keywords: ["수주", "수주등록", "주문"] },
   { name: "수금 관리 / 미수금 현황", path: "/sales?tab=collections", desc: "거래처별 매출 수금 등록 및 미수금 현황", moduleId: "sales", permissionKey: "canViewSales", keywords: ["수금", "미수금", "수금액", "수금등록", "돈", "매출수금"] },
 
