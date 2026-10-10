@@ -1,5 +1,6 @@
 import { finalizeBox } from './parcelIssueFinalize';
 import { handleUnknown, type ResolveIssueDeps, type ResolveIssueResult } from './parcelResolveSteps';
+import { resolveCancelPending } from './parcelResolveCancel';
 import type { IssueState } from './parcelIssueTransitions';
 
 export type { ResolveIssueDeps, ResolveIssueResult };
@@ -30,7 +31,7 @@ export async function resolveIssue(
   }
   const issue = issueSnap.data();
 
-  if (['ISSUED', 'FAILED', 'CANCELED', 'ORPHAN', 'ORPHAN_ACKED', 'CANCEL_PENDING'].includes(issue.state)) {
+  if (['ISSUED', 'FAILED', 'CANCELED', 'ORPHAN', 'ORPHAN_ACKED'].includes(issue.state)) {
     return {
       status: 200,
       body: {
@@ -40,6 +41,8 @@ export async function resolveIssue(
       },
     };
   }
+
+  if (issue.state === 'CANCEL_PENDING') return resolveCancelPending(db, actor, { cc, issueId, issue, nowMs }, deps);
 
   if (issue.state === 'PENDING') {
     const createdAtMs = typeof issue.created_at === 'number' ? issue.created_at : Number(issue.created_at || 0);

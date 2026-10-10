@@ -134,6 +134,9 @@ export async function DELETE(
       validateOrderBranchPermission(shipData, caller.branch, caller.role, caller.rank);
       assertWaybillStatusAllowed(shipData);
 
+      const targetWb = (shipData.waybills || []).find((w: any) => (normalizeTrackingNo(w?.tracking_number) ?? w?.tracking_number?.toUpperCase()) === normalizedNo);
+      if (targetWb?.issued_via && targetWb.issued_via !== 'manual') throw err('업체 발행 송장은 발행 취소로 지워야 합니다.', 409, 'USE_ISSUE_CANCEL');
+
       const prepared = prepareDeleteWaybill(shipData, normalizedNo, caller.uid);
       tx.set(shipmentRef, prepared.updateData, { merge: true });
 
