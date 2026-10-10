@@ -70,6 +70,8 @@ describe('tradeObjectStore', () => {
     expect(sig1).not.toBe(sig3);
 
     expect(res1.url).not.toContain('assets.cobil.kr');
+    expect(res1.key).not.toContain('assets.cobil.kr');
+    expect(res1.url).not.toContain('cobilone-assets');
   });
 
   it('presignUpload 비정상 인자 거부 및 presign 호출 0회', async () => {
@@ -175,4 +177,21 @@ describe('tradeObjectStore', () => {
     process.env.R2_TRADE_BUCKET = origTrade;
     process.env.R2_BUCKET_NAME = origBucket;
   });
+
+  it('createDefaultTradeStore: R2_TRADE_BUCKET 없고 R2_BUCKET_NAME 있을 때 TRADE_STORAGE_NOT_CONFIGURED', () => {
+    const origTrade = process.env.R2_TRADE_BUCKET;
+    const origBucket = process.env.R2_BUCKET_NAME;
+    delete process.env.R2_TRADE_BUCKET;
+    process.env.R2_BUCKET_NAME = 'public-bucket-fallback';
+    try {
+      createDefaultTradeStore();
+      expect.fail('should throw');
+    } catch (err: any) {
+      expect(err).toBeInstanceOf(TradeAdapterError);
+      expect(err.code).toBe('TRADE_STORAGE_NOT_CONFIGURED');
+    }
+    process.env.R2_TRADE_BUCKET = origTrade;
+    process.env.R2_BUCKET_NAME = origBucket;
+  });
 });
+

@@ -183,9 +183,9 @@ export function createR2TradeStore(deps: R2TradeStoreDeps): TradeObjectStore {
 }
 
 export function createDefaultTradeStore(): TradeObjectStore {
-  const bucketEnv = (process.env.R2_TRADE_BUCKET || process.env.R2_BUCKET_NAME || '').trim();
+  const bucketEnv = (process.env.R2_TRADE_BUCKET || '').trim();
   if (!bucketEnv) {
-    throw new TradeAdapterError('NOT_CONFIGURED');
+    throw new TradeAdapterError('TRADE_STORAGE_NOT_CONFIGURED');
   }
   return createR2TradeStore({ client: r2Client, bucket: bucketEnv });
 }

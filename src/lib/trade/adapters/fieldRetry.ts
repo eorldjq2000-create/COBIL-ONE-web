@@ -1,3 +1,4 @@
+import type { Firestore } from 'firebase-admin/firestore';
 import { guardExtractResponse } from '../extractResponseGuard';
 import { buildFlatSchema } from './tradeFieldSpecs';
 import {
@@ -12,17 +13,13 @@ export const UPSTAGE_ENDPOINT = 'https://api.upstage.ai/v1/information-extractio
 export const UPSTAGE_MODEL = 'information-extract';
 export const UPSTAGE_SCHEMA_NAME = 'trade_fields';
 
-export async function readUpstageKey(db: { collection: (n: string) => any }): Promise<string> {
-  if (!db || typeof db.collection !== 'function') {
-    throw new TradeAdapterError('NOT_CONFIGURED');
-  }
-
+export async function readUpstageKey(db: Firestore): Promise<string> {
   try {
     const snap = await db.collection('system_config').doc('global_apis').get();
     if (!snap || !snap.exists) {
       throw new TradeAdapterError('NOT_CONFIGURED');
     }
-    const data = typeof snap.data === 'function' ? snap.data() : snap.data;
+    const data = snap.data();
     const candidate = data?.upstage_key;
     if (typeof candidate !== 'string' || candidate.trim() === '') {
       throw new TradeAdapterError('NOT_CONFIGURED');
@@ -145,7 +142,7 @@ export function createUpstageRetry(deps: UpstageRetryDeps): FieldRetryExtractor 
   };
 }
 
-export function createDefaultUpstageRetry(db: { collection: (n: string) => any }): FieldRetryExtractor {
+export function createDefaultUpstageRetry(db: Firestore): FieldRetryExtractor {
   return createUpstageRetry({
     getKey: () => readUpstageKey(db),
   });

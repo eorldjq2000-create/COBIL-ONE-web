@@ -4,7 +4,8 @@ export type TradeAdapterErrorCode =
   | 'EMPTY'
   | 'RETRY_FAILED'
   | 'STORE_ERROR'
-  | 'NOT_CONFIGURED';
+  | 'NOT_CONFIGURED'
+  | 'TRADE_STORAGE_NOT_CONFIGURED';
 
 export class TradeAdapterError extends Error {
   readonly code: TradeAdapterErrorCode;

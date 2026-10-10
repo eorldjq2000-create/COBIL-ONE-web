@@ -78,3 +78,20 @@
 - `REPORT_T-3.md`
 
 `owns` 목록 밖의 파일 수정 0건.
+
+## 6. Attempt 2 조치 내역
+
+1. **무역 서류 비공개 버킷 전용화 (`tradeObjectStore.ts`)**:
+   - `createDefaultTradeStore`에서 `process.env.R2_TRADE_BUCKET`만 사용하도록 제한.
+   - 공개 업로드 버킷 fallback (`R2_BUCKET_NAME`) 및 `R2_PUBLIC_DOMAIN` 문자열 전면 제거 (0건 확인).
+   - 버킷 미설정 시 `TRADE_STORAGE_NOT_CONFIGURED` 에러 throw (`TradeAdapterErrorCode`에 추가).
+2. **존재 확인 분기 제거 (`fieldRetry.ts`)**:
+   - `readUpstageKey` 및 `createDefaultUpstageRetry` 매개변수 타입을 `Firestore`로 지정.
+   - `typeof db.collection !== 'function'` 및 `typeof snap.data === 'function'` 분기 제거, `snap.data()` 직접 호출.
+3. **시험 추가 (`tradeObjectStore.test.ts`)**:
+   - `R2_TRADE_BUCKET` 미설정 및 `R2_BUCKET_NAME` 설정 시 공개 버킷으로 fallback 하지 않고 `TRADE_STORAGE_NOT_CONFIGURED`가 발생함을 검증.
+   - 서명 URL 및 저장 키에 공개 도메인(`assets.cobil.kr`, `cobilone-assets`)이 포함되지 않음을 단언.
+4. **게이트 검증 결과**:
+   - `cat src/lib/trade/adapters/tradeObjectStore.ts src/lib/trade/adapters/fieldRetry.ts | grep -cE 'R2_BUCKET_NAME|R2_PUBLIC_DOMAIN|typeof [a-z.]+ (!|=)== .function.'`: 0 (PASS)
+   - `verify` 전체 파이프라인 exit 0 통과 (21 test files, 161 tests passed).
+
