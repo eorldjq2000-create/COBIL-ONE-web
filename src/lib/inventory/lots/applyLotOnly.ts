@@ -2,6 +2,7 @@ import { toKstDateString } from '@/lib/kst';
 import type { StockTxBuffer, StockTxWriter } from '../applyStockChange';
 import { LotGuardError, checkLotOutAllowed, reconcileClearedPatch } from './lotGuard';
 import { isLotExpired, isFoodLotExpiredOrNoExpiry } from './lotExpiry';
+import { buildLotMovementData } from './lotShipmentWrite';
 
 export interface ApplyLotOnlyParams {
   op: 'ASSIGN' | 'MIGRATE' | 'RETRO_OUT' | 'ADJUST' | 'AUTO_OUT_FIX' | 'RECONCILE' | string;
@@ -12,6 +13,8 @@ export interface ApplyLotOnlyParams {
   legacyLot?: any; actor?: { uid: string; role: string }; reason?: string; refDate?: string | Date; nowMs?: number;
   autoOut?: { from_lot?: string; to_lot?: string; qty?: number; from_lot_id?: string; to_lot_id?: string; resolves_id?: string; consumes?: Array<{ lot_id: string; open_qty: number; [k: string]: any }>; movement?: any; [k: string]: any };
   approval?: { request_id: string; requested_by: string; approved_by: string; solo: boolean };
+  lotPatches?: Record<string, Record<string, unknown>>;
+  movementExtra?: Record<string, unknown>;
 }
 
 export function applyLotOnlyInTx(tx: StockTxWriter, buffer: StockTxBuffer, p: ApplyLotOnlyParams) {
@@ -62,7 +65,8 @@ export function applyLotOnlyInTx(tx: StockTxWriter, buffer: StockTxBuffer, p: Ap
     for (const a of p.adds!) {
       const lotId = a.lot_id || `LOT-${nowMs}-${Math.random().toString(36).slice(2, 6)}`;
       const doc = effectiveLots.find(l => l.id === lotId);
-      lotUpdates.push({ lotId, lot_remaining_qty: (doc?.lot_remaining_qty ?? 0) + a.qty, is_open: true, hold_qty: doc?.hold_qty ?? 0 });
+      if (!doc && !p.lotPatches?.[lotId]) throw new LotGuardError('LOT_OP_INVALID', 400);
+      lotUpdates.push({ lotId, lot_remaining_qty: (doc?.lot_remaining_qty ?? 0) + a.qty, is_open: true, hold_qty: doc?.hold_qty ?? 0, ...(doc ? {} : { create: p.lotPatches![lotId] }) });
       movements.push({ type: 'ASSIGN', lot_id: lotId, lot_number: a.lot_number, qty: a.qty, is_food: Boolean(item?.is_food), kst_date: kstDate });
     }
   } else if (op === 'MIGRATE') {
@@ -164,8 +168,9 @@ export function applyLotOnlyInTx(tx: StockTxWriter, buffer: StockTxBuffer, p: Ap
     const lotRef = hasCol
       ? db.collection('Companies').doc(company_code).collection('InventoryLots').doc(u.lotId)
       : { path: `Companies/${company_code}/InventoryLots/${u.lotId}`, id: u.lotId };
-    const { lotId, ...fields } = u;
-    tx.update(lotRef, fields);
+    const { lotId, create, ...fields } = u;
+    if (create) tx.set(lotRef, { ...create, lot_remaining_qty: u.lot_remaining_qty, is_open: u.is_open, hold_qty: u.hold_qty ?? 0 });
+    else tx.update(lotRef, { ...fields, ...(p.lotPatches?.[lotId] ?? {}) });
     buffer.set(`lot:${lotId}`, { qty: u.lot_remaining_qty, holdQty: u.hold_qty });
   }
 
@@ -174,8 +179,9 @@ export function applyLotOnlyInTx(tx: StockTxWriter, buffer: StockTxBuffer, p: Ap
     const mvRef = hasCol
       ? db.collection('Companies').doc(company_code).collection('LotMovements').doc()
       : { path: `Companies/${company_code}/LotMovements/${autoId}`, id: autoId };
-    const mvDoc = { ...m, ...(company_code ? { company_code } : {}) };
-    if (p.approval) mvDoc.approval = { ...p.approval };
+    const mvDoc = buildLotMovementData({ ...m, ...(p.movementExtra ?? {}) }, itemRef, company_code, { actor, nowMs, lotMeta: { item_name: item?.item_name ?? null, ...(reason ? { reason } : {}) } });
+    if (item?.branch_uid) (mvDoc as any).branch_uid = item.branch_uid;
+    if (p.approval) (mvDoc as any).approval = { ...p.approval };
     tx.set(mvRef, mvDoc);
   }
 

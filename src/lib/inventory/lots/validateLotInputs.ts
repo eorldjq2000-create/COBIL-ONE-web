@@ -22,6 +22,8 @@ export interface ValidateLotInputsOptions {
   isFood?: boolean;
   nowMs: number;
   generateLotNumber?: (index: number) => string;
+  allowExpired?: boolean;
+  skipQtyCheck?: boolean;
 }
 
 export interface ValidateLotInputsError {
@@ -35,7 +37,12 @@ export type ValidateLotInputsResult =
   | { ok: false; errors: ValidateLotInputsError[] };
 
 const LOT_NUMBER_REGEX = /^[A-Za-z0-9._-]{1,40}$/;
-const DATE_FORMAT_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+function isValidDateStr(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
 
 function makeDefaultLotNumber(nowMs: number, idx: number): string {
   const dStr = toKstDateString(new Date(nowMs)).replace(/-/g, '');
@@ -101,18 +108,18 @@ export function validateLotInputs(
     if (options.isFood && !exp) {
       errors.push({ index: i, code: 'FOOD_EXPIRY_REQUIRED', message: 'Food item requires expiration date' });
     } else if (exp) {
-      if (!DATE_FORMAT_REGEX.test(exp)) {
+      if (!isValidDateStr(exp)) {
         errors.push({ index: i, code: 'LOT_DATE_FORMAT_INVALID', message: 'Expiration date must be YYYY-MM-DD' });
-      } else if (isLotExpired(exp, options.nowMs)) {
+      } else if (!options.allowExpired && isLotExpired(exp, options.nowMs)) {
         errors.push({ index: i, code: 'LOT_EXPIRED_ON_INBOUND', message: 'Lot expired on inbound' });
       }
     }
 
     const mfg = typeof raw.mfg_date === 'string' ? raw.mfg_date.trim() : '';
     if (mfg) {
-      if (!DATE_FORMAT_REGEX.test(mfg)) {
+      if (!isValidDateStr(mfg)) {
         errors.push({ index: i, code: 'LOT_DATE_FORMAT_INVALID', message: 'Mfg date must be YYYY-MM-DD' });
-      } else if (exp && DATE_FORMAT_REGEX.test(exp) && mfg > exp) {
+      } else if (exp && isValidDateStr(exp) && mfg > exp) {
         errors.push({ index: i, code: 'LOT_MFG_DATE_AFTER_EXPIRY', message: 'Mfg date cannot be after expiration date' });
       }
     }
@@ -126,7 +133,7 @@ export function validateLotInputs(
     });
   }
 
-  if (sumQty !== itemQty) {
+  if (!options.skipQtyCheck && sumQty !== itemQty) {
     errors.push({ code: 'LOT_QTY_MISMATCH', message: `Sum of lots (${sumQty}) does not match item qty (${itemQty})` });
   }
 
