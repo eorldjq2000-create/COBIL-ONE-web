@@ -13,7 +13,7 @@
 | `src/lib/integrations/parcelStatusInput.ts` | 신규 생성 | 45줄 | `resolveTrackingProvider`, `isApprovedActiveContract`, `countApprovedContracts` 순수 로직 |
 | `src/lib/integrations/parcelStatusInput.test.ts` | 신규 생성 | 116줄 | 어댑터 판정 매핑 및 `selectAdapter` 일치 검증 테스트 |
 | `src/lib/integrations/integrationStatus.ts` | 수정 | 159줄 | `IntegrationRow` / `BuildIntegrationRowsInput` 에 `parcel` 선택 필드 추가 |
-| `src/app/api/settings/integrations/route.ts` | 수정 | 146줄 | 권한 결함 정정(`isAuditManager`), 계약 문서 5건 getDoc 조회 및 `parcel` 계산 |
+| `src/app/api/settings/integrations/route.ts` | 수정 | 142줄 | 권한 결함 정정(`isAuditManager`), 계약 문서 5건 getDoc 조회 및 `parcel` 계산, 존재 확인 분기 제거 |
 | `src/app/api/settings/integrations/route.parcel.test.ts` | 신규 생성 | 179줄 | API 권한 4행, 계약 5건 집계, 조회 업체 판정 4행 모의 테스트 |
 | `src/components/settings/parcel/carrierContract.logic.ts` | 신규 생성 | 200줄 | 택배 계약 UI 순수 비즈니스 로직, Zod 클라이언트 사전 검증, KST 포맷팅 |
 | `src/components/settings/parcel/carrierContract.logic.test.ts` | 신규 생성 | 197줄 | 로직 검증 및 4개 로케일 키 전수 검사 (77개 키) |
@@ -37,7 +37,7 @@
 
 ### 3-1. `route.ts` 줄 수 전후 비교
 - **수정 전**: 137줄
-- **수정 후**: 146줄 (순증 9줄, 200줄 제한 내 여유 유지)
+- **수정 후**: 142줄 (순증 5줄, 200줄 제한 내 여유 유지)
 
 ### 3-2. `selectAdapter` 일치 시험 결과
 - `src/lib/integrations/parcelStatusInput.test.ts`:
@@ -53,6 +53,10 @@
 - `userData.canManageSettings` 잔존 건수: 0건.
 - 기존 단위 테스트의 `expect` 제거 diff: 0건.
 - 4개 국어 번역 파일 BOM(0xEF) 검출: 0건.
+
+### 3-5. attempt 2 (PX-6-2): 계약 및 문서 읽기 존재 확인 분기 제거
+- `src/app/api/settings/integrations/route.ts` 내 계약 문서 및 회사/웹훅 문서 읽기에서 `typeof s.data === 'function'` 패턴을 제거하고 `s.exists ? s.data() : null`로 통일.
+- `test "$(grep -c "typeof s.data === 'function'" src/app/api/settings/integrations/route.ts)" = 0` 통과 확인.
 
 ---
 

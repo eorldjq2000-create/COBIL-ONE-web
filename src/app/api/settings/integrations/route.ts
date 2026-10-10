@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
       ALLOWED_CARRIER_CODES.map((code) => getDoc(adminDb, `Companies/${cc}/CarrierContracts/${code}`))
     );
     const approvedContracts = countApprovedContracts(
-      contractSnaps.map((s) => (s?.exists ? (typeof s.data === 'function' ? s.data() : s.data) : null))
+      contractSnaps.map((s) => (s.exists ? s.data() : null))
     );
 
     // 2. tenant carrier_apis
@@ -80,16 +80,12 @@ export async function GET(req: NextRequest) {
 
     // 7. Company doc 1 read -> planPaid
     const compSnap = await getDoc(adminDb, `Companies/${cc}`);
-    const compData = compSnap?.exists
-      ? (typeof compSnap.data === 'function' ? compSnap.data() : compSnap.data)
-      : null;
+    const compData = compSnap?.exists ? compSnap.data() : null;
     const planPaid = isPaidPlan(compData, Date.now());
 
     // 8. WebhookConfigs doc 1 read -> activeEndpoints, webhookFailing
     const webhookConfigSnap = await getDoc(adminDb, `WebhookConfigs/${cc}`);
-    const webhookConfigData = webhookConfigSnap?.exists
-      ? (typeof webhookConfigSnap.data === 'function' ? webhookConfigSnap.data() : webhookConfigSnap.data)
-      : null;
+    const webhookConfigData = webhookConfigSnap?.exists ? webhookConfigSnap.data() : null;
     const epMap = (webhookConfigData?.endpoints && typeof webhookConfigData.endpoints === 'object')
       ? webhookConfigData.endpoints
       : {};
@@ -112,7 +108,7 @@ export async function GET(req: NextRequest) {
       const nowMs = Date.now();
       const keyDocs = keysSnap?.docs || [];
       for (const kDoc of keyDocs) {
-        const kd: any = typeof kDoc.data === 'function' ? kDoc.data() : (kDoc as any).data;
+        const kd: any = kDoc.data();
         if (kd?.revoked === true) continue;
         const exp = toEpochMs(kd?.expires_at ?? kd?.expiresAt);
         if (exp !== null && exp <= nowMs) continue;
