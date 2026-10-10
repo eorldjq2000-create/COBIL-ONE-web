@@ -17,6 +17,12 @@ import { prepareLotShipmentInTx } from '@/lib/inventory/lots/lotShipment';
 import { writeLotShipmentStatsInTx } from '@/lib/inventory/lots/lotShipmentWrite';
 import type { ExecuteShipmentOptions, ExecuteShipmentResult } from './executeShipmentOptions';
 
+declare module './executeShipmentOptions' {
+  interface ExecuteShipmentOptions {
+    nowMs?: number;
+  }
+}
+
 export type { ExecuteShipmentOptions, ExecuteShipmentResult } from './executeShipmentOptions';
 
 export async function executeShipment(
@@ -70,7 +76,7 @@ export async function executeShipment(
     const whItemsRef = db.collection('Companies').doc(company_code).collection('Lists').doc(warehouseId).collection('Items');
     const whUpdates = await processWarehouseItems(transaction, whItemsRef, warehouseId, requestedItems);
 
-    const nowMs = (options as any).nowMs ?? Date.now();
+    const nowMs = options.nowMs ?? Date.now();
     const resolvedClientName = clientName || salesData.client_name || salesData.client || '기타';
     const lotShipment = await prepareLotShipmentInTx(transaction, db, {
       cc: company_code, warehouseId, requestedItems, whUpdates,

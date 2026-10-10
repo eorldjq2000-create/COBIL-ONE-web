@@ -55,6 +55,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '출하할 품목이 선택되지 않았습니다.' }, { status: 400 });
     }
 
+    if (Array.isArray(lines)) {
+      for (const line of lines) {
+        if (line && typeof line === 'object' && 'lots' in line && line.lots !== undefined) {
+          if (!Array.isArray(line.lots)) {
+            return NextResponse.json({ error: 'lots는 배열이어야 합니다.', code: 'LOT_LINES_INVALID' }, { status: 400 });
+          }
+        }
+      }
+    }
+
     const lineLotMap = new Map<string, Array<{ lot_id: string; qty: number }>>();
     if (Array.isArray(lines)) {
       const normalizedLots = normalizeLotLines(lines);
@@ -92,11 +102,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, ...result });
   } catch (error: any) {
-    if (
-      error instanceof LotGuardError ||
-      error?.name === 'LotGuardError' ||
-      (typeof error?.code === 'string' && error.code.startsWith('LOT_'))
-    ) {
+    if (error instanceof LotGuardError) {
       return apiError(error);
     }
     const s = error?.status ?? error?.statusCode;

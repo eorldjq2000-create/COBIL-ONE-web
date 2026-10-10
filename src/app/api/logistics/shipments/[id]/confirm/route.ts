@@ -7,11 +7,9 @@ import { type RankType } from '@/constants/rankWeight';
 import { getPostingMode } from '@/lib/finance/postingMode';
 import { executeShipment } from '@/lib/logistics/executeShipment';
 import { getCarrier, getShipmentStatus, getTracking } from '@/lib/logistics/shipmentStatus';
-import { assertConfirmHashMatch, confirmRequestHash } from '@/lib/logistics/shipmentIdempotency';
-import { normalizeLotLines } from '@/lib/inventory/lots/lotDto';
+import { assertConfirmHashMatch } from '@/lib/logistics/shipmentIdempotency';
 import { LotGuardError } from '@/lib/inventory/lots/lotGuard';
-
-const ALLOWED_LOT_KEYS = new Set(['lot_ack_unassigned', 'lot_override_reason', 'lots_override']);
+import { parseConfirmLotBody } from './confirmLotBody';
 
 export async function POST(
   req: NextRequest,
@@ -22,8 +20,11 @@ export async function POST(
     if (authResult.error || !authResult.userData) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
+
     const { uid, userData } = authResult;
-    const { company_code: userCompanyCode, role: userRole = 'user', branch: userBranch = '' } = userData;
+    const userCompanyCode = userData.company_code;
+    const userRole = userData.role || 'user';
+    const userBranch = userData.branch || '';
 
     if (userRole !== 'master' && userRole !== 'admin' && !(await checkWritePermission(uid, userCompanyCode, 'canManageWarehouse', db))) {
       return NextResponse.json({ error: '물류 창고 관리 권한(canManageWarehouse)이 없습니다.' }, { status: 403 });
@@ -32,28 +33,6 @@ export async function POST(
     const { id } = await context.params;
     if (!id || typeof id !== 'string' || !id.trim()) {
       return NextResponse.json({ error: '출하 문서 ID가 필요합니다.' }, { status: 400 });
-    }
-
-    let parsedBody: any = {};
-    try {
-      const text = await req.text();
-      if (text && text.trim()) {
-        parsedBody = JSON.parse(text);
-      }
-    } catch {
-      return NextResponse.json({ error: '잘못된 JSON 형식입니다.', code: 'INVALID_JSON' }, { status: 400 });
-    }
-    if (typeof parsedBody !== 'object' || parsedBody === null || Array.isArray(parsedBody)) {
-      return NextResponse.json({ error: '본문은 객체 형식이어야 합니다.', code: 'INVALID_JSON' }, { status: 400 });
-    }
-
-    for (const key of Object.keys(parsedBody)) {
-      if (!ALLOWED_LOT_KEYS.has(key)) {
-        return NextResponse.json({ error: `알 수 없는 필드입니다: ${key}`, code: 'LOT_UNKNOWN_FIELD' }, { status: 400 });
-      }
-    }
-    if (parsedBody.lots_override !== undefined && !Array.isArray(parsedBody.lots_override)) {
-      return NextResponse.json({ error: 'lots_override는 배열이어야 합니다.', code: 'LOT_INPUT_INVALID' }, { status: 400 });
     }
 
     const shipmentRef = db.collection('Companies').doc(userCompanyCode).collection('Shipments').doc(id);
@@ -65,47 +44,12 @@ export async function POST(
     const shipData = shipSnap.data() || {};
     const lines = shipData.lines;
 
-    const overrideMap = new Map<string, any>();
-    if (Array.isArray(parsedBody.lots_override)) {
-      for (const ov of parsedBody.lots_override) {
-        if (!ov || typeof ov !== 'object' || typeof ov.item_key !== 'string') {
-          return NextResponse.json({ error: 'lots_override 항목이 올바르지 않습니다.', code: 'LOT_INPUT_INVALID' }, { status: 400 });
-        }
-        overrideMap.set(ov.item_key, ov.lots);
-      }
+    const parsedLot = await parseConfirmLotBody(req, id, lines);
+    if (!parsedLot.ok) {
+      return parsedLot.response;
     }
+    const { reqHash, mergedLines, normalizedLot } = parsedLot.data;
 
-    const baseLines: any[] = Array.isArray(lines) ? lines : [];
-    const mergedLines = baseLines.map((l: any) => {
-      const itemKey = l.item_key;
-      return itemKey && overrideMap.has(itemKey) ? { ...l, lots: overrideMap.get(itemKey) } : { ...l };
-    });
-
-    const normalizedLot = normalizeLotLines({
-      lines: mergedLines,
-      ...(parsedBody.lot_ack_unassigned !== undefined ? { lot_ack_unassigned: parsedBody.lot_ack_unassigned } : {}),
-      ...(parsedBody.lot_override_reason !== undefined ? { lot_override_reason: parsedBody.lot_override_reason } : {}),
-    });
-
-    const normalizedBodyForHash: any = {};
-    if (normalizedLot.lot_ack_unassigned !== undefined) {
-      normalizedBodyForHash.lot_ack_unassigned = normalizedLot.lot_ack_unassigned;
-    }
-    if (normalizedLot.lot_override_reason !== undefined) {
-      normalizedBodyForHash.lot_override_reason = normalizedLot.lot_override_reason;
-    }
-    if (Array.isArray(parsedBody.lots_override) && parsedBody.lots_override.length > 0) {
-      normalizedBodyForHash.lots_override = parsedBody.lots_override
-        .map((ov: any) => ({
-          item_key: String(ov.item_key).trim(),
-          lots: Array.isArray(ov.lots)
-            ? [...ov.lots].map((l: any) => ({ lot_id: String(l.lot_id).trim(), qty: Number(l.qty) })).sort((a, b) => a.lot_id.localeCompare(b.lot_id))
-            : [],
-        }))
-        .sort((a: any, b: any) => a.item_key.localeCompare(b.item_key));
-    }
-
-    const reqHash = confirmRequestHash(id, normalizedBodyForHash);
     const currentStatus = getShipmentStatus(shipData);
 
     if (['SHIPPED', 'PARTIAL_SHIPPED', 'DELIVERED'].includes(currentStatus)) {
@@ -117,12 +61,15 @@ export async function POST(
         idempotent: true,
       });
     }
+
     if (currentStatus === 'CANCELED' || currentStatus === 'CANCELLED') {
       return NextResponse.json({ error: '취소된 출하 지시는 확정할 수 없습니다.', code: 'SHIPMENT_CANCELED' }, { status: 409 });
     }
+
     if (currentStatus !== 'READY') {
       return NextResponse.json({ error: '출하 확정할 수 없는 상태입니다.', code: 'INVALID_STATUS' }, { status: 409 });
     }
+
     if (!Array.isArray(lines) || lines.length === 0) {
       return NextResponse.json({
         code: 'LEGACY_READY_NO_LINES',
@@ -130,6 +77,7 @@ export async function POST(
         error: '품목 정보가 없는 옛 출하 지시입니다. 출하 지시를 새로 만들어 주세요.',
       }, { status: 409 });
     }
+
     const warehouseId = shipData.warehouse_id;
     if (!warehouseId || typeof warehouseId !== 'string' || !warehouseId.trim()) {
       return NextResponse.json({ error: '출하 문서에 창고 정보가 없습니다.' }, { status: 400 });
@@ -150,6 +98,7 @@ export async function POST(
       const mod = await import('@/lib/moduleEntitlement');
       financeOn = Boolean((await mod.checkModuleEntitlement(userCompanyCode, 'finance', userRole))?.allowed);
     } catch {}
+
     const postingMode = financeOn ? await getPostingMode(db, userCompanyCode) : null;
     const salesOrderRef = db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').doc(salesOrderId);
 
@@ -180,11 +129,13 @@ export async function POST(
         ...(normalizedLot.lot_override_reason !== undefined ? { lot_override_reason: normalizedLot.lot_override_reason } : {}),
       },
     });
+
     return NextResponse.json({ success: true, ...txResult });
   } catch (caught: any) {
-    if (caught instanceof LotGuardError || caught?.name === 'LotGuardError' || (typeof caught?.code === 'string' && caught.code.startsWith('LOT_'))) {
+    if (caught instanceof LotGuardError) {
       return apiError(caught);
     }
+
     const s = caught?.status ?? caught?.statusCode;
     if (typeof s === 'number' && Number.isInteger(s) && s >= 400 && s < 500) {
       return NextResponse.json({
@@ -193,6 +144,7 @@ export async function POST(
         ...(caught?.code ? { code: caught.code } : {}),
       }, { status: s });
     }
+
     return apiError(caught, '출하 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }
