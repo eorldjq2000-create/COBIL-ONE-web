@@ -4,6 +4,10 @@ export interface IntegrationRow {
   id: string;
   state: IntegrationState;
   detail: string;
+  parcel?: {
+    tracking_provider: 'taekbae' | 'sweettracker' | null;
+    approved_contracts: number;
+  };
 }
 
 export interface BuildIntegrationRowsInput {
@@ -21,6 +25,10 @@ export interface BuildIntegrationRowsInput {
   activeEndpoints?: number;
   webhookFailing?: boolean;
   webhookKeyConfigured?: boolean;
+  parcel?: {
+    trackingProvider: 'taekbae' | 'sweettracker' | null;
+    approvedContracts: number;
+  };
 }
 
 export function buildIntegrationRows(input: BuildIntegrationRowsInput): IntegrationRow[] {
@@ -78,6 +86,14 @@ export function buildIntegrationRows(input: BuildIntegrationRowsInput): Integrat
       id: 'parcel',
       state: trackingConfigured ? 'CONNECTED' : 'NOT_CONNECTED',
       detail: trackingConfigured ? '글로벌 API 키 연결됨' : '운영자 설정 필요',
+      ...(input.parcel
+        ? {
+            parcel: {
+              tracking_provider: input.parcel.trackingProvider,
+              approved_contracts: input.parcel.approvedContracts,
+            },
+          }
+        : {}),
     },
     {
       id: 'dhl',

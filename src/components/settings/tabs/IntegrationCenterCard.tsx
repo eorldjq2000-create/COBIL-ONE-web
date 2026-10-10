@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { apiFetch } from '@/lib/apiClient';
 import { IntegrationRow, IntegrationState } from '@/lib/integrations/integrationStatus';
+import { CarrierContractCard } from '@/components/settings/parcel/CarrierContractCard';
 
 function getIntegrationName(id: string, t: (k: string) => string): string {
   switch (id) {
@@ -160,6 +161,7 @@ export default function IntegrationCenterCard() {
           </table>
         </div>
       )}
+      {!loading && <CarrierContractCard summary={rows.find((row) => row.id === 'parcel')?.parcel ?? null} />}
     </div>
   );
 }

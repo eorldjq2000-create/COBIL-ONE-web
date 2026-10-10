@@ -8,6 +8,9 @@ import { getConnectionDoc } from '@/lib/codef/codefConnectionStore';
 import { isIntegrationEnabled, isPaidPlan } from '@/lib/integrations/integrationPolicy';
 import { isWebhookKeyConfigured } from '@/lib/webhooks/webhookCrypto';
 import { toEpochMs } from '@/lib/subscription/trialRule';
+import { isAuditManager } from '@/utils/permissions/auditManager';
+import { resolveTrackingProvider, countApprovedContracts } from '@/lib/integrations/parcelStatusInput';
+import { ALLOWED_CARRIER_CODES } from '@/lib/logistics/parcel/contractInput';
 
 async function getDoc(db: any, path: string) {
   if (typeof db.doc === 'function') {
@@ -28,8 +31,7 @@ export async function GET(req: NextRequest) {
     }
 
     const { userData } = authResult;
-    const role = userData.role;
-    const isManager = role === 'master' || role === 'admin' || userData.canManageSettings === true;
+    const isManager = isAuditManager(userData);
 
     if (!isManager) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -41,8 +43,14 @@ export async function GET(req: NextRequest) {
     // 1. global tracking_enabled & key
     const globalSnap = await getDoc(adminDb, 'system_config/global_apis');
     const globalData = globalSnap.exists ? globalSnap.data() : null;
-    const trackingConfigured = Boolean(
-      globalData?.tracking_enabled && globalData?.tracking_api_key?.trim()
+    const trackingProvider = resolveTrackingProvider(globalData);
+    const trackingConfigured = trackingProvider !== null;
+
+    const contractSnaps = await Promise.all(
+      ALLOWED_CARRIER_CODES.map((code) => getDoc(adminDb, `Companies/${cc}/CarrierContracts/${code}`))
+    );
+    const approvedContracts = countApprovedContracts(
+      contractSnaps.map((s) => (s?.exists ? (typeof s.data === 'function' ? s.data() : s.data) : null))
     );
 
     // 2. tenant carrier_apis
@@ -127,6 +135,7 @@ export async function GET(req: NextRequest) {
       activeEndpoints,
       webhookFailing,
       webhookKeyConfigured,
+      parcel: { trackingProvider, approvedContracts },
     });
 
     return NextResponse.json({ rows });
