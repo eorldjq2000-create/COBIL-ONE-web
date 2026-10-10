@@ -28,7 +28,10 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  serverExternalPackages: ['better-sqlite3', 'pg'],
+  serverExternalPackages: ['better-sqlite3', 'pg', 'pdfjs-dist'],
+  outputFileTracingIncludes: {
+    '/api/trade/documents/\\[id\\]/uploaded': ['./node_modules/pdfjs-dist/legacy/build/**/*'],
+  },
   experimental: {
     optimizePackageImports: ['lucide-react', 'recharts', 'date-fns', 'clsx', 'tailwind-merge'],
   },
