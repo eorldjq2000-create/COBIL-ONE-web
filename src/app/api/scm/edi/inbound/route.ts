@@ -4,6 +4,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { canEdiConfirm } from '@/services/scm/edi/ediPermissions';
 import { EdiServiceError } from '@/services/scm/edi/partnerService';
 import { uploadInbound850 } from '@/services/scm/edi/inboundService';
+import { resolveRawRetentionDays } from '@/lib/scm/edi/ediRetention';
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,14 +38,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'PARTNER_ID_REQUIRED' }, { status: 400 });
     }
 
-    const envDays = process.env.EDI_RAW_RETENTION_DAYS;
-    const retentionDays = envDays ? parseInt(envDays, 10) : 1825;
+    const retentionDays = resolveRawRetentionDays(process.env.EDI_RAW_RETENTION_DAYS);
 
     const result = await uploadInbound850(db, auth as any, {
       partnerId: partnerId.trim(),
       buffer,
       nowMs: Date.now(),
-      retentionDays: Number.isNaN(retentionDays) ? 1825 : retentionDays,
+      retentionDays,
     });
 
     return NextResponse.json({ documents: result.documents }, { status: result.status });

@@ -5,6 +5,7 @@ import { validateIdempotencyKey } from '@/lib/qms/inspectionService';
 import { canEdiShip } from '@/services/scm/edi/ediPermissions';
 import { EdiServiceError } from '@/services/scm/edi/partnerService';
 import { generateAsn } from '@/services/scm/edi/outboundService';
+import { resolveRawRetentionDays } from '@/lib/scm/edi/ediRetention';
 
 export async function POST(req: NextRequest) {
   try {
@@ -43,7 +44,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'PLAN_HASH_REQUIRED', code: 'PLAN_HASH_REQUIRED' }, { status: 400 });
     }
 
-    const retentionDays = Number(process.env.EDI_RAW_RETENTION_DAYS) || 1825;
+    const retentionDays = resolveRawRetentionDays(process.env.EDI_RAW_RETENTION_DAYS);
     const result = await generateAsn(
       db,
       auth as any,

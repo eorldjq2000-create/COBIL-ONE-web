@@ -9,6 +9,7 @@ import { GET as outboxRelay } from '../outbox-relay/route';
 import { GET as companyPurge } from '../company-purge/route';
 import { GET as accessLogSeal } from '../access-log-seal/route';
 import { GET as lotReconcileScan } from '../lot-reconcile-scan/route';
+import { GET as ediSweep } from '../edi-sweep/route';
 import { relayPendingOutbox } from '@/lib/audit/accessOutbox';
 import { billingDaily } from '@/services/billing/billingDaily';
 import { runWebhookMaintenance } from '@/lib/webhooks/webhookMaintenance';
@@ -150,6 +151,15 @@ async function dispatchCron(request: Request) {
     } catch (err) {
       console.warn('[minutely-dispatcher] Failed to run webhookMaintenance:', err);
       results.webhookMaintenance = 500;
+    }
+
+    // 6. 거래처 EDI 정리(멈춘 전송·만료 원문)
+    try {
+      const r = await ediSweep(request as any);
+      results.ediSweep = r.status;
+    } catch {
+      console.warn('[minutely-dispatcher] Failed to run ediSweep');
+      results.ediSweep = 500;
     }
 
     return NextResponse.json({ success: true, results });

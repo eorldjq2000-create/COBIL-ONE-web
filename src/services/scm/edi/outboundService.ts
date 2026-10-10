@@ -7,6 +7,7 @@ import { buildAsn856 } from '@/lib/scm/edi/x12Asn856';
 import { validateX12Envelope } from '@/lib/scm/edi/x12Envelope';
 import type { EdiItemMapEntry } from '@/lib/scm/edi/linkLines';
 import { canEdiShip } from './ediPermissions';
+import { EDI_RAW_RETENTION_DAYS } from '@/lib/scm/edi/ediRetention';
 import { EdiServiceError, type ActorContext } from './partnerService';
 import { planAsn, toShipmentInput, toPartnerInput, type PlanAsnResult } from './outboundPlan';
 
@@ -68,7 +69,7 @@ export async function generateAsn(
   body: GenerateAsnInput,
   idemKey: string,
   nowMs: number,
-  retentionDays = 1825
+  retentionDays = EDI_RAW_RETENTION_DAYS
 ): Promise<GenerateAsnResult> {
   if (!(await canEdiShip(actor, db))) throw new EdiServiceError(403, 'EDI_FORBIDDEN');
   if (!validateIdempotencyKey(idemKey)) throw new EdiServiceError(400, 'INVALID_IDEMPOTENCY_KEY');

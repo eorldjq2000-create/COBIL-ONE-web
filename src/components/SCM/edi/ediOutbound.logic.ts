@@ -59,6 +59,7 @@ export const OUTBOUND_MESSAGES: Record<string, string> = {
   RELAY_HOST_NOT_ALLOWED: '전송 서버 주소가 허용 목록에 없습니다(보안상 보내지 않음)',
   RAW_PURGED: '원문 보관 기간이 지나 삭제되었습니다',
   EDI_FORBIDDEN: '권한이 없습니다',
+  LEASE_EXPIRED: '전송이 시간 안에 끝나지 않아 실패로 바꿨습니다. 다시 보내 주세요.',
 };
 
 export function outboundMessageFor(code: string, details?: any): string {

@@ -6,6 +6,7 @@ import { listCompanyItems } from '@/lib/inventory/companyItems';
 import { parseX12_850, computeInbound850DocId } from '@/lib/scm/edi/x12Parse';
 import { linkLines, type EdiItemMapEntry } from '@/lib/scm/edi/linkLines';
 import { canEdiConfirm } from './ediPermissions';
+import { EDI_RAW_RETENTION_DAYS } from '@/lib/scm/edi/ediRetention';
 import { EdiServiceError, type ActorContext } from './partnerService';
 
 export interface UploadInbound850Options {
@@ -34,7 +35,7 @@ export async function uploadInbound850(
   options: UploadInbound850Options
 ): Promise<UploadInboundResult> {
   const { partnerId, buffer, nowMs } = options;
-  const retentionDays = options.retentionDays ?? 1825;
+  const retentionDays = options.retentionDays ?? EDI_RAW_RETENTION_DAYS;
   const cc = actor.userData.company_code;
 
   const partnerRef = db.collection('Companies').doc(cc).collection('EdiPartners').doc(partnerId);
