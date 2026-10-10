@@ -93,7 +93,7 @@ export async function releaseDispatchSheet(
     }
 
     const settleMonth = sheetData.date.slice(0, 7);
-    const monthCloseRef = db.collection('FreightMonthCloses').doc(settleMonth);
+    const monthCloseRef = db.collection('Companies').doc(cc).collection('FreightMonthCloses').doc(settleMonth);
     const monthCloseSnap = await tx.get(monthCloseRef);
     if (monthCloseSnap.exists) throw err('해당 월의 운임이 이미 마감되었습니다.', 409, 'MONTH_CLOSED');
 
@@ -155,7 +155,7 @@ export async function releaseDispatchSheet(
       link_reissue_day: null, link_reissue_count: 0, updated_at: nowDate, updated_by: actor.uid,
     });
 
-    const freightRef = db.collection('FreightCosts').doc(`SHEET_${id}`);
+    const freightRef = db.collection('Companies').doc(cc).collection('FreightCosts').doc(`SHEET_${id}`);
     tx.create(freightRef, {
       type: vOwnership, vendor_name: vVendor, sheet_id: id, amount: hiredAmount,
       billed_amount: null, confirmed: false, settle_month: settleMonth, memo: '',

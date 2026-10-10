@@ -20,7 +20,7 @@ describe('cancelDispatchSheet', () => {
       'DriverLinks/link_1': {
         id: 'link_1', company_code: 'COMP_A', sheet_id: 'sheet_1', state: 'ACTIVE', pre_epoch: 0,
       },
-      'FreightCosts/SHEET_sheet_1': { sheet_id: 'sheet_1', amount: 50000 },
+      'Companies/COMP_A/FreightCosts/SHEET_sheet_1': { sheet_id: 'sheet_1', amount: 50000 },
       'Companies/COMP_A/Shipments/sh_1': { id: 'sh_1', dispatch_sheet_id: 'sheet_1' },
     };
     if (opts.orphanShipment) {
@@ -29,7 +29,7 @@ describe('cancelDispatchSheet', () => {
       store['Companies/COMP_A/Shipments/sh_2'] = { id: 'sh_2', dispatch_sheet_id: 'sheet_1' };
     }
     if (opts.monthClosed) {
-      store['FreightMonthCloses/2026-10'] = { closed: true };
+      store['Companies/COMP_A/FreightMonthCloses/2026-10'] = { closed: true };
     }
     return store;
   }
@@ -53,7 +53,7 @@ describe('cancelDispatchSheet', () => {
     expect(sheet.version).toBe(2);
     expect(sheet.driver_link_id).toBe('link_1');
 
-    expect(db.store.has('FreightCosts/SHEET_sheet_1')).toBe(false);
+    expect(db.store.has('Companies/COMP_A/FreightCosts/SHEET_sheet_1')).toBe(false);
     expect(db.writes.map(w => w.type)).toEqual(['update', 'update', 'update', 'update', 'delete', 'set']);
   });
 

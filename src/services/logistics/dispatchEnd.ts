@@ -85,7 +85,7 @@ export async function cancelDispatchSheet(
     if (sheetSnap.exists) {
       const sData = sheetSnap.data();
       if (typeof sData.date === 'string' && sData.date.length >= 7) {
-        monthCloseSnap = await tx.get(db.collection('FreightMonthCloses').doc(sData.date.slice(0, 7)));
+        monthCloseSnap = await tx.get(db.collection('Companies').doc(cc).collection('FreightMonthCloses').doc(sData.date.slice(0, 7)));
       }
       const stops = Array.isArray(sData.stops) ? sData.stops : [];
       const seen = new Set<string>();
@@ -120,7 +120,7 @@ export async function cancelDispatchSheet(
       updated_at: nowDate,
       updated_by: actor.uid,
     });
-    tx.delete(db.collection('FreightCosts').doc(`SHEET_${id}`));
+    tx.delete(db.collection('Companies').doc(cc).collection('FreightCosts').doc(`SHEET_${id}`));
     logEndAudit(tx, db, cc, id, actor, { status: 'CANCELED', reason: trimmedReason });
 
     return { id, status: 'CANCELED', version: nextVersion };

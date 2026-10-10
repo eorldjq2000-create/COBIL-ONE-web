@@ -67,13 +67,13 @@ describe('releaseDispatchSheet - 정상 및 문자', () => {
     const allDbJson = JSON.stringify(Array.from(db.store.entries()));
     expect(allDbJson).not.toContain(smsCall.token);
 
-    const freightSnap = await db.collection('FreightCosts').doc('SHEET_s1').get();
+    const freightSnap = await db.collection('Companies').doc('c1').collection('FreightCosts').doc('SHEET_s1').get();
     expect(freightSnap.exists).toBe(true);
     expect(freightSnap.data().type).toBe('OWN');
     expect(freightSnap.data().amount).toBeNull();
 
     const writeTypes = db.writes.map((w) => `${w.type}:${w.path.split('/')[0]}`);
-    expect(writeTypes).toEqual(['create:DriverLinks', 'update:Companies', 'create:FreightCosts', 'set:Companies']);
+    expect(writeTypes).toEqual(['create:DriverLinks', 'update:Companies', 'create:Companies', 'set:Companies']);
     expect(allDbJson).not.toContain('010-1111-2222');
   });
 
@@ -113,7 +113,7 @@ describe('releaseDispatchSheet - 정상 및 문자', () => {
     });
     const db = createDispatchFakeDb(fixtureHired);
     await releaseDispatchSheet(db, 'c1', 's1', { version: 1, hired_amount: 150000 }, actor, baseDeps);
-    const freight = (await db.collection('FreightCosts').doc('SHEET_s1').get()).data();
+    const freight = (await db.collection('Companies').doc('c1').collection('FreightCosts').doc('SHEET_s1').get()).data();
     expect(freight.amount).toBe(150000);
     expect(freight.vendor_name).toBe('용차사');
 

@@ -85,12 +85,12 @@ describe('releaseDispatchSheet - 거부 및 경합', () => {
 
   it('마감·출하 거부: MONTH_CLOSED, STOP_REMOVED, STOP_MISMATCH, NOT_CONFIRMED (READY 출하 수집)', async () => {
     const fClosed = buildValidFixture();
-    fClosed['FreightMonthCloses/2026-10'] = { closed: true };
+    fClosed['Companies/c1/FreightMonthCloses/2026-10'] = { closed: true };
     await testReject(fClosed, { version: 1 }, { status: 409, code: 'MONTH_CLOSED' });
 
     // 다음 달 마감만 있는 경우 정상 통과
     const fNextClosed = buildValidFixture();
-    fNextClosed['FreightMonthCloses/2026-09'] = { closed: true };
+    fNextClosed['Companies/c1/FreightMonthCloses/2026-09'] = { closed: true };
     const dbNext = createDispatchFakeDb(fNextClosed);
     await expect(releaseDispatchSheet(dbNext, 'c1', 's1', { version: 1 }, actor, baseDeps)).resolves.toBeDefined();
 
@@ -155,7 +155,7 @@ describe('releaseDispatchSheet - 거부 및 경합', () => {
       status: 409, code: 'ALREADY_RELEASED',
     });
     expect(sendLinkSms).toHaveBeenCalledTimes(1);
-    const freightCount = Array.from(db.store.keys()).filter((k) => k.startsWith('FreightCosts/')).length;
+    const freightCount = Array.from(db.store.keys()).filter((k) => k.startsWith('Companies/c1/FreightCosts/')).length;
     expect(freightCount).toBe(1);
   });
 
