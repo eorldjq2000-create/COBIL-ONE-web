@@ -4,7 +4,7 @@ import { isAuthorizedCron } from "@/lib/cronAuth";
 import { getPgPoolConnection } from "@/lib/db/pgConnection";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { processPostgresOutboxRelay } from "./outboxPostgresRelay";
-import { processFirestoreOutboxRelay } from "./outboxFirestoreRelay";
+import { processFirestoreOutboxRelay, type StageResult } from "./outboxFirestoreRelay";
 import type { PoolClient } from "pg";
 
 // Vercel Serverless Function 최대 실행 시간 60초 명시
@@ -49,26 +49,29 @@ export async function GET(request: NextRequest) {
   }
 
   let fsProcessedCount = 0;
+  const fsStages: StageResult[] = [];
   try {
-    fsProcessedCount = await processFirestoreOutboxRelay(adminDb);
+    fsProcessedCount = await processFirestoreOutboxRelay(adminDb, fsStages);
   } catch (err: any) {
     return apiError(err);
   }
 
-  const heartbeat = new Date().toISOString();
-
-  if (postgresError) {
-    return NextResponse.json({
-      success: false,
-      postgresError,
-      processedCount: fsProcessedCount,
-      heartbeat,
-    }, { status: 200 });
+  const failedStages = fsStages.filter((s) => !s.ok);
+  for (const failed of failedStages) {
+    console.error("[outbox-relay] stage failed", failed.stage, failed.code);
   }
 
+  const hasFailedStage = failedStages.length > 0;
+  const isOk = !hasFailedStage && !postgresError;
+  const heartbeat = new Date().toISOString();
+
   return NextResponse.json({
-    success: true,
+    ok: isOk,
+    success: isOk,
+    postgres: postgresError ?? "ok",
+    ...(postgresError ? { postgresError } : {}),
+    firestore: fsStages,
     processedCount: pgDispatchedIds.length + fsProcessedCount,
     heartbeat,
-  });
+  }, { status: 200 });
 }
