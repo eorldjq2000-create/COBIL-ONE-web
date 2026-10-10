@@ -100,6 +100,8 @@ export async function POST(
           mode: shipData.tracking_source || 'api',
           tracking_status: shipData.tracking_status || 'NONE',
           waybills: existingWaybills,
+          charged_coins: 0,
+          fair_use: null,
         },
         { status: 200 }
       );

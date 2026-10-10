@@ -6,6 +6,7 @@ import { usageMonthlyRef } from '@/services/usage/usageMonthly';
 import { readUsageState, writeReserveUsage, refundUsage, type UsageCtx } from '@/services/usage/meteredUsage';
 import { checkParcelRequestLimit } from '@/lib/logistics/parcelRateLimit';
 import { mergeTrackingInTx, type TrackingMergeResultItem } from './trackingMerge';
+import { type FairUse, fairUseOf, chargeView } from './trackingChargeView';
 
 export function makeTrackingUnitKey(cc: string, shipmentId: string, nowMs: number): string {
   const kstMinute = toKstDateTimeString(new Date(nowMs)).slice(0, 16);
@@ -28,6 +29,7 @@ export interface TrackingChargeResult {
   unitKey: string;
   coins: number;
   ledgerId?: string | null;
+  fairUse: FairUse;
 }
 
 export async function planTrackingCharge(
@@ -55,7 +57,7 @@ export async function planTrackingCharge(
 
   const state = await readUsageState(tx, db, ctx);
   if (state.isReplay) {
-    return { charged: false, isReplay: true, mode: 'REPLAY', unitKey, coins: 0 };
+    return { charged: false, isReplay: true, mode: 'REPLAY', unitKey, coins: 0, fairUse: { count: basis, limit: null } };
   }
 
   if (state.plan.mode === 'COIN') {
@@ -76,10 +78,11 @@ export async function planTrackingCharge(
       unitKey,
       coins: state.plan.coins,
       ledgerId: res.ledgerId,
+      fairUse: fairUseOf(basis, state.plan),
     };
   }
 
-  return { charged: false, isReplay: false, mode: 'FREE', unitKey, coins: 0 };
+  return { charged: false, isReplay: false, mode: 'FREE', unitKey, coins: 0, fairUse: fairUseOf(basis, state.plan) };
 }
 
 export async function refundTrackingCharge(
@@ -137,6 +140,7 @@ export async function executeTrackingRefresh(
         mode: shipData.tracking_source || 'api',
         tracking_status: shipData.tracking_status || 'NONE',
         waybills: existingWaybills,
+        ...chargeView(chargeRes, false),
       },
       { status: 200 }
     );
@@ -167,8 +171,10 @@ export async function executeTrackingRefresh(
     );
   }
 
+  let refundedAll = false;
   if (chargeRes.charged && trackResults.every((r) => r.status === 'UNKNOWN')) {
-    await refundTrackingCharge(db, { cc, unitKey: chargeRes.unitKey });
+    const refundRes = await refundTrackingCharge(db, { cc, unitKey: chargeRes.unitKey });
+    refundedAll = refundRes.refunded;
   }
 
   return NextResponse.json(
@@ -178,6 +184,7 @@ export async function executeTrackingRefresh(
       tracking_status: mergeRes.tracking_status,
       tracking_checked_at: new Date(nowMs),
       waybills: mergeRes.waybills,
+      ...chargeView(chargeRes, refundedAll),
     },
     { status: 200 }
   );

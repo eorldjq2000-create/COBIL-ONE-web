@@ -17,6 +17,7 @@ export const API_ROUTE_MODULES: Record<string, ApiRouteGateTarget> = {
   '/api/finance/currency/snapshot': 'EXEMPT', '/api/scm': 'EXEMPT', '/api/collaboration': 'EXEMPT',
   // 포털은 requirePortalUser(별도 인증·회사 구독 상태 검사 F12-5)
   '/api/portal': 'EXEMPT',
+  '/api/usage': 'EXEMPT',
 
   // core
   '/api/collaboration/calendar': ['core'],
