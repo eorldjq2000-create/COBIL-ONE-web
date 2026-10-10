@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { getPartner, listPartners } from './partnerService';
+import { statusActions } from '@/components/SCM/edi/ediPartner.logic';
 
 describe('partnerService setup_fee masking', () => {
   const actor = {
@@ -19,9 +20,10 @@ describe('partnerService setup_fee masking', () => {
     archived_at: null,
     setup_fee: {
       amount: 500000,
-      status: 'PAID',
-      note: 'Sensitive internal memo regarding setup discounts',
-      changed_by: 'internal_admin_uid',
+      state: 'PAID',
+      note: '메모',
+      changed_by: 'uid-x',
+      changed_at: 1,
     },
     rev: 1,
     counters: { isa: 1, gs: 1, st: 1 },
@@ -87,9 +89,11 @@ describe('partnerService setup_fee masking', () => {
 
     expect(partner.setup_fee).toBeDefined();
     expect(partner.setup_fee.amount).toBe(500000);
-    expect(partner.setup_fee.status).toBe('PAID');
+    expect(partner.setup_fee.state).toBe('PAID');
+    expect('status' in partner.setup_fee).toBe(false);
     expect(partner.setup_fee).not.toHaveProperty('note');
     expect(partner.setup_fee).not.toHaveProperty('changed_by');
+    expect(partner.setup_fee).not.toHaveProperty('changed_at');
   });
 
   it('listPartners projects setup_fee without note and changed_by', async () => {
@@ -100,8 +104,20 @@ describe('partnerService setup_fee masking', () => {
 
     expect(partner.setup_fee).toBeDefined();
     expect(partner.setup_fee.amount).toBe(500000);
-    expect(partner.setup_fee.status).toBe('PAID');
+    expect(partner.setup_fee.state).toBe('PAID');
+    expect('status' in partner.setup_fee).toBe(false);
     expect(partner.setup_fee).not.toHaveProperty('note');
     expect(partner.setup_fee).not.toHaveProperty('changed_by');
+    expect(partner.setup_fee).not.toHaveProperty('changed_at');
+  });
+
+  it('ediPartner.logic statusActions recognizes projected setup_fee as PAID', async () => {
+    const db = buildMockDb();
+    const res = await getPartner(db, actor, 'p1');
+    const partner = res.partner;
+    const actions = statusActions({ ...partner, status: 'TEST', transport: 'PORTAL' });
+    expect(partner.setup_fee.state).toBe('PAID');
+    expect(actions.goLive.enabled).toBe(true);
+    expect(actions.goLive.reason).toBeUndefined();
   });
 });

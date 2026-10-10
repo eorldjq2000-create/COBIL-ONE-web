@@ -45,7 +45,7 @@ function projectPartner(d: any): any {
     format: d.format, require_lot: d.require_lot ?? false, default_branch_uid: d.default_branch_uid ?? null,
     mapping: d.mapping, mapping_version: d.mapping_version || 1, carrier_map: d.carrier_map || {},
     sftp, van: d.van || null, status: d.status,
-    setup_fee: d.setup_fee ? { amount: d.setup_fee.amount, status: d.setup_fee.status } : null,
+    setup_fee: d.setup_fee ? { amount: d.setup_fee.amount ?? null, state: d.setup_fee.state } : null,
     counters: d.counters,
     last_test: d.last_test || null, has_secret: Boolean(d.has_secret), archived_at: d.archived_at ?? null,
     branch_uid: d.branch_uid, rev: d.rev, created_at: d.created_at, created_by: d.created_by,

@@ -77,3 +77,32 @@ Tests  133 passed (133)
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
 ```
+
+---
+
+## 5. Attempt 2 이행 결과 (구축비 응답 필드명 state 복원)
+
+### 배경 및 문제 원인 (Prior Failure)
+- 1차 커밋에서 구축비 응답을 `{amount, status}`로 내보내도록 투영했으나, 실제 Firestore 저장 필드는 `state: 'UNBILLED' | 'BILLED' | 'PAID'`였음.
+- 화면 및 로직(`ediPartner.logic.ts` 78행 `p.setup_fee?.state === 'PAID'`, `EdiPartnerDetail.tsx`, `EdiPartnerList.tsx`, `partnerStatus.ts`)에서 `setup_fee.state`를 읽고 있어, 화면에서 구축비가 항상 미청구로 보이는 회귀 발생.
+
+### 수정 사항
+1. **`src/services/scm/edi/partnerService.ts` 48행**:
+   - `setup_fee: d.setup_fee ? { amount: d.setup_fee.amount ?? null, state: d.setup_fee.state } : null`
+   - 필드명을 저장 필드와 일치하게 `state`로 복원, `note`, `changed_by`, `changed_at`은 계속 제외.
+   - 라인 수: 199줄 유지.
+2. **`src/services/scm/edi/partnerService.setupfee.test.ts`**:
+   - 픽스처 실제 저장 형태(`state: 'PAID'`, `note`, `changed_by`, `changed_at`) 반영.
+   - 단언 갱신: `state === 'PAID'`, `'status' in partner.setup_fee === false`, `not.toHaveProperty('note'/'changed_by'/'changed_at')`.
+   - 화면 연동 테스트 1건 추가: `ediPartner.logic.ts`의 `statusActions`에 파트너 투영 객체 전달 시 `isPaid` 인식 및 `goLive.enabled === true` 검증.
+   - 테스트 결과: 3개 테스트 전체 PASS.
+3. **Verify 재실행**:
+   - `error-leak-guard`, `kst-guard`, `view-inline-guard`, `modal-portal-guard`: 전부 PASS
+   - `tsc --noEmit -p .`: exit 0
+   - `eslint`: 0 warnings, exit 0
+   - `vitest`: sales(16개 파일 133개 테스트), edi services(3개 파일 12개 테스트) 전체 PASS
+   - `check-i18n`: dynamic t 97건 유지, 전체 래칫 통과
+   - `line-guard`: 28개 유지 통과
+   - `test expect diff`: setupfee 제외 시 0건 (계약 83행 지침 준수)
+   - `edi856` 문자열: 0건
+
