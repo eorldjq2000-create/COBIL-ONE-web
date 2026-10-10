@@ -8,7 +8,8 @@ service firebase.storage {
     }
     match /offline_uploads/{cc}/{uid}/{file} {
       allow read: if isUploader(cc, uid);
-      allow create: if isUploader(cc, uid)
+      allow create: if resource == null
+        && isUploader(cc, uid)
         && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
     }
