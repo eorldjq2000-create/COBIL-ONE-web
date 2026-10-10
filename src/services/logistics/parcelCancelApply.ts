@@ -26,6 +26,7 @@ export interface ApplyCancelOutcomeResult {
   status?: number;
   code?: string;
   reason_code?: string;
+  rejectCode?: string;
   tracking_number?: string;
   transitioned: boolean;
 }
@@ -46,9 +47,16 @@ export async function applyCancelOutcome(
     const issue = issueSnap.data();
 
     if (issue.state !== 'CANCEL_PENDING') {
+      if (issue.cancel_op_key) {
+        const cancelLog = await readParcelIdemLog(tx, db, cc, 'parcel_cancel', issue.cancel_op_key);
+        if (cancelLog?.ref && cancelLog.existing?.state === 'PENDING') {
+          tx.set(cancelLog.ref, { state: 'DONE', response: { state: issue.state }, updated_at: nowMs }, { merge: true });
+        }
+      }
       return {
         state: issue.state as IssueState,
         tracking_number: issue.tracking_number,
+        rejectCode: issue.cancel_rejected_code,
         reason_code: issue.cancel_rejected_code,
         transitioned: false,
       };
@@ -140,7 +148,7 @@ export async function applyCancelOutcome(
     }
 
     if (outcome === 'REJECTED') {
-      return { state: 'ISSUED', status: 409, code: 'CANCEL_REJECTED', reason_code: reasonCode, tracking_number: issue.tracking_number, transitioned: true };
+      return { state: 'ISSUED', status: 409, code: 'CANCEL_REJECTED', rejectCode: reasonCode, reason_code: reasonCode, tracking_number: issue.tracking_number, transitioned: true };
     }
     return { state: 'ISSUED', tracking_number: issue.tracking_number, transitioned: true };
   });

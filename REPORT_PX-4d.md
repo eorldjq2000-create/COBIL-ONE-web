@@ -1,18 +1,13 @@
-# REPORT: PX-4d — 택배 발행 취소(P6)와 취소 정리
+# REPORT: PX-4d — 택배 발행 취소(P6)와 취소 정리 (Attempt 2)
 
 ## 1. 수정한 파일 목록 (owns 대조)
-- `src/services/logistics/parcelCancelApply.ts` (신규 생성, 한 트랜잭션 내 취소 결과 적용, 카운터/환불/로그 갱신)
-- `src/services/logistics/parcelCancelApply.test.ts` (신규 생성, 단위 테스트 5건 통과)
-- `src/services/logistics/parcelCancel.ts` (신규 생성, cancelIssue 오케스트레이션, 멱등성 및 2단계 트랜잭션)
-- `src/services/logistics/parcelCancel.test.ts` (신규 생성, 정상/거부/불명/멱등/권한 테스트 7건 통과)
-- `src/services/logistics/parcelResolve.ts` (수정, CANCEL_PENDING 분기 위임 3줄 추가)
-- `src/services/logistics/parcelResolveCancel.ts` (신규 생성, CANCEL_PENDING 상태의 업체 lookup 및 확정/정리)
-- `src/services/logistics/parcelResolveCancel.test.ts` (신규 생성, §11-27② 시나리오 테스트 4건 통과)
-- `src/app/api/logistics/parcel/issues/[issueId]/cancel/route.ts` (신규 생성, POST 취소 엔드포인트)
-- `src/app/api/logistics/parcel/issues/[issueId]/cancel/route.test.ts` (신규 생성, 엔드포인트 테스트 5건 통과)
-- `src/app/api/logistics/parcel/cancel.concurrency.test.ts` (신규 생성, 취소 Tx2 vs resolve 경합 및 DELETE 차단 동시성 테스트 2건 통과)
-- `src/app/api/logistics/shipments/[id]/waybill/route.ts` (수정, 업체 발행 송장 직접 DELETE 차단 3줄 추가)
-- `src/app/api/logistics/shipments/[id]/waybill/route.useIssueCancel.test.ts` (신규 생성, USE_ISSUE_CANCEL 검증 3건 통과)
+- `src/services/logistics/parcelCancelApply.ts` (조기 반환 시 PENDING 취소 로그 DONE 갱신 및 실제 전이 상태·rejectCode 반환)
+- `src/services/logistics/parcelCancel.ts` (트랜잭션2 결과를 실제로 쓴 상태로만 응답, 업체 응답 객체/ok 검증 실패 시 불명 처리)
+- `src/services/logistics/parcelResolve.ts` (CANCEL_PENDING 분기 위임 시 계약/컨텍스트/발행기를 준비하여 인자로 전달)
+- `src/services/logistics/parcelResolveCancel.ts` (준비 로직 중복 및 존재 확인 분기·finalityMinutes 대체값 제거, 실제 트랜잭션 상태로 응답)
+- `src/app/api/logistics/parcel/issues/[issueId]/cancel/route.ts` (INVALID_STATUS 에러 응답에 state 필드 포함)
+- `src/services/logistics/parcelCancel.review2.test.ts` (신규 생성, 경합 사이 커밋·undefined 거부 엄격 목·대체값 grep 단언 등 8건 테스트 전체 통과)
+- `src/app/api/logistics/shipments/[id]/waybill/route.ts` (업체 발행 송장 직접 DELETE 차단 409 USE_ISSUE_CANCEL 유지)
 - `REPORT_PX-4d.md` (본 보고서)
 
 ## 2. waybill/route.ts 바뀐 줄 (diff)
@@ -27,7 +22,7 @@
        const prepared = prepareDeleteWaybill(shipData, normalizedNo, caller.uid);
        tx.set(shipmentRef, prepared.updateData, { merge: true });
 ```
-(git diff --numstat HEAD 기준: 3 additions, 0 deletions <= 4줄 허용치 준수)
+(git diff --numstat HEAD 대비: 0줄 / 기준 커밋 62b72394 대비: 3 additions, 0 deletions <= 4줄 허용치 준수)
 
 ## 3. verify 실제 출력 및 끝 10줄 (exit code: 0)
 ```text
@@ -39,12 +34,8 @@
 PASS view-inline guard: 0 violations found
 [Portal Auth Points Gate] PASS (모든 검사 통과)
 
- RUN  v4.1.11 A:/안티그래비티/코빌원/MY-DB-px-4d
-
- Test Files  94 passed (94)
-      Tests  662 passed (662)
-   Start at  09:43:11
-   Duration  7.35s (transform 7.26s, setup 0ms, import 59.00s, tests 2.50s, environment 15ms)
+ Test Files  95 passed (95)
+      Tests  670 passed (670)
 
 [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28)
 [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
@@ -52,7 +43,7 @@ OK
 ```
 
 ## 4. 미수행 항목
-- 없음 (전체 항목 완료)
+- 없음 (attempt 2 적대 검수 항목 A, B, C, D, E 전체 구현 및 검증 완료)
 
 ## 5. 범위 밖이라 안 고친 발견 사항
 - 없음

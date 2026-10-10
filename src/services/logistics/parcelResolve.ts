@@ -1,6 +1,8 @@
 import { finalizeBox } from './parcelIssueFinalize';
 import { handleUnknown, type ResolveIssueDeps, type ResolveIssueResult } from './parcelResolveSteps';
 import { resolveCancelPending } from './parcelResolveCancel';
+import { buildProviderContext } from '@/lib/logistics/issue/providerContext.server';
+import { selectIssuer, type GlobalKeys } from '@/lib/logistics/issue/issuer';
 import type { IssueState } from './parcelIssueTransitions';
 
 export type { ResolveIssueDeps, ResolveIssueResult };
@@ -42,7 +44,22 @@ export async function resolveIssue(
     };
   }
 
-  if (issue.state === 'CANCEL_PENDING') return resolveCancelPending(db, actor, { cc, issueId, issue, nowMs }, deps);
+  if (issue.state === 'CANCEL_PENDING') {
+    const contractRef = db.collection('Companies').doc(cc).collection('CarrierContracts').doc(issue.carrier_code);
+    const contractSnap = await contractRef.get();
+    const contractDoc = contractSnap.exists ? contractSnap.data() : {};
+    const { mode, ctx } = await buildProviderContext(db, cc, contractDoc, { env: deps?.env, nowMs });
+    const selectFn = deps?.selectIssuerFn ?? selectIssuer;
+    const keys: GlobalKeys = {
+      epost_service_key: ctx?.contract?.issuer === 'epost' ? ctx.serviceKey : undefined,
+      goodsflow_api_key: ctx?.contract?.issuer === 'goodsflow' ? ctx.serviceKey : undefined,
+    };
+    const issuer = ctx && mode !== 'off' ? selectFn(mode, ctx.contract.issuer, keys) : null;
+    if (!issuer || !ctx || mode === 'off') {
+      return { status: 200, body: { state: 'CANCEL_PENDING' } };
+    }
+    return resolveCancelPending(db, actor, { cc, issueId, issue, issuer, ctx, nowMs });
+  }
 
   if (issue.state === 'PENDING') {
     const createdAtMs = typeof issue.created_at === 'number' ? issue.created_at : Number(issue.created_at || 0);

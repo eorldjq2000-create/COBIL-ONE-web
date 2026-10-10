@@ -74,6 +74,9 @@ export async function POST(req: NextRequest, context: RouteContext) {
     if (typeof t?.reason_code === 'string') {
       body.reason_code = t.reason_code;
     }
+    if (typeof t?.state === 'string') {
+      body.state = t.state;
+    }
     return NextResponse.json(body, { status });
   }
 }

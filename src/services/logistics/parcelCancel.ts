@@ -129,23 +129,31 @@ export async function cancelIssue(
   let cancelRes: any = { ok: 'unknown' };
   if (issuer && ctx && mode !== 'off' && issue.issue_ref) {
     try {
-      cancelRes = await issuer.cancel(issue.issue_ref, ctx, nowMs);
+      const rawRes = await issuer.cancel(issue.issue_ref, ctx, nowMs);
+      if (rawRes && typeof rawRes === 'object' && (rawRes.ok === true || rawRes.ok === false)) {
+        cancelRes = rawRes;
+      } else {
+        cancelRes = { ok: 'unknown' };
+      }
     } catch {
       cancelRes = { ok: 'unknown' };
     }
   }
 
   if (cancelRes.ok === true) {
-    await applyCancelOutcome(db, actor, { cc, issueId, outcome: 'CANCELED', nowMs, transitionActor: 'CANCEL' });
-    return { status: 200, body: { state: 'CANCELED' } };
+    const outcome = await applyCancelOutcome(db, actor, { cc, issueId, outcome: 'CANCELED', nowMs, transitionActor: 'CANCEL' });
+    return { status: 200, body: { state: outcome.state } };
   }
 
   if (cancelRes.ok === false && cancelRes.code !== 'NOT_FOUND') {
     const outcome = await applyCancelOutcome(db, actor, { cc, issueId, outcome: 'REJECTED', rejectCode: cancelRes.code, nowMs, transitionActor: 'CANCEL' });
-    return {
-      status: 409,
-      body: { error: '업체에서 취소를 거부했습니다.', code: 'CANCEL_REJECTED', reason_code: outcome.reason_code || 'VENDOR_REJECTED' },
-    };
+    if (outcome.state === 'ISSUED' && outcome.transitioned) {
+      return {
+        status: 409,
+        body: { error: '업체에서 취소를 거부했습니다.', code: 'CANCEL_REJECTED', reason_code: outcome.rejectCode || outcome.reason_code || 'VENDOR_REJECTED' },
+      };
+    }
+    return { status: 200, body: { state: outcome.state } };
   }
 
   return { status: 202, body: { state: 'CANCEL_PENDING' } };
