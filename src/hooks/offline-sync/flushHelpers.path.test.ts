@@ -58,9 +58,9 @@ describe("uploadOfflineFiles path and error handling", () => {
       "offline_uploads/COMP-1/UID-1/ACT-1_photo"
     );
     expect(mockStorageState.uploadString).toHaveBeenCalledTimes(1);
-    expect(mockStorageState.getDownloadURL).toHaveBeenCalledTimes(1);
+    expect(mockStorageState.getDownloadURL).toHaveBeenCalledTimes(0);
     expect(urls).toHaveLength(1);
-    expect(migratedData.photo).toBe("https://mock.storage/offline_uploads/COMP-1/UID-1/ACT-1_photo");
+    expect(migratedData.photo).toBe("offline_uploads/COMP-1/UID-1/ACT-1_photo");
   });
 
   it("파일 2개 → 서로 다른 경로 2개", async () => {
@@ -82,7 +82,7 @@ describe("uploadOfflineFiles path and error handling", () => {
       "offline_uploads/COMP-1/UID-1/ACT-1_photo2"
     );
     expect(urls[0]).not.toBe(urls[1]);
-    expect(mockStorageState.getDownloadURL).toHaveBeenCalledTimes(2);
+    expect(mockStorageState.getDownloadURL).toHaveBeenCalledTimes(0);
   });
 
   it("로그인 uid 없음(auth.currentUser=null) → STORAGE_UPLOAD_FAILED, uploadString 호출 0", async () => {
@@ -144,11 +144,11 @@ describe("uploadOfflineFiles path and error handling", () => {
     expect(mockStorageState.getStorage).toHaveBeenCalledTimes(0);
   });
 
-  it("getDownloadURL 은 여전히 1회씩", async () => {
+  it("getDownloadURL 은 호출하지 않는다", async () => {
     const action = baseAction({
       offline_files: [{ keyPath: "img1", base64: "data:image/webp;base64,1" }],
     });
     await uploadOfflineFiles(action, {});
-    expect(mockStorageState.getDownloadURL).toHaveBeenCalledTimes(1);
+    expect(mockStorageState.getDownloadURL).toHaveBeenCalledTimes(0);
   });
 });

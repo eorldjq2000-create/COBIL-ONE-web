@@ -36,16 +36,16 @@ export async function uploadOfflineFiles(action: PendingAction, migratedData: an
   }
 
   try {
-    const { getStorage, ref: storageRef, uploadString, getDownloadURL } = await import('firebase/storage');
+    const { getStorage, ref: storageRef, uploadString } = await import('firebase/storage');
     const uid = auth.currentUser?.uid;
     if (!uid || !action.company_code) throw new Error('STORAGE_UPLOAD_FAILED');
     const storage = getStorage();
     for (const fObj of action.offline_files) {
-      const fileRef = storageRef(storage, `offline_uploads/${action.company_code}/${uid}/${action.id}_${fObj.keyPath}`);
+      const objectPath = `offline_uploads/${action.company_code}/${uid}/${action.id}_${fObj.keyPath}`;
+      const fileRef = storageRef(storage, objectPath);
       await uploadString(fileRef, fObj.base64, 'data_url');
-      const url = await getDownloadURL(fileRef);
-      uploadedUrls.push(url);
-      if (migratedData) migratedData[fObj.keyPath] = url;
+      uploadedUrls.push(objectPath);
+      if (migratedData) migratedData[fObj.keyPath] = objectPath;
     }
     return uploadedUrls;
   } catch (storageErr) {
