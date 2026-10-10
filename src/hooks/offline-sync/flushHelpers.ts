@@ -1,3 +1,4 @@
+import { auth } from "@/lib/firebase";
 import { toast } from "sonner";
 import { getDoc } from "firebase/firestore";
 import { PendingAction } from "./types";
@@ -36,9 +37,11 @@ export async function uploadOfflineFiles(action: PendingAction, migratedData: an
 
   try {
     const { getStorage, ref: storageRef, uploadString, getDownloadURL } = await import('firebase/storage');
+    const uid = auth.currentUser?.uid;
+    if (!uid || !action.company_code) throw new Error('STORAGE_UPLOAD_FAILED');
     const storage = getStorage();
     for (const fObj of action.offline_files) {
-      const fileRef = storageRef(storage, `offline_uploads/${action.company_code}/${action.id}_${fObj.keyPath}`);
+      const fileRef = storageRef(storage, `offline_uploads/${action.company_code}/${uid}/${action.id}_${fObj.keyPath}`);
       await uploadString(fileRef, fObj.base64, 'data_url');
       const url = await getDownloadURL(fileRef);
       uploadedUrls.push(url);

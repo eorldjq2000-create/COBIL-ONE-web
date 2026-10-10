@@ -1,0 +1,17 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isUploader(cc, uid) {
+      return request.auth != null && request.auth.uid == uid
+        && (request.auth.token.company_code == cc
+            || firestore.get(/databases/(default)/documents/Users/$(request.auth.uid)).data.company_code == cc);
+    }
+    match /offline_uploads/{cc}/{uid}/{file} {
+      allow read: if isUploader(cc, uid);
+      allow create: if isUploader(cc, uid)
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}
