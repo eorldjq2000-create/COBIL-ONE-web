@@ -47,22 +47,22 @@ describe('lotMismatch', () => {
     mockDb = {
       collection: (colName: string) => ({
         doc: (docId: string) => ({
-          collection: (subCol: string) => ({
-            doc: (subId?: string) => ({
-              path: `Companies/${docId}/${subCol}/${subId || 'doc'}`,
-              collection: (subSubCol: string) => ({
-                doc: (targetId: string) => ({
-                  path: `Companies/${docId}/${subCol}/${subId}/${subSubCol}/${targetId}`,
-                  id: targetId,
+          collection: (subCol: string) => {
+            const query: any = {
+              doc: (subId?: string) => ({
+                path: `Companies/${docId}/${subCol}/${subId || 'doc'}`,
+                collection: (subSubCol: string) => ({
+                  doc: (targetId: string) => ({
+                    path: `Companies/${docId}/${subCol}/${subId}/${subSubCol}/${targetId}`,
+                    id: targetId,
+                  }),
                 }),
               }),
-            }),
-            where: () => ({
-              where: () => ({
-                limit: () => ({ path: `Companies/${docId}/${subCol}` }),
-              }),
-            }),
-          }),
+              limit: () => ({ path: `Companies/${docId}/${subCol}` }),
+            };
+            query.where = () => query;
+            return query;
+          },
         }),
       }),
       runTransaction: async (cb: any) => cb(mockTx),

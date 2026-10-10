@@ -27,10 +27,14 @@ describe('lotInbound kind tests (L3b)', () => {
       collection: vi.fn(() => ({
         doc: vi.fn((id: string) => ({
           id,
-          collection: vi.fn(() => ({
-            doc: vi.fn((docId?: string) => ({ id: docId || 'AUTO_ID' })),
-            where: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn(() => ({ id: 'Q' })) })) })),
-          })),
+          collection: vi.fn(() => {
+            const query: any = {
+              doc: vi.fn((docId?: string) => ({ id: docId || 'AUTO_ID' })),
+              limit: vi.fn(() => ({ id: 'Q' })),
+            };
+            query.where = vi.fn().mockReturnValue(query);
+            return query;
+          }),
         })),
       })),
     };

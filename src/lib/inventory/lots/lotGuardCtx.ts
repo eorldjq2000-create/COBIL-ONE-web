@@ -7,7 +7,7 @@
  * @param cc 회사 코드 (company_code)
  * @param listId 창고 ID (warehouse_id)
  * @param itemId 창고 품목 ID (inventory_item_id)
- * @returns { lots: 열린 V2·옛 LOT 문서들, truncated: boolean }
+ * @returns { lots: 열린 V2 LOT 문서들, truncated: boolean }
  */
 export async function readLotGuardCtxInTx(
   tx: any,
@@ -24,6 +24,8 @@ export async function readLotGuardCtxInTx(
   const query = collection
     .where('warehouse_id', '==', listId)
     .where('inventory_item_id', '==', itemId)
+    .where('lot_scheme', '==', 'V2')
+    .where('is_open', '==', true)
     .limit(201);
 
   const snap = await tx.get(query);
