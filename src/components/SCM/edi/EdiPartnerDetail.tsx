@@ -1,0 +1,125 @@
+'use client';
+
+import React from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { EdiPartner } from './ediPartner.logic';
+import EdiStatusBar from './EdiStatusBar';
+import EdiConnectionForm from './EdiConnectionForm';
+
+interface EdiPartnerDetailProps {
+  partner: EdiPartner;
+  isActionLoading: boolean;
+  onBack: () => void;
+  onAction: (action: 'TO_TEST' | 'GO_LIVE' | 'PAUSE' | 'RESUME') => Promise<void>;
+  onArchive: (rev: number) => Promise<void>;
+  onSave: (form: Record<string, any>) => Promise<{ ok: boolean; error?: string }>;
+  onTestConnection: () => Promise<{ ok: boolean; code?: string }>;
+  onSaveSecret: (kind: 'password' | 'private_key', value: string) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteSecret: () => Promise<{ ok: boolean; error?: string }>;
+  onRefresh: () => void;
+  error?: string | null;
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  SETUP: '구축 중',
+  TEST: '시험',
+  LIVE: '운영',
+  PAUSED: '일시 중지',
+};
+
+const SETUP_FEE_LABELS: Record<string, string> = {
+  UNBILLED: '미청구',
+  BILLED: '청구함',
+  PAID: '입금 확인',
+};
+
+export default function EdiPartnerDetail({
+  partner,
+  isActionLoading,
+  onBack,
+  onAction,
+  onArchive,
+  onSave,
+  onTestConnection,
+  onSaveSecret,
+  onDeleteSecret,
+  onRefresh,
+  error,
+}: EdiPartnerDetailProps) {
+  const { t } = useLanguage();
+
+  const getStatusText = () => {
+    if (partner.status === 'SETUP') return t('구축 중');
+    if (partner.status === 'TEST') return t('시험');
+    if (partner.status === 'LIVE') return t('운영');
+    if (partner.status === 'PAUSED') return t('일시 중지');
+    return partner.status;
+  };
+
+  const getFeeText = () => {
+    if (partner.setup_fee?.state === 'BILLED') return t('청구함');
+    if (partner.setup_fee?.state === 'PAID') return t('입금 확인');
+    return t('미청구');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold text-zinc-900 dark:text-white">
+                {partner.client_name || partner.client_id}
+              </h2>
+              <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">
+                {getStatusText()}
+              </span>
+            </div>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              {t('구축비')}: {getFeeText()}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <EdiStatusBar
+        partner={partner}
+        isActionLoading={isActionLoading}
+        onAction={onAction}
+        onArchive={onArchive}
+        onRefresh={onRefresh}
+        error={error}
+      />
+
+      <div className="border-b border-zinc-200 dark:border-zinc-800">
+        <nav className="flex space-x-4">
+          <button
+            type="button"
+            className="py-3 px-1 border-b-2 border-indigo-600 text-sm font-semibold text-indigo-600 dark:text-indigo-400 min-h-[44px]"
+          >
+            {t('연결 정보')}
+          </button>
+        </nav>
+      </div>
+
+      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 shadow-sm">
+        <EdiConnectionForm
+          partner={partner}
+          isActionLoading={isActionLoading}
+          onSave={onSave}
+          onTestConnection={onTestConnection}
+          onSaveSecret={onSaveSecret}
+          onDeleteSecret={onDeleteSecret}
+        />
+      </div>
+    </div>
+  );
+}
