@@ -8,6 +8,27 @@ export interface LotShipmentStats {
   unassigned_shipments: number;
 }
 
+export function buildLotMovementData(
+  m: any,
+  itemRef: any,
+  company_code: string,
+  params?: { lotPurpose?: any; actor?: { uid: string }; nowMs?: number; lotMeta?: Record<string, unknown> }
+) {
+  const path = (itemRef as any)?.path || '';
+  const whId = itemRef?.parent?.parent?.id || path.match(/(?:Warehouses|Lists)\/([^/]+)/)?.[1] || null;
+  return {
+    purpose: params?.lotPurpose ?? null,
+    by: params?.actor?.uid ?? null,
+    at: new Date(params?.nowMs ?? Date.now()),
+    inventory_item_id: itemRef?.id ?? null,
+    warehouse_id: whId,
+    ...(params?.lotMeta || {}),
+    month: m.kst_date ? m.kst_date.slice(0, 7) : null,
+    ...m,
+    ...(company_code ? { company_code } : {}),
+  };
+}
+
 export function writeLotShipmentStatsInTx(
   tx: any,
   db: any,

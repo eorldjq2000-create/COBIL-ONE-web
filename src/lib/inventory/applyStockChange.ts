@@ -1,6 +1,7 @@
 import { buildStockChange, type StockChangeResult } from './stockChange';
 import { isLotItem, resolveLotWrite, LotGuardError } from './lots/lotGuard';
 import type { LotPurpose } from './lots/lotPurpose';
+import { buildLotMovementData } from './lots/lotShipmentWrite';
 
 export interface StockTxBufferEntry {
   qty: number;
@@ -57,14 +58,17 @@ export interface ApplyStockChangeParams {
 }
 
 function writeLotChangesInTx(
-  tx: StockTxWriter, itemRef: any, itRef: any, itDoc: any,
+  tx: StockTxWriter,
+  itemRef: any,
+  itRef: any,
+  itDoc: any,
   lotUpdates: Array<{ lotId: string; lot_remaining_qty: number; is_open: boolean; hold_qty: number }>,
-  movements: any[], params?: ApplyStockChangeParams
+  movements: any[],
+  params?: ApplyStockChangeParams
 ) {
   const path = (itemRef as any)?.path || '';
   const company_code = (itDoc?.company_code as string) || path.match(/^Companies\/([^/]+)/)?.[1] || '';
   const db = (itemRef as any)?.firestore || (itRef as any)?.firestore;
-  const whId = itemRef?.parent?.parent?.id || path.match(/(?:Warehouses|Lists)\/([^/]+)/)?.[1] || null;
 
   for (const u of lotUpdates) {
     const lotRef = db?.collection
@@ -78,11 +82,7 @@ function writeLotChangesInTx(
     const mvRef = db?.collection
       ? db.collection('Companies').doc(company_code).collection('LotMovements').doc()
       : { path: `Companies/${company_code}/LotMovements/${autoId}`, id: autoId };
-    tx.set(mvRef, {
-      purpose: params?.lotPurpose ?? null, by: params?.actor?.uid ?? null, at: new Date(params?.nowMs ?? Date.now()),
-      inventory_item_id: itemRef?.id ?? null, warehouse_id: whId, ...(params?.lotMeta || {}),
-      month: m.kst_date ? m.kst_date.slice(0, 7) : null, ...m, ...(company_code ? { company_code } : {}),
-    });
+    tx.set(mvRef, buildLotMovementData(m, itemRef, company_code, params));
   }
 }
 

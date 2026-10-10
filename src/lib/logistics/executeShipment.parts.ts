@@ -5,6 +5,7 @@ import { assertAvailable } from '@/lib/inventory/availableQty';
 import { getShipmentStatus } from './shipmentStatus';
 import { createStockTxBuffer, applyStockChangeInTx, type StockTxBuffer } from '@/lib/inventory/applyStockChange';
 import { assertConfirmHashMatch } from './shipmentIdempotency';
+import { splitLotPlanForUpdates } from '@/lib/inventory/lots/lotShipmentSplit';
 
 export const err = (msg: string, status: number, code?: string) => Object.assign(new Error(msg), { status, code });
 
@@ -120,16 +121,30 @@ export function applyWarehouseUpdates(
   branchUid?: string,
   txBuffer?: StockTxBuffer,
   lotPerItem?: Map<string, any>,
-  actor?: { uid: string; role: string }
+  actor?: { uid: string; role: string },
+  nowMs?: number
 ) {
   const buffer = txBuffer || createStockTxBuffer();
+  const planSplitsByItem = new Map<string, ReturnType<typeof splitLotPlanForUpdates>>();
+  if (lotPerItem) {
+    for (const [itemId, info] of lotPerItem.entries()) {
+      const matchingUpdates = whUpdates.filter((u) => u.itemId === itemId);
+      planSplitsByItem.set(itemId, splitLotPlanForUpdates(info.lotPlan, matchingUpdates));
+    }
+  }
+
   for (const upd of whUpdates) {
     const buffered = buffer.get(upd.ref.path);
     const effectivePrev = buffered !== undefined ? buffered.qty : upd.currentQty;
     const newQty = effectivePrev - upd.shipQty;
     const lotInfo = lotPerItem?.get(upd.itemId);
-    const lotArgs = lotInfo ? {
-      lotPlan: lotInfo.lotPlan,
+    let myPlan = lotInfo?.lotPlan;
+    if (lotInfo) {
+      const splits = planSplitsByItem.get(upd.itemId);
+      if (splits && splits.length > 0) myPlan = splits.shift();
+    }
+    const lotArgs = lotInfo && myPlan ? {
+      lotPlan: myPlan,
       lotCtx: lotInfo.lotCtx,
       lotMeta: lotInfo.lotMeta,
       overrideReason: lotInfo.overrideReason,
@@ -149,8 +164,9 @@ export function applyWarehouseUpdates(
         created_by: uid, user_name: userName || '담당자', memo: `수주 출하 (${orderNumberOrId})`,
         ...(branchUid ? { branch_uid: branchUid } : {}),
       },
+      ...(nowMs !== undefined ? { nowMs } : {}),
       ...lotArgs,
-      ...(lotInfo ? { lotPurpose: 'SALE' as const } : {}),
+      ...(lotInfo && myPlan ? { lotPurpose: 'SALE' as const } : {}),
     });
   }
 }

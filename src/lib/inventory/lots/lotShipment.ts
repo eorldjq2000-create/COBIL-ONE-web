@@ -4,6 +4,8 @@ import { normalizeLotLines } from './lotDto';
 import { planLotOut } from './planLotOut';
 import { readLotOutCtx, assertLotsAllowed } from './wireLotOut';
 import { getLotPolicy } from '../lotPolicy';
+import { isLotExpired } from './lotExpiry';
+import { splitLotPlanForUpdates } from './lotShipmentSplit';
 import type { LotShipmentStats } from './lotShipmentWrite';
 
 export interface PrepareLotShipmentParams {
@@ -30,10 +32,12 @@ export interface PrepareLotShipmentParams {
 }
 
 export interface PrepareLotShipmentResult {
-  perItem: Map<string, { lotPlan: any; lotCtx: any; lotMeta: any }>;
+  perItem: Map<string, { lotPlan: any; lotCtx: any; lotMeta: any; overrideReason?: string }>;
   shipmentItemsLots: Map<string, { lots: Array<{ lot_id: string; qty: number }>; unassigned_qty: number }>;
   lotSummary: Array<{ item_id: string; assigned: number; unassigned: number }>;
   stats: LotShipmentStats;
+  appliedOverride?: { reason: string; by: string; at: Date } | null;
+  perLineLots?: Array<{ lots: Array<{ lot_id: string; qty: number }>; unassigned_qty: number } | null>;
 }
 
 export async function prepareLotShipmentInTx(
@@ -54,9 +58,7 @@ export async function prepareLotShipmentInTx(
     seenItems.add(u.itemId);
     return true;
   });
-  if (lotWhUpdates.length === 0) {
-    return null;
-  }
+  if (lotWhUpdates.length === 0) return null;
 
   const cleanBody: any = {};
   if (body && typeof body === 'object') {
@@ -65,12 +67,10 @@ export async function prepareLotShipmentInTx(
     }
   }
   const normalized = normalizeLotLines(cleanBody);
+  const isMasterOrAdmin = Boolean(actor && ['master', 'admin'].includes(actor.role));
 
-  if (normalized.lot_override_reason) {
-    const isMasterOrAdmin = actor && ['master', 'admin'].includes(actor.role);
-    if (!isMasterOrAdmin) {
-      throw new LotGuardError('LOT_OVERRIDE_FORBIDDEN', 403, '소비기한 해제는 대표·관리자만 가능합니다.');
-    }
+  if (normalized.lot_override_reason && !isMasterOrAdmin) {
+    throw new LotGuardError('LOT_OVERRIDE_FORBIDDEN', 403, '소비기한 해제는 대표·관리자만 가능합니다.');
   }
 
   const lotCtxMap = new Map<string, any>();
@@ -80,38 +80,36 @@ export async function prepareLotShipmentInTx(
   }
 
   const policyConfig = await getLotPolicy(db, cc);
-
   const planMap = new Map<string, any>();
   const ackRequiredItems: Array<{ item_id: string; item_name: string; unassigned_qty: number }> = [];
+  let hasExpiredLotSelected = false;
 
   for (const upd of lotWhUpdates) {
     const matchingReqItems = requestedItems.filter((it) => (it.inventory_item_id || it.item_id) === upd.itemId);
     const totalReqQty = matchingReqItems.reduce((s, it) => s + (Number(it.qty) || 0), 0);
-
     const itemLotsMap = new Map<string, number>();
     for (const reqIt of matchingReqItems) {
       if (Array.isArray(reqIt.lots)) {
-        for (const l of reqIt.lots) {
-          itemLotsMap.set(l.lot_id, (itemLotsMap.get(l.lot_id) || 0) + l.qty);
-        }
+        for (const l of reqIt.lots) itemLotsMap.set(l.lot_id, (itemLotsMap.get(l.lot_id) || 0) + l.qty);
       }
     }
     const itemAggregatedLots = Array.from(itemLotsMap.entries())
       .map(([lot_id, qty]) => ({ lot_id, qty }))
       .sort((a, b) => a.lot_id.localeCompare(b.lot_id));
 
+    const ctx = lotCtxMap.get(upd.itemId);
+    for (const pick of itemAggregatedLots) {
+      const doc = (ctx?.lots || []).find((l: any) => l?.id === pick.lot_id);
+      if (doc?.expiration_date && isLotExpired(doc.expiration_date, nowMs)) {
+        hasExpiredLotSelected = true;
+      }
+    }
+
     const planRes = planLotOut({
-      item: upd.item,
-      requestedQty: totalReqQty,
-      aggregatedLots: itemAggregatedLots,
-      lotCtx: lotCtxMap.get(upd.itemId),
-      nowMs,
-      actor,
-      lot_ack_unassigned: normalized.lot_ack_unassigned,
-      lot_override_reason: normalized.lot_override_reason,
-      policy: policyConfig.policy,
-      warehouse_id: warehouseId,
-      throws: false,
+      item: upd.item, requestedQty: totalReqQty, aggregatedLots: itemAggregatedLots,
+      lotCtx: ctx, nowMs, actor, lot_ack_unassigned: normalized.lot_ack_unassigned,
+      lot_override_reason: normalized.lot_override_reason, policy: policyConfig.policy,
+      warehouse_id: warehouseId, throws: false,
     });
 
     if (!planRes.ok && planRes.error) {
@@ -123,23 +121,19 @@ export async function prepareLotShipmentInTx(
       }
       if (planRes.step === 9) {
         const chosenSum = itemAggregatedLots.reduce((s, c) => s + c.qty, 0);
-        const u = Math.max(0, totalReqQty - chosenSum);
-        ackRequiredItems.push({
-          item_id: upd.itemId,
-          item_name: upd.itemName || upd.item?.item_name || '',
-          unassigned_qty: u,
-        });
+        ackRequiredItems.push({ item_id: upd.itemId, item_name: upd.itemName || upd.item?.item_name || '', unassigned_qty: Math.max(0, totalReqQty - chosenSum) });
       }
     }
-
-    if (planRes.lotPlan) {
-      planMap.set(upd.itemId, planRes.lotPlan);
-    }
+    if (planRes.lotPlan) planMap.set(upd.itemId, planRes.lotPlan);
   }
 
   if (ackRequiredItems.length > 0) {
     throw new LotGuardError('LOT_UNASSIGNED_ACK_REQUIRED', 409, { items: ackRequiredItems });
   }
+
+  const appliedOverride = (hasExpiredLotSelected && normalized.lot_override_reason && isMasterOrAdmin && actor)
+    ? { reason: normalized.lot_override_reason, by: actor.uid, at: new Date(nowMs) }
+    : null;
 
   const perItem = new Map<string, { lotPlan: any; lotCtx: any; lotMeta: any; overrideReason?: string }>();
   const shipmentItemsLots = new Map<string, { lots: Array<{ lot_id: string; qty: number }>; unassigned_qty: number }>();
@@ -149,14 +143,10 @@ export async function prepareLotShipmentInTx(
     const plan = planMap.get(upd.itemId)!;
     const ctx = lotCtxMap.get(upd.itemId);
     const lotMeta = {
-      shipment_id: shipmentMeta?.shipment_id ?? null,
-      shipment_no: shipmentMeta?.shipment_no ?? null,
-      sales_order_id: shipmentMeta?.sales_order_id ?? null,
-      client_id: shipmentMeta?.client_id ?? null,
-      client_name: shipmentMeta?.client_name ?? null,
-      shipped_date: toKstDateString(new Date(nowMs)),
-      item_name: upd.itemName || upd.item?.item_name || null,
-      by_name: shipmentMeta?.by_name ?? actor?.name ?? null,
+      shipment_id: shipmentMeta?.shipment_id ?? null, shipment_no: shipmentMeta?.shipment_no ?? null,
+      sales_order_id: shipmentMeta?.sales_order_id ?? null, client_id: shipmentMeta?.client_id ?? null,
+      client_name: shipmentMeta?.client_name ?? null, shipped_date: toKstDateString(new Date(nowMs)),
+      item_name: upd.itemName || upd.item?.item_name || null, by_name: shipmentMeta?.by_name ?? actor?.name ?? null,
       branch_uid: shipmentMeta?.branch_uid ?? null,
     };
     perItem.set(upd.itemId, { lotPlan: plan, lotCtx: ctx, lotMeta, overrideReason: normalized.lot_override_reason });
@@ -167,18 +157,37 @@ export async function prepareLotShipmentInTx(
     lotSummary.push({ item_id: upd.itemId, assigned, unassigned: plan.unassigned_qty });
   }
 
-  let totalAssigned = 0;
-  let totalUnassigned = 0;
+  const splitPlanByItem = new Map<string, ReturnType<typeof splitLotPlanForUpdates>>();
+  for (const upd of lotWhUpdates) {
+    const plan = planMap.get(upd.itemId)!;
+    const matchingUpdates = whUpdates.filter((u) => u.itemId === upd.itemId);
+    splitPlanByItem.set(upd.itemId, splitLotPlanForUpdates(plan, matchingUpdates));
+  }
+
+  const splitCursor = new Map<string, number>();
+  const perLineLots: Array<{ lots: Array<{ lot_id: string; qty: number }>; unassigned_qty: number } | null> = [];
+  for (const it of requestedItems) {
+    const itemId = it.inventory_item_id || it.item_id;
+    const splits = splitPlanByItem.get(itemId);
+    if (splits) {
+      const cur = splitCursor.get(itemId) || 0;
+      const sp = splits[cur] || { consumes: [], unassigned_qty: 0 };
+      splitCursor.set(itemId, cur + 1);
+      perLineLots.push({ lots: sp.consumes.map((c) => ({ lot_id: c.lot_id, qty: c.qty })), unassigned_qty: sp.unassigned_qty });
+    } else {
+      perLineLots.push(null);
+    }
+  }
+
+  let totalAssigned = 0, totalUnassigned = 0;
   for (const s of lotSummary) {
     totalAssigned += s.assigned;
     totalUnassigned += s.unassigned;
   }
   const stats: LotShipmentStats = {
-    lot_out_qty: totalAssigned + totalUnassigned,
-    assigned_qty: totalAssigned,
-    unassigned_qty: totalUnassigned,
-    unassigned_shipments: totalUnassigned > 0 ? 1 : 0,
+    lot_out_qty: totalAssigned + totalUnassigned, assigned_qty: totalAssigned,
+    unassigned_qty: totalUnassigned, unassigned_shipments: totalUnassigned > 0 ? 1 : 0,
   };
 
-  return { perItem, shipmentItemsLots, lotSummary, stats };
+  return { perItem, shipmentItemsLots, lotSummary, stats, appliedOverride, perLineLots };
 }

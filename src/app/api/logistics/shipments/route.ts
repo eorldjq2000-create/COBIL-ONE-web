@@ -6,8 +6,8 @@ import { checkWritePermission } from '@/utils/permissions';
 import { type RankType } from '@/constants/rankWeight';
 import { isHqBranch } from '@/lib/branch/isHqBranch';
 import { getPostingMode } from '@/lib/finance/postingMode';
-import { computeShipmentRequestHash, parseShipmentIdempotencyKey } from '@/lib/logistics/shipmentIdempotency';
-import { computeShipmentLotRequestHash } from '@/lib/inventory/lots/lotDto';
+import { parseShipmentIdempotencyKey } from '@/lib/logistics/shipmentIdempotency';
+import { computeShipmentLotRequestHash, normalizeLotLines } from '@/lib/inventory/lots/lotDto';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { validateAndNormalizeShipmentLines } from '@/lib/logistics/shipmentLines';
 import { executeShipment } from '@/lib/logistics/executeShipment';
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     const { valid, key } = parseShipmentIdempotencyKey(rawKey);
     if (!valid) return NextResponse.json({ error: 'Idempotency-Key 형식이 올바르지 않습니다.' }, { status: 400 });
     const body = await req.json();
-    const { salesOrderId, warehouseId, trackingNumber, carrierName, items, lines, memo, clientName = body.client_name, lot_ack_unassigned, lot_override_reason } = body;
+    const { salesOrderId, warehouseId, trackingNumber, carrierName, items, lines, memo, clientName = body.client_name } = body;
     if (!warehouseId || typeof warehouseId !== 'string' || !warehouseId.trim()) return NextResponse.json({ error: '출고 창고 지정(warehouseId)은 필수입니다.' }, { status: 400 });
     const whSnap = await db.collection('Companies').doc(userCompanyCode).collection('Inventory_Lists').doc(warehouseId).get();
     if (!whSnap.exists || whSnap.data()?.is_deleted === true) return NextResponse.json({ error: '지정된 출고 창고가 존재하지 않거나 삭제된 창고입니다.' }, { status: 400 });
@@ -64,8 +64,13 @@ export async function POST(req: NextRequest) {
     const postingMode = financeOn ? await getPostingMode(db, userCompanyCode) : null;
 
     validateAndNormalizeShipmentLines(lines, items);
+    const normalizedLots = normalizeLotLines(body);
 
-    const requestHash = computeShipmentLotRequestHash({ salesOrderId, warehouseId, lines, items, lot_ack_unassigned, lot_override_reason });
+    const requestHash = computeShipmentLotRequestHash({
+      salesOrderId, warehouseId, lines: normalizedLots.lines, items,
+      ...(normalizedLots.lot_ack_unassigned !== undefined ? { lot_ack_unassigned: normalizedLots.lot_ack_unassigned } : {}),
+      ...(normalizedLots.lot_override_reason !== undefined ? { lot_override_reason: normalizedLots.lot_override_reason } : {}),
+    });
     const shipCol = db.collection('Companies').doc(userCompanyCode).collection('Shipments');
     const shipmentRef = key ? shipCol.doc(`SHP_${key}`) : shipCol.doc();
     const salesOrderRef = db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').doc(salesOrderId);
@@ -134,9 +139,9 @@ export async function POST(req: NextRequest) {
       postingMode,
       userData,
       lot: {
-        lines,
-        ...(typeof lot_ack_unassigned === 'boolean' ? { lot_ack_unassigned } : {}),
-        ...(typeof lot_override_reason === 'string' ? { lot_override_reason } : {}),
+        lines: normalizedLots.lines,
+        ...(normalizedLots.lot_ack_unassigned !== undefined ? { lot_ack_unassigned: normalizedLots.lot_ack_unassigned } : {}),
+        ...(normalizedLots.lot_override_reason !== undefined ? { lot_override_reason: normalizedLots.lot_override_reason } : {}),
       },
     });
     if (shipEvt) {

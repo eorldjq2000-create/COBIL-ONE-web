@@ -1,4 +1,3 @@
-import { type RankType } from '@/constants/rankWeight';
 import { toKstDateString } from '@/lib/kst';
 import { assertMonthOpen } from '@/lib/finance/monthLock';
 import { checkShipmentIdempotency } from '@/lib/logistics/shipmentIdempotency';
@@ -16,24 +15,9 @@ import { recordShipmentAccounting } from './shipmentAccounting';
 import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 import { prepareLotShipmentInTx } from '@/lib/inventory/lots/lotShipment';
 import { writeLotShipmentStatsInTx } from '@/lib/inventory/lots/lotShipmentWrite';
+import type { ExecuteShipmentOptions, ExecuteShipmentResult } from './executeShipmentOptions';
 
-export interface ExecuteShipmentOptions {
-  company_code: string; salesOrderId: string; warehouseId: string;
-  lines?: any[]; items?: any[]; key?: string | null; requestHash: string;
-  shipmentRef: any; salesOrderRef: any; shipmentNo: string; uid: string;
-  userRole?: string; userBranch?: string; callerRank?: RankType | string;
-  userName?: string; trackingNumber?: string; carrierName?: string;
-  memo?: string; clientName?: string; financeOn?: boolean;
-  postingMode?: any; existingShipmentRef?: any; userData?: any;
-  lot?: { lines?: any[]; lot_ack_unassigned?: boolean; lot_override_reason?: string };
-}
-
-export interface ExecuteShipmentResult {
-  shipmentId: string;
-  shipmentNo: string;
-  idempotent?: boolean;
-  lot_summary?: Array<{ item_id: string; assigned: number; unassigned: number }>;
-}
+export type { ExecuteShipmentOptions, ExecuteShipmentResult } from './executeShipmentOptions';
 
 export async function executeShipment(
   db: any,
@@ -109,7 +93,7 @@ export async function executeShipment(
     applyWarehouseUpdates(
       transaction, db, company_code, warehouseId, whUpdates, uid, userName,
       salesData.order_number || salesOrderId, branchUid, undefined,
-      lotShipment?.perItem, { uid, role: userRole }
+      lotShipment?.perItem, { uid, role: userRole }, nowMs
     );
     if (lotShipment) {
       writeLotShipmentStatsInTx(transaction, db, company_code, lotShipment.stats, nowMs);
@@ -128,18 +112,16 @@ export async function executeShipment(
     const shipmentPayload: any = {
       shipment_no: finalShipmentNo, sales_order_id: salesOrderId, sales_order_no: salesData.order_number || '', client_name: resolvedClientName,
       branch_id: finalBranchId, warehouse_id: warehouseId, carrier_name: carrierName || '', tracking_number: trackingNumber || '',
-      items: requestedItems.map((it: any) => {
+      items: requestedItems.map((it: any, idx: number) => {
         const itemObj: any = {
           item_id: it.item_id, item_name: it.item_name, spec: it.spec || '', qty: Number(it.qty) || 0, unit_price: Number(it.unit_price) || 0,
           total_price: (Number(it.qty) || 0) * (Number(it.unit_price) || 0),
           inventory_item_id: it.inventory_item_id || null, inventory_list_id: it.inventory_list_id || warehouseId,
         };
-        if (lotShipment) {
-          const itemLot = lotShipment.shipmentItemsLots.get(it.inventory_item_id || it.item_id);
-          if (itemLot) {
-            itemObj.lots = it.lots || itemLot.lots || [];
-            itemObj.lot_unassigned_qty = itemLot.unassigned_qty;
-          }
+        const lineLot = lotShipment?.perLineLots?.[idx];
+        if (lineLot) {
+          itemObj.lots = lineLot.lots;
+          itemObj.lot_unassigned_qty = lineLot.unassigned_qty;
         }
         return itemObj;
       }),
@@ -147,8 +129,8 @@ export async function executeShipment(
       supply_amount: calculatedSupplyAmount, vat: calculatedVatAmount, shipped_at: new Date(), request_hash: requestHash,
     };
 
-    if (options.lot?.lot_override_reason) {
-      shipmentPayload.lot_override = { reason: options.lot.lot_override_reason, by: uid, at: new Date(nowMs) };
+    if (lotShipment?.appliedOverride) {
+      shipmentPayload.lot_override = lotShipment.appliedOverride;
     }
 
     if (existingShipmentRef) {
