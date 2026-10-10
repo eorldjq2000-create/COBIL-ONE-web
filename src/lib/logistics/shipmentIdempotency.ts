@@ -81,3 +81,29 @@ export async function checkShipmentIdempotency(
   Object.assign(error, { status: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
   throw error;
 }
+
+export function assertConfirmHashMatch(stored: unknown, computed: string, id: string): void {
+  const prefix = `confirm:${id}:`;
+  if (typeof stored === 'string' && stored.startsWith(prefix)) {
+    if (stored !== computed) {
+      const error = new Error('IDEMPOTENCY_BODY_MISMATCH');
+      Object.assign(error, { status: 409, code: 'IDEMPOTENCY_BODY_MISMATCH' });
+      throw error;
+    }
+  }
+}
+
+export function confirmRequestHash(id: string, normalizedLotBody?: any): string {
+  let bodyStr = '{}';
+  if (typeof normalizedLotBody === 'string') {
+    bodyStr = normalizedLotBody.trim() || '{}';
+  } else if (normalizedLotBody && typeof normalizedLotBody === 'object') {
+    const keys = Object.keys(normalizedLotBody);
+    if (keys.length > 0) {
+      bodyStr = JSON.stringify(normalizedLotBody);
+    }
+  }
+  const sha = crypto.createHash('sha256').update(bodyStr).digest('hex');
+  return `confirm:${id}:${sha}`;
+}
+

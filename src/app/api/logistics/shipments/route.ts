@@ -7,6 +7,7 @@ import { type RankType } from '@/constants/rankWeight';
 import { isHqBranch } from '@/lib/branch/isHqBranch';
 import { getPostingMode } from '@/lib/finance/postingMode';
 import { computeShipmentRequestHash, parseShipmentIdempotencyKey } from '@/lib/logistics/shipmentIdempotency';
+import { computeShipmentLotRequestHash } from '@/lib/inventory/lots/lotDto';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { validateAndNormalizeShipmentLines } from '@/lib/logistics/shipmentLines';
 import { executeShipment } from '@/lib/logistics/executeShipment';
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
     const { valid, key } = parseShipmentIdempotencyKey(rawKey);
     if (!valid) return NextResponse.json({ error: 'Idempotency-Key 형식이 올바르지 않습니다.' }, { status: 400 });
     const body = await req.json();
-    const { salesOrderId, warehouseId, trackingNumber, carrierName, items, lines, memo, clientName = body.client_name } = body;
+    const { salesOrderId, warehouseId, trackingNumber, carrierName, items, lines, memo, clientName = body.client_name, lot_ack_unassigned, lot_override_reason } = body;
     if (!warehouseId || typeof warehouseId !== 'string' || !warehouseId.trim()) return NextResponse.json({ error: '출고 창고 지정(warehouseId)은 필수입니다.' }, { status: 400 });
     const whSnap = await db.collection('Companies').doc(userCompanyCode).collection('Inventory_Lists').doc(warehouseId).get();
     if (!whSnap.exists || whSnap.data()?.is_deleted === true) return NextResponse.json({ error: '지정된 출고 창고가 존재하지 않거나 삭제된 창고입니다.' }, { status: 400 });
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
 
     validateAndNormalizeShipmentLines(lines, items);
 
-    const requestHash = computeShipmentRequestHash({ salesOrderId, warehouseId, lines, items });
+    const requestHash = computeShipmentLotRequestHash({ salesOrderId, warehouseId, lines, items, lot_ack_unassigned, lot_override_reason });
     const shipCol = db.collection('Companies').doc(userCompanyCode).collection('Shipments');
     const shipmentRef = key ? shipCol.doc(`SHP_${key}`) : shipCol.doc();
     const salesOrderRef = db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').doc(salesOrderId);
@@ -132,12 +133,20 @@ export async function POST(req: NextRequest) {
       financeOn,
       postingMode,
       userData,
+      lot: {
+        lines,
+        ...(typeof lot_ack_unassigned === 'boolean' ? { lot_ack_unassigned } : {}),
+        ...(typeof lot_override_reason === 'string' ? { lot_override_reason } : {}),
+      },
     });
     if (shipEvt) {
       emitWebhook(userCompanyCode, 'shipment.created', shipEvt.id, shipEvt);
     }
     return NextResponse.json({ success: true, ...txResult });
   } catch (error: any) {
+    if (error?.name === 'LotGuardError' || (typeof error?.code === 'string' && error.code.startsWith('LOT_'))) {
+      return apiError(error);
+    }
     const s = error?.status ?? error?.statusCode;
     if (typeof s === 'number' && Number.isInteger(s) && s >= 400 && s < 500) {
       return NextResponse.json({ error: error.message || '요청 처리 실패', ...(error?.code ? { code: error.code } : {}) }, { status: s });

@@ -177,6 +177,9 @@ export function resolveLotWrite(input: ResolveLotWriteInput) {
       movements.push(m);
     }
   }
+  if (purpose === 'SALE' && d > sumConsumes) {
+    movements.push({ type: 'OUT_UNASSIGNED', qty: d - sumConsumes, open_qty: d - sumConsumes, unresolved: true, is_food: Boolean(item.is_food), kst_date: kstDate });
+  }
   if (purpose === 'UNASSIGNED_WRITEOFF') {
     const m: any = { type: 'WRITEOFF_UNASSIGNED', is_food: true, kst_date: kstDate, qty: d };
     if (input.approval) m.approval = { ...input.approval };

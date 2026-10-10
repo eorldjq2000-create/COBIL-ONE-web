@@ -4,6 +4,7 @@ import { isHqBranch, sameBranch } from '@/lib/branch/isHqBranch';
 import { assertAvailable } from '@/lib/inventory/availableQty';
 import { getShipmentStatus } from './shipmentStatus';
 import { createStockTxBuffer, applyStockChangeInTx, type StockTxBuffer } from '@/lib/inventory/applyStockChange';
+import { assertConfirmHashMatch } from './shipmentIdempotency';
 
 export const err = (msg: string, status: number, code?: string) => Object.assign(new Error(msg), { status, code });
 
@@ -50,10 +51,12 @@ export function resolveRequestedItems(currentOrderItems: any[], lines?: any[]) {
       if (!Number.isInteger(shipQty) || shipQty < 1) throw err('출하 수량은 1 이상의 정수여야 합니다.', 400);
       const oi = currentOrderItems[matchedIdx], rem = (Number(oi.quantity ?? oi.qty) || 0) - (Number(oi.shipped_qty) || 0);
       if (shipQty > rem) throw err(`출하 수량(${shipQty}개)이 품목(${oi.item_name || oi.docId})의 잔여 수량(${rem}개)을 초과할 수 없습니다.`, 400);
-      requestedItems.push({
+      const reqItem: any = {
         item_id: oi.item_id || oi.docId, item_name: oi.item_name || oi.docId,
         spec: oi.spec || '', qty: shipQty, unit_price: Number(oi.price ?? oi.unit_price ?? 0), matchedIdx,
-      });
+      };
+      if (line && 'lots' in line) reqItem.lots = line.lots;
+      requestedItems.push(reqItem);
     }
   } else {
     for (let idx = 0; idx < currentOrderItems.length; idx++) {
@@ -115,13 +118,23 @@ export function applyWarehouseUpdates(
   transaction: any, db: any, company_code: string, warehouseId: string,
   whUpdates: any[], uid: string, userName: string, orderNumberOrId: string,
   branchUid?: string,
-  txBuffer?: StockTxBuffer
+  txBuffer?: StockTxBuffer,
+  lotPerItem?: Map<string, any>,
+  actor?: { uid: string; role: string }
 ) {
   const buffer = txBuffer || createStockTxBuffer();
   for (const upd of whUpdates) {
     const buffered = buffer.get(upd.ref.path);
     const effectivePrev = buffered !== undefined ? buffered.qty : upd.currentQty;
     const newQty = effectivePrev - upd.shipQty;
+    const lotInfo = lotPerItem?.get(upd.itemId);
+    const lotArgs = lotInfo ? {
+      lotPlan: lotInfo.lotPlan,
+      lotCtx: lotInfo.lotCtx,
+      lotMeta: lotInfo.lotMeta,
+      overrideReason: lotInfo.overrideReason,
+      actor: actor || (uid ? { uid, role: 'user' } : undefined),
+    } : {};
     applyStockChangeInTx(transaction, buffer, {
       itemRef: upd.ref,
       item: upd.item || upd,
@@ -136,12 +149,15 @@ export function applyWarehouseUpdates(
         created_by: uid, user_name: userName || '담당자', memo: `수주 출하 (${orderNumberOrId})`,
         ...(branchUid ? { branch_uid: branchUid } : {}),
       },
+      ...lotArgs,
+      ...(lotInfo ? { lotPurpose: 'SALE' as const } : {}),
     });
   }
 }
 
 export async function checkExistingShipment(
-  transaction: any, existingShipmentRef: any, company_code: string, shipmentNo: string
+  transaction: any, existingShipmentRef: any, company_code: string, shipmentNo: string,
+  requestHash?: string
 ): Promise<{ existingData: any; idempotentResult?: { shipmentId: string; shipmentNo: string; idempotent: boolean } }> {
   if (!existingShipmentRef) return { existingData: null };
   const expectedPrefix = `Companies/${company_code}/Shipments`;
@@ -151,6 +167,9 @@ export async function checkExistingShipment(
   const existingData = snap.data() || {};
   const curStatus = getShipmentStatus(existingData);
   if (['SHIPPED', 'PARTIAL_SHIPPED', 'DELIVERED'].includes(curStatus)) {
+    if (requestHash) {
+      assertConfirmHashMatch(existingData.request_hash, requestHash, existingShipmentRef.id);
+    }
     return { existingData, idempotentResult: { shipmentId: existingShipmentRef.id, shipmentNo: existingData.shipment_no || shipmentNo, idempotent: true } };
   }
   if (curStatus === 'CANCELED' || curStatus === 'CANCELLED') throw err('취소된 출하 지시는 확정할 수 없습니다.', 409);

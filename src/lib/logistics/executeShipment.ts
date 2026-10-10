@@ -14,37 +14,25 @@ import {
 } from './executeShipment.parts';
 import { recordShipmentAccounting } from './shipmentAccounting';
 import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
+import { prepareLotShipmentInTx } from '@/lib/inventory/lots/lotShipment';
+import { writeLotShipmentStatsInTx } from '@/lib/inventory/lots/lotShipmentWrite';
 
 export interface ExecuteShipmentOptions {
-  company_code: string;
-  salesOrderId: string;
-  warehouseId: string;
-  lines?: any[];
-  items?: any[];
-  key?: string | null;
-  requestHash: string;
-  shipmentRef: any;
-  salesOrderRef: any;
-  shipmentNo: string;
-  uid: string;
-  userRole?: string;
-  userBranch?: string;
-  callerRank?: RankType | string;
-  userName?: string;
-  trackingNumber?: string;
-  carrierName?: string;
-  memo?: string;
-  clientName?: string;
-  financeOn?: boolean;
-  postingMode?: any;
-  existingShipmentRef?: any;
-  userData?: any;
+  company_code: string; salesOrderId: string; warehouseId: string;
+  lines?: any[]; items?: any[]; key?: string | null; requestHash: string;
+  shipmentRef: any; salesOrderRef: any; shipmentNo: string; uid: string;
+  userRole?: string; userBranch?: string; callerRank?: RankType | string;
+  userName?: string; trackingNumber?: string; carrierName?: string;
+  memo?: string; clientName?: string; financeOn?: boolean;
+  postingMode?: any; existingShipmentRef?: any; userData?: any;
+  lot?: { lines?: any[]; lot_ack_unassigned?: boolean; lot_override_reason?: string };
 }
 
 export interface ExecuteShipmentResult {
   shipmentId: string;
   shipmentNo: string;
   idempotent?: boolean;
+  lot_summary?: Array<{ item_id: string; assigned: number; unassigned: number }>;
 }
 
 export async function executeShipment(
@@ -67,7 +55,7 @@ export async function executeShipment(
     let existingData: any = null, finalShipmentNo = shipmentNo;
 
     if (existingShipmentRef) {
-      const existCheck = await checkExistingShipment(transaction, existingShipmentRef, company_code, shipmentNo);
+      const existCheck = await checkExistingShipment(transaction, existingShipmentRef, company_code, shipmentNo, requestHash);
       if (existCheck.idempotentResult) return existCheck.idempotentResult;
       existingData = existCheck.existingData;
       if (existingData?.shipment_no) finalShipmentNo = existingData.shipment_no;
@@ -98,11 +86,34 @@ export async function executeShipment(
     const whItemsRef = db.collection('Companies').doc(company_code).collection('Lists').doc(warehouseId).collection('Items');
     const whUpdates = await processWarehouseItems(transaction, whItemsRef, warehouseId, requestedItems);
 
+    const nowMs = Date.now();
+    const resolvedClientName = clientName || salesData.client_name || salesData.client || '기타';
+    const lotShipment = await prepareLotShipmentInTx(transaction, db, {
+      cc: company_code, warehouseId, requestedItems, whUpdates,
+      body: {
+        lines: options.lot?.lines || lines,
+        ...(options.lot?.lot_ack_unassigned !== undefined ? { lot_ack_unassigned: options.lot.lot_ack_unassigned } : {}),
+        ...(options.lot?.lot_override_reason !== undefined ? { lot_override_reason: options.lot.lot_override_reason } : {}),
+      },
+      actor: { uid, role: userRole, name: userName }, nowMs,
+      shipmentMeta: {
+        shipment_id: targetShipmentRef.id, shipment_no: finalShipmentNo, sales_order_id: salesOrderId,
+        client_id: salesData.client_id ?? null, client_name: resolvedClientName, by_name: userName, branch_uid: branchUid,
+      },
+    });
+
     if (financeOn && (calculatedSupplyAmount + calculatedVatAmount > 0)) {
       await assertMonthOpen(db, company_code, toKstDateString(), transaction);
     }
 
-    applyWarehouseUpdates(transaction, db, company_code, warehouseId, whUpdates, uid, userName, salesData.order_number || salesOrderId, branchUid);
+    applyWarehouseUpdates(
+      transaction, db, company_code, warehouseId, whUpdates, uid, userName,
+      salesData.order_number || salesOrderId, branchUid, undefined,
+      lotShipment?.perItem, { uid, role: userRole }
+    );
+    if (lotShipment) {
+      writeLotShipmentStatsInTx(transaction, db, company_code, lotShipment.stats, nowMs);
+    }
 
     const isFullyShipped = updatedOrderItems.every((it: any) => it.remaining_qty === 0);
     if (hasSubcollection) {
@@ -112,19 +123,33 @@ export async function executeShipment(
     }
 
     const finalBranchId = salesData.branch_id || userBranch || '본사';
-    const resolvedClientName = clientName || salesData.client_name || salesData.client || '기타';
     const statusToSet = isFullyShipped ? 'SHIPPED' : 'PARTIAL_SHIPPED';
 
     const shipmentPayload: any = {
       shipment_no: finalShipmentNo, sales_order_id: salesOrderId, sales_order_no: salesData.order_number || '', client_name: resolvedClientName,
       branch_id: finalBranchId, warehouse_id: warehouseId, carrier_name: carrierName || '', tracking_number: trackingNumber || '',
-      items: requestedItems.map((it: any) => ({
-        item_id: it.item_id, item_name: it.item_name, spec: it.spec || '', qty: Number(it.qty) || 0, unit_price: Number(it.unit_price) || 0,
-        total_price: (Number(it.qty) || 0) * (Number(it.unit_price) || 0), inventory_item_id: it.inventory_item_id || null, inventory_list_id: it.inventory_list_id || warehouseId,
-      })),
+      items: requestedItems.map((it: any) => {
+        const itemObj: any = {
+          item_id: it.item_id, item_name: it.item_name, spec: it.spec || '', qty: Number(it.qty) || 0, unit_price: Number(it.unit_price) || 0,
+          total_price: (Number(it.qty) || 0) * (Number(it.unit_price) || 0),
+          inventory_item_id: it.inventory_item_id || null, inventory_list_id: it.inventory_list_id || warehouseId,
+        };
+        if (lotShipment) {
+          const itemLot = lotShipment.shipmentItemsLots.get(it.inventory_item_id || it.item_id);
+          if (itemLot) {
+            itemObj.lots = it.lots || itemLot.lots || [];
+            itemObj.lot_unassigned_qty = itemLot.unassigned_qty;
+          }
+        }
+        return itemObj;
+      }),
       total_amount: calculatedShipmentAmount, status: statusToSet, memo: memo || '', client_id: salesData.client_id ?? null,
       supply_amount: calculatedSupplyAmount, vat: calculatedVatAmount, shipped_at: new Date(), request_hash: requestHash,
     };
+
+    if (options.lot?.lot_override_reason) {
+      shipmentPayload.lot_override = { reason: options.lot.lot_override_reason, by: uid, at: new Date(nowMs) };
+    }
 
     if (existingShipmentRef) {
       const existingHistory = Array.isArray(existingData?.status_history) ? existingData.status_history : [];
@@ -152,6 +177,10 @@ export async function executeShipment(
       updated_at: new Date(),
     });
 
-    return { shipmentId: targetShipmentRef.id, shipmentNo: finalShipmentNo };
+    const result: ExecuteShipmentResult = { shipmentId: targetShipmentRef.id, shipmentNo: finalShipmentNo };
+    if (lotShipment) {
+      result.lot_summary = lotShipment.lotSummary;
+    }
+    return result;
   });
 }
