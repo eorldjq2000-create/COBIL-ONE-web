@@ -2,6 +2,8 @@ import { applyCancelOutcome } from './parcelCancelApply';
 import type { WaybillIssuer, ProviderCredentialContext } from '@/lib/logistics/issue/issuer';
 import type { ResolveIssueResult } from './parcelResolveSteps';
 
+export const CANCEL_SETTLE_MS = 120000;
+
 export interface ResolveCancelPendingTarget {
   cc: string;
   issueId: string;
@@ -18,8 +20,7 @@ export async function resolveCancelPending(
 ): Promise<ResolveIssueResult> {
   const { cc, issueId, issue, issuer, ctx, nowMs } = target;
 
-  const isCronActor = typeof actor?.uid === 'string' && (actor.uid.includes('cron') || actor.uid.startsWith('system:'));
-  if (isCronActor && typeof issue.cancel_requested_at === 'number' && nowMs - issue.cancel_requested_at < 120000) {
+  if (typeof issue.cancel_requested_at === 'number' && nowMs - issue.cancel_requested_at < CANCEL_SETTLE_MS) {
     return {
       status: 202,
       body: {

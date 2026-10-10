@@ -114,4 +114,67 @@ describe('resolveCancelPending 2분 가드 테스트', () => {
     expect(lookupSpy).toHaveBeenCalledTimes(1);
     expect(lookupSpy).toHaveBeenCalledWith('VO_456', target.ctx);
   });
+
+  const dummyDb = { collection: vi.fn(), runTransaction: vi.fn() };
+  function makeTarget(cancelAgeMs: number, vendorOrderNo = 'VO_X', lookupSpy = vi.fn().mockResolvedValue({ code: 'NOT_FOUND' })) {
+    const nowMs = 1000000;
+    return {
+      nowMs,
+      lookupSpy,
+      target: {
+        cc: 'COMP_A',
+        issueId: 'ISSUE_X',
+        issue: {
+          state: 'CANCEL_PENDING',
+          cancel_requested_at: nowMs - cancelAgeMs,
+          vendor_order_no: vendorOrderNo,
+        },
+        issuer: { finalityMinutes: 10, lookup: lookupSpy } as any,
+        ctx: {} as any,
+        nowMs,
+      },
+    };
+  }
+
+  it('사람 실행자({uid: "user-1"})도 2분 안이면 202 반환 및 업체 호출 0회', async () => {
+    const { target, lookupSpy } = makeTarget(60000);
+    const actor = { uid: 'user-1', company_code: 'COMP_A' };
+    const res = await resolveCancelPending(dummyDb, actor, target);
+
+    expect(res.status).toBe(202);
+    expect(res.body.code).toBe('IN_PROGRESS');
+    expect(lookupSpy).toHaveBeenCalledTimes(0);
+    expect(dummyDb.runTransaction).toHaveBeenCalledTimes(0);
+  });
+
+  it('2분 경계값: 119999ms는 202 IN_PROGRESS·업체 0회, 120000ms는 업체 조회 진행', async () => {
+    const actor = { uid: 'user-edge', company_code: 'COMP_A' };
+
+    const under = makeTarget(119999, 'VO_EDGE');
+    const res119 = await resolveCancelPending(dummyDb, actor, under.target);
+    expect(res119.status).toBe(202);
+    expect(res119.body.code).toBe('IN_PROGRESS');
+    expect(under.lookupSpy).toHaveBeenCalledTimes(0);
+
+    const over = makeTarget(120000, 'VO_EDGE');
+    const res120 = await resolveCancelPending(dummyDb, actor, over.target);
+    expect(res120.status).toBe(200);
+    expect(over.lookupSpy).toHaveBeenCalledTimes(1);
+    expect(over.lookupSpy).toHaveBeenCalledWith('VO_EDGE', over.target.ctx);
+  });
+
+  it('아이디에 cron 글자가 든 사람(user-cron)도 동일하게 2분 규칙 적용', async () => {
+    const actor = { uid: 'user-cron-admin', company_code: 'COMP_A' };
+
+    const under = makeTarget(30000);
+    const resUnder = await resolveCancelPending(dummyDb, actor, under.target);
+    expect(resUnder.status).toBe(202);
+    expect(resUnder.body.code).toBe('IN_PROGRESS');
+    expect(under.lookupSpy).toHaveBeenCalledTimes(0);
+
+    const over = makeTarget(150000);
+    const resOver = await resolveCancelPending(dummyDb, actor, over.target);
+    expect(resOver.status).toBe(200);
+    expect(over.lookupSpy).toHaveBeenCalledTimes(1);
+  });
 });

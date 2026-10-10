@@ -134,7 +134,7 @@ describe('parcelCancel review2 test suite', () => {
 
   it('④ resolveCancelPending 경합 같은 2건 -> 한 번만 환불되고 둘 다 200 CANCELED', async () => {
     const db = createStrictDb({
-      issue: { state: 'CANCEL_PENDING', cancel_requested_at: 1000 },
+      issue: { state: 'CANCEL_PENDING', cancel_requested_at: 2000 - 10 * 60000 },
       shipment: { parcel_issue_pending: 1 },
       contract: { in_flight: 1 },
     });

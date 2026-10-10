@@ -137,7 +137,7 @@ describe('parcelResolveCancel & resolveIssue CANCEL_PENDING', () => {
 
     await mockIssuer.cancel('REF_iss1', { contract: { contract_code: 'MOCK-OK' } } as any, 1500);
 
-    const db = createMockDb();
+    const db = createMockDb({ issue: { cancel_requested_at: 2000 - 10 * 60000 } });
     const res = await resolveIssue(db, actor, {
       cc,
       issueId: 'iss1',
@@ -157,7 +157,7 @@ describe('parcelResolveCancel & resolveIssue CANCEL_PENDING', () => {
       parcel: {} as any,
     }, 1000);
 
-    const db = createMockDb();
+    const db = createMockDb({ issue: { cancel_requested_at: 2000 - 10 * 60000 } });
     const res = await resolveIssue(db, actor, {
       cc,
       issueId: 'iss1',
