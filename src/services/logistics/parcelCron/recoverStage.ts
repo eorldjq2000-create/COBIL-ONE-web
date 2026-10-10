@@ -1,6 +1,7 @@
 import type { StageContext, StageResult } from './stageTypes';
 import { withItemTimeout } from './stageTypes';
 import { resolveIssue, type ResolveIssueDeps } from '../parcelResolve';
+import { notifyManualRequired } from './parcelCronAlerts';
 
 const RECOVER_LIMIT = 20;
 const CONCURRENCY = 4;
@@ -9,7 +10,7 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 
 const TERMINAL_STATES = new Set(['ISSUED', 'FAILED', 'CANCELED', 'ORPHAN_ACKED']);
-const TARGET_STATES = ['PENDING', 'UNKNOWN', 'CANCEL_PENDING', 'ORPHAN'];
+const TARGET_STATES = ['PENDING', 'UNKNOWN', 'CANCEL_PENDING'];
 
 interface ProcessOutcome {
   processed: boolean;
@@ -85,7 +86,7 @@ async function processIssueDoc(
     if (!freshSnap.exists) return null;
     const data = freshSnap.data();
 
-    if (!TARGET_STATES.includes(data.state)) return null;
+    if (!TARGET_STATES.includes(data.state) && data.state !== 'ORPHAN') return null;
     if (typeof data.recover_next_at !== 'number' || data.recover_next_at > ctx.nowMs) return null;
 
     tx.update(issueDocRef, {
@@ -121,10 +122,32 @@ async function processIssueDoc(
   const body = timeoutRes.ok ? timeoutRes.value.body : undefined;
   const finalState = body?.state;
 
-  let nextRecoverAt: number | null;
   if (body?.manual_required) {
-    nextRecoverAt = null;
-  } else if (body?.code === 'PARCEL_PROVIDER_OFF') {
+    let shouldNotify = false;
+    let trackingNo: string | undefined;
+    await ctx.db.runTransaction(async (tx: any) => {
+      const freshSnap = await tx.get(issueDocRef);
+      if (!freshSnap.exists) return;
+      const data = freshSnap.data() || {};
+      trackingNo = data.tracking_number;
+      const updates: Record<string, any> = {
+        recover_next_at: null,
+      };
+      if (!data.manual_alert_sent_at) {
+        updates.manual_alert_sent_at = ctx.nowMs;
+        shouldNotify = true;
+      }
+      tx.update(issueDocRef, updates);
+    });
+
+    if (shouldNotify) {
+      await notifyManualRequired(cc, issueId, trackingNo);
+    }
+    return { processed: true, skipped: false };
+  }
+
+  let nextRecoverAt: number | null;
+  if (body?.code === 'PARCEL_PROVIDER_OFF') {
     nextRecoverAt = ctx.nowMs + ONE_HOUR_MS;
   } else if (finalState && TERMINAL_STATES.has(finalState)) {
     nextRecoverAt = null;

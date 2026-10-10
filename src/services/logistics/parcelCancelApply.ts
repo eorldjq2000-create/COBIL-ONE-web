@@ -46,7 +46,9 @@ export async function applyCancelOutcome(
     }
     const issue = issueSnap.data();
 
-    if (issue.state !== 'CANCEL_PENDING') {
+    const isCancelPending = issue.state === 'CANCEL_PENDING';
+    const isOrphanCronCancel = issue.state === 'ORPHAN' && transitionActor === 'CRON' && outcome === 'CANCELED';
+    if (!isCancelPending && !isOrphanCronCancel) {
       if (issue.cancel_op_key) {
         const cancelLog = await readParcelIdemLog(tx, db, cc, 'parcel_cancel', issue.cancel_op_key);
         if (cancelLog?.ref && cancelLog.existing?.state === 'PENDING') {
@@ -84,7 +86,7 @@ export async function applyCancelOutcome(
 
     const targetState: IssueState = outcome === 'CANCELED' ? 'CANCELED' : 'ISSUED';
     const trans = planTransition({
-      from: 'CANCEL_PENDING',
+      from: issue.state as IssueState,
       to: targetState,
       counterValues: { in_flight: contractDoc.in_flight || 0, parcel_issue_pending: shipData.parcel_issue_pending || 0 },
       ctx: { actor: transitionActor },
@@ -98,12 +100,16 @@ export async function applyCancelOutcome(
       const shipUpdate: Record<string, any> = {};
 
       if (issue.tracking_number) {
-        try {
-          const prep = prepareDeleteWaybill(shipData, issue.tracking_number, actor.uid, new Date(nowMs));
-          Object.assign(shipUpdate, prep.updateData);
-          nextWaybills = prep.nextWaybills;
-        } catch (err: any) {
-          if (err?.code !== 'NOT_FOUND') throw err;
+        const hasWaybill = Array.isArray(shipData.waybills) &&
+          shipData.waybills.some((wb: any) => wb?.tracking_number === issue.tracking_number);
+        if (issue.state !== 'ORPHAN' || hasWaybill) {
+          try {
+            const prep = prepareDeleteWaybill(shipData, issue.tracking_number, actor.uid, new Date(nowMs));
+            Object.assign(shipUpdate, prep.updateData);
+            nextWaybills = prep.nextWaybills;
+          } catch (err: any) {
+            if (err?.code !== 'NOT_FOUND') throw err;
+          }
         }
       }
       shipUpdate.parcel_issue_pending = trans.next.parcel_issue_pending;
