@@ -28,11 +28,15 @@ export async function downloadRaw(
   if (!canSeeDoc(actor.userData, switchOn, docData, actor.uid)) {
     throw new EdiServiceError(404, 'DOCUMENT_NOT_FOUND');
   }
-  if (docData.raw_purged_at) throw new EdiServiceError(410, 'RAW_PURGED');
+  if (docData.raw_purged_at) {
+    throw new EdiServiceError(410, 'RAW_PURGED', { raw_purge_type: docData.raw_purge_type ?? null });
+  }
 
   const payloadRef = docRef.collection('Payload').doc('raw');
   const payloadSnap = await payloadRef.get();
-  if (!payloadSnap.exists) throw new EdiServiceError(410, 'RAW_PURGED');
+  if (!payloadSnap.exists) {
+    throw new EdiServiceError(410, 'RAW_PURGED', { raw_purge_type: docData.raw_purge_type ?? null });
+  }
 
   return {
     text: payloadSnap.data()?.text || '',
@@ -66,15 +70,20 @@ export async function deleteRaw(
     if (!DELETABLE_STATUSES.includes(docData.status)) {
       throw new EdiServiceError(409, 'INVALID_STATUS');
     }
-    if (docData.raw_purged_at) throw new EdiServiceError(410, 'RAW_PURGED');
+    if (docData.raw_purged_at) {
+      throw new EdiServiceError(410, 'RAW_PURGED', { raw_purge_type: docData.raw_purge_type ?? null });
+    }
 
     const payloadRef = docRef.collection('Payload').doc('raw');
     const payloadSnap = await tx.get(payloadRef);
-    if (!payloadSnap.exists) throw new EdiServiceError(410, 'RAW_PURGED');
+    if (!payloadSnap.exists) {
+      throw new EdiServiceError(410, 'RAW_PURGED', { raw_purge_type: docData.raw_purge_type ?? null });
+    }
 
     tx.delete(payloadRef);
     tx.update(docRef, {
       raw_purged_at: nowMs,
+      raw_purge_type: 'MANUAL',
       raw_expires_at: null,
       updated_at: nowMs,
       updated_by: actor.uid,

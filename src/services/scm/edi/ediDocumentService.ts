@@ -13,18 +13,8 @@ export interface ListDocumentsOptions {
   cursor?: string;
 }
 
-export function projectEdiDocument(d: any) {
-  return {
-    doc_id: d.doc_id || d.id, partner_id: d.partner_id, client_id: d.client_id,
-    direction: d.direction, doc_type: d.doc_type, status: d.status,
-    po_number: d.po_number || null, control_no: d.control_no || null,
-    parsed: d.parsed || null, errors: d.errors || null,
-    resent_variants: d.resent_variants || [], source: d.source,
-    branch_uid: d.branch_uid ?? null, raw_expires_at: d.raw_expires_at ?? null,
-    raw_purged_at: d.raw_purged_at ?? null, created_at: d.created_at,
-    created_by: d.created_by, updated_at: d.updated_at, reject_reason: d.reject_reason ?? null,
-  };
-}
+import { projectEdiDocument } from './ediDocumentProjection';
+export { projectEdiDocument };
 
 export async function listDocuments(
   db: Firestore | any,

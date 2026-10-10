@@ -42,6 +42,7 @@ export async function sendAsn(
     if (!canSeeDoc(actor.userData, switchOn, doc, actor.uid)) throw new EdiServiceError(404, 'DOCUMENT_NOT_FOUND');
     if (doc.direction !== 'OUT' || doc.doc_type !== '856') throw new EdiServiceError(400, 'INVALID_DOC_TYPE');
     if (doc.status === 'SENT') throw new EdiServiceError(409, 'INVALID_STATUS');
+    if (doc.status === 'GIVE_UP') throw new EdiServiceError(409, 'GIVE_UP');
 
     if ((doc.attempts || 0) >= 10) {
       tx.update(docRef, { status: 'GIVE_UP', updated_at: nowMs, updated_by: actor.uid });
@@ -49,7 +50,7 @@ export async function sendAsn(
         const sRef = db.collection('Companies').doc(cc).collection('Shipments').doc(doc.shipment_id);
         tx.update(sRef, { 'edi_856.status': 'GIVE_UP', 'edi_856.at': nowMs, updated_at: nowMs });
       }
-      throw new EdiServiceError(409, 'GIVE_UP');
+      return { giveUp: true };
     }
 
     const partnerRef = db.collection('Companies').doc(cc).collection('EdiPartners').doc(doc.partner_id);
@@ -111,6 +112,7 @@ export async function sendAsn(
     tx.update(docRef, { status: 'SENDING', attempts: nextAttempts, lease_until: nowMs + 120000, updated_at: nowMs, updated_by: actor.uid });
     return { doc, partner, rawText, nextAttempts, sftpConn };
   });
+  if (pre?.giveUp) throw new EdiServiceError(409, 'GIVE_UP');
 
   const { doc, partner, rawText, nextAttempts, sftpConn } = pre;
   const filename = `${partner.receiver_id}_856_${String(doc.control_no?.isa || '').padStart(9, '0')}.edi`;
