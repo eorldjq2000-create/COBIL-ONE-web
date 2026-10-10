@@ -4,31 +4,18 @@ import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
 import { type RankType } from '@/constants/rankWeight';
 import { apiError } from '@/lib/apiErrorResponse';
+import { toKstDate, type DateLike } from '@/lib/kst';
 import { getShipmentStatus } from '@/lib/logistics/shipmentStatus';
 import { validateOrderBranchPermission } from '@/lib/logistics/executeShipment.parts';
 import { WaybillRecord } from '@/lib/logistics/waybill/waybill';
 import { selectAdapter } from '@/lib/logistics/waybill/adapter';
-import {
-  createTaekbaeNetAdapter,
-  summarizeTrackingStatus,
-} from '@/lib/logistics/waybill/apiAdapter';
+import { createTaekbaeNetAdapter } from '@/lib/logistics/waybill/apiAdapter';
+import { executeTrackingRefresh } from '@/services/logistics/trackingCharge';
 
 function getCheckedAtMs(checkedAt: unknown): number {
   if (!checkedAt) return 0;
-  if (typeof (checkedAt as { toMillis?: () => number }).toMillis === 'function') {
-    return (checkedAt as { toMillis: () => number }).toMillis();
-  }
-  if (typeof (checkedAt as { toDate?: () => Date }).toDate === 'function') {
-    return (checkedAt as { toDate: () => Date }).toDate().getTime();
-  }
-  if (checkedAt instanceof Date) {
-    return checkedAt.getTime();
-  }
-  if (typeof checkedAt === 'number') {
-    return checkedAt;
-  }
-  const parsed = new Date(checkedAt as string).getTime();
-  return isNaN(parsed) ? 0 : parsed;
+  const d = toKstDate(checkedAt as DateLike);
+  return d ? d.getTime() : 0;
 }
 
 export async function POST(
@@ -72,7 +59,7 @@ export async function POST(
       .doc(id);
 
     const shipSnap = await shipmentRef.get();
-    if (!shipSnap.exists) {
+    if (!shipSnap || !shipSnap.exists) {
       return NextResponse.json({ error: '출하 문서를 찾을 수 없습니다.' }, { status: 404 });
     }
     const shipData = shipSnap.data() || {};
@@ -105,8 +92,8 @@ export async function POST(
     }
 
     const lastCheckedMs = getCheckedAtMs(shipData.tracking_checked_at);
-    const now = new Date();
-    if (lastCheckedMs > 0 && now.getTime() - lastCheckedMs < 60000) {
+    const nowMs = Date.now();
+    if (lastCheckedMs > 0 && nowMs - lastCheckedMs < 60000) {
       return NextResponse.json(
         {
           cached: true,
@@ -119,7 +106,7 @@ export async function POST(
     }
 
     const configSnap = await db.doc('system_config/global_apis').get();
-    const configData = configSnap.data();
+    const configData = configSnap?.data ? configSnap.data() : undefined;
     const rawKey =
       typeof configData?.tracking_api_key === 'string'
         ? configData.tracking_api_key
@@ -135,45 +122,15 @@ export async function POST(
       );
     }
 
-    const nextWaybills: WaybillRecord[] = [];
-    for (const wb of existingWaybills) {
-      const trackRes = await adapter.track(wb);
-      if (trackRes.status === 'UNKNOWN') {
-        nextWaybills.push({
-          ...wb,
-          checked_at: now,
-          status: wb.status ?? 'UNKNOWN',
-          status_text: wb.status_text ?? trackRes.status_text,
-        });
-      } else {
-        nextWaybills.push({
-          ...wb,
-          status: trackRes.status,
-          status_text: trackRes.status_text,
-          checked_at: now,
-        });
-      }
-    }
-
-    const summaryTrackingStatus = summarizeTrackingStatus(nextWaybills);
-
-    await shipmentRef.update({
-      waybills: nextWaybills,
-      tracking_status: summaryTrackingStatus,
-      tracking_checked_at: now,
-      tracking_source: 'api',
+    return await executeTrackingRefresh(db, {
+      cc: userCompanyCode,
+      uid,
+      shipmentId: id,
+      existingWaybills,
+      shipData,
+      adapter,
+      nowMs,
     });
-
-    return NextResponse.json(
-      {
-        success: true,
-        mode: 'api',
-        tracking_status: summaryTrackingStatus,
-        tracking_checked_at: now,
-        waybills: nextWaybills,
-      },
-      { status: 200 }
-    );
   } catch (err: unknown) {
     return apiError(err, '추적 상태 갱신 중 오류가 발생했습니다.');
   }
