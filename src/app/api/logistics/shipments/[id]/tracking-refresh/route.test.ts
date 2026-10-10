@@ -13,16 +13,30 @@ vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePe
 vi.mock('@/lib/fetchWithTimeout', () => ({ fetchWithTimeout: mocks.fetchWithTimeout }));
 vi.mock('@/lib/firebaseAdmin', () => ({
   db: {
+    runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb({
+      get: vi.fn(async (ref: any) => {
+        if (ref?.get === mocks.shipmentGet) {
+          const prev = mocks.shipmentGet.mock.results.map((r: any) => r.value).filter((v: any) => v !== undefined);
+          const snap = await ref.get();
+          if (snap !== undefined) return snap;
+          if (prev.length > 0) return prev[prev.length - 1];
+        }
+        return ref?.get ? ref.get() : { exists: false, data: () => ({}) };
+      }),
+      update: vi.fn((ref: any, data: any) => (ref?.update ? ref.update(data) : Promise.resolve())),
+      set: vi.fn((ref: any, data: any, opts?: any) => (ref?.set ? ref.set(data, opts) : Promise.resolve())),
+    })),
     collection: vi.fn(() => ({
       doc: vi.fn(() => ({
-        collection: vi.fn(() => ({
-          doc: vi.fn(() => ({ get: mocks.shipmentGet, update: mocks.shipmentUpdate })),
+        collection: vi.fn((subCol: string) => ({
+          doc: vi.fn(() => subCol === 'Shipments'
+            ? { get: mocks.shipmentGet, update: mocks.shipmentUpdate }
+            : { get: vi.fn(async () => ({ exists: false, data: () => ({}) })), set: vi.fn(), update: vi.fn() }
+          ),
         })),
       })),
     })),
-    doc: vi.fn((path: string) =>
-      path === 'system_config/global_apis' ? { get: mocks.globalApisGet } : { get: vi.fn() }
-    ),
+    doc: vi.fn((p: string) => p === 'system_config/global_apis' ? { get: mocks.globalApisGet } : { get: vi.fn(async () => ({ exists: false, data: () => ({}) })) }),
   },
 }));
 

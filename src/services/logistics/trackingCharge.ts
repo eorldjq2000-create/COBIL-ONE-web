@@ -107,34 +107,39 @@ export async function executeTrackingRefresh(
 ): Promise<NextResponse> {
   const { cc, uid, shipmentId, existingWaybills, shipData, adapter, nowMs } = params;
 
-  let chargeRes: TrackingChargeResult = { charged: false, isReplay: false, mode: 'FREE', unitKey: '', coins: 0 };
-  if (db.runTransaction) {
-    const limitRes = await checkParcelRequestLimit('tracking_refresh', { cc, uid }, nowMs);
-    if (!limitRes.ok) {
-      return NextResponse.json(
-        { error: '요청 한도를 초과했습니다.', code: limitRes.code },
-        { status: 429, headers: { 'Retry-After': String(limitRes.retryAfterSec) } }
-      );
+  const limitRes = await checkParcelRequestLimit('tracking_refresh', { cc, uid }, nowMs);
+  if (!limitRes.ok) {
+    return NextResponse.json(
+      { error: '요청 한도를 초과했습니다.', code: limitRes.code },
+      { status: 429, headers: { 'Retry-After': String(limitRes.retryAfterSec) } }
+    );
+  }
+
+  const currentMonthKst = toKstYearMonth(new Date(nowMs));
+  const newlyTracked = existingWaybills.filter((wb) => wb.tracked_month !== currentMonthKst).length;
+  let chargeRes: TrackingChargeResult;
+  try {
+    chargeRes = await db.runTransaction((tx: any) =>
+      planTrackingCharge(tx, db, { cc, uid, shipmentId, newlyTracked, nowMs })
+    );
+  } catch (err: unknown) {
+    const e = err as { status?: number; code?: string };
+    if (e?.status === 402 || e?.code === 'INSUFFICIENT_COINS') {
+      return NextResponse.json({ error: '코인이 부족합니다.', code: 'INSUFFICIENT_COINS' }, { status: 402 });
     }
-    const currentMonthKst = toKstYearMonth(new Date(nowMs));
-    const newlyTracked = existingWaybills.filter((wb) => wb.tracked_month !== currentMonthKst).length;
-    try {
-      chargeRes = await db.runTransaction((tx: any) =>
-        planTrackingCharge(tx, db, { cc, uid, shipmentId, newlyTracked, nowMs })
-      );
-    } catch (err: unknown) {
-      const e = err as { status?: number; code?: string };
-      if (e?.status === 402 || e?.code === 'INSUFFICIENT_COINS') {
-        return NextResponse.json({ error: '코인이 부족합니다.', code: 'INSUFFICIENT_COINS' }, { status: 402 });
-      }
-      throw err;
-    }
-    if (chargeRes.isReplay) {
-      return NextResponse.json(
-        { success: true, mode: shipData.tracking_source || 'api', tracking_status: shipData.tracking_status || 'NONE', waybills: existingWaybills },
-        { status: 200 }
-      );
-    }
+    throw err;
+  }
+
+  if (chargeRes.isReplay) {
+    return NextResponse.json(
+      {
+        success: true,
+        mode: shipData.tracking_source || 'api',
+        tracking_status: shipData.tracking_status || 'NONE',
+        waybills: existingWaybills,
+      },
+      { status: 200 }
+    );
   }
 
   const trackResults: TrackingMergeResultItem[] = [];
@@ -148,17 +153,19 @@ export async function executeTrackingRefresh(
     });
   }
 
-  const runTx = db.runTransaction
-    ? (fn: any) => db.runTransaction(fn)
-    : (fn: any) => fn({
-        get: (r: any) => (r?.get ? r.get() : Promise.resolve({ exists: false, data: () => null })),
-        update: (r: any, d: any) => (r?.update ? r.update(d) : Promise.resolve()),
-        set: (r: any, d: any, o?: any) => (r?.set ? r.set(d, o) : Promise.resolve()),
-      });
-
-  const mergeRes = await runTx((tx: any) =>
-    mergeTrackingInTx(tx, db, { cc, shipmentId, results: trackResults, nowMs, fallbackShipData: shipData })
+  const mergeRes = await db.runTransaction((tx: any) =>
+    mergeTrackingInTx(tx, db, { cc, shipmentId, results: trackResults, nowMs })
   );
+
+  if (mergeRes.notFound) {
+    if (chargeRes.charged) {
+      await refundTrackingCharge(db, { cc, unitKey: chargeRes.unitKey });
+    }
+    return NextResponse.json(
+      { error: '출하 문서를 찾을 수 없습니다.', code: 'SHIPMENT_NOT_FOUND' },
+      { status: 404 }
+    );
+  }
 
   if (chargeRes.charged && trackResults.every((r) => r.status === 'UNKNOWN')) {
     await refundTrackingCharge(db, { cc, unitKey: chargeRes.unitKey });

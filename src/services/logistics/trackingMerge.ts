@@ -18,10 +18,10 @@ export interface MergeTrackingInTxParams {
   shipmentId: string;
   results: TrackingMergeResultItem[];
   nowMs: number;
-  fallbackShipData?: Record<string, any>;
 }
 
 export interface MergeTrackingResult {
+  notFound?: boolean;
   waybills: (WaybillRecord & { tracked_month?: string })[];
   tracking_status: TrackingStatus;
   newlyTracked: number;
@@ -32,11 +32,19 @@ export async function mergeTrackingInTx(
   db: any,
   params: MergeTrackingInTxParams
 ): Promise<MergeTrackingResult> {
-  const { cc, shipmentId, results, nowMs, fallbackShipData } = params;
+  const { cc, shipmentId, results, nowMs } = params;
   const shipmentRef = db.collection('Companies').doc(cc).collection('Shipments').doc(shipmentId);
 
   const shipSnap = await tx.get(shipmentRef);
-  const shipData = shipSnap?.exists ? shipSnap.data() : (fallbackShipData || {});
+  if (!shipSnap?.exists) {
+    return {
+      notFound: true,
+      waybills: [],
+      tracking_status: 'UNKNOWN' as TrackingStatus,
+      newlyTracked: 0,
+    };
+  }
+  const shipData = shipSnap.data() || {};
 
   const existingWaybills: (WaybillRecord & { tracked_month?: string })[] = Array.isArray(shipData.waybills)
     ? shipData.waybills

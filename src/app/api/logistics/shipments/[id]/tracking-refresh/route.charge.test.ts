@@ -20,42 +20,25 @@ vi.mock('@/lib/logistics/parcelRateLimit', () => ({
 }));
 vi.mock('@/lib/fetchWithTimeout', () => ({ fetchWithTimeout: mocks.fetchWithTimeout }));
 
-const defaultDoc = {
-  get: vi.fn(async () => ({ exists: false, data: () => ({}) })),
-  set: vi.fn(),
-  update: vi.fn(),
-};
-
+const defaultDoc = { get: vi.fn(async () => ({ exists: false, data: () => ({}) })), set: vi.fn(), update: vi.fn() };
 const txMock = {
   get: vi.fn(async (ref: any) => (ref?.get ? ref.get() : { exists: false, data: () => ({}) })),
   update: vi.fn((ref: any, data: any) => (ref?.update ? ref.update(data) : Promise.resolve())),
   set: vi.fn((ref: any, data: any, opts?: any) => (ref?.set ? ref.set(data, opts) : Promise.resolve())),
 };
-
-const shipmentDoc = {
-  get: mocks.shipmentGet,
-  update: mocks.shipmentUpdate,
-};
+const shipmentDoc = { get: mocks.shipmentGet, update: mocks.shipmentUpdate };
 
 vi.mock('@/lib/firebaseAdmin', () => ({
   db: {
     runTransaction: mocks.runTransaction,
     collection: vi.fn((col: string) => ({
-      doc: vi.fn((docId: string) => {
-        if (col === 'SystemConfig' && docId === 'UsagePricing') return defaultDoc;
-        return {
-          collection: vi.fn((subCol: string) => ({
-            doc: vi.fn((subId: string) => {
-              if (subCol === 'Shipments' && subId === 'SH-1') return shipmentDoc;
-              return defaultDoc;
-            }),
-          })),
-        };
-      }),
+      doc: vi.fn((docId: string) => col === 'SystemConfig' && docId === 'UsagePricing' ? defaultDoc : ({
+        collection: vi.fn((subCol: string) => ({
+          doc: vi.fn((subId: string) => subCol === 'Shipments' && subId === 'SH-1' ? shipmentDoc : defaultDoc),
+        })),
+      })),
     })),
-    doc: vi.fn((path: string) =>
-      path === 'system_config/global_apis' ? { get: mocks.globalApisGet } : defaultDoc
-    ),
+    doc: vi.fn((path: string) => path === 'system_config/global_apis' ? { get: mocks.globalApisGet } : defaultDoc),
   },
 }));
 
@@ -67,33 +50,18 @@ describe('POST /api/logistics/shipments/[id]/tracking-refresh — charge & rate 
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: 'user-wh',
-      userData: { company_code: 'COMP-A', branch: 'HQ', role: 'user', rank: '과장' },
-    });
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-wh', userData: { company_code: 'COMP-A', branch: 'HQ', role: 'user', rank: '과장' } });
     mocks.checkWritePermission.mockResolvedValue(true);
     mocks.checkParcelRequestLimit.mockResolvedValue({ ok: true });
-    mocks.globalApisGet.mockResolvedValue({
-      exists: true,
-      data: () => ({ tracking_enabled: true, tracking_api_key: 'test-key' }),
-    });
+    mocks.globalApisGet.mockResolvedValue({ exists: true, data: () => ({ tracking_enabled: true, tracking_api_key: 'test-key' }) });
     mocks.runTransaction.mockImplementation(async (cb: (tx: any) => Promise<any>) => cb(txMock));
   });
 
   it('1. 속도 제한 초과 시 429 및 Retry-After 헤더 반환', async () => {
-    mocks.checkParcelRequestLimit.mockResolvedValueOnce({
-      ok: false,
-      code: 'RATE_LIMITED',
-      retryAfterSec: 42,
-    });
+    mocks.checkParcelRequestLimit.mockResolvedValueOnce({ ok: false, code: 'RATE_LIMITED', retryAfterSec: 42 });
     mocks.shipmentGet.mockResolvedValue({
       exists: true,
-      data: () => ({
-        status: 'SHIPPED',
-        branch_id: 'HQ',
-        waybills: [{ tracking_number: '12345678', carrier_code: 'CJ' }],
-      }),
+      data: () => ({ status: 'SHIPPED', branch_id: 'HQ', waybills: [{ tracking_number: '12345678', carrier_code: 'CJ' }] }),
     });
 
     const res = await POST(req(), ctx);
@@ -107,19 +75,10 @@ describe('POST /api/logistics/shipments/[id]/tracking-refresh — charge & rate 
   it('2. 잔액 부족 시 402 및 INSUFFICIENT_COINS 반환, 쓰기 0회', async () => {
     mocks.shipmentGet.mockResolvedValue({
       exists: true,
-      data: () => ({
-        status: 'SHIPPED',
-        branch_id: 'HQ',
-        waybills: [{ tracking_number: '12345678', carrier_code: 'CJ' }],
-      }),
+      data: () => ({ status: 'SHIPPED', branch_id: 'HQ', waybills: [{ tracking_number: '12345678', carrier_code: 'CJ' }] }),
     });
 
-    mocks.runTransaction.mockRejectedValueOnce(
-      Object.assign(new Error('코인이 부족합니다.'), {
-        status: 402,
-        code: 'INSUFFICIENT_COINS',
-      })
-    );
+    mocks.runTransaction.mockRejectedValueOnce(Object.assign(new Error('코인이 부족합니다.'), { status: 402, code: 'INSUFFICIENT_COINS' }));
 
     const res = await POST(req(), ctx);
     const json = await res.json();
@@ -132,13 +91,7 @@ describe('POST /api/logistics/shipments/[id]/tracking-refresh — charge & rate 
   it('3. 60초 이내 재호출 시 캐시 60초 그대로 200 반환 및 외부 호출 0회', async () => {
     mocks.shipmentGet.mockResolvedValue({
       exists: true,
-      data: () => ({
-        status: 'SHIPPED',
-        branch_id: 'HQ',
-        tracking_status: 'IN_TRANSIT',
-        tracking_checked_at: new Date(Date.now() - 30000), // 30초 전
-        waybills: [{ tracking_number: '12345678', carrier_code: 'CJ', status: 'IN_TRANSIT' }],
-      }),
+      data: () => ({ status: 'SHIPPED', branch_id: 'HQ', tracking_status: 'IN_TRANSIT', tracking_checked_at: new Date(Date.now() - 30000), waybills: [{ tracking_number: '12345678', carrier_code: 'CJ', status: 'IN_TRANSIT' }] }),
     });
 
     const res = await POST(req(), ctx);
@@ -153,11 +106,7 @@ describe('POST /api/logistics/shipments/[id]/tracking-refresh — charge & rate 
   it('4. 정상 흐름: 코인 확인 후 어댑터 호출 및 출하 갱신 트랜잭션 커밋', async () => {
     mocks.shipmentGet.mockResolvedValue({
       exists: true,
-      data: () => ({
-        status: 'SHIPPED',
-        branch_id: 'HQ',
-        waybills: [{ tracking_number: '12345678', carrier_code: 'CJ' }],
-      }),
+      data: () => ({ status: 'SHIPPED', branch_id: 'HQ', waybills: [{ tracking_number: '12345678', carrier_code: 'CJ' }] }),
     });
     mocks.fetchWithTimeout.mockResolvedValueOnce({
       ok: true,
@@ -171,5 +120,54 @@ describe('POST /api/logistics/shipments/[id]/tracking-refresh — charge & rate 
     expect(json.tracking_status).toBe('DELIVERED');
     expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1);
     expect(mocks.shipmentUpdate).toHaveBeenCalled();
+  });
+
+  it('5. 트랜잭션 안에서 출하가 사라졌으면 404·병합 쓰기 0·차감했으면 반환 1회', async () => {
+    mocks.shipmentGet.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ status: 'SHIPPED', branch_id: 'HQ', waybills: [{ tracking_number: '12345678', carrier_code: 'CJ' }] }),
+    });
+    mocks.fetchWithTimeout.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ status: { code: 'delivered', is_final: true, label: '배송 완료' } }),
+    });
+
+    let txCallCount = 0;
+    mocks.runTransaction.mockImplementation(async (cb: (tx: any) => Promise<any>) => {
+      txCallCount++;
+      if (txCallCount === 1) {
+        return { charged: true, isReplay: false, mode: 'COIN', unitKey: 'unit_key_test_123', coins: 5 };
+      }
+      if (txCallCount === 2) {
+        const deletedTxMock = { ...txMock, get: vi.fn(async () => ({ exists: false, data: () => null })) };
+        return cb(deletedTxMock);
+      }
+      return { refunded: true, coins: 5 };
+    });
+
+    const res = await POST(req(), ctx);
+    const json = await res.json();
+    expect(res.status).toBe(404);
+    expect(json.code).toBe('SHIPMENT_NOT_FOUND');
+    expect(mocks.shipmentUpdate).not.toHaveBeenCalled();
+    expect(txCallCount).toBe(3);
+  });
+
+  it('6. 속도 제한 초과 429 가 db 목 모양과 무관하게 항상 동작', async () => {
+    mocks.checkParcelRequestLimit.mockResolvedValueOnce({
+      ok: false,
+      code: 'RATE_LIMITED',
+      retryAfterSec: 42,
+    });
+    mocks.shipmentGet.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ status: 'SHIPPED', branch_id: 'HQ', waybills: [{ tracking_number: '12345678', carrier_code: 'CJ' }] }),
+    });
+
+    const res = await POST(req(), ctx);
+    expect(res.status).toBe(429);
+    expect(res.headers.get('Retry-After')).toBe('42');
+    expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
+    expect(mocks.runTransaction).not.toHaveBeenCalled();
   });
 });

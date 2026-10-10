@@ -48,3 +48,31 @@ Route lines: 137
 
 ## 5. 범위 밖이라 안 고친 발견 사항
 - 없음
+
+## 6. attempt 2 작업 결과 (대체 경로 셋 제거 및 목 보완)
+1. **대체 경로 셋 완전 제거**:
+   - `src/services/logistics/trackingCharge.ts`: `if (db.runTransaction)` 분기 제거(속도 제한 및 사전 차감 트랜잭션 무조건 실행), `runTx` 흉내 함수 제거(`db.runTransaction` 직접 호출).
+   - `src/services/logistics/trackingMerge.ts`: `fallbackShipData` 인자 및 사용처 완전 제거. 트랜잭션 안에서 출하가 없으면(`!shipSnap?.exists`) 쓰기 0회로 종료하고 `notFound: true` 반환.
+   - `src/services/logistics/trackingCharge.ts`: `mergeRes.notFound` 시 이미 차감했으면 `refundTrackingCharge` 1회 호출 후 404 `SHIPMENT_NOT_FOUND` 반환.
+   - 3개 패턴 검증: `test "$(cat src/services/logistics/trackingCharge.ts src/services/logistics/trackingMerge.ts | grep -cE 'db\.runTransaction \?|if \(db\.runTransaction\)|fallbackShipData')" = 0` (0건 일치 확인).
+2. **기존 route.test.ts 목 보완**:
+   - `route.test.ts`의 `db` 목에 `runTransaction` 구현 추가. 기존 `expect(` 줄 삭제/변경 0건, 기존 it 이름 변경 0건으로 기존 9개 시험 100% 통과.
+   - 라인 수: 186줄 (200줄 이하 준수).
+3. **신규 시험 추가 (route.charge.test.ts)**:
+   - 5. 트랜잭션 안에서 출하가 사라졌으면 404 `SHIPMENT_NOT_FOUND`·병합 쓰기 0·차감했으면 반환 1회 통과.
+   - 6. 속도 제한 초과 429 가 db 목 모양과 무관하게 항상 동작 통과.
+   - 라인 수: 173줄 (200줄 이하 준수).
+4. **전체 verify 결과 및 출력**:
+   - Exit Code: `0`
+   - 출력 요약:
+   ```
+   [Error Leak Guard] PASS: 에러 원문 노출 래칫 기준선 검사를 통과했습니다.
+   [kst-guard] PASS: KST 래칫 기준선 검사를 통과했습니다.
+   npx tsc --noEmit -p . : Exit Code 0
+   npx eslint --max-warnings 0 : Exit Code 0
+   Vitest: Test Files 65 passed (65), Tests 403 passed (403)
+   [Line Guard] 200줄 초과 파일 개수: 28 (기준선: 28) - PASS
+   Test Diff Guard (Deleted expect count): 0
+   Route Line Count: 137줄 (<= 180줄)
+   ALL_VERIFY_GATES_PASSED
+   ```
