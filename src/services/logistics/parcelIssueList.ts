@@ -15,6 +15,7 @@ export interface ParcelIssueListItem {
   created_at: any;
   finalized_at: any;
   canceled_at: any;
+  manual_required?: boolean;
 }
 
 export interface ParcelIssueListActor {
@@ -97,6 +98,7 @@ export async function listIssues(
       created_at: data.created_at ?? null,
       finalized_at: data.finalized_at ?? null,
       canceled_at: data.canceled_at ?? null,
+      manual_required: data.manual_required === true,
     });
   }
 

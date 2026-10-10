@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/apiClient';
 import ModalPortal from '@/components/common/ModalPortal';
 import { printWaybills } from '@/lib/print/printWaybill';
 import type { WaybillRecord } from '@/lib/logistics/waybill/waybill';
+import { IssueTab } from './parcel/IssueTab';
 import {
   CARRIER_OPTIONS,
   validateWaybillForm,
@@ -33,6 +34,7 @@ export function WaybillModal({ isOpen, onClose, shipment, onSuccess }: WaybillMo
   const [submitting, setSubmitting] = useState(false);
   const [deletingNo, setDeletingNo] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [tab, setTab] = useState<'issue' | 'manual'>('issue');
 
   useEffect(() => { setWaybills(getDisplayWaybills(shipment)); }, [shipment]);
   if (!isOpen) return null;
@@ -119,6 +121,9 @@ export function WaybillModal({ isOpen, onClose, shipment, onSuccess }: WaybillMo
             <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-black dark:hover:text-white rounded-lg"><X className="w-5 h-5" /></button>
           </div>
 
+          <div role="tablist" className="flex gap-1 mb-3"><button type="button" onClick={() => setTab('issue')} className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all ${tab === 'issue' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>{t('발행')}</button><button type="button" onClick={() => setTab('manual')} className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all ${tab === 'manual' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>{t('직접 입력')}</button></div>
+          {tab === 'issue' && <IssueTab shipment={shipment} onNoContract={() => setTab('manual')} onWaybills={(w) => setWaybills(w as WaybillRecord[])} />}
+          {tab === 'manual' && (<>
           <form onSubmit={handleAdd} className="space-y-3 bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-2xl border border-neutral-200 dark:border-slate-700/60 mb-4">
             <div className="grid grid-cols-12 gap-2">
               <div className="col-span-4">
@@ -174,14 +179,15 @@ export function WaybillModal({ isOpen, onClose, shipment, onSuccess }: WaybillMo
                       <span className="font-mono font-semibold text-slate-900 dark:text-white">{w.tracking_number}</span>
                       <span className="text-[10px] text-slate-400">{w.boxes || 1}{t('박스')}</span>
                     </div>
-                    <button type="button" disabled={deletingNo === w.tracking_number} onClick={() => handleDelete(w.tracking_number)} className="p-1 text-slate-400 hover:text-rose-600 rounded disabled:opacity-50 transition-all" title={deletingNo === w.tracking_number ? t('삭제 중...') : t('삭제')}>
+                    {!((w as any).issued_via) && (<button type="button" disabled={deletingNo === w.tracking_number} onClick={() => handleDelete(w.tracking_number)} className="p-1 text-slate-400 hover:text-rose-600 rounded disabled:opacity-50 transition-all" title={deletingNo === w.tracking_number ? t('삭제 중...') : t('삭제')}>
                       {deletingNo === w.tracking_number ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-                    </button>
+                    </button>)}
                   </div>
                 ))
               )}
             </div>
           </div>
+          </>)}
 
           <div className="flex justify-end pt-2 border-t border-neutral-100 dark:border-slate-800">
             <button type="button" onClick={onClose} className="px-4 py-1.5 rounded-xl border border-neutral-300 dark:border-slate-700 hover:bg-neutral-100 dark:hover:bg-slate-800 font-bold text-slate-700 dark:text-slate-200 transition-all">{t('닫기')}</button>
