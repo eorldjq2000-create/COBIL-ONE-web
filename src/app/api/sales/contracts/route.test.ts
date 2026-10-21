@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
+import { toKstDateString, kstDateStringAfterDays } from '@/lib/kst';
 
 const m = vi.hoisted(() => ({
   verifyUser: vi.fn(), checkView: vi.fn(), checkWrite: vi.fn(), items: vi.fn(),
@@ -67,7 +68,7 @@ const post = (body: unknown, idempKey?: string) => {
 };
 
 describe('POST /api/sales/contracts — 확정 라우트 권한·헤더·유효성·쓰기 단언', () => {
-  const today = '2026-10-10';
+  const today = toKstDateString();
   const dummyHash = 'a'.repeat(64);
 
   beforeEach(() => {
@@ -109,7 +110,7 @@ describe('POST /api/sales/contracts — 확정 라우트 권한·헤더·유효�
 
   it('§8-10 canWriteSales 만 있고 canApproveOrders 없으면 403 CONTRACT_FORBIDDEN·쓰기 0회', async () => {
     m.checkWrite.mockImplementation(async (_u, _c, key) => key === 'canWriteSales');
-    const res = await post({ quotation_id: 'Q1', valid_from: '2026-10-15', valid_to: '2027-10-14', plan_hash: dummyHash }, 'KEY_VALID_01');
+    const res = await post({ quotation_id: 'Q1', valid_from: kstDateStringAfterDays(5), valid_to: kstDateStringAfterDays(369), plan_hash: dummyHash }, 'KEY_VALID_01');
     expect(res.status).toBe(403);
     expect((await res.json()).code).toBe('CONTRACT_FORBIDDEN');
     expect(writesCount).toBe(0);
@@ -117,7 +118,7 @@ describe('POST /api/sales/contracts — 확정 라우트 권한·헤더·유효�
 
   it('§8-10 조회 권한만 있으면 확정 403 CONTRACT_FORBIDDEN·쓰기 0회', async () => {
     m.checkWrite.mockResolvedValue(false);
-    const res = await post({ quotation_id: 'Q1', valid_from: '2026-10-15', valid_to: '2027-10-14', plan_hash: dummyHash }, 'KEY_VALID_02');
+    const res = await post({ quotation_id: 'Q1', valid_from: kstDateStringAfterDays(5), valid_to: kstDateStringAfterDays(369), plan_hash: dummyHash }, 'KEY_VALID_02');
     expect(res.status).toBe(403);
     expect((await res.json()).code).toBe('CONTRACT_FORBIDDEN');
     expect(writesCount).toBe(0);
@@ -126,7 +127,7 @@ describe('POST /api/sales/contracts — 확정 라우트 권한·헤더·유효�
   it('§8-10 지점 격리 켠 회사 다른 지점 견적 403 CONTRACT_FORBIDDEN·쓰기 0회', async () => {
     m.readBranchSwitch.mockResolvedValue(true);
     m.canSeeDoc.mockReturnValue(false);
-    const valid: any = { quotation_id: 'Q1', valid_from: '2026-10-15', valid_to: '2027-10-14' };
+    const valid: any = { quotation_id: 'Q1', valid_from: kstDateStringAfterDays(5), valid_to: kstDateStringAfterDays(369) };
     valid.plan_hash = getValidPlanHash(valid);
     const res = await post(valid, 'KEY_VALID_03');
     expect(res.status).toBe(403);
@@ -135,32 +136,32 @@ describe('POST /api/sales/contracts — 확정 라우트 권한·헤더·유효�
   });
 
   it('§8-11 시작일 어제 400 START_IN_PAST·쓰기 0회', async () => {
-    const res = await post({ quotation_id: 'Q1', valid_from: '2020-01-01', valid_to: '2027-10-14', plan_hash: dummyHash }, 'KEY_VALID_04');
+    const res = await post({ quotation_id: 'Q1', valid_from: '2020-01-01', valid_to: kstDateStringAfterDays(369), plan_hash: dummyHash }, 'KEY_VALID_04');
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe('START_IN_PAST');
     expect(writesCount).toBe(0);
   });
 
   it('§8-11 종료<시작 400 INVALID_PERIOD·3651일 400 PERIOD_TOO_LONG·쓰기 0회', async () => {
-    const res1 = await post({ quotation_id: 'Q1', valid_from: '2027-10-15', valid_to: '2026-10-14', plan_hash: dummyHash }, 'KEY_VALID_05');
+    const res1 = await post({ quotation_id: 'Q1', valid_from: kstDateStringAfterDays(370), valid_to: kstDateStringAfterDays(4), plan_hash: dummyHash }, 'KEY_VALID_05');
     expect(res1.status).toBe(400);
     expect((await res1.json()).code).toBe('INVALID_PERIOD');
 
-    const res2 = await post({ quotation_id: 'Q1', valid_from: '2026-10-15', valid_to: '2036-10-15', plan_hash: dummyHash }, 'KEY_VALID_06');
+    const res2 = await post({ quotation_id: 'Q1', valid_from: kstDateStringAfterDays(5), valid_to: kstDateStringAfterDays(5 + 3660), plan_hash: dummyHash }, 'KEY_VALID_06');
     expect(res2.status).toBe(400);
     expect((await res2.json()).code).toBe('PERIOD_TOO_LONG');
     expect(writesCount).toBe(0);
   });
 
   it('§8-11 본문 모르는 키 400 INVALID_INPUT·쓰기 0회', async () => {
-    const res = await post({ quotation_id: 'Q1', valid_from: '2026-10-15', valid_to: '2027-10-14', plan_hash: dummyHash, rogue: true }, 'KEY_VALID_07');
+    const res = await post({ quotation_id: 'Q1', valid_from: kstDateStringAfterDays(5), valid_to: kstDateStringAfterDays(369), plan_hash: dummyHash, rogue: true }, 'KEY_VALID_07');
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe('INVALID_INPUT');
     expect(writesCount).toBe(0);
   });
 
   it('확정 성공 시 201 및 멱등 재요청 200 같은 본문', async () => {
-    const valid: any = { quotation_id: 'Q1', valid_from: '2026-10-15', valid_to: '2027-10-14' };
+    const valid: any = { quotation_id: 'Q1', valid_from: kstDateStringAfterDays(5), valid_to: kstDateStringAfterDays(369) };
     valid.plan_hash = getValidPlanHash(valid);
 
     const res = await post(valid, 'KEY_SUCCESS_01');

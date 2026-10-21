@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
+import { kstDateStringAfterDays } from '@/lib/kst';
 
 const m = vi.hoisted(() => ({
   verifyUser: vi.fn(), checkView: vi.fn(), checkWrite: vi.fn(), items: vi.fn(),
@@ -50,7 +51,7 @@ import { POST } from './route';
 
 const authUser = (role = 'staff') => ({ status: 200, uid: 'u1', userData: { company_code: 'CC1', role } });
 const post = (body: unknown) => POST(new NextRequest('http://x/api/sales/contracts/preview', { method: 'POST', body: JSON.stringify(body) }));
-const validBody = { quotation_id: 'Q1', valid_from: '2026-10-15', valid_to: '2027-10-14' };
+const validBody = { quotation_id: 'Q1', valid_from: kstDateStringAfterDays(5), valid_to: kstDateStringAfterDays(369) };
 
 describe('POST /api/sales/contracts/preview — 권한·입력 검증 및 쓰기 0회 단언', () => {
   beforeEach(() => {
@@ -107,7 +108,7 @@ describe('POST /api/sales/contracts/preview — 권한·입력 검증 및 쓰기
   });
 
   it('§8-11 종료<시작 400 INVALID_PERIOD·쓰기 0회', async () => {
-    const res = await post({ ...validBody, valid_from: '2027-10-15', valid_to: '2026-10-14' });
+    const res = await post({ ...validBody, valid_from: kstDateStringAfterDays(370), valid_to: kstDateStringAfterDays(4) });
     expect(res.status).toBe(400);
     const data = await res.json();
     expect(data.code).toBe('INVALID_PERIOD');
@@ -115,7 +116,7 @@ describe('POST /api/sales/contracts/preview — 권한·입력 검증 및 쓰기
   });
 
   it('§8-11 3651일 400 PERIOD_TOO_LONG·쓰기 0회', async () => {
-    const res = await post({ ...validBody, valid_from: '2026-10-15', valid_to: '2036-10-15' });
+    const res = await post({ ...validBody, valid_from: kstDateStringAfterDays(5), valid_to: kstDateStringAfterDays(5 + 3660) });
     expect(res.status).toBe(400);
     const data = await res.json();
     expect(data.code).toBe('PERIOD_TOO_LONG');

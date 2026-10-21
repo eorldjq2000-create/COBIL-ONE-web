@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createLotReadDb } from '@/lib/inventory/lots/lotReadTestDb';
+import { kstDateStringAfterDays } from '@/lib/kst';
 
 const mockVerifyUser = vi.fn();
 vi.mock('@/lib/api-auth', () => ({
@@ -43,8 +44,8 @@ describe('GET /api/inventory/lots/suggest', () => {
     const testDb = createLotReadDb({
       'Companies/CC/Inventory_Lists/WH1': { list_name: '중앙창고', branch_uid: null },
       'Companies/CC/Lists/WH1/Items/I1': { lot_tracked: true, item_name: '공산품', quantity: 100, lot_assigned_qty: 30 },
-      'Companies/CC/InventoryLots/L1': { warehouse_id: 'WH1', inventory_item_id: 'I1', lot_scheme: 'V2', is_open: true, lot_number: 'LN1', lot_remaining_qty: 10, expiration_date: '2026-10-15' },
-      'Companies/CC/InventoryLots/L2': { warehouse_id: 'WH1', inventory_item_id: 'I1', lot_scheme: 'V2', is_open: true, lot_number: 'LN2', lot_remaining_qty: 20, expiration_date: '2026-10-20' },
+      'Companies/CC/InventoryLots/L1': { warehouse_id: 'WH1', inventory_item_id: 'I1', lot_scheme: 'V2', is_open: true, lot_number: 'LN1', lot_remaining_qty: 10, expiration_date: kstDateStringAfterDays(5) },
+      'Companies/CC/InventoryLots/L2': { warehouse_id: 'WH1', inventory_item_id: 'I1', lot_scheme: 'V2', is_open: true, lot_number: 'LN2', lot_remaining_qty: 20, expiration_date: kstDateStringAfterDays(10) },
     });
     currentDb = testDb.db;
 
