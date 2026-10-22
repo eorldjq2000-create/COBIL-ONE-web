@@ -135,6 +135,11 @@ export async function correctAutoOut(
     if (!lotCtx.lots.some((l: any) => l.id === body.from_lot)) lotCtx.lots.push(fromDoc);
     if (!lotCtx.lots.some((l: any) => l.id === body.to_lot)) lotCtx.lots.push(toDoc);
 
+    const targetConsume = (movement.consumes || []).find((c: any) => c.lot_id === body.from_lot);
+    if (!targetConsume || typeof targetConsume.open_qty !== 'number' || !Number.isFinite(targetConsume.open_qty)) {
+      throw new LotGuardError('MOVEMENT_INVALID', 409);
+    }
+
     const buffer = createStockTxBuffer();
     const applyRes = applyLotOnlyInTx(tx, buffer, {
       op: 'AUTO_OUT_FIX',
@@ -154,8 +159,16 @@ export async function correctAutoOut(
       movementExtra: { reason: body.reason.trim() },
     });
 
+    const fromUp = applyRes.lotUpdates.find((u: any) => u.lotId === body.from_lot);
+    const toUp = applyRes.lotUpdates.find((u: any) => u.lotId === body.to_lot);
+    const validFrom = fromUp && typeof fromUp.lot_remaining_qty === 'number' && Number.isFinite(fromUp.lot_remaining_qty);
+    const validTo = toUp && typeof toUp.lot_remaining_qty === 'number' && Number.isFinite(toUp.lot_remaining_qty);
+    if (!validFrom || !validTo) {
+      throw new LotGuardError('LOT_UPDATE_MISSING', 500);
+    }
+
     const updatedConsumes = (movement.consumes || []).map((c: any) => {
-      return c.lot_id === body.from_lot ? { ...c, open_qty: (c.open_qty ?? 0) - body.qty } : c;
+      return c.lot_id === body.from_lot ? { ...c, open_qty: c.open_qty - body.qty } : c;
     });
 
     const targetEntry = updatedConsumes.find((c: any) => c.lot_id === body.from_lot);
@@ -163,21 +176,14 @@ export async function correctAutoOut(
     const allZero = updatedConsumes.every((c: any) => (c.open_qty ?? 0) <= 0);
 
     tx.update(mvRef, { consumes: updatedConsumes, unresolved: !allZero });
-    auditLot(
-      tx,
-      db,
-      actor,
-      'INVENTORY_LOT_AUTO_OUT_FIX',
-      body.resolves_id,
+    auditLot(tx, db, actor, 'INVENTORY_LOT_AUTO_OUT_FIX', body.resolves_id,
       { consumes: movement.consumes },
       { consumes: updatedConsumes, reason: body.reason.trim() }
     );
 
-    const fromUp = applyRes.lotUpdates.find((u: any) => u.lotId === body.from_lot);
-    const toUp = applyRes.lotUpdates.find((u: any) => u.lotId === body.to_lot);
     const result: CorrectAutoOutResult = {
-      from_remaining: fromUp?.lot_remaining_qty ?? 0,
-      to_remaining: toUp?.lot_remaining_qty ?? 0,
+      from_remaining: fromUp.lot_remaining_qty,
+      to_remaining: toUp.lot_remaining_qty,
       open_qty: targetOpenQty,
     };
 

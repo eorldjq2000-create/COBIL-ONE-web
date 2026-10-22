@@ -56,7 +56,11 @@ export async function closeUnassigned(
       throw new LotGuardError('MOVEMENT_NOT_FOUND', 404);
     }
     if (movement.type !== 'OUT_UNASSIGNED') throw new LotGuardError('MOVEMENT_NOT_FOUND', 404);
-    if (movement.unresolved !== true || (movement.open_qty ?? 0) <= 0) {
+    if (movement.unresolved !== true) throw new LotGuardError('ALREADY_RESOLVED', 409);
+    if (typeof movement.open_qty !== 'number' || !Number.isFinite(movement.open_qty)) {
+      throw new LotGuardError('MOVEMENT_INVALID', 409);
+    }
+    if (movement.open_qty <= 0) {
       throw new LotGuardError('ALREADY_RESOLVED', 409);
     }
 
@@ -73,7 +77,7 @@ export async function closeUnassigned(
       movement.inventory_item_id
     );
 
-    const prevOpenQty = movement.open_qty ?? 0;
+    const prevOpenQty = movement.open_qty;
     const reasonTrimmed = body.reason.trim();
     const kstDate = toKstDateString(new Date(currentTime));
 
@@ -86,10 +90,7 @@ export async function closeUnassigned(
     });
 
     const autoId = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
-    const hasCol = Boolean(db && db.collection);
-    const newMvRef = hasCol
-      ? db.collection('Companies').doc(actor.company_code).collection('LotMovements').doc(autoId)
-      : { path: `Companies/${actor.company_code}/LotMovements/${autoId}`, id: autoId };
+    const newMvRef = db.collection('Companies').doc(actor.company_code).collection('LotMovements').doc(autoId);
 
     const newMvDoc = buildLotMovementData(
       {

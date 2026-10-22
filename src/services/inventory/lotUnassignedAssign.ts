@@ -61,7 +61,11 @@ export async function assignUnassigned(
       throw new LotGuardError('MOVEMENT_NOT_FOUND', 404);
     }
     if (movement.type !== 'OUT_UNASSIGNED') throw new LotGuardError('MOVEMENT_NOT_FOUND', 404);
-    if (movement.unresolved !== true || (movement.open_qty ?? 0) <= 0) {
+    if (movement.unresolved !== true) throw new LotGuardError('ALREADY_RESOLVED', 409);
+    if (typeof movement.open_qty !== 'number' || !Number.isFinite(movement.open_qty)) {
+      throw new LotGuardError('MOVEMENT_INVALID', 409);
+    }
+    if (movement.open_qty <= 0) {
       throw new LotGuardError('ALREADY_RESOLVED', 409);
     }
 
@@ -96,7 +100,7 @@ export async function assignUnassigned(
     );
     if (lotCtx.truncated) throw new LotGuardError('LOT_OPEN_LIMIT', 409);
 
-    if (totalPicks > (movement.open_qty ?? 0)) {
+    if (totalPicks > movement.open_qty) {
       throw new LotGuardError('ASSIGN_OVER', 409);
     }
 
@@ -129,7 +133,7 @@ export async function assignUnassigned(
       },
     });
 
-    const newOpenQty = (movement.open_qty ?? 0) - totalPicks;
+    const newOpenQty = movement.open_qty - totalPicks;
     tx.update(mvRef, {
       open_qty: newOpenQty,
       unresolved: newOpenQty > 0,
