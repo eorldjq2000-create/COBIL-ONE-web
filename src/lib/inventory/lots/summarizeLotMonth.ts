@@ -127,7 +127,10 @@ export function summarizeLotMonth(input: SummarizeLotMonthInput): LotMonthSummar
     } else if (mov.type === 'AUTO_OUT') {
       movAutoOutQty += qty;
       if (mov.unresolved !== false) {
-        movAutoOutUnconfirmed += openQty;
+        const autoOpen = Array.isArray(mov.consumes)
+          ? mov.consumes.reduce((s, c) => s + Math.max(0, Number(c?.open_qty ?? 0)), 0)
+          : openQty;
+        movAutoOutUnconfirmed += autoOpen;
       }
     }
   }

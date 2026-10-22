@@ -24,7 +24,7 @@ export interface SheetDefinition {
 }
 
 export async function xlsxResponse(
-  base: 'lot-list' | 'lot-trace' | 'lot-by-client',
+  base: 'lot-list' | 'lot-trace' | 'lot-by-client' | 'lot-report',
   nowMs: number,
   sheets: SheetDefinition[]
 ): Promise<NextResponse> {
