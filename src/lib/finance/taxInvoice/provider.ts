@@ -12,7 +12,10 @@ export type ProviderFailCode =
   | 'TOKEN_UNAVAILABLE'
   | 'BAD_RESPONSE'
   | 'UNKNOWN_STATE_CODE'
-  | 'MOCK_REJECTED';
+  | 'MOCK_REJECTED'
+  | 'PROVIDER_UNKNOWN'
+  | 'POINTS_INSUFFICIENT'
+  | 'CERT_NOT_REGISTERED';
 
 export interface ProviderFail {
   ok: false;
@@ -25,7 +28,7 @@ export interface ProviderFail {
 
 export interface ProviderUnknown {
   ok: 'unknown';
-  code: 'NETWORK_OR_TIMEOUT' | 'SERVER_ERROR' | 'BAD_RESPONSE';
+  code: 'NETWORK_OR_TIMEOUT' | 'SERVER_ERROR' | 'BAD_RESPONSE' | 'PROVIDER_UNKNOWN';
   message: string;
 }
 
@@ -41,7 +44,7 @@ export type CancelResult =
 
 export interface ProviderState {
   stateCode: number;
-  ntsStatus: 'WAITING' | 'SENT' | 'SUCCESS' | 'FAILED';
+  ntsStatus: 'WAITING' | 'SENT' | 'SUCCESS' | 'FAILED' | null;
   ntsConfirmNum: string | null;
   ntsResultCode: string | null;
   reverse: ReverseState | null;
@@ -58,6 +61,21 @@ export interface TaxInvoiceProvider {
   registRequest(corpNum: string, mgtKey: string, inv: ProviderInvoice): Promise<IssueResult>;
   cancelRequest(corpNum: string, mgtKeyType: 'BUY', mgtKey: string, memo: string): Promise<CancelResult>;
   getInfo(corpNum: string, mgtKeyType: MgtKeyType, mgtKey: string): Promise<GetInfoResult>;
+}
+
+export interface TaxInvoiceCancelProvider {
+  cancelIssue(corpNum: string, mgtKeyType: MgtKeyType, mgtKey: string, memo: string): Promise<CancelResult>;
+}
+
+export class ProviderNotImplemented extends Error {
+  readonly code = 'NOT_IMPLEMENTED' as const;
+  readonly method: string;
+
+  constructor(method: string) {
+    super('구현되지 않았습니다');
+    this.name = 'ProviderNotImplemented';
+    this.method = method;
+  }
 }
 
 export function isCorpNum(raw: unknown): boolean {

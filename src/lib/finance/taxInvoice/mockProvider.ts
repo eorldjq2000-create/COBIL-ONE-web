@@ -1,10 +1,10 @@
 // ponytail: 인스턴스 메모리, 서버리스 여러 인스턴스 간 보존 안 됨
 // 상태코드 100·110·300·400·500·510 은 모의 전용 가짜 번호
-import { createHash } from 'crypto';
 import type { ProviderInvoice } from './providerInvoice';
 import type { MgtKeyType } from './schema';
 import {
   type TaxInvoiceProvider,
+  type TaxInvoiceCancelProvider,
   type IssueResult,
   type CancelResult,
   type GetInfoResult,
@@ -34,16 +34,21 @@ function makeStorageKey(mgtKeyType: MgtKeyType, corpNum: string, mgtKey: string)
 }
 
 function generateMockApprovalNo(corpNum: string, mgtKey: string): string {
-  let hex = createHash('sha256').update(`${corpNum}|${mgtKey}`).digest('hex');
-  let digits = hex.replace(/[^0-9]/g, '');
-  while (digits.length < 24) {
-    hex = createHash('sha256').update(hex).digest('hex');
-    digits += hex.replace(/[^0-9]/g, '');
+  let acc = 0;
+  for (let i = 0; i < corpNum.length; i++) {
+    acc = (acc * 31 + corpNum.charCodeAt(i)) >>> 0;
   }
-  return digits.slice(0, 24);
+  for (let i = 0; i < mgtKey.length; i++) {
+    acc = (acc * 31 + mgtKey.charCodeAt(i)) >>> 0;
+  }
+  let s = String(acc).padStart(10, '0');
+  while (s.length < 24) {
+    s += String((Number(s.slice(-6)) * 13 + 7) % 1000000).padStart(6, '0');
+  }
+  return s.slice(0, 24);
 }
 
-export function createMockProvider(store?: MockStore): TaxInvoiceProvider {
+export function createMockProvider(store?: MockStore): TaxInvoiceProvider & TaxInvoiceCancelProvider {
   const currentStore = store !== undefined ? store : defaultMockStore;
 
   return {
@@ -86,6 +91,22 @@ export function createMockProvider(store?: MockStore): TaxInvoiceProvider {
 
     async cancelRequest(corpNum: string, mgtKeyType: 'BUY', mgtKey: string, memo: string): Promise<CancelResult> {
       if (!isCorpNum(corpNum)) return invalidInput('corpNum');
+      if (!isMgtKey(mgtKey)) return invalidInput('mgtKey');
+      if (!isMemo(memo)) return invalidInput('memo');
+
+      const key = makeStorageKey(mgtKeyType, corpNum, mgtKey);
+      const record = currentStore.get(key);
+      if (!record || record.polls >= 2 || record.canceled) {
+        return failOf('PROVIDER_REJECTED', false, '취소할 수 없는 상태입니다');
+      }
+
+      record.canceled = true;
+      return { ok: true };
+    },
+
+    async cancelIssue(corpNum: string, mgtKeyType: MgtKeyType, mgtKey: string, memo: string): Promise<CancelResult> {
+      if (!isCorpNum(corpNum)) return invalidInput('corpNum');
+      if (mgtKeyType !== 'SELL' && mgtKeyType !== 'BUY') return invalidInput('mgtKey');
       if (!isMgtKey(mgtKey)) return invalidInput('mgtKey');
       if (!isMemo(memo)) return invalidInput('memo');
 
