@@ -1,12 +1,8 @@
-import path from 'node:path';
 import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs';
 import { PERMISSIONS_POLICY } from './src/lib/security/permissionsPolicy';
 
 const nextConfig: NextConfig = {
-  turbopack: {
-    root: path.resolve('..'),
-  },
   images: {
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
@@ -37,7 +33,6 @@ const nextConfig: NextConfig = {
     '/api/trade/documents/\\[id\\]/uploaded': ['./node_modules/pdfjs-dist/legacy/build/**/*'],
   },
   experimental: {
-    globalNotFound: true,
     optimizePackageImports: ['lucide-react', 'recharts', 'date-fns', 'clsx', 'tailwind-merge'],
   },
   async headers() {

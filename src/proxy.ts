@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { sendSecurityAlert } from '@/utils/alertWebhook';
 import { isPortalClaim } from '@/lib/portal/portalClaim';
-import { classifyDriverPath, newNonce, buildDriverCsp } from '@/lib/http/driverCsp';
 
 const locales = ['ko', 'en', 'ja', 'zh'];
 const defaultLocale = 'ko';
@@ -43,24 +42,6 @@ function getLocale(request: NextRequest): string {
 export async function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   const { pathname } = request.nextUrl;
-
-  const driverKind = classifyDriverPath(pathname);
-  if (driverKind === 'PASS') {
-    return NextResponse.next();
-  }
-  if (driverKind === 'PAGE') {
-    const nonce = newNonce();
-    const csp = buildDriverCsp(nonce);
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set('x-nonce', nonce);
-    requestHeaders.set('Content-Security-Policy', csp);
-    const res = NextResponse.next({ request: { headers: requestHeaders } });
-    res.headers.set('Content-Security-Policy', csp);
-    res.headers.set('Referrer-Policy', 'no-referrer');
-    res.headers.set('Cache-Control', 'no-store');
-    res.headers.set('X-Robots-Tag', 'noindex');
-    return res;
-  }
 
   // 1. 내부 경로 및 정적 리소스 무시
   if (
