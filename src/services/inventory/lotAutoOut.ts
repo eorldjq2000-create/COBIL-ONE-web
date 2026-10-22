@@ -161,9 +161,7 @@ export async function correctAutoOut(
 
     const fromUp = applyRes.lotUpdates.find((u: any) => u.lotId === body.from_lot);
     const toUp = applyRes.lotUpdates.find((u: any) => u.lotId === body.to_lot);
-    const validFrom = fromUp && typeof fromUp.lot_remaining_qty === 'number' && Number.isFinite(fromUp.lot_remaining_qty);
-    const validTo = toUp && typeof toUp.lot_remaining_qty === 'number' && Number.isFinite(toUp.lot_remaining_qty);
-    if (!validFrom || !validTo) {
+    if (!fromUp || !toUp || !Number.isFinite(fromUp.lot_remaining_qty) || !Number.isFinite(toUp.lot_remaining_qty)) {
       throw new LotGuardError('LOT_UPDATE_MISSING', 500);
     }
 
