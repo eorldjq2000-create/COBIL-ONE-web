@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { toKstDateString } from '@/lib/kst';
 import { createPopbillTransport } from './popbillTransport';
 import { buildIssueRequest, buildInfoRequest } from './popbillProvider.map';
 
@@ -21,7 +22,7 @@ describe.skipIf(!shouldRun)('popbill live smoke test (manual run only)', () => {
 
     const mgtKey = `SMK-${Date.now()}`;
     const inv = {
-      writeDate: new Date().toISOString().slice(0, 10).replace(/-/g, ''),
+      writeDate: toKstDateString().replace(/-/g, ''),
       chargeDirection: 'SELL' as const,
       issueType: '정발행' as const,
       taxType: '과세' as const,
