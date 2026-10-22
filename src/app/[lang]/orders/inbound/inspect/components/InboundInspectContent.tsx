@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
@@ -15,6 +15,11 @@ import InspectItemList, { InspectItem } from "./InspectItemList";
 import { applyScan, findMatchingLineItemId } from "./inspectScan.logic";
 import { getScopedDocs } from "@/lib/branch/clientScope";
 import { formatCapacityWarning } from "@/lib/inventory/capacityWarningText";
+import { useWarehouseItemLotFlags } from "@/hooks/inventory/useWarehouseItemLotFlags";
+import {
+  ItemLotState, ValidateRowsResult, validateInboundLots, lotsPayloadForItem,
+  formatUnassignedDoneNotice, isLotErrorCode, getLotErrorText,
+} from "@/components/inventory/lots/lotInputRows.logic";
 
 export default function InboundInspectContent() {
   const { t } = useLanguage(), { appUser } = useAuth(), router = useRouter(), apiFetch = useApiClient();
@@ -23,16 +28,19 @@ export default function InboundInspectContent() {
   const [selectedOrderId, setSelectedOrderId] = useState(""), [selectedWarehouseId, setSelectedWarehouseId] = useState("");
   const [inspectItems, setInspectItems] = useState<InspectItem[]>([]), [scanCounts, setScanCounts] = useState<Record<string, number>>({});
   const [barcodeInput, setBarcodeInput] = useState(""), [isSubmitting, setIsSubmitting] = useState(false);
+  const [lotState, setLotState] = useState<Record<string, ItemLotState>>({}), [inboundErrors, setInboundErrors] = useState<Record<string, ValidateRowsResult | undefined>>({});
   const inboundKeyRef = useRef<string>("");
+  const itemIds = useMemo(() => inspectItems.map((i) => i.item_id), [inspectItems]);
+  const { flags } = useWarehouseItemLotFlags(appUser?.company_code || undefined, selectedWarehouseId, itemIds);
 
   useEffect(() => {
     const cc = appUser?.company_code;
     if (!cc) return;
     getScopedDocs(query(collection(db, "Companies", cc, "PurchaseOrders"), where("status", "in", ["APPROVED", "PENDING_INBOUND"])), { baseDisjunctions: 2 })
-      .then((s) => setOrders(s.docs.map((d) => {
-        const data = d.data();
-        return { id: d.id, order_number: data.po_number || data.order_number || d.id, client_name: data.supplier_name || data.vendor_name || data.client_name || "공급처", items: data.items };
-      }))).catch(() => toast.error("발주서 목록을 불러오는 데 실패했습니다."));
+      .then((s) => setOrders(s.docs.map((d) => ({
+        id: d.id, order_number: d.data().po_number || d.data().order_number || d.id,
+        client_name: d.data().supplier_name || d.data().vendor_name || d.data().client_name || "공급처", items: d.data().items
+      })))).catch(() => toast.error("발주서 목록을 불러오는 데 실패했습니다."));
 
     getScopedDocs(query(collection(db, "Companies", cc, "Inventory_Lists"), where("is_deleted", "==", false)))
       .then((s) => setWarehouses(s.docs.map((d) => ({ id: d.id, name: `[${d.data().branch_id || "공통"}] ${d.data().list_name || d.data().name || d.id}` })))).catch(console.error);
@@ -55,33 +63,27 @@ export default function InboundInspectContent() {
 
   const handleOrderChange = async (orderId: string) => {
     setSelectedOrderId(orderId);
-    setScanCounts({});
-    if (orderId) {
-      inboundKeyRef.current = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `inb_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-    }
+    setScanCounts({}); setLotState({}); setInboundErrors({});
+    if (orderId) inboundKeyRef.current = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `inb_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
     const cc = appUser?.company_code;
     if (!orderId || !cc) return setInspectItems([]);
     const match = orders.find((o) => o.id === orderId);
     if (match?.items && match.items.length > 0) {
       const mapped: InspectItem[] = match.items.map((it: any) => ({
-        item_id: it.item_id, item_name: it.item_name,
-        expected_qty: Math.max(0, Number(it.quantity ?? it.qty ?? 0) - Number(it.received_qty || 0)),
+        item_id: it.item_id, item_name: it.item_name, expected_qty: Math.max(0, Number(it.quantity ?? it.qty ?? 0) - Number(it.received_qty || 0)),
         good_qty: 0, defect_qty: 0, barcode: it.barcode || it.sku_code || "",
       }));
       setInspectItems(mapped);
-      const resolved = await resolveMissingBarcodes(mapped);
-      return setInspectItems(resolved);
+      return setInspectItems(await resolveMissingBarcodes(mapped));
     }
     try {
       const snap = await getDocs(collection(db, "Companies", cc, "PurchaseOrders", orderId, "Items"));
       const mapped: InspectItem[] = !snap.empty ? snap.docs.map((d) => ({
-        item_id: d.data().item_id || d.id, item_name: d.data().item_name || "품목",
-        expected_qty: Math.max(0, Number(d.data().quantity ?? d.data().qty ?? 0) - Number(d.data().received_qty || 0)),
+        item_id: d.data().item_id || d.id, item_name: d.data().item_name || "품목", expected_qty: Math.max(0, Number(d.data().quantity ?? d.data().qty ?? 0) - Number(d.data().received_qty || 0)),
         good_qty: 0, defect_qty: 0, barcode: d.data().barcode || d.data().sku_code || "",
       })) : [];
       setInspectItems(mapped);
-      const resolved = await resolveMissingBarcodes(mapped);
-      setInspectItems(resolved);
+      setInspectItems(await resolveMissingBarcodes(mapped));
     } catch { setInspectItems([]); }
   };
 
@@ -95,9 +97,7 @@ export default function InboundInspectContent() {
         const res = await apiFetch('/api/inventory/scan-resolve', { method: 'POST', body: JSON.stringify({ code: rawCode }) });
         if (res.ok) {
           const d = await res.json();
-          if (d.items && d.items.length > 0) {
-            resolvedId = findMatchingLineItemId(inspectItems, d.items[0].sku_code) || findMatchingLineItemId(inspectItems, d.items[0].id);
-          }
+          if (d.items && d.items.length > 0) resolvedId = findMatchingLineItemId(inspectItems, d.items[0].sku_code) || findMatchingLineItemId(inspectItems, d.items[0].id);
         }
       } catch { /* ignore */ }
     }
@@ -110,9 +110,7 @@ export default function InboundInspectContent() {
     } else if (scanRes.status === 'OVER') {
       toast.error(t("지시 수량을 초과하였습니다."));
       setBarcodeInput("");
-    } else {
-      toast.error(t("발주서에 포함되지 않은 품목입니다."));
-    }
+    } else toast.error(t("발주서에 포함되지 않은 품목입니다."));
   };
 
   const handleQtyChange = (idx: number, key: "good_qty" | "defect_qty", val: number) => {
@@ -129,28 +127,36 @@ export default function InboundInspectContent() {
     const validItems = inspectItems
       .filter((it) => (Number(it.good_qty) || 0) > 0 || (Number(it.defect_qty) || 0) > 0)
       .map((it) => ({ item_id: it.item_id, item_name: it.item_name, good_qty: Number(it.good_qty) || 0, defect_qty: Number(it.defect_qty) || 0 }));
-
     if (validItems.length === 0) return toast.error("전송할 검수 품목이 없습니다. 입고 수량을 입력해 주세요.");
-    if (!inboundKeyRef.current) {
-      inboundKeyRef.current = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `inb_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+
+    if (!inboundKeyRef.current) inboundKeyRef.current = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `inb_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+    const valRes = validateInboundLots(validItems, flags, lotState, Date.now());
+    if (!valRes.ok) {
+      setInboundErrors(valRes.results);
+      return toast.error(t('lotIn_fix_before_submit'));
     }
-    const payload = { inbound_key: inboundKeyRef.current, order_id: selectedOrderId, warehouse_id: selectedWarehouseId, items: validItems };
+    setInboundErrors({});
+    const itemsPayload = lotsPayloadForItem(validItems, valRes.results);
+    const payload = { inbound_key: inboundKeyRef.current, order_id: selectedOrderId, warehouse_id: selectedWarehouseId, items: itemsPayload };
+
     setIsSubmitting(true);
     try {
       const res = await apiFetch("/api/scm", { method: "POST", body: JSON.stringify({ action: "INBOUND_CHECK", payload }) });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        const data = await res.json().catch(() => ({}));
         toast.success(t("입고 검수가 성공적으로 등록 완료되었습니다."));
+        if (data.lot_unassigned_inbound && Array.isArray(data.lot_unassigned_inbound)) {
+          const names = Object.fromEntries(inspectItems.map((i) => [i.item_id, i.item_name]));
+          const nMsg = formatUnassignedDoneNotice(data.lot_unassigned_inbound, names, t);
+          if (nMsg) toast.info(nMsg);
+        }
         if (data.capacity_warning) toast.warning(formatCapacityWarning(t('warehouse.capacity.warning') || '입고 후 창고 용량을 넘습니다({used}+{incoming}/{capacity} 파렛트)', data.capacity_warning));
         if (data.qms_pending && Number(data.qms_pending) > 0) toast.info(`${t("품질 검사 대기")} ${data.qms_pending}${t("건이 생겼습니다.")}`);
         router.push("/orders/inbound");
       } else {
-        const data = await res.json().catch(() => ({}));
-        if (data.code === 'CAPACITY_EXCEEDED') {
-          toast.error(formatCapacityWarning(t('warehouse.capacity.warning') || '입고 후 창고 용량을 넘습니다({used}+{incoming}/{capacity} 파렛트)', data));
-        } else {
-          toast.error(data.error || "입고 처리에 실패했습니다.");
-        }
+        if (isLotErrorCode(data.code)) toast.error(getLotErrorText(data.code, t));
+        else if (data.code === 'CAPACITY_EXCEEDED') toast.error(formatCapacityWarning(t('warehouse.capacity.warning') || '입고 후 창고 용량을 넘습니다({used}+{incoming}/{capacity} 파렛트)', data));
+        else toast.error(data.error || "입고 처리에 실패했습니다.");
       }
     } catch { toast.error("서버 통신 중 오류가 발생했습니다."); }
     finally { setIsSubmitting(false); }
@@ -178,7 +184,7 @@ export default function InboundInspectContent() {
           </select>
         </div>
         <InspectOrderSelector orders={orders} selectedOrderId={selectedOrderId} barcodeInput={barcodeInput} onOrderChange={handleOrderChange} onBarcodeInput={setBarcodeInput} onBarcodeSubmit={handleBarcodeSubmit} />
-        <InspectItemList items={inspectItems} onQtyChange={handleQtyChange} />
+        <InspectItemList items={inspectItems} onQtyChange={handleQtyChange} flags={flags} lotState={lotState} inboundErrors={inboundErrors} onLotStateChange={(id, s) => setLotState(prev => ({ ...prev, [id]: s }))} />
         {inspectItems.length > 0 && (
           <div className="flex justify-end border-t border-slate-100 dark:border-slate-800 pt-6">
             <button onClick={handleSubmitInspect} disabled={isSubmitting} className={`flex items-center space-x-2 px-6 py-3 rounded-xl font-bold shadow-md shadow-indigo-600/10 transition-colors ${isSubmitting ? "bg-indigo-400 cursor-not-allowed text-white" : "bg-indigo-600 hover:bg-indigo-700 text-white"}`}>

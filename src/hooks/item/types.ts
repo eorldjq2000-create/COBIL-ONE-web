@@ -15,4 +15,8 @@ export interface Item {
   target_client?: string;
   max_stock?: number;
   price?: number;
+  lot_tracked?: boolean;
+  is_food?: boolean;
+  lot_assigned_qty?: number;
+  lot_counter_mismatch?: boolean;
 }
