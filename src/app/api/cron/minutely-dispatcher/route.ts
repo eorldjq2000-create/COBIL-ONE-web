@@ -10,6 +10,7 @@ import { GET as companyPurge } from '../company-purge/route';
 import { GET as accessLogSeal } from '../access-log-seal/route';
 import { GET as lotReconcileScan } from '../lot-reconcile-scan/route';
 import { GET as ediSweep } from '../edi-sweep/route';
+import { GET as tradeSweep } from '../trade-sweep/route';
 import { relayPendingOutbox } from '@/lib/audit/accessOutbox';
 import { billingDaily } from '@/services/billing/billingDaily';
 import { runWebhookMaintenance } from '@/lib/webhooks/webhookMaintenance';
@@ -160,6 +161,15 @@ async function dispatchCron(request: Request) {
     } catch {
       console.warn('[minutely-dispatcher] Failed to run ediSweep');
       results.ediSweep = 500;
+    }
+
+    // 7. 무역 서류 정리(멈춘 추출 환불·만료 멱등 문서)
+    try {
+      const r = await tradeSweep(request as any);
+      results.tradeSweep = r.status;
+    } catch {
+      console.warn('[minutely-dispatcher] Failed to run tradeSweep');
+      results.tradeSweep = 500;
     }
 
     return NextResponse.json({ success: true, results });
