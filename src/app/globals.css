@@ -138,17 +138,17 @@ body {
     display: none !important;
   }
 
-  /* 蹂몃Ц ?щ갚 ?쒓굅 */
+  /* 본문 여백 제거 */
   body {
     margin: 0;
     padding: 0;
     background: white !important;
     color: black !important;
     font-size: 11px;
-    font-family: 'Malgun Gothic', '留묒? 怨좊뵓', Arial, sans-serif;
+    font-family: 'Malgun Gothic', '맑은 고딕', Arial, sans-serif;
   }
 
-  /* A4 ?섏씠吏 ?ㅼ젙 */
+  /* A4 페이지 설정 */
   @page {
     size: A4;
     margin: 15mm 12mm;
@@ -201,7 +201,7 @@ body {
     page-break-inside: avoid;
   }
 
-  /* 諛곗?/?쒓렇 ?⑥깋 泥섎━ */
+  /* 배지/태그 단색 처리 */
   span[class*="bg-"] {
     background: #f0f0f0 !important;
     color: black !important;
@@ -224,7 +224,7 @@ body {
   }
 }
 
-/* ?띿뒪???ㅼ뿉 源붾━??3D 寃⑹옄 諛곌꼍 */
+/* 텍스트 뒤에 깔리는 3D 격자 배경 */
 .digital-space-bg {
   width: 100%;
   height: 100vh;
