@@ -2,21 +2,13 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { FieldValue } from 'firebase-admin/firestore';
-import { logAuditAction } from '@/utils/auditLogger';
 import { checkWritePermission } from '@/utils/permissions';
-import {
-  JournalLineSchema,
-  JournalEntrySchema,
-  PayloadSchema,
-  ClientPayloadSchema,
-  assertBalanced,
-} from '@/validators/journalEntry.schema';
+import { ClientPayloadSchema, assertBalanced } from '@/validators/journalEntry.schema';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
-import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
-import { docBranchUid } from '@/lib/branch/docBranch';
+import { AccountingMonthLockedError } from '@/lib/finance/monthLock';
 import { branchScope } from '@/lib/branch/branchScope';
 import { readBranchSwitch, scopeAdminQuery, filterByScope } from '@/lib/branch/serverScope';
+import { runJournalEntryTransaction } from '@/services/finance/journalEntries/createJournalEntries';
 
 export async function GET(req: NextRequest) {
   try {
@@ -134,93 +126,14 @@ export async function POST(req: NextRequest) {
     const postingMode = await getPostingMode(db, cc);
     const resolvedStatus = resolveEntryStatus(postingMode, isExcelOrigin ? 'AUTO' : 'MANUAL');
 
-    const result = await db.runTransaction(async (transaction) => {
-      // 1. 중복 요청 확인
-      const ikeyDoc = await transaction.get(idempotencyRef);
-      if (ikeyDoc.exists) {
-        const data = ikeyDoc.data();
-        throw new Error(JSON.stringify({ 
-          message: 'Already processed (idempotency hit)', 
-          ids: data?.ids || [], 
-          isArray: data?.isArray || false 
-        }));
-      }
-
-      // 회계 월 마감 잠금 검사
-      for (const entry of entriesToCheck) {
-        if (entry.date) {
-          await assertMonthOpen(db, cc, entry.date, transaction);
-        }
-      }
-
-      const newIds: string[] = [];
-
-      const branch_uid = docBranchUid({ actor: userData });
-
-      if (Array.isArray(body)) {
-        // Bulk insert
-        body.forEach((entry) => {
-          const newEntryRef = db.collection('Companies').doc(cc).collection('JournalEntries').doc();
-          const entryData = {
-            ...entry,
-            status: resolvedStatus,
-            created_at: FieldValue.serverTimestamp(),
-            created_by: uid,
-            creator_name: userData.name || userData.user_name || '관리자',
-            branch_uid,
-          };
-          transaction.set(newEntryRef, entryData);
-          newIds.push(newEntryRef.id);
-          
-          logAuditAction(transaction, db, {
-            company_code: cc,
-            branchCode: userData.branch_code || 'HQ',
-            uid,
-            name: userData.name || 'Unknown',
-            rank: userData.position_name || '사원',
-            module: 'JournalEntries',
-            action: 'CREATE',
-            documentId: newEntryRef.id,
-            afterData: entryData,
-          });
-        });
-      } else {
-        // Single insert
-        const newEntryRef = db.collection('Companies').doc(cc).collection('JournalEntries').doc();
-        const entryData = {
-          ...body,
-          status: resolvedStatus,
-          created_at: FieldValue.serverTimestamp(),
-          created_by: uid,
-          creator_name: userData.name || userData.user_name || '관리자',
-          branch_uid,
-        };
-        transaction.set(newEntryRef, entryData);
-        newIds.push(newEntryRef.id);
-        
-        logAuditAction(transaction, db, {
-          company_code: cc,
-          branchCode: userData.branch_code || 'HQ',
-          uid,
-          name: userData.name || 'Unknown',
-          rank: userData.position_name || '사원',
-          module: 'JournalEntries',
-          action: 'CREATE',
-          documentId: newEntryRef.id,
-          afterData: entryData,
-        });
-      }
-
-      // 2. 키 잠금(등록) - ID가 생성된 후 등록
-      transaction.set(idempotencyRef, {
-        created_at: FieldValue.serverTimestamp(),
-        api: 'journal-entries',
-        uid,
-        ids: newIds,
-        isArray: Array.isArray(body)
-      });
-
-      return { success: true, count: newIds.length, ids: newIds, isArray: Array.isArray(body) };
+    const result = await runJournalEntryTransaction(db, {
+      cc,
+      uid,
+      userData,
+      idempotencyRef,
+      body,
+      entriesToCheck,
+      resolvedStatus,
     });
 
     if (result.isArray) {

@@ -4,15 +4,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
-import { getAqlSampleSize, InspectionLevel, AqlValue } from '@/lib/qms/aqlSamplingTable';
 import { qmsDenied } from '@/lib/qms/qmsPermission';
-import { docBranchUid } from '@/lib/branch/docBranch';
+import { createInspection } from '@/services/qms/inspections/createInspection';
 import {
-  generateInspectionNumber,
   validateIdempotencyKey,
   hashString,
   hashRequestBody,
-  validateLegacyInspectionInput,
   FORBIDDEN_CORRECTION_FIELDS,
   ALLOWED_CORRECTION_FIELDS,
 } from '@/lib/qms/inspectionService';
@@ -110,115 +107,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const docRef = idemKey ? coll.doc(`INSP_${hashString(idemKey)}`) : coll.doc();
-    const inspectionNumber = generateInspectionNumber(docRef.id);
-    const nowIso = new Date().toISOString();
-
-    if (body.pending === true) {
-      const lotSizeNum = Number(body.lot_size);
-      if (!Number.isInteger(lotSizeNum) || lotSizeNum < 1) {
-        return NextResponse.json({ error: '로트 수량(lot_size)은 1 이상의 정수여야 합니다.', code: 'INVALID_INPUT' }, { status: 400 });
-      }
-      const record = {
-        inspection_number: inspectionNumber,
-        inspection_type: body.inspection_type || 'INCOMING',
-        item: body.item || {},
-        lot: body.lot || {},
-        lot_id: body.lot_id || null,
-        lot_size: lotSizeNum,
-        warehouse_id: body.warehouse_id || null,
-        previous_inspection_id: body.previous_inspection_id || null,
-        status: 'PENDING_INSPECTION',
-        judgment: null,
-        inspector_id: uid,
-        inspector_name: user_name || '검사원',
-        request_hash: idemKey ? hashRequestBody(body) : null,
-        created_at: nowIso,
-        branch_uid: docBranchUid({ actor: authResult.userData }),
-      };
-      try {
-        await docRef.create(record);
-      } catch (err: any) {
-        if (err?.code === 6 || err?.code === 'ALREADY_EXISTS' || err?.message?.includes('already exists')) {
-          const exSnap = await docRef.get(), exData = exSnap.data() || {};
-          if (exData.request_hash && exData.request_hash !== (idemKey ? hashRequestBody(body) : null)) {
-            return NextResponse.json({ error: '동일한 멱등 키에 다른 본문이 전송되었습니다.', code: 'IDEMPOTENCY_CONFLICT' }, { status: 409 });
-          }
-          return NextResponse.json({ success: true, idempotent: true, inspectionId: docRef.id, ...exData });
-        }
-        throw err;
-      }
-      return NextResponse.json({ success: true, inspectionId: docRef.id, record: { id: docRef.id, ...record } }, { status: 201 });
-    }
-
-    const candidateKeys = Array.from(new Set([
-      body.item?.item_id,
-      body.item?.sku_code,
-      body.item_code,
-      body.item_id,
-      body.item?.matCode,
-    ].filter((k): k is string => typeof k === 'string' && k.trim().length > 0)));
-
-    if (candidateKeys.length === 0) {
-      return NextResponse.json({ error: '품목 식별자(item.item_id, sku_code 등)는 필수입니다.', code: 'ITEM_IDENTIFIER_REQUIRED' }, { status: 400 });
-    }
-
-    const inspType = body.inspection_type || 'INCOMING';
-    for (const key of candidateKeys) {
-      const matchSnap = await companyRef.collection('qms_specs').where('match_keys', 'array-contains', key).get();
-      if (matchSnap.docs.some((d) => d.data().active === true && (!d.data().inspection_type || d.data().inspection_type === inspType))) {
-        return NextResponse.json({ error: '활성 검사 기준서가 존재하는 품목은 기준서 기반으로 검사를 실행해야 합니다.', code: 'SPEC_REQUIRED' }, { status: 409 });
-      }
-      const itemKeySnap = await companyRef.collection('qms_specs').where('item_key', '==', key).get();
-      if (itemKeySnap.docs.some((d) => d.data().active === true && (!d.data().inspection_type || d.data().inspection_type === inspType))) {
-        return NextResponse.json({ error: '활성 검사 기준서가 존재하는 품목은 기준서 기반으로 검사를 실행해야 합니다.', code: 'SPEC_REQUIRED' }, { status: 409 });
-      }
-    }
-
-    const check = validateLegacyInspectionInput(body);
-    if (!check.valid) return NextResponse.json({ error: check.error, code: 'INVALID_INPUT' }, { status: 400 });
-
-    const numLot = Number(body.lot_size);
-    const numDefect = Number(body.defect_count ?? 0);
-    const aqlRes = getAqlSampleSize(numLot, (body.inspection_level || 'II') as InspectionLevel, (body.aql_value || 2.5) as AqlValue);
-    const judgment = numDefect > aqlRes.acceptNumber ? 'FAIL' : 'PASS';
-
-    const legacyRecord = {
-      inspection_number: inspectionNumber,
-      inspection_type: body.inspection_type || 'INCOMING',
-      item: body.item || {},
-      lot: body.lot || {},
-      lot_size: numLot,
-      sample_size: body.sample_size ? Number(body.sample_size) : aqlRes.sampleSize,
-      recommended_sample_size: aqlRes.sampleSize,
-      defect_count: numDefect,
-      judgment,
-      status: judgment === 'FAIL' ? 'NCR_TRIGGERED' : 'COMPLETED',
-      aql_code_letter: aqlRes.codeLetter,
-      aql_accept_number: aqlRes.acceptNumber,
-      aql_reject_number: aqlRes.rejectNumber,
-      aql_inspection_level: body.inspection_level || 'II',
-      aql_target_value: body.aql_value || 2.5,
-      inspector_name: user_name || '검사원',
-      inspector_id: uid,
-      notes: body.notes || '',
-      request_hash: idemKey ? hashRequestBody(body) : null,
-      created_at: nowIso,
-      branch_uid: docBranchUid({ actor: authResult.userData }),
-    };
-    try {
-      await docRef.create(legacyRecord);
-    } catch (err: any) {
-      if (err?.code === 6 || err?.code === 'ALREADY_EXISTS' || err?.message?.includes('already exists')) {
-        const exSnap = await docRef.get(), exData = exSnap.data() || {};
-        if (exData.request_hash && exData.request_hash !== (idemKey ? hashRequestBody(body) : null)) {
-          return NextResponse.json({ error: '동일한 멱등 키에 다른 본문이 전송되었습니다.', code: 'IDEMPOTENCY_CONFLICT' }, { status: 409 });
-        }
-        return NextResponse.json({ success: true, idempotent: true, inspectionId: docRef.id, ...exData });
-      }
-      throw err;
-    }
-    return NextResponse.json({ success: true, inspectionId: docRef.id, judgment, record: { id: docRef.id, ...legacyRecord } }, { status: 201 });
+    return await createInspection({
+      body,
+      idemKey,
+      companyRef,
+      coll,
+      uid,
+      user_name,
+      actor: authResult.userData,
+    });
   } catch (error: unknown) {
     return apiError(error, '검사 등록 처리 중 서버 오류가 발생했습니다.', 500);
   }
