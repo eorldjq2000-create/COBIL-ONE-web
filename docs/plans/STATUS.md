@@ -33,7 +33,12 @@
 5. EDI 자동전송 — 현재 "포털 양식" 수동(`src/app/api/scm/edi/*`)
 6. 고객 조회 포털 화면 — 서버 API(`src/app/api/portal/*`, P-1~P-8·P-12)는 완료, **고객 화면 0개**, 메뉴 `sales?tab=portal` disabled.
    설계서 원본은 사장님 PC `A:/안티그래비티/코빌원/_next/design/고객조회포털/` (저장소에 없음)
-7. SEC-5 재적용 — c7604ba 에서 되돌림(운영 배포 직후 전 화면·/api/health 500). 원인 조사 먼저
+7. SEC-5 재적용 — c7604ba 에서 되돌림(운영 배포 직후 전 화면·/api/health 500).
+   **유력 원인(클로드 조사 2026-11-03):** 878b1d8 이 `next.config.ts` 에 `turbopack: { root: path.resolve('..') }` 를 넣었다.
+   사장님 PC 에선 상위 `코빌원/` 이 있어 문제없지만 Vercel 에선 저장소 **바깥** 폴더를 가리켜 서버 함수 파일 추적이 깨진다.
+   레이아웃을 안 타는 `/api/health` 까지 500 이었다는 점이 근거(레이아웃 이동만으로는 API 가 죽지 않는다).
+   **재적용 방법:** `git revert c7604ba` 후 그 한 줄을 `root: path.resolve(__dirname)`(또는 삭제)로 고친다 →
+   운영 배포 전에 **Vercel 미리보기 배포에서 `/api/health` 200·`/ko/login`·`/driver` 확인** 필수. 클라우드 세션은 미리보기를 못 봐서 보류.
 8. ESLint 9 + eslint-config-next 16 + react-hooks 규칙 (지금 react-hooks 규칙이 아예 없음)
 9. `ERP_ROADMAP.md` 실제 기준 재집계(문서는 24% 에 멈춰 있음)
 
