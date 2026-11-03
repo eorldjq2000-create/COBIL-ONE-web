@@ -8600,5 +8600,11 @@
   "수주 전환 중 오류가 발생했습니다.": "Failed to convert to an order.",
   "채권·채무 만기 대조로 90일 잔고를 계산합니다": "Projects 90-day balance from receivable/payable due dates",
   "자금 일정 화면에서 보기": "View in cash schedule",
-  "이미지 첨부": "Attach image"
+  "이미지 첨부": "Attach image",
+  "리드 등록 실패": "Failed to add lead",
+  "영업 기회 등록 실패": "Failed to add opportunity",
+  "단계가 {stage}(으)로 상향되었습니다.": "Stage advanced to {stage}.",
+  "남은 백업 코드가 {n}개입니다. 보안 설정에서 새로운 백업 코드를 발급받으세요.": "{n} backup codes left. Issue new backup codes in security settings.",
+  "회의 진행중": "Meeting in progress",
+  "회의 종료됨": "Meeting ended"
 }

@@ -10,9 +10,9 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useMeetingRoom } from "@/hooks/useMeetingRoom";
 import { MeetingMessageInput } from "./MeetingMessageInput";
 
-export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_id: string }> }) {
+export default function MeetingRoomPage({ params }: { params: Promise<{ lang: string; meeting_id: string }> }) {
   const { t } = useLanguage();
-  const { meeting_id } = use(params)
+  const { lang, meeting_id } = use(params)
   const { appUser } = useAuth()
   
   const {
@@ -62,7 +62,7 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
       {/* Header */}
       <div className="bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 p-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <Link href="/meetings" className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors shrink-0 text-neutral-500">
+          <Link href={`/${lang}/meetings`} className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors shrink-0 text-neutral-500">
             <ChevronLeft className="w-5 h-5" />
           </Link>
           <div className="min-w-0">
@@ -72,7 +72,7 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
             <div className="flex items-center gap-2 text-xs">
               <span className={`flex items-center gap-1 font-medium ${meeting.status === 'ongoing' ? 'text-blue-500' : 'text-neutral-500'}`}>
                 <div className={`w-2 h-2 rounded-full ${meeting.status === 'ongoing' ? 'bg-blue-500 animate-pulse' : 'bg-neutral-400'}`} />
-                {meeting.status === 'ongoing' ? '회의 진행중' : '회의 종료됨'}
+                {meeting.status === 'ongoing' ? t('회의 진행중') : t('회의 종료됨')}
               </span>
             </div>
           </div>

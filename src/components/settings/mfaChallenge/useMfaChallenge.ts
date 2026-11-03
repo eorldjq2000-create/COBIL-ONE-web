@@ -163,7 +163,7 @@ export function useMfaChallenge(isOpen: boolean, onSuccess: () => void) {
       localStorage.setItem(`mfa_verified_${auth.currentUser.uid}`, String(Date.now()));
       toast.success(t("백업 코드로 로그인되었습니다."));
       if (typeof data.remainingCodesCount === "number" && data.remainingCodesCount <= 2) {
-        toast.warning(t(`남은 백업 코드가 ${data.remainingCodesCount}개입니다. 보안 설정에서 새로운 백업 코드를 발급받으세요.`));
+        toast.warning(t("남은 백업 코드가 {n}개입니다. 보안 설정에서 새로운 백업 코드를 발급받으세요.").replace("{n}", String(data.remainingCodesCount)));
       }
       onSuccess();
     } catch (err: any) {

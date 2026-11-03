@@ -114,13 +114,18 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true, onToggleSidebar }: To
   );
 }
 
+function TopNavFallback() {
+  const { t } = useLanguage();
+  return (
+    <header className="w-full h-14 md:h-16 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-gray-200 dark:border-neutral-800 px-4 md:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shrink-0 shadow-sm">
+      <div className="pl-4 md:pl-14 text-sm text-gray-400 font-semibold animate-pulse">{t("로딩 중...")}</div>
+    </header>
+  );
+}
+
 export default function TopNav(props: TopNavProps) {
   return (
-    <Suspense fallback={
-      <header className="w-full h-14 md:h-16 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-gray-200 dark:border-neutral-800 px-4 md:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shrink-0 shadow-sm">
-        <div className="pl-4 md:pl-14 text-sm text-gray-400 font-semibold animate-pulse">로딩 중...</div>
-      </header>
-    }>
+    <Suspense fallback={<TopNavFallback />}>
       <TopNavInner {...props} />
     </Suspense>
   );

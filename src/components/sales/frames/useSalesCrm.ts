@@ -122,9 +122,9 @@ export function useSalesCrm(canWrite: boolean) {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "단계 변경 실패");
+        throw new Error(data.error || t("단계 변경 실패"));
       }
-      toast.success(t(`단계가 ${nextStage}(으)로 상향되었습니다.`));
+      toast.success(t("단계가 {stage}(으)로 상향되었습니다.").replace("{stage}", nextStage));
       fetchCrmData();
     } catch (err: any) {
       toast.error(err.message);
