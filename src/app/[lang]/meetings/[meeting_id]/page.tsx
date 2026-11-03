@@ -2,12 +2,13 @@
 
 import { useState, use } from "react"
 import { useAuth } from "@/contexts/AuthContext"
-import { Send, Image as ImageIcon, Loader2, Bot, ChevronLeft } from "lucide-react"
+import { Loader2, Bot, ChevronLeft } from "lucide-react"
 import Link from "next/link"
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useMeetingRoom } from "@/hooks/useMeetingRoom";
+import { MeetingMessageInput } from "./MeetingMessageInput";
 
 export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_id: string }> }) {
   const { t } = useLanguage();
@@ -157,43 +158,13 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
 
       {/* Input Area (Only if ongoing) */}
       {meeting.status === 'ongoing' && (
-        <div className="bg-white dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800 p-4 shrink-0">
-          <form onSubmit={handleSendMessage} className="flex items-end gap-2">
-            <label htmlFor="page-textarea-101" className="shrink-0 p-3 text-neutral-400 hover:text-blue-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl cursor-pointer transition-colors">
-              <input 
-                type="file" 
-                accept="image/*" 
-                className="hidden" 
-                onChange={handleImageUpload}
-              />
-              <ImageIcon className="w-6 h-6" />
-            </label>
-            
-            <div className="flex-1 bg-neutral-100 dark:bg-neutral-800 rounded-2xl border border-transparent focus-within:border-blue-500 transition-colors overflow-hidden flex items-end">
-              <textarea id="page-textarea-101"
-                value={newMessage}
-                onChange={(e) => setNewMessage(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    handleSendMessage(e)
-                  }
-                }}
-                placeholder={t('메시지를 입력하세요... (Enter로 전송)')}
-                className="w-full max-h-32 min-h-[48px] bg-transparent border-none resize-none px-4 py-3 text-sm focus:ring-0 dark:text-white"
-                rows={1}
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSending || !newMessage.trim()}
-              className="shrink-0 p-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl disabled:opacity-50 transition-colors"
-            >
-              <Send className="w-5 h-5" />
-            </button>
-          </form>
-        </div>
+        <MeetingMessageInput
+          newMessage={newMessage}
+          setNewMessage={setNewMessage}
+          isSending={isSending}
+          onSubmit={handleSendMessage}
+          onImageUpload={handleImageUpload}
+        />
       )}
     </div>
   )
