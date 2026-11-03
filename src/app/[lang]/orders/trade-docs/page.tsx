@@ -47,6 +47,13 @@ function TradeDocsContent() {
 
   return (
     <div className="container mx-auto px-4 py-6 max-w-7xl">
+      {access.v && list.status !== 'closed' && (
+        <div className="flex justify-end mb-2">
+          <a href="/orders/trade-docs/lc" className="min-h-[44px] inline-flex items-center px-3 text-sm text-blue-700 hover:underline">
+            {t('신용장 관리')}
+          </a>
+        </div>
+      )}
       <TradeDocList
         t={t}
         access={access}

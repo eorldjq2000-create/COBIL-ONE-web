@@ -72,7 +72,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
       ['scm', 'returns']
     ]],
     ['clients', 'catgroup.clients', '거래처', [['warehouse', 'clients']]],
-    ['trade', 'catgroup.trade', '무역', [['scm', 'trade']]]
+    ['trade', 'catgroup.trade', '무역', [['scm', 'trade-docs'], ['scm', 'trade-lc'], ['scm', 'trade']]]
   ]],
   ['cat-inventory', 'cat.inventory', '재고·물류', Package, [
     ['inventory', 'catgroup.inventory', '재고', [

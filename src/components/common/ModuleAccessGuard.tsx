@@ -73,6 +73,8 @@ export default function ModuleAccessGuard({ children }: { children: React.ReactN
     if (pathname.startsWith('/orders/shipments') && globalMenus['scm_shipments'] === false) isBlocked = true;
     if (pathname.startsWith('/orders/returns') && globalMenus['scm_returns'] === false) isBlocked = true;
     if (pathname.startsWith('/orders/quality-claims') && globalMenus['scm_quality-claims'] === false) isBlocked = true;
+    if (pathname.startsWith('/orders/trade-docs/lc') && globalMenus['scm_trade-lc'] === false) isBlocked = true;
+    else if (pathname.startsWith('/orders/trade-docs') && globalMenus['scm_trade-docs'] === false) isBlocked = true;
   }
 
   // 생산 (production)

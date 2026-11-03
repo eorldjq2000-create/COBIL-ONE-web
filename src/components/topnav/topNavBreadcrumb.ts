@@ -22,6 +22,8 @@ export function getBreadcrumb(path: string, tab: string | null, safeT: SafeT): s
     if (tab === 'shipments' || path.startsWith('/orders/shipments')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.shipments', '출하 및 배송추적')];
     if (tab === 'returns' || path.startsWith('/orders/returns')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.returns', '반품/회수 심사')];
     if (tab === 'quality-claims' || path.startsWith('/orders/quality-claims')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.claims', '품질 하자 클레임')];
+    if (path.startsWith('/orders/trade-docs/lc')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.trade_lc', '신용장 관리')];
+    if (path.startsWith('/orders/trade-docs')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.trade_docs', '무역 서류')];
     if (path.includes('/orders/request')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.purchase_request', '구매요청서')];
     return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.dashboard', 'SCM 대시보드')];
   }

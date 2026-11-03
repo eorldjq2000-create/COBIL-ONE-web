@@ -67,6 +67,8 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
           items: [
             { key: "returns", href: "/orders/returns", label: t('sub.scm.returns') },
             { key: "quality-claims", href: "/orders/quality-claims", label: t('sub.scm.claims') || '품질 하자 클레임' },
+            { key: "trade-docs", href: "/orders/trade-docs", label: t('sub.scm.trade_docs') || '무역 서류' },
+            { key: "trade-lc", href: "/orders/trade-docs/lc", label: t('sub.scm.trade_lc') || '신용장 관리' },
             { key: "trade", href: "/scm?tab=trade", label: t('widget.trade.title') || '무역 / L/C 신용장' }
           ]
         }
