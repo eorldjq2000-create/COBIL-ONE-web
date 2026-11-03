@@ -1,5 +1,5 @@
 {
-  "maxFilesOver200": 25,
+  "maxFilesOver200": 20,
   "maxMissingI18nKeys": 102,
   "maxHardcodedKoreanJsx": 586,
   "maxDynamicI18nCalls": 95,

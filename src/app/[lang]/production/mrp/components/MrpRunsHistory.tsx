@@ -139,7 +139,7 @@ export default function MrpRunsHistory({ onLoadRun, refreshKey }: MrpRunsHistory
                   <td className="p-2.5 font-bold text-slate-800 dark:text-white font-mono">{r.productId}</td>
                   <td className="p-2.5 text-right font-mono text-slate-700 dark:text-neutral-300">{formatNum(r.qty)}{t('개')}</td>
                   <td className="p-2.5 text-center font-mono text-slate-500">{r.dueDate || '-'}</td>
-                  <td className="p-2.5 text-right font-mono font-semibold text-slate-800 dark:text-white">₩{formatNum(r.totalEstimatedCost || 0)}</td>
+                  <td className="p-2.5 text-right font-mono font-semibold text-slate-800 dark:text-white">{formatNum(r.totalEstimatedCost || 0)}{t('원')}</td>
                   <td className="p-2.5 text-center">
                     {r.unassignedVendorCount > 0 ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">

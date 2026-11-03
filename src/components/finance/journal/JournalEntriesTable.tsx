@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { CheckCircle, XCircle, Clock, FileText, Lock, ShieldAlert } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
-import ModalPortal from '@/components/common/ModalPortal';
 import { isDocumentAccessible, canUserOverrideRetentionLock } from '@/lib/retentionAccess';
-import { useApiClient } from '@/lib/apiClient';
-import { toast } from 'sonner';
 import EditDraftJournalModal from './EditDraftJournalModal';
+import JournalAuditOverrideModal from './JournalAuditOverrideModal';
+import JournalReceiptDetailRow from './JournalReceiptDetailRow';
 
 interface JournalEntriesTableProps {
   entries: any[];
@@ -17,89 +16,24 @@ interface JournalEntriesTableProps {
 
 export default function JournalEntriesTable({ entries, onStatusChange, onViewImage, authToken = '', appUser }: JournalEntriesTableProps) {
   const { t } = useLanguage();
-  const apiFetch = useApiClient();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [unlockedIds, setUnlockedIds] = useState<Record<string, boolean>>({});
   const [editEntry, setEditEntry] = useState<any | null>(null);
 
   // Audit Override Modal State
   const [auditModalEntryId, setAuditModalEntryId] = useState<string | null>(null);
-  const [auditReason, setAuditReason] = useState('');
-  const [isSubmittingAudit, setIsSubmittingAudit] = useState(false);
 
   const canOverride = canUserOverrideRetentionLock(appUser);
-
-  const handleAuditOverrideSubmit = async () => {
-    if (!auditModalEntryId || !auditReason.trim()) {
-      toast.error(t('열람 사유를 입력해주세요.'));
-      return;
-    }
-    setIsSubmittingAudit(true);
-    try {
-      const res = await apiFetch('/api/audit/retention-override', {
-        method: 'POST',
-        body: JSON.stringify({
-          targetModule: 'JOURNAL_ENTRY',
-          targetId: auditModalEntryId,
-          audit_access_reason: auditReason.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '열람 예외 승인 실패');
-
-      toast.success(t('감사대응 예외열람 승인 및 WORM 기록 완료'));
-      setUnlockedIds(prev => ({ ...prev, [auditModalEntryId]: true }));
-      setAuditModalEntryId(null);
-      setAuditReason('');
-    } catch (err: any) {
-      toast.error(err.message || t('예외열람 처리 중 오류가 발생했습니다.'));
-    } finally {
-      setIsSubmittingAudit(false);
-    }
-  };
 
   return (
     <div className="overflow-x-auto border border-gray-200 dark:border-neutral-700 rounded-xl">
       {/* 감사대응 예외열람 팝업 모달 */}
       {auditModalEntryId && (
-        <ModalPortal>
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
-            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-lg">
-              <ShieldAlert className="w-6 h-6" />
-              {t('감사/세무조사 예외열람 승인')}
-            </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              {t('보관기간(5년)이 경과하여 잠긴 문서입니다. 관리자 권한으로 예외열람 시 사유를 입력해야 하며, 이 작업은 법적 증명용 WORM 감사로그에 영구 기록됩니다.')}
-            </p>
-            <div>
-              <label htmlFor="journalentriestable-input-101" className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">{t('열람 사유 (필수)')}</label>
-              <textarea id="journalentriestable-input-101" 
-                rows={3}
-                value={auditReason}
-                onChange={e => setAuditReason(e.target.value)}
-                placeholder={t('예: 2026년 국세청 세무조사 증빙 제출 요청건')}
-                className="w-full p-3 text-sm border rounded-xl dark:bg-neutral-800 dark:border-neutral-700 text-gray-900 dark:text-white"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => { setAuditModalEntryId(null); setAuditReason(''); }}
-                className="px-4 py-2 text-xs font-bold text-gray-500 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-lg"
-              >
-                {t('취소')}
-              </button>
-              <button
-                disabled={isSubmittingAudit}
-                onClick={handleAuditOverrideSubmit}
-                className="px-4 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition disabled:opacity-50"
-              >
-                {isSubmittingAudit ? t('기록 중...') : t('예외열람 및 WORM 기록')}
-              </button>
-            </div>
-          </div>
-        </div>
-        </ModalPortal>
+        <JournalAuditOverrideModal
+          auditModalEntryId={auditModalEntryId}
+          onClose={() => setAuditModalEntryId(null)}
+          onUnlocked={(id) => { setUnlockedIds(prev => ({ ...prev, [id]: true })); setAuditModalEntryId(null); }}
+        />
       )}
 
       <table className="w-full text-sm text-left">
@@ -201,55 +135,7 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
                 </tr>
                 {/* 아코디언 영수증 영역 */}
                 {expandedId === entry.id && (entry.receipt_key || entry.r2_object_key) && isAccessible && (
-                  <tr className="bg-gray-50/50 dark:bg-neutral-800/30">
-                    <td colSpan={6} className="px-4 py-6 border-b border-gray-200 dark:border-neutral-700">
-                      <div className="max-w-2xl mx-auto flex flex-col md:flex-row gap-6 items-start">
-                        <div className="w-full md:w-1/2 flex flex-col gap-3">
-                          <button 
-                            onClick={() => onViewImage(`/api/finance/journal/receipt-proxy?key=${entry.receipt_key || entry.r2_object_key}&token=${authToken}`)}
-                            className="px-4 py-3 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded-xl shadow-sm text-sm font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-neutral-800 transition flex items-center justify-center gap-2"
-                          >
-                            <FileText className="w-5 h-5 text-blue-500" />
-                            {t('📄 영수증 이미지 보기')}
-                          </button>
-                          
-                          {(entry.raw_ocr_text ?? entry.ocr_raw_text) && (
-                            <div className="p-3 bg-slate-900 text-slate-200 rounded-xl text-xs font-mono overflow-x-auto max-h-48 whitespace-pre-wrap shadow-inner">
-                              <div className="text-slate-400 font-bold mb-2 border-b border-slate-700 pb-2 flex items-center gap-2">
-                                🤖 {t('AI OCR 추출 원문 (Raw Text)')}
-                              </div>
-                              {entry.raw_ocr_text ?? entry.ocr_raw_text}
-                            </div>
-                          )}
-                        </div>
-                        <div className="w-full md:w-1/2 space-y-3">
-                          <h4 className="font-bold text-gray-900 dark:text-white border-b pb-2">{t('전표 차변/대변 내역')}</h4>
-                          <table className="w-full text-xs text-left">
-                            <thead>
-                              <tr className="text-gray-500">
-                                <th className="pb-2">{t('계정과목')}</th>
-                                <th className="pb-2 text-right">{t('차변')}</th>
-                                <th className="pb-2 text-right">{t('대변')}</th>
-                              </tr>
-                            </thead>
-                            <tbody className="font-mono">
-                              {entry.lines?.map((line: any, idx: number) => (
-                                <tr key={idx}>
-                                  <td className="py-1">[{line.account_code}]</td>
-                                  <td className="py-1 text-right text-blue-600">{line.debit > 0 ? line.debit.toLocaleString() : ''}</td>
-                                  <td className="py-1 text-right text-red-600">{line.credit > 0 ? line.credit.toLocaleString() : ''}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                          <div className="pt-4 mt-4 border-t text-xs text-gray-400">
-                            <p>{t('승인번호:')} {entry.approval_no || '-'}</p>
-                            <p>{t('보관만료일:')} {entry.expires_at ? new Date(entry.expires_at).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' }) : '-'}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
+                  <JournalReceiptDetailRow entry={entry} authToken={authToken} onViewImage={onViewImage} />
                 )}
               </React.Fragment>
             );
@@ -260,4 +146,3 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
     </div>
   );
 }
-

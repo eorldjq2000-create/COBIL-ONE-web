@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useParams } from 'next/navigation';
-import { Cpu, Play, ShoppingCart, Calendar, Building, Send, ArrowLeft } from "lucide-react";
+import { ShoppingCart, Send, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from '@/lib/apiClient';
@@ -10,7 +10,9 @@ import { toast } from 'sonner';
 import MrpWarningsBanner from './MrpWarningsBanner';
 import MrpRunsHistory, { MrpRunDetail } from './MrpRunsHistory';
 import MrpCreateProductionOrderButton from './MrpCreateProductionOrderButton';
-import { vendorLabel, poResultSummary, MrpFlags, MrpMaterial } from './mrpView.logic';
+import MrpMaterialsTable from './MrpMaterialsTable';
+import MrpTargetForm from './MrpTargetForm';
+import { poResultSummary, MrpFlags, MrpMaterial } from './mrpView.logic';
 
 export default function MrpContent() {
   const params = useParams();
@@ -137,38 +139,12 @@ export default function MrpContent() {
           <p className="text-xs text-neutral-400">{t('목표 납기일 기준 리드타임 역산, 안전재고/WIP 감안 및 1클릭 구매발주(PO) 자동 연동')}</p>
         </div>
       </header>
-
-      <div className="p-6 bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-2xl space-y-4 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-indigo-500/10 text-indigo-500 rounded-xl"><Cpu className="w-6 h-6" /></div>
-            <div>
-              <h3 className="font-bold text-sm">{t('목표 생산 수량 및 최종 납기일 설정')}</h3>
-              <p className="text-xs text-slate-400">{t('지정된 납기일에 맞춰 자재별 조달 리드타임을 역산하여 발주일자를 자동 추천합니다.')}</p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 px-3 py-1.5 rounded-xl text-xs font-semibold">
-              <span>{t('제품 코드')}:</span>
-              <input type="text" value={selectedProductId} onChange={(e) => setSelectedProductId(e.target.value)} placeholder={t('제품명 / 코드 검색...')} className="w-28 font-mono outline-none bg-transparent" />
-            </div>
-            <div className="flex items-center gap-2 bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 px-3 py-1.5 rounded-xl text-xs font-semibold">
-              <Calendar className="w-4 h-4 text-neutral-400" />
-              <span>{t('완제품 목표일')}:</span>
-              <input type="date" value={targetDueDate} onChange={(e) => setTargetDueDate(e.target.value)} className="bg-transparent font-mono outline-none" />
-            </div>
-            <div className="flex items-center gap-2 bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 px-3 py-1.5 rounded-xl text-xs font-semibold">
-              <span>{t('수량')}:</span>
-              <input type="number" value={targetQty} onChange={(e) => setTargetQty(Number(e.target.value))} className="w-20 text-center font-bold font-mono outline-none bg-transparent" />
-            </div>
-            <button onClick={handleRunMRP} disabled={loading} className="py-2.5 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-2 disabled:opacity-50">
-              <Play className="w-4 h-4 fill-white" />
-              {loading ? t('BOM 전개 연산 중...') : t('MRP II 전개 실행')}
-            </button>
-          </div>
-        </div>
-      </div>
+      <MrpTargetForm
+        selectedProductId={selectedProductId} setSelectedProductId={setSelectedProductId}
+        targetDueDate={targetDueDate} setTargetDueDate={setTargetDueDate}
+        targetQty={targetQty} setTargetQty={setTargetQty}
+        loading={loading} onRun={handleRunMRP}
+      />
 
       <MrpWarningsBanner flags={flags} cycleItems={cycleItems} />
 
@@ -181,7 +157,7 @@ export default function MrpContent() {
                 {t('부족 자재 산출 및 발주 추천 리포트')}
               </h2>
               <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                {t('예상 총 발주 비용 (MOQ 반영)')}: ₩{totalCost.toLocaleString()}
+                {t('예상 총 발주 비용 (MOQ 반영)')}: {totalCost.toLocaleString()}{t('원')}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -193,66 +169,7 @@ export default function MrpContent() {
             </div>
           </div>
 
-          <div className="bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] text-left text-xs">
-                <thead className="bg-slate-100 dark:bg-neutral-800/50 text-slate-600 dark:text-neutral-400 border-b border-slate-200 dark:border-neutral-800 font-bold">
-                  <tr>
-                    <th className="p-3.5">{t('자재명 / 기본 공급사')}</th>
-                    <th className="p-3.5 text-right">{t('총 소요(Gross)')}</th>
-                    <th className="p-3.5 text-right">{t('현재고 / 입고예정')}</th>
-                    <th className="p-3.5 text-right">{t('순부족(Net)')}</th>
-                    <th className="p-3.5 text-right text-indigo-600 dark:text-indigo-400">{t('MOQ발주수량')}</th>
-                    <th className="p-3.5 text-center">{t('리드타임')}</th>
-                    <th className="p-3.5 text-center">{t('발주 추천일')}</th>
-                    <th className="p-3.5 text-right">{t('단가')}</th>
-                    <th className="p-3.5 text-right">{t('예상 비용')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
-                  {materials.map((m) => {
-                    const label = vendorLabel(m);
-                    return (
-                      <tr key={m.itemId} className="hover:bg-slate-50 dark:hover:bg-neutral-850">
-                        <td className="p-3.5">
-                          <div className="font-bold text-slate-800 dark:text-white">{m.itemName}</div>
-                          <div className="text-[11px] text-neutral-400 font-normal flex items-center gap-1">
-                            <Building className="w-3 h-3" />
-                            {label.unassigned ? (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                                {t('거래처 미지정')}
-                              </span>
-                            ) : (
-                              <span>{label.text}</span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="p-3.5 text-right font-mono text-slate-600 dark:text-neutral-400">{m.grossRequiredQty.toLocaleString()}{t('개')}</td>
-                        <td className="p-3.5 text-right font-mono text-slate-500">
-                          {m.currentStockQty.toLocaleString()}{t('개')} <span className="text-[10px] text-blue-500">(+{m.inFlightQty || 0})</span>
-                        </td>
-                        <td className="p-3.5 text-right font-bold font-mono">
-                          <span className={m.netRequiredQty > 0 ? 'text-rose-500' : 'text-emerald-500'}>{m.netRequiredQty.toLocaleString()}{t('개')}</span>
-                        </td>
-                        <td className="p-3.5 text-right font-extrabold font-mono text-indigo-600 dark:text-indigo-400">
-                          {(m.moqRoundedQty ?? m.netRequiredQty).toLocaleString()}{t('개')}
-                        </td>
-                        <td className="p-3.5 text-center font-mono">
-                          <span>{m.leadTimeDays || 3}{t('일')}</span>
-                          {m.leadTimeAssumed && (
-                            <span className="ml-1 text-[10px] text-amber-600 dark:text-amber-400 font-normal">({t('추정')})</span>
-                          )}
-                        </td>
-                        <td className="p-3.5 text-center font-mono font-bold text-blue-600 dark:text-blue-400">{m.suggestedOrderDate || '-'}</td>
-                        <td className="p-3.5 text-right font-mono text-slate-500">₩{m.unitPrice.toLocaleString()}</td>
-                        <td className="p-3.5 text-right font-mono font-bold text-slate-800 dark:text-white">₩{m.estimatedCost.toLocaleString()}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <MrpMaterialsTable materials={materials} />
         </div>
       )}
 
