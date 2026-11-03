@@ -21,9 +21,6 @@ owns:
   - "src/app/[lang]/support/loading.tsx"
   - "src/app/[lang]/billing/loading.tsx"
   - "src/locales/ko.json"
-  - "src/locales/en.json"
-  - "src/locales/ja.json"
-  - "src/locales/zh.json"
   - "scripts/harness/baseline.json"
   - REPORT_UX-5.md
 verify: NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit -p . && npx eslint --ext .ts,.tsx --max-warnings 0 src/app/[lang] && node scripts/check_i18n.js && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && npx vitest run src/app/[lang]
@@ -31,7 +28,7 @@ attempt: 1
 prior_failure:
   - "t 는 렌더마다 새 함수 — useEffect/useCallback 의존성에 넣지 마라(무한 재조회). 필요하면 useRef"
   - "line-guard 는 끝 줄바꿈까지 센다 — wc -l 199 이하"
-  - "새 t('한글') 키는 ko·en·ja·zh 4개 json 모두에 넣는다. t(`템플릿`) 금지 → t('…{n}…').replace('{n}', v)"
+  - "새 t('한글') 키는 ko.json 에만 넣는다(en·ja·zh 번역은 맨 마지막 I18N-FINAL 에서 한 번에 — 사장님 지시 2026-11-03). t(`템플릿`) 금지 → t('…{n}…').replace('{n}', v)"
   - "i18n 검사기는 .tsx 의 정규식 >\\s*[^<{]*[가-힣] 를 하드코딩으로 센다 — 새 .tsx 에서 '=> void;' 바로 뒤에 한글 주석 금지(interface 위로)"
   - "companyCode·userId·createdAt·updatedAt 식별자는 린트 경고(경고 0 규칙)"
 open:
@@ -45,7 +42,7 @@ open:
 대상: meetings, collaboration, board, analytics, ai-governance, mobile, staff, support (billing 은 error 만 있음 → loading 만).
 
 ## 할 일
-- 기존 `src/app/[lang]/finance/error.tsx`·`loading.tsx` 를 그대로 본떠 만든다(같은 컴포넌트를 재사용하고 있으면 그걸 import). 새 문구가 필요하면 `t()` + 4개 언어 키.
+- 기존 `src/app/[lang]/finance/error.tsx`·`loading.tsx` 를 그대로 본떠 만든다(같은 컴포넌트를 재사용하고 있으면 그걸 import). 새 문구가 필요하면 `t()` + ko.json 키.
 - `error.tsx` 는 `'use client'`, props `{ error, reset }`, Sentry 보고 방식도 finance 와 같게.
 - 이미 있는 파일은 만들지 않는다(착수 전 `ls` 로 확인).
 

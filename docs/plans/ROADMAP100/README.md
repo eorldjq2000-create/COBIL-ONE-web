@@ -21,13 +21,13 @@
 | `BUG-1` | 작은 버그 4건 | low |
 | `EDI-1` | EDI 상태 표시 실제화 + 운영 VAN 가짜 전송 차단 | medium |
 | `DOC-1` | ERP_ROADMAP 실제 기준 재집계 | low |
+| `AUDIT-1` | 금고 10-22 검수 미해결 재확인분(정지계정 토큰·헬스 노출·가짜 65%·인메모리 레이트리밋·공지 메뉴·고아 코드) | high |
 
 ## 2순위 — 하나씩
 | 계약 | 내용 | 위험 |
 |---|---|---|
 | `SEC-5R` | 운영 500 났던 SEC-5 재적용(원인 turbopack.root 제거) — **Vercel 미리보기 확인 후에만 main** | high |
 | `LINT-9` | ESLint 9 + react-hooks 규칙 | medium |
-| `UX-6` | 하드코딩 한글 581건 — 폴더 하나씩 여러 번 | low |
 | `UX-7` | 회색 계열 통일 기준안(문서만) → 승인 후 UX-7b | low |
 
 ## 3순위 — 설계 먼저(4문서) → 클로드 검수 → 구현 계약
@@ -44,6 +44,13 @@
 
 ## 관리자에서 켜기만 하면 되는 것 (코드 완료)
 웹훅(`customer_webhook`), 공개 API(`public_api`), 자동결제(`isAutoPayReady`), 무역서류 인식(`isTradeDocReady`), EDI SFTP 중계(`edi_relay_enabled`·`edi_relay_url`·`edi_relay_hmac_secret`), 팝빌·CODEF 키
+
+## 마지막 단계 — 번역 (사장님 지시: 작업 중 문구가 바뀌므로 맨 끝에 한 번)
+| 계약 | 내용 | 위험 |
+|---|---|---|
+| `I18N-FINAL` | 하드코딩 한글 581건 t() 전환 + en·ja·zh 약 860건씩 한국어로 오염된 값 번역 + 오염 원인 `sync_i18n_keys.js` 수정 | low |
+
+> 그 전까지 모든 계약은 새 문구 키를 **ko.json 에만** 넣는다.
 
 ## 사장님 결정 필요
 1. 랜딩 v2 플랜 A/B/C (추천 A+B 히어로)
