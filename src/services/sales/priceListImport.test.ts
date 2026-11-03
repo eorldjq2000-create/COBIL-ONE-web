@@ -1,4 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// 시계 고정 — 고정 날짜(2026-11-01 등) 단가 기간이 "오늘 이전 시작 불가" 규칙에 걸리지 않게. 실행 날짜에 따라 깨지던 시험(2026-11 이후 실패)
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-03T03:00:00Z')); });
+afterEach(() => { vi.useRealTimers(); });
 
 const state = vi.hoisted(() => ({ store: new Map<string, any>(), sets: [] as { path: string; data: any }[] }));
 

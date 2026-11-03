@@ -31,7 +31,7 @@ export interface Quotation {
   total_vat: number;
   total_amount: number;
   vat_included: boolean;
-  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED';
+  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'CONVERTED' | 'REJECTED' | 'EXPIRED';
   sales_order_id?: string;
   sales_order_no?: string;
   contract_id?: string;

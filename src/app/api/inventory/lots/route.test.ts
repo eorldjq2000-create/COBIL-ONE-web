@@ -1,4 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// 시계 고정 — 월 통계 문서 키(LotMonthStats/2026-10)가 "이번 달"이 되게. 실행 날짜에 따라 깨지던 시험(2026-11 이후 실패)
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-15T03:00:00Z')); });
+afterEach(() => { vi.useRealTimers(); });
 import { NextRequest } from 'next/server';
 import { createLotReadDb } from '@/lib/inventory/lots/lotReadTestDb';
 
