@@ -25,7 +25,14 @@
 - (완료 d703fba) LINE-B4 — QMS 검사·CAPA·회계전표 API 3개 분할 + 없는 CAPA 404·전표 catch 방어
 - TI-3 — 팝빌 세금계산서 발행 흐름 연결(정발행·수정·취소·상태 동기화 cron·화면 액션). 부품은 `src/lib/finance/taxInvoice/` 에 이미 있음
 
-## 남은 것 (순서대로)
+## 계획서 위치 (2026-11-03 갱신)
+- 고객앱 전체: `docs/plans/ROADMAP100/README.md` (0순위 돈·권한 SEC12 → 1순위 동시 실행 8개 → 2순위 → 설계 먼저 → **번역은 맨 마지막 I18N-FINAL**)
+- 관리자앱: `docs/plans/ADMIN100/README.md` (**ADM-SEC1 관리자 Next RCE 긴급**)
+- 미구현 모듈·결정 항목: `docs/plans/ROADMAP100/BACKLOG.md`
+- 랜딩 v2: `docs/design/landing-v2/PLAN_ABC.md`
+- 금고 저장소: GitHub `eorldjq2000-create/second-brain` (클라우드 세션은 이걸로 금고를 읽는다)
+
+## 남은 것 (순서대로 — 상세는 위 계획서)
 1. LINE-B5 시험 파일 6개 분할 + 200줄 기준선 0 / LINE-B6 안 쓰는 패키지 정리 (`docs/plans/LINE200/`)
 2. T-7c 무역 — 신용장 등록 폼 + 메뉴/라우트 등록(`operations.ts`, `featureAccess.ts`) (REPORT_T-7a §8)
 3. 은행 거래내역 자동수집 — 카드 CODEF(`src/lib/codef/*`, `src/app/api/finance/cards/codef/*`) 와 같은 틀로. 대상: `/api/finance/bank/transactions` 컬렉션
