@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { CreditCard, ArrowUpRight, Sparkles, BookOpen, ShoppingBag } from "lucide-react";
 import dynamic from 'next/dynamic';
 import SalesCopilotSection from './sub/SalesCopilotSection';
+import SalesReceivablesTop3 from './sub/SalesReceivablesTop3';
+import { useSalesDashboardStats } from './useSalesDashboardStats';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useGuideTour } from "@/contexts/GuideTourContext";
 import SalesReportPanel from '@/components/sales/report/SalesReportPanel';
@@ -52,49 +54,7 @@ export default function SalesDashboardFrame({
       },
     ]);
   };
-  // 이번 달 통계 계산
-  const { currentMonthRevenue, orderCount, newClientRate, rateChange } = useMemo(() => {
-    const now = new Date();
-    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-    
-    let revenue = 0;
-    let count = 0;
-    const clientFirstOrderMap = new Map<string, number>();
-
-    salesOrders.forEach(order => {
-      if (order.type !== 'SALE' || order.status === 'CANCELED') return;
-      
-      const orderTime = order.created_at?.toMillis?.() || 0;
-      if (!orderTime) return;
-
-      if (order.client) {
-        if (!clientFirstOrderMap.has(order.client) || clientFirstOrderMap.get(order.client)! > orderTime) {
-          clientFirstOrderMap.set(order.client, orderTime);
-        }
-      }
-
-      if (orderTime >= thisMonthStart && order.status === 'APPROVED') {
-        revenue += Number(order.amount || 0);
-        count++;
-      }
-    });
-
-    // 신규 고객 확보율 계산 로직
-    let newClientsThisMonth = 0;
-    clientFirstOrderMap.forEach(time => {
-       if (time >= thisMonthStart) newClientsThisMonth++;
-    });
-    
-    const totalClients = clientFirstOrderMap.size || 1;
-    const rate = ((newClientsThisMonth / totalClients) * 100).toFixed(1);
-    
-    return {
-      currentMonthRevenue: revenue,
-      orderCount: count,
-      newClientRate: rate,
-      rateChange: 2.1 // 시뮬레이션된 증감률
-    };
-  }, [salesOrders]);
+  const { currentMonthRevenue, orderCount, newClientRate, rateChange } = useSalesDashboardStats(salesOrders);
 
   return (
     <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
@@ -184,28 +144,7 @@ export default function SalesDashboardFrame({
 
       {/* Bottom Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1 min-h-[250px]">
-        <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm flex flex-col h-full">
-           <h3 className="font-bold text-sm text-neutral-800 dark:text-white flex items-center gap-2 mb-4">
-              {t('📄 미수금 발생 거래처 Top 3')}</h3>
-           <div className="space-y-3 flex-1 min-h-0 overflow-y-auto no-scrollbar">
-             {clientReceivables.filter(c => c.receivable > 0).slice(0, 3).map((client, idx) => (
-               <div key={client.name} className="flex justify-between items-center p-3 bg-orange-50/50 dark:bg-orange-950/20 rounded-xl">
-                 <div className="flex items-center gap-3">
-                   <span className="w-5 h-5 bg-orange-100 dark:bg-orange-900 text-orange-600 dark:text-orange-400 rounded-md flex items-center justify-center text-xs font-bold">
-                     {idx + 1}
-                   </span>
-                   <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200">{client.name}</span>
-                 </div>
-                 <span className="text-xs font-bold text-orange-600 dark:text-orange-400">
-                   {formatCurrency(client.receivable)}</span>
-               </div>
-             ))}
-             {clientReceivables.filter(c => c.receivable > 0).length === 0 && (
-               <div className="text-center py-8 text-xs font-bold text-neutral-400">
-                 {t('현재 미수금이 발생한 거래처가 없습니다.')}</div>
-             )}
-           </div>
-        </div>
+        <SalesReceivablesTop3 clientReceivables={clientReceivables} />
 
         <SalesCopilotSection 
           salesOrders={salesOrders} 
