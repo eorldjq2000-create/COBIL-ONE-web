@@ -105,6 +105,13 @@ tags:
 4. `BACKLOG.md` 하단 보안·정책 6건(출퇴근 위치, 마감월 전 경로 차단, 지점 격리 범위 등)
 5. 관리자 Next 패치를 클로드가 지금 할지(관리자 저장소 쓰기 권한 필요) / 안티에 넘길지
 
+## 6-1. 이어하기 (세션이 끊겼을 때)
+1. 새 세션(클라우드든 PC 로컬이든)에서 MY-DB 를 열고 브랜치를 받는다: `git fetch origin claude/festive-meitner-sqhqa6 && git checkout claude/festive-meitner-sqhqa6`
+2. 첫 메시지로 그대로 붙여넣는다:
+   > `docs/plans/MASTER_PLAN.md` 읽고 이어서 해. §4 상태표에서 🔄(진행 중)였던 것부터 확인해서 결과가 저장돼 있으면 반영하고, 없으면 그 항목을 다시 실행해. 결정·형식은 `docs/plans/PLANNING_BRIEF.md`·`ROADMAP100/DECISIONS_20261103.md` 를 따르고, 끝낼 때마다 §4 상태와 §5 진행 기록을 고친 뒤 커밋·푸시해.
+3. 🔄 항목이 남긴 흔적 확인법: 계획 작업자 → `docs/design/*`·`docs/plans/{LANDING,ADMIN100,E2E,MODULES}/` 에 파일이 있으면 쓴 데까지 저장된 것(빠진 문서만 다시 쓰게 한다). 코드 작업자(TI-3·LINE-B5+B6) → 브랜치에 커밋이 없으면 **처음부터 다시** 실행(계약: TI-3 는 `docs/plans/STATUS.md` 남은 것 1번·세금계산서 설명, LINE-B5/B6 는 `docs/plans/LINE200/`).
+4. 금고는 GitHub `eorldjq2000-create/second-brain` 을 읽기 전용으로 붙여 본다(클라우드 세션은 PC `A:\` 를 못 본다).
+
 ## 7. 이 계획의 한계
 - 검수는 정적 읽기 + 단위 시험 실행이다. 운영 env·실제 브라우저 주행·운영 배포는 하지 않았다(T10·T12 가 메운다).
 - 로드맵 미구현 판정은 키워드·라우트 대조라 일부 오판 가능 — DOC-1 이 재확인한다.
