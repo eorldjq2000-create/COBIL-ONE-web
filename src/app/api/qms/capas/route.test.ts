@@ -137,7 +137,7 @@ describe('/api/qms/capas', () => {
         method: 'PATCH',
         body: JSON.stringify({ capaId: 'capa-not-found', nextStage: 'ROOT_CAUSE_ANALYSIS' }),
       }));
-      expect(res.status).toBe(500);
+      expect(res.status).toBe(404); // 없는 문서는 404(이전엔 일반 오류로 500)
     });
 
     it('정상 상태 전이 및 필드 업데이트 (200 OK)', async () => {

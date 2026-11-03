@@ -8,7 +8,7 @@
 | 1 | LINE-B1 | 출하·전표·MRP·라우팅·설비PM 화면 5개 | low | 완료(클로드) |
 | 2 | LINE-B2 | 대시보드·영업·가이드투어·상단바·재고탭 7개 | low | 완료 |
 | 3 | LINE-B3 | MFA 복구·MFA 모달·결재 액션·회의 4개 | high | 완료 |
-| 4 | LINE-B4 | QMS 검사·CAPA·회계전표 API 3개 | high | 대기 |
+| 4 | LINE-B4 | QMS 검사·CAPA·회계전표 API 3개 | high | 완료 |
 | 5 | LINE-B5 | 시험 파일 6개 + 200줄 기준선 0 | low | 대기 |
 | 6 | LINE-B6 | 안 쓰는 패키지 정리 | medium | 대기 |
 

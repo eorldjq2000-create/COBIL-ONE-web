@@ -150,6 +150,9 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ success: true, capa: { id: capaId, ...updatedData } });
   } catch (error: any) {
+    if (error?.message === 'Target CAPA document not found') {
+      return NextResponse.json({ error: 'CAPA 문서를 찾을 수 없습니다.', code: 'CAPA_NOT_FOUND' }, { status: 404 });
+    }
     return apiError(error);
   }
 }

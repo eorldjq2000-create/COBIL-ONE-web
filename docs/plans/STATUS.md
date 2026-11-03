@@ -22,7 +22,7 @@
 하네스: 실제 env 없이 확인 가능한 17/18 게이트 통과. build 는 컴파일 성공, 페이지 수집 단계에서 `FIREBASE_PRIVATE_KEY` 부재로만 멈춤(클라우드 환경 한계).
 
 ## 진행 중 (작업자 병렬)
-- LINE-B4 — QMS 검사·CAPA·회계전표 API 3개 분할(서버 트랜잭션, 위험 high)
+- (완료 d703fba) LINE-B4 — QMS 검사·CAPA·회계전표 API 3개 분할 + 없는 CAPA 404·전표 catch 방어
 - TI-3 — 팝빌 세금계산서 발행 흐름 연결(정발행·수정·취소·상태 동기화 cron·화면 액션). 부품은 `src/lib/finance/taxInvoice/` 에 이미 있음
 
 ## 남은 것 (순서대로)

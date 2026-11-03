@@ -150,7 +150,7 @@ export async function POST(req: NextRequest) {
         { status: 409 }
       );
     }
-    if (error.message.startsWith('{') && error.message.includes('Already processed')) {
+    if (typeof error?.message === 'string' && error.message.startsWith('{') && error.message.includes('Already processed')) {
       const parsed = JSON.parse(error.message);
       if (parsed.isArray) {
         return NextResponse.json({ success: true, bypassed: true, count: parsed.ids.length, ids: parsed.ids }, { status: 200 });
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true, bypassed: true, id: parsed.ids[0] }, { status: 200 });
       }
     }
-    if (error.message === 'Already processed (idempotency hit)') {
+    if (error?.message === 'Already processed (idempotency hit)') {
       return NextResponse.json({ success: true, bypassed: true, message: 'Already processed (idempotency hit)' }, { status: 200 });
     }
     return apiError(error, '분개 전표 저장 중 오류가 발생했습니다.');
