@@ -143,11 +143,12 @@ export function CustomDashboardMetricsExtra({
               </span>
             </div>
             <div className="mt-3 space-y-1">
-              <div className="text-2xl font-black text-neutral-900 dark:text-white">
-                +1.2억 <span className="text-sm font-normal text-neutral-500">{t("잉여 유동성")}</span>
+              {/* 고정 예시 수치(+1.2억·0건)를 실제 값처럼 보여주던 것을 걷어냄 — 계산은 채권·채무 만기 화면에서 */}
+              <div className="text-sm font-bold text-neutral-900 dark:text-white">
+                {t("채권·채무 만기 대조로 90일 잔고를 계산합니다")}
               </div>
-              <div className="text-xs text-neutral-500 flex justify-between">
-                <span>{t("유동성 위기 위험")}: <strong className="text-emerald-500 font-bold">0건 (안전)</strong></span>
+              <div className="text-xs text-cyan-600 dark:text-cyan-400 font-semibold">
+                {t("자금 일정 화면에서 보기")} →
               </div>
             </div>
           </div>

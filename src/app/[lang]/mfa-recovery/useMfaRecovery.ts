@@ -68,7 +68,7 @@ export function useMfaRecovery() {
     const user = auth.currentUser;
     if (!user) {
       toast.error(t("사용자 인증 정보를 찾을 수 없습니다."));
-      router.push("/ko/login");
+      router.push("/login");
       return;
     }
     try {

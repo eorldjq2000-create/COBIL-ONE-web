@@ -17,7 +17,7 @@ export function MeetingMessageInput({ newMessage, setNewMessage, isSending, onSu
   return (
     <div className="bg-white dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800 p-4 shrink-0">
       <form onSubmit={onSubmit} className="flex items-end gap-2">
-        <label htmlFor="page-textarea-101" className="shrink-0 p-3 text-neutral-400 hover:text-blue-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl cursor-pointer transition-colors">
+        <label aria-label={t("이미지 첨부")} className="shrink-0 p-3 text-neutral-400 hover:text-blue-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl cursor-pointer transition-colors">
           <input 
             type="file" 
             accept="image/*" 

@@ -39,7 +39,7 @@ export function useMfaChallenge(isOpen: boolean, onSuccess: () => void) {
     setLoading(true);
     try {
       const actionCodeSettings = {
-        url: `${window.location.origin}/ko/mfa-recovery`,
+        url: `${window.location.origin}/${window.location.pathname.split("/")[1] || "ko"}/mfa-recovery`,
         handleCodeInApp: true,
       };
       await sendSignInLinkToEmail(auth, user.email, actionCodeSettings);

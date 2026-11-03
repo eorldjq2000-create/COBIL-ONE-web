@@ -1,7 +1,7 @@
 {
-  "maxFilesOver200": 20,
+  "maxFilesOver200": 9,
   "maxMissingI18nKeys": 102,
-  "maxHardcodedKoreanJsx": 586,
+  "maxHardcodedKoreanJsx": 584,
   "maxDynamicI18nCalls": 95,
   "maxSecretFindings": 0,
   "audit": {
