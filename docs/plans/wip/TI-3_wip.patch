@@ -1,0 +1,2799 @@
+diff --git a/src/app/[lang]/finance/tax-finance/components/TaxFinanceContent.tsx b/src/app/[lang]/finance/tax-finance/components/TaxFinanceContent.tsx
+index a2112c0..1eb279d 100644
+--- a/src/app/[lang]/finance/tax-finance/components/TaxFinanceContent.tsx
++++ b/src/app/[lang]/finance/tax-finance/components/TaxFinanceContent.tsx
+@@ -1,7 +1,7 @@
+ 'use client';
+ 
+ import React from 'react';
+-import { ArrowLeft, RefreshCw, Sparkles, PencilLine, AlertCircle } from "lucide-react";
++import { ArrowLeft, RefreshCw, Sparkles, PencilLine } from "lucide-react";
+ import Link from "next/link";
+ import { useLanguage } from "@/contexts/LanguageContext";
+ import { useAuth } from '@/contexts/AuthContext';
+@@ -9,6 +9,7 @@ import { hasPermission } from '@/utils/permissions/clientPermissions';
+ import { useTaxFinance } from '@/hooks/useTaxFinance';
+ import TaxModal from '@/components/finance/TaxModal';
+ import ManualCardModal from '@/components/finance/ManualCardModal';
++import TaxInvoiceTable from '@/components/finance/tax-invoice/TaxInvoiceTable';
+ 
+ export default function TaxFinanceContent() {
+   const { t, formatCurrency } = useLanguage();
+@@ -17,10 +18,10 @@ export default function TaxFinanceContent() {
+   const {
+     activeTab, setActiveTab, taxInvoices, cardLogs, loading, isScraping,
+     isModalOpen, setIsModalOpen, isManualCardModalOpen, setIsManualCardModalOpen,
+-    isPopbillEnabled, isCodefCardEnabled, invoiceType, setInvoiceType,
++    isCodefCardEnabled, invoiceType, setInvoiceType,
+     client, setClient, supplyAmount, setSupplyAmount, isSubmitting,
+     handleCreateTaxInvoice, handleRunScraping, handleOpenCardManual,
+-    salesTax, purchaseTax, estimatedVatPayable
++    salesTax, purchaseTax, estimatedVatPayable, providerStatus, autoIssueId, clearAutoIssue
+   } = useTaxFinance();
+ 
+   return (
+@@ -40,21 +41,23 @@ export default function TaxFinanceContent() {
+           <button 
+             onClick={() => setIsModalOpen(true)} 
+             className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs shadow transition ${
+-              isPopbillEnabled 
++              providerStatus.configured
+                 ? 'bg-blue-600 hover:bg-blue-700 text-white' 
+                 : 'bg-neutral-800 hover:bg-neutral-900 dark:bg-neutral-100 dark:hover:bg-white text-white dark:text-neutral-900'
+             }`}
+           >
+-            {isPopbillEnabled ? (
++            {providerStatus.configured ? (
+               <Sparkles className="w-4 h-4 text-yellow-300" />
+             ) : (
+               <PencilLine className="w-4 h-4" />
+             )}
+-            {t('세금계산서 대장 등록 (국세청 미전송)')}
++            {providerStatus.configured ? t('세금계산서 등록') : t('세금계산서 대장 등록 (국세청 미전송)')}
+           </button>
+-          {isPopbillEnabled && (
+-            <span className="text-[11px] text-neutral-400">
+-              {t('팝빌 자동 발행 준비 중')}
++          {providerStatus.loaded && (
++            <span className={`text-[11px] ${providerStatus.configured ? 'text-blue-500' : 'text-neutral-400'}`}>
++              {providerStatus.configured
++                ? (providerStatus.testMode ? t('자동 발행 시험 모드 — 국세청 미전송') : t('자동 발행 연결됨 — 저장 후 목록에서 발행'))
++                : t('자동 발행 미연결 — 홈택스에서 직접 발행 후 대장 기록')}
+             </span>
+           )}
+           {(isCodefCardEnabled || canWriteFinance) && (
+@@ -103,53 +106,10 @@ export default function TaxFinanceContent() {
+ 
+       {activeTab === 'vat' ? (
+         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
+-          {loading ? <div className="h-16 bg-neutral-100 dark:bg-neutral-800 rounded-xl animate-pulse" /> : taxInvoices.length === 0 ? (
+-            <div className="p-8 text-center bg-neutral-50 dark:bg-neutral-950 rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 space-y-3">
+-              <AlertCircle className="w-10 h-10 text-neutral-400 mx-auto" />
+-              <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('등록된 세금계산서 발행 기록이 없습니다.')}</p>
+-            </div>
+-          ) : (
+-            <div className="overflow-x-auto">
+-              <table className="w-full min-w-[550px] text-left text-xs">
+-                <thead>
+-                  <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-400 font-extrabold uppercase">
+-                    <th className="py-2.5 px-3">{t('승인번호')}</th>
+-                    <th className="py-2.5 px-3">{t('구분')}</th>
+-                    <th className="py-2.5 px-3">{t('거래처명')}</th>
+-                    <th className="py-2.5 px-3 text-right">{t('공급가액')}</th>
+-                    <th className="py-2.5 px-3 text-right">{t('세액(10%)')}</th>
+-                    <th className="py-2.5 px-3 text-center">{t('상태')}</th>
+-                  </tr>
+-                </thead>
+-                <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800 font-mono">
+-                  {taxInvoices.map((inv) => (
+-                    <tr key={inv.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
+-                      <td className="py-3 px-3 font-bold text-neutral-900 dark:text-white">{inv.app_no}</td>
+-                      <td className="py-3 px-3">
+-                        <span className={`px-2 py-0.5 rounded text-[11px] font-black ${
+-                          inv.type === '매출' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'
+-                        }`}>
+-                          {inv.type}
+-                        </span>
+-                      </td>
+-                      <td className="py-3 px-3 font-bold">{inv.client}</td>
+-                      <td className="py-3 px-3 text-right">{formatCurrency(inv.supply_amount)}</td>
+-                      <td className="py-3 px-3 text-right font-bold text-blue-600">{formatCurrency(inv.tax_amount)}</td>
+-                      <td className="py-3 px-3 text-center">
+-                        <span className={`px-2 py-0.5 rounded text-[11px] font-black ${
+-                          inv.status === 'ISSUE_PENDING'
+-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+-                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+-                        }`}>
+-                          {inv.status === 'ISSUE_PENDING' ? t('국세청 미전송(내부 기록)') : inv.status}
+-                        </span>
+-                      </td>
+-                    </tr>
+-                  ))}
+-                </tbody>
+-              </table>
+-            </div>
+-          )}
++          <TaxInvoiceTable
++            invoices={taxInvoices} loading={loading} providerReady={providerStatus.configured} canWrite={canWriteFinance}
++            autoIssueId={autoIssueId} onAutoIssueHandled={clearAutoIssue}
++          />
+         </div>
+       ) : (
+         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
+diff --git a/src/app/api/settings/integrations/route.ts b/src/app/api/settings/integrations/route.ts
+index 2a80592..d29eec2 100644
+--- a/src/app/api/settings/integrations/route.ts
++++ b/src/app/api/settings/integrations/route.ts
+@@ -11,6 +11,7 @@ import { toEpochMs } from '@/lib/subscription/trialRule';
+ import { isAuditManager } from '@/utils/permissions/auditManager';
+ import { resolveTrackingProvider, countApprovedContracts } from '@/lib/integrations/parcelStatusInput';
+ import { ALLOWED_CARRIER_CODES } from '@/lib/logistics/parcel/contractInput';
++import { taxProviderMode } from '@/lib/finance/taxInvoice/issueFlow/providerGate.server';
+ 
+ async function getDoc(db: any, path: string) {
+   if (typeof db.doc === 'function') {
+@@ -68,6 +69,7 @@ export async function GET(req: NextRequest) {
+     const vatSnap = await getDoc(adminDb, `Companies/${cc}/Settings/VatApiConfig`);
+     const vatData = vatSnap.exists ? vatSnap.data() : null;
+     const vatProvider = vatData?.provider || null;
++    const taxInvoiceProvider = typeof adminDb.collection === 'function' ? await taxProviderMode(adminDb) : null;
+ 
+     // 5. env backup bucket
+     const backupBucketConfigured = Boolean(process.env.FIRESTORE_BACKUP_BUCKET?.trim());
+@@ -123,6 +125,7 @@ export async function GET(req: NextRequest) {
+       codefCardEnabled,
+       codefCardConnected,
+       vatProvider,
++      taxInvoiceProvider,
+       backupBucketConfigured,
+       publicApiEnabled,
+       webhookEnabled,
+diff --git a/src/components/settings/tabs/IntegrationCenterCard.tsx b/src/components/settings/tabs/IntegrationCenterCard.tsx
+index f7bcec4..9202876 100644
+--- a/src/components/settings/tabs/IntegrationCenterCard.tsx
++++ b/src/components/settings/tabs/IntegrationCenterCard.tsx
+@@ -57,6 +57,9 @@ function getIntegrationDetail(detail: string, t: (k: string) => string): string
+     case '카드사 연결 필요': return t('카드사 연결 필요');
+     case '회사 설정에서 켜기': return t('회사 설정에서 켜기');
+     case '대장 등록 — 국세청 미전송, 자동 발행 준비 중': return t('대장 등록 — 국세청 미전송, 자동 발행 준비 중');
++    case '팝빌 자동 발행 연결됨': return t('팝빌 자동 발행 연결됨');
++    case '팝빌 시험 모드 — 국세청 미전송': return t('팝빌 시험 모드 — 국세청 미전송');
++    case '모의 발행만 가능 — 국세청 미전송': return t('모의 발행만 가능 — 국세청 미전송');
+     case '합계표 엑셀 업로드': return t('합계표 엑셀 업로드');
+     case '엑셀 업로드': return t('엑셀 업로드');
+     case '포털 양식': return t('포털 양식');
+diff --git a/src/hooks/tax-finance/types.ts b/src/hooks/tax-finance/types.ts
+index d78177d..63b6bcd 100644
+--- a/src/hooks/tax-finance/types.ts
++++ b/src/hooks/tax-finance/types.ts
+@@ -7,6 +7,16 @@ export interface TaxInvoice {
+   tax_amount: number;
+   status: string;
+   app_no: string;
++  client_id?: string;
++  // TI-3 발행 흐름 필드(옛 문서엔 없음)
++  issue_state?: string;
++  issue_type?: string;
++  nts_status?: string;
++  nts_confirm_no?: string;
++  provider_env?: string;
++  reconcile_state?: string;
++  write_date?: string;
++  [key: string]: unknown;
+ }
+ 
+ export interface CardTransaction {
+diff --git a/src/hooks/useTaxFinance.tsx b/src/hooks/useTaxFinance.tsx
+index c36be3a..c7f852d 100644
+--- a/src/hooks/useTaxFinance.tsx
++++ b/src/hooks/useTaxFinance.tsx
+@@ -1,6 +1,6 @@
+ "use client";
+ 
+-import React, { useState, useEffect } from "react";
++import React, { useState, useEffect, useCallback } from "react";
+ import { vatOf } from "@/lib/sales/orderAmounts"; import { useAuth } from "@/contexts/AuthContext";
+ import { useLanguage } from "@/contexts/LanguageContext";
+ import { toast } from "sonner";
+@@ -10,6 +10,8 @@ import { collection, query, limit, getDocs, doc, getDoc } from "firebase/firesto
+ import { TaxInvoice, CardTransaction } from "./tax-finance/types";
+ import { useApiConfigState } from "./tax-finance/useApiConfigState";
+ import { useTaxSubscriptions } from "./tax-finance/useTaxSubscriptions";
++import { useTaxProviderStatus } from "./tax-finance/useTaxProviderStatus";
++import { invoiceBadge } from "@/lib/finance/taxInvoice/issueFlow/invoiceBadge";
+ 
+ export type { TaxInvoice, CardTransaction };
+ 
+@@ -43,6 +45,9 @@ export function useTaxFinance() {
+ 
+   // 1 & 2. Firestore 실시간 구독 (TaxInvoices & CardTransactions)
+   const { taxInvoices, cardLogs, loading } = useTaxSubscriptions(appUser?.company_code ?? undefined);
++  const providerStatus = useTaxProviderStatus(appUser?.company_code ?? undefined);
++  const [autoIssueId, setAutoIssueId] = useState(null as string | null);
++  const clearAutoIssue = useCallback(function clearAutoIssueId() { setAutoIssueId(null); }, []);
+ 
+   // 세금계산서 발급 등록
+   const handleCreateTaxInvoice = async (e: React.FormEvent) => {
+@@ -97,7 +102,13 @@ export function useTaxFinance() {
+         throw new Error(result.error || 'Failed to create tax invoice');
+       }
+ 
+-      toast.success('전자세금계산서 발행 연동 준비 중 — 발행 대기로 저장되었습니다.');
++      // 자동 발행이 연결돼 있으면 저장 직후 발행 창을 연다(실제 결과는 발행 응답으로만 안내)
++      if (providerStatus.configured && invoiceType === '매출' && typeof result.id === 'string') {
++        setAutoIssueId(result.id);
++        toast.success(t('대장에 저장되었습니다. 공급받는자 정보를 입력해 발행하세요.'));
++      } else {
++        toast.success(t('대장에 저장되었습니다(국세청 미전송). 자동 발행이 연결되지 않아 홈택스에서 직접 발행해 주세요.'));
++      }
+       setClient("");
+       setSupplyAmount("");
+       setIsModalOpen(false);
+@@ -144,8 +155,10 @@ export function useTaxFinance() {
+     setIsManualCardModalOpen(true);
+   };
+ 
+-  const salesTax = taxInvoices.filter(i => i.type === '매출').reduce((acc, curr) => acc + curr.tax_amount, 0);
+-  const purchaseTax = taxInvoices.filter(i => i.type === '매입').reduce((acc, curr) => acc + curr.tax_amount, 0);
++  // 발행취소·시험 발행은 부가세 집계에서 뺀다(displayState.isLedgerCounted)
++  const counted = taxInvoices.filter((inv) => invoiceBadge(inv).isLedgerCounted);
++  const salesTax = counted.filter(i => i.type === '매출').reduce((acc, curr) => acc + curr.tax_amount, 0);
++  const purchaseTax = counted.filter(i => i.type === '매입').reduce((acc, curr) => acc + curr.tax_amount, 0);
+   const estimatedVatPayable = salesTax - purchaseTax;
+ 
+   return {
+@@ -174,6 +187,9 @@ export function useTaxFinance() {
+     salesTax,
+     purchaseTax,
+     estimatedVatPayable,
+-    clients
++    clients,
++    providerStatus,
++    autoIssueId,
++    clearAutoIssue,
+   };
+ }
+diff --git a/src/lib/integrations/integrationStatus.ts b/src/lib/integrations/integrationStatus.ts
+index 62645e2..af983b7 100644
+--- a/src/lib/integrations/integrationStatus.ts
++++ b/src/lib/integrations/integrationStatus.ts
+@@ -18,6 +18,8 @@ export interface BuildIntegrationRowsInput {
+   codefCardConnected: boolean;
+   vatProvider: string | null;
+   backupBucketConfigured: boolean;
++  /** TI-3: 서버 공급자 모드(키 복호화까지 성공했을 때만). 없으면 수동(대장 기록) */
++  taxInvoiceProvider?: 'live' | 'test' | 'mock' | null;
+   publicApiEnabled?: boolean;
+   webhookEnabled?: boolean;
+   planPaid?: boolean;
+@@ -31,6 +33,13 @@ export interface BuildIntegrationRowsInput {
+   };
+ }
+ 
++function taxInvoiceRow(mode: BuildIntegrationRowsInput['taxInvoiceProvider']): IntegrationRow {
++  if (mode === 'live') return { id: 'tax_invoice', state: 'CONNECTED', detail: '팝빌 자동 발행 연결됨' };
++  if (mode === 'test') return { id: 'tax_invoice', state: 'CONNECTED', detail: '팝빌 시험 모드 — 국세청 미전송' };
++  if (mode === 'mock') return { id: 'tax_invoice', state: 'MANUAL', detail: '모의 발행만 가능 — 국세청 미전송' };
++  return { id: 'tax_invoice', state: 'MANUAL', detail: '대장 등록 — 국세청 미전송, 자동 발행 준비 중' };
++}
++
+ export function buildIntegrationRows(input: BuildIntegrationRowsInput): IntegrationRow[] {
+   const {
+     trackingConfigured,
+@@ -114,11 +123,7 @@ export function buildIntegrationRows(input: BuildIntegrationRowsInput): Integrat
+         ? '카드사 연결 필요'
+         : '회사 설정에서 켜기',
+     },
+-    {
+-      id: 'tax_invoice',
+-      state: 'MANUAL',
+-      detail: '대장 등록 — 국세청 미전송, 자동 발행 준비 중',
+-    },
++    taxInvoiceRow(input.taxInvoiceProvider),
+     {
+       id: 'hometax',
+       state: 'MANUAL',
+diff --git a/src/locales/en.json b/src/locales/en.json
+index 3ff5266..e1cb9fc 100644
+--- a/src/locales/en.json
++++ b/src/locales/en.json
+@@ -8597,5 +8597,72 @@
+   "견적서 [{no}] 건을 정식 수주로 전환하시겠습니까?": "Convert quotation [{no}] to a sales order?",
+   "수주 번호 [{no}] 건으로 성공적으로 전환되었습니다!": "Converted to sales order [{no}].",
+   "수주 전환 실패": "Conversion failed",
+-  "수주 전환 중 오류가 발생했습니다.": "Failed to convert to an order."
++  "수주 전환 중 오류가 발생했습니다.": "Failed to convert to an order.",
++  "세금계산서 발행 기록과 법인카드 승인내역(CODEF) 동기화 · 국세청 전송은 외부 발행 서비스에서 진행": "Tax invoice records and corporate card approvals (CODEF) sync · NTS transmission via the external issuing service",
++  "자동 발행 시험 모드 — 국세청 미전송": "Auto-issue test mode — not sent to NTS",
++  "자동 발행 연결됨 — 저장 후 목록에서 발행": "Auto-issue connected — save, then issue from the list",
++  "자동 발행 미연결 — 홈택스에서 직접 발행 후 대장 기록": "Auto-issue not connected — issue on Hometax, then record in the ledger",
++  "세금계산서 발행대장": "Tax invoice register",
++  "법인카드 승인내역(CODEF)": "Corporate card approvals (CODEF)",
++  "발행취소": "Cancel issuance",
++  "국세청 전송 전에만 취소할 수 있습니다. 전송 후에는 수정발행을 이용하세요.": "Cancellation is only possible before NTS transmission. After that, use an amended invoice.",
++  "취소 사유": "Cancellation reason",
++  "국세청 전송 완료": "Sent to NTS",
++  "시험 발행": "Test issuance",
++  "승인번호 충돌 — 대사 필요": "Approval number conflict — reconciliation needed",
++  "역발행 거부·취소": "Reverse issuance refused/canceled",
++  "공급자 발행 대기": "Awaiting supplier issuance",
++  "발행 확인 필요(자동 확인 실패 — 관리자 확인)": "Issuance needs review (auto check failed — admin review)",
++  "발행 완료(수기 확인)": "Issued (manually confirmed)",
++  "국세청 전송 대기": "Awaiting NTS transmission",
++  "국세청 전송 실패": "NTS transmission failed",
++  "발행 확인 중": "Confirming issuance",
++  "국세청 미전송(내부 기록)": "Not sent to NTS (internal record)",
++  "등록된 세금계산서 발행 기록이 없습니다.": "No tax invoice records yet.",
++  "발행 작업": "Issuance actions",
++  "수정발행": "Amend",
++  "전자세금계산서 발행": "Issue e-tax invoice",
++  "국세청 발행": "Issue to NTS",
++  "공급받는자 사업자등록번호": "Buyer business registration number",
++  "담당자 이메일(선택)": "Contact email (optional)",
++  "품목명(비우면 공급가액)": "Item name (blank = supply amount)",
++  "같은 거래처·작성일·공급가액으로 발행한 세금계산서가 있습니다.": "A tax invoice with the same client, date and supply amount already exists.",
++  "중복 발행이 아님을 확인했습니다.": "I confirm this is not a duplicate.",
++  "수정세금계산서 발행": "Issue amended tax invoice",
++  "원본 승인번호": "Original approval number",
++  "1. 기재사항 착오·정정": "1. Correction of entries",
++  "2. 공급가액 변동": "2. Change in supply amount",
++  "3. 환입": "3. Returned goods",
++  "4. 계약의 해제": "4. Contract termination",
++  "5. 내국신용장 사후 개설": "5. Local L/C opened afterwards",
++  "6. 착오에 의한 이중 발급": "6. Duplicate issuance by mistake",
++  "정정 공급가액(비우면 원본과 같음)": "Corrected supply amount (blank = same as original)",
++  "변동 공급가액(감소는 음수)": "Supply amount change (negative to decrease)",
++  "환입 공급가액": "Returned supply amount",
++  "수정 사유에 따라 원본 상쇄(음수) 계산서와 새 계산서가 함께 발행될 수 있습니다.": "Depending on the reason, an offsetting (negative) invoice and a new invoice may both be issued.",
++  "팝빌 자동 발행 연결됨": "Popbill auto-issue connected",
++  "팝빌 시험 모드 — 국세청 미전송": "Popbill test mode — not sent to NTS",
++  "모의 발행만 가능 — 국세청 미전송": "Mock issuance only — not sent to NTS",
++  "자동 발행이 연결되지 않았습니다. 홈택스에서 직접 발행한 뒤 대장에 기록해 주세요.": "Auto-issue is not connected. Please issue on Hometax and record it in the ledger.",
++  "발행 결과를 아직 확인하지 못했습니다. 잠시 후 상태를 새로고침해 주세요.": "The issuance result is not confirmed yet. Please refresh the status shortly.",
++  "발행 서비스가 요청을 거부했습니다.": "The issuing service rejected the request.",
++  "발행 기한(확정신고 기한)이 지나 발행할 수 없습니다.": "The issuance deadline (final return deadline) has passed.",
++  "작성일이 오늘 이후입니다.": "The invoice date is in the future.",
++  "설정 > 회사 정보에서 상호·사업자번호·대표자·주소를 먼저 입력해 주세요.": "Please enter the company name, business number, CEO and address in Settings > Company info first.",
++  "회사 사업자등록번호가 올바르지 않습니다.": "The company business registration number is invalid.",
++  "공급받는자 사업자등록번호가 올바르지 않습니다.": "The buyer business registration number is invalid.",
++  "현재 상태에서는 할 수 없는 작업입니다.": "This action is not allowed in the current state.",
++  "국세청 전송이 끝난 세금계산서는 취소할 수 없습니다. 수정발행을 이용해 주세요.": "Invoices already sent to NTS cannot be canceled. Please use an amended invoice.",
++  "같은 요청을 처리 중입니다. 잠시 후 상태를 새로고침해 주세요.": "The same request is being processed. Please refresh the status shortly.",
++  "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.": "Too many requests. Please try again shortly.",
++  "세금계산서 내용을 만들 수 없습니다.": "The tax invoice content could not be built.",
++  "세금계산서 처리 중 오류가 발생했습니다.": "An error occurred while processing the tax invoice.",
++  "발행되었습니다. 발행 기한이 지나 지연발행 가산세 대상일 수 있습니다.": "Issued. Because the deadline passed, a late-issuance penalty may apply.",
++  "발행되었습니다. 국세청 전송 결과는 상태 새로고침으로 확인하세요.": "Issued. Refresh the status to see the NTS transmission result.",
++  "수정세금계산서가 발행되었습니다.": "The amended tax invoice was issued.",
++  "발행이 취소되었습니다.": "Issuance canceled.",
++  "상태가 갱신되었습니다.": "Status updated.",
++  "변경된 상태가 없습니다.": "No status change.",
++  "대장에 저장되었습니다. 공급받는자 정보를 입력해 발행하세요.": "Saved to the ledger. Enter the buyer details to issue.",
++  "대장에 저장되었습니다(국세청 미전송). 자동 발행이 연결되지 않아 홈택스에서 직접 발행해 주세요.": "Saved to the ledger (not sent to NTS). Auto-issue is not connected, so please issue on Hometax."
+ }
+diff --git a/src/locales/ja.json b/src/locales/ja.json
+index 4fb4983..d16fad0 100644
+--- a/src/locales/ja.json
++++ b/src/locales/ja.json
+@@ -8571,5 +8571,72 @@
+   "견적서 [{no}] 건을 정식 수주로 전환하시겠습니까?": "見積書 [{no}] を正式受注に変換しますか?",
+   "수주 번호 [{no}] 건으로 성공적으로 전환되었습니다!": "受注番号 [{no}] に変換しました!",
+   "수주 전환 실패": "受注変換失敗",
+-  "수주 전환 중 오류가 발생했습니다.": "受注変換中にエラーが発生しました。"
++  "수주 전환 중 오류가 발생했습니다.": "受注変換中にエラーが発生しました。",
++  "세금계산서 발행 기록과 법인카드 승인내역(CODEF) 동기화 · 국세청 전송은 외부 발행 서비스에서 진행": "税金計算書の発行記録と法人カード承認履歴(CODEF)の同期・国税庁送信は外部発行サービスで実施",
++  "자동 발행 시험 모드 — 국세청 미전송": "自動発行テストモード — 国税庁未送信",
++  "자동 발행 연결됨 — 저장 후 목록에서 발행": "自動発行接続済み — 保存後に一覧から発行",
++  "자동 발행 미연결 — 홈택스에서 직접 발행 후 대장 기록": "自動発行未接続 — ホームタックスで直接発行後に台帳へ記録",
++  "세금계산서 발행대장": "税金計算書発行台帳",
++  "법인카드 승인내역(CODEF)": "法人カード承認履歴(CODEF)",
++  "발행취소": "発行取消",
++  "국세청 전송 전에만 취소할 수 있습니다. 전송 후에는 수정발행을 이용하세요.": "国税庁送信前のみ取消できます。送信後は修正発行をご利用ください。",
++  "취소 사유": "取消理由",
++  "국세청 전송 완료": "国税庁送信完了",
++  "시험 발행": "テスト発行",
++  "승인번호 충돌 — 대사 필요": "承認番号の衝突 — 照合が必要",
++  "역발행 거부·취소": "逆発行 拒否・取消",
++  "공급자 발행 대기": "供給者の発行待ち",
++  "발행 확인 필요(자동 확인 실패 — 관리자 확인)": "発行確認が必要(自動確認失敗 — 管理者確認)",
++  "발행 완료(수기 확인)": "発行完了(手動確認)",
++  "국세청 전송 대기": "国税庁送信待ち",
++  "국세청 전송 실패": "国税庁送信失敗",
++  "발행 확인 중": "発行確認中",
++  "국세청 미전송(내부 기록)": "国税庁未送信(内部記録)",
++  "등록된 세금계산서 발행 기록이 없습니다.": "登録された税金計算書の発行記録がありません。",
++  "발행 작업": "発行操作",
++  "수정발행": "修正発行",
++  "전자세금계산서 발행": "電子税金計算書の発行",
++  "국세청 발행": "国税庁へ発行",
++  "공급받는자 사업자등록번호": "供給を受ける者の事業者登録番号",
++  "담당자 이메일(선택)": "担当者メール(任意)",
++  "품목명(비우면 공급가액)": "品目名(空欄なら供給価額)",
++  "같은 거래처·작성일·공급가액으로 발행한 세금계산서가 있습니다.": "同じ取引先・作成日・供給価額で発行した税金計算書があります。",
++  "중복 발행이 아님을 확인했습니다.": "重複発行ではないことを確認しました。",
++  "수정세금계산서 발행": "修正税金計算書の発行",
++  "원본 승인번호": "元の承認番号",
++  "1. 기재사항 착오·정정": "1. 記載事項の錯誤・訂正",
++  "2. 공급가액 변동": "2. 供給価額の変動",
++  "3. 환입": "3. 返品",
++  "4. 계약의 해제": "4. 契約の解除",
++  "5. 내국신용장 사후 개설": "5. 内国信用状の事後開設",
++  "6. 착오에 의한 이중 발급": "6. 錯誤による二重発行",
++  "정정 공급가액(비우면 원본과 같음)": "訂正供給価額(空欄なら元と同じ)",
++  "변동 공급가액(감소는 음수)": "変動供給価額(減少はマイナス)",
++  "환입 공급가액": "返品供給価額",
++  "수정 사유에 따라 원본 상쇄(음수) 계산서와 새 계산서가 함께 발행될 수 있습니다.": "修正理由により、元を相殺する(マイナス)計算書と新しい計算書が同時に発行される場合があります。",
++  "팝빌 자동 발행 연결됨": "Popbill自動発行接続済み",
++  "팝빌 시험 모드 — 국세청 미전송": "Popbillテストモード — 国税庁未送信",
++  "모의 발행만 가능 — 국세청 미전송": "模擬発行のみ — 国税庁未送信",
++  "자동 발행이 연결되지 않았습니다. 홈택스에서 직접 발행한 뒤 대장에 기록해 주세요.": "自動発行が接続されていません。ホームタックスで直接発行してから台帳に記録してください。",
++  "발행 결과를 아직 확인하지 못했습니다. 잠시 후 상태를 새로고침해 주세요.": "発行結果をまだ確認できていません。しばらくしてから状態を更新してください。",
++  "발행 서비스가 요청을 거부했습니다.": "発行サービスがリクエストを拒否しました。",
++  "발행 기한(확정신고 기한)이 지나 발행할 수 없습니다.": "発行期限(確定申告期限)を過ぎたため発行できません。",
++  "작성일이 오늘 이후입니다.": "作成日が今日より後です。",
++  "설정 > 회사 정보에서 상호·사업자번호·대표자·주소를 먼저 입력해 주세요.": "設定 > 会社情報で商号・事業者番号・代表者・住所を先に入力してください。",
++  "회사 사업자등록번호가 올바르지 않습니다.": "会社の事業者登録番号が正しくありません。",
++  "공급받는자 사업자등록번호가 올바르지 않습니다.": "供給を受ける者の事業者登録番号が正しくありません。",
++  "현재 상태에서는 할 수 없는 작업입니다.": "現在の状態ではできない操作です。",
++  "국세청 전송이 끝난 세금계산서는 취소할 수 없습니다. 수정발행을 이용해 주세요.": "国税庁送信済みの税金計算書は取消できません。修正発行をご利用ください。",
++  "같은 요청을 처리 중입니다. 잠시 후 상태를 새로고침해 주세요.": "同じリクエストを処理中です。しばらくしてから状態を更新してください。",
++  "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.": "リクエストが多すぎます。しばらくしてから再試行してください。",
++  "세금계산서 내용을 만들 수 없습니다.": "税金計算書の内容を作成できません。",
++  "세금계산서 처리 중 오류가 발생했습니다.": "税金計算書の処理中にエラーが発生しました。",
++  "발행되었습니다. 발행 기한이 지나 지연발행 가산세 대상일 수 있습니다.": "発行されました。発行期限を過ぎたため遅延発行加算税の対象となる場合があります。",
++  "발행되었습니다. 국세청 전송 결과는 상태 새로고침으로 확인하세요.": "発行されました。国税庁送信結果は状態更新で確認してください。",
++  "수정세금계산서가 발행되었습니다.": "修正税金計算書が発行されました。",
++  "발행이 취소되었습니다.": "発行が取り消されました。",
++  "상태가 갱신되었습니다.": "状態が更新されました。",
++  "변경된 상태가 없습니다.": "変更された状態はありません。",
++  "대장에 저장되었습니다. 공급받는자 정보를 입력해 발행하세요.": "台帳に保存しました。供給を受ける者の情報を入力して発行してください。",
++  "대장에 저장되었습니다(국세청 미전송). 자동 발행이 연결되지 않아 홈택스에서 직접 발행해 주세요.": "台帳に保存しました(国税庁未送信)。自動発行が未接続のため、ホームタックスで直接発行してください。"
+ }
+diff --git a/src/locales/ko.json b/src/locales/ko.json
+index 9da0d25..a2e4975 100644
+--- a/src/locales/ko.json
++++ b/src/locales/ko.json
+@@ -8726,5 +8726,72 @@
+   "견적서 [{no}] 건을 정식 수주로 전환하시겠습니까?": "견적서 [{no}] 건을 정식 수주로 전환하시겠습니까?",
+   "수주 번호 [{no}] 건으로 성공적으로 전환되었습니다!": "수주 번호 [{no}] 건으로 성공적으로 전환되었습니다!",
+   "수주 전환 실패": "수주 전환 실패",
+-  "수주 전환 중 오류가 발생했습니다.": "수주 전환 중 오류가 발생했습니다."
++  "수주 전환 중 오류가 발생했습니다.": "수주 전환 중 오류가 발생했습니다.",
++  "세금계산서 발행 기록과 법인카드 승인내역(CODEF) 동기화 · 국세청 전송은 외부 발행 서비스에서 진행": "세금계산서 발행 기록과 법인카드 승인내역(CODEF) 동기화 · 국세청 전송은 외부 발행 서비스에서 진행",
++  "자동 발행 시험 모드 — 국세청 미전송": "자동 발행 시험 모드 — 국세청 미전송",
++  "자동 발행 연결됨 — 저장 후 목록에서 발행": "자동 발행 연결됨 — 저장 후 목록에서 발행",
++  "자동 발행 미연결 — 홈택스에서 직접 발행 후 대장 기록": "자동 발행 미연결 — 홈택스에서 직접 발행 후 대장 기록",
++  "세금계산서 발행대장": "세금계산서 발행대장",
++  "법인카드 승인내역(CODEF)": "법인카드 승인내역(CODEF)",
++  "발행취소": "발행취소",
++  "국세청 전송 전에만 취소할 수 있습니다. 전송 후에는 수정발행을 이용하세요.": "국세청 전송 전에만 취소할 수 있습니다. 전송 후에는 수정발행을 이용하세요.",
++  "취소 사유": "취소 사유",
++  "국세청 전송 완료": "국세청 전송 완료",
++  "시험 발행": "시험 발행",
++  "승인번호 충돌 — 대사 필요": "승인번호 충돌 — 대사 필요",
++  "역발행 거부·취소": "역발행 거부·취소",
++  "공급자 발행 대기": "공급자 발행 대기",
++  "발행 확인 필요(자동 확인 실패 — 관리자 확인)": "발행 확인 필요(자동 확인 실패 — 관리자 확인)",
++  "발행 완료(수기 확인)": "발행 완료(수기 확인)",
++  "국세청 전송 대기": "국세청 전송 대기",
++  "국세청 전송 실패": "국세청 전송 실패",
++  "발행 확인 중": "발행 확인 중",
++  "국세청 미전송(내부 기록)": "국세청 미전송(내부 기록)",
++  "등록된 세금계산서 발행 기록이 없습니다.": "등록된 세금계산서 발행 기록이 없습니다.",
++  "발행 작업": "발행 작업",
++  "수정발행": "수정발행",
++  "전자세금계산서 발행": "전자세금계산서 발행",
++  "국세청 발행": "국세청 발행",
++  "공급받는자 사업자등록번호": "공급받는자 사업자등록번호",
++  "담당자 이메일(선택)": "담당자 이메일(선택)",
++  "품목명(비우면 공급가액)": "품목명(비우면 공급가액)",
++  "같은 거래처·작성일·공급가액으로 발행한 세금계산서가 있습니다.": "같은 거래처·작성일·공급가액으로 발행한 세금계산서가 있습니다.",
++  "중복 발행이 아님을 확인했습니다.": "중복 발행이 아님을 확인했습니다.",
++  "수정세금계산서 발행": "수정세금계산서 발행",
++  "원본 승인번호": "원본 승인번호",
++  "1. 기재사항 착오·정정": "1. 기재사항 착오·정정",
++  "2. 공급가액 변동": "2. 공급가액 변동",
++  "3. 환입": "3. 환입",
++  "4. 계약의 해제": "4. 계약의 해제",
++  "5. 내국신용장 사후 개설": "5. 내국신용장 사후 개설",
++  "6. 착오에 의한 이중 발급": "6. 착오에 의한 이중 발급",
++  "정정 공급가액(비우면 원본과 같음)": "정정 공급가액(비우면 원본과 같음)",
++  "변동 공급가액(감소는 음수)": "변동 공급가액(감소는 음수)",
++  "환입 공급가액": "환입 공급가액",
++  "수정 사유에 따라 원본 상쇄(음수) 계산서와 새 계산서가 함께 발행될 수 있습니다.": "수정 사유에 따라 원본 상쇄(음수) 계산서와 새 계산서가 함께 발행될 수 있습니다.",
++  "팝빌 자동 발행 연결됨": "팝빌 자동 발행 연결됨",
++  "팝빌 시험 모드 — 국세청 미전송": "팝빌 시험 모드 — 국세청 미전송",
++  "모의 발행만 가능 — 국세청 미전송": "모의 발행만 가능 — 국세청 미전송",
++  "자동 발행이 연결되지 않았습니다. 홈택스에서 직접 발행한 뒤 대장에 기록해 주세요.": "자동 발행이 연결되지 않았습니다. 홈택스에서 직접 발행한 뒤 대장에 기록해 주세요.",
++  "발행 결과를 아직 확인하지 못했습니다. 잠시 후 상태를 새로고침해 주세요.": "발행 결과를 아직 확인하지 못했습니다. 잠시 후 상태를 새로고침해 주세요.",
++  "발행 서비스가 요청을 거부했습니다.": "발행 서비스가 요청을 거부했습니다.",
++  "발행 기한(확정신고 기한)이 지나 발행할 수 없습니다.": "발행 기한(확정신고 기한)이 지나 발행할 수 없습니다.",
++  "작성일이 오늘 이후입니다.": "작성일이 오늘 이후입니다.",
++  "설정 > 회사 정보에서 상호·사업자번호·대표자·주소를 먼저 입력해 주세요.": "설정 > 회사 정보에서 상호·사업자번호·대표자·주소를 먼저 입력해 주세요.",
++  "회사 사업자등록번호가 올바르지 않습니다.": "회사 사업자등록번호가 올바르지 않습니다.",
++  "공급받는자 사업자등록번호가 올바르지 않습니다.": "공급받는자 사업자등록번호가 올바르지 않습니다.",
++  "현재 상태에서는 할 수 없는 작업입니다.": "현재 상태에서는 할 수 없는 작업입니다.",
++  "국세청 전송이 끝난 세금계산서는 취소할 수 없습니다. 수정발행을 이용해 주세요.": "국세청 전송이 끝난 세금계산서는 취소할 수 없습니다. 수정발행을 이용해 주세요.",
++  "같은 요청을 처리 중입니다. 잠시 후 상태를 새로고침해 주세요.": "같은 요청을 처리 중입니다. 잠시 후 상태를 새로고침해 주세요.",
++  "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.": "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
++  "세금계산서 내용을 만들 수 없습니다.": "세금계산서 내용을 만들 수 없습니다.",
++  "세금계산서 처리 중 오류가 발생했습니다.": "세금계산서 처리 중 오류가 발생했습니다.",
++  "발행되었습니다. 발행 기한이 지나 지연발행 가산세 대상일 수 있습니다.": "발행되었습니다. 발행 기한이 지나 지연발행 가산세 대상일 수 있습니다.",
++  "발행되었습니다. 국세청 전송 결과는 상태 새로고침으로 확인하세요.": "발행되었습니다. 국세청 전송 결과는 상태 새로고침으로 확인하세요.",
++  "수정세금계산서가 발행되었습니다.": "수정세금계산서가 발행되었습니다.",
++  "발행이 취소되었습니다.": "발행이 취소되었습니다.",
++  "상태가 갱신되었습니다.": "상태가 갱신되었습니다.",
++  "변경된 상태가 없습니다.": "변경된 상태가 없습니다.",
++  "대장에 저장되었습니다. 공급받는자 정보를 입력해 발행하세요.": "대장에 저장되었습니다. 공급받는자 정보를 입력해 발행하세요.",
++  "대장에 저장되었습니다(국세청 미전송). 자동 발행이 연결되지 않아 홈택스에서 직접 발행해 주세요.": "대장에 저장되었습니다(국세청 미전송). 자동 발행이 연결되지 않아 홈택스에서 직접 발행해 주세요."
+ }
+diff --git a/src/locales/zh.json b/src/locales/zh.json
+index 988f3c6..d835a75 100644
+--- a/src/locales/zh.json
++++ b/src/locales/zh.json
+@@ -8569,5 +8569,72 @@
+   "견적서 [{no}] 건을 정식 수주로 전환하시겠습니까?": "要将报价单 [{no}] 转为正式订单吗?",
+   "수주 번호 [{no}] 건으로 성공적으로 전환되었습니다!": "已成功转为订单 [{no}]!",
+   "수주 전환 실패": "转换订单失败",
+-  "수주 전환 중 오류가 발생했습니다.": "转为订单时出错。"
++  "수주 전환 중 오류가 발생했습니다.": "转为订单时出错。",
++  "세금계산서 발행 기록과 법인카드 승인내역(CODEF) 동기화 · 국세청 전송은 외부 발행 서비스에서 진행": "税务发票开具记录与法人卡审批明细(CODEF)同步 · 国税厅传送通过外部开票服务进行",
++  "자동 발행 시험 모드 — 국세청 미전송": "自动开具测试模式 — 未传送国税厅",
++  "자동 발행 연결됨 — 저장 후 목록에서 발행": "自动开具已连接 — 保存后在列表中开具",
++  "자동 발행 미연결 — 홈택스에서 직접 발행 후 대장 기록": "自动开具未连接 — 请在Hometax直接开具后记入台账",
++  "세금계산서 발행대장": "税务发票开具台账",
++  "법인카드 승인내역(CODEF)": "法人卡审批明细(CODEF)",
++  "발행취소": "取消开具",
++  "국세청 전송 전에만 취소할 수 있습니다. 전송 후에는 수정발행을 이용하세요.": "仅在传送国税厅前可取消。传送后请使用修正开具。",
++  "취소 사유": "取消原因",
++  "국세청 전송 완료": "国税厅传送完成",
++  "시험 발행": "测试开具",
++  "승인번호 충돌 — 대사 필요": "审批号冲突 — 需要核对",
++  "역발행 거부·취소": "反向开具 拒绝·取消",
++  "공급자 발행 대기": "等待供应方开具",
++  "발행 확인 필요(자동 확인 실패 — 관리자 확인)": "需确认开具(自动确认失败 — 管理员确认)",
++  "발행 완료(수기 확인)": "开具完成(手动确认)",
++  "국세청 전송 대기": "等待传送国税厅",
++  "국세청 전송 실패": "国税厅传送失败",
++  "발행 확인 중": "正在确认开具",
++  "국세청 미전송(내부 기록)": "未传送国税厅(内部记录)",
++  "등록된 세금계산서 발행 기록이 없습니다.": "暂无已登记的税务发票开具记录。",
++  "발행 작업": "开具操作",
++  "수정발행": "修正开具",
++  "전자세금계산서 발행": "开具电子税务发票",
++  "국세청 발행": "向国税厅开具",
++  "공급받는자 사업자등록번호": "购买方营业执照号",
++  "담당자 이메일(선택)": "联系人邮箱(可选)",
++  "품목명(비우면 공급가액)": "品名(留空则为供货金额)",
++  "같은 거래처·작성일·공급가액으로 발행한 세금계산서가 있습니다.": "已存在相同客户·开具日期·供货金额的税务发票。",
++  "중복 발행이 아님을 확인했습니다.": "我已确认这不是重复开具。",
++  "수정세금계산서 발행": "开具修正税务发票",
++  "원본 승인번호": "原审批号",
++  "1. 기재사항 착오·정정": "1. 记载事项错误·更正",
++  "2. 공급가액 변동": "2. 供货金额变动",
++  "3. 환입": "3. 退货",
++  "4. 계약의 해제": "4. 解除合同",
++  "5. 내국신용장 사후 개설": "5. 事后开立国内信用证",
++  "6. 착오에 의한 이중 발급": "6. 因错误重复开具",
++  "정정 공급가액(비우면 원본과 같음)": "更正供货金额(留空则与原件相同)",
++  "변동 공급가액(감소는 음수)": "变动供货金额(减少为负数)",
++  "환입 공급가액": "退货供货金额",
++  "수정 사유에 따라 원본 상쇄(음수) 계산서와 새 계산서가 함께 발행될 수 있습니다.": "根据修正原因，可能同时开具冲销原件(负数)的发票和新发票。",
++  "팝빌 자동 발행 연결됨": "Popbill自动开具已连接",
++  "팝빌 시험 모드 — 국세청 미전송": "Popbill测试模式 — 未传送国税厅",
++  "모의 발행만 가능 — 국세청 미전송": "仅可模拟开具 — 未传送国税厅",
++  "자동 발행이 연결되지 않았습니다. 홈택스에서 직접 발행한 뒤 대장에 기록해 주세요.": "自动开具未连接。请在Hometax直接开具后记入台账。",
++  "발행 결과를 아직 확인하지 못했습니다. 잠시 후 상태를 새로고침해 주세요.": "尚未确认开具结果。请稍后刷新状态。",
++  "발행 서비스가 요청을 거부했습니다.": "开具服务拒绝了请求。",
++  "발행 기한(확정신고 기한)이 지나 발행할 수 없습니다.": "已超过开具期限(确定申报期限)，无法开具。",
++  "작성일이 오늘 이후입니다.": "开具日期晚于今天。",
++  "설정 > 회사 정보에서 상호·사업자번호·대표자·주소를 먼저 입력해 주세요.": "请先在 设置 > 公司信息 中填写名称·营业执照号·代表人·地址。",
++  "회사 사업자등록번호가 올바르지 않습니다.": "公司营业执照号不正确。",
++  "공급받는자 사업자등록번호가 올바르지 않습니다.": "购买方营业执照号不正确。",
++  "현재 상태에서는 할 수 없는 작업입니다.": "当前状态下无法执行此操作。",
++  "국세청 전송이 끝난 세금계산서는 취소할 수 없습니다. 수정발행을 이용해 주세요.": "已传送国税厅的税务发票无法取消。请使用修正开具。",
++  "같은 요청을 처리 중입니다. 잠시 후 상태를 새로고침해 주세요.": "相同请求正在处理中。请稍后刷新状态。",
++  "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.": "请求过多。请稍后重试。",
++  "세금계산서 내용을 만들 수 없습니다.": "无法生成税务发票内容。",
++  "세금계산서 처리 중 오류가 발생했습니다.": "处理税务发票时发生错误。",
++  "발행되었습니다. 발행 기한이 지나 지연발행 가산세 대상일 수 있습니다.": "已开具。由于超过开具期限，可能需缴纳延迟开具滞纳税。",
++  "발행되었습니다. 국세청 전송 결과는 상태 새로고침으로 확인하세요.": "已开具。请刷新状态查看国税厅传送结果。",
++  "수정세금계산서가 발행되었습니다.": "修正税务发票已开具。",
++  "발행이 취소되었습니다.": "开具已取消。",
++  "상태가 갱신되었습니다.": "状态已更新。",
++  "변경된 상태가 없습니다.": "状态无变化。",
++  "대장에 저장되었습니다. 공급받는자 정보를 입력해 발행하세요.": "已保存到台账。请填写购买方信息后开具。",
++  "대장에 저장되었습니다(국세청 미전송). 자동 발행이 연결되지 않아 홈택스에서 직접 발행해 주세요.": "已保存到台账(未传送国税厅)。自动开具未连接，请在Hometax直接开具。"
+ }
+diff --git a/docs/design/tax-invoice-issue/PRD.md b/docs/design/tax-invoice-issue/PRD.md
+new file mode 100644
+index 0000000..da413b3
+--- /dev/null
++++ b/docs/design/tax-invoice-issue/PRD.md
+@@ -0,0 +1,42 @@
++# PRD — 전자세금계산서 실발행 흐름 연결 (TI-3)
++
++> 설계 폴더: `docs/design/tax-invoice-issue/` (PRD · SPEC). 새 화면(라우트)·새 컬렉션이 없는 기존 화면 확장이라 FLOW·WIREFRAME 은 생략한다.
++> 선행 배치: TI-1(순수 함수·스키마), TI-S1(지점 격리), TI-2a(공급자 인터페이스·목·키 복호화), TI-2b(팝빌 REST 어댑터).
++
++## 1. 문제
++
++- 세무 화면(`/finance/tax-finance`)의 "세금계산서 대장 등록"은 `Companies/{cc}/TaxInvoices` 에 `status: ISSUE_PENDING` 한 줄만 남긴다. 국세청에는 아무것도 가지 않는다.
++- 저장 직후 "전자세금계산서 발행 연동 준비 중" 토스트만 뜨고, 관리자가 팝빌 키를 넣어도 달라지는 것이 없다.
++- 팝빌 어댑터·목·상태 전이·발행 기한·수정 사유 계획 등 부품은 `src/lib/finance/taxInvoice/` 에 시험까지 끝나 있지만 아무 데서도 호출되지 않는다.
++
++## 2. 사용자
++
++| 사용자 | 하는 일 |
++|---|---|
++| 재무 쓰기 권한자(대표·admin·`canWriteFinance`) | 저장된 매출 세금계산서를 발행 · 수정발행 · 발행취소 · 상태 새로고침 |
++| 재무 열람자 | 상태 배지(발행 확인 중 / 국세청 전송 대기 / 전송 완료 / 실패 / 취소) 확인 |
++| 운영자(COBIL-admin) | `system_config/global_apis` 에 팝빌 LinkID·암호화 SecretKey·모드 입력 — 이 배치는 읽기만 한다 |
++
++## 3. 목표
++
++1. 키가 들어오는 순간 별도 배포 없이 실발행이 동작한다(운영 서버 + `popbill_mode` test/live + 키).
++2. 키가 없으면 **절대로 성공처럼 보이지 않는다**: 서버는 `PROVIDER_NOT_CONFIGURED` 를 돌려주고 화면은 "자동 발행 미연결 — 홈택스에서 직접 발행 후 대장 기록" 대체 문구를 보여준다.
++3. 정발행 · 수정발행(6대 사유) · 발행취소(국세청 전송 전) · 상태 새로고침 · 상태 동기화 크론.
++4. 같은 요청을 두 번 보내도 한 번만 발행된다(Idempotency-Key). 결과 불명(타임아웃)은 실패로 단정하지 않고 "발행 확인 중"으로 두고 조회로 확정한다.
++5. 기한 지난(확정신고 기한 경과, EXPIRED) 발행과 중복 의심 발행은 서버가 막는다(중복은 사용자 확인 후 진행 가능).
++6. 연동센터 `tax_invoice` 줄이 "자동 발행 연결됨 / 시험 모드 / 수동" 을 사실대로 표시한다.
++
++## 4. 범위 밖
++
++- 역발행(매입 요청) · 역발행 취소 — 어댑터가 `NOT_IMPLEMENTED`. 매입 계산서는 발행 버튼을 보여주지 않는다.
++- 팝빌 회원가입 · 공동인증서 등록 팝업 · SSO — 어댑터가 `NOT_IMPLEMENTED`. 운영자가 팝빌 사이트에서 직접 한다.
++- 품목 여러 줄 입력 UI — 이번에는 "공급가액 1줄" 로 발행한다(품목명만 입력).
++- 부가세 신고서(`vatLedgerRows`)의 취소분 제외 · 공휴일 API 실패 시 재판정 — TI-4.
++- 포인트 차감(코인) 연동 · 웹훅 이벤트 추가.
++
++## 5. 성공 기준
++
++- 키 없음: 발행 버튼 → `PROVIDER_NOT_CONFIGURED` 안내, 문서 상태 변화 0.
++- 목(개발·프리뷰): 발행 → `ISSUED` + 배지 "시험 발행", 새로고침 → `nts_status` 진행.
++- 운영 + 키: 발행 → 팝빌 `registIssue` 1회, 재시도해도 1회.
++- 시험: `npx vitest run src/lib/finance src/app/api/finance src/app/api/cron src/lib/integrations` 통과.
+diff --git a/docs/design/tax-invoice-issue/SPEC.md b/docs/design/tax-invoice-issue/SPEC.md
+new file mode 100644
+index 0000000..d700430
+--- /dev/null
++++ b/docs/design/tax-invoice-issue/SPEC.md
+@@ -0,0 +1,91 @@
++# SPEC — 전자세금계산서 실발행 흐름 (TI-3)
++
++## 1. 저장 위치
++
++기존 `/api/finance/tax` 가 쓰는 `Companies/{cc}/TaxInvoices/{id}` 를 그대로 쓴다. 수정발행 문서도 같은 컬렉션에 새 문서로 만든다.
++멱등 기록은 기존 `Companies/{cc}/IdempotentKeys/{sha256}` (generate-po 와 같은 컬렉션).
++
++### 1-1. 새로 쓰는 필드 (TI-1 `schema.ts` 이름 그대로)
++
++| 필드 | 값 |
++|---|---|
++| `provider` · `provider_env` | `POPBILL`·`MOCK` / `mock`·`test`·`live` |
++| `mgt_key` · `mgt_key_type` | `{문서ID 20자}-{시도번호}` / `SELL` |
++| `issue_type` | `NORMAL` · `MODIFY` |
++| `issue_state` | `PENDING`(발행 요청 중) · `UNKNOWN`(결과 불명) · `UNKNOWN_REVIEW`(30분 넘게 불명) · `ISSUED` · `FAILED` · `CANCELED` |
++| `nts_status` · `nts_confirm_no` · `nts_result_code` | 조회 결과 |
++| `write_date` · `items` · `buyer_snapshot` · `supplier_snapshot` | 발행 당시 사본 |
++| `modify_code` · `modify_idx` · `modify_group_id` · `org_invoice_id` · `org_nts_confirm_no` | 수정발행 |
++| `issue_error` | `{ code, message }` — 사용자용 문구만(벤더 원문은 200자 절단) |
++| `issue_attempt` · `issue_started_at_ms` · `issued_at` · `issue_window` | 시도 번호 · 경과 분 계산용 · 발행 시각 · `ON_TIME`/`LATE` |
++| `nts_sync_due` | 크론 대상 여부(true 인 동안 조회) |
++| `canceled_at` · `canceled_by` · `cancel_memo` | 발행취소 |
++| `reconcile_state` | 승인번호 충돌 시 `CONFIRM_CONFLICT` |
++| `no_dup_confirmed_by` · `no_dup_confirmed_at` | 중복 의심을 사용자가 확인하고 진행 |
++
++옛 필드 `status` 는 `nts_status=SUCCESS` 에서 `SUCCESS`, 취소에서 `CANCELED` 로만 바꾼다(옛 화면·부가세 집계 호환).
++
++## 2. 상태
++
++```
++(없음·FAILED) --발행--> PENDING --성공--> ISSUED --조회--> nts WAITING→SENT→SUCCESS|FAILED
++                              --거부--> FAILED (새 관리번호로 다시 발행 가능)
++                              --불명--> UNKNOWN --조회(30분↑ 미발견)--> UNKNOWN_REVIEW
++ISSUED(nts SUCCESS 아님) --취소--> CANCELED
++ISSUED(승인번호 있음) --수정발행--> 새 문서(MODIFY) 1~2장
++```
++조회 반영은 `applyProviderState`(단조 전이)만 쓴다. 팝빌 상태코드 600(발행취소)은 `ISSUED→CANCELED` 로 반영한다.
++
++## 3. API
++
++모든 쓰기: `verifyUser` → 대표·admin 또는 `canWriteFinance` → 지점 열람(`canSeeDoc`) → 분당 10회(`checkRateLimit`, uid 기준) → `Idempotency-Key` 헤더(8~128자 `[A-Za-z0-9_-]`) 필수.
++오류 응답 `{ error: <코드>, code: <코드>, message: <사용자 문구>, detail? }`.
++
++| 메서드 · 경로 | 본문 | 성공 |
++|---|---|---|
++| `POST /api/finance/tax/issue` | `invoice_id`, `buyer{corp_num,corp_name,ceo_name,addr,email?}`, `item_name?`, `confirm_duplicate?` | `{ success, invoice_id, issue_state, window, replay? }` |
++| `POST /api/finance/tax/modify` | `invoice_id`(원본), `reason` 1~6, `input`(planModification 입력) | `{ success, group_id, documents:[{invoice_id, issue_state}] }` |
++| `POST /api/finance/tax/cancel` | `invoice_id`, `memo`(1~100자) | `{ success, issue_state: 'CANCELED' }` |
++| `POST /api/finance/tax/refresh` | `invoice_id` | `{ success, issue_state, nts_status, changed }` (멱등키 불필요 — 읽기 후 단조 반영) |
++| `GET /api/finance/tax/provider-status` | — | `{ configured: boolean, testMode: boolean }` (불리언만) |
++| `GET/POST /api/cron/tax-invoice-sync` | `Authorization: Bearer CRON_SECRET` | `{ scanned, changed, failed, skipped? }` |
++
++### 3-1. 오류 코드
++
++| 코드 | HTTP | 뜻 |
++|---|---|---|
++| `PROVIDER_NOT_CONFIGURED` | 503 | 운영 서버인데 팝빌 키·모드 없음 / 키 복호화 실패(`reason` 에 팩토리 코드) |
++| `IDEMPOTENCY_KEY_REQUIRED` · `IDEMPOTENCY_KEY_REUSED` · `REQUEST_IN_PROGRESS` | 400 · 422 · 409 | 멱등 |
++| `INVALID_INPUT` | 400 | 본문 검증 실패 |
++| `INVOICE_NOT_FOUND` · `BRANCH_FORBIDDEN` | 404 · 403 | |
++| `ISSUE_TYPE_NOT_SUPPORTED` | 400 | 매입(역발행) |
++| `SUPPLIER_PROFILE_MISSING` · `BUYER_BIZ_NO_INVALID` · `SUPPLIER_BIZ_NO_INVALID` | 400 | 공급자(설정 > 회사 정보 `document_profile`) / 공급받는자 정보 |
++| `ILLEGAL_STATE` | 409 | 허용되지 않는 전이(이미 발행·취소·진행 중 등) |
++| `ISSUE_WINDOW_EXPIRED` · `WRITE_DATE_IN_FUTURE` | 409 · 400 | 기한 경과 / 미래 작성일 |
++| `DUPLICATE_SUSPECTED` | 409 | 같은 사업자·작성일·공급가 발행 건 있음(`detail.ids`), `confirm_duplicate:true` 로 진행 |
++| `INVOICE_BUILD_FAILED` | 400 | `toProviderInvoice`·`planModification` 거부(`detail.reason`) |
++| `CANCEL_NOT_SUPPORTED` · `CANCEL_AFTER_NTS` | 501 · 409 | 공급자가 취소 미지원 / 국세청 전송 후(수정발행으로) |
++| `PROVIDER_FAILED` | 502 | 공급자 확정 거부 — 문서는 `FAILED`, `detail.provider_code` |
++| `PROVIDER_RESULT_UNKNOWN` | 202 | 결과 불명 — 문서는 `UNKNOWN`, 조회로 확정 |
++| `RATE_LIMITED` | 429 | |
++
++## 4. 키 없음 · 목
++
++- `buildTaxProvider` 그대로 쓴다: `VERCEL_ENV` 가 production 이 아니면 **목**(provider_env `mock`, 배지 "시험 발행", 부가세 집계 제외). production 이면 `global_apis` 의 `popbill_id`·`popbill_auth_key_enc`·`popbill_mode`.
++- production 에서 키·모드가 없으면 `PROVIDER_OFF`/`POPBILL_NOT_CONFIGURED`/`POPBILL_KEY_NOT_CONFIGURED`/`POPBILL_KEY_INVALID` → 모두 `PROVIDER_NOT_CONFIGURED`. 문서는 건드리지 않는다.
++- 화면은 `provider-status.configured=false` 이면 발행 버튼 대신 대체 문구를 보여주고, 버튼을 눌러 같은 코드를 받아도 같은 문구를 토스트로 보여준다.
++
++## 5. 2단계 쓰기
++
++1. 트랜잭션 A: 멱등 문서 확인(DONE 이면 저장 결과 반환, IN_PROGRESS 면 409) → 문서·상태·기한·중복 검사 → `issue_state=PENDING`, 관리번호·사본 기록, 멱등 문서 IN_PROGRESS.
++2. 공급자 호출(트랜잭션 밖, 쓰기 자동 재시도 없음).
++3. 트랜잭션 B: 같은 관리번호인지 확인 후 결과 반영, 멱등 문서 DONE. 공급자 예외는 결과 불명으로 처리.
++
++## 6. 크론
++
++`/api/cron/tax-invoice-sync` — `isAuthorizedCron`. `collectionGroup('TaxInvoices').where('nts_sync_due','==',true).limit(50)` 를 차례로 조회해 반영. 키 없음이면 `skipped: 'PROVIDER_NOT_CONFIGURED'` 로 200. `vercel.json` 매일 1회(Hobby 제한), 필요하면 디스패처에 추가.
++
++## 7. 필요한 색인(이 배치는 파일을 고치지 않는다)
++
++- `TaxInvoices.nts_sync_due` 컬렉션 그룹 범위 단일 필드 색인(fieldOverrides).
++- 중복 검사 `TaxInvoices.write_date ==` 는 컬렉션 범위 단일 필드 자동 색인으로 충분.
+diff --git a/src/app/api/cron/tax-invoice-sync/route.ts b/src/app/api/cron/tax-invoice-sync/route.ts
+new file mode 100644
+index 0000000..9623fc0
+--- /dev/null
++++ b/src/app/api/cron/tax-invoice-sync/route.ts
+@@ -0,0 +1,43 @@
++import { NextResponse } from 'next/server';
++import { FieldValue } from 'firebase-admin/firestore';
++import { isAuthorizedCron } from '@/lib/cronAuth';
++import { getAdminDb } from '@/lib/firebase-admin';
++import { toKstDateString } from '@/lib/kst';
++import { openTaxProvider } from '@/lib/finance/taxInvoice/issueFlow/providerGate.server';
++import { runTaxSync } from '@/lib/finance/taxInvoice/issueFlow/syncCron';
++
++export const maxDuration = 60;
++
++/** 발행 진행 중·국세청 전송 대기 세금계산서 상태 동기화. 키가 없으면 아무것도 하지 않는다 */
++async function handleTaxSync(req: Request) {
++  if (!isAuthorizedCron(req)) {
++    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
++  }
++  try {
++    const db = getAdminDb();
++    const gate = await openTaxProvider(db);
++    if (!gate.ok) {
++      return NextResponse.json({ skipped: 'PROVIDER_NOT_CONFIGURED', scanned: 0, changed: 0, failed: 0 }, { status: 200 });
++    }
++    const summary = await runTaxSync({
++      db,
++      provider: gate.provider,
++      mode: gate.mode,
++      nowMs: () => Date.now(),
++      todayKst: () => toKstDateString(),
++      serverTimestamp: () => FieldValue.serverTimestamp(),
++      loadHolidays: async () => [],
++    });
++    return NextResponse.json(summary, { status: 200 });
++  } catch {
++    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
++  }
++}
++
++export async function GET(req: Request) {
++  return handleTaxSync(req);
++}
++
++export async function POST(req: Request) {
++  return handleTaxSync(req);
++}
+diff --git a/src/app/api/finance/tax/cancel/route.ts b/src/app/api/finance/tax/cancel/route.ts
+new file mode 100644
+index 0000000..3921704
+--- /dev/null
++++ b/src/app/api/finance/tax/cancel/route.ts
+@@ -0,0 +1,23 @@
++import { NextResponse, type NextRequest } from 'next/server';
++import { readIdempotencyKey } from '@/lib/finance/taxInvoice/issueFlow/idempotency';
++import { cancelInvoice } from '@/lib/finance/taxInvoice/issueFlow/cancelService';
++import { CancelBodySchema } from '@/lib/finance/taxInvoice/issueFlow/routeSchemas';
++import { readJsonBody, taxFlowDeps, taxFlowResponse, taxRouteContext } from '@/lib/finance/taxInvoice/issueFlow/routeKit.server';
++
++export const dynamic = 'force-dynamic';
++
++/** 발행취소 — 국세청 전송 전만 가능 */
++export async function POST(req: NextRequest) {
++  try {
++    const ctx = await taxRouteContext(req, 'cancel');
++    if (!ctx.ok) return ctx.res;
++    const key = readIdempotencyKey(req.headers);
++    const body = CancelBodySchema.parse(await readJsonBody(req));
++    const prepared = await taxFlowDeps(ctx.db);
++    if (!prepared.ok) return prepared.res;
++    const result = await cancelInvoice(prepared.deps, ctx.actor, { invoiceId: body.invoice_id, key, memo: body.memo });
++    return NextResponse.json(result);
++  } catch (caught: unknown) {
++    return taxFlowResponse(caught, '세금계산서 발행취소 중 오류가 발생했습니다.');
++  }
++}
+diff --git a/src/app/api/finance/tax/issue/route.ts b/src/app/api/finance/tax/issue/route.ts
+new file mode 100644
+index 0000000..0185f6e
+--- /dev/null
++++ b/src/app/api/finance/tax/issue/route.ts
+@@ -0,0 +1,29 @@
++import { NextResponse, type NextRequest } from 'next/server';
++import { readIdempotencyKey } from '@/lib/finance/taxInvoice/issueFlow/idempotency';
++import { issueInvoice } from '@/lib/finance/taxInvoice/issueFlow/issueService';
++import { IssueBodySchema } from '@/lib/finance/taxInvoice/issueFlow/routeSchemas';
++import { readJsonBody, taxFlowDeps, taxFlowResponse, taxRouteContext } from '@/lib/finance/taxInvoice/issueFlow/routeKit.server';
++
++export const dynamic = 'force-dynamic';
++
++/** 저장된 매출 세금계산서 정발행 — Idempotency-Key 필수, 키 없으면 PROVIDER_NOT_CONFIGURED */
++export async function POST(req: NextRequest) {
++  try {
++    const ctx = await taxRouteContext(req, 'issue');
++    if (!ctx.ok) return ctx.res;
++    const key = readIdempotencyKey(req.headers);
++    const body = IssueBodySchema.parse(await readJsonBody(req));
++    const prepared = await taxFlowDeps(ctx.db);
++    if (!prepared.ok) return prepared.res;
++    const result = await issueInvoice(prepared.deps, ctx.actor, {
++      invoiceId: body.invoice_id,
++      key,
++      buyer: body.buyer ?? null,
++      itemName: body.item_name ?? '',
++      confirmDuplicate: body.confirm_duplicate === true,
++    });
++    return NextResponse.json(result);
++  } catch (caught: unknown) {
++    return taxFlowResponse(caught, '세금계산서 발행 중 오류가 발생했습니다.');
++  }
++}
+diff --git a/src/app/api/finance/tax/modify/route.ts b/src/app/api/finance/tax/modify/route.ts
+new file mode 100644
+index 0000000..1b74d9c
+--- /dev/null
++++ b/src/app/api/finance/tax/modify/route.ts
+@@ -0,0 +1,29 @@
++import { NextResponse, type NextRequest } from 'next/server';
++import { readIdempotencyKey } from '@/lib/finance/taxInvoice/issueFlow/idempotency';
++import { modifyInvoice } from '@/lib/finance/taxInvoice/issueFlow/modifyService';
++import { ModifyBodySchema, toModificationInput } from '@/lib/finance/taxInvoice/issueFlow/routeSchemas';
++import { readJsonBody, taxFlowDeps, taxFlowResponse, taxRouteContext } from '@/lib/finance/taxInvoice/issueFlow/routeKit.server';
++
++export const dynamic = 'force-dynamic';
++
++/** 수정세금계산서 발행(6대 사유) — 원본은 발행 완료 + 승인번호 필요 */
++export async function POST(req: NextRequest) {
++  try {
++    const ctx = await taxRouteContext(req, 'modify');
++    if (!ctx.ok) return ctx.res;
++    const key = readIdempotencyKey(req.headers);
++    const body = ModifyBodySchema.parse(await readJsonBody(req));
++    const input = toModificationInput(body.input);
++    const prepared = await taxFlowDeps(ctx.db);
++    if (!prepared.ok) return prepared.res;
++    const result = await modifyInvoice(prepared.deps, ctx.actor, {
++      invoiceId: body.invoice_id,
++      key,
++      reason: body.reason,
++      input,
++    });
++    return NextResponse.json(result);
++  } catch (caught: unknown) {
++    return taxFlowResponse(caught, '수정세금계산서 발행 중 오류가 발생했습니다.');
++  }
++}
+diff --git a/src/app/api/finance/tax/provider-status/route.ts b/src/app/api/finance/tax/provider-status/route.ts
+new file mode 100644
+index 0000000..17a155b
+--- /dev/null
++++ b/src/app/api/finance/tax/provider-status/route.ts
+@@ -0,0 +1,21 @@
++import { NextResponse, type NextRequest } from 'next/server';
++import { verifyUser } from '@/lib/api-auth';
++import { getAdminDb } from '@/lib/firebase-admin';
++import { apiError } from '@/lib/apiErrorResponse';
++import { taxProviderMode } from '@/lib/finance/taxInvoice/issueFlow/providerGate.server';
++
++export const dynamic = 'force-dynamic';
++
++/** 자동 발행 연결 여부 — 화면에는 불리언만 내보낸다(키·모드 원문 비공개) */
++export async function GET(req: NextRequest) {
++  const auth = await verifyUser(req);
++  if (auth.status !== 200 || !auth.uid || !auth.userData?.company_code) {
++    return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status !== 200 ? auth.status : 401 });
++  }
++  try {
++    const mode = await taxProviderMode(getAdminDb());
++    return NextResponse.json({ configured: mode !== null, testMode: mode !== null && mode !== 'live' });
++  } catch (caught: unknown) {
++    return apiError(caught, '자동 발행 연결 상태 조회 중 오류가 발생했습니다.');
++  }
++}
+diff --git a/src/app/api/finance/tax/refresh/route.ts b/src/app/api/finance/tax/refresh/route.ts
+new file mode 100644
+index 0000000..33fa191
+--- /dev/null
++++ b/src/app/api/finance/tax/refresh/route.ts
+@@ -0,0 +1,21 @@
++import { NextResponse, type NextRequest } from 'next/server';
++import { refreshInvoice } from '@/lib/finance/taxInvoice/issueFlow/refreshService';
++import { RefreshBodySchema } from '@/lib/finance/taxInvoice/issueFlow/routeSchemas';
++import { readJsonBody, taxFlowDeps, taxFlowResponse, taxRouteContext } from '@/lib/finance/taxInvoice/issueFlow/routeKit.server';
++
++export const dynamic = 'force-dynamic';
++
++/** 상태 새로고침 — 공급자 조회 결과를 단조 전이로만 반영(멱등키 불필요) */
++export async function POST(req: NextRequest) {
++  try {
++    const ctx = await taxRouteContext(req, 'refresh');
++    if (!ctx.ok) return ctx.res;
++    const body = RefreshBodySchema.parse(await readJsonBody(req));
++    const prepared = await taxFlowDeps(ctx.db);
++    if (!prepared.ok) return prepared.res;
++    const result = await refreshInvoice(prepared.deps, ctx.actor, ctx.actor.cc, body.invoice_id);
++    return NextResponse.json(result);
++  } catch (caught: unknown) {
++    return taxFlowResponse(caught, '세금계산서 상태 조회 중 오류가 발생했습니다.');
++  }
++}
+diff --git a/src/components/finance/tax-invoice/TaxCancelModal.tsx b/src/components/finance/tax-invoice/TaxCancelModal.tsx
+new file mode 100644
+index 0000000..c25e657
+--- /dev/null
++++ b/src/components/finance/tax-invoice/TaxCancelModal.tsx
+@@ -0,0 +1,31 @@
++"use client";
++
++import React, { useState } from "react";
++import { useLanguage } from "@/contexts/LanguageContext";
++import { newIdempotencyKey, type ActionResult } from "@/hooks/tax-finance/useTaxInvoiceActions";
++import TaxFlowModalShell, { fieldClass } from "./TaxFlowModalShell";
++
++interface Props {
++  busy: boolean;
++  onClose: () => void;
++  onCancel: (memo: string, key: string) => Promise<ActionResult>;
++}
++
++export default function TaxCancelModal({ busy, onClose, onCancel }: Props) {
++  const { t } = useLanguage();
++  const [memo, setMemo] = useState("");
++  const [key, setKey] = useState(() => newIdempotencyKey());
++
++  const submit = async () => {
++    const r = await onCancel(memo.trim(), key);
++    if (r.ok) onClose();
++    else setKey(newIdempotencyKey());
++  };
++
++  return (
++    <TaxFlowModalShell title={t("발행취소")} submitLabel={t("발행취소")} busy={busy} onClose={onClose} onSubmit={submit}>
++      <p className="text-xs text-neutral-500">{t("국세청 전송 전에만 취소할 수 있습니다. 전송 후에는 수정발행을 이용하세요.")}</p>
++      <input required maxLength={100} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={t("취소 사유")} className={fieldClass} />
++    </TaxFlowModalShell>
++  );
++}
+diff --git a/src/components/finance/tax-invoice/TaxFlowModalShell.tsx b/src/components/finance/tax-invoice/TaxFlowModalShell.tsx
+new file mode 100644
+index 0000000..8ee6dfc
+--- /dev/null
++++ b/src/components/finance/tax-invoice/TaxFlowModalShell.tsx
+@@ -0,0 +1,51 @@
++"use client";
++
++import React from "react";
++import { X } from "lucide-react";
++import { useLanguage } from "@/contexts/LanguageContext";
++import ModalPortal from "@/components/common/ModalPortal";
++
++interface Props {
++  title: string;
++  submitLabel: string;
++  busy: boolean;
++  onClose: () => void;
++  onSubmit: () => void;
++  children: React.ReactNode;
++}
++
++export const fieldClass =
++  "w-full p-2 border rounded-lg text-sm bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700";
++
++export default function TaxFlowModalShell({ title, submitLabel, busy, onClose, onSubmit, children }: Props) {
++  const { t } = useLanguage();
++  return (
++    <ModalPortal>
++      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
++        <form
++          onSubmit={(e) => {
++            e.preventDefault();
++            if (!busy) onSubmit();
++          }}
++          className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4"
++        >
++          <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-3">
++            <h3 className="font-extrabold text-lg text-neutral-900 dark:text-white">{title}</h3>
++            <button type="button" onClick={onClose} aria-label={t("닫기")} className="p-1 text-neutral-400 hover:text-neutral-600">
++              <X className="w-5 h-5" />
++            </button>
++          </div>
++          <div className="space-y-3 text-sm">{children}</div>
++          <div className="flex justify-end gap-2 pt-2">
++            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-bold bg-neutral-100 dark:bg-neutral-800">
++              {t("취소")}
++            </button>
++            <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white disabled:opacity-50">
++              {busy ? t("처리 중...") : submitLabel}
++            </button>
++          </div>
++        </form>
++      </div>
++    </ModalPortal>
++  );
++}
+diff --git a/src/components/finance/tax-invoice/TaxInvoiceStateBadge.tsx b/src/components/finance/tax-invoice/TaxInvoiceStateBadge.tsx
+new file mode 100644
+index 0000000..8b645bf
+--- /dev/null
++++ b/src/components/finance/tax-invoice/TaxInvoiceStateBadge.tsx
+@@ -0,0 +1,48 @@
++"use client";
++
++import React from "react";
++import { useLanguage } from "@/contexts/LanguageContext";
++import { invoiceBadge } from "@/lib/finance/taxInvoice/issueFlow/invoiceBadge";
++import type { DisplayTone } from "@/lib/finance/taxInvoice/displayState";
++
++const TONE_CLASS: Record<DisplayTone, string> = {
++  default: "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300",
++  info: "bg-sky-100 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300",
++  success: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300",
++  warning: "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
++  danger: "bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300",
++  neutral: "bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400",
++};
++
++const SENT_PREFIX = "국세청 전송 완료";
++
++export default function TaxInvoiceStateBadge({ inv }: { inv: Record<string, unknown> }) {
++  const { t } = useLanguage();
++  const badge = invoiceBadge(inv);
++
++  function translate(label: string): string {
++    if (label.startsWith(SENT_PREFIX)) return t("국세청 전송 완료") + label.slice(SENT_PREFIX.length);
++    switch (label) {
++      case "시험 발행": return t("시험 발행");
++      case "승인번호 충돌 — 대사 필요": return t("승인번호 충돌 — 대사 필요");
++      case "역발행 거부·취소": return t("역발행 거부·취소");
++      case "공급자 발행 대기": return t("공급자 발행 대기");
++      case "발행 확인 필요(자동 확인 실패 — 관리자 확인)": return t("발행 확인 필요(자동 확인 실패 — 관리자 확인)");
++      case "발행 실패": return t("발행 실패");
++      case "발행 완료(수기 확인)": return t("발행 완료(수기 확인)");
++      case "국세청 전송 대기": return t("국세청 전송 대기");
++      case "국세청 전송 실패": return t("국세청 전송 실패");
++      case "발행 확인 중": return t("발행 확인 중");
++      case "완료": return t("완료");
++      case "국세청 미전송(내부 기록)": return t("국세청 미전송(내부 기록)");
++      case "발행 취소": return t("발행 취소");
++      default: return label;
++    }
++  }
++
++  return (
++    <span className={`px-2 py-0.5 rounded text-[11px] font-black ${TONE_CLASS[badge.tone]}`}>
++      {translate(badge.label)}
++    </span>
++  );
++}
+diff --git a/src/components/finance/tax-invoice/TaxInvoiceTable.tsx b/src/components/finance/tax-invoice/TaxInvoiceTable.tsx
+new file mode 100644
+index 0000000..bd4516f
+--- /dev/null
++++ b/src/components/finance/tax-invoice/TaxInvoiceTable.tsx
+@@ -0,0 +1,109 @@
++"use client";
++
++import React, { useEffect, useState } from "react";
++import { AlertCircle, RefreshCw, Send, FilePen, Ban } from "lucide-react";
++import { useLanguage } from "@/contexts/LanguageContext";
++import type { TaxInvoice } from "@/hooks/tax-finance/types";
++import { useTaxInvoiceActions } from "@/hooks/tax-finance/useTaxInvoiceActions";
++import { invoiceActions } from "@/lib/finance/taxInvoice/issueFlow/invoiceBadge";
++import TaxInvoiceStateBadge from "./TaxInvoiceStateBadge";
++import TaxIssueModal from "./TaxIssueModal";
++import TaxModifyModal from "./TaxModifyModal";
++import TaxCancelModal from "./TaxCancelModal";
++
++interface Props {
++  invoices: TaxInvoice[];
++  loading: boolean;
++  providerReady: boolean;
++  canWrite: boolean;
++  autoIssueId: string | null;
++  onAutoIssueHandled: () => void;
++}
++
++type ModalState = { kind: "issue" | "modify" | "cancel"; inv: TaxInvoice } | null;
++
++const actionBtn = "inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40";
++
++export default function TaxInvoiceTable({ invoices, loading, providerReady, canWrite, autoIssueId, onAutoIssueHandled }: Props) {
++  const { t, formatCurrency } = useLanguage();
++  const actions = useTaxInvoiceActions();
++  const [modal, setModal] = useState<ModalState>(null);
++
++  useEffect(() => {
++    if (!autoIssueId) return;
++    const target = invoices.find((row) => row.id === autoIssueId);
++    if (!target) return;
++    onAutoIssueHandled();
++    if (providerReady && canWrite && invoiceActions(target, providerReady).canIssue) setModal({ kind: "issue", inv: target });
++  }, [autoIssueId, invoices, providerReady, canWrite, onAutoIssueHandled]);
++
++  if (loading) return <div className="h-16 bg-neutral-100 dark:bg-neutral-800 rounded-xl animate-pulse" />;
++  if (invoices.length === 0) {
++    return (
++      <div className="p-8 text-center bg-neutral-50 dark:bg-neutral-950 rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 space-y-3">
++        <AlertCircle className="w-10 h-10 text-neutral-400 mx-auto" />
++        <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t("등록된 세금계산서 발행 기록이 없습니다.")}</p>
++      </div>
++    );
++  }
++
++  const close = () => setModal(null);
++  const busy = (id: string) => actions.busyId === id;
++
++  return (
++    <div className="overflow-x-auto">
++      <table className="w-full min-w-[720px] text-left text-xs">
++        <thead>
++          <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-400 font-extrabold uppercase">
++            <th className="py-2.5 px-3">{t("승인번호")}</th>
++            <th className="py-2.5 px-3">{t("구분")}</th>
++            <th className="py-2.5 px-3">{t("거래처명")}</th>
++            <th className="py-2.5 px-3 text-right">{t("공급가액")}</th>
++            <th className="py-2.5 px-3 text-right">{t("세액(10%)")}</th>
++            <th className="py-2.5 px-3 text-center">{t("상태")}</th>
++            {canWrite && providerReady && <th className="py-2.5 px-3 text-center">{t("발행 작업")}</th>}
++          </tr>
++        </thead>
++        <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800 font-mono">
++          {invoices.map((inv) => {
++            const flags = invoiceActions(inv, providerReady);
++            return (
++              <tr key={inv.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
++                <td className="py-3 px-3 font-bold text-neutral-900 dark:text-white">{inv.app_no}</td>
++                <td className="py-3 px-3">
++                  <span className={`px-2 py-0.5 rounded text-[11px] font-black ${inv.type === "매출" ? "bg-blue-100 text-blue-700" : "bg-purple-100 text-purple-700"}`}>
++                    {inv.type}
++                  </span>
++                </td>
++                <td className="py-3 px-3 font-bold">{inv.client}</td>
++                <td className="py-3 px-3 text-right">{formatCurrency(inv.supply_amount)}</td>
++                <td className="py-3 px-3 text-right font-bold text-blue-600">{formatCurrency(inv.tax_amount)}</td>
++                <td className="py-3 px-3 text-center"><TaxInvoiceStateBadge inv={inv} /></td>
++                {canWrite && providerReady && (
++                  <td className="py-3 px-3">
++                    <div className="flex flex-wrap justify-center gap-1">
++                      {flags.canIssue && <button type="button" disabled={busy(inv.id)} onClick={() => setModal({ kind: "issue", inv })} className={actionBtn}><Send className="w-3 h-3" />{t("발행")}</button>}
++                      {flags.canRefresh && <button type="button" disabled={busy(inv.id)} onClick={() => actions.refresh(inv.id)} className={actionBtn}><RefreshCw className={`w-3 h-3 ${busy(inv.id) ? "animate-spin" : ""}`} />{t("새로고침")}</button>}
++                      {flags.canModify && <button type="button" disabled={busy(inv.id)} onClick={() => setModal({ kind: "modify", inv })} className={actionBtn}><FilePen className="w-3 h-3" />{t("수정발행")}</button>}
++                      {flags.canCancel && <button type="button" disabled={busy(inv.id)} onClick={() => setModal({ kind: "cancel", inv })} className={actionBtn}><Ban className="w-3 h-3" />{t("발행취소")}</button>}
++                    </div>
++                  </td>
++                )}
++              </tr>
++            );
++          })}
++        </tbody>
++      </table>
++
++      {modal?.kind === "issue" && (
++        <TaxIssueModal inv={modal.inv} busy={busy(modal.inv.id)} onClose={close} onIssue={(form, key) => actions.issue(modal.inv.id, form, key)} />
++      )}
++      {modal?.kind === "modify" && (
++        <TaxModifyModal inv={modal.inv} busy={busy(modal.inv.id)} onClose={close} onModify={(form, key) => actions.modify(modal.inv.id, form, key)} />
++      )}
++      {modal?.kind === "cancel" && (
++        <TaxCancelModal busy={busy(modal.inv.id)} onClose={close} onCancel={(memo, key) => actions.cancel(modal.inv.id, memo, key)} />
++      )}
++    </div>
++  );
++}
+diff --git a/src/components/finance/tax-invoice/TaxIssueModal.tsx b/src/components/finance/tax-invoice/TaxIssueModal.tsx
+new file mode 100644
+index 0000000..1b2a95d
+--- /dev/null
++++ b/src/components/finance/tax-invoice/TaxIssueModal.tsx
+@@ -0,0 +1,72 @@
++"use client";
++
++import React, { useState } from "react";
++import { useLanguage } from "@/contexts/LanguageContext";
++import type { TaxInvoice } from "@/hooks/tax-finance/types";
++import { newIdempotencyKey, type IssueForm, type ActionResult } from "@/hooks/tax-finance/useTaxInvoiceActions";
++import TaxFlowModalShell, { fieldClass } from "./TaxFlowModalShell";
++
++interface Props {
++  inv: TaxInvoice;
++  busy: boolean;
++  onClose: () => void;
++  onIssue: (form: IssueForm, key: string) => Promise<ActionResult>;
++}
++
++function prefill(inv: TaxInvoice) {
++  const snap = (inv.buyer_snapshot || {}) as Record<string, unknown>;
++  const s = (k: string) => (typeof snap[k] === "string" ? (snap[k] as string) : "");
++  return {
++    corp_num: s("corp_num"),
++    corp_name: s("corp_name") || inv.client || "",
++    ceo_name: s("ceo_name"),
++    addr: s("addr"),
++    email: s("email"),
++  };
++}
++
++export default function TaxIssueModal({ inv, busy, onClose, onIssue }: Props) {
++  const { t, formatCurrency } = useLanguage();
++  const [buyer, setBuyer] = useState(() => prefill(inv));
++  const [itemName, setItemName] = useState("");
++  const [dupIds, setDupIds] = useState<string[] | null>(null);
++  const [confirmDup, setConfirmDup] = useState(false);
++  const [key, setKey] = useState(() => newIdempotencyKey());
++
++  const set = (field: keyof typeof buyer) => (e: React.ChangeEvent<HTMLInputElement>) =>
++    setBuyer((prev) => ({ ...prev, [field]: e.target.value }));
++
++  const submit = async () => {
++    const r = await onIssue({ buyer: { ...buyer, email: buyer.email || undefined }, item_name: itemName, confirm_duplicate: confirmDup }, key);
++    if (r.ok) return onClose();
++    setKey(newIdempotencyKey());
++    if (r.code === "DUPLICATE_SUSPECTED") {
++      const ids = Array.isArray(r.detail?.ids) ? (r.detail?.ids as string[]) : [];
++      setDupIds(ids);
++    }
++  };
++
++  return (
++    <TaxFlowModalShell title={t("전자세금계산서 발행")} submitLabel={t("국세청 발행")} busy={busy} onClose={onClose} onSubmit={submit}>
++      <p className="text-xs text-neutral-500">
++        {inv.date} · {formatCurrency(inv.supply_amount)} + {formatCurrency(inv.tax_amount)}
++      </p>
++      <input required value={buyer.corp_num} onChange={set("corp_num")} placeholder={t("공급받는자 사업자등록번호")} className={fieldClass} />
++      <input required value={buyer.corp_name} onChange={set("corp_name")} placeholder={t("상호")} className={fieldClass} />
++      <input required value={buyer.ceo_name} onChange={set("ceo_name")} placeholder={t("대표자명")} className={fieldClass} />
++      <input required value={buyer.addr} onChange={set("addr")} placeholder={t("사업장 주소")} className={fieldClass} />
++      <input value={buyer.email} onChange={set("email")} placeholder={t("담당자 이메일(선택)")} className={fieldClass} />
++      <input value={itemName} onChange={(e) => setItemName(e.target.value)} placeholder={t("품목명(비우면 공급가액)")} className={fieldClass} />
++      {dupIds && (
++        <label className="flex items-start gap-2 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs">
++          <input type="checkbox" checked={confirmDup} onChange={(e) => setConfirmDup(e.target.checked)} />
++          <span>
++            {t("같은 거래처·작성일·공급가액으로 발행한 세금계산서가 있습니다.")} ({dupIds.length})
++            {" "}
++            {t("중복 발행이 아님을 확인했습니다.")}
++          </span>
++        </label>
++      )}
++    </TaxFlowModalShell>
++  );
++}
+diff --git a/src/components/finance/tax-invoice/TaxModifyModal.tsx b/src/components/finance/tax-invoice/TaxModifyModal.tsx
+new file mode 100644
+index 0000000..4ef76c4
+--- /dev/null
++++ b/src/components/finance/tax-invoice/TaxModifyModal.tsx
+@@ -0,0 +1,73 @@
++"use client";
++
++import React, { useState } from "react";
++import { useLanguage } from "@/contexts/LanguageContext";
++import { toKstDateString } from "@/lib/kst";
++import type { TaxInvoice } from "@/hooks/tax-finance/types";
++import { newIdempotencyKey, type ModifyForm, type ActionResult } from "@/hooks/tax-finance/useTaxInvoiceActions";
++import TaxFlowModalShell, { fieldClass } from "./TaxFlowModalShell";
++
++interface Props {
++  inv: TaxInvoice;
++  busy: boolean;
++  onClose: () => void;
++  onModify: (form: ModifyForm, key: string) => Promise<ActionResult>;
++}
++
++export function buildModifyInput(reason: number, amount: string, date: string): ModifyForm["input"] {
++  const n = Number(amount);
++  switch (reason) {
++    case 1: return amount.trim() ? { corrected_supply: n } : {};
++    case 2: return { change_supply: n, change_date: date };
++    case 3: return { return_supply: n, return_date: date };
++    case 4: return { cancel_date: date };
++    case 5: return { zero_tax_rate: true, letter_of_credit_date: date };
++    default: return {};
++  }
++}
++
++export default function TaxModifyModal({ inv, busy, onClose, onModify }: Props) {
++  const { t } = useLanguage();
++  const [reason, setReason] = useState(1);
++  const [amount, setAmount] = useState("");
++  const [date, setDate] = useState(() => toKstDateString());
++  const [key, setKey] = useState(() => newIdempotencyKey());
++  const needsAmount = reason === 1 || reason === 2 || reason === 3;
++  const needsDate = reason >= 2 && reason <= 5;
++
++  const submit = async () => {
++    const r = await onModify({ reason, input: buildModifyInput(reason, amount, date) }, key);
++    if (r.ok) onClose();
++    else setKey(newIdempotencyKey());
++  };
++
++  return (
++    <TaxFlowModalShell title={t("수정세금계산서 발행")} submitLabel={t("수정발행")} busy={busy} onClose={onClose} onSubmit={submit}>
++      <p className="text-xs text-neutral-500">
++        {t("원본 승인번호")}: {inv.nts_confirm_no}
++      </p>
++      <select value={reason} onChange={(e) => setReason(Number(e.target.value))} className={fieldClass}>
++        <option value={1}>{t("1. 기재사항 착오·정정")}</option>
++        <option value={2}>{t("2. 공급가액 변동")}</option>
++        <option value={3}>{t("3. 환입")}</option>
++        <option value={4}>{t("4. 계약의 해제")}</option>
++        <option value={5}>{t("5. 내국신용장 사후 개설")}</option>
++        <option value={6}>{t("6. 착오에 의한 이중 발급")}</option>
++      </select>
++      {needsAmount && (
++        <input
++          type="number"
++          required={reason !== 1}
++          value={amount}
++          onChange={(e) => setAmount(e.target.value)}
++          placeholder={reason === 1 ? t("정정 공급가액(비우면 원본과 같음)") : reason === 2 ? t("변동 공급가액(감소는 음수)") : t("환입 공급가액")}
++          className={fieldClass}
++        />
++      )}
++      {needsDate && (
++        <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={fieldClass} aria-label={t("작성일")} />
++      )}
++      <p className="text-[11px] text-neutral-400">{t("수정 사유에 따라 원본 상쇄(음수) 계산서와 새 계산서가 함께 발행될 수 있습니다.")}</p>
++    </TaxFlowModalShell>
++  );
++}
+diff --git a/src/hooks/tax-finance/useTaxInvoiceActions.ts b/src/hooks/tax-finance/useTaxInvoiceActions.ts
+new file mode 100644
+index 0000000..b7e7ec7
+--- /dev/null
++++ b/src/hooks/tax-finance/useTaxInvoiceActions.ts
+@@ -0,0 +1,97 @@
++"use client";
++
++import { useState } from "react";
++import { toast } from "sonner";
++import { useLanguage } from "@/contexts/LanguageContext";
++
++export interface IssueForm {
++  buyer: { corp_num: string; corp_name: string; ceo_name: string; addr: string; email?: string };
++  item_name: string;
++  confirm_duplicate: boolean;
++}
++
++export interface ModifyForm {
++  reason: number;
++  input: Record<string, string | number | boolean>;
++}
++
++export type ActionResult = { ok: true; data: Record<string, unknown> } | { ok: false; code: string; detail?: Record<string, unknown> };
++
++export function newIdempotencyKey(): string {
++  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
++  return `tax-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
++}
++
++/** 발행·수정·취소·새로고침 호출 — 결과는 서버 코드로만 판정하고 성공처럼 꾸미지 않는다 */
++export function useTaxInvoiceActions() {
++  const { t } = useLanguage();
++  const [busyId, setBusyId] = useState<string | null>(null);
++
++  const messageFor = (code: string): string => {
++    switch (code) {
++      case "PROVIDER_NOT_CONFIGURED": return t("자동 발행이 연결되지 않았습니다. 홈택스에서 직접 발행한 뒤 대장에 기록해 주세요.");
++      case "PROVIDER_RESULT_UNKNOWN": return t("발행 결과를 아직 확인하지 못했습니다. 잠시 후 상태를 새로고침해 주세요.");
++      case "PROVIDER_FAILED": return t("발행 서비스가 요청을 거부했습니다.");
++      case "DUPLICATE_SUSPECTED": return t("같은 거래처·작성일·공급가액으로 발행한 세금계산서가 있습니다.");
++      case "ISSUE_WINDOW_EXPIRED": return t("발행 기한(확정신고 기한)이 지나 발행할 수 없습니다.");
++      case "WRITE_DATE_IN_FUTURE": return t("작성일이 오늘 이후입니다.");
++      case "SUPPLIER_PROFILE_MISSING": return t("설정 > 회사 정보에서 상호·사업자번호·대표자·주소를 먼저 입력해 주세요.");
++      case "SUPPLIER_BIZ_NO_INVALID": return t("회사 사업자등록번호가 올바르지 않습니다.");
++      case "BUYER_BIZ_NO_INVALID": return t("공급받는자 사업자등록번호가 올바르지 않습니다.");
++      case "ILLEGAL_STATE": return t("현재 상태에서는 할 수 없는 작업입니다.");
++      case "CANCEL_AFTER_NTS": return t("국세청 전송이 끝난 세금계산서는 취소할 수 없습니다. 수정발행을 이용해 주세요.");
++      case "REQUEST_IN_PROGRESS": return t("같은 요청을 처리 중입니다. 잠시 후 상태를 새로고침해 주세요.");
++      case "RATE_LIMITED": return t("요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.");
++      case "INVOICE_BUILD_FAILED": return t("세금계산서 내용을 만들 수 없습니다.");
++      case "INVALID_INPUT": return t("입력값이 올바르지 않습니다.");
++      default: return t("세금계산서 처리 중 오류가 발생했습니다.");
++    }
++  };
++
++  const call = async (invoiceId: string, path: string, body: Record<string, unknown>, key?: string): Promise<ActionResult> => {
++    setBusyId(invoiceId);
++    try {
++      const headers: Record<string, string> = { "Content-Type": "application/json" };
++      if (key) headers["Idempotency-Key"] = key;
++      const res = await fetch(`/api/finance/tax/${path}`, { method: "POST", headers, body: JSON.stringify({ invoice_id: invoiceId, ...body }) });
++      const data = await res.json().catch(() => ({}));
++      if (res.ok && data?.success) return { ok: true, data };
++      const code = typeof data?.code === "string" ? data.code : "UNKNOWN";
++      const providerText = typeof data?.detail?.provider_message === "string" ? ` (${data.detail.provider_message})` : "";
++      if (code === "PROVIDER_RESULT_UNKNOWN") toast.warning(messageFor(code));
++      else if (code !== "DUPLICATE_SUSPECTED") toast.error(messageFor(code) + providerText);
++      return { ok: false, code, detail: data?.detail };
++    } catch {
++      toast.error(t("세금계산서 처리 중 오류가 발생했습니다."));
++      return { ok: false, code: "NETWORK" };
++    } finally {
++      setBusyId(null);
++    }
++  };
++
++  const issue = async (invoiceId: string, form: IssueForm, key: string) => {
++    const r = await call(invoiceId, "issue", { ...form }, key);
++    if (r.ok) toast.success(r.data.window === "LATE" ? t("발행되었습니다. 발행 기한이 지나 지연발행 가산세 대상일 수 있습니다.") : t("발행되었습니다. 국세청 전송 결과는 상태 새로고침으로 확인하세요."));
++    return r;
++  };
++
++  const modify = async (invoiceId: string, form: ModifyForm, key: string) => {
++    const r = await call(invoiceId, "modify", { reason: form.reason, input: form.input }, key);
++    if (r.ok) toast.success(t("수정세금계산서가 발행되었습니다."));
++    return r;
++  };
++
++  const cancel = async (invoiceId: string, memo: string, key: string) => {
++    const r = await call(invoiceId, "cancel", { memo }, key);
++    if (r.ok) toast.success(t("발행이 취소되었습니다."));
++    return r;
++  };
++
++  const refresh = async (invoiceId: string) => {
++    const r = await call(invoiceId, "refresh", {});
++    if (r.ok) toast.success(r.data.changed ? t("상태가 갱신되었습니다.") : t("변경된 상태가 없습니다."));
++    return r;
++  };
++
++  return { busyId, issue, modify, cancel, refresh, messageFor };
++}
+diff --git a/src/hooks/tax-finance/useTaxProviderStatus.ts b/src/hooks/tax-finance/useTaxProviderStatus.ts
+new file mode 100644
+index 0000000..5c64ef0
+--- /dev/null
++++ b/src/hooks/tax-finance/useTaxProviderStatus.ts
+@@ -0,0 +1,35 @@
++"use client";
++
++import { useEffect, useState } from "react";
++
++export interface TaxProviderStatus {
++  loaded: boolean;
++  configured: boolean;
++  testMode: boolean;
++}
++
++/** 서버가 판정한 자동 발행 연결 여부(불리언만). 실패·미연결이면 수동 대체 안내를 보여준다 */
++export function useTaxProviderStatus(company_code?: string): TaxProviderStatus {
++  const [status, setStatus] = useState<TaxProviderStatus>({ loaded: false, configured: false, testMode: false });
++
++  useEffect(() => {
++    if (!company_code) return;
++    const controller = new AbortController();
++    fetch("/api/finance/tax/provider-status", { signal: controller.signal })
++      .then(async (res) => {
++        const data = res.ok ? await res.json() : null;
++        setStatus({
++          loaded: true,
++          configured: Boolean(data?.configured),
++          testMode: Boolean(data?.testMode),
++        });
++      })
++      .catch((caught: unknown) => {
++        if ((caught as { name?: string })?.name === "AbortError") return;
++        setStatus({ loaded: true, configured: false, testMode: false });
++      });
++    return () => controller.abort();
++  }, [company_code]);
++
++  return status;
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/cancelService.ts b/src/lib/finance/taxInvoice/issueFlow/cancelService.ts
+new file mode 100644
+index 0000000..ace9eb5
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/cancelService.ts
+@@ -0,0 +1,89 @@
++// 서버 전용 — 발행취소(국세청 전송 전만). 전송 후에는 수정발행으로 안내
++import { canSeeDoc } from '@/lib/branch/branchScope';
++import { ALLOWED_ISSUE_STATE_TRANSITIONS } from '../providerState';
++import type { CancelResult } from '../provider';
++import { TaxFlowError, type TaxFlowCode } from './errors';
++import { checkIdem, idemDone, idemRef, idemStart, replayOutcome } from './idempotency';
++import { invoiceRefs, type FlowActor, type FlowDeps, type StoredOutcome } from './types';
++
++export interface CancelInput {
++  invoiceId: string;
++  key: string;
++  memo: string;
++}
++
++/** 취소 가능 판정(순수) — ISSUED 이고 국세청 전송이 시작되기 전 */
++export function assertCancelable(doc: Record<string, unknown>, mode: string): { mgtKey: string; corpNum: string } {
++  const state = typeof doc.issue_state === 'string' ? doc.issue_state : 'NONE';
++  if (!(ALLOWED_ISSUE_STATE_TRANSITIONS[state] ?? []).includes('CANCELED') || state !== 'ISSUED') {
++    throw new TaxFlowError('ILLEGAL_STATE', { issue_state: doc.issue_state ?? null });
++  }
++  if (doc.nts_status === 'SENT' || doc.nts_status === 'SUCCESS') throw new TaxFlowError('CANCEL_AFTER_NTS');
++  if (doc.provider_env !== mode) throw new TaxFlowError('ILLEGAL_STATE', { reason: 'PROVIDER_ENV_MISMATCH' });
++  const supplier = doc.supplier_snapshot as { corp_num?: unknown } | undefined;
++  if (typeof doc.mgt_key !== 'string' || typeof supplier?.corp_num !== 'string') {
++    throw new TaxFlowError('ILLEGAL_STATE', { reason: 'NO_MGT_KEY' });
++  }
++  return { mgtKey: doc.mgt_key, corpNum: supplier.corp_num };
++}
++
++export function cancelOutcome(result: CancelResult, invoiceId: string): StoredOutcome {
++  if (result.ok === true) return { ok: true, body: { success: true, invoice_id: invoiceId, issue_state: 'CANCELED' } };
++  if (result.ok === 'unknown') {
++    return { ok: false, code: 'PROVIDER_RESULT_UNKNOWN', detail: { invoice_id: invoiceId, issue_state: 'ISSUED' }, body: {} };
++  }
++  return {
++    ok: false,
++    code: 'PROVIDER_FAILED',
++    detail: { invoice_id: invoiceId, issue_state: 'ISSUED', provider_code: result.code, provider_message: result.message.slice(0, 200) },
++    body: {},
++  };
++}
++
++export async function cancelInvoice(deps: FlowDeps, actor: FlowActor, input: CancelInput) {
++  const cancelIssue = deps.provider.cancelIssue;
++  if (typeof cancelIssue !== 'function') throw new TaxFlowError('CANCEL_NOT_SUPPORTED');
++  const { invRef } = invoiceRefs(deps.db, actor.cc, input.invoiceId);
++  const idem = idemRef(deps.db, actor.cc, 'cancel', input.key);
++
++  const started = await deps.db.runTransaction(async (tx: any) => {
++    const replay = checkIdem(await tx.get(idem), 'cancel', input.invoiceId);
++    if (replay) return { replay };
++    const snap = await tx.get(invRef);
++    if (!snap.exists) throw new TaxFlowError('INVOICE_NOT_FOUND');
++    const doc = snap.data() as Record<string, unknown>;
++    if (!canSeeDoc(actor.userData, actor.branchSwitch, doc, actor.uid)) throw new TaxFlowError('BRANCH_FORBIDDEN');
++    const target = assertCancelable(doc, deps.mode);
++    tx.set(idem, idemStart('cancel', input.invoiceId, actor.uid, deps.serverTimestamp()));
++    return { target };
++  });
++  if ('replay' in started && started.replay) return replayOutcome(started.replay);
++  const { target } = started as { target: { mgtKey: string; corpNum: string } };
++
++  let result: CancelResult;
++  try {
++    result = await cancelIssue.call(deps.provider, target.corpNum, 'SELL', target.mgtKey, input.memo);
++  } catch {
++    result = { ok: 'unknown', code: 'PROVIDER_UNKNOWN', message: '공급자 호출 중 예외' };
++  }
++  const outcome = cancelOutcome(result, input.invoiceId);
++
++  await deps.db.runTransaction(async (tx: any) => {
++    const snap = await tx.get(invRef);
++    const cur = snap.exists ? (snap.data() as Record<string, unknown>) : null;
++    if (outcome.ok && cur && cur.mgt_key === target.mgtKey && cur.issue_state === 'ISSUED') {
++      tx.update(invRef, {
++        issue_state: 'CANCELED',
++        status: 'CANCELED',
++        nts_sync_due: false,
++        canceled_at: deps.serverTimestamp(),
++        canceled_by: actor.uid,
++        cancel_memo: input.memo,
++        updated_at: deps.serverTimestamp(),
++      });
++    }
++    tx.set(idem, idemDone(outcome, deps.serverTimestamp()), { merge: true });
++  });
++  if (!outcome.ok) throw new TaxFlowError(outcome.code as TaxFlowCode, outcome.detail);
++  return outcome.body;
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/errors.ts b/src/lib/finance/taxInvoice/issueFlow/errors.ts
+new file mode 100644
+index 0000000..d625ad3
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/errors.ts
+@@ -0,0 +1,96 @@
++// 발행 흐름 오류 코드 — 화면은 code 로만 문구를 고른다(서버 message 는 참고용)
++export type TaxFlowCode =
++  | 'PROVIDER_NOT_CONFIGURED'
++  | 'IDEMPOTENCY_KEY_REQUIRED'
++  | 'IDEMPOTENCY_KEY_REUSED'
++  | 'REQUEST_IN_PROGRESS'
++  | 'INVALID_INPUT'
++  | 'INVOICE_NOT_FOUND'
++  | 'BRANCH_FORBIDDEN'
++  | 'ISSUE_TYPE_NOT_SUPPORTED'
++  | 'SUPPLIER_PROFILE_MISSING'
++  | 'SUPPLIER_BIZ_NO_INVALID'
++  | 'BUYER_BIZ_NO_INVALID'
++  | 'ILLEGAL_STATE'
++  | 'ISSUE_WINDOW_EXPIRED'
++  | 'WRITE_DATE_IN_FUTURE'
++  | 'DUPLICATE_SUSPECTED'
++  | 'INVOICE_BUILD_FAILED'
++  | 'CANCEL_NOT_SUPPORTED'
++  | 'CANCEL_AFTER_NTS'
++  | 'PROVIDER_FAILED'
++  | 'PROVIDER_RESULT_UNKNOWN'
++  | 'RATE_LIMITED'
++  | 'FORBIDDEN';
++
++const STATUS: Record<TaxFlowCode, number> = {
++  PROVIDER_NOT_CONFIGURED: 503,
++  IDEMPOTENCY_KEY_REQUIRED: 400,
++  IDEMPOTENCY_KEY_REUSED: 422,
++  REQUEST_IN_PROGRESS: 409,
++  INVALID_INPUT: 400,
++  INVOICE_NOT_FOUND: 404,
++  BRANCH_FORBIDDEN: 403,
++  ISSUE_TYPE_NOT_SUPPORTED: 400,
++  SUPPLIER_PROFILE_MISSING: 400,
++  SUPPLIER_BIZ_NO_INVALID: 400,
++  BUYER_BIZ_NO_INVALID: 400,
++  ILLEGAL_STATE: 409,
++  ISSUE_WINDOW_EXPIRED: 409,
++  WRITE_DATE_IN_FUTURE: 400,
++  DUPLICATE_SUSPECTED: 409,
++  INVOICE_BUILD_FAILED: 400,
++  CANCEL_NOT_SUPPORTED: 501,
++  CANCEL_AFTER_NTS: 409,
++  PROVIDER_FAILED: 502,
++  PROVIDER_RESULT_UNKNOWN: 202,
++  RATE_LIMITED: 429,
++  FORBIDDEN: 403,
++};
++
++const MESSAGE: Record<TaxFlowCode, string> = {
++  PROVIDER_NOT_CONFIGURED: '전자세금계산서 자동 발행이 연결되지 않았습니다. 홈택스에서 직접 발행한 뒤 대장에 기록해 주세요.',
++  IDEMPOTENCY_KEY_REQUIRED: 'Idempotency-Key 헤더가 필요합니다.',
++  IDEMPOTENCY_KEY_REUSED: '이미 다른 요청에 사용된 Idempotency-Key 입니다.',
++  REQUEST_IN_PROGRESS: '같은 요청을 처리 중입니다. 잠시 후 상태를 새로고침해 주세요.',
++  INVALID_INPUT: '입력값이 올바르지 않습니다.',
++  INVOICE_NOT_FOUND: '세금계산서를 찾을 수 없습니다.',
++  BRANCH_FORBIDDEN: '지점 권한이 없습니다.',
++  ISSUE_TYPE_NOT_SUPPORTED: '매입(역발행) 세금계산서는 자동 발행을 지원하지 않습니다.',
++  SUPPLIER_PROFILE_MISSING: '설정 > 회사 정보에서 상호·사업자번호·대표자·주소를 먼저 입력해 주세요.',
++  SUPPLIER_BIZ_NO_INVALID: '회사 사업자등록번호가 올바르지 않습니다.',
++  BUYER_BIZ_NO_INVALID: '공급받는자 사업자등록번호가 올바르지 않습니다.',
++  ILLEGAL_STATE: '현재 상태에서는 할 수 없는 작업입니다.',
++  ISSUE_WINDOW_EXPIRED: '발행 기한(확정신고 기한)이 지나 발행할 수 없습니다.',
++  WRITE_DATE_IN_FUTURE: '작성일이 오늘 이후입니다.',
++  DUPLICATE_SUSPECTED: '같은 거래처·작성일·공급가액으로 발행한 세금계산서가 있습니다.',
++  INVOICE_BUILD_FAILED: '세금계산서 내용을 만들 수 없습니다.',
++  CANCEL_NOT_SUPPORTED: '현재 공급자는 발행취소를 지원하지 않습니다.',
++  CANCEL_AFTER_NTS: '국세청 전송이 끝난 세금계산서는 취소할 수 없습니다. 수정발행을 이용해 주세요.',
++  PROVIDER_FAILED: '발행 서비스가 요청을 거부했습니다.',
++  PROVIDER_RESULT_UNKNOWN: '발행 결과를 아직 확인하지 못했습니다. 잠시 후 상태를 새로고침해 주세요.',
++  RATE_LIMITED: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
++  FORBIDDEN: '재무/회계 쓰기 권한이 없습니다. (권한: canWriteFinance)',
++};
++
++export class TaxFlowError extends Error {
++  readonly code: TaxFlowCode;
++  readonly status: number;
++  readonly detail?: Record<string, unknown>;
++
++  constructor(code: TaxFlowCode, detail?: Record<string, unknown>) {
++    super(MESSAGE[code]);
++    this.name = 'TaxFlowError';
++    this.code = code;
++    this.status = STATUS[code];
++    this.detail = detail;
++  }
++}
++
++export function taxFlowBody(code: TaxFlowCode, detail?: Record<string, unknown>) {
++  return { error: code, code, message: MESSAGE[code], ...(detail ? { detail } : {}) };
++}
++
++export function taxFlowStatus(code: TaxFlowCode): number {
++  return STATUS[code];
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/idempotency.ts b/src/lib/finance/taxInvoice/issueFlow/idempotency.ts
+new file mode 100644
+index 0000000..4a3f340
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/idempotency.ts
+@@ -0,0 +1,57 @@
++// 서버 전용 — 멱등 키 검증·문서 ID·재시도 판정
++import { createHash } from 'crypto';
++import { TaxFlowError, type TaxFlowCode } from './errors';
++import type { StoredOutcome, TaxDb } from './types';
++
++export type TaxAction = 'issue' | 'modify' | 'cancel';
++
++export function readIdempotencyKey(headers: { get(name: string): string | null }): string {
++  const raw = headers.get('Idempotency-Key');
++  if (!raw || !raw.trim()) throw new TaxFlowError('IDEMPOTENCY_KEY_REQUIRED');
++  const key = raw.trim();
++  if (!/^[A-Za-z0-9_-]{8,128}$/.test(key)) throw new TaxFlowError('INVALID_INPUT', { field: 'Idempotency-Key' });
++  return key;
++}
++
++export function idemDocId(action: TaxAction, key: string): string {
++  return createHash('sha256').update(`tax:${action}:${key}`).digest('hex').slice(0, 40);
++}
++
++export function idemRef(db: TaxDb, cc: string, action: TaxAction, key: string) {
++  return db.collection('Companies').doc(cc).collection('IdempotentKeys').doc(idemDocId(action, key));
++}
++
++/**
++ * 트랜잭션 안에서 멱등 문서를 확인한다.
++ * - 없음 → null (진행)
++ * - 다른 대상에 쓰인 키 → IDEMPOTENCY_KEY_REUSED
++ * - 처리 중 → REQUEST_IN_PROGRESS
++ * - 끝남 → 저장된 결과(재시도 응답)
++ */
++export function checkIdem(
++  snap: { exists: boolean; data(): Record<string, unknown> | undefined },
++  action: TaxAction,
++  invoiceId: string
++): StoredOutcome | null {
++  if (!snap.exists) return null;
++  const d = snap.data() || {};
++  if (d.action !== action || d.invoice_id !== invoiceId) throw new TaxFlowError('IDEMPOTENCY_KEY_REUSED');
++  if (d.state !== 'DONE' || !d.outcome || typeof d.outcome !== 'object') throw new TaxFlowError('REQUEST_IN_PROGRESS');
++  return d.outcome as StoredOutcome;
++}
++
++export function idemStart(action: TaxAction, invoiceId: string, uid: string, ts: unknown) {
++  return { action, invoice_id: invoiceId, state: 'IN_PROGRESS', created_by: uid, created_at: ts };
++}
++
++export function idemDone(outcome: StoredOutcome, ts: unknown) {
++  return { state: 'DONE', outcome, finished_at: ts };
++}
++
++/** 저장된 결과를 응답으로 되살린다(실패였으면 같은 오류를 다시 던진다) */
++export function replayOutcome(outcome: StoredOutcome): Record<string, unknown> {
++  if (!outcome.ok && outcome.code) {
++    throw new TaxFlowError(outcome.code as TaxFlowCode, { ...(outcome.detail || {}), replay: true });
++  }
++  return { ...outcome.body, replay: true };
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/invoiceBadge.ts b/src/lib/finance/taxInvoice/issueFlow/invoiceBadge.ts
+new file mode 100644
+index 0000000..aa48abd
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/invoiceBadge.ts
+@@ -0,0 +1,35 @@
++// 화면용 순수 함수 — 상태 배지와 행별 가능한 작업(서버가 최종 판정, 여기선 버튼 노출만)
++import { taxInvoiceDisplayState, type TaxInvoiceDisplayStateResult } from '../displayState';
++import { REFRESHABLE_STATES } from './refreshPlan';
++
++export const CANCELED_LABEL = '발행 취소';
++
++/** displayState 에 발행취소(CANCELED)만 덧붙인다 — 취소분은 부가세 집계 제외 */
++export function invoiceBadge(doc: Record<string, unknown> | null | undefined): TaxInvoiceDisplayStateResult {
++  if (doc && doc.issue_state === 'CANCELED') {
++    return { label: CANCELED_LABEL, tone: 'neutral', isLedgerCounted: false };
++  }
++  return taxInvoiceDisplayState(doc);
++}
++
++export interface InvoiceActionFlags {
++  canIssue: boolean;
++  canModify: boolean;
++  canCancel: boolean;
++  canRefresh: boolean;
++}
++
++export function invoiceActions(doc: Record<string, unknown>, providerReady: boolean): InvoiceActionFlags {
++  const none = { canIssue: false, canModify: false, canCancel: false, canRefresh: false };
++  if (!providerReady) return none;
++  const type = typeof doc.type === 'string' && doc.type.trim() ? doc.type.trim() : '매출';
++  if (type !== '매출') return none;
++  const state = typeof doc.issue_state === 'string' ? doc.issue_state : undefined;
++  const ntsStarted = doc.nts_status === 'SENT' || doc.nts_status === 'SUCCESS';
++  return {
++    canIssue: state === undefined || state === 'FAILED',
++    canModify: state === 'ISSUED' && doc.issue_type !== 'MODIFY' && typeof doc.nts_confirm_no === 'string' && doc.nts_confirm_no.length > 0,
++    canCancel: state === 'ISSUED' && !ntsStarted,
++    canRefresh: state !== undefined && REFRESHABLE_STATES.includes(state),
++  };
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/issuePlan.ts b/src/lib/finance/taxInvoice/issueFlow/issuePlan.ts
+new file mode 100644
+index 0000000..9657599
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/issuePlan.ts
+@@ -0,0 +1,157 @@
++// 발행 시작·결과 반영 순수 함수 (DB·네트워크 없음)
++import { toProviderInvoice, type ProviderInvoice } from '../providerInvoice';
++import { taxIssueWindow } from '../issueWindow';
++import { findDuplicateCandidates, type CandidateInvoiceDocument } from '../duplicates';
++import type { IssueResult } from '../provider';
++import type { PartySnapshot, TaxInvoiceItem } from '../schema';
++import { TaxFlowError } from './errors';
++import { isYmd, mgtKeyFor, singleItem } from './snapshots';
++import type { StoredOutcome } from './types';
++
++export interface IssueStartInput {
++  invoiceId: string;
++  doc: Record<string, unknown>;
++  today: string;
++  holidays: readonly string[];
++  buyer: PartySnapshot | null;
++  supplier: PartySnapshot;
++  itemName: string;
++}
++
++export interface IssueStartPlan {
++  isModify: boolean;
++  writeDate: string;
++  window: 'ON_TIME' | 'LATE' | null;
++  attempt: number;
++  mgtKey: string;
++  items: TaxInvoiceItem[];
++  buyer: PartySnapshot;
++  invoice: ProviderInvoice;
++}
++
++/** 발행을 새로 시작할 수 있는 상태: 아직 발행 시도가 없거나, 공급자가 확정 거부(FAILED)한 경우만 */
++export const ISSUE_START_STATES: readonly (string | undefined)[] = [undefined, 'FAILED'];
++
++export function planIssueStart(input: IssueStartInput): IssueStartPlan {
++  const { doc, today } = input;
++  const type = typeof doc.type === 'string' && doc.type.trim() ? doc.type.trim() : '매출';
++  if (type !== '매출') throw new TaxFlowError('ISSUE_TYPE_NOT_SUPPORTED');
++
++  const state = typeof doc.issue_state === 'string' ? doc.issue_state : undefined;
++  if (!ISSUE_START_STATES.includes(state)) throw new TaxFlowError('ILLEGAL_STATE', { issue_state: state });
++
++  const isModify = doc.issue_type === 'MODIFY';
++  const rawDate = isYmd(doc.write_date) ? doc.write_date : doc.date;
++  if (!isYmd(rawDate)) throw new TaxFlowError('INVALID_INPUT', { field: 'write_date' });
++  const writeDate = rawDate;
++  if (writeDate > today) throw new TaxFlowError('WRITE_DATE_IN_FUTURE');
++
++  let window: IssueStartPlan['window'] = null;
++  if (!isModify) {
++    const w = taxIssueWindow(writeDate, today, input.holidays);
++    if (w.state === 'EXPIRED') throw new TaxFlowError('ISSUE_WINDOW_EXPIRED', { deadline: w.deadline });
++    window = w.state;
++  }
++
++  const supply = doc.supply_amount;
++  if (typeof supply !== 'number' || !Number.isSafeInteger(supply) || supply === 0 || (!isModify && supply < 0)) {
++    throw new TaxFlowError('INVALID_INPUT', { field: 'supply_amount' });
++  }
++
++  const docBuyer = doc.buyer_snapshot as PartySnapshot | undefined;
++  const buyer = input.buyer || (docBuyer && typeof docBuyer.corp_num === 'string' ? docBuyer : null);
++  if (!buyer) throw new TaxFlowError('INVALID_INPUT', { field: 'buyer' });
++
++  const docItems = Array.isArray(doc.items) ? (doc.items as TaxInvoiceItem[]) : null;
++  const items = isModify && docItems && docItems.length > 0 ? docItems : [singleItem(input.itemName, supply)];
++  const attempt = (typeof doc.issue_attempt === 'number' ? doc.issue_attempt : 0) + 1;
++  const mgtKey = mgtKeyFor(input.invoiceId, attempt);
++
++  const built = toProviderInvoice(
++    {
++      write_date: writeDate,
++      items,
++      supply_amount: supply,
++      tax_amount: typeof doc.tax_amount === 'number' ? doc.tax_amount : undefined,
++      issue_type: isModify ? 'MODIFY' : 'NORMAL',
++      modify_code: typeof doc.modify_code === 'number' ? doc.modify_code : undefined,
++      tax_type: doc.tax_type === 'ZERO_TAX' ? 'ZERO_TAX' : 'TAX',
++      org_nts_confirm_no: typeof doc.org_nts_confirm_no === 'string' ? doc.org_nts_confirm_no : undefined,
++    },
++    input.supplier,
++    buyer
++  );
++  if (!built.ok) throw new TaxFlowError('INVOICE_BUILD_FAILED', { reason: built.code, field: built.field ?? null });
++
++  return { isModify, writeDate, window, attempt, mgtKey, items, buyer, invoice: built.invoice };
++}
++
++const LIVE_STATES = ['PENDING', 'UNKNOWN', 'UNKNOWN_REVIEW', 'ISSUED'];
++
++/** 같은 사업자·작성일·공급가로 이미 발행(진행)된 정발행 건 */
++export function duplicateIds(
++  invoiceId: string,
++  plan: IssueStartPlan,
++  supply: number,
++  candidates: CandidateInvoiceDocument[]
++): string[] {
++  if (plan.isModify) return [];
++  const live = candidates.filter(
++    (c) => LIVE_STATES.includes(String(c.issue_state)) && c.issue_type !== 'MODIFY'
++  );
++  return findDuplicateCandidates(
++    { id: invoiceId, write_date: plan.writeDate, supply_amount: supply, buyer_snapshot: plan.buyer },
++    live
++  ).map((c) => String(c.id));
++}
++
++export interface IssueOutcome {
++  patch: Record<string, unknown>;
++  outcome: StoredOutcome;
++}
++
++/** 공급자 발행 결과 → 문서 patch + 응답. 결과 불명·관리번호 중복은 실패로 단정하지 않는다(조회로 확정) */
++export function issueOutcome(
++  result: IssueResult,
++  ctx: { invoiceId: string; window: IssueStartPlan['window']; ts: unknown }
++): IssueOutcome {
++  const base = { invoice_id: ctx.invoiceId, window: ctx.window };
++  if (result.ok === true) {
++    const confirm = result.ntsConfirmNum;
++    return {
++      patch: {
++        issue_state: 'ISSUED',
++        nts_status: 'WAITING',
++        issued_at: ctx.ts,
++        issue_error: null,
++        ...(confirm ? { nts_confirm_no: confirm, app_no: confirm } : {}),
++      },
++      outcome: { ok: true, body: { success: true, ...base, issue_state: 'ISSUED' } },
++    };
++  }
++  if (result.ok === 'unknown' || result.code === 'DUPLICATE_MGT_KEY') {
++    return {
++      patch: { issue_state: 'UNKNOWN', issue_error: { code: result.code, message: result.message.slice(0, 200) } },
++      outcome: { ok: false, code: 'PROVIDER_RESULT_UNKNOWN', detail: { ...base, issue_state: 'UNKNOWN' }, body: {} },
++    };
++  }
++  return {
++    patch: {
++      issue_state: 'FAILED',
++      nts_sync_due: false,
++      issue_error: { code: result.code, message: result.message.slice(0, 200), vendor_code: result.vendorCode },
++    },
++    outcome: {
++      ok: false,
++      code: 'PROVIDER_FAILED',
++      detail: {
++        ...base,
++        issue_state: 'FAILED',
++        provider_code: result.code,
++        retryable: result.retryable,
++        provider_message: result.message.slice(0, 200),
++      },
++      body: {},
++    },
++  };
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/issueService.ts b/src/lib/finance/taxInvoice/issueFlow/issueService.ts
+new file mode 100644
+index 0000000..18226d9
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/issueService.ts
+@@ -0,0 +1,126 @@
++// 서버 전용 — 정발행 2단계 쓰기(예약 트랜잭션 → 공급자 호출 → 결과 트랜잭션)
++import { canSeeDoc } from '@/lib/branch/branchScope';
++import type { CandidateInvoiceDocument } from '../duplicates';
++import type { IssueResult } from '../provider';
++import { TaxFlowError, type TaxFlowCode } from './errors';
++import { checkIdem, idemDone, idemRef, idemStart, replayOutcome } from './idempotency';
++import { duplicateIds, issueOutcome, planIssueStart, type IssueStartPlan } from './issuePlan';
++import { buyerSnapshot, supplierFromCompany, type BuyerInput } from './snapshots';
++import { invoiceRefs, providerLabel, type FlowActor, type FlowDeps } from './types';
++import { ALLOWED_ISSUE_STATE_TRANSITIONS } from '../providerState';
++
++/** 발행 결과 반영 가능 여부 — 조회가 먼저 UNKNOWN 으로 바꿨어도 같은 관리번호면 단조 전이 안에서 반영 */
++export function canRecord(current: unknown, next: unknown): boolean {
++  if (current !== 'PENDING' && current !== 'UNKNOWN' && current !== 'UNKNOWN_REVIEW') return false;
++  return (ALLOWED_ISSUE_STATE_TRANSITIONS[current] ?? []).includes(String(next));
++}
++
++export interface IssueInput {
++  invoiceId: string;
++  key: string;
++  buyer: BuyerInput | null;
++  itemName: string;
++  confirmDuplicate: boolean;
++}
++
++/** 발행 예약 patch — 관리번호·사본·PENDING 을 먼저 남긴다 */
++export function startPatch(deps: FlowDeps, actor: FlowActor, plan: IssueStartPlan, supplier: unknown) {
++  return {
++    provider: providerLabel(deps.mode),
++    provider_env: deps.mode,
++    mgt_key: plan.mgtKey,
++    mgt_key_type: 'SELL',
++    issue_type: plan.isModify ? 'MODIFY' : 'NORMAL',
++    issue_state: 'PENDING',
++    issue_attempt: plan.attempt,
++    issue_started_at_ms: deps.nowMs(),
++    issue_started_by: actor.uid,
++    issue_window: plan.window,
++    issue_error: null,
++    write_date: plan.writeDate,
++    items: plan.items,
++    buyer_snapshot: plan.buyer,
++    supplier_snapshot: supplier,
++    nts_sync_due: true,
++    updated_at: deps.serverTimestamp(),
++  };
++}
++
++export async function loadIssueHolidays(deps: FlowDeps): Promise<string[]> {
++  const year = Number(deps.todayKst().slice(0, 4));
++  try {
++    return await deps.loadHolidays([year - 1, year]);
++  } catch {
++    return [];
++  }
++}
++
++export async function issueInvoice(deps: FlowDeps, actor: FlowActor, input: IssueInput) {
++  const { companyRef, invRef } = invoiceRefs(deps.db, actor.cc, input.invoiceId);
++  const idem = idemRef(deps.db, actor.cc, 'issue', input.key);
++  const holidays = await loadIssueHolidays(deps);
++  const buyer = input.buyer ? buyerSnapshot(input.buyer) : null;
++  const today = deps.todayKst();
++
++  const started = await deps.db.runTransaction(async (tx: any) => {
++    const replay = checkIdem(await tx.get(idem), 'issue', input.invoiceId);
++    if (replay) return { replay };
++
++    const invSnap = await tx.get(invRef);
++    if (!invSnap.exists) throw new TaxFlowError('INVOICE_NOT_FOUND');
++    const doc = invSnap.data() as Record<string, unknown>;
++    if (!canSeeDoc(actor.userData, actor.branchSwitch, doc, actor.uid)) throw new TaxFlowError('BRANCH_FORBIDDEN');
++    const companySnap = await tx.get(companyRef);
++    const supplier = supplierFromCompany(companySnap.exists ? companySnap.data() : undefined);
++    const plan = planIssueStart({
++      invoiceId: input.invoiceId, doc, today, holidays, buyer, supplier, itemName: input.itemName,
++    });
++
++    let dupConfirm: Record<string, unknown> = {};
++    if (!plan.isModify) {
++      const dupSnap = await tx.get(companyRef.collection('TaxInvoices').where('write_date', '==', plan.writeDate).limit(200));
++      const candidates: CandidateInvoiceDocument[] = dupSnap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
++      const ids = duplicateIds(input.invoiceId, plan, doc.supply_amount as number, candidates);
++      if (ids.length > 0 && !input.confirmDuplicate) throw new TaxFlowError('DUPLICATE_SUSPECTED', { ids });
++      if (ids.length > 0) dupConfirm = { no_dup_confirmed_by: actor.uid, no_dup_confirmed_at: deps.serverTimestamp() };
++    }
++    tx.update(invRef, { ...startPatch(deps, actor, plan, supplier), ...dupConfirm });
++    tx.set(idem, idemStart('issue', input.invoiceId, actor.uid, deps.serverTimestamp()));
++    return { plan, supplier };
++  });
++
++  if ('replay' in started && started.replay) return replayOutcome(started.replay);
++  const { plan, supplier } = started as { plan: IssueStartPlan; supplier: { corp_num: string } };
++  const outcome = await callAndRecord(deps, actor.cc, input.invoiceId, plan, supplier.corp_num, idem);
++  if (!outcome.ok) throw new TaxFlowError(outcome.code as TaxFlowCode, outcome.detail);
++  return outcome.body;
++}
++
++/** 공급자 호출 후 같은 관리번호일 때만 결과를 반영한다. 예외는 결과 불명으로 본다 */
++export async function callAndRecord(
++  deps: FlowDeps,
++  cc: string,
++  invoiceId: string,
++  plan: IssueStartPlan,
++  corpNum: string,
++  idem: unknown | null
++) {
++  let result: IssueResult;
++  try {
++    result = await deps.provider.registIssue(corpNum, plan.mgtKey, plan.invoice);
++  } catch {
++    result = { ok: 'unknown', code: 'PROVIDER_UNKNOWN', message: '공급자 호출 중 예외' };
++  }
++  const { invRef } = invoiceRefs(deps.db, cc, invoiceId);
++  const { patch, outcome } = issueOutcome(result, { invoiceId, window: plan.window, ts: deps.serverTimestamp() });
++
++  await deps.db.runTransaction(async (tx: any) => {
++    const snap = await tx.get(invRef);
++    const cur = snap.exists ? (snap.data() as Record<string, unknown>) : null;
++    if (cur && cur.mgt_key === plan.mgtKey && canRecord(cur.issue_state, patch.issue_state)) {
++      tx.update(invRef, { ...patch, updated_at: deps.serverTimestamp() });
++    }
++    if (idem) tx.set(idem, idemDone(outcome, deps.serverTimestamp()), { merge: true });
++  });
++  return outcome;
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/modifyService.ts b/src/lib/finance/taxInvoice/issueFlow/modifyService.ts
+new file mode 100644
+index 0000000..b07615f
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/modifyService.ts
+@@ -0,0 +1,140 @@
++// 서버 전용 — 수정세금계산서(6대 사유) 발행: planModification 결과마다 새 문서를 만들고 차례로 발행
++import { canSeeDoc } from '@/lib/branch/branchScope';
++import { planModification, type ModificationInput, type PlannedModificationDocument } from '../modification';
++import type { PartySnapshot, TaxInvoiceItem } from '../schema';
++import { TaxFlowError, type TaxFlowCode } from './errors';
++import { checkIdem, idemDone, idemRef, idemStart, replayOutcome } from './idempotency';
++import { planIssueStart, type IssueStartPlan } from './issuePlan';
++import { callAndRecord, startPatch } from './issueService';
++import { singleItem, supplierFromCompany } from './snapshots';
++import { invoiceRefs, type FlowActor, type FlowDeps, type StoredOutcome } from './types';
++
++export interface ModifyInput {
++  invoiceId: string;
++  key: string;
++  reason: number;
++  input: ModificationInput;
++}
++
++/** 원본 전체를 음수로 상쇄하는 사유 — 같은 원본에 두 번 하면 이중 상쇄가 된다 */
++const FULL_NEGATION = [1, 4, 5, 6];
++
++function itemsFor(pd: PlannedModificationDocument, fallbackName: string): TaxInvoiceItem[] {
++  const items = pd.items;
++  if (items && items.length > 0 && items.reduce((s, it) => s + it.supply, 0) === pd.supply_amount) return items;
++  return [singleItem(fallbackName, pd.supply_amount)];
++}
++
++function modifyDoc(org: Record<string, unknown>, pd: PlannedModificationDocument, groupId: string, actor: FlowActor, ts: unknown) {
++  const orgItems = Array.isArray(org.items) ? (org.items as TaxInvoiceItem[]) : [];
++  return {
++    type: '매출',
++    client: typeof org.client === 'string' ? org.client : '',
++    ...(typeof org.client_id === 'string' ? { client_id: org.client_id } : {}),
++    date: pd.write_date,
++    supply_amount: pd.supply_amount,
++    tax_amount: pd.tax_amount,
++    tax_type: pd.tax_type,
++    status: 'ISSUE_PENDING',
++    app_no: '',
++    issue_type: 'MODIFY',
++    modify_code: pd.modify_code,
++    modify_idx: pd.modify_idx,
++    modify_group_id: groupId,
++    org_invoice_id: pd.org_invoice_id,
++    org_nts_confirm_no: pd.org_nts_confirm_no ?? null,
++    items: itemsFor(pd, orgItems[0]?.name ?? ''),
++    buyer_snapshot: (pd.buyer_snapshot ?? org.buyer_snapshot) as PartySnapshot,
++    branch_uid: org.branch_uid ?? null,
++    created_at: ts,
++    created_by: actor.uid,
++  };
++}
++
++export async function modifyInvoice(deps: FlowDeps, actor: FlowActor, input: ModifyInput) {
++  const { companyRef, invRef } = invoiceRefs(deps.db, actor.cc, input.invoiceId);
++  const idem = idemRef(deps.db, actor.cc, 'modify', input.key);
++  const today = deps.todayKst();
++
++  const started = await deps.db.runTransaction(async (tx: any) => {
++    const replay = checkIdem(await tx.get(idem), 'modify', input.invoiceId);
++    if (replay) return { replay };
++    const orgSnap = await tx.get(invRef);
++    if (!orgSnap.exists) throw new TaxFlowError('INVOICE_NOT_FOUND');
++    const org = orgSnap.data() as Record<string, unknown>;
++    if (!canSeeDoc(actor.userData, actor.branchSwitch, org, actor.uid)) throw new TaxFlowError('BRANCH_FORBIDDEN');
++    if (org.issue_state !== 'ISSUED' || org.issue_type === 'MODIFY') throw new TaxFlowError('ILLEGAL_STATE', { issue_state: org.issue_state ?? null });
++    if (org.provider_env !== deps.mode) throw new TaxFlowError('ILLEGAL_STATE', { reason: 'PROVIDER_ENV_MISMATCH' });
++    if (typeof org.nts_confirm_no !== 'string' || !org.nts_confirm_no) throw new TaxFlowError('ILLEGAL_STATE', { reason: 'NO_CONFIRM_NO' });
++    const full = FULL_NEGATION.includes(input.reason);
++    if (full && org.modify_full_negated === true) throw new TaxFlowError('ILLEGAL_STATE', { reason: 'ALREADY_NEGATED' });
++
++    const companySnap = await tx.get(companyRef);
++    const supplier = supplierFromCompany(companySnap.exists ? companySnap.data() : undefined);
++    const planned = planModification(
++      {
++        id: input.invoiceId,
++        write_date: String(org.write_date ?? org.date ?? ''),
++        supply_amount: Number(org.supply_amount),
++        tax_amount: Number(org.tax_amount),
++        nts_confirm_no: org.nts_confirm_no,
++        items: Array.isArray(org.items) ? (org.items as TaxInvoiceItem[]) : undefined,
++        buyer_snapshot: org.buyer_snapshot as PartySnapshot | undefined,
++      },
++      input.reason,
++      input.input
++    );
++    if (!planned.ok) throw new TaxFlowError('INVOICE_BUILD_FAILED', { reason: planned.code });
++
++    const count = (typeof org.modify_count === 'number' ? org.modify_count : 0) + 1;
++    const groupId = `${input.invoiceId}-M${count}`;
++    const ts = deps.serverTimestamp();
++    const docs = planned.documents.map((pd) => {
++      const ref = companyRef.collection('TaxInvoices').doc();
++      const data = modifyDoc(org, pd, groupId, actor, ts);
++      const plan = planIssueStart({ invoiceId: ref.id, doc: data, today, holidays: [], buyer: null, supplier, itemName: '' });
++      return { ref, data, plan };
++    });
++    for (const d of docs) tx.set(d.ref, { ...d.data, ...startPatch(deps, actor, d.plan, supplier) });
++    tx.update(invRef, { modify_count: count, last_modify_group_id: groupId, ...(full ? { modify_full_negated: true } : {}) });
++    tx.set(idem, idemStart('modify', input.invoiceId, actor.uid, ts));
++    return { groupId, supplier, docs: docs.map((d) => ({ id: d.ref.id as string, plan: d.plan })) };
++  });
++
++  if ('replay' in started && started.replay) return replayOutcome(started.replay);
++  const { groupId, supplier, docs } = started as { groupId: string; supplier: PartySnapshot; docs: { id: string; plan: IssueStartPlan }[] };
++
++  const documents: { invoice_id: string; issue_state: string }[] = [];
++  let failure: StoredOutcome | null = null;
++  for (const d of docs) {
++    if (failure) {
++      await markSkipped(deps, actor.cc, d.id, d.plan.mgtKey);
++      documents.push({ invoice_id: d.id, issue_state: 'FAILED' });
++      continue;
++    }
++    const outcome = await callAndRecord(deps, actor.cc, d.id, d.plan, supplier.corp_num, null);
++    documents.push({ invoice_id: d.id, issue_state: outcome.ok ? 'ISSUED' : String(outcome.detail?.issue_state ?? 'UNKNOWN') });
++    if (!outcome.ok) failure = outcome;
++  }
++
++  const final: StoredOutcome = failure
++    ? { ok: false, code: failure.code, detail: { ...(failure.detail || {}), group_id: groupId, documents }, body: {} }
++    : { ok: true, body: { success: true, group_id: groupId, documents } };
++  await deps.db.runTransaction(async (tx: any) => {
++    tx.set(idem, idemDone(final, deps.serverTimestamp()), { merge: true });
++  });
++  if (!final.ok) throw new TaxFlowError(final.code as TaxFlowCode, final.detail);
++  return final.body;
++}
++
++/** 앞 문서가 실패하면 뒤 문서는 호출하지 않고 FAILED 로 둔다(나중에 발행 버튼으로 다시 시도 가능) */
++async function markSkipped(deps: FlowDeps, cc: string, invoiceId: string, mgtKey: string) {
++  const { invRef } = invoiceRefs(deps.db, cc, invoiceId);
++  await deps.db.runTransaction(async (tx: any) => {
++    const snap = await tx.get(invRef);
++    const cur = snap.exists ? (snap.data() as Record<string, unknown>) : null;
++    if (cur && cur.mgt_key === mgtKey && cur.issue_state === 'PENDING') {
++      tx.update(invRef, { issue_state: 'FAILED', nts_sync_due: false, issue_error: { code: 'SKIPPED_PREVIOUS_FAILED', message: '앞 문서 발행 실패로 보류' } });
++    }
++  });
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/providerGate.server.ts b/src/lib/finance/taxInvoice/issueFlow/providerGate.server.ts
+new file mode 100644
+index 0000000..eb7f208
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/providerGate.server.ts
+@@ -0,0 +1,32 @@
++// 서버 전용 — 화면 import 금지. 공급자 열기(키 복호화 포함, 네트워크 없음)
++import { buildTaxProvider, type BuildTaxProviderDeps, type ProviderFactoryError } from '../providerFactory.server';
++import { makeCreatePopbill } from '../popbillProvider';
++import type { FlowMode, FlowProvider, TaxDb } from './types';
++
++export type TaxProviderGate =
++  | { ok: true; mode: FlowMode; provider: FlowProvider }
++  | { ok: false; reason: ProviderFactoryError };
++
++export async function openTaxProvider(
++  db: TaxDb,
++  env: Record<string, string | undefined> = process.env,
++  createPopbill?: BuildTaxProviderDeps['createPopbill']
++): Promise<TaxProviderGate> {
++  const factory = createPopbill ?? makeCreatePopbill({ fetch: (url, init) => fetch(url, init), nowMs: () => Date.now() });
++  const built = await buildTaxProvider({ db, env, createPopbill: factory });
++  if (!built.ok) return { ok: false, reason: built.code };
++  return { ok: true, mode: built.mode, provider: built.provider as FlowProvider };
++}
++
++/** 연동 상태 — 비밀값 없이 모드만. 키가 없거나 복호화가 안 되면 null */
++export async function taxProviderMode(
++  db: TaxDb,
++  env: Record<string, string | undefined> = process.env
++): Promise<FlowMode | null> {
++  try {
++    const gate = await openTaxProvider(db, env, () => ({}) as never);
++    return gate.ok ? gate.mode : null;
++  } catch {
++    return null;
++  }
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/refreshPlan.ts b/src/lib/finance/taxInvoice/issueFlow/refreshPlan.ts
+new file mode 100644
+index 0000000..c1f3afa
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/refreshPlan.ts
+@@ -0,0 +1,80 @@
++// 상태 조회 결과 → 문서 patch 순수 함수. 전이는 applyProviderState(단조)만 따른다
++import { applyProviderState, ALLOWED_ISSUE_STATE_TRANSITIONS, type ProviderStateInput } from '../providerState';
++import type { GetInfoResult } from '../provider';
++
++/** 팝빌 상태코드 600 = 발행취소(다른 경로에서 취소된 경우) */
++export const POPBILL_CANCELED_STATE = 600;
++const REVIEW_GIVE_UP_MS = 7 * 24 * 60 * 60 * 1000;
++const WATCHED = ['issue_state', 'nts_status', 'nts_confirm_no', 'reconcile_state', 'reverse_state'] as const;
++
++export const REFRESHABLE_STATES = ['PENDING', 'UNKNOWN', 'UNKNOWN_REVIEW', 'ISSUED'];
++
++/** 크론이 계속 조회해야 하는 문서인가 */
++export function syncDue(doc: Record<string, unknown>, nowMs: number): boolean {
++  const state = doc.issue_state;
++  if (state === 'PENDING' || state === 'UNKNOWN') return true;
++  if (state === 'UNKNOWN_REVIEW') {
++    const started = typeof doc.issue_started_at_ms === 'number' ? doc.issue_started_at_ms : nowMs;
++    return nowMs - started < REVIEW_GIVE_UP_MS;
++  }
++  if (state === 'ISSUED') return doc.nts_status !== 'SUCCESS' && doc.nts_status !== 'FAILED';
++  return false;
++}
++
++function compact(v: unknown): string {
++  return typeof v === 'string' ? v.replace(/[-\s]/g, '') : '';
++}
++
++export interface RefreshPatch {
++  patch: Record<string, unknown>;
++  changed: boolean;
++  shouldPromptReissue: boolean;
++}
++
++export function patchFromInfo(
++  doc: Record<string, unknown>,
++  info: Extract<GetInfoResult, { ok: true }>,
++  nowMs: number
++): RefreshPatch {
++  let nextDoc: Record<string, unknown>;
++  let shouldPromptReissue = false;
++  const extra: Record<string, unknown> = {};
++
++  if (info.notFound) {
++    const started = typeof doc.issue_started_at_ms === 'number' ? doc.issue_started_at_ms : nowMs;
++    nextDoc = applyProviderState(doc, { notFound: true, elapsedMinutes: Math.max(0, (nowMs - started) / 60000) }).nextDoc;
++  } else if (info.state.stateCode === POPBILL_CANCELED_STATE) {
++    const cur = typeof doc.issue_state === 'string' ? doc.issue_state : 'PENDING';
++    nextDoc = { ...doc };
++    if ((ALLOWED_ISSUE_STATE_TRANSITIONS[cur] ?? []).includes('CANCELED')) {
++      nextDoc.issue_state = 'CANCELED';
++      if (doc.status !== 'CANCELED') extra.status = 'CANCELED';
++    }
++  } else {
++    const s = info.state;
++    const known = compact(doc.nts_confirm_no);
++    const input: ProviderStateInput = {
++      found: true,
++      ...(s.ntsStatus ? { ntsStatus: s.ntsStatus } : {}),
++      ...(s.ntsConfirmNum ? { ntsConfirmNum: s.ntsConfirmNum } : {}),
++      ...(s.reverse ? { reverse: s.reverse } : {}),
++      confirmConflict: Boolean(known && s.ntsConfirmNum && known !== compact(s.ntsConfirmNum)),
++    };
++    const applied = applyProviderState(doc, input);
++    nextDoc = applied.nextDoc;
++    shouldPromptReissue = applied.flags.shouldPromptReissue;
++    if (s.ntsResultCode && s.ntsResultCode !== doc.nts_result_code) extra.nts_result_code = s.ntsResultCode;
++  }
++
++  const patch: Record<string, unknown> = { ...extra };
++  for (const k of WATCHED) {
++    if (nextDoc[k] !== undefined && nextDoc[k] !== doc[k]) patch[k] = nextDoc[k];
++  }
++  if (patch.nts_confirm_no !== undefined) patch.app_no = patch.nts_confirm_no;
++  if (nextDoc.nts_status === 'SUCCESS' && doc.status !== 'SUCCESS' && nextDoc.issue_state !== 'CANCELED') patch.status = 'SUCCESS';
++
++  const due = syncDue({ ...doc, ...patch }, nowMs);
++  if (due !== doc.nts_sync_due) patch.nts_sync_due = due;
++  const changed = Object.keys(patch).some((k) => k !== 'nts_sync_due');
++  return { patch, changed, shouldPromptReissue };
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/refreshService.ts b/src/lib/finance/taxInvoice/issueFlow/refreshService.ts
+new file mode 100644
+index 0000000..744d01b
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/refreshService.ts
+@@ -0,0 +1,63 @@
++// 서버 전용 — 상태 새로고침(화면 버튼·크론 공용). 조회는 트랜잭션 밖, 반영은 트랜잭션 안에서 다시 읽고 단조 전이
++import { canSeeDoc } from '@/lib/branch/branchScope';
++import type { GetInfoResult } from '../provider';
++import { TaxFlowError } from './errors';
++import { patchFromInfo, REFRESHABLE_STATES } from './refreshPlan';
++import { invoiceRefs, type FlowActor, type FlowDeps } from './types';
++
++export interface RefreshResult {
++  success: true;
++  invoice_id: string;
++  issue_state: unknown;
++  nts_status: unknown;
++  changed: boolean;
++}
++
++export async function refreshInvoice(
++  deps: FlowDeps,
++  actor: FlowActor | null,
++  cc: string,
++  invoiceId: string
++): Promise<RefreshResult> {
++  const { invRef } = invoiceRefs(deps.db, cc, invoiceId);
++  const snap = await invRef.get();
++  if (!snap.exists) throw new TaxFlowError('INVOICE_NOT_FOUND');
++  const doc = snap.data() as Record<string, unknown>;
++  if (actor && !canSeeDoc(actor.userData, actor.branchSwitch, doc, actor.uid)) throw new TaxFlowError('BRANCH_FORBIDDEN');
++  if (!REFRESHABLE_STATES.includes(String(doc.issue_state))) throw new TaxFlowError('ILLEGAL_STATE', { issue_state: doc.issue_state ?? null });
++  if (doc.provider_env !== deps.mode) throw new TaxFlowError('ILLEGAL_STATE', { reason: 'PROVIDER_ENV_MISMATCH' });
++  const supplier = doc.supplier_snapshot as { corp_num?: unknown } | undefined;
++  const mgtKey = doc.mgt_key;
++  if (typeof mgtKey !== 'string' || typeof supplier?.corp_num !== 'string') {
++    throw new TaxFlowError('ILLEGAL_STATE', { reason: 'NO_MGT_KEY' });
++  }
++
++  let info: GetInfoResult;
++  try {
++    info = await deps.provider.getInfo(supplier.corp_num, 'SELL', mgtKey);
++  } catch {
++    throw new TaxFlowError('PROVIDER_FAILED', { invoice_id: invoiceId, provider_code: 'PROVIDER_UNKNOWN' });
++  }
++  if (info.ok !== true) {
++    throw new TaxFlowError('PROVIDER_FAILED', {
++      invoice_id: invoiceId,
++      provider_code: info.code,
++      retryable: info.retryable,
++    });
++  }
++  const okInfo = info;
++
++  return deps.db.runTransaction(async (tx: any) => {
++    const curSnap = await tx.get(invRef);
++    const cur = curSnap.exists ? (curSnap.data() as Record<string, unknown>) : null;
++    if (!cur || cur.mgt_key !== mgtKey) {
++      return { success: true, invoice_id: invoiceId, issue_state: cur?.issue_state ?? null, nts_status: cur?.nts_status ?? null, changed: false };
++    }
++    const { patch, changed } = patchFromInfo(cur, okInfo, deps.nowMs());
++    if (Object.keys(patch).length > 0) {
++      tx.update(invRef, { ...patch, last_synced_at: deps.serverTimestamp() });
++    }
++    const next = { ...cur, ...patch };
++    return { success: true, invoice_id: invoiceId, issue_state: next.issue_state ?? null, nts_status: next.nts_status ?? null, changed };
++  });
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/routeKit.server.ts b/src/lib/finance/taxInvoice/issueFlow/routeKit.server.ts
+new file mode 100644
+index 0000000..589b1d5
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/routeKit.server.ts
+@@ -0,0 +1,89 @@
++// 서버 전용 — 발행 흐름 라우트 공통(인증·재무 쓰기 권한·속도 제한·공급자 열기·오류 응답)
++import { NextResponse, type NextRequest } from 'next/server';
++import { FieldValue } from 'firebase-admin/firestore';
++import { ZodError } from 'zod';
++import { verifyUser } from '@/lib/api-auth';
++import { getAdminDb } from '@/lib/firebase-admin';
++import { checkWritePermission } from '@/utils/permissions';
++import { checkRateLimit } from '@/lib/rateLimit';
++import { readBranchSwitch } from '@/lib/branch/serverScope';
++import { toKstDateString } from '@/lib/kst';
++import { fetchKoreanHolidays } from '@/lib/holidays/koreanHolidays';
++import { apiError } from '@/lib/apiErrorResponse';
++import { TaxFlowError, taxFlowBody, taxFlowStatus } from './errors';
++import { openTaxProvider } from './providerGate.server';
++import type { FlowActor, FlowDeps, TaxDb } from './types';
++
++export const TAX_FLOW_RATE_LIMIT = 10;
++export const TAX_FLOW_RATE_WINDOW_SEC = 60;
++
++type Ctx = { ok: true; actor: FlowActor; db: TaxDb } | { ok: false; res: NextResponse };
++
++export async function taxRouteContext(req: NextRequest, action: string): Promise<Ctx> {
++  const auth = await verifyUser(req);
++  if (auth.status !== 200 || !auth.uid || !auth.userData?.company_code) {
++    return { ok: false, res: NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status !== 200 ? auth.status : 401 }) };
++  }
++  const { uid, userData } = auth;
++  const cc = userData.company_code;
++  const db = getAdminDb();
++  const isMasterOrAdmin = userData.role === 'master' || userData.role === 'admin';
++  const canWrite = isMasterOrAdmin || (await checkWritePermission(uid, cc, 'canWriteFinance', db));
++  if (!canWrite) return { ok: false, res: NextResponse.json(taxFlowBody('FORBIDDEN'), { status: 403 }) };
++
++  const rl = await checkRateLimit(`tax-flow:${action}:${uid}`, TAX_FLOW_RATE_LIMIT, TAX_FLOW_RATE_WINDOW_SEC);
++  if (!rl.success) return { ok: false, res: NextResponse.json(taxFlowBody('RATE_LIMITED'), { status: 429 }) };
++
++  const branchSwitch = await readBranchSwitch(db, cc);
++  return { ok: true, db, actor: { uid, cc, userData: userData as Record<string, unknown>, branchSwitch } };
++}
++
++async function loadHolidays(years: number[]): Promise<string[]> {
++  const out: string[] = [];
++  for (const y of years) {
++    const r = await fetchKoreanHolidays(y);
++    if (r.success) for (const h of r.holidays) if (h.isHoliday) out.push(h.date);
++  }
++  return out;
++}
++
++/** 키가 없으면 문서를 건드리기 전에 PROVIDER_NOT_CONFIGURED 로 끝낸다 */
++export async function taxFlowDeps(db: TaxDb): Promise<{ ok: true; deps: FlowDeps } | { ok: false; res: NextResponse }> {
++  const gate = await openTaxProvider(db);
++  if (!gate.ok) {
++    return { ok: false, res: NextResponse.json(taxFlowBody('PROVIDER_NOT_CONFIGURED', { reason: gate.reason }), { status: 503 }) };
++  }
++  return {
++    ok: true,
++    deps: {
++      db,
++      provider: gate.provider,
++      mode: gate.mode,
++      nowMs: () => Date.now(),
++      todayKst: () => toKstDateString(),
++      serverTimestamp: () => FieldValue.serverTimestamp(),
++      loadHolidays,
++    },
++  };
++}
++
++export async function readJsonBody(req: Request): Promise<Record<string, unknown>> {
++  try {
++    const body = await req.json();
++    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('not object');
++    return body as Record<string, unknown>;
++  } catch {
++    throw new TaxFlowError('INVALID_INPUT', { field: 'body' });
++  }
++}
++
++export function taxFlowResponse(caught: unknown, fallback: string): NextResponse {
++  if (caught instanceof TaxFlowError) {
++    return NextResponse.json(taxFlowBody(caught.code, caught.detail), { status: taxFlowStatus(caught.code) });
++  }
++  if (caught instanceof ZodError) {
++    const field = caught.issues[0]?.path.join('.') || null;
++    return NextResponse.json(taxFlowBody('INVALID_INPUT', { field }), { status: 400 });
++  }
++  return apiError(caught, fallback);
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/routeSchemas.ts b/src/lib/finance/taxInvoice/issueFlow/routeSchemas.ts
+new file mode 100644
+index 0000000..49f032e
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/routeSchemas.ts
+@@ -0,0 +1,49 @@
++import { z } from 'zod';
++import type { ModificationInput } from '../modification';
++import { BuyerInputSchema, buyerSnapshot } from './snapshots';
++
++const InvoiceId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
++const Ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
++const Amount = z.number().int().refine((v) => Number.isSafeInteger(v));
++
++export const IssueBodySchema = z.object({
++  invoice_id: InvoiceId,
++  buyer: BuyerInputSchema.optional(),
++  item_name: z.string().trim().max(100).optional(),
++  confirm_duplicate: z.boolean().optional(),
++});
++
++export const ModifyBodySchema = z.object({
++  invoice_id: InvoiceId,
++  reason: z.number().int().min(1).max(6),
++  input: z
++    .object({
++      change_supply: Amount,
++      change_date: Ymd,
++      return_supply: Amount,
++      return_date: Ymd,
++      cancel_date: Ymd,
++      letter_of_credit_date: Ymd,
++      zero_tax_rate: z.boolean(),
++      corrected_supply: Amount,
++      corrected_tax: Amount,
++      write_date: Ymd,
++      corrected_buyer: BuyerInputSchema,
++    })
++    .partial()
++    .optional(),
++});
++
++export const CancelBodySchema = z.object({
++  invoice_id: InvoiceId,
++  // eslint-disable-next-line no-control-regex
++  memo: z.string().trim().min(1).max(100).refine((v) => !/[\u0000-\u001f\u007f]/.test(v)),
++});
++
++export const RefreshBodySchema = z.object({ invoice_id: InvoiceId });
++
++export function toModificationInput(raw: z.infer<typeof ModifyBodySchema>['input']): ModificationInput {
++  if (!raw) return {};
++  const { corrected_buyer, ...rest } = raw;
++  return { ...rest, ...(corrected_buyer ? { corrected_buyer: buyerSnapshot(corrected_buyer) } : {}) };
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/snapshots.ts b/src/lib/finance/taxInvoice/issueFlow/snapshots.ts
+new file mode 100644
+index 0000000..b23e9d3
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/snapshots.ts
+@@ -0,0 +1,77 @@
++import { z } from 'zod';
++import { vatOf } from '@/lib/sales/orderAmounts';
++import { validateBizNo } from '../validators';
++import type { PartySnapshot, TaxInvoiceItem } from '../schema';
++import { TaxFlowError } from './errors';
++
++export const BuyerInputSchema = z.object({
++  corp_num: z.string().min(10).max(20),
++  corp_name: z.string().trim().min(1).max(70),
++  ceo_name: z.string().trim().min(1).max(30),
++  addr: z.string().trim().min(1).max(150),
++  email: z.string().trim().max(100).optional(),
++});
++export type BuyerInput = z.infer<typeof BuyerInputSchema>;
++
++function str(v: unknown): string {
++  return typeof v === 'string' ? v.trim() : '';
++}
++
++/** 공급자 사본 — 설정 > 회사 정보(document_profile) 에서 읽는다 */
++export function supplierFromCompany(companyData: Record<string, unknown> | undefined): PartySnapshot {
++  const raw = companyData?.document_profile;
++  const dp = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
++  const corpName = str(dp.company_name) || str(companyData?.company_name);
++  const ceo = str(dp.ceo_name) || str(dp.ceo);
++  const addr = str(dp.address);
++  const biz = str(dp.biz_no);
++  if (!corpName || !ceo || !addr || !biz) {
++    throw new TaxFlowError('SUPPLIER_PROFILE_MISSING');
++  }
++  const checked = validateBizNo(biz);
++  if (!checked.ok) throw new TaxFlowError('SUPPLIER_BIZ_NO_INVALID');
++  const email = str(dp.email);
++  return {
++    corp_num: checked.bizNo,
++    corp_name: corpName.slice(0, 70),
++    ceo_name: ceo.slice(0, 30),
++    addr: addr.slice(0, 150),
++    ...(email ? { email: email.slice(0, 100) } : {}),
++  };
++}
++
++export function buyerSnapshot(input: BuyerInput): PartySnapshot {
++  const checked = validateBizNo(input.corp_num);
++  if (!checked.ok) throw new TaxFlowError('BUYER_BIZ_NO_INVALID');
++  const email = input.email ? input.email.trim() : '';
++  return {
++    corp_num: checked.bizNo,
++    corp_name: input.corp_name,
++    ceo_name: input.ceo_name,
++    addr: input.addr,
++    ...(email ? { email } : {}),
++  };
++}
++
++/** 공급가액 1줄 품목(음수 공급가는 수량 -1) */
++export function singleItem(name: string, supply: number): TaxInvoiceItem {
++  const abs = Math.abs(supply);
++  const tax = supply >= 0 ? vatOf(supply) : -vatOf(abs);
++  return {
++    name: (name.trim() || '공급가액').slice(0, 100),
++    qty: supply < 0 ? -1 : 1,
++    unit_price: abs,
++    supply,
++    tax,
++  };
++}
++
++/** 팝빌 관리번호: 영문·숫자·하이픈 24자 이하, 시도마다 새 번호 */
++export function mgtKeyFor(invoiceId: string, attempt: number): string {
++  const base = invoiceId.replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
++  return `${base}-${attempt}`;
++}
++
++export function isYmd(v: unknown): v is string {
++  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/syncCron.ts b/src/lib/finance/taxInvoice/issueFlow/syncCron.ts
+new file mode 100644
+index 0000000..753fe34
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/syncCron.ts
+@@ -0,0 +1,56 @@
++// 서버 전용 — 발행 진행 중·국세청 전송 대기 문서의 상태 동기화(크론)
++import { TaxFlowError } from './errors';
++import { refreshInvoice } from './refreshService';
++import type { FlowDeps } from './types';
++
++export const SYNC_BATCH_LIMIT = 50;
++export const SYNC_BUDGET_MS = 45_000;
++
++export interface SyncSummary {
++  scanned: number;
++  changed: number;
++  failed: number;
++  dropped: number;
++  timed_out: boolean;
++}
++
++export async function runTaxSync(deps: FlowDeps, startMs: number = deps.nowMs()): Promise<SyncSummary> {
++  const summary: SyncSummary = { scanned: 0, changed: 0, failed: 0, dropped: 0, timed_out: false };
++  const snap = await deps.db
++    .collectionGroup('TaxInvoices')
++    .where('nts_sync_due', '==', true)
++    .limit(SYNC_BATCH_LIMIT)
++    .get();
++
++  for (const d of snap.docs) {
++    if (deps.nowMs() - startMs > SYNC_BUDGET_MS) {
++      summary.timed_out = true;
++      break;
++    }
++    summary.scanned += 1;
++    const cc = d.ref?.parent?.parent?.id;
++    const data = d.data() as Record<string, unknown>;
++    if (typeof cc !== 'string' || !cc) {
++      summary.failed += 1;
++      continue;
++    }
++    // 다른 환경(목·시험)에서 발행된 문서는 이 서버의 공급자로 조회할 수 없다 — 대상에서 뺀다
++    if (data.provider_env !== deps.mode) {
++      await d.ref.update({ nts_sync_due: false, sync_dropped_reason: 'PROVIDER_ENV_MISMATCH' });
++      summary.dropped += 1;
++      continue;
++    }
++    try {
++      const r = await refreshInvoice(deps, null, cc, d.id);
++      if (r.changed) summary.changed += 1;
++    } catch (err: unknown) {
++      if (err instanceof TaxFlowError && err.code === 'ILLEGAL_STATE') {
++        await d.ref.update({ nts_sync_due: false, sync_dropped_reason: 'ILLEGAL_STATE' });
++        summary.dropped += 1;
++      } else {
++        summary.failed += 1;
++      }
++    }
++  }
++  return summary;
++}
+diff --git a/src/lib/finance/taxInvoice/issueFlow/types.ts b/src/lib/finance/taxInvoice/issueFlow/types.ts
+new file mode 100644
+index 0000000..46004f4
+--- /dev/null
++++ b/src/lib/finance/taxInvoice/issueFlow/types.ts
+@@ -0,0 +1,45 @@
++import type { TaxInvoiceProvider, TaxInvoiceCancelProvider } from '../provider';
++
++// firebase-admin Firestore 와 시험용 가짜 DB 를 함께 받기 위해 느슨하게 둔다
++// eslint-disable-next-line @typescript-eslint/no-explicit-any
++export type TaxDb = any;
++
++export type FlowProvider = TaxInvoiceProvider & Partial<TaxInvoiceCancelProvider>;
++export type FlowMode = 'mock' | 'test' | 'live';
++
++export interface FlowDeps {
++  db: TaxDb;
++  provider: FlowProvider;
++  mode: FlowMode;
++  nowMs: () => number;
++  todayKst: () => string;
++  serverTimestamp: () => unknown;
++  loadHolidays: (years: number[]) => Promise<string[]>;
++}
++
++export interface FlowActor {
++  uid: string;
++  cc: string;
++  userData: Record<string, unknown>;
++  branchSwitch: boolean;
++}
++
++/** 멱등 문서에 저장했다가 재시도 때 그대로 돌려주는 결과 */
++export interface StoredOutcome {
++  ok: boolean;
++  code?: string;
++  detail?: Record<string, unknown>;
++  body: Record<string, unknown>;
++}
++
++export function providerLabel(mode: FlowMode): 'POPBILL' | 'MOCK' {
++  return mode === 'mock' ? 'MOCK' : 'POPBILL';
++}
++
++export function invoiceRefs(db: TaxDb, cc: string, invoiceId: string) {
++  const companyRef = db.collection('Companies').doc(cc);
++  return {
++    companyRef,
++    invRef: companyRef.collection('TaxInvoices').doc(invoiceId),
++  };
++}

@@ -1,0 +1,4249 @@
+diff --git a/package-lock.json b/package-lock.json
+index 3d6db8e..7b0408f 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -14,14 +14,11 @@
+                 "@aws-sdk/s3-request-presigner": "^3.1094.0",
+                 "@google/genai": "^2.13.0",
+                 "@google/generative-ai": "^0.24.1",
+-                "@googlemaps/js-api-loader": "^2.1.1",
+-                "@hello-pangea/dnd": "^18.0.1",
+                 "@mlc-ai/web-llm": "^0.2.84",
+                 "@next/third-parties": "^16.2.12",
+                 "@sentry/nextjs": "^10.70.0",
+                 "@tailwindcss/typography": "^0.5.20",
+                 "@tanstack/react-query": "^5.101.4",
+-                "@types/big.js": "^7.0.0",
+                 "@upstash/ratelimit": "^2.0.8",
+                 "@upstash/redis": "^1.38.2",
+                 "ai": "^7.0.37",
+@@ -33,15 +30,11 @@
+                 "dayjs": "^1.11.21",
+                 "dexie": "^4.0.11",
+                 "dexie-react-hooks": "^4.4.0",
+-                "dotenv": "^17.4.2",
+                 "exceljs": "^4.4.0",
+-                "file-saver": "^2.0.5",
+                 "firebase": "^11.1.0",
+                 "firebase-admin": "^14.2.0",
+                 "form-data": "^4.0.6",
+                 "fuse.js": "^7.5.0",
+-                "googleapis": "^173.0.0",
+-                "gray-matter": "^4.0.3",
+                 "html2canvas": "^1.4.1",
+                 "html5-qrcode": "^2.3.8",
+                 "iconv-lite": "0.7.3",
+@@ -50,7 +43,6 @@
+                 "jsondiffpatch": "^0.7.6",
+                 "jspdf": "^4.2.1",
+                 "jszip": "^3.10.1",
+-                "localforage": "^1.10.0",
+                 "lucide-react": "^0.470.0",
+                 "motion": "^12.42.2",
+                 "next": "^16.3.1",
+@@ -61,15 +53,12 @@
+                 "radix-ui": "^1.1.2",
+                 "react": "19.2.4",
+                 "react-dom": "19.2.4",
+-                "react-hot-toast": "^2.6.0",
+                 "react-is": "^19.2.7",
+                 "react-markdown": "^10.1.0",
+                 "recharts": "^3.9.2",
+                 "remark-gfm": "^4.0.1",
+                 "sonner": "^1.7.1",
+-                "swr": "^2.4.2",
+                 "tailwind-merge": "^2.6.0",
+-                "ts-morph": "^28.0.0",
+                 "zod": "^4.4.3"
+             },
+             "devDependencies": {
+@@ -77,7 +66,7 @@
+                 "@next/bundle-analyzer": "^16.3.1",
+                 "@playwright/test": "^1.62.1",
+                 "@types/better-sqlite3": "^7.6.13",
+-                "@types/file-saver": "^2.0.7",
++                "@types/big.js": "^7.0.0",
+                 "@types/form-data": "^2.2.1",
+                 "@types/node": "^20",
+                 "@types/pg": "^8.20.0",
+@@ -85,15 +74,18 @@
+                 "@types/react-dom": "^19",
+                 "@vitest/coverage-v8": "^4.1.10",
+                 "autoprefixer": "^10.5.2",
++                "dotenv": "^17.4.2",
+                 "eslint": "^8.57.1",
+                 "eslint-config-next": "^14.2.25",
+                 "firebase-tools": "^15.24.0",
+                 "gitleaks": "^1.0.0",
++                "gray-matter": "^4.0.3",
+                 "husky": "^9.1.7",
+                 "lint-staged": "^17.2.0",
+                 "postcss": "^8.5.16",
+                 "sharp": "^0.35.3",
+                 "tailwindcss": "^3.4.19",
++                "ts-morph": "^28.0.0",
+                 "typescript": "^5",
+                 "vitest": "^4.1.10"
+             }
+@@ -2035,15 +2027,6 @@
+                 "node": ">=12.0.0"
+             }
+         },
+-        "node_modules/@googlemaps/js-api-loader": {
+-            "version": "2.1.1",
+-            "resolved": "https://registry.npmjs.org/@googlemaps/js-api-loader/-/js-api-loader-2.1.1.tgz",
+-            "integrity": "sha512-yUpAwksbHrlZIWD49JmveNSfBG4oAK0AwMknfSaPMnP5N7UT8oFRVCqwjGb1XQovi//7KLbPQKZpbofiLGzpDw==",
+-            "license": "Apache-2.0",
+-            "dependencies": {
+-                "@types/google.maps": "^3.53.1"
+-            }
+-        },
+         "node_modules/@grpc/proto-loader": {
+             "version": "0.7.15",
+             "resolved": "https://registry.npmjs.org/@grpc/proto-loader/-/proto-loader-0.7.15.tgz",
+@@ -2062,23 +2045,6 @@
+                 "node": ">=6"
+             }
+         },
+-        "node_modules/@hello-pangea/dnd": {
+-            "version": "18.0.1",
+-            "resolved": "https://registry.npmjs.org/@hello-pangea/dnd/-/dnd-18.0.1.tgz",
+-            "integrity": "sha512-xojVWG8s/TGrKT1fC8K2tIWeejJYTAeJuj36zM//yEm/ZrnZUSFGS15BpO+jGZT1ybWvyXmeDJwPYb4dhWlbZQ==",
+-            "license": "Apache-2.0",
+-            "dependencies": {
+-                "@babel/runtime": "^7.26.7",
+-                "css-box-model": "^1.2.1",
+-                "raf-schd": "^4.0.3",
+-                "react-redux": "^9.2.0",
+-                "redux": "^5.0.1"
+-            },
+-            "peerDependencies": {
+-                "react": "^18.0.0 || ^19.0.0",
+-                "react-dom": "^18.0.0 || ^19.0.0"
+-            }
+-        },
+         "node_modules/@hono/node-server": {
+             "version": "2.1.6",
+             "resolved": "https://registry.npmjs.org/@hono/node-server/-/node-server-2.1.6.tgz",
+@@ -7200,6 +7166,7 @@
+             "version": "0.29.0",
+             "resolved": "https://registry.npmjs.org/@ts-morph/common/-/common-0.29.0.tgz",
+             "integrity": "sha512-35oUmphHbJvQ/+UTwFNme/t2p3FoKiGJ5auTjjpNTop2dyREspirjMy82PLSC1pnDJ8ah1GU98hwpVt64YXQsg==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "minimatch": "^10.0.1",
+@@ -7211,6 +7178,7 @@
+             "version": "4.0.4",
+             "resolved": "https://registry.npmjs.org/balanced-match/-/balanced-match-4.0.4.tgz",
+             "integrity": "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==",
++            "dev": true,
+             "license": "MIT",
+             "engines": {
+                 "node": "18 || 20 || >=22"
+@@ -7220,6 +7188,7 @@
+             "version": "5.0.12",
+             "resolved": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.0.12.tgz",
+             "integrity": "sha512-YovQ3rzhaLMIrDjNDMkNS01tea93qhEhG5xy8f6+R0l+dw3Ki+5sCoIoI942iuLZTHWogWktgwVDhU09iNEimQ==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "balanced-match": "^4.0.2"
+@@ -7232,6 +7201,7 @@
+             "version": "10.2.6",
+             "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-10.2.6.tgz",
+             "integrity": "sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==",
++            "dev": true,
+             "license": "BlueOak-1.0.0",
+             "dependencies": {
+                 "brace-expansion": "^5.0.8"
+@@ -7268,6 +7238,7 @@
+             "version": "7.0.0",
+             "resolved": "https://registry.npmjs.org/@types/big.js/-/big.js-7.0.0.tgz",
+             "integrity": "sha512-WfAGp7IbJvyB8EmWK4tJD24rJRAL6uVbw3LV/hJntFNam+os9KWKj0PzXo8rRRpjupYK8U0M8FoBB8dBhWF2dg==",
++            "dev": true,
+             "license": "MIT"
+         },
+         "node_modules/@types/caseless": {
+@@ -7382,13 +7353,6 @@
+                 "@types/estree": "*"
+             }
+         },
+-        "node_modules/@types/file-saver": {
+-            "version": "2.0.7",
+-            "resolved": "https://registry.npmjs.org/@types/file-saver/-/file-saver-2.0.7.tgz",
+-            "integrity": "sha512-dNKVfHd/jk0SkR/exKGj2ggkB45MAkzvWCaqLUUgkyjITkGNzH8H+yUwr+BLJUBjZOe9w8X3wgmXhZDRg1ED6A==",
+-            "dev": true,
+-            "license": "MIT"
+-        },
+         "node_modules/@types/form-data": {
+             "version": "2.2.1",
+             "resolved": "https://registry.npmjs.org/@types/form-data/-/form-data-2.2.1.tgz",
+@@ -7399,12 +7363,6 @@
+                 "@types/node": "*"
+             }
+         },
+-        "node_modules/@types/google.maps": {
+-            "version": "3.65.5",
+-            "resolved": "https://registry.npmjs.org/@types/google.maps/-/google.maps-3.65.5.tgz",
+-            "integrity": "sha512-oR9Hq/WaKGzIguZEwoCuyQ0ofDhCbefmS9RrjLUZ5scMziwTE6xA90drJYt2ZsyUCYmCqnxQcDpfGqeRE/Zgog==",
+-            "license": "MIT"
+-        },
+         "node_modules/@types/hast": {
+             "version": "3.0.5",
+             "resolved": "https://registry.npmjs.org/@types/hast/-/hast-3.0.5.tgz",
+@@ -9723,6 +9681,7 @@
+             "version": "1.0.4",
+             "resolved": "https://registry.npmjs.org/call-bound/-/call-bound-1.0.4.tgz",
+             "integrity": "sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "call-bind-apply-helpers": "^1.0.2",
+@@ -10213,6 +10172,7 @@
+             "version": "13.0.3",
+             "resolved": "https://registry.npmjs.org/code-block-writer/-/code-block-writer-13.0.3.tgz",
+             "integrity": "sha512-Oofo0pq3IKnsFtuHqSF7TqBfr71aeyZDVJ0HpmqB7FBM2qEigL0iPONSCZSO9pE9dZTAxANe5XHG9Uy0YMv8cg==",
++            "dev": true,
+             "license": "MIT"
+         },
+         "node_modules/color": {
+@@ -10691,15 +10651,6 @@
+                 "node": ">=8"
+             }
+         },
+-        "node_modules/css-box-model": {
+-            "version": "1.2.1",
+-            "resolved": "https://registry.npmjs.org/css-box-model/-/css-box-model-1.2.1.tgz",
+-            "integrity": "sha512-a7Vr4Q/kd/aw96bnJG332W9V9LkJO69JRcaCYDUqjp6/z0w6VcZjgAcTbgFxEPfBgdnAwlh3iwu+hLopa+flJw==",
+-            "license": "MIT",
+-            "dependencies": {
+-                "tiny-invariant": "^1.0.6"
+-            }
+-        },
+         "node_modules/css-line-break": {
+             "version": "2.1.0",
+             "resolved": "https://registry.npmjs.org/css-line-break/-/css-line-break-2.1.0.tgz",
+@@ -10725,6 +10676,7 @@
+             "version": "3.2.3",
+             "resolved": "https://registry.npmjs.org/csstype/-/csstype-3.2.3.tgz",
+             "integrity": "sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==",
++            "dev": true,
+             "license": "MIT"
+         },
+         "node_modules/csv-parse": {
+@@ -12015,6 +11967,7 @@
+             "version": "4.0.1",
+             "resolved": "https://registry.npmjs.org/esprima/-/esprima-4.0.1.tgz",
+             "integrity": "sha512-eGuFFw7Upda+g4p+QHvnW0RyTX/SVeJBDM/gCtMARO0cLuT2HcEKnTPvhjV6aGeqrCB/sbNop0Kszm0jsaWU4A==",
++            "dev": true,
+             "license": "BSD-2-Clause",
+             "bin": {
+                 "esparse": "bin/esparse.js",
+@@ -12420,6 +12373,7 @@
+             "version": "2.0.1",
+             "resolved": "https://registry.npmjs.org/extend-shallow/-/extend-shallow-2.0.1.tgz",
+             "integrity": "sha512-zCnTtlxNoAiDc3gqY2aYAWFx7XWWiasuF2K8Me5WbN8otHKTUKBwjPtNpRs/rbUZm7KxWAaNj7P1a/p52GbVug==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "is-extendable": "^0.1.0"
+@@ -12655,12 +12609,6 @@
+                 "node": "^10.12.0 || >=12.0.0"
+             }
+         },
+-        "node_modules/file-saver": {
+-            "version": "2.0.5",
+-            "resolved": "https://registry.npmjs.org/file-saver/-/file-saver-2.0.5.tgz",
+-            "integrity": "sha512-P9bmyZ3h/PRG+Nzga+rbdI4OEpNDzAVyy74uVO9ATgzLK6VtAsYybF/+TOCvrc0MO793d6+42lLyZTw7/ArVzA==",
+-            "license": "MIT"
+-        },
+         "node_modules/file-uri-to-path": {
+             "version": "1.0.0",
+             "resolved": "https://registry.npmjs.org/file-uri-to-path/-/file-uri-to-path-1.0.0.tgz",
+@@ -13945,15 +13893,6 @@
+                 "url": "https://github.com/sponsors/ljharb"
+             }
+         },
+-        "node_modules/goober": {
+-            "version": "2.1.19",
+-            "resolved": "https://registry.npmjs.org/goober/-/goober-2.1.19.tgz",
+-            "integrity": "sha512-U7veizMqxyKlM58+Z5j2ngJBH/r9siDmxpvNxSw0PylF6WQvrASJEZrxh1hidRBJc2jqoBVSyOban5u8m+6Rxg==",
+-            "license": "MIT",
+-            "peerDependencies": {
+-                "csstype": "^3.0.10"
+-            }
+-        },
+         "node_modules/google-auth-library": {
+             "version": "10.9.1",
+             "resolved": "https://registry.npmjs.org/google-auth-library/-/google-auth-library-10.9.1.tgz",
+@@ -14265,23 +14204,11 @@
+                 "node": ">=18"
+             }
+         },
+-        "node_modules/googleapis": {
+-            "version": "173.0.0",
+-            "resolved": "https://registry.npmjs.org/googleapis/-/googleapis-173.0.0.tgz",
+-            "integrity": "sha512-xEJJYLZ4qeenVyfzispNfRjCe9bsv7CzBv5zYFLvScOze9snJ8S9W6hjQ729CWPQt5mvn/JrcRaCHzQiukt0ng==",
+-            "license": "Apache-2.0",
+-            "dependencies": {
+-                "google-auth-library": "^10.2.0",
+-                "googleapis-common": "^8.0.0"
+-            },
+-            "engines": {
+-                "node": ">=18"
+-            }
+-        },
+         "node_modules/googleapis-common": {
+             "version": "8.0.3",
+             "resolved": "https://registry.npmjs.org/googleapis-common/-/googleapis-common-8.0.3.tgz",
+             "integrity": "sha512-7g1yzQKx0mmNTjiK0H9dJ8eqKqDBveES9vLHeg5neb3BMQy/d1oQefIMhIpOVT8a+f+LOcixMEdRbFIW/cQUJw==",
++            "dev": true,
+             "license": "Apache-2.0",
+             "dependencies": {
+                 "extend": "^3.0.2",
+@@ -14299,6 +14226,7 @@
+             "version": "7.1.4",
+             "resolved": "https://registry.npmjs.org/agent-base/-/agent-base-7.1.4.tgz",
+             "integrity": "sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==",
++            "dev": true,
+             "license": "MIT",
+             "engines": {
+                 "node": ">= 14"
+@@ -14308,6 +14236,7 @@
+             "version": "4.0.1",
+             "resolved": "https://registry.npmjs.org/data-uri-to-buffer/-/data-uri-to-buffer-4.0.1.tgz",
+             "integrity": "sha512-0R9ikRb668HB7QDxT1vkpuUBtqc53YyAwMwGeUFKRojY/NWKvdZ+9UYtRfGmhqNbRkTSVpMbmyhXipFFv2cb/A==",
++            "dev": true,
+             "license": "MIT",
+             "engines": {
+                 "node": ">= 12"
+@@ -14317,6 +14246,7 @@
+             "version": "7.1.3",
+             "resolved": "https://registry.npmjs.org/gaxios/-/gaxios-7.1.3.tgz",
+             "integrity": "sha512-YGGyuEdVIjqxkxVH1pUTMY/XtmmsApXrCVv5EU25iX6inEPbV+VakJfLealkBtJN69AQmh1eGOdCl9Sm1UP6XQ==",
++            "dev": true,
+             "license": "Apache-2.0",
+             "dependencies": {
+                 "extend": "^3.0.2",
+@@ -14332,6 +14262,7 @@
+             "version": "10.5.0",
+             "resolved": "https://registry.npmjs.org/google-auth-library/-/google-auth-library-10.5.0.tgz",
+             "integrity": "sha512-7ABviyMOlX5hIVD60YOfHw4/CxOfBhyduaYB+wbFWCWoni4N7SLcV46hrVRktuBbZjFC9ONyqamZITN7q3n32w==",
++            "dev": true,
+             "license": "Apache-2.0",
+             "dependencies": {
+                 "base64-js": "^1.3.0",
+@@ -14350,6 +14281,7 @@
+             "version": "1.1.3",
+             "resolved": "https://registry.npmjs.org/google-logging-utils/-/google-logging-utils-1.1.3.tgz",
+             "integrity": "sha512-eAmLkjDjAFCVXg7A1unxHsLf961m6y17QFqXqAXGj/gVkKFrEICfStRfwUlGNfeCEjNRa32JEWOUTlYXPyyKvA==",
++            "dev": true,
+             "license": "Apache-2.0",
+             "engines": {
+                 "node": ">=14"
+@@ -14359,6 +14291,7 @@
+             "version": "8.0.0",
+             "resolved": "https://registry.npmjs.org/gtoken/-/gtoken-8.0.0.tgz",
+             "integrity": "sha512-+CqsMbHPiSTdtSO14O51eMNlrp9N79gmeqmXeouJOhfucAedHw9noVe/n5uJk3tbKE6a+6ZCQg3RPhVhHByAIw==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "gaxios": "^7.0.0",
+@@ -14372,6 +14305,7 @@
+             "version": "7.0.6",
+             "resolved": "https://registry.npmjs.org/https-proxy-agent/-/https-proxy-agent-7.0.6.tgz",
+             "integrity": "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "agent-base": "^7.1.2",
+@@ -14385,6 +14319,7 @@
+             "version": "3.3.2",
+             "resolved": "https://registry.npmjs.org/node-fetch/-/node-fetch-3.3.2.tgz",
+             "integrity": "sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "data-uri-to-buffer": "^4.0.0",
+@@ -14403,6 +14338,7 @@
+             "version": "5.0.10",
+             "resolved": "https://registry.npmjs.org/rimraf/-/rimraf-5.0.10.tgz",
+             "integrity": "sha512-l0OE8wL34P4nJH/H2ffoaniAokM2qSmrtXHmlpvYr5AVVX8msAyW0l8NVJFDxlSK4u3Uh/f41cQheDVdnYijwQ==",
++            "dev": true,
+             "license": "ISC",
+             "dependencies": {
+                 "glob": "^10.3.7"
+@@ -14443,6 +14379,7 @@
+             "version": "4.0.3",
+             "resolved": "https://registry.npmjs.org/gray-matter/-/gray-matter-4.0.3.tgz",
+             "integrity": "sha512-5v6yZd4JK3eMI3FqqCouswVqwugaA9r4dNZB1wwcmrD02QkV5H0y7XBQW8QwQqEaZY1pM9aqORSORhJRdNK44Q==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "js-yaml": "^3.13.1",
+@@ -14458,6 +14395,7 @@
+             "version": "1.0.10",
+             "resolved": "https://registry.npmjs.org/argparse/-/argparse-1.0.10.tgz",
+             "integrity": "sha512-o5Roy6tNG4SL/FOkCAN6RzjiakZS25RLYFrcMttJqbdd8BWrnA+fGz57iN5Pb06pvBGvl5gQ0B48dJlslXvoTg==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "sprintf-js": "~1.0.2"
+@@ -14467,6 +14405,7 @@
+             "version": "3.15.2",
+             "resolved": "https://registry.npmjs.org/js-yaml/-/js-yaml-3.15.2.tgz",
+             "integrity": "sha512-6EuL879VkRA+1Cz578mKMiKvjPNEuk6+r1JaFzoSWejZmtf7xWbIyw1e3KkxlkzTIt9Taw6JBhEppG7utc1P+w==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "argparse": "^1.0.7",
+@@ -15264,6 +15203,7 @@
+             "version": "0.1.1",
+             "resolved": "https://registry.npmjs.org/is-extendable/-/is-extendable-0.1.1.tgz",
+             "integrity": "sha512-5BMULNob1vgFX6EjQw5izWDxrecWK9AM72rugNr0TFldMOi0fj6Jk+zeKIt0xGj4cEfQIJth4w3OKWOJ4f+AFw==",
++            "dev": true,
+             "license": "MIT",
+             "engines": {
+                 "node": ">=0.10.0"
+@@ -16196,6 +16136,7 @@
+             "version": "6.0.3",
+             "resolved": "https://registry.npmjs.org/kind-of/-/kind-of-6.0.3.tgz",
+             "integrity": "sha512-dcS1ul+9tmeD95T+x28/ehLgd9mENa3LsvDTtzm3vyBEO7RPptvAD+t44WVXaUjTBRcrpFeFlC8WCruUR456hw==",
++            "dev": true,
+             "license": "MIT",
+             "engines": {
+                 "node": ">=0.10.0"
+@@ -16645,24 +16586,6 @@
+             "integrity": "sha512-3mk/Zag0+IJxeDrxSgaDPy4zZ3w05PRZeJNnlWhzFz5OkX49J4krc+A8X2d2M69vGMBEX0uyl8M+W+8gH+kBqQ==",
+             "license": "ISC"
+         },
+-        "node_modules/localforage": {
+-            "version": "1.10.0",
+-            "resolved": "https://registry.npmjs.org/localforage/-/localforage-1.10.0.tgz",
+-            "integrity": "sha512-14/H1aX7hzBBmmh7sGPd+AOMkkIrHM3Z1PAyGgZigA1H1p5O5ANnMyWzvpAETtG68/dC4pC0ncy3+PPGzXZHPg==",
+-            "license": "Apache-2.0",
+-            "dependencies": {
+-                "lie": "3.1.1"
+-            }
+-        },
+-        "node_modules/localforage/node_modules/lie": {
+-            "version": "3.1.1",
+-            "resolved": "https://registry.npmjs.org/lie/-/lie-3.1.1.tgz",
+-            "integrity": "sha512-RiNhHysUjhrDQntfYSfY4MU24coXXdEOgw9WGcKHNeEwffDYbF//u87M1EWaMGzuFoSbqW0C9C6lEEhDOAswfw==",
+-            "license": "MIT",
+-            "dependencies": {
+-                "immediate": "~3.0.5"
+-            }
+-        },
+         "node_modules/locate-path": {
+             "version": "6.0.0",
+             "resolved": "https://registry.npmjs.org/locate-path/-/locate-path-6.0.0.tgz",
+@@ -18637,6 +18560,7 @@
+             "version": "1.13.4",
+             "resolved": "https://registry.npmjs.org/object-inspect/-/object-inspect-1.13.4.tgz",
+             "integrity": "sha512-W67iLl4J2EXEGTbfeHCffrjDfitvLANg0UlX3wFUUSTx92KXRFegMHUVgSqE+wvhAbi4WqjGg9czysTV2Epbew==",
++            "dev": true,
+             "license": "MIT",
+             "engines": {
+                 "node": ">= 0.4"
+@@ -19075,6 +18999,7 @@
+             "version": "1.0.1",
+             "resolved": "https://registry.npmjs.org/path-browserify/-/path-browserify-1.0.1.tgz",
+             "integrity": "sha512-b7uo2UCUOYZcnF/3ID0lulOJi/bafxa1xPe7ZPsammBSpjSWQkjNxlt635YGS2MiR9GjvuXCtz2emr3jbsz98g==",
++            "dev": true,
+             "license": "MIT"
+         },
+         "node_modules/path-exists": {
+@@ -19859,6 +19784,7 @@
+             "version": "6.17.1",
+             "resolved": "https://registry.npmjs.org/qs/-/qs-6.17.1.tgz",
+             "integrity": "sha512-jd3COkaKVgGUW+ZHyEHCG9bH7RoaaiWuMgzsIBjUMVjLAaWGWpoUAVwljVvBHxRu/2qEHnadLGZrkutYUBPQJA==",
++            "dev": true,
+             "license": "BSD-3-Clause",
+             "dependencies": {
+                 "es-define-property": "^1.0.1",
+@@ -19979,12 +19905,6 @@
+                 "performance-now": "^2.1.0"
+             }
+         },
+-        "node_modules/raf-schd": {
+-            "version": "4.0.3",
+-            "resolved": "https://registry.npmjs.org/raf-schd/-/raf-schd-4.0.3.tgz",
+-            "integrity": "sha512-tQkJl2GRWh83ui2DiPTJz9wEiMN20syf+5oKfB03yYP7ioZcJwsIK8FjrtLwH1m7C7e+Tt2yYBlrOpdT+dyeIQ==",
+-            "license": "MIT"
+-        },
+         "node_modules/railroad-diagrams": {
+             "version": "1.0.0",
+             "resolved": "https://registry.npmjs.org/railroad-diagrams/-/railroad-diagrams-1.0.0.tgz",
+@@ -20097,23 +20017,6 @@
+                 "react": "^19.2.4"
+             }
+         },
+-        "node_modules/react-hot-toast": {
+-            "version": "2.6.0",
+-            "resolved": "https://registry.npmjs.org/react-hot-toast/-/react-hot-toast-2.6.0.tgz",
+-            "integrity": "sha512-bH+2EBMZ4sdyou/DPrfgIouFpcRLCJ+HoCA32UoAYHn6T3Ur5yfcDCeSr5mwldl6pFOsiocmrXMuoCJ1vV8bWg==",
+-            "license": "MIT",
+-            "dependencies": {
+-                "csstype": "^3.1.3",
+-                "goober": "^2.1.16"
+-            },
+-            "engines": {
+-                "node": ">=10"
+-            },
+-            "peerDependencies": {
+-                "react": ">=16",
+-                "react-dom": ">=16"
+-            }
+-        },
+         "node_modules/react-is": {
+             "version": "19.2.8",
+             "resolved": "https://registry.npmjs.org/react-is/-/react-is-19.2.8.tgz",
+@@ -20913,6 +20816,7 @@
+             "version": "1.0.0",
+             "resolved": "https://registry.npmjs.org/section-matter/-/section-matter-1.0.0.tgz",
+             "integrity": "sha512-vfD3pmTzGpufjScBh50YHKzEu2lxBWhVEHsNGoEXmCmn2hKGfeNLYMzCJpe8cD7gqX7TJluOVpBkAequ6dgMmA==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "extend-shallow": "^2.0.1",
+@@ -21165,6 +21069,7 @@
+             "version": "1.1.1",
+             "resolved": "https://registry.npmjs.org/side-channel/-/side-channel-1.1.1.tgz",
+             "integrity": "sha512-6x6dK6zJdpTzF4sQeNYxwtvBzf6Eg4GtlesS94HOvTudUeyK2WXAaIfmDgsyslYrRBeFIlsi54AYsFGUuhmvrQ==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "es-errors": "^1.3.0",
+@@ -21184,6 +21089,7 @@
+             "version": "1.0.1",
+             "resolved": "https://registry.npmjs.org/side-channel-list/-/side-channel-list-1.0.1.tgz",
+             "integrity": "sha512-mjn/0bi/oUURjc5Xl7IaWi/OJJJumuoJFQJfDDyO46+hBWsfaVM65TBHq2eoZBhzl9EchxOijpkbRC8SVBQU0w==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "es-errors": "^1.3.0",
+@@ -21200,6 +21106,7 @@
+             "version": "1.0.1",
+             "resolved": "https://registry.npmjs.org/side-channel-map/-/side-channel-map-1.0.1.tgz",
+             "integrity": "sha512-VCjCNfgMsby3tTdo02nbjtM/ewra6jPHmpThenkTYh8pG9ucZ/1P8So4u4FGBek/BjpOVsDCMoLA/iuBKIFXRA==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "call-bound": "^1.0.2",
+@@ -21218,6 +21125,7 @@
+             "version": "1.0.2",
+             "resolved": "https://registry.npmjs.org/side-channel-weakmap/-/side-channel-weakmap-1.0.2.tgz",
+             "integrity": "sha512-WPS/HvHQTYnHisLo9McqBHOJk2FkHO/tlpvldyrnem4aeQp4hai3gythswg6p01oSoTl58rcpiFAjF2br2Ak2A==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "call-bound": "^1.0.2",
+@@ -21367,6 +21275,7 @@
+             "version": "1.0.3",
+             "resolved": "https://registry.npmjs.org/sprintf-js/-/sprintf-js-1.0.3.tgz",
+             "integrity": "sha512-D9cPgkvLlV3t3IzL0D0YLvGA9Ahk4PcvVwUbN0dSGr1aP0Nrt4AEnTUbuGvquEC0mA64Gqt1fzirlRs5ibXx8g==",
++            "dev": true,
+             "license": "BSD-3-Clause"
+         },
+         "node_modules/sql-formatter": {
+@@ -21766,6 +21675,7 @@
+             "version": "1.0.0",
+             "resolved": "https://registry.npmjs.org/strip-bom-string/-/strip-bom-string-1.0.0.tgz",
+             "integrity": "sha512-uCC2VHvQRYu+lMh4My/sFNmF2klFymLX1wHJeXnbEJERpV/ZsVuonzerjfrGpIGF7LBVa1O7i9kjiWvJiFck8g==",
++            "dev": true,
+             "license": "MIT",
+             "engines": {
+                 "node": ">=0.10.0"
+@@ -22022,19 +21932,6 @@
+                 "node": ">=12.0.0"
+             }
+         },
+-        "node_modules/swr": {
+-            "version": "2.5.1",
+-            "resolved": "https://registry.npmjs.org/swr/-/swr-2.5.1.tgz",
+-            "integrity": "sha512-BRw55e8r0B7SpDN20CAzoQAHl7y1yP7/Zt7oqUjMv0vSt2u2Xnkm88Ws+VypbV9BXHQVuSuyVq7zMjO16wSExw==",
+-            "license": "MIT",
+-            "dependencies": {
+-                "dequal": "^2.0.3",
+-                "use-sync-external-store": "^1.6.0"
+-            },
+-            "peerDependencies": {
+-                "react": "^16.11.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
+-            }
+-        },
+         "node_modules/tailwind-merge": {
+             "version": "2.6.1",
+             "resolved": "https://registry.npmjs.org/tailwind-merge/-/tailwind-merge-2.6.1.tgz",
+@@ -22337,6 +22234,7 @@
+             "version": "0.2.17",
+             "resolved": "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz",
+             "integrity": "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "fdir": "^6.5.0",
+@@ -22353,6 +22251,7 @@
+             "version": "4.0.5",
+             "resolved": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.5.tgz",
+             "integrity": "sha512-RvwwcruNjI1ncT5xRakeyS9Lf8lcItv34KD+aif+VH9kduAyfYBipGh12274xtenIPZ119/R9BdTBa8gAwSh0A==",
++            "dev": true,
+             "license": "MIT",
+             "engines": {
+                 "node": ">=12"
+@@ -22492,6 +22391,7 @@
+             "version": "28.0.0",
+             "resolved": "https://registry.npmjs.org/ts-morph/-/ts-morph-28.0.0.tgz",
+             "integrity": "sha512-Wp3tnZ2bzwxyTZMtgWVzXDfm7lB1Drz+y9DmmYH/L702PQhPyVrp3pkou3yIz4qjS14GY9kcpmLiOOMvl8oG1g==",
++            "dev": true,
+             "license": "MIT",
+             "dependencies": {
+                 "@ts-morph/common": "~0.29.0",
+@@ -23022,6 +22922,7 @@
+             "version": "2.0.8",
+             "resolved": "https://registry.npmjs.org/url-template/-/url-template-2.0.8.tgz",
+             "integrity": "sha512-XdVKMF4SJ0nP/O7XIPB0JwAEuT9lDIYnNsK8yGVe43y0AWoKeJNdv3ZNWh7ksJ6KqQFjOO6ox/VEitLnaVNufw==",
++            "dev": true,
+             "license": "BSD"
+         },
+         "node_modules/use-callback-ref": {
+diff --git a/package.json b/package.json
+index eaa7ab7..85dae1f 100644
+--- a/package.json
++++ b/package.json
+@@ -30,14 +30,11 @@
+         "@aws-sdk/s3-request-presigner": "^3.1094.0",
+         "@google/genai": "^2.13.0",
+         "@google/generative-ai": "^0.24.1",
+-        "@googlemaps/js-api-loader": "^2.1.1",
+-        "@hello-pangea/dnd": "^18.0.1",
+         "@mlc-ai/web-llm": "^0.2.84",
+         "@next/third-parties": "^16.2.12",
+         "@sentry/nextjs": "^10.70.0",
+         "@tailwindcss/typography": "^0.5.20",
+         "@tanstack/react-query": "^5.101.4",
+-        "@types/big.js": "^7.0.0",
+         "@upstash/ratelimit": "^2.0.8",
+         "@upstash/redis": "^1.38.2",
+         "ai": "^7.0.37",
+@@ -49,15 +46,11 @@
+         "dayjs": "^1.11.21",
+         "dexie": "^4.0.11",
+         "dexie-react-hooks": "^4.4.0",
+-        "dotenv": "^17.4.2",
+         "exceljs": "^4.4.0",
+-        "file-saver": "^2.0.5",
+         "firebase": "^11.1.0",
+         "firebase-admin": "^14.2.0",
+         "form-data": "^4.0.6",
+         "fuse.js": "^7.5.0",
+-        "googleapis": "^173.0.0",
+-        "gray-matter": "^4.0.3",
+         "html2canvas": "^1.4.1",
+         "html5-qrcode": "^2.3.8",
+         "iconv-lite": "0.7.3",
+@@ -66,7 +59,6 @@
+         "jsondiffpatch": "^0.7.6",
+         "jspdf": "^4.2.1",
+         "jszip": "^3.10.1",
+-        "localforage": "^1.10.0",
+         "lucide-react": "^0.470.0",
+         "motion": "^12.42.2",
+         "next": "^16.3.1",
+@@ -77,15 +69,12 @@
+         "radix-ui": "^1.1.2",
+         "react": "19.2.4",
+         "react-dom": "19.2.4",
+-        "react-hot-toast": "^2.6.0",
+         "react-is": "^19.2.7",
+         "react-markdown": "^10.1.0",
+         "recharts": "^3.9.2",
+         "remark-gfm": "^4.0.1",
+         "sonner": "^1.7.1",
+-        "swr": "^2.4.2",
+         "tailwind-merge": "^2.6.0",
+-        "ts-morph": "^28.0.0",
+         "zod": "^4.4.3"
+     },
+     "devDependencies": {
+@@ -93,7 +82,7 @@
+         "@next/bundle-analyzer": "^16.3.1",
+         "@playwright/test": "^1.62.1",
+         "@types/better-sqlite3": "^7.6.13",
+-        "@types/file-saver": "^2.0.7",
++        "@types/big.js": "^7.0.0",
+         "@types/form-data": "^2.2.1",
+         "@types/node": "^20",
+         "@types/pg": "^8.20.0",
+@@ -101,15 +90,18 @@
+         "@types/react-dom": "^19",
+         "@vitest/coverage-v8": "^4.1.10",
+         "autoprefixer": "^10.5.2",
++        "dotenv": "^17.4.2",
+         "eslint": "^8.57.1",
+         "eslint-config-next": "^14.2.25",
+         "firebase-tools": "^15.24.0",
+         "gitleaks": "^1.0.0",
++        "gray-matter": "^4.0.3",
+         "husky": "^9.1.7",
+         "lint-staged": "^17.2.0",
+         "postcss": "^8.5.16",
+         "sharp": "^0.35.3",
+         "tailwindcss": "^3.4.19",
++        "ts-morph": "^28.0.0",
+         "typescript": "^5",
+         "vitest": "^4.1.10"
+     },
+diff --git a/postcss.config.mjs b/postcss.config.mjs
+deleted file mode 100644
+index 61e3684..0000000
+--- a/postcss.config.mjs
++++ /dev/null
+@@ -1,7 +0,0 @@
+-const config = {
+-  plugins: {
+-    "@tailwindcss/postcss": {},
+-  },
+-};
+-
+-export default config;
+diff --git a/scripts/harness/baseline.json b/scripts/harness/baseline.json
+index cefa068..1215ab4 100644
+--- a/scripts/harness/baseline.json
++++ b/scripts/harness/baseline.json
+@@ -1,5 +1,5 @@
+ {
+-  "maxFilesOver200": 6,
++  "maxFilesOver200": 0,
+   "maxMissingI18nKeys": 102,
+   "maxHardcodedKoreanJsx": 584,
+   "maxDynamicI18nCalls": 95,
+diff --git a/src/app/api/auth/mfa/mfa.backupCode.test.ts b/src/app/api/auth/mfa/mfa.backupCode.test.ts
+new file mode 100644
+index 0000000..7986a1a
+--- /dev/null
++++ b/src/app/api/auth/mfa/mfa.backupCode.test.ts
+@@ -0,0 +1,130 @@
++import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
++import { NextRequest } from 'next/server';
++import { POST as verifyBackupCodePost } from './verify-backup-code/route';
++import { generateTotpToken } from '@/lib/totp';
++import { hashBackupCode } from '@/lib/mfaBackupCodes';
++import { resetMfaMocks, mockSecurityDoc, mockSecurityDocRef, mockAuthUser, mockGetUser, mockSetCustomUserClaims } from './mfa.testkit';
++
++process.env.MFA_ENCRYPTION_SECRET = '01234567890123456789012345678901';
++
++// vi.mock 은 파일마다 끌어올려지므로 여기 둔다. 목 객체·팩토리 본문은 ./mfa.testkit
++vi.mock('@/lib/firebase-admin', async () => (await import('./mfa.testkit')).firebaseAdminModule());
++vi.mock('firebase-admin/auth', async () => (await import('./mfa.testkit')).firebaseAuthModule());
++vi.mock('@/lib/totp', async (importOriginal) =>
++  (await import('./mfa.testkit')).totpModule(await importOriginal<typeof import('@/lib/totp')>()));
++vi.mock('@/lib/api-auth', async (importOriginal) =>
++  (await import('./mfa.testkit')).apiAuthModule(await importOriginal<typeof import('@/lib/api-auth')>()));
++
++describe('Custom TOTP MFA API Routes (100% Free)', () => {
++  beforeEach(() => {
++    resetMfaMocks(generateTotpToken);
++  });
++
++  afterEach(() => {
++    vi.useRealTimers();
++  });
++
++  describe('POST /api/auth/mfa/verify-backup-code', () => {
++    it('같은 백업코드를 두 번 사용하면 두 번째는 400 에러를 반환해야 한다', async () => {
++      const backupCode = 'BC12345678';
++      const backupHash = hashBackupCode(backupCode);
++
++      let storedHashes = [backupHash];
++      mockSecurityDoc.data.mockImplementation(() => ({
++        mfa_backup_code_hashes: storedHashes,
++      }));
++
++      mockSecurityDocRef.set.mockImplementation(async (data: any) => {
++        if (data.mfa_backup_code_hashes) {
++          storedHashes = data.mfa_backup_code_hashes;
++        }
++      });
++
++      // 1번째 호출
++      const req1 = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
++        method: 'POST',
++        body: JSON.stringify({ code: backupCode }),
++      });
++      const res1 = await verifyBackupCodePost(req1);
++      expect(res1.status).toBe(200);
++
++      // 2번째 호출 (같은 코드 재사용)
++      const req2 = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
++        method: 'POST',
++        body: JSON.stringify({ code: backupCode }),
++      });
++      const res2 = await verifyBackupCodePost(req2);
++      expect(res2.status).toBe(400);
++    });
++
++    it('백업코드 인증 성공 시 setCustomUserClaims 1회 및 기존 claims 보존, refreshToken: true여야 한다', async () => {
++      mockGetUser.mockResolvedValue({
++        customClaims: { branch: 'BUSAN', rankWeight: 60 },
++      });
++      mockAuthUser.decoded = { auth_time: 1711000000 };
++
++      const backupCode = 'BC99887766';
++      const backupHash = hashBackupCode(backupCode);
++      mockSecurityDoc.data.mockImplementation(() => ({
++        mfa_backup_code_hashes: [backupHash],
++      }));
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
++        method: 'POST',
++        body: JSON.stringify({ code: backupCode }),
++      });
++
++      const res = await verifyBackupCodePost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(200);
++      expect(data.success).toBe(true);
++      expect(data.verified).toBe(true);
++      expect(data.refreshToken).toBe(true);
++      expect(mockSetCustomUserClaims).toHaveBeenCalledTimes(1);
++      expect(mockSetCustomUserClaims).toHaveBeenCalledWith(mockAuthUser.uid, {
++        branch: 'BUSAN',
++        rankWeight: 60,
++        mfa_auth_time: 1711000000,
++      });
++    });
++
++    it('잘못된 백업코드 입력 시 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
++      mockSecurityDoc.data.mockImplementation(() => ({
++        mfa_backup_code_hashes: [hashBackupCode('REAL_CODE_123')],
++      }));
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
++        method: 'POST',
++        body: JSON.stringify({ code: 'WRONG_CODE_999' }),
++      });
++
++      const res = await verifyBackupCodePost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(400);
++      expect(data.success).toBe(false);
++      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
++    });
++
++    it('백업코드 인증 시 auth_time이 없으면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
++      mockAuthUser.decoded = {};
++      const backupCode = 'BC_NO_AUTHTIME';
++      mockSecurityDoc.data.mockImplementation(() => ({
++        mfa_backup_code_hashes: [hashBackupCode(backupCode)],
++      }));
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
++        method: 'POST',
++        body: JSON.stringify({ code: backupCode }),
++      });
++
++      const res = await verifyBackupCodePost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(400);
++      expect(data.success).toBe(false);
++      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
++    });
++  });
++});
+diff --git a/src/app/api/auth/mfa/mfa.enroll.test.ts b/src/app/api/auth/mfa/mfa.enroll.test.ts
+new file mode 100644
+index 0000000..e153996
+--- /dev/null
++++ b/src/app/api/auth/mfa/mfa.enroll.test.ts
+@@ -0,0 +1,119 @@
++import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
++import { NextRequest } from 'next/server';
++import { POST as verifyAndEnrollPost } from './verify-and-enroll/route';
++import { generateTotpSecret, generateTotpToken } from '@/lib/totp';
++import { resetMfaMocks, mockDocRef, mockAuthUser, mockGetUser, mockSetCustomUserClaims } from './mfa.testkit';
++
++process.env.MFA_ENCRYPTION_SECRET = '01234567890123456789012345678901';
++
++// vi.mock 은 파일마다 끌어올려지므로 여기 둔다. 목 객체·팩토리 본문은 ./mfa.testkit
++vi.mock('@/lib/firebase-admin', async () => (await import('./mfa.testkit')).firebaseAdminModule());
++vi.mock('firebase-admin/auth', async () => (await import('./mfa.testkit')).firebaseAuthModule());
++vi.mock('@/lib/totp', async (importOriginal) =>
++  (await import('./mfa.testkit')).totpModule(await importOriginal<typeof import('@/lib/totp')>()));
++vi.mock('@/lib/api-auth', async (importOriginal) =>
++  (await import('./mfa.testkit')).apiAuthModule(await importOriginal<typeof import('@/lib/api-auth')>()));
++
++describe('Custom TOTP MFA API Routes (100% Free)', () => {
++  beforeEach(() => {
++    resetMfaMocks(generateTotpToken);
++  });
++
++  afterEach(() => {
++    vi.useRealTimers();
++  });
++
++  describe('POST /api/auth/mfa/verify-and-enroll', () => {
++    it('잘못된 코드를 입력하면 400 에러를 반환해야 한다', async () => {
++      const secret = generateTotpSecret();
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
++        method: 'POST',
++        body: JSON.stringify({
++          secret,
++          code: '999999',
++        }),
++      });
++
++      const res = await verifyAndEnrollPost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(400);
++      expect(data.success).toBe(false);
++      expect(mockDocRef.set).not.toHaveBeenCalled();
++    });
++
++    it('5회 초과 요청 시 Rate Limit 429 에러가 발동해야 한다', async () => {
++      const secret = generateTotpSecret();
++      const fixedUid = 'rate-limit-enroll-uid';
++      mockAuthUser.uid = fixedUid;
++
++      for (let i = 0; i < 5; i++) {
++        const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
++          method: 'POST',
++          body: JSON.stringify({ secret, code: '000000' }),
++        });
++        await verifyAndEnrollPost(req);
++      }
++
++      const req6 = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
++        method: 'POST',
++        body: JSON.stringify({ secret, code: '000000' }),
++      });
++      const res6 = await verifyAndEnrollPost(req6);
++      expect(res6.status).toBe(429);
++    });
++
++    it('등록 성공 시 setCustomUserClaims 1회 및 기존 claims 보존, refreshToken: true여야 한다', async () => {
++      mockGetUser.mockResolvedValue({
++        customClaims: { branch: 'HQ', rankWeight: 90 },
++      });
++      mockAuthUser.decoded = { auth_time: 1711000000 };
++
++      const secret = generateTotpSecret();
++      const validToken = generateTotpToken(secret, Math.floor(Date.now() / 1000 / 30));
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
++        method: 'POST',
++        body: JSON.stringify({
++          secret,
++          code: validToken,
++        }),
++      });
++
++      const res = await verifyAndEnrollPost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(200);
++      expect(data.success).toBe(true);
++      expect(data.refreshToken).toBe(true);
++      expect(mockSetCustomUserClaims).toHaveBeenCalledTimes(1);
++      expect(mockSetCustomUserClaims).toHaveBeenCalledWith(mockAuthUser.uid, {
++        branch: 'HQ',
++        rankWeight: 90,
++        mfa_auth_time: 1711000000,
++      });
++    });
++
++    it('등록 시 auth_time이 없으면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
++      mockAuthUser.decoded = {};
++
++      const secret = generateTotpSecret();
++      const validToken = generateTotpToken(secret, Math.floor(Date.now() / 1000 / 30));
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
++        method: 'POST',
++        body: JSON.stringify({
++          secret,
++          code: validToken,
++        }),
++      });
++
++      const res = await verifyAndEnrollPost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(400);
++      expect(data.success).toBe(false);
++      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
++    });
++  });
++});
+diff --git a/src/app/api/auth/mfa/mfa.login.test.ts b/src/app/api/auth/mfa/mfa.login.test.ts
+new file mode 100644
+index 0000000..f35661e
+--- /dev/null
++++ b/src/app/api/auth/mfa/mfa.login.test.ts
+@@ -0,0 +1,129 @@
++import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
++import { NextRequest } from 'next/server';
++import { POST as verifyLoginPost } from './verify-login/route';
++import { generateTotpToken } from '@/lib/totp';
++import { encryptMfaSecret } from '@/lib/mfaSecretCrypto';
++import { resetMfaMocks, mockUserDoc, mockAuthUser, mockGetUser, mockSetCustomUserClaims } from './mfa.testkit';
++
++process.env.MFA_ENCRYPTION_SECRET = '01234567890123456789012345678901';
++
++// vi.mock 은 파일마다 끌어올려지므로 여기 둔다. 목 객체·팩토리 본문은 ./mfa.testkit
++vi.mock('@/lib/firebase-admin', async () => (await import('./mfa.testkit')).firebaseAdminModule());
++vi.mock('firebase-admin/auth', async () => (await import('./mfa.testkit')).firebaseAuthModule());
++vi.mock('@/lib/totp', async (importOriginal) =>
++  (await import('./mfa.testkit')).totpModule(await importOriginal<typeof import('@/lib/totp')>()));
++vi.mock('@/lib/api-auth', async (importOriginal) =>
++  (await import('./mfa.testkit')).apiAuthModule(await importOriginal<typeof import('@/lib/api-auth')>()));
++
++describe('Custom TOTP MFA API Routes (100% Free)', () => {
++  beforeEach(() => {
++    resetMfaMocks(generateTotpToken);
++  });
++
++  afterEach(() => {
++    vi.useRealTimers();
++  });
++
++  describe('POST /api/auth/mfa/verify-login', () => {
++    it('로그인 시 올바른 6자리 코드를 입력하면 성공해야 한다 (setCustomUserClaims 1회 및 claims 보존, refreshToken: true)', async () => {
++      mockGetUser.mockResolvedValue({
++        customClaims: { branch: 'HQ', rankWeight: 70 },
++      });
++      mockAuthUser.decoded = { auth_time: 1711000000 };
++
++      mockUserDoc.data.mockReturnValue({
++        mfa_enabled: true,
++        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
++      });
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
++        method: 'POST',
++        body: JSON.stringify({
++          code: '123456',
++        }),
++      });
++
++      const res = await verifyLoginPost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(200);
++      expect(data.success).toBe(true);
++      expect(data.verified).toBe(true);
++      expect(data.refreshToken).toBe(true);
++      expect(mockSetCustomUserClaims).toHaveBeenCalledTimes(1);
++      expect(mockSetCustomUserClaims).toHaveBeenCalledWith(mockAuthUser.uid, {
++        branch: 'HQ',
++        rankWeight: 70,
++        mfa_auth_time: 1711000000,
++      });
++    });
++
++    it('로그인 시 잘못된 코드를 입력하면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
++      mockUserDoc.data.mockReturnValue({
++        mfa_enabled: true,
++        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
++      });
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
++        method: 'POST',
++        body: JSON.stringify({
++          code: '000000',
++        }),
++      });
++
++      const res = await verifyLoginPost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(400);
++      expect(data.success).toBe(false);
++      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
++    });
++
++    it('5회 초과 요청 시 Rate Limit 429 에러가 발동해야 한다', async () => {
++      const fixedUid = 'rate-limit-login-uid';
++      mockAuthUser.uid = fixedUid;
++      mockUserDoc.data.mockReturnValue({
++        mfa_enabled: true,
++        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
++      });
++
++      for (let i = 0; i < 5; i++) {
++        const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
++          method: 'POST',
++          body: JSON.stringify({ code: '000000' }),
++        });
++        await verifyLoginPost(req);
++      }
++
++      const req6 = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
++        method: 'POST',
++        body: JSON.stringify({ code: '000000' }),
++      });
++      const res6 = await verifyLoginPost(req6);
++      expect(res6.status).toBe(429);
++      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
++    });
++
++    it('로그인 시 auth_time이 없으면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
++      mockAuthUser.decoded = {};
++      mockUserDoc.data.mockReturnValue({
++        mfa_enabled: true,
++        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
++      });
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
++        method: 'POST',
++        body: JSON.stringify({
++          code: '123456',
++        }),
++      });
++
++      const res = await verifyLoginPost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(400);
++      expect(data.success).toBe(false);
++      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
++    });
++  });
++});
+diff --git a/src/app/api/auth/mfa/mfa.test.ts b/src/app/api/auth/mfa/mfa.test.ts
+index e4f49d8..0ef6faa 100644
+--- a/src/app/api/auth/mfa/mfa.test.ts
++++ b/src/app/api/auth/mfa/mfa.test.ts
+@@ -2,131 +2,23 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+ import { NextRequest } from 'next/server';
+ import { POST as setupPost } from './setup/route';
+ import { POST as verifyAndEnrollPost } from './verify-and-enroll/route';
+-import { POST as verifyLoginPost } from './verify-login/route';
+-import { POST as unenrollPost } from './unenroll/route';
+-import { POST as verifyBackupCodePost } from './verify-backup-code/route';
+-import { POST as backupsPost } from '@/app/api/settings/backups/route';
+ import { generateTotpSecret, generateTotpToken } from '@/lib/totp';
+ import { encryptMfaSecret, decryptMfaSecret } from '@/lib/mfaSecretCrypto';
+-import { hashBackupCode } from '@/lib/mfaBackupCodes';
++import { resetMfaMocks, mockUserDoc, mockDocRef, mockSecurityDocRef } from './mfa.testkit';
+ 
+ process.env.MFA_ENCRYPTION_SECRET = '01234567890123456789012345678901';
+ 
+-// Mock dependencies
+-const mockUserDoc = {
+-  data: vi.fn(),
+-  exists: true,
+-};
+-
+-const mockSecurityDoc = {
+-  data: vi.fn().mockReturnValue({ mfa_backup_code_hashes: [] }),
+-  exists: true,
+-};
+-
+-const mockSecurityDocRef = {
+-  get: vi.fn().mockImplementation(async () => mockSecurityDoc),
+-  set: vi.fn().mockResolvedValue(true),
+-  update: vi.fn().mockResolvedValue(true),
+-};
+-
+-const mockDocRef = {
+-  get: vi.fn().mockResolvedValue(mockUserDoc),
+-  set: vi.fn().mockResolvedValue(true),
+-  update: vi.fn().mockResolvedValue(true),
+-  collection: vi.fn().mockReturnValue({
+-    doc: vi.fn().mockReturnValue(mockSecurityDocRef),
+-  }),
+-};
+-
+-const mockCollection = {
+-  doc: vi.fn().mockReturnValue(mockDocRef),
+-};
+-
+-const mockAdminDb = {
+-  collection: vi.fn().mockReturnValue(mockCollection),
+-  runTransaction: vi.fn(async (updateFunction: any) => {
+-    const mockTransaction = {
+-      get: vi.fn(async (ref: any) => ref.get()),
+-      set: vi.fn(async (ref: any, data: any) => ref.set(data)),
+-      update: vi.fn(async (ref: any, data: any) => ref.update(data)),
+-    };
+-    return await updateFunction(mockTransaction);
+-  }),
+-};
+-
+-const mockGetUser = vi.fn().mockResolvedValue({
+-  customClaims: { branch: 'HQ', rankWeight: 70 },
+-});
+-const mockSetCustomUserClaims = vi.fn().mockResolvedValue(true);
+-
+-vi.mock('@/lib/firebase-admin', () => ({
+-  getAdminDb: () => mockAdminDb,
+-  getAdminApp: () => ({}),
+-  adminApp: {},
+-}));
+-
+-vi.mock('firebase-admin/auth', () => ({
+-  getAuth: () => ({
+-    getUser: mockGetUser,
+-    setCustomUserClaims: mockSetCustomUserClaims,
+-  }),
+-}));
+-
+-const mockVerifyTotpToken = vi.fn();
+-vi.mock('@/lib/totp', async (importOriginal) => {
+-  const actual = await importOriginal<typeof import('@/lib/totp')>();
+-  return {
+-    ...actual,
+-    verifyTotpToken: (secret: string, token: string) => mockVerifyTotpToken(secret, token),
+-  };
+-});
+-
+-let mockAuthUser: any = {
+-  uid: 'test-user-uid',
+-  email: 'test@cobil.com',
+-  decoded: { auth_time: 1711000000 },
+-  userData: { email: 'test@cobil.com', rank: '사원', role: 'staff' },
+-};
+-
+-vi.mock('@/lib/api-auth', async (importOriginal) => {
+-  const actual = await importOriginal<typeof import('@/lib/api-auth')>();
+-  return {
+-    ...actual,
+-    verifyUser: vi.fn(async () => mockAuthUser),
+-    resolveUidFromRequest: vi.fn(async () => ({
+-      uid: mockAuthUser?.uid,
+-      decoded: mockAuthUser?.decoded,
+-      status: mockAuthUser?.uid ? 200 : 401,
+-    })),
+-  };
+-});
++// vi.mock 은 파일마다 끌어올려지므로 여기 둔다. 목 객체·팩토리 본문은 ./mfa.testkit
++vi.mock('@/lib/firebase-admin', async () => (await import('./mfa.testkit')).firebaseAdminModule());
++vi.mock('firebase-admin/auth', async () => (await import('./mfa.testkit')).firebaseAuthModule());
++vi.mock('@/lib/totp', async (importOriginal) =>
++  (await import('./mfa.testkit')).totpModule(await importOriginal<typeof import('@/lib/totp')>()));
++vi.mock('@/lib/api-auth', async (importOriginal) =>
++  (await import('./mfa.testkit')).apiAuthModule(await importOriginal<typeof import('@/lib/api-auth')>()));
+ 
+ describe('Custom TOTP MFA API Routes (100% Free)', () => {
+   beforeEach(() => {
+-    vi.useFakeTimers({ now: 1790000015000 });
+-    vi.clearAllMocks();
+-    mockGetUser.mockReset();
+-    mockGetUser.mockResolvedValue({ customClaims: { branch: 'HQ', rankWeight: 70 } });
+-    mockSetCustomUserClaims.mockClear();
+-    mockVerifyTotpToken.mockReset();
+-    mockVerifyTotpToken.mockImplementation((secret: string, token: string) => {
+-      if (token === '000000' || token === '999999') return false;
+-      const step = Math.floor(Date.now() / 1000 / 30);
+-      const expected = generateTotpToken(secret, step);
+-      return token === expected || token === '123456';
+-    });
+-    mockAuthUser = {
+-      uid: 'test-user-uid-' + Math.random(),
+-      email: 'test@cobil.com',
+-      decoded: { auth_time: 1711000000 },
+-      userData: { email: 'test@cobil.com', rank: '사원', role: 'staff', company_code: 'COMP-1' },
+-    };
+-    mockUserDoc.exists = true;
+-    mockUserDoc.data.mockReturnValue({
+-      email: 'test@cobil.com', rank: '사원', role: 'staff', mfa_enabled: false,
+-    });
+-    mockSecurityDoc.exists = true;
+-    mockSecurityDoc.data.mockReturnValue({ mfa_backup_code_hashes: [] });
++    resetMfaMocks(generateTotpToken);
+   });
+ 
+   afterEach(() => {
+@@ -267,429 +159,5 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
+       expect(res.status).toBe(200);
+       expect(mockDocRef.set).toHaveBeenCalled();
+     });
+-
+-    it('잘못된 코드를 입력하면 400 에러를 반환해야 한다', async () => {
+-      const secret = generateTotpSecret();
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
+-        method: 'POST',
+-        body: JSON.stringify({
+-          secret,
+-          code: '999999',
+-        }),
+-      });
+-
+-      const res = await verifyAndEnrollPost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(400);
+-      expect(data.success).toBe(false);
+-      expect(mockDocRef.set).not.toHaveBeenCalled();
+-    });
+-
+-    it('5회 초과 요청 시 Rate Limit 429 에러가 발동해야 한다', async () => {
+-      const secret = generateTotpSecret();
+-      const fixedUid = 'rate-limit-enroll-uid';
+-      mockAuthUser.uid = fixedUid;
+-
+-      for (let i = 0; i < 5; i++) {
+-        const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
+-          method: 'POST',
+-          body: JSON.stringify({ secret, code: '000000' }),
+-        });
+-        await verifyAndEnrollPost(req);
+-      }
+-
+-      const req6 = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
+-        method: 'POST',
+-        body: JSON.stringify({ secret, code: '000000' }),
+-      });
+-      const res6 = await verifyAndEnrollPost(req6);
+-      expect(res6.status).toBe(429);
+-    });
+-
+-    it('등록 성공 시 setCustomUserClaims 1회 및 기존 claims 보존, refreshToken: true여야 한다', async () => {
+-      mockGetUser.mockResolvedValue({
+-        customClaims: { branch: 'HQ', rankWeight: 90 },
+-      });
+-      mockAuthUser.decoded = { auth_time: 1711000000 };
+-
+-      const secret = generateTotpSecret();
+-      const validToken = generateTotpToken(secret, Math.floor(Date.now() / 1000 / 30));
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
+-        method: 'POST',
+-        body: JSON.stringify({
+-          secret,
+-          code: validToken,
+-        }),
+-      });
+-
+-      const res = await verifyAndEnrollPost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(200);
+-      expect(data.success).toBe(true);
+-      expect(data.refreshToken).toBe(true);
+-      expect(mockSetCustomUserClaims).toHaveBeenCalledTimes(1);
+-      expect(mockSetCustomUserClaims).toHaveBeenCalledWith(mockAuthUser.uid, {
+-        branch: 'HQ',
+-        rankWeight: 90,
+-        mfa_auth_time: 1711000000,
+-      });
+-    });
+-
+-    it('등록 시 auth_time이 없으면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
+-      mockAuthUser.decoded = {};
+-
+-      const secret = generateTotpSecret();
+-      const validToken = generateTotpToken(secret, Math.floor(Date.now() / 1000 / 30));
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
+-        method: 'POST',
+-        body: JSON.stringify({
+-          secret,
+-          code: validToken,
+-        }),
+-      });
+-
+-      const res = await verifyAndEnrollPost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(400);
+-      expect(data.success).toBe(false);
+-      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+-    });
+-  });
+-
+-  describe('POST /api/auth/mfa/verify-login', () => {
+-    it('로그인 시 올바른 6자리 코드를 입력하면 성공해야 한다 (setCustomUserClaims 1회 및 claims 보존, refreshToken: true)', async () => {
+-      mockGetUser.mockResolvedValue({
+-        customClaims: { branch: 'HQ', rankWeight: 70 },
+-      });
+-      mockAuthUser.decoded = { auth_time: 1711000000 };
+-
+-      mockUserDoc.data.mockReturnValue({
+-        mfa_enabled: true,
+-        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
+-      });
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
+-        method: 'POST',
+-        body: JSON.stringify({
+-          code: '123456',
+-        }),
+-      });
+-
+-      const res = await verifyLoginPost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(200);
+-      expect(data.success).toBe(true);
+-      expect(data.verified).toBe(true);
+-      expect(data.refreshToken).toBe(true);
+-      expect(mockSetCustomUserClaims).toHaveBeenCalledTimes(1);
+-      expect(mockSetCustomUserClaims).toHaveBeenCalledWith(mockAuthUser.uid, {
+-        branch: 'HQ',
+-        rankWeight: 70,
+-        mfa_auth_time: 1711000000,
+-      });
+-    });
+-
+-    it('로그인 시 잘못된 코드를 입력하면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
+-      mockUserDoc.data.mockReturnValue({
+-        mfa_enabled: true,
+-        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
+-      });
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
+-        method: 'POST',
+-        body: JSON.stringify({
+-          code: '000000',
+-        }),
+-      });
+-
+-      const res = await verifyLoginPost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(400);
+-      expect(data.success).toBe(false);
+-      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+-    });
+-
+-    it('5회 초과 요청 시 Rate Limit 429 에러가 발동해야 한다', async () => {
+-      const fixedUid = 'rate-limit-login-uid';
+-      mockAuthUser.uid = fixedUid;
+-      mockUserDoc.data.mockReturnValue({
+-        mfa_enabled: true,
+-        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
+-      });
+-
+-      for (let i = 0; i < 5; i++) {
+-        const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
+-          method: 'POST',
+-          body: JSON.stringify({ code: '000000' }),
+-        });
+-        await verifyLoginPost(req);
+-      }
+-
+-      const req6 = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
+-        method: 'POST',
+-        body: JSON.stringify({ code: '000000' }),
+-      });
+-      const res6 = await verifyLoginPost(req6);
+-      expect(res6.status).toBe(429);
+-      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+-    });
+-
+-    it('로그인 시 auth_time이 없으면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
+-      mockAuthUser.decoded = {};
+-      mockUserDoc.data.mockReturnValue({
+-        mfa_enabled: true,
+-        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
+-      });
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
+-        method: 'POST',
+-        body: JSON.stringify({
+-          code: '123456',
+-        }),
+-      });
+-
+-      const res = await verifyLoginPost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(400);
+-      expect(data.success).toBe(false);
+-      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+-    });
+-  });
+-
+-  describe('POST /api/auth/mfa/verify-backup-code', () => {
+-    it('같은 백업코드를 두 번 사용하면 두 번째는 400 에러를 반환해야 한다', async () => {
+-      const backupCode = 'BC12345678';
+-      const backupHash = hashBackupCode(backupCode);
+-
+-      let storedHashes = [backupHash];
+-      mockSecurityDoc.data.mockImplementation(() => ({
+-        mfa_backup_code_hashes: storedHashes,
+-      }));
+-
+-      mockSecurityDocRef.set.mockImplementation(async (data: any) => {
+-        if (data.mfa_backup_code_hashes) {
+-          storedHashes = data.mfa_backup_code_hashes;
+-        }
+-      });
+-
+-      // 1번째 호출
+-      const req1 = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
+-        method: 'POST',
+-        body: JSON.stringify({ code: backupCode }),
+-      });
+-      const res1 = await verifyBackupCodePost(req1);
+-      expect(res1.status).toBe(200);
+-
+-      // 2번째 호출 (같은 코드 재사용)
+-      const req2 = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
+-        method: 'POST',
+-        body: JSON.stringify({ code: backupCode }),
+-      });
+-      const res2 = await verifyBackupCodePost(req2);
+-      expect(res2.status).toBe(400);
+-    });
+-
+-    it('백업코드 인증 성공 시 setCustomUserClaims 1회 및 기존 claims 보존, refreshToken: true여야 한다', async () => {
+-      mockGetUser.mockResolvedValue({
+-        customClaims: { branch: 'BUSAN', rankWeight: 60 },
+-      });
+-      mockAuthUser.decoded = { auth_time: 1711000000 };
+-
+-      const backupCode = 'BC99887766';
+-      const backupHash = hashBackupCode(backupCode);
+-      mockSecurityDoc.data.mockImplementation(() => ({
+-        mfa_backup_code_hashes: [backupHash],
+-      }));
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
+-        method: 'POST',
+-        body: JSON.stringify({ code: backupCode }),
+-      });
+-
+-      const res = await verifyBackupCodePost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(200);
+-      expect(data.success).toBe(true);
+-      expect(data.verified).toBe(true);
+-      expect(data.refreshToken).toBe(true);
+-      expect(mockSetCustomUserClaims).toHaveBeenCalledTimes(1);
+-      expect(mockSetCustomUserClaims).toHaveBeenCalledWith(mockAuthUser.uid, {
+-        branch: 'BUSAN',
+-        rankWeight: 60,
+-        mfa_auth_time: 1711000000,
+-      });
+-    });
+-
+-    it('잘못된 백업코드 입력 시 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
+-      mockSecurityDoc.data.mockImplementation(() => ({
+-        mfa_backup_code_hashes: [hashBackupCode('REAL_CODE_123')],
+-      }));
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
+-        method: 'POST',
+-        body: JSON.stringify({ code: 'WRONG_CODE_999' }),
+-      });
+-
+-      const res = await verifyBackupCodePost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(400);
+-      expect(data.success).toBe(false);
+-      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+-    });
+-
+-    it('백업코드 인증 시 auth_time이 없으면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
+-      mockAuthUser.decoded = {};
+-      const backupCode = 'BC_NO_AUTHTIME';
+-      mockSecurityDoc.data.mockImplementation(() => ({
+-        mfa_backup_code_hashes: [hashBackupCode(backupCode)],
+-      }));
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
+-        method: 'POST',
+-        body: JSON.stringify({ code: backupCode }),
+-      });
+-
+-      const res = await verifyBackupCodePost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(400);
+-      expect(data.success).toBe(false);
+-      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+-    });
+-  });
+-
+-  describe('POST /api/auth/mfa/unenroll', () => {
+-    it('이사 계정은 해제가 403 차단되어야 한다', async () => {
+-      mockUserDoc.data.mockReturnValue({
+-        rank: '이사',
+-        role: 'staff',
+-        mfa_enabled: true,
+-      });
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
+-        method: 'POST',
+-        body: JSON.stringify({ code: '123456' }),
+-      });
+-
+-      const res = await unenrollPost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(403);
+-      expect(data.success).toBe(false);
+-      expect(mockDocRef.update).not.toHaveBeenCalled();
+-    });
+-
+-    it('지점장 계정은 OTP 필수라 해제가 거부되어야 한다', async () => {
+-      mockUserDoc.data.mockReturnValue({
+-        rank: '지점장',
+-        role: 'staff',
+-        mfa_enabled: true,
+-        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
+-      });
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
+-        method: 'POST',
+-        body: JSON.stringify({ code: '123456' }),
+-      });
+-
+-      const res = await unenrollPost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(403);
+-      expect(data.success).toBe(false);
+-      expect(mockDocRef.update).not.toHaveBeenCalled();
+-    });
+-
+-    it('code 없이 해제 요청 시 400 에러여야 한다', async () => {
+-      mockUserDoc.data.mockReturnValue({
+-        rank: '사원',
+-        role: 'staff',
+-        mfa_enabled: true,
+-      });
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
+-        method: 'POST',
+-        body: JSON.stringify({}),
+-      });
+-
+-      const res = await unenrollPost(req);
+-      expect(res.status).toBe(400);
+-      expect(mockDocRef.update).not.toHaveBeenCalled();
+-    });
+-
+-    it('틀린 code 입력 시 400 에러와 update 0회여야 한다', async () => {
+-      const secret = generateTotpSecret();
+-      mockUserDoc.data.mockReturnValue({
+-        rank: '사원',
+-        role: 'staff',
+-        mfa_enabled: true,
+-        mfa_secret: encryptMfaSecret(secret),
+-      });
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
+-        method: 'POST',
+-        body: JSON.stringify({ code: '000000' }),
+-      });
+-
+-      const res = await unenrollPost(req);
+-      expect(res.status).toBe(400);
+-      expect(mockDocRef.update).not.toHaveBeenCalled();
+-    });
+-
+-    it('맞는 TOTP 코드를 입력하면 200 반환 및 백업코드가 비워져야 한다', async () => {
+-      const secret = generateTotpSecret();
+-      const token = generateTotpToken(secret, Math.floor(Date.now() / 1000 / 30));
+-      mockUserDoc.data.mockReturnValue({
+-        rank: '사원',
+-        role: 'staff',
+-        mfa_enabled: true,
+-        mfa_secret: encryptMfaSecret(secret),
+-      });
+-
+-      const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
+-        method: 'POST',
+-        body: JSON.stringify({ code: token }),
+-      });
+-
+-      const res = await unenrollPost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(200);
+-      expect(data.success).toBe(true);
+-      expect(mockDocRef.update).toHaveBeenCalledWith({
+-        mfa_enabled: false,
+-        mfa_secret: null,
+-        mfa_enrolled_at: null,
+-      });
+-      expect(mockSecurityDocRef.set).toHaveBeenCalledWith(
+-        { mfa_backup_code_hashes: [] },
+-        { merge: true }
+-      );
+-    });
+-  });
+-
+-  describe('POST /api/settings/backups', () => {
+-    it('일반 사원은 권한 없음(403)으로 차단되고 Firestore 저장을 하지 않아야 한다', async () => {
+-      const req = new NextRequest('http://localhost:3000/api/settings/backups', {
+-        method: 'POST',
+-      });
+-
+-      const res = await backupsPost(req);
+-      const data = await res.json();
+-
+-      expect(res.status).toBe(403);
+-      expect(data.error).toBe('FORBIDDEN');
+-      expect(mockDocRef.set).not.toHaveBeenCalled();
+-    });
+   });
+ });
+diff --git a/src/app/api/auth/mfa/mfa.testkit.ts b/src/app/api/auth/mfa/mfa.testkit.ts
+new file mode 100644
+index 0000000..1b2ae16
+--- /dev/null
++++ b/src/app/api/auth/mfa/mfa.testkit.ts
+@@ -0,0 +1,116 @@
++// MFA 라우트 시험 공용 목·초기화 (mfa*.test.ts 전용 — 시험 파일이 아니다)
++// vi.mock 은 파일마다 끌어올려지므로 각 시험 파일에 그대로 두고, 팩토리만 여기서 가져다 쓴다.
++import { vi } from 'vitest';
++import type { generateTotpToken as GenerateTotpToken } from '@/lib/totp';
++
++export const mockUserDoc = {
++  data: vi.fn(),
++  exists: true,
++};
++
++export const mockSecurityDoc = {
++  data: vi.fn().mockReturnValue({ mfa_backup_code_hashes: [] }),
++  exists: true,
++};
++
++export const mockSecurityDocRef = {
++  get: vi.fn().mockImplementation(async () => mockSecurityDoc),
++  set: vi.fn().mockResolvedValue(true),
++  update: vi.fn().mockResolvedValue(true),
++};
++
++export const mockDocRef = {
++  get: vi.fn().mockResolvedValue(mockUserDoc),
++  set: vi.fn().mockResolvedValue(true),
++  update: vi.fn().mockResolvedValue(true),
++  collection: vi.fn().mockReturnValue({
++    doc: vi.fn().mockReturnValue(mockSecurityDocRef),
++  }),
++};
++
++export const mockCollection = {
++  doc: vi.fn().mockReturnValue(mockDocRef),
++};
++
++export const mockAdminDb = {
++  collection: vi.fn().mockReturnValue(mockCollection),
++  runTransaction: vi.fn(async (updateFunction: any) => {
++    const mockTransaction = {
++      get: vi.fn(async (ref: any) => ref.get()),
++      set: vi.fn(async (ref: any, data: any) => ref.set(data)),
++      update: vi.fn(async (ref: any, data: any) => ref.update(data)),
++    };
++    return await updateFunction(mockTransaction);
++  }),
++};
++
++export const mockGetUser = vi.fn().mockResolvedValue({
++  customClaims: { branch: 'HQ', rankWeight: 70 },
++});
++export const mockSetCustomUserClaims = vi.fn().mockResolvedValue(true);
++
++export const mockVerifyTotpToken = vi.fn();
++
++export let mockAuthUser: any = {
++  uid: 'test-user-uid',
++  email: 'test@cobil.com',
++  decoded: { auth_time: 1711000000 },
++  userData: { email: 'test@cobil.com', rank: '사원', role: 'staff' },
++};
++
++// vi.mock 팩토리 본문 (각 시험 파일에서 `await import('./mfa.testkit')` 로 불러 쓴다)
++export const firebaseAdminModule = () => ({
++  getAdminDb: () => mockAdminDb,
++  getAdminApp: () => ({}),
++  adminApp: {},
++});
++
++export const firebaseAuthModule = () => ({
++  getAuth: () => ({
++    getUser: mockGetUser,
++    setCustomUserClaims: mockSetCustomUserClaims,
++  }),
++});
++
++export const totpModule = <T extends object>(actual: T) => ({
++  ...actual,
++  verifyTotpToken: (secret: string, token: string) => mockVerifyTotpToken(secret, token),
++});
++
++export const apiAuthModule = <T extends object>(actual: T) => ({
++  ...actual,
++  verifyUser: vi.fn(async () => mockAuthUser),
++  resolveUidFromRequest: vi.fn(async () => ({
++    uid: mockAuthUser?.uid,
++    decoded: mockAuthUser?.decoded,
++    status: mockAuthUser?.uid ? 200 : 401,
++  })),
++});
++
++// 원래 mfa.test.ts 의 beforeEach 본문 그대로 (순서 포함)
++export function resetMfaMocks(generateTotpToken: typeof GenerateTotpToken) {
++  vi.useFakeTimers({ now: 1790000015000 });
++  vi.clearAllMocks();
++  mockGetUser.mockReset();
++  mockGetUser.mockResolvedValue({ customClaims: { branch: 'HQ', rankWeight: 70 } });
++  mockSetCustomUserClaims.mockClear();
++  mockVerifyTotpToken.mockReset();
++  mockVerifyTotpToken.mockImplementation((secret: string, token: string) => {
++    if (token === '000000' || token === '999999') return false;
++    const step = Math.floor(Date.now() / 1000 / 30);
++    const expected = generateTotpToken(secret, step);
++    return token === expected || token === '123456';
++  });
++  mockAuthUser = {
++    uid: 'test-user-uid-' + Math.random(),
++    email: 'test@cobil.com',
++    decoded: { auth_time: 1711000000 },
++    userData: { email: 'test@cobil.com', rank: '사원', role: 'staff', company_code: 'COMP-1' },
++  };
++  mockUserDoc.exists = true;
++  mockUserDoc.data.mockReturnValue({
++    email: 'test@cobil.com', rank: '사원', role: 'staff', mfa_enabled: false,
++  });
++  mockSecurityDoc.exists = true;
++  mockSecurityDoc.data.mockReturnValue({ mfa_backup_code_hashes: [] });
++}
+diff --git a/src/app/api/auth/mfa/mfa.unenroll.test.ts b/src/app/api/auth/mfa/mfa.unenroll.test.ts
+new file mode 100644
+index 0000000..753dc66
+--- /dev/null
++++ b/src/app/api/auth/mfa/mfa.unenroll.test.ts
+@@ -0,0 +1,152 @@
++import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
++import { NextRequest } from 'next/server';
++import { POST as unenrollPost } from './unenroll/route';
++import { POST as backupsPost } from '@/app/api/settings/backups/route';
++import { generateTotpSecret, generateTotpToken } from '@/lib/totp';
++import { encryptMfaSecret } from '@/lib/mfaSecretCrypto';
++import { resetMfaMocks, mockUserDoc, mockDocRef, mockSecurityDocRef } from './mfa.testkit';
++
++process.env.MFA_ENCRYPTION_SECRET = '01234567890123456789012345678901';
++
++// vi.mock 은 파일마다 끌어올려지므로 여기 둔다. 목 객체·팩토리 본문은 ./mfa.testkit
++vi.mock('@/lib/firebase-admin', async () => (await import('./mfa.testkit')).firebaseAdminModule());
++vi.mock('firebase-admin/auth', async () => (await import('./mfa.testkit')).firebaseAuthModule());
++vi.mock('@/lib/totp', async (importOriginal) =>
++  (await import('./mfa.testkit')).totpModule(await importOriginal<typeof import('@/lib/totp')>()));
++vi.mock('@/lib/api-auth', async (importOriginal) =>
++  (await import('./mfa.testkit')).apiAuthModule(await importOriginal<typeof import('@/lib/api-auth')>()));
++
++describe('Custom TOTP MFA API Routes (100% Free)', () => {
++  beforeEach(() => {
++    resetMfaMocks(generateTotpToken);
++  });
++
++  afterEach(() => {
++    vi.useRealTimers();
++  });
++
++  describe('POST /api/auth/mfa/unenroll', () => {
++    it('이사 계정은 해제가 403 차단되어야 한다', async () => {
++      mockUserDoc.data.mockReturnValue({
++        rank: '이사',
++        role: 'staff',
++        mfa_enabled: true,
++      });
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
++        method: 'POST',
++        body: JSON.stringify({ code: '123456' }),
++      });
++
++      const res = await unenrollPost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(403);
++      expect(data.success).toBe(false);
++      expect(mockDocRef.update).not.toHaveBeenCalled();
++    });
++
++    it('지점장 계정은 OTP 필수라 해제가 거부되어야 한다', async () => {
++      mockUserDoc.data.mockReturnValue({
++        rank: '지점장',
++        role: 'staff',
++        mfa_enabled: true,
++        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
++      });
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
++        method: 'POST',
++        body: JSON.stringify({ code: '123456' }),
++      });
++
++      const res = await unenrollPost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(403);
++      expect(data.success).toBe(false);
++      expect(mockDocRef.update).not.toHaveBeenCalled();
++    });
++
++    it('code 없이 해제 요청 시 400 에러여야 한다', async () => {
++      mockUserDoc.data.mockReturnValue({
++        rank: '사원',
++        role: 'staff',
++        mfa_enabled: true,
++      });
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
++        method: 'POST',
++        body: JSON.stringify({}),
++      });
++
++      const res = await unenrollPost(req);
++      expect(res.status).toBe(400);
++      expect(mockDocRef.update).not.toHaveBeenCalled();
++    });
++
++    it('틀린 code 입력 시 400 에러와 update 0회여야 한다', async () => {
++      const secret = generateTotpSecret();
++      mockUserDoc.data.mockReturnValue({
++        rank: '사원',
++        role: 'staff',
++        mfa_enabled: true,
++        mfa_secret: encryptMfaSecret(secret),
++      });
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
++        method: 'POST',
++        body: JSON.stringify({ code: '000000' }),
++      });
++
++      const res = await unenrollPost(req);
++      expect(res.status).toBe(400);
++      expect(mockDocRef.update).not.toHaveBeenCalled();
++    });
++
++    it('맞는 TOTP 코드를 입력하면 200 반환 및 백업코드가 비워져야 한다', async () => {
++      const secret = generateTotpSecret();
++      const token = generateTotpToken(secret, Math.floor(Date.now() / 1000 / 30));
++      mockUserDoc.data.mockReturnValue({
++        rank: '사원',
++        role: 'staff',
++        mfa_enabled: true,
++        mfa_secret: encryptMfaSecret(secret),
++      });
++
++      const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
++        method: 'POST',
++        body: JSON.stringify({ code: token }),
++      });
++
++      const res = await unenrollPost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(200);
++      expect(data.success).toBe(true);
++      expect(mockDocRef.update).toHaveBeenCalledWith({
++        mfa_enabled: false,
++        mfa_secret: null,
++        mfa_enrolled_at: null,
++      });
++      expect(mockSecurityDocRef.set).toHaveBeenCalledWith(
++        { mfa_backup_code_hashes: [] },
++        { merge: true }
++      );
++    });
++  });
++
++  describe('POST /api/settings/backups', () => {
++    it('일반 사원은 권한 없음(403)으로 차단되고 Firestore 저장을 하지 않아야 한다', async () => {
++      const req = new NextRequest('http://localhost:3000/api/settings/backups', {
++        method: 'POST',
++      });
++
++      const res = await backupsPost(req);
++      const data = await res.json();
++
++      expect(res.status).toBe(403);
++      expect(data.error).toBe('FORBIDDEN');
++      expect(mockDocRef.set).not.toHaveBeenCalled();
++    });
++  });
++});
+diff --git a/src/app/api/finance/fallback/route.failure.test.ts b/src/app/api/finance/fallback/route.failure.test.ts
+new file mode 100644
+index 0000000..379cfec
+--- /dev/null
++++ b/src/app/api/finance/fallback/route.failure.test.ts
+@@ -0,0 +1,197 @@
++import { beforeEach, describe, expect, it, vi } from 'vitest';
++import { createMockExcelFile, createRequest } from './route.test-utils';
++
++const mocks = vi.hoisted(() => ({
++  verifyUser: vi.fn(),
++  checkWritePermission: vi.fn(),
++  uploadToR2Storage: vi.fn(),
++  recordRejectedAuditLog: vi.fn(),
++  recordSuccessAuditLog: vi.fn(),
++}));
++
++vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
++vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
++vi.mock('./services/storageAndAudit', () => ({
++  uploadToR2Storage: mocks.uploadToR2Storage,
++  recordRejectedAuditLog: mocks.recordRejectedAuditLog,
++  recordSuccessAuditLog: mocks.recordSuccessAuditLog,
++}));
++
++let mockDb: any;
++let mockBatch: any;
++let mockHashDocGet: any;
++let mockHashDocSet: any;
++let mockTxSet: any;
++
++vi.mock('@/lib/firebaseAdmin', () => ({
++  get db() {
++    return mockDb;
++  },
++}));
++
++import { POST } from './route';
++
++describe('POST /api/finance/fallback - Validation & Error Guards', () => {
++  beforeEach(() => {
++    vi.clearAllMocks();
++
++    mockBatch = {
++      set: vi.fn(),
++      commit: vi.fn().mockResolvedValue(undefined),
++    };
++
++    mockHashDocGet = vi.fn().mockResolvedValue({ exists: false });
++    mockHashDocSet = vi.fn().mockResolvedValue(undefined);
++    mockTxSet = vi.fn().mockResolvedValue(undefined);
++
++    mockDb = {
++      batch: vi.fn().mockReturnValue(mockBatch),
++      runTransaction: vi.fn().mockImplementation(async (callback: any) => {
++        return await callback({
++          get: mockHashDocGet,
++          set: mockTxSet,
++        });
++      }),
++      collection: vi.fn().mockImplementation((colName: string) => ({
++        doc: vi.fn().mockImplementation((docId: string) => ({
++          id: docId,
++          collection: vi.fn().mockImplementation((subColName: string) => ({
++            doc: vi.fn().mockImplementation((subDocId: string) => ({
++              id: subDocId,
++              get: mockHashDocGet,
++              set: mockHashDocSet,
++            })),
++          })),
++        })),
++      })),
++    };
++
++    mocks.uploadToR2Storage.mockResolvedValue(undefined);
++    mocks.recordRejectedAuditLog.mockResolvedValue(undefined);
++    mocks.recordSuccessAuditLog.mockResolvedValue(undefined);
++  });
++
++  it('500 반환: R2 스토리지 업로드 실패 시 status: FAILED 기록 및 거부 감사로그 기록', async () => {
++    mocks.verifyUser.mockResolvedValue({
++      status: 200,
++      uid: 'admin-user',
++      userData: { company_code: 'COMP_001', role: 'admin' },
++    });
++    mocks.uploadToR2Storage.mockRejectedValue(new Error('S3 network error'));
++
++    const file = await createMockExcelFile([{ 거래일시: '2026-08-16', 적요: '입금', 입금액: 1000 }]);
++    const formData = new FormData();
++    formData.append('file', file);
++    formData.append('provider', 'KB_BANK');
++    formData.append('channelType', 'MANUAL_BANK');
++
++    const res = await POST(createRequest(formData));
++    expect(res.status).toBe(500);
++    const body = await res.json();
++    expect(body.error).toContain('R2 WORM 스토리지 적재 실패');
++    expect(mockHashDocSet).toHaveBeenCalledWith(
++      expect.objectContaining({ status: 'FAILED' }),
++      { merge: true }
++    );
++    expect(mocks.recordRejectedAuditLog).toHaveBeenCalled();
++  });
++
++  it('422 반환: 파싱 가능한 거래 데이터가 0건인 경우 가짜 데이터 미생성 및 REJECTED 감사로그 기록', async () => {
++    mocks.verifyUser.mockResolvedValue({
++      status: 200,
++      uid: 'admin-user',
++      userData: { company_code: 'COMP_001', role: 'admin' },
++    });
++
++    const emptyFile = await createMockExcelFile([{ 무관한컬럼: '무관한값' }], 'empty.xlsx');
++    const formData = new FormData();
++    formData.append('file', emptyFile);
++    formData.append('provider', 'KB_BANK');
++    formData.append('channelType', 'MANUAL_BANK');
++
++    const res = await POST(createRequest(formData));
++    expect(res.status).toBe(422);
++    const body = await res.json();
++    expect(body.error).toContain('PARSE_EMPTY');
++    expect(mockHashDocSet).toHaveBeenCalledWith(
++      expect.objectContaining({ status: 'FAILED' }),
++      { merge: true }
++    );
++    expect(mocks.recordRejectedAuditLog).toHaveBeenCalledWith(
++      expect.objectContaining({
++        reason: expect.stringContaining('PARSE_EMPTY'),
++        channelType: 'MANUAL_BANK',
++      })
++    );
++    expect(mockBatch.commit).not.toHaveBeenCalled();
++  });
++
++  it('422 반환: 카드/부가세 파싱 불가 시 가짜 데이터 생성 없이 422 반환', async () => {
++    mocks.verifyUser.mockResolvedValue({
++      status: 200,
++      uid: 'admin-user',
++      userData: { company_code: 'COMP_001', role: 'admin' },
++    });
++
++    const emptyFile = await createMockExcelFile([{ 아무내용: '123' }], 'bad.xlsx');
++    const formData = new FormData();
++    formData.append('file', emptyFile);
++    formData.append('provider', 'HOMETAX');
++    formData.append('channelType', 'MANUAL_VAT');
++
++    const res = await POST(createRequest(formData));
++    expect(res.status).toBe(422);
++    const body = await res.json();
++    expect(body.error).toContain('PARSE_EMPTY');
++    expect(mockBatch.commit).not.toHaveBeenCalled();
++  });
++
++  it('422 반환: 대용량 청크 처리 중 일부 커밋 후 실패 시 부분 반영 관측성 기록', async () => {
++    mocks.verifyUser.mockResolvedValue({
++      status: 200,
++      uid: 'admin-user',
++      userData: { company_code: 'COMP_001', role: 'admin' },
++    });
++
++    // 450 rows -> 1st chunk (400) succeeds, 2nd chunk (50) fails
++    const rows = Array.from({ length: 450 }, (_, i) => ({
++      거래일시: `2026-08-16 10:${String(i % 60).padStart(2, '0')}:00`,
++      적요: `거래_${i}`,
++      입금액: 1000 + i,
++      출금액: 0,
++    }));
++
++    let callCount = 0;
++    mockBatch.commit.mockImplementation(async () => {
++      callCount++;
++      if (callCount === 2) {
++        throw new Error('Firestore timeout on chunk 2');
++      }
++    });
++
++    const file = await createMockExcelFile(rows, 'bank_large.xlsx');
++    const formData = new FormData();
++    formData.append('file', file);
++    formData.append('provider', 'KB_BANK');
++    formData.append('channelType', 'MANUAL_BANK');
++
++    const res = await POST(createRequest(formData));
++    expect(res.status).toBe(422);
++    const body = await res.json();
++    expect(body.error).toContain('부분 반영됨');
++    expect(body.error).toContain('400건 커밋 후 실패');
++    expect(mockHashDocSet).toHaveBeenCalledWith(
++      expect.objectContaining({
++        status: 'FAILED',
++        committedCount: 400,
++        committedBatches: 1,
++      }),
++      { merge: true }
++    );
++    expect(mocks.recordRejectedAuditLog).toHaveBeenCalledWith(
++      expect.objectContaining({
++        reason: expect.stringContaining('부분 반영됨'),
++      })
++    );
++  });
++});
+diff --git a/src/app/api/finance/fallback/route.validation.test.ts b/src/app/api/finance/fallback/route.validation.test.ts
+index 442cce1..6011afc 100644
+--- a/src/app/api/finance/fallback/route.validation.test.ts
++++ b/src/app/api/finance/fallback/route.validation.test.ts
+@@ -148,129 +148,4 @@ describe('POST /api/finance/fallback - Validation & Error Guards', () => {
+     expect(body.error).toContain('중복 감지');
+     expect(mocks.uploadToR2Storage).not.toHaveBeenCalled();
+   });
+-
+-  it('500 반환: R2 스토리지 업로드 실패 시 status: FAILED 기록 및 거부 감사로그 기록', async () => {
+-    mocks.verifyUser.mockResolvedValue({
+-      status: 200,
+-      uid: 'admin-user',
+-      userData: { company_code: 'COMP_001', role: 'admin' },
+-    });
+-    mocks.uploadToR2Storage.mockRejectedValue(new Error('S3 network error'));
+-
+-    const file = await createMockExcelFile([{ 거래일시: '2026-08-16', 적요: '입금', 입금액: 1000 }]);
+-    const formData = new FormData();
+-    formData.append('file', file);
+-    formData.append('provider', 'KB_BANK');
+-    formData.append('channelType', 'MANUAL_BANK');
+-
+-    const res = await POST(createRequest(formData));
+-    expect(res.status).toBe(500);
+-    const body = await res.json();
+-    expect(body.error).toContain('R2 WORM 스토리지 적재 실패');
+-    expect(mockHashDocSet).toHaveBeenCalledWith(
+-      expect.objectContaining({ status: 'FAILED' }),
+-      { merge: true }
+-    );
+-    expect(mocks.recordRejectedAuditLog).toHaveBeenCalled();
+-  });
+-
+-  it('422 반환: 파싱 가능한 거래 데이터가 0건인 경우 가짜 데이터 미생성 및 REJECTED 감사로그 기록', async () => {
+-    mocks.verifyUser.mockResolvedValue({
+-      status: 200,
+-      uid: 'admin-user',
+-      userData: { company_code: 'COMP_001', role: 'admin' },
+-    });
+-
+-    const emptyFile = await createMockExcelFile([{ 무관한컬럼: '무관한값' }], 'empty.xlsx');
+-    const formData = new FormData();
+-    formData.append('file', emptyFile);
+-    formData.append('provider', 'KB_BANK');
+-    formData.append('channelType', 'MANUAL_BANK');
+-
+-    const res = await POST(createRequest(formData));
+-    expect(res.status).toBe(422);
+-    const body = await res.json();
+-    expect(body.error).toContain('PARSE_EMPTY');
+-    expect(mockHashDocSet).toHaveBeenCalledWith(
+-      expect.objectContaining({ status: 'FAILED' }),
+-      { merge: true }
+-    );
+-    expect(mocks.recordRejectedAuditLog).toHaveBeenCalledWith(
+-      expect.objectContaining({
+-        reason: expect.stringContaining('PARSE_EMPTY'),
+-        channelType: 'MANUAL_BANK',
+-      })
+-    );
+-    expect(mockBatch.commit).not.toHaveBeenCalled();
+-  });
+-
+-  it('422 반환: 카드/부가세 파싱 불가 시 가짜 데이터 생성 없이 422 반환', async () => {
+-    mocks.verifyUser.mockResolvedValue({
+-      status: 200,
+-      uid: 'admin-user',
+-      userData: { company_code: 'COMP_001', role: 'admin' },
+-    });
+-
+-    const emptyFile = await createMockExcelFile([{ 아무내용: '123' }], 'bad.xlsx');
+-    const formData = new FormData();
+-    formData.append('file', emptyFile);
+-    formData.append('provider', 'HOMETAX');
+-    formData.append('channelType', 'MANUAL_VAT');
+-
+-    const res = await POST(createRequest(formData));
+-    expect(res.status).toBe(422);
+-    const body = await res.json();
+-    expect(body.error).toContain('PARSE_EMPTY');
+-    expect(mockBatch.commit).not.toHaveBeenCalled();
+-  });
+-
+-  it('422 반환: 대용량 청크 처리 중 일부 커밋 후 실패 시 부분 반영 관측성 기록', async () => {
+-    mocks.verifyUser.mockResolvedValue({
+-      status: 200,
+-      uid: 'admin-user',
+-      userData: { company_code: 'COMP_001', role: 'admin' },
+-    });
+-
+-    // 450 rows -> 1st chunk (400) succeeds, 2nd chunk (50) fails
+-    const rows = Array.from({ length: 450 }, (_, i) => ({
+-      거래일시: `2026-08-16 10:${String(i % 60).padStart(2, '0')}:00`,
+-      적요: `거래_${i}`,
+-      입금액: 1000 + i,
+-      출금액: 0,
+-    }));
+-
+-    let callCount = 0;
+-    mockBatch.commit.mockImplementation(async () => {
+-      callCount++;
+-      if (callCount === 2) {
+-        throw new Error('Firestore timeout on chunk 2');
+-      }
+-    });
+-
+-    const file = await createMockExcelFile(rows, 'bank_large.xlsx');
+-    const formData = new FormData();
+-    formData.append('file', file);
+-    formData.append('provider', 'KB_BANK');
+-    formData.append('channelType', 'MANUAL_BANK');
+-
+-    const res = await POST(createRequest(formData));
+-    expect(res.status).toBe(422);
+-    const body = await res.json();
+-    expect(body.error).toContain('부분 반영됨');
+-    expect(body.error).toContain('400건 커밋 후 실패');
+-    expect(mockHashDocSet).toHaveBeenCalledWith(
+-      expect.objectContaining({
+-        status: 'FAILED',
+-        committedCount: 400,
+-        committedBatches: 1,
+-      }),
+-      { merge: true }
+-    );
+-    expect(mocks.recordRejectedAuditLog).toHaveBeenCalledWith(
+-      expect.objectContaining({
+-        reason: expect.stringContaining('부분 반영됨'),
+-      })
+-    );
+-  });
+ });
+-
+diff --git a/src/app/api/finance/journal-entries/route.bulk.test.ts b/src/app/api/finance/journal-entries/route.bulk.test.ts
+new file mode 100644
+index 0000000..a8d7583
+--- /dev/null
++++ b/src/app/api/finance/journal-entries/route.bulk.test.ts
+@@ -0,0 +1,162 @@
++import { beforeEach, describe, expect, it, vi } from 'vitest';
++import { NextRequest } from 'next/server';
++
++const mocks = vi.hoisted(() => ({
++  verifyUser: vi.fn(),
++  getAdminDb: vi.fn(),
++  checkWritePermission: vi.fn(),
++  logAuditAction: vi.fn(),
++}));
++
++vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
++vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
++vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
++vi.mock('@/utils/auditLogger', () => ({ logAuditAction: mocks.logAuditAction }));
++vi.mock('firebase-admin/firestore', () => ({
++  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
++}));
++
++import { POST } from './route';
++import { buildJournalUploadEntries } from '@/app/[lang]/finance/journal-entries/components/useJournalExcelUpload';
++
++describe('/api/finance/journal-entries', () => {
++  beforeEach(() => {
++    vi.clearAllMocks();
++  });
++
++  describe('POST', () => {
++    it('배열(엑셀) 2건 → 200', async () => {
++      mocks.verifyUser.mockResolvedValue({
++        status: 200,
++        uid: 'user-1',
++        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
++      });
++      mocks.checkWritePermission.mockResolvedValue(true);
++
++      const runTransaction = vi.fn(async (cb) => {
++        const transaction = {
++          get: vi.fn().mockResolvedValue({ exists: false }),
++          set: vi.fn(),
++        };
++        return await cb(transaction);
++      });
++
++      let idCounter = 0;
++      const docMock = vi.fn(() => ({
++        id: `bulk-entry-${++idCounter}`,
++        collection: vi.fn(() => ({ doc: docMock })),
++      }));
++
++      mocks.getAdminDb.mockReturnValue({
++        collection: vi.fn(() => ({ doc: docMock })),
++        runTransaction,
++      });
++
++      const res = await POST(
++        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
++          method: 'POST',
++          headers: { 'Idempotency-Key': 'key-bulk-1' },
++          body: JSON.stringify([
++            {
++              date: '2026-08-18',
++              description: '엑셀 전표 1',
++              type: 'MANUAL',
++              status: 'POSTED',
++              total_amount: 10000,
++              lines: [
++                { account_code: '505', account_name: '소모품비', debit: 10000, credit: 0, memo: '엑셀 전표 1' },
++                { account_code: '102', account_name: '보통예금', debit: 0, credit: 10000, memo: '엑셀 전표 1' },
++              ],
++            },
++            {
++              date: '2026-08-18',
++              description: '엑셀 전표 2',
++              type: 'MANUAL',
++              status: 'POSTED',
++              total_amount: 20000,
++              lines: [
++                { account_code: '501', account_name: '급여', debit: 20000, credit: 0, memo: '엑셀 전표 2' },
++                { account_code: '102', account_name: '보통예금', debit: 0, credit: 20000, memo: '엑셀 전표 2' },
++              ],
++            },
++          ]),
++        })
++      );
++
++      expect(res.status).toBe(200);
++      const json = await res.json();
++      expect(json.success).toBe(true);
++      expect(json.count).toBe(2);
++      expect(json.ids).toHaveLength(2);
++    });
++
++    it('엑셀 행 파싱 결과(buildJournalUploadEntries)가 스키마에 부합하여 저장 성공', async () => {
++      const excelRows = [
++        {
++          '날짜': '2026-07-12',
++          '적요': 'A물산 외상대금 입금',
++          '계정과목': '보통예금',
++          '차변금액': 1500000,
++          '대변금액': 0,
++          '거래처': 'A물산',
++        },
++        {
++          '날짜': '2026-07-12',
++          '적요': 'A물산 외상대금 입금',
++          '계정과목': '외상매출금',
++          '차변금액': 0,
++          '대변금액': 1500000,
++          '거래처': 'A물산',
++        },
++      ];
++
++      const { validEntries, errorCount } = buildJournalUploadEntries(excelRows);
++      expect(errorCount).toBe(0);
++      expect(validEntries).toHaveLength(1);
++      expect(validEntries[0].type).toBe('MANUAL');
++      expect(validEntries[0].status).toBe('POSTED');
++      expect(validEntries[0].total_amount).toBe(1500000);
++      expect(validEntries[0].lines).toHaveLength(2);
++      expect(validEntries[0].lines[0].account_code).toBe('103'); // 보통예금
++      expect(validEntries[0].lines[1].account_code).toBe('108'); // 외상매출금
++
++      mocks.verifyUser.mockResolvedValue({
++        status: 200,
++        uid: 'user-1',
++        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
++      });
++      mocks.checkWritePermission.mockResolvedValue(true);
++
++      const runTransaction = vi.fn(async (cb) => {
++        const transaction = {
++          get: vi.fn().mockResolvedValue({ exists: false }),
++          set: vi.fn(),
++        };
++        return await cb(transaction);
++      });
++
++      const docMock = vi.fn((id?: string) => ({
++        id: id || 'excel-entry-id',
++        collection: vi.fn(() => ({ doc: docMock })),
++      }));
++
++      mocks.getAdminDb.mockReturnValue({
++        collection: vi.fn(() => ({ doc: docMock })),
++        runTransaction,
++      });
++
++      const res = await POST(
++        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
++          method: 'POST',
++          headers: { 'Idempotency-Key': 'key-excel-test' },
++          body: JSON.stringify(validEntries),
++        })
++      );
++
++      expect(res.status).toBe(200);
++      const json = await res.json();
++      expect(json.success).toBe(true);
++      expect(runTransaction).toHaveBeenCalledTimes(1);
++    });
++  });
++});
+diff --git a/src/app/api/finance/journal-entries/route.create.test.ts b/src/app/api/finance/journal-entries/route.create.test.ts
+new file mode 100644
+index 0000000..5d8205a
+--- /dev/null
++++ b/src/app/api/finance/journal-entries/route.create.test.ts
+@@ -0,0 +1,166 @@
++import { beforeEach, describe, expect, it, vi } from 'vitest';
++import { NextRequest } from 'next/server';
++
++const mocks = vi.hoisted(() => ({
++  verifyUser: vi.fn(),
++  getAdminDb: vi.fn(),
++  checkWritePermission: vi.fn(),
++  logAuditAction: vi.fn(),
++}));
++
++vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
++vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
++vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
++vi.mock('@/utils/auditLogger', () => ({ logAuditAction: mocks.logAuditAction }));
++vi.mock('firebase-admin/firestore', () => ({
++  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
++}));
++
++import { POST } from './route';
++
++describe('/api/finance/journal-entries', () => {
++  beforeEach(() => {
++    vi.clearAllMocks();
++  });
++
++  describe('POST', () => {
++    it('creates single journal entry and logs audit action successfully', async () => {
++      mocks.verifyUser.mockResolvedValue({
++        status: 200,
++        uid: 'user-1',
++        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
++      });
++      mocks.checkWritePermission.mockResolvedValue(true);
++
++      const runTransaction = vi.fn(async (cb) => {
++        const transaction = {
++          get: vi.fn().mockResolvedValue({ exists: false }),
++          set: vi.fn(),
++        };
++        return await cb(transaction);
++      });
++
++      const docMock = vi.fn((id?: string) => ({
++        id: id || 'new-entry-id',
++        collection: vi.fn(() => ({ doc: docMock })),
++      }));
++
++      mocks.getAdminDb.mockReturnValue({
++        collection: vi.fn(() => ({ doc: docMock })),
++        runTransaction,
++      });
++
++      const res = await POST(
++        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
++          method: 'POST',
++          headers: { 'Idempotency-Key': 'key-uniq-1' },
++          body: JSON.stringify({
++            type: 'expense',
++            date: '2026-08-18',
++            total_amount: 35000,
++            description: 'Lunch with clients',
++          }),
++        })
++      );
++
++      expect(res.status).toBe(200);
++      const json = await res.json();
++      expect(json.success).toBe(true);
++      expect(json.id).toBeDefined();
++      expect(mocks.logAuditAction).toHaveBeenCalled();
++    });
++
++    it('submitJournalEntry 의 실제 페이로드(MANUAL·POSTED·lines 2줄) → 200', async () => {
++      mocks.verifyUser.mockResolvedValue({
++        status: 200,
++        uid: 'user-1',
++        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
++      });
++      mocks.checkWritePermission.mockResolvedValue(true);
++
++      const runTransaction = vi.fn(async (cb) => {
++        const transaction = {
++          get: vi.fn().mockResolvedValue({ exists: false }),
++          set: vi.fn(),
++        };
++        return await cb(transaction);
++      });
++
++      const docMock = vi.fn((id?: string) => ({
++        id: id || 'manual-entry-id',
++        collection: vi.fn(() => ({ doc: docMock })),
++      }));
++
++      mocks.getAdminDb.mockReturnValue({
++        collection: vi.fn(() => ({ doc: docMock })),
++        runTransaction,
++      });
++
++      const res = await POST(
++        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
++          method: 'POST',
++          headers: { 'Idempotency-Key': 'key-manual-1' },
++          body: JSON.stringify({
++            date: '2026-08-18',
++            description: '사무용품 구입',
++            type: 'MANUAL',
++            status: 'POSTED',
++            total_amount: 50000,
++            client_id: 'client-1',
++            client_name: '오피스알파',
++            project_id: 'proj-1',
++            project_name: '본사 운영',
++            lines: [
++              { account_code: '505', account_name: '소모품비', debit: 50000, credit: 0, memo: '사무용품 구입' },
++              { account_code: '102', account_name: '보통예금', debit: 0, credit: 50000, memo: '사무용품 구입' },
++            ],
++          }),
++        })
++      );
++
++      expect(res.status).toBe(200);
++      const json = await res.json();
++      expect(json.success).toBe(true);
++      expect(json.id).toBeDefined();
++      expect(runTransaction).toHaveBeenCalledTimes(1);
++    });
++
++    it('차대 불일치 → 400 + 쓰기 0', async () => {
++      mocks.verifyUser.mockResolvedValue({
++        status: 200,
++        uid: 'user-1',
++        userData: { company_code: 'COMP-A' },
++      });
++      mocks.checkWritePermission.mockResolvedValue(true);
++
++      const runTransaction = vi.fn();
++      mocks.getAdminDb.mockReturnValue({
++        collection: vi.fn(() => ({ doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn() })) })) })),
++        runTransaction,
++      });
++
++      const res = await POST(
++        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
++          method: 'POST',
++          headers: { 'Idempotency-Key': 'key-mismatch-1' },
++          body: JSON.stringify({
++            date: '2026-08-18',
++            description: '차대 불일치 전표',
++            type: 'MANUAL',
++            status: 'POSTED',
++            total_amount: 50000,
++            lines: [
++              { account_code: '505', account_name: '소모품비', debit: 50000, credit: 0, memo: '차대 불일치' },
++              { account_code: '102', account_name: '보통예금', debit: 0, credit: 40000, memo: '차대 불일치' },
++            ],
++          }),
++        })
++      );
++
++      expect(res.status).toBe(400);
++      const json = await res.json();
++      expect(json.error).toBe('차변과 대변 합계가 일치하지 않습니다.');
++      expect(runTransaction).not.toHaveBeenCalled();
++    });
++  });
++});
+diff --git a/src/app/api/finance/journal-entries/route.postingMode.test.ts b/src/app/api/finance/journal-entries/route.postingMode.test.ts
+new file mode 100644
+index 0000000..db80614
+--- /dev/null
++++ b/src/app/api/finance/journal-entries/route.postingMode.test.ts
+@@ -0,0 +1,134 @@
++import { beforeEach, describe, expect, it, vi } from 'vitest';
++import { NextRequest } from 'next/server';
++
++const mocks = vi.hoisted(() => ({
++  verifyUser: vi.fn(),
++  getAdminDb: vi.fn(),
++  checkWritePermission: vi.fn(),
++  logAuditAction: vi.fn(),
++}));
++
++vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
++vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
++vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
++vi.mock('@/utils/auditLogger', () => ({ logAuditAction: mocks.logAuditAction }));
++vi.mock('firebase-admin/firestore', () => ({
++  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
++}));
++
++import { POST } from './route';
++
++describe('/api/finance/journal-entries', () => {
++  beforeEach(() => {
++    vi.clearAllMocks();
++  });
++
++  describe('POST', () => {
++    it('ALL posting mode: forces journal entry status to DRAFT regardless of client status', async () => {
++      mocks.verifyUser.mockResolvedValue({
++        status: 200,
++        uid: 'user-1',
++        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
++      });
++      mocks.checkWritePermission.mockResolvedValue(true);
++
++      const capturedWrites: any[] = [];
++      const runTransaction = vi.fn(async (cb) => {
++        const transaction = {
++          get: vi.fn().mockResolvedValue({ exists: false }),
++          set: vi.fn((ref, data) => capturedWrites.push({ ref, data })),
++        };
++        return await cb(transaction);
++      });
++
++      const configSnap = {
++        exists: true,
++        data: () => ({ posting_mode: 'ALL' }),
++      };
++
++      const docMock = vi.fn((id?: string) => ({
++        id: id || 'entry-draft-id',
++        get: vi.fn().mockResolvedValue(id === 'accounting' ? configSnap : { exists: false }),
++        collection: vi.fn(() => ({ doc: docMock })),
++      }));
++
++      mocks.getAdminDb.mockReturnValue({
++        collection: vi.fn(() => ({ doc: docMock })),
++        runTransaction,
++      });
++
++      const res = await POST(
++        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
++          method: 'POST',
++          headers: { 'Idempotency-Key': 'key-all-mode' },
++          body: JSON.stringify({
++            type: 'expense',
++            status: 'POSTED', // Client requests POSTED, but mode is ALL
++            date: '2026-08-18',
++            total_amount: 15000,
++            description: 'Team coffee',
++          }),
++        })
++      );
++
++      expect(res.status).toBe(200);
++      const entryWrite = capturedWrites.find((w) => w.data?.description === 'Team coffee');
++      expect(entryWrite).toBeDefined();
++      expect(entryWrite.data.status).toBe('DRAFT');
++    });
++
++    it('origin=excel 요청 시 기본 모드에서도 AUTO 반영 모드가 적용되어 DRAFT 상태로 저장', async () => {
++      mocks.verifyUser.mockResolvedValue({
++        status: 200,
++        uid: 'user-1',
++        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
++      });
++      mocks.checkWritePermission.mockResolvedValue(true);
++
++      const capturedWrites: any[] = [];
++      const runTransaction = vi.fn(async (cb) => {
++        const transaction = {
++          get: vi.fn().mockResolvedValue({ exists: false }),
++          set: vi.fn((ref, data) => capturedWrites.push({ ref, data })),
++        };
++        return await cb(transaction);
++      });
++
++      // 기본 모드 (IMPORTANT_ONLY): MANUAL -> POSTED, AUTO -> DRAFT
++      const configSnap = {
++        exists: true,
++        data: () => ({ posting_mode: 'IMPORTANT_ONLY' }),
++      };
++
++      const docMock = vi.fn((id?: string) => ({
++        id: id || 'entry-excel-id',
++        get: vi.fn().mockResolvedValue(id === 'accounting' ? configSnap : { exists: false }),
++        collection: vi.fn(() => ({ doc: docMock })),
++      }));
++
++      mocks.getAdminDb.mockReturnValue({
++        collection: vi.fn(() => ({ doc: docMock })),
++        runTransaction,
++      });
++
++      const res = await POST(
++        new NextRequest('http://localhost:3000/api/finance/journal-entries?origin=excel', {
++          method: 'POST',
++          headers: { 'Idempotency-Key': 'key-origin-excel' },
++          body: JSON.stringify({
++            type: 'expense',
++            status: 'POSTED', // Client requests POSTED, but origin=excel forces AUTO mode
++            date: '2026-08-18',
++            total_amount: 20000,
++            description: 'Excel imported expense',
++          }),
++        })
++      );
++
++      expect(res.status).toBe(200);
++      const entryWrite = capturedWrites.find((w) => w.data?.description === 'Excel imported expense');
++      expect(entryWrite).toBeDefined();
++      expect(entryWrite.data.status).toBe('DRAFT');
++    });
++  });
++});
+diff --git a/src/app/api/finance/journal-entries/route.sanitize.test.ts b/src/app/api/finance/journal-entries/route.sanitize.test.ts
+new file mode 100644
+index 0000000..6261a97
+--- /dev/null
++++ b/src/app/api/finance/journal-entries/route.sanitize.test.ts
+@@ -0,0 +1,171 @@
++import { beforeEach, describe, expect, it, vi } from 'vitest';
++import { NextRequest } from 'next/server';
++
++const mocks = vi.hoisted(() => ({
++  verifyUser: vi.fn(),
++  getAdminDb: vi.fn(),
++  checkWritePermission: vi.fn(),
++  logAuditAction: vi.fn(),
++}));
++
++vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
++vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
++vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
++vi.mock('@/utils/auditLogger', () => ({ logAuditAction: mocks.logAuditAction }));
++vi.mock('firebase-admin/firestore', () => ({
++  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
++}));
++
++import { POST } from './route';
++
++describe('/api/finance/journal-entries', () => {
++  beforeEach(() => {
++    vi.clearAllMocks();
++  });
++
++  describe('POST', () => {
++    it('status APPROVED → 400 + 쓰기 0', async () => {
++      mocks.verifyUser.mockResolvedValue({
++        status: 200,
++        uid: 'user-1',
++        userData: { company_code: 'COMP-A' },
++      });
++      mocks.checkWritePermission.mockResolvedValue(true);
++
++      const runTransaction = vi.fn();
++      mocks.getAdminDb.mockReturnValue({
++        collection: vi.fn(() => ({ doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn() })) })) })),
++        runTransaction,
++      });
++
++      const res = await POST(
++        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
++          method: 'POST',
++          headers: { 'Idempotency-Key': 'key-approved-1' },
++          body: JSON.stringify({
++            date: '2026-08-18',
++            description: '자가 승인 시도 전표',
++            type: 'MANUAL',
++            status: 'APPROVED',
++            total_amount: 50000,
++            lines: [
++              { account_code: '505', account_name: '소모품비', debit: 50000, credit: 0, memo: '승인 시도' },
++              { account_code: '102', account_name: '보통예금', debit: 0, credit: 50000, memo: '승인 시도' },
++            ],
++          }),
++        })
++      );
++
++      expect(res.status).toBe(400);
++      expect(runTransaction).not.toHaveBeenCalled();
++    });
++
++    it('모르는 필드 is_admin_override → 저장 문서에 없음', async () => {
++      mocks.verifyUser.mockResolvedValue({
++        status: 200,
++        uid: 'user-1',
++        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
++      });
++      mocks.checkWritePermission.mockResolvedValue(true);
++
++      let savedData: any = null;
++      const runTransaction = vi.fn(async (cb) => {
++        const transaction = {
++          get: vi.fn().mockResolvedValue({ exists: false }),
++          set: vi.fn((_ref, data) => {
++            if (data && data.description === '오버라이드 테스트') {
++              savedData = data;
++            }
++          }),
++        };
++        return await cb(transaction);
++      });
++
++      const docMock = vi.fn((id?: string) => ({
++        id: id || 'override-entry-id',
++        collection: vi.fn(() => ({ doc: docMock })),
++      }));
++
++      mocks.getAdminDb.mockReturnValue({
++        collection: vi.fn(() => ({ doc: docMock })),
++        runTransaction,
++      });
++
++      const res = await POST(
++        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
++          method: 'POST',
++          headers: { 'Idempotency-Key': 'key-unknown-1' },
++          body: JSON.stringify({
++            type: 'expense',
++            date: '2026-08-18',
++            total_amount: 35000,
++            description: '오버라이드 테스트',
++            is_admin_override: true,
++          }),
++        })
++      );
++
++      expect(res.status).toBe(200);
++      expect(savedData).toBeDefined();
++      expect(savedData.is_admin_override).toBeUndefined();
++    });
++
++    it('클라가 source: BAD_DEBT_ALLOWANCE·app_version:2·migrated_from_v1:true 보냄 → 200 저장, 저장 문서에 세 키 없음', async () => {
++      mocks.verifyUser.mockResolvedValue({
++        status: 200,
++        uid: 'user-1',
++        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
++      });
++      mocks.checkWritePermission.mockResolvedValue(true);
++
++      let savedData: any = null;
++      const runTransaction = vi.fn(async (cb) => {
++        const transaction = {
++          get: vi.fn().mockResolvedValue({ exists: false }),
++          set: vi.fn((_ref, data) => {
++            if (data && data.description === '오프라인 큐 마이그레이션 전표') {
++              savedData = data;
++            }
++          }),
++        };
++        return await cb(transaction);
++      });
++
++      const docMock = vi.fn((id?: string) => ({
++        id: id || 'source-tamper-entry-id',
++        collection: vi.fn(() => ({ doc: docMock })),
++      }));
++
++      mocks.getAdminDb.mockReturnValue({
++        collection: vi.fn(() => ({ doc: docMock })),
++        runTransaction,
++      });
++
++      const res = await POST(
++        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
++          method: 'POST',
++          headers: { 'Idempotency-Key': 'key-source-tamper-1' },
++          body: JSON.stringify({
++            type: 'MANUAL',
++            date: '2026-08-18',
++            total_amount: 50000,
++            description: '오프라인 큐 마이그레이션 전표',
++            source: 'BAD_DEBT_ALLOWANCE',
++            app_version: 2,
++            migrated_from_v1: true,
++            lines: [
++              { account_code: '505', account_name: '소모품비', debit: 50000, credit: 0 },
++              { account_code: '102', account_name: '보통예금', debit: 0, credit: 50000 },
++            ],
++          }),
++        })
++      );
++
++      expect(res.status).toBe(200);
++      expect(savedData).toBeDefined();
++      expect(savedData.source).toBeUndefined();
++      expect(savedData.app_version).toBeUndefined();
++      expect(savedData.migrated_from_v1).toBeUndefined();
++    });
++  });
++});
+diff --git a/src/app/api/finance/journal-entries/route.test.ts b/src/app/api/finance/journal-entries/route.test.ts
+index fde2055..27504d8 100644
+--- a/src/app/api/finance/journal-entries/route.test.ts
++++ b/src/app/api/finance/journal-entries/route.test.ts
+@@ -17,7 +17,6 @@ vi.mock('firebase-admin/firestore', () => ({
+ }));
+ 
+ import { GET, POST } from './route';
+-import { buildJournalUploadEntries } from '@/app/[lang]/finance/journal-entries/components/useJournalExcelUpload';
+ 
+ describe('/api/finance/journal-entries', () => {
+   beforeEach(() => {
+@@ -155,529 +154,5 @@ describe('/api/finance/journal-entries', () => {
+       const json = await res.json();
+       expect(json.error).toContain('Invalid payload');
+     });
+-
+-    it('creates single journal entry and logs audit action successfully', async () => {
+-      mocks.verifyUser.mockResolvedValue({
+-        status: 200,
+-        uid: 'user-1',
+-        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
+-      });
+-      mocks.checkWritePermission.mockResolvedValue(true);
+-
+-      const runTransaction = vi.fn(async (cb) => {
+-        const transaction = {
+-          get: vi.fn().mockResolvedValue({ exists: false }),
+-          set: vi.fn(),
+-        };
+-        return await cb(transaction);
+-      });
+-
+-      const docMock = vi.fn((id?: string) => ({
+-        id: id || 'new-entry-id',
+-        collection: vi.fn(() => ({ doc: docMock })),
+-      }));
+-
+-      mocks.getAdminDb.mockReturnValue({
+-        collection: vi.fn(() => ({ doc: docMock })),
+-        runTransaction,
+-      });
+-
+-      const res = await POST(
+-        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
+-          method: 'POST',
+-          headers: { 'Idempotency-Key': 'key-uniq-1' },
+-          body: JSON.stringify({
+-            type: 'expense',
+-            date: '2026-08-18',
+-            total_amount: 35000,
+-            description: 'Lunch with clients',
+-          }),
+-        })
+-      );
+-
+-      expect(res.status).toBe(200);
+-      const json = await res.json();
+-      expect(json.success).toBe(true);
+-      expect(json.id).toBeDefined();
+-      expect(mocks.logAuditAction).toHaveBeenCalled();
+-    });
+-
+-    it('submitJournalEntry 의 실제 페이로드(MANUAL·POSTED·lines 2줄) → 200', async () => {
+-      mocks.verifyUser.mockResolvedValue({
+-        status: 200,
+-        uid: 'user-1',
+-        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
+-      });
+-      mocks.checkWritePermission.mockResolvedValue(true);
+-
+-      const runTransaction = vi.fn(async (cb) => {
+-        const transaction = {
+-          get: vi.fn().mockResolvedValue({ exists: false }),
+-          set: vi.fn(),
+-        };
+-        return await cb(transaction);
+-      });
+-
+-      const docMock = vi.fn((id?: string) => ({
+-        id: id || 'manual-entry-id',
+-        collection: vi.fn(() => ({ doc: docMock })),
+-      }));
+-
+-      mocks.getAdminDb.mockReturnValue({
+-        collection: vi.fn(() => ({ doc: docMock })),
+-        runTransaction,
+-      });
+-
+-      const res = await POST(
+-        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
+-          method: 'POST',
+-          headers: { 'Idempotency-Key': 'key-manual-1' },
+-          body: JSON.stringify({
+-            date: '2026-08-18',
+-            description: '사무용품 구입',
+-            type: 'MANUAL',
+-            status: 'POSTED',
+-            total_amount: 50000,
+-            client_id: 'client-1',
+-            client_name: '오피스알파',
+-            project_id: 'proj-1',
+-            project_name: '본사 운영',
+-            lines: [
+-              { account_code: '505', account_name: '소모품비', debit: 50000, credit: 0, memo: '사무용품 구입' },
+-              { account_code: '102', account_name: '보통예금', debit: 0, credit: 50000, memo: '사무용품 구입' },
+-            ],
+-          }),
+-        })
+-      );
+-
+-      expect(res.status).toBe(200);
+-      const json = await res.json();
+-      expect(json.success).toBe(true);
+-      expect(json.id).toBeDefined();
+-      expect(runTransaction).toHaveBeenCalledTimes(1);
+-    });
+-
+-    it('차대 불일치 → 400 + 쓰기 0', async () => {
+-      mocks.verifyUser.mockResolvedValue({
+-        status: 200,
+-        uid: 'user-1',
+-        userData: { company_code: 'COMP-A' },
+-      });
+-      mocks.checkWritePermission.mockResolvedValue(true);
+-
+-      const runTransaction = vi.fn();
+-      mocks.getAdminDb.mockReturnValue({
+-        collection: vi.fn(() => ({ doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn() })) })) })),
+-        runTransaction,
+-      });
+-
+-      const res = await POST(
+-        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
+-          method: 'POST',
+-          headers: { 'Idempotency-Key': 'key-mismatch-1' },
+-          body: JSON.stringify({
+-            date: '2026-08-18',
+-            description: '차대 불일치 전표',
+-            type: 'MANUAL',
+-            status: 'POSTED',
+-            total_amount: 50000,
+-            lines: [
+-              { account_code: '505', account_name: '소모품비', debit: 50000, credit: 0, memo: '차대 불일치' },
+-              { account_code: '102', account_name: '보통예금', debit: 0, credit: 40000, memo: '차대 불일치' },
+-            ],
+-          }),
+-        })
+-      );
+-
+-      expect(res.status).toBe(400);
+-      const json = await res.json();
+-      expect(json.error).toBe('차변과 대변 합계가 일치하지 않습니다.');
+-      expect(runTransaction).not.toHaveBeenCalled();
+-    });
+-
+-    it('status APPROVED → 400 + 쓰기 0', async () => {
+-      mocks.verifyUser.mockResolvedValue({
+-        status: 200,
+-        uid: 'user-1',
+-        userData: { company_code: 'COMP-A' },
+-      });
+-      mocks.checkWritePermission.mockResolvedValue(true);
+-
+-      const runTransaction = vi.fn();
+-      mocks.getAdminDb.mockReturnValue({
+-        collection: vi.fn(() => ({ doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn() })) })) })),
+-        runTransaction,
+-      });
+-
+-      const res = await POST(
+-        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
+-          method: 'POST',
+-          headers: { 'Idempotency-Key': 'key-approved-1' },
+-          body: JSON.stringify({
+-            date: '2026-08-18',
+-            description: '자가 승인 시도 전표',
+-            type: 'MANUAL',
+-            status: 'APPROVED',
+-            total_amount: 50000,
+-            lines: [
+-              { account_code: '505', account_name: '소모품비', debit: 50000, credit: 0, memo: '승인 시도' },
+-              { account_code: '102', account_name: '보통예금', debit: 0, credit: 50000, memo: '승인 시도' },
+-            ],
+-          }),
+-        })
+-      );
+-
+-      expect(res.status).toBe(400);
+-      expect(runTransaction).not.toHaveBeenCalled();
+-    });
+-
+-    it('모르는 필드 is_admin_override → 저장 문서에 없음', async () => {
+-      mocks.verifyUser.mockResolvedValue({
+-        status: 200,
+-        uid: 'user-1',
+-        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
+-      });
+-      mocks.checkWritePermission.mockResolvedValue(true);
+-
+-      let savedData: any = null;
+-      const runTransaction = vi.fn(async (cb) => {
+-        const transaction = {
+-          get: vi.fn().mockResolvedValue({ exists: false }),
+-          set: vi.fn((_ref, data) => {
+-            if (data && data.description === '오버라이드 테스트') {
+-              savedData = data;
+-            }
+-          }),
+-        };
+-        return await cb(transaction);
+-      });
+-
+-      const docMock = vi.fn((id?: string) => ({
+-        id: id || 'override-entry-id',
+-        collection: vi.fn(() => ({ doc: docMock })),
+-      }));
+-
+-      mocks.getAdminDb.mockReturnValue({
+-        collection: vi.fn(() => ({ doc: docMock })),
+-        runTransaction,
+-      });
+-
+-      const res = await POST(
+-        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
+-          method: 'POST',
+-          headers: { 'Idempotency-Key': 'key-unknown-1' },
+-          body: JSON.stringify({
+-            type: 'expense',
+-            date: '2026-08-18',
+-            total_amount: 35000,
+-            description: '오버라이드 테스트',
+-            is_admin_override: true,
+-          }),
+-        })
+-      );
+-
+-      expect(res.status).toBe(200);
+-      expect(savedData).toBeDefined();
+-      expect(savedData.is_admin_override).toBeUndefined();
+-    });
+-
+-    it('클라가 source: BAD_DEBT_ALLOWANCE·app_version:2·migrated_from_v1:true 보냄 → 200 저장, 저장 문서에 세 키 없음', async () => {
+-      mocks.verifyUser.mockResolvedValue({
+-        status: 200,
+-        uid: 'user-1',
+-        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
+-      });
+-      mocks.checkWritePermission.mockResolvedValue(true);
+-
+-      let savedData: any = null;
+-      const runTransaction = vi.fn(async (cb) => {
+-        const transaction = {
+-          get: vi.fn().mockResolvedValue({ exists: false }),
+-          set: vi.fn((_ref, data) => {
+-            if (data && data.description === '오프라인 큐 마이그레이션 전표') {
+-              savedData = data;
+-            }
+-          }),
+-        };
+-        return await cb(transaction);
+-      });
+-
+-      const docMock = vi.fn((id?: string) => ({
+-        id: id || 'source-tamper-entry-id',
+-        collection: vi.fn(() => ({ doc: docMock })),
+-      }));
+-
+-      mocks.getAdminDb.mockReturnValue({
+-        collection: vi.fn(() => ({ doc: docMock })),
+-        runTransaction,
+-      });
+-
+-      const res = await POST(
+-        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
+-          method: 'POST',
+-          headers: { 'Idempotency-Key': 'key-source-tamper-1' },
+-          body: JSON.stringify({
+-            type: 'MANUAL',
+-            date: '2026-08-18',
+-            total_amount: 50000,
+-            description: '오프라인 큐 마이그레이션 전표',
+-            source: 'BAD_DEBT_ALLOWANCE',
+-            app_version: 2,
+-            migrated_from_v1: true,
+-            lines: [
+-              { account_code: '505', account_name: '소모품비', debit: 50000, credit: 0 },
+-              { account_code: '102', account_name: '보통예금', debit: 0, credit: 50000 },
+-            ],
+-          }),
+-        })
+-      );
+-
+-      expect(res.status).toBe(200);
+-      expect(savedData).toBeDefined();
+-      expect(savedData.source).toBeUndefined();
+-      expect(savedData.app_version).toBeUndefined();
+-      expect(savedData.migrated_from_v1).toBeUndefined();
+-    });
+-
+-    it('배열(엑셀) 2건 → 200', async () => {
+-      mocks.verifyUser.mockResolvedValue({
+-        status: 200,
+-        uid: 'user-1',
+-        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
+-      });
+-      mocks.checkWritePermission.mockResolvedValue(true);
+-
+-      const runTransaction = vi.fn(async (cb) => {
+-        const transaction = {
+-          get: vi.fn().mockResolvedValue({ exists: false }),
+-          set: vi.fn(),
+-        };
+-        return await cb(transaction);
+-      });
+-
+-      let idCounter = 0;
+-      const docMock = vi.fn(() => ({
+-        id: `bulk-entry-${++idCounter}`,
+-        collection: vi.fn(() => ({ doc: docMock })),
+-      }));
+-
+-      mocks.getAdminDb.mockReturnValue({
+-        collection: vi.fn(() => ({ doc: docMock })),
+-        runTransaction,
+-      });
+-
+-      const res = await POST(
+-        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
+-          method: 'POST',
+-          headers: { 'Idempotency-Key': 'key-bulk-1' },
+-          body: JSON.stringify([
+-            {
+-              date: '2026-08-18',
+-              description: '엑셀 전표 1',
+-              type: 'MANUAL',
+-              status: 'POSTED',
+-              total_amount: 10000,
+-              lines: [
+-                { account_code: '505', account_name: '소모품비', debit: 10000, credit: 0, memo: '엑셀 전표 1' },
+-                { account_code: '102', account_name: '보통예금', debit: 0, credit: 10000, memo: '엑셀 전표 1' },
+-              ],
+-            },
+-            {
+-              date: '2026-08-18',
+-              description: '엑셀 전표 2',
+-              type: 'MANUAL',
+-              status: 'POSTED',
+-              total_amount: 20000,
+-              lines: [
+-                { account_code: '501', account_name: '급여', debit: 20000, credit: 0, memo: '엑셀 전표 2' },
+-                { account_code: '102', account_name: '보통예금', debit: 0, credit: 20000, memo: '엑셀 전표 2' },
+-              ],
+-            },
+-          ]),
+-        })
+-      );
+-
+-      expect(res.status).toBe(200);
+-      const json = await res.json();
+-      expect(json.success).toBe(true);
+-      expect(json.count).toBe(2);
+-      expect(json.ids).toHaveLength(2);
+-    });
+-
+-    it('엑셀 행 파싱 결과(buildJournalUploadEntries)가 스키마에 부합하여 저장 성공', async () => {
+-      const excelRows = [
+-        {
+-          '날짜': '2026-07-12',
+-          '적요': 'A물산 외상대금 입금',
+-          '계정과목': '보통예금',
+-          '차변금액': 1500000,
+-          '대변금액': 0,
+-          '거래처': 'A물산',
+-        },
+-        {
+-          '날짜': '2026-07-12',
+-          '적요': 'A물산 외상대금 입금',
+-          '계정과목': '외상매출금',
+-          '차변금액': 0,
+-          '대변금액': 1500000,
+-          '거래처': 'A물산',
+-        },
+-      ];
+-
+-      const { validEntries, errorCount } = buildJournalUploadEntries(excelRows);
+-      expect(errorCount).toBe(0);
+-      expect(validEntries).toHaveLength(1);
+-      expect(validEntries[0].type).toBe('MANUAL');
+-      expect(validEntries[0].status).toBe('POSTED');
+-      expect(validEntries[0].total_amount).toBe(1500000);
+-      expect(validEntries[0].lines).toHaveLength(2);
+-      expect(validEntries[0].lines[0].account_code).toBe('103'); // 보통예금
+-      expect(validEntries[0].lines[1].account_code).toBe('108'); // 외상매출금
+-
+-      mocks.verifyUser.mockResolvedValue({
+-        status: 200,
+-        uid: 'user-1',
+-        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
+-      });
+-      mocks.checkWritePermission.mockResolvedValue(true);
+-
+-      const runTransaction = vi.fn(async (cb) => {
+-        const transaction = {
+-          get: vi.fn().mockResolvedValue({ exists: false }),
+-          set: vi.fn(),
+-        };
+-        return await cb(transaction);
+-      });
+-
+-      const docMock = vi.fn((id?: string) => ({
+-        id: id || 'excel-entry-id',
+-        collection: vi.fn(() => ({ doc: docMock })),
+-      }));
+-
+-      mocks.getAdminDb.mockReturnValue({
+-        collection: vi.fn(() => ({ doc: docMock })),
+-        runTransaction,
+-      });
+-
+-      const res = await POST(
+-        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
+-          method: 'POST',
+-          headers: { 'Idempotency-Key': 'key-excel-test' },
+-          body: JSON.stringify(validEntries),
+-        })
+-      );
+-
+-      expect(res.status).toBe(200);
+-      const json = await res.json();
+-      expect(json.success).toBe(true);
+-      expect(runTransaction).toHaveBeenCalledTimes(1);
+-    });
+-
+-    it('ALL posting mode: forces journal entry status to DRAFT regardless of client status', async () => {
+-      mocks.verifyUser.mockResolvedValue({
+-        status: 200,
+-        uid: 'user-1',
+-        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
+-      });
+-      mocks.checkWritePermission.mockResolvedValue(true);
+-
+-      const capturedWrites: any[] = [];
+-      const runTransaction = vi.fn(async (cb) => {
+-        const transaction = {
+-          get: vi.fn().mockResolvedValue({ exists: false }),
+-          set: vi.fn((ref, data) => capturedWrites.push({ ref, data })),
+-        };
+-        return await cb(transaction);
+-      });
+-
+-      const configSnap = {
+-        exists: true,
+-        data: () => ({ posting_mode: 'ALL' }),
+-      };
+-
+-      const docMock = vi.fn((id?: string) => ({
+-        id: id || 'entry-draft-id',
+-        get: vi.fn().mockResolvedValue(id === 'accounting' ? configSnap : { exists: false }),
+-        collection: vi.fn(() => ({ doc: docMock })),
+-      }));
+-
+-      mocks.getAdminDb.mockReturnValue({
+-        collection: vi.fn(() => ({ doc: docMock })),
+-        runTransaction,
+-      });
+-
+-      const res = await POST(
+-        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
+-          method: 'POST',
+-          headers: { 'Idempotency-Key': 'key-all-mode' },
+-          body: JSON.stringify({
+-            type: 'expense',
+-            status: 'POSTED', // Client requests POSTED, but mode is ALL
+-            date: '2026-08-18',
+-            total_amount: 15000,
+-            description: 'Team coffee',
+-          }),
+-        })
+-      );
+-
+-      expect(res.status).toBe(200);
+-      const entryWrite = capturedWrites.find((w) => w.data?.description === 'Team coffee');
+-      expect(entryWrite).toBeDefined();
+-      expect(entryWrite.data.status).toBe('DRAFT');
+-    });
+-
+-    it('origin=excel 요청 시 기본 모드에서도 AUTO 반영 모드가 적용되어 DRAFT 상태로 저장', async () => {
+-      mocks.verifyUser.mockResolvedValue({
+-        status: 200,
+-        uid: 'user-1',
+-        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
+-      });
+-      mocks.checkWritePermission.mockResolvedValue(true);
+-
+-      const capturedWrites: any[] = [];
+-      const runTransaction = vi.fn(async (cb) => {
+-        const transaction = {
+-          get: vi.fn().mockResolvedValue({ exists: false }),
+-          set: vi.fn((ref, data) => capturedWrites.push({ ref, data })),
+-        };
+-        return await cb(transaction);
+-      });
+-
+-      // 기본 모드 (IMPORTANT_ONLY): MANUAL -> POSTED, AUTO -> DRAFT
+-      const configSnap = {
+-        exists: true,
+-        data: () => ({ posting_mode: 'IMPORTANT_ONLY' }),
+-      };
+-
+-      const docMock = vi.fn((id?: string) => ({
+-        id: id || 'entry-excel-id',
+-        get: vi.fn().mockResolvedValue(id === 'accounting' ? configSnap : { exists: false }),
+-        collection: vi.fn(() => ({ doc: docMock })),
+-      }));
+-
+-      mocks.getAdminDb.mockReturnValue({
+-        collection: vi.fn(() => ({ doc: docMock })),
+-        runTransaction,
+-      });
+-
+-      const res = await POST(
+-        new NextRequest('http://localhost:3000/api/finance/journal-entries?origin=excel', {
+-          method: 'POST',
+-          headers: { 'Idempotency-Key': 'key-origin-excel' },
+-          body: JSON.stringify({
+-            type: 'expense',
+-            status: 'POSTED', // Client requests POSTED, but origin=excel forces AUTO mode
+-            date: '2026-08-18',
+-            total_amount: 20000,
+-            description: 'Excel imported expense',
+-          }),
+-        })
+-      );
+-
+-      expect(res.status).toBe(200);
+-      const entryWrite = capturedWrites.find((w) => w.data?.description === 'Excel imported expense');
+-      expect(entryWrite).toBeDefined();
+-      expect(entryWrite.data.status).toBe('DRAFT');
+-    });
+   });
+ });
+diff --git a/src/app/api/hr/departments/deptActions.behavior.test.ts b/src/app/api/hr/departments/deptActions.behavior.test.ts
+index de2b858..d53ab7a 100644
+--- a/src/app/api/hr/departments/deptActions.behavior.test.ts
++++ b/src/app/api/hr/departments/deptActions.behavior.test.ts
+@@ -10,7 +10,7 @@ vi.mock('@/lib/audit/wormLogger', () => ({ logWORMEvent: mocks.logWORMEvent }));
+ vi.mock('firebase-admin/firestore', () => ({ FieldValue: { delete: mocks.deleteField } }));
+ vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
+ 
+-import { handleCreateDepartment, handleUpdateDepartment, handleUpdateAllowedModules } from './createUpdateDept';
++import { handleCreateDepartment } from './createUpdateDept';
+ 
+ describe('HR Department Actions Behavior — createUpdateDept', () => {
+   let deptsStore: Map<string, any>;
+@@ -151,63 +151,4 @@ describe('HR Department Actions Behavior — createUpdateDept', () => {
+       expect(writeCount).toBe(writesAfterFirst);
+     });
+   });
+-
+-  describe('2. handleUpdateDepartment', () => {
+-    it('입력 검증 실패: dept_id 누락 시 400 및 쓰기 0회', async () => {
+-      const res = await handleUpdateDepartment({ dept_name: '개명' }, ctxDir);
+-      expect(res.status).toBe(400);
+-      expect(writeCount).toBe(0);
+-    });
+-
+-    it('부서 미존재: 404 반환 및 쓰기 0회', async () => {
+-      const res = await handleUpdateDepartment({ dept_id: 'dept_none', dept_name: '개명' }, ctxDir);
+-      expect(res.status).toBe(404);
+-      expect(writeCount).toBe(0);
+-    });
+-
+-    it('권한 거부: 타 지점 부서 수정 시도 시 403 및 쓰기 0회', async () => {
+-      deptsStore.set('dept_1', { dept_name: '개발팀', branch: '본사' });
+-      const res = await handleUpdateDepartment({ dept_id: 'dept_1', dept_name: '개발2팀' }, ctxBM_Other);
+-      expect(res.status).toBe(403);
+-      expect(writeCount).toBe(0);
+-    });
+-
+-    it('정상 경로: 부서 정보 및 신규 head_uid 배정 시 member_uids 및 Users 갱신', async () => {
+-      deptsStore.set('dept_1', { dept_name: '개발팀', branch: '본사', member_uids: [] });
+-      const res = await handleUpdateDepartment(
+-        { dept_id: 'dept_1', dept_name: '플랫폼팀', head_uid: 'head_2', allowed_modules: ['canWriteFinance'] },
+-        ctxDir
+-      );
+-      expect(res.status).toBe(200);
+-      const updated = deptsStore.get('dept_1');
+-      expect(updated.dept_name).toBe('플랫폼팀');
+-      expect(updated.member_uids).toContain('head_2');
+-      expect(usersStore.get('head_2')?.dept_ids).toContain('dept_1');
+-      expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
+-    });
+-
+-    it('수정 시 중복 방어: 타 부서와 이름 중복 시 409 반환', async () => {
+-      deptsStore.set('dept_1', { dept_name: '영업팀', branch: '본사' });
+-      deptsStore.set('dept_2', { dept_name: '개발팀', branch: '본사' });
+-      const res = await handleUpdateDepartment({ dept_id: 'dept_2', dept_name: '영업팀' }, ctxDir);
+-      expect(res.status).toBe(409);
+-      expect(res.data.error).toBe('같은 이름의 부서가 이미 있습니다.');
+-    });
+-  });
+-
+-  describe('3. handleUpdateAllowedModules', () => {
+-    it('입력 검증 실패: dept_id 누락 또는 모듈 미배열 시 400', async () => {
+-      const res = await handleUpdateAllowedModules({ dept_id: 'd1' }, ctxDir);
+-      expect(res.status).toBe(400);
+-      expect(writeCount).toBe(0);
+-    });
+-
+-    it('정상 경로: 허용 모듈 갱신 성공 및 WORM 로그 기록', async () => {
+-      deptsStore.set('dept_1', { dept_name: '회계팀', branch: '본사', allowed_modules: [] });
+-      const res = await handleUpdateAllowedModules({ dept_id: 'dept_1', allowed_modules: ['canWriteFinance'] }, ctxDir);
+-      expect(res.status).toBe(200);
+-      expect(deptsStore.get('dept_1').allowed_modules).toEqual(['canWriteFinance']);
+-      expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
+-    });
+-  });
+ });
+diff --git a/src/app/api/hr/departments/deptActions.behavior.update.test.ts b/src/app/api/hr/departments/deptActions.behavior.update.test.ts
+new file mode 100644
+index 0000000..7cb1744
+--- /dev/null
++++ b/src/app/api/hr/departments/deptActions.behavior.update.test.ts
+@@ -0,0 +1,156 @@
++import { describe, it, expect, vi, beforeEach } from 'vitest';
++
++const mocks = vi.hoisted(() => ({
++  logWORMEvent: vi.fn().mockResolvedValue({ logId: 'log-1', wormHash: 'hash-1' }),
++  deleteField: vi.fn(() => '__DELETE__'),
++  getAdminDb: vi.fn(),
++}));
++
++vi.mock('@/lib/audit/wormLogger', () => ({ logWORMEvent: mocks.logWORMEvent }));
++vi.mock('firebase-admin/firestore', () => ({ FieldValue: { delete: mocks.deleteField } }));
++vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
++
++import { handleUpdateDepartment, handleUpdateAllowedModules } from './createUpdateDept';
++
++describe('HR Department Actions Behavior — createUpdateDept', () => {
++  let deptsStore: Map<string, any>;
++  let usersStore: Map<string, any>;
++  let writeCount: number;
++
++  const ctxDir = { authUid: 'u_dir', company_code: 'COMP_A', userRank: '이사' };
++  const ctxBM_Other = { authUid: 'u_bm', company_code: 'COMP_A', userRank: '지점장', userBranch: '부산지점' };
++
++  beforeEach(() => {
++    vi.clearAllMocks();
++    deptsStore = new Map();
++    usersStore = new Map([
++      ['head_1', { dept_ids: ['dept_old'], email: 'head1@test.com' }],
++      ['head_2', { dept_id: 'dept_legacy', email: 'head2@test.com' }],
++    ]);
++    writeCount = 0;
++
++    const makeDeptDoc = (deptId?: string) => {
++      const id = deptId || `dept_${deptsStore.size + 1}`;
++      return {
++        id,
++        get: async () => ({ id, exists: deptsStore.has(id), data: () => deptsStore.get(id) }),
++        set: async (data: any, opts?: any) => {
++          writeCount++;
++          deptsStore.set(id, { ...(opts?.merge ? deptsStore.get(id) || {} : {}), ...data });
++        },
++        update: async (data: any) => {
++          writeCount++;
++          deptsStore.set(id, { ...(deptsStore.get(id) || {}), ...data });
++        },
++      };
++    };
++
++    const makeDeptQuery = (filters: Array<{ f: string; v: any }>) => ({
++      where: (f2: string, _op2: string, v2: any) => makeDeptQuery([...filters, { f: f2, v: v2 }]),
++      get: async () => {
++        const docs = Array.from(deptsStore.entries())
++          .filter(([, d]) => filters.every((flt) => d[flt.f] === flt.v))
++          .map(([id, d]) => ({ id, exists: true, data: () => d }));
++        return { empty: docs.length === 0, docs };
++      },
++    });
++
++    mocks.getAdminDb.mockReturnValue({
++      runTransaction: async (fn: any) => {
++        let hasWritten = false;
++        return await fn({
++          get: async (target: any) => {
++            if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes');
++            return target.get();
++          },
++          set: (ref: any, data: any, opts?: any) => { hasWritten = true; return ref.set(data, opts); },
++          update: (ref: any, data: any) => { hasWritten = true; return ref.update(data); },
++        });
++      },
++      collection: (colName: string) => {
++        if (colName === 'Companies') {
++          return {
++            doc: () => ({
++              collection: () => ({
++                doc: (id?: string) => makeDeptDoc(id),
++                where: (f: string, _op: string, v: any) => makeDeptQuery([{ f, v }]),
++              }),
++            }),
++          };
++        }
++        if (colName === 'Users') {
++          return {
++            doc: (uid: string) => ({
++              id: uid,
++              get: async () => ({ id: uid, exists: usersStore.has(uid), data: () => usersStore.get(uid) }),
++              update: async (data: any) => {
++                writeCount++;
++                usersStore.set(uid, { ...(usersStore.get(uid) || {}), ...data });
++              },
++            }),
++          };
++        }
++        throw new Error(`Unexpected collection: ${colName}`);
++      },
++    });
++  });
++
++  describe('2. handleUpdateDepartment', () => {
++    it('입력 검증 실패: dept_id 누락 시 400 및 쓰기 0회', async () => {
++      const res = await handleUpdateDepartment({ dept_name: '개명' }, ctxDir);
++      expect(res.status).toBe(400);
++      expect(writeCount).toBe(0);
++    });
++
++    it('부서 미존재: 404 반환 및 쓰기 0회', async () => {
++      const res = await handleUpdateDepartment({ dept_id: 'dept_none', dept_name: '개명' }, ctxDir);
++      expect(res.status).toBe(404);
++      expect(writeCount).toBe(0);
++    });
++
++    it('권한 거부: 타 지점 부서 수정 시도 시 403 및 쓰기 0회', async () => {
++      deptsStore.set('dept_1', { dept_name: '개발팀', branch: '본사' });
++      const res = await handleUpdateDepartment({ dept_id: 'dept_1', dept_name: '개발2팀' }, ctxBM_Other);
++      expect(res.status).toBe(403);
++      expect(writeCount).toBe(0);
++    });
++
++    it('정상 경로: 부서 정보 및 신규 head_uid 배정 시 member_uids 및 Users 갱신', async () => {
++      deptsStore.set('dept_1', { dept_name: '개발팀', branch: '본사', member_uids: [] });
++      const res = await handleUpdateDepartment(
++        { dept_id: 'dept_1', dept_name: '플랫폼팀', head_uid: 'head_2', allowed_modules: ['canWriteFinance'] },
++        ctxDir
++      );
++      expect(res.status).toBe(200);
++      const updated = deptsStore.get('dept_1');
++      expect(updated.dept_name).toBe('플랫폼팀');
++      expect(updated.member_uids).toContain('head_2');
++      expect(usersStore.get('head_2')?.dept_ids).toContain('dept_1');
++      expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
++    });
++
++    it('수정 시 중복 방어: 타 부서와 이름 중복 시 409 반환', async () => {
++      deptsStore.set('dept_1', { dept_name: '영업팀', branch: '본사' });
++      deptsStore.set('dept_2', { dept_name: '개발팀', branch: '본사' });
++      const res = await handleUpdateDepartment({ dept_id: 'dept_2', dept_name: '영업팀' }, ctxDir);
++      expect(res.status).toBe(409);
++      expect(res.data.error).toBe('같은 이름의 부서가 이미 있습니다.');
++    });
++  });
++
++  describe('3. handleUpdateAllowedModules', () => {
++    it('입력 검증 실패: dept_id 누락 또는 모듈 미배열 시 400', async () => {
++      const res = await handleUpdateAllowedModules({ dept_id: 'd1' }, ctxDir);
++      expect(res.status).toBe(400);
++      expect(writeCount).toBe(0);
++    });
++
++    it('정상 경로: 허용 모듈 갱신 성공 및 WORM 로그 기록', async () => {
++      deptsStore.set('dept_1', { dept_name: '회계팀', branch: '본사', allowed_modules: [] });
++      const res = await handleUpdateAllowedModules({ dept_id: 'dept_1', allowed_modules: ['canWriteFinance'] }, ctxDir);
++      expect(res.status).toBe(200);
++      expect(deptsStore.get('dept_1').allowed_modules).toEqual(['canWriteFinance']);
++      expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
++    });
++  });
++});
+diff --git a/src/app/api/portone/prepare-token-purchase/route.guards.test.ts b/src/app/api/portone/prepare-token-purchase/route.guards.test.ts
+new file mode 100644
+index 0000000..31c8ead
+--- /dev/null
++++ b/src/app/api/portone/prepare-token-purchase/route.guards.test.ts
+@@ -0,0 +1,156 @@
++import { beforeEach, describe, expect, it, vi } from 'vitest';
++import { NextRequest } from 'next/server';
++
++const mocks = vi.hoisted(() => ({
++  verifyUser: vi.fn(),
++  getAdminDb: vi.fn(),
++}));
++
++vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
++vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
++
++import { POST } from './route';
++
++describe('POST /api/portone/prepare-token-purchase', () => {
++  let mockSet: any;
++  let mockPricingGet: any;
++  let mockPendingGet: any;
++
++  beforeEach(() => {
++    vi.clearAllMocks();
++
++    mockSet = vi.fn().mockResolvedValue(undefined);
++
++    // Default auth mock: authenticated user
++    mocks.verifyUser.mockResolvedValue({
++      uid: 'user123',
++      userData: { company_code: 'COMP_A' },
++    });
++
++    // Default pricing document: pricePerToken = 1.5, discountToken5k = 30%
++    // 10,000 tokens * 1.5 * 0.7 = 10,500
++    mockPricingGet = vi.fn().mockResolvedValue({
++      exists: true,
++      data: () => ({
++        pricePerToken: 1.5,
++        discountToken1k: 10,
++        discountToken3k: 20,
++        discountToken5k: 30,
++      }),
++    });
++
++    // Default pending payment doc: does not exist
++    mockPendingGet = vi.fn().mockResolvedValue({
++      exists: false,
++      data: () => null,
++    });
++
++    // Setup AdminDb collection structure
++    mocks.getAdminDb.mockReturnValue({
++      collection: (colName: string) => {
++        if (colName === 'SystemConfig') {
++          return {
++            doc: (docName: string) => {
++              if (docName === 'Pricing') {
++                return { get: mockPricingGet };
++              }
++              return { get: vi.fn().mockResolvedValue({ exists: false }) };
++            },
++          };
++        }
++        if (colName === 'PendingPayments') {
++          return {
++            doc: (docId: string) => ({
++              get: mockPendingGet,
++              set: mockSet,
++            }),
++          };
++        }
++        return {};
++      },
++    });
++  });
++
++  it('4. returns 503 and does not call set when pricing document does not exist', async () => {
++    mockPricingGet.mockResolvedValue({ exists: false, data: () => null });
++
++    const request = new NextRequest('http://localhost/api/portone/prepare-token-purchase', {
++      method: 'POST',
++      body: JSON.stringify({ paymentId: 'p4', tokenAmount: 10000 }),
++    });
++
++    const response = await POST(request);
++    const resJson = await response.json();
++
++    expect(response.status).toBe(503);
++    expect(resJson.error).toBe('TOKEN_PRICING_UNAVAILABLE');
++    expect(mockSet).not.toHaveBeenCalled();
++  });
++
++  it('5. returns 401 and does not call set when authentication fails', async () => {
++    mocks.verifyUser.mockResolvedValue({ error: 'Unauthorized', status: 401 });
++
++    const request = new NextRequest('http://localhost/api/portone/prepare-token-purchase', {
++      method: 'POST',
++      body: JSON.stringify({ paymentId: 'p5', tokenAmount: 10000 }),
++    });
++
++    const response = await POST(request);
++    const resJson = await response.json();
++
++    expect(response.status).toBe(401);
++    expect(resJson.error).toBe('Unauthorized');
++    expect(mockSet).not.toHaveBeenCalled();
++  });
++
++  it('6. returns 409 when existing doc is non-PENDING, allows update when PENDING', async () => {
++    // Non-PENDING (PAID) status -> 409
++    mockPendingGet.mockResolvedValue({
++      exists: true,
++      data: () => ({ status: 'PAID' }),
++    });
++
++    const req1 = new NextRequest('http://localhost/api/portone/prepare-token-purchase', {
++      method: 'POST',
++      body: JSON.stringify({ paymentId: 'p6', tokenAmount: 10000 }),
++    });
++
++    const res1 = await POST(req1);
++    expect(res1.status).toBe(409);
++    expect(mockSet).not.toHaveBeenCalled();
++
++    // PENDING status -> 200 update allowed
++    mockPendingGet.mockResolvedValue({
++      exists: true,
++      data: () => ({ status: 'PENDING' }),
++    });
++
++    const req2 = new NextRequest('http://localhost/api/portone/prepare-token-purchase', {
++      method: 'POST',
++      body: JSON.stringify({ paymentId: 'p6', tokenAmount: 10000 }),
++    });
++
++    const res2 = await POST(req2);
++    expect(res2.status).toBe(200);
++    expect(mockSet).toHaveBeenCalledTimes(1);
++  });
++
++  it('7. uses authenticated uid and company_code, ignoring client body overrides', async () => {
++    const request = new NextRequest('http://localhost/api/portone/prepare-token-purchase', {
++      method: 'POST',
++      body: JSON.stringify({
++        paymentId: 'p7',
++        tokenAmount: 10000,
++        company_code: 'OTHER_COMPANY',
++        uid: 'HACKER_UID',
++      }),
++    });
++
++    const response = await POST(request);
++    expect(response.status).toBe(200);
++
++    const savedData = mockSet.mock.calls[0][0];
++    expect(savedData.uid).toBe('user123');
++    expect(savedData.company_code).toBe('COMP_A');
++  });
++});
+diff --git a/src/app/api/portone/prepare-token-purchase/route.test.ts b/src/app/api/portone/prepare-token-purchase/route.test.ts
+index ebf618d..b735674 100644
+--- a/src/app/api/portone/prepare-token-purchase/route.test.ts
++++ b/src/app/api/portone/prepare-token-purchase/route.test.ts
+@@ -121,87 +121,4 @@ describe('POST /api/portone/prepare-token-purchase', () => {
+       expect(mockSet).not.toHaveBeenCalled();
+     }
+   });
+-
+-  it('4. returns 503 and does not call set when pricing document does not exist', async () => {
+-    mockPricingGet.mockResolvedValue({ exists: false, data: () => null });
+-
+-    const request = new NextRequest('http://localhost/api/portone/prepare-token-purchase', {
+-      method: 'POST',
+-      body: JSON.stringify({ paymentId: 'p4', tokenAmount: 10000 }),
+-    });
+-
+-    const response = await POST(request);
+-    const resJson = await response.json();
+-
+-    expect(response.status).toBe(503);
+-    expect(resJson.error).toBe('TOKEN_PRICING_UNAVAILABLE');
+-    expect(mockSet).not.toHaveBeenCalled();
+-  });
+-
+-  it('5. returns 401 and does not call set when authentication fails', async () => {
+-    mocks.verifyUser.mockResolvedValue({ error: 'Unauthorized', status: 401 });
+-
+-    const request = new NextRequest('http://localhost/api/portone/prepare-token-purchase', {
+-      method: 'POST',
+-      body: JSON.stringify({ paymentId: 'p5', tokenAmount: 10000 }),
+-    });
+-
+-    const response = await POST(request);
+-    const resJson = await response.json();
+-
+-    expect(response.status).toBe(401);
+-    expect(resJson.error).toBe('Unauthorized');
+-    expect(mockSet).not.toHaveBeenCalled();
+-  });
+-
+-  it('6. returns 409 when existing doc is non-PENDING, allows update when PENDING', async () => {
+-    // Non-PENDING (PAID) status -> 409
+-    mockPendingGet.mockResolvedValue({
+-      exists: true,
+-      data: () => ({ status: 'PAID' }),
+-    });
+-
+-    const req1 = new NextRequest('http://localhost/api/portone/prepare-token-purchase', {
+-      method: 'POST',
+-      body: JSON.stringify({ paymentId: 'p6', tokenAmount: 10000 }),
+-    });
+-
+-    const res1 = await POST(req1);
+-    expect(res1.status).toBe(409);
+-    expect(mockSet).not.toHaveBeenCalled();
+-
+-    // PENDING status -> 200 update allowed
+-    mockPendingGet.mockResolvedValue({
+-      exists: true,
+-      data: () => ({ status: 'PENDING' }),
+-    });
+-
+-    const req2 = new NextRequest('http://localhost/api/portone/prepare-token-purchase', {
+-      method: 'POST',
+-      body: JSON.stringify({ paymentId: 'p6', tokenAmount: 10000 }),
+-    });
+-
+-    const res2 = await POST(req2);
+-    expect(res2.status).toBe(200);
+-    expect(mockSet).toHaveBeenCalledTimes(1);
+-  });
+-
+-  it('7. uses authenticated uid and company_code, ignoring client body overrides', async () => {
+-    const request = new NextRequest('http://localhost/api/portone/prepare-token-purchase', {
+-      method: 'POST',
+-      body: JSON.stringify({
+-        paymentId: 'p7',
+-        tokenAmount: 10000,
+-        company_code: 'OTHER_COMPANY',
+-        uid: 'HACKER_UID',
+-      }),
+-    });
+-
+-    const response = await POST(request);
+-    expect(response.status).toBe(200);
+-
+-    const savedData = mockSet.mock.calls[0][0];
+-    expect(savedData.uid).toBe('user123');
+-    expect(savedData.company_code).toBe('COMP_A');
+-  });
+ });
+diff --git a/src/utils/permissions/serverPermissions.dept.restrict.test.ts b/src/utils/permissions/serverPermissions.dept.restrict.test.ts
+new file mode 100644
+index 0000000..16c1e27
+--- /dev/null
++++ b/src/utils/permissions/serverPermissions.dept.restrict.test.ts
+@@ -0,0 +1,150 @@
++import { describe, it, expect, vi } from 'vitest';
++import {
++  fetchPermissionContext,
++  evaluateEffectivePermission,
++  checkWritePermission,
++} from './serverPermissions';
++
++function createMockAdminDb(params: {
++  user: any;
++  company?: any;
++  departments?: Record<string, any>;
++}) {
++  const {
++    user,
++    company = {
++      permissionSettings: { defaultWriteRankLevel: 40 },
++    },
++    departments = {},
++  } = params;
++
++  return {
++    collection: (coll: string) => {
++      if (coll === 'Users') {
++        return {
++          doc: (_uid: string) => ({
++            get: vi.fn().mockResolvedValue({
++              exists: Boolean(user),
++              data: () => user,
++            }),
++          }),
++        };
++      }
++      if (coll === 'Companies') {
++        return {
++          doc: (_companyCode: string) => ({
++            get: vi.fn().mockResolvedValue({
++              exists: Boolean(company),
++              data: () => company,
++            }),
++            collection: (subColl: string) => {
++              if (subColl === 'Departments') {
++                return {
++                  where: (_field: string, _op: string, ids: string[]) => ({
++                    get: vi.fn().mockResolvedValue({
++                      forEach: (fn: (d: any) => void) => {
++                        ids.forEach((id) => {
++                          if (departments[id]) {
++                            fn({
++                              id,
++                              data: () => departments[id],
++                            });
++                          }
++                        });
++                      },
++                    }),
++                  }),
++                };
++              }
++              return {};
++            },
++          }),
++        };
++      }
++      return {};
++    },
++  } as any;
++}
++
++describe('serverPermissions - DEPT-EMPTY (부서 허용 모듈 빈 배열 판정)', () => {
++  it('부서 허용 [sales] 인데 생산 쓰기 → 기존대로 거부', async () => {
++    const mockDb = createMockAdminDb({
++      user: {
++        role: 'user',
++        rank: '과장',
++        company_code: 'COMP1',
++        dept_ids: ['dept_sales'],
++      },
++      departments: {
++        dept_sales: {
++          allowed_modules: ['canWriteSales'],
++        },
++      },
++    });
++
++    const ctx = await fetchPermissionContext('user2', 'COMP1', mockDb);
++    expect(ctx.deptAllowedModules).not.toBeNull();
++    expect(ctx.deptAllowedModules?.has('canWriteSales')).toBe(true);
++
++    const prodPerm = evaluateEffectivePermission(ctx, 'canWriteProduction');
++    expect(prodPerm.allowed).toBe(false);
++    expect(prodPerm.source).toBe('department_block');
++
++    const canWriteProd = await checkWritePermission('user2', 'COMP1', 'canWriteProduction', mockDb);
++    expect(canWriteProd).toBe(false);
++
++    const salesPerm = evaluateEffectivePermission(ctx, 'canWriteSales');
++    expect(salesPerm.allowed).toBe(true);
++  });
++
++  it('부서 2개 중 하나만 지정 → 지정된 것 기준 (지정된 모듈만 허용, 타 모듈 차단)', async () => {
++    const mockDb = createMockAdminDb({
++      user: {
++        role: 'user',
++        rank: '과장',
++        company_code: 'COMP1',
++        dept_ids: ['dept_empty', 'dept_sales'],
++      },
++      departments: {
++        dept_empty: {
++          allowed_modules: [],
++        },
++        dept_sales: {
++          allowed_modules: ['canWriteSales'],
++        },
++      },
++    });
++
++    const ctx = await fetchPermissionContext('user3', 'COMP1', mockDb);
++    expect(ctx.deptAllowedModules).not.toBeNull();
++    expect(ctx.deptAllowedModules?.size).toBe(1);
++    expect(ctx.deptAllowedModules?.has('canWriteSales')).toBe(true);
++
++    const salesPerm = evaluateEffectivePermission(ctx, 'canWriteSales');
++    expect(salesPerm.allowed).toBe(true);
++
++    const prodPerm = evaluateEffectivePermission(ctx, 'canWriteProduction');
++    expect(prodPerm.allowed).toBe(false);
++    expect(prodPerm.source).toBe('department_block');
++  });
++
++  it('부서 미배정 → 기존과 동일 (부서 차단 없음, 직급 기준)', async () => {
++    const mockDb = createMockAdminDb({
++      user: {
++        role: 'user',
++        rank: '과장',
++        company_code: 'COMP1',
++        dept_ids: [],
++      },
++    });
++
++    const ctx = await fetchPermissionContext('user4', 'COMP1', mockDb);
++    expect(ctx.deptAllowedModules).toBeNull();
++
++    const salesPerm = evaluateEffectivePermission(ctx, 'canWriteSales');
++    expect(salesPerm.allowed).toBe(true);
++
++    const prodPerm = evaluateEffectivePermission(ctx, 'canWriteProduction');
++    expect(prodPerm.allowed).toBe(true);
++  });
++});
+diff --git a/src/utils/permissions/serverPermissions.dept.test.ts b/src/utils/permissions/serverPermissions.dept.test.ts
+index 542ab1d..23dbac5 100644
+--- a/src/utils/permissions/serverPermissions.dept.test.ts
++++ b/src/utils/permissions/serverPermissions.dept.test.ts
+@@ -117,87 +117,6 @@ describe('serverPermissions - DEPT-EMPTY (부서 허용 모듈 빈 배열 판정
+     expect(perm.source).not.toBe('department_block');
+   });
+ 
+-  it('부서 허용 [sales] 인데 생산 쓰기 → 기존대로 거부', async () => {
+-    const mockDb = createMockAdminDb({
+-      user: {
+-        role: 'user',
+-        rank: '과장',
+-        company_code: 'COMP1',
+-        dept_ids: ['dept_sales'],
+-      },
+-      departments: {
+-        dept_sales: {
+-          allowed_modules: ['canWriteSales'],
+-        },
+-      },
+-    });
+-
+-    const ctx = await fetchPermissionContext('user2', 'COMP1', mockDb);
+-    expect(ctx.deptAllowedModules).not.toBeNull();
+-    expect(ctx.deptAllowedModules?.has('canWriteSales')).toBe(true);
+-
+-    const prodPerm = evaluateEffectivePermission(ctx, 'canWriteProduction');
+-    expect(prodPerm.allowed).toBe(false);
+-    expect(prodPerm.source).toBe('department_block');
+-
+-    const canWriteProd = await checkWritePermission('user2', 'COMP1', 'canWriteProduction', mockDb);
+-    expect(canWriteProd).toBe(false);
+-
+-    const salesPerm = evaluateEffectivePermission(ctx, 'canWriteSales');
+-    expect(salesPerm.allowed).toBe(true);
+-  });
+-
+-  it('부서 2개 중 하나만 지정 → 지정된 것 기준 (지정된 모듈만 허용, 타 모듈 차단)', async () => {
+-    const mockDb = createMockAdminDb({
+-      user: {
+-        role: 'user',
+-        rank: '과장',
+-        company_code: 'COMP1',
+-        dept_ids: ['dept_empty', 'dept_sales'],
+-      },
+-      departments: {
+-        dept_empty: {
+-          allowed_modules: [],
+-        },
+-        dept_sales: {
+-          allowed_modules: ['canWriteSales'],
+-        },
+-      },
+-    });
+-
+-    const ctx = await fetchPermissionContext('user3', 'COMP1', mockDb);
+-    expect(ctx.deptAllowedModules).not.toBeNull();
+-    expect(ctx.deptAllowedModules?.size).toBe(1);
+-    expect(ctx.deptAllowedModules?.has('canWriteSales')).toBe(true);
+-
+-    const salesPerm = evaluateEffectivePermission(ctx, 'canWriteSales');
+-    expect(salesPerm.allowed).toBe(true);
+-
+-    const prodPerm = evaluateEffectivePermission(ctx, 'canWriteProduction');
+-    expect(prodPerm.allowed).toBe(false);
+-    expect(prodPerm.source).toBe('department_block');
+-  });
+-
+-  it('부서 미배정 → 기존과 동일 (부서 차단 없음, 직급 기준)', async () => {
+-    const mockDb = createMockAdminDb({
+-      user: {
+-        role: 'user',
+-        rank: '과장',
+-        company_code: 'COMP1',
+-        dept_ids: [],
+-      },
+-    });
+-
+-    const ctx = await fetchPermissionContext('user4', 'COMP1', mockDb);
+-    expect(ctx.deptAllowedModules).toBeNull();
+-
+-    const salesPerm = evaluateEffectivePermission(ctx, 'canWriteSales');
+-    expect(salesPerm.allowed).toBe(true);
+-
+-    const prodPerm = evaluateEffectivePermission(ctx, 'canWriteProduction');
+-    expect(prodPerm.allowed).toBe(true);
+-  });
+-
+   it('evaluateEffectivePermission 직접 호출 시 deptAllowedModules가 빈 Set이어도 차단하지 않는다', () => {
+     const ctx: PermissionContext = {
+       userData: { role: 'user', rank: '과장' },
