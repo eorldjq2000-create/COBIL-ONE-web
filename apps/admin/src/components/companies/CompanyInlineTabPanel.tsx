@@ -6,6 +6,7 @@ import CompanyInfoTab from './CompanyInfoTab'
 import CompanySubscriptionTab from './CompanySubscriptionTab'
 import CompanyApiConfigTab from './CompanyApiConfigTab'
 import CompanyAiPolicyCard from './CompanyAiPolicyCard'
+import CompanyImpersonationCard from './CompanyImpersonationCard'
 import CompanyLogsTab from './CompanyLogsTab'
 import CompanyOverviewTab from './overview/CompanyOverviewTab'
 
@@ -96,7 +97,10 @@ export default function CompanyInlineTabPanel({
           </div>
         )}
         {activeSubTab === 'logs' && (
-          <CompanyLogsTab companyId={company.id} companyName={company.company_name} />
+          <div className="space-y-4">
+            <CompanyImpersonationCard company_code={company.id} />
+            <CompanyLogsTab companyId={company.id} companyName={company.company_name} />
+          </div>
         )}
       </div>
     </div>

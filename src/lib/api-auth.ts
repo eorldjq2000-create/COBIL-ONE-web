@@ -6,8 +6,10 @@ import { evaluateAccess, AuthGateOptions } from './authGate';
 import { accessGate } from './mfaPolicy';
 import { piiMfaGate } from './mfaPiiGate';
 import { checkApiModuleAccess } from '@/lib/billing/userModuleGate';
-import { requestPathname } from '@/lib/audit/accessLogScope'; import { recordApiAccess } from '@/lib/audit/accessLog';
+import { requestPathname } from '@/lib/audit/accessLogScope';
+import { recordApiAccess } from '@/lib/audit/accessLog';
 import { isPortalClaim } from './portal/portalClaim';
+import { enforceImpersonationGate } from './impersonation/impersonationGate';
 
 export { type AuthGateOptions } from './authGate';
 
@@ -29,10 +31,8 @@ export interface AppUserData {
 export interface VerifiedAuthSuccess { uid: string; userData: AppUserData; error?: undefined; status: 200; }
 export interface VerifiedAuthFailure { uid?: undefined; userData?: undefined; error: string; code?: string; status: number; }
 export type VerifiedAuthResult = VerifiedAuthSuccess | VerifiedAuthFailure;
-
 export interface VerifiedIdentitySuccess { uid: string; userData?: AppUserData; error?: undefined; status: 200; }
 export type VerifiedIdentityResult = VerifiedIdentitySuccess | VerifiedAuthFailure;
-
 export interface VerifiedTokenMfaSuccess { uid: string; decoded: Record<string, any>; userData?: AppUserData; error?: undefined; status: 200; }
 export type VerifiedTokenMfaResult = VerifiedTokenMfaSuccess | VerifiedAuthFailure;
 
@@ -46,7 +46,6 @@ export async function resolveUidFromRequest(
   let uid: string | undefined;
   let decoded: Record<string, any> | undefined;
 
-  // 1) Bearer ID 토큰
   const authHeader = request.headers?.get ? request.headers.get('Authorization') : null;
   if (authHeader?.startsWith('Bearer ')) {
     try {
@@ -56,7 +55,6 @@ export async function resolveUidFromRequest(
     } catch { /* fallback */ }
   }
 
-  // 2) 세션쿠키 폴백
   if (!uid) {
     let sessionCookie: string | undefined;
     if ('cookies' in request && typeof (request as any).cookies?.get === 'function') {
@@ -74,7 +72,6 @@ export async function resolveUidFromRequest(
     }
   }
 
-  // 3) 인자로 받은 토큰 폴백
   if (!uid && explicitToken) {
     try {
       const decodedToken = await verifyFirebaseIdToken(explicitToken, projectId);
@@ -112,12 +109,10 @@ export async function verifyTokenWithMfa(
     if (!authResolution.uid) {
       return { error: authResolution.error || 'Unauthorized: 유효한 인증 정보가 없습니다', status: authResolution.status || 401 };
     }
-    const uid = authResolution.uid;
     const decoded = authResolution.decoded || {};
+    const uid = (decoded.imp && decoded.target_uid) ? String(decoded.target_uid) : authResolution.uid;
 
-    if (isPortalClaim(decoded)) {
-      return { error: 'PORTAL_ACCOUNT', code: 'PORTAL_ACCOUNT', status: 403 };
-    }
+    if (isPortalClaim(decoded)) return { error: 'PORTAL_ACCOUNT', code: 'PORTAL_ACCOUNT', status: 403 };
 
     const userDocResult = await fetchUserDoc(uid);
     if ('transientError' in userDocResult) {
@@ -127,8 +122,9 @@ export async function verifyTokenWithMfa(
     const userDoc = userDocResult.doc;
     const userData = userDoc.exists ? ((userDoc.data() || {}) as AppUserData) : undefined;
     const pathname = requestPathname(request);
-    const gate = accessGate(decoded, userData, pathname);
-    const pii = gate ? null : await piiMfaGate(uid, userData, pathname, getAdminDb());
+    const isImp = decoded.imp === true;
+    const gate = isImp ? null : accessGate(decoded, userData, pathname);
+    const pii = (gate || isImp) ? null : await piiMfaGate(uid, userData, pathname, getAdminDb());
     await recordApiAccess(request, pathname, uid, userData, (gate ?? pii)?.error);
     if (gate) return { error: gate.error, status: gate.status };
     if (pii) return { error: pii.error, status: pii.status };
@@ -141,10 +137,7 @@ export async function verifyTokenWithMfa(
 }
 
 function isUserSuspended(u: AppUserData): boolean {
-  return (
-    u.status === 'SUSPENDED' || u.status === 'DISABLED' ||
-    u.is_suspended === true || u.disabled === true || u.is_disabled === true
-  );
+  return u.status === 'SUSPENDED' || u.status === 'DISABLED' || u.is_suspended === true || u.disabled === true || u.is_disabled === true;
 }
 
 export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): Promise<VerifiedAuthResult> {
@@ -154,11 +147,13 @@ export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): 
       return { error: tokenResult.error || 'Unauthorized', status: tokenResult.status };
     }
     if (!tokenResult.userData) return { error: 'User not found', status: 404 };
-
     if (isUserSuspended(tokenResult.userData)) {
       return { error: 'ACCOUNT_SUSPENDED', code: 'ACCOUNT_SUSPENDED', status: 403 };
     }
-
+    if (tokenResult.decoded?.imp === true) {
+      const impCheck = await enforceImpersonationGate(request, tokenResult.decoded, getAdminDb());
+      if (!impCheck.ok) return { error: impCheck.error, code: impCheck.code, status: impCheck.status };
+    }
     const gateResult = evaluateAccess(tokenResult.userData, opts);
     if (!gateResult.ok) return { error: gateResult.code, status: gateResult.status };
 
@@ -178,12 +173,14 @@ export async function verifyIdentity(request: NextRequest): Promise<VerifiedIden
   try {
     const tokenResult = await verifyTokenWithMfa(request);
     if (tokenResult.status !== 200 || !tokenResult.uid) return { error: tokenResult.error || 'Unauthorized', status: tokenResult.status };
+    if (tokenResult.decoded?.imp === true) {
+      const impCheck = await enforceImpersonationGate(request, tokenResult.decoded, getAdminDb());
+      if (!impCheck.ok) return { error: impCheck.error, code: impCheck.code, status: impCheck.status };
+    }
     if (!tokenResult.userData) return { uid: tokenResult.uid, status: 200 };
-
     if (isUserSuspended(tokenResult.userData)) {
       return { error: 'ACCOUNT_SUSPENDED', code: 'ACCOUNT_SUSPENDED', status: 403 };
     }
-
     const gateResult = evaluateAccess(tokenResult.userData, { allowPending: true });
     if (!gateResult.ok) return { error: gateResult.code, status: gateResult.status };
     return { uid: tokenResult.uid, userData: tokenResult.userData, status: 200 };
