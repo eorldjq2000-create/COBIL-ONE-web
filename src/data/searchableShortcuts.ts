@@ -66,5 +66,5 @@ export const searchableShortcuts: SearchItem[] = [
   { name: "전자결재 문서함", path: "/approval", desc: "기안 문서 작성 및 결재 승인/반려", moduleId: "approval", permissionKey: "canViewApproval", keywords: ["결재", "전자결재", "기안", "승인", "반려", "문서함"] },
   { name: "엔터프라이즈 결재선", path: "/approval/enterprise", desc: "다단계 직급 기반 스마트 결재선 설정", moduleId: "approval", permissionKey: "canViewApproval", keywords: ["결재선", "전결", "전결규정", "스마트결재"] },
   { name: "시스템 환경 설정", path: "/settings", desc: "회사 정보 및 시스템 설정", moduleId: "core", keywords: ["설정", "환경", "옵션", "회사정보", "settings"] },
-  { name: "구독 & 결제 관리", path: "/billing", desc: "플랜 변경 및 결제 수단 관리", moduleId: "core", keywords: ["구독", "결제", "플랜", "요금", "빌링"] },
+  { name: "구독 & 결제 관리", path: "/settings/billing", desc: "플랜 변경 및 결제 수단 관리", moduleId: "core", keywords: ["구독", "결제", "플랜", "요금", "빌링"] },
 ]

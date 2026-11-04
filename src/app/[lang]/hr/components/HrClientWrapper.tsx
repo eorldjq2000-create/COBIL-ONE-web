@@ -32,7 +32,7 @@ export function HrClientWrapper() {
 
   const handleSnapChange = (id: string) => {
     const route = id.replace("hr-", "");
-    const newUrl = route === "dashboard" ? "/hr" : `/hr?tab=${route}`;
+    const newUrl = route === "dashboard" ? `/${lang}/hr` : `/${lang}/hr?tab=${route}`;
     if (window.location.pathname + window.location.search !== newUrl) {
       router.replace(newUrl, { scroll: false });
     }

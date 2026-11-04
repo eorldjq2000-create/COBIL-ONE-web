@@ -42,7 +42,8 @@ export function ProductionClientWrapper() {
   });
   
   // 주소창 slug 및 ?tab= 쿼리 기반으로 정확한 initialId 동적 바인딩
-  const activeTab = tabParam || (slug ? slug[0] : 'dashboard');
+  const rawTab = tabParam || (slug ? slug[0] : 'dashboard');
+  const activeTab = rawTab === 'bom' ? 'boms' : rawTab;
   const initialId = `prod-${activeTab}`;
 
   if (appUser && !hasCustomPermission) {
@@ -59,7 +60,7 @@ export function ProductionClientWrapper() {
 
   const handleSnapChange = (id: string) => {
     const route = id.replace('prod-', '');
-    const newUrl = route === 'dashboard' ? '/production' : `/production?tab=${route}`;
+    const newUrl = route === 'dashboard' ? `/${lang}/production` : `/${lang}/production?tab=${route}`;
     if (window.location.pathname + window.location.search !== newUrl) {
       router.replace(newUrl, { scroll: false });
     }

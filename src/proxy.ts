@@ -99,6 +99,7 @@ export async function proxy(request: NextRequest) {
   let token = request.cookies.get('next-auth.session-token')?.value ||
               request.cookies.get('session')?.value ||
               request.cookies.get('session_token')?.value ||
+              request.cookies.get('cobil_auth_token')?.value ||
               request.headers.get('authorization');
 
   // 2. /mobile 직하위 접근 시 /mobile/dashboard로 자동 리다이렉트 (404 방지)

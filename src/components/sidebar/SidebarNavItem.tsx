@@ -3,6 +3,7 @@
 import React from 'react'
 import { Lock } from 'lucide-react'
 import Link from 'next/link'
+import { useParams } from 'next/navigation'
 import { toast } from 'sonner'
 
 export interface NavItemProps {
@@ -26,7 +27,9 @@ export const NavItem = ({
   isLocked, 
   onLockClick 
 }: NavItemProps) => {
+  const lang = (useParams()?.lang as string) || 'ko'
   const active = isActive ?? pathname === href
+  const localizedHref = href === '#' || /^\/(?:ko|en|ja|zh)(\/|$)/.test(href) ? href : `/${lang}${href.startsWith('/') ? href : `/${href}`}`
 
   const handleClick = (e: React.MouseEvent) => {
     if (isLocked) {
@@ -43,7 +46,7 @@ export const NavItem = ({
 
   return (
     <Link 
-      href={href}
+      href={localizedHref}
       prefetch={false}
       onClick={handleClick}
       className={`flex items-center gap-3.5 px-4 py-3 rounded-xl text-base font-semibold transition-colors ${

@@ -1,5 +1,6 @@
 import type { AppUser } from '@/contexts/AuthContext'
 import { hasPermission } from '@/utils/permissions'
+import { hasModuleForUser } from '@/hooks/sidebar/hasModuleForUser'
 import type { DashboardShortcut, DashboardTab } from './dashboardTypes'
 
 interface UseDashboardShortcutClickOptions {
@@ -23,7 +24,7 @@ export function useDashboardShortcutClick({ appUser, setDashboardTab, setSearchQ
       if (typeof window !== 'undefined') window.history.pushState(null, '', shortcut.path)
       return
     }
-    if (shortcut.moduleId === 'core' || appUser?.activeModules?.[shortcut.moduleId]?.status === 'ACTIVE') {
+    if (shortcut.moduleId === 'core' || hasModuleForUser(appUser, shortcut.moduleId)) {
       navigate(shortcut.path)
       return
     }

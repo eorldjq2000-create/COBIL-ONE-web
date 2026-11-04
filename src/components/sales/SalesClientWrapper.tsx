@@ -9,6 +9,7 @@ import SalesCollectionsFrame from '@/components/sales/frames/SalesCollectionsFra
 import SalesShipmentFrame from '@/components/sales/frames/SalesShipmentFrame';
 import SalesCrmFrame from '@/components/sales/frames/SalesCrmFrame';
 import PriceListFrame from '@/components/sales/price-list/PriceListFrame';
+import ClientsContent from '@/components/warehouse/ClientsContent';
 import SalesTargetCard from '@/components/sales/SalesTargetCard';
 import { useSalesDashboard } from '@/hooks/useSalesDashboard';
 import { Lock, CreditCard } from 'lucide-react';
@@ -56,7 +57,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
 
   const handleSnapChange = (id: string) => {
     const route = id.replace('sales-', '');
-    const newUrl = route === 'dashboard' ? '/sales' : `/sales?tab=${route}`;
+    const newUrl = route === 'dashboard' ? `/${lang}/sales` : `/${lang}/sales?tab=${route}`;
     
     if (window.location.pathname + window.location.search !== newUrl) {
       router.replace(newUrl, { scroll: false });
@@ -148,6 +149,11 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       {/* 7. 거래처별 단가표 */}
       <section id="sales-pricing" className="w-full min-h-[calc(100dvh-4rem)] shrink-0">
         <PriceListFrame canWrite={Boolean(canWrite && canApproveOrders)} />
+      </section>
+
+      {/* 8. 고객 수주 포털 관리 */}
+      <section id="sales-portal" className="w-full min-h-[calc(100dvh-4rem)] shrink-0">
+        <ClientsContent />
       </section>
 
       {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}

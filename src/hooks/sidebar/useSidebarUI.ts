@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
 import { useNormalizedPathname } from "@/hooks/useNormalizedPathname"
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter"
 
 export function useSidebarUI(lists: any[]) {
   const pathname = useNormalizedPathname()
-  const router = useRouter()
+  const router = useLocalizedRouter()
 
   const [isWarehouseExpanded, setIsWarehouseExpanded] = useState(false)
   const [editingListId, setEditingListId] = useState<string | null>(null)

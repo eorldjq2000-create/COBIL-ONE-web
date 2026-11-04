@@ -2,6 +2,7 @@
 
 import React from "react"
 import Link from "next/link"
+import { useParams } from "next/navigation"
 import { ChevronDown, ChevronRight, Edit2, Trash2, Plus } from "lucide-react"
 import { isHqBranch } from "@/lib/branch/isHqBranch"
 
@@ -38,6 +39,7 @@ export function SidebarWarehouseSublist({
   onClose,
   t
 }: SidebarWarehouseSublistProps) {
+  const lang = (useParams()?.lang as string) || "ko"
   return (
     <div className="pt-2 mt-2 border-t border-neutral-100 dark:border-neutral-800">
       <button
@@ -70,7 +72,7 @@ export function SidebarWarehouseSublist({
               ) : (
                 <>
                   <Link 
-                    href={`/warehouse/lists/${list.list_id}`}
+                    href={`/${lang}/warehouse/lists/${list.list_id}`}
                     prefetch={false}
                     onClick={onClose}
                     className={`flex-1 flex items-center text-sm py-1.5 px-3 rounded-lg truncate transition-colors ${

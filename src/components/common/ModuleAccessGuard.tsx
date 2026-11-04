@@ -1,13 +1,14 @@
 "use client"
 
 import React, { useEffect, useState } from 'react'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
+import { useNormalizedPathname } from '@/hooks/useNormalizedPathname'
 import UnderMaintenance from './UnderMaintenance'
 
 export default function ModuleAccessGuard({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
+  const pathname = useNormalizedPathname()
   const searchParams = useSearchParams()
   const [globalMenus, setGlobalMenus] = useState<Record<string, boolean> | null>(null)
 

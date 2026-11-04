@@ -5,7 +5,7 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useLanguage } from "@/contexts/LanguageContext";
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 import Footer from "@/components/Footer";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams, useRouter, useParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCollaborationTasks } from "@/hooks/useCollaborationTasks";
 import { useCompanyEvents } from "@/hooks/useCompanyEvents";
@@ -21,6 +21,7 @@ import { useCollabKpis } from "@/components/collaboration/useCollabKpis";
 function CollaborationInner() {
   const router = useRouter();
   const { t } = useLanguage();
+  const lang = (useParams()?.lang as string) || "ko";
   const { appUser } = useAuth();
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get("tab") || "dashboard";
@@ -88,7 +89,7 @@ function CollaborationInner() {
     const route = id.replace("collab-", "");
     const currentTab = searchParams?.get("tab") || "dashboard";
     if (route !== currentTab) {
-      const newUrl = route === "dashboard" ? "/collaboration" : `/collaboration?tab=${route}`;
+      const newUrl = route === "dashboard" ? `/${lang}/collaboration` : `/${lang}/collaboration?tab=${route}`;
       router.replace(newUrl, { scroll: false });
     }
   };

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams, useParams } from 'next/navigation';
 import SnapScrollContainer from '@/components/common/SnapScrollContainer';
 import Footer from '@/components/Footer';
 import LogisticsPipelineBoard from '@/components/logistics/LogisticsPipelineBoard';
@@ -16,6 +16,7 @@ const TAB_TO_FRAME: Record<string, string> = {
 export function ScmFeed() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const lang = (useParams()?.lang as string) || 'ko';
   const [activeTab, setActiveTab] = useState<string | null>(searchParams.get('tab'));
 
   useEffect(() => {
@@ -55,7 +56,7 @@ export function ScmFeed() {
 
   const handleSnapChange = (id: string) => {
     const route = id.replace('scm-', '');
-    const newUrl = route === 'dashboard' ? '/scm' : `/scm?tab=${route}`;
+    const newUrl = route === 'dashboard' ? `/${lang}/scm` : `/${lang}/scm?tab=${route}`;
     if (window.location.pathname + window.location.search !== newUrl) {
       router.replace(newUrl, { scroll: false });
     }

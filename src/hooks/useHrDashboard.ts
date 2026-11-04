@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { isCompanyWideScope, getViewableBranchSet, hasPermission } from "@/utils/permissions";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams, useParams } from "next/navigation";
 import { collection, query, where, getDocs, updateDoc, doc, serverTimestamp, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
@@ -24,13 +24,14 @@ export const DEFAULT_BRANCH = "본사";
 export function useHrDashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const lang = (useParams()?.lang as string) || "ko";
   const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth();
   const apiFetch = useApiClient();
   const { isDemoMode } = useFeatureFlags();
 
 
   const tab = (searchParams.get("tab") as "dashboard" | "attendance" | "payroll" | "leave" | "staff" | "compliance") || "dashboard";
-  const switchTab = (t: string) => router.push(`/hr?tab=${t}`, { scroll: false });
+  const switchTab = (t: string) => router.push(`/${lang}/hr?tab=${t}`, { scroll: false });
 
     const {
     attendances,

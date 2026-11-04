@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 import Fuse from "fuse.js";
 import { Search, X, CornerDownLeft } from "lucide-react";
 import { useLocalAi } from "@/hooks/useLocalAi";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { hasPermission } from "@/utils/permissions";
+import { hasModuleForUser } from "@/hooks/sidebar/hasModuleForUser";
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import { SearchItem, searchableShortcuts } from "@/data/searchableShortcuts";
 import CommandPaletteAiSection from "./command-palette/CommandPaletteAiSection";
 import CommandPaletteResultList from "./command-palette/CommandPaletteResultList";
@@ -17,7 +18,7 @@ export default function CommandPalette() {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchItem[]>([]);
-  const router = useRouter();
+  const router = useLocalizedRouter();
   const modalRef = useRef<HTMLDivElement>(null);
   const { appUser } = useAuth();
 
@@ -99,18 +100,11 @@ export default function CommandPalette() {
       return;
     }
 
-    if (shortcut.moduleId === "core") {
+    if (shortcut.moduleId === "core" || hasModuleForUser(appUser, shortcut.moduleId)) {
       router.push(shortcut.path);
       setIsOpen(false);
     } else {
-      const activeModules = appUser?.activeModules || {};
-      const isActive = activeModules[shortcut.moduleId]?.status === "ACTIVE";
-      if (isActive) {
-        router.push(shortcut.path);
-        setIsOpen(false);
-      } else {
-        toast.error(`"${shortcut.name}" 모듈은 현재 구독되어 있지 않습니다. 설정 > 구독 관리 메뉴에서 활성화해주세요.`);
-      }
+      toast.error(`"${shortcut.name}" 모듈은 현재 구독되어 있지 않습니다. 설정 > 구독 관리 메뉴에서 활성화해주세요.`);
     }
   };
 

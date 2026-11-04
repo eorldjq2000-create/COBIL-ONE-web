@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { auth } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { hasPermission } from '@/utils/permissions';
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 import FirstDataEmptyState from '@/components/common/FirstDataEmptyState';
 import { useLocalAi } from '@/hooks/useLocalAi';
 import { useMydbDashboard } from '@/hooks/useMydbDashboard';
@@ -30,7 +31,7 @@ import { useMascotMoodCycler } from './useMascotMoodCycler';
 import { useMascotSearchReaction } from './useMascotSearchReaction';
 
 export function DashboardContent() {
-  const router = useRouter();
+  const router = useLocalizedRouter();
   const { appUser } = useAuth();
   const { t } = useLanguage();
   const { isDemoMode } = useFeatureFlags();

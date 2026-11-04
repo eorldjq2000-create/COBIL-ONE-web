@@ -107,11 +107,10 @@ function ShortsDashboardContent() {
           type="button"
           disabled={!canCreate || submitting}
           onClick={handleCreatePr}
-          className={`px-4 py-2 text-xs font-bold rounded-xl shadow transition-all ${
-            canCreate && !submitting
+          className={`px-4 py-2 text-xs font-bold rounded-xl shadow transition-all ${canCreate && !submitting
               ? "bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
               : "bg-neutral-200 dark:bg-neutral-800 text-neutral-400 dark:text-neutral-500 cursor-not-allowed"
-          }`}
+            }`}
         >
           {selectedIds.size > 50 ? t('한 번에 50개까지') : t('구매요청 만들기')}
         </button>

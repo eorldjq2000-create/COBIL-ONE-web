@@ -65,7 +65,7 @@ export function FinanceClientWrapper() {
 
   const handleSnapChange = (id: string) => {
     const route = id.replace('finance-', '');
-    const newUrl = route === 'dashboard' ? '/finance' : `/finance?tab=${route}`;
+    const newUrl = route === 'dashboard' ? `/${lang}/finance` : `/${lang}/finance?tab=${route}`;
     if (window.location.pathname + window.location.search !== newUrl) {
       router.replace(newUrl, { scroll: false });
     }
@@ -89,7 +89,7 @@ export function FinanceClientWrapper() {
   const currentMonthLabel = new Date().toISOString().slice(0, 7);
 
   return (
-    <SnapScrollContainer>
+    <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange}>
       {/* Frame 1: 회계 & 재무 대시보드 */}
       <section 
         id="finance-dashboard" 

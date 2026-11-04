@@ -2,6 +2,7 @@
 
 import React from 'react'
 import Link from 'next/link'
+import { useParams } from 'next/navigation'
 import { Lock, ChevronDown, ChevronRight } from 'lucide-react'
 import { hasPermission } from '@/utils/permissions'
 import { resolveItemAccess } from '@/data/erpModules/menuAccess'
@@ -32,6 +33,8 @@ export function SidebarErpSection({
   setEditingListName, handleSaveListName, handleDeleteList,
   setIsCreateModalOpen, onClose, t
 }: SidebarErpSectionProps) {
+  const lang = (useParams()?.lang as string) || 'ko'
+  const toLocaleHref = (h: string) => (!h || h === '#' || /^\/(?:ko|en|ja|zh)(\/|$)/.test(h)) ? h : `/${lang}${h.startsWith('/') ? h : `/${h}`}`
   const categoryList = categories || (erpModules as any) || []
 
   return (
@@ -128,7 +131,7 @@ export function SidebarErpSection({
                             return (
                               <Link
                                 key={sub.key || sIdx}
-                                href={sub.disabled || isLocked ? "#" : sub.href}
+                                href={sub.disabled || isLocked ? "#" : toLocaleHref(sub.href)}
                                 prefetch={false}
                                 onClick={handleSubClick}
                                 className={`flex items-center justify-between text-xs py-1.5 px-3 rounded-md truncate transition-colors ${

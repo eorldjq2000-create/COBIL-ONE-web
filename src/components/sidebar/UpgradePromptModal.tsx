@@ -65,7 +65,7 @@ export default function UpgradePromptModal({
           {canManageBilling ? (
             <button 
               onClick={() => {
-                router.push('/billing')
+                router.push('/settings/billing')
                 onClose()
               }}
               className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/10"

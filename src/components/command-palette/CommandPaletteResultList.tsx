@@ -2,6 +2,7 @@ import { Lock } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { SearchItem } from "@/data/searchableShortcuts";
 import { hasPermission } from "@/utils/permissions";
+import { hasModuleForUser } from "@/hooks/sidebar/hasModuleForUser";
 
 interface CommandPaletteResultListProps {
   results: SearchItem[];
@@ -29,7 +30,7 @@ export default function CommandPaletteResultList({
         {results.map((item, idx) => {
           const isSubLocked =
             item.moduleId !== "core" &&
-            !(appUser?.activeModules?.[item.moduleId]?.status === "ACTIVE");
+            !hasModuleForUser(appUser, item.moduleId);
           const isPermLocked = item.permissionKey
             ? !hasPermission(appUser as any, item.permissionKey as any)
             : false;
