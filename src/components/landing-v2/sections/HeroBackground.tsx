@@ -1,9 +1,46 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import LandingSlot from '../primitives/LandingSlot';
 
 export function HeroBackground() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const fadingOutRef = useRef(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    let animId: number;
+    const checkLoop = () => {
+      if (video.duration > 0) {
+        const timeLeft = video.duration - video.currentTime;
+        if (timeLeft <= 0.55 && !fadingOutRef.current) {
+          fadingOutRef.current = true;
+          video.style.transition = 'opacity 250ms ease';
+          video.style.opacity = '0';
+        } else if (timeLeft > 0.55 && fadingOutRef.current) {
+          fadingOutRef.current = false;
+          video.style.opacity = '1';
+        }
+      }
+      animId = requestAnimationFrame(checkLoop);
+    };
+
+    animId = requestAnimationFrame(checkLoop);
+
+    const handleSeeked = () => {
+      fadingOutRef.current = false;
+      video.style.opacity = '1';
+    };
+    video.addEventListener('seeked', handleSeeked);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      video.removeEventListener('seeked', handleSeeked);
+    };
+  }, []);
+
   const gradientFallback = (
     <div className="absolute inset-0 w-full h-full pointer-events-none">
       <div
@@ -36,7 +73,11 @@ export function HeroBackground() {
       className="absolute inset-0 overflow-hidden pointer-events-none z-0"
       aria-hidden="true"
     >
-      <LandingSlot id="hero-bg" fallback={gradientFallback} />
+      <LandingSlot
+        id="hero-bg"
+        videoRef={videoRef}
+        fallback={gradientFallback}
+      />
       {/* 2-layer scrim gradient */}
       <div
         className="absolute inset-0"

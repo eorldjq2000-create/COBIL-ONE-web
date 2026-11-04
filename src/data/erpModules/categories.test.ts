@@ -30,7 +30,7 @@ describe('categories and menuAccess', () => {
         }
       }
     }
-    expect(oldPairs.length).toBe(76)
+    expect(oldPairs.length).toBe(79)
 
     const categories = getErpCategories(dummyT, allModulesEnabled)
     const newSources: string[] = []
@@ -43,8 +43,8 @@ describe('categories and menuAccess', () => {
         }
       }
     }
-    expect(newSources.length).toBe(76)
-    expect(new Set(newSources).size).toBe(76)
+    expect(newSources.length).toBe(79)
+    expect(new Set(newSources).size).toBe(79)
     for (const pair of oldPairs) {
       expect(newSources).toContain(pair)
     }

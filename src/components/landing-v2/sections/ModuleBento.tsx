@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { MODULE_DATA } from '@/data/landingModules';
-import { LandingDetailModals } from '@/app/[lang]/landing/LandingDetailModals';
+import { LandingDetailModals } from './LandingDetailModals';
 import SpotlightCard from '../primitives/SpotlightCard';
 import MiniInventory from '../mockups/MiniInventory';
 import MiniScm from '../mockups/MiniScm';

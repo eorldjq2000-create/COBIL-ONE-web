@@ -9,6 +9,7 @@ interface LandingSlotProps {
   className?: string;
   fallback?: React.ReactNode;
   children?: React.ReactNode;
+  videoRef?: React.Ref<HTMLVideoElement>;
 }
 
 export function LandingSlot({
@@ -16,6 +17,7 @@ export function LandingSlot({
   className = '',
   fallback,
   children,
+  videoRef,
 }: LandingSlotProps) {
   const slot = getAssetSlot(id);
   if (!slot) {
@@ -32,6 +34,7 @@ export function LandingSlot({
   if (isVideoPresent) {
     return (
       <video
+        ref={videoRef}
         className={`w-full h-full object-cover ${className}`.trim()}
         autoPlay
         muted
@@ -65,7 +68,6 @@ export function LandingSlot({
     );
   }
 
-  // Fallback rendering
   if (fallback) {
     return <>{fallback}</>;
   }

@@ -99,6 +99,8 @@ export const RAW_CATEGORIES: RawCategory[] = [
       ['production', 'routing'],
       ['production', 'orders'],
       ['production', 'shifts'],
+      ['production', 'subcontract'],
+      ['production', 'costing'],
       ['production', 'shadow-tracker']
     ]],
     ['equipment', 'catgroup.equipment', '설비', [['production', 'equipment']]],
@@ -112,7 +114,8 @@ export const RAW_CATEGORIES: RawCategory[] = [
       ['finance', 'dashboard'],
       ['finance', 'journal-entries'],
       ['finance', 'general-ledger'],
-      ['finance', 'statements']
+      ['finance', 'statements'],
+      ['finance', 'year-close']
     ]],
     ['treasury', 'catgroup.treasury', '자금', [
       ['finance', 'bank'],

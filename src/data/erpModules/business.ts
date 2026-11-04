@@ -47,7 +47,8 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
             { key: "dashboard", href: "/finance", label: t('sub.finance.dashboard') },
             { key: "journal-entries", href: "/finance/journal-entries", label: t('sub.finance.journal_entries') || '일반전표' },
             { key: "general-ledger", href: "/finance/general-ledger", label: t('sub.finance.general_ledger') || '총계정원장' },
-            { key: "statements", href: "/finance/general-ledger?tab=statements", label: t('sub.finance.statements') || '재무제표' }
+            { key: "statements", href: "/finance/general-ledger?tab=statements", label: t('sub.finance.statements') || '재무제표' },
+            { key: "year-close", href: "/finance/year-close", label: t('연말 결산') }
           ]
         },
         {

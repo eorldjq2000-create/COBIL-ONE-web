@@ -97,7 +97,9 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
           items: [
             { key: "routing", href: "/production/routing", label: t('sub.production.routing') || '공정/라우팅 관리' },
             { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') },
-            { key: "shifts", href: "/production/shifts", label: t('sub.production.shifts') || '교대근무 관리' }
+            { key: "shifts", href: "/production/shifts", label: t('sub.production.shifts') || '교대근무 관리' },
+            { key: "subcontract", href: "/production/subcontract", label: t('????') },
+            { key: "costing", href: "/production/costing", label: t('?? ??') }
           ]
         },
         {
