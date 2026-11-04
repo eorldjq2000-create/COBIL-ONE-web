@@ -10,6 +10,7 @@ import {
   getQuarterFromDate,
   saveVatItemsBodySchema,
 } from '@/lib/finance/vat/vatItemSchema';
+import { normalizeVatProvider } from '@/lib/finance/vat/vatProviderNormalize';
 
 export async function GET(request: NextRequest) {
   try {
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
     const rawApiKey = typeof apiConfigData?.apiKey === 'string' ? apiConfigData.apiKey.trim() : '';
     const apiConfig = {
       enabled: apiConfigData?.enabled ?? false,
-      provider: apiConfigData?.provider || 'POPBILL',
+      provider: normalizeVatProvider(apiConfigData?.provider),
       hasApiKey: rawApiKey.length > 0,
       hasApiSecret: !!apiConfigData?.apiSecretEncrypted,
     };
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
         : undefined;
       await adminDb.doc(`Companies/${company_code}/Settings/VatApiConfig`).set({
         enabled: !!apiConfig.enabled,
-        provider: apiConfig.provider || 'POPBILL',
+        provider: normalizeVatProvider(apiConfig.provider),
         ...(keyToSave ? { apiKey: keyToSave } : {}),
         ...(encryptedSecret ? { apiSecretEncrypted: encryptedSecret } : {}),
         updated_at: new Date().toISOString(),

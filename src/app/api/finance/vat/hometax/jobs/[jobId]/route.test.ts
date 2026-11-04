@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const mocks = vi.hoisted(() => ({
+  verifyUser: vi.fn(),
+  getAdminDb: vi.fn(),
+  checkViewPermission: vi.fn(),
+  buildHometaxProvider: vi.fn(),
+  fetchAndSaveJobResults: vi.fn(),
+}));
+
+vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
+vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkViewPermission: mocks.checkViewPermission,
+}));
+vi.mock('@/lib/finance/taxInvoice/hometaxProviderFactory.server', () => ({
+  buildHometaxProvider: mocks.buildHometaxProvider,
+}));
+vi.mock('@/services/finance/vat/hometaxService', () => ({
+  fetchAndSaveJobResults: mocks.fetchAndSaveJobResults,
+}));
+
+import { GET } from './route';
+
+describe('GET /api/finance/vat/hometax/jobs/[jobId]', () => {
+  const jobStore = new Map<string, any>();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    jobStore.clear();
+
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'u_admin',
+      userData: { company_code: 'COMP-1', role: 'admin' },
+    });
+    mocks.checkViewPermission.mockResolvedValue(true);
+    mocks.getAdminDb.mockReturnValue({
+      collection: () => ({
+        doc: (id: string) => ({
+          get: async () => ({
+            exists: jobStore.has(id),
+            data: () => jobStore.get(id),
+          }),
+          set: async (data: any) => {
+            jobStore.set(id, { ...jobStore.get(id), ...data });
+          },
+        }),
+      }),
+      doc: () => ({
+        get: async () => ({
+          exists: true,
+          data: () => ({ biz_no: '1234567890' }),
+        }),
+      }),
+    });
+  });
+
+  it('returns 404 if job does not exist', async () => {
+    const req = new NextRequest('http://localhost:3000/api/finance/vat/hometax/jobs/JOB_UNKNOWN');
+    const res = await GET(req, { params: Promise.resolve({ jobId: 'JOB_UNKNOWN' }) });
+    expect(res.status).toBe(404);
+  });
+
+  it('returns completed job data', async () => {
+    jobStore.set('JOB_DONE', {
+      jobId: 'JOB_DONE',
+      status: 'COMPLETED',
+      inserted: 15,
+      duplicates: 1,
+      total: 16,
+    });
+
+    const req = new NextRequest('http://localhost:3000/api/finance/vat/hometax/jobs/JOB_DONE');
+    const res = await GET(req, { params: Promise.resolve({ jobId: 'JOB_DONE' }) });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.success).toBe(true);
+    expect(json.job.status).toBe('COMPLETED');
+    expect(json.job.inserted).toBe(15);
+  });
+
+  it('polls provider and transitions from RUNNING to COMPLETED', async () => {
+    jobStore.set('JOB_RUNNING', {
+      jobId: 'JOB_RUNNING',
+      status: 'RUNNING',
+      quarter: '2026Q4',
+    });
+
+    mocks.buildHometaxProvider.mockResolvedValue({
+      ok: true,
+      provider: {
+        getJobState: vi.fn().mockResolvedValue({ ok: true, status: 'COMPLETED' }),
+      },
+    });
+
+    mocks.fetchAndSaveJobResults.mockResolvedValue({
+      inserted: 20,
+      duplicates: 0,
+      total: 20,
+    });
+
+    const req = new NextRequest('http://localhost:3000/api/finance/vat/hometax/jobs/JOB_RUNNING');
+    const res = await GET(req, { params: Promise.resolve({ jobId: 'JOB_RUNNING' }) });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.job.status).toBe('COMPLETED');
+    expect(json.job.inserted).toBe(20);
+  });
+});
