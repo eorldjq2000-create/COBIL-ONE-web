@@ -125,7 +125,7 @@ export function CrmLeadsTab({ leads, canWrite = false, onRefresh }: CrmLeadsTabP
                   </td>
                   <td className="p-3">{lead.interest_item || "-"}</td>
                   <td className="p-3 font-mono font-semibold">
-                    ₩{(lead.estimated_budget || 0).toLocaleString()}
+                    {(lead.estimated_budget || 0).toLocaleString()}{t('원')}
                   </td>
                   <td className="p-3">
                     {canWrite && lead.status !== "CONVERTED" ? (

@@ -27,10 +27,10 @@ export function MobileAiBriefingBanner({
       </div>
       <p className="text-sm font-bold leading-relaxed mb-3">
         {accumRevenue > 0 
-          ? `당월 누적 매출 ₩${accumRevenue.toLocaleString()} 달성 중. `
+          ? `당월 누적 매출 ${accumRevenue.toLocaleString()}${t('원')} 달성 중. `
           : `이번 달 매출 데이터가 아직 집계되지 않았습니다. `}
         {expectedReceivables > 0 
-          ? `예상 미수금 ₩${expectedReceivables.toLocaleString()} 회수가 시급합니다.`
+          ? `예상 미수금 ${expectedReceivables.toLocaleString()}${t('원')} 회수가 시급합니다.`
           : `현재 미수금 없이 정상적으로 관리되고 있습니다.`}
       </p>
       <Link 

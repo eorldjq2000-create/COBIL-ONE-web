@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { TrendingUp, FileText, ChevronRight } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface MobileFinanceKpiCardsProps {
   accumRevenue: number;
@@ -13,6 +14,7 @@ export function MobileFinanceKpiCards({
   netIncome,
   lang
 }: MobileFinanceKpiCardsProps) {
+  const { t } = useLanguage();
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -29,7 +31,7 @@ export function MobileFinanceKpiCards({
             <span>당월 매출</span>
           </div>
           <p className="text-lg font-black text-neutral-900 dark:text-white">
-            ₩{accumRevenue.toLocaleString()}
+            {accumRevenue.toLocaleString()}{t('원')}
           </p>
         </div>
 
@@ -39,7 +41,7 @@ export function MobileFinanceKpiCards({
             <span>순이익</span>
           </div>
           <p className="text-lg font-black text-neutral-900 dark:text-white">
-            ₩{netIncome.toLocaleString()}
+            {netIncome.toLocaleString()}{t('원')}
           </p>
         </div>
       </div>

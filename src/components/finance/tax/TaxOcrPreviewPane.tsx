@@ -2,6 +2,7 @@
 
 import React from "react";
 import { ZoomIn, ZoomOut, RotateCw } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface TaxOcrPreviewPaneProps {
   previewUrl: string;
@@ -22,6 +23,7 @@ export default function TaxOcrPreviewPane({
   handleZoomOut,
   handleRotate,
 }: TaxOcrPreviewPaneProps) {
+  const { t } = useLanguage();
   return (
     <div className="w-full md:w-1/2 flex flex-col gap-2 max-h-[250px] md:max-h-[600px] rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-950 relative overflow-hidden group md:sticky md:top-0">
       <div className="absolute top-2 right-2 z-10 flex items-center gap-1 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-sm p-1 rounded-lg shadow-sm opacity-0 group-hover:opacity-100 transition-opacity">
@@ -41,7 +43,7 @@ export default function TaxOcrPreviewPane({
         ) : (
           <img 
             src={previewUrl} 
-            alt="Preview" 
+            alt={t('미리보기')} 
             style={{ transform: `scale(${zoomLevel}) rotate(${rotation}deg)`, transformOrigin: 'center' }} 
             className="max-w-none transition-transform duration-200"
           />

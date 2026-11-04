@@ -119,7 +119,7 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
                         <h3 className="font-bold text-slate-800 dark:text-white mt-2">{order.title}</h3>
                         <p className="text-sm text-slate-500">{order.client}</p>
                       </div>
-                      <span className="text-base font-bold text-blue-600">₩{(order.amount || 0).toLocaleString()}</span>
+                      <span className="text-base font-bold text-blue-600">{(order.amount || 0).toLocaleString()}{t('원')}</span>
                     </div>
                     {orderItems.length > 0 && (
                       <div className="space-y-2 border-t border-slate-100 dark:border-neutral-700/60 pt-3">

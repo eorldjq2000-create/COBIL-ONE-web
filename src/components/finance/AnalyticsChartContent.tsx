@@ -81,7 +81,7 @@ export default function AnalyticsChartContent() {
                 <tr key={item.itemId} className="hover:bg-slate-50 dark:hover:bg-neutral-750">
                   <td className="p-3.5 font-medium text-slate-800 dark:text-white">{item.itemName}</td>
                   <td className="p-3.5 text-slate-600 dark:text-neutral-400">{item.totalQty.toLocaleString()}{t('개')}</td>
-                  <td className="p-3.5 font-semibold text-slate-800 dark:text-white">₩{item.totalValue.toLocaleString()}</td>
+                  <td className="p-3.5 font-semibold text-slate-800 dark:text-white">{item.totalValue.toLocaleString()}{t('원')}</td>
                   <td className="p-3.5 text-slate-500">{item.cumulativeValuePct}%</td>
                   <td className="p-3.5">
                     <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${

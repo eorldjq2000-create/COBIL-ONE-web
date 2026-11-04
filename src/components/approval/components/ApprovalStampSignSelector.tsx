@@ -64,7 +64,7 @@ export default function ApprovalStampSignSelector({
               <div className="w-11 h-11 relative flex items-center justify-center p-0.5 border border-red-200 dark:border-red-900/40 rounded-lg bg-red-50/30">
                 <img
                   src={userStampUrl}
-                  alt={`${userName} 도장`}
+                  alt={t('전자 직인')}
                   className="max-w-full max-h-full object-contain filter drop-shadow-[0_0_2px_rgba(220,38,38,0.4)]"
                 />
               </div>

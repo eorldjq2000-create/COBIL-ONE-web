@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export interface ApprovalStepItem {
   role_title: string; // e.g. '기안', '검토', '승인'
@@ -26,6 +27,7 @@ export default function WorkflowApprovalStampBox({
   docStatus = 'APPROVED',
   wormHash,
 }: WorkflowApprovalStampBoxProps) {
+  const { t } = useLanguage();
   const isCompleted = docStatus === 'APPROVED' || docStatus === 'COMPLETED';
   const isRejected = docStatus === 'REJECTED';
 
@@ -110,7 +112,7 @@ export default function WorkflowApprovalStampBox({
                           <div className="w-14 h-14 relative flex items-center justify-center">
                             <img
                               src={step.stamp_url}
-                              alt={`${step.approver_name} 도장`}
+                              alt={t('전자 직인')}
                               className="max-w-full max-h-full object-contain filter drop-shadow-[0_0_2px_rgba(220,38,38,0.5)]"
                             />
                           </div>

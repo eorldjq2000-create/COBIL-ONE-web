@@ -57,7 +57,7 @@ export function CrmOpportunitiesTab({
                     </div>
                     <div className="flex items-center justify-between text-xs font-mono pt-1 border-t border-neutral-100 dark:border-neutral-800">
                       <span className="text-indigo-600 dark:text-indigo-400 font-bold">
-                        ₩{(opp.expected_amount || 0).toLocaleString()}
+                        {(opp.expected_amount || 0).toLocaleString()}{t('원')}
                       </span>
                       <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
                         {opp.win_probability}%

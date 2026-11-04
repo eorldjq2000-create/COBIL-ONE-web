@@ -78,6 +78,7 @@ export function DashboardContent() {
         t={t}
         onSignOut={() => {
           if (auth) auth.signOut();
+          // 로그아웃 시 인증 세션 및 클라이언트 캐시 완전 초기화를 위해 전체 새로고침 유지
           window.location.href = '/login';
         }}
       />

@@ -133,7 +133,7 @@ export default function ShipmentsNewContent() {
               </div>
               <div className="flex items-center gap-4">
                 <span>예상 소요일: {regionResult.estimatedDeliveryDays}일</span>
-                <span className="font-extrabold text-sm">예상 택배 운임: ₩{regionResult.baseFreightFee.toLocaleString()}</span>
+                <span className="font-extrabold text-sm">{t('예상 택배 운임')}: {regionResult.baseFreightFee.toLocaleString()}{t('원')}</span>
               </div>
             </div>
           )}

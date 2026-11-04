@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ShieldAlert, KeyRound, X } from 'lucide-react';
 import { useBypassRouting } from '@/hooks/useBypassRouting';
 import ModalPortal from '@/components/common/ModalPortal';
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 
 interface RoutingBypassModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export function RoutingBypassModal({
   stationName,
   onSuccess,
 }: RoutingBypassModalProps) {
+  const router = useLocalizedRouter();
   const { loading, handleBypassRequest } = useBypassRouting();
   const [reasonCode, setReasonCode] = useState("MACHINE_ERROR");
   const [workerId, setWorkerId] = useState("");
@@ -80,8 +82,8 @@ export function RoutingBypassModal({
             <button
               type="button"
               onClick={() => {
-                const lang = window.location.pathname.split('/')[1] || 'ko';
-                window.location.href = `/${lang}/settings?tab=security`;
+
+                router.push('/settings?tab=security');
               }}
               className="w-full py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg transition"
             >

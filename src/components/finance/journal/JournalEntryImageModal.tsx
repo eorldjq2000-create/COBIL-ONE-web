@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { RotateCw, ZoomIn, Download, XCircle } from 'lucide-react';
 import ModalPortal from '@/components/common/ModalPortal';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface JournalEntryImageModalProps {
   viewImage: string;
@@ -8,6 +9,7 @@ interface JournalEntryImageModalProps {
 }
 
 export default function JournalEntryImageModal({ viewImage, onClose }: JournalEntryImageModalProps) {
+  const { t } = useLanguage();
   const [rotation, setRotation] = useState(0);
   const [scale, setScale] = useState(1);
 
@@ -34,7 +36,7 @@ export default function JournalEntryImageModal({ viewImage, onClose }: JournalEn
       <div className="overflow-auto max-w-full max-h-full custom-scrollbar flex items-center justify-center p-8">
         <img 
           src={viewImage} 
-          alt="Zoomed Receipt" 
+          alt={t('영수증 원본')} 
           style={{ transform: `rotate(${rotation}deg) scale(${scale})`, transition: 'transform 0.2s ease-in-out' }}
           className="max-w-none shadow-2xl origin-center"
         />

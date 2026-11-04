@@ -62,7 +62,7 @@ export default function DocumentCompanyHeader({
           {profile?.logo_data_url && (
             <img
               src={profile.logo_data_url}
-              alt="Logo"
+              alt={t('회사 로고')}
               className="max-h-8 max-w-24 object-contain"
             />
           )}
@@ -113,7 +113,7 @@ export default function DocumentCompanyHeader({
           {profile?.logo_data_url && (
             <img
               src={profile.logo_data_url}
-              alt="Logo"
+              alt={t('회사 로고')}
               className="max-h-5 max-w-20 object-contain"
             />
           )}

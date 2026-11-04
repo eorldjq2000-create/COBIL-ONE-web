@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { fetchDocumentProfileCached } from "./DocumentCompanyHeader";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface CompanySealBoxProps {
   sealUrl?: string | null;
@@ -14,6 +15,7 @@ export default function CompanySealBox({
   size = 48,
   className = "",
 }: CompanySealBoxProps) {
+  const { t } = useLanguage();
   const [url, setUrl] = useState<string | null>(sealUrl || null);
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export default function CompanySealBox({
       {url ? (
         <img
           src={url}
-          alt="Company Seal"
+          alt={t('회사 직인')}
           className="w-full h-full object-contain"
         />
       ) : (

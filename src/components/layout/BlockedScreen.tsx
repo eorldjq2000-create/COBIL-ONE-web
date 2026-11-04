@@ -26,6 +26,7 @@ export default function BlockedScreen({ blockReason }: BlockedScreenProps) {
       console.error("Token cleansing failed:", e)
     }
     await signOut(auth)
+    // 로그아웃 및 차단 해제 시 전체 세션 및 클라이언트 상태 초기화를 위해 전체 새로고침 유지
     window.location.href = "/"
   }
 
