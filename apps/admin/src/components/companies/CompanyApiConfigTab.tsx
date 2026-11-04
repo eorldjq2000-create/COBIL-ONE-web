@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useEffect } from 'react'
-import { KeyRound, ShieldCheck, Cpu, Cloud, FileSpreadsheet, CreditCard, Banknote, Truck } from 'lucide-react'
+import { KeyRound, ShieldCheck, Cloud, FileSpreadsheet, CreditCard, Truck, FileText } from 'lucide-react'
 import { auth, db } from '@/lib/firebase'
 import { doc, getDoc } from 'firebase/firestore'
 import { toast } from 'sonner'
@@ -11,32 +11,27 @@ interface CompanyApiConfigTabProps {
   companyName: string
 }
 
-export default function CompanyApiConfigTab({ 
-  companyId, 
-  companyName 
-}: CompanyApiConfigTabProps) {
+export default function CompanyApiConfigTab({ companyId, companyName }: CompanyApiConfigTabProps) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-
-  // 1. 선택 연동 4대 모듈 기업별 스위치 & Key
   const [mlDemandEnabled, setMlDemandEnabled] = useState(false)
-
   const [dhlEnabled, setDhlEnabled] = useState(false)
   const [dhlKey, setDhlKey] = useState("")
-
   const [popbillEnabled, setPopbillEnabled] = useState(false)
   const [popbillId, setPopbillId] = useState("")
   const [popbillKey, setPopbillKey] = useState("")
-
   const [codefEnabled, setCodefEnabled] = useState(false)
   const [codefClientId, setCodefClientId] = useState("")
   const [codefSecret, setCodefSecret] = useState("")
+  const [tradeDocPilot, setTradeDocPilot] = useState(false)
 
   useEffect(() => {
     const fetchApiSettings = async () => {
       try {
-        const apiDocRef = doc(db, "Companies", companyId, "Settings", "APIs")
-        const apiSnap = await getDoc(apiDocRef)
+        const [apiSnap, flagSnap] = await Promise.all([
+          getDoc(doc(db, "Companies", companyId, "Settings", "APIs")),
+          getDoc(doc(db, "Companies", companyId, "Settings", "FeatureFlags")),
+        ])
         if (apiSnap.exists()) {
           const d = apiSnap.data()
           setMlDemandEnabled(d.common_apis?.ml_demand_sensing?.enabled ?? false)
@@ -49,6 +44,9 @@ export default function CompanyApiConfigTab({
           setCodefClientId(d.finance_apis?.codef?.client_id ?? "")
           setCodefSecret(d.finance_apis?.codef?.client_secret ?? "")
         }
+        if (flagSnap.exists()) {
+          setTradeDocPilot(flagSnap.data()?.tradeDocPilot === true)
+        }
       } catch (err) {
         console.error("API settings load error:", err)
       } finally {
@@ -58,7 +56,6 @@ export default function CompanyApiConfigTab({
     fetchApiSettings()
   }, [companyId])
 
-  // Optimistic UI 토글
   const handleToggle = (setter: React.Dispatch<React.SetStateAction<boolean>>, currentVal: boolean) => {
     setter(!currentVal)
     toast.info("스위치 상태가 변경되었습니다. (저장 시 적용)", { duration: 1500 })
@@ -68,35 +65,28 @@ export default function CompanyApiConfigTab({
     setSaving(true)
     try {
       const token = await auth.currentUser?.getIdToken()
-      const response = await fetch('/api/admin/company-config', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          companyId,
-          settings: {
-            common_apis: {
-              ml_demand_sensing: { enabled: mlDemandEnabled }
-            },
-            carrier_apis: {
-              dhl: { enabled: dhlEnabled, api_key: dhlKey.trim() }
-            },
-            tax_apis: {
-              popbill: { enabled: popbillEnabled, id: popbillId.trim(), auth_key: popbillKey.trim() }
-            },
-            finance_apis: {
-              codef: { enabled: codefEnabled, client_id: codefClientId.trim(), client_secret: codefSecret.trim() }
-            }
-          }
-        })
-      })
+      const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
 
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}))
-        throw new Error(errData.error || '설정 저장 실패')
-      }
+      await Promise.all([
+        fetch('/api/admin/company-config', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            companyId,
+            settings: {
+              common_apis: { ml_demand_sensing: { enabled: mlDemandEnabled } },
+              carrier_apis: { dhl: { enabled: dhlEnabled, api_key: dhlKey.trim() } },
+              tax_apis: { popbill: { enabled: popbillEnabled, id: popbillId.trim(), auth_key: popbillKey.trim() } },
+              finance_apis: { codef: { enabled: codefEnabled, client_id: codefClientId.trim(), client_secret: codefSecret.trim() } },
+            },
+          }),
+        }),
+        fetch(`/api/admin/companies/${companyId}/integrations`, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({ tradeDocPilot }),
+        }),
+      ])
 
       toast.success(`[${companyName}] 기업 API 관제 설정이 저장되었습니다.`)
     } catch (err: any) {
@@ -113,7 +103,6 @@ export default function CompanyApiConfigTab({
 
   return (
     <div className="space-y-4 text-xs animate-in fade-in duration-200">
-      {/* 상단 뱃지: 기본 제공 API 안내 */}
       <div className="p-3 bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-xl flex items-center justify-between">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -126,19 +115,14 @@ export default function CompanyApiConfigTab({
 
       <div className="flex items-center justify-between pt-1">
         <h5 className="font-bold text-neutral-800 dark:text-neutral-200 flex items-center gap-1.5">
-          <KeyRound className="w-4 h-4 text-indigo-500" /> 특수 연동 모듈 4종 (어드민 관제 1-클릭 스위치)
+          <KeyRound className="w-4 h-4 text-indigo-500" /> 특수 연동 모듈 및 파일럿 관제
         </h5>
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition shadow-xs disabled:opacity-50"
-        >
+        <button onClick={handleSave} disabled={saving} className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition shadow-xs disabled:opacity-50">
           {saving ? "저장 중..." : "API 관제 저장"}
         </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {/* 1. GCP ML 수요예측 */}
         <div className="p-3.5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/70 dark:border-neutral-800 flex items-center justify-between">
           <div>
             <span className="font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
@@ -149,7 +133,6 @@ export default function CompanyApiConfigTab({
           <input type="checkbox" checked={mlDemandEnabled} onChange={() => handleToggle(setMlDemandEnabled, mlDemandEnabled)} className="w-4 h-4 accent-indigo-600 rounded cursor-pointer" />
         </div>
 
-        {/* 2. DHL / FedEx */}
         <div className="p-3.5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/70 dark:border-neutral-800 space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
@@ -162,7 +145,6 @@ export default function CompanyApiConfigTab({
           )}
         </div>
 
-        {/* 3. 팝빌 전자세금계산서 */}
         <div className="p-3.5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/70 dark:border-neutral-800 space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
@@ -178,7 +160,6 @@ export default function CompanyApiConfigTab({
           )}
         </div>
 
-        {/* 4. 코드에프 카드/계좌 */}
         <div className="p-3.5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/70 dark:border-neutral-800 space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
@@ -193,8 +174,17 @@ export default function CompanyApiConfigTab({
             </div>
           )}
         </div>
+
+        <div className="p-3.5 bg-white dark:bg-neutral-900 rounded-xl border border-blue-200/70 dark:border-blue-900/50 flex items-center justify-between md:col-span-2">
+          <div>
+            <span className="font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-blue-600" /> 5. 무역서류 파일럿 (tradeDocPilot)
+            </span>
+            <p className="text-[11px] text-neutral-400 mt-0.5">해당 기업에 한해 무역 서류(B/L, Packing List 등) 모듈 사전 허용 (T-6)</p>
+          </div>
+          <input type="checkbox" checked={tradeDocPilot} onChange={() => handleToggle(setTradeDocPilot, tradeDocPilot)} className="w-4 h-4 accent-blue-600 rounded cursor-pointer" />
+        </div>
       </div>
     </div>
   )
 }
-
