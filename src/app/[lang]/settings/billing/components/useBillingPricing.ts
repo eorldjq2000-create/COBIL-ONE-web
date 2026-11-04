@@ -13,7 +13,7 @@ import {
 export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
   const [configuredModules, setConfiguredModules] = useState<BillingModule[]>(DEFAULT_MODULES)
   const [aiPricingConfig, setAiPricingConfig] = useState<AiPricingConfig>(DEFAULT_AI_PRICING_CONFIG)
-  const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({})
+  const [selectedModules, setSelectedModules] = useState<Record<string, any>>({})
   const serviceCredits = appUser?.serviceCredits ?? 0
   const trialDaysLeft = useMemo(() => {
     if (!appUser?.subscription_end_date) return 14
@@ -42,16 +42,23 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
 
   useEffect(() => {
     if (!appUser?.activeModules) return
-    const currentSelection: Record<string, boolean> = { core: true }
+    const currentSelection: Record<string, any> = { core: true }
     Object.entries(appUser.activeModules).forEach(([moduleId, moduleState]: [string, any]) => {
-      if (moduleState?.status === 'ACTIVE') currentSelection[moduleId] = true
+      if (moduleState?.status === 'ACTIVE') {
+        currentSelection[moduleId] = moduleState?.qty ?? true
+      }
     })
     setSelectedModules(currentSelection)
   }, [appUser])
 
-  const toggleModule = (moduleId: string) => {
+  const toggleModule = (moduleId: string, qty?: number) => {
     if (isRequiredModule(moduleId)) return
-    setSelectedModules(previous => ({ ...previous, [moduleId]: !previous[moduleId] }))
+    setSelectedModules(previous => {
+      if (qty !== undefined) {
+        return { ...previous, [moduleId]: qty }
+      }
+      return { ...previous, [moduleId]: !previous[moduleId] }
+    })
   }
 
   return {
