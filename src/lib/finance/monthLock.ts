@@ -28,6 +28,19 @@ export class AccountingMonthLockedError extends Error {
   }
 }
 
+export class AccountingYearClosedError extends Error {
+  readonly status = 409;
+  readonly code = 'ACCOUNTING_YEAR_CLOSED';
+  readonly year: string;
+
+  constructor(year: string | number) {
+    const yr = String(year);
+    super(`${yr}년은 회계 마감된 연도입니다`);
+    this.name = 'AccountingYearClosedError';
+    this.year = yr;
+  }
+}
+
 /**
  * 날짜 문자열(YYYY-MM-DD, YYYY-MM 등)에서 YYYY-MM 월 문자열을 추출하고 형식을 검증합니다.
  */
@@ -95,6 +108,45 @@ export async function assertMonthOpen(
     const lockData = rawData as Partial<AccountingLockData> | undefined;
     if (lockData && lockData.locked === true) {
       throw new AccountingMonthLockedError(month);
+    }
+  }
+}
+
+/**
+ * 지정된 회사의 대상 회계연도가 마감되었는지 확인하고, 마감된 경우 AccountingYearClosedError를 던집니다.
+ */
+export async function assertYearOpen(
+  db: FirestoreReadable,
+  company_code: string,
+  year: string | number,
+  tx?: TransactionReadable
+): Promise<void> {
+  if (!company_code) {
+    throw new AccountingMonthFormatError('회사 코드가 필요합니다.');
+  }
+  const yearStr = String(year).trim();
+  if (!/^\d{4}$/.test(yearStr)) {
+    throw new AccountingMonthFormatError('유효한 회계연도(YYYY)가 필요합니다.');
+  }
+
+  const docRef = db
+    .collection('Companies')
+    .doc(company_code)
+    .collection('FiscalYears')
+    .doc(yearStr) as { get?: () => Promise<{ exists: boolean; data: () => unknown }> };
+
+  let docSnap: { exists: boolean; data: () => unknown } | null = null;
+  if (tx && typeof tx.get === 'function') {
+    docSnap = (await tx.get(docRef)) as { exists: boolean; data: () => unknown };
+  } else if (docRef && typeof docRef.get === 'function') {
+    docSnap = await docRef.get();
+  }
+
+  if (docSnap && docSnap.exists) {
+    const rawData = typeof docSnap.data === 'function' ? docSnap.data() : docSnap;
+    const yearData = rawData as { status?: string } | undefined;
+    if (yearData && yearData.status === 'CLOSED') {
+      throw new AccountingYearClosedError(yearStr);
     }
   }
 }
