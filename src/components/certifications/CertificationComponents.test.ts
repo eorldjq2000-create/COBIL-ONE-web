@@ -11,6 +11,7 @@ vi.mock('@/contexts/LanguageContext', () => ({
   useLanguage: () => ({ t: (k: string) => k }),
 }));
 vi.mock('@/components/common/ModalPortal', () => ({
+  default: ({ children }: { children: React.ReactNode }) => children,
   ModalPortal: ({ children }: { children: React.ReactNode }) => children,
 }));
 

@@ -2,11 +2,12 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
+import { hasStrictOptInServer } from "@/utils/permissions/serverPermissions";
 
 function canManageHrLocal(userData: any): boolean {
   const role = userData?.role;
   if (role === 'master' || role === 'admin') return true;
-  return userData?.custom_permissions?.canWriteHR === true;
+  return hasStrictOptInServer(userData, 'canWriteHR');
 }
 
 export async function POST(request: NextRequest) {

@@ -25,11 +25,18 @@ export const API_ROUTE_MODULES: Record<string, ApiRouteGateTarget> = {
   '/api/collaboration/tasks': ['core'],
   '/api/inventory': ['core'],
   '/api/warehouse': ['core'],
+  '/api/docs': ['core'],
+  '/api/helpdesk': ['core'],
+  '/api/projects': ['core'],
+  '/api/ehs': ['core', 'hr', 'production'],
 
   // core|sales|scm
   '/api/scm/clients': ['core', 'sales', 'scm'],
   '/api/crm': ['core', 'sales', 'scm'],
   '/api/analytics/bi': ['core', 'sales', 'scm'],
+  '/api/analytics': ['core', 'sales', 'scm', 'finance'],
+  '/api/rental': ['core', 'sales', 'scm'],
+  '/api/service': ['core', 'sales', 'scm'],
 
   // sales
   '/api/sales/price-list': ['sales'],
@@ -46,6 +53,7 @@ export const API_ROUTE_MODULES: Record<string, ApiRouteGateTarget> = {
   '/api/production': ['production'],
   '/api/mrp': ['production'],
   '/api/trade/production-orders': ['production'],
+  '/api/costing': ['production', 'finance'],
 
   // finance
   '/api/finance': ['finance'],

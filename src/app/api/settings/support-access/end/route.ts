@@ -8,11 +8,12 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 
 function isAuthorizedManager(user?: AppUserData): boolean {
   if (!user) return false;
+  const level = typeof user.permission_level === 'number' ? user.permission_level : 0;
   return Boolean(
     user.role === 'master' ||
     user.role === 'admin' ||
     user.rank === '대표' ||
-    (typeof user.permission_level === 'number' && user.permission_level >= 3)
+    level >= 3
   );
 }
 

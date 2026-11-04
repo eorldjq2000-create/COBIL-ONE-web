@@ -126,7 +126,7 @@ describe('tokenConsumers (C7, C8, C9, C11)', () => {
       mocks.verifyUser.mockResolvedValue({ status: 200, userData: { company_code: cc } });
       db._setDoc(`Companies/${cc}`, { ai_token_balance: 10 });
       // summarize 성공 후 consumeTokens가 실패하도록 모의
-      db.runTransaction = vi.fn().mockRejectedValueOnce(new Error('Transaction lock error'));
+      const origRunTx = db.runTransaction.bind(db); db.runTransaction = vi.fn().mockImplementationOnce(origRunTx).mockRejectedValueOnce(new Error('Transaction lock error'));
 
       const res = await summarizePOST(makePost('http://localhost/api/summarize', { contents: ['내용'] }));
       expect(res.status).toBe(200);

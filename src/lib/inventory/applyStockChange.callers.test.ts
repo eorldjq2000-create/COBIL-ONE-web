@@ -39,13 +39,17 @@ describe('applyStockChange.callers (호출처 및 목적 고정 테스트)', () 
     'src/lib/scm/autoGoodsReceipt.ts': 1,
     'src/services/inventory/excelImportCommit.ts': 2,
     'src/services/inventory/itemUpdate.ts': 1,
+    'src/services/production/subcontract/issueService.ts': 3,
+    'src/services/production/subcontract/receiveService.parts.ts': 3,
     'src/services/sales/salesReturn.ts': 1,
     'src/services/scm/scm-actions/inventory-audits.ts': 1,
     'src/services/scm/scm-actions/quality.ts': 1,
     'src/services/scm/scm-actions/shipmentsInboundStock.ts': 2,
+    'src/services/service/ticketPartsService.ts': 1,
+    'src/services/trade/imports/importReceiveService.ts': 1,
   };
 
-  it('src/ 전체의 applyStockChangeInTx( 호출 수를 파일별로 owns_source 목록과 대조 (정확히 22곳)', () => {
+  it('src/ 전체의 applyStockChangeInTx( 호출 수를 파일별로 owns_source 목록과 대조 (정확히 30곳)', () => {
     const actualCallers: Record<string, number> = {};
     let totalCalls = 0;
 
@@ -62,7 +66,7 @@ describe('applyStockChange.callers (호출처 및 목적 고정 테스트)', () 
     }
 
     expect(actualCallers).toEqual(EXPECTED_CALLERS);
-    expect(totalCalls).toBe(22);
+    expect(totalCalls).toBe(30);
   });
 
   it('감소 경로 파일의 item: 인자에 부분 객체 리터럴({ safety_stock, { moving_average_cost 로 시작) 0건', () => {

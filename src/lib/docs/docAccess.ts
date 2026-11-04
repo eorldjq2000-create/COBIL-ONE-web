@@ -21,7 +21,7 @@ export function canAccessFolder(user: DocUser, folder: DocFolder): FolderAccessR
     return { canRead: true, canWrite: false };
   }
 
-  // 4. mode MANAGERS -> permission_level >= 7 이상 열람
+  // 4. mode MANAGERS -> 레벨 7 이상 열람
   if (folder.access.mode === 'MANAGERS') {
     const level = typeof user.permission_level === 'number' ? user.permission_level : 0;
     return { canRead: level >= 7, canWrite: false };
