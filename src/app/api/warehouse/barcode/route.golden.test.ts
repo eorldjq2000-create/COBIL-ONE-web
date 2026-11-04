@@ -36,10 +36,12 @@ const mkTx = (type: string, qty: number, prev: number, next: number, extra: Reco
 describe('POST /api/warehouse/barcode — Golden Tests', () => {
   let itemDocData: Record<string, unknown>;
   let writes: WriteOp[];
+  const serialMap = new Map<string, any>();
 
   beforeEach(() => {
     vi.clearAllMocks();
     writes = [];
+    serialMap.clear();
     mocks.verifyUser.mockResolvedValue({
       status: 200, uid: 'user-1',
       userData: { company_code: 'COMP-A', user_name: '테스터', role: 'staff' },
@@ -70,9 +72,25 @@ describe('POST /api/warehouse/barcode — Golden Tests', () => {
         })),
       })),
       runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb({
-        get: vi.fn(async () => ({ exists: Boolean(itemDocData), data: () => itemDocData })),
-        update: vi.fn((ref: { path: string }, data: any) => { writes.push({ op: 'update', path: ref.path, data }); }),
-        set: vi.fn((ref: { path: string }, data: any) => { writes.push({ op: 'set', path: ref.path, data }); }),
+        get: vi.fn(async (ref?: { path?: string }) => {
+          if (ref?.path && ref.path.includes('/Serials/')) {
+            const data = serialMap.get(ref.path);
+            return { exists: Boolean(data), data: () => data };
+          }
+          return { exists: Boolean(itemDocData), data: () => itemDocData };
+        }),
+        update: vi.fn((ref: { path: string }, data: any) => {
+          writes.push({ op: 'update', path: ref.path, data });
+          if (ref.path.includes('/Serials/')) {
+            serialMap.set(ref.path, { ...(serialMap.get(ref.path) || {}), ...data });
+          }
+        }),
+        set: vi.fn((ref: { path: string }, data: any) => {
+          writes.push({ op: 'set', path: ref.path, data });
+          if (ref.path.includes('/Serials/')) {
+            serialMap.set(ref.path, data);
+          }
+        }),
       })),
     };
     mocks.getAdminDb.mockReturnValue(adminDb);

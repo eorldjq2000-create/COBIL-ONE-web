@@ -18,9 +18,11 @@ import { POST } from './route';
 
 describe('POST /api/warehouse/barcode — Serial Count and Duplication Validation', () => {
   let mockDbState: { itemData: any; writes: { type: string; data?: any }[] };
+  const serialStatusMap = new Map<string, string>();
 
   beforeEach(() => {
     vi.clearAllMocks();
+    serialStatusMap.clear();
     mockDbState = {
       itemData: { id: 'item-1', item_name: '바코드 품목', quantity: 10, safety_stock: 5 },
       writes: [],
@@ -45,7 +47,13 @@ describe('POST /api/warehouse/barcode — Serial Count and Duplication Validatio
       })),
       runTransaction: vi.fn(async (cb: any) => {
         const tx = {
-          get: vi.fn(async () => ({ exists: Boolean(mockDbState.itemData), data: () => mockDbState.itemData })),
+          get: vi.fn(async (ref: any) => {
+            if (ref?.id && ref.id !== 'item-1') {
+              const status = serialStatusMap.get(ref.id);
+              return { exists: Boolean(status), data: () => (status ? { status } : null) };
+            }
+            return { exists: Boolean(mockDbState.itemData), data: () => mockDbState.itemData };
+          }),
           update: vi.fn((ref: any, data: any) => { mockDbState.writes.push({ type: 'update', data }); }),
           set: vi.fn((ref: any, data: any) => { mockDbState.writes.push({ type: 'set', data }); }),
         };
@@ -102,6 +110,11 @@ describe('POST /api/warehouse/barcode — Serial Count and Duplication Validatio
   });
 
   describe('subtract actionType', () => {
+    beforeEach(() => {
+      serialStatusMap.set('S1', 'IN');
+      serialStatusMap.set('S2', 'IN');
+    });
+
     it('수량 2, 시리얼 1개 -> 400 (SERIAL_COUNT_MISMATCH) + 쓰기 0', async () => {
       const res = await sendPost({
         listId: 'LIST-1', scannedItem: { id: 'item-1', item_name: '바코드 품목' },

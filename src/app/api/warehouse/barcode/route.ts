@@ -10,6 +10,8 @@ import { createStockTxBuffer, applyStockChangeInTx } from "@/lib/inventory/apply
 import { docBranchUid } from "@/lib/branch/docBranch";
 import { readLotOutCtx, lotPlanFromBody, assertLotsAllowed } from "@/lib/inventory/lots/wireLotOut";
 import { withLotMismatchMark } from "@/lib/inventory/lots/lotMismatch";
+import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacityGuard";
+import { assertSerialStatesInTx, applySerialWritesInTx, SerialStateError } from "./serialState";
 
 export async function POST(request: NextRequest) {
   try {
@@ -54,7 +56,13 @@ export async function POST(request: NextRequest) {
       if (targetSerials.length !== validQty) return NextResponse.json({ error: '시리얼 개수가 수량과 다릅니다.', code: 'SERIAL_COUNT_MISMATCH' }, { status: 400 });
       if (new Set(targetSerials).size !== targetSerials.length) return NextResponse.json({ error: '중복된 시리얼 번호가 있습니다.', code: 'SERIAL_DUPLICATE' }, { status: 400 });
     }
-    
+
+    const capCheck = actionType === 'add'
+      ? await checkInboundCapacity(adminDb, userCompanyCode, listId, [{ itemId: scannedItem.id, qty: validQty }])
+      : null;
+    const capRes = capacityResponse(capCheck);
+    if (capRes) return capRes;
+
     const isSub = actionType === 'subtract';
     const lotPlan = lotPlanFromBody(lots, payload);
     const itemRef = adminDb.collection("Companies").doc(userCompanyCode).collection("Lists").doc(listId).collection("Items").doc(scannedItem.id);
@@ -65,11 +73,11 @@ export async function POST(request: NextRequest) {
         const stockBuffer = createStockTxBuffer();
         const snap = await transaction.get(itemRef);
         if (!snap.exists) throw new Error("Document missing");
-        
+
         const currentData = snap.data();
         assertLotsAllowed(currentData, lots);
         const currentQty = Number(currentData?.quantity || 0);
-        
+
         let isNegativeOverride = false;
         if (isSub) {
           if (Number(currentData?.qc_hold_qty || 0) > 0) assertAvailable(currentData, validQty, scannedItem.item_name);
@@ -83,7 +91,7 @@ export async function POST(request: NextRequest) {
             }
           }
         }
-        
+
         const newQty = actionType === 'add' ? currentQty + validQty : currentQty - validQty;
         if (newQty < 0 && !isNegativeOverride) {
           if (allow_negative === true) {
@@ -96,6 +104,7 @@ export async function POST(request: NextRequest) {
         }
 
         const lotCtx = isSub ? await readLotOutCtx(transaction, adminDb, userCompanyCode, listId, scannedItem.id, currentData) : undefined;
+        await assertSerialStatesInTx(transaction, adminDb, userCompanyCode, listId, scannedItem.id, actionType, targetSerials);
 
         const txRef = adminDb.collection("Companies").doc(userCompanyCode).collection("Inventory_Transactions").doc();
         const itDoc: Record<string, any> = {
@@ -134,17 +143,7 @@ export async function POST(request: NextRequest) {
           } : {}),
         });
 
-        if (actionType === 'add' && serialsToAdd) {
-          serialsToAdd.forEach((serial: string) => {
-            const sDocRef = adminDb.collection("Companies").doc(userCompanyCode).collection("Lists").doc(listId).collection("Items").doc(scannedItem.id).collection("Serials").doc(serial);
-            transaction.set(sDocRef, { serial_number: serial, status: "IN", created_at: FieldValue.serverTimestamp(), created_by: verifiedUid });
-          });
-        } else if (actionType === 'subtract' && selectedSerialsToSubtract) {
-          selectedSerialsToSubtract.forEach((serial: string) => {
-            const sDocRef = adminDb.collection("Companies").doc(userCompanyCode).collection("Lists").doc(listId).collection("Items").doc(scannedItem.id).collection("Serials").doc(serial);
-            transaction.update(sDocRef, { status: "OUT", updated_at: FieldValue.serverTimestamp(), updated_by: verifiedUid });
-          });
-        }
+        applySerialWritesInTx(transaction, adminDb, userCompanyCode, listId, scannedItem.id, actionType, verifiedUid, FieldValue.serverTimestamp(), targetSerials);
       });
     }, mismatchCtx);
 
@@ -152,6 +151,11 @@ export async function POST(request: NextRequest) {
   } catch (caught: unknown) {
     console.error("Error in POST /api/warehouse/barcode:", caught);
     const reason = caught instanceof Error ? caught.message : '';
+    if (caught instanceof SerialStateError || (caught as any)?.code === 'SERIAL_ALREADY_IN' || (caught as any)?.code === 'SERIAL_NOT_IN_STOCK') {
+      const code = (caught as any).code || 'SERIAL_STATE_ERROR';
+      const msg = (caught as Error).message || code;
+      return NextResponse.json({ error: msg, code }, { status: 409 });
+    }
     if (caught instanceof QcHoldInsufficientError || (caught as { code?: string })?.code === 'QC_HOLD_INSUFFICIENT') {
       return NextResponse.json({ error: reason, code: "QC_HOLD_INSUFFICIENT" }, { status: 409 });
     }
