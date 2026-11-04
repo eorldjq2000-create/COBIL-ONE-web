@@ -7,21 +7,20 @@ import { callRelay, assertRelayAllowed, RelayCallDeps } from './relayClient';
 import { EdiServiceError, ActorContext } from './partnerService';
 
 export interface SendAsnDeps {
-  nowMs?: number;
-  sleepFn?: (ms: number) => Promise<void>;
-  fetchFn?: typeof fetch;
-  relayUrl?: string;
-  hmacSecret?: string;
-  allowedHostsCsv?: string;
-  envSecretKeyB64?: string;
-  timeoutMs?: number;
+  nowMs?: number; sleepFn?: (ms: number) => Promise<void>; fetchFn?: typeof fetch;
+  relayUrl?: string; hmacSecret?: string; allowedHostsCsv?: string; envSecretKeyB64?: string;
+  timeoutMs?: number; env?: Record<string, string | undefined>;
 }
 
 export interface SendAsnResult {
-  status: 'SENT' | 'FAILED';
-  attempts: number;
-  error_code?: string;
-  mock?: boolean;
+  status: 'SENT' | 'FAILED'; attempts: number; error_code?: string; mock?: boolean;
+}
+
+export function isProductionServer(env?: Record<string, string | undefined>): boolean {
+  const vEnv = env?.VERCEL_ENV ?? process.env.VERCEL_ENV;
+  if (vEnv === 'production') return true;
+  if (vEnv === 'preview' || vEnv === 'development') return false;
+  return (env?.NODE_ENV ?? process.env.NODE_ENV) === 'production';
 }
 
 export async function sendAsn(
@@ -60,6 +59,9 @@ export async function sendAsn(
     if (!canSeeDoc(actor.userData, switchOn, partner, actor.uid)) throw new EdiServiceError(404, 'PARTNER_NOT_FOUND');
     if (partner.status === 'PAUSED') throw new EdiServiceError(409, 'PARTNER_PAUSED');
     if (partner.transport === 'PORTAL') throw new EdiServiceError(400, 'USE_PORTAL_EXPORT');
+    if (partner.transport === 'VAN' && isProductionServer(deps?.env)) {
+      throw new EdiServiceError(409, 'VAN_NOT_AVAILABLE');
+    }
 
     if (doc.status === 'SENDING' && typeof doc.lease_until === 'number' && doc.lease_until > nowMs) {
       throw new EdiServiceError(409, 'SEND_IN_PROGRESS');

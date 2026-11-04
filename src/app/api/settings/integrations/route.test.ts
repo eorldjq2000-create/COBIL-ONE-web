@@ -132,4 +132,55 @@ describe('GET /api/settings/integrations', () => {
     const data = await res.json();
     expect(data.rows).toHaveLength(12);
   });
+
+  it('EDI 상태: 중계 활성 & SFTP 거래처 수에 따른 CONNECTED / NOT_CONNECTED 반환 (§EDI-1)', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200, uid: 'u-admin', userData: { company_code: 'COMP_EDI', role: 'admin' },
+    });
+    mocks.isCodefCardEnabledFor.mockResolvedValue(false);
+    mocks.getConnectionDoc.mockResolvedValue(null);
+
+    docGetMock.mockImplementation((path: string) => {
+      if (path === 'system_config/global_apis') {
+        return Promise.resolve({ exists: true, data: () => ({ edi_relay_enabled: true }) });
+      }
+      return Promise.resolve({ exists: false, data: () => null });
+    });
+
+    // 1) SFTP 파트너 1건 -> CONNECTED
+    mocks.getAdminDb.mockReturnValue({
+      doc: vi.fn((path: string) => ({ get: () => docGetMock(path) })),
+      collection: vi.fn((col: string) => ({
+        doc: vi.fn(() => ({
+          collection: vi.fn(() => ({
+            get: async () => ({ docs: [{ data: () => ({ transport: 'SFTP', status: 'LIVE' }) }] }),
+          })),
+        })),
+        where: vi.fn(() => ({ get: async () => ({ docs: [] }) })),
+      })),
+    });
+
+    const res1 = await GET(createRequest());
+    const data1 = await res1.json();
+    const ediRow1 = data1.rows.find((r: any) => r.id === 'edi');
+    expect(ediRow1).toEqual({ id: 'edi', state: 'CONNECTED', detail: '중계 서버 자동 전송' });
+
+    // 2) SFTP 파트너 0건 -> NOT_CONNECTED
+    mocks.getAdminDb.mockReturnValue({
+      doc: vi.fn((path: string) => ({ get: () => docGetMock(path) })),
+      collection: vi.fn((col: string) => ({
+        doc: vi.fn(() => ({
+          collection: vi.fn(() => ({
+            get: async () => ({ docs: [{ data: () => ({ transport: 'SFTP', status: 'PAUSED' }) }] }),
+          })),
+        })),
+        where: vi.fn(() => ({ get: async () => ({ docs: [] }) })),
+      })),
+    });
+
+    const res2 = await GET(createRequest());
+    const data2 = await res2.json();
+    const ediRow2 = data2.rows.find((r: any) => r.id === 'edi');
+    expect(ediRow2).toEqual({ id: 'edi', state: 'NOT_CONNECTED', detail: '거래처 등록 필요' });
+  });
 });

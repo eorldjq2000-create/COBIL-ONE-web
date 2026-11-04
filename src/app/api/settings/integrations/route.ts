@@ -118,6 +118,28 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // 10. EDI relay & active SFTP partners count
+    const ediRelayEnabled = Boolean(globalData?.edi_relay_enabled);
+    let ediSftpPartners = 0;
+    if (typeof adminDb.collection === 'function') {
+      try {
+        const compRef = adminDb.collection('Companies');
+        const cDoc = typeof compRef?.doc === 'function' ? compRef.doc(cc) : null;
+        if (cDoc && typeof cDoc.collection === 'function') {
+          const pSnap = await cDoc.collection('EdiPartners').get();
+          for (const pDoc of pSnap?.docs || []) {
+            const pd: any = pDoc.data();
+            if (pd?.archived_at) continue;
+            if (pd?.transport !== 'SFTP') continue;
+            if (pd?.status === 'PAUSED') continue;
+            ediSftpPartners++;
+          }
+        }
+      } catch {
+        ediSftpPartners = 0;
+      }
+    }
+
     const rows = buildIntegrationRows({
       trackingConfigured,
       dhlKey,
@@ -134,6 +156,8 @@ export async function GET(req: NextRequest) {
       activeEndpoints,
       webhookFailing,
       webhookKeyConfigured,
+      ediRelayEnabled,
+      ediSftpPartners,
       parcel: { trackingProvider, approvedContracts },
     });
 

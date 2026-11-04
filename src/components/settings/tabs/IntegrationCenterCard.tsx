@@ -63,6 +63,8 @@ function getIntegrationDetail(detail: string, t: (k: string) => string): string 
     case '합계표 엑셀 업로드': return t('합계표 엑셀 업로드');
     case '엑셀 업로드': return t('엑셀 업로드');
     case '포털 양식': return t('포털 양식');
+    case '중계 서버 자동 전송': return t('중계 서버 자동 전송');
+    case '거래처 등록 필요': return t('거래처 등록 필요');
     case '개발 중 — 파트너사 연동 준비 중': return t('개발 중 — 파트너사 연동 준비 중');
     case '개발 중 — REST API 릴리즈 예정': return t('개발 중 — REST API 릴리즈 예정');
     case '유료 요금제에서 사용 가능': return t('유료 요금제에서 사용 가능');

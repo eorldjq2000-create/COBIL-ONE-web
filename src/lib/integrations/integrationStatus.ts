@@ -27,6 +27,8 @@ export interface BuildIntegrationRowsInput {
   activeEndpoints?: number;
   webhookFailing?: boolean;
   webhookKeyConfigured?: boolean;
+  ediRelayEnabled?: boolean;
+  ediSftpPartners?: number;
   parcel?: {
     trackingProvider: 'taekbae' | 'sweettracker' | null;
     approvedContracts: number;
@@ -38,6 +40,13 @@ function taxInvoiceRow(mode: BuildIntegrationRowsInput['taxInvoiceProvider']): I
   if (mode === 'test') return { id: 'tax_invoice', state: 'CONNECTED', detail: '팝빌 시험 모드 — 국세청 미전송' };
   if (mode === 'mock') return { id: 'tax_invoice', state: 'MANUAL', detail: '모의 발행만 가능 — 국세청 미전송' };
   return { id: 'tax_invoice', state: 'MANUAL', detail: '대장 등록 — 국세청 미전송, 자동 발행 준비 중' };
+}
+
+function ediRow(relayEnabled?: boolean, sftpPartners?: number): IntegrationRow {
+  if (!relayEnabled) return { id: 'edi', state: 'MANUAL', detail: '포털 양식' };
+  const partners = typeof sftpPartners === 'number' ? sftpPartners : 0;
+  if (partners >= 1) return { id: 'edi', state: 'CONNECTED', detail: '중계 서버 자동 전송' };
+  return { id: 'edi', state: 'NOT_CONNECTED', detail: '거래처 등록 필요' };
 }
 
 export function buildIntegrationRows(input: BuildIntegrationRowsInput): IntegrationRow[] {
@@ -134,11 +143,7 @@ export function buildIntegrationRows(input: BuildIntegrationRowsInput): Integrat
       state: 'MANUAL',
       detail: '엑셀 업로드',
     },
-    {
-      id: 'edi',
-      state: 'MANUAL',
-      detail: '포털 양식',
-    },
+    ediRow(input.ediRelayEnabled, input.ediSftpPartners),
     {
       id: 'webhook',
       state: webhookState,
