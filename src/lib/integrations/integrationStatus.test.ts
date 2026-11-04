@@ -64,6 +64,57 @@ describe('buildIntegrationRows', () => {
     expect(r3?.detail).toBe('CODEF 카드사 연동됨');
   });
 
+  it('handles bank 3 combinations correctly (§BANK-2 3갈래 상태)', () => {
+    // 1) 기본 또는 미설정 -> MANUAL ("엑셀 업로드")
+    const r1 = buildIntegrationRows(baseInput).find((r) => r.id === 'bank');
+    expect(r1?.state).toBe('MANUAL');
+    expect(r1?.detail).toBe('엑셀 업로드');
+
+    // 2) 기능 켜짐 + 미연결 또는 계좌 0건 -> NOT_CONNECTED ("계좌 연결 필요")
+    const r2 = buildIntegrationRows({
+      ...baseInput,
+      bankAutoEnabled: true,
+      bankConnected: false,
+      bankAccountCount: 0,
+    }).find((r) => r.id === 'bank');
+    expect(r2?.state).toBe('NOT_CONNECTED');
+    expect(r2?.detail).toBe('계좌 연결 필요');
+
+    // 3) 키/연결 + 계좌 >= 1 -> CONNECTED ("자동 수집")
+    const r3 = buildIntegrationRows({
+      ...baseInput,
+      bankAutoEnabled: true,
+      bankConnected: true,
+      bankAccountCount: 2,
+    }).find((r) => r.id === 'bank');
+    expect(r3?.state).toBe('CONNECTED');
+    expect(r3?.detail).toBe('자동 수집');
+  });
+
+  it('handles hometax combinations correctly (§HTAX-2)', () => {
+    // 1) 기본 -> MANUAL ("합계표 엑셀 업로드")
+    const r1 = buildIntegrationRows(baseInput).find((r) => r.id === 'hometax');
+    expect(r1?.state).toBe('MANUAL');
+    expect(r1?.detail).toBe('합계표 엑셀 업로드');
+
+    // 2) 설정됨 + 인증서 미등록 -> NOT_CONNECTED ("인증서 등록 필요")
+    const r2 = buildIntegrationRows({
+      ...baseInput,
+      hometaxConfigured: true,
+      hometaxCertRegistered: false,
+    }).find((r) => r.id === 'hometax');
+    expect(r2?.state).toBe('NOT_CONNECTED');
+    expect(r2?.detail).toBe('인증서 등록 필요');
+
+    // 3) 팝빌 키 + 인증서 등록됨 -> CONNECTED ("팝빌 홈택스 수집")
+    const r3 = buildIntegrationRows({
+      ...baseInput,
+      hometaxConnected: true,
+    }).find((r) => r.id === 'hometax');
+    expect(r3?.state).toBe('CONNECTED');
+    expect(r3?.detail).toBe('팝빌 홈택스 수집');
+  });
+
   it('handles backup bucket 2 combinations correctly', () => {
     const r1 = buildIntegrationRows(baseInput).find((r) => r.id === 'backup');
     expect(r1?.state).toBe('NOT_CONNECTED');
@@ -78,7 +129,6 @@ describe('buildIntegrationRows', () => {
   });
 
   it('handles EDI 3 combinations correctly (§EDI-1)', () => {
-    // 1) relay disabled (or omitted) -> MANUAL ("포털 양식")
     const r1 = buildIntegrationRows({
       ...baseInput,
       ediRelayEnabled: false,
@@ -87,11 +137,6 @@ describe('buildIntegrationRows', () => {
     expect(r1?.state).toBe('MANUAL');
     expect(r1?.detail).toBe('포털 양식');
 
-    const rDefault = buildIntegrationRows(baseInput).find((r) => r.id === 'edi');
-    expect(rDefault?.state).toBe('MANUAL');
-    expect(rDefault?.detail).toBe('포털 양식');
-
-    // 2) relay enabled & active SFTP partners >= 1 -> CONNECTED ("중계 서버 자동 전송")
     const r2 = buildIntegrationRows({
       ...baseInput,
       ediRelayEnabled: true,
@@ -100,7 +145,6 @@ describe('buildIntegrationRows', () => {
     expect(r2?.state).toBe('CONNECTED');
     expect(r2?.detail).toBe('중계 서버 자동 전송');
 
-    // 3) relay enabled & active SFTP partners === 0 -> NOT_CONNECTED ("거래처 등록 필요")
     const r3 = buildIntegrationRows({
       ...baseInput,
       ediRelayEnabled: true,

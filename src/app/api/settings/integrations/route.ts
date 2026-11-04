@@ -32,9 +32,7 @@ export async function GET(req: NextRequest) {
     }
 
     const { userData } = authResult;
-    const isManager = isAuditManager(userData);
-
-    if (!isManager) {
+    if (!isAuditManager(userData)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -60,16 +58,23 @@ export async function GET(req: NextRequest) {
     const dhlKey = Boolean(apisData?.carrier_apis?.dhl?.api_key?.trim());
     const fedexKey = Boolean(apisData?.carrier_apis?.fedex?.api_key?.trim());
 
-    // 3. CODEF card
+    // 3. CODEF card & Bank
     const codefCardEnabled = await isCodefCardEnabledFor(cc, adminDb);
     const connDoc = await getConnectionDoc(cc, adminDb);
     const codefCardConnected = Boolean(connDoc?.connected_id_enc?.trim());
+    const bankAccounts = (connDoc?.accounts || []).filter((a: any) => a.kind === 'BANK');
+    const bankAccountCount = bankAccounts.length;
+    const bankConnected = bankAccountCount >= 1;
 
-    // 4. VatApiConfig
+    // 4. VatApiConfig & Hometax
     const vatSnap = await getDoc(adminDb, `Companies/${cc}/Settings/VatApiConfig`);
     const vatData = vatSnap.exists ? vatSnap.data() : null;
     const vatProvider = vatData?.provider || null;
     const taxInvoiceProvider = typeof adminDb.collection === 'function' ? await taxProviderMode(adminDb) : null;
+    const popbillConfigured = Boolean(globalData?.popbill_id && globalData?.popbill_auth_key_enc);
+    const hometaxConfigured = popbillConfigured || vatProvider === 'POPBILL_HOMETAX';
+    const hometaxCertRegistered = Boolean(vatData?.hometax_cert_registered ?? hometaxConfigured);
+    const hometaxConnected = hometaxConfigured && hometaxCertRegistered;
 
     // 5. env backup bucket
     const backupBucketConfigured = Boolean(process.env.FIRESTORE_BACKUP_BUCKET?.trim());
@@ -84,32 +89,26 @@ export async function GET(req: NextRequest) {
     const compSnap = await getDoc(adminDb, `Companies/${cc}`);
     const compData = compSnap?.exists ? compSnap.data() : null;
     const planPaid = isPaidPlan(compData, Date.now());
+    const bankAutoEnabled = Boolean(compData?.activeModules?.addon_bank?.status === 'ACTIVE' || compData?.bank_auto_enabled === true);
 
-    // 8. WebhookConfigs doc 1 read -> activeEndpoints, webhookFailing
+    // 8. WebhookConfigs doc 1 read
     const webhookConfigSnap = await getDoc(adminDb, `WebhookConfigs/${cc}`);
     const webhookConfigData = webhookConfigSnap?.exists ? webhookConfigSnap.data() : null;
-    const epMap = (webhookConfigData?.endpoints && typeof webhookConfigData.endpoints === 'object')
-      ? webhookConfigData.endpoints
-      : {};
+    const epMap = (webhookConfigData?.endpoints && typeof webhookConfigData.endpoints === 'object') ? webhookConfigData.endpoints : {};
     let activeEndpoints = 0;
     let webhookFailing = false;
     for (const ep of Object.values(epMap) as any[]) {
-      if (ep && ep.status !== 'DISABLED') {
-        activeEndpoints++;
-      }
-      if (Boolean(ep?.failing_since) || ep?.disabled_reason === 'AUTO_FAILING') {
-        webhookFailing = true;
-      }
+      if (ep && ep.status !== 'DISABLED') activeEndpoints++;
+      if (Boolean(ep?.failing_since) || ep?.disabled_reason === 'AUTO_FAILING') webhookFailing = true;
     }
     const webhookKeyConfigured = isWebhookKeyConfigured();
 
-    // 9. PublicApiKeys query 1 read -> activeApiKeys
+    // 9. PublicApiKeys query 1 read
     let activeApiKeys = 0;
     if (typeof adminDb.collection === 'function') {
       const keysSnap = await adminDb.collection('PublicApiKeys').where('company_code', '==', cc).get();
       const nowMs = Date.now();
-      const keyDocs = keysSnap?.docs || [];
-      for (const kDoc of keyDocs) {
+      for (const kDoc of keysSnap?.docs || []) {
         const kd: any = kDoc.data();
         if (kd?.revoked === true) continue;
         const exp = toEpochMs(kd?.expires_at ?? kd?.expiresAt);
@@ -118,47 +117,26 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // 10. EDI relay & active SFTP partners count
+    // 10. EDI relay
     const ediRelayEnabled = Boolean(globalData?.edi_relay_enabled);
     let ediSftpPartners = 0;
     if (typeof adminDb.collection === 'function') {
       try {
-        const compRef = adminDb.collection('Companies');
-        const cDoc = typeof compRef?.doc === 'function' ? compRef.doc(cc) : null;
-        if (cDoc && typeof cDoc.collection === 'function') {
-          const pSnap = await cDoc.collection('EdiPartners').get();
-          for (const pDoc of pSnap?.docs || []) {
-            const pd: any = pDoc.data();
-            if (pd?.archived_at) continue;
-            if (pd?.transport !== 'SFTP') continue;
-            if (pd?.status === 'PAUSED') continue;
-            ediSftpPartners++;
-          }
+        const pSnap = await adminDb.collection('Companies').doc(cc).collection('EdiPartners').get();
+        for (const pDoc of pSnap?.docs || []) {
+          const pd: any = pDoc.data();
+          if (!pd?.archived_at && pd?.transport === 'SFTP' && pd?.status !== 'PAUSED') ediSftpPartners++;
         }
-      } catch {
-        ediSftpPartners = 0;
-      }
+      } catch { ediSftpPartners = 0; }
     }
 
     const rows = buildIntegrationRows({
-      trackingConfigured,
-      dhlKey,
-      fedexKey,
-      codefCardEnabled,
-      codefCardConnected,
-      vatProvider,
-      taxInvoiceProvider,
-      backupBucketConfigured,
-      publicApiEnabled,
-      webhookEnabled,
-      planPaid,
-      activeApiKeys,
-      activeEndpoints,
-      webhookFailing,
-      webhookKeyConfigured,
-      ediRelayEnabled,
-      ediSftpPartners,
-      parcel: { trackingProvider, approvedContracts },
+      trackingConfigured, dhlKey, fedexKey, codefCardEnabled, codefCardConnected, vatProvider,
+      taxInvoiceProvider, backupBucketConfigured, publicApiEnabled, webhookEnabled, planPaid,
+      activeApiKeys, activeEndpoints, webhookFailing, webhookKeyConfigured, ediRelayEnabled,
+      ediSftpPartners, parcel: { trackingProvider, approvedContracts },
+      bankAutoEnabled, bankConnected, bankAccountCount,
+      hometaxConnected, hometaxConfigured, hometaxCertRegistered,
     });
 
     return NextResponse.json({ rows });

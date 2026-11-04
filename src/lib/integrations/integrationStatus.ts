@@ -18,7 +18,6 @@ export interface BuildIntegrationRowsInput {
   codefCardConnected: boolean;
   vatProvider: string | null;
   backupBucketConfigured: boolean;
-  /** TI-3: 서버 공급자 모드(키 복호화까지 성공했을 때만). 없으면 수동(대장 기록) */
   taxInvoiceProvider?: 'live' | 'test' | 'mock' | null;
   publicApiEnabled?: boolean;
   webhookEnabled?: boolean;
@@ -33,6 +32,12 @@ export interface BuildIntegrationRowsInput {
     trackingProvider: 'taekbae' | 'sweettracker' | null;
     approvedContracts: number;
   };
+  bankAutoEnabled?: boolean;
+  bankConnected?: boolean;
+  bankAccountCount?: number;
+  hometaxConnected?: boolean;
+  hometaxConfigured?: boolean;
+  hometaxCertRegistered?: boolean;
 }
 
 function taxInvoiceRow(mode: BuildIntegrationRowsInput['taxInvoiceProvider']): IntegrationRow {
@@ -47,6 +52,28 @@ function ediRow(relayEnabled?: boolean, sftpPartners?: number): IntegrationRow {
   const partners = typeof sftpPartners === 'number' ? sftpPartners : 0;
   if (partners >= 1) return { id: 'edi', state: 'CONNECTED', detail: '중계 서버 자동 전송' };
   return { id: 'edi', state: 'NOT_CONNECTED', detail: '거래처 등록 필요' };
+}
+
+function bankRow(bankAutoEnabled?: boolean, bankConnected?: boolean, bankAccountCount?: number): IntegrationRow {
+  const count = typeof bankAccountCount === 'number' ? bankAccountCount : (bankConnected ? 1 : 0);
+  if (bankConnected && count >= 1) {
+    return { id: 'bank', state: 'CONNECTED', detail: '자동 수집' };
+  }
+  if (bankAutoEnabled) {
+    return { id: 'bank', state: 'NOT_CONNECTED', detail: '계좌 연결 필요' };
+  }
+  return { id: 'bank', state: 'MANUAL', detail: '엑셀 업로드' };
+}
+
+function hometaxRow(hometaxConnected?: boolean, hometaxConfigured?: boolean, hometaxCertRegistered?: boolean): IntegrationRow {
+  const isConnected = Boolean(hometaxConnected || (hometaxConfigured && hometaxCertRegistered));
+  if (isConnected) {
+    return { id: 'hometax', state: 'CONNECTED', detail: '팝빌 홈택스 수집' };
+  }
+  if (hometaxConfigured && hometaxCertRegistered === false) {
+    return { id: 'hometax', state: 'NOT_CONNECTED', detail: '인증서 등록 필요' };
+  }
+  return { id: 'hometax', state: 'MANUAL', detail: '합계표 엑셀 업로드' };
 }
 
 export function buildIntegrationRows(input: BuildIntegrationRowsInput): IntegrationRow[] {
@@ -133,16 +160,8 @@ export function buildIntegrationRows(input: BuildIntegrationRowsInput): Integrat
         : '회사 설정에서 켜기',
     },
     taxInvoiceRow(input.taxInvoiceProvider),
-    {
-      id: 'hometax',
-      state: 'MANUAL',
-      detail: '합계표 엑셀 업로드',
-    },
-    {
-      id: 'bank',
-      state: 'MANUAL',
-      detail: '엑셀 업로드',
-    },
+    hometaxRow(input.hometaxConnected, input.hometaxConfigured, input.hometaxCertRegistered),
+    bankRow(input.bankAutoEnabled, input.bankConnected, input.bankAccountCount),
     ediRow(input.ediRelayEnabled, input.ediSftpPartners),
     {
       id: 'webhook',
