@@ -34,6 +34,10 @@ const mocks = vi.hoisted(() => {
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebaseAdmin', () => ({ db: mocks.mockDb }));
 vi.mock('@/lib/mrp/mrpDataLoader', () => ({ loadMrpInput: mocks.loadMrpInput }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkViewPermission: vi.fn().mockResolvedValue(true),
+  checkWritePermission: vi.fn().mockResolvedValue(true),
+}));
 
 import { POST } from './route';
 
@@ -50,7 +54,7 @@ describe('POST /api/mrp/explode (MC3 runs & loader integration)', () => {
     vi.clearAllMocks();
     mocks.store.clear();
     mocks.accessedPaths.length = 0;
-    mocks.verifyUser.mockResolvedValue({ status: 200, userData: { company_code: 'COMP-A', uid: 'user-1' }, uid: 'user-1' });
+    mocks.verifyUser.mockResolvedValue({ status: 200, userData: { company_code: 'COMP-A', role: 'admin', uid: 'user-1' }, uid: 'user-1' });
   });
 
   it('productId 경로: 로더 호출(목)·엔진 결과·MrpRuns set 1회, 협력사 미포함, vendorStatus 확인', async () => {

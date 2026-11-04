@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => {
 
   return {
     verifyUser: vi.fn(),
+    checkViewPermission: vi.fn(),
     mockDb,
     getDocMock,
     getQueryMock,
@@ -35,12 +36,21 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebaseAdmin', () => ({ db: mocks.mockDb }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkViewPermission: mocks.checkViewPermission,
+}));
 
 import { GET } from './route';
 
 describe('GET /api/mrp/runs', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.checkViewPermission.mockResolvedValue(true);
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'u-admin',
+      userData: { company_code: 'COMP-A', role: 'admin' },
+    });
   });
 
   it('인증 없음 401 반환', async () => {
@@ -52,12 +62,21 @@ describe('GET /api/mrp/runs', () => {
     expect(res.status).toBe(401);
   });
 
-  it('목록 20개 제한 및 정렬 조회', async () => {
+  it('조회 권한 없는 직원 403 반환', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
-      userData: { company_code: 'COMP-A' },
+      uid: 'u-staff',
+      userData: { company_code: 'COMP-A', role: 'staff' },
     });
+    mocks.checkViewPermission.mockResolvedValue(false);
 
+    const req = new NextRequest('http://localhost:3000/api/mrp/runs');
+    const res = await GET(req);
+
+    expect(res.status).toBe(403);
+  });
+
+  it('목록 20개 제한 및 정렬 조회', async () => {
     const mockDocs = [
       {
         id: 'run-1',
@@ -91,11 +110,6 @@ describe('GET /api/mrp/runs', () => {
   });
 
   it('runId 단건 조회 성공', async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      userData: { company_code: 'COMP-A' },
-    });
-
     mocks.getDocMock.mockResolvedValue({
       exists: true,
       id: 'run-target',
@@ -123,11 +137,6 @@ describe('GET /api/mrp/runs', () => {
   });
 
   it('없는 runId 조회 시 404 반환', async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      userData: { company_code: 'COMP-A' },
-    });
-
     mocks.getDocMock.mockResolvedValue({
       exists: false,
     });

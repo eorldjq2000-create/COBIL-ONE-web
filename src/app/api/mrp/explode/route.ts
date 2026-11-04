@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
+import { checkViewPermission, checkWritePermission } from '@/utils/permissions/serverPermissions';
 import { explodeBOM, BOMNode } from '@/lib/mrp/bomExplosionEngine';
 import { loadMrpInput } from '@/lib/mrp/mrpDataLoader';
 import { kstDateStringAfterDays } from '@/lib/kst';
@@ -25,8 +26,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '유효한 목표 생산 수량을 입력해야 합니다.' }, { status: 400 });
     }
 
-    // 1. bomTree(클라이언트 트리) 경로 — 기존 동작 유지(계산만, 저장 안 함, runId 없음)
+    const uid = authResult.uid || (authResult.userData && authResult.userData.uid) || '';
+    const callerRole = authResult.userData.role as string | undefined;
+    const isMasterOrAdmin = callerRole === 'master' || callerRole === 'admin';
+
+    // 1. bomTree(클라이언트 트리) 경로 — 조회 권한(canViewProduction) 필요
     if (bomTree && Array.isArray(bomTree) && bomTree.length > 0) {
+      const canView =
+        isMasterOrAdmin ||
+        (await checkViewPermission(uid, userCompanyCode, 'canViewProduction', db, authResult.userData));
+      if (!canView) {
+        return NextResponse.json({ error: '생산/MRP 조회 권한이 없습니다. (권한: canViewProduction)' }, { status: 403 });
+      }
+
       const effectiveDueDate = targetDueDate || kstDateStringAfterDays(14);
       const { materials, hasCircularRef, totalEstimatedCost } = explodeBOM(
         bomTree as BOMNode[],
@@ -44,10 +56,18 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. productId 경로
+    // 2. productId 경로 — 실행/저장 권한(master|admin || canWriteProduction || canManageWarehouse) 필요
     const targetProductId = productId ? String(productId).trim() : '';
     if (!targetProductId) {
       return NextResponse.json({ error: 'bomTree 또는 제품 ID(productId)가 필요합니다.' }, { status: 400 });
+    }
+
+    const canWrite =
+      isMasterOrAdmin ||
+      (await checkWritePermission(uid, userCompanyCode, 'canWriteProduction', db)) ||
+      (await checkWritePermission(uid, userCompanyCode, 'canManageWarehouse', db));
+    if (!canWrite) {
+      return NextResponse.json({ error: '생산/MRP 실행 권한이 없습니다. (권한: canWriteProduction)' }, { status: 403 });
     }
 
     const effectiveDueDate = targetDueDate || kstDateStringAfterDays(14);
@@ -97,7 +117,7 @@ export async function POST(req: NextRequest) {
       };
     });
 
-    const createdBy = authResult.uid || (authResult.userData && authResult.userData.uid) || '';
+    const createdBy = uid;
     await saveMrpRun(db, userCompanyCode, runId, {
       source: { type: 'MANUAL' },
       productId: targetProductId,
