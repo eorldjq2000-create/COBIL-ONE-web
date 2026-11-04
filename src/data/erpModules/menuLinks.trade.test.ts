@@ -24,7 +24,7 @@ describe('T-7c trade document menu links', () => {
   it('places both in the trade category group with the trade feature mapping', () => {
     const cats = getErpCategories(dummyT, allOn);
     const trade = cats.find(c => c.key === 'cat-sales-purchase')!.groups.find(g => g.key === 'trade')!;
-    expect(trade.items.map(i => i.key)).toEqual(['trade-docs', 'trade-lc', 'trade']);
+    expect(trade.items.map(i => i.key)).toEqual(['trade-docs', 'trade-lc', 'trade', 'trade-imports']);
     expect(trade.items[0].href).toBe('/orders/trade-docs');
     expect(trade.items[1].href).toBe('/orders/trade-docs/lc');
     expect(MENU_ITEM_FEATURE['scm.trade-docs']).toBe('trade');

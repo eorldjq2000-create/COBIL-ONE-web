@@ -17,7 +17,8 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
             { key: "dashboard", href: "/warehouse", label: t('sub.warehouse.dashboard') },
             { key: "listsMaster", href: "/warehouse/lists/master", label: t('sub.warehouse.listsMaster') || t('wh.listsMaster') || '전체 재고 목록' },
             { key: "shorts", href: "/warehouse/shorts", label: t('sub.warehouse.shorts') || t('wh.shorts') || '재고 부족 리포트' },
-            { key: "inventory-audit", href: "/orders/inventory-audit", label: t('sub.scm.audit') }
+            { key: "inventory-audit", href: "/orders/inventory-audit", label: t('sub.scm.audit') },
+            { key: "serials", href: "/warehouse/serials", label: t('시리얼 번호 관리') }
           ]
         },
         {
@@ -69,7 +70,8 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
             { key: "quality-claims", href: "/orders/quality-claims", label: t('sub.scm.claims') || '품질 하자 클레임' },
             { key: "trade-docs", href: "/orders/trade-docs", label: t('sub.scm.trade_docs') || '무역 서류' },
             { key: "trade-lc", href: "/orders/trade-docs/lc", label: t('sub.scm.trade_lc') || '신용장 관리' },
-            { key: "trade", href: "/scm?tab=trade", label: t('widget.trade.title') || '무역 / L/C 신용장' }
+            { key: "trade", href: "/scm?tab=trade", label: t('widget.trade.title') || '무역 / L/C 신용장' },
+            { key: "trade-imports", href: "/orders/imports", label: t('수입관리') }
           ]
         }
       ]
@@ -86,9 +88,11 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
           label: t('group.production.plan') || "생산 계획 & BOM",
           items: [
             { key: "dashboard", href: "/production", label: t('sub.production.dashboard') },
+            { key: "forecast", href: "/production/forecast", label: t('수요예측') },
             { key: "mps", href: "/production/mps", label: t('sub.production.mps') || '기준 생산 계획 (MPS)' },
-            { key: "bom", href: "/production?tab=boms", label: t('sub.production.bom') },
-            { key: "mrp", href: "/production/mrp", label: t('sub.production.mrp') || '자재소요량 (MRP)' }
+            { key: "bom", href: "/production/bom", label: t('sub.production.bom') },
+            { key: "mrp", href: "/production/mrp", label: t('sub.production.mrp') || '자재소요량 (MRP)' },
+            { key: "crp", href: "/production/crp", label: t('능력소요계획(CRP)') }
           ]
         },
         {
@@ -98,8 +102,8 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
             { key: "routing", href: "/production/routing", label: t('sub.production.routing') || '공정/라우팅 관리' },
             { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') },
             { key: "shifts", href: "/production/shifts", label: t('sub.production.shifts') || '교대근무 관리' },
-            { key: "subcontract", href: "/production/subcontract", label: t('????') },
-            { key: "costing", href: "/production/costing", label: t('?? ??') }
+            { key: "subcontract", href: "/production/subcontract", label: t('외주발주') },
+            { key: "costing", href: "/production/costing", label: t('원가 관리') }
           ]
         },
         {

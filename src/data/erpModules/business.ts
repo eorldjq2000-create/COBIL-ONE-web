@@ -28,7 +28,8 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
           items: [
             { key: "shipments", href: "/sales?tab=shipment", label: t('sub.sales.shipments') || '영업 출하 관리' },
             { key: "pricing", href: "/sales?tab=pricing", label: t('sub.sales.pricing') || '거래처별 단가표' },
-            { key: "portal", href: "/sales?tab=portal", label: t('sub.sales.portal') || '고객 수주 포털' }
+            { key: "portal", href: "/sales?tab=portal", label: t('sub.sales.portal') || '고객 수주 포털' },
+            { key: "service", href: "/service", label: t('AS·서비스 관리') }
           ]
         }
       ]
@@ -106,6 +107,7 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
             { key: "contracts", href: "/hr/contracts", label: t('sub.hr.contracts') || '전자 근로계약서' },
             { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') || '4대보험 정산' },
             { key: "year-end", href: "/hr/year-end", label: t('sub.hr.year_end') || '연말정산' },
+            { key: "withholding", href: "/hr/withholding", label: t('원천세 신고 자료') },
             { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') || '채용 관리 (ATS)' },
             { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('sub.hr.recruiting_logs') || '채용 데이터 다운로드 이력' },
             { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation') || '360도 인사평가' },
@@ -147,7 +149,8 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
             { key: "tasks", href: "/collaboration?tab=tasks", label: t('sub.collaboration.tasks') || '프로젝트 작업 목록' },
             { key: "branches", href: "/collaboration?tab=branches", label: t('sub.collaboration.branches') || '지점별 업무 현황' },
             { key: "calendar", href: "/collaboration?tab=calendar", label: t('sub.collaboration.calendar') || '전사 공통 캘린더' },
-            { key: "notice", href: "/board/notice", label: t('sub.collaboration.notice') || t('nav.boardNotice') || '공지사항' }
+            { key: "notice", href: "/board/notice", label: t('sub.collaboration.notice') || t('nav.boardNotice') || '공지사항' },
+            { key: "documents", href: "/collaboration/documents", label: t('사내 문서함') }
           ]
         }
       ]
