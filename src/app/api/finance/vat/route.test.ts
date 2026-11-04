@@ -73,7 +73,7 @@ describe('/api/finance/vat', () => {
       mocks.verifyUser.mockResolvedValue({
         status: 200,
         uid: 'user-1',
-        userData: { company_code: 'COMP-A' },
+        userData: { company_code: 'COMP-A', role: 'admin' },
       });
       mocks.checkWritePermission.mockResolvedValue(false);
       mocks.getAdminDb.mockReturnValue({});
