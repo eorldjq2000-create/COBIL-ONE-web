@@ -16,6 +16,9 @@ const PRICE_FIELDS = new Set([
   'priceApproval',
   'priceQms',
   'pricePerToken',
+  'addon_hometax_monthly',
+  'addon_bank_monthly_per_account',
+  'tax_invoice_tokens_per_issue',
 ]);
 
 const DISCOUNT_FIELDS = new Set([

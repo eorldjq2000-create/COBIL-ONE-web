@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   MODULE_CATALOG,
   MODULE_IDS,
+  ADDON_CATALOG,
+  ADDON_IDS,
   getCatalogModule,
   isPurchasable,
+  isAddonModule,
 } from './moduleCatalog';
 
 describe('moduleCatalog', () => {
@@ -43,6 +46,38 @@ describe('moduleCatalog', () => {
       expect(module?.discountKey).toBe(expectedData.discountKey);
       expect(module?.sellable).toBe(expectedData.sellable);
     }
+  });
+
+  it('ADDON-1: 연동 옵션 2종 카탈로그 정의 및 회계 모듈 종속성 검증', () => {
+    expect(ADDON_IDS).toEqual(['addon_hometax', 'addon_bank']);
+    expect(ADDON_CATALOG).toHaveLength(2);
+
+    const hometax = getCatalogModule('addon_hometax');
+    expect(hometax).toBeDefined();
+    expect(hometax?.kind).toBe('ADDON');
+    expect(hometax?.price).toBe(40000);
+    expect(hometax?.priceKey).toBe('addon_hometax_monthly');
+    expect(hometax?.unit).toBe('COMPANY');
+
+    const bank = getCatalogModule('addon_bank');
+    expect(bank).toBeDefined();
+    expect(bank?.kind).toBe('ADDON');
+    expect(bank?.price).toBe(7000);
+    expect(bank?.priceKey).toBe('addon_bank_monthly_per_account');
+    expect(bank?.unit).toBe('ACCOUNT');
+
+    expect(isAddonModule('addon_hometax')).toBe(true);
+    expect(isAddonModule('addon_bank')).toBe(true);
+    expect(isAddonModule('core')).toBe(false);
+
+    // 회계 모듈 없이는 단독 구매 불가
+    expect(isPurchasable('addon_hometax')).toBe(false);
+    expect(isPurchasable('addon_hometax', {})).toBe(false);
+    // 회계 모듈이 활성 상태면 구매 가능
+    expect(isPurchasable('addon_hometax', { finance: { status: 'ACTIVE' } })).toBe(true);
+    expect(isPurchasable('addon_bank', { finance: { status: 'TRIAL' } })).toBe(true);
+    // 이번 선택에 회계 모듈이 포함되어 있으면 구매 가능
+    expect(isPurchasable('addon_hometax', {}, { finance: true })).toBe(true);
   });
 
   it('isPurchasable 판정: (scm, 없음)=true, (qms, 없음)=true, (core, 없음)=true (카드 18 B 판매 재개)', () => {

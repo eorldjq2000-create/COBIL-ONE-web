@@ -1,6 +1,7 @@
 import { computeSubscriptionTotal, normalizeCredits, SubscriptionPricingModule } from './subscriptionPricing';
 import { isSameModuleConfig } from './renewalEndDate';
 import { getSeatPriceKey, MODULE_IDS, type ModuleId } from './seatPolicy';
+import { ADDON_CATALOG } from '../subscription/moduleCatalog';
 
 export function computeMidTermCharge(params: {
   companyData: Record<string, unknown> | null | undefined;
@@ -34,7 +35,6 @@ export function computeMidTermCharge(params: {
     return { midTerm: false };
   }
 
-  // 카탈로그(판매 모듈 목록) 안의 모듈만 비교한다 — 카탈로그 밖 키는 무시.
   const activeMods = (companyData.activeModules || {}) as Record<string, any>;
   const moduleSeats = (companyData.moduleSeats || {}) as Record<string, any>;
   const toExtra = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -54,10 +54,36 @@ export function computeMidTermCharge(params: {
     if (wasActive && nowSelected && newExtra > oldExtra) upgrade = true;
     if (!wasActive) continue;
     oldSelectedMods[id] = true;
-    // 기존 좌석도 저장된 옛 단가가 아니라 현재 단가로 — 신규 좌석(newSeatAmount)과 같은 기준.
     const pKey = (MODULE_IDS as readonly string[]).includes(id) ? getSeatPriceKey(id as ModuleId) : null;
     const unitPrice = pKey && typeof pricingConfig[pKey] === 'number' ? (pricingConfig[pKey] as number) : 0;
     oldSeatAmount += oldExtra * unitPrice;
+  }
+
+  // ADDON-1: 연동 부가 옵션(홈택스, 은행) 업그레이드·다운그레이드 및 일할 금액 계산
+  let oldAddonAmount = 0;
+  let newAddonAmount = 0;
+  for (const addon of ADDON_CATALOG) {
+    const wasActive = activeMods[addon.id]?.status === 'ACTIVE';
+    const sel = (selectedModules as Record<string, unknown>)[addon.id];
+    const nowSelected = Boolean(sel);
+    const oldQty = wasActive ? Math.max(1, Number(activeMods[addon.id]?.qty || 1)) : 0;
+    const newQty = nowSelected
+      ? (typeof sel === 'number'
+          ? Math.max(1, sel)
+          : typeof sel === 'object' && sel !== null && 'qty' in sel
+            ? Math.max(1, Number((sel as { qty?: unknown }).qty))
+            : 1)
+      : 0;
+
+    if (wasActive && !nowSelected) downgrade = true;
+    if (wasActive && nowSelected && newQty < oldQty) downgrade = true;
+    if (!wasActive && nowSelected) upgrade = true;
+    if (wasActive && nowSelected && newQty > oldQty) upgrade = true;
+
+    const rawPrice = pricingConfig[addon.priceKey];
+    const unitPrice = typeof rawPrice === 'number' && Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : addon.price;
+    if (wasActive) oldAddonAmount += oldQty * unitPrice;
+    if (nowSelected) newAddonAmount += newQty * unitPrice;
   }
 
   if (downgrade) {
@@ -68,14 +94,13 @@ export function computeMidTermCharge(params: {
   }
 
   const oldTotal = computeSubscriptionTotal(modules, oldSelectedMods, 0, allowed, oldSeatAmount);
-  const oldMonthlyPrice = oldTotal.discountedPrice + oldSeatAmount;
+  const oldMonthlyPrice = oldTotal.discountedPrice + oldSeatAmount + oldAddonAmount;
 
   const newTotal = computeSubscriptionTotal(modules, selectedModules as Record<string, boolean>, 0, allowed, newSeatAmount);
-  const newMonthlyPrice = newTotal.discountedPrice + newSeatAmount;
+  const newMonthlyPrice = newTotal.discountedPrice + newSeatAmount + newAddonAmount;
 
   const delta = newMonthlyPrice - oldMonthlyPrice;
 
-  // 비율 상한 없음: 조기갱신으로 잔여가 30일을 넘으면 그만큼 더 받는다.
   const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
   const ratio = remainingMs / thirtyDaysMs;
   const amount = Math.max(100, Math.floor((ratio * Math.max(delta, 0)) / 10) * 10);

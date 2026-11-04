@@ -1,8 +1,11 @@
-import { MODULE_CATALOG } from '../subscription/moduleCatalog';
+import { MODULE_CATALOG, ADDON_CATALOG } from '../subscription/moduleCatalog';
 import { computeSubscriptionTotal } from './subscriptionPricing';
 import { MODULE_IDS, ModuleId, getSeatPriceKey } from './seatPolicy';
 
-export function calculateExpectedRenewalAmount(companyData: Record<string, any>, pricingCfg: Record<string, any>): number {
+export function calculateExpectedRenewalAmount(
+  companyData: Record<string, any>,
+  pricingCfg: Record<string, any>
+): number {
   const activeModules = companyData?.activeModules || {};
   const activeIds = MODULE_IDS.filter((m) => activeModules[m]?.status === 'ACTIVE');
   if (activeIds.length === 0) return 0;
@@ -26,7 +29,21 @@ export function calculateExpectedRenewalAmount(companyData: Record<string, any>,
     if (extraCount > 0 && unitPrice > 0) extraAmount += extraCount * unitPrice;
   }
 
-  const ALLOWED = new Set<string>(MODULE_CATALOG.map(m => m.id));
+  // ADDON-1: 연동 부가 옵션(홈택스, 은행 계좌 수량) 갱신 금액 합산
+  let addonAmount = 0;
+  for (const addon of ADDON_CATALOG) {
+    const activeAddon = activeModules[addon.id];
+    if (activeAddon?.status === 'ACTIVE') {
+      const qty = Math.max(1, Number(activeAddon.qty || 1));
+      const rawPrice = pricingCfg[addon.priceKey];
+      const unitPrice = typeof rawPrice === 'number' && Number.isFinite(rawPrice) && rawPrice >= 0
+        ? rawPrice
+        : addon.price;
+      addonAmount += unitPrice * qty;
+    }
+  }
+
+  const ALLOWED = new Set<string>(MODULE_CATALOG.map((m) => m.id));
   const subTotal = computeSubscriptionTotal(modules, selectedMap, 0, ALLOWED, extraAmount);
-  return subTotal.finalPrice;
+  return subTotal.finalPrice + addonAmount;
 }

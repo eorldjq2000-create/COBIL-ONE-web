@@ -17,7 +17,7 @@ const ok = (c: any, amount: number, proratedFromMonthly: number) => ({ midTerm: 
 
 describe('midTermProration', () => {
   const modules = mk(['inventory']).concat([{ id: 'accounting', price: 20000 }, { id: 'manager', price: 50000 }]);
-  const AB = [{ id: 'modA', price: 10000 }, { id: 'modB', price: 30000 }]; // delta 30000
+  const AB = [{ id: 'modA', price: 10000 }, { id: 'modB', price: 30000 }];
 
   it('(a) 남은 15일·delta 30000 → 15000', () => {
     const c = co(15, ['modA'], { modA: { extra: 0 } });
@@ -46,7 +46,7 @@ describe('midTermProration', () => {
 
   it('(f) 결과가 100 미만이면 100', () => {
     const c = co(15, ['modA'], { modA: { extra: 0 } });
-    expect(calc(c, ['modA', 'modB'], [{ id: 'modA', price: 10000 }, { id: 'modB', price: 100 }])).toEqual(ok(c, 100, 10100)); // 100 * 0.5 = 50 -> min 100
+    expect(calc(c, ['modA', 'modB'], [{ id: 'modA', price: 10000 }, { id: 'modB', price: 100 }])).toEqual(ok(c, 100, 10100));
   });
 
   it('(g) 남은 45일이면 상한 없이 delta × 1.5', () => {
@@ -56,13 +56,72 @@ describe('midTermProration', () => {
 
   it('(h) 좌석만 1개 추가(모듈 동일) → 좌석 단가×남은비율', () => {
     const c = co(15, ['inventory'], { inventory: { extra: 0 } });
-    expect(calc(c, ['inventory'], modules, { seats: { inventory: 1 }, seatAmt: 5000 })).toEqual(ok(c, 2500, 15000)); // delta 5000 × 0.5
+    expect(calc(c, ['inventory'], modules, { seats: { inventory: 1 }, seatAmt: 5000 })).toEqual(ok(c, 2500, 15000));
   });
 
   it('(j) extraUnitPrice 없으면 getSeatPriceKey(scm) 단가로 기존 좌석 월액 계산', () => {
     const c = co(15, ['scm'], { scm: { extra: 2 } });
     const res = calc(c, ['scm'], mk(['scm']), { seats: { scm: 3 }, seatAmt: 21000, cfg: { [getSeatPriceKey('scm')]: 7000 } });
-    expect(res).toEqual(ok(c, 3500, 31000)); // old = 10000 + 14000, new = 10000 + 21000 → delta 7000 × 0.5
+    expect(res).toEqual(ok(c, 3500, 31000));
+  });
+
+  describe('ADDON-1: 연동 부가 옵션 중도 가입 및 계좌 수 증축 일할', () => {
+    it('남은 15일·홈택스 옵션(월 40000원) 중도 추가 → 20000원 일할', () => {
+      const c = co(15, ['core']);
+      const res = computeMidTermCharge({
+        companyData: c,
+        selectedModules: { core: true, addon_hometax: true },
+        extraSeats: {},
+        modules: mk(['core']),
+        allowed: new Set(['core']),
+        newSeatAmount: 0,
+        pricingConfig: { addon_hometax_monthly: 40000 },
+        now: 0,
+      });
+      expect(res).toEqual(ok(c, 20000, 50000)); // 10000(core) + 40000(hometax), delta 40000 * 0.5 = 20000
+    });
+
+    it('남은 15일·은행 계좌 1개(7000)에서 3개(21000)로 증축 → delta 14000 * 0.5 = 7000원 일할', () => {
+      const c = {
+        ...co(15, ['core']),
+        activeModules: {
+          core: { status: 'ACTIVE' },
+          addon_bank: { status: 'ACTIVE', qty: 1 },
+        },
+      };
+      const res = computeMidTermCharge({
+        companyData: c,
+        selectedModules: { core: true, addon_bank: 3 },
+        extraSeats: {},
+        modules: mk(['core']),
+        allowed: new Set(['core']),
+        newSeatAmount: 0,
+        pricingConfig: { addon_bank_monthly_per_account: 7000 },
+        now: 0,
+      });
+      expect(res).toEqual(ok(c, 7000, 31000)); // old = 10000 + 7000, new = 10000 + 21000, delta 14000 * 0.5
+    });
+
+    it('연동 옵션 해지 또는 계좌 축소 시도 → MIDTERM_DOWNGRADE', () => {
+      const c = {
+        ...co(15, ['core']),
+        activeModules: {
+          core: { status: 'ACTIVE' },
+          addon_bank: { status: 'ACTIVE', qty: 3 },
+        },
+      };
+      const res = computeMidTermCharge({
+        companyData: c,
+        selectedModules: { core: true, addon_bank: 1 },
+        extraSeats: {},
+        modules: mk(['core']),
+        allowed: new Set(['core']),
+        newSeatAmount: 0,
+        pricingConfig: { addon_bank_monthly_per_account: 7000 },
+        now: 0,
+      });
+      expect(res).toEqual({ midTerm: true, error: 'MIDTERM_DOWNGRADE' });
+    });
   });
 
   describe('3차 정정: 상한 없음·구성 비교·현재 단가', () => {
@@ -70,7 +129,7 @@ describe('midTermProration', () => {
 
     it('(a) 남은 120일·core 단독 → 8모듈: ratio 4 그대로 반영', () => {
       const c = co(120, ['core'], { core: { extra: 0 } });
-      expect(calc(c, ALL8, mk(ALL8))).toEqual(ok(c, 200000, 60000)); // old 10000, new 80000 × 0.75, delta 50000 × 4
+      expect(calc(c, ALL8, mk(ALL8))).toEqual(ok(c, 200000, 60000));
     });
 
     it('(b) 5모듈 → +approval(6모듈 25% 할인으로 delta<0) → 409 아님, amount 100', () => {
