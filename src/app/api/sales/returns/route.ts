@@ -10,6 +10,7 @@ import { computeRequestHash, validateReturnDate } from '@/services/sales/returnD
 import { processSalesReturn } from '@/services/sales/salesReturn';
 import { readBranchSwitch, scopeAdminQuery } from '@/lib/branch/serverScope';
 import { branchScope } from '@/lib/branch/branchScope';
+import { applyReturnSerialsInTx } from '@/services/inventory/serials/returnSerials';
 
 const VALID_REASONS = ['DAMAGED', 'WRONG_ITEM', 'CHANGE_OF_MIND', 'DEFECT', 'OTHER'];
 const IDEMPOTENCY_REGEX = /^[A-Za-z0-9_-]{8,64}$/;
@@ -51,7 +52,10 @@ function validateReturnBody(body: any) {
   return {
     shipmentId: shipmentId.trim(), reason_code, memo: memoStr, restock,
     ...(validatedReturnedAt ? { returned_at: validatedReturnedAt } : {}),
-    items: items.map((i: any) => ({ item_id: String(i.item_id).trim(), qty: Number(i.qty) })),
+    items: items.map((i: any) => ({
+      item_id: String(i.item_id).trim(), qty: Number(i.qty),
+      ...(Array.isArray(i.serials) ? { serials: i.serials.map(String) } : {}),
+    })),
   };
 }
 
@@ -86,6 +90,21 @@ export async function POST(req: NextRequest) {
       company_code, uid, userName: user_name, userRole: role,
       userBranch: branch, userRank: rank, idempotencyKey: idempKey, requestHash, payload: validated,
     });
+
+    const hasSerials = validated.items.some((i: any) => Array.isArray(i.serials) && i.serials.length > 0);
+    if (!result.idempotent && hasSerials && typeof db.runTransaction === 'function') {
+      await db.runTransaction(async (tx: any) => {
+        await applyReturnSerialsInTx(
+          tx, db, company_code,
+          validated.items.map((i: any) => ({
+            item_id: i.item_id, serials: i.serials,
+            list_id: (result as any).warehouse_id,
+          })),
+          validated.restock,
+          { returnId: result.returnId, shipmentId: validated.shipmentId, uid, reasonCode: validated.reason_code }
+        );
+      });
+    }
 
     const status = result.idempotent ? 200 : 201;
     return NextResponse.json({ success: true, ...result }, { status });

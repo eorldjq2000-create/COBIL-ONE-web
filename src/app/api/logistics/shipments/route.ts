@@ -14,6 +14,7 @@ import { executeShipment } from '@/lib/logistics/executeShipment';
 import { readBranchSwitch, scopeAdminQuery } from '@/lib/branch/serverScope';
 import { branchScope } from '@/lib/branch/branchScope';
 import { emitWebhook } from '@/lib/webhooks/emitWebhook';
+import { validateAndApplyShipmentSerialsInTx, ShipmentSerialError } from '@/services/inventory/serials/shipmentSerials';
 
 export async function GET(req: NextRequest) {
   try {
@@ -83,6 +84,20 @@ export async function POST(req: NextRequest) {
           return async (cb: (transaction: any) => Promise<any>) => {
             return target.runTransaction(async (transaction: any) => {
               shipEvt = null;
+              await validateAndApplyShipmentSerialsInTx(
+                transaction,
+                target,
+                userCompanyCode,
+                warehouseId,
+                lines || items || [],
+                {
+                  shipmentId: shipmentRef.id,
+                  shipmentNo,
+                  clientId: body.client_id,
+                  clientName,
+                  uid,
+                }
+              );
               const wrappedTx = new Proxy(transaction, {
                 get(txTarget, txProp, txReceiver) {
                   if (txProp === 'set') {
@@ -151,6 +166,11 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     if (error?.name === 'LotGuardError' || (typeof error?.code === 'string' && error.code.startsWith('LOT_'))) {
       return apiError(error);
+    }
+    if (error instanceof ShipmentSerialError || error?.code === 'SERIALS_REQUIRED' || error?.code === 'SERIAL_NOT_IN_STOCK' || error?.code === 'SERIAL_DUPLICATE') {
+      const code = error?.code || 'SERIAL_ERROR';
+      const defaultMsg = code === 'SERIALS_REQUIRED' ? '시리얼 관리 품목은 시리얼 목록이 필수입니다.' : '시리얼 처리 오류가 발생했습니다.';
+      return NextResponse.json({ error: defaultMsg, code }, { status: error?.status || 409 });
     }
     const s = error?.status ?? error?.statusCode;
     if (typeof s === 'number' && Number.isInteger(s) && s >= 400 && s < 500) {

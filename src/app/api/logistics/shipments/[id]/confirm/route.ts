@@ -9,6 +9,7 @@ import { executeShipment } from '@/lib/logistics/executeShipment';
 import { getCarrier, getShipmentStatus, getTracking } from '@/lib/logistics/shipmentStatus';
 import { assertConfirmHashMatch } from '@/lib/logistics/shipmentIdempotency';
 import { LotGuardError } from '@/lib/inventory/lots/lotGuard';
+import { validateAndApplyShipmentSerialsInTx, ShipmentSerialError } from '@/services/inventory/serials/shipmentSerials';
 import { parseConfirmLotBody } from './confirmLotBody';
 
 export async function POST(
@@ -102,7 +103,34 @@ export async function POST(
     const postingMode = financeOn ? await getPostingMode(db, userCompanyCode) : null;
     const salesOrderRef = db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').doc(salesOrderId);
 
-    const txResult = await executeShipment(db, {
+    const wrappedDb = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop === 'runTransaction') {
+          return async (cb: (transaction: any) => Promise<any>) => {
+            return target.runTransaction(async (transaction: any) => {
+              await validateAndApplyShipmentSerialsInTx(
+                transaction,
+                target,
+                userCompanyCode,
+                warehouseId,
+                mergedLines,
+                {
+                  shipmentId: id,
+                  shipmentNo: shipData.shipment_no || '',
+                  clientId: shipData.client_id,
+                  clientName: shipData.client_name,
+                  uid,
+                }
+              );
+              return await cb(transaction);
+            });
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+
+    const txResult = await executeShipment(wrappedDb, {
       company_code: userCompanyCode,
       salesOrderId,
       warehouseId,
@@ -135,12 +163,16 @@ export async function POST(
     if (caught instanceof LotGuardError) {
       return apiError(caught);
     }
+    if (caught instanceof ShipmentSerialError || caught?.code === 'SERIALS_REQUIRED' || caught?.code === 'SERIAL_NOT_IN_STOCK' || caught?.code === 'SERIAL_DUPLICATE') {
+      const code = caught?.code || 'SERIAL_ERROR';
+      const defaultMsg = code === 'SERIALS_REQUIRED' ? '시리얼 관리 품목은 시리얼 목록이 필수입니다.' : '시리얼 처리 오류가 발생했습니다.';
+      return NextResponse.json({ error: defaultMsg, code }, { status: caught?.status || 409 });
+    }
 
     const s = caught?.status ?? caught?.statusCode;
     if (typeof s === 'number' && Number.isInteger(s) && s >= 400 && s < 500) {
       return NextResponse.json({
-        error: caught?.message || '요청 처리 실패',
-        message: caught?.message,
+        error: '요청 처리 실패',
         ...(caught?.code ? { code: caught.code } : {}),
       }, { status: s });
     }

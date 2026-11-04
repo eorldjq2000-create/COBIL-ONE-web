@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { normalizeLotLines, type NormalizeLotLinesResult } from '@/lib/inventory/lots/lotDto';
 import { confirmRequestHash } from '@/lib/logistics/shipmentIdempotency';
 
-const ALLOWED_LOT_KEYS = new Set(['lot_ack_unassigned', 'lot_override_reason', 'lots_override']);
+const ALLOWED_LOT_KEYS = new Set(['lot_ack_unassigned', 'lot_override_reason', 'lots_override', 'serials', 'serials_override']);
 
 export interface ParsedConfirmLotBody {
   reqHash: string;
@@ -95,9 +95,28 @@ export async function parseConfirmLotBody(
     }
   }
 
+  const serialsInput = parsedBody.serials_override || parsedBody.serials;
+  const serialMap = new Map<string, string[]>();
+  if (Array.isArray(serialsInput)) {
+    for (const s of serialsInput) {
+      if (s && typeof s === 'object') {
+        const k = s.item_key || s.item_id || s.itemId;
+        if (typeof k === 'string' && Array.isArray(s.serials)) serialMap.set(k, s.serials.map(String));
+      }
+    }
+  } else if (serialsInput && typeof serialsInput === 'object') {
+    for (const [k, v] of Object.entries(serialsInput)) {
+      if (Array.isArray(v)) serialMap.set(k, (v as any[]).map(String));
+    }
+  }
+
   const mergedLines = safeBaseLines.map((l: any) => {
     const itemKey = l?.item_key;
-    return itemKey && overrideMap.has(itemKey) ? { ...l, lots: overrideMap.get(itemKey) } : { ...l };
+    const itemId = l?.item_id || l?.itemId;
+    const base = itemKey && overrideMap.has(itemKey) ? { ...l, lots: overrideMap.get(itemKey) } : { ...l };
+    const sn = (itemKey && serialMap.get(itemKey)) || (itemId && serialMap.get(itemId));
+    if (sn) base.serials = sn;
+    return base;
   });
 
   const normalizedLot = normalizeLotLines({
