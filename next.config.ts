@@ -33,6 +33,7 @@ const nextConfig: NextConfig = {
     '/api/trade/documents/\\[id\\]/uploaded': ['./node_modules/pdfjs-dist/legacy/build/**/*'],
   },
   experimental: {
+    globalNotFound: true,
     optimizePackageImports: ['lucide-react', 'recharts', 'date-fns', 'clsx', 'tailwind-merge'],
   },
   async headers() {
