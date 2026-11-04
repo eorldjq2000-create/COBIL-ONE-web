@@ -3,14 +3,16 @@ import { toast } from 'sonner'
 import { AiPricingConfig, calculateAiTokenPrice } from './billingData'
 import { payWithCredits } from './payWithCreditsFlow'
 import { useAutoPayCheckout } from './useAutoPayCheckout'
+import { CheckoutConsent } from '@/components/billing/CheckoutConsentBox'
 
 declare global {
   interface Window {
-    PortOne?: { requestPayment: (r: Record<string, unknown>) => Promise<{ code?: string; message?: string }>; requestIssueBillingKey?: (r: Record<string, unknown>) => Promise<{ code?: string; message?: string; billingKey?: string }> }
+    PortOne?: {
+      requestPayment: (r: Record<string, unknown>) => Promise<{ code?: string; message?: string }>
+      requestIssueBillingKey?: (r: Record<string, unknown>) => Promise<{ code?: string; message?: string; billingKey?: string }>
+    }
   }
 }
-
-import { CheckoutConsent } from '@/components/billing/CheckoutConsentBox'
 
 interface UseBillingPaymentActionsOptions {
   agreePenalty: boolean | CheckoutConsent; aiPricingConfig: AiPricingConfig
@@ -20,7 +22,7 @@ interface UseBillingPaymentActionsOptions {
   seatStatus?: { modules?: Record<string, { included?: number; unitPrice?: number }> } | null
   setAiTokenAmount: (amount: number) => void; setIsChargingTokens: (isCharging: boolean) => void
   subscriptionTotal: { appliedCredits: number; finalPrice: number; invalid: boolean; invalidReason?: string }
-  t: (key: string) => string
+  t: (key: string) => string; couponCode?: string
 }
 
 function filterExtraSeats(modules: Record<string, boolean>, seats?: Record<string, number>) {
@@ -32,7 +34,7 @@ function filterExtraSeats(modules: Record<string, boolean>, seats?: Record<strin
 
 export function useBillingPaymentActions({
   agreePenalty, aiPricingConfig, apiFetch, appUser, selectedModules, extraSeats,
-  setExtraSeats, seatStatus, setAiTokenAmount, setIsChargingTokens, subscriptionTotal, t,
+  setExtraSeats, seatStatus, setAiTokenAmount, setIsChargingTokens, subscriptionTotal, t, couponCode: defaultCoupon,
 }: UseBillingPaymentActionsOptions) {
   const attemptKeyRef = useRef<string | null>(null)
   const isSubscribingRef = useRef(false)
@@ -57,9 +59,7 @@ export function useBillingPaymentActions({
   }
 
   const requestCardPayment = async (paymentId: string, orderName: string, totalAmount: number) => {
-    if (!window.PortOne) {
-      toast.error(t('결제 모듈을 불러올 수 없습니다. 화면을 새로고침해 주세요.')); return null
-    }
+    if (!window.PortOne) { toast.error(t('결제 모듈을 불러올 수 없습니다. 화면을 새로고침해 주세요.')); return null }
     return window.PortOne.requestPayment({
       storeId: process.env.NEXT_PUBLIC_PORTONE_STORE_ID, channelKey: process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY,
       paymentId, orderName, totalAmount, currency: 'CURRENCY_KRW', payMethod: 'CARD',
@@ -68,7 +68,7 @@ export function useBillingPaymentActions({
     })
   }
 
-  const handleSubscribe = async () => {
+  const handleSubscribe = async (passedCouponCode?: string) => {
     if (isSubscribingRef.current) return
     isSubscribingRef.current = true
     try {
@@ -88,7 +88,9 @@ export function useBillingPaymentActions({
       })
       if (subscriptionTotal.finalPrice === 0) { await creditPay(); return }
 
+      const activeCoupon = passedCouponCode || defaultCoupon
       const prepareBody: Record<string, unknown> = { selectedModules }
+      if (activeCoupon) prepareBody.coupon_code = activeCoupon
       if (filteredSeats) prepareBody.extraSeats = filteredSeats
       if (consent.buyer) {
         prepareBody.is_business = Boolean(consent.buyer.is_business)
@@ -122,27 +124,19 @@ export function useBillingPaymentActions({
       if (prepareData.mid_term === true) {
         const msg = t('기간 중 변경은 남은 기간만큼 일할 결제됩니다. 이번 결제 금액: {amount}원 (만료일 유지). 진행할까요?').replace('{amount}', prepareData.amount.toLocaleString())
         if (!window.confirm(msg)) return
-      } else if (prepareData.amount !== subscriptionTotal.finalPrice) {
+      } else if (!activeCoupon && prepareData.amount !== subscriptionTotal.finalPrice) {
         toast.error(t('가격이 변경되었습니다. 새로고침 후 다시 시도해 주세요.')); return
       }
 
       if (consent.payMethod === 'auto') {
-        await autoPay.run(prepareData.paymentId, {
-          customerId: appUser?.uid || 'guest',
-          fullName: appUser?.user_name || '고객',
-          email: appUser?.email || '',
-        }, consent)
+        await autoPay.run(prepareData.paymentId, { customerId: appUser?.uid || 'guest', fullName: appUser?.user_name || '고객', email: appUser?.email || '' }, consent)
         return
       }
 
-      const response = await requestCardPayment(
-        prepareData.paymentId, '코빌원 모듈 구독 결제 (크레딧 차감 적용)', prepareData.amount
-      )
+      const response = await requestCardPayment(prepareData.paymentId, '코빌원 모듈 구독 결제 (크레딧 차감 적용)', prepareData.amount)
       if (response?.code != null) { toast.error(`결제 실패: ${response.message}`); return }
       if (response && response.code == null) {
-        const verifyRes = await apiFetch('/api/portone/verify', {
-          method: 'POST', body: JSON.stringify({ paymentId: prepareData.paymentId }),
-        }).catch(() => null)
+        const verifyRes = await apiFetch('/api/portone/verify', { method: 'POST', body: JSON.stringify({ paymentId: prepareData.paymentId }) }).catch(() => null)
         if (verifyRes?.ok) {
           attemptKeyRef.current = null
           toast.success(t('크레딧 차감 후 차액 결제가 완료되었습니다!'))
@@ -159,11 +153,7 @@ export function useBillingPaymentActions({
   }
 
   const handleChargeTokens = async (aiTokenAmount: number) => {
-    if (aiTokenAmount < 100) {
-      setAiTokenAmount(100)
-      toast.error(t('낱개 충전은 최소 100개부터 가능합니다. 100개로 자동 보정되었습니다.'))
-      return
-    }
+    if (aiTokenAmount < 100) { setAiTokenAmount(100); toast.error(t('낱개 충전은 최소 100개부터 가능합니다. 100개로 자동 보정되었습니다.')); return }
     setIsChargingTokens(true)
     try {
       const { finalPrice } = calculateAiTokenPrice(aiTokenAmount, aiPricingConfig)
@@ -173,12 +163,9 @@ export function useBillingPaymentActions({
         body: JSON.stringify({ paymentId, tokenAmount: aiTokenAmount, amount: finalPrice }),
       })
       const prepareData = await prepareResponse.json().catch(() => null)
-      if (!prepareResponse.ok) {
-        toast.error(prepareData?.error || t('결제 중 오류가 발생했습니다.')); return
-      }
+      if (!prepareResponse.ok) { toast.error(prepareData?.error || t('결제 중 오류가 발생했습니다.')); return }
       const targetPrice = typeof prepareData?.amount === 'number' ? prepareData.amount : finalPrice
-      const orderName = `AI 토큰 충전 (${aiTokenAmount.toLocaleString()} Tokens)`
-      const response = await requestCardPayment(paymentId, orderName, targetPrice)
+      const response = await requestCardPayment(paymentId, `AI 토큰 충전 (${aiTokenAmount.toLocaleString()} Tokens)`, targetPrice)
       if (response?.code != null) { toast.error(`결제 실패: ${response.message}`); return }
       if (response) {
         toast.success(t(`${aiTokenAmount.toLocaleString()} Tokens 충전 결제가 접수되었습니다. 토큰은 잠시 후 반영됩니다.`))

@@ -15,7 +15,7 @@ interface BillingSummaryCardProps {
   onChargeTokens: () => void; onSubscribe: () => void; serviceCredits: number
   formatCurrency: (value: number) => string; t: (key: string) => string
   extraSeatAmount?: number; extraSeatsDetail?: ExtraSeatDetailItem[]; subscriptionEndDate?: unknown
-  seatShortfall?: boolean; userRole?: string | null
+  seatShortfall?: boolean; userRole?: string | null; couponCode?: string; couponDiscount?: number
 }
 
 function parseEndDate(raw: unknown): { dateStr: string; isFuture: boolean } | null {
@@ -29,16 +29,13 @@ function parseEndDate(raw: unknown): { dateStr: string; isFuture: boolean } | nu
   } catch { return null }
 }
 
-const BLUE_BOX = [
-  'mb-4 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200',
-  'dark:border-blue-800 rounded-xl text-xs text-blue-800 dark:text-blue-300 font-medium',
-].join(' ')
+const BLUE_BOX = 'mb-4 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-xl text-xs text-blue-800 dark:text-blue-300 font-medium'
 
 export function BillingSummaryCard({
   agreePenalty, aiTokenAmount, appliedCredits, basePrice, discountAmount, discountRate,
   finalPrice, invalid = false, isChargingTokens, onAgreePenaltyChange, onChargeTokens,
   onSubscribe, serviceCredits, formatCurrency, t, extraSeatAmount = 0, extraSeatsDetail = [],
-  subscriptionEndDate, seatShortfall = false, userRole,
+  subscriptionEndDate, seatShortfall = false, userRole, couponCode, couponDiscount = 0,
 }: BillingSummaryCardProps) {
   const { appUser } = useAuth()
   const effectiveRole = userRole !== undefined ? userRole : appUser?.role
@@ -64,6 +61,13 @@ export function BillingSummaryCard({
             <div className="flex justify-between text-blue-600 font-bold bg-blue-50 dark:bg-blue-900/20 p-3 rounded-xl">
               <span>{t('다중 모듈 할인 (')}{discountRate * 100}%)</span>
               <span>- {formatCurrency(discountAmount)}</span>
+            </div>
+          )}
+
+          {couponDiscount > 0 && (
+            <div className="flex justify-between text-indigo-600 font-bold bg-indigo-50 dark:bg-indigo-900/20 p-3 rounded-xl">
+              <span>{t('쿠폰 할인')}{couponCode ? ` (${couponCode})` : ''}</span>
+              <span>- {formatCurrency(couponDiscount)}</span>
             </div>
           )}
 
@@ -114,20 +118,12 @@ export function BillingSummaryCard({
         )}
 
         {seatShortfall && (
-          <div className={[
-            'mb-4 p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800',
-            'rounded-xl text-xs text-red-700 dark:text-red-300 font-medium',
-          ].join(' ')}>
+          <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-xl text-xs text-red-700 dark:text-red-300 font-medium">
             <span>⚠️ {t('현재 배정된 인원보다 적은 좌석으로는 결제할 수 없습니다. 추가 인원을 늘려주세요.')}</span>
           </div>
         )}
 
-        <CheckoutConsentBox
-          consent={consent}
-          onChange={onAgreePenaltyChange}
-          userRole={effectiveRole}
-          t={t}
-        />
+        <CheckoutConsentBox consent={consent} onChange={onAgreePenaltyChange} userRole={effectiveRole} t={t} />
 
         <button
           onClick={onSubscribe}
@@ -140,10 +136,7 @@ export function BillingSummaryCard({
           {t('결제 및 구독 활성화')}
         </button>
 
-        <div className={[
-          'mt-3 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30',
-          'border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs',
-        ].join(' ')}>
+        <div className="mt-3 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs">
           <span className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
             <span>💳 </span>
             <span>{t('보유 SLA 크레딧')}</span>
@@ -171,11 +164,7 @@ export function BillingSummaryCard({
           </button>
         </div>
 
-        <div className={[
-          'mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl',
-          'text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed',
-          'border border-neutral-100 dark:border-neutral-800 space-y-1',
-        ].join(' ')}>
+        <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800 space-y-1">
           <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">{t('구독 해지 및 서비스 정책 안내')}</h4>
           <p>• <strong>{t('14일 무상 테스트 제공:')}</strong> {t('코빌원은 결제 전 14일간의 전체 모듈 무제한 무료 체험 기간을 선제 제공합니다.')}</p>
           <p>• <strong>{t('정기 자동결제 해지:')}</strong> {t('구독 해지 신청 시 해당 결제 주기 종료일까지 서비스를 정상 이용할 수 있으며, 환불은 결제일로부터 7일 이내 정책(개인: 7일 이내 청약철회, 사업자: 7일 이내 미사용 시 환불)에 따라 적용됩니다.')}</p>

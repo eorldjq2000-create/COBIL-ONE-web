@@ -1,12 +1,15 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Check, Layers } from 'lucide-react';
+import { toast } from 'sonner';
+import { useApiClient } from '@/lib/apiClient';
 import { isRequiredModule } from '@/lib/subscription/moduleCatalog';
 import type { BillingModule } from '../billingData';
 import { BillingSummaryCard, ExtraSeatDetailItem } from '../BillingSummaryCard';
 import { ExtraSeatsInput } from '../ExtraSeatsInput';
 import { AddonSubscriptionCard } from '@/components/billing/AddonSubscriptionCard';
+import { CouponInput, AppliedCoupon } from '../CouponInput';
 
 interface SubscriptionModuleTabProps {
   modules: BillingModule[];
@@ -18,7 +21,7 @@ interface SubscriptionModuleTabProps {
   serviceCredits: number;
   agreePenalty: boolean;
   onAgreePenaltyChange: (val: boolean) => void;
-  onSubscribe: () => void;
+  onSubscribe: (couponCode?: string) => void;
   formatCurrency: (value: number) => string;
   t: (key: string) => string;
   extraSeats?: Record<string, number>;
@@ -41,6 +44,36 @@ export function SubscriptionModuleTab(props: SubscriptionModuleTabProps) {
     extraSeatsDetail = [], subscriptionEndDate, seatShortfall, selectedAddons, addonQuantities, onToggleAddon, onAddonQtyChange,
   } = props;
 
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
+  const apiFetch = useApiClient();
+
+  const handleApplyCoupon = async (code: string) => {
+    try {
+      const res = await apiFetch('/api/portone/coupon-preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coupon_code: code, selectedModules, extraSeats }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.message || t('유효하지 않거나 적용할 수 없는 쿠폰입니다.'));
+        return false;
+      }
+      const data = await res.json();
+      setAppliedCoupon({ code: data.coupon_code, discountAmount: data.discount_amount });
+      toast.success(t('쿠폰이 성공적으로 적용되었습니다.'));
+      return true;
+    } catch {
+      toast.error(t('쿠폰 확인 중 오류가 발생했습니다.'));
+      return false;
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    toast.info(t('쿠폰이 해제되었습니다.'));
+  };
+
   const hasFinance = Boolean(selectedModules.finance);
   const addonsSelected = selectedAddons || {
     addon_hometax: Boolean(selectedModules.addon_hometax),
@@ -49,6 +82,9 @@ export function SubscriptionModuleTab(props: SubscriptionModuleTabProps) {
   const addonQtys = addonQuantities || {
     addon_bank: typeof selectedModules.addon_bank === 'number' ? selectedModules.addon_bank : 1,
   };
+
+  const couponDiscount = appliedCoupon?.discountAmount || 0;
+  const finalPriceWithCoupon = Math.max(0, subscriptionTotal.finalPrice - couponDiscount);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
@@ -105,7 +141,6 @@ export function SubscriptionModuleTab(props: SubscriptionModuleTabProps) {
           })}
         </div>
 
-        {/* 연동 부가 옵션 카드 (ADDON-2 §4) */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
           <AddonSubscriptionCard
             selectedAddons={addonsSelected}
@@ -119,16 +154,24 @@ export function SubscriptionModuleTab(props: SubscriptionModuleTabProps) {
         </div>
       </div>
 
-      {/* 우측: 요약 카드 */}
       <div className="sticky top-6">
+        <CouponInput
+          t={t}
+          formatCurrency={formatCurrency}
+          appliedCoupon={appliedCoupon}
+          onApplyCoupon={handleApplyCoupon}
+          onRemoveCoupon={handleRemoveCoupon}
+        />
         <BillingSummaryCard
           agreePenalty={agreePenalty} aiTokenAmount={0} appliedCredits={subscriptionTotal.appliedCredits}
           basePrice={subscriptionTotal.basePrice} discountAmount={subscriptionTotal.discountAmount}
-          discountRate={subscriptionTotal.discountRate} finalPrice={subscriptionTotal.finalPrice}
+          discountRate={subscriptionTotal.discountRate} finalPrice={finalPriceWithCoupon}
           formatCurrency={formatCurrency} invalid={subscriptionTotal.invalid} isChargingTokens={false}
-          onAgreePenaltyChange={onAgreePenaltyChange} onChargeTokens={() => {}} onSubscribe={onSubscribe}
+          onAgreePenaltyChange={onAgreePenaltyChange} onChargeTokens={() => {}}
+          onSubscribe={() => onSubscribe(appliedCoupon?.code)}
           serviceCredits={serviceCredits} t={t} extraSeatAmount={extraSeatAmount}
           extraSeatsDetail={extraSeatsDetail} subscriptionEndDate={subscriptionEndDate} seatShortfall={seatShortfall}
+          couponCode={appliedCoupon?.code} couponDiscount={couponDiscount}
         />
       </div>
     </div>

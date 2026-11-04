@@ -5,6 +5,8 @@ import { buildActiveModules } from './activateModules';
 import { toPurchasedModules } from './purchasedModules';
 import { unionPayerModuleAccess } from './seatPurchase';
 import { midTermGuard, creditsAfterCardPayment } from './midTermProration';
+import { extractPaymentRecordFields } from './paymentRecordFields';
+import { readCouponInTx, writeCouponRedemptionInTx } from './coupons/couponRedemptionTx';
 
 export interface ApplySubscriptionPaymentParams {
   db: Firestore;
@@ -42,7 +44,7 @@ export async function applySubscriptionPayment({
   const idemDocId = pendingData.idempotency_doc_id ? String(pendingData.idempotency_doc_id) : null;
   const idemRef = idemDocId ? db.collection('IdempotencyKeys').doc(idemDocId) : null;
 
-  // 모든 읽기를 쓰기 전으로 (REVIEW #0, #1)
+  // 모든 읽기를 쓰기 전으로 (REVIEW #0, #1, strictTx)
   const processedDoc = await tx.get(processedRef);
   if (processedDoc.exists) throw new Error('Already processed');
 
@@ -61,7 +63,6 @@ export async function applySubscriptionPayment({
     return { success: false, code: pDoc.data()?.error || pDoc.data()?.status, message: '환불 대상 결제입니다.' };
   }
 
-  // 크레딧 결제는 PendingPayment 가 없다 — 없는 문서 update 는 NOT_FOUND 라 존재할 때만 갱신
   const livePending = pDoc?.exists ? pendingRef : null;
   const userDoc = await tx.get(userRef);
   const userData = (userDoc.exists ? userDoc.data() || {} : {}) as Record<string, unknown>;
@@ -69,40 +70,31 @@ export async function applySubscriptionPayment({
   const seatState = await loadSeatState(tx, company_code, now.getTime());
   const companyDoc = seatState.companyDoc;
   if (!companyDoc?.exists || companyDoc.id !== company_code) {
-    if (livePending) {
-      tx.update(livePending, {
-        status: 'COMPANY_NOT_FOUND_REFUND_REQUIRED',
-        error: 'COMPANY_NOT_FOUND',
-        updated_at: now,
-      });
-    }
-    return {
-      success: false,
-      code: 'COMPANY_NOT_FOUND_REFUND_REQUIRED',
-      message: '회사 정보를 찾을 수 없어 결제를 개통할 수 없습니다 (환불 대상).',
-    };
+    if (livePending) tx.update(livePending, { status: 'COMPANY_NOT_FOUND_REFUND_REQUIRED', error: 'COMPANY_NOT_FOUND', updated_at: now });
+    return { success: false, code: 'COMPANY_NOT_FOUND_REFUND_REQUIRED', message: '회사 정보를 찾을 수 없어 결제를 개통할 수 없습니다 (환불 대상).' };
   }
   const companyData = (seatState.companyData || companyDoc.data() || {}) as Record<string, unknown>;
 
-  // Revision 검증 (REVIEW #6, #9)
+  // Revision 및 쿠폰 트랜잭션 읽기 (쓰기 전 완료)
   const currentSubRev = Number(companyData.subscription_revision ?? 0);
   if (pendingData.subscription_revision !== undefined && pendingData.subscription_revision !== currentSubRev) {
-    if (livePending) {
-      tx.update(livePending, {
-        status: 'REVISION_MISMATCH_REFUND_REQUIRED',
-        error: 'SUBSCRIPTION_REVISION_MISMATCH', updated_at: now,
-      });
-    }
+    if (livePending) tx.update(livePending, { status: 'REVISION_MISMATCH_REFUND_REQUIRED', error: 'SUBSCRIPTION_REVISION_MISMATCH', updated_at: now });
     return { success: false, code: 'SUBSCRIPTION_REVISION_MISMATCH', message: '구독 상태가 변경되어 개통할 수 없습니다.' };
   }
+  const couponRead = await readCouponInTx(tx, db, pendingData, company_code, paymentId);
+  if (!couponRead.valid) {
+    if (livePending) tx.update(livePending, { status: 'COUPON_INVALID_REFUND_REQUIRED', error: couponRead.code || 'COUPON_INVALID', updated_at: now });
+    return { success: false, code: couponRead.code, message: couponRead.message };
+  }
+
   const guard = midTermGuard(pendingData, now.getTime());
   if (guard.kind === 'expired') {
     if (livePending) tx.update(livePending, { status: 'MIDTERM_EXPIRED_REFUND_REQUIRED', error: 'MIDTERM_EXPIRED', updated_at: now });
     return { success: false, code: 'MIDTERM_EXPIRED_REFUND_REQUIRED', message: '기간 중 변경 결제가 만료일 이후 처리되어 개통할 수 없습니다 (환불 대상).' };
   }
   if (guard.kind === 'keep') endDate = guard.endDate;
+
   const currentInviteRev = Number(companyData.invite_quota_rev ?? 0);
-  // 좌석 사용량 재계산 및 정원 축소 방어 (REVIEW #9 — 항상 loadSeatState 로 재집계)
   const selMods = (pendingData.selectedModules || {}) as Record<string, boolean>;
   const candMods = MODULE_IDS.filter((m) => Boolean(selMods[m]));
   const extraSeatsMap = (pendingData.extra_seats || {}) as Record<string, number>;
@@ -114,15 +106,9 @@ export async function applySubscriptionPayment({
   for (const m of candMods) {
     const inc = Number(pricingCfg[getSeatIncludedKey(m)] ?? 5);
     const extra = Number(extraSeatsMap[m] || 0);
-    const capacity = inc + extra;
-    const used = tally[m]?.used ?? 0;
+    const capacity = inc + extra, used = tally[m]?.used ?? 0;
     if (capacity < used) {
-      if (livePending) {
-        tx.update(livePending, {
-          status: 'SEAT_BELOW_ASSIGNED_REFUND_REQUIRED',
-          error: 'SEAT_BELOW_ASSIGNED', failed_module: m, capacity, required: used, updated_at: now,
-        });
-      }
+      if (livePending) tx.update(livePending, { status: 'SEAT_BELOW_ASSIGNED_REFUND_REQUIRED', error: 'SEAT_BELOW_ASSIGNED', failed_module: m, capacity, required: used, updated_at: now });
       return { success: false, code: 'SEAT_BELOW_ASSIGNED', module: m, capacity, required: used, message: `모듈(${m}) 새 정원 부족` };
     }
   }
@@ -140,12 +126,10 @@ export async function applySubscriptionPayment({
   const seatPrices = (pendingData.seat_unit_prices || {}) as Record<string, number>;
   const pricingVer = String(pendingData.pricing_version || 'v0');
   for (const m of MODULE_IDS) {
+    companyUpdates[`moduleSeats.${m}.extra`] = selMods[m] ? extraSeatsMap[m] || 0 : 0;
     if (selMods[m]) {
-      companyUpdates[`moduleSeats.${m}.extra`] = extraSeatsMap[m] || 0;
       companyUpdates[`moduleSeats.${m}.extraUnitPrice`] = seatPrices[m] || 0;
       companyUpdates[`moduleSeats.${m}.pricingVersion`] = pricingVer;
-    } else {
-      companyUpdates[`moduleSeats.${m}.extra`] = 0;
     }
   }
 
@@ -166,33 +150,27 @@ export async function applySubscriptionPayment({
   tx.update(userRef, userUpdates);
 
   if (idemRef) tx.set(idemRef, { status: 'SUCCESS', verifiedAt: now }, { merge: true });
-
   tx.set(processedRef, { paymentId, processedAt: now, amount: pendingData.amount });
-  const { extractPaymentRecordFields } = await import('./paymentRecordFields');
+
+  writeCouponRedemptionInTx(tx, couponRead, { company_code, paymentId, uid, pendingData, now });
+
   const recordFields = extractPaymentRecordFields({
-    isRenewal: false,
-    isMidTerm: guard.kind === 'keep', // If guard.kind is 'keep' it means we are in mid-term
-    companyData,
-    selectedModules: selMods,
-    extraSeats: extraSeatsMap,
-    now,
-    newEndDate: endDate,
+    isRenewal: false, isMidTerm: guard.kind === 'keep', companyData,
+    selectedModules: selMods, extraSeats: extraSeatsMap, now, newEndDate: endDate,
   });
 
   const finalPaymentData: Record<string, unknown> = {
     payment_id: paymentId, paymentId, order_id: paymentId, user_id: uid, uid, company_code,
-    amount: pendingData.amount, plan_type: newPlanType,
-    purchased_modules: toPurchasedModules(selMods), billing_cycle: 'MONTHLY', status: 'success',
-    provider, portone_data: actualPayment || null, created_at: now,
-    buyer_type: pendingData.buyer_type || 'CONSUMER',
-    paid_at: now,
-    ...recordFields
+    amount: pendingData.amount, plan_type: newPlanType, purchased_modules: toPurchasedModules(selMods),
+    billing_cycle: 'MONTHLY', status: 'success', provider, portone_data: actualPayment || null,
+    created_at: now, buyer_type: pendingData.buyer_type || 'CONSUMER', paid_at: now, ...recordFields,
   };
-  if (credits !== undefined) {
-    finalPaymentData.credits_applied = credits;
+  if (credits !== undefined) finalPaymentData.credits_applied = credits;
+  if (couponRead.hasCoupon) {
+    finalPaymentData.coupon_code = couponRead.couponCode;
+    finalPaymentData.discount_amount = Number(pendingData.discount_amount || 0);
   }
 
   tx.set(paymentRef, finalPaymentData);
-
   return { success: true };
 }
