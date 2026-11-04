@@ -23,7 +23,7 @@
 | GET `/api/finance/vat/hometax/jobs/{jobId}` | 상태·진행·결과 수 |
 | POST `/api/finance/vat/card-summary` `{quarter}` | 카드 매입 집계 |
 | GET `/api/finance/vat/summary?quarter=` | 출처별 합계·차이 |
-권한 `canWriteFinance`, 키 없음 409 `PROVIDER_NOT_CONFIGURED`, 연동센터 `hometax` 행: 팝빌 키+인증서 등록 → `CONNECTED '팝빌 홈택스 수집'`, 그 외 `MANUAL '합계표 엑셀 업로드'`.
+권한 `canWriteFinance`, **유료 옵션 없음 403 `ADDON_REQUIRED`**(`docs/design/integration-addons/`, 회사당 월 정액) → 키 없음 409 `PROVIDER_NOT_CONFIGURED`, 연동센터 `hometax` 행: 팝빌 키+인증서 등록 → `CONNECTED '팝빌 홈택스 수집'`, 그 외 `MANUAL '합계표 엑셀 업로드'`.
 
 ## 6. 시험
 zod(알 수 없는 키·행 수), 재업로드 중복 0, 엑셀+팝빌 같은 승인번호 1건, 작업 폴링 시간 초과 처리, 인증서 미등록 409, 키 없음 409, 카드 집계 분기 경계(KST), provider 값 읽기 시 변환.

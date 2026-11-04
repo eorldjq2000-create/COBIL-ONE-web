@@ -29,7 +29,8 @@
 | DELETE `/api/finance/bank/codef/connection?organization=` | 기관 해제 |
 | PUT `/api/finance/bank/codef/accounts` | 수집할 계좌 선택·기존 계좌 매핑 |
 | POST `/api/finance/bank/codef/sync` `{account_ids, from, to}` | 기간 ≤ 92일, 일 횟수 제한, 결과 `{fetched, inserted, duplicates}` (`maxDuration` 300) |
-- 키 없음: 409 `PROVIDER_NOT_CONFIGURED`. 기능 플래그 꺼짐(약관 승인 전): 403 `FEATURE_DISABLED`.
+- 순서: ① 유료 옵션 없음 403 `ADDON_REQUIRED`(`docs/design/integration-addons/` — 사장님 결정 2026-11-04: 유료 옵션, 계좌당 월) ② 키 없음 409 `PROVIDER_NOT_CONFIGURED` ③ 연결 없음. 약관 문구는 갱신만(고객 없어 공지 생략 — 결정 2026-11-04), 기능 플래그 없이 옵션으로 켠다.
+- **수집 경로 재검토:** 팝빌 계좌조회(월 5,000원/계좌)로 하면 세금계산서·홈택스와 업체 1곳으로 통일된다. CODEF 견적 비교 후 결정(open) — 매퍼만 바꾸면 되게 `BankCollectProvider` 추상화로 구현.
 - 연동센터(`integrationStatus.ts`) `bank` 행: 키+연결+계좌 ≥1 → `CONNECTED '자동 수집'`, 그 외 `MANUAL '엑셀 업로드'`.
 
 ## 5. 비밀·감사
