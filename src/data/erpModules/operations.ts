@@ -112,6 +112,8 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
           items: [
             { key: "equipment", href: "/production/equipment", label: t('sub.production.equipment') || '설비 ․ 예지보전' },
             { key: "qc", href: "/production/qc", label: t('sub.production.qc') || '품질검사 (QC)' },
+            { key: "certifications", href: "/production/qc/certifications", label: t('인증 관리') },
+            { key: "ehs", href: "/ehs", label: t('환경·산업안전 (중대재해처벌법)') },
             { key: "shadow-tracker", href: "/production/shadow-tracker", label: t('sub.production.shadow') }
           ]
         }

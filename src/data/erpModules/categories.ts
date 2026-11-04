@@ -55,7 +55,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
       ['scm', 'sales-orders', 'catitem.sales_orders_scm'], ['scm', 'edi', 'catitem.edi'],
       ['sales', 'approvals'], ['sales', 'collections'], ['sales', 'shipments'],
       ['scm', 'shipments', 'catitem.shipments_scm', 'scm-shipments'],
-      ['sales', 'pricing'], ['sales', 'portal'], ['sales', 'crm'], ['sales', 'service']
+      ['sales', 'pricing'], ['sales', 'portal'], ['sales', 'crm'], ['sales', 'service'], ['sales', 'samples']
     ]],
     ['purchase', 'catgroup.purchase', '구매', [
       ['scm', 'estimates', 'catitem.supplier_quotes'], ['scm', 'purchase-request'],
@@ -84,7 +84,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
       ['production', 'subcontract'], ['production', 'costing'], ['production', 'shadow-tracker']
     ]],
     ['equipment', 'catgroup.equipment', '설비', [['production', 'equipment']]],
-    ['quality', 'catgroup.quality', '품질', [['production', 'qc'], ['scm', 'quality-claims']]]
+    ['quality', 'catgroup.quality', '품질', [['production', 'qc'], ['scm', 'quality-claims'], ['production', 'certifications'], ['production', 'ehs']]]
   ]],
   ['cat-finance', 'cat.finance', '회계·세무', Calculator, [
     ['entries', 'catgroup.entries', '전표·장부', [
@@ -118,7 +118,8 @@ export const RAW_CATEGORIES: RawCategory[] = [
   ['cat-collab', 'mod.collaboration', '팀 협업 워크스페이스', Users, [
     ['collab-group-1', 'group.collaboration.main', '팀 협업 워크스페이스', [
       ['collaboration', 'dashboard'], ['collaboration', 'tasks'], ['collaboration', 'branches'],
-      ['collaboration', 'calendar'], ['collaboration', 'notice'], ['collaboration', 'documents']
+      ['collaboration', 'calendar'], ['collaboration', 'notice'], ['collaboration', 'documents'],
+      ['collaboration', 'helpdesk'], ['collaboration', 'projects'], ['collaboration', 'rental']
     ]]
   ]]
 ]

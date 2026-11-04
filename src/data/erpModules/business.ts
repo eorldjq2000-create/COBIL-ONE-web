@@ -29,7 +29,8 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
             { key: "shipments", href: "/sales?tab=shipment", label: t('sub.sales.shipments') || '영업 출하 관리' },
             { key: "pricing", href: "/sales?tab=pricing", label: t('sub.sales.pricing') || '거래처별 단가표' },
             { key: "portal", href: "/sales?tab=portal", label: t('sub.sales.portal') || '고객 수주 포털' },
-            { key: "service", href: "/service", label: t('AS·서비스 관리') }
+            { key: "service", href: "/service", label: t('AS·서비스 관리') },
+            { key: "samples", href: "/sales/samples", label: t('샘플 관리') }
           ]
         }
       ]
@@ -150,7 +151,10 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
             { key: "branches", href: "/collaboration?tab=branches", label: t('sub.collaboration.branches') || '지점별 업무 현황' },
             { key: "calendar", href: "/collaboration?tab=calendar", label: t('sub.collaboration.calendar') || '전사 공통 캘린더' },
             { key: "notice", href: "/board/notice", label: t('sub.collaboration.notice') || t('nav.boardNotice') || '공지사항' },
-            { key: "documents", href: "/collaboration/documents", label: t('사내 문서함') }
+            { key: "documents", href: "/collaboration/documents", label: t('사내 문서함') },
+            { key: "helpdesk", href: "/collaboration/helpdesk", label: t('사내 헬프데스크') },
+            { key: "projects", href: "/collaboration/projects", label: t('프로젝트 관리 (PMS)') },
+            { key: "rental", href: "/collaboration/rental", label: t('리스·렌탈 계약 관리') }
           ]
         }
       ]

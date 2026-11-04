@@ -30,7 +30,7 @@ describe('categories and menuAccess', () => {
         }
       }
     }
-    expect(oldPairs.length).toBe(86)
+    expect(oldPairs.length).toBe(92)
 
     const categories = getErpCategories(dummyT, allModulesEnabled)
     const newSources: string[] = []
@@ -43,8 +43,8 @@ describe('categories and menuAccess', () => {
         }
       }
     }
-    expect(newSources.length).toBe(86)
-    expect(new Set(newSources).size).toBe(86)
+    expect(newSources.length).toBe(92)
+    expect(new Set(newSources).size).toBe(92)
     for (const pair of oldPairs) {
       expect(newSources).toContain(pair)
     }
@@ -85,7 +85,7 @@ describe('categories and menuAccess', () => {
     const collabGroup = collabCat?.groups[0]
     expect(collabGroup?.key).toBe('collab-group-1')
     expect(collabGroup?.items.map(i => i.key)).toEqual([
-      'dashboard', 'tasks', 'branches', 'calendar', 'notice', 'documents'
+      'dashboard', 'tasks', 'branches', 'calendar', 'notice', 'documents', 'helpdesk', 'projects', 'rental'
     ])
   })
 
