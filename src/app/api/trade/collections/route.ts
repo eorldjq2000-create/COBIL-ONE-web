@@ -11,6 +11,10 @@ import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
 import { buildCollectionLedger, buildCollectionJournal } from '@/services/sales/clientLedger';
 import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/monthLock';
 import { docBranchUid } from '@/lib/branch/docBranch';
+import {
+  claimInTx, recordInTx, hashRequestBody,
+  IdempotencyKeyInvalidError, IdempotencyKeyReusedError,
+} from '@/lib/idempotency/claimKey';
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,7 +28,7 @@ export async function POST(request: NextRequest) {
     if (!canWriteFinance && !canWriteSales) return NextResponse.json({ error: "canWriteSales 또는 canWriteFinance 권한이 필요합니다." }, { status: 403 });
 
     const body = await request.json().catch(() => ({}));
-    const { payload } = body;
+    const { payload, idempotencyKey } = body;
     if (!payload || typeof payload !== 'object') return NextResponse.json({ error: "Payload is required" }, { status: 400 });
     const clientId = typeof payload.client_id === 'string' && payload.client_id.trim() ? payload.client_id.trim() : null;
 
@@ -37,9 +41,7 @@ export async function POST(request: NextRequest) {
 
     let collectionDate = toKstDateString();
     if (payload.date !== undefined && payload.date !== null && payload.date !== '') {
-      if (typeof payload.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(payload.date)) {
-        return NextResponse.json({ error: "date는 YYYY-MM-DD 형식이어야 합니다." }, { status: 400 });
-      }
+      if (typeof payload.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(payload.date)) return NextResponse.json({ error: "date는 YYYY-MM-DD 형식이어야 합니다." }, { status: 400 });
       collectionDate = payload.date;
     }
 
@@ -56,6 +58,13 @@ export async function POST(request: NextRequest) {
 
     const hasReceivable = Boolean(payload.receivable_id);
     if ((isFx || hasReceivable) && !canWriteFinance) return NextResponse.json({ error: "외화 전표 또는 채권 연동 시 canWriteFinance 권한이 필요합니다." }, { status: 403 });
+
+    let bodyHash = '';
+    if (!idempotencyKey) {
+      console.warn('[idem-missing] trade/collections');
+    } else {
+      bodyHash = hashRequestBody(payload);
+    }
 
     const userRole = userData.role || 'user';
     let financeOn = false;
@@ -77,7 +86,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!isFx && financeOn) {
-      journalData = buildCollectionJournal({ collectionId: collectionRef.id, amount: payload.amount, status: resolveEntryStatus(postingMode, 'AUTO'), uid, clientId, method: payload.method });
+      journalData = buildCollectionJournal({ collectionId: collectionRef.id, amount: payload.amount, status: resolveEntryStatus(postingMode, 'AUTO'), uid, clientId, method: payload.method, date: collectionDate });
       if (journalData) collectionData.journal_entry_id = (journalRef = companyRef.collection("JournalEntries").doc()).id;
     }
 
@@ -105,7 +114,7 @@ export async function POST(request: NextRequest) {
           lines.push({ account_code: '251', account_name: '외상매입금', debit: bookingAmountKrw, credit: 0 }, { account_code: '103', account_name: '보통예금', debit: 0, credit: settlementAmountKrw }, { account_code: '907', account_name: '외환차익', debit: 0, credit: absDiff });
         } else if (fxType === 'FX_LOSS') {
           totalAmount = settlementAmountKrw;
-          lines.push({ account_code: '251', account_name: '외상매입금', debit: bookingAmountKrw, credit: 0 }, { account_code: '952', account_name: '외환차손', debit: absDiff, credit: 0 }, { account_code: '103', account_name: '보통예금', debit: 0, credit: settlementAmountKrw });
+          lines.push({ account_code: '251', account_name: '외상매입금', debit: bookingAmountKrw, credit: 0 }, { account_code: '103', account_name: '보통예금', debit: 0, credit: settlementAmountKrw }, { account_code: '952', account_name: '외환차손', debit: absDiff, credit: 0 });
         } else {
           totalAmount = bookingAmountKrw;
           lines.push({ account_code: '251', account_name: '외상매입금', debit: bookingAmountKrw, credit: 0 }, { account_code: '103', account_name: '보통예금', debit: 0, credit: settlementAmountKrw });
@@ -126,7 +135,14 @@ export async function POST(request: NextRequest) {
       collectionData.journal_entry_id = journalRef.id;
     }
 
-    await adminDb.runTransaction(async (t) => {
+    const txResult = await adminDb.runTransaction(async (t) => {
+      let claimRef: any = null;
+      if (idempotencyKey) {
+        const claimResult = await claimInTx(t, adminDb, { cc: company_code, uid, scope: 'collection', key: String(idempotencyKey), bodyHash });
+        if ('replay' in claimResult) return claimResult.replay;
+        claimRef = claimResult.claim;
+      }
+
       let recSnap: any = null, recRef: any = null;
       if (payload.receivable_id) {
         recRef = companyRef.collection("clientReceivables").doc(payload.receivable_id);
@@ -148,10 +164,20 @@ export async function POST(request: NextRequest) {
         const totalSales = Number(recData.totalSales || recData.amount || 0);
         t.set(recRef, { totalCollected: newCollected, receivable: Math.max(0, totalSales - newCollected), status: newCollected >= totalSales ? 'PAID' : 'PARTIAL', last_collected_at: FieldValue.serverTimestamp() }, { merge: true });
       }
+
+      const responsePayload = { success: true, docId: collectionRef.id, journal_entry_id: journalRef?.id ?? null };
+      if (claimRef) recordInTx(t, claimRef, { bodyHash, response: responsePayload });
+      return responsePayload;
     });
 
-    return NextResponse.json({ success: true, docId: collectionRef.id, journal_entry_id: journalRef?.id });
+    return NextResponse.json(txResult);
   } catch (error: unknown) {
+    if (error instanceof IdempotencyKeyInvalidError || (error as any)?.code === 'IDEMPOTENCY_KEY_INVALID') {
+      return NextResponse.json({ error: 'Invalid idempotency key', code: 'IDEMPOTENCY_KEY_INVALID' }, { status: 400 });
+    }
+    if (error instanceof IdempotencyKeyReusedError || (error as any)?.code === 'IDEMPOTENCY_KEY_REUSED') {
+      return NextResponse.json({ error: 'Idempotency key reused with different payload', code: 'IDEMPOTENCY_KEY_REUSED' }, { status: 409 });
+    }
     if (error instanceof AccountingMonthLockedError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
