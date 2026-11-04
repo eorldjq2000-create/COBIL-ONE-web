@@ -4,11 +4,16 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => {
   const companyDocGet = vi.fn();
   const verifyUser = vi.fn();
-  return { companyDocGet, verifyUser };
+  const checkViewPermission = vi.fn();
+  return { companyDocGet, verifyUser, checkViewPermission };
 });
 
 vi.mock('@/lib/api-auth', () => ({
   verifyUser: mocks.verifyUser,
+}));
+
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkViewPermission: mocks.checkViewPermission,
 }));
 
 const makeQueryMock = (collectionName: string, fixtures: any[]) => {
@@ -63,6 +68,7 @@ describe('GET /api/dashboard/stats branch isolation (BRF1)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.checkViewPermission.mockResolvedValue(true);
     soFixtures = [
       { id: 'so-1', branch_uid: 'B1', total_amount: 100000, client_name: '고객B1', status: 'APPROVED', created_at: nowIso },
       { id: 'so-2', branch_uid: 'B2', total_amount: 200000, client_name: '고객B2', status: 'APPROVED', created_at: nowIso },

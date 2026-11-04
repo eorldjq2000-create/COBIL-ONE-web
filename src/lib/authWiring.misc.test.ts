@@ -52,6 +52,7 @@ describe('SEC-AUTH-5: Sales, SCM, Settings, System, Trade Auth Wiring Assertions
   });
 
   const targetRoutes = [
+    'src/app/api/analytics/overview/route.ts',
     'src/app/api/sales/orders/approve/route.ts',
     'src/app/api/scm/route.ts',
     'src/app/api/settings/auto-report/route.ts',
@@ -66,7 +67,7 @@ describe('SEC-AUTH-5: Sales, SCM, Settings, System, Trade Auth Wiring Assertions
     'src/app/api/trade/sales-orders/route.ts',
   ];
 
-  it('verifies all 12 routes import verifyUser and have 0 verify-firebase-token references', () => {
+  it('verifies all target routes import verifyUser and have 0 verify-firebase-token references', () => {
     for (const relPath of targetRoutes) {
       const fullPath = path.resolve(process.cwd(), relPath);
       expect(fs.existsSync(fullPath), `${relPath} 파일이 존재해야 합니다`).toBe(true);

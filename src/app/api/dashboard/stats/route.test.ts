@@ -41,6 +41,27 @@ describe('dashboard/stats route tests', () => {
     expect(res.status).toBe(401);
   });
 
+  it('hides sales stats when user lacks canViewSales', async () => {
+    mockVerifyUser.mockResolvedValue({
+      uid: 'user_staff',
+      userData: { company_code: 'COMP_A', role: 'staff', rank: '사원' },
+      status: 200,
+    });
+
+    mockCompanyRef.collection.mockImplementation(() => ({
+      count: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ data: () => ({ count: 5 }) }) }),
+      where: vi.fn().mockReturnValue({ count: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ data: () => ({ count: 1 }) }) }) }),
+    }));
+
+    const res = await GET(new NextRequest('http://localhost:3000/api/dashboard/stats'));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.orders.totalAmount).toBeNull();
+    expect(body.orders.topClients).toBeNull();
+    expect(body.orders.salesHidden).toBe(true);
+  });
+
   it('calculates new clients, pending approvals, and sales order stats for current month', async () => {
     mockVerifyUser.mockResolvedValue({
       uid: 'user_1',
@@ -100,7 +121,7 @@ describe('dashboard/stats route tests', () => {
               data: () => ({
                 client_name: '취소고객사',
                 total_amount: 99999999,
-                status: 'CANCELLED', // Should be excluded by normalizeSalesOrder
+                status: 'CANCELLED',
                 created_at: createdThisMonth,
               }),
             },
@@ -145,26 +166,21 @@ describe('dashboard/stats route tests', () => {
     const body = await res.json();
     expect(body.success).toBe(true);
 
-    // Check newClients
     expect(body.orders.newClients).toBe(7);
     expect(body.stats.new_clients).toBe('7');
-
-    // Check pending approvals
     expect(body.orders.pending).toBe(3);
     expect(body.stats.pending_approvals).toBe('3');
 
-    // Check sales total & count (excluding CANCELLED)
     expect(body.orders.totalAmount).toBe(15000000);
     expect(body.orders.newCount).toBe(2);
+    expect(body.orders.salesHidden).toBe(false);
 
-    // Check top clients (sorted desc by amount)
     expect(body.orders.topClients).toHaveLength(2);
     expect(body.orders.topClients[0].clientName).toBe('삼성전자');
     expect(body.orders.topClients[0].amount).toBe(10000000);
     expect(body.orders.topClients[1].clientName).toBe('LG에너지솔루션');
     expect(body.orders.topClients[1].amount).toBe(5000000);
 
-    // Ensure fake zero fields are removed (가짜 0 금지)
     expect(body.stats.finance).toBeUndefined();
     expect(body.stats.scm).toBeUndefined();
     expect(body.stats.hr).toBeUndefined();

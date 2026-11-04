@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import { normalizeSalesOrder } from '@/lib/sales/salesAggregation';
 import { readBranchSwitch, scopeAdminQuery, filterByScope, applyBranchesParam } from '@/lib/branch/serverScope';
 import { branchScope } from '@/lib/branch/branchScope';
@@ -86,47 +87,53 @@ export async function GET(req: NextRequest) {
     }
 
     // 4. 이번 달 수주 총액, 수주 건수 및 상위 거래처 5곳 집계 (SalesOrders)
-    let monthlySalesTotal = 0;
+    const canViewSales = await checkViewPermission(auth.uid, company_code, 'canViewSales', adminDb, userProfile);
+    let monthlySalesTotal: number | null = null;
     let monthlySalesCount = 0;
-    const clientAmountMap: Record<string, number> = {};
-    try {
-      const soSnap = await scoped(companyRef.collection("SalesOrders")).where("created_at", ">=", startOfMonthKst).get();
-      for (const doc of (soSnap.docs as any[])) {
-        const data = doc.data();
-        if (scope !== 'ALL' && filterByScope([data], scope).length === 0) continue;
-        const normalized = normalizeSalesOrder(data);
-        if (normalized.isEligible) {
-          monthlySalesTotal += normalized.amount;
-          monthlySalesCount += 1;
-          clientAmountMap[normalized.clientName] = (clientAmountMap[normalized.clientName] || 0) + normalized.amount;
-        }
-      }
-    } catch {
+    let topClients: Array<{ clientName: string; amount: number }> | null = null;
+
+    if (canViewSales) {
+      let salesTotal = 0;
+      const clientAmountMap: Record<string, number> = {};
       try {
-        const soSnap = await companyRef.collection("SalesOrders").get();
+        const soSnap = await scoped(companyRef.collection("SalesOrders")).where("created_at", ">=", startOfMonthKst).get();
         for (const doc of (soSnap.docs as any[])) {
           const data = doc.data();
           if (scope !== 'ALL' && filterByScope([data], scope).length === 0) continue;
-          const ca = data.created_at;
-          const date = ca?.toDate ? ca.toDate() : (ca ? new Date(ca) : null);
-          if (date && date >= startOfMonthKst) {
-            const normalized = normalizeSalesOrder(data);
-            if (normalized.isEligible) {
-              monthlySalesTotal += normalized.amount;
-              monthlySalesCount += 1;
-              clientAmountMap[normalized.clientName] = (clientAmountMap[normalized.clientName] || 0) + normalized.amount;
-            }
+          const normalized = normalizeSalesOrder(data);
+          if (normalized.isEligible) {
+            salesTotal += normalized.amount;
+            monthlySalesCount += 1;
+            clientAmountMap[normalized.clientName] = (clientAmountMap[normalized.clientName] || 0) + normalized.amount;
           }
         }
-      } catch (err) {
-        console.warn("Sales orders calculation failed:", err);
+      } catch {
+        try {
+          const soSnap = await companyRef.collection("SalesOrders").get();
+          for (const doc of (soSnap.docs as any[])) {
+            const data = doc.data();
+            if (scope !== 'ALL' && filterByScope([data], scope).length === 0) continue;
+            const ca = data.created_at;
+            const date = ca?.toDate ? ca.toDate() : (ca ? new Date(ca) : null);
+            if (date && date >= startOfMonthKst) {
+              const normalized = normalizeSalesOrder(data);
+              if (normalized.isEligible) {
+                salesTotal += normalized.amount;
+                monthlySalesCount += 1;
+                clientAmountMap[normalized.clientName] = (clientAmountMap[normalized.clientName] || 0) + normalized.amount;
+              }
+            }
+          }
+        } catch (err) {
+          console.warn("Sales orders calculation failed:", err);
+        }
       }
+      monthlySalesTotal = salesTotal;
+      topClients = Object.entries(clientAmountMap)
+        .map(([clientName, amount]) => ({ clientName, amount }))
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 5);
     }
-
-    const topClients = Object.entries(clientAmountMap)
-      .map(([clientName, amount]) => ({ clientName, amount }))
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 5);
 
     // 5. 창고/재고 변동건
     let warehouseCount = 0;
@@ -174,6 +181,7 @@ export async function GET(req: NextRequest) {
         newClients: newClientsCount,
         pending: pendingApprovalsCount,
         topClients,
+        salesHidden: !canViewSales,
       }
     }, { status: 200 });
 

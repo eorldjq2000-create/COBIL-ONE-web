@@ -2,9 +2,8 @@ import { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
+import { useApiClient } from '@/lib/apiClient';
 import { DEMO_MARGIN_DATA, DEMO_DAILY_TREND } from '@/lib/demoData';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { calculateFinancialPrediction, FinancialPredictionResult } from '@/lib/ai/financialPredictor';
 
 export interface DailyTrendItem {
@@ -13,23 +12,42 @@ export interface DailyTrendItem {
   expense: number;
 }
 
+export function mapOverviewToDailyTrend(
+  daily: Array<{ date: string; sales: number; expenses: number }>,
+  currentDay: number,
+  t: (k: string) => string = (k) => k
+): DailyTrendItem[] {
+  let cumRev = 0;
+  let cumExp = 0;
+  return (daily || []).map((item) => {
+    cumRev += Number(item.sales || 0);
+    cumExp += Number(item.expenses || 0);
+    const dayNum = parseInt(item.date.slice(8, 10), 10);
+    const dayLabel = dayNum === currentDay ? t('오늘') : `${dayNum}${t('일')}`;
+    return { day: dayLabel, revenue: cumRev, expense: cumExp };
+  });
+}
+
 export function useAnalyticsData() {
   const { t } = useLanguage();
   const { appUser, isLoading: isAuthLoading } = useAuth();
   const { isDemoMode } = useFeatureFlags();
+  const apiFetch = useApiClient();
 
   const [mounted, setMounted] = useState(false);
   const [company_code, setCompanyCode] = useState<string | null>(null);
   const [prediction, setPrediction] = useState<FinancialPredictionResult | null>(null);
   const [dailyTrend, setDailyTrend] = useState<DailyTrendItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isForbidden, setIsForbidden] = useState(false);
+  const [expensesHidden, setExpensesHidden] = useState(false);
 
   // 1. 마운트 상태 동기화
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // 2. 인증 완료 시 사용자 속해있는 회사 코드 분리 바인딩 (하드코딩 방지)
+  // 2. 인증 완료 시 사용자 속해있는 회사 코드 분리 바인딩
   useEffect(() => {
     if (!isAuthLoading) {
       if (appUser?.company_code) {
@@ -41,7 +59,7 @@ export function useAnalyticsData() {
     }
   }, [isAuthLoading, appUser?.company_code]);
 
-  // 3. 회사 코드가 정상 로드된 후 데이터 쿼리 수행
+  // 3. 회사 코드가 정상 로드된 후 서버 집계 API 호출
   useEffect(() => {
     if (!company_code) return;
 
@@ -71,44 +89,32 @@ export function useAnalyticsData() {
           return;
         }
 
-        const salesSnap = await getDocs(query(collection(db, "SalesOrders"), where("company_code", "==", company_code))).catch(() => ({ docs: [] }));
-        const salesData = salesSnap.docs.map(d => d.data() as any);
-
-        const expSnap = await getDocs(query(collection(db, "Expenses"), where("company_code", "==", company_code))).catch(() => ({ docs: [] }));
-        const expData = expSnap.docs.map(d => d.data() as any);
-
-        // 이번 달 일자별 누적(Running Total) 매출/지출 집계
-        const now = new Date();
-        const todayDate = now.getDate();
-        const dailyMap: Record<number, { revenue: number; expense: number }> = {};
-        for (let d = 1; d <= todayDate; d++) dailyMap[d] = { revenue: 0, expense: 0 };
-
-        const toDate = (v: any) => (v?.toDate ? v.toDate() : new Date(v));
-        salesData.forEach((s: any) => {
-          const dt = toDate(s.created_at);
-          if (dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear() && dailyMap[dt.getDate()]) {
-            dailyMap[dt.getDate()].revenue += Number(s.total_amount || 0);
+        const res = await apiFetch('/api/analytics/overview');
+        if (res.status === 403) {
+          if (isMounted) {
+            setIsForbidden(true);
+            setLoading(false);
           }
-        });
-        expData.forEach((e: any) => {
-          const dt = toDate(e.created_at);
-          if (dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear() && dailyMap[dt.getDate()]) {
-            dailyMap[dt.getDate()].expense += Number(e.amount || 0);
-          }
-        });
+          return;
+        }
+        if (!res.ok) throw new Error('Failed to fetch analytics overview');
+        const data = await res.json();
 
-        let cumRev = 0, cumExp = 0;
-        const trend = Array.from({ length: todayDate }, (_, i) => i + 1).map(d => {
-          cumRev += dailyMap[d].revenue;
-          cumExp += dailyMap[d].expense;
-          return { day: d === todayDate ? t('오늘') : `${d}${t('일')}`, revenue: cumRev, expense: cumExp };
-        });
-        if (isMounted) setDailyTrend(trend);
+        if (isMounted) {
+          setExpensesHidden(Boolean(data.expensesHidden));
+          const trend = mapOverviewToDailyTrend(data.daily || [], data.currentDay || 1, t);
+          setDailyTrend(trend);
 
-        const result = calculateFinancialPrediction(salesData, expData);
-        if (isMounted) setPrediction(result);
+          const result = calculateFinancialPrediction(
+            data.sales?.total || 0,
+            data.expensesHidden ? 0 : (data.expenses?.total || 0),
+            50000000,
+            { daysInMonth: data.daysInMonth, currentDay: data.currentDay }
+          );
+          setPrediction(result);
+        }
       } catch (err) {
-        console.error("[ANALYTICS_FETCH_ERROR] AI 경영 분석 데이터 로드 실패:", err);
+        console.error('[ANALYTICS_FETCH_ERROR] AI 경영 분석 데이터 로드 실패:', err);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -119,7 +125,7 @@ export function useAnalyticsData() {
     return () => {
       isMounted = false;
     };
-  }, [company_code, isDemoMode, t]);
+  }, [company_code, isDemoMode, apiFetch]);
 
   return {
     mounted,
@@ -128,5 +134,7 @@ export function useAnalyticsData() {
     prediction,
     dailyTrend,
     loading,
+    isForbidden,
+    expensesHidden,
   };
 }

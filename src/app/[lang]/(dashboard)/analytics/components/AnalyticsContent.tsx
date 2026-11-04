@@ -13,9 +13,8 @@ const DynamicAnalyticsAreaChart = dynamic(() => import('../AnalyticsAreaChart'),
 
 export default function AnalyticsContent() {
   const { t } = useLanguage();
-  const { mounted, isAuthLoading, appUser, prediction, dailyTrend, loading } = useAnalyticsData();
+  const { mounted, isAuthLoading, appUser, prediction, dailyTrend, loading, isForbidden, expensesHidden } = useAnalyticsData();
 
-  // 인증 진행 중이거나 마운트 이전일 때 스켈레톤 로더 출력
   if (!mounted || isAuthLoading) {
     return (
       <div className="p-8 space-y-6 max-w-6xl mx-auto animate-pulse">
@@ -30,7 +29,18 @@ export default function AnalyticsContent() {
     );
   }
 
-  // 소속 회사 코드가 없는 계정 경고
+  if (isForbidden) {
+    return (
+      <div className="p-12 text-center bg-neutral-900/60 border border-white/10 rounded-2xl space-y-3 max-w-2xl mx-auto my-12">
+        <ShieldAlert className="w-10 h-10 text-rose-500 mx-auto opacity-80" />
+        <h3 className="text-base font-bold text-neutral-200">{t('영업 분석 조회 권한이 없습니다.')}</h3>
+        <p className="text-xs text-neutral-400 leading-relaxed">
+          {t('AI 경영 예측 및 원가 분석 대시보드는 영업 조회 권한(canViewSales)이 필요합니다.')}
+        </p>
+      </div>
+    );
+  }
+
   if (!isAuthLoading && !appUser?.company_code) {
     return (
       <div className="p-12 text-center bg-neutral-900/60 border border-white/10 rounded-2xl space-y-3 max-w-2xl mx-auto my-12">
@@ -76,27 +86,29 @@ export default function AnalyticsContent() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm space-y-2">
             <span className="text-xs font-bold text-neutral-500">{t('당월 누적 매출')}</span>
-            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">₩{prediction.totalRevenue.toLocaleString()}</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">
+              {prediction.totalRevenue.toLocaleString()} {t('원')}
+            </p>
           </div>
 
           <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm space-y-2">
             <span className="text-xs font-bold text-neutral-500">{t('당월 누적 지출')}</span>
-            <p className="text-2xl font-black text-red-600 dark:text-red-400">₩{prediction.totalExpense.toLocaleString()}</p>
+            <p className="text-2xl font-black text-red-600 dark:text-red-400">
+              {expensesHidden ? '-' : `${prediction.totalExpense.toLocaleString()} ${t('원')}`}
+            </p>
           </div>
 
           <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm space-y-2">
             <span className="text-xs font-bold text-neutral-500">{t('월말 예상 순이익')}</span>
             <p className={`text-2xl font-black ${prediction.predictedProfit >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-              ₩{prediction.predictedProfit.toLocaleString()}
+              {expensesHidden ? '-' : `${prediction.predictedProfit.toLocaleString()} ${t('원')}`}
             </p>
           </div>
 
-          {/* Recharts AreaChart 시각화 그래프 */}
           <div className="md:col-span-3 p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl h-64">
             <DynamicAnalyticsAreaChart dailyTrend={dailyTrend} />
           </div>
 
-          {/* BEP 및 AI 권고 카드 */}
           <div className="md:col-span-3 p-6 bg-gradient-to-r from-indigo-900/40 via-purple-900/40 to-neutral-900 border border-indigo-500/30 rounded-3xl text-white shadow-xl space-y-4">
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-2 font-bold text-sm text-indigo-300">

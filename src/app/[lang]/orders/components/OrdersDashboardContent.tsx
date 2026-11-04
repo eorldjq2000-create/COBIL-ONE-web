@@ -11,11 +11,12 @@ import { toBranchesParam } from "@/components/common/branchMultiSelect.logic";
 
 interface TopClient { clientName: string; amount: number; }
 interface OrderStats {
-  totalAmount: number;
+  totalAmount: number | null;
   newCount: number;
   newClients: number;
   pending: number;
-  topClients: TopClient[];
+  topClients: TopClient[] | null;
+  salesHidden?: boolean;
 }
 
 export default function OrdersDashboardContent({ lang }: { lang: string }) {
@@ -59,7 +60,6 @@ export default function OrdersDashboardContent({ lang }: { lang: string }) {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-blue-500/20 via-indigo-500/10 to-transparent p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
         <div className="flex items-center gap-4">
           <div className="w-16 h-16 bg-white dark:bg-neutral-900 rounded-2xl flex items-center justify-center shadow-sm">
@@ -73,7 +73,6 @@ export default function OrdersDashboardContent({ lang }: { lang: string }) {
         <BranchMultiSelect value={selectedBranches} onChange={setSelectedBranches} />
       </div>
 
-      {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <div className="bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between mb-4">
@@ -83,7 +82,7 @@ export default function OrdersDashboardContent({ lang }: { lang: string }) {
           </div>
           <h3 className="text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">{t("orders.totalAmount")}</h3>
           <div className="text-2xl font-bold text-neutral-900 dark:text-white">
-            {loading ? "-" : formatCurrency(stats.totalAmount)}
+            {loading ? "-" : (stats.salesHidden || stats.totalAmount === null ? "-" : formatCurrency(stats.totalAmount))}
           </div>
         </div>
 
@@ -124,7 +123,6 @@ export default function OrdersDashboardContent({ lang }: { lang: string }) {
         </div>
       </div>
 
-      {/* 2 Detail Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm p-6 flex flex-col items-center justify-center min-h-[300px]">
           {stats.newCount > 0 ? (
@@ -162,7 +160,11 @@ export default function OrdersDashboardContent({ lang }: { lang: string }) {
             </Link>
           </div>
 
-          {stats.topClients.length > 0 ? (
+          {stats.salesHidden ? (
+            <div className="flex flex-col items-center justify-center py-10">
+              <p className="text-neutral-500 text-sm">{t("영업 권한이 없어 수주 금액 및 거래처 통계를 조회할 수 없습니다.")}</p>
+            </div>
+          ) : stats.topClients && stats.topClients.length > 0 ? (
             <div className="space-y-3">
               {stats.topClients.map((client, idx) => (
                 <div key={client.clientName} className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-100 dark:border-neutral-800">

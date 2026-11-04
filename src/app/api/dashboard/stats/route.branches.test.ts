@@ -4,12 +4,17 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => {
   const companyDocGet = vi.fn();
   const verifyUser = vi.fn();
+  const checkViewPermission = vi.fn();
   const whereCalls: Array<[string, string, any]> = [];
-  return { companyDocGet, verifyUser, whereCalls };
+  return { companyDocGet, verifyUser, checkViewPermission, whereCalls };
 });
 
 vi.mock('@/lib/api-auth', () => ({
   verifyUser: mocks.verifyUser,
+}));
+
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkViewPermission: mocks.checkViewPermission,
 }));
 
 let soFixtures: any[] = [];
@@ -65,6 +70,7 @@ describe('GET /api/dashboard/stats multi-branch selection (BRV1)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.checkViewPermission.mockResolvedValue(true);
     mocks.whereCalls.length = 0;
     soFixtures = [
       { id: 'so-1', branch_uid: 'B1', total_amount: 100000, client_name: '고객B1', status: 'APPROVED', created_at: nowIso },
