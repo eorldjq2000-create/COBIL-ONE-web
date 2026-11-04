@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -16,22 +16,11 @@ export default function RecruitingContent() {
 
   const {
     postings, selectedPostingId, setSelectedPostingId,
-    candidates, loading, updateCandidateStage, purgeExpiredApplications
+    candidates, loading, updateCandidateStage
   } = useRecruitingAts();
 
   const [selectedCandidate, setSelectedCandidate] = useState<CandidateExtended | null>(null);
   const selectedPosting = postings.find(p => p.id === selectedPostingId) || postings[0];
-
-  const handlePurgeExpired = async () => {
-    const expiredList = candidates.filter(c => c.isExpired);
-    if (expiredList.length === 0) return toast.info(t('3년 파기 만료 대상자가 없습니다.'));
-
-    const res = await purgeExpiredApplications(expiredList.map(c => c.id));
-    if (res.status === 403) return toast.error(res.error || t('인사 관리자 권한이 없습니다.'));
-    if (!res.success) return toast.error(res.error || t('지원서 파기 요청에 실패했습니다.'));
-
-    toast.success(t('개인정보보호법 제21조 규정에 따라 3년 만료 지원자의 레코드가 영구 파기(Hard Purge)되었습니다.'));
-  };
 
   const handleAdvanceStage = async (nextStage: string) => {
     if (!selectedCandidate) return;
@@ -98,9 +87,6 @@ export default function RecruitingContent() {
               ))}
             </select>
           )}
-          <button onClick={handlePurgeExpired} className="px-3 py-1.5 bg-red-500/10 text-red-500 border border-red-500/20 font-bold text-xs rounded-xl flex items-center gap-1 hover:bg-red-500/20 transition-colors">
-            <Trash2 className="w-3.5 h-3.5" />{t('3년 만료자 일괄 영구 파기')}
-          </button>
         </div>
       </header>
 

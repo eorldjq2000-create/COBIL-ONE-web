@@ -4,6 +4,7 @@ import { logPiiView } from '@/lib/audit/accessBeacon';
 import { collection, query, onSnapshot, doc, orderBy } from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
 import { canReadCandidates as checkCanReadCandidates } from '@/utils/permissions/hrReadGuards';
+import { apiFetch } from '@/lib/apiClient';
 import {
   JobTemplate, JobPosting, Candidate,
   createRecruitingTemplate, createRecruitingPosting,
@@ -102,7 +103,7 @@ export function useRecruitingAts() {
   const updateCandidateStage = async (candidateId: string, newStage: any, aiLog?: string) => {
     if (!company_code || !selectedPostingId) return false;
     try {
-      const res = await fetch('/api/hr/recruiting', {
+      const res = await apiFetch('/api/hr/recruiting', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'UPDATE_CANDIDATE_STAGE', payload: { postingId: selectedPostingId, candidateId, stage: newStage, aiDecisionLog: aiLog } })
@@ -114,7 +115,7 @@ export function useRecruitingAts() {
   const purgeExpiredApplications = async (applicationIds: string[]) => {
     if (!company_code) return { success: false, status: 400, error: 'No company associated' };
     try {
-      const res = await fetch('/api/hr', {
+      const res = await apiFetch('/api/hr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'PURGE_EXPIRED_APPLICATIONS', payload: { applicationIds } })

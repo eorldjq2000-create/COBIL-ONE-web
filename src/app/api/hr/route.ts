@@ -3,6 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
 
+function canManageHrLocal(userData: any): boolean {
+  const role = userData?.role;
+  if (role === 'master' || role === 'admin') return true;
+  return userData?.custom_permissions?.canWriteHR === true;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const auth = await verifyUser(request);
@@ -10,8 +16,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: auth.status || 401 });
     }
 
-    const uid = auth.uid;
-    const adminDb = getAdminDb();
     const userData = auth.userData;
     const company_code = userData.company_code;
 
@@ -19,43 +23,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // [Gotcha 5] 인사담당자 권한 검사 (Role-Based Access Control) 가드 결합
-    const userRole = userData.role || "STAFF";
-    if (userRole !== "ADMIN" && userRole !== "HR_MANAGER" && userRole !== "DIRECTOR") {
+    // 인사담당자 권한 검사 (master, admin 또는 canWriteHR 권한 보유자, canViewAllPayroll 제외)
+    if (!canManageHrLocal(userData)) {
       return NextResponse.json({ error: "Access Denied: Insufficient HR administrative permissions." }, { status: 403 });
     }
 
     const body = await request.json();
     const { action, payload } = body;
 
+    const adminDb = getAdminDb();
     const companyRef = adminDb.collection("Companies").doc(company_code);
 
     switch (action) {
       case "PURGE_EXPIRED_APPLICATIONS": {
-        // [② 지원서 3년 파기 및 2년 접속 로그 분리 이격 보관]
-        const { applicationIds } = payload;
-        
-        await adminDb.runTransaction(async (transaction) => {
-          for (const appId of applicationIds) {
-            const appRef = companyRef.collection("Applications").doc(appId);
-            
-            // 지원서 데이터베이스 영구 삭제
-            transaction.delete(appRef);
-
-            // 해당 지원서 접근 접속 로그(AccessLog)는 WORM 영역에 분리 보관 (2년 유지용 메타데이터 기록)
-            const logRef = companyRef.collection("AccessLogs").doc();
-            transaction.set(logRef, {
-              event: "APPLICATION_PURGE_COMPLETED",
-              target_application_id: appId,
-              operator_id: uid,
-              timestamp: new Date().toISOString(),
-              retain_until: new Date(Date.now() + 2 * 365 * 24 * 60 * 60 * 1000).toISOString(),
-              description: "개인정보 보호법 제21조 의무 준수: 지원서 파기 완료 및 감사 로그 격리 보존"
-            });
-          }
-        });
-
-        return NextResponse.json({ success: true });
+        // [F-7] 실제 지원자는 JobPostings/{id}/Candidates 에 적재되므로 기존 Companies/{cc}/Applications 삭제는 비활성화
+        return NextResponse.json({
+          code: 'PURGE_TARGET_INVALID',
+          error: '파기 대상 경로가 잘못되어 이 기능은 비활성화되었습니다.'
+        }, { status: 410 });
       }
 
       case "REGISTER_NEW_HIRE_EDUCATION": {
