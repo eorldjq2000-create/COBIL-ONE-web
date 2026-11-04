@@ -22,8 +22,8 @@ export function CollabTasksSection({
   handleToggleTaskStatus
 }: CollabTasksSectionProps) {
   return (
-    <section id="collab-tasks" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
-      <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+    <section id="collab-tasks" className="w-full shrink-0">
+      <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6">
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-6 rounded-2xl shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-4">
             <h3 className="font-extrabold text-base text-neutral-900 dark:text-white flex items-center gap-2">

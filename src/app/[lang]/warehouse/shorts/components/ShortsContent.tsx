@@ -117,8 +117,8 @@ function ShortsDashboardContent() {
         </button>
       </div>
 
-      <div className="flex-1 min-h-0">
-        <SnapScrollContainer onSnapChange={(id: string) => console.log("Snapped to:", id)}>
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        <SnapScrollContainer>
           {items.map((item) => (
             <DetailDashboardTemplate key={item.id} id={item.id}>
               <div className="flex items-center justify-between p-3.5 bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl border border-neutral-200/80 dark:border-neutral-800 rounded-2xl shadow-sm mb-4">
@@ -179,7 +179,7 @@ function ShortsDashboardContent() {
 export default function ShortsContent() {
   const { t } = useLanguage();
   return (
-    <div className="relative w-full h-[100dvh] overflow-hidden bg-neutral-50 dark:bg-black">
+    <div className="relative w-full min-h-screen bg-neutral-50 dark:bg-black">
       <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-500/20 dark:bg-blue-600/10 rounded-full blur-[100px] pointer-events-none" />
       <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-purple-500/20 dark:bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
       <Suspense fallback={<div className="p-8 text-center text-gray-400">{t('로딩 중...')}</div>}>

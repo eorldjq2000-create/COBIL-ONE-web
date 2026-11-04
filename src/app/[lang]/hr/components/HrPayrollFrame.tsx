@@ -72,10 +72,9 @@ export function HrPayrollFrame({ hr, visibleBranches }: HrPayrollFrameProps) {
   return (
     <section 
       id="hr-payroll" 
-      className="w-full h-[100dvh] shrink-0 overflow-hidden"
-      style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+      className="w-full shrink-0"
     >
-      <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+      <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6">
         <HrTabNavigation currentTab={hr.tab} onSwitchTab={hr.switchTab} />
 
         <div className="flex flex-wrap items-center justify-between gap-3 bg-white/70 dark:bg-neutral-800/70 backdrop-blur p-4 rounded-xl border border-gray-200/60 dark:border-neutral-700/60 shadow-sm">

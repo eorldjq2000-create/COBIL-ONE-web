@@ -63,10 +63,9 @@ export default function ProductionDashboardFrame({ boms = [], orders = [], snaps
   return (
     <section 
       id="prod-dashboard" 
-      className="w-full h-[100dvh] shrink-0 overflow-hidden"
-      style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+      className="w-full shrink-0"
     >
-      <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8">
+      <main className="w-full max-w-7xl mx-auto p-4 md:p-8">
         <div className="min-h-full space-y-6 md:space-y-8">
           
           {/* Header */}

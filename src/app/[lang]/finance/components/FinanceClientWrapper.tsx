@@ -63,14 +63,6 @@ export function FinanceClientWrapper() {
     setMounted(true);
   }, []);
 
-  useEffect(() => {
-    const targetId = `finance-${tabParam}`;
-    const el = document.getElementById(targetId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'auto' });
-    }
-  }, [tabParam]);
-
   const handleSnapChange = (id: string) => {
     const route = id.replace('finance-', '');
     const newUrl = route === 'dashboard' ? '/finance' : `/finance?tab=${route}`;
@@ -97,14 +89,13 @@ export function FinanceClientWrapper() {
   const currentMonthLabel = new Date().toISOString().slice(0, 7);
 
   return (
-    <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange}>
+    <SnapScrollContainer>
       {/* Frame 1: 회계 & 재무 대시보드 */}
       <section 
         id="finance-dashboard" 
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        className="w-full shrink-0"
       >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+        <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6">
           <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 rounded-lg text-blue-600">
@@ -158,19 +149,16 @@ export function FinanceClientWrapper() {
             </div>
             <ExpenseRiskCard totalExpense={totalExpense} fixedExpense={fixedExpense} />
           </div>
-          <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
 
       {/* Frame 2: 재무/세무 계산기 */}
       <section 
         id="finance-calculators" 
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        className="w-full shrink-0"
       >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar p-4 md:p-8">
+        <main className="w-full max-w-7xl mx-auto p-4 md:p-8">
           <FinanceFormulasWidget />
-          <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
 
@@ -178,7 +166,6 @@ export function FinanceClientWrapper() {
       <section 
         id="finance-footer"
         className="w-full shrink-0 bg-gray-900"
-        style={{ scrollSnapAlign: "end" }}
       >
         <Footer />
       </section>

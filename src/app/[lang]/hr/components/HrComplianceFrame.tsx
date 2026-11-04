@@ -7,10 +7,9 @@ export function HrComplianceFrame() {
   return (
     <section 
       id="hr-compliance" 
-      className="w-full h-[100dvh] shrink-0 overflow-hidden"
-      style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+      className="w-full shrink-0"
     >
-      <main className="w-full h-full overflow-y-auto custom-scrollbar p-4 md:p-8 space-y-6">
+      <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6">
         <EducationComplianceWidget />
         <SeverancePanel />
         <LaborCalculators />

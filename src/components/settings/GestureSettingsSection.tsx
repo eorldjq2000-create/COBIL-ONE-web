@@ -50,27 +50,6 @@ export default function GestureSettingsSection({
           <p className="text-xs text-neutral-500 mt-3 leading-relaxed">
             {t('* 스마트폰 화면 왼쪽 가장자리를 터치해 오른쪽으로 쓸면 메뉴가 열리고, 왼쪽으로 쓸면 메뉴가 닫힙니다.')}</p>
         </div>
-
-        <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800">
-          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 block mb-2 flex items-center justify-between">
-            <span>{t('창고 대시보드 숏츠 스크롤 모드')}</span>
-            <button
-              onClick={() => handleToggleScrollSnap?.(!enableScrollSnap)}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-                enableScrollSnap ? 'bg-blue-600' : 'bg-neutral-300 dark:bg-neutral-700'
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                  enableScrollSnap ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
-            </button>
-          </label>
-          <p className="text-xs text-neutral-500 mt-2 leading-relaxed">
-            {t('* 켜기: 틱톡/릴스처럼 부드럽게 한 화면씩 넘어가는 스와이프 기능이 적용됩니다. (기본값)')}<br/>
-            {t('* 끄기: 일반적인 웹사이트처럼 상하로 자유롭게 스크롤됩니다. 뚝뚝 끊기는 느낌이 싫으실 경우 꺼주세요.')}</p>
-        </div>
       </div>
     </section>
   )

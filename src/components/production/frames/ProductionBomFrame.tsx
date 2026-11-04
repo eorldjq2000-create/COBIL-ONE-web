@@ -6,19 +6,11 @@ export default function ProductionBomFrame(props: any) {
   return (
     <section 
       id="prod-boms" 
-      className="w-full h-[100dvh] shrink-0 overflow-hidden"
-      style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+      className="w-full shrink-0"
     >
-      <div className="w-full h-full relative pt-[calc(env(safe-area-inset-top)+1rem)] pb-[env(safe-area-inset-bottom)]">
-        <div className="absolute inset-0 max-w-5xl mx-auto h-full flex flex-col px-4 sm:px-6">
-          <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide pt-4">
-            <BomList {...props} />
-            <BomForm {...props} />
-            
-            {/* Spacer for bottom scroll padding (Epic rule) */}
-            <div className="h-[200px] shrink-0 w-full" />
-          </div>
-        </div>
+      <div className="w-full max-w-5xl mx-auto flex flex-col px-4 sm:px-6 pt-4">
+        <BomList {...props} />
+        <BomForm {...props} />
       </div>
     </section>
   )

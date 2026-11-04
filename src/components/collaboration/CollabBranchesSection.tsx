@@ -19,8 +19,8 @@ export function CollabBranchesSection({
   setExpandedBranch
 }: CollabBranchesSectionProps) {
   return (
-    <section id="collab-branches" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
-      <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+    <section id="collab-branches" className="w-full shrink-0">
+      <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-xl">
             <Building2 className="w-6 h-6" />

@@ -64,31 +64,8 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
   };
 
   const handleMoveToFrame = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'auto' });
-      handleSnapChange(id);
-    }
+    handleSnapChange(id);
   };
-
-  // URL 탭 변경 시 자동 프레임 점프
-  useEffect(() => {
-    const targetId = `sales-${activeSlug}`;
-    const el = document.getElementById(targetId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'auto' });
-    }
-  }, [activeSlug]);
-
-  useEffect(() => {
-    document.body.style.overflow = "hidden";
-    const globalFooter = document.getElementById("global-footer");
-    if (globalFooter) globalFooter.style.display = "none";
-    return () => {
-      document.body.style.overflow = "";
-      if (globalFooter) globalFooter.style.display = "";
-    };
-  }, []);
 
   if (!hasCustomPermission) {
     return (
@@ -109,7 +86,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
         className={showCollectionForm ? '!snap-none' : ''}
       >
       {/* 1. 영업 대시보드 */}
-      <section id="sales-dashboard" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+      <section id="sales-dashboard" className="w-full min-h-[calc(100dvh-4rem)] shrink-0">
         <SalesTargetCard role={appUser?.role} />
         <FirstDataEmptyState isEmpty={!loading && !isDemoMode && salesOrders?.length === 0} message={t('아직 수주가 없습니다')}
           actionLabel={t('첫 수주 등록')} href={`/${lang}/sales?tab=orders`} canCreate={hasPermission(appUser, 'canWriteSales')} />
@@ -118,7 +95,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       </section>
 
       {/* 2. 주문/수주 관리 (폼 + 리스트) */}
-      <section id="sales-orders" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+      <section id="sales-orders" className="w-full min-h-[calc(100dvh-4rem)] shrink-0">
         <SalesOrdersFrame 
           salesOrders={salesOrders}
           clients={clients}
@@ -133,7 +110,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       </section>
 
       {/* 3. 발주 결재함 */}
-      <section id="sales-approvals" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+      <section id="sales-approvals" className="w-full min-h-[calc(100dvh-4rem)] shrink-0">
         <SalesApprovalsFrame 
            inventoryOrders={inventoryOrders}
            canApproveOrders={canApproveOrders}
@@ -144,7 +121,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       </section>
 
       {/* 4. 수금 관리 */}
-      <section id="sales-collections" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+      <section id="sales-collections" className="w-full min-h-[calc(100dvh-4rem)] shrink-0">
         <SalesCollectionsFrame 
            collections={collections}
            clientReceivables={clientReceivables}
@@ -155,7 +132,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       </section>
 
       {/* 5. 물류 출하 지시 관리 */}
-      <section id="sales-shipment" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+      <section id="sales-shipment" className="w-full min-h-[calc(100dvh-4rem)] shrink-0">
         <SalesShipmentFrame
            salesOrders={salesOrders}
            canWrite={canWrite}
@@ -164,12 +141,12 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       </section>
 
       {/* 6. 스마트 CRM & 영업 파이프라인 */}
-      <section id="sales-crm" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+      <section id="sales-crm" className="w-full min-h-[calc(100dvh-4rem)] shrink-0">
         <SalesCrmFrame canWrite={canWrite} />
       </section>
 
       {/* 7. 거래처별 단가표 */}
-      <section id="sales-pricing" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+      <section id="sales-pricing" className="w-full min-h-[calc(100dvh-4rem)] shrink-0">
         <PriceListFrame canWrite={Boolean(canWrite && canApproveOrders)} />
       </section>
 
@@ -177,7 +154,6 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       <section 
         id="sales-footer"
         className="w-full shrink-0 bg-gray-900"
-        style={{ scrollSnapAlign: "end" }}
       >
         <Footer />
       </section>

@@ -65,17 +65,6 @@ export function ProductionClientWrapper() {
     }
   };
 
-  React.useEffect(() => {
-    // 숏츠 뷰 전용 글로벌 스크롤 및 외부 푸터 강제 비활성화
-    document.body.style.overflow = "hidden";
-    const globalFooter = document.getElementById("global-footer");
-    if (globalFooter) globalFooter.style.display = "none";
-    return () => {
-      document.body.style.overflow = "";
-      if (globalFooter) globalFooter.style.display = "";
-    };
-  }, []);
-
   return (
     <SubscriptionGuard moduleId="production">
       {climateSafeguard.actionType !== 'NORMAL' && (

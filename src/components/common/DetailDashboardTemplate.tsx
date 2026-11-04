@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import React, { useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface DetailDashboardTemplateProps {
@@ -15,54 +14,18 @@ interface DetailDashboardTemplateProps {
 }
 
 export default function DetailDashboardTemplate({
-  id,
   headerWidget,
   progressWidget,
   relationWidget,
   auditLogWidget,
   children,
-  onViewed
 }: DetailDashboardTemplateProps) {
-  const router = useRouter();
   const { t } = useLanguage();
   const sectionRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (!id || !sectionRef.current) return;
-    let timer: NodeJS.Timeout | null = null;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
-            if (timer) clearTimeout(timer);
-            // 50ms 디바운싱: 빠른 관성 스크롤 중 History Queue 병목 원천 차단
-            timer = setTimeout(() => {
-              if (typeof window !== "undefined") {
-                const url = new URL(window.location.href);
-                url.searchParams.set("detail", id);
-                router.replace(url.toString(), { scroll: false });
-                window.dispatchEvent(new CustomEvent('snap-route-changed'));
-              }
-              onViewed?.();
-            }, 50);
-          }
-        });
-      },
-      { threshold: 0.5 }
-    );
-
-    observer.observe(sectionRef.current);
-    return () => {
-      if (timer) clearTimeout(timer);
-      observer.disconnect();
-    };
-  }, [id, onViewed]);
 
   return (
     <section
       ref={sectionRef}
-      style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
       className="w-full min-h-[calc(100vh-4rem)] p-4 md:p-6 bg-gray-50 dark:bg-neutral-950 flex flex-col gap-4 border-b border-gray-200 dark:border-neutral-800"
     >
       {/* 1. Header Widget (상태 및 핵심 메타 뱃지) */}

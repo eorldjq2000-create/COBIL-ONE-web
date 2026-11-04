@@ -56,30 +56,26 @@ export default function ShipmentsContent() {
   };
 
   return (
-    <SnapScrollContainer initialId="shipments-dashboard" onSnapChange={handleSnapChange}>
+    <SnapScrollContainer>
       {/* Frame 1: 물류 & 배송 요약 대시보드 */}
       <section
         id="shipments-dashboard"
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        className="w-full shrink-0"
       >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6 md:space-y-8">
+        <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6 md:space-y-8">
           <ShipmentsHeader />
           <ShipmentsKpiCards shipments={shipments} />
           <TradeComplianceEngine />
-          <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
 
       {/* Frame 2: 출하 및 배송 지시 대장 */}
       <section
         id="shipments-tracking"
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        className="w-full shrink-0"
       >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+        <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6">
           <ShipmentsTable shipments={shipments} loading={loading} />
-          <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
     </SnapScrollContainer>
