@@ -28,7 +28,6 @@ vi.mock('@/lib/geo/reverseGeocode', () => ({
   reverseGeocodeKo: vi.fn().mockResolvedValue('서울특별시 중구'),
 }));
 
-import { GET as searchGET } from './search/route';
 import { GET as addressGET } from './external-apis/address/route';
 import { GET as customsGET } from './external-apis/customs/route';
 import { GET as exchangeRateGET } from './external-apis/exchange-rate/route';
@@ -39,11 +38,6 @@ import { GET as finWeatherGET } from './finance/weather/route';
 import { POST as registerMasterPOST } from './auth/register-master/route';
 
 const publicRoutes = [
-  {
-    name: 'search',
-    handler: searchGET,
-    req: () => new NextRequest('http://localhost:3000/api/search?q=test'),
-  },
   {
     name: 'external-apis/address',
     handler: addressGET,
@@ -81,7 +75,7 @@ const publicRoutes = [
   },
 ];
 
-describe('Public API Route Rate Limiting (8 routes)', () => {
+describe('Public API Route Rate Limiting (7 routes)', () => {
   let fetchSpy: any;
 
   beforeEach(() => {

@@ -1,4 +1,5 @@
 import { findRegionByName, DEFAULT_WEATHER_REGION } from '@/lib/weather/regions';
+import { apiFetch } from '@/lib/apiClient';
 
 export async function fetchExternalContext(userQuery: string): Promise<string> {
   let externalContext = "";
@@ -40,7 +41,7 @@ export async function fetchExternalContext(userQuery: string): Promise<string> {
   // 일반 실시간 검색
   promises.push((async () => {
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(userQuery)}`);
+      const res = await apiFetch(`/api/search?q=${encodeURIComponent(userQuery)}`);
       if (res.ok) {
         const data = await res.json();
         if (data.success && data.results && data.results.length > 0) {
