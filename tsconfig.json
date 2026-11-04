@@ -26,6 +26,12 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@cobil/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@cobil/core/*": [
+        "./packages/core/src/*"
       ]
     }
   },
