@@ -105,7 +105,7 @@ describe('POST & GET /api/finance/opening-balance', () => {
 
   it('형식 오류(잘못된 날짜, 음수 금액 등) 시 400 반환', async () => {
     const res = await POST(createPostReq({
-      base_date: '2025/12/31', // 잘못된 형식
+      base_date: '2025/12/31',
       lines: [{ account_code: '101', debit: -100, credit: 0 }],
     }));
     expect(res.status).toBe(400);
@@ -123,6 +123,7 @@ describe('POST & GET /api/finance/opening-balance', () => {
     const res = await POST(createPostReq({
       base_date: '2025-12-31',
       lines: [{ account_code: '101', debit: 500000, credit: 0 }],
+      acknowledgeBalancingTo375: true, expectedBalancingAmount: 500000, expectedBalancingSide: 'credit',
     }));
     expect(res.status).toBe(409);
     const body = await res.json();
@@ -135,6 +136,7 @@ describe('POST & GET /api/finance/opening-balance', () => {
     const res = await POST(createPostReq({
       base_date: '2025-12-31',
       lines: [{ account_code: '101', debit: 500000, credit: 0 }],
+      acknowledgeBalancingTo375: true, expectedBalancingAmount: 500000, expectedBalancingSide: 'credit',
     }));
     expect(res.status).toBe(409);
     expect(mockTxSet).not.toHaveBeenCalled();
@@ -144,9 +146,10 @@ describe('POST & GET /api/finance/opening-balance', () => {
     const res = await POST(createPostReq({
       base_date: '2025-12-31',
       lines: [
-        { account_code: '101', debit: 1000000, credit: 0 }, // 차변 100만
-        { account_code: '251', debit: 0, credit: 400000 },  // 대변 40만
+        { account_code: '101', debit: 1000000, credit: 0 },
+        { account_code: '251', debit: 0, credit: 400000 },
       ],
+      acknowledgeBalancingTo375: true, expectedBalancingAmount: 600000, expectedBalancingSide: 'credit',
     }));
 
     expect(res.status).toBe(200);
@@ -154,6 +157,7 @@ describe('POST & GET /api/finance/opening-balance', () => {
     expect(body.success).toBe(true);
     expect(body.entry_id).toBe('mock_opening_entry_id');
     expect(body.balancing_amount).toBe(600000);
+    expect(body.balancing_side).toBe('credit');
 
     expect(mockTxSet).toHaveBeenCalledTimes(1);
     const [, savedDoc] = mockTxSet.mock.calls[0] as [unknown, Record<string, unknown>];

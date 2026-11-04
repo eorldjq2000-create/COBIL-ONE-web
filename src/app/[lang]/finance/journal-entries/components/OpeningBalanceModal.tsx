@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { X, Plus, Trash2, AlertCircle, Coins, Loader2 } from 'lucide-react';
 import ModalPortal from '@/components/common/ModalPortal';
-import { useOpeningBalance } from '@/hooks/finance/useOpeningBalance';
+import { useOpeningBalance, fmt } from '@/hooks/finance/useOpeningBalance';
 import { ACCOUNT_CHART } from '@/lib/finance/accountChart';
 
 interface OpeningBalanceModalProps {
@@ -12,17 +12,14 @@ interface OpeningBalanceModalProps {
   onClose: () => void;
 }
 
-const BS_ACCOUNTS = ACCOUNT_CHART.filter((a) =>
-  ['자산', '부채', '자본'].includes(a.category)
-);
-
-const fmt = (n: number) => new Intl.NumberFormat('ko-KR').format(n);
+const BS_ACCOUNTS = ACCOUNT_CHART.filter((a) => ['자산', '부채', '자본'].includes(a.category));
 
 export function OpeningBalanceModal({ isOpen, onClose }: OpeningBalanceModalProps) {
   const { t } = useLanguage();
   const {
     baseDate, setBaseDate, lines, existingOpening, loading, submitting, error,
-    totalDebit, totalCredit, balancingAmount, addLine, removeLine, updateLine, submitOpeningBalance,
+    totalDebit, totalCredit, balancingAmount, ackBalancing, setAckBalancing,
+    addLine, removeLine, updateLine, submitOpeningBalance,
   } = useOpeningBalance(isOpen);
 
   const [selectedCode, setSelectedCode] = useState<string>('');
@@ -50,7 +47,6 @@ export function OpeningBalanceModal({ isOpen, onClose }: OpeningBalanceModalProp
           <button type="button" onClick={onClose} className="absolute top-4 right-4 p-1 text-neutral-400 hover:text-neutral-600">
             <X className="w-5 h-5" />
           </button>
-
           <div className="flex items-center gap-2 mb-1">
             <Coins className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
             <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">{t('기초잔액 이관')}</h2>
@@ -110,25 +106,17 @@ export function OpeningBalanceModal({ isOpen, onClose }: OpeningBalanceModalProp
                   <div key={`${row.account_code}_${idx}`} className="p-2 border rounded-lg border-neutral-200 dark:border-neutral-800 flex items-center gap-2 text-xs">
                     <span className="w-32 font-medium truncate shrink-0">[{row.account_code}] {row.account_name}</span>
                     <input
-                      type="number"
-                      min={0}
-                      value={row.debit || ''}
-                      placeholder={t('차변')}
+                      type="number" min={0} value={row.debit || ''} placeholder={t('차변')}
                       onChange={(e) => updateLine(idx, 'debit', e.target.value)}
                       className="w-24 px-2 py-1 border rounded border-neutral-300 dark:border-neutral-700 text-right bg-white dark:bg-neutral-800"
                     />
                     <input
-                      type="number"
-                      min={0}
-                      value={row.credit || ''}
-                      placeholder={t('대변')}
+                      type="number" min={0} value={row.credit || ''} placeholder={t('대변')}
                       onChange={(e) => updateLine(idx, 'credit', e.target.value)}
                       className="w-24 px-2 py-1 border rounded border-neutral-300 dark:border-neutral-700 text-right bg-white dark:bg-neutral-800"
                     />
                     <input
-                      type="text"
-                      value={row.memo || ''}
-                      placeholder={t('적요 (선택)')}
+                      type="text" value={row.memo || ''} placeholder={t('적요 (선택)')}
                       onChange={(e) => updateLine(idx, 'memo', e.target.value)}
                       className="flex-1 px-2 py-1 border rounded border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
                     />
@@ -149,9 +137,20 @@ export function OpeningBalanceModal({ isOpen, onClose }: OpeningBalanceModalProp
                   <span className="font-mono font-semibold">{fmt(totalCredit)} {t('원')}</span>
                 </div>
                 {balancingAmount > 0 && (
-                  <div className="flex justify-between text-indigo-600 dark:text-indigo-400 font-medium pt-1 border-t border-neutral-200 dark:border-neutral-700">
-                    <span>{t('차액')}: {fmt(balancingAmount)} {t('원')}</span>
-                    <span>{t('원은 이월이익잉여금으로 들어갑니다.')}</span>
+                  <div className="space-y-1.5 pt-1 border-t border-neutral-200 dark:border-neutral-700">
+                    <div className="flex justify-between text-indigo-600 dark:text-indigo-400 font-medium">
+                      <span>{t('차액')}: {fmt(balancingAmount)} {t('원')}</span>
+                      <span>{t('원은 이월이익잉여금으로 들어갑니다.')}</span>
+                    </div>
+                    <label className="flex items-start gap-1.5 pt-1 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={ackBalancing}
+                        onChange={(e) => setAckBalancing(e.target.checked)}
+                        className="mt-0.5 rounded border-neutral-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span>{t('차액을 이월이익잉여금(375)으로 대체하는 것에 동의합니다.')}</span>
+                    </label>
                   </div>
                 )}
               </div>
@@ -172,7 +171,7 @@ export function OpeningBalanceModal({ isOpen, onClose }: OpeningBalanceModalProp
             {!existingOpening && (
               <button
                 type="button"
-                disabled={submitting || lines.length === 0}
+                disabled={submitting || lines.length === 0 || (balancingAmount > 0 && !ackBalancing)}
                 onClick={handleSave}
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium flex items-center gap-1.5 shadow-sm"
               >

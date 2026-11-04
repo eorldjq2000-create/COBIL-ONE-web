@@ -7,7 +7,7 @@ import { assertMonthOpen, AccountingMonthLockedError } from '@/lib/finance/month
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 import { buildOpeningBalanceEntry } from '@/lib/finance/openingBalance';
 import { docBranchUid } from '@/lib/branch/docBranch';
-import { PostBodySchema, type RouteError, type FirestoreTx } from './route.parts';
+import { PostBodySchema, validateBalancingAck, type RouteError, type FirestoreTx } from './route.parts';
 
 export async function GET(req: NextRequest) {
   try {
@@ -75,6 +75,17 @@ export async function POST(req: NextRequest) {
     }
 
     const { base_date, lines } = parsed.data;
+    const openingData = buildOpeningBalanceEntry({
+      baseDate: base_date,
+      lines,
+      uid,
+    });
+
+    const ackCheck = validateBalancingAck(openingData, parsed.data);
+    if (!ackCheck.valid) {
+      return NextResponse.json(ackCheck.response, { status: ackCheck.status });
+    }
+
     const companyDocRef = adminDb.collection('Companies').doc(company_code);
     const journalEntriesRef = companyDocRef.collection('JournalEntries');
     const newEntryRef = journalEntriesRef.doc();
@@ -103,12 +114,6 @@ export async function POST(req: NextRequest) {
 
       await assertMonthOpen(adminDb, company_code, base_date, tx);
 
-      const openingData = buildOpeningBalanceEntry({
-        baseDate: base_date,
-        lines,
-        uid,
-      });
-
       const nowIso = new Date().toISOString();
       const branch_uid = docBranchUid({ actor: userData });
       const entryDoc = {
@@ -122,10 +127,7 @@ export async function POST(req: NextRequest) {
       };
 
       tx.set(newEntryRef, entryDoc);
-      return { entryId, balancing_amount: openingData.balancing_amount, entryDoc };
-    });
 
-    try {
       await logWORMEvent({
         company_code,
         operator_uid: uid,
@@ -137,18 +139,24 @@ export async function POST(req: NextRequest) {
         after_state: {
           entry_id: entryId,
           base_date,
-          total_amount: txResult.entryDoc.total_amount,
-          balancing_amount: txResult.balancing_amount,
+          total_amount: entryDoc.total_amount,
+          balancing_amount: openingData.balancing_amount,
         },
       });
-    } catch (wormErr) {
-      console.error('[WORM] logWORMEvent failed:', wormErr);
-    }
+
+      return {
+        entryId,
+        balancing_amount: openingData.balancing_amount,
+        balancing_side: openingData.balancing_side,
+        entryDoc,
+      };
+    });
 
     return NextResponse.json({
       success: true,
       entry_id: txResult.entryId,
       balancing_amount: txResult.balancing_amount,
+      balancing_side: txResult.balancing_side,
     }, { status: 200 });
   } catch (error: unknown) {
     if (error && typeof error === 'object' && 'status' in error) {

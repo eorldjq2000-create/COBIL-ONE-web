@@ -17,7 +17,6 @@ vi.mock('@/lib/finance/monthLock', async (importOriginal) => {
 vi.mock('@/lib/audit/wormLogger', () => ({ logWORMEvent: mocks.logWORMEvent }));
 
 let mockTxSets: any[];
-let mockDb: any;
 
 vi.mock('@/lib/firebaseAdmin', () => ({
   adminDb: {
@@ -42,7 +41,7 @@ vi.mock('@/lib/firebaseAdmin', () => ({
     runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => {
       const tx = {
         get: vi.fn().mockResolvedValue({
-          forEach: (fn: any) => {},
+          forEach: () => {},
         }),
         set: vi.fn((ref: any, data: any) => {
           mockTxSets.push({ ref, data });
@@ -75,6 +74,9 @@ describe('opening-balance branch isolation', () => {
     lines: [
       { account_code: '101', debit: 500000, credit: 0 },
     ],
+    acknowledgeBalancingTo375: true,
+    expectedBalancingAmount: 500000,
+    expectedBalancingSide: 'credit',
   };
 
   it('(a) 작성자 branch_uid B1 -> JournalEntries에 B1 기록', async () => {
