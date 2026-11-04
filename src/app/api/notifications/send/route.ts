@@ -11,6 +11,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
     }
 
+    // 권한 검사: master / admin 전용
+    const callerRole = authResult.userData.role;
+    if (callerRole !== 'master' && callerRole !== 'admin') {
+      return NextResponse.json({ error: 'Forbidden', code: 'FORBIDDEN' }, { status: 403 });
+    }
+
     // Rate Limit: 요청자별 30회/시간 (초과 시 429 + 발송 0회)
     const rateLimitResult = await checkRateLimit(`notifications:send:${authResult.uid}`, 30, 3600);
     if (!rateLimitResult.success) {

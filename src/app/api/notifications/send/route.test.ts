@@ -29,7 +29,8 @@ describe('/api/notifications/send', () => {
     vi.clearAllMocks();
     mocks.verifyUser.mockResolvedValue({
       status: 200,
-      userData: { uid: 'caller-1', company_code: 'COMP_A' },
+      uid: 'caller-1',
+      userData: { uid: 'caller-1', company_code: 'COMP_A', role: 'admin' },
     });
     mocks.userDocGet.mockResolvedValue({ exists: true, data: () => ({ company_code: 'COMP_A' }) });
     mocks.fcmTokensGet.mockResolvedValue({
@@ -46,42 +47,64 @@ describe('/api/notifications/send', () => {
     expect(mocks.sendEachForMulticast).toHaveBeenCalledTimes(0);
   });
 
-  it('2. 🔴 다른 회사 사용자에게 발송 시도 시 403을 반환하고 FCM 발송 0회', async () => {
+  it('2. 일반 직원(role: staff)이 호출 시 403 FORBIDDEN 반환 및 FCM 발송 0회', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'caller-staff',
+      userData: { uid: 'caller-staff', company_code: 'COMP_A', role: 'staff' },
+    });
+    const res = await POST(makeReq({ targetUid: 'target-1', title: '알림', body: '내용' }));
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.code).toBe('FORBIDDEN');
+    expect(mocks.sendEachForMulticast).toHaveBeenCalledTimes(0);
+  });
+
+  it('3. 다른 회사 사용자에게 발송 시도 시 403을 반환하고 FCM 발송 0회', async () => {
     mocks.userDocGet.mockResolvedValue({ exists: true, data: () => ({ company_code: 'COMP_B' }) });
     const res = await POST(makeReq({ targetUid: 'target-1', title: '알림', body: '내용' }));
     expect(res.status).toBe(403);
     expect(mocks.sendEachForMulticast).toHaveBeenCalledTimes(0);
   });
 
-  it('3. 대상 사용자 문서 없음 시 404를 반환하고 FCM 발송 0회', async () => {
+  it('4. 대상 사용자 문서 없음 시 404를 반환하고 FCM 발송 0회', async () => {
     mocks.userDocGet.mockResolvedValue({ exists: false, data: () => null });
     const res = await POST(makeReq({ targetUid: 'nonexistent-user', title: '알림', body: '내용' }));
     expect(res.status).toBe(404);
     expect(mocks.sendEachForMulticast).toHaveBeenCalledTimes(0);
   });
 
-  it('4. 🔴 호출자에게 company_code 가 없을 경우 403 반환', async () => {
-    mocks.verifyUser.mockResolvedValue({ status: 200, userData: { uid: 'caller-1', company_code: '' } });
+  it('5. 호출자에게 company_code 가 없을 경우 403 반환', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'caller-1', userData: { uid: 'caller-1', company_code: '', role: 'admin' } });
     const res = await POST(makeReq({ targetUid: 'target-1', title: '알림', body: '내용' }));
     expect(res.status).toBe(403);
     expect(mocks.sendEachForMulticast).toHaveBeenCalledTimes(0);
   });
 
-  it('5. 같은 회사 사용자에게 발송 시 정상 발송 (200 OK)', async () => {
+  it('6. 같은 회사 사용자에게 발송 시 정상 발송 (200 OK) - admin/master', async () => {
     const res = await POST(makeReq({ targetUid: 'target-1', title: '알림', body: '내용' }));
     const json = await res.json();
     expect(res.status).toBe(200);
     expect(json.success).toBe(true);
     expect(mocks.sendEachForMulticast).toHaveBeenCalledTimes(1);
+
+    // master 권한 사용자도 정상 발송
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'caller-master',
+      userData: { uid: 'caller-master', company_code: 'COMP_A', role: 'master' },
+    });
+    const resMaster = await POST(makeReq({ targetUid: 'target-1', title: '마스터 알림', body: '내용' }));
+    expect(resMaster.status).toBe(200);
   });
 
-  it('6. 필수 파라미터 누락 시 400 반환', async () => {
+  it('7. 필수 파라미터 누락 시 400 반환', async () => {
     const res = await POST(makeReq({ targetUid: 'target-1' }));
     expect(res.status).toBe(400);
     expect(mocks.sendEachForMulticast).toHaveBeenCalledTimes(0);
   });
 
-  it('7. 전송 실패 시에도 응답 본문에 failedTokens 원문이 노출되지 않음', async () => {
+  it('8. 전송 실패 시에도 응답 본문에 failedTokens 원문이 노출되지 않음', async () => {
     mocks.sendEachForMulticast.mockResolvedValue({
       successCount: 0,
       failureCount: 1,
@@ -94,11 +117,11 @@ describe('/api/notifications/send', () => {
     expect(json.failureCount).toBe(1);
   });
 
-  it('8. 요청자별 31번째 요청 시 429 Too Many Requests 반환 및 발송 0회', async () => {
+  it('9. 요청자별 31번째 요청 시 429 Too Many Requests 반환 및 발송 0회', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'caller-ratelimit-test',
-      userData: { uid: 'caller-ratelimit-test', company_code: 'COMP_A' },
+      userData: { uid: 'caller-ratelimit-test', company_code: 'COMP_A', role: 'admin' },
     });
 
     for (let i = 0; i < 30; i++) {

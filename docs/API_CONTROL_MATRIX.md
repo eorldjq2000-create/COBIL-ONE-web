@@ -1,4 +1,4 @@
-﻿# API Control Matrix
+# API Control Matrix
 
 **Generated:** 2026-08-14 16:26:10 +09:00
 **Scope:** 155 API routes discovered under `src/app/api`.
@@ -120,7 +120,7 @@
 | /api/logistics/pipeline | POST | verifyUser | Company tenant marker | Standard | Console error marker only |
 | /api/logistics/shipments | POST | verifyUser | Company tenant marker | Standard | Console error marker only |
 | /api/mrp/explode | POST | verifyUser | Company tenant marker | Standard | Console error marker only |
-| /api/notifications/send | POST | Manual review required | User scope marker / manual review | Standard | Console error marker only |
+| /api/notifications/send | POST | verifyUser (master/admin 전용) | Company tenant marker | Standard | Console error marker only |
 | /api/payments/verify | POST | Manual review required | User scope marker / manual review | High | Console error marker only |
 | /api/portone/cancel | POST | Token/session validation | Company tenant marker | High | Console error marker only |
 | /api/portone/pay-with-credits | POST | verifyUser | Company tenant marker | High | Console error marker only |
