@@ -25,3 +25,19 @@
 
 ## 공통
 결제 규칙(common-payments): 서버 금액 재계산·포트원 실금액 대조·멱등. 화면 `t()`(ko.json 만), 파일 ≤199줄, 금액 `원`.
+
+## 6. 확정 가격·조정 (사장님 2026-11-04)
+| 항목 | 방식 | 기본값 | 관리자 조정 위치 |
+|---|---|---|---|
+| 홈택스 자동수집 | 유료 옵션(돈) | **회사당 월 40,000원** (원가 30,000원) | 요금표 `SystemConfig/Pricing.addon_hometax_monthly` |
+| 은행 자동수집 | 유료 옵션(돈) | **계좌당 월 7,000원** (원가 5,000원) | `…addon_bank_monthly_per_account` |
+| 세금계산서 발행 | **토큰 차감** | **1건 200토큰** | `…tax_invoice_tokens_per_issue` |
+- 모든 값은 관리자 요금표 화면(`apps/admin` AdminPricingSection — ADM-F0 이후 위치)에서 숫자로 조정. 코드 상수는 위 기본값(폴백)만.
+- 세금계산서 토큰 기본값 근거: 토큰 정가 1.5원(`SystemConfig/Pricing.pricePerToken`, `src/app/api/portone/prepare-token-purchase/tokenPricing.ts`), 최대 묶음 할인 30% → 실효 1.05원/토큰. 200토큰 = 정가 300원 / 최대 할인 210원 ≥ 원가 200원(팝빌 Best 요금, 2026-11 확인).
+- 관리자 화면 표시: 입력한 토큰 수 × 정가 / × 최대 할인 단가 = 원화, **원가(200원) 미만이면 빨간 경고**(저장은 허용 — 판촉 판단은 사장님).
+
+## 7. 세금계산서 토큰 차감 규칙 (TI-TOKEN-1)
+- **발행 성공(팝빌 접수 확정) 시에만 차감** — `src/services/tokens/tokenLedger.ts` `consumeTokens`(사유 `TAX_INVOICE_ISSUE`, 멱등 키 = 세금계산서 문서 id + 발행 차수). 발행 실패·키 없음(수동 대기)은 차감 0.
+- 발행 전 잔액 확인(`tokenPrecheck.getBalanceForPrecheck`) → 부족하면 409 `INSUFFICIENT_TOKENS` + "토큰 충전 또는 발행 대장에 수동 기록" 안내(가짜 발행 금지).
+- 수정 발행도 1건으로 차감(팝빌도 1건 과금). 발행 취소는 환원 없음(팝빌 원가 이미 발생) — 화면에 미리 안내.
+- 화면: 발행 버튼 옆 "1건 200토큰(현재 설정값)" 표시.
