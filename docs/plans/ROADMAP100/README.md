@@ -34,7 +34,7 @@
 | 계약 | 내용 |
 |---|---|
 | `BANK-1`→`BANK-2` | 은행 거래내역 CODEF 자동수집(설계 완료 `docs/design/bank-codef/`, 약관 문구 승인 후 플래그 켬) |
-| `HTAX-D` | 홈택스 부가세 자료 자동연동 |
+| `HTAX-0`→`HTAX-1`→`HTAX-2` | 홈택스 부가세(설계 완료 `docs/design/hometax-vat/`, 추천 팝빌 수집 — HTAX-0 엑셀 결함은 1순위로 바로 실행 가능) |
 | `PORTAL-0` | 고객 조회 포털 설계서 반입(사장님 PC) → 클로드가 화면 계약 |
 | 랜딩 v2 | `docs/design/landing-v2/PLAN_ABC.md` 에서 사장님이 A/B/C 선택 → 클로드가 4문서 + LANDING-1~4 |
 
