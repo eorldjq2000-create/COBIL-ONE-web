@@ -35,6 +35,10 @@
     {
       "path": "/api/cron/parcel-tracking",
       "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/cron/privacy-request-deadlines",
+      "schedule": "0 0 * * *"
     }
   ]
 }

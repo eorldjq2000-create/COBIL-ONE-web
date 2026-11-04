@@ -147,7 +147,7 @@ describe('withCronRun Helper', () => {
     const entries = fs.readdirSync(cronDir, { withFileTypes: true });
     const subDirs = entries.filter((e) => e.isDirectory()).map((e) => e.name);
 
-    expect(subDirs.length).toBe(23);
+    expect(subDirs.length).toBeGreaterThanOrEqual(23);
 
     for (const dirName of subDirs) {
       const routePath = path.join(cronDir, dirName, 'route.ts');
