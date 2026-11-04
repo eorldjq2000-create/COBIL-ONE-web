@@ -4,6 +4,7 @@ import { CodefError } from './codefClient';
 
 export interface CodefConnectedAccount {
   organization: string;
+  kind?: 'CARD' | 'BANK';
   login_type: '1';
   login_type_level?: string;
   client_type_level?: string;
@@ -84,55 +85,45 @@ export async function getConnectionDoc(company_code: string, adminDbInstance?: a
   return (typeof snap.data === 'function' ? snap.data() : snap.data) as CodefConnectionDoc;
 }
 
+export function getAccountsByKind(accounts: CodefConnectedAccount[] = [], kind: 'CARD' | 'BANK'): CodefConnectedAccount[] {
+  return accounts.filter((a) => (a.kind || 'CARD') === kind);
+}
+
 function stripUndefinedKeys<T extends Record<string, any>>(obj: T): T {
   const result: Record<string, any> = {};
   for (const [key, value] of Object.entries(obj)) {
-    if (value !== undefined) {
-      result[key] = value;
-    }
+    if (value !== undefined) result[key] = value;
   }
   return result as T;
 }
 
 export async function saveConnectionAccount(
-  company_code: string,
-  account: CodefConnectedAccount,
-  connectedId: string,
-  env: CodefEnv,
-  adminDbInstance?: any
+  company_code: string, account: CodefConnectedAccount, connectedId: string, env: CodefEnv, adminDbInstance?: any
 ): Promise<void> {
   const ref = await getConnectionDocRef(company_code, adminDbInstance);
   const existing = await getConnectionDoc(company_code, adminDbInstance);
+  const targetKind = account.kind || 'CARD';
   const filteredAccounts = (existing?.accounts || [])
-    .filter((a) => a.organization !== account.organization)
+    .filter((a) => !(a.organization === account.organization && (a.kind || 'CARD') === targetKind))
     .map((a) => stripUndefinedKeys(a));
-  filteredAccounts.push(stripUndefinedKeys(account));
-
+  filteredAccounts.push(stripUndefinedKeys({ ...account, kind: targetKind }));
   await ref.set({
-    connected_id_enc: encryptConnectedId(connectedId),
-    env,
-    accounts: filteredAccounts,
-    codef_delete_pending: false,
+    connected_id_enc: encryptConnectedId(connectedId), env, accounts: filteredAccounts, codef_delete_pending: false,
   }, { merge: true });
 }
 
 export async function removeConnectionAccount(
-  company_code: string,
-  organization: string,
-  adminDbInstance?: any
+  company_code: string, organization: string, adminDbInstance?: any, kind?: 'CARD' | 'BANK'
 ): Promise<{ remainingAccounts: number }> {
   const ref = await getConnectionDocRef(company_code, adminDbInstance);
   const existing = await getConnectionDoc(company_code, adminDbInstance);
   if (!existing) return { remainingAccounts: 0 };
 
-  const filtered = (existing.accounts || []).filter((a) => a.organization !== organization);
+  const targetKind = kind || 'CARD';
+  const filtered = (existing.accounts || []).filter((a) => !(a.organization === organization && (a.kind || 'CARD') === targetKind));
   if (filtered.length === 0) {
-    // Item 6: 마지막 기관을 해제해도 daily·sync_lock_until 은 남긴다(연결 정보만 제거)
     const { FieldValue } = await import('firebase-admin/firestore');
-    await ref.update({
-      accounts: [],
-      connected_id_enc: FieldValue.delete(),
-    });
+    await ref.update({ accounts: [], connected_id_enc: FieldValue.delete() });
     return { remainingAccounts: 0 };
   }
   await ref.update({ accounts: filtered });
@@ -140,10 +131,7 @@ export async function removeConnectionAccount(
 }
 
 export async function acquireSyncLockAndCheckLimit(
-  company_code: string,
-  dailyLimit: number,
-  todayKst: string,
-  adminDbInstance?: any
+  company_code: string, dailyLimit: number, todayKst: string, adminDbInstance?: any
 ): Promise<{ connection: CodefConnectionDoc; newDailyCount: number }> {
   let db = adminDbInstance;
   if (!db) {
@@ -154,35 +142,28 @@ export async function acquireSyncLockAndCheckLimit(
 
   return db.runTransaction(async (transaction: any) => {
     const snap = await transaction.get(ref);
-    if (!snap || !snap.exists) throw new CodefError('CODEF_NOT_CONNECTED', 404, '연결된 카드사 계정이 없습니다.');
-
+    if (!snap || !snap.exists) throw new CodefError('CODEF_NOT_CONNECTED', 404, '연결된 계정이 없습니다.');
     const data = (typeof snap.data === 'function' ? snap.data() : snap.data) as CodefConnectionDoc;
     const now = Date.now();
-
     if (data.sync_lock_until) {
-      const lockMs = typeof data.sync_lock_until.toMillis === 'function' ? data.sync_lock_until.toMillis() : (data.sync_lock_until.seconds ? data.sync_lock_until.seconds * 1000 : Number(data.sync_lock_until) || 0);
+      const lockMs = typeof data.sync_lock_until.toMillis === 'function'
+        ? data.sync_lock_until.toMillis()
+        : (data.sync_lock_until.seconds ? data.sync_lock_until.seconds * 1000 : Number(data.sync_lock_until) || 0);
       if (lockMs > now) throw new CodefError('SYNC_IN_PROGRESS', 409, '이미 조회가 진행 중입니다. 잠시 후 다시 시도해 주세요.');
     }
-
     const daily = data.daily?.date === todayKst ? data.daily : { date: todayKst, count: 0 };
     if (daily.count >= dailyLimit) throw new CodefError('DAILY_LIMIT', 429, '오늘 동기화 횟수를 모두 소진했습니다.');
-
     const newDailyCount = daily.count + 1;
     const { Timestamp } = await import('firebase-admin/firestore');
     transaction.update(ref, {
-      'daily.date': todayKst,
-      'daily.count': newDailyCount,
-      sync_lock_until: Timestamp.fromMillis(now + 6 * 60 * 1000),
+      'daily.date': todayKst, 'daily.count': newDailyCount, sync_lock_until: Timestamp.fromMillis(now + 6 * 60 * 1000),
     });
-
     return { connection: data, newDailyCount };
   });
 }
 
 export async function releaseSyncLock(
-  company_code: string,
-  updates: Partial<CodefConnectionDoc>,
-  adminDbInstance?: any
+  company_code: string, updates: Partial<CodefConnectionDoc>, adminDbInstance?: any
 ): Promise<void> {
   const ref = await getConnectionDocRef(company_code, adminDbInstance);
   await ref.update({ ...updates, sync_lock_until: null });

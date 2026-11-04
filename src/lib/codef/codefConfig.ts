@@ -88,16 +88,16 @@ export async function isKillSwitchActive(adminDbInstance?: any): Promise<boolean
       return true;
     }
   }
-  if (!db) return true; // db 없음 -> 차단(true)
+  if (!db) return true;
 
   try {
     const snap = await db.collection('System_Config').doc('MasterAPIs').get();
-    if (!snap || !snap.exists) return true; // 읽기 실패/문서 없음 -> 차단(true)
+    if (!snap || !snap.exists) return true;
     const data = typeof snap.data === 'function' ? snap.data() : snap.data;
     if (data?.kill_switches?.codef_finance === false) return true;
     return false;
   } catch {
-    return true; // 읽기 실패 -> 차단(true)
+    return true;
   }
 }
 
@@ -113,11 +113,9 @@ export async function isCodefCardEnabledFor(company_code: string, adminDbInstanc
   }
   if (!db || !company_code) return false;
 
-  // 1. kill switch (읽기 실패 or db 없음 -> true -> 차단)
   const killSwitchOn = await isKillSwitchActive(db);
   if (killSwitchOn) return false;
 
-  // 2. 전역 키 설정 여부
   let globalConfig: CodefConfig;
   try {
     globalConfig = await getCodefConfig(db, { bypassCache: !!adminDbInstance });
@@ -128,13 +126,47 @@ export async function isCodefCardEnabledFor(company_code: string, adminDbInstanc
     return false;
   }
 
-  // 3. 회사별 card_enabled (회사 필드 없음 = false, 읽기 실패 = false)
   try {
     const tenantSnap = await db.collection('Companies').doc(company_code).collection('config').doc('apis').get();
     if (!tenantSnap || !tenantSnap.exists) return false;
     const tenantData = typeof tenantSnap.data === 'function' ? tenantSnap.data() : tenantSnap.data;
     return tenantData?.card_enabled === true;
   } catch {
-    return false; // 회사 설정 읽기 실패 -> false
+    return false;
+  }
+}
+
+export async function isBankCodefEnabledFor(company_code: string, adminDbInstance?: any): Promise<boolean> {
+  let db = adminDbInstance;
+  if (db === undefined) {
+    try {
+      const { adminDb } = await import('@/lib/firebaseAdmin');
+      db = adminDb;
+    } catch {
+      return false;
+    }
+  }
+  if (!db || !company_code) return false;
+
+  const killSwitchOn = await isKillSwitchActive(db);
+  if (killSwitchOn) return false;
+
+  let globalConfig: CodefConfig;
+  try {
+    globalConfig = await getCodefConfig(db, { bypassCache: !!adminDbInstance });
+  } catch {
+    return false;
+  }
+  if (!globalConfig.clientId || !globalConfig.clientSecret || !globalConfig.publicKey) {
+    return false;
+  }
+
+  try {
+    const tenantSnap = await db.collection('Companies').doc(company_code).collection('config').doc('apis').get();
+    if (!tenantSnap || !tenantSnap.exists) return false;
+    const tenantData = typeof tenantSnap.data === 'function' ? tenantSnap.data() : tenantSnap.data;
+    return tenantData?.bank_codef_enabled === true || tenantData?.bank_enabled === true;
+  } catch {
+    return false;
   }
 }

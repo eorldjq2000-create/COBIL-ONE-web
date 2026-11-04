@@ -41,6 +41,8 @@ export async function GET(req: NextRequest) {
         status: data.status || 'ACTIVE',
         lastSyncedAt: data.last_synced_at || data.created_at || '방금 전',
         created_at: data.created_at || null,
+        codef: data.codef || null,
+        auto: data.auto || null,
       };
     });
 

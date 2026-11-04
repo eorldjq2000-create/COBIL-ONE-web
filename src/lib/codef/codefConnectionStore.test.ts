@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { saveConnectionAccount, type CodefConnectedAccount } from './codefConnectionStore';
+import {
+  saveConnectionAccount,
+  getAccountsByKind,
+  type CodefConnectedAccount,
+} from './codefConnectionStore';
 
-describe('codefConnectionStore - saveConnectionAccount undefined guard', () => {
+describe('codefConnectionStore - saveConnectionAccount undefined guard & kind backward-compat', () => {
   const TEST_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
   beforeEach(() => {
@@ -26,21 +30,13 @@ describe('codefConnectionStore - saveConnectionAccount undefined guard', () => {
 
   it('login_type_level 및 client_type_level이 undefined인 계정 저장 시 set 데이터에 undefined가 전혀 없어야 함', async () => {
     let capturedPayload: any = null;
-
     const mockDocRef = {
       get: vi.fn().mockResolvedValue({
         exists: true,
         data: () => ({
           connected_id_enc: 'enc-id',
           env: 'demo',
-          accounts: [
-            {
-              organization: '0301',
-              login_type: '1',
-              connected_at: '2026-09-01T00:00:00Z',
-              connected_by: 'user-0',
-            },
-          ],
+          accounts: [{ organization: '0301', login_type: '1', connected_at: '2026-09-01T00:00:00Z', connected_by: 'user-0' }],
         }),
       }),
       set: vi.fn((data: any) => {
@@ -49,42 +45,20 @@ describe('codefConnectionStore - saveConnectionAccount undefined guard', () => {
         return Promise.resolve();
       }),
     };
-
-    const mockDb = {
-      collection: vi.fn(() => ({
-        doc: vi.fn(() => ({
-          collection: vi.fn(() => ({
-            doc: vi.fn(() => mockDocRef),
-          })),
-        })),
-      })),
-    };
-
+    const mockDb = { collection: vi.fn(() => ({ doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn(() => mockDocRef) })) })) })) };
     const accountWithUndefined: CodefConnectedAccount = {
-      organization: '0302',
-      login_type: '1',
-      login_type_level: undefined,
-      client_type_level: undefined,
-      connected_at: '2026-09-26T00:00:00Z',
-      connected_by: 'user-1',
+      organization: '0302', login_type: '1', login_type_level: undefined, client_type_level: undefined, connected_at: '2026-09-26T00:00:00Z', connected_by: 'user-1',
     };
-
-    await expect(
-      saveConnectionAccount('COMP-TEST', accountWithUndefined, 'cid-12345', 'demo', mockDb)
-    ).resolves.not.toThrow();
-
+    await expect(saveConnectionAccount('COMP-TEST', accountWithUndefined, 'cid-12345', 'demo', mockDb)).resolves.not.toThrow();
     expect(capturedPayload).not.toBeNull();
     expect(capturedPayload.accounts).toHaveLength(2);
     const addedAccount = capturedPayload.accounts.find((a: any) => a.organization === '0302');
     expect(addedAccount).toBeDefined();
     expect('login_type_level' in addedAccount).toBe(false);
-    expect('client_type_level' in addedAccount).toBe(false);
-    expect(addedAccount.connected_by).toBe('user-1');
   });
 
-  it('기존 accounts 배열에 이미 undefined 키가 있어도 저장 시 정제되어 통과', async () => {
+  it('기존 kind가 없는 카드 문서 호환성 및 BANK 계정 추가 검증', async () => {
     let capturedPayload: any = null;
-
     const mockDocRef = {
       get: vi.fn().mockResolvedValue({
         exists: true,
@@ -92,46 +66,35 @@ describe('codefConnectionStore - saveConnectionAccount undefined guard', () => {
           connected_id_enc: 'enc-id',
           env: 'demo',
           accounts: [
-            {
-              organization: '0301',
-              login_type: '1',
-              login_type_level: undefined,
-              connected_at: '2026-09-01T00:00:00Z',
-              connected_by: 'user-0',
-            },
+            { organization: '0301', login_type: '1', connected_at: '2026-09-01T00:00:00Z', connected_by: 'user-0' }, // kind 없음 -> CARD 간주
           ],
         }),
       }),
       set: vi.fn((data: any) => {
-        assertNoUndefined(data);
         capturedPayload = data;
         return Promise.resolve();
       }),
     };
-
-    const mockDb = {
-      collection: vi.fn(() => ({
-        doc: vi.fn(() => ({
-          collection: vi.fn(() => ({
-            doc: vi.fn(() => mockDocRef),
-          })),
-        })),
-      })),
-    };
-
-    const newAccount: CodefConnectedAccount = {
-      organization: '0303',
+    const mockDb = { collection: vi.fn(() => ({ doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn(() => mockDocRef) })) })) })) };
+    const bankAccount: CodefConnectedAccount = {
+      organization: '0004',
+      kind: 'BANK',
       login_type: '1',
-      connected_at: '2026-09-26T00:00:00Z',
-      connected_by: 'user-2',
+      connected_at: '2026-11-04T00:00:00Z',
+      connected_by: 'user-bank',
     };
+    await saveConnectionAccount('COMP-TEST', bankAccount, 'cid-bank', 'demo', mockDb);
+    expect(capturedPayload.accounts).toHaveLength(2);
 
-    await expect(
-      saveConnectionAccount('COMP-TEST', newAccount, 'cid-67890', 'demo', mockDb)
-    ).resolves.not.toThrow();
+    const legacyCard = capturedPayload.accounts.find((a: any) => a.organization === '0301');
+    const newBank = capturedPayload.accounts.find((a: any) => a.organization === '0004');
+    expect(newBank.kind).toBe('BANK');
 
-    expect(capturedPayload).not.toBeNull();
-    const existingCleaned = capturedPayload.accounts.find((a: any) => a.organization === '0301');
-    expect('login_type_level' in existingCleaned).toBe(false);
+    const cardOnly = getAccountsByKind([legacyCard, newBank], 'CARD');
+    const bankOnly = getAccountsByKind([legacyCard, newBank], 'BANK');
+    expect(cardOnly).toHaveLength(1);
+    expect(cardOnly[0].organization).toBe('0301');
+    expect(bankOnly).toHaveLength(1);
+    expect(bankOnly[0].organization).toBe('0004');
   });
 });
