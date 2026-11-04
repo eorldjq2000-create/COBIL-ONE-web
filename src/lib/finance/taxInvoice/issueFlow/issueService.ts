@@ -8,6 +8,7 @@ import { duplicateIds, issueOutcome, planIssueStart, type IssueStartPlan } from 
 import { buyerSnapshot, supplierFromCompany, type BuyerInput } from './snapshots';
 import { invoiceRefs, providerLabel, type FlowActor, type FlowDeps } from './types';
 import { ALLOWED_ISSUE_STATE_TRANSITIONS } from '../providerState';
+import { checkTaxInvoiceTokenBalance, consumeTaxInvoiceTokens } from '@/services/tokens/tokenConsumers';
 
 /** 발행 결과 반영 가능 여부 — 조회가 먼저 UNKNOWN 으로 바꿨어도 같은 관리번호면 단조 전이 안에서 반영 */
 export function canRecord(current: unknown, next: unknown): boolean {
@@ -56,6 +57,15 @@ export async function loadIssueHolidays(deps: FlowDeps): Promise<string[]> {
 }
 
 export async function issueInvoice(deps: FlowDeps, actor: FlowActor, input: IssueInput) {
+  // TI-TOKEN-1: 발행 전 토큰 잔액 사전 확인 (부족 시 409 INSUFFICIENT_TOKENS)
+  const balanceCheck = await checkTaxInvoiceTokenBalance(deps.db, actor.cc);
+  if (!balanceCheck.ok) {
+    throw new TaxFlowError('INSUFFICIENT_TOKENS', {
+      balance: balanceCheck.balance,
+      required: balanceCheck.required,
+    });
+  }
+
   const { companyRef, invRef } = invoiceRefs(deps.db, actor.cc, input.invoiceId);
   const idem = idemRef(deps.db, actor.cc, 'issue', input.key);
   const holidays = await loadIssueHolidays(deps);
@@ -93,6 +103,18 @@ export async function issueInvoice(deps: FlowDeps, actor: FlowActor, input: Issu
   const { plan, supplier } = started as { plan: IssueStartPlan; supplier: { corp_num: string } };
   const outcome = await callAndRecord(deps, actor.cc, input.invoiceId, plan, supplier.corp_num, idem);
   if (!outcome.ok) throw new TaxFlowError(outcome.code as TaxFlowCode, outcome.detail);
+
+  // TI-TOKEN-1: 발행 성공 확정 시에만 토큰 차감 (멱등 키: 세금계산서 id + 발행 차수)
+  if (outcome.body?.state === 'ISSUED') {
+    try {
+      await consumeTaxInvoiceTokens(deps.db, actor.cc, {
+        invoiceId: input.invoiceId,
+        attempt: plan.attempt,
+        uid: actor.uid,
+      });
+    } catch {}
+  }
+
   return outcome.body;
 }
 

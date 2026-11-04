@@ -21,7 +21,8 @@ export type TaxFlowCode =
   | 'PROVIDER_FAILED'
   | 'PROVIDER_RESULT_UNKNOWN'
   | 'RATE_LIMITED'
-  | 'FORBIDDEN';
+  | 'FORBIDDEN'
+  | 'INSUFFICIENT_TOKENS';
 
 const STATUS: Record<TaxFlowCode, number> = {
   PROVIDER_NOT_CONFIGURED: 503,
@@ -46,6 +47,7 @@ const STATUS: Record<TaxFlowCode, number> = {
   PROVIDER_RESULT_UNKNOWN: 202,
   RATE_LIMITED: 429,
   FORBIDDEN: 403,
+  INSUFFICIENT_TOKENS: 409,
 };
 
 const MESSAGE: Record<TaxFlowCode, string> = {
@@ -71,6 +73,7 @@ const MESSAGE: Record<TaxFlowCode, string> = {
   PROVIDER_RESULT_UNKNOWN: '발행 결과를 아직 확인하지 못했습니다. 잠시 후 상태를 새로고침해 주세요.',
   RATE_LIMITED: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
   FORBIDDEN: '재무/회계 쓰기 권한이 없습니다. (권한: canWriteFinance)',
+  INSUFFICIENT_TOKENS: 'AI 토큰 잔액이 부족합니다. 토큰을 충전하거나 발행 대장에 수동 기록하세요.',
 };
 
 export class TaxFlowError extends Error {

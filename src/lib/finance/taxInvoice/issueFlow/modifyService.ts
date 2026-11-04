@@ -8,6 +8,7 @@ import { planIssueStart, type IssueStartPlan } from './issuePlan';
 import { callAndRecord, startPatch } from './issueService';
 import { singleItem, supplierFromCompany } from './snapshots';
 import { invoiceRefs, type FlowActor, type FlowDeps, type StoredOutcome } from './types';
+import { checkTaxInvoiceTokenBalance, consumeTaxInvoiceTokens } from '@/services/tokens/tokenConsumers';
 
 export interface ModifyInput {
   invoiceId: string;
@@ -52,6 +53,15 @@ function modifyDoc(org: Record<string, unknown>, pd: PlannedModificationDocument
 }
 
 export async function modifyInvoice(deps: FlowDeps, actor: FlowActor, input: ModifyInput) {
+  // TI-TOKEN-1: 수정 발행 전 토큰 잔액 확인
+  const balanceCheck = await checkTaxInvoiceTokenBalance(deps.db, actor.cc);
+  if (!balanceCheck.ok) {
+    throw new TaxFlowError('INSUFFICIENT_TOKENS', {
+      balance: balanceCheck.balance,
+      required: balanceCheck.required,
+    });
+  }
+
   const { companyRef, invRef } = invoiceRefs(deps.db, actor.cc, input.invoiceId);
   const idem = idemRef(deps.db, actor.cc, 'modify', input.key);
   const today = deps.todayKst();
@@ -114,7 +124,17 @@ export async function modifyInvoice(deps: FlowDeps, actor: FlowActor, input: Mod
     }
     const outcome = await callAndRecord(deps, actor.cc, d.id, d.plan, supplier.corp_num, null);
     documents.push({ invoice_id: d.id, issue_state: outcome.ok ? 'ISSUED' : String(outcome.detail?.issue_state ?? 'UNKNOWN') });
-    if (!outcome.ok) failure = outcome;
+    if (outcome.ok) {
+      try {
+        await consumeTaxInvoiceTokens(deps.db, actor.cc, {
+          invoiceId: d.id,
+          attempt: d.plan.attempt,
+          uid: actor.uid,
+        });
+      } catch {}
+    } else {
+      failure = outcome;
+    }
   }
 
   const final: StoredOutcome = failure
