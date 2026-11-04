@@ -154,7 +154,7 @@ export function FinanceClientWrapper() {
 
       {/* Frame 2: 재무/세무 계산기 */}
       <section 
-        id="finance-calculators" 
+        id="finance-dashboard" 
         className="w-full shrink-0"
       >
         <main className="w-full max-w-7xl mx-auto p-4 md:p-8">

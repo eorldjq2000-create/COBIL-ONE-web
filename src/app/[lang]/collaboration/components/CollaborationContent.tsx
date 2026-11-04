@@ -99,43 +99,50 @@ function CollaborationInner() {
       <SnapScrollContainer 
         initialId={initialId} 
         onSnapChange={handleSnapChange}
-        className={isTaskModalOpen ? "!snap-none" : ""}
       >
-        <CollabDashboardSection
-          t={t}
-          activeUsers={activeUsers}
-          otherEditors={otherEditors}
-          inProgressTasks={inProgressTasks}
-          completedTasks={completedTasks}
-          overdueTasks={overdueTasks}
-          tasks={tasks}
-          completionRate={completionRate}
-          assigneeRankings={assigneeRankings}
-          upcomingEvents={upcomingEvents}
-          activities={activities}
-          formatRelativeTime={formatRelativeTime}
-        />
+        <section id="collab-dashboard" className="w-full shrink-0">
+          <CollabDashboardSection
+            t={t}
+            activeUsers={activeUsers}
+            otherEditors={otherEditors}
+            inProgressTasks={inProgressTasks}
+            completedTasks={completedTasks}
+            overdueTasks={overdueTasks}
+            tasks={tasks}
+            completionRate={completionRate}
+            assigneeRankings={assigneeRankings}
+            upcomingEvents={upcomingEvents}
+            activities={activities}
+            formatRelativeTime={formatRelativeTime}
+          />
+        </section>
 
-        <CollabTasksSection
-          t={t}
-          loadingTasks={loadingTasks}
-          tasks={tasks}
-          highlightedTaskId={highlightedTaskId}
-          setIsTaskModalOpen={setIsTaskModalOpen}
-          handleToggleTaskStatus={handleToggleTaskStatus}
-        />
+        <section id="collab-tasks" className="w-full shrink-0">
+          <CollabTasksSection
+            t={t}
+            loadingTasks={loadingTasks}
+            tasks={tasks}
+            highlightedTaskId={highlightedTaskId}
+            setIsTaskModalOpen={setIsTaskModalOpen}
+            handleToggleTaskStatus={handleToggleTaskStatus}
+          />
+        </section>
 
-        <CollabBranchesSection
-          t={t}
-          branches={branches}
-          tasks={tasks}
-          expandedBranch={expandedBranch}
-          setExpandedBranch={setExpandedBranch}
-        />
+        <section id="collab-branches" className="w-full shrink-0">
+          <CollabBranchesSection
+            t={t}
+            branches={branches}
+            tasks={tasks}
+            expandedBranch={expandedBranch}
+            setExpandedBranch={setExpandedBranch}
+          />
+        </section>
 
-        <CollabCalendarSection />
+        <section id="collab-calendar" className="w-full shrink-0">
+          <CollabCalendarSection />
+        </section>
 
-        <section id="collab-footer" className="w-full shrink-0 bg-gray-900" style={{ scrollSnapAlign: "end" }}>
+        <section id="collab-footer" className="w-full shrink-0 bg-gray-900">
           <Footer />
         </section>
       </SnapScrollContainer>

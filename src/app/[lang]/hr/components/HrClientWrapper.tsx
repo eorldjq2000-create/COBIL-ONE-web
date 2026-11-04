@@ -45,17 +45,16 @@ export function HrClientWrapper() {
         message={t('아직 등록된 직원이 없습니다')} actionLabel={t('직원 관리로 이동')} href={`/${lang}/hr?tab=staff`}
         canCreate={canManageHr(appUser)} />
       <SnapScrollContainer initialId={`hr-${hr.tab || 'dashboard'}`} onSnapChange={handleSnapChange}>
-        <HrDashboardFrame hr={hr} />
-        <HrAttendanceFrame hr={hr} visibleBranches={visibleBranches} />
-        <HrPayrollFrame hr={hr} visibleBranches={visibleBranches} />
-        <HrLeaveFrame hr={hr} visibleBranches={visibleBranches} />
-        <HrStaffFrame hr={hr} />
-        <HrComplianceFrame />
+        <section id="hr-dashboard" className="w-full shrink-0"><HrDashboardFrame hr={hr} /></section>
+        <section id="hr-attendance" className="w-full shrink-0"><HrAttendanceFrame hr={hr} visibleBranches={visibleBranches} /></section>
+        <section id="hr-payroll" className="w-full shrink-0"><HrPayrollFrame hr={hr} visibleBranches={visibleBranches} /></section>
+        <section id="hr-leave" className="w-full shrink-0"><HrLeaveFrame hr={hr} visibleBranches={visibleBranches} /></section>
+        <section id="hr-staff" className="w-full shrink-0"><HrStaffFrame hr={hr} /></section>
+        <section id="hr-compliance" className="w-full shrink-0"><HrComplianceFrame /></section>
 
         <section 
           id="hr-footer"
           className="w-full shrink-0 bg-gray-900"
-          style={{ scrollSnapAlign: "end" }}
         >
           <Footer />
         </section>

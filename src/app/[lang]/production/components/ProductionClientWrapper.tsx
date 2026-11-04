@@ -82,15 +82,20 @@ export function ProductionClientWrapper() {
         message={t('아직 등록된 BOM 이 없습니다')} actionLabel={t('BOM 등록하기')} href={`/${lang}/production?tab=bom`}
         canCreate={hasPermission(appUser, 'canWriteProduction')} />
       <SnapScrollContainer onSnapChange={handleSnapChange} initialId={initialId}>
-        <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} onWeatherFetched={handleWeatherFetched} />
-        <ProductionBomFrame {...productionState} />
-        <ProductionOrdersFrame {...productionState} />
+        <section id="prod-dashboard" className="w-full shrink-0">
+          <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} onWeatherFetched={handleWeatherFetched} />
+        </section>
+        <section id="prod-boms" className="w-full shrink-0">
+          <ProductionBomFrame {...productionState} />
+        </section>
+        <section id="prod-orders" className="w-full shrink-0">
+          <ProductionOrdersFrame {...productionState} />
+        </section>
 
         {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}
         <section 
           id="prod-footer"
           className="w-full shrink-0 bg-gray-900"
-          style={{ scrollSnapAlign: "end" }}
         >
           <Footer />
         </section>
