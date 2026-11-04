@@ -1,5 +1,18 @@
 # 은행 거래내역 자동수집 — SPEC
 
+> ## ★ 개정 2026-11-04 (결정 D12): 기본 공급자 = **팝빌 계좌조회(EasyFinBank)**. 아래 §1~§2 의 CODEF 내용은 "대안 공급자" 로만 남긴다.
+> | 항목 | 팝빌 계좌조회 기준 |
+> |---|---|
+> | 계좌 등록 | 팝빌 `RegistBankAccount`(사업자번호·은행코드·계좌번호·조회 비밀번호/인증) — **결제 확정(ADDON-1) 후에만** 호출, 등록 시 정액제(계좌당 월, 원가 5,000원) 시작 |
+> | 해지 | `CloseBankAccount`(사업자번호·은행코드·계좌번호) — 옵션 해지·계좌 해제 시 |
+> | 거래 조회 | `RequestJob`(계좌·기간) → `GetJobState` → `Search`(페이지) — 홈택스 수집과 같은 비동기 작업 패턴(HTAX-1 의 폴링 코드 재사용) |
+> | 정액제 상태 | `GetFlatRateState`(계좌 단위) — 관리자 F1·F3 표시 |
+> | 공급자 추상화 | `BankCollectProvider { registerAccount, closeAccount, requestJob, getJobState, search }` — 팝빌 구현(기본) + CODEF 구현(대안, 기존 `src/lib/codef/*` 재사용) + 목. 매퍼는 둘 다 `bankRowNormalize` 입력 형태로 |
+> | 키 | 세금계산서·홈택스와 **같은 팝빌 키**(ADM-F0 레지스트리 팝빌 섹션) — 은행 전용 키 없음 |
+> | 동의·약관 | CODEF 동의 문구 대신 팝빌 재수탁 문구(DPA 부속서 2 에 팝빌 행 추가 — D8: 공지 생략, 문구 갱신) |
+> 정확한 함수·필드명은 팝빌 개발자 문서(easyfinbank 레퍼런스)로 구현 시 확인. §3~§6(데이터·API·비밀·시험)은 공급자와 무관하게 그대로 적용 — API 경로만 `/api/finance/bank/codef/*` → **`/api/finance/bank/auto/*`**.
+
+
 ## 1. 재사용 (새로 만들지 않는 것)
 | 부품 | 위치 | 쓰임 |
 |---|---|---|

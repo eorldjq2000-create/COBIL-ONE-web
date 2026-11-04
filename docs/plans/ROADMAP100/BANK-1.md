@@ -1,10 +1,12 @@
 ---
-intent: BANK-1 — 은행 CODEF 매퍼·연결·동기화 서버
+intent: BANK-1 — 은행 자동수집 서버(기본 팝빌 계좌조회, CODEF 대안 — D12)
 risk: high
 owns:
   - "src/lib/codef/**"
   - "src/lib/bank/**"
-  - "src/app/api/finance/bank/codef/**"
+  - "src/app/api/finance/bank/auto/**"
+  - "src/lib/bank/providers/**"
+  - "src/lib/finance/taxInvoice/popbill*"
   - "src/app/api/finance/bank/accounts/**"
   - "src/services/finance/bankCodef/**"
   - src/locales/ko.json
@@ -23,7 +25,8 @@ design:
 
 # BANK-1 — 은행 CODEF 매퍼·연결·동기화 서버
 
-## 할 일 (SPEC §1~§6)
+## 할 일 (SPEC 맨 위 ★개정 표 우선, 그다음 §3~§6)
+0. `BankCollectProvider` 추상화 + **팝빌 구현(기본)**·CODEF 구현(대안)·목. 계좌 등록은 ADDON-1 결제 확정 뒤에만. API 경로 `/api/finance/bank/auto/*`. 아래 1~4 의 CODEF 문구는 대안 구현에만 해당.
 1. CODEF 개발자 문서로 법인 은행 보유계좌·수시입출 거래내역 상품 경로·필드 확인 → `codefOrganizations.ts` 은행 기관 표, `codefBankMapper.ts`(→ `bankRowNormalize` 입력 형태).
 2. 연결 문서 `organizations[].kind` 확장(기존 카드 문서 호환 시험), 동의 문구 버전 올림.
 3. API 5개(SPEC §4) — 기능 플래그(`isBankCodefEnabled` — 기존 플래그 체계에 추가, 기본 꺼짐) + 키 없음 409.

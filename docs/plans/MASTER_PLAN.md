@@ -142,8 +142,8 @@ tags:
 ## 6-0. ★ 다음 클로드 세션 인계 (여기부터 읽기)
 1. **계획은 거의 끝났다.** 남은 건 안티 실행(§0-A 순서) — 클로드는 **설계만** 한다(사장님 지시).
 2. 설계 문서 약 205개(`docs/design/`), 계약 약 110개(`docs/plans/{ROADMAP100,ADMIN100,MODULES,E2E,LANDING,LINE200}/`), 결정 D1~D13(`ROADMAP100/DECISIONS_20261103.md`).
-3. 은행 설계(`docs/design/bank-codef/`)는 CODEF 기준으로 써 있으나 **D12 로 팝빌 계좌조회가 기본** — BANK-1 실행 전에 SPEC §1~§2 의 CODEF 부분을 팝빌 계좌조회(EasyFinBank: 계좌 등록·정액제·거래내역 조회)로 고쳐 쓴다(남은 설계 작업 1순위).
-4. 다음 설계 후보: ① bank-codef → 팝빌로 개정 ② E2E 결함 수정 계약(안티가 E2E 돌린 뒤) ③ LINT-9b·UX-7b(1단계 결과 뒤) ④ EDI VAN(사업자 결정 뒤) ⑤ POS·쇼핑몰(채널 결정 뒤).
+3. ✅ 은행 설계 팝빌 기준 개정 완료(SPEC 맨 위 ★개정 표, BANK-1 갱신).
+4. 다음 설계 후보: ①✅ bank-codef → 팝빌로 개정(완료) ② E2E 결함 수정 계약(안티가 E2E 돌린 뒤) ③ LINT-9b·UX-7b(1단계 결과 뒤) ④ EDI VAN(사업자 결정 뒤) ⑤ POS·쇼핑몰(채널 결정 뒤).
 5. 진행 중이던 코드 작업 결과는 `docs/plans/wip/*.patch`(안티가 적용).
 6. 금고는 GitHub `eorldjq2000-create/second-brain` 을 읽기 전용으로 붙여 본다. 관리자 앱은 `eorldjq2000-create/COBIL-admin`.
 
