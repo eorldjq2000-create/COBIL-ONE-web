@@ -3,6 +3,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { getTicketById } from '@/services/helpdesk';
+import { canAccessTicket, sanitizeTicketForViewer } from '@/lib/helpdesk/access';
 
 export async function GET(
   request: NextRequest,
@@ -32,7 +33,17 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ success: true, ticket });
+    if (!canAccessTicket(ticket, authResult.uid!, authResult.userData)) {
+      return NextResponse.json(
+        { error: '해당 티켓에 접근할 권한이 없습니다.' },
+        { status: 403 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      ticket: sanitizeTicketForViewer(ticket, authResult.uid!, authResult.userData),
+    });
   } catch (error: any) {
     return apiError(error);
   }

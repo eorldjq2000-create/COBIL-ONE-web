@@ -11,6 +11,7 @@ import {
   HelpdeskPriority,
   HelpdeskStatus,
 } from '@/lib/helpdesk/types';
+import { isHelpdeskOperator, sanitizeTicketForViewer } from '@/lib/helpdesk/access';
 import { z } from 'zod';
 
 const createTicketSchema = z.object({
@@ -48,12 +49,15 @@ export async function GET(request: NextRequest) {
     const userBranch = typeof authResult.userData.branch_uid === 'string'
       ? authResult.userData.branch_uid
       : undefined;
-    const branch_uid = searchParams.get('branch_uid') || userBranch;
+    const isOperator = isHelpdeskOperator(authResult.userData);
+    const branch_uid = isOperator
+      ? (searchParams.get('branch_uid') || userBranch)
+      : (userBranch || searchParams.get('branch_uid') || undefined);
     const search = searchParams.get('search') || undefined;
     const limit = Number(searchParams.get('limit')) || 100;
 
     const adminDb = getAdminDb();
-    const tickets = await getTicketList(adminDb, company_code, {
+    const rawTickets = await getTicketList(adminDb, company_code, {
       status,
       category,
       priority,
@@ -61,6 +65,9 @@ export async function GET(request: NextRequest) {
       search,
       limit,
     });
+    const tickets = rawTickets.map((t) =>
+      sanitizeTicketForViewer(t, authResult.uid!, authResult.userData)
+    );
 
     return NextResponse.json({ success: true, tickets });
   } catch (error: any) {

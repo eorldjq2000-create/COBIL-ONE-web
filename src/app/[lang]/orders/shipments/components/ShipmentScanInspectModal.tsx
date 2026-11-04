@@ -122,7 +122,7 @@ export function ShipmentScanInspectModal({ shipment, onClose }: ShipmentScanInsp
                 value={inputCode}
                 onChange={(e) => setInputCode(e.target.value)}
                 placeholder={t('바코드 번호 또는 품목명 입력 후 Enter...')}
-                onKeyDown={(e) => { if (e.key === 'Enter' && inputCode) { handleScanCode(inputCode); setInputCode(''); } }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229 && inputCode) { handleScanCode(inputCode); setInputCode(''); } }}
                 className="flex-1 px-4 py-2 rounded-xl border border-neutral-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-800 text-xs font-mono"
               />
               <button

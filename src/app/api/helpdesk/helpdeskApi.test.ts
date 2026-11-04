@@ -41,12 +41,7 @@ describe('Helpdesk API integration tests', () => {
     (verifyUser as any).mockResolvedValue({
       status: 200,
       uid: 'USR_TEST_1',
-      userData: {
-        company_code: 'COMP_HD',
-        user_name: '홍길동',
-        role: 'ADMIN',
-        department: '기획팀',
-      },
+      userData: { company_code: 'COMP_HD', user_name: '홍길동', role: 'ADMIN', department: '기획팀' },
     });
   });
 
@@ -58,90 +53,67 @@ describe('Helpdesk API integration tests', () => {
   });
 
   it('creates and lists tickets', async () => {
-    const postReq = new NextRequest('http://localhost/api/helpdesk/tickets', {
+    const postRes = await postTicket(new NextRequest('http://localhost/api/helpdesk/tickets', {
       method: 'POST',
-      body: JSON.stringify({
-        category: 'IT_EQUIPMENT',
-        priority: 'HIGH',
-        title: '신규 모니터 요청',
-        content: '개발용 27인치 모니터 필요',
-      }),
-    });
-    const postRes = await postTicket(postReq);
+      body: JSON.stringify({ category: 'IT_EQUIPMENT', priority: 'HIGH', title: '신규 모니터 요청', content: '개발용 27인치 모니터 필요' }),
+    }));
     expect(postRes.status).toBe(201);
     const postData = await postRes.json();
     expect(postData.ticket.ticket_no).toBe('HD-0001');
 
-    const getReq = new NextRequest('http://localhost/api/helpdesk/tickets?status=OPEN');
-    const getRes = await getTickets(getReq);
+    const getRes = await getTickets(new NextRequest('http://localhost/api/helpdesk/tickets?status=OPEN'));
     expect(getRes.status).toBe(200);
     const getData = await getRes.json();
     expect(getData.tickets.length).toBeGreaterThanOrEqual(1);
   });
 
   it('gets ticket detail by id', async () => {
-    const getReq = new NextRequest('http://localhost/api/helpdesk/tickets/auto');
-    const res = await getTicketDetail(getReq, {
+    const res = await getTicketDetail(new NextRequest('http://localhost/api/helpdesk/tickets/auto'), {
       params: Promise.resolve({ id: 'non_existent_id' }),
     });
     expect(res.status).toBe(404);
   });
 
   it('assigns ticket and updates status', async () => {
-    const createReq = new NextRequest('http://localhost/api/helpdesk/tickets', {
+    const createRes = await postTicket(new NextRequest('http://localhost/api/helpdesk/tickets', {
       method: 'POST',
-      body: JSON.stringify({
-        category: 'SOFTWARE',
-        priority: 'NORMAL',
-        title: '오피스 라이선스',
-        content: '엑셀 필요',
-      }),
-    });
-    const createRes = await postTicket(createReq);
+      body: JSON.stringify({ category: 'SOFTWARE', priority: 'NORMAL', title: '오피스 라이선스', content: '엑셀 필요' }),
+    }));
     const { ticket } = await createRes.json();
 
-    const assignReq = new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/assign`, {
-      method: 'POST',
-      body: JSON.stringify({
-        assignee_uid: 'ENG_1',
-        assignee_name: '엔지니어',
+    const assignRes = await postAssign(
+      new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/assign`, {
+        method: 'POST',
+        body: JSON.stringify({ assignee_uid: 'ENG_1', assignee_name: '엔지니어' }),
       }),
-    });
-    const assignRes = await postAssign(assignReq, {
-      params: Promise.resolve({ id: ticket.id }),
-    });
+      { params: Promise.resolve({ id: ticket.id }) }
+    );
     expect(assignRes.status).toBe(200);
 
-    const statusReq = new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/status`, {
-      method: 'POST',
-      body: JSON.stringify({ status: 'IN_PROGRESS' }),
-    });
-    const statusRes = await postStatus(statusReq, {
-      params: Promise.resolve({ id: ticket.id }),
-    });
+    const statusRes = await postStatus(
+      new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ status: 'IN_PROGRESS' }),
+      }),
+      { params: Promise.resolve({ id: ticket.id }) }
+    );
     expect(statusRes.status).toBe(200);
   });
 
   it('adds comments and closes ticket with satisfaction', async () => {
-    const createReq = new NextRequest('http://localhost/api/helpdesk/tickets', {
+    const createRes = await postTicket(new NextRequest('http://localhost/api/helpdesk/tickets', {
       method: 'POST',
-      body: JSON.stringify({
-        category: 'FACILITY',
-        priority: 'LOW',
-        title: '도어락 배터리',
-        content: '방전 경고음',
-      }),
-    });
-    const createRes = await postTicket(createReq);
+      body: JSON.stringify({ category: 'FACILITY', priority: 'LOW', title: '도어락 배터리', content: '방전 경고음' }),
+    }));
     const { ticket } = await createRes.json();
 
-    const commentReq = new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/comments`, {
-      method: 'POST',
-      body: JSON.stringify({ content: 'AA 배터리 4개 교체 예정' }),
-    });
-    const commentRes = await postComment(commentReq, {
-      params: Promise.resolve({ id: ticket.id }),
-    });
+    const commentRes = await postComment(
+      new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({ content: 'AA 배터리 4개 교체 예정' }),
+      }),
+      { params: Promise.resolve({ id: ticket.id }) }
+    );
     expect(commentRes.status).toBe(200);
 
     await postStatus(
@@ -152,15 +124,13 @@ describe('Helpdesk API integration tests', () => {
       { params: Promise.resolve({ id: ticket.id }) }
     );
 
-    const closeReq = new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/close`, {
-      method: 'POST',
-      body: JSON.stringify({
-        satisfaction: { rating: 5, feedback: '감사합니다' },
+    const closeRes = await postClose(
+      new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/close`, {
+        method: 'POST',
+        body: JSON.stringify({ satisfaction: { rating: 5, feedback: '감사합니다' } }),
       }),
-    });
-    const closeRes = await postClose(closeReq, {
-      params: Promise.resolve({ id: ticket.id }),
-    });
+      { params: Promise.resolve({ id: ticket.id }) }
+    );
     expect(closeRes.status).toBe(200);
   });
 
@@ -174,5 +144,53 @@ describe('Helpdesk API integration tests', () => {
     expect(faqRes.status).toBe(200);
     const faqData = await faqRes.json();
     expect(faqData.faqs.length).toBeGreaterThan(0);
+  });
+
+  it('blocks non-operator from assigning, closing with cost_items, or reading internal comments', async () => {
+    const createRes = await postTicket(new NextRequest('http://localhost/api/helpdesk/tickets', {
+      method: 'POST',
+      body: JSON.stringify({ category: 'IT_EQUIPMENT', priority: 'NORMAL', title: '키보드 수리', content: '키 입력 불량' }),
+    }));
+    const { ticket } = await createRes.json();
+
+    await postComment(
+      new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({ content: '내부 전용 메모', is_internal: true }),
+      }),
+      { params: Promise.resolve({ id: ticket.id }) }
+    );
+
+    (verifyUser as any).mockResolvedValue({
+      status: 200,
+      uid: 'USR_TEST_1',
+      userData: { company_code: 'COMP_HD', user_name: '홍길동', role: 'staff' },
+    });
+
+    const assignRes = await postAssign(
+      new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/assign`, {
+        method: 'POST',
+        body: JSON.stringify({ assignee_uid: 'ENG_1', assignee_name: '엔지니어' }),
+      }),
+      { params: Promise.resolve({ id: ticket.id }) }
+    );
+    expect(assignRes.status).toBe(403);
+
+    const closeWithCostRes = await postClose(
+      new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/close`, {
+        method: 'POST',
+        body: JSON.stringify({ cost_items: [{ description: '부품비', amount: 50000 }] }),
+      }),
+      { params: Promise.resolve({ id: ticket.id }) }
+    );
+    expect(closeWithCostRes.status).toBe(403);
+
+    const detailRes = await getTicketDetail(
+      new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}`),
+      { params: Promise.resolve({ id: ticket.id }) }
+    );
+    expect(detailRes.status).toBe(200);
+    const detailData = await detailRes.json();
+    expect(detailData.ticket.comments.some((c: any) => c.is_internal)).toBe(false);
   });
 });

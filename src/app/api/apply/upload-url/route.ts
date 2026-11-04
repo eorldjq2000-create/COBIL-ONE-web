@@ -4,6 +4,7 @@ import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import path from 'path';
 import { checkRateLimit } from '@/lib/rateLimit';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const ALLOWED_RESUME = new Set([
   'application/pdf',
@@ -79,6 +80,34 @@ export async function POST(request: Request) {
     const rateLimit = await checkRateLimit(`apply_upload_${company_code}_${jobId}`, 30, 3600);
     if (!rateLimit.success) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    }
+
+    const rawIp =
+      request.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() ||
+      request.headers?.get?.('x-real-ip')?.trim() ||
+      '';
+    if (rawIp) {
+      const ipRateLimit = await checkRateLimit(`apply_upload_ip_${rawIp}`, 30, 3600);
+      if (!ipRateLimit.success) {
+        return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+      }
+    }
+
+    const db = getAdminDb?.();
+    if (db?.collection) {
+      const jobDoc = await db
+        .collection('Companies')
+        .doc(company_code)
+        .collection('JobPostings')
+        .doc(jobId)
+        .get();
+      if (!jobDoc.exists) {
+        return NextResponse.json({ error: 'JOB_NOT_FOUND' }, { status: 404 });
+      }
+      const jobStatus = jobDoc.data()?.status;
+      if (jobStatus && jobStatus !== 'OPEN') {
+        return NextResponse.json({ error: 'JOB_CLOSED' }, { status: 403 });
+      }
     }
 
     if (!process.env.R2_PUBLIC_DOMAIN) {

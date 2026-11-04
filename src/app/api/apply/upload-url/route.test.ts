@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   getSignedUrl: vi.fn(),
   checkRateLimit: vi.fn(),
+  jobDocGet: vi.fn(),
 }));
 
 vi.mock('@aws-sdk/s3-request-presigner', () => ({
@@ -11,6 +12,20 @@ vi.mock('@aws-sdk/s3-request-presigner', () => ({
 
 vi.mock('@/lib/rateLimit', () => ({
   checkRateLimit: mocks.checkRateLimit,
+}));
+
+vi.mock('@/lib/firebase-admin', () => ({
+  getAdminDb: () => ({
+    collection: () => ({
+      doc: () => ({
+        collection: () => ({
+          doc: () => ({
+            get: mocks.jobDocGet,
+          }),
+        }),
+      }),
+    }),
+  }),
 }));
 
 import { POST } from './route';
@@ -36,24 +51,15 @@ describe('POST /api/apply/upload-url', () => {
     vi.clearAllMocks();
     process.env = { ...originalEnv };
     process.env.R2_PUBLIC_DOMAIN = 'https://pub-dummy.r2.dev';
-    mocks.checkRateLimit.mockResolvedValue({
-      success: true,
-      limit: 30,
-      remaining: 29,
-      reset: Date.now() + 3600000,
-    });
+    mocks.checkRateLimit.mockResolvedValue({ success: true, limit: 30, remaining: 29, reset: Date.now() + 3600000 });
+    mocks.jobDocGet.mockResolvedValue({ exists: true, data: () => ({ status: 'OPEN' }) });
     mocks.getSignedUrl.mockImplementation(async (_client: any, command: any) => {
       return `https://mock-upload.r2.cloudflarestorage.com/${command.input.Key}?presigned=true`;
     });
   });
 
   it('🔴 시험 1: resumeFileName: "../../../etc/passwd" - Key에 ..가 없고 정제된 파일명 사용', async () => {
-    const res = await POST(makeReq({
-      company_code: 'comp_test',
-      jobId: 'job_test_123',
-      resumeFileName: '../../../etc/passwd',
-      resumeContentType: 'application/pdf',
-    }));
+    const res = await POST(makeReq({ company_code: 'comp_test', jobId: 'job_test_123', resumeFileName: '../../../etc/passwd', resumeContentType: 'application/pdf' }));
     expect(res.status).toBe(200);
     expect(mocks.getSignedUrl).toHaveBeenCalledTimes(1);
     const key = mocks.getSignedUrl.mock.calls[0][1].input.Key;
@@ -63,12 +69,7 @@ describe('POST /api/apply/upload-url', () => {
   });
 
   it('🔴 시험 2: resumeFileName: "..\\..\\win.ini" - 윈도우 백슬래시 구분자도 Key에 ..가 없어야 함', async () => {
-    const res = await POST(makeReq({
-      company_code: 'comp_test',
-      jobId: 'job_test_123',
-      resumeFileName: '..\\..\\win.ini',
-      resumeContentType: 'application/pdf',
-    }));
+    const res = await POST(makeReq({ company_code: 'comp_test', jobId: 'job_test_123', resumeFileName: '..\\..\\win.ini', resumeContentType: 'application/pdf' }));
     expect(res.status).toBe(200);
     expect(mocks.getSignedUrl).toHaveBeenCalledTimes(1);
     const key = mocks.getSignedUrl.mock.calls[0][1].input.Key;
@@ -78,12 +79,7 @@ describe('POST /api/apply/upload-url', () => {
   });
 
   it('🔴 시험 3: company_code에 경로 조작 문자열("a/../b") 포함 시 400 반환', async () => {
-    const res = await POST(makeReq({
-      company_code: 'a/../b',
-      jobId: 'job_test_123',
-      resumeFileName: 'dummy_resume.pdf',
-      resumeContentType: 'application/pdf',
-    }));
+    const res = await POST(makeReq({ company_code: 'a/../b', jobId: 'job_test_123', resumeFileName: 'dummy_resume.pdf', resumeContentType: 'application/pdf' }));
     expect(res.status).toBe(400);
     const body = await res.json();
     console.log('[시험 3 Status]:', res.status, '[Body]:', body);
@@ -179,5 +175,20 @@ describe('POST /api/apply/upload-url', () => {
     ].sort());
     expect(body.candidateId).toBe('cand_test_999');
     expect(mocks.getSignedUrl).toHaveBeenCalledTimes(2);
+  });
+
+  it('🔴 시험 9: 존재하지 않는 채용 공고(JobPostings 미존재) 요청 시 404 반환 및 서명 URL 발급 0회', async () => {
+    mocks.jobDocGet.mockResolvedValueOnce({
+      exists: false,
+      data: () => undefined,
+    });
+    const res = await POST(makeReq({
+      company_code: 'comp_test',
+      jobId: 'non_existent_job',
+      resumeFileName: 'dummy_resume.pdf',
+      resumeContentType: 'application/pdf',
+    }));
+    expect(res.status).toBe(404);
+    expect(mocks.getSignedUrl).toHaveBeenCalledTimes(0);
   });
 });

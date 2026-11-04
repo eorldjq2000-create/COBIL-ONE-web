@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
-import { addTicketComment } from '@/services/helpdesk';
+import { addTicketComment, getTicketById } from '@/services/helpdesk';
+import { canAccessTicket, isHelpdeskOperator, sanitizeTicketForViewer } from '@/lib/helpdesk/access';
 import { z } from 'zod';
 
 const commentSchema = z.object({
@@ -38,6 +39,18 @@ export async function POST(
     }
 
     const adminDb = getAdminDb();
+    const existing = await getTicketById(adminDb, company_code, id);
+    if (!existing) {
+      return NextResponse.json({ error: '티켓을 찾을 수 없습니다.' }, { status: 404 });
+    }
+    if (!canAccessTicket(existing, authResult.uid!, authResult.userData)) {
+      return NextResponse.json({ error: '해당 티켓에 댓글을 작성할 권한이 없습니다.' }, { status: 403 });
+    }
+    const canWriteInternal = isHelpdeskOperator(authResult.userData) || existing.assignee?.uid === authResult.uid;
+    if (parsed.data.is_internal && !canWriteInternal) {
+      return NextResponse.json({ error: '내부 메모 작성 권한이 없습니다.' }, { status: 403 });
+    }
+
     const ticket = await addTicketComment(
       adminDb,
       company_code,
@@ -50,7 +63,10 @@ export async function POST(
       }
     );
 
-    return NextResponse.json({ success: true, ticket });
+    return NextResponse.json({
+      success: true,
+      ticket: sanitizeTicketForViewer(ticket, authResult.uid!, authResult.userData),
+    });
   } catch (error: any) {
     return apiError(error);
   }

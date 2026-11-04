@@ -87,4 +87,28 @@ describe('Withholding API Routes', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toContain('text/csv');
   });
+
+  it('급여/인사 권한이 없는 일반 사원(role: staff)은 조회 및 확정 시 403 반환', async () => {
+    mocks.verifyUser.mockResolvedValueOnce({
+      error: null,
+      uid: 'staff-1',
+      userData: { company_code: 'COMP_TEST', user_name: '일반사원', role: 'staff', rank: '사원' },
+    });
+    const getRes = await getWithholding(
+      new NextRequest('http://localhost:3000/api/hr/withholding/2026-10'),
+      { params: { yearMonth: '2026-10' } }
+    );
+    expect(getRes.status).toBe(403);
+
+    mocks.verifyUser.mockResolvedValueOnce({
+      error: null,
+      uid: 'staff-1',
+      userData: { company_code: 'COMP_TEST', user_name: '일반사원', role: 'staff', rank: '사원' },
+    });
+    const postRes = await postFinalize(
+      new NextRequest('http://localhost:3000/api/hr/withholding/2026-10/finalize', { method: 'POST' }),
+      { params: { yearMonth: '2026-10' } }
+    );
+    expect(postRes.status).toBe(403);
+  });
 });

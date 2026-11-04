@@ -15,7 +15,7 @@ vi.mock('./mfaPiiGate', () => ({ piiMfaGate: vi.fn(async () => null) }));
 vi.mock('@/lib/audit/accessLog', () => ({ recordApiAccess: vi.fn() }));
 vi.mock('@/lib/billing/userModuleGate', () => ({ checkApiModuleAccess: vi.fn(async () => ({ ok: true })) }));
 
-import { verifyUser } from './api-auth';
+import { verifyUser, verifyTokenWithMfa } from './api-auth';
 
 function setupDb(sessionData?: Record<string, unknown> | null, userData?: Record<string, unknown>) {
   const eventsAdd = vi.fn().mockResolvedValue({ id: 'evt-1' });
@@ -135,5 +135,17 @@ describe('Impersonation Server Enforcement (ADM-F6)', () => {
 
     const res = await verifyUser(req('http://localhost/api/inventory', 'GET'));
     expect(res).toEqual({ uid: 'cust-real-1', userData: baseUserData, status: 200 });
+  });
+
+  it('rejects non-GET/HEAD methods and revoked sessions on direct verifyTokenWithMfa calls', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'cust-1', target_uid: 'cust-1', imp: true, sid: 's-1' });
+    setupDb(activeSession, baseUserData);
+
+    const postRes = await verifyTokenWithMfa(req('http://localhost/api/hr/set-claims', 'POST'));
+    expect(postRes).toMatchObject({ status: 403, error: 'IMPERSONATION_READ_ONLY', code: 'IMPERSONATION_READ_ONLY' });
+
+    setupDb(null, baseUserData);
+    const revokedRes = await verifyTokenWithMfa(req('http://localhost/api/companies/branch-isolation', 'GET'));
+    expect(revokedRes).toMatchObject({ status: 401, error: 'IMPERSONATION_SESSION_EXPIRED' });
   });
 });

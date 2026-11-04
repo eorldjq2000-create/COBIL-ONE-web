@@ -28,12 +28,12 @@ export interface AppUserData {
   [key: string]: unknown;
 }
 
-export interface VerifiedAuthSuccess { uid: string; userData: AppUserData; error?: undefined; status: 200; }
+export interface VerifiedAuthSuccess { uid: string; userData: AppUserData; error?: undefined; code?: undefined; status: 200; }
 export interface VerifiedAuthFailure { uid?: undefined; userData?: undefined; error: string; code?: string; status: number; }
 export type VerifiedAuthResult = VerifiedAuthSuccess | VerifiedAuthFailure;
-export interface VerifiedIdentitySuccess { uid: string; userData?: AppUserData; error?: undefined; status: 200; }
+export interface VerifiedIdentitySuccess { uid: string; userData?: AppUserData; error?: undefined; code?: undefined; status: 200; }
 export type VerifiedIdentityResult = VerifiedIdentitySuccess | VerifiedAuthFailure;
-export interface VerifiedTokenMfaSuccess { uid: string; decoded: Record<string, any>; userData?: AppUserData; error?: undefined; status: 200; }
+export interface VerifiedTokenMfaSuccess { uid: string; decoded: Record<string, any>; userData?: AppUserData; error?: undefined; code?: undefined; status: 200; }
 export type VerifiedTokenMfaResult = VerifiedTokenMfaSuccess | VerifiedAuthFailure;
 
 export async function resolveUidFromRequest(
@@ -123,6 +123,13 @@ export async function verifyTokenWithMfa(
     const userData = userDoc.exists ? ((userDoc.data() || {}) as AppUserData) : undefined;
     const pathname = requestPathname(request);
     const isImp = decoded.imp === true;
+    if (isImp) {
+      const impCheck = await enforceImpersonationGate(request, decoded, getAdminDb());
+      if (!impCheck.ok) {
+        await recordApiAccess(request, pathname, uid, userData, impCheck.error);
+        return { error: impCheck.error, code: impCheck.code, status: impCheck.status };
+      }
+    }
     const gate = isImp ? null : accessGate(decoded, userData, pathname);
     const pii = (gate || isImp) ? null : await piiMfaGate(uid, userData, pathname, getAdminDb());
     await recordApiAccess(request, pathname, uid, userData, (gate ?? pii)?.error);
@@ -144,15 +151,11 @@ export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): 
   try {
     const tokenResult = await verifyTokenWithMfa(request);
     if (tokenResult.status !== 200 || !tokenResult.uid) {
-      return { error: tokenResult.error || 'Unauthorized', status: tokenResult.status };
+      return { error: tokenResult.error || 'Unauthorized', code: tokenResult.code, status: tokenResult.status };
     }
     if (!tokenResult.userData) return { error: 'User not found', status: 404 };
     if (isUserSuspended(tokenResult.userData)) {
       return { error: 'ACCOUNT_SUSPENDED', code: 'ACCOUNT_SUSPENDED', status: 403 };
-    }
-    if (tokenResult.decoded?.imp === true) {
-      const impCheck = await enforceImpersonationGate(request, tokenResult.decoded, getAdminDb());
-      if (!impCheck.ok) return { error: impCheck.error, code: impCheck.code, status: impCheck.status };
     }
     const gateResult = evaluateAccess(tokenResult.userData, opts);
     if (!gateResult.ok) return { error: gateResult.code, status: gateResult.status };
@@ -172,10 +175,8 @@ export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): 
 export async function verifyIdentity(request: NextRequest): Promise<VerifiedIdentityResult> {
   try {
     const tokenResult = await verifyTokenWithMfa(request);
-    if (tokenResult.status !== 200 || !tokenResult.uid) return { error: tokenResult.error || 'Unauthorized', status: tokenResult.status };
-    if (tokenResult.decoded?.imp === true) {
-      const impCheck = await enforceImpersonationGate(request, tokenResult.decoded, getAdminDb());
-      if (!impCheck.ok) return { error: impCheck.error, code: impCheck.code, status: impCheck.status };
+    if (tokenResult.status !== 200 || !tokenResult.uid) {
+      return { error: tokenResult.error || 'Unauthorized', code: tokenResult.code, status: tokenResult.status };
     }
     if (!tokenResult.userData) return { uid: tokenResult.uid, status: 200 };
     if (isUserSuspended(tokenResult.userData)) {

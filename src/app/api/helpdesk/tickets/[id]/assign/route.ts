@@ -3,6 +3,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { assignTicket } from '@/services/helpdesk';
+import { isHelpdeskOperator } from '@/lib/helpdesk/access';
 import { z } from 'zod';
 
 const assignSchema = z.object({
@@ -28,6 +29,9 @@ export async function POST(
     const company_code = authResult.userData.company_code;
     if (!company_code) {
       return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+    }
+    if (!isHelpdeskOperator(authResult.userData)) {
+      return NextResponse.json({ error: '담당자 배정 권한이 없습니다.' }, { status: 403 });
     }
 
     const { id } = await params;

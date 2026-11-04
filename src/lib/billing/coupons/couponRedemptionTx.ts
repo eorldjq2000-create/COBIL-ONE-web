@@ -90,6 +90,22 @@ export async function readCouponInTx(
     };
   }
 
+  const perCompanyLimit = Number(couponData.per_company_limit || 0);
+  const companyRedemptions = (couponData.company_redemptions || {}) as Record<string, number>;
+  const companyRedemptionCount = Number(companyRedemptions[company_code] || 0);
+  if (perCompanyLimit > 0 && companyRedemptionCount >= perCompanyLimit) {
+    return {
+      hasCoupon: true,
+      couponCode,
+      couponRef,
+      redemptionRef,
+      alreadyRedeemed: false,
+      valid: false,
+      code: 'COUPON_COMPANY_LIMIT_EXCEEDED',
+      message: '기업당 쿠폰 사용 한도를 초과했습니다.',
+    };
+  }
+
   return {
     hasCoupon: true,
     couponCode,
@@ -134,6 +150,7 @@ export function writeCouponRedemptionInTx(
   tx.create(redemptionRef, redemptionData);
   tx.update(couponRef, {
     redemption_count: FieldValue.increment(1),
+    [`company_redemptions.${company_code}`]: FieldValue.increment(1),
     updated_at: now,
   });
 }
@@ -164,6 +181,7 @@ export async function restoreCouponRedemptionInTx(
     if (cSnap?.exists) {
       tx.update(couponRef, {
         redemption_count: FieldValue.increment(-1),
+        [`company_redemptions.${company_code}`]: FieldValue.increment(-1),
         updated_at: now,
       });
     }

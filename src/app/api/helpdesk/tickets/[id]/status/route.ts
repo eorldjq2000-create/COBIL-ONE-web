@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
-import { transitionTicketStatus } from '@/services/helpdesk';
+import { getTicketById, transitionTicketStatus } from '@/services/helpdesk';
+import { isHelpdeskOperator, sanitizeTicketForViewer } from '@/lib/helpdesk/access';
 import { z } from 'zod';
 
 const statusSchema = z.object({
@@ -45,6 +46,20 @@ export async function POST(
     }
 
     const adminDb = getAdminDb();
+    if (!isHelpdeskOperator(authResult.userData)) {
+      const existing = await getTicketById(adminDb, company_code, id);
+      if (!existing) {
+        return NextResponse.json({ error: '티켓을 찾을 수 없습니다.' }, { status: 404 });
+      }
+      const isAssignee = existing.assignee?.uid === authResult.uid;
+      const isRequesterAllowed =
+        existing.requester?.uid === authResult.uid &&
+        (parsed.data.status === 'REOPENED' || parsed.data.status === 'CANCELLED');
+      if (!isAssignee && !isRequesterAllowed) {
+        return NextResponse.json({ error: '티켓 상태 변경 권한이 없습니다.' }, { status: 403 });
+      }
+    }
+
     const ticket = await transitionTicketStatus(
       adminDb,
       company_code,
@@ -57,7 +72,10 @@ export async function POST(
       }
     );
 
-    return NextResponse.json({ success: true, ticket });
+    return NextResponse.json({
+      success: true,
+      ticket: sanitizeTicketForViewer(ticket, authResult.uid!, authResult.userData),
+    });
   } catch (error: any) {
     return apiError(error);
   }

@@ -134,4 +134,25 @@ describe('couponRedemption with strictTx', () => {
     expect(redRecord.status).toBe('REFUNDED');
     expect(strictTx.getWrites().length).toBe(2);
   });
+
+  it('5. 기업당 사용 한도(per_company_limit): 동일 회사가 다른 paymentId로 한도 초과 사용 시 거부', async () => {
+    const initial = {
+      'Coupons/ONCE_PER_CO': {
+        code: 'ONCE_PER_CO',
+        active: true,
+        max_redemptions: 100,
+        redemption_count: 1,
+        per_company_limit: 1,
+        company_redemptions: { comp_1: 1 },
+      },
+    };
+    const { db, rawTx } = makeMockDb(initial);
+    const strictTx = createStrictTx(rawTx);
+
+    const pendingData = { coupon_code: 'ONCE_PER_CO', discount_amount: 5000, amount: 45000 };
+    const couponRead = await readCouponInTx(strictTx, db, pendingData, 'comp_1', 'pay_2');
+
+    expect(couponRead.valid).toBe(false);
+    expect(couponRead.code).toBe('COUPON_COMPANY_LIMIT_EXCEEDED');
+  });
 });
