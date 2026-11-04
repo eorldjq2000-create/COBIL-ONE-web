@@ -1,0 +1,178 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NextRequest } from 'next/server';
+import { GET as getTickets, POST as postTicket } from './tickets/route';
+import { GET as getTicketDetail } from './tickets/[id]/route';
+import { POST as postAssign } from './tickets/[id]/assign/route';
+import { POST as postStatus } from './tickets/[id]/status/route';
+import { POST as postClose } from './tickets/[id]/close/route';
+import { POST as postComment } from './tickets/[id]/comments/route';
+import { GET as getStats } from './stats/route';
+import { GET as getFaq } from './faq/route';
+import { createMockHelpdeskDb } from '@/services/helpdesk/testDbHelper';
+
+const mockDb = createMockHelpdeskDb();
+
+vi.mock('@/lib/api-auth', () => ({
+  verifyUser: vi.fn(),
+}));
+
+vi.mock('@/lib/firebase-admin', () => ({
+  getAdminDb: vi.fn(() => mockDb),
+}));
+
+vi.mock('@/lib/moduleEntitlement', () => ({
+  checkModuleEntitlement: vi.fn().mockResolvedValue({ allowed: true }),
+}));
+
+vi.mock('@/lib/audit/wormLogger', () => ({
+  logWORMEvent: vi.fn().mockResolvedValue({ success: true }),
+}));
+
+vi.mock('@/lib/finance/monthLock', () => ({
+  assertMonthOpen: vi.fn().mockResolvedValue(true),
+  AccountingMonthLockedError: class extends Error {},
+}));
+
+import { verifyUser } from '@/lib/api-auth';
+
+describe('Helpdesk API integration tests', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (verifyUser as any).mockResolvedValue({
+      status: 200,
+      uid: 'USR_TEST_1',
+      userData: {
+        company_code: 'COMP_HD',
+        user_name: '홍길동',
+        role: 'ADMIN',
+        department: '기획팀',
+      },
+    });
+  });
+
+  it('handles 401 when unauthenticated', async () => {
+    (verifyUser as any).mockResolvedValueOnce({ error: 'Unauthorized', status: 401 });
+    const req = new NextRequest('http://localhost/api/helpdesk/tickets');
+    const res = await getTickets(req);
+    expect(res.status).toBe(401);
+  });
+
+  it('creates and lists tickets', async () => {
+    const postReq = new NextRequest('http://localhost/api/helpdesk/tickets', {
+      method: 'POST',
+      body: JSON.stringify({
+        category: 'IT_EQUIPMENT',
+        priority: 'HIGH',
+        title: '신규 모니터 요청',
+        content: '개발용 27인치 모니터 필요',
+      }),
+    });
+    const postRes = await postTicket(postReq);
+    expect(postRes.status).toBe(201);
+    const postData = await postRes.json();
+    expect(postData.ticket.ticket_no).toBe('HD-0001');
+
+    const getReq = new NextRequest('http://localhost/api/helpdesk/tickets?status=OPEN');
+    const getRes = await getTickets(getReq);
+    expect(getRes.status).toBe(200);
+    const getData = await getRes.json();
+    expect(getData.tickets.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('gets ticket detail by id', async () => {
+    const getReq = new NextRequest('http://localhost/api/helpdesk/tickets/auto');
+    const res = await getTicketDetail(getReq, {
+      params: Promise.resolve({ id: 'non_existent_id' }),
+    });
+    expect(res.status).toBe(404);
+  });
+
+  it('assigns ticket and updates status', async () => {
+    const createReq = new NextRequest('http://localhost/api/helpdesk/tickets', {
+      method: 'POST',
+      body: JSON.stringify({
+        category: 'SOFTWARE',
+        priority: 'NORMAL',
+        title: '오피스 라이선스',
+        content: '엑셀 필요',
+      }),
+    });
+    const createRes = await postTicket(createReq);
+    const { ticket } = await createRes.json();
+
+    const assignReq = new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/assign`, {
+      method: 'POST',
+      body: JSON.stringify({
+        assignee_uid: 'ENG_1',
+        assignee_name: '엔지니어',
+      }),
+    });
+    const assignRes = await postAssign(assignReq, {
+      params: Promise.resolve({ id: ticket.id }),
+    });
+    expect(assignRes.status).toBe(200);
+
+    const statusReq = new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status: 'IN_PROGRESS' }),
+    });
+    const statusRes = await postStatus(statusReq, {
+      params: Promise.resolve({ id: ticket.id }),
+    });
+    expect(statusRes.status).toBe(200);
+  });
+
+  it('adds comments and closes ticket with satisfaction', async () => {
+    const createReq = new NextRequest('http://localhost/api/helpdesk/tickets', {
+      method: 'POST',
+      body: JSON.stringify({
+        category: 'FACILITY',
+        priority: 'LOW',
+        title: '도어락 배터리',
+        content: '방전 경고음',
+      }),
+    });
+    const createRes = await postTicket(createReq);
+    const { ticket } = await createRes.json();
+
+    const commentReq = new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content: 'AA 배터리 4개 교체 예정' }),
+    });
+    const commentRes = await postComment(commentReq, {
+      params: Promise.resolve({ id: ticket.id }),
+    });
+    expect(commentRes.status).toBe(200);
+
+    await postStatus(
+      new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ status: 'RESOLVED' }),
+      }),
+      { params: Promise.resolve({ id: ticket.id }) }
+    );
+
+    const closeReq = new NextRequest(`http://localhost/api/helpdesk/tickets/${ticket.id}/close`, {
+      method: 'POST',
+      body: JSON.stringify({
+        satisfaction: { rating: 5, feedback: '감사합니다' },
+      }),
+    });
+    const closeRes = await postClose(closeReq, {
+      params: Promise.resolve({ id: ticket.id }),
+    });
+    expect(closeRes.status).toBe(200);
+  });
+
+  it('fetches stats and faqs', async () => {
+    const statsReq = new NextRequest('http://localhost/api/helpdesk/stats');
+    const statsRes = await getStats(statsReq);
+    expect(statsRes.status).toBe(200);
+
+    const faqReq = new NextRequest('http://localhost/api/helpdesk/faq');
+    const faqRes = await getFaq(faqReq);
+    expect(faqRes.status).toBe(200);
+    const faqData = await faqRes.json();
+    expect(faqData.faqs.length).toBeGreaterThan(0);
+  });
+});
