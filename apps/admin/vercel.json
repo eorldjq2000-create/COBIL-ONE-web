@@ -7,6 +7,14 @@
     {
       "path": "/api/cron/revenue-snapshot",
       "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/cron/maintenance-schedule",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/subscription-invoices",
+      "schedule": "0 3 * * *"
     }
   ]
 }

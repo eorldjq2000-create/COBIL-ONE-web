@@ -4,7 +4,7 @@ import { useState } from "react"
 import { auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth } from "@/contexts/AuthContext"
-import { Home, Users, Settings, LogOut, X, Building2, CreditCard, BarChart3, Megaphone, Shield, ShieldCheck, History, Sliders, Search, AlertTriangle, ChevronDown, Headphones, Coins, TrendingUp, Clock, Database, Scale, LucideIcon } from "lucide-react"
+import { Home, Users, Settings, LogOut, X, Building2, CreditCard, BarChart3, Megaphone, Shield, ShieldCheck, History, Sliders, Search, AlertTriangle, ChevronDown, Headphones, Coins, TrendingUp, Clock, Database, Scale, FileText, Ticket, LucideIcon } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
@@ -119,6 +119,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-neutral-800">
             <NavItem href="/companies" icon={Building2} pathname={pathname} onClose={onClose} label="고객사 관리" />
             <NavItem href="/payments" icon={CreditCard} pathname={pathname} onClose={onClose} label="결제·환불" />
+            <NavItem href="/coupons" icon={Ticket} pathname={pathname} onClose={onClose} label="쿠폰 관리" />
+            <NavItem href="/subscription-invoices" icon={FileText} pathname={pathname} onClose={onClose} label="구독 세금계산서" />
             <NavItem href="/usage-pricing" icon={Coins} pathname={pathname} onClose={onClose} label="사용량 요금" />
             <NavItem href="/edi-setup-fees" icon={CreditCard} pathname={pathname} onClose={onClose} label="EDI 구축비" />
             <NavItem href="/incidents" icon={AlertTriangle} pathname={pathname} onClose={onClose} label="장애 관리" />
@@ -152,6 +154,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
               </>
             )}
             <NavItem href="/security" icon={ShieldCheck} pathname={pathname} onClose={onClose} label="보안(2차인증)" />
+            <NavItem href="/privacy-requests" icon={Shield} pathname={pathname} onClose={onClose} label="개인정보 요구 처리함" />
             <NavItem href="/support" icon={Headphones} pathname={pathname} onClose={onClose} label="고객 문의" />
             <NavItem href="/dlq" icon={AlertTriangle} pathname={pathname} onClose={onClose} label="실패 대기열" />
             <NavItem href="/system-notices" icon={Megaphone} pathname={pathname} onClose={onClose} label="시스템 공지" />
