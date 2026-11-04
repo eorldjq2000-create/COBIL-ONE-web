@@ -4,7 +4,7 @@ import { useState } from "react"
 import { auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth } from "@/contexts/AuthContext"
-import { Home, Users, Settings, LogOut, X, Building2, CreditCard, BarChart3, Megaphone, Shield, ShieldCheck, History, Sliders, Search, AlertTriangle, ChevronDown, Headphones, Coins, LucideIcon } from "lucide-react"
+import { Home, Users, Settings, LogOut, X, Building2, CreditCard, BarChart3, Megaphone, Shield, ShieldCheck, History, Sliders, Search, AlertTriangle, ChevronDown, Headphones, Coins, TrendingUp, Clock, Database, Scale, LucideIcon } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
@@ -113,6 +113,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
           <NavItem href="/" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/"} />
+          <NavItem href="/revenue" icon={TrendingUp} pathname={pathname} onClose={onClose} label="매출 대시보드" />
           <NavItem href="/sales" icon={BarChart3} pathname={pathname} onClose={onClose} label="매출 통계 차트" />
           
           <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-neutral-800">
@@ -154,6 +155,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             <NavItem href="/support" icon={Headphones} pathname={pathname} onClose={onClose} label="고객 문의" />
             <NavItem href="/dlq" icon={AlertTriangle} pathname={pathname} onClose={onClose} label="실패 대기열" />
             <NavItem href="/system-notices" icon={Megaphone} pathname={pathname} onClose={onClose} label="시스템 공지" />
+            <NavItem href="/crons" icon={Clock} pathname={pathname} onClose={onClose} label="크론 모니터" />
+            <NavItem href="/backups" icon={Database} pathname={pathname} onClose={onClose} label="백업·복구 관리" />
+            <NavItem href="/statutory-rates" icon={Scale} pathname={pathname} onClose={onClose} label="법정 요율표" />
             <NavItem href="/system-api" icon={Sliders} pathname={pathname} onClose={onClose} label="시스템/API 관리" />
             <NavItem href="/settings" icon={Settings} pathname={pathname} onClose={onClose} label="설정" />
           </div>
