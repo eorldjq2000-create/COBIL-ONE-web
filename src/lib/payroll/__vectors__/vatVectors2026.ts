@@ -1,0 +1,87 @@
+import { VatTestVector } from './types';
+
+export const vatVectors2026: VatTestVector[] = [
+  {
+    id: 'VEC-VAT-01',
+    name: '과세·영세·면세 혼합 매출매입 합계표',
+    description: '국내 일반 과세, 직수출 영세율, 도서/농산물 면세 거래가 혼합된 2026년 1기 부가가치세 합계표',
+    period: '2026Q1',
+    items: [
+      { id: 'vat-01-s1', type: 'SALES', taxType: 'TAXABLE', supplyAmount: 50000000, vatAmount: 5000000, businessName: '(주)국내과세고객', description: '일반 제품 국내 과세 공급' },
+      { id: 'vat-01-s2', type: 'SALES', taxType: 'ZERO_RATE', supplyAmount: 30000000, vatAmount: 0, businessName: 'Global Overseas Client', description: '수출신고필증 직수출' },
+      { id: 'vat-01-s3', type: 'SALES', taxType: 'EXEMPT', supplyAmount: 10000000, vatAmount: 0, businessName: '(주)면세도서유통', description: '면세 간행물 공급' },
+      { id: 'vat-01-p1', type: 'PURCHASE', taxType: 'TAXABLE', supplyAmount: 35000000, vatAmount: 3500000, businessName: '(주)원자재공급사', isDeductible: true, description: '제조 원자재 매입 (공제)' },
+      { id: 'vat-01-p2', type: 'PURCHASE', taxType: 'EXEMPT', supplyAmount: 5000000, vatAmount: 0, businessName: '(주)농산물원료', isDeductible: false, description: '면세 농산물 원료 매입' },
+    ],
+    expected: {
+      salesTaxable: 90000000,
+      salesVat: 5000000,
+      purchaseTaxable: 40000000,
+      purchaseVat: 3500000,
+      rawNetVatPayable: 1500000,
+      statutoryNetVatPayable: 1500000,
+      nonDeductibleVat: 0,
+      preliminaryUnrefundedTax: 0,
+    },
+    citations: [
+      '부가가치세법 제29조(과세표준): 영세율 공급가액은 과세표준에 포함, 계산서 면세는 부가세 과표 제외',
+      '부가가치세법 제21조(재화의 수출): 직수출 영세율(0%) 적용',
+      '부가가치세법 제26조(재화 또는 용역의 공급에 대한 면세): 미가공식료품 및 도서 면세',
+    ],
+  },
+  {
+    id: 'VEC-VAT-02',
+    name: '매입세액 불공제(소형승용차·접대비) 포함 합계표',
+    description: '원재료 매입(공제) 외에 비영업용 소형승용차 유지비 및 거래처 접대비 등 세법상 불공제 항목 포함',
+    period: '2026Q1',
+    items: [
+      { id: 'vat-02-s1', type: 'SALES', taxType: 'TAXABLE', supplyAmount: 40000000, vatAmount: 4000000, businessName: '(주)매출거래처', description: '완제품 매출 세금계산서' },
+      { id: 'vat-02-p1', type: 'PURCHASE', taxType: 'TAXABLE', supplyAmount: 20000000, vatAmount: 2000000, businessName: '(주)정상매입처', isDeductible: true, description: '공장 소모품 및 원자재 매입' },
+      { id: 'vat-02-p2', type: 'PURCHASE', taxType: 'TAXABLE', supplyAmount: 2000000, vatAmount: 200000, businessName: '스타주유소', isDeductible: false, description: '비영업용 2,000cc 법인승용차 주유 (불공제)' },
+      { id: 'vat-02-p3', type: 'PURCHASE', taxType: 'TAXABLE', supplyAmount: 1000000, vatAmount: 100000, businessName: '명품백화점', isDeductible: false, description: '거래처 임원 선물 세트 (접대비 불공제)' },
+    ],
+    expected: {
+      salesTaxable: 40000000,
+      salesVat: 4000000,
+      purchaseTaxable: 23000000,
+      purchaseVat: 2300000,
+      rawNetVatPayable: 1700000,
+      statutoryNetVatPayable: 2000000,
+      nonDeductibleVat: 300000,
+      preliminaryUnrefundedTax: 0,
+    },
+    citations: [
+      '부가가치세법 제38조(공제하는 매입세액): 사업 관련 재화/용역 공급 매입세액',
+      '부가가치세법 제39조 제1항 제5호: 개별소비세 과세대상 자동차의 구입·임차·유지 관련 매입세액 불공제',
+      '부가가치세법 제39조 제1항 제6호: 접대비 및 이와 유사한 비용 지출 관련 매입세액 불공제',
+    ],
+    needsCpaReview: true,
+    cpaReviewReason: '현재 vatParser는 세금계산서/카드 매입의 불공제 자동 필터링을 미지원하므로 신고서 제출 전 세무대리인이 불공제 사유별 집계표를 작성하여 30만 원을 가산 납부해야 함',
+  },
+  {
+    id: 'VEC-VAT-03',
+    name: '예정신고 미환급세액 차감 반영 확정신고 합계표',
+    description: '1기 확정신고 시 1기 예정신고 일반 환급세액(500,000원)을 기납부세액 성격으로 차감하는 케이스',
+    period: '2026Q2',
+    items: [
+      { id: 'vat-03-s1', type: 'SALES', taxType: 'TAXABLE', supplyAmount: 60000000, vatAmount: 6000000, businessName: '(주)확정매출처', description: '확정신고 기간 과세 매출' },
+      { id: 'vat-03-p1', type: 'PURCHASE', taxType: 'TAXABLE', supplyAmount: 45000000, vatAmount: 4500000, businessName: '(주)확정매입처', isDeductible: true, description: '확정신고 기간 정상 매입' },
+    ],
+    expected: {
+      salesTaxable: 60000000,
+      salesVat: 6000000,
+      purchaseTaxable: 45000000,
+      purchaseVat: 4500000,
+      rawNetVatPayable: 1500000,
+      statutoryNetVatPayable: 1000000,
+      nonDeductibleVat: 0,
+      preliminaryUnrefundedTax: 500000,
+    },
+    citations: [
+      '부가가치세법 제48조(예정신고와 납부) 및 제49조(확정신고와 납부)',
+      '부가가치세법 제59조(환급): 조기환급 외 일반환급세액은 확정신고 시 납부세액에서 공제',
+    ],
+    needsCpaReview: true,
+    cpaReviewReason: '예정신고 미환급세액(500,000원)은 개별 전표가 아닌 부가세 신고서 21번 항목 기재 사항이므로 세무조정 시 수동 반영 확인 필요',
+  },
+];
