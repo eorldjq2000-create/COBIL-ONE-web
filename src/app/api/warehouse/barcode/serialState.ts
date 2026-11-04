@@ -1,7 +1,10 @@
 /**
  * serialState.ts
  * 바코드 입/출고 트랜잭션 내 시리얼 번호 상태 검증 및 반영
+ * SPEC §1, §2: 회사 단위 SerialLedger 와 기존 하위 Serials 동시 갱신
  */
+
+import { getSerialLedgerDocRef, getLegacySerialDocRef } from '@/lib/inventory/serials/serialKey';
 
 export class SerialStateError extends Error {
   code: 'SERIAL_ALREADY_IN' | 'SERIAL_NOT_IN_STOCK';
@@ -22,15 +25,7 @@ export function getSerialDocRef(
   itemId: string,
   serial: string
 ) {
-  return adminDb
-    .collection('Companies')
-    .doc(company_code)
-    .collection('Lists')
-    .doc(listId)
-    .collection('Items')
-    .doc(itemId)
-    .collection('Serials')
-    .doc(serial);
+  return getLegacySerialDocRef(adminDb, company_code, listId, itemId, serial);
 }
 
 export async function assertSerialStatesInTx(
@@ -45,11 +40,22 @@ export async function assertSerialStatesInTx(
   if (!serials || serials.length === 0) return;
 
   for (const serial of serials) {
-    const sDocRef = getSerialDocRef(adminDb, company_code, listId, itemId, serial);
-    const snap = await transaction.get(sDocRef);
-    const exists = Boolean(snap && (typeof snap.exists === 'boolean' ? snap.exists : snap.exists));
-    const data = exists ? (typeof snap.data === 'function' ? snap.data() : snap.data) : null;
-    const status = data?.status;
+    const ledgerRef = getSerialLedgerDocRef(adminDb, company_code, itemId, serial);
+    const legacyRef = getLegacySerialDocRef(adminDb, company_code, listId, itemId, serial);
+
+    const [ledgerSnap, legacySnap] = await Promise.all([
+      transaction.get(ledgerRef),
+      transaction.get(legacyRef),
+    ]);
+
+    const ledgerExists = Boolean(ledgerSnap && ledgerSnap.exists);
+    const legacyExists = Boolean(legacySnap && legacySnap.exists);
+
+    const ledgerData = ledgerExists ? (typeof ledgerSnap.data === 'function' ? ledgerSnap.data() : ledgerSnap.data) : null;
+    const legacyData = legacyExists ? (typeof legacySnap.data === 'function' ? legacySnap.data() : legacySnap.data) : null;
+
+    const status = ledgerData?.status || legacyData?.status;
+    const exists = ledgerExists || legacyExists;
 
     if (actionType === 'add') {
       if (exists && status === 'IN') {
@@ -72,28 +78,54 @@ export function applySerialWritesInTx(
   actionType: 'add' | 'subtract',
   verifiedUid: string,
   serverTimestamp: any,
-  serials?: string[]
+  serials?: string[],
+  memo?: string
 ): void {
   if (!serials || serials.length === 0) return;
 
-  if (actionType === 'add') {
-    serials.forEach((serial: string) => {
-      const sDocRef = getSerialDocRef(adminDb, company_code, listId, itemId, serial);
-      transaction.set(sDocRef, {
+  serials.forEach((serial: string) => {
+    const legacyRef = getLegacySerialDocRef(adminDb, company_code, listId, itemId, serial);
+    const ledgerRef = getSerialLedgerDocRef(adminDb, company_code, itemId, serial);
+
+    const isAdd = actionType === 'add';
+    const status = isAdd ? 'IN' : 'OUT';
+    const action = isAdd ? 'RECEIVED' : 'OUT';
+
+    if (isAdd) {
+      transaction.set(legacyRef, {
         serial_number: serial,
         status: 'IN',
         created_at: serverTimestamp,
         created_by: verifiedUid,
       });
-    });
-  } else if (actionType === 'subtract') {
-    serials.forEach((serial: string) => {
-      const sDocRef = getSerialDocRef(adminDb, company_code, listId, itemId, serial);
-      transaction.update(sDocRef, {
+    } else {
+      transaction.update(legacyRef, {
         status: 'OUT',
         updated_at: serverTimestamp,
         updated_by: verifiedUid,
       });
-    });
-  }
+    }
+
+    const event = {
+      at: serverTimestamp,
+      action,
+      ref: listId,
+      by: verifiedUid,
+      ...(memo ? { memo } : {}),
+    };
+
+    transaction.set(
+      ledgerRef,
+      {
+        item_id: itemId,
+        serial,
+        status,
+        warehouse_id: listId,
+        list_id: listId,
+        updated_at: serverTimestamp,
+        history: [event],
+      },
+      { merge: true }
+    );
+  });
 }

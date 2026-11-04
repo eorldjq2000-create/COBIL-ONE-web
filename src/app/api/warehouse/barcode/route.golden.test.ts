@@ -19,8 +19,7 @@ import { POST } from './route';
 interface WriteOp { op: 'update' | 'set' | 'create'; path: string; data: Record<string, unknown>; }
 
 const mkItem = (qty: number, status: string): WriteOp => ({
-  op: 'update', path: 'Companies/COMP-A/Lists/list-1/Items/item-1',
-  data: { quantity: qty, status, updated_at: 'SENTINEL_TS' },
+  op: 'update', path: 'Companies/COMP-A/Lists/list-1/Items/item-1', data: { quantity: qty, status, updated_at: 'SENTINEL_TS' },
 });
 
 const mkTx = (type: string, qty: number, prev: number, next: number, extra: Record<string, unknown> = {}): WriteOp => ({
@@ -28,8 +27,15 @@ const mkTx = (type: string, qty: number, prev: number, next: number, extra: Reco
   data: {
     company_code: 'COMP-A', item_id: 'item-1', item_name: '바코드자재', list_id: 'list-1',
     type, quantity: qty, previous_quantity: prev, new_quantity: next,
-    created_at: 'SENTINEL_TS', created_by: 'user-1', user_name: '테스터',
-    memo: null, serials: [], branch_uid: 'HQ', ...extra,
+    created_at: 'SENTINEL_TS', created_by: 'user-1', user_name: '테스터', memo: null, serials: [], branch_uid: 'HQ', ...extra,
+  },
+});
+
+const mkLedger = (serial: string, status: string, action: string): WriteOp => ({
+  op: 'set', path: `Companies/COMP-A/SerialLedger/item-1__${serial}`,
+  data: {
+    item_id: 'item-1', serial, status, warehouse_id: 'list-1', list_id: 'list-1',
+    updated_at: 'SENTINEL_TS', history: [{ at: 'SENTINEL_TS', action, ref: 'list-1', by: 'user-1' }],
   },
 });
 
@@ -42,10 +48,7 @@ describe('POST /api/warehouse/barcode — Golden Tests', () => {
     vi.clearAllMocks();
     writes = [];
     serialMap.clear();
-    mocks.verifyUser.mockResolvedValue({
-      status: 200, uid: 'user-1',
-      userData: { company_code: 'COMP-A', user_name: '테스터', role: 'staff' },
-    });
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-1', userData: { company_code: 'COMP-A', user_name: '테스터', role: 'staff' } });
     mocks.checkWritePermission.mockResolvedValue(true);
 
     const adminDb = {
@@ -58,9 +61,7 @@ describe('POST /api/warehouse/barcode — Golden Tests', () => {
                   collection: vi.fn((c3: string) => ({
                     doc: vi.fn((d3: string) => ({
                       path: `${c1}/${d1}/${c2}/${d2}/${c3}/${d3}`,
-                      collection: vi.fn((c4: string) => ({
-                        doc: vi.fn((d4: string) => ({ path: `${c1}/${d1}/${c2}/${d2}/${c3}/${d3}/${c4}/${d4}` })),
-                      })),
+                      collection: vi.fn((c4: string) => ({ doc: vi.fn((d4: string) => ({ path: `${c1}/${d1}/${c2}/${d2}/${c3}/${d3}/${c4}/${d4}` })) })),
                     })),
                   })),
                 };
@@ -81,15 +82,11 @@ describe('POST /api/warehouse/barcode — Golden Tests', () => {
         }),
         update: vi.fn((ref: { path: string }, data: any) => {
           writes.push({ op: 'update', path: ref.path, data });
-          if (ref.path.includes('/Serials/')) {
-            serialMap.set(ref.path, { ...(serialMap.get(ref.path) || {}), ...data });
-          }
+          if (ref.path.includes('/Serials/')) serialMap.set(ref.path, { ...(serialMap.get(ref.path) || {}), ...data });
         }),
         set: vi.fn((ref: { path: string }, data: any) => {
           writes.push({ op: 'set', path: ref.path, data });
-          if (ref.path.includes('/Serials/')) {
-            serialMap.set(ref.path, data);
-          }
+          if (ref.path.includes('/Serials/')) serialMap.set(ref.path, data);
         }),
       })),
     };
@@ -180,7 +177,9 @@ describe('POST /api/warehouse/barcode — Golden Tests', () => {
       mkItem(12, '정상'),
       mkTx('IN', 2, 10, 12, { serials: ['SN-01', 'SN-02'] }),
       { op: 'set', path: 'Companies/COMP-A/Lists/list-1/Items/item-1/Serials/SN-01', data: { serial_number: 'SN-01', status: 'IN', created_at: 'SENTINEL_TS', created_by: 'user-1' } },
+      mkLedger('SN-01', 'IN', 'RECEIVED'),
       { op: 'set', path: 'Companies/COMP-A/Lists/list-1/Items/item-1/Serials/SN-02', data: { serial_number: 'SN-02', status: 'IN', created_at: 'SENTINEL_TS', created_by: 'user-1' } },
+      mkLedger('SN-02', 'IN', 'RECEIVED'),
     ]);
 
     writes = [];
@@ -194,6 +193,7 @@ describe('POST /api/warehouse/barcode — Golden Tests', () => {
       mkItem(9, '정상'),
       mkTx('OUT', 1, 10, 9, { serials: ['SN-01'] }),
       { op: 'update', path: 'Companies/COMP-A/Lists/list-1/Items/item-1/Serials/SN-01', data: { status: 'OUT', updated_at: 'SENTINEL_TS', updated_by: 'user-1' } },
+      mkLedger('SN-01', 'OUT', 'OUT'),
     ]);
   });
 });
