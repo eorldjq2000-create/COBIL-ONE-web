@@ -4,14 +4,19 @@ import { verifyAdmin, createErrorResponse } from '@/lib/auth/verifyAdmin';
 
 const CONFIG_DOC_ID = 'maintenance';
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   // Public access is allowed for GET to check if maintenance mode is on
   try {
     const doc = await adminDb.collection('system_config').doc(CONFIG_DOC_ID).get();
     if (!doc.exists) {
-      return NextResponse.json({ isMaintenanceMode: false });
+      return NextResponse.json({ isMaintenanceMode: false, schedules: [] });
     }
-    return NextResponse.json({ isMaintenanceMode: doc.data()?.is_active || false });
+    const data = doc.data();
+    return NextResponse.json({
+      isMaintenanceMode: data?.is_active || false,
+      message: data?.message || '',
+      schedules: data?.schedules || [],
+    });
   } catch (error: any) {
     console.error('Error fetching system config:', error);
     return NextResponse.json({ error: 'Failed to fetch config' }, { status: 500 });

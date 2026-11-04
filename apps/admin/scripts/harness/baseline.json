@@ -1,5 +1,5 @@
 {
-  "maxFilesOver200": 19,
+  "maxFilesOver200": 0,
   "maxSecretFindings": 0,
   "maxErrorLeaks": 73,
   "maxLintViolations": 138,

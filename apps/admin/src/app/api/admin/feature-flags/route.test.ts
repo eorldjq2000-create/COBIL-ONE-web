@@ -4,90 +4,44 @@ import { GET, PUT } from './route';
 import { verifyAdmin, logAuditEvent, type AdminSession } from '@/lib/auth/verifyAdmin';
 
 const {
-  mockSet,
-  mockFeatureFlagsDocGet,
-  mockFeatureFlagsDoc,
-  mockSettingsCollection,
-  mockCompanyDocGet,
-  mockCompanyDoc,
-  mockCollection,
+  mockSet, mockFeatureFlagsDocGet, mockFeatureFlagsDoc,
+  mockSettingsCollection, mockCompanyDocGet, mockCompanyDoc, mockCollection,
 } = vi.hoisted(() => {
   const mockSet = vi.fn((..._args: unknown[]) => undefined);
   const mockFeatureFlagsDocGet = vi.fn();
-  const mockFeatureFlagsDoc = vi.fn((_id?: string) => ({
-    set: mockSet,
-    get: mockFeatureFlagsDocGet,
-  }));
-  const mockSettingsCollection = vi.fn((_name?: string) => ({
-    doc: mockFeatureFlagsDoc,
-  }));
+  const mockFeatureFlagsDoc = vi.fn((_id?: string) => ({ set: mockSet, get: mockFeatureFlagsDocGet }));
+  const mockSettingsCollection = vi.fn((_name?: string) => ({ doc: mockFeatureFlagsDoc }));
   const mockCompanyDocGet = vi.fn();
-  const mockCompanyDoc = vi.fn((_id?: string) => ({
-    get: mockCompanyDocGet,
-    collection: mockSettingsCollection,
-  }));
-  const mockCollection = vi.fn((_name?: string) => ({
-    doc: mockCompanyDoc,
-  }));
-  return {
-    mockSet,
-    mockFeatureFlagsDocGet,
-    mockFeatureFlagsDoc,
-    mockSettingsCollection,
-    mockCompanyDocGet,
-    mockCompanyDoc,
-    mockCollection,
-  };
+  const mockCompanyDoc = vi.fn((_id?: string) => ({ get: mockCompanyDocGet, collection: mockSettingsCollection }));
+  const mockCollection = vi.fn((_name?: string) => ({ doc: mockCompanyDoc }));
+  return { mockSet, mockFeatureFlagsDocGet, mockFeatureFlagsDoc, mockSettingsCollection, mockCompanyDocGet, mockCompanyDoc, mockCollection };
 });
 
 vi.mock('@/lib/auth/verifyAdmin', () => ({
   verifyAdmin: vi.fn(),
   logAuditEvent: vi.fn(),
   createErrorResponse: (msg: string, status: number) =>
-    new Response(JSON.stringify({ error: msg }), {
-      status,
-      headers: { 'Content-Type': 'application/json' },
-    }),
+    new Response(JSON.stringify({ error: msg }), { status, headers: { 'Content-Type': 'application/json' } }),
 }));
 
 vi.mock('@/lib/firebase-admin', () => ({
-  adminDb: {
-    collection: mockCollection,
-  },
+  adminDb: { collection: mockCollection },
 }));
 
-const superAdminSession: AdminSession = {
-  uid: 'super_admin_1',
-  email: 'super@cobil.kr',
-  role: 'admin',
-  superAdmin: true,
-  sessionToken: 'token_super',
-};
-
-const normalAdminSession: AdminSession = {
-  uid: 'normal_admin_1',
-  email: 'normal@cobil.kr',
-  role: 'admin',
-  superAdmin: false,
-  sessionToken: 'token_normal',
-};
+const superAdminSession: AdminSession = { uid: 'super_admin_1', email: 'super@cobil.kr', role: 'admin', superAdmin: true, sessionToken: 'token_super' };
+const normalAdminSession: AdminSession = { uid: 'normal_admin_1', email: 'normal@cobil.kr', role: 'admin', superAdmin: false, sessionToken: 'token_normal' };
 
 describe('Admin Feature Flags API Route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(verifyAdmin).mockResolvedValue(superAdminSession);
     mockCompanyDocGet.mockResolvedValue({ exists: true });
-    mockFeatureFlagsDocGet.mockResolvedValue({
-      exists: true,
-      data: () => ({ isDemoMode: true }),
-    });
+    mockFeatureFlagsDocGet.mockResolvedValue({ exists: true, data: () => ({ isDemoMode: true }) });
     mockSet.mockResolvedValue(undefined);
   });
 
   it('1: should return 401 when verifyAdmin fails with AUTH_MISSING', async () => {
-    vi.mocked(verifyAdmin).mockRejectedValue(
-      new Error('AUTH_MISSING: Authorization Bearer token is required.')
-    );
+    vi.mocked(verifyAdmin).mockRejectedValue(new Error('AUTH_MISSING: Authorization Bearer token is required.'));
     const req = new NextRequest('http://localhost:3000/api/admin/feature-flags', {
       method: 'PUT',
       body: JSON.stringify({ company_code: 'COMP_A', isDemoMode: false }),
