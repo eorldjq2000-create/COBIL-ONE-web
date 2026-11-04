@@ -3,26 +3,15 @@ import { verifyUser } from '@/lib/api-auth';
 import { isBillingOwner } from '@/lib/billing/billingOwner';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { createSubscriptionRefundRequest, listSubscriptionRefundRequests } from '@/services/billing/subscriptionRefundRequest';
-
-const rateLimit = new Map<string, { count: number, resetAt: number }>();
-function checkRateLimit(uid: string): boolean {
-  const now = Date.now();
-  const entry = rateLimit.get(uid);
-  if (!entry || entry.resetAt < now) {
-    rateLimit.set(uid, { count: 1, resetAt: now + 3600 * 1000 });
-    return true;
-  }
-  if (entry.count >= 10) return false;
-  entry.count++;
-  return true;
-}
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: NextRequest) {
   const auth = await verifyUser(req);
   if (auth.error || !auth.userData || !auth.uid) return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
   if (!isBillingOwner(auth.uid, auth.userData)) return NextResponse.json({ error: '결제 관리 권한이 없습니다.' }, { status: 403 });
 
-  if (!checkRateLimit(auth.uid)) return NextResponse.json({ error: 'RATE_LIMIT_EXCEEDED' }, { status: 429 });
+  const rl = await checkRateLimit(`refund_requests_${auth.uid}`, 10, 3600);
+  if (!rl.success) return NextResponse.json({ error: 'RATE_LIMIT_EXCEEDED' }, { status: 429 });
 
   const idempotencyKey = req.headers.get('idempotency-key') || req.headers.get('Idempotency-Key');
   if (!idempotencyKey || !/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey)) {

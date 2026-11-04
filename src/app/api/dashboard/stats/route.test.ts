@@ -163,5 +163,11 @@ describe('dashboard/stats route tests', () => {
     expect(body.orders.topClients[0].amount).toBe(10000000);
     expect(body.orders.topClients[1].clientName).toBe('LG에너지솔루션');
     expect(body.orders.topClients[1].amount).toBe(5000000);
+
+    // Ensure fake zero fields are removed (가짜 0 금지)
+    expect(body.stats.finance).toBeUndefined();
+    expect(body.stats.scm).toBeUndefined();
+    expect(body.stats.hr).toBeUndefined();
+    expect(body.stats.collab).toBeUndefined();
   });
 });

@@ -20,7 +20,7 @@ describe('categories and menuAccess', () => {
     expect(categories[7].key).toBe('cat-collab')
   })
 
-  it('maps all 75 old (module, itemKey) pairs into new tree sources exactly once', () => {
+  it('maps all 76 old (module, itemKey) pairs into new tree sources exactly once', () => {
     const oldModules = getErpModules(dummyT, allModulesEnabled)
     const oldPairs: string[] = []
     for (const mod of oldModules) {
@@ -30,7 +30,7 @@ describe('categories and menuAccess', () => {
         }
       }
     }
-    expect(oldPairs.length).toBe(75)
+    expect(oldPairs.length).toBe(76)
 
     const categories = getErpCategories(dummyT, allModulesEnabled)
     const newSources: string[] = []
@@ -43,8 +43,8 @@ describe('categories and menuAccess', () => {
         }
       }
     }
-    expect(newSources.length).toBe(75)
-    expect(new Set(newSources).size).toBe(75)
+    expect(newSources.length).toBe(76)
+    expect(new Set(newSources).size).toBe(76)
     for (const pair of oldPairs) {
       expect(newSources).toContain(pair)
     }
@@ -85,7 +85,7 @@ describe('categories and menuAccess', () => {
     const collabGroup = collabCat?.groups[0]
     expect(collabGroup?.key).toBe('collab-group-1')
     expect(collabGroup?.items.map(i => i.key)).toEqual([
-      'dashboard', 'tasks', 'branches', 'calendar'
+      'dashboard', 'tasks', 'branches', 'calendar', 'notice'
     ])
   })
 
@@ -196,4 +196,3 @@ describe('categories and menuAccess', () => {
     expect(access.lock).toBeNull()
   })
 })
-

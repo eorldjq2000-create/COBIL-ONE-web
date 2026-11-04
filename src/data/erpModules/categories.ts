@@ -165,7 +165,8 @@ export const RAW_CATEGORIES: RawCategory[] = [
       ['collaboration', 'dashboard'],
       ['collaboration', 'tasks'],
       ['collaboration', 'branches'],
-      ['collaboration', 'calendar']
+      ['collaboration', 'calendar'],
+      ['collaboration', 'notice']
     ]]
   ]]
 ]

@@ -22,6 +22,12 @@ export const DEFAULT_WIDGET_VISIBILITY: DashboardWidgetVisibility = {
   cashflow: true,
 };
 
+export interface MesSummaryData {
+  activeOrderCount: number;
+  topOrderName: string;
+  progress: number | null;
+}
+
 export interface QmsSummaryData {
   totalInspections: number;
   passRate: number | null;

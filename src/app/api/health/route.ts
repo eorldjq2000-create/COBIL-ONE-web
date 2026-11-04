@@ -1,15 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request?: Request) {
   const startTime = Date.now();
 
   try {
-    const memoryUsage = process.memoryUsage();
-    const uptimeSeconds = process.uptime();
-
     let firestoreStatus: 'ok' | 'down' = 'ok';
     try {
       const adminDb = getAdminDb();
@@ -19,15 +17,31 @@ export async function GET() {
       firestoreStatus = 'down';
     }
 
+    const isHealthy = firestoreStatus === 'ok';
+    const httpStatus = isHealthy ? 200 : 503;
+
+    const isAuthorized = request ? isAuthorizedCron(request) : false;
+    if (!isAuthorized) {
+      return NextResponse.json(
+        { status: isHealthy ? 'ok' : 'unhealthy' },
+        {
+          status: httpStatus,
+          headers: {
+            'Cache-Control': 'no-store, max-age=0',
+          },
+        }
+      );
+    }
+
+    const memoryUsage = process.memoryUsage();
+    const uptimeSeconds = process.uptime();
+
     let postgresStatus: 'configured' | 'not_configured' = 'not_configured';
     try {
       postgresStatus = process.env.DATABASE_URL ? 'configured' : 'not_configured';
     } catch {
       postgresStatus = 'not_configured';
     }
-
-    const isHealthy = firestoreStatus === 'ok';
-    const httpStatus = isHealthy ? 200 : 503;
 
     return NextResponse.json(
       {
@@ -55,10 +69,7 @@ export async function GET() {
     );
   } catch {
     return NextResponse.json(
-      {
-        status: 'unhealthy',
-        timestamp: new Date().toISOString(),
-      },
+      { status: 'unhealthy' },
       { status: 503 }
     );
   }

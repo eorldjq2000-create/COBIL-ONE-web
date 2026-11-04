@@ -114,6 +114,16 @@ describe('verifyUser', () => {
     expect(result).toEqual({ error: 'ACCOUNT_BLOCKED', status: 403 });
   });
 
+  it('returns 403 ACCOUNT_SUSPENDED for suspended or disabled users in verifyUser', async () => {
+    const cases = [{ status: 'SUSPENDED' }, { status: 'DISABLED' }, { is_suspended: true }, { disabled: true }, { is_disabled: true }];
+    for (const field of cases) {
+      mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-susp', email_verified: true });
+      installUserDocument({ company_code: 'company-a', role: 'staff', is_approved: true, ...field });
+      const result = await verifyUser(authReq('Bearer id-token'));
+      expect(result).toEqual({ error: 'ACCOUNT_SUSPENDED', code: 'ACCOUNT_SUSPENDED', status: 403 });
+    }
+  });
+
   it('returns 403 APPROVAL_PENDING for staff with is_approved === false', async () => {
     mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-pending', email_verified: true });
     installUserDocument({ company_code: 'company-a', role: 'staff', is_approved: false });
@@ -149,6 +159,15 @@ describe('verifyIdentity', () => {
     installUserDocument({ company_code: 'company-a', role: 'staff', is_blocked: true });
     const result = await verifyIdentity(authReq('Bearer id-token'));
     expect(result).toEqual({ error: 'ACCOUNT_BLOCKED', status: 403 });
+  });
+
+  it('returns 403 ACCOUNT_SUSPENDED for suspended or disabled users in verifyIdentity', async () => {
+    for (const field of [{ status: 'SUSPENDED' }, { disabled: true }]) {
+      mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-susp-id', email_verified: true });
+      installUserDocument({ company_code: 'company-a', role: 'staff', ...field });
+      const result = await verifyIdentity(authReq('Bearer id-token'));
+      expect(result).toEqual({ error: 'ACCOUNT_SUSPENDED', code: 'ACCOUNT_SUSPENDED', status: 403 });
+    }
   });
 
   it('returns 200 for user with pending approval (is_approved === false allowed)', async () => {

@@ -12,7 +12,7 @@ import { CustomDashboardMetricsExtra } from "./CustomDashboardMetricsExtra";
 interface CustomDashboardMetricsProps {
   visibleWidgets: DashboardWidgetVisibility;
   salesSummary: { totalOrders: number; activePurchases: number };
-  mesSummary: { activeOrderCount: number; topOrderName: string; progress: number };
+  mesSummary: { activeOrderCount: number; topOrderName: string; progress: number | null };
   approvalSummary: { pendingCount: number };
   qmsSummary: { totalInspections: number; passRate: number | null; activeNcrs: number };
   hrSummary: { totalStaff: number; attendanceRate: number | null };
@@ -75,10 +75,10 @@ export function CustomDashboardMetrics({
           </div>
           <div className="mt-3 space-y-1">
             <div className="text-2xl font-black text-neutral-900 dark:text-white">
-              {salesSummary.totalOrders} <span className="text-sm font-normal text-neutral-500">{t("건 수주")}</span>
+              {salesSummary.totalOrders} <span className="text-sm font-normal text-neutral-500">{t("건 수주")} ({t("최근 20건")})</span>
             </div>
             <div className="text-xs text-neutral-500 flex justify-between">
-              <span>{t("진행 중 발주")}: {salesSummary.activePurchases}{t("건")}</span>
+              <span>{t("진행 중 발주")}: {salesSummary.activePurchases}{t("건")} ({t("최근 20건")})</span>
             </div>
           </div>
         </div>
@@ -105,9 +105,15 @@ export function CustomDashboardMetrics({
             <div className="text-2xl font-black text-neutral-900 dark:text-white">
               {mesSummary.activeOrderCount} <span className="text-sm font-normal text-neutral-500">{t("개 공정 진행")}</span>
             </div>
-            <div className="w-full bg-neutral-100 dark:bg-neutral-800 h-1.5 rounded-full overflow-hidden mt-2">
-              <div className="bg-indigo-500 h-full transition-all" style={{ width: `${mesSummary.progress}%` }} />
-            </div>
+            {mesSummary.progress !== null ? (
+              <div className="w-full bg-neutral-100 dark:bg-neutral-800 h-1.5 rounded-full overflow-hidden mt-2">
+                <div className="bg-indigo-500 h-full transition-all" style={{ width: `${mesSummary.progress}%` }} />
+              </div>
+            ) : (
+              <div className="text-xs text-neutral-400 mt-2">
+                {t("진행률")}: {t("—")}
+              </div>
+            )}
           </div>
         </div>
       )}

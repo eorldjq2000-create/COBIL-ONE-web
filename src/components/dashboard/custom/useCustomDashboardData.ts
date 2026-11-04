@@ -11,6 +11,7 @@ import { toKstYearMonth } from "@/lib/kst";
 import { getScopedDocs } from "@/lib/branch/clientScope";
 import {
   type DashboardWidgetVisibility,
+  type MesSummaryData,
   type QmsSummaryData,
   type HrSummaryData,
   type OeeSummaryData,
@@ -22,6 +23,7 @@ import {
 
 export {
   type DashboardWidgetVisibility,
+  type MesSummaryData,
   type QmsSummaryData,
   type HrSummaryData,
   type OeeSummaryData,
@@ -40,7 +42,7 @@ export function useCustomDashboardData() {
 
   const initial = getInitialDashboardMetrics();
   const [salesSummary, setSalesSummary] = useState({ totalOrders: 0, activePurchases: 0 });
-  const [mesSummary, setMesSummary] = useState({ activeOrderCount: 0, topOrderName: "", progress: 0 });
+  const [mesSummary, setMesSummary] = useState<MesSummaryData>({ activeOrderCount: 0, topOrderName: "", progress: null });
   const [approvalSummary, setApprovalSummary] = useState({ pendingCount: 0 });
   const [qmsSummary, setQmsSummary] = useState<QmsSummaryData>(initial.qms);
   const [hrSummary, setHrSummary] = useState<HrSummaryData>(initial.hr);
@@ -80,8 +82,8 @@ export function useCustomDashboardData() {
           setMesSummary(activeOrders.length > 0 ? {
             activeOrderCount: activeOrders.length,
             topOrderName: activeOrders[0].product_name || activeOrders[0].item_name || "생산 지시건",
-            progress: activeOrders[0].progress || activeOrders[0].completion_rate || 65,
-          } : { activeOrderCount: prodSnap.size, topOrderName: "생산 오더 대기중", progress: 0 });
+            progress: activeOrders[0].progress ?? activeOrders[0].completion_rate ?? null,
+          } : { activeOrderCount: prodSnap.size, topOrderName: "생산 오더 대기중", progress: null });
         } catch (e) {
           console.error("MES summary fetch error:", e);
         }

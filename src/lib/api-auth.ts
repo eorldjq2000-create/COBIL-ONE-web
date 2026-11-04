@@ -140,6 +140,13 @@ export async function verifyTokenWithMfa(
   }
 }
 
+function isUserSuspended(u: AppUserData): boolean {
+  return (
+    u.status === 'SUSPENDED' || u.status === 'DISABLED' ||
+    u.is_suspended === true || u.disabled === true || u.is_disabled === true
+  );
+}
+
 export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): Promise<VerifiedAuthResult> {
   try {
     const tokenResult = await verifyTokenWithMfa(request);
@@ -147,6 +154,10 @@ export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): 
       return { error: tokenResult.error || 'Unauthorized', status: tokenResult.status };
     }
     if (!tokenResult.userData) return { error: 'User not found', status: 404 };
+
+    if (isUserSuspended(tokenResult.userData)) {
+      return { error: 'ACCOUNT_SUSPENDED', code: 'ACCOUNT_SUSPENDED', status: 403 };
+    }
 
     const gateResult = evaluateAccess(tokenResult.userData, opts);
     if (!gateResult.ok) return { error: gateResult.code, status: gateResult.status };
@@ -168,6 +179,10 @@ export async function verifyIdentity(request: NextRequest): Promise<VerifiedIden
     const tokenResult = await verifyTokenWithMfa(request);
     if (tokenResult.status !== 200 || !tokenResult.uid) return { error: tokenResult.error || 'Unauthorized', status: tokenResult.status };
     if (!tokenResult.userData) return { uid: tokenResult.uid, status: 200 };
+
+    if (isUserSuspended(tokenResult.userData)) {
+      return { error: 'ACCOUNT_SUSPENDED', code: 'ACCOUNT_SUSPENDED', status: 403 };
+    }
 
     const gateResult = evaluateAccess(tokenResult.userData, { allowPending: true });
     if (!gateResult.ok) return { error: gateResult.code, status: gateResult.status };

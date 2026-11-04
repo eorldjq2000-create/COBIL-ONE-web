@@ -161,14 +161,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       stats: {
-        finance:    "0",
         sales:      salesCount.toString(),
         warehouse:  warehouseCount.toString(),
         production: productionRateStr,
-        scm:        "0",
-        hr:         "0",
         approval:   approvalCount.toString(),
-        collab:     "0",
         new_clients: newClientsCount.toString(),
         pending_approvals: pendingApprovalsCount.toString(),
       },

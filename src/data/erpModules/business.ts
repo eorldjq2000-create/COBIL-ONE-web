@@ -145,7 +145,8 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
             { key: "dashboard", href: "/collaboration", label: t('sub.collaboration.dashboard') || t('팀 협업 대시보드') || '협업 대시보드' },
             { key: "tasks", href: "/collaboration?tab=tasks", label: t('sub.collaboration.tasks') || '프로젝트 작업 목록' },
             { key: "branches", href: "/collaboration?tab=branches", label: t('sub.collaboration.branches') || '지점별 업무 현황' },
-            { key: "calendar", href: "/collaboration?tab=calendar", label: t('sub.collaboration.calendar') || '전사 공통 캘린더' }
+            { key: "calendar", href: "/collaboration?tab=calendar", label: t('sub.collaboration.calendar') || '전사 공통 캘린더' },
+            { key: "notice", href: "/board/notice", label: t('sub.collaboration.notice') || t('nav.boardNotice') || '공지사항' }
           ]
         }
       ]

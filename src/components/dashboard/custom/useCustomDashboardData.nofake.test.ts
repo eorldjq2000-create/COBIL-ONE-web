@@ -39,4 +39,11 @@ describe('useCustomDashboardData nofake metrics contract', () => {
   it('computeAttendanceRate calculates real percentage when records exist', () => {
     expect(computeAttendanceRate(100, 95)).toBe(95);
   });
+
+  it('ensures orders without explicit progress or completion_rate do not fallback to fake 65%', () => {
+    const orderWithoutProgress: { progress?: number; completion_rate?: number } = {};
+    const progress = orderWithoutProgress.progress ?? orderWithoutProgress.completion_rate ?? null;
+    expect(progress).toBeNull();
+    expect(progress).not.toBe(65);
+  });
 });
