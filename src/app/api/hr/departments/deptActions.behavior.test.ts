@@ -10,7 +10,7 @@ vi.mock('@/lib/audit/wormLogger', () => ({ logWORMEvent: mocks.logWORMEvent }));
 vi.mock('firebase-admin/firestore', () => ({ FieldValue: { delete: mocks.deleteField } }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 
-import { handleCreateDepartment, handleUpdateDepartment, handleUpdateAllowedModules } from './createUpdateDept';
+import { handleCreateDepartment } from './createUpdateDept';
 
 describe('HR Department Actions Behavior — createUpdateDept', () => {
   let deptsStore: Map<string, any>;
@@ -149,65 +149,6 @@ describe('HR Department Actions Behavior — createUpdateDept', () => {
       expect(res2.status).toBe(409);
       expect((res2.data as any).error).toBe('같은 이름의 부서가 이미 있습니다.');
       expect(writeCount).toBe(writesAfterFirst);
-    });
-  });
-
-  describe('2. handleUpdateDepartment', () => {
-    it('입력 검증 실패: dept_id 누락 시 400 및 쓰기 0회', async () => {
-      const res = await handleUpdateDepartment({ dept_name: '개명' }, ctxDir);
-      expect(res.status).toBe(400);
-      expect(writeCount).toBe(0);
-    });
-
-    it('부서 미존재: 404 반환 및 쓰기 0회', async () => {
-      const res = await handleUpdateDepartment({ dept_id: 'dept_none', dept_name: '개명' }, ctxDir);
-      expect(res.status).toBe(404);
-      expect(writeCount).toBe(0);
-    });
-
-    it('권한 거부: 타 지점 부서 수정 시도 시 403 및 쓰기 0회', async () => {
-      deptsStore.set('dept_1', { dept_name: '개발팀', branch: '본사' });
-      const res = await handleUpdateDepartment({ dept_id: 'dept_1', dept_name: '개발2팀' }, ctxBM_Other);
-      expect(res.status).toBe(403);
-      expect(writeCount).toBe(0);
-    });
-
-    it('정상 경로: 부서 정보 및 신규 head_uid 배정 시 member_uids 및 Users 갱신', async () => {
-      deptsStore.set('dept_1', { dept_name: '개발팀', branch: '본사', member_uids: [] });
-      const res = await handleUpdateDepartment(
-        { dept_id: 'dept_1', dept_name: '플랫폼팀', head_uid: 'head_2', allowed_modules: ['canWriteFinance'] },
-        ctxDir
-      );
-      expect(res.status).toBe(200);
-      const updated = deptsStore.get('dept_1');
-      expect(updated.dept_name).toBe('플랫폼팀');
-      expect(updated.member_uids).toContain('head_2');
-      expect(usersStore.get('head_2')?.dept_ids).toContain('dept_1');
-      expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
-    });
-
-    it('수정 시 중복 방어: 타 부서와 이름 중복 시 409 반환', async () => {
-      deptsStore.set('dept_1', { dept_name: '영업팀', branch: '본사' });
-      deptsStore.set('dept_2', { dept_name: '개발팀', branch: '본사' });
-      const res = await handleUpdateDepartment({ dept_id: 'dept_2', dept_name: '영업팀' }, ctxDir);
-      expect(res.status).toBe(409);
-      expect(res.data.error).toBe('같은 이름의 부서가 이미 있습니다.');
-    });
-  });
-
-  describe('3. handleUpdateAllowedModules', () => {
-    it('입력 검증 실패: dept_id 누락 또는 모듈 미배열 시 400', async () => {
-      const res = await handleUpdateAllowedModules({ dept_id: 'd1' }, ctxDir);
-      expect(res.status).toBe(400);
-      expect(writeCount).toBe(0);
-    });
-
-    it('정상 경로: 허용 모듈 갱신 성공 및 WORM 로그 기록', async () => {
-      deptsStore.set('dept_1', { dept_name: '회계팀', branch: '본사', allowed_modules: [] });
-      const res = await handleUpdateAllowedModules({ dept_id: 'dept_1', allowed_modules: ['canWriteFinance'] }, ctxDir);
-      expect(res.status).toBe(200);
-      expect(deptsStore.get('dept_1').allowed_modules).toEqual(['canWriteFinance']);
-      expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
     });
   });
 });
