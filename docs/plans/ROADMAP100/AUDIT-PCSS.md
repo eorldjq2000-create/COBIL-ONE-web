@@ -4,6 +4,7 @@ risk: medium
 owns:
   - package.json
   - package-lock.json
+  - scripts/harness/baseline.json   # audit 숫자 '하향'만 허용
 verify: NODE_OPTIONS=--max-old-space-size=8192 npm run harness
 attempt: 1
 prior_failure:
@@ -32,7 +33,7 @@ open:
 ## 확인 (전부 해야 완료)
 - `npm audit --omit=dev` 에서 GHSA-rj75-hqrm-r3gf 사라짐.
 - `npm run build` 성공 + 화면 스타일 변화 없음: 프로즈(typography) 쓰는 화면 1곳(`grep -rl "prose" src | head -1`)과 랜딩 `/ko` 를 수정 전·후 스크린샷 비교.
-- `verify` exit 0. 줄어든 audit 숫자가 있으면 `baseline.json` 을 **낮추는 방향으로** 갱신(이 경우에 한해 owns 밖이지만 래칫 하향은 허용된 정비 — 보고에 명시).
+- `verify` exit 0. 줄어든 audit 숫자가 있으면 `baseline.json` 을 **낮추는 방향으로** 갱신(올리는 것은 금지).
 
 ## 보고
 수정한 파일, 고친 버전, `npm ls` 결과, harness 전체 출력과 exit code.
