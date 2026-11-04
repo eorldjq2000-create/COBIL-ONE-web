@@ -6,6 +6,7 @@ import { GoogleAuth } from 'google-auth-library';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
+import { withCronRun } from '@/lib/cron/withCronRun';
 
 async function logBackupResult(data: {
   status: 'SUCCESS' | 'FAIL';
@@ -32,20 +33,15 @@ async function logBackupResult(data: {
   }
 }
 
-export async function POST(request: Request) {
-  // 1. Cron 비밀키 검증
+async function handlePost(request: Request) {
   if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // 2. FIRESTORE_BACKUP_BUCKET 미설정이면 명시적 503 반환
   const backupBucket = process.env.FIRESTORE_BACKUP_BUCKET;
   if (!backupBucket) {
     console.warn('[CRON_FIRESTORE_BACKUP] FIRESTORE_BACKUP_BUCKET 환경변수가 설정되지 않았습니다.');
-    return NextResponse.json(
-      { error: 'BACKUP_BUCKET_NOT_CONFIGURED' },
-      { status: 503 }
-    );
+    return NextResponse.json({ error: 'BACKUP_BUCKET_NOT_CONFIGURED' }, { status: 503 });
   }
 
   const rawPrivateKey = process.env.FIREBASE_PRIVATE_KEY;
@@ -55,12 +51,7 @@ export async function POST(request: Request) {
   if (!projectId || !clientEmail || !rawPrivateKey) {
     console.error('[CRON_FIRESTORE_BACKUP_ERROR] Firebase 자격 증명이 올바르지 않습니다.');
     const errorMsg = 'Missing firebase credentials';
-    await logBackupResult({
-      status: 'FAIL',
-      success: false,
-      operationName: null,
-      error: errorMsg,
-    });
+    await logBackupResult({ status: 'FAIL', success: false, operationName: null, error: errorMsg });
     return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 
@@ -79,9 +70,7 @@ export async function POST(request: Request) {
     privateKey = privateKey.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1');
   }
 
-  const outputUriPrefix = backupBucket.startsWith('gs://')
-    ? backupBucket
-    : `gs://${backupBucket}`;
+  const outputUriPrefix = backupBucket.startsWith('gs://') ? backupBucket : `gs://${backupBucket}`;
 
   try {
     const auth = new GoogleAuth({
@@ -110,9 +99,7 @@ export async function POST(request: Request) {
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          outputUriPrefix: outputUriPrefix,
-        }),
+        body: JSON.stringify({ outputUriPrefix }),
       },
       30000
     );
@@ -135,12 +122,7 @@ export async function POST(request: Request) {
         error: message,
       });
       return NextResponse.json(
-        {
-          error: 'Export failed',
-          status: response.status,
-          message,
-          details: parsedDetails,
-        },
+        { error: 'Export failed', status: response.status, message, details: parsedDetails },
         { status: response.status }
       );
     }
@@ -148,17 +130,20 @@ export async function POST(request: Request) {
     const data = await response.json();
     const operationName = data?.name || data?.operationName || 'unknown';
 
-    await logBackupResult({
-      status: 'SUCCESS',
-      success: true,
-      operationName,
-      outputUriPrefix,
-    });
+    await logBackupResult({ status: 'SUCCESS', success: true, operationName, outputUriPrefix });
 
     return NextResponse.json({
       ok: true,
       operationName,
       outputUriPrefix,
+      bucket_path: outputUriPrefix,
+      collections: 'ALL',
+      bytes: data?.metadata?.progressBytes?.completedWork || 0,
+      meta: {
+        bytes: data?.metadata?.progressBytes?.completedWork || 0,
+        collections: 'ALL',
+        bucket_path: outputUriPrefix,
+      },
     });
   } catch (error: any) {
     const errorMsg = error?.message || 'Internal server error during backup';
@@ -173,3 +158,6 @@ export async function POST(request: Request) {
     return apiError(error, '백업 처리 중 서버 오류가 발생했습니다.', 500);
   }
 }
+
+export const POST = withCronRun('firestore-backup', handlePost);
+export const GET = withCronRun('firestore-backup', handlePost);
