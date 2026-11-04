@@ -1,0 +1,14 @@
+{
+  "maxFilesOver200": 24,
+  "maxSecretFindings": 0,
+  "maxErrorLeaks": 73,
+  "maxLintViolations": 138,
+  "audit": {
+    "critical": 0,
+    "high": 0,
+    "moderate": 3,
+    "low": 0
+  },
+  "measuredAt": "2026-11-04",
+  "note": "200줄 래칫 기준선. 기존 초과 파일은 소급 분할하지 않되, 개수가 늘어나는 것은 차단한다.\naudit 래칫 기준선: npm audit 취약점 수가 기준선을 초과하면 차단한다.\nsecret·error-leak·lint 래칫 기준선 (ADM-H1)."
+}

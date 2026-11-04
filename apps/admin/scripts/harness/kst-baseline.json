@@ -1,0 +1,7 @@
+{
+  "A": 0,
+  "B": 0,
+  "C": 0,
+  "measuredAt": "2026-09-12",
+  "note": "COBIL-admin KST 표시용 날짜 래칫 기준선. A: toLocale* without timeZone (금액 포맷 제외), B: 9*3600*1000, C: JSX toISOString. 11개 핵심 화면 교체 완료 후 실측치."
+}

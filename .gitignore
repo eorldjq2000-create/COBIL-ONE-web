@@ -2,6 +2,7 @@
 
 # dependencies
 /node_modules
+apps/*/node_modules
 /.pnp
 .pnp.*
 .yarn/*
@@ -12,9 +13,11 @@
 
 # testing
 /coverage
+apps/*/coverage
 
 # next.js
 /.next/
+apps/*/.next
 /out/
 
 # production

@@ -1,0 +1,5 @@
+{
+  "maxViolations": 138,
+  "measuredAt": "2026-11-04",
+  "note": "ADM-H1 COBIL-admin ESLint restricted syntax 래칫 기준선 (Identifier name: companyCode, userId, createdAt, updatedAt, isDeleted). 신규 추가 차단."
+}

@@ -107,12 +107,8 @@ async function main() {
   }
 
   const localPath = process.env.USAGE_LIMITS_LOCAL || path.join(rootDir, 'src/lib/usage/usagePricingLimits.ts');
-  const targetPath = process.env.USAGE_LIMITS_TARGET || path.resolve(rootDir, '../COBIL-admin/src/lib/usage/usagePricingLimits.ts');
+  const targetPath = process.env.USAGE_LIMITS_TARGET || path.resolve(rootDir, 'apps/admin/src/lib/usage/usagePricingLimits.ts');
 
-  if (!process.env.USAGE_LIMITS_TARGET && isWorktreeLane(rootDir)) {
-    console.log('[Usage Limits Parity] SKIP(레인): 워크트리에서는 사본 비교를 하지 않는다');
-    process.exit(0);
-  }
 
   if (!fs.existsSync(targetPath)) {
     if (process.env.GITHUB_ACTIONS === 'true') {
@@ -131,7 +127,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log('[Usage Limits Parity] PASS: MY-DB와 COBIL-admin 요금 한도 표가 완벽히 일치합니다.');
+  console.log('[Usage Limits Parity] PASS: MY-DB와 apps/admin 요금 한도 표가 완벽히 일치합니다.');
   process.exit(0);
 }
 

@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    exclude: ['apps/**', 'node_modules/**', '.next/**'],
     testTimeout: 30000,
     hookTimeout: 30000,
     coverage: {

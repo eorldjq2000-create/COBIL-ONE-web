@@ -1,0 +1,7 @@
+[
+  {
+    "ghsa": "GHSA-vfj7-8cjw-p6xm",
+    "reason": "관리자앱: tailwindcss 3 빌드 도구 경유, 운영 의존성 영향 없음",
+    "expires": "2026-12-31"
+  }
+]

@@ -134,6 +134,24 @@ function main() {
     return;
   }
 
+  if (!process.env.RULES_PARITY_TARGET) {
+    const rootRulesPath = process.env.RULES_PARITY_LOCAL || path.join(rootDir, 'firestore.rules');
+    const adminRulesPath = path.join(rootDir, 'apps/admin/firestore.rules');
+
+    if (!fs.existsSync(rootRulesPath)) {
+      console.error(`[Rules Parity] FAIL: 루트 firestore.rules 가 존재하지 않습니다: ${rootRulesPath}`);
+      process.exit(1);
+    }
+
+    if (fs.existsSync(adminRulesPath)) {
+      console.error('[Rules Parity] FAIL: apps/admin/firestore.rules 가 존재합니다. 단일 원본(root firestore.rules) 원칙 위반입니다 (apps/admin 사본 삭제 필요).');
+      process.exit(1);
+    }
+
+    console.log('[Rules Parity] PASS: firestore.rules 가 루트에 단일 원본으로 존재하며 apps/admin 사본이 없습니다.');
+    process.exit(0);
+  }
+
   const localRulesPath = process.env.RULES_PARITY_LOCAL || path.join(rootDir, 'firestore.rules');
   const targetRulesPath = process.env.RULES_PARITY_TARGET || path.resolve(rootDir, '../COBIL-admin/firestore.rules');
 

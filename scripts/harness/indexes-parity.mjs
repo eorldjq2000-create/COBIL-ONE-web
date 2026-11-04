@@ -164,6 +164,24 @@ function main() {
     runSelfTest();
     return;
   }
+  if (!process.env.INDEXES_PARITY_TARGET) {
+    const rootPath = process.env.INDEXES_PARITY_LOCAL || path.join(rootDir, 'firestore.indexes.json');
+    const adminPath = path.join(rootDir, 'apps/admin/firestore.indexes.json');
+
+    if (!fs.existsSync(rootPath)) {
+      console.error(`[Indexes Parity] FAIL: 루트 firestore.indexes.json 이 존재하지 않습니다: ${rootPath}`);
+      process.exit(1);
+    }
+
+    if (fs.existsSync(adminPath)) {
+      console.error('[Indexes Parity] FAIL: apps/admin/firestore.indexes.json 이 존재합니다. 단일 원본(root firestore.indexes.json) 원칙 위반입니다 (apps/admin 사본 삭제 필요).');
+      process.exit(1);
+    }
+
+    console.log('[Indexes Parity] PASS: firestore.indexes.json 이 루트에 단일 원본으로 존재하며 apps/admin 사본이 없습니다.');
+    process.exit(0);
+  }
+
   const currentDir = path.basename(rootDir);
   const targetDir = currentDir === 'MY-DB' ? 'COBIL-admin' : 'MY-DB';
   const localPath = process.env.INDEXES_PARITY_LOCAL || path.join(rootDir, 'firestore.indexes.json');
