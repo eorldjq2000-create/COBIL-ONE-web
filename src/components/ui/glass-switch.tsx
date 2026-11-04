@@ -35,14 +35,14 @@ export function GlassSwitch({
         // 상태별 배경 (유리재질 오버레이)
         isOn
           ? "bg-blue-500/80 shadow-[0_0_15px_rgba(59,130,246,0.5)]" // 켜짐: 블루 글로우
-          : "bg-white/10 backdrop-blur-md shadow-[inset_0_1px_2px_rgba(255,255,255,0.1)] border-white/20", // 꺼짐: 투명 프로스티드 글래스
+          : "bg-white dark:bg-neutral-950/10 backdrop-blur-md shadow-[inset_0_1px_2px_rgba(255,255,255,0.1)] border-white/20", // 꺼짐: 투명 프로스티드 글래스
         className
       )}
     >
       {/* 토글 손잡이 (Thumb) */}
       <span
         className={cn(
-          "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition-transform duration-300 ease-in-out",
+          "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white dark:bg-neutral-950 shadow-lg ring-0 transition-transform duration-300 ease-in-out",
           isOn ? "translate-x-7" : "translate-x-1"
         )}
       >

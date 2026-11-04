@@ -20,7 +20,7 @@ export function MobileAiBriefingBanner({
 
   return (
     <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 rounded-3xl p-5 text-white shadow-xl shadow-blue-500/10">
-      <div className="absolute -right-4 -bottom-4 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+      <div className="absolute -right-4 -bottom-4 w-32 h-32 bg-white dark:bg-neutral-950/10 rounded-full blur-2xl pointer-events-none" />
       <div className="flex items-center gap-2 text-blue-200 text-xs font-bold mb-2">
         <Sparkles className="w-4 h-4 text-amber-300" />
         <span>{t('경영 브리핑')}</span>
@@ -36,7 +36,7 @@ export function MobileAiBriefingBanner({
       <Link 
         href={`/${lang}/finance`} 
         prefetch={false} 
-        className="inline-flex items-center gap-1.5 text-xs font-bold bg-white/20 hover:bg-white/30 backdrop-blur-md px-3.5 py-1.5 rounded-full transition-colors"
+        className="inline-flex items-center gap-1.5 text-xs font-bold bg-white dark:bg-neutral-950/20 hover:bg-white dark:bg-neutral-950/30 backdrop-blur-md px-3.5 py-1.5 rounded-full transition-colors"
       >
         <span>{t('자세히 보기')}</span>
         <ArrowUpRight className="w-3.5 h-3.5" />

@@ -41,7 +41,7 @@ export default function PwaInstallPrompt() {
           <p className="text-gray-400 text-sm leading-relaxed mb-3">
             {t('pwa.installDesc') || 'iOS 정책상 홈 화면에 앱을 추가해야 100% 무료 푸시 알림을 받을 수 있습니다.'}
           </p>
-          <div className="flex items-center gap-2 text-sm text-gray-300 bg-white/5 p-2 rounded-lg inline-flex">
+          <div className="flex items-center gap-2 text-sm text-gray-300 bg-white dark:bg-neutral-950/5 p-2 rounded-lg inline-flex">
             <span>{t('pwa.step1') || '하단의'}</span>
             <Share className="w-4 h-4 text-blue-400" />
             <span>{t('pwa.step2') || '누르고'}</span>
@@ -55,7 +55,7 @@ export default function PwaInstallPrompt() {
             const sevenDaysLater = Date.now() + 7 * 24 * 60 * 60 * 1000;
             localStorage.setItem('cobil_pwa_prompt_dismissed_until', sevenDaysLater.toString());
           }}
-          className="p-2 -mr-2 text-gray-400 hover:text-white bg-white/5 rounded-full"
+          className="p-2 -mr-2 text-gray-400 hover:text-white bg-white dark:bg-neutral-950/5 rounded-full"
         >
           <X className="w-5 h-5" />
         </button>

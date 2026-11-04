@@ -50,7 +50,7 @@ export default function TradeDocHeader(props: TradeDocHeaderProps) {
   const keyVal = rawKey ? String(rawKey) : '—';
 
   return (
-    <div className="mb-6 p-4 bg-white border border-neutral-200 rounded-xl shadow-sm">
+    <div className="mb-6 p-4 bg-white dark:bg-neutral-950 border border-neutral-200 rounded-xl shadow-sm">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <button type="button" onClick={onBack} className="text-xs text-neutral-500 hover:text-neutral-800 flex items-center gap-1 mb-2 min-h-[44px]">
@@ -131,7 +131,7 @@ export default function TradeDocHeader(props: TradeDocHeaderProps) {
       {deleteOpen && (
         <ModalPortal>
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-            <div className="bg-white rounded-xl max-w-sm w-full p-5 space-y-4">
+            <div className="bg-white dark:bg-neutral-950 rounded-xl max-w-sm w-full p-5 space-y-4">
               <h3 className="font-bold text-neutral-900 text-sm">{t('서류 삭제')}</h3>
               <p className="text-xs text-neutral-600">{t('이 서류를 삭제할까요? 이미 낸 읽기 요금은 돌려드리지 않습니다.')}</p>
               <div className="flex justify-end gap-2">
@@ -153,7 +153,7 @@ export default function TradeDocHeader(props: TradeDocHeaderProps) {
       {voidOpen && (
         <ModalPortal>
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-            <div className="bg-white rounded-xl max-w-sm w-full p-5 space-y-4">
+            <div className="bg-white dark:bg-neutral-950 rounded-xl max-w-sm w-full p-5 space-y-4">
               <h3 className="font-bold text-neutral-900 text-sm">{t('서류 취소')}</h3>
               <input
                 ref={voidInputRef} type="text" placeholder={t('취소 사유 입력 (1~200자)')} value={voidReason}

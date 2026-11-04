@@ -16,7 +16,7 @@ interface QcCoaModalProps {
 const MODAL_OVERLAY_CLASS =
   'fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs';
 const MODAL_CONTAINER_CLASS =
-  'bg-white text-gray-900 border border-gray-200 w-full max-w-2xl rounded-2xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto';
+  'bg-white dark:bg-neutral-950 text-gray-900 dark:text-neutral-100 border border-gray-200 dark:border-neutral-800 w-full max-w-2xl rounded-2xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto';
 
 export function QcCoaModal({ coa, onClose }: QcCoaModalProps) {
   const { t } = useLanguage();
@@ -44,10 +44,10 @@ export function QcCoaModal({ coa, onClose }: QcCoaModalProps) {
             <DocumentCompanyHeader layout="banner" showSeal={true} />
             <div className="flex justify-between items-center border-b pb-4">
               <div>
-                <h2 className="text-xl font-black tracking-tight text-gray-900">
+                <h2 className="text-xl font-black tracking-tight text-gray-900 dark:text-neutral-100">
                   CERTIFICATE OF ANALYSIS (COA)
                 </h2>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 dark:text-neutral-400">
                   {t('품질 보증 테스트 검사 성적서')}
                 </p>
               </div>
@@ -73,30 +73,30 @@ export function QcCoaModal({ coa, onClose }: QcCoaModalProps) {
 
             <div className="grid grid-cols-2 gap-3 text-xs bg-gray-50 p-4 rounded-xl border border-gray-100">
               <div>
-                <span className="font-bold text-gray-500">{t('성적서 번호')}:</span> {coa.coa_number || '-'}
+                <span className="font-bold text-gray-500 dark:text-neutral-400">{t('성적서 번호')}:</span> {coa.coa_number || '-'}
               </div>
               <div>
-                <span className="font-bold text-gray-500">{t('품목명')}:</span> {coa.item_name || coa.item_code || '-'}
+                <span className="font-bold text-gray-500 dark:text-neutral-400">{t('품목명')}:</span> {coa.item_name || coa.item_code || '-'}
               </div>
               <div>
-                <span className="font-bold text-gray-500">{t('LOT 번호')}:</span> {coa.lot_number || '-'}
+                <span className="font-bold text-gray-500 dark:text-neutral-400">{t('LOT 번호')}:</span> {coa.lot_number || '-'}
               </div>
               <div>
-                <span className="font-bold text-gray-500">{t('고객사')}:</span> {coa.customer_name || '-'}
+                <span className="font-bold text-gray-500 dark:text-neutral-400">{t('고객사')}:</span> {coa.customer_name || '-'}
               </div>
               <div>
-                <span className="font-bold text-gray-500">{t('발행자')}:</span> {coa.issued_by_name || '-'}
+                <span className="font-bold text-gray-500 dark:text-neutral-400">{t('발행자')}:</span> {coa.issued_by_name || '-'}
               </div>
               <div>
-                <span className="font-bold text-gray-500">{t('발행일')}:</span>{' '}
+                <span className="font-bold text-gray-500 dark:text-neutral-400">{t('발행일')}:</span>{' '}
                 {coa.issued_at ? new Date(coa.issued_at).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' }) : '-'}
               </div>
             </div>
 
-            <div className="border rounded-xl p-4 bg-white space-y-3 text-xs">
-              <div className="font-bold text-gray-700 border-b pb-2 flex justify-between items-center">
+            <div className="border rounded-xl p-4 bg-white dark:bg-neutral-950 space-y-3 text-xs">
+              <div className="font-bold text-gray-700 dark:text-neutral-300 border-b pb-2 flex justify-between items-center">
                 <span>{t('품질 검사 세부 결과')}</span>
-                <span className="text-[11px] font-semibold text-gray-500">
+                <span className="text-[11px] font-semibold text-gray-500 dark:text-neutral-400">
                   {t('최종 판정')}:{' '}
                   <span
                     className={
@@ -116,7 +116,7 @@ export function QcCoaModal({ coa, onClose }: QcCoaModalProps) {
                 </div>
               ) : (
                 <table className="w-full text-left text-xs border border-gray-100 rounded-lg overflow-hidden">
-                  <thead className="bg-gray-100 text-gray-600 font-bold">
+                  <thead className="bg-gray-100 text-gray-600 dark:text-neutral-400 font-bold">
                     <tr>
                       <th className="p-2">{t('항목')}</th>
                       <th className="p-2">{t('기준')}</th>
@@ -128,7 +128,7 @@ export function QcCoaModal({ coa, onClose }: QcCoaModalProps) {
                     {testItems.map((item, idx) => (
                       <tr key={idx} className="hover:bg-gray-50">
                         <td className="p-2 font-medium">{item.item_name || '-'}</td>
-                        <td className="p-2 text-gray-600">{item.specification || '-'}</td>
+                        <td className="p-2 text-gray-600 dark:text-neutral-400">{item.specification || '-'}</td>
                         <td className="p-2 font-mono">{item.result || '-'}</td>
                         <td className="p-2 text-right">
                           <span
@@ -157,7 +157,7 @@ export function QcCoaModal({ coa, onClose }: QcCoaModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-bold text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition"
+              className="px-4 py-2 text-xs font-bold text-gray-600 dark:text-neutral-400 bg-gray-100 rounded-xl hover:bg-gray-200 transition"
             >
               {t('닫기')}
             </button>

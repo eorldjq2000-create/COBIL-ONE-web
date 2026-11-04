@@ -149,8 +149,8 @@ export default function AuditLogsContent() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left text-gray-500">
-              <thead className="text-xs text-gray-700 uppercase bg-gray-50">
+            <table className="w-full text-sm text-left text-gray-500 dark:text-neutral-400">
+              <thead className="text-xs text-gray-700 dark:text-neutral-300 uppercase bg-gray-50">
                 <tr>
                   <th className="px-4 py-3">작업 일시</th>
                   <th className="px-4 py-3">작업자</th>
@@ -162,13 +162,13 @@ export default function AuditLogsContent() {
               </thead>
               <tbody>
                 {logs.map(log => (
-                  <tr key={log.id} className="bg-white border-b hover:bg-gray-50">
+                  <tr key={log.id} className="bg-white dark:bg-neutral-950 border-b hover:bg-gray-50">
                     <td className="px-4 py-3">{formatTime(log.created_at)}</td>
-                    <td className="px-4 py-3 font-medium text-gray-900">{log.user_name} ({log.user_rank})</td>
+                    <td className="px-4 py-3 font-medium text-gray-900 dark:text-neutral-100">{log.user_name} ({log.user_rank})</td>
                     <td className="px-4 py-3">{log.branch_code}</td>
                     <td className="px-4 py-3">{log.module}</td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${log.action === 'DELETE' ? 'bg-red-100 text-red-800' : log.action === 'CREATE' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
+                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${log.action === 'DELETE' ? 'bg-red-100 text-red-800' : log.action === 'CREATE' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800 dark:text-neutral-200'}`}>
                         {log.action}
                       </span>
                     </td>

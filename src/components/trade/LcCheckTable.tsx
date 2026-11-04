@@ -25,7 +25,7 @@ export default function LcCheckTable(props: LcCheckTableProps) {
   const confirmedCount = otherDocs.filter((d) => d.status === 'CONFIRMED').length;
 
   return (
-    <div className="mt-8 p-4 bg-white border border-neutral-200 rounded-xl shadow-sm">
+    <div className="mt-8 p-4 bg-white dark:bg-neutral-950 border border-neutral-200 rounded-xl shadow-sm">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-200">
         <div>
           <div className="flex items-center gap-2">
@@ -112,7 +112,7 @@ export default function LcCheckTable(props: LcCheckTableProps) {
                   <th className="px-3 py-2 text-center">{t('결과')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-100 bg-white">
+              <tbody className="divide-y divide-neutral-100 bg-white dark:bg-neutral-950">
                 {state.items.map((it, idx) => (
                   <tr key={idx} className="hover:bg-neutral-50">
                     <td className="px-3 py-2.5 font-medium text-neutral-800">{it.rule}</td>
@@ -135,7 +135,7 @@ export default function LcCheckTable(props: LcCheckTableProps) {
 
           <div className="sm:hidden space-y-2">
             {state.items.map((it, idx) => (
-              <div key={idx} className="p-3 border rounded-lg bg-white space-y-1 text-xs">
+              <div key={idx} className="p-3 border rounded-lg bg-white dark:bg-neutral-950 space-y-1 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-neutral-800">{it.rule}</span>
                   <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${

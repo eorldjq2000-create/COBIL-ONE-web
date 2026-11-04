@@ -27,8 +27,8 @@ export default function LcList(props: LcListProps) {
 
   if (status === 'closed') {
     return (
-      <div className="p-6 max-w-xl mx-auto my-8 bg-white border border-gray-200 rounded-lg shadow-sm text-center">
-        <p className="text-gray-700 text-base">{t('무역 서류 인식은 준비 중입니다.')}</p>
+      <div className="p-6 max-w-xl mx-auto my-8 bg-white dark:bg-neutral-950 border border-gray-200 dark:border-neutral-800 rounded-lg shadow-sm text-center">
+        <p className="text-gray-700 dark:text-neutral-300 text-base">{t('무역 서류 인식은 준비 중입니다.')}</p>
       </div>
     );
   }
@@ -40,7 +40,7 @@ export default function LcList(props: LcListProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         <div>
           <a href={docsHref} className="text-sm text-blue-600 hover:underline">{t('무역 서류')}</a>
-          <h1 className="text-2xl font-bold text-gray-900">{t('신용장 관리')}</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-neutral-100">{t('신용장 관리')}</h1>
         </div>
         <div className="flex items-center gap-2">
           {canEdit && (
@@ -48,7 +48,7 @@ export default function LcList(props: LcListProps) {
               {t('신용장 등록')}
             </button>
           )}
-          <button type="button" onClick={props.onReload} className={`${btn} border border-gray-300 text-gray-700 hover:bg-gray-50`}>
+          <button type="button" onClick={props.onReload} className={`${btn} border border-gray-300 text-gray-700 dark:text-neutral-300 hover:bg-gray-50`}>
             {t('새로고침')}
           </button>
         </div>
@@ -60,18 +60,18 @@ export default function LcList(props: LcListProps) {
         placeholder={t('신용장 번호·의뢰인·수익자·은행')} aria-label={t('검색')}
         className="min-h-[44px] w-full sm:w-80 px-3 py-1.5 border border-gray-300 rounded-md text-sm" />
 
-      {status === 'loading' && <p className="text-sm text-gray-500 py-6 text-center">{t('불러오는 중...')}</p>}
+      {status === 'loading' && <p className="text-sm text-gray-500 dark:text-neutral-400 py-6 text-center">{t('불러오는 중...')}</p>}
       {status === 'error' && (
         <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700">{tradeErrorText(errorCode, t)}</div>
       )}
       {status === 'ready' && shown.length === 0 && (
-        <p className="text-sm text-gray-500 py-6 text-center">{t('등록된 신용장이 없습니다')}</p>
+        <p className="text-sm text-gray-500 dark:text-neutral-400 py-6 text-center">{t('등록된 신용장이 없습니다')}</p>
       )}
 
       {status === 'ready' && shown.length > 0 && (
-        <div className="overflow-x-auto border border-gray-200 rounded-lg">
+        <div className="overflow-x-auto border border-gray-200 dark:border-neutral-800 rounded-lg">
           <table className="min-w-full text-sm">
-            <thead className="bg-gray-50 text-left text-gray-600">
+            <thead className="bg-gray-50 text-left text-gray-600 dark:text-neutral-400">
               <tr>
                 <th className="px-3 py-2">{t('신용장 번호')}</th>
                 <th className="px-3 py-2">{t('개설 의뢰인')}</th>
@@ -87,7 +87,7 @@ export default function LcList(props: LcListProps) {
             <tbody className="divide-y divide-gray-100">
               {shown.map(row => (
                 <tr key={row.id} className="hover:bg-gray-50">
-                  <td className="px-3 py-2 font-medium text-gray-900">{row.lc_number}</td>
+                  <td className="px-3 py-2 font-medium text-gray-900 dark:text-neutral-100">{row.lc_number}</td>
                   <td className="px-3 py-2">{row.applicant}</td>
                   <td className="px-3 py-2">{row.beneficiary}</td>
                   <td className="px-3 py-2">{row.port_of_loading.name}</td>

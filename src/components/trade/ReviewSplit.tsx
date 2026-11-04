@@ -91,7 +91,7 @@ export default function ReviewSplit(props: ReviewSplitProps) {
   return (
     <div className="w-full">
       {/* 375px 모바일 탭 */}
-      <div className="lg:hidden flex border-b border-neutral-200 mb-4 bg-white sticky top-0 z-10">
+      <div className="lg:hidden flex border-b border-neutral-200 mb-4 bg-white dark:bg-neutral-950 sticky top-0 z-10">
         <button
           type="button"
           onClick={() => setMobileTab('ORIGINAL')}
@@ -133,7 +133,7 @@ export default function ReviewSplit(props: ReviewSplitProps) {
                 type="button"
                 disabled={!canPrev}
                 onClick={() => onPage(page - 1)}
-                className="px-3 py-1 bg-white border rounded text-xs font-medium disabled:opacity-40 min-h-[44px]"
+                className="px-3 py-1 bg-white dark:bg-neutral-950 border rounded text-xs font-medium disabled:opacity-40 min-h-[44px]"
               >
                 {t('이전')}
               </button>
@@ -144,7 +144,7 @@ export default function ReviewSplit(props: ReviewSplitProps) {
                 type="button"
                 disabled={!canNext}
                 onClick={() => onPage(page + 1)}
-                className="px-3 py-1 bg-white border rounded text-xs font-medium disabled:opacity-40 min-h-[44px]"
+                className="px-3 py-1 bg-white dark:bg-neutral-950 border rounded text-xs font-medium disabled:opacity-40 min-h-[44px]"
               >
                 {t('다음')}
               </button>
@@ -156,7 +156,7 @@ export default function ReviewSplit(props: ReviewSplitProps) {
                   type="button"
                   disabled={zoomIdx === 0}
                   onClick={() => setZoomIdx((z) => Math.max(0, z - 1))}
-                  className="px-2 py-1 bg-white border rounded text-xs disabled:opacity-40 min-h-[44px]"
+                  className="px-2 py-1 bg-white dark:bg-neutral-950 border rounded text-xs disabled:opacity-40 min-h-[44px]"
                   title={t('축소')}
                 >
                   -
@@ -168,7 +168,7 @@ export default function ReviewSplit(props: ReviewSplitProps) {
                   type="button"
                   disabled={zoomIdx === ZOOM_LEVELS.length - 1}
                   onClick={() => setZoomIdx((z) => Math.min(ZOOM_LEVELS.length - 1, z + 1))}
-                  className="px-2 py-1 bg-white border rounded text-xs disabled:opacity-40 min-h-[44px]"
+                  className="px-2 py-1 bg-white dark:bg-neutral-950 border rounded text-xs disabled:opacity-40 min-h-[44px]"
                   title={t('확대')}
                 >
                   +

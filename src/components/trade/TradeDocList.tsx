@@ -29,8 +29,8 @@ export default function TradeDocList(props: TradeDocListProps) {
 
   if (state.status === 'closed') {
     return (
-      <div className="p-6 max-w-xl mx-auto my-8 bg-white border border-gray-200 rounded-lg shadow-sm text-center">
-        <p className="text-gray-700 text-base">{t('무역 서류 인식은 준비 중입니다.')}</p>
+      <div className="p-6 max-w-xl mx-auto my-8 bg-white dark:bg-neutral-950 border border-gray-200 dark:border-neutral-800 rounded-lg shadow-sm text-center">
+        <p className="text-gray-700 dark:text-neutral-300 text-base">{t('무역 서류 인식은 준비 중입니다.')}</p>
       </div>
     );
   }
@@ -41,7 +41,7 @@ export default function TradeDocList(props: TradeDocListProps) {
   return (
     <div className="w-full space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <h1 className="text-2xl font-bold text-gray-900">{t('무역 서류')}</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-neutral-100">{t('무역 서류')}</h1>
         <div className="flex items-center gap-2">
           {canUpload && (
             <button type="button" onClick={onOpenUpload}
@@ -50,7 +50,7 @@ export default function TradeDocList(props: TradeDocListProps) {
             </button>
           )}
           <button type="button" onClick={onReload}
-            className="min-h-[44px] min-w-[44px] px-3 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none">
+            className="min-h-[44px] min-w-[44px] px-3 py-2 border border-gray-300 rounded-md text-gray-700 dark:text-neutral-300 hover:bg-gray-50 focus:outline-none">
             {t('새로고침')}
           </button>
         </div>
@@ -61,7 +61,7 @@ export default function TradeDocList(props: TradeDocListProps) {
           {TRADE_TABS.map(tab => (
             <button key={tab} type="button" onClick={() => onTab(tab)} aria-pressed={state.tab === tab}
               className={`min-h-[44px] px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                state.tab === tab ? 'bg-blue-100 text-blue-800' : 'text-gray-600 hover:bg-gray-100'
+                state.tab === tab ? 'bg-blue-100 text-blue-800' : 'text-gray-600 dark:text-neutral-400 hover:bg-gray-100'
               }`}>
               {tabLabel(tab, t)}
             </button>
@@ -70,7 +70,7 @@ export default function TradeDocList(props: TradeDocListProps) {
         <div className="flex flex-wrap items-center gap-2">
           {access.v && state.lcs.length > 0 && (
             <select aria-label={t('신용장')} value={state.lcId || ''} onChange={e => onLc(e.target.value || null)}
-              className="min-h-[44px] px-3 py-1.5 border border-gray-300 rounded-md text-sm bg-white">
+              className="min-h-[44px] px-3 py-1.5 border border-gray-300 rounded-md text-sm bg-white dark:bg-neutral-950">
               <option value="">{t('신용장 전체')}</option>
               {state.lcs.map(lc => <option key={lc.id} value={lc.id}>{lc.lcNumber}</option>)}
             </select>
@@ -98,8 +98,8 @@ export default function TradeDocList(props: TradeDocListProps) {
       )}
 
       {state.status === 'ready' && displayRows.length === 0 && (
-        <div className="p-8 text-center border-2 border-dashed border-gray-200 rounded-lg space-y-3">
-          <p className="text-gray-500">{t('B/L·상업송장·포장명세서를 올리면 칸을 채우고 신용장과 대조합니다.')}</p>
+        <div className="p-8 text-center border-2 border-dashed border-gray-200 dark:border-neutral-800 rounded-lg space-y-3">
+          <p className="text-gray-500 dark:text-neutral-400">{t('B/L·상업송장·포장명세서를 올리면 칸을 채우고 신용장과 대조합니다.')}</p>
           {canUpload && (
             <button type="button" onClick={onOpenUpload} className="min-h-[44px] px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">
               {t('서류 올리기')}
@@ -110,9 +110,9 @@ export default function TradeDocList(props: TradeDocListProps) {
 
       {state.status === 'ready' && displayRows.length > 0 && (
         <>
-          <div className="hidden sm:block overflow-x-auto border border-gray-200 rounded-lg">
+          <div className="hidden sm:block overflow-x-auto border border-gray-200 dark:border-neutral-800 rounded-lg">
             <table className="min-w-full divide-y divide-gray-200 text-sm">
-              <thead className="bg-gray-50 text-gray-500 text-left">
+              <thead className="bg-gray-50 text-gray-500 dark:text-neutral-400 text-left">
                 <tr>
                   <th className="p-3">{t('종류')}</th>
                   <th className="p-3">{t('번호')}</th>
@@ -123,19 +123,19 @@ export default function TradeDocList(props: TradeDocListProps) {
                   <th className="p-3 text-right">{t('작업')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 bg-white">
+              <tbody className="divide-y divide-gray-200 bg-white dark:bg-neutral-950">
                 {displayRows.map(row => (
                   <tr key={row.id} className="hover:bg-gray-50">
                     <td className="p-3"><a href={hrefOf(row.id)} className="block">{docTypeLabel(row.doc_type, t)}</a></td>
                     <td className="p-3 font-medium text-blue-600"><a href={hrefOf(row.id)} className="block">{row.key_value || '—'}</a></td>
                     <td className="p-3">
-                      <span className="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-800">
+                      <span className="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-800 dark:text-neutral-200">
                         {statusLabel(row.status, t)}
                       </span>
                     </td>
                     <td className="p-3">{uncertainText(row, t)}</td>
                     {access.v && <td className="p-3">{lcSummaryText(row, state.lcs, t)}</td>}
-                    <td className="p-3 text-gray-500">{rowDate(row.created_at)}</td>
+                    <td className="p-3 text-gray-500 dark:text-neutral-400">{rowDate(row.created_at)}</td>
                     <td className="p-3 text-right">
                       {canResumeRead(row, access) && (
                         <button type="button" onClick={() => onResume(row.id)}
@@ -152,20 +152,20 @@ export default function TradeDocList(props: TradeDocListProps) {
 
           <div className="sm:hidden space-y-3">
             {displayRows.map(row => (
-              <div key={row.id} className="border border-gray-200 rounded-lg p-4 bg-white space-y-2">
+              <div key={row.id} className="border border-gray-200 dark:border-neutral-800 rounded-lg p-4 bg-white dark:bg-neutral-950 space-y-2">
                 <a href={hrefOf(row.id)} className="block space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-900">{row.key_value || '—'}</span>
-                    <span className="px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-800">
+                    <span className="font-semibold text-gray-900 dark:text-neutral-100">{row.key_value || '—'}</span>
+                    <span className="px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-800 dark:text-neutral-200">
                       {statusLabel(row.status, t)}
                     </span>
                   </div>
-                  <div className="text-xs text-gray-500 flex justify-between">
+                  <div className="text-xs text-gray-500 dark:text-neutral-400 flex justify-between">
                     <span>{docTypeLabel(row.doc_type, t)}</span>
                     <span>{rowDate(row.created_at)}</span>
                   </div>
                   {access.v && row.lc_summary && (
-                    <div className="text-xs text-gray-600">{lcSummaryText(row, state.lcs, t)}</div>
+                    <div className="text-xs text-gray-600 dark:text-neutral-400">{lcSummaryText(row, state.lcs, t)}</div>
                   )}
                 </a>
                 {canResumeRead(row, access) && (
@@ -185,7 +185,7 @@ export default function TradeDocList(props: TradeDocListProps) {
       {state.nextCursor !== null && (
         <div className="pt-4 text-center">
           <button type="button" onClick={onLoadMore} disabled={state.loadingMore}
-            className="min-h-[44px] px-6 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+            className="min-h-[44px] px-6 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 dark:text-neutral-300 hover:bg-gray-50 disabled:opacity-50">
             {state.loadingMore ? t('불러오는 중…') : t('더 보기')}
           </button>
         </div>

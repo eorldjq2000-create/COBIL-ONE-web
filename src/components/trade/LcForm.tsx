@@ -44,11 +44,11 @@ export default function LcForm(props: LcFormProps) {
 
   const fieldBox = (f: LcField, control: React.ReactNode) => (
     <label key={f} className="block space-y-1">
-      <span className="text-sm font-medium text-gray-700">
+      <span className="text-sm font-medium text-gray-700 dark:text-neutral-300">
         {lcFieldLabel(f, t)}{REQUIRED.has(f) ? ' *' : ''}
       </span>
       {control}
-      <span className={`block text-xs ${fieldErrors[f] ? 'text-red-600' : 'text-gray-500'}`}>{lcFieldHint(f, t)}</span>
+      <span className={`block text-xs ${fieldErrors[f] ? 'text-red-600' : 'text-gray-500 dark:text-neutral-400'}`}>{lcFieldHint(f, t)}</span>
     </label>
   );
 
@@ -58,11 +58,11 @@ export default function LcForm(props: LcFormProps) {
     <ModalPortal>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/50">
         <form onSubmit={submit} noValidate
-          className="w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-3xl bg-white sm:rounded-lg shadow-xl flex flex-col p-6 space-y-4 overflow-y-auto">
+          className="w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-3xl bg-white dark:bg-neutral-950 sm:rounded-lg shadow-xl flex flex-col p-6 space-y-4 overflow-y-auto">
           <div className="flex items-center justify-between border-b pb-3">
-            <h2 className="text-lg font-bold text-gray-900">{editing ? t('신용장 수정') : t('신용장 등록')}</h2>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-neutral-100">{editing ? t('신용장 수정') : t('신용장 등록')}</h2>
             <button type="button" onClick={() => onClose(false)} aria-label={t('닫기')} disabled={busy}
-              className="text-gray-400 hover:text-gray-600 p-2 min-h-[44px] min-w-[44px]">✕</button>
+              className="text-gray-400 hover:text-gray-600 dark:text-neutral-400 p-2 min-h-[44px] min-w-[44px]">✕</button>
           </div>
 
           {apiError && (
@@ -77,7 +77,7 @@ export default function LcForm(props: LcFormProps) {
                 aria-invalid={fieldErrors[f] ? true : undefined} className={`${input} ${border(f)} disabled:bg-gray-100`} />
             )))}
             {fieldBox('partial_shipment', (
-              <select value={values.partial_shipment} disabled={busy} className={`${input} ${border('partial_shipment')} bg-white`}
+              <select value={values.partial_shipment} disabled={busy} className={`${input} ${border('partial_shipment')} bg-white dark:bg-neutral-950`}
                 onChange={e => set('partial_shipment', e.target.value)}>
                 <option value="">{t('정하지 않음')}</option>
                 <option value="ALLOWED">{t('허용')}</option>
@@ -97,7 +97,7 @@ export default function LcForm(props: LcFormProps) {
 
           <div className="flex justify-end gap-2 border-t pt-3">
             <button type="button" onClick={() => onClose(false)} disabled={busy}
-              className="min-h-[44px] px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+              className="min-h-[44px] px-4 py-2 border border-gray-300 rounded-md text-gray-700 dark:text-neutral-300 hover:bg-gray-50">
               {t('취소')}
             </button>
             <button type="submit" disabled={busy}

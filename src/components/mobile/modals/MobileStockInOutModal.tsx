@@ -110,7 +110,7 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3 text-xs">
-              <div className="flex gap-2 p-1 bg-white/5 rounded-xl border border-white/10">
+              <div className="flex gap-2 p-1 bg-white dark:bg-neutral-950/5 rounded-xl border border-white/10">
                 <button type="button" onClick={() => setType('IN')} className={`flex-1 py-2 font-bold rounded-lg transition-all ${type === 'IN' ? 'bg-blue-600 text-white shadow-md' : 'text-neutral-400'}`}>{t('입고 (+)')}</button>
                 <button type="button" onClick={() => setType('OUT')} className={`flex-1 py-2 font-bold rounded-lg transition-all ${type === 'OUT' ? 'bg-red-600 text-white shadow-md' : 'text-neutral-400'}`}>{t('출고 (-)')}</button>
               </div>
@@ -131,7 +131,7 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
                   </div>
                   <div className="max-h-32 overflow-y-auto space-y-1">
                     {ambiguousItems.map((item) => (
-                      <button key={`${item.listId}_${item.id}`} type="button" onClick={() => { setMaterialCode(item.sku_code); if (item.listId) setListId(item.listId); setAmbiguousItems(null); }} className="w-full text-left p-1.5 rounded-lg bg-white/5 hover:bg-blue-600/30 border border-white/10 flex justify-between items-center text-xs">
+                      <button key={`${item.listId}_${item.id}`} type="button" onClick={() => { setMaterialCode(item.sku_code); if (item.listId) setListId(item.listId); setAmbiguousItems(null); }} className="w-full text-left p-1.5 rounded-lg bg-white dark:bg-neutral-950/5 hover:bg-blue-600/30 border border-white/10 flex justify-between items-center text-xs">
                         <div>
                           <div className="font-bold text-white">{item.item_name}</div>
                           <div className="text-[10px] text-neutral-400 font-mono">{item.sku_code} · {item.listName}</div>

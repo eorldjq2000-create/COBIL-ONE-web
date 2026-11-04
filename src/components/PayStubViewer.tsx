@@ -124,7 +124,7 @@ export default function PayStubViewer({
   return (
     <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+      <div className="bg-white dark:bg-neutral-950 rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
         <PayStubHeader
           isEditing={isEditing}
           setIsEditing={setIsEditing}

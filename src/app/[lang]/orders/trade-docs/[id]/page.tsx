@@ -108,7 +108,7 @@ function TradeDocDetailContent({ id }: { id: string }) {
   if (doc.status === 'UPLOADED' || doc.status === 'UPLOADING' || doc.status === 'EXTRACTING' || doc.status === 'RETRYING') {
     return (
       <div className="container mx-auto px-4 py-12 max-w-2xl">
-        <div className="p-6 bg-white border border-neutral-200 rounded-xl space-y-4">
+        <div className="p-6 bg-white dark:bg-neutral-950 border border-neutral-200 rounded-xl space-y-4">
           <p className="text-sm text-neutral-700">{t('아직 읽는 중이거나 읽기 전입니다. 목록에서 읽기를 시작하세요')}</p>
           <div className="flex items-center gap-2">
             <button type="button" onClick={goBack} className="px-3 py-1.5 border rounded text-xs min-h-[44px]">{t('목록으로')}</button>
@@ -124,7 +124,7 @@ function TradeDocDetailContent({ id }: { id: string }) {
   if (doc.status === 'FAILED') {
     return (
       <div className="container mx-auto px-4 py-12 max-w-2xl">
-        <div className="p-6 bg-white border border-red-200 rounded-xl space-y-4">
+        <div className="p-6 bg-white dark:bg-neutral-950 border border-red-200 rounded-xl space-y-4">
           <p className="text-sm font-semibold text-red-700">{t('읽지 못한 서류입니다')}</p>
           {doc.error?.code && <p className="text-xs text-neutral-600">{detailErrorText(doc.error.code, t)}</p>}
           <div className="flex items-center gap-2">
@@ -141,7 +141,7 @@ function TradeDocDetailContent({ id }: { id: string }) {
   if (doc.status === 'VOID') {
     return (
       <div className="container mx-auto px-4 py-12 max-w-2xl">
-        <div className="p-6 bg-white border border-neutral-200 rounded-xl space-y-4">
+        <div className="p-6 bg-white dark:bg-neutral-950 border border-neutral-200 rounded-xl space-y-4">
           <p className="text-sm font-semibold text-neutral-800">{t('취소된 서류입니다')}</p>
           <p className="text-xs text-neutral-600">{t('사유')}: <span className="font-mono">{doc.void_reason ?? '—'}</span></p>
           <button type="button" onClick={goBack} className="px-3 py-1.5 border rounded text-xs min-h-[44px]">{t('목록으로')}</button>

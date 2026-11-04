@@ -50,7 +50,7 @@ export default function FieldPanel(props: FieldPanelProps) {
       <div
         key={name}
         onClick={() => onFocusField(name)}
-        className={`p-3 rounded-lg border mb-3 transition-colors ${focusedField === name ? 'border-primary-500 bg-primary-50/20' : 'border-neutral-200 bg-white'}`}
+        className={`p-3 rounded-lg border mb-3 transition-colors ${focusedField === name ? 'border-primary-500 bg-primary-50/20' : 'border-neutral-200 bg-white dark:bg-neutral-950'}`}
       >
         <div className="flex items-center justify-between gap-2 mb-1">
           <label htmlFor={`field-${name}`} className="font-medium text-sm text-neutral-800">

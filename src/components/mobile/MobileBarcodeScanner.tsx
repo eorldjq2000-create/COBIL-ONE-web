@@ -42,7 +42,7 @@ export default function MobileBarcodeScanner({ isOpen, onClose, onScanSuccess }:
             <button
               type="button"
               onClick={toggleTorch}
-              className={`p-2.5 rounded-full transition-colors ${torchOn ? 'bg-amber-400 text-black' : 'bg-white/10 text-white'}`}
+              className={`p-2.5 rounded-full transition-colors ${torchOn ? 'bg-amber-400 text-black' : 'bg-white dark:bg-neutral-950/10 text-white'}`}
             >
               {torchOn ? <Zap className="w-5 h-5" /> : <ZapOff className="w-5 h-5" />}
             </button>
@@ -53,7 +53,7 @@ export default function MobileBarcodeScanner({ isOpen, onClose, onScanSuccess }:
               stopScanner();
               onClose();
             }}
-            className="p-2.5 bg-white/10 text-white rounded-full hover:bg-white/20 transition-colors"
+            className="p-2.5 bg-white dark:bg-neutral-950/10 text-white rounded-full hover:bg-white dark:bg-neutral-950/20 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>

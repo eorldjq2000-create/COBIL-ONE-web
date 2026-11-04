@@ -34,7 +34,7 @@ export default function PermissionGuard({ moduleName }: { moduleName?: string })
         <div className="relative z-10 w-full flex flex-col gap-3 mt-4">
           <button 
             onClick={() => router.push('/dashboard')}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-white hover:bg-zinc-200 text-black font-semibold rounded-xl transition-all shadow-md active:scale-95"
+            className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-white dark:bg-neutral-950 hover:bg-zinc-200 text-black font-semibold rounded-xl transition-all shadow-md active:scale-95"
           >
             <ArrowLeft className="w-4 h-4" />
             {t('대시보드로 돌아가기')}

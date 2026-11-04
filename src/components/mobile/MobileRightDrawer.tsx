@@ -102,7 +102,7 @@ export default function MobileRightDrawer() {
         onClick={() => setIsOpen(true)} 
         className="fixed right-0 top-1/2 -translate-y-1/2 z-30 w-3 h-16 bg-blue-600/80 backdrop-blur-md rounded-l-full shadow-lg flex items-center justify-center cursor-pointer md:hidden active:scale-95 transition-all"
       >
-        <div className="w-1 h-6 bg-white/70 rounded-full" />
+        <div className="w-1 h-6 bg-white dark:bg-neutral-950/70 rounded-full" />
       </div>
 
       {isOpen && (
@@ -122,7 +122,7 @@ export default function MobileRightDrawer() {
               <ArrowLeft className="w-4 h-4" />{t('목록으로')}
             </button>
           ) : (
-            <div className="flex gap-1 p-1 bg-white/5 rounded-xl border border-white/10 text-xs font-bold">
+            <div className="flex gap-1 p-1 bg-white dark:bg-neutral-950/5 rounded-xl border border-white/10 text-xs font-bold">
               <button onClick={() => setActiveTab('chat')} className={`px-3 py-1 rounded-lg ${activeTab === 'chat' ? 'bg-blue-600 text-white' : 'text-neutral-400'}`}>{t('사내톡')}</button>
               <button onClick={() => setActiveTab('notifications')} className={`px-3 py-1 rounded-lg ${activeTab === 'notifications' ? 'bg-blue-600 text-white' : 'text-neutral-400'}`}>{t('알림')}</button>
             </div>
