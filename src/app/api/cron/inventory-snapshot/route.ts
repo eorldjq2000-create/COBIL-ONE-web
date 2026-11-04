@@ -3,11 +3,11 @@ import { apiError } from "@/lib/apiErrorResponse";
 import { isAuthorizedCron } from "@/lib/cronAuth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { createMonthlyInventorySnapshot } from "@/services/snapshot.service";
+import { withCronRun } from "@/lib/cron/withCronRun";
 
 export const maxDuration = 60; // 60 seconds max timeout for Vercel Cron
 
-export async function POST(request: Request) {
-  // Cron 비밀키 검증 (보안)
+async function handlePost(request: Request) {
   if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -19,7 +19,6 @@ export async function POST(request: Request) {
   let hasMore = true;
 
   try {
-    // 배치 커서 기반 페이지네이션으로 전체 스캔 타임아웃 방어
     while (hasMore) {
       let query = db.collection("Companies").limit(BATCH_SIZE);
       if (lastDoc) {
@@ -53,9 +52,13 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       processedCount: results.length,
+      processed: results.length,
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
     return apiError(error, '재고 스냅샷 생성 중 서버 오류가 발생했습니다.', 500);
   }
 }
+
+export const POST = withCronRun('inventory-snapshot', handlePost);
+export const GET = withCronRun('inventory-snapshot', handlePost);

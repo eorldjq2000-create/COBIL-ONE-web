@@ -3,24 +3,21 @@ import { NextResponse } from 'next/server';
 import { isAuthorizedCron } from '@/lib/cronAuth';
 import { generateSalesSnapshot } from '@/services/sales-snapshot.service';
 import { adminDb } from '@/lib/firebase-admin';
+import { withCronRun } from '@/lib/cron/withCronRun';
 
 export const maxDuration = 60; // Vercel Hobby/Pro Max Duration
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   try {
     if (!isAuthorizedCron(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get current KST date
     const now = new Date();
     const kstOffset = 9 * 60 * 60 * 1000;
     const kstDate = new Date(now.getTime() + kstOffset);
     
-    // We want to generate the snapshot for the current month
-    // Or previous month if it's the 1st day of the month
-    // To be safe and idempotent, we just generate for the current month in KST
     const year = kstDate.getUTCFullYear();
     const month = String(kstDate.getUTCMonth() + 1).padStart(2, '0');
     const targetMonth = `${year}-${month}`;
@@ -44,3 +41,5 @@ export async function GET(request: Request) {
     return apiError(error);
   }
 }
+
+export const GET = withCronRun('sales-snapshot', handleGet);

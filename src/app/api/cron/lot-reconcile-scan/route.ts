@@ -1,3 +1,4 @@
+import { withCronRun } from '@/lib/cron/withCronRun';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { isAuthorizedCron } from '@/lib/cronAuth';

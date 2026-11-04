@@ -1,3 +1,4 @@
+import { withCronRun } from '@/lib/cron/withCronRun';
 import { apiError } from "@/lib/apiErrorResponse";
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthorizedCron } from "@/lib/cronAuth";
@@ -10,7 +11,7 @@ import type { PoolClient } from "pg";
 // Vercel Serverless Function 최대 실행 시간 60초 명시
 export const maxDuration = 60;
 
-export async function GET(request: NextRequest) {
+async function handleGet(request: NextRequest) {
   // 크론 트리거 전용 헤더 토큰 검증 수행
   if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: "Unauthorized scheduling call." }, { status: 401 });
@@ -75,3 +76,5 @@ export async function GET(request: NextRequest) {
     heartbeat,
   }, { status: 200 });
 }
+
+export const GET = withCronRun('outbox-relay', handleGet);

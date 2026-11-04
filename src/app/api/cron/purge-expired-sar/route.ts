@@ -1,3 +1,4 @@
+import { withCronRun } from '@/lib/cron/withCronRun';
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { isAuthorizedCron } from '@/lib/cronAuth';
@@ -14,7 +15,7 @@ const s3Client = new S3Client({
   },
 });
 
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   // CRON_SECRET 검증 (Vercel Cron)
   if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -112,3 +113,5 @@ export async function GET(request: Request) {
     return apiError(error);
   }
 }
+
+export const GET = withCronRun('purge-expired-sar', handleGet);

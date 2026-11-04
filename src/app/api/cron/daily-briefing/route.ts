@@ -1,10 +1,11 @@
+import { withCronRun } from '@/lib/cron/withCronRun';
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { kstMidnight } from '@/lib/kst';
 
-export async function GET(req: Request) {
+async function handleGet(req: Request) {
   try {
     // Check auth header if needed for cron security
     const authHeader = req.headers.get('authorization');
@@ -79,3 +80,5 @@ ${negativeCount > 0 ? `- 주요 보완 사유:\n  • ${correctionReasons.slice(
     return apiError(error);
   }
 }
+
+export const GET = withCronRun('daily-briefing', handleGet);

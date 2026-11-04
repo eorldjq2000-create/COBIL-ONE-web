@@ -1,3 +1,4 @@
+import { withCronRun } from '@/lib/cron/withCronRun';
 import { NextResponse } from 'next/server';
 import { isAuthorizedCron } from '@/lib/cronAuth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -51,10 +52,12 @@ async function handleEdiSweep(req: Request) {
   return NextResponse.json({ success: true, steps });
 }
 
-export async function GET(req: Request) {
+async function handleGet(req: Request) {
   return handleEdiSweep(req);
 }
 
 export async function POST(req: Request) {
   return handleEdiSweep(req);
 }
+
+export const GET = withCronRun('edi-sweep', handleGet);

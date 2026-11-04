@@ -6,6 +6,7 @@ import {
   sweepStuckExtractions,
 } from '@/services/trade/tradeSweepRun';
 import { sweepExpiredTradeIdempotency } from '@/services/trade/tradeIdemSweep';
+import { withCronRun } from '@/lib/cron/withCronRun';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -53,10 +54,5 @@ async function handleTradeSweep(req: Request) {
   return NextResponse.json({ success: true, steps });
 }
 
-export async function GET(req: Request) {
-  return handleTradeSweep(req);
-}
-
-export async function POST(req: Request) {
-  return handleTradeSweep(req);
-}
+export const GET = withCronRun('trade-sweep', handleTradeSweep);
+export const POST = withCronRun('trade-sweep', handleTradeSweep);

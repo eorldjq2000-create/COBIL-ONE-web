@@ -3,10 +3,11 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { isAuthorizedCron } from '@/lib/cronAuth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { shouldPurgeInvite } from '@/lib/hr/staffInvites/inviteRetention';
+import { withCronRun } from '@/lib/cron/withCronRun';
 
 const MAX_PER_COMPANY = 500;
 
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -36,9 +37,10 @@ export async function GET(request: Request) {
       purged += targets.length;
     }
 
-    // 삭제한 문서 내용은 로그에 남기지 않고 건수만 응답한다.
     return NextResponse.json({ companies: companiesSnap.size, purged });
   } catch (error) {
     return apiError(error);
   }
 }
+
+export const GET = withCronRun('purge-staff-invites', handleGet);

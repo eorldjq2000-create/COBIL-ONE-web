@@ -5,6 +5,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { toKstDateString } from '@/lib/kst';
 import { openTaxProvider } from '@/lib/finance/taxInvoice/issueFlow/providerGate.server';
 import { runTaxSync } from '@/lib/finance/taxInvoice/issueFlow/syncCron';
+import { withCronRun } from '@/lib/cron/withCronRun';
 
 export const maxDuration = 60;
 
@@ -34,10 +35,5 @@ async function handleTaxSync(req: Request) {
   }
 }
 
-export async function GET(req: Request) {
-  return handleTaxSync(req);
-}
-
-export async function POST(req: Request) {
-  return handleTaxSync(req);
-}
+export const GET = withCronRun('tax-invoice-sync', handleTaxSync);
+export const POST = withCronRun('tax-invoice-sync', handleTaxSync);

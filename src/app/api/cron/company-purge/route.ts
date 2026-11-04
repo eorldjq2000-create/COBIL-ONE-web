@@ -1,3 +1,4 @@
+import { withCronRun } from '@/lib/cron/withCronRun';
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb, getAdminApp } from '@/lib/firebase-admin';
@@ -42,7 +43,7 @@ function parseDateValue(val: unknown): Date | null {
   return null;
 }
 
-export async function GET(request: Request | NextRequest) {
+async function handleGet(request: Request | NextRequest) {
   if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -147,3 +148,5 @@ export async function GET(request: Request | NextRequest) {
     return apiError(error);
   }
 }
+
+export const GET = withCronRun('company-purge', handleGet);

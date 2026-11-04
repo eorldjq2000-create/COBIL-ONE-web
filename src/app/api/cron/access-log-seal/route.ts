@@ -6,12 +6,13 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { toKstDateString } from '@/lib/kst';
 import { purgeExpired, sealRecent } from '@/lib/audit/accessLogSeal';
 import { sendSecurityAlert } from '@/utils/alertWebhook';
+import { withCronRun } from '@/lib/cron/withCronRun';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 /** 접속기록 일일 봉인(sha256 → WORM 체인) + 730일 지난 버킷 삭제 + 합산 해시 외부 웹훅 증인 */
-export async function GET(request: Request | NextRequest) {
+async function handleGet(request: Request | NextRequest) {
   if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -26,7 +27,7 @@ export async function GET(request: Request | NextRequest) {
     let failed = 0;
 
     const ids = companies.docs
-      .filter((d) => d.data()?.status !== 'PURGED') // 파기 완료 회사에 하위 컬렉션을 다시 만들지 않는다 (DELETED 는 대상)
+      .filter((d) => d.data()?.status !== 'PURGED')
       .map((d) => d.id)
       .sort();
 
@@ -52,10 +53,12 @@ export async function GET(request: Request | NextRequest) {
     }
 
     return NextResponse.json(
-      { success: failed === 0, companies: ids.length, sealed, purged, failed, digest },
+      { success: failed === 0, companies: ids.length, sealed, purged, failed, digest, processed: sealed },
       { status: failed === 0 ? 200 : 500 }
     );
   } catch (error: unknown) {
     return apiError(error);
   }
 }
+
+export const GET = withCronRun('access-log-seal', handleGet);

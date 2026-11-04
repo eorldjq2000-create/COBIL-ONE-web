@@ -1,3 +1,4 @@
+import { withCronRun } from '@/lib/cron/withCronRun';
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { constantTimeCompare, createErrorResponse, logAuditEvent, SYSTEM_ACTOR } from '@/lib/auth/verifyAdmin';
@@ -5,7 +6,7 @@ import { autoApproveOverdueConsumer } from '@/lib/billing/subscriptionRefund';
 
 export const maxDuration = 60;
 
-export async function GET(req: Request) {
+async function handleGet(req: Request) {
   try {
     // 1. Fail-Closed: Verify CRON_SECRET Environment Variable Presence
     const cronSecret = process.env.CRON_SECRET;
@@ -108,3 +109,5 @@ export async function GET(req: Request) {
   }
 }
 
+
+export const GET = withCronRun('expire-subscriptions', handleGet);

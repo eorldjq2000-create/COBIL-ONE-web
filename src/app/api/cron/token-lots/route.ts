@@ -3,11 +3,12 @@ import { isAuthorizedCron } from '@/lib/cronAuth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { processTokenExpiry } from '@/services/tokens/tokenExpiry';
 import { apiError } from '@/lib/apiErrorResponse';
+import { withCronRun } from '@/lib/cron/withCronRun';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-export async function GET(req: Request) {
+async function handleGet(req: Request) {
   try {
     if (!isAuthorizedCron(req)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -24,3 +25,5 @@ export async function GET(req: Request) {
     return apiError(error);
   }
 }
+
+export const GET = withCronRun('token-lots', handleGet);

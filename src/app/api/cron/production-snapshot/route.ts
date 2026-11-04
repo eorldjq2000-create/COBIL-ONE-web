@@ -3,11 +3,12 @@ import { NextResponse } from 'next/server';
 import { isAuthorizedCron } from '@/lib/cronAuth';
 import { generateProductionSnapshot } from '@/services/production-snapshot.service';
 import { adminDb } from '@/lib/firebase-admin';
+import { withCronRun } from '@/lib/cron/withCronRun';
 
 export const maxDuration = 60; // Vercel Hobby/Pro Max Duration
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   try {
     if (!isAuthorizedCron(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -37,8 +38,10 @@ export async function GET(request: Request) {
       }
     }
 
-    return NextResponse.json({ success: true, targetMonth, results });
+    return NextResponse.json({ success: true, targetMonth, results, processed: results.length });
   } catch (error: any) {
     return apiError(error, '생산 스냅샷 생성 중 서버 오류가 발생했습니다.', 500);
   }
 }
+
+export const GET = withCronRun('production-snapshot', handleGet);

@@ -2,9 +2,10 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from "next/server";
 import { isAuthorizedCron } from "@/lib/cronAuth";
 import { createMonthlyFinanceSnapshots } from "@/services/finance-snapshot.service";
+import { withCronRun } from "@/lib/cron/withCronRun";
 
 // Vercel Cron Endpoint (e.g. 0 0 1 * *)
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   try {
     if (!isAuthorizedCron(request)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -17,3 +18,5 @@ export async function GET(request: Request) {
     return apiError(error);
   }
 }
+
+export const GET = withCronRun('finance-snapshot', handleGet);

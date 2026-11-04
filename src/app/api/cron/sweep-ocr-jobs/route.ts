@@ -3,18 +3,17 @@ import { NextResponse } from 'next/server';
 import { isAuthorizedCron } from '@/lib/cronAuth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { refundOcrLock } from '@/services/tokens/ocrTokenLock';
+import { withCronRun } from '@/lib/cron/withCronRun';
 
 export const maxDuration = 60;
 
-export async function GET(req: Request) {
+async function handleGet(req: Request) {
   try {
     if (!isAuthorizedCron(req)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const adminDb = getAdminDb();
-    
-    // 1분(60000ms) 이상 경과한 PROCESSING 상태의 작업 검색 (Vercel Pro 최대 타임아웃 60초 기준)
     const timeoutThreshold = new Date(Date.now() - 1 * 60 * 1000);
 
     const snapshot = await adminDb.collection('IdempotencyKeys')
@@ -29,11 +28,9 @@ export async function GET(req: Request) {
 
     let refundedCount = 0;
 
-    // 병렬로 개별 트랜잭션 수행하여 원자성 확보 (조건부 락 검증)
     await Promise.all(snapshot.docs.map(async (docSnapshot) => {
       const idempotencyKey = docSnapshot.id;
       const data = docSnapshot.data();
-      // eslint-disable-next-line no-restricted-syntax -- IdempotencyKeys 문서의 기존 필드 호환(crm/ocr/business-card 등이 썼던 키)
       const company_code = data.companyCode || data.company_code;
 
       if (!company_code) return;
@@ -56,3 +53,5 @@ export async function GET(req: Request) {
     return apiError(error);
   }
 }
+
+export const GET = withCronRun('sweep-ocr-jobs', handleGet);

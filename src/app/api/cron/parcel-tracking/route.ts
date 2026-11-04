@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { isAuthorizedCron } from '@/lib/cronAuth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { runParcelCron } from '@/services/logistics/parcelCron/runner';
+import { withCronRun } from '@/lib/cron/withCronRun';
 
 export const maxDuration = 60;
 
@@ -19,10 +20,5 @@ async function handleParcelCron(req: Request) {
   }
 }
 
-export async function GET(req: Request) {
-  return handleParcelCron(req);
-}
-
-export async function POST(req: Request) {
-  return handleParcelCron(req);
-}
+export const GET = withCronRun('parcel-tracking', handleParcelCron);
+export const POST = withCronRun('parcel-tracking', handleParcelCron);

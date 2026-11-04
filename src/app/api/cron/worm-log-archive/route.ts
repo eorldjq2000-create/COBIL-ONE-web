@@ -3,8 +3,9 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { NextResponse } from "next/server";
 import { isAuthorizedCron } from "@/lib/cronAuth";
+import { withCronRun } from "@/lib/cron/withCronRun";
 
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   try {
     if (!isAuthorizedCron(request)) {
       return NextResponse.json({ error: "Unauthorized: Invalid CRON_SECRET" }, { status: 401 });
@@ -47,7 +48,6 @@ export async function GET(request: Request) {
         snapshot.docs.forEach((doc) => {
           const data = doc.data();
           const targetRef = archiveRef.doc(doc.id);
-
           batch.set(targetRef, {
             ...data,
             archived_at: FieldValue.serverTimestamp(),
@@ -67,9 +67,12 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       archivedCount: totalArchivedCount,
+      processed: totalArchivedCount,
       message: `Successfully archived ${totalArchivedCount} audit logs.`,
     });
   } catch (error: any) {
     return apiError(error);
   }
 }
+
+export const GET = withCronRun('worm-log-archive', handleGet);
