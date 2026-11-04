@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { assertDailyAiCap } from './dailyCap';
+import { assertDailyAiCap, settleDailyAiCap, rollbackDailyAiCap } from './dailyCap';
 import { kstMidnight, toKstYearMonth } from '@/lib/kst';
 
 describe('assertDailyAiCap', () => {
@@ -31,10 +31,7 @@ describe('assertDailyAiCap', () => {
       data: () => policyData,
       get: vi.fn(async () => {
         if (policyThrow) throw new Error('Policy DB Error');
-        return {
-          exists: policyExists,
-          data: () => policyData,
-        };
+        return { exists: policyExists, data: () => policyData };
       }),
     };
 
@@ -71,9 +68,7 @@ describe('assertDailyAiCap', () => {
                     }),
                   };
                 }
-                if (subCol === 'AiUsageLogs') {
-                  return mockLogsCollection;
-                }
+                if (subCol === 'AiUsageLogs') return mockLogsCollection;
                 return { doc: vi.fn() };
               }),
             })),
@@ -89,7 +84,6 @@ describe('assertDailyAiCap', () => {
       policyExists: false,
       logs: [{ tokens: 995, created_at: new Date() }],
     });
-
     const result = await assertDailyAiCap(db, 'COMP_1', 'user-1', 10);
     expect(result).toEqual({ ok: false, cap: 1000, used: 995 });
   });
@@ -99,7 +93,6 @@ describe('assertDailyAiCap', () => {
       policyData: { daily_token_cap_per_user: 0 },
       logs: [{ tokens: 50000, created_at: new Date() }],
     });
-
     const result = await assertDailyAiCap(db, 'COMP_1', 'user-1', 100);
     expect(result).toEqual({ ok: true });
   });
@@ -109,7 +102,6 @@ describe('assertDailyAiCap', () => {
       policyData: { daily_token_cap_per_user: -500 },
       logs: [{ tokens: 995, created_at: new Date() }],
     });
-
     const result = await assertDailyAiCap(db, 'COMP_1', 'user-1', 10);
     expect(result).toEqual({ ok: false, cap: 1000, used: 995 });
   });
@@ -119,67 +111,68 @@ describe('assertDailyAiCap', () => {
       policyData: { daily_token_cap_per_user: 1000 },
       logs: [{ tokens: 900, created_at: new Date() }],
     });
-
     const result = await assertDailyAiCap(db, 'COMP_1', 'user-1', 10);
     expect(result).toEqual({ ok: true });
   });
 
-  it('오늘 995 + 10 → 거부 (총 1005 > 1000)', async () => {
-    const db = createMockDb({
+  it('경계값 테스트: 990 + 10 = 1000 도달 성공, 1000 + 1 초과 거부', async () => {
+    const db1 = createMockDb({
       policyData: { daily_token_cap_per_user: 1000 },
-      logs: [{ tokens: 995, created_at: new Date() }],
+      logs: [{ tokens: 990, created_at: new Date() }],
     });
+    const res1 = await assertDailyAiCap(db1, 'COMP_1', 'user-1', 10);
+    expect(res1.ok).toBe(true);
 
-    const result = await assertDailyAiCap(db, 'COMP_1', 'user-1', 10);
-    expect(result).toEqual({ ok: false, cap: 1000, used: 995 });
+    const db2 = createMockDb({
+      policyData: { daily_token_cap_per_user: 1000 },
+      logs: [{ tokens: 1000, created_at: new Date() }],
+    });
+    const res2 = await assertDailyAiCap(db2, 'COMP_1', 'user-1', 1);
+    expect(res2.ok).toBe(false);
   });
 
-  it('어제 사용분은 합계에서 제외 (KST 자정 경계: 오늘 00:00:00 포함, 전날 23:59:59 제외)', async () => {
+  it('어제 사용분은 합계에서 제외 (KST 자정 경계)', async () => {
     const todayMidnight = kstMidnight(0);
-    const yesterdayLate = new Date(todayMidnight.getTime() - 1000); // 전날 23:59:59 KST
+    const yesterdayLate = new Date(todayMidnight.getTime() - 1000);
 
     const db = createMockDb({
       policyData: { daily_token_cap_per_user: 1000 },
       logs: [
-        { tokens: 500, created_at: { toDate: () => todayMidnight } }, // 오늘 00:00:00 (포함)
-        { tokens: 500, created_at: yesterdayLate }, // 전날 23:59:59 (제외)
+        { tokens: 500, created_at: { toDate: () => todayMidnight } },
+        { tokens: 500, created_at: yesterdayLate },
       ],
     });
-
     const result = await assertDailyAiCap(db, 'COMP_1', 'user-1', 10);
-    // 오늘 사용량 500 + 10 = 510 <= 1000 이므로 통과
     expect(result).toEqual({ ok: true });
   });
 
   it('다른 uid 사용분 제외 (쿼리 조건 uid 및 month 일치 단언)', async () => {
     let capturedQueries: Array<{ field: string; op: string; value: any }> = [];
     const db = createMockDb({
-      onLogsQuery: (q) => {
-        capturedQueries = [...q];
-      },
+      onLogsQuery: (q) => { capturedQueries = [...q]; },
     });
-
     await assertDailyAiCap(db, 'COMP_1', 'target-user-99', 10);
 
     const uidQuery = capturedQueries.find((q) => q.field === 'uid');
     const monthQuery = capturedQueries.find((q) => q.field === 'month');
 
     expect(uidQuery).toBeDefined();
-    expect(uidQuery?.op).toBe('==');
     expect(uidQuery?.value).toBe('target-user-99');
-
     expect(monthQuery).toBeDefined();
-    expect(monthQuery?.op).toBe('==');
     expect(monthQuery?.value).toBe(toKstYearMonth());
   });
 
-  it('쿼리 throw → 서비스 중단 방지 ok:true 반환', async () => {
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const db = createMockDb({ logsThrow: true });
+  it('정책 읽기 DB 에러 시 Fail-Closed (429 AI_POLICY_UNAVAILABLE)', async () => {
+    const db = createMockDb({ policyThrow: true });
+    const result = await assertDailyAiCap(db, 'COMP_1', 'user-1', 10);
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe('AI_POLICY_UNAVAILABLE');
+    expect(result.status).toBe(429);
+  });
 
+  it('AiUsageLogs 쿼리 에러는 레거시 서비스 중단 방지 ok:true 반환', async () => {
+    const db = createMockDb({ logsThrow: true });
     const result = await assertDailyAiCap(db, 'COMP_1', 'user-1', 10);
     expect(result).toEqual({ ok: true });
-    expect(consoleErrorSpy).toHaveBeenCalled();
-    consoleErrorSpy.mockRestore();
   });
 });

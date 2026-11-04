@@ -1,11 +1,13 @@
 "use client"
 
 import React, { useState } from 'react'
-import { Users, CreditCard, KeyRound, History } from 'lucide-react'
+import { LayoutDashboard, Users, CreditCard, KeyRound, History } from 'lucide-react'
 import CompanyInfoTab from './CompanyInfoTab'
 import CompanySubscriptionTab from './CompanySubscriptionTab'
 import CompanyApiConfigTab from './CompanyApiConfigTab'
+import CompanyAiPolicyCard from './CompanyAiPolicyCard'
 import CompanyLogsTab from './CompanyLogsTab'
+import CompanyOverviewTab from './overview/CompanyOverviewTab'
 
 interface CompanyInlineTabPanelProps {
   company: any
@@ -28,9 +30,10 @@ export default function CompanyInlineTabPanel({
   isProcessing,
   formatDate
 }: CompanyInlineTabPanelProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'info' | 'subscription' | 'api' | 'logs'>('info')
+  const [activeSubTab, setActiveSubTab] = useState<'overview' | 'info' | 'subscription' | 'api' | 'logs'>('overview')
 
   const TABS = [
+    { id: 'overview', label: '360 개요', icon: LayoutDashboard },
     { id: 'info', label: '기업 기본정보 & 사원', icon: Users },
     { id: 'subscription', label: '구독 & 크레딧 제어', icon: CreditCard },
     { id: 'api', label: 'API 연동 & 온오프', icon: KeyRound },
@@ -39,8 +42,8 @@ export default function CompanyInlineTabPanel({
 
   return (
     <div className="space-y-4">
-      {/* 4대 가로 인라인 탭 바 */}
-      <div className="flex border-b border-neutral-200 dark:border-neutral-800 gap-2 pb-1">
+      {/* 5대 가로 인라인 탭 바 */}
+      <div className="flex border-b border-neutral-200 dark:border-neutral-800 gap-2 pb-1 overflow-x-auto">
         {TABS.map((tab) => {
           const Icon = tab.icon
           const isActive = activeSubTab === tab.id
@@ -51,7 +54,7 @@ export default function CompanyInlineTabPanel({
                 e.stopPropagation()
                 setActiveSubTab(tab.id as any)
               }}
-              className={`flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-t-xl transition-all border-b-2 ${
+              className={`flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-t-xl transition-all border-b-2 shrink-0 ${
                 isActive
                   ? 'border-indigo-600 bg-white dark:bg-neutral-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                   : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-200'
@@ -66,6 +69,13 @@ export default function CompanyInlineTabPanel({
 
       {/* Lazy Loading 방식: activeSubTab 선택 시에만 개별 탭 컴포넌트 렌더링 */}
       <div className="pt-2">
+        {activeSubTab === 'overview' && (
+          <CompanyOverviewTab
+            companyId={company.id}
+            company={company}
+            onSwitchTab={(tabId) => setActiveSubTab(tabId)}
+          />
+        )}
         {activeSubTab === 'info' && (
           <CompanyInfoTab company={company} companyMembers={companyMembers} masterUser={masterUser} />
         )}
@@ -80,7 +90,10 @@ export default function CompanyInlineTabPanel({
           />
         )}
         {activeSubTab === 'api' && (
-          <CompanyApiConfigTab companyId={company.id} companyName={company.company_name} />
+          <div className="space-y-4">
+            <CompanyApiConfigTab companyId={company.id} companyName={company.company_name} />
+            <CompanyAiPolicyCard company_code={company.id} />
+          </div>
         )}
         {activeSubTab === 'logs' && (
           <CompanyLogsTab companyId={company.id} companyName={company.company_name} />
