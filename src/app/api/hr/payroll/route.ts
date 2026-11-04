@@ -11,6 +11,7 @@ import {
   validateAmounts,
   validateTaxOptions,
 } from "@/services/hr/payrollJournal";
+import { payrollObserve } from '@/services/hr/payrollObserve';
 
 const ALBA_FREE_TAX_TYPES = new Set(["FREELANCER_3_3", "FOUR_INSURANCES", "PART_TIME_EMPLOYMENT", "NONE"]);
 
@@ -125,6 +126,8 @@ export async function POST(request: NextRequest) {
     }
 
     const payrollPayload = { ...body, employee_uid: finalEmployeeUid, ...(isExternal ? { is_external: true } : {}), created_by: uid };
+    void payrollObserve(company_code, payrollPayload);
+
     const entitlement = await checkModuleEntitlement(company_code, 'finance', userData?.role);
     let result;
     try {
@@ -161,6 +164,8 @@ export async function PUT(request: NextRequest) {
 
     const amountError = validateAmounts(updateFields) || validateTaxOptions(updateFields);
     if (amountError) return NextResponse.json({ error: amountError }, { status: 400 });
+
+    void payrollObserve(company_code, updateFields);
 
     const syncResult = await handlePayrollPutSync({
       adminDb,
