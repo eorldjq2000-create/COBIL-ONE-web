@@ -1,5 +1,6 @@
 import { computeStatutoryInsurance } from '@/lib/payroll/insurancePremiums';
 import { calcMonthlyIncomeTax } from '@/lib/payroll/incomeTax';
+import { DEFAULT_EMPLOYER_STABILIZATION_RATE } from '@/lib/payroll/statutoryRates';
 
 export interface InsuranceDeductionOptions {
   dependents?: number;
@@ -39,7 +40,7 @@ export function calculateDeductions(
   });
 
   const employmentInsuranceEmployer =
-    Math.floor(Number((safeSalary * 0.0025).toFixed(4)) / 10) * 10;
+    Math.floor(Number((safeSalary * DEFAULT_EMPLOYER_STABILIZATION_RATE).toFixed(4)) / 10) * 10;
 
   // 5. 근로소득세 (국세청 간이세액표) & 지방소득세
   const { incomeTax, localTax } = calcMonthlyIncomeTax({

@@ -7,6 +7,12 @@ export interface StatutoryRates {
   employmentRate: number;
 }
 
+/** 법정 공통 상수 단일 정의 (ADM-F7a) */
+export const DEFAULT_EMPLOYER_STABILIZATION_RATE = 0.0025; // 고용안정·직업능력개발 기본요율 (0.25%)
+export const DEFAULT_LOCAL_TAX_RATE = 0.1;                 // 개인지방소득세율 (소득세의 10%)
+export const DEFAULT_FREELANCER_TAX_RATE = 0.03;           // 3.3% 프리랜서 사업소득세율 (3%)
+export const DEFAULT_MEAL_DEDUCTION_LIMIT = 200000;        // 식대 비과세 월 한도 (200,000원)
+
 export interface StatutoryRatePeriod {
   startDate: string; // YYYY-MM-DD
   endDate: string;   // YYYY-MM-DD

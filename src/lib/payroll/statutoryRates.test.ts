@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { getStatutoryRates, toKSTDateString } from './statutoryRates';
+import {
+  getStatutoryRates,
+  toKSTDateString,
+  DEFAULT_EMPLOYER_STABILIZATION_RATE,
+  DEFAULT_LOCAL_TAX_RATE,
+  DEFAULT_FREELANCER_TAX_RATE,
+  DEFAULT_MEAL_DEDUCTION_LIMIT,
+} from './statutoryRates';
 
 describe('statutoryRates', () => {
   it('handles KST boundary conversion correctly (2025-12-31T15:00:00Z is 2026-01-01 KST)', () => {
@@ -62,5 +69,12 @@ describe('statutoryRates', () => {
     expect(rates.pensionRate).toBe(0.0475);
     expect(rates.pensionCap).toBe(6590000);
     expect(rates.pensionFloor).toBe(410000);
+  });
+
+  it('exports default statutory shared constants with exact values', () => {
+    expect(DEFAULT_EMPLOYER_STABILIZATION_RATE).toBe(0.0025);
+    expect(DEFAULT_LOCAL_TAX_RATE).toBe(0.1);
+    expect(DEFAULT_FREELANCER_TAX_RATE).toBe(0.03);
+    expect(DEFAULT_MEAL_DEDUCTION_LIMIT).toBe(200000);
   });
 });

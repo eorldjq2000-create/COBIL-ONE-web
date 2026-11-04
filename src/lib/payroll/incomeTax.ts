@@ -1,4 +1,8 @@
 import taxTableData from './incomeTaxTable.2024-02-29.json';
+import {
+  DEFAULT_LOCAL_TAX_RATE,
+  DEFAULT_MEAL_DEDUCTION_LIMIT,
+} from './statutoryRates';
 
 export interface CalcIncomeTaxParams {
   monthlyTaxablePay: number;
@@ -99,7 +103,7 @@ export function calcMonthlyIncomeTax({
 
   const taxAfterChild = Math.max(0, baseTax - childDeduction);
   const incomeTax = Math.max(0, Math.floor(((taxAfterChild * rate) / 100) / 10) * 10);
-  const localTax = Math.max(0, Math.floor((incomeTax * 0.1) / 10) * 10);
+  const localTax = Math.max(0, Math.floor((incomeTax * DEFAULT_LOCAL_TAX_RATE) / 10) * 10);
 
   return { incomeTax, localTax };
 }
@@ -111,7 +115,7 @@ export function computeTaxablePay(vals: SalaryComponents): number {
   const base = Number(vals.baseSalary ?? vals.base_salary ?? 0);
   const bonus = Number(vals.bonus ?? 0);
   const meals = Number(vals.meals ?? 0);
-  const taxableMeals = Math.max(0, meals - 200000); // 식대 월 200,000원까지 비과세
+  const taxableMeals = Math.max(0, meals - DEFAULT_MEAL_DEDUCTION_LIMIT); // 식대 비과세 한도 적용
   // 자가운전(carAllowance)·보육(childAllowance)은 실차량/만6세 이하 등 비과세 요건 증빙 불가하므로 과세로 둔다
   const car = Number(vals.carAllowance ?? vals.car_allowance ?? 0);
   const child = Number(vals.childAllowance ?? vals.child_allowance ?? 0);
@@ -121,6 +125,6 @@ export function computeTaxablePay(vals: SalaryComponents): number {
 }
 
 export function nonTaxable(vals: SalaryComponents): { nonTaxableMeals: number; totalNonTaxable: number } {
-  const nonTaxableMeals = Math.min(Number(vals.meals ?? 0), 200000);
+  const nonTaxableMeals = Math.min(Number(vals.meals ?? 0), DEFAULT_MEAL_DEDUCTION_LIMIT);
   return { nonTaxableMeals, totalNonTaxable: nonTaxableMeals };
 }

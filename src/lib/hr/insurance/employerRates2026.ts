@@ -1,3 +1,5 @@
+import { DEFAULT_EMPLOYER_STABILIZATION_RATE } from '@/lib/payroll/statutoryRates';
+
 export interface EmployerRatesConfig {
   version: string;
   verified: false;
@@ -32,7 +34,7 @@ export const EMPLOYER_RATES_2026: EmployerRatesConfig = {
     healthRatePercent: 3.595,
     longTermCareRatePercent: 13.14,
     employmentUnemploymentRatePercent: 0.9,
-    employmentStabilizationRatePercent: 0.25,
+    employmentStabilizationRatePercent: DEFAULT_EMPLOYER_STABILIZATION_RATE * 100,
     employmentRatePercent: 1.15,
     industrialRatePercent: null,
   },
