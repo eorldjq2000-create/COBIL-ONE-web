@@ -20,6 +20,8 @@ export interface BuildTaxProviderDeps {
   };
   env: Record<string, string | undefined>;
   createPopbill: (args: { env: 'test' | 'live'; linkId: string; secretKey: string }) => TaxInvoiceProvider;
+  companyCode?: string;
+  company_code?: string;
 }
 
 export type BuildTaxProviderResult =
@@ -27,6 +29,10 @@ export type BuildTaxProviderResult =
   | { ok: false; code: ProviderFactoryError };
 
 export async function buildTaxProvider(deps: BuildTaxProviderDeps): Promise<BuildTaxProviderResult> {
+  if (deps.companyCode?.startsWith('DEMO-') || deps.company_code?.startsWith('DEMO-')) {
+    return { ok: true, mode: 'mock', provider: createMockProvider() };
+  }
+
   const rawEnv = deps.env.VERCEL_ENV;
   let deployEnv: 'production' | 'preview' | 'development';
 

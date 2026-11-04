@@ -134,6 +134,10 @@ export async function codefRequest<T = any>(
   payload: Record<string, any>,
   config: { clientId: string; clientSecret: string; env: CodefEnv }
 ): Promise<{ result: { code: string; message: string; extraMessage?: string; transactionId?: string }; data?: T }> {
+  if (payload?.companyCode?.startsWith('DEMO-') || payload?.company_code?.startsWith('DEMO-') || (config as any)?.isDemoMode || (config as any)?.companyCode?.startsWith?.('DEMO-')) {
+    return { result: { code: 'CF-00000', message: '성공' }, data: [] as unknown as T };
+  }
+
   const host = getCodefHost(config.env);
   let token = await getAccessToken(config);
   const bodyStr = encodeCodefBody(payload);

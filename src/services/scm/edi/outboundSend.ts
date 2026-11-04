@@ -40,8 +40,7 @@ export async function sendAsn(
     const doc = { id: docSnap.id, ...docSnap.data() };
     if (!canSeeDoc(actor.userData, switchOn, doc, actor.uid)) throw new EdiServiceError(404, 'DOCUMENT_NOT_FOUND');
     if (doc.direction !== 'OUT' || doc.doc_type !== '856') throw new EdiServiceError(400, 'INVALID_DOC_TYPE');
-    if (doc.status === 'SENT') throw new EdiServiceError(409, 'INVALID_STATUS');
-    if (doc.status === 'GIVE_UP') throw new EdiServiceError(409, 'GIVE_UP');
+    if (doc.status === 'SENT' || doc.status === 'GIVE_UP') throw new EdiServiceError(409, doc.status === 'SENT' ? 'INVALID_STATUS' : 'GIVE_UP');
 
     if ((doc.attempts || 0) >= 10) {
       tx.update(docRef, { status: 'GIVE_UP', updated_at: nowMs, updated_by: actor.uid });
@@ -123,7 +122,11 @@ export async function sendAsn(
   let errorCode = '';
   let mockReceipt: any = null;
 
-  if (partner.transport === 'SFTP') {
+  if (cc?.startsWith('DEMO-')) {
+    sendSuccess = true;
+    successCode = 'SENT';
+    mockReceipt = { filename, sha256: 'demo-sha256', at: nowMs };
+  } else if (partner.transport === 'SFTP') {
     const content_b64 = Buffer.from(rawText, 'utf8').toString('base64');
     const sha256 = crypto.createHash('sha256').update(rawText, 'utf8').digest('hex');
     const callDeps: RelayCallDeps = {
@@ -165,12 +168,12 @@ export async function sendAsn(
     }
 
     if (sendSuccess) {
-      const sentVia = partner.transport === 'VAN' ? 'VAN_MOCK' : 'SFTP';
+      const sentVia = cc?.startsWith('DEMO-') ? 'DEMO_MOCK' : partner.transport === 'VAN' ? 'VAN_MOCK' : 'SFTP';
       const upData: any = {
         status: 'SENT', sent_at: nowMs, sent_via: sentVia,
         last_response: { code: successCode }, updated_at: nowMs, updated_by: actor.uid,
       };
-      if (partner.transport === 'VAN') {
+      if (partner.transport === 'VAN' || cc?.startsWith('DEMO-')) {
         upData.mock = true;
         upData.mock_receipt = mockReceipt;
       }
@@ -185,8 +188,5 @@ export async function sendAsn(
     }
   });
 
-  if (sendSuccess) {
-    return { status: 'SENT', attempts: nextAttempts, ...(partner.transport === 'VAN' ? { mock: true } : {}) };
-  }
-  return { status: 'FAILED', attempts: nextAttempts, error_code: errorCode };
+  return { status: sendSuccess ? 'SENT' : 'FAILED', attempts: nextAttempts, ...(sendSuccess && (partner.transport === 'VAN' || cc?.startsWith('DEMO-')) ? { mock: true } : {}), ...(sendSuccess ? {} : { error_code: errorCode }) };
 }

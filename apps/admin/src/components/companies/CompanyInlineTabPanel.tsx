@@ -7,6 +7,7 @@ import CompanySubscriptionTab from './CompanySubscriptionTab'
 import CompanyApiConfigTab from './CompanyApiConfigTab'
 import CompanyAiPolicyCard from './CompanyAiPolicyCard'
 import CompanyImpersonationCard from './CompanyImpersonationCard'
+import DemoCompanyManagerCard from './DemoCompanyManagerCard'
 import CompanyLogsTab from './CompanyLogsTab'
 import CompanyOverviewTab from './overview/CompanyOverviewTab'
 
@@ -78,7 +79,15 @@ export default function CompanyInlineTabPanel({
           />
         )}
         {activeSubTab === 'info' && (
-          <CompanyInfoTab company={company} companyMembers={companyMembers} masterUser={masterUser} />
+          <div className="space-y-4">
+            <DemoCompanyManagerCard
+              company_code={company.id}
+              companyName={company.company_name}
+              isDemoMode={company.isDemoMode}
+              demoExpiresAt={company.demo_expires_at}
+            />
+            <CompanyInfoTab company={company} companyMembers={companyMembers} masterUser={masterUser} />
+          </div>
         )}
         {activeSubTab === 'subscription' && (
           <CompanySubscriptionTab

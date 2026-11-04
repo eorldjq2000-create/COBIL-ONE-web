@@ -6,6 +6,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { purgePortalForCompany } from '@/lib/portal/portalPurge';
 import { isAuthorizedCron } from '@/lib/cronAuth';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
+import { purgeExpiredDemoCompanies } from '@/lib/demo/demoCompanyService';
 import {
   COMPANY_TOMBSTONE_FIELDS,
   RETAINED_COMPANY_SUBCOLLECTIONS,
@@ -54,8 +55,6 @@ async function handleGet(request: Request | NextRequest) {
     let companiesPurged = 0;
     let usersPurged = 0;
 
-    // 1. 탈퇴 회사 파기: status == 'DELETED' 대상 중 기한 경과 1개사만 처리
-    // ponytail: 무료 요금제 람다 실행시간 및 Firestore 쓰기 한도를 고려하여 1회 1개사만 파기. 대량 처리 필요 시 배치 크기 파라미터화 또는 대기열 워커로 확장.
     const companiesSnap = await db.collection('Companies').where('status', '==', 'DELETED').get();
     let targetCompanyDoc: FirebaseFirestore.DocumentSnapshot | null = null;
 
@@ -64,7 +63,7 @@ async function handleGet(request: Request | NextRequest) {
       if (data.status === 'PURGED') continue;
       if (isDue(data.purge_after, now)) {
         targetCompanyDoc = doc;
-        break; // 한 번에 1개만 처리
+        break;
       }
     }
 
@@ -77,15 +76,12 @@ async function handleGet(request: Request | NextRequest) {
       const subNames = subcollections.map((c) => c.id);
       const toDeleteNames = subcollectionsToDelete(subNames);
 
-      // (1) processedPayments를 제외한 하위 컬렉션 재귀 삭제
-      // recursiveDelete 가 throw 되면 회사 문서를 PURGED 로 바꾸지 않고 중단됨
       for (const subRef of subcollections) {
         if (toDeleteNames.includes(subRef.id)) {
           await db.recursiveDelete(subRef);
         }
       }
 
-      // WebhookConfigs 및 PublicApiKeys 삭제 (실패 시 PURGED로 변경하지 않고 중단)
       await db.collection('WebhookConfigs').doc(companyId).delete();
       const keysSnap = await db.collection('PublicApiKeys').where('company_code', '==', companyId).get();
       for (const keyDoc of keysSnap.docs) {
@@ -94,7 +90,6 @@ async function handleGet(request: Request | NextRequest) {
 
       await purgePortalForCompany(db, getAuth(getAdminApp()), companyId);
 
-      // (2) 회사 문서 tombstone + PURGED 완전 덮어쓰기
       const purgedCompanyData = {
         ...tombstone(companyData, COMPANY_TOMBSTONE_FIELDS),
         status: 'PURGED',
@@ -104,7 +99,6 @@ async function handleGet(request: Request | NextRequest) {
       await companyRef.set(purgedCompanyData);
       companiesPurged = 1;
 
-      // (3) WORM 감사 로그 기록 (실패해도 파기는 완료되었으므로 에러 로그만 남김)
       try {
         await logWORMEvent({
           company_code: companyId,
@@ -120,8 +114,6 @@ async function handleGet(request: Request | NextRequest) {
       }
     }
 
-    // 2. 탈퇴 사용자 파기: status == 'WITHDRAWN' 대상 중 90일 경과자 (최대 500명)
-    // ponytail: status + withdrawn_at 복합 인덱스 필요 방지를 위해 orderBy 대신 limit 500으로 올려 기한 미도래 사용자 뒤의 파기 대상이 누락되지 않도록 처리
     const usersSnap = await db.collection('Users').where('status', '==', 'WITHDRAWN').limit(500).get();
 
     for (const userDoc of usersSnap.docs) {
@@ -143,7 +135,15 @@ async function handleGet(request: Request | NextRequest) {
       usersPurged++;
     }
 
-    return NextResponse.json({ success: true, companiesPurged, usersPurged });
+    let demoCompaniesPurged = 0;
+    try {
+      const demoResult = await purgeExpiredDemoCompanies(db, now);
+      demoCompaniesPurged = demoResult.count;
+    } catch (demoErr) {
+      console.error('[company-purge] Demo purge failed:', demoErr);
+    }
+
+    return NextResponse.json({ success: true, companiesPurged, usersPurged, demoCompaniesPurged });
   } catch (error: unknown) {
     return apiError(error);
   }
