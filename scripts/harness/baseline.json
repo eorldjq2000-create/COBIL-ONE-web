@@ -1,8 +1,8 @@
 {
   "maxFilesOver200": 0,
-  "maxMissingI18nKeys": 100,
-  "maxHardcodedKoreanJsx": 581,
-  "maxDynamicI18nCalls": 93,
+  "maxMissingI18nKeys": 0,
+  "maxHardcodedKoreanJsx": 466,
+  "maxDynamicI18nCalls": 92,
   "maxSecretFindings": 0,
   "audit": {
     "critical": 0,

@@ -3,7 +3,8 @@
 import React from "react"
 import { Plus, X } from "lucide-react"
 import { OrderFormType } from "@/hooks/useProduction"
-import ModalPortal from '@/components/common/ModalPortal';
+import ModalPortal from '@/components/common/ModalPortal'
+import { useLanguage } from "@/contexts/LanguageContext"
 
 interface ProductionOrderFormModalProps {
   showOrderForm: boolean
@@ -24,6 +25,7 @@ export default function ProductionOrderFormModal({
   warehouses,
   boms,
 }: ProductionOrderFormModalProps) {
+  const { t } = useLanguage()
   if (!showOrderForm) return null
 
   return (
@@ -32,7 +34,7 @@ export default function ProductionOrderFormModal({
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800 overflow-hidden">
         <div className="flex items-center justify-between p-5 border-b bg-gray-50/50 dark:bg-neutral-800/30 border-gray-100 dark:border-neutral-800">
           <h2 className="font-bold text-lg flex items-center gap-2">
-            <Plus className="w-5 h-5 text-indigo-500" /> 생산지시 발령
+            <Plus className="w-5 h-5 text-indigo-500" /> {t('생산지시 발령')}
           </h2>
           <button
             onClick={() => setShowOrderForm(false)}
@@ -43,24 +45,30 @@ export default function ProductionOrderFormModal({
         </div>
         <form onSubmit={handleOrderCreate} className="p-5 space-y-4">
           <div>
-            <label htmlFor="productionorderformmodal-select-1" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">대상 창고 지정 *</label>
+            <label htmlFor="productionorderformmodal-select-1" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">
+              {t('대상 창고 지정 *')}
+            </label>
             <select id="productionorderformmodal-select-1"
               required
               value={orderForm.warehouse_id}
               onChange={(e) => setOrderForm((f) => ({ ...f, warehouse_id: e.target.value }))}
               className="w-full px-3 py-2.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm bg-gray-50 dark:bg-neutral-800 focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer"
             >
-              <option value="">-- 창고 선택 --</option>
+              <option value="">{t('-- 창고 선택 --')}</option>
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name}
                 </option>
               ))}
             </select>
-            <p className="text-xs text-gray-500 mt-1 pl-1">* 이 창고에서 자재가 출고되고 완성품이 입고됩니다.</p>
+            <p className="text-xs text-gray-500 mt-1 pl-1">
+              {t('* 이 창고에서 자재가 출고되고 완성품이 입고됩니다.')}
+            </p>
           </div>
           <div>
-            <label htmlFor="productionorderformmodal-bom-2" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">생산할 제품 (BOM 선택) *</label>
+            <label htmlFor="productionorderformmodal-bom-2" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">
+              {t('생산할 제품 (BOM 선택) *')}
+            </label>
             <select id="productionorderformmodal-bom-2"
               required
               value={orderForm.bom_id}
@@ -74,17 +82,19 @@ export default function ProductionOrderFormModal({
               }}
               className="w-full px-3 py-2.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm bg-white dark:bg-neutral-900 focus:ring-2 focus:ring-indigo-500 outline-none"
             >
-              <option value="">BOM을 선택하세요</option>
+              <option value="">{t('BOM을 선택하세요')}</option>
               {boms.map((b) => (
                 <option key={b.id} value={b.id}>
-                  [{b.warehouse_name || "미지정"}] {b.product_name}
+                  [{b.warehouse_name || t("미지정")}] {b.product_name}
                 </option>
               ))}
             </select>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="productionorderformmodal-input-3" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">생산 수량 *</label>
+              <label htmlFor="productionorderformmodal-input-3" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">
+                {t('생산 수량 *')}
+              </label>
               <input id="productionorderformmodal-input-3"
                 required
                 type="number"
@@ -92,11 +102,13 @@ export default function ProductionOrderFormModal({
                 value={orderForm.qty}
                 onChange={(e) => setOrderForm((f) => ({ ...f, qty: e.target.value }))}
                 className="w-full px-3 py-2.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm bg-transparent focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-indigo-600"
-                placeholder="예: 100"
+                placeholder={t('예: 100')}
               />
             </div>
             <div>
-              <label htmlFor="productionorderformmodal-input-4" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">완료 목표일 *</label>
+              <label htmlFor="productionorderformmodal-input-4" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">
+                {t('완료 목표일 *')}
+              </label>
               <input id="productionorderformmodal-input-4"
                 required
                 type="date"
@@ -114,7 +126,7 @@ export default function ProductionOrderFormModal({
               return (
                 <div className="bg-blue-50 dark:bg-blue-900/20 rounded-xl p-4 border border-blue-100 dark:border-blue-800">
                   <p className="text-sm font-bold text-blue-800 dark:text-blue-300 mb-2 flex items-center gap-1">
-                    📊 필요 자재 역산 결과 ({orderForm.qty}개 기준)
+                    {t('📊 필요 자재 역산 결과 ({qty}개 기준)').replace('{qty}', String(orderForm.qty))}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     {bom.materials?.map((m: any, i: number) => (
@@ -140,13 +152,13 @@ export default function ProductionOrderFormModal({
               onClick={() => setShowOrderForm(false)}
               className="flex-1 py-3 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors"
             >
-              취소
+              {t('취소')}
             </button>
             <button
               type="submit"
               className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md transition-all active:scale-[0.98]"
             >
-              지시 확정하기
+              {t('지시 확정하기')}
             </button>
           </div>
         </form>

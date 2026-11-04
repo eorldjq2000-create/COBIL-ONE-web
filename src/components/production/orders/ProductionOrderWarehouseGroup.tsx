@@ -2,6 +2,7 @@
 
 import React from "react"
 import { ChevronRight, Play, CheckCircle, ArrowRightLeft, Layers } from "lucide-react"
+import { useLanguage } from "@/contexts/LanguageContext"
 
 interface ProductionOrderWarehouseGroupProps {
   warehouseId: string
@@ -34,8 +35,9 @@ export default function ProductionOrderWarehouseGroup({
   setShowOrderMoveModal,
   handleStatusChange,
 }: ProductionOrderWarehouseGroupProps) {
-  const getWarehouseName = (id: string) => warehouses.find((w) => w.id === id)?.name || id || "미지정"
-  const warehouseName = warehouseId === "__none__" ? "미지정" : getWarehouseName(warehouseId)
+  const { t } = useLanguage()
+  const getWarehouseName = (id: string) => warehouses.find((w) => w.id === id)?.name || id || t("미지정")
+  const warehouseName = warehouseId === "__none__" ? t("미지정") : getWarehouseName(warehouseId)
 
   const inProgress = groupOrders.filter((o) => o.status === "IN_PROGRESS").length
   const planned = groupOrders.filter((o) => o.status === "PLANNED").length
@@ -49,13 +51,17 @@ export default function ProductionOrderWarehouseGroup({
       >
         <div className="flex items-center gap-2">
           <ChevronRight className={`w-4 h-4 text-gray-400 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
-          <span className="font-bold text-gray-900 dark:text-white text-base">{warehouseName} 생산라인</span>
-          <span className="text-xs text-gray-400 ml-1">총 {groupOrders.length}건</span>
+          <span className="font-bold text-gray-900 dark:text-white text-base">
+            {t('{name} 생산라인').replace('{name}', warehouseName)}
+          </span>
+          <span className="text-xs text-gray-400 ml-1">
+            {t('총 {count}건').replace('{count}', String(groupOrders.length))}
+          </span>
         </div>
         <div className="flex items-center gap-2 text-xs">
-          {planned > 0 && <span className="bg-gray-100 dark:bg-neutral-800 px-2 py-0.5 rounded text-gray-600 font-medium">대기 {planned}</span>}
-          {inProgress > 0 && <span className="bg-blue-100 dark:bg-blue-900/30 px-2 py-0.5 rounded text-blue-700 dark:text-blue-400 font-bold animate-pulse">생산중 {inProgress}</span>}
-          {completed > 0 && <span className="bg-green-100 dark:bg-green-900/30 px-2 py-0.5 rounded text-green-700 dark:text-green-400 font-bold">완료 {completed}</span>}
+          {planned > 0 && <span className="bg-gray-100 dark:bg-neutral-800 px-2 py-0.5 rounded text-gray-600 font-medium">{t('대기 {count}').replace('{count}', String(planned))}</span>}
+          {inProgress > 0 && <span className="bg-blue-100 dark:bg-blue-900/30 px-2 py-0.5 rounded text-blue-700 dark:text-blue-400 font-bold animate-pulse">{t('생산중 {count}').replace('{count}', String(inProgress))}</span>}
+          {completed > 0 && <span className="bg-green-100 dark:bg-green-900/30 px-2 py-0.5 rounded text-green-700 dark:text-green-400 font-bold">{t('완료 {count}').replace('{count}', String(completed))}</span>}
         </div>
       </div>
 
@@ -70,16 +76,18 @@ export default function ProductionOrderWarehouseGroup({
                 <div className="flex items-center gap-2 flex-wrap">
                   <strong className="text-gray-900 dark:text-white text-base">{o.product_name}</strong>
                   <span className={`text-[11px] px-2 py-0.5 rounded-full ${STATUS_COLOR[o.status] || ""}`}>
-                    {STATUS_MAP[o.status] || o.status}
+                    {STATUS_MAP[o.status] ? t(STATUS_MAP[o.status]) : o.status}
                   </span>
-                  <span className="text-xs text-gray-400 font-mono">기안: {o.creator_name || "관리자"}</span>
+                  <span className="text-xs text-gray-400 font-mono">
+                    {t('기안: {name}').replace('{name}', o.creator_name || t("관리자"))}
+                  </span>
                 </div>
                 <div className="flex items-center gap-4 text-xs text-gray-500 flex-wrap">
                   <span>
-                    계획수량: <strong className="text-gray-800 dark:text-neutral-200">{o.planned_qty}개</strong>
+                    {t('계획수량: ')}<strong className="text-gray-800 dark:text-neutral-200">{t('{qty}개').replace('{qty}', String(o.planned_qty))}</strong>
                   </span>
                   <span>
-                    목표완료일: <strong className="text-gray-850 dark:text-neutral-250">{o.planned_date}</strong>
+                    {t('목표완료일: ')}<strong className="text-gray-850 dark:text-neutral-250">{o.planned_date}</strong>
                   </span>
                   {o.memo && <span className="text-neutral-400 italic">"{o.memo}"</span>}
                 </div>
@@ -88,7 +96,7 @@ export default function ProductionOrderWarehouseGroup({
                 {o.required_materials && o.required_materials.length > 0 && (
                   <div className="mt-2 bg-gray-50 dark:bg-neutral-950 p-2.5 rounded-lg border border-gray-100 dark:border-neutral-850 max-w-lg">
                     <p className="text-[10px] font-bold text-gray-400 uppercase flex items-center gap-1 mb-1.5">
-                      <Layers className="w-3 h-3" /> 투입 소요 자재 목록
+                      <Layers className="w-3 h-3" /> {t('투입 소요 자재 목록')}
                     </p>
                     <div className="grid grid-cols-2 gap-1.5">
                       {o.required_materials.map((m: any, i: number) => (
@@ -115,9 +123,9 @@ export default function ProductionOrderWarehouseGroup({
                       setShowOrderMoveModal({ id: o.id, current_warehouse: o.warehouse_id })
                     }}
                     className="px-3 py-2 border border-gray-200 dark:border-neutral-700 hover:bg-gray-100 dark:hover:bg-neutral-850 text-gray-600 dark:text-gray-300 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors"
-                    title="작업 창고 변경"
+                    title={t('작업 창고 변경')}
                   >
-                    <ArrowRightLeft className="w-3.5 h-3.5" /> 라인 이동
+                    <ArrowRightLeft className="w-3.5 h-3.5" /> {t('라인 이동')}
                   </button>
                 )}
                 {o.status === "PLANNED" && (
@@ -125,7 +133,7 @@ export default function ProductionOrderWarehouseGroup({
                     onClick={() => handleStatusChange(o, "PLANNED")}
                     className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400 dark:hover:bg-indigo-900/30 rounded-lg text-xs font-bold flex items-center gap-1 transition-all"
                   >
-                    <Play className="w-3.5 h-3.5" /> 생산 시작
+                    <Play className="w-3.5 h-3.5" /> {t('생산 시작')}
                   </button>
                 )}
                 {o.status === "IN_PROGRESS" && (
@@ -133,7 +141,7 @@ export default function ProductionOrderWarehouseGroup({
                     onClick={() => handleStatusChange(o, "IN_PROGRESS")}
                     className="px-3 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition-all shadow shadow-green-500/10"
                   >
-                    <CheckCircle className="w-3.5 h-3.5" /> 생산 완료
+                    <CheckCircle className="w-3.5 h-3.5" /> {t('생산 완료')}
                   </button>
                 )}
               </div>

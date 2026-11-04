@@ -17,12 +17,12 @@ export default function MobileSettingsContent() {
   const params = useParams();
   const lang = (params?.lang as string) || "ko";
   const { appUser } = useAuth();
-  const { setLang } = useLanguage();
+  const { t, setLang } = useLanguage();
   const { theme, setTheme, swipeSensitivity, handleSaveSwipeSensitivity } = useAppPreferences();
   const { mounted: quickMounted, actions: quickActions, toggleAction } = useMobileQuickSettings();
   const { flushQueue } = useOfflineSyncQueueContext();
 
-  const [cacheSize, setCacheSize] = useState<string>("조회중...");
+  const [cacheSize, setCacheSize] = useState<string>("");
   const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
@@ -61,10 +61,10 @@ export default function MobileSettingsContent() {
     setIsSyncing(true);
     try {
       await flushQueue();
-      toast.success("오프라인 큐 수동 동기화가 완료되었습니다.");
+      toast.success(t("오프라인 큐 수동 동기화가 완료되었습니다."));
     } catch (err) {
       console.error("[SYNC_ERROR]", err);
-      toast.error("동기화 처리 중 오류가 발생했습니다.");
+      toast.error(t("동기화 처리 중 오류가 발생했습니다."));
     } finally {
       setIsSyncing(false);
     }
@@ -76,14 +76,14 @@ export default function MobileSettingsContent() {
         const keys = await caches.keys();
         await Promise.all(keys.map(k => caches.delete(k)));
         await updateCacheEstimate();
-        toast.success("모바일 캐시 데이터가 실제 삭제 정리되었습니다.");
+        toast.success(t("모바일 캐시 데이터가 실제 삭제 정리되었습니다."));
       } catch (e) {
         console.error("[CACHE_CLEAR_ERROR]", e);
-        toast.error("캐시 정리 중 오류가 발생했습니다.");
+        toast.error(t("캐시 정리 중 오류가 발생했습니다."));
       }
     } else {
       setCacheSize("0 MB");
-      toast.success("모바일 캐시 데이터가 정리되었습니다.");
+      toast.success(t("모바일 캐시 데이터가 정리되었습니다."));
     }
   };
 
@@ -96,7 +96,7 @@ export default function MobileSettingsContent() {
           </button>
           <MobileHeaderLogo />
         </div>
-        <h1 className="text-base font-bold text-neutral-800 dark:text-neutral-200">설정</h1>
+        <h1 className="text-base font-bold text-neutral-800 dark:text-neutral-200">{t("설정")}</h1>
       </header>
 
       <main className="p-4 space-y-4 max-w-lg mx-auto">
@@ -107,10 +107,10 @@ export default function MobileSettingsContent() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm">{appUser?.user_name || "사원"}</span>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-semibold">{appUser?.rank || "담당자"}</span>
+                <span className="font-bold text-sm">{appUser?.user_name || t("사원")}</span>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-semibold">{appUser?.rank || t("담당자")}</span>
               </div>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">{appUser?.company_name || "코빌원"} · {appUser?.email}</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">{appUser?.company_name || t("코빌원")} · {appUser?.email}</p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
@@ -118,14 +118,13 @@ export default function MobileSettingsContent() {
           </span>
         </section>
 
-        {/* ⚡ 모바일 퀵 메뉴 커스텀 설정 */}
         {quickMounted && (
           <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
-            <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><Zap className="w-3.5 h-3.5 text-blue-500" /> 모바일 퀵 메뉴 커스텀</h2>
+            <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><Zap className="w-3.5 h-3.5 text-blue-500" /> {t("모바일 퀵 메뉴 커스텀")}</h2>
             <div className="space-y-2 pt-1">
               {quickActions.map(action => (
                 <div key={action.id} className="flex items-center justify-between text-xs p-2 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
-                  <span className="font-bold">{action.label}</span>
+                  <span className="font-bold">{t(action.label)}</span>
                   <input type="checkbox" checked={action.enabled} onChange={() => toggleAction(action.id)} className="w-4 h-4 accent-blue-600 rounded cursor-pointer" />
                 </div>
               ))}
@@ -134,27 +133,27 @@ export default function MobileSettingsContent() {
         )}
 
         <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
-          <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><Globe className="w-3.5 h-3.5" /> 일반 & 화면 설정</h2>
+          <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><Globe className="w-3.5 h-3.5" /> {t("일반 & 화면 설정")}</h2>
           <div className="flex items-center justify-between text-xs pt-1">
-            <span className="font-medium">다국어 선택</span>
+            <span className="font-medium">{t("다국어 선택")}</span>
             <div className="flex gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg">
-              {[["KO", "한국어"], ["EN", "EN"], ["JP", "JP"], ["ZH", "ZH"]].map(([code, label]) => (
+              {[["KO", t("한국어")], ["EN", "EN"], ["JP", "JP"], ["ZH", "ZH"]].map(([code, label]) => (
                 <button key={code} onClick={() => handleLangChange(code)} className={`px-2 py-1 rounded-md font-bold transition-all ${lang.toUpperCase() === code ? "bg-white dark:bg-neutral-700 shadow-xs text-indigo-600 dark:text-indigo-400" : "text-neutral-500"}`}>{label}</button>
               ))}
             </div>
           </div>
           <div className="flex items-center justify-between text-xs pt-2 border-t border-neutral-100 dark:border-neutral-800">
-            <span className="font-medium">화면 테마 토글</span>
+            <span className="font-medium">{t("화면 테마 토글")}</span>
             <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="p-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center gap-1.5 font-bold">
-              {theme === "dark" ? <Moon className="w-4 h-4 text-amber-400" /> : <Sun className="w-4 h-4 text-amber-500" />} {theme === "dark" ? "다크 모드" : "라이트 모드"}
+              {theme === "dark" ? <Moon className="w-4 h-4 text-amber-400" /> : <Sun className="w-4 h-4 text-amber-500" />} {theme === "dark" ? t("다크 모드") : t("라이트 모드")}
             </button>
           </div>
         </section>
 
         <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
-          <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><Hand className="w-3.5 h-3.5" /> 스와이프 제스처 민감도 (Gesture)</h2>
+          <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><Hand className="w-3.5 h-3.5" /> {t("스와이프 제스처 민감도 (Gesture)")}</h2>
           <div className="grid grid-cols-2 gap-2 pt-1">
-            {[["높음 (30px)", "30"], ["보통 (50px)", "medium"], ["낮음 (80px)", "80"], ["끄기 (OFF)", "off"]].map(([label, val]) => (
+            {[[t("높음 (30px)"), "30"], [t("보통 (50px)"), "medium"], [t("낮음 (80px)"), "80"], [t("끄기 (OFF)"), "off"]].map(([label, val]) => (
               <button key={val} onClick={() => handleSaveSwipeSensitivity(val)} className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition-all ${swipeSensitivity === val ? "border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400" : "border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800"}`}>
                 <span>{label}</span>
                 {swipeSensitivity === val && <Check className="w-3.5 h-3.5" />}
@@ -164,24 +163,24 @@ export default function MobileSettingsContent() {
         </section>
 
         <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
-          <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 text-indigo-500" /> 보안 & 감사 무결성</h2>
+          <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 text-indigo-500" /> {t("보안 & 감사 무결성")}</h2>
           <button 
             onClick={() => router.push(`/${lang}/settings/compliance/worm`)} 
             className="w-full p-3 bg-indigo-50/60 dark:bg-indigo-950/40 rounded-xl border border-indigo-100 dark:border-indigo-900 flex items-center justify-between text-xs font-bold text-indigo-600 dark:text-indigo-400"
           >
-            <span>WORM 감사 로그 조회</span>
+            <span>{t("WORM 감사 로그 조회")}</span>
             <ChevronLeft className="w-4 h-4 rotate-180" />
           </button>
         </section>
 
         <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
-          <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" /> 오프라인 샌드박스 & 캐시</h2>
+          <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" /> {t("오프라인 샌드박스 & 캐시")}</h2>
           <div className="flex items-center justify-between text-xs pt-1">
             <button onClick={handleManualSync} disabled={isSyncing} className="px-3 py-1.5 bg-neutral-100 dark:bg-neutral-800 rounded-lg font-bold flex items-center gap-1.5 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors">
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} /> 수동 동기화
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} /> {t("수동 동기화")}
             </button>
             <button onClick={handleClearCache} className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 text-rose-600 font-bold flex items-center gap-1.5 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors">
-              <Trash2 className="w-3.5 h-3.5" /> 캐시 정리 ({cacheSize})
+              <Trash2 className="w-3.5 h-3.5" /> {t("캐시 정리")}{cacheSize ? ` (${cacheSize})` : ""}
             </button>
           </div>
         </section>

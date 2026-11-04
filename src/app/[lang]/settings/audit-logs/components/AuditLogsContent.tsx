@@ -1,6 +1,7 @@
 "use client"
 import React, { useState, useEffect } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
+import { useLanguage } from '@/contexts/LanguageContext'
 import { db } from '@/lib/firebase'
 import { collection, query, orderBy, limit, startAfter, getDocs, where } from 'firebase/firestore'
 import { toast } from 'sonner'
@@ -21,6 +22,7 @@ interface AuditLog {
 }
 
 export default function AuditLogsContent() {
+  const { t } = useLanguage()
   const { appUser } = useAuth()
   const [logs, setLogs] = useState<AuditLog[]>([])
   const [loading, setLoading] = useState(true)
@@ -49,36 +51,18 @@ export default function AuditLogsContent() {
 
     try {
       const constraints: any[] = []
-      
-      // 🚀 Dynamic Query Branch handling
-      if (branchFilter !== 'ALL') {
-        constraints.push(where('branch_code', '==', branchFilter))
-      }
-      if (moduleFilter !== 'ALL') {
-        constraints.push(where('module', '==', moduleFilter))
-      }
-      if (actionFilter !== 'ALL') {
-        constraints.push(where('action', '==', actionFilter))
-      }
+      if (branchFilter !== 'ALL') constraints.push(where('branch_code', '==', branchFilter))
+      if (moduleFilter !== 'ALL') constraints.push(where('module', '==', moduleFilter))
+      if (actionFilter !== 'ALL') constraints.push(where('action', '==', actionFilter))
       if (searchKeyword.trim() !== '') {
-        // searchTokens 소문자/특수문자 정규화 매칭
         const normalizedKeyword = searchKeyword.toLowerCase().replace(/-/g, '').replace(/\s/g, '')
         constraints.push(where('searchTokens', 'array-contains', normalizedKeyword))
       }
-
       constraints.push(orderBy('created_at', 'desc'))
-      
-      if (!reset && lastVisible) {
-        constraints.push(startAfter(lastVisible))
-      }
-      
+      if (!reset && lastVisible) constraints.push(startAfter(lastVisible))
       constraints.push(limit(50))
 
-      const q = query(
-        collection(db, "Companies", appUser.company_code, "AuditLogs"),
-        ...constraints
-      )
-
+      const q = query(collection(db, "Companies", appUser.company_code, "AuditLogs"), ...constraints)
       const snap = await getDocs(q)
       const data = snap.docs.map(d => ({ id: d.id, ...d.data() } as AuditLog))
 
@@ -88,13 +72,11 @@ export default function AuditLogsContent() {
         setLogs(prev => [...prev, ...data])
       }
 
-      if (snap.docs.length > 0) {
-        setLastVisible(snap.docs[snap.docs.length - 1])
-      }
+      if (snap.docs.length > 0) setLastVisible(snap.docs[snap.docs.length - 1])
       setHasMore(snap.docs.length === 50)
     } catch (err) {
       console.error(err)
-      toast.error('로그를 불러오는데 실패했습니다.')
+      toast.error(t('로그를 불러오는데 실패했습니다.'))
     } finally {
       setLoading(false)
       setIsLoadingMore(false)
@@ -113,35 +95,35 @@ export default function AuditLogsContent() {
     return d.toLocaleString('ko-KR')
   }
 
-  if (loading && logs.length === 0) return <div className="p-4">Loading...</div>
+  if (loading && logs.length === 0) return <div className="p-4">{t('로딩 중...')}</div>
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>전체 감사 로그 (CCTV)</CardTitle>
+          <CardTitle>{t('전체 감사 로그 (CCTV)')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex gap-4 mb-6 flex-wrap">
             <select className="border p-2 rounded" value={branchFilter} onChange={e => setBranchFilter(e.target.value)}>
-              <option value="ALL">전체 지점</option>
-              <option value="HQ">본사</option>
-              <option value="A지점">A지점</option>
+              <option value="ALL">{t('전체 지점')}</option>
+              <option value="HQ">{t('본사')}</option>
+              <option value="A지점">{t('A지점')}</option>
             </select>
             <select className="border p-2 rounded" value={moduleFilter} onChange={e => setModuleFilter(e.target.value)}>
-              <option value="ALL">전체 모듈</option>
-              <option value="SalesOrders">영업수주</option>
-              <option value="JournalEntries">회계전표</option>
+              <option value="ALL">{t('전체 모듈')}</option>
+              <option value="SalesOrders">{t('영업수주')}</option>
+              <option value="JournalEntries">{t('회계전표')}</option>
             </select>
             <select className="border p-2 rounded" value={actionFilter} onChange={e => setActionFilter(e.target.value)}>
-              <option value="ALL">전체 액션</option>
-              <option value="CREATE">생성 (CREATE)</option>
-              <option value="UPDATE">수정 (UPDATE)</option>
-              <option value="DELETE">삭제 (DELETE)</option>
+              <option value="ALL">{t('전체 액션')}</option>
+              <option value="CREATE">{t('생성 (CREATE)')}</option>
+              <option value="UPDATE">{t('수정 (UPDATE)')}</option>
+              <option value="DELETE">{t('삭제 (DELETE)')}</option>
             </select>
             <input 
               type="text" 
-              placeholder="실시간 통합 검색 (이름, 전표번호 등)" 
+              placeholder={t('실시간 통합 검색 (이름, 전표번호 등)')}
               className="border p-2 rounded flex-1 min-w-[200px]"
               value={searchKeyword}
               onChange={e => setSearchKeyword(e.target.value)}
@@ -152,12 +134,12 @@ export default function AuditLogsContent() {
             <table className="w-full text-sm text-left text-gray-500 dark:text-neutral-400">
               <thead className="text-xs text-gray-700 dark:text-neutral-300 uppercase bg-gray-50">
                 <tr>
-                  <th className="px-4 py-3">작업 일시</th>
-                  <th className="px-4 py-3">작업자</th>
-                  <th className="px-4 py-3">지점명</th>
-                  <th className="px-4 py-3">모듈</th>
-                  <th className="px-4 py-3">액션</th>
-                  <th className="px-4 py-3">대상 문서 ID</th>
+                  <th className="px-4 py-3">{t('작업 일시')}</th>
+                  <th className="px-4 py-3">{t('작업자')}</th>
+                  <th className="px-4 py-3">{t('지점명')}</th>
+                  <th className="px-4 py-3">{t('모듈')}</th>
+                  <th className="px-4 py-3">{t('액션')}</th>
+                  <th className="px-4 py-3">{t('대상 문서 ID')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -186,7 +168,7 @@ export default function AuditLogsContent() {
                 disabled={isLoadingMore}
                 className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
               >
-                {isLoadingMore ? '로딩중...' : '더보기 (Load More)'}
+                {isLoadingMore ? t('로딩중...') : t('더보기 (Load More)')}
               </button>
             </div>
           )}
