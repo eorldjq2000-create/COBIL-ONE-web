@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { Target, Plus } from "lucide-react";
+import { Target, Plus, Loader2 } from "lucide-react";
 
 import { CrmOpportunitiesTab } from "./crm/CrmOpportunitiesTab";
 import { CrmLeadsTab } from "./crm/CrmLeadsTab";
@@ -18,7 +18,7 @@ interface SalesCrmFrameProps {
 export default function SalesCrmFrame({ canWrite = true }: SalesCrmFrameProps) {
   const { t } = useLanguage();
   const {
-    activeTab, setActiveTab, opportunities, leads, customers,
+    activeTab, setActiveTab, opportunities, leads, customers, loading,
     showOppModal, setShowOppModal, showLeadModal, setShowLeadModal,
     leadForm, setLeadForm, oppForm, setOppForm,
     fetchCrmData, handleCreateLead, handleCreateOpp, handleAdvanceStage,
@@ -95,6 +95,13 @@ export default function SalesCrmFrame({ canWrite = true }: SalesCrmFrameProps) {
       </div>
 
       {/* 탭별 뷰 컴포넌트 */}
+      {loading ? (
+        <div className="flex-1 flex flex-col items-center justify-center p-12 text-neutral-400 space-y-3 bg-white dark:bg-neutral-800/50 rounded-2xl border border-neutral-200 dark:border-neutral-800">
+          <Loader2 className="w-6 h-6 animate-spin text-indigo-600 dark:text-indigo-400" />
+          <p className="text-xs font-medium">{t("데이터를 불러오는 중...")}</p>
+        </div>
+      ) : (
+        <>
       {activeTab === "opportunities" && (
         <div className={canWrite ? "flex-1 flex flex-col" : "flex-1 flex flex-col [&_button]:hidden"}>
           <CrmOpportunitiesTab
@@ -105,6 +112,8 @@ export default function SalesCrmFrame({ canWrite = true }: SalesCrmFrameProps) {
       )}
       {activeTab === "leads" && <CrmLeadsTab leads={leads} canWrite={canWrite} onRefresh={fetchCrmData} />}
       {activeTab === "customers" && <CrmCustomersTab customers={customers} canWrite={canWrite} onRefresh={fetchCrmData} />}
+        </>
+      )}
 
       {/* 모달 컴포넌트 */}
       <CrmLeadModal

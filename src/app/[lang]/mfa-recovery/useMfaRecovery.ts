@@ -23,47 +23,6 @@ export function useMfaRecovery() {
   const [copied, setCopied] = useState(false);
   const [codesCopied, setCodesCopied] = useState(false);
 
-  useEffect(() => {
-    const run = async () => {
-      if (!isSignInWithEmailLink(auth, window.location.href)) {
-        toast.error(t("유효하지 않은 복구 링크입니다."));
-        router.push("/login");
-        return;
-      }
-      const email = window.localStorage.getItem("mfaRecoveryEmail");
-      if (!email) {
-        setStatus("need-email");
-        return;
-      }
-      await completeSignIn(email);
-    };
-    run();
-  }, []);
-
-  const completeSignIn = async (emailToUse: string) => {
-    setLoading(true);
-    try {
-      await signInWithEmailLink(auth, emailToUse, window.location.href);
-      window.localStorage.removeItem("mfaRecoveryEmail");
-      await generateSecret();
-    } catch (err: any) {
-      console.error("Email link sign in error:", err);
-      toast.error(t("이메일 인증에 실패했습니다: ") + (err.message || ""));
-      setStatus("need-email");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleManualEmailSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!emailInput.trim()) {
-      toast.error(t("이메일을 입력해주세요."));
-      return;
-    }
-    completeSignIn(emailInput.trim());
-  };
-
   const generateSecret = async () => {
     const user = auth.currentUser;
     if (!user) {
@@ -92,6 +51,47 @@ export function useMfaRecovery() {
       console.error("MFA secret setup error:", err);
       toast.error(t("보안키 발급 중 오류가 발생했습니다."));
     }
+  };
+
+  const completeSignIn = async (emailToUse: string) => {
+    setLoading(true);
+    try {
+      await signInWithEmailLink(auth, emailToUse, window.location.href);
+      window.localStorage.removeItem("mfaRecoveryEmail");
+      await generateSecret();
+    } catch (err: any) {
+      console.error("Email link sign in error:", err);
+      toast.error(t("이메일 인증에 실패했습니다: ") + (err.message || ""));
+      setStatus("need-email");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const run = async () => {
+      if (!isSignInWithEmailLink(auth, window.location.href)) {
+        toast.error(t("유효하지 않은 복구 링크입니다."));
+        router.push("/login");
+        return;
+      }
+      const email = window.localStorage.getItem("mfaRecoveryEmail");
+      if (!email) {
+        setStatus("need-email");
+        return;
+      }
+      await completeSignIn(email);
+    };
+    run();
+  }, []);
+
+  const handleManualEmailSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailInput.trim()) {
+      toast.error(t("이메일을 입력해주세요."));
+      return;
+    }
+    completeSignIn(emailInput.trim());
   };
 
   const handleVerify = async (e: React.FormEvent) => {

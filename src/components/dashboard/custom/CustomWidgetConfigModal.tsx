@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { X, Sliders, Check } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { DashboardWidgetVisibility } from "./useCustomDashboardData";
@@ -24,6 +24,12 @@ export function CustomWidgetConfigModal({
 }: CustomWidgetConfigModalProps) {
   const { t } = useLanguage();
   const [config, setConfig] = useState<DashboardWidgetVisibility>(currentVisibility);
+
+  useEffect(() => {
+    if (isOpen) {
+      setConfig(currentVisibility);
+    }
+  }, [isOpen, currentVisibility]);
 
   if (!isOpen) return null;
 

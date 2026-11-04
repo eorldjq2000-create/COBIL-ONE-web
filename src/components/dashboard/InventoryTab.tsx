@@ -30,8 +30,8 @@ interface InventoryTabProps {
   totalPages: number
   currentPage: number
   setCurrentPage: (updater: number | ((p: number) => number)) => void
-  totalCount: number
-  itemsPerPage: number
+  totalCount?: number
+  itemsPerPage?: number
 }
 
 export default function InventoryTab({
@@ -58,6 +58,8 @@ export default function InventoryTab({
   itemsPerPage
 }: InventoryTabProps) {
   const { t } = useLanguage()
+  const resolvedTotalCount = totalCount !== undefined ? totalCount : allItems.length
+  const resolvedItemsPerPage = itemsPerPage !== undefined ? itemsPerPage : 50
 
   return (
     <div className="space-y-6">
@@ -152,8 +154,8 @@ export default function InventoryTab({
           totalPages={totalPages}
           currentPage={currentPage}
           setCurrentPage={setCurrentPage}
-          totalCount={allItems.length}
-          itemsPerPage={50}
+          totalCount={resolvedTotalCount}
+          itemsPerPage={resolvedItemsPerPage}
         />
       </section>
     </div>
