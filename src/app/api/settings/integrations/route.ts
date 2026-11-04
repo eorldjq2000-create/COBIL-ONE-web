@@ -11,6 +11,7 @@ import { toEpochMs } from '@/lib/subscription/trialRule';
 import { isAuditManager } from '@/utils/permissions/auditManager';
 import { resolveTrackingProvider, countApprovedContracts } from '@/lib/integrations/parcelStatusInput';
 import { ALLOWED_CARRIER_CODES } from '@/lib/logistics/parcel/contractInput';
+import { taxProviderMode } from '@/lib/finance/taxInvoice/issueFlow/providerGate.server';
 
 async function getDoc(db: any, path: string) {
   if (typeof db.doc === 'function') {
@@ -68,6 +69,7 @@ export async function GET(req: NextRequest) {
     const vatSnap = await getDoc(adminDb, `Companies/${cc}/Settings/VatApiConfig`);
     const vatData = vatSnap.exists ? vatSnap.data() : null;
     const vatProvider = vatData?.provider || null;
+    const taxInvoiceProvider = typeof adminDb.collection === 'function' ? await taxProviderMode(adminDb) : null;
 
     // 5. env backup bucket
     const backupBucketConfigured = Boolean(process.env.FIRESTORE_BACKUP_BUCKET?.trim());
@@ -123,6 +125,7 @@ export async function GET(req: NextRequest) {
       codefCardEnabled,
       codefCardConnected,
       vatProvider,
+      taxInvoiceProvider,
       backupBucketConfigured,
       publicApiEnabled,
       webhookEnabled,

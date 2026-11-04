@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { vatOf } from "@/lib/sales/orderAmounts"; import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
@@ -10,6 +10,8 @@ import { collection, query, limit, getDocs, doc, getDoc } from "firebase/firesto
 import { TaxInvoice, CardTransaction } from "./tax-finance/types";
 import { useApiConfigState } from "./tax-finance/useApiConfigState";
 import { useTaxSubscriptions } from "./tax-finance/useTaxSubscriptions";
+import { useTaxProviderStatus } from "./tax-finance/useTaxProviderStatus";
+import { invoiceBadge } from "@/lib/finance/taxInvoice/issueFlow/invoiceBadge";
 
 export type { TaxInvoice, CardTransaction };
 
@@ -43,6 +45,9 @@ export function useTaxFinance() {
 
   // 1 & 2. Firestore 실시간 구독 (TaxInvoices & CardTransactions)
   const { taxInvoices, cardLogs, loading } = useTaxSubscriptions(appUser?.company_code ?? undefined);
+  const providerStatus = useTaxProviderStatus(appUser?.company_code ?? undefined);
+  const [autoIssueId, setAutoIssueId] = useState(null as string | null);
+  const clearAutoIssue = useCallback(function clearAutoIssueId() { setAutoIssueId(null); }, []);
 
   // 세금계산서 발급 등록
   const handleCreateTaxInvoice = async (e: React.FormEvent) => {
@@ -97,7 +102,13 @@ export function useTaxFinance() {
         throw new Error(result.error || 'Failed to create tax invoice');
       }
 
-      toast.success('전자세금계산서 발행 연동 준비 중 — 발행 대기로 저장되었습니다.');
+      // 자동 발행이 연결돼 있으면 저장 직후 발행 창을 연다(실제 결과는 발행 응답으로만 안내)
+      if (providerStatus.configured && invoiceType === '매출' && typeof result.id === 'string') {
+        setAutoIssueId(result.id);
+        toast.success(t('대장에 저장되었습니다. 공급받는자 정보를 입력해 발행하세요.'));
+      } else {
+        toast.success(t('대장에 저장되었습니다(국세청 미전송). 자동 발행이 연결되지 않아 홈택스에서 직접 발행해 주세요.'));
+      }
       setClient("");
       setSupplyAmount("");
       setIsModalOpen(false);
@@ -144,8 +155,10 @@ export function useTaxFinance() {
     setIsManualCardModalOpen(true);
   };
 
-  const salesTax = taxInvoices.filter(i => i.type === '매출').reduce((acc, curr) => acc + curr.tax_amount, 0);
-  const purchaseTax = taxInvoices.filter(i => i.type === '매입').reduce((acc, curr) => acc + curr.tax_amount, 0);
+  // 발행취소·시험 발행은 부가세 집계에서 뺀다(displayState.isLedgerCounted)
+  const counted = taxInvoices.filter((inv) => invoiceBadge(inv).isLedgerCounted);
+  const salesTax = counted.filter(i => i.type === '매출').reduce((acc, curr) => acc + curr.tax_amount, 0);
+  const purchaseTax = counted.filter(i => i.type === '매입').reduce((acc, curr) => acc + curr.tax_amount, 0);
   const estimatedVatPayable = salesTax - purchaseTax;
 
   return {
@@ -174,6 +187,9 @@ export function useTaxFinance() {
     salesTax,
     purchaseTax,
     estimatedVatPayable,
-    clients
+    clients,
+    providerStatus,
+    autoIssueId,
+    clearAutoIssue,
   };
 }

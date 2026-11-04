@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ArrowLeft, RefreshCw, Sparkles, PencilLine, AlertCircle } from "lucide-react";
+import { ArrowLeft, RefreshCw, Sparkles, PencilLine } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,6 +9,7 @@ import { hasPermission } from '@/utils/permissions/clientPermissions';
 import { useTaxFinance } from '@/hooks/useTaxFinance';
 import TaxModal from '@/components/finance/TaxModal';
 import ManualCardModal from '@/components/finance/ManualCardModal';
+import TaxInvoiceTable from '@/components/finance/tax-invoice/TaxInvoiceTable';
 
 export default function TaxFinanceContent() {
   const { t, formatCurrency } = useLanguage();
@@ -17,10 +18,10 @@ export default function TaxFinanceContent() {
   const {
     activeTab, setActiveTab, taxInvoices, cardLogs, loading, isScraping,
     isModalOpen, setIsModalOpen, isManualCardModalOpen, setIsManualCardModalOpen,
-    isPopbillEnabled, isCodefCardEnabled, invoiceType, setInvoiceType,
+    isCodefCardEnabled, invoiceType, setInvoiceType,
     client, setClient, supplyAmount, setSupplyAmount, isSubmitting,
     handleCreateTaxInvoice, handleRunScraping, handleOpenCardManual,
-    salesTax, purchaseTax, estimatedVatPayable
+    salesTax, purchaseTax, estimatedVatPayable, providerStatus, autoIssueId, clearAutoIssue
   } = useTaxFinance();
 
   return (
@@ -40,21 +41,23 @@ export default function TaxFinanceContent() {
           <button 
             onClick={() => setIsModalOpen(true)} 
             className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs shadow transition ${
-              isPopbillEnabled 
+              providerStatus.configured
                 ? 'bg-blue-600 hover:bg-blue-700 text-white' 
                 : 'bg-neutral-800 hover:bg-neutral-900 dark:bg-neutral-100 dark:hover:bg-white text-white dark:text-neutral-900'
             }`}
           >
-            {isPopbillEnabled ? (
+            {providerStatus.configured ? (
               <Sparkles className="w-4 h-4 text-yellow-300" />
             ) : (
               <PencilLine className="w-4 h-4" />
             )}
-            {t('세금계산서 대장 등록 (국세청 미전송)')}
+            {providerStatus.configured ? t('세금계산서 등록') : t('세금계산서 대장 등록 (국세청 미전송)')}
           </button>
-          {isPopbillEnabled && (
-            <span className="text-[11px] text-neutral-400">
-              {t('팝빌 자동 발행 준비 중')}
+          {providerStatus.loaded && (
+            <span className={`text-[11px] ${providerStatus.configured ? 'text-blue-500' : 'text-neutral-400'}`}>
+              {providerStatus.configured
+                ? (providerStatus.testMode ? t('자동 발행 시험 모드 — 국세청 미전송') : t('자동 발행 연결됨 — 저장 후 목록에서 발행'))
+                : t('자동 발행 미연결 — 홈택스에서 직접 발행 후 대장 기록')}
             </span>
           )}
           {(isCodefCardEnabled || canWriteFinance) && (
@@ -103,53 +106,10 @@ export default function TaxFinanceContent() {
 
       {activeTab === 'vat' ? (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
-          {loading ? <div className="h-16 bg-neutral-100 dark:bg-neutral-800 rounded-xl animate-pulse" /> : taxInvoices.length === 0 ? (
-            <div className="p-8 text-center bg-neutral-50 dark:bg-neutral-950 rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 space-y-3">
-              <AlertCircle className="w-10 h-10 text-neutral-400 mx-auto" />
-              <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('등록된 세금계산서 발행 기록이 없습니다.')}</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[550px] text-left text-xs">
-                <thead>
-                  <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-400 font-extrabold uppercase">
-                    <th className="py-2.5 px-3">{t('승인번호')}</th>
-                    <th className="py-2.5 px-3">{t('구분')}</th>
-                    <th className="py-2.5 px-3">{t('거래처명')}</th>
-                    <th className="py-2.5 px-3 text-right">{t('공급가액')}</th>
-                    <th className="py-2.5 px-3 text-right">{t('세액(10%)')}</th>
-                    <th className="py-2.5 px-3 text-center">{t('상태')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800 font-mono">
-                  {taxInvoices.map((inv) => (
-                    <tr key={inv.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
-                      <td className="py-3 px-3 font-bold text-neutral-900 dark:text-white">{inv.app_no}</td>
-                      <td className="py-3 px-3">
-                        <span className={`px-2 py-0.5 rounded text-[11px] font-black ${
-                          inv.type === '매출' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'
-                        }`}>
-                          {inv.type}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 font-bold">{inv.client}</td>
-                      <td className="py-3 px-3 text-right">{formatCurrency(inv.supply_amount)}</td>
-                      <td className="py-3 px-3 text-right font-bold text-blue-600">{formatCurrency(inv.tax_amount)}</td>
-                      <td className="py-3 px-3 text-center">
-                        <span className={`px-2 py-0.5 rounded text-[11px] font-black ${
-                          inv.status === 'ISSUE_PENDING'
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
-                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                        }`}>
-                          {inv.status === 'ISSUE_PENDING' ? t('국세청 미전송(내부 기록)') : inv.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <TaxInvoiceTable
+            invoices={taxInvoices} loading={loading} providerReady={providerStatus.configured} canWrite={canWriteFinance}
+            autoIssueId={autoIssueId} onAutoIssueHandled={clearAutoIssue}
+          />
         </div>
       ) : (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">

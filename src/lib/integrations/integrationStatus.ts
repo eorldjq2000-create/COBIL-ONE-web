@@ -18,6 +18,8 @@ export interface BuildIntegrationRowsInput {
   codefCardConnected: boolean;
   vatProvider: string | null;
   backupBucketConfigured: boolean;
+  /** TI-3: 서버 공급자 모드(키 복호화까지 성공했을 때만). 없으면 수동(대장 기록) */
+  taxInvoiceProvider?: 'live' | 'test' | 'mock' | null;
   publicApiEnabled?: boolean;
   webhookEnabled?: boolean;
   planPaid?: boolean;
@@ -29,6 +31,13 @@ export interface BuildIntegrationRowsInput {
     trackingProvider: 'taekbae' | 'sweettracker' | null;
     approvedContracts: number;
   };
+}
+
+function taxInvoiceRow(mode: BuildIntegrationRowsInput['taxInvoiceProvider']): IntegrationRow {
+  if (mode === 'live') return { id: 'tax_invoice', state: 'CONNECTED', detail: '팝빌 자동 발행 연결됨' };
+  if (mode === 'test') return { id: 'tax_invoice', state: 'CONNECTED', detail: '팝빌 시험 모드 — 국세청 미전송' };
+  if (mode === 'mock') return { id: 'tax_invoice', state: 'MANUAL', detail: '모의 발행만 가능 — 국세청 미전송' };
+  return { id: 'tax_invoice', state: 'MANUAL', detail: '대장 등록 — 국세청 미전송, 자동 발행 준비 중' };
 }
 
 export function buildIntegrationRows(input: BuildIntegrationRowsInput): IntegrationRow[] {
@@ -114,11 +123,7 @@ export function buildIntegrationRows(input: BuildIntegrationRowsInput): Integrat
         ? '카드사 연결 필요'
         : '회사 설정에서 켜기',
     },
-    {
-      id: 'tax_invoice',
-      state: 'MANUAL',
-      detail: '대장 등록 — 국세청 미전송, 자동 발행 준비 중',
-    },
+    taxInvoiceRow(input.taxInvoiceProvider),
     {
       id: 'hometax',
       state: 'MANUAL',

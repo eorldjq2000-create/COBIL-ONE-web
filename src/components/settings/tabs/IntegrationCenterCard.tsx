@@ -57,6 +57,9 @@ function getIntegrationDetail(detail: string, t: (k: string) => string): string 
     case '카드사 연결 필요': return t('카드사 연결 필요');
     case '회사 설정에서 켜기': return t('회사 설정에서 켜기');
     case '대장 등록 — 국세청 미전송, 자동 발행 준비 중': return t('대장 등록 — 국세청 미전송, 자동 발행 준비 중');
+    case '팝빌 자동 발행 연결됨': return t('팝빌 자동 발행 연결됨');
+    case '팝빌 시험 모드 — 국세청 미전송': return t('팝빌 시험 모드 — 국세청 미전송');
+    case '모의 발행만 가능 — 국세청 미전송': return t('모의 발행만 가능 — 국세청 미전송');
     case '합계표 엑셀 업로드': return t('합계표 엑셀 업로드');
     case '엑셀 업로드': return t('엑셀 업로드');
     case '포털 양식': return t('포털 양식');

@@ -3,17 +3,17 @@ import { NextRequest } from 'next/server';
 import { POST as verifyBackupCodePost } from './verify-backup-code/route';
 import { generateTotpToken } from '@/lib/totp';
 import { hashBackupCode } from '@/lib/mfaBackupCodes';
-import { resetMfaMocks, mockSecurityDoc, mockSecurityDocRef, mockAuthUser, mockGetUser, mockSetCustomUserClaims } from './mfa.testkit';
+import { resetMfaMocks, mockSecurityDoc, mockSecurityDocRef, mockAuthUser, mockGetUser, mockSetCustomUserClaims } from './mfa.testHelpers';
 
 process.env.MFA_ENCRYPTION_SECRET = '01234567890123456789012345678901';
 
-// vi.mock 은 파일마다 끌어올려지므로 여기 둔다. 목 객체·팩토리 본문은 ./mfa.testkit
-vi.mock('@/lib/firebase-admin', async () => (await import('./mfa.testkit')).firebaseAdminModule());
-vi.mock('firebase-admin/auth', async () => (await import('./mfa.testkit')).firebaseAuthModule());
+// vi.mock 은 파일마다 끌어올려지므로 여기 둔다. 목 객체·팩토리 본문은 ./mfa.testHelpers
+vi.mock('@/lib/firebase-admin', async () => (await import('./mfa.testHelpers')).firebaseAdminModule());
+vi.mock('firebase-admin/auth', async () => (await import('./mfa.testHelpers')).firebaseAuthModule());
 vi.mock('@/lib/totp', async (importOriginal) =>
-  (await import('./mfa.testkit')).totpModule(await importOriginal<typeof import('@/lib/totp')>()));
+  (await import('./mfa.testHelpers')).totpModule(await importOriginal<typeof import('@/lib/totp')>()));
 vi.mock('@/lib/api-auth', async (importOriginal) =>
-  (await import('./mfa.testkit')).apiAuthModule(await importOriginal<typeof import('@/lib/api-auth')>()));
+  (await import('./mfa.testHelpers')).apiAuthModule(await importOriginal<typeof import('@/lib/api-auth')>()));
 
 describe('Custom TOTP MFA API Routes (100% Free)', () => {
   beforeEach(() => {
