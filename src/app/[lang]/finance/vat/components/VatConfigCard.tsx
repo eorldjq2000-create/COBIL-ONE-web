@@ -6,12 +6,19 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from 'sonner';
 import { useApiClient } from '@/lib/apiClient';
 
+export type VatProviderType = 'POPBILL_HOMETAX' | 'EXCEL_ONLY';
+
+export function normalizeVatProvider(raw?: string | null): VatProviderType {
+  if (raw === 'POPBILL' || raw === 'POPBILL_HOMETAX') return 'POPBILL_HOMETAX';
+  return 'EXCEL_ONLY';
+}
+
 interface VatConfigCardProps {
   company_code?: string;
   configEnabled: boolean;
   setConfigEnabled: (val: boolean) => void;
-  provider: 'POPBILL' | 'HOMETAX_DIRECT' | 'CARD_SCRAPING';
-  setProvider: (val: 'POPBILL' | 'HOMETAX_DIRECT' | 'CARD_SCRAPING') => void;
+  provider: VatProviderType | string;
+  setProvider: (val: VatProviderType) => void;
   hasApiKey: boolean;
   setHasApiKey: (val: boolean) => void;
   apiSecret: string;
@@ -40,6 +47,8 @@ export function VatConfigCard({
   const [apiKey, setApiKey] = useState('');
   const [savingConfig, setSavingConfig] = useState(false);
 
+  const activeProvider = normalizeVatProvider(provider);
+
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!company_code) return;
@@ -55,7 +64,7 @@ export function VatConfigCard({
           action: 'UPDATE_CONFIG',
           apiConfig: {
             enabled: configEnabled,
-            provider,
+            provider: activeProvider,
             ...(trimmedKey ? { apiKey: trimmedKey } : {}),
             ...(payloadSecret ? { apiSecret: payloadSecret } : {}),
           },
@@ -64,11 +73,11 @@ export function VatConfigCard({
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || '설정 저장에 실패했습니다.');
+        throw new Error(data.error || t('설정 저장에 실패했습니다.'));
       }
 
       toast.success(t('VAT API 연동 설정이 안전하게 저장되었습니다.'));
-      setIsApiConnected(configEnabled);
+      setIsApiConnected(configEnabled && activeProvider === 'POPBILL_HOMETAX');
       if (trimmedKey) {
         setHasApiKey(true);
         setApiKey('');
@@ -77,8 +86,8 @@ export function VatConfigCard({
         setHasSecret(true);
         setApiSecret('••••••••');
       }
-    } catch (err: any) {
-      toast.error(err.message || t('설정 저장 중 오류가 발생했습니다.'));
+    } catch {
+      toast.error(t('설정 저장 중 오류가 발생했습니다.'));
     } finally {
       setSavingConfig(false);
     }
@@ -89,10 +98,10 @@ export function VatConfigCard({
       <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-4">
         <div className="flex items-center gap-2">
           <Settings className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-          <h2 className="text-base font-bold text-neutral-900 dark:text-white">{t('부가세 자료 연동 설정(준비 중)')}</h2>
+          <h2 className="text-base font-bold text-neutral-900 dark:text-white">{t('부가세 자료 연동 설정')}</h2>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-neutral-500">{t('외부 연동 사용(준비 중 · 현재는 엑셀 업로드로 반영)')}</span>
+          <span className="text-xs text-neutral-500">{t('외부 연동 사용(팝빌 홈택스 자동 수집 또는 엑셀 업로드)')}</span>
           <label className="relative inline-flex items-center cursor-pointer">
             <input
               type="checkbox"
@@ -113,13 +122,12 @@ export function VatConfigCard({
             </label>
             <select
               id="vat-provider-select"
-              value={provider}
-              onChange={(e) => setProvider(e.target.value as any)}
+              value={activeProvider}
+              onChange={(e) => setProvider(e.target.value as VatProviderType)}
               className="w-full text-sm px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
             >
-              <option value="POPBILL">{t('팝빌 (POPBILL)')}</option>
-              <option value="HOMETAX_DIRECT">{t('국세청 홈택스 직접 연동')}</option>
-              <option value="CARD_SCRAPING">{t('카드사 연동(준비 중)')}</option>
+              <option value="POPBILL_HOMETAX">{t('팝빌 홈택스 수집')}</option>
+              <option value="EXCEL_ONLY">{t('합계표 엑셀 업로드 전용')}</option>
             </select>
           </div>
 

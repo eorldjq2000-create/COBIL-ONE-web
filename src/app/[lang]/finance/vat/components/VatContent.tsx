@@ -15,13 +15,14 @@ import { hasPermission } from '@/utils/permissions';
 import { getDefaultQuarterRange, buildVatLedger } from '@/components/finance/vat/vatLedgerRows';
 import { exportVatLedgerExcel } from '@/components/finance/vat/exportVatLedgerExcel';
 import { VatStatusBanner } from '../components/VatStatusBanner';
-import { VatConfigCard } from '../components/VatConfigCard';
+import { VatConfigCard, normalizeVatProvider, type VatProviderType } from '../components/VatConfigCard';
 import { VatFallbackSection } from '../components/VatFallbackSection';
 import { VatInvoicesTable } from '../components/VatInvoicesTable';
+import { VatCollectTriggerCard } from '@/components/finance/vat/VatCollectTriggerCard';
+import { VatSourceSummaryCard } from '@/components/finance/vat/VatSourceSummaryCard';
 
 const inputCls = "px-2.5 py-1.5 text-xs bg-gray-50 dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg text-gray-700 dark:text-gray-200";
 const exportBtnCls = "flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition disabled:opacity-50";
-const fmtNum = (n: number) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 export default function VatContent() {
   const { t } = useLanguage();
@@ -37,12 +38,18 @@ export default function VatContent() {
   const [isExporting, setIsExporting] = useState(false);
 
   const [configEnabled, setConfigEnabled] = useState(false);
-  const [provider, setProvider] = useState<'POPBILL' | 'HOMETAX_DIRECT' | 'CARD_SCRAPING'>('POPBILL');
+  const [provider, setProvider] = useState<VatProviderType>('POPBILL_HOMETAX');
   const [hasApiKey, setHasApiKey] = useState(false);
   const [apiSecret, setApiSecret] = useState('');
   const [hasSecret, setHasSecret] = useState(false);
 
+  const numFmt = useMemo(() => new Intl.NumberFormat('ko-KR'), []);
   const ledger = useMemo(() => buildVatLedger(taxInvoices, { from, to }), [taxInvoices, from, to]);
+  const quarter = useMemo(() => {
+    const y = from.slice(0, 4) || '2026';
+    const m = parseInt(from.slice(5, 7), 10) || 10;
+    return `${y}Q${Math.ceil(m / 3)}`;
+  }, [from]);
 
   useEffect(() => {
     async function initCheck() {
@@ -53,11 +60,11 @@ export default function VatContent() {
           const data = await res.json();
           if (data.success && data.apiConfig) {
             setConfigEnabled(data.apiConfig.enabled ?? false);
-            setProvider(data.apiConfig.provider || 'POPBILL');
+            setProvider(normalizeVatProvider(data.apiConfig.provider));
             setHasApiKey(Boolean(data.apiConfig.hasApiKey));
             setHasSecret(Boolean(data.apiConfig.hasApiSecret));
             setApiSecret(data.apiConfig.hasApiSecret ? '••••••••' : '');
-            setIsApiConnected(data.apiConfig.enabled);
+            setIsApiConnected(data.apiConfig.enabled && normalizeVatProvider(data.apiConfig.provider) === 'POPBILL_HOMETAX');
           }
         }
         const snap = await getDoc(doc(db, 'Companies', appUser.company_code));
@@ -65,22 +72,20 @@ export default function VatContent() {
         if ((d?.apiKeys?.hometax || d?.hometax_api_key || d?.barobill_api_key) && isApiConnected === null) {
           setIsApiConnected(true);
         }
-      } catch (err) {
-        console.error('Check VAT API failed:', err);
+      } catch {
         setIsApiConnected(false);
       }
     }
     initCheck();
-  }, [appUser?.company_code]);
+  }, [appUser?.company_code, apiFetch, isApiConnected]);
 
   useEffect(() => {
     if (!appUser?.company_code) { setTaxInvoices([]); setLoading(false); return; }
     const q = query(collection(db, 'Companies', appUser.company_code, 'TaxInvoices'), orderBy('created_at', 'desc'));
-    const unsubscribe = subscribeScoped(q, (s) => {
+    return subscribeScoped(q, (s) => {
       setTaxInvoices(s.docs.map((d) => ({ id: d.id, ...d.data() } as TaxInvoice)));
       setLoading(false);
-    }, (err) => { console.error('TaxInvoices error:', err); setLoading(false); });
-    return () => unsubscribe();
+    }, () => setLoading(false));
   }, [appUser?.company_code]);
 
   const handleFileUpload = async (file: File, selectedProvider: string) => {
@@ -99,8 +104,7 @@ export default function VatContent() {
     try {
       await exportVatLedgerExcel(ledger);
       toast.success(t('매입매출장 엑셀을 다운로드했습니다.'));
-    } catch (err) {
-      console.error(err);
+    } catch {
       toast.error(t('엑셀 다운로드 중 오류가 발생했습니다.'));
     } finally {
       setIsExporting(false);
@@ -109,7 +113,7 @@ export default function VatContent() {
 
   if (!hasPermission(appUser, 'canViewFinance')) {
     return (
-      <div className="p-8 flex items-center justify-center h-full min-h-[50vh]">
+      <div className="p-8 flex items-center justify-center min-h-[50vh]">
         <div className="bg-white dark:bg-neutral-900 p-8 rounded-xl shadow-sm text-center border border-neutral-200 dark:border-neutral-800">
           <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
           <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-2">{t('접근 권한이 없습니다')}</h2>
@@ -119,24 +123,9 @@ export default function VatContent() {
   }
 
   const statCards = [
-    {
-      title: `${t('매출 합계')} (${ledger.sales.totals.count}${t('건')})`,
-      amount: ledger.sales.totals.total_amount,
-      sub: `${t('공급가')} ${fmtNum(ledger.sales.totals.supply_amount)} / ${t('세액')} ${fmtNum(ledger.sales.totals.tax_amount)}`,
-      theme: 'bg-blue-50/60 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/40 text-blue-700 dark:text-blue-300',
-    },
-    {
-      title: `${t('매입 합계')} (${ledger.purchases.totals.count}${t('건')})`,
-      amount: ledger.purchases.totals.total_amount,
-      sub: `${t('공급가')} ${fmtNum(ledger.purchases.totals.supply_amount)} / ${t('세액')} ${fmtNum(ledger.purchases.totals.tax_amount)}`,
-      theme: 'bg-purple-50/60 dark:bg-purple-950/20 border-purple-200 dark:border-purple-900/40 text-purple-700 dark:text-purple-300',
-    },
-    {
-      title: t('예상 차감 납부세액'),
-      amount: ledger.overallTotals.netVatPayable,
-      sub: `${t('매출세액')} - ${t('매입세액')}`,
-      theme: 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-300',
-    },
+    { title: `${t('매출 합계')} (${ledger.sales.totals.count}${t('건')})`, amount: ledger.sales.totals.total_amount, sub: `${t('공급가')} ${numFmt.format(ledger.sales.totals.supply_amount)} / ${t('세액')} ${numFmt.format(ledger.sales.totals.tax_amount)}`, theme: 'bg-blue-50/60 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/40 text-blue-700 dark:text-blue-300' },
+    { title: `${t('매입 합계')} (${ledger.purchases.totals.count}${t('건')})`, amount: ledger.purchases.totals.total_amount, sub: `${t('공급가')} ${numFmt.format(ledger.purchases.totals.supply_amount)} / ${t('세액')} ${numFmt.format(ledger.purchases.totals.tax_amount)}`, theme: 'bg-purple-50/60 dark:bg-purple-950/20 border-purple-200 dark:border-purple-900/40 text-purple-700 dark:text-purple-300' },
+    { title: t('예상 차감 납부세액'), amount: ledger.overallTotals.netVatPayable, sub: `${t('매출세액')} - ${t('매입세액')}`, theme: 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-300' },
   ];
 
   return (
@@ -150,7 +139,6 @@ export default function VatContent() {
           <VatStatusBanner isApiConnected={isApiConnected} />
         </div>
 
-        {/* 매입매출장 기간 필터 및 합계 카드 */}
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -159,12 +147,7 @@ export default function VatContent() {
               <span className="text-xs text-gray-400">~</span>
               <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
             </div>
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              disabled={isExporting}
-              className={exportBtnCls}
-            >
+            <button type="button" onClick={handleExportExcel} disabled={isExporting} className={exportBtnCls}>
               <FileSpreadsheet className="w-4 h-4" />
               <span>{isExporting ? t('생성 중...') : t('매입매출장 엑셀')}</span>
             </button>
@@ -174,13 +157,16 @@ export default function VatContent() {
               <div key={idx} className={`p-3.5 border rounded-xl ${card.theme}`}>
                 <span className="text-xs font-bold">{card.title}</span>
                 <div className="text-base font-extrabold text-neutral-900 dark:text-neutral-100 mt-1">
-                  {fmtNum(card.amount)} {t('원')}
+                  {numFmt.format(card.amount)} {t('원')}
                 </div>
                 <div className="text-[11px] opacity-80 mt-0.5">{card.sub}</div>
               </div>
             ))}
           </div>
         </div>
+
+        <VatCollectTriggerCard quarter={quarter} isApiConnected={isApiConnected} />
+        <VatSourceSummaryCard quarter={quarter} />
 
         <VatConfigCard company_code={appUser?.company_code ?? undefined}
           configEnabled={configEnabled} setConfigEnabled={setConfigEnabled}
