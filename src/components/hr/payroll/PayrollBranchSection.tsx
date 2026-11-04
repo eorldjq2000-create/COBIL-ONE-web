@@ -70,7 +70,7 @@ export function PayrollBranchSection({
                       {t(wt)} <span className="text-xs text-gray-400 font-normal">({typeRows.length})</span>
                     </h4>
                     <div className="border border-gray-100 dark:border-neutral-800 rounded-lg overflow-hidden">
-                      <table className="w-full text-sm">
+                      <div className="overflow-x-auto"><table className="w-full text-sm">
                         <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
                           <tr>
                             <th className="px-4 py-2 text-left">{t('이름')}</th>
@@ -114,7 +114,7 @@ export function PayrollBranchSection({
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </table></div>
                     </div>
                   </div>
                 );

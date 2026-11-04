@@ -93,7 +93,7 @@ export function ItemHistoryModal({ item, listId, onClose, t }: ItemHistoryModalP
               <div className="py-12 text-center text-neutral-400">{t('이력 내역이 없습니다.')}</div>
             ) : (
               <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
-                <table className="w-full text-left whitespace-nowrap">
+                <div className="overflow-x-auto"><table className="w-full text-left whitespace-nowrap">
                   <thead className="bg-neutral-50 dark:bg-neutral-800/60 font-bold text-neutral-500 border-b border-neutral-200 dark:border-neutral-800">
                     <tr>
                       <th className="p-2.5">{t('일시')}</th>
@@ -136,7 +136,7 @@ export function ItemHistoryModal({ item, listId, onClose, t }: ItemHistoryModalP
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               </div>
             )
           )}
@@ -145,7 +145,7 @@ export function ItemHistoryModal({ item, listId, onClose, t }: ItemHistoryModalP
               <div className="py-12 text-center text-neutral-400">{t('단가 변경 내역이 없습니다.')}</div>
             ) : (
               <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
-                <table className="w-full text-left whitespace-nowrap">
+                <div className="overflow-x-auto"><table className="w-full text-left whitespace-nowrap">
                   <thead className="bg-neutral-50 dark:bg-neutral-800/60 font-bold text-neutral-500 border-b border-neutral-200 dark:border-neutral-800">
                     <tr>
                       <th className="p-2.5">{t('일시')}</th>
@@ -172,7 +172,7 @@ export function ItemHistoryModal({ item, listId, onClose, t }: ItemHistoryModalP
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               </div>
             )
           )}

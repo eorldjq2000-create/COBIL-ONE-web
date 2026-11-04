@@ -78,7 +78,7 @@ export function ItemDesktopTable({
 
   return (
     <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm overflow-hidden">
-      <table className="w-full text-left text-sm whitespace-nowrap">
+      <div className="overflow-x-auto"><table className="w-full text-left text-sm whitespace-nowrap">
         <thead className="bg-neutral-50 dark:bg-neutral-900/80 sticky top-0 border-b border-neutral-200 dark:border-neutral-800 font-bold text-neutral-500">
           <tr>
             <th className="w-10 px-4 py-3 text-center">
@@ -155,7 +155,7 @@ export function ItemDesktopTable({
             ))
           )}
         </tbody>
-      </table>
+      </table></div>
     </div>
   )
 }

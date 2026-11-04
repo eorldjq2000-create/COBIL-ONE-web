@@ -56,7 +56,7 @@ export function QmsHoldsTab({ holds, ncrs, onReleaseHold, loadError }: QmsHoldsT
           {t("격리 상태인 LOT는 WMS 출고 피킹 시 시스템적으로 원천 차단됩니다.")}
         </span>
       </div>
-      <table className="w-full text-left text-xs">
+      <div className="overflow-x-auto"><table className="w-full text-left text-xs">
         <thead className="bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
           <tr>
             <th className="p-3">{t("LOT 식별자")}</th>
@@ -150,7 +150,7 @@ export function QmsHoldsTab({ holds, ncrs, onReleaseHold, loadError }: QmsHoldsT
             })
           )}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

@@ -84,7 +84,7 @@ export default function OrderListItemAccordion({ order, clientName }: OrderListI
             ];
             return (
               <div className="border border-gray-200 dark:border-neutral-800 rounded-lg overflow-hidden bg-white dark:bg-neutral-900">
-                <table className="w-full text-left">
+                <div className="overflow-x-auto"><table className="w-full text-left">
                   <thead className="bg-gray-50 dark:bg-neutral-800 text-gray-500 text-[11px] border-b dark:border-neutral-800">
                     <tr>
                       <th className="p-2.5">{t('품목명')}</th>
@@ -107,7 +107,7 @@ export default function OrderListItemAccordion({ order, clientName }: OrderListI
                       );
                     })}
                   </tbody>
-                </table>
+                </table></div>
               </div>
             );
           })()}

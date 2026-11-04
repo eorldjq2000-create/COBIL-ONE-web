@@ -121,7 +121,7 @@ export function QmsCapasTab() {
   return (
     <div className="space-y-4">
       <div className="bg-white dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700 rounded-xl overflow-hidden shadow-sm">
-        <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto"><table className="w-full text-left text-xs">
           <thead className="bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
             <tr>
               <th className="p-3">{t("CAPA 번호")}</th>
@@ -146,7 +146,7 @@ export function QmsCapasTab() {
               ))
             )}
           </tbody>
-        </table>
+        </table></div>
       </div>
 
       {selectedCapa && (

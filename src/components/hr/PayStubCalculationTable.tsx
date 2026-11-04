@@ -11,7 +11,7 @@ export function PayStubCalculationTable({ isFive }: PayStubCalculationTableProps
   const { t } = useLanguage();
 
   return (
-    <table className="w-full border-collapse border border-black text-sm text-center mb-4">
+    <div className="overflow-x-auto"><table className="w-full border-collapse border border-black text-sm text-center mb-4">
       <thead>
         <tr>
           <th className="border border-black bg-gray-200 p-2" colSpan={4}>
@@ -55,6 +55,6 @@ export function PayStubCalculationTable({ isFive }: PayStubCalculationTableProps
           </td>
         </tr>
       </tbody>
-    </table>
+    </table></div>
   );
 }

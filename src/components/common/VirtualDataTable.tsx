@@ -36,7 +36,7 @@ export default function VirtualDataTable<T>({
   if (items.length === 0) {
     return (
       <div className="w-full border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900">
-        <table className="w-full">{renderHeader()}</table>
+        <div className="overflow-x-auto"><table className="w-full">{renderHeader()}</table></div>
         <div className="p-12 text-center text-sm text-slate-400 dark:text-slate-500">
           {emptyMessage}
         </div>
@@ -46,7 +46,7 @@ export default function VirtualDataTable<T>({
 
   return (
     <div className="w-full border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-sm">
-      <table className="w-full">{renderHeader()}</table>
+      <div className="overflow-x-auto"><table className="w-full">{renderHeader()}</table></div>
 
       {/* 가상 스크롤 뷰포트 컨테이너 */}
       <div

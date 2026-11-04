@@ -76,7 +76,7 @@ export default function DiffViewerModal({ serverData, clientData, onClose, onMer
           </div>
 
           <div className="border border-gray-200 dark:border-neutral-700 rounded-xl overflow-hidden">
-            <table className="w-full text-sm text-left">
+            <div className="overflow-x-auto"><table className="w-full text-sm text-left">
               <thead className="bg-gray-50 dark:bg-neutral-800 text-gray-700 dark:text-gray-300">
                 <tr>
                   <th className="px-4 py-3">{t('항목')}</th>
@@ -118,7 +118,7 @@ export default function DiffViewerModal({ serverData, clientData, onClose, onMer
                   );
                 })}
               </tbody>
-            </table>
+            </table></div>
           </div>
         </div>
 

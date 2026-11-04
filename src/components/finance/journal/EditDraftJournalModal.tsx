@@ -164,7 +164,7 @@ export default function EditDraftJournalModal({ isOpen, entry, onClose, onSaved 
               </div>
 
               <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
-                <table className="w-full text-left">
+                <div className="overflow-x-auto"><table className="w-full text-left">
                   <thead className="bg-neutral-50 dark:bg-neutral-800/60 text-neutral-500 font-semibold border-b border-neutral-200 dark:border-neutral-800">
                     <tr><th className="px-3 py-2">{t('계정과목')}</th><th className="px-3 py-2 text-right">{t('차변')}</th><th className="px-3 py-2 text-right">{t('대변')}</th><th className="px-2 py-2 text-center w-8"></th></tr>
                   </thead>
@@ -181,7 +181,7 @@ export default function EditDraftJournalModal({ isOpen, entry, onClose, onSaved 
                   <tfoot className="bg-neutral-50 dark:bg-neutral-800/40 font-mono font-bold border-t border-neutral-200 dark:border-neutral-800">
                     <tr><td className="px-3 py-2 text-neutral-500">{t('차변 합계')} / {t('대변 합계')}</td><td className="px-3 py-2 text-right text-blue-600">{new Intl.NumberFormat('ko-KR').format(sumDebit)}</td><td className="px-3 py-2 text-right text-red-600">{new Intl.NumberFormat('ko-KR').format(sumCredit)}</td><td></td></tr>
                   </tfoot>
-                </table>
+                </table></div>
               </div>
               {!isBalanced && (<p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">{t('차변과 대변 합계가 같아야 합니다.')}</p>)}
             </div>

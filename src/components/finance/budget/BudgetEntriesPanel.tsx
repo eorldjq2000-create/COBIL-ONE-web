@@ -102,7 +102,7 @@ export default function BudgetEntriesPanel({
           ) : entries.length === 0 ? (
             <div className="py-20 text-center text-neutral-400">{t('해당하는 전표 내역이 없습니다.')}</div>
           ) : (
-            <table className="w-full text-left border-collapse">
+            <div className="overflow-x-auto"><table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-neutral-200 dark:border-neutral-700 text-neutral-500 font-bold">
                   {canWrite && mode !== 'PENDING' && (
@@ -146,7 +146,7 @@ export default function BudgetEntriesPanel({
                   );
                 })}
               </tbody>
-            </table>
+            </table></div>
           )}
           {truncated && <p className="text-[11px] text-neutral-400 text-center pt-2">{t('최대 200행까지 표시됩니다 (기간·계정으로 좁혀 보세요)')}</p>}
         </div>

@@ -80,7 +80,7 @@ export function QmsInspectionsTab({ inspections, onRequestConcession, onRefresh 
     <div>
       <QmsRetentionExtendBar lockedIds={lockedIds} onDone={handleExtendDone} />
       <div className="bg-white dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700 rounded-xl overflow-hidden shadow-sm">
-        <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto"><table className="w-full text-left text-xs">
           <thead className="bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
             <tr>
               <th className="p-3">{t("검사 번호")}</th>
@@ -182,7 +182,7 @@ export function QmsInspectionsTab({ inspections, onRequestConcession, onRefresh 
             })
           )}
         </tbody>
-      </table>
+      </table></div>
 
       <QcCoaModal coa={isOpen ? coa : null} onClose={close} />
       </div>

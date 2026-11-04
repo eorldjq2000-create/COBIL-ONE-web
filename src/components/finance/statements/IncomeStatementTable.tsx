@@ -17,7 +17,7 @@ export function IncomeStatementTable({ data, t }: IncomeStatementTableProps) {
         <div className="bg-emerald-50/60 dark:bg-emerald-950/30 px-5 py-3 border-b border-emerald-100 dark:border-emerald-900/40">
           <h3 className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">{t('수익')}</h3>
         </div>
-        <table className="w-full text-left text-sm text-gray-700 dark:text-gray-200">
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm text-gray-700 dark:text-gray-200">
           <thead className="bg-gray-50 dark:bg-neutral-800/80 text-xs font-semibold text-gray-500 uppercase border-b border-gray-200 dark:border-neutral-800">
             <tr>
               <th scope="col" className="px-5 py-2.5 w-28 text-center">{t('계정코드')}</th>
@@ -52,7 +52,7 @@ export function IncomeStatementTable({ data, t }: IncomeStatementTableProps) {
               </td>
             </tr>
           </tfoot>
-        </table>
+        </table></div>
       </div>
 
       {/* 2. 비용 부문 */}
@@ -60,7 +60,7 @@ export function IncomeStatementTable({ data, t }: IncomeStatementTableProps) {
         <div className="bg-rose-50/60 dark:bg-rose-950/30 px-5 py-3 border-b border-rose-100 dark:border-rose-900/40">
           <h3 className="text-sm font-semibold text-rose-800 dark:text-rose-300">{t('비용')}</h3>
         </div>
-        <table className="w-full text-left text-sm text-gray-700 dark:text-gray-200">
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm text-gray-700 dark:text-gray-200">
           <thead className="bg-gray-50 dark:bg-neutral-800/80 text-xs font-semibold text-gray-500 uppercase border-b border-gray-200 dark:border-neutral-800">
             <tr>
               <th scope="col" className="px-5 py-2.5 w-28 text-center">{t('계정코드')}</th>
@@ -95,7 +95,7 @@ export function IncomeStatementTable({ data, t }: IncomeStatementTableProps) {
               </td>
             </tr>
           </tfoot>
-        </table>
+        </table></div>
       </div>
 
       {/* 3. 당기순이익 카드 */}

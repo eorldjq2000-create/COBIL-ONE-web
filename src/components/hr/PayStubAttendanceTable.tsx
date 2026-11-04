@@ -31,7 +31,7 @@ export default function PayStubAttendanceTable({
   const displayRate = currentWithholdingRate !== undefined ? currentWithholdingRate : (editValues?.withholdingRate ?? 100);
 
   return (
-    <table className="w-full border-collapse border border-black mb-6 text-sm text-center">
+    <div className="overflow-x-auto"><table className="w-full border-collapse border border-black mb-6 text-sm text-center">
       <tbody>
         <tr>
           <th className="border border-black bg-gray-100 p-2 w-[25%]">{t('근로일수')}</th>
@@ -127,6 +127,6 @@ export default function PayStubAttendanceTable({
           </td>
         </tr>
       </tbody>
-    </table>
+    </table></div>
   )
 }

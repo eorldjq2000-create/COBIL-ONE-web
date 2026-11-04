@@ -145,7 +145,7 @@ export function ShipmentScanInspectModal({ shipment, onClose }: ShipmentScanInsp
           </div>
 
           <div className="border border-neutral-200 dark:border-slate-800 rounded-2xl overflow-hidden mb-6 max-h-44 overflow-y-auto">
-            <table className="w-full text-xs text-left">
+            <div className="overflow-x-auto"><table className="w-full text-xs text-left">
               <thead className="bg-neutral-50 dark:bg-slate-800/60 font-bold border-b border-neutral-200 dark:border-slate-800 sticky top-0">
                 <tr>
                   <th className="p-2.5">{t('품목명')}</th>
@@ -175,7 +175,7 @@ export function ShipmentScanInspectModal({ shipment, onClose }: ShipmentScanInsp
                   );
                 })}
               </tbody>
-            </table>
+            </table></div>
           </div>
 
           <div className="flex justify-end gap-2">

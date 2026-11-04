@@ -85,7 +85,7 @@ export function StaffInvitePreview({
       </div>
 
       <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden max-h-72 overflow-y-auto">
-        <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto"><table className="w-full text-left border-collapse">
           <thead className="bg-neutral-100 dark:bg-neutral-800/60 sticky top-0 text-neutral-600 dark:text-neutral-300">
             <tr>
               <th className="p-2 border-b dark:border-neutral-700 w-12 text-center">{t("행")}</th>
@@ -123,7 +123,7 @@ export function StaffInvitePreview({
               );
             })}
           </tbody>
-        </table>
+        </table></div>
       </div>
 
       {hasErrors && (

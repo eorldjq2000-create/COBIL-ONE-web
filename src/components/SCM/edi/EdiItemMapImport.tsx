@@ -107,7 +107,7 @@ export default function EdiItemMapImport({
                 </div>
 
                 <div className="border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
-                  <table className="w-full text-xs">
+                  <div className="overflow-x-auto"><table className="w-full text-xs">
                     <thead className="bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-b border-zinc-200 dark:border-zinc-800">
                       <tr>
                         <th className="py-2.5 px-3 text-left">{t('거래처 품번')}</th>
@@ -138,7 +138,7 @@ export default function EdiItemMapImport({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 </div>
               </div>
             )}

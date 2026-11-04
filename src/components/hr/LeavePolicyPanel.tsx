@@ -155,7 +155,7 @@ export function LeavePolicyPanel({ onPolicyChanged, onNavigateToStaff }: { onPol
               {t("줄어드는 직원")} {previewData.summary?.reduced_count || 0}{t("명")} · {t("초과 사용")} {previewData.summary?.overused_count || 0}{t("명")} · {t("변화 없음")} {previewData.summary?.unchanged_count || 0}{t("명")} ({t("총")} {previewData.summary?.total_staff || 0}{t("명")})
             </div>
             <div className="overflow-y-auto flex-1 border border-gray-200 dark:border-neutral-800 rounded-xl">
-              <table className="w-full text-xs text-left">
+              <div className="overflow-x-auto"><table className="w-full text-xs text-left">
                 <thead className="bg-gray-50 dark:bg-neutral-800/60 text-gray-500 font-semibold border-b dark:border-neutral-800">
                   <tr><th className="p-2.5">{t("이름")}</th><th className="p-2.5 text-right">{t("현재 잔여")}</th><th className="p-2.5 text-right">{t("변경 후")}</th><th className="p-2.5 text-right">{t("차이")}</th></tr>
                 </thead>
@@ -171,7 +171,7 @@ export function LeavePolicyPanel({ onPolicyChanged, onNavigateToStaff }: { onPol
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
             <p className="text-[11px] text-gray-500 leading-tight">
               {t("연차 기준 변경은 취업규칙 변경에 해당할 수 있습니다.")}

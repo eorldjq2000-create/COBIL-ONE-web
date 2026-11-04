@@ -22,7 +22,7 @@ export default function ImportPreviewTable({ rows }: ImportPreviewTableProps) {
 
   return (
     <div className="max-h-64 overflow-y-auto border border-neutral-200 dark:border-neutral-700 rounded-lg">
-      <table className="w-full text-left text-xs md:text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-left text-xs md:text-sm">
         <thead
           className="sticky top-0 bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 font-semibold border-b border-neutral-200"
         >
@@ -75,7 +75,7 @@ export default function ImportPreviewTable({ rows }: ImportPreviewTableProps) {
             );
           })}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

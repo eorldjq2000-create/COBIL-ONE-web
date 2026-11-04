@@ -99,7 +99,7 @@ export function EffectivePermissionModal({ user, onClose }: EffectivePermissionM
             </div>
           ) : (
             <div className="border border-gray-200 dark:border-neutral-800 rounded-xl overflow-hidden">
-              <table className="w-full text-left text-xs">
+              <div className="overflow-x-auto"><table className="w-full text-left text-xs">
                 <thead className="bg-gray-100 dark:bg-neutral-800/80 text-gray-600 dark:text-neutral-400 font-semibold border-b border-gray-200 dark:border-neutral-800">
                   <tr>
                     <th className="py-2.5 px-4">업무 모듈</th>
@@ -130,7 +130,7 @@ export function EffectivePermissionModal({ user, onClose }: EffectivePermissionM
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           )}
         </div>

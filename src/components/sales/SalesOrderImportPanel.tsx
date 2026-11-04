@@ -103,7 +103,7 @@ export default function SalesOrderImportPanel({ onClose, onImported }: SalesOrde
                   <span>{t('정상')} {preview.okCount} / {t('오류')} {preview.errorCount}</span>
                 </div>
                 <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden max-h-56 overflow-y-auto">
-                  <table className="w-full text-xs text-left">
+                  <div className="overflow-x-auto"><table className="w-full text-xs text-left">
                     <thead className="bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 font-semibold sticky top-0">
                       <tr>
                         <th className="p-2.5">{t('주문키')}</th>
@@ -131,7 +131,7 @@ export default function SalesOrderImportPanel({ onClose, onImported }: SalesOrde
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 </div>
               </div>
             )}

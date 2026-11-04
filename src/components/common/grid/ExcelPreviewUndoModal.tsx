@@ -73,7 +73,7 @@ export function ExcelPreviewUndoModal<T extends object>({
 
         {/* 미리보기 샘플 테이블 */}
         <div className="max-h-48 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-xl text-xs">
-          <table className="w-full text-left">
+          <div className="overflow-x-auto"><table className="w-full text-left">
             <thead className="bg-slate-50 dark:bg-slate-800/80 sticky top-0">
               <tr>
                 {columnMappings.map((col) => (
@@ -94,7 +94,7 @@ export function ExcelPreviewUndoModal<T extends object>({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
 
         <div className="flex justify-between items-center pt-2">

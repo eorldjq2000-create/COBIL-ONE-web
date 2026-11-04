@@ -51,7 +51,7 @@ export default function PayStubDetailTable({
   const { t, formatCurrency } = useLanguage();
 
   return (
-    <table className="w-full border-collapse border border-black mb-6 text-sm text-center">
+    <div className="overflow-x-auto"><table className="w-full border-collapse border border-black mb-6 text-sm text-center">
       <thead>
         <tr>
           <th className="border border-black bg-gray-200 p-2" colSpan={2}>{t('지급 내역')}</th>
@@ -168,6 +168,6 @@ export default function PayStubDetailTable({
           currentNetPay={currentNetPay}
         />
       </tbody>
-    </table>
+    </table></div>
   );
 }

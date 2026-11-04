@@ -79,7 +79,7 @@ export function StaffInviteList({ isMasterOrAdmin, onOpenImportModal }: StaffInv
       </div>
 
       <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden max-h-80 overflow-y-auto">
-        <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto"><table className="w-full text-left border-collapse">
           <thead className="bg-neutral-50 dark:bg-neutral-950/60 sticky top-0 text-neutral-500">
             <tr>
               <th className="p-2 border-b dark:border-neutral-800">{t("이름")}</th>
@@ -144,7 +144,7 @@ export function StaffInviteList({ isMasterOrAdmin, onOpenImportModal }: StaffInv
               })
             )}
           </tbody>
-        </table>
+        </table></div>
       </div>
 
       {reissueTarget && typeof document !== 'undefined' && createPortal(
