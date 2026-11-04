@@ -5,6 +5,7 @@ import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { getClientIp } from '@/lib/http/clientIp';
 import { findWeatherRegion, DEFAULT_WEATHER_REGION } from '@/lib/weather/regions';
+import { recordIntegrationFailure } from '@/lib/integrations/recordIntegrationFailure';
 
 // Lambert Conformal Conic coordinate projection formula for KMA grid (nx, ny)
 function mapToGrid(lat: number, lon: number) {
@@ -118,6 +119,7 @@ export async function GET(req: NextRequest) {
       }
     } catch (err) {
       console.warn('KMA JSON parse or fetch failed:', err);
+      void recordIntegrationFailure('weather', 'KMA_FETCH_FAILED', '/api/finance/weather');
     }
 
     // Fallback to Open-Meteo if KMA fails or is invalid

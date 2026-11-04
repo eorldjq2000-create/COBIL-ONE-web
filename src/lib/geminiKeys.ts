@@ -1,3 +1,5 @@
+import { recordIntegrationFailure } from './integrations/recordIntegrationFailure';
+
 let cachedGeminiKeys: string[] = [];
 let lastFetchTime = 0;
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -89,7 +91,7 @@ export async function getGeminiKeys(adminDb?: any, options?: { bypassCache?: boo
   }
 
   const snap = await db.collection('system_config').doc('global_apis').get();
-  if (!snap || !snap.exists) {
+  if (!snap || !snap.exists) { void recordIntegrationFailure('gemini', 'CONFIG_MISSING', 'geminiKeys');
     return [];
   }
 

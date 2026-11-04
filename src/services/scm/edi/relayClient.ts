@@ -2,6 +2,7 @@ import net from 'node:net';
 import crypto from 'node:crypto';
 import { signRelayRequest } from '@/lib/scm/edi/relayHmac';
 import { EdiServiceError } from './partnerService';
+import { recordIntegrationFailure } from '@/lib/integrations/recordIntegrationFailure';
 
 export interface RelayCallDeps {
   relayUrl: string;
@@ -91,13 +92,13 @@ export async function callRelay(
       signal: controller.signal,
     });
 
-    if (!res.ok) {
+    if (!res.ok) { void recordIntegrationFailure('edi', 'RELAY_UNREACHABLE', 'relayClient');
       return { ok: false, code: 'RELAY_UNREACHABLE' };
     }
 
     const json = await res.json();
     return { ok: true, json };
-  } catch {
+  } catch { void recordIntegrationFailure('edi', 'RELAY_UNREACHABLE', 'relayClient');
     return { ok: false, code: 'RELAY_UNREACHABLE' };
   } finally {
     clearTimeout(timer);

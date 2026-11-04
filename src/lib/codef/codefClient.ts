@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { recordIntegrationFailure } from '@/lib/integrations/recordIntegrationFailure';
 import type { CodefEnv } from './codefConfig';
 
 export const CODEF_HOSTS: Record<CodefEnv, string> = {
@@ -56,6 +57,7 @@ const ERROR_MAP: Record<string, { code: string; status: number; text: string }> 
 
 export function mapCodefError(codefCode?: string, _rawMessage?: string, transactionId?: string): CodefError {
   const code = (codefCode || '').toUpperCase().trim();
+  void recordIntegrationFailure('codef', code || 'CODEF_ERROR', 'codefClient');
   const mapped = ERROR_MAP[code];
   if (mapped) {
     return new CodefError(mapped.code, mapped.status, mapped.text, code, transactionId);

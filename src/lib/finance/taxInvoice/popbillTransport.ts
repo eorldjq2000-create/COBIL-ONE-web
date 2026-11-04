@@ -1,6 +1,7 @@
 // 팝빌 REST 전송 계층 — Web Crypto + 주입된 fetch
 import type { ProviderFail, ProviderUnknown } from './provider';
 import { failOf } from './provider';
+import { recordIntegrationFailure } from '../../integrations/recordIntegrationFailure';
 import { POPBILL_HOSTS, SERVICE_ID, TOKEN_SCOPE, TOKEN_FORWARDED, HEADERS, PATHS, VENDOR_CODE_TABLE } from './popbillSpec';
 
 export type PopbillFetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -176,6 +177,7 @@ export function createPopbillTransport(options: {
         }
         return { kind: 'unreadable', httpStatus: res.status };
       } catch {
+        void recordIntegrationFailure('popbill', 'NETWORK_OR_TIMEOUT', 'popbillTransport');
         return args.kind === 'write'
           ? { kind: 'unknown', unknown: { ok: 'unknown', code: 'NETWORK_OR_TIMEOUT', message: '통신 장애 또는 시간 초과가 발생했습니다' } }
           : { kind: 'fail', fail: failOf('PROVIDER_UNAVAILABLE', true, '서비스에 일시적으로 연결할 수 없습니다') };
