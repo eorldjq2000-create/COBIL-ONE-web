@@ -15,9 +15,11 @@ import {
 } from "./requisition.logic";
 import RequisitionFormModal from "./RequisitionFormModal";
 import type { CreatePurchaseRequestInput } from "@/lib/purchase/purchaseRequest.schema";
+import { useConfirm } from "@/components/common/confirm/useConfirm";
 
 export default function RequisitionContent() {
   const { t, lang } = useLanguage();
+  const confirm = useConfirm();
   const { appUser } = useAuth();
   const { requisitions, loading, refresh, createRequisition, submitRequisition, cancelRequisition } = useRequisitions();
 
@@ -43,12 +45,12 @@ export default function RequisitionContent() {
   };
 
   const handleSubmitPr = async (id: string) => {
-    if (!confirm(t("구매요청서를 결재 상신하시겠습니까?"))) return;
+    if (!(await confirm({ message: t("구매요청서를 결재 상신하시겠습니까?") }))) return;
     await submitRequisition(id);
   };
 
   const handleCancelPr = async (id: string) => {
-    if (!confirm(t("구매요청서를 취소하시겠습니까?"))) return;
+    if (!(await confirm({ message: t("구매요청서를 취소하시겠습니까?"), danger: true }))) return;
     await cancelRequisition(id);
   };
 

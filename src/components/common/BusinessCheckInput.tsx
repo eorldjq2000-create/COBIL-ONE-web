@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { SyncStatus } from '@/lib/external-apis/apiProxy';
 import { apiFetch } from '@/lib/apiClient';
+import { toast } from 'sonner';
 
 interface BusinessCheckInputProps {
   lang?: string;
@@ -50,7 +51,7 @@ export function BusinessCheckInput({ lang = 'ko', onVerified, className = '' }: 
   const handleVerify = async () => {
     const cleanNo = bNo.replace(/[^0-9]/g, '');
     if (cleanNo.length !== 10) {
-      alert(lang === 'en' ? 'Please enter a 10-digit number.' : '10자리 사업자등록번호를 입력해주세요.');
+      toast.error(lang === 'en' ? 'Please enter a 10-digit number.' : '10자리 사업자등록번호를 입력해주세요.');
       return;
     }
 

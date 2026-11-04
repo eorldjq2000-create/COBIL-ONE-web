@@ -1,6 +1,7 @@
 'use client';
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
 import { formatKstDateTime, toKstDateString, kstDateStringAfterDays } from '@/lib/kst';
 import { AccessLogReviewPanel } from './AccessLogReviewPanel';
 
@@ -19,7 +20,7 @@ export default function AccessLogsContent() {
       const json = await res.json();
       setData(json);
     } catch (e) {
-      alert(t('데이터를 불러오지 못했습니다.'));
+      toast.error(t('데이터를 불러오지 못했습니다.'));
     } finally {
       setLoading(false);
     }

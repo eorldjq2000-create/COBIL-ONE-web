@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/common/confirm/useConfirm';
 import MrpWarningsBanner from './MrpWarningsBanner';
 import MrpRunsHistory, { MrpRunDetail } from './MrpRunsHistory';
 import MrpCreateProductionOrderButton from './MrpCreateProductionOrderButton';
@@ -18,6 +19,7 @@ export default function MrpContent() {
   const params = useParams();
   const lang = (params?.lang as string) || 'ko';
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const apiFetch = useApiClient();
   const searchParams = useSearchParams();
 
@@ -98,7 +100,7 @@ export default function MrpContent() {
       toast.info('발주가 필요한 부족 자재가 없습니다.');
       return;
     }
-    if (!confirm(`부족 자재 ${needed.length}개 품목에 대해 협력사별 구매발주서(PO)를 일괄 자동 생성하시겠습니까?`)) {
+    if (!(await confirm({ message: t('부족 자재 {n}개 품목에 대해 협력사별 구매발주서(PO)를 일괄 자동 생성하시겠습니까?').replace('{n}', String(needed.length)) }))) {
       return;
     }
 

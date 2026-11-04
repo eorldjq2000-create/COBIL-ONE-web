@@ -5,6 +5,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { Bookmark, FolderOpen, Trash2, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import ModalPortal from '@/components/common/ModalPortal';
+import { useConfirm } from '@/components/common/confirm/useConfirm';
 
 export interface TemplateLine {
   account_code: string;
@@ -38,6 +39,7 @@ const submitBtnCls =
 
 export function JournalTemplateMenu({ onApplyTemplate, currentLines }: JournalTemplateMenuProps) {
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const [dialogMode, setDialogMode] = useState<'list' | 'save' | null>(null);
   const [templates, setTemplates] = useState<JournalTemplateItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -92,7 +94,7 @@ export function JournalTemplateMenu({ onApplyTemplate, currentLines }: JournalTe
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(t('템플릿을 삭제하시겠습니까?'))) return;
+    if (!(await confirm({ message: t('템플릿을 삭제하시겠습니까?'), danger: true }))) return;
     try {
       const res = await fetch(`/api/finance/journal/templates?id=${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('삭제 실패');

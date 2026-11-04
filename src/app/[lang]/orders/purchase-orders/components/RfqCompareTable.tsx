@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Award, CheckCircle, AlertCircle, PlusCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useConfirm } from "@/components/common/confirm/useConfirm";
 import { kstDateStringAfterDays } from "@/lib/kst";
 import {
   buildRfqCompareViewModel,
@@ -26,6 +27,7 @@ export default function RfqCompareTable({
   onAward,
 }: RfqCompareTableProps) {
   const { t, formatCurrency } = useLanguage();
+  const confirm = useConfirm();
   const vm = buildRfqCompareViewModel(rfq.items, rfq.vendors, comparison);
 
   const [selectedVendorId, setSelectedVendorId] = useState<string>(() => vm.lowestVendorId || "");
@@ -46,7 +48,7 @@ export default function RfqCompareTable({
 
   const handleAwardClick = async () => {
     if (!canAward || !selectedVendorId) return;
-    if (!confirm(t("선택한 거래처로 낙찰 확정 및 발주서를 생성하시겠습니까?"))) return;
+    if (!(await confirm({ message: t("선택한 거래처로 낙찰 확정 및 발주서를 생성하시겠습니까?") }))) return;
 
     setAwarding(true);
     try {

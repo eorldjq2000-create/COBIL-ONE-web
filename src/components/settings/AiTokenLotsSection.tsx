@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { toast } from "sonner";
 import AiTokenRefundModal, {
   TokenLotItem, TokenLotsData, fmt, sourceLabel, statusLabel, statusChipClass, RefundCell,
 } from "./AiTokenRefundModal";
@@ -26,7 +27,7 @@ export default function AiTokenLotsSection() {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -36,12 +37,12 @@ export default function AiTokenLotsSection() {
       const res = await fetch(`/api/ai/tokens/refund-requests?lot_id=${encodeURIComponent(lotId)}`, { method: "DELETE" });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        alert(body.error || t("요청 취소에 실패했습니다"));
+        toast.error(body.error || t("요청 취소에 실패했습니다"));
         return;
       }
       await fetchData();
     } catch {
-      alert(t("요청 취소에 실패했습니다"));
+      toast.error(t("요청 취소에 실패했습니다"));
     } finally {
       setCancellingLotId(null);
     }

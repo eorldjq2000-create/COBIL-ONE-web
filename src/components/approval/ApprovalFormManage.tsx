@@ -5,6 +5,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Settings as SettingsIcon, Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/common/confirm/useConfirm';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query } from 'firebase/firestore';
 
@@ -16,6 +17,7 @@ import { ApprovalFormEditLineModal } from './form-manage/ApprovalFormEditLineMod
 
 export default function ApprovalFormManage() {
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const { appUser } = useAuth();
 
   const [forms, setForms] = useState<FormItem[]>(DEFAULT_FORMS);
@@ -56,7 +58,7 @@ export default function ApprovalFormManage() {
 
   // 삭제 핸들러
   const handleDeleteForm = async (formId: string) => {
-    if (!confirm(t('이 결재 양식을 삭제하시겠습니까?'))) return;
+    if (!(await confirm({ message: t('이 결재 양식을 삭제하시겠습니까?'), danger: true }))) return;
 
     try {
       const res = await fetch('/api/approval/forms', {

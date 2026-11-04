@@ -5,6 +5,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useSeverance } from '@/hooks/hr/useSeverance';
 import ModalPortal from '@/components/common/ModalPortal';
 import { Calculator, AlertTriangle, ShieldAlert, CheckCircle2, FileText, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 
 const fmt = (n: number) => new Intl.NumberFormat('ko-KR').format(n);
 
@@ -50,7 +51,7 @@ export default function SeverancePanel() {
       setModalOpen(false);
       setTimeout(() => setToastMessage(null), 6000);
     } else {
-      alert(res.error || t('전표 생성에 실패했습니다'));
+      toast.error(res.error || t('전표 생성에 실패했습니다'));
     }
   };
 

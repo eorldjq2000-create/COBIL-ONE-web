@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { Upload, X } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
 
 interface PhotoUploadSectionProps {
   photoFile: File | null;
@@ -20,6 +22,7 @@ export function PhotoUploadSection({
   setPhotoFile,
   setPhotoPreview
 }: PhotoUploadSectionProps) {
+  const { t } = useLanguage();
   return (
     <div>
       <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">증명사진 (선택)</label>
@@ -42,7 +45,7 @@ export function PhotoUploadSection({
                 setPhotoFile(file);
                 setPhotoPreview(URL.createObjectURL(file));
               } else {
-                alert('이미지 파일(JPG, PNG 등)만 업로드 가능합니다.');
+                toast.error(t('이미지 파일(JPG, PNG 등)만 업로드 가능합니다.'));
               }
             }
           }}

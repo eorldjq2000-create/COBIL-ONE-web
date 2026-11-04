@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { Upload, FileText, X } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
 
 interface ResumeUploadSectionProps {
   resumeFile: File | null;
@@ -18,6 +20,7 @@ export function ResumeUploadSection({
   setIsDragging,
   setResumeFile
 }: ResumeUploadSectionProps) {
+  const { t } = useLanguage();
   return (
     <div>
       <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">이력서 첨부 (PDF) *</label>
@@ -39,7 +42,7 @@ export function ResumeUploadSection({
               if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
                 setResumeFile(file);
               } else {
-                alert('PDF 파일만 업로드 가능합니다.');
+                toast.error(t('PDF 파일만 업로드 가능합니다.'));
               }
             }
           }}

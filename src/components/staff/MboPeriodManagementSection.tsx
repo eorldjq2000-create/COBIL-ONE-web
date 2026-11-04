@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
 import { Plus, Award } from "lucide-react";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/common/confirm/useConfirm";
 import MboPeriodCreateModal from "./mbo/MboPeriodCreateModal";
 import MboPeriodList, { MboPeriod } from "./mbo/MboPeriodList";
 
@@ -18,6 +19,7 @@ export default function MboPeriodManagementSection({
   isDirectorOrAbove,
 }: MboPeriodManagementSectionProps) {
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const apiFetch = useApiClient();
 
   const [periods, setPeriods] = useState<MboPeriod[]>([]);
@@ -91,7 +93,7 @@ export default function MboPeriodManagementSection({
   };
 
   const handleClosePeriod = async (periodId: string, name: string) => {
-    if (!confirm(t(`'${name}' 평가기간을 정말 마감하시겠습니까?`))) {
+    if (!(await confirm({ message: t("'{name}' 평가기간을 정말 마감하시겠습니까?").replace('{name}', name), danger: true }))) {
       return;
     }
 

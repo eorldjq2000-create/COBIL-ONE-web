@@ -8,12 +8,14 @@ import { hasPermission } from "@/utils/permissions";
 import ModalPortal from "@/components/common/ModalPortal";
 import { kstDateStringAfterDays, toKstDateString } from "@/lib/kst";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/common/confirm/useConfirm";
 import { X, RefreshCw } from "lucide-react";
 
 const STATUS_FILTERS = ["PENDING", "CONVERTED", "REJECTED", "CANCELED", "ALL"] as const;
 
 export default function OrderRequestsPanel() {
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const { appUser } = useAuth();
   const { serverClients } = useClientsData({ company_code: appUser?.company_code });
   const isAdmin = appUser?.role === "master" || appUser?.role === "admin" || hasPermission(appUser as any, "canManageWarehouse");
@@ -47,7 +49,7 @@ export default function OrderRequestsPanel() {
   useEffect(() => { fetchRequests(); }, [fetchRequests]);
 
   const handleCancel = async (id: string) => {
-    if (!confirm(t("발주 요청을 취소하시겠습니까?"))) return;
+    if (!(await confirm({ message: t("발주 요청을 취소하시겠습니까?"), danger: true }))) return;
     setSubmitting(true);
     try {
       const res = await fetch(`/api/inventory/orders/requests/${id}`, {

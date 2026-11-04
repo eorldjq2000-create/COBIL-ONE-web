@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Bot, ShieldAlert, Cpu, CheckCircle2, Lock, Unlock, Zap, FileSpreadsheet, Send } from 'lucide-react';
 import SliderLock from '@/components/common/SliderLock';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { toast } from 'sonner';
 
 interface AiActionProposal {
   id: string;
@@ -66,7 +67,7 @@ export default function ValidationGuardConsole() {
 
   const executeAction = (id: string) => {
     setActionStatus(prev => ({ ...prev, [id]: 'EXECUTED' }));
-    alert(`[${id}] 블록체인 노드 서명 완료. 마스터 관리자의 책임 하에 트랜잭션이 안전하게 실행되었습니다.`);
+    toast.success(t('[{id}] 블록체인 노드 서명 완료. 마스터 관리자의 책임 하에 트랜잭션이 안전하게 실행되었습니다.').replace('{id}', id));
   };
 
   return (

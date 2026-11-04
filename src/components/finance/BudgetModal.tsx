@@ -6,6 +6,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { BudgetLineInfo } from '@/hooks/useBudgetControl';
 import ModalPortal from '@/components/common/ModalPortal';
 import { findAccount } from '@/lib/finance/accountChart';
+import { toast } from 'sonner';
 
 interface BudgetModalProps {
   isOpen: boolean; onClose: () => void; year: string;
@@ -66,7 +67,7 @@ export default function BudgetModal({
     const prevYear = String(Number(year) - 1);
     const prevLine = await fetchPrevYearLine(deptId, prevYear);
     if (!prevLine) {
-      alert(t('작년 자료 없음'));
+      toast.info(t('작년 자료 없음'));
     } else {
       setTotalAllocated(mode === 'BUDGET' ? prevLine.total_allocated : prevLine.actual);
       if (prevLine.accounts) {

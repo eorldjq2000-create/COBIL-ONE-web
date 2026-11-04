@@ -4,6 +4,7 @@ import React from 'react';
 import { Lock, ShieldAlert, ArrowLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
 
 export default function PermissionGuard({ moduleName }: { moduleName?: string }) {
   const router = useRouter();
@@ -41,7 +42,7 @@ export default function PermissionGuard({ moduleName }: { moduleName?: string })
           </button>
           
           <button 
-            onClick={() => alert(t('관리자에게 권한 요청이 발송되었습니다.'))}
+            onClick={() => toast.success(t('관리자에게 권한 요청이 발송되었습니다.'))}
             className="w-full py-3 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium rounded-xl transition-all border border-zinc-700 active:scale-95"
           >
             {t('관리자에게 권한 요청')}

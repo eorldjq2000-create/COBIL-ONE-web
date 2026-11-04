@@ -8,9 +8,11 @@ import { filterRows, type EdiItemMapEntry } from './ediItemMap.logic';
 import { downloadItemMapTemplate } from './exportItemMapTemplate';
 import EdiItemMapRowDialog from './EdiItemMapRowDialog';
 import EdiItemMapImport from './EdiItemMapImport';
+import { useConfirm } from '@/components/common/confirm/useConfirm';
 
 export default function EdiItemMapTab({ partnerId, canEdit }: { partnerId: string; canEdit: boolean }) {
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const {
     items, itemMap, isLoading, isActionLoading, saveLine, deleteLine,
     previewResult, isImporting, previewImport, commitImport, resetImport,
@@ -26,7 +28,7 @@ export default function EdiItemMapTab({ partnerId, canEdit }: { partnerId: strin
   const handleOpenCreate = () => { setEditingRow(null); setRowDialogOpen(true); };
   const handleOpenEdit = (r: EdiItemMapEntry) => { setEditingRow(r); setRowDialogOpen(true); };
   const handleDelete = async (sku: string) => {
-    if (confirm(t('정말 삭제하시겠습니까?'))) await deleteLine(sku);
+    if (await confirm({ message: t('정말 삭제하시겠습니까?'), danger: true })) await deleteLine(sku);
   };
 
   return (

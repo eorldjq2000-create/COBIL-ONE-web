@@ -5,6 +5,7 @@ import { openDB } from 'idb';
 import { useLanguage } from '@/contexts/LanguageContext';
 import ModalPortal from '@/components/common/ModalPortal';
 import { Trash2, RefreshCw, X, AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface OfflineReviewModalProps {
   onClose: () => void;
@@ -43,7 +44,7 @@ export default function OfflineReviewModal({ onClose }: OfflineReviewModalProps)
       setItems(prev => prev.filter(item => item.id !== id));
     } catch (error) {
       console.error('Discard error:', error);
-      alert(t('오류가 발생했습니다.'));
+      toast.error(t('오류가 발생했습니다.'));
     }
   };
 
@@ -78,10 +79,10 @@ interface OfflineQueueItemData {
       await tx.done;
       
       setItems(prev => prev.filter(item => item.id !== id));
-      alert(t('동기화 완료'));
+      toast.success(t('동기화 완료'));
     } catch (error) {
       console.error('Sync error:', error);
-      alert(t('동기화 실패'));
+      toast.error(t('동기화 실패'));
     }
   };
 

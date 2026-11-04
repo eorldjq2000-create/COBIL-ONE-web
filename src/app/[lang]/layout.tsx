@@ -3,6 +3,7 @@ import { generateLocalizedMetadata } from '@/lib/seo/metadata';
 import JsonLd from '@/components/seo/JsonLd';
 import FaqJsonLd from '@/components/seo/FaqJsonLd';
 import { SystemStatusProvider } from '@/components/providers/SystemStatusProvider';
+import { ConfirmProvider } from '@/components/common/confirm/ConfirmProvider';
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }) {
   const resolvedParams = await params;
@@ -19,9 +20,11 @@ export default async function LangLayout({
   const resolvedParams = await params;
   return (
     <SystemStatusProvider>
-      <JsonLd lang={resolvedParams.lang} />
-      <FaqJsonLd lang={resolvedParams.lang} />
-      {children}
+      <ConfirmProvider>
+        <JsonLd lang={resolvedParams.lang} />
+        <FaqJsonLd lang={resolvedParams.lang} />
+        {children}
+      </ConfirmProvider>
     </SystemStatusProvider>
   );
 }

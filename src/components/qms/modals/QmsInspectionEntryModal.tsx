@@ -9,6 +9,8 @@ import type { QmsSpec } from "@/lib/qms/qmsSpecTypes";
 import { QmsInspectionEntryTable } from "./QmsInspectionEntryTable";
 import { QmsInspectionEntryResult } from "./QmsInspectionEntryResult";
 import ModalPortal from "@/components/common/ModalPortal";
+import { useConfirm } from "@/components/common/confirm/useConfirm";
+import { toast } from "sonner";
 
 interface QmsInspectionEntryModalProps {
   isOpen: boolean;
@@ -26,6 +28,7 @@ export function QmsInspectionEntryModal({
   onRequestConcession,
 }: QmsInspectionEntryModalProps) {
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const [spec, setSpec] = useState<QmsSpec | null>(null);
   const [specLoading, setSpecLoading] = useState(false);
   const [specError, setSpecError] = useState<string | null>(null);
@@ -82,12 +85,12 @@ export function QmsInspectionEntryModal({
   };
 
   const handleConfirmSubmit = async () => {
-    if (!confirm(t("검사 판정을 전송하시겠습니까? 결과는 영구 보존되며 원본 수정이 불가능합니다."))) return;
+    if (!(await confirm({ message: t("검사 판정을 전송하시겠습니까? 결과는 영구 보존되며 원본 수정이 불가능합니다.") }))) return;
     try {
       const res = await executeInspection();
       setCompletedResult(res);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t("판정 전송 실패"));
+      toast.error(err instanceof Error ? err.message : t("판정 전송 실패"));
     }
   };
 

@@ -6,12 +6,14 @@ import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, serverTim
 import { useAuth } from '@/contexts/AuthContext';
 import { HeadphonesIcon, Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/common/confirm/useConfirm';
 import { useLanguage } from "@/contexts/LanguageContext";
 import SupportTicketModal from '@/components/support/SupportTicketModal';
 import SupportTicketCard from '@/components/support/SupportTicketCard';
 
 export default function SupportContent() {
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const { appUser } = useAuth();
   const [tickets, setTickets] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -85,7 +87,7 @@ export default function SupportContent() {
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation(); // 아코디언 열림/닫힘 방지
-    if (!confirm('이 문의 내역을 정말 삭제하시겠습니까?')) return;
+    if (!(await confirm({ message: t('이 문의 내역을 정말 삭제하시겠습니까?'), danger: true }))) return;
     
     try {
       await deleteDoc(doc(db, 'SupportTickets', id));

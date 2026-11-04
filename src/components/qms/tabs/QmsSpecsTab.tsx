@@ -5,6 +5,8 @@ import { Plus, RefreshCw, AlertCircle, FileText, Ban } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useQmsSpecs } from "@/hooks/qms/useQmsSpecs";
 import type { QmsSpec } from "@/lib/qms/qmsSpecTypes";
+import { useConfirm } from "@/components/common/confirm/useConfirm";
+import { toast } from "sonner";
 
 interface QmsSpecsTabProps {
   onOpenCreateSpec: (baseSpec?: QmsSpec) => void;
@@ -13,6 +15,7 @@ interface QmsSpecsTabProps {
 
 export function QmsSpecsTab({ onOpenCreateSpec, onViewSpec }: QmsSpecsTabProps) {
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const { specs, loading, error, reload, deactivateSpec } = useQmsSpecs();
   const [showArchived, setShowArchived] = useState(false);
 
@@ -20,11 +23,11 @@ export function QmsSpecsTab({ onOpenCreateSpec, onViewSpec }: QmsSpecsTabProps) 
 
   const handleDeactivate = async (spec: QmsSpec) => {
     if (!spec.id) return;
-    if (!confirm(t("해당 기준서를 사용 중지하시겠습니까? (되살리기는 새 버전을 등록해야 합니다)"))) return;
+    if (!(await confirm({ message: t("해당 기준서를 사용 중지하시겠습니까? (되살리기는 새 버전을 등록해야 합니다)") }))) return;
     try {
       await deactivateSpec(spec.id);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t("비활성화 실패"));
+      toast.error(err instanceof Error ? err.message : t("비활성화 실패"));
     }
   };
 

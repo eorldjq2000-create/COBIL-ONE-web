@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/common/confirm/useConfirm';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApiClient } from "@/lib/apiClient";
@@ -30,6 +31,7 @@ export default function BranchManagementModal({
   onRenameBranch,
 }: BranchManagementModalProps) {
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
   const isMaster = appUser?.role === "master";
@@ -112,7 +114,7 @@ export default function BranchManagementModal({
       toast.error("본사 지점은 삭제할 수 없습니다.");
       return;
     }
-    if (!confirm(`정말 '${branchName}' 지점을 삭제하시겠습니까?`)) return;
+    if (!(await confirm({ message: t("정말 '{name}' 지점을 삭제하시겠습니까?").replace('{name}', branchName), danger: true }))) return;
     if (isSubmitting) return;
 
     try {

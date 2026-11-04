@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { Upload, CheckCircle } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
 
 interface Question {
   id: string;
@@ -17,6 +19,7 @@ interface ApplyFormProps {
 }
 
 export default function ApplyForm({ company_code, jobId, questions }: ApplyFormProps) {
+  const { t } = useLanguage();
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -48,7 +51,7 @@ export default function ApplyForm({ company_code, jobId, questions }: ApplyFormP
       if (!res.ok) throw new Error('Failed to submit');
       setSubmitted(true);
     } catch (err) {
-      alert('지원서 제출에 실패했습니다. 다시 시도해주세요.');
+      toast.error(t('지원서 제출에 실패했습니다. 다시 시도해주세요.'));
       console.error(err);
     } finally {
       setSubmitting(false);

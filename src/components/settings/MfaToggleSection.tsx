@@ -5,6 +5,7 @@ import { auth } from "@/lib/firebase";
 import { ShieldCheck, ShieldAlert, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useConfirm } from "@/components/common/confirm/useConfirm";
 import MfaSetupModal from "./MfaSetupModal";
 import { AppUser } from "@/contexts/auth/types";
 import { isMfaMandatory } from "@/lib/mfaPolicy";
@@ -15,6 +16,7 @@ interface MfaToggleSectionProps {
 
 export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const [isSetupOpen, setIsSetupOpen] = useState<boolean>(false);
   const [isReauthRequired, setIsReauthRequired] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
@@ -36,7 +38,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
       return;
     }
 
-    if (!confirm(t("2차인증을 해제하시겠습니까? 계정 보안이 약화될 수 있습니다."))) {
+    if (!(await confirm({ message: t("2차인증을 해제하시겠습니까? 계정 보안이 약화될 수 있습니다."), danger: true }))) {
       return;
     }
 

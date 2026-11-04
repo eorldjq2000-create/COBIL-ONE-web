@@ -5,6 +5,7 @@ import { X, CheckCircle, AlertTriangle, ShieldCheck } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiFetch } from "@/lib/apiClient";
 import ModalPortal from "@/components/common/ModalPortal";
+import { toast } from "sonner";
 
 interface QmsConcessionModalProps {
   isOpen: boolean;
@@ -58,7 +59,7 @@ export function QmsConcessionModal({ isOpen, onClose, inspection, onSuccess }: Q
         throw new Error(data.error || t("특채 처리 실패"));
       }
 
-      alert(actionType === "REQUEST" ? t("특채 요청이 등록되었습니다.") : t("특채(조건부 합격) 승인이 완료되었습니다."));
+      toast.success(actionType === "REQUEST" ? t("특채 요청이 등록되었습니다.") : t("특채(조건부 합격) 승인이 완료되었습니다."));
       onSuccess?.();
       onClose();
     } catch (err: unknown) {

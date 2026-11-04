@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/common/confirm/useConfirm";
 import { Download, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -17,6 +18,7 @@ interface ClientOption { id: string; client_name: string }
 
 export default function PriceListFrame({ canWrite }: { canWrite: boolean }) {
   const { t, formatCurrency } = useLanguage();
+  const confirm = useConfirm();
   const lang = (useParams()?.lang as string) || "ko";
   const searchClients = useClientSearch();
   const [q, setQ] = useState("");
@@ -42,7 +44,7 @@ export default function PriceListFrame({ canWrite }: { canWrite: boolean }) {
   };
 
   const onDelete = async (priceId: string, version: number, rev: number) => {
-    if (!confirm(t('이 단가 기간을 삭제할까요? (아직 시작되지 않은 기간만 삭제됩니다)'))) return;
+    if (!(await confirm({ message: t('이 단가 기간을 삭제할까요? (아직 시작되지 않은 기간만 삭제됩니다)') }))) return;
     const res = await remove(priceId, version, rev);
     if (!res.ok) toast.error(res.error || t('삭제에 실패했습니다.'));
   };

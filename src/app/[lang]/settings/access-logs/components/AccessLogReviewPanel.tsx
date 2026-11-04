@@ -1,6 +1,7 @@
 'use client';
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
 
 interface AccessLogReviewPanelProps {
   period: { from: string; to: string };
@@ -16,7 +17,7 @@ export function AccessLogReviewPanel({ period, anomalies, onReviewed }: AccessLo
 
   const handleSubmit = async () => {
     if (result === 'ISSUE_FOUND' && !note) {
-      alert(t('조치 필요 시 메모를 입력해주세요.'));
+      toast.error(t('조치 필요 시 메모를 입력해주세요.'));
       return;
     }
     setLoading(true);
@@ -27,10 +28,10 @@ export function AccessLogReviewPanel({ period, anomalies, onReviewed }: AccessLo
         body: JSON.stringify({ period, result, note, findings: anomalies }),
       });
       if (!res.ok) throw new Error('submit failed');
-      alert(t('점검 결과가 기록되었습니다.'));
+      toast.success(t('점검 결과가 기록되었습니다.'));
       onReviewed();
     } catch (e) {
-      alert(t('오류가 발생했습니다.'));
+      toast.error(t('오류가 발생했습니다.'));
     } finally {
       setLoading(false);
     }

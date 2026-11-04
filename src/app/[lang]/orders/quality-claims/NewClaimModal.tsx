@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ClipboardList, X } from "lucide-react";
 import ModalPortal from "@/components/common/ModalPortal";
+import { toast } from "sonner";
 
 interface NewClaimModalProps {
   isOpen: boolean;
@@ -34,19 +35,19 @@ export function NewClaimModal({
     if (isSubmitting) return;
 
     if (!orderNo.trim()) {
-      alert(t("발주서 번호를 입력해주세요."));
+      toast.error(t("발주서 번호를 입력해주세요."));
       return;
     }
     if (!itemName.trim()) {
-      alert(t("불량 자재명을 입력해주세요."));
+      toast.error(t("불량 자재명을 입력해주세요."));
       return;
     }
     if (defectQty <= 0) {
-      alert(t("결함 수량은 1개 이상이어야 합니다."));
+      toast.error(t("결함 수량은 1개 이상이어야 합니다."));
       return;
     }
     if (!reason.trim()) {
-      alert(t("구체적인 불량 사유를 입력해주세요."));
+      toast.error(t("구체적인 불량 사유를 입력해주세요."));
       return;
     }
 

@@ -7,6 +7,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { toKstDateString } from '@/lib/kst';
 import { RankWeight, type RankType } from '@/constants/rankWeight';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/common/confirm/useConfirm';
 import WorkflowApprovalStampBox from '@/components/workflow/WorkflowApprovalStampBox';
 import ApprovalCommentHistory from './ApprovalCommentHistory';
 import ApprovalActionFooter from './ApprovalActionFooter';
@@ -30,6 +31,7 @@ export default function ApprovalDetailModal({
   onProcess, onReserve, appUser, policy,
 }: ApprovalDetailModalProps) {
   const { t } = useLanguage();
+  const confirm = useConfirm();
   const [processing, setProcessing] = useState(false);
   const [showStampModal, setShowStampModal] = useState(false);
   const [currentUserStampUrl, setCurrentUserStampUrl] = useState<string>(appUser?.stamp_url || '');
@@ -61,7 +63,7 @@ export default function ApprovalDetailModal({
         toast.error(t("반려 시에는 결재 의견(반려 사유)을 입력해 주세요.") || "반려 시에는 결재 의견(반려 사유)을 입력해 주세요.");
         return;
       }
-      if (!confirm(t("정말 이 결재 문서를 반려하시겠습니까? 반려 처리 후에는 되돌릴 수 없습니다.") || "정말 이 결재 문서를 반려하시겠습니까?")) return;
+      if (!(await confirm({ message: t("정말 이 결재 문서를 반려하시겠습니까? 반려 처리 후에는 되돌릴 수 없습니다."), danger: true }))) return;
     }
 
     setProcessing(true);
