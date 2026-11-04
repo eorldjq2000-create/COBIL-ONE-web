@@ -20,7 +20,7 @@ describe('claims honesty table', () => {
     }
   });
 
-  it('contains essential security and trust claims', () => {
+  it('contains essential security, trust, and workflow claims', () => {
     const ids = CLAIMS.map((c) => c.id);
     expect(ids).toContain('modules');
     expect(ids).toContain('mfa');
@@ -28,5 +28,10 @@ describe('claims honesty table', () => {
     expect(ids).toContain('isolation');
     expect(ids).toContain('backup');
     expect(ids).toContain('pwa');
+    expect(ids).toContain('flow-quotation');
+    expect(ids).toContain('flow-order');
+    expect(ids).toContain('flow-shipment');
+    expect(ids).toContain('flow-tax-invoice');
+    expect(ids).toContain('flow-journal');
   });
 });
