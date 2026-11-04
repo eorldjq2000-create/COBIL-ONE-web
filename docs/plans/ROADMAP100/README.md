@@ -33,7 +33,7 @@
 ## 3순위 — 설계 먼저(4문서) → 클로드 검수 → 구현 계약
 | 계약 | 내용 |
 |---|---|
-| `BANK-D` | 은행 거래내역 CODEF 자동수집 |
+| `BANK-1`→`BANK-2` | 은행 거래내역 CODEF 자동수집(설계 완료 `docs/design/bank-codef/`, 약관 문구 승인 후 플래그 켬) |
 | `HTAX-D` | 홈택스 부가세 자료 자동연동 |
 | `PORTAL-0` | 고객 조회 포털 설계서 반입(사장님 PC) → 클로드가 화면 계약 |
 | 랜딩 v2 | `docs/design/landing-v2/PLAN_ABC.md` 에서 사장님이 A/B/C 선택 → 클로드가 4문서 + LANDING-1~4 |
