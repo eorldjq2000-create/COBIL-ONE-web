@@ -1,5 +1,5 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { isSerialItem, computeWarrantyUntil } from '@/lib/inventory/serials/isSerialItem';
+import { isSerialItemInTx, computeWarrantyUntil } from '@/lib/inventory/serials/isSerialItem';
 import { getSerialLedgerDocRef, getLegacySerialDocRef } from '@/lib/inventory/serials/serialKey';
 
 export class ShipmentSerialError extends Error {
@@ -21,15 +21,32 @@ export interface ShipmentMeta {
   uid: string;
 }
 
-export async function validateAndApplyShipmentSerialsInTx(
+export interface ShipmentSerialPlan {
+  ledgerRef: any;
+  legacyRef: any;
+  ledgerData: any;
+  legacyData: any;
+  itemId: string;
+  serial: string;
+  warehouseId: string;
+  meta: ShipmentMeta;
+  warrantyUntil: string | null;
+}
+
+/**
+ * Phase 1: Reads & Validations ONLY (No writes allowed here)
+ */
+export async function validateShipmentSerialsInTx(
   transaction: any,
   db: any,
   company_code: string,
   warehouseId: string,
   lines: any[],
   meta: ShipmentMeta
-): Promise<void> {
-  if (!Array.isArray(lines) || lines.length === 0) return;
+): Promise<ShipmentSerialPlan[]> {
+  if (!Array.isArray(lines) || lines.length === 0) return [];
+
+  const plans: ShipmentSerialPlan[] = [];
 
   for (const line of lines) {
     const itemId = line.item_id || line.itemId || line.item_key;
@@ -46,7 +63,8 @@ export async function validateAndApplyShipmentSerialsInTx(
     const itemSnap = await transaction.get(itemRef);
     const itemData = itemSnap.exists ? itemSnap.data() : null;
 
-    if (!isSerialItem(itemData)) {
+    const isManaged = await isSerialItemInTx(transaction, itemRef, itemData);
+    if (!isManaged) {
       continue;
     }
 
@@ -101,41 +119,100 @@ export async function validateAndApplyShipmentSerialsInTx(
         );
       }
 
+      // Check warehouse mismatch:
+      // If ledger record has warehouse_id or list_id recorded, it must match the shipment warehouseId.
+      const serialWarehouse = ledgerData?.warehouse_id || ledgerData?.list_id || legacyData?.warehouse_id || legacyData?.list_id;
+      if (serialWarehouse && serialWarehouse !== warehouseId) {
+        throw new ShipmentSerialError(
+          'SERIAL_WAREHOUSE_MISMATCH',
+          `시리얼 ${serial}은(는) 출고 창고(${warehouseId})의 재고가 아닙니다. (현재 창고: ${serialWarehouse})`,
+          409
+        );
+      }
+
       const warrantyUntil = computeWarrantyUntil(
         new Date(),
         itemData?.warranty_months ?? itemData?.warranty_period
       );
 
-      const event = {
-        at: Timestamp.now(),
-        action: 'SHIPPED',
-        ref: meta.shipmentNo || meta.shipmentId,
-        by: meta.uid,
-      };
-
-      transaction.set(
+      plans.push({
         ledgerRef,
-        {
-          item_id: itemId,
-          serial,
-          status: 'SHIPPED',
-          warehouse_id: warehouseId,
-          list_id: warehouseId,
-          client_id: meta.clientId || null,
-          client_name: meta.clientName || null,
-          shipment_id: meta.shipmentId,
-          warranty_until: warrantyUntil,
-          updated_at: FieldValue.serverTimestamp(),
-          history: FieldValue.arrayUnion(event),
-        },
-        { merge: true }
-      );
-
-      transaction.update(legacyRef, {
-        status: 'OUT',
-        updated_at: FieldValue.serverTimestamp(),
-        updated_by: meta.uid,
+        legacyRef,
+        ledgerData,
+        legacyData,
+        itemId,
+        serial,
+        warehouseId,
+        meta,
+        warrantyUntil,
       });
     }
   }
+
+  return plans;
+}
+
+/**
+ * Phase 2: Writes ONLY (No reads allowed here)
+ */
+export function applyShipmentSerialsInTx(
+  transaction: any,
+  plans: ShipmentSerialPlan[]
+): void {
+  if (!Array.isArray(plans) || plans.length === 0) return;
+
+  for (const plan of plans) {
+    const event = {
+      at: Timestamp.now(),
+      action: 'SHIPPED',
+      ref: plan.meta.shipmentNo || plan.meta.shipmentId,
+      by: plan.meta.uid,
+    };
+
+    transaction.set(
+      plan.ledgerRef,
+      {
+        item_id: plan.itemId,
+        serial: plan.serial,
+        status: 'SHIPPED',
+        warehouse_id: plan.warehouseId,
+        list_id: plan.warehouseId,
+        client_id: plan.meta.clientId || null,
+        client_name: plan.meta.clientName || null,
+        shipment_id: plan.meta.shipmentId,
+        warranty_until: plan.warrantyUntil,
+        updated_at: FieldValue.serverTimestamp(),
+        history: FieldValue.arrayUnion(event),
+      },
+      { merge: true }
+    );
+
+    transaction.update(plan.legacyRef, {
+      status: 'OUT',
+      updated_at: FieldValue.serverTimestamp(),
+      updated_by: plan.meta.uid,
+    });
+  }
+}
+
+/**
+ * Backward compatibility wrapper
+ */
+export async function validateAndApplyShipmentSerialsInTx(
+  transaction: any,
+  db: any,
+  company_code: string,
+  warehouseId: string,
+  lines: any[],
+  meta: ShipmentMeta
+): Promise<void> {
+  const plans = await validateShipmentSerialsInTx(
+    transaction,
+    db,
+    company_code,
+    warehouseId,
+    lines,
+    meta
+  );
+  applyShipmentSerialsInTx(transaction, plans);
 }

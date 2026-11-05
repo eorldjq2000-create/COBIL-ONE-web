@@ -11,7 +11,7 @@ import { docBranchUid } from "@/lib/branch/docBranch";
 import { readLotOutCtx, lotPlanFromBody, assertLotsAllowed } from "@/lib/inventory/lots/wireLotOut";
 import { withLotMismatchMark } from "@/lib/inventory/lots/lotMismatch";
 import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacityGuard";
-import { isSerialItem } from "@/lib/inventory/serials/isSerialItem";
+import { isSerialItem, isSerialItemInTx } from "@/lib/inventory/serials/isSerialItem";
 import { assertSerialStatesInTx, applySerialWritesInTx, SerialStateError, SerialRequiredError } from "./serialState";
 
 export async function POST(request: NextRequest) {
@@ -79,7 +79,11 @@ export async function POST(request: NextRequest) {
         assertLotsAllowed(currentData, lots);
         const currentQty = Number(currentData?.quantity || 0);
 
-        if (isSub && (isSerialItem(currentData) || isSerialItem(scannedItem))) {
+        const isItemSerialManaged =
+          (await isSerialItemInTx(transaction, itemRef, currentData)) ||
+          isSerialItem(scannedItem);
+
+        if (isSub && isItemSerialManaged) {
           if (!Array.isArray(selectedSerialsToSubtract) || selectedSerialsToSubtract.length === 0) {
             throw new SerialRequiredError('시리얼 관리 품목은 출고 시리얼 목록이 필수입니다.');
           }

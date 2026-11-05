@@ -15,6 +15,7 @@ import { recordShipmentAccounting } from './shipmentAccounting';
 import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branch/docBranch';
 import { prepareLotShipmentInTx } from '@/lib/inventory/lots/lotShipment';
 import { writeLotShipmentStatsInTx } from '@/lib/inventory/lots/lotShipmentWrite';
+import { validateShipmentSerialsInTx, applyShipmentSerialsInTx } from '@/services/inventory/serials/shipmentSerials';
 import type { ExecuteShipmentOptions, ExecuteShipmentResult } from './executeShipmentOptions';
 
 declare module './executeShipmentOptions' {
@@ -96,6 +97,23 @@ export async function executeShipment(
       await assertMonthOpen(db, company_code, toKstDateString(new Date(nowMs)), transaction);
     }
 
+    const serialMeta = {
+      shipmentId: targetShipmentRef.id,
+      shipmentNo: finalShipmentNo,
+      clientId: salesData.client_id ?? options.serials?.clientId,
+      clientName: resolvedClientName,
+      uid,
+    };
+    const serialLines = options.serials?.lines || lines || options.items || [];
+    const serialPlans = await validateShipmentSerialsInTx(
+      transaction,
+      db,
+      company_code,
+      warehouseId,
+      serialLines,
+      serialMeta
+    );
+
     applyWarehouseUpdates(
       transaction, db, company_code, warehouseId, whUpdates, uid, userName,
       salesData.order_number || salesOrderId, branchUid, undefined,
@@ -103,6 +121,9 @@ export async function executeShipment(
     );
     if (lotShipment) {
       writeLotShipmentStatsInTx(transaction, db, company_code, lotShipment.stats, nowMs);
+    }
+    if (serialPlans && serialPlans.length > 0) {
+      applyShipmentSerialsInTx(transaction, serialPlans);
     }
 
     const isFullyShipped = updatedOrderItems.every((it: any) => it.remaining_qty === 0);

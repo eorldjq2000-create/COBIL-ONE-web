@@ -29,6 +29,11 @@ export interface ExecuteShipmentOptions {
     lot_ack_unassigned?: boolean;
     lot_override_reason?: string;
   };
+  serials?: {
+    lines?: any[];
+    clientId?: string;
+    clientName?: string;
+  };
 }
 
 export interface ExecuteShipmentResult {

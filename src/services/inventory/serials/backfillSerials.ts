@@ -1,4 +1,4 @@
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getSerialLedgerDocRef } from '@/lib/inventory/serials/serialKey';
 
 export interface BackfillResult {
@@ -45,7 +45,7 @@ export async function runSerialBackfill(
         }
 
         const status = sData.status || 'IN';
-        const created_at = sData.created_at || FieldValue.serverTimestamp();
+        const created_at = sData.created_at || Timestamp.now();
         const createdBy = sData.created_by || uid;
 
         await ledgerRef.set({

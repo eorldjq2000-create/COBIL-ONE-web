@@ -84,20 +84,6 @@ export async function POST(req: NextRequest) {
           return async (cb: (transaction: any) => Promise<any>) => {
             return target.runTransaction(async (transaction: any) => {
               shipEvt = null;
-              await validateAndApplyShipmentSerialsInTx(
-                transaction,
-                target,
-                userCompanyCode,
-                warehouseId,
-                lines || items || [],
-                {
-                  shipmentId: shipmentRef.id,
-                  shipmentNo,
-                  clientId: body.client_id,
-                  clientName,
-                  uid,
-                }
-              );
               const wrappedTx = new Proxy(transaction, {
                 get(txTarget, txProp, txReceiver) {
                   if (txProp === 'set') {
@@ -157,6 +143,11 @@ export async function POST(req: NextRequest) {
         lines: normalizedLots.lines,
         ...(normalizedLots.lot_ack_unassigned !== undefined ? { lot_ack_unassigned: normalizedLots.lot_ack_unassigned } : {}),
         ...(normalizedLots.lot_override_reason !== undefined ? { lot_override_reason: normalizedLots.lot_override_reason } : {}),
+      },
+      serials: {
+        lines: lines || items || [],
+        clientId: body.client_id,
+        clientName,
       },
     });
     if (shipEvt) {
