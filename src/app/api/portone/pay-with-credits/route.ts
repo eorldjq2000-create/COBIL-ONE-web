@@ -16,6 +16,7 @@ const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
 class InsufficientCreditsError extends Error { name = 'InsufficientCreditsError'; }
 class InvalidSubscriptionError extends Error { name = 'InvalidSubscriptionError'; }
 class IdempotencyReusedError extends Error { name = 'IdempotencyReusedError'; }
+class AddonRequiresCardError extends Error { name = 'AddonRequiresCardError'; }
 class ModuleNotForSaleError extends Error { name = 'ModuleNotForSaleError'; constructor(public moduleId: string) { super(`MODULE_NOT_FOR_SALE: ${moduleId}`); } }
 class SeatBelowAssignedError extends Error { name = 'SeatBelowAssignedError'; constructor(message: string, public module?: string, public capacity?: number, public required?: number) { super(message); } }
 const ALLOWED = new Set<string>([...MODULE_IDS, ...ADDON_IDS]);
@@ -33,6 +34,24 @@ export async function POST(request: NextRequest) {
     const { selectedModules, extraSeats, idempotencyKey } = body || {};
     if (!idempotencyKey || typeof idempotencyKey !== 'string') {
       return NextResponse.json({ error: 'idempotencyKey is required' }, { status: 400 });
+    }
+
+    const hasAddonInSelected = Object.entries(selectedModules || {}).some(([k, v]) => {
+      if (!k.startsWith('addon_')) return false;
+      if (v === false || v === null || v === undefined) return false;
+      return true;
+    });
+    const rawAddonMap: Record<string, unknown> = body?.addonQuantities || body?.addon_quantities || {};
+    const hasAddonInQuantities = Object.entries(rawAddonMap).some(([k, v]) => {
+      if (!k.startsWith('addon_')) return false;
+      if (v === false || v === null || v === undefined) return false;
+      return true;
+    });
+    if (hasAddonInSelected || hasAddonInQuantities) {
+      return NextResponse.json({
+        error: 'ADDON_REQUIRES_CARD',
+        message: '부가 옵션은 카드 결제로만 구매·갱신할 수 있습니다',
+      }, { status: 400 });
     }
     const company_code = userData.company_code || uid;
     const adminDb = getAdminDb();
@@ -69,30 +88,13 @@ export async function POST(request: NextRequest) {
         if (!seatCalc.valid) throw new InvalidSubscriptionError(seatCalc.error || 'Invalid extra seats');
         extraAmount = seatCalc.seatAmount;
       }
-      let addonAmount = 0;
-      const rawAddonMap: Record<string, number> = body.addonQuantities || body.addon_quantities || {};
-      const addonQuantitiesMap: Record<string, number> = {};
-      for (const addon of ADDON_CATALOG) {
-        const sel = selectedModules?.[addon.id];
-        if (sel) {
-          const rawQ = typeof rawAddonMap[addon.id] === 'number' ? rawAddonMap[addon.id]
-            : typeof sel === 'number' ? sel
-            : typeof sel === 'object' && sel !== null && 'qty' in sel ? Number((sel as any).qty)
-            : (sel === true && companyData.activeModules?.[addon.id]?.status === 'ACTIVE' ? Number(companyData.activeModules[addon.id]?.qty || 1) : 1);
-          const qty = Math.min(50, Math.max(1, Math.floor(rawQ || 1)));
-          addonQuantitiesMap[addon.id] = qty;
-          const rawP = pricingConfig[addon.priceKey];
-          const unitP = typeof rawP === 'number' && Number.isFinite(rawP) && rawP >= 0 ? rawP : addon.price;
-          addonAmount += unitP * qty;
-        }
-      }
       const modules = MODULE_CATALOG.map((def) => {
         const unitPrice = (pricingConfig[def.priceKey] ?? def.price) * (1 - (pricingConfig[def.discountKey] ?? 0) / 100);
         return { id: def.id, price: unitPrice, required: false };
       });
       let totalResult;
       try {
-        totalResult = computeSubscriptionTotal(modules, selectedModules, rawCredits, ALLOWED, extraAmount + addonAmount);
+        totalResult = computeSubscriptionTotal(modules, selectedModules, rawCredits, ALLOWED, extraAmount);
       } catch (err: any) {
         throw new InvalidSubscriptionError(err.message || 'Invalid subscription request');
       }
@@ -113,12 +115,17 @@ export async function POST(request: NextRequest) {
         companyData, selectedModules: midTermSelected as Record<string, unknown>, extraSeats: extraSeats || {},
         modules, allowed: ALLOWED, newSeatAmount: seatCalc?.seatAmount || 0, pricingConfig, now: now.getTime()
       });
+      const hasActiveAddon = Object.entries(companyData.activeModules || {}).some(
+        ([k, v]: [string, any]) => k.startsWith('addon_') && v?.status === 'ACTIVE'
+      );
       if (midCharge.midTerm) {
         if ('error' in midCharge) {
           throw new InvalidSubscriptionError('MIDTERM_DOWNGRADE');
         }
         amountToDeduct = midCharge.amount;
         endDate = midCharge.endDate;
+      } else if (hasActiveAddon) {
+        throw new AddonRequiresCardError('부가 옵션은 카드 결제로만 구매·갱신할 수 있습니다');
       }
       if (amountToDeduct <= 0) throw new InvalidSubscriptionError('Invalid subscription amount');
       if (credits < amountToDeduct) {
@@ -135,7 +142,6 @@ export async function POST(request: NextRequest) {
         paymentId: creditPaymentId,
         pendingData: {
           company_code, uid, amount: amountToDeduct, selectedModules,
-          addon_quantities: addonQuantitiesMap,
           extra_seats: seatCalc?.extraSeats, seat_unit_prices: seatCalc?.seatUnitPrices,
           pricing_version: seatCalc?.pricingVersion, remainingCredits,
           mid_term: midCharge.midTerm === true,
@@ -177,6 +183,12 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json(txResult.response);
   } catch (error: any) {
+    if (error instanceof AddonRequiresCardError || error?.message === 'ADDON_REQUIRES_CARD') {
+      return NextResponse.json({
+        error: 'ADDON_REQUIRES_CARD',
+        message: '부가 옵션은 카드 결제로만 구매·갱신할 수 있습니다',
+      }, { status: 400 });
+    }
     if (error instanceof IdempotencyReusedError) return NextResponse.json({ error: 'IDEMPOTENCY_KEY_REUSED', message: '동일한 멱등 키에 다른 요청 본문' }, { status: 409 });
     if (error instanceof InsufficientCreditsError || error instanceof InvalidSubscriptionError) {
       return NextResponse.json({ error: error.message }, { status: error.message === 'MIDTERM_DOWNGRADE' ? 409 : 400 });

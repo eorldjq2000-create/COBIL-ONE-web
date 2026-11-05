@@ -64,4 +64,32 @@ describe('computeMidTermCharge 부가 옵션 수량 검증', () => {
       expect(resOver.amount).toBe(res50.amount);
     }
   });
+
+  it('addon 수량이 Number.isFinite 양수가 아니면 throw 한다', () => {
+    expect(() =>
+      computeMidTermCharge({
+        companyData,
+        selectedModules: { core: true, addon_bank: { qty: 'abc' } },
+        extraSeats: {},
+        modules,
+        allowed,
+        newSeatAmount: 0,
+        pricingConfig,
+        now,
+      })
+    ).toThrow();
+
+    expect(() =>
+      computeMidTermCharge({
+        companyData,
+        selectedModules: { core: true, addon_bank: -5 },
+        extraSeats: {},
+        modules,
+        allowed,
+        newSeatAmount: 0,
+        pricingConfig,
+        now,
+      })
+    ).toThrow();
+  });
 });
