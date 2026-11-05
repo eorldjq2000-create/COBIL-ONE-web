@@ -75,7 +75,7 @@ const applySchema = z
       if (keys.length > 50) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: 'customAnswers must have at most 50 keys',
+          message: 'customAnswers must not contain more than 50 questions',
           path: ['customAnswers'],
         });
         return;
@@ -138,6 +138,10 @@ export async function POST(request: Request) {
     const jobDoc = await jobRef.get();
     if (!jobDoc.exists) {
       return NextResponse.json({ error: 'JOB_NOT_FOUND' }, { status: 404 });
+    }
+    const jobStatus = jobDoc.data()?.status;
+    if (jobStatus === 'CLOSED') {
+      return NextResponse.json({ error: 'JOB_CLOSED' }, { status: 403 });
     }
 
     const candidateRef = jobRef.collection('Candidates').doc(candidateId);

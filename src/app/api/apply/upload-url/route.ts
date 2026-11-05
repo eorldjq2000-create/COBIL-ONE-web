@@ -105,7 +105,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'JOB_NOT_FOUND' }, { status: 404 });
       }
       const jobStatus = jobDoc.data()?.status;
-      if (jobStatus && jobStatus !== 'OPEN') {
+      if (jobStatus === 'CLOSED') {
         return NextResponse.json({ error: 'JOB_CLOSED' }, { status: 403 });
       }
     }

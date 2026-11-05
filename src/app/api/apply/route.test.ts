@@ -58,7 +58,7 @@ describe('POST /api/apply (SEC-11)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.checkRateLimit.mockResolvedValue({ success: true, limit: 30, remaining: 29, reset: Date.now() + 3600000 });
-    mocks.jobGet.mockResolvedValue({ exists: true, data: () => ({ title: '프론트엔드 개발자' }) });
+    mocks.jobGet.mockResolvedValue({ exists: true, data: () => ({ title: '프론트엔드 개발자', status: 'ACTIVE' }) });
     mocks.candidateGet.mockResolvedValue({ exists: false });
     mocks.candidateSet.mockResolvedValue(undefined);
   });
@@ -112,6 +112,14 @@ describe('POST /api/apply (SEC-11)', () => {
       const res = await POST(createRequest(validFields));
       expect(res.status).toBe(404);
       expect((await res.json()).error).toBe('JOB_NOT_FOUND');
+      expect(mocks.candidateSet).toHaveBeenCalledTimes(0);
+    });
+
+    it('마감된 공고(status: CLOSED) 지원 시 403 및 set 0회', async () => {
+      mocks.jobGet.mockResolvedValueOnce({ exists: true, data: () => ({ title: '프론트엔드 개발자', status: 'CLOSED' }) });
+      const res = await POST(createRequest(validFields));
+      expect(res.status).toBe(403);
+      expect((await res.json()).error).toBe('JOB_CLOSED');
       expect(mocks.candidateSet).toHaveBeenCalledTimes(0);
     });
   });
