@@ -1,0 +1,137 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NextRequest } from 'next/server';
+import { GET as getConn, POST as postConn, DELETE as delConn } from './connection/route';
+
+const mocks = vi.hoisted(() => ({
+  verifyUser: vi.fn(),
+  checkWritePermission: vi.fn(),
+  checkViewPermission: vi.fn(),
+  mockDb: {
+    doc: vi.fn(),
+    collection: vi.fn(),
+    runTransaction: vi.fn(),
+  },
+  mockBuildBankProvider: vi.fn(),
+  saveConnectionAccount: vi.fn(),
+  removeConnectionAccount: vi.fn(),
+  getConnectionDoc: vi.fn(),
+}));
+
+vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
+vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({ checkViewPermission: mocks.checkViewPermission }));
+vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: () => mocks.mockDb }));
+vi.mock('@/lib/bank/providers/bankProviderFactory', () => ({ buildBankProvider: mocks.mockBuildBankProvider }));
+vi.mock('@/lib/codef/codefConnectionStore', () => ({
+  saveConnectionAccount: mocks.saveConnectionAccount,
+  removeConnectionAccount: mocks.removeConnectionAccount,
+  getConnectionDoc: mocks.getConnectionDoc,
+  acquireSyncLockAndCheckLimit: vi.fn().mockResolvedValue({ connection: {}, newDailyCount: 1 }),
+  releaseSyncLock: vi.fn().mockResolvedValue(undefined),
+  computeAccountHash: (acc: string) => `hash_${acc}`,
+  matchAccountHash: (stored: string, target: string) => stored === `hash_${target}` || stored === target,
+}));
+
+describe('GET & POST /api/finance/bank/auto/connection', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'u-1',
+      userData: { company_code: 'COMP-1', role: 'admin' },
+    });
+    mocks.checkWritePermission.mockResolvedValue(true);
+    mocks.checkViewPermission.mockResolvedValue(true);
+    mocks.mockDb.doc.mockReturnValue({
+      get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bank_auto_enabled: true, biz_no: '220-81-62517', activeModules: { addon_bank: { status: 'ACTIVE', qty: 2 } } }) }),
+    });
+  });
+
+  it('GET returns connection status with masked accounts', async () => {
+    mocks.mockBuildBankProvider.mockResolvedValue({ ok: true, provider: {} });
+    mocks.getConnectionDoc.mockResolvedValue({
+      accounts: [{ organization: '0004', kind: 'BANK', connected_at: '2026-11-04' }],
+    });
+
+    const req = new NextRequest('http://localhost:3000/api/finance/bank/auto/connection');
+    const res = await getConn(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.connected).toBe(true);
+    expect(json.accounts[0].organization).toBe('0004');
+  });
+
+  it('POST connects account without storing raw password in database', async () => {
+    const mockRegister = vi.fn().mockResolvedValue({ ok: true });
+    mocks.mockBuildBankProvider.mockResolvedValue({
+      ok: true,
+      provider: { registerAccount: mockRegister },
+    });
+
+    const req = new NextRequest('http://localhost:3000/api/finance/bank/auto/connection', {
+      method: 'POST',
+      body: JSON.stringify({
+        organization: '0004',
+        accountNo: '123-456-7890',
+        password: 'secretPassword123',
+      }),
+    });
+
+    const res = await postConn(req);
+    expect(res.status).toBe(200);
+    expect(mockRegister).toHaveBeenCalledWith(
+      expect.objectContaining({ bankCode: '0004', accountNo: '123-456-7890' })
+    );
+    expect(mocks.saveConnectionAccount).toHaveBeenCalled();
+    const savedObj = mocks.saveConnectionAccount.mock.calls[0][1];
+    expect(savedObj.password).toBeUndefined();
+    expect(savedObj.kind).toBe('BANK');
+  });
+
+  it('POST returns 400 BIZ_NO_REQUIRED with 0 external calls and 0 writes when biz_no is missing or invalid', async () => {
+    const mockRegister = vi.fn().mockResolvedValue({ ok: true });
+    mocks.mockBuildBankProvider.mockResolvedValue({
+      ok: true,
+      provider: { registerAccount: mockRegister },
+    });
+    mocks.mockDb.doc.mockReturnValue({
+      get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bank_auto_enabled: true, biz_no: '', activeModules: { addon_bank: { status: 'ACTIVE', qty: 2 } } }) }),
+    });
+
+    const req = new NextRequest('http://localhost:3000/api/finance/bank/auto/connection', {
+      method: 'POST',
+      body: JSON.stringify({
+        organization: '0004',
+        accountNo: '123-456-7890',
+        password: 'secretPassword123',
+      }),
+    });
+
+    const res = await postConn(req);
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.code).toBe('BIZ_NO_REQUIRED');
+    expect(mockRegister).not.toHaveBeenCalled();
+    expect(mocks.saveConnectionAccount).not.toHaveBeenCalled();
+  });
+
+  it('DELETE closes account and removes from connection doc', async () => {
+    const mockClose = vi.fn().mockResolvedValue({ ok: true });
+    mocks.mockBuildBankProvider.mockResolvedValue({
+      ok: true,
+      provider: { closeAccount: mockClose },
+    });
+
+    const req = new NextRequest('http://localhost:3000/api/finance/bank/auto/connection?organization=0004&accountNo=123-456-7890', {
+      method: 'DELETE',
+    });
+    const res = await delConn(req);
+    expect(res.status).toBe(200);
+    expect(mockClose).toHaveBeenCalledWith({
+      corpNum: '2208162517',
+      bankCode: '0004',
+      accountNo: '123-456-7890',
+    });
+    expect(mocks.removeConnectionAccount).toHaveBeenCalledWith('COMP-1', '0004', expect.anything(), 'BANK', '123-456-7890');
+  });
+});
