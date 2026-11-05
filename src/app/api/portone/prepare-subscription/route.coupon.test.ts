@@ -136,10 +136,10 @@ describe('POST /api/portone/prepare-subscription coupon integration', () => {
     expect(json.error).toBe('FINAL_AMOUNT_ZERO_OR_LESS');
   });
 
-  it('5. 존재하지 않거나 비활성화된 쿠폰: 400 반환', async () => {
+  it('5. 존재하지 않거나 비활성화된 쿠폰: 400 반환 (COUPON_INVALID 로 정규화)', async () => {
     const res = await POST(makeReq({ selectedModules: { core: true }, coupon_code: 'NON_EXISTENT' }));
     expect(res.status).toBe(400);
     const json = await res.json();
-    expect(json.error).toBe('COUPON_NOT_FOUND');
+    expect(json.error).toBe('COUPON_INVALID');
   });
 });

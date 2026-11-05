@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { isBillingOwner } from '@/lib/billing/billingOwner';
-import { checkRateLimit } from '@/lib/rateLimit';
+import { normalizeCouponError, checkCouponRateLimit } from '@/lib/billing/coupons/couponErrorNormalize';
 import { MODULE_CATALOG, MODULE_IDS } from '@/lib/subscription/moduleCatalog';
 import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing';
 import { computeMidTermCharge } from '@/lib/billing/midTermProration';
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const rateLimit = await checkRateLimit(`portone_coupon_preview_${authResult.uid}`, 10, 60);
+    const rateLimit = await checkCouponRateLimit(authResult.uid);
     if (!rateLimit.success) {
       return NextResponse.json({
         error: 'TOO_MANY_REQUESTS',
@@ -95,19 +95,8 @@ export async function POST(request: NextRequest) {
     });
 
     if (!couponRes.valid) {
-      const isEnumerationRisk =
-        couponRes.error === 'COUPON_NOT_FOUND' ||
-        couponRes.error === 'COUPON_EXPIRED' ||
-        couponRes.error === 'COUPON_INACTIVE' ||
-        couponRes.error === 'COUPON_NOT_STARTED' ||
-        couponRes.error === 'COUPON_INVALID';
-
-      const error = isEnumerationRisk ? 'COUPON_INVALID' : (couponRes.error || 'COUPON_INVALID');
-      const message = isEnumerationRisk
-        ? '유효하지 않거나 만료된 쿠폰입니다.'
-        : (couponRes.message || '유효하지 않은 쿠폰입니다.');
-
-      return NextResponse.json({ error, message }, { status: couponRes.status || 400 });
+      const norm = normalizeCouponError(couponRes);
+      return NextResponse.json({ error: norm.error, message: norm.message }, { status: norm.status });
     }
 
     return NextResponse.json({

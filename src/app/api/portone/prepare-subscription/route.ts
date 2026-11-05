@@ -12,6 +12,7 @@ import { computeMidTermCharge } from '@/lib/billing/midTermProration';
 import { isBillingOwner } from '@/lib/billing/billingOwner';
 import { parseBuyer } from '@/lib/billing/buyerType';
 import { prepareCouponDiscount } from '@/lib/billing/coupons/serverCouponPrepare';
+import { normalizeCouponError, checkCouponRateLimit } from '@/lib/billing/coupons/couponErrorNormalize';
 import { runPrepareSubscriptionTx } from '@/lib/billing/coupons/prepareSubscriptionTx';
 
 const ALLOWED = new Set<string>([...MODULE_IDS, ...ADDON_IDS]);
@@ -138,11 +139,21 @@ export async function POST(request: NextRequest) {
       proratedFromMonthly = midCharge.proratedFromMonthly;
     }
 
+    if (coupon_code) {
+      const rl = await checkCouponRateLimit(uid);
+      if (!rl.success) {
+        return NextResponse.json({ error: 'TOO_MANY_REQUESTS', message: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' }, { status: 429 });
+      }
+    }
+
     const couponRes = await prepareCouponDiscount({
       adminDb, couponCode: coupon_code, company_code, baseAmount: billedBaseAmount,
       selectedModules, modulePrices, now: new Date(),
     });
-    if (!couponRes.valid) return NextResponse.json({ error: couponRes.error, message: couponRes.message }, { status: couponRes.status || 400 });
+    if (!couponRes.valid) {
+      const norm = normalizeCouponError(couponRes);
+      return NextResponse.json({ error: norm.error, message: norm.message }, { status: norm.status });
+    }
 
     const afterCoupon = Math.max(0, billedBaseAmount - couponRes.discountAmount);
     const appliedCredits = Math.min(normalizeCredits(rawCredits), afterCoupon);
