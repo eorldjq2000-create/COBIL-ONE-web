@@ -26,13 +26,14 @@ export interface RunPrepareSubscriptionTxParams {
   idemDocId?: string;
   bodyHash?: string;
   expiresAt: Date;
+  addon_quantities?: Record<string, number>;
 }
 
 export async function runPrepareSubscriptionTx(params: RunPrepareSubscriptionTxParams): Promise<TxOutcome> {
   const {
     adminDb, company_code, uid, paymentId, finalAmount, rawSubTotal, appliedCredits,
     selectedModules, seatValidation, buyer, midTerm, midTermEndDate, proratedFromMonthly,
-    couponRes, companyData, idempotencyKey, idemDocId, bodyHash, expiresAt,
+    couponRes, companyData, idempotencyKey, idemDocId, bodyHash, expiresAt, addon_quantities,
   } = params;
 
   return adminDb.runTransaction(async (tx): Promise<TxOutcome> => {
@@ -64,6 +65,7 @@ export async function runPrepareSubscriptionTx(params: RunPrepareSubscriptionTxP
     const pendingDataToSave: any = {
       type: 'subscription', paymentId, amount: finalAmount, expected_amount: finalAmount, amount_source: 'server',
       uid, company_code, selectedModules, extra_seats: seatValidation.extraSeats,
+      addon_quantities: addon_quantities || null,
       seat_unit_prices: seatValidation.seatUnitPrices, seat_amount: seatValidation.seatAmount,
       pricing_version: seatValidation.pricingVersion, subscription_revision: Number(cData.subscription_revision ?? 0),
       invite_quota_rev: Number(cData.invite_quota_rev ?? 0), idempotency_doc_id: idemDocId || null,

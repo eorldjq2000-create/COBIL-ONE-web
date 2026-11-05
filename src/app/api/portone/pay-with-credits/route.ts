@@ -7,22 +7,26 @@ import crypto from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { computeSubscriptionTotal, normalizeCredits } from '@/lib/billing/subscriptionPricing';
-import { MODULE_CATALOG, MODULE_IDS, isPurchasable, missingRequiredModules } from '@/lib/subscription/moduleCatalog';
+import { MODULE_CATALOG, MODULE_IDS, ADDON_IDS, isPurchasable, missingRequiredModules } from '@/lib/subscription/moduleCatalog';
 import { validateAndCalculateExtraSeats, hashSubscriptionIdempotencyKey, hashRequestBody } from '@/lib/billing/seatPurchase';
 import { applySubscriptionPayment } from '@/lib/billing/applySubscriptionPayment';
 import { kstEndOfDayAfter } from '@/lib/kst';
 import { computeRenewalEndDate, isSameModuleConfig } from '@/lib/billing/renewalEndDate';
+import {
+  checkAddonInRequest,
+  assertNoActiveAddons,
+  isAddonRequiresCardError,
+  ADDON_CARD_REQUIRED_PAYLOAD,
+} from './addonGuard';
+
 const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
 class InsufficientCreditsError extends Error { name = 'InsufficientCreditsError'; }
 class InvalidSubscriptionError extends Error { name = 'InvalidSubscriptionError'; }
 class IdempotencyReusedError extends Error { name = 'IdempotencyReusedError'; }
-class ModuleNotForSaleError extends Error {
-  name = 'ModuleNotForSaleError'; constructor(public moduleId: string) { super(`MODULE_NOT_FOR_SALE: ${moduleId}`); }
-}
-class SeatBelowAssignedError extends Error {
-  name = 'SeatBelowAssignedError'; constructor(message: string, public module?: string, public capacity?: number, public required?: number) { super(message); }
-}
-const ALLOWED = new Set<string>(MODULE_IDS);
+class ModuleNotForSaleError extends Error { name = 'ModuleNotForSaleError'; constructor(public moduleId: string) { super(`MODULE_NOT_FOR_SALE: ${moduleId}`); } }
+class SeatBelowAssignedError extends Error { name = 'SeatBelowAssignedError'; constructor(message: string, public module?: string, public capacity?: number, public required?: number) { super(message); } }
+const ALLOWED = new Set<string>([...MODULE_IDS, ...ADDON_IDS]);
+
 export async function POST(request: NextRequest) {
   try {
     const authResult = await verifyUser(request);
@@ -38,6 +42,10 @@ export async function POST(request: NextRequest) {
     if (!idempotencyKey || typeof idempotencyKey !== 'string') {
       return NextResponse.json({ error: 'idempotencyKey is required' }, { status: 400 });
     }
+
+    const addonCheck = checkAddonInRequest(selectedModules, body);
+    if (addonCheck) return addonCheck;
+
     const company_code = userData.company_code || uid;
     const adminDb = getAdminDb();
     const bodyHash = hashRequestBody({ selectedModules, extraSeats: extraSeats ?? {} });
@@ -106,6 +114,8 @@ export async function POST(request: NextRequest) {
         }
         amountToDeduct = midCharge.amount;
         endDate = midCharge.endDate;
+      } else {
+        assertNoActiveAddons(companyData.activeModules);
       }
       if (amountToDeduct <= 0) throw new InvalidSubscriptionError('Invalid subscription amount');
       if (credits < amountToDeduct) {
@@ -121,14 +131,11 @@ export async function POST(request: NextRequest) {
         tx,
         paymentId: creditPaymentId,
         pendingData: {
-          company_code,
-          uid,
-          amount: amountToDeduct,
-          selectedModules,
-          extra_seats: seatCalc?.extraSeats,
-          seat_unit_prices: seatCalc?.seatUnitPrices,
-          pricing_version: seatCalc?.pricingVersion,
-          remainingCredits,
+          company_code, uid, amount: amountToDeduct, selectedModules,
+          extra_seats: seatCalc?.extraSeats, seat_unit_prices: seatCalc?.seatUnitPrices,
+          pricing_version: seatCalc?.pricingVersion, remainingCredits,
+          mid_term: midCharge.midTerm === true,
+          mid_term_end_date: midCharge.midTerm ? endDate.toISOString() : undefined,
           subscription_revision: Number(companyData.subscription_revision ?? 0),
           invite_quota_rev: Number(companyData.invite_quota_rev ?? 0),
         },
@@ -166,24 +173,17 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json(txResult.response);
   } catch (error: any) {
-    if (error instanceof IdempotencyReusedError) {
-      return NextResponse.json({ error: 'IDEMPOTENCY_KEY_REUSED', message: '동일한 멱등 키에 다른 요청 본문' }, { status: 409 });
+    if (isAddonRequiresCardError(error)) {
+      return NextResponse.json(ADDON_CARD_REQUIRED_PAYLOAD, { status: 400 });
     }
-        if (error instanceof InsufficientCreditsError || error instanceof InvalidSubscriptionError) {
-      if (error.message === 'MIDTERM_DOWNGRADE') {
-        return NextResponse.json({ error: error.message }, { status: 409 });
-      }
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error instanceof IdempotencyReusedError) return NextResponse.json({ error: 'IDEMPOTENCY_KEY_REUSED', message: '동일한 멱등 키에 다른 요청 본문' }, { status: 409 });
+    if (error instanceof InsufficientCreditsError || error instanceof InvalidSubscriptionError) {
+      return NextResponse.json({ error: error.message }, { status: error.message === 'MIDTERM_DOWNGRADE' ? 409 : 400 });
     }
-    if (error instanceof ModuleNotForSaleError) {
-      return NextResponse.json({ error: '현재 판매 중이지 않은 모듈이 포함되어 있습니다.', module: error.moduleId }, { status: 400 });
-    }
+    if (error instanceof ModuleNotForSaleError) return NextResponse.json({ error: '현재 판매 중이지 않은 모듈이 포함되어 있습니다.', module: error.moduleId }, { status: 400 });
     if (error instanceof SeatBelowAssignedError || (error instanceof Error && error.message?.includes('SEAT_BELOW_ASSIGNED'))) {
-      const seatErr = error instanceof SeatBelowAssignedError ? error : undefined;
-      return NextResponse.json({
-        error: 'SEAT_BELOW_ASSIGNED', message: '현재 배정 인원보다 적은 좌석으로 축소할 수 없습니다.',
-        module: seatErr?.module, capacity: seatErr?.capacity, required: seatErr?.required,
-      }, { status: 409 });
+      const s = error instanceof SeatBelowAssignedError ? error : undefined;
+      return NextResponse.json({ error: 'SEAT_BELOW_ASSIGNED', message: '현재 배정 인원보다 적은 좌석으로 축소할 수 없습니다.', module: s?.module, capacity: s?.capacity, required: s?.required }, { status: 409 });
     }
     return apiError(error);
   }

@@ -133,4 +133,35 @@ describe('POST /api/portone/prepare-subscription (Catalog & Sale Rules)', () => 
     expect(mockCreate).toHaveBeenCalledTimes(1);
     expect(mockCreate.mock.calls[0][0].amount).toBe(90000);
   });
+
+  it('⑦ addon_hometax 선택 (finance 보유) -> 200, 금액 = core(10,000) + hometax(40,000) = 50,000원', async () => {
+    mockCompanyGet.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ serviceCredits: 0, activeModules: { core: { status: 'ACTIVE' }, finance: { status: 'ACTIVE' } } }),
+    });
+    const res = await POST(postReq({ selectedModules: { core: true, addon_hometax: true } }));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.amount).toBe(50000);
+    expect(mockCreate.mock.calls[0][0].amount).toBe(50000);
+  });
+
+  it('⑧ addon_bank 선택 (수량 3) -> 200, 금액 = core(10,000) + finance(30,000) + bank(7,000*3=21,000) = 61,000원', async () => {
+    const res = await POST(postReq({
+      selectedModules: { core: true, finance: true, addon_bank: true },
+      addonQuantities: { addon_bank: 3 },
+    }));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.amount).toBe(61000);
+    expect(mockCreate.mock.calls[0][0].amount).toBe(61000);
+  });
+
+  it('⑨ addon_hometax 선택 시 finance 미보유 및 미선택 -> 400 MODULE_NOT_FOR_SALE', async () => {
+    const res = await POST(postReq({ selectedModules: { core: true, addon_hometax: true } }));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toBe('MODULE_NOT_FOR_SALE');
+    expect(json.module).toBe('addon_hometax');
+  });
 });

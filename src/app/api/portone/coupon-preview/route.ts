@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { MODULE_CATALOG, MODULE_IDS } from '@/lib/subscription/moduleCatalog';
+import { isBillingOwner } from '@/lib/billing/billingOwner';
+import { normalizeCouponError, checkCouponRateLimit } from '@/lib/billing/coupons/couponErrorNormalize';
+import { MODULE_CATALOG, MODULE_IDS, ADDON_IDS } from '@/lib/subscription/moduleCatalog';
 import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing';
+import { computeMidTermCharge } from '@/lib/billing/midTermProration';
 import { validateAndCalculateExtraSeats } from '@/lib/billing/seatPurchase';
 import { prepareCouponDiscount } from '@/lib/billing/coupons/serverCouponPrepare';
+import { normalizeAndSumAddons } from '@/app/api/portone/prepare-subscription/addonNormalization';
 
-const ALLOWED = new Set<string>(MODULE_IDS);
+const ALLOWED = new Set<string>([...MODULE_IDS, ...ADDON_IDS]);
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,9 +19,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    if (!isBillingOwner(authResult.uid, authResult.userData)) {
+      return NextResponse.json({ error: 'FORBIDDEN', message: '결제 관리 권한이 없습니다.' }, { status: 403 });
+    }
+
     const company_code = String(authResult.userData.company_code || '');
     if (!company_code) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const rateLimit = await checkCouponRateLimit(authResult.uid);
+    if (!rateLimit.success) {
+      return NextResponse.json({
+        error: 'TOO_MANY_REQUESTS',
+        message: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+      }, { status: 429 });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -28,10 +44,23 @@ export async function POST(request: NextRequest) {
     }
 
     const adminDb = getAdminDb();
-    const pricingDocSnap = await adminDb.collection('SystemConfig').doc('Pricing').get();
+    const [pricingDocSnap, companySnap] = await Promise.all([
+      adminDb.collection('SystemConfig').doc('Pricing').get(),
+      adminDb.collection('Companies').doc(company_code).get(),
+    ]);
     const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, unknown>) : {};
+    const companyData = companySnap.exists ? companySnap.data() : null;
 
-    const selMods = selectedModules && typeof selectedModules === 'object' ? selectedModules : { core: true };
+    const selMods: Record<string, any> = selectedModules && typeof selectedModules === 'object' ? { ...selectedModules } : { core: true };
+    const { addonQuantities: addonQuantitiesMap, addonAmount, selectedModules: normSelected } = normalizeAndSumAddons({
+      selectedModules: selMods,
+      addonQuantities: body?.addonQuantities || body?.addon_quantities,
+      activeModules: companyData?.activeModules,
+      pricingConfig,
+    });
+    for (const [k, v] of Object.entries(normSelected)) {
+      selMods[k] = v;
+    }
     const seatValidation = validateAndCalculateExtraSeats(selMods, extraSeats, pricingConfig);
 
     const modulePrices: Record<string, number> = {};
@@ -46,7 +75,24 @@ export async function POST(request: NextRequest) {
     });
 
     const totalResult = computeSubscriptionTotal(modules, selMods, 0, ALLOWED, seatValidation.seatAmount || 0);
-    const baseAmount = totalResult.finalPrice;
+    let baseAmount = totalResult.finalPrice + addonAmount;
+
+    const midTermSelected = (companyData?.activeModules?.core?.status === 'ACTIVE' || companyData?.activeModules?.core?.status === 'TRIAL')
+      ? { ...selMods, core: true }
+      : selMods;
+    const midCharge = computeMidTermCharge({
+      companyData,
+      selectedModules: midTermSelected as Record<string, unknown>,
+      extraSeats: extraSeats || {},
+      modules,
+      allowed: ALLOWED,
+      newSeatAmount: seatValidation.seatAmount || 0,
+      pricingConfig,
+      now: Date.now(),
+    });
+    if (midCharge.midTerm && !('error' in midCharge)) {
+      baseAmount = midCharge.amount;
+    }
 
     const couponRes = await prepareCouponDiscount({
       adminDb,
@@ -55,14 +101,13 @@ export async function POST(request: NextRequest) {
       baseAmount,
       selectedModules: selMods,
       modulePrices,
+      activeModules: companyData?.activeModules,
       now: new Date(),
     });
 
     if (!couponRes.valid) {
-      return NextResponse.json({
-        error: couponRes.error || 'COUPON_INVALID',
-        message: couponRes.message || '유효하지 않은 쿠폰입니다.',
-      }, { status: couponRes.status || 400 });
+      const norm = normalizeCouponError(couponRes);
+      return NextResponse.json({ error: norm.error, message: norm.message }, { status: norm.status });
     }
 
     return NextResponse.json({

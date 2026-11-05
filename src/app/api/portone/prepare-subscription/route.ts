@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { apiError } from '@/lib/apiErrorResponse';
-import { MODULE_CATALOG, MODULE_IDS, isPurchasable, missingRequiredModules } from '@/lib/subscription/moduleCatalog';
+import { MODULE_CATALOG, MODULE_IDS, ADDON_CATALOG, ADDON_IDS, isPurchasable, missingRequiredModules } from '@/lib/subscription/moduleCatalog';
 import { computeSubscriptionTotal, normalizeCredits } from '@/lib/billing/subscriptionPricing';
 import { validateAndCalculateExtraSeats, checkCapacityAgainstUsage, hashSubscriptionIdempotencyKey, hashRequestBody, unionPayerModuleAccess } from '@/lib/billing/seatPurchase';
 import { buildActiveModules } from '@/lib/billing/activateModules';
@@ -12,9 +12,11 @@ import { computeMidTermCharge } from '@/lib/billing/midTermProration';
 import { isBillingOwner } from '@/lib/billing/billingOwner';
 import { parseBuyer } from '@/lib/billing/buyerType';
 import { prepareCouponDiscount } from '@/lib/billing/coupons/serverCouponPrepare';
+import { normalizeCouponError, checkCouponRateLimit } from '@/lib/billing/coupons/couponErrorNormalize';
 import { runPrepareSubscriptionTx } from '@/lib/billing/coupons/prepareSubscriptionTx';
+import { normalizeAndSumAddons } from './addonNormalization';
 
-const ALLOWED = new Set<string>(MODULE_IDS);
+const ALLOWED = new Set<string>([...MODULE_IDS, ...ADDON_IDS]);
 
 export async function POST(request: NextRequest) {
   try {
@@ -44,7 +46,8 @@ export async function POST(request: NextRequest) {
       if (!ALLOWED.has(k)) return NextResponse.json({ error: `Unknown module: ${k}` }, { status: 400 });
     }
     const selectedModuleIds = MODULE_IDS.filter((m) => Boolean(selectedModules[m]));
-    if (selectedModuleIds.length === 0) return NextResponse.json({ error: '선택된 모듈이 없습니다.' }, { status: 400 });
+    const selectedAddonIds = ADDON_IDS.filter((m) => Boolean(selectedModules[m]));
+    if (selectedModuleIds.length === 0 && selectedAddonIds.length === 0) return NextResponse.json({ error: '선택된 모듈이 없습니다.' }, { status: 400 });
 
     const idempotencyKey = request.headers.get('idempotency-key') || request.headers.get('Idempotency-Key');
     const validKey = !idempotencyKey || /^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey);
@@ -53,9 +56,6 @@ export async function POST(request: NextRequest) {
     }
 
     const adminDb = getAdminDb();
-    const idemDocId = idempotencyKey ? hashSubscriptionIdempotencyKey(company_code, uid, idempotencyKey) : '';
-    const bodyHash = idempotencyKey ? hashRequestBody({ selectedModules, extraSeats: extraSeats ?? {}, coupon_code }) : '';
-
     const [pricingDocSnap, companySnap] = await Promise.all([
       adminDb.collection('SystemConfig').doc('Pricing').get(),
       adminDb.collection('Companies').doc(company_code).get(),
@@ -66,11 +66,24 @@ export async function POST(request: NextRequest) {
 
     const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, unknown>) : {};
     const companyData = companySnap.data() || {};
+
+    const { addonQuantities: addonQuantitiesMap, addonAmount, selectedModules: normSelected } = normalizeAndSumAddons({
+      selectedModules,
+      addonQuantities: body.addonQuantities || body.addon_quantities,
+      activeModules: companyData.activeModules,
+      pricingConfig,
+    });
+    for (const [k, v] of Object.entries(normSelected)) {
+      selectedModules[k] = v;
+    }
+
+    const idemDocId = idempotencyKey ? hashSubscriptionIdempotencyKey(company_code, uid, idempotencyKey) : '';
+    const bodyHash = idempotencyKey ? hashRequestBody({ selectedModules, extraSeats: extraSeats ?? {}, coupon_code, addonQuantities: addonQuantitiesMap }) : '';
     if (missingRequiredModules(selectedModules, companyData.activeModules).length > 0) {
       return NextResponse.json({ error: 'CORE_MODULE_REQUIRED', message: '기본 모듈은 모든 구독에 필수입니다.' }, { status: 400 });
     }
-    for (const modId of selectedModuleIds) {
-      if (!isPurchasable(modId, companyData.activeModules)) {
+    for (const modId of [...selectedModuleIds, ...selectedAddonIds]) {
+      if (!isPurchasable(modId, companyData.activeModules, selectedModules)) {
         return NextResponse.json({ error: 'MODULE_NOT_FOR_SALE', module: modId }, { status: 400 });
       }
     }
@@ -86,7 +99,7 @@ export async function POST(request: NextRequest) {
     ]);
     const usersList = (uSnap.docs || []).map((d) => ({ ...d.data(), uid: d.id }));
     const invitesList = (iSnap.docs || []).map((d) => ({ ...d.data(), id: d.id }));
-    const candCompany = { ...companyData, subscriptionStatus: 'ACTIVE', activeModules: buildActiveModules(selectedModules, new Date().toISOString()) };
+    const candCompany = { ...companyData, subscriptionStatus: 'ACTIVE', activeModules: buildActiveModules(selectedModules, new Date().toISOString(), addonQuantitiesMap) };
     const capCheck = checkCapacityAgainstUsage(selectedModules, seatValidation.extraSeats, companyData, pricingConfig, tallySeats(unionPayerModuleAccess(usersList, uid, selectedModuleIds), invitesList, selectedModuleIds, candCompany, Date.now()));
     if (!capCheck.ok) return NextResponse.json({ error: 'SEAT_BELOW_ASSIGNED', module: capCheck.failedModule, capacity: capCheck.capacity, required: capCheck.required }, { status: 409 });
 
@@ -103,16 +116,7 @@ export async function POST(request: NextRequest) {
     const totalResult = computeSubscriptionTotal(modules, selectedModules, 0, ALLOWED, seatValidation.seatAmount);
     if (totalResult.invalid) return NextResponse.json({ error: totalResult.invalidReason || 'Invalid subscription request' }, { status: 400 });
 
-    const rawSubTotal = totalResult.finalPrice;
-    const couponRes = await prepareCouponDiscount({
-      adminDb, couponCode: coupon_code, company_code, baseAmount: rawSubTotal,
-      selectedModules, modulePrices, now: new Date(),
-    });
-    if (!couponRes.valid) return NextResponse.json({ error: couponRes.error, message: couponRes.message }, { status: couponRes.status || 400 });
-
-    const afterCoupon = Math.max(0, rawSubTotal - couponRes.discountAmount);
-    let appliedCredits = Math.min(normalizeCredits(rawCredits), afterCoupon), finalAmount = afterCoupon - appliedCredits;
-
+    let billedBaseAmount = totalResult.finalPrice + addonAmount;
     let midTerm = false, midTermEndDate: string | undefined, proratedFromMonthly: number | undefined;
     const midTermSelected = (companyData.activeModules?.core?.status === 'ACTIVE' || companyData.activeModules?.core?.status === 'TRIAL') ? { ...selectedModules, core: true } : selectedModules;
     const midCharge = computeMidTermCharge({
@@ -122,12 +126,31 @@ export async function POST(request: NextRequest) {
     if (midCharge.midTerm) {
       if ('error' in midCharge) return NextResponse.json({ error: 'MIDTERM_DOWNGRADE' }, { status: 409 });
       midTerm = true;
-      const amt = Math.max(0, midCharge.amount - couponRes.discountAmount);
-      appliedCredits = Math.min(normalizeCredits(rawCredits), amt);
-      finalAmount = amt - appliedCredits;
+      billedBaseAmount = midCharge.amount;
       midTermEndDate = midCharge.endDate.toISOString();
       proratedFromMonthly = midCharge.proratedFromMonthly;
     }
+
+    if (coupon_code) {
+      const rl = await checkCouponRateLimit(uid);
+      if (!rl.success) {
+        return NextResponse.json({ error: 'TOO_MANY_REQUESTS', message: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' }, { status: 429 });
+      }
+    }
+
+    const couponRes = await prepareCouponDiscount({
+      adminDb, couponCode: coupon_code, company_code, baseAmount: billedBaseAmount,
+      selectedModules, modulePrices, activeModules: companyData.activeModules, now: new Date(),
+    });
+    if (!couponRes.valid) {
+      const norm = normalizeCouponError(couponRes);
+      return NextResponse.json({ error: norm.error, message: norm.message }, { status: norm.status });
+    }
+
+    const afterCoupon = Math.max(0, billedBaseAmount - couponRes.discountAmount);
+    const appliedCredits = Math.min(normalizeCredits(rawCredits), afterCoupon);
+    const finalAmount = afterCoupon - appliedCredits;
+
     if (finalAmount <= 0) return NextResponse.json({ error: 'Use pay-with-credits' }, { status: 400 });
 
     const paymentId = `subscription_${crypto.randomUUID()}`;
@@ -136,9 +159,10 @@ export async function POST(request: NextRequest) {
     let txOutcome: any;
     try {
       txOutcome = await runPrepareSubscriptionTx({
-        adminDb, company_code, uid, paymentId, finalAmount, rawSubTotal, appliedCredits,
+        adminDb, company_code, uid, paymentId, finalAmount, rawSubTotal: billedBaseAmount, appliedCredits,
         selectedModules, seatValidation, buyer, midTerm, midTermEndDate, proratedFromMonthly,
         couponRes, companyData, idempotencyKey, idemDocId, bodyHash, expiresAt,
+        addon_quantities: addonQuantitiesMap,
       });
     } catch (txError: unknown) {
       if ((txError as { code?: number })?.code === 6) {
@@ -162,6 +186,6 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json(resPayload);
   } catch (error: unknown) {
-    return apiError(error);
+    return apiError(error, '구독 결제 준비 중 오류가 발생했습니다.');
   }
 }

@@ -2,18 +2,7 @@ import crypto from 'crypto';
 import type { CodefEnv } from './codefConfig';
 import { CodefError } from './codefClient';
 
-export interface CodefConnectedAccount {
-  organization: string;
-  kind?: 'CARD' | 'BANK';
-  login_type: '1';
-  login_type_level?: string;
-  client_type_level?: string;
-  connected_at: string;
-  connected_by: string;
-  consent_version?: string;
-  consented_at?: string;
-  consented_by?: string;
-}
+export * from './codefConnectionStore.accounts';
 
 export interface CodefLastSync {
   started_at: string;
@@ -28,7 +17,7 @@ export interface CodefLastSync {
 export interface CodefConnectionDoc {
   connected_id_enc: string;
   env: CodefEnv;
-  accounts: CodefConnectedAccount[];
+  accounts: import('./codefConnectionStore.accounts').CodefConnectedAccount[];
   last_sync?: CodefLastSync;
   last_success_end?: string;
   daily?: { date: string; count: number };
@@ -83,51 +72,6 @@ export async function getConnectionDoc(company_code: string, adminDbInstance?: a
   const snap = await ref.get();
   if (!snap || !snap.exists) return null;
   return (typeof snap.data === 'function' ? snap.data() : snap.data) as CodefConnectionDoc;
-}
-
-export function getAccountsByKind(accounts: CodefConnectedAccount[] = [], kind: 'CARD' | 'BANK'): CodefConnectedAccount[] {
-  return accounts.filter((a) => (a.kind || 'CARD') === kind);
-}
-
-function stripUndefinedKeys<T extends Record<string, any>>(obj: T): T {
-  const result: Record<string, any> = {};
-  for (const [key, value] of Object.entries(obj)) {
-    if (value !== undefined) result[key] = value;
-  }
-  return result as T;
-}
-
-export async function saveConnectionAccount(
-  company_code: string, account: CodefConnectedAccount, connectedId: string, env: CodefEnv, adminDbInstance?: any
-): Promise<void> {
-  const ref = await getConnectionDocRef(company_code, adminDbInstance);
-  const existing = await getConnectionDoc(company_code, adminDbInstance);
-  const targetKind = account.kind || 'CARD';
-  const filteredAccounts = (existing?.accounts || [])
-    .filter((a) => !(a.organization === account.organization && (a.kind || 'CARD') === targetKind))
-    .map((a) => stripUndefinedKeys(a));
-  filteredAccounts.push(stripUndefinedKeys({ ...account, kind: targetKind }));
-  await ref.set({
-    connected_id_enc: encryptConnectedId(connectedId), env, accounts: filteredAccounts, codef_delete_pending: false,
-  }, { merge: true });
-}
-
-export async function removeConnectionAccount(
-  company_code: string, organization: string, adminDbInstance?: any, kind?: 'CARD' | 'BANK'
-): Promise<{ remainingAccounts: number }> {
-  const ref = await getConnectionDocRef(company_code, adminDbInstance);
-  const existing = await getConnectionDoc(company_code, adminDbInstance);
-  if (!existing) return { remainingAccounts: 0 };
-
-  const targetKind = kind || 'CARD';
-  const filtered = (existing.accounts || []).filter((a) => !(a.organization === organization && (a.kind || 'CARD') === targetKind));
-  if (filtered.length === 0) {
-    const { FieldValue } = await import('firebase-admin/firestore');
-    await ref.update({ accounts: [], connected_id_enc: FieldValue.delete() });
-    return { remainingAccounts: 0 };
-  }
-  await ref.update({ accounts: filtered });
-  return { remainingAccounts: filtered.length };
 }
 
 export async function acquireSyncLockAndCheckLimit(

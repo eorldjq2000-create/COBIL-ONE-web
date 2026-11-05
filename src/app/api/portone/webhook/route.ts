@@ -1,6 +1,8 @@
 import { resolvePendingEndDate } from '@/lib/billing/midTermProration';
 import { NextResponse } from 'next/server';
 import { apiError } from '@/lib/apiErrorResponse';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import { verifyPortOneWebhookSignature } from './verify';
 import { resolvePendingPayment } from './paymentResolver';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
@@ -41,6 +43,41 @@ export async function POST(request: Request) {
       body = JSON.parse(rawBody);
     } catch {
       return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+    }
+
+    // 0-1. Transaction.Cancelled 처리: 서명 검증 후 System_DLQ에 pgcancel_{paymentId}로 멱등 기록 (자동 해지는 안 함)
+    if (body?.type === 'Transaction.Cancelled' || body?.status === 'Cancelled' || body?.status === 'CANCELLED') {
+      const cancelPaymentId = body?.data?.paymentId || body?.payment_id || body?.paymentId;
+      if (!cancelPaymentId) {
+        return NextResponse.json({ error: 'Missing paymentId in Cancelled webhook' }, { status: 400 });
+      }
+
+      const adminDb = getAdminDb();
+      const dlqDocId = `pgcancel_${cancelPaymentId}`;
+      const reason = body?.data?.cancellationReason || body?.cancellationReason || body?.reason || 'PG_CANCELLED';
+      try {
+        await adminDb.collection('System_DLQ').doc(dlqDocId).create({
+          resolved: false,
+          created_at: FieldValue.serverTimestamp(),
+          updated_at: FieldValue.serverTimestamp(),
+          source: 'PORTONE_WEBHOOK_TRANSACTION_CANCELLED',
+          original_collection: 'payments',
+          payment_id: cancelPaymentId,
+          error_reason: reason,
+          reason,
+          payload: body,
+          status: 'PENDING_REVIEW',
+        });
+      } catch (err: any) {
+        const isExists = err?.code === 6 || err?.code === 'already-exists' || String(err?.message).includes('ALREADY_EXISTS');
+        if (!isExists) throw err;
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: 'Recorded pgcancel in System_DLQ',
+        dlq_id: dlqDocId,
+      }, { status: 200 });
     }
 
     let paymentId: string | undefined;

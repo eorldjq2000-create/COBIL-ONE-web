@@ -172,6 +172,7 @@ export function SubscriptionModuleTab(props: SubscriptionModuleTabProps) {
           serviceCredits={serviceCredits} t={t} extraSeatAmount={extraSeatAmount}
           extraSeatsDetail={extraSeatsDetail} subscriptionEndDate={subscriptionEndDate} seatShortfall={seatShortfall}
           couponCode={appliedCoupon?.code} couponDiscount={couponDiscount}
+          hasAddonSelected={Boolean(addonsSelected.addon_bank || addonsSelected.addon_hometax || Object.entries(selectedModules || {}).some(([k, v]) => k.startsWith('addon_') && Boolean(v)))}
         />
       </div>
     </div>

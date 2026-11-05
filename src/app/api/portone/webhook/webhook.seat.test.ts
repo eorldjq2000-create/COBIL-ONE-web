@@ -107,14 +107,16 @@ describe('POST /api/portone/webhook — 좌석 결제 확정 (엄격 tx 가짜 D
     paid({ customer: { id: 'someone-else' } });
     const res = await POST(makeReq('pay-1'));
     expect(res.status).toBe(403);
-    expect(db.writes).toHaveLength(0);
+    expect(db.writes.filter((w) => w.path.startsWith('PendingPayments'))).toHaveLength(0);
+    expect(db.writes.filter((w) => w.path.startsWith('System_DLQ'))).toHaveLength(1);
   });
 
   it('type 이 없는 PendingPayment 는 거부, 쓰기 0회', async () => {
     const db = use({ type: undefined });
     const res = await POST(makeReq('pay-1'));
     expect(res.status).toBe(400);
-    expect(db.writes).toHaveLength(0);
+    expect(db.writes.filter((w) => w.path.startsWith('PendingPayments'))).toHaveLength(0);
+    expect(db.writes.filter((w) => w.path.startsWith('System_DLQ'))).toHaveLength(1);
   });
 
   it('정원 축소: 200 으로 응답(재전송 방지)하되 환불 필요로 기록하고 개통 쓰기 0, 재도착해도 개통 안 함', async () => {

@@ -7,8 +7,12 @@ export async function restoreCouponRedemptionByPaymentId(
   now = new Date()
 ): Promise<boolean> {
   const paymentRef = db.collection('payments').doc(paymentId);
-  const pSnap = await paymentRef.get();
-  if (!pSnap.exists) return false;
+  let pSnap = await paymentRef.get();
+  if (!pSnap.exists) {
+    const qSnap = await db.collection('payments').where('payment_id', '==', paymentId).limit(1).get();
+    if (qSnap.empty) return false;
+    pSnap = qSnap.docs[0];
+  }
 
   const pData = pSnap.data() || {};
   const couponCode = pData.coupon_code || pData.couponCode;

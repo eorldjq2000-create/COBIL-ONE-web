@@ -2,6 +2,7 @@ import { Firestore, Transaction } from 'firebase-admin/firestore';
 import { MODULE_IDS, getSeatIncludedKey, tallySeats } from './seatPolicy';
 import { loadSeatState } from './seatPolicy.server';
 import { buildActiveModules } from './activateModules';
+import { reconcileActiveModules } from './applySubscriptionPaymentModules';
 import { toPurchasedModules } from './purchasedModules';
 import { unionPayerModuleAccess } from './seatPurchase';
 import { midTermGuard, creditsAfterCardPayment } from './midTermProration';
@@ -116,7 +117,13 @@ export async function applySubscriptionPayment({
   const newPlanType = 'CUSTOM_MODULES';
   const companyUpdates: Record<string, unknown> = {
     planType: newPlanType, subscriptionStatus: 'ACTIVE', subscription_end_date: endDate,
-    billingCycle: 'MONTHLY', auto_renew: true, activeModules: buildActiveModules(selMods, now.toISOString()),
+    billingCycle: 'MONTHLY', auto_renew: true,
+    activeModules: reconcileActiveModules({
+      existingActiveModules: companyData.activeModules as Record<string, any>,
+      newActiveModules: buildActiveModules(selMods, now.toISOString(), pendingData.addon_quantities as Record<string, number> | undefined),
+      selectedModules: selMods,
+      isMidTerm: guard.kind === 'keep' || pendingData.is_mid_term === true || pendingData.mid_term === true,
+    }),
     subscription_revision: currentSubRev + 1, invite_quota_rev: currentInviteRev + 1,
     pending_payment_id: null, updated_at: now,
   };

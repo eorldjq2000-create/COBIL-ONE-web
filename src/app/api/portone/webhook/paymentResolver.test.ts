@@ -29,6 +29,7 @@ describe('resolvePendingPayment', () => {
         collection: vi.fn(() => ({
           doc: vi.fn(() => ({
             get: vi.fn().mockResolvedValue(pendingSnap),
+            update: vi.fn().mockResolvedValue({}),
           })),
         })),
       });
@@ -55,6 +56,7 @@ describe('resolvePendingPayment', () => {
         collection: vi.fn(() => ({
           doc: vi.fn(() => ({
             get: vi.fn().mockResolvedValue(pendingSnap),
+            update: vi.fn().mockResolvedValue({}),
           })),
         })),
       });
@@ -75,6 +77,7 @@ describe('resolvePendingPayment', () => {
         collection: vi.fn(() => ({
           doc: vi.fn(() => ({
             get: vi.fn().mockResolvedValue(pendingSnap),
+            update: vi.fn().mockResolvedValue({}),
           })),
         })),
       });
@@ -93,6 +96,7 @@ describe('resolvePendingPayment', () => {
         collection: vi.fn(() => ({
           doc: vi.fn(() => ({
             get: vi.fn().mockResolvedValue(pendingSnap),
+            update: vi.fn().mockResolvedValue({}),
           })),
         })),
       });

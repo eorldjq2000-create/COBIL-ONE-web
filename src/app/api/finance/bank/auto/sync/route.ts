@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
       const jobRes = await provider.requestJob({
         corpNum,
         bankCode: acc.organization,
-        accountNo: acc.organization,
+        accountNo: acc.account_no || (acc as any).accountNo || '',
         from: String(from),
         to: String(to),
       });

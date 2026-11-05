@@ -9,6 +9,7 @@ export interface PrepareCouponParams {
   baseAmount: number;
   selectedModules?: Record<string, boolean>;
   modulePrices?: Record<string, number>;
+  activeModules?: Record<string, any>;
   now?: Date;
 }
 
@@ -23,7 +24,7 @@ export interface PrepareCouponResult {
 }
 
 export async function prepareCouponDiscount(params: PrepareCouponParams): Promise<PrepareCouponResult> {
-  const { adminDb, couponCode, company_code, baseAmount, selectedModules, modulePrices, now = new Date() } = params;
+  const { adminDb, couponCode, company_code, baseAmount, selectedModules, modulePrices, activeModules, now = new Date() } = params;
 
   if (!couponCode || typeof couponCode !== 'string' || !couponCode.trim()) {
     return { valid: true, discountAmount: 0, finalAmount: baseAmount };
@@ -62,6 +63,7 @@ export async function prepareCouponDiscount(params: PrepareCouponParams): Promis
     baseAmount,
     selectedModules,
     modulePrices,
+    activeModules,
     companyRedemptionCount,
     isFirstPayment,
     now,

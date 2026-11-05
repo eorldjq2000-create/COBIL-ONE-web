@@ -67,13 +67,29 @@ export function computeMidTermCharge(params: {
     const sel = (selectedModules as Record<string, unknown>)[addon.id];
     const nowSelected = Boolean(sel);
     const oldQty = wasActive ? Math.max(1, Number(activeMods[addon.id]?.qty || 1)) : 0;
-    const newQty = nowSelected
-      ? (typeof sel === 'number'
-          ? Math.max(1, sel)
-          : typeof sel === 'object' && sel !== null && 'qty' in sel
-            ? Math.max(1, Number((sel as { qty?: unknown }).qty))
-            : 1)
-      : 0;
+    let rawQty = 0;
+    if (nowSelected) {
+      if (typeof sel === 'number') {
+        if (!Number.isFinite(sel) || sel <= 0) {
+          throw new Error('INVALID_ADDON_QUANTITY');
+        }
+        rawQty = sel;
+      } else if (typeof sel === 'object' && sel !== null && 'qty' in sel) {
+        const parsed = Number((sel as { qty?: unknown }).qty);
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+          throw new Error('INVALID_ADDON_QUANTITY');
+        }
+        rawQty = parsed;
+      } else if (sel === true) {
+        rawQty = wasActive ? oldQty : 1;
+      } else {
+        throw new Error('INVALID_ADDON_QUANTITY');
+      }
+    }
+    const newQty = Math.min(50, Math.floor(rawQty));
+    if (nowSelected && (!Number.isFinite(newQty) || newQty <= 0)) {
+      throw new Error('INVALID_ADDON_QUANTITY');
+    }
 
     if (wasActive && !nowSelected) downgrade = true;
     if (wasActive && nowSelected && newQty < oldQty) downgrade = true;
@@ -104,6 +120,9 @@ export function computeMidTermCharge(params: {
   const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
   const ratio = remainingMs / thirtyDaysMs;
   const amount = Math.max(100, Math.floor((ratio * Math.max(delta, 0)) / 10) * 10);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error('INVALID_PRORATION_AMOUNT');
+  }
 
   return { midTerm: true, amount, endDate: new Date(endDateMs), proratedFromMonthly: newMonthlyPrice };
 }

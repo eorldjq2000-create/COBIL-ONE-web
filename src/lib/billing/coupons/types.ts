@@ -39,6 +39,7 @@ export interface CouponCalculationInput {
   coupon: Coupon;
   selectedModules?: Record<string, boolean>;
   modulePrices?: Record<string, number>;
+  activeModules?: Record<string, any>;
   companyRedemptionCount?: number;
   isFirstPayment?: boolean;
   now?: Date;

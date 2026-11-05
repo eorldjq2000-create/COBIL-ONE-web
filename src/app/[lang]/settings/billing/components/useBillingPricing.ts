@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
-import { isPurchasable, isRequiredModule } from '@/lib/subscription/moduleCatalog'
+import { isAddonModule, isPurchasable, isRequiredModule } from '@/lib/subscription/moduleCatalog'
 import {
   AiPricingConfig,
   BillingModule,
   DEFAULT_AI_PRICING_CONFIG,
+  DEFAULT_ALL_MODULES,
   DEFAULT_MODULES,
+  getConfiguredAllModules,
   getConfiguredModules,
 } from './billingData'
 
 export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
   const [configuredModules, setConfiguredModules] = useState<BillingModule[]>(DEFAULT_MODULES)
+  const [allConfiguredModules, setAllConfiguredModules] = useState<BillingModule[]>(DEFAULT_ALL_MODULES)
   const [aiPricingConfig, setAiPricingConfig] = useState<AiPricingConfig>(DEFAULT_AI_PRICING_CONFIG)
   const [selectedModules, setSelectedModules] = useState<Record<string, any>>({})
   const serviceCredits = appUser?.serviceCredits ?? 0
@@ -28,6 +31,7 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
     if (!snapshot.exists()) return
     const pricing = snapshot.data()
     setConfiguredModules(getConfiguredModules(pricing, isAutoScrapingReady))
+    setAllConfiguredModules(getConfiguredAllModules(pricing, isAutoScrapingReady))
     setAiPricingConfig({
       pricePerToken: pricing.pricePerToken ?? 1.5,
       discountToken1k: pricing.discountToken1k ?? 10,
@@ -37,8 +41,14 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
   }), [isAutoScrapingReady])
 
   const modules = useMemo(() => {
-    return configuredModules.filter(m => isPurchasable(m.id, appUser?.activeModules))
+    return configuredModules
+      .filter(m => !isAddonModule(m.id))
+      .filter(m => isPurchasable(m.id, appUser?.activeModules))
   }, [configuredModules, appUser?.activeModules])
+
+  const allModules = useMemo(() => {
+    return allConfiguredModules
+  }, [allConfiguredModules])
 
   useEffect(() => {
     if (!appUser?.activeModules) return
@@ -64,6 +74,7 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
   return {
     aiPricingConfig,
     modules,
+    allModules,
     selectedModules,
     serviceCredits,
     toggleModule,

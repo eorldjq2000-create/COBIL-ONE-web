@@ -33,18 +33,16 @@ describe('applySubscriptionPayment unit tests', () => {
         if (path.includes('SystemConfig')) return { exists: true, data: () => ({ seatIncludedSales: 5, seatPriceSales: 3000 }) };
         return { docs: [] };
       }),
-      set: vi.fn(),
-      update: vi.fn(),
+      set: vi.fn(), update: vi.fn(),
     };
-
     mockTx = createStrictTx(rawTx);
 
     mocks.loadSeatState.mockImplementation(async (tx: any, cc: string) => {
       const cleanCode = cc.trim().toUpperCase();
-      const companyDoc = await tx.get({ path: `Companies/${cleanCode}` });
-      const pricingDoc = await tx.get({ path: 'SystemConfig/Pricing' });
-      const usersSnap = await tx.get({ path: 'Users' });
-      const invitesSnap = await tx.get({ path: 'StaffInvites' });
+      const [companyDoc, pricingDoc, usersSnap, invitesSnap] = await Promise.all([
+        tx.get({ path: `Companies/${cleanCode}` }), tx.get({ path: 'SystemConfig/Pricing' }),
+        tx.get({ path: 'Users' }), tx.get({ path: 'StaffInvites' }),
+      ]);
       return {
         companyDoc: { id: cleanCode, ...companyDoc },
         companyData: companyDoc?.data ? companyDoc.data() : (companyDoc?.exists ? companyData : null),
@@ -53,14 +51,10 @@ describe('applySubscriptionPayment unit tests', () => {
         invites: (invitesSnap.docs || []).map((d: any) => ({ ...(d.data ? d.data() : {}), id: d.id })),
       };
     });
-
     mockDb = {
-      collection: vi.fn((colName: string) => ({
-        doc: vi.fn((docId: string) => ({
-          id: docId, path: `${colName}/${docId}`,
-          collection: vi.fn((subCol: string) => ({ doc: vi.fn((sId: string) => ({ id: sId, path: `${colName}/${docId}/${subCol}/${sId}` })) })),
-        })),
-        where: vi.fn(() => ({ path: colName })),
+      collection: vi.fn((c: string) => ({
+        doc: vi.fn((id: string) => ({ id, path: `${c}/${id}`, collection: vi.fn((sc: string) => ({ doc: vi.fn((sid: string) => ({ id: sid, path: `${c}/${id}/${sc}/${sid}` })) })) })),
+        where: vi.fn(() => ({ path: c })),
       })),
     };
   });
@@ -78,13 +72,12 @@ describe('applySubscriptionPayment unit tests', () => {
     expect(res.success).toBe(true);
     expect(rawTx.update).toHaveBeenCalled();
     const companyUpdate = rawTx.update.mock.calls.find((c: any) => c[0]?.path?.includes('Companies'))[1];
-    expect(companyUpdate.planType).toBe('CUSTOM_MODULES');
-    expect(companyUpdate.subscriptionStatus).toBe('ACTIVE');
-    expect(companyUpdate['moduleSeats.sales.extra']).toBe(3);
-    expect(companyUpdate['moduleSeats.sales.extraUnitPrice']).toBe(3000);
-    expect(companyUpdate['moduleSeats.sales.pricingVersion']).toBe('1700000000000');
-    expect(companyUpdate.subscription_revision).toBe(2);
-    expect(companyUpdate.invite_quota_rev).toBe(6);
+    expect(companyUpdate).toMatchObject({
+      planType: 'CUSTOM_MODULES', subscriptionStatus: 'ACTIVE',
+      'moduleSeats.sales.extra': 3, 'moduleSeats.sales.extraUnitPrice': 3000,
+      'moduleSeats.sales.pricingVersion': '1700000000000',
+      subscription_revision: 2, invite_quota_rev: 6,
+    });
   });
 
   it('prohibits activation on subscription_revision mismatch (REVIEW #6, #9)', async () => {
@@ -104,15 +97,12 @@ describe('applySubscriptionPayment unit tests', () => {
 
   it('prohibits activation when capacity < used (SEAT_BELOW_ASSIGNED, REVIEW #9)', async () => {
     rawTx.get = vi.fn(async (ref: any) => {
-      const path = ref?.path || '';
-      if (path.includes('processedPayments')) return { exists: false };
-      if (path === 'Users') {
-        const docs = Array.from({ length: 10 }, (_, i) => ({ id: `u_${i}`, data: () => ({ moduleAccess: ['sales'], status: 'ACTIVE' }) }));
-        return { docs };
-      }
-      if (path.includes('PendingPayments')) return { exists: true, data: () => pendingDocData };
-      if (path.includes('Companies')) return { exists: true, data: () => companyData };
-      if (path.includes('SystemConfig')) return { exists: true, data: () => ({ seatIncludedSales: 5 }) };
+      const p = ref?.path || '';
+      if (p.includes('processedPayments')) return { exists: false };
+      if (p === 'Users') return { docs: Array.from({ length: 10 }, (_, i) => ({ id: `u_${i}`, data: () => ({ moduleAccess: ['sales'], status: 'ACTIVE' }) })) };
+      if (p.includes('PendingPayments')) return { exists: true, data: () => pendingDocData };
+      if (p.includes('Companies')) return { exists: true, data: () => companyData };
+      if (p.includes('SystemConfig')) return { exists: true, data: () => ({ seatIncludedSales: 5 }) };
       return { exists: false, docs: [] };
     });
 
@@ -159,9 +149,8 @@ describe('applySubscriptionPayment unit tests', () => {
 
   it('회사 문서 부존재(소문자 불일치) 시 COMPANY_NOT_FOUND_REFUND_REQUIRED 기록 및 실패 반환 (5차 7번)', async () => {
     const res = await applySubscriptionPayment({
-      db: mockDb, tx: mockTx, paymentId: 'pay_lower',
+      db: mockDb, tx: mockTx, paymentId: 'pay_lower', endDate: new Date('2026-11-03'),
       pendingData: { company_code: 'comp_a', uid: 'USER_1', amount: 39000, selectedModules: { sales: true } },
-      endDate: new Date('2026-11-03'),
     });
     expect(res.success).toBe(false);
     expect(res.code).toBe('COMPANY_NOT_FOUND_REFUND_REQUIRED');
@@ -171,12 +160,10 @@ describe('applySubscriptionPayment unit tests', () => {
 
   it('대표 moduleAccess: 필드 없음이면 유지하고, 배열이면 합집합으로 추가 (5차 8번)', async () => {
     await applySubscriptionPayment({
-      db: mockDb, tx: mockTx, paymentId: 'pay_m1',
+      db: mockDb, tx: mockTx, paymentId: 'pay_m1', endDate: new Date('2026-11-03'),
       pendingData: { company_code: 'COMP_A', uid: 'USER_1', amount: 30000, selectedModules: { sales: true } },
-      endDate: new Date('2026-11-03'),
     });
-    const userUpdate1 = rawTx.update.mock.calls.find((c: any) => c[0]?.path?.includes('Users'))[1];
-    expect(userUpdate1.moduleAccess).toBeUndefined();
+    expect(rawTx.update.mock.calls.find((c: any) => c[0]?.path?.includes('Users'))[1].moduleAccess).toBeUndefined();
 
     rawTx.update.mockClear();
     rawTx.get = vi.fn(async (ref: any) => {
@@ -188,11 +175,25 @@ describe('applySubscriptionPayment unit tests', () => {
       return { exists: false, docs: [] };
     });
     await applySubscriptionPayment({
-      db: mockDb, tx: createStrictTx(rawTx), paymentId: 'pay_m2',
+      db: mockDb, tx: createStrictTx(rawTx), paymentId: 'pay_m2', endDate: new Date('2026-11-03'),
       pendingData: { company_code: 'COMP_A', uid: 'USER_1', amount: 30000, selectedModules: { sales: true } },
-      endDate: new Date('2026-11-03'),
     });
-    const userUpdate2 = rawTx.update.mock.calls.find((c: any) => c[0]?.path?.includes('Users'))[1];
-    expect(userUpdate2.moduleAccess).toEqual(['core', 'sales']);
+    expect(rawTx.update.mock.calls.find((c: any) => c[0]?.path?.includes('Users'))[1].moduleAccess).toEqual(['core', 'sales']);
+  });
+
+  it('기존 activeModules 를 보존(병합)하고 addon_quantities 를 반영한다 (Item 6)', async () => {
+    companyData.activeModules = { addon_hometax: { status: 'ACTIVE', qty: 1 } };
+    await applySubscriptionPayment({
+      db: mockDb, tx: mockTx, paymentId: 'pay_addon', endDate: new Date('2026-11-03'),
+      pendingData: {
+        company_code: 'COMP_A', uid: 'USER_1', amount: 30000,
+        selectedModules: { sales: true, addon_bank: true }, addon_quantities: { addon_bank: 3 },
+      },
+    });
+    const cUpdate = rawTx.update.mock.calls.find((c: any) => c[0]?.path?.includes('Companies'))[1];
+    expect(cUpdate.activeModules.addon_hometax).toEqual({ status: 'ACTIVE', qty: 1 });
+    expect(cUpdate.activeModules.sales.status).toBe('ACTIVE');
+    expect(cUpdate.activeModules.addon_bank.status).toBe('ACTIVE');
+    expect(cUpdate.activeModules.addon_bank.qty).toBe(3);
   });
 });
