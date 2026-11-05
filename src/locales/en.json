@@ -10412,5 +10412,11 @@
   "우회 상세 사유 및 비고": "Detailed reason for bypass and remarks",
   "긴급 우회 사유를 구체적으로 입력하세요.": "Please provide specific reasons for emergency diversion.",
   "서명 검증 중...": "Verifying signature...",
-  "긴급 우회 승인 서명": "Emergency Bypass Authorization Signature"
+  "긴급 우회 승인 서명": "Emergency Bypass Authorization Signature",
+  "BI 다차원 경영 분석 & AI MRP 발주 알림 대시보드": "BI Multi-Dimensional Analytics & AI MRP Reorder Alert Dashboard",
+  "MRP 자재 소요량 산출 중...": "Calculating MRP material requirements...",
+  "최근 90일 수주 및 자재 소요 데이터가 없어 MRP 추천 대상이 없습니다": "No recent 90-day sales orders or material requirements for MRP recommendations",
+  "MES 주생산계획(MPS) & 금형 수명 관리 대시보드": "MES Master Production Schedule (MPS) & Mold Lifecycle Dashboard",
+  "기록된 보안 정책 변경 감사 로그가 없습니다.": "No security policy change audit logs recorded.",
+  "차세대 업데이트 로드맵": "Next-Gen Update Roadmap"
 }

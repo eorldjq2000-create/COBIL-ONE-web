@@ -101,7 +101,7 @@ export default function MpsContent() {
         <div>
           <h2 className="text-xl font-bold flex items-center gap-2">
             <Factory className="w-5 h-5 text-indigo-500" />
-            {t('Phase 7 MES 주생산계획(MPS) & 금형 수명 관리 대시보드')}
+            {t('MES 주생산계획(MPS) & 금형 수명 관리 대시보드')}
           </h2>
           <p className="text-neutral-500 font-medium mt-0.5">{t('수주 납기일 vs 공장 캐파 자동 분배 & 예방 보전 (실시간 DB 연동)')}</p>
         </div>

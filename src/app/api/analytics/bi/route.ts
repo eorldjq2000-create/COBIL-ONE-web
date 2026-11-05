@@ -16,6 +16,8 @@ export interface BiProductMargin {
   cost_amount: number | null;
   margin_amount: number | null;
   margin_rate: number | null;
+  current_stock_qty?: number;
+  lead_time_days?: number;
 }
 
 export async function GET(req: NextRequest) {
@@ -88,25 +90,33 @@ export async function GET(req: NextRequest) {
 
     const companyItems = await listCompanyItems(adminDb, company_code).catch(() => null);
     const costMap = new Map<string, number | null>();
+    const stockMap = new Map<string, number>();
+    const leadTimeMap = new Map<string, number>();
     companyItems?.forEach((item) => {
       const idata = item.data;
       const rawCost = idata.purchase_price ?? idata.cost_price ?? idata.moving_average_cost ?? idata.unit_cost ?? idata.price;
       const costVal = rawCost !== undefined && rawCost !== null && !isNaN(Number(rawCost)) ? Number(rawCost) : null;
-      costMap.set(item.id, costVal);
-      if (idata.item_id) costMap.set(String(idata.item_id), costVal);
-      if (idata.sku_code) costMap.set(String(idata.sku_code), costVal);
-      if (idata.item_name) costMap.set(String(idata.item_name), costVal);
+      const stockVal = Number(idata.quantity ?? idata.current_stock ?? 0);
+      const leadVal = Number(idata.lead_time_days ?? idata.lead_time ?? 7);
+      const keys = [item.id, idata.item_id, idata.sku_code, idata.item_name].filter(Boolean).map(String);
+      keys.forEach((k) => {
+        costMap.set(k, costVal);
+        stockMap.set(k, (stockMap.get(k) || 0) + (isNaN(stockVal) ? 0 : stockVal));
+        if (!isNaN(leadVal) && leadVal > 0) leadTimeMap.set(k, leadVal);
+      });
     });
 
     const products: BiProductMargin[] = Array.from(productMap.values()).map((p) => {
       const unitCost = costMap.has(p.product_id) ? costMap.get(p.product_id)! : costMap.get(p.product_name) ?? null;
+      const currentStock = stockMap.get(p.product_id) ?? stockMap.get(p.product_name) ?? 0;
+      const leadTimeDays = leadTimeMap.get(p.product_id) ?? leadTimeMap.get(p.product_name) ?? 7;
       if (unitCost !== null && unitCost !== undefined) {
         const costAmount = Math.round(unitCost * p.total_qty);
         const marginAmount = p.sales_amount - costAmount;
         const marginRate = p.sales_amount > 0 ? Math.round((marginAmount / p.sales_amount) * 100) : 0;
-        return { ...p, cost_amount: costAmount, margin_amount: marginAmount, margin_rate: marginRate };
+        return { ...p, cost_amount: costAmount, margin_amount: marginAmount, margin_rate: marginRate, current_stock_qty: currentStock, lead_time_days: leadTimeDays };
       }
-      return { ...p, cost_amount: null, margin_amount: null, margin_rate: null };
+      return { ...p, cost_amount: null, margin_amount: null, margin_rate: null, current_stock_qty: currentStock, lead_time_days: leadTimeDays };
     });
 
     products.sort((a, b) => b.sales_amount - a.sales_amount);

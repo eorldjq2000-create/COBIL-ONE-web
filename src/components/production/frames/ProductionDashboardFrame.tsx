@@ -11,6 +11,7 @@ const DashboardPieChart = dynamic(() => import('@/components/DashboardPieChart')
   loading: () => <div className="p-10 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-950 min-h-[300px] animate-pulse" />
 })
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 
 import { MesWeatherWidget } from '@/components/common/MesWeatherWidget';
 
@@ -25,23 +26,24 @@ interface ProductionDashboardFrameProps {
 
 export default function ProductionDashboardFrame({ boms = [], orders = [], snapshotData, onWeatherFetched }: ProductionDashboardFrameProps) {
   const { t } = useLanguage();
+  const { isDemoMode } = useFeatureFlags();
   const router = useLocalizedRouter();
 
-  const effectiveBoms = boms.length > 0 ? boms : [
+  const effectiveBoms = boms.length > 0 ? boms : (isDemoMode ? [
     { id: "b-1", name: "스마트 제어 메인 기판 레시피", category: "전자" },
     { id: "b-2", name: "알루미늄 하우징 프레임 레시피", category: "기계" },
     { id: "b-3", name: "리튬이온 배터리 팩 모듈", category: "전원" },
     { id: "b-4", name: "고속 쿨링 팬 조립체", category: "기타" },
     { id: "b-5", name: "친환경 수출 포장재 패키지", category: "포장" }
-  ];
+  ] : []);
 
-  const effectiveOrders = orders.length > 0 ? orders : [
+  const effectiveOrders = orders.length > 0 ? orders : (isDemoMode ? [
     { id: "po-101", order_number: "PRD-2026-0701", product_name: "스마트 메인 제어반 모듈", target_qty: 150, unit: "개", status: "IN_PROGRESS", created_at: "2026-07-22" },
     { id: "po-102", order_number: "PRD-2026-0702", product_name: "알루미늄 프레임 세트", target_qty: 300, unit: "조", status: "PLANNED", created_at: "2026-07-22" },
     { id: "po-103", order_number: "PRD-2026-0703", product_name: "고용량 리튬 배터리 팩", target_qty: 80, unit: "개", status: "COMPLETED", created_at: "2026-07-21" },
     { id: "po-104", order_number: "PRD-2026-0704", product_name: "통합 광학 센서 어셈블리", target_qty: 200, unit: "개", status: "IN_PROGRESS", created_at: "2026-07-20" },
     { id: "po-105", order_number: "PRD-2026-0705", product_name: "전원 공급용 케이블 하네스", target_qty: 500, unit: "M", status: "COMPLETED", created_at: "2026-07-19" },
-  ];
+  ] : []);
 
   const totalBoms = effectiveBoms.length
   const activeOrders = effectiveOrders.filter(o => o.status === 'IN_PROGRESS').length

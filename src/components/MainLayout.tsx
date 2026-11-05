@@ -66,7 +66,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   if (isNoSidebarPage) {
     return (
       <div className={`min-h-screen bg-neutral-50 dark:bg-neutral-950 flex flex-col justify-between ${cleanPath === '/' ? 'h-screen overflow-hidden' : ''}`}>
-        <main className="flex-grow h-full">{children}</main>
+        <main className={`flex-grow h-full ${cleanPath !== '/' && !isMobileAppRoute ? 'min-h-dvh' : ''}`}>{children}</main>
         {cleanPath !== '/' && !isMobileAppRoute && <Footer />}
       </div>
     )
@@ -98,7 +98,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       {/* Main Content Area */}
       <div className={`flex-1 transition-all duration-300 min-w-0 min-h-screen flex flex-col relative z-0 ${isSidebarOpen ? 'md:ml-80' : 'md:ml-0'}`}>
         <TopNav isSidebarOpen={isSidebarOpen} onToggleSidebar={() => setIsSidebarOpen(prev => !prev)} />
-        <div className="flex-1 flex flex-col bg-neutral-50 dark:bg-neutral-950 z-10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] min-w-0">
+        <div className="flex-1 flex flex-col min-h-[calc(100dvh-3.5rem)] md:min-h-[calc(100dvh-4rem)] bg-neutral-50 dark:bg-neutral-950 z-10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] min-w-0">
           <div className="flex-shrink-0">
             <NoticeBanner />
             <SyncCenterBanner />

@@ -165,6 +165,7 @@ test.describe('Comprehensive ERP Modules, Scroll, Footer, and Interactive UI/UX 
       '/ko/approval',
       '/ko/settings',
       '/ko/settings/billing',
+      '/ko/analytics/bi',
     ];
 
     const rawKeyPattern = /\b(catitem|catgroup|sub|mod|fin|wh)\.[a-z0-9_.]+\b/i;
@@ -173,6 +174,12 @@ test.describe('Comprehensive ERP Modules, Scroll, Footer, and Interactive UI/UX 
       const res = await page.goto(route, { waitUntil: 'domcontentloaded' });
       expect(res?.status(), `HTTP status for ${route}`).toBe(200);
       await expect(page).not.toHaveURL(/\/ko\/login/);
+      await page.evaluate(() => window.scrollTo(0, 0));
+
+      // Verify footer starts below the initial fold (>= viewport height) before scrolling
+      const footerTopBeforeScroll = await page.locator('#global-footer').evaluate((el) => el.getBoundingClientRect().top);
+      const viewportHeight = page.viewportSize()?.height || 720;
+      expect(footerTopBeforeScroll, `Footer should start below the initial viewport on ${route}`).toBeGreaterThanOrEqual(viewportHeight - 2);
 
       // Scroll to bottom and verify exactly 1 visible footer
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -180,9 +187,10 @@ test.describe('Comprehensive ERP Modules, Scroll, Footer, and Interactive UI/UX 
       await expect(footers, `Exactly 1 footer on ${route}`).toHaveCount(1);
       await expect(footers.first()).toBeVisible();
 
-      // Check no raw translation keys in visible text
+      // Check no raw translation keys or Phase dev labels in visible text
       const bodyText = await page.locator('body').innerText();
       expect(bodyText, `Raw i18n key leak on ${route}`).not.toMatch(rawKeyPattern);
+      expect(bodyText, `Dev Phase label leak on ${route}`).not.toMatch(/Phase \d+/);
     }
 
     // 4. Interactive modal & button checks on CollaborationTasks (?tab=tasks)

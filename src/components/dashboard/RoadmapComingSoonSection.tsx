@@ -17,7 +17,7 @@ export default function RoadmapComingSoonSection() {
           </h3>
         </div>
         <span className="px-2.5 py-0.5 bg-blue-600/30 text-blue-300 rounded-full text-[10px] font-bold border border-blue-500/30">
-          {t('Phase 2 개발 로드맵')}
+          {t('차세대 업데이트 로드맵')}
         </span>
       </div>
 

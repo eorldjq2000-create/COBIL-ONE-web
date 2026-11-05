@@ -5,6 +5,7 @@ import { ArrowLeft, Download } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useAuth } from '@/contexts/AuthContext';
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { calculateSecurityScore, SecurityControls } from '@/lib/securityScore';
 import { toast } from 'sonner';
@@ -17,7 +18,7 @@ interface AuditLogEvent {
   ip: string;
 }
 
-const INITIAL_LOGS: AuditLogEvent[] = [
+const DEMO_INITIAL_LOGS: AuditLogEvent[] = [
   { id: 'LOG-001', action: '보안 규정 2FA 필수 정책 갱신', actor: '정대표(Master)', timestamp: '2026-08-04 14:20:10', ip: '211.184.192.1' },
   { id: 'LOG-002', action: '전자 근로계약서 서명 완료', actor: '김철수(Staff)', timestamp: '2026-08-04 11:05:44', ip: '112.216.48.5' },
 ];
@@ -27,6 +28,7 @@ export default function ComplianceContent() {
   const lang = (params?.lang as string) || 'ko';
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const { isDemoMode } = useFeatureFlags();
   const [controls, setControls] = useState<SecurityControls>({
     twoFactorAuth: true,
     ipRestriction: true,
@@ -35,7 +37,7 @@ export default function ComplianceContent() {
     regularBackup: true,
   });
 
-  const [auditLogs, setAuditLogs] = useState<AuditLogEvent[]>(INITIAL_LOGS);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEvent[]>(() => isDemoMode ? DEMO_INITIAL_LOGS : []);
   const [searchQuery, setSearchQuery] = useState('');
 
   const score = calculateSecurityScore(controls);
@@ -122,7 +124,11 @@ export default function ComplianceContent() {
           <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder={t('감사 로그 핀셋 검색...')} className="p-2 bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-xs outline-none" />
         </div>
         <div className="space-y-2">
-          {filteredLogs.map(log => (
+          {filteredLogs.length === 0 ? (
+            <div className="p-6 text-center text-neutral-400 font-medium bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-100 dark:border-neutral-800">
+              {t('기록된 보안 정책 변경 감사 로그가 없습니다.')}
+            </div>
+          ) : filteredLogs.map(log => (
             <div key={log.id} className="p-3 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-100 dark:border-neutral-800 flex justify-between items-center text-[11px]">
               <div>
                 <span className="font-bold text-blue-500 mr-2">[{log.id}]</span>

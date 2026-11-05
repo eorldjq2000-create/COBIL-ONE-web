@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { TrendingUp, BarChart3, BellRing, ShoppingCart } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { calculateAbcClassification } from '@/lib/analytics/abcEngine';
 import { calculateAiMrpDemand } from '@/lib/analytics/aiMrpEngine';
 import { toast } from 'sonner';
@@ -15,10 +16,13 @@ interface ProductMarginItem {
   cost_amount: number | null;
   margin_amount: number | null;
   margin_rate: number | null;
+  current_stock_qty?: number;
+  lead_time_days?: number;
 }
 
 export default function BiContent() {
   const { t } = useLanguage();
+  const { isDemoMode } = useFeatureFlags();
   const [productList, setProductList] = useState<ProductMarginItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isDispatching, setIsDispatching] = useState<boolean>(false);
@@ -41,13 +45,20 @@ export default function BiContent() {
     loadBiData();
   }, []);
 
-  // 상위 매출 품목 또는 첫 번째 품목 기반으로 MRP 소요량 산출 (기본값 fallback)
+  // 상위 매출 품목 기반으로 MRP 소요량 산출 (실제 품목 데이터가 있거나 데모 모드일 때만 계산)
   const topProduct = productList[0];
+  const hasMrpTarget = Boolean(topProduct) || isDemoMode;
   const mrpTargetCode = topProduct ? topProduct.product_id : 'RAW-ALU-01';
   const mrpTargetName = topProduct ? topProduct.product_name : '알루미늄 6061 가공재';
   const mrpTargetQty = topProduct ? topProduct.total_qty : 500;
+  const avgMonthlyQty = topProduct ? Math.max(1, Math.round(topProduct.total_qty / 3)) : 400;
+  const currentStockQty = topProduct ? (topProduct.current_stock_qty ?? 0) : 200;
+  const pendingPoQty = topProduct ? 0 : 100;
+  const leadTimeDays = topProduct ? (topProduct.lead_time_days ?? 7) : 7;
 
-  const mrpForecast = calculateAiMrpDemand(mrpTargetCode, mrpTargetName, mrpTargetQty, 400, 1.2, 200, 100, 7);
+  const mrpForecast = hasMrpTarget
+    ? calculateAiMrpDemand(mrpTargetCode, mrpTargetName, mrpTargetQty, avgMonthlyQty, 1.2, currentStockQty, pendingPoQty, leadTimeDays)
+    : null;
 
   // abcEngine 연산 입력 형식 호환 (null 마진율은 0으로 전달하여 순위 산출)
   const abcCompatibleProducts = productList.map((p) => ({
@@ -62,6 +73,7 @@ export default function BiContent() {
   const abcResults = calculateAbcClassification(abcCompatibleProducts);
 
   const handleDispatchRecommendation = async () => {
+    if (!mrpForecast || mrpForecast.required_purchase_qty <= 0) return;
     try {
       setIsDispatching(true);
       const res = await fetch('/api/analytics/bi', {
@@ -95,14 +107,14 @@ export default function BiContent() {
         <div>
           <h2 className="text-xl font-bold flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-indigo-500" />
-            {t('Phase 9 BI 다차원 경영 분석 & AI MRP 발주 알림 대시보드')}
+            {t('BI 다차원 경영 분석 & AI MRP 발주 알림 대시보드')}
           </h2>
           <p className="text-neutral-500 font-medium mt-0.5">{t('제품 ABC 등급 마진 분류 & 계절성 AI MRP 발주 추천')}</p>
         </div>
         <button
           onClick={handleDispatchRecommendation}
-          disabled={isDispatching}
-          className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5"
+          disabled={isDispatching || !mrpForecast || mrpForecast.required_purchase_qty <= 0}
+          className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
         >
           <BellRing className="w-4 h-4" /> {isDispatching ? t('발송 중...') : t('AI 권장 발주 푸시 발송')}
         </button>
@@ -157,17 +169,25 @@ export default function BiContent() {
         <h3 className="font-bold text-sm flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
           <ShoppingCart className="w-4 h-4" /> {t('AI 계절성 수요예측 MRP 자재 소요량 추천')}
         </h3>
-        <div className="p-4 bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-xl space-y-2">
-          <div className="flex justify-between items-center font-bold">
-            <span>{mrpForecast.item_name} ({mrpForecast.item_code})</span>
-            <span className="text-rose-600 dark:text-rose-400 font-mono text-sm">
-              {t('부족 필요량')}: +{mrpForecast.required_purchase_qty.toLocaleString()} EA ({t('리드타임')} {mrpForecast.lead_time_days}{t('일')})
-            </span>
+        {isLoading ? (
+          <div className="p-6 text-center text-neutral-400">{t('MRP 자재 소요량 산출 중...')}</div>
+        ) : !mrpForecast ? (
+          <div className="p-6 text-center text-neutral-500 font-medium bg-neutral-50 dark:bg-neutral-800/40 rounded-xl">
+            {t('최근 90일 수주 및 자재 소요 데이터가 없어 MRP 추천 대상이 없습니다')}
           </div>
-          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-            * {t('수주')} {mrpTargetQty}{t('개')} + {t('AI 계절 예측')} 480{t('개')} - ({t('가용재고')} 200{t('개')} + {t('기발주')} 100{t('개')}) = {t('총')} {mrpForecast.required_purchase_qty}{t('개 필요 구매량 자동 연산')}
-          </p>
-        </div>
+        ) : (
+          <div className="p-4 bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-xl space-y-2">
+            <div className="flex justify-between items-center font-bold">
+              <span>{mrpForecast.item_name} ({mrpForecast.item_code})</span>
+              <span className="text-rose-600 dark:text-rose-400 font-mono text-sm">
+                {t('부족 필요량')}: +{mrpForecast.required_purchase_qty.toLocaleString()} EA ({t('리드타임')} {mrpForecast.lead_time_days}{t('일')})
+              </span>
+            </div>
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+              * {t('수주')} {mrpForecast.confirmed_order_qty}{t('개')} + {t('AI 계절 예측')} {mrpForecast.ai_forecast_demand_qty}{t('개')} - ({t('가용재고')} {mrpForecast.current_stock_qty}{t('개')} + {t('기발주')} {mrpForecast.pending_po_qty}{t('개')}) = {t('총')} {mrpForecast.required_purchase_qty}{t('개 필요 구매량 자동 연산')}
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
