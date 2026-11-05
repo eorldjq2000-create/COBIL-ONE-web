@@ -286,7 +286,7 @@ describe('TI-TOKEN-1 & AUDFIXB: 세금계산서 발행 토큰 차감/예약 검�
     // UNKNOWN 시 예약 유지 상태 (잔액은 차감된 800)
     expect(db._getDoc(`Companies/${cc}`).data().ai_token_balance).toBe(800);
     const keyDoc = db._getDoc('IdempotencyKeys/tax-inv-inv-101-attempt-1').data();
-    expect(keyDoc.status).toBe('PROCESSING');
+    expect(keyDoc.status).toBe('TI_RESERVED');
 
     // refreshInvoice 실행 -> ISSUED 로 확정 전이
     const refreshRes = await refreshInvoice(deps as any, actor as any, cc, 'inv-101');

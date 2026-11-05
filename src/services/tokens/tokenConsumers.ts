@@ -146,7 +146,7 @@ export async function reserveTaxInvoiceTokenLocksInTx(
     const ledgerId = consumeRes.ledgerId;
 
     createFn(idempotencyRef, {
-      status: 'PROCESSING',
+      status: 'TI_RESERVED',
       created_at: FieldValue.serverTimestamp(),
       company_code: cc,
       uid: item.uid ?? null,
@@ -187,7 +187,7 @@ export async function completeTaxInvoiceTokenLock(
   const idempotencyRef = db.collection('IdempotencyKeys').doc(idempotencyKey);
   await db.runTransaction(async (t: any) => {
     const doc = await t.get(idempotencyRef);
-    if (doc.exists && doc.data()?.status === 'PROCESSING') {
+    if (doc.exists && (doc.data()?.status === 'TI_RESERVED' || doc.data()?.status === 'PROCESSING')) {
       const data = doc.data();
       const targetLedgerId = data?.ledger_id;
       t.update(idempotencyRef, { status: 'COMPLETED' });
@@ -216,7 +216,7 @@ export async function refundTaxInvoiceTokenLock(
       return { refunded: false, restored: 0 };
     }
     const keyData = keySnap.data() || {};
-    if (keyData.status !== 'PROCESSING') {
+    if (keyData.status !== 'TI_RESERVED' && keyData.status !== 'PROCESSING') {
       return { refunded: false, restored: 0 };
     }
 
