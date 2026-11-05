@@ -19,7 +19,7 @@
         "prepare": "husky",
         "test:e2e": "playwright test",
         "test:e2e:emu": "firebase emulators:exec --only auth,firestore,storage --project demo-cobil-e2e \"node scripts/e2e/run.mjs\"",
-        "lint": "eslint . --ext .ts,.tsx,.js,.jsx --ignore-pattern \"apps/**\" --max-warnings=0",
+        "lint": "eslint . --max-warnings=0",
         "sync:brain": "node scripts/sync-second-brain.mjs",
         "check:secret": "node scripts/harness/secret-guard.mjs",
         "check:api-smoke": "node scripts/harness/api-smoke.mjs",
