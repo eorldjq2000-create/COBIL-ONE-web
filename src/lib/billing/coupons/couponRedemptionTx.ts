@@ -179,9 +179,17 @@ export async function restoreCouponRedemptionInTx(
       refunded_at: now,
     });
     if (cSnap?.exists) {
+      const cData = cSnap.data() || {};
+      const currentCount = Number(cData.redemption_count || 0);
+      const companyMap = (cData.company_redemptions || {}) as Record<string, number>;
+      const currentComp = Number(companyMap[company_code] || 0);
+
+      const nextCount = Math.max(0, currentCount - 1);
+      const nextComp = Math.max(0, currentComp - 1);
+
       tx.update(couponRef, {
-        redemption_count: FieldValue.increment(-1),
-        [`company_redemptions.${company_code}`]: FieldValue.increment(-1),
+        redemption_count: nextCount,
+        [`company_redemptions.${company_code}`]: nextComp,
         updated_at: now,
       });
     }
