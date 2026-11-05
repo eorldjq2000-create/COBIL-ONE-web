@@ -273,7 +273,7 @@ export async function issueRefundAmendmentInvoice(
 
   const refund_amount = -targetRefundAmount;
   const { supply, vat, total } = calculateSubscriptionTax(refund_amount);
-  const modify_code = opts?.modify_code ?? existingRefundData?.modify_code ?? (Math.abs(refund_amount) < origAmount ? 2 : 1);
+  const modify_code = opts?.modify_code ?? existingRefundData?.modify_code ?? (Math.abs(refund_amount) < origAmount ? 2 : 4);
 
   const popbillStatus = await getPopbillConfigStatus(deps);
   if (!popbillStatus.configured) {
@@ -321,7 +321,14 @@ export async function issueRefundAmendmentInvoice(
     } catch {}
   }
 
-  const write_date = getKstDateString();
+  let write_date: string;
+  if (modify_code === 1) {
+    const origPaidAt = orig.created_at || orig.updated_at;
+    const origDate = origPaidAt ? new Date(origPaidAt) : new Date();
+    write_date = getKstDateString(isNaN(origDate.getTime()) ? new Date() : origDate);
+  } else {
+    write_date = getKstDateString();
+  }
   let popRes = await requestPopbillIssue({
     mgt_key, write_date, total_amount: total, supply_amount: supply, tax_amount: vat,
     buyer_corp_num: orig.buyer_corp_num || '', buyer_corp_name: orig.buyer_corp_name || '',

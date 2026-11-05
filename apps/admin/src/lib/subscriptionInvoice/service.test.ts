@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { encryptSecret } from '@/lib/taxCrypto';
+import { getKstDateString } from './calculation';
 import {
   issueSubscriptionInvoice,
   issueRefundAmendmentInvoice,
@@ -389,5 +390,60 @@ describe('subscriptionInvoice service', () => {
     const res3 = await issueRefundAmendmentInvoice('pay_multi_refund', { refund_amount: 4000 }, { db, env: testEnv, fetcher: mockFetcher as any });
     expect(res3.ok).toBe(false);
     expect(res3.code).toBe('INVALID_REFUND_AMOUNT');
+  });
+
+  it('AUDFIXB 6: 전액환불 수정발행 시 사유는 4(계약해제)여야 하며 작성일은 해제일(당일 KST)이다', async () => {
+    let capturedBody: any = null;
+    const testEnv = {
+      POPBILL_KEY_ENCRYPTION_VERSION: '1',
+      POPBILL_KEY_ENCRYPTION_SECRET: '01234567890123456789012345678901',
+    };
+    const validEnc = encryptSecret('test_secret_key', testEnv);
+
+    const db = createMockDb({
+      payments: {
+        pay_full_refund: { company_code: 'COMP_A', amount: 55000, status: 'PAID' },
+      },
+      SubscriptionInvoices: {
+        pay_full_refund: {
+          invoice_id: 'pay_full_refund',
+          status: 'ISSUED',
+          amount: 55000,
+          nts_confirm_no: '20261105-ORIG-0001',
+          buyer_corp_num: '1234567890',
+        },
+      },
+      system_config: {
+        global_apis: {
+          popbill_id: 'test_link',
+          popbill_auth_key_enc: validEnc,
+          popbill_mode: 'test',
+        },
+      },
+    });
+
+    const mockFetcher = vi.fn().mockImplementation(async (url: string, init?: any) => {
+      if (url.includes('/Token')) {
+        return {
+          status: 200,
+          text: async () => JSON.stringify({ session_token: 'TOK', expiration: new Date(Date.now() + 600000).toISOString() }),
+        };
+      }
+      if (init?.headers?.['X-HTTP-Method-Override'] === 'ISSUE') {
+        capturedBody = JSON.parse(init.body);
+        return {
+          status: 200,
+          text: async () => JSON.stringify({ code: 1, message: '전액환불 발행 성공', confirmNum: '20261105-FULL-0001' }),
+        };
+      }
+      return { status: 404, text: async () => JSON.stringify({ code: -11000005, message: '미등록' }) };
+    });
+
+    // refund_amount 지정 없이 전액환불
+    const res = await issueRefundAmendmentInvoice('pay_full_refund', {}, { db, env: testEnv, fetcher: mockFetcher as any });
+    expect(res.ok).toBe(true);
+    expect(capturedBody).toBeDefined();
+    expect(capturedBody.modifyCode).toBe(4); // 사유 4(계약해제)
+    expect(capturedBody.writeDate).toBe(getKstDateString()); // 해제일 KST
   });
 });
