@@ -57,7 +57,7 @@ describe('GET /api/admin/payments/refund-required', () => {
     expect(mockGet).not.toHaveBeenCalled();
   });
 
-  it('관리자 호출 시 10개 상태 in 조건 및 limit(200)을 조회하고 메모리 정렬 및 카드 정보 미노출을 보장한다', async () => {
+  it('관리자 호출 시 환불 상태 in 조건 및 limit(200)을 조회하고 메모리 정렬 및 카드 정보 미노출을 보장한다', async () => {
     vi.mocked(verifyAdmin).mockResolvedValue({
       uid: 'admin_test_uid',
       userData: { role: 'admin' },
@@ -68,15 +68,9 @@ describe('GET /api/admin/payments/refund-required', () => {
       {
         id: 'doc_older',
         data: () => ({
-          company_code: 'COMP_OLD',
-          uid: 'user_old',
-          amount: 50000,
-          status: 'EXPIRED_PAID_REFUND_REQUIRED',
-          error: 'Paid after expiration',
-          card_number: '9410-****-****-1234',
-          card_cvc: '123',
-          buyer_phone: '010-0000-0000',
-          customer_secret: 'secret_leak',
+          company_code: 'COMP_OLD', uid: 'user_old', amount: 50000,
+          status: 'EXPIRED_PAID_REFUND_REQUIRED', error: 'Paid after expiration',
+          card_number: '9410-****-****-1234', card_cvc: '123', buyer_phone: '010-0000-0000', customer_secret: 'secret_leak',
           created_at: { toDate: () => new Date('2026-09-01T00:00:00Z') },
           updated_at: { toDate: () => new Date('2026-09-01T12:00:00Z') },
         }),
@@ -84,11 +78,8 @@ describe('GET /api/admin/payments/refund-required', () => {
       {
         id: 'doc_newer',
         data: () => ({
-          company_code: 'COMP_NEW',
-          uid: 'user_new',
-          amount: 88000,
-          status: 'COMPANY_NOT_FOUND_REFUND_REQUIRED',
-          error: 'No company found',
+          company_code: 'COMP_NEW', uid: 'user_new', amount: 88000,
+          status: 'COMPANY_NOT_FOUND_REFUND_REQUIRED', error: 'No company found',
           card_number: '1234-****-****-5678',
           created_at: { toDate: () => new Date('2026-09-02T00:00:00Z') },
           updated_at: { toDate: () => new Date('2026-09-02T12:00:00Z') },
@@ -96,10 +87,7 @@ describe('GET /api/admin/payments/refund-required', () => {
       },
       {
         id: 'doc_minimal',
-        data: () => ({
-          status: 'LEGACY_PENDING_REVIEW_REQUIRED',
-          card_type: 'CREDIT',
-        }),
+        data: () => ({ status: 'LEGACY_PENDING_REVIEW_REQUIRED', card_type: 'CREDIT' }),
       },
     ];
 
@@ -111,19 +99,10 @@ describe('GET /api/admin/payments/refund-required', () => {
     expect(res.status).toBe(200);
 
     expect(mockCollection).toHaveBeenCalledWith('PendingPayments');
-    expect(mockWhere).toHaveBeenCalledWith('status', 'in', [
-      'COMPANY_NOT_FOUND_REFUND_REQUIRED',
-      'EXPIRED_PAID_REFUND_REQUIRED',
-      'RENEWAL_AMOUNT_MISMATCH_REFUND_REQUIRED',
-      'REVISION_MISMATCH_REFUND_REQUIRED',
-      'SEAT_BELOW_ASSIGNED_REFUND_REQUIRED',
-      'SUPERSEDED_REFUND_REQUIRED',
-      'LEGACY_PENDING_REVIEW_REQUIRED',
-      'PAID_AFTER_FAILED_REFUND_REQUIRED',
-      'UNMATCHED_PAID_REVIEW_REQUIRED',
-      'RENEWAL_APPLY_FAILED_REVIEW_REQUIRED',
-    ]);
-    expect(REFUND_REQUIRED_STATUSES).toHaveLength(10);
+    expect(mockWhere).toHaveBeenCalledWith('status', 'in', REFUND_REQUIRED_STATUSES);
+    expect(REFUND_REQUIRED_STATUSES).toHaveLength(15);
+    expect(REFUND_REQUIRED_STATUSES).toContain('COUPON_INVALID_REFUND_REQUIRED');
+    expect(REFUND_REQUIRED_STATUSES).toContain('MIDTERM_EXPIRED_REFUND_REQUIRED');
     expect(mockLimit).toHaveBeenCalledWith(200);
 
     const body = await res.json();
@@ -179,5 +158,35 @@ describe('GET /api/admin/payments/refund-required', () => {
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body).toEqual({ error: 'Failed to fetch refund-required payments' });
+  });
+
+  it('고객앱에서 정의하는 모든 _REFUND_REQUIRED 상태가 관리자 목록에 포함되어 있다', () => {
+    const fs = require('fs');
+    const path = require('path');
+
+    const root = fs.existsSync(path.resolve(process.cwd(), 'src/lib/billing/applySubscriptionPayment.ts'))
+      ? process.cwd()
+      : path.resolve(process.cwd(), '../..');
+    const customerAppFiles = [
+      path.join(root, 'src/lib/billing/applySubscriptionPayment.ts'),
+      path.join(root, 'src/app/api/portone/webhook/paymentResolver.ts'),
+    ];
+
+    const customerRefundStatuses = new Set<string>();
+    for (const filePath of customerAppFiles) {
+      if (fs.existsSync(filePath)) {
+        const content = fs.readFileSync(filePath, 'utf8');
+        const matches = content.match(/[A-Z0-9_]+_REFUND_REQUIRED/g) || [];
+        matches.forEach((status: string) => customerRefundStatuses.add(status));
+      }
+    }
+
+    expect(customerRefundStatuses.size).toBeGreaterThan(0);
+    for (const status of customerRefundStatuses) {
+      expect(
+        REFUND_REQUIRED_STATUSES as readonly string[],
+        `고객앱 상태 ${status}가 관리자 REFUND_REQUIRED_STATUSES에 누락되었습니다`
+      ).toContain(status);
+    }
   });
 });
