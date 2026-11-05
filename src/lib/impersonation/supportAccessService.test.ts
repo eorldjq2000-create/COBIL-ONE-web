@@ -1,4 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  revokeRefreshTokens: vi.fn().mockResolvedValue(undefined),
+  deleteUser: vi.fn().mockResolvedValue(undefined),
+  adminApp: {},
+}));
+
+vi.mock('firebase-admin/auth', () => ({
+  getAuth: vi.fn(() => ({
+    revokeRefreshTokens: mocks.revokeRefreshTokens,
+    deleteUser: mocks.deleteUser,
+  })),
+}));
+
+vi.mock('../firebase-admin', () => ({
+  adminApp: mocks.adminApp,
+}));
+
 import {
   hashGrantCode,
   generate6DigitCode,
@@ -6,6 +24,7 @@ import {
   getActiveSupportAccess,
   revokeSupportGrant,
   terminateActiveSupportSession,
+  closeImpersonationSession,
 } from './supportAccessService';
 
 describe('supportAccessService', () => {
@@ -60,13 +79,14 @@ describe('supportAccessService', () => {
     };
     const sessionDoc = {
       id: 's-1',
+      ref: { update: vi.fn() },
       data: () => ({ company_code: 'corp-a', admin_uid: 'adm-1', status: 'ACTIVE', expires_at: future }),
     };
 
     const mockDb: any = {
       collection: vi.fn((col: string) => ({
         where: vi.fn().mockReturnThis(),
-        get: vi.fn().mockResolvedValue(col === 'ImpersonationGrants' ? [grantDoc] : [sessionDoc]),
+        get: vi.fn().mockResolvedValue(col === 'ImpersonationGrants' ? { forEach: (fn: any) => [grantDoc].forEach(fn) } : { docs: [sessionDoc] }),
       })),
     };
 
@@ -75,15 +95,44 @@ describe('supportAccessService', () => {
     expect(res.active_session?.sid).toBe('s-1');
   });
 
-  it('revokes open grants and terminates active sessions', async () => {
+  it('만료된 세션은 getActiveSupportAccess 시점에 closeImpersonationSession(EXPIRED)을 호출하고 계정을 정리한다', async () => {
+    const past = new Date(Date.now() - 60000);
+    const sessionUpdate = vi.fn().mockResolvedValue(undefined);
+    const sessionDoc = {
+      id: 'expired-sid',
+      ref: { update: sessionUpdate },
+      data: () => ({ company_code: 'corp-a', admin_uid: 'adm-1', status: 'ACTIVE', expires_at: past }),
+    };
+
+    const mockDb: any = {
+      collection: vi.fn((col: string) => ({
+        where: vi.fn().mockReturnThis(),
+        get: vi.fn().mockResolvedValue(col === 'ImpersonationGrants' ? { forEach: () => {} } : { docs: [sessionDoc] }),
+      })),
+    };
+
+    const res = await getActiveSupportAccess(mockDb, 'corp-a');
+    expect(res.active_session).toBeNull();
+    expect(sessionUpdate).toHaveBeenCalledWith(expect.objectContaining({ status: 'EXPIRED', ended_by: 'EXPIRED' }));
+    expect(mocks.revokeRefreshTokens).toHaveBeenCalledWith('imp_expired-sid');
+    expect(mocks.deleteUser).toHaveBeenCalledWith('imp_expired-sid');
+  });
+
+  it('revokes open grants and terminates active sessions with auth cleanup', async () => {
     const batchUpdate = vi.fn();
     const batchCommit = vi.fn().mockResolvedValue(undefined);
     const mockBatch = { update: batchUpdate, commit: batchCommit };
 
+    const sessionUpdate = vi.fn().mockResolvedValue(undefined);
+    const mockSessionDoc = {
+      id: 'sess-abc',
+      ref: { update: sessionUpdate },
+    };
+
     const mockDb: any = {
-      collection: vi.fn(() => ({
+      collection: vi.fn((col: string) => ({
         where: vi.fn().mockReturnThis(),
-        get: vi.fn().mockResolvedValue([{ ref: { id: 'd-1' } }]),
+        get: vi.fn().mockResolvedValue(col === 'ImpersonationGrants' ? [{ ref: { id: 'd-1' } }] : { docs: [mockSessionDoc] }),
       })),
       batch: vi.fn(() => mockBatch),
     };
@@ -93,5 +142,17 @@ describe('supportAccessService', () => {
 
     const termRes = await terminateActiveSupportSession(mockDb, 'corp-a', 'CUSTOMER');
     expect(termRes.terminated_count).toBe(1);
+    expect(sessionUpdate).toHaveBeenCalledWith(expect.objectContaining({ status: 'ENDED', ended_by: 'CUSTOMER' }));
+    expect(mocks.revokeRefreshTokens).toHaveBeenCalledWith('imp_sess-abc');
+    expect(mocks.deleteUser).toHaveBeenCalledWith('imp_sess-abc');
+  });
+
+  it('deleteUser 실패(예: 이미 삭제됨) 시에도 에러를 던지지 않고 무시한다', async () => {
+    mocks.deleteUser.mockRejectedValueOnce(new Error('auth/user-not-found'));
+    const sessionUpdate = vi.fn().mockResolvedValue(undefined);
+    const mockRef: any = { update: sessionUpdate };
+
+    await expect(closeImpersonationSession(mockRef, 'sess-none', 'CUSTOMER')).resolves.not.toThrow();
+    expect(sessionUpdate).toHaveBeenCalledWith(expect.objectContaining({ status: 'ENDED' }));
   });
 });

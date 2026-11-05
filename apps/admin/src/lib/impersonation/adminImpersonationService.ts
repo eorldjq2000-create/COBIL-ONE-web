@@ -131,9 +131,19 @@ export async function endImpersonationSession(sid: string, adminSession: AdminSe
 
   const impUid = `imp_${sid}`;
   try {
-    await getAuth(getAdminApp()).revokeRefreshTokens(impUid);
-  } catch (revokeErr) {
-    console.warn(`Failed to revoke refresh tokens for ${impUid}:`, revokeErr);
+    const auth = getAuth(getAdminApp());
+    try {
+      await auth.revokeRefreshTokens(impUid);
+    } catch (revokeErr) {
+      console.warn(`Failed to revoke refresh tokens for ${impUid}:`, revokeErr);
+    }
+    try {
+      await auth.deleteUser(impUid);
+    } catch {
+      // 없으면 무시
+    }
+  } catch (err) {
+    console.warn(`Auth cleanup failed for ${impUid}:`, err);
   }
 
   return { ok: true };
