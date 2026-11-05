@@ -3,13 +3,14 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { isBillingOwner } from '@/lib/billing/billingOwner';
 import { normalizeCouponError, checkCouponRateLimit } from '@/lib/billing/coupons/couponErrorNormalize';
-import { MODULE_CATALOG, MODULE_IDS } from '@/lib/subscription/moduleCatalog';
+import { MODULE_CATALOG, MODULE_IDS, ADDON_IDS } from '@/lib/subscription/moduleCatalog';
 import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing';
 import { computeMidTermCharge } from '@/lib/billing/midTermProration';
 import { validateAndCalculateExtraSeats } from '@/lib/billing/seatPurchase';
 import { prepareCouponDiscount } from '@/lib/billing/coupons/serverCouponPrepare';
+import { normalizeAndSumAddons } from '@/app/api/portone/prepare-subscription/addonNormalization';
 
-const ALLOWED = new Set<string>(MODULE_IDS);
+const ALLOWED = new Set<string>([...MODULE_IDS, ...ADDON_IDS]);
 
 export async function POST(request: NextRequest) {
   try {
@@ -50,7 +51,16 @@ export async function POST(request: NextRequest) {
     const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, unknown>) : {};
     const companyData = companySnap.exists ? companySnap.data() : null;
 
-    const selMods = selectedModules && typeof selectedModules === 'object' ? selectedModules : { core: true };
+    const selMods: Record<string, any> = selectedModules && typeof selectedModules === 'object' ? { ...selectedModules } : { core: true };
+    const { addonQuantities: addonQuantitiesMap, addonAmount, selectedModules: normSelected } = normalizeAndSumAddons({
+      selectedModules: selMods,
+      addonQuantities: body?.addonQuantities || body?.addon_quantities,
+      activeModules: companyData?.activeModules,
+      pricingConfig,
+    });
+    for (const [k, v] of Object.entries(normSelected)) {
+      selMods[k] = v;
+    }
     const seatValidation = validateAndCalculateExtraSeats(selMods, extraSeats, pricingConfig);
 
     const modulePrices: Record<string, number> = {};
@@ -65,7 +75,7 @@ export async function POST(request: NextRequest) {
     });
 
     const totalResult = computeSubscriptionTotal(modules, selMods, 0, ALLOWED, seatValidation.seatAmount || 0);
-    let baseAmount = totalResult.finalPrice;
+    let baseAmount = totalResult.finalPrice + addonAmount;
 
     const midTermSelected = (companyData?.activeModules?.core?.status === 'ACTIVE' || companyData?.activeModules?.core?.status === 'TRIAL')
       ? { ...selMods, core: true }

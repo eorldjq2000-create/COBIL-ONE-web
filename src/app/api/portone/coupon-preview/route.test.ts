@@ -163,4 +163,25 @@ describe('POST /api/portone/coupon-preview', () => {
     expect(jsonNotFound).toEqual(jsonExpired);
     expect(jsonNotFound.error).toBe('COUPON_INVALID');
   });
+
+  it('core+finance+은행2, 비범위 20% 에서 preview 할인 = 실제 할인 = 10,800', async () => {
+    mockDbStore.set('SystemConfig/Pricing', {
+      priceCore: 10000,
+      priceFinance: 30000,
+      addon_bank_monthly_per_account: 7000,
+    });
+    const req = new NextRequest('http://localhost:3000/api/portone/coupon-preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        coupon_code: 'WELCOME20',
+        selectedModules: { core: true, finance: true, addon_bank: 2 },
+      }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.success).toBe(true);
+    expect(json.discount_amount).toBe(10800);
+  });
 });
