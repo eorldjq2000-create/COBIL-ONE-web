@@ -37,6 +37,7 @@ export async function handleCron(req: Request, deps?: CronRouteDeps) {
     let blocked = 0;
     let waiting_config = 0;
     let failed = 0;
+    let skipped_no_company = 0;
 
     const PAGE_SIZE = 50;
     let lastDoc: any = null;
@@ -67,6 +68,12 @@ export async function handleCron(req: Request, deps?: CronRouteDeps) {
           continue;
         }
 
+        const company_code = pData.company_code || pData.companyCode;
+        if (!company_code) {
+          skipped_no_company++;
+          continue;
+        }
+
         const invSnap = await db.collection('SubscriptionInvoices').doc(payment_id).get();
         if (invSnap.exists) {
           const invData = invSnap.data() || {};
@@ -76,16 +83,21 @@ export async function handleCron(req: Request, deps?: CronRouteDeps) {
         }
 
         processed++;
-        const res = await issueSubscriptionInvoice(payment_id, { actor: 'CRON' }, deps);
+        try {
+          const res = await issueSubscriptionInvoice(payment_id, { actor: 'CRON' }, deps);
 
-        if (res.ok && res.status === 'ISSUED') {
-          issued++;
-        } else if (res.status === 'BLOCKED_NO_BIZINFO') {
-          blocked++;
-        } else if (res.status === 'PROVIDER_NOT_CONFIGURED') {
-          waiting_config++;
-        } else {
+          if (res.ok && res.status === 'ISSUED') {
+            issued++;
+          } else if (res.status === 'BLOCKED_NO_BIZINFO') {
+            blocked++;
+          } else if (res.status === 'PROVIDER_NOT_CONFIGURED') {
+            waiting_config++;
+          } else {
+            failed++;
+          }
+        } catch (itemErr: any) {
           failed++;
+          console.error(`[CRON_SUB_INVOICE] Error processing payment ${payment_id}:`, itemErr);
         }
       }
 
@@ -101,6 +113,7 @@ export async function handleCron(req: Request, deps?: CronRouteDeps) {
       blocked,
       waiting_config,
       failed,
+      skipped_no_company,
       executed_at: new Date().toISOString(),
     });
 
@@ -111,6 +124,7 @@ export async function handleCron(req: Request, deps?: CronRouteDeps) {
       blocked,
       waiting_config,
       failed,
+      skipped_no_company,
     });
   } catch (error) {
     console.error('[CRON_SUB_INVOICE_ERROR]', error);

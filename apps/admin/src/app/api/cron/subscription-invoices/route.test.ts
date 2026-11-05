@@ -51,12 +51,12 @@ describe('Cron subscription-invoices route', () => {
 
   it('실제 저장값 status: success 및 옛 값 PAID, paid를 모두 조회하고 환불 건은 건너뜀', async () => {
     const mockPayments = [
-      { id: 'pay_success_1', data: () => ({ status: 'success', amount: 55000 }) },
-      { id: 'pay_paid_upper', data: () => ({ status: 'PAID', amount: 55000 }) },
-      { id: 'pay_paid_lower', data: () => ({ status: 'paid', amount: 55000 }) },
-      { id: 'pay_refunded', data: () => ({ status: 'refunded', amount: 55000 }) },
-      { id: 'pay_refund_state', data: () => ({ status: 'success', refund_state: 'COMPLETED', amount: 55000 }) },
-      { id: 'pay_already_issued', data: () => ({ status: 'success', amount: 55000 }) },
+      { id: 'pay_success_1', data: () => ({ status: 'success', company_code: 'COMP_1', amount: 55000 }) },
+      { id: 'pay_paid_upper', data: () => ({ status: 'PAID', company_code: 'COMP_1', amount: 55000 }) },
+      { id: 'pay_paid_lower', data: () => ({ status: 'paid', company_code: 'COMP_1', amount: 55000 }) },
+      { id: 'pay_refunded', data: () => ({ status: 'refunded', company_code: 'COMP_1', amount: 55000 }) },
+      { id: 'pay_refund_state', data: () => ({ status: 'success', company_code: 'COMP_1', refund_state: 'COMPLETED', amount: 55000 }) },
+      { id: 'pay_already_issued', data: () => ({ status: 'success', company_code: 'COMP_1', amount: 55000 }) },
     ];
 
     let whereField = '';
@@ -128,7 +128,7 @@ describe('Cron subscription-invoices route', () => {
     // 총 60건 생성
     const totalDocs = Array.from({ length: 60 }, (_, i) => ({
       id: `pay_${i + 1}`,
-      data: () => ({ status: 'success', amount: 55000 }),
+      data: () => ({ status: 'success', company_code: 'COMP_1', amount: 55000 }),
     }));
 
     let queryCount = 0;
@@ -183,5 +183,95 @@ describe('Cron subscription-invoices route', () => {
     const json = await res.json();
     expect(json.processed).toBe(60);
     expect(queryCount).toBeGreaterThanOrEqual(2); // 50개 1페이지, 10개 2페이지
+  });
+
+  it('company_code 없는 결제는 건너뛰고 응답에 skipped_no_company 건수를 남긴다', async () => {
+    const mockPayments = [
+      { id: 'pay_with_cc', data: () => ({ status: 'success', company_code: 'COMP_A', amount: 55000 }) },
+      { id: 'pay_without_cc', data: () => ({ status: 'success', amount: 55000 }) },
+    ];
+
+    const mockDb = {
+      collection(col: string) {
+        if (col === 'payments') {
+          return {
+            where: () => ({
+              limit: () => ({
+                get: async () => ({
+                  empty: false,
+                  docs: mockPayments,
+                }),
+              }),
+            }),
+          };
+        }
+        if (col === 'SubscriptionInvoices') {
+          return {
+            doc: () => ({
+              get: async () => ({ exists: false, data: () => undefined }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected collection: ${col}`);
+      },
+    };
+
+    mockIssueSubscriptionInvoice.mockResolvedValue({ ok: true, status: 'ISSUED' });
+
+    const req = new Request('https://admin.cobil.kr/api/cron/subscription-invoices', {
+      headers: { authorization: 'Bearer test_cron_secret_12345' },
+    });
+
+    const res = await handleCron(req, { db: mockDb });
+    const json = await res.json();
+    expect(json.skipped_no_company).toBe(1);
+    expect(json.processed).toBe(1);
+    expect(json.issued).toBe(1);
+  });
+
+  it('발행 중 특정 건에서 throw 발생해도 크론이 500으로 죽지 않고 다음 건을 진행한다', async () => {
+    const mockPayments = [
+      { id: 'pay_err', data: () => ({ status: 'success', company_code: 'COMP_A', amount: 55000 }) },
+      { id: 'pay_ok', data: () => ({ status: 'success', company_code: 'COMP_B', amount: 55000 }) },
+    ];
+
+    const mockDb = {
+      collection(col: string) {
+        if (col === 'payments') {
+          return {
+            where: () => ({
+              limit: () => ({
+                get: async () => ({
+                  empty: false,
+                  docs: mockPayments,
+                }),
+              }),
+            }),
+          };
+        }
+        if (col === 'SubscriptionInvoices') {
+          return {
+            doc: () => ({
+              get: async () => ({ exists: false, data: () => undefined }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected collection: ${col}`);
+      },
+    };
+
+    mockIssueSubscriptionInvoice
+      .mockRejectedValueOnce(new Error('Firestore throw undefined'))
+      .mockResolvedValueOnce({ ok: true, status: 'ISSUED' });
+
+    const req = new Request('https://admin.cobil.kr/api/cron/subscription-invoices', {
+      headers: { authorization: 'Bearer test_cron_secret_12345' },
+    });
+
+    const res = await handleCron(req, { db: mockDb });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.failed).toBe(1);
+    expect(json.issued).toBe(1);
   });
 });

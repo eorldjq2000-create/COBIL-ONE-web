@@ -22,6 +22,16 @@ export interface ServiceDeps {
   nowMs?: () => number;
 }
 
+export function cleanUndefined<T extends Record<string, any>>(obj: T): T {
+  const result: any = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) {
+      result[k] = v;
+    }
+  }
+  return result;
+}
+
 export async function issueSubscriptionInvoice(
   payment_id: string,
   opts?: { actor?: string; force?: boolean },
@@ -81,7 +91,7 @@ export async function issueSubscriptionInvoice(
       history: [...history, { timestamp: now, action: 'BLOCKED_NO_BIZINFO', actor, note: '사업자번호 미등록' }],
       created_at: existing.created_at || now, updated_at: now,
     };
-    await invRef.set(blockedDoc, { merge: true });
+    await invRef.set(cleanUndefined(blockedDoc), { merge: true });
     return { ok: false, invoice_id: payment_id, status: 'BLOCKED_NO_BIZINFO', message: '사업자등록번호 누락' };
   }
 
@@ -98,7 +108,7 @@ export async function issueSubscriptionInvoice(
       history: [...history, { timestamp: now, action: 'WAITING_PROVIDER_CONFIG', actor, note: '팝빌 키 미설정 대기' }],
       created_at: existing.created_at || now, updated_at: now,
     };
-    await invRef.set(unconfDoc, { merge: true });
+    await invRef.set(cleanUndefined(unconfDoc), { merge: true });
     return { ok: false, invoice_id: payment_id, status: 'PROVIDER_NOT_CONFIGURED', message: '팝빌 키 미설정' };
   }
 
@@ -122,7 +132,7 @@ export async function issueSubscriptionInvoice(
           history: [...history, { timestamp: now, action: 'ISSUED', actor, note: '팝빌 조회 결과로 기발행 확정' }],
           created_at: existing.created_at || now, updated_at: now,
         };
-        await invRef.set(confirmedDoc, { merge: true });
+        await invRef.set(cleanUndefined(confirmedDoc), { merge: true });
         return { ok: true, invoice_id: payment_id, status: 'ISSUED', invoice: confirmedDoc };
       }
     } catch {
@@ -152,7 +162,7 @@ export async function issueSubscriptionInvoice(
     history: [...history, { timestamp: now, action: nextStatus, actor, note: popRes.message }],
     created_at: existing.created_at || now, updated_at: now,
   };
-  await invRef.set(finalDoc, { merge: true });
+  await invRef.set(cleanUndefined(finalDoc), { merge: true });
   return { ok: popRes.ok, invoice_id: payment_id, status: nextStatus, invoice: finalDoc };
 }
 
@@ -206,7 +216,7 @@ export async function issueRefundAmendmentInvoice(
       history: [{ timestamp: now, action: 'WAITING_PROVIDER_CONFIG', actor, note: '환불 수정발행 대기' }],
       created_at: now, updated_at: now,
     };
-    await refundRef.set(unconfDoc, { merge: true });
+    await refundRef.set(cleanUndefined(unconfDoc), { merge: true });
     return { ok: false, invoice_id: refund_id, status: 'PROVIDER_NOT_CONFIGURED' };
   }
 
@@ -230,7 +240,7 @@ export async function issueRefundAmendmentInvoice(
     history: [{ timestamp: now, action: status, actor, note: opts?.reason || '환불 수정발행' }],
     created_at: now, updated_at: now,
   };
-  await refundRef.set(refundDoc, { merge: true });
+  await refundRef.set(cleanUndefined(refundDoc), { merge: true });
   return { ok: popRes.ok, invoice_id: refund_id, status, invoice: refundDoc };
 }
 

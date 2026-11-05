@@ -5,6 +5,15 @@ import {
   retrySubscriptionInvoice,
 } from './service';
 
+function checkNoUndefined(obj: any, path = ''): void {
+  if (obj === undefined) throw new Error(`Firestore does not accept undefined at ${path || 'root'}`);
+  if (obj && typeof obj === 'object' && !(obj instanceof Date)) {
+    for (const [k, v] of Object.entries(obj)) {
+      checkNoUndefined(v, path ? `${path}.${k}` : k);
+    }
+  }
+}
+
 function createMockDb(initialData: Record<string, Record<string, any>> = {}) {
   const store = new Map<string, Map<string, any>>();
   for (const [col, docs] of Object.entries(initialData)) {
@@ -32,6 +41,7 @@ function createMockDb(initialData: Record<string, Record<string, any>> = {}) {
               };
             },
             async set(data: any, options?: { merge?: boolean }) {
+              checkNoUndefined(data);
               if (options?.merge && colMap.has(id)) {
                 const prev = colMap.get(id);
                 colMap.set(id, { ...prev, ...data });
@@ -154,5 +164,28 @@ describe('subscriptionInvoice service', () => {
 
     const res = await retrySubscriptionInvoice('pay_retry', 'ADMIN', { db });
     expect(res.status).toBe('PROVIDER_NOT_CONFIGURED');
+  });
+
+  it('팝빌 실패 시 nts_confirm_no 등 undefined 필드가 set에 전달되지 않아야 한다', async () => {
+    const db = createMockDb({
+      payments: {
+        pay_undef: { company_code: 'C_UNDEF', amount: 55000, status: 'PAID' },
+      },
+      Companies: {
+        C_UNDEF: { company_name: '테스트사', business_number: '123-45-67890' },
+      },
+      system_config: {
+        global_apis: {
+          popbill_id: 'test_link',
+          popbill_auth_key_enc: 'dummy_enc',
+          popbill_mode: 'test',
+        },
+      },
+    });
+
+    // 팝빌 키 복호화 에러 또는 실패 응답 모의
+    const res = await issueSubscriptionInvoice('pay_undef', {}, { db });
+    // nts_confirm_no 가 undefined 면 checkNoUndefined 에서 에러 throw 되어 테스트 실패함
+    expect(res).toBeDefined();
   });
 });
