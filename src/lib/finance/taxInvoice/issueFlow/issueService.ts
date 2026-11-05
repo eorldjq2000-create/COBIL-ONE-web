@@ -103,28 +103,30 @@ export async function issueInvoice(deps: FlowDeps, actor: FlowActor, input: Issu
     }
 
     // 모든 조회가 끝난 후 토큰 예약 (Firestore 트랜잭션 읽기-쓰기 순서 준수)
-    // TI-TOKEN-2: 발행 시작 트랜잭션에서 토큰 예약 (동시 요청 방어 및 원자성 보장)
-    let tokenReservation: ReserveTaxInvoiceTokenResult;
-    try {
-      tokenReservation = await reserveTaxInvoiceTokenLockInTx(tx, deps.db, actor.cc, {
-        invoiceId: input.invoiceId,
-        attempt: plan.attempt,
-        uid: actor.uid,
-        tokens: balanceCheck.required,
-      });
-    } catch (tokenErr: any) {
-      if (tokenErr?.code === 'INSUFFICIENT_TOKENS' || tokenErr?.message?.includes('Insufficient')) {
-        throw new TaxFlowError('INSUFFICIENT_TOKENS', {
-          balance: tokenErr.balance ?? 0,
-          required: balanceCheck.required,
+    // TI-TOKEN-2: 발행 시작 트랜잭션에서 토큰 예약 (단가 0은 예약 생략)
+    let tokenReservation: ReserveTaxInvoiceTokenResult | null = null;
+    if (balanceCheck.required > 0) {
+      try {
+        tokenReservation = await reserveTaxInvoiceTokenLockInTx(tx, deps.db, actor.cc, {
+          invoiceId: input.invoiceId,
+          attempt: plan.attempt,
+          uid: actor.uid,
+          tokens: balanceCheck.required,
         });
+      } catch (tokenErr: any) {
+        if (tokenErr?.code === 'INSUFFICIENT_TOKENS' || tokenErr?.message?.includes('Insufficient')) {
+          throw new TaxFlowError('INSUFFICIENT_TOKENS', {
+            balance: tokenErr.balance ?? 0,
+            required: balanceCheck.required,
+          });
+        }
+        throw tokenErr;
       }
-      throw tokenErr;
     }
 
     tx.update(invRef, {
       ...startPatch(deps, actor, plan, supplier),
-      token_lock_key: tokenReservation.idempotencyKey,
+      ...(tokenReservation?.idempotencyKey ? { token_lock_key: tokenReservation.idempotencyKey } : {}),
       ...dupConfirm,
     });
     tx.set(idem, idemStart('issue', input.invoiceId, actor.uid, deps.serverTimestamp()));
@@ -135,9 +137,9 @@ export async function issueInvoice(deps: FlowDeps, actor: FlowActor, input: Issu
   const { plan, supplier, tokenReservation } = started as {
     plan: IssueStartPlan;
     supplier: { corp_num: string };
-    tokenReservation: ReserveTaxInvoiceTokenResult;
+    tokenReservation: ReserveTaxInvoiceTokenResult | null;
   };
-  const lockKey = tokenReservation.idempotencyKey;
+  const lockKey = tokenReservation?.idempotencyKey;
   let outcome: StoredOutcome;
   try {
     outcome = await callAndRecord(deps, actor.cc, input.invoiceId, plan, supplier.corp_num, idem);
@@ -150,20 +152,22 @@ export async function issueInvoice(deps: FlowDeps, actor: FlowActor, input: Issu
     });
   }
 
-  if (outcome.ok) {
-    // 1. ISSUED 면 확정
-    await completeTaxInvoiceTokenLock(deps.db, actor.cc, lockKey);
-  } else if (outcome.code === 'PROVIDER_RESULT_UNKNOWN' || outcome.detail?.issue_state === 'UNKNOWN') {
-    // 2. UNKNOWN 이면 예약 유지
-  } else {
-    // 3. 확실한 실패면 환원 (환원 throw 는 FAILED 로 묶지 말고 예약을 남겨 재시도한다)
-    try {
-      await refundTaxInvoiceTokenLock(deps.db, actor.cc, lockKey, {
-        description: '전자세금계산서 발행 실패 환원',
-        keyStatus: 'FAILED',
-      });
-    } catch (refundErr) {
-      console.error('Failed to refund tax invoice token lock on failure:', refundErr);
+  if (lockKey) {
+    if (outcome.ok) {
+      // 1. ISSUED 면 확정
+      await completeTaxInvoiceTokenLock(deps.db, actor.cc, lockKey);
+    } else if (outcome.code === 'PROVIDER_RESULT_UNKNOWN' || outcome.detail?.issue_state === 'UNKNOWN') {
+      // 2. UNKNOWN 이면 예약 유지
+    } else {
+      // 3. 확실한 실패면 환원 (환원 throw 는 FAILED 로 묶지 말고 예약을 남겨 재시도한다)
+      try {
+        await refundTaxInvoiceTokenLock(deps.db, actor.cc, lockKey, {
+          description: '전자세금계산서 발행 실패 환원',
+          keyStatus: 'FAILED',
+        });
+      } catch (refundErr) {
+        console.error('Failed to refund tax invoice token lock on failure:', refundErr);
+      }
     }
   }
 

@@ -132,6 +132,7 @@ export default function AdminPricingSection(props: any) {
           <div className="space-y-1 bg-purple-50/50 dark:bg-purple-950/20 p-3.5 rounded-xl border border-purple-200 dark:border-purple-800">
             <label className="text-xs font-bold text-purple-700 dark:text-purple-300 block">세금계산서 1건당 (토큰)</label>
             <input type="number" step="10" min="0" value={tiTokens} onChange={(e) => setTiTokens(Math.max(0, parseInt(e.target.value, 10) || 0))} className="w-full p-2 text-sm border rounded-lg font-mono font-bold" />
+            <div className="text-[11px] text-neutral-500 mt-1">0 입력 시 무료 발행(토큰 차감 없음)</div>
             <div className="text-[11px] text-neutral-500 mt-1">정가 {fmt(tiListKrw)}원 / 최대할인 {fmt(tiMaxKrw)}원</div>
             {tiBelowCost && (
               <div className="flex items-center gap-1 text-[11px] text-red-600 font-bold mt-1">

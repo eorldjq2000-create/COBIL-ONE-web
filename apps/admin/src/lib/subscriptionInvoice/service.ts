@@ -22,6 +22,13 @@ export interface ServiceDeps {
   nowMs?: () => number;
 }
 
+function isPopbillDuplicate(res: { ok: boolean; code?: string; message?: string }): boolean {
+  if (res.ok) return false;
+  const msg = String(res.message || '');
+  const code = String(res.code || '');
+  return code === 'DUPLICATE' || code === '-12000005' || msg.includes('중복') || msg.includes('이미');
+}
+
 export function cleanUndefined<T extends Record<string, any>>(obj: T): T {
   const result: any = {};
   for (const [k, v] of Object.entries(obj)) {
@@ -151,7 +158,7 @@ export async function issueSubscriptionInvoice(
     supplier_email: COBIL_SUPPLIER_INFO.email,
   }, popbillStatus, deps);
 
-  if (!popRes.ok) {
+  if (isPopbillDuplicate(popRes)) {
     try {
       const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, COBIL_SUPPLIER_INFO.corp_num);
       if (info.ok && typeof info.stateCode === 'number' && info.stateCode >= 300 && info.stateCode < 400) {
@@ -339,7 +346,7 @@ export async function issueRefundAmendmentInvoice(
     org_nts_confirm_no,
   }, popbillStatus, deps);
 
-  if (!popRes.ok) {
+  if (isPopbillDuplicate(popRes)) {
     try {
       const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, COBIL_SUPPLIER_INFO.corp_num);
       if (info.ok && typeof info.stateCode === 'number' && info.stateCode >= 300 && info.stateCode < 400) {

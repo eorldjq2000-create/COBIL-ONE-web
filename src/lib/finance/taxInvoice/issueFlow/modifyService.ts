@@ -55,9 +55,11 @@ function modifyDoc(org: Record<string, unknown>, pd: PlannedModificationDocument
 }
 
 export async function modifyInvoice(deps: FlowDeps, actor: FlowActor, input: ModifyInput) {
-  // TI-TOKEN-1: 수정 발행 전 토큰 잔액 확인
+  // TI-TOKEN-1: 수정 발행 전 토큰 잔액 확인 (문서 수만큼 사전 검사)
   const pricePerIssue = await getTaxInvoiceTokenPrice(deps.db);
-  const balanceCheck = await checkTaxInvoiceTokenBalance(deps.db, actor.cc, pricePerIssue);
+  const docCount = input.reason === 1 || input.reason === 5 ? 2 : 1;
+  const requiredTokens = pricePerIssue * docCount;
+  const balanceCheck = await checkTaxInvoiceTokenBalance(deps.db, actor.cc, requiredTokens);
   if (!balanceCheck.ok) {
     throw new TaxFlowError('INSUFFICIENT_TOKENS', {
       balance: balanceCheck.balance,
@@ -109,25 +111,40 @@ export async function modifyInvoice(deps: FlowDeps, actor: FlowActor, input: Mod
       return { ref, data, plan };
     });
 
-    const lockResults = await reserveTaxInvoiceTokenLocksInTx(
-      tx,
-      deps.db,
-      actor.cc,
-      docs.map((d) => ({
-        invoiceId: d.ref.id,
-        attempt: d.plan.attempt,
-        uid: actor.uid,
-        tokens: pricePerIssue,
-      }))
-    );
-    const lockKeys = lockResults.map((r) => r.idempotencyKey);
+    let lockKeys: (string | null)[] = [];
+    if (pricePerIssue > 0) {
+      try {
+        const lockResults = await reserveTaxInvoiceTokenLocksInTx(
+          tx,
+          deps.db,
+          actor.cc,
+          docs.map((d) => ({
+            invoiceId: d.ref.id,
+            attempt: d.plan.attempt,
+            uid: actor.uid,
+            tokens: pricePerIssue,
+          }))
+        );
+        lockKeys = lockResults.map((r) => r.idempotencyKey);
+      } catch (tokenErr: any) {
+        if (tokenErr?.code === 'INSUFFICIENT_TOKENS' || tokenErr?.message?.includes('Insufficient')) {
+          throw new TaxFlowError('INSUFFICIENT_TOKENS', {
+            balance: tokenErr.balance ?? 0,
+            required: requiredTokens,
+          });
+        }
+        throw tokenErr;
+      }
+    } else {
+      lockKeys = docs.map(() => null);
+    }
 
     for (let i = 0; i < docs.length; i++) {
       const d = docs[i];
       tx.set(d.ref, {
         ...d.data,
         ...startPatch(deps, actor, d.plan, supplier),
-        token_lock_key: lockKeys[i],
+        ...(lockKeys[i] ? { token_lock_key: lockKeys[i] } : {}),
       });
     }
 
@@ -144,7 +161,7 @@ export async function modifyInvoice(deps: FlowDeps, actor: FlowActor, input: Mod
   const { groupId, supplier, docs } = started as {
     groupId: string;
     supplier: PartySnapshot;
-    docs: { id: string; plan: IssueStartPlan; lockKey: string }[];
+    docs: { id: string; plan: IssueStartPlan; lockKey: string | null }[];
   };
 
   const documents: { invoice_id: string; issue_state: string }[] = [];
@@ -152,24 +169,28 @@ export async function modifyInvoice(deps: FlowDeps, actor: FlowActor, input: Mod
   for (const d of docs) {
     if (failure) {
       await markSkipped(deps, actor.cc, d.id, d.plan.mgtKey);
-      await refundTaxInvoiceTokenLock(deps.db, actor.cc, d.lockKey, {
-        description: '수정세금계산서 연속 발행 스킵 환원',
-        keyStatus: 'FAILED',
-      });
+      if (d.lockKey) {
+        await refundTaxInvoiceTokenLock(deps.db, actor.cc, d.lockKey, {
+          description: '수정세금계산서 연속 발행 스킵 환원',
+          keyStatus: 'FAILED',
+        });
+      }
       documents.push({ invoice_id: d.id, issue_state: 'FAILED' });
       continue;
     }
     const outcome = await callAndRecord(deps, actor.cc, d.id, d.plan, supplier.corp_num, null);
     documents.push({ invoice_id: d.id, issue_state: outcome.ok ? 'ISSUED' : String(outcome.detail?.issue_state ?? 'UNKNOWN') });
     if (outcome.ok) {
-      await completeTaxInvoiceTokenLock(deps.db, actor.cc, d.lockKey);
+      if (d.lockKey) await completeTaxInvoiceTokenLock(deps.db, actor.cc, d.lockKey);
     } else if (outcome.code === 'PROVIDER_RESULT_UNKNOWN' || outcome.detail?.issue_state === 'UNKNOWN') {
       failure = outcome;
     } else {
-      await refundTaxInvoiceTokenLock(deps.db, actor.cc, d.lockKey, {
-        description: '수정세금계산서 발행 실패 환원',
-        keyStatus: 'FAILED',
-      });
+      if (d.lockKey) {
+        await refundTaxInvoiceTokenLock(deps.db, actor.cc, d.lockKey, {
+          description: '수정세금계산서 발행 실패 환원',
+          keyStatus: 'FAILED',
+        });
+      }
       failure = outcome;
     }
   }
