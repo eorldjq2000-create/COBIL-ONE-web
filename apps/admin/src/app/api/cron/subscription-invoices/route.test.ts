@@ -77,6 +77,7 @@ describe('Cron subscription-invoices route', () => {
               whereVal = val;
               return {
                 limit: () => ({
+                  startAfter: () => ({ get: async () => ({ empty: true, docs: [] }) }),
                   get: async () => ({
                     empty: false,
                     docs: mockPayments.filter((p) => val.includes((p.data() as any).status)),
@@ -200,6 +201,7 @@ describe('Cron subscription-invoices route', () => {
           return {
             where: () => ({
               limit: () => ({
+                startAfter: () => ({ get: async () => ({ empty: true, docs: [] }) }),
                 get: async () => ({
                   empty: false,
                   docs: mockPayments,
@@ -244,6 +246,7 @@ describe('Cron subscription-invoices route', () => {
           return {
             where: () => ({
               limit: () => ({
+                startAfter: () => ({ get: async () => ({ empty: true, docs: [] }) }),
                 get: async () => ({
                   empty: false,
                   docs: mockPayments,

@@ -47,6 +47,9 @@ export class MockQuery {
   where(field: string, op: string, val: any): MockQuery {
     return new MockQuery(this.db, this.colPath, [...this.filters, { field, op, val }]);
   }
+  limit(n: number): MockQuery {
+    return this;
+  }
   async get(): Promise<MockQuerySnapshot> {
     const docs = this.db._queryDocs(this.colPath, this.filters);
     return new MockQuerySnapshot(docs);
@@ -90,6 +93,15 @@ export class MockTransaction {
     this.db._setDoc(ref.path, data, opts);
     return this;
   }
+  create(ref: MockDocumentReference, data: any): this {
+    checkUndefined(data);
+    if (this.db._getDoc(ref.path).exists) {
+      const err: any = new Error('Document already exists (ALREADY_EXISTS)');
+      err.code = 6;
+      throw err;
+    }
+    return this.set(ref, data);
+  }
   update(ref: MockDocumentReference, data: any): this {
     checkUndefined(data);
     this.hasWritten = true;
@@ -100,14 +112,20 @@ export class MockTransaction {
 
 export class MockFirestore {
   private docs = new Map<string, any>();
+  private txQueue: Promise<any> = Promise.resolve();
   collection(path: string): MockCollectionReference { return new MockCollectionReference(this, path); }
   doc(path: string): MockDocumentReference {
     const parts = path.split('/');
     return new MockDocumentReference(this, path, parts[parts.length - 1]);
   }
   async runTransaction<T>(updateFn: (t: MockTransaction) => Promise<T>): Promise<T> {
-    const t = new MockTransaction(this);
-    return updateFn(t);
+    const run = async () => {
+      const t = new MockTransaction(this);
+      return updateFn(t);
+    };
+    const next = this.txQueue.then(run, run);
+    this.txQueue = next.catch(() => {});
+    return next;
   }
   _getDoc(path: string): MockDocumentSnapshot {
     const id = path.split('/').pop()!;

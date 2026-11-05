@@ -66,7 +66,7 @@ export async function handleCron(req: Request, deps?: CronRouteDeps) {
         .where('status', 'in', ['success', 'PAID', 'paid'])
         .limit(PAGE_SIZE);
 
-      if (lastDoc && typeof query.startAfter === 'function') {
+      if (lastDoc) {
         query = query.startAfter(lastDoc);
       }
 

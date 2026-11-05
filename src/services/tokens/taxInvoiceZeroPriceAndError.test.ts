@@ -1,94 +1,17 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { createMockFirestore, MockFirestore } from './tokenTestFirestore';
 import { issueInvoice } from '@/lib/finance/taxInvoice/issueFlow/issueService';
 import { modifyInvoice } from '@/lib/finance/taxInvoice/issueFlow/modifyService';
 import { TaxFlowError } from '@/lib/finance/taxInvoice/issueFlow/errors';
 
-class MemoryDocRef {
-  constructor(public path: string, private storage: Map<string, any>) {}
-  get id() {
-    return this.path.split('/').pop()!;
-  }
-  async get() {
-    const data = this.storage.get(this.path);
-    return {
-      exists: data !== undefined,
-      id: this.id,
-      data: () => (data ? JSON.parse(JSON.stringify(data)) : undefined),
-    };
-  }
-  async set(data: any, opts?: any) {
-    if (opts?.merge) {
-      const cur = this.storage.get(this.path) || {};
-      this.storage.set(this.path, { ...cur, ...data });
-    } else {
-      this.storage.set(this.path, data);
-    }
-  }
-  async update(data: any) {
-    const cur = this.storage.get(this.path);
-    if (!cur) throw new Error(`Doc not found: ${this.path}`);
-    this.storage.set(this.path, { ...cur, ...data });
-  }
-  collection(colName: string) {
-    return new MemoryCollectionRef(`${this.path}/${colName}`, this.storage);
-  }
-}
-
-class MemoryCollectionRef {
-  constructor(public path: string, private storage: Map<string, any>) {}
-  doc(id?: string) {
-    const docId = id || `gen-${Math.random().toString(36).slice(2, 9)}`;
-    return new MemoryDocRef(`${this.path}/${docId}`, this.storage);
-  }
-  where(field: string, op: string, val: any) {
-    return this;
-  }
-  limit(n: number) {
-    return this;
-  }
-  async get() {
-    const docs: any[] = [];
-    const prefix = `${this.path}/`;
-    for (const [key, val] of this.storage.entries()) {
-      if (key.startsWith(prefix) && !key.slice(prefix.length).includes('/')) {
-        docs.push({
-          id: key.slice(prefix.length),
-          exists: true,
-          data: () => JSON.parse(JSON.stringify(val)),
-        });
-      }
-    }
-    return { docs, empty: docs.length === 0 };
-  }
-}
-
-class MemoryDb {
-  storage = new Map<string, any>();
-  collection(path: string) {
-    return new MemoryCollectionRef(path, this.storage);
-  }
-  doc(path: string) {
-    return new MemoryDocRef(path, this.storage);
-  }
-  async runTransaction(cb: (tx: any) => Promise<any>) {
-    const tx = {
-      get: async (ref: MemoryDocRef) => ref.get(),
-      set: (ref: MemoryDocRef, data: any, opts?: any) => ref.set(data, opts),
-      update: (ref: MemoryDocRef, data: any) => ref.update(data),
-      create: (ref: MemoryDocRef, data: any) => ref.set(data),
-    };
-    return cb(tx);
-  }
-}
-
 describe('AUDFIXB Task 9: modifyInvoice errors and unit price 0', () => {
-  let db: MemoryDb;
+  let db: MockFirestore;
   const cc = 'COMP001';
   const uid = 'USER001';
 
   beforeEach(() => {
-    db = new MemoryDb();
-    db.storage.set(`Companies/${cc}`, {
+    db = createMockFirestore();
+    db._setDoc(`Companies/${cc}`, {
       company_code: cc,
       business_number: '1432902140',
       company_name: '테스트회사',
@@ -103,7 +26,7 @@ describe('AUDFIXB Task 9: modifyInvoice errors and unit price 0', () => {
         email: 'test@example.com',
       },
     });
-    db.storage.set(`Companies/${cc}/TaxInvoices/inv-org`, {
+    db._setDoc(`Companies/${cc}/TaxInvoices/inv-org`, {
       type: '매출',
       issue_type: 'NORMAL',
       issue_state: 'ISSUED',
@@ -122,14 +45,17 @@ describe('AUDFIXB Task 9: modifyInvoice errors and unit price 0', () => {
     });
   });
 
-  const makeDeps = (mDb: MemoryDb) => ({
+  const makeDeps = (mDb: MockFirestore) => ({
     db: mDb,
-    mode: 'mock',
+    mode: 'mock' as const,
     todayKst: () => '2026-11-05',
     nowMs: () => Date.now(),
     serverTimestamp: () => new Date(),
+    loadHolidays: async () => [],
     provider: {
       registIssue: async () => ({ ok: true, confirmNum: 'NTS-CONFIRM-001' }),
+      getInfo: async () => ({ ok: true, state: { stateCode: 300 } }),
+      cancelIssue: async () => ({ ok: true }),
     },
   });
 
@@ -155,16 +81,12 @@ describe('AUDFIXB Task 9: modifyInvoice errors and unit price 0', () => {
   });
 
   it('2. 단가 0일 때 issueInvoice는 토큰 예약 없이 무료 발행 성공', async () => {
-    // 단가 0으로 설정
-    db.storage.set('SystemConfig/Pricing', {
-      tax_invoice_tokens_per_issue: 0,
-    });
-    // 잔액 0이어도 가능
-    db.storage.set(`Companies/${cc}`, {
-      ...db.storage.get(`Companies/${cc}`),
+    db._setDoc('SystemConfig/Pricing', { tax_invoice_tokens_per_issue: 0 });
+    db._setDoc(`Companies/${cc}`, {
+      ...db._getDoc(`Companies/${cc}`).data(),
       ai_token_balance: 0,
     });
-    db.storage.set(`Companies/${cc}/TaxInvoices/inv-new`, {
+    db._setDoc(`Companies/${cc}/TaxInvoices/inv-new`, {
       type: '매출',
       issue_type: 'NORMAL',
       provider_env: 'mock',
@@ -191,32 +113,24 @@ describe('AUDFIXB Task 9: modifyInvoice errors and unit price 0', () => {
     });
 
     expect(res).toBeDefined();
-    // 잔액 그대로 0
-    expect(db.storage.get(`Companies/${cc}`).ai_token_balance).toBe(0);
-    // IdempotencyKeys 에 예약이 생성되지 않음
-    let reservedKeys = 0;
-    for (const [k] of db.storage.entries()) {
-      if (k.startsWith('IdempotencyKeys/')) reservedKeys++;
-    }
-    expect(reservedKeys).toBe(0);
+    expect(db._getDoc(`Companies/${cc}`).data().ai_token_balance).toBe(0);
+    const reservedDocs = db._queryDocs('IdempotencyKeys', []);
+    expect(reservedDocs).toHaveLength(0);
   });
 
   it('3. 트랜잭션 도중 토큰 부족 에러 발생 시 409 INSUFFICIENT_TOKENS 로 변환', async () => {
-    // 잔액 200 (1장분)
-    db.storage.set(`Companies/${cc}`, {
-      ...db.storage.get(`Companies/${cc}`),
+    db._setDoc(`Companies/${cc}`, {
+      ...db._getDoc(`Companies/${cc}`).data(),
       ai_token_balance: 200,
     });
 
     const deps = makeDeps(db);
     const actor = { cc, uid, userData: {}, branchSwitch: null };
 
-    // 트랜잭션 직전에 토큰을 모두 소진시켜 레이스 컨디션 유발
     const origRunTx = db.runTransaction.bind(db);
     db.runTransaction = async (cb: any) => {
-      // 사전 검사 통과 후 트랜잭션 진입 시 잔액 0으로 감소
-      db.storage.set(`Companies/${cc}`, {
-        ...db.storage.get(`Companies/${cc}`),
+      db._setDoc(`Companies/${cc}`, {
+        ...db._getDoc(`Companies/${cc}`).data(),
         ai_token_balance: 0,
       });
       return origRunTx(cb);

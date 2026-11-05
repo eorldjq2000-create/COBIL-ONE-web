@@ -1,13 +1,14 @@
 // 서버 전용 — 수정세금계산서(6대 사유) 발행: planModification 결과마다 새 문서를 만들고 차례로 발행
 import { canSeeDoc } from '@/lib/branch/branchScope';
-import { planModification, type ModificationInput, type PlannedModificationDocument } from '../modification';
+import { planModification, type ModificationInput } from '../modification';
 import type { PartySnapshot, TaxInvoiceItem } from '../schema';
 import { TaxFlowError, type TaxFlowCode } from './errors';
 import { checkIdem, idemDone, idemRef, idemStart, replayOutcome } from './idempotency';
 import { planIssueStart, type IssueStartPlan } from './issuePlan';
 import { callAndRecord, startPatch } from './issueService';
-import { singleItem, supplierFromCompany } from './snapshots';
+import { supplierFromCompany } from './snapshots';
 import { invoiceRefs, type FlowActor, type FlowDeps, type StoredOutcome } from './types';
+import { FULL_NEGATION, modifyDoc, markSkipped } from './modifyHelpers';
 import {
   checkTaxInvoiceTokenBalance,
   getTaxInvoiceTokenPrice,
@@ -21,37 +22,6 @@ export interface ModifyInput {
   key: string;
   reason: number;
   input: ModificationInput;
-}
-
-/** 원본 전체를 음수로 상쇄하는 사유 — 같은 원본에 두 번 하면 이중 상쇄가 된다 */
-const FULL_NEGATION = [1, 4, 5, 6];
-
-function itemsFor(pd: PlannedModificationDocument, fallbackName: string): TaxInvoiceItem[] {
-  const items = pd.items;
-  if (items && items.length > 0 && items.reduce((s, it) => s + it.supply, 0) === pd.supply_amount) return items;
-  return [singleItem(fallbackName, pd.supply_amount)];
-}
-
-function modifyDoc(org: Record<string, unknown>, pd: PlannedModificationDocument, groupId: string, actor: FlowActor, ts: unknown) {
-  const orgItems = Array.isArray(org.items) ? (org.items as TaxInvoiceItem[]) : [];
-  const firstName = orgItems[0]?.name || (orgItems[0] as any)?.item_name || '수정세금계산서';
-  return {
-    branch_id: org.branch_id ?? null,
-    type: '매출',
-    issue_type: 'MODIFY',
-    modify_code: pd.modify_code,
-    org_nts_confirm_no: pd.org_nts_confirm_no,
-    modify_group_id: groupId,
-    date: pd.write_date,
-    write_date: pd.write_date,
-    supply_amount: pd.supply_amount,
-    tax_amount: pd.tax_amount,
-    tax_type: org.tax_type === 'ZERO_TAX' ? 'ZERO_TAX' : 'TAX',
-    items: itemsFor(pd, firstName),
-    buyer_snapshot: org.buyer_snapshot,
-    created_at: ts,
-    created_by: actor.uid,
-  };
 }
 
 export async function modifyInvoice(deps: FlowDeps, actor: FlowActor, input: ModifyInput) {
@@ -203,16 +173,4 @@ export async function modifyInvoice(deps: FlowDeps, actor: FlowActor, input: Mod
   });
   if (!final.ok) throw new TaxFlowError(final.code as TaxFlowCode, final.detail);
   return final.body;
-}
-
-/** 앞 문서가 실패하면 뒤 문서는 호출하지 않고 FAILED 로 둔다(나중에 발행 버튼으로 다시 시도 가능) */
-async function markSkipped(deps: FlowDeps, cc: string, invoiceId: string, mgtKey: string) {
-  const { invRef } = invoiceRefs(deps.db, cc, invoiceId);
-  await deps.db.runTransaction(async (tx: any) => {
-    const snap = await tx.get(invRef);
-    const cur = snap.exists ? (snap.data() as Record<string, unknown>) : null;
-    if (cur && cur.mgt_key === mgtKey && cur.issue_state === 'PENDING') {
-      tx.update(invRef, { issue_state: 'FAILED', nts_sync_due: false, issue_error: { code: 'SKIPPED_PREVIOUS_FAILED', message: '앞 문서 발행 실패로 보류' } });
-    }
-  });
 }

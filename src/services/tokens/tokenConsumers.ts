@@ -1,87 +1,22 @@
 import { FieldValue } from 'firebase-admin/firestore';
-import { getBalanceForPrecheck } from './tokenPrecheck';
-import { consumeTokens, readTokenState, writeConsume, readRestoreState, writeRestore } from './tokenLedger';
-import { DEFAULT_PRICING, getTaxInvoiceTokensPerIssue } from '@/lib/billing/pricingDefaults';
+import { readTokenState, writeConsume, readRestoreState, writeRestore } from './tokenLedger';
+import {
+  getTaxInvoiceIdempotencyKey,
+  getTaxInvoiceTokenPrice,
+  checkTaxInvoiceTokenBalance,
+  type TaxInvoiceBalanceCheckResult,
+  type ReserveTaxInvoiceTokenParams,
+  type ReserveTaxInvoiceTokenResult,
+} from './tokenPricing';
 
-export interface TaxInvoiceBalanceCheckResult {
-  ok: boolean;
-  balance: number;
-  required: number;
-  error?: 'INSUFFICIENT_TOKENS';
-  message?: string;
-}
-
-export interface ConsumeTaxInvoiceTokensParams {
-  invoiceId: string;
-  attempt: number;
-  uid?: string | null;
-  tokens?: number;
-}
-
-export interface ConsumeTaxInvoiceTokensResult {
-  ok: boolean;
-  ledgerId?: string;
-  balanceAfter?: number;
-  alreadyConsumed?: boolean;
-}
-
-export interface ReserveTaxInvoiceTokenParams {
-  invoiceId: string;
-  attempt: number;
-  uid?: string | null;
-  tokens?: number;
-}
-
-export interface ReserveTaxInvoiceTokenResult {
-  ok: boolean;
-  ledgerId?: string;
-  tokens: number;
-  alreadyReserved?: boolean;
-  idempotencyKey: string;
-}
-
-export function getTaxInvoiceIdempotencyKey(invoiceId: string, attempt: number): string {
-  return `tax-inv-${invoiceId}-attempt-${attempt}`;
-}
-
-/** 요금표 한 곳(SystemConfig/Pricing)에서 세금계산서 발행 단가를 읽는다 */
-export async function getTaxInvoiceTokenPrice(reader: any): Promise<number> {
-  try {
-    let pSnap: any;
-    if (reader.collection) {
-      pSnap = await reader.collection('SystemConfig').doc('Pricing').get();
-    } else if (typeof reader.get === 'function') {
-      const docRef = reader.db ? reader.db.collection('SystemConfig').doc('Pricing') : null;
-      pSnap = docRef ? await reader.get(docRef) : null;
-    }
-    const pData = pSnap?.exists ? pSnap.data() : null;
-    return getTaxInvoiceTokensPerIssue(pData);
-  } catch {
-    return DEFAULT_PRICING.tax_invoice_tokens_per_issue;
-  }
-}
-
-/** 세금계산서 발행 전 토큰 잔액 사전 검증 */
-export async function checkTaxInvoiceTokenBalance(
-  db: any,
-  cc: string,
-  requiredTokens?: number
-): Promise<TaxInvoiceBalanceCheckResult> {
-  const balance = await getBalanceForPrecheck(db, cc);
-  const required = requiredTokens !== undefined ? requiredTokens : await getTaxInvoiceTokenPrice(db);
-
-  if (balance < required) {
-    return {
-      ok: false,
-      balance,
-      required,
-      error: 'INSUFFICIENT_TOKENS',
-      message: 'AI 토큰 잔액이 부족합니다. 토큰을 충전하거나 발행 대장에 수동 기록하세요.',
-    };
-  }
-
-  return { ok: true, balance, required };
-}
+export {
+  getTaxInvoiceIdempotencyKey,
+  getTaxInvoiceTokenPrice,
+  checkTaxInvoiceTokenBalance,
+  type TaxInvoiceBalanceCheckResult,
+  type ReserveTaxInvoiceTokenParams,
+  type ReserveTaxInvoiceTokenResult,
+};
 
 /** 발행 시작 트랜잭션에서 복수/단수 토큰 예약 (모든 읽기 완료 후 모든 쓰기 수행) */
 export async function reserveTaxInvoiceTokenLocksInTx(
@@ -106,7 +41,6 @@ export async function reserveTaxInvoiceTokenLocksInTx(
 
   // 2. 모든 쓰기 수행
   const results: ReserveTaxInvoiceTokenResult[] = [];
-  const createFn = typeof t.create === 'function' ? t.create.bind(t) : t.set.bind(t);
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
@@ -145,7 +79,7 @@ export async function reserveTaxInvoiceTokenLocksInTx(
     }
     const ledgerId = consumeRes.ledgerId;
 
-    createFn(idempotencyRef, {
+    t.create(idempotencyRef, {
       status: 'TI_RESERVED',
       created_at: FieldValue.serverTimestamp(),
       company_code: cc,
@@ -199,33 +133,35 @@ export async function completeTaxInvoiceTokenLock(
   });
 }
 
-/** 발행 실패 시 예약 토큰 환원 (FAILED/REFUNDED) */
+/** 발행 실패 또는 타임아웃 시 토큰 예약 환원 */
 export async function refundTaxInvoiceTokenLock(
   db: any,
   cc: string,
   idempotencyKey: string,
-  opts?: { description?: string; keyStatus?: 'FAILED' | 'REFUNDED' }
+  opts?: { description?: string; keyStatus?: 'REFUNDED' | 'FAILED' }
 ): Promise<{ refunded: boolean; restored: number; ledgerId?: string }> {
-  const keyStatus = opts?.keyStatus || 'FAILED';
   const description = opts?.description || '전자세금계산서 발행 실패 환원';
+  const keyStatus = opts?.keyStatus || 'FAILED';
   const idempotencyRef = db.collection('IdempotencyKeys').doc(idempotencyKey);
 
-  return db.runTransaction(async (t: any) => {
-    const keySnap = await t.get(idempotencyRef);
-    if (!keySnap.exists) {
-      return { refunded: false, restored: 0 };
-    }
-    const keyData = keySnap.data() || {};
-    if (keyData.status !== 'TI_RESERVED' && keyData.status !== 'PROCESSING') {
+  return await db.runTransaction(async (t: any) => {
+    const keyDoc = await t.get(idempotencyRef);
+    if (!keyDoc.exists) return { refunded: false, restored: 0 };
+
+    const data = keyDoc.data() || {};
+    if (data.status !== 'TI_RESERVED' && data.status !== 'PROCESSING') {
       return { refunded: false, restored: 0 };
     }
 
-    const ledgerId = keyData.ledger_id ?? null;
-    const tokens = typeof keyData.tokens === 'number' ? keyData.tokens : 200;
-    const uid = keyData.uid || null;
+    const ledgerId = data.ledger_id ?? null;
+    const tokens = typeof data.tokens === 'number' ? data.tokens : 200;
+    const uid = data.uid || null;
 
     const rs = await readRestoreState(t, db, cc, ledgerId);
-    t.update(idempotencyRef, { status: keyStatus });
+    t.update(idempotencyRef, {
+      status: keyStatus,
+      refunded_at: FieldValue.serverTimestamp(),
+    });
 
     const restoreRes = writeRestore(t, db, rs, {
       amount: tokens,
@@ -236,60 +172,4 @@ export async function refundTaxInvoiceTokenLock(
 
     return { refunded: true, restored: restoreRes.restored, ledgerId: restoreRes.ledgerId };
   });
-}
-
-/** 세금계산서 발행 성공 시 토큰 차감 (직접 호출 호환성 유지) */
-export async function consumeTaxInvoiceTokens(
-  db: any,
-  cc: string,
-  params: ConsumeTaxInvoiceTokensParams
-): Promise<ConsumeTaxInvoiceTokensResult> {
-  const { invoiceId, attempt, uid, tokens } = params;
-  const idempotencyKey = getTaxInvoiceIdempotencyKey(invoiceId, attempt);
-  const idempotencyRef = db.collection('IdempotencyKeys').doc(idempotencyKey);
-
-  try {
-    const keySnap = await idempotencyRef.get();
-    if (keySnap.exists) {
-      const data = keySnap.data();
-      if (data?.status === 'COMPLETED') {
-        return { ok: true, alreadyConsumed: true };
-      }
-      if (data?.status === 'PROCESSING') {
-        await completeTaxInvoiceTokenLock(db, cc, idempotencyKey);
-        return { ok: true, ledgerId: data?.ledger_id };
-      }
-    }
-  } catch {}
-
-  const resolvedTokens = tokens !== undefined ? tokens : await getTaxInvoiceTokenPrice(db);
-
-  try {
-    const q = db
-      .collection('Companies')
-      .doc(cc)
-      .collection('CoinTransactions')
-      .where('idempotency_key', '==', idempotencyKey);
-
-    const existingSnap = typeof q.limit === 'function' ? await q.limit(1).get() : await q.get();
-
-    if (!existingSnap.empty) {
-      return { ok: true, alreadyConsumed: true };
-    }
-  } catch {}
-
-  const result = await consumeTokens(db, cc, {
-    amount: resolvedTokens,
-    type: 'TAX_INVOICE_ISSUE',
-    description: '전자세금계산서 발행 토큰 차감',
-    uid: uid ?? null,
-    idempotency_key: idempotencyKey,
-    ref: { type: 'TaxInvoices', id: invoiceId },
-  });
-
-  return {
-    ok: true,
-    ledgerId: result.ledgerId,
-    balanceAfter: result.balanceAfter,
-  };
 }
