@@ -1,4 +1,4 @@
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getSerialLedgerDocRef, getLegacySerialDocRef } from '@/lib/inventory/serials/serialKey';
 
 export interface ReturnSerialItem {
@@ -32,7 +32,7 @@ export async function applyReturnSerialsInTx(
       const targetStatus = restock ? 'IN' : 'RETURNED';
 
       const event = {
-        at: FieldValue.serverTimestamp(),
+        at: Timestamp.now(),
         action: 'RETURNED',
         ref: meta.returnId || meta.shipmentId || 'RETURN',
         by: meta.uid,
@@ -46,7 +46,7 @@ export async function applyReturnSerialsInTx(
           serial,
           status: targetStatus,
           updated_at: FieldValue.serverTimestamp(),
-          history: [event],
+          history: FieldValue.arrayUnion(event),
         },
         { merge: true }
       );

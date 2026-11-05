@@ -1,5 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { applyReturnSerialsInTx } from './returnSerials';
+
+function countFieldValuesInArrays(node: any, inArray = false): number {
+  if (!node || typeof node !== 'object') return 0;
+  let count = 0;
+  if (inArray && (node instanceof FieldValue || node.constructor?.name?.includes('Transform'))) {
+    count++;
+  }
+  if (Array.isArray(node)) {
+    for (const item of node) count += countFieldValuesInArrays(item, true);
+  } else if (node.constructor?.name?.includes('ArrayUnion') || node.constructor?.name?.includes('ArrayRemove')) {
+    const elements = (node as any).elements || (node as any)._elements || [];
+    for (const item of elements) count += countFieldValuesInArrays(item, true);
+  } else {
+    for (const val of Object.values(node)) count += countFieldValuesInArrays(val, inArray);
+  }
+  return count;
+}
 
 describe('applyReturnSerialsInTx', () => {
   let mockDb: any;
@@ -56,9 +74,13 @@ describe('applyReturnSerialsInTx', () => {
 
     const doc = store.get('Companies/COMP_A/SerialLedger/ITEM_1__SN-100');
     expect(doc.status).toBe('RETURNED');
-    expect(doc.history[0].action).toBe('RETURNED');
-    expect(doc.history[0].ref).toBe('SR_001');
-    expect(doc.history[0].memo).toBe('DEFECT');
+    const historyElements = Array.isArray(doc.history) ? doc.history : (doc.history?.elements || []);
+    expect(historyElements[0].action).toBe('RETURNED');
+    expect(historyElements[0].ref).toBe('SR_001');
+    expect(historyElements[0].memo).toBe('DEFECT');
+    expect(historyElements[0].at instanceof Timestamp).toBe(true);
+    expect(doc.history?.constructor?.name).toBe('ArrayUnionTransform');
+    expect(countFieldValuesInArrays(doc)).toBe(0);
   });
 
   it('재입고 반품 시(restock: true) 시리얼이 IN 상태로 복구된다', async () => {

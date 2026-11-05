@@ -1,5 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { validateAndApplyShipmentSerialsInTx, ShipmentSerialError } from './shipmentSerials';
+
+function countFieldValuesInArrays(node: any, inArray = false): number {
+  if (!node || typeof node !== 'object') return 0;
+  let count = 0;
+  if (inArray && (node instanceof FieldValue || node.constructor?.name?.includes('Transform'))) {
+    count++;
+  }
+  if (Array.isArray(node)) {
+    for (const item of node) count += countFieldValuesInArrays(item, true);
+  } else if (node.constructor?.name?.includes('ArrayUnion') || node.constructor?.name?.includes('ArrayRemove')) {
+    const elements = (node as any).elements || (node as any)._elements || [];
+    for (const item of elements) count += countFieldValuesInArrays(item, true);
+  } else {
+    for (const val of Object.values(node)) count += countFieldValuesInArrays(val, inArray);
+  }
+  return count;
+}
 
 describe('validateAndApplyShipmentSerialsInTx', () => {
   let mockDb: any;
@@ -142,6 +160,10 @@ describe('validateAndApplyShipmentSerialsInTx', () => {
     expect(ledgerDoc.client_name).toBe('한빛상사');
     expect(ledgerDoc.shipment_id).toBe('SHP_1');
     expect(ledgerDoc.warranty_until).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(ledgerDoc.history[0].action).toBe('SHIPPED');
+    const historyElements = Array.isArray(ledgerDoc.history) ? ledgerDoc.history : (ledgerDoc.history?.elements || []);
+    expect(historyElements[0].action).toBe('SHIPPED');
+    expect(historyElements[0].at instanceof Timestamp).toBe(true);
+    expect(ledgerDoc.history?.constructor?.name).toBe('ArrayUnionTransform');
+    expect(countFieldValuesInArrays(ledgerDoc)).toBe(0);
   });
 });

@@ -4,6 +4,7 @@
  * SPEC §1, §2: 회사 단위 SerialLedger 와 기존 하위 Serials 동시 갱신
  */
 
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getSerialLedgerDocRef, getLegacySerialDocRef } from '@/lib/inventory/serials/serialKey';
 
 export class SerialStateError extends Error {
@@ -107,7 +108,7 @@ export function applySerialWritesInTx(
     }
 
     const event = {
-      at: serverTimestamp,
+      at: Timestamp.now(),
       action,
       ref: listId,
       by: verifiedUid,
@@ -123,7 +124,7 @@ export function applySerialWritesInTx(
         warehouse_id: listId,
         list_id: listId,
         updated_at: serverTimestamp,
-        history: [event],
+        history: FieldValue.arrayUnion(event),
       },
       { merge: true }
     );

@@ -1,4 +1,4 @@
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { isSerialItem, computeWarrantyUntil } from '@/lib/inventory/serials/isSerialItem';
 import { getSerialLedgerDocRef, getLegacySerialDocRef } from '@/lib/inventory/serials/serialKey';
 
@@ -107,7 +107,7 @@ export async function validateAndApplyShipmentSerialsInTx(
       );
 
       const event = {
-        at: FieldValue.serverTimestamp(),
+        at: Timestamp.now(),
         action: 'SHIPPED',
         ref: meta.shipmentNo || meta.shipmentId,
         by: meta.uid,
@@ -126,7 +126,7 @@ export async function validateAndApplyShipmentSerialsInTx(
           shipment_id: meta.shipmentId,
           warranty_until: warrantyUntil,
           updated_at: FieldValue.serverTimestamp(),
-          history: [event],
+          history: FieldValue.arrayUnion(event),
         },
         { merge: true }
       );
