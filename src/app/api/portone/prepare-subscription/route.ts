@@ -103,16 +103,7 @@ export async function POST(request: NextRequest) {
     const totalResult = computeSubscriptionTotal(modules, selectedModules, 0, ALLOWED, seatValidation.seatAmount);
     if (totalResult.invalid) return NextResponse.json({ error: totalResult.invalidReason || 'Invalid subscription request' }, { status: 400 });
 
-    const rawSubTotal = totalResult.finalPrice;
-    const couponRes = await prepareCouponDiscount({
-      adminDb, couponCode: coupon_code, company_code, baseAmount: rawSubTotal,
-      selectedModules, modulePrices, now: new Date(),
-    });
-    if (!couponRes.valid) return NextResponse.json({ error: couponRes.error, message: couponRes.message }, { status: couponRes.status || 400 });
-
-    const afterCoupon = Math.max(0, rawSubTotal - couponRes.discountAmount);
-    let appliedCredits = Math.min(normalizeCredits(rawCredits), afterCoupon), finalAmount = afterCoupon - appliedCredits;
-
+    let billedBaseAmount = totalResult.finalPrice;
     let midTerm = false, midTermEndDate: string | undefined, proratedFromMonthly: number | undefined;
     const midTermSelected = (companyData.activeModules?.core?.status === 'ACTIVE' || companyData.activeModules?.core?.status === 'TRIAL') ? { ...selectedModules, core: true } : selectedModules;
     const midCharge = computeMidTermCharge({
@@ -122,12 +113,21 @@ export async function POST(request: NextRequest) {
     if (midCharge.midTerm) {
       if ('error' in midCharge) return NextResponse.json({ error: 'MIDTERM_DOWNGRADE' }, { status: 409 });
       midTerm = true;
-      const amt = Math.max(0, midCharge.amount - couponRes.discountAmount);
-      appliedCredits = Math.min(normalizeCredits(rawCredits), amt);
-      finalAmount = amt - appliedCredits;
+      billedBaseAmount = midCharge.amount;
       midTermEndDate = midCharge.endDate.toISOString();
       proratedFromMonthly = midCharge.proratedFromMonthly;
     }
+
+    const couponRes = await prepareCouponDiscount({
+      adminDb, couponCode: coupon_code, company_code, baseAmount: billedBaseAmount,
+      selectedModules, modulePrices, now: new Date(),
+    });
+    if (!couponRes.valid) return NextResponse.json({ error: couponRes.error, message: couponRes.message }, { status: couponRes.status || 400 });
+
+    const afterCoupon = Math.max(0, billedBaseAmount - couponRes.discountAmount);
+    const appliedCredits = Math.min(normalizeCredits(rawCredits), afterCoupon);
+    const finalAmount = afterCoupon - appliedCredits;
+
     if (finalAmount <= 0) return NextResponse.json({ error: 'Use pay-with-credits' }, { status: 400 });
 
     const paymentId = `subscription_${crypto.randomUUID()}`;
@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
     let txOutcome: any;
     try {
       txOutcome = await runPrepareSubscriptionTx({
-        adminDb, company_code, uid, paymentId, finalAmount, rawSubTotal, appliedCredits,
+        adminDb, company_code, uid, paymentId, finalAmount, rawSubTotal: billedBaseAmount, appliedCredits,
         selectedModules, seatValidation, buyer, midTerm, midTermEndDate, proratedFromMonthly,
         couponRes, companyData, idempotencyKey, idemDocId, bodyHash, expiresAt,
       });
@@ -162,6 +162,6 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json(resPayload);
   } catch (error: unknown) {
-    return apiError(error);
+    return apiError(error, '구독 결제 준비 중 오류가 발생했습니다.');
   }
 }
