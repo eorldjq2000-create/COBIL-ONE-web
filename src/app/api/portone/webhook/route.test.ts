@@ -164,4 +164,39 @@ describe('POST /api/portone/webhook', () => {
       vi.useRealTimers();
     }
   });
+
+  it('Transaction.Cancelled: System_DLQ에 pgcancel_{paymentId}로 멱등 기록 및 자동 해지 안 함', async () => {
+    const paymentId = 'pay_cancel_999';
+    const payload = JSON.stringify({
+      type: 'Transaction.Cancelled',
+      data: { paymentId, cancellationReason: 'PG_REFUND' },
+    });
+    const headers = createSignedHeaders(payload);
+    const req = new NextRequest('http://localhost/api/portone/webhook', {
+      method: 'POST',
+      headers,
+      body: payload,
+    });
+
+    const db = createFakeDb({
+      [`PendingPayments/${paymentId}`]: {
+        type: 'subscription', status: 'SUCCESS', company_code: 'COMP-A',
+      },
+      'Companies/COMP-A': { subscriptionStatus: 'ACTIVE' },
+    });
+    mocks.getAdminDb.mockReturnValue(db);
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.dlq_id).toBe('pgcancel_pay_cancel_999');
+
+    const dlqWrite = db.writes.find((w) => w.path === 'System_DLQ/pgcancel_pay_cancel_999');
+    expect(dlqWrite).toBeDefined();
+    expect(dlqWrite!.data.payment_id).toBe(paymentId);
+    expect(dlqWrite!.data.source).toBe('PORTONE_WEBHOOK_TRANSACTION_CANCELLED');
+
+    const companyUpdates = db.writes.filter((w) => w.path === 'Companies/COMP-A' && w.data?.subscriptionStatus === 'EXPIRED');
+    expect(companyUpdates.length).toBe(0);
+  });
 });
