@@ -57,6 +57,19 @@ describe('writeSeedCli safety guard tests', () => {
     expect(mockWriteSeed).toHaveBeenCalledTimes(1);
   });
 
+  it('rejects when cli passes demo projectId but real db.projectId is production', async () => {
+    const prodDb = {
+      projectId: 'my-db-e82f3',
+      collection: vi.fn(),
+      batch: vi.fn(),
+    };
+    await expect(
+      runWriteSeedCli({ projectId: 'demo-fake-flag', deps: { db: prodDb } })
+    ).rejects.toThrow('CRITICAL_SAFETY_VIOLATION');
+    expect(mockWriteSeed).not.toHaveBeenCalled();
+    expect(prodDb.collection).not.toHaveBeenCalled();
+  });
+
   it('assertDemoProjectId throws for non-demo projects and succeeds for demo- projects', () => {
     expect(() => assertDemoProjectId('my-db-e82f3')).toThrow('CRITICAL_SAFETY_VIOLATION');
     expect(() => assertDemoProjectId('cobil-production')).toThrow('CRITICAL_SAFETY_VIOLATION');

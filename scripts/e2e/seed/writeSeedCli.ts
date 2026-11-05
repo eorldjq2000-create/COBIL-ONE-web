@@ -1,4 +1,5 @@
 import { writeSeed, type WriteSeedDeps } from './writeSeed';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 export function extractProjectId(argv: string[] = process.argv): string {
   for (const arg of argv) {
@@ -26,10 +27,31 @@ export async function runWriteSeedCli(options?: {
   projectId?: string;
   deps?: WriteSeedDeps;
 }) {
-  const projectId = options?.projectId ?? extractProjectId();
-  assertDemoProjectId(projectId);
-  console.log(`[writeSeedCli] Starting seed for demo project: ${projectId}...`);
-  const result = await writeSeed(undefined, options?.deps);
+  const cliProjectId = options?.projectId ?? extractProjectId();
+  if (cliProjectId) {
+    assertDemoProjectId(cliProjectId);
+  }
+
+  let db = options?.deps?.db;
+  if (!db) {
+    try {
+      db = getAdminDb();
+    } catch {
+      // If db cannot be initialized in test env, continue
+    }
+  }
+
+  const dbProjectId = db?.projectId || (db as any)?._projectId;
+  if (dbProjectId) {
+    assertDemoProjectId(dbProjectId);
+  } else if (!cliProjectId) {
+    assertDemoProjectId('');
+  }
+
+  const effectiveProjectId = dbProjectId || cliProjectId;
+  console.log(`[writeSeedCli] Starting seed for demo project: ${effectiveProjectId}...`);
+  const depsToPass = options?.deps ? { ...options.deps, db: db || options.deps.db } : (db ? { db } : undefined);
+  const result = await writeSeed(undefined, depsToPass);
   console.log(`[writeSeedCli] Successfully seeded company: ${result.companyCode}`);
   return result;
 }
