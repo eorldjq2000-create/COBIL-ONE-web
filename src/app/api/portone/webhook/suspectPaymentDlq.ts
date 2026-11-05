@@ -6,9 +6,9 @@ export async function recordSuspectPaymentDlq(
   paymentData: any,
   pendingData: any,
 ): Promise<void> {
+  const dlqDocId = `suspect_${paymentId}_${error}`;
   try {
-    const dlqDocId = `suspect_${paymentId}_${error}`;
-    await getAdminDb().collection('System_DLQ').doc(dlqDocId).set({
+    await getAdminDb().collection('System_DLQ').doc(dlqDocId).create({
       resolved: false,
       created_at: new Date(),
       updated_at: new Date(),
@@ -21,8 +21,13 @@ export async function recordSuspectPaymentDlq(
       reason: error,
       status: 'SUSPECT_REVIEW_REQUIRED',
       payload: { paymentData, pendingData },
-    }, { merge: true });
-  } catch {
-    // DLQ 기록 실패 시에도 결제 검증 흐름 방해 방지
+    });
+  } catch (err: any) {
+    const isExists = err?.code === 6 || err?.code === 'already-exists' || String(err?.message).includes('ALREADY_EXISTS');
+    if (isExists) {
+      return;
+    }
+    console.error(`[recordSuspectPaymentDlq] System_DLQ create failed for ${dlqDocId}:`, err);
+    throw err;
   }
 }

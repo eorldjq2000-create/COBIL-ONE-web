@@ -58,7 +58,7 @@ describe('resolvePendingPayment refundRequired cases', () => {
 
   it('2. 구독: PAID 인데 FORBIDDEN_USER 시 거부(403) 및 pending 쓰기 0, DLQ 1건', async () => {
     const updateMock = vi.fn().mockResolvedValue({});
-    const setMock = vi.fn().mockResolvedValue({});
+    const createMock = vi.fn().mockResolvedValue({});
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn((col: string) => ({
         doc: vi.fn(() => ({
@@ -67,7 +67,8 @@ describe('resolvePendingPayment refundRequired cases', () => {
             data: () => basePending('subscription'),
           }),
           update: updateMock,
-          set: setMock,
+          create: createMock,
+          set: vi.fn(),
         })),
       })),
     });
@@ -79,7 +80,7 @@ describe('resolvePendingPayment refundRequired cases', () => {
     const res = await resolvePendingPayment('pay-forbidden', paymentData, 50000);
     expect(res.errorResponse?.status).toBe(403);
     expect(updateMock).not.toHaveBeenCalled();
-    expect(setMock).toHaveBeenCalledTimes(1);
+    expect(createMock).toHaveBeenCalledTimes(1);
   });
 
   it('3. 구독: PAID 인데 INVALID_CURRENCY 시 INVALID_CURRENCY_REFUND_REQUIRED 기록', async () => {
