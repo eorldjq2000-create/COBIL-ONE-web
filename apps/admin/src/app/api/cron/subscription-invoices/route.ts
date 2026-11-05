@@ -10,11 +10,13 @@ export const maxDuration = 60;
 
 export interface CronRouteDeps {
   db?: any;
+  env?: Record<string, string | undefined>;
 }
 
 export async function handleCron(req: Request, deps?: CronRouteDeps) {
   try {
-    const cronSecret = process.env.CRON_SECRET;
+    const env = deps?.env || process.env;
+    const cronSecret = env.CRON_SECRET;
     if (!cronSecret) {
       console.error('[CRON_SUB_INVOICE] CRON_SECRET not configured');
       return createErrorResponse('CONFIG_ERROR', 500);
@@ -30,6 +32,21 @@ export async function handleCron(req: Request, deps?: CronRouteDeps) {
       return createErrorResponse('AUTH_FAILED', 401);
     }
 
+    const startAtStr = env.SUBSCRIPTION_INVOICE_START_AT;
+    if (!startAtStr) {
+      return NextResponse.json({
+        success: true,
+        processed: 0,
+        issued: 0,
+        blocked: 0,
+        waiting_config: 0,
+        failed: 0,
+        skipped_no_company: 0,
+        message: 'SUBSCRIPTION_INVOICE_START_AT is not configured; skipped 0 items to prevent bulk legacy issue',
+      });
+    }
+
+    const startAt = new Date(startAtStr);
     const db = deps?.db || adminDb;
 
     let processed = 0;
@@ -60,11 +77,24 @@ export async function handleCron(req: Request, deps?: CronRouteDeps) {
       }
 
       for (const doc of docs) {
+        if (processed >= 50) {
+          hasMore = false;
+          break;
+        }
+
         const payment_id = doc.id;
         const pData = doc.data() || {};
 
         // 환불·취소 결제는 건너뜀
         if (isPaymentRefundedOrCancelled(pData)) {
+          continue;
+        }
+
+        // 시작 기준일 이전 결제 건너뜀
+        const paidAtVal = pData.paid_at || pData.paidAt || pData.created_at;
+        if (!paidAtVal) continue;
+        const paidAtDate = new Date(paidAtVal);
+        if (isNaN(paidAtDate.getTime()) || paidAtDate < startAt) {
           continue;
         }
 
@@ -79,6 +109,9 @@ export async function handleCron(req: Request, deps?: CronRouteDeps) {
           const invData = invSnap.data() || {};
           if (invData.status === 'ISSUED') {
             continue; // 이미 발행 완료된 건은 건너뜀 (멱등성)
+          }
+          if (invData.status === 'FAILED' && (invData.issue_attempt || 0) >= 3) {
+            continue; // FAILED 상태이고 재시도 3회 이상이면 자동 재시도 제외
           }
         }
 
@@ -102,7 +135,7 @@ export async function handleCron(req: Request, deps?: CronRouteDeps) {
       }
 
       lastDoc = docs[docs.length - 1];
-      if (docs.length < PAGE_SIZE) {
+      if (docs.length < PAGE_SIZE || processed >= 50) {
         hasMore = false;
       }
     }

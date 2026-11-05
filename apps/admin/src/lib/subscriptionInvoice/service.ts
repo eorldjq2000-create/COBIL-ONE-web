@@ -140,7 +140,9 @@ export async function issueSubscriptionInvoice(
     }
   }
 
-  const write_date = getKstDateString();
+  const paidAtRaw = pData.paid_at || pData.paidAt || pData.created_at;
+  const paidDate = paidAtRaw ? new Date(paidAtRaw) : new Date();
+  const write_date = getKstDateString(isNaN(paidDate.getTime()) ? new Date() : paidDate);
   const popRes = await requestPopbillIssue({
     mgt_key, write_date, total_amount: total, supply_amount: supply, tax_amount: vat,
     buyer_corp_num, buyer_corp_name, buyer_ceo_name, buyer_addr, buyer_email,
