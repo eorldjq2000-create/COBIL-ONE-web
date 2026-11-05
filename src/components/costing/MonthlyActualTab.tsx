@@ -60,7 +60,12 @@ export function MonthlyActualTab() {
       }
 
       setRunData(data.run);
-      toast.success(t('월 실제원가 계산 및 차이분석이 완료되었습니다.'));
+      const ordersCount = data.run?.orders?.length ?? 0;
+      if (ordersCount === 0) {
+        toast.info(t('대상 없음'));
+      } else {
+        toast.success(t('월 실제원가 계산 및 차이분석이 완료되었습니다.'));
+      }
     } catch {
       toast.error(t('원가 계산 중 오류가 발생했습니다.'));
     } finally {
@@ -167,9 +172,7 @@ export function MonthlyActualTab() {
                     {formatVarianceKrw(o.total_variance)}
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                      {o.primary_cause}
-                    </span>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">{o.primary_cause}</span>
                   </td>
                 </tr>
               ))}
@@ -177,14 +180,10 @@ export function MonthlyActualTab() {
             <tfoot className="border-t bg-slate-50 font-bold dark:border-slate-800 dark:bg-slate-800/50">
               <tr>
                 <td colSpan={2} className="px-4 py-3">{t('합계')}</td>
-                <td className="px-4 py-3 text-right">
-                  {runData.orders.reduce((sum, o) => sum + o.quantity, 0)}
-                </td>
+                <td className="px-4 py-3 text-right">{runData.orders.reduce((sum, o) => sum + o.quantity, 0)}</td>
                 <td className="px-4 py-3 text-right">{formatKrw(runData.total_standard_cost)}</td>
                 <td className="px-4 py-3 text-right">{formatKrw(runData.total_actual_cost)}</td>
-                <td className={`px-4 py-3 text-right ${runData.total_variance > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                  {formatVarianceKrw(runData.total_variance)}
-                </td>
+                <td className={`px-4 py-3 text-right ${runData.total_variance > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{formatVarianceKrw(runData.total_variance)}</td>
                 <td className="px-4 py-3 text-center">-</td>
               </tr>
             </tfoot>

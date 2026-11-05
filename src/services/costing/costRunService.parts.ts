@@ -1,4 +1,5 @@
 import type { Firestore } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
 import type { MonthlyCostRun } from '@/lib/costing/types';
 
 export class MonthNotLockedError extends Error {
@@ -17,14 +18,14 @@ export async function assertMonthIsLocked(db: Firestore, company_code: string, m
   }
 }
 
-export function getKstMonthBounds(month: string): { startKst: string; endKst: string } {
+export function getKstMonthBounds(month: string): { startKst: Timestamp; endKst: Timestamp } {
   const [yStr, mStr] = month.split('-');
   const y = parseInt(yStr, 10);
   const m = parseInt(mStr, 10);
-  const startKst = `${month}-01T00:00:00+09:00`;
+  const startKst = Timestamp.fromDate(new Date(`${month}-01T00:00:00+09:00`));
   const nextY = m === 12 ? y + 1 : y;
   const nextM = m === 12 ? 1 : m + 1;
-  const endKst = `${nextY}-${String(nextM).padStart(2, '0')}-01T00:00:00+09:00`;
+  const endKst = Timestamp.fromDate(new Date(`${nextY}-${String(nextM).padStart(2, '0')}-01T00:00:00+09:00`));
   return { startKst, endKst };
 }
 
