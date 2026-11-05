@@ -15,7 +15,7 @@ export function syncDue(doc: Record<string, unknown>, nowMs: number): boolean {
   if (state === 'PENDING' || state === 'UNKNOWN') return true;
   if (state === 'UNKNOWN_REVIEW') {
     const started = typeof doc.issue_started_at_ms === 'number' ? doc.issue_started_at_ms : nowMs;
-    return nowMs - started < REVIEW_GIVE_UP_MS;
+    return nowMs - started <= REVIEW_GIVE_UP_MS + 24 * 60 * 60 * 1000;
   }
   if (state === 'ISSUED') return doc.nts_status !== 'SUCCESS' && doc.nts_status !== 'FAILED';
   return false;

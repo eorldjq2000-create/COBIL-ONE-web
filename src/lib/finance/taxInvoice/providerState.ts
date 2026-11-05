@@ -88,10 +88,15 @@ export function applyProviderState(
         flags.ignored = true;
       }
     } else {
-      if (currentIssue === 'UNKNOWN_REVIEW') {
+      const elapsed = providerInfo.elapsedMinutes ?? 0;
+      const isExpired7Days = elapsed >= 7 * 24 * 60; // 7일 경과 시 출구 제공
+
+      if (isExpired7Days && ALLOWED_ISSUE_STATE_TRANSITIONS[currentIssue ?? 'PENDING']?.includes('FAILED')) {
+        nextDoc.issue_state = 'FAILED' as IssueState;
+        flags.shouldPromptReissue = true;
+      } else if (currentIssue === 'UNKNOWN_REVIEW') {
         nextDoc.issue_state = 'UNKNOWN_REVIEW' as IssueState;
       } else if (currentIssue === 'PENDING' || currentIssue === 'UNKNOWN' || !currentIssue) {
-        const elapsed = providerInfo.elapsedMinutes ?? 0;
         nextDoc.issue_state = (elapsed >= 30 ? 'UNKNOWN_REVIEW' : 'UNKNOWN') as IssueState;
       } else {
         flags.ignored = true;

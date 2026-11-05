@@ -156,11 +156,15 @@ export async function issueInvoice(deps: FlowDeps, actor: FlowActor, input: Issu
   } else if (outcome.code === 'PROVIDER_RESULT_UNKNOWN' || outcome.detail?.issue_state === 'UNKNOWN') {
     // 2. UNKNOWN 이면 예약 유지
   } else {
-    // 3. 확실한 실패면 환원
-    await refundTaxInvoiceTokenLock(deps.db, actor.cc, lockKey, {
-      description: '전자세금계산서 발행 실패 환원',
-      keyStatus: 'FAILED',
-    });
+    // 3. 확실한 실패면 환원 (환원 throw 는 FAILED 로 묶지 말고 예약을 남겨 재시도한다)
+    try {
+      await refundTaxInvoiceTokenLock(deps.db, actor.cc, lockKey, {
+        description: '전자세금계산서 발행 실패 환원',
+        keyStatus: 'FAILED',
+      });
+    } catch (refundErr) {
+      console.error('Failed to refund tax invoice token lock on failure:', refundErr);
+    }
   }
 
   if (!outcome.ok) throw new TaxFlowError(outcome.code as TaxFlowCode, outcome.detail);
