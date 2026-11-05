@@ -53,6 +53,7 @@ export function useApplySubmission({
       const payload: any = {
         resumeFileName: resumeFile.name,
         resumeContentType: resumeFile.type,
+        resumeFileSize: resumeFile.size,
         // eslint-disable-next-line no-restricted-syntax -- API 요청 페이로드 기존 키 companyCode
         companyCode: company_code,
         jobId,
@@ -62,6 +63,7 @@ export function useApplySubmission({
       if (photoFile) {
         payload.photoFileName = photoFile.name;
         payload.photoContentType = photoFile.type;
+        payload.photoFileSize = photoFile.size;
       }
 
       const urlRes = await fetch('/api/apply/upload-url', {
@@ -75,7 +77,7 @@ export function useApplySubmission({
         throw new Error('Upload URL generation failed: ' + errorData);
       }
 
-      const { resumeUploadUrl, resumeReadUrl, photoUploadUrl, photoReadUrl, candidateId } = await urlRes.json();
+      const { resumeUploadUrl, resumeReadUrl, photoUploadUrl, photoReadUrl, candidateId, resumeToken } = await urlRes.json();
 
       const uploadRes = await fetch(resumeUploadUrl, {
         method: 'PUT',
@@ -98,6 +100,7 @@ export function useApplySubmission({
       fd.append('companyCode', company_code);
       fd.append('jobId', jobId);
       fd.append('resumeUrl', resumeReadUrl);
+      if (resumeToken) fd.append('resumeToken', resumeToken);
       if (photoFile && photoReadUrl) fd.append('photoUrl', photoReadUrl);
       fd.append('candidateId', candidateId);
       fd.append('talentPoolAgreed', talentPoolAgreed ? 'true' : 'false');

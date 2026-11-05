@@ -4,6 +4,7 @@ import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { z } from 'zod';
+import { getApplySecret, verifyResumeToken } from './applyToken';
 
 const idField = z
   .string()
@@ -102,7 +103,13 @@ export async function POST(request: Request) {
       customAnswers: getFormString(formData.get('customAnswers')),
       resumeUrl: getFormString(formData.get('resumeUrl')),
       photoUrl: getFormString(formData.get('photoUrl')),
+      resumeToken: getFormString(formData.get('resumeToken')),
     };
+
+    const secret = getApplySecret();
+    if (!secret) {
+      return NextResponse.json({ error: 'Server secret is not configured' }, { status: 500 });
+    }
 
     const parseResult = applySchema.safeParse(raw);
     if (!parseResult.success) {
@@ -113,6 +120,16 @@ export async function POST(request: Request) {
     const company_code = data.company_code;
     const jobId = data.jobId;
     const candidateId = data.candidateId;
+
+    const tokenVerification = verifyResumeToken(raw.resumeToken, secret, {
+      company_code,
+      jobId,
+      candidateId,
+      resumeUrl: data.resumeUrl,
+    });
+    if (!tokenVerification.ok) {
+      return NextResponse.json({ error: 'INVALID_INPUT', reason: tokenVerification.reason }, { status: 400 });
+    }
 
     const rateLimit = await checkRateLimit(`apply_submit_${company_code}_${jobId}`, 30, 3600);
     if (!rateLimit.success) {

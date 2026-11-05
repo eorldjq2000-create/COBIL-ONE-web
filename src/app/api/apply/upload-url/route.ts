@@ -5,6 +5,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import path from 'path';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getApplySecret, signResumeToken } from '../applyToken';
 
 const MAX_RESUME_SIZE = 20 * 1024 * 1024;
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
@@ -19,7 +20,9 @@ const ALLOWED_PHOTO = new Set(['image/jpeg', 'image/png', 'image/webp']);
 function safeFileName(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length === 0) return null;
   const base = path.basename(raw.replace(/\\/g, '/'));   // 경로 제거 (윈도 구분자 포함)
-  const cleaned = base.replace(/[^A-Za-z0-9._-]/g, '_'); // 허용 문자만
+  const cleaned = base
+    .replace(/[^A-Za-z0-9._-]/g, '_') // 허용 문자만
+    .replace(/\.\.+/g, '_');          // .. 경로 조작 기호 제거
   if (!cleaned || cleaned === '.' || cleaned === '..') return null;
   return cleaned.slice(0, 120);                          // 길이 상한
 }
@@ -28,6 +31,10 @@ function safeSegment(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length === 0) return null;
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(raw)) return null;
   return raw;
+}
+
+function isValidPositiveInt(val: unknown, max: number): val is number {
+  return typeof val === 'number' && Number.isInteger(val) && val > 0 && val <= max;
 }
 
 const s3Client = new S3Client({
@@ -44,8 +51,8 @@ export async function POST(request: Request) {
     const { 
       // eslint-disable-next-line no-restricted-syntax -- ApplyForm.tsx가 JSON 페이로드로 companyCode를 전송함
       companyCode: company_code, jobId, idempotencyKey,
-      resumeFileName, resumeContentType,
-      photoFileName, photoContentType 
+      resumeFileName, resumeContentType, resumeFileSize, resumeSize,
+      photoFileName, photoContentType, photoFileSize, photoSize,
     } = await request.json();
     
     if (!company_code || !jobId || !resumeFileName) {
@@ -67,8 +74,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid resume file name' }, { status: 400 });
     }
 
+    const finalResumeSize = resumeFileSize ?? resumeSize;
+    if (!isValidPositiveInt(finalResumeSize, MAX_RESUME_SIZE)) {
+      return NextResponse.json({
+        error: `Invalid resume file size. Must be an integer between 1 and ${MAX_RESUME_SIZE}`
+      }, { status: 400 });
+    }
+
     let safePhoto: string | null = null;
-    if (photoFileName || photoContentType) {
+    let finalPhotoSize: number | undefined;
+    if (photoFileName || photoContentType || photoFileSize !== undefined || photoSize !== undefined) {
       if (!photoFileName || !photoContentType || !ALLOWED_PHOTO.has(photoContentType)) {
         return NextResponse.json({
           error: 'Invalid photoContentType. Allowed types: image/jpeg, image/png, image/webp'
@@ -78,12 +93,23 @@ export async function POST(request: Request) {
       if (!safePhoto) {
         return NextResponse.json({ error: 'Invalid photo file name' }, { status: 400 });
       }
+      finalPhotoSize = photoFileSize ?? photoSize;
+      if (!isValidPositiveInt(finalPhotoSize, MAX_PHOTO_SIZE)) {
+        return NextResponse.json({
+          error: `Invalid photo file size. Must be an integer between 1 and ${MAX_PHOTO_SIZE}`
+        }, { status: 400 });
+      }
     }
 
     if (!resumeContentType || !ALLOWED_RESUME.has(resumeContentType)) {
       return NextResponse.json({
         error: 'Invalid resumeContentType. Allowed types: application/pdf, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document'
       }, { status: 400 });
+    }
+
+    const secret = getApplySecret();
+    if (!secret) {
+      return NextResponse.json({ error: 'Server secret is not configured' }, { status: 500 });
     }
 
     const rateLimit = await checkRateLimit(`apply_upload_${company_code}_${jobId}`, 30, 3600);
@@ -134,18 +160,28 @@ export async function POST(request: Request) {
       Bucket: bucketName,
       Key: resumePath,
       ContentType: resumeContentType,
-      ContentLength: MAX_RESUME_SIZE,
+      ContentLength: finalResumeSize,
     }), { expiresIn: 900 });
     result.resumeReadUrl = resumePath;
 
+    // Issue HMAC resumeToken for apply verification
+    const exp = Date.now() + 3600 * 1000;
+    result.resumeToken = signResumeToken({
+      company_code,
+      jobId,
+      candidateId,
+      resumeUrl: resumePath,
+      exp,
+    }, secret);
+
     // Photo URL (Optional)
-    if (safePhoto && photoContentType) {
+    if (safePhoto && photoContentType && finalPhotoSize !== undefined) {
       const photoPath = `public/코빌원/${company_code}/${jobId}/${candidateId}_photo_${safePhoto}`;
       result.photoUploadUrl = await getSignedUrl(s3Client, new PutObjectCommand({
         Bucket: bucketName,
         Key: photoPath,
         ContentType: photoContentType,
-        ContentLength: MAX_PHOTO_SIZE,
+        ContentLength: finalPhotoSize,
       }), { expiresIn: 900 });
       result.photoReadUrl = photoPath;
     }
