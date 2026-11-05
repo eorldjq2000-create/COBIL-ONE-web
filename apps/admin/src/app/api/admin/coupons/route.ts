@@ -52,6 +52,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const adminSession = await verifyAdmin(req);
+    if (!adminSession.superAdmin) return createErrorResponse('AUTH_FORBIDDEN: Only superAdmin can create coupons.', 403);
     const rateResult = await checkRateLimit(`admin_coupon_${adminSession.uid}`, 20, 60);
     if (!rateResult.success) {
       return createErrorResponse('RATE_LIMIT_EXCEEDED', 429);

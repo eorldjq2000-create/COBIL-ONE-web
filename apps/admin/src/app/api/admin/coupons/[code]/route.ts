@@ -41,6 +41,7 @@ export async function GET(req: Request, context: RouteParams) {
 export async function PATCH(req: Request, context: RouteParams) {
   try {
     const adminSession = await verifyAdmin(req);
+    if (!adminSession.superAdmin) return createErrorResponse('AUTH_FORBIDDEN: Only superAdmin can update coupons.', 403);
     const rateResult = await checkRateLimit(`admin_coupon_patch_${adminSession.uid}`, 30, 60);
     if (!rateResult.success) {
       return createErrorResponse('RATE_LIMIT_EXCEEDED', 429);

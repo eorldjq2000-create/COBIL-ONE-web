@@ -63,8 +63,9 @@ describe('ADMIN-ENDDATE: POST /api/admin/update-subscription', () => {
     vi.mocked(verifyAdmin).mockResolvedValue({
       uid: 'admin_test_uid',
       userData: { role: 'admin' },
+      superAdmin: true,
       status: 200,
-    });
+    } as any);
   });
 
   it('1. YYYY-MM-DD 날짜 문자열("2026-10-31") -> KST 23:59:59.999(2026-10-31T14:59:59.999Z)로 저장', async () => {

@@ -13,6 +13,9 @@ const startSchema = z.object({
 export async function POST(req: Request) {
   try {
     const adminSession = await verifyAdmin(req);
+    if (!adminSession.superAdmin) {
+      return createErrorResponse('AUTH_FORBIDDEN: Only superAdmin can start impersonation.', 403);
+    }
 
     const rate = await checkRateLimit(`imp_start:${adminSession.uid}`, 10, 600);
     if (!rate.success) {

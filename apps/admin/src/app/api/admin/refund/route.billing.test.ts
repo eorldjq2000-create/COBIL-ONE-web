@@ -65,7 +65,7 @@ vi.mock('firebase-admin/firestore', () => ({
 }));
 
 describe('POST /api/admin/refund billing tests', () => {
-  const adminSession = { uid: 'adm_1', email: 'admin@cobil.kr', role: 'ADMIN' as const, sessionToken: 'tok1' };
+  const adminSession = { uid: 'adm_1', email: 'admin@cobil.kr', role: 'ADMIN' as const, sessionToken: 'tok1', superAdmin: true };
 
   beforeEach(() => {
     vi.clearAllMocks();
