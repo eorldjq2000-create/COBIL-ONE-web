@@ -170,4 +170,34 @@ describe('popbillClient and popbillAuth spec tests', () => {
     expect(info.stateCode).toBe(300);
     expect(info.ntsConfirmNum).toBe('20261105-41000000-77777777');
   });
+
+  it('5. getPopbillInvoiceInfo 토큰 발급 시 corpNum으로 공급자 사업자번호를 전달해야 한다 (0000000000 금지)', async () => {
+    let capturedCorpNum = '';
+    const mockFetcher = vi.fn().mockImplementation(async (url: string, init?: any) => {
+      if (url.includes('/Token')) {
+        const body = JSON.parse(init.body);
+        capturedCorpNum = body.access_id;
+        return {
+          status: 200,
+          text: async () => JSON.stringify({ session_token: 'TOK', expiration: new Date(Date.now() + 600000).toISOString() }),
+        };
+      }
+      return {
+        status: 200,
+        text: async () => JSON.stringify({ stateCode: 300, ntsConfirmNum: '20261105-41000000-77777777' }),
+      };
+    });
+
+    const status = {
+      configured: true,
+      credentials: {
+        link_id: 'test_link',
+        secret_key: Buffer.from('secret_123').toString('base64'),
+        mode: 'live' as const,
+      },
+    };
+
+    await getPopbillInvoiceInfo('SUB-pay_12345', status, { fetcher: mockFetcher as any });
+    expect(capturedCorpNum).toBe('1432902140');
+  });
 });

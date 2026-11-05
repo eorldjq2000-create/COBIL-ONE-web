@@ -143,13 +143,26 @@ export async function issueSubscriptionInvoice(
   const paidAtRaw = pData.paid_at || pData.paidAt || pData.created_at;
   const paidDate = paidAtRaw ? new Date(paidAtRaw) : new Date();
   const write_date = getKstDateString(isNaN(paidDate.getTime()) ? new Date() : paidDate);
-  const popRes = await requestPopbillIssue({
+  let popRes = await requestPopbillIssue({
     mgt_key, write_date, total_amount: total, supply_amount: supply, tax_amount: vat,
     buyer_corp_num, buyer_corp_name, buyer_ceo_name, buyer_addr, buyer_email,
     supplier_corp_num: COBIL_SUPPLIER_INFO.corp_num, supplier_corp_name: COBIL_SUPPLIER_INFO.corp_name,
     supplier_ceo_name: COBIL_SUPPLIER_INFO.ceo_name, supplier_addr: COBIL_SUPPLIER_INFO.addr,
     supplier_email: COBIL_SUPPLIER_INFO.email,
   }, popbillStatus, deps);
+
+  if (!popRes.ok) {
+    try {
+      const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, COBIL_SUPPLIER_INFO.corp_num);
+      if (info.ok && typeof info.stateCode === 'number' && info.stateCode >= 300 && info.stateCode < 400) {
+        popRes = {
+          ok: true,
+          code: 'CONFIRMED_VIA_QUERY',
+          nts_confirm_no: info.ntsConfirmNum,
+        };
+      }
+    } catch {}
+  }
 
   const nextStatus: SubscriptionInvoiceStatus = popRes.ok ? 'ISSUED' : attempt >= 3 ? 'FAILED' : 'PENDING';
   const finalDoc: SubscriptionInvoiceDoc = {
@@ -223,8 +236,39 @@ export async function issueRefundAmendmentInvoice(
   }
 
   const mgt_key = getSubscriptionMgtKey(payment_id, 'MODIFY');
+
+  // 결과 불명 / 재시도 건은 팝빌 조회를 먼저 수행하여 기발행 여부 확정
+  const exRefundData = exRefund.exists ? exRefund.data() : null;
+  if (exRefund.exists && (exRefundData?.status === 'PENDING' || exRefundData?.status === 'FAILED' || (exRefundData?.issue_attempt || 0) > 0)) {
+    try {
+      const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, COBIL_SUPPLIER_INFO.corp_num);
+      if (info.ok && typeof info.stateCode === 'number' && info.stateCode >= 300 && info.stateCode < 400) {
+        const confirmedRefundDoc: SubscriptionInvoiceDoc = {
+          ...orig,
+          ...exRefundData,
+          invoice_id: refund_id,
+          amount: total,
+          supply,
+          vat,
+          status: 'ISSUED',
+          issue_type: 'MODIFY',
+          modify_code,
+          mgt_key,
+          org_nts_confirm_no,
+          nts_confirm_no: info.ntsConfirmNum || exRefundData?.nts_confirm_no,
+          nts_status: 'WAITING',
+          last_error: null,
+          history: [...(exRefundData?.history || []), { timestamp: now, action: 'ISSUED', actor, note: '팝빌 조회 결과로 수정발행 확정' }],
+          updated_at: now,
+        };
+        await refundRef.set(cleanUndefined(confirmedRefundDoc), { merge: true });
+        return { ok: true, invoice_id: refund_id, status: 'ISSUED', invoice: confirmedRefundDoc };
+      }
+    } catch {}
+  }
+
   const write_date = getKstDateString();
-  const popRes = await requestPopbillIssue({
+  let popRes = await requestPopbillIssue({
     mgt_key, write_date, total_amount: total, supply_amount: supply, tax_amount: vat,
     buyer_corp_num: orig.buyer_corp_num || '', buyer_corp_name: orig.buyer_corp_name || '',
     buyer_ceo_name: orig.buyer_ceo_name || '', buyer_addr: orig.buyer_addr, buyer_email: orig.buyer_email,
@@ -233,6 +277,19 @@ export async function issueRefundAmendmentInvoice(
     supplier_email: COBIL_SUPPLIER_INFO.email, issue_type: 'MODIFY', modify_code,
     org_nts_confirm_no,
   }, popbillStatus, deps);
+
+  if (!popRes.ok) {
+    try {
+      const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, COBIL_SUPPLIER_INFO.corp_num);
+      if (info.ok && typeof info.stateCode === 'number' && info.stateCode >= 300 && info.stateCode < 400) {
+        popRes = {
+          ok: true,
+          code: 'CONFIRMED_VIA_QUERY',
+          nts_confirm_no: info.ntsConfirmNum,
+        };
+      }
+    } catch {}
+  }
 
   const status: SubscriptionInvoiceStatus = popRes.ok ? 'ISSUED' : 'FAILED';
   const refundDoc: SubscriptionInvoiceDoc = {

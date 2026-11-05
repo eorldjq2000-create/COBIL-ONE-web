@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { encryptSecret } from '@/lib/taxCrypto';
 import {
   issueSubscriptionInvoice,
   issueRefundAmendmentInvoice,
@@ -187,5 +188,69 @@ describe('subscriptionInvoice service', () => {
     const res = await issueSubscriptionInvoice('pay_undef', {}, { db });
     // nts_confirm_no 가 undefined 면 checkNoUndefined 에서 에러 throw 되어 테스트 실패함
     expect(res).toBeDefined();
+  });
+
+  it('수정발행 재시도 시 팝빌 조회를 통해 기발행(300)되어 있으면 ISSUED로 확정한다', async () => {
+    const testEnv = {
+      POPBILL_KEY_ENCRYPTION_VERSION: '1',
+      POPBILL_KEY_ENCRYPTION_SECRET: '01234567890123456789012345678901',
+    };
+    const validEnc = encryptSecret('test_secret_key', testEnv);
+
+    const db = createMockDb({
+      payments: {
+        pay_orig: { company_code: 'COMP_A', amount: 55000, status: 'PAID' },
+      },
+      SubscriptionInvoices: {
+        pay_orig: {
+          invoice_id: 'pay_orig',
+          status: 'ISSUED',
+          amount: 55000,
+          nts_confirm_no: '20261105-ORIG-0001',
+          buyer_corp_num: '1234567890',
+        },
+        pay_orig_refund: {
+          invoice_id: 'pay_orig_refund',
+          status: 'FAILED',
+          issue_attempt: 1,
+          amount: -55000,
+          org_nts_confirm_no: '20261105-ORIG-0001',
+        },
+      },
+      system_config: {
+        global_apis: {
+          popbill_id: 'test_link',
+          popbill_auth_key_enc: validEnc,
+          popbill_mode: 'test',
+        },
+      },
+    });
+
+    const mockFetcher = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('/Token')) {
+        return {
+          status: 200,
+          text: async () => JSON.stringify({ session_token: 'TOK', expiration: new Date(Date.now() + 600000).toISOString() }),
+        };
+      }
+      if (url.includes('/Taxinvoice/SELL/')) {
+        return {
+          status: 200,
+          text: async () => JSON.stringify({
+            stateCode: 300,
+            ntsConfirmNum: '20261105-REFUND-0001',
+            message: '발행 완료 상태',
+          }),
+        };
+      }
+      throw new Error(`Unexpected request to ${url} - should not attempt new issue`);
+    });
+
+    const res = await issueRefundAmendmentInvoice('pay_orig', {}, { db, env: testEnv, fetcher: mockFetcher as any });
+    expect(res.ok).toBe(true);
+    expect(res.status).toBe('ISSUED');
+    const saved = db._store.get('SubscriptionInvoices')?.get('pay_orig_refund');
+    expect(saved.status).toBe('ISSUED');
+    expect(saved.nts_confirm_no).toBe('20261105-REFUND-0001');
   });
 });

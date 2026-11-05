@@ -2,6 +2,7 @@ import { adminDb } from '@/lib/firebase-admin';
 import { decryptSecret, TaxCryptoError } from '@/lib/taxCrypto';
 import { PopbillConfigStatus } from './types';
 import { getPopbillSessionToken } from './popbillAuth';
+import { COBIL_SUPPLIER_INFO } from './supplierInfo';
 
 export interface PopbillClientDeps {
   db?: any;
@@ -215,7 +216,8 @@ export async function requestPopbillIssue(
 export async function getPopbillInvoiceInfo(
   mgtKey: string,
   status: PopbillConfigStatus,
-  deps?: PopbillClientDeps
+  deps?: PopbillClientDeps,
+  corpNum?: string
 ): Promise<{ ok: boolean; stateCode?: number; ntsConfirmNum?: string; notFound?: boolean; message?: string }> {
   if (!status.configured || !status.credentials) {
     return { ok: false, message: '키 미설정' };
@@ -230,11 +232,13 @@ export async function getPopbillInvoiceInfo(
     ? 'https://popbill.linkhub.co.kr'
     : 'https://popbill-test.linkhub.co.kr';
 
+  const actualCorpNum = corpNum || COBIL_SUPPLIER_INFO.corp_num;
+
   try {
     const sessionToken = await getPopbillSessionToken({
       linkId: credentials.link_id,
       secretKey: credentials.secret_key,
-      corpNum: '0000000000',
+      corpNum: actualCorpNum,
       mode: credentials.mode,
       fetcher,
       nowMs: deps?.nowMs,
