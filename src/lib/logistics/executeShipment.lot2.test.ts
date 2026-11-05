@@ -59,6 +59,9 @@ describe('executeShipment.lot2 — attempt 2 검증 및 splitLotPlan 표 (엄격
             { id: 'OI-2', ref: { path: `${p}/OI-2` }, data: () => ({ item_id: 'SKU-2', quantity: 10, shipped_qty: 0, price: 1000 }) },
           ] };
         }
+        if (p.includes('Serials')) {
+          return { exists: false, empty: true, size: 0, docs: [] };
+        }
         if (ref?.where || p.includes('InventoryLots')) {
           return { docs: isLot ? [{ id: 'L1', ref: { path: `Companies/${cc}/InventoryLots/L1` }, data: () => lotDoc }] : [], empty: !isLot };
         }
@@ -74,10 +77,11 @@ describe('executeShipment.lot2 — attempt 2 검증 및 splitLotPlan 표 (엄격
       runTransaction: async (cb: any) => cb(strictTx),
       collection: (col: string) => ({
         doc: (id: string) => {
-          const makeQuery = (p: string): any => ({ where: () => makeQuery(p), limit: () => makeQuery(p), get: () => baseTx.get({ path: p, where: true } as any) });
+          const makeQuery = (p: string): any => ({ path: p, where: () => makeQuery(p), limit: () => makeQuery(p), get: () => baseTx.get({ path: p, where: true } as any) });
           const makeDoc = (p: string): any => ({
             id: p.split('/').pop(), path: p,
             collection: (sub: string) => ({
+              path: `${p}/${sub}`,
               doc: (subId?: string) => makeDoc(`${p}/${sub}/${subId || 'AUTO'}`),
               where: () => makeQuery(`${p}/${sub}`), limit: () => makeQuery(`${p}/${sub}`), get: () => baseTx.get({ path: `${p}/${sub}` } as any),
             }),

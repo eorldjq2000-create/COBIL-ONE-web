@@ -11,6 +11,17 @@ export function isSerialItem(item: any): boolean {
   );
 }
 
+export async function isSerialItemInTx(
+  transaction: any,
+  itemRef: any,
+  itemData: any
+): Promise<boolean> {
+  if (isSerialItem(itemData)) return true;
+  if (!itemRef) return false;
+  const snap = await transaction.get(itemRef.collection('Serials').limit(1));
+  return Boolean(snap && !snap.empty);
+}
+
 export function computeWarrantyUntil(
   baseDate: string | Date | undefined,
   warrantyMonths?: number | string | null

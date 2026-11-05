@@ -18,18 +18,16 @@ describe('executeShipment.lot — LOT 판매 출하 전체 흐름 검증 (엄격
   function setupMock(cfg: { whItemData?: any; lotDocs?: any[]; policy?: 'WARN' | 'BLOCK'; orderItems?: any[]; nonLotWhData?: any }) {
     const whItem = cfg.whItemData ?? { id: 'ITEM-1', item_name: 'LOT품목', quantity: 20, lot_assigned_qty: 10, lot_tracked: true, is_food: false };
     const nonLotItem = cfg.nonLotWhData ?? { id: 'ITEM-2', item_name: '일반품목', quantity: 30, lot_tracked: false, is_food: false };
-    const lots = cfg.lotDocs ?? [
-      { id: 'L1', lot_number: 'LOT-1', lot_scheme: 'V2', lot_remaining_qty: 10, hold_qty: 0, is_open: true,
-        expiration_date: '2026-12-31', warehouse_id: whId, inventory_item_id: 'ITEM-1' },
-    ];
+    const lots = cfg.lotDocs ?? [{ id: 'L1', lot_number: 'LOT-1', lot_scheme: 'V2', lot_remaining_qty: 10, hold_qty: 0, is_open: true, expiration_date: '2026-12-31', warehouse_id: whId, inventory_item_id: 'ITEM-1' }];
     const orderItems = cfg.orderItems ?? [{ docId: 'OI-1', item_id: 'ITEM-1', item_name: 'LOT품목', quantity: 10, shipped_qty: 0, price: 1000 }];
 
-    const store = new Map<string, any>();
-    store.set(`Companies/${cc}/SalesOrders/${soId}`, { order_number: 'SO-100', status: 'WAITING_SHIPMENT', branch_id: 'HQ' });
-    store.set(`Companies/${cc}/Lists/${whId}/Items/ITEM-1`, whItem);
-    store.set(`Companies/${cc}/Lists/${whId}/Items/ITEM-2`, nonLotItem);
-    store.set(`Companies/${cc}/config/warehouse`, { lot_policy: cfg.policy ?? 'WARN' });
-    for (const l of lots) store.set(`Companies/${cc}/InventoryLots/${l.id}`, l);
+    const store = new Map<string, any>([
+      [`Companies/${cc}/SalesOrders/${soId}`, { order_number: 'SO-100', status: 'WAITING_SHIPMENT', branch_id: 'HQ' }],
+      [`Companies/${cc}/Lists/${whId}/Items/ITEM-1`, whItem],
+      [`Companies/${cc}/Lists/${whId}/Items/ITEM-2`, nonLotItem],
+      [`Companies/${cc}/config/warehouse`, { lot_policy: cfg.policy ?? 'WARN' }],
+      ...lots.map(l => [`Companies/${cc}/InventoryLots/${l.id}`, l] as [string, any]),
+    ]);
 
     const baseTx = {
       get: vi.fn(async (ref: any) => {
@@ -40,6 +38,9 @@ describe('executeShipment.lot — LOT 판매 출하 전체 흐름 검증 (엄격
         }
         if (path === `Companies/${cc}/SalesOrders/${soId}/Items`) {
           return { empty: false, docs: orderItems.map((oi) => ({ id: oi.docId, ref: { path: `${path}/${oi.docId}` }, data: () => oi })) };
+        }
+        if (path.includes('Serials')) {
+          return { exists: false, empty: true, size: 0, docs: [] };
         }
         if (ref?.where || path.includes('InventoryLots')) {
           const matched = lots.filter((l) => l.inventory_item_id === 'ITEM-1');
@@ -97,10 +98,7 @@ describe('executeShipment.lot — LOT 판매 출하 전체 흐름 검증 (엄격
 
     // 2줄에서 L1을 각각 3개씩(총 6개) 요청 -> 잔량(5개) 초과로 LOT_SHORT 실패
     await expect(run({
-      lines: [
-        { item_key: 'OI-1', qty: 3, lots: [{ lot_id: 'L1', qty: 3 }] },
-        { item_key: 'OI-2', qty: 3, lots: [{ lot_id: 'L1', qty: 3 }] },
-      ],
+      lines: [{ item_key: 'OI-1', qty: 3, lots: [{ lot_id: 'L1', qty: 3 }] }, { item_key: 'OI-2', qty: 3, lots: [{ lot_id: 'L1', qty: 3 }] }],
       lot: { lot_ack_unassigned: true },
     })).rejects.toThrow('LOT_SHORT');
   });

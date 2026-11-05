@@ -37,7 +37,7 @@ import { POST } from './route';
 
 describe('POST /api/logistics/shipments/[id]/confirm - lot2 tests', () => {
   const salesOrderRef = { id: 'SO-1', path: 'Companies/COMP-A/SalesOrders/SO-1', collection: vi.fn(() => ({ empty: true, docs: [] })) };
-  const whDocRef1 = { id: 'ITEM-1', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1' };
+  const whDocRef1 = { id: 'ITEM-1', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1', collection: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })) };
   let currentShipData: any = null, currentSoData: any = null, inTxShipData: any = null, currentWhItemData: any = null;
 
   const shaEmpty = crypto.createHash('sha256').update('{}').digest('hex');

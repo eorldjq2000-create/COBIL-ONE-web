@@ -11,17 +11,16 @@ vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
 vi.mock('firebase-admin/firestore', () => ({
-  FieldValue: { serverTimestamp: vi.fn(() => 'SENTINEL_TS') },
+  FieldValue: { serverTimestamp: vi.fn(() => 'SENTINEL_TS'), arrayUnion: vi.fn((elem) => ({ _methodName: 'arrayUnion', elements: [elem] })) },
+  Timestamp: { now: vi.fn(() => 'SENTINEL_TS') },
 }));
 
 import { POST } from './route';
-
 interface WriteOp { op: 'update' | 'set' | 'create'; path: string; data: Record<string, unknown>; }
 
 const mkItem = (qty: number, status: string): WriteOp => ({
   op: 'update', path: 'Companies/COMP-A/Lists/list-1/Items/item-1', data: { quantity: qty, status, updated_at: 'SENTINEL_TS' },
 });
-
 const mkTx = (type: string, qty: number, prev: number, next: number, extra: Record<string, unknown> = {}): WriteOp => ({
   op: 'set', path: 'Companies/COMP-A/Inventory_Transactions/tx-mock-id',
   data: {
@@ -35,7 +34,7 @@ const mkLedger = (serial: string, status: string, action: string): WriteOp => ({
   op: 'set', path: `Companies/COMP-A/SerialLedger/item-1__${serial}`,
   data: {
     item_id: 'item-1', serial, status, warehouse_id: 'list-1', list_id: 'list-1',
-    updated_at: 'SENTINEL_TS', history: [{ at: 'SENTINEL_TS', action, ref: 'list-1', by: 'user-1' }],
+    updated_at: 'SENTINEL_TS', history: { _methodName: 'arrayUnion', elements: [{ at: 'SENTINEL_TS', action, ref: 'list-1', by: 'user-1' }] } as any,
   },
 });
 

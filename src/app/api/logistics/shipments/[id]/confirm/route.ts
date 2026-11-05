@@ -103,34 +103,7 @@ export async function POST(
     const postingMode = financeOn ? await getPostingMode(db, userCompanyCode) : null;
     const salesOrderRef = db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').doc(salesOrderId);
 
-    const wrappedDb = new Proxy(db, {
-      get(target, prop, receiver) {
-        if (prop === 'runTransaction') {
-          return async (cb: (transaction: any) => Promise<any>) => {
-            return target.runTransaction(async (transaction: any) => {
-              await validateAndApplyShipmentSerialsInTx(
-                transaction,
-                target,
-                userCompanyCode,
-                warehouseId,
-                mergedLines,
-                {
-                  shipmentId: id,
-                  shipmentNo: shipData.shipment_no || '',
-                  clientId: shipData.client_id,
-                  clientName: shipData.client_name,
-                  uid,
-                }
-              );
-              return await cb(transaction);
-            });
-          };
-        }
-        return Reflect.get(target, prop, receiver);
-      },
-    });
-
-    const txResult = await executeShipment(wrappedDb, {
+    const txResult = await executeShipment(db, {
       company_code: userCompanyCode,
       salesOrderId,
       warehouseId,
@@ -155,6 +128,11 @@ export async function POST(
         lines: mergedLines,
         ...(normalizedLot.lot_ack_unassigned !== undefined ? { lot_ack_unassigned: normalizedLot.lot_ack_unassigned } : {}),
         ...(normalizedLot.lot_override_reason !== undefined ? { lot_override_reason: normalizedLot.lot_override_reason } : {}),
+      },
+      serials: {
+        lines: mergedLines,
+        clientId: shipData.client_id,
+        clientName: shipData.client_name,
       },
     });
 

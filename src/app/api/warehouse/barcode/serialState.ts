@@ -4,17 +4,35 @@
  * SPEC §1, §2: 회사 단위 SerialLedger 와 기존 하위 Serials 동시 갱신
  */
 
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getSerialLedgerDocRef, getLegacySerialDocRef } from '@/lib/inventory/serials/serialKey';
 
 export class SerialStateError extends Error {
-  code: 'SERIAL_ALREADY_IN' | 'SERIAL_NOT_IN_STOCK';
+  code: 'SERIAL_ALREADY_IN' | 'SERIAL_NOT_IN_STOCK' | 'SERIAL_WRONG_WAREHOUSE';
   status: 409;
 
-  constructor(code: 'SERIAL_ALREADY_IN' | 'SERIAL_NOT_IN_STOCK', message?: string) {
-    super(message || (code === 'SERIAL_ALREADY_IN' ? '이미 입고된 시리얼입니다.' : '출고 가능한 시리얼이 아닙니다.'));
+  constructor(code: 'SERIAL_ALREADY_IN' | 'SERIAL_NOT_IN_STOCK' | 'SERIAL_WRONG_WAREHOUSE', message?: string) {
+    super(
+      message ||
+      (code === 'SERIAL_ALREADY_IN'
+        ? '이미 입고된 시리얼입니다.'
+        : code === 'SERIAL_WRONG_WAREHOUSE'
+        ? '다른 창고에 등록된 시리얼입니다.'
+        : '출고 가능한 시리얼이 아닙니다.')
+    );
     this.name = 'SerialStateError';
     this.code = code;
     this.status = 409;
+  }
+}
+
+export class SerialRequiredError extends Error {
+  code = 'SERIALS_REQUIRED';
+  status = 400;
+
+  constructor(message = '시리얼 관리 품목은 출고 시리얼 목록이 필수입니다.') {
+    super(message);
+    this.name = 'SerialRequiredError';
   }
 }
 
@@ -56,12 +74,16 @@ export async function assertSerialStatesInTx(
 
     const status = ledgerData?.status || legacyData?.status;
     const exists = ledgerExists || legacyExists;
+    const ledgerWh = ledgerData?.warehouse_id || ledgerData?.list_id;
 
     if (actionType === 'add') {
       if (exists && status === 'IN') {
         throw new SerialStateError('SERIAL_ALREADY_IN', `시리얼 ${serial}은(는) 이미 입고된 상태입니다.`);
       }
     } else if (actionType === 'subtract') {
+      if (ledgerExists && ledgerWh && ledgerWh !== listId) {
+        throw new SerialStateError('SERIAL_WRONG_WAREHOUSE', `시리얼 ${serial}은(는) 다른 창고(${ledgerWh})의 재고입니다.`);
+      }
       if (!exists || status !== 'IN') {
         throw new SerialStateError('SERIAL_NOT_IN_STOCK', `시리얼 ${serial}은(는) 출고 가능한 재고가 아닙니다.`);
       }
@@ -107,7 +129,7 @@ export function applySerialWritesInTx(
     }
 
     const event = {
-      at: serverTimestamp,
+      at: Timestamp.now(),
       action,
       ref: listId,
       by: verifiedUid,
@@ -123,7 +145,7 @@ export function applySerialWritesInTx(
         warehouse_id: listId,
         list_id: listId,
         updated_at: serverTimestamp,
-        history: [event],
+        history: FieldValue.arrayUnion(event),
       },
       { merge: true }
     );

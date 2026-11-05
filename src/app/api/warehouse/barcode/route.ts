@@ -11,7 +11,8 @@ import { docBranchUid } from "@/lib/branch/docBranch";
 import { readLotOutCtx, lotPlanFromBody, assertLotsAllowed } from "@/lib/inventory/lots/wireLotOut";
 import { withLotMismatchMark } from "@/lib/inventory/lots/lotMismatch";
 import { checkInboundCapacity, capacityResponse } from "@/lib/inventory/capacityGuard";
-import { assertSerialStatesInTx, applySerialWritesInTx, SerialStateError } from "./serialState";
+import { isSerialItem, isSerialItemInTx } from "@/lib/inventory/serials/isSerialItem";
+import { assertSerialStatesInTx, applySerialWritesInTx, SerialStateError, SerialRequiredError } from "./serialState";
 
 export async function POST(request: NextRequest) {
   try {
@@ -77,6 +78,19 @@ export async function POST(request: NextRequest) {
         const currentData = snap.data();
         assertLotsAllowed(currentData, lots);
         const currentQty = Number(currentData?.quantity || 0);
+
+        const isItemSerialManaged =
+          (await isSerialItemInTx(transaction, itemRef, currentData)) ||
+          isSerialItem(scannedItem);
+
+        if (isSub && isItemSerialManaged) {
+          if (!Array.isArray(selectedSerialsToSubtract) || selectedSerialsToSubtract.length === 0) {
+            throw new SerialRequiredError('시리얼 관리 품목은 출고 시리얼 목록이 필수입니다.');
+          }
+          if (selectedSerialsToSubtract.length !== validQty) {
+            throw new SerialRequiredError('시리얼 개수가 수량과 다릅니다.');
+          }
+        }
 
         let isNegativeOverride = false;
         if (isSub) {
@@ -151,7 +165,10 @@ export async function POST(request: NextRequest) {
   } catch (caught: unknown) {
     console.error("Error in POST /api/warehouse/barcode:", caught);
     const reason = caught instanceof Error ? caught.message : '';
-    if (caught instanceof SerialStateError || (caught as any)?.code === 'SERIAL_ALREADY_IN' || (caught as any)?.code === 'SERIAL_NOT_IN_STOCK') {
+    if (caught instanceof SerialRequiredError || (caught as any)?.code === 'SERIALS_REQUIRED') {
+      return NextResponse.json({ error: (caught as Error).message || 'SERIALS_REQUIRED', code: 'SERIALS_REQUIRED' }, { status: 400 });
+    }
+    if (caught instanceof SerialStateError || (caught as any)?.code === 'SERIAL_ALREADY_IN' || (caught as any)?.code === 'SERIAL_NOT_IN_STOCK' || (caught as any)?.code === 'SERIAL_WRONG_WAREHOUSE') {
       const code = (caught as any).code || 'SERIAL_STATE_ERROR';
       const msg = (caught as Error).message || code;
       return NextResponse.json({ error: msg, code }, { status: 409 });

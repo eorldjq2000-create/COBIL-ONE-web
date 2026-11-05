@@ -48,15 +48,16 @@ export function generateWORMHash(prevHash: string, payload: any, timestamp: stri
 /**
  * WORM 감사 로그 공용 기록 함수
  * - Companies/{company_code}/WORM_Audit_Logs 하위에 해시체인이 적용된 감사로그를 원자적/순차적으로 기록합니다.
+ * - tx 전달 시 동일 트랜잭션 내에서 실행되며, 생략 시 독립 트랜잭션으로 기록합니다.
  */
-export async function logWORMEvent(input: WORMLogInput): Promise<{ logId: string; wormHash: string }> {
+export async function logWORMEvent(input: WORMLogInput, tx?: any): Promise<{ logId: string; wormHash: string }> {
   const { company_code, operator_uid, ...rawPayloadData } = input;
   const payloadData = stripUndefined(rawPayloadData);
   const companyRef = db.collection('Companies').doc(company_code);
   const headRef = companyRef.collection('WORM_Chain').doc('head');
   const logsRef = companyRef.collection('WORM_Audit_Logs');
 
-  return await db.runTransaction(async (t: any) => {
+  const execute = async (t: any) => {
     // 1. 이전 감사 로그의 무결성 체인 해시 조회 (모든 get 은 쓰기 전에 실행)
     const headSnap = await t.get(headRef);
     let previousHash = '0000000000000000000000000000000000000000000000000000000000000000';
@@ -94,5 +95,10 @@ export async function logWORMEvent(input: WORMLogInput): Promise<{ logId: string
       logId: newLogRef.id,
       wormHash,
     };
-  });
+  };
+
+  if (tx) {
+    return await execute(tx);
+  }
+  return await db.runTransaction(execute);
 }

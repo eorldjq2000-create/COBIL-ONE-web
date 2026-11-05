@@ -48,7 +48,7 @@ describe('POST /api/logistics/shipments - R1 requirement tests', () => {
   };
   const shipmentRef = { id: 'SH-NEW' };
   const txRef = { id: 'TX-1' };
-  const whDocRef = { id: 'WH-ITEM-99' };
+  const whDocRef = { id: 'WH-ITEM-99', collection: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })) };
   let writtenDocs: Array<{ ref: any; data: any }> = [];
 
   const postReq = (b: any) =>

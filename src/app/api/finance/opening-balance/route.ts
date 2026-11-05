@@ -126,8 +126,6 @@ export async function POST(req: NextRequest) {
         branch_uid,
       };
 
-      tx.set(newEntryRef, entryDoc);
-
       await logWORMEvent({
         company_code,
         operator_uid: uid,
@@ -142,7 +140,9 @@ export async function POST(req: NextRequest) {
           total_amount: entryDoc.total_amount,
           balancing_amount: openingData.balancing_amount,
         },
-      });
+      }, tx);
+
+      tx.set(newEntryRef, entryDoc);
 
       return {
         entryId,

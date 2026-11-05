@@ -19,7 +19,12 @@ describe('executeShipment — Golden Tests', () => {
   };
 
   const makeDocRef = (path: string, id: string) => ({ id, path, collection: (sub: string) => makeColRef(`${path}/${sub}`) });
-  const makeColRef = (path: string) => ({ path, doc: (id = 'mock-id') => makeDocRef(`${path}/${id}`, id), where: () => ({ limit: () => ({ path }) }) });
+  const makeColRef = (path: string) => ({
+    path,
+    doc: (id = 'mock-id') => makeDocRef(`${path}/${id}`, id),
+    where: () => ({ limit: () => ({ path, empty: true, size: 0, docs: [] }) }),
+    limit: () => ({ path, empty: true, size: 0, docs: [] }),
+  });
   const mockDb = {
     runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(mockTx)),
     collection: (name: string) => makeColRef(name),
@@ -41,7 +46,7 @@ describe('executeShipment — Golden Tests', () => {
         return { empty: false, docs: [{ id: 'SOI-1', ref: soItemRef, data: () => ({ item_id: 'ITEM-1', item_name: '부품1', quantity: 3, shipped_qty: 0, price: 1000 }) }] };
       }
       if (ref.path === whItem1Ref.path) return { exists: true, id: 'ITEM-1', ref: whItem1Ref, data: () => ({ item_name: '부품1', quantity: 10, safety_stock: 8, moving_average_cost: 500 }) };
-      return { exists: false, empty: true, docs: [] };
+      return { exists: false, empty: true, size: 0, docs: [] };
     });
 
     await executeShipment(mockDb, {
@@ -101,7 +106,7 @@ describe('executeShipment — Golden Tests', () => {
       }
       if (ref.path === whItem1Ref.path) return { exists: true, id: 'ITEM-1', ref: whItem1Ref, data: () => ({ item_name: '부품1', quantity: 10, safety_stock: 5 }) };
       if (ref.path === whItem2Ref.path) return { exists: true, id: 'ITEM-2', ref: whItem2Ref, data: () => ({ item_name: '부품2', quantity: 10, safety_stock: 5 }) };
-      return { exists: false, empty: true, docs: [] };
+      return { exists: false, empty: true, size: 0, docs: [] };
     });
 
     await executeShipment(mockDb, {

@@ -128,4 +128,26 @@ describe('wormLogger - stripUndefined and logWORMEvent', () => {
     hasWritten = true;
     await expect(mockTx.get(mockHeadRef)).rejects.toThrow('Firestore transactions require all reads before writes.');
   });
+
+  it('9. tx 인자 전달 시 db.runTransaction 없이 전달된 tx에서 원자적 읽기/쓰기 수행', async () => {
+    headDocState = { exists: true, data: () => ({ last_hash: 'custom-tx-prev-hash' }) };
+    let customTxWritten = false;
+    const customTx = {
+      get: vi.fn(async () => {
+        if (customTxWritten) throw new Error('Firestore transactions require all reads before writes.');
+        return headDocState;
+      }),
+      set: vi.fn(() => {
+        customTxWritten = true;
+      }),
+    };
+    const res = await logWORMEvent(
+      { company_code: 'TEST_CO', operator_uid: 'user_123', actionType: 'CREATE', targetModule: 'Items', targetId: 'item-1' },
+      customTx
+    );
+    expect(res.logId).toBe('generated-doc-id');
+    expect(res.wormHash).toBeDefined();
+    expect(customTx.get).toHaveBeenCalledTimes(1);
+    expect(customTx.set).toHaveBeenCalledTimes(2);
+  });
 });

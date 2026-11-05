@@ -47,7 +47,7 @@ describe('POST /api/logistics/shipments - Client Name Resolution', () => {
   };
   const shipmentRef = { id: 'SH-NEW' };
   const txRef = { id: 'TX-1' };
-  const whDocRef = { id: 'ITEM-1' };
+  const whDocRef = { id: 'ITEM-1', collection: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })) };
   let writtenDocs: Array<{ ref: unknown; data: Record<string, unknown> }> = [];
 
   const postReq = (b: Record<string, unknown>) =>

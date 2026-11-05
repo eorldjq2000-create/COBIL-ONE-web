@@ -11,20 +11,20 @@ export async function payrollObserve(
     if (!result) return null;
 
     if (result.hasMismatch) {
+      const employeeId = payload.employee_uid || payload.employee_id || payload.employeeId || payload.id || null;
       const mismatchInfo = {
         company_code,
-        employee_name: payload.employee_name || payload.employeeName || null,
+        employee_uid: employeeId,
+        employee_id: employeeId,
         month: payload.month || null,
         tax_type: result.taxType,
-        expected: { incomeTax: result.expectedIncomeTax, localTax: result.expectedLocalTax },
-        actual: { incomeTax: result.actualIncomeTax, localTax: result.actualLocalTax },
-        diff: result.diff,
+        has_mismatch: true,
       };
 
       console.warn('[PAYROLL_DEDUCTION_MISMATCH]', JSON.stringify(mismatchInfo));
 
       reportError(
-        new Error(`[PAYROLL_DEDUCTION_MISMATCH] ${mismatchInfo.employee_name || 'unknown'} (${mismatchInfo.month})`),
+        new Error(`[PAYROLL_DEDUCTION_MISMATCH] employee:${employeeId || 'unknown'} (${payload.month || 'unknown'})`),
         {
           action: 'PAYROLL_DEDUCTION_OBSERVE',
           severity: 'WARN',

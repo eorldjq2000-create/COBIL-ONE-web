@@ -21,7 +21,8 @@ import { POST } from './route';
 describe('POST /api/logistics/shipments - doc numbering', () => {
   const itemsSubcollectionRef = { id: 'Items-ref' };
   const salesOrderRef = { id: 'SO-1', collection: vi.fn((s: string) => (s === 'Items' ? itemsSubcollectionRef : {})) };
-  const shipmentRef = { id: 'SH-NEW' }, txRef = { id: 'TX-1' }, whDocRef = { id: 'ITEM-1' };
+  const shipmentRef = { id: 'SH-NEW' }, txRef = { id: 'TX-1' };
+  const whDocRef = { id: 'ITEM-1', collection: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })) };
   const postReq = (b: any) => POST(new NextRequest('http://localhost:3000/api/logistics/shipments', { method: 'POST', body: JSON.stringify(b) }));
 
   const mockTxGet = (soData: any, whQty = 20) => {

@@ -1,17 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const mocks = vi.hoisted(() => ({
-  verifyUser: vi.fn(),
-  getAdminDb: vi.fn(),
-  checkWritePermission: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+  class MockTimestamp {
+    seconds = 123456;
+    nanoseconds = 0;
+    static now() {
+      return new MockTimestamp();
+    }
+  }
+  return {
+    verifyUser: vi.fn(),
+    getAdminDb: vi.fn(),
+    checkWritePermission: vi.fn(),
+    MockTimestamp,
+  };
+});
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
 vi.mock('firebase-admin/firestore', () => ({
-  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
+  FieldValue: {
+    serverTimestamp: vi.fn(() => 'server-timestamp'),
+    arrayUnion: vi.fn((elem: any) => ({ _methodName: 'arrayUnion', elements: [elem] })),
+  },
+  Timestamp: mocks.MockTimestamp,
 }));
 
 import { POST } from './route';
@@ -153,7 +167,7 @@ describe('POST /api/warehouse/barcode — Serial State Validation', () => {
     expect(updateWrite).toBeDefined();
   });
 
-  it('신규 시리얼 3개 정상 입고 -> 200 + 3개 모두 IN 등록', async () => {
+  it('신규 시리얼 3개 정상 입고 -> 200 + 3개 모두 IN 등록 및 arrayUnion/Timestamp 이력', async () => {
     const res = await sendPost({
       listId: 'LIST-1', scannedItem: { id: 'item-1', item_name: '바코드 품목' },
       actionType: 'add', qty: 3, serialsToAdd: ['S-01', 'S-02', 'S-03'],
@@ -163,5 +177,12 @@ describe('POST /api/warehouse/barcode — Serial State Validation', () => {
     const serialSets = mockDbState.writes.filter((w) => w.type === 'set' && w.data.serial_number);
     expect(serialSets).toHaveLength(3);
     serialSets.forEach((w) => expect(w.data.status).toBe('IN'));
+
+    const ledgerSets = mockDbState.writes.filter((w) => w.type === 'set' && w.data.history);
+    expect(ledgerSets).toHaveLength(3);
+    ledgerSets.forEach((w) => {
+      expect(w.data.history._methodName).toBe('arrayUnion');
+      expect(w.data.history.elements[0].at instanceof mocks.MockTimestamp).toBe(true);
+    });
   });
 });

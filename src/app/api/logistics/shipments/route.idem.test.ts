@@ -22,7 +22,8 @@ import { POST } from './route';
 describe('POST /api/logistics/shipments idempotency', () => {
   const itemsSubRef = { id: 'Items-ref' };
   const salesOrderRef = { id: 'SO-100', collection: vi.fn((s: string) => (s === 'Items' ? itemsSubRef : {})) };
-  const txRef = { id: 'TX-100' }, whDocRef = { id: 'ITEM-1' };
+  const txRef = { id: 'TX-100' };
+  const whDocRef = { id: 'ITEM-1', collection: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })) };
   const autoShipmentRef = { id: 'SH-NEW' };
   let currentShipmentDoc: any = null;
 

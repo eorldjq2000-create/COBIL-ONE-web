@@ -29,6 +29,7 @@ describe('executeShipment — LOT 없는 출하 바이트 고정 시험 (L4-z)',
   const makeColRef = (path: string) => ({
     path, doc: (id = 'mock-id') => makeDocRef(`${path}/${id}`, id),
     where: () => ({ limit: () => ({ path }), where: () => { throw new Error('Multi-stage where query not allowed'); } }),
+    limit: () => ({ path, empty: true, size: 0, docs: [] }),
   });
   const mockTx = {
     get: vi.fn(async (ref: any) => { reads.push(ref.path); return resolver(ref); }),
@@ -62,7 +63,7 @@ describe('executeShipment — LOT 없는 출하 바이트 고정 시험 (L4-z)',
         return { empty: false, docs: [{ id: 'SOI-1', ref: soItemRef, data: () => ({ item_id: 'ITEM-1', item_name: '부품1', quantity: 3, shipped_qty: 0, price: 1000 }) }] };
       }
       if (ref.path === whItem1Ref.path) return { exists: true, id: 'ITEM-1', ref: whItem1Ref, data: () => ({ item_name: '부품1', quantity: 10, safety_stock: 8, moving_average_cost: 500 }) };
-      return { exists: false, empty: true, docs: [] };
+      return { exists: false, empty: true, size: 0, docs: [] };
     };
 
     const res = await executeShipment(mockDb, {
@@ -70,7 +71,11 @@ describe('executeShipment — LOT 없는 출하 바이트 고정 시험 (L4-z)',
       shipmentRef: shRef, salesOrderRef: soRef, shipmentNo: 'SH-001', uid: 'user-1', userRole: 'master', userBranch: 'HQ', userName: '관리자',
     });
 
-    expect(reads).toStrictEqual(['Companies/COMP-A/SalesOrders/SO-1', 'Companies/COMP-A/SalesOrders/SO-1/Items', 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1']);
+    expect(reads).toStrictEqual([
+      'Companies/COMP-A/SalesOrders/SO-1', 'Companies/COMP-A/SalesOrders/SO-1/Items',
+      'Companies/COMP-A/Lists/WH-1/Items/ITEM-1', 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1',
+      'Companies/COMP-A/Lists/WH-1/Items/ITEM-1/Serials',
+    ]);
 
     expect(writes).toStrictEqual([
       { op: 'update', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1', data: { quantity: 7, status: '부족', updated_at: 'SENTINEL_TS' } },
@@ -106,7 +111,7 @@ describe('executeShipment — LOT 없는 출하 바이트 고정 시험 (L4-z)',
       }
       if (ref.path === whItem1Ref.path) return { exists: true, id: 'ITEM-1', ref: whItem1Ref, data: () => ({ item_name: '부품1', quantity: 10, safety_stock: 5 }) };
       if (ref.path === whItem2Ref.path) return { exists: true, id: 'ITEM-2', ref: whItem2Ref, data: () => ({ item_name: '부품2', quantity: 10, safety_stock: 5 }) };
-      return { exists: false, empty: true, docs: [] };
+      return { exists: false, empty: true, size: 0, docs: [] };
     };
 
     const res = await executeShipment(mockDb, {
@@ -117,6 +122,7 @@ describe('executeShipment — LOT 없는 출하 바이트 고정 시험 (L4-z)',
     expect(reads).toStrictEqual([
       'Companies/COMP-A/SalesOrders/SO-1', 'Companies/COMP-A/SalesOrders/SO-1/Items',
       'Companies/COMP-A/Lists/WH-1/Items/ITEM-1', 'Companies/COMP-A/Lists/WH-1/Items/ITEM-2',
+      'Companies/COMP-A/Lists/WH-1/Items/ITEM-1', 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1/Serials', 'Companies/COMP-A/Lists/WH-1/Items/ITEM-2', 'Companies/COMP-A/Lists/WH-1/Items/ITEM-2/Serials',
     ]);
 
     expect(writes).toStrictEqual([
@@ -154,7 +160,7 @@ describe('executeShipment — LOT 없는 출하 바이트 고정 시험 (L4-z)',
         return { empty: false, docs: [{ id: 'SOI-1', ref: soItemRef, data: () => ({ item_id: 'ITEM-1', item_name: '부품1', quantity: 3, shipped_qty: 0, price: 1000 }) }] };
       }
       if (ref.path === whItem1Ref.path) return { exists: true, id: 'ITEM-1', ref: whItem1Ref, data: () => ({ item_name: '부품1', quantity: 10, safety_stock: 8, moving_average_cost: 500 }) };
-      return { exists: false, empty: true, docs: [] };
+      return { exists: false, empty: true, size: 0, docs: [] };
     };
 
     const res = await executeShipment(mockDb, {
@@ -163,7 +169,11 @@ describe('executeShipment — LOT 없는 출하 바이트 고정 시험 (L4-z)',
       existingShipmentRef: shRef,
     });
 
-    expect(reads).toStrictEqual(['Companies/COMP-A/Shipments/SH-1', 'Companies/COMP-A/SalesOrders/SO-1', 'Companies/COMP-A/SalesOrders/SO-1/Items', 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1']);
+    expect(reads).toStrictEqual([
+      'Companies/COMP-A/Shipments/SH-1', 'Companies/COMP-A/SalesOrders/SO-1',
+      'Companies/COMP-A/SalesOrders/SO-1/Items', 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1',
+      'Companies/COMP-A/Lists/WH-1/Items/ITEM-1', 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1/Serials',
+    ]);
 
     expect(writes).toStrictEqual([
       { op: 'update', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1', data: { quantity: 7, status: '부족', updated_at: 'SENTINEL_TS' } },

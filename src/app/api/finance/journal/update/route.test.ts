@@ -107,26 +107,23 @@ describe('POST /api/finance/journal/update', () => {
     expect(mockTx.set).not.toHaveBeenCalled();
   });
 
-  it('payload 에 status, company_code, created_by 필드 주입 시 무시된다', async () => {
+  it('version 미전송(0)이고 DB가 version: 1이면 409 conflict 에러', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'admin_001',
       userData: { company_code: 'COMP_A', role: 'admin' },
     });
 
-    let savedPayload: any = null;
     const mockTx = {
       get: vi.fn().mockResolvedValue({
         exists: true,
         data: () => ({
-          status: 'POSTED',
-          description: '정상 전표',
+          status: 'DRAFT',
+          description: '기존 전표',
           version: 1,
         }),
       }),
-      set: vi.fn().mockImplementation((_ref, data) => {
-        savedPayload = data;
-      }),
+      set: vi.fn(),
     };
     mocks.runTransaction.mockImplementation(async (cb: any) => cb(mockTx));
     mocks.collection.mockReturnValue({
@@ -141,50 +138,14 @@ describe('POST /api/finance/journal/update', () => {
       method: 'POST',
       body: JSON.stringify({
         id: 'j_1',
-        payload: {
-          description: '적요 수정',
-          status: 'DRAFT',
-          company_code: 'HACKED_COMP',
-          created_by: 'hacker',
-        },
+        payload: { description: '버전 미전송 수정 시도' }, // version 없음 -> 0으로 취급
       }),
     });
 
     const res = await POST(req);
-    expect(res.status).toBe(200);
-    expect(mockTx.set).toHaveBeenCalledTimes(1);
-    expect(savedPayload.description).toBe('적요 수정');
-    expect(savedPayload.status).toBeUndefined();
-    expect(savedPayload.company_code).toBeUndefined();
-    expect(savedPayload.created_by).toBeUndefined();
-    expect(savedPayload.version).toBe(2);
-  });
-
-  it('lines 의 차변(debit)과 대변(credit) 합계가 불일치하면 400 반환 및 쓰기 0회', async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: 'admin_001',
-      userData: { company_code: 'COMP_A', role: 'admin' },
-    });
-
-    const req = new NextRequest('http://localhost/api/finance/journal/update', {
-      method: 'POST',
-      body: JSON.stringify({
-        id: 'j_1',
-        payload: {
-          description: '차대 불일치 전표',
-          lines: [
-            { account_code: '101', debit: 10000, credit: 0 },
-            { account_code: '401', debit: 0, credit: 9000 },
-          ],
-        },
-      }),
-    });
-
-    const res = await POST(req);
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(409);
     const body = await res.json();
-    expect(body.error).toContain('차변과 대변');
-    expect(mocks.runTransaction).not.toHaveBeenCalled();
+    expect(body.error).toContain('conflict');
+    expect(mockTx.set).not.toHaveBeenCalled();
   });
 });

@@ -55,6 +55,13 @@ export type PrimaryVarianceCause =
   | '간접비'
   | '차이 없음';
 
+export interface ExcludedOrder {
+  order_id: string;
+  product_name: string;
+  quantity: number;
+  reason: string;
+}
+
 export interface CostVarianceResult {
   order_id: string;
   product_name: string;
@@ -75,6 +82,9 @@ export interface CostVarianceResult {
   labor_eff_variance: number;
   overhead_variance: number;
   primary_cause: PrimaryVarianceCause;
+  status?: 'CALCULATED' | 'EXCLUDED';
+  excluded?: boolean;
+  exclude_reason?: string;
 }
 
 export interface MonthlyCostRun {
@@ -82,10 +92,13 @@ export interface MonthlyCostRun {
   month: string;
   executed_at: string;
   executed_by: string;
-  status: 'CONFIRMED';
+  status: 'CONFIRMED' | 'DRAFT';
   input_hash: string;
   total_standard_cost: number;
   total_actual_cost: number;
   total_variance: number;
   orders: CostVarianceResult[];
+  excluded?: ExcludedOrder[];
+  excluded_orders?: ExcludedOrder[];
+  excluded_count?: number;
 }

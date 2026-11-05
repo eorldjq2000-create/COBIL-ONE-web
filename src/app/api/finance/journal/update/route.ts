@@ -4,6 +4,7 @@ import { verifyUser } from "@/lib/api-auth";
 import { checkWritePermission } from "@/utils/permissions";
 import { apiError } from "@/lib/apiErrorResponse";
 import { assertMonthOpen, AccountingMonthLockedError } from "@/lib/finance/monthLock";
+import { JournalEntrySchema } from "@/validators/journalEntry.schema";
 import {
   claimInTx,
   recordInTx,
@@ -14,7 +15,7 @@ import {
 
 const ALLOWED_KEYS = [
   'date', 'description', 'lines', 'client', 'client_id', 'client_name',
-  'project', 'project_id', 'project_name', 'type', 'total_amount',
+  'project', 'project_id', 'project_name', 'type',
   'paymentMethod', 'method', 'category', 'memo', 'notes', 'receipt_url', 'version'
 ];
 
@@ -49,19 +50,27 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (payload.lines === null) {
+      return NextResponse.json({ error: "전표 분개 라인이 올바르지 않습니다." }, { status: 400 });
+    }
+
     if (sanitizedPayload.lines !== undefined && sanitizedPayload.lines !== null) {
-      const lines = sanitizedPayload.lines;
-      if (!Array.isArray(lines) || lines.length === 0) {
+      if (!Array.isArray(sanitizedPayload.lines) || sanitizedPayload.lines.length === 0) {
         return NextResponse.json({ error: "전표 분개 라인이 올바르지 않습니다." }, { status: 400 });
       }
+      const parsedLines = JournalEntrySchema.shape.lines.safeParse(sanitizedPayload.lines);
+      if (!parsedLines.success || !parsedLines.data || parsedLines.data.length === 0) {
+        const errorMsg = !parsedLines.success ? parsedLines.error.issues[0]?.message : "전표 분개 라인이 올바르지 않습니다.";
+        return NextResponse.json({ error: errorMsg || "전표 분개 라인이 올바르지 않습니다." }, { status: 400 });
+      }
+      const lines = parsedLines.data;
+      sanitizedPayload.lines = lines;
       const sumDebit = lines.reduce((acc: number, l: any) => acc + (Number(l.debit) || 0), 0);
       const sumCredit = lines.reduce((acc: number, l: any) => acc + (Number(l.credit) || 0), 0);
       if (sumDebit !== sumCredit) {
         return NextResponse.json({ error: "차변과 대변 합계가 일치하지 않습니다." }, { status: 400 });
       }
-      if (sanitizedPayload.total_amount !== undefined && Number(sanitizedPayload.total_amount) !== sumDebit) {
-        sanitizedPayload.total_amount = sumDebit;
-      }
+      sanitizedPayload.total_amount = sumDebit;
     }
 
     let bodyHash = '';
@@ -97,6 +106,7 @@ export async function POST(req: NextRequest) {
       }
 
       const existingData = docSnapshot.data() || {};
+      const existingVersion = typeof existingData.version === 'number' ? existingData.version : 0;
 
       if (
         existingData.status === 'APPROVED' ||
@@ -114,18 +124,19 @@ export async function POST(req: NextRequest) {
         await assertMonthOpen(adminDb, company_code, String(sanitizedPayload.date), transaction);
       }
 
-      if (typeof sanitizedPayload.version === 'number' && typeof existingData.version === 'number') {
-        if (sanitizedPayload.version !== existingData.version) {
-          const conflictError: any = new Error("Data conflict detected");
-          conflictError.status = 409;
-          conflictError.serverData = existingData;
-          throw conflictError;
-        }
+      const requestedVersion = typeof sanitizedPayload.version === 'number' ? sanitizedPayload.version : 0;
+      if (requestedVersion !== existingVersion) {
+        const conflictError: any = new Error("Data conflict detected");
+        conflictError.status = 409;
+        conflictError.serverData = existingData;
+        throw conflictError;
       }
+
+      const newVersion = existingVersion + 1;
 
       transaction.set(docRef, {
         ...sanitizedPayload,
-        version: (existingData.version || 0) + 1,
+        version: newVersion,
         updated_at: new Date().toISOString(),
         last_modified_by: userData.displayName || userData.email || "Unknown"
       }, { merge: true });
@@ -133,11 +144,11 @@ export async function POST(req: NextRequest) {
       if (claimRef) {
         recordInTx(transaction, claimRef, {
           bodyHash,
-          response: { message: "Already processed" },
+          response: { message: "Already processed", version: newVersion },
         });
       }
 
-      return { message: "Journal updated successfully" };
+      return { message: "Journal updated successfully", version: newVersion };
     });
 
     return NextResponse.json(txResult, { status: 200 });
