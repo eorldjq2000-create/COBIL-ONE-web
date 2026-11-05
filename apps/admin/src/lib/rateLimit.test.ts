@@ -115,7 +115,7 @@ describe('6~10: Route Rate Limiting Tests', () => {
 
   it('7. 🔴 refund 한도 초과: 429, Firestore 쓰기 0회', async () => {
     const { verifyAdmin } = await import('@/lib/auth/verifyAdmin');
-    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'refund_uid', email: 'adm@cobil.kr', role: 'admin', sessionToken: 't' });
+    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'refund_uid', email: 'adm@cobil.kr', role: 'admin', sessionToken: 't', superAdmin: true } as any);
     for (let i = 0; i < 20; i++) await checkRateLimit('admin_refund_refund_uid', 20, 3600);
 
     const { POST: refundPOST } = await import('@/app/api/admin/refund/route');

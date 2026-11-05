@@ -44,6 +44,7 @@ describe('POST /api/warehouse/barcode — Serial Count and Duplication Validatio
                   id: docId || 'mock-doc-id',
                   collection: vi.fn(() => ({
                     doc: vi.fn((subId?: string) => ({ id: subId || 'mock-serial-doc' })),
+                    limit: vi.fn(() => ({ empty: true, size: 0, docs: [] })),
                   })),
                 })),
               })),
@@ -54,6 +55,9 @@ describe('POST /api/warehouse/barcode — Serial Count and Duplication Validatio
       runTransaction: vi.fn(async (cb: any) => {
         const tx = {
           get: vi.fn(async (ref: any) => {
+            if (ref?.empty !== undefined || ref?._isQuery) {
+              return { empty: true, size: 0, docs: [] };
+            }
             if (ref?.id && ref.id !== 'item-1') {
               const status = serialStatusMap.get(ref.id);
               return {

@@ -60,19 +60,25 @@ describe('POST /api/warehouse/barcode — Golden Tests', () => {
                   collection: vi.fn((c3: string) => ({
                     doc: vi.fn((d3: string) => ({
                       path: `${c1}/${d1}/${c2}/${d2}/${c3}/${d3}`,
-                      collection: vi.fn((c4: string) => ({ doc: vi.fn((d4: string) => ({ path: `${c1}/${d1}/${c2}/${d2}/${c3}/${d3}/${c4}/${d4}` })) })),
+                      collection: vi.fn((c4: string) => ({
+                        doc: vi.fn((d4: string) => ({ path: `${c1}/${d1}/${c2}/${d2}/${c3}/${d3}/${c4}/${d4}` })),
+                        limit: vi.fn(() => ({ empty: true, size: 0, docs: [] })),
+                      })),
                     })),
                   })),
                 };
               }
               const txId = d2 || 'tx-mock-id';
-              return { id: txId, path: `${c1}/${d1}/${c2}/${txId}` };
+              return { id: txId, path: `${c1}/${d1}/${c2}/${txId}`, get: vi.fn(async () => ({ exists: false, data: () => ({}) })) };
             }),
           })),
         })),
       })),
       runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb({
-        get: vi.fn(async (ref?: { path?: string }) => {
+        get: vi.fn(async (ref?: any) => {
+          if (ref?.empty !== undefined || ref?._isQuery) {
+            return { empty: true, size: 0, docs: [] };
+          }
           if (ref?.path && ref.path.includes('/Serials/')) {
             const data = serialMap.get(ref.path);
             return { exists: Boolean(data), data: () => data };

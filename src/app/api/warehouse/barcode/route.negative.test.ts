@@ -36,7 +36,13 @@ describe('POST /api/warehouse/barcode negative override', () => {
             doc: vi.fn((subKey?: string) => ({
               id: subKey || 'sub-doc-id',
               collection: vi.fn(() => ({
-                doc: vi.fn((itId?: string) => ({ id: itId || 'item-id' })),
+                doc: vi.fn((itId?: string) => ({
+                  id: itId || 'item-id',
+                  collection: vi.fn(() => ({
+                    limit: vi.fn(() => ({ empty: true, size: 0, docs: [] })),
+                    doc: vi.fn((id?: string) => ({ id: id || 'sub-doc' })),
+                  })),
+                })),
               })),
             })),
           })),
@@ -44,10 +50,15 @@ describe('POST /api/warehouse/barcode negative override', () => {
       })),
       runTransaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => {
         const tx = {
-          get: vi.fn().mockImplementation(async () => ({
-            exists: Boolean(mockDbState.itemData),
-            data: () => mockDbState.itemData,
-          })),
+          get: vi.fn().mockImplementation(async (ref: any) => {
+            if (ref?.empty !== undefined || ref?._isQuery) {
+              return { empty: true, size: 0, docs: [] };
+            }
+            return {
+              exists: Boolean(mockDbState.itemData),
+              data: () => mockDbState.itemData,
+            };
+          }),
           update: vi.fn((_ref: unknown, data: Record<string, unknown>) => {
             mockDbState.writes.push({ type: 'update', data });
           }),

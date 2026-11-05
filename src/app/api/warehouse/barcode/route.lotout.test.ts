@@ -39,7 +39,10 @@ describe('POST /api/warehouse/barcode — LOT Out Tests (L0b-1)', () => {
                   collection: vi.fn((leafCol: string) => ({
                     doc: vi.fn((itemId: string) => ({
                       path: `${colName}/${d1}/${subCol}/${listId}/${leafCol}/${itemId}`,
-                      collection: vi.fn(() => ({ doc: vi.fn((sId: string) => ({ path: `${colName}/${d1}/${subCol}/${listId}/${leafCol}/${itemId}/Serials/${sId}` })) })),
+                      collection: vi.fn(() => ({
+                        doc: vi.fn((sId: string) => ({ path: `${colName}/${d1}/${subCol}/${listId}/${leafCol}/${itemId}/Serials/${sId}` })),
+                        limit: vi.fn(() => ({ empty: true, size: 0, docs: [] })),
+                      })),
                     })),
                   })),
                 })),
@@ -58,6 +61,7 @@ describe('POST /api/warehouse/barcode — LOT Out Tests (L0b-1)', () => {
       runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb({
         get: vi.fn(async (ref: any) => {
           const path = ref.path || ref._path || '';
+          if (ref?.empty !== undefined || ref?._isQuery || path.includes('Serials')) return { empty: true, size: 0, docs: [] };
           if (path.includes('InventoryLots')) return { docs: lotDocs.map((d) => ({ id: d.id, data: () => d })) };
           return { exists: Boolean(itemDocData), data: () => itemDocData || {} };
         }),

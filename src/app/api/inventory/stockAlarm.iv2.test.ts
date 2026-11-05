@@ -11,6 +11,7 @@ const { mocks, dbState, mockDb } = vi.hoisted(() => {
       collection: (sub: string) => createCol(sub),
     }),
     where: () => ({ limit: () => ({ _isQuery: true }) }),
+    limit: () => ({ _isSerials: colName === 'Serials' }),
   });
   const mockDb = {
     collection: (col: string) => createCol(col),
@@ -18,6 +19,7 @@ const { mocks, dbState, mockDb } = vi.hoisted(() => {
       const { createStrictTx } = await import('@/lib/billing/testing/strictTx');
       const underlying = {
         get: async (ref: any) => {
+          if (ref?._isSerials) return { empty: true, size: 0, docs: [] };
           if (ref?._isIdemp) return { exists: dbState.idempExists, data: () => ({}) };
           if (ref?._isQuery) return { empty: false, docs: [{ id: 'ITEM-1', ref: { id: 'ITEM-1' }, data: () => dbState.itemData }] };
           return { exists: true, id: 'ITEM-1', data: () => dbState.itemData };

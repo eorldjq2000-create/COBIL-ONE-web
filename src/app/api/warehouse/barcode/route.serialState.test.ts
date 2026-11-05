@@ -38,7 +38,7 @@ describe('POST /api/warehouse/barcode — Serial State Validation', () => {
     vi.clearAllMocks();
     serialStore.clear();
     mockDbState = {
-      itemData: { id: 'item-1', item_name: '바코드 품목', quantity: 10, safety_stock: 5 },
+      itemData: { id: 'item-1', item_name: '바코드 품목', quantity: 10, safety_stock: 5, serial_tracking: true },
       writes: [],
     };
 
@@ -52,6 +52,7 @@ describe('POST /api/warehouse/barcode — Serial State Validation', () => {
                   id: docId || 'mock-doc-id',
                   collection: vi.fn(() => ({
                     doc: vi.fn((subId?: string) => ({ id: subId || 'serial-doc' })),
+                    limit: vi.fn(() => ({ empty: false, size: 1, docs: [{ id: 'mock-serial' }] })),
                   })),
                 })),
               })),
@@ -62,6 +63,9 @@ describe('POST /api/warehouse/barcode — Serial State Validation', () => {
       runTransaction: vi.fn(async (cb: any) => {
         const tx = {
           get: vi.fn(async (ref: any) => {
+            if (ref?.empty !== undefined || ref?._isQuery) {
+              return { empty: false, size: 1, docs: [{ id: 'mock-serial' }] };
+            }
             if (ref?.id && ref.id !== 'item-1') {
               const serialDoc = serialStore.get(ref.id);
               return {

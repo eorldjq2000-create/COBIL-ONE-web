@@ -37,7 +37,12 @@ describe('POST /api/warehouse/barcode — Capacity Guard Tests', () => {
 
     runTransactionMock = vi.fn(async (cb: any) => {
       const tx = {
-        get: vi.fn(async () => ({ exists: Boolean(mockDbState.itemData), data: () => mockDbState.itemData })),
+        get: vi.fn(async (ref: any) => {
+          if (ref?.empty !== undefined || ref?._isQuery) {
+            return { empty: true, size: 0, docs: [] };
+          }
+          return { exists: Boolean(mockDbState.itemData), data: () => mockDbState.itemData };
+        }),
         update: vi.fn((ref: any, data: any) => { mockDbState.writes.push({ type: 'update', data }); }),
         set: vi.fn((ref: any, data: any) => { mockDbState.writes.push({ type: 'set', data }); }),
       };
@@ -54,6 +59,7 @@ describe('POST /api/warehouse/barcode — Capacity Guard Tests', () => {
                   id: docId || 'mock-doc-id',
                   collection: vi.fn(() => ({
                     doc: vi.fn((subId?: string) => ({ id: subId || 'serial-doc' })),
+                    limit: vi.fn(() => ({ empty: true, size: 0, docs: [] })),
                   })),
                 })),
               })),

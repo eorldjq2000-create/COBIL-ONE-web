@@ -44,10 +44,15 @@ describe('POST /api/warehouse/barcode (reason_code)', () => {
 
     runTransactionMock = vi.fn(async (cb: any) => {
       const tx = {
-        get: vi.fn().mockImplementation(async () => ({
-          exists: Boolean(mockDbState.itemData),
-          data: () => mockDbState.itemData,
-        })),
+        get: vi.fn().mockImplementation(async (ref: any) => {
+          if (ref?.empty !== undefined || ref?._isQuery) {
+            return { empty: true, size: 0, docs: [] };
+          }
+          return {
+            exists: Boolean(mockDbState.itemData),
+            data: () => mockDbState.itemData,
+          };
+        }),
         update: vi.fn((ref: any, data: any) => {
           mockDbState.writes.push({ type: 'update', data });
         }),
@@ -64,7 +69,13 @@ describe('POST /api/warehouse/barcode (reason_code)', () => {
           collection: vi.fn(() => ({
             doc: vi.fn(() => ({
               collection: vi.fn(() => ({
-                doc: vi.fn(() => ({ id: 'item-1' })),
+                doc: vi.fn(() => ({
+                  id: 'item-1',
+                  collection: vi.fn(() => ({
+                    limit: vi.fn(() => ({ empty: true, size: 0, docs: [] })),
+                    doc: vi.fn((id?: string) => ({ id: id || 'sub-doc' })),
+                  })),
+                })),
               })),
             })),
           })),
