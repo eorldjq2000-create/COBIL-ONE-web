@@ -11,6 +11,7 @@ describe('Real getSignedUrl SigV4 test', () => {
         accessKeyId: 'test-key',
         secretAccessKey: 'test-secret-at-least-some-chars',
       },
+      requestChecksumCalculation: 'WHEN_REQUIRED',
     });
 
     const command = new PutObjectCommand({
@@ -26,5 +27,9 @@ describe('Real getSignedUrl SigV4 test', () => {
 
     expect(signedHeaders).toBeDefined();
     expect(signedHeaders).toContain('content-length');
+    expect(parsedUrl.searchParams.get('x-amz-checksum-crc32')).toBeNull();
+    expect(parsedUrl.searchParams.get('x-amz-sdk-checksum-algorithm')).toBeNull();
+    expect(parsedUrl.search).not.toContain('x-amz-checksum-crc32');
+    expect(parsedUrl.search).not.toContain('x-amz-sdk-checksum-algorithm');
   });
 });
