@@ -13,6 +13,8 @@ export interface CodefConnectedAccount {
   consent_version?: string;
   consented_at?: string;
   consented_by?: string;
+  account_hash?: string;
+  alias?: string;
 }
 
 export interface CodefLastSync {
@@ -104,7 +106,17 @@ export async function saveConnectionAccount(
   const existing = await getConnectionDoc(company_code, adminDbInstance);
   const targetKind = account.kind || 'CARD';
   const filteredAccounts = (existing?.accounts || [])
-    .filter((a) => !(a.organization === account.organization && (a.kind || 'CARD') === targetKind))
+    .filter((a) => {
+      const aKind = a.kind || 'CARD';
+      if (aKind !== targetKind) return true;
+      if (targetKind === 'BANK') {
+        const aHash = a.account_hash;
+        const targetHash = account.account_hash;
+        if (aHash && targetHash) return aHash !== targetHash;
+        return a.organization !== account.organization;
+      }
+      return a.organization !== account.organization;
+    })
     .map((a) => stripUndefinedKeys(a));
   filteredAccounts.push(stripUndefinedKeys({ ...account, kind: targetKind }));
   await ref.set({

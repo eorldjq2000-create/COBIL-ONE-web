@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
 import { checkViewPermission } from '@/utils/permissions/serverPermissions';
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
   try {
     const auth = await verifyUser(req);
     if (auth.error || !auth.uid || !auth.userData?.company_code) {
-      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
+      return NextResponse.json({ error: auth.error || '인증에 실패했습니다.' }, { status: auth.status || 401 });
     }
     const cc = auth.userData.company_code;
     const db = getAdminDb();
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
   try {
     const auth = await verifyUser(req);
     if (auth.error || !auth.uid || !auth.userData?.company_code) {
-      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
+      return NextResponse.json({ error: auth.error || '인증에 실패했습니다.' }, { status: auth.status || 401 });
     }
     const cc = auth.userData.company_code;
     const db = getAdminDb();
@@ -65,16 +66,25 @@ export async function POST(req: NextRequest) {
     const compSnap = await db.doc(`Companies/${cc}`).get();
     const compData = compSnap.exists ? compSnap.data() : null;
 
+    const cleanAccountNo = String(accountNo).trim();
+    const accountHash = crypto.createHash('sha256').update(cleanAccountNo).digest('hex').slice(0, 16);
+
     const connDoc = await getConnectionDoc(cc, db);
     const existingBankAccounts = (connDoc?.accounts || []).filter(
-      (a: any) => (a.kind || 'CARD') === 'BANK' && a.organization !== organization
+      (a: any) => (a.kind || 'CARD') === 'BANK'
     );
-    const requestedCount = existingBankAccounts.length + 1;
+    const otherAccounts = existingBankAccounts.filter(
+      (a: any) => (a.account_hash ? a.account_hash !== accountHash : a.organization !== organization)
+    );
+    const requestedCount = otherAccounts.length + 1;
 
-    const gateRes = await requireAddon(compData, 'addon_bank', { qty: requestedCount, db });
-    if (!gateRes.ok) {
-      const resp = toAddonResponse(gateRes);
-      if (resp) return resp;
+    const isBankAutoEnabled = compData?.bank_auto_enabled === true;
+    if (!isBankAutoEnabled) {
+      const gateRes = await requireAddon(compData, 'addon_bank', { qty: requestedCount, db });
+      if (!gateRes.ok) {
+        const resp = toAddonResponse(gateRes);
+        if (resp) return resp;
+      }
     }
 
     const providerRes = await buildBankProvider({ db, env: process.env });
@@ -105,6 +115,8 @@ export async function POST(req: NextRequest) {
       cc,
       {
         organization,
+        account_hash: accountHash,
+        alias: alias ? String(alias).trim() : undefined,
         kind: 'BANK',
         login_type: '1',
         connected_at: new Date().toISOString(),
@@ -129,7 +141,7 @@ export async function DELETE(req: NextRequest) {
   try {
     const auth = await verifyUser(req);
     if (auth.error || !auth.uid || !auth.userData?.company_code) {
-      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
+      return NextResponse.json({ error: auth.error || '인증에 실패했습니다.' }, { status: auth.status || 401 });
     }
     const cc = auth.userData.company_code;
     const db = getAdminDb();
