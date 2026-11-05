@@ -61,14 +61,13 @@ const rKoreanConstObj = /const\s+\w+\s*=\s*\{[^}]*['"][\uac00-\ud7a3]/;
 
 for (const filePath of srcFiles) {
   if (filePath.includes('LanguageContext.tsx')) continue;
-  // 1. src/app/api/ 및 테스트 파일 제외
   const relPath = path.relative(path.join(__dirname, '..'), filePath).replace(/\\/g, '/');
   if (relPath.startsWith('src/app/api/')) continue;
   if (relPath.endsWith('.test.ts') || relPath.endsWith('.test.tsx') || relPath.endsWith('.spec.ts') || relPath.endsWith('.spec.tsx')) continue;
 
   const content = fs.readFileSync(filePath, 'utf8');
 
-  // 검사 A: \bt\s*\(\s*(?![\s'"]) (동적 t() 호출: 템플릿, 식별자, 다중행, 2인자 모두 포착, t( 'known') 오탐 방지)
+  // 검사 A: \bt\s*\(\s*(?![\s'"]) (동적 t() 호출)
   const rDynamic = /\bt\s*\(\s*(?![\s'"])/g;
   let dMatch;
   while ((dMatch = rDynamic.exec(content)) !== null) {
@@ -89,9 +88,7 @@ for (const filePath of srcFiles) {
     }
   }
 
-  // 정적 키 추출 및 문자열 연결(+) 동적 호출 판별:
-  // \bt\s*\(\s*(['"])((?:\\.|(?!\1)[^\\])*?)\1 (여는 괄호 뒤 공백 허용 및 이스케이프 따옴표 지원)
-  // 닫는 따옴표 뒤가 \s*\+ 이면 동적으로 분류(dynamicCalls에 추가하고 정적 키에서 제외)
+  // 정적 키 추출 및 문자열 연결(+) 동적 호출 판별
   const rStatic = /\bt\s*\(\s*(['"])((?:\\.|(?!\1)[^\\])*?)\1/g;
   let sMatch;
   while ((sMatch = rStatic.exec(content)) !== null) {
@@ -105,8 +102,6 @@ for (const filePath of srcFiles) {
 
     const key = sMatch[2];
     if (key.trim().length <= 1 || /^[^a-zA-Z0-9\uac00-\ud7a3]+$/.test(key)) continue;
-
-    // URL 형태나 모듈 경로 형태 (한글/공백 없는 슬래시 포함 경로) 제외
     if (/^https?:\/\//.test(key)) continue;
     if (key.includes('/') && !/[\uac00-\ud7a3\s]/.test(key)) continue;
     if (IGNORED_FALLBACK_KEYS.has(key)) continue;
@@ -114,9 +109,7 @@ for (const filePath of srcFiles) {
     if (!registeredKeys.has(key)) {
       const isDotKey = /^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)+$/.test(key);
       const targetMap = isDotKey ? missingDotMap : missingOtherMap;
-      if (!targetMap.has(key)) {
-        targetMap.set(key, []);
-      }
+      if (!targetMap.has(key)) targetMap.set(key, []);
       targetMap.get(key).push(relPath);
     }
   }
@@ -124,12 +117,26 @@ for (const filePath of srcFiles) {
 
 let hasError = false;
 
+// 0. ko.json 물음표(?) 오염 검사 (AUDFIXA)
+const corruptedKo = [];
+for (const [k, v] of Object.entries(koDict)) {
+  if (/^\?+$/.test(k.trim())) corruptedKo.push({ key: k, reason: 'KEY_ONLY_QUESTION_MARKS' });
+  else if (typeof v === 'string' && !/[\uac00-\ud7a3]/.test(v) && (v.match(/\?/g) || []).length >= 2) {
+    corruptedKo.push({ key: k, reason: `VALUE_CORRUPTED_QUESTION_MARKS: "${v}"` });
+  }
+}
+if (corruptedKo.length > 0) {
+  console.error(`❌ [i18n-checker] CRITICAL: Detected ${corruptedKo.length} corrupted translation entries in ko.json!`);
+  for (const item of corruptedKo) console.error(` 🚨 [CORRUPTED ENTRY] "${item.key}": ${item.reason}`);
+  hasError = true;
+} else {
+  console.log('✅ [i18n-checker] 0 corrupted question-mark entries in ko.json.');
+}
+
 // 1. 점(Dot) 노테이션 누락 검사 (Must be 0)
 if (missingDotMap.size > 0) {
   console.error(`❌ [i18n-checker] CRITICAL: Detected ${missingDotMap.size} missing DOT-NOTATION translation keys! (Must be 0)`);
-  for (const [key, files] of missingDotMap.entries()) {
-    console.error(` 🚨 [DOT KEY MISSING] "${key}" (Found in ${files[0]})`);
-  }
+  for (const [key, files] of missingDotMap.entries()) console.error(` 🚨 [DOT KEY MISSING] "${key}" (Found in ${files[0]})`);
   hasError = true;
 } else {
   console.log('✅ [i18n-checker] 0 dot-notation translation keys missing.');
@@ -138,9 +145,7 @@ if (missingDotMap.size > 0) {
 // 2. 기타 누락 키 래칫 검사
 if (missingOtherMap.size > maxMissingI18nKeys) {
   console.error(`❌ [i18n-checker] RATCHET EXCEEDED: Detected ${missingOtherMap.size} missing other translation keys (Max allowed: ${maxMissingI18nKeys})`);
-  for (const [key, files] of missingOtherMap.entries()) {
-    console.error(`  - Missing key: "${key}" (Found in ${files[0]})`);
-  }
+  for (const [key, files] of missingOtherMap.entries()) console.error(`  - Missing key: "${key}" (Found in ${files[0]})`);
   hasError = true;
 } else {
   console.log(`✅ [i18n-checker] Other missing keys count (${missingOtherMap.size}) within ratchet limit (${maxMissingI18nKeys}).`);
@@ -149,9 +154,7 @@ if (missingOtherMap.size > maxMissingI18nKeys) {
 // 3. 검사 A: t(식별자) 래칫 검사
 if (dynamicCalls.length > maxDynamicI18nCalls) {
   console.error(`❌ [i18n-checker] FAIL: Detected ${dynamicCalls.length} dynamic t(identifier) calls! (Max allowed: ${maxDynamicI18nCalls})`);
-  for (const call of dynamicCalls) {
-    console.error(`  🚨 [DYNAMIC t() CALL] ${call.file}:${call.line} -> ${call.text}`);
-  }
+  for (const call of dynamicCalls) console.error(`  🚨 [DYNAMIC t() CALL] ${call.file}:${call.line} -> ${call.text}`);
   hasError = true;
 } else {
   console.log(`✅ [i18n-checker] Dynamic t(identifier) calls count (${dynamicCalls.length}) within ratchet limit (${maxDynamicI18nCalls}).`);
@@ -168,14 +171,10 @@ if (hardcodedKoreanJsxCount > maxHardcodedKoreanJsx) {
 // 5. 검사 C: 한글 값 상수 객체 패턴 WARN 출력 (FAIL 아님)
 if (koreanObjCandidates.length > 0) {
   console.warn(`⚠️ [i18n-checker] WARN: Detected ${koreanObjCandidates.length} candidate files defining constant objects with Korean values:`);
-  for (const file of koreanObjCandidates) {
-    console.warn(`  - ${file}`);
-  }
+  for (const file of koreanObjCandidates) console.warn(`  - ${file}`);
 }
 
-if (hasError) {
-  process.exit(1);
-}
+if (hasError) process.exit(1);
 
 console.log('✅ [i18n-checker] All i18n checks passed cleanly!');
 process.exit(0);

@@ -34,7 +34,7 @@ describe('GET /api/finance/vat/hometax/certificate', () => {
       doc: () => ({
         get: async () => ({
           exists: true,
-          data: () => ({ biz_no: '1234567890' }),
+          data: () => ({ biz_no: '220-81-62517' }),
         }),
       }),
     });
@@ -84,5 +84,32 @@ describe('GET /api/finance/vat/hometax/certificate', () => {
     const json = await res.json();
     expect(json.registered).toBe(false);
     expect(json.popupUrl).toBe('https://popbill.com/cert-register');
+  });
+
+  it('returns 400 BIZ_NO_REQUIRED with 0 provider calls when biz_no is invalid or missing', async () => {
+    const mockCheck = vi.fn();
+    const mockGetUrl = vi.fn();
+    mocks.buildHometaxProvider.mockResolvedValue({
+      ok: true,
+      provider: {
+        checkCertificate: mockCheck,
+        getCertificatePopUpURL: mockGetUrl,
+      },
+    });
+    mocks.getAdminDb.mockReturnValue({
+      doc: () => ({
+        get: async () => ({
+          exists: true,
+          data: () => ({ biz_no: '' }),
+        }),
+      }),
+    });
+
+    const res = await GET(req);
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.code).toBe('BIZ_NO_REQUIRED');
+    expect(mockCheck).not.toHaveBeenCalled();
+    expect(mockGetUrl).not.toHaveBeenCalled();
   });
 });

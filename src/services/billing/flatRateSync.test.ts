@@ -24,7 +24,7 @@ describe('syncAddonsWithFlatRateProvider (ADDON-1 §3)', () => {
   beforeEach(() => {
     mockProvider = new MockFlatRateProvider();
     storedData = {
-      business_number: '123-45-67890',
+      business_number: '220-81-62517',
       activeModules: {},
     };
     updatedFields = {};
@@ -43,7 +43,7 @@ describe('syncAddonsWithFlatRateProvider (ADDON-1 §3)', () => {
     expect(res.hometaxSynced).toBe(true);
     expect(mockProvider.calls).toHaveLength(1);
     expect(mockProvider.calls[0].method).toBe('applyHometaxFlatRate');
-    expect(mockProvider.calls[0].corpNum).toBe('1234567890');
+    expect(mockProvider.calls[0].corpNum).toBe('2208162517');
     expect(updatedFields['activeModules.addon_hometax.sync_status']).toBe('SYNCED');
   });
 
@@ -90,6 +90,25 @@ describe('syncAddonsWithFlatRateProvider (ADDON-1 §3)', () => {
     });
 
     expect(res.success).toBe(true);
+    expect(mockProvider.calls).toHaveLength(0);
+  });
+
+  it('사업자등록번호가 없거나 유효하지 않으면 팝빌 호출 없이 BIZ_NO_REQUIRED 실패를 반환한다', async () => {
+    storedData = {
+      business_number: '1234567890',
+      activeModules: {},
+    };
+
+    const res = await syncAddonsWithFlatRateProvider({
+      db: mockDb,
+      company_code: 'COMP_1',
+      activeModules: { addon_hometax: { status: 'ACTIVE' } },
+      previousModules: {},
+      provider: mockProvider,
+    });
+
+    expect(res.success).toBe(false);
+    expect(res.errors).toContain('BIZ_NO_REQUIRED');
     expect(mockProvider.calls).toHaveLength(0);
   });
 });

@@ -119,7 +119,6 @@ export function SecuritySection() {
 
               <div className="mt-6 pt-4 border-t border-white/5 flex items-center justify-between text-xs text-zinc-500 font-mono">
                 <span>{card.dpaRef}</span>
-                <span className="text-purple-400/80 font-bold">100% COMPLIANT</span>
               </div>
             </SpotlightCard>
           );

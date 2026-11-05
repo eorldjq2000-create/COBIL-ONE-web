@@ -1,5 +1,6 @@
 import type { FlatRateProvider } from '@/lib/finance/taxInvoice/flatRateProvider';
 import { createMockFlatRateProvider } from '@/lib/finance/taxInvoice/flatRateMockProvider';
+import { requireCorpNum } from '@/lib/finance/requireCorpNum';
 
 export interface SyncAddonsParams {
   db: any;
@@ -34,17 +35,16 @@ export async function syncAddonsWithFlatRateProvider(
     return { success: false, errors: ['COMPANY_NOT_FOUND'] };
   }
   const companyData = companySnap.data() || {};
-  const corpNum = String(
-    companyData.business_number ||
-    companyData.corp_num ||
-    companyData.brn ||
-    '1234567890'
-  ).replace(/[^0-9]/g, '');
 
   const hometaxNowActive = activeModules?.addon_hometax?.status === 'ACTIVE';
   const hometaxWasActive = previousModules?.addon_hometax?.status === 'ACTIVE';
 
   if (hometaxNowActive && !hometaxWasActive) {
+    const corpNum = requireCorpNum(companyData);
+    if (!corpNum) {
+      return { success: false, errors: ['BIZ_NO_REQUIRED'] };
+    }
+
     try {
       const res = await provider.applyHometaxFlatRate(corpNum);
       if (res.ok) {
@@ -68,6 +68,11 @@ export async function syncAddonsWithFlatRateProvider(
       });
     }
   } else if (!hometaxNowActive && hometaxWasActive) {
+    const corpNum = requireCorpNum(companyData);
+    if (!corpNum) {
+      return { success: false, errors: ['BIZ_NO_REQUIRED'] };
+    }
+
     try {
       const res = await provider.cancelHometaxFlatRate(corpNum);
       if (res.ok) {

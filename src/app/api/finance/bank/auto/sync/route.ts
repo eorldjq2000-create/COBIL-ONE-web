@@ -12,6 +12,7 @@ import {
   getConnectionDoc,
 } from '@/lib/codef/codefConnectionStore';
 import { toKstDateString } from '@/lib/kst';
+import { requireCorpNum } from '@/lib/finance/requireCorpNum';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
@@ -69,13 +70,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '연결된 은행 계좌가 없습니다.', code: 'NOT_CONNECTED' }, { status: 404 });
     }
 
+    const corpNum = requireCorpNum(compData);
+    if (!corpNum) {
+      return NextResponse.json({ error: '유효한 사업자등록번호가 필요합니다.', code: 'BIZ_NO_REQUIRED' }, { status: 400 });
+    }
+
     const todayKst = toKstDateString();
     await acquireSyncLockAndCheckLimit(cc, 20, todayKst, db);
     lockAcquired = true;
 
     const provider = providerRes.provider;
-    const corpNumRaw = compData?.biz_no || compData?.businessNumber || '1234567890';
-    const corpNum = String(corpNumRaw).replace(/\D/g, '').slice(0, 10);
 
     let fetched = 0;
     let inserted = 0;

@@ -31,7 +31,7 @@ describe('Landing Sections (LANDING-3)', () => {
     expect(html).toContain('/finance/journal-entries');
   });
 
-  it('SecuritySection renders 5 DPA Annex 3 cards', () => {
+  it('SecuritySection renders 5 DPA Annex 3 cards and no ungrounded compliance claims', () => {
     const html = renderToStaticMarkup(createElement(SecuritySection));
     expect(html).toContain('id="security"');
     expect(html).toContain('DPA 제6조 ②');
@@ -39,6 +39,7 @@ describe('Landing Sections (LANDING-3)', () => {
     expect(html).toContain('DPA 부속서 3 접근통제');
     expect(html).toContain('DPA 제10조 ③');
     expect(html).toContain('DPA 부속서 3 암호화');
+    expect(html).not.toContain('100% COMPLIANT');
   });
 
   it('PricingSection renders price and core strengths without won currency symbol', () => {

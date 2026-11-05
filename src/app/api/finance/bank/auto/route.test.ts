@@ -42,7 +42,7 @@ describe('/api/finance/bank/auto API endpoints', () => {
     mocks.checkWritePermission.mockResolvedValue(true);
     mocks.checkViewPermission.mockResolvedValue(true);
     mocks.mockDb.doc.mockReturnValue({
-      get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bank_auto_enabled: true }) }),
+      get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bank_auto_enabled: true, biz_no: '220-81-62517' }) }),
     });
   });
 
@@ -78,6 +78,31 @@ describe('/api/finance/bank/auto API endpoints', () => {
       });
       const res = await postSync(req);
       expect(res.status).toBe(401);
+    });
+
+    it('returns 400 BIZ_NO_REQUIRED with 0 external calls and 0 writes when biz_no is missing or invalid', async () => {
+      const mockRequestJob = vi.fn();
+      mocks.mockBuildBankProvider.mockResolvedValue({
+        ok: true,
+        provider: { requestJob: mockRequestJob },
+      });
+      mocks.getConnectionDoc.mockResolvedValue({
+        accounts: [{ organization: '0004', kind: 'BANK' }],
+      });
+      mocks.mockDb.doc.mockReturnValue({
+        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bank_auto_enabled: true, biz_no: '1234567890' }) }),
+      });
+
+      const req = new NextRequest('http://localhost:3000/api/finance/bank/auto/sync', {
+        method: 'POST',
+        body: JSON.stringify({ from: '2026-11-01', to: '2026-11-04' }),
+      });
+      const res = await postSync(req);
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.code).toBe('BIZ_NO_REQUIRED');
+      expect(mockRequestJob).not.toHaveBeenCalled();
+      expect(mocks.mockDb.collection).not.toHaveBeenCalled();
     });
   });
 
@@ -117,11 +142,37 @@ describe('/api/finance/bank/auto API endpoints', () => {
       expect(mockRegister).toHaveBeenCalledWith(
         expect.objectContaining({ bankCode: '0004', accountNo: '123-456-7890' })
       );
-      // saveConnectionAccount 호출 시 패스워드가 저장되지 않는지 확인
       expect(mocks.saveConnectionAccount).toHaveBeenCalled();
       const savedObj = mocks.saveConnectionAccount.mock.calls[0][1];
       expect(savedObj.password).toBeUndefined();
       expect(savedObj.kind).toBe('BANK');
+    });
+
+    it('POST returns 400 BIZ_NO_REQUIRED with 0 external calls and 0 writes when biz_no is missing or invalid', async () => {
+      const mockRegister = vi.fn().mockResolvedValue({ ok: true });
+      mocks.mockBuildBankProvider.mockResolvedValue({
+        ok: true,
+        provider: { registerAccount: mockRegister },
+      });
+      mocks.mockDb.doc.mockReturnValue({
+        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bank_auto_enabled: true, biz_no: '' }) }),
+      });
+
+      const req = new NextRequest('http://localhost:3000/api/finance/bank/auto/connection', {
+        method: 'POST',
+        body: JSON.stringify({
+          organization: '0004',
+          accountNo: '123-456-7890',
+          password: 'secretPassword123',
+        }),
+      });
+
+      const res = await postConn(req);
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.code).toBe('BIZ_NO_REQUIRED');
+      expect(mockRegister).not.toHaveBeenCalled();
+      expect(mocks.saveConnectionAccount).not.toHaveBeenCalled();
     });
 
     it('DELETE closes account and removes from connection doc', async () => {

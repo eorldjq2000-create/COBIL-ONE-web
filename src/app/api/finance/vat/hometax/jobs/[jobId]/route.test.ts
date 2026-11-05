@@ -51,7 +51,7 @@ describe('GET /api/finance/vat/hometax/jobs/[jobId]', () => {
       doc: () => ({
         get: async () => ({
           exists: true,
-          data: () => ({ biz_no: '1234567890' }),
+          data: () => ({ biz_no: '220-81-62517' }),
         }),
       }),
     });
@@ -107,5 +107,47 @@ describe('GET /api/finance/vat/hometax/jobs/[jobId]', () => {
     const json = await res.json();
     expect(json.job.status).toBe('COMPLETED');
     expect(json.job.inserted).toBe(20);
+  });
+
+  it('returns 400 BIZ_NO_REQUIRED when job is RUNNING and company biz_no is invalid or missing', async () => {
+    jobStore.set('JOB_RUNNING_NO_BIZ', {
+      jobId: 'JOB_RUNNING_NO_BIZ',
+      status: 'RUNNING',
+      quarter: '2026Q4',
+    });
+
+    const mockGetJobState = vi.fn();
+    mocks.buildHometaxProvider.mockResolvedValue({
+      ok: true,
+      provider: { getJobState: mockGetJobState },
+    });
+
+    mocks.getAdminDb.mockReturnValue({
+      collection: () => ({
+        doc: (id: string) => ({
+          get: async () => ({
+            exists: jobStore.has(id),
+            data: () => jobStore.get(id),
+          }),
+          set: async (data: any) => {
+            jobStore.set(id, { ...jobStore.get(id), ...data });
+          },
+        }),
+      }),
+      doc: () => ({
+        get: async () => ({
+          exists: true,
+          data: () => ({ biz_no: '' }),
+        }),
+      }),
+    });
+
+    const req = new NextRequest('http://localhost:3000/api/finance/vat/hometax/jobs/JOB_RUNNING_NO_BIZ');
+    const res = await GET(req, { params: Promise.resolve({ jobId: 'JOB_RUNNING_NO_BIZ' }) });
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.code).toBe('BIZ_NO_REQUIRED');
+    expect(mockGetJobState).not.toHaveBeenCalled();
+    expect(mocks.fetchAndSaveJobResults).not.toHaveBeenCalled();
   });
 });

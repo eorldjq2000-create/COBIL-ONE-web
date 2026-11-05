@@ -7,6 +7,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { buildBankProvider } from '@/lib/bank/providers/bankProviderFactory';
 import { getConnectionDoc, saveConnectionAccount, removeConnectionAccount } from '@/lib/codef/codefConnectionStore';
 import { maskAccountNumber } from '@/app/api/finance/bank/accounts/route';
+import { requireCorpNum } from '@/lib/finance/requireCorpNum';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,20 +30,16 @@ export async function GET(req: NextRequest) {
         organization: a.organization,
         account_masked: maskAccountNumber(a.organization),
         connected_at: a.connected_at,
+        kind: a.kind,
       }));
-
-    const providerRes = await buildBankProvider({ db, env: process.env });
-    const configured = providerRes.ok;
 
     return NextResponse.json({
       success: true,
-      enabled: configured,
       connected: bankAccounts.length > 0,
       accounts: bankAccounts,
-      lastSync: connDoc?.last_sync || null,
     });
   } catch (error: unknown) {
-    return apiError(error, '은행 연결 상태 조회 중 오류가 발생했습니다.');
+    return apiError(error, '은행 연결 계좌 목록 조회 중 오류가 발생했습니다.');
   }
 }
 
@@ -77,8 +74,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '은행 수집 공급자가 설정되지 않았습니다.', code: 'PROVIDER_NOT_CONFIGURED' }, { status: 409 });
     }
 
-    const corpNumRaw = compData?.biz_no || compData?.businessNumber || '1234567890';
-    const corpNum = String(corpNumRaw).replace(/\D/g, '').slice(0, 10);
+    const corpNum = requireCorpNum(compData);
+    if (!corpNum) {
+      return NextResponse.json({ error: '유효한 사업자등록번호가 필요합니다.', code: 'BIZ_NO_REQUIRED' }, { status: 400 });
+    }
 
     const regResult = await providerRes.provider.registerAccount({
       corpNum,
@@ -108,9 +107,13 @@ export async function POST(req: NextRequest) {
       db
     );
 
-    return NextResponse.json({ success: true, message: '은행 계좌가 성공적으로 연결되었습니다.' });
+    return NextResponse.json({
+      success: true,
+      message: '은행 계좌가 안전하게 연결되었습니다.',
+      connected_at: new Date().toISOString(),
+    });
   } catch (error: unknown) {
-    return apiError(error, '은행 계좌 연결 중 오류가 발생했습니다.');
+    return apiError(error, '은행 계좌 연결 처리 중 오류가 발생했습니다.');
   }
 }
 
@@ -134,8 +137,10 @@ export async function DELETE(req: NextRequest) {
     if (providerRes.ok) {
       const compSnap = await db.doc(`Companies/${cc}`).get();
       const compData = compSnap.exists ? compSnap.data() : null;
-      const corpNum = String(compData?.biz_no || '1234567890').replace(/\D/g, '').slice(0, 10);
-      await providerRes.provider.closeAccount({ corpNum, bankCode: org, accountNo: '' }).catch(() => {});
+      const corpNum = requireCorpNum(compData);
+      if (corpNum) {
+        await providerRes.provider.closeAccount({ corpNum, bankCode: org, accountNo: '' }).catch(() => {});
+      }
     }
 
     await removeConnectionAccount(cc, org, db, 'BANK');

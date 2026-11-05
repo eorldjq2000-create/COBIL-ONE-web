@@ -36,7 +36,7 @@ describe('POST /api/finance/vat/hometax/collect', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockCompanyData = {
-      biz_no: '1234567890',
+      biz_no: '220-81-62517',
       activeModules: {
         addon_hometax: { status: 'ACTIVE' },
       },
@@ -135,5 +135,21 @@ describe('POST /api/finance/vat/hometax/collect', () => {
     expect(json.status).toBe('COMPLETED');
     expect(json.inserted).toBe(10);
     expect(json.duplicates).toBe(2);
+  });
+
+  it('returns 400 BIZ_NO_REQUIRED with 0 provider calls and 0 collection writes when biz_no is invalid or missing', async () => {
+    mockCompanyData.biz_no = '1234567890';
+    const mockCheck = vi.fn();
+    mocks.buildHometaxProvider.mockResolvedValue({
+      ok: true,
+      provider: { checkCertificate: mockCheck },
+    });
+
+    const res = await POST(createReq());
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.code).toBe('BIZ_NO_REQUIRED');
+    expect(mockCheck).not.toHaveBeenCalled();
+    expect(mocks.collectHometaxPeriod).not.toHaveBeenCalled();
   });
 });

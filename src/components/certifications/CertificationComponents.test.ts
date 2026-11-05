@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CertificationList } from './CertificationList';
@@ -16,6 +16,15 @@ vi.mock('@/components/common/ModalPortal', () => ({
 }));
 
 describe('Certification Components', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-04T12:00:00+09:00'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const mockCert: CertificationWithUrgency = {
     id: 'cert-1',
     company_code: 'COMP-A',

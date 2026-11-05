@@ -7,6 +7,7 @@ import { checkWritePermission } from '@/utils/permissions';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { buildHometaxProvider } from '@/lib/finance/taxInvoice/hometaxProviderFactory.server';
 import { collectHometaxPeriod } from '@/services/finance/vat/hometaxService';
+import { requireCorpNum } from '@/lib/finance/requireCorpNum';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,8 +65,10 @@ export async function POST(req: NextRequest) {
     }
     const provider = providerRes.provider;
 
-    const corpNumRaw = compData?.biz_no || compData?.businessNumber || compData?.corp_num || '1234567890';
-    const corpNum = String(corpNumRaw).replace(/\D/g, '').slice(0, 10) || '1234567890';
+    const corpNum = requireCorpNum(compData);
+    if (!corpNum) {
+      return NextResponse.json({ error: '유효한 사업자등록번호가 필요합니다.', code: 'BIZ_NO_REQUIRED' }, { status: 400 });
+    }
 
     const certRes = await provider.checkCertificate(corpNum);
     if (certRes.ok && certRes.registered === false) {

@@ -5,6 +5,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import { buildHometaxProvider } from '@/lib/finance/taxInvoice/hometaxProviderFactory.server';
 import { fetchAndSaveJobResults } from '@/services/finance/vat/hometaxService';
+import { requireCorpNum } from '@/lib/finance/requireCorpNum';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,8 +45,10 @@ export async function GET(
       if (providerRes.ok) {
         const compSnap = await db.doc(`Companies/${cc}`).get();
         const compData = compSnap.exists ? compSnap.data() : null;
-        const corpNumRaw = compData?.biz_no || compData?.businessNumber || compData?.corp_num || '1234567890';
-        const corpNum = String(corpNumRaw).replace(/\D/g, '').slice(0, 10) || '1234567890';
+        const corpNum = requireCorpNum(compData);
+        if (!corpNum) {
+          return NextResponse.json({ error: '유효한 사업자등록번호가 필요합니다.', code: 'BIZ_NO_REQUIRED' }, { status: 400 });
+        }
 
         const stateRes = await providerRes.provider.getJobState(corpNum, jobId);
         if (stateRes.ok && stateRes.status === 'COMPLETED') {
