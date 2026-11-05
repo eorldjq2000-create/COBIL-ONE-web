@@ -104,15 +104,17 @@ export async function executeShipment(
       clientName: resolvedClientName,
       uid,
     };
-    const serialLines = options.serials?.lines || lines || options.items || [];
-    const serialPlans = await validateShipmentSerialsInTx(
-      transaction,
-      db,
-      company_code,
-      warehouseId,
-      serialLines,
-      serialMeta
-    );
+    const serialLines = options.serials?.lines;
+    const serialPlans = serialLines && serialLines.length > 0
+      ? await validateShipmentSerialsInTx(
+          transaction,
+          db,
+          company_code,
+          warehouseId,
+          serialLines,
+          serialMeta
+        )
+      : null;
 
     applyWarehouseUpdates(
       transaction, db, company_code, warehouseId, whUpdates, uid, userName,
