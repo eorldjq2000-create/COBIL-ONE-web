@@ -6,6 +6,9 @@ import path from 'path';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { getAdminDb } from '@/lib/firebase-admin';
 
+const MAX_RESUME_SIZE = 20 * 1024 * 1024;
+const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
+
 const ALLOWED_RESUME = new Set([
   'application/pdf',
   'application/msword',
@@ -51,6 +54,12 @@ export async function POST(request: Request) {
 
     if (!safeSegment(company_code) || !safeSegment(jobId)) {
       return NextResponse.json({ error: 'Invalid company code or job ID format' }, { status: 400 });
+    }
+
+    if (idempotencyKey !== undefined && idempotencyKey !== null) {
+      if (!safeSegment(idempotencyKey)) {
+        return NextResponse.json({ error: 'Invalid idempotencyKey format' }, { status: 400 });
+      }
     }
 
     const safeResume = safeFileName(resumeFileName);
@@ -125,6 +134,7 @@ export async function POST(request: Request) {
       Bucket: bucketName,
       Key: resumePath,
       ContentType: resumeContentType,
+      ContentLength: MAX_RESUME_SIZE,
     }), { expiresIn: 900 });
     result.resumeReadUrl = resumePath;
 
@@ -135,6 +145,7 @@ export async function POST(request: Request) {
         Bucket: bucketName,
         Key: photoPath,
         ContentType: photoContentType,
+        ContentLength: MAX_PHOTO_SIZE,
       }), { expiresIn: 900 });
       result.photoReadUrl = photoPath;
     }

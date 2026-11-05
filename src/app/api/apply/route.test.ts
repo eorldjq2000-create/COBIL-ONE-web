@@ -100,6 +100,13 @@ describe('POST /api/apply (SEC-11)', () => {
       expect(mocks.candidateSet).toHaveBeenCalledTimes(0);
     });
 
+    it('resumeUrl 이 서버 발급 형식(public/코빌원/...)이 아닐 경우 400 및 set 0회', async () => {
+      const res = await POST(createRequest({ ...validFields, resumeUrl: 'attacker/public/코빌원/COMP_01/JOB_01/CAND_01_resume_test.pdf' }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe('INVALID_INPUT');
+      expect(mocks.candidateSet).toHaveBeenCalledTimes(0);
+    });
+
     it('레이트리밋 초과(429) 시 set 0회', async () => {
       mocks.checkRateLimit.mockResolvedValueOnce({ success: false, limit: 30, remaining: 0, reset: Date.now() + 1000 });
       const res = await POST(createRequest(validFields));

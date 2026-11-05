@@ -30,22 +30,25 @@ const applySchema = z
     photoUrl: z.string().optional().or(z.literal('')),
   })
   .superRefine((data, ctx) => {
-    const expectedPrefix = `/${data.company_code}/${data.jobId}/${data.candidateId}_`;
-    if (!data.resumeUrl.includes(expectedPrefix)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Invalid resumeUrl format',
-        path: ['resumeUrl'],
-      });
+    const expectedResumePrefix = `public/코빌원/${data.company_code}/${data.jobId}/${data.candidateId}_resume_`;
+    if (!data.resumeUrl.startsWith(expectedResumePrefix)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid resumeUrl format', path: ['resumeUrl'] });
+    } else {
+      const fileNamePart = data.resumeUrl.slice(expectedResumePrefix.length);
+      if (!fileNamePart || !/^[A-Za-z0-9._-]{1,120}$/.test(fileNamePart) || fileNamePart.includes('..')) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid resumeUrl file name format', path: ['resumeUrl'] });
+      }
     }
 
     if (data.photoUrl && data.photoUrl.trim() !== '') {
-      if (!data.photoUrl.includes(expectedPrefix)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Invalid photoUrl format',
-          path: ['photoUrl'],
-        });
+      const expectedPhotoPrefix = `public/코빌원/${data.company_code}/${data.jobId}/${data.candidateId}_photo_`;
+      if (!data.photoUrl.startsWith(expectedPhotoPrefix)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid photoUrl format', path: ['photoUrl'] });
+      } else {
+        const fileNamePart = data.photoUrl.slice(expectedPhotoPrefix.length);
+        if (!fileNamePart || !/^[A-Za-z0-9._-]{1,120}$/.test(fileNamePart) || fileNamePart.includes('..')) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid photoUrl file name format', path: ['photoUrl'] });
+        }
       }
     }
 
@@ -54,41 +57,25 @@ const applySchema = z
       try {
         parsed = JSON.parse(data.customAnswers);
       } catch {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'customAnswers is not valid JSON',
-          path: ['customAnswers'],
-        });
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'customAnswers is not valid JSON', path: ['customAnswers'] });
         return;
       }
 
       if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'customAnswers must be a plain object',
-          path: ['customAnswers'],
-        });
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'customAnswers must be a plain object', path: ['customAnswers'] });
         return;
       }
 
       const keys = Object.keys(parsed);
       if (keys.length > 50) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'customAnswers must not contain more than 50 questions',
-          path: ['customAnswers'],
-        });
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'customAnswers must not contain more than 50 questions', path: ['customAnswers'] });
         return;
       }
 
       for (const key of keys) {
         const val = (parsed as Record<string, unknown>)[key];
         if (typeof val !== 'string' || val.length > 2000) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: `customAnswers value for key "${key}" must be a string <= 2000 chars`,
-            path: ['customAnswers'],
-          });
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: `customAnswers value for key "${key}" must be a string <= 2000 chars`, path: ['customAnswers'] });
           return;
         }
       }
@@ -127,13 +114,11 @@ export async function POST(request: Request) {
     const jobId = data.jobId;
     const candidateId = data.candidateId;
 
-    // 레이트리밋
     const rateLimit = await checkRateLimit(`apply_submit_${company_code}_${jobId}`, 30, 3600);
     if (!rateLimit.success) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
-    // 공고 존재 확인
     const jobRef = adminDb.collection('Companies').doc(company_code).collection('JobPostings').doc(jobId);
     const jobDoc = await jobRef.get();
     if (!jobDoc.exists) {
@@ -145,8 +130,6 @@ export async function POST(request: Request) {
     }
 
     const candidateRef = jobRef.collection('Candidates').doc(candidateId);
-
-    // 멱등성 검증 (Idempotency Check)
     const docSnapshot = await candidateRef.get();
     if (docSnapshot.exists) {
       console.log(`Idempotency: Candidate ${candidateId} already processed. Bypassing.`);

@@ -142,4 +142,20 @@ describe('POST /api/apply/upload-url', () => {
     const res = await POST(makeReq({ company_code: 'comp_test', jobId: 'job_test_123', resumeFileName: 'dummy_resume.pdf', resumeContentType: 'application/pdf' }));
     expect(res.status).toBe(200);
   });
+
+  it('시험 12: idempotencyKey 에 허용되지 않은 문자나 64자 초과 시 400 반환', async () => {
+    const res1 = await POST(makeReq({ company_code: 'comp_test', jobId: 'job_test_123', idempotencyKey: 'bad/key', resumeFileName: 'dummy.pdf', resumeContentType: 'application/pdf' }));
+    expect(res1.status).toBe(400);
+
+    const res2 = await POST(makeReq({ company_code: 'comp_test', jobId: 'job_test_123', idempotencyKey: 'a'.repeat(65), resumeFileName: 'dummy.pdf', resumeContentType: 'application/pdf' }));
+    expect(res2.status).toBe(400);
+  });
+
+  it('시험 13: 발급된 presigned command 에 ContentLength 조건 포함', async () => {
+    const res = await POST(makeReq({ company_code: 'comp_test', jobId: 'job_test_123', resumeFileName: 'dummy.pdf', resumeContentType: 'application/pdf' }));
+    expect(res.status).toBe(200);
+    const command = mocks.getSignedUrl.mock.calls[0][1];
+    expect(command.input.ContentLength).toBeDefined();
+    expect(command.input.ContentLength).toBe(20 * 1024 * 1024);
+  });
 });
