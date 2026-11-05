@@ -28,6 +28,8 @@ export interface SubscriptionInvoiceDoc {
   modify_code?: number;
   mgt_key?: string;
   nts_status?: string;
+  nts_confirm_no?: string;
+  org_nts_confirm_no?: string;
   buyer_corp_num?: string;
   buyer_corp_name?: string;
   buyer_ceo_name?: string;
@@ -51,6 +53,7 @@ export interface IssueSubscriptionResult {
   status: SubscriptionInvoiceStatus;
   message?: string;
   code?: string;
+  httpStatus?: number;
   invoice?: SubscriptionInvoiceDoc;
 }
 

@@ -32,6 +32,10 @@ export async function POST(
   try {
     const res = await retrySubscriptionInvoice(id, adminSession.email || adminSession.uid);
 
+    if (res.httpStatus === 409 || res.code === 'ALREADY_ISSUED') {
+      return createErrorResponse('ALREADY_ISSUED: 이미 발행 완료된 세금계산서입니다.', 409);
+    }
+
     await logAuditEvent('ADMIN_RETRY_SUBSCRIPTION_INVOICE', adminSession, {
       invoice_id: id,
       status: res.status,

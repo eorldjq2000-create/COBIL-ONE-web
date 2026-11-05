@@ -55,6 +55,10 @@ export async function POST(
       actor: adminSession.email || adminSession.uid,
     });
 
+    if (res.code === 'INVALID_REFUND_AMOUNT') {
+      return createErrorResponse('INVALID_REFUND_AMOUNT: ' + (res.message || '환불 금액 오류'), 400);
+    }
+
     await logAuditEvent('ADMIN_REFUND_AMENDMENT_INVOICE', adminSession, {
       payment_id: id,
       refund_invoice_id: res.invoice_id,

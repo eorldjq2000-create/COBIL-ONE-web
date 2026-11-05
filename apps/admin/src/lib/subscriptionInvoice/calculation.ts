@@ -64,16 +64,49 @@ export function getSubscriptionInvoiceDocId(
 
 /**
  * 팝빌 관리번호(mgtKey) 결정적 생성 (최대 24자, 영문/숫자/-/_ 만 허용)
+ * 재시도 시에도 관리번호가 변하지 않도록 payment_id 와 issue_type 으로만 결정한다.
  */
 export function getSubscriptionMgtKey(
   payment_id: string,
-  attempt = 1,
+  _attemptOrIssueType?: number | 'NORMAL' | 'MODIFY',
   issue_type: 'NORMAL' | 'MODIFY' = 'NORMAL'
 ): string {
+  const actualIssueType = typeof _attemptOrIssueType === 'string'
+    ? _attemptOrIssueType
+    : issue_type;
   const clean_payment_id = String(payment_id)
     .replace(/[^A-Za-z0-9_-]/g, '')
-    .slice(-14);
-  const prefix = issue_type === 'MODIFY' ? 'MOD' : 'SUB';
-  const raw = `${prefix}-${clean_payment_id}-${attempt}`;
+    .slice(-18);
+  const prefix = actualIssueType === 'MODIFY' ? 'MOD' : 'SUB';
+  const raw = `${prefix}-${clean_payment_id}`;
   return raw.slice(0, 24);
+}
+
+/**
+ * 한국 표준시(KST, UTC+9) 기준 YYYYMMDD 날짜 문자열 반환
+ */
+export function getKstDateString(date: Date = new Date()): string {
+  const kstTime = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+  const y = kstTime.getUTCFullYear();
+  const m = String(kstTime.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(kstTime.getUTCDate()).padStart(2, '0');
+  return `${y}${m}${d}`;
+}
+
+/**
+ * 결제 건이 환불 또는 취소 상태인지 확인하는 순수 함수
+ */
+export function isPaymentRefundedOrCancelled(pData: Record<string, any> | undefined | null): boolean {
+  if (!pData) return false;
+  const status = String(pData.status || '').toLowerCase().trim();
+  if (['refunded', 'cancelled', 'canceled', 'refund_pending'].includes(status)) {
+    return true;
+  }
+  if (pData.refund_state && pData.refund_state !== 'NONE') {
+    return true;
+  }
+  if (pData.refunded_at || pData.cancelled_at || pData.canceled_at) {
+    return true;
+  }
+  return false;
 }

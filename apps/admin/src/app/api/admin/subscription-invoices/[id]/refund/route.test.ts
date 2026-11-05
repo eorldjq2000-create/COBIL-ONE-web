@@ -22,6 +22,7 @@ vi.mock('@/lib/subscriptionInvoice/service', () => ({
 }));
 
 import { verifyAdmin } from '@/lib/auth/verifyAdmin';
+import { issueRefundAmendmentInvoice } from '@/lib/subscriptionInvoice/service';
 
 describe('Refund Subscription Invoice Route', () => {
   beforeEach(() => {
@@ -46,6 +47,12 @@ describe('Refund Subscription Invoice Route', () => {
       mfa: { outcome: 'verified' },
     } as any);
 
+    vi.mocked(issueRefundAmendmentInvoice).mockResolvedValueOnce({
+      ok: true,
+      invoice_id: 'pay_123_refund',
+      status: 'ISSUED',
+    });
+
     const req = new NextRequest('https://admin.cobil.kr/api/admin/subscription-invoices/pay_123/refund', {
       method: 'POST',
       body: JSON.stringify({ refund_amount: 55000, reason: '고객 환불 요청' }),
@@ -55,5 +62,32 @@ describe('Refund Subscription Invoice Route', () => {
     const json = await res.json();
     expect(json.success).toBe(true);
     expect(json.invoice_id).toBe('pay_123_refund');
+  });
+
+  it('환불 금액 초과 시 400 반환', async () => {
+    vi.mocked(verifyAdmin).mockResolvedValueOnce({
+      uid: 'admin_1',
+      email: 'admin@cobil.kr',
+      superAdmin: true,
+      authTime: Date.now(),
+      mfa: { outcome: 'verified' },
+    } as any);
+
+    vi.mocked(issueRefundAmendmentInvoice).mockResolvedValueOnce({
+      ok: false,
+      invoice_id: 'pay_123_refund',
+      status: 'FAILED',
+      code: 'INVALID_REFUND_AMOUNT',
+      message: '환불 금액은 원 결제 금액을 초과할 수 없습니다.',
+    });
+
+    const req = new NextRequest('https://admin.cobil.kr/api/admin/subscription-invoices/pay_123/refund', {
+      method: 'POST',
+      body: JSON.stringify({ refund_amount: 999999 }),
+    });
+    const res = await POST(req, { params: Promise.resolve({ id: 'pay_123' }) });
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toContain('INVALID_REFUND_AMOUNT');
   });
 });

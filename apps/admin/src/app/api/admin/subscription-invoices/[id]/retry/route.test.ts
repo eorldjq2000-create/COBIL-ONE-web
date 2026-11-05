@@ -22,6 +22,7 @@ vi.mock('@/lib/subscriptionInvoice/service', () => ({
 }));
 
 import { verifyAdmin } from '@/lib/auth/verifyAdmin';
+import { retrySubscriptionInvoice } from '@/lib/subscriptionInvoice/service';
 
 describe('Retry Subscription Invoice Route', () => {
   beforeEach(() => {
@@ -46,6 +47,12 @@ describe('Retry Subscription Invoice Route', () => {
       mfa: { outcome: 'verified' },
     } as any);
 
+    vi.mocked(retrySubscriptionInvoice).mockResolvedValueOnce({
+      ok: true,
+      invoice_id: 'sub_123',
+      status: 'ISSUED',
+    });
+
     const req = new NextRequest('https://admin.cobil.kr/api/admin/subscription-invoices/sub_123/retry', {
       method: 'POST',
     });
@@ -54,5 +61,31 @@ describe('Retry Subscription Invoice Route', () => {
     const json = await res.json();
     expect(json.success).toBe(true);
     expect(json.status).toBe('ISSUED');
+  });
+
+  it('이미 발행 완료된(ISSUED) 건 retry 시 409 반환', async () => {
+    vi.mocked(verifyAdmin).mockResolvedValueOnce({
+      uid: 'admin_1',
+      email: 'admin@cobil.kr',
+      superAdmin: true,
+      authTime: Date.now(),
+      mfa: { outcome: 'verified' },
+    } as any);
+
+    vi.mocked(retrySubscriptionInvoice).mockResolvedValueOnce({
+      ok: false,
+      code: 'ALREADY_ISSUED',
+      status: 'ISSUED',
+      httpStatus: 409,
+      message: '이미 발행 완료된 세금계산서입니다.',
+    });
+
+    const req = new NextRequest('https://admin.cobil.kr/api/admin/subscription-invoices/sub_123/retry', {
+      method: 'POST',
+    });
+    const res = await POST(req, { params: Promise.resolve({ id: 'sub_123' }) });
+    expect(res.status).toBe(409);
+    const json = await res.json();
+    expect(json.error).toContain('ALREADY_ISSUED');
   });
 });

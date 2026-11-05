@@ -3,11 +3,16 @@ import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { constantTimeCompare, createErrorResponse, logAuditEvent, SYSTEM_ACTOR } from '@/lib/auth/verifyAdmin';
 import { issueSubscriptionInvoice } from '@/lib/subscriptionInvoice/service';
+import { isPaymentRefundedOrCancelled } from '@/lib/subscriptionInvoice/calculation';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-export async function handleCron(req: Request) {
+export interface CronRouteDeps {
+  db?: any;
+}
+
+export async function handleCron(req: Request, deps?: CronRouteDeps) {
   try {
     const cronSecret = process.env.CRON_SECRET;
     if (!cronSecret) {
@@ -25,11 +30,7 @@ export async function handleCron(req: Request) {
       return createErrorResponse('AUTH_FAILED', 401);
     }
 
-    const paymentsSnap = await adminDb
-      .collection('payments')
-      .where('status', 'in', ['PAID', 'paid'])
-      .limit(50)
-      .get();
+    const db = deps?.db || adminDb;
 
     let processed = 0;
     let issued = 0;
@@ -37,28 +38,60 @@ export async function handleCron(req: Request) {
     let waiting_config = 0;
     let failed = 0;
 
-    for (const doc of paymentsSnap.docs) {
-      const payment_id = doc.id;
-      const invSnap = await adminDb.collection('SubscriptionInvoices').doc(payment_id).get();
+    const PAGE_SIZE = 50;
+    let lastDoc: any = null;
+    let hasMore = true;
 
-      if (invSnap.exists) {
-        const invData = invSnap.data() || {};
-        if (invData.status === 'ISSUED') {
-          continue; // 이미 발행 완료된 건은 건너뜀 (멱등성)
+    while (hasMore) {
+      let query: any = db
+        .collection('payments')
+        .where('status', 'in', ['success', 'PAID', 'paid'])
+        .limit(PAGE_SIZE);
+
+      if (lastDoc && typeof query.startAfter === 'function') {
+        query = query.startAfter(lastDoc);
+      }
+
+      const paymentsSnap = await query.get();
+      const docs = paymentsSnap.docs || [];
+      if (docs.length === 0) {
+        break;
+      }
+
+      for (const doc of docs) {
+        const payment_id = doc.id;
+        const pData = doc.data() || {};
+
+        // 환불·취소 결제는 건너뜀
+        if (isPaymentRefundedOrCancelled(pData)) {
+          continue;
+        }
+
+        const invSnap = await db.collection('SubscriptionInvoices').doc(payment_id).get();
+        if (invSnap.exists) {
+          const invData = invSnap.data() || {};
+          if (invData.status === 'ISSUED') {
+            continue; // 이미 발행 완료된 건은 건너뜀 (멱등성)
+          }
+        }
+
+        processed++;
+        const res = await issueSubscriptionInvoice(payment_id, { actor: 'CRON' }, deps);
+
+        if (res.ok && res.status === 'ISSUED') {
+          issued++;
+        } else if (res.status === 'BLOCKED_NO_BIZINFO') {
+          blocked++;
+        } else if (res.status === 'PROVIDER_NOT_CONFIGURED') {
+          waiting_config++;
+        } else {
+          failed++;
         }
       }
 
-      processed++;
-      const res = await issueSubscriptionInvoice(payment_id, { actor: 'CRON' });
-
-      if (res.ok && res.status === 'ISSUED') {
-        issued++;
-      } else if (res.status === 'BLOCKED_NO_BIZINFO') {
-        blocked++;
-      } else if (res.status === 'PROVIDER_NOT_CONFIGURED') {
-        waiting_config++;
-      } else {
-        failed++;
+      lastDoc = docs[docs.length - 1];
+      if (docs.length < PAGE_SIZE) {
+        hasMore = false;
       }
     }
 
