@@ -26,7 +26,8 @@ import { POST } from './route';
 describe('POST /api/logistics/shipments - Ledger & Journal', () => {
   const itemsSubRef = { id: 'Items-ref' };
   const salesOrderRef = { id: 'SO-1', collection: vi.fn((s: string) => (s === 'Items' ? itemsSubRef : {})) };
-  const shipmentRef = { id: 'SH-NEW' }, txRef = { id: 'TX-1' }, whDocRef = { id: 'ITEM-1' };
+  const shipmentRef = { id: 'SH-NEW' }, txRef = { id: 'TX-1' };
+  const whDocRef = { id: 'ITEM-1', collection: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })) };
   let writtenDocs: Array<{ ref: any; data: any }> = [];
 
   const postReq = (b: any) => POST(new NextRequest('http://localhost:3000/api/logistics/shipments', { method: 'POST', body: JSON.stringify(b) }));

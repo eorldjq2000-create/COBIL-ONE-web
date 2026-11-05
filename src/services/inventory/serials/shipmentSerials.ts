@@ -1,37 +1,18 @@
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { isSerialItemInTx, computeWarrantyUntil } from '@/lib/inventory/serials/isSerialItem';
 import { getSerialLedgerDocRef, getLegacySerialDocRef } from '@/lib/inventory/serials/serialKey';
+import {
+  ShipmentSerialError,
+  type ShipmentMeta,
+  type ShipmentSerialPlan,
+  applyShipmentSerialsInTx,
+} from './shipmentSerials.parts';
 
-export class ShipmentSerialError extends Error {
-  code: string;
-  status: number;
-  constructor(code: string, message: string, status = 409) {
-    super(message);
-    this.name = 'ShipmentSerialError';
-    this.code = code;
-    this.status = status;
-  }
-}
-
-export interface ShipmentMeta {
-  shipmentId: string;
-  shipmentNo: string;
-  clientId?: string;
-  clientName?: string;
-  uid: string;
-}
-
-export interface ShipmentSerialPlan {
-  ledgerRef: any;
-  legacyRef: any;
-  ledgerData: any;
-  legacyData: any;
-  itemId: string;
-  serial: string;
-  warehouseId: string;
-  meta: ShipmentMeta;
-  warrantyUntil: string | null;
-}
+export {
+  ShipmentSerialError,
+  type ShipmentMeta,
+  type ShipmentSerialPlan,
+  applyShipmentSerialsInTx,
+};
 
 /**
  * Phase 1: Reads & Validations ONLY (No writes allowed here)
@@ -49,7 +30,7 @@ export async function validateShipmentSerialsInTx(
   const plans: ShipmentSerialPlan[] = [];
 
   for (const line of lines) {
-    const itemId = line.item_id || line.itemId || line.item_key;
+    const itemId = line.inventory_item_id || line.itemId || line.item_id || line.item_key;
     if (!itemId) continue;
 
     const itemRef = db
@@ -74,12 +55,12 @@ export async function validateShipmentSerialsInTx(
       ? line.serial_numbers
       : [];
 
-    const expectedQty = Number(line.quantity || line.qty || 0);
+    const expectedQty = Number(line.shipQty ?? line.quantity ?? line.qty ?? 0);
 
     if (serials.length === 0 || serials.length !== expectedQty) {
       throw new ShipmentSerialError(
         'SERIALS_REQUIRED',
-        '시리얼 관리 품목은 시리얼 목록이 필수입니다.',
+        '시리얼 품목은 출하 지시 화면에서 시리얼을 입력해 출하하세요.',
         409
       );
     }
@@ -120,7 +101,6 @@ export async function validateShipmentSerialsInTx(
       }
 
       // Check warehouse mismatch:
-      // If ledger record has warehouse_id or list_id recorded, it must match the shipment warehouseId.
       const serialWarehouse = ledgerData?.warehouse_id || ledgerData?.list_id || legacyData?.warehouse_id || legacyData?.list_id;
       if (serialWarehouse && serialWarehouse !== warehouseId) {
         throw new ShipmentSerialError(
@@ -150,49 +130,6 @@ export async function validateShipmentSerialsInTx(
   }
 
   return plans;
-}
-
-/**
- * Phase 2: Writes ONLY (No reads allowed here)
- */
-export function applyShipmentSerialsInTx(
-  transaction: any,
-  plans: ShipmentSerialPlan[]
-): void {
-  if (!Array.isArray(plans) || plans.length === 0) return;
-
-  for (const plan of plans) {
-    const event = {
-      at: Timestamp.now(),
-      action: 'SHIPPED',
-      ref: plan.meta.shipmentNo || plan.meta.shipmentId,
-      by: plan.meta.uid,
-    };
-
-    transaction.set(
-      plan.ledgerRef,
-      {
-        item_id: plan.itemId,
-        serial: plan.serial,
-        status: 'SHIPPED',
-        warehouse_id: plan.warehouseId,
-        list_id: plan.warehouseId,
-        client_id: plan.meta.clientId || null,
-        client_name: plan.meta.clientName || null,
-        shipment_id: plan.meta.shipmentId,
-        warranty_until: plan.warrantyUntil,
-        updated_at: FieldValue.serverTimestamp(),
-        history: FieldValue.arrayUnion(event),
-      },
-      { merge: true }
-    );
-
-    transaction.update(plan.legacyRef, {
-      status: 'OUT',
-      updated_at: FieldValue.serverTimestamp(),
-      updated_by: plan.meta.uid,
-    });
-  }
 }
 
 /**

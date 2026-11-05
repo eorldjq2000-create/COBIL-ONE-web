@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
     }
     if (error instanceof ShipmentSerialError || error?.code === 'SERIALS_REQUIRED' || error?.code === 'SERIAL_NOT_IN_STOCK' || error?.code === 'SERIAL_DUPLICATE') {
       const code = error?.code || 'SERIAL_ERROR';
-      const defaultMsg = code === 'SERIALS_REQUIRED' ? '시리얼 관리 품목은 시리얼 목록이 필수입니다.' : '시리얼 처리 오류가 발생했습니다.';
+      const defaultMsg = code === 'SERIALS_REQUIRED' ? '시리얼 품목은 출하 지시 화면에서 시리얼을 입력해 출하하세요.' : '시리얼 처리 오류가 발생했습니다.';
       return NextResponse.json({ error: defaultMsg, code }, { status: error?.status || 409 });
     }
     const s = error?.status ?? error?.statusCode;

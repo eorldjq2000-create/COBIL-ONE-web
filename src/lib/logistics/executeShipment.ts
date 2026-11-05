@@ -16,6 +16,7 @@ import { docBranchUid, actorBranchUid, resolveActorBranchUid } from '@/lib/branc
 import { prepareLotShipmentInTx } from '@/lib/inventory/lots/lotShipment';
 import { writeLotShipmentStatsInTx } from '@/lib/inventory/lots/lotShipmentWrite';
 import { validateShipmentSerialsInTx, applyShipmentSerialsInTx } from '@/services/inventory/serials/shipmentSerials';
+import { buildSerialValidationItems } from './executeShipmentSerials';
 import type { ExecuteShipmentOptions, ExecuteShipmentResult } from './executeShipmentOptions';
 
 declare module './executeShipmentOptions' {
@@ -104,17 +105,15 @@ export async function executeShipment(
       clientName: resolvedClientName,
       uid,
     };
-    const serialLines = options.serials?.lines;
-    const serialPlans = serialLines && serialLines.length > 0
-      ? await validateShipmentSerialsInTx(
-          transaction,
-          db,
-          company_code,
-          warehouseId,
-          serialLines,
-          serialMeta
-        )
-      : null;
+    const userSerialLines = options.serials?.lines || lines || options.items || [];
+    const serialPlans = await validateShipmentSerialsInTx(
+      transaction,
+      db,
+      company_code,
+      warehouseId,
+      buildSerialValidationItems(requestedItems, userSerialLines),
+      serialMeta
+    );
 
     applyWarehouseUpdates(
       transaction, db, company_code, warehouseId, whUpdates, uid, userName,

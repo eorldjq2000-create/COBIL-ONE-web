@@ -28,8 +28,8 @@ import { POST } from './route';
 
 describe('POST /api/logistics/shipments/[id]/confirm', () => {
   const salesOrderRef = { id: 'SO-1', collection: vi.fn(() => ({ empty: true, docs: [] })) };
-  const whDocRef1 = { id: 'ITEM-1', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1' };
-  const whDocRef2 = { id: 'ITEM-2', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-2' };
+  const whDocRef1 = { id: 'ITEM-1', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1', collection: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })) };
+  const whDocRef2 = { id: 'ITEM-2', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-2', collection: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })) };
 
   let currentShipData: any = null, currentSoData: any = null, whItem1Qty = 20, whItem2Qty = 20;
 

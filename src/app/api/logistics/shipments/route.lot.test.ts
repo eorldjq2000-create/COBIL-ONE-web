@@ -24,7 +24,12 @@ import { POST } from './route';
 describe('POST /api/logistics/shipments — LOT 경로 검증', () => {
   const salesOrderRef = { id: 'SO-1', collection: vi.fn(() => ({ id: 'Items-ref' })) };
   const shipmentRef = { id: 'SH-NEW' }, txRef = { id: 'TX-1' };
-  const whDocRef = { id: 'ITEM-1', path: 'Companies/COMP-A/Lists/WH-CENTRAL/Items/ITEM-1', parent: { parent: { id: 'WH-CENTRAL' } } };
+  const whDocRef = {
+    id: 'ITEM-1',
+    path: 'Companies/COMP-A/Lists/WH-CENTRAL/Items/ITEM-1',
+    parent: { parent: { id: 'WH-CENTRAL' } },
+    collection: vi.fn(() => ({ limit: vi.fn(() => ({ empty: true, docs: [] })) })),
+  };
   const lotDocRef = { id: 'L1', path: 'Companies/COMP-A/InventoryLots/L1' };
   const statsDocRef = { id: '2026-10', path: 'Companies/COMP-A/LotMonthStats/2026-10' };
 
