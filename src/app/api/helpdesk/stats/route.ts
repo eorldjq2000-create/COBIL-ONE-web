@@ -41,9 +41,7 @@ export async function GET(request: NextRequest) {
     const userBranch = typeof authResult.userData.branch_uid === 'string'
       ? authResult.userData.branch_uid
       : undefined;
-    const branch_uid = isWide
-      ? (requestedBranch || userBranch)
-      : (requestedBranch || userBranch);
+    const branch_uid = requestedBranch || userBranch;
 
     const stats = await getTicketStats(adminDb, company_code, branch_uid);
 

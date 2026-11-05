@@ -4,6 +4,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { addTicketComment, getTicketById } from '@/services/helpdesk';
 import { canAccessTicket, isHelpdeskOperator, sanitizeTicketForViewer } from '@/lib/helpdesk/access';
+import { readBranchSwitch } from '@/lib/branch/serverScope';
 import { z } from 'zod';
 
 const commentSchema = z.object({
@@ -39,11 +40,12 @@ export async function POST(
     }
 
     const adminDb = getAdminDb();
+    const switchOn = await readBranchSwitch(adminDb, company_code);
     const existing = await getTicketById(adminDb, company_code, id);
     if (!existing) {
       return NextResponse.json({ error: '티켓을 찾을 수 없습니다.' }, { status: 404 });
     }
-    if (!canAccessTicket(existing, authResult.uid!, authResult.userData)) {
+    if (!canAccessTicket(existing, authResult.uid!, authResult.userData, switchOn)) {
       return NextResponse.json({ error: '해당 티켓에 댓글을 작성할 권한이 없습니다.' }, { status: 403 });
     }
     const canWriteInternal = isHelpdeskOperator(authResult.userData) || existing.assignee?.uid === authResult.uid;

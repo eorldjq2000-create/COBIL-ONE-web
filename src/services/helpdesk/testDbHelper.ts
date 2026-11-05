@@ -26,6 +26,7 @@ export function createMockHelpdeskDb() {
       id,
       path: fullPath,
       get: vi.fn(async () => ({
+        id,
         exists: !!store[fullPath],
         data: () => store[fullPath],
       })),

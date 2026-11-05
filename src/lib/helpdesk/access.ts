@@ -13,8 +13,8 @@ export function isHelpdeskOperator(userData?: AppUserData | Record<string, unkno
 export function canAccessTicket(
   ticket: InternalTicket,
   uid: string,
-  userData?: AppUserData | Record<string, unknown> | null,
-  switchOn: boolean = true
+  userData: AppUserData | Record<string, unknown> | null | undefined,
+  switchOn: boolean
 ): boolean {
   const isOperator = isHelpdeskOperator(userData);
   const isRequester = ticket.requester?.uid === uid;
