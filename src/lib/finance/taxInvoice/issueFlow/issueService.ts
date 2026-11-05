@@ -142,11 +142,12 @@ export async function issueInvoice(deps: FlowDeps, actor: FlowActor, input: Issu
   try {
     outcome = await callAndRecord(deps, actor.cc, input.invoiceId, plan, supplier.corp_num, idem);
   } catch (callErr) {
-    await refundTaxInvoiceTokenLock(deps.db, actor.cc, lockKey, {
-      description: '전자세금계산서 공급자 호출 오류 환원',
-      keyStatus: 'FAILED',
+    // AUDFIXB 7: 공급자 호출 뒤 기록 예외 시 환원 금지 (무료 발행 방지). 예약을 유지하고 UNKNOWN 으로 취급.
+    throw new TaxFlowError('PROVIDER_RESULT_UNKNOWN', {
+      invoice_id: input.invoiceId,
+      issue_state: 'UNKNOWN',
+      message: '공급자 호출 또는 결과 기록 중 예외가 발생하여 결과 불명(UNKNOWN)으로 처리되었습니다.',
     });
-    throw callErr;
   }
 
   if (outcome.ok) {
