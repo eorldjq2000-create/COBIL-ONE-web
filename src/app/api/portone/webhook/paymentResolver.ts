@@ -55,13 +55,51 @@ export async function resolvePendingPayment(
     if (pendingData.status === 'SUCCESS') {
       return { earlyResponse: { message: 'Already processed payment', status: 200 } };
     }
-    if (pendingData.amount_source !== 'server') {
-      return { errorResponse: { error: 'Invalid pending payment', status: 400 } };
+    if (typeof pendingData.status === 'string' && pendingData.status.endsWith('_REQUIRED')) {
+      return { earlyResponse: { message: `Already recorded ${pendingData.status}`, status: 200 } };
     }
-    if (pendingData.amount !== amountPaid) {
-      console.error(`Token webhook amount mismatch: expected ${pendingData.amount}, got ${amountPaid}`);
-      return { errorResponse: { error: 'Amount mismatch', status: 400 } };
+
+    const tokenValidation = validateSubscriptionPayment(
+      { expires_at: pendingData.expires_at || new Date(Date.now() + 86400000), ...pendingData, type: 'subscription' },
+      paymentData,
+      { isWebhook: true, requireCustomerId: true }
+    );
+
+    if (!tokenValidation.valid) {
+      if (tokenValidation.error === 'ALREADY_PROCESSED') {
+        return { earlyResponse: { message: 'Already processed payment', status: 200 } };
+      }
+
+      if (paymentData?.status === 'PAID') {
+        if (tokenValidation.error !== 'FORBIDDEN_USER' && tokenValidation.error !== 'INVALID_PAYMENT_TYPE') {
+          const refundStatus = tokenValidation.code || `${tokenValidation.error}_REFUND_REQUIRED`;
+          if (typeof pendingRef.update === 'function') {
+            await pendingRef.update({
+              status: refundStatus,
+              error: tokenValidation.error || tokenValidation.code,
+              portone_status: 'PAID',
+              updated_at: new Date(),
+            });
+          }
+        }
+      }
+
+      if (tokenValidation.error === 'AMOUNT_MISMATCH') {
+        console.error(`Token webhook amount mismatch: expected ${pendingData.amount}, got ${amountPaid}`);
+        return { errorResponse: { error: 'Amount mismatch', status: 400 } };
+      }
+      if (tokenValidation.error === 'PAYMENT_EXPIRED' || tokenValidation.code === 'EXPIRED_PAID_REFUND_REQUIRED') {
+        return { errorResponse: { error: 'Expired pending payment', status: 400 } };
+      }
+
+      return {
+        errorResponse: {
+          error: 'Invalid pending payment',
+          status: tokenValidation.status || 400,
+        },
+      };
     }
+
     return { pendingData };
   }
 
@@ -73,12 +111,14 @@ export async function resolvePendingPayment(
   }
 
   if (pendingData.status === 'FAILED' && paymentData?.status === 'PAID') {
-    await pendingRef.update({
-      status: 'PAID_AFTER_FAILED_REFUND_REQUIRED',
-      error: 'PAID_AFTER_FAILED',
-      portone_status: 'PAID',
-      updated_at: new Date(),
-    });
+    if (typeof pendingRef.update === 'function') {
+      await pendingRef.update({
+        status: 'PAID_AFTER_FAILED_REFUND_REQUIRED',
+        error: 'PAID_AFTER_FAILED',
+        portone_status: 'PAID',
+        updated_at: new Date(),
+      });
+    }
     return {
       earlyResponse: {
         message: 'Payment arrived as PAID after being marked FAILED. Recorded PAID_AFTER_FAILED_REFUND_REQUIRED.',
@@ -89,11 +129,13 @@ export async function resolvePendingPayment(
 
   if (!pendingData.expires_at) {
     if (paymentData?.status === 'PAID') {
-      await pendingRef.update({
-        status: 'LEGACY_PENDING_REVIEW_REQUIRED',
-        error: 'LEGACY_PENDING_NO_EXPIRES_AT',
-        updated_at: new Date(),
-      });
+      if (typeof pendingRef.update === 'function') {
+        await pendingRef.update({
+          status: 'LEGACY_PENDING_REVIEW_REQUIRED',
+          error: 'LEGACY_PENDING_NO_EXPIRES_AT',
+          updated_at: new Date(),
+        });
+      }
       return { earlyResponse: { message: 'Legacy pending payment without expires_at. Review required recorded.', status: 200 } };
     }
     return { errorResponse: { error: 'Invalid pending payment (no expires_at)', status: 400 } };
@@ -107,19 +149,26 @@ export async function resolvePendingPayment(
     if (validation.error === 'ALREADY_PROCESSED') {
       return { earlyResponse: { message: 'Already processed payment', status: 200 } };
     }
-    if (validation.code === 'EXPIRED_PAID_REFUND_REQUIRED') {
-      await pendingRef.update({
-        status: 'EXPIRED_PAID_REFUND_REQUIRED',
-        error: 'PAYMENT_EXPIRED',
-        updated_at: new Date(),
-      });
-      return { errorResponse: { error: 'Expired pending payment', status: 400 } };
+
+    if (paymentData?.status === 'PAID') {
+      if (validation.error !== 'FORBIDDEN_USER' && validation.error !== 'INVALID_PAYMENT_TYPE') {
+        const refundStatus = validation.code || `${validation.error}_REFUND_REQUIRED`;
+        if (typeof pendingRef.update === 'function') {
+          await pendingRef.update({
+            status: refundStatus,
+            error: validation.error || validation.code,
+            portone_status: 'PAID',
+            updated_at: new Date(),
+          });
+        }
+      }
     }
+
     if (validation.error === 'AMOUNT_MISMATCH') {
       console.error(`Amount mismatch in webhook: expected ${pendingData.amount}, got ${amountPaid}`);
       return { errorResponse: { error: 'Amount mismatch', status: 400 } };
     }
-    if (validation.error === 'PAYMENT_EXPIRED') {
+    if (validation.error === 'PAYMENT_EXPIRED' || validation.code === 'EXPIRED_PAID_REFUND_REQUIRED') {
       return { errorResponse: { error: 'Expired pending payment', status: 400 } };
     }
     return { errorResponse: { error: 'Invalid pending payment', status: validation.status || 400 } };

@@ -36,8 +36,16 @@ describe('paymentResolver fix2 tests (AI token bypass and webhook validation)', 
     });
   });
 
-  it('bypasses subscription validation for ai_token_purchase and resolves successfully', async () => {
-    const res = await resolvePendingPayment('pay_token_1', { status: 'PAID' }, 5500);
+  const paidPortone = (amt: number, extra: any = {}) => ({
+    status: 'PAID',
+    currency: 'KRW',
+    amount: { total: amt },
+    customer: { id: 'user_1' },
+    ...extra,
+  });
+
+  it('validates ai_token_purchase with shared validation and resolves successfully', async () => {
+    const res = await resolvePendingPayment('pay_token_1', paidPortone(5500), 5500);
     expect(res.errorResponse).toBeUndefined();
     expect(res.pendingData).toBeDefined();
     expect(res.pendingData.type).toBe('ai_token_purchase');
@@ -45,7 +53,7 @@ describe('paymentResolver fix2 tests (AI token bypass and webhook validation)', 
   });
 
   it('rejects ai_token_purchase with amount mismatch', async () => {
-    const res = await resolvePendingPayment('pay_token_1', { status: 'PAID' }, 3000);
+    const res = await resolvePendingPayment('pay_token_1', paidPortone(3000), 3000);
     expect(res.errorResponse).toBeDefined();
     expect(res.errorResponse?.status).toBe(400);
     expect(res.errorResponse?.error).toBe('Amount mismatch');
@@ -53,7 +61,7 @@ describe('paymentResolver fix2 tests (AI token bypass and webhook validation)', 
 
   it('rejects ai_token_purchase with non-server amount_source', async () => {
     pendingData.amount_source = 'client';
-    const res = await resolvePendingPayment('pay_token_1', { status: 'PAID' }, 5500);
+    const res = await resolvePendingPayment('pay_token_1', paidPortone(5500), 5500);
     expect(res.errorResponse).toBeDefined();
     expect(res.errorResponse?.status).toBe(400);
     expect(res.errorResponse?.error).toBe('Invalid pending payment');
@@ -61,7 +69,7 @@ describe('paymentResolver fix2 tests (AI token bypass and webhook validation)', 
 
   it('returns earlyResponse 200 for already processed ai_token_purchase', async () => {
     pendingData.status = 'SUCCESS';
-    const res = await resolvePendingPayment('pay_token_1', { status: 'PAID' }, 5500);
+    const res = await resolvePendingPayment('pay_token_1', paidPortone(5500), 5500);
     expect(res.earlyResponse).toBeDefined();
     expect(res.earlyResponse?.status).toBe(200);
     expect(res.earlyResponse?.message).toBe('Already processed payment');
