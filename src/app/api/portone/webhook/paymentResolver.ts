@@ -1,5 +1,6 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { validateSubscriptionPayment } from '@/lib/billing/paymentValidation';
+import { recordSuspectPaymentDlq } from './suspectPaymentDlq';
 
 export interface PendingPaymentResult {
   pendingData?: any;
@@ -71,16 +72,16 @@ export async function resolvePendingPayment(
       }
 
       if (paymentData?.status === 'PAID') {
-        if (tokenValidation.error !== 'FORBIDDEN_USER' && tokenValidation.error !== 'INVALID_PAYMENT_TYPE') {
+        if (tokenValidation.error === 'FORBIDDEN_USER' || tokenValidation.error === 'INVALID_PAYMENT_TYPE') {
+          await recordSuspectPaymentDlq(paymentId, tokenValidation.error, paymentData, pendingData);
+        } else {
           const refundStatus = tokenValidation.code || `${tokenValidation.error}_REFUND_REQUIRED`;
-          if (typeof pendingRef.update === 'function') {
-            await pendingRef.update({
-              status: refundStatus,
-              error: tokenValidation.error || tokenValidation.code,
-              portone_status: 'PAID',
-              updated_at: new Date(),
-            });
-          }
+          await pendingRef.update({
+            status: refundStatus,
+            error: tokenValidation.error || tokenValidation.code,
+            portone_status: 'PAID',
+            updated_at: new Date(),
+          });
         }
       }
 
@@ -111,14 +112,12 @@ export async function resolvePendingPayment(
   }
 
   if (pendingData.status === 'FAILED' && paymentData?.status === 'PAID') {
-    if (typeof pendingRef.update === 'function') {
-      await pendingRef.update({
-        status: 'PAID_AFTER_FAILED_REFUND_REQUIRED',
-        error: 'PAID_AFTER_FAILED',
-        portone_status: 'PAID',
-        updated_at: new Date(),
-      });
-    }
+    await pendingRef.update({
+      status: 'PAID_AFTER_FAILED_REFUND_REQUIRED',
+      error: 'PAID_AFTER_FAILED',
+      portone_status: 'PAID',
+      updated_at: new Date(),
+    });
     return {
       earlyResponse: {
         message: 'Payment arrived as PAID after being marked FAILED. Recorded PAID_AFTER_FAILED_REFUND_REQUIRED.',
@@ -129,13 +128,11 @@ export async function resolvePendingPayment(
 
   if (!pendingData.expires_at) {
     if (paymentData?.status === 'PAID') {
-      if (typeof pendingRef.update === 'function') {
-        await pendingRef.update({
-          status: 'LEGACY_PENDING_REVIEW_REQUIRED',
-          error: 'LEGACY_PENDING_NO_EXPIRES_AT',
-          updated_at: new Date(),
-        });
-      }
+      await pendingRef.update({
+        status: 'LEGACY_PENDING_REVIEW_REQUIRED',
+        error: 'LEGACY_PENDING_NO_EXPIRES_AT',
+        updated_at: new Date(),
+      });
       return { earlyResponse: { message: 'Legacy pending payment without expires_at. Review required recorded.', status: 200 } };
     }
     return { errorResponse: { error: 'Invalid pending payment (no expires_at)', status: 400 } };
@@ -151,16 +148,16 @@ export async function resolvePendingPayment(
     }
 
     if (paymentData?.status === 'PAID') {
-      if (validation.error !== 'FORBIDDEN_USER' && validation.error !== 'INVALID_PAYMENT_TYPE') {
+      if (validation.error === 'FORBIDDEN_USER' || validation.error === 'INVALID_PAYMENT_TYPE') {
+        await recordSuspectPaymentDlq(paymentId, validation.error, paymentData, pendingData);
+      } else {
         const refundStatus = validation.code || `${validation.error}_REFUND_REQUIRED`;
-        if (typeof pendingRef.update === 'function') {
-          await pendingRef.update({
-            status: refundStatus,
-            error: validation.error || validation.code,
-            portone_status: 'PAID',
-            updated_at: new Date(),
-          });
-        }
+        await pendingRef.update({
+          status: refundStatus,
+          error: validation.error || validation.code,
+          portone_status: 'PAID',
+          updated_at: new Date(),
+        });
       }
     }
 

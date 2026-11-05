@@ -56,30 +56,30 @@ describe('resolvePendingPayment refundRequired cases', () => {
     );
   });
 
-  it('2. 구독: PAID 인데 FORBIDDEN_USER (고객 ID 불일치) 시 거부(403) 및 쓰기 0회', async () => {
+  it('2. 구독: PAID 인데 FORBIDDEN_USER 시 거부(403) 및 pending 쓰기 0, DLQ 1건', async () => {
     const updateMock = vi.fn().mockResolvedValue({});
+    const setMock = vi.fn().mockResolvedValue({});
     mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn(() => ({
+      collection: vi.fn((col: string) => ({
         doc: vi.fn(() => ({
           get: vi.fn().mockResolvedValue({
             exists: true,
             data: () => basePending('subscription'),
           }),
           update: updateMock,
+          set: setMock,
         })),
       })),
     });
 
     const paymentData = {
-      status: 'PAID',
-      currency: 'KRW',
-      amount: { total: 50000 },
-      customer: { id: 'wrong-user' },
+      status: 'PAID', currency: 'KRW', amount: { total: 50000 }, customer: { id: 'wrong-user' },
     };
 
     const res = await resolvePendingPayment('pay-forbidden', paymentData, 50000);
     expect(res.errorResponse?.status).toBe(403);
     expect(updateMock).not.toHaveBeenCalled();
+    expect(setMock).toHaveBeenCalledTimes(1);
   });
 
   it('3. 구독: PAID 인데 INVALID_CURRENCY 시 INVALID_CURRENCY_REFUND_REQUIRED 기록', async () => {
