@@ -14,6 +14,7 @@ import { parseBuyer } from '@/lib/billing/buyerType';
 import { prepareCouponDiscount } from '@/lib/billing/coupons/serverCouponPrepare';
 import { normalizeCouponError, checkCouponRateLimit } from '@/lib/billing/coupons/couponErrorNormalize';
 import { runPrepareSubscriptionTx } from '@/lib/billing/coupons/prepareSubscriptionTx';
+import { normalizeAndSumAddons } from './addonNormalization';
 
 const ALLOWED = new Set<string>([...MODULE_IDS, ...ADDON_IDS]);
 
@@ -66,23 +67,14 @@ export async function POST(request: NextRequest) {
     const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, unknown>) : {};
     const companyData = companySnap.data() || {};
 
-    const rawAddonMap: Record<string, number> = body.addonQuantities || body.addon_quantities || {};
-    const addonQuantitiesMap: Record<string, number> = {};
-    let addonAmount = 0;
-    for (const addon of ADDON_CATALOG) {
-      const sel = selectedModules[addon.id];
-      if (sel) {
-        const rawQ = typeof rawAddonMap[addon.id] === 'number' ? rawAddonMap[addon.id]
-          : typeof sel === 'number' ? sel
-          : typeof sel === 'object' && sel !== null && 'qty' in sel ? Number((sel as { qty?: unknown }).qty)
-          : (sel === true && companyData.activeModules?.[addon.id]?.status === 'ACTIVE' ? Number(companyData.activeModules[addon.id]?.qty || 1) : 1);
-        const qty = Math.min(50, Math.max(1, Math.floor(rawQ || 1)));
-        addonQuantitiesMap[addon.id] = qty;
-        selectedModules[addon.id] = qty;
-        const rawP = pricingConfig[addon.priceKey];
-        const unitP = typeof rawP === 'number' && Number.isFinite(rawP) && rawP >= 0 ? rawP : addon.price;
-        addonAmount += unitP * qty;
-      }
+    const { addonQuantities: addonQuantitiesMap, addonAmount, selectedModules: normSelected } = normalizeAndSumAddons({
+      selectedModules,
+      addonQuantities: body.addonQuantities || body.addon_quantities,
+      activeModules: companyData.activeModules,
+      pricingConfig,
+    });
+    for (const [k, v] of Object.entries(normSelected)) {
+      selectedModules[k] = v;
     }
 
     const idemDocId = idempotencyKey ? hashSubscriptionIdempotencyKey(company_code, uid, idempotencyKey) : '';
