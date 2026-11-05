@@ -54,15 +54,24 @@ export async function POST(request: Request) {
 
       const adminDb = getAdminDb();
       const dlqDocId = `pgcancel_${cancelPaymentId}`;
-      await adminDb.collection('System_DLQ').doc(dlqDocId).set({
-        source: 'PORTONE_WEBHOOK_TRANSACTION_CANCELLED',
-        payment_id: cancelPaymentId,
-        payload: body,
-        status: 'PENDING_REVIEW',
-        reason: body?.data?.cancellationReason || body?.cancellationReason || body?.reason || 'PG_CANCELLED',
-        received_at: FieldValue.serverTimestamp(),
-        updated_at: FieldValue.serverTimestamp(),
-      }, { merge: true });
+      const reason = body?.data?.cancellationReason || body?.cancellationReason || body?.reason || 'PG_CANCELLED';
+      try {
+        await adminDb.collection('System_DLQ').doc(dlqDocId).create({
+          resolved: false,
+          created_at: FieldValue.serverTimestamp(),
+          updated_at: FieldValue.serverTimestamp(),
+          source: 'PORTONE_WEBHOOK_TRANSACTION_CANCELLED',
+          original_collection: 'payments',
+          payment_id: cancelPaymentId,
+          error_reason: reason,
+          reason,
+          payload: body,
+          status: 'PENDING_REVIEW',
+        });
+      } catch (err: any) {
+        const isExists = err?.code === 6 || err?.code === 'already-exists' || String(err?.message).includes('ALREADY_EXISTS');
+        if (!isExists) throw err;
+      }
 
       return NextResponse.json({
         success: true,
