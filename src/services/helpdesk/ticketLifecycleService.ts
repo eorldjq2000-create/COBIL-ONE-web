@@ -44,8 +44,8 @@ export async function assignTicket(
       assignee: {
         uid: input.assignee_uid,
         name: input.assignee_name,
-        email: input.assignee_email,
-        department: input.assignee_department,
+        ...(input.assignee_email !== undefined ? { email: input.assignee_email } : {}),
+        ...(input.assignee_department !== undefined ? { department: input.assignee_department } : {}),
       },
       status: nextStatus,
       history,

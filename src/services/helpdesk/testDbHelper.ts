@@ -1,5 +1,22 @@
 import { vi } from 'vitest';
 
+function assertNoUndefinedFields(obj: any, path = '') {
+  if (obj === undefined) {
+    throw new Error(`Firestore update error: Field ${path || 'value'} cannot be undefined`);
+  }
+  if (obj && typeof obj === 'object') {
+    for (const [key, value] of Object.entries(obj)) {
+      const fieldPath = path ? `${path}.${key}` : key;
+      if (value === undefined) {
+        throw new Error(`Firestore update error: Field ${fieldPath} cannot be undefined`);
+      }
+      if (value && typeof value === 'object' && !(value instanceof Date)) {
+        assertNoUndefinedFields(value, fieldPath);
+      }
+    }
+  }
+}
+
 export function createMockHelpdeskDb() {
   const store: Record<string, any> = {};
 
@@ -16,6 +33,7 @@ export function createMockHelpdeskDb() {
         store[fullPath] = { ...data };
       }),
       update: vi.fn(async (patch: any) => {
+        assertNoUndefinedFields(patch);
         store[fullPath] = { ...store[fullPath], ...patch };
       }),
       collection: (sub: string) => makeCollection(`${fullPath}/${sub}`),
@@ -66,6 +84,7 @@ export function createMockHelpdeskDb() {
           store[ref.path] = { ...data };
         }),
         update: vi.fn((ref: any, patch: any) => {
+          assertNoUndefinedFields(patch);
           store[ref.path] = { ...store[ref.path], ...patch };
         }),
       };
