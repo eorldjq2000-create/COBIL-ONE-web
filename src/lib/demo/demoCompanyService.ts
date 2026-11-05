@@ -2,6 +2,7 @@ import { getAdminDb, getAdminApp } from '@/lib/firebase-admin';
 import { getAuth } from 'firebase-admin/auth';
 import { buildSeed } from '../../../scripts/e2e/seed/buildSeed';
 import { writeSeed } from '../../../scripts/e2e/seed/writeSeed';
+import { generateRandomPassword, generateRandomTotpSecret } from '../../../scripts/e2e/seed/demoCredentials';
 
 function getSafeAuth(explicitAuth?: any) {
   if (explicitAuth) return explicitAuth;
@@ -118,6 +119,72 @@ export async function resetDemoCompany(
   return { success: true, companyCode };
 }
 
+export async function resetDemoCredentials(
+  companyCode: string,
+  deps?: { db?: any; auth?: any }
+) {
+  if (!companyCode || typeof companyCode !== 'string' || !companyCode.startsWith('DEMO-')) {
+    throw new Error(`CRITICAL_SAFETY_VIOLATION: ${companyCode} is not a DEMO- company! Action aborted.`);
+  }
+
+  const db = deps?.db || getAdminDb();
+  await assertIsDemoCompany(companyCode, db);
+
+  const auth = getSafeAuth(deps?.auth);
+  const usersCol = db.collection('Users');
+  const snap = await usersCol.where('company_code', '==', companyCode).get();
+
+  const credentials: Array<{
+    uid: string;
+    email?: string;
+    user_name?: string;
+    role?: string;
+    password: string;
+    totp_secret: string;
+  }> = [];
+
+  const docs = snap && Array.isArray(snap.docs) ? snap.docs : [];
+  for (const doc of docs) {
+    const data = (typeof doc.data === 'function' ? doc.data() : doc.data) || {};
+    const password = generateRandomPassword();
+    const totpSecret = generateRandomTotpSecret();
+
+    if (auth && typeof auth.updateUser === 'function') {
+      try {
+        await auth.updateUser(doc.id, { password });
+      } catch (authErr: any) {
+        if (authErr?.code === 'auth/user-not-found' && typeof auth.createUser === 'function') {
+          await auth.createUser({
+            uid: doc.id,
+            email: data.email,
+            password,
+            displayName: data.user_name,
+            emailVerified: true,
+          });
+        }
+      }
+    }
+
+    if (typeof doc.ref?.update === 'function') {
+      await doc.ref.update({
+        mfa_secret: totpSecret,
+        mfa_enabled: true,
+      });
+    }
+
+    credentials.push({
+      uid: doc.id,
+      email: data.email,
+      user_name: data.user_name,
+      role: data.role,
+      password,
+      totp_secret: totpSecret,
+    });
+  }
+
+  return credentials;
+}
+
 export async function purgeExpiredDemoCompanies(
   dbOrDeps?: any,
   nowOrDate: Date = new Date(),
@@ -139,34 +206,36 @@ export async function purgeExpiredDemoCompanies(
       continue;
     }
 
-    const expiresAt = data.demo_expires_at ? new Date(data.demo_expires_at).getTime() : 0;
-    if (expiresAt > 0 && now.getTime() >= expiresAt) {
+    if (data.demo_expires_at === null || data.demo_expires_at === undefined) {
+      continue;
+    }
+
+    const expiresAt = new Date(data.demo_expires_at).getTime();
+    if (now.getTime() >= expiresAt) {
       // 1. Delete users from Auth and Users collection
-      if (typeof db.collection === 'function') {
-        try {
-          const usersCol = db.collection('Users');
-          if (typeof usersCol?.where === 'function') {
-            const usersSnap = await usersCol.where('company_code', '==', companyCode).get();
-            if (usersSnap && Array.isArray(usersSnap.docs)) {
-              for (const uDoc of usersSnap.docs) {
-                if (auth && typeof auth.deleteUser === 'function' && uDoc.id) {
-                  try {
-                    await auth.deleteUser(uDoc.id);
-                  } catch (authErr: any) {
-                    if (authErr?.code !== 'auth/user-not-found') {
-                      console.error(`[demo] Failed to delete auth user ${uDoc.id}:`, authErr);
-                    }
+      try {
+        const usersCol = db.collection('Users');
+        if (typeof usersCol?.where === 'function') {
+          const usersSnap = await usersCol.where('company_code', '==', companyCode).get();
+          if (usersSnap && Array.isArray(usersSnap.docs)) {
+            for (const uDoc of usersSnap.docs) {
+              if (auth && typeof auth.deleteUser === 'function' && uDoc.id) {
+                try {
+                  await auth.deleteUser(uDoc.id);
+                } catch (authErr: any) {
+                  if (authErr?.code !== 'auth/user-not-found') {
+                    console.error(`[demo] Failed to delete auth user ${uDoc.id}:`, authErr);
                   }
                 }
-                if (typeof uDoc.ref?.delete === 'function') {
-                  await uDoc.ref.delete();
-                }
+              }
+              if (typeof uDoc.ref?.delete === 'function') {
+                await uDoc.ref.delete();
               }
             }
           }
-        } catch (usersErr) {
-          console.error(`[demo] Error deleting users for ${companyCode}:`, usersErr);
         }
+      } catch (usersErr) {
+        console.error(`[demo] Error deleting users for ${companyCode}:`, usersErr);
       }
 
       // 2. Delete subcollections

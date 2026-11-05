@@ -7,9 +7,14 @@ const mocks = vi.hoisted(() => ({
   checkRateLimit: vi.fn().mockResolvedValue({ success: true }),
   createDemoCompany: vi.fn(),
   resetDemoCompany: vi.fn(),
+  resetDemoCredentials: vi.fn(),
   assertIsDemoCompany: vi.fn(),
   adminDb: {
     collection: vi.fn(),
+  },
+  auth: {
+    updateUser: vi.fn(),
+    createUser: vi.fn(),
   },
 }));
 
@@ -29,17 +34,24 @@ vi.mock('@/lib/firebase-admin', () => ({
   getAdminApp: () => ({}),
 }));
 
+vi.mock('firebase-admin/auth', () => ({
+  getAuth: () => mocks.auth,
+}));
+
 vi.mock('../../../../../../../src/lib/demo/demoCompanyService', () => ({
   createDemoCompany: mocks.createDemoCompany,
   resetDemoCompany: mocks.resetDemoCompany,
+  resetDemoCredentials: mocks.resetDemoCredentials,
   assertIsDemoCompany: mocks.assertIsDemoCompany,
 }));
 
 import { GET, POST } from './route';
 import { POST as resetPost, DELETE as expireDelete } from './[code]/route';
+import { POST as resetCredsPost } from './[code]/reset-credentials/route';
 
 describe('Admin Demo Companies API routes', () => {
-  const adminSession = { uid: 'admin_1', email: 'admin@cobil.kr', role: 'admin' };
+  const adminSession = { uid: 'admin_1', email: 'admin@cobil.kr', role: 'admin', superAdmin: false };
+  const superAdminSession = { uid: 'admin_super', email: 'super@cobil.kr', role: 'admin', superAdmin: true };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -130,5 +142,58 @@ describe('Admin Demo Companies API routes', () => {
     expect(res.status).toBe(200);
     expect(setMock).toHaveBeenCalledWith(expect.objectContaining({ status: 'EXPIRED' }), { merge: true });
     expect(mocks.logAuditEvent).toHaveBeenCalledWith('EXPIRE_DEMO_COMPANY', adminSession, expect.any(Object));
+  });
+
+  describe('POST /api/admin/demo-companies/[code]/reset-credentials (Task 4)', () => {
+    it('superAdmin 이 아니면 403을 반환하고 쓰기 0건이다', async () => {
+      mocks.verifyAdmin.mockResolvedValue(adminSession); // superAdmin: false
+      const req = new NextRequest('http://localhost/api/admin/demo-companies/DEMO-261104-ABCD/reset-credentials', {
+        method: 'POST',
+        headers: { authorization: 'Bearer token' },
+      });
+      const res = await resetCredsPost(req, { params: { code: 'DEMO-261104-ABCD' } });
+      expect(res.status).toBe(403);
+      expect(mocks.resetDemoCredentials).not.toHaveBeenCalled();
+      expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+    });
+
+    it('DEMO- 로 시작하지 않는 회사 코드면 403을 반환하고 쓰기 0건이다', async () => {
+      mocks.verifyAdmin.mockResolvedValue(superAdminSession);
+      const req = new NextRequest('http://localhost/api/admin/demo-companies/REAL-CORP-1234/reset-credentials', {
+        method: 'POST',
+        headers: { authorization: 'Bearer token' },
+      });
+      const res = await resetCredsPost(req, { params: { code: 'REAL-CORP-1234' } });
+      expect(res.status).toBe(403);
+      expect(mocks.resetDemoCredentials).not.toHaveBeenCalled();
+      expect(mocks.logAuditEvent).not.toHaveBeenCalled();
+    });
+
+    it('superAdmin + DEMO- 회사면 200 반환, 새 자격증명 1회 반환, 감사로그에 암호/TOTP 값 없음', async () => {
+      mocks.verifyAdmin.mockResolvedValue(superAdminSession);
+      const fakeCredentials = [
+        { uid: 'u1', email: 'demo@cobil.kr', role: 'master', password: 'secretPassword123!', totp_secret: 'JBSWY3DPEHPK3PXP' },
+      ];
+      mocks.resetDemoCredentials.mockResolvedValue(fakeCredentials);
+
+      const req = new NextRequest('http://localhost/api/admin/demo-companies/DEMO-261104-ABCD/reset-credentials', {
+        method: 'POST',
+        headers: { authorization: 'Bearer token' },
+      });
+      const res = await resetCredsPost(req, { params: { code: 'DEMO-261104-ABCD' } });
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.success).toBe(true);
+      expect(data.credentials).toEqual(fakeCredentials);
+
+      // 감사 로그에 패스워드나 TOTP가 남지 않았는지 단언
+      expect(mocks.logAuditEvent).toHaveBeenCalledWith('RESET_DEMO_CREDENTIALS', superAdminSession, {
+        company_code: 'DEMO-261104-ABCD',
+        account_count: 1,
+      });
+      const loggedDetails = JSON.stringify(mocks.logAuditEvent.mock.calls[0][2]);
+      expect(loggedDetails).not.toContain('secretPassword123!');
+      expect(loggedDetails).not.toContain('JBSWY3DPEHPK3PXP');
+    });
   });
 });
