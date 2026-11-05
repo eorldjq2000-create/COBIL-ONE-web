@@ -29,6 +29,8 @@ vi.mock('@/lib/codef/codefConnectionStore', () => ({
   getConnectionDoc: mocks.getConnectionDoc,
   acquireSyncLockAndCheckLimit: vi.fn().mockResolvedValue({ connection: {}, newDailyCount: 1 }),
   releaseSyncLock: vi.fn().mockResolvedValue(undefined),
+  computeAccountHash: (acc: string) => `hash_${acc}`,
+  matchAccountHash: (stored: string, target: string) => stored === `hash_${target}` || stored === target,
 }));
 
 describe('/api/finance/bank/auto API endpoints', () => {
@@ -103,6 +105,37 @@ describe('/api/finance/bank/auto API endpoints', () => {
       expect(json.code).toBe('BIZ_NO_REQUIRED');
       expect(mockRequestJob).not.toHaveBeenCalled();
       expect(mocks.mockDb.collection).not.toHaveBeenCalled();
+    });
+
+    it('requestJob receives accountNo from acc.account_no, not organization code', async () => {
+      const mockRequestJob = vi.fn().mockResolvedValue({ ok: true, jobId: 'job-1' });
+      const mockSearch = vi.fn().mockResolvedValue({ ok: true, transactions: [] });
+      mocks.mockBuildBankProvider.mockResolvedValue({
+        ok: true,
+        provider: { requestJob: mockRequestJob, search: mockSearch },
+      });
+      mocks.getConnectionDoc.mockResolvedValue({
+        accounts: [{ organization: '0004', kind: 'BANK', account_no: '987-654-321' }],
+      });
+      mocks.mockDb.doc.mockReturnValue({
+        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bank_auto_enabled: true, biz_no: '220-81-62517' }) }),
+      });
+      mocks.mockDb.collection.mockReturnValue({
+        where: vi.fn().mockReturnThis(),
+        get: vi.fn().mockResolvedValue({ docs: [] }),
+      });
+
+      const req = new NextRequest('http://localhost:3000/api/finance/bank/auto/sync', {
+        method: 'POST',
+        body: JSON.stringify({ from: '2026-11-01', to: '2026-11-04' }),
+      });
+      await postSync(req);
+      expect(mockRequestJob).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bankCode: '0004',
+          accountNo: '987-654-321',
+        })
+      );
     });
   });
 
@@ -182,12 +215,17 @@ describe('/api/finance/bank/auto API endpoints', () => {
         provider: { closeAccount: mockClose },
       });
 
-      const req = new NextRequest('http://localhost:3000/api/finance/bank/auto/connection?organization=0004', {
+      const req = new NextRequest('http://localhost:3000/api/finance/bank/auto/connection?organization=0004&accountNo=123-456-7890', {
         method: 'DELETE',
       });
       const res = await delConn(req);
       expect(res.status).toBe(200);
-      expect(mocks.removeConnectionAccount).toHaveBeenCalledWith('COMP-1', '0004', expect.anything(), 'BANK');
+      expect(mockClose).toHaveBeenCalledWith({
+        corpNum: '2208162517',
+        bankCode: '0004',
+        accountNo: '123-456-7890',
+      });
+      expect(mocks.removeConnectionAccount).toHaveBeenCalledWith('COMP-1', '0004', expect.anything(), 'BANK', '123-456-7890');
     });
   });
 });

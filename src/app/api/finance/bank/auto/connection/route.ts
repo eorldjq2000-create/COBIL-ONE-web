@@ -6,7 +6,13 @@ import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { buildBankProvider } from '@/lib/bank/providers/bankProviderFactory';
-import { getConnectionDoc, saveConnectionAccount, removeConnectionAccount } from '@/lib/codef/codefConnectionStore';
+import {
+  getConnectionDoc,
+  saveConnectionAccount,
+  removeConnectionAccount,
+  computeAccountHash,
+  matchAccountHash,
+} from '@/lib/codef/codefConnectionStore';
 import { maskAccountNumber } from '@/app/api/finance/bank/accounts/route';
 import { requireCorpNum } from '@/lib/finance/requireCorpNum';
 import { requireAddon, toAddonResponse } from '@/lib/addons/addonGate';
@@ -30,7 +36,7 @@ export async function GET(req: NextRequest) {
       .filter((a) => a.kind === 'BANK')
       .map((a) => ({
         organization: a.organization,
-        account_masked: maskAccountNumber(a.organization),
+        account_masked: maskAccountNumber(a.account_no || a.organization),
         connected_at: a.connected_at,
         kind: a.kind,
       }));
@@ -67,14 +73,14 @@ export async function POST(req: NextRequest) {
     const compData = compSnap.exists ? compSnap.data() : null;
 
     const cleanAccountNo = String(accountNo).trim();
-    const accountHash = crypto.createHash('sha256').update(cleanAccountNo).digest('hex').slice(0, 16);
+    const accountHash = computeAccountHash(cleanAccountNo);
 
     const connDoc = await getConnectionDoc(cc, db);
     const existingBankAccounts = (connDoc?.accounts || []).filter(
       (a: any) => (a.kind || 'CARD') === 'BANK'
     );
     const otherAccounts = existingBankAccounts.filter(
-      (a: any) => (a.account_hash ? a.account_hash !== accountHash : a.organization !== organization)
+      (a: any) => (a.account_hash ? !matchAccountHash(a.account_hash, cleanAccountNo) : true)
     );
     const requestedCount = otherAccounts.length + 1;
 
@@ -116,6 +122,7 @@ export async function POST(req: NextRequest) {
       {
         organization,
         account_hash: accountHash,
+        account_no: cleanAccountNo,
         alias: alias ? String(alias).trim() : undefined,
         kind: 'BANK',
         login_type: '1',
@@ -153,17 +160,23 @@ export async function DELETE(req: NextRequest) {
     const org = searchParams.get('organization');
     if (!org) return NextResponse.json({ error: '기관코드(organization)는 필수입니다.' }, { status: 400 });
 
+    const accountNo = searchParams.get('accountNo') || searchParams.get('account_no');
+    if (!accountNo || !String(accountNo).trim()) {
+      return NextResponse.json({ error: '해제할 계좌번호(accountNo)는 필수입니다.' }, { status: 400 });
+    }
+    const cleanAccountNo = String(accountNo).trim();
+
     const providerRes = await buildBankProvider({ db, env: process.env });
     if (providerRes.ok) {
       const compSnap = await db.doc(`Companies/${cc}`).get();
       const compData = compSnap.exists ? compSnap.data() : null;
       const corpNum = requireCorpNum(compData);
       if (corpNum) {
-        await providerRes.provider.closeAccount({ corpNum, bankCode: org, accountNo: '' }).catch(() => {});
+        await providerRes.provider.closeAccount({ corpNum, bankCode: org, accountNo: cleanAccountNo }).catch(() => {});
       }
     }
 
-    await removeConnectionAccount(cc, org, db, 'BANK');
+    await removeConnectionAccount(cc, org, db, 'BANK', cleanAccountNo);
     return NextResponse.json({ success: true, message: '은행 계좌 연결이 해제되었습니다.' });
   } catch (error: unknown) {
     return apiError(error, '은행 계좌 연결 해제 중 오류가 발생했습니다.');

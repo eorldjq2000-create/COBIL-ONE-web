@@ -17,6 +17,8 @@ vi.mock('@/lib/finance/bank/bankProviderFactory', () => ({
 vi.mock('@/lib/codef/codefConnectionStore', () => ({
   getConnectionDoc: mocks.getConnectionDoc,
   saveConnectionAccount: mocks.saveConnectionAccount,
+  computeAccountHash: (acc: string) => `hmac_${acc}`,
+  matchAccountHash: (stored: string, target: string) => stored === `hmac_${target}` || stored === target,
 }));
 
 import { POST } from './route';

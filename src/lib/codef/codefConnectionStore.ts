@@ -14,7 +14,27 @@ export interface CodefConnectedAccount {
   consented_at?: string;
   consented_by?: string;
   account_hash?: string;
+  account_no?: string;
   alias?: string;
+}
+
+export function computeAccountHash(accountNo: string): string {
+  const clean = String(accountNo || '').trim();
+  const secret = process.env.CODEF_DATA_KEY || process.env.FIREBASE_PRIVATE_KEY || 'cobil-codef-secret';
+  return crypto.createHmac('sha256', secret).update(clean).digest('hex').slice(0, 16);
+}
+
+export function computeLegacyAccountHash(accountNo: string): string {
+  const clean = String(accountNo || '').trim();
+  return crypto.createHash('sha256').update(clean).digest('hex').slice(0, 16);
+}
+
+export function matchAccountHash(storedHash: string | undefined | null, accountNoOrHash: string): boolean {
+  if (!storedHash) return false;
+  if (storedHash === accountNoOrHash) return true;
+  const hmac = computeAccountHash(accountNoOrHash);
+  const legacy = computeLegacyAccountHash(accountNoOrHash);
+  return storedHash === hmac || storedHash === legacy;
 }
 
 export interface CodefLastSync {
@@ -113,7 +133,8 @@ export async function saveConnectionAccount(
         const aHash = a.account_hash;
         const targetHash = account.account_hash;
         if (aHash && targetHash) return aHash !== targetHash;
-        return a.organization !== account.organization;
+        // 해시 없는 기존 계좌는 덮어쓰지 말고 별도 항목으로 유지한다
+        return true;
       }
       return a.organization !== account.organization;
     })
@@ -125,14 +146,35 @@ export async function saveConnectionAccount(
 }
 
 export async function removeConnectionAccount(
-  company_code: string, organization: string, adminDbInstance?: any, kind?: 'CARD' | 'BANK'
+  company_code: string,
+  organization: string,
+  adminDbInstance?: any,
+  kind?: 'CARD' | 'BANK',
+  accountIdentifier?: string
 ): Promise<{ remainingAccounts: number }> {
   const ref = await getConnectionDocRef(company_code, adminDbInstance);
   const existing = await getConnectionDoc(company_code, adminDbInstance);
   if (!existing) return { remainingAccounts: 0 };
 
   const targetKind = kind || 'CARD';
-  const filtered = (existing.accounts || []).filter((a) => !(a.organization === organization && (a.kind || 'CARD') === targetKind));
+  const filtered = (existing.accounts || []).filter((a) => {
+    const aKind = a.kind || 'CARD';
+    if (aKind !== targetKind) return true;
+    if (a.organization !== organization) return true;
+
+    // BANK 인 경우 계좌 단위 해제 (accountIdentifier: hash or accountNo)
+    if (targetKind === 'BANK' && accountIdentifier) {
+      if (matchAccountHash(a.account_hash, accountIdentifier)) {
+        return false;
+      }
+      if (a.account_no && a.account_no === accountIdentifier) {
+        return false;
+      }
+      return true;
+    }
+
+    return false;
+  });
   if (filtered.length === 0) {
     const { FieldValue } = await import('firebase-admin/firestore');
     await ref.update({ accounts: [], connected_id_enc: FieldValue.delete() });
