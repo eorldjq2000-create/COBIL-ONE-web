@@ -21,6 +21,7 @@ describe('executeShipment unapproved guard', () => {
   const makeCollection = (): any => ({
     doc: vi.fn((id?: string) => makeDoc(id || 'mock-doc')),
     where: vi.fn(() => ({ limit: vi.fn(() => ({ get: vi.fn(async () => ({ empty: true, docs: [] })) })) })),
+    limit: vi.fn((_n?: number) => ({ empty: true, size: 0, docs: [], get: vi.fn(async () => ({ empty: true, size: 0, docs: [] })) })),
   });
 
   const mockDb = {
@@ -30,7 +31,7 @@ describe('executeShipment unapproved guard', () => {
 
   const salesOrderRef = { id: 'SO-GUARD-1', collection: vi.fn(() => ({ empty: true, docs: [] })) };
   const shipmentRef = { id: 'SH-GUARD-1' };
-  const whItemRef = { id: 'ITEM-1', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1' };
+  const whItemRef = { id: 'ITEM-1', path: 'Companies/COMP-A/Lists/WH-1/Items/ITEM-1', collection: vi.fn(() => makeCollection()) };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -132,8 +133,8 @@ describe('executeShipment unapproved guard', () => {
           }),
         };
       }
-      if (ref.id === undefined && typeof ref.empty !== 'undefined') {
-        return { empty: true, docs: [] };
+      if ((ref.id === undefined && typeof ref.empty !== 'undefined') || ref?.empty !== undefined || ref?.path?.includes('Serials')) {
+        return { empty: true, size: 0, docs: [] };
       }
       return {
         exists: true,

@@ -33,7 +33,8 @@ describe('executeShipment — nowMs timestamp unification', () => {
   const makeColRef = (path: string) => ({
     path,
     doc: (id = 'mock-id') => makeDocRef(`${path}/${id}`, id),
-    where: () => ({ limit: () => ({ path }) }),
+    where: () => ({ limit: () => ({ path, empty: true, size: 0, docs: [] }) }),
+    limit: () => ({ path, empty: true, size: 0, docs: [] }),
   });
   const mockDb = {
     runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(mockTx)),
@@ -81,7 +82,7 @@ describe('executeShipment — nowMs timestamp unification', () => {
           data: () => ({ item_name: '부품1', quantity: 10, safety_stock: 0 }),
         };
       }
-      return { exists: false, empty: true, docs: [] };
+      return { exists: false, empty: true, size: 0, docs: [] };
     });
 
     const result = await executeShipment(mockDb, {
