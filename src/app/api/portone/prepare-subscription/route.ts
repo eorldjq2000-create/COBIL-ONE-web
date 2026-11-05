@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
 
     const couponRes = await prepareCouponDiscount({
       adminDb, couponCode: coupon_code, company_code, baseAmount: billedBaseAmount,
-      selectedModules, modulePrices, now: new Date(),
+      selectedModules, modulePrices, activeModules: companyData.activeModules, now: new Date(),
     });
     if (!couponRes.valid) {
       const norm = normalizeCouponError(couponRes);

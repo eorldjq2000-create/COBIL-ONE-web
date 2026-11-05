@@ -101,6 +101,7 @@ export async function POST(request: NextRequest) {
       baseAmount,
       selectedModules: selMods,
       modulePrices,
+      activeModules: companyData?.activeModules,
       now: new Date(),
     });
 
