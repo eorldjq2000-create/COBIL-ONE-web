@@ -129,6 +129,8 @@ export async function POST(request: NextRequest) {
           seat_unit_prices: seatCalc?.seatUnitPrices,
           pricing_version: seatCalc?.pricingVersion,
           remainingCredits,
+          mid_term: midCharge.midTerm === true,
+          mid_term_end_date: midCharge.midTerm ? endDate.toISOString() : undefined,
           subscription_revision: Number(companyData.subscription_revision ?? 0),
           invite_quota_rev: Number(companyData.invite_quota_rev ?? 0),
         },
