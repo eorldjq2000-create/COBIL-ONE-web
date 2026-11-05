@@ -167,11 +167,10 @@ export async function executeMonthlyCostRun(
   const totalActual = varianceResults.reduce((s, r) => s + r.actual_total_cost, 0);
   const totalVariance = totalActual - totalStandard;
 
-  const inputPayload = {
+  const inputHash = computeInputHash({
     month, totalActualOverhead, orders: validOrders, excluded: excludedOrders,
     settings: { rate: settings.labor_rate_per_hour, base: settings.allocation_base },
-  };
-  const inputHash = computeInputHash(inputPayload);
+  });
 
   const isConfirmed = excludedOrders.length === 0 && varianceResults.length > 0;
   const costRun = {
@@ -185,8 +184,7 @@ export async function executeMonthlyCostRun(
   await runDocRef.set({ ...costRun, created_at: FieldValue.serverTimestamp() });
 
   try {
-    const tx = { set: (ref: any, data: any) => ref.set(data) };
-    logAuditAction(tx, db, {
+    logAuditAction({ set: (ref: any, data: any) => ref.set(data) }, db, {
       company_code, branchCode: actor.branchCode || 'HQ', uid: actor.uid,
       name: actor.name || '관리자', rank: actor.rank || '관리자',
       module: 'costing', action: 'CREATE', documentId: month,

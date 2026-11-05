@@ -158,11 +158,7 @@ export function MonthlyActualTab() {
             </thead>
             <tbody>
               {runData.orders.map((o) => (
-                <tr
-                  key={o.order_id}
-                  onClick={() => setSelectedOrder(o)}
-                  className="cursor-pointer border-b transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
-                >
+                <tr key={o.order_id} onClick={() => setSelectedOrder(o)} className="cursor-pointer border-b transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
                   <td className="px-4 py-3 font-mono text-xs">{o.order_id}</td>
                   <td className="px-4 py-3 font-medium">{o.product_name}</td>
                   <td className="px-4 py-3 text-right">{o.quantity}</td>
@@ -191,11 +187,7 @@ export function MonthlyActualTab() {
         </div>
       )}
 
-      <VarianceDetailModal
-        isOpen={!!selectedOrder}
-        onClose={() => setSelectedOrder(null)}
-        order={selectedOrder}
-      />
+      <VarianceDetailModal isOpen={!!selectedOrder} onClose={() => setSelectedOrder(null)} order={selectedOrder} />
     </div>
   );
 }

@@ -169,10 +169,7 @@ describe('POST /api/logistics/shipments — LOT 경로 검증', () => {
     };
     // 식품 품목인데 미지정 출하 시도 -> 409 LOT_FOOD_UNASSIGNED_BLOCKED
     const whItemData = { item_name: '식품품목', quantity: 20, lot_tracked: true, is_food: true, lot_assigned_qty: 10 };
-    const lotData = {
-      id: 'L1', lot_number: 'LOT-001', lot_scheme: 'V2', lot_remaining_qty: 10,
-      hold_qty: 0, is_open: true, expiration_date: '2026-12-31', warehouse_id: 'WH-CENTRAL', inventory_item_id: 'ITEM-1',
-    };
+    const lotData = { id: 'L1', lot_number: 'LOT-001', lot_scheme: 'V2', lot_remaining_qty: 10, hold_qty: 0, is_open: true, expiration_date: '2026-12-31', warehouse_id: 'WH-CENTRAL', inventory_item_id: 'ITEM-1' };
 
     mocks.transaction.get.mockImplementation(async (ref: any) => {
       if (ref === salesOrderRef) return { exists: true, data: () => soData };
