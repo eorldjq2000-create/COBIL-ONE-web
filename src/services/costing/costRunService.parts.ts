@@ -17,15 +17,32 @@ export async function assertMonthIsLocked(db: Firestore, company_code: string, m
   }
 }
 
+export function getKstMonthBounds(month: string): { startKst: string; endKst: string } {
+  const [yStr, mStr] = month.split('-');
+  const y = parseInt(yStr, 10);
+  const m = parseInt(mStr, 10);
+  const startKst = `${month}-01T00:00:00+09:00`;
+  const nextY = m === 12 ? y + 1 : y;
+  const nextM = m === 12 ? 1 : m + 1;
+  const endKst = `${nextY}-${String(nextM).padStart(2, '0')}-01T00:00:00+09:00`;
+  return { startKst, endKst };
+}
+
 export function extractOrderMonth(data: any): string | null {
-  const candidate = data.due_date || data.date || data.completed_at || data.created_at;
+  const candidate = data.completed_at || data.completion_date || data.due_date || data.date;
   if (!candidate) return null;
   if (typeof candidate === 'string') {
     const match = candidate.match(/^\d{4}-\d{2}/);
     return match ? match[0] : null;
   }
   if (typeof candidate.toDate === 'function') {
-    return candidate.toDate().toISOString().slice(0, 7);
+    const d = candidate.toDate();
+    const kstDate = new Date(d.getTime() + 9 * 3600 * 1000);
+    return kstDate.toISOString().slice(0, 7);
+  }
+  if (candidate instanceof Date) {
+    const kstDate = new Date(candidate.getTime() + 9 * 3600 * 1000);
+    return kstDate.toISOString().slice(0, 7);
   }
   return null;
 }

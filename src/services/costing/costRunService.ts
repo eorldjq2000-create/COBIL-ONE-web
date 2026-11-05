@@ -6,9 +6,9 @@ import { calculateOrderVariance, OrderActualInputs, OrderStandardInputs } from '
 import { logAuditAction } from '@/utils/auditLogger';
 import { getCostSettings } from './costSettingsService';
 import { listStandardCosts } from './standardCostService';
-import { assertMonthIsLocked, extractOrderMonth } from './costRunService.parts';
+import { assertMonthIsLocked, extractOrderMonth, getKstMonthBounds } from './costRunService.parts';
 
-export { MonthNotLockedError, assertMonthIsLocked, getCostRun, listCostRuns } from './costRunService.parts';
+export { MonthNotLockedError, assertMonthIsLocked, getCostRun, listCostRuns, getKstMonthBounds } from './costRunService.parts';
 
 export async function executeMonthlyCostRun(
   db: Firestore,
@@ -24,15 +24,19 @@ export async function executeMonthlyCostRun(
     return existingSnap.data() as MonthlyCostRun;
   }
 
+  const { startKst, endKst } = getKstMonthBounds(month);
+
   const [settings, stdCostsSnap, ordersSnap, journalSnap] = await Promise.all([
     getCostSettings(db, company_code),
     listStandardCosts(db, company_code),
-    db.collection('Companies').doc(company_code).collection('ProductionOrders').get(),
+    db.collection('Companies').doc(company_code).collection('ProductionOrders')
+      .where('completed_at', '>=', startKst)
+      .where('completed_at', '<', endKst)
+      .get(),
     db.collection('Companies').doc(company_code).collection('JournalEntries')
       .where('date', '>=', `${month}-01`)
       .where('date', '<=', `${month}-31`)
-      .get()
-      .catch(() => ({ docs: [] })),
+      .get(),
   ]);
 
   let totalActualOverhead = 0;
@@ -54,8 +58,24 @@ export async function executeMonthlyCostRun(
   const targetMonthOrders = ordersSnap.docs.filter((d) => {
     const data = d.data();
     const orderMonth = extractOrderMonth(data);
-    return !orderMonth || orderMonth === month;
+    return orderMonth === month;
   });
+
+  // 날짜 불명 지시 검출
+  for (const d of ordersSnap.docs) {
+    const data = d.data();
+    const orderMonth = extractOrderMonth(data);
+    if (!orderMonth) {
+      excludedOrders.push({
+        order_id: d.id,
+        product_name: data.product_name || '제품',
+        quantity: Number(data.quantity) || 0,
+        reason: 'UNKNOWN_COMPLETION_DATE',
+      });
+    }
+  }
+
+  const totalProductionQty = targetMonthOrders.reduce((sum, d) => sum + (Number(d.data()?.quantity) || 0), 0) || 1;
 
   for (const d of targetMonthOrders) {
     const data = d.data();
@@ -84,10 +104,18 @@ export async function executeMonthlyCostRun(
       continue;
     }
 
+    const effectiveLaborRate =
+      typeof data.actual_labor_rate === 'number'
+        ? data.actual_labor_rate
+        : settings.labor_rate_per_hour;
+
+    if (!effectiveLaborRate || effectiveLaborRate <= 0) {
+      excludedOrders.push({ order_id: d.id, product_name: productName, quantity: qty, reason: 'MISSING_LABOR_RATE' });
+      continue;
+    }
+
     validOrders.push({ id: d.id, product_name: productName, quantity: qty });
   }
-
-  const totalValidQty = validOrders.reduce((sum, o) => sum + o.quantity, 0) || 1;
 
   for (const order of validOrders) {
     const docData = targetMonthOrders.find((d) => d.id === order.id)?.data() || {};
@@ -108,7 +136,8 @@ export async function executeMonthlyCostRun(
       standard_labor_rate: settings.labor_rate_per_hour,
     };
 
-    const allocatedOverhead = Math.round((totalActualOverhead * order.quantity) / totalValidQty);
+    // 간접비 배분: 제외 지시를 포함한 총 수량(totalProductionQty)으로 배분하여 남은 지시에 전가하지 않음
+    const allocatedOverhead = Math.round((totalActualOverhead * order.quantity) / totalProductionQty);
     const actInputs: OrderActualInputs = {
       actual_material_cost: Number(docData.actual_material_cost),
       actual_hours: Number(docData.actual_hours),
@@ -146,6 +175,7 @@ export async function executeMonthlyCostRun(
     orders: varianceResults,
     excluded: excludedOrders,
     excluded_orders: excludedOrders,
+    excluded_count: excludedOrders.length,
   };
 
   await runDocRef.set({ ...costRun, created_at: FieldValue.serverTimestamp() });

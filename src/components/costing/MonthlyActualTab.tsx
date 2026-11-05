@@ -92,13 +92,35 @@ export function MonthlyActualTab() {
             {executing ? t('계산 중...') : t('계산')}
           </button>
           {runData && (
-            <button
-              type="button"
-              onClick={handleExcelExport}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              {t('엑셀 내보내기')}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleExcelExport}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                {t('엑셀 내보내기')}
+              </button>
+              <div className="flex items-center gap-2 text-xs">
+                <span
+                  data-testid="cost-run-status"
+                  className={`rounded-full px-2.5 py-1 font-semibold ${
+                    runData.status === 'CONFIRMED'
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                  }`}
+                >
+                  {runData.status === 'CONFIRMED' ? t('확정') : t('초안')}
+                </span>
+                {((runData.excluded_count ?? runData.excluded_orders?.length ?? 0) > 0) && (
+                  <span
+                    data-testid="cost-run-excluded-count"
+                    className="rounded-full bg-rose-100 px-2 py-0.5 font-medium text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+                  >
+                    {t('제외')} {runData.excluded_count ?? runData.excluded_orders?.length}{t('건')}
+                  </span>
+                )}
+              </div>
+            </>
           )}
         </div>
       </div>

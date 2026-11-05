@@ -69,5 +69,12 @@ export async function generateCostRunExcel(run: MonthlyCostRun): Promise<ExcelJS
   });
   totalRow.font = { bold: true };
 
+  const excludedCount = run.excluded_count ?? run.excluded_orders?.length ?? (run.excluded?.length || 0);
+  const statusRow = sheet.addRow({
+    order_id: `[실행상태: ${run.status}]`,
+    product_name: `[제외건수: ${excludedCount}건]`,
+  });
+  statusRow.font = { bold: true, color: { argb: run.status === 'CONFIRMED' ? 'FF15803D' : 'FFB45309' } };
+
   return workbook.xlsx.writeBuffer();
 }
