@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 interface RouteContext {
-  params: Promise<{ code: string }> | { code: string };
+  params: Promise<{ code: string }>;
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {

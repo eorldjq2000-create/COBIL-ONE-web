@@ -4,7 +4,7 @@ import { isBillingOwner } from '@/lib/billing/billingOwner';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { cancelSubscriptionRefundRequest } from '@/services/billing/subscriptionRefundRequest';
 
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ paymentId: string }> | { paymentId: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ paymentId: string }> }) {
   const auth = await verifyUser(req);
   if (auth.error || !auth.userData || !auth.uid) return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
   if (!isBillingOwner(auth.uid, auth.userData)) return NextResponse.json({ error: '결제 관리 권한이 없습니다.' }, { status: 403 });

@@ -7,7 +7,7 @@ import { getWithholdingData } from '@/services/hr/withholding/withholdingService
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ yearMonth: string }> | { yearMonth: string } }
+  { params }: { params: Promise<{ yearMonth: string }> }
 ) {
   try {
     const authResult = await verifyUser(request);

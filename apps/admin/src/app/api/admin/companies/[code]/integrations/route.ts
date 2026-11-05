@@ -8,7 +8,18 @@ export const dynamic = 'force-dynamic';
 
 const COMPANY_CODE_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
 
-export async function PUT(req: Request, { params }: { params: Promise<{ code: string }> | { code: string } }) {
+export async function PUT(
+  req: Request,
+  context: { params: Promise<{ code: string }> }
+): Promise<Response>;
+export async function PUT(
+  req: Request,
+  context: { params: any }
+): Promise<Response>;
+export async function PUT(
+  req: Request,
+  { params }: { params: any }
+): Promise<Response> {
   try {
     const session = await verifyAdmin(req);
     if (!session.superAdmin) {

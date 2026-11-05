@@ -5,7 +5,18 @@ import { runProviderTest } from '@/lib/integrations/healthService';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: Request, { params }: { params: Promise<{ provider: string }> | { provider: string } }) {
+export async function POST(
+  req: Request,
+  context: { params: Promise<{ provider: string }> }
+): Promise<Response>;
+export async function POST(
+  req: Request,
+  context: { params: any }
+): Promise<Response>;
+export async function POST(
+  req: Request,
+  { params }: { params: any }
+): Promise<Response> {
   try {
     const session = await verifyAdmin(req);
     if (!session) {

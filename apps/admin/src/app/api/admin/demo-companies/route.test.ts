@@ -111,7 +111,7 @@ describe('Admin Demo Companies API routes', () => {
       method: 'POST',
       headers: { authorization: 'Bearer token' },
     });
-    const res = await resetPost(req, { params: { code: 'REAL_CORP' } });
+    const res = await resetPost(req, { params: Promise.resolve({ code: 'REAL_CORP' }) });
     expect(res.status).toBe(400);
     expect(mocks.resetDemoCompany).not.toHaveBeenCalled();
   });
@@ -123,7 +123,7 @@ describe('Admin Demo Companies API routes', () => {
       method: 'POST',
       headers: { authorization: 'Bearer token' },
     });
-    const res = await resetPost(req, { params: { code: 'DEMO-261104-RESET' } });
+    const res = await resetPost(req, { params: Promise.resolve({ code: 'DEMO-261104-RESET' }) });
     expect(res.status).toBe(200);
     expect(mocks.logAuditEvent).toHaveBeenCalledWith('RESET_DEMO_COMPANY', adminSession, expect.any(Object));
   });
@@ -138,7 +138,7 @@ describe('Admin Demo Companies API routes', () => {
       method: 'DELETE',
       headers: { authorization: 'Bearer token' },
     });
-    const res = await expireDelete(req, { params: { code: 'DEMO-261104-EXPD' } });
+    const res = await expireDelete(req, { params: Promise.resolve({ code: 'DEMO-261104-EXPD' }) });
     expect(res.status).toBe(200);
     expect(setMock).toHaveBeenCalledWith(expect.objectContaining({ status: 'EXPIRED' }), { merge: true });
     expect(mocks.logAuditEvent).toHaveBeenCalledWith('EXPIRE_DEMO_COMPANY', adminSession, expect.any(Object));
@@ -151,7 +151,7 @@ describe('Admin Demo Companies API routes', () => {
         method: 'POST',
         headers: { authorization: 'Bearer token' },
       });
-      const res = await resetCredsPost(req, { params: { code: 'DEMO-261104-ABCD' } });
+      const res = await resetCredsPost(req, { params: Promise.resolve({ code: 'DEMO-261104-ABCD' }) });
       expect(res.status).toBe(403);
       expect(mocks.resetDemoCredentials).not.toHaveBeenCalled();
       expect(mocks.logAuditEvent).not.toHaveBeenCalled();
@@ -163,7 +163,7 @@ describe('Admin Demo Companies API routes', () => {
         method: 'POST',
         headers: { authorization: 'Bearer token' },
       });
-      const res = await resetCredsPost(req, { params: { code: 'REAL-CORP-1234' } });
+      const res = await resetCredsPost(req, { params: Promise.resolve({ code: 'REAL-CORP-1234' }) });
       expect(res.status).toBe(403);
       expect(mocks.resetDemoCredentials).not.toHaveBeenCalled();
       expect(mocks.logAuditEvent).not.toHaveBeenCalled();
@@ -180,7 +180,7 @@ describe('Admin Demo Companies API routes', () => {
         method: 'POST',
         headers: { authorization: 'Bearer token' },
       });
-      const res = await resetCredsPost(req, { params: { code: 'DEMO-261104-ABCD' } });
+      const res = await resetCredsPost(req, { params: Promise.resolve({ code: 'DEMO-261104-ABCD' }) });
       expect(res.status).toBe(200);
       const data = await res.json();
       expect(data.success).toBe(true);

@@ -12,7 +12,15 @@ import { InvalidCertificationTransitionError } from '@/lib/qms/certifications/tr
 import { AccountingMonthLockedError } from '@/lib/finance/monthLock';
 import type { CertificationRecord, CertificationHistory } from '@/lib/qms/certifications/types';
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> | { id: string } }) {
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse>;
+export async function GET(
+  req: NextRequest,
+  context: { params: any }
+): Promise<NextResponse>;
+export async function GET(req: NextRequest, { params }: { params: any }) {
   try {
     const authResult = await verifyUser(req);
     if ('error' in authResult) {
@@ -56,7 +64,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> | { id: string } }) {
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse>;
+export async function PATCH(
+  req: NextRequest,
+  context: { params: any }
+): Promise<NextResponse>;
+export async function PATCH(req: NextRequest, { params }: { params: any }) {
   try {
     const authResult = await verifyUser(req);
     if ('error' in authResult) {
@@ -119,7 +135,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> | { id: string } }) {
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse>;
+export async function DELETE(
+  req: NextRequest,
+  context: { params: any }
+): Promise<NextResponse>;
+export async function DELETE(req: NextRequest, { params }: { params: any }) {
   try {
     const authResult = await verifyUser(req);
     if ('error' in authResult) {

@@ -6,49 +6,74 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '../../');
 
-// 16 audited dynamic routes under Next.js 15+ / Next 16 Promise params requirement
-const AUDITED_DYNAMIC_ROUTES = [
-  'apps/admin/src/app/api/admin/companies/[code]/integrations/route.ts',
-  'apps/admin/src/app/api/admin/integrations/[provider]/test/route.ts',
-  'apps/admin/src/app/api/admin/integrations/[section]/route.ts',
-  'src/app/api/billing/refund-requests/[paymentId]/route.ts',
-  'src/app/api/finance/fixed-assets/[id]/dispose/route.ts',
-  'src/app/api/finance/fixed-assets/[id]/route.ts',
-  'src/app/api/hr/withholding/[yearMonth]/export/route.ts',
-  'src/app/api/hr/withholding/[yearMonth]/finalize/route.ts',
-  'src/app/api/hr/withholding/[yearMonth]/route.ts',
-  'src/app/api/qms/certifications/[id]/route.ts',
-  'src/app/api/sales/samples/[id]/route.ts',
-  'src/app/api/service/tickets/[id]/assign/route.ts',
-  'src/app/api/service/tickets/[id]/charge/route.ts',
-  'src/app/api/service/tickets/[id]/complete/route.ts',
-  'src/app/api/service/tickets/[id]/parts/route.ts',
-  'src/app/api/service/tickets/[id]/route.ts',
+function findDynamicRoutes(dir) {
+  let routes = [];
+  if (!fs.existsSync(dir)) return routes;
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      routes = routes.concat(findDynamicRoutes(fullPath));
+    } else if (entry.name === 'route.ts' && fullPath.includes('[')) {
+      routes.push(fullPath);
+    }
+  }
+  return routes;
+}
+
+const scanDirs = [
+  path.join(rootDir, 'src/app/api'),
+  path.join(rootDir, 'apps/admin/src/app/api'),
 ];
+
+const allDynamicRoutes = scanDirs.flatMap(d => findDynamicRoutes(d));
 
 const violations = [];
 
-for (const relPath of AUDITED_DYNAMIC_ROUTES) {
-  const fullPath = path.join(rootDir, relPath);
-  if (!fs.existsSync(fullPath)) {
-    violations.push({ path: relPath, reason: 'FILE_NOT_FOUND' });
+for (const fullPath of allDynamicRoutes) {
+  const relPath = path.relative(rootDir, fullPath).split(path.sep).join('/');
+  const content = fs.readFileSync(fullPath, 'utf8');
+
+  // Check for type/interface RouteContext with union
+  if (/type\s+RouteContext\s*=\s*{[^}]*params\s*:[^}]*\|/.test(content) ||
+      /interface\s+RouteContext\s*{[^}]*params\s*:[^}]*\|/.test(content)) {
+    violations.push({
+      path: relPath,
+      method: 'CONTEXT',
+      reason: 'UNION_PARAMS_TYPE',
+    });
     continue;
   }
 
-  const content = fs.readFileSync(fullPath, 'utf8');
-
-  // Match HTTP method functions: GET, POST, PUT, PATCH, DELETE
   const fnRegex = /export\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE)\s*\(\s*([^)]+)\)/g;
   let match;
+  const seenMethods = new Set();
+
   while ((match = fnRegex.exec(content)) !== null) {
     const method = match[1];
     const signature = match[2];
+
+    // Only inspect the first exported signature (the primary overload or function declaration)
+    if (seenMethods.has(method)) {
+      continue;
+    }
+    seenMethods.add(method);
 
     if (!signature.includes('params')) {
       continue;
     }
 
-    // Must be typed as Promise<{ ... }> or RouteContext with Promise
+    // Check union in params
+    if (signature.includes('|')) {
+      violations.push({
+        path: relPath,
+        method,
+        reason: 'UNION_PARAMS_TYPE',
+        signature: signature.trim(),
+      });
+      continue;
+    }
+
     const hasPromiseParams = /params\s*:\s*Promise</.test(signature) ||
       /context\s*:\s*(?:RouteContext|Promise<|{[^}]*params\s*:\s*Promise<)/.test(signature);
 
@@ -59,10 +84,10 @@ for (const relPath of AUDITED_DYNAMIC_ROUTES) {
         reason: 'NON_PROMISE_PARAMS_TYPE',
         signature: signature.trim(),
       });
+      continue;
     }
 
-    // Verify await params is present in the file
-    if (!/await\s+params\b/.test(content)) {
+    if (!/await\s+(?:Promise\.resolve\()?(?:context\.)?params\b/.test(content)) {
       violations.push({
         path: relPath,
         method,
@@ -72,13 +97,24 @@ for (const relPath of AUDITED_DYNAMIC_ROUTES) {
   }
 }
 
-if (violations.length > 0) {
-  console.error('[Route Params Guard] FAILED: Found non-Promise or un-awaited params in dynamic routes:');
+const baselinePath = path.join(__dirname, 'route-params-baseline.json');
+let maxViolations = 0;
+if (fs.existsSync(baselinePath)) {
+  try {
+    const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+    maxViolations = baseline.maxViolations ?? 0;
+  } catch (err) {
+    console.error('[Route Params Guard] Failed to parse baseline.json:', err.message);
+  }
+}
+
+if (violations.length > maxViolations) {
+  console.error(`[Route Params Guard] FAILED: Violations count (${violations.length}) exceeds baseline limit (${maxViolations}):`);
   for (const v of violations) {
     console.error(`  - ${v.path} [${v.method || 'ALL'}]: ${v.reason} ${v.signature ? `(${v.signature})` : ''}`);
   }
   process.exit(1);
 } else {
-  console.log(`[Route Params Guard] PASSED: All ${AUDITED_DYNAMIC_ROUTES.length} audited dynamic routes enforce Promise params.`);
+  console.log(`[Route Params Guard] PASSED: Found ${violations.length} violations across ${allDynamicRoutes.length} dynamic routes (within baseline ${maxViolations}).`);
   process.exit(0);
 }

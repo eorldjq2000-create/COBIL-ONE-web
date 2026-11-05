@@ -6,7 +6,7 @@ import { getTicketById } from '@/services/service/ticketService';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> | { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const authResult = await verifyUser(request);

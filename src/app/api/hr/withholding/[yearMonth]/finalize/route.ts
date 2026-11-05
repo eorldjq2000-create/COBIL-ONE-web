@@ -7,7 +7,7 @@ import { finalizeWithholdingReport } from '@/services/hr/withholding/withholding
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: Promise<{ yearMonth: string }> | { yearMonth: string } }
+  { params }: { params: Promise<{ yearMonth: string }> }
 ) {
   try {
     const authResult = await verifyUser(request);

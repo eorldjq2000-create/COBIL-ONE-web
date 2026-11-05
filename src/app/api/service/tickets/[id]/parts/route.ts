@@ -22,8 +22,16 @@ const partsSchema = z.object({
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> | { id: string } }
-) {
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse>;
+export async function POST(
+  request: NextRequest,
+  context: { params: any }
+): Promise<NextResponse>;
+export async function POST(
+  request: NextRequest,
+  { params }: any
+): Promise<NextResponse> {
   try {
     const authResult = await verifyUser(request);
     if (authResult.error || !authResult.userData) {

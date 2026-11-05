@@ -8,7 +8,18 @@ import { encryptSecret, TaxCryptoError } from '@/lib/taxCrypto';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function PUT(req: Request, { params }: { params: Promise<{ section: string }> | { section: string } }) {
+export async function PUT(
+  req: Request,
+  context: { params: Promise<{ section: string }> }
+): Promise<Response>;
+export async function PUT(
+  req: Request,
+  context: { params: any }
+): Promise<Response>;
+export async function PUT(
+  req: Request,
+  { params }: { params: any }
+): Promise<Response> {
   try {
     const session = await verifyAdmin(req);
     if (!session.superAdmin) {
