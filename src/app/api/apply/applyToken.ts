@@ -5,6 +5,7 @@ export interface ResumeTokenPayload {
   jobId: string;
   candidateId: string;
   resumeUrl: string;
+  photoUrl?: string;
   exp: number;
 }
 
@@ -18,7 +19,7 @@ export function getApplySecret(): string | null {
   if (!secret || typeof secret !== 'string' || secret.trim().length === 0) {
     return null;
   }
-  return secret.trim();
+  return crypto.createHash('sha256').update('apply-token:' + secret.trim()).digest('hex');
 }
 
 export function signResumeToken(payload: ResumeTokenPayload, secret: string): string {
@@ -30,7 +31,7 @@ export function signResumeToken(payload: ResumeTokenPayload, secret: string): st
 export function verifyResumeToken(
   token: unknown,
   secret: string,
-  expected: { company_code: string; jobId: string; candidateId: string; resumeUrl: string }
+  expected: { company_code: string; jobId: string; candidateId: string; resumeUrl: string; photoUrl?: string }
 ): { ok: boolean; reason?: string } {
   if (typeof token !== 'string' || !token) {
     return { ok: false, reason: 'TOKEN_MISSING' };
@@ -69,6 +70,12 @@ export function verifyResumeToken(
     parsed.resumeUrl !== expected.resumeUrl
   ) {
     return { ok: false, reason: 'TOKEN_MISMATCH' };
+  }
+
+  const expectedPhoto = expected.photoUrl?.trim() || undefined;
+  const parsedPhoto = parsed.photoUrl?.trim() || undefined;
+  if (expectedPhoto !== parsedPhoto) {
+    return { ok: false, reason: 'TOKEN_PHOTO_MISMATCH' };
   }
 
   return { ok: true };

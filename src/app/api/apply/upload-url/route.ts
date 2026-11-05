@@ -165,19 +165,10 @@ export async function POST(request: Request) {
     }), { expiresIn: 900 });
     result.resumeReadUrl = resumePath;
 
-    // Issue HMAC resumeToken for apply verification
-    const exp = Date.now() + 3600 * 1000;
-    result.resumeToken = signResumeToken({
-      company_code,
-      jobId,
-      candidateId,
-      resumeUrl: resumePath,
-      exp,
-    }, secret);
-
     // Photo URL (Optional)
+    let photoPath: string | undefined;
     if (safePhoto && photoContentType && finalPhotoSize !== undefined) {
-      const photoPath = `public/코빌원/${company_code}/${jobId}/${candidateId}_photo_${safePhoto}`;
+      photoPath = `public/코빌원/${company_code}/${jobId}/${candidateId}_photo_${safePhoto}`;
       result.photoUploadUrl = await getSignedUrl(s3Client, new PutObjectCommand({
         Bucket: bucketName,
         Key: photoPath,
@@ -186,6 +177,17 @@ export async function POST(request: Request) {
       }), { expiresIn: 900 });
       result.photoReadUrl = photoPath;
     }
+
+    // Issue HMAC resumeToken for apply verification
+    const exp = Date.now() + 3600 * 1000;
+    result.resumeToken = signResumeToken({
+      company_code,
+      jobId,
+      candidateId,
+      resumeUrl: resumePath,
+      photoUrl: photoPath,
+      exp,
+    }, secret);
 
     return NextResponse.json(result);
   } catch (err: any) {

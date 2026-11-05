@@ -126,6 +126,7 @@ export async function POST(request: Request) {
       jobId,
       candidateId,
       resumeUrl: data.resumeUrl,
+      photoUrl: data.photoUrl,
     });
     if (!tokenVerification.ok) {
       return NextResponse.json({ error: 'INVALID_INPUT', reason: tokenVerification.reason }, { status: 400 });
