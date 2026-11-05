@@ -8,6 +8,7 @@ import { buildBankProvider } from '@/lib/bank/providers/bankProviderFactory';
 import { getConnectionDoc, saveConnectionAccount, removeConnectionAccount } from '@/lib/codef/codefConnectionStore';
 import { maskAccountNumber } from '@/app/api/finance/bank/accounts/route';
 import { requireCorpNum } from '@/lib/finance/requireCorpNum';
+import { requireAddon, toAddonResponse } from '@/lib/addons/addonGate';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,10 +64,17 @@ export async function POST(req: NextRequest) {
 
     const compSnap = await db.doc(`Companies/${cc}`).get();
     const compData = compSnap.exists ? compSnap.data() : null;
-    const isAddonActive = compData?.activeModules?.addon_bank?.status === 'ACTIVE'
-      || compData?.bank_auto_enabled === true;
-    if (!isAddonActive && process.env.VERCEL_ENV === 'production') {
-      return NextResponse.json({ error: '은행 계좌 자동 수집 옵션 구독이 필요합니다.', code: 'ADDON_REQUIRED' }, { status: 403 });
+
+    const connDoc = await getConnectionDoc(cc, db);
+    const existingBankAccounts = (connDoc?.accounts || []).filter(
+      (a: any) => (a.kind || 'CARD') === 'BANK' && a.organization !== organization
+    );
+    const requestedCount = existingBankAccounts.length + 1;
+
+    const gateRes = await requireAddon(compData, 'addon_bank', { qty: requestedCount, db });
+    if (!gateRes.ok) {
+      const resp = toAddonResponse(gateRes);
+      if (resp) return resp;
     }
 
     const providerRes = await buildBankProvider({ db, env: process.env });

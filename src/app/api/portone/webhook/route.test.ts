@@ -167,21 +167,11 @@ describe('POST /api/portone/webhook', () => {
 
   it('Transaction.Cancelled: System_DLQ에 pgcancel_{paymentId}로 멱등 기록 및 자동 해지 안 함', async () => {
     const paymentId = 'pay_cancel_999';
-    const payload = JSON.stringify({
-      type: 'Transaction.Cancelled',
-      data: { paymentId, cancellationReason: 'PG_REFUND' },
-    });
-    const headers = createSignedHeaders(payload);
-    const req = new NextRequest('http://localhost/api/portone/webhook', {
-      method: 'POST',
-      headers,
-      body: payload,
-    });
+    const payload = JSON.stringify({ type: 'Transaction.Cancelled', data: { paymentId, cancellationReason: 'PG_REFUND' } });
+    const req = new NextRequest('http://localhost/api/portone/webhook', { method: 'POST', headers: createSignedHeaders(payload), body: payload });
 
     const db = createFakeDb({
-      [`PendingPayments/${paymentId}`]: {
-        type: 'subscription', status: 'SUCCESS', company_code: 'COMP-A',
-      },
+      [`PendingPayments/${paymentId}`]: { type: 'subscription', status: 'SUCCESS', company_code: 'COMP-A' },
       'Companies/COMP-A': { subscriptionStatus: 'ACTIVE' },
     });
     mocks.getAdminDb.mockReturnValue(db);

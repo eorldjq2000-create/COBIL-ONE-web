@@ -174,22 +174,16 @@ export async function restoreCouponRedemptionInTx(
   const [rSnap, cSnap] = await Promise.all([tx.get(redemptionRef), tx.get(couponRef)]);
 
   if (rSnap?.exists && rSnap.data()?.status === 'ACTIVE') {
-    tx.update(redemptionRef, {
-      status: 'REFUNDED',
-      refunded_at: now,
-    });
+    tx.update(redemptionRef, { status: 'REFUNDED', refunded_at: now });
     if (cSnap?.exists) {
       const cData = cSnap.data() || {};
       const currentCount = Number(cData.redemption_count || 0);
       const companyMap = (cData.company_redemptions || {}) as Record<string, number>;
       const currentComp = Number(companyMap[company_code] || 0);
 
-      const nextCount = Math.max(0, currentCount - 1);
-      const nextComp = Math.max(0, currentComp - 1);
-
       tx.update(couponRef, {
-        redemption_count: nextCount,
-        [`company_redemptions.${company_code}`]: nextComp,
+        redemption_count: Math.max(0, currentCount - 1),
+        [`company_redemptions.${company_code}`]: Math.max(0, currentComp - 1),
         updated_at: now,
       });
     }

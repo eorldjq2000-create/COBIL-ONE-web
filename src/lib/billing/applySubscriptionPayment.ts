@@ -116,7 +116,11 @@ export async function applySubscriptionPayment({
   const newPlanType = 'CUSTOM_MODULES';
   const companyUpdates: Record<string, unknown> = {
     planType: newPlanType, subscriptionStatus: 'ACTIVE', subscription_end_date: endDate,
-    billingCycle: 'MONTHLY', auto_renew: true, activeModules: buildActiveModules(selMods, now.toISOString()),
+    billingCycle: 'MONTHLY', auto_renew: true,
+    activeModules: {
+      ...(companyData.activeModules || {}),
+      ...buildActiveModules(selMods, now.toISOString(), pendingData.addon_quantities as Record<string, number> | undefined),
+    },
     subscription_revision: currentSubRev + 1, invite_quota_rev: currentInviteRev + 1,
     pending_payment_id: null, updated_at: now,
   };

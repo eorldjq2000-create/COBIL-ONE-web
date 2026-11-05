@@ -42,7 +42,7 @@ describe('/api/finance/bank/auto API endpoints', () => {
     mocks.checkWritePermission.mockResolvedValue(true);
     mocks.checkViewPermission.mockResolvedValue(true);
     mocks.mockDb.doc.mockReturnValue({
-      get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bank_auto_enabled: true, biz_no: '220-81-62517' }) }),
+      get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bank_auto_enabled: true, biz_no: '220-81-62517', activeModules: { addon_bank: { status: 'ACTIVE', qty: 2 } } }) }),
     });
   });
 
@@ -155,7 +155,7 @@ describe('/api/finance/bank/auto API endpoints', () => {
         provider: { registerAccount: mockRegister },
       });
       mocks.mockDb.doc.mockReturnValue({
-        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bank_auto_enabled: true, biz_no: '' }) }),
+        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ bank_auto_enabled: true, biz_no: '', activeModules: { addon_bank: { status: 'ACTIVE', qty: 2 } } }) }),
       });
 
       const req = new NextRequest('http://localhost:3000/api/finance/bank/auto/connection', {
