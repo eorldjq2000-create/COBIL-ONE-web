@@ -4,6 +4,10 @@ import type { GetInfoResult } from '../provider';
 import { TaxFlowError } from './errors';
 import { patchFromInfo, REFRESHABLE_STATES } from './refreshPlan';
 import { invoiceRefs, type FlowActor, type FlowDeps } from './types';
+import {
+  completeTaxInvoiceTokenLock,
+  refundTaxInvoiceTokenLock,
+} from '@/services/tokens/tokenConsumers';
 
 export interface RefreshResult {
   success: true;
@@ -47,17 +51,59 @@ export async function refreshInvoice(
   }
   const okInfo = info;
 
-  return deps.db.runTransaction(async (tx: any) => {
+  const refreshRes = await deps.db.runTransaction(async (tx: any) => {
     const curSnap = await tx.get(invRef);
     const cur = curSnap.exists ? (curSnap.data() as Record<string, unknown>) : null;
     if (!cur || cur.mgt_key !== mgtKey) {
-      return { success: true, invoice_id: invoiceId, issue_state: cur?.issue_state ?? null, nts_status: cur?.nts_status ?? null, changed: false };
+      return {
+        success: true as const,
+        invoice_id: invoiceId,
+        issue_state: cur?.issue_state ?? null,
+        nts_status: cur?.nts_status ?? null,
+        changed: false,
+        curState: null,
+        nextState: null,
+        lockKey: null,
+      };
     }
     const { patch, changed } = patchFromInfo(cur, okInfo, deps.nowMs());
     if (Object.keys(patch).length > 0) {
       tx.update(invRef, { ...patch, last_synced_at: deps.serverTimestamp() });
     }
     const next = { ...cur, ...patch };
-    return { success: true, invoice_id: invoiceId, issue_state: next.issue_state ?? null, nts_status: next.nts_status ?? null, changed };
+    const lockKey = (typeof cur.token_lock_key === 'string' && cur.token_lock_key)
+      ? cur.token_lock_key
+      : `tax-inv-${invoiceId}-attempt-${cur.issue_attempt || 1}`;
+
+    return {
+      success: true as const,
+      invoice_id: invoiceId,
+      issue_state: next.issue_state ?? null,
+      nts_status: next.nts_status ?? null,
+      changed,
+      curState: String(cur.issue_state ?? ''),
+      nextState: String(next.issue_state ?? ''),
+      lockKey,
+    };
   });
+
+  // TI-TOKEN-2: UNKNOWN 이면 예약 유지 후 refreshService가 ISSUED 시 확정·실패 시 환원
+  if (refreshRes.lockKey && refreshRes.curState && refreshRes.curState !== 'ISSUED') {
+    if (refreshRes.nextState === 'ISSUED') {
+      await completeTaxInvoiceTokenLock(deps.db, cc, refreshRes.lockKey);
+    } else if (refreshRes.nextState === 'FAILED' || refreshRes.nextState === 'CANCELED') {
+      await refundTaxInvoiceTokenLock(deps.db, cc, refreshRes.lockKey, {
+        description: '세금계산서 상태 새로고침 실패/취소 환원',
+        keyStatus: refreshRes.nextState === 'CANCELED' ? 'REFUNDED' : 'FAILED',
+      });
+    }
+  }
+
+  return {
+    success: true,
+    invoice_id: refreshRes.invoice_id,
+    issue_state: refreshRes.issue_state,
+    nts_status: refreshRes.nts_status,
+    changed: refreshRes.changed,
+  };
 }

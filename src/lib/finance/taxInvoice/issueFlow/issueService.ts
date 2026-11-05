@@ -6,9 +6,15 @@ import { TaxFlowError, type TaxFlowCode } from './errors';
 import { checkIdem, idemDone, idemRef, idemStart, replayOutcome } from './idempotency';
 import { duplicateIds, issueOutcome, planIssueStart, type IssueStartPlan } from './issuePlan';
 import { buyerSnapshot, supplierFromCompany, type BuyerInput } from './snapshots';
-import { invoiceRefs, providerLabel, type FlowActor, type FlowDeps } from './types';
+import { invoiceRefs, providerLabel, type FlowActor, type FlowDeps, type StoredOutcome } from './types';
 import { ALLOWED_ISSUE_STATE_TRANSITIONS } from '../providerState';
-import { checkTaxInvoiceTokenBalance, consumeTaxInvoiceTokens } from '@/services/tokens/tokenConsumers';
+import {
+  checkTaxInvoiceTokenBalance,
+  reserveTaxInvoiceTokenLockInTx,
+  completeTaxInvoiceTokenLock,
+  refundTaxInvoiceTokenLock,
+  type ReserveTaxInvoiceTokenResult,
+} from '@/services/tokens/tokenConsumers';
 
 /** 발행 결과 반영 가능 여부 — 조회가 먼저 UNKNOWN 으로 바꿨어도 같은 관리번호면 단조 전이 안에서 반영 */
 export function canRecord(current: unknown, next: unknown): boolean {
@@ -88,33 +94,75 @@ export async function issueInvoice(deps: FlowDeps, actor: FlowActor, input: Issu
 
     let dupConfirm: Record<string, unknown> = {};
     if (!plan.isModify) {
-      const dupSnap = await tx.get(companyRef.collection('TaxInvoices').where('write_date', '==', plan.writeDate).limit(200));
+      const dupQuery = companyRef.collection('TaxInvoices').where('write_date', '==', plan.writeDate);
+      const dupSnap = await tx.get(typeof dupQuery.limit === 'function' ? dupQuery.limit(200) : dupQuery);
       const candidates: CandidateInvoiceDocument[] = dupSnap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
       const ids = duplicateIds(input.invoiceId, plan, doc.supply_amount as number, candidates);
       if (ids.length > 0 && !input.confirmDuplicate) throw new TaxFlowError('DUPLICATE_SUSPECTED', { ids });
       if (ids.length > 0) dupConfirm = { no_dup_confirmed_by: actor.uid, no_dup_confirmed_at: deps.serverTimestamp() };
     }
-    tx.update(invRef, { ...startPatch(deps, actor, plan, supplier), ...dupConfirm });
-    tx.set(idem, idemStart('issue', input.invoiceId, actor.uid, deps.serverTimestamp()));
-    return { plan, supplier };
-  });
 
-  if ('replay' in started && started.replay) return replayOutcome(started.replay);
-  const { plan, supplier } = started as { plan: IssueStartPlan; supplier: { corp_num: string } };
-  const outcome = await callAndRecord(deps, actor.cc, input.invoiceId, plan, supplier.corp_num, idem);
-  if (!outcome.ok) throw new TaxFlowError(outcome.code as TaxFlowCode, outcome.detail);
-
-  // TI-TOKEN-1: 발행 성공 확정 시에만 토큰 차감 (멱등 키: 세금계산서 id + 발행 차수)
-  if (outcome.body?.state === 'ISSUED') {
+    // 모든 조회가 끝난 후 토큰 예약 (Firestore 트랜잭션 읽기-쓰기 순서 준수)
+    // TI-TOKEN-2: 발행 시작 트랜잭션에서 토큰 예약 (동시 요청 방어 및 원자성 보장)
+    let tokenReservation: ReserveTaxInvoiceTokenResult;
     try {
-      await consumeTaxInvoiceTokens(deps.db, actor.cc, {
+      tokenReservation = await reserveTaxInvoiceTokenLockInTx(tx, deps.db, actor.cc, {
         invoiceId: input.invoiceId,
         attempt: plan.attempt,
         uid: actor.uid,
+        tokens: balanceCheck.required,
       });
-    } catch {}
+    } catch (tokenErr: any) {
+      if (tokenErr?.code === 'INSUFFICIENT_TOKENS' || tokenErr?.message?.includes('Insufficient')) {
+        throw new TaxFlowError('INSUFFICIENT_TOKENS', {
+          balance: tokenErr.balance ?? 0,
+          required: balanceCheck.required,
+        });
+      }
+      throw tokenErr;
+    }
+
+    tx.update(invRef, {
+      ...startPatch(deps, actor, plan, supplier),
+      token_lock_key: tokenReservation.idempotencyKey,
+      ...dupConfirm,
+    });
+    tx.set(idem, idemStart('issue', input.invoiceId, actor.uid, deps.serverTimestamp()));
+    return { plan, supplier, tokenReservation };
+  });
+
+  if ('replay' in started && started.replay) return replayOutcome(started.replay);
+  const { plan, supplier, tokenReservation } = started as {
+    plan: IssueStartPlan;
+    supplier: { corp_num: string };
+    tokenReservation: ReserveTaxInvoiceTokenResult;
+  };
+  const lockKey = tokenReservation.idempotencyKey;
+  let outcome: StoredOutcome;
+  try {
+    outcome = await callAndRecord(deps, actor.cc, input.invoiceId, plan, supplier.corp_num, idem);
+  } catch (callErr) {
+    await refundTaxInvoiceTokenLock(deps.db, actor.cc, lockKey, {
+      description: '전자세금계산서 공급자 호출 오류 환원',
+      keyStatus: 'FAILED',
+    });
+    throw callErr;
   }
 
+  if (outcome.ok) {
+    // 1. ISSUED 면 확정
+    await completeTaxInvoiceTokenLock(deps.db, actor.cc, lockKey);
+  } else if (outcome.code === 'PROVIDER_RESULT_UNKNOWN' || outcome.detail?.issue_state === 'UNKNOWN') {
+    // 2. UNKNOWN 이면 예약 유지
+  } else {
+    // 3. 확실한 실패면 환원
+    await refundTaxInvoiceTokenLock(deps.db, actor.cc, lockKey, {
+      description: '전자세금계산서 발행 실패 환원',
+      keyStatus: 'FAILED',
+    });
+  }
+
+  if (!outcome.ok) throw new TaxFlowError(outcome.code as TaxFlowCode, outcome.detail);
   return outcome.body;
 }
 

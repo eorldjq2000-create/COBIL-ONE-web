@@ -139,7 +139,11 @@ export function issueOutcome(
     patch: {
       issue_state: 'FAILED',
       nts_sync_due: false,
-      issue_error: { code: result.code, message: result.message.slice(0, 200), vendor_code: result.vendorCode },
+      issue_error: {
+        code: result.code,
+        message: result.message.slice(0, 200),
+        ...(result.vendorCode !== undefined ? { vendor_code: result.vendorCode } : {}),
+      },
     },
     outcome: {
       ok: false,
@@ -148,7 +152,7 @@ export function issueOutcome(
         ...base,
         issue_state: 'FAILED',
         provider_code: result.code,
-        retryable: result.retryable,
+        ...(result.retryable !== undefined ? { retryable: result.retryable } : {}),
         provider_message: result.message.slice(0, 200),
       },
       body: {},

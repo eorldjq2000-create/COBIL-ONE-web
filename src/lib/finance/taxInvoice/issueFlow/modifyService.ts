@@ -8,7 +8,13 @@ import { planIssueStart, type IssueStartPlan } from './issuePlan';
 import { callAndRecord, startPatch } from './issueService';
 import { singleItem, supplierFromCompany } from './snapshots';
 import { invoiceRefs, type FlowActor, type FlowDeps, type StoredOutcome } from './types';
-import { checkTaxInvoiceTokenBalance, consumeTaxInvoiceTokens } from '@/services/tokens/tokenConsumers';
+import {
+  checkTaxInvoiceTokenBalance,
+  getTaxInvoiceTokenPrice,
+  reserveTaxInvoiceTokenLocksInTx,
+  completeTaxInvoiceTokenLock,
+  refundTaxInvoiceTokenLock,
+} from '@/services/tokens/tokenConsumers';
 
 export interface ModifyInput {
   invoiceId: string;
@@ -28,25 +34,21 @@ function itemsFor(pd: PlannedModificationDocument, fallbackName: string): TaxInv
 
 function modifyDoc(org: Record<string, unknown>, pd: PlannedModificationDocument, groupId: string, actor: FlowActor, ts: unknown) {
   const orgItems = Array.isArray(org.items) ? (org.items as TaxInvoiceItem[]) : [];
+  const firstName = orgItems[0]?.name || (orgItems[0] as any)?.item_name || '수정세금계산서';
   return {
+    branch_id: org.branch_id ?? null,
     type: '매출',
-    client: typeof org.client === 'string' ? org.client : '',
-    ...(typeof org.client_id === 'string' ? { client_id: org.client_id } : {}),
-    date: pd.write_date,
-    supply_amount: pd.supply_amount,
-    tax_amount: pd.tax_amount,
-    tax_type: pd.tax_type,
-    status: 'ISSUE_PENDING',
-    app_no: '',
     issue_type: 'MODIFY',
     modify_code: pd.modify_code,
-    modify_idx: pd.modify_idx,
+    org_nts_confirm_no: pd.org_nts_confirm_no,
     modify_group_id: groupId,
-    org_invoice_id: pd.org_invoice_id,
-    org_nts_confirm_no: pd.org_nts_confirm_no ?? null,
-    items: itemsFor(pd, orgItems[0]?.name ?? ''),
-    buyer_snapshot: (pd.buyer_snapshot ?? org.buyer_snapshot) as PartySnapshot,
-    branch_uid: org.branch_uid ?? null,
+    date: pd.write_date,
+    write_date: pd.write_date,
+    supply_amount: pd.supply_amount,
+    tax_amount: pd.tax_amount,
+    tax_type: org.tax_type === 'ZERO_TAX' ? 'ZERO_TAX' : 'TAX',
+    items: itemsFor(pd, firstName),
+    buyer_snapshot: org.buyer_snapshot,
     created_at: ts,
     created_by: actor.uid,
   };
@@ -54,7 +56,8 @@ function modifyDoc(org: Record<string, unknown>, pd: PlannedModificationDocument
 
 export async function modifyInvoice(deps: FlowDeps, actor: FlowActor, input: ModifyInput) {
   // TI-TOKEN-1: 수정 발행 전 토큰 잔액 확인
-  const balanceCheck = await checkTaxInvoiceTokenBalance(deps.db, actor.cc);
+  const pricePerIssue = await getTaxInvoiceTokenPrice(deps.db);
+  const balanceCheck = await checkTaxInvoiceTokenBalance(deps.db, actor.cc, pricePerIssue);
   if (!balanceCheck.ok) {
     throw new TaxFlowError('INSUFFICIENT_TOKENS', {
       balance: balanceCheck.balance,
@@ -105,34 +108,68 @@ export async function modifyInvoice(deps: FlowDeps, actor: FlowActor, input: Mod
       const plan = planIssueStart({ invoiceId: ref.id, doc: data, today, holidays: [], buyer: null, supplier, itemName: '' });
       return { ref, data, plan };
     });
-    for (const d of docs) tx.set(d.ref, { ...d.data, ...startPatch(deps, actor, d.plan, supplier) });
+
+    const lockResults = await reserveTaxInvoiceTokenLocksInTx(
+      tx,
+      deps.db,
+      actor.cc,
+      docs.map((d) => ({
+        invoiceId: d.ref.id,
+        attempt: d.plan.attempt,
+        uid: actor.uid,
+        tokens: pricePerIssue,
+      }))
+    );
+    const lockKeys = lockResults.map((r) => r.idempotencyKey);
+
+    for (let i = 0; i < docs.length; i++) {
+      const d = docs[i];
+      tx.set(d.ref, {
+        ...d.data,
+        ...startPatch(deps, actor, d.plan, supplier),
+        token_lock_key: lockKeys[i],
+      });
+    }
+
     tx.update(invRef, { modify_count: count, last_modify_group_id: groupId, ...(full ? { modify_full_negated: true } : {}) });
     tx.set(idem, idemStart('modify', input.invoiceId, actor.uid, ts));
-    return { groupId, supplier, docs: docs.map((d) => ({ id: d.ref.id as string, plan: d.plan })) };
+    return {
+      groupId,
+      supplier,
+      docs: docs.map((d, i) => ({ id: d.ref.id as string, plan: d.plan, lockKey: lockKeys[i] })),
+    };
   });
 
   if ('replay' in started && started.replay) return replayOutcome(started.replay);
-  const { groupId, supplier, docs } = started as { groupId: string; supplier: PartySnapshot; docs: { id: string; plan: IssueStartPlan }[] };
+  const { groupId, supplier, docs } = started as {
+    groupId: string;
+    supplier: PartySnapshot;
+    docs: { id: string; plan: IssueStartPlan; lockKey: string }[];
+  };
 
   const documents: { invoice_id: string; issue_state: string }[] = [];
   let failure: StoredOutcome | null = null;
   for (const d of docs) {
     if (failure) {
       await markSkipped(deps, actor.cc, d.id, d.plan.mgtKey);
+      await refundTaxInvoiceTokenLock(deps.db, actor.cc, d.lockKey, {
+        description: '수정세금계산서 연속 발행 스킵 환원',
+        keyStatus: 'FAILED',
+      });
       documents.push({ invoice_id: d.id, issue_state: 'FAILED' });
       continue;
     }
     const outcome = await callAndRecord(deps, actor.cc, d.id, d.plan, supplier.corp_num, null);
     documents.push({ invoice_id: d.id, issue_state: outcome.ok ? 'ISSUED' : String(outcome.detail?.issue_state ?? 'UNKNOWN') });
     if (outcome.ok) {
-      try {
-        await consumeTaxInvoiceTokens(deps.db, actor.cc, {
-          invoiceId: d.id,
-          attempt: d.plan.attempt,
-          uid: actor.uid,
-        });
-      } catch {}
+      await completeTaxInvoiceTokenLock(deps.db, actor.cc, d.lockKey);
+    } else if (outcome.code === 'PROVIDER_RESULT_UNKNOWN' || outcome.detail?.issue_state === 'UNKNOWN') {
+      failure = outcome;
     } else {
+      await refundTaxInvoiceTokenLock(deps.db, actor.cc, d.lockKey, {
+        description: '수정세금계산서 발행 실패 환원',
+        keyStatus: 'FAILED',
+      });
       failure = outcome;
     }
   }
