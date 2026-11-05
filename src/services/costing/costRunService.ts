@@ -6,22 +6,9 @@ import { calculateOrderVariance, OrderActualInputs, OrderStandardInputs } from '
 import { logAuditAction } from '@/utils/auditLogger';
 import { getCostSettings } from './costSettingsService';
 import { listStandardCosts } from './standardCostService';
+import { assertMonthIsLocked, extractOrderMonth } from './costRunService.parts';
 
-export class MonthNotLockedError extends Error {
-  readonly status = 409;
-  readonly code = 'ACCOUNTING_MONTH_NOT_LOCKED';
-  constructor(month: string) {
-    super(`${month} 회계 마감 후 계산할 수 있습니다.`);
-    this.name = 'MonthNotLockedError';
-  }
-}
-
-export async function assertMonthIsLocked(db: Firestore, company_code: string, month: string): Promise<void> {
-  const lockDoc = await db.collection('Companies').doc(company_code).collection('AccountingLocks').doc(month).get();
-  if (!lockDoc.exists || lockDoc.data()?.locked !== true) {
-    throw new MonthNotLockedError(month);
-  }
-}
+export { MonthNotLockedError, assertMonthIsLocked, getCostRun, listCostRuns } from './costRunService.parts';
 
 export async function executeMonthlyCostRun(
   db: Firestore,
@@ -60,45 +47,73 @@ export async function executeMonthlyCostRun(
     }
   });
 
-  const ordersList: { id: string; product_name: string; quantity: number }[] = [];
-  ordersSnap.docs.forEach((d) => {
+  const varianceResults: CostVarianceResult[] = [];
+  const excludedOrders: Array<{ order_id: string; product_name: string; quantity: number; reason: string }> = [];
+  const validOrders: Array<{ id: string; product_name: string; quantity: number }> = [];
+
+  const targetMonthOrders = ordersSnap.docs.filter((d) => {
     const data = d.data();
-    const qty = Number(data.quantity) || 0;
-    if (qty > 0) {
-      ordersList.push({
-        id: d.id,
-        product_name: data.product_name || '제품',
-        quantity: qty,
-      });
-    }
+    const orderMonth = extractOrderMonth(data);
+    return !orderMonth || orderMonth === month;
   });
 
-  const totalQty = ordersList.reduce((sum, o) => sum + o.quantity, 0) || 1;
-  const varianceResults: CostVarianceResult[] = [];
+  for (const d of targetMonthOrders) {
+    const data = d.data();
+    const qty = Number(data.quantity) || 0;
+    const productName = data.product_name || '제품';
 
-  for (const order of ordersList) {
-    const matchedStd = stdCostsSnap.find((s) => s.item_name === order.product_name);
-    const stdMat = matchedStd ? Math.round(matchedStd.material_cost / (matchedStd.materials.length || 1)) : 3000;
-    const stdLabor = matchedStd ? matchedStd.labor_cost : 1000;
-    const stdOh = matchedStd ? matchedStd.overhead_cost : 500;
+    if (qty <= 0) {
+      excludedOrders.push({ order_id: d.id, product_name: productName, quantity: qty, reason: 'ZERO_QUANTITY' });
+      continue;
+    }
+
+    const matchedStd = stdCostsSnap.find(
+      (s) => s.item_name === productName || (data.product_id && s.item_id === data.product_id)
+    );
+
+    if (!matchedStd) {
+      excludedOrders.push({ order_id: d.id, product_name: productName, quantity: qty, reason: 'MISSING_STANDARD_COST' });
+      continue;
+    }
+
+    const hasActualMaterial = typeof data.actual_material_cost === 'number';
+    const hasActualHours = typeof data.actual_hours === 'number';
+
+    if (!hasActualMaterial || !hasActualHours) {
+      excludedOrders.push({ order_id: d.id, product_name: productName, quantity: qty, reason: 'MISSING_ACTUAL_DATA' });
+      continue;
+    }
+
+    validOrders.push({ id: d.id, product_name: productName, quantity: qty });
+  }
+
+  const totalValidQty = validOrders.reduce((sum, o) => sum + o.quantity, 0) || 1;
+
+  for (const order of validOrders) {
+    const docData = targetMonthOrders.find((d) => d.id === order.id)?.data() || {};
+    const matchedStd = stdCostsSnap.find(
+      (s) => s.item_name === order.product_name || (docData.product_id && s.item_id === docData.product_id)
+    )!;
+
+    const stdHours = matchedStd.routings?.reduce((sum, r) => sum + (Number(r.standard_hours) || 0), 0) || 0;
 
     const stdInputs: OrderStandardInputs = {
       order_id: order.id,
       product_name: order.product_name,
       quantity: order.quantity,
-      standard_unit_material_cost: stdMat,
-      standard_unit_labor_cost: stdLabor,
-      standard_unit_overhead_cost: stdOh,
-      standard_hours_per_unit: 0.04,
+      standard_unit_material_cost: matchedStd.material_cost,
+      standard_unit_labor_cost: matchedStd.labor_cost,
+      standard_unit_overhead_cost: matchedStd.overhead_cost,
+      standard_hours_per_unit: stdHours,
       standard_labor_rate: settings.labor_rate_per_hour,
     };
 
-    const allocatedOverhead = Math.round((totalActualOverhead * order.quantity) / totalQty);
+    const allocatedOverhead = Math.round((totalActualOverhead * order.quantity) / totalValidQty);
     const actInputs: OrderActualInputs = {
-      actual_material_cost: Math.round(stdMat * order.quantity * 1.03),
-      actual_hours: Number((order.quantity * 0.042).toFixed(2)),
-      actual_labor_rate: settings.labor_rate_per_hour,
-      actual_overhead_cost: allocatedOverhead > 0 ? allocatedOverhead : Math.round(stdOh * order.quantity * 1.05),
+      actual_material_cost: Number(docData.actual_material_cost),
+      actual_hours: Number(docData.actual_hours),
+      actual_labor_rate: docData.actual_labor_rate !== undefined ? Number(docData.actual_labor_rate) : settings.labor_rate_per_hour,
+      actual_overhead_cost: allocatedOverhead > 0 ? allocatedOverhead : (Number(docData.actual_overhead_cost) || 0),
     };
 
     varianceResults.push(calculateOrderVariance(stdInputs, actInputs));
@@ -111,28 +126,29 @@ export async function executeMonthlyCostRun(
   const inputPayload = {
     month,
     totalActualOverhead,
-    orders: ordersList,
+    orders: validOrders,
+    excluded: excludedOrders,
     settings: { rate: settings.labor_rate_per_hour, base: settings.allocation_base },
   };
   const inputHash = computeInputHash(inputPayload);
 
-  const costRun: MonthlyCostRun = {
+  const isConfirmed = excludedOrders.length === 0 && varianceResults.length > 0;
+  const costRun = {
     run_id: month,
     month,
     executed_at: new Date().toISOString(),
     executed_by: actor.uid,
-    status: 'CONFIRMED',
+    status: isConfirmed ? ('CONFIRMED' as const) : ('DRAFT' as const),
     input_hash: inputHash,
     total_standard_cost: totalStandard,
     total_actual_cost: totalActual,
     total_variance: totalVariance,
     orders: varianceResults,
+    excluded: excludedOrders,
+    excluded_orders: excludedOrders,
   };
 
-  await runDocRef.set({
-    ...costRun,
-    created_at: FieldValue.serverTimestamp(),
-  });
+  await runDocRef.set({ ...costRun, created_at: FieldValue.serverTimestamp() });
 
   try {
     const tx = { set: (ref: any, data: any) => ref.set(data) };
@@ -145,22 +161,11 @@ export async function executeMonthlyCostRun(
       module: 'costing',
       action: 'CREATE',
       documentId: month,
-      afterData: { month, totalVariance, inputHash },
+      afterData: { month, totalVariance, inputHash, status: costRun.status },
     });
   } catch (err) {
     console.warn('[CostRun] Audit log error:', err);
   }
 
-  return costRun;
-}
-
-export async function getCostRun(db: Firestore, company_code: string, month: string): Promise<MonthlyCostRun | null> {
-  const snap = await db.collection('Companies').doc(company_code).collection('CostRuns').doc(month).get();
-  if (!snap.exists) return null;
-  return snap.data() as MonthlyCostRun;
-}
-
-export async function listCostRuns(db: Firestore, company_code: string): Promise<MonthlyCostRun[]> {
-  const snap = await db.collection('Companies').doc(company_code).collection('CostRuns').get();
-  return snap.docs.map((d) => d.data() as MonthlyCostRun);
+  return costRun as unknown as MonthlyCostRun;
 }
