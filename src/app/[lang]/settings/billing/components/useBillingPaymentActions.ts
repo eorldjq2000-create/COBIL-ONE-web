@@ -86,7 +86,15 @@ export function useBillingPaymentActions({
         apiFetch, selectedModules, filteredSeats, totalAmount: subscriptionTotal.appliedCredits,
         idempotencyKey, attemptKeyRef, adjustShortfall, t,
       })
-      if (subscriptionTotal.finalPrice === 0) { await creditPay(); return }
+      if (subscriptionTotal.finalPrice === 0) {
+        const hasAddon = Object.entries(selectedModules || {}).some(([k, v]) => k.startsWith('addon_') && Boolean(v))
+        if (hasAddon) {
+          toast.error(t('부가 옵션은 카드 결제로만 구매·갱신할 수 있습니다.'))
+          return
+        }
+        await creditPay()
+        return
+      }
 
       const activeCoupon = passedCouponCode || defaultCoupon
       const prepareBody: Record<string, unknown> = { selectedModules }

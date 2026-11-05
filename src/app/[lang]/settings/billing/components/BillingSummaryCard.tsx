@@ -16,6 +16,7 @@ interface BillingSummaryCardProps {
   formatCurrency: (value: number) => string; t: (key: string) => string
   extraSeatAmount?: number; extraSeatsDetail?: ExtraSeatDetailItem[]; subscriptionEndDate?: unknown
   seatShortfall?: boolean; userRole?: string | null; couponCode?: string; couponDiscount?: number
+  hasAddonSelected?: boolean
 }
 
 function parseEndDate(raw: unknown): { dateStr: string; isFuture: boolean } | null {
@@ -36,13 +37,15 @@ export function BillingSummaryCard({
   finalPrice, invalid = false, isChargingTokens, onAgreePenaltyChange, onChargeTokens,
   onSubscribe, serviceCredits, formatCurrency, t, extraSeatAmount = 0, extraSeatsDetail = [],
   subscriptionEndDate, seatShortfall = false, userRole, couponCode, couponDiscount = 0,
+  hasAddonSelected = false,
 }: BillingSummaryCardProps) {
   const { appUser } = useAuth()
   const effectiveRole = userRole !== undefined ? userRole : appUser?.role
   const consent: CheckoutConsent = (typeof agreePenalty === 'object' && agreePenalty !== null)
     ? (agreePenalty as CheckoutConsent)
     : { agreed: Boolean(agreePenalty), buyer: { is_business: false } }
-  const canSubscribe = consent.agreed && !invalid && !seatShortfall
+  const isCreditBlockedByAddon = finalPrice === 0 && Boolean(hasAddonSelected)
+  const canSubscribe = consent.agreed && !invalid && !seatShortfall && !isCreditBlockedByAddon
   const endInfo = parseEndDate(subscriptionEndDate)
   const shouldShowExpirationNotice = finalPrice > 0 && Boolean(endInfo?.isFuture)
 
@@ -123,6 +126,12 @@ export function BillingSummaryCard({
           </div>
         )}
 
+        {isCreditBlockedByAddon && (
+          <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300 font-medium">
+            <span>⚠️ {t('부가 옵션은 카드 결제로만 구매·갱신할 수 있습니다')}</span>
+          </div>
+        )}
+
         <CheckoutConsentBox consent={consent} onChange={onAgreePenaltyChange} userRole={effectiveRole} t={t} />
 
         <button
@@ -133,7 +142,7 @@ export function BillingSummaryCard({
           }`}
         >
           <CheckCircle2 className="w-5 h-5" />
-          {t('결제 및 구독 활성화')}
+          {isCreditBlockedByAddon ? t('부가 옵션은 카드 결제 필요') : t('결제 및 구독 활성화')}
         </button>
 
         <div className="mt-3 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs">

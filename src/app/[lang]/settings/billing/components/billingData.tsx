@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Box, Calculator, CreditCard, FileText, Truck, Users } from 'lucide-react'
 import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing'
-import { ALL_CATALOG_ITEMS, isAddonModule } from '@/lib/subscription/moduleCatalog'
+import { ALL_CATALOG_ITEMS, MODULE_CATALOG, isAddonModule } from '@/lib/subscription/moduleCatalog'
+import { normalizeAndSumAddons } from '@/app/api/portone/prepare-subscription/addonNormalization'
 
 export interface BillingModule {
   id: string
@@ -43,7 +44,18 @@ const MODULE_ICONS: Record<string, ReactNode> = {
   addon_bank: <CreditCard className="w-5 h-5" />,
 }
 
-export const DEFAULT_MODULES: BillingModule[] = ALL_CATALOG_ITEMS.map((module) => ({
+export const DEFAULT_ALL_MODULES: BillingModule[] = ALL_CATALOG_ITEMS.map((module) => ({
+  id: module.id,
+  nameKey: module.nameKey,
+  name: module.name,
+  price: module.price,
+  required: false,
+  icon: MODULE_ICONS[module.id] ?? <Box className="w-5 h-5" />,
+  descKey: module.descKey,
+  desc: module.desc,
+}))
+
+export const DEFAULT_MODULES: BillingModule[] = MODULE_CATALOG.map((module) => ({
   id: module.id,
   nameKey: module.nameKey,
   name: module.name,
@@ -61,11 +73,28 @@ const pricingFields: Record<string, { price: string; discount: string }> = Objec
   ])
 )
 
+export function getConfiguredAllModules(pricing: any, isAutoScrapingReady: boolean): BillingModule[] {
+  return DEFAULT_ALL_MODULES.map(module => {
+    const fields = pricingFields[module.id]
+    const originalPrice = pricing?.[fields?.price] ?? module.price
+    const discountRate = pricing?.[fields?.discount] ?? 0
+    return {
+      ...module,
+      originalPrice,
+      discountRate,
+      price: originalPrice * (1 - discountRate / 100),
+      desc: module.id === 'finance' && !isAutoScrapingReady
+        ? '수동 장부 및 엑셀 내역 관리 (자동 스크래핑 API 연동 대기중)'
+        : module.desc,
+    }
+  })
+}
+
 export function getConfiguredModules(pricing: any, isAutoScrapingReady: boolean): BillingModule[] {
   return DEFAULT_MODULES.map(module => {
     const fields = pricingFields[module.id]
-    const originalPrice = pricing[fields.price] ?? module.price
-    const discountRate = pricing[fields.discount] ?? 0
+    const originalPrice = pricing?.[fields?.price] ?? module.price
+    const discountRate = pricing?.[fields?.discount] ?? 0
     return {
       ...module,
       originalPrice,
@@ -94,19 +123,17 @@ export function calculateSubscriptionTotal(
   modules: BillingModule[],
   selectedModules: Record<string, any>,
   serviceCredits: number,
-  extraAmount: number = 0
+  extraAmount: number = 0,
+  activeModules?: Record<string, any>,
+  addonQuantities?: Record<string, any>,
+  pricingConfig?: Record<string, any>
 ) {
-  let addonAmount = 0;
-  for (const mod of modules) {
-    if (isAddonModule(mod.id)) {
-      const sel = selectedModules?.[mod.id];
-      if (sel) {
-        const rawQ = typeof sel === 'number' ? sel : (typeof sel === 'object' && sel !== null && 'qty' in sel ? Number(sel.qty) : 1);
-        const qty = Math.min(50, Math.max(1, Math.floor(rawQ || 1)));
-        addonAmount += mod.price * qty;
-      }
-    }
-  }
+  const { addonAmount } = normalizeAndSumAddons({
+    selectedModules,
+    addonQuantities,
+    activeModules,
+    pricingConfig,
+  });
   const baseModules = modules.filter((m) => !isAddonModule(m.id));
   return computeSubscriptionTotal(baseModules, selectedModules, serviceCredits, undefined, extraAmount + addonAmount);
 }
