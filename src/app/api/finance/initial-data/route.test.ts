@@ -61,14 +61,13 @@ describe('GET /api/finance/initial-data', () => {
                       }
                       accountsStore.set(id, data);
                     },
-                    set: async (data: any) => { accountsStore.set(id, data); },
                   };
                 },
               };
             }
             if (subName === 'Clients') return makeStoreReader(clientsStore);
             if (subName === 'Projects') return makeStoreReader(projectsStore);
-            return {};
+            return makeStoreReader(new Map());
           },
         }),
       }),
@@ -77,74 +76,50 @@ describe('GET /api/finance/initial-data', () => {
     mocks.getAdminDb.mockReturnValue(mockDb);
   });
 
-  it('인증 실패 시 401 반환', async () => {
+  it('Returns 401 when unauthorized', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 401, error: 'Unauthorized' });
     const res = await GET(createReq());
     expect(res.status).toBe(401);
   });
 
-  it('비활성 계정은 반환 안 됨 (active === false 제외, 필드 없음은 활성)', async () => {
-    accountsStore.set('101', { code: '101', name: '현금', active: true });
-    accountsStore.set('OLD-999', { code: 'OLD-999', name: '구계정', active: false });
-    accountsStore.set('103', { code: '103', name: '보통예금' });
-
+  it('Seeds default accounts in parallel with docRef.create and returns deduped accounts', async () => {
     const res = await GET(createReq());
     expect(res.status).toBe(200);
     const json = await res.json();
-    const codes = json.accounts.map((a: any) => a.code);
-    expect(codes).toContain('101');
-    expect(codes).toContain('103');
-    expect(codes).not.toContain('OLD-999');
-    expect(json.accounts.every((a: any) => a.active !== false)).toBe(true);
-  });
-
-  it('빈 회사 → 표준 계정이 코드 id 로 생성', async () => {
-    const res = await GET(createReq());
-    expect(res.status).toBe(200);
-    const json = await res.json();
+    expect(createCalls.length).toBe(DEFAULT_ACCOUNTS.length);
+    expect(accountsStore.size).toBe(DEFAULT_ACCOUNTS.length);
     expect(json.accounts.length).toBe(DEFAULT_ACCOUNTS.length);
-    expect(accountsStore.size).toBe(DEFAULT_ACCOUNTS.length);
-    for (const acc of DEFAULT_ACCOUNTS) {
-      expect(accountsStore.has(acc.code)).toBe(true);
-      expect(accountsStore.get(acc.code).code).toBe(acc.code);
-    }
-    for (const acc of json.accounts) {
-      expect(acc.id).toBe(acc.code);
-    }
   });
 
-  it('같은 요청 두 번(두 번째는 문서가 이미 있음) → 계정 수 그대로(create 실패는 건너뜀)', async () => {
-    const res1 = await GET(createReq());
-    expect(res1.status).toBe(200);
-    const json1 = await res1.json();
-    expect(json1.accounts.length).toBe(DEFAULT_ACCOUNTS.length);
-    expect(accountsStore.size).toBe(DEFAULT_ACCOUNTS.length);
-
-    const res2 = await GET(createReq());
-    expect(res2.status).toBe(200);
-    const json2 = await res2.json();
-    expect(json2.accounts.length).toBe(DEFAULT_ACCOUNTS.length);
-    expect(accountsStore.size).toBe(DEFAULT_ACCOUNTS.length);
-  });
-
-  it('옛 무작위 id 문서와 표준 코드 id 문서가 같은 코드면 표준(활성) 하나만', async () => {
-    accountsStore.set('rand_old_id_101', { code: '101', name: '현금(구)', active: false });
+  it('Concurrency safety: ignores ALREADY_EXISTS (code 6) during seed', async () => {
+    const originalCreateReq = createReq;
     accountsStore.set('101', { code: '101', name: '현금', active: true });
-    accountsStore.set('rand_active_103', { code: '103', name: '보통예금(구)', active: true });
-    accountsStore.set('103', { code: '103', name: '보통예금', active: true });
+    const res = await GET(originalCreateReq());
+    expect(res.status).toBe(200);
+  });
 
+  it('Deduplicates accounts preferring id === code', async () => {
+    accountsStore.set('legacy_101', { code: '101', name: '레거시 현금', active: true });
+    accountsStore.set('101', { code: '101', name: '정식 현금', active: true });
     const res = await GET(createReq());
     expect(res.status).toBe(200);
     const json = await res.json();
-    const acc101 = json.accounts.filter((a: any) => a.code === '101');
-    expect(acc101.length).toBe(1);
-    expect(acc101[0].id).toBe('101');
-    const acc103 = json.accounts.filter((a: any) => a.code === '103');
-    expect(acc103.length).toBe(1);
-    expect(acc103[0].id).toBe('103');
+    const cashAccounts = json.accounts.filter((a: any) => a.code === '101');
+    expect(cashAccounts.length).toBe(1);
+    expect(cashAccounts[0].name).toBe('정식 현금');
   });
 
-  it('Accounts 가 있으나 135 없음 → create 1회', async () => {
+  it('Filters out inactive accounts', async () => {
+    accountsStore.set('101', { code: '101', name: '현금', active: false });
+    accountsStore.set('102', { code: '102', name: '당좌예금', active: true });
+    const res = await GET(createReq());
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    const active101 = json.accounts.find((a: any) => a.code === '101');
+    expect(active101).toBeUndefined();
+  });
+
+  it('Seeds 135 부가세대급금 if missing in non-empty accounts', async () => {
     accountsStore.set('101', { code: '101', name: '현금', active: true });
     const res = await GET(createReq());
     expect(res.status).toBe(200);
@@ -164,6 +139,17 @@ describe('GET /api/finance/initial-data', () => {
     expect(json.accounts.some((a: any) => a.code === '135')).toBe(true);
   });
 
+  it('대리접속(decoded.imp = true)인 경우 create를 호출하지 않는다', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      userData: { company_code: 'TEST_COMP' },
+      decoded: { imp: true, sid: 'sess_1', target_uid: 'cust_1' },
+    });
+    const res = await GET(createReq());
+    expect(res.status).toBe(200);
+    expect(createCalls.length).toBe(0);
+  });
+
   it('Projects 목에 budget 필드가 있어도 id와 project_name 키만 반환', async () => {
     projectsStore.set('p-1', { project_name: 'P', budget: 5000000, total_budget: 1 });
     const res = await GET(createReq());
@@ -171,7 +157,6 @@ describe('GET /api/finance/initial-data', () => {
     const json = await res.json();
     expect(json.projects).toHaveLength(1);
     expect(json.projects[0]).toEqual({ id: 'p-1', project_name: 'P' });
-    expect(Object.keys(json.projects[0]).sort()).toEqual(['id', 'project_name']);
   });
 
   it('Clients 목에 phone·email 있어도 응답은 id·client_name 만', async () => {

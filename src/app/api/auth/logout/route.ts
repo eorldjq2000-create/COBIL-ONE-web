@@ -17,7 +17,14 @@ export async function POST(request: NextRequest) {
     if (sessionCookie) {
       try {
         const decodedClaims = await authService.verifySessionCookie(sessionCookie);
-        await authService.revokeUserSessions(decodedClaims.uid);
+        const isImp = Boolean(
+          decodedClaims?.imp === true ||
+          decodedClaims?.uid?.startsWith('imp_') ||
+          decodedClaims?.target_uid
+        );
+        if (!isImp) {
+          await authService.revokeUserSessions(decodedClaims.uid);
+        }
       } catch (e) {
         // Ignore verification errors during logout (e.g. token already expired)
         console.warn('Session verification failed during logout, proceeding with cookie deletion');
