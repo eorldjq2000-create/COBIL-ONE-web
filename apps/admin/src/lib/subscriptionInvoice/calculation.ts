@@ -49,7 +49,8 @@ export function calculateSubscriptionTax(
  */
 export function getSubscriptionInvoiceDocId(
   payment_id: string,
-  issue_type: 'NORMAL' | 'MODIFY' = 'NORMAL'
+  issue_type: 'NORMAL' | 'MODIFY' = 'NORMAL',
+  seq?: number
 ): string {
   const clean_payment_id = String(payment_id).trim();
   if (!clean_payment_id) {
@@ -57,7 +58,7 @@ export function getSubscriptionInvoiceDocId(
   }
 
   if (issue_type === 'MODIFY') {
-    return `${clean_payment_id}_refund`;
+    return seq && seq > 1 ? `${clean_payment_id}_refund_${seq}` : `${clean_payment_id}_refund`;
   }
   return clean_payment_id;
 }
@@ -69,16 +70,18 @@ export function getSubscriptionInvoiceDocId(
 export function getSubscriptionMgtKey(
   payment_id: string,
   _attemptOrIssueType?: number | 'NORMAL' | 'MODIFY',
-  issue_type: 'NORMAL' | 'MODIFY' = 'NORMAL'
+  issue_type: 'NORMAL' | 'MODIFY' = 'NORMAL',
+  seq?: number
 ): string {
   const actualIssueType = typeof _attemptOrIssueType === 'string'
     ? _attemptOrIssueType
     : issue_type;
   const clean_payment_id = String(payment_id)
     .replace(/[^A-Za-z0-9_-]/g, '')
-    .slice(-18);
+    .slice(-16);
   const prefix = actualIssueType === 'MODIFY' ? 'MOD' : 'SUB';
-  const raw = `${prefix}-${clean_payment_id}`;
+  const seqSuffix = actualIssueType === 'MODIFY' && seq && seq > 1 ? `-${seq}` : '';
+  const raw = `${prefix}-${clean_payment_id}${seqSuffix}`;
   return raw.slice(0, 24);
 }
 

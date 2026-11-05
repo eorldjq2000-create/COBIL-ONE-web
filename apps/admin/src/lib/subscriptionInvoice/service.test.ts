@@ -253,4 +253,141 @@ describe('subscriptionInvoice service', () => {
     expect(saved.status).toBe('ISSUED');
     expect(saved.nts_confirm_no).toBe('20261105-REFUND-0001');
   });
+
+  it('AUDFIXB 5: 실패한 3,000원 수정발행 재시도가 원금 전액이 아닌 저장된 amount 및 modify_code로 나간다', async () => {
+    let capturedBody: any = null;
+    const testEnv = {
+      POPBILL_KEY_ENCRYPTION_VERSION: '1',
+      POPBILL_KEY_ENCRYPTION_SECRET: '01234567890123456789012345678901',
+    };
+    const validEnc = encryptSecret('test_secret_key', testEnv);
+
+    const db = createMockDb({
+      payments: {
+        pay_retry_partial: { company_code: 'COMP_A', amount: 55000, status: 'PAID' },
+      },
+      SubscriptionInvoices: {
+        pay_retry_partial: {
+          invoice_id: 'pay_retry_partial',
+          status: 'ISSUED',
+          amount: 55000,
+          nts_confirm_no: '20261105-ORIG-0001',
+          buyer_corp_num: '1234567890',
+        },
+        pay_retry_partial_refund: {
+          invoice_id: 'pay_retry_partial_refund',
+          payment_id: 'pay_retry_partial',
+          status: 'FAILED',
+          issue_type: 'MODIFY',
+          modify_code: 2,
+          amount: -3300,
+          issue_attempt: 1,
+          org_nts_confirm_no: '20261105-ORIG-0001',
+        },
+      },
+      system_config: {
+        global_apis: {
+          popbill_id: 'test_link',
+          popbill_auth_key_enc: validEnc,
+          popbill_mode: 'test',
+        },
+      },
+    });
+
+    const mockFetcher = vi.fn().mockImplementation(async (url: string, init?: any) => {
+      if (url.includes('/Token')) {
+        return {
+          status: 200,
+          text: async () => JSON.stringify({ session_token: 'TOK', expiration: new Date(Date.now() + 600000).toISOString() }),
+        };
+      }
+      if (url.includes('/Taxinvoice/SELL/')) {
+        return { status: 404, text: async () => JSON.stringify({ code: -11000005, message: '등록되지 않음' }) };
+      }
+      if (init?.headers?.['X-HTTP-Method-Override'] === 'ISSUE') {
+        capturedBody = JSON.parse(init.body);
+        return {
+          status: 200,
+          text: async () => JSON.stringify({ code: 1, message: '발행 성공', confirmNum: '20261105-PARTIAL-0001' }),
+        };
+      }
+      throw new Error(`Unexpected request to ${url}`);
+    });
+
+    const res = await retrySubscriptionInvoice('pay_retry_partial_refund', 'ADMIN', { db, env: testEnv, fetcher: mockFetcher as any });
+    expect(res.ok).toBe(true);
+    expect(capturedBody).toBeDefined();
+    // 3,300원(공급가 3,000 + 부가세 300)이어야 하며 원금 55,000원이 아니어야 함
+    expect(Math.abs(capturedBody.totalAmount)).toBe(3300);
+    expect(capturedBody.modifyCode).toBe(2);
+  });
+
+  it('AUDFIXB 5: 2차 부분환불은 스킵되지 않고 차수 포함 관리번호로 발행되며, 누적 초과 시 거부한다', async () => {
+    let capturedMgtKey = '';
+    const testEnv = {
+      POPBILL_KEY_ENCRYPTION_VERSION: '1',
+      POPBILL_KEY_ENCRYPTION_SECRET: '01234567890123456789012345678901',
+    };
+    const validEnc = encryptSecret('test_secret_key', testEnv);
+
+    const db = createMockDb({
+      payments: {
+        pay_multi_refund: { company_code: 'COMP_A', amount: 10000, status: 'PAID' },
+      },
+      SubscriptionInvoices: {
+        pay_multi_refund: {
+          invoice_id: 'pay_multi_refund',
+          status: 'ISSUED',
+          amount: 10000,
+          nts_confirm_no: '20261105-ORIG-0001',
+          buyer_corp_num: '1234567890',
+        },
+        pay_multi_refund_refund: {
+          invoice_id: 'pay_multi_refund_refund',
+          payment_id: 'pay_multi_refund',
+          status: 'ISSUED',
+          issue_type: 'MODIFY',
+          modify_code: 2,
+          amount: -3000,
+          org_nts_confirm_no: '20261105-ORIG-0001',
+        },
+      },
+      system_config: {
+        global_apis: {
+          popbill_id: 'test_link',
+          popbill_auth_key_enc: validEnc,
+          popbill_mode: 'test',
+        },
+      },
+    });
+
+    const mockFetcher = vi.fn().mockImplementation(async (url: string, init?: any) => {
+      if (url.includes('/Token')) {
+        return {
+          status: 200,
+          text: async () => JSON.stringify({ session_token: 'TOK', expiration: new Date(Date.now() + 600000).toISOString() }),
+        };
+      }
+      if (init?.headers?.['X-HTTP-Method-Override'] === 'ISSUE') {
+        const body = JSON.parse(init.body);
+        capturedMgtKey = body.invoicerMgtKey;
+        return {
+          status: 200,
+          text: async () => JSON.stringify({ code: 1, message: '2차 발행 성공', confirmNum: '20261105-PARTIAL-0002' }),
+        };
+      }
+      return { status: 404, text: async () => JSON.stringify({ code: -11000005, message: '미등록' }) };
+    });
+
+    // 2차 4,000원 부분환불 시도 (누적 3,000 + 4,000 = 7,000 <= 10,000 이므로 성공해야 함)
+    const res2 = await issueRefundAmendmentInvoice('pay_multi_refund', { refund_amount: 4000 }, { db, env: testEnv, fetcher: mockFetcher as any });
+    expect(res2.ok).toBe(true);
+    expect(res2.status).toBe('ISSUED');
+    expect(capturedMgtKey).toContain('-2'); // 차수 포함
+
+    // 3차 4,000원 부분환불 시도 (누적 3,000 + 4,000 + 4,000 = 11,000 > 10,000 이므로 거부되어야 함)
+    const res3 = await issueRefundAmendmentInvoice('pay_multi_refund', { refund_amount: 4000 }, { db, env: testEnv, fetcher: mockFetcher as any });
+    expect(res3.ok).toBe(false);
+    expect(res3.code).toBe('INVALID_REFUND_AMOUNT');
+  });
 });

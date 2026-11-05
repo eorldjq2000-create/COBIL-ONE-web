@@ -26,6 +26,7 @@ export interface SubscriptionInvoiceDoc {
   status: SubscriptionInvoiceStatus;
   issue_type: SubscriptionInvoiceIssueType;
   modify_code?: number;
+  refund_seq?: number;
   mgt_key?: string;
   nts_status?: string;
   nts_confirm_no?: string;

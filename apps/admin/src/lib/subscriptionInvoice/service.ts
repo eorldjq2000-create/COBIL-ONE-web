@@ -183,7 +183,7 @@ export async function issueSubscriptionInvoice(
 
 export async function issueRefundAmendmentInvoice(
   payment_id: string,
-  opts?: { refund_amount?: number; actor?: string; reason?: string; modify_code?: number },
+  opts?: { refund_amount?: number; actor?: string; reason?: string; modify_code?: number; refund_seq?: number },
   deps?: ServiceDeps
 ): Promise<IssueSubscriptionResult> {
   const db = deps?.db || adminDb;
@@ -195,18 +195,71 @@ export async function issueRefundAmendmentInvoice(
   const orig: SubscriptionInvoiceDoc = origSnap.data();
   if (orig.status !== 'ISSUED') return { ok: false, invoice_id: payment_id, status: 'FAILED', code: 'ORIGINAL_NOT_ISSUED' };
 
-  const refund_id = getSubscriptionInvoiceDocId(payment_id, 'MODIFY');
+  const origAmount = Math.abs(orig.amount);
+
+  // 기존 환불 내역들 조회 및 누적 환불액 계산
+  let currentSeq = opts?.refund_seq || 1;
+  let totalIssuedRefund = 0;
+  let exRefundDoc: any = null;
+
+  if (opts?.refund_seq) {
+    const rId = getSubscriptionInvoiceDocId(payment_id, 'MODIFY', opts.refund_seq);
+    const rSnap = await db.collection('SubscriptionInvoices').doc(rId).get();
+    if (rSnap.exists) {
+      exRefundDoc = rSnap.data();
+      if (exRefundDoc.status === 'ISSUED') {
+        return { ok: true, invoice_id: rId, status: 'ISSUED', message: 'Already issued' };
+      }
+    }
+  } else {
+    for (let s = 1; s <= 20; s++) {
+      const docId = getSubscriptionInvoiceDocId(payment_id, 'MODIFY', s);
+      const snap = await db.collection('SubscriptionInvoices').doc(docId).get();
+      if (!snap.exists) {
+        if (!exRefundDoc) {
+          currentSeq = s;
+        }
+        break;
+      }
+      const data = snap.data();
+      if (data.status === 'ISSUED') {
+        totalIssuedRefund += Math.abs(data.amount || 0);
+        currentSeq = s + 1;
+      } else {
+        currentSeq = s;
+        exRefundDoc = data;
+        break;
+      }
+    }
+  }
+
+  if (totalIssuedRefund >= origAmount && opts?.refund_amount === undefined) {
+    const lastRefundId = getSubscriptionInvoiceDocId(payment_id, 'MODIFY', Math.max(1, currentSeq - 1));
+    return { ok: true, invoice_id: lastRefundId, status: 'ISSUED', message: 'Already issued' };
+  }
+
+  const refund_id = getSubscriptionInvoiceDocId(payment_id, 'MODIFY', currentSeq);
   const refundRef = db.collection('SubscriptionInvoices').doc(refund_id);
   const exRefund = await refundRef.get();
-  if (exRefund.exists && exRefund.data().status === 'ISSUED') {
+  const existingRefundData = exRefund.exists ? exRefund.data() : exRefundDoc;
+
+  if (existingRefundData && existingRefundData.status === 'ISSUED') {
     return { ok: true, invoice_id: refund_id, status: 'ISSUED', message: 'Already issued' };
   }
 
-  const origAmount = Math.abs(orig.amount);
-  if (opts?.refund_amount !== undefined && Math.abs(opts.refund_amount) > origAmount) {
+  let targetRefundAmount: number;
+  if (opts?.refund_amount !== undefined) {
+    targetRefundAmount = Math.abs(opts.refund_amount);
+  } else if (existingRefundData?.amount !== undefined) {
+    targetRefundAmount = Math.abs(existingRefundData.amount);
+  } else {
+    targetRefundAmount = origAmount - totalIssuedRefund;
+  }
+
+  if (totalIssuedRefund + targetRefundAmount > origAmount) {
     return {
       ok: false, invoice_id: refund_id, status: 'FAILED', code: 'INVALID_REFUND_AMOUNT',
-      message: `환불 금액(${Math.abs(opts.refund_amount)}원)은 원 결제 금액(${origAmount}원)을 초과할 수 없습니다.`,
+      message: `누적 환불 금액(${totalIssuedRefund + targetRefundAmount}원)은 원 결제 금액(${origAmount}원)을 초과할 수 없습니다.`,
     };
   }
 
@@ -218,15 +271,15 @@ export async function issueRefundAmendmentInvoice(
     };
   }
 
-  const refund_amount = opts?.refund_amount ? -Math.abs(opts.refund_amount) : -origAmount;
+  const refund_amount = -targetRefundAmount;
   const { supply, vat, total } = calculateSubscriptionTax(refund_amount);
-  const modify_code = opts?.modify_code ?? (Math.abs(refund_amount) < origAmount ? 2 : 1);
+  const modify_code = opts?.modify_code ?? existingRefundData?.modify_code ?? (Math.abs(refund_amount) < origAmount ? 2 : 1);
 
   const popbillStatus = await getPopbillConfigStatus(deps);
   if (!popbillStatus.configured) {
     const unconfDoc: SubscriptionInvoiceDoc = {
       ...orig, invoice_id: refund_id, amount: total, supply, vat,
-      status: 'PROVIDER_NOT_CONFIGURED', issue_type: 'MODIFY', modify_code,
+      status: 'PROVIDER_NOT_CONFIGURED', issue_type: 'MODIFY', modify_code, refund_seq: currentSeq,
       org_nts_confirm_no,
       history: [{ timestamp: now, action: 'WAITING_PROVIDER_CONFIG', actor, note: '환불 수정발행 대기' }],
       created_at: now, updated_at: now,
@@ -235,11 +288,11 @@ export async function issueRefundAmendmentInvoice(
     return { ok: false, invoice_id: refund_id, status: 'PROVIDER_NOT_CONFIGURED' };
   }
 
-  const mgt_key = getSubscriptionMgtKey(payment_id, 'MODIFY');
+  const mgt_key = getSubscriptionMgtKey(payment_id, 'MODIFY', 'MODIFY', currentSeq);
 
   // 결과 불명 / 재시도 건은 팝빌 조회를 먼저 수행하여 기발행 여부 확정
-  const exRefundData = exRefund.exists ? exRefund.data() : null;
-  if (exRefund.exists && (exRefundData?.status === 'PENDING' || exRefundData?.status === 'FAILED' || (exRefundData?.issue_attempt || 0) > 0)) {
+  const exRefundData = exRefund.exists ? exRefund.data() : exRefundDoc;
+  if (exRefundData && (exRefundData.status === 'PENDING' || exRefundData.status === 'FAILED' || (exRefundData.issue_attempt || 0) > 0)) {
     try {
       const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, COBIL_SUPPLIER_INFO.corp_num);
       if (info.ok && typeof info.stateCode === 'number' && info.stateCode >= 300 && info.stateCode < 400) {
@@ -253,6 +306,7 @@ export async function issueRefundAmendmentInvoice(
           status: 'ISSUED',
           issue_type: 'MODIFY',
           modify_code,
+          refund_seq: currentSeq,
           mgt_key,
           org_nts_confirm_no,
           nts_confirm_no: info.ntsConfirmNum || exRefundData?.nts_confirm_no,
@@ -294,6 +348,7 @@ export async function issueRefundAmendmentInvoice(
   const status: SubscriptionInvoiceStatus = popRes.ok ? 'ISSUED' : 'FAILED';
   const refundDoc: SubscriptionInvoiceDoc = {
     ...orig, invoice_id: refund_id, amount: total, supply, vat, status, issue_type: 'MODIFY', modify_code,
+    refund_seq: currentSeq,
     mgt_key, org_nts_confirm_no, nts_confirm_no: popRes.nts_confirm_no,
     nts_status: popRes.ok ? 'WAITING' : 'FAILED', last_error: popRes.ok ? null : popRes.message,
     history: [{ timestamp: now, action: status, actor, note: opts?.reason || '환불 수정발행' }],
@@ -315,6 +370,12 @@ export async function retrySubscriptionInvoice(invoice_id: string, actor?: strin
     };
   }
   return doc.issue_type === 'MODIFY'
-    ? issueRefundAmendmentInvoice(doc.payment_id, { actor }, deps)
+    ? issueRefundAmendmentInvoice(doc.payment_id, {
+        actor,
+        refund_amount: Math.abs(doc.amount),
+        modify_code: doc.modify_code,
+        refund_seq: doc.refund_seq,
+        reason: doc.history?.[doc.history.length - 1]?.note,
+      }, deps)
     : issueSubscriptionInvoice(doc.payment_id, { force: true, actor }, deps);
 }
