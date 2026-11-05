@@ -126,7 +126,7 @@ export default function ComplianceContent() {
         <div className="space-y-2">
           {filteredLogs.length === 0 ? (
             <div className="p-6 text-center text-neutral-400 font-medium bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-100 dark:border-neutral-800">
-              {t('기록된 보안 정책 변경 감사 로그가 없습니다.')}
+              {t('준법 로그는 아직 이 화면에서 조회할 수 없습니다')}
             </div>
           ) : filteredLogs.map(log => (
             <div key={log.id} className="p-3 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-100 dark:border-neutral-800 flex justify-between items-center text-[11px]">

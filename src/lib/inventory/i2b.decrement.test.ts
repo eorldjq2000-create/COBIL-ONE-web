@@ -131,12 +131,9 @@ describe('QMS I2b - 8 inventory reduction paths assertAvailable tests', () => {
   });
 
   it('4. barcode: req 7 -> 409 & 0 writes, req 6 -> 200 & writes', async () => {
-    mockTx.get.mockImplementation(async (ref: any) => {
-      if (ref?.where || ref?.limit || ref?.empty !== undefined || ref?.docs !== undefined) {
-        return { empty: true, size: 0, docs: [] };
-      }
-      return { exists: true, id: 'it-1', ref: { id: 'it-1' }, data: () => ({ ...mockItem }) };
-    });
+    mockTx.get.mockImplementation(async (ref: any) => (ref?.where || ref?.limit || ref?.empty !== undefined || ref?.docs !== undefined)
+      ? { empty: true, size: 0, docs: [] }
+      : { exists: true, id: 'it-1', ref: { id: 'it-1' }, data: () => ({ ...mockItem }) });
     const b7 = { listId: 'wh-1', scannedItem: { id: 'it-1', item_name: '자재1' }, qty: 7, actionType: 'subtract' };
     const r7 = await barcodePost(postReq('http://localhost/api/warehouse/barcode', b7));
     expect(r7.status).toBe(409); expect(writeCalls).toBe(0);

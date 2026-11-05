@@ -33,8 +33,8 @@ const mkTx = (type: string, qty: number, prev: number, next: number, extra: Reco
 const mkLedger = (serial: string, status: string, action: string): WriteOp => ({
   op: 'set', path: `Companies/COMP-A/SerialLedger/item-1__${serial}`,
   data: {
-    item_id: 'item-1', serial, status, warehouse_id: 'list-1', list_id: 'list-1',
-    updated_at: 'SENTINEL_TS', history: { _methodName: 'arrayUnion', elements: [{ at: 'SENTINEL_TS', action, ref: 'list-1', by: 'user-1' }] } as any,
+    item_id: 'item-1', serial, status, warehouse_id: 'list-1', list_id: 'list-1', updated_at: 'SENTINEL_TS',
+    history: { _methodName: 'arrayUnion', elements: [{ at: 'SENTINEL_TS', action, ref: 'list-1', by: 'user-1' }] } as any,
   },
 });
 
@@ -76,9 +76,7 @@ describe('POST /api/warehouse/barcode — Golden Tests', () => {
       })),
       runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb({
         get: vi.fn(async (ref?: any) => {
-          if (ref?.empty !== undefined || ref?._isQuery) {
-            return { empty: true, size: 0, docs: [] };
-          }
+          if (ref?.empty !== undefined || ref?._isQuery) return { empty: true, size: 0, docs: [] };
           if (ref?.path && ref.path.includes('/Serials/')) {
             const data = serialMap.get(ref.path);
             return { exists: Boolean(data), data: () => data };
@@ -114,10 +112,7 @@ describe('POST /api/warehouse/barcode — Golden Tests', () => {
     expect(res.status).toBe(200);
     expect(writes).toEqual([
       mkItem(7, '부족'),
-      mkTx('OUT', 3, 10, 7, {
-        is_alarm: true, alarm_type: 'LOW_STOCK', is_read: false,
-        alarm_message: '바코드자재 재고 부족: 7개 (안전재고 8개)',
-      }),
+      mkTx('OUT', 3, 10, 7, { is_alarm: true, alarm_type: 'LOW_STOCK', is_read: false, alarm_message: '바코드자재 재고 부족: 7개 (안전재고 8개)' }),
     ]);
   });
 
@@ -125,17 +120,11 @@ describe('POST /api/warehouse/barcode — Golden Tests', () => {
     itemDocData = { item_name: '바코드자재', quantity: 2, safety_stock: 8 };
     const res = await sendReq({ listId: 'list-1', scannedItem: { id: 'item-1', item_name: '바코드자재' }, actionType: 'subtract', qty: 2, userName: '테스터' });
     expect(res.status).toBe(200);
-    expect(writes).toEqual([
-      mkItem(0, '품절'),
-      mkTx('OUT', 2, 2, 0, { is_alarm: true, alarm_type: 'LOW_STOCK', is_read: false, alarm_message: '바코드자재 품절' }),
-    ]);
+    expect(writes).toEqual([mkItem(0, '품절'), mkTx('OUT', 2, 2, 0, { is_alarm: true, alarm_type: 'LOW_STOCK', is_read: false, alarm_message: '바코드자재 품절' })]);
   });
 
   it('음수 허용 (override + reason)', async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200, uid: 'user-1',
-      userData: { company_code: 'COMP-A', user_name: '테스터', role: 'master' },
-    });
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-1', userData: { company_code: 'COMP-A', user_name: '테스터', role: 'master' } });
     itemDocData = { item_name: '바코드자재', quantity: 2, safety_stock: 8 };
     const res = await sendReq({
       listId: 'list-1', scannedItem: { id: 'item-1', item_name: '바코드자재' }, actionType: 'subtract', qty: 5,

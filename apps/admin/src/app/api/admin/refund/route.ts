@@ -10,6 +10,7 @@ import {
   buildModuleRefundUpdates,
   cancelPortOneWithRecovery,
 } from '@/lib/billing/refundModules';
+import { handleRefundCouponRestore } from './restoreCoupon';
 
 export async function POST(req: Request) {
   try {
@@ -17,15 +18,10 @@ export async function POST(req: Request) {
     if (!adminSession.superAdmin) return createErrorResponse('AUTH_FORBIDDEN: Only superAdmin can process refunds.', 403);
     const rateLimit = await checkRateLimit(`admin_refund_${adminSession.uid}`, 20, 3600);
     if (!rateLimit.success) {
-      return NextResponse.json(
-        {
-          error: 'RATE_LIMIT_EXCEEDED: Too many requests. Refund limit exceeded.',
-          limit: rateLimit.limit,
-          remaining: rateLimit.remaining,
-          reset: rateLimit.reset,
-        },
-        { status: 429 }
-      );
+      return NextResponse.json({
+        error: 'RATE_LIMIT_EXCEEDED: Too many requests. Refund limit exceeded.',
+        limit: rateLimit.limit, remaining: rateLimit.remaining, reset: rateLimit.reset,
+      }, { status: 429 });
     }
 
     const { paymentId } = await req.json();
@@ -181,12 +177,17 @@ export async function POST(req: Request) {
     batch.update(adminDb.collection('payments').doc(paymentDocId), paymentUpdates);
     await batch.commit();
 
+    const couponRestore = await handleRefundCouponRestore(adminDb, {
+      paymentData, pendingData, companyCode, authoritativePaymentId,
+    });
+
     return NextResponse.json({
       success: true,
       message: 'Payment successfully refunded.',
       paymentId: authoritativePaymentId,
       userId,
       timestamp: new Date().toISOString(),
+      ...(couponRestore.status ? { coupon_restore: couponRestore.status } : {}),
     });
   } catch (error: any) {
     const message = error.message || 'REFUND_FAILED';

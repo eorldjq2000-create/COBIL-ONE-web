@@ -6,6 +6,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { calculateAbcClassification } from '@/lib/analytics/abcEngine';
 import { calculateAiMrpDemand } from '@/lib/analytics/aiMrpEngine';
+import { formatNumber } from '@/components/costing/costFormatters';
 import { toast } from 'sonner';
 
 interface ProductMarginItem {
@@ -18,6 +19,7 @@ interface ProductMarginItem {
   margin_rate: number | null;
   current_stock_qty?: number;
   lead_time_days?: number;
+  pending_po_qty?: number;
 }
 
 export default function BiContent() {
@@ -53,7 +55,7 @@ export default function BiContent() {
   const mrpTargetQty = topProduct ? topProduct.total_qty : 500;
   const avgMonthlyQty = topProduct ? Math.max(1, Math.round(topProduct.total_qty / 3)) : 400;
   const currentStockQty = topProduct ? (topProduct.current_stock_qty ?? 0) : 200;
-  const pendingPoQty = topProduct ? 0 : 100;
+  const pendingPoQty = topProduct ? (topProduct.pending_po_qty ?? 0) : 100;
   const leadTimeDays = topProduct ? (topProduct.lead_time_days ?? 7) : 7;
 
   const mrpForecast = hasMrpTarget
@@ -180,11 +182,11 @@ export default function BiContent() {
             <div className="flex justify-between items-center font-bold">
               <span>{mrpForecast.item_name} ({mrpForecast.item_code})</span>
               <span className="text-rose-600 dark:text-rose-400 font-mono text-sm">
-                {t('부족 필요량')}: +{mrpForecast.required_purchase_qty.toLocaleString()} EA ({t('리드타임')} {mrpForecast.lead_time_days}{t('일')})
+                {t('부족 필요량')}: +{formatNumber(mrpForecast.required_purchase_qty)} EA ({t('리드타임')} {mrpForecast.lead_time_days}{t('일')})
               </span>
             </div>
             <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-              * {t('수주')} {mrpForecast.confirmed_order_qty}{t('개')} + {t('AI 계절 예측')} {mrpForecast.ai_forecast_demand_qty}{t('개')} - ({t('가용재고')} {mrpForecast.current_stock_qty}{t('개')} + {t('기발주')} {mrpForecast.pending_po_qty}{t('개')}) = {t('총')} {mrpForecast.required_purchase_qty}{t('개 필요 구매량 자동 연산')}
+              * {t('수주')} {formatNumber(mrpForecast.confirmed_order_qty)}{t('개')} + {t('계절 보정 예측')} {formatNumber(mrpForecast.ai_forecast_demand_qty)}{t('개')} - ({t('가용재고')} {formatNumber(mrpForecast.current_stock_qty)}{t('개')} + {t('기발주')} {formatNumber(mrpForecast.pending_po_qty)}{t('개')}) = {t('총')} {formatNumber(mrpForecast.required_purchase_qty)}{t('개 필요 구매량 자동 연산')}
             </p>
           </div>
         )}

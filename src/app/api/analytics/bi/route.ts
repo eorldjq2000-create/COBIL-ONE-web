@@ -8,6 +8,7 @@ import { isExcludedSalesStatus } from '@/lib/sales/salesAggregation';
 import { listCompanyItems } from '@/lib/inventory/companyItems';
 import { readBranchSwitch, filterByScope } from '@/lib/branch/serverScope';
 import { branchScope } from '@/lib/branch/branchScope';
+import { getPendingPurchaseOrderQtyMap } from './pendingPo';
 
 export interface BiProductMargin {
   product_id: string;
@@ -19,6 +20,7 @@ export interface BiProductMargin {
   margin_rate: number | null;
   current_stock_qty?: number;
   lead_time_days?: number;
+  pending_po_qty?: number;
 }
 
 export async function GET(req: NextRequest) {
@@ -113,17 +115,21 @@ export async function GET(req: NextRequest) {
       });
     });
 
+    const pendingPoMap = await getPendingPurchaseOrderQtyMap(companyRef);
+
     const products: BiProductMargin[] = Array.from(productMap.values()).map((p) => {
       const unitCost = costMap.has(p.product_id) ? costMap.get(p.product_id)! : costMap.get(p.product_name) ?? null;
       const currentStock = stockMap.get(p.product_id) ?? stockMap.get(p.product_name) ?? 0;
       const leadTimeDays = leadTimeMap.get(p.product_id) ?? leadTimeMap.get(p.product_name) ?? 7;
+      const pendingPo = pendingPoMap.get(p.product_id) ?? pendingPoMap.get(p.product_name) ?? 0;
+      const base = { ...p, current_stock_qty: currentStock, lead_time_days: leadTimeDays, pending_po_qty: pendingPo };
       if (canFinance && unitCost !== null && unitCost !== undefined) {
         const costAmount = Math.round(unitCost * p.total_qty);
         const marginAmount = p.sales_amount - costAmount;
         const marginRate = p.sales_amount > 0 ? Math.round((marginAmount / p.sales_amount) * 100) : 0;
-        return { ...p, cost_amount: costAmount, margin_amount: marginAmount, margin_rate: marginRate, current_stock_qty: currentStock, lead_time_days: leadTimeDays };
+        return { ...base, cost_amount: costAmount, margin_amount: marginAmount, margin_rate: marginRate };
       }
-      return { ...p, cost_amount: null, margin_amount: null, margin_rate: null, current_stock_qty: currentStock, lead_time_days: leadTimeDays };
+      return { ...base, cost_amount: null, margin_amount: null, margin_rate: null };
     });
 
     products.sort((a, b) => b.sales_amount - a.sales_amount);

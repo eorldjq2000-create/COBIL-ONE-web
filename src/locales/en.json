@@ -10423,5 +10423,6 @@
   "부가 옵션은 카드 결제로만 구매·갱신할 수 있습니다.": "Add-on options can only be purchased and renewed by card payment.",
   "부가 옵션은 카드 결제 필요": "Card payment required for add-on options",
   "대상 없음": "No target",
-  "계절 보정 예측": "Seasonal Adjusted Forecast"
+  "계절 보정 예측": "Seasonal Adjusted Forecast",
+  "준법 로그는 아직 이 화면에서 조회할 수 없습니다": "Compliance logs cannot be viewed on this screen yet"
 }
