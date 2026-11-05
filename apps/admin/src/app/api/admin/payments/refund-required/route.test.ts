@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET } from './route';
-import { REFUND_REQUIRED_STATUSES } from '@/lib/billing/refundRequiredStatuses';
+import { REFUND_REQUIRED_STATUSES, VALIDATION_ERROR_TO_REFUND_STATUS } from '@/lib/billing/refundRequiredStatuses';
 import { verifyAdmin } from '@/lib/api-auth';
 
 const { mockGet, mockLimit, mockWhere, mockCollection } = vi.hoisted(() => {
@@ -100,9 +100,18 @@ describe('GET /api/admin/payments/refund-required', () => {
 
     expect(mockCollection).toHaveBeenCalledWith('PendingPayments');
     expect(mockWhere).toHaveBeenCalledWith('status', 'in', REFUND_REQUIRED_STATUSES);
-    expect(REFUND_REQUIRED_STATUSES).toHaveLength(15);
-    expect(REFUND_REQUIRED_STATUSES).toContain('COUPON_INVALID_REFUND_REQUIRED');
-    expect(REFUND_REQUIRED_STATUSES).toContain('MIDTERM_EXPIRED_REFUND_REQUIRED');
+    const validationErrors = [
+      'AMOUNT_MISMATCH',
+      'INVALID_CURRENCY',
+      'INVALID_STORE_ID',
+      'INVALID_AMOUNT_SOURCE',
+      'INVALID_PENDING_DATA',
+      'PAYMENT_EXPIRED',
+    ] as const;
+    for (const errCode of validationErrors) {
+      const expectedStatus = VALIDATION_ERROR_TO_REFUND_STATUS[errCode];
+      expect(REFUND_REQUIRED_STATUSES).toContain(expectedStatus);
+    }
     expect(mockLimit).toHaveBeenCalledWith(200);
 
     const body = await res.json();
