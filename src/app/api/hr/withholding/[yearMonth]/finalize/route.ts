@@ -18,8 +18,7 @@ export async function POST(
     if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
 
     const user = authResult.userData;
-    const canWrite = user.role === 'master' || user.role === 'admin' || (user.custom_permissions as Record<string, unknown> | undefined)?.canWriteHR === true;
-    if (!canViewPayrollDerived(user) || !canWriteFiling(user) || !canWrite) {
+    if (!canViewPayrollDerived(user) || !canWriteFiling(user)) {
       return NextResponse.json({ error: '원천징수 자료 확정 권한이 없습니다.' }, { status: 403 });
     }
 
