@@ -11,9 +11,10 @@ export async function payrollObserve(
     if (!result) return null;
 
     if (result.hasMismatch) {
-      const employeeId = payload.employee_id || payload.employeeId || payload.id || null;
+      const employeeId = payload.employee_uid || payload.employee_id || payload.employeeId || payload.id || null;
       const mismatchInfo = {
         company_code,
+        employee_uid: employeeId,
         employee_id: employeeId,
         month: payload.month || null,
         tax_type: result.taxType,

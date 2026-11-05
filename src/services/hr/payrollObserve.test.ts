@@ -38,11 +38,11 @@ describe('payrollObserve service', () => {
     );
   });
 
-  it('불일치 로그에는 내부 ID와 차이 여부만 남기고 이름·금액이 부재함을 단언', async () => {
+  it('불일치 로그에는 내부 ID와 차이 여부만 남기고 이름·금액이 부재함을 단언 (실제 키 employee_uid)', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await payrollObserve('COMP_1', {
       tax_type: 'FREELANCER_3_3',
-      employee_id: 'emp_secret_999',
+      employee_uid: 'emp_secret_999',
       employee_name: '개인정보이름',
       month: '2026-01',
       base_salary: 5000000,
@@ -54,6 +54,7 @@ describe('payrollObserve service', () => {
     const loggedStr = warnSpy.mock.calls[0][1];
     const loggedObj = JSON.parse(loggedStr);
 
+    expect(loggedObj.employee_uid).toBe('emp_secret_999');
     expect(loggedObj.employee_id).toBe('emp_secret_999');
     expect(loggedObj.has_mismatch).toBe(true);
     expect(loggedObj.employee_name).toBeUndefined();
@@ -69,6 +70,24 @@ describe('payrollObserve service', () => {
     expect(err.message).toContain('emp_secret_999');
     expect(err.message).not.toContain('개인정보이름');
     expect(err.message).not.toContain('12345');
+    warnSpy.mockRestore();
+  });
+
+  it('employee_uid가 employee_id보다 우선하여 추출됨', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await payrollObserve('COMP_1', {
+      tax_type: 'FREELANCER_3_3',
+      employee_uid: 'real_uid_123',
+      employee_id: 'legacy_id_456',
+      month: '2026-01',
+      base_salary: 1000000,
+      income_tax: 10000,
+      local_tax: 1000,
+    });
+
+    const loggedStr = warnSpy.mock.calls[0][1];
+    const loggedObj = JSON.parse(loggedStr);
+    expect(loggedObj.employee_uid).toBe('real_uid_123');
     warnSpy.mockRestore();
   });
 
