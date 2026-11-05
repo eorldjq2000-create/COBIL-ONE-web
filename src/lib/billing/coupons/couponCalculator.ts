@@ -78,15 +78,26 @@ export function calculateCouponDiscount(input: CouponCalculationInput): Discount
   }
 
   let eligibleAmount = baseAmount;
-  if (coupon.type === 'PERCENT' && coupon.modules && coupon.modules.length > 0 && modulePrices && selectedModules) {
+  if (coupon.modules && coupon.modules.length > 0 && modulePrices && selectedModules) {
+    let selectedMonthlySum = 0;
+    for (const [modId, isSel] of Object.entries(selectedModules)) {
+      if (isSel && typeof modulePrices[modId] === 'number') {
+        selectedMonthlySum += modulePrices[modId];
+      }
+    }
+
+    const prorationRatio = selectedMonthlySum > 0 && baseAmount < selectedMonthlySum
+      ? Math.max(0, Math.min(1, baseAmount / selectedMonthlySum))
+      : 1;
+
     let moduleSum = 0;
     for (const modId of coupon.modules) {
       if (selectedModules[modId] && typeof modulePrices[modId] === 'number') {
-        moduleSum += modulePrices[modId];
+        moduleSum += modulePrices[modId] * prorationRatio;
       }
     }
     if (moduleSum > 0) {
-      eligibleAmount = moduleSum;
+      eligibleAmount = Math.min(baseAmount, moduleSum);
     }
   }
 
@@ -95,7 +106,7 @@ export function calculateCouponDiscount(input: CouponCalculationInput): Discount
     const pct = Math.max(0, Math.min(100, coupon.value));
     rawDiscount = (eligibleAmount * pct) / 100;
   } else if (coupon.type === 'AMOUNT') {
-    rawDiscount = Math.max(0, coupon.value);
+    rawDiscount = Math.min(eligibleAmount, Math.max(0, coupon.value));
   }
 
   // KRW 원 단위 절사 (floor)

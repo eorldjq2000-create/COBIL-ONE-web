@@ -5,6 +5,7 @@ import { isBillingOwner } from '@/lib/billing/billingOwner';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { MODULE_CATALOG, MODULE_IDS } from '@/lib/subscription/moduleCatalog';
 import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing';
+import { computeMidTermCharge } from '@/lib/billing/midTermProration';
 import { validateAndCalculateExtraSeats } from '@/lib/billing/seatPurchase';
 import { prepareCouponDiscount } from '@/lib/billing/coupons/serverCouponPrepare';
 
@@ -42,8 +43,12 @@ export async function POST(request: NextRequest) {
     }
 
     const adminDb = getAdminDb();
-    const pricingDocSnap = await adminDb.collection('SystemConfig').doc('Pricing').get();
+    const [pricingDocSnap, companySnap] = await Promise.all([
+      adminDb.collection('SystemConfig').doc('Pricing').get(),
+      adminDb.collection('Companies').doc(company_code).get(),
+    ]);
     const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, unknown>) : {};
+    const companyData = companySnap.exists ? companySnap.data() : null;
 
     const selMods = selectedModules && typeof selectedModules === 'object' ? selectedModules : { core: true };
     const seatValidation = validateAndCalculateExtraSeats(selMods, extraSeats, pricingConfig);
@@ -60,7 +65,24 @@ export async function POST(request: NextRequest) {
     });
 
     const totalResult = computeSubscriptionTotal(modules, selMods, 0, ALLOWED, seatValidation.seatAmount || 0);
-    const baseAmount = totalResult.finalPrice;
+    let baseAmount = totalResult.finalPrice;
+
+    const midTermSelected = (companyData?.activeModules?.core?.status === 'ACTIVE' || companyData?.activeModules?.core?.status === 'TRIAL')
+      ? { ...selMods, core: true }
+      : selMods;
+    const midCharge = computeMidTermCharge({
+      companyData,
+      selectedModules: midTermSelected as Record<string, unknown>,
+      extraSeats: extraSeats || {},
+      modules,
+      allowed: ALLOWED,
+      newSeatAmount: seatValidation.seatAmount || 0,
+      pricingConfig,
+      now: Date.now(),
+    });
+    if (midCharge.midTerm && !('error' in midCharge)) {
+      baseAmount = midCharge.amount;
+    }
 
     const couponRes = await prepareCouponDiscount({
       adminDb,
