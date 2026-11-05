@@ -22,14 +22,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
 Claude Code는 `.agents/rules/`를 직접 읽지 못하므로 여기서 import 한다.
 
 ### 워크스페이스 공통 규칙
-@../.agents/rules/core.md
-@../.agents/rules/quality.md
-@../.agents/rules/payments.md
-@../.agents/rules/firestore.md
-@../.agents/rules/harness.md
-@../.agents/rules/security.md
-@.agents/rules/common-gateguard.md
-@.agents/rules/handoff.md
+@../../.agents/rules/common-core.md
+@../../.agents/rules/common-quality.md
+@../../.agents/rules/common-payments.md
+@../../.agents/rules/common-firestore.md
+@../../.agents/rules/common-harness.md
+@../../.agents/rules/common-gateguard.md
+@../../.agents/rules/handoff.md
 
 ### COBIL-admin 전용 규칙
 @.agents/rules/process.md

@@ -10,7 +10,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## 프로젝트 구조
 - **고객용 앱 (현재 작업 공간)**: `MY-DB`
-- **관리자용 앱**: `COBIL-admin` (두 앱은 Firestore `my-db-e82f3`를 공유한다 — 컬렉션 스키마를 한쪽만 보고 고치지 않는다)
+- **관리자용 앱**: `apps/admin` (두 앱은 Firestore `my-db-e82f3`를 공유한다 — 컬렉션 스키마를 한쪽만 보고 고치지 않는다)
 
 ---
 *연관 허브: [[ERP_로드맵]]*

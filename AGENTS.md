@@ -10,13 +10,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 코빌원 공통 규칙은 이 폴더 `.agents/rules/common-*.md` 복사본으로 적용된다(원본 `../.agents/rules/`). 동일성을 자동으로 검사하는 스크립트는 아직 없으므로 원본을 고치면 복사본도 같이 고친다. 아래는 MY-DB 프로젝트 특화 지침입니다.
 
-## 1. 완료 선언 전 18개 게이트 기계적 검증
-- 작업 완료 선언 전 반드시 `npm run harness`를 실행하여 18개 게이트의 **exit 0 (전체 통과)**를 직접 확인해야 합니다. 목록의 원본은 `scripts/harness.mjs` 의 `gates` 배열이다.
+## 1. 완료 선언 전 19개 게이트 기계적 검증
+- 작업 완료 선언 전 반드시 `npm run harness`를 실행하여 19개 게이트의 **exit 0 (전체 통과)**를 직접 확인해야 합니다. 목록의 원본은 `scripts/harness.mjs` 의 `gates` 배열이다.
   - 품질: lint, typecheck, typecheck:strict, i18n, line-guard(200줄 래칫), coverage, build
   - 보안: audit, secret, error-leak
-  - 정합: api-smoke, rules-parity, indexes-parity, usage-limits-parity(셋은 형제 저장소 `../COBIL-admin` 필요), portal-auth-points, kst-guard, view-inline, modal-portal
-- 18개 게이트를 통과하지 않은 상태에서 "완료했다"고 보고하지 마세요.
-- 메모리: 18개가 병렬로 돌아 tsc·build 가 기본 힙(약 2GB)에서 `heap out of memory` 로 죽을 수 있다. 그때는 `NODE_OPTIONS=--max-old-space-size=8192 npm run harness` 로 다시 돌린다(코드 실패가 아니다).
+  - 정합: api-smoke, rules-parity, indexes-parity, usage-limits-parity, portal-auth-points, kst-guard, view-inline, modal-portal, route-params-guard
+- 19개 게이트를 통과하지 않은 상태에서 "완료했다"고 보고하지 마세요.
+- 메모리: 19개가 병렬로 돌아 tsc·build 가 기본 힙(약 2GB)에서 `heap out of memory` 로 죽을 수 있다. 그때는 `NODE_OPTIONS=--max-old-space-size=8192 npm run harness` 로 다시 돌린다(코드 실패가 아니다).
 - 래칫 기준선(`scripts/harness/baseline.json`)은 낮추기만 한다. 줄 수 검사는 파일 끝 줄바꿈까지 세므로 `wc -l` 기준 199줄 이하로 맞춘다.
 
 ## 2. API 및 비즈니스 트랜잭션 전담
@@ -24,8 +24,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 프론트엔드는 Zod 유효성 검증 후 fetch 호출 및 UI 상태 반영만 담당합니다.
 
 ## 3. 브랜치 및 배포 규격
-- 프로덕션 배포 트리거: `git push origin master:main`
+- 프로덕션 배포 트리거: `git push origin main`
 - 작업 전/후 변경사항 커밋 검증을 거친 후 푸시합니다.
+- 운영 도메인은 Vercel 에서 고정돼 있을 수 있다. 푸시·Ready 는 배포 증거가 아니다. 기능 표식으로 확인한다.
 
 ---
 
