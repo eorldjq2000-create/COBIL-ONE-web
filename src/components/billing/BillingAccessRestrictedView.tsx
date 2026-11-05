@@ -6,7 +6,7 @@ import { ShieldAlert, ArrowLeft, Building2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function BillingAccessRestrictedView() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   return (
     <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-12 animate-in fade-in duration-500">
@@ -33,7 +33,7 @@ export default function BillingAccessRestrictedView() {
 
         <div className="pt-4 flex justify-center">
           <Link
-            href="/dashboard"
+            href={`/${lang}/dashboard`}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-lg shadow-blue-500/20 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />

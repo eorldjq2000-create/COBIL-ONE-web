@@ -147,7 +147,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider value={memoizedValue}>
-      {loading && !appUser ? (
+      {loading && !appUser && !isPublicPage(pathname) ? (
         <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-black">
           <Package className="w-12 h-12 text-blue-500 animate-bounce mb-4" />
           <p className="text-neutral-500 font-medium animate-pulse">인증 정보를 확인 중입니다...</p>

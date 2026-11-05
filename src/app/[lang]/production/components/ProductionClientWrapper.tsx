@@ -8,7 +8,6 @@ import SnapScrollContainer from '@/components/common/SnapScrollContainer';
 import ProductionDashboardFrame from '@/components/production/frames/ProductionDashboardFrame';
 import ProductionBomFrame from '@/components/production/frames/ProductionBomFrame';
 import ProductionOrdersFrame from '@/components/production/frames/ProductionOrdersFrame';
-import Footer from '@/components/Footer';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext'; import { hasPermission } from '@/utils/permissions';
 import FirstDataEmptyState from '@/components/common/FirstDataEmptyState';
@@ -90,14 +89,6 @@ export function ProductionClientWrapper() {
         </section>
         <section id="prod-orders" className="w-full shrink-0">
           <ProductionOrdersFrame {...productionState} />
-        </section>
-
-        {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}
-        <section 
-          id="prod-footer"
-          className="w-full shrink-0 bg-gray-900"
-        >
-          <Footer />
         </section>
       </SnapScrollContainer>
     </SubscriptionGuard>

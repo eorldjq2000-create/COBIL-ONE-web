@@ -2,11 +2,11 @@
 
 import React from 'react'
 import { HardHat, AlertTriangle, ArrowLeft } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter'
 import { useLanguage } from '@/contexts/LanguageContext'
 
 export default function UnderMaintenance() {
-  const router = useRouter()
+  const router = useLocalizedRouter()
   const { t } = useLanguage()
 
   return (

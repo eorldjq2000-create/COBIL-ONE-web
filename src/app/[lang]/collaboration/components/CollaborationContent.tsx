@@ -4,7 +4,6 @@ import React, { Suspense, useState, useEffect } from "react";
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useLanguage } from "@/contexts/LanguageContext";
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
-import Footer from "@/components/Footer";
 import { useSearchParams, useRouter, useParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCollaborationTasks } from "@/hooks/useCollaborationTasks";
@@ -140,10 +139,6 @@ function CollaborationInner() {
 
         <section id="collab-calendar" className="w-full shrink-0">
           <CollabCalendarSection />
-        </section>
-
-        <section id="collab-footer" className="w-full shrink-0 bg-gray-900">
-          <Footer />
         </section>
       </SnapScrollContainer>
 

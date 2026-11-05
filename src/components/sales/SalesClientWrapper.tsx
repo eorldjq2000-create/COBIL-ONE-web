@@ -13,7 +13,6 @@ import ClientsContent from '@/components/warehouse/ClientsContent';
 import SalesTargetCard from '@/components/sales/SalesTargetCard';
 import { useSalesDashboard } from '@/hooks/useSalesDashboard';
 import { Lock, CreditCard } from 'lucide-react';
-import Footer from '@/components/Footer';
 import CollectionFormModal from '@/components/sales/CollectionFormModal';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useSearchParams, useRouter, useParams } from 'next/navigation';
@@ -154,14 +153,6 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       {/* 8. 고객 수주 포털 관리 */}
       <section id="sales-portal" className="w-full min-h-[calc(100dvh-4rem)] shrink-0">
         <ClientsContent />
-      </section>
-
-      {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}
-      <section 
-        id="sales-footer"
-        className="w-full shrink-0 bg-gray-900"
-      >
-        <Footer />
       </section>
     </SnapScrollContainer>
 

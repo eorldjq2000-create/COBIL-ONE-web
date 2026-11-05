@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useParams } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { BUSINESS_INFO } from "@/lib/legal/businessInfo";
 
 export default function Footer() {
     const { t } = useLanguage();
+    const lang = (useParams()?.lang as string) || "ko";
   return (
     <footer className="bg-gray-900 text-gray-400 py-12 text-sm mt-auto">
       <div className="container mx-auto px-4">
@@ -31,9 +33,9 @@ export default function Footer() {
           <div>
             <h4 className="text-white font-bold mb-4">{t('정책 및 약관')}</h4>
             <ul className="space-y-2">
-              <li><Link href="/terms" className="hover:text-white transition-colors">{t('이용약관')}</Link></li>
-              <li><Link href="/privacy" className="hover:text-white transition-colors font-bold text-gray-300">{t('개인정보처리방침')}</Link></li>
-              <li><Link href="/refund" className="hover:text-white transition-colors">{t('환불정책')}</Link></li>
+              <li><Link href={`/${lang}/terms`} className="hover:text-white transition-colors">{t('이용약관')}</Link></li>
+              <li><Link href={`/${lang}/privacy`} className="hover:text-white transition-colors font-bold text-gray-300">{t('개인정보처리방침')}</Link></li>
+              <li><Link href={`/${lang}/refund`} className="hover:text-white transition-colors">{t('환불정책')}</Link></li>
             </ul>
           </div>
         </div>

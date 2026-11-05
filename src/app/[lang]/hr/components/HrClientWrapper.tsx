@@ -9,7 +9,6 @@ import { canManageHr } from "@/utils/permissions/clientPermissions";
 import FirstDataEmptyState from "@/components/common/FirstDataEmptyState";
 import { useHrDashboard } from "@/hooks/useHrDashboard";
 import { HrAccessDenied } from "@/components/hr/HrAccessDenied";
-import Footer from "@/components/Footer";
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 import { HrModals } from "./HrModals"; import { HrDashboardFrame } from "./HrDashboardFrame";
 import { HrAttendanceFrame } from "./HrAttendanceFrame"; import { HrPayrollFrame } from "./HrPayrollFrame";
@@ -51,13 +50,6 @@ export function HrClientWrapper() {
         <section id="hr-leave" className="w-full shrink-0"><HrLeaveFrame hr={hr} visibleBranches={visibleBranches} /></section>
         <section id="hr-staff" className="w-full shrink-0"><HrStaffFrame hr={hr} /></section>
         <section id="hr-compliance" className="w-full shrink-0"><HrComplianceFrame /></section>
-
-        <section 
-          id="hr-footer"
-          className="w-full shrink-0 bg-gray-900"
-        >
-          <Footer />
-        </section>
       </SnapScrollContainer>
 
       <HrModals

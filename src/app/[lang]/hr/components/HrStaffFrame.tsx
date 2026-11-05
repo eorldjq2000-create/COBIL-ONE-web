@@ -18,7 +18,6 @@ export function HrStaffFrame({ hr }: HrStaffFrameProps) {
         <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-2 shadow-sm">
           <StaffManagement />
         </div>
-        <div className="h-[200px] shrink-0 w-full" />
       </main>
     </section>
   );

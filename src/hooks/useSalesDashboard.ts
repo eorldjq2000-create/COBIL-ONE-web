@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter'
 import { toKstDateString } from '@/lib/kst'
 import { useAuth } from '@/contexts/AuthContext'
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
@@ -13,7 +14,7 @@ import { useSalesDashboardData } from './sales/useSalesDashboardData'
 import { useSalesOrderActions } from './sales/useSalesOrderActions'
 
 export function useSalesDashboard() {
-  const router = useRouter()
+  const router = useLocalizedRouter()
   const searchParams = useSearchParams()
   const { appUser, currentViewBranchId } = useAuth()
   const apiFetch = useApiClient()

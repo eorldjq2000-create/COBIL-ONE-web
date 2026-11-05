@@ -1,7 +1,8 @@
 "use client";
 
 import React, { Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 import { useMydbSettings } from "@/hooks/useMydbSettings";
 
 import AiGovernanceAccordionSection from "@/components/settings/AiGovernanceAccordionSection";
@@ -18,7 +19,7 @@ import { DangerTabContent } from "@/components/settings/tabs/DangerTabContent";
 function SettingsInnerContent() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
-  const nextRouter = useRouter();
+  const nextRouter = useLocalizedRouter();
   
   const currentTab = searchParams.get('tab') || 'workspace';
 

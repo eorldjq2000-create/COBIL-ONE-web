@@ -4,7 +4,8 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { db } from '@/lib/firebase'
 import { collection, getDocs, query, where } from 'firebase/firestore'
 import { toast } from 'sonner'
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter'
 import { useAuth } from '@/contexts/AuthContext'
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
 import { hasPermission, isCompanyWideScope } from '@/utils/permissions'
@@ -23,7 +24,7 @@ export function useProduction() {
   const apiFetch = useApiClient()
   const { isDemoMode } = useFeatureFlags()
   const searchParams = useSearchParams()
-  const router = useRouter()
+  const router = useLocalizedRouter()
 
   const hasCustomPermission = hasPermission(appUser, 'canViewProduction', appUser?.companyDefaultWriteRank)
   const canWriteProduction = hasPermission(appUser, 'canWriteProduction', appUser?.companyDefaultWriteRank)

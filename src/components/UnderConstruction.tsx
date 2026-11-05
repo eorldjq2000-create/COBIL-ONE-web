@@ -14,7 +14,7 @@ export default function UnderConstruction({
   title,
   description
 }: UnderConstructionProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   return (
     <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center">
@@ -37,7 +37,7 @@ export default function UnderConstruction({
         </p>
 
         <Link
-          href="/dashboard"
+          href={`/${lang}/dashboard`}
           className="flex items-center gap-2 px-6 py-3 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl shadow-md hover:opacity-90 transition-all text-sm"
         >
           <ArrowLeft className="w-4 h-4" />

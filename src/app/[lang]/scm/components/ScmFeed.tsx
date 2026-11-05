@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams, useParams } from 'next/navigation';
 import SnapScrollContainer from '@/components/common/SnapScrollContainer';
-import Footer from '@/components/Footer';
 import LogisticsPipelineBoard from '@/components/logistics/LogisticsPipelineBoard';
 import TradeLcInfoWidget from '@/components/SCM/TradeLcInfoWidget';
 import { ScmDashboardContent } from './ScmDashboardContent';
@@ -75,9 +74,6 @@ export function ScmFeed() {
           </main>
         </section>
       ))}
-      <section id="scm-footer" className="w-full shrink-0 bg-gray-900">
-        <Footer />
-      </section>
     </SnapScrollContainer>
   );
 }

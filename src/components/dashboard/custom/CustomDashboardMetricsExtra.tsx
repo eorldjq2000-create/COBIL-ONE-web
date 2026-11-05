@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useRouter } from "next/navigation";
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import { ShieldCheck, Users, Gauge, TrendingUp, ArrowUpRight } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import HelpTooltip from "@/components/common/HelpTooltip";
@@ -18,7 +18,7 @@ interface CustomDashboardMetricsExtraProps {
 export function CustomDashboardMetricsExtra({
   visibleWidgets, qmsSummary, hrSummary, oeeSummary,
 }: CustomDashboardMetricsExtraProps) {
-  const router = useRouter();
+  const router = useLocalizedRouter();
   const { t } = useLanguage();
 
   return (

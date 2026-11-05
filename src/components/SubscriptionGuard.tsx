@@ -27,7 +27,7 @@ export type SubscriptionGuardProps = SubscriptionGuardBaseProps & (
 
 export default function SubscriptionGuard(props: SubscriptionGuardProps) {
   const { children, moduleId, feature, fallback, errorCode } = props;
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { appUser, loading } = useAuth();
   const [apiErrorCode, setApiErrorCode] = useState<string | null>(errorCode || null);
 
@@ -149,7 +149,7 @@ export default function SubscriptionGuard(props: SubscriptionGuardProps) {
         <div className="pt-2">
           {canManageBilling ? (
             <Link 
-              href="/settings/billing" 
+              href={`/${lang}/settings/billing`} 
               className="px-6 py-2.5 bg-blue-600 text-white font-medium rounded-xl hover:bg-blue-700 transition-colors shadow-sm inline-block"
             >
               {t('모듈 추가 구독하기')}

@@ -14,7 +14,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 import { MesWeatherWidget } from '@/components/common/MesWeatherWidget';
 
-import { useRouter } from 'next/navigation';
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 
 interface ProductionDashboardFrameProps {
   boms: any[]
@@ -25,7 +25,7 @@ interface ProductionDashboardFrameProps {
 
 export default function ProductionDashboardFrame({ boms = [], orders = [], snapshotData, onWeatherFetched }: ProductionDashboardFrameProps) {
   const { t } = useLanguage();
-  const router = useRouter();
+  const router = useLocalizedRouter();
 
   const effectiveBoms = boms.length > 0 ? boms : [
     { id: "b-1", name: "스마트 제어 메인 기판 레시피", category: "전자" },
@@ -147,9 +147,6 @@ export default function ProductionDashboardFrame({ boms = [], orders = [], snaps
           </div>
 
         </div>
-
-        {/* Spacer for bottom scroll padding */}
-        <div className="h-[200px] shrink-0 w-full" />
       </main>
     </section>
   )

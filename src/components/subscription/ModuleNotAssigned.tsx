@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { useRouter } from 'next/navigation';
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 import { Lock, ArrowLeft } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -13,7 +13,7 @@ export interface ModuleNotAssignedProps {
 
 export function ModuleNotAssigned({ moduleName, onBack }: ModuleNotAssignedProps) {
   const { t } = useLanguage();
-  const router = useRouter();
+  const router = useLocalizedRouter();
 
   const handleBack = () => {
     if (onBack) {

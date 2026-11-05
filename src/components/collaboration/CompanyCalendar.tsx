@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Globe, Plus } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter'
 import { useLanguage } from '@/contexts/LanguageContext'
 import type { CompanyEvent } from '@/hooks/useCompanyEvents'
 import { useCompanyEvents } from '@/hooks/useCompanyEvents'
@@ -21,7 +21,7 @@ const emptyEventForm: CalendarEventForm = {
 }
 
 export default function CompanyCalendar() {
-  const router = useRouter()
+  const router = useLocalizedRouter()
   const { t } = useLanguage()
   const { events } = useCompanyEvents()
   const { saveCompanyEvent, deleteCompanyEvent } = useCompanyMeetings()

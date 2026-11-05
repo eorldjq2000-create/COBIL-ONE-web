@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useRouter } from "next/navigation";
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import { Calculator, ShoppingBag, Factory, FileCheck, ArrowUpRight } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFinanceDashboard } from "@/hooks/useFinanceDashboard";
@@ -22,7 +22,7 @@ interface CustomDashboardMetricsProps {
 export function CustomDashboardMetrics({
   visibleWidgets, salesSummary, mesSummary, approvalSummary, qmsSummary, hrSummary, oeeSummary,
 }: CustomDashboardMetricsProps) {
-  const router = useRouter();
+  const router = useLocalizedRouter();
   const { t, formatCurrency } = useLanguage();
   const { accumRevenue, netIncome, loading: financeLoading } = useFinanceDashboard();
 

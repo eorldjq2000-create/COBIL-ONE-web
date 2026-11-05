@@ -30,12 +30,15 @@ export async function loginWithMfa(page: Page, options: LoginOptions): Promise<v
   await submitButton.click();
 
   const mfaInput = page.locator('input[placeholder="123456"]');
-  const isMfaNeeded = await mfaInput.isVisible({ timeout: 5000 }).catch(() => false);
+  const isMfaNeeded = await mfaInput
+    .waitFor({ state: 'visible', timeout: 8000 })
+    .then(() => true)
+    .catch(() => false);
 
   if (isMfaNeeded) {
     const totpCode = generateTOTP(options.totpSecret || DETERMINISTIC_TOTP_SECRET);
     await mfaInput.fill(totpCode);
-    const mfaSubmit = page.locator('button[type="submit"]');
+    const mfaSubmit = page.locator('button[type="submit"]').last();
     await mfaSubmit.click();
   }
 

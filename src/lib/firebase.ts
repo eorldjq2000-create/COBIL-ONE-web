@@ -34,7 +34,11 @@ if (firebaseConfig.apiKey) {
   storage = getStorage(app);
 
   if (typeof window !== "undefined") {
-    if (!emulatorsConnected && shouldConnectEmulators(process.env, window.location.hostname)) {
+    const envConfig = {
+      NEXT_PUBLIC_USE_EMULATORS: process.env.NEXT_PUBLIC_USE_EMULATORS,
+      NODE_ENV: process.env.NODE_ENV,
+    };
+    if (!emulatorsConnected && shouldConnectEmulators(envConfig, window.location.hostname)) {
       emulatorsConnected = true;
       connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       connectFirestoreEmulator(db, '127.0.0.1', 8080);

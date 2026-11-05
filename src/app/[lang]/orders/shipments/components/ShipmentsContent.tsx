@@ -56,8 +56,7 @@ export default function ShipmentsContent() {
   };
 
   return (
-    <SnapScrollContainer>
-      {/* Frame 1: 물류 & 배송 요약 대시보드 */}
+    <SnapScrollContainer initialId="shipments-dashboard">
       <section
         id="shipments-dashboard"
         className="w-full shrink-0"
@@ -66,15 +65,6 @@ export default function ShipmentsContent() {
           <ShipmentsHeader />
           <ShipmentsKpiCards shipments={shipments} />
           <TradeComplianceEngine />
-        </main>
-      </section>
-
-      {/* Frame 2: 출하 및 배송 지시 대장 */}
-      <section
-        id="shipments-tracking"
-        className="w-full shrink-0"
-      >
-        <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6">
           <ShipmentsTable shipments={shipments} loading={loading} />
         </main>
       </section>

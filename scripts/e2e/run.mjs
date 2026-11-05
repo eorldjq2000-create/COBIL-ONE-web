@@ -74,7 +74,7 @@ async function main() {
   console.log('[E2E-RUN] 2. Starting Next.js app on port 3100...');
   const nextCmd = isWin ? 'npm.cmd' : 'npm';
   let serverProcess;
-  if (fs.existsSync('.next')) {
+  if (fs.existsSync('.next/BUILD_ID') && process.env.NEXT_PUBLIC_USE_EMULATORS !== '1') {
     serverProcess = spawn(nextCmd, ['run', 'start', '--', '-p', '3100', '-H', '127.0.0.1'], {
       stdio: 'inherit',
       shell: isWin,

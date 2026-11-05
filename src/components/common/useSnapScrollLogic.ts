@@ -25,7 +25,7 @@ export function useSnapScrollLogic({
     const matched = childrenArray.filter((child) => {
       if (!React.isValidElement(child)) return false
       const childId = (child.props as { id?: string })?.id
-      return childId === initialId || (typeof childId === "string" && childId.endsWith("-footer"))
+      return childId === initialId
     })
     return matched.length > 0 ? matched : childrenArray
   }, [childrenArray, initialId])

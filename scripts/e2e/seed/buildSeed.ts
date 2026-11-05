@@ -19,11 +19,23 @@ export function buildSeed(options?: BuildSeedOptions) {
     planType: 'ENTERPRISE',
     maxStaff: 50,
     modules: ['sales', 'purchasing', 'inventory', 'production', 'accounting', 'hr', 'trade', 'edi', 'service'],
+    activeModules: {
+      core: { status: isDemo ? 'TRIAL' : 'ACTIVE', hasConfirmedUsage: true },
+      scm: { status: isDemo ? 'TRIAL' : 'ACTIVE', hasConfirmedUsage: true },
+      production: { status: isDemo ? 'TRIAL' : 'ACTIVE', hasConfirmedUsage: true },
+      sales: { status: isDemo ? 'TRIAL' : 'ACTIVE', hasConfirmedUsage: true },
+      finance: { status: isDemo ? 'TRIAL' : 'ACTIVE', hasConfirmedUsage: true },
+      hr: { status: isDemo ? 'TRIAL' : 'ACTIVE', hasConfirmedUsage: true },
+      approval: { status: isDemo ? 'TRIAL' : 'ACTIVE', hasConfirmedUsage: true },
+      qms: { status: isDemo ? 'TRIAL' : 'ACTIVE', hasConfirmedUsage: true },
+      addon_hometax: { status: isDemo ? 'TRIAL' : 'ACTIVE', hasConfirmedUsage: true },
+      addon_bank: { status: isDemo ? 'TRIAL' : 'ACTIVE', hasConfirmedUsage: true },
+    },
     status: 'ACTIVE',
     created_at: '2026-10-15T01:00:00.000Z',
     master_uid: `${prefix}user-master`,
     master_email: isDemo ? `demo+${companyCode}-master@cobil.kr` : 'master@e2e.cobil.kr',
-    ...(isDemo ? { demo_expires_at: Date.now() + 14 * 86400000 } : {}),
+    ...(isDemo ? { demo_expires_at: Date.now() + 14 * 86400000, trial_ends_at: Date.now() + 14 * 86400000 } : {}),
   };
 
   const branches = [
@@ -72,7 +84,7 @@ export function buildSeed(options?: BuildSeedOptions) {
       safety_stock: 50,
       is_lot_managed: isLot,
       has_lot: isLot,
-      lot_number: isLot ? `LOT-202610-${num}` : undefined,
+      ...(isLot ? { lot_number: `LOT-202610-${num}` } : {}),
       company_code: companyCode,
     };
   });
@@ -173,18 +185,7 @@ export function buildSeed(options?: BuildSeedOptions) {
   };
 
   return {
-    company,
-    branches,
-    users,
-    warehouses,
-    items,
-    partners,
-    suppliers,
-    boms,
-    routings,
-    accounts,
-    employees,
-    leavePolicy,
-    approvalLine,
+    company, branches, users, warehouses, items, partners, suppliers,
+    boms, routings, accounts, employees, leavePolicy, approvalLine,
   };
 }

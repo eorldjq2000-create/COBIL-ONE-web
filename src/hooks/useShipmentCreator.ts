@@ -7,7 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiFetch } from "@/lib/apiClient";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import { getScopedDocs } from "@/lib/branch/clientScope";
 import {
   buildInstructBody,
@@ -37,7 +37,7 @@ const INSTRUCTABLE_STATUSES = ["WAITING_SHIPMENT", "PARTIALLY_SHIPPED", "APPROVE
 export function useShipmentCreator() {
   const { appUser } = useAuth();
   const { t } = useLanguage();
-  const router = useRouter();
+  const router = useLocalizedRouter();
   const [orders, setOrders] = useState<SalesOrder[]>([]);
   const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState("");

@@ -6,7 +6,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOfflineSyncQueueContext } from "@/contexts/OfflineSyncQueueContext";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import { ArrowLeft, Send, Wifi, WifiOff } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
@@ -22,7 +22,7 @@ import {
 } from "@/components/inventory/lots/lotInputRows.logic";
 
 export default function InboundInspectContent() {
-  const { t } = useLanguage(), { appUser } = useAuth(), router = useRouter(), apiFetch = useApiClient();
+  const { t } = useLanguage(), { appUser } = useAuth(), router = useLocalizedRouter(), apiFetch = useApiClient();
   const { isOnline, pendingQueueCount } = useOfflineSyncQueueContext();
   const [orders, setOrders] = useState<PurchaseOrder[]>([]), [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
   const [selectedOrderId, setSelectedOrderId] = useState(""), [selectedWarehouseId, setSelectedWarehouseId] = useState("");

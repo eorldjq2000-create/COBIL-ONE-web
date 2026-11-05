@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { Lock, ShieldAlert, ArrowLeft } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
 
 export default function PermissionGuard({ moduleName }: { moduleName?: string }) {
-  const router = useRouter();
+  const router = useLocalizedRouter();
   const { t } = useLanguage();
 
   return (

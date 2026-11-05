@@ -57,7 +57,7 @@ export default function SalesDashboardFrame({
   const { currentMonthRevenue, orderCount, newClientRate, rateChange } = useSalesDashboardStats(salesOrders);
 
   return (
-    <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
+    <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a]">
       <div className="flex flex-col min-h-full p-4 md:p-6 gap-4">
         {/* 상단 컨트롤 바 */}
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
@@ -153,9 +153,6 @@ export default function SalesDashboardFrame({
         />
       </div>
       </div>
-
-      {/* Spacer for bottom scroll padding (Epic rule) */}
-      <div className="h-[200px] shrink-0 w-full" />
     </div>
   );
 }

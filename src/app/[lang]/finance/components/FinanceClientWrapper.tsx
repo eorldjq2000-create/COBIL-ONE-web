@@ -1,7 +1,6 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { Calculator, Sparkles, BookOpen } from "lucide-react";
-import Footer from '@/components/Footer';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext'; import { hasPermission } from '@/utils/permissions';
 import FirstDataEmptyState from '@/components/common/FirstDataEmptyState';
@@ -149,25 +148,8 @@ export function FinanceClientWrapper() {
             </div>
             <ExpenseRiskCard totalExpense={totalExpense} fixedExpense={fixedExpense} />
           </div>
-        </main>
-      </section>
-
-      {/* Frame 2: 재무/세무 계산기 */}
-      <section 
-        id="finance-dashboard" 
-        className="w-full shrink-0"
-      >
-        <main className="w-full max-w-7xl mx-auto p-4 md:p-8">
           <FinanceFormulasWidget />
         </main>
-      </section>
-
-      {/* 푸터 슬라이드 */}
-      <section 
-        id="finance-footer"
-        className="w-full shrink-0 bg-gray-900"
-      >
-        <Footer />
       </section>
     </SnapScrollContainer>
   );

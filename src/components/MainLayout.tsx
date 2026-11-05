@@ -110,11 +110,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             </ModuleAccessGuard>
           </main>
         </div>
-        {!cleanPath.match(/^\/(finance|sales|warehouse|production|collaboration|scm)/) && (
-          <div id="global-footer" className="flex-shrink-0 w-full">
-            <Footer />
-          </div>
-        )}
+        <div id="global-footer" className="flex-shrink-0 w-full">
+          <Footer />
+        </div>
       </div>
 
       <MessengerWidget />

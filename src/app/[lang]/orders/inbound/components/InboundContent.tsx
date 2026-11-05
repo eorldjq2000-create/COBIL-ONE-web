@@ -5,7 +5,7 @@ import { collection, onSnapshot, query, collectionGroup, where, limit } from "fi
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import { Plus, ClipboardList, CheckCircle2, Package, AlertTriangle, ExternalLink } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { subscribeScoped } from "@/lib/branch/clientScope";
@@ -27,7 +27,7 @@ interface ItemSummary {
 export default function InboundContent() {
     const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
-  const router = useRouter();
+  const router = useLocalizedRouter();
 
   const [logs, setLogs] = useState<InboundLog[]>([]);
   const [items, setItems] = useState<ItemSummary[]>([]);

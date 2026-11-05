@@ -146,7 +146,6 @@ export function HrPayrollFrame({ hr, visibleBranches }: HrPayrollFrameProps) {
           onTogglePaid={(id, status) => hr.handleTogglePaid(id, status)}
           onSavePayday={(val) => hr.handleSavePayday(val)}
         />
-        <div className="h-[200px] shrink-0 w-full" />
       </main>
     </section>
   );

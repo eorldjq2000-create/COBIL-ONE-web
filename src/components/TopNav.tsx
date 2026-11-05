@@ -49,8 +49,7 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true, onToggleSidebar }: To
     if (onOpenSearch) {
       onOpenSearch();
     } else {
-      const event = new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true });
-      document.dispatchEvent(event);
+      window.dispatchEvent(new Event('open-command-palette'));
     }
   };
 

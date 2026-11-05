@@ -74,7 +74,6 @@ export function CollabTasksSection({
             </div>
           )}
         </div>
-        <div className="h-[200px] shrink-0 w-full" />
       </main>
     </section>
   )

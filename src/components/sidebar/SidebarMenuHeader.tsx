@@ -15,11 +15,11 @@ export default function SidebarMenuHeader({
   appUser,
   onClose
 }: SidebarMenuHeaderProps) {
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
   return (
     <div className="px-6 py-4 flex items-center justify-between border-b-2 border-neutral-300 dark:border-neutral-700 shrink-0">
       <Link 
-        href={appUser ? "/dashboard" : "/"} 
+        href={appUser ? `/${lang}/dashboard` : `/${lang}`} 
         className="flex items-center gap-2" 
         onClick={onClose}
       >

@@ -50,7 +50,6 @@ export function HrDashboardFrame({ hr }: HrDashboardFrameProps) {
           isSnapshotLoading={hr.isSnapshotLoading}
           loading={hr.loading}
         />
-        <div className="h-[200px] shrink-0 w-full" />
       </main>
     </section>
   );

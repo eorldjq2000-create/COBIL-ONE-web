@@ -1,7 +1,7 @@
 'use client';
 
 import React, { use, useState, useMemo, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import SubscriptionGuard from '@/components/SubscriptionGuard';
@@ -19,7 +19,7 @@ import LcCheckTable from '@/components/trade/LcCheckTable';
 function TradeDocDetailContent({ id }: { id: string }) {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const router = useRouter();
+  const router = useLocalizedRouter();
 
   const access = useMemo(() => deriveAccess({
     role: appUser?.role,

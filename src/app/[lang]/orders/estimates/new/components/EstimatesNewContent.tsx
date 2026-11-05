@@ -5,7 +5,7 @@ import { collection, getDocs, query, limit, collectionGroup, where } from "fireb
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Client, Item, SelectedItem } from "../types";
@@ -15,7 +15,7 @@ import { EstimateItemsTable } from "./EstimateItemsTable";
 export default function EstimatesNewContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const router = useRouter();
+  const router = useLocalizedRouter();
 
   const [clients, setClients] = useState<Client[]>([]);
   const [items, setItems] = useState<Item[]>([]);

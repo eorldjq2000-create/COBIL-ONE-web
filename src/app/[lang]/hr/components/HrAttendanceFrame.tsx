@@ -59,7 +59,6 @@ export function HrAttendanceFrame({ hr, visibleBranches }: HrAttendanceFrameProp
             isDirectorOrAbove={Boolean(hr.isDirectorOrAbove)}
           />
         </div>
-        <div className="h-[200px] shrink-0 w-full" />
       </main>
     </section>
   );

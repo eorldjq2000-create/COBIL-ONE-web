@@ -36,7 +36,7 @@ export default function SalesOrdersFrame({
   const [showImportModal, setShowImportModal] = useState(false);
 
   return (
-    <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
+    <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a]">
       <div className="flex flex-col min-h-full p-4 md:p-6 gap-6">
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
@@ -130,9 +130,6 @@ export default function SalesOrdersFrame({
           />
         )}
       </div>
-
-      {/* Spacer for bottom scroll padding (Epic rule) */}
-      <div className="h-[200px] shrink-0 w-full" />
     </div>
   );
 }

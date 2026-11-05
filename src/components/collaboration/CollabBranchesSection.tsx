@@ -113,7 +113,6 @@ export function CollabBranchesSection({
               );
             })}
         </div>
-        <div className="h-[200px] shrink-0 w-full" />
       </main>
     </section>
   )

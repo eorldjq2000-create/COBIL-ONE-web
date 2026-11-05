@@ -3,11 +3,11 @@
 import React from 'react';
 import { Truck, Plus } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useRouter } from 'next/navigation';
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 
 export function ShipmentsHeader() {
   const { t } = useLanguage();
-  const router = useRouter();
+  const router = useLocalizedRouter();
 
   return (
     <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm shrink-0">

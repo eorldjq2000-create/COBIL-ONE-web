@@ -1,7 +1,7 @@
 "use client"
 
 import { useAuth } from "@/contexts/AuthContext"
-import { useRouter } from "next/navigation"
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter"
 import { useAlarmSettings } from "./settings/useAlarmSettings"
 import { useAccountSecurity } from "./settings/useAccountSecurity"
 import { useCompanyManagement } from "./settings/useCompanyManagement"
@@ -14,7 +14,7 @@ import { useAppPreferences } from "./settings/useAppPreferences"
  */
 export function useMydbSettings() {
   const { appUser } = useAuth()
-  const router = useRouter()
+  const router = useLocalizedRouter()
 
   const alarmSettings = useAlarmSettings()
   const accountSecurity = useAccountSecurity()

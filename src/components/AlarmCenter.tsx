@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { createPortal } from "react-dom"
 import { Bell, X } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter"
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
 import DiffViewerModal from "./finance/DiffViewerModal";
@@ -14,7 +14,7 @@ import { useAlarmCenter } from "./alarm-center/useAlarmCenter";
 export default function AlarmCenter() {
   const { t } = useLanguage();
   const apiFetch = useApiClient()
-  const router = useRouter()
+  const router = useLocalizedRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [selectedDlq, setSelectedDlq] = useState<any>(null)
   const [mounted, setMounted] = useState(false)

@@ -84,6 +84,7 @@ export async function writeSeed(options?: BuildSeedOptions, deps?: WriteSeedDeps
           email: u.email,
           password: password,
           displayName: u.user_name,
+          emailVerified: true,
         });
       } catch (err: any) {
         if (err.code === 'auth/user-not-found') {
@@ -92,6 +93,7 @@ export async function writeSeed(options?: BuildSeedOptions, deps?: WriteSeedDeps
             email: u.email,
             password: password,
             displayName: u.user_name,
+            emailVerified: true,
           });
         }
       }
