@@ -3,6 +3,16 @@ import { getAuth } from 'firebase-admin/auth';
 import { buildSeed } from '../../../scripts/e2e/seed/buildSeed';
 import { writeSeed } from '../../../scripts/e2e/seed/writeSeed';
 
+function getSafeAuth(explicitAuth?: any) {
+  if (explicitAuth) return explicitAuth;
+  try {
+    const app = typeof getAdminApp === 'function' ? getAdminApp() : null;
+    return app && Object.keys(app).length > 0 ? getAuth(app) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function isDemoCompany(companyCode: string, companyDoc?: Record<string, unknown> | null): boolean {
   if (!companyCode || typeof companyCode !== 'string' || !companyCode.startsWith('DEMO-')) return false;
   if (companyDoc !== undefined && companyDoc !== null) {
@@ -40,7 +50,7 @@ export async function createDemoCompany(
   deps?: { db?: any; auth?: any }
 ) {
   const db = deps?.db || getAdminDb();
-  const auth = deps?.auth || getAuth(getAdminApp());
+  const auth = getSafeAuth(deps?.auth);
   const companyCode = generateDemoCompanyCode();
   const seed = buildSeed({ companyCode, isDemoMode: true });
 
@@ -55,7 +65,6 @@ export async function createDemoCompany(
     email: u.email,
     role: u.role,
     user_name: u.user_name,
-    tempPassword: u.password,
   }));
 
   return {
@@ -78,7 +87,7 @@ export async function resetDemoCompany(
   const db = deps?.db || getAdminDb();
   await assertIsDemoCompany(companyCode, db);
 
-  const auth = deps?.auth || (typeof getAdminApp === 'function' ? getAuth(getAdminApp()) : undefined);
+  const auth = getSafeAuth(deps?.auth);
   const companyRef = db.collection('Companies').doc(companyCode);
 
   if (typeof companyRef.listCollections === 'function' && typeof db.recursiveDelete === 'function') {
@@ -109,8 +118,15 @@ export async function resetDemoCompany(
   return { success: true, companyCode };
 }
 
-export async function purgeExpiredDemoCompanies(dbArg?: any, now: Date = new Date()) {
-  const db = dbArg || getAdminDb();
+export async function purgeExpiredDemoCompanies(
+  dbOrDeps?: any,
+  nowOrDate: Date = new Date(),
+  authArg?: any
+) {
+  const db = dbOrDeps && (dbOrDeps.db || dbOrDeps.auth) ? (dbOrDeps.db || getAdminDb()) : (dbOrDeps || getAdminDb());
+  const auth = getSafeAuth(dbOrDeps && (dbOrDeps.db || dbOrDeps.auth) ? dbOrDeps.auth : authArg);
+  const now = nowOrDate instanceof Date ? nowOrDate : new Date();
+
   const snap = await db.collection('Companies').where('isDemoMode', '==', true).get();
   let count = 0;
   const purgedCodes: string[] = [];
@@ -125,12 +141,43 @@ export async function purgeExpiredDemoCompanies(dbArg?: any, now: Date = new Dat
 
     const expiresAt = data.demo_expires_at ? new Date(data.demo_expires_at).getTime() : 0;
     if (expiresAt > 0 && now.getTime() >= expiresAt) {
+      // 1. Delete users from Auth and Users collection
+      if (typeof db.collection === 'function') {
+        try {
+          const usersCol = db.collection('Users');
+          if (typeof usersCol?.where === 'function') {
+            const usersSnap = await usersCol.where('company_code', '==', companyCode).get();
+            if (usersSnap && Array.isArray(usersSnap.docs)) {
+              for (const uDoc of usersSnap.docs) {
+                if (auth && typeof auth.deleteUser === 'function' && uDoc.id) {
+                  try {
+                    await auth.deleteUser(uDoc.id);
+                  } catch (authErr: any) {
+                    if (authErr?.code !== 'auth/user-not-found') {
+                      console.error(`[demo] Failed to delete auth user ${uDoc.id}:`, authErr);
+                    }
+                  }
+                }
+                if (typeof uDoc.ref?.delete === 'function') {
+                  await uDoc.ref.delete();
+                }
+              }
+            }
+          }
+        } catch (usersErr) {
+          console.error(`[demo] Error deleting users for ${companyCode}:`, usersErr);
+        }
+      }
+
+      // 2. Delete subcollections
       if (typeof db.recursiveDelete === 'function' && typeof doc.ref?.listCollections === 'function') {
         const subcollections = await doc.ref.listCollections();
         for (const sub of subcollections) {
           await db.recursiveDelete(sub);
         }
       }
+
+      // 3. Mark company document purged
       await doc.ref.set({
         company_code: companyCode,
         isDemoMode: true,
