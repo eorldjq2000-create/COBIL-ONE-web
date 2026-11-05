@@ -31,6 +31,13 @@ export async function closeTicket(
     if (!snap.exists) throw new Error('티켓을 찾을 수 없습니다.');
     const data = snap.data() as InternalTicket;
 
+    if (data.status === 'CLOSED') {
+      const err: any = new Error('이미 종결된 티켓입니다.');
+      err.code = 'ALREADY_CLOSED';
+      err.status = 409;
+      throw err;
+    }
+
     assertValidTransition(data.status, 'CLOSED');
 
     const costItems = input.cost_items || data.cost_items || [];
@@ -41,12 +48,12 @@ export async function closeTicket(
       await assertMonthOpen(db, company_code, billingDate, tx);
 
       if (hasFinanceSubscription) {
+        journalId = `hd_${ticketId}`;
         const journalRef = db
           .collection('Companies')
           .doc(company_code)
           .collection('JournalEntries')
-          .doc();
-        journalId = journalRef.id;
+          .doc(journalId);
 
         const journalData = {
           date: billingDate,
@@ -87,13 +94,14 @@ export async function closeTicket(
       }
     }
 
-    const satisfaction = input.satisfaction
-      ? {
-          rating: Math.min(5, Math.max(1, input.satisfaction.rating)),
-          feedback: input.satisfaction.feedback,
-          submitted_at: nowIso,
-        }
-      : data.satisfaction;
+    let satisfaction: any = data.satisfaction;
+    if (input.satisfaction) {
+      satisfaction = {
+        rating: Math.min(5, Math.max(1, input.satisfaction.rating)),
+        submitted_at: nowIso,
+        ...(input.satisfaction.feedback !== undefined ? { feedback: input.satisfaction.feedback } : {}),
+      };
+    }
 
     const history = [
       ...(data.history || []),
@@ -110,12 +118,12 @@ export async function closeTicket(
     const patch: Partial<InternalTicket> = {
       status: 'CLOSED',
       closed_at: nowIso,
-      satisfaction,
       cost_items: costItems,
       total_cost: cost.totalAmount,
-      invoice_ref: journalId || data.invoice_ref,
       history,
       updated_at: nowIso,
+      ...(satisfaction !== undefined ? { satisfaction } : {}),
+      ...(journalId || data.invoice_ref ? { invoice_ref: journalId || data.invoice_ref } : {}),
     };
 
     tx.update(ticketRef, patch);

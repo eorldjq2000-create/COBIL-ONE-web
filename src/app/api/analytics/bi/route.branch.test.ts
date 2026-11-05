@@ -13,6 +13,10 @@ vi.mock('@/lib/api-auth', () => ({
   verifyUser: mocks.verifyUser,
 }));
 
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkViewPermission: vi.fn().mockResolvedValue(true),
+}));
+
 vi.mock('@/lib/inventory/companyItems', () => ({
   listCompanyItems: mocks.listCompanyItems,
 }));

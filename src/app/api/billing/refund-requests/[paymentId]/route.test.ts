@@ -23,7 +23,7 @@ describe('refund-requests cancel route', () => {
     vi.mocked(isBillingOwner).mockReturnValue(true);
     vi.mocked(cancelSubscriptionRefundRequest).mockResolvedValue(true);
     const req = new NextRequest('http://localhost/', { method: 'DELETE' });
-    const res = await DELETE(req, { params: { paymentId: 'p1' } });
+    const res = await DELETE(req, { params: Promise.resolve({ paymentId: 'p1' }) });
     expect(res.status).toBe(200);
   });
 });

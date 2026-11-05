@@ -37,7 +37,8 @@ export async function GET(req: NextRequest) {
     );
     let activeAccounts = accounts.filter(item => item.active !== false);
 
-    if (activeAccounts.length === 0) {
+    const isImp = Boolean(authResult.isImpersonation);
+    if (!isImp && activeAccounts.length === 0) {
       await Promise.all(
         DEFAULT_ACCOUNTS.map(async (acc) => {
           const docRef = accountsRef.doc(acc.code);
@@ -60,7 +61,11 @@ export async function GET(req: NextRequest) {
         doc => ({ id: doc.id, ...doc.data() } as AccountDoc)
       );
       activeAccounts = accounts.filter(item => item.active !== false);
-    } else if (!accounts.some(a => a.code === '135')) {
+    } else if (isImp && activeAccounts.length === 0) {
+      // 대리접속(imp) 시에는 DB 쓰기를 하지 않고 인메모리 기본 계정을 반환한다
+      accounts = DEFAULT_ACCOUNTS.map(acc => ({ ...acc, id: acc.code, active: true } as AccountDoc));
+      activeAccounts = accounts;
+    } else if (!isImp && !accounts.some(a => a.code === '135')) {
       const default135 = DEFAULT_ACCOUNTS.find(a => a.code === '135') || {
         code: '135',
         name: '부가세대급금',

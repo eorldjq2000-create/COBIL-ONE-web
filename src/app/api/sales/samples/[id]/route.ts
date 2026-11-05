@@ -12,7 +12,15 @@ import { AccountingMonthLockedError } from '@/lib/finance/monthLock';
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse>;
+export async function GET(
+  req: NextRequest,
+  context: { params: any }
+): Promise<NextResponse>;
+export async function GET(
+  req: NextRequest,
+  { params }: { params: any }
 ) {
   try {
     const authResult = await verifyUser(req);
@@ -30,7 +38,8 @@ export async function GET(
       return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
     }
 
-    const sample = await getSampleRequestById(company_code, params.id, authResult.userData);
+    const { id } = await params;
+    const sample = await getSampleRequestById(company_code, id, authResult.userData);
     if (!sample) {
       return NextResponse.json({ error: '샘플 요청을 찾을 수 없습니다.' }, { status: 404 });
     }
@@ -43,7 +52,15 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse>;
+export async function PATCH(
+  req: NextRequest,
+  context: { params: any }
+): Promise<NextResponse>;
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: any }
 ) {
   try {
     const authResult = await verifyUser(req);
@@ -66,6 +83,7 @@ export async function PATCH(
       return NextResponse.json({ error: '영업 쓰기 권한이 없습니다. (권한: canWriteSales)' }, { status: 403 });
     }
 
+    const { id } = await params;
     const body = await req.json();
     const parseResult = TransitionSampleSchema.safeParse(body);
     if (!parseResult.success) {
@@ -74,7 +92,7 @@ export async function PATCH(
 
     const updated = await transitionSampleRequest(
       company_code,
-      params.id,
+      id,
       parseResult.data,
       { uid: uid || authResult.uid, name: user_name }
     );

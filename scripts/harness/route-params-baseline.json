@@ -1,0 +1,4 @@
+{
+  "maxViolations": 58,
+  "description": "Baseline of non-Promise or union params in legacy dynamic routes (plan task 9)"
+}

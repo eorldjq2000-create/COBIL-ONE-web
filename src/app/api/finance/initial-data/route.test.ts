@@ -28,7 +28,7 @@ describe('GET /api/finance/initial-data', () => {
     projectsStore = new Map();
     createCalls = [];
 
-    mocks.verifyUser.mockResolvedValue({ status: 200, userData: { company_code: 'TEST_COMP' } });
+    mocks.verifyUser.mockResolvedValue({ status: 200, userData: { company_code: 'TEST_COMP' }, isImpersonation: false });
 
     const makeStoreReader = (store: Map<string, any>) => ({
       get: async () => ({
@@ -61,14 +61,13 @@ describe('GET /api/finance/initial-data', () => {
                       }
                       accountsStore.set(id, data);
                     },
-                    set: async (data: any) => { accountsStore.set(id, data); },
                   };
                 },
               };
             }
             if (subName === 'Clients') return makeStoreReader(clientsStore);
             if (subName === 'Projects') return makeStoreReader(projectsStore);
-            return {};
+            return makeStoreReader(new Map());
           },
         }),
       }),
@@ -162,6 +161,17 @@ describe('GET /api/finance/initial-data', () => {
     const json = await res.json();
     expect(createCalls.length).toBe(0);
     expect(json.accounts.some((a: any) => a.code === '135')).toBe(true);
+  });
+
+  it('대리접속(isImpersonation = true)인 경우 create를 호출하지 않는다 (게이트 반환값 사용, decoded 목 주입 없음)', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      userData: { company_code: 'TEST_COMP' },
+      isImpersonation: true,
+    });
+    const res = await GET(createReq());
+    expect(res.status).toBe(200);
+    expect(createCalls.length).toBe(0);
   });
 
   it('Projects 목에 budget 필드가 있어도 id와 project_name 키만 반환', async () => {

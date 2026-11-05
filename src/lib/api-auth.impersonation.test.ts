@@ -115,7 +115,7 @@ describe('Impersonation Server Enforcement (ADM-F6)', () => {
     const { eventsAdd } = setupDb(activeSession, baseUserData);
 
     const res = await verifyUser(req('http://localhost/api/inventory', 'GET'));
-    expect(res).toEqual({ uid: 'cust-1', userData: baseUserData, status: 200 });
+    expect(res).toMatchObject({ uid: 'cust-1', userData: baseUserData, status: 200, isImpersonation: true });
     expect(eventsAdd).toHaveBeenCalledWith(expect.objectContaining({
       path: '/api/inventory',
       method: 'GET',
@@ -134,7 +134,7 @@ describe('Impersonation Server Enforcement (ADM-F6)', () => {
     setupDb(activeSession, baseUserData);
 
     const res = await verifyUser(req('http://localhost/api/inventory', 'GET'));
-    expect(res).toEqual({ uid: 'cust-real-1', userData: baseUserData, status: 200 });
+    expect(res).toMatchObject({ uid: 'cust-real-1', userData: baseUserData, status: 200, isImpersonation: true });
   });
 
   it('rejects non-GET/HEAD methods and revoked sessions on direct verifyTokenWithMfa calls', async () => {

@@ -42,8 +42,9 @@ describe('Admin Update Subscription - serviceCredits & Error Masking', () => {
     vi.mocked(verifyAdmin).mockResolvedValue({
       uid: 'admin_1',
       userData: { role: 'admin' },
+      superAdmin: true,
       status: 200,
-    });
+    } as any);
     mockCompanyDocGet.mockResolvedValue({ exists: true });
     mockUsersWhereGet.mockResolvedValue([]);
     mockBatchCommit.mockResolvedValue(undefined);

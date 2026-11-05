@@ -107,4 +107,68 @@ describe('demoCompanyService CRITICAL SAFETY GUARD tests', () => {
     const code = generateDemoCompanyCode();
     expect(code).toMatch(/^DEMO-\d{6}-[A-Z0-9]{4}$/);
   });
+
+  it('Task 5: epoch 0 fixture (관리자 즉시 만료)는 계정과 데이터가 정상 파기된다', async () => {
+    const epoch0Iso = new Date(0).toISOString();
+    const recursiveDelete = vi.fn();
+    const setCalls: any[] = [];
+    const deleteUserMock = vi.fn().mockResolvedValue(undefined);
+    const userDocDelete = vi.fn().mockResolvedValue(undefined);
+
+    const mockDocs = [
+      {
+        id: 'DEMO-EPOCH-ZERO',
+        data: () => ({ isDemoMode: true, demo_expires_at: epoch0Iso, status: 'EXPIRED' }),
+        ref: {
+          listCollections: vi.fn().mockResolvedValue([]),
+          set: vi.fn().mockImplementation((val) => setCalls.push(val)),
+        },
+      },
+      {
+        id: 'DEMO-NO-EXPIRY',
+        data: () => ({ isDemoMode: true, demo_expires_at: null }),
+        ref: { listCollections: vi.fn().mockResolvedValue([]), set: vi.fn() },
+      },
+    ];
+
+    const mockUsersDocs = [
+      {
+        id: 'user_epoch_0',
+        data: () => ({ email: 'u0@demo.kr' }),
+        ref: { delete: userDocDelete },
+      },
+    ];
+
+    const mockDb = {
+      collection: vi.fn((colName: string) => {
+        if (colName === 'Companies') {
+          return {
+            where: vi.fn().mockReturnValue({
+              get: vi.fn().mockResolvedValue({ docs: mockDocs }),
+            }),
+          };
+        }
+        if (colName === 'Users') {
+          return {
+            where: vi.fn().mockReturnValue({
+              get: vi.fn().mockResolvedValue({ docs: mockUsersDocs }),
+            }),
+          };
+        }
+        return { where: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ docs: [] }) };
+      }),
+      recursiveDelete,
+    };
+
+    const mockAuth = {
+      deleteUser: deleteUserMock,
+    };
+
+    const res = await purgeExpiredDemoCompanies(mockDb, new Date(), mockAuth);
+    expect(res.count).toBe(1);
+    expect(res.purgedCodes).toEqual(['DEMO-EPOCH-ZERO']);
+    expect(deleteUserMock).toHaveBeenCalledWith('user_epoch_0');
+    expect(userDocDelete).toHaveBeenCalled();
+    expect(setCalls[0].status).toBe('PURGED');
+  });
 });

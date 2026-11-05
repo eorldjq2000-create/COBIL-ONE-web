@@ -4,11 +4,13 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
   checkWritePermission: vi.fn(),
+  checkViewPermission: vi.fn(),
   getAdminDb: vi.fn(),
 }));
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({ checkViewPermission: mocks.checkViewPermission }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 
 import { GET, POST } from './route';
@@ -16,6 +18,7 @@ import { GET, POST } from './route';
 describe('/api/analytics/bi', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.checkViewPermission.mockResolvedValue(true);
   });
 
   describe('GET', () => {
@@ -25,7 +28,59 @@ describe('/api/analytics/bi', () => {
       expect(res.status).toBe(401);
     });
 
-    it('filters out cancelled orders, parses both Items subcol & items array, and sets cost to null if not found', async () => {
+    it('returns 403 when canViewSales is false', async () => {
+      mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-bi-1', userData: { company_code: 'COMP-A' } });
+      mocks.checkViewPermission.mockImplementation(async (_u, _c, perm) => {
+        if (perm === 'canViewSales') return false;
+        return true;
+      });
+
+      const res = await GET(new NextRequest('http://localhost:3000/api/analytics/bi'));
+      expect(res.status).toBe(403);
+      const json = await res.json();
+      expect(json.error).toContain('영업 조회 권한');
+    });
+
+    it('masks cost and margin fields when canViewFinance is false', async () => {
+      mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-bi-1', userData: { company_code: 'COMP-A' } });
+      mocks.checkViewPermission.mockImplementation(async (_u, _c, perm) => {
+        if (perm === 'canViewSales') return true;
+        if (perm === 'canViewFinance') return false;
+        return true;
+      });
+
+      const recent = new Date().toISOString();
+      const mockSubItems = [{ id: 'sub-1', data: () => ({ item_id: 'PRD-SERVO', item_name: '서보모터', quantity: 10, price: 500000, total_price: 5000000 }) }];
+      const mockOrder1 = {
+        id: 'so-1',
+        ref: { collection: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: false, forEach: (cb: any) => mockSubItems.forEach(cb) }) }) },
+        data: () => ({ status: 'CONFIRMED', created_at: recent }),
+      };
+      const allOrders = [mockOrder1];
+      const mockOrdersSnap = { empty: false, docs: allOrders, forEach: (cb: any) => allOrders.forEach(cb) };
+      const mockWarehouseItems = [{ id: 'PRD-SERVO', ref: { path: 'path' }, data: () => ({ purchase_price: 300000, item_name: '서보모터' }) }];
+
+      const mockCompanyRef = {
+        collection: vi.fn().mockReturnValue({
+          orderBy: vi.fn().mockReturnValue({ limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(mockOrdersSnap) }) }),
+          limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(mockOrdersSnap) }),
+        }),
+      };
+      mocks.getAdminDb.mockReturnValue({
+        collection: vi.fn().mockReturnValue({ doc: vi.fn().mockReturnValue(mockCompanyRef) }),
+        collectionGroup: vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ docs: mockWarehouseItems }) }) }),
+      });
+
+      const res = await GET(new NextRequest('http://localhost:3000/api/analytics/bi'));
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.products[0].sales_amount).toBe(5000000);
+      expect(json.products[0].cost_amount).toBeNull();
+      expect(json.products[0].margin_amount).toBeNull();
+      expect(json.products[0].margin_rate).toBeNull();
+    });
+
+    it('filters out cancelled orders, parses items, and calculates cost/margin when canViewFinance is true', async () => {
       mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-bi-1', userData: { company_code: 'COMP-A' } });
       const recent = new Date().toISOString();
 
@@ -82,17 +137,14 @@ describe('/api/analytics/bi', () => {
       expect(json.success).toBe(true);
 
       const products = json.products;
-      // 1. 취소 수주 제외 단언
       expect(products.find((p: any) => p.product_id === 'PRD-CANCELLED')).toBeUndefined();
 
-      // 2. Items 하위컬렉션 파싱 단언 (PRD-SERVO)
       const servo = products.find((p: any) => p.product_id === 'PRD-SERVO');
       expect(servo).toBeDefined();
       expect(servo.sales_amount).toBe(5000000);
       expect(servo.cost_amount).toBe(3000000);
       expect(servo.margin_rate).toBe(40);
 
-      // 3. items 배열 파싱 및 원가 없음 -> null 단언
       const noCost = products.find((p: any) => p.product_id === 'PRD-NO-COST');
       expect(noCost).toBeDefined();
       expect(noCost.cost_amount).toBeNull();

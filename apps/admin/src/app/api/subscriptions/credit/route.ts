@@ -14,6 +14,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  let isSuper = (auth as any).superAdmin === true || (auth.userData as any)?.superAdmin === true;
+  if (!isSuper && auth.uid) {
+    try {
+      const adminDoc = await adminDb.collection('Admins').doc(auth.uid).get();
+      isSuper = adminDoc?.data?.()?.superAdmin === true;
+    } catch {
+      isSuper = false;
+    }
+  }
+  if (!isSuper) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Only superAdmin can modify service credits.' },
+      { status: 403 }
+    );
+  }
+
   // Rate Limit Check (limit: 50 per 3600s)
   const rateLimit = await checkRateLimit(`admin_credit_${auth.uid}`, 50, 3600);
   if (!rateLimit.success) {
@@ -98,4 +114,3 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: '크레딧 변경 중 오류가 발생했습니다.' }, { status: 500 });
   }
 }
-

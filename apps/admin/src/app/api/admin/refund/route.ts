@@ -14,6 +14,7 @@ import {
 export async function POST(req: Request) {
   try {
     const adminSession = await verifyAdmin(req);
+    if (!adminSession.superAdmin) return createErrorResponse('AUTH_FORBIDDEN: Only superAdmin can process refunds.', 403);
     const rateLimit = await checkRateLimit(`admin_refund_${adminSession.uid}`, 20, 3600);
     if (!rateLimit.success) {
       return NextResponse.json(

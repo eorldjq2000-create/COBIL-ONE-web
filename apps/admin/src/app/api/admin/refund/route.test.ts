@@ -31,7 +31,7 @@ vi.mock('@/lib/firebase-admin', () => ({
 }));
 vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: vi.fn(() => 'MOCK_SERVER_TIMESTAMP'), delete: vi.fn(() => 'MOCK_DELETE'), increment: vi.fn((n) => `MOCK_INCREMENT_${n}`) } }));
 
-const adminSession = { uid: 'admin_1', email: 'admin@cobil.kr', role: 'ADMIN' as const, sessionToken: 'token123' };
+const adminSession = { uid: 'admin_1', email: 'admin@cobil.kr', role: 'ADMIN' as const, sessionToken: 'token123', superAdmin: true };
 const postReq = (body: any) => new NextRequest('http://localhost:3000/api/admin/refund', { method: 'POST', body: JSON.stringify(body) });
 
 describe('Admin Refund API Route', () => {

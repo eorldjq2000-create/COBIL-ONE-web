@@ -121,6 +121,28 @@ describe('helpdesk ticketService', () => {
     expect(assertMonthOpen).toHaveBeenCalled();
   });
 
+  it('Task 6: closes ticket when feedback is undefined and no cost (no invoice_ref), without throwing on undefined fields', async () => {
+    const ticket = await createInternalTicket(
+      mockDb, 'COMPANY_TEST',
+      { category: 'GENERAL', priority: 'LOW', title: '단순 문의', content: '내용' },
+      { uid: 'USR_1' }
+    );
+    await transitionTicketStatus(mockDb, 'COMPANY_TEST', ticket.id, 'RESOLVED', '완료', { uid: 'USR_ENG' });
+
+    const closed = await closeTicket(
+      mockDb, 'COMPANY_TEST', ticket.id,
+      {
+        satisfaction: { rating: 5 },
+      },
+      { uid: 'USR_1', name: '홍길동' },
+      true
+    );
+    expect(closed.status).toBe('CLOSED');
+    expect(closed.satisfaction?.rating).toBe(5);
+    expect(closed.satisfaction).not.toHaveProperty('feedback');
+    expect(closed.invoice_ref).toBeUndefined();
+  });
+
   it('fails closing if accounting month is locked', async () => {
     vi.mocked(assertMonthOpen).mockRejectedValueOnce(
       new AccountingMonthLockedError('2026-10')

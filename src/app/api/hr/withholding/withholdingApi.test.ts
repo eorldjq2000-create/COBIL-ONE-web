@@ -45,7 +45,7 @@ describe('Withholding API Routes', () => {
     });
 
     const req = new NextRequest('http://localhost:3000/api/hr/withholding/2026-10');
-    const res = await getWithholding(req, { params: { yearMonth: '2026-10' } });
+    const res = await getWithholding(req, { params: Promise.resolve({ yearMonth: '2026-10' }) });
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.success).toBe(true);
@@ -54,7 +54,7 @@ describe('Withholding API Routes', () => {
 
   it('GET /api/hr/withholding/[yearMonth]: 잘못된 날짜 형식 전달 시 400 반환', async () => {
     const req = new NextRequest('http://localhost:3000/api/hr/withholding/invalid-date');
-    const res = await getWithholding(req, { params: { yearMonth: 'invalid-date' } });
+    const res = await getWithholding(req, { params: Promise.resolve({ yearMonth: 'invalid-date' }) });
     expect(res.status).toBe(400);
   });
 
@@ -64,7 +64,7 @@ describe('Withholding API Routes', () => {
     mocks.finalizeWithholdingReport.mockRejectedValue(err);
 
     const req = new NextRequest('http://localhost:3000/api/hr/withholding/2026-10/finalize', { method: 'POST' });
-    const res = await postFinalize(req, { params: { yearMonth: '2026-10' } });
+    const res = await postFinalize(req, { params: Promise.resolve({ yearMonth: '2026-10' }) });
     expect(res.status).toBe(409);
     const json = await res.json();
     expect(json.code).toBe('UNCONFIRMED_PAYROLL_EXISTS');
@@ -83,7 +83,7 @@ describe('Withholding API Routes', () => {
     });
 
     const req = new NextRequest('http://localhost:3000/api/hr/withholding/2026-10/export?format=csv');
-    const res = await getExport(req, { params: { yearMonth: '2026-10' } });
+    const res = await getExport(req, { params: Promise.resolve({ yearMonth: '2026-10' }) });
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toContain('text/csv');
   });
@@ -96,7 +96,7 @@ describe('Withholding API Routes', () => {
     });
     const getRes = await getWithholding(
       new NextRequest('http://localhost:3000/api/hr/withholding/2026-10'),
-      { params: { yearMonth: '2026-10' } }
+      { params: Promise.resolve({ yearMonth: '2026-10' }) }
     );
     expect(getRes.status).toBe(403);
 
@@ -107,8 +107,28 @@ describe('Withholding API Routes', () => {
     });
     const postRes = await postFinalize(
       new NextRequest('http://localhost:3000/api/hr/withholding/2026-10/finalize', { method: 'POST' }),
-      { params: { yearMonth: '2026-10' } }
+      { params: Promise.resolve({ yearMonth: '2026-10' }) }
     );
     expect(postRes.status).toBe(403);
+  });
+
+  it('canViewAllPayroll 권한만 가진 열람자는 확정 시 403 반환', async () => {
+    mocks.verifyUser.mockResolvedValueOnce({
+      error: null,
+      uid: 'staff-viewer',
+      userData: {
+        company_code: 'COMP_TEST',
+        user_name: '급여열람자',
+        role: 'staff',
+        custom_permissions: { canViewAllPayroll: true },
+      },
+    });
+    const postRes = await postFinalize(
+      new NextRequest('http://localhost:3000/api/hr/withholding/2026-10/finalize', { method: 'POST' }),
+      { params: Promise.resolve({ yearMonth: '2026-10' }) }
+    );
+    expect(postRes.status).toBe(403);
+    const json = await postRes.json();
+    expect(json.error).toContain('원천징수 자료 확정 권한이 없습니다.');
   });
 });

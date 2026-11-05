@@ -1,3 +1,5 @@
+import { generateRandomPassword, generateRandomTotpSecret } from './demoCredentials';
+
 export const DETERMINISTIC_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 export const SEED_DEFAULT_PASSWORD = 'Password123!@#';
 
@@ -60,8 +62,8 @@ export function buildSeed(options?: BuildSeedOptions) {
     company_code: companyCode,
     company_name: company.company_name,
     mfa_enabled: true,
-    mfa_secret: DETERMINISTIC_TOTP_SECRET,
-    password: SEED_DEFAULT_PASSWORD,
+    mfa_secret: isDemo ? generateRandomTotpSecret() : DETERMINISTIC_TOTP_SECRET,
+    password: isDemo ? generateRandomPassword() : SEED_DEFAULT_PASSWORD,
     status: 'ACTIVE',
     ...(r.branch_code ? { branch_code: r.branch_code } : {}),
     ...(r.moduleAccess ? { moduleAccess: r.moduleAccess } : {}),

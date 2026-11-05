@@ -55,7 +55,7 @@ describe('Admin Coupons API', () => {
   beforeEach(() => {
     mockDbStore.clear();
     mockAudit.mockClear();
-    mockVerify.mockResolvedValue({ uid: 'admin_1', email: 'admin@cobil.io', role: 'admin' });
+    mockVerify.mockResolvedValue({ uid: 'admin_1', email: 'admin@cobil.io', role: 'admin', superAdmin: true });
     mockRateLimit.mockResolvedValue({ success: true });
   });
 

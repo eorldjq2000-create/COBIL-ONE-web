@@ -25,6 +25,7 @@ const gates = [
   { name: 'error-leak', cmd: 'node scripts/harness/error-leak-guard.mjs' },
   { name: 'view-inline', cmd: 'node scripts/harness/view-inline-guard.mjs' },
   { name: 'modal-portal', cmd: 'node scripts/harness/modal-portal-guard.mjs' },
+  { name: 'route-params-guard', cmd: 'node scripts/harness/route-params-guard.mjs' },
 ];
 
 let completedCount = 0;

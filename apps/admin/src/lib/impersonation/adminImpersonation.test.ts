@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
     collection: vi.fn(),
   },
   createCustomToken: vi.fn(),
+  revokeRefreshTokens: vi.fn(),
   getAdminApp: vi.fn(),
   verifyAdminMfaAttempt: vi.fn(),
   isStepUpFresh: vi.fn(),
@@ -15,7 +16,10 @@ vi.mock('@/lib/firebase-admin', () => ({
   getAdminApp: mocks.getAdminApp,
 }));
 vi.mock('firebase-admin/auth', () => ({
-  getAuth: vi.fn(() => ({ createCustomToken: mocks.createCustomToken })),
+  getAuth: vi.fn(() => ({
+    createCustomToken: mocks.createCustomToken,
+    revokeRefreshTokens: mocks.revokeRefreshTokens,
+  })),
 }));
 vi.mock('@/lib/auth/stepUp', () => ({
   isStepUpFresh: mocks.isStepUpFresh,
@@ -133,7 +137,7 @@ describe('Admin Impersonation Service', () => {
       target_uid: 'cust-1',
       status: 'ACTIVE',
     }));
-    expect(mocks.createCustomToken).toHaveBeenCalledWith('cust-1', expect.objectContaining({
+    expect(mocks.createCustomToken).toHaveBeenCalledWith('imp_sid-123', expect.objectContaining({
       imp: true,
       cc: 'cc-1',
       admin: 'adm-99',
@@ -144,7 +148,7 @@ describe('Admin Impersonation Service', () => {
     expect(result.session.sid).toBe('sid-123');
   });
 
-  it('ends active session', async () => {
+  it('ends active session and revokes refresh tokens', async () => {
     const updateFn = vi.fn().mockResolvedValue(undefined);
     mocks.adminDb.collection.mockReturnValue({
       doc: vi.fn(() => ({
@@ -163,6 +167,7 @@ describe('Admin Impersonation Service', () => {
       ended_by: 'ADMIN',
       ended_by_admin: 'adm-99',
     }));
+    expect(mocks.revokeRefreshTokens).toHaveBeenCalledWith('imp_sid-123');
   });
 
   it('lists recent impersonation sessions', async () => {

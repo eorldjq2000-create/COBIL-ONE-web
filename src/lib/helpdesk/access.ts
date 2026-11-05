@@ -1,5 +1,6 @@
 import type { AppUserData } from '@/lib/api-auth';
 import type { InternalTicket } from './types';
+import { canSeeDoc } from '@/lib/branch/branchScope';
 
 export function isHelpdeskOperator(userData?: AppUserData | Record<string, unknown> | null): boolean {
   if (!userData) return false;
@@ -12,17 +13,22 @@ export function isHelpdeskOperator(userData?: AppUserData | Record<string, unkno
 export function canAccessTicket(
   ticket: InternalTicket,
   uid: string,
-  userData?: AppUserData | Record<string, unknown> | null
+  userData: AppUserData | Record<string, unknown> | null | undefined,
+  switchOn: boolean
 ): boolean {
-  if (isHelpdeskOperator(userData)) return true;
-  if (ticket.requester?.uid === uid || ticket.assignee?.uid === uid) return true;
-  const userBranch = typeof userData?.branch_uid === 'string' && userData.branch_uid.trim()
-    ? userData.branch_uid.trim()
-    : undefined;
-  if (userBranch && ticket.branch_uid && ticket.branch_uid !== userBranch) {
-    return false;
+  const isOperator = isHelpdeskOperator(userData);
+  const isRequester = ticket.requester?.uid === uid;
+  const isAssignee = ticket.assignee?.uid === uid;
+
+  if (ticket.category === 'HR') {
+    return isOperator || isRequester || isAssignee;
   }
-  return true;
+
+  if (isOperator || isRequester || isAssignee) {
+    return true;
+  }
+
+  return canSeeDoc(userData as any, switchOn, ticket, uid);
 }
 
 export function sanitizeTicketForViewer(
@@ -38,4 +44,3 @@ export function sanitizeTicketForViewer(
     comments: (ticket.comments || []).filter((c) => !c.is_internal),
   };
 }
-

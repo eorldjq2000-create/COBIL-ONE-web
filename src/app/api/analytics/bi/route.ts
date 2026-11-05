@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
+import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import { isExcludedSalesStatus } from '@/lib/sales/salesAggregation';
 import { listCompanyItems } from '@/lib/inventory/companyItems';
 import { readBranchSwitch, filterByScope } from '@/lib/branch/serverScope';
@@ -30,6 +31,12 @@ export async function GET(req: NextRequest) {
     if (!company_code) return NextResponse.json({ error: 'No company associated' }, { status: 400 });
 
     const adminDb = getAdminDb();
+    const canSales = await checkViewPermission(auth.uid, company_code, 'canViewSales', adminDb, auth.userData);
+    if (!canSales) {
+      return NextResponse.json({ error: '영업 조회 권한이 없습니다.' }, { status: 403 });
+    }
+    const canFinance = await checkViewPermission(auth.uid, company_code, 'canViewFinance', adminDb, auth.userData);
+
     const switchOn = await readBranchSwitch(adminDb, company_code);
     const scope = branchScope(auth.userData, switchOn);
 
@@ -110,7 +117,7 @@ export async function GET(req: NextRequest) {
       const unitCost = costMap.has(p.product_id) ? costMap.get(p.product_id)! : costMap.get(p.product_name) ?? null;
       const currentStock = stockMap.get(p.product_id) ?? stockMap.get(p.product_name) ?? 0;
       const leadTimeDays = leadTimeMap.get(p.product_id) ?? leadTimeMap.get(p.product_name) ?? 7;
-      if (unitCost !== null && unitCost !== undefined) {
+      if (canFinance && unitCost !== null && unitCost !== undefined) {
         const costAmount = Math.round(unitCost * p.total_qty);
         const marginAmount = p.sales_amount - costAmount;
         const marginRate = p.sales_amount > 0 ? Math.round((marginAmount / p.sales_amount) * 100) : 0;

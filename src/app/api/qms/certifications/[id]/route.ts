@@ -12,7 +12,15 @@ import { InvalidCertificationTransitionError } from '@/lib/qms/certifications/tr
 import { AccountingMonthLockedError } from '@/lib/finance/monthLock';
 import type { CertificationRecord, CertificationHistory } from '@/lib/qms/certifications/types';
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse>;
+export async function GET(
+  req: NextRequest,
+  context: { params: any }
+): Promise<NextResponse>;
+export async function GET(req: NextRequest, { params }: { params: any }) {
   try {
     const authResult = await verifyUser(req);
     if ('error' in authResult) {
@@ -29,8 +37,9 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     }
     { const d = await qmsDenied(authResult.uid, authResult.userData, 'view'); if (d) return d; }
 
+    const { id } = await params;
     const adminDb = getAdminDb();
-    const docRef = adminDb.collection('Companies').doc(company_code).collection('qms_certifications').doc(params.id);
+    const docRef = adminDb.collection('Companies').doc(company_code).collection('qms_certifications').doc(id);
     const snap = await docRef.get();
     if (!snap.exists) {
       return NextResponse.json({ error: '해당 인증 문서를 찾을 수 없습니다.' }, { status: 404 });
@@ -55,7 +64,15 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   }
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse>;
+export async function PATCH(
+  req: NextRequest,
+  context: { params: any }
+): Promise<NextResponse>;
+export async function PATCH(req: NextRequest, { params }: { params: any }) {
   try {
     const authResult = await verifyUser(req);
     if ('error' in authResult) {
@@ -72,6 +89,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     }
     { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
 
+    const { id } = await params;
     const body = await req.json().catch(() => ({}));
     const adminDb = getAdminDb();
     const userContext = {
@@ -89,7 +107,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       const updated = await transitionCertification(
         adminDb,
         company_code,
-        params.id,
+        id,
         parsedTrans.data.next_status,
         parsedTrans.data.reason || '',
         userContext
@@ -101,7 +119,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (!parsedUpdate.success) {
       return NextResponse.json({ error: '수정 파라미터가 올바르지 않습니다.' }, { status: 400 });
     }
-    const updated = await updateCertification(adminDb, company_code, params.id, parsedUpdate.data, userContext);
+    const updated = await updateCertification(adminDb, company_code, id, parsedUpdate.data, userContext);
     return NextResponse.json({ success: true, certification: updated });
   } catch (err: unknown) {
     if (err instanceof InvalidCertificationTransitionError || (err as { name?: string })?.name === 'InvalidCertificationTransitionError') {
@@ -117,7 +135,15 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse>;
+export async function DELETE(
+  req: NextRequest,
+  context: { params: any }
+): Promise<NextResponse>;
+export async function DELETE(req: NextRequest, { params }: { params: any }) {
   try {
     const authResult = await verifyUser(req);
     if ('error' in authResult) {
@@ -134,11 +160,12 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     }
     { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
 
+    const { id } = await params;
     const adminDb = getAdminDb();
     const updated = await transitionCertification(
       adminDb,
       company_code,
-      params.id,
+      id,
       'CANCELLED',
       '인증 취소/폐기',
       { uid: authResult.uid, user_name, role, branch_uid: typeof authResult.userData.branch_uid === 'string' ? authResult.userData.branch_uid : null }

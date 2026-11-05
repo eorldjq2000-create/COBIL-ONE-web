@@ -31,7 +31,7 @@ import { POST as endHandler } from './end/route';
 import { GET as sessionsHandler } from './sessions/route';
 
 describe('Admin Impersonation Routes', () => {
-  const admin = { uid: 'adm-1', email: 'adm@cobil.kr' };
+  const admin = { uid: 'adm-1', email: 'adm@cobil.kr', superAdmin: true };
 
   beforeEach(() => {
     vi.clearAllMocks();

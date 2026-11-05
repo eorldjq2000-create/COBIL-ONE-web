@@ -89,7 +89,7 @@ describe('PATCH & DELETE /api/finance/fixed-assets/[id]', () => {
       body: JSON.stringify({ cost: 35000000 }),
     });
 
-    const res = await PATCH(req, { params: { id: 'FA_100' } });
+    const res = await PATCH(req, { params: Promise.resolve({ id: 'FA_100' }) });
     expect(res.status).toBe(400);
     const json = await res.json();
     expect(json.error).toBe('LOCKED_AFTER_DEPRECIATION');
@@ -103,7 +103,7 @@ describe('PATCH & DELETE /api/finance/fixed-assets/[id]', () => {
       body: JSON.stringify({ name: '신형 업무용 차량' }),
     });
 
-    const res = await PATCH(req, { params: { id: 'FA_100' } });
+    const res = await PATCH(req, { params: Promise.resolve({ id: 'FA_100' }) });
     expect(res.status).toBe(200);
     expect(mocks.currentStrictTx.getWrites()).toHaveLength(1);
     expect(mocks.docStore.get('FixedAssets/FA_100').name).toBe('신형 업무용 차량');
@@ -115,7 +115,7 @@ describe('PATCH & DELETE /api/finance/fixed-assets/[id]', () => {
       method: 'PATCH',
       body: JSON.stringify({ name: '이름변경' }),
     });
-    const res1 = await PATCH(req1, { params: { id: 'FA_100' } });
+    const res1 = await PATCH(req1, { params: Promise.resolve({ id: 'FA_100' }) });
     expect(res1.status).toBe(409);
     expect(mocks.currentStrictTx.getWrites()).toHaveLength(0);
 
@@ -124,7 +124,7 @@ describe('PATCH & DELETE /api/finance/fixed-assets/[id]', () => {
       method: 'PATCH',
       body: JSON.stringify({ name: '이름변경' }),
     });
-    const res2 = await PATCH(req2, { params: { id: 'FA_100' } });
+    const res2 = await PATCH(req2, { params: Promise.resolve({ id: 'FA_100' }) });
     expect(res2.status).toBe(403);
     expect(mocks.currentStrictTx.getWrites()).toHaveLength(0);
   });
@@ -132,7 +132,7 @@ describe('PATCH & DELETE /api/finance/fixed-assets/[id]', () => {
   it('DELETE: 상각 이력/처분 시 409 USE_DISPOSAL 및 타 지점 403 & writes=0', async () => {
     mocks.docStore.set('FixedAssets/FA_100', { ...baseAsset, last_dep_month: '2026-04' });
     const req1 = new NextRequest('http://localhost:3000/api/finance/fixed-assets/FA_100', { method: 'DELETE' });
-    const res1 = await DELETE(req1, { params: { id: 'FA_100' } });
+    const res1 = await DELETE(req1, { params: Promise.resolve({ id: 'FA_100' }) });
     expect(res1.status).toBe(409);
     const json1 = await res1.json();
     expect(json1.error).toBe('USE_DISPOSAL');
@@ -140,14 +140,14 @@ describe('PATCH & DELETE /api/finance/fixed-assets/[id]', () => {
 
     mocks.docStore.set('FixedAssets/FA_100', { ...baseAsset, branch_uid: 'B_BUSAN' });
     const req2 = new NextRequest('http://localhost:3000/api/finance/fixed-assets/FA_100', { method: 'DELETE' });
-    const res2 = await DELETE(req2, { params: { id: 'FA_100' } });
+    const res2 = await DELETE(req2, { params: Promise.resolve({ id: 'FA_100' }) });
     expect(res2.status).toBe(403);
     expect(mocks.currentStrictTx.getWrites()).toHaveLength(0);
   });
 
   it('DELETE: 이력 0건 정상 삭제 시 200 & is_deleted=true', async () => {
     const req = new NextRequest('http://localhost:3000/api/finance/fixed-assets/FA_100', { method: 'DELETE' });
-    const res = await DELETE(req, { params: { id: 'FA_100' } });
+    const res = await DELETE(req, { params: Promise.resolve({ id: 'FA_100' }) });
     expect(res.status).toBe(200);
     expect(mocks.currentStrictTx.getWrites()).toHaveLength(1);
     expect(mocks.docStore.get('FixedAssets/FA_100').is_deleted).toBe(true);

@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import { getAuth } from 'firebase-admin/auth';
+import { adminApp } from '../firebase-admin';
 import {
   IMPERSONATION_GRANTS_COLLECTION,
   IMPERSONATION_SESSIONS_COLLECTION,
@@ -56,6 +58,38 @@ export async function issueSupportGrant(
   return { grant_id: newRef.id, code, expires_at: expiresAt.toISOString(), max_minutes: maxMinutes };
 }
 
+export async function closeImpersonationSession(
+  sessionRef: FirebaseFirestore.DocumentReference,
+  sid: string,
+  endedBy: 'CUSTOMER' | 'ADMIN' | 'EXPIRED' = 'CUSTOMER',
+  endedByAdmin?: string
+) {
+  const updateData: Record<string, any> = {
+    status: endedBy === 'EXPIRED' ? 'EXPIRED' : 'ENDED',
+    ended_at: new Date(),
+    ended_by: endedBy,
+  };
+  if (endedByAdmin) updateData.ended_by_admin = endedByAdmin;
+  await sessionRef.update(updateData);
+
+  const impUid = `imp_${sid}`;
+  try {
+    const auth = getAuth(adminApp);
+    try {
+      await auth.revokeRefreshTokens(impUid);
+    } catch (revokeErr) {
+      console.warn(`Failed to revoke refresh tokens for ${impUid}:`, revokeErr);
+    }
+    try {
+      await auth.deleteUser(impUid);
+    } catch {
+      // 없으면 무시
+    }
+  } catch {
+    // Auth 미연결 환경 무시
+  }
+}
+
 export async function getActiveSupportAccess(db: FirebaseFirestore.Firestore, company_code: string) {
   const now = Date.now();
   const [grantSnap, sessionSnap] = await Promise.all([
@@ -87,7 +121,7 @@ export async function getActiveSupportAccess(db: FirebaseFirestore.Firestore, co
   });
 
   let activeSession: any = null;
-  sessionSnap.forEach((d) => {
+  for (const d of sessionSnap.docs) {
     const data = d.data() as ImpersonationSessionDoc;
     const exp = data.expires_at?.toDate ? data.expires_at.toDate().getTime() : new Date(data.expires_at).getTime();
     if (exp > now) {
@@ -99,8 +133,10 @@ export async function getActiveSupportAccess(db: FirebaseFirestore.Firestore, co
         expires_at: data.expires_at?.toDate ? data.expires_at.toDate().toISOString() : data.expires_at,
         status: data.status,
       };
+    } else if (data.status === 'ACTIVE') {
+      await closeImpersonationSession(d.ref, d.id, 'EXPIRED');
     }
-  });
+  }
 
   return { active_grant: activeGrant, active_session: activeSession };
 }
@@ -134,11 +170,9 @@ export async function terminateActiveSupportSession(
     .get();
 
   let count = 0;
-  const batch = db.batch();
-  activeSessions.forEach((d) => {
+  for (const d of activeSessions.docs) {
     count++;
-    batch.update(d.ref, { status: 'ENDED', ended_at: new Date(), ended_by: endedBy });
-  });
-  await batch.commit();
+    await closeImpersonationSession(d.ref, d.id, endedBy);
+  }
   return { terminated_count: count };
 }

@@ -42,7 +42,7 @@ describe('update-subscription moduleSeats', () => {
   beforeEach(() => {
     _resetRateLimitStore();
     vi.clearAllMocks();
-    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'a', userData: { role: 'admin' }, status: 200 });
+    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'a', userData: { role: 'admin' }, superAdmin: true, status: 200 } as any);
     companyGet.mockResolvedValue(ACTIVE_SALES);
     pricingGet.mockResolvedValue({ exists: true, data: () => ({ seatIncludedSales: 2 }) });
     usersGet.mockResolvedValue(snap([{}, {}, {}]));

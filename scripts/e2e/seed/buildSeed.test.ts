@@ -60,4 +60,25 @@ describe('buildSeed pure seed generation tests', () => {
       expect(u.company_code).toBe('DEMO-261104-ABCD');
     }
   });
+
+  it('generates random credentials for demo mode and distinct across users', () => {
+    const seed = buildSeed({ companyCode: 'DEMO-261105-ABCD', isDemoMode: true });
+
+    // 1. Not using fixed constants
+    for (const u of seed.users) {
+      expect(u.password).not.toBe('Password123!@#');
+      expect(u.mfa_secret).not.toBe(DETERMINISTIC_TOTP_SECRET);
+    }
+
+    // 2. Distinct passwords and secrets across users in same demo company
+    const passwords = seed.users.map((u) => u.password);
+    const secrets = seed.users.map((u) => u.mfa_secret);
+    expect(new Set(passwords).size).toBe(seed.users.length);
+    expect(new Set(secrets).size).toBe(seed.users.length);
+
+    // 3. Distinct across separate demo seed calls
+    const seed2 = buildSeed({ companyCode: 'DEMO-261105-EFGH', isDemoMode: true });
+    expect(seed.users[0].password).not.toBe(seed2.users[0].password);
+    expect(seed.users[0].mfa_secret).not.toBe(seed2.users[0].mfa_secret);
+  });
 });

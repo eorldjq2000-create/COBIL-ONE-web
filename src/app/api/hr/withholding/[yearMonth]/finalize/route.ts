@@ -7,7 +7,7 @@ import { finalizeWithholdingReport } from '@/services/hr/withholding/withholding
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { yearMonth: string } }
+  { params }: { params: Promise<{ yearMonth: string }> }
 ) {
   try {
     const authResult = await verifyUser(request);
@@ -16,11 +16,13 @@ export async function POST(
     }
     const company_code = authResult.userData.company_code;
     if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
-    if (!canViewPayrollDerived(authResult.userData) || !canWriteFiling(authResult.userData)) {
+
+    const user = authResult.userData;
+    if (!canViewPayrollDerived(user) || !canWriteFiling(user)) {
       return NextResponse.json({ error: '원천징수 자료 확정 권한이 없습니다.' }, { status: 403 });
     }
 
-    const yearMonth = params.yearMonth;
+    const { yearMonth } = await params;
     if (!yearMonth || !/^\d{4}-\d{2}$/.test(yearMonth)) {
       return NextResponse.json({ error: 'yearMonth 형식이 올바르지 않습니다. (YYYY-MM)' }, { status: 400 });
     }

@@ -66,7 +66,7 @@ describe('Subscriptions Credit Grant API Route', () => {
   });
 
   it('should return 400 when companyId is missing or creditAmount is not a number', async () => {
-    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, status: 200 });
+    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, superAdmin: true, status: 200 } as any);
     const req1 = new NextRequest('http://localhost:3000/api/subscriptions/credit', {
       method: 'POST',
       body: JSON.stringify({ creditAmount: 50000 }),
@@ -82,7 +82,7 @@ describe('Subscriptions Credit Grant API Route', () => {
   });
 
   it('증감 0·정수 아님(1.5)·절대값 100만 초과 시 400 반환', async () => {
-    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, status: 200 });
+    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, superAdmin: true, status: 200 } as any);
 
     // 0
     const reqZero = new NextRequest('http://localhost:3000/api/subscriptions/credit', {
@@ -116,7 +116,7 @@ describe('Subscriptions Credit Grant API Route', () => {
   });
 
   it('should return 404 when company does not exist in Firestore', async () => {
-    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, status: 200 });
+    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, superAdmin: true, status: 200 } as any);
     mockCompanyDocGet.mockResolvedValue({ exists: false });
     const req = new NextRequest('http://localhost:3000/api/subscriptions/credit', {
       method: 'POST',
@@ -129,7 +129,7 @@ describe('Subscriptions Credit Grant API Route', () => {
   });
 
   it('정상 크레딧 조정: 회사 및 마스터 유저 업데이트 및 감사로그 1회 기록', async () => {
-    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin', email: 'admin@cobil.kr' }, status: 200 });
+    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin', email: 'admin@cobil.kr' }, superAdmin: true, status: 200 } as any);
     mockCompanyDocGet.mockResolvedValue({ exists: true, data: () => ({ serviceCredits: 10000 }) });
     mockCompanyDocUpdate.mockResolvedValue(undefined);
     mockUsersGet.mockResolvedValue([{ ref: { update: mockUserDocUpdate } }]);

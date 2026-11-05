@@ -7,7 +7,7 @@ import { getWithholdingData } from '@/services/hr/withholding/withholdingService
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { yearMonth: string } }
+  { params }: { params: Promise<{ yearMonth: string }> }
 ) {
   try {
     const authResult = await verifyUser(request);
@@ -20,7 +20,7 @@ export async function GET(
       return NextResponse.json({ error: '원천징수 자료 조회 권한이 없습니다.' }, { status: 403 });
     }
 
-    const yearMonth = params.yearMonth;
+    const { yearMonth } = await params;
     if (!yearMonth || !/^\d{4}-\d{2}$/.test(yearMonth)) {
       return NextResponse.json({ error: 'yearMonth 형식이 올바르지 않습니다. (YYYY-MM)' }, { status: 400 });
     }

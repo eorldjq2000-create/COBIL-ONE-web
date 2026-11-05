@@ -1,4 +1,4 @@
-import { canWriteHrServer } from "@/utils/permissions/serverPermissions";
+import { hasStrictOptInServer } from "@/utils/permissions/serverPermissions";
 
 interface UserDataPayload {
   role?: unknown;
@@ -9,12 +9,22 @@ interface UserDataPayload {
 
 /**
  * 4대보험 자격 상태 및 이벤트 쓰기 권한 검증
- * - canWriteHrServer 위임
- * - master, admin, canWriteHR===true, canViewAllPayroll===true 허용
- * - canViewHR 단독 사용자 및 문자열 'true'는 거부(false)
+ * - master, admin, canWriteHR===true 허용
+ * - canViewAllPayroll 단독 사용자(열람자) 및 canViewHR 단독 사용자는 거부(false)
+ * - 문자열 'true'는 거부(false)
  */
 export function canWriteFiling(userData: unknown): boolean {
-  return canWriteHrServer(userData);
+  if (!userData || typeof userData !== 'object') {
+    return false;
+  }
+  const user = userData as UserDataPayload;
+  if (user.role === 'master' || user.role === 'admin') {
+    return true;
+  }
+  if (hasStrictOptInServer(userData, 'canWriteHR')) {
+    return true;
+  }
+  return false;
 }
 
 /**

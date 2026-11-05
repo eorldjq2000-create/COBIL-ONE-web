@@ -74,6 +74,7 @@ export async function startImpersonationSession(
   const sessionRef = adminDb.collection('ImpersonationSessions').doc();
   const sid = sessionRef.id;
   const targetUid = String(grantData.granted_by || '');
+  const impUid = `imp_${sid}`;
 
   await sessionRef.set({
     sid,
@@ -86,7 +87,7 @@ export async function startImpersonationSession(
     status: 'ACTIVE',
   });
 
-  const customToken = await getAuth(getAdminApp()).createCustomToken(targetUid, {
+  const customToken = await getAuth(getAdminApp()).createCustomToken(impUid, {
     imp: true,
     cc: company_code,
     admin: adminSession.uid,
@@ -127,6 +128,23 @@ export async function endImpersonationSession(sid: string, adminSession: AdminSe
     ended_by: 'ADMIN',
     ended_by_admin: adminSession.uid,
   });
+
+  const impUid = `imp_${sid}`;
+  try {
+    const auth = getAuth(getAdminApp());
+    try {
+      await auth.revokeRefreshTokens(impUid);
+    } catch (revokeErr) {
+      console.warn(`Failed to revoke refresh tokens for ${impUid}:`, revokeErr);
+    }
+    try {
+      await auth.deleteUser(impUid);
+    } catch {
+      // 없으면 무시
+    }
+  } catch (err) {
+    console.warn(`Auth cleanup failed for ${impUid}:`, err);
+  }
 
   return { ok: true };
 }

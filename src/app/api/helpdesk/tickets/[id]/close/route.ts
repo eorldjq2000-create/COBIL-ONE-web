@@ -72,6 +72,12 @@ export async function POST(
       if (!existing) {
         return NextResponse.json({ error: '티켓을 찾을 수 없습니다.' }, { status: 404 });
       }
+      if (existing.status === 'CLOSED') {
+        return NextResponse.json(
+          { error: '이미 종결된 티켓입니다.', code: 'ALREADY_CLOSED' },
+          { status: 409 }
+        );
+      }
       if (existing.requester?.uid !== authResult.uid && existing.assignee?.uid !== authResult.uid) {
         return NextResponse.json({ error: '해당 티켓을 종결할 권한이 없습니다.' }, { status: 403 });
       }
@@ -109,6 +115,15 @@ export async function POST(
           {
             error: '해당 월의 회계 장부가 마감되어 처리할 수 없습니다.',
             code: 'MONTH_LOCKED',
+          },
+          { status: 409 }
+        );
+      }
+      if (chargeErr?.code === 'ALREADY_CLOSED' || chargeErr?.status === 409) {
+        return NextResponse.json(
+          {
+            error: chargeErr.message || '이미 종결된 티켓입니다.',
+            code: 'ALREADY_CLOSED',
           },
           { status: 409 }
         );

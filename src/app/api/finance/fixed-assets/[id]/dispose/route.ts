@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const authResult = await verifyUser(request);
@@ -36,7 +36,7 @@ export async function POST(
       return NextResponse.json({ error: '재무/회계 쓰기 권한이 없습니다. (권한: canWriteFinance)' }, { status: 403 });
     }
 
-    const id = params?.id;
+    const { id } = await params;
     if (!id || typeof id !== 'string') {
       return NextResponse.json({ error: '자산 ID가 필요합니다.' }, { status: 400 });
     }

@@ -7,19 +7,22 @@ describe('access.logic - 신고/이벤트 쓰기 권한 (canWriteFiling)', () =>
     expect(canWriteFiling({ role: 'admin' })).toBe(true);
   });
 
-  it('canWriteHR 또는 canViewAllPayroll 불리언 권한이 있으면 허용된다', () => {
+  it('canWriteHR 불리언 권한이 있으면 허용된다', () => {
     expect(
       canWriteFiling({
         role: 'staff',
         custom_permissions: { canWriteHR: true },
       })
     ).toBe(true);
+  });
+
+  it('canViewAllPayroll 단독 사용자는 쓰기 권한이 거부된다 (false)', () => {
     expect(
       canWriteFiling({
         role: 'staff',
         custom_permissions: { canViewAllPayroll: true },
       })
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('canViewHR 단독 사용자는 거부된다 (false)', () => {

@@ -52,7 +52,7 @@ describe('Admin Update Subscription API Route', () => {
   });
 
   it('should return 400 when targetType or targetId is missing or invalid', async () => {
-    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, status: 200 });
+    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, superAdmin: true, status: 200 } as any);
     const req1 = new NextRequest('http://localhost:3000/api/admin/update-subscription', {
       method: 'POST',
       body: JSON.stringify({ targetType: 'company' }),
@@ -68,7 +68,7 @@ describe('Admin Update Subscription API Route', () => {
   });
 
   it('should return 404 when target company does not exist', async () => {
-    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, status: 200 });
+    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, superAdmin: true, status: 200 } as any);
     mockCompanyDocGet.mockResolvedValue({ exists: false });
     const req = new NextRequest('http://localhost:3000/api/admin/update-subscription', {
       method: 'POST',
@@ -79,7 +79,7 @@ describe('Admin Update Subscription API Route', () => {
   });
 
   it('should update company subscription and all users under company when targetType is company', async () => {
-    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, status: 200 });
+    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, superAdmin: true, status: 200 } as any);
     mockCompanyDocGet.mockResolvedValue({ exists: true });
     mockUsersWhereGet.mockResolvedValue([{ ref: { id: 'u1' } }, { ref: { id: 'u2' } }]);
     mockBatchCommit.mockResolvedValue(undefined);
@@ -104,7 +104,7 @@ describe('Admin Update Subscription API Route', () => {
   });
 
   it('should update target user and company + sibling users when targetType is user', async () => {
-    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, status: 200 });
+    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, superAdmin: true, status: 200 } as any);
     mockUserDocGet.mockResolvedValue({ exists: true, data: () => ({ company_code: 'comp_200' }) });
     mockUsersWhereGet.mockResolvedValue([{ id: 'u_target', ref: { id: 'u_target' } }, { id: 'u_sibling', ref: { id: 'u_sibling' } }]);
     mockBatchCommit.mockResolvedValue(undefined);
@@ -120,7 +120,7 @@ describe('Admin Update Subscription API Route', () => {
   });
 
   it('tests behavior when unrecognized fields or unusual values are sent', async () => {
-    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, status: 200 });
+    vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'admin_1', userData: { role: 'admin' }, superAdmin: true, status: 200 } as any);
     mockCompanyDocGet.mockResolvedValue({ exists: true });
     mockUsersWhereGet.mockResolvedValue([]);
     mockBatchCommit.mockResolvedValue(undefined);
