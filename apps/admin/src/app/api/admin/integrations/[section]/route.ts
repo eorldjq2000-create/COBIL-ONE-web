@@ -8,14 +8,15 @@ import { encryptSecret, TaxCryptoError } from '@/lib/taxCrypto';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function PUT(req: Request, { params }: { params: { section: string } }) {
+export async function PUT(req: Request, { params }: { params: Promise<{ section: string }> | { section: string } }) {
   try {
     const session = await verifyAdmin(req);
     if (!session.superAdmin) {
       return createErrorResponse('AUTH_FORBIDDEN: Super admin privileges required.', 403);
     }
 
-    const sectionKey = params.section as IntegrationSectionKey;
+    const { section } = await params;
+    const sectionKey = section as IntegrationSectionKey;
     const sectionMeta = INTEGRATION_SECTIONS[sectionKey];
     if (!sectionMeta) {
       return createErrorResponse('INVALID_SECTION: Unknown integration section.', 400);

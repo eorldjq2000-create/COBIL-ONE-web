@@ -22,7 +22,7 @@ const partsSchema = z.object({
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
     const authResult = await verifyUser(request);
@@ -32,7 +32,7 @@ export async function POST(
     const company_code = authResult.userData.company_code;
     if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
 
-    const ticketId = params.id;
+    const { id: ticketId } = await params;
     if (!ticketId) return NextResponse.json({ error: '티켓 ID가 필요합니다.' }, { status: 400 });
 
     const json = await request.json();

@@ -8,14 +8,15 @@ export const dynamic = 'force-dynamic';
 
 const COMPANY_CODE_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
 
-export async function PUT(req: Request, { params }: { params: { code: string } }) {
+export async function PUT(req: Request, { params }: { params: Promise<{ code: string }> | { code: string } }) {
   try {
     const session = await verifyAdmin(req);
     if (!session.superAdmin) {
       return createErrorResponse('AUTH_FORBIDDEN: Super admin privileges required.', 403);
     }
 
-    const company_code = params.code;
+    const { code } = await params;
+    const company_code = code;
     if (!company_code || !COMPANY_CODE_REGEX.test(company_code)) {
       return createErrorResponse('INVALID_PARAM: company_code is invalid.', 400);
     }

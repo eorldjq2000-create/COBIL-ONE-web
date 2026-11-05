@@ -28,7 +28,7 @@ export interface AppUserData {
   [key: string]: unknown;
 }
 
-export interface VerifiedAuthSuccess { uid: string; userData: AppUserData; error?: undefined; code?: undefined; status: 200; }
+export interface VerifiedAuthSuccess { uid: string; userData: AppUserData; decoded?: Record<string, any>; isImpersonated?: boolean; error?: undefined; code?: undefined; status: 200; }
 export interface VerifiedAuthFailure { uid?: undefined; userData?: undefined; error: string; code?: string; status: number; }
 export type VerifiedAuthResult = VerifiedAuthSuccess | VerifiedAuthFailure;
 export interface VerifiedIdentitySuccess { uid: string; userData?: AppUserData; error?: undefined; code?: undefined; status: 200; }

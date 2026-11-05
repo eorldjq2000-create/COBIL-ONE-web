@@ -5,14 +5,14 @@ import { runProviderTest } from '@/lib/integrations/healthService';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: Request, { params }: { params: { provider: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ provider: string }> | { provider: string } }) {
   try {
     const session = await verifyAdmin(req);
     if (!session) {
       return createErrorResponse('AUTH_UNAUTHORIZED', 401);
     }
 
-    const provider = params.provider;
+    const { provider } = await params;
     if (!provider || typeof provider !== 'string') {
       return createErrorResponse('INVALID_PARAM: Provider is required.', 400);
     }
