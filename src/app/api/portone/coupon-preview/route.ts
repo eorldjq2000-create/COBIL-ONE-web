@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { isBillingOwner } from '@/lib/billing/billingOwner';
+import { checkRateLimit } from '@/lib/rateLimit';
 import { MODULE_CATALOG, MODULE_IDS } from '@/lib/subscription/moduleCatalog';
 import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing';
 import { validateAndCalculateExtraSeats } from '@/lib/billing/seatPurchase';
@@ -15,9 +17,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    if (!isBillingOwner(authResult.uid, authResult.userData)) {
+      return NextResponse.json({ error: 'FORBIDDEN', message: '결제 관리 권한이 없습니다.' }, { status: 403 });
+    }
+
     const company_code = String(authResult.userData.company_code || '');
     if (!company_code) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const rateLimit = await checkRateLimit(`portone_coupon_preview_${authResult.uid}`, 10, 60);
+    if (!rateLimit.success) {
+      return NextResponse.json({
+        error: 'TOO_MANY_REQUESTS',
+        message: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+      }, { status: 429 });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -59,10 +73,19 @@ export async function POST(request: NextRequest) {
     });
 
     if (!couponRes.valid) {
-      return NextResponse.json({
-        error: couponRes.error || 'COUPON_INVALID',
-        message: couponRes.message || '유효하지 않은 쿠폰입니다.',
-      }, { status: couponRes.status || 400 });
+      const isEnumerationRisk =
+        couponRes.error === 'COUPON_NOT_FOUND' ||
+        couponRes.error === 'COUPON_EXPIRED' ||
+        couponRes.error === 'COUPON_INACTIVE' ||
+        couponRes.error === 'COUPON_NOT_STARTED' ||
+        couponRes.error === 'COUPON_INVALID';
+
+      const error = isEnumerationRisk ? 'COUPON_INVALID' : (couponRes.error || 'COUPON_INVALID');
+      const message = isEnumerationRisk
+        ? '유효하지 않거나 만료된 쿠폰입니다.'
+        : (couponRes.message || '유효하지 않은 쿠폰입니다.');
+
+      return NextResponse.json({ error, message }, { status: couponRes.status || 400 });
     }
 
     return NextResponse.json({
