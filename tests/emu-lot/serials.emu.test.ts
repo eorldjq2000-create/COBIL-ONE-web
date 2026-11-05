@@ -1,11 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { initializeApp, getApps, type App } from 'firebase-admin/app';
 import { getFirestore, type Firestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { runSerialBackfill } from '@/services/inventory/serials/backfillSerials';
-import {
-  validateShipmentSerialsInTx,
-  applyShipmentSerialsInTx,
-} from '@/services/inventory/serials/shipmentSerials';
+import { applySerialWritesInTx } from '@/app/api/warehouse/barcode/serialState';
+import { executeShipment } from '@/lib/logistics/executeShipment';
 import { applyReturnSerialsInTx } from '@/services/inventory/serials/returnSerials';
 
 describe('serials emulator integration tests', () => {
@@ -38,54 +35,91 @@ describe('serials emulator integration tests', () => {
     const compRef = db.collection('Companies').doc(cc);
     await clearCollection(compRef.collection('SerialLedger'));
     await clearCollection(compRef.collection('Shipments'));
+    await clearCollection(compRef.collection('SalesOrders'));
     await clearCollection(compRef.collection('Lists').doc(warehouseId).collection('Items'));
   });
 
-  it('입고(백필) -> 출하 -> 반품 제품 함수 전체 사이클 실행 및 이력 추적 검증', async () => {
+  it('입고(applySerialWritesInTx) -> 출하(executeShipment) -> 반품 전체 사이클 실행 및 이력 추적 검증', async () => {
     const compRef = db.collection('Companies').doc(cc);
+
+    // 0. 부모 Lists/WH_EMU_1 및 Inventory_Lists 문서 시드
+    await compRef.collection('Lists').doc(warehouseId).set({
+      list_name: '에뮬레이터 창고',
+      is_deleted: false,
+    });
+    await compRef.collection('Inventory_Lists').doc(warehouseId).set({
+      list_name: '에뮬레이터 창고',
+      is_deleted: false,
+    });
+
     const itemRef = compRef.collection('Lists').doc(warehouseId).collection('Items').doc(itemId);
 
-    // 1. 품목 등록 및 레거시 Serials 문서 생성
+    // 1. 품목 등록
     await itemRef.set({
       item_name: '에뮬레이터 검증 장비',
       serial_tracking: true,
       warranty_months: 12,
-    });
-    const serialDocRef = itemRef.collection('Serials').doc('SN-EMU-001');
-    await serialDocRef.set({
-      serial_number: 'SN-EMU-001',
-      status: 'IN',
-      created_at: Timestamp.now(),
+      quantity: 10,
     });
 
-    // 2. 입고/백필 제품 함수 실행 (runSerialBackfill)
-    const backfillResult = await runSerialBackfill(db, cc, 'user_inbound');
-    expect(backfillResult.created).toBeGreaterThanOrEqual(1);
+    // 2. 입고 제품 함수 실행 (applySerialWritesInTx)
+    await db.runTransaction(async (tx) => {
+      applySerialWritesInTx(
+        tx,
+        db,
+        cc,
+        warehouseId,
+        itemId,
+        'add',
+        'user_inbound',
+        FieldValue.serverTimestamp(),
+        ['SN-EMU-001']
+      );
+    });
 
     const ledgerRef = compRef.collection('SerialLedger').doc(`${itemId}__SN-EMU-001`);
     const ledgerSnap1 = await ledgerRef.get();
     expect(ledgerSnap1.exists).toBe(true);
     expect(ledgerSnap1.data()?.status).toBe('IN');
 
-    // 3. 출하 제품 함수 실행 (validateShipmentSerialsInTx + applyShipmentSerialsInTx)
-    await db.runTransaction(async (tx) => {
-      const plans = await validateShipmentSerialsInTx(
-        tx,
-        db,
-        cc,
-        warehouseId,
-        [{ itemId, qty: 1, serials: ['SN-EMU-001'] }],
+    // 3. 출하 제품 함수 실행 (executeShipment)
+    const soRef = compRef.collection('SalesOrders').doc('SO_EMU_1');
+    await soRef.set({
+      order_number: 'SO-EMU-001',
+      status: 'APPROVED',
+      client_name: '에뮬고객사',
+      client_id: 'CLI_TEST',
+      items: [
         {
-          shipmentId: 'SHP_EMU_100',
-          shipmentNo: 'SH-EMU-001',
-          clientId: 'CLI_TEST',
-          clientName: '에뮬고객사',
-          uid: 'user_ship',
-        }
-      );
-      expect(plans).toHaveLength(1);
-      applyShipmentSerialsInTx(tx, plans);
+          item_id: itemId,
+          item_name: '에뮬레이터 검증 장비',
+          qty: 1,
+          price: 50000,
+          shipped_qty: 0,
+        },
+      ],
     });
+
+    const shipRef = compRef.collection('Shipments').doc('SHP_EMU_100');
+    await executeShipment(db, {
+      company_code: cc,
+      salesOrderId: 'SO_EMU_1',
+      warehouseId,
+      lines: [{ item_key: '0', qty: 1, serials: ['SN-EMU-001'] }],
+      shipmentNo: 'SH-EMU-001',
+      uid: 'user_ship',
+      userRole: 'admin',
+      userBranch: 'HQ',
+      callerRank: '대표',
+      userName: '출하담당',
+      shipmentRef: shipRef,
+      salesOrderRef: soRef,
+      serials: {
+        lines: [{ item_key: '0', qty: 1, serials: ['SN-EMU-001'] }],
+        clientId: 'CLI_TEST',
+        clientName: '에뮬고객사',
+      },
+    } as any);
 
     const ledgerSnap2 = await ledgerRef.get();
     expect(ledgerSnap2.data()?.status).toBe('SHIPPED');
