@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { enforceImpersonationGate } from './impersonationGate';
-import { isImpersonationAllowedRoute } from './impersonationPolicy';
+import { isImpersonationAllowedRoute, IMPERSONATION_ALLOWED_PATTERNS } from './impersonationPolicy';
+import fs from 'fs';
+import path from 'path';
 
 describe('AUDFIXC Task 2: Impersonation policy allowlist & read-only gate', () => {
   const dummyDecoded = {
@@ -48,6 +50,48 @@ describe('AUDFIXC Task 2: Impersonation policy allowlist & read-only gate', () =
       expect(isImpersonationAllowedRoute('/api/finance/initial-data')).toBe(true);
       expect(isImpersonationAllowedRoute('/api/analytics/bi')).toBe(true);
       expect(isImpersonationAllowedRoute('/api/inventory/items')).toBe(true);
+    });
+
+    it('전표·원장·재무제표·companies/* 경로는 허용되어야 한다', () => {
+      expect(isImpersonationAllowedRoute('/api/finance/journal-entries')).toBe(true);
+      expect(isImpersonationAllowedRoute('/api/finance/journal/status')).toBe(true);
+      expect(isImpersonationAllowedRoute('/api/finance/ledger')).toBe(true);
+      expect(isImpersonationAllowedRoute('/api/finance/statements')).toBe(true);
+      expect(isImpersonationAllowedRoute('/api/companies/branch-isolation')).toBe(true);
+      expect(isImpersonationAllowedRoute('/api/companies/profile')).toBe(true);
+    });
+
+    it('급여·주민번호·MFA·비밀키 경로는 차단되어야 한다', () => {
+      expect(isImpersonationAllowedRoute('/api/payroll')).toBe(false);
+      expect(isImpersonationAllowedRoute('/api/payroll/summary')).toBe(false);
+      expect(isImpersonationAllowedRoute('/api/hr/team-payroll')).toBe(false);
+      expect(isImpersonationAllowedRoute('/api/auth/mfa/setup')).toBe(false);
+      expect(isImpersonationAllowedRoute('/api/settings/api-keys')).toBe(false);
+      expect(isImpersonationAllowedRoute('/api/settings/rank-permissions')).toBe(false);
+      expect(isImpersonationAllowedRoute('/api/scm/edi/partners/p1/secret')).toBe(false);
+      expect(isImpersonationAllowedRoute('/api/hr/rrn/check')).toBe(false);
+    });
+
+    it('허용 항목마다 실제 route.ts 가 파일 시스템에 1개 이상 존재해야 한다', () => {
+      const apiDir = path.resolve(process.cwd(), 'src/app/api');
+      const routes: string[] = [];
+      function walk(dir: string) {
+        for (const file of fs.readdirSync(dir)) {
+          const full = path.join(dir, file);
+          if (fs.statSync(full).isDirectory()) walk(full);
+          else if (file === 'route.ts' || file === 'route.js') {
+            routes.push(full.split(path.sep).join('/'));
+          }
+        }
+      }
+      walk(apiDir);
+      for (const pattern of IMPERSONATION_ALLOWED_PATTERNS) {
+        const matches = routes.filter((r) => {
+          const apiPath = r.slice(r.indexOf('/api/')).replace(/\/route\.(ts|js)$/, '');
+          return pattern.test(apiPath);
+        });
+        expect(matches.length, `Pattern ${pattern} should match at least 1 route`).toBeGreaterThan(0);
+      }
     });
   });
 

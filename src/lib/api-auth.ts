@@ -28,7 +28,7 @@ export interface AppUserData {
   [key: string]: unknown;
 }
 
-export interface VerifiedAuthSuccess { uid: string; userData: AppUserData; decoded?: Record<string, any>; isImpersonated?: boolean; error?: undefined; code?: undefined; status: 200; }
+export interface VerifiedAuthSuccess { uid: string; userData: AppUserData; decoded?: Record<string, any>; isImpersonated?: boolean; isImpersonation?: boolean; error?: undefined; code?: undefined; status: 200; }
 export interface VerifiedAuthFailure { uid?: undefined; userData?: undefined; error: string; code?: string; status: number; }
 export type VerifiedAuthResult = VerifiedAuthSuccess | VerifiedAuthFailure;
 export interface VerifiedIdentitySuccess { uid: string; userData?: AppUserData; error?: undefined; code?: undefined; status: 200; }
@@ -165,7 +165,13 @@ export async function verifyUser(request: NextRequest, opts?: AuthGateOptions): 
       company_code: tokenResult.userData.company_code, path, userData: tokenResult.userData, method: request.method, uid: tokenResult.uid,
     });
     if (!gateCheck.ok) return { error: gateCheck.error || 'MODULE_NOT_SUBSCRIBED', status: gateCheck.status || 403 };
-    return { uid: tokenResult.uid, userData: tokenResult.userData, status: 200 };
+    const isImpersonation = Boolean(tokenResult.decoded?.imp);
+    return {
+      uid: tokenResult.uid,
+      userData: tokenResult.userData,
+      status: 200,
+      ...(isImpersonation ? { isImpersonation: true, isImpersonated: true, decoded: tokenResult.decoded } : {}),
+    };
   } catch (error: unknown) {
     console.error('User verification error:', error);
     return { error: 'Firebase 인증 에러: 알 수 없는 서버 에러', status: 401 };

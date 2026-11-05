@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     );
     let activeAccounts = accounts.filter(item => item.active !== false);
 
-    const isImp = Boolean(authResult.decoded?.imp);
+    const isImp = Boolean(authResult.isImpersonation);
     if (!isImp && activeAccounts.length === 0) {
       await Promise.all(
         DEFAULT_ACCOUNTS.map(async (acc) => {
