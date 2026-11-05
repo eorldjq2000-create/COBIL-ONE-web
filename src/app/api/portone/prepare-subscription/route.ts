@@ -54,9 +54,6 @@ export async function POST(request: NextRequest) {
     }
 
     const adminDb = getAdminDb();
-    const idemDocId = idempotencyKey ? hashSubscriptionIdempotencyKey(company_code, uid, idempotencyKey) : '';
-    const bodyHash = idempotencyKey ? hashRequestBody({ selectedModules, extraSeats: extraSeats ?? {}, coupon_code }) : '';
-
     const [pricingDocSnap, companySnap] = await Promise.all([
       adminDb.collection('SystemConfig').doc('Pricing').get(),
       adminDb.collection('Companies').doc(company_code).get(),
@@ -67,6 +64,28 @@ export async function POST(request: NextRequest) {
 
     const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, unknown>) : {};
     const companyData = companySnap.data() || {};
+
+    const rawAddonMap: Record<string, number> = body.addonQuantities || body.addon_quantities || {};
+    const addonQuantitiesMap: Record<string, number> = {};
+    let addonAmount = 0;
+    for (const addon of ADDON_CATALOG) {
+      const sel = selectedModules[addon.id];
+      if (sel) {
+        const rawQ = typeof rawAddonMap[addon.id] === 'number' ? rawAddonMap[addon.id]
+          : typeof sel === 'number' ? sel
+          : typeof sel === 'object' && sel !== null && 'qty' in sel ? Number((sel as { qty?: unknown }).qty)
+          : (sel === true && companyData.activeModules?.[addon.id]?.status === 'ACTIVE' ? Number(companyData.activeModules[addon.id]?.qty || 1) : 1);
+        const qty = Math.min(50, Math.max(1, Math.floor(rawQ || 1)));
+        addonQuantitiesMap[addon.id] = qty;
+        selectedModules[addon.id] = qty;
+        const rawP = pricingConfig[addon.priceKey];
+        const unitP = typeof rawP === 'number' && Number.isFinite(rawP) && rawP >= 0 ? rawP : addon.price;
+        addonAmount += unitP * qty;
+      }
+    }
+
+    const idemDocId = idempotencyKey ? hashSubscriptionIdempotencyKey(company_code, uid, idempotencyKey) : '';
+    const bodyHash = idempotencyKey ? hashRequestBody({ selectedModules, extraSeats: extraSeats ?? {}, coupon_code, addonQuantities: addonQuantitiesMap }) : '';
     if (missingRequiredModules(selectedModules, companyData.activeModules).length > 0) {
       return NextResponse.json({ error: 'CORE_MODULE_REQUIRED', message: '기본 모듈은 모든 구독에 필수입니다.' }, { status: 400 });
     }
@@ -87,25 +106,6 @@ export async function POST(request: NextRequest) {
     ]);
     const usersList = (uSnap.docs || []).map((d) => ({ ...d.data(), uid: d.id }));
     const invitesList = (iSnap.docs || []).map((d) => ({ ...d.data(), id: d.id }));
-    const addonQuantitiesMap: Record<string, number> = body.addonQuantities || body.addon_quantities || {};
-    let addonAmount = 0;
-    for (const addon of ADDON_CATALOG) {
-      const sel = selectedModules[addon.id];
-      if (sel) {
-        let qty = 1;
-        if (typeof addonQuantitiesMap[addon.id] === 'number') {
-          qty = Math.max(1, Math.floor(addonQuantitiesMap[addon.id]));
-        } else if (typeof sel === 'number') {
-          qty = Math.max(1, Math.floor(sel));
-        } else if (typeof sel === 'object' && sel !== null && 'qty' in sel) {
-          qty = Math.max(1, Math.floor(Number((sel as { qty?: unknown }).qty) || 1));
-        }
-        addonQuantitiesMap[addon.id] = qty;
-        const rawPrice = pricingConfig[addon.priceKey];
-        const unitPrice = typeof rawPrice === 'number' && Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : addon.price;
-        addonAmount += unitPrice * qty;
-      }
-    }
     const candCompany = { ...companyData, subscriptionStatus: 'ACTIVE', activeModules: buildActiveModules(selectedModules, new Date().toISOString(), addonQuantitiesMap) };
     const capCheck = checkCapacityAgainstUsage(selectedModules, seatValidation.extraSeats, companyData, pricingConfig, tallySeats(unionPayerModuleAccess(usersList, uid, selectedModuleIds), invitesList, selectedModuleIds, candCompany, Date.now()));
     if (!capCheck.ok) return NextResponse.json({ error: 'SEAT_BELOW_ASSIGNED', module: capCheck.failedModule, capacity: capCheck.capacity, required: capCheck.required }, { status: 409 });

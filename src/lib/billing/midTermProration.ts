@@ -67,13 +67,14 @@ export function computeMidTermCharge(params: {
     const sel = (selectedModules as Record<string, unknown>)[addon.id];
     const nowSelected = Boolean(sel);
     const oldQty = wasActive ? Math.max(1, Number(activeMods[addon.id]?.qty || 1)) : 0;
-    const newQty = nowSelected
+    const rawQty = nowSelected
       ? (typeof sel === 'number'
           ? Math.max(1, sel)
           : typeof sel === 'object' && sel !== null && 'qty' in sel
             ? Math.max(1, Number((sel as { qty?: unknown }).qty))
-            : 1)
+            : (wasActive ? oldQty : 1))
       : 0;
+    const newQty = Math.min(50, rawQty);
 
     if (wasActive && !nowSelected) downgrade = true;
     if (wasActive && nowSelected && newQty < oldQty) downgrade = true;
