@@ -66,7 +66,7 @@ describe('POST /api/finance/journal/update idempotency (sec12-12)', () => {
   it('1. 키 없음: 허용 및 [idem-missing] finance/journal/update 경고 로그', async () => {
     setupDoc('j1', { description: '초기 전표' });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const res = await POST(makeReq({ id: 'j1', payload: { description: '키없는 수정' } }));
+    const res = await POST(makeReq({ id: 'j1', payload: { description: '키없는 수정', version: 1 } }));
     expect(res.status).toBe(200);
     expect(warnSpy).toHaveBeenCalledWith('[idem-missing] finance/journal/update');
     expect(store.get('Companies/COMP_A/JournalEntries/j1').description).toBe('키없는 수정');
@@ -75,7 +75,7 @@ describe('POST /api/finance/journal/update idempotency (sec12-12)', () => {
 
   it('2. 같은 키·같은 본문 두 번: version 1회만 증가 및 재생 응답 200', async () => {
     setupDoc('j1', { description: '원래 전표' });
-    const reqBody = { id: 'j1', payload: { description: '수정1' }, idempotencyKey: 'idem-key-1' };
+    const reqBody = { id: 'j1', payload: { description: '수정1', version: 1 }, idempotencyKey: 'idem-key-1' };
     const res1 = await POST(makeReq(reqBody));
     expect(res1.status).toBe(200);
     expect((await res1.json()).message).toBe('Journal updated successfully');
@@ -89,15 +89,15 @@ describe('POST /api/finance/journal/update idempotency (sec12-12)', () => {
 
   it('3. 같은 키·다른 본문: 409 IDEMPOTENCY_KEY_REUSED', async () => {
     setupDoc('j1', {});
-    await POST(makeReq({ id: 'j1', payload: { description: 'A' }, idempotencyKey: 'idem-key-dup' }));
-    const res2 = await POST(makeReq({ id: 'j1', payload: { description: 'B' }, idempotencyKey: 'idem-key-dup' }));
+    await POST(makeReq({ id: 'j1', payload: { description: 'A', version: 1 }, idempotencyKey: 'idem-key-dup' }));
+    const res2 = await POST(makeReq({ id: 'j1', payload: { description: 'B', version: 1 }, idempotencyKey: 'idem-key-dup' }));
     expect(res2.status).toBe(409);
     expect((await res2.json()).code).toBe('IDEMPOTENCY_KEY_REUSED');
   });
 
   it('4. 동시 두 요청: Promise.all 실행 시 쓰기 1회 및 정상 처리', async () => {
     setupDoc('j1', {});
-    const reqBody = { id: 'j1', payload: { description: '동시 수정' }, idempotencyKey: 'idem-conc-1' };
+    const reqBody = { id: 'j1', payload: { description: '동시 수정', version: 1 }, idempotencyKey: 'idem-conc-1' };
     const [res1, res2] = await Promise.all([POST(makeReq(reqBody)), POST(makeReq(reqBody))]);
     expect([res1.status, res2.status]).toEqual([200, 200]);
     expect(store.get('Companies/COMP_A/JournalEntries/j1').version).toBe(2);
@@ -106,7 +106,7 @@ describe('POST /api/finance/journal/update idempotency (sec12-12)', () => {
   it('5. 월마감 409 후 같은 키 재시도: 키가 남지 않아 정상 재시도 성공', async () => {
     setupDoc('j1', { date: '2026-08-10' });
     store.set('Companies/COMP_A/AccountingLocks/2026-08', { locked: true });
-    const reqBody = { id: 'j1', payload: { description: '마감월 수정' }, idempotencyKey: 'idem-retry-1' };
+    const reqBody = { id: 'j1', payload: { description: '마감월 수정', version: 1 }, idempotencyKey: 'idem-retry-1' };
     const res1 = await POST(makeReq(reqBody));
     expect(res1.status).toBe(409);
 
@@ -119,12 +119,12 @@ describe('POST /api/finance/journal/update idempotency (sec12-12)', () => {
   it('6. 다른 회사·uid 같은 raw 키 분리', async () => {
     setupDoc('j1', {});
     store.set('Companies/COMP_B/JournalEntries/j1', { status: 'DRAFT', version: 1 });
-    await POST(makeReq({ id: 'j1', payload: { description: 'A사 수정' }, idempotencyKey: 'shared-raw-key' }));
+    await POST(makeReq({ id: 'j1', payload: { description: 'A사 수정', version: 1 }, idempotencyKey: 'shared-raw-key' }));
 
     mocks.verifyUser.mockResolvedValue({
       status: 200, uid: 'user_2', userData: { company_code: 'COMP_B', role: 'admin' },
     });
-    const resB = await POST(makeReq({ id: 'j1', payload: { description: 'B사 수정' }, idempotencyKey: 'shared-raw-key' }));
+    const resB = await POST(makeReq({ id: 'j1', payload: { description: 'B사 수정', version: 1 }, idempotencyKey: 'shared-raw-key' }));
     expect(resB.status).toBe(200);
     expect(store.get('Companies/COMP_B/JournalEntries/j1').description).toBe('B사 수정');
   });

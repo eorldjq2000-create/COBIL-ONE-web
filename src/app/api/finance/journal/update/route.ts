@@ -15,7 +15,7 @@ import {
 
 const ALLOWED_KEYS = [
   'date', 'description', 'lines', 'client', 'client_id', 'client_name',
-  'project', 'project_id', 'project_name', 'type', 'total_amount',
+  'project', 'project_id', 'project_name', 'type',
   'paymentMethod', 'method', 'category', 'memo', 'notes', 'receipt_url', 'version'
 ];
 
@@ -48,6 +48,10 @@ export async function POST(req: NextRequest) {
       if (payload[key] !== undefined) {
         sanitizedPayload[key] = payload[key];
       }
+    }
+
+    if (payload.lines === null) {
+      return NextResponse.json({ error: "전표 분개 라인이 올바르지 않습니다." }, { status: 400 });
     }
 
     if (sanitizedPayload.lines !== undefined && sanitizedPayload.lines !== null) {
@@ -120,18 +124,19 @@ export async function POST(req: NextRequest) {
         await assertMonthOpen(adminDb, company_code, String(sanitizedPayload.date), transaction);
       }
 
-      if (typeof sanitizedPayload.version === 'number') {
-        if (sanitizedPayload.version !== existingVersion) {
-          const conflictError: any = new Error("Data conflict detected");
-          conflictError.status = 409;
-          conflictError.serverData = existingData;
-          throw conflictError;
-        }
+      const requestedVersion = typeof sanitizedPayload.version === 'number' ? sanitizedPayload.version : 0;
+      if (requestedVersion !== existingVersion) {
+        const conflictError: any = new Error("Data conflict detected");
+        conflictError.status = 409;
+        conflictError.serverData = existingData;
+        throw conflictError;
       }
+
+      const newVersion = existingVersion + 1;
 
       transaction.set(docRef, {
         ...sanitizedPayload,
-        version: existingVersion + 1,
+        version: newVersion,
         updated_at: new Date().toISOString(),
         last_modified_by: userData.displayName || userData.email || "Unknown"
       }, { merge: true });
@@ -139,11 +144,11 @@ export async function POST(req: NextRequest) {
       if (claimRef) {
         recordInTx(transaction, claimRef, {
           bodyHash,
-          response: { message: "Already processed" },
+          response: { message: "Already processed", version: newVersion },
         });
       }
 
-      return { message: "Journal updated successfully" };
+      return { message: "Journal updated successfully", version: newVersion };
     });
 
     return NextResponse.json(txResult, { status: 200 });

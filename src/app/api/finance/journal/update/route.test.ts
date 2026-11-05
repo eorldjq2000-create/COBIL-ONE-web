@@ -146,6 +146,7 @@ describe('POST /api/finance/journal/update', () => {
           status: 'DRAFT',
           company_code: 'HACKED_COMP',
           created_by: 'hacker',
+          version: 1,
         },
       }),
     });
@@ -186,5 +187,115 @@ describe('POST /api/finance/journal/update', () => {
     const body = await res.json();
     expect(body.error).toContain('차변과 대변');
     expect(mocks.runTransaction).not.toHaveBeenCalled();
+  });
+
+  it('lines가 null이면 400 반환', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'admin_001',
+      userData: { company_code: 'COMP_A', role: 'admin' },
+    });
+
+    const req = new NextRequest('http://localhost/api/finance/journal/update', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: 'j_1',
+        payload: { lines: null },
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBe('전표 분개 라인이 올바르지 않습니다.');
+    expect(mocks.runTransaction).not.toHaveBeenCalled();
+  });
+
+  it('payload 에 total_amount 만 단독 전달 시 허용 키에서 제거되어 저장되지 않는다', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'admin_001',
+      userData: { company_code: 'COMP_A', role: 'admin' },
+    });
+
+    let savedPayload: any = null;
+    const mockTx = {
+      get: vi.fn().mockResolvedValue({
+        exists: true,
+        data: () => ({
+          status: 'DRAFT',
+          description: '기존 전표',
+          version: 0,
+        }),
+      }),
+      set: vi.fn().mockImplementation((_ref, data) => {
+        savedPayload = data;
+      }),
+    };
+    mocks.runTransaction.mockImplementation(async (cb: any) => cb(mockTx));
+    mocks.collection.mockReturnValue({
+      doc: vi.fn().mockReturnValue({
+        collection: vi.fn().mockReturnValue({
+          doc: vi.fn().mockReturnValue({}),
+        }),
+      }),
+    });
+
+    const req = new NextRequest('http://localhost/api/finance/journal/update', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: 'j_1',
+        payload: { total_amount: 999999 },
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(savedPayload.total_amount).toBeUndefined();
+    expect(savedPayload.version).toBe(1);
+    const resBody = await res.json();
+    expect(resBody.version).toBe(1);
+  });
+
+  it('version 미전송(0)이고 DB가 version: 1이면 409 conflict 에러', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'admin_001',
+      userData: { company_code: 'COMP_A', role: 'admin' },
+    });
+
+    const mockTx = {
+      get: vi.fn().mockResolvedValue({
+        exists: true,
+        data: () => ({
+          status: 'DRAFT',
+          description: '기존 전표',
+          version: 1,
+        }),
+      }),
+      set: vi.fn(),
+    };
+    mocks.runTransaction.mockImplementation(async (cb: any) => cb(mockTx));
+    mocks.collection.mockReturnValue({
+      doc: vi.fn().mockReturnValue({
+        collection: vi.fn().mockReturnValue({
+          doc: vi.fn().mockReturnValue({}),
+        }),
+      }),
+    });
+
+    const req = new NextRequest('http://localhost/api/finance/journal/update', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: 'j_1',
+        payload: { description: '버전 미전송 수정 시도' }, // version 없음 -> 0으로 취급
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.error).toContain('conflict');
+    expect(mockTx.set).not.toHaveBeenCalled();
   });
 });
