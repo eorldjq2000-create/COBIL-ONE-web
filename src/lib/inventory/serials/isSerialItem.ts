@@ -17,13 +17,9 @@ export async function isSerialItemInTx(
   itemData: any
 ): Promise<boolean> {
   if (isSerialItem(itemData)) return true;
-  if (!itemRef || typeof itemRef.collection !== 'function') return false;
-  try {
-    const snap = await transaction.get(itemRef.collection('Serials').limit(1));
-    return Boolean(snap && !snap.empty);
-  } catch {
-    return false;
-  }
+  if (!itemRef) return false;
+  const snap = await transaction.get(itemRef.collection('Serials').limit(1));
+  return Boolean(snap && !snap.empty);
 }
 
 export function computeWarrantyUntil(
