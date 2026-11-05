@@ -4,6 +4,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { getTicketById } from '@/services/helpdesk';
 import { canAccessTicket, sanitizeTicketForViewer } from '@/lib/helpdesk/access';
+import { readBranchSwitch } from '@/lib/branch/serverScope';
 
 export async function GET(
   request: NextRequest,
@@ -33,7 +34,8 @@ export async function GET(
       );
     }
 
-    if (!canAccessTicket(ticket, authResult.uid!, authResult.userData)) {
+    const switchOn = await readBranchSwitch(adminDb, company_code);
+    if (!canAccessTicket(ticket, authResult.uid!, authResult.userData, switchOn)) {
       return NextResponse.json(
         { error: '해당 티켓에 접근할 권한이 없습니다.' },
         { status: 403 }

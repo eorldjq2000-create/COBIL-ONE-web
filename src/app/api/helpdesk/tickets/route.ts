@@ -11,7 +11,8 @@ import {
   HelpdeskPriority,
   HelpdeskStatus,
 } from '@/lib/helpdesk/types';
-import { isHelpdeskOperator, sanitizeTicketForViewer } from '@/lib/helpdesk/access';
+import { canAccessTicket, isHelpdeskOperator, sanitizeTicketForViewer } from '@/lib/helpdesk/access';
+import { readBranchSwitch } from '@/lib/branch/serverScope';
 import { z } from 'zod';
 
 const createTicketSchema = z.object({
@@ -57,6 +58,7 @@ export async function GET(request: NextRequest) {
     const limit = Number(searchParams.get('limit')) || 100;
 
     const adminDb = getAdminDb();
+    const switchOn = await readBranchSwitch(adminDb, company_code);
     const rawTickets = await getTicketList(adminDb, company_code, {
       status,
       category,
@@ -65,9 +67,11 @@ export async function GET(request: NextRequest) {
       search,
       limit,
     });
-    const tickets = rawTickets.map((t) =>
-      sanitizeTicketForViewer(t, authResult.uid!, authResult.userData)
-    );
+    const tickets = rawTickets
+      .filter((t) => canAccessTicket(t, authResult.uid!, authResult.userData, switchOn))
+      .map((t) =>
+        sanitizeTicketForViewer(t, authResult.uid!, authResult.userData)
+      );
 
     return NextResponse.json({ success: true, tickets });
   } catch (error: any) {

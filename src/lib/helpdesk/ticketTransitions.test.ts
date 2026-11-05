@@ -6,9 +6,16 @@ import {
 } from './ticketTransitions';
 
 describe('ticketTransitions', () => {
-  it('allows same-status transitions (idempotent)', () => {
+  it('allows same-status transitions (idempotent) except CLOSED and CANCELLED', () => {
     expect(canTransitionTicket('OPEN', 'OPEN')).toBe(true);
     expect(canTransitionTicket('IN_PROGRESS', 'IN_PROGRESS')).toBe(true);
+  });
+
+  it('forbids CLOSED or CANCELLED re-entry even to same status', () => {
+    expect(canTransitionTicket('CLOSED', 'CLOSED')).toBe(false);
+    expect(canTransitionTicket('CANCELLED', 'CANCELLED')).toBe(false);
+    expect(() => assertValidTransition('CLOSED', 'CLOSED')).toThrow();
+    expect(() => assertValidTransition('CANCELLED', 'CANCELLED')).toThrow();
   });
 
   it('allows valid progressive lifecycle transitions', () => {

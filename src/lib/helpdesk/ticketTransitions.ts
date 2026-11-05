@@ -14,6 +14,7 @@ export function canTransitionTicket(
   current: HelpdeskStatus,
   next: HelpdeskStatus
 ): boolean {
+  if (current === 'CLOSED' || current === 'CANCELLED') return false;
   if (current === next) return true;
   const allowed = ALLOWED_TRANSITIONS[current] || [];
   return allowed.includes(next);
@@ -24,8 +25,13 @@ export function assertValidTransition(
   next: HelpdeskStatus
 ): void {
   if (!canTransitionTicket(current, next)) {
-    throw new Error(
+    const err: any = new Error(
       `유효하지 않은 티켓 상태 전이입니다: ${current} -> ${next}`
     );
+    if (current === 'CLOSED') {
+      err.code = 'ALREADY_CLOSED';
+      err.status = 409;
+    }
+    throw err;
   }
 }
