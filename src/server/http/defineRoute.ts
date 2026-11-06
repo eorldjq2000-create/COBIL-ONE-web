@@ -4,7 +4,7 @@ import { withReadRequest } from '../db/withReadRequest';
 import { can, PermissionGrant } from '../authz/can';
 import { RouteDefinition, RouteContext } from './types';
 import { HttpError, formatErrorResponse } from './errors';
-import { computeRequestHash, findIdempotentRecord, saveIdempotentRecord } from './idempotency';
+import { computeRequestHash, acquireOrWaitIdempotentRecord, saveIdempotentRecord } from './idempotency';
 
 export function defineRoute<TInput = any, TOutput = any>(
   definition: RouteDefinition<TInput, TOutput>
@@ -117,17 +117,19 @@ export function defineRoute<TInput = any, TOutput = any>(
             }
           }
 
-          // 멱등성 캐시 조회
+          // 멱등성 선점 및 대기 (동시성 잠금)
           if (isWrite && idempotencyKey) {
-            const existing = await findIdempotentRecord(client, companyId, idempotencyKey);
-            if (existing) {
-              if (existing.requestHash !== requestHash) {
-                throw new HttpError(409, 'CONFLICT', '동일한 Idempotency-Key에 다른 본문이 전송되었습니다');
-              }
+            const acq = await acquireOrWaitIdempotentRecord(
+              client,
+              companyId,
+              idempotencyKey,
+              requestHash
+            );
+            if (acq.action === 'CACHED') {
               return {
                 isCached: true,
-                status: existing.responseStatus,
-                body: existing.responseBody,
+                status: acq.status,
+                body: acq.body,
               };
             }
           }
@@ -170,6 +172,7 @@ export function defineRoute<TInput = any, TOutput = any>(
       if (err.code === '23505' || err.code === '23514' || /negative|가용량|재고/i.test(err.message)) {
         return formatErrorResponse(409, 'CONFLICT', '재고 부족 또는 비즈니스 제약조건 위반입니다');
       }
+      console.error('[DEBUG defineRoute error]:', err.message, err.stack);
       return formatErrorResponse(500, 'INTERNAL_SERVER_ERROR', '서버 내부 오류가 발생했습니다');
     }
   };
