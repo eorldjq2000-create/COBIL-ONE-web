@@ -47,6 +47,13 @@ export async function POST(
       '등록되지 않은 자원입니다'
     );
   }
+  if (def.readOnly) {
+    return formatErrorResponse(
+      405,
+      'READ_ONLY_RESOURCE',
+      '읽기 전용 자원입니다'
+    );
+  }
   if (!id || !UUID_REGEX.test(id)) {
     return formatErrorResponse(404, 'NOT_FOUND', '자원을 찾을 수 없습니다');
   }

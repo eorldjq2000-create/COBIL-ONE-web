@@ -78,6 +78,13 @@ export async function PATCH(
       '등록되지 않은 자원입니다'
     );
   }
+  if (def.readOnly) {
+    return formatErrorResponse(
+      405,
+      'READ_ONLY_RESOURCE',
+      '읽기 전용 자원입니다'
+    );
+  }
   if (!def.updateSchema) {
     return formatErrorResponse(
       405,

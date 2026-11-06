@@ -39,6 +39,13 @@ export async function POST(
       '등록되지 않은 자원입니다'
     );
   }
+  if (def.readOnly) {
+    return formatErrorResponse(
+      405,
+      'READ_ONLY_RESOURCE',
+      '읽기 전용 자원입니다'
+    );
+  }
   if (!def.cancellable) {
     return formatErrorResponse(
       405,
