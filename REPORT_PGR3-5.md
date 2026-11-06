@@ -52,7 +52,8 @@
 
 ## 5. git log --oneline -10
 ```
-cbcc39a0 docs(resources): PGR3-5 작업 완료 보고서 작성
+a88ab08e fix(tests): PGR3-5 병렬 레인 DB 마이그레이션 경합 재시도 추가
+3c6896bc docs(resources): PGR3-5 작업 완료 보고서 작성
 76b14975 feat(resources): PGR3-5 도메인 지도 16절 세무 자원 및 전수/흐름 시험 등록
 ff3b9045 feat(resources): PGR3-5 도메인 지도 15절 회계·전표 자원 등록
 bcca108f feat(resources): PGR3-5 도메인 지도 14절 품질·클레임 자원 등록
@@ -61,12 +62,11 @@ bcca108f feat(resources): PGR3-5 도메인 지도 14절 품질·클레임 자원
 33904663 fix(resources): PGR3-0c 민감 열 정규식 숨김 규칙 보강
 b754f1a1 fix(resources): PGR3-0c status 없는 테이블 목록 SQL 생성 보정
 9459d794 merge: PGR3-0b 통합
-fe702638 merge: PGR2G 통합
 ```
 
 ## 6. git log -1 --format=%s
 ```
-docs(resources): PGR3-5 작업 완료 보고서 작성
+fix(tests): PGR3-5 병렬 레인 DB 마이그레이션 경합 재시도 추가
 ```
 
 ## 7. verify 실제 실행 결과 (끝 20줄)
