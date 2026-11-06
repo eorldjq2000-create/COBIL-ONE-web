@@ -6,7 +6,7 @@ import { calculateTaxAmount } from '@/server/finance/tax';
 import { todayKst } from '@/server/time/kstDate';
 import { nextDocumentNo } from '@/server/db/documentNo';
 
-const MAX_BIGINT = 9223372036854775807n;
+const MAX_BIGINT = BigInt('9223372036854775807');
 
 const QuantitySchema = z.union([z.number(), z.string()]).refine(
   (val) => {
