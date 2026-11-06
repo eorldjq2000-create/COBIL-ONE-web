@@ -1,7 +1,7 @@
 import type { ResourceDef } from './types';
 
 export const SENSITIVE_KEY_REGEX =
-  /^encrypted_|_encrypted$|_hash$|secret|password|token|private_key|api_key/i;
+  /^encrypted_|_encrypted$|_hash$|secret|password|token|private_key|api_key|cipher|hmac|ssn|resident_reg|rrn|account_no|account_number|card_no/i;
 
 export function redactRow<T extends Record<string, any>>(
   def: ResourceDef,
