@@ -10,6 +10,16 @@ export async function verifyAccessToken(token: string): Promise<AuthUser> {
     throw new Error('토큰이 제공되지 않았습니다');
   }
 
+  const issuer = process.env.SUPABASE_JWT_ISSUER;
+  if (!issuer) {
+    throw new Error('SUPABASE_JWT_ISSUER 환경변수가 설정되지 않았습니다 (발급자 검증 필수)');
+  }
+
+  const audience = process.env.SUPABASE_JWT_AUD || 'authenticated';
+  if (!audience) {
+    throw new Error('SUPABASE_JWT_AUD 환경변수가 설정되지 않았습니다');
+  }
+
   let key: jose.KeyLike | jose.JWTVerifyGetKey;
 
   if (process.env.SUPABASE_JWKS_URL) {
@@ -29,12 +39,11 @@ export async function verifyAccessToken(token: string): Promise<AuthUser> {
   }
 
   const verifyOptions: jose.JWTVerifyOptions = {
-    audience: process.env.SUPABASE_JWT_AUD || 'authenticated',
+    algorithms: ['RS256', 'ES256'],
+    issuer,
+    audience,
+    requiredClaims: ['exp', 'sub', 'iss', 'aud'],
   };
-
-  if (process.env.SUPABASE_JWT_ISSUER) {
-    verifyOptions.issuer = process.env.SUPABASE_JWT_ISSUER;
-  }
 
   const { payload } = await jose.jwtVerify(token, key as any, verifyOptions);
 

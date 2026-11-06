@@ -29,6 +29,8 @@ describe('PGR1 E2E: 수주 -> 출고 -> 전표 로컬 Postgres 전체 흐름', (
     const { publicKey, privateKey: privKey } = await jose.generateKeyPair('RS256');
     privateKey = privKey;
     process.env.AUTH_PUBLIC_KEY_PEM = await jose.exportSPKI(publicKey);
+    process.env.SUPABASE_JWT_ISSUER = 'supabase-test';
+    process.env.SUPABASE_JWT_AUD = 'authenticated';
 
     const { privateKey: foreignPriv } = await jose.generateKeyPair('RS256');
     foreignPrivateKey = foreignPriv;
@@ -76,6 +78,7 @@ describe('PGR1 E2E: 수주 -> 출고 -> 전표 로컬 Postgres 전체 흐름', (
       .setProtectedHeader({ alg: 'RS256' })
       .setSubject(token_user_id)
       .setAudience('authenticated')
+      .setIssuer('supabase-test')
       .setIssuedAt()
       .setExpirationTime(exp)
       .sign(signKey);
@@ -345,6 +348,7 @@ describe('PGR1 E2E: 수주 -> 출고 -> 전표 로컬 Postgres 전체 흐름', (
       .setProtectedHeader({ alg: 'RS256' })
       .setSubject(seed.userAId)
       .setAudience('authenticated')
+      .setIssuer('supabase-test')
       .setIssuedAt(Math.floor(Date.now() / 1000) - 3600)
       .setExpirationTime(Math.floor(Date.now() / 1000) - 1800)
       .sign(privateKey);

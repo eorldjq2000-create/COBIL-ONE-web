@@ -8,6 +8,7 @@ alter default privileges in schema app revoke execute on routines from public;
 alter default privileges in schema public revoke execute on routines from public;
 
 grant execute on function app.uuidv7() to cobil_app;
+grant execute on function public.gen_random_bytes(integer) to cobil_app;
 grant execute on function app.begin_request(uuid, uuid, uuid) to cobil_app;
 grant execute on function app.begin_impersonation(uuid) to cobil_app;
 grant execute on function app.current_company_id() to cobil_app;
@@ -19,6 +20,24 @@ grant execute on function app.can(uuid, text, jsonb) to cobil_app;
 grant execute on function app.manage_membership(text, uuid, uuid, uuid, text, date, date, uuid) to cobil_app;
 grant execute on function app.manage_permission(text, uuid, uuid, text, text, text, uuid, uuid) to cobil_app;
 grant execute on function app.manage_company_setting(text, uuid, text, jsonb, uuid) to cobil_app;
+
+-- 트리거 함수 및 헬퍼를 소유자 권한(SECURITY DEFINER)으로 동작하도록 설정
+alter function app.uuidv7() security definer set search_path = app, public, pg_temp;
+alter function app.enforce_scope_company() security definer set search_path = app, pg_temp;
+alter function app.touch_audit_columns() security definer set search_path = app, pg_temp;
+alter function app.record_audit_event() security definer set search_path = app, pg_temp;
+alter function app.guard_module_closing_lock() security definer set search_path = app, pg_temp;
+alter function app.guard_open_accounting_period() security definer set search_path = app, pg_temp;
+alter function app.protect_posted_journal() security definer set search_path = app, pg_temp;
+alter function app.check_journal_balanced(uuid) security definer set search_path = app, pg_temp;
+alter function app.assert_journal_entry_balanced() security definer set search_path = app, pg_temp;
+alter function app.assert_journal_line_balanced() security definer set search_path = app, pg_temp;
+alter function app.guard_tax_invoice_lifecycle() security definer set search_path = app, pg_temp;
+alter function app.guard_payroll_run_lifecycle() security definer set search_path = app, pg_temp;
+alter function app.guard_payroll_result_immutability() security definer set search_path = app, pg_temp;
+alter function app.guard_payroll_result_line_immutability() security definer set search_path = app, pg_temp;
+alter function app.protect_posted_stock() security definer set search_path = app, pg_temp;
+alter function app.reject_mutation() security definer set search_path = app, pg_temp;
 
 -- 2. app.can() 권한 검사 함수 강화 (와일드카드 및 관리 권한 정합)
 create or replace function app.can(actor uuid, action_name text, resource jsonb)
