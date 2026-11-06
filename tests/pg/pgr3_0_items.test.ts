@@ -21,7 +21,7 @@ describe('PGR3-0: Items Resource Transitions', () => {
   });
 
   afterAll(async () => {
-    await cleanupTestDb(env.testDbName);
+    await cleanupTestDb(env?.testDbName);
   });
 
   it('items 전이: DRAFT->ACTIVE 200, ACTIVE->DRAFT 400, from 불일치 409, DISCONTINUED 에서 PATCH 409', async () => {

@@ -45,64 +45,99 @@ export interface TestEnv {
   readOnlyMemberId: string;
 }
 
-export async function initTestDb(prefix = 'pgr3_0'): Promise<TestEnv> {
-  await setupAuthEnv();
-  const testDbName = `cobil_pgtest_res_${prefix}_${crypto.randomBytes(4).toString('hex')}`;
-  setPool({ database: testDbName });
-
-  const admin = new Client({ ...adminConfig, database: 'postgres' });
-  await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${testDbName} WITH (FORCE)`);
-  await admin.query(`CREATE DATABASE ${testDbName}`);
-  await admin.end();
-
-  await migrate({ database: testDbName, pgConfig: adminConfig });
-
-  const seeder = new Client({ ...adminConfig, database: testDbName });
-  await seeder.connect();
-  const seed = await seedTestData(seeder);
-
-  // 멤버 A에게 party, item 전체 권한 부여
-  const actions = ['create', 'read', 'update', 'cancel', 'approve'];
-  const rTypes = ['party', 'item'];
-  for (const rt of rTypes) {
-    for (const act of actions) {
-      await seeder.query(
-        `INSERT INTO app.permission_grant (
-          id, company_id, member_id, action, resource_type, scope_type, valid_from
-        ) VALUES ($1, $2, $3, $4, $5, 'COMPANY', clock_timestamp() - interval '1 hour')`,
-        [crypto.randomUUID(), seed.companyAId, seed.memberAId, act, rt]
-      );
+async function runWithRetry<T>(
+  fn: () => Promise<T>,
+  maxRetries = 3
+): Promise<T> {
+  let lastErr: any;
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      return await fn();
+    } catch (err: any) {
+      lastErr = err;
+      if (
+        err.message &&
+        /tuple concurrently updated|concurrent/i.test(err.message)
+      ) {
+        await new Promise((r) => setTimeout(r, 200 + Math.random() * 300));
+        continue;
+      }
+      throw err;
     }
   }
-
-  // readOnly 전용 멤버 생성 및 'party' read 권한만 부여
-  const readOnlyUserAuthId = crypto.randomUUID();
-  const readOnlyMemberId = crypto.randomUUID();
-  await seeder.query(
-    `INSERT INTO app.member (id, company_id, auth_user_id, display_name, status)
-     VALUES ($1, $2, $3, '읽기전용자', 'ACTIVE')`,
-    [readOnlyMemberId, seed.companyAId, readOnlyUserAuthId]
-  );
-  await seeder.query(
-    `INSERT INTO app.membership (id, company_id, member_id, status, valid_from)
-     VALUES ($1, $2, $3, 'ACTIVE', CURRENT_DATE)`,
-    [crypto.randomUUID(), seed.companyAId, readOnlyMemberId]
-  );
-  await seeder.query(
-    `INSERT INTO app.permission_grant (
-      id, company_id, member_id, action, resource_type, scope_type, valid_from
-    ) VALUES ($1, $2, $3, 'read', 'party', 'COMPANY', clock_timestamp() - interval '1 hour')`,
-    [crypto.randomUUID(), seed.companyAId, readOnlyMemberId]
-  );
-
-  await seeder.end();
-
-  return { testDbName, seed, readOnlyUserAuthId, readOnlyMemberId };
+  throw lastErr;
 }
 
-export async function cleanupTestDb(testDbName: string): Promise<void> {
+export async function initTestDb(prefix = 'pgr3_0'): Promise<TestEnv> {
+  await setupAuthEnv();
+
+  return runWithRetry(async () => {
+    const testDbName = `cobil_pgtest_res_${prefix}_${crypto.randomBytes(4).toString('hex')}`;
+    setPool({ database: testDbName });
+
+    const admin = new Client({ ...adminConfig, database: 'postgres' });
+    await admin.connect();
+    await admin.query(`DROP DATABASE IF EXISTS ${testDbName} WITH (FORCE)`);
+    await admin.query(`CREATE DATABASE ${testDbName}`);
+    await admin.end();
+
+    try {
+      await migrate({ database: testDbName, pgConfig: adminConfig });
+    } catch (err: any) {
+      const cleanAdmin = new Client({ ...adminConfig, database: 'postgres' });
+      await cleanAdmin.connect();
+      await cleanAdmin.query(
+        `DROP DATABASE IF EXISTS ${testDbName} WITH (FORCE)`
+      );
+      await cleanAdmin.end();
+      throw err;
+    }
+
+    const seeder = new Client({ ...adminConfig, database: testDbName });
+    await seeder.connect();
+    const seed = await seedTestData(seeder);
+
+    const actions = ['create', 'read', 'update', 'cancel', 'approve'];
+    const rTypes = ['party', 'item'];
+    for (const rt of rTypes) {
+      for (const act of actions) {
+        await seeder.query(
+          `INSERT INTO app.permission_grant (
+            id, company_id, member_id, action, resource_type, scope_type, valid_from
+          ) VALUES ($1, $2, $3, $4, $5, 'COMPANY', clock_timestamp() - interval '1 hour')`,
+          [crypto.randomUUID(), seed.companyAId, seed.memberAId, act, rt]
+        );
+      }
+    }
+
+    const readOnlyUserAuthId = crypto.randomUUID();
+    const readOnlyMemberId = crypto.randomUUID();
+    await seeder.query(
+      `INSERT INTO app.member (id, company_id, auth_user_id, display_name, status)
+       VALUES ($1, $2, $3, '읽기전용자', 'ACTIVE')`,
+      [readOnlyMemberId, seed.companyAId, readOnlyUserAuthId]
+    );
+    await seeder.query(
+      `INSERT INTO app.membership (id, company_id, member_id, status, valid_from)
+       VALUES ($1, $2, $3, 'ACTIVE', CURRENT_DATE)`,
+      [crypto.randomUUID(), seed.companyAId, readOnlyMemberId]
+    );
+    await seeder.query(
+      `INSERT INTO app.permission_grant (
+        id, company_id, member_id, action, resource_type, scope_type, valid_from
+      ) VALUES ($1, $2, $3, 'read', 'party', 'COMPANY', clock_timestamp() - interval '1 hour')`,
+      [crypto.randomUUID(), seed.companyAId, readOnlyMemberId]
+    );
+
+    await seeder.end();
+
+    return { testDbName, seed, readOnlyUserAuthId, readOnlyMemberId };
+  });
+}
+
+export async function cleanupTestDb(testDbName?: string): Promise<void> {
   await closePool();
+  if (!testDbName) return;
   const admin = new Client({ ...adminConfig, database: 'postgres' });
   await admin.connect();
   await admin.query(`DROP DATABASE IF EXISTS ${testDbName} WITH (FORCE)`);

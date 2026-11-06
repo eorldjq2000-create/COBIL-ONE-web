@@ -21,7 +21,7 @@ describe('PGR3-0: Items Concurrency & Race Conditions', () => {
   });
 
   afterAll(async () => {
-    await cleanupTestDb(env.testDbName);
+    await cleanupTestDb(env?.testDbName);
   });
 
   it('경합: 같은 행에 PATCH 2건 병렬(동일 row_version) -> 하나 200, 하나 409', async () => {
