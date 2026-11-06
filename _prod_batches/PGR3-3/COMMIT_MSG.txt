@@ -1,0 +1,1 @@
+feat(resources): PGR3-3 재고·물류·외주 26개 테이블 자원 등록과 v2 API 시험
