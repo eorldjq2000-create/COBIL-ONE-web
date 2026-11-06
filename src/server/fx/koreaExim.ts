@@ -14,6 +14,9 @@ interface RawKoreaEximItem {
   deal_bas_r?: string;
 }
 
+const TEN = BigInt(10);
+const TWO = BigInt(2);
+
 /**
  * BigInt 기반 고정밀 문자열 십진 나눗셈 함수 (Number 부동소수점 금지)
  */
@@ -24,15 +27,15 @@ export function divideDecimalString(amountStr: string, divisor: number, maxDecim
   const [intPart = '0', fracPart = ''] = abs.split('.');
 
   const extraScale = maxDecimals + 4;
-  const unscaled = BigInt(intPart + fracPart) * 10n ** BigInt(extraScale);
+  const unscaled = BigInt(intPart + fracPart) * (TEN ** BigInt(extraScale));
   const divBig = BigInt(divisor);
 
   const quotient = unscaled / divBig;
   const scaleDiff = BigInt(extraScale - maxDecimals);
-  const roundingFactor = 10n ** scaleDiff;
-  const rounded = (quotient + roundingFactor / 2n) / roundingFactor;
+  const roundingFactor = TEN ** scaleDiff;
+  const rounded = (quotient + roundingFactor / TWO) / roundingFactor;
 
-  const factor = 10n ** BigInt(maxDecimals);
+  const factor = TEN ** BigInt(maxDecimals);
   const intResult = rounded / factor;
   const fracResult = (rounded % factor).toString().padStart(maxDecimals, '0');
 

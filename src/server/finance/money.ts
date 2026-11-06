@@ -5,8 +5,12 @@ export const DEFAULT_FX_ROUNDING: RoundingMode = 'ROUND';
 const AMOUNT_REGEX = /^-?\d{1,16}(\.\d{1,4})?$/;
 const RATE_REGEX = /^\d{1,10}(\.\d{1,10})?$/;
 
-const MIN_BIGINT_64 = -9223372036854775808n;
-const MAX_BIGINT_64 = 9223372036854775807n;
+const MIN_BIGINT_64 = BigInt('-9223372036854775808');
+const MAX_BIGINT_64 = BigInt('9223372036854775807');
+const ZERO = BigInt(0);
+const ONE = BigInt(1);
+const TWO = BigInt(2);
+const SCALE_14 = BigInt('100000000000000');
 
 /**
  * 외화 금액과 환율을 곱하여 원화(KRW) 정수(원 단위)로 변환합니다.
@@ -33,19 +37,19 @@ export function convertToKrw(
   const rBig = BigInt(rInt + rPadded); // 10^10 scale
 
   const product = aBig * rBig; // 10^14 scale
-  const scale = 100000000000000n; // 10^14
+  const scale = SCALE_14;
   const quotient = product / scale;
   const remainder = product % scale;
 
   let absResult: bigint;
-  const half = scale / 2n;
+  const half = scale / TWO;
 
   switch (mode) {
     case 'ROUND':
-      absResult = remainder >= half ? quotient + 1n : quotient;
+      absResult = remainder >= half ? quotient + ONE : quotient;
       break;
     case 'CEIL':
-      absResult = remainder > 0n ? quotient + 1n : quotient;
+      absResult = remainder > ZERO ? quotient + ONE : quotient;
       break;
     case 'FLOOR':
       absResult = quotient;
@@ -54,7 +58,7 @@ export function convertToKrw(
       throw new Error(`INVALID_ROUNDING_MODE: 지원하지 않는 반올림 모드 (${mode})`);
   }
 
-  const finalResult = isNegative && absResult !== 0n ? -absResult : absResult;
+  const finalResult = isNegative && absResult !== ZERO ? -absResult : absResult;
 
   if (finalResult < MIN_BIGINT_64 || finalResult > MAX_BIGINT_64) {
     throw new Error('OVERFLOW: 환산 결과가 bigint 범위를 초과했습니다');
