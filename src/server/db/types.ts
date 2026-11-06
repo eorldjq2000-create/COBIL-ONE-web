@@ -1,5 +1,5 @@
 export interface RequestContext {
-  userId: string;
+  user_id: string;
   companyId: string;
   branchId?: string | null;
 }

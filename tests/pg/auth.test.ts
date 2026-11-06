@@ -32,17 +32,17 @@ describe('src/server/auth/', () => {
   }
 
   it('유효한 액세스 토큰 검증 성공', async () => {
-    const userId = crypto.randomUUID();
+    const user_id = crypto.randomUUID();
     const token = await new jose.SignJWT({ email: 'user@example.com' })
       .setProtectedHeader({ alg: 'RS256' })
-      .setSubject(userId)
+      .setSubject(user_id)
       .setAudience('authenticated')
       .setIssuedAt()
       .setExpirationTime('1h')
       .sign(privateKey);
 
     const authUser = await verifyAccessToken(token);
-    expect(authUser.id).toBe(userId);
+    expect(authUser.id).toBe(user_id);
     expect(authUser.email).toBe('user@example.com');
   });
 

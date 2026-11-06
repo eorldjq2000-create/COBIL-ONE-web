@@ -12,7 +12,7 @@ export async function withRequest<T>(
     await client.query('BEGIN');
     await client.query(
       'SELECT app.begin_request($1::uuid, $2::uuid, $3::uuid)',
-      [ctx.userId, ctx.companyId, ctx.branchId || null]
+      [ctx.user_id, ctx.companyId, ctx.branchId || null]
     );
     const result = await fn(client);
     await client.query('COMMIT');

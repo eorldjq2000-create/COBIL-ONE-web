@@ -11,7 +11,7 @@ describe('src/server/db/', () => {
   const testDbName = `cobil_pgtest_db_${crypto.randomBytes(4).toString('hex')}`;
   const adminConfig = { host: '127.0.0.1', port: 5432, user: 'postgres' };
   const companyId = crypto.randomUUID();
-  const userId = crypto.randomUUID();
+  const user_id = crypto.randomUUID();
   const branchId = crypto.randomUUID();
   let memberId: string;
 
@@ -41,7 +41,7 @@ describe('src/server/db/', () => {
     memberId = crypto.randomUUID();
     await seeder.query(
       `INSERT INTO app.member (id, company_id, auth_user_id, display_name) VALUES ($1, $2, $3, $4)`,
-      [memberId, companyId, userId, '홍길동']
+      [memberId, companyId, user_id, '홍길동']
     );
     await seeder.query(
       `INSERT INTO app.membership (id, company_id, member_id, valid_from, status) VALUES ($1, $2, $3, CURRENT_DATE, 'ACTIVE')`,
@@ -67,7 +67,7 @@ describe('src/server/db/', () => {
 
   it('withRequest: begin_request 컨텍스트 주입 및 정상 커밋', async () => {
     const res = await withRequest(
-      { userId, companyId, branchId },
+      { user_id, companyId, branchId },
       async (client) => {
         const check = await client.query('SELECT app.current_company_id() AS cid, app.current_actor_id() AS aid');
         return check.rows[0];
@@ -80,7 +80,7 @@ describe('src/server/db/', () => {
   it('withRequest: 오류 시 롤백 확인', async () => {
     const itemId = crypto.randomUUID();
     await expect(
-      withRequest({ userId, companyId }, async (client) => {
+      withRequest({ user_id, companyId }, async (client) => {
         await client.query(
           `INSERT INTO app.warehouse (id, company_id, code, name) VALUES ($1, $2, $3, $4)`,
           [itemId, companyId, 'WH_FAIL', '실패창고']
@@ -89,7 +89,7 @@ describe('src/server/db/', () => {
       })
     ).rejects.toThrow('의도된 오류');
 
-    const res = await withReadRequest({ userId, companyId }, async (client) => {
+    const res = await withReadRequest({ user_id, companyId }, async (client) => {
       const q = await client.query('SELECT * FROM app.warehouse WHERE id = $1', [itemId]);
       return q.rows;
     });
@@ -97,7 +97,7 @@ describe('src/server/db/', () => {
   });
 
   it('withReadRequest: 읽기 요청 컨텍스트 주입', async () => {
-    const cid = await withReadRequest({ userId, companyId }, async (client) => {
+    const cid = await withReadRequest({ user_id, companyId }, async (client) => {
       const q = await client.query('SELECT app.current_company_id() AS cid');
       return q.rows[0].cid;
     });
