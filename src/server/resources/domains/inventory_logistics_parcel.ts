@@ -1,0 +1,75 @@
+import { z } from 'zod';
+import type { ResourceDef } from '../types';
+import { uuid, txt, date, krw, int4 } from './inventory_logistics_zod';
+
+// ??? ?? 8? ? ???????????? (3? ???)
+
+const freightCreate = z
+  .object({ shipment_id: uuid(), amount_krw: krw(true), cost_type: txt() })
+  .strict();
+
+const contractCreate = z
+  .object({
+    carrier_id: uuid(),
+    contract_code: txt(),
+    starts_on: date(),
+    ends_on: date().nullish(),
+  })
+  .strict();
+
+const issueCreate = z
+  .object({
+    shipment_id: uuid().nullish(),
+    external_key: txt().nullish(),
+    issue_type: txt(),
+    attempt_count: int4().optional(),
+  })
+  .strict();
+
+export const parcelResources: ResourceDef[] = [
+  {
+    name: 'freight-costs',
+    table: 'freight_cost',
+    resourceType: 'freight_cost',
+    createSchema: freightCreate, // 금액은 확정 열 — 정정은 취소 후 재등록(조정행)
+    updateSchema: freightCreate.pick({ cost_type: true }).partial().strict(),
+    listColumns: ['shipment_id', 'amount_krw', 'cost_type', 'status'],
+    filters: ['shipment_id', 'status'],
+    cancellable: true,
+  },
+  {
+    name: 'parcel-contracts',
+    table: 'parcel_contract',
+    resourceType: 'parcel_contract',
+    createSchema: contractCreate,
+    updateSchema: contractCreate
+      .pick({ starts_on: true, ends_on: true })
+      .partial()
+      .strict(),
+    listColumns: ['carrier_id', 'contract_code', 'starts_on', 'ends_on', 'status'],
+    filters: ['carrier_id', 'contract_code', 'status'],
+    cancellable: true,
+  },
+  {
+    name: 'parcel-issues',
+    table: 'parcel_issue',
+    resourceType: 'parcel_issue',
+    createSchema: issueCreate,
+    updateSchema: issueCreate
+      .pick({ issue_type: true, attempt_count: true })
+      .partial()
+      .strict(),
+    listColumns: [
+      'shipment_id',
+      'external_key',
+      'issue_type',
+      'attempt_count',
+      'status',
+    ],
+    filters: ['shipment_id', 'external_key', 'issue_type', 'status'],
+    initialStatus: 'OPEN',
+    transitions: { OPEN: ['RETRYING'], RETRYING: ['RESOLVED', 'FAILED'] },
+    editableStatuses: ['OPEN'],
+    cancellable: true,
+  },
+];
