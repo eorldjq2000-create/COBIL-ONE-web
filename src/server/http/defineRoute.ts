@@ -5,6 +5,7 @@ import { can, PermissionGrant } from '../authz/can';
 import { RouteDefinition, RouteContext } from './types';
 import { HttpError, formatErrorResponse } from './errors';
 import { computeRequestHash, acquireOrWaitIdempotentRecord, saveIdempotentRecord } from './idempotency';
+import { handleImpersonatedRoute } from '../impersonation/routeGuard';
 
 export function defineRoute<TInput = any, TOutput = any>(
   definition: RouteDefinition<TInput, TOutput>
@@ -69,15 +70,23 @@ export function defineRoute<TInput = any, TOutput = any>(
         input = parseResult.data;
       }
 
-      const requestHash = isWrite ? computeRequestHash(rawText) : '';
       const resolvedParams = context?.params ? await context.params : {};
+
+      // 5. 대리접속 세션 분기 (헤더 존재 시)
+      const impersonationSessionId = req.headers.get('x-impersonation-session');
+      if (impersonationSessionId) {
+        return await handleImpersonatedRoute(
+          req, impersonationSessionId, authUser, companyId, input, resolvedParams, definition
+        );
+      }
+
+      const requestHash = isWrite ? computeRequestHash(rawText) : '';
       const executeInDb = definition.readOnly ? withReadRequest : withRequest;
 
-      // 5. DB 트랜잭션 실행
+      // 6. DB 트랜잭션 실행
       const responseData = await executeInDb(
         { user_id: authUser.id, companyId, branchId },
         async (client) => {
-          // 멤버십 및 권한 확인
           const memberRes = await client.query(
             `SELECT m.id AS member_id
              FROM app.member m
@@ -117,34 +126,25 @@ export function defineRoute<TInput = any, TOutput = any>(
             }
           }
 
-          // 멱등성 선점 및 대기 (동시성 잠금)
           if (isWrite && idempotencyKey) {
             const acq = await acquireOrWaitIdempotentRecord(
-              client,
-              companyId,
-              idempotencyKey,
-              requestHash
+              client, companyId, idempotencyKey, requestHash
             );
             if (acq.action === 'CACHED') {
-              return {
-                isCached: true,
-                status: acq.status,
-                body: acq.body,
-              };
+              if (
+                definition.idempotencyStoreBody === false ||
+                (acq.body && typeof acq.body === 'object' && (acq.body as any).stored === false)
+              ) {
+                throw new HttpError(409, 'ALREADY_PROCESSED', '이미 처리된 요청입니다');
+              }
+              return { isCached: true, status: acq.status, body: acq.body };
             }
           }
 
           const routeCtx: RouteContext<TInput> = {
-            req,
-            client,
-            authUser,
-            companyId,
-            branchId,
-            user_id: authUser.id,
-            memberId,
-            input,
-            params: resolvedParams,
-            idempotencyKey,
+            req, client, authUser, companyId, branchId,
+            user_id: authUser.id, memberId, input,
+            params: resolvedParams, idempotencyKey,
           };
 
           const result = await definition.handler(routeCtx);
@@ -152,10 +152,12 @@ export function defineRoute<TInput = any, TOutput = any>(
             definition.successStatus || (req.method === 'POST' ? 201 : 200);
 
           if (isWrite && idempotencyKey) {
+            const bodyToStore =
+              definition.idempotencyStoreBody === false ? { stored: false } : result;
             await saveIdempotentRecord(client, companyId, idempotencyKey, {
               requestHash,
               responseStatus: successStatus,
-              responseBody: result,
+              responseBody: bodyToStore,
             });
           }
 
@@ -168,11 +170,10 @@ export function defineRoute<TInput = any, TOutput = any>(
       if (err instanceof HttpError) {
         return formatErrorResponse(err.status, err.code, err.message);
       }
-      // 음수 재고 또는 DB 체크/유일 제약조건 충돌
       if (err.code === '23505' || err.code === '23514' || /negative|가용량|재고/i.test(err.message)) {
         return formatErrorResponse(409, 'CONFLICT', '재고 부족 또는 비즈니스 제약조건 위반입니다');
       }
-      console.error('[DEBUG defineRoute error]:', err.message, err.stack);
+      console.error('[defineRoute] unhandled', { code: err?.code });
       return formatErrorResponse(500, 'INTERNAL_SERVER_ERROR', '서버 내부 오류가 발생했습니다');
     }
   };

@@ -22,5 +22,6 @@ export interface RouteDefinition<TInput = any, TOutput = any> {
   schema?: z.ZodType<TInput>;
   readOnly?: boolean;
   successStatus?: number;
+  idempotencyStoreBody?: boolean;
   handler: (ctx: RouteContext<TInput>) => Promise<TOutput>;
 }
