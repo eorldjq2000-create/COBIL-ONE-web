@@ -10,7 +10,7 @@ export async function parseXlsx(bytes: Uint8Array): Promise<{
   }
 
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(Buffer.from(bytes));
+  await workbook.xlsx.load(Buffer.from(bytes) as any);
 
   const worksheet = workbook.worksheets[0];
   if (!worksheet || worksheet.rowCount === 0) {

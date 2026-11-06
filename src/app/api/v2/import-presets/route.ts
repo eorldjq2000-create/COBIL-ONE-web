@@ -19,7 +19,7 @@ const CreatePresetSchema = z.object({
   product_code: z.string().min(1).max(50),
   target_type: z.string().min(1),
   mapping_template: z.array(MappingTemplateItemSchema).min(1),
-  validation_rules: z.record(z.any()).default({}),
+  validation_rules: z.record(z.string(), z.any()).default({}),
 });
 
 export const POST = defineRoute({
