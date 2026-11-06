@@ -5,7 +5,7 @@ import { formatErrorResponse } from '@/server/http/errors';
 
 export async function POST(
   req: Request,
-  context?: { params?: Promise<{ id: string }> | { id: string } }
+  context: { params: Promise<{ id: string }> }
 ): Promise<Response> {
   const authHeader = req.headers.get('authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -20,9 +20,8 @@ export async function POST(
     return formatErrorResponse(401, 'UNAUTHORIZED', '유효하지 않거나 만료된 토큰입니다');
   }
 
-  const resolvedParams = context?.params ? await context.params : { id: '' };
-  const sessionId = resolvedParams.id;
-  if (!sessionId || !/^[0-9a-f-]{36}$/i.test(sessionId)) {
+  const { id } = await context.params;
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
     return formatErrorResponse(400, 'BAD_REQUEST', '올바른 세션 ID가 필요합니다');
   }
 
@@ -38,7 +37,7 @@ export async function POST(
     await client.query('BEGIN');
     const endRes = await client.query<{ res: any }>(
       'SELECT app.end_impersonation($1, $2, $3) as res',
-      [sessionId, operatorId, memberAuthUserId]
+      [id, operatorId, memberAuthUserId]
     );
     await client.query('COMMIT');
 

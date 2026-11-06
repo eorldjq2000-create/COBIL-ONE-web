@@ -68,7 +68,10 @@ export async function fetchKoreaEximRates(
     throw new Error('FX_SOURCE_ERROR: 환율 제공처 HTTP 응답 오류');
   }
 
-  const data = (await res.json()) as RawKoreaEximItem[];
+  const data = (await res.json()) as RawKoreaEximItem[] | null;
+  if (data === null) {
+    return [];
+  }
   if (!Array.isArray(data)) {
     throw new Error('FX_SOURCE_ERROR: 응답 형식이 올바르지 않습니다');
   }
