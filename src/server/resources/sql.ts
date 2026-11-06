@@ -16,9 +16,20 @@ export function buildList(
   limit: number,
   options?: { includeCancelled?: boolean }
 ): { text: string; values: any[] } {
-  const statusCol = def.statusColumn || 'status';
+  const statusCol = def.statusColumn ?? 'status';
+  const hasStatus = Boolean(
+    def.transitions ||
+      def.statusColumn ||
+      def.initialStatus ||
+      def.editableStatuses ||
+      def.filters?.includes(statusCol) ||
+      def.listColumns?.includes(statusCol)
+  );
+  const autoCols = hasStatus
+    ? ['id', statusCol, 'row_version']
+    : ['id', 'row_version'];
   const cols = Array.from(
-    new Set(['id', statusCol, 'row_version', ...def.listColumns])
+    new Set([...autoCols, ...def.listColumns])
   );
   const selectCols = cols.map((c) => quoteIdent(c)).join(', ');
 
@@ -30,6 +41,9 @@ export function buildList(
   }
 
   for (const [col, val] of Object.entries(filters)) {
+    if (!hasStatus && col === statusCol) {
+      continue;
+    }
     whereClauses.push(`${quoteIdent(col)} = $${values.length + 1}`);
     values.push(val);
   }
@@ -97,7 +111,7 @@ export function buildUpdate(
 }
 
 export function buildTransition(def: ResourceDef): { text: string } {
-  const statusCol = def.statusColumn || 'status';
+  const statusCol = def.statusColumn ?? 'status';
   return {
     text: `UPDATE app.${quoteIdent(
       def.table
