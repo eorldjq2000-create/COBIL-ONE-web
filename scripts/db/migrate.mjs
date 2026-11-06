@@ -1,0 +1,108 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import pg from 'pg';
+
+const { Client } = pg;
+
+export async function migrate(options = {}) {
+  const migrationsDir = options.migrationsDir || path.resolve(process.cwd(), 'db/migrations');
+  const database = options.database || process.env.PGDATABASE || 'cobil_pgtest';
+  
+  let client;
+  if (options.client) {
+    client = options.client;
+  } else {
+    const pgConfig = {
+      host: '127.0.0.1',
+      port: 5432,
+      user: 'postgres',
+      ...(options.pgConfig || {}),
+      database,
+    };
+    if (process.env.PG_ADMIN_URL && !options.pgConfig) {
+      client = new Client({ connectionString: process.env.PG_ADMIN_URL, database });
+    } else {
+      client = new Client(pgConfig);
+    }
+    await client.connect();
+  }
+
+  const shouldClose = !options.client;
+
+  try {
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.schema_migrations (
+        version text PRIMARY KEY,
+        applied_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+        checksum text NOT NULL
+      );
+    `);
+
+    const existingRes = await client.query('SELECT version, checksum FROM public.schema_migrations');
+    const existing = new Map();
+    for (const row of existingRes.rows) {
+      existing.set(row.version, row.checksum);
+    }
+
+    if (!fs.existsSync(migrationsDir)) {
+      return { appliedCount: 0, applied: [] };
+    }
+
+    const files = fs
+      .readdirSync(migrationsDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort((a, b) => a.localeCompare(b));
+
+    const applied = [];
+
+    for (const file of files) {
+      const fullPath = path.join(migrationsDir, file);
+      const content = fs.readFileSync(fullPath, 'utf8');
+      const checksum = crypto.createHash('sha256').update(content).digest('hex');
+
+      if (existing.has(file)) {
+        const recordedChecksum = existing.get(file);
+        if (recordedChecksum !== checksum) {
+          throw new Error(
+            `Migration checksum mismatch for ${file}: expected ${recordedChecksum}, got ${checksum}`
+          );
+        }
+        continue;
+      }
+
+      await client.query('BEGIN');
+      try {
+        await client.query(content);
+        await client.query(
+          'INSERT INTO public.schema_migrations (version, checksum) VALUES ($1, $2)',
+          [file, checksum]
+        );
+        await client.query('COMMIT');
+        applied.push(file);
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw new Error(`Failed to apply migration ${file}: ${err.message}`);
+      }
+    }
+
+    return { appliedCount: applied.length, applied };
+  } finally {
+    if (shouldClose && client) {
+      await client.end();
+    }
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+  const targetDb = process.argv[2];
+  migrate({ database: targetDb })
+    .then((res) => {
+      console.log(`Migrations complete. Applied ${res.appliedCount} migrations.`);
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error('Migration failed:', err);
+      process.exit(1);
+    });
+}
