@@ -226,3 +226,96 @@ begin
 
   return v_req_id;
 end; $$;
+
+
+-- 5. 확정 문서 상태 강등 방어 (세금계산서 ISSUED 불변 및 급여 FINALIZED/PAID 비가역 고정)
+create or replace function app.guard_tax_invoice_lifecycle() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.status in ('ISSUED', 'CANCELLED') then
+      raise exception '발행(ISSUED) 또는 취소된 세금계산서는 삭제할 수 없습니다 (ID: %)', old.id;
+    end if;
+    return old;
+  end if;
+
+  -- 발행 시점 필수 검사
+  if new.status = 'ISSUED' then
+    if new.counterparty_biz_reg_no is null or trim(new.counterparty_biz_reg_no) = '' then
+      raise exception '세금계산서 발행 시 거래처 사업자등록번호는 필수입니다';
+    end if;
+    if new.counterparty_company_name is null or trim(new.counterparty_company_name) = '' then
+      raise exception '세금계산서 발행 시 거래처 상호는 필수입니다';
+    end if;
+    if new.counterparty_representative_name is null or trim(new.counterparty_representative_name) = '' then
+      raise exception '세금계산서 발행 시 거래처 대표자명은 필수입니다';
+    end if;
+    if new.supply_amount_krw is null or new.supply_amount_krw <= 0 then
+      raise exception '세금계산서 발행 시 공급가액은 0보다 커야 합니다';
+    end if;
+    if new.legal_snapshot is null or new.legal_snapshot = '{}'::jsonb then
+      raise exception '세금계산서 발행 시 법적 스냅샷(legal_snapshot)은 필수입니다';
+    end if;
+  end if;
+
+  -- 발행 후 상태 강등 및 주요 정보 수정 금지
+  if tg_op = 'UPDATE' and old.status = 'ISSUED' then
+    if new.status is distinct from old.status and new.status != 'CANCELLED' then
+      raise exception '발행(ISSUED)된 세금계산서는 상태를 강등하거나 임의 변경할 수 없습니다: % -> % (취소는 수정세금계산서 발행 또는 CANCELLED만 허용)', old.status, new.status;
+    end if;
+    if new.supply_amount_krw is distinct from old.supply_amount_krw
+       or new.tax_amount_krw is distinct from old.tax_amount_krw
+       or new.supplier_party_id is distinct from old.supplier_party_id
+       or new.customer_party_id is distinct from old.customer_party_id
+       or new.counterparty_biz_reg_no is distinct from old.counterparty_biz_reg_no
+       or new.counterparty_company_name is distinct from old.counterparty_company_name
+       or new.counterparty_representative_name is distinct from old.counterparty_representative_name
+       or new.legal_snapshot is distinct from old.legal_snapshot then
+      raise exception '발행(ISSUED)된 세금계산서의 금액·당사자·스냅샷은 수정할 수 없습니다 (수정은 수정세금계산서 새 행으로 발행하십시오)';
+    end if;
+  end if;
+
+  return new;
+end; $$;
+
+create or replace function app.guard_payroll_run_lifecycle() returns trigger language plpgsql as $$
+declare
+  v_missing_count integer;
+begin
+  if tg_op = 'DELETE' then
+    if old.status in ('FINALIZED', 'PAID') then
+      raise exception '확정(FINALIZED) 또는 지급(PAID)된 급여 런은 삭제할 수 없습니다 (ID: %)', old.id;
+    end if;
+    return old;
+  end if;
+
+  -- PAID 전환 시 계좌 암호문 필수 검사
+  if new.status = 'PAID' and old.status is distinct from 'PAID' then
+    select count(*) into v_missing_count
+    from app.payroll_result pr
+    where pr.payroll_run_id = new.id
+      and (pr.encrypted_bank_account is null or length(pr.encrypted_bank_account) = 0);
+
+    if v_missing_count > 0 then
+      raise exception '급여 PAID 전환 실패: 계좌 암호문(encrypted_bank_account)이 누락된 급여 결과가 %건 존재합니다', v_missing_count;
+    end if;
+  end if;
+
+  -- FINALIZED/PAID 상태일 때 상태 강등 및 주요 필드 수정 금지
+  if tg_op = 'UPDATE' and old.status in ('FINALIZED', 'PAID') then
+    if old.status = 'FINALIZED' and new.status not in ('FINALIZED', 'PAID') then
+      raise exception '확정(FINALIZED)된 급여 런은 PAID 상태로만 전이할 수 있습니다 (상태 강등 불가: % -> %)', old.status, new.status;
+    end if;
+    if old.status = 'PAID' and new.status is distinct from 'PAID' then
+      raise exception '지급(PAID) 완료된 급여 런의 상태는 변경할 수 없습니다';
+    end if;
+    if new.period_start is distinct from old.period_start
+       or new.period_end is distinct from old.period_end
+       or new.formula_version is distinct from old.formula_version
+       or new.input_snapshot is distinct from old.input_snapshot
+       or new.document_no is distinct from old.document_no then
+      raise exception '확정(FINALIZED) 또는 지급(PAID)된 급여 런의 주요 명세는 수정할 수 없습니다';
+    end if;
+  end if;
+
+  return new;
+end; $$;
