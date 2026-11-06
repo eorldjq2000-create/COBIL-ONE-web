@@ -41,6 +41,14 @@ describe('Item 4: begin_impersonation 대리접속 컬럼 및 세션 검증', ()
     );
     const membershipBId = memBRes.rows[0].id;
 
+    // Platform Operator for impersonation actor
+    const opId = crypto.randomUUID();
+    await seeder.query(
+      `INSERT INTO app.platform_operator (id, auth_user_id, display_name, status)
+       VALUES ($1, $2, '운영자', 'ACTIVE')`,
+      [opId, crypto.randomUUID()]
+    );
+
     // Approval approval_id
     const approvalAId = crypto.randomUUID();
     await seeder.query(
@@ -56,7 +64,7 @@ describe('Item 4: begin_impersonation 대리접속 컬럼 및 세션 검증', ()
       `INSERT INTO app.impersonation_session (
         id, company_id, approval_id, actor_id, target_member_id, starts_at, expires_at, banner_text, status
       ) VALUES ($1, $2, $3, $4, $5, clock_timestamp(), clock_timestamp() + interval '1 hour', '대리접속 중', 'ACTIVE')`,
-      [activeSessionId, seed.companyAId, approvalAId, seed.memberAId, membershipAId]
+      [activeSessionId, seed.companyAId, approvalAId, opId, membershipAId]
     );
 
     // 2. 만료 세션 (Company A)
@@ -65,7 +73,7 @@ describe('Item 4: begin_impersonation 대리접속 컬럼 및 세션 검증', ()
       `INSERT INTO app.impersonation_session (
         id, company_id, approval_id, actor_id, target_member_id, starts_at, expires_at, banner_text, status
       ) VALUES ($1, $2, $3, $4, $5, clock_timestamp() - interval '2 hours', clock_timestamp() - interval '1 hour', '만료 세션', 'ACTIVE')`,
-      [expiredSessionId, seed.companyAId, approvalAId, seed.memberAId, membershipAId]
+      [expiredSessionId, seed.companyAId, approvalAId, opId, membershipAId]
     );
 
     // 3. Company B 대리접속 세션
@@ -81,7 +89,7 @@ describe('Item 4: begin_impersonation 대리접속 컬럼 및 세션 검증', ()
       `INSERT INTO app.impersonation_session (
         id, company_id, approval_id, actor_id, target_member_id, starts_at, expires_at, banner_text, status
       ) VALUES ($1, $2, $3, $4, $5, clock_timestamp(), clock_timestamp() + interval '1 hour', '회사B 대리접속', 'ACTIVE')`,
-      [companyBSessionId, seed.companyBId, approvalBId, seed.memberBId, membershipBId]
+      [companyBSessionId, seed.companyBId, approvalBId, opId, membershipBId]
     );
 
     await seeder.end();
