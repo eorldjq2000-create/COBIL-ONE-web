@@ -319,3 +319,90 @@ begin
 
   return new;
 end; $$;
+
+
+-- 6. stock_movement LOT·시리얼 열 보강 및 process_stock_movement_balance 트리거 개선
+alter table app.stock_movement
+  add column if not exists lot_id uuid references app.inventory_lot(id),
+  add column if not exists serial_id uuid;
+
+create or replace function app.process_stock_movement_balance() returns trigger language plpgsql as $$
+declare
+  v_allow_negative boolean := false;
+  v_from_bal record;
+  v_to_bal record;
+  v_available numeric(20,6);
+begin
+  if (tg_op = 'INSERT' and new.status = 'POSTED')
+     or (tg_op = 'UPDATE' and old.status is distinct from 'POSTED' and new.status = 'POSTED') then
+
+    -- 1. 출고 위치 처리: 행 잠금 및 가용량 검증 (HOLD 포함)
+    if new.from_location_id is not null then
+      insert into app.stock_balance (company_id, tax_unit_id, item_id, location_id, lot_id, serial_id, on_hand, reserved, hold)
+      values (new.company_id, new.tax_unit_id, new.item_id, new.from_location_id, new.lot_id, new.serial_id, 0, 0, 0)
+      on conflict (company_id, item_id, location_id, lot_id, serial_id) do nothing;
+
+      select * into v_from_bal
+      from app.stock_balance
+      where company_id = new.company_id
+        and item_id = new.item_id
+        and location_id = new.from_location_id
+        and lot_id is not distinct from new.lot_id
+        and serial_id is not distinct from new.serial_id
+      for update;
+
+      v_available := (v_from_bal.on_hand - new.quantity) - v_from_bal.reserved - v_from_bal.hold;
+
+      if v_available < 0 then
+        select coalesce(
+          (select case
+             when jsonb_typeof(value) = 'boolean' then value::text::boolean
+             when value ? 'allow_negative_stock' then (value->>'allow_negative_stock')::boolean
+             else false end
+           from app.company_setting
+           where company_id = new.company_id
+             and (setting_key = 'allow_negative_stock' or setting_key = 'inventory')
+             and effective_from <= clock_timestamp()
+             and (effective_to is null or effective_to > clock_timestamp())
+             and cancelled_at is null
+           order by effective_from desc limit 1),
+          false
+        ) into v_allow_negative;
+
+        if not v_allow_negative then
+          raise exception '음수 재고는 허용되지 않습니다: 품목 %, 위치 %, LOT %, 현재고 %, 출고요청 % (가용량 부족: 잔여 가용량 %)',
+            new.item_id, new.from_location_id, new.lot_id, v_from_bal.on_hand, new.quantity, (v_from_bal.on_hand - v_from_bal.reserved - v_from_bal.hold);
+        end if;
+      end if;
+
+      update app.stock_balance
+      set on_hand = on_hand - new.quantity,
+          updated_at = clock_timestamp()
+      where id = v_from_bal.id;
+    end if;
+
+    -- 2. 입고 위치 처리: 행 잠금 및 잔액 가산
+    if new.to_location_id is not null then
+      insert into app.stock_balance (company_id, tax_unit_id, item_id, location_id, lot_id, serial_id, on_hand, reserved, hold)
+      values (new.company_id, new.tax_unit_id, new.item_id, new.to_location_id, new.lot_id, new.serial_id, 0, 0, 0)
+      on conflict (company_id, item_id, location_id, lot_id, serial_id) do nothing;
+
+      select * into v_to_bal
+      from app.stock_balance
+      where company_id = new.company_id
+        and item_id = new.item_id
+        and location_id = new.to_location_id
+        and lot_id is not distinct from new.lot_id
+        and serial_id is not distinct from new.serial_id
+      for update;
+
+      update app.stock_balance
+      set on_hand = on_hand + new.quantity,
+          updated_at = clock_timestamp()
+      where id = v_to_bal.id;
+    end if;
+
+  end if;
+
+  return new;
+end; $$;
