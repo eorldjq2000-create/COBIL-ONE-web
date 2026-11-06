@@ -7,6 +7,10 @@ import { getPool } from '@/server/db/pool';
 import { HttpError, formatErrorResponse } from '@/server/http/errors';
 import { IMPERSONATION_READABLE } from '@/server/impersonation/allowlist';
 
+const ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  MFA_REQUIRED: '추가 인증이 필요합니다',
+};
+
 const sessionSchema = z.object({
   company_id: z.string().uuid(),
   code: z.string().regex(/^\d{6}$/),
@@ -40,7 +44,10 @@ export async function POST(req: Request): Promise<Response> {
     requireAal2(authUser);
   } catch (err: any) {
     if (err instanceof HttpError) {
-      return formatErrorResponse(err.status, err.code, err.message);
+      if (Object.hasOwn(ERROR_MESSAGES, err.code)) {
+        return formatErrorResponse(err.status, err.code, ERROR_MESSAGES[err.code]);
+      }
+      return formatErrorResponse(500, 'INTERNAL', '처리 중 오류가 발생했습니다');
     }
     return formatErrorResponse(403, 'MFA_REQUIRED', '추가 인증이 필요합니다');
   }

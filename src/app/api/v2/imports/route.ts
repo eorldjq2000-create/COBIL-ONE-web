@@ -6,6 +6,14 @@ import { parseTable } from '@/server/import/parse';
 import { ParseError } from '@/server/import/errors';
 import { getTarget } from '@/server/import/targets/registry';
 
+const ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  FILE_TOO_LARGE: '파일 크기가 20MB를 초과했습니다',
+  ENCODING_UNSUPPORTED: '파일 인코딩을 지원하지 않습니다',
+  DUPLICATE_COLUMN: '중복된 열 이름이 있습니다',
+  TOO_MANY_ROWS: '가져올 수 있는 행 수를 초과했습니다',
+  UNSUPPORTED_MIME_TYPE: '지원하지 않는 파일 형식입니다',
+};
+
 const CreateImportSchema = z.object({
   target_type: z.string().min(1),
   source_system: z.string().min(1).max(50),
@@ -39,10 +47,14 @@ export const POST = defineRoute({
       parsed = await parseTable(bytes, input.mime as any);
     } catch (err: any) {
       if (err instanceof ParseError) {
-        if (err.code === 'FILE_TOO_LARGE') {
-          throw new HttpError(413, 'FILE_TOO_LARGE', '파일 크기가 20MB를 초과했습니다');
+        if (Object.hasOwn(ERROR_MESSAGES, err.code)) {
+          throw new HttpError(
+            err.code === 'FILE_TOO_LARGE' ? 413 : 400,
+            err.code,
+            ERROR_MESSAGES[err.code]
+          );
         }
-        throw new HttpError(400, err.code, err.message);
+        throw new HttpError(500, 'INTERNAL', '처리 중 오류가 발생했습니다');
       }
       throw err;
     }
