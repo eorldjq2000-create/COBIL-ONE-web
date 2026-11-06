@@ -425,3 +425,10 @@ begin
 
   return new;
 end; $$;
+
+
+-- 7. sales_order_line 수량/단가 정밀도 확장 (MAX_SAFE_INTEGER 오버플로우 방어)
+alter table app.sales_order_line
+  alter column quantity type numeric(28,6),
+  alter column unit_price type numeric(28,4);
+

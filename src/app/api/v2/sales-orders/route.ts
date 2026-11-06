@@ -3,10 +3,34 @@ import crypto from 'node:crypto';
 import { defineRoute } from '@/server/http/defineRoute';
 import { calculateTaxAmount } from '@/server/finance/tax';
 
+const QuantitySchema = z.union([z.number(), z.string()]).refine(
+  (val) => {
+    const n = typeof val === 'number' ? val : Number(val);
+    return (
+      Number.isSafeInteger(n) &&
+      n > 0 &&
+      (typeof val === 'number' ? true : /^\d+$/.test(String(val).trim()))
+    );
+  },
+  { message: '수량은 안전정수 범위 내의 양의 정수여야 합니다' }
+);
+
+const UnitPriceSchema = z.union([z.number(), z.string()]).refine(
+  (val) => {
+    const n = typeof val === 'number' ? val : Number(val);
+    return (
+      Number.isSafeInteger(n) &&
+      n >= 0 &&
+      (typeof val === 'number' ? true : /^\d+$/.test(String(val).trim()))
+    );
+  },
+  { message: '단가는 안전정수 범위 내의 0 이상 정수여야 합니다' }
+);
+
 const SalesOrderLineSchema = z.object({
   item_id: z.string().uuid(),
-  quantity: z.number().positive(),
-  unit_price: z.number().nonnegative(),
+  quantity: QuantitySchema,
+  unit_price: UnitPriceSchema,
   delivery_due_date: z.string().optional(),
 });
 
@@ -16,6 +40,11 @@ const CreateSalesOrderSchema = z.object({
   delivery_due_date: z.string().optional(),
   lines: z.array(SalesOrderLineSchema).min(1),
 });
+
+const toSafeNumberOrString = (val: bigint) =>
+  val <= BigInt(Number.MAX_SAFE_INTEGER) && val >= BigInt(-Number.MAX_SAFE_INTEGER)
+    ? Number(val)
+    : val.toString();
 
 export const POST = defineRoute({
   method: 'POST',
@@ -29,13 +58,15 @@ export const POST = defineRoute({
     const documentNo = `SO-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const orderDate = input.order_date || new Date().toISOString().split('T')[0];
 
-    let totalSupplyAmount = 0;
-    let totalTaxAmount = 0;
+    let totalSupplyAmount = BigInt(0);
+    let totalTaxAmount = BigInt(0);
 
     const lineCalculations = [];
     for (let i = 0; i < input.lines.length; i++) {
       const line = input.lines[i];
-      const supply = Math.round(line.quantity * line.unit_price);
+      const qtyBig = BigInt(line.quantity);
+      const priceBig = BigInt(line.unit_price);
+      const supply = qtyBig * priceBig;
       const tax = await calculateTaxAmount(client, companyId, supply);
       totalSupplyAmount += supply;
       totalTaxAmount += tax;
@@ -67,9 +98,9 @@ export const POST = defineRoute({
         input.party_id,
         orderDate,
         input.delivery_due_date || null,
-        totalSupplyAmount,
-        totalTaxAmount,
-        totalAmount,
+        totalSupplyAmount.toString(),
+        totalTaxAmount.toString(),
+        totalAmount.toString(),
       ]
     );
 
@@ -87,10 +118,10 @@ export const POST = defineRoute({
           orderId,
           line.lineNo,
           line.itemId,
-          line.quantity,
-          line.unitPrice,
-          line.supplyAmount,
-          line.taxAmount,
+          line.quantity.toString(),
+          line.unitPrice.toString(),
+          line.supplyAmount.toString(),
+          line.taxAmount.toString(),
           line.deliveryDueDate,
         ]
       );
@@ -102,11 +133,17 @@ export const POST = defineRoute({
         document_no: documentNo,
         party_id: input.party_id,
         order_date: orderDate,
-        supply_amount_krw: totalSupplyAmount,
-        tax_amount_krw: totalTaxAmount,
-        total_amount_krw: totalAmount,
+        supply_amount_krw: toSafeNumberOrString(totalSupplyAmount),
+        tax_amount_krw: toSafeNumberOrString(totalTaxAmount),
+        total_amount_krw: toSafeNumberOrString(totalAmount),
         status: 'DRAFT',
-        lines: lineCalculations,
+        lines: lineCalculations.map((l) => ({
+          ...l,
+          quantity: typeof l.quantity === 'number' ? l.quantity : Number(l.quantity),
+          unitPrice: typeof l.unitPrice === 'number' ? l.unitPrice : Number(l.unitPrice),
+          supplyAmount: toSafeNumberOrString(l.supplyAmount),
+          taxAmount: toSafeNumberOrString(l.taxAmount),
+        })),
       },
     };
   },
