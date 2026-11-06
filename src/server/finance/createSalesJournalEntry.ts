@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { PoolClient } from 'pg';
 import { HttpError } from '../http/errors';
+import { todayKst } from '../time/kstDate';
+import { nextDocumentNo } from '../db/documentNo';
 
 export interface SalesJournalParams {
   client: PoolClient;
@@ -46,7 +48,8 @@ export async function createSalesJournalEntry(params: SalesJournalParams) {
   }
 
   const journalId = crypto.randomUUID();
-  const journalDocNo = `JRN-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  const today = todayKst();
+  const journalDocNo = await nextDocumentNo(client, 'JRN', null, today);
   const jKey = `${idempotencyKey || shipmentId}:journal`;
 
   await client.query(

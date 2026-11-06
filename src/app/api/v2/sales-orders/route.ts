@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import crypto from 'node:crypto';
 import { defineRoute } from '@/server/http/defineRoute';
+import { HttpError } from '@/server/http/errors';
 import { calculateTaxAmount } from '@/server/finance/tax';
+import { todayKst } from '@/server/time/kstDate';
+import { nextDocumentNo } from '@/server/db/documentNo';
+
+const MAX_BIGINT = BigInt('9223372036854775807');
 
 const QuantitySchema = z.union([z.number(), z.string()]).refine(
   (val) => {
@@ -55,8 +60,8 @@ export const POST = defineRoute({
   handler: async (ctx) => {
     const { client, companyId, branchId, input } = ctx;
     const orderId = crypto.randomUUID();
-    const documentNo = `SO-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    const orderDate = input.order_date || new Date().toISOString().split('T')[0];
+    const orderDate = input.order_date || todayKst();
+    const documentNo = await nextDocumentNo(client, 'SO', null, orderDate);
 
     let totalSupplyAmount = BigInt(0);
     let totalTaxAmount = BigInt(0);
@@ -67,9 +72,21 @@ export const POST = defineRoute({
       const qtyBig = BigInt(line.quantity);
       const priceBig = BigInt(line.unit_price);
       const supply = qtyBig * priceBig;
+      if (supply > MAX_BIGINT) {
+        throw new HttpError(400, 'AMOUNT_OUT_OF_RANGE', '공급가액이 최대 허용 금액 범위를 초과했습니다');
+      }
       const tax = await calculateTaxAmount(client, companyId, supply);
+      if (tax > MAX_BIGINT) {
+        throw new HttpError(400, 'AMOUNT_OUT_OF_RANGE', '세액이 최대 허용 금액 범위를 초과했습니다');
+      }
       totalSupplyAmount += supply;
+      if (totalSupplyAmount > MAX_BIGINT) {
+        throw new HttpError(400, 'AMOUNT_OUT_OF_RANGE', '총 공급가액이 최대 허용 금액 범위를 초과했습니다');
+      }
       totalTaxAmount += tax;
+      if (totalTaxAmount > MAX_BIGINT || totalSupplyAmount + totalTaxAmount > MAX_BIGINT) {
+        throw new HttpError(400, 'AMOUNT_OUT_OF_RANGE', '총 합계 금액이 최대 허용 금액 범위를 초과했습니다');
+      }
       lineCalculations.push({
         id: crypto.randomUUID(),
         lineNo: i + 1,

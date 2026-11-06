@@ -3,6 +3,8 @@ import crypto from 'node:crypto';
 import { defineRoute } from '@/server/http/defineRoute';
 import { HttpError } from '@/server/http/errors';
 import { createSalesJournalEntry } from '@/server/finance/createSalesJournalEntry';
+import { todayKst } from '@/server/time/kstDate';
+import { nextDocumentNo } from '@/server/db/documentNo';
 
 const CreateShipmentSchema = z.object({
   sales_order_id: z.string().uuid(),
@@ -48,7 +50,8 @@ export const POST = defineRoute({
 
     // 2. 출고(Shipment) 헤더 생성
     const shipmentId = crypto.randomUUID();
-    const shipmentDocNo = `SHP-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const today = todayKst();
+    const shipmentDocNo = await nextDocumentNo(client, 'SHP', null, today);
 
     await client.query(
       `INSERT INTO app.shipment (
@@ -77,7 +80,7 @@ export const POST = defineRoute({
       );
 
       const smId = crypto.randomUUID();
-      const movementNo = `MOV-SHP-${Date.now()}-${oLine.line_no}`;
+      const movementNo = await nextDocumentNo(client, 'MOV', null, today);
       const smKey = `${idempotencyKey || shipmentId}:sm:${oLine.line_no}`;
 
       await client.query(

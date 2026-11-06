@@ -2,6 +2,8 @@ import { z } from 'zod';
 import crypto from 'node:crypto';
 import { defineRoute } from '@/server/http/defineRoute';
 import { HttpError } from '@/server/http/errors';
+import { todayKst } from '@/server/time/kstDate';
+import { nextDocumentNo } from '@/server/db/documentNo';
 
 const StockReceiptSchema = z.object({
   item_id: z.string().uuid(),
@@ -39,8 +41,8 @@ export const POST = defineRoute({
     }
 
     const receiptId = crypto.randomUUID();
-    const movementNo = `RCV-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    const movementDate = input.movement_date || new Date().toISOString().split('T')[0];
+    const movementDate = input.movement_date || todayKst();
+    const movementNo = await nextDocumentNo(client, 'RCV', null, movementDate);
     const amountKrw = Math.round(input.quantity * input.unit_price);
     const mIdempotencyKey = idempotencyKey || crypto.randomUUID();
 
