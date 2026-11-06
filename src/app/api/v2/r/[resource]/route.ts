@@ -10,7 +10,7 @@ const RESOURCE_NAME_REGEX = /^[a-z][a-z0-9-]{1,60}$/;
 
 export async function GET(
   req: Request,
-  context: { params: Promise<{ resource: string }> | { resource: string } }
+  context: { params: Promise<{ resource: string }> }
 ) {
   const params = await context.params;
   const resource = params?.resource;
@@ -99,7 +99,7 @@ export async function GET(
 
 export async function POST(
   req: Request,
-  context: { params: Promise<{ resource: string }> | { resource: string } }
+  context: { params: Promise<{ resource: string }> }
 ) {
   const params = await context.params;
   const resource = params?.resource;

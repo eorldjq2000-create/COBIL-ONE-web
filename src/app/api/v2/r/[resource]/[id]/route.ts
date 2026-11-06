@@ -11,11 +11,7 @@ const UUID_REGEX =
 
 export async function GET(
   req: Request,
-  context: {
-    params:
-      | Promise<{ resource: string; id: string }>
-      | { resource: string; id: string };
-  }
+  context: { params: Promise<{ resource: string; id: string }> }
 ) {
   const params = await context.params;
   const { resource, id } = params || {};
@@ -56,11 +52,7 @@ export async function GET(
 
 export async function PATCH(
   req: Request,
-  context: {
-    params:
-      | Promise<{ resource: string; id: string }>
-      | { resource: string; id: string };
-  }
+  context: { params: Promise<{ resource: string; id: string }> }
 ) {
   const params = await context.params;
   const { resource, id } = params || {};

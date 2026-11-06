@@ -25,11 +25,7 @@ const TransitionSchema = z
 
 export async function POST(
   req: Request,
-  context: {
-    params:
-      | Promise<{ resource: string; id: string }>
-      | { resource: string; id: string };
-  }
+  context: { params: Promise<{ resource: string; id: string }> }
 ) {
   const params = await context.params;
   const { resource, id } = params || {};
