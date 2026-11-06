@@ -3,6 +3,7 @@ import { defineRoute } from '@/server/http/defineRoute';
 import { formatErrorResponse, HttpError } from '@/server/http/errors';
 import { getResource } from '@/server/resources';
 import { buildTransition, quoteIdent } from '@/server/resources/sql';
+import { toResponseRow } from '@/server/resources/redact';
 
 const RESOURCE_NAME_REGEX = /^[a-z][a-z0-9-]{1,60}$/;
 const UUID_REGEX =
@@ -45,6 +46,13 @@ export async function POST(
       404,
       'RESOURCE_NOT_FOUND',
       '등록되지 않은 자원입니다'
+    );
+  }
+  if (def.readOnly) {
+    return formatErrorResponse(
+      405,
+      'READ_ONLY_RESOURCE',
+      '읽기 전용 자원입니다'
     );
   }
   if (!id || !UUID_REGEX.test(id)) {
@@ -95,7 +103,7 @@ export async function POST(
           '현재 상태와 일치하지 않습니다'
         );
       }
-      return res.rows[0];
+      return toResponseRow(def, res.rows[0]);
     },
   })(req, context);
 }
