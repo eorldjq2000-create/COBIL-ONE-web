@@ -2,6 +2,7 @@ import { defineRoute } from '@/server/http/defineRoute';
 import { formatErrorResponse, HttpError } from '@/server/http/errors';
 import { getResource } from '@/server/resources';
 import { buildList, buildInsert } from '@/server/resources/sql';
+import { toResponseRow, toResponseRows } from '@/server/resources/redact';
 import { todayKst } from '@/server/time/kstDate';
 import { nextDocumentNo } from '@/server/db/documentNo';
 
@@ -88,7 +89,7 @@ export async function GET(
       });
       const res = await ctx.client.query(text, values);
       return {
-        rows: res.rows,
+        rows: toResponseRows(def, res.rows),
         offset,
         limit,
       };
@@ -161,7 +162,7 @@ export async function POST(
         ...cols.map((c) => data[c]),
       ];
       const res = await ctx.client.query(text, values);
-      return res.rows[0];
+      return toResponseRow(def, res.rows[0]);
     },
   })(req, context);
 }

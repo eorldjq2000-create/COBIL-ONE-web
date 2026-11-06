@@ -3,6 +3,7 @@ import { defineRoute } from '@/server/http/defineRoute';
 import { formatErrorResponse, HttpError } from '@/server/http/errors';
 import { getResource } from '@/server/resources';
 import { buildGet, buildUpdate, quoteIdent } from '@/server/resources/sql';
+import { toResponseRow } from '@/server/resources/redact';
 
 const RESOURCE_NAME_REGEX = /^[a-z][a-z0-9-]{1,60}$/;
 const UUID_REGEX =
@@ -48,7 +49,7 @@ export async function GET(
       if (res.rows.length === 0) {
         throw new HttpError(404, 'NOT_FOUND', '자원을 찾을 수 없습니다');
       }
-      return res.rows[0];
+      return toResponseRow(def, res.rows[0]);
     },
   })(req, context);
 }
@@ -155,7 +156,7 @@ export async function PATCH(
           '버전이 일치하지 않습니다'
         );
       }
-      return res.rows[0];
+      return toResponseRow(def, res.rows[0]);
     },
   })(req, context);
 }

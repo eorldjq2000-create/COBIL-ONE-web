@@ -3,6 +3,7 @@ import { defineRoute } from '@/server/http/defineRoute';
 import { formatErrorResponse, HttpError } from '@/server/http/errors';
 import { getResource } from '@/server/resources';
 import { buildCancel, quoteIdent } from '@/server/resources/sql';
+import { toResponseRow } from '@/server/resources/redact';
 
 const RESOURCE_NAME_REGEX = /^[a-z][a-z0-9-]{1,60}$/;
 const UUID_REGEX =
@@ -86,7 +87,7 @@ export async function POST(
         }
         throw new HttpError(409, 'CONFLICT', '취소할 수 없는 상태입니다');
       }
-      return res.rows[0];
+      return toResponseRow(def, res.rows[0]);
     },
   })(req, context);
 }
