@@ -25,12 +25,30 @@ export async function migrate(options = {}) {
     } else {
       client = new Client(pgConfig);
     }
-    await client.connect();
   }
 
   const shouldClose = !options.client;
+  let lockClient;
+  let clusterLocked = false;
 
   try {
+    if (options.skipClusterLock !== true) {
+      // URL의 DB 이름이 postgres를 덮어쓰지 않도록 해석된 접속 정보를 사용한다.
+      lockClient = new Client({
+        ...options.pgConfig,
+        ...client.connectionParameters,
+        connectionString: undefined,
+        password: client.password,
+        database: 'postgres',
+      });
+      await lockClient.connect();
+      await lockClient.query('SELECT pg_advisory_lock(7310224001)');
+      clusterLocked = true;
+    }
+    if (shouldClose) {
+      await client.connect();
+    }
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.schema_migrations (
         version text PRIMARY KEY,
@@ -88,8 +106,20 @@ export async function migrate(options = {}) {
 
     return { appliedCount: applied.length, applied };
   } finally {
-    if (shouldClose && client) {
-      await client.end();
+    try {
+      if (shouldClose && client) {
+        await client.end();
+      }
+    } finally {
+      if (lockClient) {
+        try {
+          if (clusterLocked) {
+            await lockClient.query('SELECT pg_advisory_unlock(7310224001)');
+          }
+        } finally {
+          await lockClient.end();
+        }
+      }
     }
   }
 }
