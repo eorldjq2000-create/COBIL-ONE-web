@@ -79,39 +79,55 @@ export interface PgTestContext {
 }
 
 export async function createTestDatabase(): Promise<PgTestContext> {
-  const testDbName = `cobil_pgtest_rt_${crypto.randomBytes(4).toString('hex')}`;
   const adminConfig = { host: '127.0.0.1', port: 5432, user: 'postgres' };
 
-  const admin = new Client({ ...adminConfig, database: 'postgres' });
-  await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${testDbName} WITH (FORCE)`);
-  await admin.query(`CREATE DATABASE ${testDbName}`);
-  await admin.end();
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const testDbName = `cobil_pgtest_rt_${crypto.randomBytes(4).toString('hex')}`;
+    const admin = new Client({ ...adminConfig, database: 'postgres' });
+    await admin.connect();
+    await admin.query(`DROP DATABASE IF EXISTS ${testDbName} WITH (FORCE)`);
+    await admin.query(`CREATE DATABASE ${testDbName}`);
+    await admin.end();
 
-  await migrate({ database: testDbName, pgConfig: adminConfig });
+    try {
+      await migrate({ database: testDbName, pgConfig: adminConfig });
 
-  const seeder = new Client({ ...adminConfig, database: testDbName });
-  await seeder.connect();
-  const seed = await seedTestData(seeder);
-  await seeder.end();
+      const seeder = new Client({ ...adminConfig, database: testDbName });
+      await seeder.connect();
+      const seed = await seedTestData(seeder);
+      await seeder.end();
 
-  setPool({
-    host: '127.0.0.1',
-    port: 5432,
-    user: 'cobil_app',
-    database: testDbName,
-  });
+      setPool({
+        host: '127.0.0.1',
+        port: 5432,
+        user: 'cobil_app',
+        database: testDbName,
+      });
 
-  return {
-    testDbName,
-    adminConfig,
-    seed,
-    cleanup: async () => {
-      await closePool();
+      return {
+        testDbName,
+        adminConfig,
+        seed,
+        cleanup: async () => {
+          await closePool();
+          const adm = new Client({ ...adminConfig, database: 'postgres' });
+          await adm.connect();
+          await adm.query(`DROP DATABASE IF EXISTS ${testDbName} WITH (FORCE)`);
+          await adm.end();
+        },
+      };
+    } catch (err: any) {
       const adm = new Client({ ...adminConfig, database: 'postgres' });
       await adm.connect();
       await adm.query(`DROP DATABASE IF EXISTS ${testDbName} WITH (FORCE)`);
       await adm.end();
-    },
-  };
+
+      if (attempt === 2 || !String(err.message).includes('tuple concurrently updated')) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+
+  throw new Error('createTestDatabase failed after retry');
 }
