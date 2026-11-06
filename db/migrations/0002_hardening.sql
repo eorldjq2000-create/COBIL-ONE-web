@@ -184,3 +184,45 @@ begin
     raise exception '지원하지 않는 설정 관리 액션입니다: %', p_action;
   end if;
 end; $$;
+
+
+-- 4. begin_impersonation 컬럼 매핑 수정 (target_member_id -> user_id, actor_id -> impersonator_id)
+create or replace function app.begin_impersonation(p_session_id uuid) returns uuid
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare
+  v_sess record;
+  v_req_id uuid;
+  v_target_user_id uuid;
+begin
+  select s.* into v_sess
+  from app.impersonation_session s
+  where s.id = p_session_id
+    and s.status = 'ACTIVE'
+    and s.expires_at > clock_timestamp();
+
+  if v_sess is null then
+    raise exception '유효하지 않거나 만료된 대리접속 세션입니다: %', p_session_id;
+  end if;
+
+  select ms.member_id into v_target_user_id
+  from app.membership ms
+  where ms.id = v_sess.target_member_id and ms.company_id = v_sess.company_id;
+
+  if v_target_user_id is null then
+    raise exception '대리접속 대상 멤버십을 찾을 수 없습니다: %', v_sess.target_member_id;
+  end if;
+
+  v_req_id := app.uuidv7();
+  insert into app.request_context (id, company_id, user_id, impersonator_id, impersonation_session_id)
+  values (v_req_id, v_sess.company_id, v_target_user_id, v_sess.actor_id, p_session_id);
+
+  perform set_config('app.company_id', v_sess.company_id::text, true);
+  perform set_config('app.actor_id', v_target_user_id::text, true);
+  perform set_config('app.impersonator_id', v_sess.actor_id::text, true);
+  perform set_config('app.impersonation_session_id', p_session_id::text, true);
+  perform set_config('app.request_id', v_req_id::text, true);
+  perform set_config('app.ctx_verified', 'true', true);
+  perform set_config('app.company_wide', 'true', true);
+
+  return v_req_id;
+end; $$;
