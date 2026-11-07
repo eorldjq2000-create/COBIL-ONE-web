@@ -82,16 +82,19 @@ export const evaluationCyclesResource: ResourceDef = {
   cancellable: true,
 };
 
-const evaluationCreate = z
-  .object({
-    cycle_id: f.uuid(),
-    employee_id: f.uuid(),
-    evaluator_id: f.uuid(),
-    score: nullable(f.num(10, 4)),
-    result_snapshot: nullable(f.rec()),
-  })
-  .strict();
-
+const evaluationCreate = z.object({
+  cycle_id: f.uuid(),
+  employee_id: f.uuid(),
+  evaluator_id: f.uuid(),
+  score: nullable(f.num(10, 4)),
+  result_snapshot: nullable(f.rec()),
+  achievement_score: nullable(f.num(5, 2)), competency_score: nullable(f.num(5, 2)),
+  evaluator_type: nullable(z.enum(['SELF', 'MANAGER', 'EXECUTIVE', 'PEER'])),
+  self_score: nullable(f.num(5, 2)), manager_score: nullable(f.num(5, 2)),
+  executive_score: nullable(f.num(5, 2)), weighted_total_score: nullable(f.num(5, 2)),
+  grade: nullable(z.enum(['S', 'A', 'B', 'C', 'D'])),
+  mbo_status: nullable(z.enum(['SELF_PENDING', 'MANAGER_PENDING', 'EXECUTIVE_PENDING', 'COMPLETED'])),
+}).strict();
 export const evaluationsResource: ResourceDef = {
   name: 'evaluations',
   table: 'evaluation',
@@ -100,11 +103,14 @@ export const evaluationsResource: ResourceDef = {
   hiddenColumns: ['result_snapshot'],
   createSchema: evaluationCreate,
   updateSchema: evaluationCreate
-    .pick({ score: true, result_snapshot: true })
+    .omit({ cycle_id: true, employee_id: true, evaluator_id: true })
     .partial()
     .strict(),
-  listColumns: ['cycle_id', 'employee_id', 'evaluator_id', 'score'],
-  filters: ['cycle_id', 'employee_id', 'status'],
+  listColumns: [
+    'cycle_id', 'employee_id', 'evaluator_id', 'score', 'achievement_score', 'competency_score',
+    'evaluator_type', 'self_score', 'manager_score', 'executive_score', 'weighted_total_score', 'grade', 'mbo_status',
+  ],
+  filters: ['cycle_id', 'employee_id', 'status', 'evaluator_type', 'mbo_status'],
   initialStatus: 'DRAFT',
   transitions: {
     DRAFT: ['IN_REVIEW'],
@@ -168,7 +174,7 @@ export const applicationsResource: ResourceDef = {
   resourceType: 'application',
   createSchema: applicationCreate,
   updateSchema: applicationCreate.pick({ applied_at: true }).partial().strict(),
-  listColumns: ['job_posting_id', 'candidate_id', 'applied_at'],
+  listColumns: ['job_posting_id', 'candidate_id', 'applied_at', 'status'],
   filters: ['job_posting_id', 'candidate_id', 'status'],
   initialStatus: 'APPLIED',
   transitions: {

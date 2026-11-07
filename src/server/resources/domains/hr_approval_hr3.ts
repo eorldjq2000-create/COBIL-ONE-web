@@ -151,10 +151,23 @@ export const severancePaysResource: ResourceDef = {
   cancellable: false,
 };
 
+// 채용 문서 내려받기 감사는 추가 전용 원장이므로 읽기 전용 자원으로 등록한다.
+export const downloadLogsResource: ResourceDef = {
+  name: 'download-logs',
+  table: 'download_log',
+  resourceType: 'download_log',
+  readOnly: true,
+  createSchema: noCreate,
+  listColumns: ['applicant_id', 'downloaded_by', 'downloaded_at'],
+  filters: ['applicant_id', 'downloaded_by'],
+  cancellable: false,
+};
+
 export const hrEducationExitResources: ResourceDef[] = [
   statutoryEducationsResource,
   educationRegistrationsResource,
   educationRecordsResource,
   resignationsResource,
   severancePaysResource,
+  downloadLogsResource,
 ];
