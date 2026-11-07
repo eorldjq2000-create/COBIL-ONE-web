@@ -51,6 +51,7 @@ export const journalResources: ResourceDef[] = [
     }).strict(),
     listColumns: ['journal_entry_id', 'line_no', 'account_id', 'dimension_id', 'party_id', 'base_debit_amount', 'base_credit_amount', 'memo'],
     filters: ['journal_entry_id', 'account_id', 'dimension_id', 'party_id', 'exchange_rate_date'],
+    hiddenColumns: ['bank_account_id'],
     cancellable: false,
   },
   {
