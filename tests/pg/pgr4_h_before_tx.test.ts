@@ -138,8 +138,11 @@ describe('PGR4-H: 트랜잭션 전 훅', () => {
   it('권한 취소는 캐시 응답도 막고, 훅 이후 취소되면 본 트랜잭션에서 다시 거부한다', async () => {
     let revokeInHook = false;
     const cancelGrants = (cancel: boolean) => env.adminClient.query(
-      `UPDATE app.permission_grant SET cancelled_at = ${cancel ? 'clock_timestamp()' : 'NULL'}
-       WHERE company_id = $1 AND member_id = $2`, [env.seed.companyAId, env.seed.memberAId]
+      `UPDATE app.permission_grant SET
+         cancelled_at = CASE WHEN $3::boolean THEN clock_timestamp() ELSE NULL END,
+         cancelled_by = CASE WHEN $3::boolean THEN $2::uuid ELSE NULL END,
+         cancel_reason = CASE WHEN $3::boolean THEN 'beforeTx 권한 취소 시험' ELSE NULL END
+       WHERE company_id = $1 AND member_id = $2`, [env.seed.companyAId, env.seed.memberAId, cancel]
     );
     const beforeTx = vi.fn(async () => {
       if (revokeInHook) await cancelGrants(true);
