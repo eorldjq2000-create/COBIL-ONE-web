@@ -52,6 +52,16 @@ const deviceTokenCreate = z
   })
   .strict();
 
+const systemNoticeCreate = z
+  .object({
+    title: text(),
+    body: text(10000),
+    starts_at: opt(ts()),
+    ends_at: nul(ts()),
+    severity: opt(z.enum(['INFO', 'WARN', 'CRITICAL'])),
+  })
+  .strict();
+
 export const groupwareDocNotiResources: ResourceDef[] = [
   {
     name: 'doc-folders',
@@ -155,6 +165,17 @@ export const groupwareDocNotiResources: ResourceDef[] = [
       'created_at',
     ],
     filters: ['member_id', 'device_type', 'status'],
+    initialStatus: 'ACTIVE',
+    cancellable: true,
+  },
+  {
+    name: 'system-notices',
+    table: 'system_notice',
+    resourceType: 'system_notice',
+    createSchema: systemNoticeCreate,
+    updateSchema: updateOf(systemNoticeCreate, ['title', 'body', 'starts_at', 'ends_at', 'severity']),
+    listColumns: ['title', 'body', 'severity', 'starts_at', 'ends_at', 'status', 'created_at'],
+    filters: ['severity', 'status'],
     initialStatus: 'ACTIVE',
     cancellable: true,
   },

@@ -5,6 +5,7 @@ import {
   krw,
   noInput,
   nul,
+  opt,
   text,
   updateOf,
   uuid,
@@ -28,6 +29,7 @@ const rentalContractCreate = z
     ends_on: nul(date()),
     billing_cycle: text(50),
     periodic_amount_krw: krw(),
+    billing_day: opt(z.number().int().min(1).max(31).nullable()),
   })
   .strict();
 
@@ -65,6 +67,7 @@ export const rentalResources: ResourceDef[] = [
       'ends_on',
       'billing_cycle',
       'periodic_amount_krw',
+      'billing_day',
     ]),
     listColumns: [
       'contract_no',
@@ -74,10 +77,11 @@ export const rentalResources: ResourceDef[] = [
       'ends_on',
       'billing_cycle',
       'periodic_amount_krw',
+      'billing_day',
       'status',
       'created_at',
     ],
-    filters: ['party_id', 'rental_asset_id', 'status'],
+    filters: ['party_id', 'rental_asset_id', 'billing_day', 'status'],
     initialStatus: 'DRAFT',
     transitions: {
       DRAFT: ['ACTIVE'],

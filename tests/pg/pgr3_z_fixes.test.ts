@@ -10,6 +10,7 @@ import { master2CrmResources } from '../../src/server/resources/domains/master2_
 import { parcelResources } from '../../src/server/resources/domains/inventory_logistics_parcel';
 import { GET as list, POST as create } from '../../src/app/api/v2/r/[resource]/route';
 import { GET as get, PATCH as patch } from '../../src/app/api/v2/r/[resource]/[id]/route';
+import { api } from './fixtures/pgr3_8_helper';
 import {
   adminConfig, cleanupTestDb, createTestToken, initTestDb, makeReq, type TestEnv,
 } from './fixtures/pgr3_0_fixture';
@@ -124,16 +125,29 @@ describe('PGR3-Z2 CX5 검수 보정', () => {
       expect(await response.json()).toMatchObject({ id, status: initial, row_version: '2', ...changes });
     });
 
-  it.each(['POST', 'PATCH'])('meetings %s는 405이고 행·감사·outbox가 불변이다', async (method) => {
+  it.each(['POST', 'PATCH'])('meetings %s 허용 후 API로 FINALIZED가 되면 수정과 추가 쓰기를 거부한다', async (method) => {
     const resource = 'meetings';
     const id = ids.meetings;
-    const before = await state('meeting');
     const body = { title: 'changed', minutes: 'changed', ...(method === 'PATCH' ? { row_version: 1 } : {}) };
     const response = method === 'POST'
       ? await create(request(method, resource, undefined, body), { params: Promise.resolve({ resource }) })
       : await patch(request(method, resource, id, body), { params: Promise.resolve({ resource, id }) });
-    expect(response.status).toBe(405);
-    expect((await response.json()).error.code).toBe('READ_ONLY_RESOURCE');
+    expect(response.status).toBe(method === 'POST' ? 201 : 200);
+    const saved = await response.json();
+    expect(saved).toMatchObject({ title: 'changed', minutes: 'changed', status: 'SCHEDULED' });
+    const opts = { token, companyId: env.seed.companyAId, id: saved.id };
+    for (const [from, to] of [['SCHEDULED', 'IN_PROGRESS'], ['IN_PROGRESS', 'FINALIZED']]) {
+      const moved = await api.transition(resource, { ...opts, body: { from, to } });
+      expect(moved.status).toBe(200);
+      expect(moved.body.status).toBe(to);
+    }
+    const before = await state('meeting');
+    const current = await api.get(resource, opts);
+    const rejected = await api.patch(resource, {
+      ...opts, body: { row_version: Number(current.body.row_version), title: 'forbidden' },
+    });
+    expect(rejected.status).toBe(409);
+    expect(rejected.body.error.code).toBe('NOT_EDITABLE');
     expect(getResource(resource)?.cancellable).toBe(false);
     expect(await state('meeting')).toEqual(before);
   });

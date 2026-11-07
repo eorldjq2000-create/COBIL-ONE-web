@@ -62,7 +62,7 @@ describe('PGR3-Z2 등록부 통합', () => {
   });
 
   it('index import만으로 파일 이름 순서의 전체 도메인을 이름 중복 없이 등록한다', () => {
-    expect(expected).toHaveLength(234);
+    expect(expected).toHaveLength(237);
     expect(new Set(expected.map((def) => def.name)).size).toBe(expected.length);
     const registered = getAllResources();
     expect(registered).toHaveLength(expected.length);
@@ -85,8 +85,8 @@ describe('PGR3-Z2 등록부 통합', () => {
     const registered = new Set(getAllResources().map((def) => def.table));
     expect([...mapped].filter((table) => !registered.has(table)).sort())
       .toEqual(NOT_REGISTERED);
-    expect([...registered].filter((table) => !mapped.has(table)))
-      .toEqual(['privacy_request', 'support_access']);
+    expect([...registered].filter((table) => !mapped.has(table)).sort())
+      .toEqual(['download_log', 'privacy_request', 'support_access']);
   });
 
   it('29절의 등록 자원 13개는 모두 readOnly다', () => {

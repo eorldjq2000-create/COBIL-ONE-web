@@ -51,9 +51,9 @@
 
 ## 5. 영업·계약·수주·출하·반품·영업목표
 
-- 테이블: `sales_target`, `sales_quotation`, `sales_quotation_line`, `sales_contract`, `sales_order`, `sales_order_line`, `sales_fulfillment_link`, `sales_return`, `sales_return_line`.
+- 테이블: `sales_target`, `sales_quotation`, `sales_quotation_line`, `sales_contract`, `sales_order`, `sales_order_line`, `sales_fulfillment_link`, `sales_return`, `sales_return_line`, `sample_request`.
 - 관계: 견적 → 계약/수주 → 재고 예약·출하 → 청구를 별 문서로 연결하고, 부분 출하·부분 반품은 연결행 수량으로 표현한다. `sales_target`은 사원·팀별 연도/기간별 목표 매출 및 실적을 관리한다.
-- 상태: 견적 `DRAFT → SENT → ACCEPTED/REJECTED/EXPIRED`; 수주 `DRAFT → APPROVED → PARTIALLY_FULFILLED → FULFILLED/CANCELLED`; 반품 `REQUESTED → APPROVED → RECEIVED → REFUNDED/CLOSED`.
+- 상태: 견적 `DRAFT → SENT → ACCEPTED/REJECTED/EXPIRED`; 수주 `DRAFT → APPROVED → PARTIALLY_FULFILLED → FULFILLED/CANCELLED`; 반품 `REQUESTED → APPROVED → RECEIVED → REFUNDED/CLOSED`; 샘플요청 `DRAFT → REQUESTED → SHIPPED → CLOSED`.
 - 불변식: 주문 헤더(`sales_order`)에 공급가액(`supply_amount_krw`)·부가세(`tax_amount_krw`)·합계(`total_amount_krw`)·납기희망일(`delivery_due_date`)·배송지(`shipping_address`)·수령인(`recipient_name`)을 보존하고, 주문행(`sales_order_line`)에 라인별 납기(`delivery_due_date`)·단가(`unit_price`, numeric 허용)·공급가액(`supply_amount_krw`)을 스냅숏한다. 문서 유일키는 `(company_id, tax_unit_id, document_no)`로 사업장별 순번 발급 체계와 일치시킨다.
 - 기존 근거: `src/app/api/trade/quotations/route.ts`, `src/app/api/sales/orders/approve/route.ts`, `src/app/api/sales/contracts/route.ts`, `src/app/api/sales/returns/route.ts`, `board_anti.md:13`.
 
@@ -203,7 +203,7 @@
 
 ## 24. 그룹웨어·전자문서함·알림
 
-- 테이블: `board`, `board_post`, `calendar_event`, `calendar_participant`, `meeting`, `message_thread`, `message`, `message_read`, `collaboration_task`, `doc_folder`, `doc_document`, `doc_version`, `notification_inbox`, `device_token`.
+- 테이블: `board`, `board_post`, `calendar_event`, `calendar_participant`, `meeting`, `message_thread`, `message`, `message_read`, `collaboration_task`, `doc_folder`, `doc_document`, `doc_version`, `notification_inbox`, `device_token`, `system_notice`.
 - 관계: 게시판·일정·회의·쪽지·협업업무 외에, `doc_folder`·`doc_document`·`doc_version`이 사내 전자문서함의 폴더 트리 및 문서 버전 이력을 관리하고 R2 객체와 연결된다. `notification_inbox`와 `device_token`은 인앱 푸시 및 시스템 알림 수신함과 FCM/APNS 기기 토큰을 관리한다.
 - 상태: 게시글 `DRAFT → PUBLISHED → ARCHIVED`; 문서 `DRAFT → ACTIVE → ARCHIVED`; 알림 `UNREAD → READ`.
 - 불변식: 공개범위를 RLS와 권한이 함께 확인한다. 전자문서 버전은 추가 전용이며, 기기 토큰은 유효 상태를 유지한다. 문서 유일키는 `(company_id, tax_unit_id, document_no)` 범위를 준수한다.

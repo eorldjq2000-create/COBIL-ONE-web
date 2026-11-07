@@ -3,6 +3,7 @@ import type { ResourceDef } from '../types';
 import {
   noInput,
   nul,
+  opt,
   text,
   ts,
   updateOf,
@@ -17,6 +18,16 @@ const helpdeskTicketCreate = z
     subject: text(),
     priority: text(50),
     sla_due_at: nul(ts()),
+    content: nul(text(10000)),
+  })
+  .strict();
+
+const helpdeskCommentCreate = z
+  .object({
+    ticket_id: uuid(),
+    author_id: uuid(),
+    body: text(5000),
+    is_internal: opt(z.boolean()),
   })
   .strict();
 
@@ -37,11 +48,13 @@ export const helpdeskResources: ResourceDef[] = [
       'subject',
       'priority',
       'sla_due_at',
+      'content',
     ]),
     listColumns: [
       'ticket_no',
       'requester_id',
       'subject',
+      'content',
       'priority',
       'status',
       'sla_due_at',
@@ -59,12 +72,11 @@ export const helpdeskResources: ResourceDef[] = [
     cancellable: true,
   },
   {
-    // 상위 helpdesk_ticket에 확정 상태(CLOSED)가 있어 하위 행은 readOnly (규칙 ②)
+    // 댓글은 추가 전용. 0027 트리거가 부모 티켓을 잠그고 CLOSED 이후 생성을 막는다.
     name: 'helpdesk-comments',
     table: 'helpdesk_comment',
     resourceType: 'helpdesk_comment',
-    readOnly: true,
-    createSchema: noInput(),
+    createSchema: helpdeskCommentCreate,
     listColumns: ['ticket_id', 'author_id', 'body', 'is_internal', 'created_at'],
     filters: ['ticket_id', 'author_id'],
     cancellable: false,

@@ -115,8 +115,11 @@ describe('PGR3-8: 그룹웨어·서비스 자원 등록 전수 검사 (24~28절)
 
   it('ⓕ transitions 간선 = 지도 상태 줄, 모든 상태가 check 제약에 있음', async () => {
     const actual = new Set(groupwareserviceResources.flatMap(defEdges));
-    expect([...actual].sort()).toEqual([...mapEdges()].sort());
-    for (const d of groupwareserviceResources.filter((x) => x.transitions)) {
+    expect([...actual].sort()).toEqual([
+      ...mapEdges(), 'meeting:SCHEDULED>IN_PROGRESS', 'meeting:IN_PROGRESS>FINALIZED',
+    ].sort());
+    // meeting은 0001부터 status check가 없다. 전이는 API 계약으로 검증한다(0027에서 추가 금지).
+    for (const d of groupwareserviceResources.filter((x) => x.transitions && x.table !== 'meeting')) {
       const r = await db.query(
         `SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c
          JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
@@ -157,7 +160,7 @@ describe('PGR3-8: 그룹웨어·서비스 자원 등록 전수 검사 (24~28절)
     }
   });
 
-  it('readOnly 목록은 의도한 10개 (규칙 ②·③)', () => {
+  it('readOnly 목록은 의도한 8개 (규칙 ②·③, 회의·댓글 쓰기 허용)', () => {
     const ro = groupwareserviceResources
       .filter((d) => d.readOnly)
       .map((d) => d.table)
@@ -166,8 +169,6 @@ describe('PGR3-8: 그룹웨어·서비스 자원 등록 전수 검사 (24~28절)
       'calendar_participant',
       'doc_version',
       'helpdesk_assignment',
-      'helpdesk_comment',
-      'meeting',
       'rental_deposit',
       'rental_invoice_link',
       'service_charge',
