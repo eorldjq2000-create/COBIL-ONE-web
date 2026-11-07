@@ -23,6 +23,7 @@ const taskCreate = z
     title: txt(),
     assignee_id: nul(uuid()),
     due_date: nul(ymd()),
+    planned_minutes: nul(int4().min(0)),
   })
   .strict();
 
@@ -70,7 +71,7 @@ export const master2ProjectResources: ResourceDef[] = [
     resourceType: 'project_task',
     createSchema: taskCreate,
     updateSchema: upd(taskCreate, 'project_id', 'parent_id'),
-    listColumns: ['project_id', 'parent_id', 'title', 'assignee_id', 'due_date', 'status', 'created_at'],
+    listColumns: ['project_id', 'parent_id', 'title', 'assignee_id', 'due_date', 'planned_minutes', 'status', 'created_at'],
     filters: ['project_id', 'status', 'due_date'],
     cancellable: true,
   },
@@ -81,7 +82,7 @@ export const master2ProjectResources: ResourceDef[] = [
     createSchema: timesheetCreate,
     updateSchema: upd(timesheetCreate, 'member_id', 'project_id', 'project_task_id'),
     listColumns: ['member_id', 'project_id', 'project_task_id', 'work_date', 'minutes', 'status', 'created_at'],
-    filters: ['member_id', 'project_id', 'status', 'work_date'],
+    filters: ['member_id', 'project_id', 'project_task_id', 'status', 'work_date'],
     initialStatus: 'DRAFT',
     transitions: { DRAFT: ['SUBMITTED'], SUBMITTED: ['APPROVED', 'REJECTED'] },
     editableStatuses: ['DRAFT'],

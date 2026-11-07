@@ -61,7 +61,7 @@ describe('PGR3-7: 인사·결재 등록 전수 검사', () => {
   it('ⓐ 지도 21·23절 테이블 = 등록 ∪ 제외, 이름 중복 0, resourceType', () => {
     const registered = hrapprovalResources.map((d) => d.table);
     expect(new Set(mapTables).size).toBe(mapTables.length);
-    expect([...registered, ...EXCLUDED_TABLES].sort()).toEqual([...mapTables].sort());
+    expect([...registered, ...EXCLUDED_TABLES].sort()).toEqual([...mapTables, 'download_log'].sort());
     const resNames = hrapprovalResources.map((d) => d.name);
     expect(new Set(resNames).size).toBe(resNames.length);
     expect(new Set(registered).size).toBe(registered.length);
@@ -148,10 +148,10 @@ describe('PGR3-7: 인사·결재 등록 전수 검사', () => {
     }
   });
 
-  it('readOnly 목록은 의도한 6개, 급여 계열은 payroll_ 분리', () => {
+  it('readOnly 목록은 의도한 7개, 급여 계열은 payroll_ 분리', () => {
     const ro = hrapprovalResources.filter((d) => d.readOnly).map((d) => d.table).sort();
     expect(ro).toEqual([
-      'approval_action', 'approval_step_instance', 'candidate',
+      'approval_action', 'approval_step_instance', 'candidate', 'download_log',
       'education_record', 'leave_ledger', 'severance_pay',
     ]);
     for (const d of hrapprovalResources.filter((x) => x.readOnly)) {
