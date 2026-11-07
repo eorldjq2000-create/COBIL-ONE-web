@@ -1,8 +1,10 @@
+import { z } from 'zod';
 import type { ResourceDef } from '../types';
 import {
   schemas,
   uuid,
   date,
+  text,
   reqText,
   int,
   krw,
@@ -49,6 +51,7 @@ const salesQuotation: ResourceDef = {
       party_id: uuid(),
       opportunity_id: uuid().optional().nullable(),
       quotation_date: date(),
+      valid_until: z.iso.date().optional().nullable(),
       ...fxShape(),
     },
     []
@@ -58,6 +61,10 @@ const salesQuotation: ResourceDef = {
     'party_id',
     'opportunity_id',
     'quotation_date',
+    'valid_until',
+    'total_supply_krw',
+    'total_tax_krw',
+    'total_amount_krw',
     'currency_code',
     'status',
   ],
@@ -127,9 +134,46 @@ const salesContract: ResourceDef = {
 };
 
 
+export const sampleRequest: ResourceDef = {
+  name: 'sample-requests',
+  table: 'sample_request',
+  resourceType: 'sample_request',
+  ...schemas(
+    {
+      party_id: uuid(),
+      item_id: uuid(),
+      quantity: qty().refine((value) => /[1-9]/.test(value)),
+      requested_on: z.iso.date(),
+      memo: text().optional().nullable(),
+    },
+    ['party_id', 'item_id']
+  ),
+  listColumns: [
+    'document_no',
+    'party_id',
+    'item_id',
+    'quantity',
+    'requested_on',
+    'status',
+    'memo',
+    'created_at',
+  ],
+  filters: ['party_id', 'item_id', 'status', 'requested_on'],
+  documentType: 'SR',
+  docDateColumn: 'requested_on',
+  initialStatus: 'DRAFT',
+  transitions: {
+    DRAFT: ['REQUESTED'],
+    REQUESTED: ['SHIPPED'],
+    SHIPPED: ['CLOSED'],
+  },
+  cancellable: true,
+};
+
 export const salesBaseResources: ResourceDef[] = [
   salesTarget,
   salesQuotation,
   salesQuotationLine,
   salesContract,
+  sampleRequest,
 ];
