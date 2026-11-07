@@ -39,6 +39,7 @@ const LABELS: Record<string, string> = {
   입고: 'goods_receipt',
   무역문서: 'trade_document',
   수입선적: 'import_shipment',
+  샘플요청: 'sample_request',
 };
 const SERVER_COLS = [
   'id', 'company_id', 'branch_id', 'tax_unit_id', 'created_at', 'created_by',

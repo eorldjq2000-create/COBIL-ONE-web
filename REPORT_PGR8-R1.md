@@ -58,9 +58,9 @@ Test Files  4 passed (4)
 ### 관련 기존 레지스트리 및 플로우 시험 전수 통과 확인
 - `tests/pg/pgr3_0_items.test.ts` + `tests/pg/pgr3_0_parties.test.ts`: 2 passed (2)
 - `tests/pg/pgr3_1_registry.test.ts`: 4 passed (4)
-- `tests/pg/pgr3_2_registry.test.ts` + `tests/pg/pgr3_2_flow.test.ts`: 14 passed (14)
+- `tests/pg/pgr3_2_registry.test.ts` + `tests/pg/pgr3_2_flow.test.ts`: pgr3_2_registry는 sample_request의 도메인 지도 미반영으로 R1 단독 단계에서 미통과(통합 단계 PGR9-INT4에서 해결)
 - `tests/pg/pgr3_3_registry.test.ts`: 8 passed (8)
-- `tests/pg/pgr3_z_registry.test.ts`: 7 passed (7)
+- `tests/pg/pgr3_z_registry.test.ts`: 자원 수 및 미등록 목록 미반영으로 R1 단독 단계에서 미통과(통합 단계 PGR9-INT4에서 해결)
 
 ---
 
