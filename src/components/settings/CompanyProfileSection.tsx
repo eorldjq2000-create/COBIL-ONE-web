@@ -7,8 +7,6 @@ import { useCompanyProfile } from "@/hooks/settings/useCompanyProfile";
 import DigitalStampUploaderModal from "@/components/user/DigitalStampUploaderModal";
 import PolicyModal from "@/components/PolicyModal";
 import { toKstDateString } from "@/lib/kst";
-import { db } from "@/lib/firebase";
-import { doc, getDoc } from "firebase/firestore";
 import {
   formatBizNo,
   getBase64ByteLength,
@@ -28,11 +26,8 @@ export default function CompanyProfileSection({ appUser }: { appUser?: { role?: 
   useEffect(() => {
     if (!appUser) return;
     const u = appUser as any;
-    if (u.dpa_agreed_at) return setDpaInfo({ agreedAt: u.dpa_agreed_at, version: u.dpa_version });
-    if (u.company_code && db) {
-      getDoc(doc(db, "Companies", u.company_code)).then((s) => {
-        if (s.exists() && s.data()?.dpa_agreed_at) setDpaInfo({ agreedAt: s.data().dpa_agreed_at, version: s.data().dpa_version });
-      }).catch(() => {});
+    if (u.dpa_agreed_at) {
+      setDpaInfo({ agreedAt: u.dpa_agreed_at, version: u.dpa_version });
     }
   }, [appUser]);
 

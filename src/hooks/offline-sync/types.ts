@@ -11,6 +11,11 @@ export interface PendingAction {
   retryCount?: number; // 🚀 [Phase 2] 오프라인 큐 DLQ(독약 메시지) 고도화용 카운터
   requiresManualReview?: boolean; // 🚀 7일 stale 자동 재시도 중단 및 수동검토 지정 플래그
   _flushedAt?: number;
+  idempotency_key?: string; // 🚀 [PGR9-K7] 처음 생성된 키 저장해 재전송 시 그대로 사용
+  conflict?: boolean; // 🚀 [PGR9-K7] 409 충돌 여부
+  conflictError?: string; // 🚀 [PGR9-K7] 충돌 상세 메시지
+  resource?: string; // 🚀 [PGR9-K7] v2 자원 이름
+  row_version?: number; // 🚀 [PGR9-K7] v2 낙관적 락 버전 (UPDATE/PATCH 필수)
 }
 
 // 🚀 [Phase 11.0 - 1. 스키마 업데이트 충돌 방어 (Migration Registry)]

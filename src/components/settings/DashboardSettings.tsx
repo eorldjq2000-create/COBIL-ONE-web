@@ -1,16 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useApiClient } from "@/lib/apiClient";
 
 export default function DashboardSettings() {
   const { appUser } = useAuth();
-  const apiFetch = useApiClient();
   const { t } = useLanguage();
   const [isLoading, setIsLoading] = useState(false);
   const [visibleWidgets, setVisibleWidgets] = useState({
@@ -22,19 +18,18 @@ export default function DashboardSettings() {
   });
 
   useEffect(() => {
-    const fetchSettings = async () => {
-      if (!appUser?.uid) return;
-      const userRef = doc(db, "Users", appUser.uid);
-      const snap = await getDoc(userRef);
-      if (snap.exists()) {
-        const data = snap.data();
-        if (data.dashboard_widgets) {
-          setVisibleWidgets(prev => ({ ...prev, ...data.dashboard_widgets }));
-        }
+    if (!appUser?.uid) return;
+    try {
+      const saved = localStorage.getItem(`cobil_dashboard_widgets_${appUser.uid}`);
+      if (saved) {
+        setVisibleWidgets(prev => ({ ...prev, ...JSON.parse(saved) }));
+      } else if ((appUser as any)?.dashboard_widgets) {
+        setVisibleWidgets(prev => ({ ...prev, ...(appUser as any).dashboard_widgets }));
       }
-    };
-    fetchSettings();
-  }, [appUser?.uid]);
+    } catch {
+      // 로컬 스토리지 실패 시 기본값 유지
+    }
+  }, [appUser?.uid, (appUser as any)?.dashboard_widgets]);
 
   const handleToggle = async (key: keyof typeof visibleWidgets) => {
     if (!appUser?.uid) return;
@@ -45,16 +40,11 @@ export default function DashboardSettings() {
     
     setIsLoading(true);
     try {
-      const res = await apiFetch("/api/settings/dashboard", {
-        method: "POST",
-        body: JSON.stringify({ dashboard_widgets: newSettings })
-      });
-      if (!res.ok) throw new Error("API 요청 실패");
+      localStorage.setItem(`cobil_dashboard_widgets_${appUser.uid}`, JSON.stringify(newSettings));
       toast.success(t("설정이 저장되었습니다."));
     } catch (error) {
       console.error(error);
       toast.error(t("설정 저장에 실패했습니다."));
-      // Revert on error
       setVisibleWidgets(visibleWidgets);
     } finally {
       setIsLoading(false);
