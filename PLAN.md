@@ -7,7 +7,7 @@ owns:
   - PLAN.md (충돌 시 이 계약 쪽을 남긴다)
   - docs/design/pg-rebuild/01_domain_map.md (충돌 시 양쪽 행 모두 남김)
   - REPORT_PGR9-INT4.md
-owns_source: 클로드 확인(11-08 06:40) — 이 레인(rebuild/pgr8-r3-g, 2a49bcde)에서 `git merge --no-ff 35630d0c` 를 하면 PLAN.md 와 tests/pg/pgr3_z_registry.test.ts 가 충돌했다. R3 는 등록 자원 수를 233(system_notice 추가)으로, R4 는 234(privacy_request·support_access 추가, 지도에 없는 목록 2개)로 고쳤다. 기준 232 에서 R3 +1, R4 +2.
+owns_source: 클로드 확인(11-08 06:40) — 이 레인(rebuild/pgr8-r3-g, 2a49bcde)에서 통합 커밋 35630d0c 를 병합하면 PLAN.md 와 tests/pg/pgr3_z_registry.test.ts 가 충돌했다. R3 는 등록 자원 수를 233(system_notice 추가)으로, R4 는 234(privacy_request·support_access 추가, 지도에 없는 목록 2개)로 고쳤다. 기준 232 에서 R3 +1, R4 +2.
 verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/pgr3_ tests/pg/pgr8_r3_ tests/pg/pgr8_r4_ && node scripts/harness/line-guard.mjs && npx eslint tests/pg --ext .ts --max-warnings=0
 attempt: 1
 open:
