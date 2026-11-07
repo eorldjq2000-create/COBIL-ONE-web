@@ -125,6 +125,7 @@ export const crpRunResource: ResourceDef = {
   name: 'crp-runs',
   table: 'crp_run',
   resourceType: 'crp_run',
+  hiddenColumns: ['input_snapshot'],
   createSchema: z.object({
     mrp_run_id: opt(uuid()),
     idempotency_key: text(),
