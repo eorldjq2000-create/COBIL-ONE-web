@@ -62,7 +62,7 @@ describe('PGR3-Z2 등록부 통합', () => {
   });
 
   it('index import만으로 파일 이름 순서의 전체 도메인을 이름 중복 없이 등록한다', () => {
-    expect(expected).toHaveLength(232);
+    expect(expected).toHaveLength(233);
     expect(new Set(expected.map((def) => def.name)).size).toBe(expected.length);
     const registered = getAllResources();
     expect(registered).toHaveLength(expected.length);

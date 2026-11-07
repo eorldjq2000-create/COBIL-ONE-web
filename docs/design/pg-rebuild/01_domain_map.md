@@ -203,7 +203,7 @@
 
 ## 24. 그룹웨어·전자문서함·알림
 
-- 테이블: `board`, `board_post`, `calendar_event`, `calendar_participant`, `meeting`, `message_thread`, `message`, `message_read`, `collaboration_task`, `doc_folder`, `doc_document`, `doc_version`, `notification_inbox`, `device_token`.
+- 테이블: `board`, `board_post`, `calendar_event`, `calendar_participant`, `meeting`, `message_thread`, `message`, `message_read`, `collaboration_task`, `doc_folder`, `doc_document`, `doc_version`, `notification_inbox`, `device_token`, `system_notice`.
 - 관계: 게시판·일정·회의·쪽지·협업업무 외에, `doc_folder`·`doc_document`·`doc_version`이 사내 전자문서함의 폴더 트리 및 문서 버전 이력을 관리하고 R2 객체와 연결된다. `notification_inbox`와 `device_token`은 인앱 푸시 및 시스템 알림 수신함과 FCM/APNS 기기 토큰을 관리한다.
 - 상태: 게시글 `DRAFT → PUBLISHED → ARCHIVED`; 문서 `DRAFT → ACTIVE → ARCHIVED`; 알림 `UNREAD → READ`.
 - 불변식: 공개범위를 RLS와 권한이 함께 확인한다. 전자문서 버전은 추가 전용이며, 기기 토큰은 유효 상태를 유지한다. 문서 유일키는 `(company_id, tax_unit_id, document_no)` 범위를 준수한다.
