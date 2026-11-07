@@ -2,17 +2,7 @@ import { z } from 'zod';
 import crypto from 'node:crypto';
 import { defineRoute } from '@/server/http/defineRoute';
 import { HttpError } from '@/server/http/errors';
-import { parseTable } from '@/server/import/parse';
-import { ParseError } from '@/server/import/errors';
-import { getTarget } from '@/server/import/targets/registry';
-
-const ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  FILE_TOO_LARGE: '파일 크기가 20MB를 초과했습니다',
-  ENCODING_UNSUPPORTED: '파일 인코딩을 지원하지 않습니다',
-  DUPLICATE_COLUMN: '중복된 열 이름이 있습니다',
-  TOO_MANY_ROWS: '가져올 수 있는 행 수를 초과했습니다',
-  UNSUPPORTED_MIME_TYPE: '지원하지 않는 파일 형식입니다',
-};
+import { storeImportOriginal, StoredImport } from '@/server/import/storeOriginal';
 
 const CreateImportSchema = z.object({
   target_type: z.string().min(1),
@@ -28,61 +18,39 @@ export const POST = defineRoute({
   resourceType: 'import_job',
   schema: CreateImportSchema,
   successStatus: 201,
+  beforeTx: storeImportOriginal,
   handler: async (ctx) => {
     const { client, companyId, memberId, input, idempotencyKey } = ctx;
-
-    try {
-      getTarget(input.target_type);
-    } catch {
-      throw new HttpError(400, 'INVALID_TARGET_TYPE', `지원하지 않는 대상입니다: ${input.target_type}`);
-    }
-
-    const bytes = Buffer.from(input.content_base64, 'base64');
-    if (bytes.byteLength > 20 * 1024 * 1024) {
-      throw new HttpError(413, 'FILE_TOO_LARGE', '파일 크기가 20MB를 초과했습니다');
-    }
-
-    let parsed: { columns: string[]; rows: Record<string, string>[] };
-    try {
-      parsed = await parseTable(bytes, input.mime as any);
-    } catch (err: any) {
-      if (err instanceof ParseError) {
-        if (Object.hasOwn(ERROR_MESSAGES, err.code)) {
-          throw new HttpError(
-            err.code === 'FILE_TOO_LARGE' ? 413 : 400,
-            err.code,
-            ERROR_MESSAGES[err.code]
-          );
-        }
-        throw new HttpError(500, 'INTERNAL', '처리 중 오류가 발생했습니다');
-      }
-      throw err;
-    }
-
-    const sha256Hex = crypto.createHash('sha256').update(bytes).digest('hex');
-    const sha256Buffer = Buffer.from(sha256Hex, 'hex');
+    const { bucket, objectKey, sizeBytes, sha256, parsed } = ctx.pre as StoredImport;
     const jobId = crypto.randomUUID();
-    const fileObjectId = crypto.randomUUID();
-    const objectKey = `imports/${jobId}/${sha256Hex}`;
 
-    await client.query(
-      `INSERT INTO app.file_object (
+    const fileResult = await client.query<{ id: string }>(
+      `INSERT INTO app.file_object AS existing (
          id, company_id, bucket, object_key, original_name,
          mime_type, size_bytes, sha256, status, created_by, updated_by
        ) VALUES (
-         $1, $2, 'pending-r2', $3, $4, $5, $6, $7, 'PENDING_UPLOAD', $8, $8
-       )`,
+         $1, $2, $3, $4, $5, $6, $7, $8, 'AVAILABLE', $9, $9
+       ) ON CONFLICT (company_id, bucket, object_key) DO UPDATE
+         SET updated_by = EXCLUDED.updated_by
+         WHERE existing.status = 'AVAILABLE' AND existing.sha256 = EXCLUDED.sha256
+           AND existing.size_bytes = EXCLUDED.size_bytes
+       RETURNING id`,
       [
-        fileObjectId,
+        crypto.randomUUID(),
         companyId,
+        bucket,
         objectKey,
         input.file_name,
         input.mime,
-        bytes.byteLength,
-        sha256Buffer,
+        sizeBytes,
+        sha256,
         memberId,
       ]
     );
+    if (!fileResult.rows.length) {
+      throw new HttpError(409, 'FILE_UNAVAILABLE', '기존 원본 파일을 사용할 수 없습니다');
+    }
+    const fileObjectId = fileResult.rows[0].id;
 
     await client.query(
       `INSERT INTO app.import_job (
