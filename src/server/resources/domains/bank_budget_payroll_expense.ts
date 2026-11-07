@@ -28,6 +28,7 @@ export const expenseResources = [
     expense_claim_id: uuid,
     line_no: positiveInteger,
     account_id: uuid.nullable().optional(),
+    dimension_id: uuid.nullable().optional(),
     amount_krw: positiveMoney,
     tax_amount_krw: money.optional(),
     receipt_file_id: uuid.nullable().optional(),
@@ -53,6 +54,8 @@ export const expenseResources = [
     amount_krw: money,
     merchant_name: text.nullable().optional(),
     original_transaction_id: uuid.nullable().optional(),
+    account_id: uuid.nullable().optional(),
+    dimension_id: uuid.nullable().optional(),
   }).strict(), {
     // 공급자 거래 원문은 수집·대사 처리기가 기록한다.
     readOnly: true,

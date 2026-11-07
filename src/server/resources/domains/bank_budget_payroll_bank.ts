@@ -25,6 +25,8 @@ const fixedAsset = z.object({
   acquisition_cost_krw: money,
   useful_life_months: positiveInteger,
   residual_value_krw: money.optional(),
+  depreciation_method: z.enum(['STRAIGHT_LINE', 'DECLINING_BALANCE']).optional(),
+  opening_accumulated_depreciation_krw: nonnegativeMoney.optional(),
 }).strict();
 
 export const bankResources = [
@@ -54,6 +56,11 @@ export const bankResources = [
   resource('bank_reconciliation', z.object({
     bank_transaction_id: uuid,
     journal_line_id: uuid,
+    open_item_id: uuid.nullable().optional(),
+    match_method: z.enum(['AUTO', 'MANUAL']).optional(),
+    confirmed_at: timestamp.nullable().optional(),
+    reversed_by: uuid.nullable().optional(),
+    reversal_reason: text.nullable().optional(),
     amount_krw: positiveMoney,
     matched_at: timestamp,
     reversed_at: timestamp.nullable().optional(),
@@ -70,7 +77,8 @@ export const bankResources = [
     transitions: { DRAFT: ['ACTIVE'], ACTIVE: ['DISPOSED'] },
     editableStatuses: ['DRAFT'],
     listColumns: ['asset_no', 'name', 'acquired_on', 'acquisition_cost_krw',
-      'useful_life_months', 'residual_value_krw', 'status'],
+      'useful_life_months', 'residual_value_krw', 'depreciation_method',
+      'opening_accumulated_depreciation_krw', 'status'],
     filters: ['status', 'acquired_on'],
   }),
   // 전표에 연결된 상각 및 자산 사건은 전용 처리기로만 기록한다.
@@ -78,6 +86,7 @@ export const bankResources = [
     fixed_asset_id: uuid,
     posting_date: date,
     amount_krw: nonnegativeMoney,
+    book_value_after_krw: nonnegativeMoney.optional(),
     journal_entry_id: uuid.nullable().optional(),
   }).strict(), {
     readOnly: true,

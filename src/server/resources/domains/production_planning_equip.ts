@@ -18,7 +18,7 @@ export const equipmentResource: ResourceDef = {
     equipment_type: text(),
   }).strict(),
   updateSchema: z.object({ name: text(), equipment_type: text() }).partial().strict(),
-  listColumns: ['code', 'name', 'equipment_type', 'status'],
+  listColumns: ['code', 'name', 'equipment_type', 'crp_daily_hours', 'crp_equipment_count', 'status'],
   filters: ['code', 'equipment_type', 'status'],
   ...stateful('ACTIVE', ASSET_TRANSITIONS),
   cancellable: true,
