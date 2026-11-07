@@ -1,26 +1,24 @@
 import { toast } from "sonner";
-import { doc, setDoc, updateDoc, collection, serverTimestamp } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
 import { get, set } from "idb-keyval";
 import { PendingAction } from "./types";
 import { moveToDLQ } from "./moveToDLQ";
-import { applySchemaMigrations, checkServerWinsConflict, uploadOfflineFiles, executeCreateSync } from "./flushHelpers";
-import { classifyQueuedAction, retryDecision, remapTempIds } from "./flushClassify.logic";
+import {
+  applySchemaMigrations,
+  uploadOfflineFiles,
+  executeV2Flush,
+  resolveResourceMapping,
+} from "./flushHelpers";
+import {
+  classifyQueuedAction,
+  retryDecision,
+  remapTempIds,
+} from "./flushClassify.logic";
 
 export const processFlush = async (
   setPendingQueue: (q: PendingAction[]) => void
 ) => {
   const queue: PendingAction[] | undefined = await get("cobil_offline_sync_queue");
   if (!queue || queue.length === 0) return;
-
-  try {
-    if (auth.currentUser) {
-      await auth.currentUser.getIdToken(true);
-    }
-  } catch (e) {
-    console.warn("토큰 갱신 대기 중 에러:", e);
-    return;
-  }
 
   let successCount = 0;
   let failedQueue: any[] = [];
@@ -48,40 +46,72 @@ export const processFlush = async (
       continue;
     }
 
+    // 🚀 [PGR9-K7] 1. 자원 매핑 허용 목록 검증: 표에 없는 컬렉션은 fetch 0회 즉시 DLQ
+    const mapping = resolveResourceMapping(action);
+    if (!mapping) {
+      await moveToDLQ(action, `UNSUPPORTED_RESOURCE: No writable v2 resource mapping for collection: ${action.collectionName}`);
+      orphanedTempIds.add(`temp_${action.id}`);
+      if (action.docId) orphanedTempIds.add(action.docId);
+      continue;
+    }
+
+    // 🚀 [PGR9-K7] 2. 수정은 row_version 필수: 없으면 GET 호출하지 않고 즉시 DLQ
+    const isUpdate = action.type === 'UPDATE' || (action.type === 'SET' && Boolean(action.docId));
+    const rowVersion = action.row_version ?? action.data?.row_version;
+    if (isUpdate && (rowVersion === undefined || rowVersion === null || !action.docId)) {
+      await moveToDLQ(action, `MISSING_ROW_VERSION: Update or Set with docId requires row_version in queue item`);
+      orphanedTempIds.add(`temp_${action.id}`);
+      if (action.docId) orphanedTempIds.add(action.docId);
+      continue;
+    }
+    if (isUpdate && (!mapping.updateFields || mapping.updateFields.length === 0)) {
+      await moveToDLQ(action, `RESOURCE_NOT_UPDATABLE: Resource ${mapping.resource} does not support updates`);
+      orphanedTempIds.add(`temp_${action.id}`);
+      if (action.docId) orphanedTempIds.add(action.docId);
+      continue;
+    }
+
     const migratedData = applySchemaMigrations(action);
 
     try {
-      let ref;
-      if (action.collectionName.startsWith('Users/')) {
-         ref = doc(db, action.collectionName, action.docId!);
-      } else {
-         ref = action.docId ? doc(db, "Companies", action.company_code!, action.collectionName, action.docId) : collection(db, "Companies", action.company_code!, action.collectionName);
+      const uploadedUrls = await uploadOfflineFiles(action, migratedData).catch(() => []);
+      const realId = await executeV2Flush(action, migratedData, uploadedUrls);
+      const tempId = `temp_${action.id}`;
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent('offline_sync_resolved', { detail: { tempId, realId } }));
       }
 
-      if (await checkServerWinsConflict(ref, action)) continue;
-
-      if (action.type === "CREATE") {
-        const uploadedUrls = await uploadOfflineFiles(action, migratedData);
-        const realId = await executeCreateSync(action, migratedData, uploadedUrls, auth.currentUser);
-        const tempId = `temp_${action.id}`;
-        
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent('offline_sync_resolved', { detail: { tempId, realId } }));
-        }
-        
-        remapTempIds(queue, tempId, realId);
-      } else if (action.type === "UPDATE" && action.docId) {
-        await updateDoc(ref as any, { ...migratedData, updated_at: serverTimestamp() });
-      } else if (action.type === "SET" && action.docId) {
-        await setDoc(ref as any, { ...migratedData, updated_at: serverTimestamp() }, { merge: true });
-      }
-      
+      remapTempIds(queue, tempId, realId);
       successCount++;
       failedQueue.push({ ...action, _flushedAt: Date.now() });
-      
+
     } catch (e: any) {
       console.error("동기화 실패 전표:", action, e);
-      
+
+      // 🚀 [PGR9-K7] 409(row_version 불일치 등 충돌) 감지 및 큐 보존 (자동 덮어쓰기 금지)
+      if (
+        e?.status === 409 ||
+        e?.code === 'CONFLICT' ||
+        e?.code === 'VERSION_CONFLICT' ||
+        String(e?.message).includes('409') ||
+        String(e?.message).includes('CONFLICT') ||
+        String(e?.message).includes('VERSION_CONFLICT')
+      ) {
+        action.conflict = true;
+        action.conflictError = `충돌(409): ${e?.message || '버전 불일치 또는 동일 키 충돌이 발생했습니다'}`;
+        failedQueue.push(action);
+        toast.error(`⚠️ 서버 데이터 충돌(409): 버전 불일치 또는 충돌이 발생하여 자동 덮어쓰기를 중단했습니다.`);
+        continue;
+      }
+
+      if (e?.code === 'UNSUPPORTED_RESOURCE' || e?.code === 'MISSING_ROW_VERSION' || e?.code === 'RESOURCE_NOT_UPDATABLE') {
+        await moveToDLQ(action, e.message);
+        orphanedTempIds.add(`temp_${action.id}`);
+        if (action.docId) orphanedTempIds.add(action.docId);
+        continue;
+      }
+
       const decision = retryDecision(action, e?.code);
       if (decision.kind === 'DLQ_PERMANENT') {
         await moveToDLQ(action, `Permanent Error (${e.code}): ${e.message}`);
@@ -101,7 +131,7 @@ export const processFlush = async (
   }
 
   if (successCount > 0) {
-    toast.success(`✅ 오프라인 전표 ${successCount}건이 Firestore에 안전하게 자동 병합되었습니다.`);
+    toast.success(`✅ 오프라인 전표 ${successCount}건이 서버에 안전하게 자동 병합되었습니다.`);
     if (typeof window !== "undefined" && 'Notification' in window && Notification.permission === 'granted') {
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.ready.then((swRegistration) => {
@@ -120,7 +150,7 @@ export const processFlush = async (
 
   setPendingQueue(failedQueue);
   await set("cobil_offline_sync_queue", failedQueue);
-  
+
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event('offline_queue_updated'));
   }

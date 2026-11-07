@@ -68,9 +68,21 @@ export default function SyncCenterContent() {
               {pendingQueue.map((item, index) => (
                 <div key={item.id || index} className="flex items-center justify-between p-4 bg-neutral-50 dark:bg-neutral-800/80 rounded-lg border border-neutral-200 dark:border-neutral-700">
                   <div>
-                    <p className="text-sm font-semibold text-neutral-900 dark:text-white">
-                      {item.type} <span className="text-neutral-400 font-normal">| {item.collectionName}</span>
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-semibold text-neutral-900 dark:text-white">
+                        {item.type} <span className="text-neutral-400 font-normal">| {item.collectionName}</span>
+                      </p>
+                      {item.conflict && (
+                        <span data-testid="conflict-badge" className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 font-medium border border-amber-300 dark:border-amber-700">
+                          {t('충돌 (409)')}
+                        </span>
+                      )}
+                    </div>
+                    {item.conflict && item.conflictError && (
+                      <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
+                        {item.conflictError}
+                      </p>
+                    )}
                     <p className="text-xs text-neutral-500 mt-1">
                       {new Date(item.timestamp).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
                     </p>

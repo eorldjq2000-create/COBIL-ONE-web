@@ -61,13 +61,17 @@ export const processEnqueue = async (
     }));
   }
 
+  const initialKey = (action as any).idempotency_key || (action as any).id || crypto.randomUUID();
   const item: PendingAction = {
     ...action,
-    id: crypto.randomUUID(), // Idempotency-Key 역할
+    id: initialKey,
+    idempotency_key: initialKey, // 🚀 [PGR9-K7] 처음 만든 Idempotency-Key를 영구 보존
+    row_version: (action as any).row_version ?? (action as any).data?.row_version,
     timestamp: Date.now(),
     app_schema_version: APP_SCHEMA_VERSION, // 🚀 [Phase 11.0] 버전 각인
     offline_files: compressedFiles,
-    retryCount: 0 // 🚀 초기 카운트 설정
+    retryCount: 0, // 🚀 초기 카운트 설정
+    conflict: false,
   };
 
   const updated = [...pendingQueue, item];
