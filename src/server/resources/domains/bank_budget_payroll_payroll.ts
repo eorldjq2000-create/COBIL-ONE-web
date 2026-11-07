@@ -60,7 +60,8 @@ export const payrollResources = [
   }),
   resource('payroll_result_line', z.object({
     payroll_result_id: uuid,
-    pay_component_id: uuid,
+    pay_component_id: uuid.nullable().optional(),
+    line_kind: text.optional(),
     amount_krw: money,
     basis_snapshot: json,
   }).strict(), {
