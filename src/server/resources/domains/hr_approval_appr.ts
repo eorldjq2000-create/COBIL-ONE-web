@@ -77,10 +77,7 @@ export const approvalInstancesResource: ResourceDef = {
   listColumns: ['definition_id', 'document_type', 'document_id', 'requester_id'],
   filters: ['definition_id', 'document_type', 'document_id', 'status'],
   initialStatus: 'DRAFT',
-  transitions: {
-    DRAFT: ['IN_PROGRESS'],
-    IN_PROGRESS: ['APPROVED', 'REJECTED', 'WITHDRAWN'],
-  },
+  transitions: {},
   editableStatuses: ['DRAFT'],
   cancellable: true,
 };

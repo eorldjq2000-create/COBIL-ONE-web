@@ -83,3 +83,81 @@ export const portalResources: ResourceDef[] = [
     filters: ['portal_principal_id', 'document_type', 'published_at'],
   },
 ];
+
+export const privacyRequestsResource: ResourceDef = {
+  name: 'privacy-requests',
+  table: 'privacy_request',
+  resourceType: 'privacy_request',
+  cancellable: true,
+  hiddenColumns: ['subject_email_hash'],
+  initialStatus: 'RECEIVED',
+  transitions: {
+    RECEIVED: ['IN_PROGRESS', 'REJECTED'],
+    IN_PROGRESS: ['COMPLETED', 'REJECTED'],
+  },
+  editableStatuses: ['RECEIVED', 'IN_PROGRESS'],
+  createSchema: z
+    .object({
+      request_type: z.enum(['ACCESS', 'CORRECTION', 'DELETION', 'SUSPENSION']),
+      subject_email_hash: z.string().length(64).regex(/^[0-9a-f]{64}$/),
+      due_at: ts(),
+      memo: text().optional().nullable(),
+    })
+    .strict(),
+  updateSchema: z
+    .object({
+      handled_by: uuid().optional().nullable(),
+      memo: text().optional().nullable(),
+    })
+    .strict(),
+  listColumns: [
+    'request_type',
+    'due_at',
+    'status',
+    'handled_by',
+    'created_at',
+  ],
+  filters: ['request_type', 'status'],
+};
+
+export const supportAccessResource: ResourceDef = {
+  name: 'support-access',
+  table: 'support_access',
+  resourceType: 'support_access',
+  cancellable: true,
+  initialStatus: 'ACTIVE',
+  transitions: {
+    ACTIVE: ['REVOKED', 'EXPIRED'],
+  },
+  editableStatuses: ['ACTIVE'],
+  createSchema: z
+    .object({
+      granted_by: uuid(),
+      expires_at: ts(),
+      scope: z.enum(['READ_ONLY', 'FULL']).default('READ_ONLY'),
+      reason: text().optional().nullable(),
+    })
+    .strict(),
+  updateSchema: z
+    .object({
+      expires_at: ts().optional(),
+      revoked_at: ts().optional().nullable(),
+      reason: text().optional().nullable(),
+    })
+    .strict(),
+  listColumns: [
+    'granted_by',
+    'granted_at',
+    'expires_at',
+    'scope',
+    'revoked_at',
+    'status',
+    'created_at',
+  ],
+  filters: ['scope', 'status', 'granted_by'],
+};
+
+export const pgr8R4PortalResources: ResourceDef[] = [
+  privacyRequestsResource,
+  supportAccessResource,
+];

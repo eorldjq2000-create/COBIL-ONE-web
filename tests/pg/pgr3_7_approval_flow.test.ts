@@ -62,9 +62,13 @@ describe('PGR3-7: 결재(23절) 대표 문서 approval-instances 흐름', () => 
     const bad = await api.transition('approval-instances', { token: tokenA, companyId: co, id: instanceId, body: { from: 'DRAFT', to: 'APPROVED' } });
     expect(bad.status).toBe(400);
 
-    const ok = await api.transition('approval-instances', { token: tokenA, companyId: co, id: instanceId, body: { from: 'DRAFT', to: 'IN_PROGRESS' } });
-    expect(ok.status).toBe(200);
-    expect(ok.body.status).toBe('IN_PROGRESS');
+    const denied = await api.transition('approval-instances', { token: tokenA, companyId: co, id: instanceId, body: { from: 'DRAFT', to: 'IN_PROGRESS' } });
+    expect(denied.status).toBe(400);
+    expect(denied.body.error.code).toBe('TRANSITION_NOT_ALLOWED');
+
+    const unchanged = await api.get('approval-instances', { token: tokenA, companyId: co, id: instanceId });
+    expect(unchanged.status).toBe(200);
+    expect(unchanged.body.status).toBe('DRAFT');
 
     const cancelled = await api.cancel('approval-instances', { token: tokenA, companyId: co, id: instanceId, body: { reason: '시험 취소' } });
     expect(cancelled.status).toBe(200);

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { date, integer, json, money, resource, text, timestamp, uuid }
+import { date, integer, json, money, nonnegativeMoney, resource, text, timestamp, uuid }
   from './bank_budget_payroll_fields';
 
 const insuranceProfile = z.object({
@@ -8,6 +8,7 @@ const insuranceProfile = z.object({
   acquired_on: date.nullable().optional(),
   lost_on: date.nullable().optional(),
   monthly_compensation_krw: money.nullable().optional(),
+  industrial_rate_ppm: integer.nullable().optional(),
 }).strict();
 
 export const insuranceResources = [
@@ -53,11 +54,15 @@ export const insuranceResources = [
   resource('withholding_filing', z.object({
     period_month: date,
     input_snapshot: json,
+    result_snapshot: json.optional(),
+    total_paid_krw: nonnegativeMoney.optional(),
+    income_tax_krw: nonnegativeMoney.optional(),
+    local_tax_krw: nonnegativeMoney.optional(),
     filed_at: timestamp.nullable().optional(),
   }).strict(), {
     documentType: 'WHT',
     docDateColumn: 'period_month',
-    hiddenColumns: ['input_snapshot'],
+    hiddenColumns: ['input_snapshot', 'result_snapshot'],
     initialStatus: 'DRAFT',
     transitions: { DRAFT: ['VALIDATED'], VALIDATED: ['FILED'] },
     editableStatuses: ['DRAFT'],
