@@ -112,8 +112,15 @@ describe('PGR3-7: 인사·결재 등록 전수 검사', () => {
 
   it('ⓕ transitions 간선 = 지도 상태 줄, 모든 상태가 check 제약에 있음', async () => {
     const actual = new Set(hrapprovalResources.flatMap(defEdges));
-    expect([...actual].sort()).toEqual([...mapEdges()].sort());
+    // approval-instances(approval_instance)는 상태 변경이 결재 엔진 전용이므로 transitions가 비어 있는 것이 정답
+    const expected = [...mapEdges()].filter((e) => !e.startsWith('approval_instance:'));
+    expect([...actual].sort()).toEqual(expected.sort());
     for (const d of hrapprovalResources.filter((x) => x.transitions)) {
+      if (d.name === 'approval-instances') {
+        // approval-instances는 상태 변경이 결재 엔진 전용이므로 transitions가 비어 있음
+        expect(d.transitions).toEqual({});
+        continue;
+      }
       const r = await db.query(
         `SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c
          JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace

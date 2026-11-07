@@ -23,10 +23,10 @@ export async function getDashboardAnalytics(
   const prodRes = await client.query(
     `SELECT
        count(*) FILTER (WHERE status = 'IN_PROGRESS' AND cancelled_at IS NULL)::int AS in_progress,
-       count(*) FILTER (WHERE status <> 'CANCELLED' AND cancelled_at IS NULL)::int AS total
+       count(*) FILTER (WHERE NOT (status = ANY($2::text[])) AND cancelled_at IS NULL)::int AS total
      FROM app.production_order
      WHERE company_id = $1`,
-    [companyId]
+    [companyId, EXCLUDED_SALES_ORDER_STATUSES]
   );
   const inProgress = prodRes.rows[0]?.in_progress ?? 0;
   const totalProd = prodRes.rows[0]?.total ?? 0;

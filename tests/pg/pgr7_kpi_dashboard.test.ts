@@ -21,8 +21,10 @@ describe('PGR7 KPI Dashboard API (/api/v2/analytics/dashboard)', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
 
-    // 1. 금액 응답이 문자열
+    // 1. 금액 응답이 문자열 및 제외 상태 수주(SO-RECENT-CAN-001) 합계 제외 검증
     expect(typeof body.sales.month_total).toBe('string');
+    expect(body.sales.month_count).toBe(1);
+    expect(body.sales.month_total).toBe('605000');
     if (body.expenses) {
       expect(typeof body.expenses.month_total).toBe('string');
     }
