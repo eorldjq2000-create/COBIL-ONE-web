@@ -1,61 +1,22 @@
 "use client";
 
-import React, { useState } from 'react';
+import React from 'react';
 import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { X } from 'lucide-react';
-import type { SubcontractOrder } from '@/lib/production/subcontract/types';
-import { formatNumber } from './subcontractUtils';
+import { X, AlertCircle } from 'lucide-react';
+import type { SubcontractOrderSummary } from './SubcontractOrderList';
 
 interface Props {
   isOpen: boolean;
-  order: SubcontractOrder | null;
+  order: SubcontractOrderSummary | null;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
-export function SubcontractIssueModal({ isOpen, order, onClose, onSuccess }: Props) {
+export function SubcontractIssueModal({ isOpen, order, onClose }: Props) {
   const { t } = useLanguage();
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen || !order) return null;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setErrorMsg('');
-
-    const items = order.materials.map((m) => ({
-      item_id: m.item_id,
-      qty: quantities[m.item_id] !== undefined ? quantities[m.item_id] : (m.qty_per_unit * order.qty - m.issued_qty),
-    })).filter((it) => it.qty > 0);
-
-    if (items.length === 0) {
-      setErrorMsg(t('출고할 수량을 1개 이상 입력해주세요.'));
-      setSubmitting(false);
-      return;
-    }
-
-    try {
-      const res = await fetch(`/api/production/subcontract/orders/${order.id}/issue`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || '자재 출고에 실패했습니다.');
-      }
-      onSuccess();
-      onClose();
-    } catch {
-      setErrorMsg(t('사급 자재 출고 중 오류가 발생했습니다.'));
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   return (
     <ModalPortal>
@@ -67,48 +28,41 @@ export function SubcontractIssueModal({ isOpen, order, onClose, onSuccess }: Pro
               <X className="h-5 w-5" />
             </button>
           </div>
-          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            {errorMsg && <div className="rounded bg-rose-50 p-2 text-sm text-rose-600">{errorMsg}</div>}
-            <div className="text-xs text-slate-500">
-              {t('외주 발주번호')}: <span className="font-semibold text-slate-700 dark:text-slate-200">{order.no}</span>
+          <div className="mt-4 space-y-4">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300">
+              <div className="flex items-center gap-2 font-semibold">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{t('사급 자재 출고 기능 준비 중')}</span>
+              </div>
+              <p className="mt-1 text-slate-600 dark:text-slate-400">
+                {t('서버 자원(subcontract-material-issues) readOnly 규격으로 인해 출고 등록 기능이 준비 중입니다.')}
+              </p>
             </div>
-            <div className="space-y-3">
-              {order.materials.map((m) => {
-                const totalNeeded = m.qty_per_unit * order.qty;
-                const defaultVal = Math.max(0, totalNeeded - (m.issued_qty || 0));
-                return (
-                  <div key={m.item_id} className="rounded border p-3 dark:border-slate-800">
-                    <div className="flex justify-between text-sm font-medium">
-                      <span>{m.item_name}</span>
-                      <span className="text-xs text-slate-500">
-                        {t('기출고')}: {formatNumber(m.issued_qty)} / {t('총 소요')}: {formatNumber(totalNeeded)}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex items-center gap-2">
-                      <label className="text-xs text-slate-500">{t('출고 수량')}:</label>
-                      <input
-                        type="number"
-                        min="1"
-                        defaultValue={defaultVal}
-                        onChange={(e) => {
-                          setQuantities({ ...quantities, [m.item_id]: Number(e.target.value) });
-                        }}
-                        className="w-32 rounded border px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-800"
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
+              <div className="font-semibold text-slate-700 dark:text-slate-300">
+                {order.document_no} ({order.subcontractor_name})
+              </div>
+              <div className="mt-1 text-slate-500">
+                {t('발주일자')}: {order.order_date}
+              </div>
             </div>
-            <div className="flex justify-end gap-2 border-t pt-4 dark:border-slate-800">
-              <button type="button" onClick={onClose} className="rounded px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">
+            <div className="flex justify-end gap-2 border-t pt-3 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded bg-slate-100 px-4 py-2 text-sm text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+              >
                 {t('취소')}
               </button>
-              <button type="submit" disabled={submitting} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-                {submitting ? t('출고 처리 중...') : t('출고 확정')}
+              <button
+                type="button"
+                disabled
+                className="cursor-not-allowed rounded bg-blue-600/50 px-4 py-2 text-sm font-semibold text-white shadow"
+              >
+                {t('출고 처리 (준비 중)')}
               </button>
             </div>
-          </form>
+          </div>
         </div>
       </div>
     </ModalPortal>

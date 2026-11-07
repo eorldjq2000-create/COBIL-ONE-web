@@ -94,7 +94,14 @@ export default function ProductionDashboardFrame({ boms = [], orders = [], snaps
             <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between h-full">
               <div>
                 <h2 className="text-lg font-bold text-neutral-900 dark:text-white">{t('생산 지시 상태 비율')}</h2>
-                <p className="text-xs text-neutral-400">{t('대기/진행/완료 상태 분석')}</p>
+                <p className="text-xs text-neutral-400">
+                  {t('대기/진행/완료 상태 분석')}
+                  {!snapshotData && (
+                    <span className="ml-1 text-[10px] text-amber-500 font-normal">
+                      {t('(과거 누적 집계 준비 중)')}
+                    </span>
+                  )}
+                </p>
               </div>
               <div className="mt-4 flex-grow flex items-center justify-center min-h-[300px]">
                 {(() => {

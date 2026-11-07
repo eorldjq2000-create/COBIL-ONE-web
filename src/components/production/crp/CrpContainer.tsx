@@ -1,82 +1,95 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { Play, RefreshCw, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
-import { CrpRunSnapshot, CrpHeatmapCell } from '@/lib/production/crp/types';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { v2Fetch } from '@/lib/v2/client';
+import { CrpHeatmapCell } from '@/lib/production/crp/types';
 import CrpHeatmap from './CrpHeatmap';
 import CrpOverloadDetail from './CrpOverloadDetail';
 import CrpNoticeBanner from './CrpNoticeBanner';
 
+interface CrpLoadItem {
+  id?: string;
+  crp_run_id: string;
+  work_center_id: string;
+  bucket_date: string;
+  capacity_minutes: string;
+  load_minutes: string;
+}
+
 export default function CrpContainer() {
   const { t } = useLanguage();
-  const apiFetch = useApiClient();
-
   const [startDate, setStartDate] = useState('2026-11-01');
   const [endDate, setEndDate] = useState('2026-12-31');
   const [bucketType, setBucketType] = useState<'WEEK' | 'DAY'>('WEEK');
-  const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
-  const [snapshot, setSnapshot] = useState<CrpRunSnapshot | null>(null);
   const [selectedCell, setSelectedCell] = useState<CrpHeatmapCell | null>(null);
 
-  const fetchLatestRun = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await apiFetch('/api/production/crp/run');
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || '조회 실패');
+  const { data: loadsData, loading, refetch } = useV2List<CrpLoadItem>('crp-loads');
+  const { data: mrpRunsData } = useV2List<{ id: string }>('mrp-runs');
+  const mrpRunId = mrpRunsData?.[0]?.id;
+  const canCalculate = Boolean(mrpRunId) && !running;
 
-      const data: CrpRunSnapshot | null = body.data;
-      if (data) {
-        setSnapshot(data);
-        if (data.heatmap.length > 0) {
-          const firstOverload = data.heatmap.find((c) => c.status === 'OVERLOAD');
-          setSelectedCell(firstOverload || data.heatmap[0]);
-        }
-      }
-    } catch (err: unknown) {
-      console.error(err);
-      toast.error(t('능력계획 데이터를 불러오지 못했습니다.'));
-    } finally {
-      setLoading(false);
+  const { workcenters, buckets, cells } = useMemo(() => {
+    const items = loadsData || [];
+    const wcSet = new Set<string>();
+    const bSet = new Set<string>();
+    const mappedCells: CrpHeatmapCell[] = items.map((i: CrpLoadItem) => {
+      wcSet.add(i.work_center_id);
+      bSet.add(i.bucket_date);
+      const load = Number(i.load_minutes || 0);
+      const cap = Number(i.capacity_minutes || 0);
+      const util = cap > 0 ? Math.round((load / cap) * 100) : (load > 0 ? 999 : 0);
+      const status: CrpHeatmapCell['status'] = util > 100 ? 'OVERLOAD' : util > 80 ? 'WARNING' : 'NORMAL';
+      return {
+        workcenter: i.work_center_id,
+        bucket: i.bucket_date,
+        bucket_label: i.bucket_date,
+        start_date: i.bucket_date,
+        end_date: i.bucket_date,
+        load_min: load,
+        capacity_min: cap,
+        util,
+        status,
+        contributing_orders: [],
+      };
+    });
+    return {
+      workcenters: Array.from(wcSet),
+      buckets: Array.from(bSet),
+      cells: mappedCells,
+    };
+  }, [loadsData]);
+
+  const handleCalculate = useCallback(async () => {
+    if (!mrpRunId) {
+      toast.error(t('MRP 실행 이력이 없어 계산할 수 없습니다.'));
+      return;
     }
-  }, [apiFetch]);
-
-  useEffect(() => {
-    fetchLatestRun();
-  }, [fetchLatestRun]);
-
-  const handleCalculate = async () => {
     setRunning(true);
     try {
-      const res = await apiFetch('/api/production/crp/run', {
+      await v2Fetch('/api/v2/engines/crp/run', {
         method: 'POST',
         body: JSON.stringify({
-          startDate,
-          endDate,
-          bucketType,
+          mrp_run_id: mrpRunId,
+          start_date: startDate,
+          end_date: endDate,
+          bucket_type: bucketType,
+          utilization_rate: 85,
         }),
       });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || '계산 실패');
-
       toast.success(t('능력소요계획 계산이 성공적으로 완료되었습니다.'));
-      const data: CrpRunSnapshot = body.data;
-      setSnapshot(data);
-      if (data.heatmap.length > 0) {
-        const firstOverload = data.heatmap.find((c) => c.status === 'OVERLOAD');
-        setSelectedCell(firstOverload || data.heatmap[0]);
-      }
+      refetch();
     } catch (err: unknown) {
       console.error(err);
       toast.error(t('능력계획 계산 중 오류가 발생했습니다.'));
     } finally {
       setRunning(false);
     }
-  };
+  }, [mrpRunId, startDate, endDate, bucketType, refetch, t]);
 
   return (
     <div className="space-y-6">
@@ -87,7 +100,6 @@ export default function CrpContainer() {
             {t('작업장별 기간 부하 및 가용 능력 히트맵 분석')}
           </p>
         </div>
-
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="date"
@@ -113,9 +125,8 @@ export default function CrpContainer() {
             <option value="WEEK">{t('주')}</option>
             <option value="DAY">{t('일')}</option>
           </select>
-
           <button
-            onClick={fetchLatestRun}
+            onClick={() => refetch()}
             disabled={loading}
             aria-label={t('새로고침')}
             className="rounded-lg border border-slate-300 bg-white p-2 text-slate-600 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-slate-300"
@@ -124,7 +135,8 @@ export default function CrpContainer() {
           </button>
           <button
             onClick={handleCalculate}
-            disabled={running}
+            disabled={!canCalculate}
+            title={!mrpRunId ? t('MRP 실행 이력이 없어 계산할 수 없습니다.') : t('계산')}
             className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white shadow hover:bg-indigo-700 disabled:opacity-50"
           >
             {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
@@ -132,17 +144,19 @@ export default function CrpContainer() {
           </button>
         </div>
       </div>
-
-      <CrpNoticeBanner missingList={snapshot?.missing_standard_hours || []} />
-
+      {!mrpRunId && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300">
+          {t('MRP 실행 이력이 없어 능력소요계획(CRP)을 계산할 수 없습니다.')}
+        </div>
+      )}
+      <CrpNoticeBanner missingList={[]} />
       <CrpHeatmap
-        workcenters={snapshot?.workcenters || []}
-        buckets={snapshot?.buckets || []}
-        cells={snapshot?.heatmap || []}
+        workcenters={workcenters}
+        buckets={buckets}
+        cells={cells}
         selectedCell={selectedCell}
         onSelectCell={setSelectedCell}
       />
-
       <CrpOverloadDetail cell={selectedCell} />
     </div>
   );

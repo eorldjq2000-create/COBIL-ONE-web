@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useApiClient } from '@/lib/apiClient';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
 import { toKstDateString } from '@/lib/kst';
 import ModalPortal from '@/components/common/ModalPortal';
 import { toast } from 'sonner';
@@ -32,9 +32,8 @@ function initialForm(eq: EquipmentPmItemLike): EquipmentPmForm {
 
 export default function EquipmentPmModal({ selectedEq, onClose, onSaved }: Props) {
   const { t } = useLanguage();
-  const apiFetch = useApiClient();
+  const { mutate: createWorkOrder, loading: isSubmitting } = useV2Mutation('maintenance-work-orders');
   const [form, setForm] = useState<EquipmentPmForm>(() => initialForm(selectedEq));
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,34 +44,17 @@ export default function EquipmentPmModal({ selectedEq, onClose, onSaved }: Props
       else toast.error(t('입력값을 확인해 주세요.'));
       return;
     }
-    if (isSubmitting) return;
-    setIsSubmitting(true);
     try {
-      const res = await apiFetch('/api/production/pm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          equipment_id: form.equipment_id,
-          performed_date: form.performed_date,
-          technician_name: form.technician_name,
-          cost: form.cost ? Number(form.cost) : 0,
-          downtime_minutes: form.downtime_minutes ? Number(form.downtime_minutes) : 0,
-          description: form.description,
-          interval_type: form.interval_type || 'DAYS',
-          interval_value: Number(form.interval_value || 90),
-        }),
+      await createWorkOrder({
+        equipment_id: form.equipment_id,
+        scheduled_at: form.performed_date ? `${form.performed_date}T00:00:00Z` : new Date().toISOString(),
+        completed_at: new Date().toISOString(),
       });
-      const data = await res.json();
-      if (data.success) {
-        toast.success(t('보전 기록이 저장되었습니다.'));
-        onSaved();
-      } else {
-        toast.error(data.error || t('보전 기록 저장에 실패했습니다.'));
-      }
+      toast.success(t('보전 기록이 저장되었습니다.'));
+      onSaved();
+      onClose();
     } catch {
       toast.error(t('보전 기록 저장에 실패했습니다.'));
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

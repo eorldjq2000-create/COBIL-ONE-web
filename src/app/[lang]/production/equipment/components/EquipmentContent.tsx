@@ -10,7 +10,7 @@ import ManualShotModal from '@/components/production/ManualShotModal';
 import MicroStopModal from './MicroStopModal';
 import PredictiveMaintenanceHeader from '@/components/production/PredictiveMaintenanceHeader';
 import { evaluateMoldMaintenanceSafeguard } from '@/lib/production/moldMaintenanceSafeguard';
-import { useApiClient } from '@/lib/apiClient';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
 import { AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import EquipmentPmPanel from './EquipmentPmPanel';
@@ -19,7 +19,7 @@ import OeeRecordPanel from './OeeRecordPanel';
 export default function EquipmentContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const apiFetch = useApiClient();
+  const { mutate: createMwo } = useV2Mutation('maintenance-work-orders');
   const { equipments, loading, incrementShot, flushShots } = useEquipments();
 
   // 타발수 수동 입력 모달 상태
@@ -62,33 +62,13 @@ export default function EquipmentContent() {
     setIsSubmitting(true);
 
     try {
-      const res = await apiFetch('/api/scm', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'CREATE_WORKORDER',
-          company_code: appUser.company_code,
-          payload: {
-            orderData: {
-              order_number: `WO-${equipment.id}-${Date.now().toString().slice(-4)}`,
-              product_name: `[금형 정비] ${equipment.name}`,
-              target_qty: 1,
-              unit: '건',
-              priority: 'HIGH',
-              is_mold_maintenance: true,
-              notes: `예지보전 알림: 현재 타발수 (${(equipment.current_shots || 0).toLocaleString()}회)가 보증 한도에 임계 접근하여 정비 요청됨.`
-            }
-          }
-        })
+      await createMwo({
+        equipment_id: equipment.id,
+        scheduled_at: new Date().toISOString(),
       });
-
-      const data = await res.json();
-      if (data.success) {
-        toast.success(`[${equipment.name}] 정비 작업지시서가 성공적으로 발행되었습니다. (칸반 자동 노출)`);
-      } else {
-        toast.error(data.error || '작업지시서 발행 실패');
-      }
+      toast.success(t(`[${equipment.name}] 정비 작업지시서가 성공적으로 발행되었습니다.`));
     } catch {
-      toast.error('작업지시서 발행 요청 중 오류가 발생했습니다.');
+      toast.error(t('작업지시서 발행 요청 중 오류가 발생했습니다.'));
     } finally {
       setIsSubmitting(false);
     }

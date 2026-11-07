@@ -1,132 +1,110 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { Play, FileText, Loader2, RefreshCw } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
-import { ItemForecastResult, ForecastRunSnapshot } from '@/lib/forecast/types';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { ForecastMethod, ItemForecastResult } from '@/lib/forecast/types';
+import { METHOD_LABELS } from '@/lib/forecast/backtest';
 import ForecastTable from './ForecastTable';
 import ForecastEvidenceChart from './ForecastEvidenceChart';
 
+interface ForecastBucketRow {
+  id?: string;
+  forecast_id: string;
+  item_id: string;
+  bucket_date: string;
+  quantity: string;
+  confidence?: string;
+}
+
+interface ItemRow {
+  id: string;
+  name?: string;
+  sku?: string;
+}
+
 export default function ForecastContainer() {
   const { t } = useLanguage();
-  const apiFetch = useApiClient();
-
   const [targetMonth, setTargetMonth] = useState('2026-11');
-  const [loading, setLoading] = useState(false);
-  const [running, setRunning] = useState(false);
-  const [proposing, setProposing] = useState(false);
-  const [items, setItems] = useState<ItemForecastResult[]>([]);
+  const [selectedAlgorithm, setSelectedAlgorithm] = useState('');
+  const [horizonStart, setHorizonStart] = useState('');
+  const [horizonEnd, setHorizonEnd] = useState('');
   const [selectedItem, setSelectedItem] = useState<ItemForecastResult | null>(null);
-  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
 
-  const fetchForecast = useCallback(async (month: string) => {
-    setLoading(true);
-    try {
-      const res = await apiFetch(`/api/production/forecast/run?month=${month}`);
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || '조회 실패');
+  const { data: bucketData, loading, refetch } = useV2List<ForecastBucketRow>('forecast-buckets');
+  const { data: itemsData } = useV2List<ItemRow>('items');
 
-      const data: ForecastRunSnapshot | null = body.data;
-      if (data && Array.isArray(data.items)) {
-        setItems(data.items);
-        if (data.items.length > 0) {
-          setSelectedItem(data.items[0]);
-        }
-      } else {
-        setItems([]);
-        setSelectedItem(null);
-      }
-    } catch (err: unknown) {
-      console.error(err);
-      toast.error(t('수요예측 데이터를 불러오지 못했습니다.'));
-    } finally {
-      setLoading(false);
+  const { mutate: createForecast, loading: running } = useV2Mutation('demand-forecasts');
+  const { mutate: createMpsPlan, loading: proposing } = useV2Mutation('mps-plans');
+
+  const items: ItemForecastResult[] = useMemo(() => {
+    const buckets = bucketData || [];
+    const itemMap = new Map((itemsData || []).map((it: ItemRow) => [it.id, it]));
+    const grouped = new Map<string, ForecastBucketRow[]>();
+
+    for (const b of buckets) {
+      const list = grouped.get(b.item_id) || [];
+      list.push(b);
+      grouped.set(b.item_id, list);
     }
-  }, [apiFetch]);
 
-  useEffect(() => {
-    fetchForecast(targetMonth);
-  }, [fetchForecast, targetMonth]);
+    return Array.from(grouped.entries()).map(([itemId, rows]): ItemForecastResult => {
+      const it = itemMap.get(itemId);
+      const forecastEntries = rows.map((r) => ({
+        month: r.bucket_date,
+        qty: Number(r.quantity) || 0,
+      }));
+      const method = (selectedAlgorithm as ForecastMethod) || 'INSUFFICIENT_DATA';
+      const methodName = selectedAlgorithm
+        ? (METHOD_LABELS[selectedAlgorithm as ForecastMethod] || selectedAlgorithm)
+        : '-';
+      return {
+        itemId,
+        itemName: it?.name || it?.sku || itemId,
+        selectedMethod: method,
+        methodName,
+        historyMonths: 0,
+        history: [],
+        status: 'OK',
+        forecast: forecastEntries,
+        mape: rows[0]?.confidence ? Number(rows[0].confidence) : null,
+      };
+    });
+  }, [bucketData, itemsData, selectedAlgorithm]);
 
-  const handleRunForecast = async () => {
-    setRunning(true);
+  const handleRunForecast = useCallback(async () => {
+    if (!selectedAlgorithm) return;
     try {
-      const res = await apiFetch('/api/production/forecast/run', {
-        method: 'POST',
-        body: JSON.stringify({ targetMonth }),
+      await createForecast({
+        version_no: `FC-${targetMonth}-${Date.now().toString(36)}`,
+        basis_at: new Date().toISOString(),
+        algorithm_version: selectedAlgorithm,
       });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || '실행 실패');
-
       toast.success(t('수요예측 계산이 성공적으로 완료되었습니다.'));
-      const data: ForecastRunSnapshot = body.data;
-      if (data && Array.isArray(data.items)) {
-        setItems(data.items);
-        if (data.items.length > 0) setSelectedItem(data.items[0]);
-      }
+      refetch();
     } catch (err: unknown) {
       console.error(err);
       toast.error(t('수요예측 실행 중 오류가 발생했습니다.'));
-    } finally {
-      setRunning(false);
     }
-  };
+  }, [createForecast, targetMonth, selectedAlgorithm, refetch, t]);
 
-  const handleCreateMpsDraft = async () => {
-    const selectedItems = items.filter((it) => checkedIds.has(it.itemId) && it.forecast.length > 0);
-    if (selectedItems.length === 0) {
-      toast.error(t('초안으로 생성할 품목을 선택해주세요.'));
-      return;
-    }
-
-    setProposing(true);
+  const handleCreateMpsDraft = useCallback(async () => {
+    if (!horizonStart || !horizonEnd) return;
     try {
-      const payloadItems = selectedItems.flatMap((item) =>
-        item.forecast.map((f) => ({
-          itemId: item.itemId,
-          itemName: item.itemName,
-          month: f.month,
-          qty: f.qty,
-        }))
-      );
-
-      const res = await apiFetch('/api/production/forecast/to-mps', {
-        method: 'POST',
-        body: JSON.stringify({ items: payloadItems }),
+      await createMpsPlan({
+        version_no: `MPS-${targetMonth}-${Date.now().toString(36)}`,
+        horizon_start: horizonStart,
+        horizon_end: horizonEnd,
       });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || 'MPS 초안 생성 실패');
-
-      toast.success(t('선택 품목이 MPS 초안(DRAFT)으로 등록되었습니다.'));
-      setCheckedIds(new Set());
+      toast.success(t('MPS 초안(DRAFT)으로 등록되었습니다.'));
     } catch (err: unknown) {
       console.error(err);
       toast.error(t('MPS 초안 생성 중 오류가 발생했습니다.'));
-    } finally {
-      setProposing(false);
     }
-  };
-
-  const handleToggleCheck = (itemId: string) => {
-    setCheckedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(itemId)) next.delete(itemId);
-      else next.add(itemId);
-      return next;
-    });
-  };
-
-  const handleToggleCheckAll = () => {
-    const eligible = items.filter((it) => it.status === 'OK' && it.forecast.length > 0);
-    const allChecked = eligible.length > 0 && eligible.every((it) => checkedIds.has(it.itemId));
-    if (allChecked) {
-      setCheckedIds(new Set());
-    } else {
-      setCheckedIds(new Set(eligible.map((it) => it.itemId)));
-    }
-  };
+  }, [createMpsPlan, targetMonth, horizonStart, horizonEnd, t]);
 
   return (
     <div className="space-y-6">
@@ -137,7 +115,6 @@ export default function ForecastContainer() {
             {t('과거 수주 이력 기반 최적 모델 자동 선정 및 MPS 초안 연계')}
           </p>
         </div>
-
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="month"
@@ -146,8 +123,34 @@ export default function ForecastContainer() {
             onChange={(e) => setTargetMonth(e.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-slate-200"
           />
+          <select
+            aria-label={t('예측 방법 선택')}
+            value={selectedAlgorithm}
+            onChange={(e) => setSelectedAlgorithm(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-slate-200"
+          >
+            <option value="">{t('알고리즘 선택')}</option>
+            <option value="SES">SES (단순지수평활)</option>
+            <option value="MA">MA (이동평균)</option>
+            <option value="WMA">WMA (가중이동평균)</option>
+            <option value="SEASONAL">SEASONAL (계절지수법)</option>
+          </select>
+          <input
+            type="date"
+            aria-label={t('계획 시작일')}
+            value={horizonStart}
+            onChange={(e) => setHorizonStart(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-slate-200"
+          />
+          <input
+            type="date"
+            aria-label={t('계획 종료일')}
+            value={horizonEnd}
+            onChange={(e) => setHorizonEnd(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-slate-200"
+          />
           <button
-            onClick={() => fetchForecast(targetMonth)}
+            onClick={() => refetch()}
             disabled={loading}
             aria-label={t('새로고침')}
             className="rounded-lg border border-slate-300 bg-white p-2 text-slate-600 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-slate-300"
@@ -156,7 +159,7 @@ export default function ForecastContainer() {
           </button>
           <button
             onClick={handleRunForecast}
-            disabled={running}
+            disabled={running || !selectedAlgorithm}
             className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white shadow hover:bg-indigo-700 disabled:opacity-50"
           >
             {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
@@ -164,7 +167,7 @@ export default function ForecastContainer() {
           </button>
           <button
             onClick={handleCreateMpsDraft}
-            disabled={proposing || checkedIds.size === 0}
+            disabled={proposing || !horizonStart || !horizonEnd}
             className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white shadow hover:bg-emerald-700 disabled:opacity-50"
           >
             {proposing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
@@ -172,16 +175,11 @@ export default function ForecastContainer() {
           </button>
         </div>
       </div>
-
       <ForecastTable
         items={items}
         selectedItem={selectedItem}
         onSelectItem={setSelectedItem}
-        checkedIds={checkedIds}
-        onToggleCheck={handleToggleCheck}
-        onToggleCheckAll={handleToggleCheckAll}
       />
-
       <ForecastEvidenceChart item={selectedItem} />
     </div>
   );

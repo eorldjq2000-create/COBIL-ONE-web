@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import * as firestore from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
-import { setClientBranchScope } from '@/lib/branch/clientScope';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
 import { useEquipments } from './useEquipments';
 
 vi.mock('react', () => ({
@@ -10,105 +10,61 @@ vi.mock('react', () => ({
     effect();
   }),
   useRef: vi.fn((init) => ({ current: init })),
-}));
-
-vi.mock('@/lib/firebase', () => ({
-  db: { _isDb: true },
+  useMemo: vi.fn((fn: () => unknown) => fn()),
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: vi.fn(),
 }));
 
-vi.mock('sonner', () => ({
-  toast: {
-    error: vi.fn(),
-    success: vi.fn(),
-  },
+vi.mock('@/hooks/v2/useV2List', () => ({
+  useV2List: vi.fn(),
 }));
 
-vi.mock('@/lib/apiClient', () => ({
-  useApiClient: vi.fn(() => vi.fn()),
+vi.mock('@/hooks/v2/useV2Realtime', () => ({
+  useV2Realtime: vi.fn(),
+}));
+
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
 }));
 
 vi.mock('@/contexts/LanguageContext', () => ({
   useLanguage: vi.fn(() => ({ t: (k: string) => k })),
 }));
 
-vi.mock('firebase/firestore', () => {
-  return {
-    collection: vi.fn((db: any, ...paths: string[]) => ({
-      _type: 'collection',
-      paths,
-    })),
-    query: vi.fn((ref: any, ...constraints: any[]) => ({
-      _type: 'query',
-      ref,
-      constraints: [...(ref?.constraints || []), ...constraints],
-    })),
-    where: vi.fn((field: string, op: string, val: any) => ({
-      _type: 'where',
-      field,
-      op,
-      val,
-    })),
-    onSnapshot: vi.fn(() => vi.fn()),
-  };
-});
-
-describe('useEquipments.scope - 설비 컬렉션 지점 스코프 실시간 구독 검증', () => {
+describe('useEquipments v2 scope and resource mapping', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    setClientBranchScope('ALL');
   });
 
-  it('useEquipments off (ALL): onSnapshot 1회 원 쿼리 (지점 where 미추가)', () => {
-    setClientBranchScope('ALL');
+  it('useEquipments calls useV2List for equipment and toolings, and useV2Realtime', () => {
     (useAuth as any).mockReturnValue({
-      appUser: {
-        company_code: 'COMP_DEMO',
-      },
+      appUser: { company_code: 'COMP_DEMO' },
     });
 
-    useEquipments();
-
-    const calls = (firestore.onSnapshot as any).mock.calls;
-    const equipCall = calls.find((call: any[]) => {
-      const q = call[0];
-      return q?.paths?.includes('Equipments') || q?.ref?.paths?.includes('Equipments');
+    (useV2List as any).mockImplementation((resource: string) => {
+      if (resource === 'equipment') {
+        return {
+          data: [{ id: 'eq-1', code: 'EQ001', name: 'CNC-1', equipment_type: 'CNC', status: 'ACTIVE' }],
+          loading: false,
+          refetch: vi.fn(),
+        };
+      }
+      return {
+        data: [{ id: 'tl-1', code: 'EQ001', name: 'MOLD-1', life_shots: '100000', current_shots: '500', status: 'ACTIVE' }],
+        loading: false,
+        refetch: vi.fn(),
+      };
     });
 
-    expect(equipCall).toBeDefined();
-    const equipQ = equipCall[0];
-    const hasBranchWhere = equipQ.constraints?.some(
-      (c: any) => c.field === 'branch_uid'
-    );
-    expect(hasBranchWhere).toBeFalsy();
-  });
+    const res = useEquipments();
 
-  it("useEquipments on (['BR_FACTORY_1']): subscribeScoped 를 통해 Equipments 에 branch_uid in 추가", () => {
-    setClientBranchScope(['BR_FACTORY_1']);
-    (useAuth as any).mockReturnValue({
-      appUser: {
-        company_code: 'COMP_DEMO',
-      },
-    });
-
-    useEquipments();
-
-    const calls = (firestore.onSnapshot as any).mock.calls;
-    const equipCall = calls.find((call: any[]) => {
-      const q = call[0];
-      return q?.constraints?.some(
-        (c: any) => c.field === 'branch_uid' && c.op === 'in'
-      );
-    });
-
-    expect(equipCall).toBeDefined();
-    const equipQ = equipCall[0];
-    const branchConstraint = equipQ.constraints.find(
-      (c: any) => c.field === 'branch_uid'
-    );
-    expect(branchConstraint.val).toEqual(['BR_FACTORY_1']);
+    expect(useV2List).toHaveBeenCalledWith('equipment');
+    expect(useV2List).toHaveBeenCalledWith('toolings');
+    expect(useV2Realtime).toHaveBeenCalledWith('COMP_DEMO', ['equipment', 'tooling'], expect.any(Function));
+    expect(res.equipments).toHaveLength(1);
+    expect(res.equipments[0].current_shots).toBe(500);
+    expect(res.equipments[0].max_shots).toBe(100000);
   });
 });

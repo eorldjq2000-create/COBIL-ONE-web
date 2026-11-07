@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { AlertTriangle, Clock } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useApiClient } from "@/lib/apiClient";
+import { useV2Mutation } from "@/hooks/v2/useV2Mutation";
 import { toast } from "sonner";
 import ModalPortal from "@/components/common/ModalPortal";
 
@@ -34,11 +34,10 @@ export default function MicroStopModal({
   onSuccess,
 }: MicroStopModalProps) {
   const { t } = useLanguage();
-  const apiFetch = useApiClient();
+  const { mutate: createDowntime, loading: isSubmitting } = useV2Mutation('downtime-events');
 
   const [lossSeconds, setLossSeconds] = useState("30");
   const [reason, setReason] = useState("원자재 공급 지연");
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
@@ -58,27 +57,20 @@ export default function MicroStopModal({
       return;
     }
 
-    setIsSubmitting(true);
     try {
-      const res = await apiFetch("/api/production/micro-stop", {
-        method: "POST",
-        body: JSON.stringify({
-          equipment_id: selectedEqId,
-          loss_seconds: seconds,
-          reason: reason.trim(),
-        }),
+      const now = new Date();
+      const started = new Date(now.getTime() - seconds * 1000);
+      await createDowntime({
+        equipment_id: selectedEqId,
+        started_at: started.toISOString(),
+        ended_at: now.toISOString(),
+        reason_code: reason.trim(),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || t("미세 정지 기록에 실패했습니다."));
-      }
       toast.success(t("설비 초미세 정지 기록이 저장되었습니다."));
       onClose();
       if (onSuccess) onSuccess();
-    } catch (err: any) {
-      toast.error(err.message || t("미세 정지 기록 중 오류가 발생했습니다."));
-    } finally {
-      setIsSubmitting(false);
+    } catch {
+      toast.error(t("미세 정지 기록 중 오류가 발생했습니다."));
     }
   };
 
