@@ -9,7 +9,7 @@ const fiscalYear = z.object({
 }).strict();
 
 const closingLock = z.object({
-  module_type: z.enum(['SALES', 'PURCHASE', 'INVENTORY', 'PAYROLL', 'ACCOUNTING']),
+  module_type: z.enum(['SALES', 'PURCHASE', 'INVENTORY', 'PAYROLL', 'ACCOUNTING', 'MRP', 'ATTENDANCE']),
   lock_year_month: date,
   is_locked: z.boolean().optional(),
   locked_at: timestamp.optional(),

@@ -15,6 +15,7 @@ const bankTransaction = z.object({
   raw_payload: json,
   occurred_at: timestamp,
   amount_krw: money,
+  summary: text.optional(),
 }).strict();
 
 const fixedAsset = z.object({
