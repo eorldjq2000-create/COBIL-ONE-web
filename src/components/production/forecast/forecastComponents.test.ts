@@ -72,7 +72,7 @@ describe('FCST-2: Forecast UI Components', () => {
 
     expect(html).toContain('브래킷A');
     expect(html).toContain('신제품B');
-    expect(html).toContain('8.2%');
+    expect(html).toContain('8.2');
     expect(html).toContain('520');
     expect(html).toContain('540');
     expect(html).toContain('530');
@@ -85,7 +85,7 @@ describe('FCST-2: Forecast UI Components', () => {
     );
 
     expect(html).toContain('브래킷A');
-    expect(html).toContain('MAPE: 8.2%');
+    expect(html).toContain('신뢰도: 8.2');
     expect(html).toContain('가중이동평균(WMA3)');
     expect(html).toContain('data-testid="line-chart"');
   });

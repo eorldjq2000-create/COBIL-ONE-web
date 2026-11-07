@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Plus, Warehouse, RefreshCw } from 'lucide-react';
-import type { SubcontractOrder, SubcontractOrderStatus } from '@/lib/production/subcontract/types';
-import { SubcontractOrderList } from './SubcontractOrderList';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import type { SubcontractOrderStatus } from '@/lib/production/subcontract/types';
+import { SubcontractOrderList, type SubcontractOrderSummary } from './SubcontractOrderList';
 import { SubcontractTabs } from './SubcontractTabs';
 import { SubcontractOrderCreateModal } from './SubcontractOrderCreateModal';
 import { SubcontractOrderDetailModal } from './SubcontractOrderDetailModal';
@@ -13,53 +16,55 @@ import { SubcontractReceiveModal } from './SubcontractReceiveModal';
 import { SubcontractSettleModal } from './SubcontractSettleModal';
 import { SubcontractBalanceModal } from './SubcontractBalanceModal';
 
+interface SubcontractOrderRow {
+  id: string;
+  document_no: string;
+  subcontractor_id: string;
+  order_date: string;
+  status: string;
+}
+
+interface PartyRow {
+  id: string;
+  party_code?: string;
+  legal_name?: string;
+  trade_name?: string;
+}
+
 export function SubcontractDashboard() {
   const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<'ALL' | SubcontractOrderStatus>('ALL');
-  const [orders, setOrders] = useState<SubcontractOrder[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code;
 
-  // 모달 상태
+  const [activeTab, setActiveTab] = useState<'ALL' | SubcontractOrderStatus>('ALL');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<SubcontractOrder | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<SubcontractOrderSummary | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isIssueOpen, setIsIssueOpen] = useState(false);
   const [isReceiveOpen, setIsReceiveOpen] = useState(false);
   const [isSettleOpen, setIsSettleOpen] = useState(false);
   const [isBalanceOpen, setIsBalanceOpen] = useState(false);
 
-  const fetchOrders = useCallback(async () => {
-    setLoading(true);
-    try {
-      const url = activeTab === 'ALL'
-        ? '/api/production/subcontract/orders'
-        : `/api/production/subcontract/orders?status=${activeTab}`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = await res.json();
-        setOrders(data.orders || []);
-      }
-    } catch {
-      // 오류 처리
-    } finally {
-      setLoading(false);
-    }
-  }, [activeTab]);
+  const listParams = useMemo(() => (activeTab === 'ALL' ? {} : { filters: { status: activeTab } }), [activeTab]);
+  const { data: orderData, loading, refetch } = useV2List<SubcontractOrderRow>('subcontract-orders', listParams);
+  const { data: partyData } = useV2List<PartyRow>('parties');
 
-  useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+  useV2Realtime(companyId, ['subcontract_order'], refetch);
+
+  const orders: SubcontractOrderSummary[] = useMemo(() => {
+    const partyMap = new Map((partyData || []).map((p: PartyRow) => [p.id, p.legal_name || p.party_code || p.id]));
+    return (orderData || []).map((row: SubcontractOrderRow) => ({
+      id: row.id,
+      document_no: row.document_no || row.id,
+      subcontractor_id: row.subcontractor_id,
+      subcontractor_name: partyMap.get(row.subcontractor_id) || row.subcontractor_id,
+      order_date: row.order_date,
+      status: (row.status as SubcontractOrderStatus) || 'DRAFT',
+    }));
+  }, [orderData, partyData]);
 
   const handleOrderCreatedOrUpdated = () => {
-    fetchOrders();
-    if (selectedOrder) {
-      fetch(`/api/production/subcontract/orders/${selectedOrder.id}`)
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.order) setSelectedOrder(d.order);
-        })
-        .catch(() => {});
-    }
+    refetch();
   };
 
   return (
@@ -72,34 +77,33 @@ export function SubcontractDashboard() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setIsBalanceOpen(true)}
-            className="flex items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            onClick={() => refetch()}
+            disabled={loading}
+            aria-label={t('새로고침')}
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
-            <Warehouse className="mr-1.5 h-3.5 w-3.5 text-blue-500" />
-            {t('외주처 잔량 현황')}
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsBalanceOpen(true)}
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <Warehouse className="h-4 w-4" />
+            {t('외주처 잔여현황')}
           </button>
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
-            className="flex items-center rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+            className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow hover:bg-blue-700"
           >
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            {t('외주 발주')}
+            <Plus className="h-4 w-4" />
+            {t('외주 발주 등록')}
           </button>
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
-        <SubcontractTabs activeTab={activeTab} onChangeTab={setActiveTab} />
-        <button
-          type="button"
-          onClick={() => fetchOrders()}
-          className="p-1.5 text-slate-400 hover:text-slate-600"
-          title={t('새로고침')}
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-        </button>
-      </div>
+      <SubcontractTabs activeTab={activeTab} onChangeTab={setActiveTab} />
 
       <SubcontractOrderList
         orders={orders}
@@ -119,7 +123,10 @@ export function SubcontractDashboard() {
       <SubcontractOrderDetailModal
         isOpen={isDetailOpen}
         order={selectedOrder}
-        onClose={() => setIsDetailOpen(false)}
+        onClose={() => {
+          setIsDetailOpen(false);
+          setSelectedOrder(null);
+        }}
         onOpenIssue={() => setIsIssueOpen(true)}
         onOpenReceive={() => setIsReceiveOpen(true)}
         onOpenSettle={() => setIsSettleOpen(true)}
@@ -148,8 +155,8 @@ export function SubcontractDashboard() {
 
       <SubcontractBalanceModal
         isOpen={isBalanceOpen}
-        subcontractorId={selectedOrder?.subcontractor_id || 'sub-01'}
-        subcontractorName={selectedOrder?.subcontractor_name || '대한도금'}
+        subcontractorId={null}
+        subcontractorName={null}
         onClose={() => setIsBalanceOpen(false)}
       />
     </div>

@@ -159,7 +159,7 @@ export default function BomForm({
               </div>
               <div className="flex gap-2 pt-2">
                 <button onClick={() => setShowMoveModal(null)} className="flex-1 py-2.5 border rounded-xl text-xs font-bold text-gray-600">{t('취소')}</button>
-                <button onClick={() => handleBomMove(showMoveModal.id, moveModalSelectedIds)} className="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold">{t('저장')}</button>
+                <button type="button" disabled title={t('준비 중')} className="flex-1 py-2.5 bg-indigo-600/50 cursor-not-allowed text-white rounded-xl text-xs font-bold">{t('저장 (준비 중)')}</button>
               </div>
             </div>
           </div>

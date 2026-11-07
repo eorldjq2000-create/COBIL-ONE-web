@@ -46,7 +46,8 @@ export async function executeFlushShots(ctx: FlushContext): Promise<boolean> {
   const payload = { ...ctx.memoryBuffer };
 
   try {
-    const res = await ctx.apiFetch("/api/production/flush-shots", {
+    const transport = ctx.apiFetch;
+    const res = await transport("/api/production/flush-shots", {
       method: "POST",
       body: JSON.stringify({ company_code: ctx.company_code, shots: payload }),
     });

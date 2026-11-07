@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useApiClient } from '@/lib/apiClient';
-import { toast } from 'sonner';
+import { useV2List } from '@/hooks/v2/useV2List';
 import EquipmentPmModal from './EquipmentPmModal';
 import {
   EquipmentPmItemLike,
@@ -12,28 +11,50 @@ import {
 } from './equipmentPm.logic';
 import { Wrench, Calendar } from 'lucide-react';
 
+interface MaintenancePlanRow {
+  id?: string;
+  equipment_id?: string;
+  tooling_id?: string;
+  cycle_type: string;
+  cycle_value: string;
+  next_due_at?: string;
+  status?: string;
+}
+
+interface EquipmentRow {
+  id: string;
+  code: string;
+  name: string;
+}
+
 export default function EquipmentPmPanel() {
   const { t } = useLanguage();
-  const apiFetch = useApiClient();
-  const [equipments, setEquipments] = useState<EquipmentPmItemLike[]>([]);
-  const [loading, setLoading] = useState(false);
+  const { data: plansData, loading: plansLoading, refetch } = useV2List<MaintenancePlanRow>('maintenance-plans');
+  const { data: equipData, loading: equipLoading } = useV2List<EquipmentRow>('equipment');
+
   const [selectedEq, setSelectedEq] = useState<EquipmentPmItemLike | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const loadPmList = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await apiFetch('/api/production/pm');
-      const data = await res.json();
-      if (data.success && Array.isArray(data.equipments)) setEquipments(data.equipments);
-    } catch {
-      toast.error(t('예방보전 목록을 불러오지 못했습니다.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [apiFetch, t]);
+  const loading = plansLoading || equipLoading;
 
-  useEffect(() => { loadPmList(); }, [loadPmList]);
+  const equipments: EquipmentPmItemLike[] = useMemo(() => {
+    const eqMap = new Map((equipData || []).map((e: EquipmentRow) => [e.id, e.name || e.code]));
+    return (plansData || []).map((p: MaintenancePlanRow): EquipmentPmItemLike => {
+      const nextDate = p.next_due_at ? p.next_due_at.slice(0, 10) : null;
+      const isOverdue = nextDate ? new Date(nextDate) < new Date() : false;
+      return {
+        equipment_id: p.equipment_id,
+        equipment_name: eqMap.get(p.equipment_id || '') || p.equipment_id,
+        scheduled: true,
+        next_pm_date: nextDate,
+        evaluation: {
+          status: isOverdue ? 'OVERDUE' : 'NORMAL',
+          is_overdue: isOverdue,
+        },
+      };
+    });
+  }, [plansData, equipData]);
+
   const handleOpenModal = (eq: EquipmentPmItemLike) => {
     setSelectedEq(eq);
     setIsModalOpen(true);
@@ -101,7 +122,7 @@ export default function EquipmentPmPanel() {
         <EquipmentPmModal
           selectedEq={selectedEq}
           onClose={() => setIsModalOpen(false)}
-          onSaved={() => { setIsModalOpen(false); loadPmList(); }}
+          onSaved={() => { setIsModalOpen(false); refetch(); }}
         />
       )}
     </div>

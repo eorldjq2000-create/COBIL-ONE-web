@@ -88,7 +88,7 @@ export default function ForecastEvidenceChart({ item }: ForecastEvidenceChartPro
           </span>
           {item.mape !== null && (
             <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-              MAPE: {item.mape}%
+              {t('신뢰도')}: {item.mape}
             </span>
           )}
         </div>
@@ -128,7 +128,7 @@ export default function ForecastEvidenceChart({ item }: ForecastEvidenceChartPro
         </span>{' '}
         {item.status === 'INSUFFICIENT_DATA'
           ? t('수주 이력이 3개월 미만이어서 통계적 신뢰도가 부족합니다.')
-          : t('최근 6개월 롤링 백테스트를 통해 오차율(MAPE)이 가장 낮은 최적 모델을 자동 선정했습니다.')}
+          : t('최근 6개월 롤링 백테스트를 통해 최적 모델을 자동 선정했습니다.')}
       </div>
     </div>
   );
