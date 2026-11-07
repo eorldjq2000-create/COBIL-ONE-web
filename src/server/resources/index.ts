@@ -13,7 +13,7 @@ import { master2Resources } from './domains/master2';
 import { productionplanningResources } from './domains/production_planning';
 import { qualityfinanceResources } from './domains/quality_finance';
 import { salespurchaseResources } from './domains/sales_purchase';
-import { subscriptionaiportalResources } from './domains/subscription_ai_portal';
+import { subscriptionaiportalResources, pgr8R4Resources } from './domains/subscription_ai_portal';
 import type { ResourceDef } from './types';
 
 const defaultResources: ResourceDef[] = [
@@ -27,6 +27,7 @@ const defaultResources: ResourceDef[] = [
   ...qualityfinanceResources,
   ...salespurchaseResources,
   ...subscriptionaiportalResources,
+  ...pgr8R4Resources,
 ];
 
 export function initDefaultResources(): void {
