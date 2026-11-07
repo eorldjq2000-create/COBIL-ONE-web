@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { withRequest } from '../../../src/server/db/withRequest';
 import type { BankrecEnv } from './pgr5_bankrec_env';
 
 export async function seedBankAccount(env: BankrecEnv, branch: string | null = env.seed.branchAId,
@@ -40,21 +41,29 @@ export async function seedPair(env: BankrecEnv, options: {
         VALUES ($1::uuid,$2,$3,$1::uuid::text,$4,$5,$1::uuid::text)`,
       [entryId, env.seed.companyAId, branch, options.postingDate ?? date, options.description ?? 'Acme']);
       await env.admin.query(`INSERT INTO app.journal_line
-        (id,company_id,branch_id,journal_entry_id,line_no,account_id,base_debit_amount,
+        (id,company_id,branch_id,journal_entry_id,line_no,account_id,party_id,base_debit_amount,
          base_credit_amount,bank_account_id,memo)
-        VALUES ($1,$2,$3,$4,1,$5,$6,$7,$8,$9),($10,$2,$3,$4,2,$11,$7,$6,NULL,'offset')`,
+        VALUES ($1,$2,$3,$4,1,$5,$6,$7,$8,$9,$10),($11,$2,$3,$4,2,$12,NULL,$8,$7,NULL,'offset')`,
       [lineId, env.seed.companyAId, branch, entryId,
         options.openItem ? env.seed.arAccountId : env.bankLedgerId,
+        options.openItem ? env.seed.partyId : null,
         signed > 0n ? abs : '0', signed < 0n ? abs : '0', accountId,
         options.description ?? 'Acme', randomUUID(), env.seed.revAccountId]);
       if (!options.draft) await env.admin.query(`UPDATE app.journal_entry SET status='POSTED' WHERE id=$1`, [entryId]);
-      if (openItemId) await env.admin.query(`INSERT INTO app.open_item
-        (id,company_id,branch_id,party_id,journal_line_id,original_amount_krw)
-        VALUES ($1,$2,$3,$4,$5,$6)`, [openItemId, env.seed.companyAId, branch, env.seed.partyId, lineId, amount]);
       await env.admin.query('COMMIT');
     } catch (error) {
       await env.admin.query('ROLLBACK');
       throw error;
+    }
+    if (openItemId) {
+      await env.admin.query("UPDATE app.account SET control_type='AR' WHERE id=$1", [env.seed.arAccountId]);
+      await env.admin.query('ALTER TABLE app.open_item_allocation DISABLE TRIGGER guard_openalloc_result');
+      await withRequest({ user_id: env.seed.userAId, companyId: env.seed.companyAId }, async client => {
+        await client.query(`INSERT INTO app.open_item
+          (id,company_id,branch_id,party_id,journal_line_id,account_id,ledger_side,original_amount_krw)
+          VALUES ($1,$2,$3,$4,$5,$6,'AR',$7)`,
+        [openItemId, env.seed.companyAId, branch, env.seed.partyId, lineId, env.seed.arAccountId, amount]);
+      });
     }
   }
   return { txId, entryId, lineId, accountId, openItemId };

@@ -36,7 +36,7 @@ alter table app.mrp_requirement
 create unique index mrp_requirement_bucket on app.mrp_requirement(company_id,mrp_run_id,item_id,requirement_date);
 alter table app.module_closing_lock drop constraint module_closing_lock_module_type_check;
 alter table app.module_closing_lock add constraint module_closing_lock_module_type_check
-  check(module_type in ('SALES','PURCHASE','INVENTORY','PAYROLL','ACCOUNTING','MRP'));
+  check(module_type in ('SALES','PURCHASE','INVENTORY','PAYROLL','ACCOUNTING','MRP','ATTENDANCE'));
 
 -- Invoker rights retain RLS. SHARE also prevents a new closing lock during the run.
 create function app.assert_mrp_open(p_company uuid,p_branch uuid,p_start date,p_end date)

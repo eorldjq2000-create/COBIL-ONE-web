@@ -48,9 +48,9 @@ export const routingResource: ResourceDef = {
   name: 'routings',
   table: 'routing',
   resourceType: 'routing',
-  createSchema: z.object({ code: text(), revision: text() }).strict(),
-  listColumns: ['code', 'revision', 'status'],
-  filters: ['code', 'status'],
+  createSchema: z.object({ code: text(), revision: text(), item_id: opt(uuid()) }).strict(),
+  listColumns: ['code', 'revision', 'status', 'item_id'],
+  filters: ['code', 'status', 'item_id'],
   cancellable: true,
 };
 

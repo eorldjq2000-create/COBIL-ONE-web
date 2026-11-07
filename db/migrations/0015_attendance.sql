@@ -7,7 +7,7 @@ alter table app.attendance_day
 alter table app.shift_assignment add column is_holiday boolean not null default false;
 alter table app.module_closing_lock drop constraint module_closing_lock_module_type_check;
 alter table app.module_closing_lock add constraint module_closing_lock_module_type_check
-  check(module_type in ('SALES','PURCHASE','INVENTORY','PAYROLL','ACCOUNTING','ATTENDANCE'));
+  check(module_type in ('SALES','PURCHASE','INVENTORY','PAYROLL','ACCOUNTING','MRP','ATTENDANCE'));
 
 create index attendance_event_employee_time on app.attendance_event(company_id, employee_id, occurred_at);
 create index attendance_event_correction on app.attendance_event(company_id, correction_of_id)

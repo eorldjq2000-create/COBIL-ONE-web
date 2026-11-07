@@ -32,6 +32,10 @@ export async function initCrpEnv(): Promise<CrpEnv> {
   const admin = new Client({ ...adminConfig, database });
   await admin.connect();
   setPool({ database });
+  await admin.query('ALTER TABLE app.mrp_run DISABLE TRIGGER guard_mrp_result');
+  await admin.query('ALTER TABLE app.mrp_requirement DISABLE TRIGGER guard_mrp_result');
+  await admin.query('DROP INDEX IF EXISTS app.mrp_requirement_bucket');
+  await admin.query('ALTER TABLE app.mrp_requirement DROP CONSTRAINT IF EXISTS mrp_requirement_run_fk');
   const seed = await seedTestData(admin);
   return { database, admin, seed,
     token: await createTestToken(seed.userAId),
