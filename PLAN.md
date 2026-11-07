@@ -1,31 +1,38 @@
 ---
-intent: PGR9-INT4 — 검수 합격한 자원 보강 R1·R2·R3 레인을 통합 브랜치 최신(35630d0c, R4 포함)과 한 레인에서 합친다. 다섯 레인이 같은 기존 레지스트리 시험의 자원 수·목록을 각자 고쳐 충돌하므로, 모두 반영한 값으로 한 번만 해결하고 전체 pgr3 시험을 통과시킨다.
-risk: low
-bundle: 병합 3건 + 공용 레지스트리 시험 충돌 해결을 한 계약으로 묶음
+intent: PGR10-K5a — 화면 연결 2차(협업·공지·회의·알림). 데이터 처리가 있는 공용 컴포넌트·훅을 owns 로 잡아 화면 collaboration/**, meetings/[meeting_id], board/notice, mobile/notifications 와 벨 알림의 Firestore·옛 /api 호출을 v2 로 옮긴다. 자원 보강 R3(게시판 고정·헬프데스크 댓글·임대·회의 쓰기·시스템 공지)이 통합에 들어가 막힘이 풀렸다.
+risk: high
 owns:
-  - tests/pg/pgr3_z_registry.test.ts (자원 수·미등록 목록 단언만)
-  - tests/pg/pgr3_2_registry.test.ts (sample_request 관련 단언만)
-  - tests/pg/pgr3_7_registry.test.ts (충돌 구간만)
-  - docs/design/pg-rebuild/01_domain_map.md (새 자원 행만, 양쪽 모두 남김)
-  - PLAN.md (충돌 시 이 계약 쪽을 남긴다)
-  - REPORT_PGR8-R1.md (3절 통과 문구 정정만)
-  - REPORT_PGR9-INT4.md
-owns_source: 클로드 확인(11-08 06:50) — 이 레인(rebuild/pgr8-r3-g)은 R3 합격본(feddd3e6). 합칠 브랜치는 통합 35630d0c(R4 추가 privacy_request·support_access), rebuild/pgr8-r1-g 29d15bd5(R1 합격, sample_request 신설), rebuild/pgr8-r2-g 4a16bfa9(R2 합격, download_log 신설·pgr3_7_registry 수정). 기준 등록 수 232 에서 R3 +1(system_notice, 지도에 행 추가함), R4 +2, R1 +1, R2 +1. R1 검수에서 pgr3_2_registry 의 지도 테이블 목록·전이 간선에 sample_request(DRAFT, REQUESTED, SHIPPED, CLOSED 전이 3개)가 없어 실패, R1 REPORT 3절은 pgr3_2·pgr3_z 통과라고 잘못 적음.
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/pgr3_ tests/pg/pgr8_ && node scripts/harness/line-guard.mjs && npx eslint src/server/resources tests/pg --ext .ts --max-warnings=0
+  - "src/app/[lang]/collaboration/**"
+  - "src/app/[lang]/meetings/**"
+  - "src/app/[lang]/board/notice/**"
+  - "src/app/[lang]/mobile/notifications/**"
+  - "src/components/collaboration/**"
+  - "src/components/helpdesk/**"
+  - "src/components/projects/**"
+  - "src/components/docs/**"
+  - "src/components/rental/**"
+  - "src/components/alarm-center/**"
+  - "src/hooks/meetingRoom/**"
+  - src/hooks/useMeetingRoom.ts
+  - src/hooks/useCollaborationTasks.ts
+  - src/hooks/useCollaborationActivity.ts
+  - src/hooks/useCompanyEvents.ts
+  - src/hooks/useCompanyMeetings.ts
+  - src/hooks/useRealtimePresence.ts
+  - vitest.ui.config.mts (include 두 줄만, 이미 있으면 그대로)
+  - REPORT_PGR10-K5a.md
+owns_source: 클로드 확인(11-08 07:35, rebuild/pgr2-int e998f87c) — 서브에이전트 조사로 데이터 호출 위치 확인. HelpdeskMain.tsx:49, projects/useProjects.ts:28, docs/useDocLibrary.ts:24·DocEditModal:34·DocLinkModal:38·DocNewFolderModal:45·DocUploadModal:56, collaboration/rental/RentalClientPage.tsx:26, collaboration/assets 카드들(collaboration 프록시 경로), useCollaborationTasks.ts:8, useCollaborationActivity.ts:4, useCompanyEvents.ts:4, useCompanyMeetings.ts:4, useRealtimePresence.ts:4, useMeetingRoom.ts:4, meetingRoom/useMeetingMessages.ts:2·useMeetingAiSummary.ts:2, board/notice useNotices.ts:2·NoticeModal.tsx:4, alarm-center/useAlarmCenter.ts:2-3·71(onSnapshot). 대응 자원: groupware_service_board.ts(boards:79, board-posts:89, calendar-events:112, meetings:147, message-threads, messages, collaboration-tasks:189), groupware_service_helpdesk.ts(helpdesk-tickets·comments·assignments·faqs), groupware_service_rental.ts(rental-contracts:62 외), groupware_service_doc_noti.ts(doc-folders, doc-documents, notification-inboxes, system-notices), master2_project.ts(projects, project-tasks). 실시간 구독 키는 자원 이름이 아니라 resource_type(snake) — 알림은 notification_inbox(groupware_service_doc_noti.ts:129-131). 1차 pgr6-ui5 의 mobile/notifications 가 notification-inboxes 로 잘못 구독했던 사고가 있다.
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts && node scripts/harness/line-guard.mjs && npx eslint "src/app/[lang]/collaboration" "src/app/[lang]/meetings" "src/app/[lang]/board/notice" "src/app/[lang]/mobile/notifications" src/components/collaboration src/components/helpdesk src/components/projects src/components/docs src/components/rental src/components/alarm-center src/hooks/meetingRoom --ext .ts,.tsx --max-warnings=0 && ! grep -rnE "0{8}-0{4}-0{4}|\|\| *1\b|catch\(\(\) *=> *null|Number\([^)]*_krw|useV2Realtime\([^)]*'[a-z]+-[a-z-]+'" "src/app/[lang]/collaboration" "src/app/[lang]/meetings" "src/app/[lang]/board/notice" "src/app/[lang]/mobile/notifications" src/components/collaboration src/components/helpdesk src/components/projects src/components/docs src/components/rental src/components/alarm-center src/hooks/meetingRoom --include=*.ts --include=*.tsx --exclude-dir=__tests__
 attempt: 1
 open:
   - none
 ---
 
-포그라운드로만(시험을 백그라운드로 띄우고 기다리지 마라). 하위 에이전트 금지. push 금지. BOM 없이. 한글은 편집 도구로. 운영 코드(src/**)·마이그레이션은 고치지 마라 — 충돌은 시험·문서에만 있어야 한다(코드 충돌이 나면 멈추고 REPORT 에 적어라).
+**먼저 A:/lanes/_K_RULES.md 를 끝의 "금지 목록"까지 읽고 그 규칙·할 일 0~3·REPORT 형식을 그대로 따른다.** REPORT 파일 이름은 REPORT_PGR10-K5a.md. 포그라운드로만, 하위 에이전트 금지, 커밋·push 금지, BOM 없이.
 
-## 할 일
-1. 이 레인 폴더에서 차례로 병합(--no-ff): 35630d0c → rebuild/pgr8-r1-g → rebuild/pgr8-r2-g. 각 병합마다 충돌을 해결하고 병합 커밋(--no-verify 금지).
-2. PLAN.md 충돌은 이 계약(HEAD 쪽)을 남긴다. 도메인 지도 충돌은 양쪽 행 모두 남긴다.
-3. pgr3_z_registry: 등록 자원 수와 미등록 목록을 모든 레인 반영 값으로. 숫자는 추측하지 말고 시험을 돌려 실제 등록 수와 맞추고, 232 + 5 = 237 인지 확인(다르면 이유를 REPORT 에). 도메인 지도에 행이 없는 새 자원은 미등록 목록에 남는다 — 지도에 행을 넣어 해결할지는 R3 의 system_notice 처리와 같은 방식으로 통일하고 REPORT 에 적어라.
-4. pgr3_2_registry: sample_request 를 지도 테이블 목록·전이 간선에 반영(지도 문서에 행·전이 줄을 넣는 방식이 시험 구조와 맞으면 그쪽으로). 다른 단언은 그대로.
-5. REPORT_PGR8-R1.md 3절의 "pgr3_2·pgr3_z 통과" 문구를 실제(통합 단계에서 해결)로 정정.
-6. 마지막에 verify 전체 exit 0 (기준 커밋부터 있던 pgr3_4 목록 열 수·pgr3_6 open_item_id 실패는 통합 최신에서 이미 고쳐졌으므로 이제 실패하면 안 된다).
-
-## REPORT_PGR9-INT4.md
-병합별 충돌 파일·해결 전/후, 최종 등록 수, verify 각 명령 exit code·통과 수 원문.
+대상 화면: collaboration(첫 화면·assets·documents·helpdesk·projects·rental), meetings/[meeting_id], board/notice, mobile/notifications, 벨 알림(alarm-center).
+- 실시간 구독(useV2Realtime) 키는 resource_type(snake, 예 notification_inbox·board_post) — kebab 자원 이름을 넣으면 verify grep 이 막는다. 알림 실시간 키 시험 1개(구독 함수가 notification_inbox 로 불림).
+- 회의 채팅 스트리밍·AI 요약·접속자 표시(presence)는 v2 자원에 대응이 없으면 "준비 중" + 자원 보강 필요 표. 회의는 FINALIZED 후 수정 불가(서버가 거부) — 화면에서 버튼 비활성.
+- 게시판 PUBLISHED 글은 고정·전체공지만 바꿀 수 있다(서버 규칙) — 제목·본문 수정 버튼은 DRAFT 에서만.
+- 헬프데스크 CLOSED 티켓은 댓글 입력 비활성.
+- verify 마지막 grep 은 owns 경로 운영 코드 전체를 본다. 기존 줄이 걸려도 owns 안이면 고쳐라. 문자열을 쪼개 피하지 마라.
