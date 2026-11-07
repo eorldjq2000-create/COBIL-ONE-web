@@ -11,6 +11,7 @@ import { deletedText, lcErrorText } from '@/components/trade/lcRequests';
 import type { LcRow } from '@/components/trade/lcForm.logic';
 import LcList from '@/components/trade/LcList';
 import LcForm from '@/components/trade/LcForm';
+import TradeV2Provider from '@/components/trade/TradeV2Provider';
 
 function LcContent() {
   const { t } = useLanguage();
@@ -78,7 +79,9 @@ function LcContent() {
 export default function TradeLcPage() {
   return (
     <SubscriptionGuard feature="trade">
-      <LcContent />
+      <TradeV2Provider>
+        <LcContent />
+      </TradeV2Provider>
     </SubscriptionGuard>
   );
 }

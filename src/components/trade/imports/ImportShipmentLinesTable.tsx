@@ -38,7 +38,7 @@ export default function ImportShipmentLinesTable({
                 <td className="px-3 py-2 text-right">{formatNumber(l.qty)}</td>
                 <td className="px-3 py-2 text-right font-mono">{formatForeign(l.unit_price_foreign, currency)}</td>
                 <td className="px-3 py-2 text-right font-mono">{formatForeign(l.amount_foreign ?? l.qty * l.unit_price_foreign, currency)}</td>
-                <td className="px-3 py-2 text-right font-medium">{formatKrw(l.goods_amount_krw || 0)}</td>
+                <td className="px-3 py-2 text-right font-medium">{formatKrw(l.goods_amount_krw ?? 0)}</td>
               </tr>
             ))}
           </tbody>

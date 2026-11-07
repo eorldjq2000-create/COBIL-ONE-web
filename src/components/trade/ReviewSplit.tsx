@@ -24,7 +24,8 @@ export default function ReviewSplit(props: ReviewSplitProps) {
   const isPdf = doc.files[0]?.mime === 'application/pdf';
   const fileIdx = isPdf ? 0 : Math.min(Math.max(0, page - 1), doc.files.length - 1);
   const currentFile = filesState[fileIdx] ?? { url: null, mime: null, status: 'idle' };
-  const totalPages = doc.page_count || doc.files.length || 1;
+  const rawPages = doc.page_count ?? doc.files.length;
+  const totalPages = typeof rawPages === 'number' && rawPages > 0 ? rawPages : 1;
   const fileMeta = doc.files[fileIdx];
 
   useEffect(() => {

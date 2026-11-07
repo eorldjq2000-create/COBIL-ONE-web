@@ -41,19 +41,19 @@ describe('tradeDocList.logic', () => {
 
   it('buildListRequest respects single-filter rule, encoding, and cursor', () => {
     expect(buildListRequest({ tab: 'REVIEW', lcId: 'LC 01/A', cursor: '10' })).toEqual({
-      url: '/api/trade/documents?lc_id=LC%2001%2FA&cursor=10',
+      url: '/api/v2/r/trade-documents?lc_id=LC%2001%2FA&cursor=10',
       init: { method: 'GET' },
     });
     expect(buildListRequest({ tab: 'REVIEW', lcId: null, cursor: null })).toEqual({
-      url: '/api/trade/documents?status=EXTRACTED',
+      url: '/api/v2/r/trade-documents?status=EXTRACTED',
       init: { method: 'GET' },
     });
     expect(buildListRequest({ tab: 'ALL', lcId: null, cursor: null })).toEqual({
-      url: '/api/trade/documents',
+      url: '/api/v2/r/trade-documents',
       init: { method: 'GET' },
     });
     expect(buildLcListRequest()).toEqual({
-      url: '/api/trade/letters-of-credit',
+      url: '/api/v2/r/letter-of-credits',
       init: { method: 'GET' },
     });
   });

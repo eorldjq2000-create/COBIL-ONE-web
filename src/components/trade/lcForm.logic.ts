@@ -63,7 +63,7 @@ export function emptyLcForm(): LcFormValues {
   return {
     lc_number: '', issuing_bank: '', applicant: '', beneficiary: '', port_of_loading: '', port_of_discharge: '',
     latest_shipment_date: '', expiry_date: '', presentation_days: '21', max_weight_kg: '', amount: '',
-    currency: 'USD', tolerance_pct: '0', partial_shipment: '', bank_holidays: '', memo: '',
+    currency: '', tolerance_pct: '0', partial_shipment: '', bank_holidays: '', memo: '',
   };
 }
 

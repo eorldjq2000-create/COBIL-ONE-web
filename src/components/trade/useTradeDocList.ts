@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useApiClient } from '@/lib/apiClient';
+import { v2Fetch, V2Error } from '@/lib/v2/client';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import { useTradeContext } from './TradeV2Provider';
 import {
   TradeAccessView,
   TradeTab,
@@ -11,13 +13,10 @@ import {
   selectTab as selectTabLogic,
   selectLc as selectLcLogic,
   mergePages,
-  isNotOpen,
-  parseErrorCode,
 } from './tradeDocList.logic';
 
 export function useTradeDocList(params: { access: TradeAccessView }) {
   const { access } = params;
-  const apiFetch = useApiClient();
 
   const [rows, setRows] = useState<ListRow[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'closed'>(
@@ -54,27 +53,7 @@ export function useTradeDocList(params: { access: TradeAccessView }) {
 
     try {
       const req = buildListRequest({ tab: tabState.tab, lcId: tabState.lcId, cursor });
-      const res = await apiFetch(req.url, req.init);
-      if (!aliveRef.current || currentSeq !== seqRef.current) return;
-
-      if (!res.ok) {
-        let code: string | undefined;
-        try {
-          code = parseErrorCode(await res.json());
-        } catch {
-          code = undefined;
-        }
-        if (isNotOpen(code)) {
-          setStatus('closed');
-        } else {
-          setStatus('error');
-        }
-        setErrorCode(code);
-        if (isMore) setLoadingMore(false);
-        return;
-      }
-
-      const json = await res.json();
+      const json = await v2Fetch<unknown>(req.url);
       if (!aliveRef.current || currentSeq !== seqRef.current) return;
 
       const parsed = parseListResponse(json);
@@ -93,17 +72,25 @@ export function useTradeDocList(params: { access: TradeAccessView }) {
         setStatus('ready');
       }
       setNextCursor(parsed.nextCursor);
-    } catch {
+    } catch (err) {
       if (!aliveRef.current || currentSeq !== seqRef.current) return;
-      setStatus('error');
-      setErrorCode(undefined);
+      const code = err instanceof V2Error ? String(err.status) : undefined;
+      setStatus(code === '403' ? 'closed' : 'error');
+      setErrorCode(code);
       if (isMore) setLoadingMore(false);
     }
-  }, [access.v, access.w, tabState.tab, tabState.lcId, apiFetch]);
+  }, [access.v, access.w, tabState.tab, tabState.lcId]);
 
   useEffect(() => {
     fetchList(null, false);
   }, [fetchList]);
+
+  const reload = useCallback(() => {
+    fetchList(null, false);
+  }, [fetchList]);
+
+  const { companyId } = useTradeContext();
+  useV2Realtime(companyId, ['trade_document'], reload);
 
   useEffect(() => {
     if (!access.v) return;
@@ -111,9 +98,7 @@ export function useTradeDocList(params: { access: TradeAccessView }) {
     const fetchLcs = async () => {
       try {
         const req = buildLcListRequest();
-        const res = await apiFetch(req.url, req.init);
-        if (!active || !res.ok) return;
-        const json = await res.json();
+        const json = await v2Fetch<unknown>(req.url);
         if (!active) return;
         const parsed = parseLcListResponse(json);
         if (parsed.ok) setLcs(parsed.lcs);
@@ -125,7 +110,7 @@ export function useTradeDocList(params: { access: TradeAccessView }) {
     return () => {
       active = false;
     };
-  }, [access.v, apiFetch]);
+  }, [access.v]);
 
   const selectTab = useCallback((newTab: TradeTab) => {
     setTabState(prev => selectTabLogic(prev, newTab));
@@ -140,10 +125,6 @@ export function useTradeDocList(params: { access: TradeAccessView }) {
       fetchList(nextCursor, true);
     }
   }, [nextCursor, loadingMore, fetchList]);
-
-  const reload = useCallback(() => {
-    fetchList(null, false);
-  }, [fetchList]);
 
   return {
     rows,

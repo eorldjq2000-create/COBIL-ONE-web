@@ -16,34 +16,16 @@ const t = (k: string) => k;
 const noop = () => {};
 
 const sampleShipment: ImportShipment = {
-  id: 'imp-1',
-  shipment_no: 'IM-261104-0001',
-  po_ids: ['PO-1'],
-  supplier_id: 'S1',
+  id: '11111111-1111-4111-8111-111111111111',
+  row_version: 1,
+  document_no: 'IM-261104-0001',
+  supplier_id: '22222222-2222-4222-8222-222222222222',
   supplier_name: 'ACME Corp',
-  currency: 'USD',
-  fx_rate_at_po: 1380,
-  bl_no: 'MSKU1234',
-  eta: '2026-11-20',
-  lines: [
-    {
-      item_id: 'it1',
-      item_name: '센서A',
-      qty: 1000,
-      unit_price_foreign: 10,
-      amount_foreign: 10000,
-      goods_amount_krw: 13800000,
-      allocated_duty_krw: 1104000,
-      allocated_cost_krw: 1524000,
-      landed_unit_cost_krw: 15324,
-    },
-  ],
-  costs: [],
-  allocation_method: 'VALUE',
-  status: 'CLEARED',
-  trade_doc_ids: [],
-  created_at: null,
-  created_by: 'u1',
+  incoterm: 'FOB',
+  vessel_or_flight: 'MSKU1234',
+  shipped_on: '2026-11-04',
+  arrived_on: '2026-11-20',
+  status: 'CUSTOMS_CLEARED',
 };
 
 describe('Import UI Formatters and Static Render', () => {
@@ -54,13 +36,13 @@ describe('Import UI Formatters and Static Render', () => {
   });
 
   it('ImportStatusBadge renders correct badge label', () => {
-    const html1 = renderToStaticMarkup(React.createElement(ImportStatusBadge, { status: 'ORDERED', t }));
-    expect(html1).toContain('발주완료');
+    const html1 = renderToStaticMarkup(React.createElement(ImportStatusBadge, { status: 'PLANNED', t }));
+    expect(html1).toContain('선적 예정');
 
-    const html2 = renderToStaticMarkup(React.createElement(ImportStatusBadge, { status: 'CLEARED', t }));
+    const html2 = renderToStaticMarkup(React.createElement(ImportStatusBadge, { status: 'CUSTOMS_CLEARED', t }));
     expect(html2).toContain('통관완료');
 
-    const html3 = renderToStaticMarkup(React.createElement(ImportStatusBadge, { status: 'CLOSED', t }));
+    const html3 = renderToStaticMarkup(React.createElement(ImportStatusBadge, { status: 'SETTLED', t }));
     expect(html3).toContain('정산마감');
   });
 
@@ -95,6 +77,7 @@ describe('Import UI Formatters and Static Render', () => {
     );
     expect(html).toContain('IM-261104-0001');
     expect(html).toContain('ACME Corp');
-    expect(html).toContain('1380 원');
+    expect(html).toContain('통관완료');
+    expect(html).toContain('목록으로');
   });
 });

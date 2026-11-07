@@ -31,6 +31,7 @@ export default function LcForm(props: LcFormProps) {
   const [apiError, setApiError] = useState<LcApiError | null>(null);
 
   const set = (f: LcField, v: string) => setValues(prev => ({ ...prev, [f]: v }));
+  const hasEmptyRequired = Array.from(REQUIRED).some(f => !values[f]?.trim());
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,7 +101,7 @@ export default function LcForm(props: LcFormProps) {
               className="min-h-[44px] px-4 py-2 border border-gray-300 rounded-md text-gray-700 dark:text-neutral-300 hover:bg-gray-50">
               {t('취소')}
             </button>
-            <button type="submit" disabled={busy}
+            <button type="submit" disabled={busy || hasEmptyRequired}
               className="min-h-[44px] px-4 py-2 bg-blue-600 text-white rounded-md font-medium hover:bg-blue-700 disabled:opacity-50">
               {busy ? t('저장 중...') : t('저장')}
             </button>

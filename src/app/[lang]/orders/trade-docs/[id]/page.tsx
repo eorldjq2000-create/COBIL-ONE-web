@@ -1,85 +1,48 @@
 'use client';
 
-import React, { use, useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import SubscriptionGuard from '@/components/SubscriptionGuard';
 import { hasPermission } from '@/utils/permissions/clientPermissions';
 import { deriveAccess } from '@/components/trade/tradeDocList.logic';
-import { actions, summaryCounts, blockerText, detailErrorText } from '@/components/trade/tradeDocDetail.logic';
-import { isYmd } from '@/components/trade/tradeDetailRequests';
 import { useTradeDoc } from '@/components/trade/useTradeDoc';
-import { useTradeDocPanels } from '@/components/trade/useTradeDocPanels';
-import TradeDocHeader from '@/components/trade/TradeDocHeader';
-import ReviewSplit from '@/components/trade/ReviewSplit';
-import FieldPanel from '@/components/trade/FieldPanel';
-import LcCheckTable from '@/components/trade/LcCheckTable';
+import TradeV2Provider from '@/components/trade/TradeV2Provider';
 
 function TradeDocDetailContent({ id }: { id: string }) {
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const router = useLocalizedRouter();
 
-  const access = useMemo(() => deriveAccess({
+  const access = deriveAccess({
     role: appUser?.role,
     canWriteSales: hasPermission(appUser, 'canWriteSales'),
     canManageWarehouse: hasPermission(appUser, 'canManageWarehouse'),
     canViewSales: hasPermission(appUser, 'canViewSales'),
-  }), [appUser]);
+  });
 
-  const role = appUser?.role ?? undefined;
-  const tradeDoc = useTradeDoc(id, access, role);
-  const panels = useTradeDocPanels(tradeDoc.doc, access);
-
-  const [page, setPage] = useState(1);
-  const [focusedField, setFocusedField] = useState<string | null>(null);
-  const [withOthers, setWithOthers] = useState(true);
-  const [presentationDate, setPresentationDate] = useState('');
+  const { doc, status, errorCode, busy, deleted, remove, reload } = useTradeDoc(id, access, appUser?.role ?? undefined);
 
   const goBack = useCallback(() => router.push('/orders/trade-docs'), [router]);
 
   useEffect(() => {
-    if (tradeDoc.deleted) router.push('/orders/trade-docs');
-  }, [tradeDoc.deleted, router]);
+    if (deleted) router.push('/orders/trade-docs');
+  }, [deleted, router]);
 
-  const doc = tradeDoc.doc;
-  const act = useMemo(() => (doc ? actions(doc, access, role) : null), [doc, access, role]);
-  const counts = useMemo(() => (doc ? summaryCounts(doc) : null), [doc]);
-  const blockerTexts = useMemo(
-    () => (tradeDoc.blockers ? tradeDoc.blockers.map((b) => blockerText(b, t)) : []),
-    [tradeDoc.blockers, t]
-  );
-
-  const handleFocusField = useCallback((name: string) => {
-    setFocusedField(name);
-    const f = doc?.fields[name];
-    if (f && typeof f.page === 'number') setPage(f.page);
-  }, [doc]);
-
-  const handleConfirm = useCallback(async () => {
-    const pDate = presentationDate.trim();
-    await tradeDoc.confirm({
-      presentationDate: pDate && isYmd(pDate) ? pDate : undefined,
-      docRefs: panels.lcState.docRefs && panels.lcState.docRefs.length > 0 ? panels.lcState.docRefs : undefined,
-    });
-  }, [presentationDate, panels.lcState.docRefs, tradeDoc]);
-
-  if (tradeDoc.status === 'loading') {
+  if (status === 'loading') {
     return (
       <div className="container mx-auto px-4 py-8 max-w-7xl animate-pulse space-y-4">
         <div className="h-8 bg-neutral-200 rounded w-1/4" />
         <div className="h-24 bg-neutral-100 rounded" />
-        <div className="h-96 bg-neutral-100 rounded" />
       </div>
     );
   }
 
-  if (tradeDoc.status === 'notFound' || tradeDoc.status === 'closed') {
-    const msg = tradeDoc.status === 'notFound' ? t('서류를 찾을 수 없습니다') : t('무역 서류 인식은 준비 중입니다.');
+  if (status === 'notFound') {
     return (
       <div className="container mx-auto px-4 py-16 max-w-lg text-center space-y-4">
-        <p className="text-neutral-700 font-semibold">{msg}</p>
+        <p className="text-neutral-700 font-semibold">{t('서류를 찾을 수 없습니다')}</p>
         <button type="button" onClick={goBack} className="px-4 py-2 bg-neutral-800 text-white rounded text-sm min-h-[44px]">
           {t('목록으로')}
         </button>
@@ -87,14 +50,25 @@ function TradeDocDetailContent({ id }: { id: string }) {
     );
   }
 
-  if (tradeDoc.status === 'error' || !doc || !act || !counts) {
+  if (status === 'closed') {
+    return (
+      <div className="container mx-auto px-4 py-16 max-w-lg text-center space-y-4">
+        <p className="text-neutral-700 font-semibold">{t('무역 서류를 조회할 권한이 없습니다.')}</p>
+        <button type="button" onClick={goBack} className="px-4 py-2 border rounded text-sm min-h-[44px]">
+          {t('목록으로')}
+        </button>
+      </div>
+    );
+  }
+
+  if (status === 'error' || !doc) {
     return (
       <div className="container mx-auto px-4 py-16 max-w-lg text-center space-y-4">
         <div className="p-4 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
-          {detailErrorText(tradeDoc.errorCode, t)}
+          {errorCode ? `${t('오류 코드')}: ${errorCode}` : t('처리 중 오류가 발생했습니다')}
         </div>
         <div className="flex justify-center gap-2">
-          <button type="button" onClick={tradeDoc.reload} className="px-4 py-2 bg-primary-600 text-white rounded text-sm min-h-[44px]">
+          <button type="button" onClick={reload} className="px-4 py-2 bg-primary-600 text-white rounded text-sm min-h-[44px]">
             {t('다시 시도')}
           </button>
           <button type="button" onClick={goBack} className="px-4 py-2 border rounded text-sm min-h-[44px]">
@@ -105,91 +79,89 @@ function TradeDocDetailContent({ id }: { id: string }) {
     );
   }
 
-  if (doc.status === 'UPLOADED' || doc.status === 'UPLOADING' || doc.status === 'EXTRACTING' || doc.status === 'RETRYING') {
-    return (
-      <div className="container mx-auto px-4 py-12 max-w-2xl">
-        <div className="p-6 bg-white dark:bg-neutral-950 border border-neutral-200 rounded-xl space-y-4">
-          <p className="text-sm text-neutral-700">{t('아직 읽는 중이거나 읽기 전입니다. 목록에서 읽기를 시작하세요')}</p>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={goBack} className="px-3 py-1.5 border rounded text-xs min-h-[44px]">{t('목록으로')}</button>
-            {act.remove && (
-              <button type="button" disabled={tradeDoc.busy} onClick={tradeDoc.remove} className="px-3 py-1.5 bg-red-600 text-white rounded text-xs min-h-[44px]">{t('삭제')}</button>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (doc.status === 'FAILED') {
-    return (
-      <div className="container mx-auto px-4 py-12 max-w-2xl">
-        <div className="p-6 bg-white dark:bg-neutral-950 border border-red-200 rounded-xl space-y-4">
-          <p className="text-sm font-semibold text-red-700">{t('읽지 못한 서류입니다')}</p>
-          {doc.error?.code && <p className="text-xs text-neutral-600">{detailErrorText(doc.error.code, t)}</p>}
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={goBack} className="px-3 py-1.5 border rounded text-xs min-h-[44px]">{t('목록으로')}</button>
-            {act.remove && (
-              <button type="button" disabled={tradeDoc.busy} onClick={tradeDoc.remove} className="px-3 py-1.5 bg-red-600 text-white rounded text-xs min-h-[44px]">{t('삭제')}</button>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (doc.status === 'VOID') {
-    return (
-      <div className="container mx-auto px-4 py-12 max-w-2xl">
-        <div className="p-6 bg-white dark:bg-neutral-950 border border-neutral-200 rounded-xl space-y-4">
-          <p className="text-sm font-semibold text-neutral-800">{t('취소된 서류입니다')}</p>
-          <p className="text-xs text-neutral-600">{t('사유')}: <span className="font-mono">{doc.void_reason ?? '—'}</span></p>
-          <button type="button" onClick={goBack} className="px-3 py-1.5 border rounded text-xs min-h-[44px]">{t('목록으로')}</button>
-        </div>
-      </div>
-    );
-  }
-
-  const pError = Boolean(presentationDate.trim() && !isYmd(presentationDate.trim()));
-  const lcNode = act.lcPanel ? (
-    <LcCheckTable
-      t={t} state={panels.lcState} lcNumber={panels.lcNumber ?? t('신용장')} otherDocs={panels.lcDocs}
-      withOthers={withOthers} onWithOthers={setWithOthers}
-      presentationDate={presentationDate} onPresentationDate={setPresentationDate} presentationError={pError}
-      canSave={access.sw && doc.status === 'CONFIRMED' && panels.lcState.status === 'ready'}
-      onRun={() => panels.runLcCheck({ presentationDate, withOthers })}
-      onSave={() => panels.saveLcCheck({ presentationDate, withOthers })}
-    />
-  ) : null;
-
   return (
-    <div className="container mx-auto px-4 py-6 max-w-7xl space-y-6">
-      <TradeDocHeader
-        t={t} doc={doc} counts={counts} actions={act} busy={tradeDoc.busy} blockerTexts={blockerTexts}
-        onConfirm={handleConfirm} onRemove={tradeDoc.remove} onVoid={tradeDoc.voidDoc}
-        onTracking={panels.loadTracking} trackingState={panels.tracking} onBack={goBack}
-      />
-      <ReviewSplit
-        t={t} doc={doc} filesState={panels.files} onLoadFile={panels.loadFile}
-        page={page} onPage={setPage} lcPanel={act.lcPanel} lcTable={lcNode}
-      >
-        <FieldPanel
-          t={t} doc={doc} canEdit={act.edit && !tradeDoc.busy} busy={tradeDoc.busy}
-          onEdit={tradeDoc.editField} onConfirm={tradeDoc.confirmField}
-          onOverride={tradeDoc.overrideField} onBulk={tradeDoc.bulkConfirm}
-          focusedField={focusedField} onFocusField={handleFocusField}
-        />
-      </ReviewSplit>
-      {act.lcPanel && <div className="hidden lg:block">{lcNode}</div>}
+    <div className="container mx-auto px-4 py-6 max-w-4xl space-y-6">
+      <div className="flex items-center justify-between border-b pb-4">
+        <div>
+          <h1 className="text-xl font-bold">{t('무역 서류 상세')}</h1>
+          <p className="text-sm text-neutral-500 font-mono">{doc.document_no}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={goBack} className="px-3 py-1.5 border rounded text-sm min-h-[44px]">
+            {t('목록으로')}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void remove()}
+            className="px-3 py-1.5 bg-red-600 text-white rounded text-sm min-h-[44px] hover:bg-red-700 disabled:opacity-50"
+          >
+            {t('삭제')}
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-neutral-950 border rounded-lg p-5 space-y-4">
+        <h2 className="font-semibold text-base">{t('기본 정보')}</h2>
+        <dl className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <div>
+            <dt className="text-neutral-500">{t('서류 번호')}</dt>
+            <dd className="font-mono font-medium">{doc.document_no}</dd>
+          </div>
+          <div>
+            <dt className="text-neutral-500">{t('무역 구분')}</dt>
+            <dd className="font-medium">{doc.trade_type}</dd>
+          </div>
+          <div>
+            <dt className="text-neutral-500">{t('서류 종류')}</dt>
+            <dd className="font-medium">{doc.document_type}</dd>
+          </div>
+          <div>
+            <dt className="text-neutral-500">{t('상태')}</dt>
+            <dd className="font-medium">{doc.status}</dd>
+          </div>
+          <div>
+            <dt className="text-neutral-500">{t('파일 ID')}</dt>
+            <dd className="font-mono">{doc.file_object_id ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-neutral-500">{t('등록일')}</dt>
+            <dd>{doc.created_at ? String(doc.created_at) : '—'}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div className="p-4 bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm text-neutral-600 dark:text-neutral-400">
+        <p className="font-medium">{t('필드 심사는 준비 중입니다.')}</p>
+        <p className="text-xs text-neutral-500 mt-1">{t('추출된 필드 검증 및 OCR 데이터 심사 기능은 추후 제공될 예정입니다.')}</p>
+      </div>
     </div>
   );
 }
 
-export default function TradeDocDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
+export default function TradeDocDetailPage({ params }: { params: Promise<{ id: string }> | { id: string } }) {
+  const [resolvedId, setResolvedId] = useState<string | null>(() => {
+    if ('id' in params && typeof params.id === 'string') return params.id;
+    return null;
+  });
+
+  useEffect(() => {
+    if ('then' in params && typeof (params as Promise<{ id: string }>).then === 'function') {
+      void (params as Promise<{ id: string }>).then((p) => setResolvedId(p.id));
+    } else if ('id' in params) {
+      setResolvedId((params as { id: string }).id);
+    }
+  }, [params]);
+
+  if (!resolvedId) {
+    return <div role="status">Loading...</div>;
+  }
+
   return (
     <SubscriptionGuard feature="trade">
-      <TradeDocDetailContent id={id} />
+      <TradeV2Provider>
+        <TradeDocDetailContent id={resolvedId} />
+      </TradeV2Provider>
     </SubscriptionGuard>
   );
 }

@@ -10,6 +10,7 @@ import { useTradeDocList } from '@/components/trade/useTradeDocList';
 import { useTradeUpload } from '@/components/trade/useTradeUpload';
 import TradeDocList from '@/components/trade/TradeDocList';
 import TradeUpload from '@/components/trade/TradeUpload';
+import TradeV2Provider from '@/components/trade/TradeV2Provider';
 
 function TradeDocsContent() {
   const { t } = useLanguage();
@@ -91,7 +92,9 @@ function TradeDocsContent() {
 export default function TradeDocsPage() {
   return (
     <SubscriptionGuard feature="trade">
-      <TradeDocsContent />
+      <TradeV2Provider>
+        <TradeDocsContent />
+      </TradeV2Provider>
     </SubscriptionGuard>
   );
 }
