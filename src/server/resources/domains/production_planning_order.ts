@@ -126,7 +126,7 @@ export const costRunResource: ResourceDef = {
     input_snapshot: jsonObject(),
     formula_version: text(),
   }).partial().strict(),
-  listColumns: ['document_no', 'period_start', 'period_end', 'formula_version', 'status'],
+  listColumns: ['document_no', 'period_start', 'period_end', 'formula_version', 'total_actual_cost_krw', 'status'],
   filters: ['status', 'period_start'],
   ...stateful('DRAFT', { DRAFT: ['CALCULATED'], CALCULATED: ['POSTED'] }),
   cancellable: true,
