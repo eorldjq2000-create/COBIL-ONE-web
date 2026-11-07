@@ -131,6 +131,7 @@ export const severancePaysResource: ResourceDef = {
   table: 'severance_pay',
   resourceType: 'payroll_severance_pay',
   readOnly: true,
+  hiddenColumns: ['calculation_base_json'],
   createSchema: noCreate,
   listColumns: [
     'resignation_id',
