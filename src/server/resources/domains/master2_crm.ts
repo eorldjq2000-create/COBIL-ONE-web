@@ -49,6 +49,7 @@ export const master2CrmResources: ResourceDef[] = [
     name: 'crm-leads',
     table: 'crm_lead',
     resourceType: 'crm_lead',
+    hiddenColumns: ['normalized_email'],
     createSchema: leadCreate,
     updateSchema: upd(leadCreate, 'lead_no', 'converted_party_id', 'idempotency_key'),
     listColumns: ['lead_no', 'name', 'source', 'status', 'converted_party_id', 'created_at'],

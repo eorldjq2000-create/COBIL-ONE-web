@@ -11,6 +11,7 @@ export function registerResources(defs: ResourceDef[]): void {
       );
     }
     if (registry.has(def.name)) {
+      if (registry.get(def.name) === def) continue;
       throw new Error(`이미 등록된 자원 이름입니다: ${def.name}`);
     }
     registry.set(def.name, def);

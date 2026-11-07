@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { ResourceDef } from '../types';
 import { uuid, txt, date, krw, int4 } from './inventory_logistics_zod';
 
-// ??? ?? 8? ? ???????????? (3? ???)
+// 도메인 지도 8절: 운임·택배 계약·택배 오류 자원 3개.
 
 const freightCreate = z
   .object({ shipment_id: uuid(), amount_krw: krw(true), cost_type: txt() })
@@ -35,6 +35,7 @@ export const parcelResources: ResourceDef[] = [
     updateSchema: freightCreate.pick({ cost_type: true }).partial().strict(),
     listColumns: ['shipment_id', 'amount_krw', 'cost_type', 'status'],
     filters: ['shipment_id', 'status'],
+    editableStatuses: ['ESTIMATED'],
     cancellable: true,
   },
   {

@@ -19,7 +19,7 @@ const tradeDocument: ResourceDef = {
   name: 'trade-documents',
   table: 'trade_document',
   resourceType: 'trade_document',
-  hiddenColumns: ['source_hash'],
+  hiddenColumns: ['source_hash', 'extracted_fields'],
   ...schemas(
     {
       trade_type: z.enum(['IMPORT', 'EXPORT']),

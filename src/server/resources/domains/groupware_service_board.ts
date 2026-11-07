@@ -123,6 +123,7 @@ export const groupwareBoardResources: ResourceDef[] = [
       'status',
     ],
     filters: ['organizer_id', 'status'],
+    editableStatuses: ['TENTATIVE'],
     cancellable: true,
   },
   {
@@ -140,11 +141,12 @@ export const groupwareBoardResources: ResourceDef[] = [
     name: 'meetings',
     table: 'meeting',
     resourceType: 'meeting',
+    readOnly: true,
     createSchema: meetingCreate,
     updateSchema: updateOf(meetingCreate, ['title', 'minutes']),
     listColumns: ['calendar_event_id', 'title', 'status', 'created_at'],
     filters: ['calendar_event_id', 'status'],
-    cancellable: true,
+    cancellable: false,
   },
   {
     name: 'message-threads',
