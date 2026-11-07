@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bankbudgetpayrollResources as resources } from '../../src/server/resources/domains/bank_budget_payroll';
-import { registerResources } from '../../src/server/resources';
+import { registerResources, getResource } from '../../src/server/resources';
 import { GET as list } from '../../src/app/api/v2/r/[resource]/route';
 import { makeReq } from './fixtures/pgr3_0_fixture';
 import { closeLaneDb, initLaneDb, type LaneEnv } from './fixtures/pgr3_6_env';
@@ -37,8 +37,10 @@ describe('PGR3-6 등록 전수 검사', () => {
       .toEqual([...map.tables].sort());
     expect(new Set(resources.map((def) => def.name)).size).toBe(resources.length);
     expect(new Set(resources.map((def) => def.table)).size).toBe(resources.length);
-    expect(() => registerResources(resources)).toThrow(/이미 등록/);
+    expect(() => registerResources(resources)).not.toThrow();
     for (const def of resources) {
+      expect(getResource(def.name)).toBe(def);
+      expect(() => registerResources([{ ...def }])).toThrow(/이미 등록된 자원 이름/);
       expect(def.resourceType, def.table).toBe(def.table);
       expect(def.name).toBe(`${def.table.replaceAll('_', '-')}s`);
       const result = await env.admin.query<Column>(

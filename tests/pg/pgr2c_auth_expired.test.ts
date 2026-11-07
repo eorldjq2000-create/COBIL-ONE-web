@@ -35,10 +35,10 @@ describe('PGR2C: 만료 토큰 거부 및 만료 경계 시험', () => {
 
   it('경계 시험: exp = 지금 + 5초 -> 통과', async () => {
     const nowSec = Math.floor(Date.now() / 1000);
-    const userId = crypto.randomUUID();
+    const user_id = crypto.randomUUID();
     const token = await new jose.SignJWT({ email: 'valid@example.com' })
       .setProtectedHeader({ alg: 'RS256' })
-      .setSubject(userId)
+      .setSubject(user_id)
       .setAudience(testAudience)
       .setIssuer(testIssuer)
       .setIssuedAt(nowSec)
@@ -46,7 +46,7 @@ describe('PGR2C: 만료 토큰 거부 및 만료 경계 시험', () => {
       .sign(privateKey);
 
     const authUser = await verifyAccessToken(token);
-    expect(authUser.id).toBe(userId);
+    expect(authUser.id).toBe(user_id);
     expect(authUser.email).toBe('valid@example.com');
   });
 

@@ -60,10 +60,12 @@ describe('PGR3-9: 등록 전수 검사 (Registration Audit)', () => {
     await cleanupTestDb(env?.testDbName);
   });
 
-  it('자원 재등록 시 이름 중복 에러를 던진다', () => {
-    expect(() => registerResources(subscriptionaiportalResources)).toThrow(
-      /이미 등록된 자원 이름/
-    );
+  it('같은 객체 재등록은 허용하고 같은 이름의 다른 객체는 거부한다', () => {
+    expect(() => registerResources(subscriptionaiportalResources)).not.toThrow();
+    for (const def of subscriptionaiportalResources) {
+      expect(getResource(def.name)).toBe(def);
+      expect(() => registerResources([{ ...def }])).toThrow(/이미 등록된 자원 이름/);
+    }
   });
 
   it('ⓐ 도메인 지도 29·30·31절 테이블 집합과 등록 테이블 집합이 정확히 일치한다', () => {

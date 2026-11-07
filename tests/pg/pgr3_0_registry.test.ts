@@ -34,9 +34,11 @@ describe('PGR3-0: Resource Registry', () => {
     expect(retrieved).toBeNull();
   });
 
-  it('중복된 자원 이름 등록 시 에러를 던진다', () => {
+  it('같은 객체 재등록은 허용하고 같은 이름의 다른 객체는 거부한다', () => {
     registerResources([dummyDef]);
-    expect(() => registerResources([dummyDef])).toThrow(
+    expect(() => registerResources([dummyDef])).not.toThrow();
+    expect(getResource(dummyDef.name)).toBe(dummyDef);
+    expect(() => registerResources([{ ...dummyDef }])).toThrow(
       /이미 등록된 자원 이름/
     );
   });

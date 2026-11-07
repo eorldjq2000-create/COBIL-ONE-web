@@ -157,7 +157,7 @@ describe('PGR3-8: 그룹웨어·서비스 자원 등록 전수 검사 (24~28절)
     }
   });
 
-  it('readOnly 목록은 의도한 9개 (규칙 ②·③)', () => {
+  it('readOnly 목록은 의도한 10개 (규칙 ②·③)', () => {
     const ro = groupwareserviceResources
       .filter((d) => d.readOnly)
       .map((d) => d.table)
@@ -167,6 +167,7 @@ describe('PGR3-8: 그룹웨어·서비스 자원 등록 전수 검사 (24~28절)
       'doc_version',
       'helpdesk_assignment',
       'helpdesk_comment',
+      'meeting',
       'rental_deposit',
       'rental_invoice_link',
       'service_charge',
