@@ -36,6 +36,7 @@ const allocationCreate = z
 const balanceCreate = z
   .object({
     item_id: uuid(),
+    warehouse_id: uuid().nullish(),
     location_id: uuid(),
     lot_id: uuid().nullish(),
     serial_id: uuid().nullish(),
@@ -110,6 +111,7 @@ export const ledgerResources: ResourceDef[] = [
     createSchema: balanceCreate,
     listColumns: [
       'item_id',
+      'warehouse_id',
       'location_id',
       'lot_id',
       'serial_id',
@@ -117,7 +119,7 @@ export const ledgerResources: ResourceDef[] = [
       'reserved',
       'hold',
     ],
-    filters: ['item_id', 'location_id'],
+    filters: ['item_id', 'warehouse_id', 'location_id', 'on_hand', 'reserved'],
     cancellable: false,
   },
   {
