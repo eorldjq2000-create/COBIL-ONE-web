@@ -7,6 +7,7 @@ import { useImportShipments } from '@/components/trade/imports/useImportShipment
 import ImportShipmentList from '@/components/trade/imports/ImportShipmentList';
 import ImportDetailView from '@/components/trade/imports/ImportDetailView';
 import ImportCreateModal from '@/components/trade/imports/ImportCreateModal';
+import TradeV2Provider from '@/components/trade/TradeV2Provider';
 
 function ImportsContent() {
   const { t } = useLanguage();
@@ -66,7 +67,9 @@ function ImportsContent() {
 export default function ImportsPage() {
   return (
     <SubscriptionGuard feature="trade">
-      <ImportsContent />
+      <TradeV2Provider>
+        <ImportsContent />
+      </TradeV2Provider>
     </SubscriptionGuard>
   );
 }

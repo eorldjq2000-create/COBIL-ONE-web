@@ -17,14 +17,25 @@ const stored = {
 
 describe('lcRequests', () => {
   it('builds list/create/update/delete requests with encoded ids and idempotency key', () => {
-    expect(buildLcRowsRequest()).toEqual({ url: '/api/trade/letters-of-credit', init: { method: 'GET' } });
-    const body = { lc_number: 'A1' } as LcBody;
+    expect(buildLcRowsRequest()).toEqual({ url: '/api/v2/r/letter-of-credits', init: { method: 'GET' } });
+    const body = {
+      lc_number: 'A1',
+      applicant: '11111111-1111-4111-8111-111111111111',
+      currency: 'USD',
+      amount: '2500',
+    } as unknown as LcBody;
     const c = buildLcCreateRequest(body, 'key-1234567890abcdef');
     expect(c.init.method).toBe('POST');
     expect((c.init.headers as Record<string, string>)['Idempotency-Key']).toBe('key-1234567890abcdef');
-    expect(JSON.parse(String(c.init.body))).toEqual({ lc_number: 'A1' });
+    expect(JSON.parse(String(c.init.body))).toEqual({
+      lc_no: 'A1',
+      party_id: '11111111-1111-4111-8111-111111111111',
+      currency_code: 'USD',
+      amount: '2500',
+      expires_on: null,
+    });
     const id = 'A%2FB 1';
-    expect(buildLcUpdateRequest(id, { rev: 1, memo: 'x' }).url).toBe(`/api/trade/letters-of-credit/${encodeURIComponent(id)}`);
+    expect(buildLcUpdateRequest(id, { rev: 1, memo: 'x' }).url).toBe(`/api/v2/r/letter-of-credits/${encodeURIComponent(id)}`);
     expect(buildLcUpdateRequest(id, { rev: 1 }).init.method).toBe('PATCH');
     expect(buildLcDeleteRequest(id).init.method).toBe('DELETE');
   });

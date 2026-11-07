@@ -1,75 +1,44 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import { useTradeContext } from '../TradeV2Provider';
+import { useTradeParties } from '../useTradeParties';
+import { shipmentRow, parseRows, partyName } from '../tradeV2.schemas';
 import type { ImportShipment, ImportShipmentStatus } from './types';
 
 export function useImportShipments() {
-  const [list, setList] = useState<ImportShipment[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const context = useTradeContext();
   const [statusFilter, setStatusFilter] = useState<ImportShipmentStatus | 'ALL'>('ALL');
-  const [keyword, setKeyword] = useState<string>('');
+  const [keyword, setKeyword] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-
-  const fetchList = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const url = '/api/trade/imports';
-      const res = await fetch(url);
-      if (!res.ok) {
-        throw new Error(`HTTP error ${res.status}`);
-      }
-      const data = await res.json();
-      if (data.success && Array.isArray(data.list)) {
-        setList(data.list);
-      }
-    } catch {
-      setError('수입 목록을 불러오지 못했습니다.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchList();
-  }, [fetchList]);
-
-  const filteredList = useMemo(() => {
-    return list.filter((item) => {
-      const matchStatus = statusFilter === 'ALL' || item.status === statusFilter;
-      if (!matchStatus) return false;
-      if (!keyword.trim()) return true;
-      const kw = keyword.toLowerCase();
-      const no = (item.shipment_no || '').toLowerCase();
-      const supp = (item.supplier_name || '').toLowerCase();
-      const bl = (item.bl_no || '').toLowerCase();
-      return no.includes(kw) || supp.includes(kw) || bl.includes(kw);
-    });
-  }, [list, statusFilter, keyword]);
-
-  const selectedShipment = useMemo(() => {
-    if (!selectedId) return null;
-    return list.find((item) => item.id === selectedId) || null;
-  }, [list, selectedId]);
-
-  const updateLocalShipment = useCallback((updated: ImportShipment) => {
-    setList((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-  }, []);
-
+  const [offset, setOffset] = useState(0);
+  const query = useV2List<unknown>('import-shipments', {
+    limit: 200, offset, filters: statusFilter === 'ALL' ? {} : { status: statusFilter },
+  }, context);
+  const parties = useTradeParties();
+  useV2Realtime(context.companyId, ['import_shipment'], query.refetch);
+  const parsed = useMemo(() => {
+    try { return { rows: parseRows(shipmentRow, query.data ?? []), invalid: false }; }
+    catch { return { rows: [], invalid: true }; }
+  }, [query.data]);
+  const rawList: ImportShipment[] = parsed.rows.map(shipment => ({
+    ...shipment, supplier_name: partyName(parties.rows, shipment.supplier_id),
+  }));
+  const kw = keyword.trim().toLowerCase();
+  const list = rawList.filter(shipment => !kw || [shipment.document_no, shipment.supplier_name, shipment.vessel_or_flight ?? '']
+    .some(value => value.toLowerCase().includes(kw)));
+  const reload = useCallback(() => { void query.refetch(); }, [query.refetch]);
   return {
-    list: filteredList,
-    rawList: list,
-    loading,
-    error,
-    statusFilter,
-    setStatusFilter,
-    keyword,
-    setKeyword,
-    selectedId,
-    setSelectedId,
-    selectedShipment,
-    reload: fetchList,
-    updateLocalShipment,
+    list, rawList, loading: query.loading || parties.loading,
+    error: query.error || parsed.invalid || parties.failed ? '수입 목록을 불러오지 못했습니다.' : null,
+    statusFilter, setStatusFilter: (status: ImportShipmentStatus | 'ALL') => { setOffset(0); setStatusFilter(status); },
+    keyword, setKeyword, selectedId, setSelectedId,
+    selectedShipment: rawList.find(shipment => shipment.id === selectedId) ?? null,
+    reload, updateLocalShipment: (_updated: ImportShipment) => reload(),
+    offset, previousPage: () => { setSelectedId(null); setOffset(value => Math.max(0, value - 200)); },
+    nextPage: () => { setSelectedId(null); setOffset(value => value + 200); },
+    hasNextPage: parsed.rows.length === 200,
   };
 }
