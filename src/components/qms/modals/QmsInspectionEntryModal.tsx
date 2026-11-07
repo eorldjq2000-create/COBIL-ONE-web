@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { X, Send } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { apiFetch } from "@/lib/apiClient";
+import { v2List } from "@/lib/v2/client";
 import { useInspectionEntry } from "@/hooks/qms/useInspectionEntry";
 import type { QmsSpec } from "@/lib/qms/qmsSpecTypes";
 import { QmsInspectionEntryTable } from "./QmsInspectionEntryTable";
@@ -36,8 +36,8 @@ export function QmsInspectionEntryModal({
 
   const itemData = (inspection?.item as Record<string, unknown>) || {};
   const itemKey = String(itemData.sku_code || itemData.item_id || inspection?.item_code || "");
-  const inspType = String(inspection?.inspection_type || "INCOMING");
-  const lotSize = Number(inspection?.lot_size || 1);
+  const rawLotSize = inspection?.lot_size;
+  const lotSize = rawLotSize !== undefined && rawLotSize !== null && rawLotSize !== "" ? Number(rawLotSize) : 0;
   const inspectionId = String(inspection?.id || "");
 
   useEffect(() => {
@@ -46,10 +46,9 @@ export function QmsInspectionEntryModal({
     setSpecError(null);
     setCompletedResult(null);
 
-    apiFetch(`/api/qms/specs?item_key=${itemKey}&inspection_type=${inspType}&active=true`)
-      .then((res: Response) => res.json())
-      .then((data: { items?: QmsSpec[] }) => {
-        const found = data.items?.[0] || null;
+    v2List<any>('quality-specs', {})
+      .then((data) => {
+        const found = (data.rows?.[0] as QmsSpec) || null;
         if (!found) {
           setSpecError(t("등록된 활성 검사 기준서가 없습니다. 기준서 관리 탭에서 먼저 기준서를 등록해 주세요."));
         }
@@ -57,7 +56,7 @@ export function QmsInspectionEntryModal({
       })
       .catch(() => setSpecError(t("기준서 조회 중 오류가 발생했습니다.")))
       .finally(() => setSpecLoading(false));
-  }, [isOpen, itemKey, inspType, t]);
+  }, [isOpen, itemKey]);
 
   const { samples, notes, setNotes, initSamples, updateCell, preview, submitting, executeInspection } =
     useInspectionEntry(inspectionId, spec, lotSize, onCompleted);
@@ -121,6 +120,11 @@ export function QmsInspectionEntryModal({
             </div>
           )}
 
+          {lotSize <= 0 && (
+            <div data-testid="qms-lot-size-missing" className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-700 dark:text-amber-300">
+              {t("LOT 수량이 입력되지 않았습니다. 입고/생산 LOT 수량을 먼저 입력해야 검사를 진행할 수 있습니다.")}
+            </div>
+          )}
           {spec && !completedResult && (
             <>
               <div className="flex justify-between items-center">
@@ -170,11 +174,11 @@ export function QmsInspectionEntryModal({
           {spec && !completedResult && (
             <button
               onClick={handleConfirmSubmit}
-              disabled={submitting}
+              disabled={submitting || lotSize <= 0}
               className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold shadow-sm"
             >
               <Send className="w-3.5 h-3.5" />
-              {submitting ? t("판정 처리 중...") : t("판정 확정 및 전송")}
+              {submitting ? t("판정 처리 중...") : lotSize <= 0 ? t("선택하세요") : t("판정 확정 및 전송")}
             </button>
           )}
         </div>

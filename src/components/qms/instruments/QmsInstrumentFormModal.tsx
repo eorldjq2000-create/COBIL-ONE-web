@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import ModalPortal from "@/components/common/ModalPortal";
 import { X, Check } from "lucide-react";
 import { toast } from "sonner";
+import { v2Mutate } from "@/lib/v2/client";
 
 export interface InstrumentItem {
   id?: string;
@@ -68,24 +69,23 @@ export function QmsInstrumentFormModal({ isOpen, onClose, onSuccess, instrument 
 
     setLoading(true);
     try {
-      const url = "/api/qms/instruments";
-      const method = isEdit ? "PATCH" : "POST";
-      const payload = isEdit
-        ? { id: instrument!.id, name, model, serial, location, intervalMonths, status }
-        : { code, name, model, serial, location, intervalMonths };
+      if (isEdit) {
+        await v2Mutate(`/api/v2/r/equipment/${instrument!.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ name: name.trim(), equipment_type: 'INSTRUMENT' }),
+        });
+      } else {
+        await v2Mutate('/api/v2/r/equipment', {
+          method: "POST",
+          body: JSON.stringify({ code: code.trim(), name: name.trim(), equipment_type: 'INSTRUMENT' }),
+        });
+      }
 
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) return toast.error(t("계측기 저장에 실패했습니다."));
       toast.success(isEdit ? t("계측기 정보가 수정되었습니다.") : t("계측기가 등록되었습니다."));
       onSuccess();
       onClose();
-    } catch {
-      toast.error(t("계측기 저장 중 오류가 발생했습니다."));
+    } catch (err: any) {
+      toast.error(err?.message || t("계측기 저장 중 오류가 발생했습니다."));
     } finally {
       setLoading(false);
     }

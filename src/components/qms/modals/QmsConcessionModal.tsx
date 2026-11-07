@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { X, CheckCircle, AlertTriangle, ShieldCheck } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { apiFetch } from "@/lib/apiClient";
+import { v2Mutate } from "@/lib/v2/client";
 import ModalPortal from "@/components/common/ModalPortal";
 import { toast } from "sonner";
 
@@ -25,9 +25,9 @@ export function QmsConcessionModal({ isOpen, onClose, inspection, onSuccess }: Q
   if (!isOpen || !inspection) return null;
 
   const inspectionId = String(inspection.id || "");
-  const inspNumber = String(inspection.inspection_number || inspectionId);
+  const inspNumber = String(inspection.document_no || inspection.inspection_number || inspectionId);
   const defectCount = Number(inspection.defect_count ?? 0);
-  const lotNumber = String((inspection.lot as Record<string, unknown>)?.lot_number || "-");
+  const lotNumber = String(inspection.lot_id || (inspection.lot as Record<string, unknown>)?.lot_number || "-");
 
   const handleSubmit = async (actionType: "APPROVE" | "REQUEST") => {
     if (!reason.trim()) {
@@ -43,24 +43,13 @@ export function QmsConcessionModal({ isOpen, onClose, inspection, onSuccess }: Q
     setSubmitting(true);
     setError(null);
     try {
-      const res = await apiFetch(`/api/qms/inspections/${inspectionId}/concession`, {
+      await v2Mutate(`/api/v2/r/quality-inspections/${inspectionId}/transition`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: actionType === "REQUEST" ? "REQUEST" : undefined,
-          reason: reason.trim(),
-          single_user_override: singleUserOverride,
-          override_reason: overrideReason.trim(),
-        }),
+        body: JSON.stringify({ target_status: "CONCESSION" }),
       });
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || t("특채 처리 실패"));
-      }
-
-      toast.success(actionType === "REQUEST" ? t("특채 요청이 등록되었습니다.") : t("특채(조건부 합격) 승인이 완료되었습니다."));
-      onSuccess?.();
+      toast.success(t("특채 승인이 완료되었습니다."));
+      if (onSuccess) onSuccess();
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("특채 처리 중 오류 발생"));

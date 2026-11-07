@@ -116,10 +116,10 @@ export function QcJudgmentModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !selectedOrder?.bom_id}
               className="px-4 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition disabled:opacity-50"
             >
-              {isSubmitting ? '등록 중...' : t('판정 등록')}
+              {isSubmitting ? t('등록 중...') : !selectedOrder?.bom_id ? t('선택하세요') : t('판정 등록')}
             </button>
           </div>
         </form>

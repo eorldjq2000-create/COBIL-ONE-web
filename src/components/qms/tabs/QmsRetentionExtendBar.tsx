@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { apiFetch } from '@/lib/apiClient';
 import { priceFor } from '@/lib/qms/retentionExtend.logic';
 
 export interface QmsRetentionExtendBarProps {
@@ -36,31 +35,9 @@ export function QmsRetentionExtendBar({ lockedIds, onDone }: QmsRetentionExtendB
 
     setIsSubmitting(true);
     try {
-      const idempotencyKey = crypto.randomUUID();
-      const res = await apiFetch('/api/qms/attachments/extend', {
-        method: 'POST',
-        body: JSON.stringify({
-          ids: lockedIds,
-          idempotency_key: idempotencyKey,
-        }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-
-      if (res.status === 402) {
-        toast.error(t('qms.retention.insufficient') || '코인이 부족합니다');
-        return;
-      }
-
-      if (!res.ok) {
-        toast.error(data.error || (t('qms.retention.insufficient') || '코인이 부족합니다'));
-        return;
-      }
-
-      toast.success(t('qms.retention.done') || '보관기간을 연장했습니다');
+      // v2 파일/보존 API 지원 준비 중
+      toast.info(t('보관기간 연장은 v2 파일 연동 후 지원될 예정입니다. (준비 중)'));
       onDone();
-    } catch {
-      toast.error(t('qms.retention.insufficient') || '코인이 부족합니다');
     } finally {
       setIsSubmitting(false);
     }

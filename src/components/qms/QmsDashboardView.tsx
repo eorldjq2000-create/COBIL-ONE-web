@@ -6,7 +6,6 @@ import { ShieldCheck } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { isModuleAllowed } from "@/lib/subscription/trialRule";
 import { QmsScannerModal } from "./components/QmsScannerModal";
-
 import { QmsStatsCards } from "./components/QmsStatsCards";
 import { QmsInspectionsTab } from "./tabs/QmsInspectionsTab";
 import { QmsNcrsTab } from "./tabs/QmsNcrsTab";
@@ -53,7 +52,7 @@ export default function QmsDashboardView() {
 
   const qms = useQmsDashboard({ onSpecSaved: () => { setShowSpecModal(false); setEditingSpec(null); } });
   const {
-    inspections, ncrs, holds, holdsError, fetchQmsData,
+    inspections, ncrs, holds, error, holdsError, fetchQmsData,
     showScanner, setShowScanner, showInspModal, setShowInspModal, showNcrModal, setShowNcrModal, showHoldModal, setShowHoldModal,
     inspForm, setInspForm, ncrForm, setNcrForm, holdForm, setHoldForm,
     handleScanResult, handleCreateInspection, handleCreateNcr, handleHoldLot, handleReleaseHold, handleDisposition, handleSaveSpec,
@@ -73,40 +72,36 @@ export default function QmsDashboardView() {
         </div>
       </div>
 
+      {error && (
+        <div data-testid="qms-fetch-error" className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-lg text-xs text-rose-600 dark:text-rose-400">
+          {error}
+        </div>
+      )}
+
       <div className="qms-stats-grid">
         <QmsStatsCards inspections={inspections} ncrs={ncrs} />
       </div>
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 qms-tabs-area">
         <QmsTabNav activeTab={activeTab} setActiveTab={setActiveTab} inspectionCount={inspections.length} ncrCount={ncrs.length} hasProductionModule={hasProductionModule} />
-
         <QmsHeaderActions
           activeTab={activeTab}
           onScan={() => setShowScanner(true)}
           onCreateInsp={() => setShowInspModal(true)}
           onCreateNcr={() => setShowNcrModal(true)}
           onCreateHold={() => setShowHoldModal(true)}
-          onCreateSpec={() => {
-            setEditingSpec(null);
-            setShowSpecModal(true);
-          }}
+          onCreateSpec={() => { setEditingSpec(null); setShowSpecModal(true); }}
         />
       </div>
 
       {activeTab === "queue" && (
         <QmsQueueTab
-          onSelectInspection={(insp) => {
-            setSelectedQueueInsp(insp);
-            setShowEntryModal(true);
-          }}
+          onSelectInspection={(insp) => { setSelectedQueueInsp(insp); setShowEntryModal(true); }}
           onOpenCreatePendingModal={() => setShowInspModal(true)}
         />
       )}
       {activeTab === "inspections" && (
-        <QmsInspectionsTab
-          inspections={inspections}
-          onRequestConcession={(insp) => setConcessionInsp(insp)}
-        />
+        <QmsInspectionsTab inspections={inspections} onRequestConcession={(insp) => setConcessionInsp(insp)} />
       )}
       {activeTab === "ncrs" && <QmsNcrsTab ncrs={ncrs} onDisposition={handleDisposition} onRefresh={fetchQmsData} />}
       {activeTab === "capas" && <QmsCapasTab />}
@@ -116,80 +111,35 @@ export default function QmsDashboardView() {
       {activeTab === "finishedGoods" && hasProductionModule && <QmsFinishedGoodsTab />}
       {activeTab === "specs" && (
         <QmsSpecsTab
-          onOpenCreateSpec={(baseSpec) => {
-            setEditingSpec(baseSpec || null);
-            setShowSpecModal(true);
-          }}
-          onViewSpec={(spec) => {
-            setEditingSpec(spec);
-            setShowSpecModal(true);
-          }}
+          onOpenCreateSpec={(baseSpec) => { setEditingSpec(baseSpec || null); setShowSpecModal(true); }}
+          onViewSpec={(spec) => { setEditingSpec(spec); setShowSpecModal(true); }}
         />
       )}
       {activeTab === "spc" && <QmsSpcTab />}
 
-      <QmsInspectionModal
-        isOpen={showInspModal}
-        onClose={() => setShowInspModal(false)}
-        inspForm={inspForm}
-        setInspForm={setInspForm}
-        onSubmit={handleCreateInspection}
-      />
-
-      <QmsNcrModal
-        isOpen={showNcrModal}
-        onClose={() => setShowNcrModal(false)}
-        ncrForm={ncrForm}
-        setNcrForm={setNcrForm}
-        onSubmit={handleCreateNcr}
-      />
-
-      <QmsHoldModal
-        isOpen={showHoldModal}
-        onClose={() => setShowHoldModal(false)}
-        holdForm={holdForm}
-        setHoldForm={setHoldForm}
-        onSubmit={handleHoldLot}
-      />
+      <QmsInspectionModal isOpen={showInspModal} onClose={() => setShowInspModal(false)} inspForm={inspForm} setInspForm={setInspForm} onSubmit={handleCreateInspection} />
+      <QmsNcrModal isOpen={showNcrModal} onClose={() => setShowNcrModal(false)} ncrForm={ncrForm} setNcrForm={setNcrForm} onSubmit={handleCreateNcr} />
+      <QmsHoldModal isOpen={showHoldModal} onClose={() => setShowHoldModal(false)} holdForm={holdForm} setHoldForm={setHoldForm} onSubmit={handleHoldLot} />
 
       <QmsInspectionEntryModal
         isOpen={showEntryModal}
-        onClose={() => {
-          setShowEntryModal(false);
-          setSelectedQueueInsp(null);
-        }}
+        onClose={() => { setShowEntryModal(false); setSelectedQueueInsp(null); }}
         inspection={selectedQueueInsp}
-        onCompleted={() => {
-          setShowEntryModal(false);
-          setSelectedQueueInsp(null);
-          fetchQmsData();
-        }}
-        onRequestConcession={() => {
-          setConcessionInsp(selectedQueueInsp);
-          setShowEntryModal(false);
-        }}
+        onCompleted={() => { setShowEntryModal(false); setSelectedQueueInsp(null); fetchQmsData(); }}
+        onRequestConcession={() => { setConcessionInsp(selectedQueueInsp); setShowEntryModal(false); }}
       />
-
       <QmsSpecEditorModal
         isOpen={showSpecModal}
-        onClose={() => {
-          setShowSpecModal(false);
-          setEditingSpec(null);
-        }}
+        onClose={() => { setShowSpecModal(false); setEditingSpec(null); }}
         baseSpec={editingSpec}
         onSave={handleSaveSpec}
       />
-
       <QmsConcessionModal
         isOpen={Boolean(concessionInsp)}
         onClose={() => setConcessionInsp(null)}
         inspection={concessionInsp}
-        onSuccess={() => {
-          setConcessionInsp(null);
-          fetchQmsData();
-        }}
+        onSuccess={() => { setConcessionInsp(null); fetchQmsData(); }}
       />
-
       <QmsScannerModal isOpen={showScanner} onScan={handleScanResult} onClose={() => setShowScanner(false)} />
     </div>
   );

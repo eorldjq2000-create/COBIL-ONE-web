@@ -3,16 +3,17 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Play, Plus, RefreshCw, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { apiFetch } from "@/lib/apiClient";
+import { v2List } from "@/lib/v2/client";
+import type { QualityInspectionRow } from "../useQmsData";
 
 interface QmsQueueTabProps {
-  onSelectInspection: (inspection: Record<string, unknown>) => void;
+  onSelectInspection: (inspection: QualityInspectionRow) => void;
   onOpenCreatePendingModal?: () => void;
 }
 
 export function QmsQueueTab({ onSelectInspection, onOpenCreatePendingModal }: QmsQueueTabProps) {
   const { t } = useLanguage();
-  const [items, setItems] = useState<Array<Record<string, unknown>>>([]);
+  const [items, setItems] = useState<QualityInspectionRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,13 +21,11 @@ export function QmsQueueTab({ onSelectInspection, onOpenCreatePendingModal }: Qm
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch("/api/qms/inspections?status=PENDING_INSPECTION&limit=200");
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "대기 목록 로드 실패");
-      }
-      const data = await res.json();
-      setItems(data.items || []);
+      const res = await v2List<QualityInspectionRow>("quality-inspections", {
+        filters: { status: 'PLANNED' },
+        limit: 200,
+      });
+      setItems(res.rows || []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "대기 목록 로드 중 오류 발생");
     } finally {
@@ -81,47 +80,44 @@ export function QmsQueueTab({ onSelectInspection, onOpenCreatePendingModal }: Qm
       )}
 
       {items.length > 0 && (
-        <div className="overflow-x-auto bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 shadow-sm">
-          <table className="w-full text-xs text-left text-neutral-600 dark:text-neutral-300">
-            <thead className="bg-neutral-50 dark:bg-neutral-900/50 text-neutral-500 font-semibold border-b border-neutral-200 dark:border-neutral-700">
-              <tr>
-                <th className="px-4 py-3">{t("유형")}</th>
-                <th className="px-4 py-3">{t("품목 / SKU")}</th>
-                <th className="px-4 py-3">{t("LOT 번호")}</th>
-                <th className="px-4 py-3">{t("수량")}</th>
-                <th className="px-4 py-3">{t("출처")}</th>
-                <th className="px-4 py-3">{t("등록일시")}</th>
-                <th className="px-4 py-3 text-right">{t("액션")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100 dark:divide-neutral-700">
-              {items.map((item) => {
-                const itemData = (item.item as Record<string, unknown>) || {};
-                const lotData = (item.lot as Record<string, unknown>) || {};
-                const source = item.source_inbound_id
-                  ? `${t("입고")} ${item.source_po_id || ""}`
-                  : t("수동 등록");
-
-                return (
-                  <tr key={String(item.id)} className="hover:bg-neutral-50 dark:hover:bg-neutral-700/50">
-                    <td className="px-4 py-3 font-semibold text-neutral-800 dark:text-neutral-200">
-                      {String(item.inspection_type || "INCOMING")}
+        <div className="bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left text-neutral-600 dark:text-neutral-300">
+              <thead className="bg-neutral-50 dark:bg-neutral-900/50 text-neutral-500 font-semibold border-b border-neutral-200 dark:border-neutral-700">
+                <tr>
+                  <th className="px-4 py-3">{t("문서 번호")}</th>
+                  <th className="px-4 py-3">{t("출처 유형")}</th>
+                  <th className="px-4 py-3">{t("출처 ID")}</th>
+                  <th className="px-4 py-3">{t("품질 규격 ID")}</th>
+                  <th className="px-4 py-3">{t("LOT ID")}</th>
+                  <th className="px-4 py-3">{t("상태")}</th>
+                  <th className="px-4 py-3">{t("등록일시")}</th>
+                  <th className="px-4 py-3 text-right">{t("액션")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100 dark:divide-neutral-700">
+                {items.map((item) => (
+                  <tr key={item.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-700/50">
+                    <td className="px-4 py-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                      {item.document_no}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-neutral-800 dark:text-neutral-200">
-                        {String(itemData.item_name || item.item_code || "-")}
-                      </div>
-                      <div className="text-[11px] text-neutral-400">
-                        {String(itemData.sku_code || itemData.item_id || "-")}
-                      </div>
+                    <td className="px-4 py-3 font-semibold text-neutral-800 dark:text-neutral-200">
+                      {item.source_type}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-neutral-500">
+                      {item.source_id}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-neutral-500">
+                      {item.quality_spec_id}
                     </td>
                     <td className="px-4 py-3 font-mono">
-                      {String(lotData.lot_number || item.lot_id || "-")}
+                      {item.lot_id || "-"}
                     </td>
-                    <td className="px-4 py-3 font-bold text-neutral-700 dark:text-neutral-200">
-                      {Number(item.lot_size || 0)}
+                    <td className="px-4 py-3">
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                        {item.status}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-neutral-500">{source}</td>
                     <td className="px-4 py-3 text-neutral-400">
                       {item.created_at ? String(item.created_at).slice(0, 16).replace("T", " ") : "-"}
                     </td>
@@ -135,10 +131,13 @@ export function QmsQueueTab({ onSelectInspection, onOpenCreatePendingModal }: Qm
                       </button>
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="p-3 text-xs text-neutral-500 bg-neutral-50 dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-700">
+            {t("※ 품목명/코드 및 검사 LOT 수량은 자원 보강 준비 중입니다.")}
+          </div>
         </div>
       )}
     </div>
