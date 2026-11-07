@@ -1,31 +1,37 @@
 ---
-intent: PGR9-INT4 — 검수 합격한 자원 보강 R1·R2·R3 레인을 통합 브랜치 최신(35630d0c, R4 포함)과 한 레인에서 합친다. 다섯 레인이 같은 기존 레지스트리 시험의 자원 수·목록을 각자 고쳐 충돌하므로, 모두 반영한 값으로 한 번만 해결하고 전체 pgr3 시험을 통과시킨다.
-risk: low
-bundle: 병합 3건 + 공용 레지스트리 시험 충돌 해결을 한 계약으로 묶음
+intent: PGR10-K2 — 화면 연결 2차(영업·SCM). 데이터 처리가 있는 공용 컴포넌트·훅을 owns 로 잡아 화면 scm, orders/estimates, orders/estimates/new, orders/quotations, orders/sales-contracts 의 Firestore·옛 /api 호출을 v2 로 옮긴다. 자원 보강 R1(견적 합계·샘플 요청)이 통합에 들어가 막힘이 풀렸다.
+risk: high
 owns:
-  - tests/pg/pgr3_z_registry.test.ts (자원 수·미등록 목록 단언만)
-  - tests/pg/pgr3_2_registry.test.ts (sample_request 관련 단언만)
-  - tests/pg/pgr3_7_registry.test.ts (충돌 구간만)
-  - docs/design/pg-rebuild/01_domain_map.md (새 자원 행만, 양쪽 모두 남김)
-  - PLAN.md (충돌 시 이 계약 쪽을 남긴다)
-  - REPORT_PGR8-R1.md (3절 통과 문구 정정만)
-  - REPORT_PGR9-INT4.md
-owns_source: 클로드 확인(11-08 06:50) — 이 레인(rebuild/pgr8-r3-g)은 R3 합격본(feddd3e6). 합칠 브랜치는 통합 35630d0c(R4 추가 privacy_request·support_access), rebuild/pgr8-r1-g 29d15bd5(R1 합격, sample_request 신설), rebuild/pgr8-r2-g 4a16bfa9(R2 합격, download_log 신설·pgr3_7_registry 수정). 기준 등록 수 232 에서 R3 +1(system_notice, 지도에 행 추가함), R4 +2, R1 +1, R2 +1. R1 검수에서 pgr3_2_registry 의 지도 테이블 목록·전이 간선에 sample_request(DRAFT, REQUESTED, SHIPPED, CLOSED 전이 3개)가 없어 실패, R1 REPORT 3절은 pgr3_2·pgr3_z 통과라고 잘못 적음.
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/pgr3_ tests/pg/pgr8_ && node scripts/harness/line-guard.mjs && npx eslint src/server/resources tests/pg --ext .ts --max-warnings=0
+  - "src/app/[lang]/scm/*"
+  - "src/app/[lang]/scm/components/**"
+  - "src/app/[lang]/scm/__tests__/**"
+  - "src/app/[lang]/orders/estimates/*"
+  - "src/app/[lang]/orders/estimates/components/**"
+  - "src/app/[lang]/orders/estimates/new/*"
+  - "src/app/[lang]/orders/estimates/new/components/**"
+  - "src/app/[lang]/orders/estimates/__tests__/**"
+  - "src/app/[lang]/orders/quotations/*"
+  - "src/app/[lang]/orders/quotations/components/**"
+  - "src/app/[lang]/orders/quotations/__tests__/**"
+  - "src/app/[lang]/orders/sales-contracts/*"
+  - "src/app/[lang]/orders/sales-contracts/__tests__/**"
+  - "src/components/sales/contracts/**"
+  - src/hooks/sales/useClientPriceList.ts
+  - "src/components/logistics/**"
+  - "src/hooks/logistics/**"
+  - vitest.ui.config.mts (include 두 줄만, 이미 있으면 그대로)
+  - REPORT_PGR10-K2.md
+owns_source: 클로드 확인(11-08 07:35, rebuild/pgr2-int e998f87c) — 서브에이전트 조사로 데이터 호출 위치 확인. ScmDashboardContent.tsx:5-6 getDocs, EstimatesContent.tsx:4·56·68, EstimatesNewContent.tsx:4·36·111, quotations useQuotations.ts:5·42·useQuotationForm.ts:44·110 (옛 trade quotations 경로), sales-contracts page.tsx:20·33, components/sales/contracts 의 ContractDetail:26·ContractSignedField:28·ConvertToContractModal:34·TerminateDialog:33·useContractPreview:28, hooks/sales/useClientPriceList.ts:19, hooks/logistics/useLogisticsPipeline.ts:4. 대응 자원 sales_purchase_sales.ts(sales-quotations:46, sales-quotation-lines:80, sales-contracts:109, sample-requests:138), master.ts(parties:11, items:51), inventory_logistics_logistics.ts(shipments:76). 1차(rebuild/pgr6-ui1)에서 estimates·quotations 를 옮긴 참고 코드가 A:/lanes/pgr6-ui1 에 있다(그대로 복사하지 말고 금지 목록 기준으로 다시 확인). 건드리지 않는 공용: components/documents/DocumentCompanyHeader.tsx(K3·K4 공유), components/SCM(설정 EDI 공유), components/common/parcel-tracking, hooks/masterItems(K6a 소유), hooks/useModuleGuard.ts.
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts && node scripts/harness/line-guard.mjs && npx eslint "src/app/[lang]/scm" "src/app/[lang]/orders/estimates" "src/app/[lang]/orders/quotations" "src/app/[lang]/orders/sales-contracts" src/components/sales/contracts src/hooks/sales/useClientPriceList.ts src/components/logistics src/hooks/logistics --ext .ts,.tsx --max-warnings=0 && ! grep -rnE "0{8}-0{4}-0{4}|\|\| *1\b|catch\(\(\) *=> *null|Number\([^)]*_krw" "src/app/[lang]/scm" "src/app/[lang]/orders/estimates" "src/app/[lang]/orders/quotations" "src/app/[lang]/orders/sales-contracts" src/components/sales/contracts src/hooks/sales/useClientPriceList.ts src/components/logistics src/hooks/logistics --include=*.ts --include=*.tsx --exclude-dir=__tests__
 attempt: 1
 open:
   - none
 ---
 
-포그라운드로만(시험을 백그라운드로 띄우고 기다리지 마라). 하위 에이전트 금지. push 금지. BOM 없이. 한글은 편집 도구로. 운영 코드(src/**)·마이그레이션은 고치지 마라 — 충돌은 시험·문서에만 있어야 한다(코드 충돌이 나면 멈추고 REPORT 에 적어라).
+**먼저 A:/lanes/_K_RULES.md 를 끝의 "금지 목록"까지 읽고 그 규칙·할 일 0~3·REPORT 형식을 그대로 따른다.** REPORT 파일 이름은 REPORT_PGR10-K2.md. 포그라운드로만, 하위 에이전트 금지, 커밋·push 금지, BOM 없이.
 
-## 할 일
-1. 이 레인 폴더에서 차례로 병합(--no-ff): 35630d0c → rebuild/pgr8-r1-g → rebuild/pgr8-r2-g. 각 병합마다 충돌을 해결하고 병합 커밋(--no-verify 금지).
-2. PLAN.md 충돌은 이 계약(HEAD 쪽)을 남긴다. 도메인 지도 충돌은 양쪽 행 모두 남긴다.
-3. pgr3_z_registry: 등록 자원 수와 미등록 목록을 모든 레인 반영 값으로. 숫자는 추측하지 말고 시험을 돌려 실제 등록 수와 맞추고, 232 + 5 = 237 인지 확인(다르면 이유를 REPORT 에). 도메인 지도에 행이 없는 새 자원은 미등록 목록에 남는다 — 지도에 행을 넣어 해결할지는 R3 의 system_notice 처리와 같은 방식으로 통일하고 REPORT 에 적어라.
-4. pgr3_2_registry: sample_request 를 지도 테이블 목록·전이 간선에 반영(지도 문서에 행·전이 줄을 넣는 방식이 시험 구조와 맞으면 그쪽으로). 다른 단언은 그대로.
-5. REPORT_PGR8-R1.md 3절의 "pgr3_2·pgr3_z 통과" 문구를 실제(통합 단계에서 해결)로 정정.
-6. 마지막에 verify 전체 exit 0 (기준 커밋부터 있던 pgr3_4 목록 열 수·pgr3_6 open_item_id 실패는 통합 최신에서 이미 고쳐졌으므로 이제 실패하면 안 된다).
-
-## REPORT_PGR9-INT4.md
-병합별 충돌 파일·해결 전/후, 최종 등록 수, verify 각 명령 exit code·통과 수 원문.
+대상 화면: scm(대시보드), orders/estimates, orders/estimates/new, orders/quotations, orders/sales-contracts.
+- 견적 합계는 서버가 계산한다(R1) — 화면에서 다시 계산해 보내지 마라.
+- sales-contracts 의 남은 일수·표시 상태 같은 계산 열이 자원에 없으면 그 표시만 "준비 중" + 자원 보강 필요 표. 거래처 이름은 parties 목록(legal_name)으로 맞춘다.
+- scm 대시보드가 쓰는 components/SCM/TradeLcInfoWidget 은 owns 밖이다 — 그 위젯은 그대로 두고 REPORT 에 적는다.
+- verify 마지막 grep 은 owns 경로의 운영 코드 전체를 본다. 이번에 안 바꾼 기존 줄이 걸려도 owns 안이면 고쳐라. 문자열을 쪼개 피하지 마라.
