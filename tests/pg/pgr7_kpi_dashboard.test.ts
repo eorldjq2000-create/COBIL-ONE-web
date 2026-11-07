@@ -57,6 +57,18 @@ describe('PGR7 KPI Dashboard API (/api/v2/analytics/dashboard)', () => {
     expect(body.sales).toBeDefined();
   });
 
+  it('취소 상태 생산 주문은 cancelled_at이 없어도 생산 합계에서 제외한다', async () => {
+    await env.db.query(
+      `INSERT INTO app.production_order (id, company_id, document_no, item_id, bom_id, planned_quantity, status)
+       SELECT gen_random_uuid(), company_id, 'PO-CANCELLED-KFIX1', item_id, bom_id, 1, 'CANCELLED'
+       FROM app.production_order WHERE company_id = $1 LIMIT 1`,
+      [env.seed.companyAId]
+    );
+    const res = await getDashboard(kpiRequest(env, 'dashboard'));
+    expect(res.status).toBe(200);
+    expect((await res.json()).production).toEqual({ in_progress: 1, total: 2, pct: 50 });
+  });
+
   it('영업 권한 없는 사용자 → sales 빠지고 sales_hidden true', async () => {
     const res = await getDashboard(kpiRequest(env, 'dashboard', { token: env.tokenNoSales }));
     expect(res.status).toBe(200);

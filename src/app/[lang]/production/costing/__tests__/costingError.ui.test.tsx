@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAuthProviderForTest } from '@/lib/v2/auth';
-import { fakeAuth } from '@/lib/v2/__tests__/fixtures';
+import { fakeAuth, jsonResponse } from '@/lib/v2/__tests__/fixtures';
 import { MonthlyActualTab } from '@/components/costing/MonthlyActualTab';
 
 vi.mock('@/contexts/LanguageContext', () => ({
@@ -50,5 +50,26 @@ describe('MonthlyActualTab error handling', () => {
       expect(errEl).toBeTruthy();
       expect(errEl.textContent).toContain('원가 엔진 통신 오류');
     });
+  });
+
+  it.each(['invalid', '1.5', '', ' ', null, undefined])('금액 %s는 0원 대신 - 및 오류를 표시한다', async (invalid) => {
+    const run = { id: 'cost-invalid', document_no: 'CST-INVALID', status: 'CALCULATED',
+      total_actual_cost_krw: invalid, total_standard_cost_krw: '9007199254740993', total_variance_krw: '-3' };
+    fetchMock.mockImplementation(async input => {
+      const url = String(input);
+      if (url.includes('/costing?month=')) return jsonResponse({ rows: [run] });
+      if (url.includes('/costing/cost-invalid')) return jsonResponse({ run, components: [{
+        id: 'component-invalid', item_id: null, component_type: 'MATERIAL',
+        amount_krw: invalid, standard_amount_krw: invalid, variance_amount_krw: invalid,
+      }] });
+      return jsonResponse({ rows: [] });
+    });
+    render(<MonthlyActualTab />);
+    expect((await screen.findByRole('alert')).textContent).toContain('금액 데이터 오류');
+    const row = screen.getByText('MATERIAL').closest('tr')!;
+    expect(within(row).getAllByRole('cell').slice(3).map(cell => cell.textContent)).toEqual(['-', '-', '-']);
+    expect(screen.queryByText('0 원')).toBeNull();
+    expect(screen.getByText('9,007,199,254,740,993 원')).toBeTruthy();
+    expect(screen.getByText('-3 원')).toBeTruthy();
   });
 });

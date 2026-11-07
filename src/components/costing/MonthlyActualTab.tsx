@@ -10,34 +10,28 @@ import { formatKrw, formatVarianceKrw } from './costFormatters';
 interface CostRunSummary {
   id: string;
   document_no: string;
-  period_start: string;
-  period_end: string;
   status: string;
   total_actual_cost_krw: string;
   total_standard_cost_krw: string;
   total_variance_krw: string;
-  finished_cost_krw: string;
-  wip_cost_krw: string;
 }
 
 interface CostComponentRow {
   id: string;
-  production_order_id: string | null;
   item_id: string | null;
   component_type: string;
   amount_krw: string;
-  finished_amount_krw?: string;
-  wip_amount_krw?: string;
   standard_amount_krw?: string;
   variance_amount_krw?: string;
 }
 
-const toBigInt = (val?: string | null): bigint => {
-  if (!val) return BigInt(0);
+const formatAmount = (val?: string | null, variance = false): string => {
+  if (typeof val !== 'string' || !/^-?\d+$/.test(val)) return '-';
   try {
-    return BigInt(val);
+    const amount = BigInt(val);
+    return variance ? formatVarianceKrw(amount) : formatKrw(amount);
   } catch {
-    return BigInt(0);
+    return '-';
   }
 };
 
@@ -102,15 +96,18 @@ export function MonthlyActualTab() {
     toast.info(t('원가 엑셀 내보내기는 파일 API 연동 준비 중입니다.'));
   };
 
-  const totalActual = toBigInt(runHead?.total_actual_cost_krw);
-  const totalStandard = toBigInt(runHead?.total_standard_cost_krw);
-  const totalVariance = toBigInt(runHead?.total_variance_krw);
+  const totalActual = formatAmount(runHead?.total_actual_cost_krw);
+  const totalStandard = formatAmount(runHead?.total_standard_cost_krw);
+  const totalVariance = formatAmount(runHead?.total_variance_krw, true);
+  const invalidAmounts = runHead && [totalActual, totalStandard, totalVariance,
+    ...components.flatMap(c => [formatAmount(c.amount_krw), formatAmount(c.standard_amount_krw), formatAmount(c.variance_amount_krw, true)]),
+  ].includes('-');
 
   return (
     <div className="space-y-4">
-      {error && (
-        <div data-testid="costing-fetch-error" className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-lg text-xs text-rose-600 dark:text-rose-400">
-          {error}
+      {(error || invalidAmounts) && (
+        <div role="alert" data-testid="costing-fetch-error" className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-lg text-xs text-rose-600 dark:text-rose-400">
+          {error || t('금액 데이터 오류: "-"로 표시된 값을 확인하세요.')}
         </div>
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -174,10 +171,10 @@ export function MonthlyActualTab() {
                   <td className="px-4 py-3 font-mono text-xs">{runHead.document_no}</td>
                   <td className="px-4 py-3 font-medium">{c.component_type}</td>
                   <td className="px-4 py-3">{c.item_id ? (itemMap.get(c.item_id) || c.item_id) : '-'}</td>
-                  <td className="px-4 py-3 text-right">{formatKrw(toBigInt(c.amount_krw))}</td>
-                  <td className="px-4 py-3 text-right">{formatKrw(toBigInt(c.standard_amount_krw))}</td>
-                  <td className={`px-4 py-3 text-right font-semibold ${toBigInt(c.variance_amount_krw) > BigInt(0) ? 'text-rose-600' : 'text-emerald-600'}`}>
-                    {formatVarianceKrw(toBigInt(c.variance_amount_krw))}
+                  <td className="px-4 py-3 text-right">{formatAmount(c.amount_krw)}</td>
+                  <td className="px-4 py-3 text-right">{formatAmount(c.standard_amount_krw)}</td>
+                  <td className={`px-4 py-3 text-right font-semibold ${formatAmount(c.variance_amount_krw, true).startsWith('+') ? 'text-rose-600' : 'text-emerald-600'}`}>
+                    {formatAmount(c.variance_amount_krw, true)}
                   </td>
                 </tr>
               ))}
@@ -185,9 +182,9 @@ export function MonthlyActualTab() {
             <tfoot className="border-t bg-slate-50 font-bold dark:border-slate-800 dark:bg-slate-800/50">
               <tr>
                 <td colSpan={3} className="px-4 py-3">{t('합계')}</td>
-                <td className="px-4 py-3 text-right">{formatKrw(totalActual)}</td>
-                <td className="px-4 py-3 text-right">{formatKrw(totalStandard)}</td>
-                <td className={`px-4 py-3 text-right ${totalVariance > BigInt(0) ? 'text-rose-600' : 'text-emerald-600'}`}>{formatVarianceKrw(totalVariance)}</td>
+                <td className="px-4 py-3 text-right">{totalActual}</td>
+                <td className="px-4 py-3 text-right">{totalStandard}</td>
+                <td className={`px-4 py-3 text-right ${totalVariance.startsWith('+') ? 'text-rose-600' : 'text-emerald-600'}`}>{totalVariance}</td>
               </tr>
             </tfoot>
           </table>

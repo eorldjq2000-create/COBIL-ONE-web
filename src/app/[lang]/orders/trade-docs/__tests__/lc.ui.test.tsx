@@ -81,10 +81,16 @@ describe('Trade LC UI (v2)', () => {
     expect(screen.queryByText('FAKE_LC_EXTRA_VALUE')).toBeNull();
   });
 
-  it('submits new letter-of-credit with Idempotency-Key to /api/v2/r/letter-of-credits', async () => {
+  it('selects applicant by legal_name and submits its party_id with Idempotency-Key', async () => {
     fetchMock.mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : (input as Request).url;
       const method = init?.method?.toUpperCase() ?? 'GET';
+      if (url.includes('/api/v2/r/parties')) {
+        return jsonResponse({ rows: [{
+          id: '11111111-1111-4111-8111-111111111111', row_version: 1,
+          party_code: 'PT-001', legal_name: '코빌 거래처', trade_name: null,
+        }] });
+      }
       if (url.includes('/api/v2/me')) {
         return jsonResponse({
           memberships: [{
@@ -132,7 +138,6 @@ describe('Trade LC UI (v2)', () => {
     const fieldMap: Record<string, string> = {
       '신용장 번호 *': 'LC-NEW-777',
       '개설 은행 *': 'KOOKMIN BANK',
-      '개설 의뢰인 *': '11111111-1111-4111-8111-111111111111',
       '수익자 *': 'BENEFICIARY CORP',
       '선적항 *': 'BUSAN',
       '도착항 *': 'LOS ANGELES',
@@ -154,6 +159,12 @@ describe('Trade LC UI (v2)', () => {
       if (dateEl) fireEvent.change(dateEl, { target: { value: '2026-12-31' } });
     }
 
+    expect(saveBtn.disabled).toBe(true);
+    fireEvent.submit(saveBtn.closest('form')!);
+    expect(fetchMock.mock.calls.filter(call => call[1]?.method === 'POST')).toHaveLength(0);
+    const applicant = screen.getByRole('combobox', { name: /개설 의뢰인/ });
+    const option = await screen.findByRole('option', { name: '코빌 거래처' }) as HTMLOptionElement;
+    fireEvent.change(applicant, { target: { value: option.value } });
     expect(saveBtn.disabled).toBe(false);
     fireEvent.click(saveBtn);
 

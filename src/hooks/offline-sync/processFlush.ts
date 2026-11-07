@@ -27,7 +27,9 @@ export const processFlush = async (
   const now = Date.now();
 
   for (let action of queue) {
-    const classification = classifyQueuedAction(action, now, orphanedTempIds);
+    const classification = classifyQueuedAction(
+      action.conflict ? { ...action, requiresManualReview: true } : action, now, orphanedTempIds
+    );
     if (classification === 'EXPIRED_REVIEW') {
       if (!action.requiresManualReview) action.requiresManualReview = true;
       failedQueue.push(action);
@@ -105,7 +107,7 @@ export const processFlush = async (
         continue;
       }
 
-      if (e?.code === 'UNSUPPORTED_RESOURCE' || e?.code === 'MISSING_ROW_VERSION' || e?.code === 'RESOURCE_NOT_UPDATABLE') {
+      if (['UNSUPPORTED_RESOURCE', 'MISSING_ROW_VERSION', 'RESOURCE_NOT_UPDATABLE', 'MISSING_RESPONSE_ID'].includes(e?.code)) {
         await moveToDLQ(action, e.message);
         orphanedTempIds.add(`temp_${action.id}`);
         if (action.docId) orphanedTempIds.add(action.docId);
