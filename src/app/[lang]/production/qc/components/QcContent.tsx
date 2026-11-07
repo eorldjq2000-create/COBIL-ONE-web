@@ -8,9 +8,9 @@ import { toast } from 'sonner';
 import { useVisionFeedback } from '@/hooks/useVisionFeedback';
 import { useV2List } from '@/hooks/v2/useV2List';
 import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import ModalPortal from '@/components/common/ModalPortal';
 import { QcSummaryKpi } from './QcSummaryKpi';
 import { QcTable } from './QcTable';
-import { QcJudgmentModal } from './QcJudgmentModal';
 import { QcCoaModal } from './QcCoaModal';
 import type { QmsCoaData } from '@/hooks/qms/useQmsCoa';
 import { HEADER_CLASS, SEARCH_INPUT_CLASS, buildCoaDataFromOrder } from './QcContent.parts';
@@ -39,27 +39,29 @@ export default function QcContent({ isEmbedded = false }: QcContentProps) {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
-  const [qcResult, setQcResult] = useState<'PASS' | 'FAIL'>('PASS');
-  const [sampleSize, setSampleSize] = useState('10');
-  const [failCount, setFailCount] = useState('0');
-  const [notes, setNotes] = useState('');
+  const [selectedSpecId, setSelectedSpecId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCoa, setSelectedCoa] = useState<QmsCoaData | null>(null);
+  const { data: rawSpecs, loading: specsLoading, error: specsError } = useV2List<{
+    id: string; item_id: string; revision: string;
+  }>('quality-specs', { filters: { item_id: selectedOrder?.item_id } }, { enabled: Boolean(selectedOrder?.item_id) });
+  const specs = (rawSpecs ?? []).filter(spec => spec.item_id === selectedOrder?.item_id && spec.id && spec.revision);
+  const selectedSpec = !specsLoading && !specsError && specs.find(spec => spec.id === selectedSpecId);
 
   const handleQCSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedOrder || !selectedOrder.bom_id || !selectedOrder.id || isSubmitting) return;
+    if (!selectedOrder?.id || !selectedSpec || isSubmitting) return;
     setIsSubmitting(true);
 
     try {
       // v2 자원 quality-inspections 등록 (source_type: PRODUCTION_ORDER)
       await mutateInspection({
-        quality_spec_id: selectedOrder.bom_id,
+        quality_spec_id: selectedSpec.id,
         source_type: 'PRODUCTION_ORDER',
         source_id: selectedOrder.id,
       });
 
-      toast.success(t('QC 판정이 정상 처리되었습니다.'));
+      toast.success(t('품질 검사가 등록되었습니다.'));
       setSelectedOrder(null);
       refetch();
     } catch (err: any) {
@@ -129,18 +131,38 @@ export default function QcContent({ isEmbedded = false }: QcContentProps) {
         loading={loading}
         submittingVisionFeedback={submittingVisionFeedback}
         handleSendFeedback={handleSendFeedback}
-        onSelectOrder={setSelectedOrder}
+        onSelectOrder={order => { setSelectedSpecId(''); setSelectedOrder(order); }}
         onSelectCoaOrder={(order) => setSelectedCoa(buildCoaDataFromOrder(order))}
         t={t}
       />
 
-      <QcJudgmentModal
-        selectedOrder={selectedOrder}
-        qcResult={qcResult} sampleSize={sampleSize} failCount={failCount} notes={notes}
-        isSubmitting={isSubmitting} setQcResult={setQcResult} setSampleSize={setSampleSize}
-        setFailCount={setFailCount} setNotes={setNotes}
-        onClose={() => setSelectedOrder(null)} onSubmit={handleQCSubmit} t={t}
-      />
+      {selectedOrder && <ModalPortal>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form onSubmit={handleQCSubmit} role="dialog" aria-modal="true" aria-labelledby="qc-inspection-title"
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-xl space-y-4">
+            <h3 id="qc-inspection-title" className="font-bold">{t('품질 검사 등록')} ({selectedOrder.bom_name})</h3>
+            <label className="block space-y-2">
+              <span>{t('검사 기준서')}</span>
+              <select value={selectedSpecId} onChange={e => setSelectedSpecId(e.target.value)}
+                disabled={isSubmitting || specsLoading || Boolean(specsError)}
+                className="w-full min-h-[44px] rounded border p-2 dark:bg-neutral-900">
+                <option value="">{t('선택하세요')}</option>
+                {specs.map(spec => <option key={spec.id} value={spec.id}>{spec.revision}</option>)}
+              </select>
+            </label>
+            {specsError && <p role="alert">{t('검사 기준서를 불러오지 못했습니다.')}</p>}
+            {!specsLoading && specs.length === 0 && <p role="status">{t('검사 기준서 준비 중')}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" disabled={isSubmitting} onClick={() => setSelectedOrder(null)}
+                className="min-h-[44px] rounded border px-4">{t('취소')}</button>
+              <button type="submit" disabled={isSubmitting || !selectedSpec}
+                className="min-h-[44px] rounded bg-emerald-600 px-4 text-white disabled:opacity-50">
+                {isSubmitting ? t('등록 중...') : !specsLoading && specs.length === 0 ? t('준비 중') : !selectedSpec ? t('선택하세요') : t('판정 등록')}
+              </button>
+            </div>
+          </form>
+        </div>
+      </ModalPortal>}
 
       <QcCoaModal coa={selectedCoa} onClose={() => setSelectedCoa(null)} />
     </div>

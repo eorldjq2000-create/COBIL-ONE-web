@@ -136,7 +136,12 @@ export default function MrpCreateProductionOrderButton({
       }
 
       if (!response.ok) {
-        const errData = await response.json().catch(() => null);
+        let errData;
+        try {
+          errData = await response.json();
+        } catch {
+          throw new Error(t('서버 응답을 해석할 수 없습니다. 다시 시도하세요.'));
+        }
         throw new Error(errData?.error || '생산지시 생성 실패');
       }
 

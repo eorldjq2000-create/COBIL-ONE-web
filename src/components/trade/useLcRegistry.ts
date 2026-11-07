@@ -5,6 +5,7 @@ import { useTradeContext } from './TradeV2Provider';
 import type { TradeAccessView } from './tradeDocList.logic';
 import { newIdemKey } from './tradeUpload.logic';
 import { LcRow, LcFormValues, validateLcForm, buildLcPatch, LcField } from './lcForm.logic';
+import { uuid } from './tradeV2.schemas';
 import {
   parseLcRows, parseLcSaved, LcApiError,
 } from './lcRequests';
@@ -59,6 +60,8 @@ export function useLcRegistry(params: { access: TradeAccessView }) {
     if (!access.sw) return { ok: false, error: { code: 'FORBIDDEN' } };
     const v = validateLcForm(values);
     if (!v.ok) return { ok: false, fieldErrors: v.errors };
+    const partyId = v.body.applicant;
+    if (!uuid.safeParse(partyId).success) return { ok: false, fieldErrors: { applicant: true } };
 
     setBusy(true);
     try {
@@ -70,6 +73,7 @@ export function useLcRegistry(params: { access: TradeAccessView }) {
         if (patch.currency) v2Patch.currency_code = patch.currency;
         if (patch.amount !== undefined) v2Patch.amount = String(patch.amount).trim();
         if (patch.expiry_date !== undefined) v2Patch.expires_on = patch.expiry_date;
+        if (patch.applicant !== undefined) v2Patch.party_id = partyId;
         const res = await v2Fetch<unknown>(`/api/v2/r/letter-of-credits/${encodeURIComponent(editing.id)}`, {
           method: 'PATCH',
           body: JSON.stringify(Object.keys(v2Patch).length > 0 ? v2Patch : patch),
@@ -78,16 +82,14 @@ export function useLcRegistry(params: { access: TradeAccessView }) {
         reload();
         return { ok: true, row };
       } else {
-        const partyId = (values as any).party_id || (v.body as any).party_id || v.body.applicant;
         const amountStr = String(v.body.amount ?? '').trim();
-        if (!partyId || !String(partyId).trim()) return { ok: false, fieldErrors: { applicant: true } };
         if (!amountStr) return { ok: false, fieldErrors: { amount: true } };
 
         const sig = JSON.stringify(v.body);
         if (!idemRef.current || idemRef.current.sig !== sig) idemRef.current = { sig, key: newIdemKey() };
         const v2Body = {
           lc_no: v.body.lc_number,
-          party_id: String(partyId).trim(),
+          party_id: partyId,
           currency_code: v.body.currency,
           amount: amountStr,
           expires_on: v.body.expiry_date || null,

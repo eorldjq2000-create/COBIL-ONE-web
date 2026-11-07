@@ -3,6 +3,9 @@ import ModalPortal from '@/components/common/ModalPortal';
 import { LcField, LcFormValues, LcRow, emptyLcForm, rowToForm, lcFieldLabel, lcFieldHint } from './lcForm.logic';
 import { lcErrorText, LcApiError } from './lcRequests';
 import type { LcSaveResult } from './useLcRegistry';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useTradeContext } from './TradeV2Provider';
+import { uuid } from './tradeV2.schemas';
 
 export interface LcFormProps {
   t: (k: string) => string;
@@ -13,7 +16,7 @@ export interface LcFormProps {
 }
 
 const TEXT_FIELDS: LcField[] = [
-  'lc_number', 'issuing_bank', 'applicant', 'beneficiary', 'port_of_loading', 'port_of_discharge',
+  'lc_number', 'issuing_bank', 'beneficiary', 'port_of_loading', 'port_of_discharge',
   'latest_shipment_date', 'expiry_date', 'amount', 'currency', 'tolerance_pct', 'presentation_days', 'max_weight_kg',
 ];
 const DATE_FIELDS = new Set<LcField>(['latest_shipment_date', 'expiry_date']);
@@ -29,13 +32,17 @@ export default function LcForm(props: LcFormProps) {
   const [values, setValues] = useState<LcFormValues>(() => (editing ? rowToForm(editing) : emptyLcForm()));
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<LcField, true>>>({});
   const [apiError, setApiError] = useState<LcApiError | null>(null);
+  const context = useTradeContext();
+  const { data, loading: partiesLoading, error: partiesError } = useV2List<{ id: string; legal_name: string }>('parties', {}, context);
+  const parties = (data ?? []).filter(party => uuid.safeParse(party.id).success && party.legal_name?.trim());
+  const hasApplicant = !partiesLoading && !partiesError && parties.some(party => party.id === values.applicant);
 
   const set = (f: LcField, v: string) => setValues(prev => ({ ...prev, [f]: v }));
   const hasEmptyRequired = Array.from(REQUIRED).some(f => !values[f]?.trim());
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || hasEmptyRequired || !hasApplicant) return;
     setApiError(null);
     const res = await onSave(values, editing);
     if (res.ok) { onClose(true); return; }
@@ -71,6 +78,15 @@ export default function LcForm(props: LcFormProps) {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {fieldBox('applicant', (
+              <select value={values.applicant} onChange={e => set('applicant', e.target.value)}
+                disabled={busy || partiesLoading || Boolean(partiesError)} aria-invalid={fieldErrors.applicant || undefined}
+                className={`${input} ${border('applicant')} bg-white dark:bg-neutral-950`}>
+                <option value="">{t('거래처를 선택하세요')}</option>
+                {parties.map(party => <option key={party.id} value={party.id}>{party.legal_name}</option>)}
+              </select>
+            ))}
+            {partiesError && <p role="alert">{t('거래처 목록을 불러오지 못했습니다.')}</p>}
             {TEXT_FIELDS.map(f => fieldBox(f, (
               <input type={DATE_FIELDS.has(f) ? 'date' : 'text'} inputMode={NUM_FIELDS.has(f) ? 'decimal' : undefined}
                 value={values[f]} onChange={e => set(f, e.target.value)}
@@ -101,7 +117,7 @@ export default function LcForm(props: LcFormProps) {
               className="min-h-[44px] px-4 py-2 border border-gray-300 rounded-md text-gray-700 dark:text-neutral-300 hover:bg-gray-50">
               {t('취소')}
             </button>
-            <button type="submit" disabled={busy || hasEmptyRequired}
+            <button type="submit" disabled={busy || hasEmptyRequired || !hasApplicant}
               className="min-h-[44px] px-4 py-2 bg-blue-600 text-white rounded-md font-medium hover:bg-blue-700 disabled:opacity-50">
               {busy ? t('저장 중...') : t('저장')}
             </button>

@@ -132,7 +132,12 @@ export async function executeV2Flush(
   }
 
   const result = await res.json().catch(() => ({}));
-  return result?.id || result?.recordId || `tx_${idempotencyKey}`;
+  if (typeof result?.id !== 'string' || !result.id.trim()) {
+    const err: any = new Error('MISSING_RESPONSE_ID: v2 response did not contain a record id');
+    err.code = 'MISSING_RESPONSE_ID';
+    throw err;
+  }
+  return result.id;
 }
 
 /** @deprecated 하위 호환을 위한 래퍼 (v2Flush 호출) */

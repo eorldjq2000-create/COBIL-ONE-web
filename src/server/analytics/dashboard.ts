@@ -4,6 +4,8 @@ import { checkAnalyticsAuthz } from './authz';
 import { EXCLUDED_SALES_ORDER_STATUSES } from './status';
 import type { DashboardResponse, DashboardTopParty } from './types';
 
+const EXCLUDED_PRODUCTION_ORDER_STATUSES = ['CANCELLED'];
+
 // 취소·반려 수주 제외 규칙 대응표:
 // 옛 Firestore 상태: 'CANCELLED', 'CANCELED', 'REJECTED' (EXCLUDED_SALES_STATUSES)
 // 새 Postgres sales_order.status: 'DRAFT', 'APPROVED', 'PARTIALLY_FULFILLED', 'FULFILLED', 'CANCELLED'
@@ -26,7 +28,7 @@ export async function getDashboardAnalytics(
        count(*) FILTER (WHERE NOT (status = ANY($2::text[])) AND cancelled_at IS NULL)::int AS total
      FROM app.production_order
      WHERE company_id = $1`,
-    [companyId, EXCLUDED_SALES_ORDER_STATUSES]
+    [companyId, EXCLUDED_PRODUCTION_ORDER_STATUSES]
   );
   const inProgress = prodRes.rows[0]?.in_progress ?? 0;
   const totalProd = prodRes.rows[0]?.total ?? 0;

@@ -43,23 +43,32 @@ describe('QMS 3차 보완 규격 UI 검증 (탭·모달)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('QmsNcrsTab: action_plan 미입력 시 비활성, transition 실패 시 오류 토스트 발생 (B)', async () => {
+  it('QmsNcrsTab: transition 실패 시 생성 CAPA를 취소하여 남는 활성 데이터 0건 (B)', async () => {
     const mockNcr = {
       id: 'ncr-fail-1',
       document_no: 'NCR-2026-999',
       inspection_id: 'insp-1',
       lot_id: 'lot-1',
       description: '부품 크랙 발생',
-      status: 'OPEN',
+      status: 'INVESTIGATING',
       created_at: '2026-10-25T10:00:00Z',
     };
 
-    fetchMock.mockImplementation(async (input) => {
+    const activeCapas = new Set<string>();
+    fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
+      if (url.endsWith('/capas/capa-new/cancel')) {
+        expect(init?.method).toBe('POST');
+        expect(JSON.parse(String(init?.body))).toEqual({ reason: 'NCR escalation failed' });
+        activeCapas.delete('capa-new');
+        return jsonResponse({ id: 'capa-new', row_version: 2 });
+      }
       if (url.includes('/api/v2/r/capas')) {
+        activeCapas.add('capa-new');
         return jsonResponse({ id: 'capa-new', document_no: 'CAPA-2026-NEW' }, 201);
       }
       if (url.includes('/transition')) {
+        expect(JSON.parse(String(init?.body))).toEqual({ from: 'INVESTIGATING', to: 'CAPA' });
         return jsonResponse({ message: '상태 전이 실패(권한 부족)' }, 400);
       }
       return jsonResponse({ rows: [] });
@@ -84,6 +93,8 @@ describe('QMS 3차 보완 규격 UI 검증 (탭·모달)', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalled();
       expect(toast.success).not.toHaveBeenCalled();
+      expect(activeCapas.size).toBe(0);
+      expect(fetchMock.mock.calls.filter(([path]) => String(path).endsWith('/cancel'))).toHaveLength(1);
     });
   });
 

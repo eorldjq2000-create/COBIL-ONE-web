@@ -1,31 +1,40 @@
 ---
-intent: PGR9-INT4 — 검수 합격한 자원 보강 R1·R2·R3 레인을 통합 브랜치 최신(35630d0c, R4 포함)과 한 레인에서 합친다. 다섯 레인이 같은 기존 레지스트리 시험의 자원 수·목록을 각자 고쳐 충돌하므로, 모두 반영한 값으로 한 번만 해결하고 전체 pgr3 시험을 통과시킨다.
-risk: low
-bundle: 병합 3건 + 공용 레지스트리 시험 충돌 해결을 한 계약으로 묶음
+intent: PGR10-KFIX1 — 화면 연결 K1·K3·K4·K7 검수에서 나온 남은 결함과 KPI 권고를 한 계약으로 묶어 고친다(레인별 보정 2회 한도를 넘기지 않으려고 통합 후 묶음 처리).
+risk: medium
+bundle: 검수 잔여 결함 7건(K1 1, K4 3, K3 1, K7 2) + 대시보드 권고 1건을 한 계약으로 묶음
 owns:
-  - tests/pg/pgr3_z_registry.test.ts (자원 수·미등록 목록 단언만)
-  - tests/pg/pgr3_2_registry.test.ts (sample_request 관련 단언만)
-  - tests/pg/pgr3_7_registry.test.ts (충돌 구간만)
-  - docs/design/pg-rebuild/01_domain_map.md (새 자원 행만, 양쪽 모두 남김)
-  - PLAN.md (충돌 시 이 계약 쪽을 남긴다)
-  - REPORT_PGR8-R1.md (3절 통과 문구 정정만)
-  - REPORT_PGR9-INT4.md
-owns_source: 클로드 확인(11-08 06:50) — 이 레인(rebuild/pgr8-r3-g)은 R3 합격본(feddd3e6). 합칠 브랜치는 통합 35630d0c(R4 추가 privacy_request·support_access), rebuild/pgr8-r1-g 29d15bd5(R1 합격, sample_request 신설), rebuild/pgr8-r2-g 4a16bfa9(R2 합격, download_log 신설·pgr3_7_registry 수정). 기준 등록 수 232 에서 R3 +1(system_notice, 지도에 행 추가함), R4 +2, R1 +1, R2 +1. R1 검수에서 pgr3_2_registry 의 지도 테이블 목록·전이 간선에 sample_request(DRAFT, REQUESTED, SHIPPED, CLOSED 전이 3개)가 없어 실패, R1 REPORT 3절은 pgr3_2·pgr3_z 통과라고 잘못 적음.
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/pgr3_ tests/pg/pgr8_ && node scripts/harness/line-guard.mjs && npx eslint src/server/resources tests/pg --ext .ts --max-warnings=0
+  - src/components/trade/LcForm.tsx
+  - src/components/trade/useLcRegistry.ts
+  - "src/app/[lang]/orders/trade-docs/__tests__/lc.ui.test.tsx"
+  - "src/app/[lang]/production/qc/components/QcContent.tsx"
+  - "src/app/[lang]/production/qc/__tests__/**"
+  - src/components/qms/tabs/QmsNcrsTab.tsx
+  - src/components/costing/MonthlyActualTab.tsx
+  - "src/app/[lang]/production/costing/__tests__/**"
+  - "src/app/[lang]/production/mrp/components/MrpCreateProductionOrderButton.tsx"
+  - src/hooks/offline-sync/flushHelpers.ts
+  - src/hooks/offline-sync/processFlush.ts
+  - "src/app/[lang]/settings/__tests__/**"
+  - src/server/analytics/dashboard.ts
+  - tests/pg/pgr7_kpi_dashboard.test.ts
+  - REPORT_PGR10-KFIX1.md
+owns_source: 클로드 확인(11-08 07:35, rebuild/pgr2-int e998f87c) — 검수 서브에이전트 보고. K1: LcForm.tsx:16·22 applicant 자유 텍스트를 useLcRegistry.ts:81 이 party_id(uuid) 로 보냄, lc.ui.test.tsx:127-129 가 UUID 를 직접 타이핑해 통과. K4: QcContent 가 quality_spec_id 에 selectedOrder.bom_id 를 넣음(다른 의미의 id), QmsNcrsTab NCR 승격이 CAPA 생성 뒤 전이 실패 시 CAPA 가 남음, MonthlyActualTab.tsx:39 catch 가 BigInt 변환 실패를 0 으로 처리. K3: MrpCreateProductionOrderButton.tsx:139 의 json 파싱 실패를 null 로 삼킴. K7: flushHelpers.ts 약 150행 응답 id 없을 때 tx_ 접두 대체 id 를 remapTempIds 로 넣음, 409 충돌 항목이 classifyQueuedAction 에서 건너뛰지 않아 매 flush 마다 재PATCH·토스트 반복. KPI: dashboard.ts total 쿼리가 production_order 에 판매 수주 제외 목록을 씀(결과는 지금 같음).
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts && npx vitest run -c vitest.pg.config.mts tests/pg/pgr7_kpi_ && node scripts/harness/line-guard.mjs && npx eslint src/components/trade src/components/qms src/components/costing "src/app/[lang]/production" src/hooks/offline-sync src/server/analytics --ext .ts,.tsx --max-warnings=0 && ! grep -nE "catch\(\(\) *=> *(null|0)|tx_\\$" src/components/trade/useLcRegistry.ts "src/app/[lang]/production/qc/components/QcContent.tsx" src/components/qms/tabs/QmsNcrsTab.tsx src/components/costing/MonthlyActualTab.tsx "src/app/[lang]/production/mrp/components/MrpCreateProductionOrderButton.tsx" src/hooks/offline-sync/flushHelpers.ts
 attempt: 1
 open:
   - none
 ---
 
-포그라운드로만(시험을 백그라운드로 띄우고 기다리지 마라). 하위 에이전트 금지. push 금지. BOM 없이. 한글은 편집 도구로. 운영 코드(src/**)·마이그레이션은 고치지 마라 — 충돌은 시험·문서에만 있어야 한다(코드 충돌이 나면 멈추고 REPORT 에 적어라).
+**먼저 A:/lanes/_K_RULES.md 를 끝의 "금지 목록"까지 읽어라.** REPORT 파일 이름은 REPORT_PGR10-KFIX1.md. 포그라운드로만, 하위 에이전트 금지, 커밋·push 금지, BOM 없이. owns 밖 수정 금지, 아래 항목 외 재작성 금지.
 
-## 할 일
-1. 이 레인 폴더에서 차례로 병합(--no-ff): 35630d0c → rebuild/pgr8-r1-g → rebuild/pgr8-r2-g. 각 병합마다 충돌을 해결하고 병합 커밋(--no-verify 금지).
-2. PLAN.md 충돌은 이 계약(HEAD 쪽)을 남긴다. 도메인 지도 충돌은 양쪽 행 모두 남긴다.
-3. pgr3_z_registry: 등록 자원 수와 미등록 목록을 모든 레인 반영 값으로. 숫자는 추측하지 말고 시험을 돌려 실제 등록 수와 맞추고, 232 + 5 = 237 인지 확인(다르면 이유를 REPORT 에). 도메인 지도에 행이 없는 새 자원은 미등록 목록에 남는다 — 지도에 행을 넣어 해결할지는 R3 의 system_notice 처리와 같은 방식으로 통일하고 REPORT 에 적어라.
-4. pgr3_2_registry: sample_request 를 지도 테이블 목록·전이 간선에 반영(지도 문서에 행·전이 줄을 넣는 방식이 시험 구조와 맞으면 그쪽으로). 다른 단언은 그대로.
-5. REPORT_PGR8-R1.md 3절의 "pgr3_2·pgr3_z 통과" 문구를 실제(통합 단계에서 해결)로 정정.
-6. 마지막에 verify 전체 exit 0 (기준 커밋부터 있던 pgr3_4 목록 열 수·pgr3_6 open_item_id 실패는 통합 최신에서 이미 고쳐졌으므로 이제 실패하면 안 된다).
+## 할 일 (항목마다 시험 1개)
+1. K1 신용장 신청인: LcForm 의 applicant 자유 텍스트를 거래처 선택(parties 목록, legal_name 표시·id 값)으로 바꾼다. 미선택이면 제출 비활성. lc.ui.test 를 "목록에서 선택 → 요청 본문 party_id 가 그 id" 로 고친다(UUID 직접 타이핑 단언 제거).
+2. K4 QcContent: quality_spec_id 에 bom_id 를 넣지 마라. 검사 기준서(quality-specs 자원)를 선택하게 하고, 미선택이면 제출 비활성. 자원이 없거나 화면에서 고를 수 없으면 그 제출 버튼을 "준비 중".
+3. K4 NCR→CAPA 승격: CAPA 생성 후 NCR 전이가 실패하면 만든 CAPA 를 취소(자원의 취소 전이 또는 삭제가 있을 때)하거나, 순서를 바꿔 전이 성공 뒤 CAPA 생성. 어느 쪽이든 실패 시 남는 데이터 0 을 시험으로.
+4. K4 MonthlyActualTab:39: BigInt 변환 실패를 0 으로 바꾸지 말고 그 값을 "-" 표시 + 오류 표시.
+5. K3 MrpCreateProductionOrderButton.tsx:139: 응답 json 파싱 실패를 null 로 삼키지 말고 오류 토스트.
+6. K7 flushHelpers: 응답 id 가 없을 때 tx_ 대체 id 를 만들지 말고 그 항목을 DLQ 로. 409 충돌 항목은 classifyQueuedAction 에서 건너뛰어 다음 flush 에 다시 보내지 않는다(사용자가 해결할 때까지). 시험 2개.
+7. KPI dashboard.ts total: production_order 상태에 맞는 제외 목록(생산 주문의 취소 상태)을 쓴다 — 판매 수주 목록을 재사용하지 마라. pgr7_kpi_dashboard 시험이 계속 통과.
 
-## REPORT_PGR9-INT4.md
-병합별 충돌 파일·해결 전/후, 최종 등록 수, verify 각 명령 exit code·통과 수 원문.
+## REPORT_PGR10-KFIX1.md
+항목별 바꾼 파일:줄, 시험 이름, verify 각 명령 exit code·통과 수 원문.
