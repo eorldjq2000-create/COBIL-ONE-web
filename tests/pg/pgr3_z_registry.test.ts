@@ -12,7 +12,7 @@ import { master2Resources } from '../../src/server/resources/domains/master2';
 import { productionplanningResources } from '../../src/server/resources/domains/production_planning';
 import { qualityfinanceResources } from '../../src/server/resources/domains/quality_finance';
 import { salespurchaseResources } from '../../src/server/resources/domains/sales_purchase';
-import { subscriptionaiportalResources } from '../../src/server/resources/domains/subscription_ai_portal';
+import { subscriptionaiportalResources, pgr8R4Resources } from '../../src/server/resources/domains/subscription_ai_portal';
 import { GET as list } from '../../src/app/api/v2/r/[resource]/route';
 import {
   cleanupTestDb, createTestToken, initTestDb, makeReq, type TestEnv,
@@ -22,7 +22,7 @@ const domains = [
   bankbudgetpayrollResources, groupwareserviceResources, hrapprovalResources,
   inventorylogisticsResources, masterResources, master2Resources,
   productionplanningResources, qualityfinanceResources, salespurchaseResources,
-  subscriptionaiportalResources,
+  subscriptionaiportalResources, pgr8R4Resources,
 ];
 const expected = domains.flat();
 
@@ -62,7 +62,7 @@ describe('PGR3-Z2 등록부 통합', () => {
   });
 
   it('index import만으로 파일 이름 순서의 전체 도메인을 이름 중복 없이 등록한다', () => {
-    expect(expected).toHaveLength(232);
+    expect(expected).toHaveLength(234);
     expect(new Set(expected.map((def) => def.name)).size).toBe(expected.length);
     const registered = getAllResources();
     expect(registered).toHaveLength(expected.length);
@@ -85,7 +85,8 @@ describe('PGR3-Z2 등록부 통합', () => {
     const registered = new Set(getAllResources().map((def) => def.table));
     expect([...mapped].filter((table) => !registered.has(table)).sort())
       .toEqual(NOT_REGISTERED);
-    expect([...registered].filter((table) => !mapped.has(table))).toEqual([]);
+    expect([...registered].filter((table) => !mapped.has(table)))
+      .toEqual(['privacy_request', 'support_access']);
   });
 
   it('29절의 등록 자원 13개는 모두 readOnly다', () => {
