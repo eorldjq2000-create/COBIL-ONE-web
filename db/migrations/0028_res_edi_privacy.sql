@@ -16,7 +16,7 @@ alter table app.edi_partner
   add column if not exists setup_fee jsonb,
   add column if not exists counters jsonb not null default '{"isa":0,"gs":0,"st":0}'::jsonb,
   add column if not exists last_test jsonb,
-  add column if not exists has_secret boolean not null default false,
+  add column if not exists credential_set boolean not null default false,
   add column if not exists secret_ref text,
   add column if not exists archived_at timestamptz;
 

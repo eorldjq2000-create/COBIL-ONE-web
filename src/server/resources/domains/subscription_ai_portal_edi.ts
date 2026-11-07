@@ -62,7 +62,7 @@ export const ediResources: ResourceDef[] = [
       'format',
       'require_lot',
       'default_branch_uid',
-      'has_secret',
+      'credential_set',
       'created_at',
     ],
     filters: ['party_id', 'partner_code', 'status', 'transport', 'format'],

@@ -11,7 +11,7 @@ import {
 } from './fixtures/pgr3_0_fixture';
 import { seedPgr8R4Data } from './fixtures/pgr8_r4_seed';
 
-describe('PGR8-R4 2차: 기본 등록·비밀 설정 표시·이메일 해시', () => {
+describe('PGR8-R4 3차: 기본 등록·비밀 설정 표시·이메일 해시', () => {
   let env: TestEnv;
   let token: string;
   let client: Client;
@@ -24,7 +24,7 @@ describe('PGR8-R4 2차: 기본 등록·비밀 설정 표시·이메일 해시', 
     await client.connect();
     ({ ediPartnerId: partnerId } = await seedPgr8R4Data(client, env.seed));
     await client.query(
-      'UPDATE app.edi_partner SET has_secret = true, secret_ref = $1 WHERE id = $2',
+      'UPDATE app.edi_partner SET secret_ref = $1 WHERE id = $2',
       ['vault://edi/bundle-test', partnerId]
     );
     // 별도 자원 등록 없이 운영 API와 같은 기본 등록 경로를 사용한다.
@@ -47,14 +47,16 @@ describe('PGR8-R4 2차: 기본 등록·비밀 설정 표시·이메일 해시', 
     expect((await response.json()).rows).toEqual([]);
   });
 
-  it('edi-partners: 목록·상세에 has_secret을 표시하고 secret_ref는 숨긴다', async () => {
+  it.each([false, true])('edi-partners: 목록·상세에 credential_set=%s를 표시하고 secret_ref는 숨긴다', async (credentialSet) => {
+    await client.query('UPDATE app.edi_partner SET credential_set = $1 WHERE id = $2', [credentialSet, partnerId]);
     const detailResponse = await detail(makeReq({
       method: 'GET', url: `/api/v2/r/edi-partners/${partnerId}`, token,
       companyId: env.seed.companyAId,
     }), { params: Promise.resolve({ resource: 'edi-partners', id: partnerId }) });
     expect(detailResponse.status).toBe(200);
     const row = await detailResponse.json();
-    expect(row.has_secret).toBe(true);
+    expect(row.credential_set).toBe(credentialSet);
+    expect(row).not.toHaveProperty('has_secret');
     expect(row).not.toHaveProperty('secret_ref');
     const listResponse = await list(makeReq({
       method: 'GET', url: '/api/v2/r/edi-partners', token,
@@ -62,7 +64,8 @@ describe('PGR8-R4 2차: 기본 등록·비밀 설정 표시·이메일 해시', 
     }), { params: Promise.resolve({ resource: 'edi-partners' }) });
     expect(listResponse.status).toBe(200);
     const listed = (await listResponse.json()).rows.find((item: { id: string }) => item.id === partnerId);
-    expect(listed).toMatchObject({ id: partnerId, has_secret: true });
+    expect(listed).toMatchObject({ id: partnerId, credential_set: credentialSet });
+    expect(listed).not.toHaveProperty('has_secret');
     expect(listed).not.toHaveProperty('secret_ref');
   });
 
@@ -82,7 +85,7 @@ describe('PGR8-R4 2차: 기본 등록·비밀 설정 표시·이메일 해시', 
   });
 });
 
-describe('PGR8-R4 2차: subject_email_hash 형식', () => {
+describe('PGR8-R4 3차: subject_email_hash 형식', () => {
   const schema = privacyRequestsResource.createSchema.shape.subject_email_hash;
 
   it.each(['0'.repeat(64), 'abcdef0123456789'.repeat(4)])('64자리 소문자 hex 허용: %s', (hash) => {
