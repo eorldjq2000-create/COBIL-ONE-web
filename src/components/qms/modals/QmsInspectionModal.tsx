@@ -12,6 +12,8 @@ interface QmsInspectionModalProps {
     inspection_type: string;
     item_code: string;
     item_name: string;
+    quality_spec_id?: string;
+    source_id?: string;
     lot_number: string;
     lot_size: number | string;
     sample_size: number;
@@ -59,6 +61,34 @@ export function QmsInspectionModal({
               <option value="IN_PROCESS">{t("공정검사 (IPQC)")}</option>
               <option value="FINAL_OUTGOING">{t("출하검사 (OQC)")}</option>
             </select>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">
+                {t("기준서 ID *")}
+              </label>
+              <input
+                type="text"
+                required
+                value={inspForm.quality_spec_id || ""}
+                onChange={(e) => setInspForm((prev: any) => ({ ...prev, quality_spec_id: e.target.value }))}
+                placeholder="spec-uuid"
+                className="w-full p-2 border rounded-lg dark:bg-neutral-900 dark:border-neutral-700"
+              />
+            </div>
+            <div>
+              <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">
+                {t("출처 대상 ID *")}
+              </label>
+              <input
+                type="text"
+                required
+                value={inspForm.source_id || ""}
+                onChange={(e) => setInspForm((prev: any) => ({ ...prev, source_id: e.target.value }))}
+                placeholder="source-uuid"
+                className="w-full p-2 border rounded-lg dark:bg-neutral-900 dark:border-neutral-700"
+              />
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
@@ -148,9 +178,10 @@ export function QmsInspectionModal({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-sm"
+              disabled={!inspForm.quality_spec_id?.trim() || !inspForm.source_id?.trim()}
+              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-sm disabled:opacity-50"
             >
-              {t("검사 등록 및 판정")}
+              {!inspForm.quality_spec_id?.trim() || !inspForm.source_id?.trim() ? t("선택하세요") : t("검사 등록 및 판정")}
             </button>
           </div>
         </form>

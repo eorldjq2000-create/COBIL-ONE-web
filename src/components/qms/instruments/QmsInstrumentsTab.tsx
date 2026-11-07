@@ -2,30 +2,35 @@
 
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { Plus, AlertTriangle, Clock, Wrench, Edit } from "lucide-react";
-import { formatKstDate } from "@/lib/kst";
-import { calibrationStatus } from "@/lib/qms/calibrationStatus";
-import { QmsInstrumentFormModal, InstrumentItem } from "./QmsInstrumentFormModal";
+import { Wrench, CheckCircle2, AlertCircle } from "lucide-react";
+import { v2List } from "@/lib/v2/client";
 import { QmsCalibrationHistory } from "./QmsCalibrationHistory";
+
+export interface EquipmentRow {
+  id?: string;
+  code: string;
+  name: string;
+  equipment_type: string;
+  status: string;
+}
 
 export function QmsInstrumentsTab() {
   const { t } = useLanguage();
-  const [instruments, setInstruments] = useState<InstrumentItem[]>([]);
+  const [instruments, setInstruments] = useState<EquipmentRow[]>([]);
   const [loading, setLoading] = useState(false);
-  const [filter, setFilter] = useState<"active" | "retired" | "all">("active");
-  const [historyTarget, setHistoryTarget] = useState<InstrumentItem | null>(null);
-  const [editTarget, setEditTarget] = useState<InstrumentItem | null>(null);
-  const [showCreate, setShowCreate] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "ACTIVE" | "RETIRED">("all");
+  const [historyTarget, setHistoryTarget] = useState<EquipmentRow | null>(null);
 
   const fetchList = async () => {
     setLoading(true);
+    setError(null);
     try {
-      const q = filter === "all" ? "" : `?status=${filter}`;
-      const res = await fetch(`/api/qms/instruments${q}`);
-      if (res.ok) {
-        const data = await res.json();
-        setInstruments(data.instruments || []);
-      }
+      const res = await v2List<EquipmentRow>("equipment", {});
+      setInstruments(res.rows || []);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("계측기 목록 조회 실패"));
+      setInstruments([]);
     } finally {
       setLoading(false);
     }
@@ -33,137 +38,128 @@ export function QmsInstrumentsTab() {
 
   useEffect(() => {
     fetchList();
-  }, [filter]);
+  }, []);
 
-  const now = new Date();
-  const dueSoonCount = instruments.filter(
-    (i) => i.status !== "retired" && calibrationStatus(i.nextDueAt ? new Date(i.nextDueAt) : null, now) === "due_soon"
-  ).length;
-  const overdueCount = instruments.filter(
-    (i) => i.status !== "retired" && calibrationStatus(i.nextDueAt ? new Date(i.nextDueAt) : null, now) === "overdue"
-  ).length;
+  const activeCount = instruments.filter((i) => i.status === "ACTIVE").length;
+  const nonActiveCount = instruments.length - activeCount;
+
+  const filtered = instruments.filter((i) => {
+    if (filter === "all") return true;
+    return i.status === filter;
+  });
 
   return (
     <div className="space-y-4">
-      {/* 상단 통계 요약 카드 */}
+      {error && (
+        <div data-testid="instruments-fetch-error" className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-lg text-xs text-rose-600 dark:text-rose-400">
+          {error}
+        </div>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="p-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl">
           <div className="flex items-center gap-2 text-neutral-500 text-xs">
             <Wrench className="w-4 h-4" />
-            <span>{t("관리 계측기")}</span>
+            <span>{t("관리 계측기/설비")}</span>
           </div>
           <p className="text-xl font-bold mt-1 text-neutral-900 dark:text-white">{instruments.length}</p>
         </div>
-        <div className="p-4 bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-xl">
-          <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 text-xs">
-            <Clock className="w-4 h-4" />
-            <span>{t("만기 임박 (30일 이내)")}</span>
+        <div className="p-4 bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 rounded-xl">
+          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 text-xs">
+            <CheckCircle2 className="w-4 h-4" />
+            <span>{t("사용 중 (ACTIVE)")}</span>
           </div>
-          <p className="text-xl font-bold mt-1 text-amber-600 dark:text-amber-400">{dueSoonCount}</p>
+          <p className="text-xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">{activeCount}</p>
         </div>
-        <div className="p-4 bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 rounded-xl">
-          <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 text-xs">
-            <AlertTriangle className="w-4 h-4" />
-            <span>{t("교정 기한 초과")}</span>
+        <div className="p-4 bg-neutral-50/60 dark:bg-neutral-900/40 border border-neutral-200 dark:border-neutral-800 rounded-xl">
+          <div className="flex items-center gap-2 text-neutral-600 dark:text-neutral-400 text-xs">
+            <AlertCircle className="w-4 h-4" />
+            <span>{t("기타/비가동")}</span>
           </div>
-          <p className="text-xl font-bold mt-1 text-rose-600 dark:text-rose-400">{overdueCount}</p>
+          <p className="text-xl font-bold mt-1 text-neutral-600 dark:text-neutral-300">{nonActiveCount}</p>
         </div>
       </div>
 
-      {/* 필터 및 등록 버튼 바 */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg">
+        <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg text-xs">
           <button
             type="button"
-            onClick={() => setFilter("active")}
-            className={`px-3 py-1 text-xs rounded font-medium ${filter === "active" ? "bg-white dark:bg-neutral-700 shadow font-bold text-indigo-600 dark:text-indigo-300" : "text-neutral-600 dark:text-neutral-400"}`}
+            onClick={() => setFilter("all")}
+            className={`px-3 py-1 rounded font-medium ${filter === "all" ? "bg-white dark:bg-neutral-700 shadow font-bold text-indigo-600 dark:text-indigo-300" : "text-neutral-600 dark:text-neutral-400"}`}
+          >
+            {t("전체")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilter("ACTIVE")}
+            className={`px-3 py-1 rounded font-medium ${filter === "ACTIVE" ? "bg-white dark:bg-neutral-700 shadow font-bold text-indigo-600 dark:text-indigo-300" : "text-neutral-600 dark:text-neutral-400"}`}
           >
             {t("사용 중")}
           </button>
           <button
             type="button"
-            onClick={() => setFilter("retired")}
-            className={`px-3 py-1 text-xs rounded font-medium ${filter === "retired" ? "bg-white dark:bg-neutral-700 shadow font-bold text-indigo-600 dark:text-indigo-300" : "text-neutral-600 dark:text-neutral-400"}`}
+            onClick={() => setFilter("RETIRED")}
+            className={`px-3 py-1 rounded font-medium ${filter === "RETIRED" ? "bg-white dark:bg-neutral-700 shadow font-bold text-indigo-600 dark:text-indigo-300" : "text-neutral-600 dark:text-neutral-400"}`}
           >
-            {t("폐기/퇴역")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter("all")}
-            className={`px-3 py-1 text-xs rounded font-medium ${filter === "all" ? "bg-white dark:bg-neutral-700 shadow font-bold text-indigo-600 dark:text-indigo-300" : "text-neutral-600 dark:text-neutral-400"}`}
-          >
-            {t("전체")}
+            {t("퇴역")}
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setShowCreate(true)}
-          className="flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
-        >
-          <Plus className="w-4 h-4" />
-          {t("+ 계측기 신규 등록")}
-        </button>
       </div>
 
-      {/* 목록 테이블 */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-neutral-50 dark:bg-neutral-800 border-b border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400">
-            <tr>
-              <th className="p-3">{t("관리번호")}</th>
-              <th className="p-3">{t("계측기명")}</th>
-              <th className="p-3">{t("모델/위치")}</th>
-              <th className="p-3">{t("주기")}</th>
-              <th className="p-3">{t("최근 교정일")}</th>
-              <th className="p-3">{t("차기 예정일")}</th>
-              <th className="p-3">{t("상태")}</th>
-              <th className="p-3 text-right">{t("관리")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {loading ? (
-              <tr><td colSpan={8} className="p-6 text-center text-neutral-500">{t("로딩 중...")}</td></tr>
-            ) : instruments.length === 0 ? (
-              <tr><td colSpan={8} className="p-6 text-center text-neutral-500">{t("등록된 계측기가 없습니다.")}</td></tr>
-            ) : (
-              instruments.map((inst) => {
-                const status = inst.status === "retired" ? "retired" : calibrationStatus(inst.nextDueAt ? new Date(inst.nextDueAt) : null, now, inst.status);
-                return (
-                  <tr key={inst.id} onClick={() => setHistoryTarget(inst)} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-800/50 cursor-pointer">
-                    <td className="p-3 font-semibold text-indigo-600 dark:text-indigo-400">{inst.code}</td>
-                    <td className="p-3 font-medium text-neutral-900 dark:text-white">{inst.name}</td>
-                    <td className="p-3 text-neutral-500">{inst.model || "-"}{inst.location ? ` (${inst.location})` : ""}</td>
-                    <td className="p-3">{inst.intervalMonths}{t("개월")}</td>
-                    <td className="p-3">{formatKstDate(inst.lastCalibratedAt) || "-"}</td>
-                    <td className="p-3 font-medium">{formatKstDate(inst.nextDueAt) || "-"}</td>
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
+              <tr>
+                <th className="p-3">{t("관리번호")}</th>
+                <th className="p-3">{t("기기명")}</th>
+                <th className="p-3">{t("유형")}</th>
+                <th className="p-3">{t("상태")}</th>
+                <th className="p-3 text-right">{t("액션")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              {loading ? (
+                <tr><td colSpan={5} className="p-8 text-center text-neutral-400">{t("로딩 중...")}</td></tr>
+              ) : filtered.length === 0 ? (
+                <tr><td colSpan={5} className="p-8 text-center text-neutral-400">{t("등록된 계측기/설비가 없습니다.")}</td></tr>
+              ) : (
+                filtered.map((inst) => (
+                  <tr key={inst.code} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
+                    <td className="p-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">{inst.code}</td>
+                    <td className="p-3 font-semibold text-neutral-800 dark:text-neutral-200">{inst.name}</td>
+                    <td className="p-3 text-neutral-600 dark:text-neutral-400">{inst.equipment_type}</td>
                     <td className="p-3">
-                      <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                        status === "retired" ? "bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-neutral-300" :
-                        status === "out_of_service" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" :
-                        status === "overdue" ? "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300" :
-                        status === "due_soon" ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" :
-                        status === "ok" ? "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300" : "bg-neutral-100 text-neutral-500"
-                      }`}>
-                        {status === "retired" ? t("폐기") : status === "out_of_service" ? t("사용 중지") : status === "overdue" ? t("만기 초과") : status === "due_soon" ? t("만기 임박") : status === "ok" ? t("정상") : t("미교정")}
+                      <span className={`px-2 py-0.5 text-[10px] font-bold rounded ${inst.status === "ACTIVE" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : "bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"}`}>
+                        {inst.status}
                       </span>
                     </td>
-                    <td className="p-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" onClick={() => setEditTarget(inst)} className="p-1 text-neutral-500 hover:text-indigo-600">
-                        <Edit className="w-4 h-4" />
+                    <td className="p-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setHistoryTarget(inst)}
+                        className="px-2.5 py-1 text-xs rounded border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition font-medium"
+                      >
+                        {t("교정 이력")}
                       </button>
                     </td>
                   </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="p-3 text-xs text-neutral-500 bg-neutral-50 dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800">
+          {t("※ 계측기 시리얼(serial), 설치 위치(location), 교정 주기(interval_months)는 자원 보강 준비 중입니다.")}
+        </div>
       </div>
 
-      {showCreate && <QmsInstrumentFormModal isOpen={showCreate} onClose={() => setShowCreate(false)} onSuccess={fetchList} />}
-      {editTarget && <QmsInstrumentFormModal isOpen={Boolean(editTarget)} instrument={editTarget} onClose={() => setEditTarget(null)} onSuccess={fetchList} />}
-      {historyTarget && <QmsCalibrationHistory instrument={historyTarget} onClose={() => setHistoryTarget(null)} onRecordAdded={fetchList} />}
+      {historyTarget && (
+        <QmsCalibrationHistory
+          instrument={{ code: historyTarget.code, name: historyTarget.name }}
+          onClose={() => setHistoryTarget(null)}
+          onRecordAdded={() => fetchList()}
+        />
+      )}
     </div>
   );
 }

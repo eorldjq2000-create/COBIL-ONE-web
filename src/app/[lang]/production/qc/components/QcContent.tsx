@@ -1,21 +1,18 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Search, ShieldCheck } from "lucide-react";
-import Link from "next/link";
-import { useAuth } from '@/contexts/AuthContext';
-import { useLanguage } from "@/contexts/LanguageContext";
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import React, { useState } from 'react';
+import { ArrowLeft, Search, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
 import { useVisionFeedback } from '@/hooks/useVisionFeedback';
-import { useApiClient } from '@/lib/apiClient';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
 import { QcSummaryKpi } from './QcSummaryKpi';
 import { QcTable } from './QcTable';
 import { QcJudgmentModal } from './QcJudgmentModal';
 import { QcCoaModal } from './QcCoaModal';
 import type { QmsCoaData } from '@/hooks/qms/useQmsCoa';
-import { subscribeScoped } from '@/lib/branch/clientScope';
 import { HEADER_CLASS, SEARCH_INPUT_CLASS, buildCoaDataFromOrder } from './QcContent.parts';
 
 interface QcContentProps {
@@ -24,14 +21,23 @@ interface QcContentProps {
 
 export default function QcContent({ isEmbedded = false }: QcContentProps) {
   const { t } = useLanguage();
-  const { appUser } = useAuth();
-  const apiFetch = useApiClient();
   const { submitting: submittingVisionFeedback, handleSendFeedback } = useVisionFeedback();
-  
-  const [orders, setOrders] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+
+  const { data: rawOrders, loading, refetch } = useV2List<any>('production-orders', { filters: { status: 'COMPLETED' } });
+  const { data: rawItems } = useV2List<any>('items');
+  const items = (rawItems || []) as Array<{ id: string; name: string }>;
+  const itemMap = new Map(items.map((i) => [i.id, i.name]));
+
+  const orders = ((rawOrders || []) as any[]).map((o) => ({
+    ...o,
+    id: o.id || o.document_no,
+    order_number: o.document_no,
+    bom_name: o.item_id ? (itemMap.get(o.item_id) || o.item_id) : (o.bom_name || '-'),
+  }));
+
+  const { mutate: mutateInspection } = useV2Mutation('quality-inspections');
+
   const [searchTerm, setSearchTerm] = useState('');
-  
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [qcResult, setQcResult] = useState<'PASS' | 'FAIL'>('PASS');
   const [sampleSize, setSampleSize] = useState('10');
@@ -40,71 +46,40 @@ export default function QcContent({ isEmbedded = false }: QcContentProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCoa, setSelectedCoa] = useState<QmsCoaData | null>(null);
 
-  useEffect(() => {
-    if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
-    const q = query(collection(db, "Companies", cc, "ProductionOrders"), where("status", "==", "COMPLETED"));
-    const unsub = subscribeScoped(q, (snap) => {
-      setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      setLoading(false);
-    }, (error) => {
-      console.error("QC 생산 오더 조회 실패:", error);
-      setOrders([]);
-      setLoading(false);
-    });
-    return () => unsub();
-  }, [appUser]);
-
   const handleQCSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedOrder || isSubmitting) return;
+    if (!selectedOrder || !selectedOrder.bom_id || !selectedOrder.id || isSubmitting) return;
     setIsSubmitting(true);
 
     try {
-      const idempotencyKey = `qc-${selectedOrder.id}-${qcResult}-${crypto.randomUUID()}`;
-      const res = await apiFetch('/api/production/qc-judgment', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': idempotencyKey },
-        body: JSON.stringify({
-          orderId: selectedOrder.id,
-          result: qcResult,
-          sampleSize: Number(sampleSize),
-          passCount: Number(sampleSize) - Number(failCount),
-          failCount: Number(failCount),
-          notes,
-        }),
+      // v2 자원 quality-inspections 등록 (source_type: PRODUCTION_ORDER)
+      await mutateInspection({
+        quality_spec_id: selectedOrder.bom_id,
+        source_type: 'PRODUCTION_ORDER',
+        source_id: selectedOrder.id,
       });
 
-      const data = await res.json();
-      if (res.ok && data.success) {
-        toast.success(data.message || t('QC 판정이 정상 처리되었습니다.'));
-        setSelectedOrder(null);
-      } else {
-        const isNotCompleted = res.status === 409 && data.error?.includes('ORDER_NOT_COMPLETED');
-        toast.error(isNotCompleted ? t('생산 완료(COMPLETED) 상태의 지시서만 품질 판정이 가능합니다.') : (data.error || t('QC 판정 등록 실패')));
-      }
-    } catch {
-      toast.error(t('QC 판정 요청 중 오류 발생'));
+      toast.success(t('QC 판정이 정상 처리되었습니다.'));
+      setSelectedOrder(null);
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.message || t('QC 판정 요청 중 오류 발생'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleSelectCoaOrder = (order: any) => {
-    setSelectedCoa(buildCoaDataFromOrder(order));
-  };
-
-  const filteredOrders = orders.filter(o => 
+  const filteredOrders = orders.filter((o) =>
     (o.bom_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (o.order_number || o.id).toLowerCase().includes(searchTerm.toLowerCase())
+    (o.order_number || o.id || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const passCountTotal = orders.filter(o => o.qc_status === 'PASS').length;
-  const failCountTotal = orders.filter(o => o.qc_status === 'FAIL').length;
-  const pendingCountTotal = orders.filter(o => !o.qc_status).length;
+  const passCountTotal = orders.filter((o) => o.status === 'COMPLETED' && o.qc_status === 'PASS').length;
+  const failCountTotal = orders.filter((o) => o.qc_status === 'FAIL').length;
+  const pendingCountTotal = orders.filter((o) => !o.qc_status).length;
 
   return (
-    <div className={isEmbedded ? "space-y-6" : "min-h-screen bg-gray-50 dark:bg-neutral-950 p-6 space-y-6"}>
+    <div className={isEmbedded ? 'space-y-6' : 'min-h-screen bg-gray-50 dark:bg-neutral-950 p-6 space-y-6'}>
       {!isEmbedded ? (
         <header className={HEADER_CLASS}>
           <div className="flex items-center gap-4">
@@ -147,12 +122,7 @@ export default function QcContent({ isEmbedded = false }: QcContentProps) {
         </div>
       )}
 
-      <QcSummaryKpi
-        pendingCountTotal={pendingCountTotal}
-        passCountTotal={passCountTotal}
-        failCountTotal={failCountTotal}
-        t={t}
-      />
+      <QcSummaryKpi pendingCountTotal={pendingCountTotal} passCountTotal={passCountTotal} failCountTotal={failCountTotal} t={t} />
 
       <QcTable
         orders={filteredOrders}
@@ -160,7 +130,7 @@ export default function QcContent({ isEmbedded = false }: QcContentProps) {
         submittingVisionFeedback={submittingVisionFeedback}
         handleSendFeedback={handleSendFeedback}
         onSelectOrder={setSelectedOrder}
-        onSelectCoaOrder={handleSelectCoaOrder}
+        onSelectCoaOrder={(order) => setSelectedCoa(buildCoaDataFromOrder(order))}
         t={t}
       />
 

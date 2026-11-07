@@ -89,9 +89,10 @@ export function QmsHoldModal({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg shadow-sm"
+              disabled={!holdForm.lot_id?.trim()}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg shadow-sm disabled:opacity-50"
             >
-              {t("LOT 보류 잠금")}
+              {!holdForm.lot_id?.trim() ? t("선택하세요") : t("LOT 보류 잠금")}
             </button>
           </div>
         </form>

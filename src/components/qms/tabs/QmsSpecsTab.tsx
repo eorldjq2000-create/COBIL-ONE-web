@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Plus, RefreshCw, AlertCircle, FileText, Ban } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useQmsSpecs } from "@/hooks/qms/useQmsSpecs";
-import type { QmsSpec } from "@/lib/qms/qmsSpecTypes";
 import { useConfirm } from "@/components/common/confirm/useConfirm";
 import { toast } from "sonner";
+import { v2List, v2Mutate } from "@/lib/v2/client";
+import type { QmsSpec } from "@/lib/qms/qmsSpecTypes";
 
 interface QmsSpecsTabProps {
   onOpenCreateSpec: (baseSpec?: QmsSpec) => void;
@@ -16,16 +16,49 @@ interface QmsSpecsTabProps {
 export function QmsSpecsTab({ onOpenCreateSpec, onViewSpec }: QmsSpecsTabProps) {
   const { t } = useLanguage();
   const confirm = useConfirm();
-  const { specs, loading, error, reload, deactivateSpec } = useQmsSpecs();
+  const [specs, setSpecs] = useState<any[]>([]);
+  const [itemsMap, setItemsMap] = useState<Map<string, string>>(new Map());
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
 
-  const filteredSpecs = specs.filter((s) => (showArchived ? true : s.active));
+  const fetchSpecs = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [specRes, itemRes] = await Promise.all([
+        v2List<any>("quality-specs", {}),
+        v2List<any>("items", {}),
+      ]);
+      setSpecs(specRes.rows || []);
+      const map = new Map<string, string>();
+      for (const item of (itemRes.rows || [])) {
+        if (item.id && item.name) map.set(item.id, item.name);
+      }
+      setItemsMap(map);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("기준서 로드 중 오류"));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
 
-  const handleDeactivate = async (spec: QmsSpec) => {
+  useEffect(() => {
+    fetchSpecs();
+  }, [fetchSpecs]);
+
+  const filteredSpecs = specs.filter((s) => (showArchived ? true : s.status !== "CANCELLED"));
+
+  const handleDeactivate = async (spec: any) => {
     if (!spec.id) return;
     if (!(await confirm({ message: t("해당 기준서를 사용 중지하시겠습니까? (되살리기는 새 버전을 등록해야 합니다)") }))) return;
     try {
-      await deactivateSpec(spec.id);
+      await v2Mutate(`/api/v2/r/quality-specs/${spec.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ valid_to: new Date().toISOString().slice(0, 10) }),
+      });
+      toast.success(t("기준서 사용 중지 완료"));
+      await fetchSpecs();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : t("비활성화 실패"));
     }
@@ -39,7 +72,7 @@ export function QmsSpecsTab({ onOpenCreateSpec, onViewSpec }: QmsSpecsTabProps) 
             {t("검사 기준서 관리")} ({filteredSpecs.length})
           </h3>
           <button
-            onClick={reload}
+            onClick={fetchSpecs}
             disabled={loading}
             className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded text-neutral-500"
             title={t("새로고침")}
@@ -87,10 +120,9 @@ export function QmsSpecsTab({ onOpenCreateSpec, onViewSpec }: QmsSpecsTabProps) 
             <thead className="bg-neutral-50 dark:bg-neutral-900/50 text-neutral-500 font-semibold border-b border-neutral-200 dark:border-neutral-700">
               <tr>
                 <th className="px-4 py-3">{t("품목 / SKU")}</th>
-                <th className="px-4 py-3">{t("검사 유형")}</th>
-                <th className="px-4 py-3">{t("버전")}</th>
-                <th className="px-4 py-3">{t("항목 수")}</th>
-                <th className="px-4 py-3">{t("AQL")}</th>
+                <th className="px-4 py-3">{t("개정")}</th>
+                <th className="px-4 py-3">{t("유효 시작일")}</th>
+                <th className="px-4 py-3">{t("유효 종료일")}</th>
                 <th className="px-4 py-3">{t("상태")}</th>
                 <th className="px-4 py-3">{t("등록일자")}</th>
                 <th className="px-4 py-3 text-right">{t("액션")}</th>
@@ -98,27 +130,19 @@ export function QmsSpecsTab({ onOpenCreateSpec, onViewSpec }: QmsSpecsTabProps) 
             </thead>
             <tbody className="divide-y divide-neutral-100 dark:divide-neutral-700">
               {filteredSpecs.map((spec) => (
-                <tr key={spec.id || `${spec.item_key}_${spec.version}`} className="hover:bg-neutral-50 dark:hover:bg-neutral-700/50">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold text-neutral-800 dark:text-neutral-200">{spec.item_name}</div>
-                    <div className="text-[11px] text-neutral-400 font-mono">{spec.item_key}</div>
+                <tr key={spec.id || `${spec.item_id}_${spec.revision}`} className="hover:bg-neutral-50 dark:hover:bg-neutral-700/50">
+                  <td className="px-4 py-3 font-semibold text-neutral-800 dark:text-neutral-200">
+                    {itemsMap.get(spec.item_id) || spec.item_id}
                   </td>
-                  <td className="px-4 py-3 font-semibold">{spec.inspection_type}</td>
                   <td className="px-4 py-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                    v{spec.version}
+                    {spec.revision}
                   </td>
-                  <td className="px-4 py-3">{spec.items?.length || 0}{t("개")}</td>
-                  <td className="px-4 py-3 font-mono">{spec.aql_level} · {spec.aql_value}%</td>
+                  <td className="px-4 py-3">{spec.valid_from}</td>
+                  <td className="px-4 py-3">{spec.valid_to || "-"}</td>
                   <td className="px-4 py-3">
-                    {spec.active ? (
-                      <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
-                        {t("사용 중")}
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
-                        {t("보관")}
-                      </span>
-                    )}
+                    <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                      {spec.status}
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-neutral-400">
                     {spec.created_at ? spec.created_at.slice(0, 10) : "-"}
@@ -134,23 +158,13 @@ export function QmsSpecsTab({ onOpenCreateSpec, onViewSpec }: QmsSpecsTabProps) 
                           <FileText className="w-3.5 h-3.5" />
                         </button>
                       )}
-                      {spec.active && (
-                        <>
-                          <button
-                            onClick={() => onOpenCreateSpec(spec)}
-                            className="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-2 py-1 rounded text-[11px] font-semibold"
-                          >
-                            {t("새 버전")}
-                          </button>
-                          <button
-                            onClick={() => handleDeactivate(spec)}
-                            className="p-1 hover:bg-rose-50 text-neutral-400 hover:text-rose-600 rounded"
-                            title={t("사용 중지")}
-                          >
-                            <Ban className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      )}
+                      <button
+                        onClick={() => handleDeactivate(spec)}
+                        className="p-1 hover:bg-rose-50 text-neutral-400 hover:text-rose-600 rounded"
+                        title={t("사용 중지")}
+                      >
+                        <Ban className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </td>
                 </tr>

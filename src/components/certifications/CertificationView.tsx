@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Award, Bell } from 'lucide-react';
+import { v2List, v2Mutate } from '@/lib/v2/client';
 import { CertificationList } from './CertificationList';
 import { CertificationModal } from './CertificationModal';
 import { CertificationDetailModal } from './CertificationDetailModal';
@@ -23,18 +24,35 @@ export default function CertificationView() {
   const fetchCertifications = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (filterStatus !== 'ALL') params.set('status', filterStatus);
-      if (search.trim()) params.set('search', search.trim());
-      const res = await fetch(`/api/qms/certifications?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setCertifications(data.certifications || []);
-      }
+      const data = await v2List<any>('quality-certificates', {});
+      const rows: CertificationWithUrgency[] = (data.rows || []).map((r: any) => ({
+        id: r.id || r.certificate_no,
+        company_code: 'COMP-A',
+        branch_uid: null,
+        cert_no: r.certificate_no,
+        name: r.certificate_no,
+        type: 'ISO 9001',
+        body: r.source_type || 'QMS',
+        issued: r.issued_on || '',
+        expires: r.expires_on || r.issued_on || '',
+        status: (r.status as any) || 'ACTIVE',
+        surveillance_dates: [],
+        doc_ids: [],
+        ncr_ids: [],
+        cost_won: 0,
+        notes: '',
+        created_at: r.created_at || '',
+        created_by: 'system',
+        updated_at: r.created_at || '',
+        updated_by: 'system',
+      }));
+      setCertifications(rows);
+    } catch {
+      setCertifications([]);
     } finally {
       setLoading(false);
     }
-  }, [filterStatus, search]);
+  }, []);
 
   useEffect(() => {
     fetchCertifications();
@@ -44,25 +62,18 @@ export default function CertificationView() {
     const ok = window.confirm(`${cert.name} ${t('인증을 폐기/삭제하시겠습니까?')}`);
     if (!ok) return;
 
-    const res = await fetch(`/api/qms/certifications/${cert.id}`, { method: 'DELETE' });
-    if (res.ok) {
+    try {
+      await v2Mutate(`/api/v2/r/quality-certificates/${cert.id}`, { method: 'DELETE' });
       fetchCertifications();
+    } catch {
+      // 삭제 실패
     }
   };
 
-  const handleScanReminders = async () => {
+  const handleScanReminders = () => {
     setScanningReminders(true);
-    setReminderNotice(null);
-    try {
-      const res = await fetch('/api/qms/certifications/reminders', { method: 'POST' });
-      if (res.ok) {
-        const data = await res.json();
-        const count = data.result?.remindersSent ?? 0;
-        setReminderNotice(`${count} ${t('건의 기한 알림이 발송되었습니다.')}`);
-      }
-    } finally {
-      setScanningReminders(false);
-    }
+    setReminderNotice(t('기한 알림 점검 기능은 v2 알림 서비스 연동 후 지원될 예정입니다. (준비 중)'));
+    setScanningReminders(false);
   };
 
   return (

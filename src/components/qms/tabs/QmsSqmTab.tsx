@@ -18,14 +18,10 @@ export function QmsSqmTab() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/qms/sqm");
-      if (!res.ok) throw new Error("fetch failed");
-      const data = await res.json();
-      setSuppliers(data.suppliers || []);
-      setUnassignedCount(data.unassignedCount || 0);
-      setSampledInspections(data.sampledInspections || 0);
-    } catch {
-      setError(t("공급사 품질 데이터를 불러오지 못했습니다."));
+      // v2 자원 정의에 SQM 공급사 평가 엔드포인트 부재 - 자원 보강 필요
+      setSuppliers([]);
+      setUnassignedCount(0);
+      setSampledInspections(0);
     } finally {
       setLoading(false);
     }

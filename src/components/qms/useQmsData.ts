@@ -1,54 +1,77 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/apiClient";
-import { parseQmsList } from "./qmsDashboardData";
+import { useEffect, useState, useCallback } from "react";
+import { v2List } from "@/lib/v2/client";
 
-/** 검사·NCR·LOT 보류 목록을 함께 읽는다. 보류 목록은 권한·구독 오류를 따로 구분해 보여준다. */
+export interface QualityInspectionRow {
+  id: string;
+  document_no: string;
+  quality_spec_id: string;
+  source_type: string;
+  source_id: string;
+  lot_id: string | null;
+  status: string;
+  created_at?: string;
+  [key: string]: unknown;
+}
+
+export interface NonconformanceRow {
+  id: string;
+  document_no: string;
+  inspection_id: string | null;
+  lot_id: string | null;
+  description: string;
+  status: string;
+  created_at?: string;
+  [key: string]: unknown;
+}
+
+export interface QualityHoldRow {
+  id: string;
+  lot_id: string;
+  reason: string;
+  placed_at?: string;
+  released_at?: string | null;
+  released_by?: string | null;
+  created_at?: string;
+  [key: string]: unknown;
+}
+
+/** 검사·NCR·LOT 보류 목록을 v2 자원에서 함께 읽는다. */
 export function useQmsData() {
-  const [inspections, setInspections] = useState<any[]>([]);
-  const [ncrs, setNcrs] = useState<any[]>([]);
-  const [holds, setHolds] = useState<any[]>([]);
+  const [inspections, setInspections] = useState<QualityInspectionRow[]>([]);
+  const [ncrs, setNcrs] = useState<NonconformanceRow[]>([]);
+  const [holds, setHolds] = useState<QualityHoldRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [holdsError, setHoldsError] = useState<boolean | 'forbidden' | 'unsubscribed'>(false);
 
-  const fetchQmsData = async () => {
+  const fetchQmsData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [inspRes, ncrRes, holdsRes] = await Promise.all([
-        apiFetch("/api/qms/inspections"),
-        apiFetch("/api/qms/ncrs"),
-        apiFetch("/api/qms/lots/holds").catch(() => null),
+        v2List<QualityInspectionRow>('quality-inspections', {}),
+        v2List<NonconformanceRow>('nonconformances', {}),
+        v2List<QualityHoldRow>('quality-holds', {}),
       ]);
 
-      if (inspRes.ok) {
-        const data = await inspRes.json();
-        setInspections(parseQmsList(data));
-      }
-      if (ncrRes.ok) {
-        const data = await ncrRes.json();
-        setNcrs(parseQmsList(data));
-      }
-      if (holdsRes && holdsRes.ok) {
-        const data = await holdsRes.json();
-        setHolds(parseQmsList(data));
-        setHoldsError(false);
-      } else {
-        const d = holdsRes?.status === 403 ? await holdsRes.json().catch(() => null) : null;
-        const e = d?.error;
-        setHoldsError(e === '품질 권한이 없습니다.' ? 'forbidden' : typeof e === 'string' && /is not subscribed/.test(e) ? 'unsubscribed' : true);
-      }
-    } catch (err) {
-      console.error("QMS data fetch failed", err);
+      setInspections(inspRes.rows || []);
+      setNcrs(ncrRes.rows || []);
+      setHolds(holdsRes.rows || []);
+      setHoldsError(false);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'QMS 데이터 로드에 실패했습니다.';
+      setError(message);
       setHoldsError(true);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchQmsData();
-  }, []);
+  }, [fetchQmsData]);
 
-  return { inspections, ncrs, holds, loading, holdsError, fetchQmsData };
+  return { inspections, ncrs, holds, loading, error, holdsError, fetchQmsData };
 }

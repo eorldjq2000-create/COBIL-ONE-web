@@ -8,6 +8,7 @@ export interface CertificationFormData {
   name: string;
   body: string;
   certNo: string;
+  sourceId?: string;
   issued: string;
   expires: string;
   costWon: number;
@@ -83,6 +84,20 @@ export function CertificationBasicFields({
             className="w-full px-3 py-1.5 text-xs rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white"
           />
         </div>
+      </div>
+
+      <div>
+        <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
+          {t('연계 대상 ID (source_id) *')}
+        </label>
+        <input
+          type="text"
+          required
+          value={data.sourceId || ''}
+          onChange={(e) => onChange({ sourceId: e.target.value })}
+          placeholder={t('연계 대상 ID 입력 (예: 품목 ID, 공정 ID)')}
+          className="w-full px-3 py-1.5 text-xs rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white"
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-3">

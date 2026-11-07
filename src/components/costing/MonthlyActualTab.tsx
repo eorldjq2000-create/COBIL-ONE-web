@@ -1,85 +1,118 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useApiClient } from '@/lib/apiClient';
-import type { CostVarianceResult, MonthlyCostRun } from '@/lib/costing/types';
+import { v2Fetch } from '@/lib/v2/client';
+import { useV2List } from '@/hooks/v2/useV2List';
 import { formatKrw, formatVarianceKrw } from './costFormatters';
-import { VarianceDetailModal } from './VarianceDetailModal';
+
+interface CostRunSummary {
+  id: string;
+  document_no: string;
+  period_start: string;
+  period_end: string;
+  status: string;
+  total_actual_cost_krw: string;
+  total_standard_cost_krw: string;
+  total_variance_krw: string;
+  finished_cost_krw: string;
+  wip_cost_krw: string;
+}
+
+interface CostComponentRow {
+  id: string;
+  production_order_id: string | null;
+  item_id: string | null;
+  component_type: string;
+  amount_krw: string;
+  finished_amount_krw?: string;
+  wip_amount_krw?: string;
+  standard_amount_krw?: string;
+  variance_amount_krw?: string;
+}
+
+const toBigInt = (val?: string | null): bigint => {
+  if (!val) return BigInt(0);
+  try {
+    return BigInt(val);
+  } catch {
+    return BigInt(0);
+  }
+};
 
 export function MonthlyActualTab() {
   const { t } = useLanguage();
-  const apiFetch = useApiClient();
+  const { data: rawItems } = useV2List<{ id: string; name: string }>('items');
+  const items = (rawItems || []) as Array<{ id: string; name: string }>;
+  const itemMap = new Map(items.map((i) => [i.id, i.name]));
 
   const [month, setMonth] = useState<string>('2026-10');
-  const [runData, setRunData] = useState<MonthlyCostRun | null>(null);
+  const [runHead, setRunHead] = useState<CostRunSummary | null>(null);
+  const [components, setComponents] = useState<CostComponentRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [executing, setExecuting] = useState(false);
-  const [notLockedMessage, setNotLockedMessage] = useState<string | null>(null);
-  const [selectedOrder, setSelectedOrder] = useState<CostVarianceResult | null>(null);
 
-  const fetchRun = async (targetMonth: string) => {
+  const fetchRun = useCallback(async (targetMonth: string) => {
     setLoading(true);
-    setNotLockedMessage(null);
+    setError(null);
     try {
-      const res = await apiFetch(`/api/costing/runs/${targetMonth}`);
-      if (res.status === 404) {
-        setRunData(null);
+      const list = await v2Fetch<{ rows: CostRunSummary[] }>(`/api/v2/engines/costing?month=${targetMonth}`);
+      if (!list.rows || list.rows.length === 0) {
+        setRunHead(null);
+        setComponents([]);
         return;
       }
-      if (!res.ok) throw new Error('조회 실패');
-      const data = await res.json();
-      setRunData(data.run || null);
-    } catch {
-      setRunData(null);
+      const first = list.rows[0];
+      const detail = await v2Fetch<{ run: CostRunSummary; components: CostComponentRow[] }>(`/api/v2/engines/costing/${first.id}`);
+      setRunHead(detail.run);
+      setComponents(detail.components || []);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('원가 계산 결과 조회 실패'));
+      setRunHead(null);
+      setComponents([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchRun(month);
-  }, [month, apiFetch]);
+  }, [month, fetchRun]);
 
   const handleExecute = async () => {
     setExecuting(true);
-    setNotLockedMessage(null);
     try {
-      const res = await apiFetch(`/api/costing/runs/${month}`, { method: 'POST' });
-      const data = await res.json();
-
-      if (res.status === 409) {
-        setNotLockedMessage(data.error || t('해당 월의 회계 마감 후 계산할 수 있습니다.'));
-        toast.error(data.error || t('회계 마감이 필요합니다.'));
-        return;
-      }
-
-      if (!res.ok) {
-        throw new Error(data.error || '계산 실패');
-      }
-
-      setRunData(data.run);
-      const ordersCount = data.run?.orders?.length ?? 0;
-      if (ordersCount === 0) {
-        toast.info(t('대상 없음'));
-      } else {
-        toast.success(t('월 실제원가 계산 및 차이분석이 완료되었습니다.'));
-      }
-    } catch {
-      toast.error(t('원가 계산 중 오류가 발생했습니다.'));
+      await v2Fetch('/api/v2/engines/costing/run', {
+        method: 'POST',
+        body: JSON.stringify({ month }),
+      });
+      toast.success(t('월 실제원가 계산이 완료되었습니다.'));
+      await fetchRun(month);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : t('원가 계산 중 오류가 발생했습니다.');
+      toast.error(msg);
     } finally {
       setExecuting(false);
     }
   };
 
   const handleExcelExport = () => {
-    if (!runData) return;
-    window.open(`/api/costing/runs/${month}/export`, '_blank');
+    toast.info(t('원가 엑셀 내보내기는 파일 API 연동 준비 중입니다.'));
   };
+
+  const totalActual = toBigInt(runHead?.total_actual_cost_krw);
+  const totalStandard = toBigInt(runHead?.total_standard_cost_krw);
+  const totalVariance = toBigInt(runHead?.total_variance_krw);
 
   return (
     <div className="space-y-4">
+      {error && (
+        <div data-testid="costing-fetch-error" className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-lg text-xs text-rose-600 dark:text-rose-400">
+          {error}
+        </div>
+      )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <input
@@ -96,7 +129,7 @@ export function MonthlyActualTab() {
           >
             {executing ? t('계산 중...') : t('계산')}
           </button>
-          {runData && (
+          {runHead && (
             <>
               <button
                 type="button"
@@ -105,40 +138,20 @@ export function MonthlyActualTab() {
               >
                 {t('엑셀 내보내기')}
               </button>
-              <div className="flex items-center gap-2 text-xs">
-                <span
-                  data-testid="cost-run-status"
-                  className={`rounded-full px-2.5 py-1 font-semibold ${
-                    runData.status === 'CONFIRMED'
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                  }`}
-                >
-                  {runData.status === 'CONFIRMED' ? t('확정') : t('초안')}
-                </span>
-                {((runData.excluded_count ?? runData.excluded_orders?.length ?? 0) > 0) && (
-                  <span
-                    data-testid="cost-run-excluded-count"
-                    className="rounded-full bg-rose-100 px-2 py-0.5 font-medium text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                  >
-                    {t('제외')} {runData.excluded_count ?? runData.excluded_orders?.length}{t('건')}
-                  </span>
-                )}
-              </div>
+              <span
+                data-testid="cost-run-status"
+                className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+              >
+                {runHead.status}
+              </span>
             </>
           )}
         </div>
       </div>
 
-      {notLockedMessage && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
-          ⚠️ {notLockedMessage}
-        </div>
-      )}
-
       {loading ? (
         <div className="p-8 text-center text-sm text-slate-500">{t('데이터를 불러오는 중입니다...')}</div>
-      ) : !runData ? (
+      ) : !runHead ? (
         <div className="rounded-xl border bg-white p-8 text-center text-sm text-slate-500 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           {t('해당 월의 원가 실행 기록이 없습니다. [계산] 버튼을 눌러 실행하세요.')}
         </div>
@@ -147,47 +160,39 @@ export function MonthlyActualTab() {
           <table className="w-full text-left text-sm">
             <thead className="border-b bg-slate-50 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400">
               <tr>
-                <th className="px-4 py-3">{t('생산지시')}</th>
+                <th className="px-4 py-3">{t('문서번호')}</th>
+                <th className="px-4 py-3">{t('원가요소')}</th>
                 <th className="px-4 py-3">{t('제품')}</th>
-                <th className="px-4 py-3 text-right">{t('수량')}</th>
-                <th className="px-4 py-3 text-right">{t('표준')}</th>
-                <th className="px-4 py-3 text-right">{t('실제')}</th>
+                <th className="px-4 py-3 text-right">{t('실제금액')}</th>
+                <th className="px-4 py-3 text-right">{t('표준금액')}</th>
                 <th className="px-4 py-3 text-right">{t('차이')}</th>
-                <th className="px-4 py-3 text-center">{t('주원인')}</th>
               </tr>
             </thead>
             <tbody>
-              {runData.orders.map((o) => (
-                <tr key={o.order_id} onClick={() => setSelectedOrder(o)} className="cursor-pointer border-b transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
-                  <td className="px-4 py-3 font-mono text-xs">{o.order_id}</td>
-                  <td className="px-4 py-3 font-medium">{o.product_name}</td>
-                  <td className="px-4 py-3 text-right">{o.quantity}</td>
-                  <td className="px-4 py-3 text-right">{formatKrw(o.standard_total_cost)}</td>
-                  <td className="px-4 py-3 text-right">{formatKrw(o.actual_total_cost)}</td>
-                  <td className={`px-4 py-3 text-right font-semibold ${o.total_variance > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                    {formatVarianceKrw(o.total_variance)}
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">{o.primary_cause}</span>
+              {components.map((c) => (
+                <tr key={c.id} className="border-b transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
+                  <td className="px-4 py-3 font-mono text-xs">{runHead.document_no}</td>
+                  <td className="px-4 py-3 font-medium">{c.component_type}</td>
+                  <td className="px-4 py-3">{c.item_id ? (itemMap.get(c.item_id) || c.item_id) : '-'}</td>
+                  <td className="px-4 py-3 text-right">{formatKrw(toBigInt(c.amount_krw))}</td>
+                  <td className="px-4 py-3 text-right">{formatKrw(toBigInt(c.standard_amount_krw))}</td>
+                  <td className={`px-4 py-3 text-right font-semibold ${toBigInt(c.variance_amount_krw) > BigInt(0) ? 'text-rose-600' : 'text-emerald-600'}`}>
+                    {formatVarianceKrw(toBigInt(c.variance_amount_krw))}
                   </td>
                 </tr>
               ))}
             </tbody>
             <tfoot className="border-t bg-slate-50 font-bold dark:border-slate-800 dark:bg-slate-800/50">
               <tr>
-                <td colSpan={2} className="px-4 py-3">{t('합계')}</td>
-                <td className="px-4 py-3 text-right">{runData.orders.reduce((sum, o) => sum + o.quantity, 0)}</td>
-                <td className="px-4 py-3 text-right">{formatKrw(runData.total_standard_cost)}</td>
-                <td className="px-4 py-3 text-right">{formatKrw(runData.total_actual_cost)}</td>
-                <td className={`px-4 py-3 text-right ${runData.total_variance > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{formatVarianceKrw(runData.total_variance)}</td>
-                <td className="px-4 py-3 text-center">-</td>
+                <td colSpan={3} className="px-4 py-3">{t('합계')}</td>
+                <td className="px-4 py-3 text-right">{formatKrw(totalActual)}</td>
+                <td className="px-4 py-3 text-right">{formatKrw(totalStandard)}</td>
+                <td className={`px-4 py-3 text-right ${totalVariance > BigInt(0) ? 'text-rose-600' : 'text-emerald-600'}`}>{formatVarianceKrw(totalVariance)}</td>
               </tr>
             </tfoot>
           </table>
         </div>
       )}
-
-      <VarianceDetailModal isOpen={!!selectedOrder} onClose={() => setSelectedOrder(null)} order={selectedOrder} />
     </div>
   );
 }

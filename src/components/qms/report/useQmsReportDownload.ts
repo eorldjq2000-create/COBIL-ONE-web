@@ -16,27 +16,12 @@ export function useQmsReportDownload() {
   const [report, setReport] = useState<QmsReportResponse | null>(null);
 
   const fetchReport = useCallback(
-    async (from: string, to: string, branches?: string[]): Promise<QmsReportResponse | null> => {
+    async (_from: string, _to: string, _branches?: string[]): Promise<QmsReportResponse | null> => {
       setLoading(true);
       setError(null);
       try {
-        let url = `/api/qms/report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
-        if (branches && branches.length > 0) {
-          url += `&branches=${encodeURIComponent(branches.join(','))}`;
-        }
-        const res = await fetch(url);
-        if (!res.ok) {
-          const errJson = await res.json().catch(() => null);
-          const msg = (errJson && errJson.error) || '품질 보고서 조회에 실패했습니다.';
-          setError(msg);
-          return null;
-        }
-        const data: QmsReportResponse = await res.json();
-        setReport(data);
-        return data;
-      } catch {
-        const fallbackMsg = '품질 보고서 조회 중 통신 오류가 발생했습니다.';
-        setError(fallbackMsg);
+        // v2 파일/보고서 API 지원 준비 중
+        setError('품질 보고서 엑셀 내보내기는 v2 파일 연동 후 지원될 예정입니다. (준비 중)');
         return null;
       } finally {
         setLoading(false);

@@ -11,6 +11,8 @@ export default defineConfig({
       'src/lib/v2/**/*.test.ts',
       'src/hooks/v2/**/*.test.ts',
       'src/app/**/hr/contracts/**/*.test.tsx',
+      'src/app/**/__tests__/*.ui.test.tsx',
+      'src/components/**/__tests__/*.ui.test.tsx',
     ],
     fileParallelism: false,
     restoreMocks: true,

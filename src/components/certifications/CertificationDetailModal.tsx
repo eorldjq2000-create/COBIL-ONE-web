@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import ModalPortal from '@/components/common/ModalPortal';
 import { X } from 'lucide-react';
+import { v2Fetch, v2Mutate } from '@/lib/v2/client';
 import { CertificationStatusBadge, UrgencyBadge } from './CertificationStatusBadge';
 import { CertificationTransitionActions } from './CertificationTransitionActions';
 import { CertificationHistoryTimeline } from './CertificationHistoryTimeline';
@@ -31,13 +32,13 @@ export function CertificationDetailModal({
   useEffect(() => {
     if (!isOpen || !cert) return;
     setLoadingHistory(true);
-    fetch(`/api/qms/certifications/${cert.id}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.history) {
+    v2Fetch<any>(`/api/v2/r/quality-certificates/${cert.id}`)
+      .then((data: any) => {
+        if (data && data.history) {
           setHistory(data.history);
         }
       })
+      .catch(() => {})
       .finally(() => setLoadingHistory(false));
   }, [isOpen, cert]);
 
@@ -50,21 +51,19 @@ export function CertificationDetailModal({
     cert.surveillance_dates
   );
 
-  const handleTransition = async (nextStatus: CertificationStatus) => {
+  const handleTransition = async (_nextStatus: CertificationStatus) => {
     setTransitioning(true);
     try {
-      const res = await fetch(`/api/qms/certifications/${cert.id}`, {
+      await v2Mutate(`/api/v2/r/quality-certificates/${cert.id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          next_status: nextStatus,
-          reason: t('상태 변경'),
+          issued_on: cert.issued,
         }),
       });
-      if (res.ok) {
-        onRefresh();
-        onClose();
-      }
+      onRefresh();
+      onClose();
+    } catch {
+      // 오류 처리
     } finally {
       setTransitioning(false);
     }

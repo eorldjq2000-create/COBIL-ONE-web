@@ -19,6 +19,7 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
   const isNewVersion = Boolean(baseSpec?.id);
 
   const [itemKey, setItemKey] = useState(baseSpec?.item_key || "");
+  const [itemId, setItemId] = useState((baseSpec as any)?.item_id || baseSpec?.item_key || "");
   const [itemName, setItemName] = useState(baseSpec?.item_name || "");
   const [inspectionType, setInspectionType] = useState<QmsInspectionType>(baseSpec?.inspection_type || "INCOMING");
   const [aqlLevel, setAqlLevel] = useState<QmsAqlLevel>(baseSpec?.aql_level || "II");
@@ -37,7 +38,7 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!itemKey.trim() || !itemName.trim()) return setError(t("품목 식별키와 품목명은 필수입니다."));
+    if (!itemKey.trim() || !itemName.trim() || !itemId.trim()) return setError(t("품목 정보는 필수입니다."));
     if (isNewVersion && !changeNote.trim()) return setError(t("새 버전 등록 시 변경 사유는 필수입니다."));
     if (items.some((it) => !it.name.trim())) return setError(t("모든 검사 항목의 이름을 입력하세요."));
 
@@ -45,6 +46,7 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
     setError(null);
     try {
       await onSave({
+        item_id: itemId.trim(),
         item_key: itemKey.trim(),
         item_name: itemName.trim(),
         inspection_type: inspectionType,
@@ -53,7 +55,7 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
         items,
         change_note: changeNote.trim(),
         supersedes: isNewVersion ? baseSpec?.id : undefined,
-      });
+      } as any);
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("기준서 저장 중 오류가 발생했습니다."));
@@ -68,7 +70,7 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
       <div className="bg-white dark:bg-neutral-800 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl text-xs">
         <div className="flex justify-between items-center px-6 py-4 border-b border-neutral-100 dark:border-neutral-700">
           <h3 className="font-bold text-base text-neutral-800 dark:text-neutral-100">
-            {isNewVersion ? `${t("검사 기준서 새 버전 개정")} (v${baseSpec?.version} → v${(baseSpec?.version || 1) + 1})` : t("신규 검사 기준서 등록")}
+            {isNewVersion ? `${t("검사 기준서 새 버전 개정")} (v${baseSpec?.version} → v${(Number(baseSpec?.version) > 0 ? Number(baseSpec?.version) : 0) + 1})` : t("신규 검사 기준서 등록")}
           </h3>
           <button onClick={onClose} className="p-1 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-full">
             <X className="w-5 h-5 text-neutral-500" />
@@ -79,7 +81,18 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
           <div className="p-6 overflow-y-auto space-y-4 flex-1">
             {error && <div className="p-3 bg-rose-50 text-rose-600 rounded-lg">{error}</div>}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block font-semibold mb-1 text-neutral-600 dark:text-neutral-300">{t("품목 ID *")}</label>
+                <input
+                  type="text"
+                  value={itemId}
+                  onChange={(e) => setItemId(e.target.value)}
+                  disabled={isNewVersion}
+                  className="w-full px-3 py-2 border rounded-lg dark:bg-neutral-700 dark:border-neutral-600 disabled:opacity-60"
+                  placeholder="item-uuid"
+                />
+              </div>
               <div>
                 <label className="block font-semibold mb-1 text-neutral-600 dark:text-neutral-300">{t("품목 식별키 (SKU/품번) *")}</label>
                 <input
@@ -165,11 +178,11 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || !itemId.trim() || !itemKey.trim() || !itemName.trim()}
               className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold shadow-sm disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
-              {saving ? t("저장 중...") : t("기준서 저장")}
+              {saving ? t("저장 중...") : (!itemId.trim() || !itemKey.trim() || !itemName.trim()) ? t("선택하세요") : t("기준서 저장")}
             </button>
           </div>
         </form>

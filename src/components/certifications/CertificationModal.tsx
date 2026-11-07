@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import ModalPortal from '@/components/common/ModalPortal';
 import { X } from 'lucide-react';
+import { v2Mutate } from '@/lib/v2/client';
 import { CertificationBasicFields, type CertificationFormData } from './CertificationBasicFields';
 import { CertificationSurveillanceEditor } from './CertificationSurveillanceEditor';
 import type { CertificationRecord } from './types';
@@ -31,10 +32,14 @@ export function CertificationModal({
     expires: initialData?.expires || '',
     costWon: initialData?.cost_won || 0,
     notes: initialData?.notes || '',
+    sourceId: (initialData as any)?.source_id || '',
   });
   const [survDates, setSurvDates] = useState<string[]>(initialData?.surveillance_dates || []);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const isCreate = !initialData;
+  const isReady = !isCreate || Boolean(formData.certNo?.trim() && formData.sourceId?.trim());
 
   if (!isOpen) return null;
 
@@ -52,39 +57,35 @@ export function CertificationModal({
     setErrorMsg('');
 
     try {
-      const payload = {
-        type: formData.type,
-        name: formData.name,
-        body: formData.body,
-        cert_no: formData.certNo,
-        issued: formData.issued,
-        expires: formData.expires,
-        surveillance_dates: survDates,
-        cost_won: formData.costWon,
-        notes: formData.notes,
-      };
-
-      const url = initialData
-        ? `/api/qms/certifications/${initialData.id}`
-        : '/api/qms/certifications';
-      const method = initialData ? 'PATCH' : 'POST';
-
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setErrorMsg(data.error || t('저장에 실패했습니다.'));
-        return;
+      if (initialData) {
+        await v2Mutate(`/api/v2/r/quality-certificates/${initialData.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            issued_on: formData.issued || new Date().toISOString().slice(0, 10),
+            file_object_id: null,
+          }),
+        });
+      } else {
+        if (!formData.certNo?.trim() || !formData.sourceId?.trim()) {
+          setErrorMsg(t('인증번호와 연계 대상 ID를 입력하세요.'));
+          return;
+        }
+        await v2Mutate('/api/v2/r/quality-certificates', {
+          method: 'POST',
+          body: JSON.stringify({
+            certificate_no: formData.certNo.trim(),
+            source_type: formData.body || 'QMS',
+            source_id: formData.sourceId.trim(),
+            issued_on: formData.issued || new Date().toISOString().slice(0, 10),
+            file_object_id: null,
+          }),
+        });
       }
 
       onSuccess();
       onClose();
-    } catch {
-      setErrorMsg(t('저장 중 오류가 발생했습니다.'));
+    } catch (err: any) {
+      setErrorMsg(err?.message || t('저장에 실패했습니다.'));
     } finally {
       setSubmitting(false);
     }
@@ -123,10 +124,10 @@ export function CertificationModal({
               </button>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !isReady}
                 className="px-4 py-1.5 text-xs rounded bg-indigo-600 text-white font-medium hover:bg-indigo-700 disabled:opacity-50"
               >
-                {submitting ? t('저장 중...') : t('저장')}
+                {submitting ? t('저장 중...') : !isReady ? t('선택하세요') : t('저장')}
               </button>
             </div>
           </form>
