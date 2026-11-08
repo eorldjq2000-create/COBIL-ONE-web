@@ -38,7 +38,7 @@ open:
 ---
 
 ## 2차 (attempt 2, 안티 이어받기) — 이 절만 하면 된다
-1차 구현은 커밋돼 있다. 대응표·구현을 다시 쓰지 말고 이어서 마무리만 한다.
+1차 구현은 커밋돼 있다. 대응표·구현을 다시 쓰지 말고 이어서 마무리만 한다. **설계 문서(ADR·W2 보고서 등)는 읽지 마라** — 필요한 사실은 이 절과 REPORT_PGR14-AUTH.md 에 다 있다.
 1. owns 추가: `src/proxy.ts`(/auth/callback 경로만 언어 접두어 리다이렉트에서 예외 — 그 외 동작 변경 금지), `src/hooks/sidebar/useSidebarAuth.ts`, `src/components/layout/BlockedScreen.tsx`(로그아웃을 공통 Supabase 세션 종료로), `src/lib/apiClient*.test.ts`, `src/lib/api-auth.mfa.test.ts`, `src/proxy*.test.ts`.
 2. 옛 시험이 Firebase 토큰을 단언하는 부분은 **새 동작(Supabase 세션 토큰)을 같은 강도로 단언**하도록 바꾼다. 단언을 지우거나 약하게 하지 마라. 바꾼 단언마다 파일:줄 전후를 REPORT 표로.
 3. 로컬 Supabase 기동: Docker Desktop 을 켜고 엔진이 준비될 때까지 기다린 뒤 W2 의 scripts/spike 절차로 `npx supabase start`. 그래도 안 되면 오류 원문을 REPORT 에 남기고 E2E 는 "미실행"으로 명시(통과라고 쓰지 마라).
