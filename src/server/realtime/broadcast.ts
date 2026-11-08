@@ -1,3 +1,5 @@
+import { safeFetch } from '../outbound';
+
 export interface BroadcastPayload {
   resource_type: string;
   resource_id: string;
@@ -34,7 +36,7 @@ export async function sendBroadcast(
   const endpoint = `${cfg.url.replace(/\/+$/, '')}/realtime/v1/api/broadcast`;
 
   try {
-    const res = await fetch(endpoint, {
+    const res = await safeFetch(endpoint, {
       method: 'POST',
       headers: {
         apikey: cfg.serviceKey,
@@ -42,6 +44,7 @@ export async function sendBroadcast(
         'content-type': 'application/json',
       },
       body: JSON.stringify({ messages }),
+      allowedKeys: ['messages', 'topic', 'event', 'payload', 'private', 'resource_type', 'resource_id', 'change_kind', 'event_version', 'channel_version'],
       signal: AbortSignal.timeout(5000),
     });
 
