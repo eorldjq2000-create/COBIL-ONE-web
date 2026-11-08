@@ -28,6 +28,6 @@ export function CollabDashboardSection(props: Props) {
     </li>)}</ul>
     <h2>{t('다가오는 7일간 전사 일정')}</h2>
     <ul>{props.upcomingEvents.map(event => <li key={event.id}>{event.title} · {event.date}</li>)}</ul>
-    <UnavailableFeature title="실시간 접속자·활동 피드" />
+    <UnavailableFeature title={t("실시간 접속자·활동 피드")} />
   </main>;
 }

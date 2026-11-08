@@ -12,6 +12,10 @@ import { WarehouseDataState, WarehousePending } from '../WarehouseDataState';
 const blank = { party_code: '', legal_name: '', trade_name: '' };
 export default function PartiesPanel() {
   const { t } = useLanguage();
+  const messageLabels = new Map([
+    ["거래처 코드와 회사명을 올바르게 입력하세요.", t("거래처 코드와 회사명을 올바르게 입력하세요.")],
+    ["저장하지 못했습니다. 새로고침 후 다시 시도하세요.", t("저장하지 못했습니다. 새로고침 후 다시 시도하세요.")],
+  ]);
   const scope = useWarehouseScope();
   const parties = useWarehouseRows<PartyRow>('parties', 'party');
   const mutation = useV2Mutation('parties', scope);
@@ -46,7 +50,7 @@ export default function PartiesPanel() {
       onClick={() => { setEditing(null); setForm(blank); setError(''); setOpen(true); }}>{t('새 거래처 등록')}</button>
     <label className="block">{t('거래처 검색')}<input value={search} onChange={event => setSearch(event.target.value)} className="border rounded p-2 ml-2" /></label>
     <WarehouseDataState loading={parties.loading} error={parties.error} retry={parties.refetch} />
-    {error && <p role="alert">{t(error)}</p>}
+    {error && <p role="alert">{messageLabels.get(error) ?? t('처리 중 오류가 발생했습니다')}</p>}
     {open && <form onSubmit={save} className="p-4 border rounded space-y-3">
       <label className="block">{t('거래처 코드')}<input required maxLength={50} disabled={Boolean(editing)} value={form.party_code} onChange={event => setForm({ ...form, party_code: event.target.value })} /></label>
       <label className="block">{t('회사명')}<input required maxLength={200} value={form.legal_name} onChange={event => setForm({ ...form, legal_name: event.target.value })} /></label>
@@ -55,7 +59,7 @@ export default function PartiesPanel() {
       <button type="button" disabled={mutation.loading} onClick={() => setOpen(false)} className="min-h-11 px-3">{t('취소')}</button>
     </form>}
     {!parties.error && !parties.loading && <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr>
-      {['거래처 코드', '회사명', '상호명', '작업'].map(label => <th key={label} className="p-2">{t(label)}</th>)}
+      {[t('거래처 코드'), t('회사명'), t('상호명'), t('작업')].map(label => <th key={label} className="p-2">{label}</th>)}
     </tr></thead><tbody>{rows.map(row => <tr key={row.id}><td className="p-2">{row.party_code}</td><td>{row.legal_name}</td><td>{row.trade_name ?? t('미설정')}</td>
       <td><button type="button" disabled={mutation.loading || !version.safeParse(row.row_version).success} className="min-h-11 px-3"
         onClick={() => { setEditing(row); setForm({ party_code: row.party_code, legal_name: row.legal_name, trade_name: row.trade_name ?? '' }); setOpen(true); setError(''); }}>{t('거래처 수정')}</button></td>

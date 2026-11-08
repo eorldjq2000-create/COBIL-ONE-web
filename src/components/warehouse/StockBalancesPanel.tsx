@@ -28,7 +28,7 @@ export default function StockBalancesPanel({ warehouseId, locationId }: { wareho
     <button type="button" onClick={() => void refresh()} disabled={loading} className="min-h-11 px-3">{t('새로고침')}</button>
     <WarehouseDataState loading={loading} error={error} retry={refresh} />
     {!loading && !error && <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr>
-      {['품목명', 'SKU', '창고', '위치', '현재고', '예약', '보류', '안전재고'].map(label => <th key={label} className="p-2">{t(label)}</th>)}
+      {[t('품목명'), t('SKU'), t('창고'), t('위치'), t('현재고'), t('예약'), t('보류'), t('안전재고')].map(label => <th key={label} className="p-2">{label}</th>)}
     </tr></thead><tbody>{(search ? rows : balances.data ?? []).map(row => {
       const item = items.data?.find(candidate => candidate.id === row.item_id);
       return <tr key={row.id}><td className="p-2">{item?.name ?? t('품목 연결 확인 필요')}</td><td>{item?.sku ?? t('품목 연결 확인 필요')}</td>

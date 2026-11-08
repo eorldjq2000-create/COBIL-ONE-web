@@ -17,6 +17,11 @@ const scoreSchema = z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).refine(value => Nu
 
 export default function MboContent() {
   const { t } = useLanguage();
+  const messageLabels = new Map([
+    ["자가평가 제출", t("자가평가 제출")],
+    ["부서장평가 제출", t("부서장평가 제출")],
+    ["임원 점수 제출", t("임원 점수 제출")],
+  ]);
   const query = useHrRows('evaluations', evaluationSchema);
   const employees = useHrRows('employees', employeeSchema);
   const cycles = useHrRows('evaluation-cycles', cycleSchema);
@@ -38,7 +43,7 @@ export default function MboContent() {
   };
   return <main className="p-6 space-y-4">
     <h1>{t('MBO 3단계 평가')}</h1>
-    <HrPending title="평가 코멘트·자동 등급 산출" />
+    <HrPending title={t("평가 코멘트·자동 등급 산출")} />
     {(query.error || employees.error || cycles.error || failed) &&
       <p role="alert">{t('평가 처리에 실패했습니다. 새로고침 후 다시 시도하세요.')}</p>}
     {query.loading && <p role="status">{t('불러오는 중...')}</p>}
@@ -53,7 +58,7 @@ export default function MboContent() {
         {stage && <form onSubmit={event => { event.preventDefault(); void submit(item.id); }}>
           <label>{t('점수 (0~100)')}<input required type="number" min="0" max="100" step="0.01"
             value={scores[item.id] ?? ''} onChange={event => setScores(previous => ({ ...previous, [item.id]: event.target.value }))} /></label>
-          <button disabled={mutation.loading || item.status !== 'DRAFT' || !scores[item.id]?.trim()} className="min-h-[44px] px-3 border rounded">{t(stage.label)}</button>
+          <button disabled={mutation.loading || item.status !== 'DRAFT' || !scores[item.id]?.trim()} className="min-h-[44px] px-3 border rounded">{messageLabels.get(stage.label) ?? t('처리 중 오류가 발생했습니다')}</button>
         </form>}
       </li>;
     })}</ul>

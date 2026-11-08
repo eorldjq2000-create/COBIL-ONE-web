@@ -14,13 +14,19 @@ interface Props {
 }
 export function NoticeCard(props: Props) {
   const { t } = useLanguage();
+  const statusLabels = new Map([
+    ["DRAFT", t("DRAFT")],
+    ["PUBLISHED", t("PUBLISHED")],
+    ["ARCHIVED", t("ARCHIVED")],
+    ["CANCELLED", t("CANCELLED")],
+  ]);
   const scope = useCollaborationV2();
   const detail = useV2Item<NoticeDetail>('board-posts', props.notice.id,
     { ...scope.context, enabled: scope.ready && props.isExpanded });
   const editable = ['DRAFT', 'PUBLISHED'].includes(props.notice.status);
   return <article className="border rounded-xl p-5 space-y-3">
     <button aria-expanded={props.isExpanded} onClick={props.onToggleExpand}><h2>{props.notice.title}</h2></button>
-    <p>{t(props.notice.status)} · {props.authorName ?? t('이름 확인 필요')} · {props.authorDisplayRank} · {props.formattedDate}</p>
+    <p>{statusLabels.get(props.notice.status) ?? t('상태 확인 필요')} · {props.authorName ?? t('이름 확인 필요')} · {props.authorDisplayRank} · {props.formattedDate}</p>
     {props.notice.is_pinned && <span>{t('상단고정')}</span>}
     {props.notice.is_global && <span>{t('전체공지')}</span>}
     {props.isExpanded && <section>

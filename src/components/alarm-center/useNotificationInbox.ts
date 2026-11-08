@@ -33,12 +33,20 @@ export function useNotificationInbox() {
     try { await markRead(row); } catch { setActionError(true); }
     await list.refetch();
   };
-  const readAll = async () => {
-    if (!scope.ready || write.loading) return;
+  const readAll = async (): Promise<boolean> => {
+    if (!scope.ready || write.loading) return false;
     setActionError(false);
-    const results = await Promise.allSettled(notifications.filter(row => !row.is_read).map(markRead));
-    if (results.some(result => result.status === 'rejected')) setActionError(true);
+    const unread = notifications.filter(row => !row.is_read);
+    if (unread.length === 0) return true;
+    const results = await Promise.allSettled(unread.map(markRead));
+    const hasFail = results.some(result => result.status === 'rejected');
+    if (hasFail) {
+      setActionError(true);
+      await list.refetch();
+      return false;
+    }
     await list.refetch();
+    return true;
   };
   const dismiss = async (id: string) => {
     if (!scope.ready || write.loading || !notifications.some(row => row.id === id)) return;

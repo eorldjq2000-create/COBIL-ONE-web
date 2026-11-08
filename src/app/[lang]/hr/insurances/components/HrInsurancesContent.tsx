@@ -11,7 +11,7 @@ export default function HrInsurancesContent() {
   const employees = useHrRows('employees', employeeSchema);
   return <main className="p-6 space-y-4">
     <h1>{t('4대보험 목록')}</h1>
-    <HrPending title="4대보험 계산·신고" actions={['보험료 계산', '신고 파일 만들기', '신고 상태 변경']} />
+    <HrPending title={t("4대보험 계산·신고")} actions={['보험료 계산', '신고 파일 만들기', '신고 상태 변경']} />
     {(filing.error || employees.error) && <p role="alert">{t('보험 목록을 불러오지 못했습니다.')}</p>}
     {filing.loading && <p role="status">{t('불러오는 중...')}</p>}
     <ul>{filing.profiles.map(profile => <li key={profile.id}>

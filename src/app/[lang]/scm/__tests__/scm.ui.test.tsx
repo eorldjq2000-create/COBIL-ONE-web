@@ -6,9 +6,10 @@ import { setAuthProviderForTest } from '@/lib/v2/auth';
 import { fakeAuth, jsonResponse } from '@/lib/v2/__tests__/fixtures';
 import { ScmDashboardContent } from '../components/ScmDashboardContent';
 
-vi.mock('@/contexts/LanguageContext', () => ({
-  useLanguage: () => ({ t: (k: string) => k, language: 'ko' }),
-}));
+vi.mock('@/contexts/LanguageContext', () => {
+  const t = (key: string) => key;
+  return { useLanguage: () => ({ t, lang: 'ko' }) };
+});
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
@@ -79,6 +80,7 @@ describe('SCM Dashboard UI (v2)', () => {
             { id: '77777777-7777-4777-8777-777777777777', status: 'PARTIALLY_RECEIVED' },
             { id: '88888888-8888-4888-8888-888888888888', status: 'DRAFT' },
           ],
+          limit: 100, offset: 0,
         });
       }
       return jsonResponse({ rows: [] });

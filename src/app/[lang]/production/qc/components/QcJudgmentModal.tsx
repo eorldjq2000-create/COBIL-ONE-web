@@ -42,8 +42,7 @@ export function QcJudgmentModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
       <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 w-full max-w-md rounded-2xl p-6 shadow-xl space-y-4">
         <h3 className="font-extrabold text-base text-gray-900 dark:text-white flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-emerald-600" />
-          QC 품질 판정 입력 ({selectedOrder.bom_name})
+          <ShieldCheck className="w-5 h-5 text-emerald-600" />{t("QC 품질 판정 입력 (")}{selectedOrder.bom_name})
         </h3>
 
         <form onSubmit={onSubmit} className="space-y-4">
@@ -57,8 +56,7 @@ export function QcJudgmentModal({
                   qcResult === 'PASS' ? 'bg-emerald-600 text-white shadow-md' : 'bg-gray-100 dark:bg-neutral-800 text-gray-600'
                 }`}
               >
-                <CheckCircle2 className="w-4 h-4" /> PASS (합격)
-              </button>
+                <CheckCircle2 className="w-4 h-4" />{t(" PASS (합격)")}</button>
               <button
                 type="button"
                 onClick={() => setQcResult('FAIL')}
@@ -66,8 +64,7 @@ export function QcJudgmentModal({
                   qcResult === 'FAIL' ? 'bg-rose-600 text-white shadow-md' : 'bg-gray-100 dark:bg-neutral-800 text-gray-600'
                 }`}
               >
-                <XCircle className="w-4 h-4" /> FAIL (불량격리)
-              </button>
+                <XCircle className="w-4 h-4" />{t(" FAIL (불량격리)")}</button>
             </div>
           </div>
 

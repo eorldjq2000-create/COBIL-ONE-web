@@ -20,7 +20,7 @@ export default function MovingAverageValuation() {
     <WarehousePending label="현재 재고 평가액·이동평균 단가 집계는 준비 중입니다." />
     <WarehouseDataState loading={loading} error={error} retry={() => Promise.all([layers.refetch(), items.refetch()])} />
     {!error && !loading && <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr>
-      {['품목명', '수량', '단가', '평가액', '평가 방법'].map(label => <th key={label} className="p-2">{t(label)}</th>)}
+      {[t('품목명'), t('수량'), t('단가'), t('평가액'), t('평가 방법')].map(label => <th key={label} className="p-2">{label}</th>)}
     </tr></thead><tbody>{layers.data?.map(row => <tr key={row.id}>
       <td className="p-2">{items.data?.find(item => item.id === row.item_id)?.name ?? t('품목 연결 확인 필요')}</td>
       <td>{row.quantity}</td><td>{row.unit_cost_krw} {t('원')}</td><td>{row.total_cost_krw} {t('원')}</td><td>{row.method}</td>

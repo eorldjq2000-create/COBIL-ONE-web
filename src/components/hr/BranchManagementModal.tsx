@@ -17,7 +17,7 @@ interface BranchManagementModalProps {
 export default function BranchManagementModal(props: BranchManagementModalProps) {
   const { t } = useLanguage();
   if (!props.isOpen) return null;
-  return <div><HrPending title="지점 관리·초대 코드" actions={["지점 추가","지점명 변경","초대 코드 재발급"]} />
+  return <div><HrPending title={t("지점 관리·초대 코드")} actions={["지점 추가","지점명 변경","초대 코드 재발급"]} />
     <button type="button" onClick={props.onClose} className="min-h-[44px] border rounded">{t('닫기')}</button>
   </div>;
 }

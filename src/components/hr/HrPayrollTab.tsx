@@ -2,6 +2,7 @@
 
 import type React from 'react';
 import HrPending from './HrPending';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface HrPayrollTabProps {
   payrolls: any[];
@@ -27,6 +28,7 @@ interface HrPayrollTabProps {
 }
 
 export function HrPayrollTab(props: HrPayrollTabProps) {
-  return <div><HrPending title="급여 계산·지급" actions={["급여 등록","지급 상태 변경"]} />
+  const { t } = useLanguage();
+  return <div><HrPending title={t("급여 계산·지급")} actions={["급여 등록","지급 상태 변경"]} />
   </div>;
 }

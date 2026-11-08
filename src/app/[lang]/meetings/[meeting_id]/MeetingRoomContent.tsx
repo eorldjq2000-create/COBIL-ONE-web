@@ -32,6 +32,12 @@ function MeetingEditor({ meeting, saving, onSave }: {
 
 export default function MeetingRoomContent({ meetingId }: { meetingId: string }) {
   const { t, lang } = useLanguage();
+  const statusLabels = new Map([
+    ["SCHEDULED", t("SCHEDULED")],
+    ["IN_PROGRESS", t("IN_PROGRESS")],
+    ["FINALIZED", t("FINALIZED")],
+    ["CANCELLED", t("CANCELLED")],
+  ]);
   const room = useMeetingRoom(meetingId);
   const [failed, setFailed] = useState(false);
   const meeting = room.meeting;
@@ -39,14 +45,14 @@ export default function MeetingRoomContent({ meetingId }: { meetingId: string })
     <Link href={'/' + lang + '/meetings'}>{t('회의 목록')}</Link>
     <V2LoadState loading={room.isLoading} error={room.error} retry={room.refetch} />
     {meeting && <>
-      <h1>{meeting.title}</h1><p>{t(meeting.status)}</p>
+      <h1>{meeting.title}</h1><p>{statusLabels.get(meeting.status) ?? t('상태 확인 필요')}</p>
       <MeetingEditor key={meeting.id + ':' + meeting.row_version} meeting={meeting} saving={room.saving} onSave={room.saveMinutes} />
       {meeting.status === 'SCHEDULED' && <button disabled={room.saving} onClick={async () => setFailed(!await room.startMeeting())}>{t('회의 시작')}</button>}
       <button disabled={room.saving || meeting.status !== 'IN_PROGRESS'} onClick={async () => setFailed(!await room.endMeeting())}>{t('회의 확정')}</button>
       {failed && <p role="alert">{t('회의 상태 변경에 실패했습니다.')}</p>}
     </>}
-    <UnavailableFeature title="회의 채팅·이미지 스트리밍" />
-    <UnavailableFeature title="AI 회의 요약" />
-    <UnavailableFeature title="접속자 표시" />
+    <UnavailableFeature title={t("회의 채팅·이미지 스트리밍")} />
+    <UnavailableFeature title={t("AI 회의 요약")} />
+    <UnavailableFeature title={t("접속자 표시")} />
   </main>;
 }

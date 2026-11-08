@@ -101,7 +101,7 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
                   onChange={(e) => setItemKey(e.target.value)}
                   disabled={isNewVersion}
                   className="w-full px-3 py-2 border rounded-lg dark:bg-neutral-700 dark:border-neutral-600 disabled:opacity-60"
-                  placeholder="예: SKU-SNS-001"
+                  placeholder={t("예: SKU-SNS-001")}
                 />
               </div>
               <div>
@@ -111,7 +111,7 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
                   value={itemName}
                   onChange={(e) => setItemName(e.target.value)}
                   className="w-full px-3 py-2 border rounded-lg dark:bg-neutral-700 dark:border-neutral-600"
-                  placeholder="예: 광학 센서 모듈"
+                  placeholder={t("예: 광학 센서 모듈")}
                 />
               </div>
             </div>
@@ -150,7 +150,7 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
                   className="w-full px-3 py-2 border rounded-lg dark:bg-neutral-700 dark:border-neutral-600"
                 >
                   <option value={1.0}>1.0%</option>
-                  <option value={2.5}>2.5% (권장)</option>
+                  <option value={2.5}>{t("2.5% (권장)")}</option>
                   <option value={4.0}>4.0%</option>
                 </select>
               </div>

@@ -11,7 +11,7 @@ export default function HrV2Overview() {
   const days = useHrRows('attendance-days', attendanceDaySchema);
   return <section className="p-6 space-y-4">
     <h1>{t('인사 현황')}</h1>
-    <HrPending title="급여·52시간 준수 판정·지점별 통계" />
+    <HrPending title={t("급여·52시간 준수 판정·지점별 통계")} />
     {(employees.error || days.error) && <p role="alert">{t('인사 현황을 불러오지 못했습니다.')}</p>}
     {(employees.loading || days.loading) && <p role="status">{t('불러오는 중...')}</p>}
     <ul>{employees.data?.map(employee => <li key={employee.id} className="p-3 border-b">

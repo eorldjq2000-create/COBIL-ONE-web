@@ -36,7 +36,7 @@ function SerialLedger() {
     </select></label>
     <WarehouseDataState loading={loading} error={error} retry={refresh} />
     {!error && !loading && <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr>
-      {['시리얼 번호', '품목명', 'LOT', '상태', '상세'].map(label => <th key={label} className="p-2">{t(label)}</th>)}
+      {[t('시리얼 번호'), t('품목명'), t('LOT'), t('상태'), t('상세')].map(label => <th key={label} className="p-2">{label}</th>)}
     </tr></thead><tbody>{rows.map(row => <tr key={row.id}><td className="p-2">{row.serial_no}</td>
       <td>{itemName(row.item_id)}</td><td>{lotName(row.lot_id)}</td><td>{row.status}</td>
       <td><button type="button" onClick={() => setSelectedId(row.id)} className="min-h-11 px-3">{t('시리얼 상세')}</button></td>

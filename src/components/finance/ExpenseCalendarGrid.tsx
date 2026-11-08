@@ -27,7 +27,7 @@ export default function ExpenseCalendarGrid({ expenses, filterMonth }: ExpenseCa
   return <div className="overflow-x-auto border rounded-2xl p-4">
     <div className="min-w-[700px]">
       <div className="grid grid-cols-7 text-center pb-3">
-        {['일', '월', '화', '수', '목', '금', '토'].map(day => <div key={day}>{t(day)}</div>)}
+        {[t('일'), t('월'), t('화'), t('수'), t('목'), t('금'), t('토')].map(day => <div key={day}>{day}</div>)}
       </div>
       <div className="grid grid-cols-7">
         {days.map((day, index) => {

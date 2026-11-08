@@ -11,7 +11,7 @@ export default function YearEndContent() {
   const employees = useHrRows('employees', employeeSchema);
   return <main className="p-6 space-y-4">
     <h1>{t('연말정산 목록')}</h1>
-    <HrPending title="연말정산 계산·공제 입력·확정·신고" actions={['정산 실행', '공제 저장', '정산 확정', '지급명세서 내보내기']} />
+    <HrPending title={t("연말정산 계산·공제 입력·확정·신고")} actions={['정산 실행', '공제 저장', '정산 확정', '지급명세서 내보내기']} />
     <label>{t('정산 연도')}<input type="number" value={hr.year} onChange={event => hr.setYear(Number(event.target.value))} /></label>
     {(hr.error || employees.error) && <p role="alert">{t('연말정산 목록을 불러오지 못했습니다.')}</p>}
     {hr.isLoading && <p role="status">{t('불러오는 중...')}</p>}

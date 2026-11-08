@@ -13,6 +13,14 @@ import type { HelpdeskTicketRow, HelpdeskFaqRow, TicketCreate } from './helpdesk
 
 function HelpdeskContent() {
   const { t } = useLanguage();
+  const statusLabels = new Map([
+    ["OPEN", t("OPEN")],
+    ["ASSIGNED", t("ASSIGNED")],
+    ["IN_PROGRESS", t("IN_PROGRESS")],
+    ["RESOLVED", t("RESOLVED")],
+    ["CLOSED", t("CLOSED")],
+    ['CANCELLED', t('CANCELLED')],
+  ]);
   const scope = useCollaborationV2();
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
@@ -39,12 +47,12 @@ function HelpdeskContent() {
       <label>{t('티켓 검색')}<input value={search} onChange={event => setSearch(event.target.value)} className="border p-2" /></label>
       <label>{t('티켓 상태')}<select value={status} onChange={event => { setStatus(event.target.value); setSelectedId(null); }} className="border p-2">
         <option value="">{t('전체')}</option>
-        {['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].map(value => <option key={value} value={value}>{t(value)}</option>)}
+        {['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].map(value => <option key={value} value={value}>{statusLabels.get(value) ?? t('상태 확인 필요')}</option>)}
       </select></label>
       <button onClick={() => setIntake(true)}>{t('새 티켓')}</button>
     </div>
     <ul className="space-y-2">{filtered.map(row => <li key={row.id} className="border rounded p-3">
-      <button onClick={() => setSelectedId(row.id)}>{row.ticket_no} · {row.subject}</button> <span>{t(row.status)} · {t(row.priority)}</span>
+      <button onClick={() => setSelectedId(row.id)}>{row.ticket_no} · {row.subject}</button> <span>{statusLabels.get(row.status) ?? t('상태 확인 필요')} · {t(row.priority)}</span>
     </li>)}</ul>
     <section><h2>{t('자주 묻는 질문')}</h2>{(faqs.data ?? []).map(faq =>
       <details key={faq.id}><summary>{faq.question}</summary><p>{faq.answer}</p></details>)}</section>

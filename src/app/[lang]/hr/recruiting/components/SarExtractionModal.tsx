@@ -6,6 +6,6 @@ import { useLanguage } from '@/contexts/LanguageContext';
 
 export function SarExtractionModal({ onClose }: { candidate: Candidate; onClose: () => void; onExtract: (candidate: Candidate) => void }) {
   const { t } = useLanguage();
-  return <div><HrPending title="정보주체 열람 패키지" actions={['패키지 추출']} />
+  return <div><HrPending title={t("정보주체 열람 패키지")} actions={['패키지 추출']} />
     <button type="button" onClick={onClose}>{t('닫기')}</button></div>;
 }

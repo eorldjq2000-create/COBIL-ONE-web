@@ -16,6 +16,13 @@ const scheduleSchema = z.object({
 }).strict();
 export function RentalBillingTab({ contracts }: { contracts: RentalContractRow[] }) {
   const { t } = useLanguage();
+  const statusLabels = new Map([
+    ["SCHEDULED", t("SCHEDULED")],
+    ["GENERATED", t("GENERATED")],
+    ["PAID", t("PAID")],
+    ["VOID", t("VOID")],
+    ["CANCELLED", t("CANCELLED")],
+  ]);
   const scope = useCollaborationV2();
   const list = useV2List<BillingRow>('rental-billing-schedules', { limit: 200 }, { ...scope.context, enabled: scope.ready });
   const write = useV2Mutation('rental-billing-schedules', scope.context);
@@ -49,7 +56,7 @@ export function RentalBillingTab({ contracts }: { contracts: RentalContractRow[]
     <p>{t('월별 전표 자동 생성·공급가액·부가세·전표 연결은 준비 중입니다.')}</p>
     <button disabled>{t('청구 전표 생성')} · {t('준비 중')}</button>
     <ul>{(list.data ?? []).map(row => <li key={row.id} className="border rounded p-3">
-      {contracts.find(item => item.id === row.rental_contract_id)?.contract_no ?? t('계약 확인 필요')} · {row.billing_date} · {formatKrw(row.amount_krw) ?? t('금액 확인 필요')} · {t(row.status)}
+      {contracts.find(item => item.id === row.rental_contract_id)?.contract_no ?? t('계약 확인 필요')} · {row.billing_date} · {formatKrw(row.amount_krw) ?? t('금액 확인 필요')} · {statusLabels.get(row.status) ?? t('상태 확인 필요')}
     </li>)}</ul>
   </section>;
 }

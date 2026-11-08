@@ -24,7 +24,7 @@ export default function ContractsContent() {
   };
   return <main className="p-6 space-y-4">
     <h1>{t('근로계약서 관리')}</h1>
-    <HrPending title="임금 조건·전자서명" actions={['서명 요청 발송', '전자서명', '계약서 인쇄']} />
+    <HrPending title={t("임금 조건·전자서명")} actions={['서명 요청 발송', '전자서명', '계약서 인쇄']} />
     {(hr.error || error) && <p role="alert">{t('계약서 처리에 실패했습니다. 입력과 권한을 확인하세요.')}</p>}
     {hr.loading ? <p role="status">{t('불러오는 중...')}</p> : <ul>
       {hr.contracts.map(contract => <li key={contract.id} className="p-3 border-b">

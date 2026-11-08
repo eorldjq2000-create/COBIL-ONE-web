@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { ImportShipment, ImportShipmentStatus } from './types';
-import ImportStatusBadge, { importStatuses } from './ImportStatusBadge';
+import ImportStatusBadge, { importStatuses, importStatusLabel } from './ImportStatusBadge';
 
 interface ImportShipmentListProps {
   t: (key: string) => string;
@@ -28,7 +28,7 @@ export default function ImportShipmentList(props: ImportShipmentListProps) {
         {(['ALL', ...Object.keys(importStatuses)] as (ImportShipmentStatus | 'ALL')[]).map(status => (
           <button key={status} type="button" aria-pressed={props.statusFilter === status} onClick={() => props.onStatusFilter(status)}
             className="min-h-[44px] px-3 border rounded aria-pressed:bg-blue-100">
-            {t(status === 'ALL' ? '전체' : importStatuses[status])}
+            {status === 'ALL' ? t('전체') : importStatusLabel(status, t)}
           </button>
         ))}
         <input aria-label={t('수입 검색')} placeholder={t('관리번호, 공급사, 선박·항공편 검색')} value={props.keyword}
@@ -37,7 +37,7 @@ export default function ImportShipmentList(props: ImportShipmentListProps) {
       {loading ? <p role="status">{t('데이터를 불러오는 중입니다...')}</p> : (
         <div className="overflow-x-auto border rounded">
           <table className="min-w-full text-sm text-left">
-            <thead><tr>{['관리번호', '공급사', '인코텀즈', '선박·항공편', '선적일', '도착일', '상태'].map(label => <th key={label} className="p-3">{t(label)}</th>)}</tr></thead>
+            <thead><tr>{[t('관리번호'), t('공급사'), t('인코텀즈'), t('선박·항공편'), t('선적일'), t('도착일'), t('상태')].map(label => <th key={label} className="p-3">{label}</th>)}</tr></thead>
             <tbody>
               {list.length === 0 && <tr><td colSpan={7} className="p-4">{t('조회된 수입 건이 없습니다.')}</td></tr>}
               {list.map(shipment => (

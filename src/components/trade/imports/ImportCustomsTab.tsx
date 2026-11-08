@@ -14,6 +14,11 @@ interface ImportCustomsTabProps {
   t: (key: string) => string; shipment: ImportShipment; onUpdate: (updated: ImportShipment) => void;
 }
 export default function ImportCustomsTab({ t, shipment }: ImportCustomsTabProps) {
+  const messageLabels = new Map([
+    ["입력값을 확인하세요", t("입력값을 확인하세요")],
+    ["통관 정보 등록 중 오류가 발생했습니다.", t("통관 정보 등록 중 오류가 발생했습니다.")],
+    ["통관 신고를 저장했습니다. 선적 상태는 변경되지 않습니다.", t("통관 신고를 저장했습니다. 선적 상태는 변경되지 않습니다.")],
+  ]);
   const context = useTradeContext();
   const query = useV2List<unknown>('customs-declarations', { limit: 200, filters: { import_shipment_id: shipment.id } }, context);
   useV2Realtime(context.companyId, ['customs_declaration'], query.refetch);
@@ -45,13 +50,13 @@ export default function ImportCustomsTab({ t, shipment }: ImportCustomsTabProps)
       </li>)}
       {rows.length === 0 && <li>{t('등록된 통관 신고가 없습니다.')}</li>}
     </ul>}
-    {message && <p role="status">{t(message)}</p>}
+    {message && <p role="status">{messageLabels.get(message) ?? t('처리 중 오류가 발생했습니다')}</p>}
     <form onSubmit={submit} className="space-y-3">
       {([
-        ['declaration_no', '수입신고번호', 'text'], ['declared_on', '신고일', 'date'],
-        ['hs_code', 'HS 코드', 'text'], ['customs_amount_krw', '신고금액 (원)', 'text'],
+        ['declaration_no', t('수입신고번호'), 'text'], ['declared_on', t('신고일'), 'date'],
+        ['hs_code', t('HS 코드'), 'text'], ['customs_amount_krw', t('신고금액 (원)'), 'text'],
       ] as const).map(([key, label, type]) => <label key={key} className="block space-y-1">
-        <span>{t(label)}</span>
+        <span>{label}</span>
         <input type={type} required={key !== 'hs_code'} value={values[key]} disabled={mutation.busy}
           inputMode={key === 'customs_amount_krw' ? 'numeric' : undefined}
           onChange={event => setValues(previous => ({ ...previous, [key]: event.target.value }))}

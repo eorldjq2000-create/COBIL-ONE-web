@@ -13,6 +13,12 @@ import InspectItemList from './InspectItemList';
 
 export default function InboundInspectContent() {
   const { t } = useLanguage();
+  const statusLabels = new Map([
+    ["PENDING_QC", t("PENDING_QC")],
+    ["ACCEPTED", t("ACCEPTED")],
+    ["REJECTED", t("REJECTED")],
+    ["CANCELLED", t("CANCELLED")],
+  ]);
   const router = useLocalizedRouter();
   const scope = useInventoryV2Scope();
   const [selection, setSelection] = useState({ scope: scope.key, order: '', receipt: '' });
@@ -65,7 +71,7 @@ export default function InboundInspectContent() {
           className="block w-full min-h-[44px] border rounded-lg px-3">
           <option value="">{t('입고 내역을 선택하세요')}</option>
           {receipts.data?.map(receipt => <option key={receipt.id} value={receipt.id}>
-            {receipt.document_no} · {receipt.received_on} · {t(receipt.status)}
+            {receipt.document_no} · {receipt.received_on} · {statusLabels.get(receipt.status) ?? t('상태 확인 필요')}
           </option>)}
         </select>
       </div>}

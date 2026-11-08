@@ -19,6 +19,6 @@ export default function LeaveSummaryCards({ targetUid }: LeaveSummaryCardsProps)
     <h3>{t('휴가 원장')}</h3>
     {(query.error || employees.error) && <p role="alert">{t('휴가 원장을 불러오지 못했습니다.')}</p>}
     <ul>{query.data?.map(item => <li key={item.id}>{item.event_date} · {item.event_type} · {item.units}{t('단위')}</li>)}</ul>
-    <HrPending title="연차 잔여 시간 계산·수동 조정" actions={['잔여 조정']} />
+    <HrPending title={t("연차 잔여 시간 계산·수동 조정")} actions={['잔여 조정']} />
   </section>;
 }

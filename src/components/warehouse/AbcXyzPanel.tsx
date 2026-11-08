@@ -20,7 +20,7 @@ export default function AbcXyzPanel() {
     <WarehousePending label="분석 실행·안전재고·재발주점 계산은 준비 중입니다." />
     <WarehouseDataState loading={loading} error={error} retry={() => Promise.all([analyses.refetch(), items.refetch()])} />
     {!loading && !error && <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr>
-      {['분석일', '품목명', 'ABC', 'XYZ', '매출액', '변동계수'].map(label => <th key={label} className="p-2">{t(label)}</th>)}
+      {[t('분석일'), t('품목명'), t('ABC'), t('XYZ'), t('매출액'), t('변동계수')].map(label => <th key={label} className="p-2">{label}</th>)}
     </tr></thead><tbody>{analyses.data?.map(row => <tr key={row.id}>
       <td className="p-2">{row.analysis_date}</td><td>{items.data?.find(item => item.id === row.item_id)?.name ?? t('품목 연결 확인 필요')}</td>
       <td>{row.abc_class}</td><td>{row.xyz_class}</td><td>{row.sales_revenue_krw} {t('원')}</td><td>{row.cv_score ?? t('미설정')}</td>
