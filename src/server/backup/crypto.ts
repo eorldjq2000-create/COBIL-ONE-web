@@ -50,15 +50,15 @@ export function decryptBackupBuffer(cipherData: Uint8Array, key: Buffer): Uint8A
     throw new Error('Invalid backup header magic bytes');
   }
   const version = buf[BACKUP_MAGIC.length];
-  if (version !== BACKUP_VERSION) {
+  if (version !== BACKUP_VERSION && version !== 2) {
     throw new Error(`Unsupported backup format version: ${version}`);
   }
 
   const ivOffset = BACKUP_MAGIC.length + 1;
   const tagOffset = ivOffset + IV_LENGTH;
   const iv = buf.subarray(ivOffset, tagOffset);
-  const tag = buf.subarray(tagOffset, tagOffset + TAG_LENGTH);
-  const ciphertext = buf.subarray(HEADER_LENGTH);
+  const tag = version === 2 ? buf.subarray(-TAG_LENGTH) : buf.subarray(tagOffset, tagOffset + TAG_LENGTH);
+  const ciphertext = version === 2 ? buf.subarray(tagOffset, -TAG_LENGTH) : buf.subarray(HEADER_LENGTH);
 
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
   decipher.setAuthTag(tag);

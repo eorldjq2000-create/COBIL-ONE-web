@@ -1,148 +1,77 @@
-import crypto from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { BackupOptions, BackupResult, BackupManifest } from './types';
-import { getEncryptionKey, encryptBackupBuffer, computeSha256 } from './crypto';
+import { getEncryptionKey } from './crypto';
+import { encryptStream, streamMeter } from './cryptoStream';
 import { generateBackupKey } from './retention';
 import { runPgDump } from './pgCommand';
 import { resolveStore } from './storeHelper';
 import { withDbClient, insertBackupRunStart, updateBackupRunComplete } from './auditLog';
-
-async function countSourceRows(dbUrl: string): Promise<number> {
-  try {
-    return await withDbClient(dbUrl, async (client) => {
-      let count = 0;
-      for (const table of ['app.company', 'app.tax_unit', 'app.branch']) {
-        try {
-          const res = await client.query(`SELECT count(*)::bigint AS cnt FROM ${table}`);
-          count += Number(res.rows[0].cnt);
-        } catch {
-          // ignore missing tables
-        }
-      }
-      return count;
-    });
-  } catch {
-    return 0;
-  }
-}
+import { databaseIdentity, tableRowCounts } from './databaseSafety';
 
 export async function runBackup(options: BackupOptions): Promise<BackupResult> {
   const backupType = options.backupType || 'DAILY_SNAPSHOT';
   const dbUrl = options.databaseUrl || process.env.DATABASE_URL;
-  if (!dbUrl) {
-    throw new Error('Database URL is required for backup');
-  }
-
-  const companyId =
-    options.companyId?.trim() || process.env.BACKUP_RECORD_COMPANY_ID?.trim() || undefined;
+  if (!dbUrl?.trim()) throw new Error('Database URL is required for backup');
+  const companyId = options.companyId?.trim() || process.env.BACKUP_RECORD_COMPANY_ID?.trim() || undefined;
   const key = getEncryptionKey(options.encryptionKey);
   const store = resolveStore(options.storageDir);
-
-  let runId: string = crypto.randomUUID();
+  let runId: string = randomUUID();
   let startedAt = new Date();
-
-  // 1. Audit Log: start (only when companyId is specified)
   if (companyId) {
-    try {
-      await withDbClient(dbUrl, async (client) => {
-        const res = await insertBackupRunStart({
-          client,
-          companyId,
-          backupType,
-          metadata: options.metadata,
-        });
-        runId = res.id;
-        startedAt = res.startedAt;
-      });
-    } catch (err) {
-      throw new Error(`Failed to record backup start in app.backup_run: ${(err as Error).message}`);
-    }
+    const start = await withDbClient(dbUrl, (client) => insertBackupRunStart({
+      client, companyId, backupType, metadata: options.metadata,
+    }));
+    runId = start.id;
+    startedAt = start.startedAt;
   }
-
+  const objectKey = generateBackupKey(startedAt, runId);
   try {
-    // 2. pg_dump 실행 (메모리 버퍼로 획득, 평문 디스크 파일 없음)
-    const rawDump = await runPgDump({
-      databaseUrl: dbUrl,
-      pgDumpPath: options.pgDumpPath,
+    const snapshotData = await withDbClient(dbUrl, async (client) => {
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      try {
+        const sourceIdentity = await databaseIdentity(client);
+        const counts = await tableRowCounts(client);
+        const snapshot = (await client.query('SELECT pg_export_snapshot() AS snapshot')).rows[0].snapshot as string;
+        const meter = streamMeter();
+        await runPgDump({ databaseUrl: dbUrl, pgDumpPath: options.pgDumpPath, snapshot,
+          consume: async (dump) => {
+            const { pipeline } = await import('node:stream/promises');
+            const { PassThrough } = await import('node:stream');
+            const destination = new PassThrough({ highWaterMark: 65536 });
+            const transfer = pipeline(encryptStream(dump, key), meter.stream, destination);
+            const upload = store.upload(objectKey, destination);
+            try { await Promise.all([transfer, upload]); }
+            catch (error) {
+              destination.destroy(error instanceof Error ? error : new Error('Backup transfer failed'));
+              await Promise.allSettled([transfer, upload]);
+              throw error;
+            }
+          } });
+        await client.query('COMMIT');
+        return { sourceIdentity, tableRowCounts: counts, ...meter.result() };
+      } catch (error) { await client.query('ROLLBACK').catch(() => {}); throw error; }
     });
-
-    // 3. AES-256-GCM 암호화
-    const encrypted = encryptBackupBuffer(rawDump, key);
-    const checksum = computeSha256(encrypted);
-    const objectKey = generateBackupKey(startedAt);
-
-    // 4. ObjectStore에 업로드
-    await store.put(objectKey, encrypted, 'application/octet-stream');
+    const { sizeBytes, checksum, sourceIdentity, tableRowCounts: counts } = snapshotData;
     const completedAt = new Date();
-    const rowCount = await countSourceRows(dbUrl);
-
-    // 5. 매니페스트 JSON 저장 (<object_key>.manifest.json) 및 서버 로그 출력
+    const rowCount = Object.values(counts).reduce((sum, count) => sum + count, 0);
+    if (!Number.isSafeInteger(rowCount)) throw new Error('Backup row count exceeds supported precision');
     const manifestKey = `${objectKey}.manifest.json`;
-    const manifestData: BackupManifest = {
-      runId,
-      backupType,
-      status: 'SUCCESS',
-      objectKey,
-      sizeBytes: encrypted.length,
-      checksum,
-      rowCount,
-      startedAt: startedAt.toISOString(),
-      completedAt: completedAt.toISOString(),
-      companyId: companyId || null,
-    };
-    await store.put(
-      manifestKey,
-      Buffer.from(JSON.stringify(manifestData, null, 2), 'utf8'),
-      'application/json'
-    );
-
-    console.log(
-      `[Backup Manifest] objectKey=${objectKey} status=SUCCESS size=${encrypted.length} checksum=${checksum.slice(0, 16)}... rows=${rowCount} company=${companyId || 'none(platform)'}`
-    );
-
-    // 6. Audit Log: complete (only when companyId is specified)
-    if (companyId) {
-      await withDbClient(dbUrl, async (client) => {
-        await updateBackupRunComplete({
-          client,
-          runId,
-          status: 'SUCCESS',
-          objectKey,
-          sizeBytes: encrypted.length,
-          checksum,
-          completedAt,
-        });
-      });
-    }
-
-    return {
-      runId,
-      companyId,
-      backupType,
-      status: 'SUCCESS',
-      objectKey,
-      sizeBytes: encrypted.length,
-      checksum,
-      rowCount,
-      manifestKey,
-      startedAt,
-      completedAt,
-    };
-  } catch (err) {
-    const completedAt = new Date();
-    if (companyId) {
-      await withDbClient(dbUrl, async (client) => {
-        await updateBackupRunComplete({
-          client,
-          runId,
-          status: 'FAILED',
-          objectKey: '',
-          sizeBytes: 0,
-          checksum: '',
-          completedAt,
-        }).catch(() => {});
-      }).catch(() => {});
-    }
-    console.error(`[Backup Error] Backup failed: ${(err as Error).message}`);
-    throw err;
+    const manifest: BackupManifest = { runId, backupType, status: 'SUCCESS', objectKey,
+      sizeBytes, checksum, rowCount, startedAt: startedAt.toISOString(), completedAt: completedAt.toISOString(),
+      companyId: companyId || null, sourceIdentity, tableRowCounts: counts };
+    await store.put(manifestKey, Buffer.from(JSON.stringify(manifest)), 'application/json');
+    if (companyId) await withDbClient(dbUrl, (client) => updateBackupRunComplete({
+      client, runId, status: 'SUCCESS', objectKey, sizeBytes, checksum, completedAt,
+    }));
+    console.log(`[Backup] status=SUCCESS bytes=${sizeBytes} tables=${Object.keys(counts).length} rows=${rowCount}`);
+    return { runId, companyId, backupType, status: 'SUCCESS', objectKey, sizeBytes, checksum,
+      rowCount, manifestKey, startedAt, completedAt };
+  } catch {
+    if (companyId) await withDbClient(dbUrl, (client) => updateBackupRunComplete({
+      client, runId, status: 'FAILED', objectKey: '', sizeBytes: 0, checksum: '', completedAt: new Date(),
+    })).catch(() => {});
+    await store.delete(`${objectKey}.manifest.json`).catch(() => {});
+    await store.delete(objectKey).catch(() => {});
+    throw new Error('Backup failed; no successful backup was published');
   }
 }

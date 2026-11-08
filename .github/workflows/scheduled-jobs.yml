@@ -2,24 +2,25 @@ name: Scheduled Cron Jobs
 
 on:
   schedule:
-    # 1. Firestore 일일 백업 (매일 UTC 18:00 = KST 03:00)
-    - cron: '0 18 * * *'
+    # Postgres 백업 보존 정리 (매일 UTC 18:15 = KST 03:15)
+    - cron: '15 18 * * *'
     # 2. 월간 스냅샷 5종 순차 실행 (매일 UTC 18:30 = KST 03:30)
     - cron: '30 18 * * *'
     # 3. 디스패처 실행 (매 10분마다)
     - cron: '*/10 * * * *'
-    # 4. Outbox 릴레이 및 OCR 스윕 독립 실행 (매 시간 정각 UTC)
+    # Postgres 백업 + Outbox 릴레이 및 OCR 스윕 (매 시간 정각, KST도 매 정각)
     - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
       job:
         description: '실행할 크론 작업 선택'
         required: true
-        default: 'firestore-backup'
+        default: 'postgres-backup'
         type: choice
         options:
           - all
-          - firestore-backup
+          - postgres-backup
+          - backup-retention
           - snapshots
           - minutely-dispatcher
           - outbox-relay
@@ -32,24 +33,66 @@ on:
           - parcel-tracking
 
 jobs:
+  postgres-backup:
+    if: (github.event_name == 'schedule' && github.event.schedule == '0 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'postgres-backup'))
+    runs-on: ubuntu-latest
+    container:
+      image: postgres:18
+      options: --memory=2g --memory-swap=2g
+    timeout-minutes: 55
+    concurrency:
+      group: postgres-hourly-backup
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Hourly encrypted Postgres backup
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          BACKUP_R2_ACCOUNT_ID: ${{ secrets.BACKUP_R2_ACCOUNT_ID }}
+          BACKUP_R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          BACKUP_RECORD_COMPANY_ID: ${{ secrets.BACKUP_RECORD_COMPANY_ID }}
+        run: node scripts/backup/run-backup.mjs
+      - name: Record backup failure for workflow notifications
+        if: failure()
+        run: echo 'Postgres backup FAILED. Check this run and the age of the last successful manifest.' >> "$GITHUB_STEP_SUMMARY"
+
+  backup-retention:
+    if: (github.event_name == 'schedule' && github.event.schedule == '15 18 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'backup-retention'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: postgres-backup-retention
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Remove backups older than 30 days
+        env:
+          BACKUP_R2_ACCOUNT_ID: ${{ secrets.BACKUP_R2_ACCOUNT_ID }}
+          BACKUP_R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+          BACKUP_RETENTION_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_RETENTION_R2_ACCESS_KEY_ID }}
+          BACKUP_RETENTION_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_RETENTION_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/backup/prune-backups.mjs
+      - name: Record retention failure for workflow notifications
+        if: failure()
+        run: echo 'Postgres backup retention FAILED. Check the cleanup run and retention credentials.' >> "$GITHUB_STEP_SUMMARY"
+
   cron:
     name: Execute Scheduled Cron
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Firestore Backup
-        if: (github.event_name == 'schedule' && github.event.schedule == '0 18 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'firestore-backup'))
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          PROD_URL: ${{ secrets.PROD_URL }}
-        run: |
-          echo "Triggering /api/cron/firestore-backup..."
-          RESPONSE=$(curl -sS -f -X POST "$PROD_URL/api/cron/firestore-backup" -H "Authorization: Bearer $CRON_SECRET")
-          OPERATION_NAME=$(echo "$RESPONSE" | jq -r '.operationName // .operation.name // "UNKNOWN"')
-          echo "### Firestore Backup Completed" >> $GITHUB_STEP_SUMMARY
-          echo "- **Status**: Success" >> $GITHUB_STEP_SUMMARY
-          echo "- **Operation Name**: \`$OPERATION_NAME\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Timestamp**: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
-
       - name: Trigger Monthly Snapshots (5 Engines Sequentially)
         if: (github.event_name == 'schedule' && github.event.schedule == '30 18 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'snapshots'))
         env:

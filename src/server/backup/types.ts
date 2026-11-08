@@ -1,6 +1,13 @@
 export type BackupType = 'DAILY_SNAPSHOT' | 'MANUAL' | 'EXPORT';
 export type BackupStatus = 'IN_PROGRESS' | 'SUCCESS' | 'FAILED';
 
+export interface DatabaseIdentity {
+  database: string;
+  address: string | null;
+  port: number | null;
+  systemIdentifier: string;
+}
+
 export interface BackupOptions {
   companyId?: string;
   backupType?: BackupType;
@@ -36,6 +43,8 @@ export interface BackupManifest {
   startedAt: string;
   completedAt: string;
   companyId?: string | null;
+  sourceIdentity: DatabaseIdentity;
+  tableRowCounts: Record<string, number>;
 }
 
 export interface RestoreDrillOptions {

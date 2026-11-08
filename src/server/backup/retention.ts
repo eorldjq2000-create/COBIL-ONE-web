@@ -44,7 +44,7 @@ export function filterExpiredBackupKeys(
   return expired;
 }
 
-export function generateBackupKey(date: Date = new Date()): string {
+export function generateBackupKey(date: Date = new Date(), runId?: string): string {
   // KST 기준으로 포맷팅
   const kstTime = new Date(date.getTime() + KST_OFFSET_HOURS * 60 * 60 * 1000);
   const y = kstTime.getUTCFullYear();
@@ -54,5 +54,19 @@ export function generateBackupKey(date: Date = new Date()): string {
   const mm = String(kstTime.getUTCMinutes()).padStart(2, '0');
   const ss = String(kstTime.getUTCSeconds()).padStart(2, '0');
 
-  return `backups/${y}/${m}/${y}-${m}-${d}T${hh}-${mm}-${ss}.pgdump.enc`;
+  if (runId && !/^[a-f\d-]{36}$/i.test(runId)) throw new Error('Invalid backup run identifier');
+  return `backups/${y}/${m}/${y}-${m}-${d}T${hh}-${mm}-${ss}${runId ? `_${runId}` : ''}.pgdump.enc`;
+}
+
+export async function pruneBackups(storageDir?: string, now = new Date()): Promise<number> {
+  const { resolveStore } = await import('./storeHelper');
+  const store = resolveStore(storageDir, true);
+  let deleted = 0;
+  for await (const key of store.keys()) {
+    if (!/^backups\/\d{4}\/\d{2}\/[^/]+\.pgdump\.enc(?:\.manifest\.json|\.restore-[a-f\d-]+\.json)?$/.test(key)) continue;
+    if (!filterExpiredBackupKeys([key], now, 30).length) continue;
+    await store.delete(key);
+    deleted++;
+  }
+  return deleted;
 }
