@@ -1,5 +1,6 @@
-import { defineRoute } from '@/server/http/defineRoute';
+import { productionRoute } from '@/server/production/w4/schema';
 import { materialSchema, recordMaterial } from '@/server/production/w4/materials';
 
-export const POST = defineRoute({ method: 'POST', action: 'update', resourceType: 'production_material',
-  schema: materialSchema, handler: recordMaterial });
+export const POST = productionRoute({ method: 'POST', schema: materialSchema, handler: recordMaterial,
+  access: () => ({ action: 'update', resourceType: 'production_material' }),
+});

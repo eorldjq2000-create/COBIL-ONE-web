@@ -18,14 +18,14 @@ const approve = z.object({ action: z.literal('approve'), kind: z.enum(['BOM', 'R
   id: uuid, row_version: version, approval_id: uuid }).strict();
 export const bomRoutingSchema = z.union([bom, routing, approve]);
 
-export function assertUnique(values: string[] | number[]) {
+export function assertUnique<T extends string | number>(values: T[]) {
   if (new Set(values).size !== values.length) conflict('DUPLICATE_ROW');
 }
 
 export async function saveBomRouting(ctx: Context & { input: z.infer<typeof bomRoutingSchema> }) {
   const input = ctx.input;
   const table = input.action === 'save_bom' || (input.action === 'approve' && input.kind === 'BOM') ? 'bom' : 'routing';
-  await permission(ctx, input.action === 'approve' ? 'approve' : 'update', table);
+  await permission(ctx, input.action === 'approve' ? 'approve' : input.row_version ? 'update' : 'create', table);
   // Includes inserts from concurrent SQL callers; N-only advisory locks would not cover them.
   await ctx.client.query(`LOCK TABLE app.bom,app.bom_component,app.routing,app.routing_operation
     IN SHARE ROW EXCLUSIVE MODE NOWAIT`);

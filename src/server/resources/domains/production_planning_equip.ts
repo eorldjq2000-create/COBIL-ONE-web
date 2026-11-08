@@ -10,6 +10,7 @@ const ASSET_TRANSITIONS = { ACTIVE: ['DOWN'], DOWN: ['RETIRED'] };
 
 export const equipmentResource: ResourceDef = {
   name: 'equipment',
+  readOnly: true,
   table: 'equipment',
   resourceType: 'equipment',
   createSchema: z.object({
@@ -26,6 +27,7 @@ export const equipmentResource: ResourceDef = {
 
 export const toolingResource: ResourceDef = {
   name: 'toolings',
+  readOnly: true,
   table: 'tooling',
   resourceType: 'tooling',
   createSchema: z.object({
@@ -47,6 +49,7 @@ export const toolingResource: ResourceDef = {
 
 export const maintenancePlanResource: ResourceDef = {
   name: 'maintenance-plans',
+  readOnly: true,
   table: 'maintenance_plan',
   resourceType: 'maintenance_plan',
   createSchema: z.object({
@@ -68,6 +71,7 @@ export const maintenancePlanResource: ResourceDef = {
 
 export const maintenanceWorkOrderResource: ResourceDef = {
   name: 'maintenance-work-orders',
+  readOnly: true,
   table: 'maintenance_work_order',
   resourceType: 'maintenance_work_order',
   documentType: 'MWO',
@@ -98,6 +102,7 @@ export const maintenanceWorkOrderResource: ResourceDef = {
 
 export const downtimeEventResource: ResourceDef = {
   name: 'downtime-events',
+  readOnly: true,
   table: 'downtime_event',
   resourceType: 'downtime_event',
   createSchema: z.object({
@@ -115,6 +120,7 @@ export const downtimeEventResource: ResourceDef = {
 // 금액(amount_krw)은 등록 후 바꾸지 않는다. 정정은 취소 후 재등록.
 export const maintenanceCostResource: ResourceDef = {
   name: 'maintenance-costs',
+  readOnly: true,
   table: 'maintenance_cost',
   resourceType: 'maintenance_cost',
   createSchema: z.object({

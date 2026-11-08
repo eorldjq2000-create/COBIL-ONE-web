@@ -25,7 +25,7 @@ export async function saveForecastMps(ctx: Context & { input: z.infer<typeof for
   const input = ctx.input;
   const isForecast = input.action === 'save_forecast' || ('kind' in input && input.kind === 'FORECAST');
   const table = isForecast ? 'demand_forecast' : 'mps_plan';
-  await permission(ctx, input.action === 'confirm' ? 'approve' : 'update', table);
+  await permission(ctx, input.action === 'confirm' ? 'approve' : input.row_version ? 'update' : 'create', table);
   await ctx.client.query(`LOCK TABLE app.demand_forecast,app.forecast_bucket,app.mps_plan,app.mps_item
     IN SHARE ROW EXCLUSIVE MODE NOWAIT`);
   if (input.action === 'save_forecast') {
@@ -40,6 +40,11 @@ export async function saveForecastMps(ctx: Context & { input: z.infer<typeof for
     return { header, rows_written: input.buckets.length };
   }
   if (input.action === 'save_mps') {
+    const overlap = await ctx.client.query(`SELECT id FROM app.mps_plan WHERE company_id=$1
+      AND branch_id IS NOT DISTINCT FROM $2::uuid AND id<>$3 AND cancelled_at IS NULL
+      AND status<>'FAILED' AND horizon_start<=$5::date AND horizon_end>=$4::date`,
+    [ctx.companyId, ctx.branchId ?? null, input.id, input.horizon_start, input.horizon_end]);
+    if (overlap.rows.length) conflict('PLAN_PERIOD_OVERLAP');
     assertUnique(input.items.map((row) => row.id));
     assertUnique(input.items.map((row) => `${row.item_id}/${row.bucket_date}`));
     for (const row of input.items) {

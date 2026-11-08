@@ -23,6 +23,7 @@ const drawingCreate = z
 export const master2EcoResources: ResourceDef[] = [
   {
     name: 'engineering-change-orders',
+  readOnly: true,
     table: 'engineering_change_order',
     resourceType: 'engineering_change_order',
     createSchema: ecoCreate,

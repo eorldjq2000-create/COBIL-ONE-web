@@ -31,4 +31,21 @@ exclude:  apps/**, node_modules/**, .next/**, src/**
 - C: 생산 LOT/시리얼 입력·BOM 스냅샷·근무조 매핑·추천 변환 유일성 SQL 미합류. 마이그레이션·공통 모듈은 수정하지 않는다.
 - 이 경계는 성공/0 가용량/0 원가로 대체하지 않는다. 연결 시험 전체 통과로 보고하지 않는다.
 
-작업 진행 중. 검증 결과와 C 제출안은 실제 실행 후 기록한다.
+## 이어받기 시작 및 기능 RED
+
+- 레인 `A:/lanes/pgr18-nsb`, HEAD `7a5a66fd`. 시작 status/diff 출력 없음. WIP의 18개 파일을 보존하고 남은 작업을 이어받는다.
+- 첫 재실행: `npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/w4_n_execution.test.ts`, exit **0**.
+```text
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+```
+- 위 시험은 범용 쓰기 우회 방어이며 생산 완료 종단 성공은 아니다.
+- 이어받기 시작 audit: `npm.cmd audit --omit=dev --json`, exit **1**, info 0 / low 0 / moderate **20** / high **0** / critical **0**. Firebase **895** / 기준선 **902**, exit 0.
+- 기능 RED: `npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/w4_n_planning.test.ts`, exit **1**.
+```text
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+```
+- 예측/MPS/ECO/외주 헤더의 범용 POST가 모두 실제 **201**로 저장되어 기대 **405**와 불일치했다. 컴파일·접속 실패가 아닌 기능 RED다.
+
+작업 진행 중. 최종 검증과 C 제출안은 실제 실행 후 기록한다.

@@ -7,6 +7,8 @@ import { validDate } from '@/server/engines/crp/calcBuckets';
 import { quantity } from '@/server/engines/mrp/calcNumeric';
 import { quoteIdent } from '@/server/resources/sql';
 import { todayKst } from '@/server/time/kstDate';
+import { defineRoute } from '@/server/http/defineRoute';
+import type { RouteDefinition } from '@/server/http/types';
 
 export const uuid = z.string().uuid().transform((value) => value.toLowerCase());
 export const date = z.string().refine(validDate);
@@ -78,7 +80,7 @@ export async function assertItem(ctx: Context, id: string, uom?: string) {
 }
 
 export async function saveDraft(ctx: Context, table: Table, id: string, expected: string | undefined,
-  fields: Record<string, unknown>, documentType?: string) {
+  fields: Record<string, unknown>, documentType?: string, editable = ['DRAFT']) {
   assertScope(ctx);
   await ctx.client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`${ctx.companyId}:${table}:${id}`]);
   const found = await ctx.client.query(`SELECT id FROM app.${quoteIdent(table)} WHERE id=$1`, [id]);
@@ -86,7 +88,7 @@ export async function saveDraft(ctx: Context, table: Table, id: string, expected
   if (found.rows.length) {
     const row = await lockRow(ctx, table, id, expected);
     if (expected === undefined) conflict('ROW_VERSION_REQUIRED');
-    if (row.status !== 'DRAFT') conflict('PARENT_IMMUTABLE');
+    if (!editable.includes(row.status)) conflict('PARENT_IMMUTABLE');
     return (await ctx.client.query(`UPDATE app.${quoteIdent(table)} SET
       ${keys.map((key, index) => `${quoteIdent(key)}=$${index + 3}`).join(',')},
       updated_by=$2,updated_at=clock_timestamp(),row_version=row_version+1
@@ -132,8 +134,48 @@ export async function replaceChildren(ctx: Context, table: typeof childTables[nu
 }
 
 export async function assertOpenPeriod(ctx: Context, day: string) {
+  await ctx.client.query('LOCK TABLE app.accounting_period,app.module_closing_lock IN SHARE MODE NOWAIT');
   const periods = await ctx.client.query(`SELECT status FROM app.accounting_period
     WHERE company_id=$1 AND starts_on<=$2::date AND ends_on>=$2::date
     AND cancelled_at IS NULL ORDER BY id FOR SHARE`, [ctx.companyId, day]);
   if (!periods.rows.length || periods.rows.some((row) => row.status !== 'OPEN')) conflict('PERIOD_CLOSED');
+  const closing = await ctx.client.query(`SELECT id FROM app.module_closing_lock
+    WHERE company_id=$1 AND module_type IN ('INVENTORY','ACCOUNTING') AND is_locked
+    AND lock_year_month=date_trunc('month',$2::date)::date AND cancelled_at IS NULL`, [ctx.companyId, day]);
+  if (closing.rows.length) conflict('PERIOD_CLOSED');
+}
+
+// Scope and route identity must also protect cached responses, before handler authorization.
+export function productionRoute<T>(definition: RouteDefinition<T> & {
+  schema: z.ZodType<T>;
+  access: (input: T) => { action: string; resourceType: string };
+}) {
+  const { access, ...base } = definition;
+  return async (req: Request, context?: { params?: Promise<Record<string, string>> }) => {
+    const company = uuid.safeParse(req.headers.get('x-company-id'));
+    const branchHeader = req.headers.get('x-branch-id');
+    const branch = branchHeader === null ? null : uuid.safeParse(branchHeader);
+    const headers = new Headers(req.headers);
+    if (company.success) headers.set('x-company-id', company.data);
+    if (branch?.success) headers.set('x-branch-id', branch.data);
+    const key = headers.get('idempotency-key');
+    if (key) headers.set('idempotency-key', `${req.method}:${new URL(req.url).pathname}:${
+      branch?.success ? branch.data : 'HQ'}:${key}`);
+    const raw = req.method === 'GET' ? Object.fromEntries(new URL(req.url).searchParams) :
+      await req.clone().json().catch(() => undefined);
+    const parsed = base.schema.safeParse(raw);
+    const handler = defineRoute({
+      ...base, ...(parsed.success ? access(parsed.data) : {}),
+      schema: base.schema.refine(() => company.success && (branch === null || branch.success)),
+      handler: async (ctx) => {
+        try { return await base.handler(ctx); }
+        catch (error) {
+          if (error && typeof error === 'object' && 'code' in error &&
+              ['55P03', '40P01', '40001'].includes(String(error.code))) conflict('INPUT_BUSY');
+          throw error;
+        }
+      },
+    });
+    return handler(new Request(req, { headers }), context);
+  };
 }

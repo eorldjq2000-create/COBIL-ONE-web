@@ -9,6 +9,7 @@ import {
 
 export const demandForecastResource: ResourceDef = {
   name: 'demand-forecasts',
+  readOnly: true,
   table: 'demand_forecast',
   resourceType: 'demand_forecast',
   createSchema: z.object({
@@ -25,6 +26,7 @@ export const demandForecastResource: ResourceDef = {
 
 export const forecastBucketResource: ResourceDef = {
   name: 'forecast-buckets',
+  readOnly: true,
   table: 'forecast_bucket',
   resourceType: 'forecast_bucket',
   createSchema: z.object({
@@ -45,6 +47,7 @@ export const forecastBucketResource: ResourceDef = {
 
 export const mpsPlanResource: ResourceDef = {
   name: 'mps-plans',
+  readOnly: true,
   table: 'mps_plan',
   resourceType: 'mps_plan',
   createSchema: z.object({
@@ -66,6 +69,7 @@ export const mpsPlanResource: ResourceDef = {
 
 export const mpsItemResource: ResourceDef = {
   name: 'mps-items',
+  readOnly: true,
   table: 'mps_item',
   resourceType: 'mps_item',
   createSchema: z.object({
@@ -84,6 +88,7 @@ export const mpsItemResource: ResourceDef = {
 // 테이블 기본 상태가 RUNNING 이라 도메인 지도의 첫 상태(DRAFT)가 아니라 RUNNING 으로 시작한다.
 export const mrpRunResource: ResourceDef = {
   name: 'mrp-runs',
+  readOnly: true,
   table: 'mrp_run',
   resourceType: 'mrp_run',
   hiddenColumns: ['input_snapshot'],
@@ -101,6 +106,7 @@ export const mrpRunResource: ResourceDef = {
 
 export const mrpRequirementResource: ResourceDef = {
   name: 'mrp-requirements',
+  readOnly: true,
   table: 'mrp_requirement',
   resourceType: 'mrp_requirement',
   createSchema: z.object({
@@ -123,6 +129,7 @@ export const mrpRequirementResource: ResourceDef = {
 
 export const crpRunResource: ResourceDef = {
   name: 'crp-runs',
+  readOnly: true,
   table: 'crp_run',
   resourceType: 'crp_run',
   hiddenColumns: ['input_snapshot'],
@@ -139,6 +146,7 @@ export const crpRunResource: ResourceDef = {
 
 export const crpLoadResource: ResourceDef = {
   name: 'crp-loads',
+  readOnly: true,
   table: 'crp_load',
   resourceType: 'crp_load',
   createSchema: z.object({

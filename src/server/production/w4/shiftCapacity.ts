@@ -14,6 +14,9 @@ export async function readProductionShiftCapacity(_client: PoolClient, input: Sh
   if (input.branchId !== null) uuid.parse(input.branchId);
   date.parse(input.starts_on);
   date.parse(input.ends_on);
+  if (input.starts_on > input.ends_on || Date.parse(input.ends_on) - Date.parse(input.starts_on) > 365 * 86400000) {
+    throw new RangeError('INVALID_SHIFT_PERIOD');
+  }
   if (input.shift_pattern_id !== undefined) uuid.parse(input.shift_pattern_id);
   // H's module is absent in this lane. Do not guess its DTO, copy its ownership, or use
   // a dynamic import fallback. C/H must supply the actual same-client reader first.

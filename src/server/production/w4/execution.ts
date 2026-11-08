@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HttpError } from '@/server/http/errors';
 import { quantity, SCALE } from '@/server/engines/mrp/calcNumeric';
 import { uuid, version, date, assertOpenPeriod, conflict, lockRow, permission,
   unavailable, type Context } from './schema';
@@ -8,6 +9,8 @@ export const completeSchema = z.object({ row_version: version, completed_on: dat
 export function validateCompletion(input: {
   planned: string; yield_rate: string; good: string; scrap: string;
 }) {
+  if (![input.planned, input.good, input.scrap, input.yield_rate]
+    .every((value) => /^\d{1,14}(\.\d{1,6})?$/.test(value))) conflict('INVALID_PRODUCTION_BASIS');
   const planned = quantity(input.planned);
   const rate = quantity(input.yield_rate);
   const good = quantity(input.good);
@@ -27,7 +30,7 @@ export async function mutableOrder(ctx: Context, id: string, expected: string) {
 export async function completeProduction(ctx: Context & { input: z.infer<typeof completeSchema> }) {
   await permission(ctx, 'update', 'production_order');
   const id = uuid.safeParse(ctx.params.id);
-  if (!id.success) throw new z.ZodError([{ code: 'custom', path: ['id'], message: 'INVALID_ID' }]);
+  if (!id.success) throw new HttpError(400, 'INVALID_ID', 'INVALID_ID');
   // Lock inserts as well as existing facts; an order row lock alone cannot prevent child phantoms.
   await ctx.client.query(`LOCK TABLE app.production_material,app.production_output,app.production_operation
     IN SHARE ROW EXCLUSIVE MODE NOWAIT`);
