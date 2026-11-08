@@ -13,8 +13,9 @@ describe('v2 browser auth', () => {
     vi.mocked(createClient).mockReset().mockReturnValue({ auth: sdk.methods } as unknown as ReturnType<typeof createClient>);
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://fake-project.example.test');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'fake-anon-key');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })));
   });
-  afterEach(() => { vi.unstubAllEnvs(); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
   it('creates one lazy browser client and reads the access token', async () => {
     const auth = await import('./auth');
@@ -22,7 +23,9 @@ describe('v2 browser auth', () => {
     expect(await auth.getAccessToken()).toBe('fake-access-token');
     expect(await auth.getAccessToken()).toBe('fake-access-token');
     expect(createClient).toHaveBeenCalledTimes(1);
-    expect(createClient).toHaveBeenCalledWith('https://fake-project.example.test', 'fake-anon-key');
+    expect(createClient).toHaveBeenCalledWith('https://fake-project.example.test', 'fake-anon-key', {
+      auth: { flowType: 'pkce', detectSessionInUrl: false, storage: window.sessionStorage },
+    });
   });
 
   it.each(['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY'])('reports missing %s clearly', async (name) => {

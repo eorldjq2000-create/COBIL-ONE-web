@@ -61,6 +61,9 @@ export async function v2Fetch<T = unknown>(path: string, init: V2RequestInit = {
   const response = await fetch(path, { ...request, method, headers });
   if (!response.ok) {
     const error = await responseError(response);
+    if (error.status === 403 && error.code === 'MFA_REQUIRED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('cobil:mfa-required'));
+    }
     if (response.status === 401) await expireSession(init);
     throw error;
   }

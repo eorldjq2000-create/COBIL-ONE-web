@@ -7,7 +7,6 @@ import { useLoginFlow } from "../hooks/useLoginFlow";
 import { LoginHeader } from "./LoginHeader";
 import { LoginForm } from "./LoginForm";
 import { LoginSignupActions } from "./LoginSignupActions";
-import MfaChallengeModal from "@/components/settings/MfaChallengeModal";
 
 export function LoginCard() {
   const { t, lang } = useLanguage();
@@ -19,14 +18,14 @@ export function LoginCard() {
     setPassword,
     loading,
     handleLogin,
-    isMfaOpen,
-    handleMfaSuccess,
-    handleMfaCancel,
+    handleKakao,
+    error,
   } = useLoginFlow();
 
   return (
     <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
       <LoginHeader />
+      {error && <p role="alert" aria-live="polite" className="my-4 text-red-600">{error}</p>}
 
       <LoginForm
         email={email}
@@ -47,12 +46,10 @@ export function LoginCard() {
       </div>
 
       <LoginSignupActions />
-
-      <MfaChallengeModal
-        isOpen={isMfaOpen}
-        onSuccess={handleMfaSuccess}
-        onCancel={handleMfaCancel}
-      />
+      <button type="button" disabled={loading} onClick={() => { void handleKakao(); }}
+        className="w-full mt-4 rounded-xl p-3 bg-yellow-300 text-neutral-900 hover:bg-yellow-400 focus-visible:ring-2 disabled:opacity-50">
+        {t('auth.kakao')}
+      </button>
     </div>
   );
 }

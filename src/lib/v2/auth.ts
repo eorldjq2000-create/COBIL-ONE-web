@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseClient } from './supabase';
+import { clearSessionCookie } from './sessionCookie';
 
 export type AuthProvider = Pick<SupabaseClient['auth'], 'getSession' | 'signInWithPassword' | 'signInWithOAuth' | 'signOut'>;
 
@@ -33,6 +34,10 @@ export async function signInWithKakao(redirectTo?: string) {
 }
 
 export async function signOut(): Promise<void> {
-  const { error } = await provider().signOut();
-  if (error) throw error;
+  try {
+    if (typeof window !== 'undefined') await clearSessionCookie(await getAccessToken());
+  } finally {
+    const { error } = await provider().signOut();
+    if (error) throw error;
+  }
 }
