@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext } from "react";
+import React, { createContext, useContext, useMemo } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useOfflineSyncQueue, PendingAction } from "@/hooks/useOfflineSyncQueue";
 
 interface OfflineSyncQueueContextType {
@@ -14,7 +15,17 @@ interface OfflineSyncQueueContextType {
 const OfflineSyncQueueContext = createContext<OfflineSyncQueueContextType | null>(null);
 
 export function OfflineSyncQueueProvider({ children }: { children: React.ReactNode }) {
-  const syncQueue = useOfflineSyncQueue();
+  const { appUser } = useAuth();
+
+  const options = useMemo(() => {
+    return {
+      authUserId: appUser?.uid ?? null,
+      companyId: appUser?.companyId ?? appUser?.company_id ?? null,
+      branchId: appUser?.branchId ?? appUser?.branch_id ?? null,
+    };
+  }, [appUser?.uid, appUser?.companyId, appUser?.company_id, appUser?.branchId, appUser?.branch_id]);
+
+  const syncQueue = useOfflineSyncQueue(options);
 
   return (
     <OfflineSyncQueueContext.Provider value={syncQueue}>
