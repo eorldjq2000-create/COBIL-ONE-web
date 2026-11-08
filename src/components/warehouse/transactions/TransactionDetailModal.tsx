@@ -83,6 +83,7 @@ export function TransactionDetailModal({
                   type="button"
                   onClick={() => {
                     const targetListId = selectedDetailTx.list_id;
+                    if (!targetListId) return;
                     const targetItemId = selectedDetailTx.item_id;
                     onClose();
                     onNavigateWarehouse(targetListId, targetItemId);

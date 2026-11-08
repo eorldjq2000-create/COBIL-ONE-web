@@ -10,14 +10,8 @@ const formatCurrency = (val: number | string | null | undefined) => Number(val |
 interface MasterItemTableProps {
   items: Item[]
   onEdit: (
-    item: Item,
-    name: string,
-    sku: string,
-    unit: string,
-    safetyStock: number,
-    price: number,
-    packUnit?: string | null,
-    packSize?: number | null
+    item: Item, name: string, sku: string, unit: string, safetyStock: number,
+    price: number, packUnit?: string | null, packSize?: number | null
   ) => Promise<boolean>
   onDelete: (item: Item) => Promise<boolean>
 }
@@ -41,8 +35,8 @@ export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemT
     setEditingId(item.id)
     setEditName(item.item_name)
     setEditSkuCode(item.sku_code)
-    setEditUnit(item.unit)
-    setEditSafetyStock(item.safety_stock)
+    setEditUnit(item.unit || "")
+    setEditSafetyStock(item.safety_stock ? Number(item.safety_stock) || 0 : 0)
     setEditPrice(item.price || 0)
     setEditPackUnit(itemWithPack.pack_unit || "")
     setEditPackSize(itemWithPack.pack_size ?? "")
@@ -53,36 +47,27 @@ export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemT
     const parsedPackSize = editPackSize === "" ? null : Number(editPackSize)
     const trimmedPackUnit = editPackUnit.trim() || null
     const success = await onEdit(
-      item,
-      editName.trim(),
-      editSkuCode.trim(),
-      editUnit,
-      editSafetyStock,
-      editPrice,
-      trimmedPackUnit,
-      parsedPackSize
+      item, editName.trim(), editSkuCode.trim(), editUnit, editSafetyStock,
+      editPrice, trimmedPackUnit, parsedPackSize
     )
     setSubmitting(false)
-    if (success) {
-      setEditingId(null)
-    }
+    if (success) setEditingId(null)
   }
 
   const handleSort = (column: typeof sortColumn) => {
-    if (sortColumn === column) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc")
-    } else {
-      setSortColumn(column)
-      setSortDirection("asc")
-    }
+    if (sortColumn === column) setSortDirection(sortDirection === "asc" ? "desc" : "asc")
+    else { setSortColumn(column); setSortDirection("asc"); }
   }
 
   const sortedItems = [...items].sort((a, b) => {
     let comparison = 0
-    if (sortColumn === "quantity" || sortColumn === "safety_stock" || sortColumn === "price") {
-      const valA = a[sortColumn] || 0
-      const valB = b[sortColumn] || 0
-      comparison = valA - valB
+    if (sortColumn === "price") {
+      comparison = (a.price || 0) - (b.price || 0)
+    } else if (sortColumn === "quantity" || sortColumn === "safety_stock") {
+      const valA = a[sortColumn]
+      const valB = b[sortColumn]
+      if (valA == null || valB == null) comparison = 0
+      else comparison = valA.localeCompare(valB)
     } else {
       const valA = a[sortColumn] || ""
       const valB = b[sortColumn] || ""
@@ -154,7 +139,7 @@ export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemT
                     <td className="p-4">
                       <input type="number" min={2} disabled={submitting} placeholder={t('입수량')} value={editPackSize} onChange={e => setEditPackSize(e.target.value === '' ? '' : Number(e.target.value))} className="p-1 text-xs border rounded w-16 text-right dark:bg-neutral-850 font-bold" />
                     </td>
-                    <td className="p-4 text-right font-mono font-bold">{item.quantity}</td>
+                    <td className="p-4 text-right font-mono font-bold">{item.quantity ?? '-'}</td>
                     <td className="p-4">
                       <input type="number" disabled={submitting} value={editSafetyStock} onChange={e => setEditSafetyStock(Number(e.target.value) || 0)} className="p-1 text-xs border rounded w-16 text-right dark:bg-neutral-850 font-bold" />
                     </td>
@@ -162,7 +147,7 @@ export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemT
                       <input type="number" disabled={submitting} value={editPrice} onChange={e => setEditPrice(Number(e.target.value) || 0)} className="p-1 text-xs border rounded w-24 text-right dark:bg-neutral-850 font-mono font-bold" />
                     </td>
                     <td className="p-4">-</td>
-                    <td className="p-4 text-neutral-500 text-xs">{item.listName}</td>
+                    <td className="p-4 text-neutral-500 text-xs">{item.listName ?? '-'}</td>
                     <td className="p-4 pr-6 text-right flex justify-end gap-1.5">
                       <button onClick={() => handleSaveEdit(item)} disabled={submitting} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg"><Check className="w-4 h-4" /></button>
                       <button onClick={() => setEditingId(null)} disabled={submitting} className="p-1.5 text-neutral-400 hover:bg-neutral-100 rounded-lg"><X className="w-4 h-4" /></button>
@@ -172,16 +157,16 @@ export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemT
                   <>
                     <td className="p-4 pl-6 font-bold text-neutral-900 dark:text-white">{item.item_name}</td>
                     <td className="p-4 font-mono text-xs">{item.sku_code}</td>
-                    <td className="p-4 text-neutral-500">{item.unit}</td>
+                    <td className="p-4 text-neutral-500">{item.unit ?? '-'}</td>
                     <td className="p-4 text-neutral-500 text-xs">{(item as Item & { pack_unit?: string | null }).pack_unit || "-"}</td>
                     <td className="p-4 text-right font-mono text-neutral-500 text-xs">{(item as Item & { pack_size?: number | null }).pack_size || "-"}</td>
-                    <td className="p-4 text-right font-mono font-bold text-neutral-800 dark:text-neutral-200">{item.quantity}</td>
-                    <td className="p-4 text-right font-mono text-neutral-500">{item.safety_stock}</td>
+                    <td className="p-4 text-right font-mono font-bold text-neutral-800 dark:text-neutral-200">{item.quantity ?? '-'}</td>
+                    <td className="p-4 text-right font-mono text-neutral-500">{item.safety_stock ?? '-'}</td>
                     <td className="p-4 text-right font-mono font-bold text-neutral-800 dark:text-neutral-200">{formatCurrency(item.price || 0)}</td>
                     <td className="p-4">
-                      <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${item.status === '정상' ? 'bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400' : item.status === '부족' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400' : 'bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-400'}`}>{item.status}</span>
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${item.status === '정상' ? 'bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400' : item.status === '부족' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400' : item.status === '품절' ? 'bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-400' : 'bg-neutral-100 text-neutral-500'}`}>{item.status ?? '-'}</span>
                     </td>
-                    <td className="p-4 text-neutral-500 text-xs">{item.listName}</td>
+                    <td className="p-4 text-neutral-500 text-xs">{item.listName ?? '-'}</td>
                     <td className="p-4 pr-6 text-right flex justify-end gap-1.5">
                       <button onClick={() => handleStartEdit(item)} className="p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-neutral-50 dark:hover:bg-neutral-800 rounded-lg"><Edit2 className="w-4 h-4" /></button>
                       <button onClick={() => onDelete(item)} className="p-1.5 text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg"><Trash2 className="w-4 h-4" /></button>

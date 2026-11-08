@@ -1,86 +1,47 @@
-"use client";
+'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import type { LocationMaster, CreateLocationInput, UpdateLocationInput } from '@/lib/inventory/locations/locationTypes';
+import { useRef } from 'react';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { useWarehouseScope } from '@/hooks/warehouse/useWarehouseScope';
+import { useWarehouseRows } from '@/hooks/warehouse/useWarehouseRows';
+import { locationCreate, locationUpdate, uuid } from '@/hooks/warehouse/v2Schemas';
+import type { LocationRow } from '@/hooks/warehouse/v2Types';
+import type { CreateLocationInput, UpdateLocationInput } from '@/lib/inventory/locations/locationTypes';
 
 export function useLocations(warehouseId: string | null | undefined) {
-  const [locations, setLocations] = useState<LocationMaster[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchLocations = useCallback(async () => {
-    if (!warehouseId) {
-      setLocations([]);
-      return;
-    }
-    setLoading(true);
-    setError(null);
+  const scope = useWarehouseScope();
+  const valid = uuid.safeParse(warehouseId).success;
+  const rows = useWarehouseRows<LocationRow>('stock-locations', 'stock_location', { filters: { warehouse_id: warehouseId } }, valid);
+  const mutation = useV2Mutation('stock-locations', scope);
+  const busy = useRef(false);
+  const addLocation = async (input: Omit<CreateLocationInput, 'warehouse_id'> & { location_type?: string }) => {
+    const parsed = locationCreate.safeParse({ ...input, warehouse_id: warehouseId });
+    if (!parsed.success || !scope.enabled || busy.current) return { ok: false, code: 'INVALID_REQUEST' };
+    busy.current = true;
     try {
-      const res = await fetch(`/api/inventory/locations?warehouseId=${encodeURIComponent(warehouseId)}`);
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.code || json.error || 'LOAD_FAILED');
-      }
-      setLocations(json.data || []);
-    } catch (err: any) {
-      setError(err?.message || 'LOAD_FAILED');
-    } finally {
-      setLoading(false);
-    }
-  }, [warehouseId]);
-
-  useEffect(() => {
-    fetchLocations();
-  }, [fetchLocations]);
-
-  const addLocation = useCallback(async (input: Omit<CreateLocationInput, 'warehouse_id'>): Promise<{ ok: boolean; code?: string; error?: string }> => {
-    if (!warehouseId) return { ok: false, error: 'NO_WAREHOUSE' };
-    try {
-      const res = await fetch('/api/inventory/locations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...input, warehouse_id: warehouseId }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        return { ok: false, code: json.code, error: json.error };
-      }
-      await fetchLocations();
+      await mutation.mutate(parsed.data);
+      await rows.refetch();
       return { ok: true };
-    } catch (err: any) {
-      return { ok: false, code: 'NETWORK_ERROR', error: err?.message };
-    }
-  }, [warehouseId, fetchLocations]);
-
-  const editLocation = useCallback(async (id: string, patch: UpdateLocationInput): Promise<{ ok: boolean; code?: string; error?: string }> => {
+    } catch { return { ok: false, code: 'SAVE_FAILED' }; }
+    finally { busy.current = false; }
+  };
+  const editLocation = async (id: string, patch: UpdateLocationInput & { location_type?: string }) => {
+    const row = rows.data?.find(candidate => candidate.id === id && candidate.warehouse_id === warehouseId);
+    const parsed = locationUpdate.safeParse({ ...patch, row_version: row?.row_version });
+    if (!row || !parsed.success || !scope.enabled || busy.current) return { ok: false, code: 'INVALID_REQUEST' };
+    busy.current = true;
     try {
-      const res = await fetch(`/api/inventory/locations/${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(patch),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        return { ok: false, code: json.code, error: json.error };
-      }
-      await fetchLocations();
+      await mutation.mutate(parsed.data, { id, method: 'PATCH' });
+      await rows.refetch();
       return { ok: true };
-    } catch (err: any) {
-      return { ok: false, code: 'NETWORK_ERROR', error: err?.message };
-    }
-  }, [fetchLocations]);
-
-  const toggleLocationActive = useCallback(async (id: string, currentActive: boolean) => {
-    return await editLocation(id, { is_active: !currentActive });
-  }, [editLocation]);
-
+    } catch { return { ok: false, code: 'SAVE_FAILED' }; }
+    finally { busy.current = false; }
+  };
   return {
-    locations,
-    loading,
-    error,
-    refresh: fetchLocations,
-    addLocation,
-    editLocation,
-    toggleLocationActive,
+    // 기본 목록은 cancelled_at IS NULL인 행만 반환한다. 레거시 선택기의 사용 중 필드를 보존한다.
+    locations: (rows.data ?? []).map(row => ({ ...row, is_active: true })),
+    loading: rows.loading, error: rows.error ? 'LOAD_FAILED' : warehouseId && !valid ? 'INVALID_WAREHOUSE' : null,
+    refresh: rows.refetch, addLocation, editLocation,
+    toggleLocationActive: async (_id: string, _current: boolean) => ({ ok: false, code: 'PREPARING' }),
   };
 }

@@ -52,7 +52,10 @@ export function useEdiItemMap(partnerId: string) {
     if (company_code) {
       fetchMasterData(company_code)
         .then((res) => { if (isMounted.current) setItems(res.items || []); })
-        .catch((e) => console.error('[useEdiItemMap] fetchMasterData error:', e));
+        .catch((e) => {
+          console.error('[useEdiItemMap] fetchMasterData error:', e);
+          if (isMounted.current) setError('MASTER_DATA_LOAD_FAILED');
+        });
     }
   }, [company_code]);
 
