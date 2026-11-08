@@ -10,6 +10,29 @@ const rootDir = path.resolve(__dirname, '../../');
 
 const activeSmokeServers = new Set();
 
+export const DEFAULT_PG_CONFIG = {
+  host: process.env.PGHOST || '127.0.0.1',
+  port: Number(process.env.PGPORT || 5432),
+  user: process.env.PGUSER || 'cobil_app',
+  database: process.env.PGDATABASE || 'postgres',
+};
+
+export function getPostgresConnectionUrl(config = {}) {
+  if (process.env.PG_APP_URL) return process.env.PG_APP_URL;
+  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  const c = { ...DEFAULT_PG_CONFIG, ...config };
+  return `postgresql://${c.user}@${c.host}:${c.port}/${c.database}`;
+}
+
+export async function checkPostgresReachable(host = DEFAULT_PG_CONFIG.host, port = DEFAULT_PG_CONFIG.port, timeoutMs = 2000) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port });
+    const timer = setTimeout(() => { socket.destroy(); resolve(false); }, timeoutMs);
+    socket.once('connect', () => { clearTimeout(timer); socket.end(); resolve(true); });
+    socket.once('error', () => { clearTimeout(timer); resolve(false); });
+  });
+}
+
 let cleanupRegistered = false;
 export function registerCleanupHooks() {
   if (cleanupRegistered) return;
@@ -20,9 +43,7 @@ export function registerCleanupHooks() {
         if (process.platform === 'win32' && server.pid) {
           spawnSync('taskkill', ['/pid', String(server.pid), '/f', '/t'], { stdio: 'ignore' });
         }
-        if (server.process && server.process.exitCode === null) {
-          server.process.kill('SIGKILL');
-        }
+        if (server.process && server.process.exitCode === null) server.process.kill('SIGKILL');
       } catch {}
     }
     activeSmokeServers.clear();
@@ -34,7 +55,7 @@ export function registerCleanupHooks() {
 registerCleanupHooks();
 
 export async function findAvailablePort(preferredPort = 0, host = '127.0.0.1') {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const server = net.createServer();
     server.unref();
     server.on('error', (err) => {
@@ -82,25 +103,15 @@ export async function stopSmokeServer(controller) {
   if (child && child.exitCode !== null) return;
 
   if (pid && process.platform === 'win32') {
-    try {
-      spawnSync('taskkill', ['/pid', String(pid), '/f', '/t'], { stdio: 'ignore' });
-    } catch {}
+    try { spawnSync('taskkill', ['/pid', String(pid), '/f', '/t'], { stdio: 'ignore' }); } catch {}
   }
 
   if (child && child.exitCode === null) {
-    try {
-      child.kill('SIGTERM');
-    } catch {}
+    try { child.kill('SIGTERM'); } catch {}
     await new Promise((resolve) => {
       if (child.exitCode !== null) return resolve();
-      const timer = setTimeout(() => {
-        try { child.kill('SIGKILL'); } catch {}
-        resolve();
-      }, 1500);
-      child.once('exit', () => {
-        clearTimeout(timer);
-        resolve();
-      });
+      const timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch {} resolve(); }, 1500);
+      child.once('exit', () => { clearTimeout(timer); resolve(); });
     });
   }
 }
@@ -111,39 +122,34 @@ export async function startSmokeServer(options = {}) {
   const cwd = options.cwd ?? rootDir;
   const timeoutMs = options.timeoutMs ?? 30000;
   const healthPath = options.healthPath ?? '/api/health';
-
   const isWindows = process.platform === 'win32';
 
-  let command;
-  let args;
-  let useShell = false;
+  const shouldCheckPg = options.checkPostgres ?? !options.command;
+  if (shouldCheckPg) {
+    const reachable = await checkPostgresReachable(
+      options.pgHost ?? DEFAULT_PG_CONFIG.host,
+      options.pgPort ?? DEFAULT_PG_CONFIG.port,
+      options.pgTimeoutMs ?? 2000
+    );
+    if (!reachable) throw new Error('Postgres 미기동');
+  }
 
-  if (options.command) {
-    command = options.command;
-    args = options.args ?? [];
-    useShell = Boolean(options.shell);
-  } else {
+  const pgUrl = options.pgUrl || getPostgresConnectionUrl(options.pgConfig);
+  let command = options.command;
+  let args = options.args ?? [];
+  let useShell = Boolean(options.shell);
+
+  if (!command) {
     const nextBin = path.join(rootDir, 'node_modules', '.bin', isWindows ? 'next.cmd' : 'next');
-    if (fs.existsSync(nextBin)) {
-      command = nextBin;
-      args = ['start', '-p', String(port), '-H', host];
-      useShell = isWindows;
-    } else {
-      command = isWindows ? 'npx.cmd' : 'npx';
-      args = ['next', 'start', '-p', String(port), '-H', host];
-      useShell = isWindows;
-    }
+    command = fs.existsSync(nextBin) ? nextBin : (isWindows ? 'npx.cmd' : 'npx');
+    args = fs.existsSync(nextBin) ? ['start', '-p', String(port), '-H', host] : ['next', 'start', '-p', String(port), '-H', host];
+    useShell = isWindows;
   }
 
   const child = spawn(command, args, {
     cwd,
     shell: useShell,
-    env: {
-      ...process.env,
-      PORT: String(port),
-      HOSTNAME: host,
-      ...(options.env || {}),
-    },
+    env: { ...process.env, PORT: String(port), HOSTNAME: host, PG_APP_URL: pgUrl, DATABASE_URL: pgUrl, ...(options.env || {}) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 

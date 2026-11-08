@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAdminDb } from '@/lib/firebase-admin';
 import { isAuthorizedCron } from '@/lib/cronAuth';
+import { getPool } from '@/server/db/pool';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,16 +8,23 @@ export async function GET(request?: Request) {
   const startTime = Date.now();
 
   try {
-    let firestoreStatus: 'ok' | 'down' = 'ok';
+    let postgresStatus: 'ok' | 'down' = 'down';
     try {
-      const adminDb = getAdminDb();
-      await adminDb.collection('system_config').limit(1).get();
-      firestoreStatus = 'ok';
+      const pool = getPool();
+      let timeoutId: NodeJS.Timeout | undefined;
+      const queryPromise = pool.query('SELECT 1');
+      const timeoutPromise = new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error('timeout')), 2000);
+      });
+      await Promise.race([queryPromise, timeoutPromise]).finally(() => {
+        if (timeoutId) clearTimeout(timeoutId);
+      });
+      postgresStatus = 'ok';
     } catch {
-      firestoreStatus = 'down';
+      postgresStatus = 'down';
     }
 
-    const isHealthy = firestoreStatus === 'ok';
+    const isHealthy = postgresStatus === 'ok';
     const httpStatus = isHealthy ? 200 : 503;
 
     const isAuthorized = request ? isAuthorizedCron(request) : false;
@@ -36,13 +43,6 @@ export async function GET(request?: Request) {
     const memoryUsage = process.memoryUsage();
     const uptimeSeconds = process.uptime();
 
-    let postgresStatus: 'configured' | 'not_configured' = 'not_configured';
-    try {
-      postgresStatus = process.env.DATABASE_URL ? 'configured' : 'not_configured';
-    } catch {
-      postgresStatus = 'not_configured';
-    }
-
     return NextResponse.json(
       {
         status: isHealthy ? 'healthy' : 'unhealthy',
@@ -55,8 +55,6 @@ export async function GET(request?: Request) {
         },
         services: {
           runtime: 'ok',
-          environment: process.env.NODE_ENV || 'development',
-          firestore: firestoreStatus,
           postgres: postgresStatus,
         },
       },
