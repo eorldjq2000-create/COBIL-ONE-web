@@ -1,114 +1,90 @@
-import type { PoolClient, QueryResult } from 'pg';
+import type { PoolClient } from 'pg';
 import { HttpError } from '../../http/errors';
+import { loadActor, requirePermission, type Actor } from './documentAccess';
+import { Conditions, FormSchema, ApproverRuleSchema } from './schema';
 import type { ApproverRule } from './types';
 
-export async function findDefinition(
-  client: PoolClient,
-  companyId: string,
-  documentType: string,
-  amountKrw: string
-) {
-  const res = await client.query<{ id: string; condition_snapshot: Record<string, unknown>; version_no: number }>(
-    `SELECT id, condition_snapshot, version_no
-     FROM app.approval_definition
-     WHERE company_id = $1 AND document_type = $2 AND status = 'ACTIVE'
-     ORDER BY version_no DESC`,
-    [companyId, documentType]
-  );
-
-  const amount = BigInt(amountKrw);
-  for (const row of res.rows) {
-    const cond = row.condition_snapshot || {};
-    if (cond.amount_gte !== undefined && amount < BigInt(String(cond.amount_gte))) {
-      continue;
-    }
-    if (cond.amount_lt !== undefined && amount >= BigInt(String(cond.amount_lt))) {
-      continue;
-    }
-    return row;
+export function definitionConfig(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new HttpError(409, 'APPROVAL_DEFINITION_INVALID', '결재선 버전을 다시 등록해 주세요');
   }
-
-  throw new HttpError(404, 'DEFINITION_NOT_FOUND', '해당 조건에 맞는 결재선 정의를 찾을 수 없습니다');
+  const config = value as Record<string, unknown>;
+  const condition = Conditions.safeParse(config.condition);
+  const form = FormSchema.safeParse(config.form);
+  if (config.schema_version !== 1 || !condition.success || !form.success ||
+    Object.keys(config).some(key => !['schema_version', 'condition', 'form'].includes(key))) {
+    throw new HttpError(409, 'APPROVAL_DEFINITION_INVALID', '양식이 연결된 결재선 버전을 다시 등록해 주세요');
+  }
+  return { condition: condition.data, form: form.data };
 }
 
-export async function resolveApprovers(
-  client: PoolClient,
-  companyId: string,
-  requesterId: string,
-  rule: ApproverRule
-): Promise<string[]> {
+export async function findDefinition(client: PoolClient, companyId: string, documentType: string,
+  amountKrw: string, actor: Actor, branchId: string | null) {
+  const result = await client.query<{ id: string; version_no: number; condition_snapshot: unknown }>(
+    `SELECT DISTINCT ON (code) id,version_no,condition_snapshot FROM app.approval_definition
+     WHERE company_id=$1 AND document_type=$2 AND status='ACTIVE' AND cancelled_at IS NULL
+       AND branch_id IS NOT DISTINCT FROM $3::uuid ORDER BY code,version_no DESC`,
+    [companyId, documentType, branchId],
+  );
+  const matching = result.rows.filter(row => {
+    const { condition } = definitionConfig(row.condition_snapshot);
+    const amount = BigInt(amountKrw);
+    return (condition.amount_gte === undefined || amount >= BigInt(condition.amount_gte)) &&
+      (condition.amount_lt === undefined || amount < BigInt(condition.amount_lt)) &&
+      (!condition.org_unit_ids || (actor.org_unit_id !== null && condition.org_unit_ids.includes(actor.org_unit_id))) &&
+      (!condition.role_codes || condition.role_codes.some(role => actor.role_codes.includes(role)));
+  });
+  if (!matching.length) throw new HttpError(404, 'DEFINITION_NOT_FOUND', '해당 조건의 결재선 정의가 없습니다');
+  if (matching.length !== 1) throw new HttpError(409, 'DEFINITION_AMBIGUOUS', '겹치는 결재선 조건을 정리해 주세요');
+  return matching[0];
+}
+
+export async function resolveApprovers(client: PoolClient, companyId: string, requesterId: string,
+  rule: ApproverRule, branchId: string | null = null): Promise<string[]> {
+  if (!ApproverRuleSchema.safeParse(rule).success) {
+    throw new HttpError(409, 'APPROVER_RULE_INVALID', '결재자 규칙을 다시 등록해 주세요');
+  }
+  let ids: string[] = [];
   if (rule.type === 'MEMBER') {
-    const member = await client.query<{ id: string }>(
-      `SELECT id FROM app.member WHERE company_id = $1 AND id = $2`,
-      [companyId, rule.member_id]
+    ids = [rule.member_id];
+  } else if (rule.type === 'ROLE') {
+    const rows = await client.query<{ id: string }>(
+      `SELECT DISTINCT pg.member_id AS id FROM app.permission_grant pg
+       JOIN app.role_grade rg ON rg.company_id=pg.company_id AND rg.id=pg.role_grade_id
+       WHERE pg.company_id=$1 AND rg.code=$2 AND rg.cancelled_at IS NULL AND pg.cancelled_at IS NULL
+         AND pg.valid_from<=clock_timestamp() AND (pg.valid_to IS NULL OR pg.valid_to>clock_timestamp())
+         AND (pg.scope_type='COMPANY' OR (pg.scope_type='BRANCH' AND pg.scope_id=$3)) ORDER BY id`,
+      [companyId, rule.role_code, branchId],
     );
-    if (!member.rows.length) {
-      throw new HttpError(400, 'MEMBER_NOT_FOUND', '해당 회사의 결재자를 찾을 수 없습니다');
-    }
-    return [member.rows[0].id];
-  }
-
-  if (rule.type === 'ROLE') {
-    const res = await client.query<{ id: string }>(
-      `SELECT DISTINCT m.id
-       FROM app.member m
-       LEFT JOIN app.permission_grant pg ON pg.member_id = m.id AND pg.company_id = m.company_id AND pg.cancelled_at IS NULL
-       LEFT JOIN app.role_grade rg ON rg.id = pg.role_grade_id AND rg.company_id = m.company_id
-       WHERE m.company_id = $1 AND m.status = 'ACTIVE' AND (m.role_code = $2 OR rg.code = $2)`,
-      [companyId, rule.role_code]
-    );
-    if (!res.rows.length) {
-      throw new HttpError(400, 'ROLE_MEMBERS_NOT_FOUND', `역할(${rule.role_code})에 해당하는 멤버가 없습니다`);
-    }
-    return res.rows.map((r) => r.id);
-  }
-
-  if (rule.type === 'ORG_HEAD') {
-    const msRes = await client.query<{ org_unit_id: string | null }>(
-      `SELECT org_unit_id FROM app.membership
-       WHERE company_id = $1 AND member_id = $2 AND status = 'ACTIVE'
-       ORDER BY valid_from DESC LIMIT 1`,
-      [companyId, requesterId]
-    );
-    let curOrgId = msRes.rows[0]?.org_unit_id;
-    if (!curOrgId) throw new HttpError(400, 'ORG_NOT_FOUND', '기안자의 소속 조직을 찾을 수 없습니다');
-
-    const levels = Math.max(0, Number(rule.org_unit_level) || 0);
-    for (let i = 0; i < levels; i++) {
-      const parentRes: QueryResult<{ parent_id: string | null }> = await client.query(
-        `SELECT parent_id FROM app.org_unit WHERE company_id = $1 AND id = $2`,
-        [companyId, curOrgId]
+    ids = rows.rows.map(row => row.id);
+  } else {
+    const requester = await loadActor(client, companyId, requesterId, branchId);
+    let orgId = requester.org_unit_id;
+    const seen = new Set<string>();
+    for (let level = 0; level <= rule.org_unit_level; level++) {
+      if (!orgId || seen.has(orgId)) throw new HttpError(409, 'ORG_RULE_INVALID', '소속 조직과 상위 조직을 확인해 주세요');
+      seen.add(orgId);
+      const rows = await client.query<{ parent_id: string | null; head_member_id: string | null }>(
+        `SELECT parent_id,head_member_id FROM app.org_unit WHERE company_id=$1 AND id=$2
+         AND cancelled_at IS NULL AND status='ACTIVE' AND (branch_id IS NULL OR branch_id=$3)`,
+        [companyId, orgId, branchId],
       );
-      if (!parentRes.rows[0]?.parent_id) break;
-      curOrgId = parentRes.rows[0].parent_id;
+      const org = rows.rows[0];
+      if (!org) throw new HttpError(409, 'ORG_RULE_INVALID', '활성 조직을 확인해 주세요');
+      if (level === rule.org_unit_level) {
+        if (!org.head_member_id) throw new HttpError(409, 'ORG_HEAD_NOT_FOUND', '조직장을 지정해 주세요');
+        ids = [org.head_member_id];
+        break;
+      }
+      orgId = org.parent_id;
     }
-
-    const orgRes = await client.query<{ head_member_id: string | null }>(
-      `SELECT head_member_id FROM app.org_unit WHERE company_id = $1 AND id = $2`,
-      [companyId, curOrgId]
-    );
-    const headId = orgRes.rows[0]?.head_member_id;
-    if (!headId) throw new HttpError(400, 'ORG_HEAD_NOT_FOUND', '해당 조직의 장이 지정되지 않았습니다');
-    return [headId];
   }
-
-  return [];
-}
-
-export async function resolveDelegation(
-  client: PoolClient,
-  companyId: string,
-  approverId: string
-): Promise<{ assigneeId: string; delegatedFromId: string | null }> {
-  const res = await client.query<{ delegate_id: string }>(
-    `SELECT delegate_id FROM app.approval_delegation
-     WHERE company_id = $1 AND delegator_id = $2 AND status = 'ACTIVE'
-       AND starts_at <= clock_timestamp() AND ends_at >= clock_timestamp()
-     ORDER BY starts_at DESC LIMIT 1`,
-    [companyId, approverId]
-  );
-  if (res.rows.length > 0) {
-    return { assigneeId: res.rows[0].delegate_id, delegatedFromId: approverId };
+  if (!ids.length || ids.length > 100 || new Set(ids).size !== ids.length || ids.includes(requesterId)) {
+    throw new HttpError(409, 'APPROVERS_INVALID', '자기 승인을 제외한 활성 결재자를 지정해 주세요');
   }
-  return { assigneeId: approverId, delegatedFromId: null };
+  for (const id of ids) {
+    const actor = await loadActor(client, companyId, id, branchId);
+    requirePermission(actor, companyId, branchId, 'approve', 'approval_instance');
+  }
+  return ids;
 }

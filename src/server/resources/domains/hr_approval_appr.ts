@@ -18,17 +18,20 @@ export const approvalDefinitionsResource: ResourceDef = {
   name: 'approval-definitions',
   table: 'approval_definition',
   resourceType: 'approval_definition',
+  readOnly: true,
   hiddenColumns: ['condition_snapshot'],
   createSchema: definitionCreate,
   listColumns: ['code', 'version_no', 'document_type'],
   filters: ['code', 'document_type', 'status'],
-  cancellable: true,
+  cancellable: false,
 };
 
 export const approvalDefinitionStepsResource: ResourceDef = {
   name: 'approval-definition-steps',
   table: 'approval_definition_step',
   resourceType: 'approval_definition_step',
+  readOnly: true,
+  hiddenColumns: ['approver_rule'],
   createSchema: z
     .object({
       definition_id: f.uuid(),
@@ -49,7 +52,7 @@ export const approvalDefinitionStepsResource: ResourceDef = {
     'allow_counter_approval',
   ],
   filters: ['definition_id', 'completion_rule'],
-  cancellable: true,
+  cancellable: false,
 };
 
 const instanceCreate = z
@@ -68,6 +71,7 @@ export const approvalInstancesResource: ResourceDef = {
   name: 'approval-instances',
   table: 'approval_instance',
   resourceType: 'approval_instance',
+  readOnly: true,
   hiddenColumns: ['organization_snapshot', 'condition_snapshot'],
   createSchema: instanceCreate,
   updateSchema: instanceCreate
@@ -79,7 +83,7 @@ export const approvalInstancesResource: ResourceDef = {
   initialStatus: 'DRAFT',
   transitions: {},
   editableStatuses: ['DRAFT'],
-  cancellable: true,
+  cancellable: false,
 };
 
 // 결재 인스턴스(APPROVED 포함)의 하위 행이라 범용 장치가 부모 상태를 못 보므로 읽기 전용.
@@ -111,6 +115,7 @@ export const approvalActionsResource: ResourceDef = {
   name: 'approval-actions',
   table: 'approval_action',
   resourceType: 'approval_action',
+  hiddenColumns: ['comment'],
   readOnly: true,
   createSchema: noCreate,
   listColumns: [
@@ -139,6 +144,8 @@ export const approvalDelegationsResource: ResourceDef = {
   name: 'approval-delegations',
   table: 'approval_delegation',
   resourceType: 'approval_delegation',
+  readOnly: true,
+  hiddenColumns: ['resource_filter'],
   createSchema: delegationCreate,
   updateSchema: delegationCreate
     .pick({ ends_at: true, resource_filter: true })
@@ -146,7 +153,7 @@ export const approvalDelegationsResource: ResourceDef = {
     .strict(),
   listColumns: ['delegator_id', 'delegate_id', 'starts_at', 'ends_at'],
   filters: ['delegator_id', 'delegate_id', 'status'],
-  cancellable: true,
+  cancellable: false,
 };
 
 export const approvalResources: ResourceDef[] = [
