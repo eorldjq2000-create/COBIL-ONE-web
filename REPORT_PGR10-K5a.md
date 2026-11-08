@@ -158,3 +158,78 @@ grep -rlnE "@\/lib\/firebase|from 'firebase|apiFetch\(|fetch\('\/api\/" "src/app
 5. `! grep -rnE "0{8}-0{4}-0{4}|\|\| *1\b|catch\(\(\) *=> *null|Number\([^)]*_krw|useV2Realtime\([^)]*'[a-z]+-[a-z-]+'" "src/app/[lang]/collaboration" "src/app/[lang]/meetings" "src/app/[lang]/board/notice" "src/app/[lang]/mobile/notifications" src/components/collaboration src/components/helpdesk src/components/projects src/components/docs src/components/rental src/components/alarm-center src/hooks/meetingRoom --include=*.ts --include=*.tsx --exclude-dir=__tests__`
    - **Exit code**: `0`
    - **출력**: 금지 패턴 0건 검출 (성공)
+
+---
+
+## 2차 보정
+
+### 1. 1차 보고서 정정 사항
+- **6절 레거시 grep 범위 정정**: 1차 REPORT 6절 grep 명령은 src 전체 및 대상 디렉터리를 탐색한 결과였으며, 2차 owns 대상 경로(`src/hooks/useCompanyEvents.ts`, `src/components/DashboardCalendar.tsx`, `src/components/alarm-center`, `src/components/AlarmCenter.tsx`)만으로 한정하여 재실행한 결과는 다음과 같습니다:
+  - 실행 명령:
+    ```bash
+    grep -rlnE "@\/lib\/firebase|from 'firebase|apiFetch\(|fetch\('\/api\/" src/hooks/useCompanyEvents.ts src/components/DashboardCalendar.tsx src/components/alarm-center src/components/AlarmCenter.tsx
+    ```
+  - 출력: (없음 — 0건 검출, exit code 1)
+- **1차 'Only owns 준수/완료' 과장 정정**: 1차 작업 시 훅(`useCompanyEvents`, `useAlarmCenter`) 내부만 v2로 전환하고 실제 소비 컴포넌트인 `DashboardCalendar.tsx`와 `AlarmCenter.tsx`의 호출부 연동(색상 기본값 전달로 인한 저장 거부, organizer_id 누락으로 인한 개인 일정 필터링 실패, /api/inventory/alarms 레거시 호출 잔존, toMillis 정렬 크래시 등)을 완전히 완결하지 못했음을 정정하고, 이번 2차 보정을 통해 두 컴포넌트를 v2 규격으로 정상 연결 완료하였습니다.
+- **쓰기 기능 중 미시험 항목 명시**:
+  - `calendar-events`: 일정 수정(PATCH) 및 취소(action: cancel) UI 연동 동작 (미시험)
+  - `meetings`: 회의 시작 및 확정(action: transition) UI 연동 동작 (미시험)
+  - `helpdesk-tickets`: 티켓 생성 및 상태 전이(action: transition) UI 연동 동작 (미시험)
+  - `doc-documents`: 전자문서 작성·수정(create/update) UI 연동 동작 (미시험)
+  - `rental-contracts`: 렌탈 계약 작성(create) UI 연동 동작 (미시험)
+  - `board-posts`: 공지글 작성 및 보관(action: transition) UI 연동 동작 (미시험)
+
+### 2. 바꾼 파일 및 줄 번호
+1. `src/hooks/useCompanyEvents.ts`:
+   - L16-24: `CompanyEvent` 인터페이스에 `organizer_id?: string` 추가, `EventInput`의 `color?: string` 허용
+   - L39-44: `allEvents` 매핑 시 `organizer_id: row.organizer_id` 명시적 반환 주입
+   - L48-52: `saveEvent`에서 `values.color` 유무와 관계없이 저장을 진행하도록 보정 (`values.description?.trim() || values.branchId`만 방어)
+2. `src/components/DashboardCalendar.tsx`:
+   - L10, L19: `useCollaborationV2` 훅 주입 (`scope.memberId` 획득)
+   - L40-57: 헬퍼 함수 간소화 (200줄 래칫 183줄 준수)
+   - L75-80: "내 일정" 필터를 `(e.organizer_id ?? e.created_by) === scope.memberId`로 개편
+   - L110-115: "지점" 탭 선택 시 자원 열 미지원에 따라 "지점 달력은 준비 중입니다." 명시적 폴백 렌더링
+   - L118: `CalendarGrid`에 `filteredEvents` 주입
+3. `src/components/alarm-center/AlarmItemList.tsx`:
+   - L10-13: `Alarm` 인터페이스의 `created_at: any`를 `created_at: string`으로 엄격 타입화
+4. `src/components/alarm-center/useNotificationInbox.ts`:
+   - L20-23: `notifications` 목록을 `Date.parse(b.occurred_at) - Date.parse(a.occurred_at)` 기준 최신순 정렬
+5. `src/components/AlarmCenter.tsx`:
+   - L8, L16: 레거시 `useApiClient` 및 `apiFetch` 완전 제거
+   - L22: `useAlarmCenter`에서 `readOne`, `readAll`, `dismiss` 함수 추출
+   - L34-45: 알림 확인 시 `readOne(alarm.id)` v2 호출 연동
+   - L48-52: 알림 지우기 시 `dismiss(alarm.id)` v2 호출 연동
+   - L54-59: 전체 읽음 시 `readAll()` v2 호출 연동 및 문구를 "전체 읽음"으로 명시
+   - L72-76: 정렬 로직의 `created_at?.toMillis?.()`를 `Date.parse(created_at)` ISO 문자열 비교로 전환
+   - L98-101: `dlqAlarms` 부재 시 "DLQ 경보 내역은 준비 중입니다." 안내 메시지 표출
+6. `src/components/collaboration/__tests__/dashboardCalendarAlarm.ui.test.tsx`:
+   - 신규 UI 통합 시험 4종 작성 (L1-197, 200줄 래칫 준수)
+
+### 3. 신규 시험 이름 및 검증 항목
+- `src/components/collaboration/__tests__/dashboardCalendarAlarm.ui.test.tsx`:
+  - `(a) DashboardCalendar 일정 제목·날짜 입력 후 저장 시 calendar-events POST 발송 및 기본 색상 거부 방지` (통과)
+  - `(b) organizer_id 가 현재 사용자 member id 인 일정만 내 일정 탭에 표출` (통과)
+  - `(c) AlarmCenter 알림 클릭 시 v2 notification-inboxes 읽음 요청 발송 및 옛 /api 0건` (통과)
+  - `(d) occurred_at 이 서로 다른 알림 2건 최신순 정렬` (통과)
+
+### 4. Verify 각 명령 실제 실행 결과 및 Exit Code
+
+1. `npx tsc --noEmit -p .`
+   - **Exit code**: `0`
+   - **출력**: 오류 0건 (성공)
+2. `npx vitest run -c vitest.ui.config.mts`
+   - **Exit code**: `0`
+   - **출력**: `Test Files 37 passed (37)`, `Tests 119 passed (119)`
+3. `node scripts/harness/line-guard.mjs`
+   - **Exit code**: `0`
+   - **출력**: `[Line Guard] 200줄 초과 파일 개수: 0 (기준선: 0)` / `PASS: 200줄 초과 파일 수 검사를 통과했습니다.`
+4. `npx eslint src/hooks/useCompanyEvents.ts src/components/DashboardCalendar.tsx src/components/alarm-center src/components/AlarmCenter.tsx --ext .ts,.tsx --max-warnings=0`
+   - **Exit code**: `0`
+   - **출력**: 경고 및 오류 0건 (성공)
+5. `! grep -nE "/api/inventory/alarms|useApiClient|toMillis|created_at: any" src/components/AlarmCenter.tsx src/components/alarm-center/AlarmItemList.tsx src/components/alarm-center/useAlarmCenter.ts`
+   - **Exit code**: `0` (grep 검출 0건, exit code 1의 반전)
+   - **출력**: 금지 패턴 0건 검출
+6. `! grep -rnE "0{8}-0{4}-0{4}|\|\| *1\b|catch\(\(\) *=> *null" src/hooks/useCompanyEvents.ts src/components/DashboardCalendar.tsx src/components/alarm-center src/components/AlarmCenter.tsx --include=*.ts --include=*.tsx --exclude-dir=__tests__`
+   - **Exit code**: `0` (grep 검출 0건, exit code 1의 반전)
+   - **출력**: 금지 패턴 0건 검출
+

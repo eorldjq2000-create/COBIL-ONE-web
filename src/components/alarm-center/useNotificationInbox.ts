@@ -18,7 +18,9 @@ export function useNotificationInbox() {
   const realtimeError = useV2Realtime(scope.ready ? scope.context.companyId : null, ['notification_inbox'], list.refetch);
   const [actionError, setActionError] = useState(false);
   // 서버 필터와 별도로 다른 수신자의 행을 화면에 싣지 않는다.
-  const notifications = (list.data ?? []).filter(row => row.recipient_member_id === scope.memberId);
+  const notifications = [...(list.data ?? [])]
+    .filter(row => row.recipient_member_id === scope.memberId)
+    .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
   const markRead = async (row: InboxRow) => {
     if (!scope.ready || row.recipient_member_id !== scope.memberId || row.is_read) return;
     await write.mutate({ is_read: true, read_at: new Date().toISOString(), row_version: row.row_version }, { id: row.id, method: 'PATCH' });

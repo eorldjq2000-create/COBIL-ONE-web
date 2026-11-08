@@ -9,7 +9,7 @@ import V2LoadState from '@/components/collaboration/V2LoadState';
 
 export interface Alarm {
   id: string; type: string; message: string; tx_id?: string; item_id?: string;
-  is_read: boolean; created_at: any; raw_dlq?: Record<string, unknown> | null;
+  is_read: boolean; created_at: string; raw_dlq?: Record<string, unknown> | null;
 }
 interface Props {
   alarms: Alarm[]; onReadAlarm: (alarm: Alarm) => void; onDismissAlarm: (event: React.MouseEvent, alarm: Alarm) => void;

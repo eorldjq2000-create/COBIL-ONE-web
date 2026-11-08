@@ -7,6 +7,7 @@ import { getPlanLimits } from "@/lib/planLimits"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext"
 import { useCompanyEvents } from "@/hooks/useCompanyEvents"
+import { useCollaborationV2 } from "@/components/collaboration/CollaborationV2Provider"
 import { buildCalendarWeeks } from "./dashboard/calendar/buildCalendarWeeks"
 import type { DashboardCalendarEvent } from "./dashboard/calendar/types"
 import { CalendarGrid } from "./dashboard/calendar/CalendarGrid"
@@ -16,6 +17,7 @@ import { PlanUpgradeModal } from "./dashboard/calendar/PlanUpgradeModal"
 export default function DashboardCalendar() {
   const { t } = useLanguage()
   const { appUser } = useAuth()
+  const scope = useCollaborationV2()
   const { isDemoMode } = useFeatureFlags()
   const { allEvents: events, saveEvent, deleteEvent } = useCompanyEvents()
   const [currentDate, setCurrentDate] = useState(new Date())
@@ -35,42 +37,24 @@ export default function DashboardCalendar() {
   const [newEventColor, setNewEventColor] = useState("blue")
   const [editingEventId, setEditingEventId] = useState<string | null>(null)
 
-  const prevMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1))
-  }
-
-  const nextMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1))
-  }
+  const prevMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1))
+  const nextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1))
 
   const handleDayClick = (day: number) => {
     const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
-    setSelectedDate(dateStr)
-    setNewEventStartDate(dateStr)
-    setNewEventEndDate(dateStr)
-    setEditingEventId(null)
-    setNewEventTitle("")
-    setNewEventDesc("")
-    setNewEventColor("blue")
+    setSelectedDate(dateStr); setNewEventStartDate(dateStr); setNewEventEndDate(dateStr)
+    setEditingEventId(null); setNewEventTitle(""); setNewEventDesc(""); setNewEventColor("blue")
     setIsModalOpen(true)
   }
 
   const handleEditClick = (ev: DashboardCalendarEvent) => {
-    setEditingEventId(ev.id)
-    setNewEventTitle(ev.title)
-    setNewEventDesc(ev.description || "")
-    setNewEventStartDate(ev.date)
-    setNewEventEndDate(ev.end_date || ev.date)
-    setNewEventColor(ev.color)
+    setEditingEventId(ev.id); setNewEventTitle(ev.title); setNewEventDesc(ev.description || "")
+    setNewEventStartDate(ev.date); setNewEventEndDate(ev.end_date || ev.date); setNewEventColor(ev.color)
   }
 
   const handleCancelEdit = () => {
-    setEditingEventId(null)
-    setNewEventTitle("")
-    setNewEventDesc("")
-    setNewEventStartDate(selectedDate || "")
-    setNewEventEndDate(selectedDate || "")
-    setNewEventColor("blue")
+    setEditingEventId(null); setNewEventTitle(""); setNewEventDesc("")
+    setNewEventStartDate(selectedDate || ""); setNewEventEndDate(selectedDate || ""); setNewEventColor("blue")
   }
 
   const handleSaveEvent = async () => {
@@ -102,12 +86,10 @@ export default function DashboardCalendar() {
   const weeks = buildCalendarWeeks(year, month)
   const dayNames = ["일", "월", "화", "수", "목", "금", "토"]
 
-  const filteredEvents = (events as DashboardCalendarEvent[]).filter(e => {
-    if (activeTab === "branch") {
-      const userBranch = (appUser as any)?.branch_id || appUser?.branch || "HQ"
-      return e.branch_id === "공통" || e.branch_id === "common" || e.branch_id === userBranch
-    }
-    return e.uid === appUser?.uid || e.created_by === appUser?.user_name
+  const filteredEvents = (events as (DashboardCalendarEvent & { organizer_id?: string })[]).filter(e => {
+    if (activeTab === "branch") return false
+    const organizerId = e.organizer_id ?? e.created_by
+    return Boolean(scope.memberId && organizerId === scope.memberId)
   })
 
   const selectedDateEvents = filteredEvents.filter(e => {
@@ -127,11 +109,8 @@ export default function DashboardCalendar() {
         </button>
         <button
           onClick={() => {
-            if (canUseIntegrated) {
-              setActiveTab("branch")
-            } else {
-              setShowUpgradeModal(true)
-            }
+            if (canUseIntegrated) setActiveTab("branch")
+            else setShowUpgradeModal(true)
           }}
           className={`pb-3 text-sm font-bold border-b-2 transition-colors flex items-center gap-1 ${activeTab === "branch" ? "border-blue-500 text-blue-600 dark:text-blue-400" : "border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300"}`}
         >
@@ -158,15 +137,20 @@ export default function DashboardCalendar() {
         </div>
       </div>
 
-      {/* Calendar Grid */}
-      <CalendarGrid
-        year={year}
-        month={month}
-        weeks={weeks}
-        dayNames={dayNames}
-        events={events as DashboardCalendarEvent[]}
-        onDayClick={handleDayClick}
-      />
+      {activeTab === "branch" ? (
+        <div className="py-12 text-center text-neutral-500 font-medium">
+          {t("지점 달력은 준비 중입니다.")}
+        </div>
+      ) : (
+        <CalendarGrid
+          year={year}
+          month={month}
+          weeks={weeks}
+          dayNames={dayNames}
+          events={filteredEvents as DashboardCalendarEvent[]}
+          onDayClick={handleDayClick}
+        />
+      )}
 
       <CalendarEventFormModal
         isOpen={isModalOpen}

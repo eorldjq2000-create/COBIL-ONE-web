@@ -16,11 +16,11 @@ export interface CalendarRow {
 export interface CompanyEvent {
   id: string; title: string; description: string; date: string; end_date?: string;
   color: string; created_by: string; uid?: string; branch_id?: string;
-  is_meeting?: boolean; meeting_id?: string;
+  is_meeting?: boolean; meeting_id?: string; organizer_id?: string;
 }
 interface EventInput {
   eventId?: string | null; title: string; description?: string; startDate: string;
-  endDate?: string; color: string; branchId?: string;
+  endDate?: string; color?: string; branchId?: string;
 }
 const eventInput = z.object({
   organizer_id: v2Uuid, title: z.string().trim().min(1).max(2000),
@@ -40,14 +40,14 @@ export function useCompanyEvents() {
     id: row.id, title: row.title, description: '',
     date: row.starts_at ? toKstDateString(new Date(row.starts_at)) : '',
     end_date: row.ends_at ? toKstDateString(new Date(row.ends_at)) : undefined,
-    color: 'purple', created_by: row.organizer_id,
+    color: 'purple', created_by: row.organizer_id, organizer_id: row.organizer_id,
   }));
   const events = allEvents.filter(event => rows.find(row => row.id === event.id)?.visibility === 'COMPANY');
 
   const saveEvent = async (values: EventInput) => {
     if (!scope.ready || write.loading) return false;
-    if (values.description?.trim() || values.color || values.branchId) {
-      toast.error(t('상세 내용·색상·개별 지점 지정은 준비 중입니다.'));
+    if (values.description?.trim() || values.branchId) {
+      toast.error(t('상세 내용·개별 지점 지정은 준비 중입니다.'));
       return false;
     }
     const endDate = values.endDate?.trim() ? values.endDate : values.startDate;
