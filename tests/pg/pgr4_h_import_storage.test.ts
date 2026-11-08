@@ -77,8 +77,8 @@ describe('PGR4-H: 가져오기 원본 보관', () => {
     const put = vi.spyOn(LocalDiskObjectStore.prototype, 'put');
     const before = await readdir(root, { recursive: true });
     expect((await upload('import-forbidden', {}, env.tokenNoPerm)).status).toBe(403);
-    // begin_request의 기존 회사 불일치 오류 매핑(500)은 변경하지 않는다.
-    expect((await upload('import-cross-company', {}, env.tokenB)).status).toBe(500);
+    // begin_request의 회사 불일치(멤버십 없음)는 42501 FORBIDDEN(403)으로 처리된다.
+    expect((await upload('import-cross-company', {}, env.tokenB)).status).toBe(403);
     expect((await upload('import-bad-mime', { mime: 'application/pdf' })).status).toBe(400);
     expect((await upload('import-bad-target', { target_type: 'unknown' })).status).toBe(400);
     expect(put).not.toHaveBeenCalled();
