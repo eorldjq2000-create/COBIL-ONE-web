@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { Client } from 'pg';
 import crypto from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -14,6 +14,7 @@ import { filterExpiredBackupKeys } from '../../src/server/backup/retention';
 import { runBackup } from '../../src/server/backup/backupService';
 import { runRestoreDrill } from '../../src/server/backup/restoreService';
 import { resolveStore } from '../../src/server/backup/storeHelper';
+import * as pgCommand from '../../src/server/backup/pgCommand';
 
 describe('PGR12-OPS1: Postgres Backup & Restore Drill', () => {
   const adminConfig = { host: '127.0.0.1', port: 5432, user: 'postgres' };
@@ -173,6 +174,15 @@ describe('PGR12-OPS1: Postgres Backup & Restore Drill', () => {
     expect(backupLog.rows[0].company_id).toBe(companyId);
     await srcClient.end();
 
+    let tgtCompany: Awaited<ReturnType<Client['query']>> | undefined;
+    const actualRestore = pgCommand.runPgRestore;
+    const restored = vi.spyOn(pgCommand, 'runPgRestore').mockImplementation(async (dump, options) => {
+      await actualRestore(dump, options);
+      const reader = new Client({ connectionString: options.targetDatabaseUrl });
+      await reader.connect();
+      try { tgtCompany = await reader.query('SELECT * FROM app.company WHERE id = $1', [companyId]); }
+      finally { await reader.end(); }
+    });
     const drillRes = await runRestoreDrill({
       companyId,
       backupRunId: backupRes.runId,
@@ -181,18 +191,17 @@ describe('PGR12-OPS1: Postgres Backup & Restore Drill', () => {
       sourceDatabaseUrl: sourceUrl,
       storageDir: tempStorageDir,
     });
+    restored.mockRestore();
 
-    expect(drillRes.status).toBe('SUCCESS');
+    expect(drillRes.status, JSON.stringify(drillRes.verificationReport)).toBe('SUCCESS');
     expect(drillRes.verificationReport.allMatched).toBe(true);
 
-    const tgtClient = new Client({ ...adminConfig, database: targetDb });
+    // Inspected the actual disposable DB before cleanup; audit survives in the source DB.
+    expect(tgtCompany).toBeDefined();
+    expect(tgtCompany!.rows.length).toBe(1);
+    expect(tgtCompany!.rows[0].legal_name).toContain(testSecretCanary);
+    const tgtClient = new Client({ ...adminConfig, database: sourceDb });
     await tgtClient.connect();
-    const tgtCompany = await tgtClient.query(
-      `SELECT * FROM app.company WHERE id = $1`,
-      [companyId]
-    );
-    expect(tgtCompany.rows.length).toBe(1);
-    expect(tgtCompany.rows[0].legal_name).toContain(testSecretCanary);
 
     const drillLog = await tgtClient.query(
       `SELECT * FROM app.restore_drill WHERE id = $1`,
@@ -201,6 +210,8 @@ describe('PGR12-OPS1: Postgres Backup & Restore Drill', () => {
     expect(drillLog.rows.length).toBe(1);
     expect(drillLog.rows[0].status).toBe('SUCCESS');
     expect(drillLog.rows[0].company_id).toBe(companyId);
+    expect((await tgtClient.query('SELECT 1 FROM pg_database WHERE datname = $1',
+      [drillRes.targetEnvironment])).rows.length).toBe(0);
     await tgtClient.end();
   });
 });

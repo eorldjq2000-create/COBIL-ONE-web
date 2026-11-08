@@ -1,18 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-
-if (!process.env.__TSX_BOOTSTRAPPED) {
-  const isWin = process.platform === 'win32';
-  const npxCmd = isWin ? 'npx.cmd' : 'npx';
-  const filePath = fileURLToPath(import.meta.url);
-  const result = spawnSync(npxCmd, ['tsx', filePath, ...process.argv.slice(2)], {
-    stdio: 'inherit',
-    env: { ...process.env, __TSX_BOOTSTRAPPED: '1' },
-    shell: isWin,
-  });
-  process.exit(result.status ?? 0);
-}
+import './runtime.mjs';
 
 const { runRestoreDrill } = await import('../../src/server/backup/restoreService.ts');
 const { withDbClient } = await import('../../src/server/backup/auditLog.ts');
@@ -39,10 +26,6 @@ async function main() {
   }
 
   const sourceDbUrl = process.env.DATABASE_URL || process.env.PG_DATABASE_URL;
-  if (sourceDbUrl && targetDbUrl === sourceDbUrl) {
-    console.error('[Restore Drill Error] TARGET_DATABASE_URL cannot be identical to DATABASE_URL');
-    process.exit(1);
-  }
 
   if (!process.env.BACKUP_ENCRYPTION_KEY?.trim()) {
     console.error('[Restore Drill Error] BACKUP_ENCRYPTION_KEY environment variable is required');
@@ -81,12 +64,15 @@ async function main() {
       sourceDatabaseUrl: sourceDbUrl,
     });
 
-    console.log(`[Restore Drill SUCCESS] Status: ${res.status}`);
-    console.log(`[Restore Drill SUCCESS] Restored Rows: ${res.restoredRowCount}, Elapsed: ${res.elapsedSeconds}s`);
-    console.log(`[Restore Drill SUCCESS] Verification:`, JSON.stringify(res.verificationReport, null, 2));
-  } catch (err) {
-    console.error('[Restore Drill FAILED]', err.message);
-    process.exit(1);
+    if (res.status !== 'SUCCESS' || !res.verificationReport.allMatched) {
+      console.error('[Restore Drill FAILED] Restore or verification failed; see durable drill record');
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`[Restore Drill SUCCESS] rows=${res.restoredRowCount} elapsed=${res.elapsedSeconds}s`);
+  } catch {
+    console.error('[Restore Drill FAILED] Restore was rejected or failed');
+    process.exitCode = 1;
   }
 }
 

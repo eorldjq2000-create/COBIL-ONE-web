@@ -1,112 +1,96 @@
-import crypto from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { Writable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import type { RestoreDrillOptions, RestoreDrillResult, VerificationReport } from './types';
-import { getEncryptionKey, decryptBackupBuffer } from './crypto';
-import { runPgRestore, parseDatabaseUrl } from './pgCommand';
+import { getEncryptionKey } from './crypto';
+import { decryptStream, streamMeter } from './cryptoStream';
+import { runPgRestore } from './pgCommand';
 import { resolveStore } from './storeHelper';
 import { withDbClient, recordRestoreDrill } from './auditLog';
-
-const VERIFY_TABLES = ['app.company', 'app.tax_unit', 'app.branch'];
-
-async function getTableRowCounts(dbUrl: string, tables: string[]): Promise<Record<string, number>> {
-  return await withDbClient(dbUrl, async (client) => {
-    const counts: Record<string, number> = {};
-    for (const table of tables) {
-      try {
-        const res = await client.query(`SELECT COUNT(*)::bigint AS cnt FROM ${table}`);
-        counts[table] = Number(res.rows[0].cnt);
-      } catch {
-        counts[table] = 0;
-      }
-    }
-    return counts;
-  });
-}
+import { createSandbox, dropSandbox, databaseIdentity, sameDatabase, tableRowCounts } from './databaseSafety';
+import { readManifest } from './manifest';
 
 export async function runRestoreDrill(options: RestoreDrillOptions): Promise<RestoreDrillResult> {
-  const startTime = Date.now();
+  const started = Date.now();
   const drilledAt = new Date();
   const key = getEncryptionKey(options.encryptionKey);
   const store = resolveStore(options.storageDir);
-
-  const targetParsed = parseDatabaseUrl(options.targetDatabaseUrl);
-  const targetEnv = targetParsed.database || 'target_db';
-
-  // 1. 암호화된 백업 파일 다운로드
-  const cipherBytes = await store.get(options.objectKey);
-
-  // 2. 복호화 (메모리에서 수행, 실패 시 인증 태그 에러)
-  const plainDump = decryptBackupBuffer(cipherBytes, key);
-
-  // 3. pg_restore 실행
-  await runPgRestore(plainDump, {
-    targetDatabaseUrl: options.targetDatabaseUrl,
-    pgRestorePath: options.pgRestorePath,
-  });
-
-  // 4. 복구 검증: 행 수 비교
-  const targetCounts = await getTableRowCounts(options.targetDatabaseUrl, VERIFY_TABLES);
-  let sourceCounts: Record<string, number> = {};
-  if (options.sourceDatabaseUrl) {
-    sourceCounts = await getTableRowCounts(options.sourceDatabaseUrl, VERIFY_TABLES);
-  } else {
-    sourceCounts = targetCounts;
+  const manifest = await readManifest(store, options.objectKey);
+  const sourceUrl = options.sourceDatabaseUrl || process.env.DATABASE_URL;
+  if (sourceUrl) {
+    const source = await withDbClient(sourceUrl, databaseIdentity);
+    if (!sameDatabase(source, manifest.sourceIdentity)) throw new Error('Source database identity differs from manifest');
   }
-
-  const verifiedTables: VerificationReport['verifiedTables'] = {};
-  let allMatched = true;
-  let totalRestoredRows = 0;
-
-  for (const table of VERIFY_TABLES) {
-    const actual = targetCounts[table] ?? 0;
-    const expected = sourceCounts[table] ?? actual;
-    const match = actual === expected && actual > 0;
-    if (!match) allMatched = false;
-    totalRestoredRows += actual;
-    verifiedTables[table] = { expected, actual, match };
+  const companyId = options.companyId?.trim() || process.env.BACKUP_RECORD_COMPANY_ID?.trim() || manifest.companyId || undefined;
+  if (companyId && !sourceUrl) throw new Error('Source database is required for durable restore audit');
+  if (options.backupRunId && options.backupRunId !== manifest.runId) throw new Error('Backup run differs from manifest');
+  const sandbox = await createSandbox(options.targetDatabaseUrl, manifest.sourceIdentity);
+  const verificationReport: VerificationReport = { targetDatabase: sandbox.name, verifiedTables: {}, allMatched: false };
+  let status: RestoreDrillResult['status'] = 'FAILED';
+  let restoredRowCount = 0;
+  let temporary: string | undefined;
+  let stage = 'download';
+  try {
+    temporary = await mkdtemp(join(tmpdir(), 'cobil-restore-'));
+    const encryptedFile = join(temporary, 'backup.enc');
+    const meter = streamMeter();
+    await pipeline(await store.download(options.objectKey), meter.stream,
+      createWriteStream(encryptedFile, { flags: 'wx', mode: 0o600, highWaterMark: 65536 }));
+    const actual = meter.result();
+    if (actual.sizeBytes !== manifest.sizeBytes || actual.checksum !== manifest.checksum) throw new Error('Backup integrity mismatch');
+    stage = 'authentication';
+    // Verify the whole GCM tag before any SQL executes; only ciphertext is staged on disk.
+    await pipeline(decryptStream(createReadStream(encryptedFile), key), new Writable({
+      write(_chunk, _encoding, callback) { callback(); },
+    }));
+    stage = 'restore';
+    const dump = decryptStream(createReadStream(encryptedFile), key);
+    try {
+      await runPgRestore(dump, { targetDatabaseUrl: sandbox.url, pgRestorePath: options.pgRestorePath });
+    } finally { dump.destroy(); }
+    stage = 'verification';
+    const counts = await withDbClient(sandbox.url, tableRowCounts);
+    const tables = new Set([...Object.keys(manifest.tableRowCounts), ...Object.keys(counts)]);
+    for (const table of tables) {
+      const expected = manifest.tableRowCounts[table] ?? -1;
+      const actual = counts[table] ?? -1;
+      verificationReport.verifiedTables[table] = { expected, actual, match: expected >= 0 && expected === actual };
+      restoredRowCount += Math.max(0, actual);
+    }
+    verificationReport.allMatched = Object.values(verificationReport.verifiedTables).every((table) => table.match);
+    if (verificationReport.allMatched) status = 'SUCCESS';
+    else verificationReport.notes = 'Table row count verification failed';
+  } catch {
+    verificationReport.notes = `Restore drill failed during ${stage}`;
+  } finally {
+    const cleanup = await Promise.allSettled([dropSandbox(sandbox),
+      temporary ? rm(temporary, { recursive: true, force: true }) : Promise.resolve()]);
+    if (cleanup.some((result) => result.status === 'rejected')) {
+      status = 'FAILED';
+      verificationReport.allMatched = false;
+      verificationReport.notes = 'Restore drill cleanup failed';
+    }
   }
-
-  const elapsedSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
-  const verificationReport: VerificationReport = {
-    targetDatabase: targetEnv,
-    verifiedTables,
-    allMatched,
-  };
-
-  // 5. Audit Log: app.restore_drill 기록 (companyId 지정 시에만)
-  const companyId =
-    options.companyId?.trim() || process.env.BACKUP_RECORD_COMPANY_ID?.trim() || undefined;
-  let drillId: string = crypto.randomUUID();
-
-  if (companyId) {
-    const logDbUrl = options.targetDatabaseUrl;
-    drillId = await withDbClient(logDbUrl, async (client) => {
-      return await recordRestoreDrill({
-        client,
-        companyId,
-        backupRunId: options.backupRunId || drillId,
-        targetEnvironment: targetEnv,
-        status: allMatched ? 'SUCCESS' : 'FAILED',
-        restoredRowCount: totalRestoredRows,
-        elapsedSeconds,
-        drilledAt,
-        drilledBy: options.drilledBy,
-        verificationReport,
-      });
-    });
-  } else {
-    console.log(
-      `[Restore Drill Log] companyId not specified, skipped app.restore_drill record. status=${allMatched ? 'SUCCESS' : 'FAILED'} rows=${totalRestoredRows} elapsed=${elapsedSeconds}s`
-    );
+  const result: RestoreDrillResult = { drillId: randomUUID(), backupRunId: manifest.runId, status,
+    targetEnvironment: sandbox.name, restoredRowCount, elapsedSeconds: Math.max(1, Math.round((Date.now() - started) / 1000)),
+    drilledAt, verificationReport };
+  // Persist outside the disposable database, including platform-wide drills without a company.
+  if (companyId && sourceUrl) {
+    try {
+      await withDbClient(sourceUrl, (client) => recordRestoreDrill({
+        id: result.drillId, client, companyId, backupRunId: manifest.runId, targetEnvironment: sandbox.name, status,
+        restoredRowCount, elapsedSeconds: result.elapsedSeconds, drilledAt, drilledBy: options.drilledBy, verificationReport,
+      }));
+    } catch {
+      result.status = 'FAILED';
+      verificationReport.allMatched = false;
+      verificationReport.notes = 'Restore drill audit persistence failed';
+    }
   }
-
-  return {
-    drillId,
-    backupRunId: options.backupRunId,
-    status: allMatched ? 'SUCCESS' : 'FAILED',
-    targetEnvironment: targetEnv,
-    restoredRowCount: totalRestoredRows,
-    elapsedSeconds,
-    drilledAt,
-    verificationReport,
-  };
+  await store.put(`${options.objectKey}.restore-${result.drillId}.json`, Buffer.from(JSON.stringify(result)), 'application/json');
+  return result;
 }

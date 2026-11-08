@@ -1,77 +1,125 @@
-# COBIL-ONE Postgres 백업 및 복구 운영 매뉴얼
+# Postgres 백업·복구 운영
 
-본 문서는 Supabase Postgres PITR(월 $100) 대신 월 $1 미만 비용으로 1시간 주기 백업, AES-256-GCM 암호화, Cloudflare R2 원격 보관 및 분기별 복구 리허설을 운영하기 위한 표준 가이드입니다.
+원장은 Postgres다. 실행 환경은 Node.js 24와 원본 서버 버전 이상인 `pg_dump`·`pg_restore`다.
+새 npm 의존성 없이 Node의 TypeScript 실행 기능을 사용한다.
 
----
+## 저장 및 검증 경로
 
-## 1. 아키텍처 개요
+1. 원본에서 읽기 전용 REPEATABLE READ 트랜잭션을 연다.
+2. 사용자 스키마 전체 테이블의 정확한 행 수를 읽고 `pg_export_snapshot()`을 내보낸다.
+3. 같은 스냅샷을 `pg_dump -Fc --snapshot=…`에 전달한다.
+4. stdout → AES-256-GCM → SHA-256/크기 집계 → R2 multipart 업로드로 연결한다.
+5. 성공 객체 옆에 `<objectKey>.manifest.json`을 저장한다. 원본 DB 식별자·전체 테이블 행 수·
+   크기·체크섬·실행 ID·시각을 포함한다. 초 단위 KST 시각 뒤의 실행 UUID로 동시 실행을 구별한다.
 
-1. **덤프 엔진**: `pg_dump -Fc` (PostgreSQL Custom Format, 압축 포함).
-2. **외과적 스트림 암호화**: Node.js 내장 `crypto`의 **AES-256-GCM** 암호화 (IV 12B + Auth Tag 16B). 평문 덤프는 디스크에 남기지 않고 메모리/스트림 파이프라인에서 즉시 암호화.
-3. **무결성 검증**: SHA-256 체크섬 대조 및 AES-256-GCM 인증 태그를 통해 변조 시 복구 즉시 차단.
-4. **감사 추적 및 매니페스트**: 모든 백업 시 객체 옆에 `<object_key>.manifest.json`(시작·종료 시각, 상태, 객체 키, 크기, 체크섬, 행 수)을 동봉 저장하며 서버 로그에 기록. `BACKUP_RECORD_COMPANY_ID` 환경변수 또는 옵션 지정 시 해당 회사의 `app.backup_run` 및 `app.restore_drill` 테이블에 추가 감사 기록 연동. (미지정 시 테넌트 데이터 오염을 차단하기 위해 DB 감사 테이블에 기록하지 않고 매니페스트와 서버 로그로만 관리)
+덤프 전체를 Buffer로 만들지 않는다. multipart는 8 MiB씩 한 번에 한 파트만 보낸다.
+파트 10,000개를 넘으면 실패한다(암호화된 압축 덤프 약 78 GiB까지).
+백업 포맷 v2는 `CBKP + 버전 + IV(12B) + 암호문 + GCM 태그(16B)`다.
+복호화는 기존 v1도 지원하지만, 안전 리허설에는 식별자와 전체 행 수를 갖춘 새 매니페스트가 필요하다.
+기존 매니페스트에 검증 정보를 추측해 채우지 말고 새 백업을 만든다.
 
----
+## 전용 비공개 버킷과 키
 
-## 2. Cloudflare R2 버킷 분리 및 최소 권한 원칙
+일반 첨부파일 버킷·키와 백업 버킷·키를 분리한다. 백업 버킷의 공개 URL·공개 액세스는 끈다.
+다음 서버 환경변수가 하나라도 비어 있으면 원격 백업은 실패한다.
+`OBJECT_STORE`, `R2_BUCKET`, 일반 R2 키로 대체하지 않는다.
 
-- **일반 버킷 (`cobilone-assets`)**: 사용자 첨부파일, 전표 이미지, 영수증 (공개/조회 허용).
-- **백업 전용 버킷 (`cobil-pg-backups`)**: 데이터베이스 백업 덤프 전용 (완전 비공개).
+| 환경변수 | 용도 |
+|---|---|
+| `DATABASE_URL` | 원본 Postgres 접속 |
+| `BACKUP_ENCRYPTION_KEY` | 32바이트 무작위 키의 Base64 인코딩 |
+| `BACKUP_R2_ACCOUNT_ID` | 백업 R2 계정 |
+| `BACKUP_R2_BUCKET` | 백업 전용 비공개 버킷 |
+| `BACKUP_R2_ACCESS_KEY_ID` | 백업 전용 액세스 키 |
+| `BACKUP_R2_SECRET_ACCESS_KEY` | 백업 전용 비밀 키 |
+| `BACKUP_RECORD_COMPANY_ID` | 선택: 해당 회사의 DB 감사 기록 |
+| `BACKUP_RETENTION_R2_ACCESS_KEY_ID` | 보존 정리 전용 액세스 키 |
+| `BACKUP_RETENTION_R2_SECRET_ACCESS_KEY` | 보존 정리 전용 비밀 키 |
 
-### API 토큰 권한 격리
-- **1시간 백업 런타임 토큰**: `Object Read & Write`만 허용 (`Delete` 권한 차단). 악의적인 공격자가 백업 스크립트 권한을 탈취해도 기존 백업을 일괄 삭제할 수 없습니다.
-- **30일 보존 정리 토큰**: 별도의 격리된 주간 정리 배치 또는 R2 Lifecycle Rule에서만 삭제를 수행.
+백업 키는 **백업 버킷 하나의 Object Read & Write**에만 제한한다. 계정 전체·일반 파일 버킷·
+버킷 설정 변경 권한을 주지 않는다. 정리 키도 같은 버킷에 한정하고 별도 작업에만 주입한다.
+R2의 Object Read & Write만으로 삭제 권한이 제외된다고 간주하지 않는다.
+기존 백업의 삭제 방지는 별도 버킷 잠금 정책과 실제 삭제 거부 검증으로 확인한다.
+권한 이름과 버킷 제한은 [Cloudflare 공식 문서](https://developers.cloudflare.com/r2/api/tokens/)를 따른다.
 
----
+외부 송신은 기존 서버 공용 `safeFetch`를 통과한다. R2 호스트 제한·리다이렉트 거부·송신 메타 감사가 적용된다.
+백업 본문은 암호화한 바이너리만 전송한다. 키·접속 URL·덤프·체크섬 값·PG 오류 원문은 로그에 남기지 않는다.
+암호화 키는 서버 비밀 관리 저장소에 보관하고 버전별 복구 키도 별도 보관한다.
+키를 잃으면 복원할 수 없다. 키 교체 후 새 백업과 복구 리허설을 확인한 뒤 이전 키의 보존 기간을 결정한다.
 
-## 3. 무료 예약 실행 (스케줄러) 구성 방안
+## 예약 실행과 보존
 
-### 방안 A: Cloudflare Workers Cron Trigger (권장)
-- Cloudflare 무료 티어(일 100,000회 무료)를 활용하여 1시간마다 Worker 실행 (`0 * * * *`).
-- Worker에서 백업 트리거 API를 호출하거나 컨테이너 배치 실행.
+실제 예약 파일은 `.github/workflows/scheduled-jobs.yml`이다.
 
-### 방안 B: GitHub Actions Scheduled Workflow
-- `.github/workflows/db-backup.yml`에 cron: `0 * * * *` 등록.
-- 저장소 Secrets에 `DATABASE_URL`, `BACKUP_ENCRYPTION_KEY`, R2 인증 정보 등록 후 `node scripts/backup/run-backup.mjs` 실행.
+| 작업 | cron(UTC) | KST | 실행 명령 |
+|---|---|---|---|
+| `postgres-backup` | `0 * * * *` | 매시간 정각 | `node scripts/backup/run-backup.mjs` |
+| `backup-retention` | `15 18 * * *` | 매일 03:15 | `node scripts/backup/prune-backups.mjs` |
 
-### 방안 C: 외부 무료 크론 서비스 (cron-job.org)
-- cron-job.org에서 1시간마다 보안 토큰 헤더(`CRON_SECRET`)를 동봉하여 내부 백업 엔드포인트 호출.
+수동 실행은 workflow_dispatch의 `postgres-backup`, `backup-retention`, `all`을 사용한다.
+백업 작업은 Postgres 18 컨테이너에서 실행하고 실행 중인 백업을 취소하지 않는다.
+실행 컨테이너는 메모리 2 GiB, 추가 swap 없이 제한한다. 초과 종료는 작업 실패로 알림 경로에 들어간다.
+정리는 전용 키를 사용해 `backups/` 아래 백업 객체·매니페스트·리허설 기록 중 **30일 초과**만 삭제한다.
+정확히 30일인 객체는 유지한다. 일반 파일과 알 수 없는 파일명은 삭제하지 않는다.
+목록 조회·페이지 순회·삭제 실패는 작업 실패이며 성공으로 처리하지 않는다.
+중단된 multipart의 서버 측 수거 정책도 R2에서 설정한다.
 
----
+실패 알림 경로: GitHub Actions 실행 실패 → 저장소의 Actions 알림 구독 → 운영 담당자의 GitHub 알림/이메일.
+저장소 Notifications에서 Actions 실패 알림을 켜고 담당자 수신을 사전 확인한다.
+실행 페이지의 실패 단계와 Step Summary에서 백업/정리 실패를 구별한다.
+비밀값을 포함한 원문 로그를 알림에 붙이지 않는다.
+스케줄러 지연·비활성화·실행 누락은 실패 실행이 생기지 않을 수 있으므로 별도 감시에서
+마지막 SUCCESS 매니페스트의 나이를 확인해야 한다. 시간당 cron은 RPO 보장의 증거가 아니다.
+원격 Secrets·버킷 정책·실제 예약 실행·알림 수신은 운영 환경에서 따로 검증한다.
 
-## 4. 백업 암호화 키 관리 규정
+## 안전한 복구 리허설
 
-- **규격**: 32바이트 랜덤 바이트를 Base64로 인코딩한 문자열 (`openssl rand -base64 32`).
-- **환경변수명**: `BACKUP_ENCRYPTION_KEY`
-- **보안 수칙**:
-  - 소스코드, 커밋 내역, 빌드 아티팩트, 로그, 오류 리포트, 메신저에 키 값을 절대 기록하지 않습니다.
-  - 1Password / Vault 및 프로덕션 환경변수 매니저에 격리 저장합니다.
-  - **주의**: 키를 분실하면 암호학적으로 복구가 불가능합니다.
+`TARGET_DATABASE_URL`은 대상 서버의 **비어 있는 관리용 DB**다. 여기에 덤프를 복원하지 않는다.
+대상 계정에는 CREATEDB와 자기가 만든 DB 삭제 권한이 필요하다.
+원본·대상 모두 `pg_control_system()`으로 클러스터 식별자를 읽을 수 있어야 한다.
+원본 백업 계정에는 모든 백업 대상 테이블·시퀀스·스키마를 읽고 일관된 덤프를 만들 권한이 필요하다.
+회사 감사 기록을 켜면 원본의 `app.backup_run`·`app.restore_drill`에 필요한 INSERT/UPDATE 권한도 부여한다.
+권한 부족·조회 오류·비어 있지 않은 대상은 거부한다.
 
----
+1. 원본과 대상을 접속하여 `current_database()`, `inet_server_addr()`, `inet_server_port()`,
+   `pg_control_system().system_identifier`를 읽는다. 같은 클러스터+DB면 거부한다.
+   IP 별칭·IPv4/IPv6·포트 생략·URL 인코딩·쿼리 문자열은 이 비교를 우회하지 못한다.
+2. 대상 관리용 DB에 사용자 테이블이 하나라도 있으면 거부한다.
+3. 서비스가 무작위 `cobil_restore_drill_<32자리 hex>` DB를 TEMPLATE template0로 만든다.
+4. 암호문만 임시 파일에 스트리밍하고 크기·체크섬·전체 GCM 태그를 검증한다.
+   **인증이 끝나기 전에 pg_restore를 시작하지 않는다.** 평문 임시 파일은 만들지 않는다.
+5. 암호문 파일 → 스트리밍 복호화 → `pg_restore --exit-on-error --single-transaction`.
+   `--clean`은 사용하지 않는다. 종료 코드 1을 포함한 모든 비정상 종료는 실패다.
+6. 복원된 전체 테이블 집합·각 행 수를 백업 시점 매니페스트와 비교한다. 0행도 정확히 비교한다.
+   복원 시점 원본 행 수나 대상 자신과 비교하지 않는다. 누락·추가·불일치는 모두 실패다.
+7. 성공·실패 모두 서비스가 만든 DB와 암호문 임시 파일을 정리한다.
+   삭제 함수는 고정 접두어+32자리 hex 이름 외에는 거부한다. 정리 실패도 FAILED다.
+8. 결과는 원격 `<objectKey>.restore-<drillId>.json`에 남는다.
+   회사가 지정되면 `app.restore_drill`은 **원본 DB**에 기록해 임시 DB 삭제 후에도 남긴다.
+   부분 복원·행 수 불일치 시 CLI도 exit 1이다.
 
-## 5. 분기별 복구 리허설 및 긴급 복구 절차
+서버 환경변수에 `TARGET_DATABASE_URL`, `BACKUP_ENCRYPTION_KEY`, 백업 전용 R2 설정을 주입한다.
+원본 `DATABASE_URL`과 `OBJECT_KEY`를 지정한 뒤 실행한다.
 
-### 5.1 사전 준비
-- 복구 테스트 전용 샌드박스 DB를 생성합니다. (운영 DB 덮어쓰기 방지)
-```bash
-createdb -h 127.0.0.1 -U postgres cobil_restore_sandbox
-```
-
-### 5.2 복구 리허설 스크립트 실행
-```bash
-export TARGET_DATABASE_URL="postgres://postgres:password@127.0.0.1:5432/cobil_restore_sandbox"
-export BACKUP_ENCRYPTION_KEY="<base64-32byte-key>"
-# 최근 성공한 백업 자동 조회 또는 특정 키 지정
-export OBJECT_KEY="backups/2026/11/2026-11-08T15-00-00.pgdump.enc"
+```sh
 node scripts/backup/restore-drill.mjs
 ```
 
-### 5.3 수동 비상 복구 명령 (사람이 직접 수행할 때)
-1. R2 버킷에서 대상 백업 파일 다운로드 (`backup.pgdump.enc`).
-2. 복호화 도구(`decryptBackupBuffer`)를 통해 평문 덤프로 복호화.
-3. `pg_restore`를 사용하여 대상 데이터베이스로 원복:
-```bash
-pg_restore -h <DB_HOST> -p 5432 -U postgres -d <TARGET_DB> --clean --if-exists --no-owner --no-privileges backup.pgdump
+회사 감사 백업은 `DATABASE_URL` 없이 실행할 수 없다. 플랫폼 백업은 원본 URL이 없어도
+매니페스트의 원본 식별자와 행 수로 검증한다. 유효한 매니페스트가 없으면 거부한다.
+분기별 리허설과 키 교체 후 리허설에서 성공 상태·검증 결과·실제 소요 시간을 보관한다.
+이 명령은 데이터를 임시 DB에서 검증하고 지운다. 운영 원장으로의 비상 복구는 별도 승인된 절차로 수행한다.
+
+## 로컬 검증과 자원
+
+단위/PG 시험은 API 옵션 `storageDir`로만 로컬 저장을 명시한다. 운영 환경변수의 로컬 설정으로
+원격 백업 요구를 우회할 수 없다. 로컬 시험은 원격 R2·실제 cron·알림 수신의 증거가 아니다.
+복원은 암호문 크기만큼 임시 디스크 공간이 필요하다. 백업에는 덤프 임시 파일이 필요 없다.
+애플리케이션 버퍼의 크기와 측정값은 `REPORT_PGR13-OPSFIX.md`를 참조한다.
+
+```sh
+node scripts/backup/measure-stream.mjs 512
 ```
-4. `app.restore_drill` 테이블에 복구 결과(소요 시간, 복원 행 수, 성공 여부)를 기록합니다.
+
+이 측정은 합성 512 MiB를 로컬에 암호화해 쓰고 스트리밍 복호화한다.
+실제 DB 크기·pg_dump 프로세스·R2 네트워크 지연에 대한 부하 시험을 대신하지 않는다.

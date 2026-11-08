@@ -1,22 +1,18 @@
 import { Client } from 'pg';
 import crypto from 'node:crypto';
 import type { BackupType, BackupStatus, VerificationReport } from './types';
-import { parseDatabaseUrl } from './pgCommand';
+import { parseDatabaseUrl } from './pgConnection';
 
 export async function withDbClient<T>(
   databaseUrl: string,
   fn: (client: Client) => Promise<T>
 ): Promise<T> {
   const parsed = parseDatabaseUrl(databaseUrl);
-  const client = new Client({
-    host: parsed.host || '127.0.0.1',
-    port: parsed.port ? Number(parsed.port) : 5432,
-    user: parsed.user || 'postgres',
-    password: parsed.password,
-    database: parsed.database || 'postgres',
-  });
-  await client.connect();
+  if (!parsed.connectionString) throw new Error('Database URL is required');
+  const client = new Client({ connectionString: parsed.connectionString,
+    connectionTimeoutMillis: 10_000, query_timeout: 120_000 });
   try {
+    await client.connect();
     return await fn(client);
   } finally {
     await client.end().catch(() => {});
@@ -64,6 +60,7 @@ export async function updateBackupRunComplete(params: {
 }
 
 export async function recordRestoreDrill(params: {
+  id?: string;
   client: Client;
   companyId: string;
   backupRunId: string;
@@ -75,7 +72,7 @@ export async function recordRestoreDrill(params: {
   drilledBy?: string;
   verificationReport: VerificationReport;
 }): Promise<string> {
-  const id = crypto.randomUUID();
+  const id = params.id || crypto.randomUUID();
   await params.client.query(
     `INSERT INTO app.restore_drill (
        id, company_id, backup_run_id, drilled_at, drilled_by, target_environment,

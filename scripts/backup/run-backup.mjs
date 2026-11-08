@@ -1,18 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-
-if (!process.env.__TSX_BOOTSTRAPPED) {
-  const isWin = process.platform === 'win32';
-  const npxCmd = isWin ? 'npx.cmd' : 'npx';
-  const filePath = fileURLToPath(import.meta.url);
-  const result = spawnSync(npxCmd, ['tsx', filePath, ...process.argv.slice(2)], {
-    stdio: 'inherit',
-    env: { ...process.env, __TSX_BOOTSTRAPPED: '1' },
-    shell: isWin,
-  });
-  process.exit(result.status ?? 0);
-}
+import './runtime.mjs';
 
 const { runBackup } = await import('../../src/server/backup/backupService.ts');
 
@@ -43,11 +30,11 @@ async function main() {
 
     const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
     console.log(`[Backup SUCCESS] Object Key: ${result.objectKey}`);
-    console.log(`[Backup SUCCESS] Size: ${(result.sizeBytes / 1024).toFixed(2)} KB, Checksum: ${result.checksum.slice(0, 16)}...`);
+    console.log(`[Backup SUCCESS] Size: ${(result.sizeBytes / 1024).toFixed(2)} KB`);
     console.log(`[Backup SUCCESS] Completed in ${elapsed}s, RunId: ${result.runId}`);
-  } catch (err) {
-    console.error('[Backup FAILED]', err.message);
-    process.exit(1);
+  } catch {
+    console.error('[Backup FAILED] Backup failed; inspect configuration and backup_run status');
+    process.exitCode = 1;
   }
 }
 

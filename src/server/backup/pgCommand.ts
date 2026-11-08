@@ -1,152 +1,70 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { pgEnvironment, parseDatabaseUrl } from './pgConnection';
+import { withDbClient } from './auditLog';
+import { assertEmptyDatabase, isSandboxName } from './databaseSafety';
+export { parseDatabaseUrl } from './pgConnection';
+export type { PgConnectionConfig } from './pgConnection';
 
-export interface PgConnectionConfig {
-  host?: string;
-  port?: number | string;
-  user?: string;
-  password?: string;
-  database?: string;
-  connectionString?: string;
-}
-
-export function parseDatabaseUrl(urlStr?: string): PgConnectionConfig {
-  if (!urlStr?.trim()) return {};
-  try {
-    const parsed = new URL(urlStr);
-    return {
-      host: parsed.hostname || undefined,
-      port: parsed.port || undefined,
-      user: parsed.username ? decodeURIComponent(parsed.username) : undefined,
-      password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
-      database: parsed.pathname ? parsed.pathname.replace(/^\//, '') : undefined,
-      connectionString: urlStr,
-    };
-  } catch {
-    return { connectionString: urlStr };
+function commandSpec(binary: string, override?: string) {
+  if (override?.trim()) {
+    if (/\.exe$/i.test(override.trim())) return { command: override.trim(), args: [] as string[] };
+    const [command, ...args] = override.trim().split(/\s+/);
+    return { command, args };
   }
-}
-
-interface CommandSpec {
-  command: string;
-  args: string[];
-}
-
-let hasNativePgDump: boolean | null = null;
-let hasNativePgRestore: boolean | null = null;
-
-function canExecute(bin: string): boolean {
-  try {
-    const res = spawnSync(bin, ['--version'], { stdio: 'ignore' });
-    return !res.error && res.status === 0;
-  } catch {
-    return false;
+  if (process.platform === 'win32' && spawnSync(binary, ['--version'], { stdio: 'ignore' }).status !== 0) {
+    return { command: 'wsl', args: [binary] };
   }
+  return { command: binary, args: [] as string[] };
 }
 
-function resolveCommand(binName: 'pg_dump' | 'pg_restore', envOverride?: string): CommandSpec {
-  if (envOverride?.trim()) {
-    const parts = envOverride.trim().split(/\s+/);
-    return { command: parts[0], args: parts.slice(1) };
-  }
-
-  if (process.platform === 'win32') {
-    if (binName === 'pg_dump') {
-      if (hasNativePgDump === null) hasNativePgDump = canExecute('pg_dump');
-      if (!hasNativePgDump) return { command: 'wsl', args: ['pg_dump'] };
-    } else {
-      if (hasNativePgRestore === null) hasNativePgRestore = canExecute('pg_restore');
-      if (!hasNativePgRestore) return { command: 'wsl', args: ['pg_restore'] };
-    }
-  }
-
-  return { command: binName, args: [] };
-}
-
-export async function runPgDump(options: {
-  databaseUrl?: string;
-  pgDumpPath?: string;
-}): Promise<Uint8Array> {
-  const parsed = parseDatabaseUrl(options.databaseUrl || process.env.DATABASE_URL);
-  const spec = resolveCommand('pg_dump', options.pgDumpPath || process.env.PG_DUMP_PATH);
-
-  const args: string[] = ['-Fc', '--no-owner', '--no-privileges'];
-  if (parsed.host) args.push('-h', parsed.host);
-  if (parsed.port) args.push('-p', String(parsed.port));
-  if (parsed.user) args.push('-U', parsed.user);
-  if (parsed.database) args.push('-d', parsed.database);
-
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  if (parsed.password) env.PGPASSWORD = parsed.password;
-
-  return new Promise<Uint8Array>((resolve, reject) => {
-    const fullArgs = [...spec.args, ...args];
-    const child = spawn(spec.command, fullArgs, {
-      env: { ...process.env, ...env },
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-
-    const stdoutChunks: Buffer[] = [];
-    const stderrChunks: Buffer[] = [];
-
-    child.stdout.on('data', (c) => stdoutChunks.push(Buffer.from(c)));
-    child.stderr.on('data', (c) => stderrChunks.push(Buffer.from(c)));
-
-    child.on('error', (err) => {
-      reject(new Error(`Failed to start pg_dump (${spec.command}): ${err.message}`));
-    });
-
-    child.on('close', (code) => {
-      if (code !== 0) {
-        const stderr = Buffer.concat(stderrChunks).toString('utf8');
-        return reject(new Error(`pg_dump exited with code ${code}: ${stderr}`));
-      }
-      resolve(Buffer.concat(stdoutChunks));
-    });
+async function execute<T>(binary: string, override: string | undefined, databaseUrl: string,
+  args: string[], consume: (child: ChildProcessWithoutNullStreams) => Promise<T>): Promise<T> {
+  const spec = commandSpec(binary, override);
+  const child = spawn(spec.command, [...spec.args, ...args], {
+    env: pgEnvironment(databaseUrl), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
   });
+  // stderr may contain row data and credentials; drain without retaining or logging it.
+  child.stderr.resume();
+  const exited = new Promise<void>((resolve, reject) => {
+    child.once('error', () => reject(new Error(`Failed to start ${binary}`)));
+    child.once('close', (code) => code === 0 ? resolve() : reject(new Error(`${binary} exited with code ${code}`)));
+  });
+  const work = consume(child);
+  try {
+    const [result] = await Promise.all([work, exited]);
+    return result;
+  } catch (error) {
+    child.kill();
+    child.stdin.destroy();
+    child.stdout.destroy();
+    await Promise.allSettled([work, exited]);
+    throw error;
+  }
 }
 
-export async function runPgRestore(
-  dumpBuffer: Uint8Array,
-  options: {
-    targetDatabaseUrl: string;
-    pgRestorePath?: string;
-  }
-): Promise<void> {
+export async function runPgDump<T>(options: {
+  databaseUrl: string; pgDumpPath?: string; snapshot: string;
+  consume: (stream: Readable) => Promise<T>;
+}): Promise<T> {
+  if (!/^[a-f\d-]+$/i.test(options.snapshot)) throw new Error('Invalid dump snapshot');
+  return execute('pg_dump', options.pgDumpPath || process.env.PG_DUMP_PATH, options.databaseUrl,
+    ['-Fc', '--no-owner', '--no-privileges', `--snapshot=${options.snapshot}`], async (child) => {
+      child.stdin.end();
+      return options.consume(child.stdout);
+    });
+}
+
+export async function runPgRestore(dump: Readable | Uint8Array, options: {
+  targetDatabaseUrl: string; pgRestorePath?: string;
+}): Promise<void> {
   const parsed = parseDatabaseUrl(options.targetDatabaseUrl);
-  const spec = resolveCommand('pg_restore', options.pgRestorePath || process.env.PG_RESTORE_PATH);
-
-  const args: string[] = ['--clean', '--if-exists', '--no-owner', '--no-privileges'];
-  if (parsed.host) args.push('-h', parsed.host);
-  if (parsed.port) args.push('-p', String(parsed.port));
-  if (parsed.user) args.push('-U', parsed.user);
-  if (parsed.database) args.push('-d', parsed.database);
-
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  if (parsed.password) env.PGPASSWORD = parsed.password;
-
-  return new Promise<void>((resolve, reject) => {
-    const fullArgs = [...spec.args, ...args];
-    const child = spawn(spec.command, fullArgs, {
-      env: { ...process.env, ...env },
-      stdio: ['pipe', 'pipe', 'pipe'],
+  if (!isSandboxName(parsed.database || '')) throw new Error('Restore requires a generated sandbox database');
+  await withDbClient(options.targetDatabaseUrl, assertEmptyDatabase);
+  await execute('pg_restore', options.pgRestorePath || process.env.PG_RESTORE_PATH, options.targetDatabaseUrl,
+    ['--dbname', parsed.database!, '--exit-on-error', '--single-transaction', '--no-owner', '--no-privileges'], async (child) => {
+      child.stdout.resume();
+      await pipeline(dump instanceof Readable ? dump : Readable.from([dump]), child.stdin);
     });
-
-    const stderrChunks: Buffer[] = [];
-    child.stderr.on('data', (c) => stderrChunks.push(Buffer.from(c)));
-
-    child.on('error', (err) => {
-      reject(new Error(`Failed to start pg_restore (${spec.command}): ${err.message}`));
-    });
-
-    child.on('close', (code) => {
-      if (code !== 0 && code !== 1) {
-        const stderr = Buffer.concat(stderrChunks).toString('utf8');
-        return reject(new Error(`pg_restore exited with code ${code}: ${stderr}`));
-      }
-      resolve();
-    });
-
-    child.stdin.write(Buffer.from(dumpBuffer));
-    child.stdin.end();
-  });
 }
