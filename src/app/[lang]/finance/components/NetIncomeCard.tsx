@@ -3,12 +3,13 @@
 import React from "react";
 import { TrendingUp, Wallet, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { formatExpenseKrw } from "@/app/[lang]/finance/expenses/expenseV2.schemas";
 
 interface NetIncomeCardProps {
   netIncome: number;
   netIncomeGrowthRate: number | null;
   expectedReceivables: number;
-  fixedExpense: number;
+  fixedExpense: string | null;
 }
 
 export function NetIncomeCard({
@@ -50,7 +51,9 @@ export function NetIncomeCard({
         </div>
         <div className="bg-white dark:bg-neutral-950/10 p-4 rounded-2xl backdrop-blur-sm border border-white/10">
           <p className="text-xs text-blue-200 mb-1">{t('fin.fixedExpenses') || "이번 달 확정 지출"}</p>
-          <p className="text-xl font-bold font-mono">{formatCurrency(fixedExpense)}</p>
+          <p className="text-xl font-bold font-mono">
+            {fixedExpense !== null ? `${formatExpenseKrw(fixedExpense)} ${t('원')}` : t('준비 중')}
+          </p>
         </div>
       </div>
 

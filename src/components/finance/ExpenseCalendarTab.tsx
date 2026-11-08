@@ -1,125 +1,39 @@
-"use client";
+'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import { useApiClient } from '@/lib/apiClient';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useExpenseDashboard } from '@/hooks/useExpenseDashboard';
-import ExpenseSummaryCards from './ExpenseSummaryCards';
 import ExpenseCalendarGrid from './ExpenseCalendarGrid';
-import ExpenseCalendarHeader from './expense-calendar/ExpenseCalendarHeader';
-import ExpenseAddModal from './expense-calendar/ExpenseAddModal';
-import { isHqBranch } from '@/lib/branch/isHqBranch';
+import ExpenseCategoryPieChart from './ExpenseCategoryPieChart';
+import ExpenseCardRecords from '@/app/[lang]/finance/expenses/ExpenseCardRecords';
+import { formatExpenseKrw } from '@/app/[lang]/finance/expenses/expenseV2.schemas';
 
 export default function ExpenseCalendarTab() {
-  const { appUser } = useAuth();
-  const apiFetch = useApiClient();
-  const {
-    filterMonth,
-    setFilterMonth,
-    activeBranch,
-    setActiveBranch,
-    expenses,
-    summary,
-    handleAddExpense,
-    handleDeleteExpense
-  } = useExpenseDashboard();
-
-  const [branches, setBranches] = useState<string[]>(['본사']);
-  const [showAddModal, setShowAddModal] = useState(false);
-
-  const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || isHqBranch(appUser?.branch) || appUser?.custom_permissions?.canViewAllBranches;
-
-  // 지점 목록 동적 로드 (권한 에러 방지를 위해 공인 API 사용)
-  useEffect(() => {
-    const loadBranches = async () => {
-      if (!appUser?.company_code) return;
-      try {
-        const res = await apiFetch("/api/companies/branches");
-        if (res.ok) {
-          const data = await res.json();
-          const branchList = data.branches || [];
-          setBranches(['본사', ...branchList]);
-        }
-      } catch (e) {
-        console.error("지출 캘린더 지점 로드 실패:", e);
-      }
-    };
-    loadBranches();
-  }, [appUser?.company_code, apiFetch]);
-
-  // 이전 달/다음 달 이동
-  const handlePrevMonth = () => {
-    const [year, month] = filterMonth.split('-').map(Number);
-    let newYear = year;
-    let newMonth = month - 1;
-    if (newMonth < 1) {
-      newMonth = 12;
-      newYear -= 1;
-    }
-    setFilterMonth(`${newYear}-${String(newMonth).padStart(2, '0')}`);
-  };
-
-  const handleNextMonth = () => {
-    const [year, month] = filterMonth.split('-').map(Number);
-    let newYear = year;
-    let newMonth = month + 1;
-    if (newMonth > 12) {
-      newMonth = 1;
-      newYear += 1;
-    }
-    setFilterMonth(`${newYear}-${String(newMonth).padStart(2, '0')}`);
-  };
-
-  const handleBranchChange = (newBranch: string) => {
-    setActiveBranch(newBranch);
-  };
-
-  const handleAddSubmit = async (expenseData: {
-    title: string;
-    category: 'FIXED' | 'VARIABLE';
-    amount: number;
-    date: string;
-    branch: string;
-    memo: string;
-  }) => {
-    await handleAddExpense(expenseData);
-    setShowAddModal(false);
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* 캘린더 조작 헤더 패널 */}
-      <ExpenseCalendarHeader
-        isHQAuth={!!isHQAuth}
-        activeBranch={activeBranch}
-        onBranchChange={handleBranchChange}
-        branches={branches}
-        filterMonth={filterMonth}
-        onPrevMonth={handlePrevMonth}
-        onNextMonth={handleNextMonth}
-        onOpenAddModal={() => setShowAddModal(true)}
-      />
-
-      {/* 요약 카드 */}
-      <ExpenseSummaryCards summary={summary} monthLabel={filterMonth} />
-
-      {/* 달력 그리드 */}
-      <ExpenseCalendarGrid
-        expenses={expenses}
-        filterMonth={filterMonth}
-        onDeleteExpense={handleDeleteExpense}
-      />
-
-      {/* 수동 지출 등록 모달 */}
-      <ExpenseAddModal
-        isOpen={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        onSubmit={handleAddSubmit}
-        isHQAuth={!!isHQAuth}
-        branches={branches}
-        defaultBranch={activeBranch !== '전체' ? activeBranch : '본사'}
-        appUserBranch={appUser?.branch ?? undefined}
-      />
+  const { t } = useLanguage();
+  const dashboard = useExpenseDashboard();
+  return <div className="space-y-6">
+    <div className="flex flex-wrap gap-4 items-center justify-between">
+      <h2 className="text-xl font-bold">{t('경비 캘린더')}</h2>
+      <label className="flex items-center gap-2">{t('조회 월')}
+        <input type="month" aria-label={t('조회 월')} value={dashboard.filterMonth}
+          min="0001-01" max="9999-12" onChange={event => dashboard.setFilterMonth(event.target.value)}
+          className="min-h-[44px] border rounded-lg px-3" />
+      </label>
+      <button type="button" disabled className="min-h-[44px] border rounded-lg px-4 opacity-60">
+        {t('지출 등록 준비 중')}</button>
     </div>
-  );
+    <p>{t('준비 중: 경비 제목·메모·고정/변동 분류·지점별 집계와 수동 등록·삭제를 지원하는 자원이 필요합니다.')}</p>
+    {dashboard.realtimeError && <p role="alert">{t('실시간 연결 실패: 새로고침하여 확인하세요.')}</p>}
+    {dashboard.loading ? <p role="status">{t('불러오는 중...')}</p>
+      : dashboard.error ? <div role="alert">
+        <p>{t('경비 정보를 불러오지 못했습니다.')}</p>
+        <button type="button" onClick={() => void dashboard.loadExpenses()} className="min-h-[44px] border px-3 rounded-lg">
+          {t('다시 시도')}</button>
+      </div> : <>
+        <p className="text-lg font-bold">{t('월 경비 금액 합계')}: {dashboard.summary.grandTotal === null
+          ? t('금액 미제공 내역이 있습니다.') : `${formatExpenseKrw(dashboard.summary.grandTotal)} ${t('원')}`}</p>
+        <ExpenseCalendarGrid expenses={dashboard.expenses} filterMonth={dashboard.filterMonth} />
+        <ExpenseCategoryPieChart expenses={dashboard.expenses} />
+        <ExpenseCardRecords cards={dashboard.cards} transactions={dashboard.transactions} cardClaims={dashboard.cardClaims} />
+      </>}
+  </div>;
 }

@@ -1,4 +1,5 @@
 import type { AuditInput } from "@/hooks/useInventoryAudit";
+import { v2List } from '@/lib/v2/client';
 
 /**
  * 앞뒤 공백 제거 후 input.item_id === code 인 품목 ID 반환.
@@ -40,7 +41,8 @@ export async function resolveScanAuditItem(
   rawCode: string,
   auditInputs: AuditInput[],
   scannedCounts: Record<string, number>,
-  apiFetch: (url: string, init?: RequestInit) => Promise<Response>
+  loadBarcodes: (code: string) => Promise<readonly { item_id: string }[]> = async code =>
+    (await v2List<{ item_id: string }>('item-barcodes', { filters: { barcode: code } })).rows,
 ): Promise<ResolveScanResult> {
   const code = rawCode.trim();
   if (!code) return { status: "NOT_FOUND" };
@@ -48,15 +50,9 @@ export async function resolveScanAuditItem(
   let targetId = matchAuditItemId(auditInputs, code);
   if (!targetId) {
     try {
-      const res = await apiFetch("/api/inventory/scan-resolve", {
-        method: "POST",
-        body: JSON.stringify({ code }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const resolvedId = data.items?.[0]?.id;
-        if (resolvedId) targetId = matchAuditItemId(auditInputs, resolvedId);
-      }
+      const barcodes = await loadBarcodes(code);
+      const candidates = [...new Set(barcodes.map(row => row.item_id))];
+      if (candidates.length === 1) targetId = matchAuditItemId(auditInputs, candidates[0]);
     } catch {
       // ignore
     }

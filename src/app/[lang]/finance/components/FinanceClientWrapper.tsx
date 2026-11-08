@@ -30,7 +30,7 @@ export function FinanceClientWrapper() {
   const lang = (useParams()?.lang as string) || 'ko';
   const { startTour, openManual } = useGuideTour();
   const { appUser } = useAuth();
-  const { expenses, loading: expLoading } = useExpenseDashboard();
+  const { expenses, summary: expenseSummary, loading: expLoading } = useExpenseDashboard();
   const { marginData, expectedReceivables, netIncome, netIncomeGrowthRate, loading: dashLoading } = useFinanceDashboard();
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab') || 'dashboard';
@@ -74,17 +74,6 @@ export function FinanceClientWrapper() {
     return <FinanceSkeleton />;
   }
 
-  const totalExpense = expenses.reduce((acc, curr) => acc + (curr.amount ?? 0), 0);
-  const fixedExpense = expenses.filter((e) => e.category === 'FIXED').reduce((acc, curr) => acc + (curr.amount ?? 0), 0);
-  const variableExpense = expenses.filter((e) => e.category === 'VARIABLE').reduce((acc, curr) => acc + (curr.amount ?? 0), 0);
-
-  const expenseSummary = {
-    grandTotal: totalExpense,
-    fixedTotal: fixedExpense,
-    fixedCount: expenses.filter((e) => e.category === 'FIXED').length,
-    variableTotal: variableExpense,
-    variableCount: expenses.filter((e) => e.category === 'VARIABLE').length,
-  };
   const currentMonthLabel = new Date().toISOString().slice(0, 7);
 
   return (
@@ -135,7 +124,7 @@ export function FinanceClientWrapper() {
               netIncome={netIncome}
               netIncomeGrowthRate={netIncomeGrowthRate}
               expectedReceivables={expectedReceivables}
-              fixedExpense={fixedExpense}
+              fixedExpense={expenseSummary.fixedTotal}
             />
             <GrossMarginCard marginData={marginData} />
           </div>
@@ -146,7 +135,7 @@ export function FinanceClientWrapper() {
             <div className="md:col-span-6">
               <ExpenseCategoryPieChart expenses={expenses} />
             </div>
-            <ExpenseRiskCard totalExpense={totalExpense} fixedExpense={fixedExpense} />
+            <ExpenseRiskCard totalExpense={expenseSummary.grandTotal} fixedExpense={expenseSummary.fixedTotal} />
           </div>
           <FinanceFormulasWidget />
         </main>
