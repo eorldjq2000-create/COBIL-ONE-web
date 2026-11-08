@@ -86,45 +86,16 @@ describe('tradeDocsRender.test', () => {
     expect(htmlErr).not.toContain('server internal error');
   });
 
-  it('TradeUpload renders permissions, steps, fees, and disclaimers', () => {
+  it('TradeUpload renders pending state with guidance, no upload button/file input, and no external transfer', () => {
+    const onUpload = vi.fn();
     const htmlSW = renderToStaticMarkup(React.createElement(TradeUpload, {
       t, access: baseAccessSW, lcs: [{ id: '1', lcNumber: 'L1' }], step: 'IDLE', errorCode: null, errorMessage: null,
-      estimate: null, busy: false, onUpload: noop, onStartRead: noop, onClose: noop,
+      estimate: null, busy: false, onUpload, onStartRead: noop, onClose: noop,
     }));
-    expect(htmlSW).toContain('Google Gemini');
-    expect(htmlSW).toContain('Upstage');
-    expect(htmlSW).toContain('자동 분류 전');
-    expect(htmlSW).toContain('상업송장');
-
-    const htmlW = renderToStaticMarkup(React.createElement(TradeUpload, {
-      t, access: baseAccessW, lcs: [{ id: '1', lcNumber: 'L1' }], step: 'IDLE', errorCode: null, errorMessage: null,
-      estimate: null, busy: false, onUpload: noop, onStartRead: noop, onClose: noop,
-    }));
-    expect(htmlW).not.toContain('상업송장');
-    expect(htmlW).not.toContain('L1');
-
-    const htmlReady = renderToStaticMarkup(React.createElement(TradeUpload, {
-      t, access: baseAccessSW, lcs: [], step: 'READY', errorCode: null, errorMessage: null,
-      estimate: { estimatedCoins: 13, freeTrialLeft: 0, pageCount: 2 }, busy: false, onUpload: noop, onStartRead: noop, onClose: noop,
-    }));
-    expect(htmlReady).toContain('13코인');
-    expect(htmlReady).toContain('차감됩니다');
-    expect(htmlReady).toContain('읽기 시작');
-    expect(htmlReady).toContain('나중에 읽기');
-    expect(htmlReady).not.toContain('올리기');
-
-    const htmlExtracting = renderToStaticMarkup(React.createElement(TradeUpload, {
-      t, access: baseAccessSW, lcs: [], step: 'EXTRACTING', errorCode: null, errorMessage: null,
-      estimate: null, busy: true, onUpload: noop, onStartRead: noop, onClose: noop,
-    }));
-    expect(htmlExtracting).not.toContain('읽기 시작');
-    expect(htmlExtracting).not.toContain('올리기');
-    expect(htmlExtracting).toContain('읽는 중');
-
-    const htmlErr = renderToStaticMarkup(React.createElement(TradeUpload, {
-      t, access: baseAccessSW, lcs: [], step: 'ERROR', errorCode: 'PDF_ENCRYPTED', errorMessage: null,
-      estimate: null, busy: false, onUpload: noop, onStartRead: noop, onClose: noop,
-    }));
-    expect(htmlErr).toContain('요금은 부과되지 않습니다');
+    expect(htmlSW).toContain('무역 서류 업로드 및 AI 인식 기능은 준비 중입니다.');
+    expect(htmlSW).not.toContain('type="file"');
+    expect(htmlSW).not.toContain('서류 올리기');
+    expect(htmlSW).not.toMatch(/<button[^>]*>[^<]*업로드/);
+    expect(onUpload).not.toHaveBeenCalled();
   });
 });

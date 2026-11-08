@@ -154,8 +154,11 @@ describe('Source code integrity assertions for RRN handling', () => {
     }
   });
 
-  it('resets values state to {} on close in RrnEntryDialog.tsx', () => {
+  it('RrnEntryDialog in pending state has no RRN input state, inputs, or apiFetch', () => {
     const dialogContent = fs.readFileSync(path.join(dir, 'RrnEntryDialog.tsx'), 'utf8');
-    expect(dialogContent).toMatch(/setValues\(\s*\{\}\s*\)/);
+    expect(dialogContent).not.toMatch(/useState/);
+    expect(dialogContent).not.toMatch(/<input/i);
+    expect(dialogContent).not.toMatch(/apiFetch/i);
+    expect(dialogContent).not.toMatch(/fetch\(/i);
   });
 });
