@@ -19,7 +19,7 @@ owns:
   - tests/pg/audit_redaction.test.ts
   - tests/pg/auth.test.ts
   - REPORT_PGR12-SECFIX2.md
-owns_source: 클로드 확인(11-08 16:20) — begin_request(0001_init.sql:3475~3527)는 지점이 회사 소속인지만 확인, 지점 값은 화면 헤더 x-branch-id(defineRoute.ts:34), 없으면 app.company_wide=true(:3524). RLS 지점 조건은 0001_init.sql:3892 의 current_company_wide()·current_allowed_branch_ids(). 권한 범위는 app.permission_grant(scope_type COMPANY·BRANCH·ORG·SELF, scope_id; 0001_init.sql:193). requireAal2 사용처는 impersonation/sessions 1곳뿐(git grep). 감사 트리거 record_audit_event(0001_init.sql:3697)는 to_jsonb(new/old) 전체 복사. 민감 라우트는 git ls-files 로 payroll·withholding·bankrec·exports 열거. tests/pg/auth.test.ts 에 만료(exp 과거) 거부 시험 없음(git log -S 이력도 없음).
+owns_source: 클로드 확인(11-08 16:20) — begin_request(0001_init.sql:3475~3527)는 지점이 회사 소속인지만 확인, 지점 값은 화면 헤더 x-branch-id(defineRoute.ts:34), 없으면 app.company_wide=true(:3524). RLS 지점 조건은 0001_init.sql:3892 의 current_company_wide()·current_allowed_branch_ids(). 권한 범위는 app.permission_grant(scope_type COMPANY·BRANCH·ORG·SELF 와 scope_id, 0001_init.sql:193). requireAal2 사용처는 impersonation/sessions 1곳뿐(git grep). 감사 트리거 record_audit_event(0001_init.sql:3697)는 to_jsonb(new/old) 전체 복사. 민감 라우트는 git ls-files 로 payroll·withholding·bankrec·exports 열거. tests/pg/auth.test.ts 에 만료(exp 과거) 거부 시험 없음(git log -S 이력도 없음).
 verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && git diff --quiet HEAD -- db/migrations/0001_init.sql db/migrations/0002_hardening.sql db/migrations/0003_platform_auth.sql db/migrations/0030_sec_hardening.sql scripts
 attempt: 1
 open:
