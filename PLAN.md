@@ -1,34 +1,35 @@
 ---
-intent: PGR10-K6a — 화면 연결 2차(창고). 데이터 처리가 있는 공용 컴포넌트·훅을 owns 로 잡아 화면 warehouse/** 6개의 Firestore·옛 /api 호출을 v2 로 옮긴다. 자원 보강 R1(재고 잔액 창고 열·안전재고)이 통합에 들어가 막힘이 풀렸다.
-risk: high
+intent: PGR10-K6a — 화면 연결 2차 보정(품목 선택기). 1차에서 useMasterItems·fetchMasterData 가 품목을 빈 목록으로 돌려주거나 throw 해서 owns 밖 발주 요청서·BOM·SCM EDI 품목 매핑의 품목 선택기가 조용히 비었다. v2 items 로 실제 채운다.
+risk: medium
 owns:
-  - "src/app/[lang]/warehouse/**"
-  - "src/components/warehouse/**"
-  - "src/components/inventory/serials/**"
-  - src/hooks/useWarehouseDetail.ts
-  - src/hooks/useWarehouseTransactions.ts
   - src/hooks/useMasterItems.ts
-  - src/hooks/useItemTable.ts
-  - src/hooks/useScanResultHandler.ts
-  - src/hooks/useBranchTransfer.ts
-  - "src/hooks/warehouse-detail/**"
-  - "src/hooks/warehouse/**"
-  - "src/hooks/clients/**"
-  - "src/hooks/branch-transfer/**"
   - "src/hooks/masterItems/**"
-  - vitest.ui.config.mts (include 두 줄만, 이미 있으면 그대로)
+  - "src/hooks/warehouse/**"
+  - "src/components/warehouse/__tests__/**"
+  - "src/app/[lang]/orders/request/components/RequisitionFormModal.tsx"
+  - src/components/production/frames/sub/BomForm.tsx
+  - src/components/production/frames/sub/BomList.tsx
+  - src/components/production/frames/sub/BomMaterialPicker.tsx
+  - src/hooks/scm/useEdiItemMap.ts
+  - src/components/SCM/edi/EdiItemMapRowDialog.tsx
+  - src/components/inventory/MasterItemTable.tsx
+  - src/components/inventory/MasterItemForm.tsx
   - REPORT_PGR10-K6a.md
-owns_source: 클로드 확인(11-08 07:35, rebuild/pgr2-int e998f87c) — 서브에이전트 조사로 데이터 호출 위치 확인. components/warehouse 의 WarehouseCapacityField.tsx:4·ClientsContent.tsx:20·AbcXyzPanel.tsx:52·WarehouseCapacityCard.tsx:40·clients/ClientsTable.tsx:52, inventory/serials/SerialLedgerContent.tsx:27, useWarehouseDetail.ts:4, useWarehouseTransactions.ts:4, useMasterItems.ts:3, masterItems/masterItemsFetcher.ts:1, useItemTable.ts:11, useScanResultHandler.ts:4, useBranchTransfer.ts:4, branch-transfer/useBranchTransferSubscriptions.ts:2, warehouse-detail/useWarehouseFolderDnD.ts:71·useWarehouseFolderOperations.ts:30, warehouse/useBulkTransactionPaste.ts:4, clients/useClientMutations.ts:41·useClientsData.ts:4, warehouse/shorts useShortsItems.ts:4·useCreateShortagePr.ts:33. 대응 자원: inventory_logistics_stock.ts(warehouses:68, stock-locations:81, inventory-lots:94, inventory-serials:110, inventory-reservations:120, inventory-counts:137), inventory_logistics_ledger.ts(stock-movements:76, stock-balances:107, abc-xyz-analyses:143), sales_purchase_purchase.ts(purchase-requisitions:47), master.ts(items:51, parties:11). hooks/masterItems 는 SCM 쪽(components/SCM, hooks/scm)도 쓴다 — 내보내는 이름·반환 모양을 바꾸지 마라(안만 v2 로). components/warehouse 는 components/sales 도 import 한다 — 같은 규칙. 건드리지 않는 공용: hooks/mydb-dashboard(대시보드), components/inventory 의 serials 밖 파일(출고 화면 공유), hooks/useModuleGuard.ts.
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts && node scripts/harness/line-guard.mjs && npx eslint "src/app/[lang]/warehouse" src/components/warehouse src/components/inventory/serials src/hooks/warehouse-detail src/hooks/warehouse src/hooks/clients src/hooks/branch-transfer src/hooks/masterItems --ext .ts,.tsx --max-warnings=0 && ! grep -rnE "0{8}-0{4}-0{4}|\|\| *1\b|catch\(\(\) *=> *null|Number\([^)]*_krw" "src/app/[lang]/warehouse" src/components/warehouse src/components/inventory/serials src/hooks/warehouse-detail src/hooks/warehouse src/hooks/clients src/hooks/branch-transfer src/hooks/masterItems --include=*.ts --include=*.tsx --exclude-dir=__tests__
-attempt: 1
+owns_source: 클로드 확인(11-08 11:35, rebuild/pgr10-k6a 1c191dd5) — 검수 서브에이전트 보고 후 직접 읽음. useMasterItems.ts:25 items 를 빈 배열로 고정 반환하고 16행에서 "준비 중" 토스트, masterItemsFetcher.ts:17 품목이 1건이라도 있으면 throw. Item 타입은 masterItemsFetcher.ts:6-10(quantity·safety_stock number, status 정상/부족/품절). v2 행 타입은 hooks/warehouse/v2Types.ts:8-14 ItemRow(sku·name·base_uom_id·safety_stock_qty 문자열), 29-38 BalanceRow(on_hand 문자열). useMasterItems 를 쓰는 owns 밖 화면: RequisitionFormModal.tsx(id·item_name·price?), BomForm·BomList·BomMaterialPicker(id·name/item_name), fetchMasterData 를 쓰는 useEdiItemMap.ts:53(catch 에서 console.error 후 빈 목록) → EdiItemMapRowDialog. MasterItemTable·MasterItemForm 은 어디서도 마운트되지 않는다(grep 확인) — 타입만 맞춘다. useItemTable(ItemTable)도 마운트처 없음 — 이번에 고치지 않는다.
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts && node scripts/harness/line-guard.mjs && npx eslint src/hooks/useMasterItems.ts src/hooks/masterItems src/hooks/warehouse src/hooks/scm/useEdiItemMap.ts --ext .ts,.tsx --max-warnings=0 && ! grep -nE "items: \[\] as|throw new Error|준비 중입니다\. 통합" src/hooks/useMasterItems.ts src/hooks/masterItems/masterItemsFetcher.ts && ! grep -rnE "0{8}-0{4}-0{4}|\|\| *1\b|catch\(\(\) *=> *null|Number\([^)]*(qty|quantity|on_hand|safety)" src/hooks/useMasterItems.ts src/hooks/masterItems src/hooks/warehouse src/hooks/scm/useEdiItemMap.ts --include=*.ts --include=*.tsx --exclude-dir=__tests__
+attempt: 2
+prior_failure:
+  - 수량을 숫자로 지어내지 않으려고 품목 목록 자체를 비우고 throw 해서, 반환 모양만 지킨 채 owns 밖 품목 선택기를 조용히 빈 화면으로 만들었고 REPORT 에 영향 없음으로 적었다
 open:
   - none
 ---
 
-**먼저 A:/lanes/_K_RULES.md 를 끝의 "금지 목록"까지 읽고 그 규칙·할 일 0~3·REPORT 형식을 그대로 따른다.** REPORT 파일 이름은 REPORT_PGR10-K6a.md. 포그라운드로만, 하위 에이전트 금지, 커밋·push 금지, BOM 없이.
+**먼저 A:/lanes/_K_RULES.md 를 끝의 "금지 목록"까지 읽어라.** REPORT_PGR10-K6a.md 는 덮어쓰지 말고 끝에 "## 2차 보정" 절을 덧붙여라. 포그라운드로만, 하위 에이전트 금지, 커밋·push 금지, BOM 없이. owns 밖 수정 금지. 이미 커밋된 1차 작업(창고 화면)은 아래 항목 외 다시 쓰지 마라.
 
-대상 화면: warehouse/lists/master, warehouse/lists/[id], warehouse/serials, warehouse/shorts, warehouse/transactions, warehouse/[[...slug]](거래처·지점 이동·입출고·대시보드 분기).
-- 재고 이동은 stock-movements 기록으로만(잔액 stock-balances 를 화면에서 직접 고치지 마라). 이동 생성 API 가 없거나 readOnly 면 그 버튼은 "준비 중".
-- 창고 용량 검증·부족재고 집계처럼 서버 계산이 필요한 것은 자원이 없으면 "준비 중" + 자원 보강 필요 표.
-- 수량은 numeric 문자열 — Number 로 바꿔 계산하지 말고 표시만.
-- verify 마지막 grep 은 owns 경로 운영 코드 전체를 본다. 기존 줄이 걸려도 owns 안이면 고쳐라. 문자열을 쪼개 피하지 마라.
+## 할 일 (실패하는 시험 먼저)
+0. 새 시험 src/components/warehouse/__tests__/masterItemsPicker.ui.test.tsx 를 먼저 쓴다(지금 코드로 실패해야 한다): v2 items 2건(sku·name)을 주면 useMasterItems().items 가 2건이고 item_name·sku_code 가 그 값이다. fetchMasterData 도 같은 2건을 돌려주고 throw 하지 않는다. 같은 파일에 1차에서 빠진 수정(PATCH) 시험 3건 — items·parties·stock-locations 수정 버튼 클릭 → PATCH 본문에 바꾼 값과 row_version 이 실린다.
+1. masterItemsFetcher.ts: Item 타입의 quantity·safety_stock 을 string | null(numeric 문자열 그대로), status 를 '정상'|'부족'|'품절'|null, price 는 선택 그대로(채우지 않음). listId·listName 은 창고 구분이 없으면 '' 가 아니라 null 허용 타입으로. fetchMasterData 는 items 를 v2 items 행으로 채운다(id, item_name=name, sku_code=sku, unit=uom 코드 — uoms 를 이미 읽는 함수가 hooks/warehouse 에 있으면 재사용, 없으면 null). 수량은 stock-balances 를 이미 읽는 헬퍼가 있으면 품목별 on_hand 를 문자열 그대로(합산이 필요하면 BigInt 가 아닌 소수 문자열이므로 하지 말고 null), 없으면 null. throw 삭제.
+2. useMasterItems.ts: items 를 1 과 같은 매핑으로 채운다. "준비 중" 정보 토스트 삭제(오류 토스트는 유지). addItem·editItem·deleteItem 은 기존대로 false 를 돌려주되 토스트 문구는 그대로 둬도 된다.
+3. 타입이 바뀌어 tsc 가 깨지는 owns 안 호출부(RequisitionFormModal·Bom*·useEdiItemMap·EdiItemMapRowDialog·MasterItemTable·MasterItemForm)는 **타입만 맞춘다** — 수량·안전재고가 null 이면 "-" 표시, 계산하던 곳은 null 이면 건너뜀. 동작·문구·레이아웃 재작성 금지. 깨지지 않는 파일은 손대지 마라.
+4. useEdiItemMap.ts: catch 에서 console.error 만 하지 말고 오류 상태를 세워 다이얼로그에 보인다(반환 키 유지, error 추가).
+5. REPORT 2차 절: 1차의 items "옮김"·호출부 "영향 없음"이 틀렸던 점 정정, useItemTable(마운트처 없음)이 여전히 빈 값임을 명시, uoms 연동 주장의 근거 파일:줄. 바꾼 파일:줄, 시험 이름, verify 각 명령 exit code·통과 수 원문.
