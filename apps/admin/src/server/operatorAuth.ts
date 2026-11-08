@@ -26,7 +26,7 @@ export interface OperatorProfile {
 export interface OperatorSession {
   uid: string;
   operatorId?: string;
-  email: string;
+  email: string | null;
   role: string;
   sessionToken: string;
   superAdmin?: boolean;
@@ -88,7 +88,8 @@ export async function authenticateOperator(req: Request, opts?: { mfaPending?: b
   const user = await verifiedUser(token);
   const aal = user.payload.aal;
   if (aal !== 'aal1' && aal !== 'aal2') throw new OperatorError(403, 'AUTH_MFA_REQUIRED', 'MFA_REQUIRED');
-  const client = await getPool().connect().catch(() => { throw new OperatorError(503, 'AUTH_UNAVAILABLE'); });
+  const client = await Promise.resolve().then(() => getPool().connect())
+    .catch(() => { throw new OperatorError(503, 'AUTH_UNAVAILABLE'); });
   try {
     const identity = await resolveIdentity(client, user.id);
     if (!identity.operator || identity.operator.status !== 'ACTIVE') throw new OperatorError(403, 'AUTH_FORBIDDEN');

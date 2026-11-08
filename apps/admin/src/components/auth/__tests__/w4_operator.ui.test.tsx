@@ -113,6 +113,21 @@ describe('W4 operator actual UI', () => {
 });
 
 describe('operator session races', () => {
+  it('keeps the company form mounted and explains a failed context lookup', async () => {
+    await signInOperator('operator@example.test', 'test-password');
+    elevated = true;
+    await render(<AuthProvider><div data-testid="protected">protected</div></AuthProvider>);
+    const original = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => path.startsWith('/api/v2/operator/context?')
+      ? Response.json({ code: 'AUTH_UNAVAILABLE' }, { status: 503 }) : original(path, init)));
+    await input('회사 UUID', companyId);
+    await submit('회사 선택');
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('회사를 확인할 수 없습니다.');
+    expect(host.querySelector<HTMLInputElement>('[name="companyId"]')?.value).toBe(companyId);
+    expect(host.querySelector('[data-testid="protected"]')).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('[name="companyId"]'));
+  });
+
   it('deduplicates concurrent identity refreshes, including the refresh-token request', async () => {
     await signInOperator('operator@example.test', 'test-password');
     calls = [];

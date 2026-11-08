@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as jose from 'jose';
 import { verifyAdmin } from './api-auth';
 import { POST as identityPost } from '../app/api/v2/operator/me/route';
@@ -26,6 +26,7 @@ beforeAll(async () => {
   delete process.env.SUPABASE_JWKS_URL;
 });
 afterAll(() => { process.env = originalEnv; });
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 beforeEach(() => {
   db.connect.mockReset().mockResolvedValue(db);
   db.query.mockReset().mockResolvedValue({ rows: [{ identity: { operator: { id: operatorId, status: 'ACTIVE' }, memberships: [] } }] });
@@ -130,6 +131,31 @@ describe('both admin entrances use the real common JWT verifier', () => {
 });
 
 describe('same-origin operator identity BFF', () => {
+  it('signs in with a minimal AAL1 profile and rejects a provider account switch during reauthentication', async () => {
+    vi.stubEnv('SUPABASE_URL', issuer);
+    vi.stubEnv('SUPABASE_ANON_KEY', 'test-public-anon');
+    const access = await token({ aal: 'aal1' });
+    const provider = vi.fn().mockResolvedValue(Response.json({ access_token: access, refresh_token: 'test-refresh' }));
+    vi.stubGlobal('fetch', provider);
+    const response = await identityPost(new Request('http://localhost/api/v2/operator/me', {
+      method: 'POST', body: JSON.stringify({ action: 'signin', email: 'operator@example.test', password: 'test-password' }),
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ authUserId: uid, operatorId, displayName: null, status: 'ACTIVE', aal: 'aal1', operatorMfaOk: false });
+    expect(response.cookies.get('cobil_operator_access')).toMatchObject({ value: access, httpOnly: true, sameSite: 'strict', path: '/' });
+    expect(response.cookies.get('cobil_operator_refresh')?.httpOnly).toBe(true);
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(provider.mock.calls[0][1].body)).toEqual({ email: 'operator@example.test', password: 'test-password' });
+    provider.mockResolvedValue(Response.json({ access_token: await token({ sub: operatorId }), refresh_token: 'other-refresh' }));
+    const rejected = await identityPost(new Request('http://localhost/api/v2/operator/me', {
+      method: 'POST', headers: { authorization: `Bearer ${await token({ email: 'operator@example.test' })}` },
+      body: JSON.stringify({ action: 'reauth', password: 'test-password' }),
+    }));
+    expect(rejected.status).toBe(401);
+    expect(rejected.headers.get('set-cookie')).toBeNull();
+    expect(await rejected.json()).toMatchObject({ error: 'AUTH_INVALID' });
+  });
+
   it('rejects cross-site requests without modifying existing cookies', async () => {
     const response = await identityPost(new Request('http://localhost/api/v2/operator/me', {
       method: 'POST', headers: { origin: 'https://other.test' }, body: '{}',

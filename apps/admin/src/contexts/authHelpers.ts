@@ -16,7 +16,7 @@ const en: Record<string, string> = {
   '기기 분실 복구는 준비 중입니다. 담당자에게 문의해 주세요.': 'Device recovery is pending. Contact support.',
   '회사 UUID': 'Company UUID', '회사 선택': 'Select company', '회사 다시 선택': 'Change company',
   '회사를 확인할 수 없습니다. UUID와 연결 상태를 확인해 주세요.': 'Company unavailable. Check the UUID and connection.',
-  '보안 확인': 'Security verification', '다음': 'Next', '확인': 'Confirm', '확인 중...': 'Checking…', '인증 중...': 'Verifying…',
+  '보안 확인': 'Security verification', '비밀번호 확인': 'Verify password', '확인 중…': 'Checking…',
   '5분 안에 비밀번호와 2차 인증 코드를 다시 확인해야 합니다.': 'Confirm your password and authenticator code within five minutes.',
 };
 export function t(key: string) {

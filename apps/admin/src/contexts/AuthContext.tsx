@@ -100,7 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const appUser = operator ? buildAppUser(operator, company) : null;
   return <AuthContext.Provider value={{ currentUser, appUser, loading, operator, company, refreshOperator, selectCompany, clearCompany }}>
     {loading ? <AuthLoadingScreen /> : blocked ? <AuthBlockedScreen onRetry={refreshOperator} onLogout={() => { void logoutOperator().catch(() => {}); }} /> :
-      !operator ? <LoginPage /> : <AdminMfaGate key={`${operator.authUserId}:${epoch}`}>{children}</AdminMfaGate>}
+      !operator ? <LoginPage /> : <AdminMfaGate key={operator.authUserId}><div key={epoch}>{children}</div></AdminMfaGate>}
   </AuthContext.Provider>;
 }
 export const useAuth = () => useContext(AuthContext);

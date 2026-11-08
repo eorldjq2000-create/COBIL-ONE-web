@@ -63,6 +63,10 @@ describe('session entrance and safe errors', () => {
     db.connect.mockRejectedValue(new Error('private database details'));
     await expect(verifyAdmin(request())).rejects.toMatchObject({ status: 503, message: 'AUTH_UNAVAILABLE' });
   });
+  it('also generalizes a synchronous pool initialization failure', async () => {
+    db.connect.mockImplementationOnce(() => { throw new Error('private pool initialization details'); });
+    await expect(verifyAdmin(request())).rejects.toMatchObject({ status: 503, message: 'AUTH_UNAVAILABLE' });
+  });
   it('generalizes identity lookup errors and releases the connection', async () => {
     db.query.mockRejectedValue(new Error('private database details'));
     await expect(verifyAdmin(request())).rejects.toMatchObject({ status: 503 });

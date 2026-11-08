@@ -59,7 +59,7 @@ export function StepUpDialogView(props: StepUpDialogViewProps) {
         <div className="flex justify-end gap-2">
           <button type="button" onClick={props.onCancel} className="min-h-11 rounded border hover:bg-neutral-100 dark:hover:bg-neutral-800 px-4 focus-visible:ring-2">{t('취소')}</button>
           <button type="submit" disabled={props.busy} className="min-h-11 rounded bg-blue-700 hover:bg-blue-800 px-4 text-white focus-visible:ring-2 disabled:opacity-50">
-            {props.busy ? (isPassword ? t('확인 중...') : t('인증 중...')) : (isPassword ? t('다음') : t('확인'))}
+            {props.busy ? (isPassword ? t('확인 중…') : t('인증 중…')) : (isPassword ? t('비밀번호 확인') : t('인증하기'))}
           </button>
         </div>
       </form>

@@ -6,6 +6,6 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: {
     environment: 'jsdom',
-    include: ['src/components/auth/__tests__/w4_operator.ui.test.tsx'],
+    include: ['src/components/auth/__tests__/w4_operator.ui.test.tsx', 'src/components/auth/StepUpDialog.test.tsx'],
   },
 });
