@@ -1,5 +1,7 @@
 "use client";
+
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { auth } from '@/lib/firebase';
@@ -9,16 +11,13 @@ import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { hasPermission } from '@/utils/permissions';
 import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 import FirstDataEmptyState from '@/components/common/FirstDataEmptyState';
-import { useLocalAi } from '@/hooks/useLocalAi';
 import { useMydbDashboard } from '@/hooks/useMydbDashboard';
-import AiSearchTab from '@/components/dashboard/AiSearchTab';
 import CustomDashboardTab from '@/components/dashboard/CustomDashboardTab';
 import DashboardHeader from '@/components/dashboard/DashboardHeader';
 import DashboardCalendar from '@/components/DashboardCalendar';
 import InventoryTab from '@/components/dashboard/InventoryTab';
 import LockedModuleModal from '@/components/dashboard/LockedModuleModal';
 import WeatherParticles from '@/components/dashboard/WeatherParticles';
-import type { MascotMood } from '@/components/dashboard/Mascot3D';
 import { OnboardingCard } from '@/components/dashboard/OnboardingCard';
 import { DashboardTabs } from './DashboardTabs';
 import { DashboardWeatherStyles } from './DashboardWeatherStyles';
@@ -26,9 +25,11 @@ import { UnassignedUserState } from './UnassignedUserState';
 import { useDashboardGreeting } from './useDashboardGreeting';
 import { useDashboardShortcutClick } from './useDashboardShortcutClick';
 import { useDashboardShortcuts } from './useDashboardShortcuts';
-import { useMascotDrag } from './useMascotDrag';
-import { useMascotMoodCycler } from './useMascotMoodCycler';
-import { useMascotSearchReaction } from './useMascotSearchReaction';
+
+const LocalAiDashboardTab = dynamic(
+  () => import('@/components/LocalAiDashboardTab'),
+  { ssr: false }
+);
 
 export function DashboardContent() {
   const router = useLocalizedRouter();
@@ -36,14 +37,11 @@ export function DashboardContent() {
   const { t } = useLanguage();
   const { isDemoMode } = useFeatureFlags();
   const lang = (useParams()?.lang as string) || 'ko';
-  const localAi = useLocalAi();
   const dashboard = useMydbDashboard();
-  const [mascotMood, setMascotMood] = useState<MascotMood>('idle');
   const [lockedModule, setLockedModule] = useState<{ id: string; name: string } | null>(null);
   const [mounted, setMounted] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const greetingMessage = useDashboardGreeting(dashboard.isCEO, t);
-  const mascot = useMascotDrag(dashboard.setMascotBubble);
   const matchedShortcuts = useDashboardShortcuts(dashboard.lists, dashboard.searchQuery);
   const handleShortcutClick = useDashboardShortcutClick({
     appUser,
@@ -54,24 +52,6 @@ export function DashboardContent() {
   });
 
   useEffect(() => setMounted(true), []);
-  useMascotSearchReaction({
-    searchQuery: dashboard.searchQuery,
-    matchedShortcuts,
-    isAiActive: localAi.isAiActive,
-    isGenerating: localAi.isGenerating,
-    response: localAi.response,
-    setIsSearching: dashboard.setIsSearching,
-    setMascotMood,
-    setMascotBubble: dashboard.setMascotBubble,
-  });
-  useMascotMoodCycler({
-    isDraggingMascot: mascot.isDraggingMascot,
-    isSearching: dashboard.isSearching,
-    isAiActive: localAi.isAiActive,
-    t,
-    setMascotMood,
-    setMascotBubble: dashboard.setMascotBubble,
-  });
 
   if (appUser?.role === 'personal' || !appUser?.company_code) {
     return (
@@ -79,7 +59,6 @@ export function DashboardContent() {
         t={t}
         onSignOut={() => {
           if (auth) auth.signOut();
-          // 로그아웃 시 인증 세션 및 클라이언트 캐시 완전 초기화를 위해 전체 새로고침 유지
           window.location.href = '/login';
         }}
       />
@@ -134,25 +113,20 @@ export function DashboardContent() {
         />
       </div>
       {dashboard.dashboardTab === 'ai' && (
-        <AiSearchTab
+        <LocalAiDashboardTab
           weather={dashboard.weather}
           isSearching={dashboard.isSearching}
-          mascotDrag={mascot.mascotDrag}
-          dragContainerRef={mascot.dragContainerRef}
-          handlePointerDown={mascot.handlePointerDown}
-          handlePointerMove={mascot.handlePointerMove}
-          handlePointerUp={mascot.handlePointerUp}
+          setIsSearching={dashboard.setIsSearching}
           mascotBubble={dashboard.mascotBubble}
-          mascotMood={mascotMood}
-          isDraggingMascot={mascot.isDraggingMascot}
-          fileInputRef={fileInputRef}
+          setMascotBubble={dashboard.setMascotBubble}
           searchQuery={dashboard.searchQuery}
           setSearchQuery={dashboard.setSearchQuery}
           matchedShortcuts={matchedShortcuts}
           handleShortcutClick={handleShortcutClick}
           appUser={appUser}
-          localAi={localAi}
           lists={dashboard.lists}
+          fileInputRef={fileInputRef}
+          t={t}
         />
       )}
       {dashboard.dashboardTab === 'custom' && <CustomDashboardTab inventoryTabProps={inventoryTabProps} />}
