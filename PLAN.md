@@ -88,7 +88,9 @@ owns:
   - "tests/pg/w4_c_files.test.ts"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. git -C A:/lanes/pgr2int ls-files로 추적 파일 전체를 읽고 가입·직원가입·회사합류·메일 action·MFA 복구·로그인·mobile/settings·callback의 정확한 35파일을 추출했다. Get-Content useAuthState.ts와 AuthContext.tsx에서 기존 Supabase 프로필·회사선택을, rg -n signUp·refreshSession·TOKEN_REFRESHED·401 검색 src/contexts/auth src/lib/v2 에서 갱신 분산을 확인했다. Get-Content JoinCompanyContent.tsx와 register hooks에서 남은 Firebase와 옛 회사 API를 확인했다. git ls-files db/migrations와 src/app/api/v2 목록의 최종 SQL은0033이며 신규 onboarding, flags 및0034와 w4 시험은 제안 경로다. Get-Content로 파일 upload 라우트가 R2 모드에서404를 반환함을 확인했고 이 정확한 경로를 C의 선행 통합 소유로 추가했다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native -c vitest.ui.config.mts && npx.cmd vitest run --configLoader native src/contexts src/lib src/hooks src/components && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd playwright test tests/e2e/w4/c.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "코덱스가 세 번 연속 사용 한도로 중단(01:15·06:15). 작업물은 wip 커밋 3개에 누적돼 있다. 최종 검증 전."
 open:
   - "실제 Supabase 로그인·메일 action·MFA E2E는 기존 보고서에서도 미실행이다. 로컬 환경이 없으면 완료로 판정하지 않는다."
   - "회사 생성 bootstrap API는 현 추적 목록에 없으므로 이 계약의 최소 서버 선행 작업으로 명시했다. B의 무료 권리 정책과 AD 감사 SQL 인계가 필요하다."
@@ -184,3 +186,9 @@ Firebase 전체 시작/종료와 C owns의 정확한 제거 집합을 구분한�
 필수 환경·클릭·인계가 없으면 미실행/차단이다. 이번 기반 부분 통과를 C 전체/R 완료로 보고하지 않는다.
 서버 연결 최종 승인은 클로드 주관 security-audit run-1~3 순차 완료·각 두 검증기 통과 후다. 감사 미수행을 통과로 쓰지 않는다.
 
+
+## 이어받기 (attempt 2, 안티) — 이 절만 하면 된다
+앞선 코덱스가 사용 한도로 세 번 중단한 작업을 이어받는다. 설계 문서는 읽지 마라.
+1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 '할 일' 중 남은 항목만 끝까지 구현한다.
+2. 화면 연결 증거는 실제 클릭이어야 한다 — Playwright 에서 page.route·route.fulfill·page.evaluate(fetch)로 /api/v2 를 꾸미지 마라. 로컬 Supabase 를 띄울 수 없으면 E2E 는 "미실행"으로 적는다. WSL 종료·Docker 재시작 금지.
+3. 단위 전체 `npx vitest run`·UI 전체·PG 전체·tsc·check_i18n·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
