@@ -35,7 +35,9 @@ owns:
   - "REPORT_W4_A-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. git -C A:/lanes/pgr2int ls-files src/server/resources/domains/hr_approval_appr.ts src/server/engines/approval src/app/api/v2/engines/approval 및 rg -n -e 'processActDecision' -e 'amount_krw' src/server/engines/approval/act.ts src/server/engines/approval/submit.ts 실행으로 기존 submit/inbox/act와 금액 입력 소비를 확인했다. Get-Content로 hr_approval_appr.ts, submit.ts, act.ts, decision.ts, types.ts와 pgr7_approval_generic.test.ts를 읽었다. form/snapshot/definition/delegation/completion/documentAccess/schema 모듈, forms/definitions route, w4_a 시험과 fixture, REPORT는 새 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native src/server/engines/approval && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts w4_a_ && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts pgr7_approval pgr3_7_approval pgr8_r3_workflows && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness && npm.cmd audit --omit=dev --json"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "코덱스가 사용 한도로 세 번 중단(00:48·01:15·06:14). 작업물은 wip 커밋에 누적. 최종 검증 전."
 open:
   - "C가 양식/스냅샷/원문 연결 SQL·RLS·권한·등록·공용 문서/자원 우회 차단을 직렬 반영해야 한다. 공유 registry/types와 마이그레이션은 소유하지 않고 REPORT에 SQL·정의를 제출한다."
   - "I의 실사 CFO 2차 승인과 P의 발주 발행을 동일 client 완료 함수로 인계받는다. F/H 등 나머지 원문 종류는 해당 소유자 합류 전 차단하며 결재만 APPROVED로 만들지 않는다."
@@ -114,3 +116,10 @@ npm.cmd audit --omit=dev --json 시작/종료 결과와 raw exit code를 비교�
 REPORT에 변경 파일·명령/exit code·Test Files/Tests/skip·HTTP/PG 전후·호출부·상태표·C SQL/정의·I/P/F/H 합류/차단과 실패 원문 보존을 적는다.
 양식→상신→순차/병렬→대결→반려/회수/승인→원 업무 확정까지 실제 PG 증거가 있어야 해당 흐름 통과다. 서버 부분 통과는 UI 4개 연결·옛 route 8개 삭제 완료가 아니다.
 서버 연결 이정표는 클로드 주관 security-audit run-1~3 순차 완료와 각 회차 두 검증기 통과 증거가 모두 있어야 최종 승인한다.
+
+
+## 이어받기 (attempt 2, 안티) — 이 절만 하면 된다
+앞선 코덱스가 사용 한도로 중단한 작업을 이어받는다. 설계 문서는 읽지 마라.
+1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 할 일 중 남은 항목만 끝까지 구현한다.
+2. 시험은 실제 HTTP+PG 로. Playwright 가 있다면 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
+3. 단위 전체 `npx vitest run`·src/server·PG 전체·tsc·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
