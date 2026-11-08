@@ -12,6 +12,7 @@ export const GET = defineRoute({
   method: 'GET',
   action: 'read',
   resourceType: 'year_end_settlement',
+  requireMfa: true,
   schema: GetYearEndQuerySchema,
   readOnly: true,
   handler: async (ctx) => {

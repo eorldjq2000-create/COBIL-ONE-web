@@ -28,6 +28,7 @@ export const payrollResources = [
     updateSchema: z.object({ formula_version: text }).partial().strict(),
     documentType: 'PAY',
     docDateColumn: 'period_start',
+    requireMfa: true,
     hiddenColumns: ['input_snapshot'],
     initialStatus: 'DRAFT',
     transitions: {
@@ -52,6 +53,7 @@ export const payrollResources = [
     calculation_snapshot: json,
   }).strict(), {
     readOnly: true,
+    requireMfa: true,
     hiddenColumns: ['encrypted_bank_account', 'calculation_snapshot'],
     listColumns: ['payroll_run_id', 'employee_id', 'attribution_month', 'payment_date',
       'taxable_total_krw', 'non_taxable_total_krw', 'gross_amount_krw',
@@ -66,6 +68,7 @@ export const payrollResources = [
     basis_snapshot: json,
   }).strict(), {
     readOnly: true,
+    requireMfa: true,
     hiddenColumns: ['basis_snapshot'],
     listColumns: ['payroll_result_id', 'pay_component_id', 'amount_krw',
       'created_at', 'updated_at', 'created_by'],

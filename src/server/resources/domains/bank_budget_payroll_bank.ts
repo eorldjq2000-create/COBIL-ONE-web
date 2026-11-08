@@ -33,6 +33,7 @@ export const bankResources = [
   // 필수 암호문/해시는 범용 JSON 입력으로 받을 수 없다.
   resource('bank_account', bankAccount, {
     readOnly: true,
+    requireMfa: true,
     hiddenColumns: ['account_ciphertext', 'account_hmac'],
     initialStatus: 'ACTIVE',
     editableStatuses: ['ACTIVE'],

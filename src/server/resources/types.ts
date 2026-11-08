@@ -5,6 +5,7 @@ export interface ResourceDef {
   table: string; // app 스키마 테이블, 예 'party'
   resourceType: string; // can() 의 type, 예 'party'
   readOnly?: boolean; // 읽기 전용 자원(POST/PATCH/transition/cancel 차단)
+  requireMfa?: boolean; // MFA(AAL2) 추가 인증 요구 여부
   hiddenColumns?: readonly string[]; // 응답 및 멱등 저장에서 항상 숨길 열 목록
   createSchema: z.ZodObject<any>; // 생성 시 받는 열만, 키 = 열 이름
   updateSchema?: z.ZodObject<any>; // 없으면 수정 불가(405)

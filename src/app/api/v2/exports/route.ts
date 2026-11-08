@@ -22,6 +22,7 @@ export const POST = defineRoute({
   method: 'POST',
   action: 'manage',
   resourceType: 'data_export',
+  requireMfa: true,
   schema: CreateExportSchema,
   successStatus: 201,
   handler: async (ctx) => {

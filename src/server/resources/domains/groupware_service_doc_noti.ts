@@ -151,6 +151,7 @@ export const groupwareDocNotiResources: ResourceDef[] = [
     name: 'device-tokens',
     table: 'device_token',
     resourceType: 'device_token',
+    requireMfa: true,
     hiddenColumns: ['token'],
     createSchema: deviceTokenCreate,
     updateSchema: updateOf(deviceTokenCreate, [

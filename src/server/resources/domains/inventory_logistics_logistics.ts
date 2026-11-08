@@ -65,6 +65,7 @@ export const logisticsResources: ResourceDef[] = [
     name: 'drivers',
     table: 'driver',
     resourceType: 'driver',
+    requireMfa: true,
     hiddenColumns: ['phone_ciphertext'],
     createSchema: driverCreate,
     updateSchema: driverCreate.partial().strict(),

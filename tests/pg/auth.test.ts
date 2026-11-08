@@ -83,6 +83,22 @@ describe('src/server/auth/ & Item 7: 토큰 검증 규격', () => {
     expect(res.status).toBe(401);
   });
 
+  it('exp 가 과거인 토큰 401 거부', async () => {
+    const past = Math.floor(Date.now() / 1000) - 120;
+    const token = await new jose.SignJWT({ email: 'user@example.com' })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setSubject(crypto.randomUUID())
+      .setAudience(testAudience)
+      .setIssuer(testIssuer)
+      .setIssuedAt(past - 3600)
+      .setExpirationTime(past)
+      .sign(privateKey);
+
+    await expect(verifyAccessToken(token)).rejects.toThrow();
+    const res = await dummyRoute(makeAuthReq(token));
+    expect(res.status).toBe(401);
+  });
+
   it('다른 iss 토큰 401 거부', async () => {
     const token = await new jose.SignJWT({ email: 'user@example.com' })
       .setProtectedHeader({ alg: 'RS256' })

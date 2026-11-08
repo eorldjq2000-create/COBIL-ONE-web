@@ -34,6 +34,7 @@ export async function GET(
     method: 'GET',
     action: 'read',
     readOnly: true,
+    requireMfa: Boolean(def.requireMfa),
     resourceType: def.resourceType,
     handler: async (ctx) => {
       const url = new URL(ctx.req.url);
@@ -130,6 +131,7 @@ export async function POST(
     method: 'POST',
     action: 'create',
     resourceType: def.resourceType,
+    requireMfa: Boolean(def.requireMfa),
     schema: def.createSchema,
     successStatus: 201,
     handler: async (ctx) => {

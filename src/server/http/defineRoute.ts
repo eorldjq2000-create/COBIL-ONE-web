@@ -6,16 +6,19 @@ import { withRequest } from '../db/withRequest';
 import { withReadRequest } from '../db/withReadRequest';
 import { can, PermissionGrant } from '../authz/can';
 import { RouteDefinition, RouteContext } from './types';
+import { requireAal2 } from '../auth/requireAal2';
 import { HttpError, formatErrorResponse } from './errors';
 import { computeRequestHash, acquireOrWaitIdempotentRecord, saveIdempotentRecord } from './idempotency';
 import { handleImpersonatedRoute } from '../impersonation/routeGuard';
 
-export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefinition<TInput, TOutput>) {
+export type RouteDefinitionWithMfa<TInput = any, TOutput = any> = RouteDefinition<TInput, TOutput> & {
+  requireMfa?: boolean;
+};
+
+export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefinitionWithMfa<TInput, TOutput>) {
   return async (req: Request, context?: { params?: Promise<any> | any }): Promise<Response> => {
     try {
-      if (definition.method && req.method !== definition.method) {
-        return formatErrorResponse(405, 'METHOD_NOT_ALLOWED', '지원하지 않는 HTTP 메소드입니다');
-      }
+      if (definition.method && req.method !== definition.method) return formatErrorResponse(405, 'METHOD_NOT_ALLOWED', '지원하지 않는 HTTP 메소드입니다');
       const authHeader = req.headers.get('authorization');
       if (!authHeader || !authHeader.startsWith('Bearer ')) {
         return formatErrorResponse(401, 'UNAUTHORIZED', '인증 토큰이 누락되었습니다');
@@ -27,16 +30,13 @@ export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefini
       } catch {
         return formatErrorResponse(401, 'UNAUTHORIZED', '유효하지 않거나 만료된 토큰입니다');
       }
+      if (definition.requireMfa) requireAal2(authUser);
       const companyId = req.headers.get('x-company-id');
-      if (!companyId) {
-        return formatErrorResponse(400, 'BAD_REQUEST', '회사 식별자(x-company-id)가 누락되었습니다');
-      }
+      if (!companyId) return formatErrorResponse(400, 'BAD_REQUEST', '회사 식별자(x-company-id)가 누락되었습니다');
       const branchId = req.headers.get('x-branch-id') || null;
       const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
       const idempotencyKey = req.headers.get('idempotency-key') || req.headers.get('Idempotency-Key');
-      if (isWrite && !idempotencyKey) {
-        return formatErrorResponse(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요합니다');
-      }
+      if (isWrite && !idempotencyKey) return formatErrorResponse(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요합니다');
       let rawText = '';
       let input: any = undefined;
       if (isWrite) {

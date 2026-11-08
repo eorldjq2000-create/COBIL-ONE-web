@@ -7,6 +7,7 @@ const getFilingDetail = defineRoute({
   action: 'read',
   resourceType: 'withholding_filing',
   readOnly: true,
+  requireMfa: true,
   handler: async (ctx) => {
     const { client, companyId, params } = ctx;
     const { id } = params as { id: string };

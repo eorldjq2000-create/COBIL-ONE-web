@@ -40,6 +40,7 @@ export const expenseResources = [
   }),
   resource('corporate_card', corporateCard, {
     updateSchema: corporateCard.pick({ holder_member_id: true }).partial().strict(),
+    requireMfa: true,
     hiddenColumns: ['card_token', 'masked_card_no'],
     initialStatus: 'ACTIVE',
     editableStatuses: ['ACTIVE'],

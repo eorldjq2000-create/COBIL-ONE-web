@@ -7,6 +7,7 @@ export const POST = defineRoute({
   method: 'POST',
   action: 'approve',
   resourceType: 'bank_reconciliation',
+  requireMfa: true,
   schema: UnmatchSchema,
   handler: (ctx) => unmatchTransaction(ctx, transactionId(ctx.params), ctx.input.reason),
 });

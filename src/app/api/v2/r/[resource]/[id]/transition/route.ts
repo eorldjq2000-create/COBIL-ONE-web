@@ -66,6 +66,7 @@ export async function POST(
     method: 'POST',
     action,
     resourceType: def.resourceType,
+    requireMfa: Boolean(def.requireMfa),
     schema: TransitionSchema,
     successStatus: 200,
     handler: async (ctx) => {

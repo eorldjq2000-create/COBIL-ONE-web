@@ -7,5 +7,6 @@ export const GET = defineRoute({
   action: 'read',
   resourceType: 'bank_reconciliation',
   readOnly: true,
+  requireMfa: true,
   handler: (ctx) => listCandidates(ctx, transactionId(ctx.params)),
 });

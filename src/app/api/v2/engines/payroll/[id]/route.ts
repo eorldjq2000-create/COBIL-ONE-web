@@ -7,6 +7,7 @@ const route = defineRoute({
   action: 'read',
   resourceType: 'payroll_result',
   readOnly: true,
+  requireMfa: true,
   handler: async (ctx) => {
     const id = parseId(ctx.params.id);
     return readPayroll(ctx, id);
