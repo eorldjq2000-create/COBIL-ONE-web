@@ -10,6 +10,7 @@ export const productionOrderResource: ResourceDef = {
   name: 'production-orders',
   table: 'production_order',
   resourceType: 'production_order',
+  readOnly: true, // 전용 완료에서 수불·실적·WIP를 함께 게시해야 한다.
   documentType: 'PRD',
   createSchema: z.object({
     item_id: uuid(),
@@ -37,6 +38,7 @@ export const productionOperationResource: ResourceDef = {
   name: 'production-operations',
   table: 'production_operation',
   resourceType: 'production_operation',
+  readOnly: true,
   createSchema: z.object({
     production_order_id: uuid(),
     operation_no: int4(),
@@ -59,6 +61,7 @@ export const productionMaterialResource: ResourceDef = {
   name: 'production-materials',
   table: 'production_material',
   resourceType: 'production_material',
+  readOnly: true,
   createSchema: z.object({
     production_order_id: uuid(),
     item_id: uuid(),
@@ -79,6 +82,7 @@ export const productionOutputResource: ResourceDef = {
   name: 'production-outputs',
   table: 'production_output',
   resourceType: 'production_output',
+  readOnly: true,
   createSchema: z.object({
     production_order_id: uuid(),
     item_id: uuid(),
@@ -113,6 +117,7 @@ export const costRunResource: ResourceDef = {
   name: 'cost-runs',
   table: 'cost_run',
   resourceType: 'cost_run',
+  readOnly: true, // 계산은 엔진, POSTED는 F의 원자 전표 경계를 거친다.
   documentType: 'CST',
   docDateColumn: 'period_end',
   hiddenColumns: ['input_snapshot'],

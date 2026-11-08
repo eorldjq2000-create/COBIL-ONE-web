@@ -8,6 +8,7 @@ export const bomResource: ResourceDef = {
   name: 'boms',
   table: 'bom',
   resourceType: 'bom',
+  readOnly: true, // W4 전용 저장/승인만 허용한다.
   createSchema: z.object({
     item_id: uuid(),
     revision: text(),
@@ -48,6 +49,7 @@ export const routingResource: ResourceDef = {
   name: 'routings',
   table: 'routing',
   resourceType: 'routing',
+  readOnly: true,
   createSchema: z.object({ code: text(), revision: text(), item_id: opt(uuid()) }).strict(),
   listColumns: ['code', 'revision', 'status', 'item_id'],
   filters: ['code', 'status', 'item_id'],
@@ -58,6 +60,7 @@ export const routingOperationResource: ResourceDef = {
   name: 'routing-operations',
   table: 'routing_operation',
   resourceType: 'routing_operation',
+  readOnly: true, // 승인된 부모의 공정행 변경을 차단한다.
   createSchema: z.object({
     routing_id: uuid(),
     sequence_no: int4(),
