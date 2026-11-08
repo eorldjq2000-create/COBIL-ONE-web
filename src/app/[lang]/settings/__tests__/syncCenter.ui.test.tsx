@@ -21,9 +21,20 @@ vi.mock('@/contexts/OfflineSyncQueueContext', () => ({
   useOfflineSyncQueueContext: () => mockContext,
 }));
 
+vi.mock('@/lib/v2/auth', () => ({
+  getAccessToken: vi.fn(async () => 'test-token'),
+}));
+
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+}));
+
+const TEST_USER = '22222222-2222-4222-8222-222222222222';
+const TEST_COMPANY = '33333333-3333-4333-8333-333333333333';
+
 let mockQueueStorage: PendingAction[] = [];
 vi.mock('idb-keyval', () => ({
-  get: vi.fn(async () => mockQueueStorage),
+  get: vi.fn(async (key: string) => (key === 'cobil_offline_sync_queue' ? [] : mockQueueStorage)),
   set: vi.fn(async (_key: string, val: any) => { mockQueueStorage = val; }),
 }));
 
@@ -86,6 +97,8 @@ describe('SyncCenter UI & Offline Queue Idempotency Tests', () => {
       collectionName: 'journal-entries',
       data: { description: '오프라인 전표' },
       timestamp: Date.now(),
+      authUserId: TEST_USER,
+      companyId: TEST_COMPANY,
     };
 
     const resId = await executeV2Flush(action, action.data);
@@ -113,13 +126,15 @@ describe('SyncCenter UI & Offline Queue Idempotency Tests', () => {
       collectionName: 'journal-entries',
       data: { description: '충돌 전표' },
       timestamp: Date.now(),
+      authUserId: TEST_USER,
+      companyId: TEST_COMPANY,
     };
 
     mockQueueStorage = [action];
     let capturedQueue: PendingAction[] = [];
     const setPendingQueue = vi.fn((q: PendingAction[]) => { capturedQueue = q; });
 
-    await processFlush(setPendingQueue);
+    await processFlush(setPendingQueue, { authUserId: TEST_USER, companyId: TEST_COMPANY });
 
     await waitFor(() => {
       expect(capturedQueue.length).toBe(1);
@@ -127,5 +142,28 @@ describe('SyncCenter UI & Offline Queue Idempotency Tests', () => {
       expect(capturedQueue[0].conflict).toBe(true);
       expect(capturedQueue[0].conflictError).toContain('409');
     });
+  });
+
+  it('토큰 없을 때 재전송 안 하고 데이터 보존', async () => {
+    const { getAccessToken } = await import('@/lib/v2/auth');
+    vi.mocked(getAccessToken).mockResolvedValueOnce(null as any);
+    const fetchSpy = vi.fn();
+    global.fetch = fetchSpy as any;
+    const action: PendingAction = {
+      id: 'no-token-key',
+      idempotency_key: 'no-token-key',
+      type: 'CREATE',
+      collectionName: 'journal-entries',
+      data: { description: '토큰 없는 전표' },
+      timestamp: Date.now(),
+      authUserId: TEST_USER,
+      companyId: TEST_COMPANY,
+    };
+    mockQueueStorage = [action];
+    const setPendingQueue = vi.fn();
+    await processFlush(setPendingQueue, { authUserId: TEST_USER, companyId: TEST_COMPANY });
+    expect(fetchSpy).toHaveBeenCalledTimes(0);
+    expect(mockQueueStorage).toHaveLength(1);
+    expect(setPendingQueue).not.toHaveBeenCalled();
   });
 });
