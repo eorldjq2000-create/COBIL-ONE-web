@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { apiFetch } from "@/lib/apiClient";
+import { v2Mutate } from "@/lib/v2/client";
+import { useHrScope } from "@/hooks/hr/useHrScope";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -40,33 +41,27 @@ interface UseLeaveDecisionOptions {
 export function useLeaveDecision(options?: UseLeaveDecisionOptions) {
   const [processingId, setProcessingId] = useState<string | null>(null);
   const { t } = useLanguage();
+  const scope = useHrScope();
 
   const decide = useCallback(
     async (
       leaveId: string,
       action: "APPROVED" | "REJECTED",
-      comment?: string,
-      expectedStepIndex?: number
+      _comment?: string,
+      _expectedStepIndex?: number
     ) => {
+      if (!scope.context.enabled || _comment?.trim() || _expectedStepIndex !== undefined) {
+        toast.error(t("결재 의견·단계 지정은 준비 중입니다."));
+        return false;
+      }
       setProcessingId(leaveId);
       try {
-        const body = buildLeaveDecisionBody(leaveId, action, comment, expectedStepIndex);
-        const res = await apiFetch("/api/approval/approve", {
+        const path = `/api/v2/r/leave-requests/${encodeURIComponent(leaveId)}/transition`;
+        await v2Mutate(path, {
           method: "POST",
-          body: JSON.stringify(body),
+          ...scope.context,
+          body: JSON.stringify({ from: "SUBMITTED", to: action }),
         });
-
-        const data = await res.json().catch(() => null);
-
-        if (!res.ok || data?.success === false) {
-          const fallback =
-            action === "APPROVED"
-              ? t("승인 처리에 실패했습니다.")
-              : t("반려 처리에 실패했습니다.");
-          const errorMsg = data?.error || fallback;
-          toast.error(errorMsg);
-          return false;
-        }
 
         const successMsg =
           action === "APPROVED"
@@ -89,7 +84,7 @@ export function useLeaveDecision(options?: UseLeaveDecisionOptions) {
         setProcessingId(null);
       }
     },
-    [options, t]
+    [options, t, scope.context]
   );
 
   return {

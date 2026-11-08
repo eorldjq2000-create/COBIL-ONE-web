@@ -1,7 +1,5 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { useApiClient } from "@/lib/apiClient";
 import { LeaveMode, LeaveBucket, LeaveGrant } from "@/lib/hr/leaveEntitlement";
 
 export interface BucketBalance {
@@ -54,44 +52,8 @@ export function formatGrantBasis(basis: string): string {
   }
 }
 
-export function useLeaveBalance(targetUid?: string, asOf?: string) {
-  const apiFetch = useApiClient();
-  const [balance, setBalance] = useState<LeaveBalanceData | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchBalance = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const searchParams = new URLSearchParams();
-      if (targetUid) searchParams.set("uid", targetUid);
-      if (asOf) searchParams.set("asOf", asOf);
-
-      const qs = searchParams.toString();
-      const url = `/api/hr/leave/balance${qs ? `?${qs}` : ""}`;
-      const res = await apiFetch(url);
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || "연차 잔여 조회에 실패했습니다.");
-      }
-      const data: LeaveBalanceData = await res.json();
-      setBalance(data);
-    } catch (err: any) {
-      setError(err.message || "연차 잔여 조회 중 오류가 발생했습니다.");
-    } finally {
-      setLoading(false);
-    }
-  }, [apiFetch, targetUid, asOf]);
-
-  useEffect(() => {
-    fetchBalance();
-  }, [fetchBalance]);
-
-  return {
-    balance,
-    loading,
-    error,
-    refetch: fetchBalance,
-  };
+export function useLeaveBalance(_targetUid?: string, _asOf?: string) {
+  return { balance: null as LeaveBalanceData | null, loading: false,
+    error: '연차 잔여 계산 준비 중 · 정책 자원 보강이 필요합니다.',
+    refetch: async () => { throw new Error('HR_LEAVE_BALANCE_NOT_AVAILABLE'); } };
 }

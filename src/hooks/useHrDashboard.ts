@@ -1,15 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { isCompanyWideScope, getViewableBranchSet, hasPermission } from "@/utils/permissions";
-import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams, useParams } from "next/navigation";
-import { collection, query, where, getDocs, updateDoc, doc, serverTimestamp, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
-import { useApiClient } from "@/lib/apiClient";
-import { toast } from "sonner";
 import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
-import { DEMO_STAFF, DEMO_PAYROLLS } from "@/lib/demoData";
 import { useHrDashboardUiState } from "./hr/useHrDashboardUiState";
 import { usePayrollLedgerDownload } from "./hr/usePayrollLedgerDownload";
 import { useHrCheckInAction } from "./hr/useHrCheckInAction";
@@ -26,7 +20,6 @@ export function useHrDashboard() {
   const searchParams = useSearchParams();
   const lang = (useParams()?.lang as string) || "ko";
   const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth();
-  const apiFetch = useApiClient();
   const { isDemoMode } = useFeatureFlags();
 
 
@@ -132,21 +125,7 @@ useEffect(() => {
     ? (branchFilter ? [branchFilter] : null)  // 이사 이상: 드롭다운으로 특정 지점 선택 시 그 지점만, 미선택 시 null(전체)
     : (viewableBranches === 'ALL' ? null : Array.from(viewableBranches));
 
-  // Load Settings
-  useEffect(() => {
-    const cc = appUser?.company_code;
-    if (!cc) return;
-    const loadSettings = async () => {
-      try {
-        const d = await getDoc(doc(db, "Companies", cc, "Settings", "Payroll"));
-        if (d.exists()) {
-          setPayrollSettings({ ...defaultPayrollSettings, ...d.data() });
-        }
-      } catch (e) {}
-    };
-    loadSettings();
-  }, [appUser?.company_code]);  const { loadAll } = useHrDashboardLoader({
-    apiFetch,
+  const { loadAll } = useHrDashboardLoader({
     appUser,
     canViewAllPayroll,
     canViewHR,
@@ -176,24 +155,16 @@ useEffect(() => {
   const kst = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
   const targetMonth = payrollFilterMonth || kst.toISOString().slice(0, 7);
 
-  // TanStack Query: Fetch HR Snapshot for the selected month
-  const { data: hrSnapshot, isLoading: isSnapshotLoading } = useQuery({
-    queryKey: ['hrSnapshot', appUser?.company_code, targetMonth],
-    queryFn: async () => {
-      if (!appUser?.company_code) return null;
-      const snap = await getDoc(doc(db, "Companies", appUser.company_code, "hr_snapshots", targetMonth));
-      return snap.exists() ? snap.data() : null;
-    },
-    enabled: !!appUser?.company_code,
-    staleTime: 5 * 60 * 1000, // 5 minutes cache
-  });
+  // 급여 스냅숏 자원이 없어 화면에서 준비 중으로 안내한다.
+  const hrSnapshot = undefined;
+  const isSnapshotLoading = false;
 
-  const toggleBranch = (branch: string) => setExpandedBranches(prev => ({ ...prev, [branch]: prev[branch] !== false ? false : true }));  const { handleCheckIn } = useHrCheckInAction({ apiFetch, appUser, attendances, loadAll, setLoading });  const { handleDownloadPayrollLedger } = usePayrollLedgerDownload({
+  const toggleBranch = (branch: string) => setExpandedBranches(prev => ({ ...prev, [branch]: prev[branch] !== false ? false : true }));  const { handleCheckIn } = useHrCheckInAction({ appUser, attendances, loadAll, setLoading });  const { handleDownloadPayrollLedger } = usePayrollLedgerDownload({
     allStaff,
     checkedBranches,
     employeeAttStats,
     payrollFilterMonth,
     payrollSettings,
     payrolls,
-  });  const { handlePayroll, handleLeave, handleTogglePaid, handleSavePayday } = useHrDashboardActions({ apiFetch, appUser, loadAll, setPayday });  return buildHrDashboardResult({ allStaff, attendanceFilterDate, attendances, branchFilter, canViewAllPayroll, canViewHR, checkedBranches, effectiveBranchFilter, employeeAttStats, expandedBranches, handleCheckIn, handleDownloadPayrollLedger, handleLeave, handlePayroll, handleSavePayday, handleTogglePaid, hrSnapshot, isCheckedIn, isDemoMode, isDirectorOrAbove, isSnapshotLoading, leaveForm, leaveMonth, leaves, ledgerBranch, ledgerEdits, ledgerSelectedMembers, ledgerType, loadAll, loading, myBranch, payStubInitialEdit, payday, payrollFilterMonth, payrollForm, payrollSettings, payrolls, selectedPayroll, setAttendanceFilterDate, setBranchFilter, setCheckedBranches, setLeaveForm, setLeaveMonth, setLedgerBranch, setLedgerEdits, setLedgerSelectedMembers, setLedgerType, setPayStubInitialEdit, setPayday, setPayrollFilterMonth, setPayrollForm, setPayrollSettings, setSelectedPayroll, setShowLeaveForm, setShowLedgerModal, setShowPayStubViewer, setShowPayrollForm, setShowPayrollSettings, showLeaveForm, showLedgerModal, showPayStubViewer, showPayrollForm, showPayrollSettings, switchTab, tab, todayAttendance, todayKST, toggleBranch, uniqueBranches });
+  });  const { handlePayroll, handleLeave, handleTogglePaid, handleSavePayday } = useHrDashboardActions({ appUser, loadAll, setPayday });  return buildHrDashboardResult({ allStaff, attendanceFilterDate, attendances, branchFilter, canViewAllPayroll, canViewHR, checkedBranches, effectiveBranchFilter, employeeAttStats, expandedBranches, handleCheckIn, handleDownloadPayrollLedger, handleLeave, handlePayroll, handleSavePayday, handleTogglePaid, hrSnapshot, isCheckedIn, isDemoMode, isDirectorOrAbove, isSnapshotLoading, leaveForm, leaveMonth, leaves, ledgerBranch, ledgerEdits, ledgerSelectedMembers, ledgerType, loadAll, loading, myBranch, payStubInitialEdit, payday, payrollFilterMonth, payrollForm, payrollSettings, payrolls, selectedPayroll, setAttendanceFilterDate, setBranchFilter, setCheckedBranches, setLeaveForm, setLeaveMonth, setLedgerBranch, setLedgerEdits, setLedgerSelectedMembers, setLedgerType, setPayStubInitialEdit, setPayday, setPayrollFilterMonth, setPayrollForm, setPayrollSettings, setSelectedPayroll, setShowLeaveForm, setShowLedgerModal, setShowPayStubViewer, setShowPayrollForm, setShowPayrollSettings, showLeaveForm, showLedgerModal, showPayStubViewer, showPayrollForm, showPayrollSettings, switchTab, tab, todayAttendance, todayKST, toggleBranch, uniqueBranches });
 }

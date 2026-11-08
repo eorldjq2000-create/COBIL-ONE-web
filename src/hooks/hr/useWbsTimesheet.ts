@@ -1,157 +1,52 @@
-import { useState, useEffect, useCallback } from 'react';
-import { apiFetch } from '@/lib/apiClient';
-import { toast } from 'sonner';
-import { CreateTaskInput } from '@/validators/wbsTimesheet.schema';
+'use client';
 
-export interface WbsProject {
-  id: string;
-  project_name: string;
-  budget: number | null;
-}
+import { z } from 'zod';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { employeeSchema, row, useHrRows } from './useHrRows';
+import { toKstDateString } from '@/lib/kst';
 
-export interface WbsTaskItem {
-  id: string;
-  project_id: string;
-  project_name: string;
-  task_name: string;
-  assignee_uid: string;
-  assignee_name: string;
-  planned_hours: number;
-  actual_hours: number;
-  status: 'OPEN' | 'SUBMITTED' | 'APPROVED';
-  created_at: string;
-  approved_by?: string | null;
-  approved_at?: string | null;
-}
+const projectSchema = z.object({ ...row, name: z.string(), project_code: z.string() });
+const taskSchema = z.object({ ...row, project_id: z.uuid(), title: z.string(),
+  assignee_id: z.uuid().nullable(), planned_minutes: z.number().int().nonnegative().nullable() });
+const timeSchema = z.object({ ...row, member_id: z.uuid(), project_id: z.uuid().nullable(),
+  project_task_id: z.uuid().nullable(), work_date: z.string(), minutes: z.number().int().positive(), status: z.string() });
+export type WbsProject = z.infer<typeof projectSchema>;
+export type WbsTaskItem = z.infer<typeof taskSchema>;
+const createSchema = z.object({ project_id: z.uuid(), title: z.string().trim().min(1),
+  assignee_id: z.uuid(), planned_minutes: z.number().int().nonnegative().max(2147483647) }).strict();
 
 export function useWbsTimesheet() {
-  const [projects, setProjects] = useState<WbsProject[]>([]);
-  const [tasks, setTasks] = useState<WbsTaskItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchTimesheetData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await apiFetch('/api/hr/wbs-timesheet');
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || 'WBS 타임시트 데이터 조회에 실패했습니다');
-      }
-      const data = await res.json();
-      setProjects(data.projects || []);
-      setTasks(data.tasks || []);
-    } catch (err: any) {
-      console.error('[USE_WBS_TIMESHEET_FETCH_ERROR]', err);
-      setError(err.message || 'WBS 타임시트 데이터를 불러오는 중 오류가 발생했습니다');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchTimesheetData();
-  }, [fetchTimesheetData]);
-
-  const createTask = async (payload: Omit<CreateTaskInput, 'action'>) => {
-    try {
-      const res = await apiFetch('/api/hr/wbs-timesheet', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'CREATE_TASK',
-          ...payload,
-        }),
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || '과제 생성에 실패했습니다');
-      }
-      toast.success('신규 WBS 과제가 등록되었습니다');
-      await fetchTimesheetData();
-      return true;
-    } catch (err: any) {
-      toast.error(err.message || '과제 생성 중 오류가 발생했습니다');
-      return false;
-    }
+  const projects = useHrRows('projects', projectSchema);
+  const tasks = useHrRows('project-tasks', taskSchema);
+  const times = useHrRows('timesheets', timeSchema);
+  const employees = useHrRows('employees', employeeSchema);
+  const taskMutation = useV2Mutation('project-tasks', tasks.context);
+  const timeMutation = useV2Mutation('timesheets', times.context);
+  const refresh = async () => { await Promise.all([tasks.refetch(), times.refetch()]); };
+  const createTask = async (input: z.input<typeof createSchema>) => {
+    if (!tasks.context.enabled) throw new Error('회사·지점을 선택하세요.');
+    await taskMutation.mutate(createSchema.parse(input));
+    await tasks.refetch();
   };
-
   const logHours = async (taskId: string, hours: number) => {
-    try {
-      const res = await apiFetch('/api/hr/wbs-timesheet', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'LOG_HOURS',
-          task_id: taskId,
-          hours,
-        }),
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || '공수 기록에 실패했습니다');
-      }
-      toast.success(`공수 ${hours}시간이 기록되었습니다`);
-      await fetchTimesheetData();
-      return true;
-    } catch (err: any) {
-      toast.error(err.message || '공수 기록 중 오류가 발생했습니다');
-      return false;
-    }
+    const task = tasks.data?.find(item => item.id === taskId);
+    const minutes = hours * 60;
+    if (!task || !times.context.enabled || !times.memberId ||
+      !Number.isSafeInteger(minutes) || minutes < 1 || minutes > 1440) throw new Error('과제와 투입 시간을 확인하세요.');
+    await timeMutation.mutate({ member_id: times.memberId, project_id: task.project_id,
+      project_task_id: task.id, work_date: toKstDateString(), minutes });
+    await times.refetch();
   };
-
-  const submitTask = async (taskId: string) => {
-    try {
-      const res = await apiFetch('/api/hr/wbs-timesheet', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'SUBMIT',
-          task_id: taskId,
-        }),
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || '공수 제출에 실패했습니다');
-      }
-      toast.success('공수가 승인 요청(SUBMITTED)되었습니다');
-      await fetchTimesheetData();
-      return true;
-    } catch (err: any) {
-      toast.error(err.message || '공수 제출 중 오류가 발생했습니다');
-      return false;
-    }
+  const transitionTime = async (id: string, to: 'SUBMITTED' | 'APPROVED') => {
+    const item = times.data?.find(item => item.id === id);
+    if (!item || !times.context.enabled ||
+      (to === 'SUBMITTED' ? item.status !== 'DRAFT' : item.status !== 'SUBMITTED')) throw new Error('현재 상태를 확인하세요.');
+    await timeMutation.mutate({ from: item.status, to }, { id, action: 'transition' });
+    await times.refetch();
   };
-
-  const approveTask = async (taskId: string) => {
-    try {
-      const res = await apiFetch('/api/hr/wbs-timesheet', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'APPROVE',
-          task_id: taskId,
-        }),
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || '공수 승인에 실패했습니다');
-      }
-      toast.success('공수가 승인(APPROVED)되었습니다');
-      await fetchTimesheetData();
-      return true;
-    } catch (err: any) {
-      toast.error(err.message || '공수 승인 중 오류가 발생했습니다');
-      return false;
-    }
-  };
-
-  return {
-    projects,
-    tasks,
-    loading,
-    error,
-    refresh: fetchTimesheetData,
-    createTask,
-    logHours,
-    submitTask,
-    approveTask,
-  };
+  return { projects: projects.data ?? [], tasks: tasks.data ?? [], times: times.data ?? [],
+    employees: employees.data ?? [], memberId: times.memberId,
+    loading: projects.loading || tasks.loading || times.loading || employees.loading,
+    error: projects.error || tasks.error || times.error || employees.error,
+    saving: taskMutation.loading || timeMutation.loading, refresh, createTask, logHours, transitionTime };
 }
