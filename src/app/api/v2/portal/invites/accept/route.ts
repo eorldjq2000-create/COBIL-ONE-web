@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { getPool } from '@/server/db/pool';
 import { verifyAccessToken } from '@/server/auth/verifyAccessToken';
-import { formatErrorResponse, HttpError } from '@/server/http/errors';
+import { formatErrorResponse, httpErrorResponse } from '@/server/http/errors';
 import { acceptInviteSchema } from '@/server/portal/w4/schemas';
 import { acceptPortalInvite } from '@/server/portal/w4/invites';
 import { computeRequestHash, acquireOrWaitIdempotentRecord, saveIdempotentRecord } from '@/server/http/idempotency';
@@ -79,7 +79,7 @@ export async function POST(req: Request): Promise<Response> {
       status: 200,
       headers: { 'content-type': 'application/json; charset=utf-8' },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (client) {
       try {
         await client.query('ROLLBACK');
@@ -87,10 +87,7 @@ export async function POST(req: Request): Promise<Response> {
         // ignore rollback failure
       }
     }
-    if (error instanceof HttpError) {
-      return formatErrorResponse(error.status, error.code, error.message);
-    }
-    return formatErrorResponse(500, 'INTERNAL_SERVER_ERROR', '초대 수락 처리 중 오류가 발생했습니다');
+    return httpErrorResponse(error);
   } finally {
     if (client) client.release();
   }

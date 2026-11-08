@@ -46,7 +46,7 @@ describe('W4 U-S: 포털 문서 다운로드 권한 및 민감 열 은닉 검증
 
     const store = getObjectStore();
     const addFile = async (fId: string, name: string, st: string, pId: string | null, pub: string, exp?: string, can?: boolean, cId = env.seed.companyAId) => {
-      if (st === 'AVAILABLE') await store.put(name, Buffer.from(name === 'normal.pdf' ? 'Normal File Content' : `${name} Content`, 'utf-8'));
+      if (st === 'AVAILABLE') await store.put(name, Buffer.from(name === 'normal.pdf' ? 'Normal File Content' : `${name} Content`, 'utf-8'), 'application/pdf');
       await client.query(
         `INSERT INTO app.file_object (id, company_id, bucket, object_key, original_name, mime_type, size_bytes, status)
          VALUES ($1, $2, 'default', $3, $3, 'application/pdf', 100, $4)`,

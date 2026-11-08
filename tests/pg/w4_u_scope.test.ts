@@ -175,7 +175,7 @@ describe('W4 U-S 할 일 1번: 포털 권한 격리 및 타 거래처·회사 �
       method: 'GET',
       url: `/api/v2/portal/orders/${orderCId}`,
       token: tokenA,
-      headers: { 'x-company-id': env.seed.companyBId },
+      companyId: env.seed.companyBId,
     });
     const res = await getOrderDetail(req, { params: Promise.resolve({ id: orderCId }) });
     expect(res.status).toBe(404);

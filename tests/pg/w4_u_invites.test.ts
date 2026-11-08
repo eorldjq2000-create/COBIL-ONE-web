@@ -13,6 +13,17 @@ describe('W4 U-S: 포털 초대·수락·폐기 무결성 검증 (w4_u_invites)'
   let staffToken: string;
   let staffTokenAal1: string;
 
+  const sendInvite = (body?: Record<string, unknown>, token = staffToken) =>
+    createInvite(
+      makeReq({
+        method: 'POST',
+        url: '/api/v2/portal/invites',
+        token,
+        companyId: env.seed.companyAId,
+        body: { party_id: env.seed.partyId, expires_at: new Date(Date.now() + 86400000).toISOString(), ...body },
+      })
+    );
+
   beforeAll(async () => {
     env = await initTestDb('w4_u_invites');
     setPool({ database: env.testDbName, user: 'postgres' });
@@ -29,20 +40,10 @@ describe('W4 U-S: 포털 초대·수락·폐기 무결성 검증 (w4_u_invites)'
   });
 
   it('1. 직원(AAL2)이 유효한 초대 생성 시 201과 단회용 토큰이 발급되고 DB에는 해시만 저장된다', async () => {
-    const expiresAt = new Date(Date.now() + 86400000).toISOString();
-    const res = await createInvite(
-      makeReq({
-        method: 'POST',
-        url: '/api/v2/portal/invites',
-        token: staffToken,
-        companyId: env.seed.companyAId,
-        body: { party_id: env.seed.partyId, expires_at: expiresAt },
-      })
-    );
+    const res = await sendInvite();
     expect(res.status).toBe(201);
     const body = await res.json();
-    expect(body.invite_id).toBeDefined();
-    expect(body.token).toBeDefined();
+    expect(body.invite_id && body.token).toBeTruthy();
 
     const dbRow = (await client.query('SELECT * FROM app.portal_invite WHERE id = $1', [body.invite_id])).rows[0];
     expect(dbRow.status).toBe('PENDING');
@@ -51,40 +52,17 @@ describe('W4 U-S: 포털 초대·수락·폐기 무결성 검증 (w4_u_invites)'
   });
 
   it('2. AAL1 토큰으로 초대 생성 요청 시 MFA_REQUIRED (403) 거부되어야 한다', async () => {
-    const res = await createInvite(
-      makeReq({
-        method: 'POST',
-        url: '/api/v2/portal/invites',
-        token: staffTokenAal1,
-        companyId: env.seed.companyAId,
-        body: { party_id: env.seed.partyId, expires_at: new Date(Date.now() + 86400000).toISOString() },
-      })
-    );
+    const res = await sendInvite(undefined, staffTokenAal1);
     expect(res.status).toBe(403);
   });
 
   it('3. 고객이 발급된 토큰으로 초대를 수락하면 principal이 생성되고 상태가 ACCEPTED로 전이된다', async () => {
-    const createRes = await createInvite(
-      makeReq({
-        method: 'POST',
-        url: '/api/v2/portal/invites',
-        token: staffToken,
-        companyId: env.seed.companyAId,
-        body: { party_id: env.seed.partyId, expires_at: new Date(Date.now() + 86400000).toISOString() },
-      })
-    );
-    const { token } = await createRes.json();
-
+    const { token } = await (await sendInvite()).json();
     const customerAuthId = crypto.randomUUID();
     const customerToken = await createTestToken(customerAuthId);
 
     const acceptRes = await acceptInvite(
-      makeReq({
-        method: 'POST',
-        url: '/api/v2/portal/invites/accept',
-        token: customerToken,
-        body: { token },
-      })
+      makeReq({ method: 'POST', url: '/api/v2/portal/invites/accept', token: customerToken, body: { token } })
     );
     expect(acceptRes.status).toBe(200);
     const acceptBody = await acceptRes.json();
@@ -96,16 +74,7 @@ describe('W4 U-S: 포털 초대·수락·폐기 무결성 검증 (w4_u_invites)'
   });
 
   it('4. 이미 사용된 초대 토큰을 재사용하면 400 INVITE_ALREADY_USED 거부되어야 한다', async () => {
-    const createRes = await createInvite(
-      makeReq({
-        method: 'POST',
-        url: '/api/v2/portal/invites',
-        token: staffToken,
-        companyId: env.seed.companyAId,
-        body: { party_id: env.seed.partyId, expires_at: new Date(Date.now() + 86400000).toISOString() },
-      })
-    );
-    const { token } = await createRes.json();
+    const { token } = await (await sendInvite()).json();
     const customerToken = await createTestToken(crypto.randomUUID());
 
     const firstAccept = await acceptInvite(
@@ -117,39 +86,33 @@ describe('W4 U-S: 포털 초대·수락·폐기 무결성 검증 (w4_u_invites)'
       makeReq({ method: 'POST', url: '/api/v2/portal/invites/accept', token: customerToken, body: { token } })
     );
     expect(secondAccept.status).toBe(400);
+    const secondBody = await secondAccept.json();
+    expect(secondBody.error.code).toBe('INVITE_ALREADY_USED');
+    expect(secondBody.id).toBeUndefined();
+    expect(secondBody.company_id).toBeUndefined();
+    expect(JSON.stringify(secondBody)).not.toContain(env.seed.companyAId);
+    expect(JSON.stringify(secondBody)).not.toContain('stack');
   });
 
   it('5. 만료된 초대 토큰 수락 시 400 INVITE_EXPIRED 거부되어야 한다', async () => {
     const expiredAt = new Date(Date.now() - 3600000).toISOString();
-    const createRes = await createInvite(
-      makeReq({
-        method: 'POST',
-        url: '/api/v2/portal/invites',
-        token: staffToken,
-        companyId: env.seed.companyAId,
-        body: { party_id: env.seed.partyId, expires_at: expiredAt },
-      })
-    );
-    const { token } = await createRes.json();
+    const { token } = await (await sendInvite({ expires_at: expiredAt })).json();
     const customerToken = await createTestToken(crypto.randomUUID());
 
     const acceptRes = await acceptInvite(
       makeReq({ method: 'POST', url: '/api/v2/portal/invites/accept', token: customerToken, body: { token } })
     );
     expect(acceptRes.status).toBe(400);
+    const body = await acceptRes.json();
+    expect(body.error.code).toBe('INVITE_EXPIRED');
+    expect(body.id).toBeUndefined();
+    expect(body.company_id).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain(env.seed.companyAId);
+    expect(JSON.stringify(body)).not.toContain('stack');
   });
 
   it('6. 직원이 철회(REVOKE)한 초대는 고객이 수락할 수 없어야 한다', async () => {
-    const createRes = await createInvite(
-      makeReq({
-        method: 'POST',
-        url: '/api/v2/portal/invites',
-        token: staffToken,
-        companyId: env.seed.companyAId,
-        body: { party_id: env.seed.partyId, expires_at: new Date(Date.now() + 86400000).toISOString() },
-      })
-    );
-    const { invite_id, token } = await createRes.json();
+    const { invite_id, token } = await (await sendInvite()).json();
 
     const revokeRes = await revokeInvite(
       makeReq({
@@ -167,27 +130,31 @@ describe('W4 U-S: 포털 초대·수락·폐기 무결성 검증 (w4_u_invites)'
       makeReq({ method: 'POST', url: '/api/v2/portal/invites/accept', token: customerToken, body: { token } })
     );
     expect(acceptRes.status).toBe(400);
+    const body = await acceptRes.json();
+    expect(body.error.code).toBe('INVITE_ALREADY_USED');
+    expect(body.id).toBeUndefined();
+    expect(body.company_id).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain(env.seed.companyAId);
   });
 
-  it('7. 잘못된 초대 토큰은 400 INVALID_INVITE 거부되어야 한다', async () => {
+  it('7. 잘못되었거나 다른 회사/미존재 초대 토큰은 400 INVALID_INVITE 거부되고 내부 ID·오류 원문이 노출되지 않아야 한다', async () => {
     const customerToken = await createTestToken(crypto.randomUUID());
     const acceptRes = await acceptInvite(
       makeReq({ method: 'POST', url: '/api/v2/portal/invites/accept', token: customerToken, body: { token: '00001111222233334444555566667777' } })
     );
     expect(acceptRes.status).toBe(400);
+    const body = await acceptRes.json();
+    expect(body.error.code).toBe('INVALID_INVITE');
+    expect(body.id).toBeUndefined();
+    expect(body.company_id).toBeUndefined();
+    expect(body.party_id).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain(env.seed.companyAId);
+    expect(JSON.stringify(body)).not.toContain('stack');
+    expect(JSON.stringify(body)).not.toContain('Postgres');
   });
 
   it('8. 동일 토큰 동시 수락 시 경쟁 조건 방어(FOR UPDATE)로 1건만 성공해야 한다', async () => {
-    const createRes = await createInvite(
-      makeReq({
-        method: 'POST',
-        url: '/api/v2/portal/invites',
-        token: staffToken,
-        companyId: env.seed.companyAId,
-        body: { party_id: env.seed.partyId, expires_at: new Date(Date.now() + 86400000).toISOString() },
-      })
-    );
-    const { token } = await createRes.json();
+    const { token } = await (await sendInvite()).json();
 
     const user1Token = await createTestToken(crypto.randomUUID());
     const user2Token = await createTestToken(crypto.randomUUID());

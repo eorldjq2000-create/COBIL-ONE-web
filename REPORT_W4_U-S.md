@@ -71,6 +71,7 @@
 | `node scripts/harness/firebase-ratchet.mjs` | 0 | Firebase import 895개 < 기준선 902개 (개선) |
 | `node scripts/harness/audit-guard.mjs` | 0 | critical=0, high=0 통과 (moderate=13, 시작값 유지) |
 | `node scripts/check_i18n.js` | 0 | 다국어 사전 키 결함 0건 클린 통과 |
+| `node scripts/harness/error-leak-guard.mjs` | 0 | 매치 94건 <= 기준선 94건 PASS (2차 완료) |
 
 ## 6. C 레인 인계 사항 (Open Items)
 1. **Principal 요청 컨텍스트 함수 및 DB RLS 정책**:
@@ -79,3 +80,45 @@
    - `src/server/outbound` 공용 게이트웨이를 통한 초대 링크 메일 발송 액션 C 통합 필요.
 3. **외부 저장소 소비자**:
    - `partners-recruiting` 등 외부 저장소의 경로/공유 DB 소비자는 미확인으로 유지.
+
+## 7. 2차 (attempt 2) 보정 내역 및 원문 검증 결과
+### 1) accept 라우트 catch 및 error-leak 가드 보정
+- `src/app/api/v2/portal/invites/accept/route.ts`의 catch 블록을 서버 공통 `httpErrorResponse`(src/server/http/errors.ts)로 일원화.
+- `node scripts/harness/error-leak-guard.mjs` 실행 원문:
+  ```
+  [Error Leak Guard] 에러 원문 노출 매치 건수: 94 (기준선: 94)
+  [Error Leak Guard] PASS: 에러 원문 노출 래칫 기준선 검사를 통과했습니다.
+  ```
+  (exit code: 0)
+
+### 2) 초대 수락 실패 응답 보안 단언 (내부 ID 및 오류 원문 미노출)
+- `tests/pg/w4_u_invites.test.ts`에 만료(`INVITE_EXPIRED`), 기사용(`INVITE_ALREADY_USED`), 타사/변조(`INVALID_INVITE`) 실패 시 내부 식별자(`id`, `company_id`, `party_id`) 및 오류 원문(`stack`, DB 에러)이 응답에 노출되지 않음을 단언.
+- `tests/pg/w4_u_scope.test.ts`의 `makeReq` 호출부(companyId) 및 `tests/pg/w4_u_documents.test.ts`의 `store.put` mime 타입 인자 보정 완료.
+
+### 3) 원문 검증 실행 줄
+- **타입 검사 (owns 31개 파일 전수 검사)**:
+  ```
+  Targeted typecheck across all owns files completed. Total errors: 0
+  ```
+- **서버 오류 처리 단위 테스트**:
+  ```
+  npx.cmd vitest run --configLoader native src/server/http/errors.test.ts
+  Test Files  1 passed (1)
+  Tests  4 passed (4)
+  Duration  297ms
+  ```
+- **W4 PG 포털 테스트 스위트 전체 5개 파일 포그라운드 실행**:
+  ```
+  npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/w4_u_scope.test.ts tests/pg/w4_u_auth.test.ts tests/pg/w4_u_invites.test.ts tests/pg/w4_u_documents.test.ts tests/pg/w4_u_http.test.ts
+  Test Files  5 passed (5)
+  Tests  39 passed (39)
+  Duration  13.82s
+  ```
+- **수정 파일 줄 수 (199줄 이하 엄수)**:
+  - `src/app/api/v2/portal/invites/accept/route.ts`: 94줄
+  - `tests/pg/w4_u_documents.test.ts`: 170줄
+  - `tests/pg/w4_u_invites.test.ts`: 170줄
+  - `tests/pg/w4_u_scope.test.ts`: 183줄
+  - `REPORT_W4_U-S.md`: 138줄
+- **UTF-8 BOM**: 없음 (전체 false 검증)
+
