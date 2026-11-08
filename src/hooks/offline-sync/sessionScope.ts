@@ -1,4 +1,5 @@
 import type { PendingAction } from "./types";
+import { isHqBranch } from "@/lib/branch/isHqBranch";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -35,7 +36,7 @@ export function sanitizeBranchParam(branchParam?: string | string[] | null): str
     const val = raw.trim();
     if (!val) continue;
     const upper = val.toUpperCase();
-    if (upper === "HQ" || upper === "ALL") continue;
+    if (isHqBranch(val) || upper === "ALL") continue;
     const normalized = normalizeUuid(val);
     if (normalized) {
       validUuids.add(normalized);

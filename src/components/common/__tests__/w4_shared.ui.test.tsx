@@ -3,7 +3,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import BranchMultiSelect from "@/components/common/BranchMultiSelect";
-import { toBranchesParam, toggleBranch } from "@/components/common/branchMultiSelect.logic";
+import { toggleBranch } from "@/components/common/branchMultiSelect.logic";
+import { sanitizeBranchParam } from "@/hooks/offline-sync/sessionScope";
 
 let mockAuthUser: any = null;
 let mockAuthLoading = false;
@@ -99,14 +100,14 @@ describe("w4_shared: SubscriptionGuard & BranchMultiSelect", () => {
     r3.unmount();
   });
 
-  it("BranchMultiSelect: HQ/ALL은 화면 선택값이며 HTTP 쿼리 변환 시 유효 UUID만 반환", () => {
+  it("BranchMultiSelect / sessionScope: sanitizeBranchParam 정제 및 토글 검증", () => {
     const BRANCH_UUID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
     // HQ만 선택된 경우 전체 보기 -> null
-    expect(toBranchesParam(["HQ"])).toBeNull();
+    expect(sanitizeBranchParam(["HQ"])).toBeNull();
     // HQ와 지점 UUID가 섞인 경우 -> 지점 UUID만 추출
-    expect(toBranchesParam(["HQ", BRANCH_UUID])).toBe(BRANCH_UUID);
+    expect(sanitizeBranchParam(["HQ", BRANCH_UUID])).toBe(BRANCH_UUID);
     // 빈 배열 -> null
-    expect(toBranchesParam([])).toBeNull();
+    expect(sanitizeBranchParam([])).toBeNull();
 
     // 토글 테스트
     const added = toggleBranch([], BRANCH_UUID, true);
