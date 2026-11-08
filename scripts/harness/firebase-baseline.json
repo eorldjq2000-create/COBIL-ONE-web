@@ -1,0 +1,5 @@
+{
+  "maxFiles": 902,
+  "measuredAt": "2026-11-08",
+  "note": "PGR12-GATES 비시험 src 파일 중 Firebase(firebase, firebase-admin, @/lib/firebase) import 래칫 기준선. 신규 추가 금지."
+}
