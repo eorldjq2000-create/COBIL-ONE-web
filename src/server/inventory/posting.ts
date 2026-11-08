@@ -2,7 +2,7 @@ import { PoolClient } from 'pg';
 import crypto from 'node:crypto';
 import { HttpError } from '@/server/http/errors';
 import { todayKst } from '@/server/time/kstDate';
-import { nextDocumentNo } from '@/server/db/documentNo';
+import { nextDocumentNo, DocumentType } from '@/server/db/documentNo';
 import type { MovementType, StockMovementResult } from './types';
 
 export interface PostMovementParams {
@@ -20,6 +20,7 @@ export interface PostMovementParams {
   idempotency_key?: string | null;
   correction_of_id?: string | null;
   notes?: string | null;
+  document_prefix?: DocumentType;
 }
 
 export async function postStockMovement(
@@ -86,7 +87,8 @@ export async function postStockMovement(
   }
 
   const mDate = movement_date || todayKst();
-  const movementNo = await nextDocumentNo(client, 'MOV', null, mDate);
+  const docPrefix: DocumentType = params.document_prefix || (movement_type === 'RECEIPT' ? 'RCV' : 'MOV');
+  const movementNo = await nextDocumentNo(client, docPrefix, null, mDate);
   const amountKrw = Math.round(quantity * unit_price);
   const mId = crypto.randomUUID();
   const mKey = idempotency_key || `idem-${crypto.randomUUID()}`;
@@ -153,6 +155,7 @@ export async function postStockMovement(
       from_location_id: row.from_location_id,
       to_location_id: row.to_location_id,
       quantity: Number(row.quantity),
+      raw_quantity: String(row.quantity),
       status: row.status,
     };
   } catch (err: any) {

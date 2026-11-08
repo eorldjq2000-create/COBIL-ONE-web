@@ -18,12 +18,17 @@ export const POST = defineRoute({
       input,
       idempotencyKey || undefined
     );
+    const receipt: Record<string, unknown> = {
+      id: result.receipt_id,
+      movement_no: result.document_no,
+      status: result.status,
+    };
+    if (result.item_id) receipt.item_id = result.item_id;
+    if (result.to_location_id) receipt.to_location_id = result.to_location_id;
+    if (result.quantity !== undefined) receipt.quantity = result.quantity;
+
     return {
-      receipt: {
-        id: result.receipt_id,
-        movement_no: result.document_no,
-        status: result.status,
-      },
+      receipt,
       result,
     };
   },

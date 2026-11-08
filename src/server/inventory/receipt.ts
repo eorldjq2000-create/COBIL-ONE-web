@@ -82,10 +82,12 @@ export async function executeStockReceipt(
     const move = await postStockMovement(client, companyId, branchId, {
       item_id: input.item_id, to_location_id: input.to_location_id, quantity: input.quantity,
       unit_price: input.unit_price || 0, movement_date: mDate, movement_type: 'RECEIPT',
-      source_type: 'STOCK_RECEIPT', idempotency_key: idempotencyKey,
+      source_type: 'STOCK_RECEIPT', idempotency_key: idempotencyKey, document_prefix: 'RCV',
     });
     return {
       receipt_id: move.id, document_no: move.movement_no, status: 'POSTED',
+      item_id: move.item_id, to_location_id: move.to_location_id || undefined,
+      quantity: move.raw_quantity || move.quantity.toFixed(6),
       lines: [{ id: move.id, item_id: move.item_id, location_id: move.to_location_id!, accepted_quantity: move.quantity, rejected_quantity: 0, stock_movement_id: move.id }],
     };
   }

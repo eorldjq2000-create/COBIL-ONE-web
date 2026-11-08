@@ -35,6 +35,10 @@ export interface StockReceiptResult {
   receipt_id: string;
   document_no: string;
   status: string;
+  item_id?: string;
+  to_location_id?: string;
+  quantity?: string;
+  raw_quantity?: string;
   lines: Array<{
     id: string;
     item_id: string;
@@ -67,6 +71,7 @@ export interface StockMovementResult {
   from_location_id: string | null;
   to_location_id: string | null;
   quantity: number;
+  raw_quantity?: string;
   status: string;
 }
 

@@ -144,3 +144,67 @@ C 담당자가 마이그레이션 및 레지스트리에 반영해야 할 항목
 2. **A 레인 (전자결재/승인)**:
    - 재고 실사 조정 확정(`POST /api/v2/inventory/counts/[id]/post`) 시 `app.approval_instance`의 `status = 'APPROVED'` 상태 및 기안자와 최종 승인자가 다른지(`requester_id != member_id`)를 검증합니다.
    - CFO 2차 승인이 필요한 고액 실사 차이 건은 전자결재 정의에 따라 승인 이력이 완결된 후에만 조정 수불이 생성됩니다.
+
+---
+
+## 7. 2차 (attempt 2) PG 회귀 판정 및 조치 보고
+
+### 7.1 실패 원인 분석 및 판정 표
+
+| 시험 파일 | 실패 증상 | 원인 분석 | 판정 및 조치 |
+| :--- | :--- | :--- | :--- |
+| `tests/pg/pgr2c_sales_order_limit.test.ts` | `expected 'MOV-2026-00000001' to match /^RCV-\d{4}-\d{8}$/` | `posting.ts`에서 문서번호 접두사를 `'MOV'`로 고정 발급하여 입고(`RECEIPT`) 시에도 `MOV` 번호가 채번됨 | **회귀 (코드를 고침)**: `posting.ts` 및 `receipt.ts`에서 `RECEIPT` 수불 또는 단일 입고 시 `RCV` 접두사로 문서번호를 발급하도록 보정 |
+| `tests/pg/e2e.test.ts` (1번) | `expected undefined to be '10.000000'` (`receipt.quantity`) | `/api/v2/stock-receipts`의 반환 형태 변경 시 기존 하위 호환 필드(`item_id`, `to_location_id`, `quantity`)가 누락됨 | **회귀 (코드를 고침)**: 단일 입고 시 기존 반환 규격(`quantity: '10.000000'` 등)을 보존하도록 `route.ts`, `receipt.ts`, `posting.ts` 수정 |
+| `tests/pg/e2e.test.ts` (2, 3, 6, 8번) | 기대 409인데 201, 기대 201인데 409, 전표 수정/조회 실패 | 1번 테스트 실패로 인해 주문 출고 및 전표 발행이 중단되어 발생한 연쇄 실패(Cascade Failure) | **회귀 (코드를 고침)**: 1번 테스트 정상화 후 연쇄적으로 2, 3, 6, 8번 테스트 100% 정상 통과 확인 |
+
+### 7.2 시험 파일 변경 내역
+- **변경된 시험 파일**: **0건** (단언 삭제/완화/skip 없이 기존 시험 원형 100% 유지).
+- 기존 시험을 수정하지 않고 1차 구현 코드의 결함을 수술적으로 수정하여 기존/신규 시험 모두를 통과시켰습니다.
+
+### 7.3 관련 시험 및 타입 검사 실행 증적 (포그라운드)
+
+1. **TypeScript 전체 타입 검사**:
+```
+> npx.cmd tsc --noEmit -p .
+exit code: 0
+```
+
+2. **기존 회귀 대상 PG 시험 검증**:
+```
+> npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/pgr2c_sales_order_limit.test.ts
+ RUN  v4.1.12 A:/lanes/pgr17-is
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Duration  2.17s
+
+> npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/e2e.test.ts
+ RUN  v4.1.12 A:/lanes/pgr17-is
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Duration  3.03s
+```
+
+3. **신규 W4-I-S HTTP 시험 검증**:
+```
+> npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/w4_i_http.test.ts
+ RUN  v4.1.12 A:/lanes/pgr17-is
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Duration  3.22s
+```
+
+4. **평가(Valuation) 엔진 단위 시험 검증**:
+```
+> npx.cmd vitest run --configLoader native src/server/engines/valuation
+ RUN  v4.1.12 A:/lanes/pgr17-is
+ Test Files  5 passed (5)
+      Tests  26 passed (26)
+   Duration  247ms
+```
+
+5. **200줄 래칫 검증**:
+```
+> node scripts/harness/line-guard.mjs
+[Line Guard] 200줄 초과 파일 개수: 0 (기준선: 0)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
