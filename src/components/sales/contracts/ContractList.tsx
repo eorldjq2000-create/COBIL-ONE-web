@@ -60,9 +60,10 @@ export default function ContractList({
     else if (item.display_state === 'EXPIRING') label = t('contract.screen.state.EXPIRING');
     else if (item.display_state === 'EXPIRED') label = t('contract.screen.state.EXPIRED');
     else if (item.display_state === 'TERMINATED') label = t('contract.screen.state.TERMINATED');
+    else label = item.status || t('준비 중');
 
     return (
-      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeStyles[item.display_state] || ''}`}>
+      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeStyles[item.display_state] || 'bg-neutral-100 text-neutral-600'}`}>
         {label}
       </span>
     );
@@ -140,14 +141,18 @@ export default function ContractList({
                   <tr key={item.id} onClick={() => onSelectContract(item.id)} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 cursor-pointer transition">
                     <td className="py-3.5 px-4 font-mono font-bold text-blue-600 dark:text-blue-400">{item.contract_no}</td>
                     <td className="py-3.5 px-4 font-semibold text-neutral-900 dark:text-neutral-100">{item.client?.name}</td>
-                    <td className="py-3.5 px-4 font-mono text-neutral-600 dark:text-neutral-400">{item.valid_from} ~ {item.valid_to}</td>
+                    <td className="py-3.5 px-4 font-mono text-neutral-600 dark:text-neutral-400">{item.valid_from} ~ {item.valid_to || t('미지정')}</td>
                     <td className="py-3.5 px-4 font-mono font-bold">
-                      <span className={item.display_state === 'EXPIRING' ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-700 dark:text-neutral-300'}>
-                        {formatTemplate(t('contract.screen.days_format'), { days: item.days_left })}
-                      </span>
+                      {item.days_left >= 0 ? (
+                        <span className={item.display_state === 'EXPIRING' ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-700 dark:text-neutral-300'}>
+                          {formatTemplate(t('contract.screen.days_format'), { days: item.days_left })}
+                        </span>
+                      ) : (
+                        <span className="text-neutral-400 text-xs font-sans">{t('준비 중')}</span>
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
-                      {item.signed_on ? <span className="font-mono text-neutral-700 dark:text-neutral-300">{item.signed_on}</span> : <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-400">{t('contract.screen.unsigned')}</span>}
+                      {item.signed_on ? <span className="font-mono text-neutral-700 dark:text-neutral-300">{item.signed_on}</span> : <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-400">{t('준비 중')}</span>}
                     </td>
                     <td className="py-3.5 px-4 text-right">{renderBadge(item)}</td>
                   </tr>
@@ -164,12 +169,12 @@ export default function ContractList({
                   {renderBadge(item)}
                 </div>
                 <div className="font-mono text-xs text-blue-600 dark:text-blue-400">{item.contract_no}</div>
-                <div className="text-xs text-neutral-500 font-mono">{item.valid_from} ~ {item.valid_to}</div>
+                <div className="text-xs text-neutral-500 font-mono">{item.valid_from} ~ {item.valid_to || t('미지정')}</div>
                 <div className="flex justify-between items-center text-xs pt-2 border-t border-neutral-100 dark:border-neutral-800">
                   <span className="font-bold text-neutral-700 dark:text-neutral-300 font-mono">
-                    {formatTemplate(t('contract.screen.days_format'), { days: item.days_left })}
+                    {item.days_left >= 0 ? formatTemplate(t('contract.screen.days_format'), { days: item.days_left }) : t('준비 중')}
                   </span>
-                  {item.signed_on ? <span className="font-mono text-neutral-600 dark:text-neutral-400">{item.signed_on}</span> : <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-400">{t('contract.screen.unsigned')}</span>}
+                  {item.signed_on ? <span className="font-mono text-neutral-600 dark:text-neutral-400">{item.signed_on}</span> : <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-400">{t('준비 중')}</span>}
                 </div>
               </div>
             ))}

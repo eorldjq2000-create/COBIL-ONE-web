@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useMemo, Suspense } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useApiClient } from '@/lib/apiClient';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
 import ContractList from '@/components/sales/contracts/ContractList';
 import ContractDetail from '@/components/sales/contracts/ContractDetail';
-import type { ContractListItem } from '@/components/sales/contracts/contractScreens.logic';
+import type { ContractListItem, SalesContractRow } from '@/components/sales/contracts/contractScreens.logic';
+import type { PartyRow } from '../estimates/components/v2QuotationModel';
 
 function SalesContractsContent() {
   const params = useParams();
@@ -15,45 +17,45 @@ function SalesContractsContent() {
   const router = useRouter();
   const lang = (params?.lang as string) || 'ko';
 
-  const { appUser } = useAuth();
+  const { appUser, currentViewBranchId } = useAuth();
   const { t } = useLanguage();
-  const apiFetch = useApiClient();
 
   const contractId = searchParams.get('id');
 
-  const [contracts, setContracts] = useState<ContractListItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const context = useMemo(() => ({
+    companyId: appUser?.company_code ? appUser.company_code : undefined,
+    branchId: currentViewBranchId,
+    enabled: Boolean(appUser?.company_code),
+  }), [appUser?.company_code, currentViewBranchId]);
 
-  const fetchContracts = useCallback(async () => {
-    if (!appUser?.company_code) return;
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await apiFetch('/api/sales/contracts');
-      const data = await res.json().catch(() => ({}));
+  const contractsQuery = useV2List<SalesContractRow>('sales-contracts', { limit: 200 }, context);
+  const partiesQuery = useV2List<PartyRow>('parties', { limit: 200 }, context);
 
-      if (res.status === 403) {
-        setError(t('contract.screen.error_forbidden'));
-        return;
-      }
+  useV2Realtime(context.companyId, ['sales_contract'], contractsQuery.refetch);
 
-      if (!res.ok) {
-        setError(data.error || t('contract.screen.error_load'));
-        return;
-      }
-
-      setContracts(data.contracts || []);
-    } catch {
-      setError(t('contract.screen.error_load'));
-    } finally {
-      setLoading(false);
+  const partiesMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of partiesQuery.data ?? []) {
+      map.set(p.id, p.legal_name || p.trade_name || p.id);
     }
-  }, [apiFetch, appUser?.company_code, t]);
+    return map;
+  }, [partiesQuery.data]);
 
-  useEffect(() => {
-    fetchContracts();
-  }, [fetchContracts]);
+  const contracts: ContractListItem[] = useMemo(() => {
+    return (contractsQuery.data ?? []).map((row) => ({
+      id: row.id,
+      contract_no: row.document_no,
+      party_id: row.party_id,
+      quotation_id: row.quotation_id ?? null,
+      client: { name: partiesMap.get(row.party_id) ?? t('거래처 확인 필요') },
+      valid_from: row.starts_on,
+      valid_to: row.ends_on ?? '',
+      status: row.status,
+      signed_on: null,
+      display_state: row.status,
+      days_left: -1,
+    }));
+  }, [contractsQuery.data, partiesMap, t]);
 
   const handleSelectContract = (id: string) => {
     router.push(`/${lang}/orders/sales-contracts?id=${id}`);
@@ -61,8 +63,11 @@ function SalesContractsContent() {
 
   const handleBackToList = () => {
     router.push(`/${lang}/orders/sales-contracts`);
-    fetchContracts();
+    void contractsQuery.refetch();
   };
+
+  const loading = contractsQuery.loading || partiesQuery.loading;
+  const error = contractsQuery.error ? t('contract.screen.error_load') : null;
 
   return (
     <main className="w-full max-w-[96%] mx-auto p-4 md:p-8 flex flex-col min-h-screen">
@@ -80,7 +85,7 @@ function SalesContractsContent() {
           error={error}
           lang={lang}
           onSelectContract={handleSelectContract}
-          onRetry={fetchContracts}
+          onRetry={() => { void contractsQuery.refetch(); void partiesQuery.refetch(); }}
         />
       )}
     </main>

@@ -1,10 +1,9 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { db } from '@/lib/firebase';
-import { collection, query, getDocs, limit } from 'firebase/firestore';
-import { getScopedDocs } from '@/lib/branch/clientScope';
+import { v2List } from '@/lib/v2/client';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { hasPermission } from '@/utils/permissions';
@@ -27,45 +26,45 @@ export function ScmDashboardContent() {
   const isKpiEmpty = kpiData.shipmentsCount === 0 && kpiData.inboundPendingCount === 0 &&
     kpiData.returnsCount === 0 && kpiData.qualityClaimsCount === 0;
 
+  const fetchKpi = useCallback(async () => {
+    const cc = appUser?.company_code;
+    if (!cc) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const [shipRes, retRes, claimRes] = await Promise.all([
+        v2List<Record<string, unknown>>('shipments', { limit: 50 }, { companyId: cc }),
+        v2List<Record<string, unknown>>('sales-returns', { limit: 50 }, { companyId: cc }),
+        v2List<Record<string, unknown>>('quality-claims', { limit: 50 }, { companyId: cc }),
+      ]);
+
+      setKpiData({
+        shipmentsCount: shipRes.rows.length,
+        inboundPendingCount: 0,
+        returnsCount: retRes.rows.filter(d => d.status === 'REQUESTED').length,
+        qualityClaimsCount: claimRes.rows.filter(d => d.status === 'RECEIVED').length,
+      });
+    } catch (err) {
+      console.error("SCM KPI Fetch error:", err);
+      toast.error(t("SCM 지표 데이터를 불러오는 중 오류가 발생했습니다."));
+    } finally {
+      setLoading(false);
+    }
+  }, [appUser?.company_code, t]);
+
   useEffect(() => {
     if (!appUser?.company_code) return;
-    
     if (isDemoMode) {
       setKpiData({ shipmentsCount: 12, inboundPendingCount: 4, returnsCount: 2, qualityClaimsCount: 1 });
       setLoading(false);
       return;
     }
-    
-    const fetchKpi = async () => {
-      const cc = appUser?.company_code;
-      if (!cc) {
-        setLoading(false);
-        return;
-      }
-      setLoading(true);
-      try {
-        const [shipSnap, inSnap, retSnap, claimSnap] = await Promise.all([
-          getScopedDocs(query(collection(db, 'Companies', cc, 'Shipments'), limit(50)), { limit: 50 }),
-          getScopedDocs(query(collection(db, 'Companies', cc, 'InboundOrders'), limit(50)), { limit: 50 }),
-          getScopedDocs(query(collection(db, 'Companies', cc, 'Returns'), limit(50)), { limit: 50 }),
-          getScopedDocs(query(collection(db, 'Companies', cc, 'QualityClaims'), limit(50)), { limit: 50 }),
-        ]);
-
-        setKpiData({
-          shipmentsCount: shipSnap.size,
-          inboundPendingCount: inSnap.docs.filter(d => d.data().status === 'PENDING').length,
-          returnsCount: retSnap.docs.filter(d => d.data().status === 'PENDING_RETURN').length,
-          qualityClaimsCount: claimSnap.docs.filter(d => d.data().status === 'SUBMITTED').length,
-        });
-      } catch (err) {
-        console.error("SCM KPI Fetch error:", err);
-        toast.error("SCM 지표 데이터를 불러오는 중 오류가 발생했습니다.");
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchKpi();
-  }, [appUser?.company_code, isDemoMode]);
+  }, [appUser?.company_code, isDemoMode, fetchKpi]);
+
+  useV2Realtime(appUser?.company_code, ['shipment', 'sales_return', 'quality_claim'], fetchKpi);
 
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">

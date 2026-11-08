@@ -50,7 +50,7 @@ export function toOrderCard(id: string, d: any): PipelineOrderCard {
   const shown = open.length > 0 ? open : items;
   return {
     id,
-    order_no: String(d?.order_number || d?.sales_order_no || id),
+    order_no: String(d?.document_no || d?.order_number || d?.sales_order_no || id),
     client_name: String(d?.client_name || '-'),
     first_item_name: String(shown[0]?.item_name || shown[0]?.product_name || '-'),
     extra_item_count: Math.max(0, shown.length - 1),
@@ -63,9 +63,9 @@ export function toOrderCard(id: string, d: any): PipelineOrderCard {
 export function toPoCard(id: string, d: any): PipelinePoCard {
   return {
     id,
-    po_no: String(d?.po_number || id),
+    po_no: String(d?.document_no || d?.po_number || id),
     supplier_name: String(d?.supplier_name || d?.vendor_name || '-'),
-    expected_date: String(d?.expected_date || d?.request_date || ''),
+    expected_date: String(d?.expected_receipt_date || d?.expected_date || d?.request_date || ''),
     total_amount: num(d?.total_amount),
     status: String(d?.status || ''),
     created_ms: toMs(d?.created_at),
