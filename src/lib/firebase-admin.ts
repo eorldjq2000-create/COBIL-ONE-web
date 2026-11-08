@@ -1,6 +1,9 @@
 import { initializeApp, cert, getApps, getApp } from 'firebase-admin/app';
+import type { App } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import type { Firestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
+import type { Storage } from 'firebase-admin/storage';
 
 export function getAdminApp() {
   if (getApps().length > 0) {
@@ -28,7 +31,7 @@ export function getAdminApp() {
     }
 
     if (!privateKey) {
-      // 2. 표준 \\n 및 감싸진 큰따옴표 제거 파싱
+      // 2. 표준 \n 및 감싸진 큰따옴표 제거 파싱
       privateKey = rawPrivateKey.replace(/\\n/g, "\n").replace(/^"(.*)"$/, "$1");
     }
   }
@@ -63,12 +66,48 @@ export function getAdminApp() {
   }
 }
 
-export const adminApp = getAdminApp();
+function createLazyProxy<T extends object>(initializer: () => T): T {
+  let target: T | null = null;
+  const getTarget = () => {
+    if (!target) {
+      target = initializer();
+    }
+    return target;
+  };
+
+  return new Proxy({} as T, {
+    get(_dummy, prop, receiver) {
+      const real = getTarget();
+      const val = Reflect.get(real, prop, receiver);
+      if (typeof val === 'function') {
+        return val.bind(real);
+      }
+      return val;
+    },
+    set(_dummy, prop, value, receiver) {
+      return Reflect.set(getTarget(), prop, value, receiver);
+    },
+    has(_dummy, prop) {
+      return Reflect.has(getTarget(), prop);
+    },
+    getPrototypeOf() {
+      return Reflect.getPrototypeOf(getTarget());
+    },
+    getOwnPropertyDescriptor(_dummy, prop) {
+      return Reflect.getOwnPropertyDescriptor(getTarget(), prop);
+    },
+    ownKeys() {
+      return Reflect.ownKeys(getTarget());
+    },
+  });
+}
+
+export const adminApp = createLazyProxy<App>(() => getAdminApp());
 export const isDummyAdmin = false;
 
-export const getAdminDb = () => getFirestore(adminApp);
-export const adminDb = getFirestore(adminApp);
-export const adminStorage = getStorage(adminApp);
+export const getAdminDb = () => getFirestore(getAdminApp());
+export const adminDb = createLazyProxy<Firestore>(() => getAdminDb());
+export const adminStorage = createLazyProxy<Storage>(() => getStorage(getAdminApp()));
 
 export function getBackupBucket() {
   const bucketName = process.env.FIREBASE_STORAGE_BUCKET || process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
@@ -77,4 +116,5 @@ export function getBackupBucket() {
   }
   return adminStorage.bucket(bucketName);
 }
+
 

@@ -1,28 +1,35 @@
 ---
-intent: PGR12-GATES — 하네스를 새 구조(Postgres)에 맞춘다. PG 실DB·UI 시험을 게이트로 넣고, Firestore 시절 게이트 3개를 은퇴, 건너뜀(skip)을 통과로 세지 않게, Firebase import 래칫, 비밀값·개인정보가 화면 번들로 새지 않게 막는 게이트를 추가. 레인 정션 탓에 안 돌던 build 게이트를 돌릴 빌드 전용 폴더를 만든다.
-risk: medium
-bundle: 하네스 게이트 정비 6건을 한 계약으로 묶음(같은 파일 scripts/harness.mjs)
+intent: PGR12-DIET — Cloudflare Workers 배포를 가능하게 서버 번들을 64MiB 아래로 줄이고(현재 79.28MiB, CFSPIKE 실측), 빌드가 Firebase 비밀키 없이도 되게 한다(옛 firebase-admin 이 import 시점에 FIREBASE_PRIVATE_KEY 를 요구해 빌드 중단).
+risk: high
+bundle: 같은 목표(빌드·배포 가능화)의 빌드 보정과 번들 감량을 한 계약으로 묶음
 owns:
-  - scripts/harness.mjs
-  - scripts/harness/**
-  - package.json
-  - REPORT_PGR12-GATES.md
-owns_source: 클로드 확인(11-08 16:20) — scripts/harness.mjs:9~28 게이트 19개에 PG(vitest.pg.config.mts)·UI(vitest.ui.config.mts) 없음, rules-parity·indexes-parity·usage-limits-parity 는 Firestore 시절 게이트. build 실패는 레인 node_modules 정션 탓(_int12_harness.log:85, base_harness.log:118 동일). Firebase import 비시험 src 파일 665개(git grep). NEXT_PUBLIC_ 변수 16종(git grep -oh), 서버 비밀 환경변수가 'use client' 파일에서 쓰이는지 검사하는 게이트 없음(scripts/harness 목록).
-verify: node scripts/harness/firebase-ratchet.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/api-smoke.mjs; node --test scripts/harness/*.test.mjs && git diff --quiet HEAD -- src db tests
+  - src/lib/firebase-admin.ts
+  - src/lib/firebase-admin*.test.ts
+  - src/lib/webllm.ts
+  - src/hooks/useLocalAi.ts
+  - src/hooks/useLocalAi*.test.ts
+  - src/contexts/LanguageContext.tsx
+  - src/lib/i18n/**
+  - next.config.ts
+  - REPORT_PGR12-DIET.md
+owns_source: 클로드 확인(11-08 17:40) — 빌드 실패 원문 A:/lanes/pgr12-gates/REPORT_PGR12-GATES.md 4절(/api/apply·/api/ai/tokens 가 src/lib/firebase-admin.ts:38 에서 throw, 이 파일은 adminApp·adminDb 를 모듈 최상위에서 즉시 초기화, import 하는 파일 482개). 번들 상위 모듈 A:/lanes/pgr12-cfspike/REPORT_PGR12-CFSPIKE.md 표(@mlc-ai/web-llm 5.77MB 는 src/lib/webllm.ts·src/hooks/useLocalAi.ts 에서만 사용, 번역 사전 4개 언어 합 ~10MB 는 src/contexts/LanguageContext.tsx:4 정적 import 와 :63 템플릿 동적 import, src/lib/i18n/getDictionary.ts:4 템플릿 동적 import 로 SSR 청크에 중복 인라인).
+verify: npx tsc --noEmit -p . && npx vitest run src/lib src/hooks src/contexts && npx vitest run -c vitest.ui.config.mts && node scripts/check_i18n.js && node scripts/harness/line-guard.mjs && node scripts/harness/client-secret-guard.mjs && test -s REPORT_PGR12-DIET.md
 attempt: 1
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 커밋하지 마라(클로드가 검수 후 커밋). BOM 없이.
-**기존 게이트의 기준선 파일(baseline*.json)을 완화하지 마라.** src·db·tests 는 수정 금지(읽기만).
-새 게이트 스크립트마다 `scripts/harness/<이름>.test.mjs` 로 **일부러 깨뜨린 입력에서 실패하는지** 시험한다(node --test). 게이트가 위반을 못 잡으면 게이트가 아니다.
+포그라운드로만. 하위 에이전트 금지. 빌드·시험은 포그라운드로. 커밋하지 마라(클로드가 검수 후 커밋). BOM 없이.
+먼저 읽을 것: C:/Users/cs376/.agents/skills/workers-best-practices/SKILL.md, AGENTS.md §0(비밀값은 서버 환경변수로만). Next.js 는 설치된 버전 문서(node_modules/next/dist/docs/)를 확인하고 쓴다.
+**기존 시험 단언 삭제·완화 금지. 번역 키 삭제 금지. 기능 제거 금지(ADR D11)** — 줄이는 것은 "서버 번들에 들어가면 안 되는 것"뿐.
+
+## 할 일 1번 — 기준치 먼저
+A:/lanes/pgr12-cfspike/PLAN.md 의 1~3번 절차(WSL ~/dietspike 로 복사 → npm ci → `npx @opennextjs/cloudflare@latest build` → worker.js 압축 전 크기)를 이 폴더 HEAD 로 돌려 **고치기 전 크기**를 REPORT 에 기록(79.28MiB 근처여야 함). WSL 쪽 rm 은 ~/dietspike 한 곳에만.
 
 ## 할 일
-1. **PG 게이트·UI 게이트 추가** — harness.mjs gates 에 `{ name: 'pg', cmd: 'npx vitest run -c vitest.pg.config.mts' }`, `{ name: 'ui', cmd: 'npx vitest run -c vitest.ui.config.mts' }`. PG 서버(127.0.0.1:5432)가 안 떠 있으면 건너뛰지 말고 FAIL(메시지에 "WSL Postgres 를 켜라").
-2. **Firestore 게이트 은퇴** — rules-parity·indexes-parity·usage-limits-parity 를 gates 배열에서 뺀다. 스크립트 파일은 지우지 말고 맨 위에 "은퇴 2026-11-08: Postgres 재구성(ADR D1)으로 대상 없음" 주석.
-3. **건너뜀 ≠ 통과** — api-smoke 등 환경 미비로 건너뛰는 게이트는 결과를 PASS 가 아니라 SKIP 으로 표시하고, 하네스 요약에 SKIP 개수를 따로 낸다. SKIP 이 하나라도 있으면 종합 exit 는 0 이 아니다(환경변수 HARNESS_ALLOW_SKIP=1 일 때만 0).
-4. **Firebase import 래칫** `scripts/harness/firebase-ratchet.mjs` — 비시험 src 파일 중 `firebase`·`firebase-admin`·`@/lib/firebase` 를 import 하는 파일 수를 세어 기준선(현재 값, 측정해 baseline 파일에 기록)보다 늘면 실패, 줄면 "기준선을 낮출 수 있음" 안내. gates 에 등록.
-5. **화면 번들 비밀값·개인정보 게이트** `scripts/harness/client-secret-guard.mjs` — ① 'use client' 파일과 src/components·src/hooks·src/contexts 에서 `process.env.` 로 읽는 이름이 NEXT_PUBLIC_ 이 아니면 실패 ② NEXT_PUBLIC_ 이름이 허용 목록(지금 쓰는 16종을 목록 파일로) 밖이면 실패, 특히 이름에 SECRET·PRIVATE·SERVICE_ROLE·PASSWORD·TOKEN 이 들어가면 무조건 실패 ③ 화면 코드에서 `console.log` 로 주민번호·계좌·토큰 계열 변수(rrn·resident·account·token·password·secret 이름)를 찍으면 실패. gates 에 등록.
-6. **빌드 전용 폴더** — `git -C A:/lanes/pgr2int worktree add --detach A:/lanes/pgr-build HEAD` 로 만들고 그 안에서 `npm ci`(정션 아님, 실제 설치) 후 `npm run build` 가 성공하는지 확인해 REPORT 에 결과(성공/실패 원문 꼬리 30줄). 이 폴더는 저장소 파일을 바꾸지 않는다.
-7. REPORT_PGR12-GATES.md: 바뀐 게이트 목록, 각 새 게이트의 "깨뜨린 입력에서 실패" 증거, 래칫 기준선 수치, 6번 결과.
+2. **firebase-admin 지연 초기화** — `adminApp`·`adminDb`·`getAdminDb` 등 export 이름과 사용법은 그대로 두고, 실제로 처음 쓸 때 초기화되게 바꾼다(예: 지연 getter 또는 Proxy). 비밀키가 없을 때 throw 는 **처음 사용 시점**에만. 시험: 비밀키 없는 환경에서 모듈 import 만으로는 throw 하지 않고, 사용하면 같은 오류 문구로 throw.
+3. **web-llm 서버 번들 제외** — webllm.ts·useLocalAi.ts 에서 `@mlc-ai/web-llm` 을 화면에서 실제 쓸 때만 동적 import 하고, 서버 번들에 안 들어가게(next.config 의 serverExternalPackages 또는 클라이언트 전용 경계 — 설치 버전 문서 기준으로 선택하고 근거를 REPORT 에).
+4. **번역 사전 중복 제거** — 서버 렌더링 청크마다 4개 언어 사전 전체가 인라인되지 않게: 요청 언어 하나만 로드되는 구조(언어별 명시적 import 맵 등). LanguageContext 의 ko 정적 import 가 꼭 필요한지 확인(초기 화면 깜박임 방지라면 유지하되 근거). 화면 동작은 그대로 — UI 시험·check_i18n 통과.
+5. 1번과 같은 방법으로 **고친 뒤 크기** 측정. 목표 64MiB(67,108,864 bytes) 미만. 못 미치면 남은 상위 10개 모듈과 다음 감량 후보(옛 Firestore 관리 라이브러리 등)를 표로.
+6. pgr-build 폴더(A:/lanes/pgr-build)는 건드리지 말고, 이 레인에서 `npm run build` 가 비밀키 없이 "Collecting page data" 를 통과하는지 확인(정션 탓에 레인에서 빌드가 안 되면 WSL 복사본의 빌드 결과로 갈음하고 REPORT 에 명시).
+7. REPORT_PGR12-DIET.md: 전후 크기 표, 바꾼 내용과 근거, 시험 결과 숫자.
