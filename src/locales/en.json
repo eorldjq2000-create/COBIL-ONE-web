@@ -10499,5 +10499,9 @@
   "auth.queueScopePending": "Account-scoped queues are being prepared. Sync is available once only this account's tasks are connected.",
   "auth.queueSyncRequested": "Sync requested. Check the remaining pending count.",
   "auth.clearCacheConfirm": "Clear the screen cache stored on this device?",
-  "auth.cacheUnavailable": "Cache usage is unavailable."
+  "auth.cacheUnavailable": "Cache usage is unavailable.",
+  "auth.queueEmpty": "No sync items are pending.",
+  "auth.offline": "Offline. Reconnect to sync.",
+  "auth.back": "Go back",
+  "auth.valueUnavailable": "Unavailable"
 }

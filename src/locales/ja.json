@@ -10473,5 +10473,9 @@
   "auth.queueScopePending": "アカウント別キューは準備中です。このアカウントの作業だけが接続された後に同期できます。",
   "auth.queueSyncRequested": "同期をリクエストしました。残りの件数を確認してください。",
   "auth.clearCacheConfirm": "この端末の画面キャッシュを消去しますか？",
-  "auth.cacheUnavailable": "キャッシュ使用量を確認できません。"
+  "auth.cacheUnavailable": "キャッシュ使用量を確認できません。",
+  "auth.queueEmpty": "未同期の項目はありません。",
+  "auth.offline": "オフラインです。接続後に再送信してください。",
+  "auth.back": "戻る",
+  "auth.valueUnavailable": "確認できません"
 }

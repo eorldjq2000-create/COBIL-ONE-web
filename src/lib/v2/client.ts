@@ -76,11 +76,18 @@ export async function v2Fetch<T = unknown>(path: string, init: V2RequestInit = {
   let response = await fetch(path, { ...request, body: firstBody, method, headers });
   await current();
   if (response.status === 401) {
+    const original = await responseError(response);
+    await current();
+    if (original.code === 'V1_AUTH_REMOVED' || original.code === 'MFA_REQUIRED') {
+      if (original.code === 'MFA_REQUIRED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('cobil:mfa-required'));
+      }
+      throw original;
+    }
     let renewed: AccessSession;
     try { renewed = await refreshAccessSession(session); }
     catch (error) {
       if (error instanceof V2Error && error.code === 'SESSION_CHANGED') throw error;
-      const original = await responseError(response);
       await expireSession(init, session);
       throw original;
     }

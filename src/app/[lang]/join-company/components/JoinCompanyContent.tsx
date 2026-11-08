@@ -21,6 +21,11 @@ const draftSchema = z.discriminatedUnion('kind', [
 const inputClass = 'w-full rounded border p-3 text-base bg-transparent focus-visible:ring-2';
 
 export default function JoinCompanyContent() {
+  const { currentUser } = useAuth();
+  return <JoinCompanyForm key={currentUser?.id ?? 'anonymous'} />;
+}
+
+function JoinCompanyForm() {
   const { currentUser, me, reloadProfile, selectCompany } = useAuth();
   const { t, lang } = useLanguage();
   const router = useRouter();
@@ -39,6 +44,13 @@ export default function JoinCompanyContent() {
   const active = useRef(false);
   const work = useRef<{ signature: string; key: string } | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; request.current?.abort(); };
+  }, []);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -63,8 +75,9 @@ export default function JoinCompanyContent() {
     if (!completedCompany || !me?.companies.some(company => company.id === completedCompany)) return;
     setCompletedCompany(null);
     void selectCompany(completedCompany).then(() => {
+      if (!mounted.current) return;
       router.replace(`/${lang}/dashboard`);
-    }).catch(() => { setError('request'); setBusy(false); active.current = false; });
+    }).catch(() => { if (mounted.current) { setError('request'); setBusy(false); active.current = false; } });
   }, [completedCompany, me?.companies, selectCompany, lang, router]);
 
   async function submit(event: React.FormEvent) {
@@ -80,6 +93,8 @@ export default function JoinCompanyContent() {
     const signature = JSON.stringify({ actor: currentUser.id, kind, ...parsed.data });
     if (work.current?.signature !== signature) work.current = { signature, key: crypto.randomUUID() };
     active.current = true; setBusy(true); setError(null);
+    const controller = new AbortController();
+    request.current = controller;
     try {
       // 작업 키도 탭에 남겨 응답 유실·새로고침 뒤 같은 입력을 그대로 재시도한다.
       const storageKey = `w4:onboarding-key:${currentUser.id}`;
@@ -90,12 +105,16 @@ export default function JoinCompanyContent() {
         sessionStorage.setItem('w4:onboarding', JSON.stringify({ kind, email: currentUser.email, ...parsed.data }));
       } catch { /* 현재 마운트의 작업 키는 유지한다. */ }
       const result = resultSchema.parse(await v2Fetch(`/api/v2/onboarding/${kind}`, {
-        method: 'POST', body: JSON.stringify(parsed.data), headers: { 'Idempotency-Key': work.current.key },
+        method: 'POST', body: JSON.stringify(parsed.data), signal: controller.signal,
+        headers: { 'Idempotency-Key': work.current.key },
       }));
+      controller.signal.throwIfAborted();
       await reloadProfile();
+      controller.signal.throwIfAborted();
       setCompletedCompany(result.company_id);
       try { sessionStorage.removeItem('w4:onboarding'); sessionStorage.removeItem(storageKey); } catch { /* 서버 결과 유지 */ }
     } catch (failure) {
+      if (!mounted.current) return;
       const code = failure && typeof failure === 'object' && 'code' in failure ? failure.code : null;
       setError(code === 'ONBOARDING_POLICY_PENDING' ? 'pending' : 'request');
       setBusy(false); active.current = false;

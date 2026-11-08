@@ -10471,5 +10471,9 @@
   "auth.queueScopePending": "按账户隔离的队列正在准备中。仅关联当前账户的任务后才可同步。",
   "auth.queueSyncRequested": "已请求同步。请检查剩余待处理数量。",
   "auth.clearCacheConfirm": "要清除此设备上的页面缓存吗？",
-  "auth.cacheUnavailable": "无法获取缓存使用量。"
+  "auth.cacheUnavailable": "无法获取缓存使用量。",
+  "auth.queueEmpty": "没有待同步项目。",
+  "auth.offline": "当前离线，请连接后重试。",
+  "auth.back": "返回",
+  "auth.valueUnavailable": "无法确认"
 }

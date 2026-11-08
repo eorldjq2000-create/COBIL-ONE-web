@@ -1,14 +1,26 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { decodeJwt } from 'jose';
 import { closeInvites, openInvites, writeCounts, type InviteEnv } from './fixtures/pgr4_i_db';
 import { issuedInvite, requestRevoke } from './fixtures/pgr4_i_api';
 import { createTestToken } from './fixtures/pgr3_0_fixture';
 import { POST } from '../../src/app/api/v2/onboarding/join/route';
+import { POST as accept } from '../../src/app/api/v2/invites/accept/route';
 
 describe('W4 invite-only join: real PG + HTTP', () => {
   let env: InviteEnv;
-  beforeAll(async () => { env = await openInvites(); });
-  afterAll(async () => { await closeInvites(env); });
+  // PG와 라우트는 실제 실행한다. 공급자 /user 응답만 공식 User 열로 모의한다.
+  const identity = vi.fn<typeof fetch>();
+  beforeAll(async () => {
+    env = await openInvites();
+    vi.stubEnv('SUPABASE_URL', 'http://127.0.0.1:54321');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'fixture-public-key');
+    vi.stubGlobal('fetch', identity.mockImplementation(async (_url, init) => {
+      const claims = decodeJwt(new Headers(init?.headers).get('authorization')!.slice(7));
+      return Response.json({ id: claims.sub, email: claims.email, email_confirmed_at: '2026-01-01T00:00:00Z' });
+    }));
+  });
+  afterAll(async () => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); await closeInvites(env); });
   async function join(body: unknown, email: string, user = randomUUID(), key = randomUUID()) {
     return POST(new Request('http://localhost/api/v2/onboarding/join', {
       method: 'POST', headers: { authorization: `Bearer ${await createTestToken(user, { email })}`,
@@ -62,5 +74,18 @@ describe('W4 invite-only join: real PG + HTTP', () => {
     const rows = await env.admin.query(`SELECT count(*)::int AS count FROM app.membership ms
       JOIN app.member m ON m.id=ms.member_id WHERE m.auth_user_id=$1 AND ms.cancelled_at IS NULL`, [actor]);
     expect(rows.rows[0].count).toBe(1);
+  });
+
+  it('이메일 미확인은 기존 수락 경로로도 우회하지 못하며 쓰기는 0이다', async () => {
+    const invite = await issuedInvite(env);
+    const token = await createTestToken(randomUUID(), { email: invite.email, email_verified: true });
+    identity.mockResolvedValueOnce(Response.json({ id: decodeJwt(token).sub, email: invite.email, email_confirmed_at: null }));
+    const before = await writeCounts(env);
+    const reply = await accept(new Request('http://localhost/api/v2/invites/accept', {
+      method: 'POST', headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify({ token: invite.token, display_name: 'Staff' }),
+    }));
+    expect(reply.status).toBe(403);
+    expect(await writeCounts(env)).toEqual(before);
   });
 });

@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { openInvites, closeInvites, type InviteEnv } from './fixtures/pgr4_i_db';
+import { openInvites, closeInvites, asApp, writeCounts, type InviteEnv } from './fixtures/pgr4_i_db';
 import { createTestToken } from './fixtures/pgr3_0_fixture';
 import { GET } from '../../src/app/api/v2/me/flags/route';
+import { closePool, setPool } from '../../src/server/db/pool';
 
 describe('W4 company feature flags: real PG + HTTP', () => {
   let env: InviteEnv;
@@ -31,5 +32,28 @@ describe('W4 company feature flags: real PG + HTTP', () => {
     const response = await flags(env.seed.companyBId, env.seed.userBId);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ flags: {}, status: 'absent' });
+  });
+
+  it('실제 DB 연결 장애를 플래그 부재나 성공으로 감추지 않고 쓰기는 0이다', async () => {
+    const before = await writeCounts(env);
+    await closePool();
+    setPool({ database: env.database, port: 1, connectionTimeoutMillis: 500 });
+    try {
+      const response = await flags();
+      expect(response.status).toBe(503);
+      expect((await response.json()).status).not.toBe('absent');
+      expect(await writeCounts(env)).toEqual(before);
+    } finally { await closePool(); setPool({ database: env.database }); }
+  });
+
+  it('온보딩 재시도 테이블은 RLS FORCE이며 앱의 직접 읽기·쓰기를 허용하지 않는다', async () => {
+    const state = await env.admin.query(`SELECT relrowsecurity,relforcerowsecurity FROM pg_class
+      WHERE oid='app.onboarding_request'::regclass`);
+    expect(state.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
+    await expect(asApp(env, null, null, client => client.query('SELECT * FROM app.onboarding_request')))
+      .rejects.toMatchObject({ code: '42501' });
+    const functions = await env.admin.query(`SELECT has_function_privilege('public',
+      'app.join_company(uuid,uuid,bytea,bytea,text,text,text,boolean)','EXECUTE') AS public_execute`);
+    expect(functions.rows[0].public_execute).toBe(false);
   });
 });

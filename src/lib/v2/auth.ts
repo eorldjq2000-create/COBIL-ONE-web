@@ -33,14 +33,15 @@ export async function assertCurrentSession(expected: AccessSession): Promise<voi
   if (!sameSession(expected, await getAccessSession())) throw new V2Error(409, 'SESSION_CHANGED');
 }
 
-export function refreshAccessSession(expected: AccessSession): Promise<AccessSession> {
+export async function refreshAccessSession(expected: AccessSession): Promise<AccessSession> {
   const auth = provider();
+  const current = await getAccessSession();
+  if (!sameSession(expected, current)) throw new V2Error(409, 'SESSION_CHANGED');
+  // 지연된 401보다 자동 갱신이 앞섰으면 가장 최근 토큰을 사용한다.
+  if (current!.token !== expected.token) return current!;
   const existing = refreshes.get(auth);
   if (existing?.token === expected.token) return existing.work;
   const work = (async () => {
-    const current = await getAccessSession();
-    if (!sameSession(expected, current)) throw new V2Error(409, 'SESSION_CHANGED');
-    if (current!.token !== expected.token) return current!;
     const { data, error } = await (auth as SupabaseClient['auth']).refreshSession();
     const renewed = accessSession(data.session);
     // 다른 계정 로그인 뒤 완료된 갱신 결과로 원래 요청을 다시 보내지 않는다.

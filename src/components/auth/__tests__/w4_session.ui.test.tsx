@@ -2,6 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAuthProviderForTest } from '@/lib/v2/auth';
 import { invalidateV2Scope, v2Fetch } from '@/lib/v2/client';
 import { deferred, fakeAuth, jsonResponse } from '@/lib/v2/__tests__/fixtures';
+import React from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+const queue = vi.hoisted(() => ({ isOnline: false, pendingQueueCount: 2, flushQueue: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }), useParams: () => ({ lang: 'ko' }) }));
+vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, setLang: vi.fn(), lang: 'ko' }) }));
+vi.mock('@/hooks/settings/useAppPreferences', () => ({ useAppPreferences: () => ({ theme: 'light', setTheme: vi.fn(),
+  swipeSensitivity: 'medium', handleSaveSwipeSensitivity: vi.fn() }) }));
+vi.mock('@/hooks/useMobileQuickSettings', () => ({ useMobileQuickSettings: () => ({ mounted: false, actions: [], toggleAction: vi.fn() }) }));
+vi.mock('@/contexts/OfflineSyncQueueContext', () => ({ useOfflineSyncQueueContext: () => queue }));
+vi.mock('@/components/mobile/MobileHeaderLogo', () => ({ default: () => null }));
+import MobileSettingsContent from '@/app/[lang]/mobile/settings/components/MobileSettingsContent';
 
 describe('W4 session refresh', () => {
   let sdk: ReturnType<typeof fakeAuth>;
@@ -12,7 +23,7 @@ describe('W4 session refresh', () => {
     restore = setAuthProviderForTest(sdk.provider);
     vi.stubGlobal('fetch', network.mockReset());
   });
-  afterEach(() => { restore(); vi.unstubAllGlobals(); });
+  afterEach(() => { cleanup(); restore(); vi.unstubAllGlobals(); });
 
   it('동시 401은 갱신 한 번과 동일 본문·범위·작업 키로 한 번만 재시도한다', async () => {
     const pending = deferred<Awaited<ReturnType<typeof sdk.methods.refreshSession>>>();
@@ -97,5 +108,53 @@ describe('W4 session refresh', () => {
     invalidateV2Scope();
     reply.resolve(jsonResponse({ rows: [] }));
     await expect(work).rejects.toMatchObject({ code: 'SCOPE_CHANGED' });
+  });
+
+  it('늦은 401은 완료된 옛 갱신 결과 대신 현재 세션 토큰으로 재시도한다', async () => {
+    const late = deferred<Response>();
+    const current = (await sdk.methods.getSession()).data.session!;
+    network.mockReturnValueOnce(late.promise);
+    const original = v2Fetch('/api/v2/me');
+    await vi.waitFor(() => expect(network).toHaveBeenCalledTimes(1));
+    const renewed = { ...current, access_token: 'renewed' };
+    sdk.methods.refreshSession.mockImplementation(async () => {
+      sdk.methods.getSession.mockResolvedValue({ data: { session: renewed }, error: null });
+      return { data: { session: renewed, user: renewed.user }, error: null };
+    });
+    network.mockResolvedValueOnce(jsonResponse({}, 401)).mockResolvedValueOnce(jsonResponse({ ok: true }));
+    await v2Fetch('/api/v2/me');
+    sdk.methods.getSession.mockResolvedValue({ data: { session: { ...current, access_token: 'latest' } }, error: null });
+    network.mockResolvedValueOnce(jsonResponse({ ok: true }));
+    late.resolve(jsonResponse({}, 401));
+    await original;
+    expect(new Headers(network.mock.calls.at(-1)![1]?.headers).get('authorization') === 'Bearer latest').toBe(true);
+    expect(sdk.methods.refreshSession).toHaveBeenCalledTimes(1);
+    expect(sdk.methods.signOut).not.toHaveBeenCalled();
+  });
+
+  it.each(['V1_AUTH_REMOVED', 'MFA_REQUIRED'])('401 %s는 세션 만료로 처리하지 않는다', async code => {
+    network.mockResolvedValue(jsonResponse({ error: { code } }, 401));
+    await expect(v2Fetch('/api/v2/me')).rejects.toMatchObject({ status: 401, code });
+    expect(sdk.methods.refreshSession).not.toHaveBeenCalled();
+    expect(sdk.methods.signOut).not.toHaveBeenCalled();
+  });
+
+  it('모바일 설정은 공용 큐의 연결·대기 상태를 표시하고 오프라인 전송을 막는다', async () => {
+    queue.isOnline = false; queue.pendingQueueCount = 2; queue.flushQueue.mockReset().mockResolvedValue(undefined);
+    const view = render(<MobileSettingsContent />);
+    const sync = screen.getByRole('button', { name: '수동 동기화' });
+    expect((sync as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(sync);
+    expect(queue.flushQueue).not.toHaveBeenCalled();
+    queue.isOnline = true;
+    view.rerender(<MobileSettingsContent />);
+    fireEvent.click(screen.getByRole('button', { name: '수동 동기화' }));
+    await vi.waitFor(() => expect(queue.flushQueue).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('오프라인 큐 수동 동기화가 완료되었습니다.')).toBeNull();
+    expect(screen.getByRole('status').textContent?.trim()).toBe('2 auth.queuePending');
+    queue.pendingQueueCount = 0;
+    view.rerender(<MobileSettingsContent />);
+    expect(screen.getByRole('status').textContent?.trim()).toBe('0 auth.queueEmpty');
+    expect(screen.queryByText('99')).toBeNull();
   });
 });

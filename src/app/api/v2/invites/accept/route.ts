@@ -1,24 +1,17 @@
-import { verifyAccessToken } from '@/server/auth/verifyAccessToken';
-import { formatErrorResponse } from '@/server/http/errors';
-import { acceptInviteSchema, inviteIdentitySchema } from '@/server/invites/schema';
+import { formatErrorResponse, HttpError } from '@/server/http/errors';
+import { acceptInviteSchema } from '@/server/invites/schema';
 import { acceptInvite } from '@/server/invites/service';
+import { requireOnboardingIdentity } from '@/server/onboarding/bootstrap';
 
 export const runtime = 'nodejs';
 
 export async function POST(req: Request): Promise<Response> {
-  const authorization = req.headers.get('authorization');
-  if (!authorization?.startsWith('Bearer ')) {
-    return formatErrorResponse(401, 'UNAUTHORIZED', '인증 토큰이 필요합니다');
-  }
-  let authUser;
+  let identity;
   try {
-    authUser = await verifyAccessToken(authorization.slice(7).trim());
-  } catch {
-    return formatErrorResponse(401, 'UNAUTHORIZED', '유효하지 않거나 만료된 토큰입니다');
-  }
-  const identity = inviteIdentitySchema.safeParse({ id: authUser.id, email: authUser.payload.email });
-  if (!identity.success) {
-    return formatErrorResponse(400, 'VALIDATION_ERROR', '인증 정보에 유효한 사용자와 이메일이 필요합니다');
+    identity = await requireOnboardingIdentity(req);
+  } catch (error) {
+    if (error instanceof HttpError) return formatErrorResponse(error.status, error.code, error.message);
+    return formatErrorResponse(503, 'AUTH_PROVIDER_UNAVAILABLE', '인증 상태를 확인할 수 없습니다');
   }
   let rawInput: unknown;
   try {
@@ -31,7 +24,7 @@ export async function POST(req: Request): Promise<Response> {
     return formatErrorResponse(400, 'VALIDATION_ERROR', '초대 수락 입력값이 올바르지 않습니다');
   }
   try {
-    const result = await acceptInvite(parsed.data, identity.data);
+    const result = await acceptInvite(parsed.data, identity);
     if (!result.ok) return formatErrorResponse(400, 'INVITE_INVALID', '유효하지 않은 초대입니다');
     return Response.json(result, { status: 201, headers: { 'Cache-Control': 'no-store' } });
   } catch {

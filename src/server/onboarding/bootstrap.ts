@@ -30,7 +30,8 @@ export async function requireOnboardingIdentity(req: Request): Promise<Onboardin
       timeoutMs: 10000, signal: req.signal,
     });
   } catch { throw new HttpError(503, 'AUTH_PROVIDER_UNAVAILABLE', '인증 상태를 확인할 수 없습니다'); }
-  if (!response.ok) throw new HttpError(response.status >= 500 ? 503 : 401, 'AUTH_PROVIDER_UNAVAILABLE', '인증 상태를 확인할 수 없습니다');
+  if (!response.ok) throw new HttpError([401, 403].includes(response.status) ? 401 : 503,
+    'AUTH_PROVIDER_UNAVAILABLE', '인증 상태를 확인할 수 없습니다');
   const user = verifiedUserSchema.safeParse(await response.json().catch(() => null));
   if (!user.success || user.data.id !== actor.id) throw new HttpError(403, 'EMAIL_VERIFICATION_REQUIRED', '이메일 확인이 필요합니다');
   return { id: user.data.id, email: user.data.email };

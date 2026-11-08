@@ -142,4 +142,17 @@ describe('W4 signup and email actions', () => {
     expect(screen.queryByRole('button', { name: 'auth.acceptInvite' })).toBeNull();
     expect(screen.getByRole('link', { name: 'auth.checkEmail' }).getAttribute('href')).toBe('/ko/verify-email');
   });
+
+  it('다른 계정으로 전환하면 이전 입력·동의·초대 값을 즉시 비운다', async () => {
+    inviteDraft();
+    const original = authState.user;
+    const view = render(<JoinCompanyContent />);
+    await screen.findByDisplayValue('Staff');
+    authState.user = { ...original, id: crypto.randomUUID(), email: 'other@example.test' };
+    view.rerender(<JoinCompanyContent />);
+    expect((screen.getByLabelText('이름 (사내 표출용)') as HTMLInputElement).value === '').toBe(true);
+    expect((screen.getByLabelText('auth.inviteToken') as HTMLInputElement).value.length).toBe(0);
+    expect((screen.getByLabelText('이용약관 동의 (필수)') as HTMLInputElement).checked).toBe(false);
+    authState.user = original;
+  });
 });

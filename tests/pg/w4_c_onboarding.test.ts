@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { decodeJwt } from 'jose';
 import { openInvites, closeInvites, writeCounts, type InviteEnv } from './fixtures/pgr4_i_db';
 import { createTestToken } from './fixtures/pgr3_0_fixture';
 import { POST } from '../../src/app/api/v2/onboarding/company/route';
@@ -7,8 +8,17 @@ import { GET as me } from '../../src/app/api/v2/me/route';
 
 describe('W4 first company bootstrap: real PG + HTTP', () => {
   let env: InviteEnv;
-  beforeAll(async () => { env = await openInvites(); });
-  afterAll(async () => { await closeInvites(env); });
+  beforeAll(async () => {
+    env = await openInvites();
+    vi.stubEnv('SUPABASE_URL', 'http://127.0.0.1:54321');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'fixture-public-key');
+    // 공식 User 응답 fixture이다. 실제 Supabase 메일 확인/E2E 성공 증거가 아니다.
+    vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+      const claims = decodeJwt(new Headers(init?.headers).get('authorization')!.slice(7));
+      return Response.json({ id: claims.sub, email: claims.email, email_confirmed_at: '2026-01-01T00:00:00Z' });
+    }));
+  });
+  afterAll(async () => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); await closeInvites(env); });
 
   async function create(actor: string, key: string, body: unknown) {
     return POST(new Request('http://localhost/api/v2/onboarding/company', {
@@ -16,7 +26,8 @@ describe('W4 first company bootstrap: real PG + HTTP', () => {
         'idempotency-key': key }, body: JSON.stringify(body),
     }));
   }
-  const input = { company_name: 'W4 company', display_name: 'Owner', agree_terms: true, agree_privacy: true, agree_marketing: false };
+  const input = { company_name: 'W4 company', display_name: 'Owner', agree_terms: true, agree_privacy: true,
+    agree_dpa: true, agree_marketing: false };
 
   it('동시 동일 키는 하나의 활성 소속·회사를 반환하고 /me에 반영한다', async () => {
     const actor = randomUUID();
