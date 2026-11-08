@@ -16,6 +16,9 @@ import { CollabTasksSection } from "@/components/collaboration/CollabTasksSectio
 import { CollabBranchesSection } from "@/components/collaboration/CollabBranchesSection";
 import { CollabCalendarSection } from "@/components/collaboration/CollabCalendarSection";
 import { useCollabKpis } from "@/components/collaboration/useCollabKpis";
+import CollaborationV2Provider from '@/components/collaboration/CollaborationV2Provider';
+import V2LoadState from '@/components/collaboration/V2LoadState';
+import UnavailableFeature from '@/components/collaboration/UnavailableFeature';
 
 function CollaborationInner() {
   const router = useRouter();
@@ -33,6 +36,8 @@ function CollaborationInner() {
 
   const {
     tasks,
+    members,
+    error,
     loadingTasks,
     branches,
     newBranchId,
@@ -95,6 +100,8 @@ function CollaborationInner() {
 
   return (
     <>
+      <V2LoadState error={error} />
+      <UnavailableFeature title="실시간 접속자·활동 피드" />
       <SnapScrollContainer 
         initialId={initialId} 
         onSnapChange={handleSnapChange}
@@ -128,13 +135,7 @@ function CollaborationInner() {
         </section>
 
         <section id="collab-branches" className="w-full shrink-0">
-          <CollabBranchesSection
-            t={t}
-            branches={branches}
-            tasks={tasks}
-            expandedBranch={expandedBranch}
-            setExpandedBranch={setExpandedBranch}
-          />
+          <UnavailableFeature title="지점별 업무 현황" />
         </section>
 
         <section id="collab-calendar" className="w-full shrink-0">
@@ -155,6 +156,7 @@ function CollaborationInner() {
         newBranchId={newBranchId}
         setNewBranchId={setNewBranchId}
         branches={branches}
+        members={members}
         isSubmitting={isSubmitting}
       />
     </>
@@ -166,7 +168,7 @@ export default function CollaborationContent() {
   return (
     <SubscriptionGuard moduleId="core">
       <Suspense fallback={<div className="p-8 text-center text-gray-400">{t('로딩 중...')}</div>}>
-        <CollaborationInner />
+        <CollaborationV2Provider><CollaborationInner /></CollaborationV2Provider>
       </Suspense>
     </SubscriptionGuard>
   );

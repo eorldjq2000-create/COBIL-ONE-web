@@ -1,168 +1,57 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
+import { z } from 'zod';
 import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { CreateTicketInput, HelpdeskCategory, HelpdeskPriority } from '@/lib/helpdesk/types';
+import { useCollaborationV2, v2Uuid } from '@/components/collaboration/CollaborationV2Provider';
+import type { TicketCreate } from './helpdeskV2Types';
 
-interface Props {
-  isOpen: boolean;
-  onClose: () => void;
-  onSubmit: (input: CreateTicketInput) => Promise<void>;
-}
+const inputSchema = z.object({
+  ticket_no: z.string().trim().min(1).max(100), requester_id: v2Uuid,
+  subject: z.string().trim().min(1).max(2000), priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']),
+  content: z.string().trim().min(1).max(10000), sla_due_at: z.null(),
+}).strict();
+interface Props { isOpen: boolean; onClose: () => void; onSubmit: (input: TicketCreate) => Promise<void> }
 
-export default function HelpdeskIntakeModal({
-  isOpen,
-  onClose,
-  onSubmit,
-}: Props) {
+export default function HelpdeskIntakeModal({ isOpen, onClose, onSubmit }: Props) {
   const { t } = useLanguage();
-  const [category, setCategory] = useState<HelpdeskCategory>('IT_EQUIPMENT');
-  const [priority, setPriority] = useState<HelpdeskPriority>('NORMAL');
-  const [title, setTitle] = useState('');
+  const scope = useCollaborationV2();
+  const [number, setNumber] = useState('');
+  const [subject, setSubject] = useState('');
   const [content, setContent] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
+  const [priority, setPriority] = useState('NORMAL');
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   if (!isOpen) return null;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || !content.trim() || submitting) return;
-    setSubmitting(true);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!scope.ready || saving) return;
+    const input = inputSchema.safeParse({
+      ticket_no: number, requester_id: scope.memberId, subject, content, priority, sla_due_at: null,
+    });
+    if (!input.success) { setFailed(true); return; }
+    setSaving(true); setFailed(false);
     try {
-      await onSubmit({
-        category,
-        priority,
-        title: title.trim(),
-        content: content.trim(),
-      });
-      setTitle('');
-      setContent('');
-      onClose();
-    } finally {
-      setSubmitting(false);
-    }
+      await onSubmit(input.data);
+      setNumber(''); setSubject(''); setContent(''); onClose();
+    } catch { setFailed(true); }
+    finally { setSaving(false); }
   };
-
-  const getSlaInfo = (p: HelpdeskPriority) => {
-    switch (p) {
-      case 'URGENT':
-        return t('긴급: 영업시간 기준 4시간 이내 처리 목표');
-      case 'HIGH':
-        return t('높음: 영업시간 기준 8시간(1영업일) 이내 처리 목표');
-      case 'NORMAL':
-        return t('보통: 영업시간 기준 24시간(3영업일) 이내 처리 목표');
-      case 'LOW':
-        return t('낮음: 영업시간 기준 40시간(5영업일) 이내 처리 목표');
-      default:
-        return '';
-    }
-  };
-
-  return (
-    <ModalPortal>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-        <div className="bg-white rounded-lg shadow-xl w-full max-w-lg border border-slate-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-800">
-              {t('새 헬프데스크 티켓 등록')}
-            </h3>
-            <button
-              onClick={onClose}
-              className="text-slate-400 hover:text-slate-600 text-sm font-semibold"
-            >
-              ✕
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="p-5 space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  {t('요청 분류')}
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as HelpdeskCategory)}
-                  className="w-full text-xs border border-slate-300 rounded px-2.5 py-1.5 focus:ring-1 focus:ring-blue-500"
-                >
-                  <option value="IT_EQUIPMENT">{t('IT 장비/PC')}</option>
-                  <option value="SOFTWARE">{t('소프트웨어/계정')}</option>
-                  <option value="FACILITY">{t('시설/총무')}</option>
-                  <option value="HR">{t('인사/노무')}</option>
-                  <option value="GENERAL">{t('일반 문의')}</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  {t('우선순위')}
-                </label>
-                <select
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value as HelpdeskPriority)}
-                  className="w-full text-xs border border-slate-300 rounded px-2.5 py-1.5 focus:ring-1 focus:ring-blue-500"
-                >
-                  <option value="LOW">{t('낮음')}</option>
-                  <option value="NORMAL">{t('보통')}</option>
-                  <option value="HIGH">{t('높음')}</option>
-                  <option value="URGENT">{t('긴급')}</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="bg-slate-50 border border-slate-200 rounded p-2 text-[11px] text-slate-600">
-              💡 {getSlaInfo(priority)}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {t('제목')}
-              </label>
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={t('요청 사항을 요약하여 작성하세요 (예: 노트북 배터리 교체)')}
-                className="w-full text-xs border border-slate-300 rounded px-3 py-2 focus:ring-1 focus:ring-blue-500"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {t('상세 내용')}
-              </label>
-              <textarea
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder={t('구체적인 증상, 장비 위치, 사번 등 처리 정보를 상세히 적어주세요.')}
-                rows={4}
-                className="w-full text-xs border border-slate-300 rounded px-3 py-2 focus:ring-1 focus:ring-blue-500"
-                required
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-3 py-1.5 rounded text-xs font-medium text-slate-600 hover:bg-slate-100"
-                disabled={submitting}
-              >
-                {t('취소')}
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || !title.trim() || !content.trim()}
-                className="px-4 py-1.5 rounded text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
-              >
-                {submitting ? t('등록 중...') : t('요청 등록')}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </ModalPortal>
-  );
+  return <ModalPortal><div role="dialog" aria-modal="true" aria-label={t('새 티켓')}
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <form onSubmit={submit} className="bg-white dark:bg-neutral-900 rounded-xl p-6 space-y-3 w-full max-w-lg">
+      <h2>{t('새 헬프데스크 티켓 등록')}</h2>
+      <label className="block">{t('티켓 번호')}<input required maxLength={100} value={number} onChange={event => setNumber(event.target.value)} className="block w-full border p-2" /></label>
+      <label className="block">{t('제목')}<input required maxLength={2000} value={subject} onChange={event => setSubject(event.target.value)} className="block w-full border p-2" /></label>
+      <label className="block">{t('상세 내용')}<textarea required maxLength={10000} value={content} onChange={event => setContent(event.target.value)} className="block w-full border p-2" /></label>
+      <label className="block">{t('우선순위')}<select value={priority} onChange={event => setPriority(event.target.value)} className="border p-2">
+        {['LOW', 'NORMAL', 'HIGH', 'URGENT'].map(value => <option key={value} value={value}>{t(value)}</option>)}
+      </select></label>
+      <p>{t('요청 분류와 자동 SLA 계산은 준비 중입니다.')}</p>
+      {failed && <p role="alert">{t('티켓 등록에 실패했습니다. 입력값을 확인하세요.')}</p>}
+      <button type="button" onClick={onClose} disabled={saving}>{t('취소')}</button>
+      <button disabled={!scope.ready || saving || !number.trim() || !subject.trim() || !content.trim()}>{t('요청 등록')}</button>
+    </form>
+  </div></ModalPortal>;
 }

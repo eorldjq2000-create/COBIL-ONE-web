@@ -1,174 +1,58 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import {
-  AssignTicketInput,
-  CloseTicketInput,
-  CreateTicketInput,
-  HelpdeskCategory,
-  HelpdeskFaq,
-  HelpdeskPriority,
-  HelpdeskStatus,
-  InternalTicket,
-  TicketStats,
-} from '@/lib/helpdesk/types';
-import HelpdeskStatsPanel from './HelpdeskStatsPanel';
-import HelpdeskTicketList from './HelpdeskTicketList';
+import CollaborationV2Provider, { useCollaborationV2 } from '@/components/collaboration/CollaborationV2Provider';
+import V2LoadState from '@/components/collaboration/V2LoadState';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
 import HelpdeskIntakeModal from './HelpdeskIntakeModal';
 import HelpdeskDetailModal from './HelpdeskDetailModal';
-import HelpdeskFaqAccordion from './HelpdeskFaqAccordion';
+import type { HelpdeskTicketRow, HelpdeskFaqRow, TicketCreate } from './helpdeskV2Types';
 
-export default function HelpdeskMain() {
+function HelpdeskContent() {
   const { t } = useLanguage();
-  const [tickets, setTickets] = useState<InternalTicket[]>([]);
-  const [stats, setStats] = useState<TicketStats>({
-    total: 0, open: 0, assigned: 0, in_progress: 0, resolved: 0, closed: 0, breached: 0,
-  });
-  const [faqs, setFaqs] = useState<HelpdeskFaq[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  const [selectedStatus, setSelectedStatus] = useState<HelpdeskStatus | 'ALL'>('ALL');
-  const [selectedCategory, setSelectedCategory] = useState<HelpdeskCategory | 'ALL'>('ALL');
-  const [selectedPriority, setSelectedPriority] = useState<HelpdeskPriority | 'ALL'>('ALL');
-  const [searchTerm, setSearchTerm] = useState('');
-
-  const [selectedTicket, setSelectedTicket] = useState<InternalTicket | null>(null);
-  const [isIntakeOpen, setIsIntakeOpen] = useState(false);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const q = new URLSearchParams();
-      if (selectedStatus !== 'ALL') q.set('status', selectedStatus);
-      if (selectedCategory !== 'ALL') q.set('category', selectedCategory);
-      if (selectedPriority !== 'ALL') q.set('priority', selectedPriority);
-      if (searchTerm.trim()) q.set('search', searchTerm.trim());
-
-      const [resTickets, resStats, resFaqs] = await Promise.all([
-        fetch(`/api/helpdesk/tickets?${q.toString()}`).then((r) => r.json()),
-        fetch('/api/helpdesk/stats').then((r) => r.json()),
-        fetch('/api/helpdesk/faq').then((r) => r.json()),
-      ]);
-
-      if (resTickets.success) setTickets(resTickets.tickets || []);
-      if (resStats.success) setStats(resStats.stats);
-      if (resFaqs.success) setFaqs(resFaqs.faqs || []);
-    } catch (err) {
-      console.error('[HD-2] loadData error:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedStatus, selectedCategory, selectedPriority, searchTerm]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const handleCreateTicket = async (input: CreateTicketInput) => {
-    const res = await fetch('/api/helpdesk/tickets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || '티켓 등록에 실패했습니다.');
-    await loadData();
+  const scope = useCollaborationV2();
+  const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const list = useV2List<HelpdeskTicketRow>('helpdesk-tickets',
+    { limit: 200, filters: { status: status === '' ? undefined : status } }, { ...scope.context, enabled: scope.ready });
+  const faqs = useV2List<HelpdeskFaqRow>('helpdesk-faqs', { limit: 200 }, { ...scope.context, enabled: scope.ready });
+  const write = useV2Mutation('helpdesk-tickets', scope.context);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [intake, setIntake] = useState(false);
+  const refresh = async () => { await Promise.all([list.refetch(), faqs.refetch()]); };
+  const realtimeError = useV2Realtime(scope.ready ? scope.context.companyId : null, ['helpdesk_ticket', 'helpdesk_faq'], refresh);
+  const selected = list.data?.find(row => row.id === selectedId) ?? null;
+  const create = async (input: TicketCreate) => {
+    if (!scope.ready) throw new Error('MISSING_SCOPE');
+    await write.mutate(input);
+    await list.refetch();
   };
-
-  const handleAssign = async (id: string, input: AssignTicketInput) => {
-    const res = await fetch(`/api/helpdesk/tickets/${id}/assign`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || '담당자 배정에 실패했습니다.');
-    if (json.ticket) setSelectedTicket(json.ticket);
-    await loadData();
-  };
-
-  const handleStatusChange = async (id: string, status: HelpdeskStatus, note?: string) => {
-    const res = await fetch(`/api/helpdesk/tickets/${id}/status`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status, note }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || '상태 변경에 실패했습니다.');
-    if (json.ticket) setSelectedTicket(json.ticket);
-    await loadData();
-  };
-
-  const handleCloseTicket = async (id: string, input: CloseTicketInput) => {
-    const res = await fetch(`/api/helpdesk/tickets/${id}/close`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || '티켓 종결에 실패했습니다.');
-    if (json.ticket) setSelectedTicket(json.ticket);
-    await loadData();
-  };
-
-  const handleAddComment = async (id: string, content: string, isInternal: boolean) => {
-    const res = await fetch(`/api/helpdesk/tickets/${id}/comments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content, is_internal: isInternal }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || '댓글 등록에 실패했습니다.');
-    if (json.ticket) setSelectedTicket(json.ticket);
-    await loadData();
-  };
-
-  return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">{t('사내 헬프데스크')}</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            {t('IT, 소프트웨어, 시설 및 총무 업무 요청을 접수하고 실시간 SLA를 모니터링합니다.')}
-          </p>
-        </div>
-      </div>
-
-      <HelpdeskStatsPanel stats={stats} />
-
-      <HelpdeskTicketList
-        tickets={tickets}
-        loading={loading}
-        selectedStatus={selectedStatus}
-        onSelectStatus={setSelectedStatus}
-        selectedCategory={selectedCategory}
-        onSelectCategory={setSelectedCategory}
-        selectedPriority={selectedPriority}
-        onSelectPriority={setSelectedPriority}
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        onOpenIntake={() => setIsIntakeOpen(true)}
-        onSelectTicket={setSelectedTicket}
-      />
-
-      <HelpdeskFaqAccordion faqs={faqs} />
-
-      <HelpdeskIntakeModal
-        isOpen={isIntakeOpen}
-        onClose={() => setIsIntakeOpen(false)}
-        onSubmit={handleCreateTicket}
-      />
-
-      <HelpdeskDetailModal
-        ticket={selectedTicket}
-        isOpen={!!selectedTicket}
-        onClose={() => setSelectedTicket(null)}
-        onAssign={handleAssign}
-        onStatusChange={handleStatusChange}
-        onCloseTicket={handleCloseTicket}
-        onAddComment={handleAddComment}
-      />
+  const filtered = (list.data ?? []).filter(row => row.subject.toLowerCase().includes(search.trim().toLowerCase()));
+  return <main className="max-w-6xl mx-auto p-6 space-y-4">
+    <h1 className="text-xl font-bold">{t('사내 헬프데스크')}</h1>
+    <V2LoadState loading={list.loading} error={list.error || faqs.error || realtimeError} retry={refresh} />
+    <p>{t('조회된 티켓')}: {(list.data ?? []).length}</p>
+    <div className="flex gap-3">
+      <label>{t('티켓 검색')}<input value={search} onChange={event => setSearch(event.target.value)} className="border p-2" /></label>
+      <label>{t('티켓 상태')}<select value={status} onChange={event => { setStatus(event.target.value); setSelectedId(null); }} className="border p-2">
+        <option value="">{t('전체')}</option>
+        {['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].map(value => <option key={value} value={value}>{t(value)}</option>)}
+      </select></label>
+      <button onClick={() => setIntake(true)}>{t('새 티켓')}</button>
     </div>
-  );
+    <ul className="space-y-2">{filtered.map(row => <li key={row.id} className="border rounded p-3">
+      <button onClick={() => setSelectedId(row.id)}>{row.ticket_no} · {row.subject}</button> <span>{t(row.status)} · {t(row.priority)}</span>
+    </li>)}</ul>
+    <section><h2>{t('자주 묻는 질문')}</h2>{(faqs.data ?? []).map(faq =>
+      <details key={faq.id}><summary>{faq.question}</summary><p>{faq.answer}</p></details>)}</section>
+    <p>{t('분류·담당자 배정·비용 정산·만족도 평가는 준비 중입니다.')}</p>
+    <HelpdeskIntakeModal isOpen={intake} onClose={() => setIntake(false)} onSubmit={create} />
+    <HelpdeskDetailModal key={selectedId} ticket={selected} isOpen={Boolean(selected)} onClose={() => setSelectedId(null)} onChanged={list.refetch} />
+  </main>;
+}
+export default function HelpdeskMain() {
+  return <CollaborationV2Provider><HelpdeskContent /></CollaborationV2Provider>;
 }

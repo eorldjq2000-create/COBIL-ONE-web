@@ -1,91 +1,41 @@
-import React from "react";
-import { AlertCircle, PackageX, CalendarX, X, CheckCircle2 } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { formatKstDateTime } from "@/lib/kst";
+'use client';
+
+import { useLanguage } from '@/contexts/LanguageContext';
+import { formatKstDateTime } from '@/lib/kst';
+import { useAlarmCenter } from './useAlarmCenter';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useCollaborationV2 } from '@/components/collaboration/CollaborationV2Provider';
+import V2LoadState from '@/components/collaboration/V2LoadState';
 
 export interface Alarm {
-  id: string;
-  type: string;
-  message: string;
-  tx_id?: string;
-  item_id: string;
-  is_read: boolean;
-  created_at: any;
-  raw_dlq?: any;
+  id: string; type: string; message: string; tx_id?: string; item_id?: string;
+  is_read: boolean; created_at: any; raw_dlq?: Record<string, unknown> | null;
 }
-
-interface AlarmItemListProps {
-  alarms: Alarm[];
-  onReadAlarm: (alarm: Alarm) => void;
-  onDismissAlarm: (e: React.MouseEvent, alarm: Alarm) => void;
+interface Props {
+  alarms: Alarm[]; onReadAlarm: (alarm: Alarm) => void; onDismissAlarm: (event: React.MouseEvent, alarm: Alarm) => void;
 }
-
-export default function AlarmItemList({
-  alarms,
-  onReadAlarm,
-  onDismissAlarm,
-}: AlarmItemListProps) {
+interface SystemNoticeRow {
+  id: string; title: string; body: string; severity: string; starts_at: string; ends_at: string | null; status: string;
+}
+export default function AlarmItemList(_props: Props) {
   const { t } = useLanguage();
-
-  if (alarms.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full text-neutral-400 space-y-3">
-        <CheckCircle2 className="w-12 h-12 text-green-200 dark:text-green-900/50" />
-        <p className="font-medium text-sm">{t("새로운 알람이 없습니다.")}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {alarms.map((alarm) => (
-        <div
-          key={alarm.id}
-          onClick={() => onReadAlarm(alarm)}
-          className={`group cursor-pointer p-3 border rounded-xl transition-colors flex gap-3 items-center ${
-            alarm.is_read
-              ? "bg-transparent border-transparent opacity-60 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-              : "bg-neutral-50 hover:bg-blue-50 dark:bg-neutral-950 dark:hover:bg-blue-900/20 border-neutral-200 dark:border-neutral-800 shadow-sm"
-          }`}
-        >
-          <div className="shrink-0">
-            {alarm.type === "ABNORMAL_QTY" && (
-              <AlertCircle className={`w-5 h-5 ${alarm.is_read ? "text-neutral-400" : "text-orange-500"}`} />
-            )}
-            {alarm.type === "LOW_STOCK" && (
-              <PackageX className={`w-5 h-5 ${alarm.is_read ? "text-neutral-400" : "text-yellow-500"}`} />
-            )}
-            {alarm.type === "EXPIRED" && (
-              <CalendarX className={`w-5 h-5 ${alarm.is_read ? "text-neutral-400" : "text-red-500"}`} />
-            )}
-            {alarm.type === "DLQ_ALERT" && (
-              <AlertCircle className="w-5 h-5 text-red-600 animate-pulse" />
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p
-              className={`text-sm leading-tight ${
-                alarm.is_read
-                  ? "font-normal text-neutral-600 dark:text-neutral-400"
-                  : "font-medium text-neutral-900 dark:text-neutral-100"
-              }`}
-            >
-              {alarm.message}
-            </p>
-            <p className="text-xs text-neutral-400 mt-1">
-              {formatKstDateTime(alarm.created_at, 'locale') || "방금 전"}
-            </p>
-          </div>
-          <button
-            onClick={(e) => onDismissAlarm(e, alarm)}
-            className="shrink-0 p-2 text-neutral-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors"
-            title={t("알람 지우기")}
-            aria-label={t("알람 지우기")}
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-      ))}
-    </div>
-  );
+  const state = useAlarmCenter();
+  const scope = useCollaborationV2();
+  const notices = useV2List<SystemNoticeRow>('system-notices', { limit: 200, filters: { status: 'ACTIVE' } },
+    { ...scope.context, enabled: scope.ready && state.hasPermission });
+  const now = new Date().toISOString();
+  const activeNotices = (notices.data ?? []).filter(row => row.starts_at <= now && (!row.ends_at || row.ends_at > now));
+  return <section className="space-y-3">
+    <V2LoadState loading={state.loading} error={state.error || notices.error} retry={state.refetch} />
+    {state.actionError && <p role="alert">{t('일부 알림을 처리하지 못했습니다. 다시 시도하세요.')}</p>}
+    <button disabled={state.saving || !state.notifications.some(row => !row.is_read)} onClick={() => void state.readAll()}>{t('모두 읽음')}</button>
+    <ul className="space-y-3">{state.hasPermission && state.notifications.map(row => <li key={row.id} className="border rounded p-3">
+      <button disabled={state.saving} onClick={() => void state.readOne(row.id)}>
+        <strong>{row.title}</strong><p>{row.body}</p><time>{formatKstDateTime(row.occurred_at, 'locale')}</time>
+      </button>
+      <button disabled={state.saving} onClick={() => void state.dismiss(row.id)} aria-label={t('알람 지우기')}>{t('알람 지우기')}</button>
+    </li>)}</ul>
+    {activeNotices.map(row => <article key={row.id} className="border rounded p-3"><strong>{row.title}</strong><p>{row.body}</p><span>{t(row.severity)}</span></article>)}
+    <p>{t('재고 경보·동기화 실패 내역은 준비 중입니다.')}</p>
+  </section>;
 }

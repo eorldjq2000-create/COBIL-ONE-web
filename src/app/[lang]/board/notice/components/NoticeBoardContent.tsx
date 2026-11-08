@@ -29,7 +29,7 @@ export default function NoticeBoardContent() {
   const formatDate = (timestamp: any) => {
     if (!timestamp) return "";
     try {
-      const d: Date = typeof timestamp.toDate === 'function' ? timestamp.toDate() : new Date(timestamp);
+      const d: Date = typeof timestamp?.toDate === 'function' ? timestamp.toDate() : new Date(timestamp);
       if (isNaN(d.getTime())) return "";
       return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     } catch {
@@ -39,15 +39,15 @@ export default function NoticeBoardContent() {
 
   const filteredNotices = notices.filter(notice => {
     if (!notice.is_pinned && selectedMonth) {
-      const dateObj = notice.created_at?.toDate ? notice.created_at.toDate() : new Date();
+      const dateObj = notice.created_at ? new Date(notice.created_at) : new Date();
       const derivedMonth = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}`;
       if (derivedMonth !== selectedMonth) return false;
     }
     if (searchTerm) {
       const term = searchTerm.toLowerCase();
+      const authorName = users[notice.author_id]?.name || "";
       return (notice.title || "").toLowerCase().includes(term) || 
-             (notice.content || "").toLowerCase().includes(term) ||
-             (notice.author_name || "").toLowerCase().includes(term);
+             authorName.toLowerCase().includes(term);
     }
     return true;
   });
@@ -112,8 +112,9 @@ export default function NoticeBoardContent() {
                   onToggleExpand={() => setExpanded(prev => ({ ...prev, [notice.id]: !prev[notice.id] }))}
                   onTogglePin={(e) => handleTogglePin(notice.id, !!notice.is_pinned, e)}
                   onDelete={(e) => handleDelete(notice.id, e)}
-                  isAuthorOrMaster={appUser?.uid === notice.author_uid || appUser?.role === "master"}
-                  authorDisplayRank={notice.author_rank || users[notice.author_uid]?.rank || (users[notice.author_uid]?.role === "master" ? "대표" : "사원")}
+                  isAuthorOrMaster={appUser?.uid === notice.author_id || appUser?.role === "master"}
+                  authorDisplayRank={notice.author_rank || (appUser?.role === "master" ? "대표" : "사원")}
+                  authorName={users[notice.author_id]?.name}
                   formattedDate={formatDate(notice.created_at)}
                   lang={lang}
                 />

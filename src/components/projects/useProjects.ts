@@ -1,159 +1,58 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import type { Project, ProjectStatus } from '@/lib/projects/projectTypes';
-import type { CreateProjectInput } from '@/lib/projects/projectSchema';
-import type { ProjectDetailsResult } from '@/services/projects/projectQueryService';
-import type { ProjectModalState } from './projectUiTypes';
+import { useState } from 'react';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import { useCollaborationV2 } from '@/components/collaboration/CollaborationV2Provider';
+import type { PartyRow, ProjectInput, ProjectRow, ProjectTaskRow } from './projectV2Types';
+import { projectTransitions } from './projectV2Types';
 
 export function useProjects() {
-  const [projects, setProjects] = useState<Project[]>([]);
+  const scope = useCollaborationV2();
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [details, setDetails] = useState<ProjectDetailsResult | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [detailsLoading, setDetailsLoading] = useState<boolean>(false);
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [modalState, setModalState] = useState<ProjectModalState | null>(null);
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [modalState, setModalState] = useState<'CREATE' | 'STATUS_CHANGE' | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const fetchProjects = useCallback(async () => {
-    setLoading(true);
-    setErrorMessage(null);
+  const context = { ...scope.context, enabled: scope.ready };
+  const list = useV2List<ProjectRow>('projects', { limit: 200, filters: { status: statusFilter === 'ALL' ? undefined : statusFilter } }, context);
+  const parties = useV2List<PartyRow>('parties', { limit: 200 }, context);
+  const tasks = useV2List<ProjectTaskRow>('project-tasks', { limit: 200, filters: { project_id: selectedProjectId } },
+    { ...context, enabled: scope.ready && Boolean(selectedProjectId) });
+  const write = useV2Mutation('projects', scope.context);
+  const refresh = async () => { await Promise.all([list.refetch(), tasks.refetch()]); };
+  const realtimeError = useV2Realtime(scope.ready ? scope.context.companyId : null, ['project', 'project_task'], refresh);
+  const projects = (list.data ?? []).filter(row => row.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+    row.project_code.toLowerCase().includes(searchQuery.trim().toLowerCase()));
+  const selectedProject = list.data?.find(row => row.id === selectedProjectId) ?? null;
+  const handleCreateProject = async (input: ProjectInput) => {
+    if (!scope.ready || write.loading) return false;
     try {
-      const params = new URLSearchParams();
-      if (statusFilter !== 'ALL') params.set('status', statusFilter);
-      if (searchQuery.trim()) params.set('search', searchQuery.trim());
-
-      const res = await fetch(`/api/projects?${params.toString()}`);
-      if (!res.ok) throw new Error('FETCH_FAILED');
-      const data = await res.json();
-      setProjects(data.projects || []);
-    } catch {
-      setErrorMessage('프로젝트 목록을 불러오는 중 오류가 발생했습니다.');
-    } finally {
-      setLoading(false);
-    }
-  }, [statusFilter, searchQuery]);
-
-  const fetchProjectDetails = useCallback(async (id: string) => {
-    setDetailsLoading(true);
-    try {
-      const res = await fetch(`/api/projects/${id}`);
-      if (!res.ok) throw new Error('DETAILS_FAILED');
-      const data = await res.json();
-      setDetails(data);
-    } catch {
-      setErrorMessage('프로젝트 상세 정보를 불러오는 중 오류가 발생했습니다.');
-    } finally {
-      setDetailsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchProjects();
-  }, [fetchProjects]);
-
-  useEffect(() => {
-    if (selectedProjectId) {
-      fetchProjectDetails(selectedProjectId);
-    } else {
-      setDetails(null);
-    }
-  }, [selectedProjectId, fetchProjectDetails]);
-
-  const handleCreateProject = async (input: CreateProjectInput): Promise<boolean> => {
-    try {
-      const res = await fetch('/api/projects', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'CREATE_PROJECT', ...input }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'CREATE_FAILED');
-      }
-      await fetchProjects();
+      await write.mutate(input);
+      await list.refetch();
       setModalState(null);
       return true;
-    } catch {
-      return false;
-    }
+    } catch { setErrorMessage('프로젝트 생성에 실패했습니다.'); return false; }
   };
-
-  const handleTransitionStatus = async (
-    target_status: ProjectStatus,
-    note?: string
-  ): Promise<boolean> => {
-    if (!selectedProjectId) return false;
+  const handleTransitionStatus = async (status: string) => {
+    if (!scope.ready || !selectedProject || write.loading ||
+      !projectTransitions[selectedProject.status]?.includes(status)) return false;
     try {
-      const res = await fetch('/api/projects', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'TRANSITION_STATUS',
-          project_id: selectedProjectId,
-          target_status,
-          note,
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'TRANSITION_FAILED');
-      }
-      await Promise.all([fetchProjects(), fetchProjectDetails(selectedProjectId)]);
+      await write.mutate({ from: selectedProject.status, to: status }, { id: selectedProject.id, action: 'transition' });
+      await list.refetch();
       setModalState(null);
       return true;
-    } catch {
-      return false;
-    }
+    } catch { setErrorMessage('프로젝트 상태 변경에 실패했습니다.'); return false; }
   };
-
-  const handleToggleMilestone = async (
-    milestone_id: string,
-    completed: boolean
-  ): Promise<boolean> => {
-    if (!selectedProjectId) return false;
-    try {
-      const res = await fetch('/api/projects', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'UPDATE_MILESTONE',
-          project_id: selectedProjectId,
-          milestone_id,
-          completed,
-        }),
-      });
-      if (!res.ok) throw new Error('MILESTONE_FAILED');
-      await fetchProjectDetails(selectedProjectId);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
-  const selectedProject = projects.find((p) => p.id === selectedProjectId) || details?.project || null;
-
   return {
-    projects,
-    selectedProjectId,
-    setSelectedProjectId,
-    selectedProject,
-    details,
-    loading,
-    detailsLoading,
-    statusFilter,
-    setStatusFilter,
-    searchQuery,
-    setSearchQuery,
-    modalState,
-    setModalState,
-    errorMessage,
-    fetchProjects,
-    fetchProjectDetails,
-    handleCreateProject,
-    handleTransitionStatus,
-    handleToggleMilestone,
+    projects, selectedProjectId, setSelectedProjectId, selectedProject,
+    details: selectedProject ? { project: selectedProject, tasks: tasks.data ?? [] } : null,
+    loading: scope.loading || list.loading, detailsLoading: tasks.loading,
+    error: scope.error || list.error || parties.error || tasks.error || realtimeError, errorMessage,
+    statusFilter, setStatusFilter, searchQuery, setSearchQuery, modalState, setModalState,
+    parties: parties.data ?? [], saving: write.loading, fetchProjects: list.refetch,
+    fetchProjectDetails: tasks.refetch, handleCreateProject, handleTransitionStatus,
+    handleToggleMilestone: async (_id: string, _completed: boolean) => false,
   };
 }

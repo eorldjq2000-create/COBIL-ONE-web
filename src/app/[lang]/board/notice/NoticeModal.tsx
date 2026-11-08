@@ -1,129 +1,73 @@
-"use client"
+'use client';
 
-import { useState } from "react"
-import { collection, addDoc, serverTimestamp } from "firebase/firestore"
-import { db } from "@/lib/firebase"
-import { toast } from "sonner"
-import { useLanguage } from "@/contexts/LanguageContext"
-import ModalPortal from "@/components/common/ModalPortal"
+import { useState } from 'react';
+import { z } from 'zod';
+import ModalPortal from '@/components/common/ModalPortal';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Item } from '@/hooks/v2/useV2Item';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { useCollaborationV2, v2Uuid } from '@/components/collaboration/CollaborationV2Provider';
+import V2LoadState from '@/components/collaboration/V2LoadState';
+import type { Notice, NoticeDetail, BoardRow } from './types';
 
-interface NoticeModalProps {
-  isOpen: boolean
-  onClose: () => void
-  canPostGlobal: boolean
-  company_code?: string
-  userName?: string
-  userRank?: string
-  userRole?: string
-  userUid?: string
+interface Props {
+  isOpen: boolean; onClose: () => void; canPostGlobal: boolean; notice?: Notice; onSaved?: () => void;
+  company_code?: string; userName?: string; userRank?: string; userRole?: string; userUid?: string;
 }
-
-export function NoticeModal({
-  isOpen,
-  onClose,
-  canPostGlobal,
-  company_code,
-  userName,
-  userRank,
-  userRole,
-  userUid,
-}: NoticeModalProps) {
-  const { t } = useLanguage()
-  const [title, setTitle] = useState("")
-  const [content, setContent] = useState("")
-  const [isGlobal, setIsGlobal] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  if (!isOpen) return null
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!title.trim() || !content.trim()) return
-    if (!company_code || !db) return
-
-    setIsSubmitting(true)
+const text = z.string().trim().min(1).max(1000);
+function NoticeForm({ notice, detail, boards, canPostGlobal, onClose, onSaved }: {
+  notice?: Notice; detail?: NoticeDetail; boards: BoardRow[]; canPostGlobal: boolean; onClose: () => void; onSaved?: () => void;
+}) {
+  const { t } = useLanguage();
+  const scope = useCollaborationV2();
+  const write = useV2Mutation('board-posts', scope.context);
+  const [board, setBoard] = useState(notice?.board_id ?? '');
+  const [title, setTitle] = useState(notice?.title ?? '');
+  const [body, setBody] = useState(detail?.body ?? '');
+  const [global, setGlobal] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return <form className="space-y-3" onSubmit={async event => {
+    event.preventDefault();
+    if (!scope.ready || write.loading || (notice && notice.status !== 'DRAFT')) return;
+    const titleValue = text.safeParse(title), bodyValue = text.safeParse(body);
+    if (!titleValue.success || !bodyValue.success) { setFailed(true); return; }
     try {
-      await addDoc(collection(db, "Companies", company_code, "Notices"), {
-        company_code,
-        title: title.trim(),
-        content: content.trim(),
-        is_global: canPostGlobal ? isGlobal : false,
-        author_name: userName,
-        author_rank: userRank || (userRole === "master" ? "대표" : "사원"),
-        author_uid: userUid,
-        created_at: serverTimestamp(),
-      })
-      toast.success("공지가 등록되었습니다.")
-      onClose()
-      setTitle("")
-      setContent("")
-      setIsGlobal(false)
-    } catch (err) {
-      console.error(err)
-      toast.error("등록 실패")
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  return (
-    <ModalPortal>
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
-      <div className="bg-white dark:bg-neutral-900 w-full max-w-2xl rounded-2xl shadow-2xl p-6">
-        <h2 className="text-2xl font-bold mb-6 text-neutral-900 dark:text-white">{t('새 공지사항 작성')}</h2>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="noticemodal-input-1" className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">{t('제목')}</label>
-            <input id="noticemodal-input-1" 
-              type="text" 
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:ring-2 focus:ring-blue-500"
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="noticemodal-textarea-2" className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">{t('내용')}</label>
-            <textarea id="noticemodal-textarea-2" 
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              rows={6}
-              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:ring-2 focus:ring-blue-500 resize-none"
-              required
-            />
-          </div>
-          
-          {canPostGlobal && (
-            <label className="flex items-center gap-2 cursor-pointer p-3 border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-900/20 rounded-xl">
-              <input 
-                type="checkbox" 
-                checked={isGlobal}
-                onChange={(e) => setIsGlobal(e.target.checked)}
-                className="w-4 h-4 text-red-600 rounded border-red-300 focus:ring-red-500"
-              />
-              <span className="font-bold text-red-700 dark:text-red-400 text-sm">{t('상단 배너에 노출되는 전체공지로 등록 (부장/이사/대표 전용)')}</span>
-            </label>
-          )}
-
-          <div className="flex gap-3 pt-4">
-            <button 
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-3 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 font-bold rounded-xl"
-            >
-              {t('취소')}
-            </button>
-            <button 
-              type="submit"
-              disabled={isSubmitting || !title.trim() || !content.trim()}
-              className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl disabled:opacity-50"
-            >
-              {isSubmitting ? "등록 중..." : "등록하기"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-    </ModalPortal>
-  )
+      if (notice) await write.mutate({ title: titleValue.data, body: bodyValue.data, row_version: notice.row_version }, { id: notice.id, method: 'PATCH' });
+      else {
+        if (!v2Uuid.safeParse(board).success || !boards.some(row => row.id === board) || !scope.memberId) { setFailed(true); return; }
+        await write.mutate({
+          board_id: board, author_id: scope.memberId, title: titleValue.data, body: bodyValue.data,
+          published_at: null, is_pinned: false, is_global: canPostGlobal && global, author_rank: null,
+        });
+      }
+      onSaved?.(); onClose();
+    } catch { setFailed(true); }
+  }}>
+    <h2>{notice ? t('공지 수정') : t('새 공지사항 작성')}</h2>
+    {!notice && <label className="block">{t('게시판')}<select required value={board} onChange={event => setBoard(event.target.value)} className="border p-2">
+      <option value="">{t('선택하세요')}</option>{boards.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+    </select></label>}
+    <label className="block">{t('제목')}<input required maxLength={1000} value={title} onChange={event => setTitle(event.target.value)} className="block border p-2 w-full" /></label>
+    <label className="block">{t('내용')}<textarea required maxLength={1000} value={body} onChange={event => setBody(event.target.value)} className="block border p-2 w-full" /></label>
+    {!notice && canPostGlobal && <label><input type="checkbox" checked={global} onChange={event => setGlobal(event.target.checked)} />{t('전체공지')}</label>}
+    {failed && <p role="alert">{t('공지 저장에 실패했습니다.')}</p>}
+    <button type="button" onClick={onClose}>{t('취소')}</button>
+    <button disabled={write.loading || !title.trim() || !body.trim() || (!notice && !board)}>{t('저장')}</button>
+  </form>;
+}
+export function NoticeModal(props: Props) {
+  const { t } = useLanguage();
+  const scope = useCollaborationV2();
+  const boards = useV2List<BoardRow>('boards', { limit: 200 }, { ...scope.context, enabled: scope.ready && props.isOpen && !props.notice });
+  const detail = useV2Item<NoticeDetail>('board-posts', props.notice?.id, { ...scope.context, enabled: scope.ready && props.isOpen && Boolean(props.notice) });
+  if (!props.isOpen) return null;
+  return <ModalPortal><div role="dialog" aria-modal="true" aria-label={props.notice ? t('공지 수정') : t('새 공지사항 작성')}
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <section className="bg-white dark:bg-neutral-900 rounded-xl p-6 w-full max-w-2xl space-y-3">
+      <V2LoadState loading={boards.loading || detail.loading} error={boards.error || detail.error} />
+      {props.notice?.status === 'PUBLISHED' ? <p>{t('게시된 공지는 제목과 본문을 수정할 수 없습니다.')}</p> :
+        (!props.notice || detail.data) && <NoticeForm key={props.notice?.id ?? 'new'} {...props} detail={detail.data ?? undefined} boards={boards.data ?? []} />}
+    </section>
+  </div></ModalPortal>;
 }
