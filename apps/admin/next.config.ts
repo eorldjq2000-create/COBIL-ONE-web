@@ -3,12 +3,12 @@ import path from "path";
 
 const nextConfig: NextConfig = {
   turbopack: {
-    root: path.resolve(__dirname),
+    root: path.resolve(__dirname, '../..'),
   },
   typescript: {
     ignoreBuildErrors: false,
   },
-  serverExternalPackages: ["firebase-admin", "jose", "@google-cloud/firestore", "jwks-rsa", "jsonwebtoken"],
+  serverExternalPackages: ["firebase-admin", "jose", "pg", "@google-cloud/firestore", "jwks-rsa", "jsonwebtoken"],
   images: {
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [

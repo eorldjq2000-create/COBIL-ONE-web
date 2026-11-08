@@ -1,4 +1,4 @@
-import { User } from "firebase/auth";
+import type { OperatorProfile, OperatorCompany } from '../lib/auth/operatorClient';
 
 export type RankType = "사원" | "대리" | "과장" | "차장" | "부장" | "이사" | "대표";
 export const RankWeight: Record<RankType, number> = {
@@ -54,7 +54,12 @@ export interface AppUser {
 }
 
 export interface AuthContextType {
-  currentUser: User | null;
+  currentUser: { uid: string; email: string | null; getIdToken(forceRefresh?: boolean): Promise<string> } | null;
   appUser: AppUser | null;
   loading: boolean;
+  operator?: OperatorProfile | null;
+  company?: OperatorCompany | null;
+  refreshOperator?(): Promise<void>;
+  selectCompany?(companyId: string): Promise<void>;
+  clearCompany?(): void;
 }

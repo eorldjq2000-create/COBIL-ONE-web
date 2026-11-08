@@ -1,0 +1,113 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { safeFetch } from '../../../../../src/server/outbound/send';
+import { ACCESS_COOKIE, REFRESH_COOKIE, OperatorError, verifiedUser, type OperatorSession } from '../../server/operatorAuth';
+import { authenticateOperator } from '../../server/operatorAuth';
+import { logAuditEvent } from '../../server/operatorAudit';
+
+const factor = z.object({ id: z.string().uuid(), factor_type: z.literal('totp'), status: z.enum(['verified', 'unverified']) });
+export const codeInput = z.object({ factorId: z.string().uuid(), code: z.string().regex(/^\d{6}$/) }).strict();
+export const companySchema = z.object({ id: z.string().uuid(), code: z.string(), name: z.string(), status: z.string() });
+export const noStore = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
+
+/** Supabase Auth 전용 최소 송신. 서비스 역할 키는 쓰지 않는다. */
+export async function authRequest(path: string, token?: string, body?: Record<string, unknown>, method?: string) {
+  const rawUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!rawUrl?.trim() || !anon?.trim()) throw new OperatorError(503, 'AUTH_UNAVAILABLE');
+  let base: URL;
+  try { base = new URL(rawUrl); } catch { throw new OperatorError(503, 'AUTH_UNAVAILABLE'); }
+  if (base.username || base.password || base.search || base.hash || base.pathname !== '/' ||
+      (base.protocol !== 'https:' && !(process.env.NODE_ENV !== 'production' &&
+        base.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(base.hostname)))) {
+    throw new OperatorError(503, 'AUTH_UNAVAILABLE');
+  }
+  if (!/^\/(user|logout\?scope=local|token\?grant_type=(password|refresh_token)|factors(?:\/[0-9a-f-]{36}(?:\/challenge|\/verify)?)?)$/.test(path)) {
+    throw new OperatorError(400, 'INVALID_REQUEST');
+  }
+  let response: Response;
+  try {
+    response = await safeFetch(new URL(`/auth/v1${path}`, base), {
+      method: method || (body ? 'POST' : 'GET'), redirect: 'error', cache: 'no-store', timeoutMs: 10000,
+      headers: { apikey: anon, ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      // Auth 공급자에게 인증에 필요한 필드만 보낸다. 공용 감사에는 값이 기록되지 않는다.
+      allowedKeys: body ? Object.keys(body) : [],
+    });
+  } catch { throw new OperatorError(503, 'AUTH_UNAVAILABLE'); }
+  if (!response.ok) {
+    if (response.status === 429) throw new OperatorError(429, 'RATE_LIMIT_EXCEEDED');
+    if (response.status >= 500) throw new OperatorError(503, 'AUTH_UNAVAILABLE');
+    throw new OperatorError(path.startsWith('/token') ? 401 : 400, path.startsWith('/token') ? 'AUTH_INVALID' : 'INVALID_CODE');
+  }
+  if (response.status === 204) return {};
+  try { return await response.json(); } catch { throw new OperatorError(503, 'AUTH_UNAVAILABLE'); }
+}
+
+export async function getFactors(session: OperatorSession) {
+  const user = await authRequest('/user', session.sessionToken);
+  if (user.id !== session.uid || !Array.isArray(user.factors)) {
+    if (user.id === session.uid && user.factors === undefined) return [];
+    throw new OperatorError(503, 'AUTH_UNAVAILABLE');
+  }
+  return user.factors.filter((item: any) => item.factor_type === 'totp').map((item: unknown) => factor.parse(item));
+}
+
+export function clearSession(response: NextResponse) {
+  for (const name of [ACCESS_COOKIE, REFRESH_COOKIE, 'token']) {
+    response.cookies.set(name, '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/', maxAge: 0, expires: new Date(0) });
+  }
+  return response;
+}
+
+export async function setSession(response: NextResponse, tokens: any, expectedUid?: string) {
+  if (typeof tokens?.access_token !== 'string' || typeof tokens?.refresh_token !== 'string' || !tokens.refresh_token || /[\s;,]/.test(tokens.refresh_token)) {
+    throw new OperatorError(503, 'AUTH_UNAVAILABLE');
+  }
+  const user = await verifiedUser(tokens.access_token);
+  if (expectedUid && user.id !== expectedUid) throw new OperatorError(401, 'AUTH_INVALID');
+  const remaining = Number(user.payload.exp) - Math.floor(Date.now() / 1000);
+  const cookie = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' as const, path: '/' };
+  response.cookies.set(ACCESS_COOKIE, tokens.access_token, { ...cookie, maxAge: Math.min(remaining, 3600) });
+  response.cookies.set(REFRESH_COOKIE, tokens.refresh_token, { ...cookie, maxAge: 86400 });
+  return response;
+}
+
+export async function verifyTotp(req: Request, session: OperatorSession) {
+  const raw = await req.json().catch(() => { throw new OperatorError(400, 'INVALID_REQUEST'); });
+  const parsed = codeInput.safeParse(raw);
+  if (!parsed.success) throw new OperatorError(400, 'INVALID_REQUEST');
+  const factors = await getFactors(session);
+  if (!factors.some((item: z.infer<typeof factor>) => item.id === parsed.data.factorId)) throw new OperatorError(400, 'INVALID_REQUEST');
+  const challenge = await authRequest(`/factors/${parsed.data.factorId}/challenge`, session.sessionToken, {});
+  if (!z.string().uuid().safeParse(challenge.id).success) throw new OperatorError(503, 'AUTH_UNAVAILABLE');
+  const tokens = await authRequest(`/factors/${parsed.data.factorId}/verify`, session.sessionToken, {
+    challenge_id: challenge.id, code: parsed.data.code,
+  });
+  const verified = await verifiedUser(tokens.access_token);
+  const amr = Array.isArray(verified.payload.amr) ? verified.payload.amr : [];
+  const now = Date.now() / 1000;
+  const recent = amr.some((entry) => entry?.method === 'totp' && typeof entry.timestamp === 'number' && entry.timestamp <= now + 60 && entry.timestamp >= now - 300);
+  if (verified.id !== session.uid || verified.payload.aal !== 'aal2' || !recent) throw new OperatorError(403, 'AUTH_MFA_REQUIRED', 'MFA_REQUIRED');
+  return tokens;
+}
+
+export async function completeTotp(req: Request, session: OperatorSession, action: string) {
+  let tokens: any;
+  try {
+    tokens = await verifyTotp(req, session);
+  } catch (error) {
+    if (error instanceof OperatorError && error.status === 400 &&
+        !await logAuditEvent(`${action}_FAIL`, session, { succeeded: false })) {
+      throw new OperatorError(503, 'AUDIT_UNAVAILABLE');
+    }
+    throw error;
+  }
+  const next = await authenticateOperator(new Request(new URL('/api/v2/operator/me', req.url), {
+    headers: { authorization: `Bearer ${tokens.access_token}` },
+  }));
+  if (next.uid !== session.uid) throw new OperatorError(401, 'AUTH_INVALID');
+  if (!await logAuditEvent(action, next, { succeeded: true })) throw new OperatorError(503, 'AUDIT_UNAVAILABLE');
+  const response = NextResponse.json({ aal: 'aal2', operatorMfaOk: true, refreshToken: true }, { headers: noStore });
+  return setSession(response, tokens, session.uid);
+}

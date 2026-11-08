@@ -1,164 +1,129 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { NextRequest } from 'next/server';
-import { ADMIN_MFA_CLAIM } from './auth/adminMfaPolicy';
-
-vi.mock('./verify-firebase-token', () => ({
-  verifyFirebaseIdToken: vi.fn(),
-}));
-
-const mockUserDocGet = vi.fn();
-const mockAdminDocGet = vi.fn();
-const mockAdminDocUpdate = vi.fn().mockResolvedValue({});
-
-vi.mock('./firebase-admin', () => ({
-  adminDb: {
-    collection: vi.fn((col: string) => ({
-      doc: vi.fn((_id: string) => {
-        if (col === 'Users') return { get: mockUserDocGet };
-        if (col === 'Admins') return { get: mockAdminDocGet, update: mockAdminDocUpdate };
-        return { get: vi.fn(), update: vi.fn() };
-      }),
-    })),
-  },
-}));
-
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as jose from 'jose';
 import { verifyAdmin } from './api-auth';
-import { verifyFirebaseIdToken } from './verify-firebase-token';
+import { verifyAdmin as sessionEntry } from './auth/verifyAdmin';
 
-describe('api-auth verifyAdmin', () => {
-  const origMfaSecret = process.env.ADMIN_MFA_ENCRYPTION_SECRET;
-  const validSecret32 = '0123456789abcdef0123456789abcdef';
+const db = vi.hoisted(() => ({ query: vi.fn(), release: vi.fn(), connect: vi.fn() }));
+vi.mock('../../../../src/server/db/pool', () => ({ getPool: () => ({ connect: db.connect }) }));
+const uid = '7ce67bb3-d87e-4199-b2b1-af58be569410';
+const operatorId = '1b26b3c4-e6e5-4cec-8042-9e5141ece13b';
+let privateKey: jose.KeyLike;
+const issuer = 'https://auth.operator.test';
+const originalEnv = { ...process.env };
+const request = (header?: string, path = '/api/admin/system', method = 'GET') => new Request(`http://localhost${path}`, {
+  method, headers: header === undefined ? {} : { authorization: header },
+});
+async function token(claims: Record<string, unknown> = {}) {
+  return new jose.SignJWT({ sub: uid, iss: issuer, aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 600, aal: 'aal2', ...claims })
+    .setProtectedHeader({ alg: 'RS256' }).sign(privateKey);
+}
+beforeAll(async () => {
+  const keys = await jose.generateKeyPair('RS256');
+  privateKey = keys.privateKey;
+  process.env.AUTH_PUBLIC_KEY_PEM = await jose.exportSPKI(keys.publicKey);
+  process.env.SUPABASE_JWT_ISSUER = issuer;
+  delete process.env.SUPABASE_JWKS_URL;
+});
+afterAll(() => { process.env = originalEnv; });
+beforeEach(() => {
+  db.connect.mockReset().mockResolvedValue(db);
+  db.query.mockReset().mockResolvedValue({ rows: [{ identity: { operator: { id: operatorId, status: 'ACTIVE' }, memberships: [] } }] });
+});
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    process.env.ADMIN_MFA_ENCRYPTION_SECRET = validSecret32;
+describe('both admin entrances use the real common JWT verifier', () => {
+  it.each([undefined, '', 'Bearer', 'Bearer   ', 'Basic abc', 'Bearer a,b', 'Bearer a b', 'Bearer static-secret'])('rejects malformed bearer %j', async (header) => {
+    const req = request(header);
+    expect((await verifyAdmin(req)).status).toBe(401);
+    await expect(sessionEntry(req)).rejects.toMatchObject({ status: 401 });
+    expect(db.connect).not.toHaveBeenCalled();
   });
 
-  afterEach(() => {
-    if (origMfaSecret !== undefined) process.env.ADMIN_MFA_ENCRYPTION_SECRET = origMfaSecret;
-    else delete process.env.ADMIN_MFA_ENCRYPTION_SECRET;
+  it.each([
+    { iss: 'https://wrong.test' }, { aud: 'wrong' }, { exp: 1 }, { exp: undefined },
+    { sub: '' }, { sub: 'not-a-uuid' }, { sub: null },
+  ])('rejects signed invalid claims %j before PG access', async (claims) => {
+    const req = request(`Bearer ${await token(claims)}`);
+    expect((await verifyAdmin(req)).status).toBe(401);
+    await expect(sessionEntry(req)).rejects.toMatchObject({ status: 401 });
+    expect(db.query).not.toHaveBeenCalled();
   });
 
-  it('1. should return 401 Unauthorized if Authorization header is missing', async () => {
-    const request = new NextRequest('http://localhost:3000/api/admin/system', { headers: {} });
-    const result = await verifyAdmin(request);
-    expect(result.status).toBe(401);
-    expect(result.error).toBe('Unauthorized');
+  it('rejects algorithm substitution and an altered signature', async () => {
+    const symmetric = await new jose.SignJWT({ sub: uid, iss: issuer, aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 60 })
+      .setProtectedHeader({ alg: 'HS256' }).sign(new Uint8Array(32).fill(7));
+    const signed = await token();
+    const [header, payload, signature] = signed.split('.');
+    const altered = `${header}.${payload}.${signature[0] === 'A' ? 'B' : 'A'}${signature.slice(1)}`;
+    for (const value of [symmetric, altered]) {
+      const req = request(`Bearer ${value}`);
+      expect((await verifyAdmin(req)).status).toBe(401);
+      await expect(sessionEntry(req)).rejects.toMatchObject({ status: 401 });
+    }
   });
 
-  it('2. should return 403 Forbidden if user role is not admin', async () => {
-    vi.mocked(verifyFirebaseIdToken).mockResolvedValue({ uid: 'user_123', auth_time: 1700000000 } as any);
-    mockUserDocGet.mockResolvedValue({ exists: true, data: () => ({ role: 'staff' }) });
-
-    const request = new NextRequest('http://localhost:3000/api/admin/system', { headers: { Authorization: 'Bearer valid_id_token' } });
-    const result = await verifyAdmin(request);
-    expect(result.status).toBe(403);
-    expect(result.error).toContain('Forbidden');
+  it('1. a customer admin role cannot replace an operator row', async () => {
+    db.query.mockResolvedValue({ rows: [{ identity: { operator: null, memberships: [{ role: 'admin' }] } }] });
+    expect(await verifyAdmin(request(`Bearer ${await token({ role: 'admin', admin: true })}`))).toMatchObject({ status: 403, error: 'AUTH_FORBIDDEN' });
   });
-
-  it('3. should return 200 with uid, userData and mfa if user has admin role and valid Admins doc', async () => {
-    vi.mocked(verifyFirebaseIdToken).mockResolvedValue({ uid: 'admin_123', auth_time: 1700000000 } as any);
-    mockUserDocGet.mockResolvedValue({ exists: true, data: () => ({ role: 'admin', email: 'admin@cobil.kr' }) });
-    mockAdminDocGet.mockResolvedValue({ exists: true, data: () => ({ mfa_grace_started_at: new Date(), mfa_grace_logins: 1, mfa_grace_last_auth_time: 1700000000 }) });
-
-    const request = new NextRequest('http://localhost:3000/api/admin/system', { headers: { Authorization: 'Bearer valid_admin_token' } });
-    const result = await verifyAdmin(request);
-    expect(result.status).toBe(200);
-    expect(result.uid).toBe('admin_123');
-    expect(result.userData?.email).toBe('admin@cobil.kr');
-    expect(result.mfa?.outcome).toBe('grace');
+  it('2. suspended and unknown-status operators fail closed', async () => {
+    for (const status of ['SUSPENDED', 'WITHDRAWN', null, 'active']) {
+      db.query.mockResolvedValue({ rows: [{ identity: { operator: { id: operatorId, status } } }] });
+      expect((await verifyAdmin(request(`Bearer ${await token()}`))).status).toBe(403);
+    }
   });
-
-  it('4. Admins 문서 부재 -> 403 AUTH_FORBIDDEN_ADMIN_DOC_MISSING 반환', async () => {
-    vi.mocked(verifyFirebaseIdToken).mockResolvedValue({ uid: 'admin_123', auth_time: 1700000000 } as any);
-    mockUserDocGet.mockResolvedValue({ exists: true, data: () => ({ role: 'admin' }) });
-    mockAdminDocGet.mockResolvedValue({ exists: false });
-
-    const request = new NextRequest('http://localhost:3000/api/admin/system', { headers: { Authorization: 'Bearer token' } });
-    const result = await verifyAdmin(request);
-    expect(result.status).toBe(403);
-    expect(result.error).toBe('AUTH_FORBIDDEN_ADMIN_DOC_MISSING');
+  it('3. AAL2 succeeds with the exact compatibility userData allowlist', async () => {
+    const req = request(`bEaReR ${await token({ email: 'not-for-response@example.test', role: 'forged' })}`);
+    expect(await verifyAdmin(req)).toEqual({ status: 200, uid, userData: { uid, role: 'admin', operatorId }, mfa: { outcome: 'ok' } });
+    const session = await sessionEntry(req);
+    expect(session.operatorId).toBe(operatorId);
+    expect(session.role).toBe('admin');
+    expect(session.superAdmin).toBe(false);
+    expect(Object.keys(session)).not.toContain('sessionToken');
+    expect(JSON.stringify(session)).not.toMatch(/sessionToken|email|COMPANY_UNLIMITED|maxStaff|maxLists/);
   });
-
-  it('5. 등록자 클레임 불일치 -> 401 AUTH_MFA_REQUIRED 반환', async () => {
-    vi.mocked(verifyFirebaseIdToken).mockResolvedValue({ uid: 'admin_123', auth_time: 1700000000 } as any);
-    mockUserDocGet.mockResolvedValue({ exists: true, data: () => ({ role: 'admin' }) });
-    mockAdminDocGet.mockResolvedValue({ exists: true, data: () => ({ mfa_enabled: true }) });
-
-    const request = new NextRequest('http://localhost:3000/api/admin/system', { headers: { Authorization: 'Bearer token' } });
-    const result = await verifyAdmin(request);
-    expect(result.status).toBe(401);
-    expect(result.error).toBe('AUTH_MFA_REQUIRED');
+  it('4. a valid sub is used as the PG lookup key, never a user header', async () => {
+    await verifyAdmin(request(`Bearer ${await token({ uid: 'system', operatorId: 'forged' })}`));
+    expect(db.query).toHaveBeenCalledWith('SELECT app.resolve_identity($1::uuid) as identity', [uid]);
   });
-
-  it('6. 유예 만료 (4회차 로그인) -> 401 AUTH_MFA_ENROLL_REQUIRED 반환', async () => {
-    vi.mocked(verifyFirebaseIdToken).mockResolvedValue({ uid: 'admin_123', auth_time: 1700000000 } as any);
-    mockUserDocGet.mockResolvedValue({ exists: true, data: () => ({ role: 'admin' }) });
-    mockAdminDocGet.mockResolvedValue({ exists: true, data: () => ({ mfa_enabled: false, mfa_grace_started_at: new Date(Date.now() - 1000), mfa_grace_logins: 3, mfa_grace_last_auth_time: 1699999000 }) });
-
-    const request = new NextRequest('http://localhost:3000/api/admin/system', { headers: { Authorization: 'Bearer token' } });
-    const result = await verifyAdmin(request);
-    expect(result.status).toBe(401);
-    expect(result.error).toBe('AUTH_MFA_ENROLL_REQUIRED');
+  it('5. AAL1 is rejected even during the old grace period', async () => {
+    expect(await verifyAdmin(request(`Bearer ${await token({ aal: 'aal1', admin_mfa_auth_time: Date.now() / 1000 })}`))).toMatchObject({ status: 403, code: 'MFA_REQUIRED' });
   });
-
-  it('7. 등록자 + env 미설정 -> 503 ADMIN_MFA_NOT_CONFIGURED 반환', async () => {
-    delete process.env.ADMIN_MFA_ENCRYPTION_SECRET;
-    vi.mocked(verifyFirebaseIdToken).mockResolvedValue({ uid: 'admin_123', auth_time: 1700000000 } as any);
-    mockUserDocGet.mockResolvedValue({ exists: true, data: () => ({ role: 'admin' }) });
-    mockAdminDocGet.mockResolvedValue({ exists: true, data: () => ({ mfa_enabled: true }) });
-
-    const request = new NextRequest('http://localhost:3000/api/admin/system', { headers: { Authorization: 'Bearer token' } });
-    const result = await verifyAdmin(request);
-    expect(result.status).toBe(503);
-    expect(result.error).toBe('ADMIN_MFA_NOT_CONFIGURED');
+  it('6. key configuration and DB errors are generalized 503', async () => {
+    const req = request(`Bearer ${await token()}`);
+    db.connect.mockRejectedValueOnce(new Error('database connection private details'));
+    expect(await verifyAdmin(req)).toMatchObject({ status: 503, error: 'AUTH_UNAVAILABLE' });
+    const pem = process.env.AUTH_PUBLIC_KEY_PEM;
+    delete process.env.AUTH_PUBLIC_KEY_PEM;
+    expect(await verifyAdmin(req)).toMatchObject({ status: 503, error: 'AUTH_UNAVAILABLE' });
+    process.env.AUTH_PUBLIC_KEY_PEM = pem;
   });
-
-  it('8. mfaPending: true -> 401 없이 200 반환 (명시적 옵션만 허용)', async () => {
-    vi.mocked(verifyFirebaseIdToken).mockResolvedValue({ uid: 'admin_123', auth_time: 1700000000 } as any);
-    mockUserDocGet.mockResolvedValue({ exists: true, data: () => ({ role: 'admin' }) });
-    mockAdminDocGet.mockResolvedValue({ exists: true, data: () => ({ mfa_enabled: true }) });
-
-    const reqOpts = new NextRequest('http://localhost:3000/api/admin/system', { headers: { Authorization: 'Bearer token' } });
-    const resOpts = await verifyAdmin(reqOpts, { mfaPending: true });
-    expect(resOpts.status).toBe(200);
-    expect(resOpts.mfa?.outcome).toBe('challenge');
+  it('7. JWKS lookup failure is 503 without granting an operator session', async () => {
+    process.env.SUPABASE_JWKS_URL = 'http://127.0.0.1:1/keys';
+    try {
+      expect(await verifyAdmin(request(`Bearer ${await token()}`))).toMatchObject({ status: 503, error: 'AUTH_UNAVAILABLE' });
+      expect(db.connect).not.toHaveBeenCalled();
+    } finally { delete process.env.SUPABASE_JWKS_URL; }
   });
-
-  it('8-1. /api/admin/mfa-export 및 mfa 경로여도 mfaPending 옵션 없으면 강제 대상 (음성 테스트)', async () => {
-    vi.mocked(verifyFirebaseIdToken).mockResolvedValue({ uid: 'admin_123', auth_time: 1700000000 } as any);
-    mockUserDocGet.mockResolvedValue({ exists: true, data: () => ({ role: 'admin' }) });
-    mockAdminDocGet.mockResolvedValue({ exists: true, data: () => ({ mfa_enabled: true }) });
-
-    const reqExport = new NextRequest('http://localhost:3000/api/admin/mfa-export', { headers: { Authorization: 'Bearer token' } });
-    const resExport = await verifyAdmin(reqExport);
-    expect(resExport.status).toBe(401);
-    expect(resExport.error).toBe('AUTH_MFA_REQUIRED');
-
-    const reqMfaNoOpt = new NextRequest('http://localhost:3000/api/admin/mfa/status', { headers: { Authorization: 'Bearer token' } });
-    const resMfaNoOpt = await verifyAdmin(reqMfaNoOpt);
-    expect(resMfaNoOpt.status).toBe(401);
-    expect(resMfaNoOpt.error).toBe('AUTH_MFA_REQUIRED');
+  it('8. mfaPending cannot bypass the business API or a prefix lookalike', async () => {
+    const value = `Bearer ${await token({ aal: 'aal1' })}`;
+    for (const path of ['/api/admin/system', '/api/admin/mfa-export', '/api/admin/mfa/status/other', '/api/admin/mfa/%73tatus']) {
+      expect((await verifyAdmin(request(value, path), { mfaPending: true })).status).toBe(403);
+    }
   });
-
-  it('9. 미등록 첫 호출 -> Admins 문서에 유예 patch update 1회 호출', async () => {
-    vi.mocked(verifyFirebaseIdToken).mockResolvedValue({ uid: 'admin_first', auth_time: 1700000000 } as any);
-    mockUserDocGet.mockResolvedValue({ exists: true, data: () => ({ role: 'admin' }) });
-    mockAdminDocGet.mockResolvedValue({ exists: true, data: () => ({}) });
-
-    const request = new NextRequest('http://localhost:3000/api/admin/system', { headers: { Authorization: 'Bearer token' } });
-    await verifyAdmin(request);
-    expect(mockAdminDocUpdate).toHaveBeenCalledWith(expect.objectContaining({ mfa_grace_logins: 1, mfa_grace_last_auth_time: 1700000000 }));
+  it('8-1. MFA status still requires an explicit pending option', async () => {
+    const req = request(`Bearer ${await token({ aal: 'aal1' })}`, '/api/admin/mfa/status');
+    expect((await verifyAdmin(req)).status).toBe(403);
+    expect((await verifyAdmin(req, { mfaPending: true })).status).toBe(200);
   });
-
-  it('10. 토큰 디코드 결과에 auth_time 및 커스텀 클레임 보존 검증', async () => {
-    vi.mocked(verifyFirebaseIdToken).mockResolvedValue({ uid: 'admin_mfa_ok', auth_time: 1700000000, [ADMIN_MFA_CLAIM]: 1700000000 } as any);
-    mockUserDocGet.mockResolvedValue({ exists: true, data: () => ({ role: 'admin' }) });
-    mockAdminDocGet.mockResolvedValue({ exists: true, data: () => ({ mfa_enabled: true }) });
-
-    const request = new NextRequest('http://localhost:3000/api/admin/system', { headers: { Authorization: 'Bearer token' } });
-    const res = await verifyAdmin(request);
-    expect(res.status).toBe(200);
-    expect(res.mfa?.outcome).toBe('ok');
+  it('9. no Firestore grace patch is written and the PG identity is read once', async () => {
+    const req = request(`Bearer ${await token({ aal: 'aal1' })}`, '/api/admin/mfa/status');
+    await verifyAdmin(req, { mfaPending: true });
+    expect(db.query).toHaveBeenCalledTimes(1);
+    expect(db.query.mock.calls[0][0]).toBe('SELECT app.resolve_identity($1::uuid) as identity');
+  });
+  it('10. step-up age comes from signed TOTP amr, never Firebase claims or password time', async () => {
+    const at = Math.floor(Date.now() / 1000);
+    const req = request(`Bearer ${await token({ amr: [{ method: 'password', timestamp: at + 50 }, { method: 'totp', timestamp: at }], auth_time: at + 50 })}`);
+    expect((await sessionEntry(req)).authTime).toBe(at);
   });
 });
