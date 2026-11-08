@@ -1,24 +1,26 @@
 ---
-intent: PGR14-FIX17 — W3 병합 후 통합 하네스 19/21 의 실패 2건을 닫는다. ① error-leak 래칫 94→95(/api/v2/me 가 catch 에서 error.message 를 응답에 직접 붙임) ② PG 게이트의 tests/pg/list_query_plan.test.ts 준비 단계가 60초 제한 초과(8만 행 시드마다 감사 트리거 실행).
-risk: low
-bundle: 같은 목표(통합 하네스 21/21 회복)의 실패 2건 묶음
+intent: PGR15-E2E — W3 화면 인증 전환의 마지막 미실행 항목을 닫는다. 화면 로그인 E2E(tests/e2e/auth_swap.spec.ts)가 로컬 Supabase 미기동으로 미실행. 로컬 Supabase 를 띄워 화면 로그인 버튼 → TOTP 승급 → hr/contracts 목록 → 로그아웃을 실제로 돌린다.
+risk: medium
+bundle: E2E 실행 환경과 실패 시 보정을 한 계약으로 묶음
 owns:
-  - src/app/api/v2/me/route.ts
-  - src/app/api/v2/me/session/route.ts
-  - src/server/http/errors.ts
-  - src/server/http/errors.test.ts
-  - tests/pg/list_query_plan.test.ts
-  - REPORT_PGR14-FIX17.md
-owns_source: 클로드 확인(11-08 22:10) — A:/lanes/_int17_harness.log: error-leak "매치 건수 95 (기준선 94)", 늘어난 파일 src/app/api/v2/me/route.ts(1건, :44 HttpError 의 error.message 를 formatErrorResponse 에 전달). 게이트 정규식 scripts/harness/error-leak-guard.mjs:37. PG 실패 "tests/pg/list_query_plan.test.ts Hook timed out in 60000ms", 시드 INSERT 5개 :59·:77·:101·:118·:135~144, 업무 테이블마다 audit_mutation 트리거(0001_init.sql:3886).
-verify: npx tsc --noEmit -p . && node scripts/harness/error-leak-guard.mjs && npx vitest run src/server/http && npx vitest run -c vitest.pg.config.mts tests/pg/list_query_plan.test.ts tests/pg/me_profile.test.ts && git diff --quiet HEAD -- scripts db
+  - tests/e2e/auth_swap.spec.ts
+  - tests/e2e/spike/**
+  - scripts/spike/**
+  - supabase/config.toml
+  - REPORT_PGR15-E2E.md
+owns_source: 클로드 확인(11-08 23:40) — A:/lanes/pgr14-auth/REPORT_PGR14-AUTH.md "로컬 Supabase 기동 및 E2E 현황" 절: auth_swap.spec.ts 미실행(Supabase 54321·54322 닫힘, Docker 엔진 파이프 없음). W2(A:/lanes/pgr12-spikeauth/REPORT_PGR12-SPIKEAUTH.md 2-1절)에서는 같은 PC 에서 로컬 Supabase 기동 성공 — 절차는 scripts/spike/*.mjs.
+verify: test -s REPORT_PGR15-E2E.md && git diff --quiet HEAD -- src db/migrations scripts/harness
 attempt: 1
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 기존 시험 단언 삭제·완화 금지. **기준선 완화 금지, 시간 제한 값 늘리기 금지, 게이트 정규식을 피하려는 변수 이름 바꾸기·문자열 쪼개기 금지**(우회는 실패로 본다).
+포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. **src·마이그레이션 수정 금지**(화면 버그를 찾으면 고치지 말고 파일:줄과 재현을 REPORT 에 — 클로드가 별도 계약). 비밀값(로컬 Supabase 키)은 gitignore 된 .env.spike.local 에만, 보고서에 쓰지 마라. 설계 문서는 읽지 마라.
 
 ## 할 일
-1. **오류 응답 공통화**: `src/server/http/errors.ts` 에 HttpError 를 응답으로 바꾸는 함수(예: httpErrorResponse(err)) — HttpError 일 때만 그 큐레이션된 메시지를 쓰고, 그 외 예외는 고정 문구 500. /api/v2/me 와 me/session 의 catch 가 이 함수를 쓰게 바꾼다. 시험: HttpError 는 상태·코드·메시지 그대로, 일반 Error 는 원문이 응답에 없음. error-leak 게이트가 94 이하로 돌아와야 한다.
-2. **실행 계획 시험 시드 속도**: list_query_plan.test.ts 의 시드 단계에서만 관리자 연결로 `SET LOCAL session_replication_role = replica`(트랜잭션 안, 감사·검증 트리거 생략) 후 대량 INSERT, 끝나면 원복·ANALYZE. 실행 계획 단언은 그대로. 시드 소요 시간을 REPORT 에(전후).
-3. verify 포그라운드(Postgres 확인 후). REPORT: 바꾼 것, 시험 결과 원문.
+1. Docker Desktop 실행 → `docker info` 가 성공할 때까지 기다림(최대 5분, 10초 간격 확인). 실패 시 오류 원문을 REPORT 에.
+2. scripts/spike 절차로 `npx supabase start`(비대칭 서명 키 설정 그대로), 마이그레이션·시드 적용.
+3. 앱 서버를 로컬 Supabase 환경변수로 기동(포그라운드 대기 금지 — 별도 프로세스로 띄우고 준비 신호 확인 후 진행, 끝나면 반드시 종료).
+4. `npx playwright test tests/e2e/auth_swap.spec.ts` 실행. 실패하면 원인이 시험 쪽(셀렉터·대기)인지 화면 쪽 버그인지 가려, 시험 쪽이면 고치고(단언 약화 금지), 화면 쪽이면 REPORT 에만.
+5. 끝나면 `npx supabase stop`(데이터 볼륨 삭제 옵션 금지).
+6. REPORT: 각 단계 성공/실패 원문, Playwright 결과 원문 줄, 화면 버그 목록.
