@@ -85,10 +85,10 @@ test('화면 비밀번호 로그인 → TOTP 승급 → 근로계약 목록 → 
   await page.locator('#login-email').fill(seed.userAdmin.email);
   await page.locator('#login-password').fill(seed.userAdmin.password);
   await page.getByRole('button', { name: '로그인', exact: true }).click();
-  const heading = page.getByRole('heading', { name: /^(추가 인증|auth\.mfa\.title)$/ });
+  const heading = page.getByRole('heading', { name: '추가 인증' });
   await expect(heading).toBeVisible();
-  const setup = page.getByRole('button', { name: /^(인증 앱 등록|auth\.mfa\.setup)$/, exact: true });
-  const codeInput = page.getByLabel(/^(6자리 인증 코드|auth\.mfa\.code)$/);
+  const setup = page.getByRole('button', { name: '인증 앱 등록', exact: true });
+  const codeInput = page.getByLabel('6자리 인증 코드');
   await expect(setup.or(codeInput)).toBeVisible();
   if (await setup.isVisible()) await setup.click();
   await expect(codeInput).toBeVisible();
@@ -102,7 +102,7 @@ test('화면 비밀번호 로그인 → TOTP 승급 → 근로계약 목록 → 
     secret = factor.rows[0].secret;
   } finally { await database.end(); }
   await codeInput.fill(getTOTP(secret));
-  await page.getByRole('button', { name: /^(인증 확인|auth\.mfa\.verify)$/, exact: true }).click();
+  await page.getByRole('button', { name: '인증 확인', exact: true }).click();
   await expect(heading).toBeHidden();
   const listResponse = page.waitForResponse(response => response.url().includes('/api/v2/r/employment-contracts') &&
     response.request().method() === 'GET');
