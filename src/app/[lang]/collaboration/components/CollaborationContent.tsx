@@ -101,7 +101,7 @@ function CollaborationInner() {
   return (
     <>
       <V2LoadState error={error} />
-      <UnavailableFeature title="실시간 접속자·활동 피드" />
+      <UnavailableFeature title={t("실시간 접속자·활동 피드")} />
       <SnapScrollContainer 
         initialId={initialId} 
         onSnapChange={handleSnapChange}
@@ -135,7 +135,7 @@ function CollaborationInner() {
         </section>
 
         <section id="collab-branches" className="w-full shrink-0">
-          <UnavailableFeature title="지점별 업무 현황" />
+          <UnavailableFeature title={t("지점별 업무 현황")} />
         </section>
 
         <section id="collab-calendar" className="w-full shrink-0">

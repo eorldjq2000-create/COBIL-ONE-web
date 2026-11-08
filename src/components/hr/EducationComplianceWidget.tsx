@@ -18,7 +18,7 @@ export default function EducationComplianceWidget() {
   };
   return <section className="p-6 space-y-4">
     <h2>{t('법정 교육 신청 및 이수 현황')}</h2>
-    <HrPending title="수료증 업로드·OCR·배치일 경보" actions={['수료증 파일 선택']} />
+    <HrPending title={t("수료증 업로드·OCR·배치일 경보")} actions={['수료증 파일 선택']} />
     {(hr.error || failed) && <p role="alert">{t('교육 처리에 실패했습니다. 입력과 현재 상태를 확인하세요.')}</p>}
     {hr.loading && <p role="status">{t('불러오는 중...')}</p>}
     <ul>{hr.records.map(record => <li key={record.id}>

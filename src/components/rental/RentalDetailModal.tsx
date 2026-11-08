@@ -14,6 +14,14 @@ interface Props {
 }
 export function RentalDetailModal({ contract, isOpen, onClose, onTransition, onUpdate }: Props) {
   const { t } = useLanguage();
+  const statusLabels = new Map([
+    ["DRAFT", t("DRAFT")],
+    ["ACTIVE", t("ACTIVE")],
+    ["SUSPENDED", t("SUSPENDED")],
+    ["TERMINATED", t("TERMINATED")],
+    ["EXPIRED", t("EXPIRED")],
+    ["CANCELLED", t("CANCELLED")],
+  ]);
   const [ends, setEnds] = useState(contract?.ends_on ?? '');
   const [cycle, setCycle] = useState(contract?.billing_cycle ?? '');
   const [amount, setAmount] = useState(contract?.periodic_amount_krw ?? '');
@@ -25,7 +33,7 @@ export function RentalDetailModal({ contract, isOpen, onClose, onTransition, onU
   return <ModalPortal><div role="dialog" aria-modal="true" aria-label={contract.contract_no}
     className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
     <section className="bg-white dark:bg-neutral-900 p-6 rounded-xl space-y-3">
-      <h2>{contract.contract_no} · {t(contract.status)}</h2>
+      <h2>{contract.contract_no} · {statusLabels.get(contract.status) ?? t('상태 확인 필요')}</h2>
       <p>{formatKrw(contract.periodic_amount_krw) ?? t('금액 확인 필요')}</p>
       <form className="space-y-3" onSubmit={async event => {
         event.preventDefault();
@@ -47,7 +55,7 @@ export function RentalDetailModal({ contract, isOpen, onClose, onTransition, onU
       {(rentalTransitions[contract.status] ?? []).map(status => <button key={status} disabled={saving} onClick={async () => {
         setSaving(true); setFailed(false);
         try { await onTransition(status); } catch { setFailed(true); } finally { setSaving(false); }
-      }}>{t('상태 변경')}: {t(status)}</button>)}
+      }}>{t('상태 변경')}: {statusLabels.get(status) ?? t('상태 확인 필요')}</button>)}
       {failed && <p role="alert">{t('계약 변경에 실패했습니다.')}</p>}
       <p>{t('보증금 정산·회수·변경 이력·상태 변경 메모는 준비 중입니다.')}</p>
       <button onClick={onClose}>{t('닫기')}</button>

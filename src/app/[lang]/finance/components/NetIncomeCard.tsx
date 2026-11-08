@@ -35,7 +35,7 @@ export function NetIncomeCard({
             </div>
           ) : (
             <div className="flex items-center gap-2 text-sm font-bold bg-white dark:bg-neutral-950/20 px-3 py-1.5 rounded-lg w-fit backdrop-blur-md">
-              <span className="text-white">전월 마감 데이터 수집 중</span>
+              <span className="text-white">{t("전월 마감 데이터 수집 중")}</span>
             </div>
           )}
         </div>

@@ -18,6 +18,16 @@ interface Props {
 
 export function RentalContractList({ contracts, assets = [], items = [], parties = [], onSelectContract }: Props) {
   const { t } = useLanguage();
+  const statusLabels = new Map([
+    ["DRAFT", t("DRAFT")],
+    ["ACTIVE", t("ACTIVE")],
+    ["RETURN_REQUESTED", t("RETURN_REQUESTED")],
+    ["RETURNED", t("RETURNED")],
+    ["TERMINATED", t("TERMINATED")],
+    ["SUSPENDED", t("SUSPENDED")],
+    ["EXPIRED", t("EXPIRED")],
+    ["CANCELLED", t("CANCELLED")],
+  ]);
   return <ul className="space-y-3">{contracts.map(contract => {
     if ('monthly_fee' in contract) {
       const v1 = contract as RentalContract;
@@ -27,7 +37,7 @@ export function RentalContractList({ contracts, assets = [], items = [], parties
       return <li key={v1.id} className="border rounded-xl p-4">
         <button onClick={() => onSelectContract(v1)}>{v1.contract_no}</button>
         <p>{v1.asset_name} · {v1.client_name} · {formatCurrency(v1.monthly_fee)} · {startShort}~{endShort} · {nextBillingShort && `${t('다음 청구')} ${nextBillingShort}`}</p>
-        <p>{t(v1.status)}</p>
+        <p>{statusLabels.get(v1.status) ?? t('상태 확인 필요')}</p>
       </li>;
     }
     const row = contract as RentalContractRow;
@@ -38,7 +48,7 @@ export function RentalContractList({ contracts, assets = [], items = [], parties
       <button onClick={() => onSelectContract(row)}>{row.contract_no}</button>
       <p>{asset?.asset_no ?? t('자산 확인 필요')} · {item?.name ?? t('품목 이름 확인 필요')} · {party?.legal_name ?? t('거래처 확인 필요')}</p>
       <p>{formatKrw(row.periodic_amount_krw) ?? t('금액 확인 필요')} · {row.starts_on} ~ {row.ends_on ?? t('종료일 미지정')}</p>
-      <p>{t(row.status)} · {row.billing_cycle}</p>
+      <p>{statusLabels.get(row.status) ?? t('상태 확인 필요')} · {row.billing_cycle}</p>
     </li>;
   })}</ul>;
 }

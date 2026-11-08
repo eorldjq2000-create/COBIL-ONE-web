@@ -15,6 +15,28 @@ import { ScmHeader } from './ScmHeader';
 import { ScmKpiSummary } from './ScmKpiSummary';
 import { ScmModuleGrid } from './ScmModuleGrid';
 
+async function countPendingInbound(companyId: string): Promise<number | null> {
+  const limit = 100;
+  const seen = new Set<string>();
+  const pending = new Set<string>();
+  let offset = 0;
+  try {
+    while (true) {
+      const page = await v2List<Record<string, unknown>>('purchase-orders', { limit, offset }, { companyId });
+      if (page.limit !== limit || page.offset !== offset || !Array.isArray(page.rows) || page.rows.length > limit) return null;
+      const previousSize = seen.size;
+      for (const row of page.rows) {
+        if (typeof row.id !== 'string' || typeof row.status !== 'string') return null;
+        seen.add(row.id);
+        if (row.status === 'ISSUED' || row.status === 'PARTIALLY_RECEIVED') pending.add(row.id);
+      }
+      if (page.rows.length < limit) return pending.size;
+      if (seen.size === previousSize) return null;
+      offset += limit;
+    }
+  } catch { return null; }
+}
+
 export function ScmDashboardContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
@@ -39,16 +61,12 @@ export function ScmDashboardContent() {
     }
     setLoading(true);
     try {
-      const [shipRes, retRes, claimRes, poRes] = await Promise.all([
+      const [shipRes, retRes, claimRes, inboundCount] = await Promise.all([
         v2List<Record<string, unknown>>('shipments', { limit: 50 }, { companyId: cc }),
         v2List<Record<string, unknown>>('sales-returns', { limit: 50 }, { companyId: cc }),
         v2List<Record<string, unknown>>('quality-claims', { limit: 50 }, { companyId: cc }),
-        v2List<Record<string, unknown>>('purchase-orders', { limit: 100 }, { companyId: cc }),
+        countPendingInbound(cc),
       ]);
-
-      const inboundCount = poRes.rows.filter(
-        d => d.status === 'ISSUED' || d.status === 'PARTIALLY_RECEIVED'
-      ).length;
 
       setKpiData({
         shipmentsCount: shipRes.rows.length,
@@ -57,6 +75,7 @@ export function ScmDashboardContent() {
         qualityClaimsCount: claimRes.rows.filter(d => d.status === 'RECEIVED').length,
       });
     } catch (err) {
+      setKpiData(previous => ({ ...previous, inboundPendingCount: null }));
       console.error("SCM KPI Fetch error:", err);
       toast.error(t("SCM 지표 데이터를 불러오는 중 오류가 발생했습니다."));
     } finally {

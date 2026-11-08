@@ -66,7 +66,7 @@ export default function EquipmentContent() {
         equipment_id: equipment.id,
         scheduled_at: new Date().toISOString(),
       });
-      toast.success(t(`[${equipment.name}] 정비 작업지시서가 성공적으로 발행되었습니다.`));
+      toast.success(t("[{value0}] 정비 작업지시서가 성공적으로 발행되었습니다.").replace('{value0}', () => String(equipment.name)));
     } catch {
       toast.error(t('작업지시서 발행 요청 중 오류가 발생했습니다.'));
     } finally {

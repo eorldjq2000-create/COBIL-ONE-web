@@ -176,7 +176,7 @@ export function useBillingPaymentActions({
       const response = await requestCardPayment(paymentId, `AI 토큰 충전 (${aiTokenAmount.toLocaleString()} Tokens)`, targetPrice)
       if (response?.code != null) { toast.error(`결제 실패: ${response.message}`); return }
       if (response) {
-        toast.success(t(`${aiTokenAmount.toLocaleString()} Tokens 충전 결제가 접수되었습니다. 토큰은 잠시 후 반영됩니다.`))
+        toast.success(t("{value0} Tokens 충전 결제가 접수되었습니다. 토큰은 잠시 후 반영됩니다.").replace('{value0}', () => String(aiTokenAmount.toLocaleString())))
         setTimeout(() => window.location.reload(), 1500)
       }
     } catch (error) {

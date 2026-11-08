@@ -10,6 +10,12 @@ import { balanceSchema, itemSchema, purchaseOrderSchema, receiptSchema } from '@
 
 export default function InboundContent() {
   const { t } = useLanguage();
+  const statusLabels = new Map([
+    ["PENDING_QC", t("PENDING_QC")],
+    ["ACCEPTED", t("ACCEPTED")],
+    ["REJECTED", t("REJECTED")],
+    ["CANCELLED", t("CANCELLED")],
+  ]);
   const router = useLocalizedRouter();
   const scope = useInventoryV2Scope();
   const receipts = useInventoryV2List('goods-receipts', receiptSchema, scope);
@@ -55,7 +61,7 @@ export default function InboundContent() {
                   <td className="py-3">{row.document_no}</td>
                   <td>{orders.data?.find(order => order.id === row.purchase_order_id)?.document_no
                     ?? t('발주서 정보 확인 필요')}</td>
-                  <td>{row.received_on}</td><td>{t(row.status)}</td>
+                  <td>{row.received_on}</td><td>{statusLabels.get(row.status) ?? t('상태 확인 필요')}</td>
                 </tr>)}</tbody>
               </table>
             </div>

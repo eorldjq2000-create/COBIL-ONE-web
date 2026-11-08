@@ -24,7 +24,7 @@ export default function RecruitingContent() {
   };
   return <main className="p-6 space-y-4">
     <h1>{t('채용 공고 및 지원서 심사')}</h1>
-    <HrPending title="지원자 성명·지원자 등록·이력서·AI 평가·자동 파기" actions={['지원자 등록', '개인정보 파기']} />
+    <HrPending title={t("지원자 성명·지원자 등록·이력서·AI 평가·자동 파기")} actions={['지원자 등록', '개인정보 파기']} />
     {(ats.error || failed) && <p role="alert">{t('채용 처리에 실패했습니다. 입력과 현재 단계를 확인하세요.')}</p>}
     {ats.loading && <p role="status">{t('불러오는 중...')}</p>}
     <label>{t('채용 공고')}<select value={ats.selectedPostingId ?? ''} onChange={event => ats.setSelectedPostingId(event.target.value || null)}>

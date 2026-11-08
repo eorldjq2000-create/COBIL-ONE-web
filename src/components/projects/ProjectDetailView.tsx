@@ -24,6 +24,6 @@ export default function ProjectDetailView({ project, tasks, parties, loading, on
       {task.planned_minutes !== null && <> · {task.planned_minutes}{t('분')}</>}
     </li>)}</ul>
     <ProjectTaskForm projectId={project.id} onCreated={onTaskCreated} />
-    <UnavailableFeature title="예산·손익·마일스톤·변경 이력" />
+    <UnavailableFeature title={t("예산·손익·마일스톤·변경 이력")} />
   </section>;
 }

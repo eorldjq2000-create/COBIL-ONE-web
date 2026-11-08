@@ -17,6 +17,11 @@ interface ImportCostsAndLandedTabProps {
 }
 
 export default function ImportCostsAndLandedTab({ t, shipment }: ImportCostsAndLandedTabProps) {
+  const messageLabels = new Map([
+    ["입력값을 확인하세요", t("입력값을 확인하세요")],
+    ["부대비용 등록 중 오류가 발생했습니다.", t("부대비용 등록 중 오류가 발생했습니다.")],
+    ["부대비용을 저장했습니다.", t("부대비용을 저장했습니다.")],
+  ]);
   const context = useTradeContext();
   const query = useV2List<unknown>('landed-costs', { limit: 200, filters: { import_shipment_id: shipment.id } }, context);
   useV2Realtime(context.companyId, ['landed_cost'], query.refetch);
@@ -68,7 +73,7 @@ export default function ImportCostsAndLandedTab({ t, shipment }: ImportCostsAndL
           {rows.length === 0 && <li className="py-2 text-neutral-500 text-sm">{t('등록된 부대비용이 없습니다.')}</li>}
         </ul>
       )}
-      {message && <p role="status" className="text-sm text-neutral-700">{t(message)}</p>}
+      {message && <p role="status" className="text-sm text-neutral-700">{messageLabels.get(message) ?? t('처리 중 오류가 발생했습니다')}</p>}
       <form onSubmit={submit} className="space-y-3">
         <label className="block space-y-1">
           <span className="text-sm font-medium">{t('비용 항목')}</span>

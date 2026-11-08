@@ -15,6 +15,12 @@ const titleSchema = z.string().trim().min(1).max(2000);
 
 export default function MeetingsPanel() {
   const { t, lang } = useLanguage();
+  const statusLabels = new Map([
+    ["SCHEDULED", t("SCHEDULED")],
+    ["IN_PROGRESS", t("IN_PROGRESS")],
+    ["FINALIZED", t("FINALIZED")],
+    ["CANCELLED", t("CANCELLED")],
+  ]);
   const scope = useCollaborationV2();
   const list = useV2List<MeetingRow>('meetings', { limit: 200 }, { ...scope.context, enabled: scope.ready });
   const write = useV2Mutation('meetings', scope.context);
@@ -41,7 +47,7 @@ export default function MeetingsPanel() {
     </form>
     {failed && <p role="alert">{t('회의 등록에 실패했습니다.')}</p>}
     <ul>{(list.data ?? []).map(meeting => <li key={meeting.id}>
-      <Link href={`/${lang}/meetings/${meeting.id}`}>{meeting.title}</Link> <span>{t(meeting.status)}</span>
+      <Link href={`/${lang}/meetings/${meeting.id}`}>{meeting.title}</Link> <span>{statusLabels.get(meeting.status) ?? t('상태 확인 필요')}</span>
     </li>)}</ul>
   </section>;
 }

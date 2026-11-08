@@ -19,6 +19,14 @@ const transitions: Record<string, string> = {
 };
 export default function HelpdeskDetailModal({ ticket, isOpen, onClose, onChanged }: Props) {
   const { t } = useLanguage();
+  const statusLabels = new Map([
+    ["OPEN", t("OPEN")],
+    ["ASSIGNED", t("ASSIGNED")],
+    ["IN_PROGRESS", t("IN_PROGRESS")],
+    ["RESOLVED", t("RESOLVED")],
+    ["CLOSED", t("CLOSED")],
+    ['CANCELLED', t('CANCELLED')],
+  ]);
   const scope = useCollaborationV2();
   const comments = useV2List<HelpdeskCommentRow>('helpdesk-comments',
     { filters: { ticket_id: ticket?.id }, limit: 200 }, { ...scope.context, enabled: scope.ready && isOpen && Boolean(ticket) });
@@ -36,7 +44,7 @@ export default function HelpdeskDetailModal({ ticket, isOpen, onClose, onChanged
   return <ModalPortal><div role="dialog" aria-modal="true" aria-label={ticket.subject}
     className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
     <div className="bg-white dark:bg-neutral-900 rounded-xl p-6 space-y-4 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-      <h2>{ticket.subject}</h2><p>{ticket.ticket_no} · {t(ticket.status)}</p>
+      <h2>{ticket.subject}</h2><p>{ticket.ticket_no} · {statusLabels.get(ticket.status) ?? t('상태 확인 필요')}</p>
       <p className="whitespace-pre-wrap">{ticket.content}</p>
       <p>{t('분류·담당자 배정·만족도·정산은 준비 중입니다.')}</p>
       {next && <button disabled={statusWrite.loading} onClick={async () => {
@@ -45,7 +53,7 @@ export default function HelpdeskDetailModal({ ticket, isOpen, onClose, onChanged
           await statusWrite.mutate({ from: ticket.status, to: next }, { id: ticket.id, action: 'transition' });
           await onChanged();
         } catch { setFailed(true); }
-      }}>{t('상태 변경')}: {t(next)}</button>}
+      }}>{t('상태 변경')}: {statusLabels.get(next) ?? t('상태 확인 필요')}</button>}
       {failed && <p role="alert">{t('상태 변경에 실패했습니다.')}</p>}
       <V2LoadState error={comments.error || realtimeError} loading={comments.loading} retry={comments.refetch} />
       <HelpdeskCommentSection comments={comments.data ?? []} disabled={ticket.status === 'CLOSED' || write.loading} onAddComment={addComment} />

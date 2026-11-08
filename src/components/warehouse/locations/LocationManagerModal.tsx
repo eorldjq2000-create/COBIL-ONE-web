@@ -12,6 +12,9 @@ interface Props { isOpen: boolean; onClose: () => void; warehouseId: string; war
 const empty = { code: '', name: '', location_type: '' };
 export default function LocationManagerModal({ isOpen, onClose, warehouseId, warehouseName }: Props) {
   const { t } = useLanguage();
+  const messageLabels = new Map([
+    ["보관위치를 저장하지 못했습니다. 필수 항목을 확인하세요.", t("보관위치를 저장하지 못했습니다. 필수 항목을 확인하세요.")],
+  ]);
   const locations = useLocations(isOpen ? warehouseId : null);
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState<LocationRow | null>(null);
@@ -35,7 +38,7 @@ export default function LocationManagerModal({ isOpen, onClose, warehouseId, war
       <h2 className="text-xl font-bold">{t('보관위치 관리')} {warehouseName}</h2>
       <WarehousePending label="구역·랙·칸·위치 코드 변경·사용 중지는 준비 중입니다." />
       <WarehouseDataState loading={locations.loading} error={locations.error} retry={locations.refresh} />
-      {error && <p role="alert">{t(error)}</p>}
+      {error && <p role="alert">{messageLabels.get(error) ?? t('처리 중 오류가 발생했습니다')}</p>}
       <form onSubmit={submit} className="space-y-3 border rounded p-3">
         <label className="block">{t('위치 코드')}<input required disabled={Boolean(editing)} value={form.code} onChange={event => setForm({ ...form, code: event.target.value })} /></label>
         <label className="block">{t('위치명')}<input required value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>

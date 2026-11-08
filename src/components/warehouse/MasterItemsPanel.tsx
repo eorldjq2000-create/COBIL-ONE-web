@@ -13,6 +13,11 @@ const emptyForm = { sku: '', name: '', base_uom_id: '', tracking_type: '', safet
 
 export default function MasterItemsPanel() {
   const { t } = useLanguage();
+  const messageLabels = new Map([
+    ["안전재고 수량을 입력하세요.", t("안전재고 수량을 입력하세요.")],
+    ["필수 항목을 올바르게 입력하고 기본단위를 선택하세요.", t("필수 항목을 올바르게 입력하고 기본단위를 선택하세요.")],
+    ["저장하지 못했습니다. 새로고침 후 다시 시도하세요.", t("저장하지 못했습니다. 새로고침 후 다시 시도하세요.")],
+  ]);
   const scope = useWarehouseScope();
   const items = useWarehouseRows<ItemRow>('items', 'item');
   const uoms = useWarehouseRows<UomRow>('uoms', 'uom');
@@ -67,7 +72,7 @@ export default function MasterItemsPanel() {
       className="min-h-11 px-4 border rounded">{t('신규 마스터 품목 등록')}</button>
     <label className="block">{t('품목 검색')}<input value={search} onChange={event => setSearch(event.target.value)} className="border rounded p-2 ml-2" /></label>
     <WarehouseDataState loading={items.loading || uoms.loading} error={error} retry={() => Promise.all([items.refetch(), uoms.refetch()])} />
-    {message && <p role="alert">{t(message)}</p>}
+    {message && <p role="alert">{messageLabels.get(message) ?? t('처리 중 오류가 발생했습니다')}</p>}
     {showForm && <form onSubmit={save} className="p-4 border rounded space-y-3">
       <label className="block">{t('SKU')}<input required maxLength={64} disabled={Boolean(editing)} value={form.sku} onChange={event => setField('sku', event.target.value)} /></label>
       <label className="block">{t('품목명')}<input required maxLength={200} value={form.name} onChange={event => setField('name', event.target.value)} /></label>
@@ -82,7 +87,7 @@ export default function MasterItemsPanel() {
       <button type="button" disabled={mutation.loading} onClick={() => setShowForm(false)} className="min-h-11 px-4">{t('취소')}</button>
     </form>}
     {!error && !items.loading && <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr>
-      {['SKU', '품목명', '기본단위', '추적 유형', '안전재고', '작업'].map(label => <th key={label} className="p-2">{t(label)}</th>)}
+      {[t('SKU'), t('품목명'), t('기본단위'), t('추적 유형'), t('안전재고'), t('작업')].map(label => <th key={label} className="p-2">{label}</th>)}
     </tr></thead><tbody>{rows.map(row => <tr key={row.id}>
       <td className="p-2">{row.sku}</td><td>{row.name}</td>
       <td>{uoms.data?.find(unit => unit.id === row.base_uom_id)?.name ?? t('단위 연결 확인 필요')}</td>

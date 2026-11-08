@@ -169,7 +169,7 @@ export function BillingSummaryCard({
             }`}
           >
             {isChargingTokens ? <span className="animate-spin text-xl">⏳</span> : <span className="text-xl">⚡</span>}
-            {isChargingTokens ? t('결제 진행 중...') : t(`${aiTokenAmount.toLocaleString()} Tokens 충전하기`)}
+            {isChargingTokens ? t('결제 진행 중...') : t("{value0} Tokens 충전하기").replace('{value0}', () => String(aiTokenAmount.toLocaleString()))}
           </button>
         </div>
 

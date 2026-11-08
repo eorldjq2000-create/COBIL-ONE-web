@@ -2,6 +2,7 @@
 
 import HrPending from '@/components/hr/HrPending';
 import type { FilingBatchDetail } from '@/hooks/hr/useFilingBatchEditor';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface BatchActionsProps {
   batch: FilingBatchDetail;
@@ -13,6 +14,7 @@ interface BatchActionsProps {
 }
 
 export default function BatchActions(props: BatchActionsProps) {
-  return <div><HrPending title="신고 처리" actions={["파일 만들기","제출 완료","정정","폐기"]} />
+  const { t } = useLanguage();
+  return <div><HrPending title={t("신고 처리")} actions={["파일 만들기","제출 완료","정정","폐기"]} />
   </div>;
 }

@@ -16,6 +16,12 @@ interface Props { isOpen: boolean; onClose: () => void; onSubmit: (input: Ticket
 
 export default function HelpdeskIntakeModal({ isOpen, onClose, onSubmit }: Props) {
   const { t } = useLanguage();
+  const statusLabels = new Map([
+    ["LOW", t("LOW")],
+    ["NORMAL", t("NORMAL")],
+    ["HIGH", t("HIGH")],
+    ["URGENT", t("URGENT")],
+  ]);
   const scope = useCollaborationV2();
   const [number, setNumber] = useState('');
   const [subject, setSubject] = useState('');
@@ -46,7 +52,7 @@ export default function HelpdeskIntakeModal({ isOpen, onClose, onSubmit }: Props
       <label className="block">{t('제목')}<input required maxLength={2000} value={subject} onChange={event => setSubject(event.target.value)} className="block w-full border p-2" /></label>
       <label className="block">{t('상세 내용')}<textarea required maxLength={10000} value={content} onChange={event => setContent(event.target.value)} className="block w-full border p-2" /></label>
       <label className="block">{t('우선순위')}<select value={priority} onChange={event => setPriority(event.target.value)} className="border p-2">
-        {['LOW', 'NORMAL', 'HIGH', 'URGENT'].map(value => <option key={value} value={value}>{t(value)}</option>)}
+        {['LOW', 'NORMAL', 'HIGH', 'URGENT'].map(value => <option key={value} value={value}>{statusLabels.get(value) ?? t('상태 확인 필요')}</option>)}
       </select></label>
       <p>{t('요청 분류와 자동 SLA 계산은 준비 중입니다.')}</p>
       {failed && <p role="alert">{t('티켓 등록에 실패했습니다. 입력값을 확인하세요.')}</p>}

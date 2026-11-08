@@ -6,6 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useConfirm } from "@/components/common/confirm/useConfirm";
 import { toast } from "sonner";
 import { v2List, v2Mutate } from "@/lib/v2/client";
+import { toKstDateString } from "@/lib/kst";
 import type { QmsSpec } from "@/lib/qms/qmsSpecTypes";
 
 interface QmsSpecsTabProps {
@@ -55,7 +56,7 @@ export function QmsSpecsTab({ onOpenCreateSpec, onViewSpec }: QmsSpecsTabProps) 
     try {
       await v2Mutate(`/api/v2/r/quality-specs/${spec.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ valid_to: new Date().toISOString().slice(0, 10) }),
+        body: JSON.stringify({ valid_to: toKstDateString() }),
       });
       toast.success(t("기준서 사용 중지 완료"));
       await fetchSpecs();

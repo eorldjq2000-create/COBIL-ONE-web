@@ -11,11 +11,15 @@ import ProjectStatusModal from './ProjectStatusModal';
 
 function ProjectContent() {
   const { t } = useLanguage();
+  const messageLabels = new Map([
+    ["프로젝트 생성에 실패했습니다.", t("프로젝트 생성에 실패했습니다.")],
+    ["프로젝트 상태 변경에 실패했습니다.", t("프로젝트 상태 변경에 실패했습니다.")],
+  ]);
   const state = useProjects();
   return <main className="max-w-7xl mx-auto p-6 space-y-4">
     <h1 className="text-xl font-bold">{t('프로젝트 관리')}</h1>
     <V2LoadState loading={state.loading} error={state.error} retry={state.fetchProjects} />
-    {state.errorMessage && <p role="alert">{t(state.errorMessage)}</p>}
+    {state.errorMessage && <p role="alert">{messageLabels.get(state.errorMessage) ?? t('처리 중 오류가 발생했습니다')}</p>}
     {state.selectedProject ? <ProjectDetailView
       project={state.selectedProject} tasks={state.details?.tasks ?? []} parties={state.parties}
       loading={state.detailsLoading} onBack={() => state.setSelectedProjectId(null)}

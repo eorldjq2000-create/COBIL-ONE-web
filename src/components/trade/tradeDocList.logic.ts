@@ -21,8 +21,8 @@ export function tabToStatus(tab: TradeTab): string | null {
 }
 
 export function tabLabel(tab: TradeTab, t: (k: string) => string): string {
-  const map: Record<TradeTab, string> = { ALL: '전체', REVIEW: '확인 필요', CONFIRMED: '확정됨', FAILED: '실패', VOID: '취소됨' };
-  return t(map[tab]);
+  const map: Record<TradeTab, string> = { ALL: t('전체'), REVIEW: t('확인 필요'), CONFIRMED: t('확정됨'), FAILED: t('실패'), VOID: t('취소됨') };
+  return map[tab];
 }
 
 export function buildListRequest(params: { tab: TradeTab; lcId: string | null; cursor: string | null }): {

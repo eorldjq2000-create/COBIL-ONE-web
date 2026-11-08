@@ -27,6 +27,13 @@ export default function ComplianceContent() {
   const params = useParams();
   const lang = (params?.lang as string) || 'ko';
   const { t } = useLanguage();
+  const messageLabels = new Map([
+    ["2단계 인증(2FA) 필수 적용 (30점)", t("2단계 인증(2FA) 필수 적용 (30점)")],
+    ["허용 IP 접근 제한 (20점)", t("허용 IP 접근 제한 (20점)")],
+    ["Firestore 필드 레벨 데이터 암호화 (20점)", t("Firestore 필드 레벨 데이터 암호화 (20점)")],
+    ["90일 주기 비밀번호 변경 강제 (15점)", t("90일 주기 비밀번호 변경 강제 (15점)")],
+    ["일일 스냅샷 자동 백업 (15점)", t("일일 스냅샷 자동 백업 (15점)")],
+  ]);
   const { appUser } = useAuth();
   const { isDemoMode } = useFeatureFlags();
   const [controls, setControls] = useState<SecurityControls>({
@@ -75,7 +82,7 @@ export default function ComplianceContent() {
     };
 
     setAuditLogs(prev => [newLog, ...prev]);
-    toast.success(t(`[${label}] 보안 정책이 갱신되었습니다.`));
+    toast.success(t("[{value0}] 보안 정책이 갱신되었습니다.").replace('{value0}', () => String(label)));
   };
 
   return (
@@ -111,7 +118,7 @@ export default function ComplianceContent() {
             { key: 'regularBackup', label: '일일 스냅샷 자동 백업 (15점)' },
           ].map(item => (
             <label key={item.key} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-100 dark:border-neutral-800 cursor-pointer">
-              <span className="font-bold text-neutral-700 dark:text-neutral-300">{t(item.label)}</span>
+              <span className="font-bold text-neutral-700 dark:text-neutral-300">{messageLabels.get(item.label) ?? t('처리 중 오류가 발생했습니다')}</span>
               <input type="checkbox" checked={controls[item.key as keyof SecurityControls]} onChange={() => toggleControl(item.key as keyof SecurityControls, item.label)} className="w-4 h-4 accent-blue-600 rounded" />
             </label>
           ))}

@@ -128,8 +128,7 @@ export default function MicroStopModal({
                   onClick={() => setLossSeconds(String(sec))}
                   className="px-2 py-1 text-xs font-medium rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-gray-700 dark:text-gray-300"
                 >
-                  {sec}초
-                </button>
+                  {sec}{t("초")}</button>
               ))}
             </div>
           </div>

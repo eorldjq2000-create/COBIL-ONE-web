@@ -16,7 +16,7 @@ interface HrPayrollFormModalProps {
 export function HrPayrollFormModal(props: HrPayrollFormModalProps) {
   const { t } = useLanguage();
   if (!props.isOpen) return null;
-  return <div><HrPending title="급여 등록" actions={["등록"]} />
+  return <div><HrPending title={t("급여 등록")} actions={["등록"]} />
     <button type="button" onClick={props.onClose} className="min-h-[44px] border rounded">{t('닫기')}</button>
   </div>;
 }

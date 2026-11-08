@@ -95,7 +95,7 @@ export default function BiContent() {
       if (!res.ok) {
         throw new Error(json.error || t('발주 추천 발송에 실패했습니다.'));
       }
-      toast.success(json.message || t(`구매팀에 ${mrpForecast.required_purchase_qty} EA 발주 추천 푸시가 발송되었습니다.`));
+      toast.success(json.message || t("구매팀에 {value0} EA 발주 추천 푸시가 발송되었습니다.").replace('{value0}', () => String(mrpForecast.required_purchase_qty)));
     } catch (err: any) {
       toast.error(err.message);
     } finally {

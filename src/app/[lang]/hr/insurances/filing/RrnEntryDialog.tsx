@@ -13,7 +13,7 @@ interface RrnEntryDialogProps {
 export default function RrnEntryDialog(props: RrnEntryDialogProps) {
   const { t } = useLanguage();
   if (!props.isOpen) return null;
-  return <ModalPortal><div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"><div className="bg-white dark:bg-neutral-900 p-6 rounded-xl"><HrPending title="주민등록번호 입력·신고 파일" actions={["파일 만들기"]} />
+  return <ModalPortal><div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"><div className="bg-white dark:bg-neutral-900 p-6 rounded-xl"><HrPending title={t("주민등록번호 입력·신고 파일")} actions={["파일 만들기"]} />
     <button type="button" onClick={props.onClose} className="min-h-[44px] border rounded">{t('닫기')}</button>
   </div></div></ModalPortal>;
 }

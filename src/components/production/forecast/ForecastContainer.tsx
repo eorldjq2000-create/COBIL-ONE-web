@@ -130,10 +130,10 @@ export default function ForecastContainer() {
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-slate-200"
           >
             <option value="">{t('알고리즘 선택')}</option>
-            <option value="SES">SES (단순지수평활)</option>
-            <option value="MA">MA (이동평균)</option>
-            <option value="WMA">WMA (가중이동평균)</option>
-            <option value="SEASONAL">SEASONAL (계절지수법)</option>
+            <option value="SES">{t("SES (단순지수평활)")}</option>
+            <option value="MA">{t("MA (이동평균)")}</option>
+            <option value="WMA">{t("WMA (가중이동평균)")}</option>
+            <option value="SEASONAL">{t("SEASONAL (계절지수법)")}</option>
           </select>
           <input
             type="date"

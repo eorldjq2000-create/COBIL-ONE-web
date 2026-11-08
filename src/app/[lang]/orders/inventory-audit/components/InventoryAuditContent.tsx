@@ -7,6 +7,13 @@ import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function InventoryAuditContent() {
   const { t } = useLanguage();
+  const statusLabels = new Map([
+    ["DRAFT", t("DRAFT")],
+    ["COUNTING", t("COUNTING")],
+    ["APPROVED", t("APPROVED")],
+    ["POSTED", t("POSTED")],
+    ["CANCELLED", t("CANCELLED")],
+  ]);
   const router = useLocalizedRouter();
   const audit = useInventoryAudit();
 
@@ -32,7 +39,7 @@ export default function InventoryAuditContent() {
             <option value="">{t('실사 내역을 선택하세요')}</option>
             {audit.counts.map(count => <option key={count.id} value={count.id}>
               {count.document_no} · {count.count_date} · {audit.warehouses.find(warehouse =>
-                warehouse.id === count.warehouse_id)?.name ?? t('창고 정보 확인 필요')} · {t(count.status)}
+                warehouse.id === count.warehouse_id)?.name ?? t('창고 정보 확인 필요')} · {statusLabels.get(count.status) ?? t('상태 확인 필요')}
             </option>)}
           </select>
           {audit.counts.length === 0 && <p>{t('실사 내역이 없습니다.')}</p>}

@@ -52,10 +52,14 @@ export default function AlarmCenter() {
 
   const handleClearAll = async () => {
     if (alarms.length === 0) return;
-    await readAll();
-    toast.success(t("모든 알림을 확인 처리했습니다."))
-    setIsOpen(false)
-  }
+    const ok = await readAll();
+    if (ok) {
+      toast.success(t("모든 알림을 확인 처리했습니다."));
+    } else {
+      toast.error(t("알림 확인 처리에 실패했습니다."));
+    }
+    setIsOpen(false);
+  };
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {

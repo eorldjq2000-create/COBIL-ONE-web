@@ -8,6 +8,13 @@ import { projectTransitions, type ProjectRow } from './projectV2Types';
 interface Props { project: ProjectRow; onClose: () => void; onSubmit: (status: string) => Promise<boolean> }
 export default function ProjectStatusModal({ project, onClose, onSubmit }: Props) {
   const { t } = useLanguage();
+  const statusLabels = new Map([
+    ["PLANNED", t("PLANNED")],
+    ["ACTIVE", t("ACTIVE")],
+    ["ON_HOLD", t("ON_HOLD")],
+    ["COMPLETED", t("COMPLETED")],
+    ["CANCELLED", t("CANCELLED")],
+  ]);
   const allowed = projectTransitions[project.status] ?? [];
   const [target, setTarget] = useState('');
   const [saving, setSaving] = useState(false);
@@ -22,7 +29,7 @@ export default function ProjectStatusModal({ project, onClose, onSubmit }: Props
     }}>
       <h2>{t('프로젝트 상태 변경')}</h2>
       <label>{t('변경할 상태 선택')}<select value={target} onChange={event => setTarget(event.target.value)} className="border p-2">
-        <option value="">{t('선택하세요')}</option>{allowed.map(status => <option key={status} value={status}>{t(status)}</option>)}
+        <option value="">{t('선택하세요')}</option>{allowed.map(status => <option key={status} value={status}>{statusLabels.get(status) ?? t('상태 확인 필요')}</option>)}
       </select></label>
       <p>{t('상태 변경 메모는 준비 중입니다.')}</p>
       {failed && <p role="alert">{t('상태 변경에 실패했습니다.')}</p>}
