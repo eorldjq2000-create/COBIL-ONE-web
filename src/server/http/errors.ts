@@ -21,3 +21,11 @@ export function formatErrorResponse(status: number, code: string, message: strin
     { status }
   );
 }
+
+export function httpErrorResponse(err: unknown): Response {
+  if (err instanceof HttpError) {
+    return formatErrorResponse(err.status, err.code, err.message);
+  }
+  return formatErrorResponse(500, 'INTERNAL_SERVER_ERROR', '서버 내부 오류가 발생했습니다');
+}
+

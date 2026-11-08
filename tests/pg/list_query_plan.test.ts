@@ -53,6 +53,11 @@ describe('PGR12-PERF1: 대표 목록 조회 5개 EXPLAIN 실행계획 검증 (te
     companyId = seed.companyAId;
 
     // 2. 회사 1개 x 대표 5개 테이블 각 2만 행 고속 시드 (총 10만 행)
+    // session_replication_role = replica 설정으로 대량 시드 시 감사/검증 트리거 실행을 생략하여 속도를 대폭 개선한다.
+    const seedStart = Date.now();
+    await adminClient.query('BEGIN');
+    await adminClient.query("SET LOCAL session_replication_role = 'replica'");
+
     // 1) journal_entry 20,000행
     await adminClient.query(
       `
@@ -156,6 +161,10 @@ describe('PGR12-PERF1: 대표 목록 조회 5개 EXPLAIN 실행계획 검증 (te
     `,
       [companyId]
     );
+
+    await adminClient.query('COMMIT');
+    await adminClient.query("SET session_replication_role = 'origin'");
+    console.log(`[list_query_plan] Seed duration: ${Date.now() - seedStart}ms`);
 
     // 3. 통계 갱신
     await adminClient.query(`
