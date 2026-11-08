@@ -1,123 +1,45 @@
-"use client";
+'use client';
 
-import React from "react";
-import { useWarehouseDetail } from "@/hooks/useWarehouseDetail";
-import WarehouseHeader from "@/components/inventory/WarehouseHeader";
-import WarehouseFolderList from "@/components/inventory/WarehouseFolderList";
-import DeleteFolderConfirmModal from "@/components/inventory/DeleteFolderConfirmModal";
-import ItemTable from "@/components/ItemTable";
-import WarehouseCapacityField from "@/components/warehouse/WarehouseCapacityField";
-import dynamic from "next/dynamic";
+import { useState } from 'react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useV2Item } from '@/hooks/v2/useV2Item';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import { WarehouseScopeBoundary, useWarehouseScope } from '@/hooks/warehouse/useWarehouseScope';
+import { useWarehouseRows } from '@/hooks/warehouse/useWarehouseRows';
+import { uuid } from '@/hooks/warehouse/v2Schemas';
+import type { WarehouseRow, LocationRow } from '@/hooks/warehouse/v2Types';
+import { WarehouseDataState, WarehousePending } from './WarehouseDataState';
+import WarehouseCapacityField from './WarehouseCapacityField';
+import LocationManagerModal from './locations/LocationManagerModal';
+import StockBalancesPanel from './StockBalancesPanel';
 
-const BarcodeScannerModal = dynamic(() => import("@/components/BarcodeScannerModal"), { ssr: false });
-
+function Detail({ listId }: { listId: string }) {
+  const { t } = useLanguage();
+  const scope = useWarehouseScope();
+  const valid = uuid.safeParse(listId).success;
+  const warehouse = useV2Item<WarehouseRow>('warehouses', listId, { ...scope, enabled: scope.enabled && valid });
+  const locations = useWarehouseRows<LocationRow>('stock-locations', 'stock_location', { filters: { warehouse_id: listId } }, valid);
+  useV2Realtime(scope.companyId, ['warehouse'], warehouse.refetch);
+  const [locationId, setLocationId] = useState('');
+  const [managing, setManaging] = useState(false);
+  const error = warehouse.error ?? locations.error;
+  if (!valid) return <p role="alert" className="p-6">{t('올바른 창고를 선택하세요.')}</p>;
+  return <main className="p-6 space-y-5">
+    <WarehouseDataState loading={warehouse.loading || locations.loading} error={error}
+      retry={() => Promise.all([warehouse.refetch(), locations.refetch()])} />
+    {warehouse.data && !error && <>
+      <h1 className="text-2xl font-bold">{warehouse.data.name} ({warehouse.data.code})</h1>
+      <WarehouseCapacityField listId={listId} appUser={null} />
+      <WarehousePending label="바코드 입출고·폴더 유형·폴더 이동·자재 일괄 수정·엑셀 작업은 준비 중입니다." />
+      <label>{t('보관위치')}<select value={locationId} onChange={event => setLocationId(event.target.value)} className="border rounded p-2 ml-2">
+        <option value="">{t('전체')}</option>{locations.data?.map(row => <option key={row.id} value={row.id}>{row.name} ({row.code})</option>)}
+      </select></label>
+      <button type="button" onClick={() => setManaging(true)} className="min-h-11 px-3 border rounded">{t('보관위치 관리')}</button>
+      <StockBalancesPanel warehouseId={listId} locationId={locationId ? locationId : undefined} />
+      {managing && <LocationManagerModal isOpen onClose={() => { setManaging(false); void locations.refetch(); }} warehouseId={listId} warehouseName={warehouse.data.name} />}
+    </>}
+  </main>;
+}
 export default function WarehouseDetailView({ listId }: { listId: string }) {
-  const {
-    list_id,
-    appUser,
-    canUseScanner,
-    canUseExcel,
-    listName,
-    folders,
-    selectedFolderId,
-    setSelectedFolderId,
-    isScannerOpen,
-    setIsScannerOpen,
-    newFolderName,
-    setNewFolderName,
-    newFolderType,
-    setNewFolderType,
-    isAddingFolder,
-    setIsAddingFolder,
-    draggedOverFolderId,
-    setDraggedOverFolderId,
-    editingFolderId,
-    setEditingFolderId,
-    editingFolderName,
-    setEditingFolderName,
-    deletingFolder,
-    setDeletingFolder,
-    deleteOption,
-    setDeleteOption,
-    generalFolders,
-    consumableFolders,
-    handleAddFolder,
-    handleDrop,
-    handleSaveFolderName,
-    handleDeleteFolder
-  } = useWarehouseDetail(Promise.resolve({ id: listId }));
-
-  return (
-    <main className="w-full max-w-[95%] mx-auto p-4 md:p-8 flex flex-col min-h-screen">
-      {/* Header */}
-      <WarehouseHeader
-        listName={listName}
-        listId={list_id}
-        selectedFolderId={selectedFolderId}
-        folders={folders}
-        appUser={appUser}
-        canUseScanner={canUseScanner}
-        canUseExcel={canUseExcel}
-        setIsScannerOpen={setIsScannerOpen}
-      />
-
-      <div className="mt-2 flex justify-end">
-        <WarehouseCapacityField listId={list_id} appUser={appUser} />
-      </div>
-
-      {/* Main Content Area */}
-      <div className="flex flex-col md:flex-row gap-6 mt-6 flex-1 min-h-0">
-        {/* Sidebar / Folder Navigation */}
-        <WarehouseFolderList
-          folders={folders}
-          selectedFolderId={selectedFolderId}
-          setSelectedFolderId={setSelectedFolderId}
-          draggedOverFolderId={draggedOverFolderId}
-          setDraggedOverFolderId={setDraggedOverFolderId}
-          editingFolderId={editingFolderId}
-          setEditingFolderId={setEditingFolderId}
-          editingFolderName={editingFolderName}
-          setEditingFolderName={setEditingFolderName}
-          isAddingFolder={isAddingFolder}
-          setIsAddingFolder={setIsAddingFolder}
-          newFolderName={newFolderName}
-          setNewFolderName={setNewFolderName}
-          newFolderType={newFolderType}
-          setNewFolderType={setNewFolderType}
-          generalFolders={generalFolders}
-          consumableFolders={consumableFolders}
-          handleAddFolder={handleAddFolder}
-          handleDrop={handleDrop}
-          handleSaveFolderName={handleSaveFolderName}
-          setDeletingFolder={setDeletingFolder}
-        />
-
-        {/* Data Table */}
-        <section className="flex-1 flex flex-col min-w-0 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm overflow-hidden">
-          <ItemTable 
-            listId={list_id} 
-            folderId={selectedFolderId} 
-            folderType={selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")}
-            folders={folders}
-          />
-        </section>
-      </div>
-
-      {isScannerOpen && (
-        <BarcodeScannerModal 
-          onClose={() => setIsScannerOpen(false)} 
-          listId={list_id} 
-        />
-      )}
-
-      {/* Delete Folder Option Modal */}
-      <DeleteFolderConfirmModal
-        deletingFolder={deletingFolder}
-        deleteOption={deleteOption}
-        setDeleteOption={setDeleteOption}
-        onClose={() => setDeletingFolder(null)}
-        onConfirm={handleDeleteFolder}
-      />
-    </main>
-  );
+  return <WarehouseScopeBoundary><Detail key={listId} listId={listId} /></WarehouseScopeBoundary>;
 }

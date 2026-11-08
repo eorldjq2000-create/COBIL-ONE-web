@@ -5,8 +5,6 @@ import { maskPhoneNumber, maskEmail } from '@/lib/security/masking'
 import type { Client } from '@/hooks/useClientsContent'
 import { toggleClientWarehouseSelection, type ClientWarehouse } from './types'
 import { useAuth } from '@/contexts/AuthContext'
-import { apiFetch } from '@/lib/apiClient'
-import { toast } from 'sonner'
 
 type SortColumn = 'client_name' | 'contact' | 'email'
 
@@ -40,29 +38,7 @@ export function ClientsTable(props: ClientsTableProps) {
   const canPortal = canShowPortalButton({ isMasterOrAdmin, canWriteSales: hasPermission(appUser, 'canWriteSales'), canApproveOrders: hasPermission(appUser, 'canApproveOrders') })
   const sortIcon = (column: SortColumn) => sortColumn !== column ? null : sortDirection === 'asc' ? <ArrowUp className="w-4 h-4 inline-block ml-1" /> : <ArrowDown className="w-4 h-4 inline-block ml-1" />
 
-  const handleTogglePoBlock = async (client: Client) => {
-    try {
-      const willBlock = !client.po_blocked
-      let reason: string | null = null
-      if (willBlock) {
-        const promptRes = window.prompt(t('scm.poBlockReasonPrompt') || '차단 사유를 입력하세요(선택)')
-        if (promptRes === null) return
-        reason = promptRes.trim() || null
-      }
-      const res = await apiFetch(`/api/scm/clients/${client.id}/po-block`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ blocked: willBlock, reason }),
-      })
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}))
-        throw new Error(errData?.error || (t('처리 중 오류가 발생했습니다.') || '처리 중 오류가 발생했습니다.'))
-      }
-      toast.success(willBlock ? (t('발주가 차단되었습니다.') || '발주가 차단되었습니다.') : (t('발주 차단이 해제되었습니다.') || '발주 차단이 해제되었습니다.'))
-    } catch (err: any) {
-      toast.error(err?.message || (t('처리 중 오류가 발생했습니다.') || '처리 중 오류가 발생했습니다.'))
-    }
-  }
+  const handleTogglePoBlock = (_client: Client) => {}
 
   return <div className="overflow-x-auto"><table className="w-full text-left border-collapse"><thead><tr className="border-b border-neutral-200 dark:border-neutral-800 text-xs font-semibold text-neutral-400 bg-neutral-50/50 dark:bg-neutral-950/50 uppercase tracking-wider"><SortableHeader label={t('거래처명')} column="client_name" icon={sortIcon('client_name')} onSort={onSort} /><SortableHeader label={t('연락처')} column="contact" icon={sortIcon('contact')} onSort={onSort} /><SortableHeader label={t('이메일')} column="email" icon={sortIcon('email')} onSort={onSort} /><th className="p-4">{t('소속 창고')}</th><th className="p-4 text-right">{t('작업')}</th></tr></thead><tbody className="divide-y divide-neutral-200 dark:divide-neutral-800 text-sm">{clients.length === 0 ? <tr><td colSpan={5} className="p-8 text-center text-neutral-400 font-medium">{t('등록된 거래처가 없거나 검색 결과가 없습니다.')}</td></tr> : clients.map((client) => editingId === client.id ? <EditableClientRow key={client.id} t={t} client={client} warehouses={warehouses} name={editName} contact={editContact} email={editEmail} warehouseIds={editWarehouseIds} onNameChange={onEditNameChange} onContactChange={onEditContactChange} onEmailChange={onEditEmailChange} onWarehouseIdsChange={onEditWarehouseIdsChange} onSave={() => onSaveEdit(client.id)} onCancel={onCancelEdit} /> : <ClientDisplayRow key={client.id} t={t} client={client} warehouses={warehouses} isMasterOrAdmin={isMasterOrAdmin} canPortal={canPortal} onPortal={() => onOpenPortal(client)} onTogglePoBlock={handleTogglePoBlock} onEdit={() => onStartEdit(client)} onDelete={() => onDelete(client)} />)}</tbody></table></div>
 }

@@ -1,160 +1,45 @@
-"use client"
+'use client';
 
-import { useState, useEffect, use } from "react"
-import { collection, query, onSnapshot, orderBy, doc, getDoc } from "firebase/firestore"
-import { db } from "@/lib/firebase"
-import { useAuth } from "@/contexts/AuthContext"
-import { toast } from "sonner"
-import { getPlanLimits } from "@/lib/planLimits"
-import { useApiClient } from "@/lib/apiClient"
-import { Folder } from "./warehouse-detail/types"
-import { useWarehouseFolderDnD } from "./warehouse-detail/useWarehouseFolderDnD"
-import { useWarehouseFolderOperations } from "./warehouse-detail/useWarehouseFolderOperations"
+import { use, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useV2Item } from '@/hooks/v2/useV2Item';
+import { useWarehouseScope } from './warehouse/useWarehouseScope';
+import { useWarehouseRows } from './warehouse/useWarehouseRows';
+import { uuid } from './warehouse/v2Schemas';
+import type { WarehouseRow, LocationRow } from './warehouse/v2Types';
+import type { Folder } from './warehouse-detail/types';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
 
-export type { Folder }
-
+export type { Folder };
 export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
-  const unwrappedParams = use(paramsPromise)
-  const list_id = unwrappedParams.id
-  const { appUser } = useAuth()
-  const company_code = appUser?.company_code
-  const { canUseScanner, canUseExcel } = getPlanLimits(appUser)
-  const apiFetch = useApiClient()
-  
-  const [listName, setListName] = useState("Loading...")
-  const [folders, setFolders] = useState<Folder[]>([])
-  const [selectedFolderId, setSelectedFolderId] = useState<string>("all")
-  const [isScannerOpen, setIsScannerOpen] = useState(false)
-  const [newFolderName, setNewFolderName] = useState("")
-  const [newFolderType, setNewFolderType] = useState<"GENERAL" | "CONSUMABLE">("GENERAL")
-  const [isAddingFolder, setIsAddingFolder] = useState(false)
-  const [draggedOverFolderId, setDraggedOverFolderId] = useState<string | null>(null)
-
-  const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
-  const [editingFolderName, setEditingFolderName] = useState("")
-
-  const [deletingFolder, setDeletingFolder] = useState<Folder | null>(null)
-  const [deleteOption, setDeleteOption] = useState<"KEEP_ITEMS" | "DELETE_ITEMS">("KEEP_ITEMS")
-
-  // Fetch List Name & Folders
-  useEffect(() => {
-    if (!db) {
-      toast.error("Firebase 환경변수가 설정되지 않았습니다.")
-      setListName("환경변수 오류")
-      return
-    }
-
-    if (!company_code) return
-
-    // Get List Name
-    const fetchList = async () => {
-      try {
-        const listRef = doc(db, "Companies", company_code, "Inventory_Lists", list_id)
-        const listSnap = await getDoc(listRef)
-        if (listSnap.exists()) {
-          const data = listSnap.data()
-          const b = data.branch_id || "공통"
-          setListName(`[${b}] ${data.list_name}`)
-        } else {
-          setListName("알 수 없는 목록")
-        }
-      } catch (err) {
-        console.warn("오프라인 창고 정보 로드 실패:", err)
-        setListName("임시 오프라인 창고")
-      }
-    }
-    fetchList()
-
-    // Listen to Folders — onSnapshot 읽기는 그대로 유지
-    const foldersRef = collection(db, "Companies", company_code, "Lists", list_id, "Folders")
-    const unsubscribeFolders = onSnapshot(query(foldersRef, orderBy("folder_name")), (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ folder_id: doc.id, ...doc.data() })) as Folder[]
-      data.sort((a, b) => (a.folder_name || '').localeCompare(b.folder_name || '', 'ko', { numeric: true }))
-      setFolders(data)
-    }, (error) => {
-      console.error(error)
-      toast.error("폴더를 불러오는 중 오류가 발생했습니다.")
-    })
-
-    return () => unsubscribeFolders()
-  }, [list_id, company_code])
-
-  const { handleDrop } = useWarehouseFolderDnD({
-    company_code: company_code ?? undefined,
-    list_id,
-    folders,
-    selectedFolderId,
-    setDraggedOverFolderId,
-    apiFetch
-  })
-
-  const {
-    handleAddFolder: executeAddFolder,
-    handleSaveFolderName: executeSaveFolderName,
-    handleDeleteFolder: executeDeleteFolder
-  } = useWarehouseFolderOperations({
-    company_code: company_code ?? undefined,
-    list_id,
-    apiFetch
-  })
-
-  const handleAddFolder = () => executeAddFolder({
-    newFolderName,
-    newFolderType,
-    setNewFolderName,
-    setNewFolderType,
-    setIsAddingFolder
-  })
-
-  const handleSaveFolderName = (folderId: string) => executeSaveFolderName({
-    folderId,
-    editingFolderName,
-    setEditingFolderId
-  })
-
-  const handleDeleteFolder = () => executeDeleteFolder({
-    deletingFolder,
-    deleteOption,
-    selectedFolderId,
-    setSelectedFolderId,
-    setDeletingFolder
-  })
-
-  const generalFolders = folders.filter(f => !f.folder_type || f.folder_type === "GENERAL")
-  const consumableFolders = folders.filter(f => f.folder_type === "CONSUMABLE")
-
+  const { id: list_id } = use(paramsPromise);
+  const { appUser } = useAuth();
+  const { t } = useLanguage();
+  const scope = useWarehouseScope();
+  const valid = uuid.safeParse(list_id).success;
+  const warehouse = useV2Item<WarehouseRow>('warehouses', list_id, { ...scope, enabled: scope.enabled && valid });
+  const locations = useWarehouseRows<LocationRow>('stock-locations', 'stock_location', { filters: { warehouse_id: list_id } }, valid);
+  const folders: Folder[] = (locations.data ?? []).map(row => ({ folder_id: row.id, list_id: row.warehouse_id, folder_name: row.name }));
+  const [selectedFolderId, setSelectedFolderId] = useState('all');
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [newFolderType, setNewFolderType] = useState<'GENERAL' | 'CONSUMABLE'>('GENERAL');
+  const [isAddingFolder, setIsAddingFolder] = useState(false);
+  const [draggedOverFolderId, setDraggedOverFolderId] = useState<string | null>(null);
+  const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
+  const [editingFolderName, setEditingFolderName] = useState('');
+  const [deletingFolder, setDeletingFolder] = useState<Folder | null>(null);
+  const [deleteOption, setDeleteOption] = useState<'KEEP_ITEMS' | 'DELETE_ITEMS'>('KEEP_ITEMS');
+  const pending = async () => { toast.info(t('기존 폴더 작업은 준비 중입니다. 보관위치 관리에서 설정하세요.')); };
   return {
-    list_id,
-    appUser,
-    canUseScanner,
-    canUseExcel,
-    listName,
-    folders,
-    selectedFolderId,
-    setSelectedFolderId,
-    isScannerOpen,
-    setIsScannerOpen,
-    newFolderName,
-    setNewFolderName,
-    newFolderType,
-    setNewFolderType,
-    isAddingFolder,
-    setIsAddingFolder,
-    draggedOverFolderId,
-    setDraggedOverFolderId,
-    editingFolderId,
-    setEditingFolderId,
-    editingFolderName,
-    setEditingFolderName,
-    deletingFolder,
-    setDeletingFolder,
-    deleteOption,
-    setDeleteOption,
-    generalFolders,
-    consumableFolders,
-    handleAddFolder,
-    handleDrop,
-    handleSaveFolderName,
-    handleDeleteFolder
-  }
+    list_id, appUser, canUseScanner: false, canUseExcel: false,
+    listName: warehouse.error ? t('창고 조회 실패') : warehouse.data?.name ?? t('불러오는 중...'),
+    folders, selectedFolderId, setSelectedFolderId, isScannerOpen, setIsScannerOpen,
+    newFolderName, setNewFolderName, newFolderType, setNewFolderType, isAddingFolder, setIsAddingFolder,
+    draggedOverFolderId, setDraggedOverFolderId, editingFolderId, setEditingFolderId, editingFolderName, setEditingFolderName,
+    deletingFolder, setDeletingFolder, deleteOption, setDeleteOption, generalFolders: folders, consumableFolders: [] as Folder[],
+    handleAddFolder: pending, handleSaveFolderName: async (_id: string) => pending(), handleDeleteFolder: pending,
+    handleDrop: async (event: React.DragEvent, _id: string) => { event.preventDefault(); setDraggedOverFolderId(null); await pending(); },
+  };
 }

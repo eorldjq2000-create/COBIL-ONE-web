@@ -1,35 +1,9 @@
-"use client";
+'use client';
 
-import { useAuth } from "@/contexts/AuthContext";
-import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { useDashboardGreeting } from "@/app/[lang]/dashboard/components/useDashboardGreeting";
-import { useDashboardInventorySignals } from "@/hooks/mydb-dashboard/useDashboardInventorySignals";
-import { useDashboardInventoryTable } from "@/hooks/mydb-dashboard/useDashboardInventoryTable";
-import { useDashboardLists } from "@/hooks/mydb-dashboard/useDashboardLists";
+import { useWarehouseRows } from './useWarehouseRows';
+import type { WarehouseRow } from './v2Types';
 
 export function useWarehouseDashboard() {
-  const { appUser, currentViewBranchId } = useAuth();
-  const { isDemoMode } = useFeatureFlags();
-  const { t } = useLanguage();
-
-  const { lists } = useDashboardLists({ appUser, currentViewBranchId, isDemoMode });
-  const inventorySignals = useDashboardInventorySignals({ appUser, lists, isDemoMode });
-  const inventoryTable = useDashboardInventoryTable({
-    allItems: inventorySignals.allItems,
-    appUser,
-    lists,
-  });
-
-  const isCEO = appUser?.rank === "대표" || appUser?.role === "master";
-  const greetingMessage = useDashboardGreeting(isCEO, t);
-
-  return {
-    appUser,
-    greetingMessage,
-    isCEO,
-    lists,
-    ...inventorySignals,
-    ...inventoryTable,
-  };
+  // 창고 화면은 원본 잔액을 직접 표시한다. 공용 대시보드의 옛 Firestore 훅을 실행하지 않는다.
+  return useWarehouseRows<WarehouseRow>('warehouses', 'warehouse');
 }

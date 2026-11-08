@@ -48,44 +48,6 @@ export default function OfflineReviewModal({ onClose }: OfflineReviewModalProps)
     }
   };
 
-interface OfflineQueueItemData {
-  requestData?: {
-    endpoint?: string;
-    method?: string;
-    body?: BodyInit | null;
-  };
-  [key: string]: unknown;
-}
-
-  const handleForceSync = async (id: number, data: OfflineQueueItemData) => {
-    try {
-      const idempotencyKey = 'offline_' + id + '_' + Date.now();
-      
-      // Send the idempotency key in headers
-      if (data.requestData?.endpoint) {
-        await fetch(data.requestData.endpoint, { 
-          method: data.requestData.method || 'POST', 
-          headers: {
-            'Content-Type': 'application/json',
-            'Idempotency-Key': idempotencyKey
-          },
-          body: data.requestData.body 
-        });
-      }
-      
-      const db = await openDB('cobil-one-pwa-db', 1);
-      const tx = db.transaction('offlineQueue', 'readwrite');
-      await tx.objectStore('offlineQueue').delete(id);
-      await tx.done;
-      
-      setItems(prev => prev.filter(item => item.id !== id));
-      toast.success(t('동기화 완료'));
-    } catch (error) {
-      console.error('Sync error:', error);
-      toast.error(t('동기화 실패'));
-    }
-  };
-
   return (
     <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
@@ -123,11 +85,11 @@ interface OfflineQueueItemData {
                     {t('폐기')}
                   </button>
                   <button 
-                    onClick={() => handleForceSync(item.id, item)}
+                    disabled
                     className="px-3 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg flex items-center gap-1 transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    {t('강제 동기화')}
+                    {t('강제 동기화 준비 중')}
                   </button>
                 </div>
               </div>
