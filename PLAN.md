@@ -37,7 +37,9 @@ owns:
   - "REPORT_W4_L-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/finance src/server/engines src/server/resources/domains src/app/api/v2 tests/pg/fixtures scripts/harness 및 rg -n -l -e createSalesJournalEntry -e journal-entries -e useShipmentCreator src apps scripts tests packages 결과로 출하와 전표 소비자를 확인했다. Get-Content -Encoding UTF8 -LiteralPath src/app/api/v2/shipments/route.ts 와 두 물류 자원 파일을 읽었다. logistics/w4 모듈과 추가 route 및 w4 시험/보고서는 신규 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native src/server/logistics/w4 && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "코덱스가 사용 한도로 두 번 중단(01:15·06:14). 작업물은 wip 커밋에 누적. 최종 검증 전."
 open:
   - "I/S/P의 승인 문서·LOT/예약과 A 결재, F 전표 함수의 caller client 계약이 합류해야 출하 원자 시험을 통과시킬 수 있다."
   - "C의 기사 제한 principal/공개 경로/RLS·파일, X 택배 outbox 실행기 합류 전 해당 필수 흐름은 차단이다. 실제 택배 업체 자격증명/운영 요청은 미확인이다."
@@ -104,3 +106,10 @@ REPORT에 DTO·메서드·상태·오류 코드·권한·호출부·C 제출안�
 Firebase 전체 시작/종료 수치와 이 owns의 제거 집합을 분리한다. S는 U 화면 연결·R 삭제 완료를 뜻하지 않는다. 필수 흐름 미실행·공유 변경 미합류면 부분/차단이다.
 서버 연결 이정표 최종 승인은 클로드 주관 security-audit run-1~3 순차 완료와 각 두 검증기 통과 후다. 실제 서비스 자격증명·개인정보를 시험 산출물에 저장하지 않는다.
 
+
+
+## 이어받기 (attempt 2, 안티) — 이 절만 하면 된다
+앞선 코덱스가 사용 한도로 중단한 작업을 이어받는다. 설계 문서는 읽지 마라.
+1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 할 일 중 남은 항목만 끝까지 구현한다.
+2. 시험은 실제 HTTP+PG 로. Playwright 가 있다면 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
+3. 단위 전체 `npx vitest run`·src/server·PG 전체·tsc·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
