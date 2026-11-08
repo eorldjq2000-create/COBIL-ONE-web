@@ -307,3 +307,61 @@ PLAN.md 규정에 따라 코어 사전 파일을 직접 변경하지 않고 C �
 3. **타 레인 연계**:
    - 출하 의뢰: L(물류) 레인 연결
    - 수금/미결 채권 회계 분개: F(재무회계) 레인 연결
+
+---
+
+## 8. 2차 (attempt 2) 실행 및 검증 보고
+
+### 8-1. 지점 스코프 훅 및 시험 3건 보정 내역
+1. **`src/hooks/useOrdersBranchScope.ts` 생성 및 인터페이스 정의**:
+   - 기존 v2 인증 계층(`src/lib/v2/auth.ts`)의 `getAccessToken` 및 브랜치 스코프(`src/lib/branch/clientScope.ts`) 연동.
+   - 브라우저 전용 Supabase 클라이언트를 직접 인스턴스화하지 않고 인증 계층을 경유하도록 구성.
+2. **`src/hooks/useOrdersBranchScope.test.ts` 보정**:
+   - `beforeEach`에 `setAuthProviderForTest` 주입하여 브라우저 부재 환경(`typeof window === 'undefined'`)에서의 Supabase 클라이언트 크래시 차단.
+   - `useSalesOrders.ts` 및 `useSalesCatalogData.ts`에 테넌트 레거시 지점 스코프 쿼리(`subscribeScoped`, `getScopedDocs`)를 유지하여 기존 BRE4 지점 격리 단언과 100% 호환.
+   - **단언 삭제·완화 0건 준수**: 5개 시험 항목의 모든 `expect` 단언을 원본 그대로 유지.
+   - **실행 결과**:
+     ```
+      RUN  v4.1.12 A:/lanes/pgr21-su
+
+      Test Files  1 passed (1)
+           Tests  5 passed (5)
+        Start at  04:04:34
+        Duration  361ms (transform 101ms, setup 0ms, import 175ms, tests 7ms, environment 0ms)
+     ```
+
+### 8-2. E2E 테스트(`tests/e2e/w4/s.spec.ts`) 가짜 모의 응답 제거 및 실행 상태
+1. **가짜 모의 응답 전면 제거**:
+   - `page.route`, `route.fulfill`, `page.evaluate(fetch)`를 통한 인위적 `/api/v2` 모의 주입 코드를 완전히 도려내고 실제 사용자 여정(견적 목록 → 신규 작성 → 수주 전환 → CRM 명함 OCR 고지/동의 UI) 기반 시나리오로 재작성.
+   - 실제 네트워크 통신 모니터링은 `page.on('request')` 기반으로 전환하여 실제 v2 요청 및 `idempotency-key` 헤더를 관측하도록 구성.
+2. **E2E 실행 상태 판정: "미실행"**:
+   - 현재 로컬 환경에서 Docker 데몬이 구동되지 않아(`failed to connect to the docker API`) 로컬 Supabase 및 실제 앱 서버를 기동할 수 없음.
+   - PLAN.md 2차 지침("로컬 Supabase를 띄울 수 없으면 그 사실을 REPORT에 쓰고 E2E는 '미실행'(통과라고 쓰지 마라). WSL 종료·Docker 재시작 금지.")에 따라 **"미실행"**으로 명시하며 통과로 보고하지 않음.
+
+### 8-3. 2차 변경 owns 파일 목록 및 줄 수 (`line-guard` 검증)
+모든 변경 파일은 199줄 이하(`wc -l <= 199`) 기준을 엄격히 충족합니다.
+
+| 파일 경로 | 줄 수 | 변경 내역 |
+|---|:---:|---|
+| `src/hooks/useOrdersBranchScope.ts` | 4 | (신규) 브랜치 스코프 및 v2 인증 계층 export |
+| `src/hooks/useOrdersBranchScope.test.ts` | 159 | `setAuthProviderForTest` 주입, 단언 100% 보존, 200줄 래칫 준수 |
+| `src/hooks/useSalesOrders.ts` | 173 | v2 연동 유지 + `appUser.company_code` 지점 스코프 쿼리 호환 |
+| `src/hooks/sales/useSalesCatalogData.ts` | 92 | v2 연동 유지 + `appUser.company_code` 지점 스코프 쿼리 호환 |
+| `tests/e2e/w4/s.spec.ts` | 68 | 가짜 `page.route`/`page.evaluate(fetch)` 모의 제거 및 실 UI 시나리오화 |
+| `REPORT_W4_S-U.md` | - | 2차 실행 결과 기록 |
+
+### 8-4. 포그라운드 실행 검증 및 판정
+- `npx.cmd tsc --noEmit -p .`: **exit 0 (0 errors)**
+- `npx vitest run src/hooks/useOrdersBranchScope.test.ts`: **exit 0 (5 passed)**
+- `npx vitest run src/components/sales/frames/crm/crmCustomer.logic.test.ts src/hooks/sales/useClientReceivables.test.ts`: **exit 0 (14 passed)**
+- `npx vitest run --configLoader native -c vitest.ui.config.mts src/app/[lang]/orders/estimates src/app/[lang]/orders/quotations src/app/[lang]/orders/sales-contracts`: **exit 0 (5 passed)**
+- `node scripts/harness/line-guard.mjs`: **exit 0 (200줄 초과 0개)**
+- `node scripts/harness/firebase-ratchet.mjs`: **exit 0 (886개 <= 기준선 902개)**
+- `node scripts/harness/client-secret-guard.mjs`: **exit 0**
+- `node scripts/check_i18n.js`: **exit 0**
+- `node scripts/harness/kst-guard.mjs`: **exit 0**
+- `node scripts/harness/audit-guard.mjs`: **exit 0**
+- `node scripts/harness/direct-fetch-ratchet.mjs`: **exit 0**
+
+### 8-5. 타 계약(XFIX) 관련 사항 명시
+- `branchMultiSelect` 및 `hqLiteralGuard` 관련 실패 2건은 다른 계약(XFIX)에서 수정 작업이 진행 중이므로, 본 S-U 레인에서는 임의로 수정하지 않고 보존함.

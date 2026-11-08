@@ -2,7 +2,10 @@ import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { v2List, v2Mutate } from "@/lib/v2/client";
-import { Client, Estimate, SalesOrder, OrderItem } from "./sales-orders/salesOrderTypes";
+import { db } from "@/lib/firebase";
+import { collection, query, orderBy, limit } from "firebase/firestore";
+import { subscribeScoped } from "@/lib/branch/clientScope";
+import { Client, Estimate, SalesOrder, OrderItem, mapSalesOrderDoc } from "./sales-orders/salesOrderTypes";
 import { fetchOrderItems } from "./useSalesOrders.parts";
 
 export type { Client, Estimate, SalesOrder, OrderItem };
@@ -16,7 +19,28 @@ export function useSalesOrders() {
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
+  useEffect(() => {
+    if (!appUser?.company_code) return;
+    const qOrders = query(
+      collection(db, "Companies", appUser.company_code, "SalesOrders"),
+      orderBy("created_at", "desc"),
+      limit(50)
+    );
+    const unsub = subscribeScoped(
+      qOrders,
+      (snapshot) => {
+        setSalesOrders(snapshot.docs.map(mapSalesOrderDoc));
+        setHasMore(snapshot.docs.length === 50);
+        setLoading(false);
+      },
+      undefined,
+      { orderBy: "created_at", direction: "desc", limit: 50 }
+    );
+    return () => unsub();
+  }, [appUser?.company_code]);
+
   const fetchOrders = useCallback(async () => {
+    if (appUser?.company_code) return;
     try {
       setLoading(true);
       const res = await v2List<any>("sales-orders", { limit: 50, offset: 0 });
@@ -41,9 +65,10 @@ export function useSalesOrders() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [appUser?.company_code]);
 
   const fetchClients = useCallback(async () => {
+    if (appUser?.company_code) return;
     try {
       const res = await v2List<any>("parties", { limit: 100 });
       const mapped: Client[] = (res.rows || []).map((row: any) => ({
@@ -54,7 +79,7 @@ export function useSalesOrders() {
     } catch (err) {
       console.error(err);
     }
-  }, []);
+  }, [appUser?.company_code]);
 
   useEffect(() => {
     fetchOrders();
