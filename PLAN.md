@@ -53,7 +53,9 @@ owns:
   - "REPORT_W4_AD-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. git -C A:/lanes/pgr2int ls-files apps/admin/src/lib apps/admin/src/contexts apps/admin/src/app/api/auth apps/admin/src/app/login 및 관리자 mfa 추적 목록으로 기존 경로를 확인했다. rg -n -l 'verifyAdmin' apps/admin/src 결과는 216파일이다. Get-Content api-auth.ts 및 auth/verifyAdmin.ts에서 별개 Firebase Users/Admins 조회, AuthContext.tsx에서 같은 DB 구독을 확인했다. PG 운영자 기반은 0003_platform_auth.sql의 platform_operator와 resolve_identity에 이미 있다. 새 operator 서버, 클라이언트, v2 라우트, w4 시험 및 UI 설정은 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p apps/admin && npm.cmd --prefix apps/admin test -- --configLoader native && npx.cmd vitest run --configLoader native -c apps/admin/vitest.auth-ui.config.mts && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd playwright test tests/e2e/w4/ad.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd --prefix apps/admin run harness && npm.cmd run harness"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "코덱스가 사용 한도로 세 번 중단(00:47·01:15·06:14). 작업물은 wip 커밋에 누적. 최종 검증 전."
 open:
   - "C-U가 운영자 감사용 PG 권한/함수를 새 마이그레이션에 직렬 통합해야 감사 실패 시 작업 차단을 검증할 수 있다."
   - "관리자 업무 31개 화면·90개 API·161개 Firebase 파일의 나머지 전환은 AD-U/R이며 이 인증 계약으로 완료 처리하지 않는다."
@@ -133,3 +135,10 @@ REPORT에 두 입구 판정표·호환 호출부·남은 Firebase/복구 경로�
 인증 부분 통과와 AD 전체 완료를 구분한다. 실제 로그인/MFA/회사 선택 미실행이면 미확인·차단이다.
 서버 연결 종료의 최종 보안 승인은 클로드 주관 security-audit run-1~3 순차 완료와 각 두 검증기 통과 후다.
 
+
+
+## 이어받기 (attempt 2, 안티) — 이 절만 하면 된다
+앞선 코덱스가 사용 한도로 중단한 작업을 이어받는다. 설계 문서는 읽지 마라.
+1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 할 일 중 남은 항목만 끝까지 구현한다.
+2. 시험은 실제 HTTP+PG 로. Playwright 가 있다면 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
+3. 단위 전체 `npx vitest run`·src/server·PG 전체·tsc·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
