@@ -2,44 +2,50 @@ import { spawn } from 'child_process';
 import net from 'net';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { startSmokeServer } from './harness/smoke-server.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '../');
 
 export const HEAVY_GATE_NAMES = new Set([
-  'coverage',
-  'build',
-  'pg',
-  'ui',
   'typecheck',
   'typecheck:strict',
+  'pg',
+  'ui',
+  'coverage',
+  'build',
 ]);
 
 export const gates = [
   { name: 'lint', cmd: 'npm run lint' },
-  { name: 'typecheck', cmd: 'npm run typecheck' },
-  { name: 'typecheck:strict', cmd: 'npm run typecheck:strict' },
   { name: 'i18n', cmd: 'npm run check-i18n' },
   { name: 'line-guard', cmd: 'node scripts/harness/line-guard.mjs' },
   { name: 'audit', cmd: 'node scripts/harness/audit-guard.mjs' },
-  { name: 'coverage', cmd: 'npx vitest run --coverage' },
-  { name: 'build', cmd: 'npm run build' },
   { name: 'secret', cmd: 'node scripts/harness/secret-guard.mjs' },
-  { name: 'api-smoke', cmd: 'node scripts/harness/api-smoke.mjs' },
   { name: 'portal-auth-points', cmd: 'node scripts/harness/portal-auth-points.mjs' },
   { name: 'kst-guard', cmd: 'node scripts/harness/kst-guard.mjs' },
   { name: 'error-leak', cmd: 'node scripts/harness/error-leak-guard.mjs' },
   { name: 'view-inline', cmd: 'node scripts/harness/view-inline-guard.mjs' },
   { name: 'modal-portal', cmd: 'node scripts/harness/modal-portal-guard.mjs' },
   { name: 'route-params-guard', cmd: 'node scripts/harness/route-params-guard.mjs' },
+  { name: 'firebase-ratchet', cmd: 'node scripts/harness/firebase-ratchet.mjs' },
+  { name: 'direct-fetch-ratchet', cmd: 'node scripts/harness/direct-fetch-ratchet.mjs' },
+  { name: 'client-secret', cmd: 'node scripts/harness/client-secret-guard.mjs' },
+  { name: 'typecheck', cmd: 'npm run typecheck' },
+  { name: 'typecheck:strict', cmd: 'npm run typecheck:strict' },
   { name: 'pg', cmd: 'npx vitest run -c vitest.pg.config.mts' },
   { name: 'ui', cmd: 'npx vitest run -c vitest.ui.config.mts' },
-  { name: 'firebase-ratchet', cmd: 'node scripts/harness/firebase-ratchet.mjs' },
-  { name: 'client-secret', cmd: 'node scripts/harness/client-secret-guard.mjs' },
+  { name: 'coverage', cmd: 'npx vitest run --coverage' },
+  { name: 'build', cmd: 'npm run build' },
+  { name: 'api-smoke', cmd: 'node scripts/harness/api-smoke.mjs' },
 ];
 
 let completedCount = 0;
+
+export function resetCompletedCount() {
+  completedCount = 0;
+}
 
 function checkPgServer() {
   return new Promise((resolve) => {
@@ -87,6 +93,7 @@ export async function runGate(gate, totalCount) {
     const child = spawn(gate.cmd, {
       cwd: rootDir,
       shell: true,
+      env: gate.env ? { ...process.env, ...gate.env } : process.env,
     });
 
     let stdout = '';
@@ -157,8 +164,9 @@ export async function runGate(gate, totalCount) {
 }
 
 export async function scheduleGates(gateList, runGateFn, options = {}) {
-  const maxHeavy = options.maxHeavyConcurrency ?? 2;
+  const maxHeavy = options.maxHeavyConcurrency ?? 1;
   const heavySet = options.heavyGateNames ?? HEAVY_GATE_NAMES;
+  const startSmokeServerFn = options.startSmokeServer ?? startSmokeServer;
 
   let activeHeavy = 0;
   const heavyQueue = [];
@@ -182,12 +190,82 @@ export async function scheduleGates(gateList, runGateFn, options = {}) {
     }
   }
 
+  let buildResultPromise = null;
+  let resolveBuildResult = null;
+  const buildGate = gateList.find((g) => g.name === 'build');
+  if (buildGate) {
+    buildResultPromise = new Promise((resolve) => {
+      resolveBuildResult = resolve;
+    });
+  }
+
   const tasks = gateList.map(async (gate) => {
+    if (gate.name === 'api-smoke' && buildResultPromise) {
+      const buildResult = await buildResultPromise;
+      if (!buildResult || !buildResult.passed) {
+        const durationSec = '0.0s';
+        if (runGateFn === runGate) {
+          completedCount++;
+          console.log(`[${completedCount}/${gateList.length}] ${gate.name} 완료 (FAIL, ${durationSec})`);
+        }
+        return {
+          name: gate.name,
+          passed: false,
+          skipped: false,
+          status: 'FAIL',
+          duration: durationSec,
+          stdout: '',
+          stderr: 'build 실패로 실행 불가\n',
+        };
+      }
+
+      let smokeServer = null;
+      try {
+        smokeServer = await startSmokeServerFn();
+        const gateWithEnv = {
+          ...gate,
+          env: {
+            ...process.env,
+            SMOKE_BASE_URL: smokeServer.url,
+          },
+        };
+        return await runGateFn(gateWithEnv, gateList.length);
+      } catch (err) {
+        const durationSec = '0.0s';
+        if (runGateFn === runGate) {
+          completedCount++;
+          console.log(`[${completedCount}/${gateList.length}] ${gate.name} 완료 (FAIL, ${durationSec})`);
+        }
+        return {
+          name: gate.name,
+          passed: false,
+          skipped: false,
+          status: 'FAIL',
+          duration: durationSec,
+          stdout: '',
+          stderr: `smoke-server 기동 실패: ${err.message || String(err)}\n`,
+        };
+      } finally {
+        if (smokeServer) {
+          await smokeServer.stop();
+        }
+      }
+    }
+
     const isHeavy = heavySet.has(gate.name);
     if (isHeavy) {
       await acquireHeavySlot();
       try {
-        return await runGateFn(gate, gateList.length);
+        const result = await runGateFn(gate, gateList.length);
+        if (gate.name === 'build' && resolveBuildResult) {
+          resolveBuildResult(result);
+        }
+        return result;
+      } catch (err) {
+        if (gate.name === 'build' && resolveBuildResult) {
+          resolveBuildResult({ name: 'build', passed: false, status: 'FAIL' });
+        }
+        throw err;
       } finally {
         releaseHeavySlot();
       }
