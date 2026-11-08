@@ -6,7 +6,7 @@ owns:
   - db/migrations/0030_sec_hardening.sql
   - tests/pg/sec_hardening.test.ts
   - REPORT_PGR11-SECFIX.md
-owns_source: 클로드 확인(11-08 16:10) — 마이그레이션 29개를 빈 DB cobil_rlsaudit 에 적용 후 pg_proc 조회로 PUBLIC 실행 가능 SECURITY DEFINER 11개(claim_realtime_signals complete_realtime_signal count_references emit_realtime_signal end_impersonation next_document_no record_impersonation_read resolve_identity seed_retention_defaults start_impersonation store_exchange_rates)와 search_path 미고정 1개(count_references, 0004_import_engine.sql:103) 확인. proacl 에 `=X/postgres` 존재.
+owns_source: 클로드 확인(11-08 16:10) — 마이그레이션 29개를 빈 DB cobil_rlsaudit 에 적용 후 pg_proc 조회로 PUBLIC 실행 가능 SECURITY DEFINER 11개(claim_realtime_signals complete_realtime_signal count_references emit_realtime_signal end_impersonation next_document_no record_impersonation_read resolve_identity seed_retention_defaults start_impersonation store_exchange_rates)와 search_path 미고정 1개(count_references, 0004_import_engine.sql:103) 확인. proacl 에 PUBLIC 실행 항목(=X/postgres) 존재.
 verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts && git diff --quiet HEAD -- db/migrations/0001_init.sql db/migrations/0002_hardening.sql db/migrations/0003_platform_auth.sql db/migrations/0004_import_engine.sql db/migrations/0005_hardening2_retention.sql db/migrations/0006_realtime_fx.sql scripts
 attempt: 1
 open:
