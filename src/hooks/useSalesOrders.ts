@@ -1,181 +1,133 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { db } from "@/lib/firebase";
-import { collection, query, getDocs, orderBy, limit, startAfter } from "firebase/firestore";
 import { toast } from "sonner";
-import { useApiClient } from "@/lib/apiClient";
-import { Client, Estimate, SalesOrder, OrderItem, mapSalesOrderDoc } from "./sales-orders/salesOrderTypes";
-import { subscribeScoped, getScopedDocs, getClientBranchScope } from "@/lib/branch/clientScope";
+import { v2List, v2Mutate } from "@/lib/v2/client";
+import { Client, Estimate, SalesOrder, OrderItem } from "./sales-orders/salesOrderTypes";
 import { fetchOrderItems } from "./useSalesOrders.parts";
 
 export type { Client, Estimate, SalesOrder, OrderItem };
 
 export function useSalesOrders() {
-  const { appUser } = useAuth();
-  const apiFetch = useApiClient();
+  const { appUser, currentViewBranchId } = useAuth();
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
-  
-  const [lastVisible, setLastVisible] = useState<any>(null);
+  const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
-  useEffect(() => {
-    if (!appUser?.company_code) return;
-    const company_code = appUser.company_code;
-
-    const qOrders = query(
-      collection(db, "Companies", company_code, "SalesOrders"),
-      orderBy("created_at", "desc"),
-      limit(50)
-    );
-    const unsubOrders = subscribeScoped(
-      qOrders,
-      (snapshot) => {
-        const ordersData = snapshot.docs.map(mapSalesOrderDoc);
-        setSalesOrders(ordersData);
-        if (snapshot.docs.length > 0) {
-          setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
-        }
-        setHasMore(snapshot.docs.length === 50);
-        setLoading(false);
-      },
-      undefined,
-      { orderBy: "created_at", direction: "desc", limit: 50 }
-    );
-
-    fetchClients();
-
-    return () => unsubOrders();
-  }, [appUser?.company_code]);
-
-  const fetchClients = async () => {
-    if (!appUser?.company_code) return;
-    const company_code = appUser.company_code;
+  const fetchOrders = useCallback(async () => {
     try {
-      const clientsQ = query(collection(db, "Companies", company_code, "Clients"), limit(100));
-      const clientsSnap = await getDocs(clientsQ);
-      setClients(clientsSnap.docs.map(d => ({ id: d.id, client_name: d.data().client_name || "이름 없음" })));
+      setLoading(true);
+      const res = await v2List<any>("sales-orders", { limit: 50, offset: 0 });
+      const orders: SalesOrder[] = (res.rows || []).map((row: any) => ({
+        id: row.id,
+        order_number: row.document_no || `SO-${row.id.substring(0, 8)}`,
+        client_id: row.party_id || "",
+        client_name: row.party_name || row.recipient_name || "",
+        estimate_id: row.quotation_id || null,
+        estimate_number: null,
+        total_amount: Number(row.total_amount ?? 0),
+        delivery_date: row.delivery_due_date || "",
+        status: row.status || "PENDING",
+        created_at: row.created_at || new Date().toISOString(),
+        memo: row.memo || "",
+      }));
+      setSalesOrders(orders);
+      setOffset(orders.length);
+      setHasMore(orders.length === 50);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const fetchClients = useCallback(async () => {
+    try {
+      const res = await v2List<any>("parties", { limit: 100 });
+      const mapped: Client[] = (res.rows || []).map((row: any) => ({
+        id: row.id,
+        client_name: row.trade_name || row.legal_name || row.party_code || "이름 없음",
+      }));
+      setClients(mapped);
     } catch (err) {
       console.error(err);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchOrders();
+    fetchClients();
+  }, [fetchOrders, fetchClients]);
 
   const createOrder = async (
     clientId: string,
     deliveryDate: string,
-    memo: string,
-    items: Array<OrderItem & { item_id?: string | null; list_price?: number; price_list_version?: number }>,
-    credit_override?: { reason: string }
+    _memo: string,
+    items: Array<OrderItem & { item_id?: string | null }>,
+    _credit_override?: { reason: string }
   ) => {
-    if (!appUser?.company_code || !clientId || !deliveryDate) {
+    if (!clientId || !deliveryDate) {
       toast.error("필수 정보를 입력해주세요");
       return false;
     }
-
-    const client = clients.find(c => c.id === clientId);
-    const mappedItems = items.map((item) => ({
-      item_id: item.item_id ?? null,
-      item_name: item.item_name,
-      quantity: item.qty,
-      price: item.unit_price,
-      ...(item.list_price ? { expected_price: item.list_price } : {}),
-      ...(item.price_list_version !== undefined ? { price_list_version: item.price_list_version } : {})
+    const lines = items.map((it) => ({
+      item_id: it.item_id || "00000000-0000-4000-8000-000000000000",
+      quantity: Number(it.qty) || 1,
+      unit_price: Number(it.unit_price) || 0,
+      delivery_due_date: deliveryDate,
     }));
 
     try {
-      const idempotency_key = crypto.randomUUID();
-
-      const response = await apiFetch('/api/trade/sales-orders', {
-        method: 'POST',
-        body: JSON.stringify({
-          idempotency_key,
-          client_id: clientId,
-          client_name: client?.client_name || "Unknown",
-          branch_id: appUser.branch || "본사",
-          delivery_date: deliveryDate,
-          ...(memo ? { memo } : {}),
-          items: mappedItems,
-          ...(credit_override ? { credit_override } : {})
-        })
-      });
-
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        if (response.status === 409) {
-          if (data.code === 'CREDIT_LIMIT_EXCEEDED') {
-            toast.error(data.error || "거래처 신용 한도를 초과했습니다.");
-            return { success: false, code: 'CREDIT_LIMIT_EXCEEDED', error: data.error as string, detail: data.detail };
-          }
-          if (data.code === 'PRICE_CHANGED') {
-            toast.error(data.error || "단가가 변경되었습니다. 새 단가를 확인한 뒤 다시 등록해 주세요.");
-            return { success: false, code: 'PRICE_CHANGED', error: data.error as string };
-          }
-          toast.error("이미 처리중인 요청입니다. (중복 방지)");
-          return { success: false, code: 'IDEMPOTENCY_COLLISION', error: data.error as string };
+      await v2Mutate(
+        "/api/v2/sales-orders",
+        {
+          method: "POST",
+          branchId: currentViewBranchId,
+          body: JSON.stringify({
+            party_id: clientId,
+            delivery_due_date: deliveryDate,
+            order_date: new Date().toISOString().slice(0, 10),
+            lines,
+          }),
         }
-        if (response.status === 403) {
-          if (data.code === 'CREDIT_OVERRIDE_FORBIDDEN') {
-            toast.error(data.error || "신용 한도 초과 승인 권한이 없습니다.");
-            return { success: false, code: 'CREDIT_OVERRIDE_FORBIDDEN', error: data.error as string };
-          }
-          toast.error(data.error || "접근 권한이 없습니다.");
-          return { success: false, code: 'FORBIDDEN', error: data.error as string };
-        }
-        throw new Error(data.error || 'API Request Failed');
-      }
-
+      );
       toast.success("영업 수주가 성공적으로 등록되었습니다.");
+      await fetchOrders();
       return true;
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      toast.error("수주 등록 중 오류가 발생했습니다.");
+      toast.error(err.message || "수주 등록 중 오류가 발생했습니다.");
       return false;
     }
   };
 
   const getOrderItems = async (orderId: string) => {
-    if (!appUser?.company_code) return [];
-    return fetchOrderItems(appUser.company_code, orderId);
+    return fetchOrderItems("", orderId);
   };
 
   const loadMore = async () => {
-    if (!appUser?.company_code || !lastVisible || !hasMore || isLoadingMore) return;
-
-    const scope = getClientBranchScope();
-    if (Array.isArray(scope) && scope.length > 28) {
-      console.warn("branch scope exceeds 28, cursor pagination limited to first page");
-      return;
-    }
-
+    if (!hasMore || isLoadingMore) return;
     setIsLoadingMore(true);
     try {
-      const nextQ = query(
-        collection(db, "Companies", appUser.company_code, "SalesOrders"),
-        orderBy("created_at", "desc"),
-        startAfter(lastVisible),
-        limit(50)
-      );
-      const snapshot = await getScopedDocs(nextQ, {
-        orderBy: "created_at",
-        direction: "desc",
-        limit: 50,
-      });
-      const ordersData = snapshot.docs.map(mapSalesOrderDoc);
-
-      setSalesOrders(prev => {
-        const newOrders = [...prev];
-        ordersData.forEach(item => {
-          if (!newOrders.some(e => e.id === item.id)) newOrders.push(item);
-        });
-        return newOrders;
-      });
-
-      if (snapshot.docs.length > 0) {
-        setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
-      }
-      setHasMore(snapshot.docs.length === 50);
+      const res = await v2List<any>("sales-orders", { limit: 50, offset });
+      const orders: SalesOrder[] = (res.rows || []).map((row: any) => ({
+        id: row.id,
+        order_number: row.document_no || `SO-${row.id.substring(0, 8)}`,
+        client_id: row.party_id || "",
+        client_name: row.party_name || row.recipient_name || "",
+        estimate_id: row.quotation_id || null,
+        estimate_number: null,
+        total_amount: Number(row.total_amount ?? 0),
+        delivery_date: row.delivery_due_date || "",
+        status: row.status || "PENDING",
+        created_at: row.created_at || new Date().toISOString(),
+        memo: row.memo || "",
+      }));
+      setSalesOrders((prev) => [...prev, ...orders]);
+      setOffset((prev) => prev + orders.length);
+      setHasMore(orders.length === 50);
     } catch (err) {
       console.error(err);
     } finally {
@@ -184,6 +136,13 @@ export function useSalesOrders() {
   };
 
   return {
-    salesOrders, clients, loading, hasMore, isLoadingMore, loadMore, createOrder, getOrderItems,
+    salesOrders,
+    clients,
+    loading,
+    hasMore,
+    isLoadingMore,
+    loadMore,
+    createOrder,
+    getOrderItems,
   };
 }

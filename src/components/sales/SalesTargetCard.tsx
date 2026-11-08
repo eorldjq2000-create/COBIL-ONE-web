@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Target, TrendingUp, Clock, Percent, Edit3, Check, X } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { formatKstDateTime } from '@/lib/kst';
+import { v2Fetch, v2Mutate } from '@/lib/v2/client';
 
 interface SalesTargetCardProps {
   role?: string;
@@ -29,10 +30,15 @@ export default function SalesTargetCard({ role }: SalesTargetCardProps) {
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/sales/targets');
-      if (res.ok) {
-        const json = await res.json();
-        setData(json);
+      const summary = await v2Fetch<any>('/api/v2/sales/summary');
+      if (summary?.targets) {
+        setData({
+          month: new Date().toISOString().slice(0, 7),
+          targetRevenue: Number(summary.targets.target || 0),
+          actualRevenue: Number(summary.targets.achieved || 0),
+          achievementRate: Number(summary.targets.rate || 0),
+          snapshotUpdatedAt: new Date().toISOString(),
+        });
       }
     } catch {
       // 무시
@@ -70,23 +76,17 @@ export default function SalesTargetCard({ role }: SalesTargetCardProps) {
     try {
       setSaving(true);
       setErrorMsg(null);
-      const res = await fetch('/api/sales/targets', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+      await v2Mutate('/api/v2/r/sales-targets', {
+        method: 'POST',
         body: JSON.stringify({
-          month: data?.month,
-          targetRevenue: num,
+          period: data?.month || new Date().toISOString().slice(0, 7),
+          target_amount_krw: num,
         }),
       });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        setErrorMsg(errJson.error || '저장에 실패했습니다.');
-        return;
-      }
       setIsEditing(false);
       await fetchData();
-    } catch {
-      setErrorMsg('서버 통신 오류가 발생했습니다.');
+    } catch (e: any) {
+      setErrorMsg(e.message || '저장에 실패했습니다.');
     } finally {
       setSaving(false);
     }
