@@ -85,7 +85,7 @@ export async function createToken(
   privateKey: jose.KeyLike,
   exp = '1h'
 ): Promise<string> {
-  return new jose.SignJWT({ email: `${tokenUserId}@example.com` })
+  return new jose.SignJWT({ email: `${tokenUserId}@example.com`, aal: 'aal2' })
     .setProtectedHeader({ alg: 'RS256' })
     .setSubject(tokenUserId)
     .setAudience('authenticated')

@@ -185,16 +185,17 @@ begin
   perform set_config('app.actor_id', v_member_id::text, true);
   perform set_config('app.request_id', v_req_id::text, true);
   perform set_config('app.ctx_verified', 'true', true);
-  perform set_config('app.company_wide', case when v_company_wide then 'true' else 'false' end, true);
-
   if p_branch_id is not null then
     perform set_config('app.branch_id', p_branch_id::text, true);
     perform set_config('app.allowed_branch_ids', ('{' || p_branch_id::text || '}'), true);
+    perform set_config('app.company_wide', 'false', true);
   else
     perform set_config('app.branch_id', '', true);
     if v_company_wide then
+      perform set_config('app.company_wide', 'true', true);
       perform set_config('app.allowed_branch_ids', '{}', true);
     else
+      perform set_config('app.company_wide', 'false', true);
       perform set_config('app.allowed_branch_ids', v_allowed_branch_ids::text, true);
     end if;
   end if;

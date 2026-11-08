@@ -221,6 +221,29 @@ describe('tests/pg/branch_scope_pen.test.ts — 지점 격리 권한 기반 검�
     }
   });
 
+  it('COMPANY 범위 권한자가 지점 A 헤더로 요청하면 지점 B 행 0개 (지점 A 행만 조회)', async () => {
+    await appClient.query('BEGIN');
+    try {
+      await appClient.query('SELECT app.begin_request($1, $2, $3)', [
+        companyUserAdminId,
+        seed.companyAId,
+        seed.branchAId,
+      ]);
+
+      const resA = await appClient.query(
+        `SELECT party_code FROM app.party WHERE party_code = 'PTY_A'`
+      );
+      const resB = await appClient.query(
+        `SELECT party_code FROM app.party WHERE party_code = 'PTY_B'`
+      );
+
+      expect(resA.rows.length).toBe(1);
+      expect(resB.rows.length).toBe(0);
+    } finally {
+      await appClient.query('ROLLBACK');
+    }
+  });
+
   it('ORG 및 SELF 범위만 가진 직원은 company_wide 가 아님 (false)', async () => {
     await appClient.query('BEGIN');
     try {

@@ -77,7 +77,7 @@ export async function lockAccountingMonth(
 }
 
 export async function signTestJwt(user_id: string, privateKey: jose.KeyLike): Promise<string> {
-  return await new jose.SignJWT({ email: `${user_id}@example.com` })
+  return await new jose.SignJWT({ email: `${user_id}@example.com`, aal: 'aal2' })
     .setProtectedHeader({ alg: 'RS256' })
     .setSubject(user_id)
     .setAudience('authenticated')
