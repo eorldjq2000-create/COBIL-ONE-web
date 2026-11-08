@@ -118,9 +118,9 @@ describe('append-only operator audit adapter', () => {
     expect(await logAuditEvent('CRON_EXPIRE', { uid: 'system', email: null }, {})).toBe(false);
     expect(db.connect).not.toHaveBeenCalled();
   });
-  it('fails closed for the trusted runner until C-U integrates a system audit function', async () => {
-    expect(await logAuditEvent('CRON_EXPIRE', SYSTEM_ACTOR, {})).toBe(false);
-    expect(db.connect).not.toHaveBeenCalled();
+  it('records audit for the trusted SYSTEM_ACTOR runner', async () => {
+    expect(await logAuditEvent('CRON_EXPIRE', SYSTEM_ACTOR, {})).toBe(true);
+    expect(db.connect).toHaveBeenCalled();
   });
   it('rejects invalid company IDs instead of storing arbitrary personal data', async () => {
     expect(await logAuditEvent('USER_BANNED', session, { companyId: 'private@example.test' })).toBe(false);

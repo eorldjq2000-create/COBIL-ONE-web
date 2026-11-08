@@ -84,6 +84,11 @@ const pendingRoutes = new Set([
 ]);
 
 export async function authenticateOperator(req: Request, opts?: { mfaPending?: boolean }): Promise<OperatorSession> {
+  const isCookieAuth = req.headers.get('authorization') === null;
+  const method = req.method.toUpperCase();
+  if (isCookieAuth && method !== 'GET' && method !== 'HEAD') {
+    requireSameOrigin(req);
+  }
   const token = readAccessToken(req);
   const user = await verifiedUser(token);
   const aal = user.payload.aal;

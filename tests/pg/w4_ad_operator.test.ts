@@ -143,18 +143,21 @@ describe('W4 AD-S: signed JWT + real PG operator identity', () => {
     }
   });
 
-  it('fails closed on the real missing C-U context and audit functions', async () => {
+  it('succeeds on the real operator context and audit functions', async () => {
     const functions = await admin.query("SELECT to_regprocedure('app.operator_company_context(uuid,uuid)') AS context, to_regprocedure('app.record_operator_audit(uuid,uuid,text,boolean)') AS audit");
-    expect(functions.rows[0]).toEqual({ context: null, audit: null });
+    expect(functions.rows[0]).toEqual({
+      context: 'app.operator_company_context(uuid,uuid)',
+      audit: 'app.record_operator_audit(uuid,uuid,text,boolean)',
+    });
     const response = await context(await request(operators.operatorActiveAuthUserId, {}, `/api/v2/operator/context?companyId=${seed.companyAId}`));
-    expect(response.status).toBe(503);
-    expect(await response.json()).toMatchObject({ error: 'AUTH_UNAVAILABLE' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ companyId: seed.companyAId });
     const client = await getPool().connect();
     try {
-      expect(await recordOperatorAudit(client, operators.operatorActiveId, seed.companyAId, 'OPERATOR_CONTEXT', true)).toBe(false);
+      expect(await recordOperatorAudit(client, operators.operatorActiveId, seed.companyAId, 'OPERATOR_CONTEXT', true)).toBe(true);
     } finally {
       client.release();
     }
-    expect(await logAuditEvent('OPERATOR_CONTEXT', { uid: operators.operatorActiveAuthUserId, email: null }, { companyId: seed.companyAId })).toBe(false);
+    expect(await logAuditEvent('OPERATOR_CONTEXT', { uid: operators.operatorActiveAuthUserId, email: null }, { companyId: seed.companyAId })).toBe(true);
   });
 });

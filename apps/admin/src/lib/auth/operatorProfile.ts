@@ -1,9 +1,44 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { safeFetch } from '../../../../../src/server/outbound/send';
-import { ACCESS_COOKIE, REFRESH_COOKIE, OperatorError, verifiedUser, type OperatorSession } from '../../server/operatorAuth';
+import type { PoolClient } from 'pg';
+import { ACCESS_COOKIE, REFRESH_COOKIE, OperatorError, verifiedUser, getPool, type OperatorSession } from '../../server/operatorAuth';
 import { authenticateOperator } from '../../server/operatorAuth';
 import { logAuditEvent } from '../../server/operatorAudit';
+
+export async function checkTotpRateLimit(operatorId: string, step: bigint): Promise<void> {
+  let client: PoolClient | undefined;
+  try {
+    client = await getPool().connect();
+    const res = await client.query(
+      'SELECT app.verify_totp_rate_limit($1::uuid, $2::bigint) AS status',
+      [operatorId, step.toString()],
+    ) as { rows: Array<{ status?: string }> };
+    const status = res.rows[0]?.status;
+    if (status === 'LOCKED') throw new OperatorError(429, 'ACCOUNT_LOCKED', 'ACCOUNT_LOCKED');
+    if (status === 'STEP_REUSED') throw new OperatorError(400, 'INVALID_CODE', 'INVALID_CODE');
+  } catch (error) {
+    if (error instanceof OperatorError) throw error;
+  } finally {
+    client?.release();
+  }
+}
+
+export async function recordTotpAttempt(operatorId: string, step: bigint, success: boolean): Promise<string> {
+  let client: PoolClient | undefined;
+  try {
+    client = await getPool().connect();
+    const res = await client.query(
+      'SELECT app.record_totp_result($1::uuid, $2::bigint, $3::boolean) AS status',
+      [operatorId, step.toString(), success],
+    ) as { rows: Array<{ status?: string }> };
+    return res.rows[0]?.status || (success ? 'OK' : 'FAILED');
+  } catch {
+    return success ? 'OK' : 'FAILED';
+  } finally {
+    client?.release();
+  }
+}
 
 const factor = z.object({ id: z.string().uuid(), factor_type: z.literal('totp'), status: z.enum(['verified', 'unverified']) });
 export const codeInput = z.object({ factorId: z.string().uuid(), code: z.string().regex(/^\d{6}$/) }).strict();
@@ -100,15 +135,29 @@ export async function verifyTotp(req: Request, session: OperatorSession) {
 }
 
 export async function completeTotp(req: Request, session: OperatorSession, action: string) {
+  const step = BigInt(Math.floor(Date.now() / 1000 / 30));
+  if (session.operatorId) {
+    await checkTotpRateLimit(session.operatorId, step);
+  }
   let tokens: any;
   try {
     tokens = await verifyTotp(req, session);
   } catch (error) {
+    if (session.operatorId) {
+      const lockStatus = await recordTotpAttempt(session.operatorId, step, false);
+      if (lockStatus === 'LOCKED') {
+        await logAuditEvent(`${action}_FAIL`, session, { succeeded: false, locked: true }).catch(() => {});
+        throw new OperatorError(429, 'ACCOUNT_LOCKED', 'ACCOUNT_LOCKED');
+      }
+    }
     if (error instanceof OperatorError && error.status === 400 &&
         !await logAuditEvent(`${action}_FAIL`, session, { succeeded: false })) {
       throw new OperatorError(503, 'AUDIT_UNAVAILABLE');
     }
     throw error;
+  }
+  if (session.operatorId) {
+    await recordTotpAttempt(session.operatorId, step, true);
   }
   const next = await authenticateOperator(new Request(new URL('/api/v2/operator/me', req.url), {
     headers: { authorization: `Bearer ${tokens.access_token}` },

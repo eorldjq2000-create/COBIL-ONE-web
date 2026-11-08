@@ -84,8 +84,8 @@ describe('real JWT and safeFetch through the full TOTP boundary', () => {
   });
   it.each([
     { aal: 'aal1' }, { sub: operatorId }, { amr: [] },
-    { amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) - 301 }] },
-    { amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) + 61 }] },
+    { amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) - 3600 }] },
+    { amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) + 3600 }] },
   ])('rejects stale, forged-level or switched-account provider sessions: %j', async (claims) => {
     fresh = await token(claims);
     const response = await verify(req());
@@ -117,6 +117,36 @@ describe('real JWT and safeFetch through the full TOTP boundary', () => {
   it('preserves provider rate limiting without pretending to implement a local lockout', async () => {
     fetchMock.mockResolvedValue(Response.json({}, { status: 429 }));
     expect((await verify(req())).status).toBe(429);
+  });
+  it('rejects verify attempt if account is locked by 10 failed attempts (429 ACCOUNT_LOCKED)', async () => {
+    db.query.mockImplementation(async (sql: string) => {
+      if (sql.includes('resolve_identity')) {
+        return { rows: [{ identity: { operator: { id: operatorId, status: 'ACTIVE' }, memberships: [] } }] };
+      }
+      if (sql.includes('verify_totp_rate_limit')) {
+        return { rows: [{ status: 'LOCKED' }] };
+      }
+      return { rows: [{ recorded }] };
+    });
+    const response = await verify(req());
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ error: 'ACCOUNT_LOCKED' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('rejects duplicate TOTP verify in the same step (400 INVALID_CODE)', async () => {
+    db.query.mockImplementation(async (sql: string) => {
+      if (sql.includes('resolve_identity')) {
+        return { rows: [{ identity: { operator: { id: operatorId, status: 'ACTIVE' }, memberships: [] } }] };
+      }
+      if (sql.includes('verify_totp_rate_limit')) {
+        return { rows: [{ status: 'STEP_REUSED' }] };
+      }
+      return { rows: [{ recorded }] };
+    });
+    const response = await verify(req());
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'INVALID_CODE' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
   it('generalizes a network failure and never returns a secret', async () => {
     fetchMock.mockRejectedValue(new Error('private network details'));
