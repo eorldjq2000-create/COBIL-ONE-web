@@ -43,7 +43,9 @@ owns:
   - "REPORT_W4_S-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. git -C A:/lanes/pgr2int ls-files src/server/resources/domains/sales_purchase_sales.ts src/server/resources/domains/sales_purchase_sales_orders.ts src/server/resources/domains/master2_crm.ts 및 git -C A:/lanes/pgr2int ls-files src/server/engines/approval src/server/engines/valuation src/server/documents src/app/api/v2/stock-receipts src/app/api/v2/sales-orders src/app/api/v2/engines/approval src/app/api/v2/engines/valuation 실행으로 기존 정의와 수주 route를 확인했다. rg -n -l -F '/api/crm/ocr/business-card' src apps scripts tests packages 및 rg -n -e 'safeFetch' -e 'isBinaryBody' src/server/outbound/send.ts 실행 후 Get-Content로 옛 OCR route와 cardOcrEngine.ts 및 공용 송신 본문을 읽었다. documents/domains/sales.ts, sales 아래 모듈과 route, v2 CRM OCR route, w4_s 시험과 fixture, REPORT는 새 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native src/server/outbound && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts w4_s_ && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts pgr3_1 pgr4_0 pgr8_r1_quotations pgr8_r1_sales_purchase pgr8_r3_contracts && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness && npm.cmd audit --omit=dev --json"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1차가 기존 PG 시험 precision.test.ts 1건(기대 201 인데 400)을 깨뜨렸다 — 새 검증이 정상 입력을 거부하는지 판정 없이 끝냄."
 open:
   - "C가 SQL/RLS·권한·문서 등록·범용 경로 우회 차단·공용 송신의 이미지 안전 처리/작업 지원을 합류해야 한다. src/server/outbound는 소비만 하며 변경 요청과 SQL/정의는 REPORT에 제출한다."
   - "명함 OCR은 필수다. 처리 업체/처리 항목/목적 고지와 송신 전 최소화·이미지 마스킹이 S-U/C에 실제 합류하기 전에는 외부 전송을 열지 않는다. B의 권리/토큰 예약·확정·보상 함수도 인계받는다."
@@ -117,3 +119,10 @@ npm.cmd audit --omit=dev --json 시작/종료 결과와 raw exit code를 비교�
 REPORT에 변경 파일·명령/exit code·Test Files/Tests/skip·HTTP/PG 전후·호출부·상태표·C/I/B/L/Q/F 인계·OCR 송신 0/최소화 증거·원문 보존을 남긴다. 개인정보 값은 쓰지 않는다.
 S 서버 부분 통과는 UI 8개 연결·옛 route 30개 삭제 완료가 아니다. 명함 OCR을 빼거나 미합류를 목 성공으로 채우면 S 전체 완료 불가다.
 서버 연결 이정표는 클로드 주관 security-audit run-1~3 순차 완료와 각 회차 두 검증기 통과 증거가 모두 있어야 최종 승인한다.
+
+## 2차 (attempt 2) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 1차 구현은 커밋돼 있다.
+클로드 검증(Postgres 기동 확인): PG 전체에서 기존 시험 실패 — tests/pg/precision.test.ts(1건, 기대 201 인데 400 — 새 검증이 정상 정밀도 입력을 거부하는지).
+1. 실패마다 원인을 판정한다: 1차 변경이 기존 정상 입력·흐름을 깨뜨린 회귀면 **코드를 고친다**. 계약이 의도한 새 동작(더 엄격한 검증 등)이고 기존 시험이 옛 동작을 기대한 것이면, 새 동작을 같은 강도로 단언하도록 시험을 바꾸고 이유를 적는다. 판단이 애매하면 코드를 고치는 쪽(기존 동작 유지).
+2. 단언 삭제·완화·skip 금지. 바꾼 시험은 파일:줄 전후와 판정 근거를 REPORT 표로.
+3. tsc·src/server·PG 전체를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 에.
