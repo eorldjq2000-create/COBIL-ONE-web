@@ -69,10 +69,17 @@ export function readSnapshot(value: unknown): ApprovalSnapshot {
   const parsed = SnapshotSchema.safeParse(value);
   if (!parsed.success) throw new HttpError(409, 'APPROVAL_SNAPSHOT_INVALID', '원문과 양식 버전을 고정한 새 결재로 상신해 주세요');
   const snapshot = parsed.data;
+  try {
+    validateForm(snapshot.form, snapshot.form_data, snapshot.source.attachments.map(file => file.id));
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 503) throw error;
+    throw new HttpError(409, 'APPROVAL_SNAPSHOT_INVALID', '제출한 양식과 동의 증거를 다시 확인해 주세요');
+  }
   const stageActors = snapshot.steps.flatMap(step => step.assignee_ids.map(id => `${step.definition.step_no}:${id}`));
   if (new Set(stageActors).size !== stageActors.length ||
     new Set(snapshot.steps.map(step => step.id)).size !== snapshot.steps.length ||
-    snapshot.steps.some(step => step.definition.completion_rule === 'QUORUM' && step.definition.quorum_count! > step.assignee_ids.length)) {
+    snapshot.steps.some(step => step.assignee_ids.includes(snapshot.submitted_by) ||
+      (step.definition.completion_rule === 'QUORUM' && step.definition.quorum_count! > step.assignee_ids.length))) {
     throw new HttpError(409, 'APPROVAL_SNAPSHOT_INVALID', '결재자와 정족수 스냅샷을 확인해 주세요');
   }
   return snapshot;

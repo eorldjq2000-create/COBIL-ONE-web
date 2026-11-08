@@ -45,4 +45,45 @@ describe('W4 A HTTP: real source validation and fail-closed integration', () => 
     expect(res.body.error.code).toBe('APPROVAL_INTEGRATION_REQUIRED');
     expect(await counts(env)).toEqual(before);
   });
+
+  it('rejects malformed HTTP inputs rather than coercing or discarding them', async () => {
+    const before = await counts(env);
+    const invalid = [
+      { document_type: '' }, { document_type: null }, { document_type: 'purchase_order' },
+      { document_id: `${env.orderId}%2C${env.orderId}` }, { document_id: ` ${env.orderId}` },
+      { amount_krw: -1 }, { amount_krw: 0.1 }, { amount_krw: '9223372036854775808' },
+      { amount_krw: null }, { document_version: 0 }, { requester_id: env.memberBId },
+      { attachment_ids: [env.orderId, env.orderId.toUpperCase()] },
+    ];
+    for (const change of invalid) {
+      const res = await callW4(env, 'submit', { ...submission(env), ...change });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    }
+    expect(await counts(env)).toEqual(before);
+  });
+
+  it('does not silently repair source sums, currency or stale versions', async () => {
+    const stale = await callW4(env, 'submit', { ...submission(env), document_version: 2 });
+    expect(stale.status).toBe(409);
+    expect(stale.body.error.code).toBe('SOURCE_VERSION_CONFLICT');
+    await env.admin.query('UPDATE app.purchase_order SET total_amount_krw=1 WHERE id=$1', [env.orderId]);
+    const before = await counts(env);
+    const invalid = await callW4(env, 'submit', submission(env));
+    expect(invalid.status).toBe(409);
+    expect(invalid.body.error.code).toBe('SOURCE_AMOUNT_INVALID');
+    expect(await counts(env)).toEqual(before);
+    await env.admin.query("UPDATE app.purchase_order SET currency_code='USD' WHERE id=$1", [env.orderId]);
+    const currency = await callW4(env, 'submit', submission(env));
+    expect(currency.status).toBe(409);
+    expect(currency.body.error.code).toBe('SOURCE_CURRENCY_UNSUPPORTED');
+  });
+
+  it.each(['STOCKTAKE', 'EXPENSE', 'PAYROLL', 'GENERIC_DOC'])('blocks unjoined %s sources rather than approving no-op work', async documentType => {
+    const before = await counts(env);
+    const res = await callW4(env, 'submit', { ...submission(env), document_type: documentType });
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('APPROVAL_SOURCE_UNSUPPORTED');
+    expect(await counts(env)).toEqual(before);
+  });
 });

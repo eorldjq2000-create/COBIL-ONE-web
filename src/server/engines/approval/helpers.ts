@@ -21,9 +21,11 @@ export function definitionConfig(value: unknown) {
 export async function findDefinition(client: PoolClient, companyId: string, documentType: string,
   amountKrw: string, actor: Actor, branchId: string | null) {
   const result = await client.query<{ id: string; version_no: number; condition_snapshot: unknown }>(
-    `SELECT DISTINCT ON (code) id,version_no,condition_snapshot FROM app.approval_definition
-     WHERE company_id=$1 AND document_type=$2 AND status='ACTIVE' AND cancelled_at IS NULL
-       AND branch_id IS NOT DISTINCT FROM $3::uuid ORDER BY code,version_no DESC`,
+    `SELECT id,version_no,condition_snapshot FROM (
+       SELECT DISTINCT ON (code) id,version_no,condition_snapshot,status,cancelled_at,document_type
+       FROM app.approval_definition WHERE company_id=$1 AND branch_id IS NOT DISTINCT FROM $3::uuid
+       ORDER BY code,version_no DESC
+     ) latest WHERE document_type=$2 AND status='ACTIVE' AND cancelled_at IS NULL`,
     [companyId, documentType, branchId],
   );
   const matching = result.rows.filter(row => {

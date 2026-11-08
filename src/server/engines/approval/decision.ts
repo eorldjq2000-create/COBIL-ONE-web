@@ -8,7 +8,12 @@ import { completeApproval } from './completion';
 
 interface StepRow {
   id: string; definition_step_id: string; assignee_id: string;
-  delegated_from_id: string | null; status: string;
+  delegated_from_id: string | null; status: string; cancelled_at: Date | null; branch_id: string | null;
+}
+
+function requiredVotes(group: ApprovalSnapshot['steps'][number]) {
+  return group.definition.completion_rule === 'ALL' ? group.assignee_ids.length
+    : group.definition.completion_rule === 'ANY' ? 1 : group.definition.quorum_count!;
 }
 
 export async function updateInstance(ctx: RouteContext<ActApprovalInput>, instance: ApprovalInstanceRow,
@@ -26,7 +31,7 @@ export async function processActDecision(ctx: RouteContext<ActApprovalInput>, in
   snapshot: ApprovalSnapshot, source: Source) {
   const { client, companyId, memberId, input } = ctx;
   const rows = await client.query<StepRow>(
-    `SELECT id,definition_step_id,assignee_id,delegated_from_id,status FROM app.approval_step_instance
+    `SELECT id,definition_step_id,assignee_id,delegated_from_id,status,cancelled_at,branch_id FROM app.approval_step_instance
      WHERE company_id=$1 AND approval_instance_id=$2 ORDER BY id FOR UPDATE`, [companyId, instance.id],
   );
   const steps = rows.rows;
@@ -38,7 +43,8 @@ export async function processActDecision(ctx: RouteContext<ActApprovalInput>, in
       throw new HttpError(409, 'APPROVAL_STEPS_INVALID', '결재 단계가 스냅샷과 다릅니다');
     }
   }
-  if (steps.some(step => !snapshot.steps.some(group => group.id === step.definition_step_id))) {
+  if (steps.some(step => step.cancelled_at || step.branch_id !== source.branch_id ||
+    !snapshot.steps.some(group => group.id === step.definition_step_id))) {
     throw new HttpError(409, 'APPROVAL_STEPS_INVALID', '등록되지 않은 결재 단계입니다');
   }
   const pending = snapshot.steps.filter(group => steps.some(step => step.definition_step_id === group.id &&
@@ -47,6 +53,16 @@ export async function processActDecision(ctx: RouteContext<ActApprovalInput>, in
   const active = steps.filter(step => step.status === 'ACTIVE');
   if (!active.length || active.some(step => snapshot.steps.find(group => group.id === step.definition_step_id)!.definition.step_no !== stage)) {
     throw new HttpError(409, 'APPROVAL_STEPS_INVALID', '현재 결재 단계를 확인해 주세요');
+  }
+  for (const group of snapshot.steps) {
+    const members = steps.filter(step => step.definition_step_id === group.id);
+    const approved = members.filter(step => step.status === 'APPROVED').length;
+    const valid = group.definition.step_no < stage
+      ? approved >= requiredVotes(group) && members.every(step => ['APPROVED', 'SKIPPED'].includes(step.status))
+      : group.definition.step_no === stage
+        ? members.every(step => ['ACTIVE', 'APPROVED', 'SKIPPED'].includes(step.status))
+        : members.every(step => step.status === 'WAITING');
+    if (!valid) throw new HttpError(409, 'APPROVAL_STEPS_INVALID', '이전 단계의 승인과 현재 활성 단계를 확인해 주세요');
   }
   let target: StepRow | undefined;
   for (const step of active) {
@@ -94,8 +110,7 @@ export async function processActDecision(ctx: RouteContext<ActApprovalInput>, in
   for (const group of snapshot.steps.filter(group => group.definition.step_no === stage)) {
     const members = steps.filter(step => step.definition_step_id === group.id);
     const approved = members.filter(step => step.status === 'APPROVED').length;
-    const required = group.definition.completion_rule === 'ALL' ? group.assignee_ids.length
-      : group.definition.completion_rule === 'ANY' ? 1 : group.definition.quorum_count!;
+    const required = requiredVotes(group);
     if (approved < required) { complete = false; continue; }
     if (group.definition.completion_rule !== 'ALL') {
       await client.query(

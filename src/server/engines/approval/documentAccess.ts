@@ -8,6 +8,7 @@ export interface Actor {
   id: string;
   org_unit_id: string | null;
   role_codes: string[];
+  rank_no: number | null;
   grants: PermissionGrant[];
 }
 export interface Source {
@@ -36,9 +37,9 @@ export async function loadActor(client: PoolClient, companyId: string, memberId:
     [companyId, memberId, branchId],
   );
   if (!member.rows[0]) throw new HttpError(403, 'APPROVAL_MEMBERSHIP_REQUIRED', '활성 소속을 확인해 주세요');
-  const grants = await client.query<PermissionGrant & { role_code: string | null }>(
+  const grants = await client.query<PermissionGrant & { role_code: string | null; rank_no: number | null }>(
     `SELECT pg.id,pg.company_id,pg.member_id,pg.role_grade_id,pg.action,pg.resource_type,
-       pg.scope_type,pg.scope_id,pg.valid_from,pg.valid_to,pg.cancelled_at,rg.code AS role_code
+       pg.scope_type,pg.scope_id,pg.valid_from,pg.valid_to,pg.cancelled_at,rg.code AS role_code,rg.rank_no
      FROM app.permission_grant pg
      LEFT JOIN app.role_grade rg ON rg.company_id=pg.company_id AND rg.id=pg.role_grade_id
        AND rg.cancelled_at IS NULL
@@ -47,8 +48,11 @@ export async function loadActor(client: PoolClient, companyId: string, memberId:
      ORDER BY pg.id`,
     [companyId, memberId],
   );
+  const roles = grants.rows.filter(grant => grant.role_code && can({ id: memberId, companyId, branchId }, 'approve',
+    { type: 'approval_instance', companyId, branchId, orgUnitId: member.rows[0].org_unit_id }, [grant]));
   return { ...member.rows[0], grants: grants.rows,
-    role_codes: [...new Set(grants.rows.flatMap(row => row.role_code ? [row.role_code] : []))] } satisfies Actor;
+    role_codes: [...new Set(roles.map(row => row.role_code!))],
+    rank_no: roles.length ? Math.max(...roles.map(row => row.rank_no!)) : null } satisfies Actor;
 }
 
 export function requirePermission(actor: Actor, companyId: string, branchId: string | null,
