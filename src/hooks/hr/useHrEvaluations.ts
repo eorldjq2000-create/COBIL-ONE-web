@@ -1,89 +1,36 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { apiFetch } from '@/lib/apiClient';
-import { useLanguage } from '@/contexts/LanguageContext';
+import { z } from 'zod';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { cycleSchema, employeeSchema, row, useHrRows } from './useHrRows';
 
-export type EvaluatorType = 'PEER' | 'MANAGER' | 'SELF';
-
-export interface EvaluationItem {
-  workerUid: string;
-  workerName: string;
-  rank: string;
-  achievementScore: number | null;
-  competencyScore: number | null;
-  evaluatorType: EvaluatorType | null;
-  evaluatorName: string | null;
-  updated_at: string | null;
-}
-
-export interface SaveEvaluationInput {
-  achievementScore: number;
-  competencyScore: number;
-  evaluatorType?: EvaluatorType;
-}
+const score = z.string().regex(/^-?\d+(\.\d+)?$/).nullable();
+export const evaluationSchema = z.object({
+  ...row, cycle_id: z.uuid(), employee_id: z.uuid(), evaluator_id: z.uuid(), status: z.string(),
+  achievement_score: score, competency_score: score, evaluator_type: z.string().nullable(),
+  self_score: score, manager_score: score, executive_score: score,
+  weighted_total_score: score, grade: z.string().nullable(), mbo_status: z.string().nullable(),
+});
+export type EvaluationItem = z.infer<typeof evaluationSchema>;
+export type EvaluatorType = 'PEER' | 'MANAGER' | 'SELF' | 'EXECUTIVE';
+export interface SaveEvaluationInput { achievementScore: number; competencyScore: number }
+const inputSchema = z.object({ achievementScore: z.number().finite().min(0).max(50),
+  competencyScore: z.number().finite().min(0).max(50) }).strict();
 
 export function useHrEvaluations() {
-  const { t } = useLanguage();
-  const [items, setItems] = useState<EvaluationItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchEvaluations = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await apiFetch('/api/hr/evaluations');
-      if (res.status === 403) {
-        setError(t('인사평가를 볼 권한이 없습니다.'));
-        setItems([]);
-        return;
-      }
-      if (!res.ok) {
-        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errJson.error || '목록을 불러오는 중 오류가 발생했습니다.');
-      }
-      const data = (await res.json()) as { items?: EvaluationItem[] };
-      setItems(data.items || []);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : '목록을 불러오는 중 오류가 발생했습니다.';
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
-
-  useEffect(() => {
-    fetchEvaluations();
-  }, [fetchEvaluations]);
-
-  const saveEvaluation = useCallback(
-    async (workerUid: string, payload: SaveEvaluationInput) => {
-      const res = await apiFetch('/api/hr/evaluations', {
-        method: 'POST',
-        body: JSON.stringify({
-          workerUid,
-          achievementScore: payload.achievementScore,
-          competencyScore: payload.competencyScore,
-          evaluatorType: payload.evaluatorType || 'MANAGER',
-        }),
-      });
-
-      if (!res.ok) {
-        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errJson.error || '평가 저장에 실패했습니다.');
-      }
-
-      await fetchEvaluations();
-    },
-    [fetchEvaluations]
-  );
-
-  return {
-    items,
-    loading,
-    error,
-    refetch: fetchEvaluations,
-    saveEvaluation,
+  const query = useHrRows('evaluations', evaluationSchema);
+  const employees = useHrRows('employees', employeeSchema);
+  const cycles = useHrRows('evaluation-cycles', cycleSchema);
+  const mutation = useV2Mutation('evaluations', query.context);
+  const saveEvaluation = async (id: string, input: SaveEvaluationInput) => {
+    const data = inputSchema.parse(input);
+    const item = query.data?.find(item => item.id === id);
+    if (!item || item.status !== 'DRAFT' || !query.context.enabled) throw new Error('수정 가능한 평가를 선택하세요.');
+    await mutation.mutate({ achievement_score: String(data.achievementScore),
+      competency_score: String(data.competencyScore), row_version: item.row_version }, { id, method: 'PATCH' });
+    await query.refetch();
   };
+  return { items: query.data ?? [], employees: employees.data ?? [], cycles: cycles.data ?? [],
+    loading: query.loading || employees.loading || cycles.loading, saving: mutation.loading,
+    error: query.error || employees.error || cycles.error, refetch: query.refetch, saveEvaluation };
 }

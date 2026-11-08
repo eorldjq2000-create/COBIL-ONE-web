@@ -1,112 +1,25 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
+import { z } from 'zod';
 import { useLanguage } from '@/contexts/LanguageContext';
-import WithholdingHeader from '@/components/hr/withholding/WithholdingHeader';
-import UnconfirmedWarning from '@/components/hr/withholding/UnconfirmedWarning';
-import SnapshotDiffWarning from '@/components/hr/withholding/SnapshotDiffWarning';
-import WithholdingTable from '@/components/hr/withholding/WithholdingTable';
-import WithholdingDetailModal from '@/components/hr/withholding/WithholdingDetailModal';
-import {
-  UnconfirmedPayrollItem,
-  WithholdingDiff,
-  WithholdingRow,
-  WithholdingSummary,
-} from '@/lib/hr/withholding/types';
+import { row, useHrRows } from '@/hooks/hr/useHrRows';
+import { toKstDateString } from '@/lib/kst';
+import HrPending from '@/components/hr/HrPending';
 
-function getCurrentYearMonth(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  return `${year}-${month}`;
-}
+const filingSchema = z.object({ ...row, document_no: z.string(), period_month: z.string(),
+  status: z.string(), filed_at: z.string().nullable() });
 
 export default function WithholdingPage() {
   const { t } = useLanguage();
-  const [yearMonth, setYearMonth] = useState(getCurrentYearMonth);
-  const [summary, setSummary] = useState<WithholdingSummary | null>(null);
-  const [diff, setDiff] = useState<WithholdingDiff | null>(null);
-  const [unconfirmedPayrolls, setUnconfirmedPayrolls] = useState<UnconfirmedPayrollItem[]>([]);
-  const [isConfirmed, setIsConfirmed] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [actionBusy, setActionBusy] = useState(false);
-  const [selectedRow, setSelectedRow] = useState<WithholdingRow | null>(null);
-
-  const fetchData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await fetch(`/api/hr/withholding/${yearMonth}`);
-      const data = await res.json();
-      if (data.success) {
-        setSummary(data.live_summary || null);
-        setDiff(data.diff || null);
-        setUnconfirmedPayrolls(data.unconfirmed_payrolls || []);
-        setIsConfirmed(Boolean(data.is_confirmed));
-      }
-    } catch (err) {
-      console.error('[WITHHOLDING_PAGE] fetch error:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [yearMonth]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  const handleFinalize = async () => {
-    if (unconfirmedPayrolls.length > 0) {
-      alert(t('지급 확정되지 않은 급여가 존재하여 신고 자료를 확정할 수 없습니다.'));
-      return;
-    }
-    setActionBusy(true);
-    try {
-      const res = await fetch(`/api/hr/withholding/${yearMonth}/finalize`, {
-        method: 'POST',
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        alert(err.error || t('원천세 신고 자료 확정 중 오류가 발생했습니다.'));
-        return;
-      }
-      await fetchData();
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
-  const handleExport = (format: 'xlsx' | 'csv') => {
-    window.location.href = `/api/hr/withholding/${yearMonth}/export?format=${format}`;
-  };
-
-  return (
-    <div className="container mx-auto px-4 py-6 max-w-7xl">
-      <WithholdingHeader
-        yearMonth={yearMonth}
-        onMonthChange={setYearMonth}
-        isConfirmed={isConfirmed}
-        hasUnconfirmedPayrolls={unconfirmedPayrolls.length > 0}
-        onFinalize={handleFinalize}
-        onExport={handleExport}
-        loading={loading}
-        actionBusy={actionBusy}
-      />
-
-      <UnconfirmedWarning unconfirmedList={unconfirmedPayrolls} />
-
-      <SnapshotDiffWarning diff={diff} />
-
-      <WithholdingTable
-        summary={summary}
-        loading={loading}
-        onSelectRow={setSelectedRow}
-      />
-
-      <WithholdingDetailModal
-        row={selectedRow}
-        isOpen={!!selectedRow}
-        onClose={() => setSelectedRow(null)}
-      />
-    </div>
-  );
+  const [month, setMonth] = useState(toKstDateString().slice(0, 7));
+  const query = useHrRows('withholding-filings', filingSchema, { period_month: `${month}-01` }, /^\d{4}-\d{2}$/.test(month));
+  return <main className="p-6 space-y-4">
+    <h1>{t('원천징수 신고 목록')}</h1>
+    <HrPending title="원천징수 계산·확정·신고" actions={['정산 확정', '신고', '내보내기']} />
+    <label>{t('조회 연월')}<input type="month" value={month} onChange={event => setMonth(event.target.value)} /></label>
+    {query.error && <p role="alert">{t('원천징수 목록을 불러오지 못했습니다.')}</p>}
+    {query.loading && <p role="status">{t('불러오는 중...')}</p>}
+    <ul>{query.data?.map(item => <li key={item.id}>{item.document_no} · {item.period_month} · {item.status} · {item.filed_at ?? t('미신고')}</li>)}</ul>
+  </main>;
 }

@@ -1,14 +1,3 @@
-import { useState, useEffect, useCallback } from "react";
-import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions";
-import { useQuery } from "@tanstack/react-query";
-import { useRouter, useSearchParams } from "next/navigation";
-import { collection, query, where, getDocs, updateDoc, doc, serverTimestamp, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { useAuth } from "@/contexts/AuthContext";
-import { useApiClient } from "@/lib/apiClient";
-import { toast } from "sonner";
-import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
-import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_STAFF, DEMO_PAYROLLS } from "@/lib/demoData";
 
 interface HrDashboardResultState { [key: string]: any; }

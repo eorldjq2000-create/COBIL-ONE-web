@@ -1,56 +1,12 @@
-import React from "react";
-import { HrHeader } from "@/components/hr/HrHeader";
-import { HrKpiCards } from "@/components/hr/HrKpiCards";
-import { HrAttendanceBanner } from "@/components/hr/HrAttendanceBanner";
-import { HrTabNavigation } from "@/components/hr/HrTabNavigation";
-import { HrDashboardTab } from "@/components/hr/HrDashboardTab";
-import { useHrDashboard } from "@/hooks/useHrDashboard";
+'use client';
 
-interface HrDashboardFrameProps {
-  hr: ReturnType<typeof useHrDashboard>;
-}
+import { useHrDashboard } from '@/hooks/useHrDashboard';
+import HrV2Overview from '@/components/hr/HrV2Overview';
+import { HrTabNavigation } from '@/components/hr/HrTabNavigation';
 
-export function HrDashboardFrame({ hr }: HrDashboardFrameProps) {
-  const { todayKST, todayAttendance, isCheckedIn } = hr;
-
-  return (
-    <section 
-      id="hr-dashboard" 
-      className="w-full shrink-0"
-    >
-      <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6">
-        <HrHeader
-          tab={hr.tab}
-          isCheckedIn={isCheckedIn}
-          canViewAllPayroll={Boolean(hr.canViewAllPayroll)}
-          onCheckIn={hr.handleCheckIn}
-          onOpenPayrollSettings={() => hr.setShowPayrollSettings(true)}
-          onOpenPayrollForm={() => hr.setShowPayrollForm(true)}
-          onOpenLeaveForm={() => hr.setShowLeaveForm(true)}
-        />
-        <HrKpiCards
-          allStaff={hr.allStaff}
-          attendances={hr.attendances}
-          leaves={hr.leaves}
-          payday={hr.payday}
-          todayKST={todayKST}
-        />
-        <HrAttendanceBanner todayAttendance={todayAttendance} isCheckedIn={isCheckedIn} />
-        <HrTabNavigation currentTab={hr.tab} onSwitchTab={hr.switchTab} />
-        <HrDashboardTab
-          allStaff={hr.allStaff}
-          attendances={hr.attendances}
-          leaves={hr.leaves}
-          payrolls={hr.payrolls}
-          todayKST={todayKST}
-          onSwitchTab={hr.switchTab}
-          payrollFilterMonth={hr.payrollFilterMonth}
-          setPayrollFilterMonth={hr.setPayrollFilterMonth}
-          hrSnapshot={hr.hrSnapshot}
-          isSnapshotLoading={hr.isSnapshotLoading}
-          loading={hr.loading}
-        />
-      </main>
-    </section>
-  );
+export function HrDashboardFrame({ hr }: { hr: ReturnType<typeof useHrDashboard>; visibleBranches?: string[] }) {
+  return <main className="p-6 space-y-4">
+    <HrTabNavigation currentTab={hr.tab} onSwitchTab={hr.switchTab} />
+    <HrV2Overview />
+  </main>;
 }

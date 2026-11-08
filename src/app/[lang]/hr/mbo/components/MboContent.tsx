@@ -1,161 +1,61 @@
-"use client";
+'use client';
 
-import React, { useState, useEffect, useCallback } from "react";
-import { Users, Settings, Loader2 } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { useApiClient } from "@/lib/apiClient";
-import { toast } from "sonner";
-import Link from "next/link";
-import { MboEvaluation } from "./types";
-import { SelfPendingSection } from "./SelfPendingSection";
-import { ManagerPendingSection } from "./ManagerPendingSection";
-import { ExecutivePendingSection } from "./ExecutivePendingSection";
-import { CompletedSection } from "./CompletedSection";
+import { useState } from 'react';
+import { z } from 'zod';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { cycleSchema, employeeSchema, useHrRows } from '@/hooks/hr/useHrRows';
+import { evaluationSchema } from '@/hooks/hr/useHrEvaluations';
+import HrPending from '@/components/hr/HrPending';
+
+const stages = {
+  SELF_PENDING: { score: 'self_score', next: 'MANAGER_PENDING', label: '자가평가 제출' },
+  MANAGER_PENDING: { score: 'manager_score', next: 'EXECUTIVE_PENDING', label: '부서장평가 제출' },
+  EXECUTIVE_PENDING: { score: 'executive_score', next: 'COMPLETED', label: '임원 점수 제출' },
+} as const;
+const scoreSchema = z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).refine(value => Number(value) <= 100);
 
 export default function MboContent() {
   const { t } = useLanguage();
-  const apiFetch = useApiClient();
-
-  const [evaluations, setEvaluations] = useState<MboEvaluation[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [submittingId, setSubmittingId] = useState<string | null>(null);
-
-  // 입력 폼 상태 (eval_id -> { score, comment })
-  const [inputs, setInputs] = useState<Record<string, { score: number; comment: string }>>({});
-
-  const fetchEvaluations = useCallback(async () => {
-    setIsLoading(true);
+  const query = useHrRows('evaluations', evaluationSchema);
+  const employees = useHrRows('employees', employeeSchema);
+  const cycles = useHrRows('evaluation-cycles', cycleSchema);
+  const mutation = useV2Mutation('evaluations', query.context);
+  const [scores, setScores] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState(false);
+  const submit = async (id: string) => {
+    setFailed(false);
     try {
-      const res = await apiFetch("/api/hr/mbo");
-      if (res.ok) {
-        const data = await res.json();
-        setEvaluations(data.evaluations || []);
-      } else {
-        const err = await res.json();
-        toast.error(err.error || t("MBO 평가 목록을 불러오지 못했습니다."));
-      }
-    } catch (err: any) {
-      toast.error(err.message || t("MBO 평가 목록 조회 중 오류가 발생했습니다."));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [apiFetch, t]);
-
-  useEffect(() => {
-    fetchEvaluations();
-  }, [fetchEvaluations]);
-
-  const handleInputChange = (evalId: string, field: "score" | "comment", value: any) => {
-    setInputs((prev) => ({
-      ...prev,
-      [evalId]: {
-        score: field === "score" ? Number(value) : prev[evalId]?.score ?? 80,
-        comment: field === "comment" ? String(value) : prev[evalId]?.comment ?? "",
-      },
-    }));
+      const item = query.data?.find(item => item.id === id);
+      if (!item || item.status !== 'DRAFT' || !query.context.enabled) throw new Error('평가를 선택하세요.');
+      const stage = stages[item.mbo_status as keyof typeof stages];
+      if (!stage) throw new Error('제출할 평가 단계가 없습니다.');
+      const value = scoreSchema.parse(scores[id]);
+      await mutation.mutate({ [stage.score]: value, mbo_status: stage.next, row_version: item.row_version },
+        { id, method: 'PATCH' });
+      await query.refetch();
+    } catch { setFailed(true); }
   };
-
-  const handleSubmit = async (evalId: string, action: "SUBMIT_SELF" | "SUBMIT_MANAGER" | "SUBMIT_EXECUTIVE") => {
-    const input = inputs[evalId];
-    const scoreKey = action === "SUBMIT_SELF" ? "self_score" : action === "SUBMIT_MANAGER" ? "manager_score" : "executive_score";
-    const commentKey = action === "SUBMIT_SELF" ? "self_comment" : action === "SUBMIT_MANAGER" ? "manager_comment" : "executive_comment";
-
-    const score = input?.score ?? 80;
-    const comment = input?.comment ?? "";
-
-    if (score < 0 || score > 100) {
-      toast.error(t("점수는 0~100 사이이어야 합니다."));
-      return;
-    }
-
-    setSubmittingId(evalId);
-    try {
-      const res = await apiFetch("/api/hr/mbo", {
-        method: "POST",
-        body: JSON.stringify({
-          action,
-          payload: {
-            eval_id: evalId,
-            [scoreKey]: score,
-            [commentKey]: comment,
-          },
-        }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || t("제출 실패"));
-      }
-
-      toast.success(t("성공적으로 제출되었습니다."));
-      await fetchEvaluations();
-    } catch (err: any) {
-      toast.error(err.message || t("제출 중 오류가 발생했습니다."));
-    } finally {
-      setSubmittingId(null);
-    }
-  };
-
-  const selfPendingList = evaluations.filter((e) => e.status === "SELF_PENDING");
-  const managerPendingList = evaluations.filter((e) => e.status === "MANAGER_PENDING");
-  const executivePendingList = evaluations.filter((e) => e.status === "EXECUTIVE_PENDING");
-  const completedList = evaluations.filter((e) => e.status === "COMPLETED");
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px] text-neutral-400 gap-2 text-xs">
-        <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
-        <span>{t("MBO 평가 데이터를 불러오는 중...")}</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6 text-slate-800 dark:text-white text-xs">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold flex items-center gap-2">
-            <Users className="w-5 h-5 text-indigo-500" />
-            {t("MBO 3단계 다면 고과 평가 워크플로우")}
-          </h2>
-          <p className="text-neutral-500 font-medium mt-0.5">
-            {t("본인(30%) → 부서장(40%) → 임원(30%) 순차 제출 MBO 평가 시스템")}
-          </p>
-        </div>
-        <Link
-          href="/hr?tab=staff"
-          className="px-3.5 py-2 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 font-bold rounded-xl transition flex items-center gap-1.5"
-        >
-          <Settings className="w-4 h-4 text-indigo-500" />
-          {t("평가기간 관리")}
-        </Link>
-      </div>
-
-      <SelfPendingSection
-        selfPendingList={selfPendingList}
-        inputs={inputs}
-        handleInputChange={handleInputChange}
-        handleSubmit={handleSubmit}
-        submittingId={submittingId}
-      />
-
-      <ManagerPendingSection
-        managerPendingList={managerPendingList}
-        inputs={inputs}
-        handleInputChange={handleInputChange}
-        handleSubmit={handleSubmit}
-        submittingId={submittingId}
-      />
-
-      <ExecutivePendingSection
-        executivePendingList={executivePendingList}
-        inputs={inputs}
-        handleInputChange={handleInputChange}
-        handleSubmit={handleSubmit}
-        submittingId={submittingId}
-      />
-
-      <CompletedSection completedList={completedList} />
-    </div>
-  );
+  return <main className="p-6 space-y-4">
+    <h1>{t('MBO 3단계 평가')}</h1>
+    <HrPending title="평가 코멘트·자동 등급 산출" />
+    {(query.error || employees.error || cycles.error || failed) &&
+      <p role="alert">{t('평가 처리에 실패했습니다. 새로고침 후 다시 시도하세요.')}</p>}
+    {query.loading && <p role="status">{t('불러오는 중...')}</p>}
+    <ul>{query.data?.filter(item => item.mbo_status !== null).map(item => {
+      const stage = stages[item.mbo_status as keyof typeof stages];
+      return <li key={item.id} className="p-3 space-y-2 border-b">
+        <p>{employees.data?.find(employee => employee.id === item.employee_id)?.name ?? t('직원 정보 없음')}
+          {' · '}{cycles.data?.find(cycle => cycle.id === item.cycle_id)?.name ?? t('평가기간 정보 없음')}
+          {' · '}{item.mbo_status}</p>
+        <p>{t('자가')}: {item.self_score ?? '—'} · {t('부서장')}: {item.manager_score ?? '—'} · {t('임원')}: {item.executive_score ?? '—'}</p>
+        <p>{t('가중 점수')}: {item.weighted_total_score ?? t('미확정')} · {t('등급')}: {item.grade ?? t('미확정')}</p>
+        {stage && <form onSubmit={event => { event.preventDefault(); void submit(item.id); }}>
+          <label>{t('점수 (0~100)')}<input required type="number" min="0" max="100" step="0.01"
+            value={scores[item.id] ?? ''} onChange={event => setScores(previous => ({ ...previous, [item.id]: event.target.value }))} /></label>
+          <button disabled={mutation.loading || item.status !== 'DRAFT' || !scores[item.id]?.trim()} className="min-h-[44px] px-3 border rounded">{t(stage.label)}</button>
+        </form>}
+      </li>;
+    })}</ul>
+  </main>;
 }

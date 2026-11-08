@@ -1,172 +1,29 @@
-export interface JobTemplate {
-  id: string;
-  name: string;
-  questions: {
-    id: string;
-    type: 'text' | 'longtext' | 'multiple_choice';
-    question: string;
-    isRequired: boolean;
-  }[];
-  // eslint-disable-next-line no-restricted-syntax -- Firestore JobTemplates timestamp schema
-  createdAt: any;
-}
+import { z } from 'zod';
+import { resourcePath, v2Mutate, type V2Context } from '@/lib/v2/client';
+import { row } from '@/hooks/hr/useHrRows';
 
-export interface JobPosting {
-  id: string;
-  title: string;
-  position: string;
-  minPay?: number;
-  maxPay?: number;
-  isComplianceChecked: boolean;
-  templateId?: string;
-  publicToken?: string;
-  formSnapshot?: any[];
-  status: 'ACTIVE' | 'CLOSED';
-  deadline: string | null;
-  experienceLevel: string[];
-  education: string;
-  employmentType: string;
-  salaryDesc: string;
-  location: string;
-  // eslint-disable-next-line no-restricted-syntax -- Firestore JobPostings timestamp schema
-  createdAt: any;
-}
+export const postingSchema = z.object({ ...row, posting_no: z.string(), title: z.string(),
+  opened_on: z.string(), closes_on: z.string().nullable(), privacy_notice_version: z.string() });
+export const candidateSchema = z.object({ ...row, contact_masked: z.string().nullable(),
+  consented_at: z.string(), retention_until: z.string() });
+export const applicationSchema = z.object({ ...row, job_posting_id: z.uuid(), candidate_id: z.uuid(),
+  applied_at: z.string(), status: z.string() });
+export const createPostingSchema = z.object({ posting_no: z.string().trim().min(1).max(50),
+  title: z.string().trim().min(1).max(200), opened_on: z.iso.date(), closes_on: z.iso.date().nullable(),
+  privacy_notice_version: z.string().trim().min(1).max(50) }).strict()
+  .refine(value => value.closes_on === null || value.closes_on >= value.opened_on);
+export type JobPosting = z.infer<typeof postingSchema>;
+export type Candidate = z.infer<typeof candidateSchema>;
+export interface JobTemplate { id: string; name: string; questions: unknown[] }
 
-export interface Candidate {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  stage: 'APPLIED' | 'SCREENING' | 'INTERVIEW' | 'HIRED' | 'REJECTED';
-  talentPoolConsent: boolean;
-  aiScore?: number;
-  aiDecisionLog?: string;
-  customAnswers?: Record<string, string>;
-  resumeUrl?: string;
-  photoUrl?: string;
-  appliedAt: any;
-  dataRetentionDaysLeft?: number;
-}
+export const applicationTransitions: Record<string, readonly string[]> = {
+  APPLIED: ['SCREENING'], SCREENING: ['INTERVIEW'], INTERVIEW: ['OFFERED'],
+  OFFERED: ['HIRED', 'REJECTED', 'WITHDRAWN'],
+};
 
-export async function createRecruitingTemplate(
-  company_code: string | undefined,
-  templateName: string,
-  questions: JobTemplate['questions']
-) {
-  if (!company_code) return;
-  try {
-    const res = await fetch('/api/hr/recruiting', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'CREATE_TEMPLATE',
-        payload: { templateName, questions }
-      })
-    });
-    if (!res.ok) throw new Error('Failed to create template');
-  } catch (err) {
-    console.error(err);
-    alert('템플릿 생성 실패');
-  }
-}
-
-export async function createRecruitingPosting(
-  company_code: string | undefined,
-  data: Partial<JobPosting>,
-  templates: JobTemplate[],
-  onSuccess: (id: string) => void
-) {
-  if (!company_code) return;
-  
-  let formSnapshot: any[] = [];
-  if (data.templateId) {
-    const tpl = templates.find(t => t.id === data.templateId);
-    if (tpl) formSnapshot = tpl.questions;
-  }
-
-  try {
-    const res = await fetch('/api/hr/recruiting', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'CREATE_POSTING',
-        payload: { data: { ...data, formSnapshot } }
-      })
-    });
-    if (!res.ok) throw new Error('Failed to create posting');
-    const json = await res.json();
-    if (json.id) onSuccess(json.id);
-  } catch (err) {
-    console.error(err);
-    alert('채용 공고 생성 실패');
-  }
-}
-
-export async function updateRecruitingCandidateStage(
-  company_code: string | undefined,
-  selectedPostingId: string | null,
-  candidateId: string,
-  newStage: Candidate['stage'],
-  aiLog?: string
-) {
-  if (!company_code || !selectedPostingId) return;
-  try {
-    const res = await fetch('/api/hr/recruiting', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'UPDATE_CANDIDATE_STAGE',
-        payload: { postingId: selectedPostingId, candidateId, stage: newStage, aiDecisionLog: aiLog }
-      })
-    });
-    if (!res.ok) throw new Error('Failed to update stage');
-  } catch (err) {
-    console.error(err);
-    alert('상태 변경 실패');
-  }
-}
-
-export async function closeRecruitingPosting(
-  company_code: string | undefined,
-  postingId: string,
-  publicToken?: string
-) {
-  if (!company_code) return;
-  try {
-    const res = await fetch('/api/hr/recruiting', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'CLOSE_POSTING',
-        payload: { postingId, token: publicToken }
-      })
-    });
-    if (!res.ok) throw new Error('Failed to close posting');
-  } catch (err) {
-    console.error(err);
-    alert('공고 마감 실패');
-  }
-}
-
-export async function updateRecruitingPosting(
-  company_code: string | undefined,
-  postingId: string,
-  data: any,
-  publicToken?: string
-) {
-  if (!company_code) return;
-  try {
-    const res = await fetch('/api/hr/recruiting', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'UPDATE_POSTING',
-        payload: { postingId, data, token: publicToken }
-      })
-    });
-    if (!res.ok) throw new Error('Failed to update posting');
-  } catch (err) {
-    console.error(err);
-    alert('공고 수정 실패');
-  }
+export async function updateRecruitingCandidateStage(context: V2Context, application: z.infer<typeof applicationSchema>, to: string) {
+  if (!context.companyId || !applicationTransitions[application.status]?.includes(to)) throw new Error('현재 단계를 확인하세요.');
+  return v2Mutate(resourcePath('applications', application.id) + '/transition', {
+    ...context, method: 'POST', body: JSON.stringify({ from: application.status, to }),
+  });
 }
