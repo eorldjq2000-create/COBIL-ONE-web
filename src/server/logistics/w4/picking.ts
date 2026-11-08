@@ -67,6 +67,11 @@ export async function logisticsOverview(ctx: RouteContext) {
       WHERE f.company_id=$1 AND f.cancelled_at IS NULL AND f.status IN ('CONFIRMED','ADJUSTED')
         AND ($2::uuid IS NULL OR f.branch_id=$2)) AS freight_amount_krw`,
   [ctx.companyId, ctx.branchId, input.starts_on, input.ends_on]);
+  const tracking = await ctx.client.query(`SELECT id,document_no,status,shipped_at,delivered_at FROM app.shipment
+    WHERE company_id=$1 AND cancelled_at IS NULL AND ($2::uuid IS NULL OR branch_id=$2)
+      AND created_at>=($3::date::timestamp AT TIME ZONE 'Asia/Seoul')
+      AND created_at<(($4::date+1)::timestamp AT TIME ZONE 'Asia/Seoul')
+    ORDER BY created_at DESC,id DESC LIMIT 201`, [ctx.companyId, ctx.branchId, input.starts_on, input.ends_on]);
   return { starts_on: input.starts_on, ends_on: input.ends_on, branch_id: ctx.branchId ?? null,
-    kpi: result.rows[0] };
+    kpi: result.rows[0], rows: tracking.rows.slice(0, 200), has_more: tracking.rows.length > 200 };
 }

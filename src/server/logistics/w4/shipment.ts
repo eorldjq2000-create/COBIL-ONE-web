@@ -6,7 +6,7 @@ import { nextDocumentNo } from '@/server/db/documentNo';
 import { createSalesJournalEntry } from '@/server/finance/createSalesJournalEntry';
 import { todayKst } from '@/server/time/kstDate';
 import { dependencyBlocked, requirePathId, type CreateShipmentInput } from './schema';
-import { readOrder, requireLocation, requireReservationContract } from './reservation';
+import { readOrder, readShipment, requireLocation, requireReservationContract, requireVersion } from './reservation';
 
 type OrderLine = {
   id: string; item_id: string; quantity: string; unit_price: string;
@@ -103,7 +103,13 @@ export async function createShipment(ctx: RouteContext<CreateShipmentInput>) {
 }
 
 export async function shipmentAction(ctx: RouteContext, action: 'instruct' | 'confirm' | 'cancel'): Promise<never> {
-  requirePathId(ctx.params.id);
+  const shipment = await readShipment(ctx, requirePathId(ctx.params.id), action === 'cancel' ? 'cancel' : 'update', true);
+  requireVersion(shipment.row_version, ctx.input.row_version);
+  const allowed = action === 'instruct' ? ['PLANNED'] : action === 'confirm' ? ['INSTRUCTED', 'PICKED']
+    : ['PLANNED', 'INSTRUCTED', 'PICKED'];
+  if (!allowed.includes(shipment.status)) {
+    throw new HttpError(409, 'INVALID_STATE', '출하 상태가 일치하지 않습니다');
+  }
   return dependencyBlocked(action === 'cancel' ? 'LOGISTICS_RETURN_CONTRACT_REQUIRED'
     : 'LOGISTICS_RESERVATION_CONTRACT_REQUIRED');
 }

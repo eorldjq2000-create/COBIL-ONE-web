@@ -30,6 +30,9 @@ export async function logisticsCounts(env: LogisticsEnv) {
     (SELECT count(*)::int FROM app.journal_entry) AS journals,
     (SELECT count(*)::int FROM app.audit_event) AS audits,
     (SELECT count(*)::int FROM app.realtime_signal) AS signals,
-    (SELECT count(*)::int FROM app.outbox_event) AS outbox`);
+    (SELECT count(*)::int FROM app.outbox_event) AS outbox,
+    (SELECT count(*)::int FROM app.inventory_reservation) AS reservations,
+    (SELECT count(*)::int FROM app.freight_cost) AS costs,
+    (SELECT count(*)::int FROM app.parcel_issue) AS issues`);
   return result.rows[0];
 }

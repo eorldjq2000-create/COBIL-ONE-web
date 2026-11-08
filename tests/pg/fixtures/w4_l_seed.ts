@@ -4,6 +4,7 @@ import { logisticsRequest } from './w4_l_env';
 import { POST as receive } from '../../../src/app/api/v2/stock-receipts/route';
 import { POST as createOrder } from '../../../src/app/api/v2/sales-orders/route';
 import { POST as approveOrder } from '../../../src/app/api/v2/sales-orders/[id]/confirm/route';
+import { POST as shipOrder } from '../../../src/app/api/v2/shipments/route';
 
 export async function seedShipment(env: LogisticsEnv, quantities = [3, 2]) {
   const receipt = await receive(logisticsRequest(env, '/api/v2/stock-receipts', {
@@ -33,4 +34,26 @@ export async function seedLot(env: LogisticsEnv, quantity: string) {
   await env.admin.query(`INSERT INTO app.stock_balance (company_id,item_id,location_id,lot_id,on_hand)
     VALUES ($1,$2,$3,$4,$5)`, [env.seed.companyAId, env.seed.itemId, env.seed.locationId, id, quantity]);
   return id;
+}
+
+export async function seedShipped(env: LogisticsEnv) {
+  const seeded = await seedShipment(env);
+  const response = await shipOrder(logisticsRequest(env, '/api/v2/shipments', seeded.legacyBody));
+  if (response.status !== 201) throw new Error(`Shipment HTTP ${response.status}`);
+  const { shipment } = await response.json();
+  return shipment.id as string;
+}
+
+export async function seedDispatch(env: LogisticsEnv) {
+  const driverId = crypto.randomUUID();
+  const vehicleId = crypto.randomUUID();
+  const dispatchId = crypto.randomUUID();
+  await env.admin.query(`INSERT INTO app.driver(id,company_id,name) VALUES ($1,$2,'시험 기사')`,
+    [driverId, env.seed.companyAId]);
+  await env.admin.query(`INSERT INTO app.vehicle(id,company_id,plate_no,capacity) VALUES ($1,$2,$3,10)`,
+    [vehicleId, env.seed.companyAId, `TEST-${vehicleId}`]);
+  await env.admin.query(`INSERT INTO app.dispatch_sheet(id,company_id,document_no,driver_id,vehicle_id,dispatch_date)
+    VALUES ($1,$2,$3,$4,$5,CURRENT_DATE)`,
+  [dispatchId, env.seed.companyAId, `DSP-${dispatchId}`, driverId, vehicleId]);
+  return { driverId, vehicleId, dispatchId };
 }

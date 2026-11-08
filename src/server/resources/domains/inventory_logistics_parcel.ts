@@ -31,12 +31,12 @@ export const parcelResources: ResourceDef[] = [
     name: 'freight-costs',
     table: 'freight_cost',
     resourceType: 'freight_cost',
-    createSchema: freightCreate, // 금액은 확정 열 — 정정은 취소 후 재등록(조정행)
+    createSchema: freightCreate, // 금액 변경·취소를 우회하지 않고 F 조정행 계약으로 정정한다.
     updateSchema: freightCreate.pick({ cost_type: true }).partial().strict(),
     listColumns: ['shipment_id', 'amount_krw', 'cost_type', 'status'],
     filters: ['shipment_id', 'status'],
     editableStatuses: ['ESTIMATED'],
-    cancellable: true,
+    cancellable: false, // 확정 운임을 범용 취소로 숨기지 않는다. 정정은 F 조정행 계약으로만 한다.
   },
   {
     name: 'parcel-contracts',

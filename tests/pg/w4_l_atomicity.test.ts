@@ -23,7 +23,8 @@ describe('W4 기존 출하 원자성 HTTP+PG', () => {
 
   it('F 계정 부재는 이미 시도한 출하·수불까지 같은 트랜잭션에서 롤백한다', async () => {
     const seeded = await seedShipment(env);
-    await env.admin.query('UPDATE app.account SET cancelled_at=clock_timestamp() WHERE id=$1', [env.seed.vatAccountId]);
+    await env.admin.query(`UPDATE app.account SET cancelled_at=clock_timestamp(),cancelled_by=$2,
+      cancel_reason='W4 전표 실패 주입' WHERE id=$1`, [env.seed.vatAccountId, env.seed.memberAId]);
     const before = await logisticsCounts(env);
     const balanceBefore = await env.admin.query('SELECT on_hand FROM app.stock_balance WHERE item_id=$1', [env.seed.itemId]);
     try {
@@ -34,7 +35,8 @@ describe('W4 기존 출하 원자성 HTTP+PG', () => {
       const balanceAfter = await env.admin.query('SELECT on_hand FROM app.stock_balance WHERE item_id=$1', [env.seed.itemId]);
       expect(balanceAfter.rows).toEqual(balanceBefore.rows);
     } finally {
-      await env.admin.query('UPDATE app.account SET cancelled_at=NULL WHERE id=$1', [env.seed.vatAccountId]);
+      await env.admin.query('UPDATE app.account SET cancelled_at=NULL,cancelled_by=NULL,cancel_reason=NULL WHERE id=$1',
+        [env.seed.vatAccountId]);
     }
   });
 

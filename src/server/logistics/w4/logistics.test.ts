@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { createShipmentSchema, dispatchSchema, overviewSchema, quantitySchema } from './schema';
+import { createShipmentSchema, dispatchSchema, driverCompleteSchema, freightCloseSchema, instructSchema,
+  overviewSchema, quantitySchema } from './schema';
 
 describe('W4 물류 입력 계약', () => {
   const base = { sales_order_id: crypto.randomUUID(), from_location_id: crypto.randomUUID() };
@@ -38,5 +39,20 @@ describe('W4 물류 입력 계약', () => {
     expect(overviewSchema.safeParse({ starts_on: '2026-02-30', ends_on: '2026-03-01' }).success).toBe(false);
     expect(overviewSchema.safeParse({ starts_on: '2026-11-09', ends_on: '2026-11-08' }).success).toBe(false);
     expect(overviewSchema.safeParse({ starts_on: '2020-01-01', ends_on: '2026-11-09' }).success).toBe(false);
+  });
+
+  it.each([0, -1, 1.1, '0', '01', ' 1', '1 ', '', null, '9223372036854775808'])
+    ('유효하지 않은 행 버전을 거부한다: %s', row_version => {
+      expect(freightCloseSchema.safeParse({ row_version }).success).toBe(false);
+    });
+  it('bigint 행 버전은 반올림하지 않고 보존한다', () => {
+    expect(freightCloseSchema.parse({ row_version: '9223372036854775807' }))
+      .toEqual({ row_version: '9223372036854775807' });
+  });
+  it('출하지시 행과 기사 완료는 초과 입력·임의 동작을 허용하지 않는다', () => {
+    expect(instructSchema.safeParse({ row_version: 1, lines: [] }).success).toBe(false);
+    expect(driverCompleteSchema.safeParse({ action: 'CANCELLED', file_id: crypto.randomUUID() }).success).toBe(false);
+    expect(driverCompleteSchema.safeParse({ action: 'DELIVERED', file_id: crypto.randomUUID(),
+      company_id: crypto.randomUUID() }).success).toBe(false);
   });
 });

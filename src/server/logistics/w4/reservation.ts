@@ -1,7 +1,7 @@
 import type { RouteContext } from '@/server/http/types';
 import { HttpError } from '@/server/http/errors';
 import { can, type PermissionGrant } from '@/server/authz/can';
-import { dependencyBlocked, requireScope } from './schema';
+import { dependencyBlocked, requirePathId, requireScope } from './schema';
 
 export async function requireRowPermission(ctx: RouteContext, branch: string | null,
   resourceType: string, action: string) {
@@ -54,4 +54,24 @@ export async function requireLocation(ctx: RouteContext, id: string, branch: str
 // LOT 귀속·만료·해제와 I의 수불 계약 합류 없이 예약을 출고로 소비하지 않는다.
 export function requireReservationContract(): never {
   return dependencyBlocked('LOGISTICS_RESERVATION_CONTRACT_REQUIRED');
+}
+
+export function requireVersion(actual: string | number, expected: string) {
+  if (String(actual) !== expected) {
+    throw new HttpError(409, 'VERSION_CONFLICT', '자원 버전이 일치하지 않습니다');
+  }
+}
+
+export async function readShipment(ctx: RouteContext, id: string, action: string, lock = false) {
+  requireScope(ctx);
+  const result = await ctx.client.query<{
+    id: string; branch_id: string | null; carrier_id: string | null;
+    sales_order_id: string | null; status: string; row_version: string;
+  }>(`SELECT id,branch_id,carrier_id,sales_order_id,status,row_version FROM app.shipment
+      WHERE company_id=$1 AND id=$2 AND cancelled_at IS NULL ${lock ? 'FOR UPDATE' : ''}`,
+  [ctx.companyId, requirePathId(id)]);
+  const row = result.rows[0];
+  if (!row) throw new HttpError(404, 'NOT_FOUND', '자원을 찾을 수 없습니다');
+  await requireRowPermission(ctx, row.branch_id, 'shipment', action);
+  return row;
 }
