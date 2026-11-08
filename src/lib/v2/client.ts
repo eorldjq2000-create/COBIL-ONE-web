@@ -1,4 +1,5 @@
-import { getAccessToken, signOut } from './auth';
+import { assertCurrentSession, expireAccessSession, getAccessSession, refreshAccessSession } from './auth';
+import type { AccessSession } from './sessionCookie';
 import { responseError, V2Error } from './errors';
 
 export { V2Error } from './errors';
@@ -18,6 +19,9 @@ export interface V2ListParams {
 export interface V2ListResult<T> { rows: T[]; limit: number; offset: number }
 
 const writeMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+let scopeVersion = 0;
+
+export function invalidateV2Scope(): void { scopeVersion++; }
 
 function writeHeaders(init: V2RequestInit, method: string): Headers {
   const headers = new Headers(init.headers);
@@ -28,15 +32,16 @@ function writeHeaders(init: V2RequestInit, method: string): Headers {
   return headers;
 }
 
-async function expireSession(init: V2Context): Promise<void> {
+async function expireSession(init: V2Context, session: AccessSession): Promise<void> {
   const routeLang = typeof window === 'undefined' ? '' : window.location.pathname.split('/')[1];
   const candidate = init.lang ?? routeLang;
   const lang = /^[a-z]{2}(?:-[a-zA-Z]{2})?$/.test(candidate) ? candidate : 'ko';
-  try { await signOut(); } catch { /* 로그인 이동은 로그아웃 실패와 무관하게 수행한다. */ }
-  try {
-    const navigate = init.navigate ?? ((path: string) => window.location.assign(path));
-    navigate(`/${lang}/login`);
-  } catch { /* 원래 HTTP 오류를 보존한다. */ }
+  await expireAccessSession(session, () => {
+    try {
+      const navigate = init.navigate ?? ((path: string) => window.location.assign(path));
+      navigate(`/${lang}/login`);
+    } catch { /* 원래 HTTP 오류를 보존한다. */ }
+  });
 }
 
 export async function v2Fetch<T = unknown>(path: string, init: V2RequestInit = {}): Promise<T> {
@@ -46,29 +51,56 @@ export async function v2Fetch<T = unknown>(path: string, init: V2RequestInit = {
     throw new V2Error(400, 'INVALID_PATH');
   }
   init.signal?.throwIfAborted();
-  const token = await getAccessToken();
+  const version = scopeVersion;
+  const session = await getAccessSession();
   init.signal?.throwIfAborted();
-  if (!token?.trim()) throw new V2Error('UNAUTHENTICATED');
+  if (!session) throw new V2Error('UNAUTHENTICATED');
+  const current = async () => {
+    init.signal?.throwIfAborted();
+    if (version !== scopeVersion) throw new V2Error(409, 'SCOPE_CHANGED');
+    await assertCurrentSession(session);
+  };
   const { companyId, branchId, lang: _lang, navigate: _navigate, ...request } = init;
   const method = (request.method ?? 'GET').toUpperCase();
   const headers = writeHeaders(init, method);
-  headers.set('Authorization', `Bearer ${token}`);
+  headers.set('Authorization', `Bearer ${session.token}`);
   if (companyId !== undefined) headers.set('x-company-id', companyId);
   if (branchId !== undefined) {
     if (branchId === null) headers.delete('x-branch-id');
     else headers.set('x-branch-id', branchId);
   }
-  const response = await fetch(path, { ...request, method, headers });
+  let firstBody = request.body;
+  let retryBody = request.body;
+  if (request.body instanceof ReadableStream) [firstBody, retryBody] = request.body.tee();
+  await current();
+  let response = await fetch(path, { ...request, body: firstBody, method, headers });
+  await current();
+  if (response.status === 401) {
+    let renewed: AccessSession;
+    try { renewed = await refreshAccessSession(session); }
+    catch (error) {
+      if (error instanceof V2Error && error.code === 'SESSION_CHANGED') throw error;
+      const original = await responseError(response);
+      await expireSession(init, session);
+      throw original;
+    }
+    await current();
+    headers.set('Authorization', `Bearer ${renewed.token}`);
+    response = await fetch(path, { ...request, body: retryBody, method, headers });
+    await current();
+  }
   if (!response.ok) {
     const error = await responseError(response);
     if (error.status === 403 && error.code === 'MFA_REQUIRED' && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('cobil:mfa-required'));
     }
-    if (response.status === 401) await expireSession(init);
+    if (response.status === 401) await expireSession(init, session);
     throw error;
   }
   if (response.status === 204 || method === 'HEAD') return undefined as T;
-  return response.json() as Promise<T>;
+  const data = await response.json() as T;
+  await current();
+  return data;
 }
 
 export function resourcePath(resource: string, id?: string): string {

@@ -1,3 +1,22 @@
+import type { Session } from '@supabase/supabase-js';
+
+export interface AccessSession { token: string; userId: string; sessionId: string | null }
+
+export function accessSession(session: Session | null): AccessSession | null {
+  if (!session?.access_token?.trim() || !session.user?.id) return null;
+  let sessionId: string | null = null;
+  try {
+    // 세션 식별 비교용이며 JWT의 인증·권한 검증은 서버에서 수행한다.
+    const payload = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (typeof payload.session_id === 'string') sessionId = payload.session_id;
+  } catch { /* 비 JWT 테스트 세션에는 사용자 비교를 적용한다. */ }
+  return { token: session.access_token, userId: session.user.id, sessionId };
+}
+
+export function sameSession(expected: AccessSession, current: AccessSession | null): boolean {
+  return current?.userId === expected.userId && current.sessionId === expected.sessionId;
+}
+
 export async function clearSessionCookie(token?: string | null): Promise<void> {
   if (!token) return;
   const response = await fetch('/api/v2/me/session', {

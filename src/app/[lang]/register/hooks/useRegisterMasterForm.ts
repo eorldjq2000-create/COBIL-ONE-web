@@ -1,142 +1,66 @@
 "use client";
 
-import { useState } from "react";
-import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
-import { auth, db } from "@/lib/firebase";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { PolicyType } from "@/components/PolicyModal";
+import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { z } from 'zod';
+import { PolicyType } from '@/components/PolicyModal';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { signUp } from '@/lib/v2/auth';
+
+export const signupSchema = z.object({
+  email: z.email().max(254), password: z.string().min(8).max(128).regex(/[^\p{L}\p{N}\s]/u),
+  display_name: z.string().trim().min(1).max(100),
+  company_name: z.string().trim().min(1).max(200),
+  agree_terms: z.literal(true), agree_privacy: z.literal(true), agree_dpa: z.literal(true), agree_marketing: z.boolean(),
+}).strict();
 
 export function useRegisterMasterForm() {
-  const [name, setName] = useState("");
-  const [companyName, setCompanyName] = useState("");
-  const [emailId, setEmailId] = useState("");
-  const [emailDomain, setEmailDomain] = useState("@gmail.com");
-  const [customDomain, setCustomDomain] = useState("");
+  const { t, lang } = useLanguage();
+  const router = useRouter();
+  const [name, setName] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [emailId, setEmailId] = useState('');
+  const [emailDomain, setEmailDomain] = useState('@gmail.com');
+  const [customDomain, setCustomDomain] = useState('');
   const [isDomainDropdownOpen, setIsDomainDropdownOpen] = useState(false);
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  
-  // 약관 동의 상태
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [agreeDpa, setAgreeDpa] = useState(false);
   const [agreeMarketing, setAgreeMarketing] = useState(false);
-  
-  // 모달 상태
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalType, setModalType] = useState<PolicyType>('terms');
 
-  const router = useRouter();
-
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!db) {
-      toast.error("Firebase 환경변수가 설정되지 않았습니다.");
-      return;
-    }
-
-    if (password.length < 8) {
-      toast.error("비밀번호는 최소 8자 이상이어야 합니다.");
-      return;
-    }
-    const specialCharRegex = /[!@#$%^&*(),.?":{}|<>]/;
-    if (!specialCharRegex.test(password)) {
-      toast.error("비밀번호에 특수문자가 최소 1개 이상 포함되어야 합니다.");
-      return;
-    }
-
-    if (!agreeTerms || !agreePrivacy) {
-      toast.error("필수 약관에 동의해 주세요.");
-      return;
-    }
-
-    setLoading(true);
-    sessionStorage.setItem("isLoggingIn", "true");
-    sessionStorage.setItem("loginTimestamp", Date.now().toString());
-    
+  async function handleRegister(event: React.FormEvent) {
+    event.preventDefault();
+    if (inFlight.current) return;
+    const parsed = signupSchema.safeParse({
+      email: `${emailId.trim()}${emailDomain === 'direct' ? `@${customDomain.trim()}` : emailDomain}`,
+      password, display_name: name, company_name: companyName,
+      agree_terms: agreeTerms, agree_privacy: agreePrivacy, agree_dpa: agreeDpa, agree_marketing: agreeMarketing,
+    });
+    if (!parsed.success) { setError(t('auth.signupInvalid')); return; }
+    inFlight.current = true; setLoading(true); setError(null);
     try {
-      const finalEmail = emailDomain === 'direct' ? `${emailId}@${customDomain}` : `${emailId}${emailDomain}`;
-
-      const userCredential = await createUserWithEmailAndPassword(auth, finalEmail, password);
-      const user = userCredential.user;
-
-      const sessionId = crypto.randomUUID();
-      localStorage.setItem("sessionId", sessionId);
-
-      const token = await user.getIdToken();
-
-      const res = await fetch("/api/auth/register-master", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          companyName,
-          userName: name,
-          agreeTerms,
-          agreePrivacy,
-          agreeMarketing,
-          sessionId
-        })
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        await user.delete().catch(console.error);
-        throw new Error(data.error || "회사 생성에 실패했습니다.");
-      }
-
-      await sendEmailVerification(user);
-
-      toast.success("회사(대표자) 계정 생성이 완료되었습니다! 인증 메일을 확인해주세요.");
-      router.push("/verify-email");
-      
-    } catch (error: any) {
-      console.error(error);
-      if (error.code === 'auth/email-already-in-use') {
-        toast.error("이미 가입된 이메일입니다.");
-      } else {
-        toast.error(error.message || "회원가입 중 오류가 발생했습니다.");
-      }
-    } finally {
-      sessionStorage.removeItem("isLoggingIn");
-      setLoading(false);
-    }
-  };
-
-  const handleOpenPolicyModal = (type: PolicyType) => {
-    setModalType(type);
-    setIsModalOpen(true);
-  };
-
+      // 확인 뒤 이름·동의를 재사용할 수 있게 탭에만 보관한다. 비밀번호는 보관하지 않는다.
+      const { password: _password, ...draft } = parsed.data;
+      sessionStorage.setItem('w4:onboarding', JSON.stringify({ kind: 'company', ...draft }));
+      await signUp(parsed.data.email, parsed.data.password, lang);
+      setPassword('');
+      toast.success(t('auth.checkEmail'));
+      router.push(`/${lang}/verify-email`);
+    } catch { setError(t('auth.signupError')); }
+    finally { inFlight.current = false; setLoading(false); }
+  }
+  function handleOpenPolicyModal(type: PolicyType) { setModalType(type); setIsModalOpen(true); }
   return {
-    name,
-    setName,
-    companyName,
-    setCompanyName,
-    emailId,
-    setEmailId,
-    emailDomain,
-    setEmailDomain,
-    customDomain,
-    setCustomDomain,
-    isDomainDropdownOpen,
-    setIsDomainDropdownOpen,
-    password,
-    setPassword,
-    loading,
-    agreeTerms,
-    setAgreeTerms,
-    agreePrivacy,
-    setAgreePrivacy,
-    agreeMarketing,
-    setAgreeMarketing,
-    isModalOpen,
-    setIsModalOpen,
-    modalType,
-    handleRegister,
-    handleOpenPolicyModal,
+    name, setName, companyName, setCompanyName, emailId, setEmailId, emailDomain, setEmailDomain,
+    customDomain, setCustomDomain, isDomainDropdownOpen, setIsDomainDropdownOpen, password, setPassword,
+    loading, error, agreeTerms, setAgreeTerms, agreePrivacy, setAgreePrivacy, agreeDpa, setAgreeDpa, agreeMarketing, setAgreeMarketing,
+    isModalOpen, setIsModalOpen, modalType, handleRegister, handleOpenPolicyModal,
   };
 }

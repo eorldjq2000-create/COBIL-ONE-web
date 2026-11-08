@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { getSupabaseClient } from '@/lib/v2/supabase';
-import { v2Fetch } from '@/lib/v2/client';
+import { invalidateV2Scope, v2Fetch } from '@/lib/v2/client';
 import { meSchema, type MeProfile } from '@/lib/v2/profile';
 import { compatibleUser, type CompatibleUser } from './compatibleUser';
 import { fromMeProfile } from './fromMeProfile';
@@ -31,6 +31,7 @@ export function useAuthState() {
     controller.current?.abort();
     sessionRef.current = session;
     if (!session || !sessionShape.safeParse(session).success) {
+      invalidateV2Scope();
       selection.current = null;
       sessionRef.current = null;
       if (alive.current) setState({ ...empty, loading: false,
@@ -114,10 +115,11 @@ export function useAuthState() {
       selection.current = null;
       try { sessionStorage.removeItem(companyKey(data.session.user.id)); } catch { /* 저장소 없이 재조회 */ }
     }
-    await applySession(data.session);
+    await applySession(data.session, undefined, true);
   }, [applySession, state.error]);
   const selectCompany = useCallback(async (companyId: string) => {
     if (!state.me?.companies.some(company => company.id === companyId)) throw new Error('Invalid company');
+    invalidateV2Scope();
     await applySession(sessionRef.current, companyId);
   }, [state.me, applySession]);
   return { ...state, reloadProfile, selectCompany };

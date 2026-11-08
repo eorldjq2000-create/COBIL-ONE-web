@@ -2,10 +2,12 @@ import { vi } from 'vitest';
 import type { AuthProvider } from '../auth';
 
 export function fakeAuth(token: string | null = 'fake-access-token') {
+  const user = { id: crypto.randomUUID() };
   const methods = {
     getSession: vi.fn().mockResolvedValue({
-      data: { session: token === null ? null : { access_token: token } }, error: null,
+      data: { session: token === null ? null : { access_token: token, user } }, error: null,
     }),
+    refreshSession: vi.fn().mockResolvedValue({ data: { session: null, user: null }, error: new Error('Refresh unavailable') }),
     signInWithPassword: vi.fn().mockResolvedValue({ data: { session: null, user: null }, error: null }),
     signInWithOAuth: vi.fn().mockResolvedValue({ data: { provider: 'kakao', url: 'https://auth.example.test' }, error: null }),
     signOut: vi.fn().mockResolvedValue({ error: null }),

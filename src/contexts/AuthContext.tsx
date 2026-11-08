@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -15,6 +15,7 @@ import { isPublicPage } from './auth/routePolicy';
 import { MfaVerification } from '@/components/auth/MfaVerification';
 import { AuthSessionControls } from '@/components/auth/AuthSessionControls';
 import { LegacyMigrationNotice } from '@/components/auth/LegacyMigrationNotice';
+import ModalPortal from '@/components/common/ModalPortal';
 
 export type { RankType, UserPermissions, AppUser };
 export { RankWeight };
@@ -36,8 +37,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { t } = useLanguage();
   const [forcedMfaFor, setForcedMfaFor] = useState<string | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  const forcedMfa = forcedMfaFor === state.currentUser?.id;
   useEffect(() => {
-    const requireMfa = () => setForcedMfaFor(state.currentUser?.id ?? null);
+    if (!forcedMfa) return;
+    const timer = setTimeout(() => dialog.current?.focus(), 0);
+    return () => { clearTimeout(timer); returnFocus.current?.focus(); };
+  }, [forcedMfa]);
+  useEffect(() => {
+    const requireMfa = () => {
+      returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setForcedMfaFor(state.currentUser?.id ?? null);
+    };
     window.addEventListener('cobil:mfa-required', requireMfa);
     window.addEventListener('cobil:mfa-enroll-required', requireMfa);
     return () => {
@@ -64,7 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const publicPage = isPublicPage(pathname);
   const loginPage = /\/(login)$/.test(pathname ?? '');
   const needsMfa = state.session && state.me &&
-    state.me.aal !== 'aal2' && (state.me.requiresMfa || state.appUser?.mfa_enabled || forcedMfaFor === state.currentUser?.id);
+    state.me.aal !== 'aal2' && state.me.requiresMfa;
   let content: React.ReactNode = children;
   if ((!publicPage || loginPage) && state.error) {
     content = <div role="alert" className="p-8 text-center space-y-4">
@@ -81,7 +93,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   } else if (!publicPage && (!state.currentUser || (!state.appUser && !pathname?.endsWith('/join-company')))) {
     content = <p role="status" className="p-8 text-center">{t('auth.loading')}</p>;
   } else if (!publicPage && state.currentUser) {
-    content = <><AuthSessionControls /><LegacyMigrationNotice />{children}</>;
+    content = <><AuthSessionControls /><LegacyMigrationNotice />
+      <div inert={forcedMfa} aria-hidden={forcedMfa || undefined}>{children}</div>
+      {forcedMfa && <ModalPortal><div className="fixed inset-0 z-[100] grid place-items-center bg-black/60 p-4 overscroll-contain">
+        <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="auth-mfa-title" tabIndex={-1}
+          className="w-full max-w-md focus-visible:ring-2" onKeyDown={event => {
+            if (event.key === 'Escape') { setForcedMfaFor(null); return; }
+            if (event.key !== 'Tab') return;
+            const controls = dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href]');
+            if (!controls?.length) { event.preventDefault(); return; }
+            const first = controls[0], last = controls[controls.length - 1];
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) {
+              event.preventDefault(); last.focus();
+            } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) {
+              event.preventDefault(); first.focus();
+            }
+          }}>
+          <MfaVerification onVerified={async () => { await state.reloadProfile(); setForcedMfaFor(null); }}
+            onCancel={async () => setForcedMfaFor(null)} />
+        </div>
+      </div></ModalPortal>}
+    </>;
   }
   return <AuthContext.Provider value={value}>{content}</AuthContext.Provider>;
 }

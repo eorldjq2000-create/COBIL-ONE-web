@@ -15,7 +15,7 @@ const inputCls = [
 const codeInputCls = `${inputCls} font-mono text-center tracking-widest uppercase`;
 
 export default function RegisterStaffContent() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const {
     name,
     setName,
@@ -34,6 +34,7 @@ export default function RegisterStaffContent() {
     inviteCode,
     setInviteCode,
     loading,
+    error,
     agreeTerms,
     setAgreeTerms,
     agreePrivacy,
@@ -55,15 +56,17 @@ export default function RegisterStaffContent() {
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
             <label htmlFor="staff-company-code" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              {t('회사 또는 지점 식별 코드')}
+              {t('auth.optionalCompanyCode')}
             </label>
             <input
               id="staff-company-code"
+              name="company_code"
+              autoComplete="off"
+              spellCheck={false}
               type="text"
-              required
-              maxLength={15}
+              maxLength={100}
               value={company_code}
-              onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
+              onChange={(e) => setCompanyCode(e.target.value)}
               className={codeInputCls}
               placeholder={t('X7A9B2D4 또는 BR-XXXXXX')}
             />
@@ -74,7 +77,7 @@ export default function RegisterStaffContent() {
               htmlFor="staff-invite-code"
               className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1 flex items-center justify-between"
             >
-              <span>{t('초대 코드 (선택)')}</span>
+              <span>{t('auth.inviteToken')}</span>
               {inviteCode && (
                 <span className="text-xs text-blue-600 dark:text-blue-400 font-normal">
                   {t('초대 코드가 적용되었습니다')}
@@ -83,16 +86,20 @@ export default function RegisterStaffContent() {
             </label>
             <input
               id="staff-invite-code"
-              type="text"
-              maxLength={20}
+              name="invite_token"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              required
+              maxLength={43}
               value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+              onChange={(e) => setInviteCode(e.target.value)}
               className={codeInputCls}
-              placeholder={t('XXXX-XXXX-XXXX')}
+              placeholder={t('auth.inviteTokenHelp')}
             />
             {inviteCode && (
               <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                ✓ {t('초대 코드로 가입 시 관리자 승인 없이 즉시 이용할 수 있습니다.')}
+                {t('auth.inviteTokenHelp')}
               </p>
             )}
           </div>
@@ -103,6 +110,9 @@ export default function RegisterStaffContent() {
             </label>
             <input
               id="staff-user-name"
+              name="name"
+              autoComplete="name"
+              maxLength={100}
               type="text"
               required
               value={name}
@@ -125,13 +135,16 @@ export default function RegisterStaffContent() {
 
           <div>
             <label htmlFor="staff-password" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              {t('비밀번호 (6자리 이상)')}
+              {t('auth.passwordHelp')}
             </label>
             <input
               id="staff-password"
+              name="password"
+              autoComplete="new-password"
               type="password"
               required
-              minLength={6}
+              minLength={8}
+              maxLength={128}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className={inputCls}
@@ -149,19 +162,20 @@ export default function RegisterStaffContent() {
             onOpenPolicyModal={handleOpenPolicyModal}
           />
 
+          {error && <p role="alert">{error}</p>}
           <button
             type="submit"
             disabled={loading}
             className="w-full py-3 mt-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
           >
-            {loading ? "가입 검증 중..." : "인증 후 직원 가입"}
+            {loading ? t('auth.loading') : t('auth.createIdentity')}
           </button>
         </form>
 
         <div className="mt-6 pt-6 border-t border-neutral-100 dark:border-neutral-800 text-center">
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
             {t('이미 계정이 있으신가요?')}{" "}
-            <Link href="/login" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
+            <Link href={`/${lang}/login`} className="text-blue-600 dark:text-blue-400 font-medium hover:underline focus-visible:ring-2">
               {t('로그인하기')}
             </Link>
           </p>
