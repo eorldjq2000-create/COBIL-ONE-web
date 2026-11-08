@@ -156,4 +156,27 @@ describe('tests/pg/aal2_sensitive.test.ts — 민감 API 및 리소스 AAL2(MFA)
     const json2 = await res2.json();
     expect(json2.error?.code).not.toBe('MFA_REQUIRED');
   });
+
+  it('일상 업무 리소스(party-contacts) 범용 API: aal1 토큰으로 GET 200 성공 및 민감 열 제외 확인 (무마찰 + 열 보호)', async () => {
+    await seeder.query(
+      `INSERT INTO app.party_contact (company_id, party_id, name, email_ciphertext, phone_ciphertext, masked_contact, valid_from)
+       VALUES ($1, $2, '담당자A', '\\x01020304', '\\x05060708', '010-****-5678', '2026-01-01')`,
+      [seed.companyAId, seed.partyId]
+    );
+
+    const aal1Token = await createToken('aal1');
+    const ctx = { params: Promise.resolve({ resource: 'party-contacts' }) };
+    const res = await resourceGet(makeReq('http://localhost/api/v2/r/party-contacts', 'GET', aal1Token), ctx);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.error?.code).not.toBe('MFA_REQUIRED');
+    expect(Array.isArray(json.rows)).toBe(true);
+    expect(json.rows.length).toBeGreaterThan(0);
+    for (const row of json.rows) {
+      expect(row.email_ciphertext).toBeUndefined();
+      expect(row.phone_ciphertext).toBeUndefined();
+      expect(row.email).toBeUndefined();
+      expect(row.phone).toBeUndefined();
+    }
+  });
 });

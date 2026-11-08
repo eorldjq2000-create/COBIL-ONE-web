@@ -42,7 +42,6 @@ export const aiResources: ResourceDef[] = [
     name: 'ai-interactions',
     table: 'ai_interaction',
     resourceType: 'ai_interaction',
-    requireMfa: true,
     cancellable: true,
     hiddenColumns: ['prompt_ciphertext', 'response_ciphertext'],
     initialStatus: 'RECEIVED',

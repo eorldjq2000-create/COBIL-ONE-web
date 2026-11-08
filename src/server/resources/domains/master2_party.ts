@@ -57,7 +57,6 @@ export const master2PartyResources: ResourceDef[] = [
     name: 'party-contacts',
     table: 'party_contact',
     resourceType: 'party_contact',
-    requireMfa: true,
     hiddenColumns: ['email_ciphertext', 'phone_ciphertext'],
     createSchema: contactCreate,
     updateSchema: upd(contactCreate, 'party_id'),

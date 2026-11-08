@@ -96,7 +96,9 @@
 - `[resource]/[id]/cancel/route.ts`: POST에 `requireMfa: Boolean(def.requireMfa)` 전달
 - `[resource]/[id]/transition/route.ts`: POST에 `requireMfa: Boolean(def.requireMfa)` 전달
 
-### (3) 민감 리소스(`ResourceDef.requireMfa = true`) 21개 및 선정 근거
+### (3) 민감 리소스(`ResourceDef.requireMfa = true`) 17개 및 선정 근거
+
+고객 무마찰 원칙(일반 업무 리소스에는 MFA 강제 배제)에 따라, 일상 업무에 쓰이는 4개 리소스를 제외하고 인사·급여·퇴직·금융·보안·권한 관련 핵심 17개 리소스에 대해서만 MFA(AAL2)를 강제합니다.
 
 | 도메인 파일 | 리소스명 | 테이블명 | 선정 및 보호 근거 |
 |---|---|---|---|
@@ -110,17 +112,30 @@
 | `bank_budget_payroll_payroll.ts` | `payroll_run` | `payroll_run` | 전사 급여 대장 실행 내역 및 스냅샷 |
 | `bank_budget_payroll_payroll.ts` | `payroll_result` | `payroll_result` | 개인별 급여/세액 정산 결과, 지급 계좌 |
 | `bank_budget_payroll_payroll.ts` | `payroll_result_line` | `payroll_result_line` | 급여 항목별 세부 수당·공제 계산 내역 |
-| `master2_party.ts` | `party-contacts` | `party_contact` | 거래처 담당자 이메일, 휴대전화 개인정보 |
 | `master2_party.ts` | `party-bank-accounts` | `party_bank_account` | 거래처 대금 수납/지급용 은행 계좌번호 |
-| `inventory_logistics_logistics.ts` | `drivers` | `driver` | 배송 기사 운전면허번호, 휴대전화 개인정보 |
-| `groupware_service_doc_noti.ts` | `device-tokens` | `device_token` | 모바일 기기 푸시 알림 토큰(인증 자격 증명) |
 | `subscription_ai_portal_billing.ts` | `billing-accounts` | `billing_account` | 청구 이메일 암호문(`billing_email_ciphertext`) |
-| `subscription_ai_portal_ai.ts` | `ai-interactions` | `ai_interaction` | AI 프롬프트/응답 암호문(`prompt_ciphertext`, `response_ciphertext`) |
 | `subscription_ai_portal_portal.ts` | `portal-principals` | `portal_principal` | 외부 고객 포털 접근자 및 이메일 HMAC |
 | `subscription_ai_portal_portal.ts` | `portal-invites` | `portal_invite` | 포털 초대 토큰 해시(`token_hash`) |
 | `subscription_ai_portal_portal.ts` | `privacy-requests` | `privacy_request` | 개인정보 열람/정정/삭제 청구(`subject_email_hash`) |
 | `subscription_ai_portal_portal.ts` | `support-access` | `support_access` | 관리자/지원팀 임시 권한 위임 접근 |
 | `subscription_ai_portal_edi.ts` | `edi-partners` | `edi_partner` | EDI 전송 자격증명 비밀키 참조(`secret_ref`) |
+
+### (4) MFA 를 걸지 않은 민감 열 리소스 4개와 이유 (응답 열 가림으로 보호)
+
+2차 보정(attempt 2)을 통해 아래 4개 리소스는 일반 직원이 매일 수행하는 일상 업무의 무마찰(Zero-Friction) 원칙을 보장하기 위해 `requireMfa`를 해제했습니다. 이들 리소스의 민감 열은 서버 응답단(`redactRow` 및 `hiddenColumns`)에서 원천 배제되므로 MFA 없이도 데이터 보호가 완전하게 유지됩니다.
+
+1. **`party-contacts` (`master2_party.ts` / `app.party_contact`)**:
+   - **용도**: 일반 영업/구매 직원이 매일 조회하는 거래처 담당자 목록.
+   - **보호 기제**: 전화·이메일 암호문(`email_ciphertext`, `phone_ciphertext`)이 `hiddenColumns` 및 `redactRow`에 의해 서버 응답에서 완전히 제거되며, 화면에는 마스킹된 연락처(`masked_contact`)만 노출됩니다.
+2. **`drivers` (`inventory_logistics_logistics.ts` / `app.driver`)**:
+   - **용도**: 물류/배송 관리를 위한 배송 기사 목록 조회.
+   - **보호 기제**: 기사 전화번호 암호문(`phone_ciphertext`)이 `hiddenColumns` 및 `redactRow`로 서버 응답에서 원천 배제되어 노출되지 않습니다.
+3. **`device-tokens` (`groupware_service_doc_noti.ts` / `app.device_token`)**:
+   - **용도**: 직원의 모바일 푸시 알림 수신용 기기 토큰 관리.
+   - **보호 기제**: 기기 푸시 인증 토큰(`token`)이 `hiddenColumns` 및 `redactRow`로 서버 응답에서 제외되어 안전합니다.
+4. **`ai-interactions` (`subscription_ai_portal_ai.ts` / `app.ai_interaction`)**:
+   - **용도**: 직원의 일상적인 AI 어시스턴트 프롬프트/대화 이력 조회.
+   - **보호 기제**: 프롬프트 원문 및 응답 암호문(`prompt_ciphertext`, `response_ciphertext`)이 `hiddenColumns` 및 `redactRow`로 서버 응답에서 자동 필터링됩니다.
 
 ---
 
@@ -132,11 +147,11 @@
 ```
 npx vitest run -c vitest.pg.config.mts tests/pg/branch_scope_pen.test.ts tests/pg/audit_redaction.test.ts tests/pg/auth.test.ts tests/pg/aal2_sensitive.test.ts
 ```
-- **결과**: `Test Files 4 passed (4)`, `Tests 22 passed (22)`, `exit code: 0`
+- **결과**: `Test Files 4 passed (4)`, `Tests 23 passed (23)`, `exit code: 0`
   - `tests/pg/branch_scope_pen.test.ts`: 6 passed
   - `tests/pg/audit_redaction.test.ts`: 2 passed
   - `tests/pg/auth.test.ts`: 9 passed (신규 exp 만료 토큰 거부 포함)
-  - `tests/pg/aal2_sensitive.test.ts`: 5 passed (급여, 원천징수, 은행대사, 내보내기, employees 리소스)
+  - `tests/pg/aal2_sensitive.test.ts`: 6 passed (급여, 원천징수, 은행대사, 내보내기, employees 리소스, 2차 추가: party-contacts 일상 리소스 무마찰 GET 200 및 민감 열 제외 검증)
 
 ### (2) 기존 PG 테스트 회귀 방지 검증
 - `tests/pg/begin_request.test.ts`: 4 passed (기존 begin_request 정상 회귀 없음)
