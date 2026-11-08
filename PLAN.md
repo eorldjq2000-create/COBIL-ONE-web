@@ -43,7 +43,9 @@ owns:
   - "REPORT_W4_T-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/resources/domains/sales_purchase_trade.ts src/server/resources/domains/subscription_ai_portal_edi.ts 로 기존 두 정의를 확인했다. Get-Content src/server/resources/domains/subscription_ai_portal_edi.ts -Encoding UTF8 와 sales_purchase_trade.ts 열람에서 secret_ref 숨김과 landed-cost-allocations 읽기 전용을 확인했다. 나머지 w4 모듈·명시 API·시험·보고서는 새 제안 경로이며 존재나 통과를 주장하지 않는다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd vitest run --configLoader native src/server && npx.cmd playwright test tests/e2e/w4/t-server.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "코덱스가 사용 한도로 중단(11-09 05:52). 작업물 33파일은 wip 커밋 4d97838f 에 누적. 최종 검증 전."
 open:
   - "P 발주·I 입고/수불·F 외화/원가·B EDI 비용의 함수/DTO/잠금 순서 인계가 필요하다. 같은 PoolClient 참여가 불가능하면 원자 확정은 차단이다."
   - "EDI 파트너별 서명·포맷·전송 채널·ACK 규격과 실환경은 미확인이다. D의 AI 실행 및 C 파일 서버 인계 전 OCR 완료를 주장하지 않는다."
@@ -116,3 +118,11 @@ REPORT에 변경 파일·호출부/DTO 표·실패 보존·공유 파일/번역/
 정의/인덱스/RLS/송신/상태 보강이 합류하지 않으면 S 완료 금지다. API·오류·허용 열·resource_type과 후속 U 수용 시나리오를 인계한다.
 기능을 숨긴 상태로 완료 건수를 올리지 않는다. 이번 S/U를 해당 묶음 R·Firebase 전체 제거·출시 완료로 확대하지 않는다.
 서버 연결 이정표는 클로드 주관 security-audit run-1~3 순차 완료와 각 두 검증기 통과 전 최종 승인하지 않는다.
+
+
+## 이어받기 (attempt 2, 안티) — 이 절만 하면 된다
+앞선 코덱스가 사용 한도로 중단한 작업을 이어받는다. 설계 문서는 읽지 마라.
+1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 할 일 중 남은 항목만 끝까지 구현한다.
+2. 시험은 실제 HTTP+PG 로. Playwright 가 있다면 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
+3. 외부 EDI·관세·AI 호출은 src/server/outbound 의 safeFetch 로만. 자격증명 원문을 로그·응답·REPORT 에 쓰지 마라.
+4. 단위 전체 `npx vitest run`·src/server·PG 전체·tsc·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
