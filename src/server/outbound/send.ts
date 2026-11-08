@@ -82,17 +82,65 @@ export async function safeFetch(
 
   const startTime = Date.now();
   let status: number | undefined;
+  const MAX_REDIRECTS = 5;
+  let currentUrl = targetUrl;
+  let currentMethod = method;
+  let currentBody = sanitizedBody;
+  let redirectCount = 0;
+  let response: Response;
+
+  const requestedRedirect = init?.redirect;
+  const shouldFollowRedirects = !requestedRedirect || requestedRedirect === 'follow';
+  const effectiveRedirect = shouldFollowRedirects ? 'manual' : requestedRedirect;
 
   try {
-    const response = await globalThis.fetch(targetUrl.toString(), fetchInit);
-    status = response.status;
-    return response;
+    while (true) {
+      const currentFetchInit: RequestInit = {
+        ...fetchInit,
+        method: currentMethod,
+        body: currentBody,
+        redirect: effectiveRedirect,
+      };
+
+      response = await globalThis.fetch(currentUrl.toString(), currentFetchInit);
+      status = response.status;
+
+      // 호출부가 redirect를 'error' 또는 'manual'로 명시한 경우 내부 추적 없이 즉시 반환
+      if (!shouldFollowRedirects) {
+        return response;
+      }
+
+      if ([301, 302, 303, 307, 308].includes(status)) {
+        const location = response.headers.get('location');
+        if (!location) {
+          return response;
+        }
+        redirectCount++;
+        if (redirectCount > MAX_REDIRECTS) {
+          throw new Error(`OUTBOUND_REDIRECT_LIMIT: Exceeded maximum redirects of ${MAX_REDIRECTS}`);
+        }
+
+        const nextUrl = new URL(location, currentUrl);
+        currentUrl = assertAllowedUrl(nextUrl);
+
+        if (
+          status === 303 ||
+          ((status === 301 || status === 302) && currentMethod !== 'GET' && currentMethod !== 'HEAD')
+        ) {
+          currentMethod = 'GET';
+          currentBody = undefined;
+        }
+        continue;
+      }
+
+      return response;
+    }
   } finally {
     // 4. 송신 감사 기록 (본문, 헤더 값 미포함)
     recordOutboundAudit({
-      host: targetUrl.hostname,
-      path: targetUrl.pathname,
-      method,
+      host: currentUrl.hostname,
+      path: currentUrl.pathname,
+      method: currentMethod,
       byteLength,
       maskedCount,
       status,

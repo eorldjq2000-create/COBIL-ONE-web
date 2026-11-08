@@ -1,0 +1,5 @@
+{
+  "maxFiles": 129,
+  "measuredAt": "2026-11-08",
+  "note": "PGR13-SECFIX3 비시험 src 파일 중 직접 fetch/axios 등 외부 호출 래칫 기준선. 신규 추가 금지."
+}

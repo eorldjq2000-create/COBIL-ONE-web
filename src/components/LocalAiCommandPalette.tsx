@@ -18,6 +18,7 @@ export default function LocalAiCommandPalette() {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchItem[]>([]);
+  const [isComposing, setIsComposing] = useState(false);
   const router = useLocalizedRouter();
   const modalRef = useRef<HTMLDivElement>(null);
   const { appUser } = useAuth();
@@ -104,7 +105,7 @@ export default function LocalAiCommandPalette() {
 
   const handleAiSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!query.trim() || isGenerating) return;
+    if (isComposing || !query.trim() || isGenerating) return;
     if (!isAiActive) {
       if (results.length > 0) handleShortcutClick(results[0]);
       return;
@@ -122,15 +123,27 @@ export default function LocalAiCommandPalette() {
       <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] px-4 bg-black/40 dark:bg-black/60 backdrop-blur-sm">
         <div
           ref={modalRef}
-          className="bg-white/95 dark:bg-neutral-900/95 border border-neutral-200/60 dark:border-neutral-800/60 shadow-2xl rounded-2xl max-w-xl w-full overflow-hidden flex flex-col transition-all animate-in fade-in zoom-in-95 duration-200"
+          className="bg-white/95 dark:bg-neutral-900/95 border border-neutral-200/60 dark:border-neutral-800/60 shadow-2xl rounded-2xl max-w-xl w-full overflow-hidden flex flex-col transition-opacity transition-transform animate-in fade-in zoom-in-95 duration-200"
         >
           <form onSubmit={handleAiSubmit} className="flex items-center gap-3 px-4 py-3.5 border-b border-neutral-200/50 dark:border-neutral-800/50">
+            <label htmlFor="command-palette-search-input" className="sr-only">ERP 기능 및 메뉴 검색</label>
             <Search className="w-5 h-5 text-neutral-400 shrink-0" />
             <input
+              id="command-palette-search-input"
+              name="query"
               type="text"
+              autoComplete="off"
+              aria-label={isAiActive ? "로컬 AI 질문 및 메뉴 검색" : "ERP 기능 및 메뉴 검색"}
               placeholder={isAiActive ? "로컬 AI에게 ERP 메뉴나 질문을 던져보세요... (Enter)" : "ERP 기능/메뉴 검색... (검색어 입력)"}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              onCompositionStart={() => setIsComposing(true)}
+              onCompositionEnd={() => setIsComposing(false)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (isComposing || event.nativeEvent.isComposing)) {
+                  event.preventDefault();
+                }
+              }}
               className="w-full bg-transparent border-none outline-none text-neutral-800 dark:text-neutral-100 placeholder-neutral-400 text-base"
               autoFocus
             />
@@ -138,6 +151,7 @@ export default function LocalAiCommandPalette() {
               {isAiActive && (
                 <button
                   type="submit"
+                  aria-label="로컬 AI 질문 전송"
                   disabled={!query.trim() || isGenerating}
                   className="p-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors disabled:opacity-50"
                 >
@@ -146,6 +160,7 @@ export default function LocalAiCommandPalette() {
               )}
               <button
                 type="button"
+                aria-label="닫기"
                 onClick={() => setIsOpen(false)}
                 className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg text-neutral-400 hover:text-neutral-600 transition-colors"
               >

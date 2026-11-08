@@ -31,9 +31,8 @@ describe('Static Outbound Enforcement', () => {
 
     const violations: { file: string; line: number; snippet: string }[] = [];
 
-    // fetch( 호출 정규식 (단, 주석이나 타입 정의, 메소드 이름 정의 등 제외)
-    // 예: \bfetch\s*\(
-    const fetchCallRegex = /(?<![a-zA-Z0-9_$.])fetch\s*\(/;
+    // fetch( 및 globalThis.fetch( 호출 정규식 (단, 주석이나 타입 정의, 메소드 이름 정의 등 제외)
+    const fetchCallRegex = /(?<![a-zA-Z0-9_$])(?:globalThis\.)?fetch\s*\(/;
 
     for (const file of files) {
       // outbound 디렉터리 내부 파일은 자체적으로 safeFetch 구현을 위해 fetch()를 감싸므로 제외
