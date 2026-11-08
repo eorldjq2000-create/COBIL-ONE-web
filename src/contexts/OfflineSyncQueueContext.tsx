@@ -20,10 +20,10 @@ export function OfflineSyncQueueProvider({ children }: { children: React.ReactNo
   const options = useMemo(() => {
     return {
       authUserId: appUser?.uid ?? null,
-      companyId: appUser?.companyId ?? appUser?.company_id ?? null,
-      branchId: appUser?.branchId ?? appUser?.branch_id ?? null,
+      companyId: appUser?.company_id ?? null,
+      branchId: appUser?.branch_uid ?? appUser?.branch ?? null,
     };
-  }, [appUser?.uid, appUser?.companyId, appUser?.company_id, appUser?.branchId, appUser?.branch_id]);
+  }, [appUser?.uid, appUser?.company_id, appUser?.branch_uid, appUser?.branch]);
 
   const syncQueue = useOfflineSyncQueue(options);
 

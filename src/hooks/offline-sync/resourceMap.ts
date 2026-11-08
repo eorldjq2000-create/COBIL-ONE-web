@@ -118,7 +118,11 @@ const SYSTEM_METADATA_KEYS = new Set([
   "app_schema_version", "fileUploads",
 ]);
 
-export function filterAllowedFields(data: any, allowedKeys: readonly string[]): Record<string, any> {
+export function filterAllowedFields(
+  data: any,
+  allowedKeys: readonly string[],
+  options?: { strict?: boolean }
+): Record<string, any> {
   const result: Record<string, any> = {};
   if (!data || typeof data !== "object") return result;
 
@@ -133,7 +137,7 @@ export function filterAllowedFields(data: any, allowedKeys: readonly string[]): 
     }
   }
 
-  if (unallowedKeys.length > 0) {
+  if (options?.strict && unallowedKeys.length > 0) {
     const err: any = new Error(
       `UNSUPPORTED_FIELDS: Fields [${unallowedKeys.join(", ")}] are not supported for this resource`
     );

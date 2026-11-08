@@ -41,13 +41,13 @@ describe("w4_shared: SubscriptionGuard & BranchMultiSelect", () => {
       uid: "user-1",
       subscriptionStatus: "ACTIVE",
       activeModules: {
-        accounting: { status: "ACTIVE", expiresAt: "2099-12-31" },
+        finance: { status: "ACTIVE", expiresAt: "2099-12-31" },
       },
-      moduleAccess: ["accounting"],
+      moduleAccess: ["finance"],
     };
 
     render(
-      <SubscriptionGuard moduleId="accounting">
+      <SubscriptionGuard moduleId="finance">
         <div data-testid="protected-content">회계 전표 화면</div>
       </SubscriptionGuard>
     );
@@ -63,7 +63,7 @@ describe("w4_shared: SubscriptionGuard & BranchMultiSelect", () => {
       activeModules: {},
     };
     const { unmount } = render(
-      <SubscriptionGuard moduleId="accounting">
+      <SubscriptionGuard moduleId="finance">
         <div data-testid="protected-content">회계 전표 화면</div>
       </SubscriptionGuard>
     );
@@ -76,12 +76,12 @@ describe("w4_shared: SubscriptionGuard & BranchMultiSelect", () => {
       uid: "user-3",
       subscriptionStatus: "ACTIVE",
       activeModules: {
-        accounting: { status: "ACTIVE", expiresAt: "2020-01-01" },
+        finance: { status: "ACTIVE", expiresAt: "2020-01-01" },
       },
-      moduleAccess: ["accounting"],
+      moduleAccess: ["finance"],
     };
     const r2 = render(
-      <SubscriptionGuard moduleId="accounting">
+      <SubscriptionGuard moduleId="finance">
         <div data-testid="protected-content">회계 전표 화면</div>
       </SubscriptionGuard>
     );
@@ -91,7 +91,7 @@ describe("w4_shared: SubscriptionGuard & BranchMultiSelect", () => {
     // 3. 유저 null (조회 실패)
     mockAuthUser = null;
     const r3 = render(
-      <SubscriptionGuard moduleId="accounting">
+      <SubscriptionGuard moduleId="finance">
         <div data-testid="protected-content">회계 전표 화면</div>
       </SubscriptionGuard>
     );

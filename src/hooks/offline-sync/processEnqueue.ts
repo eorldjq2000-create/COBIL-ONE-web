@@ -22,7 +22,7 @@ export const processEnqueue = async (
   // 🚀 [W4 X-S] 지원하지 않는 필드가 포함되어 있는지 선제 검증
   const allowedFields = action.type === "UPDATE" ? (mapping.updateFields || []) : mapping.createFields;
   try {
-    filterAllowedFields(action.data, allowedFields);
+    filterAllowedFields(action.data, allowedFields, { strict: true });
   } catch (fieldErr: any) {
     toast.error("🚨 지원하지 않는 입력 필드가 포함되어 있습니다.");
     throw fieldErr;

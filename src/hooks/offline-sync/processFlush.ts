@@ -103,10 +103,18 @@ export const processFlush = async (
       successCount++;
       failedQueue.push({ ...action, _flushedAt: Date.now() });
     } catch (e: any) {
-      if (e?.status === 409 || e?.code === "CONFLICT") {
+      if (
+        e?.status === 409 ||
+        e?.code === "CONFLICT" ||
+        e?.code === "VERSION_CONFLICT" ||
+        String(e?.message).includes("409") ||
+        String(e?.message).includes("CONFLICT") ||
+        String(e?.message).includes("VERSION_CONFLICT")
+      ) {
         action.conflict = true;
         action.conflictError = `충돌(409): ${e?.message || "버전 불일치"}`;
         failedQueue.push(action);
+        toast.error(`⚠️ 서버 데이터 충돌(409): 버전 불일치 또는 충돌이 발생하여 자동 덮어쓰기를 중단했습니다.`);
         continue;
       }
       if (e?.status === 401 || e?.code === "AUTH_REQUIRED") {
@@ -120,8 +128,14 @@ export const processFlush = async (
         continue;
       }
       const decision = retryDecision(action, e?.code);
-      if (decision.kind === "DLQ_PERMANENT" || decision.kind === "DLQ_MAX_RETRIES") {
-        await moveToDLQ(action, e.message || decision.kind);
+      if (decision.kind === "DLQ_PERMANENT") {
+        await moveToDLQ(action, `Permanent Error (${e.code}): ${e.message}`);
+        toast.error(`⛔ 영구적 오류(${e.code}) 발생. 큐 전체 병목 방지를 위해 전송 실패 보관함으로 이송합니다.`);
+        orphanedTempIds.add(`temp_${action.id}`);
+        if (action.docId) orphanedTempIds.add(action.docId);
+      } else if (decision.kind === "DLQ_MAX_RETRIES") {
+        await moveToDLQ(action, `Max Retries Exceeded (5 times): ${e.message || "Unknown error"}`);
+        toast.error(`⚠️ 전표 전송이 5회 연속 실패하여 DLQ로 격리되었습니다. (Poison Message 방어)`);
         orphanedTempIds.add(`temp_${action.id}`);
         if (action.docId) orphanedTempIds.add(action.docId);
       } else {

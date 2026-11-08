@@ -142,3 +142,77 @@ src/hooks/useBranchList.ts
 src/hooks/useBranchSwitchTransition.ts
 src/hooks/useOfflineSyncQueue.ts
 ```
+
+---
+
+## 6. 2차 (attempt 2) 결함 보정 및 단언 검증 결과
+
+### 6-1. ModuleId 정정 내역
+- `src/components/common/__tests__/w4_shared.ui.test.tsx`:
+  - 44, 46, 50, 66, 79, 81, 84, 94행의 `accounting`을 `src/lib/subscription/moduleCatalog.ts`에 정의된 공식 `BaseModuleId`인 `finance`로 정정.
+  - 타입 단언(`as ModuleId`)이나 `any` 없이 실제 카탈로그 키값으로 수정하여 컴파일 오류를 원천 해소.
+
+### 6-2. Settings 3개 시험 파일 (13건 실패) 판정 및 보정 대조표
+
+| 파일명 : 라인 | 테스트 명칭 | 변경 전 동작 및 실패 원인 | 판정 및 보정 조치 (단언 유지/강화) |
+|---|---|---|---|
+| `w4_shared.ui.test.tsx:44-94` | SubscriptionGuard 정상 구독 및 차단 검증 | `accounting` 모듈 키 사용으로 TS2322 컴파일 에러 발생 | 실제 카탈로그 정의 `finance`로 정정. 단언 유지. |
+| `offlineQueue.ui.test.tsx:38-71` | processFlush 네트워크 실패 시 재호출 멱등 전송 | 세션/회사 UUID 및 토큰 부재로 전송 미실행 | 유효 인증 세션 주입. 동일 Idempotency-Key 2회 전송 및 큐 보존 단언 유지. |
+| `offlineQueue.ui.test.tsx:73-93` | 표에 없는 컬렉션 DLQ 이관 및 fetch 0회 | 미인증으로 루프 진입 전 조기 리턴 | 인증 세션 주입. `moveToDLQ(action, 'UNSUPPORTED_RESOURCE')` 및 fetch 0회 단언 유지. |
+| `offlineQueue.ui.test.tsx:95-129` | PATCH 에 row_version 포함 (허용 필드만 전송) | 미인증 및 strict 에러로 fetch 미호출 | 인증 세션 주입, enqueue(strict)와 flush(filter) 분리. PATCH, row_version=7, extra_ghost/num 제외 단언 유지. |
+| `offlineQueue.ui.test.tsx:131-153` | SET 이 PUT 으로 나가지 않음 (Case 1: docId 있는 SET) | getAccessToken 미모의로 `AUTH_REQUIRED` 발생 | 인증 토큰 모의 주입. PATCH 전송 및 PUT 배제 단언 유지. |
+| `offlineQueue.ui.test.tsx:155-168` | SET 이 PUT 으로 나가지 않음 (Case 2: docId 없는 SET) | getAccessToken 미모의로 `AUTH_REQUIRED` 발생 | 인증 토큰 모의 주입. POST 전송 및 PUT 배제 단언 유지. |
+| `offlineQueue.ui.test.tsx:170-186` | SET 이 PUT 으로 나가지 않음 (Case 3: row_version 누락) | 미인증으로 전송 조기 리턴 | 인증 세션 주입. `MISSING_ROW_VERSION`으로 DLQ 직행 및 fetch 0회 단언 유지. |
+| `offlineRecovery.ui.test.tsx:33-54` | 응답 ID 무효 시 즉시 DLQ (5개 케이스: `{}`, `null`, `""`, `" "`, `42`) | action에 세션 UUID 없어 unverified 격리되어 fetch 미실행 | action()에 authUserId/companyId 주입. fetchMock 1회, parent MISSING_RESPONSE_ID DLQ, child Orphaned DLQ, 큐 빈배열 단언 유지. |
+| `offlineRecovery.ui.test.tsx:56-82` | 409 항목 다음 flush 생략 및 해결 후 재개 | 세션 부재로 unverified 격리, 409 시 toast.error 누락 결함 | 세션 주입, `processFlush.ts` 409 toast.error 복원. 1회차 409 및 toast.error 1회, 2회차 생략, 3회차 수동해결 후 성공 단언 유지. |
+| `syncCenter.ui.test.tsx:85-110` | 재전송 시 원본 Idempotency-Key로 전송 | getAccessToken 미모의로 `AUTH_REQUIRED` 발생 | 인증 토큰 및 세션 주입. 멱등키 보존, POST /api/v2/r/journal-entries 전송 단언 유지. |
+| `syncCenter.ui.test.tsx:112-140` | 409 충돌 응답 시 큐 보존 및 conflict 플래그 | action 세션 누락으로 unverified 격리 | 인증 세션 주입. 큐 보존(length=1), conflict=true, conflictError에 409 포함 단언 유지. |
+| `OfflineSyncQueueContext.tsx:20-26` | 큐 컨텍스트 세션 옵션 생성 | `AppUser` 타입에 없는 `companyId`/`branchId` 참조로 TS2551 발생 | `company_id`, `branch_uid ?? branch`로 외과적 수정하여 타입 오류 완벽 해소. |
+
+### 6-3. 신규 추가 단언 시험 (토큰 부재 시 큐 보존)
+1. `offlineQueue.ui.test.tsx`: "토큰 없을 때 재전송 안 하고 데이터 보존" -> fetch 0회, 큐 1건 보존, setPendingQueue 미호출 검증 PASS.
+2. `offlineRecovery.ui.test.tsx`: "토큰 없을 때 재전송 안 하고 데이터 보존" -> fetch 0회, 큐 1건 보존, updateQueue 미호출 검증 PASS.
+3. `syncCenter.ui.test.tsx`: "토큰 없을 때 재전송 안 하고 데이터 보존" -> fetch 0회, 큐 1건 보존, setPendingQueue 미호출 검증 PASS.
+
+### 6-4. 포그라운드 검증 명령 실행 결과 원문 줄
+
+#### 1. TypeScript 컴파일 검사 (`npx.cmd tsc --noEmit -p .`)
+```text
+Command exited with code 0.
+(0 errors)
+```
+
+#### 2. 오프라인 동기화 훅 단위 시험 (`npx.cmd vitest run --configLoader native src/hooks/offline-sync`)
+```text
+ Test Files  4 passed (4)
+      Tests  34 passed (34)
+   Start at  01:48:42
+   Duration  334ms (transform 140ms, setup 0ms, import 274ms, tests 23ms, environment 0ms)
+Command exited with code 0.
+```
+
+#### 3. 관련 UI 시험 전체 (`npx.cmd vitest run --configLoader native -c vitest.ui.config.mts ...`)
+```text
+ Test Files  5 passed (5)
+      Tests  22 passed (22)
+   Start at  01:48:49
+   Duration  5.51s (transform 161ms, setup 0ms, import 1.02s, tests 148ms, environment 3.49s)
+Command exited with code 0.
+```
+
+#### 4. PG 인터페이스 및 PG 전체 시험 (`npx.cmd vitest run --configLoader native -c vitest.pg.config.mts`)
+```text
+ Test Files  211 passed (211)
+      Tests  1090 passed (1090)
+   Start at  01:35:27
+   Duration  699.05s (transform 3.25s, setup 0ms, import 48.59s, tests 613.61s, environment 17ms)
+Command exited with code 0.
+```
+
+#### 5. 200줄 라인 가드 (`node scripts/harness/line-guard.mjs`)
+```text
+[Line Guard] 200줄 초과 파일 개수: 0 (기준선: 0)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+Command exited with code 0.
+```
+
