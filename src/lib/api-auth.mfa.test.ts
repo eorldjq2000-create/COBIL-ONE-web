@@ -18,6 +18,7 @@ vi.mock('@/lib/audit/accessLog', () => ({ recordApiAccess: vi.fn() }));
 
 import { verifyUser, verifyIdentity, verifyTokenWithMfa } from './api-auth';
 import { apiFetch, _resetMfaRedirectingForTest } from './apiClient';
+import { setAuthProviderForTest } from './v2/auth';
 
 function installUserDocument(userData: Record<string, unknown> | undefined) {
   const get = vi.fn().mockResolvedValue({ exists: userData !== undefined, data: () => userData });
@@ -155,38 +156,41 @@ describe('api-auth MFA enforcement', () => {
 });
 
 describe('apiClient MFA_REQUIRED interceptor', () => {
-  it('apiClient MFA_REQUIRED 시 localStorage 삭제 및 언어별 login 이동 1회 (연속 호출 시 중복 이동 방지)', async () => {
+  it('apiClient 403 MFA_REQUIRED 시 cobil:mfa-required 이벤트 발생 및 임의 리다이렉트 미발생 (§PGR14-AUTH)', async () => {
     _resetMfaRedirectingForTest();
+    setAuthProviderForTest({
+      getSession: async () => ({
+        data: { session: { access_token: 'dummy-token' } as any },
+        error: null,
+      }),
+      signInWithPassword: vi.fn(),
+      signInWithOAuth: vi.fn(),
+      signOut: vi.fn(),
+    });
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ error: 'MFA_REQUIRED' }), { status: 401, headers: { 'Content-Type': 'application/json' } })
+      new Response(JSON.stringify({ error: { code: 'MFA_REQUIRED' } }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      })
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    const store: Record<string, string> = { mfa_verified_u1: '1', mfa_verified_u2: '2', keep_me: 'val' };
-    const mockStorage: any = {
-      getItem: (k: string) => store[k] ?? null,
-      setItem: (k: string, v: string) => { store[k] = v; mockStorage[k] = v; },
-      removeItem: vi.fn((k: string) => { delete store[k]; delete mockStorage[k]; }),
-    };
-    Object.assign(mockStorage, store);
-    vi.stubGlobal('localStorage', mockStorage);
-
+    const dispatchMock = vi.fn();
     const assignMock = vi.fn();
     vi.stubGlobal('window', {
-      location: { pathname: '/ko/dashboard', assign: assignMock, href: 'http://localhost/ko/dashboard' },
-      dispatchEvent: vi.fn(),
-      localStorage: mockStorage,
+      location: { pathname: '/ko/dashboard', assign: assignMock, href: 'http://localhost/ko/dashboard', origin: 'http://localhost' },
+      dispatchEvent: dispatchMock,
     });
 
-    await apiFetch('/api/protected-1');
-    expect(mockStorage.removeItem).toHaveBeenCalledWith('mfa_verified_u1');
-    expect(mockStorage.removeItem).toHaveBeenCalledWith('mfa_verified_u2');
-    expect(mockStorage.removeItem).not.toHaveBeenCalledWith('keep_me');
-    expect(assignMock).toHaveBeenCalledTimes(1);
-    expect(assignMock).toHaveBeenCalledWith('/ko/login');
+    await apiFetch('/api/v2/protected-1');
+    expect(dispatchMock).toHaveBeenCalledTimes(1);
+    const evt = dispatchMock.mock.calls[0][0] as CustomEvent;
+    expect(evt.type).toBe('cobil:mfa-required');
+    expect(assignMock).not.toHaveBeenCalled();
 
-    await apiFetch('/api/protected-2');
-    expect(assignMock).toHaveBeenCalledTimes(1);
+    await apiFetch('/api/v2/protected-2');
+    expect(dispatchMock).toHaveBeenCalledTimes(2);
+    expect(assignMock).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });

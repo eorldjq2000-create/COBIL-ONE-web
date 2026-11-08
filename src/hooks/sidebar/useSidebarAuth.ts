@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react"
 import { doc, onSnapshot } from "firebase/firestore"
-import { db, auth } from "@/lib/firebase"
-import { signOut } from "firebase/auth"
+import { db } from "@/lib/firebase"
+import { signOut } from "@/lib/v2/auth"
 import { useAuth } from "@/contexts/AuthContext"
 import { hasPermission } from "@/utils/permissions"
 import { useApiClient } from "@/lib/apiClient"
@@ -55,7 +55,7 @@ export function useSidebarAuth() {
     } catch (e) {
       console.error("Token cleansing failed:", e);
     }
-    await signOut(auth)
+    await signOut()
     window.location.href = "/"
   }
 

@@ -151,6 +151,10 @@ export async function proxy(request: NextRequest) {
   }
 
   // 4. 다국어(i18n) 라우팅 로직
+  if (normalizedPath === '/auth/callback' || normalizedPath.startsWith('/auth/callback/')) {
+    return NextResponse.next();
+  }
+
   const pathnameHasLocale = locales.some(
     (locale) => pathname.startsWith(`/${locale}/`) || pathname === `/${locale}`
   );

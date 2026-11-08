@@ -9,26 +9,38 @@ export function _resetMfaRedirectingForTest() {
 export async function apiFetch(
   url: string, options: RequestInit = {}, _legacyEmailRetry = false, _legacyToken?: string
 ): Promise<Response> {
-  const base = typeof window === 'undefined' ? 'https://app.example.test' : window.location.origin;
+  const base = typeof window === 'undefined' ? 'https://app.example.test' : (window.location.origin || 'https://app.example.test');
   const parsed = new URL(url, base);
   if (parsed.origin !== base || !parsed.pathname.startsWith('/api/') || url.includes('\\')) {
     throw new Error('INVALID_API_PATH');
   }
-  const token = await getAccessToken();
+  const token = _legacyToken ?? (await getAccessToken());
   const automaticBody = Boolean(options.body) &&
     ((typeof FormData !== 'undefined' && options.body instanceof FormData) ||
      (typeof Blob !== 'undefined' && options.body instanceof Blob) ||
      (typeof URLSearchParams !== 'undefined' && options.body instanceof URLSearchParams));
-  const headers = new Headers(options.headers);
-  if (!automaticBody && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  headers.delete('Authorization');
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const headers: Record<string, string> = {};
+  if (!automaticBody) headers['Content-Type'] = 'application/json';
+  if (options.headers) {
+    if (typeof Headers !== 'undefined' && options.headers instanceof Headers) {
+      options.headers.forEach((value, key) => { headers[key] = value; });
+    } else if (Array.isArray(options.headers)) {
+      for (const [k, v] of options.headers) { headers[k] = v; }
+    } else {
+      Object.assign(headers, options.headers as Record<string, string>);
+    }
+  }
+  delete headers['Authorization'];
+  if (token) headers['Authorization'] = `Bearer ${token}`;
   const response = await fetch(url, { ...options, headers, credentials: 'same-origin' });
   notifyLegacyResponse(url, response);
-  if (response.status === 403 && parsed.pathname.startsWith('/api/v2/')) {
+  if (response.status === 403) {
     const body = await response.clone().json().catch(() => null);
-    if (body?.error?.code === 'MFA_REQUIRED' && typeof window !== 'undefined') {
+    const code = body?.error?.code ?? body?.error;
+    if (code === 'MFA_REQUIRED' && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('cobil:mfa-required'));
+    } else if (code === 'MFA_ENROLL_REQUIRED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('cobil:mfa-enroll-required'));
     }
   }
   return response;

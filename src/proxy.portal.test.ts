@@ -115,4 +115,11 @@ describe('Proxy Portal UX Guard & Boundary Test (§2-2 ⑨, §9-A A-3 8)', () =>
     expect(authResPortal.status).toBe(403);
     expect(authResPortal.error).toBe('PORTAL_ACCOUNT');
   });
+
+  it('passes through /auth/callback without language prefix redirect (§PGR14-AUTH)', async () => {
+    const req = new NextRequest('http://localhost:3000/auth/callback?code=test-code');
+    const res = await proxy(req);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('location')).toBeNull();
+  });
 });
