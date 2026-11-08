@@ -1,28 +1,41 @@
 ---
-intent: PGR12-BUILD2 — 통합 하네스의 남은 거짓·진짜 실패를 닫는다. ① 빌드가 R2 비밀키 없이도 되게(옛 업로드 라우트가 모듈 최상위에서 throw) + 같은 유형 재발 방지 시험 ② 하네스가 무거운 게이트를 동시에 돌려 시간 초과로 거짓 실패(PG·UI·coverage 시험 3건은 단독 재실행 시 통과).
-risk: medium
-bundle: 같은 목표(통합 하네스 exit 0)의 빌드 보정과 하네스 실행 순서를 한 계약으로 묶음
+intent: PGR13-SECFIX3 — 코덱스 적대 검수(A:/lanes/_score/xreview_codex/XREV_CODEX.md F3·F4·F5·F8·F9) 반려를 닫는다. 감사 로그·응답의 민감 열 보호가 이름 패턴(거부 목록)이라 normalized_email 같은 열이 샌다, 송신 정적 검사 범위가 좁다, 공용 송신이 리다이렉트·형식 변형을 놓친다, MFA 성공 경로 단언이 약하다, 로컬 AI 명령창 접근성 위반.
+risk: high
+bundle: 같은 목표(개인정보·비밀값 의도치 않은 유출 차단) 반려 5건을 한 계약으로 묶음
 owns:
-  - src/app/api/assets/upload-url/route.ts
-  - src/app/api/assets/upload-url/*.test.ts
-  - src/app/api/__tests__/no-toplevel-env-throw.test.ts
-  - scripts/harness.mjs
-  - scripts/harness/*.test.mjs
-  - REPORT_PGR12-BUILD2.md
-owns_source: 클로드 확인(11-08 17:50) — A:/lanes/_int13_harness.log(빌드 전용 폴더 A:/lanes/pgr-build @f1362b52): build 실패 원인 "Failed to collect configuration for /api/assets/upload-url — R2 storage credentials are not configured", 원천 src/app/api/assets/upload-url/route.ts:11~13 모듈 최상위 throw. 실패 시험 3건(tests/pg/list_query_plan.test.ts, src/lib/inventory/applyStockChange.callers.test.ts, src/components/finance/__tests__/expenseDashboardTotals.ui.test.tsx)은 단독 재실행 시 각각 5·6·4건 통과 — 하네스가 scripts/harness.mjs:156 Promise.all 로 20게이트를 동시에 돌려 PG 1028초·typecheck 375초 등 과부하로 시간 초과. git grep 결과 모듈 최상위 env throw 를 가진 route.ts 는 이 파일 1개.
-verify: npx tsc --noEmit -p . && npx vitest run src/app/api/assets src/app/api/__tests__ && node --test scripts/harness/*.test.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/client-secret-guard.mjs && git diff --quiet HEAD -- db tests src/server scripts/harness/baseline.json
+  - db/migrations/0033_audit_redaction_registry.sql
+  - src/server/resources/redact.ts
+  - src/server/resources/types.ts
+  - src/server/resources/registry.ts
+  - src/server/resources/domains/**
+  - src/server/outbound/**
+  - tests/pg/aal2_sensitive.test.ts
+  - tests/pg/audit_redaction.test.ts
+  - tests/pg/sensitive_columns_registry.test.ts
+  - src/components/LocalAiCommandPalette.tsx
+  - src/components/__tests__/**
+  - scripts/harness/direct-fetch-ratchet.mjs
+  - scripts/harness/direct-fetch-ratchet.test.mjs
+  - scripts/harness/direct-fetch-baseline.json
+  - REPORT_PGR13-SECFIX3.md
+owns_source: 클로드 확인(11-08 18:50) — 코덱스 XREV_CODEX.md F3(0031_branch_scope.sql:13~15 감사 가림 정규식, redact.ts:15 SENSITIVE_KEY_REGEX, 예 master2_crm.ts normalized_email 은 hiddenColumns 로 응답에선 빠지나 감사엔 남음), F4(src/server/outbound/staticCheck.test.ts:28·36 이 src/server 만 보고 globalThis.fetch 미검출, 옛 src/app/api/finance/cards/codef 등 직접 호출), F5(send.ts:35·87 리다이렉트 후 호스트 재검증 없음, mask.ts:7~11 형식 변형 미검출), F8(aal2_sensitive.test.ts:95~157 AAL2 성공 경로가 "MFA_REQUIRED 아님"만 확인), F9(LocalAiCommandPalette.tsx:125·129·139·147 transition-all·label·aria-label 누락).
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts && npx vitest run src/server && npx vitest run -c vitest.ui.config.mts && node --test scripts/harness/*.test.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/check_i18n.js && git diff --quiet HEAD -- db/migrations/0001_init.sql db/migrations/0030_sec_hardening.sql db/migrations/0031_branch_scope.sql db/migrations/0032_perf_indexes.sql
 attempt: 1
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 기존 시험 단언 삭제·완화 금지, 기준선 파일 완화 금지, 시간 초과 값을 늘려서 때우지 마라(근본 원인은 동시 실행).
+포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 기존 시험 단언 삭제·완화 금지. 기존 마이그레이션 수정 금지(새 파일 0033 만). 새 의존성 금지.
+먼저 읽을 것: A:/lanes/_score/xreview_codex/XREV_CODEX.md F3·F4·F5·F8·F9, AGENTS.md §0, C:/Users/cs376/.agents/skills/security-best-practices/references/javascript-typescript-nextjs-web-server-security.md, web-interface-guidelines 원칙(라벨·aria·transition-all 금지).
+**거부 목록(이름 패턴)으로 끝내지 마라 — 허용 목록 또는 단일 등록부가 원칙이다.**
 
 ## 할 일 1번 — 실패하는 시험 먼저
-- `src/app/api/__tests__/no-toplevel-env-throw.test.ts`: src/app/api 아래 모든 route.ts 를 읽어 **모듈 최상위**(함수 밖)에서 `process.env` 를 검사해 throw 하는 코드가 있으면 실패(정적 검사, 시험 파일 제외). 지금은 upload-url 때문에 실패해야 한다.
-- upload-url 시험: R2 env 없이 모듈 import 가 throw 하지 않고, 요청하면 503(설정 누락, 사람이 읽는 한국어 문구, 내부 값 노출 없음).
+- `tests/pg/sensitive_columns_registry.test.ts`: 모든 리소스 정의의 hiddenColumns(및 암호문·해시 열)가 ① 범용 API 응답에 없고 ② 그 테이블 변경 시 audit_event before/after 에서도 값이 가려진다. crm 리드의 normalized_email 로 지금 실패해야 한다.
+- aal2_sensitive.test.ts: AAL2 성공 경로를 **2xx 상태와 응답 형태**로 단언하도록 강화(기존 AAL1 거부 단언 유지).
+- outbound 시험: 허용 호스트의 302 가 불허 호스트로 가면 따라가지 않고 예외. 주민번호(하이픈 없음·공백), 전화(공백·점), 카드(공백·하이픈) 변형도 가려짐.
 
 ## 할 일
-2. upload-url route: S3 클라이언트를 요청 처리 안에서 지연 생성, env 누락 시 503. 인증·나머지 동작은 그대로.
-3. 하네스 실행 순서: 가벼운 정적 게이트는 지금처럼 병렬, 무거운 게이트(coverage·build·pg·ui·typecheck·typecheck:strict)는 **한 번에 하나씩**(또는 동시 2개 상한 — 이 PC 코어 수 기준으로 판단해 REPORT 에 근거). 결과 표·SKIP 규칙·exit 코드는 그대로. `scripts/harness/` 에 순서 결정 함수 시험(무거운 게이트가 동시에 3개 이상 돌지 않음)을 추가.
-4. verify 포그라운드. REPORT: 실패 먼저, 바꾼 것, 하네스 전체 예상 소요(측정 가능하면 측정).
+2. **민감 열 단일 등록부**: 리소스 정의의 hiddenColumns 를 기준으로 테이블별 민감 열 목록을 DB 에 등록(0033: 등록 테이블 또는 함수 + record_audit_event 재정의가 이름 패턴 대신 이 등록부로 가림, 정규식은 보조로만). 응답 가림(redact.ts)도 같은 등록부를 쓴다. 등록부와 hiddenColumns 가 어긋나면 시험 실패.
+3. **송신**: send.ts 에서 `redirect: 'manual'` 후 Location 호스트를 허용 목록으로 재검증해 최대 N 회만 따라가기. mask.ts 형식 변형 보강. staticCheck 를 src 전체(시험 제외)로 넓히되 옛 코드는 지금 다 못 고치므로 `scripts/harness/direct-fetch-ratchet.mjs`(fetch·globalThis.fetch·axios 등 직접 외부 호출 파일 수 래칫, 기준선 현재 값, 늘면 실패)로 막고 하네스 게이트 등록은 하지 말고 REPORT 에 "등록 필요" 로(하네스 파일은 이 계약 owns 밖).
+4. **F9**: LocalAiCommandPalette.tsx 의 transition-all → 필요한 속성만, 검색 입력 label/aria-label·name·autocomplete, 아이콘 버튼 aria-label, 한글 조합 중 Enter 처리(isComposing). 시험 추가.
+5. verify 포그라운드(Postgres 기동 확인 후). REPORT: 실패 먼저, 등록부 구조, 바꾼 것, 시험 결과 원문 숫자.
