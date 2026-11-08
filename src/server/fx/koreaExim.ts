@@ -1,3 +1,5 @@
+import { safeFetch } from '../outbound';
+
 export interface KoreaEximConfig {
   baseUrl: string;
   authKey: string;
@@ -59,7 +61,7 @@ export async function fetchKoreaEximRates(
     cfg.authKey
   )}&searchdate=${formattedDate}&data=AP01`;
 
-  const res = await fetch(url, {
+  const res = await safeFetch(url, {
     method: 'GET',
     signal: AbortSignal.timeout(10000),
   });

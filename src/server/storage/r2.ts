@@ -1,6 +1,7 @@
 import type { ObjectStore } from './objectStore';
 import { assertSafeObjectKey, encodeS3Component } from './keys';
 import { signS3Request } from './sigv4';
+import { safeFetch } from '../outbound';
 
 export interface R2Config {
   accountId: string;
@@ -30,7 +31,7 @@ export class R2ObjectStore implements ObjectStore {
     const headers = signS3Request({
       ...this.config, method, url, body, headers: mime ? { 'content-type': mime } : undefined,
     });
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       method, headers, body: body === undefined ? undefined : new Uint8Array(body),
       signal: AbortSignal.timeout(10_000), redirect: 'error',
     });
