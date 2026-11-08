@@ -55,6 +55,7 @@ export const parcelResources: ResourceDef[] = [
     name: 'parcel-issues',
     table: 'parcel_issue',
     resourceType: 'parcel_issue',
+    readOnly: true, // 상태·재시도 횟수는 outbox 실행기만 변경한다.
     createSchema: issueCreate,
     updateSchema: issueCreate
       .pick({ issue_type: true, attempt_count: true })
