@@ -1,0 +1,20 @@
+{
+  "companyId": "c0000000-0000-4000-a000-000000000001",
+  "taxUnitId": "f0000000-0000-4000-a000-000000000001",
+  "branchAId": "b0000000-0000-4000-a000-000000000001",
+  "branchBId": "b0000000-0000-4000-a000-000000000002",
+  "userAdmin": {
+    "id": "dbf190c3-93ef-44c3-b6f6-33dd8f6e99b6",
+    "email": "admin@cobil.test",
+    "password": "Password123!",
+    "memberId": "e1000000-0000-4000-a000-000000000001",
+    "employeeId": "d0000000-0000-4000-a000-000000000001"
+  },
+  "userBranchA": {
+    "id": "245612e4-f499-4b01-8767-ff75626af8df",
+    "email": "branch_a@cobil.test",
+    "password": "Password123!",
+    "memberId": "e1000000-0000-4000-a000-000000000002",
+    "employeeId": "d0000000-0000-4000-a000-000000000002"
+  }
+}
