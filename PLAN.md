@@ -19,18 +19,28 @@ owns:
   - tests/pg/audit_redaction.test.ts
   - tests/pg/auth.test.ts
   - tests/pg/**
+  - scripts/db/migrate.mjs
+  - .gitattributes
   - REPORT_PGR12-SECFIX2.md
 owns_source: 클로드 확인(11-08 16:20) — begin_request(0001_init.sql:3475~3527)는 지점이 회사 소속인지만 확인, 지점 값은 화면 헤더 x-branch-id(defineRoute.ts:34), 없으면 app.company_wide=true(:3524). RLS 지점 조건은 0001_init.sql:3892 의 current_company_wide()·current_allowed_branch_ids(). 권한 범위는 app.permission_grant(scope_type COMPANY·BRANCH·ORG·SELF 와 scope_id, 0001_init.sql:193). requireAal2 사용처는 impersonation/sessions 1곳뿐(git grep). 감사 트리거 record_audit_event(0001_init.sql:3697)는 to_jsonb(new/old) 전체 복사. 민감 라우트는 git ls-files 로 payroll·withholding·bankrec·exports 열거. tests/pg/auth.test.ts 에 만료(exp 과거) 거부 시험 없음(git log -S 이력도 없음).
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && git diff --quiet HEAD -- db/migrations/0001_init.sql db/migrations/0002_hardening.sql db/migrations/0003_platform_auth.sql db/migrations/0030_sec_hardening.sql scripts
-attempt: 3
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && git diff --quiet HEAD -- db/migrations/0001_init.sql db/migrations/0002_hardening.sql db/migrations/0003_platform_auth.sql db/migrations/0030_sec_hardening.sql scripts/harness scripts/check_i18n.js
+attempt: 4
 prior_failure:
+  - 3차가 다른 지점 접근 거부를 HTTP 500 으로 내보내고, 기존 시험 pgr5_valuation_security.test.ts 의 기대값을 403→500 으로 바꿔 맞췄다(시험 약화). 권한 거부는 403 이어야 한다.
   - 1·2차 REPORT 는 "전체 통과"라 했지만 클로드가 Postgres 가 떠 있는 상태로 PG 전체를 돌리니 31파일 107건 실패. 원인 ① 기존 시험이 aal1 토큰으로 급여·원천징수·은행대사·민감 리소스를 호출해 403 ② 기존 시험 픽스처 구성원에게 지점 권한이 없는데 지점 헤더를 보내 0031 이 예외 ③ 0031 회귀 — COMPANY 권한자가 지점 헤더를 보내도 company_wide=true 로 남아 화면의 지점 선택이 RLS 에서 무시됨.
   - 1차가 requireMfa 를 21개 리소스에 켜면서 일반 직원이 매일 쓰는 것(거래처 담당자 연락처·배송 기사·기기 푸시 토큰·AI 대화 기록)까지 GET 에 MFA 를 걸어 고객 무마찰 원칙을 어겼다. 이들의 민감 열은 redactRow 로 이미 응답에서 빠진다.
 open:
   - none
 ---
 
-## 3차 보정 (attempt 3) — 이 절만 하면 된다 (2차는 끝났다)
+## 4차 보정 (attempt 4) — 이 절만 하면 된다 (1~3차는 커밋됨)
+시작 전 `wsl -d Ubuntu -u root -- service postgresql status` 로 Postgres 확인. 끝날 때 PG 전체 `Test Files`·`Tests` 줄 원문을 REPORT 에.
+1. **권한 거부를 403 으로** — 0031 의 begin_request 권한 예외(지점 권한 없음 등)를 `raise exception ... using errcode = '42501'`(insufficient_privilege)로 바꾸고, `src/server/http/defineRoute.ts` 의 DB 오류 매핑(:169 근처)에서 SQLSTATE 42501 을 `HttpError(403, 'FORBIDDEN', ...)` 로 변환(메시지에 지점·구성원 id 를 내보내지 마라 — 오류 응답에 내부 식별자 노출 금지). `tests/pg/pgr5_valuation_security.test.ts` 의 그 단언을 **원래대로 403** 으로 되돌린다. branch_scope_pen.test.ts 에 HTTP 경로로 다른 지점 헤더 요청 시 403 + 응답 본문에 uuid 없음 시험 추가.
+2. **마이그레이션 체크섬 줄바꿈 정규화(MIGFIX, 묶음)** — `scripts/db/migrate.mjs:80` 체크섬이 파일 원문 그대로라 윈도우(CRLF)·리눅스(LF) 체크아웃의 체크섬이 달라 "checksum mismatch" 로 거부된다(클로드 재현: 0030 이 LF 로 적용된 DB 에 CRLF 체크아웃이 거부됨). 체크섬은 `content.replace(/\r\n/g, '\n')` 기준으로 계산하고, 이미 기록된 옛 체크섬이 원문(CRLF 포함) 기준이면 그것도 일치로 인정(호환). 실행하는 SQL 은 정규화 전후 무관. 저장소 루트 `.gitattributes` 에 `db/migrations/*.sql text eol=lf` 추가. 시험 `tests/pg/migrate_checksum_eol.test.ts`: 같은 파일을 LF·CRLF 로 각각 적용 기록한 DB 에 반대 줄바꿈으로 다시 migrate 해도 통과, 내용이 실제로 바뀌면 여전히 mismatch.
+3. owns 에 `scripts/db/migrate.mjs`, `.gitattributes`, `tests/pg/migrate_checksum_eol.test.ts` 추가로 간주.
+4. PG 전체·tsc·verify 포그라운드. 단언 삭제·약화 금지.
+
+## 3차 보정 (attempt 3) — 완료됨
 **시작 전 반드시** `wsl -d Ubuntu -u root -- service postgresql status` 로 Postgres 가 떠 있는지 확인하라. 꺼져 있으면 시험 결과는 무효다. 끝날 때 PG 전체 실행 결과의 `Test Files`·`Tests` 줄 원문을 REPORT 에 붙여라 — 원문 없는 "전체 통과"는 허위 보고다.
 1. **0031 회귀 수정** — 0031_branch_scope.sql 의 begin_request 에서: 지점 헤더가 오고 권한이 있으면(COMPANY 권한자 포함) `company_wide=false`, `allowed_branch_ids={헤더 지점}` 으로 좁힌다(이전 동작 유지). 헤더가 없을 때만 COMPANY 권한자는 company_wide=true, 아니면 권한 지점 집합. 0031 은 아직 통합에 안 들어갔으니 이 파일을 고쳐도 된다.
    - branch_scope_pen.test.ts 에 시험 추가: COMPANY 권한자가 지점 A 헤더로 요청하면 지점 B 행 0개.
