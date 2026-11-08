@@ -76,16 +76,16 @@ export async function managePeriod(ctx: FinanceContext, input: z.infer<typeof pe
         AND a.account_type IN ('REVENUE','EXPENSE') GROUP BY l.account_id
       HAVING sum(l.base_debit_amount::numeric-l.base_credit_amount)<>0`,
     [ctx.companyId, period.starts_on, period.ends_on, period.branch_id]);
-    let net = 0n;
+    let net = BigInt('0');
     const lines = balances.rows.map(row => {
       const balance = BigInt(row.balance);
       net += balance;
       return { account_id: row.account_id as string,
-        base_debit_amount: balance < 0n ? (-balance).toString() : '0',
-        base_credit_amount: balance > 0n ? balance.toString() : '0' };
+        base_debit_amount: balance < BigInt('0') ? (-balance).toString() : '0',
+        base_credit_amount: balance > BigInt('0') ? balance.toString() : '0' };
     });
-    if (net !== 0n) lines.push({ account_id: input.retained_earnings_account_id,
-      base_debit_amount: net > 0n ? net.toString() : '0', base_credit_amount: net < 0n ? (-net).toString() : '0' });
+    if (net !== BigInt('0')) lines.push({ account_id: input.retained_earnings_account_id,
+      base_debit_amount: net > BigInt('0') ? net.toString() : '0', base_credit_amount: net < BigInt('0') ? (-net).toString() : '0' });
     if (lines.length < 2) reject('NO_EARNINGS');
     const entry = await createJournal(ctx, { header: { posting_date: period.ends_on, description: input.reason }, lines },
       { type: 'PERIOD_CLOSE', id: period.id, key: `period-close:${period.id}` }, null,
@@ -101,5 +101,5 @@ export async function managePeriod(ctx: FinanceContext, input: z.infer<typeof pe
     reopened_at=CASE WHEN $3='OPEN' THEN clock_timestamp() ELSE reopened_at END,
     reopen_reason=$5,updated_by=$4 WHERE company_id=$1 AND id=$2`,
   [ctx.companyId, period.id, closing ? 'CLOSED' : 'OPEN', ctx.memberId, input.reason]);
-  return { id: period.id, status: closing ? 'CLOSED' : 'OPEN', row_version: (BigInt(period.row_version) + 1n).toString() };
+  return { id: period.id, status: closing ? 'CLOSED' : 'OPEN', row_version: (BigInt(period.row_version) + BigInt('1')).toString() };
 }

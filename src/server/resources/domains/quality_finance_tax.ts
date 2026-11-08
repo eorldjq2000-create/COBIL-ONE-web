@@ -7,6 +7,7 @@ export const taxResources: ResourceDef[] = [
     name: 'tax-invoices',
     table: 'tax_invoice',
     resourceType: 'tax_invoice',
+    readOnly: true,
     createSchema: z.object({
       supplier_party_id: uuid,
       customer_party_id: uuid,
@@ -33,7 +34,7 @@ export const taxResources: ResourceDef[] = [
       QUEUED: ['TRANSMITTED', 'FAILED'],
     },
     editableStatuses: ['DRAFT'],
-    cancellable: true,
+    cancellable: false,
   },
   {
     name: 'tax-invoice-lines',

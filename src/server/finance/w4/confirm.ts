@@ -12,7 +12,8 @@ export async function assertApproval(ctx: FinanceContext, id: string, type = 'jo
     WHERE company_id=$1 AND document_type=$2 AND document_id=$3 AND cancelled_at IS NULL FOR SHARE`,
   [ctx.companyId, type, id]);
   if ((definitions.rows.length && !instances.rows.length)
-    || instances.rows.some(row => row.status !== 'APPROVED')) reject('APPROVAL_REQUIRED');
+    || instances.rows.some(row => row.status !== 'APPROVED'
+      || row.branch_id !== (ctx.branchId ?? null))) reject('APPROVAL_REQUIRED');
 }
 
 export async function confirmJournal(ctx: FinanceContext, id: string, rowVersion: string) {

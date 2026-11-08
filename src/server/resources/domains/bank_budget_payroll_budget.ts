@@ -26,6 +26,7 @@ const cashFlowItem = z.object({
 
 export const budgetResources = [
   resource('budget', budget, {
+    readOnly: true,
     updateSchema: budget.pick({ control_mode: true }).partial().strict(),
     documentType: 'BUD',
     initialStatus: 'DRAFT',
