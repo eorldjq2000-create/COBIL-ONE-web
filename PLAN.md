@@ -21,10 +21,19 @@ owns:
   - REPORT_PGR12-SECFIX2.md
 owns_source: 클로드 확인(11-08 16:20) — begin_request(0001_init.sql:3475~3527)는 지점이 회사 소속인지만 확인, 지점 값은 화면 헤더 x-branch-id(defineRoute.ts:34), 없으면 app.company_wide=true(:3524). RLS 지점 조건은 0001_init.sql:3892 의 current_company_wide()·current_allowed_branch_ids(). 권한 범위는 app.permission_grant(scope_type COMPANY·BRANCH·ORG·SELF 와 scope_id, 0001_init.sql:193). requireAal2 사용처는 impersonation/sessions 1곳뿐(git grep). 감사 트리거 record_audit_event(0001_init.sql:3697)는 to_jsonb(new/old) 전체 복사. 민감 라우트는 git ls-files 로 payroll·withholding·bankrec·exports 열거. tests/pg/auth.test.ts 에 만료(exp 과거) 거부 시험 없음(git log -S 이력도 없음).
 verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && git diff --quiet HEAD -- db/migrations/0001_init.sql db/migrations/0002_hardening.sql db/migrations/0003_platform_auth.sql db/migrations/0030_sec_hardening.sql scripts
-attempt: 1
+attempt: 2
+prior_failure:
+  - 1차가 requireMfa 를 21개 리소스에 켜면서 일반 직원이 매일 쓰는 것(거래처 담당자 연락처·배송 기사·기기 푸시 토큰·AI 대화 기록)까지 GET 에 MFA 를 걸어 고객 무마찰 원칙을 어겼다. 이들의 민감 열은 redactRow 로 이미 응답에서 빠진다.
 open:
   - none
 ---
+
+## 2차 보정 (attempt 2) — 이 절만 하면 된다
+- 아래 4개 리소스의 `requireMfa: true` 를 **뺀다**: `party-contacts`(master2_party.ts), `drivers`(inventory_logistics_logistics.ts), `device-tokens`(groupware_service_doc_noti.ts), `ai-interactions`(subscription_ai_portal_ai.ts).
+- 나머지 17개는 유지(인사·급여·퇴직·계좌·법인카드·청구·포털 관리·개인정보 청구·지원 접근·EDI 비밀 참조).
+- `tests/pg/aal2_sensitive.test.ts` 에 시험 1개 추가: aal1 토큰으로 `party-contacts` 목록 GET 이 200 이고 응답 행에 전화·이메일 계열 민감 열 값이 없음(고객 무마찰 + 열 보호 동시 확인). 기존 단언은 지우지 마라.
+- REPORT_PGR12-SECFIX2.md 3절 표를 17개로 고치고 "MFA 를 걸지 않은 민감 열 리소스 4개와 이유(응답 열 가림으로 보호)" 절을 추가.
+- verify 를 포그라운드로 다시 돌린다.
 
 포그라운드로만. 하위 에이전트 금지. 시험은 포그라운드로. 커밋하지 마라(클로드가 검수 후 커밋). BOM 없이.
 **이미 있는 마이그레이션(0001~0030)은 수정 금지** — 고치는 SQL 은 새 파일 0031 하나에만(create or replace 로 함수 재정의).
