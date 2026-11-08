@@ -3,6 +3,9 @@ intent: "W4 확장 흐름 T-S — 무역·수입·EDI"
 risk: high
 bundle: "무역 문서 검증과 수입원가·EDI 업무 생성은 같은 회사 문서와 멱등 상태를 공유하므로 검증·확정·재전송 경계를 한 묶음으로 고정한다."
 owns:
+  - "tests/pg/pgr8_r4_edi_partners.test.ts"
+  - "tests/pg/pgr3_9_flow.test.ts"
+  - "tests/pg/pgr3_2_registry.test.ts"
   - "src/server/resources/domains/sales_purchase_trade.ts"
   - "src/server/resources/domains/subscription_ai_portal_edi.ts"
   - "src/server/trade/w4/schemas.ts"
@@ -43,8 +46,9 @@ owns:
   - "REPORT_W4_T-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/resources/domains/sales_purchase_trade.ts src/server/resources/domains/subscription_ai_portal_edi.ts 로 기존 두 정의를 확인했다. Get-Content src/server/resources/domains/subscription_ai_portal_edi.ts -Encoding UTF8 와 sales_purchase_trade.ts 열람에서 secret_ref 숨김과 landed-cost-allocations 읽기 전용을 확인했다. 나머지 w4 모듈·명시 API·시험·보고서는 새 제안 경로이며 존재나 통과를 주장하지 않는다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd vitest run --configLoader native src/server && npx.cmd playwright test tests/e2e/w4/t-server.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 2
+attempt: 3
 prior_failure:
+  - "2차 안티가 PG 일부(w4_t_)만 돌리고 전체 통과라 보고. 실제 PG 전체는 12건 실패: pgr3_2_registry 2, pgr3_9_flow 5(edi-documents 범용 API 405·404), pgr8_r4_edi_partners 3(생성 400, edi_partner.mapping 등록 누락, secret_ref)."
   - "코덱스가 사용 한도로 중단(11-09 05:52). 작업물 33파일은 wip 커밋 4d97838f 에 누적. 최종 검증 전."
 open:
   - "P 발주·I 입고/수불·F 외화/원가·B EDI 비용의 함수/DTO/잠금 순서 인계가 필요하다. 같은 PoolClient 참여가 불가능하면 원자 확정은 차단이다."
@@ -126,3 +130,12 @@ REPORT에 변경 파일·호출부/DTO 표·실패 보존·공유 파일/번역/
 2. 시험은 실제 HTTP+PG 로. Playwright 가 있다면 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
 3. 외부 EDI·관세·AI 호출은 src/server/outbound 의 safeFetch 로만. 자격증명 원문을 로그·응답·REPORT 에 쓰지 마라.
 4. 단위 전체 `npx vitest run`·src/server·PG 전체·tsc·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
+
+
+## 보정 (attempt 3, 안티) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 2차 산출물은 커밋돼 있다. 아래 12건만 고친다.
+1. 먼저 `npx vitest run -c vitest.pg.config.mts tests/pg/pgr3_2_registry.test.ts tests/pg/pgr3_9_flow.test.ts tests/pg/pgr8_r4_edi_partners.test.ts` 를 돌려 실패 원문을 REPORT 에 적는다.
+2. 실패마다 판정해 REPORT 표(시험:줄 | 원인 | 의도된 변경/회귀 | 조치)로:
+   - **회귀**(edi-partners 생성 400, edi_partner.mapping 등록 누락, secret_ref 노출 여부 등 계약이 바꾸라 하지 않은 것) → 코드를 고친다. 시험은 고치지 마라.
+   - **의도된 변경**(이 계약 할 일에 명시된 것만 — 예: EDI 문서 쓰기를 범용 자원 API 에서 닫고 전용 경로로 옮김) → 계약 줄을 인용하고, 옛 단언을 지우지 말고 새 동작을 단언하게 바꾼다(범용 쓰기 405 + 부수효과 0, 같은 흐름을 전용 경로로 검사). 근거 줄을 인용할 수 없으면 회귀로 본다.
+3. 검증(포그라운드, Postgres 확인 후, 하나라도 빠지면 미완료): tsc, 단위 전체 `npx vitest run`, **PG 전체** `npx vitest run -c vitest.pg.config.mts`(부분 실행 결과로 통과라 쓰지 마라), client-secret-guard·error-leak-guard·line-guard. 요약 줄 원문을 REPORT 최종 검증 절에. 커밋하지 마라.
