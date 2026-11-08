@@ -1,7 +1,8 @@
 import type { ResourceDef } from './types';
+import { getSensitiveColumnsForTable } from './registry';
 
 export const SENSITIVE_KEY_REGEX =
-  /^encrypted_|_encrypted$|_hash$|secret|password|token|private_key|api_key|cipher|hmac|ssn|resident_reg|rrn|account_no|account_number|card_no/i;
+  /^encrypted_|_encrypted$|_ciphertext$|_hash$|secret|password|token|private_key|api_key|cipher|hmac|ssn|resident_reg|rrn|account_no|account_number|card_no/i;
 
 export function redactRow<T extends Record<string, any>>(
   def: ResourceDef,
@@ -11,6 +12,11 @@ export function redactRow<T extends Record<string, any>>(
     return row;
   }
   const hidden = new Set(def.hiddenColumns || []);
+  if (def.table) {
+    for (const col of getSensitiveColumnsForTable(def.table)) {
+      hidden.add(col);
+    }
+  }
   const result: Record<string, any> = {};
   for (const [key, value] of Object.entries(row)) {
     if (hidden.has(key)) {

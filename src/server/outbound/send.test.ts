@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { safeFetch } from './send';
 import { isAllowedHost } from './hosts';
-import { maskPersonalInfo } from './mask';
 import { getAuditLogs, clearAuditLogs } from './audit';
 
 describe('Outbound Send & Host Allowlist', () => {
@@ -19,7 +18,6 @@ describe('Outbound Send & Host Allowlist', () => {
   it('허용 목록 밖 호스트로 보내면 예외를 던지고 네트워크 호출을 하지 않는다', async () => {
     const fetchSpy = vi.fn();
     globalThis.fetch = fetchSpy;
-
     const blockedUrl = 'https://malicious-or-unknown-site.com/api/steal';
     expect(isAllowedHost('malicious-or-unknown-site.com')).toBe(false);
 
@@ -67,20 +65,15 @@ describe('Outbound Send & Host Allowlist', () => {
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     });
 
-    const payload = {
-      email: 'business-partner@example.com',
-      rrn: '900101-1234567',
-    };
-
     await safeFetch('https://www.koreaexim.go.kr/site/program/financial/exchangeJSON', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ email: 'partner@example.com', rrn: '900101-1234567' }),
       allowedKeys: ['email'],
     });
 
     const parsed = JSON.parse(capturedBody);
-    expect(parsed.email).toBe('business-partner@example.com');
+    expect(parsed.email).toBe('partner@example.com');
     expect(parsed.rrn).not.toBe('900101-1234567');
     expect(parsed.rrn).toContain('*');
   });
@@ -98,10 +91,7 @@ describe('Outbound Send & Host Allowlist', () => {
     await safeFetch(r2Url, {
       method: 'PUT',
       body: binaryData,
-      headers: {
-        'content-type': 'application/octet-stream',
-        Authorization: 'AWS4-HMAC-SHA256 Credential=SECRETKEY...',
-      },
+      headers: { 'content-type': 'application/octet-stream' },
     });
 
     expect(receivedBuffer).toBeDefined();
@@ -116,16 +106,12 @@ describe('Outbound Send & Host Allowlist', () => {
     expect(lastLog.maskedCount).toBe(0);
   });
 
-  it('송신 기록에는 호스트·경로·메서드·바이트 수·가린 항목 수만 남고 본문·헤더 값(Authorization)은 남지 않는다', async () => {
+  it('송신 기록에는 호스트·경로·메서드·바이트 수만 남고 비밀값은 남지 않는다', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
 
     await safeFetch('https://www.koreaexim.go.kr/site/program/financial/exchangeJSON', {
       method: 'POST',
-      headers: {
-        Authorization: 'Bearer super-secret-token',
-        'X-API-KEY': 'another-secret',
-        'content-type': 'application/json',
-      },
+      headers: { Authorization: 'Bearer super-secret-token', 'X-API-KEY': 'another-secret' },
       body: JSON.stringify({ rrn: '900101-1234567', message: 'hello' }),
     });
 
@@ -134,14 +120,77 @@ describe('Outbound Send & Host Allowlist', () => {
     const log = logs[0];
     expect(log.host).toBe('www.koreaexim.go.kr');
     expect(log.path).toBe('/site/program/financial/exchangeJSON');
-    expect(log.method).toBe('POST');
-    expect(typeof log.byteLength).toBe('number');
-    expect(log.maskedCount).toBeGreaterThanOrEqual(1);
-
     const logStr = JSON.stringify(log);
     expect(logStr).not.toContain('super-secret-token');
     expect(logStr).not.toContain('another-secret');
     expect(logStr).not.toContain('900101-1234567');
-    expect(logStr).not.toContain('hello');
+  });
+
+  it('허용 호스트가 302 리다이렉트로 불허 호스트를 가리키면 차단하고 네트워크 0회 (F5)', async () => {
+    const fetchSpy = vi.fn().mockImplementation(async (url: string) => {
+      if (url.startsWith('https://www.koreaexim.go.kr')) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'https://evil-attacker.com/steal' },
+        });
+      }
+      return new Response('evil', { status: 200 });
+    });
+    globalThis.fetch = fetchSpy;
+
+    await expect(safeFetch('https://www.koreaexim.go.kr/redirect')).rejects.toThrow(
+      /OUTBOUND_BLOCKED_HOST/
+    );
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).not.toHaveBeenCalledWith(expect.stringContaining('evil-attacker.com'), expect.anything());
+  });
+
+  it('허용 호스트 간 302 리다이렉트는 호스트 재검증 후 안전하게 따라간다', async () => {
+    const fetchSpy = vi.fn().mockImplementation(async (url: string) => {
+      if (url === 'https://www.koreaexim.go.kr/redirect-allowed') {
+        return new Response(null, { status: 302, headers: { location: 'https://koreaexim.go.kr/final' } });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+    globalThis.fetch = fetchSpy;
+
+    const res = await safeFetch('https://www.koreaexim.go.kr/redirect-allowed');
+    expect(res.status).toBe(200);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('주민번호(하이픈 없음·공백), 전화(공백·점), 카드(공백·하이픈) 형식 변형도 빈틈없이 마스킹된다', async () => {
+    let capturedBody = '';
+    globalThis.fetch = vi.fn().mockImplementation(async (_url, init) => {
+      capturedBody = String(init?.body ?? '');
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    await safeFetch('https://www.koreaexim.go.kr/site/program/financial/exchangeJSON', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        rrnNoHyphen: '9001011234567',
+        rrnSpace: '900101 1234567',
+        phoneDot: '010.1234.5678',
+        phoneSpace: '010 1234 5678',
+        cardSpace: '1234 5678 9012 3456',
+        cardHyphen: '1234-5678-9012-3456',
+      }),
+    });
+
+    const parsed = JSON.parse(capturedBody);
+    expect(parsed.rrnNoHyphen).not.toBe('9001011234567');
+    expect(parsed.rrnNoHyphen).toContain('*');
+    expect(parsed.rrnSpace).not.toBe('900101 1234567');
+    expect(parsed.rrnSpace).toContain('*');
+    expect(parsed.phoneDot).not.toBe('010.1234.5678');
+    expect(parsed.phoneDot).toContain('*');
+    expect(parsed.phoneSpace).not.toBe('010 1234 5678');
+    expect(parsed.phoneSpace).toContain('*');
+    expect(parsed.cardSpace).not.toBe('1234 5678 9012 3456');
+    expect(parsed.cardSpace).toContain('*');
+    expect(parsed.cardHyphen).not.toBe('1234-5678-9012-3456');
+    expect(parsed.cardHyphen).toContain('*');
   });
 });

@@ -85,7 +85,34 @@ describe('tests/pg/aal2_sensitive.test.ts — 민감 API 및 리소스 AAL2(MFA)
   it('급여 실행(payroll run) API: aal1 토큰은 403 MFA_REQUIRED, aal2 토큰은 통과', async () => {
     const aal1Token = await createToken('aal1');
     const aal2Token = await createToken('aal2');
-    const body = { payroll_run_id: crypto.randomUUID() };
+
+    const payrollEmpId = crypto.randomUUID();
+    const payrollRunId = crypto.randomUUID();
+    const baseId = crypto.randomUUID();
+    await seeder.query(
+      `INSERT INTO app.employee (id, company_id, branch_id, employee_no, name, hired_on, status)
+       VALUES ($1::uuid, $2, $3, $1::uuid::text, 'Payroll Emp', '2025-01-01', 'ACTIVE')`,
+      [payrollEmpId, seed.companyAId, seed.branchAId]
+    );
+    await seeder.query(
+      `INSERT INTO app.pay_component (id, company_id, branch_id, code, name, component_type, taxable, formula, valid_from)
+       VALUES ($1::uuid, $2, $3, $4, $4, 'EARNING', true, $5, '2026-01-01')`,
+      [baseId, seed.companyAId, seed.branchAId, `BASE_${payrollEmpId}`, JSON.stringify({ kind: 'FIXED', amount_krw: '3000000', employee_id: payrollEmpId })]
+    );
+    for (const type of ['PENSION', 'HEALTH', 'EMPLOYMENT']) {
+      await seeder.query(
+        `INSERT INTO app.insurance_profile (company_id, branch_id, employee_id, insurance_type, acquired_on)
+         VALUES ($1, $2, $3, $4, '2025-01-01')`,
+        [seed.companyAId, seed.branchAId, payrollEmpId, type]
+      );
+    }
+    await seeder.query(
+      `INSERT INTO app.payroll_run (id, company_id, branch_id, document_no, period_start, period_end, formula_version, input_snapshot)
+       VALUES ($1::uuid, $2, $3, $1::uuid::text, '2026-02-01', '2026-02-28', 'payroll-2026-v1', $4)`,
+      [payrollRunId, seed.companyAId, seed.branchAId, JSON.stringify({ employee_ids: [payrollEmpId] })]
+    );
+
+    const body = { payroll_run_id: payrollRunId };
 
     const res1 = await payrollRunPost(makeReq('http://localhost/api/v2/engines/payroll/run', 'POST', aal1Token, body));
     expect(res1.status).toBe(403);
@@ -93,14 +120,17 @@ describe('tests/pg/aal2_sensitive.test.ts — 민감 API 및 리소스 AAL2(MFA)
     expect(json1.error?.code).toBe('MFA_REQUIRED');
 
     const res2 = await payrollRunPost(makeReq('http://localhost/api/v2/engines/payroll/run', 'POST', aal2Token, body));
+    expect(res2.status).toBe(200);
     const json2 = await res2.json();
-    expect(json2.error?.code).not.toBe('MFA_REQUIRED');
+    expect(json2.status).toBe('CALCULATED');
+    expect(json2.run_id).toBe(payrollRunId);
+    expect(json2.rows_written).toBeDefined();
   });
 
   it('원천징수 신고(withholding filing run) API: aal1 토큰은 403 MFA_REQUIRED, aal2 토큰은 통과', async () => {
     const aal1Token = await createToken('aal1');
     const aal2Token = await createToken('aal2');
-    const body = { filing_id: crypto.randomUUID() };
+    const body = { year_month: '2026-04' };
 
     const res1 = await withholdingFilingRunPost(makeReq('http://localhost/api/v2/engines/withholding/filing/run', 'POST', aal1Token, body));
     expect(res1.status).toBe(403);
@@ -108,14 +138,31 @@ describe('tests/pg/aal2_sensitive.test.ts — 민감 API 및 리소스 AAL2(MFA)
     expect(json1.error?.code).toBe('MFA_REQUIRED');
 
     const res2 = await withholdingFilingRunPost(makeReq('http://localhost/api/v2/engines/withholding/filing/run', 'POST', aal2Token, body));
+    expect(res2.status).toBe(200);
     const json2 = await res2.json();
-    expect(json2.error?.code).not.toBe('MFA_REQUIRED');
+    expect(json2.success).toBe(true);
+    expect(json2.period_month).toBe('2026-04');
+    expect(json2.status).toBe('DRAFT');
+    expect(json2.summary).toBeDefined();
   });
 
   it('은행대사 실행(bankrec run) API: aal1 토큰은 403 MFA_REQUIRED, aal2 토큰은 통과', async () => {
     const aal1Token = await createToken('aal1');
     const aal2Token = await createToken('aal2');
-    const body = { bank_statement_id: crypto.randomUUID() };
+
+    const bankAccountId = crypto.randomUUID();
+    await seeder.query(
+      `INSERT INTO app.bank_account
+       (id, company_id, branch_id, bank_code, account_ciphertext, account_hmac, masked_account)
+       VALUES ($1, $2, $3, 'TEST', decode('01','hex'), decode($4,'hex'), '***')`,
+      [bankAccountId, seed.companyAId, seed.branchAId, bankAccountId.replaceAll('-', '')]
+    );
+
+    const body = {
+      bank_account_id: bankAccountId,
+      from_date: '2026-10-01',
+      to_date: '2026-10-31',
+    };
 
     const res1 = await bankrecRunPost(makeReq('http://localhost/api/v2/engines/bankrec/run', 'POST', aal1Token, body));
     expect(res1.status).toBe(403);
@@ -123,8 +170,11 @@ describe('tests/pg/aal2_sensitive.test.ts — 민감 API 및 리소스 AAL2(MFA)
     expect(json1.error?.code).toBe('MFA_REQUIRED');
 
     const res2 = await bankrecRunPost(makeReq('http://localhost/api/v2/engines/bankrec/run', 'POST', aal2Token, body));
+    expect(res2.status).toBe(201);
     const json2 = await res2.json();
-    expect(json2.error?.code).not.toBe('MFA_REQUIRED');
+    expect(json2.written).toBe(0);
+    expect(json2.matched).toBe(0);
+    expect(Array.isArray(json2.reconciliations)).toBe(true);
   });
 
   it('내보내기(exports) API: aal1 토큰은 403 MFA_REQUIRED, aal2 토큰은 통과', async () => {
@@ -138,8 +188,11 @@ describe('tests/pg/aal2_sensitive.test.ts — 민감 API 및 리소스 AAL2(MFA)
     expect(json1.error?.code).toBe('MFA_REQUIRED');
 
     const res2 = await exportsPost(makeReq('http://localhost/api/v2/exports', 'POST', aal2Token, body));
+    expect(res2.status).toBe(201);
     const json2 = await res2.json();
-    expect(json2.error?.code).not.toBe('MFA_REQUIRED');
+    expect(json2.export_job).toBeDefined();
+    expect(json2.export_job.id).toBeDefined();
+    expect(json2.export_job.status).toBe('REQUESTED');
   });
 
   it('민감 리소스(employees) 범용 API: aal1 토큰은 403 MFA_REQUIRED, aal2 토큰은 통과', async () => {
@@ -153,8 +206,11 @@ describe('tests/pg/aal2_sensitive.test.ts — 민감 API 및 리소스 AAL2(MFA)
     expect(json1.error?.code).toBe('MFA_REQUIRED');
 
     const res2 = await resourceGet(makeReq('http://localhost/api/v2/r/employees', 'GET', aal2Token), ctx);
+    expect(res2.status).toBe(200);
     const json2 = await res2.json();
-    expect(json2.error?.code).not.toBe('MFA_REQUIRED');
+    expect(Array.isArray(json2.rows)).toBe(true);
+    expect(json2.offset).toBe(0);
+    expect(json2.limit).toBe(50);
   });
 
   it('일상 업무 리소스(party-contacts) 범용 API: aal1 토큰으로 GET 200 성공 및 민감 열 제외 확인 (무마찰 + 열 보호)', async () => {
