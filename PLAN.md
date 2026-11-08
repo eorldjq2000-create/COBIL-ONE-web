@@ -3,6 +3,8 @@ intent: "W4 기반 AD-S — 관리자 앱의 두 인증 입구와 로그인·MFA
 risk: high
 bundle: "같은 관리자 API를 서로 다른 verifyAdmin 함수가 보호하므로 두 입구와 로그인·MFA를 함께 바꿔야 운영자 인증 우회와 혼합 세션을 막을 수 있다."
 owns:
+  - db/migrations/0035_operator_audit.sql
+  - tests/pg/w4_ad_operator_audit.test.ts
   - "apps/admin/src/lib/api-auth.ts"
   - "apps/admin/src/lib/api-auth.test.ts"
   - "apps/admin/src/lib/auth/verifyAdmin.ts"
@@ -53,8 +55,9 @@ owns:
   - "REPORT_W4_AD-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. git -C A:/lanes/pgr2int ls-files apps/admin/src/lib apps/admin/src/contexts apps/admin/src/app/api/auth apps/admin/src/app/login 및 관리자 mfa 추적 목록으로 기존 경로를 확인했다. rg -n -l 'verifyAdmin' apps/admin/src 결과는 216파일이다. Get-Content api-auth.ts 및 auth/verifyAdmin.ts에서 별개 Firebase Users/Admins 조회, AuthContext.tsx에서 같은 DB 구독을 확인했다. PG 운영자 기반은 0003_platform_auth.sql의 platform_operator와 resolve_identity에 이미 있다. 새 operator 서버, 클라이언트, v2 라우트, w4 시험 및 UI 설정은 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p apps/admin && npm.cmd --prefix apps/admin test -- --configLoader native && npx.cmd vitest run --configLoader native -c apps/admin/vitest.auth-ui.config.mts && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd playwright test tests/e2e/w4/ad.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd --prefix apps/admin run harness && npm.cmd run harness"
-attempt: 2
+attempt: 3
 prior_failure:
+  - "2차 적대 검수: app.record_operator_audit·app.operator_company_context 를 REPORT 에 제안만 하고 마이그레이션에 넣지 않아 MFA 완료가 항상 503. TOTP 재사용·실패 잠금 단언을 대체 없이 삭제. 쿠키 인증 쓰기에 same-origin 검사 없음. 크론 SYSTEM_ACTOR 감사가 항상 false."
   - "코덱스가 사용 한도로 세 번 중단(00:47·01:15·06:14). 작업물은 wip 커밋에 누적. 최종 검증 전."
 open:
   - "C-U가 운영자 감사용 PG 권한/함수를 새 마이그레이션에 직렬 통합해야 감사 실패 시 작업 차단을 검증할 수 있다."
@@ -142,3 +145,13 @@ REPORT에 두 입구 판정표·호환 호출부·남은 Firebase/복구 경로�
 1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 할 일 중 남은 항목만 끝까지 구현한다.
 2. 시험은 실제 HTTP+PG 로. Playwright 가 있다면 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
 3. 단위 전체 `npx vitest run`·src/server·PG 전체·tsc·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
+
+
+## 보정 (attempt 3, 안티) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 앞 절의 "db/migrations 는 C-U 만" 규칙은 이 절에서 `db/migrations/0035_operator_audit.sql` 한 파일에 한해 해제한다(0034 는 C-U 것, 건드리지 마라). 기존 단언을 지우지 마라 — 새 시험은 새 파일로.
+1. **실패하는 시험 먼저**: `tests/pg/w4_ad_operator_audit.test.ts` 에 실제 PG 로 (a) app.record_operator_audit 존재·추가 전용(UPDATE/DELETE 거부)·cobil_app 직접 SELECT 불가, (b) app.operator_company_context 가 운영자에게 허용된 회사만 반환, (c) SYSTEM_ACTOR 감사 기록 성공. 그다음 `0035_operator_audit.sql` 로 테이블·두 함수·GRANT 를 만든다(REPORT 의 제안 SQL 을 출발점으로, SECURITY DEFINER 면 search_path 고정). 기존 PG 시험 :146-148 의 null 단언은 이 마이그레이션 뒤 실제 값으로 바뀌어야 하니 그 단언만 고친다.
+2. `apps/admin/src/server/operatorAudit.ts:28` SYSTEM_ACTOR 가 항상 false 인 것을 고쳐 크론 4종 감사가 기록되게 하고, `app/api/cron/expire-subscriptions/route.ts:80-90` 이 쓰기 커밋 뒤 감사 실패로 500 을 내며 자동승인을 건너뛰지 않게(감사 실패는 기록·경고, 업무 흐름은 계속) 한다. 시험 추가.
+3. `apps/admin/src/server/operatorAuth.ts` authenticateOperator 한 곳에서 "쿠키로 인증됐고 메서드가 GET/HEAD 가 아니면 requireSameOrigin" 을 적용. 다른 출처 POST 403 + 부수효과 0 시험, 같은 출처 POST 통과 시험, Bearer 는 영향 없음 시험.
+4. TOTP 같은 스텝 재사용 거부와 연속 실패 잠금: 로컬 Supabase 가 막아 주는지 공급자 계약으로 확인할 수 없으면 서버에서 직접 막는다(운영자별 실패 횟수·마지막 사용 스텝을 0035 테이블 또는 기존 테이블에, 10회 실패 시 잠금). 단언을 새 시험 파일에.
+5. REPORT_W4_AD-S.md 에 "삭제 단언 ↔ 대체 단언" 대응표(파일:줄)를 추가.
+6. 검증(포그라운드, Postgres 확인 후): `npx tsc --noEmit`, `npx tsc --noEmit -p apps/admin`, 단위 전체 `npx vitest run`, `npx vitest run -c vitest.pg.config.mts`, 관리자 앱 시험은 `npx vitest run -c apps/admin/vitest.config.mts apps/admin`(경로 인자 필수 — 없으면 저장소 전체를 집는다), client-secret-guard·error-leak-guard·line-guard. 원문 요약 줄을 REPORT 최종 검증 절에. 커밋하지 마라.
