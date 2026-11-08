@@ -10,10 +10,17 @@ owns:
   - REPORT_PGR12-OPS1.md
 owns_source: 클로드 확인(11-08 17:10) — 기록 테이블 app.backup_run(0001_init.sql:3373)·app.restore_drill(:3386)은 있으나 쓰는 코드 없음(git grep). R2 업로드는 src/server/storage/r2.ts(EGRESS 로 공용 송신 함수 경유). 결정 근거 금고 MY-DB_session_20261106.md "PITR 초반 끔, 일일·수동 백업", A:/lanes/_MORNING.md 11-08 14:00 A안.
 verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/backup_restore.test.ts && npx vitest run src/server/backup && node scripts/harness/line-guard.mjs && node scripts/harness/client-secret-guard.mjs && git diff --quiet HEAD -- db src/server/storage src/server/outbound
-attempt: 1
+attempt: 2
+prior_failure:
+  - 1차가 백업 기록 회사 ID 가 없으면 "DB 의 첫 번째 활성 회사"에 플랫폼 백업 기록을 붙였다 — 임의의 고객사 테넌트에 플랫폼 운영 기록이 보이게 되는 격리 위반.
 open:
-  - none
+  - 플랫폼 운영 기록 위치(시스템 테넌트 vs 회사 없는 플랫폼 테이블) — 다음 스키마 계약에서 결정
 ---
+
+## 2차 보정 (attempt 2) — 이 절만 하면 된다
+1. "첫 번째 활성 회사" 기본값을 **제거**한다. 회사 ID 가 명시(`BACKUP_RECORD_COMPANY_ID` 환경변수 또는 옵션)되지 않으면 app.backup_run·app.restore_drill 에 쓰지 않고, 같은 내용(시작·종료 시각, 상태, 객체 키, 크기, 체크섬, 행 수)을 백업 객체 옆 매니페스트 JSON(`<object_key>.manifest.json`, 암호화 불필요 — 개인정보·키 값 없음)과 서버 로그에 남긴다.
+2. 시험 추가: 회사 ID 없이 백업하면 app.backup_run 행 0 개 + 매니페스트 존재, 회사 ID 를 주면 그 회사로 기록. 기존 단언은 지우지 마라.
+3. REPORT 의 open 절을 위 open 항목으로 고친다. verify 포그라운드.
 
 포그라운드로만. 하위 에이전트 금지. 시험은 포그라운드로. 커밋하지 마라. BOM 없이.
 먼저 읽을 것: AGENTS.md §0(비밀값·개인정보 송신 금지), C:/Users/cs376/.agents/skills/supabase-postgres-best-practices/SKILL.md 의 백업·pg_restore 관련 references.
