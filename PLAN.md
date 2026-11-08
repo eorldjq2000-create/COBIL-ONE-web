@@ -21,7 +21,7 @@ owns:
   - "tests/pg/w4_b_seats.test.ts"
   - "tests/pg/w4_b_http.test.ts"
   - "REPORT_W4_B-S.md"
-owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/billing src/server/resources/domains/subscription_ai_portal* 와 Get-Content 로 billing.ts와 pay.ts의 전 자원 readOnly 및 실제 listColumns를 확인했다. rg -n 'subscription|payment|entitlement|seat_assignment|plan_version' db/migrations/0001_init.sql 과 Get-Content src/server/auth/profileSubscription.ts 로 기존 테이블과 프로필 조회를 확인했다. src/server/billing 및 API2/billing 경로와 w4 시험은 기존 추적 목록에 없고 새 제안 경로다."
+owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/billing src/server/resources/domains/subscription_ai_portal* 와 Get-Content 로 billing.ts와 pay.ts의 전 자원 readOnly 및 실제 listColumns를 확인했다. rg -n subscription·payment·entitlement·seat_assignment·plan_version 검색 db/migrations/0001_init.sql 과 Get-Content src/server/auth/profileSubscription.ts 로 기존 테이블과 프로필 조회를 확인했다. src/server/billing 및 API2/billing 경로와 w4 시험은 기존 추적 목록에 없고 새 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd vitest run --configLoader native src/server && npx.cmd vitest run --configLoader native -c vitest.ui.config.mts && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
 attempt: 1
 open:
