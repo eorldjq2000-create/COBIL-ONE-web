@@ -1,122 +1,66 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { POST } from './route';
-import { verifyAdmin } from '@/lib/auth/verifyAdmin';
-import {
-  isAdminMfaConfigured,
-  generateTotpSecret,
-  encryptMfaSecret,
-  generateOtpAuthUri,
-} from '@/lib/auth/adminMfa';
-import { getMfaPrivateDocRef } from '@/lib/auth/adminMfaStore';
-import { adminDb } from '@/lib/firebase-admin';
-
-vi.mock('@/lib/auth/verifyAdmin', () => ({
-  verifyAdmin: vi.fn(),
-  createErrorResponse: (msg: string, status: number) =>
-    new Response(JSON.stringify({ error: msg }), {
-      status,
-      headers: { 'Content-Type': 'application/json' },
-    }),
-}));
-
-vi.mock('@/lib/rateLimit', () => ({
-  checkRateLimit: vi.fn().mockResolvedValue({ success: true }),
-}));
-
-vi.mock('@/lib/auth/adminMfa', () => ({
-  isAdminMfaConfigured: vi.fn(),
-  generateTotpSecret: vi.fn(),
-  encryptMfaSecret: vi.fn(),
-  generateOtpAuthUri: vi.fn(),
-}));
-
-vi.mock('@/lib/auth/adminMfaStore', () => ({
-  getMfaPrivateDocRef: vi.fn(),
-}));
-
-const mockMfaDocSet = vi.fn().mockResolvedValue({});
-const mockAdminDocGet = vi.fn();
-
-vi.mock('@/lib/firebase-admin', () => ({
-  adminDb: {
-    collection: vi.fn(() => ({
-      doc: vi.fn(() => ({
-        get: mockAdminDocGet,
-      })),
-    })),
-  },
-}));
-
-describe('POST /api/admin/mfa/setup', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(verifyAdmin).mockResolvedValue({
-      uid: 'admin_test_uid',
-      email: 'admin@cobil.kr',
-      role: 'admin',
-      sessionToken: 'token',
-      superAdmin: true,
-      mfa: { outcome: 'ok' as any },
-    });
-    vi.mocked(isAdminMfaConfigured).mockReturnValue(true);
-    vi.mocked(getMfaPrivateDocRef).mockReturnValue({ set: mockMfaDocSet } as any);
-    mockAdminDocGet.mockResolvedValue({ exists: true, data: () => ({ mfa_enabled: false }) });
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { POST, DELETE } from './route';
+import { verifyAdmin } from '../../../../../lib/auth/verifyAdmin';
+import { authRequest, getFactors } from '../../../../../lib/auth/operatorProfile';
+import { OperatorError } from '../../../../../server/operatorAuth';
+vi.mock('../../../../../lib/auth/verifyAdmin', async (load) => ({ ...await load(), verifyAdmin: vi.fn() }));
+vi.mock('../../../../../lib/auth/operatorProfile', () => ({ authRequest: vi.fn(), getFactors: vi.fn(), noStore: { 'Cache-Control': 'no-store' } }));
+const factorId = 'ee68d920-6624-4baf-8608-a3b8fe1425b5';
+const session = { uid: 'operator', email: null, role: 'admin', sessionToken: 'in-memory', aal: 'aal1' as const };
+const req = (method = 'POST', body: unknown = {}, origin = 'http://localhost') => new Request('http://localhost/api/admin/mfa/setup', {
+  method, headers: { origin }, body: JSON.stringify(body),
+});
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(verifyAdmin).mockResolvedValue(session);
+  vi.mocked(getFactors).mockResolvedValue([]);
+  vi.mocked(authRequest).mockResolvedValue({ id: factorId, totp: { uri: 'otpauth://totp/COBIL?secret=TEST', secret: 'JBSWY3DPEHPK3PXP' } });
+});
+describe('Supabase enrollment setup and seed disposal', () => {
+  it.each([401, 403, 503])('rejects identity failure %i before enrollment', async (status) => {
+    vi.mocked(verifyAdmin).mockRejectedValue(new OperatorError(status, 'AUTH_UNAVAILABLE'));
+    expect((await POST(req())).status).toBe(status);
+    expect(authRequest).not.toHaveBeenCalled();
   });
-
-  const createReq = () =>
-    new Request('http://localhost:3000/api/admin/mfa/setup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    });
-
-  it('1. 비인증/차단 관리자 접근 시 401/403 거부 및 DB 0회', async () => {
-    vi.mocked(verifyAdmin).mockRejectedValue(new Error('AUTH_FORBIDDEN: ACCOUNT_BLOCKED'));
-    const res = await POST(createReq());
-    expect(res.status).toBe(403);
-    expect(mockMfaDocSet).not.toHaveBeenCalled();
+  it('rejects an already verified factor without deleting it', async () => {
+    vi.mocked(getFactors).mockResolvedValue([{ id: factorId, factor_type: 'totp', status: 'verified' }]);
+    expect((await POST(req())).status).toBe(409);
+    expect(authRequest).not.toHaveBeenCalled();
   });
-
-  it('2. MFA 미설정 환경 시 503 반환', async () => {
-    vi.mocked(isAdminMfaConfigured).mockReturnValue(false);
-    const res = await POST(createReq());
-    expect(res.status).toBe(503);
-    const body = await res.json();
-    expect(body.error).toBe('ADMIN_MFA_NOT_CONFIGURED');
+  it('removes stale unverified factors and enrolls through the provider', async () => {
+    vi.mocked(getFactors).mockResolvedValue([{ id: factorId, factor_type: 'totp', status: 'unverified' }]);
+    const response = await POST(req());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ factorId, otpauthUrl: 'otpauth://totp/COBIL?secret=TEST', secret: 'JBSWY3DPEHPK3PXP' });
+    expect(authRequest).toHaveBeenNthCalledWith(1, `/factors/${factorId}`, 'in-memory', undefined, 'DELETE');
+    expect(authRequest).toHaveBeenNthCalledWith(2, '/factors', 'in-memory', { factor_type: 'totp', issuer: 'COBIL' });
+    expect(response.headers.get('cache-control')).toBe('no-store');
   });
-
-  it('3. 이미 MFA 등록된 관리자가 MFA 미인증 상태로 재등록 시도 시 401 거부', async () => {
-    mockAdminDocGet.mockResolvedValue({ exists: true, data: () => ({ mfa_enabled: true }) });
-    vi.mocked(verifyAdmin).mockResolvedValue({
-      uid: 'admin_test_uid',
-      email: 'admin@cobil.kr',
-      role: 'admin',
-      sessionToken: 'token',
-      superAdmin: true,
-      mfa: { outcome: 'challenge' as any },
-    });
-
-    const res = await POST(createReq());
-    expect(res.status).toBe(401);
-    const body = await res.json();
-    expect(body.error).toContain('AUTH_MFA_REQUIRED');
-    expect(mockMfaDocSet).not.toHaveBeenCalled();
+  it('does not return malformed provider seed data', async () => {
+    vi.mocked(authRequest).mockResolvedValue({ id: factorId, totp: { uri: 'https://other.test', secret: 'invalid' } });
+    const response = await POST(req());
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: 'AUTH_UNAVAILABLE' });
   });
-
-  it('4. 신규 관리자 정상 setup 시 200 반환, otpauthUrl 및 secret 반환, pending 설정 저장', async () => {
-    vi.mocked(generateTotpSecret).mockReturnValue('mock_totp_secret');
-    vi.mocked(encryptMfaSecret).mockReturnValue('mock_enc_secret');
-    vi.mocked(generateOtpAuthUri).mockReturnValue('otpauth://totp/COBIL:admin?secret=mock');
-
-    const res = await POST(createReq());
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.secret).toBe('mock_totp_secret');
-    expect(body.otpauthUrl).toBe('otpauth://totp/COBIL:admin?secret=mock');
-    expect(mockMfaDocSet).toHaveBeenCalledWith(
-      expect.objectContaining({
-        pending_secret_enc: 'mock_enc_secret',
-      }),
-      { merge: true }
-    );
+  it('deletes a cancelled unverified factor', async () => {
+    vi.mocked(getFactors).mockResolvedValue([{ id: factorId, factor_type: 'totp', status: 'unverified' }]);
+    const response = await DELETE(req('DELETE', { factorId }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ cancelled: true });
+    expect(authRequest).toHaveBeenCalledWith(`/factors/${factorId}`, 'in-memory', undefined, 'DELETE');
+  });
+  it('never deletes a verified factor through cancellation', async () => {
+    vi.mocked(getFactors).mockResolvedValue([{ id: factorId, factor_type: 'totp', status: 'verified' }]);
+    expect((await DELETE(req('DELETE', { factorId }))).status).toBe(200);
+    expect(authRequest).not.toHaveBeenCalled();
+  });
+  it.each([{}, { factorId: 'invalid' }, { factorId, extra: true }])('validates cancellation input %j', async (body) => {
+    expect((await DELETE(req('DELETE', body))).status).toBe(400);
+    expect(authRequest).not.toHaveBeenCalled();
+  });
+  it('rejects cross-site setup and cancellation', async () => {
+    expect((await POST(req('POST', {}, 'https://other.test'))).status).toBe(403);
+    expect((await DELETE(req('DELETE', { factorId }, 'https://other.test'))).status).toBe(403);
+    expect(verifyAdmin).not.toHaveBeenCalled();
   });
 });

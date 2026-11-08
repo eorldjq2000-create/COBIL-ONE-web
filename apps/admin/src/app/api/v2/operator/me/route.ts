@@ -21,12 +21,14 @@ export async function GET(req: Request) {
 
 /** 같은 출처 BFF: 브라우저에는 공개 신원만, 자격증명은 HttpOnly 쿠키만. */
 export async function POST(req: Request) {
+  let action: string | undefined;
   try {
     requireSameOrigin(req);
     if (Number(req.headers.get('content-length')) > 4096) throw new OperatorError(413, 'INVALID_REQUEST');
     const parsed = credentials.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new OperatorError(400, 'INVALID_REQUEST');
     const body = parsed.data;
+    action = body.action;
     let tokens: any;
     let expectedUid: string | undefined;
     if (body.action === 'refresh') {
@@ -49,6 +51,7 @@ export async function POST(req: Request) {
     const response = NextResponse.json(publicProfile(session), { headers: noStore });
     return await setSession(response, tokens, expectedUid);
   } catch (error) {
-    return clearSession(createErrorResponse(error, 503));
+    const response = createErrorResponse(error, 503);
+    return action === 'signin' || (action === 'refresh' && response.status === 401) ? clearSession(response) : response;
   }
 }

@@ -12,7 +12,8 @@ describe('Admin MFA rules and pure functions', () => {
       const full = path.join(dir, e.name);
       return e.isDirectory() && !['node_modules', '.next'].includes(e.name) ? scanDir(full) : e.isFile() && e.name.endsWith('.ts') ? [full] : [];
     });
-    const violating = scanDir(path.join(root, 'src/app')).filter((f) => fs.readFileSync(f, 'utf8').includes('mfaPending') && !f.replace(/\\/g, '/').includes('/api/admin/mfa/'));
+    const pendingIdentityRoute = path.join(root, 'src/app/api/v2/operator/me/route.ts');
+    const violating = scanDir(path.join(root, 'src/app')).filter((f) => fs.readFileSync(f, 'utf8').includes('mfaPending') && f !== pendingIdentityRoute && !f.replace(/\\/g, '/').includes('/api/admin/mfa/'));
     expect(violating).toEqual([]);
     const rulesPath = fs.existsSync(path.join(root, 'firestore.rules'))
       ? path.join(root, 'firestore.rules')

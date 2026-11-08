@@ -8,6 +8,8 @@ import { setPool, closePool } from '../../src/server/db/pool';
 import { verifyAdmin as resultEntry } from '../../apps/admin/src/lib/api-auth';
 import { verifyAdmin as sessionEntry } from '../../apps/admin/src/lib/auth/verifyAdmin';
 import { GET as me } from '../../apps/admin/src/app/api/v2/operator/me/route';
+import { recordOperatorAudit, logAuditEvent } from '../../apps/admin/src/server/operatorAudit';
+import { getPool } from '../../src/server/db/pool';
 import { GET as context } from '../../apps/admin/src/app/api/v2/operator/context/route';
 
 describe('W4 AD-S: signed JWT + real PG operator identity', () => {
@@ -128,5 +130,31 @@ describe('W4 AD-S: signed JWT + real PG operator identity', () => {
       headers: { authorization: `Bearer ${token}`, 'x-company-id': seed.companyAId },
     });
     expect((await context(headerOnly)).status).toBe(400);
+  });
+
+  it('validates company UUID syntax, multiplicity, whitespace and encoded separators before PG context lookup', async () => {
+    for (const query of ['', '?companyId=', '?companyId=null', '?companyId=%20',
+      `?companyId=${seed.companyAId}&companyId=${seed.companyBId}`,
+      `?companyId=${seed.companyAId}%2C${seed.companyBId}`,
+      `?companyId=${seed.companyAId}&unexpected=true`]) {
+      const response = await context(await request(operators.operatorActiveAuthUserId, {}, `/api/v2/operator/context${query}`));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: 'INVALID_REQUEST' });
+    }
+  });
+
+  it('fails closed on the real missing C-U context and audit functions', async () => {
+    const functions = await admin.query("SELECT to_regprocedure('app.operator_company_context(uuid,uuid)') AS context, to_regprocedure('app.record_operator_audit(uuid,uuid,text,boolean)') AS audit");
+    expect(functions.rows[0]).toEqual({ context: null, audit: null });
+    const response = await context(await request(operators.operatorActiveAuthUserId, {}, `/api/v2/operator/context?companyId=${seed.companyAId}`));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: 'AUTH_UNAVAILABLE' });
+    const client = await getPool().connect();
+    try {
+      expect(await recordOperatorAudit(client, operators.operatorActiveId, seed.companyAId, 'OPERATOR_CONTEXT', true)).toBe(false);
+    } finally {
+      client.release();
+    }
+    expect(await logAuditEvent('OPERATOR_CONTEXT', { uid: operators.operatorActiveAuthUserId, email: null }, { companyId: seed.companyAId })).toBe(false);
   });
 });

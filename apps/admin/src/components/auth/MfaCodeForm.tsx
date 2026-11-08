@@ -44,11 +44,11 @@ export function MfaCodeForm({ onSuccess, onLogout, factorId, enrollment }: MfaCo
       <label htmlFor={id} className="block">{t('2차 인증 코드')}</label>
       <input ref={input} id={id} name="totp" inputMode="numeric" autoComplete="one-time-code" spellCheck={false} maxLength={6} value={code}
         onChange={(event) => setCode(event.target.value)} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined}
-        className="min-h-11 w-full rounded border px-3 text-base focus-visible:ring-2" />
+        className="min-h-11 w-full rounded border hover:bg-neutral-100 dark:hover:bg-neutral-800 px-3 text-base focus-visible:ring-2" />
       {error && <p id={`${id}-error`} role="alert">{error === 'format' ? t('6자리 숫자를 입력해 주세요.') : t('인증에 실패했습니다. 코드를 확인하고 다시 시도해 주세요.')}</p>}
-      <button disabled={busy} className="min-h-11 rounded bg-blue-700 px-4 text-white focus-visible:ring-2 disabled:opacity-50">{busy ? t('인증 중…') : t('인증하기')}</button>
+      <button disabled={busy} className="min-h-11 rounded bg-blue-700 hover:bg-blue-800 px-4 text-white focus-visible:ring-2 disabled:opacity-50">{busy ? t('인증 중…') : t('인증하기')}</button>
     </form>
     <p className="text-sm leading-relaxed">{t('기기 분실 복구는 준비 중입니다. 담당자에게 문의해 주세요.')}</p>
-    <button type="button" className="min-h-11 rounded border px-4 focus-visible:ring-2" onClick={() => { if (onLogout) onLogout(); else void logoutOperator().catch(() => {}); }}>{t('로그아웃')}</button>
+    <button type="button" className="min-h-11 rounded border hover:bg-neutral-100 dark:hover:bg-neutral-800 px-4 focus-visible:ring-2" onClick={() => { if (onLogout) onLogout(); else void logoutOperator().catch(() => {}); }}>{t('로그아웃')}</button>
   </section>;
 }

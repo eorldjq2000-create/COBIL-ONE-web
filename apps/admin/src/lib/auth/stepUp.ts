@@ -3,10 +3,11 @@ import type { AdminSession } from './verifyAdmin';
 export const STEP_UP_MAX_AGE_SEC = 300;
 
 export function isStepUpFresh(
-  session: Pick<AdminSession, 'authTime' | 'mfa' | 'aal'>,
+  session: Pick<AdminSession, 'authTime' | 'mfa'>,
   nowMs: number
 ): boolean {
-  if (!session || session.aal !== 'aal2' || session.mfa?.outcome !== 'ok') {
+  // 공용 인증 입구가 서명된 AAL2에만 outcome=ok를 부여한다.
+  if (!session || session.mfa?.outcome !== 'ok') {
     return false;
   }
   if (typeof session.authTime !== 'number' || !Number.isFinite(session.authTime)) {

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as jose from 'jose';
 import { verifyAdmin } from './api-auth';
+import { POST as identityPost } from '../app/api/v2/operator/me/route';
 import { verifyAdmin as sessionEntry } from './auth/verifyAdmin';
 
 const db = vi.hoisted(() => ({ query: vi.fn(), release: vi.fn(), connect: vi.fn() }));
@@ -125,5 +126,32 @@ describe('both admin entrances use the real common JWT verifier', () => {
     const at = Math.floor(Date.now() / 1000);
     const req = request(`Bearer ${await token({ amr: [{ method: 'password', timestamp: at + 50 }, { method: 'totp', timestamp: at }], auth_time: at + 50 })}`);
     expect((await sessionEntry(req)).authTime).toBe(at);
+  });
+});
+
+describe('same-origin operator identity BFF', () => {
+  it('rejects cross-site requests without modifying existing cookies', async () => {
+    const response = await identityPost(new Request('http://localhost/api/v2/operator/me', {
+      method: 'POST', headers: { origin: 'https://other.test' }, body: '{}',
+    }));
+    expect(response.status).toBe(403);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(db.connect).not.toHaveBeenCalled();
+  });
+  it('validates sign-in input strictly before the provider call', async () => {
+    for (const body of [null, {}, { action: 'signin', email: '', password: 'x' }, { action: 'refresh', role: 'admin' }]) {
+      const response = await identityPost(new Request('http://localhost/api/v2/operator/me', { method: 'POST', body: JSON.stringify(body) }));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: 'INVALID_REQUEST' });
+      expect(response.headers.get('set-cookie')).toBeNull();
+    }
+  });
+  it('rejects duplicate refresh cookies and never issues a replacement session', async () => {
+    const response = await identityPost(new Request('http://localhost/api/v2/operator/me', {
+      method: 'POST', body: JSON.stringify({ action: 'refresh' }),
+      headers: { cookie: 'cobil_operator_refresh=one; cobil_operator_refresh=two' },
+    }));
+    expect(response.status).toBe(401);
+    expect(response.cookies.get('cobil_operator_access')?.maxAge).toBe(0);
   });
 });

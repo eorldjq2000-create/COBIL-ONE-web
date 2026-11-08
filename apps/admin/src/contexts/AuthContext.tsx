@@ -20,6 +20,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [epoch, setEpoch] = useState(0);
   const generation = useRef(0);
   const selection = useRef(0);
+  const operatorId = useRef<string | null>(null);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -35,17 +36,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const profile = await getOperatorProfile();
       if (current !== generation.current) return;
+      if (operatorId.current !== profile.authUserId || !profile.operatorMfaOk) clearCompany();
+      operatorId.current = profile.authUserId;
       setOperator(profile);
       setBlocked(false);
       if (!profile.operatorMfaOk) setCompany(null);
     } catch (error) {
       if (current !== generation.current || (error as Error).name === 'AbortError') return;
       setOperator(null);
-      setCompany(null);
-      setEpoch((value) => value + 1);
+      operatorId.current = null;
+      clearCompany();
       setBlocked(!(error instanceof OperatorClientError && error.status === 401));
     } finally { if (current === generation.current) setLoading(false); }
-  }, []);
+  }, [clearCompany]);
 
   useEffect(() => {
     void refreshOperator();
@@ -54,6 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       generation.current++;
       selection.current++;
       setOperator(null);
+      operatorId.current = null;
       setCompany(null);
       setLoading(false);
       setBlocked(false);
@@ -85,7 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const result = await operatorRequest(`/api/v2/operator/context?companyId=${encodeURIComponent(companyId)}`);
     if (attempt !== selection.current) return;
     const row = result.company;
-    if (row?.id !== companyId || !['code', 'name', 'status'].every((key) => typeof row[key] === 'string')) throw new OperatorClientError(503, 'AUTH_UNAVAILABLE');
+    if (row?.id?.toLowerCase() !== companyId.toLowerCase() || !['code', 'name', 'status'].every((key) => typeof row[key] === 'string')) throw new OperatorClientError(503, 'AUTH_UNAVAILABLE');
     setCompany({ id: row.id, code: row.code, name: row.name, status: row.status });
   };
   const currentUser = operator ? {

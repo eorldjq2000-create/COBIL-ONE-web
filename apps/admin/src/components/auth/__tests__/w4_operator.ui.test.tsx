@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../../../contexts/AuthContext';
 import LoginPage from '../../../app/login/page';
+import { getOperatorProfile, invalidateOperatorRequests, logoutOperator, signInOperator } from '../../../lib/auth/operatorClient';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/' }));
@@ -70,6 +71,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => { root.unmount(); });
+  invalidateOperatorRequests();
   host.remove();
   vi.unstubAllGlobals();
 });
@@ -107,5 +109,54 @@ describe('W4 operator actual UI', () => {
     await submit('로그아웃');
     expect(host.querySelector('[data-testid="protected"]')).toBeNull();
     expect(host.textContent).toContain('로그인');
+  });
+});
+
+describe('operator session races', () => {
+  it('deduplicates concurrent identity refreshes, including the refresh-token request', async () => {
+    await signInOperator('operator@example.test', 'test-password');
+    calls = [];
+    const original = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === '/api/v2/operator/me' && !init?.method) {
+        calls.push({ path, body: null });
+        return Response.json({ code: 'AUTH_INVALID' }, { status: 401 });
+      }
+      return original(path, init);
+    }));
+    const [one, two] = await Promise.all([getOperatorProfile(), getOperatorProfile()]);
+    expect(one).toEqual(two);
+    expect(one.operatorId).toBe(operatorId);
+    expect(calls.filter((call) => call.body?.action === 'refresh')).toHaveLength(1);
+    expect(calls.filter((call) => call.body === null)).toHaveLength(1);
+  });
+
+  it('discards a late account response and never reopens a logged-out session after a network failure', async () => {
+    await signInOperator('operator@example.test', 'test-password');
+    let resolveProfile!: (value: Response) => void;
+    const delayed = new Promise<Response>((resolve) => { resolveProfile = resolve; });
+    const fetcher = vi.fn((path: string) => path === '/api/auth/logout'
+      ? Promise.reject(new Error('network unavailable')) : delayed);
+    vi.stubGlobal('fetch', fetcher);
+    const pending = getOperatorProfile();
+    const stale = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(logoutOperator()).rejects.toThrow('network unavailable');
+    resolveProfile(Response.json({ ...profile, aal: 'aal2', operatorMfaOk: true }));
+    await stale;
+    await expect(getOperatorProfile()).rejects.toMatchObject({ status: 401 });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('unmounts protected children on identity lookup failure', async () => {
+    await signInOperator('operator@example.test', 'test-password');
+    elevated = true;
+    await render(<AuthProvider><div data-testid="protected">protected</div></AuthProvider>);
+    await input('회사 UUID', companyId);
+    await submit('회사 선택');
+    expect(host.querySelector('[data-testid="protected"]')).not.toBeNull();
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ code: 'AUTH_UNAVAILABLE' }, { status: 503 })));
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(host.querySelector('[data-testid="protected"]')).toBeNull();
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
   });
 });

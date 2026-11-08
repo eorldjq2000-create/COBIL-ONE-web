@@ -37,7 +37,7 @@ export function MfaEnrollPanel({ onComplete, onCancel, showLogout }: MfaEnrollPa
       <QRCodeSVG value={setup.otpauthUrl} size={200} role="img" aria-label={t('인증기 등록 QR 코드')} />
       <MfaCodeForm factorId={setup.factorId} enrollment onSuccess={() => { pending.current = null; setSetup(null); onComplete(); }}
         onLogout={() => { void discard().finally(() => logoutOperator()).catch(() => {}); }} />
-    </> : <button disabled={busy} type="button" className="min-h-11 rounded border px-4 focus-visible:ring-2" onClick={async () => {
+    </> : <button disabled={busy} type="button" className="min-h-11 rounded border hover:bg-neutral-100 dark:hover:bg-neutral-800 px-4 focus-visible:ring-2" onClick={async () => {
       if (starting.current) return;
       starting.current = true;
       setBusy(true);
@@ -50,7 +50,7 @@ export function MfaEnrollPanel({ onComplete, onCancel, showLogout }: MfaEnrollPa
       } catch { if (alive.current) setError(true); }
       finally { starting.current = false; if (alive.current) setBusy(false); }
     }}>{busy ? t('준비 중…') : t('인증기 등록')}</button>}
-    {onCancel && <button type="button" className="min-h-11 rounded border px-4 focus-visible:ring-2" onClick={() => { void discard().then(onCancel).catch(() => setError(true)); }}>{t('취소')}</button>}
-    {showLogout && !setup && <button type="button" className="min-h-11 rounded border px-4 focus-visible:ring-2" onClick={() => { void discard().finally(() => logoutOperator()).catch(() => {}); }}>{t('로그아웃')}</button>}
+    {onCancel && <button type="button" className="min-h-11 rounded border hover:bg-neutral-100 dark:hover:bg-neutral-800 px-4 focus-visible:ring-2" onClick={() => { void discard().then(onCancel).catch(() => setError(true)); }}>{t('취소')}</button>}
+    {showLogout && !setup && <button type="button" className="min-h-11 rounded border hover:bg-neutral-100 dark:hover:bg-neutral-800 px-4 focus-visible:ring-2" onClick={() => { void discard().finally(() => logoutOperator()).catch(() => {}); }}>{t('로그아웃')}</button>}
   </section>;
 }

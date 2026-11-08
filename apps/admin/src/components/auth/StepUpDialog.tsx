@@ -27,9 +27,12 @@ export function StepUpDialogView(props: StepUpDialogViewProps) {
     const previous = document.activeElement as HTMLElement | null;
     panel.current?.querySelector('input')?.focus();
     return () => previous?.focus();
-  }, [props.open, props.stage]);
+  }, [props.open]);
+  useEffect(() => {
+    if (props.open) panel.current?.querySelector('input')?.focus();
+  }, [props.open, props.stage, props.errorText]);
   if (!props.open) return null;
-  return <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+  return <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/50 p-4">
     <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-guide`}
       className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl dark:bg-neutral-900 break-keep"
       onKeyDown={(event) => {
@@ -52,10 +55,10 @@ export function StepUpDialogView(props: StepUpDialogViewProps) {
           inputMode={isPassword ? undefined : 'numeric'} autoComplete={isPassword ? 'current-password' : 'one-time-code'} spellCheck={false}
           onChange={(event) => { if (isPassword) props.onPassword(event.target.value); else props.onCode(event.target.value); }} disabled={props.busy}
           aria-invalid={!!props.errorText} aria-describedby={props.errorText ? `${id}-error` : undefined}
-          className="min-h-11 w-full rounded border px-3 text-base focus-visible:ring-2" />
+          className="min-h-11 w-full rounded border hover:bg-neutral-100 dark:hover:bg-neutral-800 px-3 text-base focus-visible:ring-2" />
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={props.onCancel} className="min-h-11 rounded border px-4 focus-visible:ring-2">{t('취소')}</button>
-          <button type="submit" disabled={props.busy} className="min-h-11 rounded bg-blue-700 px-4 text-white focus-visible:ring-2 disabled:opacity-50">
+          <button type="button" onClick={props.onCancel} className="min-h-11 rounded border hover:bg-neutral-100 dark:hover:bg-neutral-800 px-4 focus-visible:ring-2">{t('취소')}</button>
+          <button type="submit" disabled={props.busy} className="min-h-11 rounded bg-blue-700 hover:bg-blue-800 px-4 text-white focus-visible:ring-2 disabled:opacity-50">
             {props.busy ? (isPassword ? t('확인 중...') : t('인증 중...')) : (isPassword ? t('다음') : t('확인'))}
           </button>
         </div>
@@ -88,7 +91,7 @@ export function StepUpDialog(props: { open: boolean; onClose(): void; onSuccess(
     setBusy(true);
     setErrorText(null);
     const result = stage === 'password' ? await runReauth({
-      reauth: async (value) => { await reauthenticateOperator(value); },
+      reauth: async (value) => { await reauthenticateOperator(value, controller.current!.signal); },
       refreshToken: async () => {},
     }, password) : await runVerify({
       verify: async (value) => {

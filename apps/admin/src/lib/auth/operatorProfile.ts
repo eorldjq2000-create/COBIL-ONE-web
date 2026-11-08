@@ -25,6 +25,13 @@ export async function authRequest(path: string, token?: string, body?: Record<st
   if (!/^\/(user|logout\?scope=local|token\?grant_type=(password|refresh_token)|factors(?:\/[0-9a-f-]{36}(?:\/challenge|\/verify)?)?)$/.test(path)) {
     throw new OperatorError(400, 'INVALID_REQUEST');
   }
+  const allowedKeys = path === '/token?grant_type=password' ? ['email', 'password']
+    : path === '/token?grant_type=refresh_token' ? ['refresh_token']
+    : path === '/factors' ? ['factor_type', 'issuer']
+    : path.endsWith('/verify') ? ['challenge_id', 'code'] : [];
+  if (body && Object.keys(body).some((key) => !allowedKeys.includes(key))) {
+    throw new OperatorError(400, 'INVALID_REQUEST');
+  }
   let response: Response;
   try {
     response = await safeFetch(new URL(`/auth/v1${path}`, base), {
@@ -32,7 +39,7 @@ export async function authRequest(path: string, token?: string, body?: Record<st
       headers: { apikey: anon, ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
       // Auth 공급자에게 인증에 필요한 필드만 보낸다. 공용 감사에는 값이 기록되지 않는다.
-      allowedKeys: body ? Object.keys(body) : [],
+      allowedKeys,
     });
   } catch { throw new OperatorError(503, 'AUTH_UNAVAILABLE'); }
   if (!response.ok) {

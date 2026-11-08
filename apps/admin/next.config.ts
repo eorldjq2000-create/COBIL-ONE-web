@@ -1,9 +1,23 @@
 import type { NextConfig } from "next";
 import path from "path";
+import { realpathSync } from "node:fs";
+
+const repoRoot = path.resolve(__dirname, '../..');
+// Linked installs need explicit roots; normal installs stay inside the repository.
+const linkedRoots = Object.fromEntries([
+  ['sharedDependencies', path.join(repoRoot, 'node_modules')],
+  ['adminDependencies', path.join(__dirname, 'node_modules')],
+].flatMap(([name, directory]) => {
+  const target = realpathSync(directory);
+  return path.relative(repoRoot, target).startsWith('..') ? [[name, { path: target }]] : [];
+}));
 
 const nextConfig: NextConfig = {
   turbopack: {
-    root: path.resolve(__dirname, '../..'),
+    root: repoRoot,
+  },
+  experimental: {
+    turbopackAdditionalRoots: linkedRoots,
   },
   typescript: {
     ignoreBuildErrors: false,

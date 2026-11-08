@@ -1,174 +1,137 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { GET as GET_STATUS } from './status/route';
-import { POST as POST_VERIFY } from './verify/route';
-import { POST as POST_ENROLL } from './enroll/route';
-import { POST as POST_SETUP } from './setup/route';
-import { POST as POST_BACKUP } from './backup-codes/route';
-import { POST as POST_RESET } from './reset/route';
-import { generateTotpSecret, encryptMfaSecret, generateTotpToken, hashBackupCode } from '@/lib/auth/adminMfa';
-
-const { mockVerifyAdmin, mockLogAuditEvent, mockSetCustomClaims, mockGetUser, store } = vi.hoisted(() => ({
-  store: new Map<string, any>(),
-  mockVerifyAdmin: vi.fn(),
-  mockLogAuditEvent: vi.fn().mockResolvedValue(true),
-  mockSetCustomClaims: vi.fn().mockResolvedValue(undefined),
-  mockGetUser: vi.fn().mockResolvedValue({ customClaims: { existingClaim: 'ok' } }),
-}));
-
-vi.mock('@/lib/auth/verifyAdmin', async (orig) => ({ ...(await orig()), verifyAdmin: mockVerifyAdmin, logAuditEvent: mockLogAuditEvent }));
-vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUser: mockGetUser, setCustomUserClaims: mockSetCustomClaims }) }));
-vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: () => new Date(), delete: () => '__DEL__' } }));
-vi.mock('@/lib/rateLimit', () => ({ checkRateLimit: vi.fn().mockResolvedValue({ success: true }) }));
-
-const docOp = (p: string) => ({
-  get: async () => ({ exists: store.has(p), data: () => store.get(p) }),
-  set: async (d: any, o?: any) => store.set(p, { ...(o?.merge ? store.get(p) : {}), ...d }),
-  update: async (d: any) => store.set(p, { ...(store.get(p) || {}), ...d }),
-  delete: async () => store.delete(p),
-  collection: (sub: string) => ({ doc: (sid: string) => docOp(`${p}/${sub}/${sid}`) }),
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as jose from 'jose';
+import { POST as verify } from './verify/route';
+import { POST as enroll } from './enroll/route';
+import { GET as status } from './status/route';
+import { authRequest } from '../../../../lib/auth/operatorProfile';
+const db = vi.hoisted(() => ({ connect: vi.fn(), query: vi.fn(), release: vi.fn() }));
+vi.mock('../../../../../../../src/server/db/pool', () => ({ getPool: () => ({ connect: db.connect }) }));
+const uid = '7ce67bb3-d87e-4199-b2b1-af58be569410';
+const operatorId = '1b26b3c4-e6e5-4cec-8042-9e5141ece13b';
+const factorId = 'ee68d920-6624-4baf-8608-a3b8fe1425b5';
+const issuer = 'https://auth.operator.test';
+let privateKey: jose.KeyLike;
+let access: string;
+let fresh: string;
+let recorded: boolean;
+let fetchMock: ReturnType<typeof vi.fn>;
+const originalEnv = { ...process.env };
+async function token(claims: Record<string, unknown> = {}) {
+  return new jose.SignJWT({ sub: uid, iss: issuer, aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 600,
+    aal: 'aal2', amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) }], ...claims })
+    .setProtectedHeader({ alg: 'RS256' }).sign(privateKey);
+}
+const req = (body: unknown = { factorId, code: '123456' }, endpoint = 'verify') => new Request(`http://localhost/api/admin/mfa/${endpoint}`, {
+  method: 'POST', headers: { authorization: `Bearer ${access}` }, body: JSON.stringify(body),
 });
-
-let txQueue = Promise.resolve();
-vi.mock('@/lib/firebase-admin', () => ({
-  getAdminApp: vi.fn(),
-  adminDb: {
-    collection: (col: string) => ({ doc: (id: string) => docOp(`${col}/${id}`) }),
-    runTransaction: async (fn: any) => {
-      let hasWritten = false;
-      const res = txQueue.then(() => fn({
-        get: async (r: any) => { if (hasWritten) throw new Error('Firestore: get after write'); return r.get(); },
-        update: (r: any, d: any) => { hasWritten = true; return r.update(d); },
-        set: (r: any, d: any, o?: any) => { hasWritten = true; return r.set(d, o); },
-      }));
-      txQueue = res.catch(() => {});
-      return res;
-    },
-  },
-}));
-
-describe('Admin MFA API test suite (SPEC §10 / PLAN batch 1b)', () => {
-  const secretKey = '0123456789abcdef0123456789abcdef';
-  const reqJson = (url: string, body?: any) =>
-    new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    store.clear();
-    process.env.ADMIN_MFA_ENCRYPTION_SECRET = secretKey;
-    mockVerifyAdmin.mockResolvedValue({ uid: 'u1', email: 'admin@cobil.kr', role: 'admin', superAdmin: false, authTime: 1700000000, mfa: { outcome: 'challenge' } });
+beforeAll(async () => {
+  const keys = await jose.generateKeyPair('RS256');
+  privateKey = keys.privateKey;
+  process.env.AUTH_PUBLIC_KEY_PEM = await jose.exportSPKI(keys.publicKey);
+  process.env.SUPABASE_JWT_ISSUER = issuer;
+  process.env.SUPABASE_URL = issuer;
+  process.env.SUPABASE_ANON_KEY = 'test-public-anon';
+  delete process.env.SUPABASE_JWKS_URL;
+});
+afterAll(() => { process.env = originalEnv; });
+beforeEach(async () => {
+  recorded = true;
+  access = await token({ aal: 'aal1', amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }] });
+  fresh = await token();
+  db.connect.mockReset().mockResolvedValue(db);
+  db.query.mockReset().mockImplementation(async (sql: string) => sql.includes('resolve_identity') ? {
+    rows: [{ identity: { operator: { id: operatorId, status: 'ACTIVE' }, memberships: [] } }],
+  } : { rows: [{ recorded }] });
+  fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+    const path = new URL(url).pathname;
+    if (path === '/auth/v1/user') return Response.json({ id: uid, factors: [{ id: factorId, factor_type: 'totp', status: 'verified' }] });
+    if (path.endsWith('/challenge')) return Response.json({ id: factorId });
+    if (path.endsWith('/verify')) return Response.json({ access_token: fresh, refresh_token: 'test-refresh' });
+    throw new Error('UNEXPECTED_PROVIDER_REQUEST');
   });
-
-  afterEach(() => { process.env.ADMIN_MFA_ENCRYPTION_SECRET = secretKey; });
-
-  it('1. verify: 미인증 401 / env 미설정 503 / 틀린 코드 400 & claims 0회', async () => {
-    mockVerifyAdmin.mockRejectedValueOnce(new Error('AUTH_MISSING'));
-    expect((await POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: '123456' }))).status).toBe(401);
-    delete process.env.ADMIN_MFA_ENCRYPTION_SECRET;
-    expect((await POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: '123456' }))).status).toBe(503);
-    process.env.ADMIN_MFA_ENCRYPTION_SECRET = secretKey;
-    const totpSec = generateTotpSecret();
-    store.set('Admins/u1/Private/mfa', { secret_enc: encryptMfaSecret(totpSec), fail_count: 0 });
-    expect((await POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: '000000' }))).status).toBe(400);
-    expect(mockSetCustomClaims).not.toHaveBeenCalled();
-    expect(store.get('Admins/u1/Private/mfa').fail_count).toBe(1);
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => vi.unstubAllGlobals());
+describe('real JWT and safeFetch through the full TOTP boundary', () => {
+  it('promotes only from a signed fresh provider session, with HttpOnly cookies and a PG audit', async () => {
+    const response = await verify(req());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ aal: 'aal2', operatorMfaOk: true, refreshToken: true });
+    expect(response.cookies.get('cobil_operator_access')?.httpOnly).toBe(true);
+    expect(response.cookies.get('cobil_operator_access')?.sameSite).toBe('strict');
+    expect(response.cookies.get('cobil_operator_refresh')?.httpOnly).toBe(true);
+    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('record_operator_audit'), [operatorId, null, 'ADMIN_MFA_VERIFY', true]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(String(fetchMock.mock.calls[2][1].body))).toEqual({ challenge_id: factorId, code: '123456' });
   });
-
-  it('2. verify: 성공 시 claim 1회(보존) & 실패 누적 10회 잠금(429) & 재사용 차단', async () => {
-    const totpSec = generateTotpSecret();
-    const curStep = Math.floor(Date.now() / 30000);
-    const validCode = generateTotpToken(totpSec, curStep);
-    store.set('Admins/u1/Private/mfa', { secret_enc: encryptMfaSecret(totpSec), fail_count: 0, last_totp_step: 0 });
-    expect((await POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: validCode }))).status).toBe(200);
-    expect(mockSetCustomClaims).toHaveBeenCalledWith('u1', expect.objectContaining({ existingClaim: 'ok', admin_mfa_auth_time: 1700000000 }));
-    expect(store.get('Admins/u1/Private/mfa').fail_count).toBe(0);
-    expect((await POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: validCode }))).status).toBe(400);
-    store.set('Admins/u1/Private/mfa', { secret_enc: encryptMfaSecret(totpSec), fail_count: 9 });
-    expect((await POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: '000000' }))).status).toBe(429);
-    mockSetCustomClaims.mockClear();
-    expect((await POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: generateTotpToken(totpSec, curStep + 1) }))).status).toBe(429);
-    expect(mockSetCustomClaims).not.toHaveBeenCalled();
+  it('uses the same complete protocol for enrollment', async () => {
+    const response = await enroll(req(undefined, 'enroll'));
+    expect(response.status).toBe(200);
+    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('record_operator_audit'), [operatorId, null, 'ADMIN_MFA_ENROLL', true]);
   });
-
-  it('2-1. 동시 실패 10건(트랜잭션 목, 쓰기 뒤 get 이면 throw) -> fail_count 10 & 잠금', async () => {
-    const totpSec = generateTotpSecret();
-    store.set('Admins/u1/Private/mfa', { secret_enc: encryptMfaSecret(totpSec), fail_count: 0 });
-    const reqs = Array.from({ length: 10 }, () => POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: '000000' })));
-    const results = await Promise.all(reqs);
-    expect(results.some((r) => r.status === 429)).toBe(true);
-    expect(store.get('Admins/u1/Private/mfa').fail_count).toBe(10);
-    expect(store.get('Admins/u1/Private/mfa').locked_until).toBeDefined();
+  it.each([{}, null, { factorId, code: '' }, { factorId, code: 'backup-code-123' }, { factorId, code: '123456', extra: true }])('rejects invalid input without a provider call: %j', async (body) => {
+    expect((await verify(req(body))).status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
-
-  it('2-2. 같은 TOTP 스텝 두 번(동시 호출 포함) -> 두 번째 거부', async () => {
-    const totpSec = generateTotpSecret();
-    const curStep = Math.floor(Date.now() / 30000);
-    const validCode = generateTotpToken(totpSec, curStep);
-    store.set('Admins/u1/Private/mfa', { secret_enc: encryptMfaSecret(totpSec), fail_count: 0, last_totp_step: 0 });
-    const [r1, r2] = await Promise.all([
-      POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: validCode })),
-      POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: validCode })),
-    ]);
-    expect([r1.status, r2.status].sort()).toEqual([200, 400]);
+  it('rejects a factor belonging to another account', async () => {
+    expect((await verify(req({ factorId: operatorId, code: '123456' }))).status).toBe(400);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
-
-  it('3. verify: 백업코드 1회용 소모 & 동일 코드 재시도 400', async () => {
-    const totpSec = generateTotpSecret();
-    const rawBackup = 'A1B2C3D4E5';
-    store.set('Admins/u1/Private/mfa', { secret_enc: encryptMfaSecret(totpSec), backup_code_hashes: [hashBackupCode(rawBackup)], fail_count: 0 });
-    expect((await POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: rawBackup }))).status).toBe(200);
-    expect(store.get('Admins/u1/Private/mfa').backup_code_hashes.length).toBe(0);
-    expect((await POST_VERIFY(reqJson('http://localhost/api/admin/mfa/verify', { code: rawBackup }))).status).toBe(400);
+  it('rejects a mismatched provider user before challenge', async () => {
+    fetchMock.mockImplementationOnce(async () => Response.json({ id: operatorId, factors: [] }));
+    expect((await verify(req())).status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
-
-  it('4. enroll: pending 없음 400 / 만료 400 / 틀린 코드 400 & 쓰기 0 / 성공 시 해시만 저장', async () => {
-    expect((await POST_ENROLL(reqJson('http://localhost/api/admin/mfa/enroll', { code: '123456' }))).status).toBe(400);
-    const totpSec = generateTotpSecret();
-    store.set('Admins/u1/Private/mfa', { pending_secret_enc: encryptMfaSecret(totpSec), pending_created_at: new Date(Date.now() - 700000) });
-    expect((await POST_ENROLL(reqJson('http://localhost/api/admin/mfa/enroll', { code: '123456' }))).status).toBe(400);
-    store.set('Admins/u1/Private/mfa', { pending_secret_enc: encryptMfaSecret(totpSec), pending_created_at: new Date() });
-    store.set('Admins/u1', { mfa_enabled: false });
-    expect((await POST_ENROLL(reqJson('http://localhost/api/admin/mfa/enroll', { code: '000000' }))).status).toBe(400);
-    expect(store.get('Admins/u1').mfa_enabled).toBe(false);
-    const curCode = generateTotpToken(totpSec, Math.floor(Date.now() / 30000));
-    const resOk = await POST_ENROLL(reqJson('http://localhost/api/admin/mfa/enroll', { code: curCode }));
-    expect(resOk.status).toBe(200);
-    const body = await resOk.json();
-    expect(body.backupCodes.length).toBe(10);
-    expect(store.get('Admins/u1').mfa_enabled).toBe(true);
-    expect(store.get('Admins/u1/Private/mfa').backup_code_hashes.includes(body.backupCodes[0])).toBe(false);
+  it.each([
+    { aal: 'aal1' }, { sub: operatorId }, { amr: [] },
+    { amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) - 301 }] },
+    { amr: [{ method: 'totp', timestamp: Math.floor(Date.now() / 1000) + 61 }] },
+  ])('rejects stale, forged-level or switched-account provider sessions: %j', async (claims) => {
+    fresh = await token(claims);
+    const response = await verify(req());
+    expect(response.status).toBe(403);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(db.query.mock.calls.some(([sql]) => sql.includes('record_operator_audit'))).toBe(false);
   });
-
-  it('5. setup & backup-codes & status: 등록자 outcome!=ok 시 401 / 정상 시 비밀 발급 및 백업코드 재발급', async () => {
-    const resStatus = await GET_STATUS(new Request('http://localhost/api/admin/mfa/status'));
-    expect(resStatus.status).toBe(200);
-    expect((await resStatus.json()).outcome).toBeDefined();
-    store.set('Admins/u1', { mfa_enabled: true });
-    expect((await POST_SETUP(reqJson('http://localhost/api/admin/mfa/setup'))).status).toBe(401);
-    mockVerifyAdmin.mockResolvedValueOnce({ uid: 'u1', email: 'a@cobil.kr', superAdmin: false, mfa: { outcome: 'ok' } });
-    const resSetup = await POST_SETUP(reqJson('http://localhost/api/admin/mfa/setup'));
-    expect(resSetup.status).toBe(200);
-    expect((await resSetup.json()).secret).toBeDefined();
-    mockVerifyAdmin.mockResolvedValueOnce({ uid: 'u1', email: 'a@cobil.kr', superAdmin: false, mfa: { outcome: 'challenge' } });
-    expect((await POST_BACKUP(reqJson('http://localhost/api/admin/mfa/backup-codes'))).status).toBe(401);
-    mockVerifyAdmin.mockResolvedValueOnce({ uid: 'u1', email: 'a@cobil.kr', superAdmin: false, mfa: { outcome: 'ok' } });
-    store.set('Admins/u1/Private/mfa', { secret_enc: 'dummy_enc' });
-    const resBackup = await POST_BACKUP(reqJson('http://localhost/api/admin/mfa/backup-codes'));
-    expect(resBackup.status).toBe(200);
-    expect((await resBackup.json()).backupCodes.length).toBe(10);
+  it('records wrong-code failures without setting a session', async () => {
+    fetchMock.mockImplementation(async (url: string) => new URL(url).pathname === '/auth/v1/user'
+      ? Response.json({ id: uid, factors: [{ id: factorId, factor_type: 'totp', status: 'verified' }] })
+      : Response.json({ error: 'private provider details' }, { status: 400 }));
+    const response = await verify(req());
+    expect(response.status).toBe(400);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('record_operator_audit'), [operatorId, null, 'ADMIN_MFA_VERIFY_FAIL', false]);
   });
-
-  it('6. reset: 비 superAdmin 403 / 본인 403 / superAdmin -> 삭제 & mfa_enabled false & 감사 1회', async () => {
-    mockVerifyAdmin.mockResolvedValueOnce({ uid: 'u1', email: 'a@cobil.kr', superAdmin: false, mfa: { outcome: 'ok' } });
-    expect((await POST_RESET(reqJson('http://localhost/api/admin/mfa/reset', { targetUid: 'u2' }))).status).toBe(403);
-    mockVerifyAdmin.mockResolvedValueOnce({ uid: 'u1', email: 'a@cobil.kr', superAdmin: true, mfa: { outcome: 'ok' } });
-    expect((await POST_RESET(reqJson('http://localhost/api/admin/mfa/reset', { targetUid: 'u1' }))).status).toBe(403);
-    mockVerifyAdmin.mockResolvedValueOnce({ uid: 'u1', email: 'a@cobil.kr', superAdmin: true, mfa: { outcome: 'ok' } });
-    store.set('Admins/u2', { mfa_enabled: true });
-    store.set('Admins/u2/Private/mfa', { secret_enc: 'enc' });
-    const resReset = await POST_RESET(reqJson('http://localhost/api/admin/mfa/reset', { targetUid: 'u2' }));
-    expect(resReset.status).toBe(200);
-    expect(store.has('Admins/u2/Private/mfa')).toBe(false);
-    expect(store.get('Admins/u2').mfa_enabled).toBe(false);
-    expect(mockLogAuditEvent).toHaveBeenCalledWith('ADMIN_MFA_RESET', expect.anything(), { targetUid: 'u2' });
+  it('fails closed if the failure audit cannot be recorded', async () => {
+    recorded = false;
+    fetchMock.mockResolvedValue(Response.json({ error: 'wrong code' }, { status: 400 }));
+    expect((await verify(req())).status).toBe(503);
+  });
+  it('does not set AAL2 cookies if the success audit fails', async () => {
+    recorded = false;
+    const response = await verify(req());
+    expect(response.status).toBe(503);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(db.query).toHaveBeenLastCalledWith('ROLLBACK');
+  });
+  it('preserves provider rate limiting without pretending to implement a local lockout', async () => {
+    fetchMock.mockResolvedValue(Response.json({}, { status: 429 }));
+    expect((await verify(req())).status).toBe(429);
+  });
+  it('generalizes a network failure and never returns a secret', async () => {
+    fetchMock.mockRejectedValue(new Error('private network details'));
+    const response = await verify(req());
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: 'AUTH_UNAVAILABLE' });
+  });
+  it('does not treat a factor lookup failure as enrollment or access permission', async () => {
+    fetchMock.mockResolvedValue(Response.json({}, { status: 500 }));
+    const response = await status(new Request('http://localhost/api/admin/mfa/status', { headers: { authorization: `Bearer ${access}` } }));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: 'AUTH_UNAVAILABLE' });
+  });
+  it('rejects unsupported auth paths without an outbound request', async () => {
+    await expect(authRequest('/admin/users')).rejects.toMatchObject({ status: 400 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

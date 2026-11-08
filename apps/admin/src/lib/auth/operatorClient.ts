@@ -12,6 +12,7 @@ const requests = new Set<AbortController>();
 let revision = 0;
 let profileFlight: Promise<OperatorProfile> | null = null;
 let refreshFlight: Promise<OperatorProfile> | null = null;
+let signedOut = false;
 
 export function invalidateOperatorRequests() {
   revision++;
@@ -57,6 +58,7 @@ function profile(data: any): OperatorProfile {
 }
 
 export function refreshOperatorSession() {
+  if (signedOut) return Promise.reject(new OperatorClientError(401, 'AUTH_MISSING'));
   if (!refreshFlight) {
     const pending = operatorRequest('/api/v2/operator/me', { method: 'POST', body: JSON.stringify({ action: 'refresh' }) }).then(profile);
     refreshFlight = pending;
@@ -66,6 +68,7 @@ export function refreshOperatorSession() {
 }
 
 export function getOperatorProfile() {
+  if (signedOut) return Promise.reject(new OperatorClientError(401, 'AUTH_MISSING'));
   if (!profileFlight) {
     const pending = operatorRequest('/api/v2/operator/me').catch((error) => {
       if (error instanceof OperatorClientError && error.status === 401) return refreshOperatorSession();
@@ -82,17 +85,19 @@ export async function signInOperator(email: string, password: string) {
   const result = profile(await operatorRequest('/api/v2/operator/me', {
     method: 'POST', body: JSON.stringify({ action: 'signin', email, password }),
   }));
+  signedOut = false;
   emit();
   return result;
 }
 
-export async function reauthenticateOperator(password: string) {
+export async function reauthenticateOperator(password: string, signal?: AbortSignal) {
   return profile(await operatorRequest('/api/v2/operator/me', {
-    method: 'POST', body: JSON.stringify({ action: 'reauth', password }),
+    method: 'POST', signal, body: JSON.stringify({ action: 'reauth', password }),
   }));
 }
 
 export async function logoutOperator() {
+  signedOut = true;
   invalidateOperatorRequests();
   window.dispatchEvent(new Event('operator-logout'));
   try { await operatorRequest('/api/auth/logout', { method: 'POST', body: '{}' }); }
