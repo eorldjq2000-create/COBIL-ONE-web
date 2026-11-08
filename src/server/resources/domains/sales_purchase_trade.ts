@@ -9,6 +9,7 @@ import {
   reqText,
   krw,
   num,
+  json,
   currency,
 } from './sales_purchase_common';
 
@@ -16,7 +17,6 @@ import {
 // source_hash(bytea)는 createSchema 에서 제외하고 응답에서도 숨긴다.
 const tradeDocument: ResourceDef = {
   name: 'trade-documents',
-  readOnly: true,
   table: 'trade_document',
   resourceType: 'trade_document',
   hiddenColumns: ['source_hash', 'extracted_fields'],
@@ -25,6 +25,7 @@ const tradeDocument: ResourceDef = {
       trade_type: z.enum(['IMPORT', 'EXPORT']),
       document_type: reqText(),
       file_object_id: uuid().optional().nullable(),
+      extracted_fields: json().optional().nullable(),
     },
     ['trade_type']
   ),
@@ -102,13 +103,15 @@ const importShipment: ResourceDef = {
   initialStatus: 'PLANNED',
   transitions: {
     PLANNED: ['SHIPPED'],
+    SHIPPED: ['CUSTOMS_CLEARED'],
+    CUSTOMS_CLEARED: ['RECEIVED'],
+    RECEIVED: ['SETTLED'],
   },
   cancellable: true,
 };
 
 const customsDeclaration: ResourceDef = {
   name: 'customs-declarations',
-  readOnly: true,
   table: 'customs_declaration',
   resourceType: 'customs_declaration',
   ...schemas(
@@ -134,7 +137,6 @@ const customsDeclaration: ResourceDef = {
 
 const landedCost: ResourceDef = {
   name: 'landed-costs',
-  readOnly: true,
   table: 'landed_cost',
   resourceType: 'landed_cost',
   ...schemas(

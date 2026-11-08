@@ -176,3 +176,91 @@ Test Files  48 passed (48)
    - `src/app/api/v2/edi/...` 라우트 핸들러 및 `tests/pg/w4_t_*.test.ts`에서 정상 소비됨을 확인.
 3. 외부 소비자 미확인 표기:
    - `partners-recruiting` 등 외부 저장소 소비자는 모노레포 외부에 위치하므로 미확인 상태로 유지하며, 소비자가 0이라고 단정하거나 기존 파일을 임의 삭제하지 않음.
+
+---
+
+## 7. 보정 (attempt 3) 실행 내역 및 판정표
+
+### 1) 실행 전 11건(12건) 실패 원문 로그
+```text
+ FAIL  tests/pg/pgr3_2_registry.test.ts > PGR3-2: 영업·구매·무역 등록 전수 검사 > ⓐ 지도 5·6·19절 테이블 = 등록 ∪ 제외, 이름 중복 0, resourceType = table, readOnly 목록 일치
+AssertionError: expected [ 'customs_declaration', …(9) ] to deeply equal [ 'landed_cost_allocation', …(6) ]
+
+ FAIL  tests/pg/pgr3_2_registry.test.ts > PGR3-2: 영업·구매·무역 등록 전수 검사 > ⓕ 전이 간선 = 지도 상태 줄, 상태가 check·기본값과 일치, documentType 은 document_no 와 짝
+AssertionError: import_shipment: expected [ 'PLANNED>SHIPPED' ] to deeply equal [ 'CUSTOMS_CLEARED>RECEIVED', …(3) ]
+
+ FAIL  tests/pg/pgr3_9_flow.test.ts > PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테스트 > 31절 포털·EDI: edi-documents 전체 생명주기 흐름 > 생성 201: edi-documents가 정상 등록된다
+AssertionError: expected 405 to be 201
+
+ FAIL  tests/pg/pgr3_9_flow.test.ts > PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테스트 > 31절 포털·EDI: edi-documents 전체 생명주기 흐름 > 목록 200 및 단건 200 조회
+AssertionError: expected 404 to be 200
+
+ FAIL  tests/pg/pgr3_9_flow.test.ts > PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테스트 > 31절 포털·EDI: edi-documents 전체 생명주기 흐름 > 수정 200: PATCH로 schema_version 변경
+AssertionError: expected 405 to be 200
+
+ FAIL  tests/pg/pgr3_9_flow.test.ts > PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테스트 > 31절 포털·EDI: edi-documents 전체 생명주기 흐름 > 상태 전이 200 및 불허 전이 400
+AssertionError: expected 405 to be 200
+
+ FAIL  tests/pg/pgr3_9_flow.test.ts > PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테스트 > 31절 포털·EDI: edi-documents 전체 생명주기 흐름 > 취소 200
+AssertionError: expected 405 to be 200
+
+ FAIL  tests/pg/pgr8_r4_edi_partners.test.ts > PGR8-R4: edi-partners 자원 및 열 보강 테스트 > 1. 생성 201: 통신 방식, 식별자, format, require_lot, secret_ref 포함하여 생성
+AssertionError: expected 400 to be 201
+
+ FAIL  tests/pg/pgr8_r4_edi_partners.test.ts > PGR8-R4: edi-partners 자원 및 열 보강 테스트 > 2. 목록 200: 목록 응답에 새 열들이 나오고 secret_ref는 제외됨
+AssertionError: expected undefined to be defined
+
+ FAIL  tests/pg/pgr8_r4_edi_partners.test.ts > PGR8-R4: edi-partners 자원 및 열 보강 테스트 > 3. 상세 200: 상세 조회 시에도 secret_ref는 응답에 미노출
+AssertionError: expected 404 to be 200
+
+ FAIL  tests/pg/pgr8_r4_edi_partners.test.ts > PGR8-R4: edi-partners 자원 및 열 보강 테스트 > 4. 수정(PATCH) 200: 전송 방식 및 식별자 수정 가능
+AssertionError: expected 404 to be 200
+```
+
+### 2) 실패 항목별 원인 판정 및 조치표
+| 시험:줄 | 실패 원인 | 판정 (회귀 / 의도된 변경) | 조치 내용 |
+|---|---|---|---|
+| `pgr3_2_registry.test.ts:122` | `sales_purchase_trade.ts`에서 계약 지시 없이 `customs_declaration`, `landed_cost`, `trade_document`에 `readOnly: true`가 설정됨 | **회귀** (계약 불일치) | `sales_purchase_trade.ts`의 `readOnly` 설정을 제거하여 원복 (시험 파일 불변) |
+| `pgr3_2_registry.test.ts:165` | `sales_purchase_trade.ts`에서 `import_shipment`의 상태 전이 간선 3개가 임의 삭제됨 | **회귀** (계약 불일치) | `sales_purchase_trade.ts`의 `transitions`에 `SHIPPED>CUSTOMS_CLEARED`, `CUSTOMS_CLEARED>RECEIVED`, `RECEIVED>SETTLED` 간선 복원 (시험 파일 불변) |
+| `pgr8_r4_edi_partners.test.ts:75` | `subscription_ai_portal_edi.ts`의 `createSchema`에서 `schema_version`, `secret_ref`가 제외되고, `partnerConfig`가 빈 객체 `{}`로 제한되어 유효 SFTP 파라미터가 400 거부됨 | **회귀** (계약 line 90 할 일 2번 3항 및 line 139) | `schemas.ts`에 유효 SFTP 필드를 허용하고 비밀값(`password` 등)을 엄격 배제하는 strict `sftpConfig`, `vanConfig`를 정의하고 `subscription_ai_portal_edi.ts` 스키마 및 `hiddenColumns: ['secret_ref']` 원복 (시험 파일 불변) |
+| `pgr8_r4_edi_partners.test.ts:107` | 1번 생성 실패(400)에 따른 타겟 데이터 미발견 | **회귀** | 1번 조치로 연쇄 해결 (시험 파일 불변) |
+| `pgr8_r4_edi_partners.test.ts:129` | 1번 생성 실패(400)에 따른 단건 상세 조회 404 | **회귀** | 1번 조치로 연쇄 해결 (시험 파일 불변) |
+| `pgr8_r4_edi_partners.test.ts:154` | 1번 생성 실패(400)에 따른 수정 요청 404 | **회귀** | 1번 조치로 연쇄 해결 (시험 파일 불변) |
+| `pgr3_9_flow.test.ts:272` | 범용 자원 API `POST /api/v2/r/edi-documents` 호출 시 `readOnly` 정책으로 인해 405 반환 | **의도된 변경** (계약 line 88 할 일 2번 1항, line 97 10항, line 140 인용) | 범용 API 쓰기 405 + DB 쓰기 0건 단언으로 갱신하고, 전용 수신 경로(`POST /api/v2/edi/documents/receive`) 503 Fail-Closed 단언 및 후속 검사용 DB 시드 주입 |
+| `pgr3_9_flow.test.ts:303` | 생성 405 차단으로 `ediDocId` 미발급에 따른 404 | **의도된 변경** 연계 | 시드된 `ediDocId`를 통해 범용 GET 목록 200 및 단건 200 조회 단언 보존 |
+| `pgr3_9_flow.test.ts:322` | 범용 자원 API `PATCH /api/v2/r/edi-documents/[id]` 호출 시 405 반환 | **의도된 변경** (계약 line 97 10항 인용) | 범용 PATCH 405 차단 및 DB 불변(schema_version, row_version 미변경) 단언으로 갱신 |
+| `pgr3_9_flow.test.ts:340` | 범용 자원 API `POST .../transition` 호출 시 405 반환 | **의도된 변경** (계약 line 97 10항 인용) | 범용 transition 405 차단 및 DB 상태 불변 단언, 전용 검증 경로(`POST /api/v2/edi/documents/[id]/validate`) 검사 추가 |
+| `pgr3_9_flow.test.ts:369` | 범용 자원 API `POST .../cancel` 호출 시 405 반환 | **의도된 변경** (계약 line 97 10항 인용) | 범용 cancel 405 차단 및 DB cancelled_at null 불변 단언으로 갱신 |
+
+### 3) 최종 검증 명령 실행 결과 (포그라운드)
+
+#### (1) 대상 3개 시험 스위트 재검증
+- **명령**: `npx.cmd vitest run -c vitest.pg.config.mts tests/pg/pgr3_2_registry.test.ts tests/pg/pgr3_9_flow.test.ts tests/pg/pgr8_r4_edi_partners.test.ts`
+- **결과**: exit code 0
+```text
+Test Files  3 passed (3)
+     Tests  28 passed (28)
+  Duration  6.86s
+```
+
+#### (2) W4 전용 HTTP/PG 시험 5개 스위트 재검증
+- **명령**: `npx.cmd vitest run -c vitest.pg.config.mts tests/pg/w4_t_edi.test.ts tests/pg/w4_t_imports.test.ts tests/pg/w4_t_trade_documents.test.ts tests/pg/w4_t_outbox.test.ts tests/pg/w4_t_http.test.ts`
+- **결과**: exit code 0
+```text
+Test Files  5 passed (5)
+     Tests  28 passed (28)
+  Duration  9.33s
+```
+
+#### (3) TypeScript 컴파일 검사
+- **명령**: `npx.cmd tsc --noEmit -p .`
+- **결과**: exit code 0 (0 errors)
+
+#### (4) 하네스 보안 및 무결성 가드
+- `node scripts/harness/client-secret-guard.mjs` -> PASS
+- `node scripts/harness/error-leak-guard.mjs` -> 매치 94 (기준선 94), PASS
+- `node scripts/harness/line-guard.mjs` -> 200줄 초과 파일 개수 0 (기준선 0), PASS
+- `node scripts/harness/kst-guard.mjs` -> PASS
+- `node scripts/harness/direct-fetch-ratchet.mjs` -> PASS
+- `node scripts/harness/firebase-ratchet.mjs` -> PASS
+

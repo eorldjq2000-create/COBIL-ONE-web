@@ -1,15 +1,16 @@
 import { z } from 'zod';
 import type { ResourceDef } from '../types';
 import { uuid, text, ts, int, json, date } from './subscription_ai_portal_zod';
-import { partnerConfig } from '@/server/edi/w4/schemas';
+import { sftpConfig, vanConfig } from '@/server/edi/w4/schemas';
 
 export const ediResources: ResourceDef[] = [
   {
     name: 'edi-partners',
     table: 'edi_partner',
     resourceType: 'edi_partner',
+    requireMfa: true,
     cancellable: true,
-    hiddenColumns: ['secret_ref', 'mapping', 'carrier_map', 'sftp', 'van', 'setup_fee', 'counters', 'last_test'],
+    hiddenColumns: ['secret_ref'],
     createSchema: z
       .object({
         party_id: uuid(),
@@ -21,10 +22,14 @@ export const ediResources: ResourceDef[] = [
         format: z.enum(['X12_004010', 'CUSTOM']).default('X12_004010'),
         require_lot: z.boolean().default(false),
         default_branch_uid: text().optional().nullable(),
-        mapping: partnerConfig.optional().nullable(),
-        carrier_map: partnerConfig.optional().nullable(),
-        sftp: partnerConfig.optional().nullable(),
-        van: partnerConfig.optional().nullable(),
+        mapping: json().optional().nullable(),
+        carrier_map: json().optional().nullable(),
+        sftp: sftpConfig.optional().nullable(),
+        van: vanConfig.optional().nullable(),
+        setup_fee: json().optional().nullable(),
+        counters: json().optional().nullable(),
+        last_test: json().optional().nullable(),
+        secret_ref: text().optional().nullable(),
         archived_at: ts().optional().nullable(),
       })
       .strict(),
@@ -37,10 +42,14 @@ export const ediResources: ResourceDef[] = [
         format: z.enum(['X12_004010', 'CUSTOM']).optional(),
         require_lot: z.boolean().optional(),
         default_branch_uid: text().optional().nullable(),
-        mapping: partnerConfig.optional().nullable(),
-        carrier_map: partnerConfig.optional().nullable(),
-        sftp: partnerConfig.optional().nullable(),
-        van: partnerConfig.optional().nullable(),
+        mapping: json().optional().nullable(),
+        carrier_map: json().optional().nullable(),
+        sftp: sftpConfig.optional().nullable(),
+        van: vanConfig.optional().nullable(),
+        setup_fee: json().optional().nullable(),
+        counters: json().optional().nullable(),
+        last_test: json().optional().nullable(),
+        secret_ref: text().optional().nullable(),
         archived_at: ts().optional().nullable(),
       })
       .strict(),
