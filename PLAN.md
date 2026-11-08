@@ -111,7 +111,9 @@ owns:
   - "REPORT_W4_F-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/finance src/server/engines src/server/resources/domains src/app/api/v2 tests/pg/fixtures scripts/harness 및 rg -n -e createSalesJournalEntry -e 'export const' src/server/finance/createSalesJournalEntry.ts src/app/api/v2/journal-entries/route.ts src/app/api/v2/shipments/route.ts 로 GET 전용과 매출전표 쓰기를 확인했다. Get-Content로 전표/회계 자원과 기존 마감 트리거를 읽었다. finance/w4 및 추가 route, journal-entry.ts target, w4 시험/보고서는 신규 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native src/server/finance src/server/engines/bankrec src/server/engines/budget src/server/engines/depreciation src/server/engines/openitem src/server/engines/vat && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "코덱스가 사용 한도로 두 번 중단(01:16·06:15). 작업물은 wip 커밋에 누적. 최종 검증 전."
 open:
   - "수기 헤더+행 POST·대차·확정·역분개·마감월 수정 거부의 HTTP+PG는 필수다. PG/기간 SQL·C 등록 부재로 SKIP하여 F-S 통과를 선언할 수 없다."
   - "L 출하 함수는 F 단독 수정이며 H 급여/N 원가 전표 DTO를 먼저 동결한다. C의 기간 경합/RLS/SQL·import/송신과 X 외부 실행기, 실제 은행/세무 제공업체 연결은 합류 검증 전 미확인이다."
@@ -185,3 +187,10 @@ REPORT에 DTO·메서드·상태·오류 코드·권한·호출부·C 제출안�
 Firebase 전체 시작/종료 수치와 이 owns의 제거 집합을 분리한다. S는 U 화면 연결·R 삭제 완료를 뜻하지 않는다. 필수 흐름 미실행·공유 변경 미합류면 부분/차단이다.
 서버 연결 이정표 최종 승인은 클로드 주관 security-audit run-1~3 순차 완료와 각 두 검증기 통과 후다. 실제 서비스 자격증명·개인정보를 시험 산출물에 저장하지 않는다.
 
+
+
+## 이어받기 (attempt 2, 안티) — 이 절만 하면 된다
+앞선 코덱스가 사용 한도로 중단한 작업을 이어받는다. 설계 문서는 읽지 마라.
+1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 할 일 중 남은 항목만 끝까지 구현한다.
+2. 시험은 실제 HTTP+PG 로. Playwright 가 있다면 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
+3. 단위 전체 `npx vitest run`·src/server·PG 전체·tsc·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
