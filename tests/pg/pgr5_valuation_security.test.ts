@@ -54,8 +54,8 @@ describe('PGR5 valuation permission and tenant boundaries', () => {
       WHERE company_id=$2 AND member_id=$3`, [env.seed.branchAId, env.seed.companyAId, env.seed.memberAId]);
     expect((await run(env)).status).toBe(200);
     const before = await counts(env);
-    // 0031에서 타 지점 헤더 전송 시 begin_request가 예외(P0001)를 발생시켜 라우트가 500 거부(쓰기 0) 반환
-    expect((await run(branch)).status).toBe(500);
+    // 0031에서 타 지점 헤더 전송 시 begin_request가 42501 예외를 발생시켜 라우트가 403 FORBIDDEN 거부(쓰기 0) 반환
+    expect((await run(branch)).status).toBe(403);
     const noBranch = request(env);
     noBranch.headers.delete('x-branch-id');
     expect((await POST(noBranch)).status).toBe(403);

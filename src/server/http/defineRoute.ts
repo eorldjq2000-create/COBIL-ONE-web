@@ -163,13 +163,14 @@ export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefini
       if (definition.beforeTx) return await withHookSession(dbContext, isWrite ? idempotencyKey : null, run);
       return await run(definition.readOnly ? withReadRequest : withRequest);
     } catch (err: any) {
-      if (err instanceof HttpError) {
-        return formatErrorResponse(err.status, err.code, err.message);
+      const e = err?.code === '42501' ? new HttpError(403, 'FORBIDDEN', '해당 리소스 또는 지점에 대한 접근 권한이 없습니다') : err;
+      if (e instanceof HttpError) {
+        return formatErrorResponse(e.status, e.code, e.message);
       }
-      if (err.code === '23505' || err.code === '23514' || /negative|가용량|재고/i.test(err.message)) {
+      if (e.code === '23505' || e.code === '23514' || /negative|가용량|재고/i.test(e.message)) {
         return formatErrorResponse(409, 'CONFLICT', '재고 부족 또는 비즈니스 제약조건 위반입니다');
       }
-      console.error('[defineRoute] unhandled', { code: err?.code });
+      console.error('[defineRoute] unhandled', { code: e?.code });
       return formatErrorResponse(500, 'INTERNAL_SERVER_ERROR', '서버 내부 오류가 발생했습니다');
     }
   };

@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Client } from 'pg';
 import crypto from 'node:crypto';
+import * as jose from 'jose';
 import { migrate } from '../../scripts/db/migrate.mjs';
 import { seedTestData, SeedData } from './fixtures/seed';
+import { setPool, closePool } from '../../src/server/db/pool';
+import { initDefaultResources } from '../../src/server/resources';
+import { GET as resourceGet } from '../../src/app/api/v2/r/[resource]/route';
 
 describe('tests/pg/branch_scope_pen.test.ts — 지점 격리 권한 기반 검증', () => {
   const testDbName = `cobil_pgtest_bpen_${crypto.randomBytes(4).toString('hex')}`;
@@ -10,6 +14,10 @@ describe('tests/pg/branch_scope_pen.test.ts — 지점 격리 권한 기반 검�
   let seed: SeedData;
   let appClient: Client;
   let seeder: Client;
+
+  let privateKey: jose.KeyLike;
+  const testIssuer = 'https://auth.cobil.test';
+  const testAudience = 'authenticated';
 
   let branchBId: string;
   let branchUserAId: string;
@@ -24,11 +32,20 @@ describe('tests/pg/branch_scope_pen.test.ts — 지점 격리 권한 기반 검�
   let partyBId: string;
 
   beforeAll(async () => {
+    const { publicKey, privateKey: privKey } = await jose.generateKeyPair('RS256');
+    privateKey = privKey;
+    process.env.AUTH_PUBLIC_KEY_PEM = await jose.exportSPKI(publicKey);
+    process.env.SUPABASE_JWT_ISSUER = testIssuer;
+    process.env.SUPABASE_JWT_AUD = testAudience;
+
     const admin = new Client({ ...adminConfig, database: 'postgres' });
     await admin.connect();
     await admin.query(`DROP DATABASE IF EXISTS ${testDbName} WITH (FORCE)`);
     await admin.query(`CREATE DATABASE ${testDbName}`);
     await admin.end();
+
+    initDefaultResources();
+    setPool({ database: testDbName });
 
     await migrate({ database: testDbName, pgConfig: adminConfig });
 
@@ -134,6 +151,7 @@ describe('tests/pg/branch_scope_pen.test.ts — 지점 격리 권한 기반 검�
   });
 
   afterAll(async () => {
+    await closePool();
     if (appClient) await appClient.end().catch(() => {});
     if (seeder) await seeder.end().catch(() => {});
     const admin = new Client({ ...adminConfig, database: 'postgres' });
@@ -141,6 +159,17 @@ describe('tests/pg/branch_scope_pen.test.ts — 지점 격리 권한 기반 검�
     await admin.query(`DROP DATABASE IF EXISTS ${testDbName} WITH (FORCE)`);
     await admin.end();
   });
+
+  async function createToken(userId: string) {
+    return new jose.SignJWT({ email: 'branchA@example.com', aal: 'aal2' })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setSubject(userId)
+      .setAudience(testAudience)
+      .setIssuer(testIssuer)
+      .setIssuedAt()
+      .setExpirationTime('1h')
+      .sign(privateKey);
+  }
 
   it('지점 A 권한만 가진 직원이 ① 지점 헤더 없이 호출 시 지점 B 행 0개 (지점 A 만 조회)', async () => {
     await appClient.query('BEGIN');
@@ -266,5 +295,25 @@ describe('tests/pg/branch_scope_pen.test.ts — 지점 격리 권한 기반 검�
       "SELECT has_function_privilege('public', 'app.begin_request(uuid, uuid, uuid)', 'EXECUTE') as has_priv"
     );
     expect(pubPriv.rows[0].has_priv).toBe(false);
+  });
+
+  it('HTTP 경로로 다른 지점 헤더 요청 시 403 + 응답 본문에 uuid 없음', async () => {
+    const token = await createToken(branchUserAId);
+    const req = new Request('http://localhost/api/v2/r/parties', {
+      method: 'GET',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'x-company-id': seed.companyAId,
+        'x-branch-id': branchBId,
+      },
+    });
+
+    const res = await resourceGet(req, { params: Promise.resolve({ resource: 'parties' }) });
+    expect(res.status).toBe(403);
+    const bodyText = await res.text();
+    const json = JSON.parse(bodyText);
+    expect(json.error?.code).toBe('FORBIDDEN');
+    const uuidRegex = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+    expect(bodyText).not.toMatch(uuidRegex);
   });
 });

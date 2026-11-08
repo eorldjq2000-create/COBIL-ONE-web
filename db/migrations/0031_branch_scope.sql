@@ -116,13 +116,13 @@ begin
   limit 1;
 
   if v_member_id is null then
-    raise exception '활성 사용자-회사 소속(멤버십)이 존재하지 않습니다: user %, company %', p_user_id, p_company_id;
+    raise exception '활성 사용자-회사 소속(멤버십)이 존재하지 않습니다' using errcode = '42501';
   end if;
 
   -- 지점이 제공된 경우 유효성 검증
   if p_branch_id is not null then
     if not exists (select 1 from app.branch where id = p_branch_id and company_id = p_company_id and status = 'ACTIVE') then
-      raise exception '유효하지 않거나 비활성 지점입니다: branch %, company %', p_branch_id, p_company_id;
+      raise exception '유효하지 않거나 비활성 지점입니다' using errcode = '42501';
     end if;
   end if;
 
@@ -170,7 +170,7 @@ begin
     -- 헤더 지점이 오면 allowed 안에 있어야 함
     if p_branch_id is not null then
       if not (p_branch_id = any(v_allowed_branch_ids)) then
-        raise exception '해당 지점에 대한 접근 권한이 없습니다: branch %, member %', p_branch_id, v_member_id;
+        raise exception '해당 지점에 대한 접근 권한이 없습니다' using errcode = '42501';
       end if;
     end if;
   end if;

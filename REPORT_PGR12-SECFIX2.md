@@ -309,3 +309,73 @@ npx vitest run -c vitest.pg.config.mts tests/pg/branch_scope_pen.test.ts tests/p
 git diff --quiet HEAD -- db/migrations/0001_init.sql db/migrations/0002_hardening.sql db/migrations/0003_platform_auth.sql db/migrations/0030_sec_hardening.sql scripts
 ```
 - **결과**: `exit code: 0` (0001~0030 마이그레이션 및 scripts 단 1바이트 변경 없음)
+
+---
+
+## 7. 4차 보정 (Attempt 4) 이행 내역
+
+### (1) 권한 거부 403 변환 및 내부 식별자 은닉
+- **`db/migrations/0031_branch_scope.sql`**:
+  - `begin_request`의 지점 권한 없음 예외 등에서 `raise exception '...' using errcode = '42501'` (insufficient_privilege) 적용.
+  - 예외 메시지에서 `user %`, `branch %`, `member %` 등 내부 식별자(UUID) 보간을 제거하여 식별자 노출 원천 차단.
+- **`src/server/http/defineRoute.ts`**:
+  - DB 에러 처리 핸들러에서 SQLSTATE `42501`을 감지하여 `new HttpError(403, 'FORBIDDEN', '해당 리소스 또는 지점에 대한 접근 권한이 없습니다')`로 변환.
+  - 내부 DB 식별자 및 UUID가 클라이언트로 노출되지 않도록 고정된 안전 메시지 포맷팅 적용.
+- **`tests/pg/pgr5_valuation_security.test.ts`**:
+  - 3차에서 임시로 500으로 변경되었던 단언을 원래 규격대로 **403**으로 복구 완료 (`expect((await run(branch)).status).toBe(403)`).
+- **`tests/pg/branch_scope_pen.test.ts`**:
+  - HTTP 경로(`GET /api/v2/r/parties`)로 다른 지점 헤더 전송 시 403 반환 및 응답 본문에 UUID 미노출 검증 테스트 추가 완료.
+
+### (2) 마이그레이션 체크섬 줄바꿈(LF/CRLF) 정규화 (MIGFIX)
+- **`scripts/db/migrate.mjs`**:
+  - 체크섬 계산 시 `content.replace(/\r\n/g, '\n')` 정규화 기준 적용.
+  - 신규 적용 마이그레이션은 정규화된 해시(`normalizedChecksum`)를 DB에 기록.
+  - 이미 기록된 기존 체크섬 대조 시 정규화 해시, 원문 해시(`rawChecksum`), CRLF 변환 해시(`crlfChecksum`) 모두를 허용하여 윈도우(CRLF)/리눅스(LF) 체크아웃 간 체크섬 불일치 문제를 완벽히 호환 해결.
+  - 줄바꿈 외에 실제 파일 내용이 변경된 경우에는 변함없이 `checksum mismatch`로 거부.
+- **`.gitattributes`**:
+  - `db/migrations/*.sql text eol=lf` 설정 추가하여 향후 git 체크아웃/커밋 시 LF 유지 보장.
+- **`tests/pg/migrate_checksum_eol.test.ts`**:
+  - LF로 적용된 DB에 CRLF 파일 재마이그레이션 시 통과 (0건).
+  - CRLF 구버전 기록 DB에 LF 파일 재마이그레이션 시 통과 (0건).
+  - 실제 내용 수정 시 checksum mismatch 예외 발생 검증 (3/3 passed).
+
+### (3) 4차 수정 파일 목록 (owns 대조)
+- `db/migrations/0031_branch_scope.sql` (owns)
+- `src/server/http/defineRoute.ts` (owns)
+- `tests/pg/pgr5_valuation_security.test.ts` (owns: `tests/pg/**`)
+- `tests/pg/branch_scope_pen.test.ts` (owns)
+- `scripts/db/migrate.mjs` (owns)
+- `.gitattributes` (owns)
+- `tests/pg/migrate_checksum_eol.test.ts` (owns: `tests/pg/**`)
+- `REPORT_PGR12-SECFIX2.md` (owns)
+
+### (4) 4차 검증 실행 결과
+
+1. **관련 테스트 포그라운드 실행**:
+```
+npx vitest run tests/pg/branch_scope_pen.test.ts tests/pg/pgr5_valuation_security.test.ts tests/pg/migrate_checksum_eol.test.ts tests/pg/migrate.test.ts -c vitest.pg.config.mts
+```
+```
+ Test Files  4 passed (4)
+      Tests  19 passed (19)
+   Duration  13.42s
+```
+- **결과**: `exit code: 0`
+
+2. **TypeScript 정적 타입 검사 (`npx tsc --noEmit -p .`)**:
+- **결과**: `exit code: 0` (0 errors)
+
+3. **200줄 래칫 가드 (`node scripts/harness/line-guard.mjs`)**:
+- **결과**: `exit code: 0` (200줄 초과 파일 0개)
+
+4. **에러 원문 누출 가드 (`node scripts/harness/error-leak-guard.mjs`)**:
+- **결과**: `exit code: 0` (94 매치 기준선 일치)
+
+5. **보호 대상 마이그레이션 파일 무변경 검증**:
+```
+git diff --quiet HEAD -- db/migrations/0001_init.sql db/migrations/0002_hardening.sql db/migrations/0003_platform_auth.sql db/migrations/0030_sec_hardening.sql scripts/harness scripts/check_i18n.js
+```
+- **결과**: `exit code: 0` (0001~0030 마이그레이션 및 하네스 스크립트 무변경)
+
+6. **커밋/푸시**: 지침에 따라 커밋 및 푸시 미수행 (클로드 검수 대기).
+
