@@ -13,6 +13,7 @@ import {
 import { filterExpiredBackupKeys } from '../../src/server/backup/retention';
 import { runBackup } from '../../src/server/backup/backupService';
 import { runRestoreDrill } from '../../src/server/backup/restoreService';
+import { resolveStore } from '../../src/server/backup/storeHelper';
 
 describe('PGR12-OPS1: Postgres Backup & Restore Drill', () => {
   const adminConfig = { host: '127.0.0.1', port: 5432, user: 'postgres' };
@@ -108,7 +109,47 @@ describe('PGR12-OPS1: Postgres Backup & Restore Drill', () => {
     expect(() => decryptBackupBuffer(tampered, key)).toThrow();
   });
 
-  it('3. 백업 및 복구 E2E: 덤프/암호화/업로드 후 복원 시 행 수와 내용이 일치하고 감사 기록이 남아야 한다', async () => {
+  it('3. 회사 ID 없는 플랫폼 백업: app.backup_run 행 0개 유지 및 매니페스트 JSON 생성 검증', async () => {
+    delete process.env.BACKUP_RECORD_COMPANY_ID;
+    delete process.env.COMPANY_ID;
+
+    const noCompanyBackupRes = await runBackup({
+      backupType: 'MANUAL',
+      databaseUrl: sourceUrl,
+      storageDir: tempStorageDir,
+    });
+
+    expect(noCompanyBackupRes.status).toBe('SUCCESS');
+    expect(noCompanyBackupRes.companyId).toBeUndefined();
+    expect(noCompanyBackupRes.objectKey).toBeDefined();
+
+    // 1. 회사 ID가 없으므로 app.backup_run 테이블에 기록이 남지 않아야 한다 (행 0개)
+    const srcClient = new Client({ ...adminConfig, database: sourceDb });
+    await srcClient.connect();
+    const countRes = await srcClient.query(
+      `SELECT count(*)::int AS cnt FROM app.backup_run`
+    );
+    expect(countRes.rows[0].cnt).toBe(0);
+    await srcClient.end();
+
+    // 2. 백업 객체 옆 매니페스트 JSON(<object_key>.manifest.json) 존재 및 내용 검증
+    const store = resolveStore(tempStorageDir);
+    const manifestKey = `${noCompanyBackupRes.objectKey}.manifest.json`;
+    const manifestBytes = await store.get(manifestKey);
+    expect(manifestBytes).toBeDefined();
+
+    const manifest = JSON.parse(Buffer.from(manifestBytes).toString('utf8'));
+    expect(manifest.status).toBe('SUCCESS');
+    expect(manifest.objectKey).toBe(noCompanyBackupRes.objectKey);
+    expect(manifest.sizeBytes).toBe(noCompanyBackupRes.sizeBytes);
+    expect(manifest.checksum).toBe(noCompanyBackupRes.checksum);
+    expect(manifest.rowCount).toBeGreaterThan(0);
+    expect(manifest.startedAt).toBeDefined();
+    expect(manifest.completedAt).toBeDefined();
+    expect(manifest.companyId).toBeNull();
+  });
+
+  it('4. 백업 및 복구 E2E: 회사 ID를 주면 그 회사로 기록되고, 복원 시 행 수와 내용이 일치해야 한다', async () => {
     const backupRes = await runBackup({
       companyId,
       backupType: 'MANUAL',
@@ -129,6 +170,7 @@ describe('PGR12-OPS1: Postgres Backup & Restore Drill', () => {
     expect(backupLog.rows.length).toBe(1);
     expect(backupLog.rows[0].status).toBe('SUCCESS');
     expect(backupLog.rows[0].object_key).toBe(backupRes.objectKey);
+    expect(backupLog.rows[0].company_id).toBe(companyId);
     await srcClient.end();
 
     const drillRes = await runRestoreDrill({
@@ -158,6 +200,7 @@ describe('PGR12-OPS1: Postgres Backup & Restore Drill', () => {
     );
     expect(drillLog.rows.length).toBe(1);
     expect(drillLog.rows[0].status).toBe('SUCCESS');
+    expect(drillLog.rows[0].company_id).toBe(companyId);
     await tgtClient.end();
   });
 });

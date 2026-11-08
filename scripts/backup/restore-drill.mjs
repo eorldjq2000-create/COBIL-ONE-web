@@ -54,17 +54,22 @@ async function main() {
   try {
     let objectKey = process.env.OBJECT_KEY;
     let backupRunId = process.env.BACKUP_RUN_ID;
-    let companyId = process.env.COMPANY_ID;
+    let companyId =
+      process.env.BACKUP_RECORD_COMPANY_ID?.trim() || process.env.COMPANY_ID?.trim() || undefined;
 
     if (!objectKey && sourceDbUrl) {
-      const latest = await getLatestBackupRun(sourceDbUrl);
-      objectKey = latest.object_key;
-      backupRunId = latest.id;
-      companyId = latest.company_id;
+      try {
+        const latest = await getLatestBackupRun(sourceDbUrl);
+        objectKey = latest.object_key;
+        backupRunId = latest.id;
+        companyId = companyId || latest.company_id;
+      } catch {
+        // backup_run이 비어있거나 회사 ID가 지정되지 않은 플랫폼 백업일 수 있음
+      }
     }
 
-    if (!objectKey || !backupRunId || !companyId) {
-      console.error('[Restore Drill Error] OBJECT_KEY, BACKUP_RUN_ID, and COMPANY_ID are required');
+    if (!objectKey) {
+      console.error('[Restore Drill Error] OBJECT_KEY is required');
       process.exit(1);
     }
 

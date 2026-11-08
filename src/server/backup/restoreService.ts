@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { RestoreDrillOptions, RestoreDrillResult, VerificationReport } from './types';
 import { getEncryptionKey, decryptBackupBuffer } from './crypto';
 import { runPgRestore, parseDatabaseUrl } from './pgCommand';
@@ -71,22 +72,32 @@ export async function runRestoreDrill(options: RestoreDrillOptions): Promise<Res
     allMatched,
   };
 
-  // 5. Audit Log: app.restore_drill 기록
-  const logDbUrl = options.targetDatabaseUrl;
-  const drillId = await withDbClient(logDbUrl, async (client) => {
-    return await recordRestoreDrill({
-      client,
-      companyId: options.companyId,
-      backupRunId: options.backupRunId,
-      targetEnvironment: targetEnv,
-      status: allMatched ? 'SUCCESS' : 'FAILED',
-      restoredRowCount: totalRestoredRows,
-      elapsedSeconds,
-      drilledAt,
-      drilledBy: options.drilledBy,
-      verificationReport,
+  // 5. Audit Log: app.restore_drill 기록 (companyId 지정 시에만)
+  const companyId =
+    options.companyId?.trim() || process.env.BACKUP_RECORD_COMPANY_ID?.trim() || undefined;
+  let drillId: string = crypto.randomUUID();
+
+  if (companyId) {
+    const logDbUrl = options.targetDatabaseUrl;
+    drillId = await withDbClient(logDbUrl, async (client) => {
+      return await recordRestoreDrill({
+        client,
+        companyId,
+        backupRunId: options.backupRunId || drillId,
+        targetEnvironment: targetEnv,
+        status: allMatched ? 'SUCCESS' : 'FAILED',
+        restoredRowCount: totalRestoredRows,
+        elapsedSeconds,
+        drilledAt,
+        drilledBy: options.drilledBy,
+        verificationReport,
+      });
     });
-  });
+  } else {
+    console.log(
+      `[Restore Drill Log] companyId not specified, skipped app.restore_drill record. status=${allMatched ? 'SUCCESS' : 'FAILED'} rows=${totalRestoredRows} elapsed=${elapsedSeconds}s`
+    );
+  }
 
   return {
     drillId,

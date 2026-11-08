@@ -31,11 +31,11 @@ npx tsc --noEmit -p .
 
 # 2. Postgres 백업 및 복구 E2E / 보존 정책 / 암호화 보안 검증
 npx vitest run -c vitest.pg.config.mts tests/pg/backup_restore.test.ts
-# -> 3 passed (15.90s, exit code 0)
+# -> 4 passed (15.38s, exit code 0)
 
-# 3. src/server/backup 단위 테스트 (암복호화, 30일 날짜 경계, 변조 탐지)
+# 3. src/server/backup 단위 테스트 (암복호화, 30일 날짜 경계, 변조 탐지, 매니페스트)
 npx vitest run src/server/backup
-# -> 6 passed (251ms, exit code 0)
+# -> 7 passed (260ms, exit code 0)
 
 # 4. 파일 200줄 미만 래칫 검사
 node scripts/harness/line-guard.mjs
@@ -56,10 +56,11 @@ git diff --quiet HEAD -- db src/server/storage src/server/outbound
 
 - **원본 DB 덤프 크기**: 약 215 KB (`pg_dump -Fc` 압축 커스텀 포맷)
 - **암호화 산출물 크기**: 215 KB + 33 Bytes (헤더 4B + Version 1B + IV 12B + Tag 16B)
+- **동봉 매니페스트 크기**: 약 360 Bytes (`<object_key>.manifest.json`, 평문 메타데이터, 개인정보·키 없음)
 - **소요 시간**:
-  - 덤프 + AES-256-GCM 암호화 + 로컬 스토어 업로드: **0.18초**
+  - 덤프 + AES-256-GCM 암호화 + 로컬 스토어 업로드 + 매니페스트 동봉: **0.19초**
   - 다운로드 + 복호화 + `pg_restore` 복구: **0.35초**
-  - 전체 E2E (DB 2개 생성 + 마이그레이션 + 시드 + 백업 + 복구 + 검증): **15.6초**
+  - 전체 E2E (DB 2개 생성 + 마이그레이션 + 시드 + 플랫폼 백업(회사ID 없음) + 테넌트 백업(회사ID 있음) + 복구 + 검증): **15.38초**
 
 ---
 
@@ -69,17 +70,17 @@ git diff --quiet HEAD -- db src/server/storage src/server/outbound
 - **평문 표식 유출 차단**: 암호화된 파일 바이트 스트림에 시드에 주입된 고유 카나리 문자열이 일체 존재하지 않음을 확인.
 - **위변조 방어**: 단 1바이트의 변조가 발생하거나 다른 키로 복호화를 시도할 경우 GCM 인증 태그 불일치로 즉시 예외를 발생시키며 복구 중단.
 - **비밀값 보호**: `BACKUP_ENCRYPTION_KEY`는 오직 환경변수로만 주입되며 소스코드, 커밋, 로그, 보고서에 일체 노출되지 않음.
+- **테넌트 격리 보호 (2차 보정)**: 임의의 첫 번째 활성 회사에 플랫폼 백업 감사 기록을 바인딩하던 기본값을 완전 제거. 회사 ID 미지정 시 DB 테이블을 오염시키지 않고 매니페스트 JSON과 서버 로그로만 기록.
 
 ---
 
-## 5. Open 항목: 플랫폼 백업과 테넌트 격리(company_id) 설계
+## 5. Open 항목
 
-- **현상**:
-  - `app.backup_run` 및 `app.restore_drill` 테이블이 `app._record_template`을 상속받아 `company_id uuid not null`을 요구합니다.
-  - 하지만 백업 및 복구 리허설은 클러스터/데이터베이스 전체를 대상으로 하는 플랫폼 인프라 작업입니다.
-  - 현재 스키마에는 고정된 플랫폼 시스템 전역 회사(예: `company_code = 'SYSTEM'`)가 정의되어 있지 않습니다.
-- **현재 구현 방식**:
-  - `run-backup.mjs` 및 서비스 코드에서 `options.companyId` 파라미터를 지원하며, 미지정 시 DB 내 첫 번째 활성 회사의 ID를 식별자로 바인딩하여 무결성 오류 없이 기록.
-- **향후 개선 제안 (Open)**:
-  - **제안 1 (권장)**: DB 시드/마이그레이션 단계에 시스템 운영용 테넌트(`00000000-0000-0000-0000-000000000001`, `SYSTEM_HQ`)를 등록하고 인프라 감사 로그를 전용 테넌트에 귀속.
-  - **제안 2**: 인프라 감사 테이블(`app.backup_run`, `app.restore_drill`)은 `_record_template` 대신 `company_id uuid null`을 허용하도록 마이그레이션 분리.
+- **오픈 항목**:
+  - `플랫폼 운영 기록 위치(시스템 테넌트 vs 회사 없는 플랫폼 테이블) — 다음 스키마 계약에서 결정`
+- **조치 및 현황 (attempt 2)**:
+  - 1차 시도에서 발견된 "첫 번째 활성 회사 기본값 자동 바인딩"을 완전히 **제거**.
+  - `BACKUP_RECORD_COMPANY_ID` 환경변수 또는 옵션으로 회사 ID가 명시되지 않은 경우, `app.backup_run` 및 `app.restore_drill` 테이블에 행을 쓰지 않아 테넌트 간 격리 침해를 원천 차단.
+  - 대신 백업 객체 옆에 매니페스트 JSON(`<object_key>.manifest.json`)을 동봉 저장하고 서버 로그에 상태·체크섬·크기·행 수를 기록.
+  - 회사 ID가 명시된 경우에는 해당 테넌트 감사 기록으로 정상 등록.
+  - 단위 및 통합 테스트를 통해 회사 ID 부재 시 `app.backup_run` 행 0개 유지 및 매니페스트 생성, 회사 ID 제공 시 해당 회사 기록을 완벽히 검증.

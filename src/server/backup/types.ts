@@ -2,7 +2,7 @@ export type BackupType = 'DAILY_SNAPSHOT' | 'MANUAL' | 'EXPORT';
 export type BackupStatus = 'IN_PROGRESS' | 'SUCCESS' | 'FAILED';
 
 export interface BackupOptions {
-  companyId: string;
+  companyId?: string;
   backupType?: BackupType;
   databaseUrl?: string;
   storageDir?: string;
@@ -13,19 +13,34 @@ export interface BackupOptions {
 
 export interface BackupResult {
   runId: string;
-  companyId: string;
+  companyId?: string;
   backupType: BackupType;
   status: BackupStatus;
   objectKey: string;
   sizeBytes: number;
   checksum: string;
+  rowCount: number;
+  manifestKey: string;
   startedAt: Date;
   completedAt: Date;
 }
 
+export interface BackupManifest {
+  runId?: string;
+  backupType: BackupType;
+  status: BackupStatus;
+  objectKey: string;
+  sizeBytes: number;
+  checksum: string;
+  rowCount: number;
+  startedAt: string;
+  completedAt: string;
+  companyId?: string | null;
+}
+
 export interface RestoreDrillOptions {
-  companyId: string;
-  backupRunId: string;
+  companyId?: string;
+  backupRunId?: string;
   objectKey: string;
   targetDatabaseUrl: string;
   sourceDatabaseUrl?: string;
@@ -44,7 +59,7 @@ export interface VerificationReport {
 
 export interface RestoreDrillResult {
   drillId: string;
-  backupRunId: string;
+  backupRunId?: string;
   status: BackupStatus;
   targetEnvironment: string;
   restoredRowCount: number;

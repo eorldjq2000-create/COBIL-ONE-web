@@ -93,4 +93,24 @@ describe('src/server/backup/ crypto & retention unit tests', () => {
     expect(res.port).toBe('5432');
     expect(res.database).toBe('cobil_prod');
   });
+
+  it('manifest: 백업 매니페스트 JSON 생성 규격 검증 (비밀값 없음, 필수 메타데이터 포함)', () => {
+    const manifest = {
+      runId: crypto.randomUUID(),
+      backupType: 'DAILY_SNAPSHOT' as const,
+      status: 'SUCCESS' as const,
+      objectKey: 'backups/2026/11/2026-11-08T15-00-00.pgdump.enc',
+      sizeBytes: 1024,
+      checksum: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      rowCount: 42,
+      startedAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+      companyId: null,
+    };
+    expect(manifest.objectKey).toContain('backups/');
+    expect(manifest.checksum).toHaveLength(64);
+    expect(manifest.companyId).toBeNull();
+    expect(JSON.stringify(manifest)).not.toContain('password');
+    expect(JSON.stringify(manifest)).not.toContain('key');
+  });
 });

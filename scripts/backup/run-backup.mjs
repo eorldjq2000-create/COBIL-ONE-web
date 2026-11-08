@@ -15,20 +15,6 @@ if (!process.env.__TSX_BOOTSTRAPPED) {
 }
 
 const { runBackup } = await import('../../src/server/backup/backupService.ts');
-const { withDbClient } = await import('../../src/server/backup/auditLog.ts');
-
-async function resolveCompanyId(dbUrl) {
-  if (process.env.COMPANY_ID?.trim()) {
-    return process.env.COMPANY_ID.trim();
-  }
-  return await withDbClient(dbUrl, async (client) => {
-    const res = await client.query('SELECT id FROM app.company ORDER BY created_at ASC LIMIT 1');
-    if (res.rows.length === 0) {
-      throw new Error('No company found in database to attach backup_run record');
-    }
-    return res.rows[0].id;
-  });
-}
 
 async function main() {
   const dbUrl = process.env.DATABASE_URL || process.env.PG_DATABASE_URL;
@@ -46,7 +32,8 @@ async function main() {
   console.log(`[Backup] Starting PostgreSQL backup run at ${new Date().toISOString()}`);
 
   try {
-    const companyId = await resolveCompanyId(dbUrl);
+    const companyId =
+      process.env.BACKUP_RECORD_COMPANY_ID?.trim() || process.env.COMPANY_ID?.trim() || undefined;
     const result = await runBackup({
       companyId,
       backupType: 'DAILY_SNAPSHOT',

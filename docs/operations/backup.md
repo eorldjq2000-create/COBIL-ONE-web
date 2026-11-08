@@ -9,7 +9,7 @@
 1. **덤프 엔진**: `pg_dump -Fc` (PostgreSQL Custom Format, 압축 포함).
 2. **외과적 스트림 암호화**: Node.js 내장 `crypto`의 **AES-256-GCM** 암호화 (IV 12B + Auth Tag 16B). 평문 덤프는 디스크에 남기지 않고 메모리/스트림 파이프라인에서 즉시 암호화.
 3. **무결성 검증**: SHA-256 체크섬 대조 및 AES-256-GCM 인증 태그를 통해 변조 시 복구 즉시 차단.
-4. **감사 추적**: 백업 실행은 `app.backup_run`, 복구 훈련은 `app.restore_drill` 테이블에 전자 서명 수준으로 기록.
+4. **감사 추적 및 매니페스트**: 모든 백업 시 객체 옆에 `<object_key>.manifest.json`(시작·종료 시각, 상태, 객체 키, 크기, 체크섬, 행 수)을 동봉 저장하며 서버 로그에 기록. `BACKUP_RECORD_COMPANY_ID` 환경변수 또는 옵션 지정 시 해당 회사의 `app.backup_run` 및 `app.restore_drill` 테이블에 추가 감사 기록 연동. (미지정 시 테넌트 데이터 오염을 차단하기 위해 DB 감사 테이블에 기록하지 않고 매니페스트와 서버 로그로만 관리)
 
 ---
 
