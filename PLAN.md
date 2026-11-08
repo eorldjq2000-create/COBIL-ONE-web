@@ -44,7 +44,9 @@ owns:
   - "REPORT_W4_G-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/resources/domains/groupware_service_board.ts src/server/resources/domains/groupware_service_doc_noti.ts src/server/resources/domains/groupware_service_helpdesk.ts src/server/resources/domains/groupware_service_rental.ts src/server/resources/domains/master2_project.ts 로 기존 5파일을 확인했다. Get-Content 로 calendar-participants·doc-versions·helpdesk-assignments·rental-deposits 및 invoice-links의 readOnly를 확인했다. groupware/w4·명시 action API·시험·보고서는 새 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd vitest run --configLoader native src/server && npx.cmd playwright test tests/e2e/w4/g-server.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1차 안티가 22분 만에 tsc 실행 중 종료 — REPORT 없음, 계약 verify 미완. 산출물은 wip 커밋."
 open:
   - "렌탈 청구·송장·보증금 원장은 F/B 인계, 자산 대시보드는 Q/H/L 인계가 필요하다. 미합류 기능은 G 전체 완료로 세지 않는다."
   - "문서 파일 권한/AVAILABLE 확인은 C, 보존/hold는 Z, 변경 신호/작업 등록은 C/X가 직렬 통합한다."
@@ -116,3 +118,10 @@ REPORT에 변경 파일·호출부/DTO 표·실패 보존·공유 파일/번역/
 정의/인덱스/RLS/송신/상태 보강이 합류하지 않으면 S 완료 금지다. API·오류·허용 열·resource_type과 후속 U 수용 시나리오를 인계한다.
 기능을 숨긴 상태로 완료 건수를 올리지 않는다. 이번 S/U를 해당 묶음 R·Firebase 전체 제거·출시 완료로 확대하지 않는다.
 서버 연결 이정표는 클로드 주관 security-audit run-1~3 순차 완료와 각 두 검증기 통과 전 최종 승인하지 않는다.
+
+
+## 이어받기 (attempt 2, 안티) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 1차 산출물(그룹웨어 서버·API·PG 시험 6개·E2E)은 wip 커밋에 있다.
+1. `git log -3 --stat` 을 보고 계약 할 일 중 **아직 안 된 항목만** 끝까지 구현한다. 할 일 번호별로 됨/안 됨 표를 REPORT 첫 절에.
+2. Playwright 는 실제 HTTP+PG 로. page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
+3. 계약 verify 를 그대로 포그라운드로 끝까지 돌리고, 추가로 단위 전체 `npx vitest run` 과 PG 전체. 부분 실행으로 통과라 쓰지 마라. 요약 줄 원문을 REPORT 최종 검증 절에. 커밋하지 마라.
