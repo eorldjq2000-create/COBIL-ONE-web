@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { LocalAiManager } from "@/lib/webllm";
+import { useState, useEffect, useRef, useCallback } from "react";
+import type { LocalAiManager } from "@/lib/webllm";
 
 export function useLocalAi() {
   const [isAiActive, setIsAiActive] = useState<boolean>(false);
@@ -14,25 +14,20 @@ export function useLocalAi() {
 
   // 강력한 상태 동기화 스킬: 이중 초기화 잠금 (double-init lock)
   const isInitializingRef = useRef<boolean>(false);
+  const aiManagerRef = useRef<LocalAiManager | null>(null);
 
-  const aiManager = LocalAiManager.getInstance();
-
-  useEffect(() => {
-    const supported = aiManager.isWebGPUSupported();
-    setIsSupported(supported);
-
-    // SSR 수화 불일치 방지: useEffect 내부에서만 localStorage 접근
-    try {
-      const savedState = localStorage.getItem("cobil_local_ai_active");
-      if (savedState === "true" && supported) {
-        handleActivate();
-      }
-    } catch {
-      // localStorage 접근 실패 시 무시 (private 브라우징 등)
+  const getAiManager = useCallback(async (): Promise<LocalAiManager> => {
+    if (!aiManagerRef.current) {
+      const { LocalAiManager } = await import("@/lib/webllm");
+      aiManagerRef.current = LocalAiManager.getInstance();
     }
+    return aiManagerRef.current;
   }, []);
 
-  const handleActivate = async () => {
+  const handleActivate = useCallback(async () => {
+    if (typeof window === "undefined") return;
+
+    const aiManager = await getAiManager();
     if (!aiManager.isWebGPUSupported()) {
       setIsSupported(false);
       setIsAiActive(false);
@@ -68,7 +63,32 @@ export function useLocalAi() {
     } finally {
       isInitializingRef.current = false;
     }
-  };
+  }, [getAiManager]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    let isMounted = true;
+    getAiManager().then((aiManager) => {
+      if (!isMounted) return;
+      const supported = aiManager.isWebGPUSupported();
+      setIsSupported(supported);
+
+      // SSR 수화 불일치 방지: useEffect 내부에서만 localStorage 접근
+      try {
+        const savedState = localStorage.getItem("cobil_local_ai_active");
+        if (savedState === "true" && supported) {
+          handleActivate();
+        }
+      } catch {
+        // localStorage 접근 실패 시 무시 (private 브라우징 등)
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [getAiManager, handleActivate]);
 
   const handleDeactivate = async () => {
     setIsAiActive(false);
@@ -78,8 +98,10 @@ export function useLocalAi() {
     setResponse("");
     try { localStorage.setItem("cobil_local_ai_active", "false"); } catch {}
     // 싱글톤 명시적 해제 - 메모리 OS 반환
-    aiManager.clearHistory();
-    await aiManager.unloadEngine();
+    if (aiManagerRef.current) {
+      aiManagerRef.current.clearHistory();
+      await aiManagerRef.current.unloadEngine();
+    }
     isInitializingRef.current = false;
   };
 
@@ -99,6 +121,7 @@ export function useLocalAi() {
     setResponse("");
 
     try {
+      const aiManager = await getAiManager();
       const res = await aiManager.generateResponse(prompt, systemPrompt);
       setResponse(res);
     } catch (err) {

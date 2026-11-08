@@ -12,11 +12,11 @@ interface LanguageContextType {
   formatCurrency: (amount: unknown) => string;
 }
 
-const localeFileMap: Record<Language, string> = {
-  KO: 'ko',
-  EN: 'en',
-  JP: 'ja',
-  ZH: 'zh',
+const localeLoaders: Record<Language, () => Promise<{ default: any }>> = {
+  KO: () => import('../locales/ko.json'),
+  EN: () => import('../locales/en.json'),
+  JP: () => import('../locales/ja.json'),
+  ZH: () => import('../locales/zh.json'),
 };
 
 const LanguageContext = createContext<LanguageContextType>({
@@ -59,17 +59,19 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
     if (lang === 'KO' || loadedRef.current[lang]) return;
 
     let isMounted = true;
-    const fileKey = localeFileMap[lang];
-    import(`../locales/${fileKey}.json`).then((module) => {
-      if (isMounted) {
-        setLoadedTranslations((prev) => ({
-          ...prev,
-          [lang]: module.default,
-        }));
-      }
-    }).catch((err) => {
-      console.error(`Failed to load locale ${lang}:`, err);
-    });
+    const loader = localeLoaders[lang];
+    if (loader) {
+      loader().then((module) => {
+        if (isMounted) {
+          setLoadedTranslations((prev) => ({
+            ...prev,
+            [lang]: module.default,
+          }));
+        }
+      }).catch((err) => {
+        console.error(`Failed to load locale ${lang}:`, err);
+      });
+    }
 
     return () => {
       isMounted = false;

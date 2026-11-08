@@ -1,4 +1,4 @@
-import { CreateMLCEngine, MLCEngine, InitProgressReport } from "@mlc-ai/web-llm";
+import type { MLCEngine, InitProgressReport } from "@mlc-ai/web-llm";
 
 export const DEFAULT_MODEL_ID = "Qwen2.5-3B-Instruct-q4f16_1-MLC";
 
@@ -46,18 +46,24 @@ export class LocalAiManager {
 
     this.initPromise = (async () => {
       try {
+        if (!this.isWebGPUSupported()) {
+          throw new Error("이 브라우저/기기는 WebGPU를 지원하지 않아 로컬 AI 구동이 불가능합니다.");
+        }
+
+        const pkgName = "@mlc-ai/web-llm";
+        const { MLCEngine } = (await import(pkgName)) as typeof import("@mlc-ai/web-llm");
+
         const initProgressCallback = (report: InitProgressReport) => {
           this.progressListeners.forEach(listener => listener(report.progress, report.text));
         };
 
-        if (!this.engine) {
-          this.engine = new MLCEngine();
-        }
-        this.engine.setInitProgressCallback(initProgressCallback);
-        await this.engine.reload(modelId, { context_window_size: 4096 });
+        const engine = this.engine || new MLCEngine();
+        this.engine = engine;
+        engine.setInitProgressCallback(initProgressCallback);
+        await engine.reload(modelId, { context_window_size: 4096 });
         
         this.isModelLoaded = true;
-        return this.engine;
+        return engine;
       } catch (error) {
         console.error("Local AI Initialization Failed:", error);
         this.engine = null;
