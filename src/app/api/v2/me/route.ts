@@ -2,7 +2,7 @@ import { verifyAccessToken } from '@/server/auth/verifyAccessToken';
 import { z } from 'zod';
 import { readMeProfile } from '@/server/auth/meProfile';
 import { getPool } from '@/server/db/pool';
-import { formatErrorResponse, HttpError } from '@/server/http/errors';
+import { formatErrorResponse, httpErrorResponse } from '@/server/http/errors';
 import { attachBrowserSession } from '@/server/auth/browserSessionCookie';
 
 const privateHeaders = { 'Cache-Control': 'private, no-store', Vary: 'Authorization, x-company-id', 'X-Robots-Tag': 'noindex' };
@@ -41,9 +41,8 @@ export async function GET(req: Request): Promise<Response> {
     } catch {
       // ignore rollback failure
     }
-    if (error instanceof HttpError) return formatErrorResponse(error.status, error.code, error.message);
-    if ((error as { code?: string }).code === '42501') return formatErrorResponse(403, 'FORBIDDEN', '활성 소속을 확인할 수 없습니다');
-    return formatErrorResponse(500, 'INTERNAL_SERVER_ERROR', '서버 내부 오류가 발생했습니다');
+    if ((error as { code?: string })?.code === '42501') return formatErrorResponse(403, 'FORBIDDEN', '활성 소속을 확인할 수 없습니다');
+    return httpErrorResponse(error);
   } finally {
     client?.release();
   }
