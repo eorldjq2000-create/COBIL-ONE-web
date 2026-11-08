@@ -33,7 +33,9 @@ owns:
   - "src/hooks/branchSwitchTransition.logic.test.ts"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/hooks/offline-sync src/hooks/v2 src/lib/v2 와 rg -n -l useOfflineSyncQueue·SubscriptionGuard·useBranchList 검색 src apps scripts tests 로 추적 파일과 소비자 89파일을 확인했다. Get-Content 로 flushHelpers.ts의 company_code 헤더 대입과 인증 실패 빈 문자열 처리, useOfflineSyncQueue.ts의 계정 공통 저장 키, useBranchList.ts의 옛 회사 API를 확인했다. sessionScope.ts, fileUpload.ts, queueStore.ts와 w4 시험 및 보고서는 이 계약에서 새로 만들 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native src/hooks/offline-sync && npx.cmd vitest run --configLoader native -c vitest.ui.config.mts && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd playwright test tests/e2e/w4/x.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1차 뒤 클로드 검증: tsc 실패(src/components/common/__tests__/w4_shared.ui.test.tsx 50·66·84·94행 ModuleId 에 없는 값 accounting), UI 13건 실패(src/app/[lang]/settings/__tests__/offlineQueue·offlineRecovery·syncCenter.ui.test.tsx — 오프라인 재전송이 이제 인증 토큰 없으면 AUTH_REQUIRED 로 실패하는데 기존 시험은 토큰 없이 재전송을 기대)."
 open:
   - "C-U의 동시 401 갱신·회사 선택 인터페이스와 B-S의 실제 권리 조회가 합류해야 통합 완료를 판정한다. C-U가 기존 R2 모드404인 파일 upload 경로를 보강한 뒤 첨부 관통 시험을 실행한다."
   - "공개 URL을 돌려주는 기존 R2Uploader와 그 소비자 전환, 포털 정의 분리, 크론·옛 실행기 삭제는 후속 X 계약 범위다."
@@ -109,3 +111,12 @@ REPORT에 호출부 표·DTO·키/번역 인계·변경 파일·실패 보존·�
 필수 흐름 미실행·SKIP·미합류 인터페이스가 있으면 부분/차단이다. 기반 부분 통과와 X 전체 완료를 구분한다.
 서버 연결 이정표의 최종 승인은 클로드 주관 security-audit run-1~3 순차 완료와 각 두 검증기 통과 후다.
 
+
+## 2차 (attempt 2) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 1차 구현은 커밋돼 있다.
+1. w4_shared.ui.test.tsx 의 ModuleId 값을 실제 ModuleId 정의에 있는 값으로 고친다(타입 단언·any 로 덮지 마라).
+2. settings 시험 3파일(offlineQueue·offlineRecovery·syncCenter.ui.test.tsx — owns 에 추가로 간주)의 실패 13건을 하나씩 판정한다:
+   - 새 동작(인증 없으면 재전송하지 않고 대기열에 보존, 인증 후 재전송)이 맞으면, 시험이 인증된 세션을 주입하도록 고치고 같은 강도로 단언한다. 그리고 "토큰 없을 때 재전송 안 하고 데이터 보존"을 단언하는 시험을 하나 추가한다.
+   - 새 동작이 데이터를 잃거나(대기열 삭제) 사용자에게 아무 안내 없이 멈추면 그건 코드 결함이니 코드를 고친다.
+   - 단언 삭제·완화 금지. 바꾼 시험마다 파일:줄 전후와 판정 근거를 REPORT 표로.
+3. tsc·UI 전체·offline-sync·PG 를 포그라운드로 돌려 원문 줄을 REPORT 에.
