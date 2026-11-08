@@ -5,6 +5,17 @@ bundle: "같은 관리자 API를 서로 다른 verifyAdmin 함수가 보호하�
 owns:
   - db/migrations/0035_operator_audit.sql
   - tests/pg/w4_ad_operator_audit.test.ts
+  - "apps/admin/src/app/api/cron/expire-subscriptions/route.ts"
+  - "apps/admin/src/app/api/cron/expire-subscriptions/route.test.ts"
+  - "apps/admin/src/app/api/cron/maintenance-schedule/route.ts"
+  - "apps/admin/src/app/api/cron/maintenance-schedule/route.test.ts"
+  - "apps/admin/src/app/api/cron/revenue-snapshot/route.ts"
+  - "apps/admin/src/app/api/cron/revenue-snapshot/route.test.ts"
+  - "apps/admin/src/app/api/cron/subscription-invoices/route.ts"
+  - "apps/admin/src/app/api/cron/subscription-invoices/route.test.ts"
+  - "apps/admin/src/server/operatorAuth.test.ts"
+  - "apps/admin/src/server/operatorAudit.test.ts"
+  - "REPORT_W4_AD-S.md"
   - "apps/admin/src/lib/api-auth.ts"
   - "apps/admin/src/lib/api-auth.test.ts"
   - "apps/admin/src/lib/auth/verifyAdmin.ts"
