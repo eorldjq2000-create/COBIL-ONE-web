@@ -73,24 +73,18 @@ describe("auditScan.logic", () => {
       expect(apiFetch).not.toHaveBeenCalled();
     });
 
-    it("직접 매칭 실패 시 /api/inventory/scan-resolve API를 호출하여 매칭한다", async () => {
-      const apiFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ items: [{ id: "ITEM-002" }] }),
-      });
+    it("직접 매칭 실패 시 v2 바코드 조회 결과의 item_id로 매칭한다", async () => {
+      const apiFetch = vi.fn().mockResolvedValue([{ item_id: "ITEM-002" }]);
       const res = await resolveScanAuditItem("BARCODE-XYZ", dummyInputs, { "ITEM-002": 2 }, apiFetch);
       expect(res.status).toBe("FOUND");
       expect(res.targetId).toBe("ITEM-002");
       expect(res.qty).toBe(3);
       expect(res.itemName).toBe("자재B");
-      expect(apiFetch).toHaveBeenCalledWith("/api/inventory/scan-resolve", expect.objectContaining({ method: "POST" }));
+      expect(apiFetch).toHaveBeenCalledWith("BARCODE-XYZ");
     });
 
     it("API 결과도 목록에 없으면 NOT_FOUND를 반환한다", async () => {
-      const apiFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ items: [{ id: "ITEM-999" }] }),
-      });
+      const apiFetch = vi.fn().mockResolvedValue([{ item_id: "ITEM-999" }]);
       const res = await resolveScanAuditItem("UNKNOWN-CODE", dummyInputs, {}, apiFetch);
       expect(res.status).toBe("NOT_FOUND");
     });

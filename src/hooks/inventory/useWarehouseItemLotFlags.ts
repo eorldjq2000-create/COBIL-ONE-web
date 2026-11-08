@@ -1,75 +1,28 @@
-import { useState, useEffect, useRef } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import { resolveLotFlags } from '@/components/inventory/lots/lotInputRows.logic';
+'use client';
 
-const docCache = new Map<string, unknown | null>();
+import { useInventoryV2Scope } from './useInventoryV2Scope';
+import { useInventoryV2List } from './useInventoryV2List';
+import { itemSchema } from './inventoryV2.schemas';
 
 export function useWarehouseItemLotFlags(
   company_code: string | undefined,
   warehouseId: string,
-  itemIds: string[]
+  itemIds: string[],
 ): {
   flags: Record<string, { tracked: boolean | null; isFood: boolean }>;
   loading: boolean;
 } {
-  const [flags, setFlags] = useState<Record<string, { tracked: boolean | null; isFood: boolean }>>({});
-  const [loading, setLoading] = useState(false);
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
+  const scope = useInventoryV2Scope();
+  const enabled = Boolean(company_code && warehouseId && itemIds.length);
+  const items = useInventoryV2List('items', itemSchema, scope, {}, enabled);
+  const flags: Record<string, { tracked: boolean | null; isFood: boolean }> = {};
+  if (enabled) for (const id of itemIds) {
+    const item = items.data?.find(row => row.id === id);
+    flags[id] = {
+      tracked: item ? item.tracking_type === 'LOT' : null,
+      // 식품 분류 열이 없어 검사 화면에서는 서버 검증 보강 전까지 제출을 막는다.
+      isFood: false,
     };
-  }, []);
-
-  const idsKey = itemIds.slice().sort().join(',');
-
-  useEffect(() => {
-    if (!company_code || !warehouseId || itemIds.length === 0) {
-      setFlags({});
-      setLoading(false);
-      return;
-    }
-
-    let isCancelled = false;
-    setLoading(true);
-
-    const readDoc = async (itemId: string): Promise<unknown | null> => {
-      const cacheKey = `${warehouseId}:${itemId}`;
-      if (docCache.has(cacheKey)) {
-        return docCache.get(cacheKey) ?? null;
-      }
-      const ref = doc(db, 'Companies', company_code, 'Lists', warehouseId, 'Items', itemId);
-      const snap = await getDoc(ref);
-      const data = snap.exists() ? snap.data() : null;
-      docCache.set(cacheKey, data);
-      return data;
-    };
-
-    resolveLotFlags(itemIds, readDoc)
-      .then((resolved) => {
-        if (!isCancelled && mountedRef.current) {
-          setFlags(resolved);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!isCancelled && mountedRef.current) {
-          const fallback: Record<string, { tracked: boolean | null; isFood: boolean }> = {};
-          for (const id of itemIds) {
-            fallback[id] = { tracked: null, isFood: false };
-          }
-          setFlags(fallback);
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [company_code, warehouseId, idsKey]);
-
-  return { flags, loading };
+  }
+  return { flags, loading: enabled && (scope.loading || items.loading) };
 }
