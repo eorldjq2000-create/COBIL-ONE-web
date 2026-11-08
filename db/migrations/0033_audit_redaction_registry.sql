@@ -8,6 +8,9 @@ create table if not exists app.audit_redaction_registry (
   primary key (table_name, column_name)
 );
 
+alter table app.audit_redaction_registry enable row level security;
+revoke all on table app.audit_redaction_registry from public;
+
 create index if not exists idx_audit_redaction_registry_table
   on app.audit_redaction_registry(table_name);
 
@@ -218,3 +221,11 @@ begin
   return coalesce(new, old);
 end;
 $$;
+
+-- 7. 0030 보안 규칙 준수: 신규 함수 PUBLIC 실행 권한 차단
+revoke execute on function app.register_audit_redaction_column(text, text) from public;
+revoke execute on function app.redact_audit_value(jsonb, text[]) from public;
+revoke execute on function app.redact_audit_jsonb(text, jsonb) from public;
+revoke execute on function app.redact_audit_jsonb(jsonb) from public;
+revoke execute on function app.record_audit_event() from public;
+

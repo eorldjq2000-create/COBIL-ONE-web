@@ -200,7 +200,7 @@ git diff --quiet HEAD -- db/migrations/0001_init.sql db/migrations/0030_sec_hard
 ## 5. 변경 파일 목록 및 소유권(`owns`) 검증
 
 수정 및 생성된 모든 파일은 `PLAN.md`의 `owns` 목록 내에 100% 일치합니다:
-- `db/migrations/0033_audit_redaction_registry.sql` (신규)
+- `db/migrations/0033_audit_redaction_registry.sql` (신규/수정)
 - `src/server/resources/redact.ts` (수정)
 - `src/server/resources/registry.ts` (수정)
 - `src/server/outbound/mask.ts` (수정)
@@ -218,6 +218,63 @@ git diff --quiet HEAD -- db/migrations/0001_init.sql db/migrations/0030_sec_hard
 
 ---
 
-## 6. 후속 조치 권고사항
+## 6. 2차 보정 (Attempt 2) 수행 내역
+
+### 1) 1차 실행 후 잔여 결함 분석 및 재현
+1차 작업 후 발생했던 2건의 회귀 실패를 명확히 재현하고 수정했습니다:
+- **결함 1: `tests/pg/sec_hardening.test.ts` (RLS 불변식 위반)**
+  - 원인: `0033`에서 생성한 신규 테이블 `app.audit_redaction_registry`에 RLS(`enable row level security`)가 누락되어 스키마 전수 보안 검사에서 감지됨.
+  - 실패 원문:
+    ```
+    FAIL tests/pg/sec_hardening.test.ts > PGR11-SECFIX: 함수 권한 및 search_path 보안 회귀 > app의 일반 및 파티션 테이블 모두 RLS를 활성화한다
+    AssertionError: expected [ 'audit_redaction_registry' ] to deeply equal []
+    - []
+    + [
+    +   "audit_redaction_registry",
+    + ]
+    ```
+- **결함 2: `tests/pg/pgr4_h_r2.test.ts` (호출부 redirect 'error' 강제 덮어쓰기)**
+  - 원인: 공용 송신 함수(`send.ts`)가 안전 리다이렉트 처리를 위해 모든 호출의 redirect를 일괄 `'manual'`로 변경하여, R2 등 리다이렉트를 엄격히 금지(`redirect: 'error'`)해야 하는 호출부의 설정까지 덮어씀.
+  - 실패 원문:
+    ```
+    FAIL tests/pg/pgr4_h_r2.test.ts > PGR4-H: R2 SigV4와 HTTP 전송 > 127.0.0.1 서버에서 PUT/GET/DELETE하고 R2 URL·서명·바이트를 검증한다
+    AssertionError: expected 'manual' to be 'error'
+    Expected: "error"
+    Received: "manual"
+    ```
+
+### 2) 2차 보정 외과적 수정
+1. **`db/migrations/0033_audit_redaction_registry.sql`**:
+   - `alter table app.audit_redaction_registry enable row level security;` 추가 (정책 없음 = 앱 역할 직접 접근 거부, SECURITY DEFINER 함수만 허용).
+   - `revoke all on table app.audit_redaction_registry from public;` 추가.
+   - `0030` 규칙 준수를 위해 신규 함수 5종에 대해 `revoke execute on function ... from public;` 명시 적용.
+   - 모든 함수의 `search_path = pg_catalog, app, pg_temp` 고정 유지.
+2. **`src/server/outbound/send.ts`**:
+   - 호출부가 `redirect: 'error'`를 지정한 경우 그대로 `redirect: 'error'` 유지 및 내부 리다이렉트 추적 생략.
+   - 호출부가 `redirect: 'manual'`을 지정한 경우에도 `'manual'` 유지 및 추적 생략.
+   - 호출부가 redirect를 지정하지 않았거나 `'follow'`인 경우에만 `'manual'` 적용 및 호스트 재검증 리다이렉트 루프 실행.
+3. **`src/server/outbound/send.test.ts`**:
+   - `redirect: 'error'`, `redirect: 'follow'`, `redirect: 'manual'` 동작에 대한 단위 시험 3건 추가.
+   - 200줄 래칫 가드를 준수하기 위해 192줄로 정밀 포맷팅 (0건 초과 유지).
+
+### 3) 2차 검증 결과 (원문)
+- **수정 관련 PG 테스트 4종 동시 실행 결과**:
+  ```
+  Test Files  4 passed (4)
+       Tests  27 passed (27)
+    Start at  19:45:14
+    Duration  10.00s
+  ```
+  (`tests/pg/sec_hardening.test.ts`, `tests/pg/pgr4_h_r2.test.ts`, `tests/pg/sensitive_columns_registry.test.ts`, `tests/pg/audit_redaction.test.ts` 전원 통과)
+- **AAL2 강화 테스트**: `tests/pg/aal2_sensitive.test.ts` 6 passed (6)
+- **아웃바운드 송신 테스트**: `src/server/outbound` 3 files passed, 16 passed (16)
+- **TypeScript 무결성**: `npx tsc --noEmit -p .` exit code 0 (0 errors)
+- **200줄 래칫 검사**: `node scripts/harness/line-guard.mjs` -> PASS (0 files > 200 lines)
+- **다국어(i18n) 검사**: `node scripts/check_i18n.js` -> PASS
+- **기존 마이그레이션 불변**: `git diff --quiet HEAD -- db/migrations/0001_init.sql ...` exit code 0
+
+---
+
+## 7. 후속 조치 권고사항
 - `scripts/harness.mjs`의 게이트 배열에 `direct-fetch-ratchet` 게이트 등록 필요 (`scripts/harness.mjs`는 본 계약 owns 밖이므로 통합 단계에서 추가 요망).
 - 작업 지침에 따라 일체의 `git commit` 및 `git push`를 수행하지 않았으며, 작업 트리는 빌드 및 검증 통과 상태로 보존되어 있습니다.

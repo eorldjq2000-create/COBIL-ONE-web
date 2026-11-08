@@ -89,17 +89,26 @@ export async function safeFetch(
   let redirectCount = 0;
   let response: Response;
 
+  const requestedRedirect = init?.redirect;
+  const shouldFollowRedirects = !requestedRedirect || requestedRedirect === 'follow';
+  const effectiveRedirect = shouldFollowRedirects ? 'manual' : requestedRedirect;
+
   try {
     while (true) {
       const currentFetchInit: RequestInit = {
         ...fetchInit,
         method: currentMethod,
         body: currentBody,
-        redirect: 'manual',
+        redirect: effectiveRedirect,
       };
 
       response = await globalThis.fetch(currentUrl.toString(), currentFetchInit);
       status = response.status;
+
+      // 호출부가 redirect를 'error' 또는 'manual'로 명시한 경우 내부 추적 없이 즉시 반환
+      if (!shouldFollowRedirects) {
+        return response;
+      }
 
       if ([301, 302, 303, 307, 308].includes(status)) {
         const location = response.headers.get('location');
