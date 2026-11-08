@@ -1,88 +1,124 @@
-import { useState, useEffect, useRef } from "react";
-import { User, onIdTokenChanged, signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase";
-import { AppUser } from "./types";
-import { syncUserSession, clearUserSession } from "./authSessionSync";
-import { useUserDocSubscription } from "./useUserDocSubscription";
-import { shouldSignOutInternalSession, portalLoginPath } from "@/lib/portal/portalRouteGuard.logic";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { getSupabaseClient } from '@/lib/v2/supabase';
+import { v2Fetch } from '@/lib/v2/client';
+import { meSchema, type MeProfile } from '@/lib/v2/profile';
+import { compatibleUser, type CompatibleUser } from './compatibleUser';
+import { fromMeProfile } from './fromMeProfile';
+import type { AppUser } from './types';
+import { clearSessionCookie } from '@/lib/v2/sessionCookie';
+import { isPortalPagePath } from '@/lib/portal/portalRouteGuard.logic';
+import { z } from 'zod';
+
+interface AuthState {
+  session: Session | null; currentUser: CompatibleUser | null; appUser: AppUser | null;
+  me: MeProfile | null; loading: boolean; error: Error | null;
+}
+const empty: AuthState = { session: null, currentUser: null, appUser: null, me: null, loading: true, error: null };
+const companyKey = (uid: string) => `authCompany:${uid}`;
+const sessionShape = z.object({ access_token: z.string().trim().min(1), user: z.object({ id: z.uuid() }) });
 
 export function useAuthState() {
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [appUser, setAppUser] = useState<AppUser | null>(null);
-  const [loading, setLoading] = useState(true);
-  const isInitialAuth = useRef(true);
-  const isSyncingRef = useRef(false);
+  const [state, setState] = useState<AuthState>(empty);
+  const alive = useRef(false);
+  const generation = useRef(0);
+  const sessionRef = useRef<Session | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  const selection = useRef<{ uid: string; companyId: string } | null>(null);
 
-  // Save appUser to localStorage on change
-  useEffect(() => {
-    if (appUser) {
-      localStorage.setItem("cachedAppUser", JSON.stringify(appUser));
-    }
-  }, [appUser]);
-
-  // [Auth 전용 useEffect]
-  useEffect(() => {
-    if (!auth) {
-      setLoading(false);
+  const applySession = useCallback(async (session: Session | null, companyId?: string, preserve = false) => {
+    const version = ++generation.current;
+    controller.current?.abort();
+    sessionRef.current = session;
+    if (!session || !sessionShape.safeParse(session).success) {
+      selection.current = null;
+      sessionRef.current = null;
+      if (alive.current) setState({ ...empty, loading: false,
+        error: session ? new Error('AUTH_SESSION_UNAVAILABLE') : null });
       return;
     }
-
-    const unsubscribeAuth = onIdTokenChanged(auth, async (user) => {
-      console.log('[AUTH_STATE] onIdTokenChanged', { hasUser: !!user, uid: user?.uid, isInitialAuth: isInitialAuth.current });
-
-      if (user) {
-        try {
-          const tokenResult = await user.getIdTokenResult();
-          if (shouldSignOutInternalSession(tokenResult.claims)) {
-            await signOut(auth);
-            if (typeof window !== "undefined") {
-              window.location.replace(portalLoginPath(location.pathname));
-            }
-            return;
-          }
-        } catch (e) {
-          console.error('[AUTH_STATE] portal claim check error', e);
-        }
+    const request = new AbortController();
+    const deadline = setTimeout(() => request.abort(), 15000);
+    controller.current = request;
+    const active = () => alive.current && generation.current === version && !request.signal.aborted;
+    setState(previous => preserve && previous.me?.authUserId === session.user.id
+      ? { ...previous, session, currentUser: compatibleUser(session.user) }
+      : { ...empty, session, currentUser: compatibleUser(session.user) });
+    try {
+      if (companyId) selection.current = { uid: session.user.id, companyId };
+      let selected = companyId ?? (selection.current?.uid === session.user.id ? selection.current.companyId : undefined);
+      if (!selected) {
+        try { selected = sessionStorage.getItem(companyKey(session.user.id)) ?? undefined; } catch { /* 저장소 없이 진행 */ }
       }
-
-      setCurrentUser(user);
-
-      if (user) {
-        if (isInitialAuth.current) {
-          setLoading(true);
-          isInitialAuth.current = false;
-        }
-
-        // 중복 syncSession 연쇄 호출 방지 (Debounce / Ref Guard)
-        if (isSyncingRef.current) return;
-        isSyncingRef.current = true;
-
-        syncUserSession(user).finally(() => {
-          isSyncingRef.current = false;
-        });
-      } else {
-        if (typeof window !== "undefined") {
-          Object.keys(localStorage)
-            .filter((k) => k.startsWith("mfa_verified_"))
-            .forEach((k) => localStorage.removeItem(k));
-        }
-        setAppUser(null);
-        setLoading(false);
-        isInitialAuth.current = true;
-        isSyncingRef.current = false;
-        clearUserSession();
+      const me = meSchema.parse(await v2Fetch('/api/v2/me', {
+        companyId: selected, signal: request.signal, cache: 'no-store',
+      }));
+      if (me.authUserId !== session.user.id) throw new Error('Profile owner mismatch');
+      if (!active()) return;
+      if (me.currentCompanyId) {
+        selection.current = { uid: session.user.id, companyId: me.currentCompanyId };
+        try { sessionStorage.setItem(companyKey(session.user.id), me.currentCompanyId); } catch { /* 메모리 상태 유지 */ }
       }
-    });
-
-    return () => unsubscribeAuth();
+      setState({ session, currentUser: compatibleUser(session.user), appUser: fromMeProfile(session.user, me),
+        me, loading: false, error: null });
+    } catch {
+      if (alive.current && generation.current === version) setState({ ...empty, session, currentUser: compatibleUser(session.user),
+        loading: false, error: new Error('AUTH_PROFILE_UNAVAILABLE') });
+    } finally { clearTimeout(deadline); }
   }, []);
 
-  // [Firestore 구독 전용 hook]
-  useUserDocSubscription({
-    currentUser,
-    setAppUser,
-    setLoading,
-  });
+  useEffect(() => {
+    alive.current = true;
+    try { localStorage.removeItem('cachedAppUser'); } catch { /* 과거 개인정보 캐시를 재사용하지 않는다 */ }
+    let unsubscribe = () => {};
+    let eventVersion = 0;
+    try {
+      const auth = getSupabaseClient().auth;
+      const { data } = auth.onAuthStateChange((event, session) => {
+        eventVersion++;
+        // SDK 인증 잠금이 해제된 뒤 /me에서 getSession을 호출한다.
+        const version = eventVersion;
+        if (!session || !sessionShape.safeParse(session).success) {
+          const previousToken = sessionRef.current?.access_token;
+          void applySession(session);
+          if (event === 'SIGNED_OUT' && !isPortalPagePath(window.location.pathname)) void clearSessionCookie(previousToken).catch(() => {});
+          return;
+        }
+        const preserve = sessionRef.current?.user.id === session.user.id;
+        controller.current?.abort();
+        generation.current++;
+        setState(previous => preserve && previous.me?.authUserId === session.user.id
+          ? { ...previous, session, currentUser: compatibleUser(session.user) }
+          : { ...empty, session, currentUser: compatibleUser(session.user) });
+        setTimeout(() => { if (alive.current && version === eventVersion) void applySession(session, undefined, preserve); }, 0);
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
+      const initialVersion = eventVersion;
+      void auth.getSession().then(({ data: initial, error }) => {
+        if (!alive.current || initialVersion !== eventVersion) return;
+        if (error) throw error;
+        return applySession(initial.session);
+      }).catch(() => {
+        if (alive.current && initialVersion === eventVersion) setState({ ...empty, loading: false, error: new Error('AUTH_SESSION_UNAVAILABLE') });
+      });
+    } catch {
+      setState({ ...empty, loading: false, error: new Error('AUTH_SESSION_UNAVAILABLE') });
+    }
+    return () => { alive.current = false; generation.current++; controller.current?.abort(); unsubscribe(); };
+  }, [applySession]);
 
-  return { currentUser, appUser, loading };
+  const reloadProfile = useCallback(async () => {
+    const { data, error } = await getSupabaseClient().auth.getSession();
+    if (error) throw error;
+    if (state.error && data.session) {
+      selection.current = null;
+      try { sessionStorage.removeItem(companyKey(data.session.user.id)); } catch { /* 저장소 없이 재조회 */ }
+    }
+    await applySession(data.session);
+  }, [applySession, state.error]);
+  const selectCompany = useCallback(async (companyId: string) => {
+    if (!state.me?.companies.some(company => company.id === companyId)) throw new Error('Invalid company');
+    await applySession(sessionRef.current, companyId);
+  }, [state.me, applySession]);
+  return { ...state, reloadProfile, selectCompany };
 }

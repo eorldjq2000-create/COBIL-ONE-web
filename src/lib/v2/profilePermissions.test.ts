@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { summarizePermissions, isCompanyMaster, profileNeedsMfa } from './profilePermissions';
+import { companyProfileSchema } from './profile';
+
+const base = {
+  company: { id: 'c0000000-0000-4000-a000-000000000001', code: 'CO', name: '회사', status: 'ACTIVE' },
+  member: { id: 'e1000000-0000-4000-a000-000000000001', name: '회원', status: 'ACTIVE' },
+  grade: null, employee: null, companyWide: false, branches: [], subscription: null,
+  permissions: [], aiTokenBalance: 0, settings: {},
+};
+
+describe('v2 권한 → 기존 화면 권한 요약', () => {
+  it('권한이 없는 사용자의 모든 기능은 false다', () => {
+    const profile = companyProfileSchema.parse(base);
+    const result = summarizePermissions(profile);
+    expect(Object.entries(result).filter(([key]) => key !== 'allowedBranches').every(([, value]) => value === false)).toBe(true);
+    expect(isCompanyMaster(profile)).toBe(false);
+    expect(profileNeedsMfa(profile)).toBe(false);
+  });
+  it('지점의 read HR은 조회만 허용하며 MFA가 필수다', () => {
+    const profile = companyProfileSchema.parse({ ...base, permissions: [
+      { resource: 'employee', action: 'read', scope: 'BRANCH', scopeId: base.company.id },
+    ] });
+    expect(summarizePermissions(profile)).toMatchObject({ canViewHR: true, canWriteHR: false, canViewAllPayroll: false, canViewAllBranches: false });
+    expect(profileNeedsMfa(profile)).toBe(true);
+    expect(isCompanyMaster(profile)).toBe(false);
+  });
+  it('지점 와일드카드는 회사 관리자가 아니며 전사 급여를 허용하지 않는다', () => {
+    const profile = companyProfileSchema.parse({ ...base, permissions: [
+      { resource: '*', action: '*', scope: 'BRANCH', scopeId: base.company.id },
+    ] });
+    expect(summarizePermissions(profile)).toMatchObject({ canViewHR: true, canWriteHR: true, canViewAllPayroll: false, canViewAllBranchFinance: false });
+    expect(isCompanyMaster(profile)).toBe(false);
+  });
+  it('회사 전체 와일드카드만 master에 대응한다', () => {
+    const profile = companyProfileSchema.parse({ ...base, permissions: [
+      { resource: '*', action: '*', scope: 'COMPANY', scopeId: null },
+    ] });
+    expect(isCompanyMaster(profile)).toBe(true);
+    expect(summarizePermissions(profile)).toMatchObject({ canManagePermissions: true, canViewHR: true, canWriteHR: true, canViewAllPayroll: true });
+  });
+});

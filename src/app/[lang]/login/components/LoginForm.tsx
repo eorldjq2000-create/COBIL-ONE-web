@@ -29,6 +29,9 @@ export function LoginForm({
         </label>
         <input
           id="login-email"
+          name="email"
+          autoComplete="username"
+          spellCheck={false}
           type="email"
           required
           value={email}
@@ -43,6 +46,8 @@ export function LoginForm({
         </label>
         <input
           id="login-password"
+          name="password"
+          autoComplete="current-password"
           type="password"
           required
           value={password}
@@ -57,7 +62,7 @@ export function LoginForm({
         disabled={loading}
         className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
       >
-        {loading ? "로그인 중..." : "로그인"}
+        {loading ? t('auth.loading') : t('로그인')}
       </button>
     </form>
   );

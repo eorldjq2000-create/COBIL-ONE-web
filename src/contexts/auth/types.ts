@@ -35,6 +35,10 @@ export interface UserPermissions {
 
 export interface AppUser {
   uid: string;
+  company_id?: string | null;
+  member_id?: string | null;
+  stamp_url?: string | null;
+  trial_ends_at?: string | null;
   email: string;
   company_code: string | null;
   company_name: string | null;
@@ -43,23 +47,23 @@ export interface AppUser {
   user_name: string;
   rank?: RankType | null;
   branch?: string | null;
-  permission_level?: number;
-  planType?: 'PERSONAL' | 'COMPANY_5' | 'COMPANY_10' | 'COMPANY_15' | 'COMPANY_UNLIMITED' | null;
+  permission_level?: number | null;
+  planType?: string | null;
   isProOrAbove?: boolean;
   subscriptionStatus?: 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'CANCELED' | null;
   subscription_end_date?: any; 
   billingCycle?: 'MONTHLY' | null;
-  maxStaff?: number;
-  maxLists?: number;
+  maxStaff?: number | null;
+  maxLists?: number | null;
   is_blocked?: boolean;
   custom_permissions?: UserPermissions | null;
   is_approved?: boolean;
-  hasPinSet?: boolean;
-  employee_id?: string;
+  hasPinSet?: boolean | null;
+  employee_id?: string | null;
   activeModules?: Record<string, { status: 'ACTIVE' | 'EXPIRED' | 'INACTIVE' | 'TRIAL', expiresAt?: any }>;
-  serviceCredits?: number;
+  serviceCredits?: number | null;
   ai_token_balance?: number;
-  companyDefaultWriteRank?: number;
+  companyDefaultWriteRank?: number | null;
   rankPermissionMatrix?: RankPermissionMatrix | null;
   mfa_enabled?: boolean;
   mfa_enrolled_at?: any;

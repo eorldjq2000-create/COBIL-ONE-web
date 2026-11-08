@@ -1,140 +1,48 @@
-import { auth } from '@/lib/firebase';
-
-let isMfaRedirecting = false;
+import { getAccessToken } from '@/lib/v2/auth';
+import { notifyLegacyResponse } from '@/lib/v2/legacyMigration';
 
 export function _resetMfaRedirectingForTest() {
-  isMfaRedirecting = false;
+  // 이전 클라이언트의 리다이렉트 잠금은 사용하지 않는다.
 }
 
-/**
- * Pure API fetch client with automatic Bearer token injection and 401 interceptor
- */
+/** Supabase 세션만 사용하며 v1의 401을 재시도하거나 로그아웃하지 않는다. */
 export async function apiFetch(
-  url: string,
-  options: RequestInit = {},
-  isEmailRetry = false,
-  forcedToken?: string
+  url: string, options: RequestInit = {}, _legacyEmailRetry = false, _legacyToken?: string
 ): Promise<Response> {
-  let token: string | null = forcedToken || null;
-  if (!token && auth?.currentUser) {
-    try {
-      token = await auth.currentUser.getIdToken();
-    } catch (e) {
-      console.warn('[ApiClient] Failed to refresh Firebase token dynamically:', e);
-    }
+  const base = typeof window === 'undefined' ? 'https://app.example.test' : (window.location.origin || 'https://app.example.test');
+  const parsed = new URL(url, base);
+  if (parsed.origin !== base || !parsed.pathname.startsWith('/api/') || url.includes('\\')) {
+    throw new Error('INVALID_API_PATH');
   }
-
-  const isAutoContentTypeBody =
-    Boolean(options.body) &&
+  const token = _legacyToken ?? (await getAccessToken());
+  const automaticBody = Boolean(options.body) &&
     ((typeof FormData !== 'undefined' && options.body instanceof FormData) ||
-      (typeof Blob !== 'undefined' && options.body instanceof Blob) ||
-      (typeof URLSearchParams !== 'undefined' && options.body instanceof URLSearchParams));
-
+     (typeof Blob !== 'undefined' && options.body instanceof Blob) ||
+     (typeof URLSearchParams !== 'undefined' && options.body instanceof URLSearchParams));
   const headers: Record<string, string> = {};
-  if (!isAutoContentTypeBody) {
-    headers['Content-Type'] = 'application/json';
-  }
-
+  if (!automaticBody) headers['Content-Type'] = 'application/json';
   if (options.headers) {
     if (typeof Headers !== 'undefined' && options.headers instanceof Headers) {
-      options.headers.forEach((value, key) => {
-        headers[key] = value;
-      });
+      options.headers.forEach((value, key) => { headers[key] = value; });
     } else if (Array.isArray(options.headers)) {
-      for (const [k, v] of options.headers) {
-        headers[k] = v;
-      }
+      for (const [k, v] of options.headers) { headers[k] = v; }
     } else {
       Object.assign(headers, options.headers as Record<string, string>);
     }
   }
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  const response = await fetch(url, {
-    ...options,
-    headers,
-    credentials: 'include',
-  });
-
-  if (response.status === 403 && !isEmailRetry && auth?.currentUser) {
-    try {
-      const cloned = response.clone();
-      const data = await cloned.json();
-      if (data?.error === 'EMAIL_NOT_VERIFIED') {
-        await auth.currentUser.reload();
-        const freshToken = await auth.currentUser.getIdToken(true);
-        if (auth.currentUser.emailVerified === true) {
-          return apiFetch(url, options, true, freshToken);
-        }
-      } else if (data?.error === 'MFA_ENROLL_REQUIRED') {
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('cobil:mfa-enroll-required'));
-        }
-      }
-    } catch {
-      // ignore json parse error or token reload error
+  delete headers['Authorization'];
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const response = await fetch(url, { ...options, headers, credentials: 'same-origin' });
+  notifyLegacyResponse(url, response);
+  if (response.status === 403) {
+    const body = await response.clone().json().catch(() => null);
+    const code = body?.error?.code ?? body?.error;
+    if (code === 'MFA_REQUIRED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('cobil:mfa-required'));
+    } else if (code === 'MFA_ENROLL_REQUIRED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('cobil:mfa-enroll-required'));
     }
   }
-
-  if (response.status === 401) {
-    console.warn('[ApiClient] Received 401 Unauthorized for URL:', url);
-    try {
-      const cloned = response.clone();
-      const data = await cloned.json();
-      if (data?.error === 'MFA_REQUIRED') {
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('cobil:mfa-required'));
-
-          if (!isMfaRedirecting) {
-            isMfaRedirecting = true;
-            try {
-              Object.keys(localStorage).forEach((key) => {
-                if (key.startsWith('mfa_verified_')) {
-                  localStorage.removeItem(key);
-                }
-              });
-            } catch {
-              // ignore storage access issues
-            }
-
-            const path = window.location.pathname || '';
-            const segments = path.split('/');
-            const first = segments[1]?.toLowerCase();
-            const validLangs = ['ko', 'en', 'ja', 'zh'];
-            const lang = validLangs.includes(first) ? first : 'ko';
-            const loginUrl = `/${lang}/login`;
-
-            if (window.location.pathname !== loginUrl) {
-              try {
-                if (typeof window.location.assign === 'function') {
-                  window.location.assign(loginUrl);
-                }
-              } catch {
-                // ignore
-              }
-              try {
-                window.location.href = loginUrl;
-              } catch {
-                // ignore
-              }
-            }
-          }
-        }
-      }
-    } catch {
-      // JSON 파싱 불가 시 무시
-    }
-  }
-
   return response;
 }
-
-/**
- * Custom API client hook for automatic Bearer token injection and 401 interceptor
- */
-export function useApiClient() {
-  return apiFetch;
-}
+export function useApiClient() { return apiFetch; }

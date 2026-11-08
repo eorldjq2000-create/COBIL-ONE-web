@@ -2,8 +2,7 @@
 
 import React from "react"
 import { AlertTriangle, LogOut } from "lucide-react"
-import { auth } from "@/lib/firebase"
-import { signOut } from "firebase/auth"
+import { signOut } from "@/lib/v2/auth"
 import { useLanguage } from "@/contexts/LanguageContext"
 
 interface BlockedScreenProps {
@@ -16,16 +15,13 @@ export default function BlockedScreen({ blockReason }: BlockedScreenProps) {
   const handleLogout = async () => {
     try {
       const token = localStorage.getItem('cobil_fcm_token')
-      if (token && auth.currentUser) {
-        const { deleteDoc, doc } = await import("firebase/firestore")
-        const { db } = await import("@/lib/firebase")
-        await deleteDoc(doc(db, "Users", auth.currentUser.uid, "fcmTokens", token))
+      if (token) {
         localStorage.removeItem('cobil_fcm_token')
       }
     } catch (e) {
       console.error("Token cleansing failed:", e)
     }
-    await signOut(auth)
+    await signOut()
     // 로그아웃 및 차단 해제 시 전체 세션 및 클라이언트 상태 초기화를 위해 전체 새로고침 유지
     window.location.href = "/"
   }
