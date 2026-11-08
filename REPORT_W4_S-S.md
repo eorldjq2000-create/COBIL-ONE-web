@@ -173,3 +173,99 @@ npm.cmd audit --omit=dev --json
    - 반품: `REQUESTED -> APPROVED -> RECEIVED -> REFUNDED -> CLOSED` (또는 `CANCELLED`)
    - CRM 리드: `NEW -> QUALIFIED -> CONVERTED`
    - 계약: `DRAFT -> ACTIVE -> SUSPENDED -> TERMINATED`
+
+---
+
+## 6. 2차 (attempt 2) — 회귀 원인 분석 및 보정 내역
+
+### 6-1. 실패 원인 판정
+- **실패 시험**: `tests/pg/precision.test.ts` (1건, 기대 201 인데 400 반환)
+- **원인 분석**:
+  - 1차 구현 시 `src/server/sales/pricing.ts`의 `checkPartyCredit` 함수에서 여신 한도를 임의의 고정값 `50000000000` (500억)으로 하드코딩함.
+  - 이로 인해 `tests/pg/precision.test.ts`의 BigInt 정밀도 대용량 수주 (`quantity: 9007199254740991, unit_price: 2`, 합계 약 1.98경 원)가 `CREDIT_LIMIT_EXCEEDED` (400)로 거부되는 **1차 변경으로 인한 회귀(Regression)**가 발생함.
+- **판정 및 조치 방향**:
+  - 기존 시험은 정상적인 정밀도 입력을 검증하는 표준 테스트이므로 시험을 완화하거나 수정하지 않고 **1차 코드를 수술적으로 고침 (`src/server/sales/pricing.ts`)**.
+  - `checkPartyCredit`이 `app.company_setting`에서 거래처별/회사별 여신 한도(`credit_limit_${partyId}` 또는 `default_credit_limit`)가 설정된 경우에만 해당 한도를 적용하고, 설정이 없는 기본 상태에서는 PostgreSQL BIGINT 최대 허용 범위(`MAX_BIGINT`) 내에서 대용량 수주가 정상 승인(201 Created)되도록 개선함.
+
+### 6-2. 시험 변경 여부
+- **바꾼 시험**: 0건 (시험 단언 삭제·완화·skip 없음. 기존 정상 동작 유지를 위해 코드를 수정함).
+
+| 대상 파일 | 줄 번호 | 변경 전후 | 판정 근거 |
+|---|---|---|---|
+| 해당 없음 (코드 수정) | `src/server/sales/pricing.ts:137-173` | 하드코딩 500억 한도 -> `company_setting` 기반 동적 한도 조회 | 1차 구현의 임의 하드코딩 여신 한도로 인한 회귀 버그이므로 코드 수정 |
+
+### 6-3. 2차 포그라운드 실행 결과 원문 줄
+
+#### 1) TypeScript 타입 검사
+```bash
+npx.cmd tsc --noEmit -p .
+```
+- **결과**: exit code 0 (0 errors)
+
+#### 2) `tests/pg/precision.test.ts` (회귀 보정 검증)
+```bash
+npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/precision.test.ts
+```
+- **원문 줄**:
+```
+ RUN  v4.1.12 A:/lanes/pgr17-ss
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  01:54:54
+   Duration  14.93s (transform 111ms, setup 0ms, import 316ms, tests 14.45s, environment 0ms)
+```
+
+#### 3) 바꾼 파일 관련 w4_s_ 통합 시험 (7개 파일)
+```bash
+npx.cmd vitest run --configLoader native -c vitest.pg.config.mts w4_s_
+```
+- **원문 줄**:
+```
+ RUN  v4.1.12 A:/lanes/pgr17-ss
+
+ Test Files  7 passed (7)
+      Tests  27 passed (27)
+   Start at  01:55:35
+   Duration  27.31s (transform 265ms, setup 0ms, import 1.88s, tests 24.08s, environment 1ms)
+```
+
+#### 4) 연관 영업/견적/계약 회귀 시험
+```bash
+npx.cmd vitest run --configLoader native -c vitest.pg.config.mts pgr8_r1_sales_purchase pgr8_r1_quotations pgr8_r3_contracts
+```
+- **원문 줄**:
+```
+ RUN  v4.1.12 A:/lanes/pgr17-ss
+
+ Test Files  3 passed (3)
+      Tests  26 passed (26)
+   Start at  01:56:07
+   Duration  9.79s (transform 400ms, setup 0ms, import 1.30s, tests 7.99s, environment 0ms)
+```
+
+#### 5) Outbound 단위 시험
+```bash
+npx.cmd vitest run --configLoader native src/server/outbound
+```
+- **원문 줄**:
+```
+ RUN  v4.1.12 A:/lanes/pgr17-ss
+
+ Test Files  3 passed (3)
+      Tests  16 passed (16)
+   Start at  01:56:24
+   Duration  273ms (transform 74ms, setup 0ms, import 137ms, tests 74ms, environment 0ms)
+```
+
+#### 6) 200줄 래칫 가드
+```bash
+node scripts/harness/line-guard.mjs
+```
+- **원문 줄**:
+```
+[Line Guard] 200줄 초과 파일 개수: 0 (기준선: 0)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
+- `src/server/sales/pricing.ts`: 174줄 (200줄 이하 준수)
+

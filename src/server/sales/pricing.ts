@@ -137,15 +137,38 @@ export async function checkPartyCredit(
   partyId: string,
   orderTotal: bigint
 ): Promise<void> {
-  const arRes = await client.query(
-    `SELECT COALESCE(SUM(total_amount_krw), 0)::bigint AS uncollected
-     FROM app.sales_order
-     WHERE company_id = $1 AND party_id = $2 AND status IN ('APPROVED', 'PARTIALLY_FULFILLED')`,
-    [companyId, partyId]
+  const settingRes = await client.query(
+    `SELECT setting_key, value FROM app.company_setting
+     WHERE company_id = $1
+       AND setting_key IN ($2, 'default_credit_limit')
+       AND effective_from <= clock_timestamp()
+     ORDER BY (setting_key = $2) DESC, effective_from DESC LIMIT 1`,
+    [companyId, `credit_limit_${partyId}`]
   );
-  const uncollected = BigInt(arRes.rows[0]?.uncollected || 0);
-  const CREDIT_LIMIT = BigInt('50000000000'); // 500억 한도 방어
-  if (uncollected + orderTotal > CREDIT_LIMIT) {
-    throw new HttpError(400, 'CREDIT_LIMIT_EXCEEDED', '거래처 여신 한도를 초과했습니다');
+
+  let creditLimit: bigint | null = null;
+  if (settingRes.rowCount && settingRes.rowCount > 0) {
+    try {
+      const raw = settingRes.rows[0].value;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (parsed !== undefined && parsed !== null) {
+        creditLimit = BigInt(parsed);
+      }
+    } catch {
+      // 설정 값 파싱 실패 시 무시
+    }
+  }
+
+  if (creditLimit !== null) {
+    const arRes = await client.query(
+      `SELECT COALESCE(SUM(total_amount_krw), 0)::bigint AS uncollected
+       FROM app.sales_order
+       WHERE company_id = $1 AND party_id = $2 AND status IN ('APPROVED', 'PARTIALLY_FULFILLED')`,
+      [companyId, partyId]
+    );
+    const uncollected = BigInt(arRes.rows[0]?.uncollected || 0);
+    if (uncollected + orderTotal > creditLimit) {
+      throw new HttpError(400, 'CREDIT_LIMIT_EXCEEDED', '거래처 여신 한도를 초과했습니다');
+    }
   }
 }
