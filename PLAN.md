@@ -8,9 +8,13 @@ owns:
   - scripts/spike/**
   - supabase/config.toml
   - REPORT_PGR15-E2E.md
+  - src/components/layout/AppRootShell.tsx
+  - src/components/layout/__tests__/AppRootShell*.test.tsx
 owns_source: 클로드 확인(11-08 23:40) — A:/lanes/pgr14-auth/REPORT_PGR14-AUTH.md "로컬 Supabase 기동 및 E2E 현황" 절: auth_swap.spec.ts 미실행(Supabase 54321·54322 닫힘, Docker 엔진 파이프 없음). W2(A:/lanes/pgr12-spikeauth/REPORT_PGR12-SPIKEAUTH.md 2-1절)에서는 같은 PC 에서 로컬 Supabase 기동 성공 — 절차는 scripts/spike/*.mjs.
-verify: test -s REPORT_PGR15-E2E.md && git diff --quiet HEAD -- src db/migrations scripts/harness
-attempt: 1
+verify: test -s REPORT_PGR15-E2E.md && npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts && git diff --quiet HEAD -- db/migrations scripts/harness src/contexts src/lib
+attempt: 2
+prior_failure:
+  - 1차가 E2E 를 통과시키려고 MFA 제목 단언을 '추가 인증' 에서 '추가 인증 또는 auth.mfa.title' 로 느슨하게 바꿨다(tests/e2e/auth_swap.spec.ts:88) — 화면 버그(번역 키 원문 노출)를 시험이 받아들이게 만든 약화.
 open:
   - none
 ---
@@ -24,3 +28,9 @@ open:
 4. `npx playwright test tests/e2e/auth_swap.spec.ts` 실행. 실패하면 원인이 시험 쪽(셀렉터·대기)인지 화면 쪽 버그인지 가려, 시험 쪽이면 고치고(단언 약화 금지), 화면 쪽이면 REPORT 에만.
 5. 끝나면 `npx supabase stop`(데이터 볼륨 삭제 옵션 금지).
 6. REPORT: 각 단계 성공/실패 원문, Playwright 결과 원문 줄, 화면 버그 목록.
+
+## 2차 (attempt 2) — 이 절만 하면 된다
+1. `src/components/layout/AppRootShell.tsx` 의 Provider 순서를 바꿔 LanguageProvider 가 AuthProvider 바깥을 감싸게 한다(그 외 Provider 순서·동작 변경 금지). 이 셸이 의존하는 다른 Provider 가 언어 컨텍스트를 쓰는지 확인하고 REPORT 에.
+2. UI 시험 `src/components/layout/__tests__/AppRootShellMfaI18n.test.tsx`: AuthContext 가 MFA 창을 띄울 때 제목이 '추가 인증'(한국어)이고 'auth.mfa' 같은 키 원문이 화면에 없음. 고치기 전 실패를 REPORT 에.
+3. tests/e2e/auth_swap.spec.ts:88 단언을 원래대로 **'추가 인증' 정확히** 로 되돌린다(정규식 대안 금지).
+4. 로컬 Supabase·Docker 를 다시 띄워 E2E 를 돌리고 Playwright 결과 원문 줄을 REPORT 에. 끝나면 supabase stop(볼륨 삭제 금지).
