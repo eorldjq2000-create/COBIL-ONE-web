@@ -96,3 +96,37 @@ src/hooks/warehouse/useBulkTransactionPaste.test.ts
 3. `node scripts/harness/line-guard.mjs`: exit 0 (200줄 초과 파일 개수: 0)
 4. `npx eslint "src/app/[lang]/warehouse" src/components/warehouse src/components/inventory/serials src/hooks/warehouse-detail src/hooks/warehouse src/hooks/clients src/hooks/branch-transfer src/hooks/masterItems --ext .ts,.tsx --max-warnings=0`: exit 0
 5. `! grep -rnE "0{8}-0{4}-0{4}|\|\| *1\b|catch\(\(\) *=> *null|Number\([^)]*_krw" "src/app/[lang]/warehouse" src/components/warehouse src/components/inventory/serials src/hooks/warehouse-detail src/hooks/warehouse src/hooks/clients src/hooks/branch-transfer src/hooks/masterItems --include=*.ts --include=*.tsx --exclude-dir=__tests__`: exit 0
+
+## 2차 보정 (PGR10-K6a 품목 선택기 연결 및 PATCH 단언)
+
+### 1. 1차 이행 내용 정정
+- **1차 보고 오류 정정**: 1차 작업 시 `useMasterItems.ts`가 `items: [] as Item[]`로 빈 배열을 고정 반환하고 정보 토스트를 띄웠으며, `masterItemsFetcher.ts`가 품목이 1건이라도 존재할 경우 throw하여 품목 선택기가 조용히 비는 상태였습니다. 이를 "옮김" 및 호출부 "영향 없음"으로 보고했던 1차 내용을 정정합니다.
+- **useItemTable 상태**: `useItemTable`(ItemTable)은 현재 어디서도 마운트되지 않는 코드이며, 이번 2차에서도 빈 값 상태를 유지합니다(마운트처 없음).
+- **uoms 연동 근거**: 1차 보고서의 uoms 연동 주장은 `src/components/warehouse/MasterItemsPanel.tsx:18` (`const uoms = useWarehouseRows<UomRow>('uoms', 'uom');`) 및 동 파일 88행 (`uoms.data?.find(...)`)에서 실제 v2 `uoms` 자원을 조회하여 품목별 단위명을 매핑/표시하고 있는 점에 근거합니다.
+
+### 2. 수정한 파일 목록 및 범위 (owns 대조)
+- `src/components/warehouse/__tests__/masterItemsPicker.ui.test.tsx` (신규 172줄)
+- `src/hooks/masterItems/masterItemsFetcher.ts` (1-35행): Item 인터페이스 타입 완화(`quantity`·`safety_stock` string | null, `status` null 허용, `listId`·`listName` string | null), `fetchMasterData` v2 행 실제 매핑 및 throw 삭제
+- `src/hooks/useMasterItems.ts` (1-39행): `useWarehouseRows('items', 'item')` 데이터를 `Item[]`으로 매핑하여 반환, "준비 중" 정보 토스트 삭제(오류 토스트만 유지)
+- `src/hooks/scm/useEdiItemMap.ts` (51-57행): `fetchMasterData` 실패 시 catch에서 `console.error`에 더해 `setError` 상태 갱신
+- `src/components/SCM/edi/EdiItemMapRowDialog.tsx` (1-131행): 선택적 `error` prop 지원 및 품목 목록 비었을 때 안내 처리, 200줄 래칫 준수(131줄)
+- `src/components/inventory/MasterItemTable.tsx` (1-184행): `quantity`·`safety_stock` null 안전 처리(`-` 표시 및 null 시 정렬 건너뜀), `unit` null 대응, 200줄 래칫 준수(184줄)
+
+### 3. 추가된 시험 목록
+- 파일: `src/components/warehouse/__tests__/masterItemsPicker.ui.test.tsx`
+  1. `useMasterItems returns 2 items with item_name and sku_code mapped from v2`
+  2. `fetchMasterData returns 2 items and does not throw`
+  3. `PATCH items sends changed value and row_version`
+  4. `PATCH parties sends changed value and row_version`
+  5. `PATCH stock-locations sends changed value and row_version`
+
+### 4. verify 각 명령 실제 실행 결과 및 exit code 원문
+1. `npx tsc --noEmit -p .`: exit 0
+2. `npx vitest run -c vitest.ui.config.mts`: exit 0
+   - 결과 원문: `Test Files 35 passed (35) | Tests 114 passed (114) | Duration 42.94s`
+3. `node scripts/harness/line-guard.mjs`: exit 0
+   - 결과 원문: `[Line Guard] 200줄 초과 파일 개수: 0 (기준선: 0)`
+4. `npx eslint src/hooks/useMasterItems.ts src/hooks/masterItems src/hooks/warehouse src/hooks/scm/useEdiItemMap.ts --ext .ts,.tsx --max-warnings=0`: exit 0 (경고/에러 0건)
+5. `! grep -nE "items: \[\] as|throw new Error|준비 중입니다\. 통합" src/hooks/useMasterItems.ts src/hooks/masterItems/masterItemsFetcher.ts`: exit 0 (매칭 0건)
+6. `! grep -rnE "0{8}-0{4}-0{4}|\|\| *1\b|catch\(\(\) *=> *null|Number\([^)]*(qty|quantity|on_hand|safety)" src/hooks/useMasterItems.ts src/hooks/masterItems src/hooks/warehouse src/hooks/scm/useEdiItemMap.ts --include=*.ts --include=*.tsx --exclude-dir=__tests__`: exit 0 (매칭 0건)
+
