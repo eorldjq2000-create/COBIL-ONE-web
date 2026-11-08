@@ -37,7 +37,9 @@ owns:
   - "REPORT_W4_U-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/portal src/app/api/v2/portal src/server/resources/domains/subscription_ai_portal_portal.ts 결과는 기존 공용 정의 한 파일뿐이다. Get-Content src/server/resources/domains/subscription_ai_portal_portal.ts -Encoding UTF8 로 portal_principal·portal_invite·portal_document_access와 privacy/support 혼재를 확인했다. 그 기존 파일은 owns에서 제외한다. portal/w4·portal API·시험·보고서는 새 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd vitest run --configLoader native src/server && npx.cmd playwright test tests/e2e/w4/u-server.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1차가 src/app/api/v2/portal/invites/accept/route.ts 에서 오류 원문(error.message)을 응답에 붙여 error-leak 게이트 94→95 로 초과."
 open:
   - "공용 portal 정의 분리는 X 단독 수정 후 C registry 등록이다. U가 혼재 파일을 복사하거나 새 정의를 이중 등록하지 않는다."
   - "별도 principal 요청 컨텍스트/RLS·초대 유일성/폐기·Auth 메일 action은 C 인계가 필요하다. 직원 member_id를 가짜로 채워 통과하지 않는다."
@@ -110,3 +112,9 @@ REPORT에 변경 파일·호출부/DTO 표·실패 보존·공유 파일/번역/
 정의/인덱스/RLS/송신/상태 보강이 합류하지 않으면 S 완료 금지다. API·오류·허용 열·resource_type과 후속 U 수용 시나리오를 인계한다.
 기능을 숨긴 상태로 완료 건수를 올리지 않는다. 이번 S/U를 해당 묶음 R·Firebase 전체 제거·출시 완료로 확대하지 않는다.
 서버 연결 이정표는 클로드 주관 security-audit run-1~3 순차 완료와 각 두 검증기 통과 전 최종 승인하지 않는다.
+
+## 2차 (attempt 2) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 1차 구현은 커밋돼 있다.
+1. src/app/api/v2/portal/invites/accept/route.ts 의 catch 를 서버 공통 함수 `httpErrorResponse`(src/server/http/errors.ts) 로 바꾼다 — HttpError 큐레이션 문구만, 그 외 고정 500. 변수 이름 바꾸기·문자열 쪼개기로 게이트를 피하지 마라. `node scripts/harness/error-leak-guard.mjs` 가 94 이하.
+2. 시험: 초대 수락 실패(만료·이미 사용·다른 회사 토큰)에서 응답에 내부 id·오류 원문이 없음.
+3. Postgres 기동 확인 후 tsc·src/server·PG 전체를 포그라운드로 돌려 원문 줄을 REPORT 에.
