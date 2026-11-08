@@ -52,7 +52,7 @@ describe('PGR2C Item 9: 데이터 반출(export) API 및 테넌트 격리/만료
       database: testDbName,
     });
 
-    tokenA = await new jose.SignJWT({ email: `${seed.userAId}@example.com` })
+    tokenA = await new jose.SignJWT({ email: `${seed.userAId}@example.com`, aal: 'aal2' })
       .setProtectedHeader({ alg: 'RS256' })
       .setSubject(seed.userAId)
       .setAudience('authenticated')

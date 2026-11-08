@@ -56,6 +56,11 @@ describe('PGR5 CRP atomic API', () => {
 
   it('denies members without approve permission with no writes', async () => {
     const sc = await scenario(env);
+    await env.admin.query(
+      `INSERT INTO app.permission_grant (id, company_id, member_id, action, resource_type, scope_type, scope_id, valid_from)
+       VALUES ($1, $2, $3, 'read', 'placeholder', 'BRANCH', $4, clock_timestamp() - interval '1 hour')`,
+      [crypto.randomUUID(), env.seed.companyAId, env.seed.memberNoPermId, sc.branchId]
+    );
     const before = await counts(env);
     expect((await POST(request(env, sc, bodyFor(sc), { token: env.noPermToken }))).status).toBe(403);
     expect(await counts(env)).toEqual(before);

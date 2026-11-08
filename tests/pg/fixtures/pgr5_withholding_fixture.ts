@@ -22,7 +22,7 @@ export async function setupAuthEnv(): Promise<void> {
 
 export async function createToken(user_id: string): Promise<string> {
   await setupAuthEnv();
-  return new jose.SignJWT({})
+  return new jose.SignJWT({ aal: 'aal2' })
     .setProtectedHeader({ alg: 'RS256' })
     .setSubject(user_id)
     .setAudience('authenticated')

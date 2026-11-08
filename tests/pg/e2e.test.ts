@@ -74,7 +74,7 @@ describe('PGR1 E2E: 수주 -> 출고 -> 전표 로컬 Postgres 전체 흐름', (
   });
 
   async function createToken(token_user_id: string, signKey = privateKey, exp = '1h') {
-    return new jose.SignJWT({ email: `${token_user_id}@example.com` })
+    return new jose.SignJWT({ email: `${token_user_id}@example.com`, aal: 'aal2' })
       .setProtectedHeader({ alg: 'RS256' })
       .setSubject(token_user_id)
       .setAudience('authenticated')

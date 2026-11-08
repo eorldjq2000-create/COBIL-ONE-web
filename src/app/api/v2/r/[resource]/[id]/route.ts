@@ -38,6 +38,7 @@ export async function GET(
     method: 'GET',
     action: 'read',
     readOnly: true,
+    requireMfa: Boolean(def.requireMfa),
     resourceType: def.resourceType,
     handler: async (ctx) => {
       const { text } = buildGet(def);
@@ -99,6 +100,7 @@ export async function PATCH(
     method: 'PATCH',
     action: 'update',
     resourceType: def.resourceType,
+    requireMfa: Boolean(def.requireMfa),
     schema: patchSchema,
     handler: async (ctx) => {
       const checkRes = await ctx.client.query(

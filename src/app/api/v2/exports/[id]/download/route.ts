@@ -6,6 +6,7 @@ export const GET = defineRoute({
   method: 'GET',
   action: 'read',
   resourceType: 'data_export',
+  requireMfa: true,
   handler: async (ctx) => {
     const { client, companyId, params } = ctx;
     const exportId = params.id;

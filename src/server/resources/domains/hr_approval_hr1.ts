@@ -18,6 +18,7 @@ export const employeesResource: ResourceDef = {
   name: 'employees',
   table: 'employee',
   resourceType: 'employee',
+  requireMfa: true,
   // 고유식별정보(암호문·해시·마스킹)는 응답에 절대 싣지 않는다. 암호문 쓰기는 별도 암호화 경로 몫.
   hiddenColumns: [
     'resident_id_ciphertext',
@@ -53,6 +54,7 @@ export const employmentContractsResource: ResourceDef = {
   name: 'employment-contracts',
   table: 'employment_contract',
   resourceType: 'employment_contract',
+  requireMfa: true,
   // 임금 조건 암호문은 응답 금지
   hiddenColumns: ['wage_terms_ciphertext'],
   createSchema: contractCreate,

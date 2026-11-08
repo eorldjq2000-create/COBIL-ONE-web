@@ -11,6 +11,7 @@ export const billingResources: ResourceDef[] = [
     table: 'billing_account',
     resourceType: 'billing_account',
     readOnly: true,
+    requireMfa: true,
     hiddenColumns: ['billing_email_ciphertext'],
     createSchema: z.object({ tax_invoice_auto_start_on: date().optional().nullable() }).strict(),
     listColumns: ['tax_invoice_auto_start_on', 'status', ...COMMON],

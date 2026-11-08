@@ -58,6 +58,7 @@ export async function POST(
     method: 'POST',
     action: 'cancel',
     resourceType: def.resourceType,
+    requireMfa: Boolean(def.requireMfa),
     schema: CancelSchema,
     successStatus: 200,
     handler: async (ctx) => {

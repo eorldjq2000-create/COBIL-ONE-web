@@ -47,6 +47,11 @@ describe('src/server/db/', () => {
       `INSERT INTO app.membership (id, company_id, member_id, valid_from, status) VALUES ($1, $2, $3, CURRENT_DATE, 'ACTIVE')`,
       [crypto.randomUUID(), companyId, memberId]
     );
+    await seeder.query(
+      `INSERT INTO app.permission_grant (id, company_id, member_id, action, resource_type, scope_type, scope_id, valid_from)
+       VALUES ($1, $2, $3, '*', '*', 'BRANCH', $4, clock_timestamp() - interval '1 hour')`,
+      [crypto.randomUUID(), companyId, memberId, branchId]
+    );
     await seeder.end();
 
     setPool({

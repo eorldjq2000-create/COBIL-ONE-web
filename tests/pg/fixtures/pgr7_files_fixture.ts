@@ -15,7 +15,7 @@ export async function createTestTokens(
   userNoPermId: string
 ): Promise<TestAuthTokens> {
   const signToken = (sub: string) =>
-    new jose.SignJWT({ email: `${sub}@example.com` })
+    new jose.SignJWT({ email: `${sub}@example.com`, aal: 'aal2' })
       .setProtectedHeader({ alg: 'RS256' })
       .setSubject(sub)
       .setAudience('authenticated')

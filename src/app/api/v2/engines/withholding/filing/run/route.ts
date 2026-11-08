@@ -16,6 +16,7 @@ export const POST = defineRoute({
   method: 'POST',
   action: 'approve',
   resourceType: 'withholding_filing',
+  requireMfa: true,
   schema: RunFilingSchema,
   successStatus: 200,
   handler: async (ctx) => {

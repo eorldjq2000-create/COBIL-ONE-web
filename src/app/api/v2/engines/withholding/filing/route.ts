@@ -11,6 +11,7 @@ export const GET = defineRoute({
   method: 'GET',
   action: 'read',
   resourceType: 'withholding_filing',
+  requireMfa: true,
   schema: GetFilingQuerySchema,
   readOnly: true,
   handler: async (ctx) => {

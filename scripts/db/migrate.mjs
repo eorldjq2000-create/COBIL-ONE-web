@@ -77,13 +77,20 @@ export async function migrate(options = {}) {
     for (const file of files) {
       const fullPath = path.join(migrationsDir, file);
       const content = fs.readFileSync(fullPath, 'utf8');
-      const checksum = crypto.createHash('sha256').update(content).digest('hex');
+      const normalizedContent = content.replace(/\r\n/g, '\n');
+      const normalizedChecksum = crypto.createHash('sha256').update(normalizedContent).digest('hex');
+      const rawChecksum = crypto.createHash('sha256').update(content).digest('hex');
+      const crlfChecksum = crypto.createHash('sha256').update(normalizedContent.replace(/\n/g, '\r\n')).digest('hex');
 
       if (existing.has(file)) {
         const recordedChecksum = existing.get(file);
-        if (recordedChecksum !== checksum) {
+        const matches =
+          recordedChecksum === normalizedChecksum ||
+          recordedChecksum === rawChecksum ||
+          recordedChecksum === crlfChecksum;
+        if (!matches) {
           throw new Error(
-            `Migration checksum mismatch for ${file}: expected ${recordedChecksum}, got ${checksum}`
+            `Migration checksum mismatch for ${file}: expected ${recordedChecksum}, got ${normalizedChecksum}`
           );
         }
         continue;
@@ -94,7 +101,7 @@ export async function migrate(options = {}) {
         await client.query(content);
         await client.query(
           'INSERT INTO public.schema_migrations (version, checksum) VALUES ($1, $2)',
-          [file, checksum]
+          [file, normalizedChecksum]
         );
         await client.query('COMMIT');
         applied.push(file);

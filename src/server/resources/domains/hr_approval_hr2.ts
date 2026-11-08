@@ -153,6 +153,7 @@ export const candidatesResource: ResourceDef = {
   table: 'candidate',
   resourceType: 'candidate',
   readOnly: true,
+  requireMfa: true,
   hiddenColumns: ['name_ciphertext', 'email_hmac'],
   createSchema: noCreate,
   listColumns: ['contact_masked', 'consented_at', 'retention_until'],

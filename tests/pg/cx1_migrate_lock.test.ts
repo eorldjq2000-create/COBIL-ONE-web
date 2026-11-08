@@ -7,6 +7,17 @@ const adminConfig = { host: '127.0.0.1', port: 5432, user: 'postgres' };
 const clusterLockKey = '7310224001';
 
 async function expectNoClusterLocks(admin: Client) {
+  for (let i = 0; i < 20; i++) {
+    const check = await admin.query(
+      `SELECT pid FROM pg_locks
+       WHERE locktype = 'advisory'
+         AND classid = ($1::bigint >> 32)::oid
+         AND objid = ($1::bigint & 4294967295)::oid AND objsubid = 1`,
+      [clusterLockKey],
+    );
+    if (check.rows.length === 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
   const result = await admin.query(
     `SELECT pid FROM pg_locks
      WHERE locktype = 'advisory'

@@ -20,6 +20,7 @@ export const POST = defineRoute({
   method: 'POST',
   action: 'approve',
   resourceType: 'year_end_settlement',
+  requireMfa: true,
   schema: RunYearEndSchema,
   successStatus: 200,
   handler: async (ctx) => {

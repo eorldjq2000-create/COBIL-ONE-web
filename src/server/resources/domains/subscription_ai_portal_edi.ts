@@ -7,6 +7,7 @@ export const ediResources: ResourceDef[] = [
     name: 'edi-partners',
     table: 'edi_partner',
     resourceType: 'edi_partner',
+    requireMfa: true,
     cancellable: true,
     hiddenColumns: ['secret_ref'],
     createSchema: z

@@ -28,7 +28,7 @@ export async function createTestToken(
   extraPayload: Record<string, unknown> = {}
 ): Promise<string> {
   await setupAuthEnv();
-  return new jose.SignJWT(extraPayload)
+  return new jose.SignJWT({ aal: 'aal2', ...extraPayload })
     .setProtectedHeader({ alg: 'RS256' })
     .setSubject(authUserId)
     .setAudience(testAudience)

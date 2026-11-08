@@ -8,6 +8,7 @@ export const portalResources: ResourceDef[] = [
     name: 'portal-principals',
     table: 'portal_principal',
     resourceType: 'portal_principal',
+    requireMfa: true,
     cancellable: true,
     hiddenColumns: ['email_hmac'],
     createSchema: z
@@ -28,6 +29,7 @@ export const portalResources: ResourceDef[] = [
     name: 'portal-invites',
     table: 'portal_invite',
     resourceType: 'portal_invite',
+    requireMfa: true,
     cancellable: true,
     hiddenColumns: ['token_hash'],
     initialStatus: 'PENDING',
@@ -88,6 +90,7 @@ export const privacyRequestsResource: ResourceDef = {
   name: 'privacy-requests',
   table: 'privacy_request',
   resourceType: 'privacy_request',
+  requireMfa: true,
   cancellable: true,
   hiddenColumns: ['subject_email_hash'],
   initialStatus: 'RECEIVED',
@@ -124,6 +127,7 @@ export const supportAccessResource: ResourceDef = {
   name: 'support-access',
   table: 'support_access',
   resourceType: 'support_access',
+  requireMfa: true,
   cancellable: true,
   initialStatus: 'ACTIVE',
   transitions: {

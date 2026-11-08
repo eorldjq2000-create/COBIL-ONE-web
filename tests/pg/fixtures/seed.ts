@@ -83,14 +83,15 @@ export async function seedTestData(client: Client): Promise<SeedData> {
     ]
   );
 
-  // 5. Permissions (User A has full permissions in Company A; User B has full in Company B; UserNoPerm has none)
+  // 5. Permissions (User A has full permissions in Company A; User B has full in Company B; UserNoPerm has BRANCH scope on branchA with dummy resource)
   await client.query(
     `INSERT INTO app.permission_grant (
-      id, company_id, member_id, action, resource_type, scope_type, valid_from
+      id, company_id, member_id, action, resource_type, scope_type, scope_id, valid_from
     ) VALUES
-     ($1, $2, $3, '*', '*', 'COMPANY', clock_timestamp() - interval '1 hour'),
-     ($4, $5, $6, '*', '*', 'COMPANY', clock_timestamp() - interval '1 hour')`,
-    [crypto.randomUUID(), companyAId, memberAId, crypto.randomUUID(), companyBId, memberBId]
+     ($1, $2, $3, '*', '*', 'COMPANY', NULL, clock_timestamp() - interval '1 hour'),
+     ($4, $5, $6, '*', '*', 'COMPANY', NULL, clock_timestamp() - interval '1 hour'),
+     ($7, $2, $8, 'read', 'placeholder', 'BRANCH', $9, clock_timestamp() - interval '1 hour')`,
+    [crypto.randomUUID(), companyAId, memberAId, crypto.randomUUID(), companyBId, memberBId, crypto.randomUUID(), memberNoPermId, branchAId]
   );
 
   // 6. 회계연도 및 회계기간 설정 (2020년~2030년 전체 커버)

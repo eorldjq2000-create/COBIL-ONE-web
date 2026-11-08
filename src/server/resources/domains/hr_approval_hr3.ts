@@ -99,6 +99,7 @@ export const resignationsResource: ResourceDef = {
   name: 'resignations',
   table: 'resignation',
   resourceType: 'resignation',
+  requireMfa: true,
   createSchema: resignationCreate,
   updateSchema: resignationCreate
     .omit({ employee_id: true })
@@ -131,6 +132,7 @@ export const severancePaysResource: ResourceDef = {
   table: 'severance_pay',
   resourceType: 'payroll_severance_pay',
   readOnly: true,
+  requireMfa: true,
   hiddenColumns: ['calculation_base_json'],
   createSchema: noCreate,
   listColumns: [
