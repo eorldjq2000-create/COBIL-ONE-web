@@ -1,28 +1,35 @@
 ---
-intent: PGR12-BUILD2 — 통합 하네스의 남은 거짓·진짜 실패를 닫는다. ① 빌드가 R2 비밀키 없이도 되게(옛 업로드 라우트가 모듈 최상위에서 throw) + 같은 유형 재발 방지 시험 ② 하네스가 무거운 게이트를 동시에 돌려 시간 초과로 거짓 실패(PG·UI·coverage 시험 3건은 단독 재실행 시 통과).
-risk: medium
-bundle: 같은 목표(통합 하네스 exit 0)의 빌드 보정과 하네스 실행 순서를 한 계약으로 묶음
+intent: PGR13-OPSFIX — 코덱스 적대 검수(A:/lanes/_score/xreview_codex/XREV_CODEX.md F1·F2·F6) 반려 사항을 닫는다. 복구 리허설이 운영 DB 를 지울 수 있는 치명 결함, 부분 복원을 성공으로 보는 거짓 성공, 백업 전용 버킷·키 미분리와 대용량 덤프 메모리 적재.
+risk: high
+bundle: 같은 모듈(백업·복구) 반려 3건을 한 계약으로 묶음
 owns:
-  - src/app/api/assets/upload-url/route.ts
-  - src/app/api/assets/upload-url/*.test.ts
-  - src/app/api/__tests__/no-toplevel-env-throw.test.ts
-  - scripts/harness.mjs
-  - scripts/harness/*.test.mjs
-  - REPORT_PGR12-BUILD2.md
-owns_source: 클로드 확인(11-08 17:50) — A:/lanes/_int13_harness.log(빌드 전용 폴더 A:/lanes/pgr-build @f1362b52): build 실패 원인 "Failed to collect configuration for /api/assets/upload-url — R2 storage credentials are not configured", 원천 src/app/api/assets/upload-url/route.ts:11~13 모듈 최상위 throw. 실패 시험 3건(tests/pg/list_query_plan.test.ts, src/lib/inventory/applyStockChange.callers.test.ts, src/components/finance/__tests__/expenseDashboardTotals.ui.test.tsx)은 단독 재실행 시 각각 5·6·4건 통과 — 하네스가 scripts/harness.mjs:156 Promise.all 로 20게이트를 동시에 돌려 PG 1028초·typecheck 375초 등 과부하로 시간 초과. git grep 결과 모듈 최상위 env throw 를 가진 route.ts 는 이 파일 1개.
-verify: npx tsc --noEmit -p . && npx vitest run src/app/api/assets src/app/api/__tests__ && node --test scripts/harness/*.test.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/client-secret-guard.mjs && git diff --quiet HEAD -- db tests src/server scripts/harness/baseline.json
+  - scripts/backup/**
+  - src/server/backup/**
+  - tests/pg/backup_restore.test.ts
+  - tests/pg/backup_restore_safety.test.ts
+  - docs/operations/backup.md
+  - .github/workflows/scheduled-jobs.yml
+  - REPORT_PGR13-OPSFIX.md
+owns_source: 클로드 확인(11-08 18:50) — scripts/backup/restore-drill.mjs:41~45 는 TARGET_DATABASE_URL 과 DATABASE_URL 의 문자열 동등 비교만 하고, src/server/backup/pgCommand.ts:118 근처 pg_restore 인자에 --clean --if-exists 가 있으며 :141~143 은 종료 코드 1 을 성공으로 허용. 코덱스 XREV_CODEX.md F1(치명)·F2·F6(storeHelper.ts:9, backupService.ts:71, retention.ts:57, .github/workflows/scheduled-jobs.yml:39), 7번(pgCommand.ts:88~103 덤프 전체 메모리 적재).
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/backup_restore.test.ts tests/pg/backup_restore_safety.test.ts && npx vitest run src/server/backup && node scripts/harness/line-guard.mjs && node scripts/harness/client-secret-guard.mjs && git diff --quiet HEAD -- db src/server/storage src/server/outbound src/app
 attempt: 1
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 기존 시험 단언 삭제·완화 금지, 기준선 파일 완화 금지, 시간 초과 값을 늘려서 때우지 마라(근본 원인은 동시 실행).
+포그라운드로만. 하위 에이전트 금지. 커밋하지 마라(클로드가 검수 후 커밋). BOM 없이. 기존 시험 단언 삭제·완화 금지. 새 의존성 금지. 비밀값을 코드·로그·보고서에 쓰지 마라.
+먼저 읽을 것: A:/lanes/_score/xreview_codex/XREV_CODEX.md 의 F1·F2·F6 와 3절 7번, AGENTS.md §0.
 
-## 할 일 1번 — 실패하는 시험 먼저
-- `src/app/api/__tests__/no-toplevel-env-throw.test.ts`: src/app/api 아래 모든 route.ts 를 읽어 **모듈 최상위**(함수 밖)에서 `process.env` 를 검사해 throw 하는 코드가 있으면 실패(정적 검사, 시험 파일 제외). 지금은 upload-url 때문에 실패해야 한다.
-- upload-url 시험: R2 env 없이 모듈 import 가 throw 하지 않고, 요청하면 503(설정 누락, 사람이 읽는 한국어 문구, 내부 값 노출 없음).
+## 할 일 1번 — 실패하는 시험 먼저 (`tests/pg/backup_restore_safety.test.ts`)
+- 원본과 같은 서버·같은 DB 를 가리키는 다른 표기(쿼리 문자열 추가, 대소문자, localhost↔127.0.0.1, 기본 포트 생략)의 대상 URL → 리허설이 **복원을 시작하기 전에** 거부, 원본 DB 행 수 그대로.
+- 대상 DB 에 테이블이 하나라도 있으면 거부(빈 DB 에만 복원) — `--clean` 이 다른 DB 를 지우는 경로 자체를 없앤다.
+- pg_restore 가 종료 코드 1(부분 실패)을 내면 리허설은 **실패**로 끝나고 기록 상태도 FAILED.
+- 복원 후 검증: 원본 매니페스트에 적힌 테이블별 행 수 전부와 비교(회사·사업장·지점 3개만이 아니라 전체), 하나라도 다르면 실패.
 
 ## 할 일
-2. upload-url route: S3 클라이언트를 요청 처리 안에서 지연 생성, env 누락 시 503. 인증·나머지 동작은 그대로.
-3. 하네스 실행 순서: 가벼운 정적 게이트는 지금처럼 병렬, 무거운 게이트(coverage·build·pg·ui·typecheck·typecheck:strict)는 **한 번에 하나씩**(또는 동시 2개 상한 — 이 PC 코어 수 기준으로 판단해 REPORT 에 근거). 결과 표·SKIP 규칙·exit 코드는 그대로. `scripts/harness/` 에 순서 결정 함수 시험(무거운 게이트가 동시에 3개 이상 돌지 않음)을 추가.
-4. verify 포그라운드. REPORT: 실패 먼저, 바꾼 것, 하네스 전체 예상 소요(측정 가능하면 측정).
+2. 리허설은 대상 서버에 **새 이름의 임시 DB 를 스스로 만들어** 거기에만 복원하고 끝나면 지운다(이름 접두어 고정, 그 접두어 DB 만 지울 수 있게). `--clean` 제거. 원본·대상 식별은 URL 문자열이 아니라 접속 후 `select current_database(), inet_server_addr(), inet_server_port(), system_identifier` 로 비교해 같으면 거부.
+3. 백업 시 테이블별 행 수를 매니페스트에 기록(복원 검증용).
+4. 백업 전용 저장 설정 강제: `BACKUP_R2_BUCKET`·백업 전용 키 환경변수가 없으면 백업이 실패(일반 파일 버킷으로 떨어지지 않게). 문서에 버킷·키 분리, 키 권한(백업 버킷 읽기·쓰기만) 명시.
+5. 덤프를 메모리에 통째로 올리지 말고 스트림(pg_dump stdout → 암호화 → 업로드, 복원은 역순)으로. 큰 DB 가정 시 메모리 상한을 REPORT 에 근거와 함께.
+6. 예약 실행: `.github/workflows/scheduled-jobs.yml` 의 백업 일정이 실제로 1시간마다인지, 보존 정리 일정이 있는지 확인·보정. 실행 실패 시 알림 경로를 문서에.
+7. verify 포그라운드(Postgres 기동 확인 후). REPORT: 실패 먼저, 고친 것, 시험 결과 원문 숫자.
