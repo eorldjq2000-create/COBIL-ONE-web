@@ -124,3 +124,50 @@ grep -rln "@/lib/firebase\|from 'firebase\|apiFetch(\|fetch('/api/" "src/app/[la
 3. `node scripts/harness/line-guard.mjs`: **exit code 0** (200줄 초과 파일 0개)
 4. `npx eslint ...`: **exit code 0** (경고/에러 0건)
 5. `! grep -rnE "0{8}-0{4}-0{4}|\|\| *1\b|catch\(\(\) *=> *null|Number\([^)]*_krw" ...`: **exit code 0** (금지 패턴 0건)
+
+---
+
+## 7. 2차 보정 (경비 합계 및 대시보드 호출부)
+
+### 1차 REPORT 정정
+- **정정**: 1차 REPORT 4절의 `useExpenseDashboard.ts` 설명 중 "외부 호출부(`FinanceClientWrapper.tsx`) 하위 호환 완벽 유지"는 사실과 다르며, `amount`를 `any`로 두어 `FinanceClientWrapper.tsx`의 클라이언트 숫자 합산(`acc + (curr.amount ?? 0)`)에서 문자열 이어붙이기(`050003000`)가 발생하고 누락된 금액 처리 시 잘못 합산되던 결함이 누락되었음을 정정합니다.
+
+### 바꾼 파일 및 줄
+1. `src/hooks/useExpenseDashboard.ts:16,21-27,77-83`
+   - `ExpenseItem.amount` 타입을 `string | null`로 지정 (`any` 및 `eslint-disable` 주석 제거)
+   - `ExpenseDashboardSummary` 인터페이스 선언 및 반환 `summary` 타입 정합성 보장
+2. `src/app/[lang]/finance/components/FinanceClientWrapper.tsx:33,74-88,124,135`
+   - 77~86행의 클라이언트 숫자 합산(`reduce`) 로직 삭제
+   - 훅이 반환하는 `summary`(`expenseSummary`)를 카드로 직접 전달하고 `fixedExpense`·`totalExpense`에 bigint 원 문자열 / null 전달
+3. `src/components/finance/ExpenseSummaryCards.tsx:10,29,43,58`
+   - `summary` prop 타입을 `ExpenseDashboardSummary`로 변경
+   - `grandTotal`을 `formatExpenseKrw`로 포맷(null일 때 `금액 미제공` 표시)
+   - `fixedTotal`·`variableTotal`·`fixedCount`·`variableCount`가 null일 때 `준비 중` 표시
+4. `src/app/[lang]/finance/components/ExpenseRiskCard.tsx:9,16-38,58,67,71`
+   - `totalExpense`·`fixedExpense` prop 타입을 `string | null`로 변경
+   - 합계는 `formatExpenseKrw`로 표시(null일 때 `금액 미제공` 표시)
+   - `fixedExpense`가 null일 때 고정비 비중 및 건전성 평가를 `준비 중`으로 표시 (0% 및 가짜 양호 방지)
+   - 두 값이 모두 존재할 때만 BigInt로 비율(1000배 스케일링으로 소수점 1자리 유지) 및 건전성 판정
+5. `src/app/[lang]/finance/components/NetIncomeCard.tsx:11,53-56`
+   - `fixedExpense` prop 타입을 `string | null`로 변경
+   - null일 때 해당 칸에 `준비 중` 표시, 다른 prop(`netIncome`, `netIncomeGrowthRate`, `expectedReceivables`)은 변경 없이 보존
+6. `src/components/finance/__tests__/expenseDashboardTotals.ui.test.tsx:1-135`
+   - 실패 선행 시험 작성 및 2차 보정 요구사항 전수 검증 UI 테스트 4건 작성
+
+### 시험 결과
+- `src/components/finance/__tests__/expenseDashboardTotals.ui.test.tsx`
+  - `경비 두 건 5000, 3000에 대해 합계 8,000을 표시하고 이어붙인 문자열을 표시하지 않는다`: **PASS**
+  - `경비 한 건이 null이면 합계에 금액 미제공을 표시하고 숫자를 표시하지 않는다`: **PASS**
+  - `ExpenseRiskCard와 NetIncomeCard는 fixedExpense가 null이면 준비 중을 표시한다`: **PASS**
+  - `ExpenseRiskCard에 고정비와 총경비가 모두 있으면 BigInt로 비율과 건전성을 계산한다`: **PASS**
+- `src/components/finance/__tests__/expenseCalendar.ui.test.tsx`: **PASS** (2 tests)
+- `src/components/finance/__tests__/expenseIntegrity.ui.test.tsx`: **PASS** (9 tests)
+- **통과 수**: 3개 파일 15개 테스트 전원 통과 (15 passed)
+
+### Verify 검증 명령 결과
+1. `npx tsc --noEmit -p .`: **exit code 0** (에러 0건)
+2. `npx vitest run src/components/finance/__tests__/ -c vitest.ui.config.mts`: **exit code 0** (3 test files passed, 15 tests passed)
+3. `node scripts/harness/line-guard.mjs`: **exit code 0** (`200줄 초과 파일 개수: 0 (기준선: 0)`, PASS)
+4. `npx eslint "src/app/[lang]/finance/components" src/components/finance src/hooks/useExpenseDashboard.ts --ext .ts,.tsx --max-warnings=0`: **exit code 0** (0 errors, 0 warnings)
+5. `! grep -nE "amount \?\? 0|: any|eslint-disable" src/hooks/useExpenseDashboard.ts "src/app/[lang]/finance/components/FinanceClientWrapper.tsx"`: **exit code 0** (검출 0건)
+6. `! grep -rnE "0{8}-0{4}-0{4}|\|\| *1\b|catch\(\(\) *=> *null|Number\([^)]*(_krw|amount|Expense|Total)" "src/app/[lang]/finance/components/FinanceClientWrapper.tsx" "src/app/[lang]/finance/components/ExpenseRiskCard.tsx" "src/app/[lang]/finance/components/NetIncomeCard.tsx" src/components/finance/ExpenseSummaryCards.tsx src/hooks/useExpenseDashboard.ts`: **exit code 0** (검출 0건)

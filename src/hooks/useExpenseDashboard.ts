@@ -13,12 +13,19 @@ export interface ExpenseItem {
   id: string;
   title: string;
   category: 'FIXED' | 'VARIABLE' | null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  amount: any;
+  amount: string | null;
   date: string;
   branch: string | null;
   memo?: string;
   created_at?: unknown;
+}
+
+export interface ExpenseDashboardSummary {
+  grandTotal: string | null;
+  fixedTotal: string | null;
+  fixedCount: number | null;
+  variableTotal: string | null;
+  variableCount: number | null;
 }
 
 export function useExpenseDashboard() {
@@ -67,7 +74,13 @@ export function useExpenseDashboard() {
 
   return {
     loading, error, realtimeError, filterMonth, setFilterMonth, activeBranch, setActiveBranch, expenses,
-    summary: { grandTotal, fixedTotal: null, fixedCount: null, variableTotal: null, variableCount: null },
+    summary: {
+      grandTotal,
+      fixedTotal: null as string | null,
+      fixedCount: null as number | null,
+      variableTotal: null as string | null,
+      variableCount: null as number | null,
+    } as ExpenseDashboardSummary,
     handleAddExpense: unavailable, handleDeleteExpense: unavailable, loadExpenses,
     cards: cards.data ?? [], cardClaims: cardClaims.data ?? [],
     transactions: (transactions.data ?? []).filter(transaction =>
