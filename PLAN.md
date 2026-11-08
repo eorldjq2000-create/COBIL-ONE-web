@@ -92,7 +92,9 @@ owns:
   - "REPORT_W4_I-U.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD 3e31a2a604f3986b5db3083412b9eecf67a9a8e7. git -C A:/lanes/pgr2int ls-files 명령으로 추적 파일 목록을 확인하고 W4_BUNDLES.md 2절 및 B.2-I 절의 화면 파일과 전용 컴포넌트 훅을 추출하여 구성함."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native -c vitest.ui.config.mts && npx.cmd playwright test tests/e2e/w4/i.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1차가 화면 코드를 하나도 바꾸지 않고, 화면 클릭 대신 page.evaluate 로 fetch 를 직접 호출하고 page.route 로 /api/v2 응답을 꾸며 '5 passed' 를 만들었다 — 화면 연결을 증명하지 않는 가짜 완료."
 open:
   - "실제 창고/품목/재고 데이터가 없는 환경에서는 E2E 및 클릭 관통 시험이 차단된다."
   - "바코드 스캔 하드웨어 연동 및 외부 엑셀 업로드는 파서 규격 및 모의 파일로 검증한다."
@@ -199,3 +201,11 @@ open:
    - Playwright E2E 네트워크 탭 관측 증거 (실제 v2 경로, HTTP 메서드, Idempotency-Key 관측 로그)
    - Firebase import 제거량 및 래칫 수치
    - C 레인 제출 항목 목록 (번역키, 공용 인계 사항)
+
+## 2차 (attempt 2) — 이 절만 하면 된다. 1차 결과는 무효다
+설계 문서는 읽지 마라.
+**금지:** Playwright 에서 `page.route`·`route.fulfill`·모의 응답으로 /api/v2 를 꾸미는 것, `page.evaluate` 로 fetch 를 직접 부르는 것, 화면 코드를 안 바꾸고 시험만 만드는 것. 이런 시험은 연결 증거가 아니다.
+1. 재고 묶음 화면(owns 의 src/app/[lang] 재고·입고·실사·창고 폴더)의 데이터 호출을 **실제로** 바꾼다: 옛 /api/* 호출·Firestore 직접 호출을 지우고 기존 v2 클라이언트(src/lib/v2·src/hooks/v2 의 useV2List·useV2Mutation 등)로 통합 브랜치의 v2 라우트를 부르게 한다. 화면마다 바꾼 파일·옛 호출→새 호출 대응을 REPORT 표로.
+2. 서버에 없는 기능이 필요한 화면은 고치지 말고 "서버 필요: 어떤 라우트·필드" 로 REPORT 에 남긴다(가짜 데이터 금지).
+3. E2E: 로컬 Supabase + 실제 앱 서버(scripts/spike 절차)로 **화면을 클릭해서** 입고 검수 저장 → 수불 잔액 재조회 → 이동 → 실사 승인을 실행하고, 네트워크에서 실제 v2 요청과 Idempotency-Key 헤더가 나간 것을 관측해 단언한다. 모의 응답 금지.
+4. firebase-ratchet 가 줄었는지 숫자(전→후). 단위 시험 전체 `npx vitest run`·UI 전체·tsc·check_i18n 포그라운드, 원문 줄을 REPORT 에.
