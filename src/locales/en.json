@@ -10424,5 +10424,9 @@
   "부가 옵션은 카드 결제 필요": "Card payment required for add-on options",
   "대상 없음": "No target",
   "계절 보정 예측": "Seasonal Adjusted Forecast",
-  "준법 로그는 아직 이 화면에서 조회할 수 없습니다": "Compliance logs cannot be viewed on this screen yet"
+  "준법 로그는 아직 이 화면에서 조회할 수 없습니다": "Compliance logs cannot be viewed on this screen yet",
+  "담당자 목록": "Contact List",
+  "포털 계정 상태": "Portal Account Status",
+  "초대 상태": "Invitation Status",
+  "포털 초대 링크·담당자 계정·원장 설정은 준비 중입니다.": "Portal invitation link, manager account, and ledger settings are in preparation."
 }

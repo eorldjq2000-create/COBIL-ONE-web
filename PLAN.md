@@ -1,132 +1,51 @@
 ---
-intent: PGR10-KFIX2 — 화면 연결 K1~K7 통합 후 전체 하네스에서 새로 깨진 i18n 래칫 3종과 KST 래칫 1건을 되돌리고, 검수 잔여 소형 결함 2건을 한 계약으로 묶어 고친다.
+intent: PGR10-KFIX3 — 통합 브랜치(6e2bbe5e) 전체 vitest 에서 11-07 기준선에 없던 실패 4개 파일 11건(K1·K5b·K6a·KFIX2 회귀)을 고친다. 개인정보 고지·주민번호 상태 초기화는 코드로 되살리고, 의도적으로 "준비 중"이 된 일괄 붙여넣기는 시험을 새 동작에 맞춘다.
 risk: medium
-bundle: i18n 래칫(미등록 키 500·동적 t 140/92·하드코딩 한글 511/466) + KST C 1건 + 검수 잔여 2건(알림 전체 읽음 거짓 성공, SCM 입고대기 100건 제한)을 한 계약으로 묶음
+bundle: 같은 원인(화면 v2 이전 회귀) 4건을 한 계약으로 묶음
 owns:
+  - src/components/trade/TradeUpload.tsx
+  - src/components/trade/tradeDocsRender.test.ts
+  - src/app/[lang]/hr/insurances/filing/RrnEntryDialog.tsx
+  - src/app/[lang]/hr/insurances/filing/rrnEntry.logic.test.ts
+  - src/hooks/warehouse/useBulkTransactionPaste.ts
+  - src/hooks/warehouse/useBulkTransactionPaste.test.ts
+  - src/hooks/warehouse/useBulkTransactionPaste.legacy-spec.md
+  - src/components/trade/tradeUpload.legacy-spec.md
+  - src/app/[lang]/hr/insurances/filing/rrnEntry.legacy-spec.md
+  - src/locales/en.json
+  - src/locales/ja.json
+  - src/locales/zh.json
   - src/locales/ko.json
-  - src/components/qms/tabs/QmsSpecsTab.tsx
-  - src/components/AlarmCenter.tsx
-  - "src/components/alarm-center/**"
-  - "src/components/collaboration/__tests__/**"
-  - "src/app/[lang]/scm/components/ScmDashboardContent.tsx"
-  - "src/app/[lang]/scm/__tests__/**"
-  - REPORT_PGR10-KFIX2.md
-  - "src/app/[lang]/analytics/bi/components/BiContent.tsx"
-  - "src/app/[lang]/board/notice/NoticeCard.tsx"
-  - "src/app/[lang]/board/notice/NoticeModal.tsx"
-  - "src/app/[lang]/collaboration/assets/components/AsPartsDeductCard.tsx"
-  - "src/app/[lang]/collaboration/assets/components/ResignationMigrationCard.tsx"
-  - "src/app/[lang]/collaboration/assets/components/VehicleLimitCard.tsx"
-  - "src/app/[lang]/collaboration/components/CollaborationContent.tsx"
-  - "src/app/[lang]/finance/components/NetIncomeCard.tsx"
-  - "src/app/[lang]/finance/expenses/ExpenseCardRecords.tsx"
-  - "src/app/[lang]/hr/contracts/components/ContractPrintModal.tsx"
-  - "src/app/[lang]/hr/contracts/components/ContractsContent.tsx"
-  - "src/app/[lang]/hr/evaluation/components/EvaluationContent.tsx"
-  - "src/app/[lang]/hr/insurances/components/HrInsurancesContent.tsx"
-  - "src/app/[lang]/hr/insurances/filing/BatchActions.tsx"
-  - "src/app/[lang]/hr/insurances/filing/CreateBatchDialog.tsx"
-  - "src/app/[lang]/hr/insurances/filing/FiledDialog.tsx"
-  - "src/app/[lang]/hr/insurances/filing/FilingSection.tsx"
-  - "src/app/[lang]/hr/insurances/filing/RrnEntryDialog.tsx"
-  - "src/app/[lang]/hr/mbo/components/MboContent.tsx"
-  - "src/app/[lang]/hr/recruiting/components/JobCreationModal.tsx"
-  - "src/app/[lang]/hr/recruiting/components/RecruitingContent.tsx"
-  - "src/app/[lang]/hr/recruiting/components/SarExtractionModal.tsx"
-  - "src/app/[lang]/hr/recruiting/logs/components/RecruitingLogsContent.tsx"
-  - "src/app/[lang]/hr/wbs-timesheet/components/WbsTimesheetContent.tsx"
-  - "src/app/[lang]/hr/withholding/page.tsx"
-  - "src/app/[lang]/hr/year-end/components/YearEndContent.tsx"
-  - "src/app/[lang]/meetings/[meeting_id]/MeetingRoomContent.tsx"
-  - "src/app/[lang]/orders/estimates/components/EstimateDetailModal.tsx"
-  - "src/app/[lang]/orders/estimates/components/EstimatesContent.tsx"
-  - "src/app/[lang]/orders/inbound/components/InboundContent.tsx"
-  - "src/app/[lang]/orders/inbound/inspect/components/InboundInspectContent.tsx"
-  - "src/app/[lang]/orders/inventory-audit/components/InventoryAuditContent.tsx"
-  - "src/app/[lang]/orders/quotations/components/QuotationList.tsx"
-  - "src/app/[lang]/orders/quotations/components/QuotationPrintModal.tsx"
-  - "src/app/[lang]/production/equipment/components/EquipmentContent.tsx"
-  - "src/app/[lang]/production/equipment/components/MicroStopModal.tsx"
-  - "src/app/[lang]/production/qc/components/QcJudgmentModal.tsx"
-  - "src/app/[lang]/settings/billing/components/BillingSummaryCard.tsx"
-  - "src/app/[lang]/settings/billing/components/tabs/SubscriptionModuleTab.tsx"
-  - "src/app/[lang]/settings/billing/components/useBillingPaymentActions.ts"
-  - "src/app/[lang]/settings/compliance/components/ComplianceContent.tsx"
-  - "src/components/DashboardCalendar.tsx"
-  - "src/components/alarm-center/AlarmItemList.tsx"
-  - "src/components/collaboration/CollabDashboardSection.tsx"
-  - "src/components/collaboration/CollabTasksSection.tsx"
-  - "src/components/collaboration/MeetingsPanel.tsx"
-  - "src/components/collaboration/UnavailableFeature.tsx"
-  - "src/components/docs/DocLinkModal.tsx"
-  - "src/components/docs/DocList.tsx"
-  - "src/components/docs/DocUploadModal.tsx"
-  - "src/components/finance/ExpenseCalendarGrid.tsx"
-  - "src/components/finance/ExpenseSummaryCards.tsx"
-  - "src/components/helpdesk/HelpdeskDetailModal.tsx"
-  - "src/components/helpdesk/HelpdeskIntakeModal.tsx"
-  - "src/components/helpdesk/HelpdeskMain.tsx"
-  - "src/components/hr/BranchManagementModal.tsx"
-  - "src/components/hr/EducationComplianceWidget.tsx"
-  - "src/components/hr/HrLeaveTab.tsx"
-  - "src/components/hr/HrPayrollFormModal.tsx"
-  - "src/components/hr/HrPayrollList.tsx"
-  - "src/components/hr/HrPayrollTab.tsx"
-  - "src/components/hr/HrPending.tsx"
-  - "src/components/hr/HrV2Attendance.tsx"
-  - "src/components/hr/HrV2Overview.tsx"
-  - "src/components/hr/LeavePolicyPanel.tsx"
-  - "src/components/hr/LeaveSummaryCards.tsx"
-  - "src/components/hr/compliance/LaborCalculators.tsx"
-  - "src/components/hr/compliance/SeverancePanel.tsx"
-  - "src/components/inventory/serials/SerialLedgerContent.tsx"
-  - "src/components/production/crp/CrpContainer.tsx"
-  - "src/components/production/forecast/ForecastContainer.tsx"
-  - "src/components/production/frames/ProductionDashboardFrame.tsx"
-  - "src/components/projects/ProjectDetailView.tsx"
-  - "src/components/projects/ProjectList.tsx"
-  - "src/components/projects/ProjectMain.tsx"
-  - "src/components/projects/ProjectStatusModal.tsx"
-  - "src/components/qms/modals/QmsInspectionEntryModal.tsx"
-  - "src/components/qms/modals/QmsSpecEditorModal.tsx"
-  - "src/components/rental/RentalBillingTab.tsx"
-  - "src/components/rental/RentalContractList.tsx"
-  - "src/components/rental/RentalContractModal.tsx"
-  - "src/components/rental/RentalDetailModal.tsx"
-  - "src/components/settings/CompanyProfileSection.tsx"
-  - "src/components/trade/TradePending.tsx"
-  - "src/components/trade/imports/ImportCostsAndLandedTab.tsx"
-  - "src/components/trade/imports/ImportCustomsTab.tsx"
-  - "src/components/trade/imports/ImportShipmentList.tsx"
-  - "src/components/trade/imports/ImportShipmentTab.tsx"
-  - "src/components/trade/imports/ImportStatusBadge.tsx"
-  - "src/components/trade/imports/ShipmentFields.tsx"
-  - "src/components/trade/tradeDocList.logic.ts"
-  - "src/components/warehouse/AbcXyzPanel.tsx"
-  - "src/components/warehouse/MasterItemsPanel.tsx"
-  - "src/components/warehouse/StockBalancesPanel.tsx"
-  - "src/components/warehouse/StockMovementsPanel.tsx"
-  - "src/components/warehouse/WarehouseDataState.tsx"
-  - "src/components/warehouse/clients/ClientsTable.tsx"
-  - "src/components/warehouse/clients/PartiesPanel.tsx"
-  - "src/components/warehouse/locations/LocationManagerModal.tsx"
-  - "src/components/warehouse/valuation/MovingAverageValuation.tsx"
-owns_source: 클로드 확인(11-08 12:20, rebuild/pgr2-int 303c79e4) — 전체 하네스 실측. i18n: scripts/check_i18n.js 검사가 미등록 키 500(기준 0, ko.json 에 없는 t('한국어') 정적 키), 동적 t(식별자) 140(기준 92), 하드코딩 한글 JSX 511(기준 466). 위 owns 의 tsx/ts 파일 목록은 재구성 브랜치(origin/main 과의 merge-base c62440da 이후)가 바꾼 파일 중 check_i18n.js 와 같은 정규식으로 하드코딩 한글(68파일, 101건) 또는 동적 t 호출(46파일, 64건)이 잡히는 파일만 기계적으로 뽑은 것. KST: scripts/harness/kst-guard.mjs C(JSX 안 toISOString) 실측 2 로 기준 1 초과, 새로 생긴 것은 src/components/qms/tabs/QmsSpecsTab.tsx:58 valid_to 에 new Date().toISOString().slice(0,10)(UTC 날짜, PGR9-K4 dbe2e89e 에서 들어옴). 알림: src/components/AlarmCenter.tsx 전체 읽음 처리 뒤 readAll 결과와 상관없이 toast.success(alarm-center/useNotificationInbox.ts:36-42 readAll 은 실패를 actionError 로만 남김). SCM: ScmDashboardContent.tsx 의 purchase-orders v2List limit 100 으로 입고대기 수를 세어 100건 넘으면 적게 셈.
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/line-guard.mjs && npx eslint src/components/qms/tabs/QmsSpecsTab.tsx src/components/AlarmCenter.tsx src/components/alarm-center "src/app/[lang]/scm/components/ScmDashboardContent.tsx" --ext .ts,.tsx --max-warnings=0 && git diff --quiet HEAD -- scripts/check_i18n.js scripts/harness
-attempt: 1
+  - src/components/warehouse/clients/portal/**
+  - REPORT_PGR10-KFIX3.md
+owns_source: 클로드 확인(11-08 15:40) — 통합 하네스 _int11_harness.log 의 FAIL 4파일과 각 대상 소스의 최근 변경 커밋(git log), 실패 단언 원문을 직접 읽고 열거
+verify: npx tsc --noEmit -p . && npx vitest run src/hooks/warehouse src/components/trade src/components/warehouse/clients/portal "src/app/[lang]/hr/insurances/filing" && npx vitest run -c vitest.ui.config.mts && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/line-guard.mjs && git diff --quiet HEAD -- scripts
+attempt: 2
+prior_failure:
+  - 클로드 계약 오류 — 무역 업로드·주민번호 입력창은 K1·K5b 가 의도적으로 "준비 중" 화면으로 바꾼 것인데 "되살려라"고 써서, 1차가 옛 Firestore 시절 화면(옛 /api/hr/filing·옛 업로드 API 호출)을 통째로 복원했다. 재구성 방향과 반대다.
 open:
   - none
 ---
 
-**먼저 A:/lanes/_K_RULES.md 를 끝의 "금지 목록"까지 읽어라.** REPORT 파일 이름은 REPORT_PGR10-KFIX2.md. 포그라운드로만, 하위 에이전트 금지, 커밋·push 금지, BOM 없이(ko.json 포함 — 저장 후 첫 3바이트가 EF BB BF 이면 안 된다). owns 밖 수정 금지. **scripts/check_i18n.js·scripts/harness/** (baseline.json·kst-baseline.json 포함) 수정 금지 — 기준선을 올려 통과시키는 것은 실패다.** 화면 동작·문구 뜻·레이아웃 재작성 금지(번역 키 감싸기와 아래 항목만).
+## 2차 보정 (attempt 2) — 이 절이 아래 1·2번보다 우선한다
+- 1·2번을 **취소**한다. `git checkout HEAD -- src/components/trade/TradeUpload.tsx "src/app/[lang]/hr/insurances/filing/RrnEntryDialog.tsx"` 로 준비 중 화면을 그대로 되돌린다(이 두 파일은 HEAD 와 같아야 한다).
+- 대신 4번과 같은 방식으로 시험을 새 동작에 맞춘다:
+  - `tradeDocsRender.test.ts` 의 'TradeUpload renders permissions, steps, fees, and disclaimers' 옛 단언 원문을 `src/components/trade/tradeUpload.legacy-spec.md` 에 "서버 업로드 API 연결 후 복원 — 외부 처리 업체(Google Gemini·Upstage) 고지 필수" 제목으로 보존하고, 시험은 준비 중 화면 동작(준비 중 안내가 보이고, 업로드 버튼·파일 입력이 없고, 외부 전송이 일어나지 않음)을 단언하도록 교체.
+  - `rrnEntry.logic.test.ts` 의 'resets values state to {} on close' 단언 원문을 `src/app/[lang]/hr/insurances/filing/rrnEntry.legacy-spec.md` 에 "신고 파일 서버 연결 후 복원 — 닫을 때 주민번호 상태 비우기 필수" 제목으로 보존하고, 시험은 준비 중 창이 주민번호 입력 상태를 아예 갖지 않음(useState·입력 칸·apiFetch 없음)을 단언하도록 교체. 같은 시험의 '저장·출력 API 금지' 단언은 그대로 둔다.
+- 1차의 3번(포털 번역)·4번(일괄 붙여넣기)은 유지.
+- owns 추가: src/components/trade/tradeUpload.legacy-spec.md, src/app/[lang]/hr/insurances/filing/rrnEntry.legacy-spec.md
+- 끝나면 verify 를 포그라운드로 돌리고 REPORT 에 2차 결과를 덧붙인다.
 
-## 할 일 (목표: check_i18n.js 와 kst-guard.mjs 가 exit 0)
-1. 미등록 키: `node scripts/check_i18n.js` 출력의 "Missing key" 전부를 src/locales/ko.json 에 키=값(같은 한국어 문장)으로 추가. 출력이 500 에서 잘릴 수 있으니 추가 후 다시 돌려 0 이 될 때까지 반복. 기존 키의 값은 바꾸지 마라. JSON 정렬·들여쓰기는 기존 파일 형식 그대로.
-2. 하드코딩 한글 JSX(511 → 466 이하): owns 의 .tsx 파일에서 JSX 글자·aria-label/placeholder/title/alt·{'한국어'} 를 t('같은 문장') 으로 감싸고 키를 ko.json 에 추가. 한 파일 안 useLanguage 의 t 가 없으면 그 컴포넌트가 이미 쓰는 번역 훅을 쓴다.
-3. 동적 t(식별자) (140 → 92 이하): owns 파일의 t(변수)·t(`템플릿`)·t('a'+b) 를 정적 키로 바꾼다. 상태값 표시는 값별 정적 t('...') 를 가진 매핑(switch 또는 객체 안에서 t('초안') 처럼 정적 호출)으로. 템플릿 문장은 t('…{n}…') 정적 키 + 치환으로(번역 훅이 치환을 지원하지 않으면 정적 앞뒤 문장을 따로 t() 로). **우회 금지**: t 를 다른 이름으로 바꿔 부르기(const tr = t; tr(x)), 문자열을 쪼개 정규식을 피하기, 번역 없이 원문을 그대로 그리기로 바꾸기는 실패다.
-4. KST: QmsSpecsTab.tsx:58 의 UTC 날짜를 이 저장소의 KST 날짜 헬퍼(toKstDateString 등 — src/lib 에서 grep 으로 찾아 재사용)로.
-5. 알림 전체 읽음: useNotificationInbox 의 readAll 이 성공 여부(boolean)를 돌려주게 하고, AlarmCenter 는 true 일 때만 성공 토스트, false 면 오류 토스트. 시험 1개(일부 실패 → 성공 토스트 없음).
-6. SCM 입고대기: purchase-orders 를 status 필터(ISSUED·PARTIALLY_RECEIVED, 자원 filters 에 status 가 있는지 src/server/resources/domains/sales_purchase_purchase_orders.ts 에서 확인)로 요청하거나, 응답에 다음 페이지가 있으면 끝까지 읽어서 센다. 셀 수 없으면 null("준비 중"). 시험 1개(101건 이상).
+포그라운드로만. 하위 에이전트 금지. 하네스·시험은 포그라운드로. 커밋하지 마라(클로드가 검수 후 커밋). BOM 없이.
+**시험 단언을 지우거나 약하게(skip·todo·조건 완화) 만들지 마라.** 단, 4번처럼 기능이 의도적으로 바뀐 경우는 새 동작을 검사하는 단언으로 바꿔도 된다(바꾼 단언 목록을 REPORT 에 원문으로).
+scripts/ 아래(검사 도구·기준선)는 수정 금지.
 
-## REPORT_PGR10-KFIX2.md
-항목별 바꾼 파일 수·대표 파일:줄, check_i18n.js 세 수치(전·후), kst-guard 수치(전·후), 시험 이름, verify 각 명령 exit code·통과 수 원문.
+## 실패 시험을 먼저 확인
+`npx vitest run src/hooks/warehouse/useBulkTransactionPaste.test.ts src/components/trade/tradeDocsRender.test.ts src/components/warehouse/clients/portal/portalModal.logic.test.ts "src/app/[lang]/hr/insurances/filing/rrnEntry.logic.test.ts"` 로 11건 실패를 재현하고 REPORT 에 기록.
+
+## 할 일
+1. **무역 서류 업로드 개인정보 고지 복원(코드 수정)** — `TradeUpload.tsx` 화면에 외부 처리 업체 고지(문구에 "Google Gemini", "Upstage" 포함)와 "자동 분류 전" 안내가 다시 보이게 한다. PGR9-K1(a61a7bd6) 이전 내용을 `git show a61a7bd6~1:src/components/trade/TradeUpload.tsx` 로 확인해 같은 의미로 되살린다. 문구는 t() 정적 키로 쓰고 ko.json 에 등록(en·ja·zh 도 번역 추가). tradeDocsRender.test.ts 는 고치지 않는다.
+2. **주민번호 입력창 닫을 때 값 비우기 복원(코드 수정, 보안)** — `RrnEntryDialog.tsx` 에서 창을 닫을 때(닫기·취소·완료 모든 경로) 입력값 상태를 `setValues({})` 로 비운다. 시험은 고치지 않는다. 같은 시험의 "저장·출력 API 금지" 단언도 계속 통과해야 한다.
+3. **포털 번역 키** — portalModal.logic.test.ts 가 요구하는 대로 portal/ 의 t() 키 전부를 en·ja·zh 에도 넣는다(한글 금지, {자리표시자} 유지). 시험은 고치지 않는다.
+4. **창고 일괄 붙여넣기** — PGR10-K6a 가 `useBulkTransactionPaste` 를 "준비 중" 안내(toast.info)로 바꾼 것은 의도된 변경이다(서버 입출고 API 연결 전). 옛 단언 8개 원문은 `src/hooks/warehouse/useBulkTransactionPaste.legacy-spec.md` 에 "서버 입출고 API 연결 후 복원" 제목으로 그대로 옮겨 보존하고, 시험 파일은 새 동작 단언으로 교체한다: 호출 시 toast.info 준비 중 안내 1회, API 호출(fetch·v2 쓰기) 0회, 진행 상태가 남지 않음, 연속 호출해도 예외 없음.
+5. 위 verify 를 포그라운드로 실행해 결과 원문을 REPORT_PGR10-KFIX3.md 에 남긴다. 바뀐 파일 목록, 1~4 각각의 전후 요지.
