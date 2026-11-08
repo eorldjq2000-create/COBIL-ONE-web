@@ -4,22 +4,24 @@ import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { verifyUser } from "@/lib/api-auth";
 
-const R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID;
-const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY;
-const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID;
+function getR2Client(): S3Client | null {
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
+  const accountId = process.env.R2_ACCOUNT_ID;
 
-if (!R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_ACCOUNT_ID) {
-  throw new Error("R2 storage credentials are not configured (R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ACCOUNT_ID)");
+  if (!accessKeyId || !secretAccessKey || !accountId) {
+    return null;
+  }
+
+  return new S3Client({
+    region: "auto",
+    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+    credentials: {
+      accessKeyId,
+      secretAccessKey,
+    },
+  });
 }
-
-const s3Client = new S3Client({
-  region: "auto",
-  endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-  credentials: {
-    accessKeyId: R2_ACCESS_KEY_ID,
-    secretAccessKey: R2_SECRET_ACCESS_KEY,
-  },
-});
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,6 +37,14 @@ export async function POST(request: NextRequest) {
 
     const { fileName, fileType } = await request.json();
     if (!fileName) return NextResponse.json({ error: "fileName is required" }, { status: 400 });
+
+    const s3Client = getR2Client();
+    if (!s3Client) {
+      return NextResponse.json(
+        { error: "스토리지 설정이 완료되지 않았습니다. 관리자에게 문의하세요." },
+        { status: 503 }
+      );
+    }
 
     const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
     const key = `uploads/${company_code}/${Date.now()}_${sanitizedFileName}`;
