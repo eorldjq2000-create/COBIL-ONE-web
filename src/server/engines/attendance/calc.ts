@@ -14,7 +14,7 @@ export function calculateDay({ work_date, shift, events }: DayInput): DayTotals 
     const start = timeMinutes(shift.start_time);
     const end = timeMinutes(shift.end_time);
     const gross = end <= start ? end + 1440 - start : end - start;
-    if (!Number.isInteger(shift.break_minutes) || shift.break_minutes < 0 || shift.break_minutes > gross) {
+    if (start === end || !Number.isInteger(shift.break_minutes) || shift.break_minutes < 0 || shift.break_minutes >= gross) {
       throw new Error('INVALID_SHIFT_BREAK');
     }
     scheduledStart += start * MINUTE;
