@@ -50,7 +50,9 @@ owns:
   - "REPORT_W4_I-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. git -C A:/lanes/pgr2int rev-parse HEAD 및 git -C A:/lanes/pgr2int ls-files src/server/engines/approval src/server/engines/valuation src/server/documents src/app/api/v2/stock-receipts src/app/api/v2/sales-orders src/app/api/v2/engines/approval src/app/api/v2/engines/valuation 실행으로 기존 엔진과 route 목록을 확인했다. git -C A:/lanes/pgr2int ls-files src/server/resources/domains/master.ts src/server/resources/domains/master2_item.ts src/server/resources/domains/master2_party.ts src/server/resources/domains/inventory_logistics_stock.ts src/server/resources/domains/inventory_logistics_ledger.ts 및 rg -n -e 'stock_movement' -e 'to_location_id' src/app/api/v2/stock-receipts/route.ts 실행으로 정의와 직접 수불 INSERT를 확인했다. Get-Content로 실제 본문도 읽었다. inventory 아래 모듈과 route, stock-movement target, w4_i 시험과 fixture, REPORT는 새 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native src/server/engines/valuation && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts w4_i_ && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts pgr3_0 pgr3_3 pgr5_valuation stock_lot && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness && npm.cmd audit --omit=dev --json"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1차가 기존 PG 시험 6건(e2e.test.ts 5, pgr2c_sales_order_limit.test.ts 1)을 깨뜨렸다 — 회귀인지 의도된 동작인지 판정 없이 끝냄."
 open:
   - "C가 SQL·RLS·권한·자원/문서/import 등록과 범용 경로 우회 차단을 직렬 반영해야 한다. 제출 위치는 REPORT의 C 제출 절이며 공유 파일은 소유하지 않는다."
   - "입고 자원 정의는 P-S의 sales_purchase_purchase_orders.ts에 있다. I가 변경 정의를 P에 제출하고 P가 단독 반영한다. 실사 CFO 2차 승인은 A-S, 부족재고 PR 생성은 P-S와 합류해야 한다."
@@ -122,3 +124,10 @@ Firebase 래칫의 전체 시작/종료 수치와 I owns의 실제 제거 집합
 REPORT에 변경 파일·실행 명령/exit code·Test Files/Tests/skip·HTTP 응답과 PG 전후·호출부 표·상태표·C/P/A 제출 SQL/정의·미확인 경계를 기록한다.
 행 실패·동시 요청·실사 승인·부족재고 PR·평가 재조회가 실제 PG에서 확인되어야 해당 서버 흐름 통과다. 미합류/미실행은 부분/차단으로 보고한다.
 서버 연결 이정표는 클로드 주관 security-audit run-1~3을 순차 완료하고 각 회차 두 검증기 통과 증거가 모두 있어야 최종 승인한다.
+
+## 2차 (attempt 2) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 1차 구현은 커밋돼 있다.
+클로드 검증(Postgres 기동 확인): PG 전체에서 기존 시험 실패 — tests/pg/e2e.test.ts(5건, 예: 기대 10.000000 인데 undefined, 기대 409 인데 201) 와 tests/pg/pgr2c_sales_order_limit.test.ts(1건, 기대 201 인데 409).
+1. 실패마다 원인을 판정한다: 1차 변경이 기존 정상 입력·흐름을 깨뜨린 회귀면 **코드를 고친다**. 계약이 의도한 새 동작(더 엄격한 검증 등)이고 기존 시험이 옛 동작을 기대한 것이면, 새 동작을 같은 강도로 단언하도록 시험을 바꾸고 이유를 적는다. 판단이 애매하면 코드를 고치는 쪽(기존 동작 유지).
+2. 단언 삭제·완화·skip 금지. 바꾼 시험은 파일:줄 전후와 판정 근거를 REPORT 표로.
+3. tsc·src/server·PG 전체를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 에.
