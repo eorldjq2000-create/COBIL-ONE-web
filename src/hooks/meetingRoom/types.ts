@@ -1,17 +1,7 @@
 export interface Message {
-  id: string;
-  text: string;
-  image_url?: string;
-  sender_id: string;
-  sender_name: string;
-  created_at: any;
+  id: string; text: string; image_url?: string; sender_id: string; sender_name: string; created_at: unknown;
 }
-
 export interface Meeting {
-  id: string;
-  title: string;
-  status: "ongoing" | "completed";
-  created_at: any;
-  date?: string;
-  summary?: string;
+  id: string; title: string; minutes: string | null; calendar_event_id: string | null;
+  status: 'SCHEDULED' | 'IN_PROGRESS' | 'FINALIZED'; created_at: string; row_version: number;
 }

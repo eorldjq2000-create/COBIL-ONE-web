@@ -1,106 +1,57 @@
-"use client";
+'use client';
 
-import { useState, useEffect, useRef } from "react";
-import { db } from "@/lib/firebase";
-import { collection, query, orderBy, onSnapshot, serverTimestamp, doc, updateDoc } from "firebase/firestore";
-import { useAuth } from "@/contexts/AuthContext";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { useApiClient } from "@/lib/apiClient";
-import { Message, Meeting } from "./meetingRoom/types";
-import { useMeetingMessages } from "./meetingRoom/useMeetingMessages";
-import { useMeetingAiSummary } from "./meetingRoom/useMeetingAiSummary";
+import { useRef } from 'react';
+import { z } from 'zod';
+import { useV2Item } from '@/hooks/v2/useV2Item';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import { useCollaborationV2, v2Uuid } from '@/components/collaboration/CollaborationV2Provider';
+import { useMeetingMessages } from './meetingRoom/useMeetingMessages';
+import { useMeetingAiSummary } from './meetingRoom/useMeetingAiSummary';
+import type { Meeting, Message } from './meetingRoom/types';
 
-export type { Message, Meeting };
+export type { Meeting, Message };
+const editSchema = z.object({
+  title: z.string().trim().min(1).max(2000), minutes: z.string().trim().min(1).max(2000).nullable(),
+  row_version: z.number().int().positive(),
+}).strict();
 
 export function useMeetingRoom(meetingId: string) {
-  const { appUser } = useAuth();
-  const apiFetch = useApiClient();
-  const router = useRouter();
-
-  const [meeting, setMeeting] = useState<Meeting | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
+  const scope = useCollaborationV2();
+  const validId = v2Uuid.safeParse(meetingId).success;
+  const item = useV2Item<Meeting>('meetings', meetingId, { ...scope.context, enabled: scope.ready && validId });
+  const write = useV2Mutation<Meeting>('meetings', scope.context);
+  const realtimeError = useV2Realtime(scope.ready ? scope.context.companyId : null, ['meeting'], item.refetch);
+  const meeting = item.data;
+  const messages: Message[] = [];
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!appUser?.company_code || !meetingId) return;
-
-    // Fetch Meeting Info
-    const meetingRef = doc(db, "Companies", appUser.company_code, "Meetings", meetingId);
-    const unsubscribeMeeting = onSnapshot(meetingRef, async (docSnap) => {
-      if (docSnap.exists()) {
-        const data = { id: docSnap.id, ...docSnap.data() } as Meeting;
-        setMeeting(data);
-
-        // 지난 날짜 + 아직 진행중이면 자동 종료 (미래 날짜는 그대로 둠)
-        const todayKST = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-        if (data.status === 'ongoing' && data.date && data.date < todayKST) {
-          await updateDoc(meetingRef, { status: 'completed', ended_at: serverTimestamp(), auto_closed: true });
-        }
-      } else {
-        toast.error("존재하지 않는 회의방입니다.");
-        router.push("/meetings");
-      }
-      setIsLoading(false);
-    }, (error) => {
-      console.error("Meeting doc snapshot error:", error);
-      toast.error("회의실 정보를 불러오지 못했습니다. 오프라인이거나 권한이 없을 수 있습니다.");
-      setIsLoading(false);
-    });
-
-    // Fetch Messages
-    const q = query(
-      collection(db, "Companies", appUser.company_code, "Meetings", meetingId, "Messages"),
-      orderBy("created_at", "asc")
-    );
-
-    const unsubscribeMessages = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(docSnap => ({
-        id: docSnap.id,
-        ...docSnap.data()
-      })) as Message[];
-      setMessages(data);
-      setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-      }, 100);
-    }, (error) => {
-      console.error("Messages snapshot error:", error);
-      toast.error("메시지를 불러오지 못했습니다. 오프라인 상태일 수 있습니다.");
-    });
-
-    return () => {
-      unsubscribeMeeting();
-      unsubscribeMessages();
-    };
-  }, [appUser?.company_code, meetingId, router]);
-
-  const { isSending, sendMessage, uploadImage } = useMeetingMessages({
-    meetingId,
-    meeting,
-    company_code: appUser?.company_code ?? undefined,
-    userUid: appUser?.uid,
-    userName: appUser?.user_name
-  });
-
-  const { isSummarizing, endMeeting, summarizeMeeting } = useMeetingAiSummary({
-    meetingId,
-    messages,
-    company_code: appUser?.company_code ?? undefined,
-    apiFetch
-  });
-
+  const messaging = useMeetingMessages({ meetingId, meeting });
+  const summary = useMeetingAiSummary({ meetingId, messages });
+  const changeStatus = async (from: string, to: string) => {
+    if (!scope.ready || write.loading || meeting?.status !== from) return false;
+    try {
+      await write.mutate({ from, to }, { id: meetingId, action: 'transition' });
+      await item.refetch();
+      return true;
+    } catch { return false; }
+  };
+  const saveMinutes = async (title: string, minutes: string) => {
+    if (!scope.ready || !meeting || meeting.status === 'FINALIZED' || write.loading) return false;
+    const input = editSchema.safeParse({ title, minutes: minutes.trim() ? minutes : null, row_version: meeting.row_version });
+    if (!input.success) return false;
+    try {
+      await write.mutate(input.data, { id: meetingId, method: 'PATCH' });
+      await item.refetch();
+      return true;
+    } catch { return false; }
+  };
   return {
-    meeting,
-    messages,
-    isLoading,
-    isSending,
-    isSummarizing,
-    messagesEndRef,
-    sendMessage,
-    uploadImage,
-    endMeeting,
-    summarizeMeeting
+    meeting, messages, messagesEndRef, isLoading: scope.loading || item.loading,
+    error: scope.error || item.error || realtimeError || (!validId ? new Error('INVALID_MEETING_ID') : null),
+    saving: write.loading, refetch: item.refetch, saveMinutes,
+    isSending: messaging.isSending, sendMessage: messaging.sendMessage, uploadImage: messaging.uploadImage,
+    isSummarizing: summary.isSummarizing, summarizeMeeting: summary.summarizeMeeting,
+    startMeeting: () => changeStatus('SCHEDULED', 'IN_PROGRESS'),
+    endMeeting: () => changeStatus('IN_PROGRESS', 'FINALIZED'),
   };
 }

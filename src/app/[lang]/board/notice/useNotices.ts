@@ -1,85 +1,46 @@
-import { useEffect, useState } from "react"
-import { collection, query, onSnapshot, deleteDoc, doc, updateDoc } from "firebase/firestore"
-import { db } from "@/lib/firebase"
-import { toast } from "sonner"
-import { useApiClient } from "@/lib/apiClient"
-import { Notice } from "./types"
+'use client';
 
-export function useNotices(company_code?: string) {
-  const apiFetch = useApiClient()
-  const [notices, setNotices] = useState<Notice[]>([])
-  const [users, setUsers] = useState<Record<string, any>>({})
-  const [loading, setLoading] = useState(true)
+import { useState } from 'react';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import { useCollaborationV2 } from '@/components/collaboration/CollaborationV2Provider';
+import type { Notice } from './types';
 
-  useEffect(() => {
-    if (!db || !company_code) return
-    
-    const q = query(collection(db, "Companies", company_code, "Notices"))
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Notice))
-      data.sort((a, b) => {
-        if (a.is_pinned && !b.is_pinned) return -1
-        if (!a.is_pinned && b.is_pinned) return 1
-        const timeA = a.created_at?.toMillis?.() || 0
-        const timeB = b.created_at?.toMillis?.() || 0
-        return timeB - timeA
-      })
-      setNotices(data)
-      setLoading(false)
-    }, (error) => {
-      console.error("Failed to fetch notices:", error)
-      toast.error("공지사항을 불러오는 중 오류가 발생했습니다.")
-      setLoading(false)
-    })
-
-    const fetchUsers = async () => {
-      try {
-        const res = await apiFetch("/api/companies/branches")
-        if (res.ok) {
-          const data = await res.json()
-          const uMap: Record<string, any> = {}
-          ;(data.staff || []).forEach((u: any) => { uMap[u.uid] = u })
-          setUsers(uMap)
-        }
-      } catch (err) {
-        console.error("Notice: users fetch error:", err)
-      }
-    }
-    fetchUsers()
-    
-    return () => unsubscribe()
-  }, [company_code])
-
-  const handleDelete = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation()
-    if (!confirm("정말 삭제하시겠습니까?")) return
-    if (!company_code || !db) return
-    try {
-      await deleteDoc(doc(db, "Companies", company_code, "Notices", id))
-      toast.success("삭제되었습니다.")
-    } catch (err) {
-      console.error(err)
-      toast.error("삭제 실패")
-    }
-  }
-
-  const handleTogglePin = async (id: string, currentPin: boolean, e: React.MouseEvent) => {
-    e.stopPropagation()
-    if (!company_code || !db) return
-    try {
-      await updateDoc(doc(db, "Companies", company_code, "Notices", id), { is_pinned: !currentPin })
-      toast.success(!currentPin ? "상단에 고정되었습니다." : "상단 고정이 해제되었습니다.")
-    } catch (err) {
-      console.error(err)
-      toast.error("고정 변경 실패")
-    }
-  }
-
+export function useNotices(_company_code?: string) {
+  const scope = useCollaborationV2();
+  const list = useV2List<Notice>('board-posts', { limit: 200 }, { ...scope.context, enabled: scope.ready });
+  const employees = useV2List<{ member_id: string | null; name: string }>('employees', { limit: 200 }, { ...scope.context, enabled: scope.ready });
+  const write = useV2Mutation('board-posts', scope.context);
+  const realtimeError = useV2Realtime(scope.ready ? scope.context.companyId : null, ['board_post'], list.refetch);
+  const [actionError, setActionError] = useState(false);
+  const notices = [...(list.data ?? [])].sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned) || b.created_at.localeCompare(a.created_at));
+  const updateFlags = async (id: string, patch: { is_pinned?: boolean; is_global?: boolean }) => {
+    const row = notices.find(item => item.id === id);
+    if (!scope.ready || !row || !['DRAFT', 'PUBLISHED'].includes(row.status) || write.loading) return;
+    setActionError(false);
+    try { await write.mutate({ ...patch, row_version: row.row_version }, { id, method: 'PATCH' }); await list.refetch(); }
+    catch { setActionError(true); }
+  };
+  const handleDelete = async (id: string, event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (!scope.ready || write.loading || !confirm('이 공지를 취소하시겠습니까?')) return;
+    setActionError(false);
+    try { await write.mutate({ reason: '사용자 공지 취소' }, { id, action: 'cancel' }); await list.refetch(); }
+    catch { setActionError(true); }
+  };
+  const handleTogglePin = async (id: string, currentPin: boolean, event: React.MouseEvent) => {
+    event.stopPropagation(); await updateFlags(id, { is_pinned: !currentPin });
+  };
+  const publish = async (row: Notice) => {
+    if (!scope.ready || row.status !== 'DRAFT' || write.loading) return;
+    setActionError(false);
+    try { await write.mutate({ from: 'DRAFT', to: 'PUBLISHED' }, { id: row.id, action: 'transition' }); await list.refetch(); }
+    catch { setActionError(true); }
+  };
+  const users = Object.fromEntries((employees.data ?? []).filter(employee => employee.member_id).map(employee => [employee.member_id!, { name: employee.name }]));
   return {
-    notices,
-    users,
-    loading,
-    handleDelete,
-    handleTogglePin
-  }
+    notices, users, loading: list.loading, saving: write.loading, error: scope.error || list.error || employees.error || realtimeError,
+    actionError, handleDelete, handleTogglePin, updateFlags, publish, refetch: list.refetch,
+  };
 }

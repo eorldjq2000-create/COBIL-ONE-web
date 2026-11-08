@@ -22,7 +22,7 @@ export function RentalHeader({ activeTab, onTabChange, onOpenCreate }: Props) {
             <span>{t('리스·렌탈 계약 관리')}</span>
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            {t('자산 대여 및 임차 계약, 월 청구 전표 연동, 소멸시효 모니터링')}
+            {t('렌탈 계약과 청구 일정 관리 · 임차 및 전표 자동 생성 준비 중')}
           </p>
         </div>
 
@@ -52,7 +52,7 @@ export function RentalHeader({ activeTab, onTabChange, onOpenCreate }: Props) {
 
         <button
           type="button"
-          onClick={() => onTabChange('LEASE')}
+          disabled
           className={`flex items-center gap-2 py-3 px-4 border-b-2 font-medium text-sm transition-colors ${
             activeTab === 'LEASE'
               ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 dark:border-indigo-400'
@@ -60,7 +60,7 @@ export function RentalHeader({ activeTab, onTabChange, onOpenCreate }: Props) {
           }`}
         >
           <Building2 className="w-4 h-4" />
-          <span>{t('임차(리스) 계약')}</span>
+          <span>{t('임차(리스) 계약')} · {t('준비 중')}</span>
         </button>
 
         <button

@@ -1,185 +1,73 @@
-"use client";
+'use client';
 
-import { useState, useEffect } from "react";
-import { useAuth } from "@/contexts/AuthContext";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
-import { DEMO_BRANCHES, DEMO_TASKS } from "@/lib/demoData";
-import { db } from "@/lib/firebase";
-import { collection, query, onSnapshot, orderBy, doc } from "firebase/firestore";
-import { logCollaborationActivity } from "@/lib/collaborationActivity";
-import { toast } from "sonner";
-import { useApiClient } from "@/lib/apiClient";
+import { useState } from 'react';
+import { z } from 'zod';
+import { toast } from 'sonner';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import { useCollaborationV2, v2Uuid } from '@/components/collaboration/CollaborationV2Provider';
 
-export interface TaskItem {
-  id: string;
-  title: string;
-  assignee: string;
-  status: "IN_PROGRESS" | "COMPLETED" | "PENDING";
-  dueDate: string;
-  branch_id?: string;
-  created_at?: any;
+interface TaskRow {
+  id: string; title: string; assignee_id: string | null; due_date: string | null;
+  status: string; created_at: string;
 }
+export interface MemberOption { member_id: string | null; name: string }
+export interface TaskItem {
+  id: string; title: string; assignee: string; status: string;
+  dueDate: string | null; branch_id?: string; created_at?: string;
+}
+const taskInput = z.object({
+  title: z.string().trim().min(1).max(2000), assignee_id: v2Uuid.nullable(), due_date: z.iso.date().nullable(),
+}).strict();
 
 export function useCollaborationTasks() {
   const { t } = useLanguage();
-  const { appUser } = useAuth();
-  const apiFetch = useApiClient();
-  const { isDemoMode } = useFeatureFlags();
-
-  const [tasks, setTasks] = useState<TaskItem[]>([]);
-  const [loadingTasks, setLoadingTasks] = useState(true);
-
-  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
-  const [newBranchId, setNewBranchId] = useState<string>("공통");
-
+  const scope = useCollaborationV2();
+  const context = { ...scope.context, enabled: scope.ready };
+  const list = useV2List<TaskRow>('collaboration-tasks', { limit: 200 }, context);
+  const employees = useV2List<MemberOption>('employees', { limit: 200 }, context);
+  const write = useV2Mutation('collaboration-tasks', scope.context);
+  const realtimeError = useV2Realtime(scope.ready ? scope.context.companyId : null, ['collaboration_task'], list.refetch);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [newAssignee, setNewAssignee] = useState(appUser?.user_name || "");
-  const [newDueDate, setNewDueDate] = useState(new Date().toISOString().split("T")[0]);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // 1. 지점 목록 가져오기
-  useEffect(() => {
-    if (!appUser?.company_code) return;
-    let isCancelled = false;
-    (async () => {
-      try {
-        const res = await apiFetch("/api/companies/branches");
-        if (res.ok) {
-          const data = await res.json();
-          const normalizedBranches = (data.branches || []).map((b: any) =>
-            typeof b === "string" ? { id: b, name: b } : b
-          );
-          if (!isCancelled) setBranches(normalizedBranches);
-        }
-      } catch (e) {
-        console.error("Failed to fetch branches:", e);
-      }
-    })();
-    return () => { isCancelled = true; };
-  }, [appUser?.company_code]);
-
-  // 2. Tasks 실시간 구독
-  useEffect(() => {
-    if (!appUser?.company_code) {
-      setLoadingTasks(false);
-      return;
-    }
-    const q = query(collection(db, "Companies", appUser.company_code, "Tasks"), orderBy("created_at", "desc"));
-    const unsub = onSnapshot(q, (snap) => {
-      const docs = snap.docs.map(d => ({ ...(d.data() as TaskItem), id: d.id }));
-      setTasks(docs);
-      setLoadingTasks(false);
-    }, (err) => {
-      console.error("Tasks sync error:", err);
-      toast.error("협업 업무 목록 수신 실패");
-      setLoadingTasks(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newAssignee, setNewAssignee] = useState('');
+  const [newDueDate, setNewDueDate] = useState('');
+  const [newBranchId, setNewBranchId] = useState('');
+  const members = employees.data ?? [];
+  const tasks: TaskItem[] = (list.data ?? []).map(row => ({
+    id: row.id, title: row.title, status: row.status, dueDate: row.due_date, created_at: row.created_at,
+    assignee: row.assignee_id === null ? t('미지정') :
+      members.find(member => member.member_id === row.assignee_id)?.name ?? t('이름 확인 필요'),
+  }));
+  const handleCreateTask = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!scope.ready || write.loading) return;
+    const input = taskInput.safeParse({
+      title: newTitle, assignee_id: newAssignee === '' ? null : newAssignee,
+      due_date: newDueDate === '' ? null : newDueDate,
     });
-
-    return () => unsub();
-  }, [appUser?.company_code]);
-
-  // Task 신규 등록
-  const handleCreateTask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!appUser?.company_code || !newTitle.trim()) {
-      toast.error(t('Task 제목을 입력해 주세요.'));
+    if (!input.success || (newAssignee && !members.some(member => member.member_id === newAssignee))) {
+      toast.error(t('제목과 담당자·날짜를 확인하세요.'));
       return;
     }
-    setIsSubmitting(true);
     try {
-      const createdTitle = newTitle.trim();
-      const createdAssignee = newAssignee || appUser?.user_name || "담당자";
-      const targetBranch = newBranchId || "공통";
-
-      const res = await apiFetch("/api/collaboration/tasks", {
-        method: "POST",
-        body: JSON.stringify({
-          title: createdTitle,
-          assignee: createdAssignee,
-          dueDate: newDueDate,
-          branch_id: targetBranch,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Task 등록 실패");
-      }
-
-      // 활동 로그 추가 — API 성공 후 기존 클라이언트 로직 유지
-      logCollaborationActivity(appUser.company_code, {
-        type: "TASK_CREATED",
-        actor_name: appUser.user_name || "사용자",
-        target_title: createdTitle,
-        branch_id: targetBranch,
-      }).catch(console.error);
-
-      toast.success(t('신규 Task가 등록되었습니다.'));
-      setNewTitle("");
+      await write.mutate(input.data);
+      setNewTitle('');
       setIsTaskModalOpen(false);
-    } catch (err: any) {
-      console.error("Failed to create task:", err);
-      toast.error(t('Task 등록 중 오류가 발생했습니다.'));
-    } finally {
-      setIsSubmitting(false);
-    }
+      await list.refetch();
+      toast.success(t('신규 Task가 등록되었습니다.'));
+    } catch { toast.error(t('Task 등록 중 오류가 발생했습니다.')); }
   };
-
-  // Task 상태 변경
-  const handleToggleTaskStatus = async (taskId: string, currentStatus: string) => {
-    if (!appUser?.company_code) return;
-    const effectiveTasks = isDemoMode ? [...DEMO_TASKS as any, ...tasks] : tasks;
-    const targetTask = effectiveTasks.find(tItem => tItem.id === taskId);
-    const nextStatus = currentStatus === "IN_PROGRESS" ? "COMPLETED" : currentStatus === "COMPLETED" ? "PENDING" : "IN_PROGRESS";
-    try {
-      const res = await apiFetch("/api/collaboration/tasks", {
-        method: "PATCH",
-        body: JSON.stringify({ taskId, nextStatus }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "상태 변경 실패");
-      }
-
-      // COMPLETED 상태로 전환되는 시점에만 활동 로그 기록 (노이즈 방지)
-      if (nextStatus === "COMPLETED" && targetTask) {
-        logCollaborationActivity(appUser.company_code, {
-          type: "TASK_COMPLETED",
-          actor_name: appUser.user_name || "사용자",
-          target_title: targetTask.title,
-          branch_id: targetTask.branch_id,
-        }).catch(console.error);
-      }
-
-      toast.success(t('Task 상태가 변경되었습니다.'));
-    } catch (err: any) {
-      console.error("Failed to update status:", err);
-      toast.error(t('상태 변경 중 오류가 발생했습니다.'));
-    }
+  const handleToggleTaskStatus = async (_taskId: string, _currentStatus: string) => {
+    toast.error(t('업무 상태 변경은 준비 중입니다.'));
   };
-
-  const finalTasks = isDemoMode ? [...(DEMO_TASKS as any[]), ...tasks] : tasks;
-  const finalBranches = isDemoMode ? [...DEMO_BRANCHES, ...branches] : branches;
-
   return {
-    tasks: finalTasks,
-    loadingTasks,
-    branches: finalBranches,
-    newBranchId,
-    setNewBranchId,
-    isTaskModalOpen,
-    setIsTaskModalOpen,
-    newTitle,
-    setNewTitle,
-    newAssignee,
-    setNewAssignee,
-    newDueDate,
-    setNewDueDate,
-    isSubmitting,
-    handleCreateTask,
-    handleToggleTaskStatus,
+    tasks, loadingTasks: scope.loading || list.loading, members,
+    error: scope.error || list.error || employees.error || realtimeError, refetch: list.refetch,
+    branches: [] as { id: string; name: string }[], newBranchId, setNewBranchId,
+    isTaskModalOpen, setIsTaskModalOpen, newTitle, setNewTitle, newAssignee, setNewAssignee,
+    newDueDate, setNewDueDate, isSubmitting: write.loading, handleCreateTask, handleToggleTaskStatus,
   };
 }

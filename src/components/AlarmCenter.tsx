@@ -5,7 +5,6 @@ import { createPortal } from "react-dom"
 import { Bell, X } from "lucide-react"
 import { useLocalizedRouter } from "@/hooks/useLocalizedRouter"
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useApiClient } from "@/lib/apiClient";
 import DiffViewerModal from "./finance/DiffViewerModal";
 import { toast } from "sonner";
 import AlarmItemList, { Alarm } from "./alarm-center/AlarmItemList";
@@ -13,13 +12,12 @@ import { useAlarmCenter } from "./alarm-center/useAlarmCenter";
 
 export default function AlarmCenter() {
   const { t } = useLanguage();
-  const apiFetch = useApiClient()
   const router = useLocalizedRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [selectedDlq, setSelectedDlq] = useState<any>(null)
   const [mounted, setMounted] = useState(false)
 
-  const { alarms, dlqAlarms, hasPermission } = useAlarmCenter();
+  const { alarms, dlqAlarms, hasPermission, readOne, readAll, dismiss } = useAlarmCenter();
 
   useEffect(() => {
     setMounted(true)
@@ -40,14 +38,7 @@ export default function AlarmCenter() {
     setIsOpen(false)
 
     if (!alarm.is_read) {
-      try {
-        await apiFetch("/api/inventory/alarms", {
-          method: "POST",
-          body: JSON.stringify({ action: "read", alarmId: alarm.id })
-        });
-      } catch (e) {
-        console.error("Failed to mark alarm as read", e)
-      }
+      await readOne(alarm.id);
     }
   }
 
@@ -56,31 +47,14 @@ export default function AlarmCenter() {
     e.stopPropagation()
 
     if (alarm.type === "DLQ_ALERT") { setSelectedDlq({ id: alarm.id, ...alarm.raw_dlq }); return; }
-
-    try {
-      await apiFetch("/api/inventory/alarms", {
-        method: "POST",
-        body: JSON.stringify({ action: "dismiss", alarmId: alarm.id })
-      });
-    } catch (e) {
-      console.error("Failed to dismiss alarm", e)
-    }
+    await dismiss(alarm.id);
   }
 
   const handleClearAll = async () => {
     if (alarms.length === 0) return;
-    
-    try {
-      const unreadIds = alarms.map(a => a.id);
-      await apiFetch("/api/inventory/alarms", {
-        method: "POST",
-        body: JSON.stringify({ action: "clearAll", alarms: unreadIds })
-      });
-      toast.success(t("모든 알림을 확인 처리했습니다."))
-      setIsOpen(false)
-    } catch (e) {
-      console.error("Failed to clear alarms", e)
-    }
+    await readAll();
+    toast.success(t("모든 알림을 확인 처리했습니다."))
+    setIsOpen(false)
   }
 
   useEffect(() => {
@@ -97,8 +71,8 @@ export default function AlarmCenter() {
   if (!mounted || !hasPermission) return null
 
   const allAlarms = [...dlqAlarms, ...alarms].sort((a, b) => {
-    const timeA = a.created_at?.toMillis?.() || 0;
-    const timeB = b.created_at?.toMillis?.() || 0;
+    const timeA = typeof a.created_at === 'string' ? Date.parse(a.created_at) : 0;
+    const timeB = typeof b.created_at === 'string' ? Date.parse(b.created_at) : 0;
     return timeB - timeA;
   });
 
@@ -149,6 +123,9 @@ export default function AlarmCenter() {
                 onReadAlarm={handleReadAlarm}
                 onDismissAlarm={handleDismissAlarm}
               />
+              {dlqAlarms.length === 0 && (
+                <p className="text-xs text-neutral-400">{t('DLQ 경보 내역은 준비 중입니다.')}</p>
+              )}
             </div>
 
             {alarms.length > 0 && (
@@ -157,7 +134,7 @@ export default function AlarmCenter() {
                   onClick={handleClearAll}
                   className="w-full py-2 text-sm font-bold text-neutral-500 hover:text-neutral-900 dark:hover:text-white bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-lg transition-colors"
                 >
-                  {t('모두 지우기')}</button>
+                  {t('전체 읽음')}</button>
               </div>
             )}
           </div>

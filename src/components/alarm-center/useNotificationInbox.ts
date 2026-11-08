@@ -1,0 +1,54 @@
+'use client';
+
+import { useState } from 'react';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import { useCollaborationV2 } from '@/components/collaboration/CollaborationV2Provider';
+
+export interface InboxRow {
+  id: string; recipient_member_id: string; title: string; body: string; notification_type: string;
+  priority: string; is_read: boolean; occurred_at: string; row_version: number;
+}
+export function useNotificationInbox() {
+  const scope = useCollaborationV2();
+  const list = useV2List<InboxRow>('notification-inboxes',
+    { limit: 200, filters: { recipient_member_id: scope.memberId } }, { ...scope.context, enabled: scope.ready });
+  const write = useV2Mutation('notification-inboxes', scope.context);
+  const realtimeError = useV2Realtime(scope.ready ? scope.context.companyId : null, ['notification_inbox'], list.refetch);
+  const [actionError, setActionError] = useState(false);
+  // 서버 필터와 별도로 다른 수신자의 행을 화면에 싣지 않는다.
+  const notifications = [...(list.data ?? [])]
+    .filter(row => row.recipient_member_id === scope.memberId)
+    .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
+  const markRead = async (row: InboxRow) => {
+    if (!scope.ready || row.recipient_member_id !== scope.memberId || row.is_read) return;
+    await write.mutate({ is_read: true, read_at: new Date().toISOString(), row_version: row.row_version }, { id: row.id, method: 'PATCH' });
+  };
+  const readOne = async (id: string) => {
+    if (write.loading) return;
+    const row = notifications.find(item => item.id === id);
+    if (!row) return;
+    setActionError(false);
+    try { await markRead(row); } catch { setActionError(true); }
+    await list.refetch();
+  };
+  const readAll = async () => {
+    if (!scope.ready || write.loading) return;
+    setActionError(false);
+    const results = await Promise.allSettled(notifications.filter(row => !row.is_read).map(markRead));
+    if (results.some(result => result.status === 'rejected')) setActionError(true);
+    await list.refetch();
+  };
+  const dismiss = async (id: string) => {
+    if (!scope.ready || write.loading || !notifications.some(row => row.id === id)) return;
+    setActionError(false);
+    try { await write.mutate({ reason: '사용자 알림 취소' }, { id, action: 'cancel' }); }
+    catch { setActionError(true); }
+    await list.refetch();
+  };
+  return {
+    notifications, loading: scope.loading || list.loading, saving: write.loading, readOne, readAll, dismiss,
+    error: scope.error || list.error || realtimeError, actionError, refetch: list.refetch,
+  };
+}

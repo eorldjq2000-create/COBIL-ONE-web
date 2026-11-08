@@ -44,7 +44,7 @@ export function useCollabKpis(tasks: TaskItem[], events: CompanyEvent[]) {
     [tasks]
   );
   const overdueTasks = useMemo(
-    () => tasks.filter(tItem => tItem.status !== "COMPLETED" && tItem.dueDate < todayStr),
+    () => tasks.filter(tItem => tItem.status !== "COMPLETED" && tItem.dueDate && tItem.dueDate < todayStr),
     [tasks, todayStr]
   );
   const completionRate = useMemo(
@@ -63,7 +63,7 @@ export function useCollabKpis(tasks: TaskItem[], events: CompanyEvent[]) {
       assigneeMap[name].total += 1;
       if (tItem.status === "COMPLETED") {
         assigneeMap[name].done += 1;
-      } else if (tItem.dueDate < todayStr) {
+      } else if (tItem.dueDate && tItem.dueDate < todayStr) {
         assigneeMap[name].overdue += 1;
       } else {
         assigneeMap[name].inProgress += 1;

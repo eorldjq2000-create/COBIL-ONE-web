@@ -1,149 +1,91 @@
-"use client";
+'use client';
 
-import { useState, useEffect, useCallback } from "react";
-import { collection, query, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { useAuth } from "@/contexts/AuthContext";
-import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
-import { getDemoEvents } from "@/lib/demoData";
-import { useApiClient } from "@/lib/apiClient";
-import { toast } from "sonner";
+import { toast } from 'sonner';
+import { z } from 'zod';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import { useCollaborationV2, v2Uuid } from '@/components/collaboration/CollaborationV2Provider';
+import { toKstDateString } from '@/lib/kst';
 
-export interface CompanyEvent {
-  id: string;
-  title: string;
-  description: string;
-  date: string; // YYYY-MM-DD
-  end_date?: string; // YYYY-MM-DD
-  color: string;
-  created_by: string;
-  uid?: string;
-  branch_id?: string;
-  is_meeting?: boolean;
-  meeting_id?: string;
+export interface CalendarRow {
+  id: string; organizer_id: string; title: string; starts_at: string; ends_at: string;
+  visibility: string; status: string; row_version: number;
 }
+export interface CompanyEvent {
+  id: string; title: string; description: string; date: string; end_date?: string;
+  color: string; created_by: string; uid?: string; branch_id?: string;
+  is_meeting?: boolean; meeting_id?: string; organizer_id?: string;
+}
+interface EventInput {
+  eventId?: string | null; title: string; description?: string; startDate: string;
+  endDate?: string; color?: string; branchId?: string;
+}
+const eventInput = z.object({
+  organizer_id: v2Uuid, title: z.string().trim().min(1).max(2000),
+  starts_at: z.iso.datetime({ offset: true }), ends_at: z.iso.datetime({ offset: true }),
+  visibility: z.literal('COMPANY'),
+}).strict();
 
 export function useCompanyEvents() {
-  const { appUser } = useAuth();
-  const apiFetch = useApiClient();
-  const { isDemoMode } = useFeatureFlags();
-  const [events, setEvents] = useState<CompanyEvent[]>([]);
-  const [allEvents, setAllEvents] = useState<CompanyEvent[]>([]);
-  const [loadingEvents, setLoadingEvents] = useState(true);
+  const { t } = useLanguage();
+  const scope = useCollaborationV2();
+  const list = useV2List<CalendarRow>('calendar-events', { limit: 200 }, { ...scope.context, enabled: scope.ready });
+  const write = useV2Mutation('calendar-events', scope.context);
+  const realtimeError = useV2Realtime(scope.ready ? scope.context.companyId : null, ['calendar_event'], list.refetch);
+  const rows = list.data ?? [];
+  // 기존 달력 호출부의 모양을 유지한다. 설명은 미지원이며 색은 화면 장식이다.
+  const allEvents: CompanyEvent[] = rows.map(row => ({
+    id: row.id, title: row.title, description: '',
+    date: row.starts_at ? toKstDateString(new Date(row.starts_at)) : '',
+    end_date: row.ends_at ? toKstDateString(new Date(row.ends_at)) : undefined,
+    color: 'purple', created_by: row.organizer_id, organizer_id: row.organizer_id,
+  }));
+  const events = allEvents.filter(event => rows.find(row => row.id === event.id)?.visibility === 'COMPANY');
 
-  useEffect(() => {
-    if (!db || !appUser?.company_code) {
-      setLoadingEvents(false);
-      return;
+  const saveEvent = async (values: EventInput) => {
+    if (!scope.ready || write.loading) return false;
+    if (values.description?.trim() || values.branchId) {
+      toast.error(t('상세 내용·개별 지점 지정은 준비 중입니다.'));
+      return false;
     }
-
-    const company_code = appUser.company_code;
-    const q = query(collection(db, "Companies", company_code, "Events"));
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const loadedEvents = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        })) as CompanyEvent[];
-
-        setAllEvents(loadedEvents);
-        // 회사 공용 캘린더: branch_id === '공통' 또는 'common' 전사 공개 일정만 필터링
-        const companyWideEvents = loadedEvents.filter(
-          (e) => e.branch_id === "공통" || e.branch_id === "common"
-        );
-        setEvents(companyWideEvents);
-        setLoadingEvents(false);
-      },
-      (error) => {
-        console.error("Error fetching company events:", error);
-        setLoadingEvents(false);
+    const endDate = values.endDate?.trim() ? values.endDate : values.startDate;
+    const parsed = eventInput.safeParse({
+      organizer_id: scope.memberId, title: values.title,
+      starts_at: values.startDate + 'T00:00:00+09:00',
+      ends_at: endDate + 'T23:59:59+09:00', visibility: 'COMPANY',
+    });
+    if (!parsed.success || endDate < values.startDate) {
+      toast.error(t('제목과 시작·종료일을 확인하세요.'));
+      return false;
+    }
+    try {
+      if (values.eventId) {
+        const row = rows.find(item => item.id === values.eventId);
+        if (!row || row.status !== 'TENTATIVE') return false;
+        await write.mutate({
+          title: parsed.data.title, starts_at: parsed.data.starts_at, ends_at: parsed.data.ends_at,
+          visibility: parsed.data.visibility, row_version: row.row_version,
+        }, { id: row.id, method: 'PATCH' });
+      } else {
+        await write.mutate(parsed.data);
       }
-    );
-
-    return () => unsubscribe();
-  }, [appUser?.company_code]);
-
-  const saveEvent = useCallback(async (eventData: {
-    eventId?: string | null;
-    title: string;
-    description?: string;
-    startDate: string;
-    endDate?: string;
-    color: string;
-    branchId?: string;
-  }) => {
-    const company_code = appUser?.company_code;
-    if (!eventData.title.trim()) {
-      toast.error("일정 제목을 입력해 주세요.");
-      return false;
-    }
-    if (!eventData.startDate) {
-      toast.error("시작 일자를 선택해 주세요.");
-      return false;
-    }
-    if (!company_code) {
-      toast.error("회사 정보가 확인되지 않습니다. 다시 로그인해 주세요.");
-      return false;
-    }
-
-    try {
-      const res = await apiFetch("/api/collaboration/calendar", {
-        method: "POST",
-        body: JSON.stringify({
-          action: eventData.eventId ? "update" : "create",
-          eventId: eventData.eventId,
-          eventData: {
-            title: eventData.title.trim(),
-            description: (eventData.description || "").trim(),
-            date: eventData.startDate,
-            end_date: eventData.endDate || eventData.startDate,
-            color: eventData.color,
-            branch_id: eventData.branchId || (appUser as any)?.branch_id || appUser?.branch || "HQ",
-          }
-        })
-      });
-      if (!res.ok) throw new Error("API failed");
-      toast.success(eventData.eventId ? "일정이 수정되었습니다." : "일정이 추가되었습니다.");
+      await list.refetch();
       return true;
-    } catch (error: any) {
-      console.error("일정 저장 오류:", error);
-      toast.error(error?.message || (eventData.eventId ? "일정 수정 실패" : "일정 추가 실패"));
-      return false;
-    }
-  }, [appUser, apiFetch]);
-
-  const deleteEvent = useCallback(async (eventId: string) => {
-    if (!confirm("이 일정을 삭제하시겠습니까?")) return false;
-    const company_code = appUser?.company_code;
-    if (!company_code) return false;
+    } catch { toast.error(t('일정 저장에 실패했습니다.')); return false; }
+  };
+  const deleteEvent = async (eventId: string) => {
+    if (!scope.ready || write.loading || !rows.some(row => row.id === eventId) || !confirm(t('이 일정을 삭제하시겠습니까?'))) return false;
     try {
-      const res = await apiFetch(`/api/dashboard/events?eventId=${eventId}`, {
-        method: "DELETE"
-      });
-      if (!res.ok) throw new Error("Failed to delete event");
-      toast.success("일정이 삭제되었습니다.");
+      await write.mutate({ reason: '사용자 일정 취소' }, { id: eventId, action: 'cancel' });
+      await list.refetch();
       return true;
-    } catch (error) {
-      console.error(error);
-      toast.error("삭제 실패");
-      return false;
-    }
-  }, [appUser?.company_code, apiFetch]);
-
-  const demoList = getDemoEvents(appUser?.user_name || "데모 사용자") as any[];
-  const companyWideDemoEvents = demoList.filter(
-    (e: any) => e.branch_id === "공통" || e.branch_id === "common"
-  );
-  const finalEvents = isDemoMode ? [...companyWideDemoEvents, ...events] : events;
-  const finalAllEvents = isDemoMode ? [...demoList, ...allEvents] : allEvents;
-
-  return { 
-    events: finalEvents, 
-    allEvents: finalAllEvents,
-    loadingEvents, 
-    saveEvent, 
-    deleteEvent 
+    } catch { toast.error(t('일정 삭제에 실패했습니다.')); return false; }
+  };
+  return {
+    events, allEvents, rows, loadingEvents: scope.loading || list.loading,
+    error: scope.error || list.error || realtimeError, refetch: list.refetch,
+    saving: write.loading, saveEvent, deleteEvent,
   };
 }
