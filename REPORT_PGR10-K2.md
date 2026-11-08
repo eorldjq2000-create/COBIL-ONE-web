@@ -142,3 +142,63 @@ src/hooks/sales/useClientPriceList.ts
 | 3. 200줄 라인 가드 | `node scripts/harness/line-guard.mjs` | PASS (200줄 초과 파일 개수: 0) | 0 |
 | 4. ESLint 정적 분석 | `npx eslint "src/app/[lang]/scm" "src/app/[lang]/orders/estimates" "src/app/[lang]/orders/quotations" "src/app/[lang]/orders/sales-contracts" src/components/sales/contracts src/hooks/sales/useClientPriceList.ts src/components/logistics src/hooks/logistics --ext .ts,.tsx --max-warnings=0` | PASS (0 warnings, 0 errors) | 0 |
 | 5. 금지 패턴 grep 검사 | `! grep -rnE "0{8}-0{4}-0{4}\|\\|\\| *1\\b\|catch\\(\\(\\) *=> *null\|Number\\([^)]*_krw" ...` | PASS (위반 패턴 없음) | 0 |
+
+
+---
+
+## 2차 보정
+
+### 1. 1차 보고 정정 내역
+- **`useLogisticsPipeline` 훅 및 물류 파이프라인 정정**:
+  - 1차에서 구 Firestore 상태 상수(`WAITING_SHIPMENT`, `PARTIALLY_SHIPPED`, `PENDING_INBOUND`)로 필터링하여 실제 v2 상태 전이(`APPROVED`, `PARTIALLY_FULFILLED` / `ISSUED`, `PARTIALLY_RECEIVED`) 데이터를 걸러내 출고·입고 대기열 목록이 항상 비어 있었던 점을 정정했습니다.
+  - v2 자원에 없는 `total_amount`를 Number로 파싱하여 0으로 왜곡하고, 목록에 품목 행이 없음에도 `remaining_qty`를 0으로 지어냈던 점을 정정하여, `total_amount_krw` 문자열 보존 및 `formatKrw`(BigInt 기반 포맷팅)를 적용하고, 품목 행 미제공 시 `remaining_qty: null` 처리 후 UI에 "준비 중"으로 표시하도록 수정했습니다.
+  - `catch` 블록에서 에러를 삼켜 빈 목록을 성공처럼 렌더링하던 결함을 수정하여 `error` 상태를 반환하고 `LogisticsPipelineBoard`에서 오류 화면을 노출하도록 보정했습니다.
+- **`scm` 대시보드 KPI 정정**:
+  - 실제 운영 모드에서 `inboundPendingCount`가 0으로 고정(하드코딩)되어 있던 결함을 정정하여, v2 `purchase-orders` 자원에서 `ISSUED` 및 `PARTIALLY_RECEIVED` 상태의 건수를 동적으로 집계하도록 수정했습니다. (데모 모드 분기는 4건 기존 유지)
+- **`ContractDetail.tsx` 견적 링크 및 상세 조건 상태**:
+  - 견적 원본 링크 텍스트에 `quotation_id` UUID가 그대로 노출되던 문제를 v2 `sales-quotations`의 실제 열 `document_no`를 조회하여 표시하도록 수정(조회 불가 시 "견적 보기" 폴백).
+  - 단가계약 품목 상세(`sales-contract-lines`) 및 지급·인도·특약 조건은 v2 자원 미제공으로 현재 비어 있으며 UI 상에 "준비 중"으로 정상 처리되어 있음을 명시합니다.
+
+### 2. 바꾼 파일 및 줄 번호
+- `src/hooks/logistics/pipelineMappers.ts:4-7,15,25,48-93`: v2 상태 상수 전이값 반영, `PipelineOrderCard.remaining_qty: number | null`, `PipelinePoCard.total_amount_krw: string | null`, `formatKrw` BigInt 포맷터 추가
+- `src/hooks/logistics/pipelineMappers.test.ts:7,25,29-31,45-46`: v2 상태 상수 단언 갱신 및 `total_amount_krw` 검증
+- `src/hooks/logistics/useLogisticsPipeline.ts:29,43,77-80,98-105`: error 상태 관리 및 반환, v2 목록 집계
+- `src/components/logistics/LogisticsPipelineBoard.tsx:12,18-28,60,94-96`: error 배너 노출, remaining_qty "준비 중" 표시, BigInt 포맷 금액 렌더링
+- `src/app/[lang]/scm/components/ScmDashboardContent.tsx:25-27,42,48-55,77`: inboundPendingCount v2 purchase-orders 동적 집계 및 realtime purchase_order 추가
+- `src/app/[lang]/scm/components/ScmKpiSummary.tsx:9,52`: inboundPendingCount null 허용 및 "준비 중" 렌더링
+- `src/components/sales/contracts/ContractDetail.tsx:37,50-59,66,152`: quotation document_no 조회 및 링크 표시, re-render loop 방지 안정화
+- `src/app/[lang]/scm/__tests__/scm.ui.test.tsx:70-80,89`: purchase-orders 모킹 및 inboundPendingCount 2건 검증
+- `src/app/[lang]/orders/sales-contracts/__tests__/salesContracts.ui.test.tsx:106-150`: ContractDetail quotation document_no 렌더링 및 uuid 노출 차단 검증
+- `src/hooks/logistics/__tests__/useLogisticsPipeline.test.ts:1-108`: v2 상태 필터링 2건/2건, 에러 상태 격리 신규 단위 시험
+- `src/components/logistics/__tests__/LogisticsPipelineBoard.ui.test.tsx:1-110`: UI 보드 통합 렌더링 및 BigInt 금액 표시 신규 UI 시험
+
+### 3. 시험 이름
+- **`src/hooks/logistics/__tests__/useLogisticsPipeline.test.ts`**:
+  - `수주 4건 중 APPROVED·PARTIALLY_FULFILLED 2건, 발주 4건 중 ISSUED·PARTIALLY_RECEIVED 2건 추출 및 BigInt 금액 유지`
+  - `목록 요청이 실패하면 error 상태를 세우고 빈 목록을 성공처럼 보이지 않는다`
+- **`src/components/logistics/__tests__/LogisticsPipelineBoard.ui.test.tsx`**:
+  - `출고 대기 2건과 입고 대기 2건을 렌더링하고 BigInt 포맷 금액을 표시한다`
+  - `목록 요청이 실패하면 오류 화면을 보여주고 빈 목록을 성공처럼 보이지 않는다`
+- **`src/hooks/logistics/pipelineMappers.test.ts`**:
+  - `수주 카드: 남은 수량 있는 품목만 접어서 첫 품목 + 외 n건`
+  - `수주 카드: 품목 없음·이상값에도 깨지지 않음`
+  - `발주 카드: po_number·공급사·예정일`
+  - `최신순 정렬(Timestamp·문자열 혼용)`
+  - `상태 기준: 승인 전 수주·옛 가짜 상태 미포함`
+- **`src/app/[lang]/scm/__tests__/scm.ui.test.tsx`**:
+  - `loads KPI metrics from v2 resources with only listColumns keys`
+- **`src/app/[lang]/orders/sales-contracts/__tests__/salesContracts.ui.test.tsx`**:
+  - `renders sales-contracts list from v2 with parties mapping and rejects fabricated keys`
+  - `ContractDetail renders quotation document_no instead of uuid, or fallback 견적 보기`
+
+### 4. verify 각 명령 exit code 및 실제 실행 결과
+
+| 검증 단계 | 명령어 | 결과 원문 요약 | exit code |
+|---|---|---|---|
+| 1. TypeScript 타입 검사 | `npx tsc --noEmit -p .` | 0 errors | 0 |
+| 2. UI 회귀 및 신규 시험 | `npx vitest run -c vitest.ui.config.mts` | Test Files: 33 passed (33) / Tests: 105 passed (105) | 0 |
+| 3. 물류 훅 시험 | `npx vitest run src/hooks/logistics` | Test Files: 2 passed (2) / Tests: 7 passed (7) | 0 |
+| 4. 200줄 라인 가드 | `node scripts/harness/line-guard.mjs` | PASS (200줄 초과 파일 개수: 0) | 0 |
+| 5. ESLint 정적 분석 | `npx eslint src/hooks/logistics src/components/logistics "src/app/[lang]/scm" src/components/sales/contracts/ContractDetail.tsx --ext .ts,.tsx --max-warnings=0` | 0 warnings, 0 errors | 0 |
+| 6. 금지 패턴 grep 1 | `! grep -rnE "WAITING_SHIPMENT\|PARTIALLY_SHIPPED\|PENDING_INBOUND\|inboundPendingCount: 0,\|total_amount\b[^_]" ...` | 위반 패턴 없음 (grep exit code 1) | 0 |
+| 7. 금지 패턴 grep 2 | `! grep -rnE "0{8}-0{4}-0{4}\|\|\| *1\b\|catch\(\(\) *=> *null\|Number\([^)]*_krw" ...` | 위반 패턴 없음 (grep exit code 1) | 0 |

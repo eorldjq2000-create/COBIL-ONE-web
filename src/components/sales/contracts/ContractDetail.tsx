@@ -34,25 +34,36 @@ export default function ContractDetail({ contractId, lang, canWrite = true, onBa
   const [isTerminateOpen, setIsTerminateOpen] = useState<boolean>(false);
   const todayKst = toKstDateString();
 
-  const context = useMemo(() => ({
-    companyId: appUser?.company_code ? appUser.company_code : undefined,
-    branchId: currentViewBranchId,
-  }), [appUser?.company_code, currentViewBranchId]);
+  const company_code = appUser?.company_code;
 
   const fetchDetail = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
+      const reqContext = {
+        companyId: company_code ? company_code : undefined,
+        branchId: currentViewBranchId,
+      };
       const [contractData, partiesData] = await Promise.all([
-        v2Fetch<SalesContractRow>(`/api/v2/r/sales-contracts/${contractId}`, context),
-        v2Fetch<{ rows: PartyRow[] }>('/api/v2/r/parties?limit=100', context).catch(() => ({ rows: [] })),
+        v2Fetch<SalesContractRow>(`/api/v2/r/sales-contracts/${contractId}`, reqContext),
+        v2Fetch<{ rows: PartyRow[] }>('/api/v2/r/parties?limit=100', reqContext).catch(() => ({ rows: [] })),
       ]);
+      let quotationNo: string | undefined;
+      if (contractData.quotation_id) {
+        try {
+          const qData = await v2Fetch<{ document_no?: string }>(`/api/v2/r/sales-quotations/${contractData.quotation_id}`, reqContext);
+          quotationNo = qData?.document_no;
+        } catch {
+          quotationNo = undefined;
+        }
+      }
       const party = partiesData.rows.find(p => p.id === contractData.party_id);
       setContract({
         id: contractData.id,
         contract_no: contractData.document_no,
         party_id: contractData.party_id,
         quotation_id: contractData.quotation_id,
+        quotation_no: quotationNo,
         client: { name: party?.legal_name || party?.trade_name || t('거래처 확인 필요') },
         valid_from: contractData.starts_on,
         valid_to: contractData.ends_on || '',
@@ -60,7 +71,7 @@ export default function ContractDetail({ contractId, lang, canWrite = true, onBa
         lines: [],
       });
     } catch { setError(t('contract.screen.error_load')); } finally { setLoading(false); }
-  }, [contractId, context, t]);
+  }, [contractId, company_code, currentViewBranchId]);
 
   useEffect(() => { void fetchDetail(); }, [fetchDetail]);
 
@@ -137,7 +148,7 @@ export default function ContractDetail({ contractId, lang, canWrite = true, onBa
         {contract.quotation_id && (
           <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 flex items-center gap-2">
             <span className="font-bold text-neutral-400">{t('contract.screen.source_quote')}:</span>
-            <Link href={`/${lang}/orders/quotations`} className="text-blue-600 hover:text-blue-700 dark:text-blue-400 font-mono font-bold flex items-center gap-1">{contract.quotation_id}<ExternalLink className="w-3.5 h-3.5" /></Link>
+            <Link href={`/${lang}/orders/quotations`} className="text-blue-600 hover:text-blue-700 dark:text-blue-400 font-mono font-bold flex items-center gap-1">{contract.quotation_no || t('견적 보기')}<ExternalLink className="w-3.5 h-3.5" /></Link>
           </div>
         )}
 

@@ -102,4 +102,50 @@ describe('Sales Contracts UI (v2)', () => {
     fireEvent.click(screen.getAllByText('SC-2026-901')[0]);
     expect(mockPush).toHaveBeenCalledWith('/ko/orders/sales-contracts?id=55555555-5555-4555-8555-555555555555');
   });
+
+  it('ContractDetail renders quotation document_no instead of uuid, or fallback 견적 보기', async () => {
+    currentUrlSearch = 'id=55555555-5555-4555-8555-555555555555';
+    fetchMock.mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : (input as Request).url;
+      if (url.includes('/api/v2/r/parties')) {
+        return jsonResponse({
+          rows: [
+            {
+              id: '11111111-1111-4111-8111-111111111111',
+              party_code: 'PT-001',
+              legal_name: '명성기계(주)',
+            },
+          ],
+        });
+      }
+      if (url.includes('/api/v2/r/sales-contracts/55555555-5555-4555-8555-555555555555')) {
+        return jsonResponse({
+          id: '55555555-5555-4555-8555-555555555555',
+          document_no: 'SC-2026-901',
+          party_id: '11111111-1111-4111-8111-111111111111',
+          quotation_id: '99999999-9999-4999-8999-999999999999',
+          starts_on: '2026-11-01',
+          ends_on: '2027-10-31',
+          status: 'ACTIVE',
+        });
+      }
+      if (url.includes('/api/v2/r/sales-quotations/99999999-9999-4999-8999-999999999999')) {
+        return jsonResponse({
+          id: '99999999-9999-4999-8999-999999999999',
+          document_no: 'QT-2026-777',
+        });
+      }
+      return jsonResponse({ rows: [] });
+    });
+
+    render(<SalesContractsPage />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('SC-2026-901').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('QT-2026-777').length).toBeGreaterThan(0);
+    });
+
+    // UUID must not be shown on screen
+    expect(screen.queryByText('99999999-9999-4999-8999-999999999999')).toBeNull();
+  });
 });

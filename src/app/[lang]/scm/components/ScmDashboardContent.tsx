@@ -22,8 +22,13 @@ export function ScmDashboardContent() {
   const lang = (useParams()?.lang as string) || 'ko';
   const [loading, setLoading] = useState(true);
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
-  const [kpiData, setKpiData] = useState({ shipmentsCount: 0, inboundPendingCount: 0, returnsCount: 0, qualityClaimsCount: 0 });
-  const isKpiEmpty = kpiData.shipmentsCount === 0 && kpiData.inboundPendingCount === 0 &&
+  const [kpiData, setKpiData] = useState<{
+    shipmentsCount: number;
+    inboundPendingCount: number | null;
+    returnsCount: number;
+    qualityClaimsCount: number;
+  }>({ shipmentsCount: 0, inboundPendingCount: null, returnsCount: 0, qualityClaimsCount: 0 });
+  const isKpiEmpty = kpiData.shipmentsCount === 0 && (kpiData.inboundPendingCount === 0 || kpiData.inboundPendingCount === null) &&
     kpiData.returnsCount === 0 && kpiData.qualityClaimsCount === 0;
 
   const fetchKpi = useCallback(async () => {
@@ -34,15 +39,20 @@ export function ScmDashboardContent() {
     }
     setLoading(true);
     try {
-      const [shipRes, retRes, claimRes] = await Promise.all([
+      const [shipRes, retRes, claimRes, poRes] = await Promise.all([
         v2List<Record<string, unknown>>('shipments', { limit: 50 }, { companyId: cc }),
         v2List<Record<string, unknown>>('sales-returns', { limit: 50 }, { companyId: cc }),
         v2List<Record<string, unknown>>('quality-claims', { limit: 50 }, { companyId: cc }),
+        v2List<Record<string, unknown>>('purchase-orders', { limit: 100 }, { companyId: cc }),
       ]);
+
+      const inboundCount = poRes.rows.filter(
+        d => d.status === 'ISSUED' || d.status === 'PARTIALLY_RECEIVED'
+      ).length;
 
       setKpiData({
         shipmentsCount: shipRes.rows.length,
-        inboundPendingCount: 0,
+        inboundPendingCount: inboundCount,
         returnsCount: retRes.rows.filter(d => d.status === 'REQUESTED').length,
         qualityClaimsCount: claimRes.rows.filter(d => d.status === 'RECEIVED').length,
       });
@@ -64,7 +74,7 @@ export function ScmDashboardContent() {
     fetchKpi();
   }, [appUser?.company_code, isDemoMode, fetchKpi]);
 
-  useV2Realtime(appUser?.company_code, ['shipment', 'sales_return', 'quality_claim'], fetchKpi);
+  useV2Realtime(appUser?.company_code, ['shipment', 'sales_return', 'quality_claim', 'purchase_order'], fetchKpi);
 
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">

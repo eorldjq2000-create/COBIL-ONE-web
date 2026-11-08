@@ -4,7 +4,7 @@ import { toOrderCard, toPoCard, newestFirst, SHIPPABLE_ORDER_STATUSES, RECEIVABL
 describe('pipelineMappers', () => {
   it('수주 카드: 남은 수량 있는 품목만 접어서 첫 품목 + 외 n건', () => {
     const c = toOrderCard('so1', {
-      order_number: 'SO-1', client_name: '가나상사', status: 'PARTIALLY_SHIPPED',
+      order_number: 'SO-1', client_name: '가나상사', status: 'PARTIALLY_FULFILLED',
       items: [
         { item_name: '완료품', quantity: 5, shipped_qty: 5 },
         { item_name: 'A', quantity: 10, shipped_qty: 4 },
@@ -23,11 +23,12 @@ describe('pipelineMappers', () => {
     expect(c.first_item_name).toBe('X');
     expect(toOrderCard('so3', {}).first_item_name).toBe('-');
     expect(toOrderCard('so3', {}).order_no).toBe('so3');
+    expect(toOrderCard('so3', {}).remaining_qty).toBeNull();
   });
 
   it('발주 카드: po_number·공급사·예정일', () => {
-    const c = toPoCard('po1', { po_number: 'PO-7', vendor_name: '다라', request_date: '2026-10-10', total_amount: '1200' });
-    expect(c).toMatchObject({ po_no: 'PO-7', supplier_name: '다라', expected_date: '2026-10-10', total_amount: 1200 });
+    const c = toPoCard('po1', { po_number: 'PO-7', vendor_name: '다라', request_date: '2026-10-10', total_amount_krw: '1200' });
+    expect(c).toMatchObject({ po_no: 'PO-7', supplier_name: '다라', expected_date: '2026-10-10', total_amount_krw: '1200' });
   });
 
   it('최신순 정렬(Timestamp·문자열 혼용)', () => {
@@ -42,6 +43,7 @@ describe('pipelineMappers', () => {
   it('상태 기준: 승인 전 수주·옛 가짜 상태 미포함', () => {
     expect(SHIPPABLE_ORDER_STATUSES).not.toContain('PENDING');
     expect(SHIPPABLE_ORDER_STATUSES).not.toContain('CONFIRMED');
-    expect(RECEIVABLE_PO_STATUSES).toEqual(['APPROVED', 'PENDING_INBOUND']);
+    expect(SHIPPABLE_ORDER_STATUSES).toEqual(['APPROVED', 'PARTIALLY_FULFILLED']);
+    expect(RECEIVABLE_PO_STATUSES).toEqual(['ISSUED', 'PARTIALLY_RECEIVED']);
   });
 });

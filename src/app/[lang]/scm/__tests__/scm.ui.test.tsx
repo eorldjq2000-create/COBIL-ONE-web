@@ -72,6 +72,15 @@ describe('SCM Dashboard UI (v2)', () => {
           rows: [{ id: '55555555-5555-4555-8555-555555555555', status: 'RECEIVED' }],
         });
       }
+      if (url.includes('/api/v2/r/purchase-orders')) {
+        return jsonResponse({
+          rows: [
+            { id: '66666666-6666-4666-8666-666666666666', status: 'ISSUED' },
+            { id: '77777777-7777-4777-8777-777777777777', status: 'PARTIALLY_RECEIVED' },
+            { id: '88888888-8888-4888-8888-888888888888', status: 'DRAFT' },
+          ],
+        });
+      }
       return jsonResponse({ rows: [] });
     });
 
@@ -79,6 +88,7 @@ describe('SCM Dashboard UI (v2)', () => {
 
     await waitFor(() => {
       expect(screen.getByText('스마트 SCM & 물류 메인 대시보드')).toBeDefined();
+      expect(screen.getByText('2건')).toBeDefined();
     });
 
     // Fabricated column check:

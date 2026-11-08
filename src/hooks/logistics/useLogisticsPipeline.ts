@@ -27,16 +27,19 @@ export function useLogisticsPipeline() {
   const [pendingShipments, setPendingShipments] = useState<PipelineOrderCard[]>([]);
   const [pendingReceipts, setPendingReceipts] = useState<PipelinePoCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     const cc = appUser?.company_code;
     if (!cc) {
       setPendingShipments([]);
       setPendingReceipts([]);
+      setError(null);
       setIsLoading(false);
       return;
     }
     setIsLoading(true);
+    setError(null);
     try {
       const [ordersRes, posRes, partiesRes] = await Promise.all([
         v2List<Record<string, unknown>>("sales-orders", { limit: PIPELINE_LIMIT }, { companyId: cc }),
@@ -74,8 +77,9 @@ export function useLogisticsPipeline() {
           })
         )
       );
-    } catch (err) {
+    } catch (err: any) {
       console.error("Logistics pipeline fetch error:", err);
+      setError(err instanceof Error ? err.message : String(err || "오류가 발생했습니다."));
     } finally {
       setIsLoading(false);
     }
@@ -99,6 +103,8 @@ export function useLogisticsPipeline() {
     pendingShipments,
     pendingReceipts,
     isLoading,
+    error,
+    reload,
     processShipment,
     processReceiptAndInspection,
   };
