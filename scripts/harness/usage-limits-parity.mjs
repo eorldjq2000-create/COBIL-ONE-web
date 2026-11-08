@@ -1,3 +1,4 @@
+// 은퇴 2026-11-08: Postgres 재구성(ADR D1)으로 대상 없음
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
