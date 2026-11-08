@@ -2,13 +2,14 @@
 
 import React from "react";
 import { useLogisticsPipeline } from "@/hooks/logistics/useLogisticsPipeline";
-import { Package, ArrowRight, CheckCircle2, ScanBarcode } from "lucide-react";
+import { formatKrw } from "@/hooks/logistics/pipelineMappers";
+import { Package, ArrowRight, CheckCircle2, ScanBarcode, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function LogisticsPipelineBoard() {
   const { t } = useLanguage();
-  const { pendingShipments, pendingReceipts, isLoading, processShipment, processReceiptAndInspection } = useLogisticsPipeline();
+  const { pendingShipments, pendingReceipts, isLoading, error, processShipment, processReceiptAndInspection } = useLogisticsPipeline();
 
   if (isLoading) {
     return (
@@ -17,6 +18,18 @@ export default function LogisticsPipelineBoard() {
           <Package className="w-5 h-5" />
           <span>{t('실시간 물류 데이터를 불러오는 중입니다...')}</span>
         </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/20 text-center">
+        <AlertCircle className="w-8 h-8 text-red-500 mx-auto mb-2" />
+        <h3 className="font-semibold text-red-700 dark:text-red-400">
+          {t('물류 파이프라인 데이터를 불러오는 중 오류가 발생했습니다.')}
+        </h3>
+        <p className="text-xs text-muted-foreground mt-1">{error}</p>
       </div>
     );
   }
@@ -57,7 +70,9 @@ export default function LogisticsPipelineBoard() {
                       {order.extra_item_count > 0 && <span className="text-muted-foreground"> {t('외')} {order.extra_item_count}{t('건')}</span>}
                     </div>
                     <div className="text-sm text-muted-foreground mt-1">{t('고객사')}: {order.client_name} · {order.order_no}</div>
-                    <div className="text-xs text-muted-foreground mt-1">{t('남은 수량')}: {order.remaining_qty}</div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {t('남은 수량')}: {order.remaining_qty === null ? t('준비 중') : order.remaining_qty}
+                    </div>
                   </div>
                   <Button size="sm" variant="outline" className="gap-2" onClick={processShipment}>
                     <ScanBarcode className="w-4 h-4" /> {t('출하 지시')}
@@ -92,6 +107,9 @@ export default function LogisticsPipelineBoard() {
                     <div className="font-medium">{po.po_no}</div>
                     <div className="text-sm text-muted-foreground mt-1">{t('공급사')}: {po.supplier_name}</div>
                     {po.expected_date && <div className="text-xs text-muted-foreground mt-1">{t('입고 예정일')}: {po.expected_date}</div>}
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {t('금액')}: {formatKrw(po.total_amount_krw) !== null ? `${formatKrw(po.total_amount_krw)} ${t('원')}` : t('준비 중')}
+                    </div>
                   </div>
                   <Button size="sm" variant="default" className="gap-2" onClick={processReceiptAndInspection}>
                     {t('검수 및 입고')}

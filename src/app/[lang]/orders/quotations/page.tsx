@@ -1,90 +1,42 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { useParams } from "next/navigation";
-import { FileText, Plus, Search, X } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
-import ConvertToContractModal from "@/components/sales/contracts/ConvertToContractModal";
-import type { Quotation } from "@/types/orders/quotations";
-import { useQuotations } from "./components/useQuotations";
-import { useQuotationForm } from "./components/useQuotationForm";
-import QuotationForm from "./components/QuotationForm";
-import QuotationList from "./components/QuotationList";
-import QuotationPrintModal from "./components/QuotationPrintModal";
+import { useState } from 'react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import ConvertToContractModal from '@/components/sales/contracts/ConvertToContractModal';
+import type { QuotationRow } from '../estimates/components/v2QuotationModel';
+import { useQuotations } from './components/useQuotations';
+import { useQuotationForm } from './components/useQuotationForm';
+import QuotationForm from './components/QuotationForm';
+import QuotationList from './components/QuotationList';
+import QuotationPrintModal from './components/QuotationPrintModal';
 
 export default function QuotationsPage() {
-  const params = useParams();
-  const lang = (params?.lang as string) || "ko";
   const { t } = useLanguage();
-  const { quotations, clients, masterItems, loading, fetchQuotations, convertToOrder } = useQuotations();
-
-  const [isCreating, setIsCreating] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [printing, setPrinting] = useState<Quotation | null>(null);
-  const [convertingQuotation, setConvertingQuotation] = useState<Quotation | null>(null);
-
-  const form = useQuotationForm(clients, masterItems, () => { setIsCreating(false); fetchQuotations(); });
-
-  const term = searchTerm.toLowerCase();
-  const filtered = quotations.filter(q =>
-    q.quotation_no?.toLowerCase().includes(term) || q.client_name?.toLowerCase().includes(term)
-  );
-
+  const data = useQuotations();
+  const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useState('');
+  const [printing, setPrinting] = useState<QuotationRow | null>(null);
+  const [converting, setConverting] = useState<QuotationRow | null>(null);
+  const form = useQuotationForm(data.clients, data.masterItems, () => {
+    setCreating(false);
+    void data.fetchQuotations();
+  });
+  const term = search.trim().toLowerCase();
+  const filtered = data.quotations.filter(row =>
+    row.document_no?.toLowerCase().includes(term) ||
+    data.clients.find(party => party.id === row.party_id)?.legal_name.toLowerCase().includes(term));
   return (
-    <main className="w-full max-w-[96%] mx-auto p-4 md:p-8 flex flex-col min-h-screen">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold flex items-center gap-3">
-            <FileText className="w-8 h-8 text-blue-600" />
-            {t("견적서 관리 (Quotation Pipeline)")}
-          </h1>
-          <p className="text-neutral-500 dark:text-neutral-400 text-sm mt-1">
-            {t("고객 견적 작성, 리비전 이력 추적 및 1클릭 수주 전환 원스톱 파이프라인")}
-          </p>
-        </div>
-        <button
-          onClick={() => setIsCreating(!isCreating)}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3.5 rounded-2xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20"
-        >
-          {isCreating ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
-          {isCreating ? t("작성 취소") : t("새 견적서 작성")}
-        </button>
-      </div>
-
-      {isCreating && (
-        <QuotationForm form={form} clients={clients} masterItems={masterItems} onCancel={() => setIsCreating(false)} />
-      )}
-
-      <div className="flex gap-4 mb-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-5 shadow-sm">
-        <div className="flex-1 relative">
-          <Search className="w-5 h-5 text-neutral-400 absolute left-4 top-3.5" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
-            placeholder={t("견적 번호 또는 거래처명으로 검색...")}
-            className="w-full pl-12 pr-4 py-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm focus:border-blue-500 outline-none"
-          />
-        </div>
-      </div>
-
-      <QuotationList
-        lang={lang}
-        loading={loading}
-        quotations={filtered}
-        onPrint={setPrinting}
-        onConvertToOrder={convertToOrder}
-        onConvertToContract={setConvertingQuotation}
-      />
-
-      {convertingQuotation && (
-        <ConvertToContractModal
-          quotation={convertingQuotation}
-          onClose={() => setConvertingQuotation(null)}
-          onSuccess={() => { setConvertingQuotation(null); fetchQuotations(); }}
-        />
-      )}
-
+    <main className="max-w-7xl mx-auto p-6 space-y-6">
+      <h1 className="text-2xl font-bold">{t('견적서 관리')}</h1>
+      <p>{t('최근 200건 기준 · 금액은 서버에서 계산됩니다.')}</p>
+      <button onClick={() => setCreating(true)}>{t('새 견적서 작성')}</button>
+      {creating && <QuotationForm form={form} clients={data.clients} masterItems={data.masterItems} onCancel={() => setCreating(false)} />}
+      <label className="block">{t('견적 검색')}
+        <input value={search} onChange={e => setSearch(e.target.value)} className="border rounded-xl p-2 dark:bg-neutral-900" />
+      </label>
+      {data.error ? <p role="alert">{t('견적서 목록을 불러오지 못했습니다.')}</p> :
+        <QuotationList loading={data.loading} quotations={filtered} parties={data.clients} onPrint={setPrinting} onConvertToContract={setConverting} />}
+      {converting && <ConvertToContractModal quotation={converting} onClose={() => setConverting(null)} onSuccess={() => { setConverting(null); void data.fetchQuotations(); }} />}
       {printing && <QuotationPrintModal quotation={printing} onClose={() => setPrinting(null)} />}
     </main>
   );

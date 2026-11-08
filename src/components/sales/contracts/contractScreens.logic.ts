@@ -1,5 +1,16 @@
 import { contractDisplayState, type ContractTargetSummary } from '@/lib/sales/contracts/contractDisplay';
 
+export interface SalesContractRow {
+  id: string;
+  document_no: string;
+  party_id: string;
+  quotation_id?: string | null;
+  starts_on: string;
+  ends_on?: string | null;
+  status: string;
+  row_version?: number;
+}
+
 export interface ContractListItem {
   id: string;
   contract_no: string;

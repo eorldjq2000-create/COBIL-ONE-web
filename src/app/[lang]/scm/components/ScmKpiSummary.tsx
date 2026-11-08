@@ -6,7 +6,7 @@ import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 
 interface ScmKpiData {
   shipmentsCount: number;
-  inboundPendingCount: number;
+  inboundPendingCount: number | null;
   returnsCount: number;
   qualityClaimsCount: number;
 }
@@ -49,7 +49,7 @@ export function ScmKpiSummary({ kpiData, loading, t }: ScmKpiSummaryProps) {
           </div>
         </div>
         <p className="text-2xl font-extrabold text-gray-900 dark:text-white mt-3">
-          {loading ? '-' : `${kpiData.inboundPendingCount}건`}
+          {loading ? '-' : kpiData.inboundPendingCount === null ? t('준비 중') : `${kpiData.inboundPendingCount}건`}
         </p>
         <span className="text-[11px] text-indigo-500 mt-1 block">{t('모바일 검수 대기 중')}</span>
       </div>
