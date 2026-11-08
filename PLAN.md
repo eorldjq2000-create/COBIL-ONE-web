@@ -1,28 +1,28 @@
 ---
-intent: PGR12-DIET2 — Workers 번들 감량 2차. 화면 전용 AI 엔진(@mlc-ai/web-llm 5.73MB)이 대시보드·명령창 경로로 서버 렌더링(SSR) 번들에 남아 있다. 이를 화면에서만 로드되게 분리하고, 같은 방식으로 SSR 에 끌려 들어간 화면 전용 대형 라이브러리를 줄인다.
+intent: PGR12-BUILD2 — 통합 하네스의 남은 거짓·진짜 실패를 닫는다. ① 빌드가 R2 비밀키 없이도 되게(옛 업로드 라우트가 모듈 최상위에서 throw) + 같은 유형 재발 방지 시험 ② 하네스가 무거운 게이트를 동시에 돌려 시간 초과로 거짓 실패(PG·UI·coverage 시험 3건은 단독 재실행 시 통과).
 risk: medium
-bundle: 같은 원인(화면 전용 코드의 SSR 유입) 감량을 한 계약으로 묶음
+bundle: 같은 목표(통합 하네스 exit 0)의 빌드 보정과 하네스 실행 순서를 한 계약으로 묶음
 owns:
-  - src/app/[lang]/dashboard/components/DashboardContent.tsx
-  - src/components/CommandPalette.tsx
-  - src/components/**/LocalAi*.tsx
-  - src/hooks/useLocalAi.ts
-  - src/app/[lang]/dashboard/components/**/*.test.tsx
-  - src/components/**/CommandPalette*.test.tsx
-  - REPORT_PGR12-DIET2.md
-owns_source: 클로드 확인(11-08 17:10) — A:/lanes/pgr12-diet/REPORT_PGR12-DIET.md 4절 표 2위(web-llm SSR 잔류 5.73MB, DashboardContent·CommandPalette 가 SSR 그래프에 연결). git grep useLocalAi·webllm 사용 tsx 는 src/app/[lang]/dashboard/components/DashboardContent.tsx, src/components/CommandPalette.tsx 두 개.
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts && npx vitest run src/hooks src/components && node scripts/check_i18n.js && node scripts/harness/line-guard.mjs && test -s REPORT_PGR12-DIET2.md
+  - src/app/api/assets/upload-url/route.ts
+  - src/app/api/assets/upload-url/*.test.ts
+  - src/app/api/__tests__/no-toplevel-env-throw.test.ts
+  - scripts/harness.mjs
+  - scripts/harness/*.test.mjs
+  - REPORT_PGR12-BUILD2.md
+owns_source: 클로드 확인(11-08 17:50) — A:/lanes/_int13_harness.log(빌드 전용 폴더 A:/lanes/pgr-build @f1362b52): build 실패 원인 "Failed to collect configuration for /api/assets/upload-url — R2 storage credentials are not configured", 원천 src/app/api/assets/upload-url/route.ts:11~13 모듈 최상위 throw. 실패 시험 3건(tests/pg/list_query_plan.test.ts, src/lib/inventory/applyStockChange.callers.test.ts, src/components/finance/__tests__/expenseDashboardTotals.ui.test.tsx)은 단독 재실행 시 각각 5·6·4건 통과 — 하네스가 scripts/harness.mjs:156 Promise.all 로 20게이트를 동시에 돌려 PG 1028초·typecheck 375초 등 과부하로 시간 초과. git grep 결과 모듈 최상위 env throw 를 가진 route.ts 는 이 파일 1개.
+verify: npx tsc --noEmit -p . && npx vitest run src/app/api/assets src/app/api/__tests__ && node --test scripts/harness/*.test.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/client-secret-guard.mjs && git diff --quiet HEAD -- db tests src/server scripts/harness/baseline.json
 attempt: 1
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 빌드·시험은 포그라운드로. 커밋하지 마라. BOM 없이.
-먼저 읽을 것: node_modules/next/dist/docs/ 의 lazy loading·dynamic import(ssr: false) 문서(설치 버전 기준), C:/Users/cs376/.agents/skills/workers-best-practices/SKILL.md, A:/lanes/pgr12-diet/REPORT_PGR12-DIET.md.
-**기능 제거 금지(ADR D11)** — 로컬 AI 기능은 그대로 동작해야 한다(브라우저에서 필요할 때 로드). 기존 시험 단언 삭제·완화 금지.
+포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 기존 시험 단언 삭제·완화 금지, 기준선 파일 완화 금지, 시간 초과 값을 늘려서 때우지 마라(근본 원인은 동시 실행).
+
+## 할 일 1번 — 실패하는 시험 먼저
+- `src/app/api/__tests__/no-toplevel-env-throw.test.ts`: src/app/api 아래 모든 route.ts 를 읽어 **모듈 최상위**(함수 밖)에서 `process.env` 를 검사해 throw 하는 코드가 있으면 실패(정적 검사, 시험 파일 제외). 지금은 upload-url 때문에 실패해야 한다.
+- upload-url 시험: R2 env 없이 모듈 import 가 throw 하지 않고, 요청하면 503(설정 누락, 사람이 읽는 한국어 문구, 내부 값 노출 없음).
 
 ## 할 일
-1. **기준치** — A:/lanes/pgr12-diet/REPORT_PGR12-DIET.md 1번과 같은 절차(WSL ~/diet2spike 복사 → npm ci → `npx @opennextjs/cloudflare@latest build`)로 고치기 전 worker.js 압축 전 크기 기록(79.67MiB 근처). WSL rm 은 ~/diet2spike 한 곳에만.
-2. 로컬 AI 를 쓰는 부분을 별도 클라이언트 컴포넌트로 떼고 `next/dynamic(..., { ssr: false })` 로 불러, web-llm 이 SSR 그래프에 들어가지 않게 한다. DashboardContent·CommandPalette 의 나머지 동작은 그대로.
-3. 같은 측정에서 SSR 청크 상위 20개 중 "화면 전용"(브라우저 API 전용: 캔버스·PDF 렌더·차트·html2canvas 등)인 것을 표로 뽑고, owns 안에서 같은 방식으로 분리 가능한 것만 처리. owns 밖이면 다음 계약 후보로 표에만.
-4. 고친 뒤 크기 측정. REPORT_PGR12-DIET2.md: 전후 크기, 분리한 것, 다음 감량 후보 표(파일·크기·방법).
+2. upload-url route: S3 클라이언트를 요청 처리 안에서 지연 생성, env 누락 시 503. 인증·나머지 동작은 그대로.
+3. 하네스 실행 순서: 가벼운 정적 게이트는 지금처럼 병렬, 무거운 게이트(coverage·build·pg·ui·typecheck·typecheck:strict)는 **한 번에 하나씩**(또는 동시 2개 상한 — 이 PC 코어 수 기준으로 판단해 REPORT 에 근거). 결과 표·SKIP 규칙·exit 코드는 그대로. `scripts/harness/` 에 순서 결정 함수 시험(무거운 게이트가 동시에 3개 이상 돌지 않음)을 추가.
+4. verify 포그라운드. REPORT: 실패 먼저, 바꾼 것, 하네스 전체 예상 소요(측정 가능하면 측정).

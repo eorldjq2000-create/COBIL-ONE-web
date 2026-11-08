@@ -7,7 +7,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '../');
 
-const gates = [
+export const HEAVY_GATE_NAMES = new Set([
+  'coverage',
+  'build',
+  'pg',
+  'ui',
+  'typecheck',
+  'typecheck:strict',
+]);
+
+export const gates = [
   { name: 'lint', cmd: 'npm run lint' },
   { name: 'typecheck', cmd: 'npm run typecheck' },
   { name: 'typecheck:strict', cmd: 'npm run typecheck:strict' },
@@ -52,7 +61,7 @@ function checkPgServer() {
   });
 }
 
-async function runGate(gate, totalCount) {
+export async function runGate(gate, totalCount) {
   const startTime = Date.now();
 
   if (gate.name === 'pg') {
@@ -147,13 +156,56 @@ async function runGate(gate, totalCount) {
   });
 }
 
-async function main() {
+export async function scheduleGates(gateList, runGateFn, options = {}) {
+  const maxHeavy = options.maxHeavyConcurrency ?? 2;
+  const heavySet = options.heavyGateNames ?? HEAVY_GATE_NAMES;
+
+  let activeHeavy = 0;
+  const heavyQueue = [];
+
+  function acquireHeavySlot() {
+    if (activeHeavy < maxHeavy) {
+      activeHeavy++;
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      heavyQueue.push(resolve);
+    });
+  }
+
+  function releaseHeavySlot() {
+    activeHeavy--;
+    if (heavyQueue.length > 0 && activeHeavy < maxHeavy) {
+      activeHeavy++;
+      const next = heavyQueue.shift();
+      next();
+    }
+  }
+
+  const tasks = gateList.map(async (gate) => {
+    const isHeavy = heavySet.has(gate.name);
+    if (isHeavy) {
+      await acquireHeavySlot();
+      try {
+        return await runGateFn(gate, gateList.length);
+      } finally {
+        releaseHeavySlot();
+      }
+    } else {
+      return await runGateFn(gate, gateList.length);
+    }
+  });
+
+  return Promise.all(tasks);
+}
+
+export async function main() {
   console.log('========================================');
-  console.log('  MY-DB 게이트 인프라 하네스 실행 시작 (병렬)');
+  console.log('  MY-DB 게이트 인프라 하네스 실행 시작 (스케줄링)');
   console.log('========================================\n');
 
   const overallStartTime = Date.now();
-  const rawResults = await Promise.all(gates.map((g) => runGate(g, gates.length)));
+  const rawResults = await scheduleGates(gates, runGate);
   const totalWallClock = ((Date.now() - overallStartTime) / 1000).toFixed(1) + 's';
 
   const resultMap = new Map(rawResults.map((r) => [r.name, r]));
@@ -219,4 +271,11 @@ async function main() {
   process.exit(overallPassed ? 0 : 1);
 }
 
-main();
+const isDirectRun = process.argv[1] && (
+  path.resolve(process.argv[1]) === path.resolve(__filename) ||
+  path.resolve(process.argv[1]).endsWith('harness.mjs')
+);
+
+if (isDirectRun) {
+  main();
+}
