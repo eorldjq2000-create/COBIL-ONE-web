@@ -3,6 +3,7 @@ import type { Component, Attendance } from './calc';
 import type { InsuranceProfile } from './calcInsurance';
 import { conflict, missingRun, requirePayrollPermission } from './access';
 import { formula, invalidInput, runInput, validateDate } from './schema';
+import { assertContext, lockAttendance } from '@/server/hr/w4/schema';
 
 export interface RunRow {
   id: string; company_id: string; branch_id: string | null; tax_unit_id: string | null;
@@ -26,7 +27,9 @@ export interface AttendanceRow extends Attendance {
 }
 
 export async function loadPayroll(ctx: RouteContext, runId: string) {
+  assertContext(ctx);
   const { client, companyId, branchId } = ctx;
+  await lockAttendance(client, companyId);
   const result = await client.query<RunRow>(
     `SELECT id, company_id, branch_id, tax_unit_id, period_start::text, period_end::text,
        formula_version, input_snapshot, status, cancelled_at

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { HttpError } from '@/server/http/errors';
 import { MINUTE, dayStart, timeMinutes } from '@/server/engines/attendance/calcTime';
-import { capacityQuery, lockAttendance, requirePermission, uuid, validPattern } from './schema';
+import { capacityQuery, lockAttendance, requirePermission, requireScope, uuid, validPattern } from './schema';
 
 export interface CapacityItem {
   shift_pattern_id: string; work_date: string; start_time: string; end_time: string;
@@ -14,6 +14,7 @@ interface ScheduleRow {
   start_time: string | null; end_time: string | null; break_minutes: number;
   pattern_status: string; employee_status: string; hired_on: string; terminated_on: string | null;
   row_version: number; pattern_version: number; employee_version: number;
+  is_holiday: boolean;
 }
 
 export async function readShiftCapacity(client: PoolClient, input: {
@@ -25,6 +26,7 @@ export async function readShiftCapacity(client: PoolClient, input: {
     input.branchId !== null && !uuid.safeParse(input.branchId).success) {
     throw new HttpError(400, 'INVALID_CAPACITY_QUERY', 'Invalid capacity range');
   }
+  await requireScope(client, input.companyId, input.branchId);
   await requirePermission(client, 'read', 'shift_assignment', input.branchId);
   await lockAttendance(client, input.companyId);
   if (input.shift_pattern_id) {
@@ -36,7 +38,7 @@ export async function readShiftCapacity(client: PoolClient, input: {
   // Include neighbouring days and other patterns to reject cross-midnight overlap before filtering.
   const result = await client.query<ScheduleRow>(
     `SELECT a.id,a.employee_id,a.shift_pattern_id,to_char(a.work_date,'YYYY-MM-DD') AS work_date,
-      a.branch_id,a.row_version,p.branch_id AS pattern_branch,p.start_time::text,p.end_time::text,
+      a.branch_id,a.row_version,a.is_holiday,p.branch_id AS pattern_branch,p.start_time::text,p.end_time::text,
       p.break_minutes,p.status AS pattern_status,p.row_version AS pattern_version,
       e.branch_id AS employee_branch,e.status AS employee_status,e.row_version AS employee_version,
       to_char(e.hired_on,'YYYY-MM-DD') AS hired_on,to_char(e.terminated_on,'YYYY-MM-DD') AS terminated_on
@@ -48,6 +50,7 @@ export async function readShiftCapacity(client: PoolClient, input: {
     [input.companyId, input.branchId, input.starts_on, input.ends_on]);
   const seen = new Map<string, number>();
   for (const row of result.rows) {
+    if (row.is_holiday) throw new HttpError(409, 'SHIFT_HOLIDAY_RULE_REQUIRED', 'Holiday capacity rule is required');
     if (!row.start_time || !row.end_time || !validPattern({ ...row, start_time: row.start_time, end_time: row.end_time }) ||
       row.pattern_status !== 'ACTIVE' || !['ACTIVE', 'LEAVE', 'TERMINATED'].includes(row.employee_status) ||
       row.hired_on > row.work_date || row.terminated_on !== null && row.terminated_on < row.work_date ||
@@ -66,7 +69,7 @@ export async function readShiftCapacity(client: PoolClient, input: {
   if (leaves.rowCount) throw new HttpError(409, 'SHIFT_LEAVE_RULE_REQUIRED', 'Leave capacity rule is required');
   const version = 'w4-s1:' + createHash('sha256').update(JSON.stringify({
     company: input.companyId.toLowerCase(), branch: input.branchId?.toLowerCase() ?? null,
-    from: input.starts_on, to: input.ends_on, rows: result.rows,
+    from: input.starts_on, to: input.ends_on, pattern: input.shift_pattern_id?.toLowerCase() ?? null, rows: result.rows,
   })).digest('hex');
   const groups = new Map<string, CapacityItem>();
   for (const row of result.rows) {

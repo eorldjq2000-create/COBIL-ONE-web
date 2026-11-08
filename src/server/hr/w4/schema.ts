@@ -60,6 +60,17 @@ export async function requirePermission(client: PoolClient, action: string, type
   if (result.rows[0]?.allowed !== true) throw new HttpError(403, 'FORBIDDEN', 'Forbidden');
 }
 
+export async function requireScope(client: PoolClient, companyId: string, branchId: string | null) {
+  const result = await client.query<{ company_id: string; wide: boolean; branches: string[] }>(
+    `SELECT app.current_company_id() AS company_id,app.current_company_wide() AS wide,
+      app.current_allowed_branch_ids() AS branches`);
+  const scope = result.rows[0];
+  if (!scope || scope.company_id !== companyId.toLowerCase() ||
+    branchId !== null && !scope.wide && !scope.branches?.includes(branchId.toLowerCase())) {
+    throw new HttpError(403, 'FORBIDDEN', 'Forbidden');
+  }
+}
+
 export function assertContext(ctx: Pick<RouteContext, 'companyId' | 'branchId' | 'req'>) {
   if (!uuid.safeParse(ctx.companyId).success || (ctx.branchId != null && !uuid.safeParse(ctx.branchId).success)) {
     throw new HttpError(400, 'INVALID_SCOPE', 'Invalid request scope');
@@ -85,6 +96,32 @@ export function hrRoute<T>(handler: (req: Request, context?: { params?: Promise<
     if (new Set(query.keys()).size !== [...query.keys()].length) {
       return formatErrorResponse(400, 'DUPLICATE_QUERY', 'Duplicate query parameters');
     }
-    return handler(req, context);
+    if (company) req.headers.set('x-company-id', company.toLowerCase());
+    if (branch) req.headers.set('x-branch-id', branch.toLowerCase());
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && req.body) {
+      const reader = req.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          if (size > 1024 * 1024) {
+            await reader.cancel();
+            return formatErrorResponse(413, 'BODY_TOO_LARGE', 'Request body is too large');
+          }
+          chunks.push(value);
+        }
+      } finally { reader.releaseLock(); }
+      const body = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+      req = new Request(req.url, { method: req.method, headers: req.headers, body, signal: req.signal });
+    }
+    const response = await handler(req, context);
+    response.headers.set('cache-control', 'private, no-store');
+    response.headers.set('x-content-type-options', 'nosniff');
+    return response;
   };
 }
