@@ -22,12 +22,28 @@ owns:
   - src/locales/ja.json
   - src/locales/zh.json
   - REPORT_PGR14-AUTH.md
+  - src/proxy.ts
+  - src/proxy*.test.ts
+  - src/hooks/sidebar/useSidebarAuth.ts
+  - src/components/layout/BlockedScreen.tsx
+  - src/lib/apiClient*.test.ts
+  - src/lib/api-auth.mfa.test.ts
 owns_source: 클로드 확인(11-08 19:30) — W2 보고서 A:/lanes/pgr12-spikeauth/REPORT_PGR12-SPIKEAUTH.md 3절 표(useLoginFlow.ts·AuthContext.tsx·useAuthState.ts·useRouteProtection.ts·SubscriptionGuard.tsx·useHrScope.ts·v2/client.ts·MFA 모달 부재·소셜 콜백). git grep 집계 — useAuth() 사용 190파일, @/lib/apiClient import 112파일, AuthContextType 필드(currentUser·appUser·loading·isLoading·currentViewBranchId·setCurrentViewBranchId, src/contexts/AuthContext.tsx:21~28), appUser 필드 사용 빈도 상위: company_code 361·role 141·uid 115·rank 63·branch 50·user_name 39·custom_permissions 18·planType 12·company_name 10·branch_uid 9·subscription_end_date 13·activeModules 12·subscriptionStatus 7·stamp_url 7·serviceCredits 6·email 6·companyDefaultWriteRank 5·branch_isolation 5·ai_token_balance 4·is_approved 3·mfa_enabled 2. /api/v2/me(src/app/api/v2/me/route.ts:31~36)는 authUserId·isPlatformOperator·operatorMfaOk·memberships 만 반환.
 verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts && npx vitest run src/contexts src/lib src/hooks src/components && npx vitest run -c vitest.pg.config.mts && node scripts/check_i18n.js && node scripts/harness/line-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/firebase-ratchet.mjs && test -s REPORT_PGR14-AUTH.md
-attempt: 1
+attempt: 2
+prior_failure:
+  - 1차(코덱스)는 구현·AppUser 대응표까지 끝내고 최종 검증 전에 사용 한도로 중단. 남은 것은 REPORT_PGR14-AUTH.md "미확인·계약 밖 차단" 4건 — 로컬 Supabase 미기동으로 E2E 미실행, src/proxy.ts 가 /auth/callback 을 /ko/auth/callback 으로 리다이렉트, 옛 로그아웃(useSidebarAuth.ts·BlockedScreen.tsx)이 Firebase 직접 호출, 옛 시험(src/lib/apiClient*.test.ts·src/lib/api-auth.mfa.test.ts)이 Firebase 토큰을 단언.
 open:
   - none
 ---
+
+## 2차 (attempt 2, 안티 이어받기) — 이 절만 하면 된다
+1차 구현은 커밋돼 있다. 대응표·구현을 다시 쓰지 말고 이어서 마무리만 한다.
+1. owns 추가: `src/proxy.ts`(/auth/callback 경로만 언어 접두어 리다이렉트에서 예외 — 그 외 동작 변경 금지), `src/hooks/sidebar/useSidebarAuth.ts`, `src/components/layout/BlockedScreen.tsx`(로그아웃을 공통 Supabase 세션 종료로), `src/lib/apiClient*.test.ts`, `src/lib/api-auth.mfa.test.ts`, `src/proxy*.test.ts`.
+2. 옛 시험이 Firebase 토큰을 단언하는 부분은 **새 동작(Supabase 세션 토큰)을 같은 강도로 단언**하도록 바꾼다. 단언을 지우거나 약하게 하지 마라. 바꾼 단언마다 파일:줄 전후를 REPORT 표로.
+3. 로컬 Supabase 기동: Docker Desktop 을 켜고 엔진이 준비될 때까지 기다린 뒤 W2 의 scripts/spike 절차로 `npx supabase start`. 그래도 안 되면 오류 원문을 REPORT 에 남기고 E2E 는 "미실행"으로 명시(통과라고 쓰지 마라).
+4. 계약 verify 전체를 포그라운드로(Postgres 확인 후) 실행하고 REPORT "최종 검증 결과" 절에 명령·exit code·Test Files/Tests 원문 줄을 채운다.
+5. firebase-ratchet 이 줄었는지 숫자로.
 
 포그라운드로만. 하위 에이전트 금지. 시험은 포그라운드로. 커밋하지 마라(클로드가 검수 후 커밋). BOM 없이.
 먼저 읽을 것: A:/lanes/pgr12-spikeauth/REPORT_PGR12-SPIKEAUTH.md 전체, AGENTS.md §0·§2, ADR A:/안티그래비티/코빌원/_next/design/pg-rebuild/00_ADR.md D1·D5·D10, C:/Users/cs376/.agents/skills/security-best-practices/references/javascript-typescript-react-web-frontend-security.md, Supabase Auth 공식 문서(세션·onAuthStateChange·MFA TOTP enroll/challenge/verify·aal).
