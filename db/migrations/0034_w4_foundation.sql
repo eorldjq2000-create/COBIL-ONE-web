@@ -61,3 +61,8 @@ end;
 $$;
 revoke all on function app.join_company(uuid,uuid,bytea,bytea,text,text,text,boolean) from public;
 grant execute on function app.join_company(uuid,uuid,bytea,bytea,text,text,text,boolean) to cobil_app;
+
+-- B-S REPORT_W4_B-S.md §5: released/cancelled seats do not consume the active slot.
+create unique index if not exists uq_seat_assignment_active_member
+  on app.seat_assignment(company_id,subscription_id,member_id)
+  where cancelled_at is null and released_at is null;

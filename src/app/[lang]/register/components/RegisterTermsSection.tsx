@@ -45,7 +45,6 @@ export default function RegisterTermsSection({
     <div className="mt-6 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden bg-white dark:bg-neutral-950">
       <div 
         className="flex items-center justify-between p-4 cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors"
-        onClick={() => setIsTermsExpanded(!isTermsExpanded)}
       >
         <label 
           className="flex items-center gap-3 cursor-pointer flex-1"
@@ -61,7 +60,10 @@ export default function RegisterTermsSection({
             {t('모두 동의합니다.')}
           </span>
         </label>
-        {isTermsExpanded ? <ChevronUp className="w-5 h-5 text-neutral-500" /> : <ChevronDown className="w-5 h-5 text-neutral-500" />}
+        <button type="button" aria-label={t('auth.showTerms')} aria-expanded={isTermsExpanded}
+          onClick={() => setIsTermsExpanded(!isTermsExpanded)} className="p-3 rounded hover:bg-neutral-100 focus-visible:ring-2">
+          {isTermsExpanded ? <ChevronUp aria-hidden="true" className="w-5 h-5" /> : <ChevronDown aria-hidden="true" className="w-5 h-5" />}
+        </button>
       </div>
       
       {isTermsExpanded && (

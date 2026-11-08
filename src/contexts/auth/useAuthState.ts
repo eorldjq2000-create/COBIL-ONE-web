@@ -36,7 +36,7 @@ export function useAuthState() {
       sessionRef.current = null;
       if (alive.current) setState({ ...empty, loading: false,
         error: session ? new Error('AUTH_SESSION_UNAVAILABLE') : null });
-      return;
+      return !session;
     }
     const request = new AbortController();
     const deadline = setTimeout(() => request.abort(), 15000);
@@ -55,16 +55,18 @@ export function useAuthState() {
         companyId: selected, signal: request.signal, cache: 'no-store',
       }));
       if (me.authUserId !== session.user.id) throw new Error('Profile owner mismatch');
-      if (!active()) return;
+      if (!active()) return false;
       if (me.currentCompanyId) {
         selection.current = { uid: session.user.id, companyId: me.currentCompanyId };
         try { sessionStorage.setItem(companyKey(session.user.id), me.currentCompanyId); } catch { /* 메모리 상태 유지 */ }
       }
       setState({ session, currentUser: compatibleUser(session.user), appUser: fromMeProfile(session.user, me),
         me, loading: false, error: null });
+      return true;
     } catch {
       if (alive.current && generation.current === version) setState({ ...empty, session, currentUser: compatibleUser(session.user),
         loading: false, error: new Error('AUTH_PROFILE_UNAVAILABLE') });
+      return false;
     } finally { clearTimeout(deadline); }
   }, []);
 
@@ -115,12 +117,12 @@ export function useAuthState() {
       selection.current = null;
       try { sessionStorage.removeItem(companyKey(data.session.user.id)); } catch { /* 저장소 없이 재조회 */ }
     }
-    await applySession(data.session, undefined, true);
+    if (!await applySession(data.session, undefined, true)) throw new Error('AUTH_PROFILE_UNAVAILABLE');
   }, [applySession, state.error]);
   const selectCompany = useCallback(async (companyId: string) => {
     if (!state.me?.companies.some(company => company.id === companyId)) throw new Error('Invalid company');
     invalidateV2Scope();
-    await applySession(sessionRef.current, companyId);
+    if (!await applySession(sessionRef.current, companyId)) throw new Error('AUTH_PROFILE_UNAVAILABLE');
   }, [state.me, applySession]);
   return { ...state, reloadProfile, selectCompany };
 }

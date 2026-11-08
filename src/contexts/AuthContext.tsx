@@ -5,6 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { signOut } from '@/lib/v2/auth';
+import { invalidateV2Scope } from '@/lib/v2/client';
 import type { MeProfile } from '@/lib/v2/profile';
 import { AppUser, RankWeight } from './auth/types';
 import type { RankType, UserPermissions } from './auth/types';
@@ -70,6 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const branch = !branchId || ['HQ', 'ALL', '본사'].includes(branchId) ? null : branchId;
       if (branch !== null && !branches.includes(branch)) return;
       if (branch === null && state.appUser?.branch_isolation) return;
+      if (branch !== currentViewBranchId) invalidateV2Scope();
       setView({ company, branch });
     },
   }), [state, currentViewBranchId, branches, company]);

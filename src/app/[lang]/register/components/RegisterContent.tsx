@@ -43,7 +43,7 @@ export default function RegisterContent() {
   } = useRegisterMasterForm();
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-4 bg-neutral-50 dark:bg-black">
+    <main className="min-h-screen flex items-center justify-center p-4 break-keep bg-neutral-50 dark:bg-black">
       <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
         <RegisterHeader />
 
@@ -128,8 +128,8 @@ export default function RegisterContent() {
           {error && <p id="register-error" role="alert">{error}</p>}
           <button
             type="submit"
-            disabled={loading || !agreeTerms || !agreePrivacy || !agreeDpa}
-            className="w-full py-3 mt-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
+            disabled={loading}
+            className="w-full py-3 mt-4 bg-blue-600 hover:bg-blue-700 focus-visible:ring-2 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
           >
             {loading ? t('auth.loading') : t('auth.createIdentity')}
           </button>

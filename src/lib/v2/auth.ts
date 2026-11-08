@@ -106,6 +106,9 @@ export async function signOut(): Promise<void> {
     if (typeof window !== 'undefined') await clearSessionCookie(await getAccessToken());
   } finally {
     try { sessionStorage.removeItem('w4:onboarding'); } catch { /* 저장소 없이 로그아웃 */ }
+    try {
+      for (const key of Object.keys(sessionStorage)) if (key.startsWith('w4:onboarding-key:')) sessionStorage.removeItem(key);
+    } catch { /* 저장소 없이 로그아웃 */ }
     const { error } = await provider().signOut();
     if (error) throw error;
   }

@@ -32,6 +32,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
   const [state, setState] = useState<{ identity: string | null; flags: FeatureFlagState }>({ identity: null, flags: defaultState });
   useEffect(() => {
     if (!identity || !company || isLoading) return;
+    const companyId = company;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     let controller: AbortController;
@@ -40,7 +41,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
       const timeout = setTimeout(() => controller.abort(), 15000);
       try {
         const result = responseSchema.parse(await v2Fetch('/api/v2/me/flags', {
-          companyId: company, cache: 'no-store', signal: controller.signal,
+          companyId, cache: 'no-store', signal: controller.signal,
         }));
         if (active) setState({ identity, flags: { ...defaultState, ...result.flags } });
       } catch {
