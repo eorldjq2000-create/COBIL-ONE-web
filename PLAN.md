@@ -144,7 +144,9 @@ owns:
   - "REPORT_W4_S-U.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD 3e31a2a604f3986b5db3083412b9eecf67a9a8e7. git -C A:/lanes/pgr2int ls-files 명령으로 추적 파일 목록을 확인하고 W4_BUNDLES.md 2절 및 B.2-S 절의 화면 파일과 전용 컴포넌트 훅을 추출하여 구성함."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native -c vitest.ui.config.mts && npx.cmd playwright test tests/e2e/w4/s.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1차 뒤 단위 시험 src/hooks/useOrdersBranchScope.test.ts 3건 실패(Supabase browser client requires a browser) — 화면 연결 중 지점 범위 훅이 브라우저 전용 Supabase 클라이언트를 직접 부르게 됨. 그리고 E2E(tests/e2e/w4/s.spec.ts)가 page.route 모의 응답이라 연결 증거가 아님."
 open:
   - "실제 Upstage/Gemini 외부 OCR API 엔드포인트 연동 환경(API 키/엔드포인트)이 없으면 모의 safeFetch 응답으로 검증하며 실서버 배포 전 확인이 필요하다."
   - "수주 후 출하 의뢰는 L(물류) 계약, 수금/미결 연동은 F(회계) 계약 선행 또는 Mock 인계가 필요하다."
@@ -268,3 +270,9 @@ open:
    - Playwright E2E 네트워크 탭 관측 증거 (실제 v2 경로, HTTP 메서드, Idempotency-Key 관측 로그)
    - Firebase import 제거량 및 래칫 수치
    - C 레인 제출 항목 목록 (번역키, 공용 인계 사항)
+
+## 2차 (attempt 2) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 1차 구현(화면 29개 v2 연결)은 커밋돼 있다.
+1. owns 추가: src/hooks/useOrdersBranchScope.ts, src/hooks/useOrdersBranchScope.test.ts. 훅이 Supabase 브라우저 클라이언트를 직접 만들지 말고 기존 v2 인증 계층(src/lib/v2/auth.ts 의 getAccessToken·setAuthProviderForTest 주입)을 쓰게 고친다. 시험 3건은 그 주입으로 통과해야 한다(단언 삭제·완화 금지).
+2. tests/e2e/w4/s.spec.ts 에서 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미는 부분을 없애고, 로컬 Supabase + 실제 앱 서버(scripts/spike 절차)에서 견적→수주 저장을 화면 클릭으로 실행해 실제 v2 요청·Idempotency-Key 를 관측한다. 로컬 Supabase 를 띄울 수 없으면 그 사실을 REPORT 에 쓰고 E2E 는 "미실행"(통과라고 쓰지 마라). WSL 종료·Docker 재시작 금지.
+3. 단위 전체 `npx vitest run`·UI 전체·tsc 포그라운드, 원문 줄을 REPORT 에. branchMultiSelect·hqLiteralGuard 실패 2건은 다른 계약(XFIX)이 고치는 중이니 이 레인에서 고치지 마라(남아 있어도 된다고 REPORT 에 명시).
