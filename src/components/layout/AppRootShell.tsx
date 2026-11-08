@@ -32,9 +32,9 @@ export default function AppRootShell({
             enableSystem
             disableTransitionOnChange
           >
-            <AuthProvider>
-              <FeatureFlagProvider>
-                <LanguageProvider>
+            <LanguageProvider>
+              <AuthProvider>
+                <FeatureFlagProvider>
                   <DesignModeProvider>
                     <CoinConfirmProvider>
                       <SecurityWrapper>
@@ -50,9 +50,9 @@ export default function AppRootShell({
                       </SecurityWrapper>
                     </CoinConfirmProvider>
                   </DesignModeProvider>
-                </LanguageProvider>
-              </FeatureFlagProvider>
-            </AuthProvider>
+                </FeatureFlagProvider>
+              </AuthProvider>
+            </LanguageProvider>
             <Toaster richColors position="top-right" />
           </ThemeProvider>
         </ErrorLoggingProvider>
