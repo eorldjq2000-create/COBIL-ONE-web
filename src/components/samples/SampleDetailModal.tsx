@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { X, Truck, Check, Ban, AlertCircle, RotateCcw } from 'lucide-react';
 import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { v2Mutate } from '@/lib/v2/client';
 import { SampleRequest } from '@/lib/sales/samples/types';
 import SampleStatusBadge from './SampleStatusBadge';
 import SampleHistoryTimeline from './SampleHistoryTimeline';
@@ -26,14 +27,10 @@ export default function SampleDetailModal({ sample, isOpen, onClose, onStatusCha
     setIsProcessing(true);
     setErrorMsg('');
     try {
-      const res = await fetch(`/api/sales/samples/${sample.id}`, {
+      await v2Mutate(`/api/v2/r/sample-requests/${sample.id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to_status: toStatus, result: result || null }),
+        body: JSON.stringify({ status: toStatus, memo: result ? `Result: ${result}` : undefined }),
       });
-      if (!res.ok) {
-        throw new Error('FAILED');
-      }
       onStatusChanged();
       onClose();
     } catch {

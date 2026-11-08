@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as firestore from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
 import { setClientBranchScope } from '@/lib/branch/clientScope';
+import { setAuthProviderForTest } from '@/lib/v2/auth';
 import { useSalesOrders } from './useSalesOrders';
 import { usePurchaseOrders } from './usePurchaseOrders';
 import { useSalesCatalogData } from './sales/useSalesCatalogData';
@@ -10,75 +11,33 @@ const pendingEffects: (() => void)[] = [];
 
 vi.mock('react', () => ({
   useState: vi.fn((init) => [init, vi.fn()]),
-  useEffect: vi.fn((effect: () => void | (() => void)) => {
-    pendingEffects.push(effect);
-  }),
+  useEffect: vi.fn((effect: () => void | (() => void)) => { pendingEffects.push(effect); }),
   useCallback: vi.fn((fn: any) => fn),
   useRef: vi.fn((init: any) => ({ current: init })),
 }));
 
-vi.mock('@/lib/firebase', () => ({
-  db: { _isDb: true },
-}));
-
+vi.mock('@/lib/firebase', () => ({ db: { _isDb: true } }));
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: vi.fn(),
   RankWeight: { 대표: 100, 이사: 90, 부장: 70, 과장: 50, 대리: 30, 사원: 10 },
 }));
-
-vi.mock('@/lib/apiClient', () => ({
-  useApiClient: vi.fn(() => vi.fn()),
-  apiFetch: vi.fn(),
-}));
-
+vi.mock('@/lib/apiClient', () => ({ useApiClient: vi.fn(() => vi.fn()), apiFetch: vi.fn() }));
 vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
-vi.mock('firebase/firestore', () => {
-  return {
-    collection: vi.fn((db: any, ...paths: string[]) => ({
-      _type: 'collection',
-      paths,
-    })),
-    query: vi.fn((ref: any, ...constraints: any[]) => ({
-      _type: 'query',
-      ref,
-      constraints: [...(ref?.constraints || []), ...constraints],
-    })),
-    where: vi.fn((field: string, op: string, val: any) => ({
-      _type: 'where',
-      field,
-      op,
-      val,
-    })),
-    orderBy: vi.fn((field: string, dir: string) => ({
-      _type: 'orderBy',
-      field,
-      dir,
-    })),
-    limit: vi.fn((n: number) => ({
-      _type: 'limit',
-      n,
-    })),
-    startAfter: vi.fn((doc: any) => ({
-      _type: 'startAfter',
-      doc,
-    })),
-    getDocs: vi.fn(async (q: any) => ({
-      docs: [
-        {
-          id: 'list-1',
-          data: () => ({ branch_id: 'BR_OTHER', list_name: '창고1' }),
-        },
-      ],
-      size: 1,
-    })),
-    getDoc: vi.fn(async () => ({ exists: () => false, data: () => ({}) })),
-    doc: vi.fn(),
-    onSnapshot: vi.fn(() => vi.fn()),
-  };
-});
+vi.mock('firebase/firestore', () => ({
+  collection: vi.fn((db: any, ...paths: string[]) => ({ _type: 'collection', paths })),
+  query: vi.fn((ref: any, ...constraints: any[]) => ({ _type: 'query', ref, constraints: [...(ref?.constraints || []), ...constraints] })),
+  where: vi.fn((field: string, op: string, val: any) => ({ _type: 'where', field, op, val })),
+  orderBy: vi.fn((field: string, dir: string) => ({ _type: 'orderBy', field, dir })),
+  limit: vi.fn((n: number) => ({ _type: 'limit', n })),
+  startAfter: vi.fn((doc: any) => ({ _type: 'startAfter', doc })),
+  getDocs: vi.fn(async () => ({ docs: [{ id: 'list-1', data: () => ({ branch_id: 'BR_OTHER', list_name: '창고1' }) }], size: 1 })),
+  getDoc: vi.fn(async () => ({ exists: () => false, data: () => ({}) })),
+  doc: vi.fn(),
+  onSnapshot: vi.fn(() => vi.fn()),
+}));
 
 function flushEffects() {
   const current = [...pendingEffects];
@@ -93,6 +52,16 @@ describe('BRE4 영업·구매·물류 지점 스코프 쿼리 및 이름 필터 
     vi.clearAllMocks();
     pendingEffects.length = 0;
     setClientBranchScope('ALL');
+    setAuthProviderForTest({
+      getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
+      signInWithPassword: vi.fn(),
+      signInWithOAuth: vi.fn(),
+      signOut: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    setAuthProviderForTest(null);
   });
 
   it('useSalesOrders off (ALL): onSnapshot 1회 원 쿼리 (지점 where 미추가)', () => {

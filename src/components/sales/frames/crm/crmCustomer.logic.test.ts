@@ -4,6 +4,10 @@ import {
   validateCustomerForm,
   getCustomerValidationMessage,
   getGradeBadgeStyle,
+  validateBusinessCardOcrRequest,
+  NOTICE_VERSION,
+  ALLOWED_EXTRACT_FIELDS,
+  DEFAULT_SELECTED_FIELDS,
 } from './crmCustomer.logic';
 
 describe('crmCustomer.logic', () => {
@@ -72,5 +76,79 @@ describe('crmCustomer.logic', () => {
     expect(getGradeBadgeStyle('C').className).toContain('indigo');
     expect(getGradeBadgeStyle('D').className).toContain('neutral');
     expect(getGradeBadgeStyle(undefined).label).toBe('C');
+  });
+
+  describe('Business Card OCR logic', () => {
+    it('constants verification', () => {
+      expect(NOTICE_VERSION).toBe('2026-11-08-v1');
+      expect(ALLOWED_EXTRACT_FIELDS).toEqual([
+        'company_name',
+        'contact_name',
+        'email',
+        'phone',
+        'address',
+        'title',
+      ]);
+      expect(DEFAULT_SELECTED_FIELDS).toEqual([
+        'company_name',
+        'contact_name',
+        'email',
+      ]);
+    });
+
+    it('명함 OCR 고지 버전 누락 시 요청 차단 실패 확인', () => {
+      const res = validateBusinessCardOcrRequest({
+        file_id: '11111111-1111-4111-8111-111111111111',
+        notice_version: '',
+        consent_acknowledged: true,
+        selected_fields: ['company_name', 'contact_name', 'email'],
+      });
+      expect(res.valid).toBe(false);
+      expect(res.error).toBe('INVALID_NOTICE_VERSION');
+    });
+
+    it('동의 미체크 시 요청 차단', () => {
+      const res = validateBusinessCardOcrRequest({
+        file_id: '11111111-1111-4111-8111-111111111111',
+        notice_version: '2026-11-08-v1',
+        consent_acknowledged: false,
+        selected_fields: ['company_name', 'contact_name', 'email'],
+      });
+      expect(res.valid).toBe(false);
+      expect(res.error).toBe('CONSENT_REQUIRED');
+    });
+
+    it('선택 항목 비어있을 시 차단', () => {
+      const res = validateBusinessCardOcrRequest({
+        file_id: '11111111-1111-4111-8111-111111111111',
+        notice_version: '2026-11-08-v1',
+        consent_acknowledged: true,
+        selected_fields: [],
+      });
+      expect(res.valid).toBe(false);
+      expect(res.error).toBe('FIELDS_REQUIRED');
+    });
+
+    it('민감정보 선택 시 원천 차단', () => {
+      const res = validateBusinessCardOcrRequest({
+        file_id: '11111111-1111-4111-8111-111111111111',
+        notice_version: '2026-11-08-v1',
+        consent_acknowledged: true,
+        selected_fields: ['company_name', 'ssn' as any],
+      });
+      expect(res.valid).toBe(false);
+      expect(res.error).toBe('FORBIDDEN_FIELD');
+    });
+
+    it('정상 요청 통과', () => {
+      const res = validateBusinessCardOcrRequest({
+        file_id: '11111111-1111-4111-8111-111111111111',
+        notice_version: '2026-11-08-v1',
+        consent_acknowledged: true,
+        selected_fields: ['company_name', 'contact_name', 'email'],
+      });
+      expect(res.valid).toBe(true);
+      expect(res.error).toBeUndefined();
+    });
   });
 });

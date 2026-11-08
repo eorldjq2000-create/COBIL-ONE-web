@@ -1,11 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { collection } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { useAuth } from "@/contexts/AuthContext";
+import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
-import { subscribeScoped } from "@/lib/branch/clientScope";
+import { v2List, v2Mutate } from "@/lib/v2/client";
 
 export interface ReturnOrder {
   id: string;
@@ -26,54 +23,44 @@ export interface ReturnOrder {
 }
 
 export function useReturnProcessor() {
-  const { appUser } = useAuth();
   const [returns, setReturns] = useState<ReturnOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const fetchReturns = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await v2List<any>("sales-returns", { limit: 100 });
+      const mapped: ReturnOrder[] = (res.rows || []).map((row: any) => ({
+        id: row.id,
+        order_number: row.document_no || `RET-${row.id.substring(0, 8)}`,
+        order_id: row.sales_order_id,
+        status: row.status === "CLOSED" ? "COMPLETED" : row.status === "APPROVED" ? "PENDING_CONFIRM" : "PENDING",
+        created_at: row.created_at,
+        reason: row.reason || "",
+      }));
+      setReturns(mapped);
+    } catch (err) {
+      console.error("반품 로드 에러:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    const cc = appUser?.company_code;
-    if (!cc) return;
-
-    const unsub = subscribeScoped(
-      collection(db, "Companies", cc, "Returns"),
-      (snap) => {
-        setReturns(snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any })));
-        setLoading(false);
-      },
-      (err) => {
-        console.error("반품 로드 에러:", err);
-        setLoading(false);
-      }
-    );
-
-    return () => unsub();
-  }, [appUser]);
+    fetchReturns();
+  }, [fetchReturns]);
 
   const handleProcessReturn = async (returnId: string) => {
-    const token = localStorage.getItem("cobil_auth_token") || "";
     try {
-      const res = await fetch("/api/scm", {
+      await v2Mutate(`/api/v2/sales/returns/${encodeURIComponent(returnId)}/act`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          action: "PROCESS_RETURN",
-          payload: { returnId }
-        })
+        body: JSON.stringify({ action: "CLOSE" }),
       });
-
-      if (res.ok) {
-        toast.success("반품이 성공적으로 종결 처리되었습니다.");
-        return true;
-      } else {
-        const data = await res.json().catch(() => ({}));
-        toast.error(data.error || "반품 승인 처리에 실패했습니다.");
-        return false;
-      }
-    } catch {
-      toast.error("서버 통신 중 오류가 발생했습니다.");
+      toast.success("반품이 성공적으로 종결 처리되었습니다.");
+      await fetchReturns();
+      return true;
+    } catch (err: any) {
+      toast.error(err.message || "반품 승인 처리에 실패했습니다.");
       return false;
     }
   };
@@ -86,34 +73,27 @@ export function useReturnProcessor() {
     warehouse_id: string;
     reason?: string;
   }) => {
-    const token = localStorage.getItem("cobil_auth_token") || "";
     try {
-      const res = await fetch("/api/scm", {
+      const orderId = data.order_id || "00000000-0000-4000-8000-000000000000";
+      await v2Mutate("/api/v2/sales/returns", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
-        },
         body: JSON.stringify({
-          action: "PROCESS_RETURN",
-          payload: {
-            action: "CREATE_POST_RECEIPT_RETURN",
-            return_type: "POST_RECEIPT",
-            ...data
-          }
-        })
+          sales_order_id: orderId,
+          requested_on: new Date().toISOString().slice(0, 10),
+          lines: [
+            {
+              sales_order_line_id: data.item_id,
+              quantity: data.qty,
+              reason: data.reason || "입고 후 반품",
+            },
+          ],
+        }),
       });
-
-      if (res.ok) {
-        toast.success("입고 후 반품이 성공적으로 등록되었습니다.");
-        return true;
-      } else {
-        const json = await res.json().catch(() => ({}));
-        toast.error(json.error || "입고 후 반품 등록에 실패했습니다.");
-        return false;
-      }
-    } catch {
-      toast.error("서버 통신 중 오류가 발생했습니다.");
+      toast.success("입고 후 반품이 성공적으로 등록되었습니다.");
+      await fetchReturns();
+      return true;
+    } catch (err: any) {
+      toast.error(err.message || "입고 후 반품 등록에 실패했습니다.");
       return false;
     }
   };
@@ -122,6 +102,6 @@ export function useReturnProcessor() {
     returns,
     loading,
     handleProcessReturn,
-    handleCreatePostReceiptReturn
+    handleCreatePostReceiptReturn,
   };
 }
