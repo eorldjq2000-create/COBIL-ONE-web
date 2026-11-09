@@ -29,7 +29,7 @@ describe('W4 기존 출하 원자성 HTTP+PG', () => {
     const balanceBefore = await env.admin.query('SELECT on_hand FROM app.stock_balance WHERE item_id=$1', [env.seed.itemId]);
     try {
       const response = await createShipment(logisticsRequest(env, '/api/v2/shipments', seeded.legacyBody));
-      expect(response.status).toBe(500);
+      expect(response.status).toBe(409);
       expect((await response.json()).error.code).toBe('ACCOUNTS_CONFIG_ERROR');
       expect(await logisticsCounts(env)).toEqual(before);
       const balanceAfter = await env.admin.query('SELECT on_hand FROM app.stock_balance WHERE item_id=$1', [env.seed.itemId]);
@@ -38,6 +38,37 @@ describe('W4 기존 출하 원자성 HTTP+PG', () => {
       await env.admin.query('UPDATE app.account SET cancelled_at=NULL,cancelled_by=NULL,cancel_reason=NULL WHERE id=$1',
         [env.seed.vatAccountId]);
     }
+  });
+
+  it('계정이 있으면 출하·수불·전표가 함께 확정된다', async () => {
+    const seeded = await seedShipment(env);
+    const before = await logisticsCounts(env);
+    const balanceBefore = await env.admin.query('SELECT on_hand FROM app.stock_balance WHERE item_id=$1', [env.seed.itemId]);
+    const response = await createShipment(logisticsRequest(env, '/api/v2/shipments', seeded.legacyBody));
+    expect(response.status).toBe(201);
+    const result = await response.json();
+    expect(result.shipment.status).toBe('SHIPPED');
+    expect(result.journal_entry.status).toBe('POSTED');
+
+    const after = await logisticsCounts(env);
+    expect(after.shipments - before.shipments).toBe(1);
+    expect(after.movements - before.movements).toBe(2);
+    expect(after.journals - before.journals).toBe(1);
+
+    const balanceAfter = await env.admin.query('SELECT on_hand FROM app.stock_balance WHERE item_id=$1', [env.seed.itemId]);
+    expect(Number(balanceBefore.rows[0].on_hand) - Number(balanceAfter.rows[0].on_hand)).toBe(5);
+
+    const shipment = await env.admin.query('SELECT status, document_no FROM app.shipment WHERE id=$1', [result.shipment.id]);
+    expect(shipment.rows[0].status).toBe('SHIPPED');
+
+    const journal = await env.admin.query(
+      'SELECT status, source_type, source_id FROM app.journal_entry WHERE id=$1', [result.journal_entry.id]);
+    expect(journal.rows[0].status).toBe('POSTED');
+    expect(journal.rows[0].source_type).toBe('SHIPMENT');
+    expect(journal.rows[0].source_id).toBe(result.shipment.id);
+
+    const order = await env.admin.query('SELECT status FROM app.sales_order WHERE id=$1', [seeded.orderId]);
+    expect(order.rows[0].status).toBe('FULFILLED');
   });
 
   it('같은 키 동시 요청은 같은 결과와 재고 1회 차감, 다른 본문은 409다', async () => {

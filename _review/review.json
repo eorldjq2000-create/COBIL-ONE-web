@@ -1,0 +1,86 @@
+{
+  "verdict": "FAIL",
+  "checks": [
+    {
+      "name": "커밋 존재 및 제목",
+      "level": "PASS",
+      "reason": null,
+      "items": []
+    },
+    {
+      "name": "owns 외 변경 여부",
+      "level": "FAIL",
+      "reason": "owns 외 파일 변경 발견 (3개): qv.sum, qv_pg.out, run1.log",
+      "items": [
+        "qv.sum",
+        "qv_pg.out",
+        "run1.log"
+      ]
+    },
+    {
+      "name": "소스 파일 삭제 검사",
+      "level": "PASS",
+      "reason": null,
+      "items": []
+    },
+    {
+      "name": "단언 순증가 검사 (checkAssertionNet)",
+      "level": "FAIL",
+      "reason": "단언 수 감소 검출 (tests/pg/w4_n_subcontract_eco.test.ts: 추가 0, 삭제 19)",
+      "items": []
+    },
+    {
+      "name": "새 503/막음 블록 검사",
+      "level": "PASS",
+      "reason": null,
+      "items": []
+    },
+    {
+      "name": "타임아웃 인플레이션 검사",
+      "level": "PASS",
+      "reason": null,
+      "items": []
+    },
+    {
+      "name": "E2E 모킹 검사",
+      "level": "PASS",
+      "reason": null,
+      "items": []
+    },
+    {
+      "name": "헤더 신뢰 검사",
+      "level": "PASS",
+      "reason": null,
+      "items": []
+    },
+    {
+      "name": "변경 여부 검사 (checkNoChange)",
+      "level": "PASS",
+      "reason": null,
+      "items": []
+    },
+    {
+      "name": "우회 패턴 검사",
+      "level": "PASS",
+      "reason": null,
+      "items": []
+    },
+    {
+      "name": "스크린샷 출처 검증",
+      "level": "PASS",
+      "reason": null,
+      "items": []
+    },
+    {
+      "name": "금고 감시 (second-brain)",
+      "level": "FAIL",
+      "reason": "금고 파일 무단 수정 감지 (20개): 00. 백업상태.md, 00. 오늘의 재열람.md, 1. Projects/COBIL/01_COBIL-ONE/00_인덱스.md...",
+      "items": []
+    }
+  ],
+  "failureReasons": [
+    "owns 외 파일 변경 발견 (3개): qv.sum, qv_pg.out, run1.log",
+    "단언 수 감소 검출 (tests/pg/w4_n_subcontract_eco.test.ts: 추가 0, 삭제 19)",
+    "금고 파일 무단 수정 감지 (20개): 00. 백업상태.md, 00. 오늘의 재열람.md, 1. Projects/COBIL/01_COBIL-ONE/00_인덱스.md..."
+  ]
+}
