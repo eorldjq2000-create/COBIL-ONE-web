@@ -95,7 +95,7 @@ export function financeRoute<I, O>(definition: RouteDefinition<I, O> & { require
 export async function financeScope(ctx: FinanceContext) {
   if (!ctx.branchId) return { branch: null, taxUnit: null };
   const found = await ctx.client.query(`SELECT id,tax_unit_id FROM app.branch
-    WHERE company_id=$1 AND id=$2 AND status='ACTIVE' AND cancelled_at IS NULL FOR SHARE`,
+    WHERE company_id=$1 AND id=$2 AND status='ACTIVE' FOR SHARE`,
   [ctx.companyId, ctx.branchId]);
   if (!found.rows[0]) reject('INVALID_BRANCH', 403);
   return { branch: found.rows[0].id as string, taxUnit: found.rows[0].tax_unit_id as string | null };

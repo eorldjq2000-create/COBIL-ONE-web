@@ -56,7 +56,7 @@ export async function createJournal(ctx: FinanceContext, input: JournalInput,
   let taxUnit = scope?.taxUnit ?? null;
   if (branch) {
     const result = await ctx.client.query(`SELECT tax_unit_id FROM app.branch
-      WHERE company_id=$1 AND id=$2 AND cancelled_at IS NULL AND status='ACTIVE' FOR SHARE`, [ctx.companyId, branch]);
+      WHERE company_id=$1 AND id=$2 AND status='ACTIVE' FOR SHARE`, [ctx.companyId, branch]);
     if (!result.rows[0]) reject('INVALID_BRANCH', 403);
     taxUnit = result.rows[0].tax_unit_id;
   }

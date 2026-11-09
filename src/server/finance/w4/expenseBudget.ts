@@ -114,10 +114,11 @@ export async function manageExpense(ctx: FinanceContext, input: z.infer<typeof e
     status = 'APPROVED';
   } else if (input.action === 'POST') {
     if (claim.status !== 'APPROVED') reject('INVALID_EXPENSE_STATE');
-    const total = claim.lines.reduce((sum, line) => sum + BigInt(line.amount_krw), BigInt('0')).toString();
+    const claimLines = claim.lines as Array<{ amount_krw: string; account_id: string; dimension_id: string | null }>;
+    const total = claimLines.reduce((sum: bigint, line) => sum + BigInt(line.amount_krw), BigInt('0')).toString();
     const entry = await createPostedJournal({ ...ctx, branchId: claim.branch_id },
       { header: { posting_date: claim.expense_date, description: 'Expense claim' },
-        lines: [...claim.lines.map(line => ({ account_id: line.account_id, dimension_id: line.dimension_id,
+        lines: [...claimLines.map(line => ({ account_id: line.account_id, dimension_id: line.dimension_id,
           base_debit_amount: line.amount_krw, base_credit_amount: '0' })),
         { account_id: input.payable_account_id, base_debit_amount: '0', base_credit_amount: total }] },
       { type: 'EXPENSE', id: claim.id, key: `expense:${claim.id}` });

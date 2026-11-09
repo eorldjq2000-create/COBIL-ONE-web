@@ -58,7 +58,7 @@ export async function manageInvoice(ctx: FinanceContext, input: z.infer<typeof t
   if (parties.rowCount !== 2) reject('INVALID_TAX_PARTIES', 400);
   const codes = await ctx.client.query(`SELECT rate::text,deductible FROM app.tax_code
     WHERE company_id=$1 AND id=$2 AND valid_from<=$3 AND (valid_to IS NULL OR valid_to>=$3)
-    AND cancelled_at IS NULL AND (branch_id IS NULL OR branch_id=$4) FOR SHARE`,
+    AND (branch_id IS NULL OR branch_id=$4) FOR SHARE`,
   [ctx.companyId, input.tax_code_id, input.issue_date, scope.branch]);
   const code = codes.rows[0];
   const expectedRate = input.vat_tax_type === 'TAXABLE' ? '0.100000' : '0.000000';
