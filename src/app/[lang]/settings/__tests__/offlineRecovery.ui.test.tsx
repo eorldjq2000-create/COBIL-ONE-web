@@ -6,7 +6,7 @@ import type { PendingAction } from '@/hooks/offline-sync/types';
 
 const state = vi.hoisted(() => ({ queue: [] as PendingAction[] }));
 vi.mock('idb-keyval', () => ({
-  get: vi.fn(async () => state.queue),
+  get: vi.fn(async (key: string) => (key === 'cobil_offline_sync_queue' ? [] : state.queue)),
   set: vi.fn(async (_key: string, queue: PendingAction[]) => { state.queue = queue; }),
 }));
 vi.mock('@/hooks/offline-sync/moveToDLQ', () => ({ moveToDLQ: vi.fn(async () => {}) }));
@@ -15,9 +15,12 @@ vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn(async () => 'test-token'
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const itemId = '11111111-1111-4111-8111-111111111111';
+const TEST_USER = '22222222-2222-4222-8222-222222222222';
+const TEST_COMPANY = '33333333-3333-4333-8333-333333333333';
 const action = (): PendingAction => ({
   id: 'offline-item', idempotency_key: 'offline-stable-key', type: 'UPDATE', collectionName: 'items',
   docId: itemId, row_version: 2, data: { name: '수정품목' }, timestamp: Date.now(),
+  authUserId: TEST_USER, companyId: TEST_COMPANY,
 });
 
 describe('Offline response integrity and conflict recovery', () => {
@@ -39,7 +42,7 @@ describe('Offline response integrity and conflict recovery', () => {
     window.addEventListener('offline_sync_resolved', resolved);
     try {
       const updateQueue = vi.fn();
-      await processFlush(updateQueue);
+      await processFlush(updateQueue, { authUserId: TEST_USER, companyId: TEST_COMPANY });
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(moveToDLQ).toHaveBeenCalledWith(parent, expect.stringContaining('MISSING_RESPONSE_ID'));
       expect(moveToDLQ).toHaveBeenCalledWith(child, expect.stringContaining('Orphaned'));
@@ -58,10 +61,10 @@ describe('Offline response integrity and conflict recovery', () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
       error: { code: 'VERSION_CONFLICT', message: '버전 불일치' },
     }), { status: 409 }));
-    await processFlush(vi.fn());
+    await processFlush(vi.fn(), { authUserId: TEST_USER, companyId: TEST_COMPANY });
     expect(state.queue[0].conflict).toBe(true);
     expect(state.queue[0].conflictError).toContain('409');
-    await processFlush(vi.fn());
+    await processFlush(vi.fn(), { authUserId: TEST_USER, companyId: TEST_COMPANY });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(moveToDLQ).not.toHaveBeenCalled();
@@ -70,7 +73,7 @@ describe('Offline response integrity and conflict recovery', () => {
     state.queue[0].conflict = false;
     state.queue[0].row_version = 3;
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ id: itemId, row_version: 4 })));
-    await processFlush(vi.fn());
+    await processFlush(vi.fn(), { authUserId: TEST_USER, companyId: TEST_COMPANY });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const [path, init] = fetchMock.mock.calls[1];
     expect(path).toBe(`/api/v2/r/items/${itemId}`);
@@ -79,5 +82,16 @@ describe('Offline response integrity and conflict recovery', () => {
     expect(new Headers(init?.headers).get('Idempotency-Key')).toBe('offline-stable-key');
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledTimes(1);
+  });
+
+  it('토큰 없을 때 재전송 안 하고 데이터 보존', async () => {
+    const { getAccessToken } = await import('@/lib/v2/auth');
+    vi.mocked(getAccessToken).mockResolvedValueOnce(null as any);
+    state.queue = [action()];
+    const updateQueue = vi.fn();
+    await processFlush(updateQueue, { authUserId: TEST_USER, companyId: TEST_COMPANY });
+    expect(fetchMock).toHaveBeenCalledTimes(0);
+    expect(state.queue).toHaveLength(1);
+    expect(updateQueue).not.toHaveBeenCalled();
   });
 });

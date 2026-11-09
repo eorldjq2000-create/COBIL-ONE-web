@@ -2,18 +2,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { PackageCheck, Truck, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useApiClient } from "@/lib/apiClient";
-import { useAuth } from "@/contexts/AuthContext";
-import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { v2List, v2Mutate } from "@/lib/v2/client";
 import { toast } from 'sonner';
-import { getScopedDocs } from "@/lib/branch/clientScope";
 import ShipmentAsnTable from "./ShipmentAsnTable";
 import { useShipmentAsn } from "@/hooks/scm/useShipmentAsn";
 
 interface SalesShipmentFrameProps { salesOrders: any[]; canWrite: boolean; onRefresh?: () => void; }
 export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }: SalesShipmentFrameProps) {
-  const { t } = useLanguage(), { appUser } = useAuth(), apiFetch = useApiClient();
+  const { t } = useLanguage();
   const asn = useShipmentAsn();
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
@@ -22,12 +18,17 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
   const orderKeysRef = useRef<Record<string, string>>({});
   const orderLinesHashRef = useRef<Record<string, string>>({});
   useEffect(() => {
-    const cc = appUser?.company_code;
-    if (!cc) return;
-    getScopedDocs(query(collection(db, "Companies", cc, "Inventory_Lists"), where("is_deleted", "==", false)))
-      .then((snap) => setWarehouses(snap.docs.map((d) => ({ id: d.id, name: `[${d.data().branch_id || "공통"}] ${d.data().list_name || d.data().name || d.id}` }))))
+    v2List<any>("warehouses", { limit: 100 })
+      .then((res) =>
+        setWarehouses(
+          (res.rows || []).map((d: any) => ({
+            id: d.id,
+            name: `[${d.branch_id || "공통"}] ${d.name || d.warehouse_code || d.id}`,
+          }))
+        )
+      )
       .catch(console.error);
-  }, [appUser]);
+  }, []);
   const pendingOrders = salesOrders.filter(o => !['SHIPPED', 'CANCELED', 'CANCELLED', 'REJECTED'].includes(o.status));
   const handleQtyChange = (orderId: string, itemKey: string, val: number, maxQty: number) => {
     const clamped = Math.max(0, Math.min(maxQty, Math.floor(val)));
@@ -56,20 +57,15 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
       orderKeysRef.current[orderId] = crypto.randomUUID();
       orderLinesHashRef.current[orderId] = linesKey;
     }
-    const idemKey = orderKeysRef.current[orderId];
     setSubmittingId(order.id);
     try {
-      const payload = {
-        salesOrderId: order.id, clientName: order.client, branchId: order.branch_id,
-        warehouseId: selectedWarehouseId, totalAmount: order.amount, lines,
-      };
-      const res = await apiFetch('/api/logistics/shipments', {
+      await v2Mutate('/api/v2/shipments', {
         method: 'POST',
-        headers: { 'Idempotency-Key': idemKey },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          sales_order_id: order.id,
+          from_location_id: selectedWarehouseId,
+        }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || t('출하 처리 중 오류가 발생했습니다.'));
       delete orderKeysRef.current[orderId];
       delete orderLinesHashRef.current[orderId];
       toast.success(t('성공적으로 출하 처리되었습니다.'));

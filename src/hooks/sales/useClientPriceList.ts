@@ -27,10 +27,10 @@ export function useClientPriceList(clientId: string) {
       const all: ClientPriceRow[] = [];
       let cursor = '';
       for (let guard = 0; guard < 50; guard += 1) {
-        const res = await apiFetch(`/api/sales/price-list?client_id=${encodeURIComponent(clientId)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+        const res = await apiFetch(`/api/v2/r/price-lists?party_id=${encodeURIComponent(clientId)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'LOAD_FAILED');
-        all.push(...(data.items || []));
+        all.push(...(data.items || data.rows || []));
         if (!data.nextCursor) break;
         cursor = data.nextCursor;
       }
@@ -43,7 +43,7 @@ export function useClientPriceList(clientId: string) {
   useEffect(() => { reload().catch(() => setItems([])); }, [reload]);
 
   const save = useCallback(async (body: SavePriceBody) => {
-    const res = await apiFetch('/api/sales/price-list', {
+    const res = await apiFetch('/api/v2/r/price-lists', {
       method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
@@ -52,7 +52,7 @@ export function useClientPriceList(clientId: string) {
   }, [apiFetch, reload]);
 
   const remove = useCallback(async (priceId: string, period: number, rev: number) => {
-    const res = await apiFetch(`/api/sales/price-list/${encodeURIComponent(priceId)}?period=${period}&expected_rev=${rev}`, { method: 'DELETE' });
+    const res = await apiFetch(`/api/v2/r/price-lists/${encodeURIComponent(priceId)}?period=${period}&expected_rev=${rev}`, { method: 'DELETE' });
     const data = await res.json().catch(() => ({}));
     if (res.ok) await reload();
     return { ok: res.ok, code: data.code as string | undefined, error: data.error as string | undefined };
@@ -60,9 +60,9 @@ export function useClientPriceList(clientId: string) {
 
   const history = useCallback(async (priceId: string, cursor?: string) => {
     const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-    const res = await apiFetch(`/api/sales/price-list/${encodeURIComponent(priceId)}/history${q}`);
+    const res = await apiFetch(`/api/v2/r/price-lists/${encodeURIComponent(priceId)}/history${q}`);
     const data = await res.json().catch(() => ({}));
-    return { items: (data.items || []) as Record<string, unknown>[], nextCursor: data.nextCursor as string | undefined };
+    return { items: (data.items || data.rows || []) as Record<string, unknown>[], nextCursor: data.nextCursor as string | undefined };
   }, [apiFetch]);
 
   return { items, loading, reload, save, remove, history };
@@ -73,9 +73,13 @@ export function useClientSearch() {
   const apiFetch = useApiClient();
   return useCallback(async (q: string, cursor?: string) => {
     const qs = `q=${encodeURIComponent(q)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
-    const res = await apiFetch(`/api/sales/price-list/clients?${qs}`);
+    const res = await apiFetch(`/api/v2/r/parties?${qs}`);
     const data = await res.json().catch(() => ({}));
-    return { clients: (data.clients || []) as { id: string; client_name: string }[], nextCursor: data.nextCursor as string | undefined };
+    const parties = (data.clients || data.rows || []).map((p: any) => ({
+      id: p.id,
+      client_name: p.trade_name || p.legal_name || p.party_code || '거래처',
+    }));
+    return { clients: parties, nextCursor: data.nextCursor as string | undefined };
   }, [apiFetch]);
 }
 
@@ -84,7 +88,7 @@ export function useResolvePrices() {
   const apiFetch = useApiClient();
   return useCallback(async (clientId: string, lines: { item_id?: string | null; price_key?: string }[]) => {
     if (!clientId || lines.length === 0) return {} as Record<number, ResolvedPrice>;
-    const res = await apiFetch('/api/sales/price-list/resolve', { method: 'POST', body: JSON.stringify({ client_id: clientId, lines }) });
+    const res = await apiFetch('/api/v2/r/price-rules', { method: 'POST', body: JSON.stringify({ client_id: clientId, lines }) });
     if (!res.ok) return {} as Record<number, ResolvedPrice>;
     const data = await res.json().catch(() => ({}));
     return (data.prices || {}) as Record<number, ResolvedPrice>;

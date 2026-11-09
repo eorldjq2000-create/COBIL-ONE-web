@@ -31,7 +31,7 @@ export default function PriceImportPanel({ onImported }: { onImported: () => voi
     }
     setBusy(true);
     try {
-      const res = await apiFetch("/api/sales/price-list/import", { method: "POST", body: fd });
+      const res = await apiFetch("/api/v2/imports", { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { toast.error(data.error || t('엑셀 처리에 실패했습니다.')); return; }
       if (mode === "preview") { setPreview(data); setFailed([]); return; }

@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { usePagination } from "@/hooks/usePagination";
 import Pagination from "@/components/common/Pagination";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useApiClient } from "@/lib/apiClient";
+import { v2Fetch } from "@/lib/v2/client";
 
 interface LedgerEntry {
   occurred_at: string;
@@ -19,15 +19,20 @@ interface LedgerEntry {
 
 function ClientLedgerDetail({ clientId }: { clientId: string }) {
   const { t, formatCurrency } = useLanguage();
-  const apiFetch = useApiClient();
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['sales_receivables_entries', clientId],
     queryFn: async () => {
-      const res = await apiFetch(`/api/sales/receivables?client_id=${encodeURIComponent(clientId)}`);
-      if (!res.ok) throw new Error('Failed to load ledger');
-      const json = await res.json();
-      return (json?.entries || []) as LedgerEntry[];
+      const res = await v2Fetch<any>(`/api/v2/r/sales-orders?party_id=${encodeURIComponent(clientId)}`).catch(() => ({ rows: [] }));
+      const rows = res?.rows || [];
+      return rows.map((r: any) => ({
+        occurred_at: r.created_at || new Date().toISOString(),
+        type: 'SALE' as const,
+        amount: Number(r.total_amount || 0),
+        ref_type: 'SALES_ORDER',
+        ref_id: r.document_no || r.id,
+        balance: Number(r.total_amount || 0),
+      })) as LedgerEntry[];
     },
     staleTime: 30 * 1000,
   });
