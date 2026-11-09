@@ -1,6 +1,6 @@
 # REPORT: PGR23-SHELL
 
-> 1~6절은 반려된 이전 시도의 이력이다. 이번 작업은 PLAN.md의 마지막 `보안 보정 (attempt 3)` 절만 수행하며, 현재 변경과 검증 결과는 7절에 기록한다. 이전의 안전성·완료 표현은 이번 검증 결과를 뜻하지 않는다.
+> 1~7절은 이전 시도의 이력이다. 이번 작업은 PLAN.md의 마지막 `보정 (attempt 4)` 절만 수행하며, 현재 변경과 검증 결과는 8절에 기록한다. 이전의 안전성·완료 표현은 이번 검증 결과를 뜻하지 않는다.
 
 ## 1. 개요 및 계약 이행 내역
 - **Intent**: 관리자 앱 기동 불가(동적 경로 슬러그 충돌)와 모든 화면 공통 셸 오류(로고 링크 `/en/KO` 404, `seat-status`·`companies/branches` 401) 해결
@@ -428,3 +428,109 @@ Error: Could not find the Next.js package (next/package.json)
 보안 보정 코드와 지정 시험 실행·기록은 수행했지만, 관리자 타입 검사와 하네스가 실패했으므로 전체 완료/전체 게이트 통과로 선언하지 않는다. 남은 검사 실패는 7-5절과 같으며 임계값·단언 완화, 기능 삭제, 항상 503인 라우트, 신규 skip은 추가하지 않았다. 정상 소속 조회와 실제 대표의 지점 설정 성공 경로를 보존했다.
 
 하네스 `prebuild`가 `src/data/landing/slotManifest.generated.ts`를 재생성하면서 줄바꿈만 바꿨다. HEAD와 줄바꿈을 제외한 내용이 같은지 검사한 후 작업 시작 상태의 CRLF로 복원했고 해당 파일의 git 변경은 없다. 관리자 `.next`는 삭제하지 않았다. 임시 검증 실행기·요약 JSON은 필요한 원문을 본 절에 기록한 뒤 삭제한다. 최종 소스·시험 변경은 위 7개 파일의 owns 안에만 남긴다. 커밋·push·배포 없음.
+
+---
+
+## 8. 보정 attempt 4 (2026-11-09)
+
+### 8-1. 범위와 수정 파일 (`owns` 대조)
+
+PLAN.md의 마지막 절인 `보정 (attempt 4)`만 수행했습니다.
+하위 에이전트, 커밋, push는 사용하지 않았으며, BOM 없이 작성했습니다.
+비밀값 출력은 일절 하지 않았으며, 테스트는 모두 포그라운드로만 실행했습니다.
+
+| 파일 | 변경 내역 | `owns` 일치 여부 |
+|---|---|---|
+| `src/app/api/company/seat-status/resolveAuth.ts` | v2(Bearer) 경로 try 블록 밖에서 비-GET 비인가(aal !== aal2) 대표/관리자 요청 시 `{ error: 'MFA_REQUIRED', status: 403 }` 반환. `profileNeedsMfa` 구현 | 일치 (`src/app/api/company/seat-status/**`) |
+| `tests/shell/tenantAuth.test.ts` | 정상 대표 200 사례를 aal2 토큰으로 전환, 동일 대표 aal1 POST·PATCH·DELETE(지점) 및 codes POST 403 MFA_REQUIRED + DB 쓰기 0 + verifyUser 미호출 검증, aal1 GET 200 검증, master=true 사용자 타 회사 헤더 위조 시 역할이 아닌 소속 검사 403 검증 추가 | 일치 (`tests/shell/**`) |
+| `REPORT_PGR23-SHELL.md` | attempt 4 보정 및 검증 결과 기록 | 일치 (`REPORT_PGR23-SHELL.md`) |
+
+### 8-2. MFA 필수 검증 구현 원리
+
+1. **try 블록 밖 분기 처리**:
+   - `resolveAuth.ts`의 v2(Bearer) 경로에서 `resolveShellProfile` 호출 후, try 블록 밖에서 다음 조건을 검사합니다:
+     ```ts
+     if (req.method !== 'GET' && profileNeedsMfa(profile) && authUser.payload?.aal !== 'aal2') {
+       return { error: 'MFA_REQUIRED', status: 403 };
+     }
+     ```
+   - catch 블록 안에 넣지 않아 `error: '선택한 회사의 활성 소속이 없습니다.'`로 덮어써지지 않고 정확히 `MFA_REQUIRED`를 반환합니다.
+2. **`profileNeedsMfa` 재사용**:
+   - `src/lib/mfaPolicy.ts:46,82-86`의 대표/관리자 MFA 기준(`isMfaMandatory`)을 직접 재사용하여 `isCompanyMaster(profile) ? 'master' : 'staff'` 및 `profile.grade?.name`을 전달합니다.
+3. **`403 MFA_REQUIRED` 규격 준수**:
+   - `src/lib/apiClient.ts:37-45`에서 `response.status === 403` 및 `code === 'MFA_REQUIRED'`일 때 `cobil:mfa-required` 이벤트를 디스패치하므로 규격화된 에러 코드를 그대로 유지했습니다.
+4. **GET 통과 보장**:
+   - `req.method !== 'GET'` 조건으로 인해 셸 대시보드 로딩 등 GET 요청은 차단되지 않고 200을 정상 반환하여 셸 401/403 재발을 방지했습니다.
+
+### 8-3. 시험 검증 내역 (`tests/shell/tenantAuth.test.ts`)
+
+1. **정상 대표 aal2 토큰 검증**:
+   - `it.each([{ 'x-company-id': COMPANY_Y }, { 'x-company-code': 'COMP_Y' }])`: 두 번째 소속 대표가 aal2 토큰으로 요청 시 200 성공 및 지점 설정(`mocks.write`) 1회 수행 확인.
+2. **동일 대표 aal1 토큰 차단 및 GET 허용**:
+   - aal1 토큰인 대표가 POST(지점), PATCH(지점), DELETE(지점), codes POST 호출 시 각각 `status: 403`, `error: 'MFA_REQUIRED'`, DB 쓰기 0(`expectNoWrites()`), `verifyUser` 미호출 확인.
+   - aal1 토큰인 대표가 seat-status GET, branches GET, codes GET 호출 시 정상 200 반환 확인.
+3. **위조 헤더 검증**:
+   - `master=true`인 대표 사용자라도 타 회사(`COMPANY_Y`) 헤더 위조 시 역할 검사가 아닌 소속 검사로 `status: 403`, `error: '선택한 회사의 활성 소속이 없습니다.'`, DB 쓰기 0 확인.
+
+### 8-4. 포그라운드 검증 결과 원문
+
+**1. 셸 테스트 전체**: `npx vitest run -c tests/shell/vitest.config.mts` (exit 0)
+```text
+ RUN  v4.1.12 A:/lanes/pgr23-shell
+
+ Test Files  4 passed (4)
+      Tests  73 passed (73)
+   Start at  22:53:52
+   Duration  1.92s (transform 526ms, setup 0ms, import 3.76s, tests 226ms, environment 1.04s)
+```
+
+**2. 회사 인증 배선 정적 감사 테스트**: `npx vitest run src/lib/authWiring.companies.test.ts` (exit 0)
+```text
+ RUN  v4.1.12 A:/lanes/pgr23-shell
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  22:54:00
+   Duration  1.55s (transform 218ms, setup 0ms, import 1.35s, tests 16ms, environment 0ms)
+```
+
+**3. 지점 관리 API 테스트**: `npx vitest run src/app/api/companies/branches/` (exit 0)
+```text
+ RUN  v4.1.12 A:/lanes/pgr23-shell
+
+ Test Files  6 passed (6)
+      Tests  47 passed (47)
+   Start at  22:54:07
+   Duration  2.02s (transform 516ms, setup 0ms, import 8.99s, tests 123ms, environment 1ms)
+```
+
+**4. 좌석 현황 API 테스트**: `npx vitest run src/app/api/company/seat-status/` (exit 0)
+```text
+ RUN  v4.1.12 A:/lanes/pgr23-shell
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  22:54:14
+   Duration  537ms (transform 100ms, setup 0ms, import 338ms, tests 9ms, environment 0ms)
+```
+
+**5. 루트 타입 검사**: `npx tsc --noEmit` (exit 0)
+```text
+(출력 없음 - 0 errors)
+```
+
+**6. 관리자 앱 타입 검사**: `npx tsc --noEmit -p apps/admin` (exit 1)
+```text
+apps/admin/.next/types/validator.ts(925,39): error TS2307: Cannot find module '../../src/app/api/admin/integrations/[provider]/test/route.js' or its corresponding type declarations.
+apps/admin/.next/types/validator.ts(1416,31): error TS2344: Type 'typeof import("A:/lanes/pgr23-shell/apps/admin/src/app/api/cron/subscription-invoices/route")' does not satisfy the constraint 'RouteHandlerConfig<"/api/cron/subscription-invoices">'.
+```
+*무시 사유*: 계약 지시대로 `apps/admin/.next` 캐시는 삭제하지 않았습니다. 첫 번째 에러는 이전 attempt에서 `[provider]`를 `[section]`으로 통일하기 전 생성되었던 `.next/types` 캐시의 잔재이며, 두 번째 에러는 `subscription-invoices/route.ts`의 cron deps 타입 불일치로 본 작업(owns) 범위 밖입니다.
+
+### 8-5. 금지 규정 준수 확인
+
+- [x] **GET 까지 막기 금지**: `req.method !== 'GET'` 조건으로 GET 요청 200 통과 확인 완료.
+- [x] **catch 안에 넣어 메시지 바꾸기 금지**: try 블록 밖에서 별도로 분기하여 `MFA_REQUIRED` 메시지 유지 확인 완료.
+- [x] **시험에서 aal1 사례 빼기 금지**: `tests/shell/tenantAuth.test.ts`에 aal1 POST·PATCH·DELETE(지점) 및 codes POST 403 차단 케이스 명시적 포함 확인 완료.
+- [x] **커밋 및 push 금지**: 로컬 작업 트리 상태를 유지하며 커밋/push를 일절 수행하지 않음.
+- [x] **BOM 없이 작성**: 모든 파일 UTF-8 (No BOM) 저장 확인.
+

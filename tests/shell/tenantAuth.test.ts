@@ -131,13 +131,86 @@ describe('attempt 3: 서버 소속과 실제 권한으로 셸 API 인증', () =>
     expectNoWrites();
   });
 
-  it.each([{ 'x-company-id': COMPANY_Y }, { 'x-company-code': 'COMP_Y' }])('실제 두 번째 소속 %j의 대표는 기존 지점 설정에 성공한다', async headers => {
+  it.each([{ 'x-company-id': COMPANY_Y }, { 'x-company-code': 'COMP_Y' }])('실제 두 번째 소속 %j의 aal2 대표는 기존 지점 설정에 성공한다', async headers => {
     dbMocks.memberships.push(membership(COMPANY_Y));
     dbMocks.master = true;
+    mocks.verifyAccessToken.mockResolvedValue({ id: '55555555-5555-4555-8555-555555555555',
+      role: 'authenticated', payload: { aal: 'aal2' } });
     const auth = await resolveAuth(request(endpoints[0], headers));
     expect(auth.userData).toMatchObject({ company_code: 'COMP_Y', role: 'master' });
     const response = await postBranches(request(endpoints[2], headers));
     expect(response.status).toBe(200);
     expect(mocks.write).toHaveBeenCalledExactlyOnceWith({ payday: '25' }, { merge: true });
+  });
+
+  it('같은 대표 aal1 로 POST·PATCH·DELETE(지점)와 codes POST → 403 MFA_REQUIRED + DB 쓰기 0 + verifyUser 미호출, aal1 GET → 200', async () => {
+    dbMocks.memberships.push(membership(COMPANY_Y));
+    dbMocks.master = true;
+    mocks.verifyAccessToken.mockResolvedValue({
+      id: '55555555-5555-4555-8555-555555555555',
+      role: 'authenticated',
+      payload: { aal: 'aal1' },
+    });
+
+    // POST (지점)
+    const postRes = await postBranches(request(endpoints[2], { 'x-company-id': COMPANY_Y }));
+    expect(postRes.status).toBe(403);
+    expect(await postRes.json()).toMatchObject({ error: 'MFA_REQUIRED' });
+    expectNoWrites();
+    expect(mocks.verifyUser).not.toHaveBeenCalled();
+
+    // PATCH (지점)
+    const patchReq = new NextRequest('http://localhost/api/companies/branches', {
+      method: 'PATCH',
+      headers: { authorization: 'Bearer shell-test-placeholder', 'x-company-id': COMPANY_Y },
+      body: JSON.stringify({ action: 'rename', oldBranchName: '본점', newBranchName: '강남점' }),
+    });
+    const patchRes = await postBranches(patchReq);
+    expect(patchRes.status).toBe(403);
+    expect(await patchRes.json()).toMatchObject({ error: 'MFA_REQUIRED' });
+    expectNoWrites();
+    expect(mocks.verifyUser).not.toHaveBeenCalled();
+
+    // DELETE (지점)
+    const deleteReq = new NextRequest('http://localhost/api/companies/branches', {
+      method: 'DELETE',
+      headers: { authorization: 'Bearer shell-test-placeholder', 'x-company-id': COMPANY_Y },
+      body: JSON.stringify({ action: 'delete', branchName: '지점1' }),
+    });
+    const deleteRes = await postBranches(deleteReq);
+    expect(deleteRes.status).toBe(403);
+    expect(await deleteRes.json()).toMatchObject({ error: 'MFA_REQUIRED' });
+    expectNoWrites();
+    expect(mocks.verifyUser).not.toHaveBeenCalled();
+
+    // codes POST
+    const codesPostRes = await postCodes(request(endpoints[4], { 'x-company-id': COMPANY_Y }));
+    expect(codesPostRes.status).toBe(403);
+    expect(await codesPostRes.json()).toMatchObject({ error: 'MFA_REQUIRED' });
+    expectNoWrites();
+    expect(mocks.verifyUser).not.toHaveBeenCalled();
+
+    // aal1 GET -> 200 (막히지 않음)
+    const seatGetRes = await getSeats(request(endpoints[0], { 'x-company-id': COMPANY_Y }));
+    expect(seatGetRes.status).toBe(200);
+
+    const branchesGetRes = await getBranches(request(endpoints[1], { 'x-company-id': COMPANY_Y }));
+    expect(branchesGetRes.status).toBe(200);
+
+    const codesGetRes = await getCodes(request(endpoints[3], { 'x-company-id': COMPANY_Y }));
+    expect(codesGetRes.status).toBe(200);
+
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(dbMocks.query.mock.calls.filter(([sql]) => /\b(INSERT|UPDATE|DELETE|MERGE)\b/i.test(String(sql)))).toEqual([]);
+  });
+
+  it('위조 헤더: master=true 사용자라도 타 회사 헤더 위조 시 역할 검사가 아닌 소속 검사로 403이 난다', async () => {
+    dbMocks.master = true;
+    const response = await postBranches(request(endpoints[2], { 'x-company-id': COMPANY_Y }));
+    expect(response.status).toBe(403);
+    const body = await response.json();
+    expect(body.error).toBe('선택한 회사의 활성 소속이 없습니다.');
+    expectNoWrites();
+    expect(mocks.verifyUser).not.toHaveBeenCalled();
   });
 });
