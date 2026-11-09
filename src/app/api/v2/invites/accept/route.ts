@@ -1,4 +1,4 @@
-import { formatErrorResponse, HttpError } from '@/server/http/errors';
+import { formatErrorResponse, HttpError, httpErrorResponse } from '@/server/http/errors';
 import { acceptInviteSchema } from '@/server/invites/schema';
 import { acceptInvite } from '@/server/invites/service';
 import { requireOnboardingIdentity } from '@/server/onboarding/bootstrap';
@@ -10,7 +10,7 @@ export async function POST(req: Request): Promise<Response> {
   try {
     identity = await requireOnboardingIdentity(req);
   } catch (error) {
-    if (error instanceof HttpError) return formatErrorResponse(error.status, error.code, error.message);
+    if (error instanceof HttpError) return httpErrorResponse(error);
     return formatErrorResponse(503, 'AUTH_PROVIDER_UNAVAILABLE', '인증 상태를 확인할 수 없습니다');
   }
   let rawInput: unknown;

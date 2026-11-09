@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { verifyAccessToken } from '@/server/auth/verifyAccessToken';
 import { readFeatureFlags } from '@/server/auth/readFeatureFlags';
 import { withReadRequest } from '@/server/db/withReadRequest';
-import { formatErrorResponse, HttpError } from '@/server/http/errors';
+import { formatErrorResponse, HttpError, httpErrorResponse } from '@/server/http/errors';
 
 export const runtime = 'nodejs';
 
@@ -20,7 +20,7 @@ export async function GET(req: Request): Promise<Response> {
       client => readFeatureFlags(client, company.data));
     return Response.json(result, { headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
   } catch (error) {
-    if (error instanceof HttpError) return formatErrorResponse(error.status, error.code, error.message);
+    if (error instanceof HttpError) return httpErrorResponse(error);
     if ((error as { code?: string })?.code === '42501') return formatErrorResponse(403, 'FORBIDDEN', '회사·지점 접근 권한이 없습니다');
     return formatErrorResponse(503, 'FLAGS_UNAVAILABLE', '기능 설정을 확인할 수 없습니다');
   }

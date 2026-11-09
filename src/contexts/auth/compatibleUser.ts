@@ -13,7 +13,7 @@ export function compatibleUser(user: User): CompatibleUser {
     ...user, uid: user.id, emailVerified: Boolean(user.email_confirmed_at),
     async getIdToken(forceRefresh = false) {
       const current = await getAccessSession();
-      if (!current || current.userId !== user.id) {
+      if (!current || current.user_id !== user.id) {
         throw new Error('Session is unavailable');
       }
       return forceRefresh ? (await refreshAccessSession(current)).token : current.token;

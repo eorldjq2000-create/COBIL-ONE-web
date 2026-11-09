@@ -9,9 +9,9 @@ describe('W4 company feature flags: real PG + HTTP', () => {
   let env: InviteEnv;
   beforeAll(async () => { env = await openInvites(); });
   afterAll(async () => { await closeInvites(env); });
-  async function flags(companyId = env.seed.companyAId, userId = env.seed.userAId) {
+  async function flags(companyId = env.seed.companyAId, user_id = env.seed.userAId) {
     return GET(new Request('http://localhost/api/v2/me/flags', {
-      headers: { authorization: `Bearer ${await createTestToken(userId)}`, 'x-company-id': companyId },
+      headers: { authorization: `Bearer ${await createTestToken(user_id)}`, 'x-company-id': companyId },
     }));
   }
   it('인증과 회사 격리를 강제한다', async () => {

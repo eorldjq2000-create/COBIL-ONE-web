@@ -33,7 +33,7 @@ function JoinCompanyForm() {
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [token, setToken] = useState('');
-  const [companyCode, setCompanyCode] = useState('');
+  const [company_code, setCompanyCode] = useState('');
   const [terms, setTerms] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   const [dpa, setDpa] = useState(false);
@@ -86,7 +86,7 @@ function JoinCompanyForm() {
     const common = { display_name: name, agree_terms: terms, agree_privacy: privacy, agree_marketing: marketing };
     const parsed = kind === 'company'
       ? companySchema.safeParse({ ...common, company_name: companyName, agree_dpa: dpa })
-      : joinSchema.safeParse({ ...common, token, ...(companyCode.trim() ? { company_code: companyCode } : {}) });
+      : joinSchema.safeParse({ ...common, token, ...(company_code.trim() ? { company_code } : {}) });
     if (!parsed.success) {
       setError('input'); form.current?.querySelector<HTMLElement>('input:invalid, input')?.focus(); return;
     }
@@ -148,7 +148,7 @@ function JoinCompanyForm() {
             onChange={event => setToken(event.target.value)} className={inputClass} />
           <label htmlFor="onboarding-code" className="block">{t('auth.optionalCompanyCode')}</label>
           <input id="onboarding-code" name="company_code" autoComplete="off" spellCheck={false} maxLength={100}
-            value={companyCode} disabled={busy} onChange={event => setCompanyCode(event.target.value)} className={inputClass} />
+            value={company_code} disabled={busy} onChange={event => setCompanyCode(event.target.value)} className={inputClass} />
         </>}
         <label className="flex items-center gap-3 min-h-11"><input type="checkbox" required checked={terms} disabled={busy}
           onChange={event => setTerms(event.target.checked)} />{t('이용약관 동의 (필수)')}</label>

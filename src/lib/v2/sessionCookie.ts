@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 
-export interface AccessSession { token: string; userId: string; sessionId: string | null }
+export interface AccessSession { token: string; user_id: string; sessionId: string | null }
 
 export function accessSession(session: Session | null): AccessSession | null {
   if (!session?.access_token?.trim() || !session.user?.id) return null;
@@ -10,11 +10,11 @@ export function accessSession(session: Session | null): AccessSession | null {
     const payload = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     if (typeof payload.session_id === 'string') sessionId = payload.session_id;
   } catch { /* 비 JWT 테스트 세션에는 사용자 비교를 적용한다. */ }
-  return { token: session.access_token, userId: session.user.id, sessionId };
+  return { token: session.access_token, user_id: session.user.id, sessionId };
 }
 
 export function sameSession(expected: AccessSession, current: AccessSession | null): boolean {
-  return current?.userId === expected.userId && current.sessionId === expected.sessionId;
+  return current?.user_id === expected.user_id && current.sessionId === expected.sessionId;
 }
 
 export async function clearSessionCookie(token?: string | null): Promise<void> {

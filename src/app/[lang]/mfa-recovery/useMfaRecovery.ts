@@ -41,16 +41,16 @@ export function useMfaRecovery() {
     event.preventDefault();
     if (busy.current) return;
     if (!factor || !/^\d{6}$/.test(code)) { setFailed(true); return; }
-    const userId = currentUser?.id;
+    const user_id = currentUser?.id;
     busy.current = true; setLoading(true); setFailed(false);
     try {
       const auth = getSupabaseClient().auth;
       const challenge = await auth.mfa.challenge({ factorId: factor });
-      if (challenge.error || owner.current !== userId) throw new Error('MFA_REQUIRED');
+      if (challenge.error || owner.current !== user_id) throw new Error('MFA_REQUIRED');
       const verification = await auth.mfa.verify({ factorId: factor, challengeId: challenge.data.id, code });
-      if (verification.error || owner.current !== userId) throw new Error('MFA_REQUIRED');
+      if (verification.error || owner.current !== user_id) throw new Error('MFA_REQUIRED');
       const assurance = await auth.mfa.getAuthenticatorAssuranceLevel();
-      if (assurance.error || assurance.data.currentLevel !== 'aal2' || owner.current !== userId) throw new Error('MFA_REQUIRED');
+      if (assurance.error || assurance.data.currentLevel !== 'aal2' || owner.current !== user_id) throw new Error('MFA_REQUIRED');
       await reloadProfile();
       setCode(''); setStatus('success');
     } catch { setFailed(true); }
