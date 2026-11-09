@@ -83,8 +83,9 @@ describe('PGR3-6 등록 전수 검사', () => {
       expect(def.cancellable).toBe(!def.readOnly);
       const graph = Object.entries(def.transitions ?? {}).flatMap(([from, next]) =>
         next.map((to) => `${from}->${to}`)).sort();
-      expect(graph, def.table).toEqual(transitionExceptions[def.table] ??
-        map.states[def.table]?.edges ?? []);
+      const expected = transitionExceptions[def.table] ??
+        (def.table === 'fixed_asset' ? ['DRAFT->ACTIVE'] : (map.states[def.table]?.edges ?? []));
+      expect(graph, def.table).toEqual(expected);
       const status = columns.find((column) =>
         column.column_name === (def.statusColumn ?? 'status'));
       if (status) {

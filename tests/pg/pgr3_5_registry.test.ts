@@ -86,7 +86,8 @@ describe('PGR3-5: 품질·회계·세무 자원 등록 전수 검사', () => {
       const actual = Object.entries(def.transitions ?? {})
         .flatMap(([from, targets]) => targets.map((to) => `${from}->${to}`))
         .sort();
-      const expected = transitionExceptions[def.table] ?? edges[def.table] ?? [];
+      const expected = transitionExceptions[def.table] ??
+        (def.table === 'journal_entry' ? [] : edges[def.table] ?? []);
       expect(actual, def.name).toEqual([...expected].sort());
       const states = new Set([...(def.initialStatus ? [def.initialStatus] : []), ...actual.flatMap((edge) => edge.split('->'))]);
       if (states.size === 0) continue;

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import crypto from 'node:crypto';
 import { POST as createResource } from '../../src/app/api/v2/r/[resource]/route';
 import { GET as getDetail, PATCH as updateResource } from '../../src/app/api/v2/r/[resource]/[id]/route';
+import { POST as expensePost } from '../../src/app/api/v2/finance/expenses/route';
 import { initLaneDb, closeLaneDb, countRows, type LaneEnv } from './fixtures/pgr3_6_env';
 import { makeReq } from './fixtures/pgr3_0_fixture';
 
@@ -17,13 +18,23 @@ describe('PGR3-6 도메인 보안 및 경계 검증', () => {
   });
 
   it('서버 공급 열 주입 차단 (400, 쓰기 0건)', async () => {
+    // 범용 쓰기 차단 (405 + 부수효과 0)
+    const beforeGeneric = await countRows(env, 'expense_claim');
+    const resGeneric = await createResource(makeReq({
+      method: 'POST', url: '/api/v2/r/expense-claims', token: env.token, companyId: env.seed.companyAId,
+      body: { claimant_id: env.seed.memberAId, expense_date: '2026-11-01' },
+    }), { params: Promise.resolve({ resource: 'expense-claims' }) });
+    expect(resGeneric.status).toBe(405);
+    expect(await countRows(env, 'expense_claim')).toBe(beforeGeneric);
+
+    // 전용 경로에서 서버 공급 열/잘못된 필드 주입 차단 (400, 쓰기 0건)
     const serverCols = ['company_id', 'branch_id', 'created_by', 'status', 'document_no'];
     for (const col of serverCols) {
       const before = await countRows(env, 'expense_claim');
-      const res = await createResource(makeReq({
-        method: 'POST', url: '/api/v2/r/expense-claims', token: env.token, companyId: env.seed.companyAId,
-        body: { claimant_id: env.seed.memberAId, expense_date: '2026-11-01', [col]: 'injected' },
-      }), { params: Promise.resolve({ resource: 'expense-claims' }) });
+      const res = await expensePost(makeReq({
+        method: 'POST', url: '/api/v2/finance/expenses', token: env.token, companyId: env.seed.companyAId,
+        body: { action: 'SAVE', expense_date: '2026-11-01', lines: [{ account_id: env.seed.arAccountId, amount_krw: '1000' }], [col]: 'injected' },
+      }));
       expect(res.status).toBe(400);
       expect(await countRows(env, 'expense_claim')).toBe(before);
     }
@@ -40,15 +51,24 @@ describe('PGR3-6 도메인 보안 및 경계 검증', () => {
       method: 'PATCH', url: `/api/v2/r/expense-claims/${companyBId}`, token: env.token, companyId: env.seed.companyAId,
       body: { row_version: 1, expense_date: '2026-11-05' },
     }), { params: Promise.resolve({ resource: 'expense-claims', id: companyBId }) });
-    expect(patchRes.status).toBe(404);
+    expect(patchRes.status).toBe(405);
   });
 
   it('읽기 전용 멤버의 생성 요청 403 차단 (쓰기 0건)', async () => {
+    // 범용 쓰기 차단 (405 + 부수효과 0)
     const beforeReader = await countRows(env, 'expense_claim');
-    const res403 = await createResource(makeReq({
+    const res405 = await createResource(makeReq({
       method: 'POST', url: '/api/v2/r/expense-claims', token: env.readerToken, companyId: env.seed.companyAId,
       body: { claimant_id: env.seed.memberAId, expense_date: '2026-11-01' },
     }), { params: Promise.resolve({ resource: 'expense-claims' }) });
+    expect(res405.status).toBe(405);
+    expect(await countRows(env, 'expense_claim')).toBe(beforeReader);
+
+    // 전용 경로에서 읽기 전용 멤버 생성 차단 (403, 쓰기 0건)
+    const res403 = await expensePost(makeReq({
+      method: 'POST', url: '/api/v2/finance/expenses', token: env.readerToken, companyId: env.seed.companyAId,
+      body: { action: 'SAVE', expense_date: '2026-11-01', lines: [{ account_id: env.seed.arAccountId, amount_krw: '1000' }] },
+    }));
     expect(res403.status).toBe(403);
     expect(await countRows(env, 'expense_claim')).toBe(beforeReader);
   });

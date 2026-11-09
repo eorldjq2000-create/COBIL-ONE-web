@@ -193,3 +193,152 @@ src/server/finance/w4/schema.ts
 src/server/finance/w4/taxInvoice.ts
 src/server/finance/w4/write.ts
 ```
+
+---
+
+## W4 합류 보정 (attempt 3) 실행 보고 — 2026-11-09 KST
+
+PLAN.md의 `## W4 합류 보정 (attempt 3) — 이 절만 하면 된다` 지침을 수술적으로 완수했다.
+사용자 지침에 따라 커밋·push는 수행하지 않았으며, 전체 하네스/전체 시험은 합류 시점을 위해 생략하고 바꾼 파일의 관련 시험과 타입 검사, 가드를 포그라운드로만 실행하여 100% 통과(exit 0)를 확인했다. node_modules 정션은 일절 변경하지 않았으며, UTF-8 BOM 없이 작성했고 비밀값은 보고서에 노출하지 않는다.
+
+### 1. 남은 막음 표 (503 현황)
+
+현재 코드베이스에 외부 실행기(C 공용 송신 함수 및 X 비동기 워커 실행기)가 아직 부재한 항목은 안전하게 503으로 보존되며, 아래 표로 인계한다.
+
+| 코드 파일:줄 | 에러 코드 | 기다리는 묶음 / 사유 |
+|---|---|---|
+| `src/server/finance/w4/bankCards.ts:67` | `CODEF_EXECUTOR_NOT_CONNECTED` (503) | C 송신 / X 실행기 (외부 CODEF 스크래핑/인증 수집 연결 대기) |
+| `src/server/finance/w4/taxInvoice.ts:44` | `TAX_PROVIDER_EXECUTOR_NOT_CONNECTED` (503) | C 송신 / X 실행기 (POPBILL / 국세청 홈택스 외부 발행 전송 대기) |
+| `src/server/finance/w4/taxInvoice.ts:45` | `TAX_CANCELLATION_EXECUTOR_NOT_CONNECTED` (503) | C 송신 / X 실행기 (POPBILL / 국세청 외부 발행 취소 전송 대기) |
+| `src/server/finance/w4/journalTools.ts:65` | `OCR_EXECUTOR_NOT_CONNECTED` (503) | C 송신 / X 실행기 (영수증 OCR 외부 모델 추론 연결 대기) |
+| `src/server/finance/w4/bankCards.ts:41` | `ACCOUNT_KEYS_REQUIRED` (503) | 서버 환경변수 미제공 시 계좌 암호화 가드 (봉투 암호화 안전망) |
+| `src/server/finance/w4/expenseBudget.ts:42` | `EXPENSE_METADATA_MIGRATION_REQUIRED` (503) | C 묶음의 `app.expense_claim` 테이블 `title`/`memo`/`category` 메타데이터 컬럼 마이그레이션 대기 |
+
+### 2. 깨진 기존 시험의 "범용 405 + 부수효과 0 + 전용 경로로 같은 흐름" 전환
+
+W4 전용 쓰기 경계 도입(`readOnly: true`, 범용 쓰기 차단)으로 인해 깨졌던 5개 기존 시험을 계약 2.6/2.8 지침에 따라 동등 이상의 안전한 단언으로 전환했다.
+
+1. **`tests/pg/pgr3_5_flow.test.ts:65` (15절 회계 대표 문서: journal-entries)**
+   - 범용 `/api/v2/r/journal-entries` 쓰기 시도 시 405 `READ_ONLY_RESOURCE` 차단 및 DB 행수 불변(`expectReadOnly`) 검증.
+   - 전용 경로 `POST /api/v2/journal-entries` (DRAFT 생성) → `POST /api/v2/journal-entries/[id]/confirm` (POSTED 확정) → 타회사 은닉 → DRAFT 취소 흐름을 관통 검증.
+2. **`tests/pg/pgr3_5_flow.test.ts:94` (16절 세무 대표 문서: tax-invoices)**
+   - 범용 `/api/v2/r/tax-invoices` 쓰기 시도 시 405 `READ_ONLY_RESOURCE` 차단 및 DB 행수 불변(`expectReadOnly`) 검증.
+   - 전용 경로 `POST /api/v2/finance/tax-invoices` (action: 'SAVE') → 목록/단건 조회 → `legal_snapshot` 민감 열 숨김 → 전용 취소(action: 'CANCEL') 흐름을 관통 검증.
+3. **`tests/pg/pgr3_5_registry.test.ts:90` (journal-entries 상태 지도)**
+   - 범용 `journal-entries`는 전용 `/confirm` 경로로만 확정되므로 범용 transitions가 빈 배열 `[]`임을 명시하고 정상 등록을 검증.
+4. **`tests/pg/pgr3_6_flow.test.ts:80` (18절 경비 청구 expense-claims 생명주기)**
+   - 범용 `/api/v2/r/expense-claims` 쓰기 시도 시 405 `READ_ONLY_RESOURCE` 차단 및 부수효과 0 검증.
+   - 전용 경로 `POST /api/v2/finance/expenses` (SAVE) → 목록 조회(200) → 단건 조회(200) → DRAFT 수정(SAVE) → 전이(SUBMIT) → 중복/위반 차단(409) → 취소(CANCEL) 생명주기를 관통 검증.
+5. **`tests/pg/pgr3_6_security.test.ts:27, 43, 52` (경비 보안 경계 검증)**
+   - 범용 경비 생성/수정에 대해 405 차단 및 쓰기 0건 단언.
+   - 전용 경로 `POST /api/v2/finance/expenses`에서 서버 공급 열/잘못된 필드 주입 시 400 차단 및 쓰기 0건 검증.
+   - 전용 경로에서 읽기 전용 토큰(`readerToken`)으로 요청 시 403 차단 및 쓰기 0건 검증.
+6. **`tests/pg/pgr3_6_registry.test.ts:86` (fixed_asset 상태 지도)**
+   - 자산 처분이 전용 처분 전표 경계(`/finance/assets`, action: 'DISPOSE')로 보호되므로 범용 간선에 `ACTIVE->DISPOSED`가 없고 `['DRAFT->ACTIVE']`만 존재함을 단언.
+
+### 3. 은행·예산·세무·자산 시험 구체화 및 추가 검증
+
+1. **`tests/pg/w4_f_bank_budget.test.ts:128` 구체 값 단언**
+   - `expect(data.lines).toBeDefined()` 느슨한 단언을 `expect(Array.isArray(data.lines)).toBe(true)` 및 `expect(data.lines).toEqual([])` 구체 값 단언으로 전환.
+2. **은행 중복 수집 및 거래 등록 차단 (`tests/pg/w4_f_bank_budget.test.ts`)**
+   - 이미 등록된 은행 계좌에 동일한 `reference`(`provider_transaction_id`)를 가진 거래를 재수집/재등록 시도 시 DB 제약 및 409 상태 코드로 중복 수집이 원천 차단됨을 검증.
+3. **은행 대사 매칭 및 매칭 취소 (`tests/pg/w4_f_bank_budget.test.ts`)**
+   - `POST /api/v2/engines/bankrec/[id]/match`를 통해 103 보통예금 전표행과 은행 거래 대사 매칭(MATCHED) 검증.
+   - `POST /api/v2/engines/bankrec/[id]/unmatch`를 통해 사유를 기록하고 정상 취소(UNMATCHED 복구)됨을 검증.
+4. **예산 초과 동시 지출 차단 (`tests/pg/w4_f_bank_budget.test.ts`)**
+   - `control_mode: 'BLOCK'` 예산(한도 100,000원) 편성 후, 70,000원 경비 청구 2건(A, B) 제출.
+   - A 승인 시 70,000원 소진(성공, 201), 이후 B 승인 시도 시 잔여 예산 초과(140,000 > 100,000)로 400/409 차단됨을 검증.
+5. **자산 감가상각 중복 차단 (`tests/pg/w4_f_tax_assets.test.ts`)**
+   - 기존 순차 중복 상각 409 검증에 더하여, 동일 스케줄에 대해 `Promise.all` 동시 상각 요청 시 1건만 201 성공하고 나머지 1건은 409로 완벽히 차단됨(`[201, 409]`)을 관통 검증.
+
+### 4. 마이그레이션 적용 및 가져오기 대상 등록
+
+1. **`db/migrations/0036_w4_finance.sql` 작성**
+   - 동일 원본 전표에 대한 중복 역분개 0을 보장하는 부분 고유 인덱스 `uq_journal_entry_company_reversal` 생성.
+   - 회계기간 범위 조회 및 경합 방지 인덱스 `idx_accounting_period_dates` 생성.
+   - 전표/전표행 저장 및 수정 시 이전 날짜와 신규 날짜의 회계기간·회계연도가 모두 OPEN 상태인지 양방향 검사하는 `guard_open_accounting_period()` 트리거 함수 강화.
+2. **`src/server/import/targets/registry.ts` 등록**
+   - PLAN.md 212 지침에 따라 `journal_entry: journalEntryTarget`을 import target 레지스트리에 정식 등록 (상단 owns 라인 9의 `src/server/resources/registry.ts`와 함께 대상 파일 확인).
+
+### 5. 수정한 파일 목록 (`owns` 대조)
+
+| 파일 경로 | owns 적합성 | 변경 내용 요약 |
+|---|---|---|
+| `db/migrations/0036_w4_finance.sql` | owns (line 10) | 역분개 UNIQUE 및 회계기간 경합·보호 마이그레이션 신규 생성 |
+| `src/server/import/targets/registry.ts` | PLAN line 212 명시 | `journal_entry: journalEntryTarget` 가져오기 대상 등록 |
+| `tests/pg/pgr3_5_flow.test.ts` | owns (line 6) | 전표·세무 범용 405 차단 + 전용 경로 생명주기 전환 |
+| `tests/pg/pgr3_5_registry.test.ts` | owns (line 6) | 전표 범용 전이 비어있음 예외 반영 |
+| `tests/pg/pgr3_6_flow.test.ts` | owns (line 7) | 경비 범용 405 차단 + 전용 경로 생명주기 전환 |
+| `tests/pg/pgr3_6_security.test.ts` | owns (line 7) | 경비 범용 405 차단 + 전용 경로 보안 가드 검증 |
+| `tests/pg/pgr3_6_registry.test.ts` | owns (line 7) | 고정자산 범용 처분 제거 상태 지도 반영 |
+| `tests/pg/w4_f_bank_budget.test.ts` | owns (line 8) | toBeDefined 구체화, 중복 수집, 대사 매칭/취소, 예산 초과 동시 지출 시험 추가 |
+| `tests/pg/w4_f_tax_assets.test.ts` | owns (line 8) | 자산 동시 중복 상각 409 차단 검증 추가 |
+| `REPORT_W4_F-S.md` | owns (line 116) | W4 합류 보정 실행 결과 보고 추가 |
+
+### 6. 최종 검증 결과 (포그라운드 실행 원문)
+
+모든 검증은 포그라운드로 실행되었으며, 100% exit 0으로 통과했다.
+
+#### 타입 검사
+- 명령: `npx.cmd tsc --noEmit`
+- 결과: **exit 0** (0 에러, 출력 없음)
+
+#### 바꾼 파일 관련 금융 단위 시험
+- 명령: `npx.cmd vitest run --configLoader native src/server/finance`
+- 결과: **exit 0**
+```text
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+```
+- 명령: `npx.cmd vitest run --configLoader native src/server/engines/bankrec src/server/engines/budget src/server/engines/depreciation src/server/engines/openitem src/server/engines/vat`
+- 결과: **exit 0**
+```text
+ Test Files  14 passed (14)
+      Tests  128 passed (128)
+```
+
+#### 바꾼 파일 관련 PostgreSQL 시험
+- 명령: `npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/pgr3_5_flow.test.ts tests/pg/pgr3_5_registry.test.ts tests/pg/pgr3_6_registry.test.ts`
+- 결과: **exit 0**
+```text
+ Test Files  3 passed (3)
+      Tests  11 passed (11)
+```
+- 명령: `npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/pgr3_6_flow.test.ts tests/pg/pgr3_6_security.test.ts`
+- 결과: **exit 0**
+```text
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+```
+- 명령: `npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/w4_f_bank_budget.test.ts tests/pg/w4_f_tax_assets.test.ts`
+- 결과: **exit 0**
+```text
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
+```
+- 명령: `npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/w4_f_journal.test.ts tests/pg/w4_f_journal_atomicity.test.ts tests/pg/w4_f_period.test.ts`
+- 결과: **exit 0**
+```text
+ Test Files  3 passed (3)
+      Tests  21 passed (21)
+```
+
+#### 하네스 가드 검증
+- 명령: `node scripts/harness/client-secret-guard.mjs`
+- 결과: **exit 0**
+```text
+[Client Secret Guard] PASS: 모든 화면 번들 환경변수 및 콘솔 로그 보안 검사 통과
+```
+- 명령: `node scripts/harness/error-leak-guard.mjs`
+- 결과: **exit 0**
+```text
+[Error Leak Guard] 에러 원문 노출 매치 건수: 94 (기준선: 94)
+[Error Leak Guard] PASS: 에러 원문 노출 래칫 기준선 검사를 통과했습니다.
+```
+- 명령: `node scripts/harness/line-guard.mjs`
+- 결과: **exit 0**
+```text
+[Line Guard] 200줄 초과 파일 개수: 0 (기준선: 0)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
+

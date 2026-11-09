@@ -94,6 +94,20 @@ describe('W4 Tax Invoices, Assets, Treasury, Statements, and Tools HTTP + Postgr
     }));
     expect(dupRes.status).toBe(409);
 
+    // 동시 상각 시도 시 1건만 성공하고 중복은 409 차단 검증
+    const secondSched = assetJson.schedules[1];
+    const depPayload = {
+      action: 'POST_DEPRECIATION', schedule_id: secondSched.id, row_version: secondSched.row_version,
+      depreciation_expense_account_id: env.accounts.salaryId,
+      accumulated_depreciation_account_id: env.accounts.equityId,
+    };
+    const [c1, c2] = await Promise.all([
+      assetsPost(request(env, 'POST', 'finance/assets', depPayload)),
+      assetsPost(request(env, 'POST', 'finance/assets', depPayload)),
+    ]);
+    const statuses = [c1.status, c2.status].sort();
+    expect(statuses).toEqual([201, 409]);
+
     const disposeRes = await assetsPost(request(env, 'POST', 'finance/assets', {
       action: 'DISPOSE', fixed_asset_id: fixedAssetId, row_version: assetJson.row_version,
       disposal_date: '2026-11-09', disposal_proceeds_krw: '500000',
