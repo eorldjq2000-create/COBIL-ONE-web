@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ResourceDef } from '../types';
 import { uuid, text, ts, int, json, date } from './subscription_ai_portal_zod';
+import { sftpConfig, vanConfig } from '@/server/edi/w4/schemas';
 
 export const ediResources: ResourceDef[] = [
   {
@@ -23,8 +24,8 @@ export const ediResources: ResourceDef[] = [
         default_branch_uid: text().optional().nullable(),
         mapping: json().optional().nullable(),
         carrier_map: json().optional().nullable(),
-        sftp: json().optional().nullable(),
-        van: json().optional().nullable(),
+        sftp: sftpConfig.optional().nullable(),
+        van: vanConfig.optional().nullable(),
         setup_fee: json().optional().nullable(),
         counters: json().optional().nullable(),
         last_test: json().optional().nullable(),
@@ -43,8 +44,8 @@ export const ediResources: ResourceDef[] = [
         default_branch_uid: text().optional().nullable(),
         mapping: json().optional().nullable(),
         carrier_map: json().optional().nullable(),
-        sftp: json().optional().nullable(),
-        van: json().optional().nullable(),
+        sftp: sftpConfig.optional().nullable(),
+        van: vanConfig.optional().nullable(),
         setup_fee: json().optional().nullable(),
         counters: json().optional().nullable(),
         last_test: json().optional().nullable(),
@@ -70,6 +71,7 @@ export const ediResources: ResourceDef[] = [
   },
   {
     name: 'edi-item-maps',
+    readOnly: true,
     table: 'edi_item_map',
     resourceType: 'edi_item_map',
     cancellable: true,
@@ -100,6 +102,7 @@ export const ediResources: ResourceDef[] = [
   },
   {
     name: 'edi-documents',
+    readOnly: true,
     table: 'edi_document',
     resourceType: 'edi_document',
     cancellable: true,
@@ -140,6 +143,7 @@ export const ediResources: ResourceDef[] = [
   },
   {
     name: 'edi-acknowledgements',
+    readOnly: true,
     table: 'edi_acknowledgement',
     resourceType: 'edi_acknowledgement',
     cancellable: true,
