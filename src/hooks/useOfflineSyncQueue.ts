@@ -1,21 +1,33 @@
 "use client";
 
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import { toast } from "sonner";
-import { get, set } from "idb-keyval";
-import { PendingAction } from "./offline-sync/types";
+import type { PendingAction } from "./offline-sync/types";
 import { processEnqueue } from "./offline-sync/processEnqueue";
 import { processFlush } from "./offline-sync/processFlush";
 import { visiblePendingQueue } from "./offline-sync/pendingQueueView.logic";
+import {
+  loadQueueForScope,
+  getBroadcastChannelName,
+  withQueueLock,
+} from "./offline-sync/queueStore";
 
 export type { PendingAction };
 
-export function useOfflineSyncQueue() {
+export interface UseOfflineSyncQueueOptions {
+  authUserId?: string | null;
+  companyId?: string | null;
+  branchId?: string | null;
+}
+
+export function useOfflineSyncQueue(options?: UseOfflineSyncQueueOptions) {
+  const authUserId = options?.authUserId ?? null;
+  const companyId = options?.companyId ?? null;
+  const branchId = options?.branchId ?? null;
+
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [pendingQueue, setPendingQueue] = useState<PendingAction[]>([]);
   const [isLeader, setIsLeader] = useState<boolean>(false);
-  const [timeSync, setTimeSync] = useState<{ baseServerTime: number; basePerfTime: number } | null>(null);
-
   const isLeaderRef = useRef<boolean>(false);
 
   const updateIsLeader = (val: boolean) => {
@@ -23,12 +35,21 @@ export function useOfflineSyncQueue() {
     setIsLeader(val);
   };
 
+  const reloadQueue = useCallback(async () => {
+    try {
+      const items = await loadQueueForScope(authUserId, companyId);
+      setPendingQueue(items);
+    } catch (e) {
+      console.error("오프라인 큐 로드 에러", e);
+    }
+  }, [authUserId, companyId]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     setIsOnline(navigator.onLine);
-
-    const channel = new BroadcastChannel('offline_sync_channel');
+    const channelName = getBroadcastChannelName(authUserId, companyId);
+    const channel = new BroadcastChannel(channelName);
     let leaderHeartbeat: NodeJS.Timeout;
     let electTimeout: NodeJS.Timeout;
 
@@ -36,45 +57,25 @@ export function useOfflineSyncQueue() {
       const waitTime = Math.random() * 1000;
       electTimeout = setTimeout(() => {
         updateIsLeader(true);
-        channel.postMessage({ type: 'HEARTBEAT' });
+        channel.postMessage({ type: "HEARTBEAT" });
       }, waitTime);
     };
 
     channel.onmessage = (event) => {
-      if (event.data.type === 'HEARTBEAT') {
+      if (event.data?.type === "HEARTBEAT") {
         updateIsLeader(false);
         clearTimeout(leaderHeartbeat);
         clearTimeout(electTimeout);
-        leaderHeartbeat = setTimeout(electLeader, 3000); 
+        leaderHeartbeat = setTimeout(electLeader, 3000);
       }
     };
 
     leaderHeartbeat = setTimeout(electLeader, 1000);
 
-    const syncServerTime = async () => {
-      if (!navigator.onLine) return;
-      try {
-        const res = await fetch(window.location.origin, { method: "HEAD", cache: "no-store" });
-        const dateHeader = res.headers.get("date");
-        if (dateHeader) {
-          const sTime = new Date(dateHeader).getTime();
-          setTimeSync({ baseServerTime: sTime, basePerfTime: performance.now() });
-          localStorage.setItem("lastKnownServerTime", sTime.toString());
-        }
-      } catch (e) {
-        console.warn("Time sync fetch failed:", e);
-      }
-    };
-
-    syncServerTime();
-
     const handleOnline = () => {
       setIsOnline(true);
       toast.success("🌐 네트워크가 복구되었습니다.");
-      syncServerTime();
-      if (isLeaderRef.current) {
-        flushQueue();
-      }
+      if (isLeaderRef.current) flushQueue();
     };
 
     const handleOffline = () => {
@@ -84,83 +85,54 @@ export function useOfflineSyncQueue() {
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-    
-    const loadQueue = async () => {
-      try {
-        const savedQueue = await get("cobil_offline_sync_queue");
-        if (savedQueue) {
-          const now = Date.now();
-          const cleaned = (savedQueue as any[]).filter(q => !q._flushedAt || (now - q._flushedAt < 5000));
-          setPendingQueue(cleaned);
-        }
-      } catch (e) {
-        console.error("오프라인 큐 로드 에러", e);
-      }
-    };
-    
-    loadQueue();
+    window.addEventListener("offline_queue_updated", reloadQueue);
+
+    reloadQueue();
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && navigator.onLine) {
-         if (isLeaderRef.current) flushQueue();
+      if (document.visibilityState === "visible" && navigator.onLine && isLeaderRef.current) {
+        flushQueue();
       }
     };
-    
-    window.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pagehide', () => {
-       if (pendingQueue.length > 0) {
-         set("cobil_offline_sync_queue", pendingQueue).catch(()=>{});
-       }
-    });
+    window.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("offline_queue_updated", loadQueue);
-      window.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener("offline_queue_updated", reloadQueue);
+      window.removeEventListener("visibilitychange", handleVisibilityChange);
       channel.close();
       clearTimeout(leaderHeartbeat);
       clearTimeout(electTimeout);
     };
-  }, []);
-
-  useEffect(() => {
-    if (!isLeader || !isOnline) return;
-
-    if (pendingQueue.length > 0) {
-      flushQueue();
-    }
-
-    const intervalId = setInterval(() => {
-      get("cobil_offline_sync_queue").then((q) => {
-        if (q && q.length > 0) {
-          flushQueue();
-        }
-      });
-    }, 30000);
-
-    return () => clearInterval(intervalId);
-  }, [isLeader, isOnline]);
+  }, [authUserId, companyId, reloadQueue]);
 
   const enqueueAction = async (action: Omit<PendingAction, "id" | "timestamp">) => {
-    if (typeof window !== "undefined" && navigator.locks) {
-      await navigator.locks.request('cobil_offline_sync_lock', async () => {
-        await processEnqueue(action, pendingQueue, setPendingQueue);
+    await withQueueLock(authUserId, companyId, async () => {
+      await processEnqueue(action, pendingQueue, setPendingQueue, {
+        authUserId,
+        companyId,
+        branchId,
       });
-    } else {
-      await processEnqueue(action, pendingQueue, setPendingQueue);
-    }
+    });
   };
 
   const flushQueue = async () => {
-    if (typeof window !== "undefined" && navigator.locks) {
-      await navigator.locks.request('cobil_offline_sync_lock', async () => {
-        await processFlush(setPendingQueue);
-      });
-    } else {
-      await processFlush(setPendingQueue);
-    }
+    await withQueueLock(authUserId, companyId, async () => {
+      await processFlush(setPendingQueue, { authUserId, companyId });
+    });
   };
+
+  useEffect(() => {
+    if (!isLeader || !isOnline) return;
+    if (pendingQueue.length > 0) flushQueue();
+    const intervalId = setInterval(() => {
+      loadQueueForScope(authUserId, companyId).then((q) => {
+        if (q && q.length > 0) flushQueue();
+      });
+    }, 30000);
+    return () => clearInterval(intervalId);
+  }, [isLeader, isOnline, authUserId, companyId]);
 
   const visibleQueue = useMemo(() => visiblePendingQueue(pendingQueue), [pendingQueue]);
 
@@ -169,6 +141,6 @@ export function useOfflineSyncQueue() {
     pendingQueue: visibleQueue,
     pendingQueueCount: visibleQueue.length,
     enqueueAction,
-    flushQueue
+    flushQueue,
   };
 }

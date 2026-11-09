@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import net from 'node:net';
+import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import dotenv from 'dotenv';
 
@@ -11,6 +12,22 @@ if (fs.existsSync(envPath)) {
   for (const k in envConfig) {
     process.env[k] = envConfig[k];
   }
+}
+
+// Fallback Firebase dummy credentials to satisfy legacy layout components during local E2E
+process.env.NEXT_PUBLIC_FIREBASE_API_KEY ??= 'fake-emulator-key';
+process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ??= 'demo-cobil-e2e';
+process.env.FIREBASE_PROJECT_ID ??= 'demo-cobil-e2e';
+process.env.FIREBASE_CLIENT_EMAIL ??= 'e2e-service-account@demo-cobil-e2e.iam.gserviceaccount.com';
+process.env.NEXT_PUBLIC_USE_EMULATORS ??= '1';
+
+if (!process.env.FIREBASE_PRIVATE_KEY) {
+  const { privateKey } = crypto.generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  });
+  process.env.FIREBASE_PRIVATE_KEY = privateKey;
 }
 
 const isWindows = process.platform === 'win32';
@@ -105,12 +122,15 @@ async function main() {
     await waitForPort(3000);
     await warmupRoute('http://127.0.0.1:3000/ko/login');
     await warmupRoute('http://127.0.0.1:3000/api/v2/r/employment-contracts');
+    await warmupRoute('http://127.0.0.1:3000/ko/hr/contracts');
     process.env.E2E_BASE_URL = 'http://127.0.0.1:3000';
 
     console.log('Running Playwright tests...');
+    const testFile = process.argv[2] ?? 'tests/e2e/auth_swap.spec.ts';
+    const extraArgs = process.argv[2] ? process.argv.slice(3) : [];
     const testResult = spawnSync(
       npxCmd,
-      ['playwright', 'test', 'tests/e2e/spike_auth.spec.ts', '--project=chromium', ...process.argv.slice(2)],
+      ['playwright', 'test', testFile, '--project=chromium', ...extraArgs],
       {
         shell: true,
         stdio: 'inherit',

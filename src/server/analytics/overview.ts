@@ -4,12 +4,6 @@ import { checkAnalyticsAuthz } from './authz';
 import { EXCLUDED_SALES_ORDER_STATUSES } from './status';
 import type { OverviewResponse, DailyOverviewPoint } from './types';
 
-// 취소·반려 수주 제외 규칙 대응표:
-// 옛 Firestore 상태: 'CANCELLED', 'CANCELED', 'REJECTED' (EXCLUDED_SALES_STATUSES)
-// 새 Postgres sales_order.status: 'DRAFT', 'APPROVED', 'PARTIALLY_FULFILLED', 'FULFILLED', 'CANCELLED'
-// 대응: 'CANCELLED' -> 제외, 나머지 ('DRAFT', 'APPROVED', 'PARTIALLY_FULFILLED', 'FULFILLED') -> 포함
-// 또한 cancelled_at IS NOT NULL 인 경우도 제외.
-
 export async function getOverviewAnalytics(
   client: PoolClient,
   companyId: string,
@@ -19,6 +13,7 @@ export async function getOverviewAnalytics(
 ): Promise<OverviewResponse> {
   const authz = await checkAnalyticsAuthz(client, companyId, memberId, branchId);
   const kst = parseKstMonth(monthParam);
+  const effectiveBranch = authz.isBranchUser ? branchId : null;
 
   // 1. 월 전체 수주 집계
   const salesRes = await client.query(
@@ -27,10 +22,11 @@ export async function getOverviewAnalytics(
        count(*)::int AS count
      FROM app.sales_order
      WHERE company_id = $1
+       AND ($5::uuid IS NULL OR branch_id = $5::uuid)
        AND cancelled_at IS NULL
        AND NOT (status = ANY($4::text[]))
        AND created_at >= $2 AND created_at < $3`,
-    [companyId, kst.startUtc, kst.endUtc, EXCLUDED_SALES_ORDER_STATUSES]
+    [companyId, kst.startUtc, kst.endUtc, EXCLUDED_SALES_ORDER_STATUSES, effectiveBranch]
   );
   const salesTotal = salesRes.rows[0]?.total ?? '0';
   const salesCount = salesRes.rows[0]?.count ?? 0;
@@ -42,11 +38,12 @@ export async function getOverviewAnalytics(
        coalesce(sum(total_amount_krw), 0)::text AS day_total
      FROM app.sales_order
      WHERE company_id = $1
+       AND ($5::uuid IS NULL OR branch_id = $5::uuid)
        AND cancelled_at IS NULL
        AND NOT (status = ANY($4::text[]))
        AND created_at >= $2 AND created_at < $3
      GROUP BY 1`,
-    [companyId, kst.startUtc, kst.endUtc, EXCLUDED_SALES_ORDER_STATUSES]
+    [companyId, kst.startUtc, kst.endUtc, EXCLUDED_SALES_ORDER_STATUSES, effectiveBranch]
   );
   const salesDailyMap = new Map<string, string>();
   for (const row of salesDailyRes.rows) {
@@ -66,11 +63,12 @@ export async function getOverviewAnalytics(
        FROM app.expense_claim ec
        JOIN app.expense_line el ON el.expense_claim_id = ec.id
        WHERE ec.company_id = $1
+         AND ($4::uuid IS NULL OR ec.branch_id = $4::uuid)
          AND ec.cancelled_at IS NULL
          AND el.cancelled_at IS NULL
          AND ec.status NOT IN ('REJECTED', 'CANCELLED')
          AND ec.created_at >= $2 AND ec.created_at < $3`,
-      [companyId, kst.startUtc, kst.endUtc]
+      [companyId, kst.startUtc, kst.endUtc, effectiveBranch]
     );
     expTotal = expRes.rows[0]?.total ?? '0';
     expCount = expRes.rows[0]?.count ?? 0;
@@ -82,12 +80,13 @@ export async function getOverviewAnalytics(
        FROM app.expense_claim ec
        JOIN app.expense_line el ON el.expense_claim_id = ec.id
        WHERE ec.company_id = $1
+         AND ($4::uuid IS NULL OR ec.branch_id = $4::uuid)
          AND ec.cancelled_at IS NULL
          AND el.cancelled_at IS NULL
          AND ec.status NOT IN ('REJECTED', 'CANCELLED')
          AND ec.created_at >= $2 AND ec.created_at < $3
        GROUP BY 1`,
-      [companyId, kst.startUtc, kst.endUtc]
+      [companyId, kst.startUtc, kst.endUtc, effectiveBranch]
     );
     for (const row of expDailyRes.rows) {
       expDailyMap.set(row.day_str, row.day_total);
