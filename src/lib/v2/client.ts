@@ -56,7 +56,6 @@ export async function v2Fetch<T = unknown>(path: string, init: V2RequestInit = {
   init.signal?.throwIfAborted();
   if (!session) throw new V2Error('UNAUTHENTICATED');
   const current = async () => {
-    init.signal?.throwIfAborted();
     if (version !== scopeVersion) throw new V2Error(409, 'SCOPE_CHANGED');
     await assertCurrentSession(session);
   };
@@ -73,6 +72,7 @@ export async function v2Fetch<T = unknown>(path: string, init: V2RequestInit = {
   let retryBody = request.body;
   if (request.body instanceof ReadableStream) [firstBody, retryBody] = request.body.tee();
   await current();
+  init.signal?.throwIfAborted();
   let response = await fetch(path, { ...request, body: firstBody, method, headers });
   await current();
   if (response.status === 401) {
@@ -92,6 +92,7 @@ export async function v2Fetch<T = unknown>(path: string, init: V2RequestInit = {
       throw original;
     }
     await current();
+    init.signal?.throwIfAborted();
     headers.set('Authorization', `Bearer ${renewed.token}`);
     response = await fetch(path, { ...request, body: retryBody, method, headers });
     await current();

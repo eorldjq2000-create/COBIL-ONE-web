@@ -29,7 +29,7 @@ describe('PGR4-I invitation acceptance API', () => {
 
   it('requires a valid Bearer JWT and a signed email before making any writes', async () => {
     const before = await writeCounts(env);
-    const jwt = await createTestToken(crypto.randomUUID());
+    const jwt = await createTestToken(crypto.randomUUID(), { email: 'signed@example.test' });
     for (const authorization of [undefined, 'Bearer invalid', `Bearer ${jwt}`]) {
       const response = await acceptInvite(new Request('http://localhost/api/v2/invites/accept', {
         method: 'POST', headers: authorization ? { authorization } : {},
@@ -37,6 +37,12 @@ describe('PGR4-I invitation acceptance API', () => {
       }));
       expect(response.status).toBe(authorization === `Bearer ${jwt}` ? 400 : 401);
     }
+    const unverified = await createTestToken(crypto.randomUUID());
+    const unverifiedResponse = await acceptInvite(new Request('http://localhost/api/v2/invites/accept', {
+      method: 'POST', headers: { authorization: `Bearer ${unverified}` },
+      body: JSON.stringify({ token: 'a'.repeat(43), display_name: 'Name' }),
+    }));
+    expect(unverifiedResponse.status).toBe(401);
     expect(await writeCounts(env)).toEqual(before);
   });
 

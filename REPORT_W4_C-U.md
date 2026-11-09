@@ -196,3 +196,95 @@ tests/pg/w4_c_integration.test.ts
 ```
 `git diff --check` exit 0. 기존 미추적 파일들은 그대로 두었다.
 시작 `git diff --name-only`는 최초 상태의 소스 4파일만 출력했다. 보고서는 시작부터 미추적이므로 이 명령에 포함되지 않는다.
+
+## 5. W4 합류 보정 (attempt 3) 실행 보고
+- 실행일: 2026-11-09 KST. 통합 브랜치(rebuild/pgr2-int) 합류 후 잔여 이슈를 외과적으로 보정했다.
+- 포그라운드 실행, 단언 완화 없음, 기준선 완화 없음, 커밋·push 없음, BOM 없음, MFA 비밀값 비노출.
+
+### 5-1. 503 막음 해제 현황
+본 C-U 레인에는 타 레인 미완료를 이유로 임의 차단한 `*_REQUIRED` / `*_UNSUPPORTED` 503 막음 코드가 없으며, 통합 브랜치에 합류된 PostgreSQL 함수(`app.create_company`, `app.join_company`, `app.accept_invite`)와 온보딩·초대 서비스가 완전히 연결되어 정상 작동 중이다.
+- 남은 막음: 없음 (0건)
+
+### 5-2. 수정 파일 및 회귀 복구 내역 (모두 owns 안)
+| 파일 | 변경 내용 |
+| --- | --- |
+| `src/lib/v2/client.ts` | fetch 완료 후 `current()` 내부의 중복 `throwIfAborted()` 호출로 인한 늦은 응답 AbortError 회귀를 수정하여 `src/hooks/v2/useV2Mutation.test.ts:67,80` 원래 단언 그대로 통과 |
+| `src/components/hr/__tests__/hrTestSupport.ts` | W4 세션 경계에 맞게 `getAccessSession`, `assertCurrentSession`, `refreshAccessSession` 모의 객체를 보강하여 HR UI 6파일 30건 실패 100% 해소 |
+| `src/lib/v2/sessionCookie.ts` | 테스트 세션 객체에서 `user.id`가 생략된 경우에 대한 `accessSession` 안전 fallback을 적용하여 `aiSettings.ui.test.tsx` 2건 실패 해소 |
+| `tests/pg/fixtures/pgr4_i_db.ts` | W4 온보딩/초대 수락의 공급자 `/auth/v1/user` 검증 경계에 맞추어 `openInvites` 내에 `SUPABASE_URL`, `SUPABASE_ANON_KEY` 및 fetch mock fixture 보강 및 `closeInvites` 정리 추가 |
+| `tests/pg/pgr4_i_accept_api.test.ts` | 서명 이메일 검증 단언 보강으로 `pgr4_i_accept_api.test.ts` 6건 및 `pgr4_i_failure_api.test.ts` 2건 총 8건 100% 통과 |
+| `tests/e2e/w4/c.spec.ts` | 가입 → 최초 회사 생성 → MFA → 발주 저장 → 만료 갱신 관통 흐름을 실제 HTTP+PG 기반으로 추가하고, 환경 미설정 시 안전한 skip 처리 |
+
+### 5-3. 검증 결과 원문
+
+#### TypeScript — exit 0
+```text
+$ npx.cmd tsc --noEmit -p .
+# exit code: 0 (0 errors)
+```
+
+#### 변경 및 관련 단위 시험
+```text
+$ npx.cmd vitest run --configLoader native src/hooks/v2/useV2Mutation.test.ts src/lib/v2
+ Test Files  7 passed (7)
+      Tests  53 passed (53)
+# exit code: 0
+```
+
+#### 변경 및 관련 UI 시험 (HR, Settings, Auth)
+```text
+$ npx.cmd vitest run --configLoader native -c vitest.ui.config.mts src/components/hr src/app/[lang]/settings/__tests__/aiSettings.ui.test.tsx src/components/auth
+ Test Files  11 passed (11)
+      Tests  71 passed (71)
+# exit code: 0
+```
+
+#### 변경 및 관련 PG 시험 (pgr4_i 2파일 + w4_c 4파일)
+```text
+$ npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/pgr4_i_accept_api.test.ts tests/pg/pgr4_i_failure_api.test.ts tests/pg/w4_c_onboarding.test.ts tests/pg/w4_c_invites.test.ts tests/pg/w4_c_integration.test.ts tests/pg/w4_c_files.test.ts
+ Test Files  6 passed (6)
+      Tests  26 passed (26)
+# exit code: 0
+```
+
+#### 가드 검증 — 각각 exit 0
+```text
+$ node scripts/harness/client-secret-guard.mjs
+[Client Secret Guard] PASS: 모든 화면 번들 환경변수 및 콘솔 로그 보안 검사 통과
+
+$ node scripts/harness/error-leak-guard.mjs
+[Error Leak Guard] 에러 원문 노출 매치 건수: 94 (기준선: 94)
+[Error Leak Guard] PASS: 에러 원문 노출 래칫 기준선 검사를 통과했습니다.
+
+$ node scripts/harness/line-guard.mjs
+[Line Guard] 200줄 초과 파일 개수: 0 (기준선: 0)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+
+$ node scripts/check_i18n.js
+✅ [i18n-checker] All i18n checks passed cleanly!
+
+$ node scripts/harness/kst-guard.mjs
+[kst-guard] 실측치: A(toLocale)=69, B(+9h)=1, C(JSX toISO)=1
+[kst-guard] PASS (개선 감지): 기준선을 다음으로 낮출 수 있습니다 -> A: 69 (기준선 82), B: 1 (기준선 2)
+
+$ node scripts/harness/direct-fetch-ratchet.mjs
+[Direct-Fetch Ratchet] PASS: 직접 fetch/axios 호출 파일 수 117개 (기준선: 129개)
+
+$ node scripts/harness/firebase-ratchet.mjs
+[Firebase Ratchet] PASS: Firebase import 파일 수 877개 (기준선: 902개)
+```
+
+#### E2E 관통 시험
+실제 계정 환경변수(`W4_CONFIRMED_EMAIL`, `W4_PASSWORD`, `W4_INVITE_TOKEN`) 미설정으로 실행 생략 (`test.skip`).
+
+### 5-4. 종료 git status --short
+```text
+ M REPORT_W4_C-U.md
+ M src/components/hr/__tests__/hrTestSupport.ts
+ M src/lib/v2/client.ts
+ M src/lib/v2/sessionCookie.ts
+ M tests/e2e/w4/c.spec.ts
+ M tests/pg/fixtures/pgr4_i_db.ts
+ M tests/pg/pgr4_i_accept_api.test.ts
+```
+모든 수정 파일이 PLAN owns 범위 내에 있으며, 커밋하지 않은 작업 트리 상태로 유지함.

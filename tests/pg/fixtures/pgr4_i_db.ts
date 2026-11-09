@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import * as jose from 'jose';
 import { Client } from 'pg';
 import { migrate } from '../../../scripts/db/migrate.mjs';
 import { closePool, setPool } from '../../../src/server/db/pool';
@@ -11,8 +12,45 @@ export interface InviteEnv {
   seed: SeedData;
 }
 
+let restoreFetch: (() => void) | null = null;
+let savedSupabaseUrl: string | undefined;
+let savedSupabaseAnonKey: string | undefined;
+
 export async function openInvites(): Promise<InviteEnv> {
   await setupAuthEnv();
+  savedSupabaseUrl = process.env.SUPABASE_URL;
+  savedSupabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+  process.env.SUPABASE_URL = process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321';
+  process.env.SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY ?? 'fixture-public-key';
+
+  if (!restoreFetch) {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/auth/v1/user')) {
+        const auth = new Headers(init?.headers).get('authorization');
+        if (auth?.startsWith('Bearer ')) {
+          try {
+            const claims = jose.decodeJwt(auth.slice(7));
+            if (claims.sub && claims.email) {
+              return Response.json({
+                id: claims.sub,
+                email: claims.email,
+                email_confirmed_at: '2026-01-01T00:00:00Z',
+              });
+            }
+          } catch {}
+        }
+        return Response.json({ error: 'unauthorized' }, { status: 401 });
+      }
+      return originalFetch(input, init);
+    };
+    restoreFetch = () => {
+      globalThis.fetch = originalFetch;
+      restoreFetch = null;
+    };
+  }
+
   const database = `cobil_pgtest_pgr4_i_${crypto.randomBytes(6).toString('hex')}`;
   const control = new Client({ ...adminConfig, database: 'postgres' });
   await control.connect();
@@ -50,6 +88,11 @@ async function dropInviteDb(database: string): Promise<void> {
 
 export async function closeInvites(env?: InviteEnv): Promise<void> {
   await closePool();
+  if (savedSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
+  else process.env.SUPABASE_URL = savedSupabaseUrl;
+  if (savedSupabaseAnonKey === undefined) delete process.env.SUPABASE_ANON_KEY;
+  else process.env.SUPABASE_ANON_KEY = savedSupabaseAnonKey;
+  if (restoreFetch) restoreFetch();
   if (!env) return;
   await env.admin.end();
   await dropInviteDb(env.database);
