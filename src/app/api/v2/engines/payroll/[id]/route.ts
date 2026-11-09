@@ -20,8 +20,9 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ): Promise<Response> {
   const params = await context.params;
-  if (!uuid.safeParse(params.id).success) return Response.json({ error: { code: 'INVALID_ID' } }, { status: 400 });
-  const res = await route(req, context);
+  const res = uuid.safeParse(params.id).success
+    ? await route(req, context)
+    : Response.json({ error: { code: 'INVALID_ID' } }, { status: 400 });
   res.headers.set('cache-control', 'private, no-store');
   return res;
 }
