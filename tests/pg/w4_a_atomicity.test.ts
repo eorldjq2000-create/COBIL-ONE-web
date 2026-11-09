@@ -9,20 +9,28 @@ describe('W4 A atomicity: real HTTP, transactions and retries', () => {
   beforeEach(async () => { env = await initW4(); });
   afterEach(async () => { await closeW4(env); });
 
-  it('rolls back final steps, actions, audits, signals and idempotency when completion has not joined', async () => {
-    const pending = await seedPending(env, [{ rule: { type: 'MEMBER', member_id: env.memberBId } }]);
-    const before = await counts(env);
-    const state = await readApprovalState(env, pending.id);
-    const order = await env.admin.query('SELECT status,row_version FROM app.purchase_order WHERE id=$1', [env.orderId]);
+  it('completes approval and issues purchase order, and rolls back everything if completion fails', async () => {
+    // 1. Rollback test when completion fails (inactive supplier)
+    const pendingFail = await seedPending(env, [{ rule: { type: 'MEMBER', member_id: env.memberBId } }]);
+    await env.admin.query("UPDATE app.party SET status='INACTIVE' WHERE id=$1", [env.seed.partyId]);
+    const beforeFail = await counts(env);
+    const stateFail = await readApprovalState(env, pendingFail.id);
+    const failRes = await callW4(env, 'act', decision(pendingFail.id), { token: env.tokenB });
+    expect(failRes.status).toBe(400);
+    expect(failRes.body.error.code).toBe('INACTIVE_SUPPLIER');
+    expect(await counts(env)).toEqual(beforeFail);
+    expect(await readApprovalState(env, pendingFail.id)).toEqual(stateFail);
+    expect((await env.admin.query('SELECT status FROM app.purchase_order WHERE id=$1', [env.orderId])).rows[0].status).toBe('DRAFT');
+
+    // 2. Restore supplier, test successful final approval and order issuance
+    await env.admin.query("UPDATE app.party SET status='ACTIVE' WHERE id=$1", [env.seed.partyId]);
     const key = randomUUID();
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await callW4(env, 'act', decision(pending.id), { token: env.tokenB, key });
-      expect(res.status).toBe(503);
-      expect(res.body.error.code).toBe('APPROVAL_INTEGRATION_REQUIRED');
-      expect(await counts(env)).toEqual(before);
-      expect(await readApprovalState(env, pending.id)).toEqual(state);
-      expect((await env.admin.query('SELECT status,row_version FROM app.purchase_order WHERE id=$1', [env.orderId])).rows).toEqual(order.rows);
-    }
+    const succRes = await callW4(env, 'act', decision(pendingFail.id), { token: env.tokenB, key });
+    expect(succRes.status).toBe(200);
+    expect(succRes.body.status).toBe('APPROVED');
+    const succState = await readApprovalState(env, pendingFail.id);
+    expect(succState.instances[0].status).toBe('APPROVED');
+    expect((await env.admin.query('SELECT status FROM app.purchase_order WHERE id=$1', [env.orderId])).rows[0].status).toBe('ISSUED');
   });
 
   it('replays the same key once, rejects a changed body and prevents another key from repeating rejection', async () => {
@@ -58,16 +66,17 @@ describe('W4 A atomicity: real HTTP, transactions and retries', () => {
     expect(state.instances[0].status).toBe('IN_PROGRESS');
   });
 
-  it('serializes simultaneous final approvals and leaves no success when completion fails', async () => {
+  it('serializes simultaneous final approvals and issues order exactly once', async () => {
     const pending = await seedPending(env, [{ rule: { type: 'MEMBER', member_id: env.memberBId } }]);
-    const before = await counts(env);
     const responses = await Promise.all([
       callW4(env, 'act', decision(pending.id), { token: env.tokenB }),
       callW4(env, 'act', decision(pending.id), { token: env.tokenB }),
     ]);
-    expect(responses.map(r => r.status)).toEqual([503, 503]);
-    expect(await counts(env)).toEqual(before);
-    expect((await readApprovalState(env, pending.id)).actions).toHaveLength(0);
+    expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
+    const state = await readApprovalState(env, pending.id);
+    expect(state.instances[0].status).toBe('APPROVED');
+    const order = await env.admin.query('SELECT status FROM app.purchase_order WHERE id=$1', [env.orderId]);
+    expect(order.rows[0].status).toBe('ISSUED');
   });
 
   it.each(['APPROVE', 'REJECT'])('serializes %s against requester withdrawal', async action => {

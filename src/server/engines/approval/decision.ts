@@ -131,6 +131,7 @@ export async function processActDecision(ctx: RouteContext<ActApprovalInput>, in
     );
     return updateInstance(ctx, instance, 'IN_PROGRESS');
   }
-  await completeApproval(ctx, instance, source, action.rows[0].id);
-  return updateInstance(ctx, instance, 'APPROVED');
+  const res = await updateInstance(ctx, instance, 'APPROVED');
+  await completeApproval(ctx, { ...instance, status: 'APPROVED' }, source, action.rows[0].id);
+  return res;
 }

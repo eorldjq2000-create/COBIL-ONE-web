@@ -38,12 +38,10 @@ describe('W4 A HTTP: real source validation and fail-closed integration', () => 
     expect(await counts(env)).toEqual(before);
   });
 
-  it('blocks a valid order until P completion and C freeze/access guards have joined', async () => {
-    const before = await counts(env);
+  it('accepts a valid order when P completion has joined', async () => {
     const res = await callW4(env, 'submit', submission(env));
-    expect(res.status).toBe(503);
-    expect(res.body.error.code).toBe('APPROVAL_INTEGRATION_REQUIRED');
-    expect(await counts(env)).toEqual(before);
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('IN_PROGRESS');
   });
 
   it('rejects malformed HTTP inputs rather than coercing or discarding them', async () => {
@@ -79,7 +77,7 @@ describe('W4 A HTTP: real source validation and fail-closed integration', () => 
     expect(currency.body.error.code).toBe('SOURCE_CURRENCY_UNSUPPORTED');
   });
 
-  it.each(['STOCKTAKE', 'EXPENSE', 'PAYROLL', 'GENERIC_DOC'])('blocks unjoined %s sources rather than approving no-op work', async documentType => {
+  it.each(['EXPENSE', 'PAYROLL', 'GENERIC_DOC'])('blocks unjoined %s sources rather than approving no-op work', async documentType => {
     const before = await counts(env);
     const res = await callW4(env, 'submit', { ...submission(env), document_type: documentType });
     expect(res.status).toBe(503);

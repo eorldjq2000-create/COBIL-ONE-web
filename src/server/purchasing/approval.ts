@@ -31,7 +31,7 @@ export async function processApprovedOrder(
     throw new HttpError(400, 'APPROVAL_NOT_GRANTED', '최종 승인되지 않은 결재입니다');
   }
 
-  if (inst.document_type !== 'PO' || inst.document_id !== orderId) {
+  if ((inst.document_type !== 'PO' && inst.document_type !== 'PURCHASE_ORDER') || inst.document_id !== orderId) {
     throw new HttpError(400, 'DOCUMENT_MISMATCH', '결재 대상 문서 정보가 일치하지 않습니다');
   }
 

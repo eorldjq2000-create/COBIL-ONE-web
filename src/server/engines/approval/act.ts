@@ -38,7 +38,8 @@ export async function actApproval(ctx: RouteContext<ActApprovalInput>) {
     throw new HttpError(409, 'APPROVAL_SNAPSHOT_INVALID', '결재 증거를 새로 생성해 주세요');
   }
   if (input.action === 'WITHDRAW') {
-    requirePermission(actor, companyId, source.branch_id, 'submit', 'purchase_order', source.owner_id);
+    const resType = (source.document_type === 'STOCKTAKE' || source.document_type === 'inventory_count') ? 'inventory_count' : 'purchase_order';
+    requirePermission(actor, companyId, source.branch_id, 'submit', resType, source.owner_id);
     if (instance.requester_id !== memberId) throw new HttpError(403, 'FORBIDDEN', '기안자만 회수할 수 있습니다');
     const approved = await client.query<{ count: number }>(
       `SELECT count(*)::int AS count FROM app.approval_step_instance

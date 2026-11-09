@@ -64,7 +64,51 @@ export function requirePermission(actor: Actor, companyId: string, branchId: str
 }
 
 export async function lockSource(ctx: RouteContext, documentType: string, documentId: string): Promise<Source> {
-  if (documentType !== 'PURCHASE_ORDER') {
+  if (documentType === 'STOCKTAKE' || documentType === 'inventory_count') {
+    const result = await ctx.client.query<{
+      id: string; row_version: number; branch_id: string | null; created_by: string | null; status: string;
+    }>(
+      `SELECT id,row_version,branch_id,created_by,status
+       FROM app.inventory_count WHERE company_id=$1 AND id=$2 AND cancelled_at IS NULL FOR UPDATE`,
+      [ctx.companyId, documentId],
+    );
+    let row = result.rows[0];
+    if (!row && ctx.branchId) {
+      const saved = await ctx.client.query<{ val: string }>("SELECT current_setting('app.company_wide', true) AS val");
+      await ctx.client.query("SELECT set_config('app.company_wide', 'true', true)");
+      try {
+        const probe = await ctx.client.query<{ branch_id: string | null }>(
+          `SELECT branch_id FROM app.inventory_count WHERE company_id=$1 AND id=$2 AND cancelled_at IS NULL`,
+          [ctx.companyId, documentId],
+        );
+        if (probe.rows[0] && probe.rows[0].branch_id !== ctx.branchId) {
+          throw new HttpError(403, 'SOURCE_BRANCH_MISMATCH', '원문 지점을 확인해 주세요');
+        }
+      } finally {
+        await ctx.client.query("SELECT set_config('app.company_wide', $1, true)", [saved.rows[0]?.val || 'false']);
+      }
+    }
+    if (!row) throw new HttpError(404, 'SOURCE_NOT_FOUND', '원문을 찾을 수 없습니다');
+    if (ctx.branchId && row.branch_id !== ctx.branchId) throw new HttpError(403, 'SOURCE_BRANCH_MISMATCH', '원문 지점을 확인해 주세요');
+    const actor = await loadActor(ctx.client, ctx.companyId, ctx.memberId, row.branch_id);
+    requirePermission(actor, ctx.companyId, row.branch_id, 'read', 'inventory_count', row.created_by);
+    if (row.status !== 'DRAFT' && row.status !== 'COUNTING') throw new HttpError(409, 'SOURCE_NOT_EDITABLE', '상신 가능한 원문 상태가 아닙니다');
+    const lines = await ctx.client.query<{ id: string; row_version: number }>(
+      `SELECT id,row_version FROM app.inventory_count_line
+       WHERE company_id=$1 AND inventory_count_id=$2 AND cancelled_at IS NULL ORDER BY id FOR UPDATE`,
+      [ctx.companyId, documentId],
+    );
+    if (!lines.rows.length) {
+      throw new HttpError(409, 'SOURCE_AMOUNT_INVALID', '원문 행을 확인해 주세요');
+    }
+    return {
+      document_type: documentType, id: row.id, version: Number(row.row_version),
+      branch_id: row.branch_id, owner_id: row.created_by, amount_krw: '0',
+      currency_code: 'KRW', lines: lines.rows.map(line => ({ id: line.id, row_version: Number(line.row_version) })),
+      attachments: [],
+    };
+  }
+  if (documentType !== 'PURCHASE_ORDER' && documentType !== 'PO') {
     throw new HttpError(503, 'APPROVAL_SOURCE_UNSUPPORTED', '원문 담당자의 결재 연계가 필요합니다');
   }
   const result = await ctx.client.query<{

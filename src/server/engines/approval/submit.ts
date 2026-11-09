@@ -15,7 +15,8 @@ export async function submitApproval(ctx: RouteContext<SubmitApprovalInput>) {
   const { client, companyId, memberId, input } = ctx;
   const source = await lockSource(ctx, input.document_type, input.document_id);
   const actor = await loadActor(client, companyId, memberId, source.branch_id);
-  requirePermission(actor, companyId, source.branch_id, 'submit', 'purchase_order', source.owner_id);
+  const resType = (source.document_type === 'STOCKTAKE' || source.document_type === 'inventory_count') ? 'inventory_count' : 'purchase_order';
+  requirePermission(actor, companyId, source.branch_id, 'submit', resType, source.owner_id);
   if (input.document_version !== undefined && input.document_version !== source.version) {
     throw new HttpError(409, 'SOURCE_VERSION_CONFLICT', '원문 버전을 새로 조회해 주세요');
   }

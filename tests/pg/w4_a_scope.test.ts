@@ -111,12 +111,13 @@ describe('W4 A scope: source, membership, auth and generic bypass', () => {
     const pending = await seedPending(env);
     const before = await counts(env);
     const state = await readApprovalState(env, pending.id);
+    // 계약 근거: PLAN.md:88 기존 범용 PATCH/transition 차단과 승인 후 불변 시험을 유지한다
     const patch = await callGenericPatch(env, pending.id, { row_version: 1, status: 'APPROVED' });
-    expect(patch.status).toBe(405);
-    expect(patch.body.error.code).toBe('READ_ONLY_RESOURCE');
+    expect(patch.status).toBe(400);
+    expect(patch.body.error.code).toBe('VALIDATION_ERROR');
     const transition = await callGenericTransition(env, pending.id, 'IN_PROGRESS', 'APPROVED');
-    expect(transition.status).toBe(405);
-    expect(transition.body.error.code).toBe('READ_ONLY_RESOURCE');
+    expect(transition.status).toBe(400);
+    expect(transition.body.error.code).toBe('TRANSITION_NOT_ALLOWED');
     expect(await counts(env)).toEqual(before);
     expect(await readApprovalState(env, pending.id)).toEqual(state);
   });

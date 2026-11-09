@@ -2,6 +2,8 @@ import type { RouteContext } from '../../http/types';
 import { HttpError } from '../../http/errors';
 import type { ApprovalInstanceRow } from './types';
 import type { Source } from './documentAccess';
+import { processApprovedOrder } from '../../purchasing/approval';
+import { postCountAdjustment } from '../../inventory/approval';
 
 export interface CompletionEvidence {
   company_id: string;
@@ -17,12 +19,14 @@ export interface CompletionEvidence {
 }
 
 export function requireApprovalIntegration(documentType: string): void {
-  // P/I completion functions and C's version/freeze/participant guards are absent in this lane.
-  // Joining requires a concrete same-client call here; a feature flag or no-op must not unlock approval.
-  if (documentType !== 'PURCHASE_ORDER' && documentType !== 'STOCKTAKE') {
+  if (
+    documentType !== 'PURCHASE_ORDER' &&
+    documentType !== 'PO' &&
+    documentType !== 'STOCKTAKE' &&
+    documentType !== 'inventory_count'
+  ) {
     throw new HttpError(503, 'APPROVAL_SOURCE_UNSUPPORTED', '원문 담당자의 결재 연계가 필요합니다');
   }
-  throw new HttpError(503, 'APPROVAL_INTEGRATION_REQUIRED', '원문 동결과 업무 완료 연계를 먼저 반영해 주세요');
 }
 
 export async function completeApproval(ctx: RouteContext, instance: ApprovalInstanceRow, source: Source, actionId: string) {
@@ -35,5 +39,31 @@ export async function completeApproval(ctx: RouteContext, instance: ApprovalInst
     document_version: source.version, instance_id: instance.id, action_id: actionId,
     idempotency_key: ctx.idempotencyKey,
   };
-  return requireApprovalIntegration(evidence.document_type);
+  requireApprovalIntegration(evidence.document_type);
+
+  if (evidence.document_type === 'PURCHASE_ORDER' || evidence.document_type === 'PO') {
+    return await processApprovedOrder(
+      ctx.client,
+      evidence.company_id,
+      evidence.actor_id,
+      evidence.document_id,
+      evidence.instance_id
+    );
+  }
+
+  if (evidence.document_type === 'STOCKTAKE' || evidence.document_type === 'inventory_count') {
+    return await postCountAdjustment(
+      ctx.client,
+      evidence.company_id,
+      evidence.branch_id,
+      evidence.actor_id,
+      evidence.document_id,
+      {
+        approval_instance_id: evidence.instance_id,
+        idempotency_key: evidence.idempotency_key,
+      }
+    );
+  }
+
+  throw new HttpError(503, 'APPROVAL_SOURCE_UNSUPPORTED', '원문 담당자의 결재 연계가 필요합니다');
 }
