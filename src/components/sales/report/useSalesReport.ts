@@ -30,8 +30,8 @@ export function useSalesReport(initialBranches: string[] = []) {
     setErrorCode(null);
     try {
       const branchParam = toBranchesParam(b);
-      const branchQuery = branchParam ? `&branches=${encodeURIComponent(branchParam)}` : '';
-      const res = await fetch(`/api/sales/report?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}${branchQuery}`);
+      const branchQuery = branchParam ? `&branch_id=${encodeURIComponent(branchParam)}` : '';
+      const res = await fetch(`/api/v2/sales/summary?date_from=${encodeURIComponent(f)}&date_to=${encodeURIComponent(t)}${branchQuery}`);
       if (res.status === 403) {
         setIsForbidden(true);
         setData(null);

@@ -108,3 +108,86 @@ export function getGradeBadgeStyle(grade?: string): GradeBadgeStyle {
       };
   }
 }
+
+export const ALLOWED_EXTRACT_FIELDS = [
+  'company_name',
+  'contact_name',
+  'email',
+  'phone',
+  'address',
+  'title',
+] as const;
+
+export type ExtractField = (typeof ALLOWED_EXTRACT_FIELDS)[number];
+
+export const DEFAULT_SELECTED_FIELDS: ExtractField[] = [
+  'company_name',
+  'contact_name',
+  'email',
+];
+
+export const NOTICE_VERSION = '2026-11-08-v1';
+
+export const FORBIDDEN_FIELDS = [
+  'ssn',
+  'resident_id',
+  'resident_number',
+  'rrn',
+  'bank_account',
+  'card_number',
+  'credit_card',
+  'account_number',
+];
+
+export interface BusinessCardOcrInput {
+  file_id?: string;
+  selected_fields?: string[];
+  notice_version?: string;
+  consent_acknowledged?: boolean;
+}
+
+export function validateBusinessCardOcrRequest(input: BusinessCardOcrInput): {
+  valid: boolean;
+  error?: string;
+} {
+  if (input.consent_acknowledged !== true) {
+    return { valid: false, error: 'CONSENT_REQUIRED' };
+  }
+  if (!input.notice_version || input.notice_version !== NOTICE_VERSION) {
+    return { valid: false, error: 'INVALID_NOTICE_VERSION' };
+  }
+  if (!input.file_id || !input.file_id.trim()) {
+    return { valid: false, error: 'FILE_REQUIRED' };
+  }
+  if (!input.selected_fields || input.selected_fields.length === 0) {
+    return { valid: false, error: 'FIELDS_REQUIRED' };
+  }
+  const hasForbidden = input.selected_fields.some((f) =>
+    FORBIDDEN_FIELDS.includes(f.toLowerCase())
+  );
+  if (hasForbidden) {
+    return { valid: false, error: 'FORBIDDEN_FIELD' };
+  }
+  return { valid: true };
+}
+
+export const OCR_MESSAGES = {
+  consentRequired: '개인정보 수집 및 처리에 동의해야 합니다.',
+  fieldsRequired: '최소 1개 이상의 추출 항목을 선택해야 합니다.',
+  ocrFailed: '명함 OCR 처리에 실패했습니다.',
+  ocrSuccess: '명함 정보가 자동으로 반영되었습니다.',
+  ocrError: '명함 OCR 처리 중 오류가 발생했습니다.',
+  closeOcr: '명함 OCR 닫기',
+  openOcr: '명함 OCR 자동입력',
+  vendorLabel: '처리 업체',
+  versionLabel: '고지 버전',
+  purposeLabel: '처리 목적',
+  purposeDesc: '영업 명함 연락처 등록을 위한 텍스트 추출',
+  retentionLabel: '보유 기간',
+  retentionDesc: '추출 즉시 원본 폐기, 추출 이력 30일 보관',
+  warningSensitive: '경고: 주민등록번호, 계좌번호, 카드번호 등 금융/식별 민감정보는 선택할 수 없으며 전송에서 제외됩니다.',
+  consentText: '개인정보 수집 및 처리 고지 내용을 확인하였으며 이에 동의합니다. (필수)',
+  extracting: '추출 중...',
+  runOcr: 'OCR 실행',
+};
+

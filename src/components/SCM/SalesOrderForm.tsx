@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect } from "react"
 import { Client, OrderItem } from "@/hooks/useSalesOrders"
-import { db } from "@/lib/firebase"
-import { collectionGroup, getDocs, limit, query, where } from "firebase/firestore"
+import { v2List } from "@/lib/v2/client"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import { Trash2, X } from "lucide-react"
@@ -47,21 +46,24 @@ export default function SalesOrderForm({ clients, onCreate, onClose, initialDraf
   const { refresh: refreshPrices } = useResolvedOrderPrices(selectedClientId, items, setItems);
 
   useEffect(() => {
-    if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
     const fetchMasterItems = async () => {
       try {
-        const iSnap = await getDocs(query(collectionGroup(db, "Items"), where("company_code", "==", cc), limit(200)));
-        const list = iSnap.docs
-          .filter(d => d.ref.path.includes('/Lists/') && d.data().is_deleted !== true)
-          .map(d => ({ id: d.id, ...d.data() } as MasterItem));
+        const res = await v2List<any>("items", { limit: 100 });
+        const list = (res.rows || []).map((d: any) => ({
+          id: d.id,
+          name: d.name,
+          item_name: d.name,
+          unit_price: Number(d.standard_cost ?? 0),
+          price: Number(d.standard_cost ?? 0),
+          spec: d.spec || "",
+        } as MasterItem));
         setMasterItems(list);
       } catch (err) {
         console.error("품목 마스터 로드 실패:", err);
       }
     };
     fetchMasterItems();
-  }, [appUser?.company_code]);
+  }, []);
 
   const handleSelectMasterItem = (idx: number, masterItemId: string) => {
     if (!masterItemId) return;
