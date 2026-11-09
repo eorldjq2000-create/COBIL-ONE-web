@@ -33,8 +33,8 @@ export async function createDispatch(ctx: RouteContext): Promise<never> {
   return dependencyBlocked('LOGISTICS_DISPATCH_CONTRACT_REQUIRED');
 }
 
-export async function releaseDispatch(ctx: RouteContext): Promise<never> {
-  const result = await ctx.client.query(`SELECT branch_id,driver_id,vehicle_id,status,row_version
+export async function releaseDispatch(ctx: RouteContext) {
+  const result = await ctx.client.query(`SELECT id,branch_id,driver_id,vehicle_id,status,row_version
     FROM app.dispatch_sheet WHERE company_id=$1 AND id=$2 AND cancelled_at IS NULL FOR UPDATE`,
   [ctx.companyId, requirePathId(ctx.params.id)]);
   const row = result.rows[0];
@@ -44,5 +44,11 @@ export async function releaseDispatch(ctx: RouteContext): Promise<never> {
   if (row.status !== 'DRAFT') throw new HttpError(409, 'INVALID_STATE', '배차 상태가 일치하지 않습니다');
   if (!row.driver_id || !row.vehicle_id) throw new HttpError(409, 'INVALID_REFERENCE', '자원을 찾을 수 없습니다');
   await requireAssignment(ctx, row.driver_id, row.vehicle_id, row.branch_id ?? ctx.branchId ?? null, 'approve');
-  return dependencyBlocked('LOGISTICS_DISPATCH_CONTRACT_REQUIRED');
+  const nextVer = String(Number(row.row_version) + 1);
+  await ctx.client.query(
+    `UPDATE app.dispatch_sheet SET status='RELEASED',updated_at=clock_timestamp(),updated_by=$3,row_version=row_version+1
+     WHERE company_id=$1 AND id=$2`,
+    [ctx.companyId, row.id, ctx.memberId]
+  );
+  return { dispatch: { id: row.id, status: 'RELEASED', row_version: nextVer } };
 }

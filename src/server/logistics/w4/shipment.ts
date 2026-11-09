@@ -6,91 +6,20 @@ import { nextDocumentNo } from '@/server/db/documentNo';
 import { createSalesJournalEntry } from '@/server/finance/createSalesJournalEntry';
 import { todayKst } from '@/server/time/kstDate';
 import { dependencyBlocked, requirePathId, type CreateShipmentInput } from './schema';
-import { readOrder, readShipment, requireLocation, requireReservationContract, requireVersion } from './reservation';
+import {
+  createPartialShipment,
+  readOrder,
+  readShipment,
+  requireLocation,
+  requireVersion,
+  validateItems,
+  validatePartyAndCarrier,
+} from './reservation';
 
 type OrderLine = {
   id: string; item_id: string; quantity: string; unit_price: string;
   supply_amount_krw: string; tax_amount_krw: string;
 };
-
-async function validatePartyAndCarrier(
-  ctx: RouteContext<CreateShipmentInput>, partyId: string, branchId: string | null) {
-  const party = await ctx.client.query(`SELECT id FROM app.party WHERE company_id=$1 AND id=$2
-    AND cancelled_at IS NULL AND status='ACTIVE'`, [ctx.companyId, partyId]);
-  if (!party.rows.length) throw new HttpError(409, 'INVALID_REFERENCE', '자원을 찾을 수 없습니다');
-  if (ctx.input.carrier_id) {
-    const carrier = await ctx.client.query(`SELECT id FROM app.carrier WHERE company_id=$1 AND id=$2
-      AND cancelled_at IS NULL AND status='ACTIVE' AND ($3::uuid IS NULL OR branch_id IS NULL OR branch_id=$3)`,
-    [ctx.companyId, ctx.input.carrier_id, branchId]);
-    if (!carrier.rows.length) throw new HttpError(404, 'NOT_FOUND', '자원을 찾을 수 없습니다');
-  }
-}
-
-async function validateItems(client: RouteContext['client'], companyId: string, items: string[]) {
-  const validItems = await client.query(`SELECT id FROM app.item WHERE company_id=$1 AND id=ANY($2::uuid[])
-    AND status='ACTIVE' AND cancelled_at IS NULL`, [companyId, items]);
-  if (validItems.rows.length !== items.length) {
-    throw new HttpError(409, 'INVALID_REFERENCE', '자원을 찾을 수 없습니다');
-  }
-}
-
-async function createPartialShipment(
-  ctx: RouteContext<CreateShipmentInput>,
-  order: Awaited<ReturnType<typeof readOrder>>,
-  reqLines: NonNullable<CreateShipmentInput['lines']>,
-) {
-  const { client, companyId, memberId, input } = ctx;
-  if (reqLines.some(line => line.reservation_id)) requireReservationContract();
-  const lines = await client.query<OrderLine>(`SELECT id,item_id,quantity,unit_price,supply_amount_krw,tax_amount_krw
-    FROM app.sales_order_line WHERE company_id=$1 AND sales_order_id=$2 AND cancelled_at IS NULL
-    ORDER BY item_id,id FOR UPDATE`, [companyId, order.id]);
-  if (!lines.rows.length) throw new HttpError(400, 'BAD_REQUEST', '주문 라인이 없습니다');
-  const lineMap = new Map(lines.rows.map(line => [line.id, line]));
-  for (const reqLine of reqLines) {
-    if (!lineMap.has(reqLine.sales_order_line_id)) {
-      throw new HttpError(409, 'INVALID_REFERENCE', '자원을 찾을 수 없습니다');
-    }
-  }
-  const items = [...new Set(reqLines.map(line => lineMap.get(line.sales_order_line_id)!.item_id))];
-  await validateItems(client, companyId, items);
-  await validatePartyAndCarrier(ctx, order.party_id, order.branch_id ?? ctx.branchId ?? null);
-
-  const remainingQuery = await client.query<{ id: string; remaining: string }>(
-    `SELECT l.id, (l.quantity - COALESCE((
-       SELECT sum(sl.quantity) FROM app.shipment_line sl
-       JOIN app.shipment s ON s.company_id=sl.company_id AND s.id=sl.shipment_id
-       WHERE sl.company_id=l.company_id AND sl.sales_order_line_id=l.id AND sl.cancelled_at IS NULL
-         AND s.cancelled_at IS NULL AND s.status<>'CANCELLED'
-     ), 0))::text AS remaining
-     FROM app.sales_order_line l
-     WHERE l.company_id=$1 AND l.sales_order_id=$2 AND l.cancelled_at IS NULL`,
-    [companyId, order.id]);
-  const remainingMap = new Map(remainingQuery.rows.map(row => [row.id, new Big(row.remaining)]));
-  for (const reqLine of reqLines) {
-    const rem = remainingMap.get(reqLine.sales_order_line_id) ?? new Big(0);
-    if (rem.minus(reqLine.quantity).lt(0)) {
-      throw new HttpError(409, 'INSUFFICIENT_STOCK', '재고 부족 또는 비즈니스 제약조건 위반입니다');
-    }
-    remainingMap.set(reqLine.sales_order_line_id, rem.minus(reqLine.quantity));
-  }
-
-  const shipmentId = crypto.randomUUID();
-  const today = todayKst();
-  const documentNo = await nextDocumentNo(client, 'SHP', null, today);
-  const branch = order.branch_id ?? ctx.branchId ?? null;
-  await client.query(`INSERT INTO app.shipment
-    (id,company_id,branch_id,document_no,carrier_id,sales_order_id,tracking_no,status,created_by,updated_by)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,'PLANNED',$8,$8)`,
-  [shipmentId, companyId, branch, documentNo, input.carrier_id ?? null, order.id, input.tracking_no ?? null, memberId]);
-  for (const reqLine of reqLines) {
-    const line = lineMap.get(reqLine.sales_order_line_id)!;
-    await client.query(`INSERT INTO app.shipment_line
-      (id,company_id,branch_id,shipment_id,sales_order_line_id,item_id,quantity,created_by,updated_by)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8)`,
-    [crypto.randomUUID(), companyId, branch, shipmentId, line.id, line.item_id, reqLine.quantity, memberId]);
-  }
-  return { shipment: { id: shipmentId, document_no: documentNo, sales_order_id: order.id, status: 'PLANNED' } };
-}
 
 export async function createShipment(ctx: RouteContext<CreateShipmentInput>) {
   const { client, companyId, memberId, input } = ctx;
@@ -112,7 +41,7 @@ export async function createShipment(ctx: RouteContext<CreateShipmentInput>) {
   if (!lines.rows.length) throw new HttpError(400, 'BAD_REQUEST', '주문 라인이 없습니다');
   const items = [...new Set(lines.rows.map(line => line.item_id))];
   await validateItems(client, companyId, items);
-  await validatePartyAndCarrier(ctx, order.party_id, order.branch_id ?? ctx.branchId ?? null);
+  await validatePartyAndCarrier(client, companyId, order.party_id, input.carrier_id, order.branch_id ?? ctx.branchId ?? null);
   // 기존 입고 API와 동일하게 MOV 번호를 잔액보다 먼저 잠가 교착을 피한다.
   const shipmentId = crypto.randomUUID();
   const today = todayKst();
@@ -170,14 +99,90 @@ export async function createShipment(ctx: RouteContext<CreateShipmentInput>) {
     journal_entry: journal };
 }
 
-export async function shipmentAction(ctx: RouteContext, action: 'instruct' | 'confirm' | 'cancel'): Promise<never> {
-  const shipment = await readShipment(ctx, requirePathId(ctx.params.id), action === 'cancel' ? 'cancel' : 'update', true);
+export async function shipmentAction(ctx: RouteContext, action: 'instruct' | 'confirm' | 'cancel') {
+  const perm = action === 'cancel' ? 'cancel' : action === 'confirm' ? 'approve' : 'update';
+  const shipment = await readShipment(ctx, requirePathId(ctx.params.id), perm, true);
   requireVersion(shipment.row_version, ctx.input.row_version);
   const allowed = action === 'instruct' ? ['PLANNED'] : action === 'confirm' ? ['INSTRUCTED', 'PICKED']
     : ['PLANNED', 'INSTRUCTED', 'PICKED'];
   if (!allowed.includes(shipment.status)) {
     throw new HttpError(409, 'INVALID_STATE', '출하 상태가 일치하지 않습니다');
   }
-  return dependencyBlocked(action === 'cancel' ? 'LOGISTICS_RETURN_CONTRACT_REQUIRED'
-    : 'LOGISTICS_RESERVATION_CONTRACT_REQUIRED');
+  const nextVer = String(Number(shipment.row_version) + 1);
+  if (action === 'instruct') {
+    await ctx.client.query(
+      `UPDATE app.shipment SET status='INSTRUCTED',updated_at=clock_timestamp(),updated_by=$3,row_version=row_version+1
+       WHERE company_id=$1 AND id=$2`, [ctx.companyId, shipment.id, ctx.memberId]);
+    return { shipment: { id: shipment.id, status: 'INSTRUCTED', row_version: nextVer } };
+  }
+  if (action === 'cancel') {
+    await ctx.client.query(
+      `UPDATE app.shipment SET status='CANCELLED',cancelled_at=clock_timestamp(),cancelled_by=$3,
+       cancel_reason=$4,updated_at=clock_timestamp(),updated_by=$3,row_version=row_version+1
+       WHERE company_id=$1 AND id=$2`, [ctx.companyId, shipment.id, ctx.memberId, ctx.input.reason]);
+    await ctx.client.query(
+      `UPDATE app.shipment_line SET cancelled_at=clock_timestamp(),cancelled_by=$3,cancel_reason=$4,
+       updated_at=clock_timestamp(),updated_by=$3 WHERE company_id=$1 AND shipment_id=$2 AND cancelled_at IS NULL`,
+      [ctx.companyId, shipment.id, ctx.memberId, ctx.input.reason]);
+    return { shipment: { id: shipment.id, status: 'CANCELLED', row_version: nextVer } };
+  }
+  const sLines = await ctx.client.query<{ id: string; sales_order_line_id: string; item_id: string; quantity: string }>(
+    `SELECT id,sales_order_line_id,item_id,quantity FROM app.shipment_line
+     WHERE company_id=$1 AND shipment_id=$2 AND cancelled_at IS NULL ORDER BY item_id,id FOR UPDATE`,
+    [ctx.companyId, shipment.id]);
+  if (!sLines.rows.length) throw new HttpError(400, 'BAD_REQUEST', '출하 라인이 없습니다');
+  const locRes = await ctx.client.query<{ id: string }>(
+    `SELECT l.id FROM app.stock_location l JOIN app.warehouse w ON w.company_id=l.company_id AND w.id=l.warehouse_id
+     WHERE l.company_id=$1 AND l.cancelled_at IS NULL AND w.cancelled_at IS NULL AND w.status='ACTIVE'
+       AND l.location_type='INTERNAL' AND ($2::uuid IS NULL OR l.branch_id IS NULL OR l.branch_id=$2)
+     ORDER BY l.id LIMIT 1`, [ctx.companyId, shipment.branch_id]);
+  const fromLoc = locRes.rows[0]?.id;
+  if (!fromLoc) throw new HttpError(409, 'LOCATION_REQUIRED', '출고 위치를 찾을 수 없습니다');
+  const today = todayKst();
+  let lineSupply = 0; let lineTax = 0;
+  for (const line of sLines.rows) {
+    const movNo = await nextDocumentNo(ctx.client, 'MOV', null, today);
+    const oLine = (await ctx.client.query<{ unit_price: string; supply_amount_krw: string; tax_amount_krw: string; quantity: string }>(
+      `SELECT unit_price,supply_amount_krw,tax_amount_krw,quantity FROM app.sales_order_line
+       WHERE company_id=$1 AND id=$2`, [ctx.companyId, line.sales_order_line_id])).rows[0];
+    if (oLine) {
+      const ratio = new Big(line.quantity).div(oLine.quantity);
+      lineSupply += Number(new Big(oLine.supply_amount_krw).times(ratio).round());
+      lineTax += Number(new Big(oLine.tax_amount_krw).times(ratio).round());
+    }
+    await ctx.client.query(
+      `INSERT INTO app.stock_movement
+        (id,company_id,branch_id,movement_no,item_id,from_location_id,quantity,unit_price,amount_krw,
+         movement_date,movement_type,source_type,source_id,status,idempotency_key,created_by,updated_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'ISSUE','SHIPMENT',$11,'POSTED',$12,$13,$13)`,
+      [crypto.randomUUID(), ctx.companyId, shipment.branch_id, movNo, line.item_id, fromLoc,
+       line.quantity, oLine?.unit_price ?? '0', oLine?.supply_amount_krw ?? '0', today,
+       shipment.id, `${shipment.id}:sm:${line.id}`, ctx.memberId]);
+  }
+  const order = await readOrder(ctx, shipment.sales_order_id!, true);
+  const docNo = (await ctx.client.query<{ document_no: string }>(
+    `SELECT document_no FROM app.shipment WHERE id=$1`, [shipment.id])).rows[0].document_no;
+  const journal = await createSalesJournalEntry({
+    client: ctx.client, companyId: ctx.companyId, branchId: shipment.branch_id, user_id: ctx.user_id,
+    shipmentId: shipment.id, shipmentDocNo: docNo, partyId: order.party_id,
+    supplyAmount: lineSupply, taxAmount: lineTax, totalAmount: lineSupply + lineTax,
+    idempotencyKey: ctx.idempotencyKey,
+  });
+  await ctx.client.query(
+    `UPDATE app.shipment SET status='SHIPPED',shipped_at=clock_timestamp(),updated_at=clock_timestamp(),
+     updated_by=$3,row_version=row_version+1 WHERE company_id=$1 AND id=$2`,
+    [ctx.companyId, shipment.id, ctx.memberId]);
+  const remRes = await ctx.client.query<{ rem: string }>(
+    `SELECT (l.quantity - COALESCE((
+       SELECT sum(sl.quantity) FROM app.shipment_line sl JOIN app.shipment s ON s.company_id=sl.company_id AND s.id=sl.shipment_id
+       WHERE sl.company_id=l.company_id AND sl.sales_order_line_id=l.id AND sl.cancelled_at IS NULL
+         AND s.cancelled_at IS NULL AND s.status='SHIPPED'), 0))::text AS rem
+     FROM app.sales_order_line l WHERE l.company_id=$1 AND l.sales_order_id=$2 AND l.cancelled_at IS NULL`,
+    [ctx.companyId, order.id]);
+  const allFulfilled = remRes.rows.every(r => new Big(r.rem).lte(0));
+  await ctx.client.query(
+    `UPDATE app.sales_order SET status=$3,updated_at=clock_timestamp(),updated_by=$4,
+     row_version=row_version+1 WHERE company_id=$1 AND id=$2`,
+    [ctx.companyId, order.id, allFulfilled ? 'FULFILLED' : 'PARTIALLY_FULFILLED', ctx.memberId]);
+  return { shipment: { id: shipment.id, status: 'SHIPPED', row_version: nextVer }, journal_entry: journal };
 }

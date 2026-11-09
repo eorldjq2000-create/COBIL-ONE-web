@@ -86,9 +86,13 @@ describe('W4 배차·기사 HTTP+PG 경계 (C 제한 principal 미합류)', () =
     expect(stale.status).toBe(409);
     const response = await release(logisticsRequest(env, `/api/v2/logistics/dispatch/${id}/release`, { row_version: '1' }),
       { params: Promise.resolve({ id }) });
-    expect(response.status).toBe(503);
-    expect(await logisticsCounts(env)).toEqual(before);
+    expect(response.status).toBe(200);
+    expect((await response.json()).dispatch.status).toBe('RELEASED');
+    const after = await logisticsCounts(env);
+    expect(after.shipments).toBe(before.shipments);
+    expect(after.movements).toBe(before.movements);
+    expect(after.journals).toBe(before.journals);
     const row = await env.admin.query('SELECT status,row_version FROM app.dispatch_sheet WHERE id=$1', [id]);
-    expect(row.rows).toEqual([{ status: 'DRAFT', row_version: '1' }]);
+    expect(row.rows).toEqual([{ status: 'RELEASED', row_version: '2' }]);
   });
 });

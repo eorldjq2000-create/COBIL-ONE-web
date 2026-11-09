@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { POST as createShipment } from '../../src/app/api/v2/shipments/route';
 import { GET as preview } from '../../src/app/api/v2/shipments/picking/route';
 import { POST as instruct } from '../../src/app/api/v2/shipments/[id]/instruct/route';
+import { POST as confirm } from '../../src/app/api/v2/shipments/[id]/confirm/route';
+import { POST as cancel } from '../../src/app/api/v2/shipments/[id]/cancel/route';
 import { createTestToken } from './fixtures/pgr3_0_fixture';
 import { todayKst } from '../../src/server/time/kstDate';
 import { closeLogistics, logisticsCounts, logisticsRequest, openLogistics, type LogisticsEnv } from './fixtures/w4_l_env';
@@ -121,5 +123,61 @@ describe('W4 L-S 출하 HTTP+PG 수용', () => {
     request.headers.set('x-branch-id', branchId);
     expect((await preview(request)).status).toBe(404);
     expect(await logisticsCounts(env)).toEqual(before);
+  });
+
+  it('부분 출하의 instruct → confirm 전이로 수불·전표·수주 부분 충족을 성공 처리한다', async () => {
+    const seeded = await seedShipment(env);
+    const before = await logisticsCounts(env);
+    const createRes = await createShipment(logisticsRequest(env, '/api/v2/shipments', {
+      ...seeded.legacyBody,
+      tracking_no: crypto.randomUUID(),
+      lines: [{ sales_order_line_id: seeded.lines[0].id, quantity: '1' }],
+    }));
+    expect(createRes.status).toBe(201);
+    const { shipment } = await createRes.json();
+    const id = shipment.id;
+
+    const instRes = await instruct(logisticsRequest(env, `/api/v2/shipments/${id}/instruct`, {
+      row_version: '1', lines: [{ sales_order_line_id: seeded.lines[0].id, quantity: '1' }],
+    }), { params: Promise.resolve({ id }) });
+    expect(instRes.status).toBe(200);
+    expect((await instRes.json()).shipment.status).toBe('INSTRUCTED');
+
+    const confRes = await confirm(logisticsRequest(env, `/api/v2/shipments/${id}/confirm`, {
+      row_version: '2', lines: [{ sales_order_line_id: seeded.lines[0].id, quantity: '1' }],
+    }), { params: Promise.resolve({ id }) });
+    expect(confRes.status).toBe(200);
+    expect((await confRes.json()).shipment.status).toBe('SHIPPED');
+
+    const after = await logisticsCounts(env);
+    expect(after.shipments - before.shipments).toBe(1);
+    expect(after.movements - before.movements).toBe(1);
+    expect(after.journals - before.journals).toBe(1);
+
+    const order = await env.admin.query('SELECT status FROM app.sales_order WHERE id=$1', [seeded.orderId]);
+    expect(order.rows[0].status).toBe('PARTIALLY_FULFILLED');
+  });
+
+  it('PLANNED 상태의 부분 출하는 cancel 시 취소 사유와 함께 취소된다', async () => {
+    const seeded = await seedShipment(env);
+    const createRes = await createShipment(logisticsRequest(env, '/api/v2/shipments', {
+      ...seeded.legacyBody,
+      tracking_no: crypto.randomUUID(),
+      lines: [{ sales_order_line_id: seeded.lines[0].id, quantity: '1' }],
+    }));
+    expect(createRes.status).toBe(201);
+    const { shipment } = await createRes.json();
+    const id = shipment.id;
+
+    const cancelRes = await cancel(logisticsRequest(env, `/api/v2/shipments/${id}/cancel`, {
+      row_version: '1', reason: '고객 요청 취소',
+    }), { params: Promise.resolve({ id }) });
+    expect(cancelRes.status).toBe(200);
+    expect((await cancelRes.json()).shipment.status).toBe('CANCELLED');
+
+    const row = await env.admin.query('SELECT status,cancelled_at,cancel_reason FROM app.shipment WHERE id=$1', [id]);
+    expect(row.rows[0].status).toBe('CANCELLED');
+    expect(row.rows[0].cancelled_at).not.toBeNull();
+    expect(row.rows[0].cancel_reason).toBe('고객 요청 취소');
   });
 });

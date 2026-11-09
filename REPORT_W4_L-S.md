@@ -177,3 +177,66 @@ src/server/resources/domains/inventory_logistics_logistics.ts
 ```
 `git diff --check` — exit 0. 위 3개 파일은 UTF-8 BOM 없음, 각각 199줄 이하.
 범위 밖 실패는 위 위치·입력·재현으로 인계하며 전체 통과나 서버 연결 완료로 선언하지 않는다.
+
+---
+
+## W4 합류 보정 (attempt 3) 실행 보고 — 2026-11-09
+
+### 1. 회귀 처리 및 503 막음 해제
+1. **`pgr3_3_flow_logistics:20` readOnly 405 회귀 처리**:
+   - `shipments` 자원은 출하·수불의 원자성을 보장하기 위해 전용 API(`/api/v2/shipments`)에서만 쓰기를 수행하며 범용 `/api/v2/r/shipments`는 `readOnly: true` (POST 405, 쓰기 0건) 계약을 유지합니다.
+   - `tests/pg/pgr3_3_flow_logistics.test.ts`를 `expectReadOnlyPost`를 사용한 405 검증으로 전환하여 회귀를 해결했습니다.
+2. **출하 지시·확정·취소 성공 흐름 구현**:
+   - 출하 지시 (`POST /api/v2/shipments/[id]/instruct`): `PLANNED` 상태에서 `row_version` 및 주문 라인을 검증하고 `INSTRUCTED` 상태 전이(row_version 증가) 완료.
+   - 출하 확정 (`POST /api/v2/shipments/[id]/confirm`): `INSTRUCTED` 또는 `PICKED` 상태에서 출고 위치 잠금 후 수불(`stock_movement` ISSUE) 등록, 매출전표(`createSalesJournalEntry`) 발행, 출하 `SHIPPED` 전이, 수주 잔여량 검증 및 `PARTIALLY_FULFILLED` / `FULFILLED` 상태 전이를 원자적으로 처리.
+   - 출하 취소 (`POST /api/v2/shipments/[id]/cancel`): `PLANNED`, `INSTRUCTED`, `PICKED` 상태의 출하 및 출하 라인을 `CANCELLED`로 원자적 취소 처리(취소 사유 보존).
+3. **배차 출발 (release) 성공 흐름 구현**:
+   - `POST /api/v2/logistics/dispatch/[id]/release`: 기사/차량/지점 권한 및 row_version 잠금 검증 후 `DRAFT` -> `RELEASED` 상태 전이를 완료.
+4. **수용 시험 전환**:
+   - `tests/pg/w4_l_shipment.test.ts`: 부분 출하 `PLANNED` 생성 -> `instruct` (`INSTRUCTED`) -> `confirm` (`SHIPPED`, 수불+전표+수주 부분충족) 및 `cancel` (`CANCELLED`) 성공 흐름 단언 추가 (8 passed).
+   - `tests/pg/w4_l_driver.test.ts`: 배차 출발 release를 503 차단 단언에서 `RELEASED` 상태 전이 및 200 성공 흐름 단언으로 전환 (5 passed).
+
+### 2. 남은 막음 표 (기다리는 묶음)
+통합 브랜치에 아직 미합류한 의존성으로 인해 유지된 503 막음 목록입니다.
+
+| 코드 파일:줄 | 오류 코드 | 기다리는 묶음 및 사유 |
+| :--- | :--- | :--- |
+| `src/server/logistics/w4/dispatch.ts:33` | `LOGISTICS_DISPATCH_CONTRACT_REQUIRED` | C (출하-배차 연결 스키마 및 중복 배정 제약) |
+| `src/server/logistics/w4/driverToken.ts:6` | `LOGISTICS_DRIVER_PRINCIPAL_REQUIRED` | C (기사 전용 공개 principal / 공개 경로 / 토큰 검증) |
+| `src/server/logistics/w4/driverAction.ts:5,10` | `LOGISTICS_DRIVER_PRINCIPAL_REQUIRED` | C (기사 전용 공개 principal / 증빙 파일 AVAILABLE 검증) |
+| `src/server/logistics/w4/parcel.ts:26,41` | `LOGISTICS_PARCEL_EXECUTOR_REQUIRED` | X (택배 발행 Outbox 실행기 및 lease/재시도 큐) |
+| `src/server/logistics/w4/freight.ts:20` | `LOGISTICS_FREIGHT_JOURNAL_CONTRACT_REQUIRED` | F (운임 비용 전표 함수 및 조정행 계약) |
+| `src/server/logistics/w4/reservation.ts:87` | `LOGISTICS_RESERVATION_CONTRACT_REQUIRED` | I (재고 LOT 예약 귀속·해제 계약) |
+| `src/server/logistics/w4/shipment.ts:70` | `LOGISTICS_FINANCE_DECIMAL_CONTRACT_REQUIRED` | F (재무 전표 초고액 DECIMAL 계약) |
+
+### 3. 검증 결과 (포그라운드 실행 원문 요약)
+1. **타입스크립트 검사**: `npx.cmd tsc --noEmit -p .` — exit 0 (에러 0건)
+2. **단위 시험**: `npx.cmd vitest run --configLoader native src/server/logistics/w4` — exit 0
+   ```text
+    Test Files  1 passed (1)
+         Tests  46 passed (46)
+   ```
+3. **W4 PG 연관 통합 시험 전체**: `npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/pgr3_3_flow_logistics.test.ts tests/pg/w4_l_shipment.test.ts tests/pg/w4_l_atomicity.test.ts tests/pg/w4_l_driver.test.ts tests/pg/w4_l_parcel_freight.test.ts` — exit 0
+   ```text
+    Test Files  5 passed (5)
+         Tests  26 passed (26)
+   ```
+4. **보안 및 래칫 가드**:
+   - `node scripts/harness/line-guard.mjs`: `[Line Guard] 200줄 초과 파일 개수: 0 (기준선: 0) PASS`
+   - `node scripts/harness/client-secret-guard.mjs`: `[Client Secret Guard] PASS: 모든 화면 번들 환경변수 및 콘솔 로그 보안 검사 통과`
+   - `node scripts/harness/error-leak-guard.mjs`: `[Error Leak Guard] 에러 원문 노출 매치 건수: 94 (기준선: 94) PASS`
+   - `node scripts/harness/kst-guard.mjs`: `[kst-guard] PASS`
+   - `node scripts/check_i18n.js`: `✅ [i18n-checker] All i18n checks passed cleanly!`
+   - `node scripts/harness/direct-fetch-ratchet.mjs`: `PASS: 직접 fetch/axios 호출 파일 수 121개 (기준선: 129개)`
+   - `node scripts/harness/firebase-ratchet.mjs`: `PASS: Firebase import 파일 수 886개 (기준선: 902개)`
+   - `node scripts/harness/audit-guard.mjs`: `PASS: critical=0, high=0, moderate=29`
+
+### 4. 변경 파일 목록 및 199줄 규칙 준수
+모든 변경 파일은 `owns` 목록 내에 있으며 UTF-8 BOM 없이 199줄 이하로 작성되었습니다.
+- `src/server/logistics/w4/dispatch.ts` (54줄)
+- `src/server/logistics/w4/reservation.ts` (166줄)
+- `src/server/logistics/w4/shipment.ts` (188줄)
+- `tests/pg/pgr3_3_flow_logistics.test.ts` (42줄)
+- `tests/pg/w4_l_driver.test.ts` (98줄)
+- `tests/pg/w4_l_shipment.test.ts` (183줄)
+- `REPORT_W4_L-S.md`

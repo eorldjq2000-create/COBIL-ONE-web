@@ -1,7 +1,16 @@
+import crypto from 'node:crypto';
+import Big from 'big.js';
 import type { RouteContext } from '@/server/http/types';
 import { HttpError } from '@/server/http/errors';
 import { can, type PermissionGrant } from '@/server/authz/can';
-import { dependencyBlocked, requirePathId, requireScope } from './schema';
+import { nextDocumentNo } from '@/server/db/documentNo';
+import { todayKst } from '@/server/time/kstDate';
+import { dependencyBlocked, requirePathId, requireScope, type CreateShipmentInput } from './schema';
+
+type OrderLine = {
+  id: string; item_id: string; quantity: string; unit_price: string;
+  supply_amount_krw: string; tax_amount_krw: string;
+};
 
 export async function requireRowPermission(ctx: RouteContext, branch: string | null,
   resourceType: string, action: string) {
@@ -51,6 +60,28 @@ export async function requireLocation(ctx: RouteContext, id: string, branch: str
   if (actualBranch) await requireRowPermission(ctx, actualBranch, 'shipment', action);
 }
 
+export async function validatePartyAndCarrier(
+  client: RouteContext['client'], companyId: string, partyId: string,
+  carrierId?: string, branchId?: string | null) {
+  const party = await client.query(`SELECT id FROM app.party WHERE company_id=$1 AND id=$2
+    AND cancelled_at IS NULL AND status='ACTIVE'`, [companyId, partyId]);
+  if (!party.rows.length) throw new HttpError(409, 'INVALID_REFERENCE', '자원을 찾을 수 없습니다');
+  if (carrierId) {
+    const carrier = await client.query(`SELECT id FROM app.carrier WHERE company_id=$1 AND id=$2
+      AND cancelled_at IS NULL AND status='ACTIVE' AND ($3::uuid IS NULL OR branch_id IS NULL OR branch_id=$3)`,
+    [companyId, carrierId, branchId ?? null]);
+    if (!carrier.rows.length) throw new HttpError(404, 'NOT_FOUND', '자원을 찾을 수 없습니다');
+  }
+}
+
+export async function validateItems(client: RouteContext['client'], companyId: string, items: string[]) {
+  const validItems = await client.query(`SELECT id FROM app.item WHERE company_id=$1 AND id=ANY($2::uuid[])
+    AND status='ACTIVE' AND cancelled_at IS NULL`, [companyId, items]);
+  if (validItems.rows.length !== items.length) {
+    throw new HttpError(409, 'INVALID_REFERENCE', '자원을 찾을 수 없습니다');
+  }
+}
+
 // LOT 귀속·만료·해제와 I의 수불 계약 합류 없이 예약을 출고로 소비하지 않는다.
 export function requireReservationContract(): never {
   return dependencyBlocked('LOGISTICS_RESERVATION_CONTRACT_REQUIRED');
@@ -74,4 +105,62 @@ export async function readShipment(ctx: RouteContext, id: string, action: string
   if (!row) throw new HttpError(404, 'NOT_FOUND', '자원을 찾을 수 없습니다');
   await requireRowPermission(ctx, row.branch_id, 'shipment', action);
   return row;
+}
+
+export async function createPartialShipment(
+  ctx: RouteContext<CreateShipmentInput>,
+  order: Awaited<ReturnType<typeof readOrder>>,
+  reqLines: NonNullable<CreateShipmentInput['lines']>,
+) {
+  const { client, companyId, memberId, input } = ctx;
+  if (reqLines.some(line => line.reservation_id)) requireReservationContract();
+  const lines = await client.query<OrderLine>(`SELECT id,item_id,quantity,unit_price,supply_amount_krw,tax_amount_krw
+    FROM app.sales_order_line WHERE company_id=$1 AND sales_order_id=$2 AND cancelled_at IS NULL
+    ORDER BY item_id,id FOR UPDATE`, [companyId, order.id]);
+  if (!lines.rows.length) throw new HttpError(400, 'BAD_REQUEST', '주문 라인이 없습니다');
+  const lineMap = new Map(lines.rows.map(line => [line.id, line]));
+  for (const reqLine of reqLines) {
+    if (!lineMap.has(reqLine.sales_order_line_id)) {
+      throw new HttpError(409, 'INVALID_REFERENCE', '자원을 찾을 수 없습니다');
+    }
+  }
+  const items = [...new Set(reqLines.map(line => lineMap.get(line.sales_order_line_id)!.item_id))];
+  await validateItems(client, companyId, items);
+  await validatePartyAndCarrier(client, companyId, order.party_id, input.carrier_id, order.branch_id ?? ctx.branchId ?? null);
+
+  const remainingQuery = await client.query<{ id: string; remaining: string }>(
+    `SELECT l.id, (l.quantity - COALESCE((
+       SELECT sum(sl.quantity) FROM app.shipment_line sl
+       JOIN app.shipment s ON s.company_id=sl.company_id AND s.id=sl.shipment_id
+       WHERE sl.company_id=l.company_id AND sl.sales_order_line_id=l.id AND sl.cancelled_at IS NULL
+         AND s.cancelled_at IS NULL AND s.status<>'CANCELLED'
+     ), 0))::text AS remaining
+     FROM app.sales_order_line l
+     WHERE l.company_id=$1 AND l.sales_order_id=$2 AND l.cancelled_at IS NULL`,
+    [companyId, order.id]);
+  const remainingMap = new Map(remainingQuery.rows.map(row => [row.id, new Big(row.remaining)]));
+  for (const reqLine of reqLines) {
+    const rem = remainingMap.get(reqLine.sales_order_line_id) ?? new Big(0);
+    if (rem.minus(reqLine.quantity).lt(0)) {
+      throw new HttpError(409, 'INSUFFICIENT_STOCK', '재고 부족 또는 비즈니스 제약조건 위반입니다');
+    }
+    remainingMap.set(reqLine.sales_order_line_id, rem.minus(reqLine.quantity));
+  }
+
+  const shipmentId = crypto.randomUUID();
+  const today = todayKst();
+  const documentNo = await nextDocumentNo(client, 'SHP', null, today);
+  const branch = order.branch_id ?? ctx.branchId ?? null;
+  await client.query(`INSERT INTO app.shipment
+    (id,company_id,branch_id,document_no,carrier_id,sales_order_id,tracking_no,status,created_by,updated_by)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,'PLANNED',$8,$8)`,
+  [shipmentId, companyId, branch, documentNo, input.carrier_id ?? null, order.id, input.tracking_no ?? null, memberId]);
+  for (const reqLine of reqLines) {
+    const line = lineMap.get(reqLine.sales_order_line_id)!;
+    await client.query(`INSERT INTO app.shipment_line
+      (id,company_id,branch_id,shipment_id,sales_order_line_id,item_id,quantity,created_by,updated_by)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8)`,
+    [crypto.randomUUID(), companyId, branch, shipmentId, line.id, line.item_id, reqLine.quantity, memberId]);
+  }
+  return { shipment: { id: shipmentId, document_no: documentNo, sales_order_id: order.id, status: 'PLANNED' } };
 }
