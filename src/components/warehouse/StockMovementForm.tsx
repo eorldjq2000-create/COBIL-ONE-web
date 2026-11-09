@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { v2Mutate } from '@/lib/v2/client';
+import { useWarehouseScope } from '@/hooks/warehouse/useWarehouseScope';
 import type { ItemRow, LocationRow } from '@/hooks/warehouse/v2Types';
 
 export interface StockMovementFormProps {
@@ -25,27 +26,52 @@ export default function StockMovementForm({
   apiEndpoint,
 }: StockMovementFormProps) {
   const { t } = useLanguage();
+  const scope = useWarehouseScope();
   const [itemId, setItemId] = useState('');
   const [locationId, setLocationId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastInputRef = useRef<string | null>(null);
+
   const isReceipt = mode === 'RECEIPT';
   const numQty = Number(quantity);
-  const isValid = Boolean(itemId && locationId && !Number.isNaN(numQty) && numQty > 0);
+  const isValid = Boolean(
+    itemId &&
+    locationId &&
+    Number.isFinite(numQty) &&
+    numQty > 0
+  );
+
+  const getIdempotencyKey = () => {
+    const inputSig = `${mode}:${itemId}:${locationId}:${quantity}`;
+    if (idempotencyKeyRef.current && lastInputRef.current === inputSig) {
+      return idempotencyKeyRef.current;
+    }
+    const newKey = crypto.randomUUID();
+    idempotencyKeyRef.current = newKey;
+    lastInputRef.current = inputSig;
+    return newKey;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isValid || isSubmitting) return;
+    if (!isValid || isSubmitting || !scope.enabled) return;
 
     setIsSubmitting(true);
     setErrorMsg(null);
+
+    const idempotencyKey = getIdempotencyKey();
 
     try {
       if (apiEndpoint === '/api/v2/inventory/movements' || (!isReceipt && !apiEndpoint)) {
         await v2Mutate('/api/v2/inventory/movements', {
           method: 'POST',
+          companyId: scope.companyId,
+          branchId: scope.branchId,
+          headers: { 'Idempotency-Key': idempotencyKey },
           body: JSON.stringify({
             item_id: itemId,
             [isReceipt ? 'to_location_id' : 'from_location_id']: locationId,
@@ -56,6 +82,9 @@ export default function StockMovementForm({
       } else {
         await v2Mutate('/api/v2/stock-receipts', {
           method: 'POST',
+          companyId: scope.companyId,
+          branchId: scope.branchId,
+          headers: { 'Idempotency-Key': idempotencyKey },
           body: JSON.stringify({
             item_id: itemId,
             to_location_id: locationId,
@@ -64,6 +93,8 @@ export default function StockMovementForm({
         });
       }
 
+      idempotencyKeyRef.current = null;
+      lastInputRef.current = null;
       setItemId('');
       setLocationId('');
       setQuantity('');
@@ -160,7 +191,7 @@ export default function StockMovementForm({
         )}
         <button
           type="submit"
-          disabled={!isValid || isSubmitting}
+          disabled={!isValid || isSubmitting || !scope.enabled}
           className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
         >
           {isSubmitting ? t('처리 중...') : buttonText}

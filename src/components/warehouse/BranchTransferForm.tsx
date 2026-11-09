@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { v2Mutate } from '@/lib/v2/client';
+import { useWarehouseScope } from '@/hooks/warehouse/useWarehouseScope';
 import type { ItemRow, LocationRow } from '@/hooks/warehouse/v2Types';
 
 export interface BranchTransferFormProps {
@@ -17,12 +18,16 @@ export default function BranchTransferForm({
   onSuccess,
 }: BranchTransferFormProps) {
   const { t } = useLanguage();
+  const scope = useWarehouseScope();
   const [itemId, setItemId] = useState('');
   const [fromLocationId, setFromLocationId] = useState('');
   const [toLocationId, setToLocationId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastInputRef = useRef<string | null>(null);
 
   const numQty = Number(quantity);
   const isSameLocation = Boolean(fromLocationId && toLocationId && fromLocationId === toLocationId);
@@ -31,9 +36,20 @@ export default function BranchTransferForm({
     fromLocationId &&
     toLocationId &&
     !isSameLocation &&
-    !Number.isNaN(numQty) &&
+    Number.isFinite(numQty) &&
     numQty > 0
   );
+
+  const getIdempotencyKey = () => {
+    const inputSig = `${itemId}:${fromLocationId}:${toLocationId}:${quantity}`;
+    if (idempotencyKeyRef.current && lastInputRef.current === inputSig) {
+      return idempotencyKeyRef.current;
+    }
+    const newKey = crypto.randomUUID();
+    idempotencyKeyRef.current = newKey;
+    lastInputRef.current = inputSig;
+    return newKey;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,14 +59,19 @@ export default function BranchTransferForm({
       return;
     }
 
-    if (!isValid || isSubmitting) return;
+    if (!isValid || isSubmitting || !scope.enabled) return;
 
     setIsSubmitting(true);
     setErrorMsg(null);
 
+    const idempotencyKey = getIdempotencyKey();
+
     try {
       await v2Mutate('/api/v2/inventory/movements', {
         method: 'POST',
+        companyId: scope.companyId,
+        branchId: scope.branchId,
+        headers: { 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify({
           item_id: itemId,
           from_location_id: fromLocationId,
@@ -60,6 +81,8 @@ export default function BranchTransferForm({
         }),
       });
 
+      idempotencyKeyRef.current = null;
+      lastInputRef.current = null;
       setQuantity('');
       if (onSuccess) await onSuccess();
     } catch (err: any) {
@@ -153,7 +176,7 @@ export default function BranchTransferForm({
       <div className="flex justify-end pt-2">
         <button
           type="submit"
-          disabled={!isValid || isSubmitting}
+          disabled={!isValid || isSubmitting || !scope.enabled}
           className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 transition-colors"
         >
           {isSubmitting ? t('처리 중...') : t('재고 이동 실행')}

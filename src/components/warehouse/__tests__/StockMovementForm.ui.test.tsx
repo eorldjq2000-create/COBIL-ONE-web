@@ -40,7 +40,7 @@ describe('StockMovementForm UI (v2)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('submits issue movement to /api/v2/inventory/movements with idempotency key', async () => {
+  it('submits issue movement to /api/v2/inventory/movements with idempotency key and company header', async () => {
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.includes('/api/v2/me')) {
@@ -49,6 +49,10 @@ describe('StockMovementForm UI (v2)', () => {
         });
       }
       if (url.includes('/api/v2/inventory/movements') && init?.method === 'POST') {
+        const reqHeaders = new Headers(init.headers);
+        if (!reqHeaders.get('x-company-id')) {
+          return jsonResponse({ error: 'COMPANY_ID_REQUIRED' }, 400);
+        }
         return jsonResponse({ movement: { id: 'mov-1', status: 'POSTED' } }, 201);
       }
       return jsonResponse({});
@@ -69,17 +73,20 @@ describe('StockMovementForm UI (v2)', () => {
     fireEvent.change(screen.getByLabelText('출고 수량'), { target: { value: '5' } });
 
     const submitBtn = screen.getByRole('button', { name: '출고 확정' });
+    await waitFor(() => expect((submitBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
       expect(onSuccess).toHaveBeenCalledTimes(1);
     });
 
-    const movementCall = fetchMock.mock.calls.find(([input]) => String(input).includes('/api/v2/inventory/movements'));
-    expect(movementCall).toBeDefined();
-    const [, init] = movementCall!;
-    const headers = init?.headers as Headers;
+    const postCalls = fetchMock.mock.calls.filter(([input, init]) => init?.method === 'POST' && String(input).includes('/api/v2/inventory/movements'));
+    expect(postCalls.length).toBe(1);
+
+    const [, init] = postCalls[0];
+    const headers = new Headers(init?.headers);
     expect(headers.get('Idempotency-Key')).toBeTruthy();
+    expect(headers.get('x-company-id')).toBe('11111111-1111-4111-8111-111111111111');
     const body = JSON.parse(init?.body as string);
     expect(body).toMatchObject({
       item_id: 'item-uuid-1',
@@ -89,7 +96,7 @@ describe('StockMovementForm UI (v2)', () => {
     });
   });
 
-  it('submits receipt movement to /api/v2/stock-receipts with idempotency key', async () => {
+  it('submits receipt movement to /api/v2/stock-receipts with idempotency key and company header', async () => {
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.includes('/api/v2/me')) {
@@ -98,6 +105,10 @@ describe('StockMovementForm UI (v2)', () => {
         });
       }
       if (url.includes('/api/v2/stock-receipts') && init?.method === 'POST') {
+        const reqHeaders = new Headers(init.headers);
+        if (!reqHeaders.get('x-company-id')) {
+          return jsonResponse({ error: 'COMPANY_ID_REQUIRED' }, 400);
+        }
         return jsonResponse({ receipt: { id: 'rec-1', status: 'POSTED' } }, 201);
       }
       return jsonResponse({});
@@ -118,17 +129,20 @@ describe('StockMovementForm UI (v2)', () => {
     fireEvent.change(screen.getByLabelText('입고 수량'), { target: { value: '12' } });
 
     const submitBtn = screen.getByRole('button', { name: '입고 확정' });
+    await waitFor(() => expect((submitBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
       expect(onSuccess).toHaveBeenCalledTimes(1);
     });
 
-    const receiptCall = fetchMock.mock.calls.find(([input]) => String(input).includes('/api/v2/stock-receipts'));
-    expect(receiptCall).toBeDefined();
-    const [, init] = receiptCall!;
-    const headers = init?.headers as Headers;
+    const postCalls = fetchMock.mock.calls.filter(([input, init]) => init?.method === 'POST' && String(input).includes('/api/v2/stock-receipts'));
+    expect(postCalls.length).toBe(1);
+
+    const [, init] = postCalls[0];
+    const headers = new Headers(init?.headers);
     expect(headers.get('Idempotency-Key')).toBeTruthy();
+    expect(headers.get('x-company-id')).toBe('11111111-1111-4111-8111-111111111111');
     const body = JSON.parse(init?.body as string);
     expect(body).toMatchObject({
       item_id: 'item-uuid-1',
@@ -137,7 +151,21 @@ describe('StockMovementForm UI (v2)', () => {
     });
   });
 
-  it('rejects sending when quantity is 0, negative, or item is empty', async () => {
+  it.each([
+    { desc: '빈 품목+수량 5', itemId: '', qty: '5', locId: 'loc-uuid-1' },
+    { desc: '품목+수량 0', itemId: 'item-uuid-1', qty: '0', locId: 'loc-uuid-1' },
+    { desc: '품목+수량 -1', itemId: 'item-uuid-1', qty: '-1', locId: 'loc-uuid-1' },
+  ])('입력 검증: $desc -> POST 0건', async ({ itemId, qty, locId }) => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/v2/me')) {
+        return jsonResponse({
+          memberships: [{ companyId: '11111111-1111-4111-8111-111111111111', status: 'ACTIVE', validFrom: '2020-01-01', validTo: null }],
+        });
+      }
+      return jsonResponse({});
+    });
+
     const onSuccess = vi.fn();
     render(
       <StockMovementForm
@@ -148,14 +176,111 @@ describe('StockMovementForm UI (v2)', () => {
       />
     );
 
-    fireEvent.change(screen.getByLabelText('품목'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('출고 위치'), { target: { value: 'loc-uuid-1' } });
-    fireEvent.change(screen.getByLabelText('출고 수량'), { target: { value: '0' } });
+    if (itemId) fireEvent.change(screen.getByLabelText('품목'), { target: { value: itemId } });
+    if (locId) fireEvent.change(screen.getByLabelText('출고 위치'), { target: { value: locId } });
+    fireEvent.change(screen.getByLabelText('출고 수량'), { target: { value: qty } });
 
     const submitBtn = screen.getByRole('button', { name: '출고 확정' });
     fireEvent.click(submitBtn);
 
-    expect(fetchMock).not.toHaveBeenCalled();
+    const postCalls = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(postCalls.length).toBe(0);
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('rejects infinite quantity (1e309) via Number.isFinite check -> POST 0건', async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/v2/me')) {
+        return jsonResponse({
+          memberships: [{ companyId: '11111111-1111-4111-8111-111111111111', status: 'ACTIVE', validFrom: '2020-01-01', validTo: null }],
+        });
+      }
+      return jsonResponse({});
+    });
+
+    const onSuccess = vi.fn();
+    render(
+      <StockMovementForm
+        mode="ISSUE"
+        items={mockItems}
+        locations={mockLocations}
+        onSuccess={onSuccess}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText('품목'), { target: { value: 'item-uuid-1' } });
+    fireEvent.change(screen.getByLabelText('출고 위치'), { target: { value: 'loc-uuid-1' } });
+    fireEvent.change(screen.getByLabelText('출고 수량'), { target: { value: '1e309' } });
+
+    const submitBtn = screen.getByRole('button', { name: '출고 확정' });
+    fireEvent.click(submitBtn);
+
+    const postCalls = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(postCalls.length).toBe(0);
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('reuses idempotency key on resubmission after network error', async () => {
+    let attempts = 0;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/v2/me')) {
+        return jsonResponse({
+          memberships: [{ companyId: '11111111-1111-4111-8111-111111111111', status: 'ACTIVE', validFrom: '2020-01-01', validTo: null }],
+        });
+      }
+      if (url.includes('/api/v2/inventory/movements') && init?.method === 'POST') {
+        attempts++;
+        if (attempts <= 2) {
+          throw new TypeError('Network request failed');
+        }
+        const reqHeaders = new Headers(init.headers);
+        if (!reqHeaders.get('x-company-id')) {
+          return jsonResponse({ error: 'COMPANY_ID_REQUIRED' }, 400);
+        }
+        return jsonResponse({ movement: { id: 'mov-1', status: 'POSTED' } }, 201);
+      }
+      return jsonResponse({});
+    });
+
+    const onSuccess = vi.fn();
+    render(
+      <StockMovementForm
+        mode="ISSUE"
+        items={mockItems}
+        locations={mockLocations}
+        onSuccess={onSuccess}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText('품목'), { target: { value: 'item-uuid-1' } });
+    fireEvent.change(screen.getByLabelText('출고 위치'), { target: { value: 'loc-uuid-1' } });
+    fireEvent.change(screen.getByLabelText('출고 수량'), { target: { value: '5' } });
+
+    const submitBtn = screen.getByRole('button', { name: '출고 확정' });
+    await waitFor(() => expect((submitBtn as HTMLButtonElement).disabled).toBe(false));
+
+    // 1st click fails with Network request failed
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('Network request failed')).toBeDefined();
+    });
+
+    // 2nd click succeeds with same input
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalledTimes(1);
+    });
+
+    const postCalls = fetchMock.mock.calls.filter(([input, init]) => init?.method === 'POST' && String(input).includes('/api/v2/inventory/movements'));
+    expect(postCalls.length).toBeGreaterThanOrEqual(2);
+
+    const keyFirst = new Headers(postCalls[0][1]?.headers).get('Idempotency-Key');
+    const keyLast = new Headers(postCalls[postCalls.length - 1][1]?.headers).get('Idempotency-Key');
+    expect(keyFirst).toBeTruthy();
+    expect(keyFirst).toBe(keyLast);
   });
 });
