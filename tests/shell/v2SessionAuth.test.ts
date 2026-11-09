@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import * as jose from 'jose';
 import crypto from 'node:crypto';
+import { COMPANY_Y, resetShellDb } from './shellDbMocks';
 
 const { mockAdminDb } = vi.hoisted(() => {
   const docSnapshot = {
@@ -81,22 +82,26 @@ describe('V2 Session Bearer Authentication Guard for Shell Endpoints', () => {
   const testIssuer = 'https://auth.cobil.test';
   const testAudience = 'authenticated';
 
+  beforeEach(() => resetShellDb());
+  afterAll(() => vi.unstubAllEnvs());
+
   beforeAll(async () => {
     const { publicKey, privateKey: privKey } = await jose.generateKeyPair('RS256');
     privateKey = privKey;
     const publicKeyPem = await jose.exportSPKI(publicKey);
 
-    process.env.AUTH_PUBLIC_KEY_PEM = publicKeyPem;
-    process.env.SUPABASE_JWT_ISSUER = testIssuer;
-    process.env.SUPABASE_JWT_AUD = testAudience;
+    vi.stubEnv('SUPABASE_JWKS_URL', '');
+    vi.stubEnv('AUTH_PUBLIC_KEY_PEM', publicKeyPem);
+    vi.stubEnv('SUPABASE_JWT_ISSUER', testIssuer);
+    vi.stubEnv('SUPABASE_JWT_AUD', testAudience);
   });
 
-  async function createV2Token(uid: string, companyCode = 'COMP_A') {
+  async function createV2Token(uid: string, company_code = 'COMP_X') {
     return new jose.SignJWT({
       email: 'user@example.com',
-      company_code: companyCode,
+      company_code,
       role: 'master',
-      user_metadata: { company_code: companyCode },
+      user_metadata: { company_code },
     })
       .setProtectedHeader({ alg: 'RS256' })
       .setSubject(uid)
@@ -145,5 +150,17 @@ describe('V2 Session Bearer Authentication Guard for Shell Endpoints', () => {
     const reqBranches = new NextRequest('http://localhost:3000/api/companies/branches');
     const resBranches = await getBranches(reqBranches);
     expect(resBranches.status).toBe(401);
+  });
+
+  it.each([{ 'x-company-code': 'COMP_Y' }, { 'x-company-id': COMPANY_Y }])('실제 서명한 Bearer도 위조 회사 헤더 %j는 403이다', async headers => {
+    const token = await createV2Token(crypto.randomUUID());
+    for (const [path, handler] of [
+      ['/api/company/seat-status', getSeatStatus], ['/api/companies/branches', getBranches],
+    ] as const) {
+      const response = await handler(new NextRequest(`http://localhost${path}`, {
+        headers: { authorization: `Bearer ${token}`, ...headers },
+      }));
+      expect(response.status).toBe(403);
+    }
   });
 });

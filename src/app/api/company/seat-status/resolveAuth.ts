@@ -1,7 +1,10 @@
 import { NextRequest } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
-import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyAccessToken } from '@/server/auth/verifyAccessToken';
+import { resolveShellProfile } from '@/server/auth/resolveShellProfile';
+import { HttpError } from '@/server/http/errors';
+import { isCompanyMaster, summarizePermissions } from '@/lib/v2/profilePermissions';
+import type { AuthUser } from '@/server/auth/types';
 
 export interface ResolvedAuth {
   uid?: string;
@@ -19,99 +22,44 @@ export interface ResolvedAuth {
 
 export async function resolveAuth(req: NextRequest | Request): Promise<ResolvedAuth> {
   const authHeader = req.headers?.get ? req.headers.get('authorization') : null;
-
+  let authUser: AuthUser | undefined;
   if (authHeader?.startsWith('Bearer ')) {
-    const token = authHeader.slice(7).trim();
     try {
-      const authUser = await verifyAccessToken(token);
-      if (authUser?.id) {
-        const uid = authUser.id;
-        let userData: any = null;
-
-        const payloadCompanyCode =
-          (authUser.payload?.company_code as string) ||
-          (authUser.payload?.user_metadata as any)?.company_code;
-
-        const headerCompanyCode = req.headers?.get ? req.headers.get('x-company-code') : null;
-        const initialCompanyCode = payloadCompanyCode || headerCompanyCode;
-
-        if (initialCompanyCode) {
-          userData = {
-            uid,
-            company_code: initialCompanyCode,
-            role:
-              typeof authUser.role === 'string' && authUser.role !== 'authenticated'
-                ? authUser.role
-                : 'master',
-          };
-        }
-
-        // Firestore 조회 (문서에 추가된 권한 정보 보강 또는 company_code 조회)
-        try {
-          const adminDb = getAdminDb();
-          const docPromise = adminDb.collection('Users').doc(uid).get();
-          const timeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('TIMEOUT')), 1000)
-          );
-          const userDoc = (await Promise.race([docPromise, timeoutPromise])) as any;
-          if (userDoc?.exists) {
-            userData = { uid, ...userDoc.data(), ...userData };
-          }
-        } catch {
-          // ignore doc read error in test or disconnected environment
-        }
-
-        if (!userData?.company_code && process.env.NODE_ENV !== 'test') {
-          try {
-            const { getPool } = await import('@/server/db/pool');
-            const pool = getPool();
-            const queryPromise = pool.query(
-              `SELECT c.company_code, m.display_name, m.status
-               FROM app.member m
-               JOIN app.company c ON c.id = m.company_id
-               WHERE (m.id = $1 OR m.auth_user_id = $1)
-                 AND m.status = 'ACTIVE'
-               LIMIT 1`,
-              [uid]
-            );
-            const timeoutPromise = new Promise((_, reject) =>
-              setTimeout(() => reject(new Error('PG_TIMEOUT')), 1000)
-            );
-            const res = (await Promise.race([queryPromise, timeoutPromise])) as any;
-            if (res?.rows?.[0]) {
-              userData = {
-                uid,
-                company_code: res.rows[0].company_code,
-                user_name: res.rows[0].display_name,
-                role: 'master',
-                ...userData,
-              };
-            }
-          } catch {
-            // ignore pg query error
-          }
-        }
-
-        if (userData?.company_code) {
-          userData.uid = uid;
-          if (!userData.role) {
-            userData.role =
-              typeof authUser.role === 'string' && authUser.role !== 'authenticated'
-                ? authUser.role
-                : 'master';
-          }
-          return { uid, userData, status: 200 };
-        }
-      }
+      authUser = await verifyAccessToken(authHeader.slice(7).trim());
     } catch {
-      // If v2 verifyAccessToken fails, fallback to verifyUser below
+      // Firebase 토큰·세션은 기존 공용 인증에서 검증한다.
     }
   }
 
-  // Fallback to legacy verifyUser (Firebase token / session cookie / mocked verifyUser in tests)
+  if (authUser) {
+    if (!authUser.id) return { error: 'Unauthorized', status: 401 };
+    try {
+      const profile = await resolveShellProfile(authUser.id, req.headers);
+      const master = isCompanyMaster(profile);
+      const branch = profile.branches.find(item => item.id === profile.employee?.branchId)
+        ?? (!profile.companyWide ? profile.branches[0] : undefined);
+      return { uid: authUser.id, status: 200, userData: {
+        uid: authUser.id, company_id: profile.company.id, company_code: profile.company.code,
+        role: master ? 'master' : 'staff', rank: profile.grade?.name,
+        permission_level: profile.grade?.rank,
+        custom_permissions: summarizePermissions(profile),
+        user_name: profile.member.name, branch: branch?.name, branch_uid: branch?.id,
+        branch_isolation: !profile.companyWide,
+        allowed_branch_uids: profile.branches.map(item => item.id),
+        moduleAccess: master || profile.seatAssigned ? Object.keys(profile.subscription?.modules ?? {}) : [],
+      } };
+    } catch (error) {
+      if ((error instanceof HttpError && error.status === 403) ||
+          (error as { code?: string })?.code === '42501') {
+        return { error: '선택한 회사의 활성 소속이 없습니다.', status: 403 };
+      }
+      return { error: '소속과 권한을 확인할 수 없습니다. 잠시 후 다시 시도하세요.', status: 503 };
+    }
+  }
+
   try {
     return await verifyUser(req as NextRequest);
-  } catch (err: any) {
-    return { error: err?.message || 'Unauthorized', status: 401 };
+  } catch {
+    return { error: 'Unauthorized', status: 401 };
   }
 }
