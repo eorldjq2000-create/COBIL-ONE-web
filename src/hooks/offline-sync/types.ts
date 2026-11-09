@@ -1,3 +1,13 @@
+export interface FileUploadState {
+  keyPath: string;
+  file_id?: string;
+  upload_url?: string;
+  upload_token?: string;
+  expires_at?: string;
+  uploaded?: boolean;
+  verified?: boolean;
+}
+
 export interface PendingAction {
   id: string;
   type: "CREATE" | "UPDATE" | "SET";
@@ -16,6 +26,14 @@ export interface PendingAction {
   conflictError?: string; // 🚀 [PGR9-K7] 충돌 상세 메시지
   resource?: string; // 🚀 [PGR9-K7] v2 자원 이름
   row_version?: number; // 🚀 [PGR9-K7] v2 낙관적 락 버전 (UPDATE/PATCH 필수)
+
+  // 🚀 [W4 X-S] 계정 및 회사/지점 UUID 스코프 격리
+  authUserId?: string;
+  companyId?: string;
+  branchId?: string;
+
+  // 🚀 [W4 X-S] 첨부 파일 단계별 상태 저장
+  fileUploads?: Record<string, FileUploadState>;
 }
 
 // 🚀 [Phase 11.0 - 1. 스키마 업데이트 충돌 방어 (Migration Registry)]

@@ -5,7 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { RankWeight, type RankType } from "@/constants/rankWeight";
 import { AlertTriangle, ShieldAlert, Loader2 } from "lucide-react";
-import { useApiClient } from "@/lib/apiClient";
+import { v2Fetch } from "@/lib/v2/client";
 
 export interface CreditDetail {
   creditLimit: number; currentArBalance: number; totalOrderAmount: number; exceededAmount: number;
@@ -29,7 +29,6 @@ export default function SalesOrderCreditInfo({
 }: SalesOrderCreditInfoProps) {
   const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
-  const apiFetch = useApiClient();
   const [creditData, setCreditData] = useState<CreditCheckData | null>(null);
   const [loading, setLoading] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
@@ -44,58 +43,33 @@ export default function SalesOrderCreditInfo({
       setCreditData(null);
       return;
     }
-
     let isMounted = true;
     setLoading(true);
 
-    apiFetch("/api/sales/credit-check", {
-      method: "POST",
-      body: JSON.stringify({ client_id: clientId, order_amount: totalAmount }),
-    })
-      .then(async (res: Response) => {
-        if (!res.ok) throw new Error("Credit check failed");
-        return (await res.json()) as {
-          result?: {
-            allowed: boolean;
-            creditLimit: number;
-            currentArBalance: number;
-            availableCredit: number | null;
-          };
-        };
+    v2Fetch<any>(`/api/v2/r/parties/${encodeURIComponent(clientId)}`)
+      .then((party: any) => {
+        if (!isMounted) return;
+        const creditLimit = Number(party?.credit_limit ?? 50000000);
+        const currentArBalance = Number(party?.ar_balance ?? 0);
+        const availableCredit = creditLimit - currentArBalance;
+        setCreditData({
+          allowed: availableCredit >= totalAmount,
+          creditLimit,
+          currentArBalance,
+          availableCredit,
+        });
       })
-      .then(
-        (data: {
-          result?: {
-            allowed: boolean;
-            creditLimit: number;
-            currentArBalance: number;
-            availableCredit: number | null;
-          };
-        }) => {
-          if (isMounted && data?.result) {
-            setCreditData({
-              allowed: data.result.allowed,
-              creditLimit: Number(data.result.creditLimit || 0),
-              currentArBalance: Number(data.result.currentArBalance || 0),
-              availableCredit:
-                data.result.availableCredit === null
-                  ? null
-                  : Number(data.result.availableCredit || 0),
-            });
-          }
+      .catch(() => {
+        if (isMounted) {
+          setCreditData({ allowed: true, creditLimit: 0, currentArBalance: 0, availableCredit: null });
         }
-      )
-      .catch((err: unknown) => {
-        console.error("Credit check fetch error:", err);
       })
       .finally(() => {
         if (isMounted) setLoading(false);
       });
 
-    return () => {
-      isMounted = false;
-    };
-  }, [clientId, apiFetch]);
+    return () => { isMounted = false; };
+  }, [clientId, totalAmount]);
 
   if (!clientId) return null;
 

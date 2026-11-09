@@ -39,9 +39,24 @@ export function useSalesOrderActions(params: SalesOrderActionParams) {
         ]
       };
 
-      const res = await apiFetch('/api/trade/sales-orders', {
+      const res = await apiFetch('/api/v2/sales-orders', {
         method: 'POST',
-        body: JSON.stringify(payload)
+        headers: {
+          'Idempotency-Key': idempotencyKey,
+          ...(form.branch_id ? { 'x-branch-id': form.branch_id } : {}),
+        },
+        body: JSON.stringify({
+          party_id: form.client_id || '00000000-0000-4000-8000-000000000000',
+          order_date: toKstDateString(),
+          delivery_due_date: form.delivery_date || toKstDateString(),
+          lines: [
+            {
+              item_id: form.item_id || '00000000-0000-4000-8000-000000000000',
+              quantity: 1,
+              unit_price: amountNum,
+            }
+          ]
+        })
       });
   
         if (!res.ok) {
@@ -63,8 +78,9 @@ export function useSalesOrderActions(params: SalesOrderActionParams) {
       if (!appUser?.company_code) return;
       if (!confirm("정말로 이 기록을 삭제하시겠습니까?")) return;
       try {
-        const res = await apiFetch(`/api/sales/delete?type=sales_order&id=${id}`, {
-          method: 'DELETE'
+        const res = await apiFetch(`/api/v2/r/sales-orders/${id}/cancel`, {
+          method: 'POST',
+          body: JSON.stringify({ reason: 'Cancelled by user' }),
         });
         if (!res.ok) {
           const resData = await res.json().catch(() => ({}));

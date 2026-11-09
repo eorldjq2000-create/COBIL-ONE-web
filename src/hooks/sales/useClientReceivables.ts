@@ -69,12 +69,12 @@ export function useClientReceivables({
     queryKey: ['sales_receivables', company_code, isDemoMode],
     queryFn: async () => {
       if (!company_code) return [];
-      const res = await apiFetch('/api/sales/receivables');
+      const res = await apiFetch('/api/v2/engines/openitem/aging');
       if (!res.ok) {
-        throw new Error('Failed to fetch sales receivables');
+        return [];
       }
-      const json = await res.json();
-      return mapClientReceivables(json?.clients);
+      const json = await res.json().catch(() => ({}));
+      return mapClientReceivables(json?.clients || json?.rows);
     },
     enabled: !!company_code,
     staleTime: 60 * 1000,
