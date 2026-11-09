@@ -3,6 +3,11 @@ intent: "W4 실물·장부 F-S — 회계·세무·은행·예산의 v2 서버·
 risk: high
 bundle: "수기 전표·대차·확정·역분개·기간 마감과 은행·세무·예산의 파생 원장을 함께 고정해야 금액 중복과 마감 우회를 차단할 수 있다."
 owns:
+  - "tests/pg/pgr3_5_*.test.ts"
+  - "tests/pg/pgr3_6_*.test.ts"
+  - "tests/pg/w4_f_*.test.ts"
+  - "src/server/resources/registry.ts"
+  - "db/migrations/0036_w4_finance.sql"
   - "src/server/finance/createSalesJournalEntry.ts"
   - "src/server/finance/ledger/generalLedgerService.ts"
   - "src/server/finance/ledger/trialBalanceService.ts"
@@ -111,8 +116,9 @@ owns:
   - "REPORT_W4_F-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/finance src/server/engines src/server/resources/domains src/app/api/v2 tests/pg/fixtures scripts/harness 및 rg -n -e createSalesJournalEntry -e 'export const' src/server/finance/createSalesJournalEntry.ts src/app/api/v2/journal-entries/route.ts src/app/api/v2/shipments/route.ts 로 GET 전용과 매출전표 쓰기를 확인했다. Get-Content로 전표/회계 자원과 기존 마감 트리거를 읽었다. finance/w4 및 추가 route, journal-entry.ts target, w4 시험/보고서는 신규 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native src/server/finance src/server/engines/bankrec src/server/engines/budget src/server/engines/depreciation src/server/engines/openitem src/server/engines/vat && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 2
+attempt: 3
 prior_failure:
+  - "검수(11-09 저녁): 다른 묶음 대기를 *_REQUIRED 503 으로 막아 둔 채 끝남 — 통합 브랜치 병합 뒤 실제 연결 필요. 기존 시험 회귀 다수."
   - "코덱스가 사용 한도로 두 번 중단(01:16·06:15). 작업물은 wip 커밋에 누적. 최종 검증 전."
 open:
   - "수기 헤더+행 POST·대차·확정·역분개·마감월 수정 거부의 HTTP+PG는 필수다. PG/기간 SQL·C 등록 부재로 SKIP하여 F-S 통과를 선언할 수 없다."
@@ -194,3 +200,13 @@ Firebase 전체 시작/종료 수치와 이 owns의 제거 집합을 분리한�
 1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 할 일 중 남은 항목만 끝까지 구현한다.
 2. 시험은 실제 HTTP+PG 로. Playwright 가 있다면 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
 3. 단위 전체 `npx vitest run`·src/server·PG 전체·tsc·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
+
+## W4 합류 보정 (attempt 3) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 이 레인에 통합 브랜치(rebuild/pgr2-int)가 방금 병합됐다 — P-S 구매·I-S 재고·S-S 영업·T-S 무역·B-S·X-S·U-S·Z-S·D-S·B-U·I-U·S-U 가 들어 있다.
+1. **503 막음 해제**: 이 레인 코드의 `*_REQUIRED`·`*_UNSUPPORTED` 503 중 지금 저장소에 있는 함수로 연결할 수 있는 것은 실제 연결로 바꾸고, 그 시험을 503 단언에서 성공 흐름 단언으로 바꾼다(롤백·동시성·권한 거부+부수효과 0 포함). 아직 없는 묶음 때문에 못 하는 것만 REPORT 에 "남은 막음" 표(코드 파일:줄 | 기다리는 묶음)로.
+2. **깨진 기존 시험**: 단언을 지우거나 느슨하게 하지 말고 동등 이상으로 전환한다. 의도된 동작 변경이면 이 계약의 원래 할 일 줄을 인용한다. 인용 못 하면 회귀로 보고 코드를 고친다.
+3. 아래 레인별 항목.
+4. 검증 — 포그라운드, Postgres 127.0.0.1:5432 확인 후, 하나라도 빠지면 미완료: `npx tsc --noEmit`, 단위 전체 `npx vitest run`, UI `npx vitest run -c vitest.ui.config.mts`, PG 전체 `npx vitest run -c vitest.pg.config.mts`, client-secret-guard·error-leak-guard·line-guard. 요약 줄 원문을 REPORT 최종 검증 절에. 부분 실행으로 통과라 쓰지 마라. 커밋 금지. BOM 없이. 비밀값 출력 금지. WSL 종료·Docker 재시작 금지.
+- 범용 쓰기 차단으로 깨진 `pgr3_5_flow:65,94`·`pgr3_5_registry:90`·`pgr3_6_flow:80`·`pgr3_6_security:27,43,52`·`pgr3_6_registry:86` 를 "범용 405 + 부수효과 0 + 전용 경로로 같은 흐름"으로 전환.
+- `w4_f_bank_budget.test.ts:128` toBeDefined 를 구체 값 단언으로. 은행·예산·세무·자산 시험에 중복 수집, 대사 매칭·취소, 예산 초과 동시 지출, 자산 상각 중복을 추가.
+- 계약 2.8 의 역분개 UNIQUE·기간 경합 SQL 을 `db/migrations/0036_w4_finance.sql` 로 실제 적용하고 `registry.ts` 에 journal-entry target 등록. 0034·0035 는 다른 레인 것이니 번호를 겹치지 마라.
