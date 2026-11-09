@@ -8,11 +8,7 @@ export type StepUpErrorCode =
 export function validateStepUpCode(raw: string): { ok: true; code: string } | { ok: false } {
   if (typeof raw !== 'string') return { ok: false };
   const trimmed = raw.trim();
-  if (trimmed.length < 1 || trimmed.length > 64) return { ok: false };
-  if (/^\d+$/.test(trimmed)) {
-    return trimmed.length === 6 ? { ok: true, code: trimmed } : { ok: false };
-  }
-  return { ok: true, code: trimmed };
+  return /^\d{6}$/.test(trimmed) ? { ok: true, code: trimmed } : { ok: false };
 }
 
 export function stepUpMessage(code: StepUpErrorCode): string {
@@ -50,16 +46,16 @@ export async function runReauth(
   }
   try {
     await deps.reauth(password);
+    await deps.refreshToken();
   } catch {
     return { ok: false, code: 'REAUTH_FAILED' };
   }
-  await deps.refreshToken();
   return { ok: true };
 }
 
 export async function runVerify(
   deps: {
-    verify(code: string): Promise<{ status: number; refreshToken: boolean }>;
+    verify(code: string): Promise<{ status: number; refreshToken: boolean; aal?: string; verifiedAt?: number }>;
     refreshToken(): Promise<void>;
   },
   code: string
@@ -68,7 +64,7 @@ export async function runVerify(
   if (!valid.ok) {
     return { ok: false, code: 'INVALID_CODE' };
   }
-  let res: { status: number; refreshToken: boolean };
+  let res: { status: number; refreshToken: boolean; aal?: string; verifiedAt?: number };
   try {
     res = await deps.verify(valid.code);
   } catch {
@@ -85,8 +81,8 @@ export async function runVerify(
     return { ok: false, code: 'VERIFY_FAILED' };
   }
 
-  if (res.refreshToken) {
-    await deps.refreshToken();
-  }
+  if (res.aal !== 'aal2' || !Number.isFinite(res.verifiedAt) || Date.now() - res.verifiedAt! * 1000 < -60000 || Date.now() - res.verifiedAt! * 1000 > 300000) return { ok: false, code: 'VERIFY_FAILED' };
+  try { if (res.refreshToken) await deps.refreshToken(); }
+  catch { return { ok: false, code: 'VERIFY_FAILED' }; }
   return { ok: true };
 }

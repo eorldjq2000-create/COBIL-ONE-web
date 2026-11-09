@@ -1,57 +1,38 @@
 import { NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebase-admin';
-import { verifyAdmin, createErrorResponse } from '@/lib/auth/verifyAdmin';
-import {
-  isAdminMfaConfigured,
-  generateTotpSecret,
-  encryptMfaSecret,
-  generateOtpAuthUri,
-} from '@/lib/auth/adminMfa';
-import { ADMIN_MFA_ISSUER } from '@/lib/auth/adminMfaPolicy';
-import { getMfaPrivateDocRef } from '@/lib/auth/adminMfaStore';
-import { checkRateLimit } from '@/lib/rateLimit';
+import { z } from 'zod';
+import { verifyAdmin, createErrorResponse } from '../../../../../lib/auth/verifyAdmin';
+import { OperatorError, requireSameOrigin } from '../../../../../server/operatorAuth';
+import { authRequest, getFactors, noStore } from '../../../../../lib/auth/operatorProfile';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
   try {
+    requireSameOrigin(req);
     const session = await verifyAdmin(req, { mfaPending: true });
-
-    if (!isAdminMfaConfigured()) {
-      return createErrorResponse('ADMIN_MFA_NOT_CONFIGURED', 503);
+    const factors = await getFactors(session);
+    if (factors.some((item) => item.status === 'verified')) {
+      throw new OperatorError(409, 'MFA_ALREADY_ENROLLED');
     }
+    // 이전 등록 화면에서 버린 미검증 시드만 정리한다. 검증된 인증기는 지우지 않는다.
+    for (const pending of factors) await authRequest(`/factors/${pending.id}`, session.sessionToken, undefined, 'DELETE');
+    const result = await authRequest('/factors', session.sessionToken, { factor_type: 'totp', issuer: 'COBIL' });
+    const parsed = z.object({ id: z.string().uuid(), totp: z.object({ uri: z.string().startsWith('otpauth://totp/'), secret: z.string().regex(/^[A-Z2-7]+=*$/) }) }).safeParse(result);
+    if (!parsed.success) throw new OperatorError(503, 'AUTH_UNAVAILABLE');
+    return NextResponse.json({ factorId: parsed.data.id, otpauthUrl: parsed.data.totp.uri, secret: parsed.data.totp.secret }, { headers: noStore });
+  } catch (error) { return createErrorResponse(error, 503); }
+}
 
-    const rl = await checkRateLimit(`admin_mfa_setup_${session.uid}`, 10, 900);
-    if (!rl.success) {
-      return createErrorResponse('RATE_LIMIT_EXCEEDED: Too many setup requests.', 429);
-    }
-
-    const adminDoc = await adminDb.collection('Admins').doc(session.uid).get();
-    const isEnrolled = adminDoc.data()?.mfa_enabled === true;
-    if (isEnrolled && session.mfa?.outcome !== 'ok') {
-      return createErrorResponse('AUTH_MFA_REQUIRED: Re-registration requires verified MFA session.', 401);
-    }
-
-    const plainSecret = generateTotpSecret();
-    const encryptedSecret = encryptMfaSecret(plainSecret);
-    const otpauthUrl = generateOtpAuthUri(session.email || session.uid, ADMIN_MFA_ISSUER, plainSecret);
-
-    await getMfaPrivateDocRef(session.uid).set(
-      {
-        pending_secret_enc: encryptedSecret,
-        pending_created_at: new Date(),
-      },
-      { merge: true }
-    );
-
-    return NextResponse.json({
-      otpauthUrl,
-      secret: plainSecret,
-    });
-  } catch (error: any) {
-    const message = error.message || 'SETUP_FAILED';
-    const status = message.includes('AUTH_FORBIDDEN') ? 403 : message.includes('AUTH') ? 401 : 500;
-    return createErrorResponse(message, status);
-  }
+export async function DELETE(req: Request) {
+  try {
+    requireSameOrigin(req);
+    const session = await verifyAdmin(req, { mfaPending: true });
+    const parsed = z.object({ factorId: z.string().uuid() }).strict().safeParse(await req.json().catch(() => null));
+    if (!parsed.success) throw new OperatorError(400, 'INVALID_REQUEST');
+    const factors = await getFactors(session);
+    const pending = factors.find((item) => item.id === parsed.data.factorId && item.status === 'unverified');
+    if (pending) await authRequest(`/factors/${pending.id}`, session.sessionToken, undefined, 'DELETE');
+    return NextResponse.json({ cancelled: true }, { headers: noStore });
+  } catch (error) { return createErrorResponse(error, 503); }
 }

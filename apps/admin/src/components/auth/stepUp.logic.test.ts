@@ -9,12 +9,12 @@ import {
 } from './stepUp.logic';
 
 describe('stepUp.logic functions', () => {
-  it('validateStepUpCode checks 6-digit numeric codes and alphanumeric backup codes', () => {
+  it('validateStepUpCode accepts only six-digit TOTP codes', () => {
     expect(validateStepUpCode('123456')).toEqual({ ok: true, code: '123456' });
     expect(validateStepUpCode('  654321  ')).toEqual({ ok: true, code: '654321' });
     expect(validateStepUpCode('12345')).toEqual({ ok: false });
     expect(validateStepUpCode('1234567')).toEqual({ ok: false });
-    expect(validateStepUpCode('backup-code-123')).toEqual({ ok: true, code: 'backup-code-123' });
+    expect(validateStepUpCode('backup-code-123')).toEqual({ ok: false });
     expect(validateStepUpCode('')).toEqual({ ok: false });
     expect(validateStepUpCode('   ')).toEqual({ ok: false });
     expect(validateStepUpCode('a'.repeat(65))).toEqual({ ok: false });
@@ -79,16 +79,29 @@ describe('stepUp.logic functions', () => {
     expect(r4).toEqual({ ok: false, code: 'VERIFY_FAILED' });
 
     // 200 with refreshToken: false -> token not refreshed
-    verify.mockResolvedValueOnce({ status: 200, refreshToken: false });
+    verify.mockResolvedValueOnce({ status: 200, refreshToken: false, aal: 'aal2', verifiedAt: Date.now() / 1000 });
     const r5 = await runVerify({ verify, refreshToken }, '123456');
     expect(r5).toEqual({ ok: true });
     expect(refreshToken).not.toHaveBeenCalled();
 
     // 200 with refreshToken: true -> token refreshed
-    verify.mockResolvedValueOnce({ status: 200, refreshToken: true });
+    verify.mockResolvedValueOnce({ status: 200, refreshToken: true, aal: 'aal2', verifiedAt: Date.now() / 1000 });
     const r6 = await runVerify({ verify, refreshToken }, '123456');
     expect(r6).toEqual({ ok: true });
     expect(refreshToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects success flags without a fresh signed AAL2 verification time', async () => {
+    for (const payload of [
+      { status: 200, refreshToken: false },
+      { status: 200, refreshToken: true, aal: 'aal1', verifiedAt: Date.now() / 1000 },
+      { status: 200, refreshToken: true, aal: 'aal2', verifiedAt: Date.now() / 1000 - 301 },
+      { status: 200, refreshToken: true, aal: 'aal2', verifiedAt: Date.now() / 1000 + 61 },
+    ]) {
+      const refreshToken = vi.fn();
+      expect(await runVerify({ verify: async () => payload, refreshToken }, '123456')).toEqual({ ok: false, code: 'VERIFY_FAILED' });
+      expect(refreshToken).not.toHaveBeenCalled();
+    }
   });
 
   it('stepUpMessage provides distinct, non-empty Korean messages for all 5 error codes', () => {

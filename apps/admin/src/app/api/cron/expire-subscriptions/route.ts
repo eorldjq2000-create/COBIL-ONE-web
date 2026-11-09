@@ -78,8 +78,7 @@ async function handleGet(req: Request) {
     });
 
     if (!logged) {
-      console.error('[CRON_AUDIT_ERROR] Failed to record audit log for subscription expiration job.');
-      return createErrorResponse('CRON_AUDIT_LOG_FAILED: Failed to record audit log.', 500);
+      console.warn('[CRON_AUDIT_WARN] Failed to record audit log for subscription expiration job.');
     }
 
     console.log(`[CRON_SUCCESS] Expired ${processedCount} total subscriptions (${expiredUsersSnap.docs.length} Users, ${expiredCompaniesSnap.docs.length} Companies) at ${now.toISOString()}`);

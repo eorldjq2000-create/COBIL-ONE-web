@@ -1,125 +1,49 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
-import { verifyAdmin, logAuditEvent } from '@/lib/auth/verifyAdmin';
-import { isAdminMfaConfigured } from '@/lib/auth/adminMfa';
-import {
-  verifyAdminMfaAttempt,
-  setAdminMfaClaim,
-} from '@/lib/auth/adminMfaStore';
-
-vi.mock('@/lib/auth/verifyAdmin', () => ({
-  verifyAdmin: vi.fn(),
-  createErrorResponse: (msg: string, status: number) =>
-    new Response(JSON.stringify({ error: msg }), {
-      status,
-      headers: { 'Content-Type': 'application/json' },
-    }),
-  logAuditEvent: vi.fn().mockResolvedValue(true),
-}));
-
-vi.mock('@/lib/rateLimit', () => ({
-  checkRateLimit: vi.fn().mockResolvedValue({ success: true }),
-}));
-
-vi.mock('@/lib/auth/adminMfa', () => ({
-  isAdminMfaConfigured: vi.fn(),
-}));
-
-vi.mock('@/lib/auth/adminMfaStore', () => ({
-  verifyAdminMfaAttempt: vi.fn(),
-  setAdminMfaClaim: vi.fn(),
-}));
-
-describe('POST /api/admin/mfa/verify', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(verifyAdmin).mockResolvedValue({
-      uid: 'admin_test_uid',
-      email: 'admin@cobil.kr',
-      role: 'admin',
-      sessionToken: 'token',
-      superAdmin: true,
-      authTime: 1700000000,
-    });
-    vi.mocked(isAdminMfaConfigured).mockReturnValue(true);
+import { verifyAdmin } from '../../../../../lib/auth/verifyAdmin';
+import { completeTotp } from '../../../../../lib/auth/operatorProfile';
+import { OperatorError } from '../../../../../server/operatorAuth';
+vi.mock('../../../../../lib/auth/verifyAdmin', async (load) => ({ ...await load(), verifyAdmin: vi.fn() }));
+vi.mock('../../../../../lib/auth/operatorProfile', () => ({ completeTotp: vi.fn() }));
+const session = { uid: '7ce67bb3-d87e-4199-b2b1-af58be569410', email: null, role: 'admin', sessionToken: 'in-memory' };
+const request = (origin = 'http://localhost') => new Request('http://localhost/api/admin/mfa/verify', {
+  method: 'POST', headers: { origin }, body: JSON.stringify({ factorId: 'factor', code: '123456' }),
+});
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(verifyAdmin).mockResolvedValue(session);
+  vi.mocked(completeTotp).mockResolvedValue(Response.json({ aal: 'aal2', operatorMfaOk: true }) as any);
+});
+describe('Supabase verify route boundary', () => {
+  it.each([401, 403, 503])('preserves authentication denial %i without contacting MFA', async (status) => {
+    vi.mocked(verifyAdmin).mockRejectedValue(new OperatorError(status, status === 503 ? 'AUTH_UNAVAILABLE' : 'AUTH_FORBIDDEN'));
+    const response = await POST(request());
+    expect(response.status).toBe(status);
+    expect(completeTotp).not.toHaveBeenCalled();
   });
-
-  const createReq = (body: any) =>
-    new Request('http://localhost:3000/api/admin/mfa/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-
-  it('1. 비인증/차단 관리자 접근 시 거부(401/403) 및 검증 시도 0회', async () => {
-    vi.mocked(verifyAdmin).mockRejectedValue(new Error('AUTH_FORBIDDEN: ACCOUNT_BLOCKED'));
-    const res = await POST(createReq({ code: '123456' }));
-    expect(res.status).toBe(403);
-    expect(verifyAdminMfaAttempt).not.toHaveBeenCalled();
+  it('rejects cross-site requests before authentication', async () => {
+    expect((await POST(request('https://other.test'))).status).toBe(403);
+    expect(verifyAdmin).not.toHaveBeenCalled();
+    expect(completeTotp).not.toHaveBeenCalled();
   });
-
-  it('2. MFA 미설정 환경인 경우 503 반환', async () => {
-    vi.mocked(isAdminMfaConfigured).mockReturnValue(false);
-    const res = await POST(createReq({ code: '123456' }));
-    expect(res.status).toBe(503);
-    const body = await res.json();
-    expect(body.error).toBe('ADMIN_MFA_NOT_CONFIGURED');
+  it('allows pending identity only through the explicit MFA option', async () => {
+    const req = request();
+    const response = await POST(req);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ aal: 'aal2', operatorMfaOk: true });
+    expect(verifyAdmin).toHaveBeenCalledWith(req, { mfaPending: true });
+    expect(completeTotp).toHaveBeenCalledWith(req, session, 'ADMIN_MFA_VERIFY');
   });
-
-  it('3. code 파라미터 누락 시 400 반환', async () => {
-    const res = await POST(createReq({ code: '' }));
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.error).toContain('Code is required');
+  it.each([400, 429, 503])('preserves TOTP/audit failure %i', async (status) => {
+    vi.mocked(completeTotp).mockRejectedValue(new OperatorError(status, status === 400 ? 'INVALID_CODE' : status === 429 ? 'RATE_LIMIT_EXCEEDED' : 'AUDIT_UNAVAILABLE'));
+    const response = await POST(request());
+    expect(response.status).toBe(status);
+    expect(response.headers.get('set-cookie')).toBeNull();
   });
-
-  it('4. MFA 미등록 관리자인 경우 400 반환', async () => {
-    vi.mocked(verifyAdminMfaAttempt).mockResolvedValue({ outcome: 'not_enrolled' } as any);
-    const res = await POST(createReq({ code: '123456' }));
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.error).toContain('not enrolled');
-  });
-
-  it('5. 잘못된 코드 입력 시 400 반환 및 실패 감사로그 기록', async () => {
-    vi.mocked(verifyAdminMfaAttempt).mockResolvedValue({
-      outcome: 'fail',
-      method: 'totp',
-      isLockout: false,
-    } as any);
-
-    const res = await POST(createReq({ code: '000000' }));
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.error).toContain('INVALID_CODE');
-    expect(logAuditEvent).toHaveBeenCalledWith('ADMIN_MFA_VERIFY_FAIL', expect.anything(), expect.anything());
-    expect(setAdminMfaClaim).not.toHaveBeenCalled();
-  });
-
-  it('6. 10회 연속 실패로 계정 잠금 상태인 경우 429 반환', async () => {
-    vi.mocked(verifyAdminMfaAttempt).mockResolvedValue({
-      outcome: 'locked',
-    } as any);
-
-    const res = await POST(createReq({ code: '123456' }));
-    expect(res.status).toBe(429);
-    const body = await res.json();
-    expect(body.error).toContain('ACCOUNT_LOCKED');
-  });
-
-  it('7. 올바른 코드 입력 시 200 반환, refreshToken 플래그 및 claim 설정', async () => {
-    vi.mocked(verifyAdminMfaAttempt).mockResolvedValue({
-      outcome: 'success',
-      method: 'totp',
-      backupCodesLeft: 10,
-    } as any);
-
-    const res = await POST(createReq({ code: '123456' }));
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.refreshToken).toBe(true);
-    expect(body.backupCodesLeft).toBe(10);
-    expect(setAdminMfaClaim).toHaveBeenCalledWith('admin_test_uid', 1700000000);
-    expect(logAuditEvent).toHaveBeenCalledWith('ADMIN_MFA_VERIFY', expect.anything(), expect.anything());
+  it('never exposes an upstream exception', async () => {
+    vi.mocked(completeTotp).mockRejectedValue(new Error('private SDK details'));
+    const response = await POST(request());
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: 'REQUEST_FAILED' });
   });
 });
