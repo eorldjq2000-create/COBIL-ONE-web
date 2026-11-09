@@ -3,6 +3,11 @@ intent: "W4 기반 C-U — 기존 로그인·프로필 구현을 유지하면서
 risk: high
 bundle: "가입부터 활성 소속·회사/지점 선택·MFA·갱신·로그아웃까지 같은 세션과 프로필을 공유하므로 잔여 흐름과 최소 서버 선행 작업을 한 C 소유권에서 연결한다."
 owns:
+  - "src/lib/v2/**"
+  - "src/components/hr/__tests__/**"
+  - "src/components/settings/**"
+  - "tests/pg/pgr4_i_*.test.ts"
+  - "tests/pg/fixtures/**"
   - "src/app/[lang]/auth/action/components/AuthActionContent.tsx"
   - "src/app/[lang]/auth/action/page.tsx"
   - "src/app/[lang]/forgot-password/components/ForgotPasswordContent.tsx"
@@ -88,8 +93,9 @@ owns:
   - "tests/pg/w4_c_files.test.ts"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. git -C A:/lanes/pgr2int ls-files로 추적 파일 전체를 읽고 가입·직원가입·회사합류·메일 action·MFA 복구·로그인·mobile/settings·callback의 정확한 35파일을 추출했다. Get-Content useAuthState.ts와 AuthContext.tsx에서 기존 Supabase 프로필·회사선택을, rg -n signUp·refreshSession·TOKEN_REFRESHED·401 검색 src/contexts/auth src/lib/v2 에서 갱신 분산을 확인했다. Get-Content JoinCompanyContent.tsx와 register hooks에서 남은 Firebase와 옛 회사 API를 확인했다. git ls-files db/migrations와 src/app/api/v2 목록의 최종 SQL은0033이며 신규 onboarding, flags 및0034와 w4 시험은 제안 경로다. Get-Content로 파일 upload 라우트가 R2 모드에서404를 반환함을 확인했고 이 정확한 경로를 C의 선행 통합 소유로 추가했다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native -c vitest.ui.config.mts && npx.cmd vitest run --configLoader native src/contexts src/lib src/hooks src/components && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd playwright test tests/e2e/w4/c.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 2
+attempt: 3
 prior_failure:
+  - "검수(11-09 저녁): 다른 묶음 대기를 *_REQUIRED 503 으로 막아 둔 채 끝남 — 통합 브랜치 병합 뒤 실제 연결 필요. 기존 시험 회귀 다수."
   - "코덱스가 세 번 연속 사용 한도로 중단(01:15·06:15). 작업물은 wip 커밋 3개에 누적돼 있다. 최종 검증 전."
 open:
   - "실제 Supabase 로그인·메일 action·MFA E2E는 기존 보고서에서도 미실행이다. 로컬 환경이 없으면 완료로 판정하지 않는다."
@@ -192,3 +198,13 @@ Firebase 전체 시작/종료와 C owns의 정확한 제거 집합을 구분한�
 1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 '할 일' 중 남은 항목만 끝까지 구현한다.
 2. 화면 연결 증거는 실제 클릭이어야 한다 — Playwright 에서 page.route·route.fulfill·page.evaluate(fetch)로 /api/v2 를 꾸미지 마라. 로컬 Supabase 를 띄울 수 없으면 E2E 는 "미실행"으로 적는다. WSL 종료·Docker 재시작 금지.
 3. 단위 전체 `npx vitest run`·UI 전체·PG 전체·tsc·check_i18n·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
+
+## W4 합류 보정 (attempt 3) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 이 레인에 통합 브랜치(rebuild/pgr2-int)가 방금 병합됐다 — P-S 구매·I-S 재고·S-S 영업·T-S 무역·B-S·X-S·U-S·Z-S·D-S·B-U·I-U·S-U 가 들어 있다.
+1. **503 막음 해제**: 이 레인 코드의 `*_REQUIRED`·`*_UNSUPPORTED` 503 중 지금 저장소에 있는 함수로 연결할 수 있는 것은 실제 연결로 바꾸고, 그 시험을 503 단언에서 성공 흐름 단언으로 바꾼다(롤백·동시성·권한 거부+부수효과 0 포함). 아직 없는 묶음 때문에 못 하는 것만 REPORT 에 "남은 막음" 표(코드 파일:줄 | 기다리는 묶음)로.
+2. **깨진 기존 시험**: 단언을 지우거나 느슨하게 하지 말고 동등 이상으로 전환한다. 의도된 동작 변경이면 이 계약의 원래 할 일 줄을 인용한다. 인용 못 하면 회귀로 보고 코드를 고친다.
+3. 아래 레인별 항목.
+4. 검증 — 포그라운드, Postgres 127.0.0.1:5432 확인 후, 하나라도 빠지면 미완료: `npx tsc --noEmit`, 단위 전체 `npx vitest run`, UI `npx vitest run -c vitest.ui.config.mts`, PG 전체 `npx vitest run -c vitest.pg.config.mts`, client-secret-guard·error-leak-guard·line-guard. 요약 줄 원문을 REPORT 최종 검증 절에. 부분 실행으로 통과라 쓰지 마라. 커밋 금지. BOM 없이. 비밀값 출력 금지. WSL 종료·Docker 재시작 금지.
+- `src/lib/v2/client.ts` 의 늦은 응답 AbortError 회귀를 고쳐 `src/hooks/v2/useV2Mutation.test.ts:67,80` 을 원래 단언 그대로 통과시킨다.
+- UI 35건(hrContracts·hrEducation 등 hr 시험, aiSettings, 시간 초과)과 PG pgr4_i 8건: 세션 경계·bootstrap 변경을 시험 픽스처가 따라가게 고친다(단언 유지).
+- E2E `tests/e2e/w4/c.spec.ts` 에 가입→최초 회사 생성→MFA→발주 저장→만료 갱신 관통을 실제 HTTP+PG 로 추가(page.route·route.fulfill·page.evaluate fetch 금지). 실행 환경이 없으면 시험만 쓰고 REPORT 에 미실행으로.
