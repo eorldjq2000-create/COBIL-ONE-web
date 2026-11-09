@@ -5,17 +5,20 @@ import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { BUSINESS_INFO } from "@/lib/legal/businessInfo";
+import { getBrand } from "../config/brand";
 
 export default function Footer() {
-    const { t } = useLanguage();
-    const lang = (useParams()?.lang as string) || "ko";
+  const { t } = useLanguage();
+  const lang = (useParams()?.lang as string) || "ko";
+  const brand = getBrand();
+
   return (
     <footer className="bg-gray-900 text-gray-400 py-12 text-sm mt-auto">
       <div className="container mx-auto px-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8 border-b border-gray-800 pb-8">
           <div className="col-span-1 md:col-span-2">
             <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="flex items-center gap-2 mb-4 w-fit hover:opacity-80 transition-opacity">
-              <Image src="/logo_transparent_white.png" alt="COBIL-ONE" width={180} height={48} className="h-12 w-auto object-contain" />
+              <Image src={brand.assets.logoWhite} alt={brand.name} width={180} height={48} className="h-12 w-auto object-contain" />
             </button>
             <p className="mb-2">{t('상호명:')} {BUSINESS_INFO.companyName}</p>
             <p className="mb-2">{t('대표자명:')} {BUSINESS_INFO.ceoName} | {t('사업자등록번호:')} {BUSINESS_INFO.businessNumber}</p>
@@ -25,8 +28,8 @@ export default function Footer() {
           
           <div>
             <h4 className="text-white font-bold mb-4">{t('고객센터')}</h4>
-            <p className="mb-2">{t('전화:')} {BUSINESS_INFO.customerCenter.phone}</p>
-            <p className="mb-2">{t('이메일:')} {BUSINESS_INFO.customerCenter.email}</p>
+            <p className="mb-2">{t('전화:')} {brand.csPhone || BUSINESS_INFO.customerCenter.phone}</p>
+            <p className="mb-2">{t('이메일:')} {brand.csEmail || BUSINESS_INFO.customerCenter.email}</p>
             <p>{t('운영시간:')} {BUSINESS_INFO.customerCenter.operatingHours}</p>
           </div>
 
@@ -41,7 +44,7 @@ export default function Footer() {
         </div>
         
         <div className="text-center">
-          <p>&copy; {new Date().getFullYear()} COBIL. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} {brand.shortName}. All rights reserved.</p>
         </div>
       </div>
     </footer>
