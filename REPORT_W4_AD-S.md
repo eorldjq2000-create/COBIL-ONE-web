@@ -1,12 +1,13 @@
-# REPORT: W4 기반 AD-S 관리자 인증 통일 (attempt 3 보정 완료)
+# REPORT: W4 기반 AD-S 관리자 인증 통일 (attempt 4 보정 완료)
 
 ## 1. 개요 및 요약
-- **목적**: 관리자 앱(`apps/admin`)의 이원화된 인증 입구(`src/lib/api-auth.ts`, `src/lib/auth/verifyAdmin.ts`)와 로그인/MFA를 Supabase 서명 검증 및 Postgres 플랫폼 운영자 신원(`app.platform_operator`, `app.resolve_identity`)으로 단일 통일하고, 2차 검수 지적 사항(감사 함수 마이그레이션 누락, 크론 SYSTEM_ACTOR 감사, 쿠키 same-origin 부재, TOTP 재사용/실패 잠금)을 완전 보정.
+- **목적**: 관리자 앱(`apps/admin`)의 이원화된 인증 입구(`src/lib/api-auth.ts`, `src/lib/auth/verifyAdmin.ts`)와 로그인/MFA를 Supabase 서명 검증 및 Postgres 플랫폼 운영자 신원(`app.platform_operator`, `app.resolve_identity`)으로 단일 통일하고, 2차/3차 검수 지적 사항 및 4차 보정(외래키 인덱스 누락 2건 해소)을 완전 보정.
 - **결과**:
-  - `db/migrations/0035_operator_audit.sql`: `app.operator_audit` WORM 테이블(UPDATE/DELETE 원천 차단 트리거, cobil_app 직접 SELECT 권한 박탈), `app.record_operator_audit`, `app.operator_company_context`, `app.operator_totp_rate_limit` 마이그레이션 생성 및 실제 PG 적용.
+  - `db/migrations/0035_operator_audit.sql`: `app.operator_audit` WORM 테이블(UPDATE/DELETE 원천 차단 트리거, cobil_app 직접 SELECT 권한 박탈, 외래키 `operator_id` 및 `company_id` 인덱스 2개 추가), `app.record_operator_audit`, `app.operator_company_context`, `app.operator_totp_rate_limit` 마이그레이션 생성 및 실제 PG 적용.
   - `SYSTEM_ACTOR` 감사 통일: `operatorAudit.ts`의 시스템 실행기 차단을 해제하고 `operatorId = NULL`로 `app.operator_audit`에 원자적 기록 완료. `expire-subscriptions/route.ts` 쓰기 커밋 뒤 감사 실패 시 500을 내지 않고 경고 후 자동승인 흐름을 계속 유지.
   - 쿠키 same-origin 검사: `authenticateOperator` 한 곳에서 쿠키 인증 시 비(非) GET/HEAD 요청에 대해 `requireSameOrigin`을 강제 적용하여 타 출처 POST 시 즉각 403 `AUTH_FORBIDDEN` 차단(부수효과 0). Bearer 인증은 영향 없음.
   - TOTP 보안: DB 기반 rate-limit 함수(`verify_totp_rate_limit`, `record_totp_result`)를 통해 10회 연속 실패 시 15분 계정 잠금(429 `ACCOUNT_LOCKED`), 동일 30초 스텝 내 재사용 시 즉각 거부(400 `INVALID_CODE`)를 서버 사이드에서 강제.
+  - 4차 보정: `0035_operator_audit.sql`의 `app.operator_audit` 외래키 2개(`operator_id`, `company_id`)에 인덱스(`idx_operator_audit_operator_id`, `idx_operator_audit_company_id`)를 추가하여 `tests/pg/fk_index.test.ts`를 포함한 전체 PG 통합 테스트 212개 파일(1,100개 테스트) 100% 통과(exit 0).
   - 200줄 래칫 및 전 하네스 가드(line, client-secret, kst, error-leak, i18n, audit) 100% 통과.
 
 ---
@@ -66,11 +67,24 @@
 - `npx.cmd tsc --noEmit`: **PASS (exit 0)** — 에러 0건
 
 ### 6-2. Vitest PG 통합 테스트 (`vitest.pg.config.mts`)
-- **명령**: `npx.cmd vitest run -c vitest.pg.config.mts tests/pg/w4_ad_operator.test.ts tests/pg/w4_ad_operator_audit.test.ts`
+- **타겟 검증 명령**: `npx.cmd vitest run -c vitest.pg.config.mts tests/pg/fk_index.test.ts tests/pg/w4_ad_operator_audit.test.ts tests/pg/w4_ad_operator.test.ts`
 - **Exit Code**: `0`
-- **결과**: `Test Files  2 passed (2) | Tests  14 passed (14)`
+- **결과**: `Test Files  3 passed (3) | Tests  15 passed (15)`
+  - `tests/pg/fk_index.test.ts` (1 passed — app.operator_audit 외래키 인덱스 2개 확인)
+  - `tests/pg/w4_ad_operator_audit.test.ts` (4 passed)
   - `tests/pg/w4_ad_operator.test.ts` (10 passed)
-  - `tests/pg/w4_ad_operator_audit.test.ts` (4 passed: WORM 트리거/cobil_app SELECT 거부, 회사 컨텍스트, SYSTEM_ACTOR 감사, TOTP 잠금/재사용 거부)
+
+- **PG 전체 검증 명령**: `npx.cmd vitest run -c vitest.pg.config.mts`
+- **Exit Code**: `0`
+- **PG 전체 요약 줄 원문**:
+```text
+ RUN  v4.1.12 A:/lanes/pgr16-adsd
+
+ Test Files  212 passed (212)
+      Tests  1100 passed (1100)
+   Start at  08:53:07
+   Duration  455.12s (transform 3.39s, setup 0ms, import 47.17s, tests 372.08s, environment 17ms)
+```
 
 ### 6-3. Vitest 관리자 앱 및 서버 단위 테스트 (`apps/admin/vitest.config.mts`)
 - **명령**: `npx.cmd vitest run -c apps/admin/vitest.config.mts apps/admin/src/server/operatorAuth.test.ts apps/admin/src/server/operatorAudit.test.ts apps/admin/src/lib/api-auth.test.ts apps/admin/src/lib/auth/verifyAdmin.test.ts apps/admin/src/lib/auth/stepUp.test.ts apps/admin/src/lib/auth/blockedAdmin.test.ts apps/admin/src/components/auth/stepUp.logic.test.ts`
@@ -104,7 +118,7 @@
 
 ## 7. 수정한 파일 목록 (`owns` 대조)
 모든 변경 파일은 PLAN.md의 `owns` 범위 내에 정확히 위치합니다:
-- `db/migrations/0035_operator_audit.sql` (신규: WORM 감사 테이블, 컨텍스트 함수, TOTP 레이트리밋)
+- `db/migrations/0035_operator_audit.sql` (신규: WORM 감사 테이블, 컨텍스트 함수, TOTP 레이트리밋, 외래키 인덱스 2개 `idx_operator_audit_operator_id`, `idx_operator_audit_company_id`)
 - `tests/pg/w4_ad_operator_audit.test.ts` (신규: PG 실제 감사/WORM/컨텍스트/TOTP 잠금 통합 테스트)
 - `tests/pg/w4_ad_operator.test.ts` (146-160행: 마이그레이션 적용 후 정상 등록 및 200 응답 단언 보정)
 - `apps/admin/src/server/operatorAudit.ts` (SYSTEM_ACTOR 감사 허용 및 operatorId NULL 지원)

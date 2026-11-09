@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS app.operator_audit (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
+CREATE INDEX IF NOT EXISTS idx_operator_audit_operator_id ON app.operator_audit (operator_id);
+CREATE INDEX IF NOT EXISTS idx_operator_audit_company_id ON app.operator_audit (company_id);
+
 ALTER TABLE app.operator_audit ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.operator_audit FORCE ROW LEVEL SECURITY;
 
