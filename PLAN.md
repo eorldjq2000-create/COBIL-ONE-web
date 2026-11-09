@@ -11,7 +11,7 @@ owns:
   - src/components/warehouse/__tests__/StockMovementForm.*.ui.test.tsx
   - src/components/warehouse/__tests__/warehouseFormTestSupport.ts
   - REPORT_PGR29-LG.md
-owns_source: "클로드 확인(11-10 04:00) — node scripts/harness/line-guard.mjs: StockMovementForm.tsx 203줄, __tests__/BranchTransferForm.ui.test.tsx 307줄, __tests__/StockMovementForm.ui.test.tsx 287줄, 기준선 0."
+owns_source: "클로드 확인(11-10 04:00) — 줄 수 가드 출력: StockMovementForm.tsx 203줄, __tests__/BranchTransferForm.ui.test.tsx 307줄, __tests__/StockMovementForm.ui.test.tsx 287줄, 기준선 0."
 verify: "node scripts/harness/line-guard.mjs && npx tsc --noEmit && npx vitest run -c vitest.ui.config.mts src/components/warehouse"
 attempt: 1
 open:
