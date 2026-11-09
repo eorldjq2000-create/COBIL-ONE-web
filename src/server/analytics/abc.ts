@@ -4,18 +4,13 @@ import { HttpError } from '@/server/http/errors';
 import { getProductAnalytics } from './products';
 import type { AbcResponse, AbcAnalyticsItem } from './types';
 
-// 취소·반려 수주 제외 규칙 대응표:
-// 옛 Firestore 상태: 'CANCELLED', 'CANCELED', 'REJECTED' (EXCLUDED_SALES_STATUSES)
-// 새 Postgres sales_order.status: 'DRAFT', 'APPROVED', 'PARTIALLY_FULFILLED', 'FULFILLED', 'CANCELLED'
-// 대응: 'CANCELLED' -> 제외, 나머지 ('DRAFT', 'APPROVED', 'PARTIALLY_FULFILLED', 'FULFILLED') -> 포함
-// 또한 cancelled_at IS NOT NULL 인 경우도 제외.
-
 export async function getAbcAnalytics(
   client: PoolClient,
   companyId: string,
-  daysParam?: string | null
+  daysParam?: string | null,
+  branchId?: string | null
 ): Promise<AbcResponse> {
-  const { products } = await getProductAnalytics(client, companyId, daysParam);
+  const { products } = await getProductAnalytics(client, companyId, daysParam, branchId);
 
   const maxSafeBigInt = BigInt(Number.MAX_SAFE_INTEGER);
 

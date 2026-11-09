@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from 'react';
-import { apiFetch } from '@/lib/apiClient';
+import { useState, useEffect } from "react";
+import { apiFetch } from "@/lib/apiClient";
 
 export interface BranchListItem {
   uid: string;
@@ -16,23 +16,32 @@ export function useBranchList(): { branches: BranchListItem[]; loading: boolean 
     let isMounted = true;
     const fetchBranches = async () => {
       try {
-        const res = await apiFetch('/api/companies/branches');
+        const res = await apiFetch("/api/v2/auth/me");
         if (!res.ok) {
           if (isMounted) {
-            setBranches([]);
+            setBranches([{ uid: "HQ", name: "본사" }]);
             setLoading(false);
           }
           return;
         }
+
         const data = await res.json();
-        const list: BranchListItem[] = Array.isArray(data?.branch_list) ? data.branch_list : [];
+        const profileBranches = Array.isArray(data?.profile?.branches)
+          ? data.profile.branches
+          : [];
+
+        const mapped: BranchListItem[] = profileBranches.map((b: any) => ({
+          uid: b.id,
+          name: b.name,
+        }));
+
         if (isMounted) {
-          setBranches([{ uid: 'HQ', name: '본사' }, ...list]);
+          setBranches([{ uid: "HQ", name: "본사" }, ...mapped]);
           setLoading(false);
         }
       } catch {
         if (isMounted) {
-          setBranches([]);
+          setBranches([{ uid: "HQ", name: "본사" }]);
           setLoading(false);
         }
       }

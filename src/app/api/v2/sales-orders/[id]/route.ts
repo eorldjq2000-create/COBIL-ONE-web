@@ -5,26 +5,22 @@ export const GET = defineRoute({
   method: 'GET',
   action: 'read',
   resourceType: 'sales_order',
-  readOnly: true,
   handler: async (ctx) => {
-    const { client, companyId, params } = ctx;
-    const orderId = params.id;
+    const params = await (ctx as any).params;
+    const id = params?.id;
+    if (!id) throw new HttpError(400, 'BAD_REQUEST', '수주 ID가 누락되었습니다');
 
-    const orderRes = await client.query(
-      `SELECT * FROM app.sales_order
-       WHERE company_id = $1 AND id = $2 AND cancelled_at IS NULL`,
-      [companyId, orderId]
+    const orderRes = await ctx.client.query(
+      `SELECT * FROM app.sales_order WHERE id = $1 AND company_id = $2`,
+      [id, ctx.companyId]
     );
-
-    if (orderRes.rows.length === 0) {
-      throw new HttpError(404, 'NOT_FOUND', '주문을 찾을 수 없습니다');
+    if (orderRes.rowCount === 0) {
+      throw new HttpError(404, 'NOT_FOUND', '수주를 찾을 수 없습니다');
     }
 
-    const linesRes = await client.query(
-      `SELECT * FROM app.sales_order_line
-       WHERE company_id = $1 AND sales_order_id = $2 AND cancelled_at IS NULL
-       ORDER BY line_no ASC`,
-      [companyId, orderId]
+    const linesRes = await ctx.client.query(
+      `SELECT * FROM app.sales_order_line WHERE sales_order_id = $1 AND company_id = $2 ORDER BY line_no ASC`,
+      [id, ctx.companyId]
     );
 
     return {
@@ -33,5 +29,33 @@ export const GET = defineRoute({
         lines: linesRes.rows,
       },
     };
+  },
+});
+
+export const DELETE = defineRoute({
+  method: 'DELETE',
+  action: 'cancel',
+  resourceType: 'sales_order',
+  handler: async (ctx) => {
+    const params = await (ctx as any).params;
+    const id = params?.id;
+    if (!id) throw new HttpError(400, 'BAD_REQUEST', '수주 ID가 누락되었습니다');
+
+    const orderRes = await ctx.client.query(
+      `SELECT status FROM app.sales_order WHERE id = $1 AND company_id = $2 FOR UPDATE`,
+      [id, ctx.companyId]
+    );
+    if (orderRes.rowCount === 0) {
+      throw new HttpError(404, 'NOT_FOUND', '수주를 찾을 수 없습니다');
+    }
+    if (orderRes.rows[0].status !== 'DRAFT') {
+      throw new HttpError(400, 'INVALID_STATUS', 'DRAFT 상태의 수주만 취소할 수 있습니다');
+    }
+
+    const res = await ctx.client.query(
+      `UPDATE app.sales_order SET status = 'CANCELLED', updated_at = clock_timestamp() WHERE id = $1 AND company_id = $2 RETURNING id, status`,
+      [id, ctx.companyId]
+    );
+    return { order: res.rows[0] };
   },
 });
