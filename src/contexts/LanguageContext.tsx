@@ -2,11 +2,13 @@
 
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import ko from '../locales/ko.json';
+import { getRouteLocale } from '@/utils/locale';
 
 export type Language = 'KO' | 'EN' | 'JP' | 'ZH';
 
 interface LanguageContextType {
   lang: Language;
+  routeLang: string;
   setLang: (lang: Language) => void;
   t: (key: string) => string;
   formatCurrency: (amount: unknown) => string;
@@ -21,6 +23,7 @@ const localeLoaders: Record<Language, () => Promise<{ default: any }>> = {
 
 const LanguageContext = createContext<LanguageContextType>({
   lang: 'KO',
+  routeLang: 'ko',
   setLang: () => {},
   t: (key: string) => key,
   formatCurrency: (amount: unknown) => String(amount ?? 0),
@@ -134,8 +137,10 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
     return `${formattedNum}${suffix}`;
   };
 
+  const routeLang = getRouteLocale(lang);
+
   return (
-    <LanguageContext.Provider value={{ lang, setLang, t, formatCurrency }}>
+    <LanguageContext.Provider value={{ lang, routeLang, setLang, t, formatCurrency }}>
       {children}
     </LanguageContext.Provider>
   );

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { apiFetch } from "@/lib/apiClient";
 
 export interface CompanyLimitCheckResult {
   isBlocked: boolean;
@@ -60,7 +61,7 @@ export function useCompanyLimitCheck(
       }
 
       try {
-        const fetcher = options?.fetchFn || (typeof fetch !== 'undefined' ? fetch : undefined);
+        const fetcher = options?.fetchFn || apiFetch;
         if (!fetcher) return;
 
         const res = await fetcher('/api/company/seat-status');

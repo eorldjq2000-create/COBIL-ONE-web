@@ -39,6 +39,7 @@ vi.mock('@/lib/firebase-admin', () => ({
 
 import { POST as postApproveStaff } from '@/app/api/companies/approve-staff/route';
 import { POST as postStaffUpdate } from '@/app/api/companies/staff-update/route';
+import { GET as getBranches, POST as postBranches } from '@/app/api/companies/branches/route';
 
 describe('SEC-AUTH-2 authWiring.companies.test: Static file audit and dynamic access gate', () => {
   beforeEach(() => {
@@ -53,16 +54,33 @@ describe('SEC-AUTH-2 authWiring.companies.test: Static file audit and dynamic ac
     'src/app/api/companies/staff-update/route.ts',
   ];
 
-  it('verifies all 5 company routes import verifyUser and have 0 verify-firebase-token references', () => {
+  it('verifies all 5 company routes reach shared verifyUser auth and have 0 direct Firebase verification references', () => {
     for (const relPath of targetRouteFiles) {
       const fullPath = path.resolve(process.cwd(), relPath);
       expect(fs.existsSync(fullPath)).toBe(true);
 
-      const content = fs.readFileSync(fullPath, 'utf-8');
+      let content = fs.readFileSync(fullPath, 'utf-8');
+      if (relPath === 'src/app/api/companies/branches/route.ts') {
+        expect(content).toContain('import { resolveAuth } from "./handlers/resolveAuth"');
+        expect(content.match(/await resolveAuth\(request\)/g)).toHaveLength(2);
+        const bridge = fs.readFileSync(path.resolve('src/app/api/companies/branches/handlers/resolveAuth.ts'), 'utf-8');
+        expect(bridge).toContain("export { resolveAuth, type ResolvedAuth } from '@/app/api/company/seat-status/resolveAuth'");
+        content += bridge + fs.readFileSync(path.resolve('src/app/api/company/seat-status/resolveAuth.ts'), 'utf-8');
+      }
       expect(content).toContain('verifyUser');
+      expect(content).toMatch(/import\s*\{[^}]*verifyUser[^}]*\}\s*from\s*['"]@\/lib\/api-auth['"]/);
+      expect(content).toMatch(/await verifyUser\(/);
       expect(content).not.toContain('verify-firebase-token');
       expect(content).not.toContain('verifyFirebaseIdToken');
     }
+  });
+
+  it.each([getBranches, postBranches])('branches 공용 인증이 거부하면 403과 쓰기 0을 유지한다', async handler => {
+    mocks.verifyUser.mockResolvedValue({ error: 'ACCOUNT_BLOCKED', status: 403 });
+    const res = await handler(new NextRequest('http://localhost/api/companies/branches'));
+    expect(res.status).toBe(403);
+    expect(mocks.mockUpdate).not.toHaveBeenCalled();
+    expect(mocks.mockSet).not.toHaveBeenCalled();
   });
 
   describe('companies/approve-staff route gate behavior', () => {

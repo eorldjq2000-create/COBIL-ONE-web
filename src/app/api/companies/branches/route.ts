@@ -1,7 +1,7 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
-import { verifyUser } from "@/lib/api-auth";
+import { resolveAuth } from "./handlers/resolveAuth";
 import { handleGetBranches } from "./handlers/getBranchesHandler";
 import {
   handleSetPayday,
@@ -13,7 +13,7 @@ import {
 
 export async function GET(request: NextRequest) {
   try {
-    const auth = await verifyUser(request);
+    const auth = await resolveAuth(request);
     if (auth.error || !auth.uid || !auth.userData) {
       return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: auth.status || 401 });
     }
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = await verifyUser(request);
+    const auth = await resolveAuth(request);
     if (auth.error || !auth.uid || !auth.userData) {
       return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: auth.status || 401 });
     }

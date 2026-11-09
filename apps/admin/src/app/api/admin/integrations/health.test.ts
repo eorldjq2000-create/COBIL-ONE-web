@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GET as getHealth } from './health/route';
-import { POST as runTest } from './[provider]/test/route';
+import { POST as runTest } from './[section]/test/route';
 import { resetTestRateLimitCache } from '@/lib/integrations/healthService';
 
 vi.mock('@/lib/auth/verifyAdmin', () => ({
