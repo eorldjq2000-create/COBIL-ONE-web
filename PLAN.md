@@ -3,6 +3,9 @@ intent: "W4 실물·장부 L-S — 출하·물류·기사의 v2 서버·상태 �
 risk: high
 bundle: "출하지시·LOT 수불·배차·기사 완료와 매출전표의 원자 경계를 함께 고정해야 부분 출고와 재시도 중복을 막을 수 있다."
 owns:
+  - "tests/pg/pgr3_3_flow_logistics.test.ts"
+  - "tests/pg/fixtures/pgr3_3_flow.ts"
+  - "tests/pg/w4_l_*.test.ts"
   - "src/server/resources/domains/inventory_logistics_logistics.ts"
   - "src/server/resources/domains/inventory_logistics_parcel.ts"
   - "src/app/api/v2/shipments/route.ts"
@@ -37,8 +40,9 @@ owns:
   - "REPORT_W4_L-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/finance src/server/engines src/server/resources/domains src/app/api/v2 tests/pg/fixtures scripts/harness 및 rg -n -l -e createSalesJournalEntry -e journal-entries -e useShipmentCreator src apps scripts tests packages 결과로 출하와 전표 소비자를 확인했다. Get-Content -Encoding UTF8 -LiteralPath src/app/api/v2/shipments/route.ts 와 두 물류 자원 파일을 읽었다. logistics/w4 모듈과 추가 route 및 w4 시험/보고서는 신규 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native src/server/logistics/w4 && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 2
+attempt: 3
 prior_failure:
+  - "검수(11-09 저녁): 다른 묶음 대기를 *_REQUIRED 503 으로 막아 둔 채 끝남 — 통합 브랜치 병합 뒤 실제 연결 필요. 기존 시험 회귀 다수."
   - "코덱스가 사용 한도로 두 번 중단(01:15·06:14). 작업물은 wip 커밋에 누적. 최종 검증 전."
 open:
   - "I/S/P의 승인 문서·LOT/예약과 A 결재, F 전표 함수의 caller client 계약이 합류해야 출하 원자 시험을 통과시킬 수 있다."
@@ -113,3 +117,12 @@ Firebase 전체 시작/종료 수치와 이 owns의 제거 집합을 분리한�
 1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 할 일 중 남은 항목만 끝까지 구현한다.
 2. 시험은 실제 HTTP+PG 로. Playwright 가 있다면 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
 3. 단위 전체 `npx vitest run`·src/server·PG 전체·tsc·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
+
+## W4 합류 보정 (attempt 3) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 이 레인에 통합 브랜치(rebuild/pgr2-int)가 방금 병합됐다 — P-S 구매·I-S 재고·S-S 영업·T-S 무역·B-S·X-S·U-S·Z-S·D-S·B-U·I-U·S-U 가 들어 있다.
+1. **503 막음 해제**: 이 레인 코드의 `*_REQUIRED`·`*_UNSUPPORTED` 503 중 지금 저장소에 있는 함수로 연결할 수 있는 것은 실제 연결로 바꾸고, 그 시험을 503 단언에서 성공 흐름 단언으로 바꾼다(롤백·동시성·권한 거부+부수효과 0 포함). 아직 없는 묶음 때문에 못 하는 것만 REPORT 에 "남은 막음" 표(코드 파일:줄 | 기다리는 묶음)로.
+2. **깨진 기존 시험**: 단언을 지우거나 느슨하게 하지 말고 동등 이상으로 전환한다. 의도된 동작 변경이면 이 계약의 원래 할 일 줄을 인용한다. 인용 못 하면 회귀로 보고 코드를 고친다.
+3. 아래 레인별 항목.
+4. 검증 — 포그라운드, Postgres 127.0.0.1:5432 확인 후, 하나라도 빠지면 미완료: `npx tsc --noEmit`, 단위 전체 `npx vitest run`, UI `npx vitest run -c vitest.ui.config.mts`, PG 전체 `npx vitest run -c vitest.pg.config.mts`, client-secret-guard·error-leak-guard·line-guard. 요약 줄 원문을 REPORT 최종 검증 절에. 부분 실행으로 통과라 쓰지 마라. 커밋 금지. BOM 없이. 비밀값 출력 금지. WSL 종료·Docker 재시작 금지.
+- `pgr3_3_flow_logistics:20` readOnly 405 회귀 처리(전용 경로로 전환 또는 회귀 수정).
+- 출하 지시·확정·취소, 배차 release, 기사 토큰·complete, 택배 retry, 운임 close 중 통합 브랜치의 I-S 재고·S-S 영업으로 이제 연결 가능한 것을 구현하고 시험 1-1·1-3·1-4 를 성공 흐름으로.
