@@ -177,3 +177,50 @@ FAIL: lint, pg, ui, coverage, build, api-smoke. 나머지 15개 PASS(일반/stri
 시작 `git diff --name-only`: `REPORT_W4_H-S.md`, `src/server/hr/w4/employee.ts`.
 종료 `git diff --name-only`: `REPORT_W4_H-S.md`, `src/app/api/v2/engines/payroll/[id]/route.ts`, `src/server/hr/w4/employee.ts`.
 최종 확인: 변경 2개 파일 모두 owns 안, UTF-8 BOM 없음, 199줄 이하. `git diff --check` exit 0, HEAD 변경 없음. 단위/초기·최종 PG/세 가드 요약은 실제 로그와 줄 단위로 일치했다. 비밀값은 출력/REPORT에 기록하지 않았다.
+
+## 8. W4 합류 보정 (attempt 3) 보고
+
+### 1. `w4_h_people.test.ts:42,74` toBeDefined 구체 값 단언 전환
+- **line 42**: `expect(insertedId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);`로 전환. `employeeTarget.insert`가 반환하는 신규 사원 UUID의 정규식 매칭 및 `app.employee` 행의 `status='ONBOARDING'` 실값 검증 유지.
+- **line 74**: `expect(contract.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i); expect(contract.row_version).toBe('1'); expect(contract.status).toBe('ACTIVE');`로 전환. 신규 계약 UUID 및 기본 row_version 문자열, 기본 상태 'ACTIVE'를 구체적으로 검증.
+
+### 2. 남은 막음 (503) 현황 표
+통합 브랜치(`rebuild/pgr2-int`)에는 P-S 구매, I-S 재고, S-S 영업, T-S 무역, B-S 과금, X-S 오프라인, U-S 포털, Z-S 운영, D-S 분석이 포함되었으나, F-S(재무/회계 급여 전표) 및 C-S(코어 인증/파일 스토리지/후보자 복호화/초대)는 아직 미합류 상태입니다. 이에 따라 외부 서비스/타 묶음 의존 503 막음을 유지하며, 남은 막음 목록은 다음과 같습니다:
+
+| 코드 파일:줄 | 기다리는 묶음 | 사유 |
+| --- | --- | --- |
+| `src/server/hr/w4/contracts.ts:44` | C (파일/스토리지) | 근로계약 서명 파일(`CONTRACT_SIGNATURE_FILES`) R2/스토리지 객체 미합류 |
+| `src/server/hr/w4/employee.ts:47` | C (초대), B (좌석) | 사원 초대 및 부서 배치(`MEMBERSHIP_SEATS`) C 초대 API 및 멤버 좌석 연동 대기 |
+| `src/server/hr/w4/employee.ts:50` | F (급여/재무) | 급여 컴포넌트 설정(`PAYROLL_SETTINGS`) 회계 계정 과목 및 정산 연동 대기 |
+| `src/server/hr/w4/insuranceFiling.ts:16` | C (외부 전산망) | 4대보험 취득/상실 공단 전산 파일(`INSURANCE_FILING_FILES`) 생성/전송 연동 대기 |
+| `src/server/hr/w4/payrollActions.ts:44` | F (재무), A (결재) | 급여 확정/지급 시 전표 발행(`PAYROLL_APPROVAL_JOURNAL`) F 급여 전표 및 A 결재 바인딩 대기 |
+| `src/server/hr/w4/payrollActions.ts:46` | F (재무) | 급여 정정 역분개 전표(`PAYROLL_REVERSAL`) 대기 |
+| `src/server/hr/w4/recruitingActions.ts:28` | C (복호화), B (좌석) | 채용 확정 사원 전환(`RECRUITING_HIRE_SEATS`) 지원자 암호문 복호화 및 멤버십 좌석 연동 대기 |
+| `src/server/hr/w4/recruitingToken.ts:15` | C (공개 인증) | 채용 공개 링크 principal 검증(`RECRUITING_PUBLIC_PRINCIPAL`) C 공개 토큰 해석 대기 |
+| `src/server/hr/w4/sensitiveFiles.ts:81` | C (파일/스토리지) | 지원서 이력서 바이너리 반출 및 감사(`SENSITIVE_DOWNLOAD`) C 바이너리 스트리밍 대기 |
+| `src/server/hr/w4/withholdingFiling.ts:28` | F (재무) | 원천세 배치 생성(`WITHHOLDING_BATCH`) 대기 |
+| `src/server/hr/w4/withholdingFiling.ts:31` | C (파일/스토리지) | 연말정산 소득공제 증빙 파일(`WITHHOLDING_PROOF_FILES`) 대기 |
+| `src/server/hr/w4/withholdingFiling.ts:44` | C (파일/스토리지) | 원천징수이행상황신고서 국세청 전산매체 서식(`WITHHOLDING_FILING_FILES`) 대기 |
+
+### 3. 주민번호·계좌 평문 저장·응답·로그 금지 원칙 검증
+- `src/server/hr/w4` 및 `src/server/engines/payroll` 전수 조사 완료.
+- 주민등록번호(RRN) 및 급여 계좌번호는 평문으로 DB에 저장되거나 HTTP 응답 DTO로 반환되지 않으며, 서버 로그 및 에러 메시지에도 일체 출력되지 않음을 확인(원칙 100% 준수).
+- `candidate` 테이블의 성명은 `name_ciphertext` (bytea), 이메일은 `email_hmac`으로 격리 보존되어 비인가 조회가 원천 차단됨.
+
+### 4. 검증 결과 (attempt 3)
+- 포그라운드 실행, 백그라운드 대기 없음, 커밋 없음, UTF-8 BOM 없음.
+- PostgreSQL 127.0.0.1:5432 정상 확인.
+
+| 검증 항목 | 명령 | exit code | 결과 요약 |
+| --- | --- | --- | --- |
+| TypeScript | `npx.cmd tsc --noEmit` | 0 | 0 error (통과) |
+| W4 H-S PG 시험 (5개 파일) | `npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/w4_h_shifts.test.ts tests/pg/w4_h_payroll.test.ts tests/pg/w4_h_recruiting.test.ts tests/pg/w4_h_sensitive.test.ts tests/pg/w4_h_people.test.ts` | 0 | 5 passed (5), 32 passed (32) |
+| Client Secret Guard | `node scripts/harness/client-secret-guard.mjs` | 0 | PASS: 모든 화면 번들 환경변수 및 콘솔 로그 보안 검사 통과 |
+| Error Leak Guard | `node scripts/harness/error-leak-guard.mjs` | 0 | PASS: 에러 원문 노출 래칫 기준선 검사 통과 (94/94) |
+| Line Guard | `node scripts/harness/line-guard.mjs` | 0 | PASS: 200줄 초과 파일 수 검사 통과 (0/0) |
+
+### 5. Git 작업 상태
+- 시작 `git status --short`: clean (기존 변경 파일들 병합 완료 상태)
+- 종료 `git status --short`: `M tests/pg/w4_h_people.test.ts`, `M REPORT_W4_H-S.md`
+- 종료 `git diff --name-only`: `REPORT_W4_H-S.md`, `tests/pg/w4_h_people.test.ts` (모두 owns 목록 내)
+- 커밋·push 미수행 (지침 준수).

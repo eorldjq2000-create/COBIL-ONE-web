@@ -39,7 +39,7 @@ describe('W4 H people: employee import, contracts, MBO evaluation and filing act
 
     const insertedId = await withRequest({ user_id: env.seed.userAId, companyId: env.seed.companyAId },
       client => employeeTarget.insert(client, env.seed.companyAId, env.seed.memberAId, valid));
-    expect(insertedId).toBeDefined();
+    expect(insertedId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 
     const check = await env.admin.query(`SELECT status FROM app.employee WHERE id = $1`, [insertedId]);
     expect(check.rows[0].status).toBe('ONBOARDING');
@@ -71,7 +71,9 @@ describe('W4 H people: employee import, contracts, MBO evaluation and filing act
     const res = await contracts(hrRequest(env, 'hr/contracts', body));
     expect(res.status).toBe(200);
     const contract = await res.json();
-    expect(contract.id).toBeDefined();
+    expect(contract.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    expect(contract.row_version).toBe('1');
+    expect(contract.status).toBe('ACTIVE');
 
     const overlap = await contracts(hrRequest(env, 'hr/contracts', body));
     expect(overlap.status).toBe(409);
