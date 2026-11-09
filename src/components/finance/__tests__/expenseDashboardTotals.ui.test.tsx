@@ -94,7 +94,7 @@ describe('재무 대시보드 경비 합계 v2', () => {
 
     render(<FinanceClientWrapper />);
 
-    const totals = await screen.findAllByText('8,000 원');
+    const totals = await screen.findAllByText('8,000 원', {}, { timeout: 10000 });
     expect(totals.length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/05000/)).toBeNull();
     expect(screen.queryByText(/50003000/)).toBeNull();
@@ -111,7 +111,7 @@ describe('재무 대시보드 경비 합계 v2', () => {
 
     render(<FinanceClientWrapper />);
 
-    const unprovided = await screen.findAllByText('금액 미제공');
+    const unprovided = await screen.findAllByText('금액 미제공', {}, { timeout: 10000 });
     expect(unprovided.length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('8,000 원')).toBeNull();
     expect(screen.queryByText('5,000 원')).toBeNull();

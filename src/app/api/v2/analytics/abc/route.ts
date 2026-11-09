@@ -7,7 +7,7 @@ export const GET = defineRoute({
   resourceType: 'sales_order',
   readOnly: true,
   handler: async (ctx) => {
-    const { client, companyId, input } = ctx;
-    return await getAbcAnalytics(client, companyId, input?.days);
+    const { client, companyId, branchId, input } = ctx;
+    return await getAbcAnalytics(client, companyId, input?.days, branchId ?? null);
   },
 });

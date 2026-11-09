@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { v2Mutate } from '@/lib/v2/client';
 import { SampleFormData, SampleFormItem } from './types';
 
 export function useSampleCreateForm(onSuccess: () => void, onClose: () => void) {
@@ -54,24 +55,16 @@ export function useSampleCreateForm(onSuccess: () => void, onClose: () => void) 
     setErrorText('');
 
     try {
-      const payload = {
-        ...formData,
-        client_id: formData.client_id.trim() || `CLI-${Date.now().toString().slice(-6)}`,
-        items: formData.items.map((it, idx) => ({
-          ...it,
-          item_id: it.item_id.trim() || `ITM-${idx + 1}`,
-          qty: Number(it.qty) || 1,
-          unit_cost: Number(it.unit_cost) || 0,
-        })),
-      };
-
-      const res = await fetch('/api/sales/samples', {
+      await v2Mutate('/api/v2/r/sample-requests', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          party_id: formData.client_id || '00000000-0000-4000-8000-000000000000',
+          item_id: formData.items[0]?.item_id || '00000000-0000-4000-8000-000000000000',
+          quantity: String(formData.items[0]?.qty || 1),
+          requested_on: formData.due_date || new Date().toISOString().slice(0, 10),
+          memo: formData.notes || null,
+        }),
       });
-
-      if (!res.ok) throw new Error('FAILED');
 
       onSuccess();
       onClose();

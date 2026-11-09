@@ -1,5 +1,3 @@
-import { DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
-
 export interface Client {
   id: string;
   client_name: string;
@@ -33,8 +31,8 @@ export interface OrderItem {
   unit_price: number;
 }
 
-export function mapSalesOrderDoc(d: QueryDocumentSnapshot<DocumentData> | { id: string; data: () => any }): SalesOrder {
-  const data = d.data();
+export function mapSalesOrderDoc(d: { id: string; data?: () => any; [k: string]: any }): SalesOrder {
+  const data = typeof d.data === 'function' ? d.data() : d;
   return {
     id: d.id,
     order_number: data.order_number || `SO-${d.id.substring(0, 8)}`,

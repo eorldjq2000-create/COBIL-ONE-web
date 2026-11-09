@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { doc, onSnapshot } from 'firebase/firestore'
-import { db } from '@/lib/firebase'
-import { isAddonModule, isPurchasable, isRequiredModule } from '@/lib/subscription/moduleCatalog'
+import { useEffect, useMemo, useState } from 'react';
+import { isAddonModule, isPurchasable, isRequiredModule } from '@/lib/subscription/moduleCatalog';
+import { v2Fetch } from '@/lib/v2/client';
 import {
   AiPricingConfig,
   BillingModule,
@@ -10,66 +9,84 @@ import {
   DEFAULT_MODULES,
   getConfiguredAllModules,
   getConfiguredModules,
-} from './billingData'
+} from './billingData';
 
 export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
-  const [configuredModules, setConfiguredModules] = useState<BillingModule[]>(DEFAULT_MODULES)
-  const [allConfiguredModules, setAllConfiguredModules] = useState<BillingModule[]>(DEFAULT_ALL_MODULES)
-  const [aiPricingConfig, setAiPricingConfig] = useState<AiPricingConfig>(DEFAULT_AI_PRICING_CONFIG)
-  const [selectedModules, setSelectedModules] = useState<Record<string, any>>({})
-  const serviceCredits = appUser?.serviceCredits ?? 0
-  const trialDaysLeft = useMemo(() => {
-    if (!appUser?.subscription_end_date) return 14
-    const subscriptionEndDate = appUser.subscription_end_date
-    const expireDate = subscriptionEndDate.toDate
-      ? subscriptionEndDate.toDate()
-      : new Date(subscriptionEndDate.seconds ? subscriptionEndDate.seconds * 1000 : subscriptionEndDate)
-    return Math.max(0, Math.ceil((expireDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-  }, [appUser?.subscription_end_date])
+  const [configuredModules] = useState<BillingModule[]>(() =>
+    getConfiguredModules(null, isAutoScrapingReady)
+  );
+  const [allConfiguredModules] = useState<BillingModule[]>(() =>
+    getConfiguredAllModules(null, isAutoScrapingReady)
+  );
+  const [aiPricingConfig] = useState<AiPricingConfig>(DEFAULT_AI_PRICING_CONFIG);
+  const [selectedModules, setSelectedModules] = useState<Record<string, any>>({});
+  const [serverRights, setServerRights] = useState<any>(null);
 
-  useEffect(() => onSnapshot(doc(db, 'SystemConfig', 'Pricing'), snapshot => {
-    if (!snapshot.exists()) return
-    const pricing = snapshot.data()
-    setConfiguredModules(getConfiguredModules(pricing, isAutoScrapingReady))
-    setAllConfiguredModules(getConfiguredAllModules(pricing, isAutoScrapingReady))
-    setAiPricingConfig({
-      pricePerToken: pricing.pricePerToken ?? 1.5,
-      discountToken1k: pricing.discountToken1k ?? 10,
-      discountToken3k: pricing.discountToken3k ?? 20,
-      discountToken5k: pricing.discountToken5k ?? 30,
-    })
-  }), [isAutoScrapingReady])
+  const serviceCredits = appUser?.serviceCredits ?? 0;
+
+  const trialDaysLeft = useMemo(() => {
+    const endVal = appUser?.subscription_end_date || serverRights?.subscription?.ends_on;
+    if (!endVal) return 14;
+    try {
+      const expireDate = typeof endVal === 'string'
+        ? new Date(endVal)
+        : endVal.toDate
+          ? endVal.toDate()
+          : new Date(endVal.seconds ? endVal.seconds * 1000 : endVal);
+      if (isNaN(expireDate.getTime())) return 14;
+      return Math.max(0, Math.ceil((expireDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
+    } catch {
+      return 14;
+    }
+  }, [appUser?.subscription_end_date, serverRights?.subscription?.ends_on]);
+
+  useEffect(() => {
+    let active = true;
+    v2Fetch<any>('/api/v2/billing/rights')
+      .then((data) => {
+        if (active && data) setServerRights(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeModules = useMemo(() => {
+    return serverRights?.modules || appUser?.activeModules;
+  }, [serverRights?.modules, appUser?.activeModules]);
 
   const modules = useMemo(() => {
     return configuredModules
-      .filter(m => !isAddonModule(m.id))
-      .filter(m => isPurchasable(m.id, appUser?.activeModules))
-  }, [configuredModules, appUser?.activeModules])
+      .filter((m) => !isAddonModule(m.id))
+      .filter((m) => isPurchasable(m.id, activeModules));
+  }, [configuredModules, activeModules]);
 
   const allModules = useMemo(() => {
-    return allConfiguredModules
-  }, [allConfiguredModules])
+    return allConfiguredModules;
+  }, [allConfiguredModules]);
 
   useEffect(() => {
-    if (!appUser?.activeModules) return
-    const currentSelection: Record<string, any> = { core: true }
-    Object.entries(appUser.activeModules).forEach(([moduleId, moduleState]: [string, any]) => {
-      if (moduleState?.status === 'ACTIVE') {
-        currentSelection[moduleId] = moduleState?.qty ?? true
+    if (!activeModules) return;
+    const currentSelection: Record<string, any> = { core: true };
+    Object.entries(activeModules).forEach(([moduleId, moduleState]: [string, any]) => {
+      const status = typeof moduleState === 'string' ? moduleState : moduleState?.status;
+      if (status === 'ACTIVE') {
+        currentSelection[moduleId] = moduleState?.qty ?? true;
       }
-    })
-    setSelectedModules(currentSelection)
-  }, [appUser])
+    });
+    setSelectedModules(currentSelection);
+  }, [activeModules]);
 
   const toggleModule = (moduleId: string, qty?: number) => {
-    if (isRequiredModule(moduleId)) return
-    setSelectedModules(previous => {
+    if (isRequiredModule(moduleId)) return;
+    setSelectedModules((previous) => {
       if (qty !== undefined) {
-        return { ...previous, [moduleId]: qty }
+        return { ...previous, [moduleId]: qty };
       }
-      return { ...previous, [moduleId]: !previous[moduleId] }
-    })
-  }
+      return { ...previous, [moduleId]: !previous[moduleId] };
+    });
+  };
 
   return {
     aiPricingConfig,
@@ -79,5 +96,6 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
     serviceCredits,
     toggleModule,
     trialDaysLeft,
-  }
+    serverRights,
+  };
 }

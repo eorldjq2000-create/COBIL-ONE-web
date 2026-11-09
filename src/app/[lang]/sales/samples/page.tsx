@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Search, RefreshCw } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { v2List } from '@/lib/v2/client';
 import { SampleRequest, SampleStatus } from '@/lib/sales/samples/types';
 import { summarizeSampleMetrics } from '@/lib/sales/samples/costs';
 import SampleStatsCards from '@/components/samples/SampleStatsCards';
@@ -23,11 +24,16 @@ export default function SalesSamplesPage() {
   const fetchSamples = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/sales/samples');
-      if (res.ok) {
-        const data = await res.json();
-        setSamples(data.samples || []);
-      }
+      const res = await v2List<any>('sample-requests', { limit: 100 });
+      const mapped = (res.rows || []).map((r: any) => ({
+        id: r.id,
+        sample_no: r.document_no || `SMP-${r.id.slice(0, 8)}`,
+        client_name: r.party_name || '거래처',
+        status: (r.status as SampleStatus) || 'PENDING',
+        request_date: r.requested_on || '',
+        items: [{ item_name: '샘플 품목', qty: Number(r.quantity ?? 1), unit_cost: 0 }],
+      })) as unknown as SampleRequest[];
+      setSamples(mapped);
     } catch {
       // safe fallback
     } finally {

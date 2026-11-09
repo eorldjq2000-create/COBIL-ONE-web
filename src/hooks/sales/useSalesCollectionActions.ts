@@ -106,7 +106,7 @@ export function useSalesCollectionActions(params: SalesCollectionActionParams) {
     if (!appUser?.company_code) return;
     if (!confirm("이 수금 기록을 삭제하시겠습니까?")) return;
     try {
-      const res = await apiFetch(`/api/sales/delete?type=collection&id=${id}`, {
+      const res = await apiFetch(`/api/v2/r/payments/${id}`, {
         method: 'DELETE'
       });
       if (!res.ok) {

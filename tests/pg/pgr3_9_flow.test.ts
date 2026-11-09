@@ -21,6 +21,8 @@ import {
 } from '../../src/app/api/v2/r/[resource]/[id]/route';
 import { POST as transitionResource } from '../../src/app/api/v2/r/[resource]/[id]/transition/route';
 import { POST as cancelResource } from '../../src/app/api/v2/r/[resource]/[id]/cancel/route';
+import { POST as receiveEdiRoute } from '../../src/app/api/v2/edi/documents/receive/route';
+import { POST as validateEdiRoute } from '../../src/app/api/v2/edi/documents/[id]/validate/route';
 import { seedPgr39Data, Pgr39Seed } from './fixtures/pgr3_9_seed';
 
 describe('PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테스트', () => {
@@ -248,7 +250,11 @@ describe('PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테�
   describe('31절 포털·EDI: edi-documents 전체 생명주기 흐름', () => {
     let ediDocId: string;
 
-    it('생성 201: edi-documents가 정상 등록된다', async () => {
+    // 계약 W4 T-S 할 일 2번 1·10항 (line 88, 97, 140):
+    // "기존 자원은 edi-partners/item-maps/documents/acknowledgements다. CRUD 존재를 수신·업무 확정 완료로 세지 않는다."
+    // "범용 R 전이·수정으로 검증/확정·ACK·비용을 우회하지 못하게 한다."
+    // "EDI 문서 쓰기를 범용 자원 API 에서 닫고 전용 경로로 옮김"
+    it('생성: 범용 쓰기 405 + 부수효과 0 및 전용 수신 경로 검사', async () => {
       const body = {
         edi_partner_id: pgrSeed.ediPartnerId,
         direction: 'IN',
@@ -256,6 +262,11 @@ describe('PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테�
         partner_message_id: `MSG-${Date.now()}`,
         schema_version: '1.0',
       };
+
+      const cntBefore = await client.query(
+        'SELECT count(*)::int AS cnt FROM app.edi_document WHERE company_id = $1',
+        [env.seed.companyAId]
+      );
 
       const req = makeReq({
         method: 'POST',
@@ -269,14 +280,42 @@ describe('PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테�
         params: Promise.resolve({ resource: 'edi-documents' }),
       });
 
-      expect(res.status).toBe(201);
-      const data = await res.json();
-      ediDocId = data.id;
+      // 계약 10항: 범용 자원 API 쓰기는 405 차단 및 DB 쓰기 0
+      expect(res.status).toBe(405);
+      const cntAfter = await client.query(
+        'SELECT count(*)::int AS cnt FROM app.edi_document WHERE company_id = $1',
+        [env.seed.companyAId]
+      );
+      expect(cntAfter.rows[0].cnt).toBe(cntBefore.rows[0].cnt);
 
-      expect(data.id).toBeDefined();
-      expect(data.status).toBe('RECEIVED');
-      expect(data.direction).toBe('IN');
-      expect(data.row_version).toBe('1');
+      // 전용 경로 검사: POST /api/v2/edi/documents/receive
+      const dedicatedReq = makeReq({
+        method: 'POST',
+        url: '/api/v2/edi/documents/receive',
+        token: tokenA,
+        companyId: env.seed.companyAId,
+        body: {
+          edi_partner_id: pgrSeed.ediPartnerId,
+          direction: 'IN',
+          message_type: 'ORDER',
+          partner_message_id: body.partner_message_id,
+          schema_version: '1.0',
+          raw_file_id: crypto.randomUUID(),
+        },
+      });
+      const dedicatedRes = await receiveEdiRoute(dedicatedReq);
+      // 전용 수신 경로는 외부 서명/인증 인계 전 Fail-Closed (503) 차단
+      expect(dedicatedRes.status).toBe(503);
+
+      // 후속 조회 테스트를 위해 DB에 직접 행을 시드하여 ediDocId 확보
+      ediDocId = crypto.randomUUID();
+      await client.query(
+        `INSERT INTO app.edi_document (
+          id, company_id, edi_partner_id, direction, message_type,
+          partner_message_id, schema_version, status, row_version
+        ) VALUES ($1, $2, $3, 'IN', 'ORDER', $4, '1.0', 'RECEIVED', 1)`,
+        [ediDocId, env.seed.companyAId, pgrSeed.ediPartnerId, body.partner_message_id]
+      );
     });
 
     it('목록 200 및 단건 200 조회', async () => {
@@ -301,9 +340,14 @@ describe('PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테�
         params: Promise.resolve({ resource: 'edi-documents', id: ediDocId }),
       });
       expect(getRes.status).toBe(200);
+      const data = await getRes.json();
+      expect(data.id).toBe(ediDocId);
+      expect(data.status).toBe('RECEIVED');
+      expect(data.direction).toBe('IN');
+      expect(data.row_version).toBe('1');
     });
 
-    it('수정 200: PATCH로 schema_version 변경', async () => {
+    it('수정: 범용 PATCH 405 + 부수효과 0', async () => {
       const req = makeReq({
         method: 'PATCH',
         url: `/api/v2/r/edi-documents/${ediDocId}`,
@@ -315,18 +359,27 @@ describe('PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테�
         },
       });
 
+      const beforeRow = await client.query(
+        'SELECT schema_version, row_version FROM app.edi_document WHERE id = $1',
+        [ediDocId]
+      );
+
       const res = await updateResource(req, {
         params: Promise.resolve({ resource: 'edi-documents', id: ediDocId }),
       });
 
-      expect(res.status).toBe(200);
-      const data = await res.json();
-      expect(data.schema_version).toBe('1.1');
-      expect(data.row_version).toBe('2');
+      // 계약 10항: 범용 R 수정으로 검증/확정 우회 방지 -> 405 및 DB 불변
+      expect(res.status).toBe(405);
+      const afterRow = await client.query(
+        'SELECT schema_version, row_version FROM app.edi_document WHERE id = $1',
+        [ediDocId]
+      );
+      expect(afterRow.rows[0].schema_version).toBe(beforeRow.rows[0].schema_version);
+      expect(afterRow.rows[0].row_version).toBe(beforeRow.rows[0].row_version);
     });
 
-    it('상태 전이 200 및 불허 전이 400', async () => {
-      // 1. 유효 전이: RECEIVED -> VALIDATED
+    it('상태 전이: 범용 transition 405 + 부수효과 0 및 전용 검증 경로 검사', async () => {
+      // 1. 유효 전이 시도: RECEIVED -> VALIDATED (범용 API는 405 차단)
       const validReq = makeReq({
         method: 'POST',
         url: `/api/v2/r/edi-documents/${ediDocId}/transition`,
@@ -337,11 +390,9 @@ describe('PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테�
       const validRes = await transitionResource(validReq, {
         params: Promise.resolve({ resource: 'edi-documents', id: ediDocId }),
       });
-      expect(validRes.status).toBe(200);
-      const validData = await validRes.json();
-      expect(validData.status).toBe('VALIDATED');
+      expect(validRes.status).toBe(405);
 
-      // 2. 불허 전이: VALIDATED -> QUEUED
+      // 2. 불허 전이 시도: VALIDATED -> QUEUED (범용 API는 405 차단)
       const invalidReq = makeReq({
         method: 'POST',
         url: `/api/v2/r/edi-documents/${ediDocId}/transition`,
@@ -352,10 +403,31 @@ describe('PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테�
       const invalidRes = await transitionResource(invalidReq, {
         params: Promise.resolve({ resource: 'edi-documents', id: ediDocId }),
       });
-      expect(invalidRes.status).toBe(400);
+      expect(invalidRes.status).toBe(405);
+
+      // 상태 불변 검증
+      const statusRow = await client.query(
+        'SELECT status FROM app.edi_document WHERE id = $1',
+        [ediDocId]
+      );
+      expect(statusRow.rows[0].status).toBe('RECEIVED');
+
+      // 전용 검증 경로 검사: POST /api/v2/edi/documents/[id]/validate
+      const dedicatedValidRes = await validateEdiRoute(
+        makeReq({
+          method: 'POST',
+          url: `/api/v2/edi/documents/${ediDocId}/validate`,
+          token: tokenA,
+          companyId: env.seed.companyAId,
+          body: { row_version: 1 },
+        }),
+        { params: Promise.resolve({ id: ediDocId }) }
+      );
+      // 전용 검증 경로는 원본 파일 검증 전 409 (또는 503) 차단
+      expect([409, 503]).toContain(dedicatedValidRes.status);
     });
 
-    it('취소 200', async () => {
+    it('취소: 범용 cancel 405 + 부수효과 0', async () => {
       const req = makeReq({
         method: 'POST',
         url: `/api/v2/r/edi-documents/${ediDocId}/cancel`,
@@ -366,9 +438,13 @@ describe('PGR3-9: 도메인 30(AI) 및 31(포털·EDI) 대표 문서 흐름 테�
       const res = await cancelResource(req, {
         params: Promise.resolve({ resource: 'edi-documents', id: ediDocId }),
       });
-      expect(res.status).toBe(200);
-      const data = await res.json();
-      expect(data.cancelled_at).not.toBeNull();
+      // 계약 10항: 범용 cancel 우회 차단 -> 405
+      expect(res.status).toBe(405);
+      const row = await client.query(
+        'SELECT cancelled_at FROM app.edi_document WHERE id = $1',
+        [ediDocId]
+      );
+      expect(row.rows[0].cancelled_at).toBeNull();
     });
   });
 
