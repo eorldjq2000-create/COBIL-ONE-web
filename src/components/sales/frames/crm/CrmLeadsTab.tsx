@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
+import { v2Mutate } from "@/lib/v2/client";
 import { maskPhoneNumber, maskEmail } from "@/lib/security/masking";
 
 interface CrmLeadsTabProps {
@@ -18,14 +19,16 @@ export function CrmLeadsTab({ leads, canWrite = false, onRefresh }: CrmLeadsTabP
   const handleStatusChange = async (leadId: string, newStatus: string) => {
     setBusyId(leadId);
     try {
-      const res = await fetch(`/api/sales/crm/leads/${leadId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || t("상태 변경 실패"));
+      if (newStatus === "QUALIFIED") {
+        await v2Mutate(`/api/v2/sales/crm/${leadId}/act`, {
+          method: "POST",
+          body: JSON.stringify({ entity: "lead", action: "QUALIFY" }),
+        });
+      } else {
+        await v2Mutate(`/api/v2/r/crm-leads/${leadId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: newStatus }),
+        });
       }
       toast.success(t("리드 상태가 변경되었습니다."));
       onRefresh?.();
@@ -37,23 +40,14 @@ export function CrmLeadsTab({ leads, canWrite = false, onRefresh }: CrmLeadsTabP
   };
 
   const handleConvert = async (leadId: string) => {
-    if (!window.confirm(t("이 리드를 고객사로 전환하시겠습니까?"))) {
-      return;
-    }
+    if (!window.confirm(t("이 리드를 고객사로 전환하시겠습니까?"))) return;
     setBusyId(leadId);
     try {
-      const res = await fetch(`/api/sales/crm/leads/${leadId}?action=convert`, {
+      await v2Mutate(`/api/v2/sales/crm/${leadId}/act`, {
         method: "POST",
+        body: JSON.stringify({ entity: "lead", action: "CONVERT" }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || t("고객 전환 실패"));
-      }
-      toast.success(
-        data.alreadyConverted
-          ? t("이미 전환된 리드입니다.")
-          : t("고객사로 성공적으로 전환되었습니다.")
-      );
+      toast.success(t("고객사로 성공적으로 전환되었습니다."));
       onRefresh?.();
     } catch (err: any) {
       toast.error(err.message || t("고객 전환 실패"));
@@ -63,18 +57,10 @@ export function CrmLeadsTab({ leads, canWrite = false, onRefresh }: CrmLeadsTabP
   };
 
   const handleDelete = async (leadId: string) => {
-    if (!window.confirm(t("정말 이 리드를 삭제하시겠습니까?"))) {
-      return;
-    }
+    if (!window.confirm(t("정말 이 리드를 삭제하시겠습니까?"))) return;
     setBusyId(leadId);
     try {
-      const res = await fetch(`/api/sales/crm/leads/${leadId}`, {
-        method: "DELETE",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || t("리드 삭제 실패"));
-      }
+      await v2Mutate(`/api/v2/r/crm-leads/${leadId}`, { method: "DELETE" });
       toast.success(t("리드가 성공적으로 삭제되었습니다."));
       onRefresh?.();
     } catch (err: any) {
@@ -112,7 +98,7 @@ export function CrmLeadsTab({ leads, canWrite = false, onRefresh }: CrmLeadsTabP
               return (
                 <tr key={lead.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition">
                   <td className="p-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                    {lead.lead_number}
+                    {lead.lead_number || lead.lead_no || "-"}
                   </td>
                   <td className="p-3 font-semibold">{lead.company_name}</td>
                   <td className="p-3">{lead.contact_name}</td>

@@ -55,10 +55,10 @@ export function useSalesReturnHistory(shipmentId: string | null | undefined) {
     queryKey: ['salesReturnHistory', shipmentId],
     queryFn: async (): Promise<SalesReturnHistoryEntry[]> => {
       if (!shipmentId) return [];
-      const res = await apiFetch(`/api/sales/returns?shipmentId=${encodeURIComponent(shipmentId)}`);
+      const res = await apiFetch(`/api/v2/r/sales-returns?sales_order_id=${encodeURIComponent(shipmentId)}`);
       if (!res.ok) throw new Error('Failed to fetch sales return history');
       const data = await res.json();
-      return data?.items || [];
+      return (data?.rows || data?.items || []) as SalesReturnHistoryEntry[];
     },
     enabled: Boolean(shipmentId),
     staleTime: 1000 * 30,
@@ -74,12 +74,21 @@ export function useSubmitSalesReturn() {
       idempotencyKey: string;
       payload: SubmitSalesReturnPayload;
     }): Promise<SubmitSalesReturnResponse> => {
-      const res = await apiFetch('/api/sales/returns', {
+      const lines = (params.payload.items || []).map((it) => ({
+        sales_order_line_id: it.item_id,
+        quantity: Number(it.qty) || 1,
+        reason: params.payload.reason_code || 'RETURN',
+      }));
+      const res = await apiFetch('/api/v2/sales/returns', {
         method: 'POST',
         headers: {
           'Idempotency-Key': params.idempotencyKey,
         },
-        body: JSON.stringify(params.payload),
+        body: JSON.stringify({
+          sales_order_id: params.payload.shipmentId,
+          requested_on: params.payload.returned_at || new Date().toISOString().slice(0, 10),
+          lines,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
