@@ -3,6 +3,14 @@ intent: "A-S"
 risk: high
 bundle: "결재선·양식·원문 버전과 최종 업무 확정을 함께 고정해야 승인 표시만 바뀌거나 다른 문서가 확정되는 오류를 막는다."
 owns:
+  - "src/server/purchasing/approval.ts"
+  - "src/server/inventory/approval.ts"
+  - "src/server/purchasing/**"
+  - "src/server/inventory/**"
+  - "tests/pg/pgr7_*.test.ts"
+  - "tests/pg/pgr3_7_*.test.ts"
+  - "tests/pg/sensitive_columns_registry.test.ts"
+  - "tests/pg/w4_a_*.test.ts"
   - "src/server/resources/domains/hr_approval_appr.ts"
   - "src/server/engines/approval/act.ts"
   - "src/server/engines/approval/decision.ts"
@@ -35,8 +43,9 @@ owns:
   - "REPORT_W4_A-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. git -C A:/lanes/pgr2int ls-files src/server/resources/domains/hr_approval_appr.ts src/server/engines/approval src/app/api/v2/engines/approval 및 rg -n -e 'processActDecision' -e 'amount_krw' src/server/engines/approval/act.ts src/server/engines/approval/submit.ts 실행으로 기존 submit/inbox/act와 금액 입력 소비를 확인했다. Get-Content로 hr_approval_appr.ts, submit.ts, act.ts, decision.ts, types.ts와 pgr7_approval_generic.test.ts를 읽었다. form/snapshot/definition/delegation/completion/documentAccess/schema 모듈, forms/definitions route, w4_a 시험과 fixture, REPORT는 새 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native src/server/engines/approval && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts w4_a_ && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts pgr7_approval pgr3_7_approval pgr8_r3_workflows && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness && npm.cmd audit --omit=dev --json"
-attempt: 2
+attempt: 3
 prior_failure:
+  - "검수(11-09 저녁): 다른 묶음 대기를 *_REQUIRED 503 으로 막아 둔 채 끝남 — 통합 브랜치 병합 뒤 실제 연결 필요. 기존 시험 회귀 다수."
   - "코덱스가 사용 한도로 세 번 중단(00:48·01:15·06:14). 작업물은 wip 커밋에 누적. 최종 검증 전."
 open:
   - "C가 양식/스냅샷/원문 연결 SQL·RLS·권한·등록·공용 문서/자원 우회 차단을 직렬 반영해야 한다. 공유 registry/types와 마이그레이션은 소유하지 않고 REPORT에 SQL·정의를 제출한다."
@@ -123,3 +132,13 @@ REPORT에 변경 파일·명령/exit code·Test Files/Tests/skip·HTTP/PG 전후
 1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 할 일 중 남은 항목만 끝까지 구현한다.
 2. 시험은 실제 HTTP+PG 로. Playwright 가 있다면 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
 3. 단위 전체 `npx vitest run`·src/server·PG 전체·tsc·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
+
+## W4 합류 보정 (attempt 3) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 이 레인에 통합 브랜치(rebuild/pgr2-int)가 방금 병합됐다 — P-S 구매·I-S 재고·S-S 영업·T-S 무역·B-S·X-S·U-S·Z-S·D-S·B-U·I-U·S-U 가 들어 있다.
+1. **503 막음 해제**: 이 레인 코드의 `*_REQUIRED`·`*_UNSUPPORTED` 503 중 지금 저장소에 있는 함수로 연결할 수 있는 것은 실제 연결로 바꾸고, 그 시험을 503 단언에서 성공 흐름 단언으로 바꾼다(롤백·동시성·권한 거부+부수효과 0 포함). 아직 없는 묶음 때문에 못 하는 것만 REPORT 에 "남은 막음" 표(코드 파일:줄 | 기다리는 묶음)로.
+2. **깨진 기존 시험**: 단언을 지우거나 느슨하게 하지 말고 동등 이상으로 전환한다. 의도된 동작 변경이면 이 계약의 원래 할 일 줄을 인용한다. 인용 못 하면 회귀로 보고 코드를 고친다.
+3. 아래 레인별 항목.
+4. 검증 — 포그라운드, Postgres 127.0.0.1:5432 확인 후, 하나라도 빠지면 미완료: `npx tsc --noEmit`, 단위 전체 `npx vitest run`, UI `npx vitest run -c vitest.ui.config.mts`, PG 전체 `npx vitest run -c vitest.pg.config.mts`, client-secret-guard·error-leak-guard·line-guard. 요약 줄 원문을 REPORT 최종 검증 절에. 부분 실행으로 통과라 쓰지 마라. 커밋 금지. BOM 없이. 비밀값 출력 금지. WSL 종료·Docker 재시작 금지.
+- `completion.ts:19-26` requireApprovalIntegration 의 무조건 503 을 없애고, 통합 브랜치에 들어온 P-S 구매·I-S 재고의 확정 함수로 PURCHASE_ORDER·STOCKTAKE 를 실제 연결. 상신→최종 승인→원 업무 확정·롤백·동시 승인 PG 시험 추가.
+- 깨진 pgr7_approval_* 7파일, pgr3_7_flow/registry, sensitive_columns_registry:107(approver_rule 등록)을 실제 원문 픽스처로 전환.
+- `w4_a_scope.test.ts:116-119` 기대값 변경에 계약 근거 줄을 붙이거나 원래 값으로 되돌린다.
