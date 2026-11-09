@@ -44,8 +44,9 @@ owns:
   - "REPORT_W4_G-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/resources/domains/groupware_service_board.ts src/server/resources/domains/groupware_service_doc_noti.ts src/server/resources/domains/groupware_service_helpdesk.ts src/server/resources/domains/groupware_service_rental.ts src/server/resources/domains/master2_project.ts 로 기존 5파일을 확인했다. Get-Content 로 calendar-participants·doc-versions·helpdesk-assignments·rental-deposits 및 invoice-links의 readOnly를 확인했다. groupware/w4·명시 action API·시험·보고서는 새 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd vitest run --configLoader native src/server && npx.cmd playwright test tests/e2e/w4/g-server.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 2
+attempt: 3
 prior_failure:
+  - "검수(11-09 저녁): 다른 묶음 대기를 *_REQUIRED 503 으로 막아 둔 채 끝남 — 통합 브랜치 병합 뒤 실제 연결 필요. 기존 시험 회귀 다수."
   - "1차 안티가 22분 만에 tsc 실행 중 종료 — REPORT 없음, 계약 verify 미완. 산출물은 wip 커밋."
 open:
   - "렌탈 청구·송장·보증금 원장은 F/B 인계, 자산 대시보드는 Q/H/L 인계가 필요하다. 미합류 기능은 G 전체 완료로 세지 않는다."
@@ -125,3 +126,11 @@ REPORT에 변경 파일·호출부/DTO 표·실패 보존·공유 파일/번역/
 1. `git log -3 --stat` 을 보고 계약 할 일 중 **아직 안 된 항목만** 끝까지 구현한다. 할 일 번호별로 됨/안 됨 표를 REPORT 첫 절에.
 2. Playwright 는 실제 HTTP+PG 로. page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
 3. 계약 verify 를 그대로 포그라운드로 끝까지 돌리고, 추가로 단위 전체 `npx vitest run` 과 PG 전체. 부분 실행으로 통과라 쓰지 마라. 요약 줄 원문을 REPORT 최종 검증 절에. 커밋하지 마라.
+
+## W4 합류 보정 (attempt 3) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 이 레인에 통합 브랜치(rebuild/pgr2-int)가 방금 병합됐다 — P-S 구매·I-S 재고·S-S 영업·T-S 무역·B-S·X-S·U-S·Z-S·D-S·B-U·I-U·S-U 가 들어 있다.
+1. **503 막음 해제**: 이 레인 코드의 `*_REQUIRED`·`*_UNSUPPORTED` 503 중 지금 저장소에 있는 함수로 연결할 수 있는 것은 실제 연결로 바꾸고, 그 시험을 503 단언에서 성공 흐름 단언으로 바꾼다(롤백·동시성·권한 거부+부수효과 0 포함). 아직 없는 묶음 때문에 못 하는 것만 REPORT 에 "남은 막음" 표(코드 파일:줄 | 기다리는 묶음)로.
+2. **깨진 기존 시험**: 단언을 지우거나 느슨하게 하지 말고 동등 이상으로 전환한다. 의도된 동작 변경이면 이 계약의 원래 할 일 줄을 인용한다. 인용 못 하면 회귀로 보고 코드를 고친다.
+3. 아래 레인별 항목.
+4. 검증 — 포그라운드, Postgres 127.0.0.1:5432 확인 후, 하나라도 빠지면 미완료: `npx tsc --noEmit`, 단위 전체 `npx vitest run`, UI `npx vitest run -c vitest.ui.config.mts`, PG 전체 `npx vitest run -c vitest.pg.config.mts`, client-secret-guard·error-leak-guard·line-guard. 요약 줄 원문을 REPORT 최종 검증 절에. 부분 실행으로 통과라 쓰지 마라. 커밋 금지. BOM 없이. 비밀값 출력 금지. WSL 종료·Docker 재시작 금지.
+- 통합 브랜치 병합 뒤 깨진 시험이 있으면 고친다. 렌탈 청구·보증금의 멱등성(같은 키 재요청 1회 반영)과 회사 격리(다른 회사 id → 404/403 + 부수효과 0) 시험이 없으면 추가.
