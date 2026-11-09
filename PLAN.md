@@ -180,3 +180,7 @@ REPORT에 두 입구 판정표·호환 호출부·남은 Firebase/복구 경로�
 3. 아래 레인별 항목.
 4. 검증 — 포그라운드, Postgres 127.0.0.1:5432 확인 후, 하나라도 빠지면 미완료: `npx tsc --noEmit`, 단위 전체 `npx vitest run`, UI `npx vitest run -c vitest.ui.config.mts`, PG 전체 `npx vitest run -c vitest.pg.config.mts`, client-secret-guard·error-leak-guard·line-guard. 요약 줄 원문을 REPORT 최종 검증 절에. 부분 실행으로 통과라 쓰지 마라. 커밋 금지. BOM 없이. 비밀값 출력 금지. WSL 종료·Docker 재시작 금지.
 - 통합 브랜치 병합 뒤 깨진 시험이 있으면 고친다. 관리자 앱 시험은 `npx vitest run -c apps/admin/vitest.config.mts apps/admin`(경로 인자 필수), `npx tsc --noEmit -p apps/admin` 도 검증에 포함.
+- **TOTP 원자화·오류 시 닫힘**: GoTrue 호출 전에 함수 하나로 시도 횟수를 먼저 +1(ON CONFLICT DO UPDATE SET failed_attempts = t.failed_attempts + 1, 잠금 시각도 같은 문장, RETURNING). 잠겼으면 GoTrue 를 부르지 않는다. 성공 시 0 으로. last_used_step 은 조건부 UPDATE 로, `last_used_step >= p_step - 2` 면 거부. DB 오류는 503 으로 닫는다(현재 operatorProfile.ts:20-22·36-37 은 오류를 삼켜 열린다). 새 PG 시험 파일: 실패 20건 Promise.all → LOCKED, 같은 스텝 성공 2건 동시 → 1건만 통과.
+- **GoTrue 직접 호출 우회**: 서버 MFA 경로로 성공한 세션의 session_id 를 PG 에 기록하고, operatorAuth 는 기록된 session_id 의 AAL2 만 인정한다. 시험 추가.
+- `mfa.test.ts:87-88` 경계값을 -301/+61 로 되돌린다(실검사 창 -300/+60). `w4_ad_operator_audit.test.ts` 209줄을 200줄 이하 두 파일로 나눈다.
+- 통합 쪽 `0034_w4_foundation.sql:170-183` 에 app.operator_audit_event 가 있으면(C-U 합류 후) 0035 operator_audit 와 중복이니 REPORT 에 정리안만 적는다(0034 는 고치지 마라).
