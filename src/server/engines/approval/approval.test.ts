@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { SubmitApprovalSchema, ActApprovalSchema } from './types';
+import { randomUUID } from 'node:crypto';
+import { Conditions, DefinitionSchema, FormSchema } from './schema';
+import { validateForm } from './form';
 
 describe('Approval Engine Unit Tests', () => {
   it('SubmitApprovalSchema: 정상 및 비정상 입력 검증', () => {
@@ -60,5 +63,66 @@ describe('Approval Engine Unit Tests', () => {
       action: 'CANCEL',
     };
     expect(ActApprovalSchema.safeParse(invalidAction).success).toBe(false);
+  });
+});
+
+describe('W4 strict approval contracts', () => {
+  const valid = { document_type: 'PURCHASE_ORDER', document_id: randomUUID(), amount_krw: '11000' };
+  it.each(['', ' ', null, 'purchase_order', 'PURCHASE%2CORDER', 'PURCHASE,ORDER'])('rejects document type %s', documentType => {
+    expect(SubmitApprovalSchema.safeParse({ ...valid, document_type: documentType }).success).toBe(false);
+  });
+  it.each(['', ' ', null, '%2C', `${valid.document_id},${valid.document_id}`])('rejects document id %s', id => {
+    expect(SubmitApprovalSchema.safeParse({ ...valid, document_id: id }).success).toBe(false);
+  });
+  it.each([-1, 0.5, Number.MAX_SAFE_INTEGER + 1, '', ' ', '-1', '01', '1.0', '1e3', '9223372036854775808'])('rejects unsafe money %s', amount => {
+    expect(SubmitApprovalSchema.safeParse({ ...valid, amount_krw: amount }).success).toBe(false);
+  });
+  it('preserves bigint maximum and canonicalizes uppercase UUIDs', () => {
+    const parsed = SubmitApprovalSchema.parse({ ...valid, document_id: valid.document_id.toUpperCase(), amount_krw: '9223372036854775807' });
+    expect(parsed.document_id).toBe(valid.document_id);
+    expect(parsed.amount_krw).toBe('9223372036854775807');
+  });
+  it.each(['company_id', 'requester_id', 'role', 'status'])('rejects a client supplied %s', key => {
+    expect(SubmitApprovalSchema.safeParse({ ...valid, [key]: randomUUID() }).success).toBe(false);
+  });
+  it.each([0, -1, 0.1, 2147483648, null, '1'])('rejects invalid versions %s', version => {
+    expect(ActApprovalSchema.safeParse({ instance_id: valid.document_id, action: 'APPROVE', expected_version: version }).success).toBe(false);
+  });
+  it('rejects duplicate attachment identifiers after UUID normalization', () => {
+    const id = randomUUID();
+    expect(SubmitApprovalSchema.safeParse({ ...valid, attachment_ids: [id, id.toUpperCase()] }).success).toBe(false);
+  });
+  it('permits only the condition DSL and an ordered money interval', () => {
+    expect(Conditions.safeParse({ amount_gte: '11000', amount_lt: '11001' }).success).toBe(true);
+    expect(Conditions.safeParse({ amount_gte: '11000', amount_lt: '11000' }).success).toBe(false);
+    expect(Conditions.safeParse({ expression: 'process.exit()' }).success).toBe(false);
+    expect(Conditions.safeParse({ org_unit_ids: [] }).success).toBe(false);
+  });
+  const step = { step_no: 1, approver_rule: { type: 'MEMBER', member_id: randomUUID() } };
+  const definition = { code: 'PO', document_type: 'PURCHASE_ORDER', condition: {}, form: { fields: [] }, steps: [step] };
+  it('rejects duplicate stages, duplicate members and invalid quorum policy', () => {
+    expect(DefinitionSchema.safeParse({ ...definition, steps: [step, step] }).success).toBe(false);
+    expect(DefinitionSchema.safeParse({ ...definition, steps: [
+      { ...step, parallel_group: 'one' }, { ...step, parallel_group: 'two' },
+    ] }).success).toBe(false);
+    expect(DefinitionSchema.safeParse({ ...definition, steps: [{ ...step, completion_rule: 'QUORUM' }] }).success).toBe(false);
+    expect(DefinitionSchema.safeParse({ ...definition, steps: [{ ...step, completion_rule: 'ANY', quorum_count: 1 }] }).success).toBe(false);
+  });
+  it('validates required fields, exact dates and source-owned files without accepting extra fields', () => {
+    const id = randomUUID();
+    const spec = FormSchema.parse({ fields: [
+      { key: 'title', type: 'TEXT', required: true, max_length: 4 },
+      { key: 'agreed', type: 'CONSENT', required: true },
+      { key: 'day', type: 'DATE', required: true },
+      { key: 'file', type: 'FILE', required: true },
+    ] });
+    const values = { title: 'title', agreed: true, day: '2028-02-29', file: id };
+    expect(() => validateForm(spec, values, [id])).toThrow();
+    const good = { ...values, title: 'yes' };
+    expect(validateForm(spec, good, [id])).toEqual(good);
+    expect(() => validateForm(spec, { ...good, agreed: false }, [id])).toThrow();
+    expect(() => validateForm(spec, { ...good, day: '2026-02-29' }, [id])).toThrow();
+    expect(() => validateForm(spec, good, [])).toThrow();
+    expect(() => validateForm(spec, { ...good, ignored: true }, [id])).toThrow();
   });
 });

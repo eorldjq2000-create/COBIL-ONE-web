@@ -8,7 +8,5 @@ export const POST = defineRoute({
   action: 'update',
   resourceType: 'purchase_order',
   successStatus: 200,
-  handler: async ({ client, companyId, memberId, params, input }) => {
-    return await submitOrder(client, companyId, memberId, params.id, input);
-  },
+  handler: (ctx) => submitOrder(ctx, ctx.params.id),
 });

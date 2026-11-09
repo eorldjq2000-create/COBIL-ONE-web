@@ -94,8 +94,8 @@ describe('W4-P HTTP 구매 계약 플로우 및 엣지 케이스', () => {
     let poId = '';
     await withAdmin(env, async (c) => {
       const poRes = await c.query(
-        `INSERT INTO app.purchase_order (id, company_id, document_no, supplier_id, order_date, status, row_version)
-         VALUES ($1, $2, 'PO-2026-00088', $3, '2026-11-09', 'DRAFT', 1) RETURNING id`,
+        `INSERT INTO app.purchase_order (id, company_id, document_no, supplier_id, order_date, status, row_version, supply_amount_krw, tax_amount_krw, total_amount_krw)
+         VALUES ($1, $2, 'PO-2026-00088', $3, '2026-11-09', 'DRAFT', 1, 10000, 1000, 11000) RETURNING id`,
         [crypto.randomUUID(), env.seed.companyAId, env.supplierAId]
       );
       poId = poRes.rows[0].id;

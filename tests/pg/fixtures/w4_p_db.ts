@@ -87,12 +87,36 @@ export async function initPurchasingDb(prefix = 'w4_p'): Promise<PurchasingTestE
       [warehouseAId, env.seed.companyAId]
     );
 
-    // 4. Seed approval definition for PO if needed
+    // 4. Seed approval definition for PO
+    const approverUserAuthId = crypto.randomUUID();
+    const approverMemberId = crypto.randomUUID();
+    await c.query(
+      `INSERT INTO app.member (id, company_id, auth_user_id, display_name, status)
+       VALUES ($1, $2, $3, '발주결재자', 'ACTIVE')`,
+      [approverMemberId, env.seed.companyAId, approverUserAuthId]
+    );
+    await c.query(
+      `INSERT INTO app.membership (id, company_id, member_id, status, valid_from)
+       VALUES ($1, $2, $3, 'ACTIVE', CURRENT_DATE)`,
+      [crypto.randomUUID(), env.seed.companyAId, approverMemberId]
+    );
+    await c.query(
+      `INSERT INTO app.permission_grant (
+        id, company_id, member_id, action, resource_type, scope_type, valid_from
+      ) VALUES ($1, $2, $3, 'approve', 'approval_instance', 'COMPANY', clock_timestamp() - interval '1 hour')`,
+      [crypto.randomUUID(), env.seed.companyAId, approverMemberId]
+    );
+
     const defId = crypto.randomUUID();
+    const condSnap = JSON.stringify({
+      schema_version: 1,
+      condition: {},
+      form: { fields: [], signature_required: false },
+    });
     await c.query(
       `INSERT INTO app.approval_definition (id, company_id, code, version_no, document_type, condition_snapshot, status)
-       VALUES ($1, $2, 'DEF_PO', 1, 'PO', '{}', 'ACTIVE')`,
-      [defId, env.seed.companyAId]
+       VALUES ($1, $2, 'DEF_PO', 1, 'PURCHASE_ORDER', $3, 'ACTIVE')`,
+      [defId, env.seed.companyAId, condSnap]
     );
     await c.query(
       `INSERT INTO app.approval_definition_step (
@@ -102,7 +126,7 @@ export async function initPurchasingDb(prefix = 'w4_p'): Promise<PurchasingTestE
         crypto.randomUUID(),
         env.seed.companyAId,
         defId,
-        JSON.stringify({ type: 'MEMBER', member_id: env.seed.memberAId }),
+        JSON.stringify({ type: 'MEMBER', member_id: approverMemberId }),
       ]
     );
   });

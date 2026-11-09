@@ -2,183 +2,196 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import crypto from 'node:crypto';
 import { initApprovalDb, closeApprovalDb, ApprovalEnv, callSubmit, callAct, callInbox } from './fixtures/pgr7_approval_fixtures';
 
+async function createOrder(env: ApprovalEnv, amount = 1000) {
+  const orderId = crypto.randomUUID();
+  await env.admin.query(
+    `INSERT INTO app.purchase_order (id, company_id, branch_id, tax_unit_id, created_by, document_no, supplier_id,
+      order_date, supply_amount_krw, tax_amount_krw, total_amount_krw, status, currency_code)
+     VALUES ($1,$2,null,$3,$4,$5,$6,CURRENT_DATE,$7,0,$7,'DRAFT','KRW')`,
+    [orderId, env.seed.companyAId, env.seed.taxUnitAId, env.seed.memberAId, `PO-${orderId.slice(0, 8)}`, env.seed.partyId, amount]
+  );
+  await env.admin.query(
+    `INSERT INTO app.purchase_order_line (company_id, purchase_order_id, line_no, item_id, quantity, unit_price, supply_amount_krw, tax_amount_krw)
+     VALUES ($1,$2,1,$3,1,$4,$5,0)`, [env.seed.companyAId, orderId, env.seed.itemId, amount, amount]
+  );
+  return { orderId, amount: String(amount) };
+}
+
+async function assignRole(env: ApprovalEnv, memberId: string, roleCode: string, rank?: number) {
+  const ex = await env.admin.query<{ id: string }>(`SELECT id FROM app.role_grade WHERE company_id = $1 AND code = $2`, [env.seed.companyAId, roleCode]);
+  let rgId = ex.rows[0]?.id;
+  if (!rgId) {
+    const nextRank = rank ?? (await env.admin.query<{ m: number }>(`SELECT COALESCE(MAX(rank_no), 0) + 10 as m FROM app.role_grade WHERE company_id = $1`, [env.seed.companyAId])).rows[0].m;
+    const ins = await env.admin.query<{ id: string }>(`INSERT INTO app.role_grade (id, company_id, code, name, rank_no) VALUES ($1,$2,$3,$3,$4) RETURNING id`, [crypto.randomUUID(), env.seed.companyAId, roleCode, nextRank]);
+    rgId = ins.rows[0].id;
+  }
+  await env.admin.query(
+    `INSERT INTO app.permission_grant (id, company_id, member_id, role_grade_id, action, resource_type, scope_type, valid_from)
+     VALUES ($1, $2, $3, $4, 'approve', 'approval_instance', 'COMPANY', clock_timestamp() - interval '1 hour')`,
+    [crypto.randomUUID(), env.seed.companyAId, memberId, rgId]
+  );
+}
+
 describe('PGR7-APR: Approval Engine Flow Tests', () => {
   let env: ApprovalEnv;
+  const condSnap = JSON.stringify({ schema_version: 1, condition: {}, form: { fields: [], signature_required: false } });
 
   beforeAll(async () => {
     env = await initApprovalDb();
+    await env.admin.query(
+      `INSERT INTO app.permission_grant (id, company_id, member_id, action, resource_type, scope_type, valid_from)
+       SELECT gen_random_uuid(), $1, id, '*', '*', 'COMPANY', clock_timestamp() - interval '1 hour'
+       FROM app.member WHERE company_id=$1 AND id=ANY($2::uuid[])`,
+      [env.seed.companyAId, [env.memberBId, env.memberCId, env.memberDId]]
+    );
   });
 
   afterAll(async () => {
     await closeApprovalDb(env);
   });
 
-  it('ANY completion rule: 한 명만 승인하면 단계가 완료되고 다른 결재자는 SKIPPED 된다', async () => {
+  it('ANY rule: 2명 중 1명만 승인해도 단계 완료', async () => {
+    await env.admin.query("UPDATE app.approval_definition SET status='INACTIVE' WHERE company_id=$1", [env.seed.companyAId]);
+    await assignRole(env, env.memberBId, 'ROLE_ANY', 10);
+    await assignRole(env, env.memberCId, 'ROLE_ANY', 10);
     const defId = crypto.randomUUID();
-    const docId = crypto.randomUUID();
-
-    // Give memberB role 'REVIEWER' as well
-    await env.admin.query(
-      `UPDATE app.member SET role_code = 'REVIEWER' WHERE company_id = $1 AND id IN ($2, $3)`,
-      [env.seed.companyAId, env.memberBId, env.memberDId]
-    );
-
     await env.admin.query(
       `INSERT INTO app.approval_definition (id, company_id, code, version_no, document_type, condition_snapshot, status)
-       VALUES ($1, $2, 'DEF_ANY', 1, 'LEAVE', '{}', 'ACTIVE')`,
-      [defId, env.seed.companyAId]
+       VALUES ($1, $2, 'DEF_ANY', 1, 'PURCHASE_ORDER', $3, 'ACTIVE')`, [defId, env.seed.companyAId, condSnap]
     );
     await env.admin.query(
       `INSERT INTO app.approval_definition_step (id, company_id, definition_id, step_no, completion_rule, approver_rule)
        VALUES ($1, $2, $3, 1, 'ANY', $4)`,
-      [crypto.randomUUID(), env.seed.companyAId, defId, JSON.stringify({ type: 'ROLE', role_code: 'REVIEWER' })]
+      [crypto.randomUUID(), env.seed.companyAId, defId, JSON.stringify({ type: 'ROLE', role_code: 'ROLE_ANY' })]
     );
 
-    const submitRes = await callSubmit(env, { document_type: 'LEAVE', document_id: docId, amount_krw: '0' });
-    expect(submitRes.status).toBe(200);
-    const instId = submitRes.body.id;
+    const { orderId, amount } = await createOrder(env, 1000);
+    const sub = await callSubmit(env, { document_type: 'PURCHASE_ORDER', document_id: orderId, amount_krw: amount });
+    expect(sub.status).toBe(200);
+    const instId = sub.body.id;
 
-    // memberB approves
-    const actRes = await callAct(env, { instance_id: instId, action: 'APPROVE' }, env.tokenB);
-    expect(actRes.status).toBe(200);
-    expect(actRes.body.status).toBe('APPROVED');
+    const inboxB = await callInbox(env, env.tokenB);
+    const inboxC = await callInbox(env, env.tokenC);
+    expect(inboxB.body.rows.some((r: any) => r.instance_id === instId)).toBe(true);
+    expect(inboxC.body.rows.some((r: any) => r.instance_id === instId)).toBe(true);
 
-    // Verify other step instances are SKIPPED
-    const steps = await env.admin.query(
-      `SELECT status FROM app.approval_step_instance WHERE approval_instance_id = $1 AND assignee_id = $2`,
-      [instId, env.memberDId]
-    );
-    expect(steps.rows[0].status).toBe('SKIPPED');
+    const actB = await callAct(env, { instance_id: instId, action: 'APPROVE', expected_version: 1 }, env.tokenB);
+    expect(actB.status).toBe(200);
+    expect(actB.body.status).toBe('APPROVED');
+
+    const steps = await env.admin.query(`SELECT status FROM app.approval_step_instance WHERE approval_instance_id = $1`, [instId]);
+    expect(steps.rows.map(r => r.status).sort()).toEqual(['APPROVED', 'SKIPPED']);
   });
 
   it('QUORUM rule: quorum_count 만큼 승인되어야 완료된다', async () => {
+    await env.admin.query("UPDATE app.approval_definition SET status='INACTIVE' WHERE company_id=$1", [env.seed.companyAId]);
+    await assignRole(env, env.memberBId, 'ROLE_Q', 20);
+    await assignRole(env, env.memberCId, 'ROLE_Q', 20);
+    await assignRole(env, env.memberDId, 'ROLE_Q', 20);
     const defId = crypto.randomUUID();
-    const docId = crypto.randomUUID();
-
-    await env.admin.query(
-      `UPDATE app.member SET role_code = 'BOARD' WHERE company_id = $1 AND id IN ($2, $3, $4)`,
-      [env.seed.companyAId, env.memberBId, env.memberCId, env.memberDId]
-    );
-
     await env.admin.query(
       `INSERT INTO app.approval_definition (id, company_id, code, version_no, document_type, condition_snapshot, status)
-       VALUES ($1, $2, 'DEF_QUORUM', 1, 'CONTRACT', '{}', 'ACTIVE')`,
-      [defId, env.seed.companyAId]
+       VALUES ($1, $2, 'DEF_QUORUM', 1, 'PURCHASE_ORDER', $3, 'ACTIVE')`, [defId, env.seed.companyAId, condSnap]
     );
     await env.admin.query(
       `INSERT INTO app.approval_definition_step (id, company_id, definition_id, step_no, completion_rule, quorum_count, approver_rule)
        VALUES ($1, $2, $3, 1, 'QUORUM', 2, $4)`,
-      [crypto.randomUUID(), env.seed.companyAId, defId, JSON.stringify({ type: 'ROLE', role_code: 'BOARD' })]
+      [crypto.randomUUID(), env.seed.companyAId, defId, JSON.stringify({ type: 'ROLE', role_code: 'ROLE_Q' })]
     );
 
-    const submitRes = await callSubmit(env, { document_type: 'CONTRACT', document_id: docId, amount_krw: '100' });
-    const instId = submitRes.body.id;
+    const { orderId, amount } = await createOrder(env, 2000);
+    const sub = await callSubmit(env, { document_type: 'PURCHASE_ORDER', document_id: orderId, amount_krw: amount });
+    expect(sub.status).toBe(200);
+    const instId = sub.body.id;
 
-    // 1st approve: not finished yet
-    const act1 = await callAct(env, { instance_id: instId, action: 'APPROVE' }, env.tokenB);
-    expect(act1.status).toBe(200);
-    expect(act1.body.status).toBe('IN_PROGRESS');
+    const actB = await callAct(env, { instance_id: instId, action: 'APPROVE', expected_version: 1 }, env.tokenB);
+    expect(actB.body.status).toBe('IN_PROGRESS');
 
-    // 2nd approve: quorum reached!
-    const act2 = await callAct(env, { instance_id: instId, action: 'APPROVE' }, env.tokenC);
-    expect(act2.status).toBe(200);
-    expect(act2.body.status).toBe('APPROVED');
+    const actC = await callAct(env, { instance_id: instId, action: 'APPROVE', expected_version: 2 }, env.tokenC);
+    expect(actC.body.status).toBe('APPROVED');
   });
 
-  it('병렬 그룹 두 개가 모두 끝나야 다음 단계로 전진한다', async () => {
+  it('Parallel groups: 같은 step_no 의 여러 그룹이 모두 완료되어야 다음 단계로', async () => {
+    await env.admin.query("UPDATE app.approval_definition SET status='INACTIVE' WHERE company_id=$1", [env.seed.companyAId]);
     const defId = crypto.randomUUID();
-    const docId = crypto.randomUUID();
-
     await env.admin.query(
       `INSERT INTO app.approval_definition (id, company_id, code, version_no, document_type, condition_snapshot, status)
-       VALUES ($1, $2, 'DEF_PARALLEL', 1, 'PURCHASE', '{}', 'ACTIVE')`,
-      [defId, env.seed.companyAId]
+       VALUES ($1, $2, 'DEF_PARALLEL', 1, 'PURCHASE_ORDER', $3, 'ACTIVE')`, [defId, env.seed.companyAId, condSnap]
     );
-
-    // Step 1: Group G1 (memberB)
     await env.admin.query(
       `INSERT INTO app.approval_definition_step (id, company_id, definition_id, step_no, parallel_group, completion_rule, approver_rule)
        VALUES ($1, $2, $3, 1, 'G1', 'ALL', $4)`,
       [crypto.randomUUID(), env.seed.companyAId, defId, JSON.stringify({ type: 'MEMBER', member_id: env.memberBId })]
     );
-    // Step 1: Group G2 (memberC)
     await env.admin.query(
       `INSERT INTO app.approval_definition_step (id, company_id, definition_id, step_no, parallel_group, completion_rule, approver_rule)
        VALUES ($1, $2, $3, 1, 'G2', 'ALL', $4)`,
       [crypto.randomUUID(), env.seed.companyAId, defId, JSON.stringify({ type: 'MEMBER', member_id: env.memberCId })]
     );
-    // Step 2: Final approval (memberD)
     await env.admin.query(
       `INSERT INTO app.approval_definition_step (id, company_id, definition_id, step_no, completion_rule, approver_rule)
        VALUES ($1, $2, $3, 2, 'ALL', $4)`,
       [crypto.randomUUID(), env.seed.companyAId, defId, JSON.stringify({ type: 'MEMBER', member_id: env.memberDId })]
     );
 
-    const submitRes = await callSubmit(env, { document_type: 'PURCHASE', document_id: docId, amount_krw: '500' });
-    const instId = submitRes.body.id;
+    const { orderId, amount } = await createOrder(env, 3000);
+    const sub = await callSubmit(env, { document_type: 'PURCHASE_ORDER', document_id: orderId, amount_krw: amount });
+    expect(sub.status).toBe(200);
+    const instId = sub.body.id;
 
-    // Both G1 and G2 should be active in inbox
-    const inboxB = await callInbox(env, env.tokenB);
-    expect(inboxB.body.rows.some((r: any) => r.instance_id === instId)).toBe(true);
-    const inboxC = await callInbox(env, env.tokenC);
-    expect(inboxC.body.rows.some((r: any) => r.instance_id === instId)).toBe(true);
-
-    // G1 approves: step 2 should NOT be active yet
-    const actB = await callAct(env, { instance_id: instId, action: 'APPROVE' }, env.tokenB);
+    const actB = await callAct(env, { instance_id: instId, action: 'APPROVE', expected_version: 1 }, env.tokenB);
     expect(actB.body.status).toBe('IN_PROGRESS');
 
     const inboxD1 = await callInbox(env, env.tokenD);
     expect(inboxD1.body.rows.some((r: any) => r.instance_id === instId)).toBe(false);
 
-    // G2 approves: now step 1 complete, step 2 becomes ACTIVE!
-    const actC = await callAct(env, { instance_id: instId, action: 'APPROVE' }, env.tokenC);
+    const actC = await callAct(env, { instance_id: instId, action: 'APPROVE', expected_version: 2 }, env.tokenC);
     expect(actC.body.status).toBe('IN_PROGRESS');
 
     const inboxD2 = await callInbox(env, env.tokenD);
     expect(inboxD2.body.rows.some((r: any) => r.instance_id === instId)).toBe(true);
 
-    // Step 2 approves -> instance APPROVED
-    const actD = await callAct(env, { instance_id: instId, action: 'APPROVE' }, env.tokenD);
+    const actD = await callAct(env, { instance_id: instId, action: 'APPROVE', expected_version: 3 }, env.tokenD);
     expect(actD.body.status).toBe('APPROVED');
   });
 
-  it('위임 기간 안이면 대리인에게 배정된다', async () => {
-    const defId = crypto.randomUUID();
-    const docId = crypto.randomUUID();
+  it('위임 기간 안이면 대리인이 대신 승인할 수 있다', async () => {
+    await env.admin.query("UPDATE app.approval_definition SET status='INACTIVE' WHERE company_id=$1", [env.seed.companyAId]);
+    await assignRole(env, env.memberBId, 'ROLE_DEL_B', 30);
+    await assignRole(env, env.memberDId, 'ROLE_DEL_D', 40);
 
-    // Create delegation from memberB to memberD
     await env.admin.query(
       `INSERT INTO app.approval_delegation (id, company_id, delegator_id, delegate_id, starts_at, ends_at, status)
        VALUES ($1, $2, $3, $4, clock_timestamp() - interval '1 hour', clock_timestamp() + interval '1 day', 'ACTIVE')`,
       [crypto.randomUUID(), env.seed.companyAId, env.memberBId, env.memberDId]
     );
-
+    const defId = crypto.randomUUID();
     await env.admin.query(
       `INSERT INTO app.approval_definition (id, company_id, code, version_no, document_type, condition_snapshot, status)
-       VALUES ($1, $2, 'DEF_DELEGATE', 1, 'DELEGATE_TEST', '{}', 'ACTIVE')`,
-      [defId, env.seed.companyAId]
+       VALUES ($1, $2, 'DEF_DELEGATE', 1, 'PURCHASE_ORDER', $3, 'ACTIVE')`, [defId, env.seed.companyAId, condSnap]
     );
     await env.admin.query(
-      `INSERT INTO app.approval_definition_step (id, company_id, definition_id, step_no, completion_rule, approver_rule)
-       VALUES ($1, $2, $3, 1, 'ALL', $4)`,
+      `INSERT INTO app.approval_definition_step (id, company_id, definition_id, step_no, completion_rule, approver_rule, allow_counter_approval)
+       VALUES ($1, $2, $3, 1, 'ALL', $4, true)`,
       [crypto.randomUUID(), env.seed.companyAId, defId, JSON.stringify({ type: 'MEMBER', member_id: env.memberBId })]
     );
 
-    const submitRes = await callSubmit(env, { document_type: 'DELEGATE_TEST', document_id: docId, amount_krw: '0' });
-    expect(submitRes.status).toBe(200);
-    const instId = submitRes.body.id;
+    const { orderId, amount } = await createOrder(env, 4000);
+    const sub = await callSubmit(env, { document_type: 'PURCHASE_ORDER', document_id: orderId, amount_krw: amount });
+    expect(sub.status).toBe(200);
+    const instId = sub.body.id;
 
-    // Verify step instance is assigned to memberD, delegated_from is memberB
-    const stepRow = await env.admin.query(
-      `SELECT assignee_id, delegated_from_id FROM app.approval_step_instance WHERE approval_instance_id = $1`,
-      [instId]
-    );
-    expect(stepRow.rows[0].assignee_id).toBe(env.memberDId);
-    expect(stepRow.rows[0].delegated_from_id).toBe(env.memberBId);
+    const inboxD = await callInbox(env, env.tokenD);
+    expect(inboxD.body.rows.some((r: any) => r.instance_id === instId)).toBe(true);
 
-    // memberD can approve
-    const actD = await callAct(env, { instance_id: instId, action: 'APPROVE' }, env.tokenD);
+    const actD = await callAct(env, { instance_id: instId, action: 'APPROVE', expected_version: 1 }, env.tokenD);
     expect(actD.status).toBe(200);
     expect(actD.body.status).toBe('APPROVED');
+
+    const stepAfter = await env.admin.query<{ assignee_id: string; delegated_from_id: string | null }>(
+      `SELECT assignee_id, delegated_from_id FROM app.approval_step_instance WHERE approval_instance_id = $1`, [instId]
+    );
+    expect(stepAfter.rows[0].assignee_id).toBe(env.memberDId);
+    expect(stepAfter.rows[0].delegated_from_id).toBe(env.memberBId);
   });
 });
