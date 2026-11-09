@@ -4,6 +4,7 @@ import React from 'react'
 import { X } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { useParams } from 'next/navigation'
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SidebarMenuHeaderProps {
@@ -15,11 +16,14 @@ export default function SidebarMenuHeader({
   appUser,
   onClose
 }: SidebarMenuHeaderProps) {
-    const { t, lang } = useLanguage();
+  const { t, routeLang } = useLanguage();
+  const params = useParams();
+  const activeLang = (params?.lang as string) || routeLang || 'ko';
+
   return (
     <div className="px-6 py-4 flex items-center justify-between border-b-2 border-neutral-300 dark:border-neutral-700 shrink-0">
       <Link 
-        href={appUser ? `/${lang}/dashboard` : `/${lang}`} 
+        href={appUser ? `/${activeLang}/dashboard` : `/${activeLang}`} 
         className="flex items-center gap-2" 
         onClick={onClose}
       >

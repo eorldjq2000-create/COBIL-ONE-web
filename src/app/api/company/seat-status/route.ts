@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyUser } from '@/lib/api-auth';
+import { resolveAuth } from './resolveAuth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { loadSeatState } from '@/lib/billing/seatPolicy.server';
 import { MODULE_IDS, getEffectiveAccess } from '@/lib/billing/seatPolicy';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await verifyUser(req);
+    const auth = await resolveAuth(req);
     if (auth.error || !auth.uid || !auth.userData) {
       return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }

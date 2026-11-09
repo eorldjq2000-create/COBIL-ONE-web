@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(
   req: Request,
-  context: { params: Promise<{ provider: string }> }
+  context: { params: Promise<{ section: string }> }
 ): Promise<Response>;
 export async function POST(
   req: Request,
@@ -23,7 +23,8 @@ export async function POST(
       return createErrorResponse('AUTH_UNAUTHORIZED', 401);
     }
 
-    const { provider } = await params;
+    const resolved = await params;
+    const provider = resolved.section || resolved.provider;
     if (!provider || typeof provider !== 'string') {
       return createErrorResponse('INVALID_PARAM: Provider is required.', 400);
     }
