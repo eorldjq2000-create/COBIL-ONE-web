@@ -58,6 +58,7 @@ export const routingOperationResource: ResourceDef = {
   name: 'routing-operations',
   table: 'routing_operation',
   resourceType: 'routing_operation',
+  readOnly: true,
   createSchema: z.object({
     routing_id: uuid(),
     sequence_no: int4(),
@@ -74,7 +75,7 @@ export const routingOperationResource: ResourceDef = {
   }).partial().strict(),
   listColumns: ['routing_id', 'sequence_no', 'operation_code', 'work_center_id', 'setup_minutes', 'run_minutes'],
   filters: ['routing_id', 'operation_code'],
-  cancellable: true,
+  cancellable: false,
 };
 
 export const productionResources: ResourceDef[] = [
