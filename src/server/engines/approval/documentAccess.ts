@@ -76,7 +76,22 @@ export async function lockSource(ctx: RouteContext, documentType: string, docume
      FROM app.purchase_order WHERE company_id=$1 AND id=$2 AND cancelled_at IS NULL FOR UPDATE`,
     [ctx.companyId, documentId],
   );
-  const row = result.rows[0];
+  let row = result.rows[0];
+  if (!row && ctx.branchId) {
+    const saved = await ctx.client.query<{ val: string }>("SELECT current_setting('app.company_wide', true) AS val");
+    await ctx.client.query("SELECT set_config('app.company_wide', 'true', true)");
+    try {
+      const probe = await ctx.client.query<{ branch_id: string | null }>(
+        `SELECT branch_id FROM app.purchase_order WHERE company_id=$1 AND id=$2 AND cancelled_at IS NULL`,
+        [ctx.companyId, documentId],
+      );
+      if (probe.rows[0] && probe.rows[0].branch_id !== ctx.branchId) {
+        throw new HttpError(403, 'SOURCE_BRANCH_MISMATCH', '원문 지점을 확인해 주세요');
+      }
+    } finally {
+      await ctx.client.query("SELECT set_config('app.company_wide', $1, true)", [saved.rows[0]?.val || 'false']);
+    }
+  }
   if (!row) throw new HttpError(404, 'SOURCE_NOT_FOUND', '원문을 찾을 수 없습니다');
   if (ctx.branchId && row.branch_id !== ctx.branchId) throw new HttpError(403, 'SOURCE_BRANCH_MISMATCH', '원문 지점을 확인해 주세요');
   const actor = await loadActor(ctx.client, ctx.companyId, ctx.memberId, row.branch_id);

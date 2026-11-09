@@ -4,7 +4,13 @@ export const Uuid = z.string().uuid().transform(value => value.toLowerCase());
 export const Version = z.number().int().min(1).max(2147483647);
 export const DocumentType = z.string().regex(/^[A-Z][A-Z0-9_]{0,99}$/);
 const MoneyText = z.string().regex(/^(0|[1-9][0-9]{0,18})$/)
-  .refine(value => BigInt(value) <= BigInt('9223372036854775807'));
+  .refine(value => {
+    try {
+      return BigInt(value) <= BigInt('9223372036854775807');
+    } catch {
+      return false;
+    }
+  });
 export const Money = z.union([
   MoneyText,
   z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).transform(String),
@@ -18,8 +24,14 @@ export const Conditions = z.object({
   org_unit_ids: z.array(Uuid).min(1).max(100).refine(unique).optional(),
   role_codes: z.array(z.string().regex(/^[A-Z][A-Z0-9_]{0,49}$/))
     .min(1).max(50).refine(unique).optional(),
-}).strict().refine(value => value.amount_gte === undefined || value.amount_lt === undefined ||
-  BigInt(value.amount_gte) < BigInt(value.amount_lt));
+}).strict().refine(value => {
+  if (value.amount_gte === undefined || value.amount_lt === undefined) return true;
+  try {
+    return BigInt(value.amount_gte) < BigInt(value.amount_lt);
+  } catch {
+    return false;
+  }
+});
 
 export const ApproverRuleSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('MEMBER'), member_id: Uuid }).strict(),

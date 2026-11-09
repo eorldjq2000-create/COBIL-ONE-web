@@ -113,10 +113,10 @@ describe('W4 A scope: source, membership, auth and generic bypass', () => {
     const state = await readApprovalState(env, pending.id);
     const patch = await callGenericPatch(env, pending.id, { row_version: 1, status: 'APPROVED' });
     expect(patch.status).toBe(405);
-    expect(patch.body.error.code).toBe('METHOD_NOT_ALLOWED');
+    expect(patch.body.error.code).toBe('READ_ONLY_RESOURCE');
     const transition = await callGenericTransition(env, pending.id, 'IN_PROGRESS', 'APPROVED');
-    expect(transition.status).toBe(400);
-    expect(transition.body.error.code).toBe('TRANSITION_NOT_ALLOWED');
+    expect(transition.status).toBe(405);
+    expect(transition.body.error.code).toBe('READ_ONLY_RESOURCE');
     expect(await counts(env)).toEqual(before);
     expect(await readApprovalState(env, pending.id)).toEqual(state);
   });
