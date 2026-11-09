@@ -9,12 +9,14 @@ export async function createDocumentVersion(
   documentId: string,
   input: DocumentVersionInput
 ) {
-  // 1. 부모 doc_document 조회 및 행 잠금
+  // 1. 부모 doc_document 및 폴더 ACL 조회 (행 잠금)
   const docRes = await client.query(
-    `SELECT id, company_id, current_version, status
-     FROM app.doc_document
-     WHERE id = $1::uuid AND company_id = $2::uuid
-     FOR UPDATE`,
+    `SELECT d.id, d.company_id, d.current_version, d.status, d.folder_id,
+            f.status AS folder_status
+     FROM app.doc_document d
+     JOIN app.doc_folder f ON f.id = d.folder_id AND f.company_id = d.company_id
+     WHERE d.id = $1::uuid AND d.company_id = $2::uuid
+     FOR UPDATE OF d`,
     [documentId, companyId]
   );
 
@@ -25,6 +27,11 @@ export async function createDocumentVersion(
   const doc = docRes.rows[0];
   if (doc.status !== 'ACTIVE') {
     throw new HttpError(409, 'CONFLICT', '활성 상태의 문서에만 새 버전을 등록할 수 있습니다');
+  }
+
+  // 문서 폴더 ACL 검증 (비활성/삭제 폴더 차단)
+  if (doc.folder_status !== 'ACTIVE') {
+    throw new HttpError(403, 'FORBIDDEN', '비활성화되었거나 접근할 수 없는 폴더의 문서입니다');
   }
 
   // 2. 낙관적 동시성 제어: 기대 버전 충돌 감지
@@ -39,9 +46,9 @@ export async function createDocumentVersion(
     );
   }
 
-  // 3. 파일 유효성 및 상태(AVAILABLE) 검증
+  // 3. 파일 유효성, 상태(AVAILABLE), 크기 및 소유 검증
   const fileRes = await client.query(
-    `SELECT id, status, size_bytes
+    `SELECT id, status, size_bytes, bucket
      FROM app.file_object
      WHERE id = $1::uuid AND company_id = $2::uuid`,
     [input.file_object_id, companyId]
@@ -56,7 +63,12 @@ export async function createDocumentVersion(
     throw new HttpError(400, 'BAD_REQUEST', '사용 가능한(AVAILABLE) 파일만 등록할 수 있습니다');
   }
 
-  // 4. 새 버전 번호 부여 및 버전 추가
+  const size = Number(file.size_bytes);
+  if (size <= 0 || size > 100 * 1024 * 1024) {
+    throw new HttpError(400, 'BAD_REQUEST', '허용되지 않는 파일 크기입니다 (1B ~ 100MB 범위 필요)');
+  }
+
+  // 4. 새 버전 번호 부여 및 버전 추가 (추가 전용 action)
   const nextVersion = doc.current_version + 1;
   const versionRes = await client.query(
     `INSERT INTO app.doc_version (

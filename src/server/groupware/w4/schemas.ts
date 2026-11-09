@@ -72,7 +72,6 @@ export const RentalContractActSchema = z
 export const RentalContractBillSchema = z
   .object({
     billing_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    amount_krw: z.number().int().min(0).optional(),
     idempotency_key: z.string().min(1).max(200),
   })
   .strict();
@@ -82,7 +81,6 @@ export const RentalContractDepositSchema = z
     event_type: z.enum(['RECEIPT', 'RETURN', 'FORFEIT']),
     amount_krw: z.number().int().min(1),
     event_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    journal_entry_id: z.string().uuid().optional(),
   })
   .strict();
 

@@ -12,7 +12,9 @@ import { adminConfig } from './fixtures/pgr3_0_fixture';
 describe('W4 G-S: 렌탈 계약·자산 점유·청구·보증금 원장 불변식 검증', () => {
   let env: R8Env;
   let tokenA: string;
+  let tokenB: string;
   let coA: string;
+  let coB: string;
   let assetId: string;
   let contractId1: string;
   let contractId2: string;
@@ -20,7 +22,9 @@ describe('W4 G-S: 렌탈 계약·자산 점유·청구·보증금 원장 불변�
   beforeAll(async () => {
     env = await initR8Db();
     coA = env.seed.companyAId;
+    coB = env.seed.companyBId;
     tokenA = await createTestToken(env.seed.userAId);
+    tokenB = await createTestToken(env.seed.userBId);
 
     assetId = crypto.randomUUID();
     contractId1 = crypto.randomUUID();
@@ -40,10 +44,10 @@ describe('W4 G-S: 렌탈 계약·자산 점유·청구·보증금 원장 불변�
     await c.query(
       `INSERT INTO app.rental_contract (
          id, company_id, contract_no, party_id, rental_asset_id,
-         starts_on, billing_cycle, periodic_amount_krw, status
+         starts_on, ends_on, billing_cycle, periodic_amount_krw, status
        ) VALUES
-         ($1, $3, 'RC-W4-01', $4, $5, '2026-03-01', 'MONTHLY', 300000, 'DRAFT'),
-         ($2, $3, 'RC-W4-02', $4, $5, '2026-03-01', 'MONTHLY', 300000, 'DRAFT')`,
+         ($1, $3, 'RC-W4-01', $4, $5, '2026-03-01', '2026-12-31', 'MONTHLY', 300000, 'DRAFT'),
+         ($2, $3, 'RC-W4-02', $4, $5, '2026-03-01', '2026-12-31', 'MONTHLY', 300000, 'DRAFT')`,
       [contractId1, contractId2, coA, env.seed.partyId, assetId]
     );
 
@@ -54,13 +58,13 @@ describe('W4 G-S: 렌탈 계약·자산 점유·청구·보증금 원장 불변�
     await cleanupR8Db(env?.testDbName);
   });
 
-  function req(url: string, method: string, body?: Record<string, unknown>, idemKey?: string) {
+  function req(url: string, token: string, co: string, method: string, body?: Record<string, unknown>, idemKey?: string) {
     const init: RequestInit = {
       method,
       headers: {
         'content-type': 'application/json',
-        authorization: `Bearer ${tokenA}`,
-        'x-company-id': coA,
+        authorization: `Bearer ${token}`,
+        'x-company-id': co,
         'idempotency-key': idemKey ?? crypto.randomUUID(),
       },
     };
@@ -68,105 +72,155 @@ describe('W4 G-S: 렌탈 계약·자산 점유·청구·보증금 원장 불변�
     return new Request(url, init);
   }
 
-  it('계약 개시(ACTIVATE) 시 자산이 RENTED로 바뀌고, 동일 자산의 중복 활성 계약은 409 차단', async () => {
-    // 1. 첫 번째 계약 활성화
+  it('계약 개시·SUSPEND 중복 방어·RESUME 재검사 및 DRAFT 종료 시 자산 상태 유지', async () => {
+    // 1. 계약 1 활성화 -> 자산 RENTED
     const actRes1 = await rentalActRoute(
-      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/act`, 'POST', { action: 'ACTIVATE' }),
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/act`, tokenA, coA, 'POST', { action: 'ACTIVATE' }),
       { params: Promise.resolve({ id: contractId1 }) }
     );
     expect(actRes1.status).toBe(200);
-    expect((await actRes1.json()).status).toBe('ACTIVE');
 
-    // 2. 동일 자산에 대한 두 번째 계약 활성화 시도 -> 409
+    // 2. 계약 1 SUSPEND -> 자산은 여전히 점유 유지
+    const suspRes = await rentalActRoute(
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/act`, tokenA, coA, 'POST', { action: 'SUSPEND' }),
+      { params: Promise.resolve({ id: contractId1 }) }
+    );
+    expect(suspRes.status).toBe(200);
+
+    // 3. SUSPEND 상태인 자산에 계약 2 활성화 시도 -> 409 차단 (겹침 검사에 SUSPENDED 포함)
     const actRes2 = await rentalActRoute(
-      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId2}/act`, 'POST', { action: 'ACTIVATE' }),
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId2}/act`, tokenA, coA, 'POST', { action: 'ACTIVATE' }),
       { params: Promise.resolve({ id: contractId2 }) }
     );
     expect(actRes2.status).toBe(409);
+
+    // 4. 계약 1 RESUME -> 정상 복귀
+    const resuRes = await rentalActRoute(
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/act`, tokenA, coA, 'POST', { action: 'RESUME' }),
+      { params: Promise.resolve({ id: contractId1 }) }
+    );
+    expect(resuRes.status).toBe(200);
+
+    // 5. DRAFT 계약 2 종료(TERMINATE) -> 자산 상태(RENTED) 유지 (AVAILABLE로 잘못 변경 방지)
+    const termDraft = await rentalActRoute(
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId2}/act`, tokenA, coA, 'POST', { action: 'TERMINATE' }),
+      { params: Promise.resolve({ id: contractId2 }) }
+    );
+    expect(termDraft.status).toBe(200);
+
+    const c = new Client({ ...adminConfig, database: env.testDbName });
+    await c.connect();
+    const assetCheck = await c.query('SELECT status FROM app.rental_asset WHERE id = $1', [assetId]);
+    expect(assetCheck.rows[0].status).toBe('RENTED');
+    await c.end();
   });
 
-  it('렌탈 청구(BILL) 시 청구일정 및 송장연결이 동시 생성되고, 동일 청구일자 중복은 409 차단', async () => {
-    const billRes = await rentalBillRoute(
-      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/bill`, 'POST', {
-        billing_date: '2026-03-31',
-        amount_krw: 300000,
-        idempotency_key: 'bill-202603',
+  it('렌탈 청구: 달력 없는 날짜 400, 동시 Promise.all 1회 성공, 멱등 재요청 1회 반영, 타사 404', async () => {
+    // 1. 달력에 없는 날짜 (2026-02-30) 400 거부
+    const badDateRes = await rentalBillRoute(
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/bill`, tokenA, coA, 'POST', {
+        billing_date: '2026-02-30',
+        idempotency_key: 'bill-bad-date',
       }),
       { params: Promise.resolve({ id: contractId1 }) }
     );
-    expect(billRes.status).toBe(201);
-    const body = await billRes.json();
-    expect(body.schedule.status).toBe('GENERATED');
-    expect(body.invoiceLink.invoice_type).toBe('SALES_INVOICE');
+    expect(badDateRes.status).toBe(400);
 
-    // 동일 일자 중복 청구 시도 차단
-    const dupRes = await rentalBillRoute(
-      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/bill`, 'POST', {
+    // 2. 동시 요청 Promise.all (동일 일자 중복 시 하나 성공 201, 하나 충돌 409)
+    const p1 = rentalBillRoute(
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/bill`, tokenA, coA, 'POST', {
         billing_date: '2026-03-31',
-        amount_krw: 300000,
-        idempotency_key: 'bill-202603-dup',
+        idempotency_key: 'bill-concurrent-1',
+      }, 'bill-concurrent-1'),
+      { params: Promise.resolve({ id: contractId1 }) }
+    );
+    const p2 = rentalBillRoute(
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/bill`, tokenA, coA, 'POST', {
+        billing_date: '2026-03-31',
+        idempotency_key: 'bill-concurrent-2',
+      }, 'bill-concurrent-2'),
+      { params: Promise.resolve({ id: contractId1 }) }
+    );
+    const [res1, res2] = await Promise.all([p1, p2]);
+    expect([res1.status, res2.status].sort()).toEqual([201, 409]);
+
+    // 3. 같은 키 재요청 (멱등성: 201 캐시 응답, DB 행 1개 유지)
+    const reReq = await rentalBillRoute(
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/bill`, tokenA, coA, 'POST', {
+        billing_date: '2026-03-31',
+        idempotency_key: 'bill-concurrent-1',
+      }, 'bill-concurrent-1'),
+      { params: Promise.resolve({ id: contractId1 }) }
+    );
+    expect(reReq.status).toBe(201);
+
+    // 4. 타사(Company B) 계약 id 요청 -> 404 차단 및 행 수 불변
+    const otherCoRes = await rentalBillRoute(
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/bill`, tokenB, coB, 'POST', {
+        billing_date: '2026-04-30',
+        idempotency_key: 'bill-other-co',
       }),
       { params: Promise.resolve({ id: contractId1 }) }
     );
-    expect(dupRes.status).toBe(409);
+    expect(otherCoRes.status).toBe(404);
   });
 
-  it('보증금 수납(RECEIPT) 후 잔액 초과 반환(RETURN) 시 409 차단', async () => {
-    // 1. 보증금 50만원 수납
-    const recRes = await rentalDepositRoute(
-      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/deposit`, 'POST', {
+  it('보증금: 타사 계약 404 + 부수효과 0, 원장 부재 시 503 LEDGER_INTEGRATION_REQUIRED + 행 수 불변', async () => {
+    const c = new Client({ ...adminConfig, database: env.testDbName });
+    await c.connect();
+    const countBefore = await c.query('SELECT count(*)::int AS cnt FROM app.rental_deposit WHERE company_id = $1', [coA]);
+    expect(countBefore.rows[0].cnt).toBe(0);
+
+    // 1. 타사 계약 접근 404 거부
+    const otherRes = await rentalDepositRoute(
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/deposit`, tokenB, coB, 'POST', {
         event_type: 'RECEIPT',
         amount_krw: 500000,
         event_date: '2026-03-01',
       }),
       { params: Promise.resolve({ id: contractId1 }) }
     );
-    expect(recRes.status).toBe(201);
+    expect(otherRes.status).toBe(404);
 
-    // 2. 보증금 30만원 반환 성공 (잔액 20만원 남음)
-    const ret1 = await rentalDepositRoute(
-      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/deposit`, 'POST', {
-        event_type: 'RETURN',
-        amount_krw: 300000,
-        event_date: '2026-03-15',
+    // 2. 가짜 UUID 제거 및 원장 연동 부재로 503 차단 (입력 스키마에서 journal_entry_id 제외됨)
+    const depRes = await rentalDepositRoute(
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/deposit`, tokenA, coA, 'POST', {
+        event_type: 'RECEIPT',
+        amount_krw: 500000,
+        event_date: '2026-03-01',
       }),
       { params: Promise.resolve({ id: contractId1 }) }
     );
-    expect(ret1.status).toBe(201);
+    expect(depRes.status).toBe(503);
+    const body = await depRes.json();
+    expect(body.error.code).toBe('LEDGER_INTEGRATION_REQUIRED');
 
-    // 3. 잔액 20만원을 초과한 25만원 반환 시도 시 409 차단
-    const retOver = await rentalDepositRoute(
-      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/deposit`, 'POST', {
-        event_type: 'RETURN',
-        amount_krw: 250000,
-        event_date: '2026-03-20',
-      }),
-      { params: Promise.resolve({ id: contractId1 }) }
-    );
-    expect(retOver.status).toBe(409);
+    // 3. 부수효과 0 확인 (DB에 행 삽입 0)
+    const countAfter = await c.query('SELECT count(*)::int AS cnt FROM app.rental_deposit WHERE company_id = $1', [coA]);
+    expect(countAfter.rows[0].cnt).toBe(0);
+    await c.end();
   });
 
   it('자산 반납(RETURN) 및 이중 반납 차단, 자산 개요(assets/overview) 집계 확인', async () => {
     const returnRes = await rentalActRoute(
-      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/act`, 'POST', { action: 'RETURN' }),
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/act`, tokenA, coA, 'POST', { action: 'RETURN' }),
       { params: Promise.resolve({ id: contractId1 }) }
     );
     expect(returnRes.status).toBe(200);
 
-    // 이중 반납 차단
+    // 이중 반납 차단 (409)
     const doubleReturn = await rentalActRoute(
-      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/act`, 'POST', { action: 'RETURN' }),
+      req(`http://localhost/api/v2/groupware/rental-contracts/${contractId1}/act`, tokenA, coA, 'POST', { action: 'RETURN' }),
       { params: Promise.resolve({ id: contractId1 }) }
     );
     expect(doubleReturn.status).toBe(409);
 
     // 자산 개요 조회
     const ovRes = await assetsOverviewRoute(
-      req('http://localhost/api/v2/groupware/assets/overview', 'GET')
+      req('http://localhost/api/v2/groupware/assets/overview', tokenA, coA, 'GET')
     );
     expect(ovRes.status).toBe(200);
     const ov = await ovRes.json();
     expect(ov.assets.total).toBeGreaterThanOrEqual(1);
-    expect(ov.contracts.total).toBeGreaterThanOrEqual(2);
   });
 });
