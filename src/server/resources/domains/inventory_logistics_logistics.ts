@@ -102,6 +102,8 @@ export const logisticsResources: ResourceDef[] = [
     transitions: {
       PLANNED: ['INSTRUCTED'],
       INSTRUCTED: ['PICKED'],
+      PICKED: ['SHIPPED'],
+      SHIPPED: ['DELIVERED', 'CANCELLED'],
     },
     editableStatuses: ['PLANNED'],
     cancellable: true,
