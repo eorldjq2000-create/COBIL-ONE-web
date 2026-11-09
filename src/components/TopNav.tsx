@@ -8,6 +8,7 @@ import ThemeSegmentToggle from './topnav/ThemeSegmentToggle';
 import LanguageSwitcher from './topnav/LanguageSwitcher';
 import { getBreadcrumb } from './topnav/topNavBreadcrumb';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { getBrand } from '../config/brand';
 
 interface TopNavProps {
   onOpenSearch?: () => void;
@@ -22,6 +23,7 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true, onToggleSidebar }: To
 
   const [isMac, setIsMac] = useState(false);
   const { t } = useLanguage();
+  const brand = getBrand();
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -71,7 +73,7 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true, onToggleSidebar }: To
 
         {/* Mobile Brand Name or Desktop Dynamic Padding */}
         <span className="md:hidden font-bold bg-gradient-to-br from-blue-600 to-blue-400 bg-clip-text text-transparent text-sm shrink-0">
-          {t('코빌원')}
+          {t(brand.nameKo)}
         </span>
         <span className="md:hidden text-neutral-300 dark:text-neutral-700 shrink-0">|</span>
 
