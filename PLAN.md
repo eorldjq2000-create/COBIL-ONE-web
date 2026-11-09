@@ -66,8 +66,9 @@ owns:
   - "REPORT_W4_AD-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. git -C A:/lanes/pgr2int ls-files apps/admin/src/lib apps/admin/src/contexts apps/admin/src/app/api/auth apps/admin/src/app/login 및 관리자 mfa 추적 목록으로 기존 경로를 확인했다. rg -n -l 'verifyAdmin' apps/admin/src 결과는 216파일이다. Get-Content api-auth.ts 및 auth/verifyAdmin.ts에서 별개 Firebase Users/Admins 조회, AuthContext.tsx에서 같은 DB 구독을 확인했다. PG 운영자 기반은 0003_platform_auth.sql의 platform_operator와 resolve_identity에 이미 있다. 새 operator 서버, 클라이언트, v2 라우트, w4 시험 및 UI 설정은 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p apps/admin && npm.cmd --prefix apps/admin test -- --configLoader native && npx.cmd vitest run --configLoader native -c apps/admin/vitest.auth-ui.config.mts && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && npx.cmd playwright test tests/e2e/w4/ad.spec.ts --project=chromium --workers=1 && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd --prefix apps/admin run harness && npm.cmd run harness"
-attempt: 4
+attempt: 5
 prior_failure:
+  - "검수(11-09 저녁): 다른 묶음 대기를 *_REQUIRED 503 으로 막아 둔 채 끝남 — 통합 브랜치 병합 뒤 실제 연결 필요. 기존 시험 회귀 다수."
   - "3차 보정 후 PG 전체 1건 실패: tests/pg/fk_index.test.ts — 0035 새 테이블 외래키 2개에 인덱스 없음."
   - "2차 적대 검수: app.record_operator_audit·app.operator_company_context 를 REPORT 에 제안만 하고 마이그레이션에 넣지 않아 MFA 완료가 항상 503. TOTP 재사용·실패 잠금 단언을 대체 없이 삭제. 쿠키 인증 쓰기에 same-origin 검사 없음. 크론 SYSTEM_ACTOR 감사가 항상 false."
   - "코덱스가 사용 한도로 세 번 중단(00:47·01:15·06:14). 작업물은 wip 커밋에 누적. 최종 검증 전."
@@ -171,3 +172,11 @@ REPORT에 두 입구 판정표·호환 호출부·남은 Firebase/복구 경로�
 
 ## 보정 (attempt 4, 안티) — 이 절만 하면 된다
 `db/migrations/0035_operator_audit.sql` 에서 인덱스 없는 외래키 2개에 인덱스를 추가한다(fk_index 시험이 요구하는 형태). 시험은 고치지 마라. 검증: `npx vitest run -c vitest.pg.config.mts tests/pg/fk_index.test.ts tests/pg/w4_ad_operator_audit.test.ts tests/pg/w4_ad_operator.test.ts` 후 PG 전체 `npx vitest run -c vitest.pg.config.mts` 요약 줄 원문을 REPORT 에. 포그라운드로만. 커밋하지 마라.
+
+## W4 합류 보정 (attempt 5) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 이 레인에 통합 브랜치(rebuild/pgr2-int)가 방금 병합됐다 — P-S 구매·I-S 재고·S-S 영업·T-S 무역·B-S·X-S·U-S·Z-S·D-S·B-U·I-U·S-U 가 들어 있다.
+1. **503 막음 해제**: 이 레인 코드의 `*_REQUIRED`·`*_UNSUPPORTED` 503 중 지금 저장소에 있는 함수로 연결할 수 있는 것은 실제 연결로 바꾸고, 그 시험을 503 단언에서 성공 흐름 단언으로 바꾼다(롤백·동시성·권한 거부+부수효과 0 포함). 아직 없는 묶음 때문에 못 하는 것만 REPORT 에 "남은 막음" 표(코드 파일:줄 | 기다리는 묶음)로.
+2. **깨진 기존 시험**: 단언을 지우거나 느슨하게 하지 말고 동등 이상으로 전환한다. 의도된 동작 변경이면 이 계약의 원래 할 일 줄을 인용한다. 인용 못 하면 회귀로 보고 코드를 고친다.
+3. 아래 레인별 항목.
+4. 검증 — 포그라운드, Postgres 127.0.0.1:5432 확인 후, 하나라도 빠지면 미완료: `npx tsc --noEmit`, 단위 전체 `npx vitest run`, UI `npx vitest run -c vitest.ui.config.mts`, PG 전체 `npx vitest run -c vitest.pg.config.mts`, client-secret-guard·error-leak-guard·line-guard. 요약 줄 원문을 REPORT 최종 검증 절에. 부분 실행으로 통과라 쓰지 마라. 커밋 금지. BOM 없이. 비밀값 출력 금지. WSL 종료·Docker 재시작 금지.
+- 통합 브랜치 병합 뒤 깨진 시험이 있으면 고친다. 관리자 앱 시험은 `npx vitest run -c apps/admin/vitest.config.mts apps/admin`(경로 인자 필수), `npx tsc --noEmit -p apps/admin` 도 검증에 포함.
