@@ -3,6 +3,7 @@ intent: "W4 실물·장부 H-S — 인사·급여·채용의 v2 서버·상태 �
 risk: high
 bundle: "근무조를 생산에 선제공하고 인사·급여·채용의 제한 principal과 민감 자료 경계를 함께 고정해야 권한 확장과 개인정보 노출을 막을 수 있다."
 owns:
+  - "tests/pg/w4_h_*.test.ts"
   - "src/server/engines/attendance/calc.ts"
   - "src/server/engines/attendance/calcEvents.ts"
   - "src/server/engines/attendance/calcLeave.ts"
@@ -82,8 +83,9 @@ owns:
   - "REPORT_W4_H-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. 실행한 git -C A:/lanes/pgr2int ls-files src/server/finance src/server/engines src/server/resources/domains src/app/api/v2 tests/pg/fixtures scripts/harness 및 rg -n -l -e shift-patterns -e shift-assignments -e shift_pattern_id src apps scripts tests packages 와 rg -n -l -e payroll_run_id -e job-postings -e applications src apps scripts tests packages 로 근무조/급여/채용 소비자를 확인했다. Get-Content로 hr_approval_shift.ts, hr_approval_hr2.ts, attendance/load.ts, payroll/run.ts를 읽었다. hr/w4 모듈과 추가 route, employee.ts target, w4 시험/보고서는 신규 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native src/server/hr/w4 src/server/engines/attendance src/server/engines/payroll src/server/engines/withholding && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness"
-attempt: 2
+attempt: 3
 prior_failure:
+  - "검수(11-09 저녁): 다른 묶음 대기를 *_REQUIRED 503 으로 막아 둔 채 끝남 — 통합 브랜치 병합 뒤 실제 연결 필요. 기존 시험 회귀 다수."
   - "코덱스가 사용 한도로 두 번 중단(01:16·06:14). 작업물은 wip 커밋에 누적. 최종 검증 전."
 open:
   - "N용 근무조 계약을 급여/채용 전체 완료보다 먼저 동결·시험·인계한다. 능력 버전/휴일 규칙 또는 C SQL 미합류면 N의 의존 흐름도 차단이다."
@@ -166,3 +168,13 @@ Firebase 전체 시작/종료 수치와 이 owns의 제거 집합을 분리한�
 1. `git log -6 --stat` 과 있으면 REPORT 파일을 먼저 보고, 이미 된 것은 다시 하지 말고 이 계약 할 일 중 남은 항목만 끝까지 구현한다.
 2. 시험은 실제 HTTP+PG 로. Playwright 가 있다면 page.route·route.fulfill·page.evaluate(fetch) 로 /api/v2 를 꾸미지 마라. WSL 종료·Docker 재시작 금지.
 3. 단위 전체 `npx vitest run`·src/server·PG 전체·tsc·client-secret-guard·error-leak-guard·line-guard 를 포그라운드로(Postgres 확인 후) 돌려 원문 줄을 REPORT 최종 검증 절에.
+
+## W4 합류 보정 (attempt 3) — 이 절만 하면 된다
+설계 문서는 읽지 마라. 이 레인에 통합 브랜치(rebuild/pgr2-int)가 방금 병합됐다 — P-S 구매·I-S 재고·S-S 영업·T-S 무역·B-S·X-S·U-S·Z-S·D-S·B-U·I-U·S-U 가 들어 있다.
+1. **503 막음 해제**: 이 레인 코드의 `*_REQUIRED`·`*_UNSUPPORTED` 503 중 지금 저장소에 있는 함수로 연결할 수 있는 것은 실제 연결로 바꾸고, 그 시험을 503 단언에서 성공 흐름 단언으로 바꾼다(롤백·동시성·권한 거부+부수효과 0 포함). 아직 없는 묶음 때문에 못 하는 것만 REPORT 에 "남은 막음" 표(코드 파일:줄 | 기다리는 묶음)로.
+2. **깨진 기존 시험**: 단언을 지우거나 느슨하게 하지 말고 동등 이상으로 전환한다. 의도된 동작 변경이면 이 계약의 원래 할 일 줄을 인용한다. 인용 못 하면 회귀로 보고 코드를 고친다.
+3. 아래 레인별 항목.
+4. 검증 — 포그라운드, Postgres 127.0.0.1:5432 확인 후, 하나라도 빠지면 미완료: `npx tsc --noEmit`, 단위 전체 `npx vitest run`, UI `npx vitest run -c vitest.ui.config.mts`, PG 전체 `npx vitest run -c vitest.pg.config.mts`, client-secret-guard·error-leak-guard·line-guard. 요약 줄 원문을 REPORT 최종 검증 절에. 부분 실행으로 통과라 쓰지 마라. 커밋 금지. BOM 없이. 비밀값 출력 금지. WSL 종료·Docker 재시작 금지.
+- `w4_h_people.test.ts:42,74` toBeDefined 를 구체 값 단언으로.
+- 급여 확정·지급·전표(3-3/3-4)와 hire·download(3-8) 중 통합 브랜치 함수로 이제 연결 가능한 것을 구현하고 시험 1-3·1-4 를 성공 흐름으로.
+- 주민번호·계좌는 평문 저장·응답·로그 금지 원칙만 확인해 REPORT 에 적는다(암호화 구현은 이 절 범위 밖).
