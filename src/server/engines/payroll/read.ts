@@ -1,7 +1,9 @@
 import type { RouteContext } from '@/server/http/types';
 import { missingRun, requirePayrollPermission } from './access';
+import { assertContext } from '@/server/hr/w4/schema';
 
 export async function readPayroll(ctx: RouteContext, id: string) {
+  assertContext(ctx);
   const { client, companyId, branchId } = ctx;
   // One statement keeps the run, results and lines in the same MVCC snapshot.
   const result = await client.query(

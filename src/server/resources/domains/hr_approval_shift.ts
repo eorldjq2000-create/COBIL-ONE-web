@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import type { ResourceDef } from '../types';
 import { f, nullable, withDefault } from './hr_approval_fields';
+import { validPattern } from '@/server/hr/w4/schema';
 
 // 인사 1b/3: 교대 패턴·배정·휴가정책 (도메인 지도 21절)
 
-const patternCreate = z
+const patternFields = z
   .object({
     code: f.rtext(50),
     name: f.rtext(200),
@@ -14,13 +15,14 @@ const patternCreate = z
     color: nullable(f.text(50)),
   })
   .strict();
+const patternCreate = patternFields.refine(value => validPattern({ ...value, break_minutes: value.break_minutes ?? 60 }));
 
 export const shiftPatternsResource: ResourceDef = {
   name: 'shift-patterns',
   table: 'shift_pattern',
   resourceType: 'shift_pattern',
   createSchema: patternCreate,
-  updateSchema: patternCreate.omit({ code: true }).partial().strict(),
+  updateSchema: patternFields.omit({ code: true }).partial().strict(),
   listColumns: ['code', 'name', 'start_time', 'end_time', 'break_minutes'],
   filters: ['code', 'status'],
   cancellable: true,
