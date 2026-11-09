@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { safeFetch } from '../../../../../src/server/outbound/send';
 import type { PoolClient } from 'pg';
-import { ACCESS_COOKIE, REFRESH_COOKIE, OperatorError, verifiedUser, getPool, type OperatorSession } from '../../server/operatorAuth';
+import { ACCESS_COOKIE, REFRESH_COOKIE, UUID, OperatorError, verifiedUser, getPool, type OperatorSession } from '../../server/operatorAuth';
 import { authenticateOperator } from '../../server/operatorAuth';
 import { logAuditEvent } from '../../server/operatorAudit';
 
@@ -10,31 +10,36 @@ export async function checkTotpRateLimit(operatorId: string, step: bigint): Prom
   let client: PoolClient | undefined;
   try {
     client = await getPool().connect();
-    const res = await client.query(
+    const res = await client.query<{ status: string }>(
       'SELECT app.verify_totp_rate_limit($1::uuid, $2::bigint) AS status',
       [operatorId, step.toString()],
-    ) as { rows: Array<{ status?: string }> };
+    );
     const status = res.rows[0]?.status;
     if (status === 'LOCKED') throw new OperatorError(429, 'ACCOUNT_LOCKED', 'ACCOUNT_LOCKED');
     if (status === 'STEP_REUSED') throw new OperatorError(400, 'INVALID_CODE', 'INVALID_CODE');
+    if (status !== 'OK') throw new OperatorError(503, 'AUTH_UNAVAILABLE');
   } catch (error) {
     if (error instanceof OperatorError) throw error;
+    throw new OperatorError(503, 'AUTH_UNAVAILABLE');
   } finally {
     client?.release();
   }
 }
 
-export async function recordTotpAttempt(operatorId: string, step: bigint, success: boolean): Promise<string> {
+export async function recordTotpAttempt(operatorId: string, step: bigint, success: boolean, sessionId?: string, action?: string): Promise<string> {
   let client: PoolClient | undefined;
   try {
     client = await getPool().connect();
-    const res = await client.query(
-      'SELECT app.record_totp_result($1::uuid, $2::bigint, $3::boolean) AS status',
-      [operatorId, step.toString(), success],
-    ) as { rows: Array<{ status?: string }> };
-    return res.rows[0]?.status || (success ? 'OK' : 'FAILED');
+    const res = await client.query<{ status: string }>(
+      success ? 'SELECT app.complete_operator_mfa($1::uuid, $2::bigint, $3::uuid, $4::text) AS status'
+        : 'SELECT app.record_totp_result($1::uuid, $2::bigint, $3::boolean) AS status',
+      success ? [operatorId, step.toString(), sessionId, action] : [operatorId, step.toString(), false],
+    );
+    const status = res.rows[0]?.status;
+    if (!['OK', 'FAILED', 'LOCKED', 'STEP_REUSED'].includes(status)) throw new OperatorError(503, 'AUTH_UNAVAILABLE');
+    return status;
   } catch {
-    return success ? 'OK' : 'FAILED';
+    throw new OperatorError(503, success ? 'AUDIT_UNAVAILABLE' : 'AUTH_UNAVAILABLE');
   } finally {
     client?.release();
   }
@@ -128,17 +133,21 @@ export async function verifyTotp(req: Request, session: OperatorSession) {
   });
   const verified = await verifiedUser(tokens.access_token);
   const amr = Array.isArray(verified.payload.amr) ? verified.payload.amr : [];
-  const now = Date.now() / 1000;
+  const now = Math.floor(Date.now() / 1000);
   const recent = amr.some((entry) => entry?.method === 'totp' && typeof entry.timestamp === 'number' && entry.timestamp <= now + 60 && entry.timestamp >= now - 300);
   if (verified.id !== session.uid || verified.payload.aal !== 'aal2' || !recent) throw new OperatorError(403, 'AUTH_MFA_REQUIRED', 'MFA_REQUIRED');
+  if (typeof verified.payload.session_id !== 'string' || !UUID.test(verified.payload.session_id) ||
+      !session.sessionId || verified.payload.session_id !== session.sessionId) throw new OperatorError(401, 'AUTH_INVALID');
+  if (typeof tokens.refresh_token !== 'string' || !tokens.refresh_token || /[\s;,]/.test(tokens.refresh_token)) {
+    throw new OperatorError(503, 'AUTH_UNAVAILABLE');
+  }
   return tokens;
 }
 
 export async function completeTotp(req: Request, session: OperatorSession, action: string) {
   const step = BigInt(Math.floor(Date.now() / 1000 / 30));
-  if (session.operatorId) {
-    await checkTotpRateLimit(session.operatorId, step);
-  }
+  if (!session.operatorId || !session.sessionId) throw new OperatorError(401, 'AUTH_INVALID');
+  await checkTotpRateLimit(session.operatorId, step);
   let tokens: any;
   try {
     tokens = await verifyTotp(req, session);
@@ -156,14 +165,15 @@ export async function completeTotp(req: Request, session: OperatorSession, actio
     }
     throw error;
   }
-  if (session.operatorId) {
-    await recordTotpAttempt(session.operatorId, step, true);
-  }
+  const verifiedStep = BigInt(Math.floor(Date.now() / 30000));
+  const result = await recordTotpAttempt(session.operatorId, verifiedStep, true, session.sessionId, action);
+  if (result === 'LOCKED') throw new OperatorError(429, 'ACCOUNT_LOCKED');
+  if (result === 'STEP_REUSED') throw new OperatorError(400, 'INVALID_CODE');
+  if (result !== 'OK') throw new OperatorError(503, 'AUTH_UNAVAILABLE');
   const next = await authenticateOperator(new Request(new URL('/api/v2/operator/me', req.url), {
     headers: { authorization: `Bearer ${tokens.access_token}` },
   }));
   if (next.uid !== session.uid) throw new OperatorError(401, 'AUTH_INVALID');
-  if (!await logAuditEvent(action, next, { succeeded: true })) throw new OperatorError(503, 'AUDIT_UNAVAILABLE');
   const response = NextResponse.json({ aal: 'aal2', operatorMfaOk: true, refreshToken: true }, { headers: noStore });
   return setSession(response, tokens, session.uid);
 }

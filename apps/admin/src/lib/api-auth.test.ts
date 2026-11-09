@@ -15,7 +15,7 @@ const request = (header?: string, path = '/api/admin/system', method = 'GET') =>
   method, headers: header === undefined ? {} : { authorization: header },
 });
 async function token(claims: Record<string, unknown> = {}) {
-  return new jose.SignJWT({ sub: uid, iss: issuer, aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 600, aal: 'aal2', ...claims })
+  return new jose.SignJWT({ sub: uid, iss: issuer, aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 600, aal: 'aal2', session_id: operatorId, ...claims })
     .setProtectedHeader({ alg: 'RS256' }).sign(privateKey);
 }
 beforeAll(async () => {
@@ -29,7 +29,7 @@ afterAll(() => { process.env = originalEnv; });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 beforeEach(() => {
   db.connect.mockReset().mockResolvedValue(db);
-  db.query.mockReset().mockResolvedValue({ rows: [{ identity: { operator: { id: operatorId, status: 'ACTIVE' }, memberships: [] } }] });
+  db.query.mockReset().mockResolvedValue({ rows: [{ identity: { operator: { id: operatorId, status: 'ACTIVE' }, memberships: [] }, verified_at: Date.now() / 1000 }] });
 });
 
 describe('both admin entrances use the real common JWT verifier', () => {

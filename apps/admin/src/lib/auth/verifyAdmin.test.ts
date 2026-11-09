@@ -16,11 +16,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('SUPABASE_JWT_ISSUER', 'https://auth.operator.test');
   vi.stubEnv('AUTH_PUBLIC_KEY_PEM', 'configured-by-test');
-  jwt.mockResolvedValue({ id: uid, payload: { aal: 'aal2', amr: [{ method: 'totp', timestamp: 1700000000 }] } });
+  jwt.mockResolvedValue({ id: uid, payload: { aal: 'aal2', session_id: companyId, amr: [{ method: 'totp', timestamp: 1700000000 }] } });
   db.connect.mockResolvedValue(db);
   db.query.mockImplementation(async (sql: string) => sql.includes('resolve_identity') ? {
     rows: [{ identity: { operator: { id: operatorId, status: 'ACTIVE' }, memberships: [] } }],
-  } : { rows: [{ recorded: true }] });
+  } : { rows: [{ recorded: true, verified_at: 1700000050 }] });
 });
 afterEach(() => vi.unstubAllEnvs());
 describe('session entrance and safe errors', () => {

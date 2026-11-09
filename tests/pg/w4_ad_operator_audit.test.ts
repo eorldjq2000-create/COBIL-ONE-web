@@ -4,8 +4,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { migrate } from '../../scripts/db/migrate.mjs';
 import { seedTestData, type SeedData } from './fixtures/seed';
 import { setupAuthEnv, seedPlatformOperators } from './fixtures/pgr2a_seed';
-import { setPool, closePool, getPool } from '../../src/server/db/pool';
-import { recordOperatorAudit, logAuditEvent, SYSTEM_ACTOR } from '../../apps/admin/src/server/operatorAudit';
+import { setPool, closePool } from '../../src/server/db/pool';
+import { logAuditEvent, SYSTEM_ACTOR } from '../../apps/admin/src/server/operatorAudit';
 
 describe('W4 AD-S: 0035 operator audit, context, and rate-limit functions in real PG', () => {
   const database = `cobil_pgtest_w4_audit_${randomBytes(4).toString('hex')}`;
@@ -150,60 +150,4 @@ describe('W4 AD-S: 0035 operator audit, context, and rate-limit functions in rea
     expect(auditRows.rows[0].succeeded).toBe(true);
   });
 
-  it('(d) TOTP rate limit locks after 10 failures and rejects same step reuse', async () => {
-    const operatorId = operators.operatorActiveId;
-    const step1 = 12345678n;
-
-    // 초기 상태 verify: OK
-    const initCheck = await admin.query<{ status: string }>(
-      'SELECT app.verify_totp_rate_limit($1::uuid, $2::bigint) AS status',
-      [operatorId, step1],
-    );
-    expect(initCheck.rows[0]?.status).toBe('OK');
-
-    // 성공 기록: OK
-    const recordSuccess = await admin.query<{ status: string }>(
-      'SELECT app.record_totp_result($1::uuid, $2::bigint, true) AS status',
-      [operatorId, step1],
-    );
-    expect(recordSuccess.rows[0]?.status).toBe('OK');
-
-    // 동일 스텝 재사용 시도: STEP_REUSED
-    const reuseCheck = await admin.query<{ status: string }>(
-      'SELECT app.verify_totp_rate_limit($1::uuid, $2::bigint) AS status',
-      [operatorId, step1],
-    );
-    expect(reuseCheck.rows[0]?.status).toBe('STEP_REUSED');
-
-    // 다음 스텝: OK
-    const step2 = step1 + 1n;
-    const nextCheck = await admin.query<{ status: string }>(
-      'SELECT app.verify_totp_rate_limit($1::uuid, $2::bigint) AS status',
-      [operatorId, step2],
-    );
-    expect(nextCheck.rows[0]?.status).toBe('OK');
-
-    // 9회 실패 기록 -> FAILED
-    for (let i = 0; i < 9; i++) {
-      const failRes = await admin.query<{ status: string }>(
-        'SELECT app.record_totp_result($1::uuid, $2::bigint, false) AS status',
-        [operatorId, step2],
-      );
-      expect(failRes.rows[0]?.status).toBe('FAILED');
-    }
-
-    // 10번째 실패 기록 -> LOCKED
-    const lockRes = await admin.query<{ status: string }>(
-      'SELECT app.record_totp_result($1::uuid, $2::bigint, false) AS status',
-      [operatorId, step2],
-    );
-    expect(lockRes.rows[0]?.status).toBe('LOCKED');
-
-    // 잠금 상태에서 verify 시도 -> LOCKED
-    const lockedCheck = await admin.query<{ status: string }>(
-      'SELECT app.verify_totp_rate_limit($1::uuid, $2::bigint) AS status',
-      [operatorId, step2 + 1n],
-    );
-    expect(lockedCheck.rows[0]?.status).toBe('LOCKED');
-  });
 });

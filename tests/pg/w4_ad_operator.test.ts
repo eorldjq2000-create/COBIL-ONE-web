@@ -16,6 +16,7 @@ describe('W4 AD-S: signed JWT + real PG operator identity', () => {
   const database = `cobil_pgtest_w4_ad_${randomBytes(4).toString('hex')}`;
   const config = { host: '127.0.0.1', port: 5432, user: 'postgres' };
   const originalEnv = { ...process.env };
+  const sessionId = randomUUID();
   let admin: Client;
   let seed: SeedData;
   let operators: Awaited<ReturnType<typeof seedPlatformOperators>>;
@@ -38,6 +39,9 @@ describe('W4 AD-S: signed JWT + real PG operator identity', () => {
     await admin.connect();
     seed = await seedTestData(admin);
     operators = await seedPlatformOperators(admin);
+    const step = Math.floor(Date.now() / 30000);
+    await admin.query('SELECT app.verify_totp_rate_limit($1, $2)', [operators.operatorActiveId, step]);
+    await admin.query("SELECT app.complete_operator_mfa($1, $2, $3, 'ADMIN_MFA_VERIFY')", [operators.operatorActiveId, step, sessionId]);
   });
 
   afterAll(async () => {
@@ -55,7 +59,7 @@ describe('W4 AD-S: signed JWT + real PG operator identity', () => {
   });
 
   async function request(uid: string, extra: Record<string, unknown> = {}, path = '/api/admin/system') {
-    const token = await createTestToken(uid, extra);
+    const token = await createTestToken(uid, { session_id: sessionId, ...extra });
     return new Request(`http://localhost${path}`, { headers: { authorization: `Bearer ${token}` } });
   }
 
@@ -125,7 +129,7 @@ describe('W4 AD-S: signed JWT + real PG operator identity', () => {
     const path = '/api/v2/operator/context';
     const aal1 = await request(operators.operatorActiveAuthUserId, { aal: 'aal1' }, `${path}?companyId=${seed.companyAId}`);
     expect((await context(aal1)).status).toBe(403);
-    const token = await createTestToken(operators.operatorActiveAuthUserId);
+    const token = await createTestToken(operators.operatorActiveAuthUserId, { session_id: sessionId });
     const headerOnly = new Request(`http://localhost${path}`, {
       headers: { authorization: `Bearer ${token}`, 'x-company-id': seed.companyAId },
     });
@@ -159,5 +163,15 @@ describe('W4 AD-S: signed JWT + real PG operator identity', () => {
       client.release();
     }
     expect(await logAuditEvent('OPERATOR_CONTEXT', { uid: operators.operatorActiveAuthUserId, email: null }, { companyId: seed.companyAId })).toBe(true);
+  });
+  it('rejects direct GoTrue AAL2 sessions at both entrances without creating approvals or audits', async () => {
+    const before = await admin.query('SELECT count(*)::int AS n FROM app.operator_audit');
+    for (const sid of [undefined, randomUUID(), operators.operatorSuspendedAuthUserId]) {
+      const req = await request(operators.operatorActiveAuthUserId, { session_id: sid });
+      expect(await resultEntry(req)).toMatchObject({ status: 403, code: 'MFA_REQUIRED' });
+      await expect(sessionEntry(req)).rejects.toMatchObject({ status: 403, code: 'MFA_REQUIRED' });
+    }
+    expect((await admin.query('SELECT count(*)::int AS n FROM app.operator_mfa_session')).rows).toEqual([{ n: 1 }]);
+    expect((await admin.query('SELECT count(*)::int AS n FROM app.operator_audit')).rows).toEqual(before.rows);
   });
 });

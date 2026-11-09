@@ -29,6 +29,7 @@ export interface OperatorSession {
   email: string | null;
   role: string;
   sessionToken: string;
+  sessionId?: string;
   superAdmin?: boolean;
   authTime?: number;
   aal?: 'aal1' | 'aal2';
@@ -91,14 +92,28 @@ export async function authenticateOperator(req: Request, opts?: { mfaPending?: b
   }
   const token = readAccessToken(req);
   const user = await verifiedUser(token);
-  const aal = user.payload.aal;
-  if (aal !== 'aal1' && aal !== 'aal2') throw new OperatorError(403, 'AUTH_MFA_REQUIRED', 'MFA_REQUIRED');
+  const tokenAal = user.payload.aal;
+  if (tokenAal !== 'aal1' && tokenAal !== 'aal2') throw new OperatorError(403, 'AUTH_MFA_REQUIRED', 'MFA_REQUIRED');
+  let aal: 'aal1' | 'aal2' = tokenAal;
   const client = await Promise.resolve().then(() => getPool().connect())
     .catch(() => { throw new OperatorError(503, 'AUTH_UNAVAILABLE'); });
   try {
     const identity = await resolveIdentity(client, user.id);
     if (!identity.operator || identity.operator.status !== 'ACTIVE') throw new OperatorError(403, 'AUTH_FORBIDDEN');
     if (!UUID.test(identity.operator.id)) throw new OperatorError(503, 'AUTH_UNAVAILABLE');
+    const sessionId = typeof user.payload.session_id === 'string' && UUID.test(user.payload.session_id)
+      ? user.payload.session_id : undefined;
+    let approvedAt: number | undefined;
+    if (aal === 'aal2') {
+      const result = sessionId ? await client.query<{ verified_at: number | null }>(
+        'SELECT app.operator_mfa_session_time($1::uuid, $2::uuid) AS verified_at',
+        [identity.operator.id, sessionId],
+      ) : null;
+      const at = result?.rows[0]?.verified_at;
+      if (typeof at === 'number' && Number.isFinite(at) && at > 0) approvedAt = at;
+      else if (at !== null && sessionId) throw new OperatorError(503, 'AUTH_UNAVAILABLE');
+      if (!approvedAt) aal = 'aal1';
+    }
     const pending = opts?.mfaPending === true && pendingRoutes.has(`${req.method} ${new URL(req.url).pathname}`);
     if (aal !== 'aal2' && !pending) throw new OperatorError(403, 'AUTH_MFA_REQUIRED', 'MFA_REQUIRED');
     const amr = Array.isArray(user.payload.amr) ? user.payload.amr : [];
@@ -106,12 +121,14 @@ export async function authenticateOperator(req: Request, opts?: { mfaPending?: b
       .map((entry) => entry.timestamp as number).sort((a, b) => b - a)[0];
     const session: OperatorSession = {
       uid: user.id, operatorId: identity.operator.id, role: 'admin',
-      email: null, sessionToken: token, superAdmin: false,
-      aal, authTime: verifiedAt, mfa: { outcome: aal === 'aal2' ? 'ok' : 'challenge' },
+      email: null, sessionToken: token, sessionId, superAdmin: false,
+      aal, authTime: approvedAt === undefined ? undefined : Math.min(verifiedAt ?? approvedAt, approvedAt),
+      mfa: { outcome: aal === 'aal2' ? 'ok' : 'challenge' },
     };
     // 옛 서버 호출부만 읽는다. JSON 응답·객체 펼침으로 자격증명이 새지 않는다.
     Object.defineProperty(session, 'sessionToken', { enumerable: false });
     Object.defineProperty(session, 'email', { enumerable: false });
+    Object.defineProperty(session, 'sessionId', { enumerable: false });
     return session;
   } catch (error) {
     if (error instanceof OperatorError) throw error;

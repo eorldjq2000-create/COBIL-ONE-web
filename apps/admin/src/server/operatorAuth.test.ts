@@ -20,6 +20,7 @@ describe('operatorAuth: same-origin protection on cookie authentication', () => 
   const originalEnv = { ...process.env };
   const validUid = '33333333-3333-3333-3333-333333333333';
   const validOperatorId = '11111111-1111-1111-1111-111111111111';
+  const sessionId = '22222222-2222-4222-8222-222222222222';
   const mockToken = 'header.payload.signature';
   let mockClient: any;
 
@@ -29,7 +30,7 @@ describe('operatorAuth: same-origin protection on cookie authentication', () => 
     process.env.AUTH_PUBLIC_KEY_PEM = '-----BEGIN PUBLIC KEY-----\nMOCK\n-----END PUBLIC KEY-----';
 
     mockClient = {
-      query: vi.fn(),
+      query: vi.fn().mockResolvedValue({ rows: [{ verified_at: 1700000050 }] }),
       release: vi.fn(),
     };
     vi.mocked(getPool).mockReturnValue({
@@ -38,7 +39,7 @@ describe('operatorAuth: same-origin protection on cookie authentication', () => 
 
     vi.mocked(verifyAccessToken).mockResolvedValue({
       id: validUid,
-      payload: { aal: 'aal2', amr: [{ method: 'totp', timestamp: 1700000000 }] },
+      payload: { aal: 'aal2', session_id: sessionId, amr: [{ method: 'totp', timestamp: 1700000000 }] },
     } as any);
 
     vi.mocked(resolveIdentity).mockResolvedValue({
@@ -132,5 +133,33 @@ describe('operatorAuth: same-origin protection on cookie authentication', () => 
       const session = await authenticateOperator(req);
       expect(session.uid).toBe(validUid);
     }
+  });
+  it.each([undefined, null, '', 'not-a-uuid', sessionId])('rejects unapproved AAL2 session %j without writes', async (session_id) => {
+    vi.mocked(verifyAccessToken).mockResolvedValue({ id: validUid, payload: { aal: 'aal2', session_id } } as any);
+    mockClient.query.mockResolvedValue({ rows: [{ verified_at: null }] });
+    const req = new Request('https://admin.cobil.kr/api/admin/action', { headers: { authorization: `Bearer ${mockToken}` } });
+    await expect(authenticateOperator(req)).rejects.toMatchObject({ status: 403, code: 'MFA_REQUIRED' });
+    expect(mockClient.query.mock.calls.every(([sql]: [string]) => sql.startsWith('SELECT '))).toBe(true);
+    expect(mockClient.release).toHaveBeenCalledTimes(1);
+  });
+  it('allows an unapproved AAL2 session only as pending MFA on the exact route', async () => {
+    mockClient.query.mockResolvedValue({ rows: [{ verified_at: null }] });
+    const req = new Request('https://admin.cobil.kr/api/v2/operator/me', { headers: { authorization: `Bearer ${mockToken}` } });
+    const session = await authenticateOperator(req, { mfaPending: true });
+    expect(session.aal).toBe('aal1');
+    expect(session.mfa).toEqual({ outcome: 'challenge' });
+    expect(session.authTime).toBeUndefined();
+  });
+  it('closes if the approved-session lookup fails', async () => {
+    mockClient.query.mockRejectedValue(new Error('TEST_DB_UNAVAILABLE'));
+    const req = new Request('https://admin.cobil.kr/api/admin/action', { headers: { authorization: `Bearer ${mockToken}` } });
+    await expect(authenticateOperator(req)).rejects.toMatchObject({ status: 503, code: 'AUTH_UNAVAILABLE' });
+    expect(mockClient.release).toHaveBeenCalledTimes(1);
+  });
+  it('does not extend server step-up freshness through a later direct GoTrue challenge', async () => {
+    vi.mocked(verifyAccessToken).mockResolvedValue({ id: validUid, payload: { aal: 'aal2', session_id: sessionId,
+      amr: [{ method: 'totp', timestamp: 1800000000 }] } } as any);
+    const req = new Request('https://admin.cobil.kr/api/admin/action', { headers: { authorization: `Bearer ${mockToken}` } });
+    expect((await authenticateOperator(req)).authTime).toBe(1700000050);
   });
 });
