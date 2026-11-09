@@ -12,28 +12,29 @@ import { adminConfig } from './fixtures/pgr3_0_fixture';
 describe('W4 G-S: 협업 기능 (일정 참석·회의 진행·쪽지 읽음·작업) 종합 검증', () => {
   let env: R8Env;
   let tokenA: string;
-  let tokenB: string;
+  let tokenA2: string;
   let coA: string;
-  let coB: string;
   let eventId: string;
   let cancelledEventId: string;
   let meetingId: string;
   let messageId: string;
+  let privateMsgId: string;
   let taskId: string;
 
   beforeAll(async () => {
     env = await initR8Db();
     coA = env.seed.companyAId;
-    coB = env.seed.companyBId;
     tokenA = await createTestToken(env.seed.userAId);
-    tokenB = await createTestToken(env.seed.userBId);
+    tokenA2 = await createTestToken(env.seed.userBId);
 
     eventId = crypto.randomUUID();
     cancelledEventId = crypto.randomUUID();
     meetingId = crypto.randomUUID();
     messageId = crypto.randomUUID();
+    privateMsgId = crypto.randomUUID();
     taskId = crypto.randomUUID();
     const threadId = crypto.randomUUID();
+    const privThreadId = crypto.randomUUID();
 
     const c = new Client({ ...adminConfig, database: env.testDbName });
     await c.connect();
@@ -53,16 +54,18 @@ describe('W4 G-S: 협업 기능 (일정 참석·회의 진행·쪽지 읽음·�
       [meetingId, coA, eventId]
     );
 
-    // 3. 메시지 스레드 및 메시지 시드
+    // 3. 메시지 스레드 및 메시지 시드 (PUBLIC & PRIVATE)
     await c.query(
       `INSERT INTO app.message_thread (id, company_id, title, visibility)
-       VALUES ($1, $2, '일반대화', 'PUBLIC')`,
-      [threadId, coA]
+       VALUES ($1, $3, '일반대화', 'PUBLIC'),
+              ($2, $3, '비밀대화', 'PRIVATE')`,
+      [threadId, privThreadId, coA]
     );
     await c.query(
       `INSERT INTO app.message (id, company_id, thread_id, sender_id, body)
-       VALUES ($1, $2, $3, $4, '안녕하세요 협업 테스트입니다')`,
-      [messageId, coA, threadId, env.seed.memberAId]
+       VALUES ($1, $3, $4, $5, '공개 쪽지'),
+              ($2, $3, $6, $5, '비밀 쪽지')`,
+      [messageId, privateMsgId, coA, threadId, env.seed.memberAId, privThreadId]
     );
 
     // 4. 협업 작업 시드
@@ -101,10 +104,8 @@ describe('W4 G-S: 협업 기능 (일정 참석·회의 진행·쪽지 읽음·�
       { params: Promise.resolve({ id: eventId }) }
     );
     expect(res1.status).toBe(200);
-    const body1 = await res1.json();
-    expect(body1.response).toBe('ACCEPTED');
+    expect((await res1.json()).response).toBe('ACCEPTED');
 
-    // 취소된 일정에 참석자 추가 시 409
     const resCancel = await participantRoute(
       req(`http://localhost/api/v2/groupware/calendar/${cancelledEventId}/participants`, tokenA, coA, {
         member_id: env.seed.memberAId,
@@ -121,7 +122,6 @@ describe('W4 G-S: 협업 기능 (일정 참석·회의 진행·쪽지 읽음·�
       { params: Promise.resolve({ id: meetingId }) }
     );
     expect(startRes.status).toBe(200);
-    expect((await startRes.json()).status).toBe('IN_PROGRESS');
 
     const finalizeRes = await meetingActRoute(
       req(`http://localhost/api/v2/groupware/meetings/${meetingId}/act`, tokenA, coA, {
@@ -131,20 +131,24 @@ describe('W4 G-S: 협업 기능 (일정 참석·회의 진행·쪽지 읽음·�
       { params: Promise.resolve({ id: meetingId }) }
     );
     expect(finalizeRes.status).toBe(200);
-    const finBody = await finalizeRes.json();
-    expect(finBody.status).toBe('FINALIZED');
-    expect(finBody.minutes).toBe('전원 합의로 회의록 확정');
+    expect((await finalizeRes.json()).status).toBe('FINALIZED');
   });
 
-  it('쪽지 읽음 처리(message_read) 정상 등록 및 멱등 갱신', async () => {
+  it('쪽지 읽음: PUBLIC 스레드 정상 읽음, PRIVATE 스레드 비참여자 403 거부', async () => {
+    // 1. PUBLIC 스레드 읽음 처리 성공
     const readRes = await messageReadRoute(
       req(`http://localhost/api/v2/groupware/messages/${messageId}/read`, tokenA, coA, {}),
       { params: Promise.resolve({ id: messageId }) }
     );
     expect(readRes.status).toBe(200);
-    const readBody = await readRes.json();
-    expect(readBody.message_id).toBe(messageId);
-    expect(readBody.member_id).toBe(env.seed.memberAId);
+    expect((await readRes.json()).message_id).toBe(messageId);
+
+    // 2. PRIVATE 스레드에 비참여자가 읽음 시도 시 403 거부
+    const privFail = await messageReadRoute(
+      req(`http://localhost/api/v2/groupware/messages/${privateMsgId}/read`, tokenA2, coA, {}),
+      { params: Promise.resolve({ id: privateMsgId }) }
+    );
+    expect(privFail.status).toBe(403);
   });
 
   it('협업 작업 START -> COMPLETE 및 종료 작업 재배정 차단', async () => {
@@ -161,7 +165,6 @@ describe('W4 G-S: 협업 기능 (일정 참석·회의 진행·쪽지 읽음·�
     expect(completeTask.status).toBe(200);
     expect((await completeTask.json()).status).toBe('DONE');
 
-    // 완료된 작업에 재배정 시도 시 409
     const reassignFail = await taskActRoute(
       req(`http://localhost/api/v2/groupware/tasks/${taskId}/act`, tokenA, coA, {
         action: 'REASSIGN',

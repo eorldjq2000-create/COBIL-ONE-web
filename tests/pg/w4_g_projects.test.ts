@@ -156,6 +156,8 @@ describe('W4 G-S: 프로젝트 및 공수(timesheet) 액션 불변식 검증', (
       { params: Promise.resolve({ id: timesheetId }) }
     );
     expect(adjRes.status).toBe(200);
-    expect((await adjRes.json()).minutes).toBe(180);
+    const adjBody = await adjRes.json();
+    expect(adjBody.minutes).toBe(180);
+    expect(adjBody.status).toBe('SUBMITTED');
   });
 });

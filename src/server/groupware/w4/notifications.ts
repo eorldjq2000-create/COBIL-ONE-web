@@ -28,23 +28,56 @@ export async function readNotification(
     throw new HttpError(403, 'FORBIDDEN', '본인에게 전달된 알림만 읽음 처리할 수 있습니다');
   }
 
-  // 2. action_url 검증 (javascript: 및 외부 URL 우회 차단)
+  // 2. action_url 검증 (자기 origin 동일 + 업무 경로 접두사만 허용, /\host 및 탭 낀 javascript: 거부)
   const urlToCheck = input?.action_url ?? noti.action_url;
   if (urlToCheck) {
-    const trimmed = urlToCheck.trim().toLowerCase();
+    const raw = urlToCheck.trim();
+
+    // 탭, 개행, 널바이트 등 제어문자 및 공백 제거 후 위험 스키마 검사 (탭 낀 java\tscript: 등)
+    const sanitized = raw.replace(/[\u0000-\u001f\s]/g, '').toLowerCase();
     if (
-      trimmed.startsWith('javascript:') ||
-      trimmed.startsWith('data:') ||
-      trimmed.startsWith('http://') ||
-      trimmed.startsWith('https://') ||
-      trimmed.startsWith('//') ||
-      trimmed.includes('<script')
+      sanitized.includes('javascript:') ||
+      sanitized.includes('data:') ||
+      sanitized.includes('vbscript:') ||
+      sanitized.includes('<script')
     ) {
-      throw new HttpError(
-        400,
-        'BAD_REQUEST',
-        '허용되지 않는 외부 또는 위험한 링크 경로입니다'
-      );
+      throw new HttpError(400, 'BAD_REQUEST', '위험한 스크립트 스키마는 허용되지 않습니다');
+    }
+
+    // /\host, //host, \ 등 비정상/우회 경로 검사
+    if (raw.startsWith('/\\') || raw.startsWith('\\\\') || raw.startsWith('//') || raw.includes('\\')) {
+      throw new HttpError(400, 'BAD_REQUEST', '비정상적인 URL 형식입니다');
+    }
+
+    // new URL(raw, 자기 origin)으로 풀어 origin 동일 및 업무 경로 접두사 검증
+    const baseOrigin = 'http://localhost';
+    let parsed: URL;
+    try {
+      parsed = new URL(raw, baseOrigin);
+    } catch {
+      throw new HttpError(400, 'BAD_REQUEST', '올바른 URL 형식이 아닙니다');
+    }
+
+    if (parsed.origin !== baseOrigin) {
+      throw new HttpError(400, 'BAD_REQUEST', '외부 도메인 링크는 허용되지 않습니다');
+    }
+
+    // 허용 업무 경로 접두사 검증
+    const ALLOWED_PREFIXES = [
+      '/api/',
+      '/groupware',
+      '/projects',
+      '/documents',
+      '/rental',
+      '/calendar',
+      '/messages',
+      '/tasks',
+      '/helpdesk',
+      '/dashboard',
+    ];
+    const isAllowed = ALLOWED_PREFIXES.some((p) => parsed.pathname.startsWith(p));
+    if (!isAllowed) {
+      throw new HttpError(400, 'BAD_REQUEST', '허용되지 않는 업무 경로입니다');
     }
   }
 

@@ -43,7 +43,6 @@ export interface RentalContractActInput {
 
 export interface RentalContractBillInput {
   billing_date: string;
-  amount_krw?: number;
   idempotency_key: string;
 }
 
@@ -51,7 +50,6 @@ export interface RentalContractDepositInput {
   event_type: 'RECEIPT' | 'RETURN' | 'FORFEIT';
   amount_krw: number;
   event_date: string;
-  journal_entry_id?: string;
 }
 
 export interface HelpdeskActInput {

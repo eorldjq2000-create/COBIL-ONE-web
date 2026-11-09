@@ -105,9 +105,10 @@ export async function actTimesheet(
     if (!input.minutes || input.minutes <= 0) {
       throw new HttpError(400, 'BAD_REQUEST', '정정할 공수는 0보다 커야 합니다 (음수 공수 거부)');
     }
+    // 공수 정정은 제자리 UPDATE 금지 — SUBMITTED로 되돌려 재승인 유도
     const res = await client.query(
       `UPDATE app.timesheet
-       SET minutes = $1, updated_at = clock_timestamp()
+       SET minutes = $1, status = 'SUBMITTED', updated_at = clock_timestamp()
        WHERE id = $2::uuid AND company_id = $3::uuid RETURNING *`,
       [input.minutes, timesheetId, companyId]
     );
