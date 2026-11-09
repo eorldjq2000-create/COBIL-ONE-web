@@ -76,6 +76,7 @@ export const logisticsResources: ResourceDef[] = [
     name: 'shipments',
     table: 'shipment',
     resourceType: 'shipment',
+    readOnly: true, // 출하·수불·전표는 전용 API의 한 트랜잭션에서만 변경한다.
     createSchema: shipmentCreate,
     updateSchema: shipmentCreate
       .pick({
@@ -111,6 +112,7 @@ export const logisticsResources: ResourceDef[] = [
     name: 'shipment-lines',
     table: 'shipment_line',
     resourceType: 'shipment_line',
+    readOnly: true, // 확정 후 수량 수정·취소로 수불과 잔량이 어긋나는 것을 막는다.
     createSchema: shipmentLineCreate,
     updateSchema: shipmentLineCreate
       .pick({ quantity: true })
@@ -124,6 +126,7 @@ export const logisticsResources: ResourceDef[] = [
     name: 'dispatch-sheets',
     table: 'dispatch_sheet',
     resourceType: 'dispatch_sheet',
+    readOnly: true, // 배차 귀속·용량·중복 검사 없는 범용 쓰기는 허용하지 않는다.
     createSchema: dispatchCreate,
     updateSchema: dispatchCreate.partial().strict(),
     listColumns: [

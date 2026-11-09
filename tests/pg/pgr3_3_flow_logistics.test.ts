@@ -6,7 +6,7 @@ import {
   sql,
   R3Env,
 } from './fixtures/pgr3_3_seed';
-import { runDocFlow, makeApi } from './fixtures/pgr3_3_flow';
+import { expectReadOnlyPost, makeApi } from './fixtures/pgr3_3_flow';
 
 describe('PGR3-3 8절 물류: 배송 문서 흐름', () => {
   let env: R3Env;
@@ -16,16 +16,9 @@ describe('PGR3-3 8절 물류: 배송 문서 흐름', () => {
   });
   afterAll(() => cleanupR3Db(env));
 
-  it('shipments: 생성→목록→단건→수정→전이→금지전이→타사 404→취소', async () => {
-    await runDocFlow(env, {
-      resource: 'shipments',
-      table: 'shipment',
-      docPrefix: 'SHP',
-      initial: 'PLANNED',
-      createBody: { tracking_no: 'TRK-0' },
-      patchBody: { tracking_no: 'TRK-1' },
-      step: ['PLANNED', 'INSTRUCTED'],
-      badStep: ['PLANNED', 'DELIVERED'],
+  it('shipments 는 readOnly: POST 405, 쓰기 0건 (출하·수불은 전용 API에서만 변경)', async () => {
+    await expectReadOnlyPost(env, 'shipments', 'shipment', {
+      tracking_no: 'TRK-0',
     });
   });
 
