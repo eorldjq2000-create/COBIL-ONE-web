@@ -11,6 +11,7 @@ const corporateCard = z.object({
 
 export const expenseResources = [
   resource('expense_claim', expense, {
+    readOnly: true,
     updateSchema: expense.pick({ expense_date: true }).partial().strict(),
     documentType: 'EXP',
     docDateColumn: 'expense_date',

@@ -10,6 +10,7 @@ export const journalResources: ResourceDef[] = [
     name: 'journal-entries',
     table: 'journal_entry',
     resourceType: 'journal_entry',
+    readOnly: true,
     createSchema: z.object({
       posting_date: date,
       description: requiredText,
@@ -25,9 +26,9 @@ export const journalResources: ResourceDef[] = [
     documentType: 'JRN',
     docDateColumn: 'posting_date',
     initialStatus: 'DRAFT',
-    transitions: { DRAFT: ['POSTED'] },
+    transitions: {},
     editableStatuses: ['DRAFT'],
-    cancellable: true,
+    cancellable: false,
   },
   {
     name: 'journal-lines',

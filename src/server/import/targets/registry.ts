@@ -1,10 +1,12 @@
 import type { ImportTarget } from './types';
 import { partyTarget } from './party';
 import { itemTarget } from './item';
+import { journalEntryTarget } from './journal-entry';
 
 const targetRegistry: Record<string, ImportTarget> = {
   party: partyTarget,
   item: itemTarget,
+  journal_entry: journalEntryTarget,
 };
 
 export function getTarget(type: string): ImportTarget {

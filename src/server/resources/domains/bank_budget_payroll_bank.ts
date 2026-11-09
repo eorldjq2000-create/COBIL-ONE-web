@@ -75,7 +75,7 @@ export const bankResources = [
     updateSchema: fixedAsset.pick({ name: true, acquired_on: true,
       useful_life_months: true }).partial().strict(),
     initialStatus: 'DRAFT',
-    transitions: { DRAFT: ['ACTIVE'], ACTIVE: ['DISPOSED'] },
+    transitions: { DRAFT: ['ACTIVE'] },
     editableStatuses: ['DRAFT'],
     listColumns: ['asset_no', 'name', 'acquired_on', 'acquisition_cost_krw',
       'useful_life_months', 'residual_value_krw', 'depreciation_method',

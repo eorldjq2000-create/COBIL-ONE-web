@@ -1,43 +1,9 @@
-import { defineRoute } from '@/server/http/defineRoute';
+import { financeRoute, journalSchema, listSchema } from '@/server/finance/w4/schema';
+import { listJournals } from '@/server/finance/w4/read';
+import { createJournal } from '@/server/finance/w4/write';
 
-export const GET = defineRoute({
-  method: 'GET',
-  action: 'read',
-  resourceType: 'journal_entry',
-  readOnly: true,
-  handler: async (ctx) => {
-    const { client, companyId, input } = ctx;
-    const sourceId = input.source_id;
+export const GET = financeRoute({ method: 'GET', action: 'read', resourceType: 'journal_entry',
+  schema: listSchema, readOnly: true, handler: ctx => listJournals(ctx, ctx.input) });
 
-    let query = `SELECT * FROM app.journal_entry WHERE company_id = $1 AND cancelled_at IS NULL`;
-    const params: any[] = [companyId];
-
-    if (sourceId) {
-      params.push(sourceId);
-      query += ` AND source_id = $2`;
-    }
-    query += ` ORDER BY created_at DESC`;
-
-    const entriesRes = await client.query(query, params);
-    const items = [];
-
-    for (const entry of entriesRes.rows) {
-      const linesRes = await client.query(
-        `SELECT jl.*, a.code AS account_code, a.name AS account_name
-         FROM app.journal_line jl
-         JOIN app.account a ON a.id = jl.account_id
-         WHERE jl.company_id = $1 AND jl.journal_entry_id = $2 AND jl.cancelled_at IS NULL
-         ORDER BY jl.line_no ASC`,
-        [companyId, entry.id]
-      );
-      items.push({
-        ...entry,
-        lines: linesRes.rows,
-      });
-    }
-
-    return {
-      items,
-    };
-  },
-});
+export const POST = financeRoute({ method: 'POST', action: 'create', resourceType: 'journal_entry',
+  schema: journalSchema, handler: ctx => createJournal(ctx, ctx.input) });

@@ -1,8 +1,7 @@
-import crypto from 'node:crypto';
-import { PoolClient } from 'pg';
-import { HttpError } from '../http/errors';
+import type { PoolClient } from 'pg';
 import { todayKst } from '../time/kstDate';
-import { nextDocumentNo } from '../db/documentNo';
+import { createPostedJournal } from './w4/confirm';
+import { reject } from './w4/schema';
 
 export interface SalesJournalParams {
   client: PoolClient;
@@ -19,87 +18,37 @@ export interface SalesJournalParams {
 }
 
 export async function createSalesJournalEntry(params: SalesJournalParams) {
-  const {
-    client,
-    companyId,
-    branchId,
-    user_id,
-    shipmentId,
-    shipmentDocNo,
-    partyId,
-    supplyAmount,
-    taxAmount,
-    totalAmount,
-    idempotencyKey,
-  } = params;
-
-  // 계정과목 조회
-  const accountsRes = await client.query(
-    `SELECT id, code, account_type FROM app.account
-     WHERE company_id = $1 AND cancelled_at IS NULL`,
-    [companyId]
-  );
-  const arAcc = accountsRes.rows.find((a) => a.code === '108' || a.account_type === 'ASSET');
-  const revAcc = accountsRes.rows.find((a) => a.code === '401' || a.account_type === 'REVENUE');
-  const vatAcc = accountsRes.rows.find((a) => a.code === '255' || a.account_type === 'LIABILITY');
-
-  if (!arAcc || !revAcc || !vatAcc) {
-    throw new HttpError(500, 'ACCOUNTS_CONFIG_ERROR', '필수 계정과목이 없습니다');
+  const { client, companyId, branchId, supplyAmount, taxAmount, totalAmount } = params;
+  if ([supplyAmount, taxAmount, totalAmount].some(value => !Number.isSafeInteger(value) || value < 0)
+    || totalAmount <= 0 || BigInt(supplyAmount) + BigInt(taxAmount) !== BigInt(totalAmount)) {
+    reject('INVALID_SALES_AMOUNT', 400);
   }
-
-  const journalId = crypto.randomUUID();
-  const today = todayKst();
-  const journalDocNo = await nextDocumentNo(client, 'JRN', null, today);
-  const jKey = `${idempotencyKey || shipmentId}:journal`;
-
-  await client.query(
-    `INSERT INTO app.journal_entry (
-      id, company_id, branch_id, document_no, posting_date,
-      description, status, source_type, source_id, idempotency_key
-    ) VALUES ($1, $2, $3, $4, CURRENT_DATE, $5, 'DRAFT', 'SHIPMENT', $6, $7)`,
-    [journalId, companyId, branchId, journalDocNo, `매출전표 (출고: ${shipmentDocNo})`, shipmentId, jKey]
-  );
-
-  // 분개선 1: 매출채권 (차변)
-  await client.query(
-    `INSERT INTO app.journal_line (
-      id, company_id, branch_id, journal_entry_id, line_no,
-      account_id, party_id, base_debit_amount, base_credit_amount, memo
-    ) VALUES ($1, $2, $3, $4, 1, $5, $6, $7, 0, '외상매출금')`,
-    [crypto.randomUUID(), companyId, branchId, journalId, arAcc.id, partyId, totalAmount]
-  );
-
-  // 분개선 2: 상품매출 (대변)
-  await client.query(
-    `INSERT INTO app.journal_line (
-      id, company_id, branch_id, journal_entry_id, line_no,
-      account_id, base_debit_amount, base_credit_amount, memo
-    ) VALUES ($1, $2, $3, $4, 2, $5, 0, $6, '상품매출')`,
-    [crypto.randomUUID(), companyId, branchId, journalId, revAcc.id, supplyAmount]
-  );
-
-  // 분개선 3: 부가세예수금 (대변)
-  await client.query(
-    `INSERT INTO app.journal_line (
-      id, company_id, branch_id, journal_entry_id, line_no,
-      account_id, base_debit_amount, base_credit_amount, memo
-    ) VALUES ($1, $2, $3, $4, 3, $5, 0, $6, '부가세예수금')`,
-    [crypto.randomUUID(), companyId, branchId, journalId, vatAcc.id, taxAmount]
-  );
-
-  // 전표 POSTED 확정
-  await client.query(
-    `UPDATE app.journal_entry
-     SET status = 'POSTED', posted_at = clock_timestamp(), posted_by = $1
-     WHERE id = $2 AND company_id = $3`,
-    [user_id, journalId, companyId]
-  );
-
-  return {
-    id: journalId,
-    document_no: journalDocNo,
-    status: 'POSTED',
-    total_debit: totalAmount,
-    total_credit: totalAmount,
+  const day = todayKst();
+  const accounts = await client.query(`SELECT id,code,account_type,normal_side FROM app.account
+    WHERE company_id=$1 AND code IN ('108','401','255') AND status='ACTIVE' AND cancelled_at IS NULL
+      AND valid_from<=$2 AND (valid_to IS NULL OR valid_to>=$2)
+      AND (branch_id IS NULL OR branch_id=$3) ORDER BY id FOR SHARE`, [companyId, day, branchId ?? null]);
+  const select = (code: string, type: string, side: string) => {
+    const matches = accounts.rows.filter(row => row.code === code && row.account_type === type && row.normal_side === side);
+    if (matches.length !== 1) reject('ACCOUNTS_CONFIG_ERROR');
+    return matches[0].id as string;
   };
+  const ar = select('108', 'ASSET', 'DEBIT');
+  const revenue = select('401', 'REVENUE', 'CREDIT');
+  const vat = taxAmount ? select('255', 'LIABILITY', 'CREDIT') : null;
+  const actor = await client.query<{ id: string }>('SELECT app.current_actor_id() AS id');
+  if (!actor.rows[0]?.id) reject('FORBIDDEN', 403);
+  const lines = [{ account_id: ar, party_id: params.partyId,
+    base_debit_amount: String(totalAmount), base_credit_amount: '0' }];
+  if (supplyAmount) lines.push({ account_id: revenue, party_id: params.partyId,
+    base_debit_amount: '0', base_credit_amount: String(supplyAmount) });
+  if (vat) lines.push({ account_id: vat, party_id: params.partyId,
+    base_debit_amount: '0', base_credit_amount: String(taxAmount) });
+  const entry = await createPostedJournal({ client, companyId, branchId,
+    memberId: actor.rows[0].id, idempotencyKey: params.idempotencyKey },
+  { header: { posting_date: day, description: `매출전표 (출고: ${params.shipmentDocNo})` }, lines },
+  { type: 'SHIPMENT', id: params.shipmentId, key: `shipment:${params.shipmentId}:journal` });
+  // Preserve the shipment response's numeric totals; inputs are safe integers.
+  return { id: entry.id, document_no: entry.document_no, status: 'POSTED',
+    total_debit: totalAmount, total_credit: totalAmount };
 }
