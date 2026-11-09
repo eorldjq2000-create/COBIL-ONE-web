@@ -10503,5 +10503,20 @@
   "auth.queueEmpty": "No sync items are pending.",
   "auth.offline": "Offline. Reconnect to sync.",
   "auth.back": "Go back",
-  "auth.valueUnavailable": "Unavailable"
+  "auth.valueUnavailable": "Unavailable",
+  "출발 위치와 도착 위치가 같을 수 없습니다.": "Source and destination locations cannot be the same.",
+  "재고 이동 처리 중 오류가 발생했습니다.": "An error occurred during stock transfer.",
+  "지점/창고 간 재고 이동": "Branch / Warehouse Stock Transfer",
+  "출발 위치 선택": "Select Source Location",
+  "도착 위치 선택": "Select Destination Location",
+  "재고 이동 실행": "Execute Transfer",
+  "신규 입고 등록": "Register Stock Receipt",
+  "신규 출고 등록": "Register Stock Issue",
+  "입고 위치": "Receipt Location",
+  "출고 위치": "Issue Location",
+  "위치 선택": "Select Location",
+  "입출고 관리": "In/Outbound Management",
+  "입고 등록": "Stock Receipt",
+  "출고 등록": "Stock Issue",
+  "엑셀 붙여넣기·오프라인 동기화는 준비 중입니다.": "Excel paste and offline sync are under preparation."
 }
