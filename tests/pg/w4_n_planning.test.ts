@@ -14,8 +14,8 @@ describe('W4 planning aggregate boundaries HTTP + PostgreSQL', () => {
   let part: string;
   beforeAll(async () => {
     env = await initW4();
-    part = (await env.db.query(`INSERT INTO app.item (company_id,sku,name,base_uom_id)
-      VALUES ($1,'PART','Part',$2) RETURNING id`, [env.seed.companyAId, env.seed.uomId])).rows[0].id;
+    part = (await env.db.query(`INSERT INTO app.item (company_id,sku,name,base_uom_id,status)
+      VALUES ($1,'PART','Part',$2,'ACTIVE') RETURNING id`, [env.seed.companyAId, env.seed.uomId])).rows[0].id;
   });
   afterAll(async () => { await closeW4(env); });
 
@@ -107,7 +107,8 @@ describe('W4 planning aggregate boundaries HTTP + PostgreSQL', () => {
     expect((await recommendation(request(env, 'production/recommendations', {
       action: 'convert', requirement_id: requirements[0].id, row_version: requirements[0].row_version, destination: 'PURCHASE',
     }))).status).toBe(409);
-    const confirmed = await recommendation(request(env, 'production/recommendations', { action: 'confirm_mrp', id: run.id, row_version: '1' }));
+    const runVersion = (await env.db.query('SELECT row_version::text FROM app.mrp_run WHERE id=$1', [run.id])).rows[0].row_version;
+    const confirmed = await recommendation(request(env, 'production/recommendations', { action: 'confirm_mrp', id: run.id, row_version: runVersion }));
     expect(confirmed.status).toBe(201);
     const before = (await env.db.query('SELECT count(*)::int AS n FROM app.purchase_requisition')).rows[0].n;
     const blocked = await recommendation(request(env, 'production/recommendations', {

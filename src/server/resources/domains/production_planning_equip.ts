@@ -22,7 +22,7 @@ export const equipmentResource: ResourceDef = {
   listColumns: ['code', 'name', 'equipment_type', 'crp_daily_hours', 'crp_equipment_count', 'status'],
   filters: ['code', 'equipment_type', 'status'],
   ...stateful('ACTIVE', ASSET_TRANSITIONS),
-  cancellable: true,
+  cancellable: false,
 };
 
 export const toolingResource: ResourceDef = {
@@ -44,7 +44,7 @@ export const toolingResource: ResourceDef = {
   listColumns: ['code', 'name', 'life_shots', 'current_shots', 'status'],
   filters: ['code', 'status'],
   ...stateful('ACTIVE', ASSET_TRANSITIONS),
-  cancellable: true,
+  cancellable: false,
 };
 
 export const maintenancePlanResource: ResourceDef = {
@@ -66,7 +66,7 @@ export const maintenancePlanResource: ResourceDef = {
   }).partial().strict(),
   listColumns: ['equipment_id', 'tooling_id', 'cycle_type', 'cycle_value', 'next_due_at', 'status'],
   filters: ['equipment_id', 'tooling_id', 'status'],
-  cancellable: true,
+  cancellable: false,
 };
 
 export const maintenanceWorkOrderResource: ResourceDef = {
@@ -97,7 +97,7 @@ export const maintenanceWorkOrderResource: ResourceDef = {
     RELEASED: ['IN_PROGRESS'],
     IN_PROGRESS: ['COMPLETED', 'CANCELLED'],
   }),
-  cancellable: true,
+  cancellable: false,
 };
 
 export const downtimeEventResource: ResourceDef = {
@@ -114,7 +114,7 @@ export const downtimeEventResource: ResourceDef = {
   updateSchema: z.object({ ended_at: opt(tstz()), reason_code: text() }).partial().strict(),
   listColumns: ['equipment_id', 'started_at', 'ended_at', 'reason_code'],
   filters: ['equipment_id'],
-  cancellable: true,
+  cancellable: false,
 };
 
 // 금액(amount_krw)은 등록 후 바꾸지 않는다. 정정은 취소 후 재등록.
@@ -133,7 +133,7 @@ export const maintenanceCostResource: ResourceDef = {
   updateSchema: z.object({ cost_type: text(), source_type: opt(text()) }).partial().strict(),
   listColumns: ['maintenance_work_order_id', 'cost_type', 'amount_krw', 'source_type', 'source_id'],
   filters: ['maintenance_work_order_id', 'cost_type'],
-  cancellable: true,
+  cancellable: false,
 };
 
 export const equipmentResources: ResourceDef[] = [

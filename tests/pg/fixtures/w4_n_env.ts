@@ -15,7 +15,7 @@ export function request(env: W4Env, path: string, body?: unknown, options: {
     'x-company-id': options.company ?? env.seed.companyAId,
   };
   const branch = options.branch === undefined ? env.seed.branchAId : options.branch;
-  if (branch) headers['x-branch-id'] = branch;
+  if (branch !== null && branch !== undefined) headers['x-branch-id'] = branch;
   if (body !== undefined) {
     headers['content-type'] = 'application/json';
     headers['idempotency-key'] = options.key ?? randomUUID();

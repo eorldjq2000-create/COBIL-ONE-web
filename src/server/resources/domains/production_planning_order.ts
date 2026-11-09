@@ -31,7 +31,7 @@ export const productionOrderResource: ResourceDef = {
     RELEASED: ['IN_PROGRESS'],
     IN_PROGRESS: ['COMPLETED', 'CANCELLED'],
   }),
-  cancellable: true,
+  cancellable: false,
 };
 
 export const productionOperationResource: ResourceDef = {
@@ -53,7 +53,7 @@ export const productionOperationResource: ResourceDef = {
   }).partial().strict(),
   listColumns: ['production_order_id', 'operation_no', 'started_at', 'ended_at', 'labor_minutes', 'status'],
   filters: ['production_order_id', 'status'],
-  cancellable: true,
+  cancellable: false,
 };
 
 // stock_movement_id 는 수불 게시가 채우는 연결 열이라 요청 본문에서 받지 않는다.
@@ -74,7 +74,7 @@ export const productionMaterialResource: ResourceDef = {
   }).partial().strict(),
   listColumns: ['production_order_id', 'item_id', 'planned_quantity', 'actual_quantity', 'stock_movement_id'],
   filters: ['production_order_id', 'item_id'],
-  cancellable: true,
+  cancellable: false,
 };
 
 // 산출은 수불의 원천이라 수정 없이 취소 후 재등록으로만 정정한다(updateSchema 생략).
@@ -91,7 +91,7 @@ export const productionOutputResource: ResourceDef = {
   }).strict(),
   listColumns: ['production_order_id', 'item_id', 'output_type', 'quantity', 'stock_movement_id'],
   filters: ['production_order_id', 'item_id', 'output_type'],
-  cancellable: true,
+  cancellable: false,
 };
 
 // WIP 이벤트는 실제원가의 원천인 추가 전용 이벤트라 읽기 전용이다.
@@ -134,7 +134,7 @@ export const costRunResource: ResourceDef = {
   listColumns: ['document_no', 'period_start', 'period_end', 'formula_version', 'total_actual_cost_krw', 'status'],
   filters: ['status', 'period_start'],
   ...stateful('DRAFT', { DRAFT: ['CALCULATED'], CALCULATED: ['POSTED'] }),
-  cancellable: true,
+  cancellable: false,
 };
 
 // 확정(POSTED) 상태가 있는 원가런의 하위 행이라 읽기 전용이다.

@@ -19,8 +19,12 @@ export const version = z.union([
   z.string().regex(/^[1-9]\d{0,18}$/).refine((value) => BigInt(value) <= BigInt('9223372036854775807')),
 ]);
 export const nonnegative = z.string().regex(/^\d{1,14}(\.\d{1,6})?$/);
-export const positive = nonnegative.refine((value) => quantity(value) > BigInt(0));
-export const ratio = nonnegative.refine((value) => quantity(value) <= BigInt(1000000));
+export const positive = nonnegative.refine((value) => {
+  try { return quantity(value) > BigInt(0); } catch { return false; }
+});
+export const ratio = nonnegative.refine((value) => {
+  try { return quantity(value) <= BigInt(1000000); } catch { return false; }
+});
 export const minutes = z.string().regex(/^\d{1,16}(\.\d{1,4})?$/);
 export type Context = RouteContext<unknown>;
 

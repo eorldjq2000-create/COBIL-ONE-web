@@ -21,7 +21,7 @@ export const demandForecastResource: ResourceDef = {
   listColumns: ['version_no', 'basis_at', 'algorithm_version', 'status'],
   filters: ['version_no', 'status'],
   ...stateful('DRAFT', PLAN_RUN_TRANSITIONS),
-  cancellable: true,
+  cancellable: false,
 };
 
 export const forecastBucketResource: ResourceDef = {
@@ -42,7 +42,7 @@ export const forecastBucketResource: ResourceDef = {
   }).partial().strict(),
   listColumns: ['forecast_id', 'item_id', 'bucket_date', 'quantity', 'confidence'],
   filters: ['forecast_id', 'item_id', 'bucket_date'],
-  cancellable: true,
+  cancellable: false,
 };
 
 export const mpsPlanResource: ResourceDef = {
@@ -64,7 +64,7 @@ export const mpsPlanResource: ResourceDef = {
   listColumns: ['version_no', 'forecast_id', 'horizon_start', 'horizon_end', 'status'],
   filters: ['forecast_id', 'status', 'horizon_start'],
   ...stateful('DRAFT', PLAN_RUN_TRANSITIONS),
-  cancellable: true,
+  cancellable: false,
 };
 
 export const mpsItemResource: ResourceDef = {
@@ -81,7 +81,7 @@ export const mpsItemResource: ResourceDef = {
   updateSchema: z.object({ planned_quantity: numericStr(20, 6, 'any') }).partial().strict(),
   listColumns: ['mps_plan_id', 'item_id', 'bucket_date', 'planned_quantity'],
   filters: ['mps_plan_id', 'item_id', 'bucket_date'],
-  cancellable: true,
+  cancellable: false,
 };
 
 // 런은 입력 기준시점·스냅숏을 보존해야 하므로 수정 없이 상태 전이만 한다.
@@ -101,7 +101,7 @@ export const mrpRunResource: ResourceDef = {
   listColumns: ['mps_plan_id', 'idempotency_key', 'basis_at', 'version_no', 'algorithm_version', 'status'],
   filters: ['mps_plan_id', 'status'],
   ...stateful('RUNNING', PLAN_RUN_TRANSITIONS),
-  cancellable: true,
+  cancellable: false,
 };
 
 export const mrpRequirementResource: ResourceDef = {
@@ -124,7 +124,7 @@ export const mrpRequirementResource: ResourceDef = {
   }).partial().strict(),
   listColumns: ['mrp_run_id', 'item_id', 'requirement_date', 'gross_quantity', 'net_quantity', 'proposed_action'],
   filters: ['mrp_run_id', 'item_id', 'requirement_date'],
-  cancellable: true,
+  cancellable: false,
 };
 
 export const crpRunResource: ResourceDef = {
@@ -141,7 +141,7 @@ export const crpRunResource: ResourceDef = {
   listColumns: ['mrp_run_id', 'idempotency_key', 'basis_at', 'period_start', 'period_end', 'status'],
   filters: ['mrp_run_id', 'status'],
   ...stateful('RUNNING', PLAN_RUN_TRANSITIONS),
-  cancellable: true,
+  cancellable: false,
 };
 
 export const crpLoadResource: ResourceDef = {
@@ -162,7 +162,7 @@ export const crpLoadResource: ResourceDef = {
   }).partial().strict(),
   listColumns: ['crp_run_id', 'work_center_id', 'bucket_date', 'capacity_minutes', 'load_minutes', 'overloaded'],
   filters: ['crp_run_id', 'work_center_id', 'bucket_date'],
-  cancellable: true,
+  cancellable: false,
 };
 
 export const planningResources: ResourceDef[] = [

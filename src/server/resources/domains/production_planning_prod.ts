@@ -24,7 +24,7 @@ export const bomResource: ResourceDef = {
   listColumns: ['item_id', 'revision', 'valid_from', 'valid_to', 'yield_rate', 'status'],
   filters: ['item_id', 'status', 'valid_from'],
   ...stateful('DRAFT', { DRAFT: ['APPROVED'], APPROVED: ['OBSOLETE'] }),
-  cancellable: true,
+  cancellable: false,
 };
 
 // 승인(APPROVED) 상태가 있는 BOM 의 하위 행이라 범용 장치로는 쓰기를 막는다.
@@ -53,7 +53,7 @@ export const routingResource: ResourceDef = {
   createSchema: z.object({ code: text(), revision: text(), item_id: opt(uuid()) }).strict(),
   listColumns: ['code', 'revision', 'status', 'item_id'],
   filters: ['code', 'status', 'item_id'],
-  cancellable: true,
+  cancellable: false,
 };
 
 export const routingOperationResource: ResourceDef = {
@@ -77,7 +77,7 @@ export const routingOperationResource: ResourceDef = {
   }).partial().strict(),
   listColumns: ['routing_id', 'sequence_no', 'operation_code', 'work_center_id', 'setup_minutes', 'run_minutes'],
   filters: ['routing_id', 'operation_code'],
-  cancellable: true,
+  cancellable: false,
 };
 
 export const productionResources: ResourceDef[] = [
