@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getBrand, DEFAULT_BRAND, BrandConfig } from '@/config/brand';
 
@@ -84,12 +86,27 @@ describe('Brand Configuration (src/config/brand.ts)', () => {
   });
 
   it('strictly forbids non-public and secret env keys in client-shared brand config', () => {
-    // Audit that keys referenced or exposed in brand config do not include secrets
     const forbiddenPatterns = ['SECRET', 'PRIVATE', 'SERVICE_ROLE', 'PASSWORD', 'TOKEN'];
 
-    // Read the source of brand.ts or check exposed env list
-    const brandModule = getBrand();
-    expect(brandModule).toBeDefined();
+    // Read brand.ts source directly via fs to extract all process.env.<KEY> references
+    const brandSourcePath = path.resolve(__dirname, '../brand.ts');
+    const sourceCode = fs.readFileSync(brandSourcePath, 'utf-8');
+
+    // Extract all process.env.KEY patterns
+    const matches = sourceCode.match(/process\.env\.([A-Za-z0-9_]+)/g) || [];
+    const referencedKeys = Array.from(new Set(matches.map((m) => m.replace('process.env.', ''))));
+
+    expect(referencedKeys.length).toBeGreaterThan(0);
+
+    for (const key of referencedKeys) {
+      // Must start with NEXT_PUBLIC_
+      expect(key.startsWith('NEXT_PUBLIC_')).toBe(true);
+
+      // Must not contain any forbidden secret words
+      for (const forbidden of forbiddenPatterns) {
+        expect(key.toUpperCase()).not.toContain(forbidden);
+      }
+    }
 
     const envKeys = Object.keys(process.env).filter((key) => key.startsWith('NEXT_PUBLIC_BRAND_'));
     for (const key of envKeys) {

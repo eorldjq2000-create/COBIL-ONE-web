@@ -73,7 +73,7 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true, onToggleSidebar }: To
 
         {/* Mobile Brand Name or Desktop Dynamic Padding */}
         <span className="md:hidden font-bold bg-gradient-to-br from-blue-600 to-blue-400 bg-clip-text text-transparent text-sm shrink-0">
-          {brand.nameKo}
+          {t(brand.nameKo)}
         </span>
         <span className="md:hidden text-neutral-300 dark:text-neutral-700 shrink-0">|</span>
 

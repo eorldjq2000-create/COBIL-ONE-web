@@ -58,13 +58,13 @@ describe('SEO Brand Integration Tests', () => {
     expect(org['@type']).toBe('Organization');
     expect(org.name).toBe('COBIL-ONE');
     expect(org.url).toBe('https://cobilone.cobil.kr');
-    expect(org.contactPoint.telephone).toBe('010-9275-9991');
-    expect(org.contactPoint.email).toBe('eorldjq2000@gmail.com');
+    expect(org.contactPoint?.telephone).toBe('010-9275-9991');
+    expect(org.contactPoint?.email).toBe('eorldjq2000@gmail.com');
 
     expect(app['@type']).toBe('SoftwareApplication');
     expect(app.name).toBe('COBIL-ONE AI Integrated ERP');
-    expect(app.offers.price).toBe('99000');
-    expect(app.offers.priceCurrency).toBe('KRW');
+    expect(app.offers?.price).toBe('99000');
+    expect(app.offers?.priceCurrency).toBe('KRW');
   });
 
   it('mergeRootMetadata correctly combines localized metadata with ROOT_TITLE_TEMPLATE', () => {
