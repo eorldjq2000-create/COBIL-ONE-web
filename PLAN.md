@@ -3,6 +3,10 @@ intent: "PGR23-SHELL — 관리자 앱 기동 불가(동적 경로 슬러그 충
 risk: medium
 bundle: "관리자 앱 슬러그 충돌·셸 언어 링크·셸 401 은 모두 '모든 화면이 깨짐으로 보이는' 공통 원인이라 한 계약으로 묶는다."
 owns:
+  - "src/server/auth/**"
+  - "src/app/api/company/**"
+  - "src/app/api/companies/**"
+  - "src/lib/authWiring.companies.test.ts"
   - "apps/admin/src/app/api/admin/integrations/[provider]/**"
   - "apps/admin/src/app/api/admin/integrations/[section]/**"
   - "apps/admin/src/app/api/admin/integrations/*.test.ts"
@@ -17,7 +21,9 @@ owns:
   - REPORT_PGR23-SHELL.md
 owns_source: "클로드 확인(11-09 19:40) — apps/admin/src/app/api/admin/integrations 아래 [provider]/test/route.ts 와 [section]/route.ts 가 같은 위치의 다른 슬러그라 Next 가 기동을 거부(화면 점검 6차 원문). SidebarMenuHeader.tsx:22 가 LanguageContext 의 표시 코드 KO 로 /${lang}/dashboard 를 만든다. 점검 6차에서 seat-status 401 129화면, companies/branches 401 118화면."
 verify: "npx tsc --noEmit && npx tsc --noEmit -p apps/admin && npx vitest run"
-attempt: 1
+attempt: 3
+prior_failure:
+  - "2차: 401 을 없애려고 헤더 company_code 를 믿고 master 역할을 기본 부여 — 테넌트 위조 구멍. authWiring.companies 시험 회귀."
 open:
   - none
 ---
@@ -31,3 +37,10 @@ open:
 3. 로고 링크·같은 패턴: `/${lang}/` 를 만드는 곳 중 lang 을 useLanguage 표시 코드에서 받는 곳을 grep 으로 전부 찾아 주소 언어로 바꾼다(목록을 REPORT 에).
 4. seat-status·companies/branches 401: 원인을 찾는다(옛 Firebase 토큰을 기대하는지 등). 고치는 방법은 v2 세션 인증으로 바꾸는 것이다 — 라우트를 지우거나 화면에서 호출을 빼서 오류를 숨기지 마라.
 5. 검증: verify 와 UI `npx vitest run -c vitest.ui.config.mts`, 관리자 앱 `npx vitest run -c apps/admin/vitest.config.mts apps/admin`. 요약 줄 원문을 REPORT 최종 검증 절에.
+
+## 보안 보정 (attempt 3) — 이 절만 하면 된다. 2차는 반려됐다
+반려 사유(클로드 검수): `src/app/api/company/seat-status/resolveAuth.ts:34-46` 이 요청 헤더 `x-company-code` 를 회사 코드로 믿고 역할 기본값을 'master' 로 준다. 58·87줄 병합 순서 때문에 헤더 값이 DB 값을 덮는다. **로그인만 하면 아무 회사의 최고 권한이 된다.** 또 `src/lib/authWiring.companies.test.ts` 가 깨졌다(companies 라우트가 verifyUser 를 import 하지 않음).
+1. **실패하는 시험 먼저**(tests/shell): Bearer 로그인 사용자 A(회사 X 소속)가 `x-company-code` 또는 `x-company-id` 에 회사 Y 를 넣고 seat-status·companies/branches 를 부르면 403 이고 DB 쓰기 0. 소속 없는 사용자는 403. 역할은 DB 의 실제 역할만, 기본 'master' 부여 없음.
+2. resolveAuth 를 고친다: 회사·역할은 `src/server/auth/resolveIdentity.ts` 의 소속 조회(또는 defineRoute 가 쓰는 x-company-id 소속 검증과 같은 함수)로만 정한다. 헤더는 "어느 소속 회사인지 고르는 값"으로만 쓰고 소속 목록에 없으면 403. Firestore 문서·PG 조회 실패를 삼키고 통과시키지 말고 401/503 으로 닫는다.
+3. `authWiring.companies.test.ts` 가 요구하는 대로 5개 companies 라우트가 verifyUser 경로를 유지하게 하거나, 그 시험의 의도(모든 companies 라우트가 공용 인증을 거침)를 지키는 방식으로 고친다 — 시험 단언을 지우지 마라.
+4. 검증: tsc, `npx tsc --noEmit -p apps/admin`(.next/types 캐시 오류는 `apps/admin/.next` 를 지우지 말고 무시 사유만 적어라), 단위 전체, UI, 관리자 앱 `npx vitest run -c apps/admin/vitest.config.mts apps/admin`, `npx vitest run -c tests/shell/vitest.config.mts`. 요약 줄 원문을 REPORT 에. 커밋하지 마라.
