@@ -3,6 +3,11 @@ intent: "A-S"
 risk: high
 bundle: "결재선·양식·원문 버전과 최종 업무 확정을 함께 고정해야 승인 표시만 바뀌거나 다른 문서가 확정되는 오류를 막는다."
 owns:
+  - "tests/pg/w4_p_http.test.ts"
+  - "tests/pg/w4_p_approval.test.ts"
+  - "tests/pg/fixtures/w4_p_db.ts"
+  - "src/app/api/v2/purchasing/orders/[id]/submit/route.ts"
+  - "src/server/purchasing/order.ts"
   - "src/server/purchasing/approval.ts"
   - "src/server/inventory/approval.ts"
   - "src/server/purchasing/**"
@@ -43,8 +48,9 @@ owns:
   - "REPORT_W4_A-S.md"
 owns_source: "2026-11-09 A:/lanes/pgr2int HEAD dcc1b47393e1ae55e35410516efe63e6abfbbfc0. git -C A:/lanes/pgr2int ls-files src/server/resources/domains/hr_approval_appr.ts src/server/engines/approval src/app/api/v2/engines/approval 및 rg -n -e 'processActDecision' -e 'amount_krw' src/server/engines/approval/act.ts src/server/engines/approval/submit.ts 실행으로 기존 submit/inbox/act와 금액 입력 소비를 확인했다. Get-Content로 hr_approval_appr.ts, submit.ts, act.ts, decision.ts, types.ts와 pgr7_approval_generic.test.ts를 읽었다. form/snapshot/definition/delegation/completion/documentAccess/schema 모듈, forms/definitions route, w4_a 시험과 fixture, REPORT는 새 제안 경로다."
 verify: "npx.cmd tsc --noEmit -p . && npx.cmd vitest run --configLoader native src/server/engines/approval && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts w4_a_ && npx.cmd vitest run --configLoader native -c vitest.pg.config.mts pgr7_approval pgr3_7_approval pgr8_r3_workflows && node scripts/check_i18n.js && node scripts/harness/kst-guard.mjs && node scripts/harness/client-secret-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/audit-guard.mjs && npm.cmd run harness && npm.cmd audit --omit=dev --json"
-attempt: 3
+attempt: 4
 prior_failure:
+  - "합류 보정 후 PG 2건: 발주 결재 상신 500 — purchasing/order.ts:49 가 submitApproval 에 req 없이 as any ctx 를 넘김(submit.ts:14 ctx.req.headers TypeError). 그 뒤 409 3건(금액·정의·결재자) 가려져 있음."
   - "검수(11-09 저녁): 다른 묶음 대기를 *_REQUIRED 503 으로 막아 둔 채 끝남 — 통합 브랜치 병합 뒤 실제 연결 필요. 기존 시험 회귀 다수."
   - "코덱스가 사용 한도로 세 번 중단(00:48·01:15·06:14). 작업물은 wip 커밋에 누적. 최종 검증 전."
 open:
@@ -142,3 +148,12 @@ REPORT에 변경 파일·명령/exit code·Test Files/Tests/skip·HTTP/PG 전후
 - `completion.ts:19-26` requireApprovalIntegration 의 무조건 503 을 없애고, 통합 브랜치에 들어온 P-S 구매·I-S 재고의 확정 함수로 PURCHASE_ORDER·STOCKTAKE 를 실제 연결. 상신→최종 승인→원 업무 확정·롤백·동시 승인 PG 시험 추가.
 - 깨진 pgr7_approval_* 7파일, pgr3_7_flow/registry, sensitive_columns_registry:107(approver_rule 등록)을 실제 원문 픽스처로 전환.
 - `w4_a_scope.test.ts:116-119` 기대값 변경에 계약 근거 줄을 붙이거나 원래 값으로 되돌린다.
+
+## 보정 (attempt 4) — 이 절만 하면 된다. 원인은 클로드가 확정했다(실행 재현)
+**결재 엔진(src/server/engines/approval/**)은 한 줄도 바꾸지 마라.** 엔진을 느슨하게 하는 것(예: `ctx.req?.headers`)·가짜 `new Request()` 생성·req 만 6번째 인자로 추가·submitOrder 가 approval_instance 를 직접 INSERT — 넷 다 금지(검토해서 버린 안).
+1. `src/server/purchasing/order.ts:6-12,49-58`: 시그니처를 `submitOrder(ctx: RouteContext<OrderSubmitInput>, orderId: string)` 로 바꾸고 client·companyId·input 은 ctx 에서 꺼낸다. 엔진 호출은 `submitApproval({ ...ctx, input: { document_type: 'PURCHASE_ORDER', document_id: orderId, amount_krw: String(order.total_amount_krw) } })` — `as any` 삭제(tsc 가 계약을 검사하게). cancelOrder 는 그대로.
+2. `src/app/api/v2/purchasing/orders/[id]/submit/route.ts:11-12`: `handler: (ctx) => submitOrder(ctx, ctx.params.id)`.
+3. `tests/pg/fixtures/w4_p_db.ts:90-107`: (a) 결재 정의 document_type 을 'PURCHASE_ORDER' 로, condition_snapshot 을 `{"schema_version":1,"condition":{},"form":{"fields":[],"signature_required":false}}` 로 (b) 결재자 멤버를 새로 만든다 — member ACTIVE + membership ACTIVE(valid_from CURRENT_DATE) + permission_grant approve/approval_instance/COMPANY(pgr3_0 픽스처의 멤버 생성 방식과 같게) (c) step approver_rule.member_id 를 그 멤버로(기안자 memberA 가 결재자면 APPROVERS_INVALID).
+4. 시험 발주 헤더 금액을 행 합계와 일치: `w4_p_approval.test.ts:24-25` supply 100000 / tax 10000 / total 110000, `w4_p_http.test.ts:97-98` supply 10000 / tax 1000 / total 11000. **다른 단언은 바꾸지 마라.**
+5. 지켜야 할 단언(바뀌면 실패): approval :42 상신 200, :44 approval_instance_id 존재, :48-50 상신 직후 processApprovedOrder throw(상신이 발주를 확정하면 안 됨), :63-70 승인 후 ISSUED, :97 입고 있는 발주 취소 409 / http :110-111 상신 200, :114-115 상신 뒤 cancelOrder(row_version 1) 200 'CANCELLED'(상신이 발주 행을 UPDATE 하면 안 됨 — touch_audit 이 row_version 을 올린다) / 같은 파일 나머지 #1·2·3·5·6 유지.
+6. 검증(Postgres 확인 후 포그라운드): `npx vitest run -c vitest.pg.config.mts tests/pg/w4_p_approval.test.ts tests/pg/w4_p_http.test.ts` → w4_p_ 6파일 → w4_a_ → pgr7_approval → `npx tsc --noEmit` → PG 전체 → 단위 전체. 요약 줄 원문을 REPORT 에. 커밋하지 마라.
