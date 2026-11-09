@@ -134,3 +134,10 @@ REPORT에 변경 파일·호출부/DTO 표·실패 보존·공유 파일/번역/
 3. 아래 레인별 항목.
 4. 검증 — 포그라운드, Postgres 127.0.0.1:5432 확인 후, 하나라도 빠지면 미완료: `npx tsc --noEmit`, 단위 전체 `npx vitest run`, UI `npx vitest run -c vitest.ui.config.mts`, PG 전체 `npx vitest run -c vitest.pg.config.mts`, client-secret-guard·error-leak-guard·line-guard. 요약 줄 원문을 REPORT 최종 검증 절에. 부분 실행으로 통과라 쓰지 마라. 커밋 금지. BOM 없이. 비밀값 출력 금지. WSL 종료·Docker 재시작 금지.
 - 통합 브랜치 병합 뒤 깨진 시험이 있으면 고친다. 렌탈 청구·보증금의 멱등성(같은 키 재요청 1회 반영)과 회사 격리(다른 회사 id → 404/403 + 부수효과 0) 시험이 없으면 추가.
+- **가짜 UUID 제거**: 송장 연결 invoice_id·보증금 journal_entry_id 를 무작위로 만들지 마라. 원장 함수가 없으면 해당 동작을 503 `LEDGER_INTEGRATION_REQUIRED` 로 막고, 입력 스키마에서 journal_entry_id 를 뺀다.
+- **청구액은 서버가 정한다**: 본문 amount_krw 를 받지 마라. billing_date 를 계약 기간·billing_cycle 로 검증, 달력에 없는 날짜는 400.
+- **자산 점유**: 겹침 검사에 SUSPENDED 포함, RESUME 때 재검사, DRAFT 종료 시 자산 상태 유지. 상태 이력 행 추가.
+- **권한**: 쪽지 스레드 참여자 검사, 문서 폴더 ACL, 파일 소유·목적·크기 검사. 공수 정정은 제자리 UPDATE 금지 — SUBMITTED 로 되돌려 재승인.
+- **알림 URL 허용목록**: `new URL(x, 자기 origin)` 으로 풀어 origin 동일 + 업무 경로 접두사만 허용. `/\host`·탭 낀 javascript: 거부 시험.
+- **시험**: 렌탈 동시 요청 Promise.all, 같은 키 재요청, 타사 id 404 + 행 수 불변, 지점 격리. g-server.spec.ts 는 실제 Next 서버를 거치게 바꾸거나 PG HTTP 시험으로 옮기고, 200줄 이하·trace/screenshot off.
+- REPORT 표를 실제 상태대로 정정(3-2·3-3·3-9 누락 표기).
