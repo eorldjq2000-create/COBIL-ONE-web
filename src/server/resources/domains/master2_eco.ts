@@ -23,7 +23,6 @@ const drawingCreate = z
 export const master2EcoResources: ResourceDef[] = [
   {
     name: 'engineering-change-orders',
-  readOnly: true,
     table: 'engineering_change_order',
     resourceType: 'engineering_change_order',
     createSchema: ecoCreate,
@@ -39,7 +38,7 @@ export const master2EcoResources: ResourceDef[] = [
       APPROVED: ['EFFECTIVE', 'CANCELLED'],
     },
     editableStatuses: ['DRAFT'],
-    cancellable: false,
+    cancellable: true,
   },
   {
     // ECO(APPROVED 보유)의 하위 행 — 범용 장치에 부모 상태 검사가 없어 readOnly

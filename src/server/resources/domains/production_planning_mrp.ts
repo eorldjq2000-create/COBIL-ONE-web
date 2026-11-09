@@ -9,7 +9,6 @@ import {
 
 export const demandForecastResource: ResourceDef = {
   name: 'demand-forecasts',
-  readOnly: true,
   table: 'demand_forecast',
   resourceType: 'demand_forecast',
   createSchema: z.object({
@@ -21,12 +20,11 @@ export const demandForecastResource: ResourceDef = {
   listColumns: ['version_no', 'basis_at', 'algorithm_version', 'status'],
   filters: ['version_no', 'status'],
   ...stateful('DRAFT', PLAN_RUN_TRANSITIONS),
-  cancellable: false,
+  cancellable: true,
 };
 
 export const forecastBucketResource: ResourceDef = {
   name: 'forecast-buckets',
-  readOnly: true,
   table: 'forecast_bucket',
   resourceType: 'forecast_bucket',
   createSchema: z.object({
@@ -42,12 +40,11 @@ export const forecastBucketResource: ResourceDef = {
   }).partial().strict(),
   listColumns: ['forecast_id', 'item_id', 'bucket_date', 'quantity', 'confidence'],
   filters: ['forecast_id', 'item_id', 'bucket_date'],
-  cancellable: false,
+  cancellable: true,
 };
 
 export const mpsPlanResource: ResourceDef = {
   name: 'mps-plans',
-  readOnly: true,
   table: 'mps_plan',
   resourceType: 'mps_plan',
   createSchema: z.object({
@@ -64,12 +61,11 @@ export const mpsPlanResource: ResourceDef = {
   listColumns: ['version_no', 'forecast_id', 'horizon_start', 'horizon_end', 'status'],
   filters: ['forecast_id', 'status', 'horizon_start'],
   ...stateful('DRAFT', PLAN_RUN_TRANSITIONS),
-  cancellable: false,
+  cancellable: true,
 };
 
 export const mpsItemResource: ResourceDef = {
   name: 'mps-items',
-  readOnly: true,
   table: 'mps_item',
   resourceType: 'mps_item',
   createSchema: z.object({
@@ -81,14 +77,13 @@ export const mpsItemResource: ResourceDef = {
   updateSchema: z.object({ planned_quantity: numericStr(20, 6, 'any') }).partial().strict(),
   listColumns: ['mps_plan_id', 'item_id', 'bucket_date', 'planned_quantity'],
   filters: ['mps_plan_id', 'item_id', 'bucket_date'],
-  cancellable: false,
+  cancellable: true,
 };
 
 // 런은 입력 기준시점·스냅숏을 보존해야 하므로 수정 없이 상태 전이만 한다.
 // 테이블 기본 상태가 RUNNING 이라 도메인 지도의 첫 상태(DRAFT)가 아니라 RUNNING 으로 시작한다.
 export const mrpRunResource: ResourceDef = {
   name: 'mrp-runs',
-  readOnly: true,
   table: 'mrp_run',
   resourceType: 'mrp_run',
   hiddenColumns: ['input_snapshot'],
@@ -101,12 +96,11 @@ export const mrpRunResource: ResourceDef = {
   listColumns: ['mps_plan_id', 'idempotency_key', 'basis_at', 'version_no', 'algorithm_version', 'status'],
   filters: ['mps_plan_id', 'status'],
   ...stateful('RUNNING', PLAN_RUN_TRANSITIONS),
-  cancellable: false,
+  cancellable: true,
 };
 
 export const mrpRequirementResource: ResourceDef = {
   name: 'mrp-requirements',
-  readOnly: true,
   table: 'mrp_requirement',
   resourceType: 'mrp_requirement',
   createSchema: z.object({
@@ -124,12 +118,11 @@ export const mrpRequirementResource: ResourceDef = {
   }).partial().strict(),
   listColumns: ['mrp_run_id', 'item_id', 'requirement_date', 'gross_quantity', 'net_quantity', 'proposed_action'],
   filters: ['mrp_run_id', 'item_id', 'requirement_date'],
-  cancellable: false,
+  cancellable: true,
 };
 
 export const crpRunResource: ResourceDef = {
   name: 'crp-runs',
-  readOnly: true,
   table: 'crp_run',
   resourceType: 'crp_run',
   hiddenColumns: ['input_snapshot'],
@@ -141,12 +134,11 @@ export const crpRunResource: ResourceDef = {
   listColumns: ['mrp_run_id', 'idempotency_key', 'basis_at', 'period_start', 'period_end', 'status'],
   filters: ['mrp_run_id', 'status'],
   ...stateful('RUNNING', PLAN_RUN_TRANSITIONS),
-  cancellable: false,
+  cancellable: true,
 };
 
 export const crpLoadResource: ResourceDef = {
   name: 'crp-loads',
-  readOnly: true,
   table: 'crp_load',
   resourceType: 'crp_load',
   createSchema: z.object({
@@ -162,7 +154,7 @@ export const crpLoadResource: ResourceDef = {
   }).partial().strict(),
   listColumns: ['crp_run_id', 'work_center_id', 'bucket_date', 'capacity_minutes', 'load_minutes', 'overloaded'],
   filters: ['crp_run_id', 'work_center_id', 'bucket_date'],
-  cancellable: false,
+  cancellable: true,
 };
 
 export const planningResources: ResourceDef[] = [

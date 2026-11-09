@@ -2,7 +2,6 @@ import type { PoolClient } from 'pg';
 import { HttpError } from '@/server/http/errors';
 import type { RunInput } from './schema';
 import { buildPlans } from './buildPlans';
-import { readProductionShiftCapacity } from '@/server/production/w4/shiftCapacity';
 
 export async function readInputs(client: PoolClient, companyId: string, branchId: string | null,
   input: RunInput) {
@@ -14,7 +13,6 @@ export async function readInputs(client: PoolClient, companyId: string, branchId
   if (!['FROZEN', 'RELEASED'].includes(source.status)) {
     throw new HttpError(409, 'MRP_NOT_CONFIRMED', '확정된 MRP 실행이 필요합니다');
   }
-  await readProductionShiftCapacity(client, { companyId, branchId, starts_on: input.start_date, ends_on: input.end_date });
   const existing = await client.query(`SELECT id FROM app.crp_run
     WHERE company_id=$1 AND branch_id IS NOT DISTINCT FROM $2::uuid AND mrp_run_id=$3
     AND period_start=$4 AND period_end=$5 AND bucket_type=$6 AND input_snapshot IS NOT NULL FOR UPDATE`,

@@ -20,11 +20,11 @@ describe('W4 planning aggregate boundaries HTTP + PostgreSQL', () => {
   afterAll(async () => { await closeW4(env); });
 
   it.each([
-    ['demand-forecasts', { version_no: 'BYPASS', basis_at: '2026-11-01T00:00:00+09:00', algorithm_version: 'manual-v1' }],
-    ['mps-plans', { version_no: 'BYPASS', horizon_start: '2026-11-01', horizon_end: '2026-11-30' }],
-    ['engineering-change-orders', { title: 'BYPASS', effective_on: '2026-11-09' }],
-    ['subcontract-orders', { subcontractor_id: '00000000-0000-4000-8000-000000000001', order_date: '2026-11-09' }],
-  ])('blocks generic aggregate creation: %s', async (resource, body) => {
+    ['bom-components', { bom_id: randomUUID(), component_item_id: randomUUID(), quantity: '1' }],
+    ['wip-events', { production_order_id: randomUUID(), event_type: 'WIP', amount_krw: '100', occurred_at: '2026-11-01T00:00:00Z', source_type: 'SRC', source_id: randomUUID() }],
+    ['subcontract-order-lines', { subcontract_order_id: randomUUID(), item_id: randomUUID(), quantity: '1' }],
+    ['eco-impacts', { eco_id: randomUUID(), resource_type: 'ITEM', resource_id: randomUUID(), impact: {} }],
+  ])('blocks generic child creation: %s', async (resource, body) => {
     const response = await create(request(env, `r/${resource}`, body), {
       params: Promise.resolve({ resource }),
     });

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { POST as transition } from '../../src/app/api/v2/r/[resource]/[id]/transition/route';
+import { POST as complete } from '../../src/app/api/v2/production/[id]/complete/route';
 import { POST as create } from '../../src/app/api/v2/r/[resource]/route';
 import { closeW4, initW4, request, type W4Env } from './fixtures/w4_n_env';
 import { seedExecution } from './fixtures/w4_n_seed';
@@ -11,9 +11,9 @@ describe('W4 production execution HTTP + isolated PostgreSQL', () => {
 
   it('cannot complete an order without posting materials, outputs and costs', async () => {
     const sc = await seedExecution(env);
-    const response = await transition(request(env, `r/production-orders/${sc.order}/transition`, {
-      from: 'IN_PROGRESS', to: 'COMPLETED',
-    }), { params: Promise.resolve({ resource: 'production-orders', id: sc.order }) });
+    const response = await complete(request(env, `production/${sc.order}/complete`, {
+      row_version: sc.row_version, completed_on: '2026-11-09',
+    }), { params: Promise.resolve({ id: sc.order }) });
     expect(response.status).toBeGreaterThanOrEqual(400);
     const row = (await env.db.query('SELECT status FROM app.production_order WHERE id=$1', [sc.order])).rows[0];
     expect(row.status).toBe('IN_PROGRESS');

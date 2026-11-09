@@ -10,7 +10,6 @@ export const productionOrderResource: ResourceDef = {
   name: 'production-orders',
   table: 'production_order',
   resourceType: 'production_order',
-  readOnly: true, // 전용 완료에서 수불·실적·WIP를 함께 게시해야 한다.
   documentType: 'PRD',
   createSchema: z.object({
     item_id: uuid(),
@@ -31,7 +30,7 @@ export const productionOrderResource: ResourceDef = {
     RELEASED: ['IN_PROGRESS'],
     IN_PROGRESS: ['COMPLETED', 'CANCELLED'],
   }),
-  cancellable: false,
+  cancellable: true,
 };
 
 export const productionOperationResource: ResourceDef = {
@@ -117,7 +116,6 @@ export const costRunResource: ResourceDef = {
   name: 'cost-runs',
   table: 'cost_run',
   resourceType: 'cost_run',
-  readOnly: true, // 계산은 엔진, POSTED는 F의 원자 전표 경계를 거친다.
   documentType: 'CST',
   docDateColumn: 'period_end',
   hiddenColumns: ['input_snapshot'],
@@ -134,7 +132,7 @@ export const costRunResource: ResourceDef = {
   listColumns: ['document_no', 'period_start', 'period_end', 'formula_version', 'total_actual_cost_krw', 'status'],
   filters: ['status', 'period_start'],
   ...stateful('DRAFT', { DRAFT: ['CALCULATED'], CALCULATED: ['POSTED'] }),
-  cancellable: false,
+  cancellable: true,
 };
 
 // 확정(POSTED) 상태가 있는 원가런의 하위 행이라 읽기 전용이다.

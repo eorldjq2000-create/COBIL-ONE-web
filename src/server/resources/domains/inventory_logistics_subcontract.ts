@@ -47,7 +47,6 @@ const settlementCreate = z
 export const subcontractResources: ResourceDef[] = [
   {
     name: 'subcontract-orders',
-  readOnly: true,
     table: 'subcontract_order',
     resourceType: 'subcontract_order',
     createSchema: orderCreate,
@@ -65,7 +64,7 @@ export const subcontractResources: ResourceDef[] = [
       RECEIVED: ['SETTLED', 'CANCELLED'],
     },
     editableStatuses: ['DRAFT'],
-    cancellable: false,
+    cancellable: true,
   },
   {
     name: 'subcontract-order-lines',

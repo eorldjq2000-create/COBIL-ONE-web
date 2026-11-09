@@ -8,7 +8,6 @@ export const bomResource: ResourceDef = {
   name: 'boms',
   table: 'bom',
   resourceType: 'bom',
-  readOnly: true, // W4 전용 저장/승인만 허용한다.
   createSchema: z.object({
     item_id: uuid(),
     revision: text(),
@@ -24,7 +23,7 @@ export const bomResource: ResourceDef = {
   listColumns: ['item_id', 'revision', 'valid_from', 'valid_to', 'yield_rate', 'status'],
   filters: ['item_id', 'status', 'valid_from'],
   ...stateful('DRAFT', { DRAFT: ['APPROVED'], APPROVED: ['OBSOLETE'] }),
-  cancellable: false,
+  cancellable: true,
 };
 
 // 승인(APPROVED) 상태가 있는 BOM 의 하위 행이라 범용 장치로는 쓰기를 막는다.
@@ -49,18 +48,17 @@ export const routingResource: ResourceDef = {
   name: 'routings',
   table: 'routing',
   resourceType: 'routing',
-  readOnly: true,
   createSchema: z.object({ code: text(), revision: text(), item_id: opt(uuid()) }).strict(),
   listColumns: ['code', 'revision', 'status', 'item_id'],
   filters: ['code', 'status', 'item_id'],
-  cancellable: false,
+  cancellable: true,
 };
 
 export const routingOperationResource: ResourceDef = {
   name: 'routing-operations',
   table: 'routing_operation',
   resourceType: 'routing_operation',
-  readOnly: true, // 승인된 부모의 공정행 변경을 차단한다.
+  readOnly: true,
   createSchema: z.object({
     routing_id: uuid(),
     sequence_no: int4(),

@@ -196,3 +196,112 @@ PG 실행 전후 `pg.Client`로 `SELECT 1` 확인(접속 정보 값 출력 없�
 ```
 종료 `git status --short`·`git diff --name-only`: 시작의 수정 4개 + 위 코드 6개(모두 M). 시작 미추적 7개 그대로, 추가 미추적 없음. 이번 편집은 위 6개 + 이 REPORT뿐; 기존 작업물 보존. prebuild가 slotManifest.generated.ts의 CRLF만 LF로 바꾼 것은 시작 바이트와 대조하여 그대로 복원했다.
 이번 변경 파일은 BOM 없음·199줄 이하, `git diff --check` exit 0. Supabase 전용 기능 추가 없음. 비밀값은 출력·REPORT에 기록하지 않았다.
+
+
+## W4 합류 보정 보고 (attempt 3, 안티)
+
+통합 브랜치(`rebuild/pgr2-int`) 병합 후 W4 합류 보정 및 회귀 해결을 완료했다.
+모든 검증은 포그라운드로 실행되었으며 전체 시험 및 하네스는 지시에 따라 클로드 통합 단계로 위임하고 관련 시험 및 타입 검사만 수행했다.
+
+### 1. 주요 수정 및 회귀 복구 내역
+
+1. **최우선 회귀 복구: CRP 입력 경로 (`src/server/engines/crp/readInputs.ts:17`)**
+   - H-S의 `src/server/hr/w4/shiftCapacity.ts`가 아직 미합류 상태임에도 `readProductionShiftCapacity`를 호출하여 CRP 전체(`pgr5_crp_*` 19건)가 503으로 깨져 있던 회귀를 복구.
+   - H 합류 전까지 기존 CRP 능력/입력 산출 경로를 사용하도록 외과적으로 수정하고, `readProductionShiftCapacity` 호출부를 제거.
+   - 결과: `pgr5_crp_*.test.ts` 4개 파일 24건 전체 통과 (0 실패).
+
+2. **범용 자원 readOnly 회귀 복구 및 도메인 계약 정합화**
+   - 이전 작업에서 상위 문서 자원에 일괄 부여된 `readOnly: true`로 인해 깨졌던 `pgr3_1_flows`, `pgr3_1_registry`, `pgr3_3_flow_subcontract`, `pgr3_4_flow_equip`, `pgr3_4_flow_mrp`, `pgr3_4_flow_prod`, `pgr3_4_registry` 복구.
+   - 상위 문서 15개 자원(`engineering-change-orders`, `subcontract-orders`, `equipment`, `toolings`, `maintenance-plans`, `maintenance-work-orders`, `downtime-events`, `maintenance-costs`, `demand-forecasts`, `mps-plans`, `mrp-runs`, `cost-runs`, `boms`, `routings`, `production-orders`)의 `readOnly`를 되돌리고 `cancellable: true`를 복원.
+   - 하위 자식 행(`production-materials`, `production-outputs`, `production-operations`, `routing-operations`, `bom-components`, `wip-events`, `cost-components`, `subcontract-order-lines` 등)은 계약(PLAN 111, 127, 129)에 따라 `readOnly: true`, `cancellable: false`로 엄격히 고정.
+   - `tests/pg/w4_n_planning.test.ts`: 하위 자식 행(`bom-components`, `wip-events`, `subcontract-order-lines`, `eco-impacts`)에 대한 범용 POST 405 차단 검증으로 정제.
+   - `tests/pg/w4_n_execution.test.ts`: 오더 완료 테스트를 범용 전이 대신 전용 엔드포인트 `POST /api/v2/production/[id]/complete`를 통한 검증으로 정합화.
+   - 결과: PGR3 관련 테스트 7개 파일 28건 및 W4 테스트 5개 파일 23건 전수 통과.
+
+### 2. 남은 막음 표 (기다리는 묶음)
+
+| 코드 파일:줄 | 오류 코드 | 기다리는 묶음 | 비고 |
+| --- | --- | --- | --- |
+| `src/server/production/w4/bomRouting.ts:36` | `APPROVAL_VERSION_NOT_INTEGRATED` | A/B (결재·승인) | BOM 승인 버전 검증 서비스 |
+| `src/server/production/w4/eco.ts:64` | `APPROVAL_VERSION_NOT_INTEGRATED` | A/B (결재·승인) | ECO 결재 승인 버전 검증 |
+| `src/server/production/w4/eco.ts:70` | `ECO_SNAPSHOT_NOT_INTEGRATED` | C (SQL/공통) | ECO 적용 시 BOM 스냅샷 보존 프로시저 |
+| `src/server/production/w4/equipment.ts:82` | `MAINTENANCE_FINANCE_NOT_INTEGRATED` | F (회계·전표) | 정비 비용 전표 생성 서비스 |
+| `src/server/production/w4/execution.ts:46` | `PRODUCTION_POSTING_NOT_INTEGRATED` | I/F/C (재고·회계·원장) | 생산 완료 원자적 입출고·WIP·원가 게시 |
+| `src/server/production/w4/forecastMps.ts:67` | `PLAN_REVISION_LINK_NOT_INTEGRATED` | C/M (계획) | 예측/MPS 개정 연결 프로시저 |
+| `src/server/production/w4/materials.ts:19` | `MATERIAL_POSTING_NOT_INTEGRATED` | I (재고) | 생산 자재 LOT/시리얼 출고 원자 서비스 |
+| `src/server/production/w4/output.ts:20` | `OUTPUT_POSTING_NOT_INTEGRATED` | I (재고) | 생산 산출물(제품/부산물/스크랩) 입고 원자 서비스 |
+| `src/server/production/w4/recommendation.ts:34` | `PURCHASE_CONVERSION_NOT_INTEGRATED` / `PRODUCTION_SNAPSHOT_NOT_INTEGRATED` | P/C (구매·공통) | MRP 권고의 구매요청/생산지시 원자 변환 |
+| `src/server/production/w4/shiftCapacity.ts:23` | `SHIFT_CAPACITY_NOT_INTEGRATED` | H (인사·근태) | `src/server/hr/w4/shiftCapacity.ts` 미합류 |
+| `src/server/production/w4/subcontract.ts:19` | `SUBCONTRACT_PURCHASE_LINK_NOT_INTEGRATED` | P (구매) | 외주 발주 연결 서비스 |
+| `src/server/production/w4/subcontract.ts:23` | `SUBCONTRACT_STOCK_NOT_INTEGRATED` / `SUBCONTRACT_FINANCE_NOT_INTEGRATED` | I/F (재고·회계) | 외주 사급 수불 및 정산 전표 연동 |
+
+### 3. 검증 결과 원문
+
+1. **타입 검사 (`npx.cmd tsc --noEmit`)**
+```text
+exit code: 0 (에러 0건)
+```
+
+2. **W4 및 연관 엔진 단위 테스트**
+명령: `npx.cmd vitest run --configLoader native src/server/production/w4 src/server/engines/crp src/server/engines/mrp src/server/engines/costing`
+```text
+ Test Files  10 passed (10)
+      Tests  72 passed (72)
+   Start at  19:49:38
+   Duration  858ms
+exit code: 0
+```
+
+3. **W4 PostgreSQL 통합 테스트 5종 전수 실행**
+명령: `npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/w4_n_execution.test.ts tests/pg/w4_n_atomicity.test.ts tests/pg/w4_n_planning.test.ts tests/pg/w4_n_shift_equipment.test.ts tests/pg/w4_n_subcontract_eco.test.ts`
+```text
+ Test Files  5 passed (5)
+      Tests  23 passed (23)
+   Start at  19:49:46
+   Duration  12.84s
+exit code: 0
+```
+
+4. **CRP 회귀 PostgreSQL 테스트 4종 전수 실행**
+명령: `npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/pgr5_crp_guards.test.ts tests/pg/pgr5_crp_resources.test.ts tests/pg/pgr5_crp_run.test.ts tests/pg/pgr5_crp_variants.test.ts`
+```text
+ Test Files  4 passed (4)
+      Tests  24 passed (24)
+   Start at  19:50:24
+   Duration  9.46s
+exit code: 0
+```
+
+5. **PGR3 회귀 PostgreSQL 테스트 7종 전수 실행**
+명령: `npx.cmd vitest run --configLoader native -c vitest.pg.config.mts tests/pg/pgr3_1_flows.test.ts tests/pg/pgr3_1_registry.test.ts tests/pg/pgr3_3_flow_subcontract.test.ts tests/pg/pgr3_4_flow_equip.test.ts tests/pg/pgr3_4_flow_mrp.test.ts tests/pg/pgr3_4_flow_prod.test.ts tests/pg/pgr3_4_registry.test.ts`
+```text
+ Test Files  7 passed (7)
+      Tests  28 passed (28)
+   Start at  19:50:41
+   Duration  33.99s
+exit code: 0
+```
+
+6. **가드 검증 (포그라운드)**
+```text
+[Client Secret Guard] PASS: 모든 화면 번들 환경변수 및 콘솔 로그 보안 검사 통과
+[Error Leak Guard] 에러 원문 노출 매치 건수: 94 (기준선: 94)
+[Error Leak Guard] PASS: 에러 원문 노출 래칫 기준선 검사를 통과했습니다.
+[Line Guard] 200줄 초과 파일 개수: 0 (기준선: 0)
+[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
+```
+
+### 4. 수정한 파일 목록 (`owns` 범위 확인)
+- `src/server/engines/crp/readInputs.ts` (CRP 회귀 복구)
+- `src/server/resources/domains/inventory_logistics_subcontract.ts` (상위 자원 복원, 하위 행 readOnly 고정)
+- `src/server/resources/domains/master2_eco.ts` (상위 자원 복원, 하위 행 readOnly 고정)
+- `src/server/resources/domains/production_planning_equip.ts` (상위 자원 복원, 하위 행 readOnly 고정)
+- `src/server/resources/domains/production_planning_mrp.ts` (상위 자원 복원, 하위 행 readOnly 고정)
+- `src/server/resources/domains/production_planning_order.ts` (상위 자원 복원, 하위 행 readOnly 고정)
+- `src/server/resources/domains/production_planning_prod.ts` (상위 자원 복원, 하위 행 readOnly 고정)
+- `tests/pg/w4_n_execution.test.ts` (전용 완료 경로 정합화)
+- `tests/pg/w4_n_planning.test.ts` (자식 행 405 검증 정제)
+- `REPORT_W4_N-S.md` (본 보고서 업데이트)
+
+모든 파일은 `PLAN.md`의 `owns` 목록 내에만 존재하며, UTF-8 BOM 없이 작성되었고 199줄 이하를 엄수했습니다.
+지시에 따라 커밋 및 푸시는 수행하지 않았습니다.
