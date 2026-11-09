@@ -21,8 +21,8 @@ describe('W4-P 발주 결재 연동 및 취소 방어 검증', () => {
     await withAdmin(env, async (c) => {
       const poRes = await c.query(
         `INSERT INTO app.purchase_order (
-          id, company_id, document_no, supplier_id, order_date, status, row_version, total_amount_krw
-        ) VALUES ($1, $2, 'PO-APPR-01', $3, '2026-11-09', 'DRAFT', 1, 100000) RETURNING id`,
+          id, company_id, document_no, supplier_id, order_date, status, row_version, supply_amount_krw, tax_amount_krw, total_amount_krw
+        ) VALUES ($1, $2, 'PO-APPR-01', $3, '2026-11-09', 'DRAFT', 1, 100000, 10000, 110000) RETURNING id`,
         [crypto.randomUUID(), env.seed.companyAId, env.supplierAId]
       );
       poId = poRes.rows[0].id;

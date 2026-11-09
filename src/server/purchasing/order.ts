@@ -1,15 +1,14 @@
 import type { PoolClient } from 'pg';
+import type { RouteContext } from '../http/types';
 import { HttpError } from '../http/errors';
 import { submitApproval } from '../engines/approval/submit';
 import type { OrderSubmitInput, OrderCancelInput } from './types';
 
 export async function submitOrder(
-  client: PoolClient,
-  companyId: string,
-  memberId: string,
-  orderId: string,
-  input: OrderSubmitInput
+  ctx: RouteContext<OrderSubmitInput>,
+  orderId: string
 ): Promise<{ id: string; status: string; approval_instance_id: string }> {
+  const { client, companyId, input } = ctx;
   const poRes = await client.query<{
     id: string;
     total_amount_krw: string;
@@ -47,15 +46,13 @@ export async function submitOrder(
   }
 
   const approval = await submitApproval({
-    client,
-    companyId,
-    memberId,
+    ...ctx,
     input: {
-      document_type: 'PO',
+      document_type: 'PURCHASE_ORDER',
       document_id: orderId,
       amount_krw: String(order.total_amount_krw),
     },
-  } as any);
+  });
 
   return {
     id: orderId,
