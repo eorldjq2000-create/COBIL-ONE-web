@@ -6,7 +6,14 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({
   appUser: { uid: account.uid, company_code: 'OLD-COMPANY' }, currentViewBranchId: account.branch,
 }) }));
 vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ t: (value: string) => value }) }));
-vi.mock('@/lib/v2/auth', () => ({ getAccessToken: async () => 'v2-test-token', signOut: async () => undefined }));
+vi.mock('@/lib/v2/auth', () => ({
+  getAccessToken: async () => 'v2-test-token',
+  getAccessSession: async () => ({ user_id: account.uid, token: 'v2-test-token', expires_at: Date.now() + 3600000 }),
+  assertCurrentSession: async () => undefined,
+  refreshAccessSession: async () => ({ user_id: account.uid, token: 'v2-test-token', expires_at: Date.now() + 3600000 }),
+  expireAccessSession: async (_session: unknown, cb?: () => void) => { cb?.(); },
+  signOut: async () => undefined,
+}));
 
 export function network(rows = fixtures()) {
   account.uid = 'legacy-user';

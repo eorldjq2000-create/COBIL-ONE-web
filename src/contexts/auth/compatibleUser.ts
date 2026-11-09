@@ -1,5 +1,5 @@
 import type { User } from '@supabase/supabase-js';
-import { getSupabaseClient } from '@/lib/v2/supabase';
+import { getAccessSession, refreshAccessSession } from '@/lib/v2/auth';
 
 export type CompatibleUser = User & {
   uid: string;
@@ -12,12 +12,11 @@ export function compatibleUser(user: User): CompatibleUser {
   return {
     ...user, uid: user.id, emailVerified: Boolean(user.email_confirmed_at),
     async getIdToken(forceRefresh = false) {
-      const auth = getSupabaseClient().auth;
-      const result = forceRefresh ? await auth.refreshSession() : await auth.getSession();
-      if (result.error || !result.data.session || result.data.session.user.id !== user.id) {
+      const current = await getAccessSession();
+      if (!current || current.user_id !== user.id) {
         throw new Error('Session is unavailable');
       }
-      return result.data.session.access_token;
+      return forceRefresh ? (await refreshAccessSession(current)).token : current.token;
     },
   };
 }

@@ -1,91 +1,62 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { db } from '@/lib/firebase';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { z } from 'zod';
 import { useAuth } from '@/contexts/AuthContext';
+import { v2Fetch } from '@/lib/v2/client';
 
 export interface FeatureFlagState {
   isAutoScrapingReady: boolean;
   isDemoMode: boolean;
   isAutoPayReady: boolean;
 }
+const defaultState: FeatureFlagState = { isAutoScrapingReady: false, isDemoMode: false, isAutoPayReady: false };
+const responseSchema = z.object({
+  flags: z.object({ isAutoScrapingReady: z.boolean().optional(), isDemoMode: z.boolean().optional(), isAutoPayReady: z.boolean().optional() }).strict(),
+  status: z.enum(['configured', 'absent']),
+}).strict();
 
-const defaultState: FeatureFlagState = {
-  isAutoScrapingReady: false,
-  isDemoMode: false,
-  isAutoPayReady: false,
-};
-
-export function resolveFeatureFlags(
-  globalData: Record<string, any> = {},
-  companyData: Record<string, any> = {},
-  hasCompany: boolean = false
-): FeatureFlagState {
-  if (hasCompany) {
-    return {
-      isAutoScrapingReady: !!(globalData.isAutoScrapingReady || companyData.isAutoScrapingReady),
-      // 2026-10-07: 전역 데모 플래그가 전 고객 화면에 가짜 데이터를 섞었다 — 데모가 필요하면 그 회사 문서에만 켠다
-      isDemoMode: !!companyData.isDemoMode,
-      isAutoPayReady: !!globalData.isAutoPayReady,
-    };
-  }
+export function resolveFeatureFlags(globalData: Record<string, unknown> = {}, companyData: Record<string, unknown> = {}, hasCompany = false): FeatureFlagState {
   return {
-    isAutoScrapingReady: !!globalData.isAutoScrapingReady,
-    // 2026-10-07: 전역 데모 플래그가 전 고객 화면에 가짜 데이터를 섞었다 — 데모가 필요하면 그 회사 문서에만 켠다
-    isDemoMode: false,
-    isAutoPayReady: !!globalData.isAutoPayReady,
+    isAutoScrapingReady: globalData.isAutoScrapingReady === true || hasCompany && companyData.isAutoScrapingReady === true,
+    isDemoMode: hasCompany && companyData.isDemoMode === true,
+    isAutoPayReady: globalData.isAutoPayReady === true,
   };
 }
-
 const FeatureFlagContext = createContext<FeatureFlagState>(defaultState);
 
 export function FeatureFlagProvider({ children }: { children: React.ReactNode }) {
-  const [flags, setFlags] = useState<FeatureFlagState>(defaultState);
-  const { appUser, isLoading } = useAuth();
-
+  const { currentUser, me, isLoading } = useAuth();
+  const company = me?.currentCompanyId;
+  const identity = currentUser && company ? `${currentUser.id}:${company}` : null;
+  const [state, setState] = useState<{ identity: string | null; flags: FeatureFlagState }>({ identity: null, flags: defaultState });
   useEffect(() => {
-    if (!db) return; // safeguard for SSR if needed
-    
-    // [UX Auth Hydration 방어] 
-    // 유저 정보가 아직 로딩 중이라면 구독을 보류하거나 안전한 fallback 상태 유지
-    if (isLoading) {
-      return;
-    }
-
-    const globalFlagRef = doc(db, 'SystemSettings', 'FeatureFlags');
-    let unsubscribeCompany = () => {};
-
-    const unsubscribeGlobal = onSnapshot(globalFlagRef, (globalSnap) => {
-      const globalData = globalSnap.exists() ? globalSnap.data() : {};
-      
-      if (appUser?.company_code) {
-        const companyFlagRef = doc(db, 'Companies', appUser.company_code, 'Settings', 'FeatureFlags');
-        unsubscribeCompany(); // Clean up previous listener
-        unsubscribeCompany = onSnapshot(companyFlagRef, (companySnap) => {
-          const companyData = companySnap.exists() ? companySnap.data() : {};
-          setFlags(resolveFeatureFlags(globalData, companyData, true));
-        });
-      } else {
-        setFlags(resolveFeatureFlags(globalData, {}, false));
+    if (!identity || !company || isLoading) return;
+    const companyId = company;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let controller: AbortController;
+    async function poll() {
+      controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      try {
+        const result = responseSchema.parse(await v2Fetch('/api/v2/me/flags', {
+          companyId, cache: 'no-store', signal: controller.signal,
+        }));
+        if (active) setState({ identity, flags: { ...defaultState, ...result.flags } });
+      } catch {
+        if (active) setState({ identity, flags: defaultState });
+      } finally {
+        clearTimeout(timeout);
+        if (active) timer = setTimeout(() => { void poll(); }, 30000);
       }
-    }, (error) => {
-      console.error('Feature Flag subscription error:', error);
-    });
-
-    return () => {
-      unsubscribeGlobal();
-      unsubscribeCompany();
-    };
-  }, [appUser?.company_code, isLoading]);
-
-  return (
-    <FeatureFlagContext.Provider value={flags}>
-      {children}
-    </FeatureFlagContext.Provider>
-  );
+    }
+    void poll();
+    return () => { active = false; controller?.abort(); clearTimeout(timer); };
+  }, [identity, company, isLoading]);
+  return <FeatureFlagContext.Provider value={!isLoading && state.identity === identity && identity ? state.flags : defaultState}>
+    {children}
+  </FeatureFlagContext.Provider>;
 }
 
-export function useFeatureFlags() {
-  return useContext(FeatureFlagContext);
-}
+export const useFeatureFlags = () => useContext(FeatureFlagContext);

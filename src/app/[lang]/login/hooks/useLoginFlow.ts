@@ -19,7 +19,7 @@ export function useLoginFlow() {
   const inFlight = useRef(false);
   useEffect(() => {
     if (authLoading || !currentUser || !me) return;
-    if (me.aal !== 'aal2' && (me.requiresMfa || currentUser.factors?.some(factor => factor.status === 'verified'))) return;
+    if (me.aal !== 'aal2' && me.requiresMfa) return;
     const path = me.profile ? 'dashboard' : 'join-company';
     router.replace(`/${getRouteLocale(lang)}/${path}`);
   }, [authLoading, currentUser, me, router, lang]);

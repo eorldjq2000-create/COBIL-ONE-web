@@ -6,7 +6,7 @@ import { getSupabaseClient } from '@/lib/v2/supabase';
 import { signOut } from '@/lib/v2/auth';
 import { useLanguage } from '@/contexts/LanguageContext';
 
-export function MfaVerification({ onVerified }: { onVerified: () => Promise<void> }) {
+export function MfaVerification({ onVerified, onCancel }: { onVerified: () => Promise<void>; onCancel?: () => Promise<void> }) {
   const { t } = useLanguage();
   const [factor, setFactor] = useState('');
   const [uri, setUri] = useState('');
@@ -65,8 +65,13 @@ export function MfaVerification({ onVerified }: { onVerified: () => Promise<void
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true);
     try {
-      if (createdFactor.current) await getSupabaseClient().auth.mfa.unenroll({ factorId: createdFactor.current });
-      await signOut();
+      if (createdFactor.current) {
+        const { error } = await getSupabaseClient().auth.mfa.unenroll({ factorId: createdFactor.current });
+        if (error) throw new Error('MFA_CLEANUP_FAILED');
+      }
+      setUri(''); setCode('');
+      if (onCancel) await onCancel();
+      else await signOut();
     } catch { setError(true); }
     finally { inFlight.current = false; setBusy(false); }
   }
@@ -94,6 +99,6 @@ export function MfaVerification({ onVerified }: { onVerified: () => Promise<void
     </form>}
     {error && <p id="auth-mfa-error" role="alert">{t('auth.mfa.error')}</p>}
     <button type="button" disabled={busy} onClick={() => { void cancel(); }}
-      className="w-full border rounded p-3 hover:bg-neutral-100 dark:hover:bg-neutral-800 focus-visible:ring-2">{t('auth.signOut')}</button>
+      className="w-full border rounded p-3 hover:bg-neutral-100 dark:hover:bg-neutral-800 focus-visible:ring-2">{onCancel ? t('auth.cancelMfa') : t('auth.signOut')}</button>
   </section>;
 }

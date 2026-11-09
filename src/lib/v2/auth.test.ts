@@ -11,8 +11,8 @@ describe('v2 browser auth', () => {
     vi.resetModules();
     sdk = fakeAuth();
     vi.mocked(createClient).mockReset().mockReturnValue({ auth: sdk.methods } as unknown as ReturnType<typeof createClient>);
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://fake-project.example.test');
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'fake-anon-key');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://fixture.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'sb_publishable_fixture');
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })));
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
@@ -23,7 +23,7 @@ describe('v2 browser auth', () => {
     expect(await auth.getAccessToken()).toBe('fake-access-token');
     expect(await auth.getAccessToken()).toBe('fake-access-token');
     expect(createClient).toHaveBeenCalledTimes(1);
-    expect(createClient).toHaveBeenCalledWith('https://fake-project.example.test', 'fake-anon-key', {
+    expect(createClient).toHaveBeenCalledWith('https://fixture.supabase.co', 'sb_publishable_fixture', {
       auth: { flowType: 'pkce', detectSessionInUrl: false, storage: window.sessionStorage },
     });
   });

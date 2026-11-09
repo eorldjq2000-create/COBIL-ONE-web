@@ -17,7 +17,12 @@ vi.mock('@/lib/v2/supabase', () => ({ getSupabaseClient: () => ({ auth: {
     mocks.authChange = callback;
     return { data: { subscription: { unsubscribe: mocks.unsubscribe } } };
   },
-  mfa: { listFactors: vi.fn(async () => ({ data: { totp: [] }, error: null })) },
+  mfa: {
+    listFactors: vi.fn(async () => ({ data: { totp: [{ id: 'factor', status: 'verified' }] }, error: null })),
+    challenge: vi.fn(async () => ({ data: { id: 'challenge' }, error: null })),
+    verify: vi.fn(async () => ({ data: {}, error: null })),
+    getAuthenticatorAssuranceLevel: vi.fn(async () => ({ data: { currentLevel: 'aal2' }, error: null })),
+  },
 } }) }));
 
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
@@ -137,5 +142,27 @@ describe('PGR14 Supabase AuthProvider', () => {
     await screen.findByText('auth.profileError');
     expect(mocks.fetchProfile).not.toHaveBeenCalled();
     expect(screen.queryByTestId('consumer')).toBeNull();
+  });
+
+  it('일반 AAL1 업무와 MFA 승급 전후에 작성 중인 입력·포커스를 보존한다', async () => {
+    mocks.fetchProfile.mockImplementation(async () => Response.json({ ...profile, aal: 'aal1', requiresMfa: false }));
+    function Draft() {
+      const [value, setValue] = React.useState('');
+      return <><input aria-label="w4-draft" value={value} onChange={event => setValue(event.target.value)} />
+        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('cobil:mfa-required'))}>sensitive</button></>;
+    }
+    render(<AuthProvider><Draft /></AuthProvider>);
+    const draft = await screen.findByLabelText('w4-draft');
+    fireEvent.change(draft, { target: { value: '원래 문서' } });
+    const submit = screen.getByRole('button', { name: 'sensitive' });
+    submit.focus(); fireEvent.click(submit);
+    await screen.findByRole('dialog');
+    fireEvent.change(await screen.findByLabelText('auth.mfa.code'), { target: { value: '123456' } });
+    mocks.fetchProfile.mockImplementation(async () => Response.json(profile));
+    fireEvent.click(screen.getByRole('button', { name: 'auth.mfa.verify' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByLabelText('w4-draft')).toBe(draft);
+    expect((draft as HTMLInputElement).value).toBe('원래 문서');
+    expect(document.activeElement).toBe(submit);
   });
 });

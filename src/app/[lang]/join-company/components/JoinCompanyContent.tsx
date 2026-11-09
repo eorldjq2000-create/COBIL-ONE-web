@@ -1,189 +1,171 @@
 "use client";
 
-import { useState } from "react";
-import { auth } from "@/lib/firebase";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@/contexts/AuthContext";
-import { toast } from "sonner";
-import { Users, LogOut } from "lucide-react";
-import { signOut } from "firebase/auth";
-import { useLanguage } from "@/contexts/LanguageContext";
-import RegisterTermsSection from "@/app/[lang]/register/components/RegisterTermsSection";
-import PolicyModal, { PolicyType } from "@/components/PolicyModal";
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { z } from 'zod';
+import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { v2Fetch } from '@/lib/v2/client';
+
+const consent = { agree_terms: z.literal(true), agree_privacy: z.literal(true), agree_marketing: z.boolean() };
+const companySchema = z.object({ ...consent, agree_dpa: z.literal(true),
+  display_name: z.string().trim().min(1).max(100), company_name: z.string().trim().min(1).max(200) }).strict();
+const joinSchema = z.object({ ...consent, display_name: z.string().trim().min(1).max(100),
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), company_code: z.string().trim().min(1).max(100).optional() }).strict();
+const resultSchema = z.object({ ok: z.literal(true), company_id: z.uuid(), member_id: z.uuid(), membership_id: z.uuid() }).strict();
+const draftSchema = z.discriminatedUnion('kind', [
+  companySchema.extend({ kind: z.literal('company'), email: z.email() }),
+  joinSchema.extend({ kind: z.literal('join'), email: z.email() }),
+]);
+const inputClass = 'w-full rounded border p-3 text-base bg-transparent focus-visible:ring-2';
 
 export default function JoinCompanyContent() {
-  const { t } = useLanguage();
-  const [company_code, setCompany_code] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [agreeTerms, setAgreeTerms] = useState(false);
-  const [agreePrivacy, setAgreePrivacy] = useState(false);
-  const [agreeMarketing, setAgreeMarketing] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalType, setModalType] = useState<PolicyType>('terms');
-  const router = useRouter();
   const { currentUser } = useAuth();
+  return <JoinCompanyForm key={currentUser?.id ?? 'anonymous'} />;
+}
 
-  const handleOpenPolicyModal = (type: PolicyType) => {
-    setModalType(type);
-    setIsModalOpen(true);
-  };
+function JoinCompanyForm() {
+  const { currentUser, me, reloadProfile, selectCompany } = useAuth();
+  const { t, lang } = useLanguage();
+  const router = useRouter();
+  const [kind, setKind] = useState<'company' | 'join'>('join');
+  const [name, setName] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [token, setToken] = useState('');
+  const [company_code, setCompanyCode] = useState('');
+  const [terms, setTerms] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
+  const [dpa, setDpa] = useState(false);
+  const [marketing, setMarketing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<'input' | 'pending' | 'request' | null>(null);
+  const [completedCompany, setCompletedCompany] = useState<string | null>(null);
+  const active = useRef(false);
+  const work = useRef<{ signature: string; key: string } | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
 
-  const handleJoin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentUser) {
-      toast.error("인증 정보가 없습니다.");
-      return;
-    }
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; request.current?.abort(); };
+  }, []);
 
-    if (!agreeTerms || !agreePrivacy) {
-      toast.error(t('필수 약관에 동의해주세요.'));
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch("/api/companies/join", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          // eslint-disable-next-line no-restricted-syntax -- API 요청 바디 기존 키 companyCode
-          companyCode: company_code,
-          agreeTerms,
-          agreePrivacy,
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "회사 합류에 실패했습니다.");
-      }
-
-      toast.success(`${data.companyName || '회사'}에 합류되었습니다! 환영합니다!`);
-      router.push("/");
-
-    } catch (error: any) {
-      console.error(error);
-      toast.error(error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    await signOut(auth);
-  };
-
-  const handleCreatePersonalWorkspace = async () => {
+  useEffect(() => {
     if (!currentUser) return;
-
-    if (!agreeTerms || !agreePrivacy) {
-      toast.error(t('필수 약관에 동의해주세요.'));
-      return;
-    }
-    
-    setLoading(true);
     try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch("/api/companies/create-personal", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          agreeTerms,
-          agreePrivacy,
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "개인 워크스페이스 생성에 실패했습니다.");
+      const draft = draftSchema.safeParse(JSON.parse(sessionStorage.getItem('w4:onboarding') ?? 'null'));
+      if (draft.success && draft.data.email.toLowerCase() === currentUser.email?.toLowerCase()) {
+        const value = draft.data;
+        setKind(value.kind); setName(value.display_name); setTerms(value.agree_terms);
+        setPrivacy(value.agree_privacy); setMarketing(value.agree_marketing);
+        if (value.kind === 'company') { setCompanyName(value.company_name); setDpa(value.agree_dpa); }
+        else { setToken(value.token); setCompanyCode(value.company_code ?? ''); }
       }
-
-      toast.success("개인 워크스페이스가 생성되었습니다.");
-      router.push("/");
-    } catch (error: any) {
-      console.error(error);
-      toast.error(error.message);
-    } finally {
-      setLoading(false);
+    } catch { /* 보관함을 쓸 수 없어도 직접 입력해 재개한다. */ }
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    if (fragment.getAll('invite').length === 1 && /^[A-Za-z0-9_-]{43}$/.test(fragment.get('invite')!)) {
+      setKind('join'); setToken(fragment.get('invite')!);
     }
-  };
+    window.history.replaceState(null, '', window.location.pathname);
+  }, [currentUser?.id, currentUser?.email]);
 
-  return (
-    <main className="min-h-screen flex items-center justify-center p-4 bg-neutral-50 dark:bg-black">
-      <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
-        <div className="flex flex-col items-center mb-8">
-          <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl mb-4">
-            <Users className="w-8 h-8 text-blue-600 dark:text-blue-500" />
-          </div>
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">{t('소속 확인 필요')}</h1>
-          <p className="text-neutral-500 text-sm mt-2 text-center leading-relaxed">
-            {t('현재 소속된 회사가 없습니다.')}<br/>
-            {t('(권한이 만료되었거나 제외되었습니다)')}<br/>
-            {t('초대받은 회사 코드를 입력해주세요.')}</p>
-        </div>
+  useEffect(() => {
+    if (!completedCompany || !me?.companies.some(company => company.id === completedCompany)) return;
+    setCompletedCompany(null);
+    void selectCompany(completedCompany).then(() => {
+      if (!mounted.current) return;
+      router.replace(`/${lang}/dashboard`);
+    }).catch(() => { if (mounted.current) { setError('request'); setBusy(false); active.current = false; } });
+  }, [completedCompany, me?.companies, selectCompany, lang, router]);
 
-        <form onSubmit={handleJoin} className="space-y-4">
-          <div>
-            <label htmlFor="join-company-code" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              {t('회사 식별 코드 (8자리)')}</label>
-            <input
-              id="join-company-code"
-              type="text"
-              required
-              maxLength={8}
-              value={company_code}
-              onChange={(e) => setCompany_code(e.target.value.toUpperCase())}
-              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-center tracking-widest uppercase transition-shadow"
-              placeholder="X7A9B2D4"
-            />
-          </div>
-
-          <RegisterTermsSection
-            agreeTerms={agreeTerms}
-            setAgreeTerms={setAgreeTerms}
-            agreePrivacy={agreePrivacy}
-            setAgreePrivacy={setAgreePrivacy}
-            agreeMarketing={agreeMarketing}
-            setAgreeMarketing={setAgreeMarketing}
-            onOpenPolicyModal={handleOpenPolicyModal}
-          />
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 mt-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
-          >
-            {loading ? "코드 확인 중..." : "확인 및 접속"}
-          </button>
-
-          <div className="flex items-center gap-4 mt-4">
-            <button
-              type="button"
-              onClick={handleCreatePersonalWorkspace}
-              disabled={loading}
-              className="flex-1 py-3 text-neutral-600 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700 font-semibold rounded-xl transition-colors"
-            >
-              {t('개인용으로 시작')}</button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="flex-none p-3 text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 rounded-xl transition-colors"
-              title={t('로그아웃')}
-            >
-              <LogOut className="w-6 h-6" />
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <PolicyModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} type={modalType} />
-    </main>
-  );
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (active.current || !currentUser?.emailVerified) return;
+    const common = { display_name: name, agree_terms: terms, agree_privacy: privacy, agree_marketing: marketing };
+    const parsed = kind === 'company'
+      ? companySchema.safeParse({ ...common, company_name: companyName, agree_dpa: dpa })
+      : joinSchema.safeParse({ ...common, token, ...(company_code.trim() ? { company_code } : {}) });
+    if (!parsed.success) {
+      setError('input'); form.current?.querySelector<HTMLElement>('input:invalid, input')?.focus(); return;
+    }
+    const signature = JSON.stringify({ actor: currentUser.id, kind, ...parsed.data });
+    if (work.current?.signature !== signature) work.current = { signature, key: crypto.randomUUID() };
+    active.current = true; setBusy(true); setError(null);
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      // 작업 키도 탭에 남겨 응답 유실·새로고침 뒤 같은 입력을 그대로 재시도한다.
+      const storageKey = `w4:onboarding-key:${currentUser.id}`;
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null');
+        if (saved?.signature === signature && z.uuid().safeParse(saved.key).success) work.current.key = saved.key;
+        sessionStorage.setItem(storageKey, JSON.stringify(work.current));
+        sessionStorage.setItem('w4:onboarding', JSON.stringify({ kind, email: currentUser.email, ...parsed.data }));
+      } catch { /* 현재 마운트의 작업 키는 유지한다. */ }
+      const result = resultSchema.parse(await v2Fetch(`/api/v2/onboarding/${kind}`, {
+        method: 'POST', body: JSON.stringify(parsed.data), signal: controller.signal,
+        headers: { 'Idempotency-Key': work.current.key },
+      }));
+      controller.signal.throwIfAborted();
+      await reloadProfile();
+      controller.signal.throwIfAborted();
+      setCompletedCompany(result.company_id);
+      try { sessionStorage.removeItem('w4:onboarding'); sessionStorage.removeItem(storageKey); } catch { /* 서버 결과 유지 */ }
+    } catch (failure) {
+      if (!mounted.current) return;
+      const code = failure && typeof failure === 'object' && 'code' in failure ? failure.code : null;
+      setError(code === 'ONBOARDING_POLICY_PENDING' ? 'pending' : 'request');
+      setBusy(false); active.current = false;
+    }
+  }
+  return <main className="min-h-screen grid place-items-center p-4 break-keep bg-neutral-50 dark:bg-neutral-950">
+    <section className="w-full max-w-md space-y-4 rounded-2xl border p-6 bg-white dark:bg-neutral-900">
+      <h1 className="text-2xl font-bold text-balance">{t('auth.onboardingTitle')}</h1>
+      {!currentUser?.emailVerified ? <>
+        <p role="status">{t('auth.emailUnverified')}</p>
+        <Link href={`/${lang}/verify-email`} className="block p-3 text-blue-600 hover:underline focus-visible:ring-2">{t('auth.checkEmail')}</Link>
+      </> : <form ref={form} onSubmit={submit} aria-describedby={error ? 'onboarding-error' : undefined} className="space-y-4">
+        <label htmlFor="onboarding-kind" className="block">{t('auth.onboardingKind')}</label>
+        <select id="onboarding-kind" name="kind" value={kind} disabled={busy}
+          onChange={event => setKind(event.target.value as 'company' | 'join')}
+          className={`${inputClass} bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white`}>
+          <option value="join">{t('auth.acceptInvite')}</option>
+          <option value="company">{t('auth.createCompany')}</option>
+        </select>
+        <label htmlFor="onboarding-name" className="block">{t('이름 (사내 표출용)')}</label>
+        <input id="onboarding-name" name="name" autoComplete="name" required maxLength={100} value={name}
+          disabled={busy} onChange={event => setName(event.target.value)} className={inputClass} />
+        {kind === 'company' ? <>
+          <label htmlFor="onboarding-company" className="block">{t('회사명 (또는 상호명)')}</label>
+          <input id="onboarding-company" name="organization" autoComplete="organization" required maxLength={200}
+            value={companyName} disabled={busy} onChange={event => setCompanyName(event.target.value)} className={inputClass} />
+        </> : <>
+          <label htmlFor="onboarding-token" className="block">{t('auth.inviteToken')}</label>
+          <input id="onboarding-token" name="invite_token" type="password" autoComplete="off" spellCheck={false}
+            required minLength={43} maxLength={43} value={token} disabled={busy}
+            onChange={event => setToken(event.target.value)} className={inputClass} />
+          <label htmlFor="onboarding-code" className="block">{t('auth.optionalCompanyCode')}</label>
+          <input id="onboarding-code" name="company_code" autoComplete="off" spellCheck={false} maxLength={100}
+            value={company_code} disabled={busy} onChange={event => setCompanyCode(event.target.value)} className={inputClass} />
+        </>}
+        <label className="flex items-center gap-3 min-h-11"><input type="checkbox" required checked={terms} disabled={busy}
+          onChange={event => setTerms(event.target.checked)} />{t('이용약관 동의 (필수)')}</label>
+        <Link href={`/${lang}/terms`} className="inline-block p-3 text-blue-600 hover:underline focus-visible:ring-2">{t('이용약관')}</Link>
+        <label className="flex items-center gap-3 min-h-11"><input type="checkbox" required checked={privacy} disabled={busy}
+          onChange={event => setPrivacy(event.target.checked)} />{t('개인정보 처리방침 동의 (필수)')}</label>
+        <Link href={`/${lang}/privacy`} className="inline-block p-3 text-blue-600 hover:underline focus-visible:ring-2">{t('개인정보 처리방침')}</Link>
+        {kind === 'company' && <label className="flex items-center gap-3 min-h-11"><input type="checkbox" required checked={dpa}
+          disabled={busy} onChange={event => setDpa(event.target.checked)} />{t('auth.dpaConsent')}</label>}
+        <label className="flex items-center gap-3 min-h-11"><input type="checkbox" checked={marketing} disabled={busy}
+          onChange={event => setMarketing(event.target.checked)} />{t('마케팅 정보 수신 동의 (선택)')}</label>
+        {error && <p id="onboarding-error" role="alert">{error === 'input' ? t('auth.signupInvalid')
+          : error === 'pending' ? t('auth.companyPolicyPending') : t('auth.onboardingError')}</p>}
+        <button type="submit" disabled={busy} className="w-full rounded bg-blue-600 p-3 text-white hover:bg-blue-700 focus-visible:ring-2">
+          {busy ? t('auth.loading') : kind === 'company' ? t('auth.createCompany') : t('auth.acceptInvite')}
+        </button>
+      </form>}
+    </section>
+  </main>;
 }

@@ -1,8 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
 import PolicyModal from "@/components/PolicyModal";
 import { useLanguage } from "@/contexts/LanguageContext";
 import RegisterHeader from "./RegisterHeader";
@@ -11,7 +9,7 @@ import RegisterTermsSection from "./RegisterTermsSection";
 import { useRegisterMasterForm } from "../hooks/useRegisterMasterForm";
 
 export default function RegisterContent() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const {
     name,
     setName,
@@ -28,10 +26,13 @@ export default function RegisterContent() {
     password,
     setPassword,
     loading,
+    error,
     agreeTerms,
     setAgreeTerms,
     agreePrivacy,
     setAgreePrivacy,
+    agreeDpa,
+    setAgreeDpa,
     agreeMarketing,
     setAgreeMarketing,
     isModalOpen,
@@ -41,50 +42,21 @@ export default function RegisterContent() {
     handleOpenPolicyModal,
   } = useRegisterMasterForm();
 
-  const [agreeDpa, setAgreeDpa] = useState(false);
-  const agreeDpaRef = useRef(agreeDpa);
-  useEffect(() => {
-    agreeDpaRef.current = agreeDpa;
-  }, [agreeDpa]);
-
-  useEffect(() => {
-    const originalFetch = window.fetch;
-    window.fetch = async (input, init) => {
-      if (typeof input === "string" && input.includes("/api/auth/register-master") && init?.body) {
-        try {
-          const parsed = JSON.parse(init.body as string);
-          parsed.agreeDpa = agreeDpaRef.current;
-          init.body = JSON.stringify(parsed);
-        } catch {}
-      }
-      return originalFetch(input, init);
-    };
-    return () => {
-      window.fetch = originalFetch;
-    };
-  }, []);
-
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!agreeDpa) {
-      toast.error(t("필수 약관에 동의해 주세요."));
-      return;
-    }
-    return handleRegister(e);
-  };
-
   return (
-    <main className="min-h-screen flex items-center justify-center p-4 bg-neutral-50 dark:bg-black">
+    <main className="min-h-screen flex items-center justify-center p-4 break-keep bg-neutral-50 dark:bg-black">
       <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
         <RegisterHeader />
 
-        <form onSubmit={onSubmit} className="space-y-4">
+        <form onSubmit={handleRegister} aria-describedby={error ? 'register-error' : undefined} className="space-y-4">
           <div>
             <label htmlFor="reg-company-name" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               {t('회사명 (또는 상호명)')}
             </label>
             <input
               id="reg-company-name"
+              name="organization"
+              autoComplete="organization"
+              maxLength={200}
               type="text"
               required
               value={companyName}
@@ -99,6 +71,9 @@ export default function RegisterContent() {
             </label>
             <input
               id="reg-user-name"
+              name="name"
+              autoComplete="name"
+              maxLength={100}
               type="text"
               required
               value={name}
@@ -121,13 +96,16 @@ export default function RegisterContent() {
 
           <div>
             <label htmlFor="reg-password" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              {t('비밀번호 (6자리 이상)')}
+              {t('auth.passwordHelp')}
             </label>
             <input
               id="reg-password"
+              name="password"
+              autoComplete="new-password"
               type="password"
               required
-              minLength={6}
+              minLength={8}
+              maxLength={128}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
@@ -147,19 +125,20 @@ export default function RegisterContent() {
             onOpenPolicyModal={handleOpenPolicyModal}
           />
 
+          {error && <p id="register-error" role="alert">{error}</p>}
           <button
             type="submit"
-            disabled={loading || !agreeTerms || !agreePrivacy || !agreeDpa}
-            className="w-full py-3 mt-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
+            disabled={loading}
+            className="w-full py-3 mt-4 bg-blue-600 hover:bg-blue-700 focus-visible:ring-2 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
           >
-            {loading ? "계정 생성 중..." : "회사 생성 및 가입"}
+            {loading ? t('auth.loading') : t('auth.createIdentity')}
           </button>
         </form>
 
         <div className="mt-6 pt-6 border-t border-neutral-100 dark:border-neutral-800 text-center flex flex-col gap-2">
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
             {t('이미 계정이 있으신가요?')}{" "}
-            <Link href="/login" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
+            <Link href={`/${lang}/login`} className="text-blue-600 dark:text-blue-400 font-medium hover:underline focus-visible:ring-2">
               {t('로그인하기')}
             </Link>
           </p>

@@ -21,7 +21,7 @@ export function MfaRecoveryReadyStep({ otpauthUrl, secretKey, copied, onCopySecr
   const { t } = useLanguage();
   return (
     <div className="space-y-5">
-      <div className="flex flex-col items-center justify-center p-4 bg-neutral-50 dark:bg-neutral-950 rounded-2xl border border-neutral-200 dark:border-neutral-800">
+      {otpauthUrl && <div className="flex flex-col items-center justify-center p-4 bg-neutral-50 dark:bg-neutral-950 rounded-2xl border border-neutral-200 dark:border-neutral-800">
         {otpauthUrl ? (
           <div className="p-4 bg-white rounded-2xl shadow-sm flex flex-col items-center">
             <QRCodeSVG
@@ -39,7 +39,7 @@ export function MfaRecoveryReadyStep({ otpauthUrl, secretKey, copied, onCopySecr
         <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-3 text-center">
           {t("인증 앱(Google Authenticator, Microsoft Authenticator 등)으로 스캔하세요.")}
         </p>
-      </div>
+      </div>}
 
       {secretKey && (
         <div className="space-y-1">
@@ -53,8 +53,9 @@ export function MfaRecoveryReadyStep({ otpauthUrl, secretKey, copied, onCopySecr
             <button
               type="button"
               onClick={onCopySecret}
-              className="p-1.5 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded-lg text-neutral-600 dark:text-neutral-300 transition"
+              className="p-3 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded-lg focus-visible:ring-2"
               title={t("복사")}
+              aria-label={t("복사")}
             >
               {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
             </button>
@@ -64,16 +65,21 @@ export function MfaRecoveryReadyStep({ otpauthUrl, secretKey, copied, onCopySecr
 
       <form onSubmit={onVerify} className="space-y-4 pt-2">
         <div>
-          <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
+          <label htmlFor="recovery-code" className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5">
             {t("인증 앱에 표시된 6자리 코드")}
           </label>
           <input
+            id="recovery-code"
+            name="one-time-code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            spellCheck={false}
             type="text"
             maxLength={6}
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
             placeholder="123456"
-            className="w-full text-center tracking-[0.5em] text-lg font-mono px-4 py-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition"
+            className="w-full text-center tracking-[0.5em] text-lg font-mono px-4 py-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
             required
           />
           <MfaNumericKeypad
@@ -86,10 +92,10 @@ export function MfaRecoveryReadyStep({ otpauthUrl, secretKey, copied, onCopySecr
         <button
           type="submit"
           disabled={loading || code.length !== 6}
-          className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-sm rounded-xl shadow-lg shadow-indigo-500/20 transition flex items-center justify-center gap-2"
+          className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 focus-visible:ring-2 disabled:opacity-50 text-white font-semibold text-base rounded-xl flex items-center justify-center gap-2"
         >
-          {loading && <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
-          {t("인증 및 재등록 완료")}
+          {loading && <div aria-hidden="true" className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin motion-reduce:animate-none" />}
+          {t('auth.mfa.verify')}
         </button>
       </form>
     </div>
