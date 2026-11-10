@@ -67,10 +67,11 @@ export default function ReviewModal({
     if (!initialData?.id) return;
     setSubmitting(true);
     try {
+      const reviewedAt = new Date().toISOString();
       await v2Mutate(`/api/v2/r/ehs-reviews/${initialData.id}`, {
         method: 'PATCH',
         companyId: appUser?.company_code || undefined,
-        body: JSON.stringify({ reviewed_at: new Date().toISOString(), conclusion: `${summary}\n[SIGNED] ${signStatement}` }),
+        body: JSON.stringify({ reviewed_at: reviewedAt, conclusion: `${summary}\n[SIGNED] ${signStatement}` }),
       });
       if (onSign) {
         await onSign(initialData.id, {

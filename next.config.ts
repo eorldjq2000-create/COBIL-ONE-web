@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs';
-import { PERMISSIONS_POLICY } from './src/lib/security/permissionsPolicy';
+import { PERMISSIONS_POLICY } from './src/lib/security/permissionsPolicy.mjs';
 
 const nextConfig: NextConfig = {
   images: {
