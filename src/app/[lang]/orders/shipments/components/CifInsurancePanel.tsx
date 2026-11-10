@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useAuth } from '@/contexts/AuthContext';
 
 interface CifInsurancePanelProps {
   onboardDate?: string;
@@ -11,55 +10,45 @@ interface CifInsurancePanelProps {
 
 export function CifInsurancePanel({ onboardDate = '2026-07-01' }: CifInsurancePanelProps) {
   const { t } = useLanguage();
-  const { currentUser } = useAuth();
   const [invoiceAmount, setInvoiceAmount] = useState('10000');
   const [insuranceAmount, setInsuranceAmount] = useState('11000');
   const [coverEffectiveDate, setCoverEffectiveDate] = useState('2026-06-30');
   const [insuranceResult, setInsuranceResult] = useState('');
   const [apiLoading, setApiLoading] = useState(false);
 
-  const handleVerifyCifInsurance = async () => {
-    if (!currentUser) {
-      setInsuranceResult('로그인이 필요합니다');
-      return;
-    }
-
+  const handleVerifyCifInsurance = () => {
     setApiLoading(true);
     setInsuranceResult('');
 
     try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch('/api/trade', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          action: 'VERIFY_CIF_INSURANCE',
-          payload: {
-            invoiceAmount: Number(invoiceAmount),
-            insuranceAmount: Number(insuranceAmount),
-            onboardDate,
-            coverEffectiveDate,
-          },
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          setInsuranceResult('검증 통과: 110% 최소 부보 가이드 충족 및 선적일 이전 보험 효력 개시 통과.');
-        } else {
-          setInsuranceResult(`🚨 검증 안내: ${data.errorMsg || '적하보험 요율 재검토 필요'}`);
-        }
-      } else if (res.status === 401) {
-        setInsuranceResult('로그인이 필요합니다');
+      const inv = Number(invoiceAmount);
+      const ins = Number(insuranceAmount);
+
+      if (isNaN(inv) || inv <= 0 || isNaN(ins) || ins <= 0) {
+        setInsuranceResult(t('🚨 검증 안내: 송장 가액과 보험 가액을 올바른 숫자로 입력해 주세요.'));
+        return;
+      }
+
+      // 최소 110% 부보 가이드 검증 (UCP 600 제28조 f항 ii호)
+      const requiredIns = Math.round(inv * 110) / 100;
+      const isRatioValid = Math.round(ins * 100) >= Math.round(inv * 110);
+
+      // 보험 개시일 선적일 대조 (UCP 600 제28조 e항: 보험 개시일은 선적일보다 늦어서는 안 됨)
+      const onboardTime = new Date(onboardDate).getTime();
+      const effectiveTime = new Date(coverEffectiveDate).getTime();
+      const isDateValid = effectiveTime <= onboardTime;
+
+      if (isRatioValid && isDateValid) {
+        setInsuranceResult(t('검증 통과: 110% 최소 부보 가이드 충족 및 선적일 이전 보험 효력 개시 통과.'));
+      } else if (!isRatioValid) {
+        setInsuranceResult(
+          `${t('🚨 검증 안내: 부보율이 110% 미달입니다 (최소 필요:')} ${requiredIns} USD).`
+        );
       } else {
-        const data = await res.json().catch(() => null);
-        setInsuranceResult(data?.error ? `검증 실패: ${data.error}` : '검증에 실패했습니다.');
+        setInsuranceResult(t('🚨 검증 안내: 보험 효력 개시일은 선적일보다 늦을 수 없습니다.'));
       }
     } catch (err: any) {
-      setInsuranceResult(err?.message ? `검증에 실패했습니다: ${err.message}` : '검증에 실패했습니다.');
+      setInsuranceResult(err?.message ? `${t('검증에 실패했습니다:')} ${err.message}` : t('검증에 실패했습니다.'));
     } finally {
       setApiLoading(false);
     }

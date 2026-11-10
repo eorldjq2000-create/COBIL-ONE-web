@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setAuthProviderForTest } from '@/lib/v2/auth';
 import { fakeAuth, jsonResponse } from '@/lib/v2/__tests__/fixtures';
 import { ScmDashboardContent } from '../components/ScmDashboardContent';
+import { ParcelTrackingModal } from '@/components/common/ParcelTrackingModal';
 
 vi.mock('@/contexts/LanguageContext', () => {
   const t = (key: string) => key;
@@ -27,6 +28,12 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
+const apiFetch = vi.fn();
+vi.mock('@/lib/apiClient', () => ({
+  useApiClient: () => apiFetch,
+  apiFetch: (...args: any[]) => apiFetch(...args),
+}));
+
 describe('SCM Dashboard UI (v2)', () => {
   const fetchMock = vi.fn<typeof fetch>();
   let restoreAuth: () => void;
@@ -34,6 +41,7 @@ describe('SCM Dashboard UI (v2)', () => {
   beforeEach(() => {
     restoreAuth = setAuthProviderForTest(fakeAuth().provider);
     fetchMock.mockReset();
+    apiFetch.mockReset();
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -95,5 +103,24 @@ describe('SCM Dashboard UI (v2)', () => {
 
     // Fabricated column check:
     expect(screen.queryByText('SHOULD_NOT_APPEAR_ON_SCREEN')).toBeNull();
+  });
+
+  it('배송 추적 모달 열람 시 GET /api/v2/r/carriers를 통해 택배사 목록을 조회한다', async () => {
+    apiFetch.mockImplementation(async (url: string) => {
+      if (url.includes('/api/v2/r/carriers')) {
+        return jsonResponse({
+          rows: [
+            { id: '11111111-1111-4111-8111-111111111111', code: 'cjlogistics', status: 'ACTIVE' },
+          ],
+        });
+      }
+      return jsonResponse({ rows: [] }, 404);
+    });
+
+    render(<ParcelTrackingModal onClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('/api/v2/r/carriers'));
+    });
   });
 });

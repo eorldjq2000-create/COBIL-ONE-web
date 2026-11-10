@@ -3,59 +3,42 @@
 import React, { useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useAuth } from '@/contexts/AuthContext';
+import { parseSwiftTag57Secure, parseSwiftTagsSecure } from '@/lib/swift/swiftParser';
 
 export function SwiftLcPanel() {
   const { t } = useLanguage();
-  const { currentUser } = useAuth();
   const [swiftText, setSwiftText] = useState(
     ':20:LC-TEST-99281\n:31D:2026-12-31\n:44C:2026-07-15\n:48:21\n:57A:KORBKRSE\n:71B:BEN'
   );
   const [swiftResult, setSwiftResult] = useState('');
   const [apiLoading, setApiLoading] = useState(false);
 
-  const handleParseSwiftLc = async () => {
-    if (!currentUser) {
-      setSwiftResult('로그인이 필요합니다');
-      return;
-    }
-
+  const handleParseSwiftLc = () => {
     setApiLoading(true);
     setSwiftResult('');
     try {
-      const token = await currentUser.getIdToken();
-      const res = await fetch('/api/trade', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          action: 'PARSE_SWIFT_LC',
-          payload: { swiftText },
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          const lcNumber = data.parsedData?.lcNumber || '-';
-          const expiryDate = data.parsedData?.expiryDate || '-';
-          const feeRiskAlert = data.feeRiskAlert || '-';
-          setSwiftResult(
-            `파싱 성공: 신용장 번호: ${lcNumber} | 만기: ${expiryDate}\n` +
-            `수수료 리스크 경보: ${feeRiskAlert}`
-          );
-        } else {
-          setSwiftResult(data.error || '파싱에 실패했습니다');
+      const tags = parseSwiftTagsSecure(swiftText, ["20", "31D", "44C", "48", "71B"]);
+      const tag20 = tags["20"];
+      const tag31D = tags["31D"];
+      const tag71B = tags["71B"] || "";
+      const parsedBank = parseSwiftTag57Secure(swiftText);
+
+      let feeRiskAlert = t('정상 경로');
+      if (parsedBank.isVerified) {
+        feeRiskAlert = `${t('경고: 제2통지은행(')}${parsedBank.tag}${t(')이 지정되었습니다.')} \n${t('지점 정보:')} \n${parsedBank.bankDetails}\n`;
+        if (tag71B.includes("BEN") || tag71B.includes("OUR")) {
+          feeRiskAlert += `${t('수수료 조건(')}${tag71B}${t(')에 따라 수출자 또는 바이어에게 중개 수수료 리스크가 부과됩니다.')}`;
         }
-      } else if (res.status === 401) {
-        setSwiftResult('로그인이 필요합니다');
-      } else {
-        const data = await res.json().catch(() => null);
-        setSwiftResult(data?.error || '파싱에 실패했습니다');
       }
+
+      const lcNumber = tag20 !== 'N/A' ? tag20 : '-';
+      const expiryDate = tag31D !== 'N/A' ? tag31D : '-';
+      setSwiftResult(
+        `${t('파싱 성공: 신용장 번호:')} ${lcNumber} | ${t('만기:')} ${expiryDate}\n` +
+        `${t('수수료 리스크 경보:')} ${feeRiskAlert}`
+      );
     } catch (err: any) {
-      setSwiftResult(err?.message ? `파싱에 실패했습니다: ${err.message}` : '파싱에 실패했습니다');
+      setSwiftResult(err?.message ? `${t('파싱에 실패했습니다:')} ${err.message}` : t('파싱에 실패했습니다'));
     } finally {
       setApiLoading(false);
     }
