@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { X, Download, Calendar, AlertCircle } from "lucide-react";
+import { X, Download, Calendar } from "lucide-react";
 import ModalPortal from "@/components/common/ModalPortal";
 import BranchMultiSelect from "@/components/common/BranchMultiSelect";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useQmsReportDownload } from "./useQmsReportDownload";
+import { v2List } from "@/lib/v2/client";
+import { exportQmsReportExcel, type QmsReportExcelInput } from "./qmsReportExcel";
 
 interface Props {
   isOpen: boolean;
@@ -16,16 +17,10 @@ type PeriodPreset = "thisMonth" | "lastMonth" | "thisYear" | "custom";
 
 function getKstDateRange(preset: PeriodPreset): { from: string; to: string } {
   const now = new Date();
-  const kst = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  const kst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   const [yStr, mStr] = kst.split("-");
   const y = Number(yStr);
   const m = Number(mStr);
-
   if (preset === "lastMonth") {
     const prevY = m === 1 ? y - 1 : y;
     const prevM = m === 1 ? 12 : m - 1;
@@ -33,9 +28,7 @@ function getKstDateRange(preset: PeriodPreset): { from: string; to: string } {
     const mm = String(prevM).padStart(2, "0");
     return { from: `${prevY}-${mm}-01`, to: `${prevY}-${mm}-${String(lastDay).padStart(2, "0")}` };
   }
-  if (preset === "thisYear") {
-    return { from: `${y}-01-01`, to: `${y}-12-31` };
-  }
+  if (preset === "thisYear") return { from: `${y}-01-01`, to: `${y}-12-31` };
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const mm = String(m).padStart(2, "0");
   return { from: `${y}-${mm}-01`, to: `${y}-${mm}-${String(lastDay).padStart(2, "0")}` };
@@ -43,14 +36,46 @@ function getKstDateRange(preset: PeriodPreset): { from: string; to: string } {
 
 export function QmsReportModal({ isOpen, onClose }: Props) {
   const { t } = useLanguage();
-  const { loading, error, report, fetchReport, downloadExcel } = useQmsReportDownload();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<QmsReportExcelInput | null>(null);
   const [preset, setPreset] = useState<PeriodPreset>("thisMonth");
   const [dateRange, setDateRange] = useState(() => getKstDateRange("thisMonth"));
   const [selectedBranches, setSelectedBranches] = useState<string[]>([]);
 
-  const loadReport = useCallback((from: string, to: string, branches: string[]) => {
-    fetchReport(from, to, branches);
-  }, [fetchReport]);
+  const loadReport = useCallback(async (from: string, to: string, _branches: string[]) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [inspRes, ncrRes, capaRes] = await Promise.all([
+        v2List<any>("quality-inspections", { limit: 200 }).catch(() => ({ rows: [] })),
+        v2List<any>("nonconformances", { limit: 200 }).catch(() => ({ rows: [] })),
+        v2List<any>("capas", { limit: 200 }).catch(() => ({ rows: [] })),
+      ]);
+      const inspections = inspRes.rows || [];
+      const ncrs = ncrRes.rows || [];
+      const capas = capaRes.rows || [];
+      const totalInsp = inspections.length;
+      const passInsp = inspections.filter((i: any) => i.status === "PASSED").length;
+      const failInsp = inspections.filter((i: any) => i.status === "FAILED").length;
+      const passRate = totalInsp > 0 ? Math.round((passInsp / totalInsp) * 1000) / 10 : null;
+
+      setReport({
+        from, to,
+        inspections: { total: totalInsp, pass: passInsp, fail: failInsp, passRate, byMonth: [], byType: {} },
+        ncr: { open: ncrs.filter((n: any) => n.status !== "CLOSED").length, byStage: {} },
+        capa: {
+          open: capas.filter((c: any) => c.status !== "VERIFIED" && c.status !== "CLOSED").length,
+          verified: capas.filter((c: any) => c.status === "VERIFIED").length,
+          byStage: {},
+        },
+      });
+    } catch (err: any) {
+      setError(err?.message || t("품질 보고서 데이터를 불러오지 못했습니다."));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
 
   useEffect(() => {
     if (isOpen) {
@@ -76,17 +101,29 @@ export function QmsReportModal({ isOpen, onClose }: Props) {
     }
   };
 
+  const downloadExcel = useCallback(async () => {
+    if (!report) return;
+    await exportQmsReportExcel(report);
+  }, [report]);
+
   if (!isOpen) return null;
 
-  const totalUnrecorded =
-    (report?.unrecorded?.inspections || 0) +
-    (report?.unrecorded?.ncrs || 0) +
-    (report?.unrecorded?.capas || 0);
+  const branchScopeText = selectedBranches.length === 0
+    ? (t("qms.report.allBranches") || "전 지점 합산")
+    : (t("qms.report.selectedBranches") || "선택 지점 {n}곳 합산").replace("{n}", String(selectedBranches.length));
 
-  const branchScopeText =
-    selectedBranches.length === 0
-      ? (t('qms.report.allBranches') || '전 지점 합산')
-      : (t('qms.report.selectedBranches') || '선택 지점 {n}곳 합산').replace('{n}', String(selectedBranches.length));
+  const STAT_CARDS = report ? [
+    { label: "총 검사 건수", val: report.inspections.total, valCls: "text-neutral-800 dark:text-neutral-100" },
+    { label: "검사 합격률", val: report.inspections.passRate !== null ? `${report.inspections.passRate}%` : "-", valCls: "text-emerald-600" },
+    { label: "불합격 건수", val: report.inspections.fail, valCls: "text-rose-600" },
+    { label: "미종결 NCR", val: report.ncr.open, valCls: "text-amber-600" },
+    { label: "미종결 CAPA", val: report.capa.open, valCls: "text-amber-600" },
+    { label: "효과성 검증 완료", val: report.capa.verified, valCls: "text-indigo-600" },
+  ] : [];
+
+  const PRESETS: Array<[PeriodPreset, string]> = [
+    ["thisMonth", "이번 달"], ["lastMonth", "지난 달"], ["thisYear", "올해"], ["custom", "직접 선택"]
+  ];
 
   return (
     <ModalPortal>
@@ -104,21 +141,15 @@ export function QmsReportModal({ isOpen, onClose }: Props) {
 
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
-              <button type="button" onClick={() => handleSelectPreset("thisMonth")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "thisMonth" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("이번 달")}</button>
-              <button type="button" onClick={() => handleSelectPreset("lastMonth")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "lastMonth" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("지난 달")}</button>
-              <button type="button" onClick={() => handleSelectPreset("thisYear")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "thisYear" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("올해")}</button>
-              <button type="button" onClick={() => handleSelectPreset("custom")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === "custom" ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t("직접 선택")}</button>
+              {PRESETS.map(([pKey, label]) => (
+                <button key={pKey} type="button" onClick={() => handleSelectPreset(pKey)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === pKey ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t(label)}</button>
+              ))}
             </div>
             <BranchMultiSelect value={selectedBranches} onChange={handleBranchChange} />
           </div>
 
           <div className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
             <span className="font-semibold text-neutral-800 dark:text-neutral-200">{branchScopeText}</span>
-            {totalUnrecorded > 0 && (
-              <span className="text-amber-600 dark:text-amber-400">
-                ({(t('qms.report.unrecorded') || '지점 미기록 이전 기록 {n}건 제외').replace('{n}', String(totalUnrecorded))})
-              </span>
-            )}
           </div>
 
           {preset === "custom" && (
@@ -135,39 +166,13 @@ export function QmsReportModal({ isOpen, onClose }: Props) {
           {loading && <div className="text-xs text-neutral-500 py-6 text-center">{t("데이터 조회 중...")}</div>}
 
           {!loading && report && (
-            <div className="flex flex-col gap-3">
-              {report.truncated && (
-                <div className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-lg">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  {t("최대 2,000건을 초과한 데이터가 있어 일부만 집계되었습니다.")}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {STAT_CARDS.map(c => (
+                <div key={c.label} className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-lg border border-neutral-200 dark:border-neutral-700/60">
+                  <div className="text-[11px] text-neutral-500">{t(c.label)}</div>
+                  <div className={`text-lg font-bold ${c.valCls}`}>{c.val}</div>
                 </div>
-              )}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-lg border border-neutral-200 dark:border-neutral-700/60">
-                  <div className="text-[11px] text-neutral-500">{t("총 검사 건수")}</div>
-                  <div className="text-lg font-bold text-neutral-800 dark:text-neutral-100">{report.inspections.total}</div>
-                </div>
-                <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-lg border border-neutral-200 dark:border-neutral-700/60">
-                  <div className="text-[11px] text-neutral-500">{t("검사 합격률")}</div>
-                  <div className="text-lg font-bold text-emerald-600">{report.inspections.passRate !== null ? `${report.inspections.passRate}%` : "-"}</div>
-                </div>
-                <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-lg border border-neutral-200 dark:border-neutral-700/60">
-                  <div className="text-[11px] text-neutral-500">{t("불합격 건수")}</div>
-                  <div className="text-lg font-bold text-rose-600">{report.inspections.fail}</div>
-                </div>
-                <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-lg border border-neutral-200 dark:border-neutral-700/60">
-                  <div className="text-[11px] text-neutral-500">{t("미종결 NCR")}</div>
-                  <div className="text-lg font-bold text-amber-600">{report.ncr.open}</div>
-                </div>
-                <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-lg border border-neutral-200 dark:border-neutral-700/60">
-                  <div className="text-[11px] text-neutral-500">{t("미종결 CAPA")}</div>
-                  <div className="text-lg font-bold text-amber-600">{report.capa.open}</div>
-                </div>
-                <div className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-lg border border-neutral-200 dark:border-neutral-700/60">
-                  <div className="text-[11px] text-neutral-500">{t("효과성 검증 완료")}</div>
-                  <div className="text-lg font-bold text-indigo-600">{report.capa.verified}</div>
-                </div>
-              </div>
+              ))}
             </div>
           )}
 

@@ -45,21 +45,21 @@ export function QcTable({
               {orders.map((o) => (
                 <tr key={o.id} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30 transition">
                   <td className="p-3 font-bold text-gray-900 dark:text-white">{o.order_number || o.id}</td>
-                  <td className="p-3 text-gray-800 dark:text-neutral-200">{o.bom_name || '미지정'}</td>
+                  <td className="p-3 text-gray-800 dark:text-neutral-200">{o.bom_name || t('미지정')}</td>
                   <td className="p-3 text-gray-600 dark:text-neutral-400">{(o.qty || 0).toLocaleString()} {o.unit || 'EA'}</td>
                   <td className="p-3">
                     <div className="flex flex-col gap-1">
                       {o.qc_status === 'PASS' ? (
                         <span className="px-2 py-1 bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1 w-fit">
-                          <CheckCircle2 className="w-3 h-3" /> PASS (합격)
+                          <CheckCircle2 className="w-3 h-3" /> {t('PASS (합격)')}
                         </span>
                       ) : o.qc_status === 'FAIL' ? (
                         <span className="px-2 py-1 bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1 w-fit">
-                          <XCircle className="w-3 h-3" /> FAIL (불량격리)
+                          <XCircle className="w-3 h-3" /> {t('FAIL (불량격리)')}
                         </span>
                       ) : (
                         <span className="px-2 py-1 bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 rounded-full text-[10px] font-extrabold w-fit">
-                          대기 중
+                          {t('대기 중')}
                         </span>
                       )}
 
@@ -77,7 +77,7 @@ export function QcTable({
                                 item_id: o.bom_id || o.id,
                                 ai_prediction: o.ai_prediction,
                                 human_correction: corrected,
-                                comments: '사람 정정 교정 버튼으로 피드백 적재'
+                                comments: t('사람 정정 교정 버튼으로 피드백 적재')
                               });
                             }}
                             className="px-1.5 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded font-bold transition disabled:opacity-50"
@@ -89,21 +89,21 @@ export function QcTable({
                     </div>
                   </td>
                   <td className="p-3 text-gray-500 text-[11px]">
-                    {o.last_qc_at ? `${new Date(o.last_qc_at).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' })} (${o.last_qc_by || '담당자'})` : '-'}
+                    {o.last_qc_at ? `${new Date(o.last_qc_at).toLocaleDateString(undefined, { timeZone: 'Asia/Seoul' })} (${o.last_qc_by || t('담당자')})` : '-'}
                   </td>
                   <td className="p-3 text-right space-x-2">
                     <button
                       onClick={() => onSelectOrder(o)}
                       className="px-3 py-1.5 bg-gray-100 dark:bg-neutral-800 hover:bg-gray-200 dark:hover:bg-neutral-700 text-gray-800 dark:text-neutral-200 rounded-lg text-[11px] font-bold transition"
                     >
-                      {o.qc_status ? '판정 수정' : 'QC 검사 실행'}
+                      {o.qc_status ? t('판정 수정') : t('QC 검사 실행')}
                     </button>
                     {o.qc_status === 'PASS' && (
                       <button
                         onClick={() => onSelectCoaOrder(o)}
                         className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1"
                       >
-                        <Download className="w-3 h-3" /> COA 성적서
+                        <Download className="w-3 h-3" /> {t('COA 성적서')}
                       </button>
                     )}
                   </td>
@@ -112,7 +112,7 @@ export function QcTable({
               {orders.length === 0 && (
                 <tr>
                   <td colSpan={6} className="p-8 text-center text-gray-400 font-bold">
-                    생산 지시 내역이 없습니다.
+                    {t('생산 지시 내역이 없습니다.')}
                   </td>
                 </tr>
               )}
