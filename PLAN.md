@@ -1,70 +1,37 @@
 ---
-intent: "PGR37-ZU4 — 조사 보고서(ag-inv-zu/REPORT_AG-INV-ZU.md)의 해당 묶음 절을 그대로 이행: 화면·서버를 v2 로 실제 연결하고 실패하는 시험부터."
-risk: medium
-bundle: "W4 화면 연결 — 조사 보고서가 컴포넌트 3~6개 단위로 나눈 묶음 하나."
+intent: "PGR38-ZU4F — 지원 접속(운영자 열람 허가) 화면 v2 전환(PGR37-ZU4) 검수 보정: v2 조회가 실패하면 옛 /api/settings/support-access 로 조용히 넘어가고, 취소할 허가 id 가 없으면 옛 DELETE 로 넘어가며, 열람 대상 멤버십 id 를 못 찾으면 로그인 uid 를 멤버십 id 자리에 넣는다. 보안 화면이라 옛 경로 대체와 엉뚱한 대체값을 모두 없앤다."
+risk: high
+bundle: "PGR37-ZU4 검수 보정(한 화면) — 클로드가 diff 로 확정."
 owns:
   - "src/app/[lang]/settings/support-access/page.tsx"
-  - "src/lib/impersonation/supportAccessService.ts"
-  - "src/components/settings/mfa/MfaReauthForm.tsx"
   - "src/app/[lang]/settings/__tests__/support_access.ui.test.tsx"
-  - "tests/pg/impersonation.test.ts"
-  - "tests/rules/impersonation.rules.test.ts"
-  - "src/app/api/settings/support-access/route.test.ts"
-  - "src/app/api/settings/support-access/end/route.test.ts"
-  - "src/lib/impersonation/impersonationGate.test.ts"
-  - "src/lib/impersonation/supportAccessService.test.ts"
-  - "REPORT_PGR37-ZU4.md"
-owns_source: "클로드 확인(11-10) — 위 보고서의 묶음 절 owns 목록을 그대로 옮김(백틱 경로 추출). 통합 브랜치 da9e9ef3 기준."
-verify: "npx tsc --noEmit && npx vitest run && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/line-guard.mjs"
+  - "REPORT_PGR38-ZU4F.md"
+owns_source: "클로드 검수(11-10 21:00) — 레인 pgr37-zu4 커밋 9aeb6af6, src/app/[lang]/settings/support-access/page.tsx. :24-26 targetMembershipId 대체 사슬 끝이 appUser?.uid(멤버십 id 아님). :28-49 fetchStatus — :32 v2 GET /api/v2/r/support-access 실패 시 :38-46 에서 옛 fetch('/api/settings/support-access') 로 대체, 실패는 삼킴. v2 응답 rows 에서는 진행 중 세션(activeSession)을 채우지 않는다(옛 경로만 active_session 을 줬다). :70-84 handleRevoke — :74-77 v2 cancel(멱등키 헤더 없음), :78 activeGrant.id 가 없으면 옛 DELETE. :86-100 handleTerminateSession 은 activeSession 이 있어야 동작. v2 경로 목록: src/app/api/v2/impersonation/approvals/route.ts(POST), sessions/route.ts(운영자 시작 POST), sessions/[id]/end/route.ts. 고객 쪽에서 진행 중 대리 접속 세션을 조회하는 v2 경로는 없다(클로드 find 로 확인). 자원 정의 src/server/resources/domains/subscription_ai_portal_portal.ts:127-140(support-access, cancellable)."
+verify: "npx tsc --noEmit && npx vitest run -c vitest.ui.config.mts src/app/[lang]/settings/__tests__/support_access.ui.test.tsx && npx vitest run src/app/api/settings/support-access src/lib/impersonation && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs"
 attempt: 1
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 비밀값 출력 금지. 설계 문서는 읽지 마라.
-**기능을 지우거나 항상 503 으로 바꾸거나 단언을 지우거나 느슨하게 하거나 시험 제한 시간을 늘려 통과시키는 것 금지(사장님 규칙). 가짜 fetch 가 요청 내용과 상관없이 성공을 주는 시험 금지 — 목은 경로·메서드·x-company-id 헤더가 맞을 때만 성공을 돌려준다. 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
+포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 비밀값 출력 금지.
+**단언 삭제·완화·skip 금지, 기능 삭제 금지(발급·취소·종료 버튼은 남긴다). 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
 
-## 할 일 — 아래 절이 계약 본문이다(보고서에서 그대로 옮김)
-1. 아래 "실패하는 시험 후보"를 먼저 쓰고 실패를 확인(원문을 REPORT 에).
-2. 아래 목적대로 owns 안의 화면·훅·서버를 고쳐 시험을 통과시킨다. owns 밖 파일을 고쳐야 통과하는 경우 그 파일은 고치지 말고 REPORT 에 파일:줄과 이유.
-3. 검증(포그라운드, Postgres 127.0.0.1:5432 확인 후): npx tsc --noEmit, npx vitest run, npx vitest run -c vitest.ui.config.mts, 서버 파일을 바꿨으면 npx vitest run -c vitest.pg.config.mts. 요약 줄 원문을 REPORT 최종 검증 절에.
-
-### 묶음 4: Z-U4 — 기술지원 대리접속 및 원격 열람 제어 연결 계약
-- **intent**: 기술지원 열람 코드 발급 및 세션 종료를 `/api/v2/impersonation/approvals` 및 `/api/v2/impersonation/sessions/[id]/end`로 100% 전환
-- **owns**:
-  - `src/app/[lang]/settings/support-access/page.tsx`
-  - `src/lib/impersonation/supportAccessService.ts`
-  - `src/components/settings/mfa/MfaReauthForm.tsx`
-  - `src/app/[lang]/settings/__tests__/support_access.ui.test.tsx` (신규 제안)
-- **이 화면에 있는 쓰기 버튼과 지금 멱등키 처리**:
-  - `src/app/[lang]/settings/support-access/page.tsx:38`: '열람 코드 발급' 버튼 (`POST /api/settings/support-access`). `Idempotency-Key` 미전송.
-  - `src/app/[lang]/settings/support-access/page.tsx:56`: '접근 권한 회수' 버튼 (`DELETE /api/settings/support-access`).
-  - `src/app/[lang]/settings/support-access/page.tsx:66`: '세션 강제 종료' 버튼 (`POST /api/settings/support-access/end`). `Idempotency-Key` 미전송.
-  - 전환 시: v2 `POST /api/v2/impersonation/approvals`는 서버 측 `idempotencyStoreBody: false`와 함께 엄격 검증 지원.
-- **이 화면이 쓰는 기존 시험 파일 목록**:
-  - `tests/pg/impersonation.test.ts`
-  - `tests/rules/impersonation.rules.test.ts`
-  - `src/app/api/settings/support-access/route.test.ts`
-  - `src/app/api/settings/support-access/end/route.test.ts`
-  - `src/lib/impersonation/impersonationGate.test.ts`
-  - `src/lib/impersonation/supportAccessService.test.ts`
-- **실패하는 시험 후보**:
-  - 이름: `should issue 6-digit support access code via /api/v2/impersonation/approvals with company wide check`
-  - 단언:
-    - `expect(res.status).toBe(201)` (POST `/api/v2/impersonation/approvals`)
-    - `expect(res.body.code).toMatch(/^\d{6}$/)`
-    - `expect(res.headers.get('x-company-id')).toBe(testCompanyId)`
-- **서버가 "없음"이라 막히는 항목**:
-  - 활성 승인 단건 상태 조회 전용 API(`GET /api/v2/impersonation/approvals/active`) 부재 (Z-S에서 보강 필요, 우선 `/api/v2/r/support-access` 범용 조회로 폴백).
-
+## 할 일
+1. **실패하는 시험 먼저** — src/app/[lang]/settings/__tests__/support_access.ui.test.tsx 에 시험 4개 추가(기존 시험은 그대로):
+   (a) '상태 조회 v2 실패 시 옛 경로를 부르지 않고 오류를 보여 준다' — GET /api/v2/r/support-access 가 500 → fetch 호출 중 URL 이 '/api/settings/support-access' 인 것 0회, 화면에 오류 문구 1개.
+   (b) '취소할 허가가 없으면 옛 DELETE 를 부르지 않는다' — activeGrant 없음 상태에서 취소 동작이 노출되지 않거나 눌러도 '/api/settings/support-access' DELETE 0회.
+   (c) '취소 실패 뒤 재시도는 같은 Idempotency-Key' — cancel 첫 응답 500, 두 번째 200 → 두 요청의 Idempotency-Key 동일, 성공 뒤 새 취소는 다른 키.
+   (d) '멤버십 id 를 모르면 발급하지 않는다' — me.memberships 비어 있고 appUser 에 membership_id 없음 → 발급 버튼 disabled, POST /api/v2/impersonation/approvals 0회, 안내 문구 표시.
+   지금 코드로 실패하는 원문을 REPORT 에.
+2. **page.tsx 고치기**
+   - :24-26 대체 사슬에서 마지막 `?? appUser?.uid` 를 지운다. 결과가 없으면 발급 버튼 disabled + `t('이 회사의 구성원 정보를 찾지 못해 열람 코드를 발급할 수 없습니다.')`.
+   - :38-46 옛 경로 대체 블록을 지우고, v2 실패 시 actionError 에 `t('지원 접속 상태를 불러오지 못했습니다.')` 를 넣는다(조용히 삼키지 않는다).
+   - :78 의 옛 DELETE 분기를 지운다. activeGrant.id 가 없으면 취소 함수는 아무 요청도 하지 않고 끝난다.
+   - :75 cancel 호출에 `revokeIdempKey` ref(:20-21 의 issueIdempKey 와 같은 방식, 성공 때만 새 키)로 Idempotency-Key 헤더를 넣는다.
+   - 진행 중 세션: v2 조회 결과에 세션 정보가 없으므로 세션 종료 버튼은 activeSession 이 있을 때만 보이는 지금 동작을 유지한다. REPORT "남은 일"에 그대로 적을 것: "고객 쪽 진행 중 대리 접속 세션을 조회하는 v2 경로 없음(src/app/api/v2/impersonation 에 GET 없음) — 세션 종료 버튼이 v2 에서는 나타나지 않음. 서버 경로 설계 필요."
+3. 검증(포그라운드): verify 전체 요약 줄, 시험 파일 expect 수 전후를 REPORT 에.
 
 ## 금지
-- 기능·분기·라우트 삭제, 항상 503, 단언 삭제·완화, 시험 제한 시간 늘리기, 요청과 무관하게 성공을 주는 가짜 fetch.
-- owns 밖 파일 수정, 커밋, 공용 클라이언트 src/lib/v2/client.ts 수정.
-- 새 파일 200줄 초과(line-guard) — 시험은 새 파일로 나눈다.
-- 화면 시험을 수집 경로 밖(tests/ui, tests/finance 등)에 두는 것. vitest.ui.config.mts:10-16 이 모으는 곳은 src/components/**/__tests__/*.ui.test.tsx·src/app/**/__tests__/*.ui.test.tsx 다. 전체 UI 실행 원문에 새 시험 파일 이름이 찍혀야 한다.
-- tests/e2e 의 page.route 가 메서드·x-company-id 를 보지 않고 성공을 주는 것, route 처리기 안 expect.
-- 시험 안에서 ALTER TABLE·CREATE·DROP 로 표 구조를 바꿔 통과시키는 것, 등록부·전수 시험에서 검사 대상을 필터로 빼는 것, v2 요청이 실패하면 옛 경로(/api/... v1·Firestore)로 조용히 넘어가는 대체 동작.
-- v2 로 바꾼 쓰기 요청의 멱등키를 클릭마다 새로 만드는 것(같은 작업의 재시도는 같은 Idempotency-Key — v2Fetch 에 headers 로 넘긴다). useEffect·useCallback 의존성에 번역 함수 t 나 appUser 객체를 통째로 넣는 것(값으로 좁힌다).
-- 아래 옛 데이터 출처 줄(조사 보고서 대조표)을 그대로 남긴 채 통과시키는 것. 각 줄은 v2 엔드포인트 호출로 바뀌어야 한다:
-
+- 옛 /api/settings/support-access 경로를 화면에서 부르는 코드를 남기는 것(조회·취소·종료 모두).
+- 멤버십 id 자리에 uid·이메일 등 다른 값을 넣는 것.
+- 서버 경로·서비스 파일 수정, owns 밖 파일 수정.
