@@ -1,15 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { signInWithCustomToken } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { portalLogin, PortalApiClientError } from '@/lib/portal/client/portalApi';
+import { usePortal } from '@/components/portal/PortalContext';
+import { signInWithPassword } from '@/lib/v2/auth';
 import { Building2, AlertCircle, Loader2 } from 'lucide-react';
 
 export default function PortalLoginPage() {
   const { t } = useLanguage();
+  const { error: portalError } = usePortal();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -17,40 +17,46 @@ export default function PortalLoginPage() {
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const inFlight = useRef(false);
 
   const langMatch = pathname?.match(/^\/([a-z]{2})(?:\/|$)/);
   const prefix = langMatch ? `/${langMatch[1]}` : '/ko';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlight.current) return;
     if (!email.trim() || !password) {
       setErrorMsg(t('이메일과 비밀번호를 모두 입력해 주세요.'));
       return;
     }
 
+    inFlight.current = true;
     setIsSubmitting(true);
     setErrorMsg(null);
 
     try {
-      const res = await portalLogin({ email: email.trim(), password });
-
-      if (res.status === 'PENDING_EMAIL') {
-        setErrorMsg(t('이메일 인증이 완료되지 않았습니다. 이메일을 확인해 주세요.'));
-        setIsSubmitting(false);
-        return;
-      }
-
-      await signInWithCustomToken(auth, res.custom_token);
+      await signInWithPassword(email.trim(), password);
       router.replace(`${prefix}/portal`);
-    } catch (err: unknown) {
-      if (err instanceof PortalApiClientError) {
-        setErrorMsg(err.userMessage);
+    } catch (err: any) {
+      if (
+        err?.code === 'email_not_confirmed' ||
+        (typeof err?.message === 'string' && err.message.includes('Email not confirmed'))
+      ) {
+        setErrorMsg(t('이메일 인증이 완료되지 않았습니다. 이메일을 확인해 주세요.'));
       } else {
-        setErrorMsg(t('로그인 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'));
+        setErrorMsg(t('이메일 또는 비밀번호가 올바르지 않습니다.'));
       }
       setIsSubmitting(false);
+    } finally {
+      inFlight.current = false;
     }
   };
+
+  const activeError =
+    errorMsg ||
+    (portalError === 'NOT_PORTAL_ACCOUNT'
+      ? t('포털 계정이 아닙니다. 거래처 포털 초대 메일의 계정으로 로그인해 주세요.')
+      : null);
 
   return (
     <div className="w-full max-w-md mx-auto px-4 py-8">
@@ -67,10 +73,10 @@ export default function PortalLoginPage() {
           </p>
         </div>
 
-        {errorMsg && (
+        {activeError && (
           <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-xl flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300">
             <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-            <span className="leading-relaxed">{errorMsg}</span>
+            <span className="leading-relaxed">{activeError}</span>
           </div>
         )}
 

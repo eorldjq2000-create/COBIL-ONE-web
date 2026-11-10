@@ -2,16 +2,15 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
-import { isPortalClaim } from '@/lib/portal/portalClaim';
+import type { User } from '@supabase/supabase-js';
+import { getSupabaseClient } from '@/lib/v2/supabase';
+import { getAccessToken, signOut } from '@/lib/v2/auth';
 import { isPortalPagePath, portalLoginPath } from '@/lib/portal/portalRouteGuard.logic';
-import { fetchPortalMe, portalLogout } from '@/lib/portal/client/portalApi';
 import type { PortalMeResponse } from '@/lib/portal/client/types';
 
-interface PortalContextValue {
+export interface PortalContextValue {
   user: User | null;
-  me: PortalMeResponse | null;
+  me: (PortalMeResponse & Record<string, any>) | null;
   loading: boolean;
   error: string | null;
   refreshMe: () => Promise<void>;
@@ -22,31 +21,60 @@ const PortalContext = createContext<PortalContextValue | null>(null);
 
 export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [me, setMe] = useState<PortalMeResponse | null>(null);
+  const [me, setMe] = useState<(PortalMeResponse & Record<string, any>) | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const router = useRouter();
   const pathname = usePathname();
 
-  const loadMe = useCallback(async () => {
+  const loadMe = useCallback(async (tokenOverride?: string) => {
     try {
-      const data = await fetchPortalMe();
-      setMe(data);
+      let token = tokenOverride;
+      if (!token) {
+        token = (await getAccessToken()) ?? undefined;
+      }
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const res = await fetch('/api/v2/portal/me', { headers });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          try {
+            await signOut();
+          } catch {
+            // ignore
+          }
+          setUser(null);
+          setMe(null);
+          setError('NOT_PORTAL_ACCOUNT');
+          return;
+        }
+        throw new Error('FAILED_TO_LOAD_PORTAL_PROFILE');
+      }
+      const data = await res.json();
+      const normalizedMe: PortalMeResponse & Record<string, any> = {
+        name: data.name || data.party_name || '',
+        email: data.email || '',
+        client_name: data.client_name || data.party_name || '',
+        seller: data.seller || { name: data.company_name || '' },
+        settings: data.settings || { show_ledger: true },
+        ...data,
+      };
+      setMe(normalizedMe);
       setError(null);
     } catch {
       setMe(null);
+      setError('FAILED_TO_LOAD_PROFILE');
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   const handleLogout = useCallback(async () => {
     try {
-      await portalLogout();
-    } catch {
-      // ignore
-    }
-    try {
-      await signOut(auth);
+      await signOut();
     } catch {
       // ignore
     }
@@ -57,44 +85,39 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   }, [pathname, router]);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      if (!fbUser) {
-        setUser(null);
-        setMe(null);
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const idTokenResult = await fbUser.getIdTokenResult();
-        const hasPortalClaim = isPortalClaim(idTokenResult.claims);
-
-        if (!hasPortalClaim) {
-          // Block internal staff token from accessing portal
-          await signOut(auth);
+    let unsubscribe = () => {};
+    try {
+      const auth = getSupabaseClient().auth;
+      const { data } = auth.onAuthStateChange(async (_event, session) => {
+        if (!session?.user) {
           setUser(null);
           setMe(null);
-          setError('NOT_PORTAL_ACCOUNT');
           setLoading(false);
-          const loginTarget = portalLoginPath(pathname);
-          router.replace(loginTarget);
           return;
         }
+        setUser(session.user);
+        await loadMe(session.access_token);
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
 
-        setUser(fbUser);
-        const meData = await fetchPortalMe();
-        setMe(meData);
-        setError(null);
-      } catch {
-        setUser(null);
-        setMe(null);
-      } finally {
+      void auth.getSession().then(async ({ data: initial }) => {
+        if (!initial?.session?.user) {
+          setUser(null);
+          setMe(null);
+          setLoading(false);
+          return;
+        }
+        setUser(initial.session.user);
+        await loadMe(initial.session.access_token);
+      }).catch(() => {
         setLoading(false);
-      }
-    });
+      });
+    } catch {
+      setLoading(false);
+    }
 
     return () => unsubscribe();
-  }, [pathname, router]);
+  }, [loadMe]);
 
   // Route protection for portal
   useEffect(() => {
@@ -119,7 +142,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       me,
       loading,
       error,
-      refreshMe: loadMe,
+      refreshMe: () => loadMe(),
       logout: handleLogout,
     }),
     [user, me, loading, error, loadMe, handleLogout]
@@ -131,7 +154,14 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 export function usePortal() {
   const ctx = useContext(PortalContext);
   if (!ctx) {
-    throw new Error('usePortal must be used within a PortalProvider');
+    return {
+      user: null,
+      me: null,
+      loading: false,
+      error: null,
+      refreshMe: async () => {},
+      logout: async () => {},
+    } as PortalContextValue;
   }
   return ctx;
 }
