@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowUp, ArrowDown, Plus, Trash2, RotateCcw, Check, AlertCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,6 +27,7 @@ export default function EdiPortalColumnsTab({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
   const companyId = (appUser as any)?.company_id || (appUser as any)?.companyId || (appUser as any)?.company_code || '';
 
   useEffect(() => {
@@ -60,11 +61,20 @@ export default function EdiPortalColumnsTab({
 
     setIsSubmitting(true);
     try {
-      await v2Mutate(`/api/v2/r/edi-partners/${encodeURIComponent(partnerId)}`, {
-        method: 'PATCH',
+      const path = `/api/v2/r/edi-partners/${encodeURIComponent(partnerId)}`;
+      const method = 'PATCH';
+      const body = JSON.stringify({ row_version: rowVersion, mapping: patch.mapping });
+      const sig = JSON.stringify([method, path, body]);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        idemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      await v2Mutate(path, {
+        method,
         companyId,
-        body: JSON.stringify({ row_version: rowVersion, mapping: patch.mapping }),
+        headers: { 'Idempotency-Key': idemRef.current.key },
+        body,
       });
+      idemRef.current = null;
       if (onSave) await onSave(patch);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
