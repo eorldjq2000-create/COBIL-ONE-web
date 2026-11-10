@@ -21,6 +21,7 @@ export const gates = [
   { name: 'lint', cmd: 'npm run lint' },
   { name: 'i18n', cmd: 'npm run check-i18n' },
   { name: 'line-guard', cmd: 'node scripts/harness/line-guard.mjs' },
+  { name: 'test-collection', cmd: 'node scripts/harness/test-collection-guard.mjs' },
   { name: 'audit', cmd: 'node scripts/harness/audit-guard.mjs' },
   { name: 'secret', cmd: 'node scripts/harness/secret-guard.mjs' },
   { name: 'portal-auth-points', cmd: 'node scripts/harness/portal-auth-points.mjs' },

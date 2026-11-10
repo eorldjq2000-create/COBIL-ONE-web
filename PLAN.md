@@ -1,43 +1,38 @@
 ---
-intent: "PGR24-ISCR — '준비 중'으로 막힌 재고 입출고 생성 화면과 지점 간 이동 화면을 기존 v2 재고 API 로 실제 연결하고, 시스템설정 메뉴를 권한 있는 사람에게만 보이게 한다(핵심 경로 E2E 3종의 전제)."
+intent: "PGR34-TCG — 어느 시험 설정에도 수집되지 않는 시험 파일을 잡는 하네스 게이트(test-collection-guard). 11-10 에 새 시험 12개가 tests/ui·tests/finance 에 있어 한 번도 안 돌았는데 레인 보고는 모두 PASS 였다."
 risk: medium
-bundle: "핵심 경로 E2E(stock-flow·branch-transfer·login-menu)가 기다리는 화면 3건을 한 계약으로."
 owns:
-  - "src/utils/permissions/**"
-  - "src/locales/en.json"
-  - "src/locales/ko.json"
-  - src/components/warehouse/TransactionsContent.tsx
-  - src/components/warehouse/BranchTransferContent.tsx
-  - src/components/warehouse/StockMovementForm*.tsx
-  - src/components/warehouse/BranchTransferForm*.tsx
-  - src/components/warehouse/__tests__/**
-  - src/hooks/warehouse/**
-  - src/components/sidebar/SidebarFooterNav.tsx
-  - src/components/sidebar/__tests__/**
-  - src/i18n/**
-  - REPORT_PGR24-ISCR.md
-owns_source: "클로드 확인(11-09 20:30) — TransactionsContent.tsx:9 와 BranchTransferContent.tsx:12 가 WarehousePending('준비 중')만 그림. 서버 POST /api/v2/inventory/movements(src/app/api/v2/inventory/movements/route.ts:5)·stock-receipts 존재. SidebarFooterNav.tsx:68-79 가 시스템설정 메뉴를 권한 확인 없이 그림(E2E 검수). 핵심 경로 E2E 시험 tests/e2e/critical(레인 pgr22-e2ecp)의 기대 실패 지점 stock-flow:28·branch-transfer:16·login-menu:23."
-verify: "npx tsc --noEmit && npx vitest run && npx vitest run -c vitest.ui.config.mts"
-attempt: 2
-prior_failure:
-  - "1차: v2Mutate 에 companyId 를 안 넘겨 실서버 400 — UI 시험이 x-company-id 를 단언하지 않아 거짓 통과. i18n 키를 import 안 되는 새 파일(src/i18n/warehouseMessages.ts)에 넣음 — 실제 사전은 src/locales/*.json. 시스템설정 메뉴가 hasPermission 대신 역할 직접 비교."
+  - "scripts/harness/test-collection-guard.mjs"
+  - "scripts/harness/test-collection-guard.test.mjs"
+  - "scripts/harness/test-collection-baseline.json"
+  - "scripts/harness.mjs"
+  - "REPORT_PGR34-TCG.md"
+owns_source: "클로드 확인(11-10 13:30) — 통합 1223566d. 게이트 등록부 scripts/harness.mjs:21-40(name/cmd 배열), 래칫 선례 scripts/harness/firebase-ratchet.mjs + firebase-baseline.json. 시험 설정 11개: vitest.config.mts, vitest.ui.config.mts, vitest.pg.config.mts, vitest.rules.config.mts, vitest.storage-rules.config.mts, vitest.lot-emu.config.mts, vitest.ratelimit-emu.config.mts, apps/admin/vitest.config.mts, apps/admin/vitest.auth-ui.config.mts, tests/shell/vitest.config.mts, playwright.config.ts. 클로드 실측: vitest list --filesOnly --json -c 설정파일 이 file 절대경로 배열을 준다. git ls-files 시험 파일 3108개."
+verify: "test -s REPORT_PGR34-TCG.md && npx tsc --noEmit"
+attempt: 1
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 설계 문서는 읽지 마라. 비밀값 출력 금지.
-**기능을 지우거나 503 으로 바꾸거나 시험 경로를 피하게 해서 통과시키는 것 금지(사장님 지시). 서버 API 는 바꾸지 마라 — 화면을 기존 API 에 맞춘다. API 가 부족하면 파일:줄과 필요한 것을 REPORT 에 적고 그 부분만 남긴다.**
+포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이.
+**검사를 끄거나 기준선을 부풀려 통과시키는 것 금지. 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
 
 ## 할 일
-1. **실패하는 UI 시험 먼저**(src/components/warehouse/__tests__, src/components/sidebar/__tests__): (a) 입출고 화면에서 품목·창고·수량·유형(입고/출고) 입력 → 저장 버튼 → POST /api/v2/inventory/movements 가 멱등키 헤더와 함께 1회 호출되고 성공 후 목록이 다시 불러와진다, 수량 0·음수·빈 품목은 전송하지 않는다 (b) 지점 이동 화면에서 출발·도착 지점·품목·수량 입력 → 1회 호출, 같은 지점 선택은 막는다, 연타해도 1회 (c) 시스템설정 메뉴는 설정 권한이 없는 지점 직원에게 안 보이고 회사 관리자에게 보인다.
-2. 화면 구현: 역할·라벨로 찾을 수 있게(label 연결, button 이름) 하고, i18n 사전(ko·en)에 문구 추가. 엑셀 붙여넣기·오프라인 동기화는 이번 범위 밖 — 그 부분만 '준비 중' 안내를 남기되 입력 폼은 실제로 동작해야 한다.
-3. 메뉴 권한은 기존 권한 훅(사이드바의 다른 메뉴가 쓰는 것)을 재사용. 서버가 막는 것과 별개로 화면에서도 숨긴다.
-4. 검증: verify 원문 요약 줄을 REPORT 최종 검증 절에. 가능하면 레인 A:/lanes/pgr22-e2ecp 의 tests/e2e/critical 3 spec 이 이 화면에서 어디까지 가는지 메모(실행 환경이 없으면 미실행으로).
+1. **실패하는 시험 먼저** scripts/harness/test-collection-guard.test.mjs(node 로 바로 실행, assert 사용, 외부 프로세스 없음): 순수 함수 `findUncollected(allTestFiles, collectedFiles)` 와 `judge(uncollected, baseline)` 를 import 해서
+   - (a) 수집 목록에 없는 파일만 돌려준다(경로 구분자 \ 와 /, 대소문자 드라이브 문자 A: 와 a: 를 같게 본다).
+   - (b) 기준선에 있는 파일은 통과, 기준선에 없는 새 미수집 파일이 1개라도 있으면 실패하고 그 경로를 메시지에 넣는다.
+   - (c) 기준선에 있던 파일이 이제 수집되면(또는 지워지면) 통과하고 "기준선에서 빼라" 안내를 낸다(래칫 — 늘지만 않게).
+   - (d) .test.mjs·.test.js 처럼 node 로 직접 돌리는 스크립트 시험(scripts/harness/*.test.mjs 등)은 대상에서 뺀다 — 대상은 `.test.ts`·`.test.tsx`·`.spec.ts`·`.spec.tsx` 만.
+2. scripts/harness/test-collection-guard.mjs:
+   - 대상 파일 = `git ls-files` 중 1-(d) 확장자.
+   - 수집 파일 = 위 owns_source 의 vitest 설정 10개 각각 `npx vitest list --filesOnly --json -c <설정>` 결과의 file 합집합 + `npx playwright test --list --reporter=json -c playwright.config.ts` 의 파일 목록(이 명령이 실패하면 tests/e2e 아래 *.spec.ts 를 수집된 것으로 보고 REPORT 에 그 사실을 적는다). 설정 하나가 실패하면 게이트 실패(조용히 건너뛰기 금지).
+   - 기준선 scripts/harness/test-collection-baseline.json = 지금 통합 브랜치에서 실제로 미수집인 파일 목록 그대로(첫 실행 결과). 파일 수와 목록 원문을 REPORT 에. 이 목록을 줄이는 일은 이번 범위가 아니다.
+   - 출력: `[Test Collection] PASS: 미수집 N개(기준선 N개)` 또는 `FAIL: 새 미수집 파일 …`. 실패 시 종료 코드 1.
+3. scripts/harness.mjs:21-40 게이트 배열에 `{ name: 'test-collection', cmd: 'node scripts/harness/test-collection-guard.mjs' }` 를 line-guard 바로 뒤에 추가.
+4. 깨뜨려서 검증: 임시로 tests/ui/__tcg_probe.test.tsx(내용 `import { it } from 'vitest'; it('x', () => {});`)를 만들고 `git add -N` 한 뒤 게이트 → FAIL 원문을 REPORT 에, 그 파일을 지우고 `git reset -q -- tests/ui/__tcg_probe.test.tsx` 한 뒤 다시 → PASS 원문.
+5. 검증: `node scripts/harness/test-collection-guard.test.mjs`, `node scripts/harness/test-collection-guard.mjs`. 소요 시간도 REPORT 에.
 
-## 보정 (attempt 2) — 이 절만 하면 된다. 원인은 클로드가 확정했다
-1. **실패하는 시험 먼저**: (a) 폼 POST 시험 3곳(입고·출고·이동)에 `request.headers.get('x-company-id') === '11111111-1111-4111-8111-111111111111'`(목 /me 의 소속 회사 id — 시험 파일의 목에서 확인) 단언과 POST 건수 `filter(...).length === 1` 단언 (b) 입력 검증을 `it.each` 3건으로: 빈 품목+수량 5 / 품목+수량 0 / 품목+수량 -1 — 각각 POST 0건 (c) `Number.isFinite` 검사: 수량 '1e309' → POST 0건 (d) TransactionsContent·BranchTransferContent 시험에 "저장 성공 → /api/v2/r/stock-movements GET 횟수 증가 + 새 행 표시".
-2. `src/components/warehouse/StockMovementForm.tsx:47-64` 와 `BranchTransferForm.tsx:52-61`: `const scope = useWarehouseScope()`(src/hooks/warehouse/useWarehouseScope.tsx:23-41 — 경계 안에서 상속)를 부르고 v2Mutate 에 `companyId: scope.companyId, branchId: scope.branchId` 를 넘긴다. `!scope.enabled` 면 제출 버튼 비활성. **v2 클라이언트(src/lib/v2/client.ts)가 회사를 자동으로 고르게 고치는 것 금지(공용·owns 밖).**
-3. 멱등키 재사용: 같은 입력으로 재제출(응답 실패 후 재클릭)하면 같은 키를 쓰도록 폼에 useRef 로 키를 보관하고, 성공하거나 입력이 바뀔 때만 새로 만든다. v2Mutate 가 키를 받는 옵션이 있으면 그것을 쓰고, 없으면 이 항목은 REPORT 에 "남은 일"로(클라이언트 수정 금지). 시험: 첫 POST 가 네트워크 오류 → 재클릭 → 두 요청의 Idempotency-Key 같음.
-4. `src/components/sidebar/SidebarFooterNav.tsx:26-32` 를 `hasPermission(appUser, 'canManageSettings')`(`import { hasPermission } from '@/utils/permissions'` — 정의 src/utils/permissions/clientPermissions.ts:65)로. 기존 시험 3건(__tests__/SidebarFooterNav.ui.test.tsx:48-110) 그대로 통과해야 한다.
-5. 번역 키 15개(입출고 관리·입고 등록·재고 이동 실행 등 — 새 파일에서 t() 로 쓰는 키 전부)를 `src/locales/ko.json`·`src/locales/en.json` 에 추가하고, 아무도 import 하지 않는 `src/i18n/warehouseMessages.ts` 를 지운다(죽은 파일 정리 — 기능 삭제 아님).
-6. 검증: tsc, 단위 전체, UI 전체, `node scripts/check_i18n.js`(또는 package.json 의 i18n 검사 스크립트). 요약 줄 원문을 REPORT 에. **금지: 시험의 가짜 fetch 가 헤더 없이도 201 을 주는 구조 유지 — 헤더 없으면 400 을 돌려주게 목을 바꿔라.**
+## 금지
+- 기존 시험 파일 이동·삭제, vitest·playwright 설정 파일 수정.
+- 기준선에 4번 시험용 파일을 넣는 것, 기준선 손으로 지어내기(첫 실행 원문 그대로).
+- scripts/harness.mjs:21-40 의 다른 게이트 순서·명령 변경.
