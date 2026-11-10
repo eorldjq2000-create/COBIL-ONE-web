@@ -31,6 +31,7 @@ export function ParcelTrackingModal(props: ParcelTrackingModalProps) {
     handleTrack,
     handleManualConfirm,
     openOfficialSite,
+    carrierList,
   } = useParcelTracking(props);
 
   return (
@@ -55,13 +56,23 @@ export function ParcelTrackingModal(props: ParcelTrackingModalProps) {
           onChange={(e) => setCourier(e.target.value)}
           className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"
         >
-          <option value="cjlogistics">{t.courierCj}</option>
-          <option value="epost">{t.courierPost}</option>
-          <option value="lotte">{t.courierLotte}</option>
-          <option value="hanjin">{t.courierHanjin}</option>
-          <option value="logen">{t.courierLogen}</option>
-          <option value="dhl">{t.courierDhl}</option>
-          <option value="fedex">{t.courierFedex}</option>
+          {carrierList && carrierList.length > 0 ? (
+            carrierList.map((c) => (
+              <option key={c.id || c.code} value={c.code.toLowerCase()}>
+                {c.code}
+              </option>
+            ))
+          ) : (
+            <>
+              <option value="cjlogistics">{t.courierCj}</option>
+              <option value="epost">{t.courierPost}</option>
+              <option value="lotte">{t.courierLotte}</option>
+              <option value="hanjin">{t.courierHanjin}</option>
+              <option value="logen">{t.courierLogen}</option>
+              <option value="dhl">{t.courierDhl}</option>
+              <option value="fedex">{t.courierFedex}</option>
+            </>
+          )}
         </select>
         <input
           type="text"

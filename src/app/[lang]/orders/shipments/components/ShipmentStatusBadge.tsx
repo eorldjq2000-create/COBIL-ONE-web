@@ -7,6 +7,9 @@ const BADGE_BASE = 'px-2.5 py-1 text-xs font-semibold rounded-full border';
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   READY: { label: '출하준비', cls: 'bg-indigo-50 text-indigo-600 border-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400' },
+  PLANNED: { label: '출하계획', cls: 'bg-indigo-50 text-indigo-600 border-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400' },
+  INSTRUCTED: { label: '지시완료', cls: 'bg-blue-50 text-blue-600 border-blue-100 dark:bg-blue-500/10 dark:text-blue-400' },
+  PICKED: { label: '피킹완료', cls: 'bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400' },
   PARTIAL_SHIPPED: { label: '부분출하', cls: 'bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400' },
   SHIPPED: { label: '출하완료', cls: 'bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400' },
   DELIVERED: { label: '배송완료', cls: 'bg-teal-50 text-teal-600 border-teal-100 dark:bg-teal-500/10 dark:text-teal-400' },
@@ -31,7 +34,8 @@ export function ShipmentStatusBadge({ shipment }: { shipment: any }) {
 
   // 리터럴 t() 로 둬야 i18n 추출·동적 호출 래칫에 걸리지 않는다
   const labels: Record<string, string> = {
-    READY: t('출하준비'), PARTIAL_SHIPPED: t('부분출하'), SHIPPED: t('출하완료'),
+    READY: t('출하준비'), PLANNED: t('출하계획'), INSTRUCTED: t('지시완료'),
+    PICKED: t('피킹완료'), PARTIAL_SHIPPED: t('부분출하'), SHIPPED: t('출하완료'),
     DELIVERED: t('배송완료'), CANCELED: t('취소'), CANCELLED: t('취소'),
   };
 

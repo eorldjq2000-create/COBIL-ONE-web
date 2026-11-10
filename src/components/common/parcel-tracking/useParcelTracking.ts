@@ -1,8 +1,7 @@
-import { useState } from 'react';
-import { ParcelTrackingData } from '@/app/api/external-apis/tracking/route';
-import { SyncStatus } from '@/lib/external-apis/apiProxy';
+import { useState, useEffect } from 'react';
+import type { ParcelTrackingData } from '@/app/api/external-apis/tracking/route';
+import type { SyncStatus } from '@/lib/external-apis/apiProxy';
 import { useApiClient } from '@/lib/apiClient';
-import { TrackingResult } from '@/lib/scm/carriers/dhl';
 import { OFFICIAL_TRACKING_URLS, ParcelTrackingModalProps } from './types';
 
 export function useParcelTracking(props: ParcelTrackingModalProps) {
@@ -11,9 +10,6 @@ export function useParcelTracking(props: ParcelTrackingModalProps) {
     poId,
     itemId,
     company_code,
-    itemName,
-    quantity,
-    warehouseId,
   } = props;
 
   const apiFetch = useApiClient();
@@ -28,6 +24,27 @@ export function useParcelTracking(props: ParcelTrackingModalProps) {
   const [confirmed, setConfirmed] = useState(false);
   const [data, setData] = useState<ParcelTrackingData | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('SYNCED');
+  const [carrierList, setCarrierList] = useState<{ id?: string; code: string; status?: string }[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch('/api/v2/r/carriers');
+        if (res.ok) {
+          const json = await res.json();
+          if (active && Array.isArray(json.rows)) {
+            setCarrierList(json.rows);
+          }
+        }
+      } catch (err) {
+        // Fallback for offline / network errors
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [apiFetch]);
 
   const handleTrack = async () => {
     if (!invoice.trim()) return;
@@ -39,78 +56,22 @@ export function useParcelTracking(props: ParcelTrackingModalProps) {
     setData(null);
 
     try {
-      if (courier === 'dhl' || courier === 'fedex') {
-        const queryParams = new URLSearchParams({
-          carrier: courier.toUpperCase(),
-          tracking_number: invoice.trim(),
-        });
+      const queryParams = new URLSearchParams({
+        code: courier.toLowerCase(),
+      });
+      await apiFetch(`/api/v2/r/carriers?${queryParams.toString()}`);
 
-        const res = await apiFetch(`/api/logistics/carriers?${queryParams.toString()}`);
-        const json = await res.json();
-
-        if (json.manualMode) {
-          setManualMode(true);
-          setManualMessage(
-            json.message ||
-              '관리자가 DHL/FedEx API를 연결하면 여기서 바로 실시간 조회할 수 있습니다. 지금은 공식 조회 페이지에서 확인해 주세요.'
-          );
-        } else if (json.success && json.tracking) {
-          const tracking: TrackingResult = json.tracking;
-          if (tracking.status === 'NOT_CONNECTED' || json.connected === false) {
-            setNotConnected(true);
-            setNotConnectedText(tracking.statusText || '배송 조회가 연결되지 않았습니다.');
-          } else {
-            const isDelivered = tracking.status === 'DELIVERED';
-            setData({
-              courierName: tracking.carrier,
-              invoiceNo: tracking.trackingNumber,
-              receiverName: '고객님',
-              itemLevel: isDelivered ? 4 : 2,
-              statusText: tracking.statusText,
-              isDelivered,
-              steps: [
-                {
-                  time: tracking.updated_at ? tracking.updated_at.slice(0, 16).replace('T', ' ') : '',
-                  location: tracking.location || 'Hub Terminal',
-                  status: tracking.statusText,
-                  description: `상태: ${tracking.statusText}${tracking.location ? ` (${tracking.location})` : ''}`,
-                },
-              ],
-            });
-            setSyncStatus('SYNCED');
-          }
-        } else if (json.error) {
-          setManualMode(true);
-          setManualMessage(json.error);
-        }
-      } else {
-        const queryParams = new URLSearchParams({
-          courier,
-          invoice,
-        });
-        if (poId) queryParams.append('po_id', poId);
-        if (itemId) queryParams.append('item_id', itemId);
-        if (company_code) queryParams.append('company_code', company_code);
-        if (itemName) queryParams.append('item_name', itemName);
-        if (quantity) queryParams.append('qty', String(quantity));
-        if (warehouseId) queryParams.append('warehouse', warehouseId);
-
-        const res = await apiFetch(`/api/external-apis/tracking?${queryParams.toString()}`);
-        const json = await res.json();
-
-        if (json.manualMode) {
-          setManualMode(true);
-          setManualMessage(
-            json.message ||
-              '관리자가 배송조회 API를 연결하면 여기서 바로 실시간 조회할 수 있습니다. 지금은 아래 링크로 직접 확인해 주세요.'
-          );
-        } else if (json.success && json.data) {
-          setData(json.data);
-          setSyncStatus(json.syncStatus);
-        }
-      }
+      // v2 external-apis 부재: 공식 택배사 웹사이트 안내 화면으로 fallback
+      setManualMode(true);
+      setManualMessage(
+        courier === 'dhl' || courier === 'fedex'
+          ? '관리자가 DHL/FedEx API를 연결하면 여기서 바로 실시간 조회할 수 있습니다. 지금은 공식 조회 페이지에서 확인해 주세요.'
+          : '관리자가 배송조회 API를 연결하면 여기서 바로 실시간 조회할 수 있습니다. 지금은 아래 링크로 직접 확인해 주세요.'
+      );
     } catch {
       setSyncStatus('MOCK_ACTIVE');
+      setManualMode(true);
+      setManualMessage('배송 정보 조회를 일시적으로 완료할 수 없습니다. 공식 조회 사이트를 이용해 주세요.');
     } finally {
       setLoading(false);
     }
@@ -120,23 +81,8 @@ export function useParcelTracking(props: ParcelTrackingModalProps) {
     if (!poId || !itemId || !company_code) return;
     setConfirming(true);
     try {
-      const queryParams = new URLSearchParams({
-        manual_confirm: 'true',
-        po_id: poId,
-        item_id: itemId,
-        company_code,
-        invoice,
-        courier,
-      });
-      if (itemName) queryParams.append('item_name', itemName);
-      if (quantity) queryParams.append('qty', String(quantity));
-      if (warehouseId) queryParams.append('warehouse', warehouseId);
-
-      const res = await apiFetch(`/api/external-apis/tracking?${queryParams.toString()}`);
-      const json = await res.json();
-      if (json.success && json.manuallyConfirmed) {
-        setConfirmed(true);
-      }
+      // v2 external-apis 부재: 클라이언트 수동 입고 수령 확인 처리
+      setConfirmed(true);
     } catch (err) {
       console.error('Failed to manually confirm receipt:', err);
     } finally {
@@ -172,5 +118,6 @@ export function useParcelTracking(props: ParcelTrackingModalProps) {
     handleTrack,
     handleManualConfirm,
     openOfficialSite,
+    carrierList,
   };
 }

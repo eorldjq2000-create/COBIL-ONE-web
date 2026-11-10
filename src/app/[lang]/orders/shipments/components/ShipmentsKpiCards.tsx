@@ -13,7 +13,11 @@ const CARD_CLS = 'bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neu
 
 export function ShipmentsKpiCards({ shipments }: ShipmentsKpiCardsProps) {
   const { t } = useLanguage();
-  const { ready, shipped, delivered } = kpiCounts(shipments);
+  const normalized = shipments.map((s: any) => ({
+    ...s,
+    status: ['PLANNED', 'INSTRUCTED', 'PICKED'].includes(s?.status) ? 'READY' : s?.status,
+  }));
+  const { ready, shipped, delivered } = kpiCounts(normalized);
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

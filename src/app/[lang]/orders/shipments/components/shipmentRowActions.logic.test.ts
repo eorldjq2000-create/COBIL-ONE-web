@@ -1,5 +1,62 @@
-import { describe, it, expect } from 'vitest';
+// @vitest-environment jsdom
+import React from 'react';
+import { render, screen, waitFor, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getRowActions, actionErrorMessage, kpiCounts, LEGACY_READY_NO_LINES_MSG } from './shipmentRowActions.logic';
+import ShipmentsContent from './ShipmentsContent';
+import { subscribeScoped } from '@/lib/branch/clientScope';
+import { v2List } from '@/lib/v2/client';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+
+expect.extend({
+  toBeInTheDocument(received: any) {
+    const pass = received !== null && received !== undefined && (received.ownerDocument?.body?.contains(received) ?? false);
+    return {
+      pass,
+      message: () => `expected element to ${pass ? 'not ' : ''}be in document`,
+    };
+  },
+});
+
+declare module 'vitest' {
+  interface Assertion<T = any> {
+    toBeInTheDocument(): T;
+  }
+}
+
+vi.mock('@/contexts/LanguageContext', () => ({
+  useLanguage: () => ({ t: (k: string) => k, language: 'ko' }),
+}));
+
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({
+    appUser: { uid: 'u1', role: 'admin', company_code: 'COMP_A' },
+  }),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+}));
+
+vi.mock('@/components/common/SnapScrollContainer', () => ({
+  default: ({ children }: { children: React.ReactNode }) => React.createElement('div', null, children),
+}));
+
+vi.mock('./TradeComplianceEngine', () => ({
+  TradeComplianceEngine: () => React.createElement('div', { 'data-testid': 'compliance-engine' }),
+}));
+
+vi.mock('@/lib/branch/clientScope', () => ({
+  subscribeScoped: vi.fn(() => vi.fn()),
+}));
+
+vi.mock('@/lib/v2/client', () => ({
+  v2List: vi.fn().mockResolvedValue({ rows: [] }),
+}));
+
+vi.mock('@/hooks/v2/useV2Realtime', () => ({
+  useV2Realtime: vi.fn(),
+}));
 
 const hist = (status: string) => ({ status_history: [{ status: 'READY' }, { status }] });
 
@@ -34,3 +91,46 @@ describe('kpiCounts', () => {
     expect(kpiCounts(list)).toEqual({ ready: 1, shipped: 2, delivered: 1 });
   });
 });
+
+describe('ShipmentsContent v2 migration', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('ShipmentsContent 컴포넌트 마운트 시 Firestore 구독 함수가 호출되지 않고 v2List가 호출된다', async () => {
+    render(React.createElement(ShipmentsContent));
+    expect(subscribeScoped).not.toHaveBeenCalled();
+    expect(v2List).toHaveBeenCalledWith('shipments', expect.anything(), expect.anything());
+  });
+
+  it('Supabase Realtime 신호 수신 시 출하 목록이 갱신되어 최신 송장 번호가 렌더링된다', async () => {
+    let realtimeCb: (() => void) | null = null;
+    vi.mocked(useV2Realtime).mockImplementation((_cc, _tables, cb) => {
+      realtimeCb = cb as () => void;
+      return null;
+    });
+    vi.mocked(v2List).mockResolvedValue({
+      rows: [
+        {
+          id: 'shp-1',
+          document_no: 'SHP-20261110-0001',
+          status: 'READY',
+        },
+      ],
+      limit: 200,
+      offset: 0,
+    });
+
+    render(React.createElement(ShipmentsContent));
+    if (realtimeCb) {
+      await act(async () => {
+        (realtimeCb as any)();
+      });
+    }
+
+    await waitFor(() => {
+      expect(screen.getByText('SHP-20261110-0001')).toBeInTheDocument();
+    });
+  });
+});
+

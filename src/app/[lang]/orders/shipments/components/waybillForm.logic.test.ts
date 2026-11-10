@@ -1,4 +1,8 @@
-import { describe, it, expect } from 'vitest';
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook, act, waitFor } from '@testing-library/react';
+import { apiFetch } from '@/lib/apiClient';
+import { useParcelIssue } from './parcel/useParcelIssue';
 import {
   validateWaybillForm,
   buildWaybillPayload,
@@ -28,17 +32,9 @@ describe('waybillForm.logic - validateWaybillForm', () => {
       expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '----', boxes: 1 }).errors.tracking_number).toBe(MSG_INVALID_TRACKING_NO);
     });
 
-    it('번호 한글 포함', () => {
-      expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '송장번호12345', boxes: 1 }).errors.tracking_number).toBe(MSG_INVALID_TRACKING_NO);
-    });
-
-    it('번호 7자 (8자 미만)', () => {
-      expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '1234567', boxes: 1 }).errors.tracking_number).toBe(MSG_INVALID_TRACKING_NO);
-    });
-
-    it('번호 21자 (20자 초과)', () => {
-      expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '123456789012345678901', boxes: 1 }).errors.tracking_number).toBe(MSG_INVALID_TRACKING_NO);
-    });
+    it('번호 한글 포함', () => { expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '송장번호12345', boxes: 1 }).errors.tracking_number).toBe(MSG_INVALID_TRACKING_NO); });
+    it('번호 7자 (8자 미만)', () => { expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '1234567', boxes: 1 }).errors.tracking_number).toBe(MSG_INVALID_TRACKING_NO); });
+    it('번호 21자 (20자 초과)', () => { expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '123456789012345678901', boxes: 1 }).errors.tracking_number).toBe(MSG_INVALID_TRACKING_NO); });
 
     it('번호 하이픈 포함 정상 입력은 허용 및 유효 판정', () => {
       const r = validateWaybillForm({ carrier: 'CJ', tracking_number: '1234-5678-90', boxes: 1 });
@@ -64,12 +60,10 @@ describe('waybillForm.logic - validateWaybillForm', () => {
       expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '12345678', boxes: 0 }).errors.boxes).toBe(MSG_INVALID_BOXES);
       expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '12345678', boxes: '0' }).errors.boxes).toBe(MSG_INVALID_BOXES);
     });
-
     it('boxes 소수 (숫자 또는 문자열)', () => {
       expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '12345678', boxes: 1.5 }).errors.boxes).toBe(MSG_INVALID_BOXES);
       expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '12345678', boxes: '2.5' }).errors.boxes).toBe(MSG_INVALID_BOXES);
     });
-
     it('boxes 정상 정수 (1~99)', () => {
       expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '12345678', boxes: 1 }).valid).toBe(true);
       expect(validateWaybillForm({ carrier: 'CJ', tracking_number: '12345678', boxes: '10' }).valid).toBe(true);
@@ -122,3 +116,81 @@ describe('waybillForm.logic - getDisplayWaybills (구형 문서 표시)', () => 
     expect(getDisplayWaybills(null)).toEqual([]);
   });
 });
+
+vi.mock('@/lib/apiClient', () => ({ apiFetch: vi.fn() }));
+vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ t: (k: string) => k }) }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
+
+describe('useParcelIssue (v2 endpoints)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('useParcelIssue가 GET /api/v2/r/parcel-contracts를 호출하여 유효한 택배 계약 목록을 불러온다', async () => {
+    vi.mocked(apiFetch).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        rows: [{ id: 'contract-1', carrier_code: 'CJ', status: 'ACTIVE', approval: 'APPROVED' }],
+      }),
+    } as any);
+
+    renderHook(() => useParcelIssue({ id: 'ship-123' }, { role: 'admin' }));
+
+    await waitFor(() => {
+      expect(apiFetch).toHaveBeenCalledWith('/api/v2/r/parcel-contracts');
+    });
+  });
+
+  it('택배 발행 클릭 시 POST /api/v2/logistics/parcel로 요청하여 202 Accepted를 반환받는다', async () => {
+    vi.mocked(apiFetch).mockImplementation(async (url: string) => {
+      if (url === '/api/v2/r/parcel-contracts') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            rows: [{ id: 'c-uuid-1', carrier_code: 'CJ', status: 'ACTIVE', approval: 'APPROVED' }],
+          }),
+        } as any;
+      }
+      if (url.startsWith('/api/v2/r/parcel-issues')) {
+        return { ok: true, status: 200, json: async () => ({ rows: [{ id: 'i-1', status: 'RESOLVED' }] }) } as any;
+      }
+      if (url === '/api/v2/logistics/parcel') {
+        return {
+          ok: true,
+          status: 202,
+          json: async () => ({ success: true, message: 'ACCEPTED' }),
+        } as any;
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as any;
+    });
+
+    const { result } = renderHook(() =>
+      useParcelIssue({ id: 'ship-123' }, { role: 'admin' })
+    );
+
+    await waitFor(() => {
+      expect(result.current.status).toBe('ready');
+    });
+
+    const sampleForm = {
+      carrier_code: 'CJ',
+      recipient: { name: '홍길동', phone: '010-1234-5678', zip: '12345', address: '서울시 강남구', address_detail: '101호' },
+      boxes: '1', size: 'S' as const, weight_kg: '', item_name: '테스트 품목', fare_type: 'CREDIT' as const, memo: '',
+    };
+
+    await act(async () => {
+      await result.current.issue(sampleForm);
+    });
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/v2/logistics/parcel',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('contract_id'),
+      })
+    );
+  });
+});
+

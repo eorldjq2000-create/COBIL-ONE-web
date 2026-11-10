@@ -8,14 +8,33 @@ import { useLanguage } from "@/contexts/LanguageContext";
 let cachedProfile: DocumentProfile | null = null;
 let fetchPromise: Promise<DocumentProfile | null> | null = null;
 
+export function resetDocumentProfileCacheForTest(): void {
+  cachedProfile = null;
+  fetchPromise = null;
+}
+
 export async function fetchDocumentProfileCached(): Promise<DocumentProfile | null> {
   if (cachedProfile) return cachedProfile;
   if (fetchPromise) return fetchPromise;
-  fetchPromise = fetch("/api/companies/profile")
+  fetchPromise = fetch("/api/v2/me")
     .then(async (res) => {
       if (!res.ok) return null;
       const data = await res.json();
-      cachedProfile = data.profile || null;
+      const meProfile = data?.profile;
+      const comp = meProfile?.company || data?.company;
+      const settings = meProfile?.settings || data?.settings;
+      if (!comp && !settings && !data?.company_name) return null;
+      const profile: DocumentProfile = {
+        company_name: comp?.name || data?.company_name || "",
+        biz_no: comp?.biz_no || comp?.code || data?.biz_no,
+        ceo_name: comp?.ceo_name || data?.ceo_name,
+        address: comp?.address || data?.address,
+        phone: comp?.phone || data?.phone,
+        email: comp?.email || data?.email,
+        logo_data_url: settings?.company_logo || data?.logo_data_url,
+        seal_data_url: settings?.stamp_url || data?.seal_data_url,
+      };
+      cachedProfile = profile;
       return cachedProfile;
     })
     .catch(() => null)
