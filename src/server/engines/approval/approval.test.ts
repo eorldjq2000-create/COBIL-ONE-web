@@ -64,6 +64,29 @@ describe('Approval Engine Unit Tests', () => {
     };
     expect(ActApprovalSchema.safeParse(invalidAction).success).toBe(false);
   });
+
+  it('ActApprovalSchema: comment 앞뒤 공백 trim 검증', () => {
+    const parsed = ActApprovalSchema.safeParse({
+      instance_id: '123e4567-e89b-12d3-a456-426614174000',
+      action: 'APPROVE',
+      comment: '  가  ',
+      expected_version: 1,
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.comment).toBe('가');
+    }
+  });
+
+  it('ActApprovalSchema: comment 1001자 실패', () => {
+    const res = ActApprovalSchema.safeParse({
+      instance_id: '123e4567-e89b-12d3-a456-426614174000',
+      action: 'APPROVE',
+      comment: 'a'.repeat(1001),
+      expected_version: 1,
+    });
+    expect(res.success).toBe(false);
+  });
 });
 
 describe('W4 strict approval contracts', () => {

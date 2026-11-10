@@ -28,7 +28,7 @@ describe('W4 F manual journal HTTP + PostgreSQL', () => {
     expect((await result.json()).rows).toHaveLength(0);
   });
 
-  it.each(['empty', 'unbalanced', 'both', 'zero', 'negative', 'overflow', 'foreign', 'expired', 'unknown'])
+  it.each(['empty', 'unbalanced', 'both', 'zero', 'negative', 'overflow', 'foreign', 'expired', 'unknown', 'not-yet-valid'])
   ('rejects %s without header, line, or successful idempotency record', async (variant) => {
     expect(POST).toBeTypeOf('function');
     const body = journalBody(env);
@@ -41,6 +41,14 @@ describe('W4 F manual journal HTTP + PostgreSQL', () => {
     if (variant === 'foreign') body.lines[0].account_id = env.accounts.bCashId;
     if (variant === 'expired') await env.admin.query('UPDATE app.account SET valid_to=$1 WHERE id=$2',
       ['2026-11-01', env.accounts.cashId]);
+    let origValidFrom: unknown = null;
+    if (variant === 'not-yet-valid') {
+      const orig = await env.admin.query('SELECT valid_from FROM app.account WHERE id=$1', [env.accounts.cashId]);
+      origValidFrom = orig.rows[0].valid_from;
+      const postingDate = (body as any).header?.posting_date ?? (body as any).posting_date;
+      await env.admin.query('UPDATE app.account SET valid_from=($1::date + 1) WHERE id=$2',
+        [postingDate, env.accounts.cashId]);
+    }
     const input = variant === 'unknown' ? { ...body, company_id: env.seed.companyBId } : body;
     const before = await counts(env);
     const res = await POST(request(env, 'POST', 'journal-entries', input));
@@ -49,6 +57,8 @@ describe('W4 F manual journal HTTP + PostgreSQL', () => {
     expect(await counts(env)).toEqual(before);
     if (variant === 'expired') await env.admin.query('UPDATE app.account SET valid_to=NULL WHERE id=$1',
       [env.accounts.cashId]);
+    if (variant === 'not-yet-valid') await env.admin.query('UPDATE app.account SET valid_from=$1 WHERE id=$2',
+      [origValidFrom, env.accounts.cashId]);
   });
 
   it('authenticates and authorizes before a write', async () => {

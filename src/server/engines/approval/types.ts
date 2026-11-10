@@ -16,7 +16,7 @@ export type SubmitApprovalInput = z.infer<typeof SubmitApprovalSchema>;
 export const ActApprovalSchema = z.object({
   instance_id: Uuid,
   action: z.enum(['APPROVE', 'REJECT', 'WITHDRAW']),
-  comment: z.string().max(1000).optional(),
+  comment: z.string().trim().max(1000).optional(),
   expected_version: Version.optional(),
 }).strict();
 
