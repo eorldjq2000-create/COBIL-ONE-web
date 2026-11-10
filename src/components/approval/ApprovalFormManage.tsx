@@ -1,13 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Settings as SettingsIcon, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/common/confirm/useConfirm';
-import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query } from 'firebase/firestore';
 
 import { FormItem, DEFAULT_FORMS } from './form-manage/types';
 import { ApprovalFormCard } from './form-manage/ApprovalFormCard';
@@ -21,59 +19,81 @@ export default function ApprovalFormManage() {
   const { appUser } = useAuth();
 
   const [forms, setForms] = useState<FormItem[]>(DEFAULT_FORMS);
-  const [loading, setLoading] = useState(false);
+  const [_loading, setLoading] = useState(false);
   const [previewForm, setPreviewForm] = useState<FormItem | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditLineModal, setShowEditLineModal] = useState<FormItem | null>(null);
 
-  // Firestore 실시간 바인딩
-  useEffect(() => {
+  // v2 API 조회 (approval-definitions)
+  const fetchForms = useCallback(async () => {
     if (!appUser?.company_code) return;
     setLoading(true);
 
-    const q = query(collection(db, "Companies", appUser.company_code, "ApprovalForms"));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const dbForms: FormItem[] = snapshot.docs.map((docSnap) => ({
-          id: docSnap.id,
-          ...docSnap.data()
-        })) as FormItem[];
+    try {
+      const res = await fetch('/api/v2/r/approval-definitions', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-company-id': appUser.company_code,
+        },
+      });
 
-        if (dbForms.length > 0) {
-          setForms(dbForms);
-        } else {
-          setForms(DEFAULT_FORMS);
-        }
-        setLoading(false);
-      },
-      (error) => {
-        console.error(error);
-        setLoading(false);
+      if (!res.ok) {
+        throw new Error(t('결재 양식 조회 실패'));
       }
-    );
 
-    return () => unsubscribe();
-  }, [appUser?.company_code]);
+      const data = await res.json();
+      const rows: any[] = data.rows || [];
 
-  // 삭제 핸들러
+      if (rows.length > 0) {
+        const dbForms: FormItem[] = rows.map((row) => {
+          const defaultMatch = DEFAULT_FORMS.find(
+            (df) => df.id === row.code?.toLowerCase() || df.doc_type === row.document_type
+          );
+          return {
+            id: row.id,
+            title: row.code || defaultMatch?.title || row.document_type,
+            doc_type: row.document_type,
+            desc: defaultMatch?.desc || `${row.document_type} 기본 결재 양식 (v${row.version_no})`,
+            is_active: row.status !== 'CANCELLED',
+            default_approval_line: defaultMatch?.default_approval_line || [],
+            ...(row as any),
+          };
+        });
+        setForms(dbForms);
+      } else {
+        setForms(DEFAULT_FORMS);
+      }
+    } catch (err) {
+      console.error(err);
+      setForms(DEFAULT_FORMS);
+    } finally {
+      setLoading(false);
+    }
+  }, [appUser?.company_code, t]);
+
+  useEffect(() => {
+    fetchForms();
+  }, [fetchForms]);
+
+  // v2 삭제 핸들러 (cancel)
   const handleDeleteForm = async (formId: string) => {
     if (!(await confirm({ message: t('이 결재 양식을 삭제하시겠습니까?'), danger: true }))) return;
 
     try {
-      const res = await fetch('/api/approval/forms', {
+      const res = await fetch(`/api/v2/r/approval-definitions/${encodeURIComponent(formId)}/cancel`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'DELETE',
-          formId
-        })
+        headers: {
+          'Content-Type': 'application/json',
+          'x-company-id': appUser?.company_code || '',
+        },
       });
 
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || t('삭제 실패'));
 
       toast.success(t('양식이 삭제되었습니다.'));
+      await fetchForms();
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || t('삭제 실패'));
@@ -122,12 +142,14 @@ export default function ApprovalFormManage() {
       <ApprovalFormCreateModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
+        onSuccess={fetchForms}
       />
 
       {/* 결재선 편집 모달 */}
       <ApprovalFormEditLineModal
         form={showEditLineModal}
         onClose={() => setShowEditLineModal(null)}
+        onSuccess={fetchForms}
       />
     </div>
   );
