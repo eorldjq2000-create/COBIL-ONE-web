@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { auth } from '@/lib/firebase';
+import { signOut } from '@/lib/v2/auth';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
@@ -57,8 +57,8 @@ export function DashboardContent() {
     return (
       <UnassignedUserState
         t={t}
-        onSignOut={() => {
-          if (auth) auth.signOut();
+        onSignOut={async () => {
+          await signOut();
           window.location.href = '/login';
         }}
       />

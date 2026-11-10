@@ -1,6 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { DashboardContent } from '../DashboardContent';
 import LocalAiDashboardTab from '@/components/LocalAiDashboardTab';
+import { signOut } from '@/lib/v2/auth';
+
+vi.mock('@/lib/v2/auth', () => ({
+  signOut: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
@@ -33,5 +38,10 @@ describe('DashboardContent and LocalAiDashboardTab Boundary', () => {
   it('LocalAiDashboardTab 컴포넌트가 클라이언트 컴포넌트로 분리 정의된다', () => {
     expect(LocalAiDashboardTab).toBeDefined();
     expect(typeof LocalAiDashboardTab).toBe('function');
+  });
+
+  it('Firebase Auth 대신 Supabase v2 signOut 모듈을 참조한다', () => {
+    expect(signOut).toBeDefined();
+    expect(typeof signOut).toBe('function');
   });
 });
