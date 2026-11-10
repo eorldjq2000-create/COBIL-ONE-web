@@ -15,14 +15,20 @@ export default function DocEditModal({ doc, onClose, onSuccess }: Props) {
   const write = useV2Mutation('doc-documents', scope.context);
   const [title, setTitle] = useState(doc.title);
   const [failed, setFailed] = useState(false);
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   return <ModalPortal><div role="dialog" aria-modal="true" aria-label={t('문서 정보 수정')}
     className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
     <form className="bg-white dark:bg-neutral-900 rounded-xl p-6 space-y-3" onSubmit={async event => {
       event.preventDefault();
       const value = z.string().trim().min(1).max(2000).safeParse(title);
       if (!scope.ready || !value.success || doc.status !== 'ACTIVE' || write.loading) return;
-      try { await write.mutate({ title: value.data, row_version: doc.row_version }, { id: doc.id, method: 'PATCH' }); onSuccess(); }
-      catch { setFailed(true); }
+      try {
+        await write.mutate(
+          { title: value.data, row_version: doc.row_version },
+          { id: doc.id, method: 'PATCH', headers: { 'Idempotency-Key': idempotencyKey } }
+        );
+        onSuccess();
+      } catch { setFailed(true); }
     }}>
       <h2>{t('문서 정보 수정')}</h2>
       <label>{t('제목')}<input required maxLength={2000} value={title} disabled={doc.status !== 'ACTIVE'} onChange={event => setTitle(event.target.value)} className="border p-2" /></label>

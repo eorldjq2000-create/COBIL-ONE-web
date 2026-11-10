@@ -26,7 +26,10 @@ export function useDocLibrary() {
     if (!scope.ready || doc.status !== 'ACTIVE' || write.loading) return;
     setActionError(false);
     try {
-      await write.mutate({ from: 'ACTIVE', to: 'ARCHIVED' }, { id: doc.id, action: 'transition' });
+      await write.mutate(
+        { from: 'ACTIVE', to: 'ARCHIVED' },
+        { id: doc.id, action: 'transition', headers: { 'Idempotency-Key': `archive-${doc.id}-${doc.row_version}` } }
+      );
       await documents.refetch();
     } catch { setActionError(true); }
   };
@@ -34,7 +37,10 @@ export function useDocLibrary() {
     if (!scope.ready || write.loading || !confirm('이 문서를 취소하시겠습니까?')) return;
     setActionError(false);
     try {
-      await write.mutate({ reason: '사용자 문서 취소' }, { id: doc.id, action: 'cancel' });
+      await write.mutate(
+        { reason: '사용자 문서 취소' },
+        { id: doc.id, action: 'cancel', headers: { 'Idempotency-Key': `cancel-${doc.id}-${doc.row_version}` } }
+      );
       await documents.refetch();
     } catch { setActionError(true); }
   };
