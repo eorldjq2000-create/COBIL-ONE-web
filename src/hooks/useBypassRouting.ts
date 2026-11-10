@@ -1,7 +1,9 @@
- "use client";
+"use client";
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { useApiClient } from "@/lib/apiClient";
 
 export interface BypassRequest {
   work_order_id: string;
@@ -14,9 +16,13 @@ export interface BypassRequest {
 }
 
 export function useBypassRouting() {
+  const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const [loading, setLoading] = useState(false);
 
-  const handleBypassRequest = async (data: BypassRequest): Promise<{ success: boolean; reason?: string; error?: string }> => {
+  const handleBypassRequest = async (
+    data: BypassRequest
+  ): Promise<{ success: boolean; reason?: string; error?: string }> => {
     if (!data.reason_code) {
       toast.error("예외 사유 코드를 필수로 선택해야 합니다.");
       return { success: false, reason: "INVALID_INPUT" };
@@ -31,40 +37,58 @@ export function useBypassRouting() {
     }
 
     setLoading(true);
-    const token = localStorage.getItem("cobil_auth_token") || "";
+    const companyCode =
+      appUser?.company_code ||
+      (typeof window !== "undefined"
+        ? localStorage.getItem("cobil_company_id") || ""
+        : "");
+    const idempotencyKey =
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `idem-${Date.now()}`;
 
     try {
-      const res = await fetch("/api/scm", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          action: "BYPASS_ROUTE",
-          payload: {
+      const res = await apiFetch(
+        `/api/v2/r/routings/${encodeURIComponent(data.work_order_id)}/transition`,
+        {
+          method: "POST",
+          headers: {
+            "x-company-id": companyCode,
+            "Idempotency-Key": idempotencyKey,
+          },
+          body: JSON.stringify({
+            from: "IN_PROGRESS",
+            to: "BYPASS_APPROVED",
             bypassData: {
               ...data,
-              requested_at: new Date().toISOString()
-            }
-          }
-        })
-      });
+              requested_at: new Date().toISOString(),
+            },
+          }),
+        }
+      );
 
-      const resData = await res.json();
+      const resData = await res.json().catch(() => ({}));
 
-      if (res.ok && resData.success) {
-        toast.success("우회 공정 라우팅이 작업자 고유서명과 함께 최종 승인되었습니다.");
+      if (res.ok) {
+        toast.success(
+          "우회 공정 라우팅이 작업자 고유서명과 함께 최종 승인되었습니다."
+        );
         return { success: true };
       } else {
-        if (resData.reason !== 'NO_PIN_SET') {
-          toast.error(resData.error || "우회 승인 처리 실패");
+        if (resData?.reason !== "NO_PIN_SET") {
+          toast.error(
+            resData?.error?.message || resData?.error || "우회 승인 처리 실패"
+          );
         }
-        return { success: false, reason: resData.reason, error: resData.error };
+        return {
+          success: false,
+          reason: resData?.reason || resData?.error?.code,
+          error: resData?.error?.message || resData?.error,
+        };
       }
-    } catch (err) {
+    } catch (err: any) {
       toast.error("서버 통신 오류가 발생했습니다.");
-      return { success: false, reason: "NETWORK_ERROR" };
+      return { success: false, reason: "NETWORK_ERROR", error: err?.message };
     } finally {
       setLoading(false);
     }
@@ -72,6 +96,6 @@ export function useBypassRouting() {
 
   return {
     loading,
-    handleBypassRequest
+    handleBypassRequest,
   };
 }
