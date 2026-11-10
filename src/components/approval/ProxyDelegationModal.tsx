@@ -41,12 +41,15 @@ export default function ProxyDelegationModal({ isOpen, onClose }: ProxyDelegatio
     e.preventDefault();
     const targetUid = proxyUid || candidates[0]?.uid;
     if (!targetUid) return;
+    const targetStaff = candidates.find((c) => c.uid === targetUid);
     setSubmitting(true);
     const ok = await createDelegation({
       proxy_uid: targetUid,
+      delegate_id: targetUid,
       start_date: startDate,
       end_date: endDate,
       reason,
+      proxy_name: targetStaff?.user_name,
     });
     setSubmitting(false);
     if (ok) {
@@ -135,24 +138,30 @@ export default function ProxyDelegationModal({ isOpen, onClose }: ProxyDelegatio
               <p className="text-xs text-neutral-400 py-2">{t("현재 설정된 대결 위임 내역이 없습니다.")}</p>
             ) : (
               <div className="space-y-2 max-h-48 overflow-y-auto">
-                {delegations.map((del) => (
-                  <div key={del.id} className="p-2.5 bg-white dark:bg-neutral-800 rounded-xl border border-gray-200 dark:border-neutral-700 flex items-center justify-between text-xs">
-                    <div>
-                      <p className="font-bold text-gray-900 dark:text-white">{del.proxy_name}</p>
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center gap-1 mt-0.5">
-                        <Calendar className="w-3 h-3" /> {del.start_date} ~ {del.end_date}
-                      </p>
-                      <p className="text-[11px] text-neutral-400 mt-0.5">{del.reason}</p>
+                {delegations.map((del) => {
+                  const displayName =
+                    del.proxy_name ||
+                    staff.find((s) => s.uid === (del.proxy_uid || del.delegate_id))?.user_name ||
+                    t("대리 결재자");
+                  return (
+                    <div key={del.id} className="p-2.5 bg-white dark:bg-neutral-800 rounded-xl border border-gray-200 dark:border-neutral-700 flex items-center justify-between text-xs">
+                      <div>
+                        <p className="font-bold text-gray-900 dark:text-white">{displayName}</p>
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center gap-1 mt-0.5">
+                          <Calendar className="w-3 h-3" /> {del.start_date} ~ {del.end_date}
+                        </p>
+                        <p className="text-[11px] text-neutral-400 mt-0.5">{del.reason}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => revokeDelegation(del.id)}
+                        className="px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3 h-3" /> {t("취소")}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => revokeDelegation(del.id)}
-                      className="px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition flex items-center gap-1"
-                    >
-                      <Trash2 className="w-3 h-3" /> {t("취소")}
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
