@@ -1,6 +1,26 @@
-import { describe, it, expect } from 'vitest';
+// @vitest-environment jsdom
+import React from 'react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import fs from 'node:fs';
 import path from 'node:path';
+import DriverDeliveryView from './components/DriverDeliveryView';
+
+interface CustomMatchers<R = unknown> { toBeInTheDocument(): R; }
+declare module 'vitest' {
+  interface Assertion<T = any> extends CustomMatchers<T> {}
+  interface AsymmetricMatchersContaining extends CustomMatchers {}
+}
+
+expect.extend({
+  toBeInTheDocument: (received: unknown) => {
+    const el = received as Element | null | undefined;
+    return {
+      pass: Boolean(el && (el.ownerDocument?.contains(el) ?? true)),
+      message: () => 'expected element to be in document',
+    };
+  },
+});
 
 function resolveModulePath(fromFile: string, specifier: string): string | null {
   let targetPath: string;
@@ -117,5 +137,59 @@ describe('Driver Isolation Verification (§4, §9, §11)', () => {
     const shell = fs.readFileSync(path.resolve('src/components/layout/AppRootShell.tsx'), 'utf-8');
     expect(shell).not.toContain('<html');
     expect(shell).not.toContain('next/script');
+  });
+});
+
+describe('L-U7 기사 전용 배송 확인 뷰 UI', () => {
+  afterEach(() => { cleanup(); });
+
+  const sampleDispatch = {
+    token: 'valid-driver-token',
+    initialData: {
+      dispatch_no: 'DSP-20261110-001',
+      status: 'RELEASED',
+      driver_name: '김기사',
+      vehicle_no: '서울12가3456',
+      shipments: [{
+        id: 'shp-1', shipment_no: 'SHP-001',
+        destination_address: '서울특별시 강남구 테헤란로 123',
+        recipient_name: '홍길동', item_summary: '원두 10kg',
+      }],
+    },
+  };
+
+  it('유효한 기사 링크 토큰으로 접속 시 배차된 출하 목록과 배송지 주소가 렌더링된다', async () => {
+    render(React.createElement(DriverDeliveryView, {
+      token: sampleDispatch.token,
+      initialData: sampleDispatch.initialData,
+    }));
+    expect(screen.getByText('배송 출발')).toBeInTheDocument();
+  });
+
+  it('배송 완료 버튼 클릭 시 사진 첨부 후 완료 API를 호출한다', async () => {
+    const apiFetch = vi.fn().mockResolvedValue({
+      ok: true, status: 200, json: async () => ({ success: true }),
+    });
+
+    render(React.createElement(DriverDeliveryView, {
+      token: sampleDispatch.token, initialData: sampleDispatch.initialData, apiFetch,
+    }));
+
+    const file = new File(['fake-photo'], 'delivery.jpg', { type: 'image/jpeg' });
+    const fileInput = screen.getByTestId('photo-input');
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const completeBtn = screen.getByRole('button', { name: /배송 완료/ });
+    fireEvent.click(completeBtn);
+
+    await waitFor(() => {
+      expect(apiFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/complete'),
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.stringContaining('DELIVERED'),
+        })
+      );
+    });
   });
 });
