@@ -6,39 +6,66 @@ import { Activity, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { collection, query, onSnapshot, orderBy, limit } from "firebase/firestore";
 import { hasPermission } from "@/utils/permissions";
-import { db } from "@/lib/firebase";
+import { v2Fetch } from "@/lib/v2/client";
+
+interface DowntimeEventRow {
+  id: string;
+  equipment_id?: string;
+  started_at?: string;
+  ended_at?: string | null;
+  reason_code?: string;
+  loss_seconds?: number;
+}
+
+interface DowntimeEventsResponse {
+  rows: DowntimeEventRow[];
+  limit: number;
+  offset: number;
+}
 
 export default function MicroStopChart() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const [data, setData] = useState<any[]>([]);
+  const [data, setData] = useState<Array<{ time: string; loss_seconds: number }>>([]);
+  const canView = hasPermission(appUser, 'canViewProduction') || hasPermission(appUser, 'canWriteProduction');
 
   useEffect(() => {
-    if (!appUser?.company_code || !(hasPermission(appUser, 'canViewProduction') || hasPermission(appUser, 'canWriteProduction'))) return;
-    const q = query(
-      collection(db, "Companies", appUser.company_code, "MicroStops"),
-      orderBy("created_at", "desc"),
-      limit(12)
-    );
+    const companyCode = appUser?.company_code;
+    if (!companyCode || !canView) return;
 
-    const unsubscribe = onSnapshot(q, (snap) => {
-      const docs = snap.docs.map(d => {
-        const dData = d.data();
-        return {
-          time: dData.time || new Date().toLocaleTimeString("ko-KR", { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' }),
-          loss_seconds: Number(dData.loss_seconds || 0),
-        };
-      }).reverse();
-      setData(docs);
-    }, (err) => {
-      console.error("MicroStops sync error:", err);
-      toast.error(t('데이터를 불러오지 못했습니다'));
-    });
+    let isMounted = true;
+    const fetchDowntimes = async () => {
+      try {
+        const res = await v2Fetch<DowntimeEventsResponse>('/api/v2/r/downtime-events?limit=12', {
+          companyId: companyCode,
+        });
+        if (!isMounted) return;
+        const docs = (res?.rows || []).map((d) => {
+          const started = d.started_at ? new Date(d.started_at) : new Date();
+          const ended = d.ended_at ? new Date(d.ended_at) : started;
+          const lossSeconds = d.loss_seconds !== undefined
+            ? Number(d.loss_seconds)
+            : Math.max(0, Math.round((ended.getTime() - started.getTime()) / 1000));
+          return {
+            time: started.toLocaleTimeString("ko-KR", { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' }),
+            loss_seconds: lossSeconds,
+          };
+        }).reverse();
+        setData(docs);
+      } catch (err) {
+        console.error("MicroStops sync error:", err);
+        if (isMounted) toast.error(t('데이터를 불러오지 못했습니다'));
+      }
+    };
 
-    return () => unsubscribe();
-  }, [appUser?.company_code]);
+    fetchDowntimes();
+    const interval = setInterval(fetchDowntimes, 10000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [appUser?.company_code, canView]);
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-6 shadow-sm space-y-4">

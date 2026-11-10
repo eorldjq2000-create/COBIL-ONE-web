@@ -4,33 +4,31 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Package, TrendingUp, Users, Calendar, ArrowRight, Building2 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useApiClient } from "@/lib/apiClient";
+import { useAuth } from "@/contexts/AuthContext";
+import { v2Fetch } from "@/lib/v2/client";
 import { toast } from "sonner";
 import BranchMultiSelect from "@/components/common/BranchMultiSelect";
-import { toBranchesParam } from "@/components/common/branchMultiSelect.logic";
 
 interface TopClient { clientName: string; amount: number; }
 interface OrderStats {
-  totalAmount: number | null;
-  newCount: number;
-  newClients: number;
-  pending: number;
-  topClients: TopClient[] | null;
-  salesHidden?: boolean;
+  totalAmount: number | null; newCount: number; newClients: number;
+  pending: number; topClients: TopClient[] | null; salesHidden?: boolean;
+}
+interface DashboardAnalyticsResponse {
+  sales?: { month_total: string; month_count: number; new_count: number };
+  top_parties?: Array<{ party_id: string; party_name: string; amount: string }>;
+  production?: { in_progress: number; total: number; pct: number };
+  approvals?: { pending: number }; parties?: { new_this_month: number };
+  sales_hidden?: boolean;
 }
 
 export default function OrdersDashboardContent({ lang }: { lang: string }) {
   const { t, formatCurrency } = useLanguage();
-  const apiFetch = useApiClient();
-
+  const { appUser, currentViewBranchId } = useAuth();
   const [loading, setLoading] = useState(true);
   const [selectedBranches, setSelectedBranches] = useState<string[]>([]);
   const [stats, setStats] = useState<OrderStats>({
-    totalAmount: 0,
-    newCount: 0,
-    newClients: 0,
-    pending: 0,
-    topClients: [],
+    totalAmount: 0, newCount: 0, newClients: 0, pending: 0, topClients: [],
   });
 
   useEffect(() => {
@@ -38,13 +36,19 @@ export default function OrdersDashboardContent({ lang }: { lang: string }) {
     const fetchStats = async () => {
       setLoading(true);
       try {
-        const param = toBranchesParam(selectedBranches);
-        const url = "/api/dashboard/stats" + (param ? "?branches=" + encodeURIComponent(param) : "");
-        const res = await apiFetch(url);
-        if (!res.ok) throw new Error("Failed to fetch dashboard stats");
-        const data = await res.json();
-        if (isMounted && data.orders) {
-          setStats(data.orders);
+        const companyId = appUser?.company_code || undefined;
+        const branchId = selectedBranches.length === 1 ? selectedBranches[0] : (currentViewBranchId || undefined);
+        const data = await v2Fetch<DashboardAnalyticsResponse>('/api/v2/analytics/dashboard', { companyId, branchId });
+        if (isMounted) {
+          const isSalesHidden = Boolean(data.sales_hidden);
+          setStats({
+            totalAmount: isSalesHidden ? null : (data.sales?.month_total ? Number(data.sales.month_total) : 0),
+            newCount: data.sales?.month_count ?? data.sales?.new_count ?? 0,
+            newClients: data.parties?.new_this_month ?? 0,
+            pending: data.approvals?.pending ?? 0,
+            topClients: isSalesHidden ? null : (data.top_parties ?? []).map(p => ({ clientName: p.party_name, amount: Number(p.amount || 0) })),
+            salesHidden: isSalesHidden,
+          });
         }
       } catch {
         if (isMounted) toast.error(t("수주 대시보드 통계를 불러오지 못했습니다."));
@@ -54,7 +58,7 @@ export default function OrdersDashboardContent({ lang }: { lang: string }) {
     };
     fetchStats();
     return () => { isMounted = false; };
-  }, [apiFetch, selectedBranches, t]);
+  }, [appUser?.company_code, currentViewBranchId, selectedBranches]);
 
   const formatCount = (n: number) => new Intl.NumberFormat().format(n);
 
