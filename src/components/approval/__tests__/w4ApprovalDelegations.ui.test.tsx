@@ -102,7 +102,7 @@ describe('useProxyDelegations v2 migration', () => {
       }
 
       return new Response(JSON.stringify({ error: `Unhandled request: ${method} ${url}` }), {
-        status: 404,
+        status: 400,
         headers: { 'Content-Type': 'application/json' },
       });
     });
@@ -121,7 +121,7 @@ describe('useProxyDelegations v2 migration', () => {
     vi.unstubAllGlobals();
   });
 
-  it('should create and revoke proxy delegation via v2 r/approval-delegations', async () => {
+  it('should create proxy delegation via v2 r/approval-delegations', async () => {
     const { result } = renderHook(() => useProxyDelegations());
 
     await act(async () => {
@@ -133,21 +133,24 @@ describe('useProxyDelegations v2 migration', () => {
       });
     });
 
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v2/r/approval-delegations',
+      expect.objectContaining({ method: 'POST' })
+    );
+    expect(result.current.delegations[0].status).toBe('ACTIVE');
+  });
+
+  it('should revoke proxy delegation via v2 r/approval-delegations cancel endpoint', async () => {
+    const { result } = renderHook(() => useProxyDelegations());
+
     await act(async () => {
       await result.current.revokeDelegation('del-uuid-1');
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v2/r/approval-delegations',
-      expect.objectContaining({ method: 'POST' })
-    );
-
-    expect(fetchMock).toHaveBeenCalledWith(
       expect.stringMatching(/\/api\/v2\/r\/approval-delegations\/.*\/cancel/),
       expect.objectContaining({ method: 'POST' })
     );
-
-    expect(result.current.delegations[0].status).toBe('ACTIVE');
   });
 
   it('should render ProxyDelegationModal with active delegations and allow revocation', async () => {

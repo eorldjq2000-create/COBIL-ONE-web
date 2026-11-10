@@ -66,7 +66,7 @@ describe('F-U4: 예산 관리, 법인카드 & 경비 v2 전환 테스트', () =>
         return { ok: true, status: 200, json: async () => ({ success: true }) };
       }
 
-      return { ok: false, status: 404, json: async () => ({ error: 'Not Found' }) };
+      return { ok: false, status: 400, json: async () => ({ error: 'Not Found' }) };
     });
     vi.stubGlobal('fetch', fetchMock);
   });

@@ -86,7 +86,7 @@ describe('ApprovalFormManage (v2)', () => {
         return new Response(JSON.stringify({ success: true }), { status: 201 });
       }
 
-      return new Response(JSON.stringify({ error: 'NOT_FOUND' }), { status: 404 });
+      return new Response(JSON.stringify({ error: 'NOT_FOUND' }), { status: 400 });
     });
   });
 
