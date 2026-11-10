@@ -20,13 +20,23 @@ describe('approvalActions - createApprovalDocAction', () => {
 
   let fetchCalls: { url: string; options: any }[] = [];
 
+  const createMock = (customFn?: (count: number) => { ok: boolean; status: number; json: () => Promise<any> }) => {
+    let callCount = 0;
+    return vi.fn(async (url: string, options: any) => {
+      callCount++;
+      fetchCalls.push({ url, options });
+      const headers = options?.headers || {};
+      if (url !== '/api/v2/engines/approval/submit' || options?.method !== 'POST' || headers['x-company-id'] !== 'COMP_001') {
+        return { ok: false, status: 400, json: async () => ({ error: 'INVALID_REQUEST' }) };
+      }
+      return customFn ? customFn(callCount) : { ok: true, status: 200, json: async () => ({ success: true }) };
+    });
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
     fetchCalls = [];
-    vi.stubGlobal('fetch', vi.fn(async (url: string, options: any) => {
-      fetchCalls.push({ url, options });
-      return { ok: true, status: 200, json: async () => ({ success: true }) };
-    }));
+    vi.stubGlobal('fetch', createMock());
   });
 
   it('일반 기안(지출결의서): payload에 account_code "830"과 idempotency_key가 포함됨', async () => {
@@ -41,9 +51,10 @@ describe('approvalActions - createApprovalDocAction', () => {
     expect(result).toBe(true);
     expect(fetchCalls).toHaveLength(1);
     const call = fetchCalls[0];
-    expect(call.url).toBe('/api/approval/approve');
+    expect(call.url).toBe('/api/v2/engines/approval/submit');
+    expect(call.options.headers['x-company-id']).toBe('COMP_001');
     const body = JSON.parse(call.options.body);
-    expect(body.action).toBe('CREATE');
+    expect(body.document_type).toBe('EXPENSE_REPORT');
     const payload = body.payload;
     expect(payload.doc_type).toBe('지출결의서');
     expect(payload.title).toBe('사무용품 구입');
@@ -140,13 +151,9 @@ describe('approvalActions - createApprovalDocAction', () => {
     const confirmMock = vi.fn(() => true);
     vi.stubGlobal('confirm', confirmMock);
     if (typeof window !== 'undefined') window.confirm = confirmMock;
-    let callCount = 0;
-    vi.stubGlobal('fetch', vi.fn(async (url: string, options: any) => {
-      callCount++;
-      fetchCalls.push({ url, options });
-      if (callCount === 1) return { ok: false, status: 409, json: async () => ({ error: '예산 차단: 영업부 계정 한도 초과' }) };
-      return { ok: true, status: 200, json: async () => ({ success: true }) };
-    }));
+    vi.stubGlobal('fetch', createMock((count) => count === 1
+      ? { ok: false, status: 409, json: async () => ({ error: '예산 차단: 영업부 계정 한도 초과' }) }
+      : { ok: true, status: 200, json: async () => ({ success: true }) }));
     const formData: ApprovalFormData = {
       doc_type: '지출결의서', title: '한도 초과 지출', amount: '5000000', account_code: '813', department_id: 'dept_sales',
     };
@@ -161,10 +168,7 @@ describe('approvalActions - createApprovalDocAction', () => {
     const confirmMock = vi.fn(() => false);
     vi.stubGlobal('confirm', confirmMock);
     if (typeof window !== 'undefined') window.confirm = confirmMock;
-    vi.stubGlobal('fetch', vi.fn(async (url: string, options: any) => {
-      fetchCalls.push({ url, options });
-      return { ok: false, status: 409, json: async () => ({ error: '예산 차단: 영업부 계정 한도 초과' }) };
-    }));
+    vi.stubGlobal('fetch', createMock(() => ({ ok: false, status: 409, json: async () => ({ error: '예산 차단' }) })));
     const formData: ApprovalFormData = {
       doc_type: '지출결의서', title: '한도 초과 지출', amount: '5000000', account_code: '813', department_id: 'dept_sales',
     };
@@ -175,10 +179,9 @@ describe('approvalActions - createApprovalDocAction', () => {
   });
 
   it('200 응답 budget_check.level이 WARN이면 경고 토스트 표시', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string, options: any) => {
-      fetchCalls.push({ url, options });
-      return { ok: true, status: 200, json: async () => ({ success: true, budget_check: { level: 'WARN', scope: 'DEPARTMENT', projected_pct: 104.5 } }) };
-    }));
+    vi.stubGlobal('fetch', createMock(() => ({
+      ok: true, status: 200, json: async () => ({ success: true, budget_check: { level: 'WARN', scope: 'DEPARTMENT', projected_pct: 104.5 } })
+    })));
     const formData: ApprovalFormData = { doc_type: '지출결의서', title: '예산 경고 지출', amount: '200000', account_code: '813' };
     const result = await createApprovalDocAction(formData, mockApprovalLine, mockUser);
     expect(result).toBe(true);

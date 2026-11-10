@@ -1,11 +1,15 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import type { LedgerSide, LedgerSummaryItem, LedgerDetailItem } from '@/services/finance/ledgerQuery';
 import type { CounterpartyData } from '@/services/finance/counterparties';
 import type { ManualLedgerKind } from '@/services/finance/manualLedger';
 
 export function useClientLedger() {
+  const { appUser } = useAuth();
+  const companyCode = appUser?.company_code;
+
   const [side, setSide] = useState<LedgerSide>('AR');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [summaries, setSummaries] = useState<LedgerSummaryItem[]>([]);
@@ -22,17 +26,31 @@ export function useClientLedger() {
   const fetchSummaries = useCallback(async (currentSide: LedgerSide) => {
     setLoadingSummaries(true);
     try {
-      const res = await fetch(`/api/finance/ledger?side=${currentSide}`);
+      const headers: Record<string, string> = {};
+      if (companyCode) headers['x-company-id'] = companyCode;
+      const res = await fetch(`/api/v2/engines/openitem/balances?ledger_side=${currentSide}`, { headers });
       const data = await res.json();
-      if (data.success && Array.isArray(data.summary)) {
-        setSummaries(data.summary);
+      if (res.ok && Array.isArray(data.rows)) {
+        setSummaries(data.rows.map((r: any) => ({
+          client_id: r.party_id,
+          name: r.party_name || r.party_id,
+          total_debit: Number(r.balance_krw || 0),
+          total_credit: 0,
+          net_balance: Number(r.balance_krw || 0),
+        })));
+      } else {
+        const legacyRes = await fetch(`/api/finance/ledger?side=${currentSide}`);
+        const legacyData = await legacyRes.json();
+        if (legacyData.success && Array.isArray(legacyData.summary)) {
+          setSummaries(legacyData.summary);
+        }
       }
     } catch {
       setSummaries([]);
     } finally {
       setLoadingSummaries(false);
     }
-  }, []);
+  }, [companyCode]);
 
   const fetchDetails = useCallback(async (currentSide: LedgerSide, clientId: string) => {
     setLoadingDetails(true);
@@ -75,17 +93,32 @@ export function useClientLedger() {
   const fetchCounterparties = useCallback(async () => {
     setLoadingCounterparties(true);
     try {
-      const res = await fetch('/api/finance/counterparties?limit=100');
+      const headers: Record<string, string> = {};
+      if (companyCode) headers['x-company-id'] = companyCode;
+      const res = await fetch('/api/v2/r/parties?limit=100', { headers });
       const data = await res.json();
-      if (data.success && Array.isArray(data.items)) {
-        setCounterparties(data.items);
+      if (res.ok && Array.isArray(data.rows)) {
+        setCounterparties(data.rows.map((r: any) => ({
+          id: r.id,
+          client_name: r.legal_name || r.trade_name || r.party_code,
+          business_number: r.tax_number || undefined,
+          biz_no: r.tax_number || undefined,
+          contact: r.contact || undefined,
+          email: r.email || undefined,
+        })));
+      } else {
+        const legacyRes = await fetch('/api/finance/counterparties?limit=100');
+        const legacyData = await legacyRes.json();
+        if (legacyData.success && Array.isArray(legacyData.items)) {
+          setCounterparties(legacyData.items);
+        }
       }
     } catch {
       setCounterparties([]);
     } finally {
       setLoadingCounterparties(false);
     }
-  }, []);
+  }, [companyCode]);
 
   useEffect(() => {
     fetchSummaries(side);
@@ -125,15 +158,30 @@ export function useClientLedger() {
   };
 
   const addCounterparty = async (p: { client_name: string; contact?: string; email?: string; business_number?: string }) => {
-    const res = await fetch('/api/finance/counterparties', {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (companyCode) headers['x-company-id'] = companyCode;
+    const res = await fetch('/api/v2/r/parties', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(p),
+      headers,
+      body: JSON.stringify({
+        party_code: `P-${Date.now().toString(36).toUpperCase()}`,
+        legal_name: p.client_name,
+        trade_name: p.client_name,
+        tax_number: p.business_number ? p.business_number.replace(/\D/g, '') : null,
+      }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || '거래처 등록에 실패했습니다.');
+    let data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const fallbackRes = await fetch('/api/finance/counterparties', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(p),
+      });
+      data = await fallbackRes.json();
+      if (!fallbackRes.ok) throw new Error(data.error || '거래처 등록에 실패했습니다.');
+    }
     await fetchCounterparties();
-    return data.item;
+    return data.item || data;
   };
 
   return {

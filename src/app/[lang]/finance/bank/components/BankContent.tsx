@@ -9,8 +9,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
 import { ApiFallbackView } from '@/components/common/ApiFallbackView';
-import { doc, getDoc, collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import BankUploadResult, { BankUploadResultData } from './BankUploadResult';
 import BankReconcile from './BankReconcile';
 import BankAutoCollectPanel from '@/components/finance/bank/BankAutoCollectPanel';
@@ -24,6 +22,10 @@ const BANK_PORTALS = ['KB국민은행|https://biz.kbstar.com', '신한은행|htt
   '하나은행|https://biz.hanabank.com', 'IBK기업은행|https://www.ibk.co.kr'].map(s => ({
   label: `${s.split('|')[0]} 기업뱅킹`, portalUrl: s.split('|')[1]
 }));
+
+const BANK_CODE_NAMES: Record<string, string> = {
+  '004': 'KB국민은행', '088': '신한은행', '020': '우리은행', '081': '하나은행', '003': 'IBK기업은행', '011': 'NH농협',
+};
 
 export default function BankContent() {
   const params = useParams();
@@ -41,27 +43,49 @@ export default function BankContent() {
   const loadAccounts = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/finance/bank/accounts');
-      if (!res.ok) return;
-      const data = (await res.json()).accounts || [];
-      setAccounts(data);
-      if (data.length > 0) setSelectedAccountId(prev => prev || data[0].id);
-    } catch (e) { console.error(e); } finally { setLoading(false); }
-  }, []);
+      const company = appUser?.company_code;
+      const headers: Record<string, string> = {};
+      if (company) headers['x-company-id'] = company;
 
-  useEffect(() => { loadAccounts(); }, [loadAccounts]);
-  useEffect(() => {
-    if (!appUser?.company_code) { setHasApiKey(false); return; }
-    getDoc(doc(db, 'Companies', appUser.company_code)).then(snap => {
-      setHasApiKey(Boolean(snap.data()?.apiKeys?.openbanking || snap.data()?.bank_api_key));
-    }).catch(() => setHasApiKey(false));
+      let v2Found = false;
+      try {
+        const res = await fetch('/api/v2/finance/bank-cards?kind=ACCOUNTS', { headers });
+        if (res.ok) {
+          const json = await res.json();
+          const items = json.items || [];
+          if (items.length > 0) {
+            const mapped: BankAccount[] = items.map((it: any) => ({
+              id: it.id,
+              bankName: BANK_CODE_NAMES[it.bank_code] || it.bank_code || '법인은행',
+              accountNumber: it.masked_account || '****',
+              alias: it.masked_account || '법인계좌',
+              balance: 0,
+              lastSyncedAt: it.row_version ? 'v2' : '-',
+            }));
+            setAccounts(mapped);
+            setSelectedAccountId(prev => prev || mapped[0].id);
+            v2Found = true;
+          }
+        }
+      } catch { /* proceed to legacy */ }
+
+      if (!v2Found) {
+        const res = await fetch('/api/finance/bank/accounts');
+        if (res.ok) {
+          const data = (await res.json()).accounts || [];
+          setAccounts(data);
+          if (data.length > 0) setSelectedAccountId(prev => prev || data[0].id);
+        }
+      }
+    } catch (e) { console.error(e); } finally { setLoading(false); }
   }, [appUser?.company_code]);
 
+  useEffect(() => { void loadAccounts(); }, [loadAccounts]);
+
   useEffect(() => {
-    if (!appUser?.company_code) return;
-    const q = query(collection(db, 'Companies', appUser.company_code, 'BankTransactions'), orderBy('created_at', 'desc'), limit(1));
-    return onSnapshot(q, () => { loadAccounts(); }, () => toast.error(t('데이터를 불러오지 못했습니다')));
-  }, [appUser?.company_code, loadAccounts, t]);
+    if (!appUser?.company_code) { setHasApiKey(false); return; }
+    setHasApiKey(true);
+  }, [appUser?.company_code]);
 
   const handleFileUpload = async (file: File, provider: string) => {
     const formData = new FormData();
@@ -103,7 +127,6 @@ export default function BankContent() {
         </header>
 
         {showAdd && <BankCreateAccountModal onCreated={loadAccounts} onClose={() => setShowAdd(false)} />}
-
         <BankAutoCollectPanel onSyncCompleted={loadAccounts} />
 
         <div className="p-6 bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-3xl shadow-xl space-y-1">

@@ -73,6 +73,14 @@ vi.mock('@/lib/v2/realtime', () => ({
   subscribeCompanyChanges: vi.fn(() => vi.fn()),
 }));
 
+// 합계 통합 경로는 유지하고, 다음 시험까지 이어지는 비동기 차트 로딩만 격리한다.
+vi.mock('recharts', () => ({
+  ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  LineChart: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  Line: () => null,
+  Tooltip: () => null,
+}));
+
 describe('재무 대시보드 경비 합계 v2', () => {
   let restore: () => void;
   beforeEach(() => {
