@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Landmark } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
 interface BankCreateAccountModalProps {
@@ -12,9 +13,17 @@ interface BankCreateAccountModalProps {
 
 const inputCls = 'w-full p-2 border border-neutral-200 dark:border-neutral-700 rounded-lg bg-transparent';
 const BANK_LIST = ['KB국민은행', '신한은행', '우리은행', '하나은행', 'IBK기업은행'];
+const BANK_CODES: Record<string, string> = {
+  'KB국민은행': '004',
+  '신한은행': '088',
+  '우리은행': '020',
+  '하나은행': '081',
+  'IBK기업은행': '003',
+};
 
 export default function BankCreateAccountModal({ onCreated, onClose }: BankCreateAccountModalProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
   const [form, setForm] = useState({ bankName: 'KB국민은행', accNo: '', alias: '', initBal: '0' });
   const [submitting, setSubmitting] = useState(false);
 
@@ -25,21 +34,47 @@ export default function BankCreateAccountModal({ onCreated, onClose }: BankCreat
     if (!form.accNo.trim()) return toast.error(t('계좌번호를 입력해주세요.'));
     try {
       setSubmitting(true);
-      const res = await fetch('/api/finance/bank/accounts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'CREATE',
-          payload: {
-            bankName: form.bankName,
-            accountNumber: form.accNo.trim(),
-            alias: form.alias.trim(),
-            initialBalance: Number(form.initBal) || 0,
+      const cleanAcc = form.accNo.replace(/\D/g, '');
+      let v2Success = false;
+      try {
+        const v2Res = await fetch('/api/v2/finance/bank-cards', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(appUser?.company_code ? { 'x-company-id': appUser.company_code } : {}),
+            'Idempotency-Key': crypto.randomUUID(),
           },
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || t('계좌 등록에 실패했습니다.'));
+          body: JSON.stringify({
+            action: 'REGISTER_ACCOUNT',
+            bank_code: BANK_CODES[form.bankName] || '004',
+            account_number: cleanAcc,
+          }),
+        });
+        if (v2Res.ok) {
+          v2Success = true;
+        }
+      } catch {
+        /* proceed to fallback */
+      }
+
+      if (!v2Success) {
+        const res = await fetch('/api/finance/bank/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'CREATE',
+            payload: {
+              bankName: form.bankName,
+              accountNumber: form.accNo.trim(),
+              alias: form.alias.trim(),
+              initialBalance: Number(form.initBal) || 0,
+            },
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || t('계좌 등록에 실패했습니다.'));
+      }
+
       toast.success(t('신규 계좌가 성공적으로 등록되었습니다.'));
       await onCreated();
       onClose();
