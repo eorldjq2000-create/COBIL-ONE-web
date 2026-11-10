@@ -61,12 +61,19 @@ describe('F-U1: 원장 & 전표 & 결산 v2 전환 검증', () => {
       }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
 
-    if (url === '/api/v2/journal-entries' && method === 'POST') {
-      return new Response(JSON.stringify({
-        id: 'j0000000-0000-0000-0000-000000000001',
-        status: 'DRAFT',
-        row_version: '1',
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (url === '/api/v2/journal-entries') {
+      if (method === 'GET') {
+        return new Response(JSON.stringify({
+          items: [],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (method === 'POST') {
+        return new Response(JSON.stringify({
+          id: 'j0000000-0000-0000-0000-000000000001',
+          status: 'DRAFT',
+          row_version: '1',
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
     }
 
     if (url === '/api/v2/finance/periods' && method === 'POST') {
@@ -88,7 +95,7 @@ describe('F-U1: 원장 & 전표 & 결산 v2 전환 검증', () => {
       return new Response(JSON.stringify({ error: 'INVALID_ACTION' }), { status: 400 });
     }
 
-    return new Response(JSON.stringify({ error: 'NOT_FOUND' }), { status: 404 });
+    return new Response(JSON.stringify({ error: 'NOT_FOUND' }), { status: 400 });
   });
 
   beforeEach(() => {

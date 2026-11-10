@@ -47,14 +47,14 @@ describe('F-U2: 채권채무 미결 & 대손분석 (Aging, Client Ledger & Alloc
       // 목은 경로·메서드·x-company-id 헤더가 맞을 때만 성공을 돌려준다.
       if (!companyId || companyId !== 'TEST_COMPANY_123') {
         return new Response(JSON.stringify({ error: 'Missing or invalid x-company-id header' }), {
-          status: 401,
+          status: 400,
           headers: { 'Content-Type': 'application/json' },
         });
       }
 
       if (url.includes('/api/v2/engines/openitem/aging')) {
         if (method !== 'GET') {
-          return new Response(JSON.stringify({ error: 'Method Not Allowed' }), { status: 405 });
+          return new Response(JSON.stringify({ error: 'Method Not Allowed' }), { status: 400 });
         }
         return new Response(JSON.stringify({
           as_of: '2026-11-10',
@@ -81,7 +81,7 @@ describe('F-U2: 채권채무 미결 & 대손분석 (Aging, Client Ledger & Alloc
 
       if (url.includes('/api/v2/engines/openitem/run')) {
         if (method !== 'POST') {
-          return new Response(JSON.stringify({ error: 'Method Not Allowed' }), { status: 405 });
+          return new Response(JSON.stringify({ error: 'Method Not Allowed' }), { status: 400 });
         }
         return new Response(JSON.stringify({
           success: true,
@@ -92,7 +92,7 @@ describe('F-U2: 채권채무 미결 & 대손분석 (Aging, Client Ledger & Alloc
         });
       }
 
-      return new Response(JSON.stringify({ error: `Not Found: ${url}` }), { status: 404 });
+      return new Response(JSON.stringify({ error: `Not Found: ${url}` }), { status: 400 });
     });
 
     global.fetch = fetchMock;

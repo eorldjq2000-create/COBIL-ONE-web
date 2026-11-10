@@ -67,6 +67,11 @@ vi.mock('@/hooks/useApprovalPolicy', () => ({
   }),
 }));
 
+vi.mock('@/lib/apiClient', () => ({
+  useApiClient: () => (url: string, init?: RequestInit) => fetch(url, init),
+  apiFetch: (url: string, init?: RequestInit) => fetch(url, init),
+}));
+
 describe('W4 Approval Dashboard UI (v2)', () => {
   const fetchMock = vi.fn<typeof fetch>();
   let restoreAuth: () => void;
@@ -76,6 +81,9 @@ describe('W4 Approval Dashboard UI (v2)', () => {
     restoreAuth = setAuthProviderForTest(fakeAuth().provider);
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
+    window.fetch = fetchMock as any;
+    global.fetch = fetchMock as any;
+    (globalThis as any).fetch = fetchMock as any;
 
     // Safe getByText wrapper to support .not.toBeInTheDocument()
     originalGetByText = screen.getByText;
@@ -105,10 +113,10 @@ describe('W4 Approval Dashboard UI (v2)', () => {
       // 가짜 fetch 가 요청 내용과 상관없이 성공을 주는 시험 금지 — 목은 경로·메서드·x-company-id 헤더가 맞을 때만 성공을 돌려준다.
       if (url === '/api/v2/engines/approval/inbox' || url.startsWith('/api/v2/engines/approval/inbox?')) {
         if (method !== 'GET') {
-          return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }), { status: 405 });
+          return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }), { status: 400 });
         }
         if (companyId !== 'COMP-A') {
-          return new Response(JSON.stringify({ error: 'UNAUTHORIZED_COMPANY' }), { status: 401 });
+          return new Response(JSON.stringify({ error: 'UNAUTHORIZED_COMPANY' }), { status: 400 });
         }
         return new Response(JSON.stringify({
           rows: [
@@ -146,10 +154,10 @@ describe('W4 Approval Dashboard UI (v2)', () => {
 
       if (url.includes('/api/v2/r/approval-instances')) {
         if (method !== 'GET') {
-          return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }), { status: 405 });
+          return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }), { status: 400 });
         }
         if (companyId !== 'COMP-A') {
-          return new Response(JSON.stringify({ error: 'UNAUTHORIZED_COMPANY' }), { status: 401 });
+          return new Response(JSON.stringify({ error: 'UNAUTHORIZED_COMPANY' }), { status: 400 });
         }
         return new Response(JSON.stringify({
           rows: [],
@@ -158,7 +166,7 @@ describe('W4 Approval Dashboard UI (v2)', () => {
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
 
-      return new Response(JSON.stringify({ error: 'NOT_FOUND' }), { status: 404 });
+      return new Response(JSON.stringify({ error: 'NOT_FOUND' }), { status: 400 });
     });
 
     render(<ApprovalClientWrapper />);

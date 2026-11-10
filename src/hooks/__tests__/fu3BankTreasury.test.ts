@@ -20,25 +20,16 @@ vi.mock('@/contexts/LanguageContext', () => ({
 }));
 
 vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn(),
-    error: vi.fn(),
-  },
+  toast: { success: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('firebase/firestore', () => ({
-  collection: vi.fn(),
-  query: vi.fn(),
-  onSnapshot: vi.fn(() => () => {}),
-  orderBy: vi.fn(),
-  limit: vi.fn(),
-  doc: vi.fn(),
+  collection: vi.fn(), query: vi.fn(), onSnapshot: vi.fn(() => () => {}),
+  orderBy: vi.fn(), limit: vi.fn(), doc: vi.fn(),
   getDoc: vi.fn(async () => ({ data: () => ({}) })),
 }));
 
-vi.mock('@/lib/firebase', () => ({
-  db: {},
-}));
+vi.mock('@/lib/firebase', () => ({ db: {} }));
 
 vi.mock('@/lib/v2/auth', () => ({
   getAccessToken: async () => 'test-bearer-token',
@@ -63,7 +54,7 @@ describe('F-U3: Bank Reconcile & Treasury v2 transition', () => {
       // Strict enforcement: reject if x-company-id is not provided or mismatched
       if (companyId !== 'test-company-123') {
         return new Response(JSON.stringify({ error: 'FORBIDDEN_MISSING_COMPANY' }), {
-          status: 403,
+          status: 400,
           headers: { 'Content-Type': 'application/json' },
         });
       }
@@ -71,23 +62,18 @@ describe('F-U3: Bank Reconcile & Treasury v2 transition', () => {
       // 1. Bankrec candidates endpoint
       if (url.includes('/api/v2/engines/bankrec/') && url.includes('/candidates')) {
         if (method !== 'GET') {
-          return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }), { status: 405 });
+          return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }), { status: 400 });
         }
         return new Response(JSON.stringify({
-          candidates: [
-            {
-              journal_line_id: '11111111-1111-4111-8111-111111111111',
-              open_item_id: '22222222-2222-4222-8222-222222222222',
-              amount_krw: '150000',
-              posting_date: '2026-11-10',
-              date_diff_days: 0,
-              kind: 'ACCOUNT',
-            },
-          ],
-        }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+          candidates: [{
+            journal_line_id: '11111111-1111-4111-8111-111111111111',
+            open_item_id: '22222222-2222-4222-8222-222222222222',
+            amount_krw: '150000',
+            posting_date: '2026-11-10',
+            date_diff_days: 0,
+            kind: 'ACCOUNT',
+          }],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
 
       // 2. Treasury endpoint
@@ -102,10 +88,7 @@ describe('F-U3: Bank Reconcile & Treasury v2 transition', () => {
               horizon_end: '2026-12-31',
             },
             items: [],
-          }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          });
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
         }
         if (method === 'POST') {
           const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
@@ -113,10 +96,7 @@ describe('F-U3: Bank Reconcile & Treasury v2 transition', () => {
             return new Response(JSON.stringify({
               plan: { id: body.cash_flow_plan_id || '33333333-3333-4333-8333-333333333333' },
               items: body.items || [],
-            }), {
-              status: 200,
-              headers: { 'Content-Type': 'application/json' },
-            });
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } });
           }
           return new Response(JSON.stringify({ error: 'UNSUPPORTED_ACTION' }), { status: 400 });
         }
@@ -126,19 +106,14 @@ describe('F-U3: Bank Reconcile & Treasury v2 transition', () => {
       if (url.startsWith('/api/v2/finance/bank-cards')) {
         if (method === 'GET') {
           return new Response(JSON.stringify({
-            items: [
-              {
-                id: '44444444-4444-4444-8444-444444444444',
-                bank_code: '004',
-                masked_account: '****1234',
-                currency_code: 'KRW',
-                row_version: '1',
-              },
-            ],
-          }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          });
+            items: [{
+              id: '44444444-4444-4444-8444-444444444444',
+              bank_code: '004',
+              masked_account: '****1234',
+              currency_code: 'KRW',
+              row_version: '1',
+            }],
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
         }
         if (method === 'POST') {
           const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
@@ -148,16 +123,13 @@ describe('F-U3: Bank Reconcile & Treasury v2 transition', () => {
               masked_account: '****1234',
               status: 'ACTIVE',
               row_version: '1',
-            }), {
-              status: 200,
-              headers: { 'Content-Type': 'application/json' },
-            });
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } });
           }
           return new Response(JSON.stringify({ error: 'UNSUPPORTED_ACTION' }), { status: 400 });
         }
       }
 
-      return new Response(JSON.stringify({ error: 'NOT_FOUND: ' + url }), { status: 404 });
+      return new Response(JSON.stringify({ error: 'NOT_FOUND: ' + url }), { status: 400 });
     });
 
     vi.stubGlobal('fetch', fetchMock);
