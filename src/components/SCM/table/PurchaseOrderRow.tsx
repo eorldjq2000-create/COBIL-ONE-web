@@ -57,7 +57,7 @@ export default function PurchaseOrderRow({
           {t('부분 입고')}
         </span>
       );
-    } else if (status === 'APPROVED') {
+    } else if (status === 'APPROVED' || status === 'ISSUED') {
       const isProxyFinal = po.approval_line && po.approval_line.length > 0 && po.approval_line[po.approval_line.length - 1]?.status === 'SKIPPED';
       const finalApprover = po.approval_line && po.approval_line[po.approval_line.length - 1]?.actual_approver_name;
       mainBadge = (
@@ -68,7 +68,7 @@ export default function PurchaseOrderRow({
           {isProxyFinal && <span className="text-[10px] text-red-500 font-bold">{finalApprover} {t('직권 결재')}</span>}
         </div>
       );
-    } else if (status === 'PENDING_APPROVAL' || status === 'PENDING') {
+    } else if (status === 'PENDING_APPROVAL' || status === 'PENDING' || status === 'DRAFT') {
       const currentStep = po.approval_line && po.approval_line[po.current_step_index];
       if (!currentStep) return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400">{t('결재 대기 중')}</span>;
 
@@ -96,7 +96,7 @@ export default function PurchaseOrderRow({
 
   const renderActionButtons = () => {
     const status = po.status as string
-    if ((status !== 'PENDING_APPROVAL' && status !== 'PENDING') || !appUser) return null
+    if ((status !== 'PENDING_APPROVAL' && status !== 'PENDING' && status !== 'DRAFT') || !appUser) return null
     if (po.created_by === appUser.uid) return <span className="text-[10px] text-neutral-400">{t('본인 기안')}</span>
 
     const currentStep = po.approval_line && po.approval_line[po.current_step_index]

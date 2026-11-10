@@ -25,7 +25,9 @@ export default function PurchaseOrdersContent() {
   const [activeTab, setActiveTab] = useState<"ORDERS" | "REQUESTS" | "CONTRACTS" | "RFQ">("ORDERS");
 
   const filteredOrders = purchaseOrders.filter((po) => {
-    if (filterMode === "UNRECEIVED") return po.status === "APPROVED" || po.status === "PENDING_INBOUND";
+    if (filterMode === "UNRECEIVED") {
+      return po.status === "APPROVED" || po.status === "ISSUED" || po.status === "PENDING_INBOUND" || po.status === "PARTIALLY_RECEIVED";
+    }
     return true;
   });
 
