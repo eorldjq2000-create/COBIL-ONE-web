@@ -2,13 +2,30 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiFetch } from '@/lib/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
 import { EdiDocumentItem, parseFilename } from '@/components/SCM/edi/ediInbox.logic';
+
+export type EdiDocV2 = EdiDocumentItem & { row_version?: number; raw_file_id?: string | null };
+
+function normalizeDoc(d: any): EdiDocV2 {
+  if (!d) return d;
+  return {
+    doc_id: d.id || d.doc_id, partner_id: d.edi_partner_id || d.partner_id,
+    direction: d.direction, status: d.status, po_number: d.partner_message_id || d.po_number,
+    parsed: d.parsed, created_at: d.created_at, row_version: d.row_version,
+    raw_file_id: d.raw_file_id, unmapped_count: d.unmapped_count,
+    reject_reason: d.reject_reason, sales_order_id: d.sales_order_id, ...d,
+  };
+}
 
 export function useEdiDocuments(initialDocId?: string | null) {
   const isMounted = useRef(true);
   const confirmKeys = useRef<Record<string, string>>({});
-  const [documents, setDocuments] = useState<EdiDocumentItem[]>([]);
-  const [currentDoc, setCurrentDoc] = useState<EdiDocumentItem | null>(null);
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code;
+
+  const [documents, setDocuments] = useState<EdiDocV2[]>([]);
+  const [currentDoc, setCurrentDoc] = useState<EdiDocV2 | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isActionLoading, setIsActionLoading] = useState(false);
@@ -20,40 +37,22 @@ export function useEdiDocuments(initialDocId?: string | null) {
   }, []);
 
   const safeError = useCallback((v: string | null) => { if (isMounted.current) setError(v); }, []);
+  const getHeaders = useCallback((extra?: Record<string, string>) => {
+    const h: Record<string, string> = { ...extra };
+    if (companyId) h['x-company-id'] = companyId;
+    return h;
+  }, [companyId]);
 
   const runAction = useCallback(async <T>(fn: () => Promise<T>): Promise<T | { ok: false; error: string }> => {
     if (isMounted.current) setIsActionLoading(true);
     safeError(null);
-    try {
-      return await fn();
-    } catch {
-      safeError('INTERNAL_ERROR');
-      return { ok: false, error: 'INTERNAL_ERROR' };
-    } finally {
-      if (isMounted.current) setIsActionLoading(false);
-    }
+    try { return await fn(); }
+    catch { safeError('INTERNAL_ERROR'); return { ok: false, error: 'INTERNAL_ERROR' }; }
+    finally { if (isMounted.current) setIsActionLoading(false); }
   }, [safeError]);
 
-  const postDoc = useCallback(async (id: string, action: string, body?: any, headers?: Record<string, string>) => {
-    return runAction(async () => {
-      const init: RequestInit = { method: 'POST', headers: { ...headers } };
-      if (body) {
-        init.headers = { ...init.headers, 'Content-Type': 'application/json' };
-        init.body = JSON.stringify(body);
-      }
-      const res = await apiFetch(`/api/scm/edi/documents/${id}/${action}`, init);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const err = data.code ?? data.error ?? 'INTERNAL_ERROR';
-        safeError(err);
-        return { ok: false, error: err, ...data };
-      }
-      return { ok: true, ...data };
-    });
-  }, [runAction, safeError]);
-
   const loadDocuments = useCallback(async (
-    query: { direction?: string; status?: string; partner_id?: string; cursor?: string },
+    query: { direction?: string; status?: string; partner_id?: string; cursor?: string; offset?: number; limit?: number },
     append = false
   ) => {
     if (isMounted.current) setIsLoading(true);
@@ -61,41 +60,45 @@ export function useEdiDocuments(initialDocId?: string | null) {
     try {
       const sp = new URLSearchParams();
       if (query.direction) sp.set('direction', query.direction);
-      if (query.status) sp.set('status', query.status);
-      if (query.partner_id) sp.set('partner_id', query.partner_id);
-      if (query.cursor) sp.set('cursor', query.cursor);
+      if (query.partner_id) sp.set('edi_partner_id', query.partner_id);
+      if (query.status && !query.status.includes(',')) sp.set('status', query.status);
+      if (query.offset !== undefined) sp.set('offset', String(query.offset));
+      if (query.limit !== undefined) sp.set('limit', String(query.limit));
 
-      const res = await apiFetch(`/api/scm/edi/documents?${sp.toString()}`);
+      const res = await apiFetch(`/api/v2/r/edi-documents?${sp.toString()}`, { headers: getHeaders() });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        safeError(data.code ?? data.error ?? 'INTERNAL_ERROR');
-        return { ok: false, error: data.code ?? data.error };
+        const err = data.code ?? data.error ?? 'INTERNAL_ERROR';
+        safeError(err);
+        return { ok: false, error: err };
       }
-      const list = Array.isArray(data.documents) ? data.documents : [];
+      const raw = Array.isArray(data.rows) ? data.rows : Array.isArray(data.documents) ? data.documents : [];
+      let list = raw.map(normalizeDoc);
+      if (query.status?.includes(',')) {
+        const set = new Set(query.status.split(','));
+        list = list.filter((d: EdiDocV2) => set.has(d.status));
+      }
       if (isMounted.current) {
         setDocuments((prev) => (append ? [...prev, ...list] : list));
         setNextCursor(data.next_cursor || null);
       }
-      return { ok: true, documents: list, next_cursor: data.next_cursor };
+      return { ok: true, documents: list, rows: list, next_cursor: data.next_cursor };
     } catch {
       safeError('INTERNAL_ERROR');
       return { ok: false, error: 'INTERNAL_ERROR' };
     } finally {
       if (isMounted.current) setIsLoading(false);
     }
-  }, [safeError]);
+  }, [getHeaders, safeError]);
 
   const loadDocument = useCallback(async (id: string) => {
     if (isMounted.current) setIsLoading(true);
     safeError(null);
     try {
-      const res = await apiFetch(`/api/scm/edi/documents/${id}`);
+      const res = await apiFetch(`/api/v2/r/edi-documents/${id}`, { headers: getHeaders() });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        safeError(data.code ?? data.error ?? 'INTERNAL_ERROR');
-        return null;
-      }
-      const doc = data.document || data;
+      if (!res.ok) { safeError(data.code ?? data.error ?? 'INTERNAL_ERROR'); return null; }
+      const doc = normalizeDoc(data.document || data);
       if (isMounted.current) setCurrentDoc(doc);
       return doc;
     } catch {
@@ -104,93 +107,75 @@ export function useEdiDocuments(initialDocId?: string | null) {
     } finally {
       if (isMounted.current) setIsLoading(false);
     }
-  }, [safeError]);
+  }, [getHeaders, safeError]);
 
   useEffect(() => {
     if (initialDocId) loadDocument(initialDocId);
     else setCurrentDoc(null);
   }, [initialDocId, loadDocument]);
 
-  const relink = useCallback(async (id: string) => {
-    const res = await postDoc(id, 'relink');
-    if (res.ok && isMounted.current && currentDoc?.doc_id === id) {
-      setCurrentDoc((prev) => (prev ? {
-        ...prev, status: res.status ?? prev.status, unmapped_count: res.unmapped_count,
-        parsed: prev.parsed ? { ...prev.parsed, lines: res.lines ?? prev.parsed.lines } : prev.parsed,
-      } : null));
-    }
-    return res;
-  }, [postDoc, currentDoc]);
+  const relink = useCallback(async (id: string) => runAction(async () => {
+    const res = await apiFetch(`/api/v2/edi/documents/${id}/validate`, {
+      method: 'POST', headers: getHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ row_version: currentDoc?.row_version ?? 1 }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const err = data.code ?? data.error ?? 'INTERNAL_ERROR'; safeError(err); return { ok: false, error: err, ...data }; }
+    if (isMounted.current && currentDoc?.doc_id === id) setCurrentDoc((prev) => (prev ? { ...prev, status: data.status ?? prev.status } : null));
+    return { ok: true, ...data };
+  }), [runAction, getHeaders, currentDoc, safeError]);
 
-  const confirm = useCallback(async (id: string) => {
+  const confirm = useCallback(async (id: string) => runAction(async () => {
     if (!confirmKeys.current[id]) confirmKeys.current[id] = crypto.randomUUID();
-    const res = await postDoc(id, 'confirm', undefined, { 'Idempotency-Key': confirmKeys.current[id] });
-    if (res.ok) {
-      delete confirmKeys.current[id];
-      if (isMounted.current && currentDoc?.doc_id === id) {
-        setCurrentDoc((prev) => (prev ? { ...prev, status: 'CONFIRMED', sales_order_id: res.sales_order_id } : null));
-      }
-    }
-    return res;
-  }, [postDoc, currentDoc]);
-
-  const reject = useCallback(async (id: string, reason: string) => {
-    const res = await postDoc(id, 'reject', { reason });
-    if (res.ok && isMounted.current && currentDoc?.doc_id === id) {
-      setCurrentDoc((prev) => (prev ? { ...prev, status: 'REJECTED', reject_reason: reason } : null));
-    }
-    return res;
-  }, [postDoc, currentDoc]);
-
-  const reopen = useCallback(async (id: string) => {
-    const res = await postDoc(id, 'reopen');
-    if (!res.ok) return res;
-    const relinkRes = await postDoc(id, 'relink');
-    if (isMounted.current && currentDoc?.doc_id === id) {
-      setCurrentDoc((prev) => (prev ? {
-        ...prev, status: relinkRes.status || res.status || 'PARSED', unmapped_count: relinkRes.unmapped_count,
-        parsed: prev.parsed ? { ...prev.parsed, lines: relinkRes.lines ?? prev.parsed.lines } : prev.parsed,
-      } : null));
-    }
-    return { ok: true, ...res, relink: relinkRes };
-  }, [postDoc, currentDoc]);
-
-  const upload = useCallback(async (partnerId: string, file: File) => {
-    return runAction(async () => {
-      const fd = new FormData();
-      fd.append('partner_id', partnerId);
-      fd.append('file', file);
-      const res = await apiFetch('/api/scm/edi/inbound', { method: 'POST', body: fd });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const err = data.code ?? data.error ?? 'INTERNAL_ERROR';
-        safeError(err);
-        return { ok: false, error: err, ...data };
-      }
-      return { ok: true, ...data };
+    const res = await apiFetch(`/api/v2/edi/documents/${id}/confirm`, {
+      method: 'POST',
+      headers: getHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': confirmKeys.current[id] }),
+      body: JSON.stringify({ row_version: currentDoc?.row_version ?? 1 }),
     });
-  }, [runAction, safeError]);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const err = data.code ?? data.error ?? 'INTERNAL_ERROR'; safeError(err); return { ok: false, error: err, status: res.status, ...data }; }
+    delete confirmKeys.current[id];
+    if (isMounted.current && currentDoc?.doc_id === id) setCurrentDoc((prev) => (prev ? { ...prev, status: 'CONFIRMED', sales_order_id: data.sales_order_id } : null));
+    return { ok: true, ...data, status: res.status };
+  }), [runAction, getHeaders, currentDoc, safeError]);
 
-  const downloadRaw = useCallback(async (id: string) => {
-    return runAction(async () => {
-      const res = await apiFetch(`/api/scm/edi/documents/${id}/raw`);
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        const err = data.code ?? data.error ?? 'INTERNAL_ERROR';
-        safeError(err);
-        return { ok: false, error: err };
-      }
-      const blob = await res.blob();
-      const disposition = res.headers.get('Content-Disposition');
-      const filename = parseFilename(disposition, `${id}.edi`);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = filename;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      return { ok: true, filename };
+  const reject = useCallback(async (id: string, reason: string) => runAction(async () => {
+    const res = await apiFetch(`/api/v2/r/edi-documents/${id}/cancel`, {
+      method: 'POST', headers: getHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ reason }),
     });
-  }, [runAction, safeError]);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const err = data.code ?? data.error ?? 'INTERNAL_ERROR'; safeError(err); return { ok: false, error: err, ...data }; }
+    if (isMounted.current && currentDoc?.doc_id === id) setCurrentDoc((prev) => (prev ? { ...prev, status: 'REJECTED', reject_reason: reason } : null));
+    return { ok: true, ...data };
+  }), [runAction, getHeaders, currentDoc, safeError]);
+
+  const reopen = useCallback(async (_id: string) => ({ ok: false, error: 'NOT_SUPPORTED' }), []);
+
+  const upload = useCallback(async (partnerId: string, file: File) => runAction(async () => {
+    const fd = new FormData();
+    fd.append('partner_id', partnerId);
+    fd.append('file', file);
+    const res = await apiFetch('/api/v2/edi/documents/receive', { method: 'POST', headers: getHeaders(), body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const err = data.code ?? data.error ?? 'INTERNAL_ERROR'; safeError(err); return { ok: false, error: err, ...data }; }
+    return { ok: true, ...data };
+  }), [runAction, getHeaders, safeError]);
+
+  const downloadRaw = useCallback(async (id: string) => runAction(async () => {
+    const rawId = currentDoc?.raw_file_id;
+    const url = rawId ? `/api/v2/files/${rawId}/download` : `/api/v2/r/edi-documents/${id}/raw`;
+    const res = await apiFetch(url, { headers: getHeaders() });
+    if (!res.ok) { const err = (await res.json().catch(() => ({}))).error ?? 'INTERNAL_ERROR'; safeError(err); return { ok: false, error: err }; }
+    const blob = await res.blob();
+    const fn = parseFilename(res.headers.get('Content-Disposition'), `${id}.edi`);
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl; a.download = fn;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(blobUrl);
+    return { ok: true, filename: fn };
+  }), [runAction, currentDoc, getHeaders, safeError]);
 
   return {
     documents, currentDoc, nextCursor, isLoading, isActionLoading, error,

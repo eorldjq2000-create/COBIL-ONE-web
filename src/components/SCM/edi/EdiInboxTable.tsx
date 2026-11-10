@@ -48,7 +48,7 @@ export default function EdiInboxTable({
                   {doc.po_number || doc.doc_id}
                 </span>
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium border ${badge.colorClass}`}>
-                  {badge.label}
+                  {badge.label} <span className="font-mono text-[10px] ml-0.5">{doc.status}</span>
                 </span>
               </div>
               <div className="text-xs text-zinc-600 dark:text-zinc-400 mb-1 flex justify-between">
@@ -96,7 +96,7 @@ export default function EdiInboxTable({
                   </td>
                   <td className="py-3 px-4 text-center">
                     <span className={`inline-block text-xs px-2.5 py-0.5 rounded-full font-medium border ${badge.colorClass}`}>
-                      {badge.label}
+                      {badge.label} <span className="font-mono text-[10px] ml-0.5">{doc.status}</span>
                     </span>
                   </td>
                 </tr>

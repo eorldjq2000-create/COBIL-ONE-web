@@ -69,7 +69,7 @@ export default function EdiInboundDraft({
           <ArrowLeft className="w-4 h-4" />{t('목록')}
         </button>
         <span className={`text-xs px-3 py-1 rounded-full font-medium border ${badge.colorClass}`}>
-          {badge.label}
+          {badge.label} <span className="font-mono text-[11px] ml-1">{doc.status}</span>
         </span>
       </div>
 
