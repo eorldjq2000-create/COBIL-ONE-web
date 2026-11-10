@@ -3,7 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ApprovalAiBriefingCard, {
   requestApprovalAiSummary,
-} from './ApprovalAiBriefingCard';
+} from '../ApprovalAiBriefingCard';
 
 vi.mock('@/contexts/LanguageContext', () => ({
   useLanguage: () => ({

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { EditCounterpartyModal, submitCounterpartyUpdate } from './EditCounterpartyModal';
+import { EditCounterpartyModal, submitCounterpartyUpdate } from '../EditCounterpartyModal';
 
 vi.mock('@/contexts/LanguageContext', () => ({
   useLanguage: () => ({ t: (k: string) => k }),

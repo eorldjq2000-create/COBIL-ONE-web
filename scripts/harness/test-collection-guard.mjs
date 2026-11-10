@@ -28,7 +28,12 @@ export function normalizePath(p, baseDir) {
 }
 
 export function isTargetTestFile(filePath) {
-  return TARGET_TEST_EXT_REGEX.test(filePath.split('\\').join('/'));
+  if (!filePath) return false;
+  let norm = filePath.split('\\').join('/');
+  if (norm.startsWith('./')) norm = norm.slice(2);
+  if (norm.startsWith('.agents/')) return false;
+  if (norm.includes('/node_modules/') || norm.startsWith('node_modules/')) return false;
+  return TARGET_TEST_EXT_REGEX.test(norm);
 }
 
 export function findUncollected(allTestFiles, collectedFiles, baseDir) {

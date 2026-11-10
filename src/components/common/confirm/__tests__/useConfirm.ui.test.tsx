@@ -5,8 +5,8 @@ import {
   createConfirmManager,
   ConfirmProvider,
   defaultConfirmManager,
-} from './ConfirmProvider';
-import { useConfirm } from './useConfirm';
+} from '../ConfirmProvider';
+import { useConfirm } from '../useConfirm';
 
 export function runConfirmTests() {
   describe('useConfirm & ConfirmProvider', () => {

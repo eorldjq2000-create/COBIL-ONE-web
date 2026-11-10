@@ -7,7 +7,7 @@ const rootDir = dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/e2e/seed/**/*.test.ts'],
     exclude: ['apps/**', 'node_modules/**', '.next/**'],
     testTimeout: 30000,
     hookTimeout: 30000,

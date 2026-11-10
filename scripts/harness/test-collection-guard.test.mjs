@@ -31,6 +31,24 @@ test('test-collection-guard pure unit tests', async (t) => {
     assert.deepStrictEqual(uncollected, ['tests/unit.test.ts']);
   });
 
+  await t.test('(e) isTargetTestFile & findUncollected: .agents/ 및 node_modules 경로는 대상에서 제외', () => {
+    assert.strictEqual(isTargetTestFile('.agents/skills/test.test.ts'), false);
+    assert.strictEqual(isTargetTestFile('./.agents/test.spec.tsx'), false);
+    assert.strictEqual(isTargetTestFile('node_modules/pkg/test.test.ts'), false);
+    assert.strictEqual(isTargetTestFile('google-flow-mcp/node_modules/zod/test.test.ts'), false);
+    assert.strictEqual(isTargetTestFile('src/valid.test.ts'), true);
+
+    const all = [
+      '.agents/skills/guard.test.ts',
+      'sub/node_modules/pkg/foo.test.ts',
+      'node_modules/lib/bar.test.tsx',
+      'src/real.test.ts',
+    ];
+    const collected = [];
+    const uncollected = findUncollected(all, collected);
+    assert.deepStrictEqual(uncollected, ['src/real.test.ts']);
+  });
+
   await t.test('(b) judge: 기준선에 있는 파일은 통과, 새 미수집 파일이 있으면 실패 및 메시지에 경로 포함', () => {
     const baseline = [
       'tests/legacy-1.test.ts',
