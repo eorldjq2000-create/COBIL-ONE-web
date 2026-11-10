@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, renderHook, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
 import StaffManagement from '@/components/StaffManagement';
 import { useDepartments } from '@/components/staff/departments/useDepartments';
+import { useDepartmentActions } from '@/components/staff/departments/useDepartmentActions';
 import MboPeriodManagementSection from '@/components/staff/MboPeriodManagementSection';
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 let firebaseOnSnapshotCalls = 0;
 
@@ -23,21 +27,12 @@ vi.mock('firebase/firestore', () => ({
 }));
 
 const mockUser = {
-  uid: 'user-admin',
-  user_name: '대표자',
-  email: 'master@example.com',
-  company_code: 'COMP_A',
-  role: 'master',
-  rank: '대표',
-  branch: '본사',
+  uid: 'user-admin', user_name: '대표자', email: 'master@example.com',
+  company_code: 'COMP_A', role: 'master', rank: '대표', branch: '본사',
 };
 
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({
-    appUser: mockUser,
-    activeCompanyId: '11111111-1111-4111-8111-111111111111',
-    currentViewBranchId: null,
-  }),
+  useAuth: () => ({ appUser: mockUser, activeCompanyId: '11111111-1111-4111-8111-111111111111', currentViewBranchId: null }),
   RankWeight: { 대표: 100, 이사: 80, 부장: 60, 지점장: 50, 사원: 10 },
 }));
 
@@ -71,31 +66,13 @@ describe('StaffManagement UI - H-U2 migration', () => {
     fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const urlStr = String(url);
       if (urlStr.includes('/api/v2/r/employees')) {
-        return new Response(
-          JSON.stringify({
-            rows: [{ id: 'emp-001', employee_no: 'EMP001', name: '홍길동', status: 'ONBOARDING', row_version: 1 }],
-            total: 1, limit: 200, offset: 0,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        );
+        return new Response(JSON.stringify({ rows: [{ id: 'emp-001', employee_no: 'EMP001', name: '홍길동', status: 'ONBOARDING', row_version: 1 }], total: 1, limit: 200, offset: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       if (urlStr.includes('/api/v2/r/departments')) {
-        return new Response(
-          JSON.stringify({
-            rows: [{ id: 'dept-001', dept_name: '개발부', name: '개발부', code: 'DEPT01' }],
-            total: 1, limit: 200, offset: 0,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        );
+        return new Response(JSON.stringify({ rows: [{ id: 'dept-001', dept_name: '개발부', name: '개발부', code: 'DEPT01' }], total: 1, limit: 200, offset: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       if (urlStr.includes('/api/v2/r/evaluation-cycles')) {
-        return new Response(
-          JSON.stringify({
-            rows: [{ id: 'cycle-001', name: '2026 H1', starts_on: '2026-01-01', ends_on: '2026-06-30', status: 'ACTIVE' }],
-            total: 1, limit: 200, offset: 0,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        );
+        return new Response(JSON.stringify({ rows: [{ id: 'cycle-001', name: '2026 H1', starts_on: '2026-01-01', ends_on: '2026-06-30', status: 'ACTIVE' }], total: 1, limit: 200, offset: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       if (urlStr.includes('/api/companies/branches')) {
         return new Response(JSON.stringify({ branches: ['본사', '강남점'] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -152,5 +129,59 @@ describe('StaffManagement UI - H-U2 migration', () => {
       );
     });
     expect(firebaseOnSnapshotCalls).toBe(0);
+  });
+
+  it('부서 삭제 v2 실패 시 옛 경로를 부르지 않고 오류를 보여 준다', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fetchMock.mockImplementation(async (url: any) =>
+      String(url).includes('/cancel')
+        ? new Response(JSON.stringify({ error: { message: '부서 삭제 실패' } }), { status: 400 })
+        : new Response(JSON.stringify({}), { status: 200 })
+    );
+    const { result } = renderHook(() =>
+      useDepartmentActions({
+        apiFetch: fetchMock,
+        formValues: { branch: '', deptName: '', headUid: '', executiveUid: '', allowedModules: [] },
+        setEditingDept: vi.fn(),
+        setIsSubmitting: vi.fn(),
+        setSelectedDeptForMembers: vi.fn(),
+        setShowCreateModal: vi.fn(),
+        t,
+      })
+    );
+    await act(async () => {
+      await result.current.handleDeleteDepartment({ id: 'dept-001', dept_name: '개발부' } as any);
+    });
+    const hrCalls = fetchMock.mock.calls.filter(([u]: any) => String(u).includes('/api/hr/departments'));
+    expect(hrCalls.length).toBe(0);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith('부서 삭제 실패');
+  });
+
+  it('부서 삭제 성공', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fetchMock.mockImplementation(async (url: any) =>
+      String(url).includes('/cancel')
+        ? new Response(JSON.stringify({ ok: true }), { status: 200 })
+        : new Response(JSON.stringify({}), { status: 200 })
+    );
+    const { result } = renderHook(() =>
+      useDepartmentActions({
+        apiFetch: fetchMock,
+        formValues: { branch: '', deptName: '', headUid: '', executiveUid: '', allowedModules: [] },
+        setEditingDept: vi.fn(),
+        setIsSubmitting: vi.fn(),
+        setSelectedDeptForMembers: vi.fn(),
+        setShowCreateModal: vi.fn(),
+        t,
+      })
+    );
+    await act(async () => {
+      await result.current.handleDeleteDepartment({ id: 'dept-001', dept_name: '개발부' } as any);
+    });
+    const hrCalls = fetchMock.mock.calls.filter(([u]: any) => String(u).includes('/api/hr/departments'));
+    expect(hrCalls.length).toBe(0);
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith('부서가 삭제되었습니다.');
   });
 });

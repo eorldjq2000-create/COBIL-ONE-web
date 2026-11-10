@@ -101,15 +101,17 @@ export function useDepartmentActions({
     }
 
     try {
-      let res = await apiFetch(`/api/v2/r/departments/${department.id}/cancel`, {
+      const res = await apiFetch(`/api/v2/r/departments/${department.id}/cancel`, {
         method: 'POST',
         body: JSON.stringify({ reason: '부서 삭제' }),
       })
       if (!res.ok) {
-        await submitDepartment({ action: 'DELETE', dept_id: department.id }, '부서가 삭제되었습니다.')
-      } else {
-        toast.success(t('부서가 삭제되었습니다.'))
+        const errorData = await res.json().catch(() => ({}))
+        const msg = errorData.error?.message || errorData.message || (typeof errorData.error === 'string' ? errorData.error : null) || t('부서 삭제에 실패했습니다')
+        toast.error(msg)
+        return
       }
+      toast.success(t('부서가 삭제되었습니다.'))
     } catch (error: any) {
       toast.error(error.message || t('오류가 발생했습니다.'))
     }
