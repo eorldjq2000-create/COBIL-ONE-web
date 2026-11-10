@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { v2Fetch, v2Mutate } from "@/lib/v2/client";
 import { DEFAULT_APPROVAL_POLICY, type ApprovalPolicyConfig } from "@/types/approvalPolicy";
@@ -24,6 +24,7 @@ export function useApprovalPolicy() {
   const [policy, setPolicy] = useState<ApprovalPolicyConfig>(DEFAULT_APPROVAL_POLICY);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
 
   const fetchPolicy = useCallback(async () => {
     if (!companyId) {
@@ -70,14 +71,23 @@ export function useApprovalPolicy() {
         // updated_at, updated_by 는 서버가 관리하거나 허용하지 않으므로 전송 제외
         const { updated_at: _at, updated_by: _by, ...cleanValue } = merged as any;
 
-        await v2Mutate('/api/v2/operations/settings', {
+        const path = '/api/v2/operations/settings';
+        const bodyStr = JSON.stringify({
+          setting_key: 'approval_policy',
+          value: cleanValue,
+        });
+        const sig = JSON.stringify(['POST', path, bodyStr]);
+        if (!idemRef.current || idemRef.current.sig !== sig) {
+          idemRef.current = { sig, key: crypto.randomUUID() };
+        }
+
+        await v2Mutate(path, {
           method: 'POST',
           companyId,
-          body: JSON.stringify({
-            setting_key: 'approval_policy',
-            value: cleanValue,
-          }),
+          headers: { 'Idempotency-Key': idemRef.current.key },
+          body: bodyStr,
         });
+        idemRef.current = null;
 
         await fetchPolicy();
         toast.success('결재 승인 정책이 성공적으로 저장되었습니다.');

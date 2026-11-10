@@ -76,14 +76,15 @@ export default function ApprovalFormModal({
     idempotencyKey
   });
 
+  const appUserName = appUser?.user_name;
   useEffect(() => {
     if (docType === '휴가신청서') {
       const selectedLeaveLabel = LEAVE_TYPES.find(l => l.id === leaveType)?.label || '';
-      setTitle(`${appUser?.user_name || '기안자'} 휴가 신청 (${selectedLeaveLabel})`);
+      setTitle(`${appUserName || '기안자'} 휴가 신청 (${selectedLeaveLabel})`);
     } else {
       setTitle('');
     }
-  }, [docType, leaveType, appUser, setTitle]);
+  }, [docType, leaveType, appUserName, setTitle]);
 
   if (!isOpen) return null;
 

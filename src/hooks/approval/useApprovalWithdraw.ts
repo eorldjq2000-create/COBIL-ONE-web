@@ -92,6 +92,9 @@ export function useApprovalWithdraw(
     targetDoc && user?.uid && canWithdrawDoc(targetDoc, user.uid)
   );
 
+  const userUid = user?.uid;
+  const userCompany = user?.company_code;
+
   const onWithdraw = useCallback(async () => {
     if (!canWithdraw || processing) return;
     setProcessing(true);
@@ -100,7 +103,7 @@ export function useApprovalWithdraw(
     } finally {
       setProcessing(false);
     }
-  }, [canWithdraw, processing, doc, appUser, onDone]);
+  }, [canWithdraw, processing, doc, userUid, userCompany, onDone]);
 
   return {
     canWithdraw,
