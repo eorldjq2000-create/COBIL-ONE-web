@@ -63,7 +63,7 @@ export default function EdiConnectionForm({
     setIsTesting(true);
     try {
       const res = await onTestConnection();
-      setTestResult(res.ok ? t('접속 성공') : ediMessageFor(res.code || ''));
+      setTestResult(res.ok ? t('접속 성공') : ((res as any).message ? t((res as any).message) : ediMessageFor(res.code || '')));
     } finally {
       setIsTesting(false);
     }
@@ -164,13 +164,13 @@ export default function EdiConnectionForm({
             <div className="flex items-center gap-2">
               <Key className="w-4 h-4 text-zinc-500" />
               <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">{t('접속 비밀값')}:</span>
-              <span className="text-xs text-zinc-500">{partner.has_secret ? t('설정됨') : t('없음')}</span>
+              <span className="text-xs text-zinc-500">{(partner.has_secret || (partner as any).credential_set) ? t('설정됨') : t('없음')}</span>
             </div>
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => setSecretDialogOpen(true)} className="px-3 py-1.5 min-h-[44px] text-xs font-medium rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700">
-                {partner.has_secret ? t('바꾸기') : t('비밀값 입력')}
+                {(partner.has_secret || (partner as any).credential_set) ? t('바꾸기') : t('비밀값 입력')}
               </button>
-              {partner.has_secret && (
+              {(partner.has_secret || (partner as any).credential_set) && (
                 <button type="button" onClick={onDeleteSecret} className="px-3 py-1.5 min-h-[44px] text-xs font-medium rounded-lg border border-red-200 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30">
                   {t('지우기')}
                 </button>
@@ -188,9 +188,7 @@ export default function EdiConnectionForm({
 
       <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200 dark:border-zinc-700">
         {saveSuccess && <span className="text-xs text-emerald-600 flex items-center gap-1"><Check className="w-3.5 h-3.5" />{t('저장')}</span>}
-        <button type="submit" disabled={isActionLoading} className="px-6 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
-          {t('저장')}
-        </button>
+        <button type="submit" disabled={isActionLoading} className="px-6 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">{t('저장')}</button>
       </div>
 
       <EdiSecretDialog isOpen={secretDialogOpen} onClose={() => setSecretDialogOpen(false)} onSave={onSaveSecret} />
