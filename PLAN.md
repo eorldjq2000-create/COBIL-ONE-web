@@ -1,6 +1,7 @@
 ---
 intent: "PGR34-RT — 실시간 알림 비공개 채널 권한 규칙(0041). Supabase realtime.messages 에 SELECT 정책 1개: 회사 활성 구성원만 company:<회사id> 채널을 받는다. 클라이언트 송신(INSERT) 정책은 만들지 않는다."
 risk: high
+bundle: "출시 전 보안 필수 항목(회사 간 실시간 알림 격리) — 다른 계약과 파일이 겹치지 않고 운영 Supabase 정책 0개 상태를 해소하는 단독 마이그레이션이라 묶지 않는다."
 owns:
   - "db/migrations/0041_realtime_channel_policy.sql"
   - "tests/pg/w4_realtime_channel_policy.test.ts"
