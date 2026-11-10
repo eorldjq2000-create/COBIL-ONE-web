@@ -150,4 +150,32 @@ describe('Rental UI (v2)', () => {
     const headers = new Headers(capturedHeaders);
     expect(headers.get('idempotency-key')).toBeTruthy();
   });
+
+  it('월 청구 관리 탭 전환 및 청구 일정 목록 렌더링 검증', async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/v2/me')) return jsonResponse(mockMe);
+      if (url.includes('/api/v2/r/rental-contracts')) return jsonResponse({ rows: [], limit: 200, offset: 0 });
+      if (url.includes('/api/v2/r/rental-billing-schedules')) {
+        return jsonResponse({
+          rows: [{
+            id: '88888888-8888-4888-8888-888888888888',
+            rental_contract_id: '33333333-3333-4333-8333-333333333333',
+            billing_date: '2026-03-25',
+            amount_krw: '150000',
+            idempotency_key: 'rental-schedule:33333333-3333-4333-8333-333333333333:2026-03-25',
+            status: 'SCHEDULED',
+          }],
+          limit: 200, offset: 0,
+        });
+      }
+      return jsonResponse({});
+    });
+
+    render(<RentalClientPage />);
+    await waitFor(() => expect(screen.getByText('월 청구 관리')).toBeDefined());
+    fireEvent.click(screen.getByText('월 청구 관리'));
+    await waitFor(() => expect(screen.getByText('청구 일정')).toBeDefined());
+    expect(screen.getByText(/2026-03-25/)).toBeDefined();
+  });
 });
