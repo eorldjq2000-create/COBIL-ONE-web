@@ -1,17 +1,22 @@
 import { adminDb } from '@/lib/firebase-admin';
 import ApplyForm from './ApplyForm';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 // eslint-disable-next-line no-restricted-syntax -- Next.js 동적 라우트 [companyCode] 파라미터 타입 정의
-export default async function JobApplyPage({ params }: { params: Promise<{ companyCode: string, jobId: string }> }) {
+export default async function JobApplyPage({
+  params,
+}: {
+  params: Promise<{ lang?: string; companyCode: string; jobId: string }>;
+}) {
   const resolvedParams = await params;
+  const lang = resolvedParams.lang || 'ko';
   // eslint-disable-next-line no-restricted-syntax -- Next.js 동적 라우트 세그먼트 [companyCode]
   const company_code = resolvedParams.companyCode;
   const jobId = resolvedParams.jobId;
 
   // Fetch Job Posting
   const jobDoc = await adminDb.collection('Companies').doc(company_code).collection('JobPostings').doc(jobId).get();
-  
+
   if (!jobDoc.exists) {
     return notFound();
   }
@@ -28,17 +33,21 @@ export default async function JobApplyPage({ params }: { params: Promise<{ compa
     );
   }
 
+  const publicToken = jobData.publicToken || jobId;
+  redirect(`/${lang}/apply/link/${publicToken}`);
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-neutral-900 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-2xl mx-auto">
         <div className="bg-white dark:bg-neutral-800 p-8 rounded-2xl shadow-xl">
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{jobData.title}</h1>
           <p className="text-lg text-indigo-600 dark:text-indigo-400 font-semibold mb-8">{jobData.position}</p>
-          
-          <ApplyForm 
-            company_code={company_code} 
-            jobId={jobId} 
-            questions={jobData.formSnapshot || []} 
+
+          <ApplyForm
+            company_code={company_code}
+            jobId={jobId}
+            token={publicToken}
+            questions={jobData.formSnapshot || []}
           />
         </div>
       </div>

@@ -110,6 +110,7 @@ export default async function JobApplyPage({ params }: { params: Promise<{ token
           </div>
           
           <ApplyForm 
+            token={token}
             companyCode={company_code} 
             jobId={jobId} 
             questions={jobData!.formSnapshot || []} 
