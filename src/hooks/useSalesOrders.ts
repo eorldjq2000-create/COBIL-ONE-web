@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { v2List, v2Mutate } from "@/lib/v2/client";
@@ -18,6 +18,7 @@ export function useSalesOrders() {
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const createIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   useEffect(() => {
     if (!appUser?.company_code) return;
@@ -104,20 +105,30 @@ export function useSalesOrders() {
       delivery_due_date: deliveryDate,
     }));
 
+    const method = "POST";
+    const path = "/api/v2/sales-orders";
+    const body = JSON.stringify({
+      party_id: clientId,
+      delivery_due_date: deliveryDate,
+      order_date: new Date().toISOString().slice(0, 10),
+      lines,
+    });
+    const sig = JSON.stringify([method, path, body]);
+    if (!createIdemRef.current || createIdemRef.current.sig !== sig) {
+      createIdemRef.current = { sig, key: crypto.randomUUID() };
+    }
+
     try {
       await v2Mutate(
-        "/api/v2/sales-orders",
+        path,
         {
-          method: "POST",
+          method,
           branchId: currentViewBranchId,
-          body: JSON.stringify({
-            party_id: clientId,
-            delivery_due_date: deliveryDate,
-            order_date: new Date().toISOString().slice(0, 10),
-            lines,
-          }),
+          headers: { "Idempotency-Key": createIdemRef.current.key },
+          body,
         }
       );
+      createIdemRef.current = null;
       toast.success("영업 수주가 성공적으로 등록되었습니다.");
       await fetchOrders();
       return true;
