@@ -63,7 +63,7 @@ export default function EdiConnectionForm({
     setIsTesting(true);
     try {
       const res = await onTestConnection();
-      setTestResult(res.ok ? t('접속 성공') : ((res as any).message ? t((res as any).message) : ediMessageFor(res.code || '')));
+      setTestResult(res.ok ? t('접속 성공') : ((res as any).message || ediMessageFor(res.code || '')));
     } finally {
       setIsTesting(false);
     }

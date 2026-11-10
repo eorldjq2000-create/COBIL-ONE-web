@@ -113,16 +113,16 @@ export function QmsReportModal({ isOpen, onClose }: Props) {
     : (t("qms.report.selectedBranches") || "선택 지점 {n}곳 합산").replace("{n}", String(selectedBranches.length));
 
   const STAT_CARDS = report ? [
-    { label: "총 검사 건수", val: report.inspections.total, valCls: "text-neutral-800 dark:text-neutral-100" },
-    { label: "검사 합격률", val: report.inspections.passRate !== null ? `${report.inspections.passRate}%` : "-", valCls: "text-emerald-600" },
-    { label: "불합격 건수", val: report.inspections.fail, valCls: "text-rose-600" },
-    { label: "미종결 NCR", val: report.ncr.open, valCls: "text-amber-600" },
-    { label: "미종결 CAPA", val: report.capa.open, valCls: "text-amber-600" },
-    { label: "효과성 검증 완료", val: report.capa.verified, valCls: "text-indigo-600" },
+    { label: t("총 검사 건수"), val: report.inspections.total, valCls: "text-neutral-800 dark:text-neutral-100" },
+    { label: t("검사 합격률"), val: report.inspections.passRate !== null ? `${report.inspections.passRate}%` : "-", valCls: "text-emerald-600" },
+    { label: t("불합격 건수"), val: report.inspections.fail, valCls: "text-rose-600" },
+    { label: t("미종결 NCR"), val: report.ncr.open, valCls: "text-amber-600" },
+    { label: t("미종결 CAPA"), val: report.capa.open, valCls: "text-amber-600" },
+    { label: t("효과성 검증 완료"), val: report.capa.verified, valCls: "text-indigo-600" },
   ] : [];
 
   const PRESETS: Array<[PeriodPreset, string]> = [
-    ["thisMonth", "이번 달"], ["lastMonth", "지난 달"], ["thisYear", "올해"], ["custom", "직접 선택"]
+    ["thisMonth", t("이번 달")], ["lastMonth", t("지난 달")], ["thisYear", t("올해")], ["custom", t("직접 선택")]
   ];
 
   return (
@@ -142,7 +142,7 @@ export function QmsReportModal({ isOpen, onClose }: Props) {
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
               {PRESETS.map(([pKey, label]) => (
-                <button key={pKey} type="button" onClick={() => handleSelectPreset(pKey)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === pKey ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{t(label)}</button>
+                <button key={pKey} type="button" onClick={() => handleSelectPreset(pKey)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${preset === pKey ? "bg-indigo-600 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300"}`}>{label}</button>
               ))}
             </div>
             <BranchMultiSelect value={selectedBranches} onChange={handleBranchChange} />
@@ -169,7 +169,7 @@ export function QmsReportModal({ isOpen, onClose }: Props) {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {STAT_CARDS.map(c => (
                 <div key={c.label} className="p-3 bg-neutral-50 dark:bg-neutral-800/60 rounded-lg border border-neutral-200 dark:border-neutral-700/60">
-                  <div className="text-[11px] text-neutral-500">{t(c.label)}</div>
+                  <div className="text-[11px] text-neutral-500">{c.label}</div>
                   <div className={`text-lg font-bold ${c.valCls}`}>{c.val}</div>
                 </div>
               ))}

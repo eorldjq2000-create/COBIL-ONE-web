@@ -89,10 +89,10 @@ export function QmsSqmTab() {
   );
 
   const CARDS = [
-    { label: "A등급 (우수)", val: summary.A, c: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/50", v: "text-emerald-800 dark:text-emerald-200" },
-    { label: "B등급 (양호)", val: summary.B, c: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-900/50", v: "text-blue-800 dark:text-blue-200" },
-    { label: "C등급 (주의)", val: summary.C, c: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200 dark:border-amber-900/50", v: "text-amber-800 dark:text-amber-200" },
-    { label: "D등급 (경고)", val: summary.D, c: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200 dark:border-rose-900/50", v: "text-rose-800 dark:text-rose-200" },
+    { label: t("A등급 (우수)"), val: summary.A, c: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/50", v: "text-emerald-800 dark:text-emerald-200" },
+    { label: t("B등급 (양호)"), val: summary.B, c: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-900/50", v: "text-blue-800 dark:text-blue-200" },
+    { label: t("C등급 (주의)"), val: summary.C, c: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200 dark:border-amber-900/50", v: "text-amber-800 dark:text-amber-200" },
+    { label: t("D등급 (경고)"), val: summary.D, c: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200 dark:border-rose-900/50", v: "text-rose-800 dark:text-rose-200" },
   ];
 
   return (
@@ -109,7 +109,7 @@ export function QmsSqmTab() {
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-3 text-center">
           {CARDS.map(item => (
             <div key={item.label} className={`p-2 rounded-lg border ${item.c}`}>
-              <div className="text-[10px] font-semibold">{t(item.label)}</div>
+              <div className="text-[10px] font-semibold">{item.label}</div>
               <div className={`text-sm font-bold ${item.v}`}>{item.val}</div>
             </div>
           ))}
@@ -127,7 +127,7 @@ export function QmsSqmTab() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
-                <tr>{['공급사', '검사 수', '합격', '불합격', '합격률', '품질 등급', '비고'].map(h => <th key={h} className="p-3">{t(h)}</th>)}</tr>
+                <tr>{[t('공급사'), t('검사 수'), t('합격'), t('불합격'), t('합격률'), t('품질 등급'), t('비고')].map(h => <th key={h} className="p-3">{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-neutral-200 dark:divide-neutral-700">
                 {suppliers.map((s) => (
