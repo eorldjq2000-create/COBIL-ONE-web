@@ -1,3 +1,4 @@
+import { getBillingConfig } from '@/config/billing';
 import { PopbillConfigStatus } from './types';
 import { getPopbillSessionToken } from './popbillAuth';
 import {
@@ -47,6 +48,10 @@ export async function requestPopbillIssue(
   status: PopbillConfigStatus,
   deps?: PopbillClientDeps
 ): Promise<PopbillIssueResponse> {
+  const billingConfig = getBillingConfig(deps?.env);
+  if (!billingConfig.supplierInfo) {
+    return { ok: false, code: 'SUPPLIER_NOT_CONFIGURED', message: '공급자 정보가 설정되지 않았습니다.' };
+  }
   if (!status.configured || !status.credentials) {
     return {
       ok: false,
@@ -105,7 +110,7 @@ export async function requestPopbillIssue(
       detailList: [
         {
           serialNum: 1,
-          itemName: payload.item_name || 'COBIL-ONE 월간 구독료',
+          itemName: payload.item_name || billingConfig.subscriptionItemName,
           supplyCost: String(payload.supply_amount),
           tax: String(payload.tax_amount),
         },
