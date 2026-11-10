@@ -27,6 +27,9 @@ const defEdges = (d: ResourceDef) =>
     tos.map((to) => `${d.table}:${from}>${to}`)
   );
 
+// PGR3-7은 21·23절 전수 검사 (org_unit은 1절 조직 자원)
+const targetResources = hrapprovalResources.filter((d) => d.table !== 'org_unit');
+
 describe('PGR3-7: 인사·결재 등록 전수 검사', () => {
   let env: R7Env;
   let db: Client;
@@ -59,20 +62,20 @@ describe('PGR3-7: 인사·결재 등록 전수 검사', () => {
   const names = (d: ResourceDef) => (cols[d.table] ?? []).map((c) => c.name);
 
   it('ⓐ 지도 21·23절 테이블 = 등록 ∪ 제외, 이름 중복 0, resourceType', () => {
-    const registered = hrapprovalResources.map((d) => d.table);
+    const registered = targetResources.map((d) => d.table);
     expect(new Set(mapTables).size).toBe(mapTables.length);
     expect([...registered, ...EXCLUDED_TABLES].sort()).toEqual([...mapTables, 'download_log'].sort());
-    const resNames = hrapprovalResources.map((d) => d.name);
+    const resNames = targetResources.map((d) => d.name);
     expect(new Set(resNames).size).toBe(resNames.length);
     expect(new Set(registered).size).toBe(registered.length);
-    for (const d of hrapprovalResources)
+    for (const d of targetResources)
       expect(d.resourceType).toBe(TYPE_OVERRIDES[d.table] ?? d.table);
     const all = getAllResources().map((d) => d.name);
     for (const n of resNames) expect(all).toContain(n);
   });
 
   it('ⓑ 테이블 실존 · ⓒ 스키마 키/목록/필터/숨김/상태/날짜 열 실존', () => {
-    for (const d of hrapprovalResources) {
+    for (const d of targetResources) {
       expect(cols[d.table], `${d.table} 없음`).toBeDefined();
       const have = new Set(names(d));
       const refs = [
@@ -91,13 +94,13 @@ describe('PGR3-7: 인사·결재 등록 전수 검사', () => {
   });
 
   it('ⓓ createSchema 에 서버 공급 열 없음', () => {
-    for (const d of hrapprovalResources)
+    for (const d of targetResources)
       for (const k of Object.keys(d.createSchema.shape))
         expect(SERVER_COLS, `${d.table}.${k}`).not.toContain(k);
   });
 
   it('ⓔ 필수 키 = NOT NULL·기본값 없는 열(서버 공급 제외), 쓰기 가능 자원만', () => {
-    for (const d of hrapprovalResources.filter((x) => !x.readOnly)) {
+    for (const d of targetResources.filter((x) => !x.readOnly)) {
       const needed = (cols[d.table] ?? [])
         .filter((c) => c.req && !SERVER_COLS.includes(c.name))
         .map((c) => c.name)
@@ -111,11 +114,11 @@ describe('PGR3-7: 인사·결재 등록 전수 검사', () => {
   });
 
   it('ⓕ transitions 간선 = 지도 상태 줄, 모든 상태가 check 제약에 있음', async () => {
-    const actual = new Set(hrapprovalResources.flatMap(defEdges));
+    const actual = new Set(targetResources.flatMap(defEdges));
     // approval-instances(approval_instance)는 상태 변경이 결재 엔진 전용이므로 transitions가 비어 있는 것이 정답
     const expected = [...mapEdges()].filter((e) => !e.startsWith('approval_instance:'));
     expect([...actual].sort()).toEqual(expected.sort());
-    for (const d of hrapprovalResources.filter((x) => x.transitions)) {
+    for (const d of targetResources.filter((x) => x.transitions)) {
       if (d.name === 'approval-instances') {
         // approval-instances는 상태 변경이 결재 엔진 전용이므로 transitions가 비어 있음
         expect(d.transitions).toEqual({});
@@ -137,7 +140,7 @@ describe('PGR3-7: 인사·결재 등록 전수 검사', () => {
   });
 
   it('ⓖ 모든 자원 GET 목록 200', async () => {
-    for (const d of hrapprovalResources) {
+    for (const d of targetResources) {
       const res = await api.list(d.name, { token, companyId: env.seed.companyAId });
       expect(res.status, d.name).toBe(200);
       expect(Array.isArray(res.body.rows)).toBe(true);
@@ -145,7 +148,7 @@ describe('PGR3-7: 인사·결재 등록 전수 검사', () => {
   });
 
   it('ⓗ 민감 열·개인정보 jsonb 가 hiddenColumns 에 모두 있음', () => {
-    for (const d of hrapprovalResources) {
+    for (const d of targetResources) {
       const hidden = new Set(d.hiddenColumns ?? []);
       for (const c of cols[d.table] ?? []) {
         const sensitive =
@@ -156,14 +159,14 @@ describe('PGR3-7: 인사·결재 등록 전수 검사', () => {
   });
 
   it('readOnly 목록은 의도한 7개, 급여 계열은 payroll_ 분리', () => {
-    const ro = hrapprovalResources.filter((d) => d.readOnly).map((d) => d.table).sort();
+    const ro = targetResources.filter((d) => d.readOnly).map((d) => d.table).sort();
     expect(ro).toEqual([
       'approval_action', 'approval_step_instance', 'candidate', 'download_log',
       'education_record', 'leave_ledger', 'severance_pay',
     ]);
-    for (const d of hrapprovalResources.filter((x) => x.readOnly)) {
+    for (const d of targetResources.filter((x) => x.readOnly)) {
       expect(d.cancellable).toBeFalsy();
     }
-    expect(hrapprovalResources.find((d) => d.table === 'severance_pay')!.resourceType).toMatch(/^payroll/);
+    expect(targetResources.find((d) => d.table === 'severance_pay')!.resourceType).toMatch(/^payroll/);
   });
 });

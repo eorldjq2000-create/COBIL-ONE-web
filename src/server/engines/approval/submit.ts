@@ -34,7 +34,7 @@ export async function submitApproval(ctx: RouteContext<SubmitApprovalInput>) {
     throw new HttpError(409, 'INSTANCE_ALREADY_EXISTS', '이 원문 버전은 이미 상신되었습니다');
   }
   const definition = await findDefinition(client, companyId, input.document_type, source.amount_krw, actor, source.branch_id);
-  const snapshot = await createSnapshot(ctx, source, actor, definition);
+  const { snapshot, signature } = await createSnapshot(ctx, source, actor, definition);
   requireApprovalIntegration(source.document_type);
   const inserted = await client.query<{ id: string; row_version: number }>(
     `INSERT INTO app.approval_instance
@@ -56,8 +56,19 @@ export async function submitApproval(ctx: RouteContext<SubmitApprovalInput>) {
     }
   }
   await client.query(
-    `INSERT INTO app.approval_action (company_id,branch_id,approval_instance_id,actor_id,action,channel)
-     VALUES ($1,$2,$3,$4,'SUBMIT','API')`, [companyId, source.branch_id, instance.id, memberId],
+    `INSERT INTO app.approval_action
+     (company_id,branch_id,approval_instance_id,actor_id,action,channel,
+      signature_file_id,signature_sha256,signed_document_version)
+     VALUES ($1,$2,$3,$4,'SUBMIT','API',$5,$6,$7)`,
+    [
+      companyId,
+      source.branch_id,
+      instance.id,
+      memberId,
+      signature?.id ?? null,
+      signature?.sha256 ?? null,
+      signature ? source.version : null,
+    ],
   );
   return { id: instance.id, definition_id: definition.id, definition_version: definition.version_no,
     document_type: input.document_type, document_id: source.id, document_version: source.version,

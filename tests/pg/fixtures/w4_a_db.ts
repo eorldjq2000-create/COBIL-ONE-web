@@ -106,7 +106,7 @@ export async function seedPending(env: W4Env, stages: StageSeed[] = [
     };
     const source = await lockSource(ctx, input.document_type, input.document_id);
     const actor = await loadActor(client, ctx.companyId, ctx.memberId, source.branch_id);
-    const snapshot = await createSnapshot(ctx, source, actor, definition);
+    const { snapshot } = await createSnapshot(ctx, source, actor, definition);
     const instance = await client.query(
       `INSERT INTO app.approval_instance
        (company_id,branch_id,definition_id,document_type,document_id,requester_id,organization_snapshot,condition_snapshot,status)

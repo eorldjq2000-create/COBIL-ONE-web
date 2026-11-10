@@ -5,6 +5,7 @@ import type { ApprovalSnapshot } from './snapshot';
 import { loadActor, type Source } from './documentAccess';
 import { canRepresent } from './delegation';
 import { completeApproval } from './completion';
+import type { SignatureFileResult } from './signature';
 
 interface StepRow {
   id: string; definition_step_id: string; assignee_id: string;
@@ -28,7 +29,7 @@ export async function updateInstance(ctx: RouteContext<ActApprovalInput>, instan
 }
 
 export async function processActDecision(ctx: RouteContext<ActApprovalInput>, instance: ApprovalInstanceRow,
-  snapshot: ApprovalSnapshot, source: Source) {
+  snapshot: ApprovalSnapshot, source: Source, signature?: SignatureFileResult) {
   const { client, companyId, memberId, input } = ctx;
   const rows = await client.query<StepRow>(
     `SELECT id,definition_step_id,assignee_id,delegated_from_id,status,cancelled_at,branch_id FROM app.approval_step_instance
@@ -92,11 +93,26 @@ export async function processActDecision(ctx: RouteContext<ActApprovalInput>, in
     `UPDATE app.approval_step_instance SET status=$3,completed_at=clock_timestamp(),assignee_id=$4,delegated_from_id=$5
      WHERE company_id=$1 AND id=$2`, [companyId, target.id, status, memberId, original === memberId ? null : original],
   );
+  const sigFileId = signature ? signature.id : null;
+  const sigSha256 = signature ? signature.sha256 : null;
+  const sigDocVersion = signature ? snapshot.source.version : null;
   const action = await client.query<{ id: string }>(
     `INSERT INTO app.approval_action
-     (company_id,branch_id,approval_instance_id,step_instance_id,actor_id,action,channel,comment)
-     VALUES ($1,$2,$3,$4,$5,$6,'API',$7) RETURNING id`,
-    [companyId, source.branch_id, instance.id, target.id, memberId, input.action, input.comment ?? null],
+     (company_id,branch_id,approval_instance_id,step_instance_id,actor_id,action,channel,comment,
+      signature_file_id,signature_sha256,signed_document_version)
+     VALUES ($1,$2,$3,$4,$5,$6,'API',$7,$8,$9,$10) RETURNING id`,
+    [
+      companyId,
+      source.branch_id,
+      instance.id,
+      target.id,
+      memberId,
+      input.action,
+      input.comment ?? null,
+      sigFileId,
+      sigSha256,
+      sigDocVersion,
+    ],
   );
   if (input.action === 'REJECT') {
     await client.query(

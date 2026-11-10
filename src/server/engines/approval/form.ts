@@ -18,9 +18,6 @@ export function validateForm(spec: FormSpec, values: Record<string, unknown>, at
   }
   const parsed = z.object(shape).strict().safeParse(values);
   if (!parsed.success) throw new HttpError(400, 'APPROVAL_FORM_INVALID', '양식의 필수값과 형식을 확인해 주세요');
-  if (spec.signature_required) {
-    throw new HttpError(503, 'APPROVAL_SIGNATURE_INTEGRATION_REQUIRED', '서명 증거의 원문 버전 연계가 필요합니다');
-  }
   return parsed.data;
 }
 
