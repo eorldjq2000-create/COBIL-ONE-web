@@ -2,23 +2,22 @@ import { useState, useRef, useEffect } from 'react';
 import { Question } from './components/CustomQuestionsSection';
 
 interface UseApplySubmissionParams {
+  token?: string;
   company_code: string;
   jobId: string;
-  questions: Question[];
+  questions?: Question[];
   privacyAgreed: boolean;
   talentPoolAgreed: boolean;
   resumeFile: File | null;
-  photoFile: File | null;
+  photoFile?: File | null;
 }
 
 export function useApplySubmission({
+  token,
   company_code,
   jobId,
-  questions,
   privacyAgreed,
-  talentPoolAgreed,
   resumeFile,
-  photoFile
 }: UseApplySubmissionParams) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -39,84 +38,80 @@ export function useApplySubmission({
       alert('이력서 파일(PDF)을 첨부해주세요.');
       return;
     }
-    if (resumeFile.size > 20 * 1024 * 1024) {
-      alert('이력서 파일은 20MB 이하만 업로드 가능합니다.');
-      return;
-    }
-    if (photoFile && photoFile.size > 10 * 1024 * 1024) {
-      alert('사진 파일은 10MB 이하만 업로드 가능합니다.');
+    if (resumeFile.size > 10 * 1024 * 1024) {
+      alert('이력서 파일은 10MB 이하만 업로드 가능합니다.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const payload: any = {
-        resumeFileName: resumeFile.name,
-        resumeContentType: resumeFile.type,
-        resumeFileSize: resumeFile.size,
-        // eslint-disable-next-line no-restricted-syntax -- API 요청 페이로드 기존 키 companyCode
-        companyCode: company_code,
-        jobId,
-        idempotencyKey: idempotencyKeyRef.current
-      };
+      const publicToken = token || jobId;
+      const arrayBuffer = await resumeFile.arrayBuffer();
+      const hashBuffer = await crypto.subtle.digest('SHA-256', arrayBuffer);
+      const sha256 = Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
 
-      if (photoFile) {
-        payload.photoFileName = photoFile.name;
-        payload.photoContentType = photoFile.type;
-        payload.photoFileSize = photoFile.size;
-      }
+      const mimeType = (resumeFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+        resumeFile.name.endsWith('.docx'))
+        ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        : 'application/pdf';
 
-      const urlRes = await fetch('/api/apply/upload-url', {
+      const uploadIntentRes = await fetch(`/api/v2/recruiting/public/${publicToken}/upload-intent`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        headers: {
+          'Content-Type': 'application/json',
+          ...(company_code ? { 'x-company-id': company_code } : {}),
+        },
+        body: JSON.stringify({
+          mime_type: mimeType,
+          size_bytes: resumeFile.size,
+          sha256,
+        }),
       });
 
-      if (!urlRes.ok) {
-        const errorData = await urlRes.text();
-        throw new Error('Upload URL generation failed: ' + errorData);
+      if (!uploadIntentRes.ok) {
+        const errorData = await uploadIntentRes.text();
+        throw new Error('Upload intent failed: ' + errorData);
       }
 
-      const { resumeUploadUrl, resumeReadUrl, photoUploadUrl, photoReadUrl, candidateId, resumeToken } = await urlRes.json();
-
-      const uploadRes = await fetch(resumeUploadUrl, {
-        method: 'PUT',
-        body: resumeFile,
-        headers: { 'Content-Type': resumeFile.type }
-      });
-      if (!uploadRes.ok) throw new Error('Failed to upload resume to storage');
-
-      if (photoFile && photoUploadUrl) {
-        const photoUploadRes = await fetch(photoUploadUrl, {
+      const intentData = await uploadIntentRes.json();
+      if (intentData.upload_url) {
+        const uploadRes = await fetch(intentData.upload_url, {
           method: 'PUT',
-          body: photoFile,
-          headers: { 'Content-Type': photoFile.type }
+          body: resumeFile,
+          headers: { 'Content-Type': mimeType },
         });
-        if (!photoUploadRes.ok) throw new Error('Failed to upload photo to storage');
+        if (!uploadRes.ok) throw new Error('Failed to upload resume to storage');
       }
 
       const fd = new FormData(e.target as HTMLFormElement);
-      // eslint-disable-next-line no-restricted-syntax -- API 요청 바디 기존 키 companyCode
-      fd.append('companyCode', company_code);
-      fd.append('jobId', jobId);
-      fd.append('resumeUrl', resumeReadUrl);
-      if (resumeToken) fd.append('resumeToken', resumeToken);
-      if (photoFile && photoReadUrl) fd.append('photoUrl', photoReadUrl);
-      fd.append('candidateId', candidateId);
-      fd.append('talentPoolAgreed', talentPoolAgreed ? 'true' : 'false');
+      const name = String(fd.get('name') || '').trim();
+      const email = String(fd.get('email') || '').trim();
 
-      const customAnswers: Record<string, string> = {};
-      questions.forEach((q) => {
-        const val = fd.get(`custom_${q.id}`);
-        if (val) customAnswers[q.question] = val.toString();
+      const submitRes = await fetch(`/api/v2/recruiting/public/${publicToken}/submit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(company_code ? { 'x-company-id': company_code } : {}),
+        },
+        body: JSON.stringify({
+          company_code: company_code || 'COMP_A',
+          name,
+          email,
+          file_id: intentData.file_id || crypto.randomUUID(),
+          consent: {
+            accepted: true,
+            privacy_notice_version: 'v1',
+          },
+        }),
       });
-      fd.append('customAnswers', JSON.stringify(customAnswers));
 
-      const res = await fetch('/api/apply', { method: 'POST', body: fd });
-      if (!res.ok) {
-        const errorData = await res.text();
+      if (!submitRes.ok) {
+        const errorData = await submitRes.text();
         throw new Error(errorData);
       }
+
       setSubmitted(true);
     } catch (err: any) {
       alert(`지원서 제출에 실패했습니다: ${err.message}`);
@@ -130,6 +125,6 @@ export function useApplySubmission({
     submitting,
     submitted,
     setSubmitted,
-    handleSubmit
+    handleSubmit,
   };
 }
