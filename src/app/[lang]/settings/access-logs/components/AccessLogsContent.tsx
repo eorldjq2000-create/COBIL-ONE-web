@@ -87,7 +87,7 @@ export default function AccessLogsContent() {
 
           {days.length > 0 && (
             <div className="mb-6 overflow-x-auto">
-              <h4 className="font-bold text-sm mb-2">{t('일자별 봉인 상태')}</h4>
+              <h4 className="font-bold text-sm mb-2">{t('일자별 기록 상태')}</h4>
               <div className="flex gap-2">
                 {days.map((d: any) => (
                   <div
@@ -95,13 +95,13 @@ export default function AccessLogsContent() {
                     className={`p-2 rounded-lg border text-xs text-center min-w-[80px] ${
                       d.status === 'OK'
                         ? 'border-green-200 bg-green-50 text-green-800'
-                        : d.status === 'UNSEALED'
-                        ? 'border-neutral-200 bg-neutral-50 text-neutral-800'
-                        : 'border-red-200 bg-red-50 text-red-800'
+                        : d.status === 'NO_RECORDS'
+                        ? 'border-red-200 bg-red-50 text-red-800'
+                        : 'border-neutral-200 bg-neutral-50 text-neutral-800'
                     }`}
                   >
                     <div className="font-bold">{d.date.slice(5)}</div>
-                    <div className="mt-1">{d.status}</div>
+                    <div className="mt-1">{d.status === 'NO_RECORDS' ? t('기록 없음') : d.count}</div>
                   </div>
                 ))}
               </div>
@@ -115,26 +115,11 @@ export default function AccessLogsContent() {
                   <th className="p-3 border-b">{t('일시')}</th>
                   <th className="p-3 border-b">{t('사용자')}</th>
                   <th className="p-3 border-b">{t('화면/경로')}</th>
-                  <th className="p-3 border-b">{t('정보주체 수')}</th>
+                  <th className="p-3 border-b">{t('대상 ID')}</th>
                   <th className="p-3 border-b">{t('접속지')}</th>
                 </tr>
               </thead>
               <tbody>
-                {days.flatMap((day: any) =>
-                  (day.docs || []).flatMap((doc: any) => {
-                    const uid = doc.data?.uid || doc.id?.slice(11)?.split('_')[0] || '-';
-                    const events = Array.isArray(doc.data?.events) ? doc.data.events : [];
-                    return events.map((ev: any, i: number) => (
-                      <tr key={`${doc.id}-${i}`} className="border-b last:border-0 hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
-                        <td className="p-3 whitespace-nowrap">{formatKstDateTime(ev.t)}</td>
-                        <td className="p-3">{uid}</td>
-                        <td className="p-3">{ev.p}</td>
-                        <td className="p-3">{Array.isArray(ev.s) ? ev.s.length : ev.n || 0}</td>
-                        <td className="p-3 font-mono text-xs">{maskIp(ev.ip)}</td>
-                      </tr>
-                    ));
-                  })
-                )}
                 {accessLogs.map((log: any) => (
                   <tr key={log.id} className="border-b last:border-0 hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
                     <td className="p-3 whitespace-nowrap">{formatKstDateTime(log.occurred_at)}</td>
@@ -144,7 +129,7 @@ export default function AccessLogsContent() {
                     <td className="p-3 font-mono text-xs">{maskIp(log.session_id)}</td>
                   </tr>
                 ))}
-                {days.length === 0 && accessLogs.length === 0 && (
+                {accessLogs.length === 0 && (
                   <tr>
                     <td colSpan={5} className="p-8 text-center text-neutral-500">{t('기록이 없습니다.')}</td>
                   </tr>

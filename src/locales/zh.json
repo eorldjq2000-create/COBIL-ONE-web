@@ -10475,5 +10475,8 @@
   "auth.queueEmpty": "没有待同步项目。",
   "auth.offline": "当前离线，请连接后重试。",
   "auth.back": "返回",
-  "auth.valueUnavailable": "无法确认"
+  "auth.valueUnavailable": "无法确认",
+  "일자별 기록 상태": "每日记录状态",
+  "기록 없음": "无记录",
+  "대상 ID": "对象ID"
 }

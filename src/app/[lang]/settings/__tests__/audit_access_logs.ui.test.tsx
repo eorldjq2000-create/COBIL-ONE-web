@@ -39,11 +39,13 @@ describe('Audit and Access Logs v2 UI Flow Tests', () => {
   let mockFetch: ReturnType<typeof vi.fn>;
   let lastReviewHeaders: Record<string, string> = {};
   let lastReviewStatus = 0;
+  let lastReviewBody: any = null;
 
   beforeEach(() => {
     vi.clearAllMocks();
     lastReviewHeaders = {};
     lastReviewStatus = 0;
+    lastReviewBody = null;
 
     restoreAuth = setAuthProviderForTest({
       getSession: async () => ({
@@ -74,21 +76,12 @@ describe('Audit and Access Logs v2 UI Flow Tests', () => {
               },
             ],
             days: [
-              {
-                date: '2026-11-10',
-                status: 'OK',
-                docs: [
-                  {
-                    id: '2026-11-10_user-01',
-                    data: {
-                      uid: 'user-01',
-                      events: [{ t: Date.now(), p: '/hr/staff', ip: '192.168.1.1', n: 1 }],
-                    },
-                  },
-                ],
-              },
+              { date: '2026-11-03', count: 2, status: 'OK' },
+              { date: '2026-11-02', count: 0, status: 'NO_RECORDS' },
             ],
-            anomalies: [],
+            anomalies: [
+              { type: 'OFF_HOURS', date: '2026-11-03', uid: 'u-x', count: 1 },
+            ],
           }),
         };
       }
@@ -96,10 +89,11 @@ describe('Audit and Access Logs v2 UI Flow Tests', () => {
       if (urlStr.includes('/api/v2/operations/access-log-reviews')) {
         lastReviewHeaders = headers instanceof Headers ? Object.fromEntries(headers.entries()) : headers;
         lastReviewStatus = 201;
+        lastReviewBody = init?.body ? JSON.parse(String(init.body)) : null;
         return {
           ok: true,
           status: 201,
-          json: async () => ({ success: true, id: 'rev-1' }),
+          json: async () => ({ access_log_review: { id: 'r1' } }),
         };
       }
 
@@ -149,12 +143,20 @@ describe('Audit and Access Logs v2 UI Flow Tests', () => {
       );
     });
 
+    await waitFor(() => {
+      expect(screen.getByText('일자별 기록 상태')).toBeDefined();
+      expect(screen.getByText('기록 없음')).toBeDefined();
+      expect(screen.getByText(/이상징후 발견/)).toBeDefined();
+    });
+
     cleanup();
+
+    const mockAnomalies = [{ type: 'OFF_HOURS', date: '2026-11-03', uid: 'u-x', count: 1 }];
 
     render(
       <AccessLogReviewPanel
         period={{ from: '2026-11-01', to: '2026-11-10' }}
-        anomalies={[]}
+        anomalies={mockAnomalies}
         onReviewed={vi.fn()}
       />
     );
@@ -166,6 +168,7 @@ describe('Audit and Access Logs v2 UI Flow Tests', () => {
       expect(lastReviewStatus).toBe(201);
       const idempKey = lastReviewHeaders['Idempotency-Key'] || lastReviewHeaders['idempotency-key'];
       expect(idempKey).toBeDefined();
+      expect(lastReviewBody?.findings).toEqual(mockAnomalies);
     });
   });
 

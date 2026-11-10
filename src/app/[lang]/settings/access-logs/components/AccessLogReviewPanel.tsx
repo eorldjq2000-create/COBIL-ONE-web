@@ -22,7 +22,7 @@ export function AccessLogReviewPanel({ period, anomalies, onReviewed }: AccessLo
   }
 
   const handleSubmit = async () => {
-    if (result === 'ISSUE_FOUND' && !note) {
+    if (result === 'ISSUE_FOUND' && !note.trim()) {
       toast.error(t('조치 필요 시 메모를 입력해주세요.'));
       return;
     }

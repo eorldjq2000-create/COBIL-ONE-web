@@ -10477,5 +10477,8 @@
   "auth.queueEmpty": "未同期の項目はありません。",
   "auth.offline": "オフラインです。接続後に再送信してください。",
   "auth.back": "戻る",
-  "auth.valueUnavailable": "確認できません"
+  "auth.valueUnavailable": "確認できません",
+  "일자별 기록 상태": "日別記録状況",
+  "기록 없음": "記録なし",
+  "대상 ID": "対象ID"
 }
