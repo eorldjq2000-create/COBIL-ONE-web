@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { loadExcelJsEngine } from './excelEngine';
+// 실제 엔진은 수집 단계에서 로드한다. 로더와 Workbook 동작은 그대로 검증한다.
+import ExcelJsModule from 'exceljs';
 
 vi.mock('sonner', () => ({
   toast: {
@@ -41,9 +43,12 @@ describe('loadExcelJsEngine', () => {
   });
 
   it('returns ExcelJS namespace with Workbook constructor and does not inject script to document.head', async () => {
+    const started = performance.now();
     const ExcelJS = await loadExcelJsEngine('test-toast');
+    if (process.env.CX_FLAKY_PROFILE) console.info(`CX_PROFILE excel load=${(performance.now() - started).toFixed(1)}ms`);
     expect(ExcelJS).toBeDefined();
     expect(typeof ExcelJS.Workbook).toBe('function');
+    expect(ExcelJS).toBe(ExcelJsModule);
 
     const workbook = new ExcelJS.Workbook();
     expect(workbook).toBeDefined();

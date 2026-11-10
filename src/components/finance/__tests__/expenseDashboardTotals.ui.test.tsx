@@ -73,6 +73,14 @@ vi.mock('@/lib/v2/realtime', () => ({
   subscribeCompanyChanges: vi.fn(() => vi.fn()),
 }));
 
+// 합계 통합 경로는 유지하고, 다음 시험까지 이어지는 비동기 차트 로딩만 격리한다.
+vi.mock('recharts', () => ({
+  ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  LineChart: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  Line: () => null,
+  Tooltip: () => null,
+}));
+
 describe('재무 대시보드 경비 합계 v2', () => {
   let restore: () => void;
   beforeEach(() => {
@@ -92,9 +100,12 @@ describe('재무 대시보드 경비 합계 v2', () => {
     data['expense-lines'][1].amount_krw = '3000';
     vi.stubGlobal('fetch', resourceFetch(data));
 
+    const started = performance.now();
     render(<FinanceClientWrapper />);
+    const rendered = performance.now();
 
     const totals = await screen.findAllByText('8,000 원', {}, { timeout: 10000 });
+    if (process.env.CX_FLAKY_PROFILE) console.info(`CX_PROFILE finance sum render=${(rendered - started).toFixed(1)}ms wait=${(performance.now() - rendered).toFixed(1)}ms`);
     expect(totals.length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/05000/)).toBeNull();
     expect(screen.queryByText(/50003000/)).toBeNull();
@@ -109,9 +120,12 @@ describe('재무 대시보드 경비 합계 v2', () => {
     data['expense-lines'][0].amount_krw = '5000';
     vi.stubGlobal('fetch', resourceFetch(data));
 
+    const started = performance.now();
     render(<FinanceClientWrapper />);
+    const rendered = performance.now();
 
     const unprovided = await screen.findAllByText('금액 미제공', {}, { timeout: 10000 });
+    if (process.env.CX_FLAKY_PROFILE) console.info(`CX_PROFILE finance null render=${(rendered - started).toFixed(1)}ms wait=${(performance.now() - rendered).toFixed(1)}ms`);
     expect(unprovided.length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('8,000 원')).toBeNull();
     expect(screen.queryByText('5,000 원')).toBeNull();
