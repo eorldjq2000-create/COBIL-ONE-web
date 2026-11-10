@@ -27,10 +27,17 @@ export function useMeetingRoom(meetingId: string) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messaging = useMeetingMessages({ meetingId, meeting });
   const summary = useMeetingAiSummary({ meetingId, messages });
+  const statusKeyRef = useRef(crypto.randomUUID());
+  const minutesKeyRef = useRef(crypto.randomUUID());
+
   const changeStatus = async (from: string, to: string) => {
     if (!scope.ready || write.loading || meeting?.status !== from) return false;
     try {
-      await write.mutate({ from, to }, { id: meetingId, action: 'transition' });
+      await write.mutate(
+        { from, to },
+        { id: meetingId, action: 'transition', headers: { 'Idempotency-Key': statusKeyRef.current } }
+      );
+      statusKeyRef.current = crypto.randomUUID();
       await item.refetch();
       return true;
     } catch { return false; }
@@ -40,7 +47,11 @@ export function useMeetingRoom(meetingId: string) {
     const input = editSchema.safeParse({ title, minutes: minutes.trim() ? minutes : null, row_version: meeting.row_version });
     if (!input.success) return false;
     try {
-      await write.mutate(input.data, { id: meetingId, method: 'PATCH' });
+      await write.mutate(
+        input.data,
+        { id: meetingId, method: 'PATCH', headers: { 'Idempotency-Key': minutesKeyRef.current } }
+      );
+      minutesKeyRef.current = crypto.randomUUID();
       await item.refetch();
       return true;
     } catch { return false; }
