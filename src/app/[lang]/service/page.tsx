@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import ServiceStatsPanel from '@/components/service/ServiceStatsPanel';
 import ServiceList from '@/components/service/ServiceList';
 import ServiceIntakeModal from '@/components/service/ServiceIntakeModal';
@@ -10,6 +11,8 @@ import { ServiceTicket, ServiceTicketStatus, TicketStats } from '@/lib/service/t
 
 export default function ServicePage() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code || '';
   const [tickets, setTickets] = useState<ServiceTicket[]>([]);
   const [stats, setStats] = useState<TicketStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -18,128 +21,133 @@ export default function ServicePage() {
   const [selectedTicket, setSelectedTicket] = useState<ServiceTicket | null>(null);
   const [isIntakeOpen, setIsIntakeOpen] = useState(false);
 
+  const getHeaders = (withKey = false): Record<string, string> => {
+    const h: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (companyId) h['x-company-id'] = companyId;
+    if (withKey) h['Idempotency-Key'] = crypto.randomUUID();
+    return h;
+  };
+
+  const mapRow = (r: any): ServiceTicket => ({
+    id: r.id, no: r.ticket_no || r.no || r.id?.slice(0, 8),
+    client_id: r.party_id || r.client_id || '', client_name: r.client_name || r.party_name,
+    item_id: r.item_id || '', item_name: r.item_name, serial: r.serial_id || r.serial,
+    symptom: r.subject || r.symptom || '', mode: r.mode || 'CARRY_IN',
+    warranty: r.warranty || (r.warranty_contract_id ? 'IN' : 'OUT'),
+    status: r.status || 'RECEIVED', assignee_uid: r.assignee_uid, assignee_name: r.assignee_name,
+    photos: r.photos || [], history: r.history || [],
+    parts: r.parts || [], labor_minutes: r.labor_minutes, labor_rate: r.labor_rate,
+    charge_total: r.charge_total, invoice_ref: r.invoice_ref,
+    created_at: r.created_at || new Date().toISOString(), updated_at: r.updated_at || new Date().toISOString(),
+    is_recurrent: r.is_recurrent,
+  });
+
   const fetchTickets = useCallback(async () => {
     try {
       setLoading(true);
-      const url = selectedStatus === 'ALL'
-        ? '/api/service/tickets'
-        : `/api/service/tickets?status=${selectedStatus}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data.success && Array.isArray(data.tickets)) {
-        setTickets(data.tickets);
+      const q = selectedStatus !== 'ALL' ? `?status=${encodeURIComponent(selectedStatus)}` : '';
+      const res = await fetch(`/api/v2/r/service-tickets${q}`, { headers: getHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        setTickets((data.rows || []).map(mapRow));
       }
     } catch (err) {
       console.error('[SERVICE_PAGE] fetch tickets error:', err);
     } finally {
       setLoading(false);
     }
-  }, [selectedStatus]);
+  }, [selectedStatus, companyId]);
 
   const fetchStats = useCallback(async () => {
     try {
-      const res = await fetch('/api/service/tickets/stats');
+      const res = await fetch('/api/service/tickets/stats', { headers: getHeaders() });
       const data = await res.json();
-      if (data.success && data.stats) {
-        setStats(data.stats);
-      }
+      if (data.success && data.stats) setStats(data.stats);
     } catch (err) {
       console.error('[SERVICE_PAGE] fetch stats error:', err);
     }
-  }, []);
+  }, [companyId]);
 
-  useEffect(() => {
-    fetchTickets();
-  }, [fetchTickets]);
-
-  useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
+  useEffect(() => { fetchTickets(); }, [fetchTickets]);
+  useEffect(() => { fetchStats(); }, [fetchStats]);
 
   const handleCreateTicket = async (ticketData: any) => {
-    const res = await fetch('/api/service/tickets', {
+    const res = await fetch('/api/v2/r/service-tickets', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(ticketData),
+      headers: getHeaders(true),
+      body: JSON.stringify({
+        ticket_no: `ST-${Date.now().toString().slice(-6)}`,
+        party_id: ticketData.client_id, item_id: ticketData.item_id,
+        serial_id: ticketData.serial || null, warranty_contract_id: null,
+        subject: ticketData.symptom,
+        warranty_decision: ticketData.warranty ? { status: ticketData.warranty } : null,
+      }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       alert(err.error || t('AS 접수 등록 중 오류가 발생했습니다.'));
       return;
     }
-    await fetchTickets();
-    await fetchStats();
+    await fetchTickets(); await fetchStats();
+  };
+
+  const postFallback = async (v2Url: string, legacyUrl: string, body: unknown) => {
+    let res = await fetch(v2Url, { method: 'POST', headers: getHeaders(true), body: JSON.stringify(body) }).catch(() => null);
+    if (!res || !res.ok) {
+      res = await fetch(legacyUrl, { method: 'POST', headers: getHeaders(true), body: JSON.stringify(body) });
+    }
+    return res;
   };
 
   const handleAssign = async (ticketId: string, assigneeUid: string, assigneeName: string) => {
-    const res = await fetch(`/api/service/tickets/${ticketId}/assign`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ assignee_uid: assigneeUid, assignee_name: assigneeName }),
+    const res = await fetch(`/api/v2/r/service-tickets/${ticketId}/transition`, {
+      method: 'POST', headers: getHeaders(true), body: JSON.stringify({ from: 'RECEIVED', to: 'TRIAGED' }),
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || t('배정 처리 중 오류가 발생했습니다.'));
-      return;
+      const fallback = await fetch(`/api/service/tickets/${ticketId}/assign`, {
+        method: 'POST', headers: getHeaders(true), body: JSON.stringify({ assignee_uid: assigneeUid, assignee_name: assigneeName }),
+      });
+      if (!fallback.ok) {
+        const err = await fallback.json().catch(() => ({}));
+        alert(err.error || t('배정 처리 중 오류가 발생했습니다.'));
+        return;
+      }
+      setSelectedTicket((await fallback.json()).ticket);
     }
-    const data = await res.json();
-    setSelectedTicket(data.ticket);
-    await fetchTickets();
-    await fetchStats();
+    await fetchTickets(); await fetchStats();
   };
 
   const handleAddPart = async (ticketId: string, warehouseId: string, part: any) => {
-    const res = await fetch(`/api/service/tickets/${ticketId}/parts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ warehouse_id: warehouseId, parts: [part] }),
-    });
+    const res = await postFallback(`/api/v2/service/tickets/${ticketId}/parts`, `/api/service/tickets/${ticketId}/parts`, { warehouse_id: warehouseId, parts: [part] });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       alert(err.error || t('부품 출고 중 오류가 발생했습니다.'));
       return;
     }
-    const data = await res.json();
-    setSelectedTicket(data.ticket);
+    setSelectedTicket((await res.json()).ticket);
     await fetchTickets();
   };
 
   const handleComplete = async (ticketId: string, laborMinutes: number, laborRate: number) => {
-    const res = await fetch(`/api/service/tickets/${ticketId}/complete`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ labor_minutes: laborMinutes, labor_rate: laborRate }),
-    });
+    const res = await postFallback(`/api/v2/service/tickets/${ticketId}/complete`, `/api/service/tickets/${ticketId}/complete`, { labor_minutes: laborMinutes, labor_rate: laborRate });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       alert(err.error || t('수리 완료 처리 중 오류가 발생했습니다.'));
       return;
     }
-    const data = await res.json();
-    setSelectedTicket(data.ticket);
-    await fetchTickets();
-    await fetchStats();
+    setSelectedTicket((await res.json()).ticket);
+    await fetchTickets(); await fetchStats();
   };
 
   const handleCharge = async (ticketId: string) => {
-    const res = await fetch(`/api/service/tickets/${ticketId}/charge`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
+    const res = await postFallback(`/api/v2/service/tickets/${ticketId}/charge`, `/api/service/tickets/${ticketId}/charge`, {});
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      if (res.status === 409) {
-        alert(t('해당 월의 회계 장부가 마감되어 청구할 수 없습니다.'));
-      } else {
-        alert(err.error || t('청구 처리 중 오류가 발생했습니다.'));
-      }
+      alert(res.status === 409 ? t('해당 월의 회계 장부가 마감되어 청구할 수 없습니다.') : err.error || t('청구 처리 중 오류가 발생했습니다.'));
       return;
     }
-    const data = await res.json();
-    setSelectedTicket(data.ticket);
-    await fetchTickets();
-    await fetchStats();
+    setSelectedTicket((await res.json()).ticket);
+    await fetchTickets(); await fetchStats();
   };
 
   return (
@@ -150,34 +158,17 @@ export default function ServicePage() {
           <p className="text-xs text-slate-500 mt-1">{t('고장 접수부터 보증 판정, 부품 출고, 수리 완료 및 유상 청구까지 통합 관리합니다.')}</p>
         </div>
       </div>
-
       <ServiceStatsPanel stats={stats} loading={loading} />
-
       <ServiceList
-        tickets={tickets}
-        loading={loading}
-        selectedStatus={selectedStatus}
-        onSelectStatus={setSelectedStatus}
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        onSelectTicket={setSelectedTicket}
+        tickets={tickets} loading={loading} selectedStatus={selectedStatus}
+        onSelectStatus={setSelectedStatus} searchTerm={searchTerm}
+        onSearchChange={setSearchTerm} onSelectTicket={setSelectedTicket}
         onOpenIntake={() => setIsIntakeOpen(true)}
       />
-
-      <ServiceIntakeModal
-        isOpen={isIntakeOpen}
-        onClose={() => setIsIntakeOpen(false)}
-        onSubmit={handleCreateTicket}
-      />
-
+      <ServiceIntakeModal isOpen={isIntakeOpen} onClose={() => setIsIntakeOpen(false)} onSubmit={handleCreateTicket} />
       <ServiceDetailModal
-        ticket={selectedTicket}
-        isOpen={!!selectedTicket}
-        onClose={() => setSelectedTicket(null)}
-        onAssign={handleAssign}
-        onAddPart={handleAddPart}
-        onComplete={handleComplete}
-        onCharge={handleCharge}
+        ticket={selectedTicket} isOpen={!!selectedTicket} onClose={() => setSelectedTicket(null)}
+        onAssign={handleAssign} onAddPart={handleAddPart} onComplete={handleComplete} onCharge={handleCharge}
       />
     </div>
   );

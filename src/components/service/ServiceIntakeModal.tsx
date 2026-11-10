@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import ModalPortal from '@/components/common/ModalPortal';
 import WarrantyBadge from './WarrantyBadge';
 import { ServiceMode, WarrantyStatus } from '@/lib/service/types';
@@ -14,6 +15,7 @@ interface ServiceIntakeModalProps {
 
 export default function ServiceIntakeModal({ isOpen, onClose, onSubmit }: ServiceIntakeModalProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
   const [clientId, setClientId] = useState('');
   const [clientName, setClientName] = useState('');
   const [itemId, setItemId] = useState('');
@@ -30,13 +32,23 @@ export default function ServiceIntakeModal({ isOpen, onClose, onSubmit }: Servic
   if (!isOpen) return null;
 
   const handleCheckSerial = async () => {
-    if (!serial.trim()) return;
+    if (!serial.trim() && !itemId.trim()) return;
     setCheckingSerial(true);
     try {
-      const res = await fetch(`/api/service/warranty?serial=${encodeURIComponent(serial.trim())}&item_id=${encodeURIComponent(itemId.trim())}`);
-      const data = await res.json();
-      if (data.success && data.warranty) {
-        setWarrantyStatus(data.warranty);
+      const params = new URLSearchParams();
+      if (itemId.trim()) params.set('item_id', itemId.trim());
+      if (clientId.trim()) params.set('party_id', clientId.trim());
+      const query = params.toString() ? `?${params.toString()}` : '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (appUser?.company_code) headers['x-company-id'] = appUser.company_code;
+      const res = await fetch(`/api/v2/r/warranty-contracts${query}`, { headers });
+      if (res.ok) {
+        const data = await res.json();
+        const rows = Array.isArray(data.rows) ? data.rows : [];
+        const active = rows.some((r: any) => r.status === 'ACTIVE');
+        setWarrantyStatus(active ? 'IN' : rows.length > 0 ? 'OUT' : 'OUT');
+      } else {
+        setWarrantyStatus('UNKNOWN');
       }
     } catch {
       setWarrantyStatus('UNKNOWN');
@@ -67,6 +79,7 @@ export default function ServiceIntakeModal({ isOpen, onClose, onSubmit }: Servic
         symptom: symptom.trim(),
         mode,
         photos,
+        warranty: warrantyStatus,
       });
       onClose();
     } finally {
