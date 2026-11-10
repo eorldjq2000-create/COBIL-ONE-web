@@ -3,16 +3,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Play } from 'lucide-react';
 import { toast } from 'sonner';
-import { doc, getDoc, collection, query, where, limit, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { hasPermission } from '@/utils/permissions';
-import { useApiClient } from '@/lib/apiClient';
+import { v2Fetch } from '@/lib/v2/client';
 import { useLanguage } from '@/contexts/LanguageContext';
-import {
-  bomMaterialsToItems,
-  buildProductionOrderPayload,
-} from './mrpToProductionOrder.logic';
 
 export interface MrpCreateProductionOrderButtonProps {
   bomId: string;
@@ -21,6 +15,8 @@ export interface MrpCreateProductionOrderButtonProps {
   runId: string | null;
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default function MrpCreateProductionOrderButton({
   bomId,
   quantity,
@@ -28,13 +24,12 @@ export default function MrpCreateProductionOrderButton({
   runId,
 }: MrpCreateProductionOrderButtonProps) {
   const { appUser } = useAuth();
-  const apiFetch = useApiClient();
   const { t } = useLanguage();
+  const companyId = appUser?.company_code || 'COMP_A';
+  const branchId = appUser?.branch || null;
 
   const [loading, setLoading] = useState(false);
   const [created, setCreated] = useState(false);
-
-  const idempotencyMapRef = useRef<{ runId: string; key: string } | null>(null);
   const lastRunIdRef = useRef<string | null>(runId);
 
   useEffect(() => {
@@ -48,108 +43,66 @@ export default function MrpCreateProductionOrderButton({
     return null;
   }
 
-  if (!idempotencyMapRef.current || idempotencyMapRef.current.runId !== runId) {
-    idempotencyMapRef.current = {
-      runId,
-      key: crypto.randomUUID(),
-    };
-  }
-  const idempotencyKey = idempotencyMapRef.current.key;
-
   const handleCreateOrder = async () => {
-    const company_code = appUser?.company_code;
-    if (!company_code) {
-      toast.error('회사 정보를 찾을 수 없습니다.');
-      return;
-    }
     const trimmedBomId = (bomId || '').trim();
     if (!trimmedBomId) {
       toast.error(t('BOM을 선택하세요') || 'BOM을 선택하세요');
       return;
     }
 
+    const confirmMsg = t('mrp.createProductionOrderConfirm') || 'MRP 결과대로 생산지시를 만듭니다. 진행할까요?';
+    if (!window.confirm(confirmMsg)) {
+      return;
+    }
+
     setLoading(true);
     try {
-      let bomData: Record<string, any> | null = null;
       let foundBomId = trimmedBomId;
+      let itemId = trimmedBomId;
 
-      const bomDocRef = doc(db, 'Companies', company_code, 'BOM', trimmedBomId);
-      const bomSnap = await getDoc(bomDocRef);
-
-      if (bomSnap.exists()) {
-        bomData = bomSnap.data() as Record<string, any>;
-        foundBomId = bomSnap.id;
-      } else {
-        const bomCol = collection(db, 'Companies', company_code, 'BOM');
-        const q1 = query(bomCol, where('product_id', '==', trimmedBomId), limit(1));
-        const snap1 = await getDocs(q1);
-        if (!snap1.empty) {
-          bomData = snap1.docs[0].data() as Record<string, any>;
-          foundBomId = snap1.docs[0].id;
-        } else {
-          const q2 = query(bomCol, where('product_code', '==', trimmedBomId), limit(1));
-          const snap2 = await getDocs(q2);
-          if (!snap2.empty) {
-            bomData = snap2.docs[0].data() as Record<string, any>;
-            foundBomId = snap2.docs[0].id;
-          }
-        }
-      }
-
-      if (!bomData) {
-        toast.error('BOM 정보를 찾을 수 없습니다.');
-        return;
-      }
-
-      const rawMaterials = Array.isArray(bomData.materials) ? bomData.materials : [];
-      const { items, invalid } = bomMaterialsToItems(rawMaterials);
-      if (invalid.length > 0) {
-        toast.error(`${invalid.join(', ')}: 소수 소요량은 생산지시 화면에서 직접 입력`);
-        return;
-      }
-
-      const branchId = appUser?.branch || 'HQ';
-      const confirmMsg = t('mrp.createProductionOrderConfirm') || 'MRP 결과대로 생산지시를 만듭니다. 진행할까요?';
-      if (!window.confirm(confirmMsg)) {
-        return;
-      }
-
-      const productName = String(bomData.product_name || bomData.name || 'Unknown');
-      const payload = buildProductionOrderPayload({
-        idempotencyKey,
-        bomId: foundBomId,
-        productName,
-        branchId,
-        quantity,
-        dueDate,
-        items,
-      });
-
-      const response = await apiFetch('/api/trade/production-orders', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-
-      if (response.status === 409) {
-        toast.info(t('mrp.alreadyCreated') || '이미 생성된 생산지시입니다');
-        return;
-      }
-
-      if (!response.ok) {
-        let errData;
+      if (UUID_REGEX.test(trimmedBomId)) {
         try {
-          errData = await response.json();
+          const bomRes = await v2Fetch<{ id: string; item_id: string }>(
+            `/api/v2/r/boms/${encodeURIComponent(trimmedBomId)}`,
+            { companyId, branchId }
+          );
+          if (bomRes?.item_id) {
+            itemId = bomRes.item_id;
+            foundBomId = bomRes.id;
+          }
         } catch {
-          throw new Error(t('서버 응답을 해석할 수 없습니다. 다시 시도하세요.'));
+          try {
+            const listRes = await v2Fetch<{ rows: Array<{ id: string; item_id: string }> }>(
+              `/api/v2/r/boms?item_id=${encodeURIComponent(trimmedBomId)}`,
+              { companyId, branchId }
+            );
+            if (listRes?.rows?.[0]) {
+              foundBomId = listRes.rows[0].id;
+              itemId = listRes.rows[0].item_id;
+            }
+          } catch { /* fallback */ }
         }
-        throw new Error(errData?.error || '생산지시 생성 실패');
       }
 
-      toast.success('생산지시가 성공적으로 등록되었습니다.');
+      await v2Fetch('/api/v2/r/production-orders', {
+        method: 'POST', companyId, branchId,
+        body: JSON.stringify({
+          item_id: itemId,
+          bom_id: foundBomId,
+          planned_quantity: String(quantity),
+          due_date: dueDate,
+        }),
+      });
+
+      toast.success(t('생산지시가 성공적으로 등록되었습니다.'));
       setCreated(true);
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.message || '생산지시 등록 중 오류가 발생했습니다.');
+      if (err?.status === 409) {
+        toast.info(t('mrp.alreadyCreated') || '이미 생성된 생산지시입니다');
+        return;
+      }
+      toast.error(err?.message || t('생산지시 등록 중 오류가 발생했습니다.'));
     } finally {
       setLoading(false);
     }

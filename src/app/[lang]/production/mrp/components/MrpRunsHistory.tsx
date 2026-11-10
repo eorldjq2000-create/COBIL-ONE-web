@@ -3,30 +3,20 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { History, RefreshCw, Clock, AlertTriangle, ArrowRight } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useApiClient } from '@/lib/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
+import { v2Fetch } from '@/lib/v2/client';
 import { formatKstDateTime } from '@/lib/kst';
 import { toast } from 'sonner';
 import { MrpFlags, MrpMaterial } from './mrpView.logic';
 
 export interface MrpRunSummary {
-  runId: string;
-  productId: string;
-  qty: number;
-  dueDate: string;
-  totalEstimatedCost: number;
-  unassignedVendorCount: number;
-  ['createdAt']?: string;
+  runId: string; productId: string; qty: number; dueDate: string;
+  totalEstimatedCost: number; unassignedVendorCount: number; ['createdAt']?: string;
 }
 
 export interface MrpRunDetail {
-  runId: string;
-  productId: string;
-  qty: number;
-  dueDate: string;
-  totalEstimatedCost: number;
-  materials: MrpMaterial[];
-  flags?: MrpFlags;
-  cycleItems?: string[];
+  runId: string; productId: string; qty: number; dueDate: string;
+  totalEstimatedCost: number; materials: MrpMaterial[]; flags?: MrpFlags; cycleItems?: string[];
 }
 
 interface MrpRunsHistoryProps {
@@ -38,7 +28,9 @@ const formatNum = (n: number) => new Intl.NumberFormat('ko-KR').format(n);
 
 export default function MrpRunsHistory({ onLoadRun, refreshKey }: MrpRunsHistoryProps) {
   const { t } = useLanguage();
-  const apiFetch = useApiClient();
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code || 'COMP_A';
+  const branchId = appUser?.branch || null;
 
   const [runs, setRuns] = useState<MrpRunSummary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -49,17 +41,26 @@ export default function MrpRunsHistory({ onLoadRun, refreshKey }: MrpRunsHistory
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch('/api/mrp/runs');
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Failed');
-      setRuns(data.runs || []);
+      const data = await v2Fetch<{ runs: Array<Record<string, any>> }>('/api/v2/engines/mrp', {
+        companyId, branchId,
+      });
+      const runsList: MrpRunSummary[] = (data.runs || []).map((r) => ({
+        runId: r.id,
+        productId: r.mps_plan_id || '',
+        qty: Number(r.requirement_count) || 0,
+        dueDate: r.horizon_end || '',
+        totalEstimatedCost: Number(r.total_estimated_cost_krw) || 0,
+        unassignedVendorCount: 0,
+        createdAt: r.basis_at,
+      }));
+      setRuns(runsList);
     } catch (err: any) {
       console.error(err);
       setError(t('실행 이력을 불러오지 못했습니다.'));
     } finally {
       setLoading(false);
     }
-  }, [apiFetch, t]);
+  }, [companyId, branchId, t]);
 
   useEffect(() => {
     fetchRuns();
@@ -69,17 +70,35 @@ export default function MrpRunsHistory({ onLoadRun, refreshKey }: MrpRunsHistory
     if (loadingRunId) return;
     setLoadingRunId(runId);
     try {
-      const res = await apiFetch(`/api/mrp/runs?runId=${encodeURIComponent(runId)}`);
-      const data = await res.json();
-      if (!res.ok || !data.success || !data.run) throw new Error(data.error || 'Failed');
+      const data = await v2Fetch<{ run: Record<string, any>; requirements: Array<Record<string, any>> }>(
+        `/api/v2/engines/mrp/${encodeURIComponent(runId)}`,
+        { companyId, branchId }
+      );
       const run = data.run;
+      const materials: MrpMaterial[] = (data.requirements || []).map((req) => ({
+        itemId: req.item_id,
+        itemName: req.item_id,
+        grossRequiredQty: Number(req.gross_quantity) || 0,
+        currentStockQty: Number(req.available_quantity) || 0,
+        safetyStockQty: Number(req.safety_stock_quantity) || 0,
+        inFlightQty: Number(req.scheduled_receipt_quantity) || 0,
+        netRequiredQty: Number(req.net_quantity) || 0,
+        moqRoundedQty: Number(req.order_quantity) || Number(req.net_quantity) || 0,
+        leadTimeDays: 0,
+        suggestedOrderDate: req.order_date || req.requirement_date || '',
+        unitPrice: Number(req.unit_cost_krw) || 0,
+        estimatedCost: Number(req.estimated_cost_krw) || 0,
+        depth: 1,
+        vendorStatus: '확인됨',
+      }));
+
       onLoadRun({
-        runId: run.runId || runId,
-        productId: run.productId || '',
-        qty: Number(run.qty) || 0,
-        dueDate: run.dueDate || '',
-        totalEstimatedCost: Number(run.totalEstimatedCost) || 0,
-        materials: Array.isArray(run.materials) ? run.materials : [],
+        runId: run.id || runId,
+        productId: run.mps_plan_id || '',
+        qty: Number(run.requirement_count) || 0,
+        dueDate: run.horizon_end || '',
+        totalEstimatedCost: Number(run.total_estimated_cost_krw) || 0,
+        materials,
         flags: run.flags,
         cycleItems: run.cycleItems,
       });
