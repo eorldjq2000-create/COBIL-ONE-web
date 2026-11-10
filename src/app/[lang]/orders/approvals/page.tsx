@@ -7,5 +7,5 @@ export default async function OrdersApprovalsRedirect({
 }) {
   const resolvedParams = await params;
   const lang = resolvedParams?.lang || "ko";
-  redirect(`/${lang}/sales?tab=approvals`);
+  redirect(`/${lang}/approval`);
 }

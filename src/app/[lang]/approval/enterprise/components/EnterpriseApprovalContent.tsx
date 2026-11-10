@@ -15,7 +15,7 @@ import EnterpriseRejectModal from '@/components/approval/enterprise/EnterpriseRe
 export default function EnterpriseApprovalContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const { docs, loading, processApprovalStep } = useWorkflowEngine();
+  const { docs, loading, processApprovalStep, refresh } = useWorkflowEngine();
   const { handleCreateDocument } = useApprovalDashboard();
 
   const [showFormModal, setShowFormModal] = useState(false);
@@ -54,7 +54,7 @@ export default function EnterpriseApprovalContent() {
   };
 
   const inProgressDocs = docs.filter(d => d.status === 'IN_PROGRESS');
-  const completedDocs = docs.filter(d => d.status === 'COMPLETED');
+  const completedDocs = docs.filter(d => d.status === 'COMPLETED' || d.status === 'APPROVED');
   const rejectedDocs = docs.filter(d => d.status === 'REJECTED');
 
   return (
@@ -111,6 +111,7 @@ export default function EnterpriseApprovalContent() {
         onClose={() => setShowFormModal(false)}
         onSubmit={async (data, line) => {
           await handleCreateDocument(data, line);
+          await refresh();
           setShowFormModal(false);
         }}
         appUser={appUser}

@@ -92,7 +92,7 @@ describe('재무 대시보드 경비 합계 v2', () => {
     data['expense-lines'][1].amount_krw = '3000';
     vi.stubGlobal('fetch', resourceFetch(data));
 
-    render(<FinanceClientWrapper />);
+    const { unmount } = render(<FinanceClientWrapper />);
 
     const totals = await screen.findAllByText('8,000 원', {}, { timeout: 10000 });
     expect(totals.length).toBeGreaterThanOrEqual(1);
@@ -101,6 +101,7 @@ describe('재무 대시보드 경비 합계 v2', () => {
 
     const pendingMatches = screen.getAllByText('준비 중');
     expect(pendingMatches.length).toBeGreaterThanOrEqual(2);
+    unmount();
   });
 
   it('경비 한 건이 null이면 합계에 금액 미제공을 표시하고 숫자를 표시하지 않는다', async () => {
@@ -109,12 +110,13 @@ describe('재무 대시보드 경비 합계 v2', () => {
     data['expense-lines'][0].amount_krw = '5000';
     vi.stubGlobal('fetch', resourceFetch(data));
 
-    render(<FinanceClientWrapper />);
+    const { unmount } = render(<FinanceClientWrapper />);
 
     const unprovided = await screen.findAllByText('금액 미제공', {}, { timeout: 10000 });
     expect(unprovided.length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('8,000 원')).toBeNull();
     expect(screen.queryByText('5,000 원')).toBeNull();
+    unmount();
   });
 
   it('ExpenseRiskCard와 NetIncomeCard는 fixedExpense가 null이면 준비 중을 표시한다', () => {

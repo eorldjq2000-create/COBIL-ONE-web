@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { collectionGroup, query, where, getDocs, collection, doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 
 interface UseInventoryValuationProps {
   company_code: string | undefined;
-  branchName?: string; // Optional, e.g., "본사", "전체" 등 (Analytics 뷰용)
+  branchName?: string;
   isExecutive?: boolean;
 }
 
@@ -16,83 +14,55 @@ export function useInventoryValuation({ company_code, branchName, isExecutive = 
         return { totalAssetValue: 0, lastMonthValuation: 0, inventoryGrowthRate: null };
       }
 
-      // 1. Fetch active lists to build O(1) filter set (Parent Orphan Check)
-      const activeListIdSet = new Set<string>();
-      const listsRef = collection(db, "Companies", company_code, "Lists");
-      const listsSnap = await getDocs(listsRef);
-      listsSnap.docs.forEach(doc => {
-        const data = doc.data() as any;
-        if (data.is_deleted !== true) {
-          activeListIdSet.add(doc.id);
-        }
-      });
-
-      // 2. 현재 재고 가치 실시간 산출
       let totalAssetValue = 0;
-      const itemsRef = collectionGroup(db, "items");
-      
-      let itemsQuery = query(itemsRef, where("company_code", "==", company_code));
-      if (branchName && branchName !== "전체") {
-         const filterBranch = branchName === "본사 (Headquarters)" ? "본사" : branchName;
-         itemsQuery = query(itemsRef, where("company_code", "==", company_code), where("branch_name", "==", filterBranch));
-      }
-
-      const snapshot = await getDocs(itemsQuery);
-
-      snapshot.docs.forEach((docSnap) => {
-        const data = docSnap.data() as any;
-        const listId = docSnap.ref.parent.parent?.id || "";
-        
-        // Memory Filter & Parent Orphan Check
-        if (data.is_deleted !== true && activeListIdSet.has(listId)) {
-          const qty = Number(data.quantity || 0);
-          const price = Number(data.price || 0);
-          totalAssetValue += Math.floor(qty * price);
-        }
-      });
-
-      // (Fallback for old architecture)
-      if (snapshot.empty) {
-        const invRef = collection(db, "Companies", company_code, "inventory");
-        const invSnap = await getDocs(invRef);
-        invSnap.docs.forEach((docSnap) => {
-          const data = docSnap.data() as any;
-          if (data.is_deleted !== true) {
-            const qty = Number(data.quantity || data.stock || 0);
-            const price = Number(data.price || data.unit_price || 0);
-            totalAssetValue += Math.floor(qty * price);
-          }
-        });
-      }
-
-      // 2. 전월 스냅샷 대조
       let lastMonthValuation = 0;
       let inventoryGrowthRate: number | null = null;
-      
+
       try {
-        const d = new Date();
-        const lastMonth = new Date(d.getFullYear(), d.getMonth() - 1, 1);
-        const lastMonthStr = `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, "0")}`;
-        
-        const snapshotRef = doc(db, `Companies/${company_code}/inventory_snapshots`, lastMonthStr);
-        const prevSnap = await getDoc(snapshotRef);
-        
-        if (prevSnap.exists()) {
-          lastMonthValuation = Math.floor(prevSnap.data().total_valuation_amount || 0);
-          if (lastMonthValuation > 0) {
-            inventoryGrowthRate = ((totalAssetValue - lastMonthValuation) / lastMonthValuation) * 100;
-          } else {
-            inventoryGrowthRate = 0;
+        const res = await fetch('/api/v2/engines/valuation?limit=10', {
+          headers: { 'x-company-id': company_code },
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          const rows = Array.isArray(data.rows) ? data.rows : [];
+          if (rows.length > 0) {
+            totalAssetValue = Number(rows[0].total_valuation_krw || rows[0].valuation_amount || 0);
+            if (rows.length > 1) {
+              lastMonthValuation = Number(rows[1].total_valuation_krw || rows[1].valuation_amount || 0);
+              if (lastMonthValuation > 0) {
+                inventoryGrowthRate = ((totalAssetValue - lastMonthValuation) / lastMonthValuation) * 100;
+              } else {
+                inventoryGrowthRate = 0;
+              }
+            }
+            return { totalAssetValue, lastMonthValuation, inventoryGrowthRate };
           }
         }
       } catch (e) {
-        console.error("Failed to calculate growth rate:", e);
+        console.warn('Failed to load v2 valuation:', e);
+      }
+
+      try {
+        const balRes = await fetch('/api/v2/r/stock-balances?limit=200', {
+          headers: { 'x-company-id': company_code },
+        });
+        if (balRes.ok) {
+          const balData = await balRes.json().catch(() => ({}));
+          const rows = Array.isArray(balData.rows) ? balData.rows : [];
+          totalAssetValue = rows.reduce((acc: number, row: any) => {
+            const qty = Number(row.on_hand || row.quantity || 0);
+            const cost = Number(row.unit_cost_krw || row.average_cost_krw || row.cost || 0);
+            return acc + Math.floor(qty * cost);
+          }, 0);
+        }
+      } catch (e) {
+        console.warn('Failed to load stock-balances:', e);
       }
 
       return { totalAssetValue, lastMonthValuation, inventoryGrowthRate };
     },
-    enabled: !!company_code && isExecutive, // 권한이 있을 때만 쿼리 실행
-    staleTime: 5 * 60 * 1000, // 5분
-    gcTime: 10 * 60 * 1000,   // 10분
+    enabled: !!company_code && isExecutive,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
   });
 }

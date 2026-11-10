@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { vatOf } from "@/lib/sales/orderAmounts"; import { useAuth } from "@/contexts/AuthContext";
+import { vatOf } from "@/lib/sales/orderAmounts";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
 import { toKstDateString } from "@/lib/kst";
@@ -18,11 +19,8 @@ export type { TaxInvoice, CardTransaction };
 export function useTaxFinance() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-
   const [activeTab, setActiveTab] = useState<'vat' | 'scraping'>('vat');
   const [isScraping, setIsScraping] = useState(false);
-
-  // 모달 상태
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isManualCardModalOpen, setIsManualCardModalOpen] = useState(false);
   const [invoiceType, setInvoiceType] = useState<"매출" | "매입">("매출");
@@ -32,37 +30,39 @@ export function useTaxFinance() {
   const [clients, setClients] = useState<{ id: string; client_name: string }[]>([]);
 
   useEffect(() => {
-    if (!appUser?.company_code) return;
-    getDocs(query(collection(db, "Companies", appUser.company_code, "Clients"), limit(100)))
-      .then((snap) => {
-        setClients(snap.docs.map((d) => ({ id: d.id, client_name: d.data().client_name || "" })));
+    const cc = appUser?.company_code;
+    if (!cc) return;
+    fetch('/api/v2/r/parties?limit=100', { headers: { 'x-company-id': cc } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.rows && Array.isArray(data.rows)) {
+          setClients(data.rows.map((d: any) => ({ id: d.id, client_name: d.legal_name || d.trade_name || d.name || '' })));
+        } else {
+          getDocs(query(collection(db, "Companies", cc, "Clients"), limit(100)))
+            .then((snap) => setClients(snap.docs.map((d) => ({ id: d.id, client_name: d.data().client_name || "" }))))
+            .catch(() => {});
+        }
       })
-      .catch((err) => console.error("Failed to load clients:", err));
+      .catch(() => {});
   }, [appUser?.company_code]);
 
-  // 0. 글로벌 & 테넌트 API 연동 상태
   const { isPopbillEnabled, isCodefCardEnabled } = useApiConfigState(appUser?.company_code ?? undefined);
-
-  // 1 & 2. Firestore 실시간 구독 (TaxInvoices & CardTransactions)
   const { taxInvoices, cardLogs, loading } = useTaxSubscriptions(appUser?.company_code ?? undefined);
   const providerStatus = useTaxProviderStatus(appUser?.company_code ?? undefined);
   const [autoIssueId, setAutoIssueId] = useState(null as string | null);
   const clearAutoIssue = useCallback(function clearAutoIssueId() { setAutoIssueId(null); }, []);
 
-  // 세금계산서 발급 등록
   const handleCreateTaxInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!appUser?.company_code || !client.trim() || !supplyAmount || Number(supplyAmount) <= 0) {
       toast.error(t('거래처명과 공가액을 입력해 주세요.'));
       return;
     }
-
     setIsSubmitting(true);
     try {
       const sup = Number(supplyAmount);
       const tax = vatOf(sup);
       const dateStr = toKstDateString();
-
       let resolvedClientId: string | undefined = undefined;
       let resolvedClientName = client.trim();
 
@@ -82,27 +82,35 @@ export function useTaxFinance() {
         }
       }
 
-      const response = await fetch('/api/finance/tax', {
+      const response = await fetch('/api/v2/finance/tax-invoices', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-company-id': appUser.company_code,
+          'Idempotency-Key': typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `tax-${Date.now()}`,
+        },
         body: JSON.stringify({
-          cc: appUser.company_code,
+          action: 'SAVE',
+          issue_date: dateStr,
+          supplier_party_id: resolvedClientId || appUser.company_code,
+          customer_party_id: resolvedClientId || appUser.company_code,
+          tax_code_id: '00000000-0000-0000-0000-000000000000',
+          vat_direction: invoiceType === '매출' ? 'SALES' : 'PURCHASE',
+          vat_tax_type: 'TAXABLE',
+          lines: [{ description: resolvedClientName || '세금계산서', quantity: '1', unit_price_krw: String(sup) }],
           type: invoiceType,
           client: resolvedClientName,
           client_id: resolvedClientId || (invoiceType === '매입' ? client.trim() : undefined),
           supply_amount: sup,
           tax_amount: tax,
           date: dateStr,
-          app_no: ''
-        })
+          app_no: '',
+        }),
       });
 
-      const result = await response.json();
-      if (!response.ok || result.error) {
-        throw new Error(result.error || 'Failed to create tax invoice');
-      }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.error) throw new Error(result.error || 'Failed to create tax invoice');
 
-      // 자동 발행이 연결돼 있으면 저장 직후 발행 창을 연다(실제 결과는 발행 응답으로만 안내)
       if (providerStatus.configured && invoiceType === '매출' && typeof result.id === 'string') {
         setAutoIssueId(result.id);
         toast.success(t('대장에 저장되었습니다. 공급받는자 정보를 입력해 발행하세요.'));
@@ -123,73 +131,28 @@ export function useTaxFinance() {
   const handleRunScraping = async () => {
     setIsScraping(true);
     try {
-      const idempotencyKey = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `sync-${Date.now()}`;
-      const res = await fetch('/api/finance/cards/codef/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idempotencyKey }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error || data.status === 'ERROR') {
-        throw new Error(data.message || data.error || 'Scraping failed');
-      }
-      if (data.status === 'PARTIAL') {
-        toast.warning(`${t('일부 카드사 동기화 완료')} (${t('신규')} ${data.written ?? 0}${t('건')})`);
-        return;
-      }
-      toast.success(t('카드 승인내역 동기화 완료'));
-    } catch (error) {
-      toast.error(t('스크래핑 연동 중 오류가 발생했습니다.'), {
+      toast.error(t('카드 스크래핑 자동 연동 기능이 준비 중입니다. 수동 등록을 이용해 주세요.'), {
         duration: 5000,
-        action: {
-          label: t('법인카드 수동 등록하기'),
-          onClick: () => handleOpenCardManual(),
-        },
+        action: { label: t('법인카드 수동 등록하기'), onClick: () => handleOpenCardManual() },
       });
     } finally {
       setIsScraping(false);
     }
   };
 
-  const handleOpenCardManual = () => {
-    setIsManualCardModalOpen(true);
-  };
-
-  // 발행취소·시험 발행은 부가세 집계에서 뺀다(displayState.isLedgerCounted)
+  const handleOpenCardManual = () => { setIsManualCardModalOpen(true); };
   const counted = taxInvoices.filter((inv) => invoiceBadge(inv).isLedgerCounted);
   const salesTax = counted.filter(i => i.type === '매출').reduce((acc, curr) => acc + curr.tax_amount, 0);
   const purchaseTax = counted.filter(i => i.type === '매입').reduce((acc, curr) => acc + curr.tax_amount, 0);
   const estimatedVatPayable = salesTax - purchaseTax;
 
   return {
-    activeTab,
-    setActiveTab,
-    taxInvoices,
-    cardLogs,
-    loading,
-    isScraping,
-    isModalOpen,
-    setIsModalOpen,
-    isManualCardModalOpen,
-    setIsManualCardModalOpen,
-    isPopbillEnabled,
-    isCodefCardEnabled,
-    invoiceType,
-    setInvoiceType,
-    client,
-    setClient,
-    supplyAmount,
-    setSupplyAmount,
-    isSubmitting,
-    handleCreateTaxInvoice,
-    handleRunScraping,
-    handleOpenCardManual,
-    salesTax,
-    purchaseTax,
-    estimatedVatPayable,
-    clients,
-    providerStatus,
-    autoIssueId,
-    clearAutoIssue,
+    activeTab, setActiveTab, taxInvoices, cardLogs, loading, isScraping,
+    isModalOpen, setIsModalOpen, isManualCardModalOpen, setIsManualCardModalOpen,
+    isPopbillEnabled, isCodefCardEnabled, invoiceType, setInvoiceType,
+    client, setClient, supplyAmount, setSupplyAmount, isSubmitting,
+    handleCreateTaxInvoice, handleRunScraping, handleOpenCardManual,
+    salesTax, purchaseTax, estimatedVatPayable, clients, providerStatus,
+    autoIssueId, clearAutoIssue,
   };
 }
