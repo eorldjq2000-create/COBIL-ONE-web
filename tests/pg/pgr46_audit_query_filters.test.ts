@@ -95,6 +95,46 @@ describe('PGR46-AWFX: 감사로그 필터 및 WORM 무결성 쿼리 시험', () 
     expect(matchResource[0].id).toBe(id2);
   });
 
+  it('q 의 % _ \\ 는 글자 그대로 찾는다', async () => {
+    const idEsc1 = crypto.randomUUID();
+    const idEsc2 = crypto.randomUUID();
+    const idEsc3 = crypto.randomUUID();
+    const idEsc4 = crypto.randomUUID();
+
+    await client.query(
+      `INSERT INTO app.audit_event (
+        id, company_id, branch_id, actor_id, action, resource_type,
+        resource_id, diff_summary, request_id, occurred_at
+      ) VALUES
+       ($1, $2, $3, $4, 'TEST', 'esctest', $5, '{"k":"A%B"}'::jsonb, 'req-e-1', clock_timestamp()),
+       ($6, $2, $3, $4, 'TEST', 'esctest', $7, '{"k":"A_B"}'::jsonb, 'req-e-2', clock_timestamp()),
+       ($8, $2, $3, $4, 'TEST', 'esctest', $9, '{"k":"AxxB"}'::jsonb, 'req-e-3', clock_timestamp()),
+       ($10, $2, $3, $4, 'TEST', 'esctest', $11, '{"k":"A\\\\B"}'::jsonb, 'req-e-4', clock_timestamp())`,
+      [
+        idEsc1, env.seed.companyAId, env.seed.branchAId, env.seed.userAId, crypto.randomUUID(),
+        idEsc2, crypto.randomUUID(),
+        idEsc3, crypto.randomUUID(),
+        idEsc4, crypto.randomUUID(),
+      ]
+    );
+
+    const matchPct = await queryAuditEvents(client, env.seed.companyAId, { q: '%', resourceType: 'esctest' });
+    expect(matchPct).toHaveLength(1);
+    expect((matchPct[0].diff_summary as any).k).toBe('A%B');
+
+    const matchUnder = await queryAuditEvents(client, env.seed.companyAId, { q: '_', resourceType: 'esctest' });
+    expect(matchUnder).toHaveLength(1);
+    expect((matchUnder[0].diff_summary as any).k).toBe('A_B');
+
+    const matchSlash = await queryAuditEvents(client, env.seed.companyAId, { q: '\\', resourceType: 'esctest' });
+    expect(matchSlash).toHaveLength(1);
+    expect((matchSlash[0].diff_summary as any).k).toBe('A\\B');
+
+    const matchExact = await queryAuditEvents(client, env.seed.companyAId, { q: 'A%B', resourceType: 'esctest' });
+    expect(matchExact).toHaveLength(1);
+    expect((matchExact[0].diff_summary as any).k).toBe('A%B');
+  });
+
   it('해시는 hex 로 돌려준다', async () => {
     const idHash = crypto.randomUUID();
     const idNoHash = crypto.randomUUID();

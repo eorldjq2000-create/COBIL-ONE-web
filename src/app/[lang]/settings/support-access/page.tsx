@@ -32,12 +32,15 @@ export default function SupportAccessPage() {
       try {
         const data = await v2Fetch<any>("/api/v2/r/support-access", { companyId });
         if (data?.rows) setActiveGrant(data.rows.find((r: any) => r.status === "ACTIVE") || null);
-        else if (data?.active_grant !== undefined) {
-          setActiveGrant(data.active_grant);
-          setActiveSession(data.active_session);
-        }
+        else if (data?.active_grant !== undefined) setActiveGrant(data.active_grant);
       } catch {
         setActionError(t("지원 접속 상태를 불러오지 못했습니다."));
+      }
+      try {
+        const sess = await v2Fetch<any>("/api/v2/impersonation/sessions", { companyId });
+        setActiveSession(sess?.rows?.find((s: any) => s.status === "ACTIVE") ?? null);
+      } catch {
+        setActiveSession(null);
       }
     } finally { setLoading(false); }
   }, [companyId, t]);

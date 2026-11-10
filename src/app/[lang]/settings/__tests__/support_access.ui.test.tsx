@@ -98,10 +98,27 @@ describe('SupportAccessPage v2 UI tests', () => {
         capturedTermIdempKey = headers.get('idempotency-key') ?? headers.get('Idempotency-Key');
         return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
-      return new Response(
-        JSON.stringify({ active_grant: null, active_session: { id: TEST_SESSION_ID, sid: TEST_SESSION_ID, admin_uid: 'adm-1' } }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
+      if (url.includes('/api/v2/impersonation/sessions') && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            rows: [
+              {
+                id: TEST_SESSION_ID,
+                status: 'ACTIVE',
+                starts_at: '2026-11-11T00:00:00Z',
+                expires_at: '2026-11-11T01:00:00Z',
+                banner_text: '',
+                allowed_resources: [],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('/api/v2/r/support-access')) {
+        return new Response(JSON.stringify({ rows: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ rows: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     });
 
     render(<SupportAccessPage />);
