@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setAuthProviderForTest } from '@/lib/v2/auth';
 import { fakeAuth, jsonResponse } from '@/lib/v2/__tests__/fixtures';
 import * as realtimeModule from '@/lib/v2/realtime';
+import { toast } from 'sonner';
 import CollaborationContent from '../components/CollaborationContent';
 
 vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ t: (k: string) => k, lang: 'ko' }) }));
@@ -21,11 +22,7 @@ vi.mock('@/contexts/AuthContext', () => ({
 }));
 
 const meResponse = () => jsonResponse({
-  memberships: [{
-    companyId: '11111111-1111-4111-8111-111111111111',
-    memberId: '22222222-2222-4222-8222-222222222222',
-    status: 'ACTIVE', validFrom: '2020-01-01', validTo: null,
-  }],
+  memberships: [{ companyId: '11111111-1111-4111-8111-111111111111', memberId: '22222222-2222-4222-8222-222222222222', status: 'ACTIVE', validFrom: '2020-01-01', validTo: null }],
 });
 
 describe('Collaboration UI (v2)', () => {
@@ -39,13 +36,7 @@ describe('Collaboration UI (v2)', () => {
     vi.stubGlobal('fetch', fetchMock);
     subscribeSpy = vi.spyOn(realtimeModule, 'subscribeCompanyChanges').mockImplementation(() => () => {});
   });
-
-  afterEach(() => {
-    cleanup();
-    subscribeSpy.mockRestore();
-    restoreAuth();
-    vi.unstubAllGlobals();
-  });
+  afterEach(() => { cleanup(); subscribeSpy.mockRestore(); restoreAuth(); vi.unstubAllGlobals(); });
 
   it('협업 태스크 및 캘린더 일정 렌더링, 지어낸 열 배제 단언', async () => {
     fetchMock.mockImplementation(async (input) => {
@@ -173,5 +164,35 @@ describe('Collaboration UI (v2)', () => {
     expect(capturedActBody?.action).toBe('COMPLETE');
     const headers = new Headers(capturedActHeaders);
     expect(headers.get('idempotency-key')).toBeTruthy();
+  });
+
+  it('완료 처리 재시도는 같은 Idempotency-Key 를 보낸다', async () => {
+    const toastSpy = vi.spyOn(toast, 'error');
+    const keys: string[] = [];
+    let actCalls = 0;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/v2/me')) return meResponse();
+      if (url.includes('/api/v2/r/employees')) return jsonResponse({ rows: [], limit: 200, offset: 0 });
+      if (url.includes('/api/v2/groupware/tasks/33333333-3333-4333-8333-333333333333/act')) {
+        const key = new Headers(init?.headers).get('idempotency-key');
+        if (key) keys.push(key);
+        return ++actCalls === 1 ? new Response(JSON.stringify({ error: 'x' }), { status: 500 }) : jsonResponse({ id: '33333333-3333-4333-8333-333333333333', status: 'DONE' });
+      }
+      if (url.includes('/api/v2/r/collaboration-tasks')) {
+        return jsonResponse({ rows: [{ id: '33333333-3333-4333-8333-333333333333', title: '태스크', assignee_id: null, due_date: null, status: 'TODO', created_at: '2026-11-08' }], limit: 200, offset: 0 });
+      }
+      if (url.includes('/api/v2/r/calendar-events')) return jsonResponse({ rows: [], limit: 200, offset: 0 });
+      return jsonResponse({});
+    });
+    render(<CollaborationContent />);
+    await waitFor(() => { expect(screen.getByText('완료 처리')).toBeDefined(); });
+    fireEvent.click(screen.getByText('완료 처리'));
+    await waitFor(() => { expect(toastSpy).toHaveBeenCalled(); });
+    fireEvent.click(screen.getByText('완료 처리'));
+    await waitFor(() => { expect(keys).toHaveLength(2); });
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    toastSpy.mockRestore();
   });
 });

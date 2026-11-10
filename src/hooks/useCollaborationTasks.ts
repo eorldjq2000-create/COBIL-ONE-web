@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -36,6 +36,7 @@ export function useCollaborationTasks() {
   const [newAssignee, setNewAssignee] = useState('');
   const [newDueDate, setNewDueDate] = useState('');
   const [newBranchId, setNewBranchId] = useState('');
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
   const members = employees.data ?? [];
   const tasks: TaskItem[] = (list.data ?? []).map(row => ({
     id: row.id, title: row.title, status: row.status, dueDate: row.due_date, created_at: row.created_at,
@@ -68,12 +69,20 @@ export function useCollaborationTasks() {
       return;
     }
     try {
-      await v2Fetch(`/api/v2/groupware/tasks/${encodeURIComponent(taskId)}/act`, {
+      const path = `/api/v2/groupware/tasks/${encodeURIComponent(taskId)}/act`;
+      const bodyStr = JSON.stringify({ action: 'COMPLETE' });
+      const sig = JSON.stringify(['POST', path, bodyStr]);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        idemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      await v2Fetch(path, {
         method: 'POST',
         companyId: scope.context.companyId,
         branchId: scope.context.branchId,
-        body: JSON.stringify({ action: 'COMPLETE' }),
+        headers: { 'Idempotency-Key': idemRef.current.key },
+        body: bodyStr,
       });
+      idemRef.current = null;
       await list.refetch();
       toast.success(t('Task 상태가 변경되었습니다.'));
     } catch {
