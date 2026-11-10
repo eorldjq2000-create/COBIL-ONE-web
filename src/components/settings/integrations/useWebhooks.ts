@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { apiFetch } from '@/lib/apiClient';
 
 export interface WebhookEndpointItem {
@@ -38,6 +38,7 @@ export function useWebhooks() {
   const [loading, setLoading] = useState<boolean>(true);
   const [forbidden, setForbidden] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const createIdempKeyRef = useRef<string>(crypto.randomUUID());
 
   const fetchWebhooks = useCallback(async () => {
     setLoading(true);
@@ -70,12 +71,14 @@ export function useWebhooks() {
     async (input: CreateEndpointInput): Promise<{ endpoint: WebhookEndpointItem; secret: string } | null> => {
       const res = await apiFetch('/api/settings/webhooks', {
         method: 'POST',
+        headers: { 'Idempotency-Key': createIdempKeyRef.current },
         body: JSON.stringify(input),
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
         throw new Error(errData?.error || 'CREATE_FAILED');
       }
+      createIdempKeyRef.current = crypto.randomUUID();
       const data = await res.json();
       await fetchWebhooks();
       return data;
@@ -121,6 +124,7 @@ export function useWebhooks() {
       try {
         const res = await apiFetch(`/api/settings/webhooks/${id}/test`, {
           method: 'POST',
+          headers: { 'Idempotency-Key': crypto.randomUUID() },
           body: JSON.stringify({}),
         });
         const data = await res.json().catch(() => ({}));
@@ -138,6 +142,7 @@ export function useWebhooks() {
       try {
         const res = await apiFetch(`/api/settings/webhooks/deliveries/${deliveryId}/resend`, {
           method: 'POST',
+          headers: { 'Idempotency-Key': crypto.randomUUID() },
           body: JSON.stringify({}),
         });
         const data = await res.json().catch(() => ({}));
@@ -155,6 +160,7 @@ export function useWebhooks() {
       try {
         const res = await apiFetch(`/api/settings/webhooks/${id}/resend-failed`, {
           method: 'POST',
+          headers: { 'Idempotency-Key': crypto.randomUUID() },
           body: JSON.stringify({}),
         });
         const data = await res.json().catch(() => ({}));

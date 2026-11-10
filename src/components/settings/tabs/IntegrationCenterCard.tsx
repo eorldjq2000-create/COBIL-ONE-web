@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { apiFetch } from '@/lib/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
+import { v2Fetch, V2Error } from '@/lib/v2/client';
 import { IntegrationRow, IntegrationState } from '@/lib/integrations/integrationStatus';
 import { CarrierContractCard } from '@/components/settings/parcel/CarrierContractCard';
 
@@ -81,6 +82,9 @@ function getIntegrationDetail(detail: string, t: (k: string) => string): string 
 
 export default function IntegrationCenterCard() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyCode = appUser?.company_code;
+
   const [rows, setRows] = useState<IntegrationRow[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [forbidden, setForbidden] = useState<boolean>(false);
@@ -88,29 +92,38 @@ export default function IntegrationCenterCard() {
   useEffect(() => {
     let mounted = true;
     async function loadStatus() {
+      if (!companyCode) {
+        if (mounted) setLoading(false);
+        return;
+      }
       try {
-        const res = await apiFetch('/api/settings/integrations');
-        if (res.status === 403) {
+        const data = await v2Fetch<{
+          settings: Array<{ setting_key: string; value: any }>;
+        }>('/api/v2/operations/settings', {
+          companyId: companyCode,
+        });
+        const setting = data?.settings?.find((s) => s.setting_key === 'integrations');
+        if (mounted && setting?.value) {
+          const val = setting.value as { rows?: IntegrationRow[] };
+          if (Array.isArray(val.rows)) {
+            setRows(val.rows);
+          }
+        }
+      } catch (err: unknown) {
+        if (err instanceof V2Error && err.status === 403) {
           if (mounted) setForbidden(true);
           return;
         }
-        if (res.ok) {
-          const data = await res.json();
-          if (mounted && Array.isArray(data.rows)) {
-            setRows(data.rows);
-          }
-        }
-      } catch (err) {
         console.error('[IntegrationCenterCard] Failed to fetch integration status:', err);
       } finally {
         if (mounted) setLoading(false);
       }
     }
-    loadStatus();
+    void loadStatus();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [companyCode]);
 
   if (forbidden) return null;
 
@@ -150,9 +163,7 @@ export default function IntegrationCenterCard() {
                       {name}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-md border ${badge.className}`}
-                      >
+                      <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-md border ${badge.className}`}>
                         {badge.label}
                       </span>
                     </td>

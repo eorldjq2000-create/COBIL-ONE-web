@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { apiFetch } from '@/lib/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
+import { getAccessToken } from '@/lib/v2/auth';
 import { toast } from 'sonner';
 
 export default function DataExportCard() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
   const [selectedEntity, setSelectedEntity] = useState<string>('items');
   const [selectedFormat, setSelectedFormat] = useState<string>('csv');
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -14,7 +16,22 @@ export default function DataExportCard() {
     setIsExporting(true);
 
     try {
-      const res = await apiFetch(`/api/export/${selectedEntity}?format=${selectedFormat}`);
+      const token = await getAccessToken();
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      if (appUser?.company_code) {
+        headers['x-company-id'] = appUser.company_code;
+      }
+
+      const res = await fetch(
+        `/api/v2/exports?entity=${encodeURIComponent(selectedEntity)}&format=${encodeURIComponent(selectedFormat)}`,
+        {
+          method: 'GET',
+          headers,
+        }
+      );
       if (res.status === 403) {
         toast.error(t('이 데이터를 내보낼 권한이 없습니다.'));
         return;
@@ -38,14 +55,20 @@ export default function DataExportCard() {
         }
       }
 
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = downloadUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(downloadUrl);
+      if (
+        typeof window !== 'undefined' &&
+        window.URL &&
+        typeof window.URL.createObjectURL === 'function'
+      ) {
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(downloadUrl);
+      }
 
       toast.success(t('데이터 내보내기가 완료되었습니다.'));
     } catch {

@@ -1,26 +1,42 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { apiFetch } from '@/lib/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
+import { v2Fetch } from '@/lib/v2/client';
 import { toast } from 'sonner';
 import type { SqmPoPolicy } from '@/lib/scm/procurementPolicy';
 
 export default function ProcurementPolicySection() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyCode = appUser?.company_code;
+  const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
+
   const [policy, setPolicy] = useState<SqmPoPolicy>('APPROVAL');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
+    if (!companyCode) {
+      setLoading(false);
+      return;
+    }
     (async () => {
       try {
-        const res = await apiFetch('/api/scm/settings/procurement');
-        if (res.ok) {
-          const data = await res.json();
-          if (active && data?.policy) {
-            setPolicy(data.policy);
+        const data = await v2Fetch<{
+          settings: Array<{ setting_key: string; value: any }>;
+        }>('/api/v2/operations/settings', {
+          companyId: companyCode,
+        });
+        if (active && data?.settings) {
+          const setting = data.settings.find(
+            (s) => s.setting_key === 'procurement_policy'
+          );
+          if (setting?.value) {
+            const val = setting.value as { policy?: SqmPoPolicy };
+            if (val.policy) setPolicy(val.policy);
           }
         }
       } catch (err) {
@@ -32,23 +48,27 @@ export default function ProcurementPolicySection() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [companyCode]);
 
   const handleSave = async () => {
+    if (!companyCode) return;
     try {
       setSaving(true);
-      const res = await apiFetch('/api/scm/settings/procurement', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ policy }),
+      await v2Fetch('/api/v2/operations/settings', {
+        method: 'POST',
+        companyId: companyCode,
+        headers: {
+          'Idempotency-Key': idempotencyKeyRef.current,
+        },
+        body: JSON.stringify({
+          setting_key: 'procurement_policy',
+          value: { policy },
+        }),
       });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData?.error || (t('설정 저장 실패') || '설정 저장 실패'));
-      }
+      idempotencyKeyRef.current = crypto.randomUUID();
       toast.success(t('저장되었습니다.') || '저장되었습니다.');
     } catch (err: any) {
-      toast.error(err?.message || (t('설정 저장 실패') || '설정 저장 실패'));
+      toast.error(err?.message || t('설정 저장 실패') || '설정 저장 실패');
     } finally {
       setSaving(false);
     }
@@ -58,17 +78,23 @@ export default function ProcurementPolicySection() {
     {
       value: 'WARN',
       label: t('settings.procurement.warn') || '경고만',
-      desc: t('발주서에 품질 경고 배지만 표시하고 지점 승인을 허용합니다.') || '발주서에 품질 경고 배지만 표시하고 지점 승인을 허용합니다.',
+      desc:
+        t('발주서에 품질 경고 배지만 표시하고 지점 승인을 허용합니다.') ||
+        '발주서에 품질 경고 배지만 표시하고 지점 승인을 허용합니다.',
     },
     {
       value: 'APPROVAL',
       label: t('settings.procurement.approval') || '본사 승인 필요(기본)',
-      desc: t('품질 경고 발주는 본사(이사 이상)의 결재가 필수로 요구됩니다.') || '품질 경고 발주는 본사(이사 이상)의 결재가 필수로 요구됩니다.',
+      desc:
+        t('품질 경고 발주는 본사(이사 이상)의 결재가 필수로 요구됩니다.') ||
+        '품질 경고 발주는 본사(이사 이상)의 결재가 필수로 요구됩니다.',
     },
     {
       value: 'BLOCK',
       label: t('settings.procurement.block') || '발주 차단',
-      desc: t('품질 점수 미달 공급사는 신규 발주 생성을 원천 차단합니다.') || '품질 점수 미달 공급사는 신규 발주 생성을 원천 차단합니다.',
+      desc:
+        t('품질 점수 미달 공급사는 신규 발주 생성을 원천 차단합니다.') ||
+        '품질 점수 미달 공급사는 신규 발주 생성을 원천 차단합니다.',
     },
   ];
 
@@ -80,7 +106,10 @@ export default function ProcurementPolicySection() {
             {t('settings.procurement.title') || '불량 공급사 발주 정책'}
           </h3>
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-            {t('수입검사 합격률 기반 SQM 품질 경고 공급사의 발주 승인 기준을 설정합니다.') || '수입검사 합격률 기반 SQM 품질 경고 공급사의 발주 승인 기준을 설정합니다.'}
+            {t(
+              '수입검사 합격률 기반 SQM 품질 경고 공급사의 발주 승인 기준을 설정합니다.'
+            ) ||
+              '수입검사 합격률 기반 SQM 품질 경고 공급사의 발주 승인 기준을 설정합니다.'}
           </p>
         </div>
         <button
@@ -88,7 +117,7 @@ export default function ProcurementPolicySection() {
           disabled={loading || saving}
           className="self-start sm:self-auto px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition-colors"
         >
-          {saving ? (t('저장 중...') || '저장 중...') : (t('저장') || '저장')}
+          {saving ? t('저장 중...') || '저장 중...' : t('저장') || '저장'}
         </button>
       </div>
 
