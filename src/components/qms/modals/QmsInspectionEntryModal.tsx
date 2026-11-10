@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { X, Send } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -30,6 +30,8 @@ export function QmsInspectionEntryModal({
 }: QmsInspectionEntryModalProps) {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const tRef = useRef(t);
+  tRef.current = t;
   const confirm = useConfirm();
   const [spec, setSpec] = useState<QmsSpec | null>(null);
   const [specLoading, setSpecLoading] = useState(false);
@@ -41,6 +43,7 @@ export function QmsInspectionEntryModal({
   const rawLot = inspection?.lot_size ?? inspection?.lotSize ?? (inspection?.lot as Record<string, unknown>)?.lot_size;
   const lotSize = rawLot !== undefined && rawLot !== null && rawLot !== "" ? Number(rawLot) : 0;
   const inspectionId = String(inspection?.id || "");
+  const companyId = appUser?.company_code || (appUser as any)?.companyId;
 
   useEffect(() => {
     if (!isOpen || !itemKey) return;
@@ -48,7 +51,6 @@ export function QmsInspectionEntryModal({
     setSpecError(null);
     setCompletedResult(null);
 
-    const companyId = appUser?.company_code || (appUser as any)?.companyId;
     v2List<any>('quality-specs', {}, { companyId })
       .then((data) => {
         const rows = data.rows || [];
@@ -56,13 +58,13 @@ export function QmsInspectionEntryModal({
           ? rows.find((r: any) => r.id === inspection.quality_spec_id) || rows[0]
           : rows[0]) as QmsSpec || null;
         if (!found) {
-          setSpecError(t("등록된 활성 검사 기준서가 없습니다. 기준서 관리 탭에서 먼저 기준서를 등록해 주세요."));
+          setSpecError(tRef.current("등록된 활성 검사 기준서가 없습니다. 기준서 관리 탭에서 먼저 기준서를 등록해 주세요."));
         }
         setSpec(found);
       })
-      .catch(() => setSpecError(t("기준서 조회 중 오류가 발생했습니다.")))
+      .catch(() => setSpecError(tRef.current("기준서 조회 중 오류가 발생했습니다.")))
       .finally(() => setSpecLoading(false));
-  }, [isOpen, itemKey, appUser, inspection?.quality_spec_id, t]);
+  }, [isOpen, itemKey, companyId, inspection?.quality_spec_id]);
 
   const { samples, notes, setNotes, initSamples, updateCell, preview, submitting, executeInspection } =
     useInspectionEntry(inspectionId, spec, lotSize, onCompleted);
