@@ -1,26 +1,42 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { apiFetch } from '@/lib/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
+import { v2Fetch } from '@/lib/v2/client';
 import { toast } from 'sonner';
 import type { CapacityPolicy } from '@/lib/inventory/capacityPolicy';
 
 export default function CapacityPolicySection() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyCode = appUser?.company_code;
+  const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
+
   const [policy, setPolicy] = useState<CapacityPolicy>('WARN');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
+    if (!companyCode) {
+      setLoading(false);
+      return;
+    }
     (async () => {
       try {
-        const res = await apiFetch('/api/inventory/settings/capacity-policy');
-        if (res.ok) {
-          const data = await res.json();
-          if (active && data?.policy) {
-            setPolicy(data.policy);
+        const data = await v2Fetch<{
+          settings: Array<{ setting_key: string; value: any }>;
+        }>('/api/v2/operations/settings', {
+          companyId: companyCode,
+        });
+        if (active && data?.settings) {
+          const setting = data.settings.find(
+            (s) => s.setting_key === 'capacity_policy'
+          );
+          if (setting?.value) {
+            const val = setting.value as { policy?: CapacityPolicy };
+            if (val.policy) setPolicy(val.policy);
           }
         }
       } catch (err) {
@@ -32,23 +48,27 @@ export default function CapacityPolicySection() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [companyCode]);
 
   const handleSave = async () => {
+    if (!companyCode) return;
     try {
       setSaving(true);
-      const res = await apiFetch('/api/inventory/settings/capacity-policy', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ policy }),
+      await v2Fetch('/api/v2/operations/settings', {
+        method: 'POST',
+        companyId: companyCode,
+        headers: {
+          'Idempotency-Key': idempotencyKeyRef.current,
+        },
+        body: JSON.stringify({
+          setting_key: 'capacity_policy',
+          value: { policy },
+        }),
       });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData?.error || (t('설정 저장 실패') || '설정 저장 실패'));
-      }
+      idempotencyKeyRef.current = crypto.randomUUID();
       toast.success(t('저장되었습니다.') || '저장되었습니다.');
     } catch (err: any) {
-      toast.error(err?.message || (t('설정 저장 실패') || '설정 저장 실패'));
+      toast.error(err?.message || t('설정 저장 실패') || '설정 저장 실패');
     } finally {
       setSaving(false);
     }

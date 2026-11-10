@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { apiFetch } from '@/lib/apiClient';
 
 export interface ApiKeyItem {
@@ -34,6 +34,7 @@ export function useApiKeys() {
   const [loading, setLoading] = useState<boolean>(true);
   const [forbidden, setForbidden] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const createIdempKeyRef = useRef<string>(crypto.randomUUID());
 
   const fetchKeys = useCallback(async () => {
     setLoading(true);
@@ -69,12 +70,16 @@ export function useApiKeys() {
       try {
         const res = await apiFetch('/api/settings/api-keys', {
           method: 'POST',
+          headers: {
+            'Idempotency-Key': createIdempKeyRef.current,
+          },
           body: JSON.stringify(input),
         });
         if (!res.ok) {
           const errData = await res.json().catch(() => null);
           throw new Error(errData?.error || 'CREATE_FAILED');
         }
+        createIdempKeyRef.current = crypto.randomUUID();
         const data = await res.json();
         await fetchKeys();
         return data;
