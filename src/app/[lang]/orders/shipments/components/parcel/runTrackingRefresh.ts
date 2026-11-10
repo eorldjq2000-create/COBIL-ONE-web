@@ -23,7 +23,7 @@ export async function runTrackingRefresh(
   let expectedCoins = 0;
 
   try {
-    const usageRes = await apiFetch('/api/usage/monthly', { method: 'GET' });
+    const usageRes = await apiFetch('/api/v2/usage/monthly', { method: 'GET' });
     if (usageRes.ok) {
       const json = await usageRes.json().catch(() => null);
       const parsed = parseUsageResponse(json);
@@ -58,7 +58,7 @@ export async function runTrackingRefresh(
   let res: Response;
   let body: any = null;
   try {
-    res = await apiFetch(`/api/logistics/shipments/${a.shipmentId}/tracking-refresh`, {
+    res = await apiFetch(`/api/v2/shipments/${a.shipmentId}/tracking-refresh`, {
       method: 'POST',
     });
     body = await res.json().catch(() => null);
