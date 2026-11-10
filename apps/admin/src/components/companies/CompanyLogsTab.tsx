@@ -1,9 +1,8 @@
 "use client"
 
 import React, { useState, useEffect } from 'react'
-import { History, ShieldCheck } from 'lucide-react'
-import { db } from '@/lib/firebase'
-import { collection, query, where, limit, getDocs, orderBy } from 'firebase/firestore'
+import { History } from 'lucide-react'
+import { auth } from '@/lib/firebase'
 
 interface CompanyLogsTabProps {
   companyId: string
@@ -30,15 +29,17 @@ export default function CompanyLogsTab({
       setLoading(true)
       setError(null)
       try {
-        const q = query(
-          collection(db, "AdminLogs"),
-          where("target_id", "==", companyId),
-          orderBy("created_at", "desc"),
-          limit(20)
+        const token = await auth.currentUser?.getIdToken?.()
+        const headers: Record<string, string> = {}
+        if (token) headers['Authorization'] = `Bearer ${token}`
+
+        const res = await fetch(
+          `/api/admin/audit-log?companyId=${encodeURIComponent(companyId)}&limit=20`,
+          { headers }
         )
-        const snap = await getDocs(q)
-        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-        setLogs(list)
+        if (!res.ok) throw new Error('FETCH_FAILED')
+        const data = await res.json()
+        setLogs(data.rows || [])
       } catch (err) {
         console.error("Admin logs error:", err)
         setError("감사 로그를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
@@ -69,11 +70,11 @@ export default function CompanyLogsTab({
             {logs.map((log) => (
               <div key={log.id} className="p-3 flex items-center justify-between hover:bg-neutral-50 dark:hover:bg-neutral-850">
                 <div>
-                  <span className="font-bold text-neutral-900 dark:text-neutral-100">{log.action_type || 'UPDATE'}</span>
+                  <span className="font-bold text-neutral-900 dark:text-neutral-100">{log.action || log.action_type || 'UPDATE'}</span>
                   <p className="text-[11px] text-neutral-500 mt-0.5">{log.details || '설정 갱신'}</p>
                 </div>
                 <span className="text-[10px] text-neutral-400 font-mono">
-                  {log.admin_email || 'admin'}
+                  {log.operator_name || log.admin_email || 'admin'}
                 </span>
               </div>
             ))}

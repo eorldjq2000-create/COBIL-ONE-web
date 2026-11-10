@@ -1,4 +1,5 @@
 export function getActionBadge(actionType: string): string {
+  if (!actionType) return 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-400';
   if (actionType.includes('BAN') || actionType.includes('DELETE') || actionType.includes('DEMOTE')) {
     return 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400';
   }
@@ -33,10 +34,14 @@ export function filterAdminLogs(
     if (!searchTerm.trim()) return true;
     const term = searchTerm.toLowerCase();
     const searchTargets = [
+      log.operator_name,
       log.admin_email,
+      log.action,
       log.action_type,
       log.details,
-      log.admin_uid
+      log.operator_id,
+      log.admin_uid,
+      log.target_id,
     ];
     return searchTargets.some(field => field?.toLowerCase().includes(term));
   });

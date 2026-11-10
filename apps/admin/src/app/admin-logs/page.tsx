@@ -1,8 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { db } from '@/lib/firebase';
-import { collection, query, orderBy, onSnapshot, limit, where } from 'firebase/firestore';
 import { History, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,53 +9,63 @@ import { filterAdminLogs } from './adminLogsHelper';
 import { AdminLogsTable } from './AdminLogsTable';
 
 export default function AdminLogsPage() {
-  const { appUser } = useAuth();
+  const { appUser, currentUser } = useAuth();
   const router = useRouter();
   const [logs, setLogs] = useState<any[]>([]);
+  const [nextCursor, setNextCursor] = useState<{ before: string; beforeId: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
+  const userEmail = appUser?.email;
+
   useEffect(() => {
-    if (appUser && appUser.email !== 'eorldjq2000@gmail.com') {
+    if (userEmail && userEmail !== 'eorldjq2000@gmail.com') {
       toast.error('권한이 없습니다.');
       router.push('/');
     }
-  }, [appUser, router]);
+  }, [userEmail, router]);
 
-  useEffect(() => {
-    if (!appUser || appUser.email !== 'eorldjq2000@gmail.com') return;
-
-    setIsLoading(true);
-    let q = query(collection(db, 'AdminLogs'), orderBy('created_at', 'desc'), limit(500));
-    
-    if (startDate) {
-      const startOfDay = new Date(startDate);
-      startOfDay.setHours(0, 0, 0, 0);
-      q = query(
-        collection(db, 'AdminLogs'),
-        orderBy('created_at', 'desc'),
-        where('created_at', '>=', startOfDay),
-        limit(500)
-      );
+  const loadLogs = async (cursor?: { before: string; beforeId: string } | null) => {
+    if (cursor) {
+      setIsLoadingMore(true);
+    } else {
+      setIsLoading(true);
     }
-    
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetchedLogs: any[] = [];
-      snapshot.forEach((docSnap) => {
-        fetchedLogs.push({ id: docSnap.id, ...docSnap.data() });
-      });
-      setLogs(fetchedLogs);
-      setIsLoading(false);
-    }, (error) => {
+
+    try {
+      const token = await currentUser?.getIdToken?.();
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const params = new URLSearchParams();
+      params.set('limit', '100');
+      if (cursor) {
+        params.set('before', cursor.before);
+        params.set('beforeId', cursor.beforeId);
+      }
+
+      const res = await fetch(`/api/admin/audit-log?${params.toString()}`, { headers });
+      if (!res.ok) throw new Error('FETCH_FAILED');
+      const data = await res.json();
+      const rows = data.rows || [];
+      setLogs((prev) => (cursor ? [...prev, ...rows] : rows));
+      setNextCursor(data.next || null);
+    } catch (error) {
       console.error('Failed to fetch admin logs', error);
       toast.error('활동 로그를 불러오는데 실패했습니다.');
+    } finally {
       setIsLoading(false);
-    });
+      setIsLoadingMore(false);
+    }
+  };
 
-    return () => unsubscribe();
-  }, [appUser, startDate]);
+  useEffect(() => {
+    if (userEmail !== 'eorldjq2000@gmail.com') return;
+    loadLogs(null);
+  }, [userEmail]);
 
   const filteredLogs = filterAdminLogs(logs, startDate, endDate, searchTerm);
 
@@ -105,7 +113,13 @@ export default function AdminLogsPage() {
         </div>
       </div>
 
-      <AdminLogsTable logs={filteredLogs} isLoading={isLoading} />
+      <AdminLogsTable
+        logs={filteredLogs}
+        isLoading={isLoading}
+        hasMore={!!nextCursor}
+        onLoadMore={() => loadLogs(nextCursor)}
+        isLoadingMore={isLoadingMore}
+      />
     </div>
   );
 }
