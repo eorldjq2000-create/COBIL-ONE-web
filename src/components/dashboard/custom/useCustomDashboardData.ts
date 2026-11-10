@@ -1,14 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { doc, getDoc, setDoc, collection, query, getDocs, limit } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { useApiClient } from "@/lib/apiClient";
-import { fetchHybridApprovalDocs } from "@/hooks/approval-dashboard/fetchApprovalData";
-import { toKstYearMonth } from "@/lib/kst";
-import { getScopedDocs } from "@/lib/branch/clientScope";
 import {
   type DashboardWidgetVisibility,
   type MesSummaryData,
@@ -33,12 +27,25 @@ export {
   getInitialDashboardMetrics,
 };
 
+interface AnalyticsDashboardResponse {
+  sales?: { month_total?: string; month_count?: number; new_count?: number };
+  production?: { in_progress?: number; total?: number; pct?: number };
+  approvals?: { pending?: number };
+}
+
+interface MeResponse {
+  dashboard_widgets?: Partial<DashboardWidgetVisibility>;
+}
+
 export function useCustomDashboardData() {
   const { appUser } = useAuth();
-  const apiFetch = useApiClient();
+  const uid = appUser?.uid;
+  const companyCode = appUser?.company_code;
+
   const [isLoading, setIsLoading] = useState(true);
   const [visibleWidgets, setVisibleWidgets] = useState<DashboardWidgetVisibility>(DEFAULT_WIDGET_VISIBILITY);
   const [isSaving, setIsSaving] = useState(false);
+  const saveKeyRef = useRef<string | null>(null);
 
   const initial = getInitialDashboardMetrics();
   const [salesSummary, setSalesSummary] = useState({ totalOrders: 0, activePurchases: 0 });
@@ -49,123 +56,97 @@ export function useCustomDashboardData() {
   const [oeeSummary, setOeeSummary] = useState<OeeSummaryData | null>(initial.oee);
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchWidgetSettingsAndSummaries = async () => {
-      if (!appUser?.uid || !appUser?.company_code) {
+      if (!uid || !companyCode) {
         setIsLoading(false);
         return;
       }
 
       try {
-        const userRef = doc(db, "Users", appUser.uid);
-        const snap = await getDoc(userRef);
-        if (snap.exists() && snap.data().dashboard_widgets) {
-          setVisibleWidgets(prev => ({ ...prev, ...snap.data().dashboard_widgets }));
-        }
+        const headers: Record<string, string> = { 'x-company-id': companyCode };
 
-        const compCode = appUser.company_code;
-
-        // 2. 영업/구매 요약 데이터 조회
+        // 1. 위젯 가시성 설정 조회 (/api/v2/me)
         try {
-          const salesSnap = await getScopedDocs(query(collection(db, "Companies", compCode, "SalesOrders"), limit(20)), { limit: 20 });
-          const purchaseSnap = await getScopedDocs(query(collection(db, "Companies", compCode, "PurchaseOrders"), limit(20)), { limit: 20 });
-          setSalesSummary({ totalOrders: salesSnap.size, activePurchases: purchaseSnap.size });
-        } catch (e) {
-          console.error("Sales/Purchase summary fetch error:", e);
-        }
-
-        // 3. MES 생산 요약 데이터 조회
-        try {
-          const prodSnap = await getScopedDocs(query(collection(db, "Companies", compCode, "ProductionOrders"), limit(10)), { limit: 10 });
-          const activeOrders = prodSnap.docs
-            .map(d => d.data() as { status?: string; product_name?: string; item_name?: string; progress?: number; completion_rate?: number })
-            .filter(d => d.status === "IN_PROGRESS" || d.status === "PLANNED");
-          setMesSummary(activeOrders.length > 0 ? {
-            activeOrderCount: activeOrders.length,
-            topOrderName: activeOrders[0].product_name || activeOrders[0].item_name || "생산 지시건",
-            progress: activeOrders[0].progress ?? activeOrders[0].completion_rate ?? null,
-          } : { activeOrderCount: prodSnap.size, topOrderName: "생산 오더 대기중", progress: null });
-        } catch (e) {
-          console.error("MES summary fetch error:", e);
-        }
-
-        // 4. 결재 대기 문서 요약 조회
-        try {
-          const currentMonthStr = toKstYearMonth();
-          const docs = await fetchHybridApprovalDocs(compCode, currentMonthStr, apiFetch);
-          const myTurnDocs = docs.filter(d => {
-            if (d.status !== "PENDING") return false;
-            const line = d.approval_line;
-            if (!Array.isArray(line) || line.length === 0) return false;
-            const currentStep = line[d.current_step_index || 0];
-            return currentStep?.uid === appUser.uid;
-          });
-          setApprovalSummary({ pendingCount: myTurnDocs.length });
-        } catch (e) {
-          console.error("Approval summary fetch error:", e);
-        }
-
-        // 5. QMS 품질 데이터 요약 조회
-        try {
-          const [inspRes, ncrRes] = await Promise.all([
-            apiFetch('/api/qms/inspections'),
-            apiFetch('/api/qms/ncrs'),
-          ]);
-          if (inspRes.ok && ncrRes.ok) {
-            const inspData = await inspRes.json();
-            const ncrData = await ncrRes.json();
-            const inspItems: Array<{ judgment?: string }> = Array.isArray(inspData.items) ? inspData.items.slice(0, 30) : [];
-            const ncrItems: Array<{ stage?: string }> = Array.isArray(ncrData.items) ? ncrData.items : [];
-            const total = inspItems.length;
-            const passed = inspItems.filter(d => d.judgment === "PASS").length;
-            setQmsSummary({
-              totalInspections: total,
-              passRate: computePassRate(total, passed),
-              activeNcrs: ncrItems.filter(n => n.stage === "UNDER_REVIEW").length,
-            });
+          const meRes = await fetch('/api/v2/me', { headers });
+          if (meRes.ok) {
+            const meData: MeResponse = await meRes.json().catch(() => ({}));
+            if (!cancelled && meData.dashboard_widgets) {
+              setVisibleWidgets(prev => ({ ...prev, ...meData.dashboard_widgets }));
+            }
           }
-        } catch {}
-
-        // 6. HR 인사 데이터 요약 조회
-        try {
-          const staffSnap = await getDocs(query(collection(db, "Companies", compCode, "Users"), limit(50)));
-          setHrSummary({ totalStaff: staffSnap.size, attendanceRate: null });
         } catch (e) {
-          console.error("HR summary fetch error:", e);
+          console.warn("[CUSTOM_DASHBOARD_WARN] /api/v2/me fetch failed:", e);
         }
 
-        // 7. OEE 설비 종합 효율 요약 조회
+        // 2. 대시보드 요약 메트릭 조회 (/api/v2/analytics/dashboard)
         try {
-          const oeeRes = await apiFetch('/api/production/oee/records?days=7');
-          if (oeeRes.ok) {
-            const oeeData = await oeeRes.json();
-            if (oeeData?.average) {
-              setOeeSummary({
-                oeePercent: oeeData.average.oeePercent,
-                grade: oeeData.average.grade,
+          const dashRes = await fetch('/api/v2/analytics/dashboard', { headers });
+          if (dashRes.ok) {
+            const dashData: AnalyticsDashboardResponse = await dashRes.json().catch(() => ({}));
+            if (!cancelled) {
+              const salesCount = dashData.sales?.month_count ?? 0;
+              setSalesSummary({ totalOrders: salesCount, activePurchases: 0 });
+
+              const inProgress = dashData.production?.in_progress ?? 0;
+              setMesSummary({
+                activeOrderCount: inProgress,
+                topOrderName: inProgress > 0 ? "생산 공정 진행중" : "생산 오더 대기중",
+                progress: dashData.production?.pct ?? null,
+              });
+
+              setApprovalSummary({
+                pendingCount: dashData.approvals?.pending ?? 0,
               });
             }
           }
-        } catch {}
-
+        } catch (e) {
+          console.warn("[CUSTOM_DASHBOARD_WARN] /api/v2/analytics/dashboard fetch failed:", e);
+        }
       } catch (err) {
         console.error("CustomDashboard tab loading error:", err);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     };
 
     fetchWidgetSettingsAndSummaries();
-  }, [appUser?.uid, appUser?.company_code, apiFetch]);
 
-  // 위젯 켜기/끄기 설정 영구 저장
+    return () => {
+      cancelled = true;
+    };
+  }, [uid, companyCode]);
+
+  // 위젯 켜기/끄기 설정 영구 저장 (/api/v2/me PATCH)
   const updateWidgetVisibility = useCallback(async (newVisibility: DashboardWidgetVisibility) => {
     setVisibleWidgets(newVisibility);
-    if (!appUser?.uid) return;
+    if (!uid || !companyCode) return;
+
+    if (!saveKeyRef.current) {
+      saveKeyRef.current = crypto.randomUUID();
+    }
+    const idempotencyKey = saveKeyRef.current;
 
     try {
       setIsSaving(true);
-      const userRef = doc(db, "Users", appUser.uid);
-      await setDoc(userRef, { dashboard_widgets: newVisibility }, { merge: true });
+      const res = await fetch('/api/v2/me', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-company-id': companyCode,
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify({ dashboard_widgets: newVisibility }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      saveKeyRef.current = null;
       toast.success("대시보드 위젯 구성이 저장되었습니다.");
     } catch (err) {
       console.error("Failed to save dashboard widgets:", err);
@@ -173,7 +154,7 @@ export function useCustomDashboardData() {
     } finally {
       setIsSaving(false);
     }
-  }, [appUser?.uid]);
+  }, [uid, companyCode]);
 
   return {
     isLoading,
