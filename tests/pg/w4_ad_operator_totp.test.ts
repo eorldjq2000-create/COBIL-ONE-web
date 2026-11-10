@@ -17,7 +17,9 @@ describe('W4 atomic TOTP attempts and approved sessions in real PG', () => {
     return result.rows[0].status;
   }
   async function result(id: string, success: boolean, at = step) {
-    const res = await pool.query('SELECT app.record_totp_result($1, $2, $3) AS status', [id, at.toString(), success]);
+    const res = success
+      ? await pool.query('SELECT app.complete_operator_mfa($1, $2, $3, $4) AS status', [id, at.toString(), randomUUID(), 'ADMIN_MFA_VERIFY'])
+      : await pool.query('SELECT app.operator_totp_status($1, $2) AS status', [id, at.toString()]);
     return res.rows[0].status;
   }
   async function complete(id: string, sessionId: string, action = 'ADMIN_MFA_VERIFY') {
@@ -109,6 +111,33 @@ describe('W4 atomic TOTP attempts and approved sessions in real PG', () => {
     await expect(pool.query('SELECT * FROM app.operator_mfa_session')).rejects.toThrow(/permission denied/);
     await expect(pool.query('INSERT INTO app.operator_mfa_session (operator_id, session_id) VALUES ($1, $2)', [operators.operatorActiveId, randomUUID()])).rejects.toThrow(/permission denied/);
   });
+  it('denies direct result writes by cobil_app without resetting reserved failures', async () => {
+    const id = await operator();
+    expect(await begin(id)).toBe('OK');
+    for (const success of [true, false, null]) {
+      await expect(pool.query('SELECT app.record_totp_result($1, $2, $3)', [id, step.toString(), success]))
+        .rejects.toMatchObject({ code: '42501', message: 'permission denied for function record_totp_result' });
+    }
+    expect((await admin.query('SELECT failed_attempts, last_used_step FROM app.operator_totp_rate_limit WHERE operator_id = $1', [id])).rows)
+      .toEqual([{ failed_attempts: 1, last_used_step: null }]);
+    for (const table of ['operator_mfa_session', 'operator_audit']) {
+      expect((await admin.query(`SELECT count(*)::int AS n FROM app.${table} WHERE operator_id = $1`, [id])).rows).toEqual([{ n: 0 }]);
+    }
+  });
+  it('reads failure status without changing attempts, lock times or consumed steps', async () => {
+    const id = await operator();
+    const status = async (operatorId: string | null, at: string | null) =>
+      (await pool.query('SELECT app.operator_totp_status($1, $2) AS status', [operatorId, at])).rows;
+    expect(await status(id, step.toString())).toEqual([{ status: 'INVALID' }]);
+    expect(await begin(id)).toBe('OK');
+    const snapshot = () => admin.query('SELECT failed_attempts, locked_until, last_used_step, updated_at FROM app.operator_totp_rate_limit WHERE operator_id = $1', [id]);
+    const before = (await snapshot()).rows;
+    for (let i = 0; i < 3; i++) expect(await status(id, step.toString())).toEqual([{ status: 'FAILED' }]);
+    for (const [operatorId, at] of [[id, null], [id, '-1'], [null, step.toString()], [randomUUID(), step.toString()]]) {
+      expect(await status(operatorId, at)).toEqual([{ status: 'INVALID' }]);
+    }
+    expect((await snapshot()).rows).toEqual(before);
+  });
   it('permits a new attempt after lock expiry without erasing consumed steps', async () => {
     const id = await operator();
     expect(await begin(id)).toBe('OK');
@@ -116,7 +145,44 @@ describe('W4 atomic TOTP attempts and approved sessions in real PG', () => {
     await admin.query("UPDATE app.operator_totp_rate_limit SET failed_attempts = 10, locked_until = clock_timestamp() - interval '1 second' WHERE operator_id = $1", [id]);
     expect(await begin(id)).toBe('STEP_REUSED');
     expect(await begin(id, step + 3n)).toBe('OK');
-    expect((await admin.query('SELECT failed_attempts, locked_until FROM app.operator_totp_rate_limit WHERE operator_id = $1', [id])).rows).toEqual([{ failed_attempts: 1, locked_until: null }]);
+    expect((await admin.query('SELECT failed_attempts, locked_until FROM app.operator_totp_rate_limit WHERE operator_id = $1', [id])).rows).toEqual([{ failed_attempts: 11, locked_until: null }]);
+  });
+  it('keeps failures across expired locks and doubles lockout up to 24 hours', async () => {
+    const id = await operator();
+    const lockMinutes = [15, 30, 60, 120, 240, 480, 960, 1440, 1440];
+    for (let attempt = 1; attempt <= lockMinutes.length * 10; attempt++) {
+      const locks = attempt % 10 === 0;
+      expect(await begin(id)).toBe(locks ? 'LOCKED' : 'OK');
+      expect(await result(id, false)).toBe(locks ? 'LOCKED' : 'FAILED');
+      const state = (await admin.query(`SELECT failed_attempts,
+        extract(epoch FROM locked_until - updated_at)::double precision AS lock_seconds
+        FROM app.operator_totp_rate_limit WHERE operator_id = $1`, [id])).rows[0];
+      expect(state.failed_attempts).toBe(attempt);
+      if (locks) {
+        const seconds = lockMinutes[attempt / 10 - 1] * 60;
+        expect(state.lock_seconds).toBeGreaterThan(seconds - 1);
+        expect(state.lock_seconds).toBeLessThanOrEqual(seconds);
+        expect(await begin(id)).toBe('LOCKED');
+        await admin.query("UPDATE app.operator_totp_rate_limit SET locked_until = clock_timestamp() - interval '1 second' WHERE operator_id = $1", [id]);
+      } else expect(state.lock_seconds).toBeNull();
+    }
+  });
+  it('does not approve a session or write an audit when the result status is null', async () => {
+    const id = await operator();
+    expect(await begin(id)).toBe('OK');
+    await admin.query('BEGIN');
+    try {
+      await admin.query(`CREATE OR REPLACE FUNCTION app.record_totp_result(
+        p_operator_id uuid, p_step bigint, p_success boolean
+      ) RETURNS text LANGUAGE sql AS $$ SELECT NULL::text $$`);
+      const res = await admin.query('SELECT app.complete_operator_mfa($1, $2, $3, $4) AS status',
+        [id, step.toString(), randomUUID(), 'ADMIN_MFA_VERIFY']);
+      expect(res.rows).toEqual([{ status: null }]);
+      expect((await admin.query('SELECT failed_attempts, last_used_step FROM app.operator_totp_rate_limit WHERE operator_id = $1', [id])).rows).toEqual([{ failed_attempts: 1, last_used_step: null }]);
+      for (const table of ['operator_mfa_session', 'operator_audit']) {
+        expect((await admin.query(`SELECT count(*)::int AS n FROM app.${table} WHERE operator_id = $1`, [id])).rows).toEqual([{ n: 0 }]);
+      }
+    } finally { await admin.query('ROLLBACK'); }
   });
   it('cannot bind another operator to an approved session and rolls back all related writes', async () => {
     const first = await operator();
