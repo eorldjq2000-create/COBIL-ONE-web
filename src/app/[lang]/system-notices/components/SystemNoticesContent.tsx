@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { db } from '@/lib/firebase';
-import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import { Megaphone } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -17,37 +16,62 @@ interface SystemNotice {
 
 export default function SystemNoticesContent() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
   const [notices, setNotices] = useState<SystemNotice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    const q = query(
-      collection(db, 'SystemNotices'),
-      orderBy('created_at', 'desc')
-    );
+  const companyId = appUser?.company_code || '';
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetched: SystemNotice[] = [];
-      snapshot.forEach((doc) => {
-        const data = doc.data();
-        if (data.is_active) {
-          fetched.push({ id: doc.id, ...data } as SystemNotice);
-        }
-      });
-      setNotices(fetched);
-      setIsLoading(false);
-    }, (error) => {
+  const fetchNotices = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (companyId) {
+        headers['x-company-id'] = companyId;
+      }
+
+      const res = await fetch('/api/v2/operations/notices', { headers });
+      if (!res.ok) throw new Error('FETCH_NOTICES_FAILED');
+      const data = await res.json();
+      const rawList = Array.isArray(data.notices) ? data.notices : [];
+      const mapped: SystemNotice[] = rawList.map((noticeItem: any) => ({
+        id: noticeItem.id,
+        title: noticeItem.title,
+        content: noticeItem.body || noticeItem.content || '',
+        is_active: noticeItem.status ? noticeItem.status === 'ACTIVE' : true,
+        is_urgent:
+          noticeItem.severity === 'CRITICAL' ||
+          noticeItem.severity === 'WARN' ||
+          Boolean(noticeItem.is_urgent),
+        created_at: noticeItem.starts_at || noticeItem.created_at || new Date().toISOString(),
+      }));
+      setNotices(mapped);
+    } catch (error) {
       console.error('Failed to fetch system notices:', error);
+    } finally {
       setIsLoading(false);
-    });
+    }
+  }, [companyId]);
 
-    return () => unsubscribe();
-  }, []);
+  useEffect(() => {
+    fetchNotices();
+  }, [fetchNotices]);
 
   const formatDate = (timestamp: any) => {
     if (!timestamp) return '';
     const d = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-    return d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) + ' ' + d.toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
+    if (isNaN(d.getTime())) return '';
+    return (
+      d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) +
+      ' ' +
+      d.toLocaleTimeString('ko-KR', {
+        timeZone: 'Asia/Seoul',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    );
   };
 
   return (

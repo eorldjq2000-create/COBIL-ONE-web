@@ -40,7 +40,7 @@ export default function SupportTicketCard({
         className="px-4 py-3 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/30 flex items-center justify-between cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-800/50 transition-colors"
       >
         <div className="flex items-center gap-3">
-          {ticket.status === 'open' ? (
+          {ticket.status?.toLowerCase() === 'open' ? (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400">
               <Clock className="w-3 h-3" /> {t('대기중')}
             </span>
@@ -49,7 +49,7 @@ export default function SupportTicketCard({
               <CheckCircle className="w-3 h-3" /> {t('답변완료')}
             </span>
           )}
-          <h2 className="text-base font-bold text-neutral-900 dark:text-white">{ticket.title}</h2>
+          <h2 className="text-base font-bold text-neutral-900 dark:text-white">{ticket.title || (ticket as any).subject}</h2>
         </div>
         
         <div className="flex items-center gap-4">
