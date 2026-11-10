@@ -18,12 +18,13 @@ export default function SupportAccessPage() {
   const [copied, setCopied] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const issueIdempKey = useRef<string>(crypto.randomUUID());
+  const revokeIdempKey = useRef<string>(crypto.randomUUID());
   const termIdempKey = useRef<string>(crypto.randomUUID());
 
   const companyId = appUser?.company_code ?? me?.currentCompanyId ?? undefined;
   const targetMembershipId =
     me?.memberships?.find((m) => m.companyId === companyId)?.membershipId ??
-    me?.memberships?.[0]?.membershipId ?? (appUser as any)?.membership_id ?? (appUser as any)?.membershipId ?? appUser?.uid;
+    me?.memberships?.[0]?.membershipId ?? (appUser as any)?.membership_id ?? (appUser as any)?.membershipId;
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -36,21 +37,15 @@ export default function SupportAccessPage() {
           setActiveSession(data.active_session);
         }
       } catch {
-        try {
-          const res = await fetch("/api/settings/support-access");
-          if (res.ok) {
-            const data = await res.json();
-            setActiveGrant(data.active_grant || null);
-            setActiveSession(data.active_session || null);
-          }
-        } catch { /* ignore */ }
+        setActionError(t("지원 접속 상태를 불러오지 못했습니다."));
       }
     } finally { setLoading(false); }
-  }, [companyId]);
+  }, [companyId, t]);
 
   useEffect(() => { fetchStatus(); }, [fetchStatus]);
 
   const handleIssue = async () => {
+    if (!targetMembershipId) return;
     setSubmitting(true);
     setActionError(null);
     try {
@@ -68,14 +63,15 @@ export default function SupportAccessPage() {
   };
 
   const handleRevoke = async () => {
+    if (!activeGrant?.id) return;
     setSubmitting(true);
     setActionError(null);
     try {
-      if (activeGrant?.id) {
-        await v2Fetch<any>(`/api/v2/r/support-access/${activeGrant.id}/cancel`, {
-          method: "POST", companyId, body: JSON.stringify({ reason: "사용자 요청 취소" }),
-        });
-      } else { await fetch("/api/settings/support-access", { method: "DELETE" }); }
+      await v2Fetch<any>(`/api/v2/r/support-access/${activeGrant.id}/cancel`, {
+        method: "POST", companyId, headers: { "Idempotency-Key": revokeIdempKey.current },
+        body: JSON.stringify({ reason: "사용자 요청 취소" }),
+      });
+      revokeIdempKey.current = crypto.randomUUID();
       setIssuedCode(null);
       await fetchStatus();
     } catch (e: any) {
@@ -166,6 +162,11 @@ export default function SupportAccessPage() {
         )}
         {!activeGrant && !issuedCode && (
           <div className="space-y-4">
+            {!targetMembershipId && (
+              <div className="p-3 bg-amber-950/40 border border-amber-700/60 rounded-lg text-xs text-amber-300">
+                {t("이 회사의 구성원 정보를 찾지 못해 열람 코드를 발급할 수 없습니다.")}
+              </div>
+            )}
             <div className="space-y-2">
               <label className="text-xs font-medium text-neutral-300 block">{t("세션 유지 시간")}</label>
               <div className="flex gap-2">
@@ -176,7 +177,7 @@ export default function SupportAccessPage() {
                 ))}
               </div>
             </div>
-            <button onClick={handleIssue} disabled={submitting || loading} className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors disabled:opacity-50">
+            <button onClick={handleIssue} disabled={submitting || loading || !targetMembershipId} className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors disabled:opacity-50">
               <span>{submitting ? t("발급 중...") : t("열람 코드 발급")}</span>
             </button>
           </div>
