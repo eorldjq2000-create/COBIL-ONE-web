@@ -58,7 +58,10 @@ describe('runTrackingRefresh', () => {
     const res = await runTrackingRefresh({ shipmentId: 's1', waybills: [{ tracked_month: '2026-09' }], t: dummyT });
     expect(confirmChargeToast).toHaveBeenCalledWith(5, dummyT);
     expect(res.status).toBe('DONE');
-    expect(apiFetch).toHaveBeenCalledWith('/api/v2/shipments/s1/tracking-refresh', { method: 'POST' });
+    expect(apiFetch).toHaveBeenCalledWith('/api/v2/shipments/s1/tracking-refresh', {
+      method: 'POST',
+      headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }),
+    });
   });
 
   it('4. usage 403 / 5. reject / 6. exception / 7. invalid body', async () => {
@@ -161,6 +164,9 @@ describe('runTrackingRefresh', () => {
     mockApi(validUsage, { body: {} });
     vi.mocked(confirmChargeToast).mockResolvedValue(true);
     await runTrackingRefresh({ shipmentId: 'ship_unique_987', waybills: [], t: dummyT });
-    expect(apiFetch).toHaveBeenCalledWith('/api/v2/shipments/ship_unique_987/tracking-refresh', { method: 'POST' });
+    expect(apiFetch).toHaveBeenCalledWith('/api/v2/shipments/ship_unique_987/tracking-refresh', {
+      method: 'POST',
+      headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }),
+    });
   });
 });

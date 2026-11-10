@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Printer, RefreshCw, Trash2, Plus, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { apiFetch } from '@/lib/apiClient';
+import { v2Fetch } from '@/lib/v2/client';
 import ModalPortal from '@/components/common/ModalPortal';
 import { printWaybills } from '@/lib/print/printWaybill';
 import type { WaybillRecord } from '@/lib/logistics/waybill/waybill';
@@ -28,14 +28,13 @@ interface WaybillModalProps {
 export function WaybillModal({ isOpen, onClose, shipment, onSuccess }: WaybillModalProps) {
   const { t } = useLanguage();
   const [waybills, setWaybills] = useState<WaybillRecord[]>(() => getDisplayWaybills(shipment));
-  const [carrier, setCarrier] = useState('CJ');
-  const [trackingNumber, setTrackingNumber] = useState('');
-  const [boxes, setBoxes] = useState<string | number>(1);
-  const [errors, setErrors] = useState<WaybillFormErrors>({});
-  const [submitting, setSubmitting] = useState(false);
-  const [deletingNo, setDeletingNo] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [tab, setTab] = useState<'issue' | 'manual'>('issue');
+  const [carrier, setCarrier] = useState('CJ'); const [trackingNumber, setTrackingNumber] = useState('');
+  const [boxes, setBoxes] = useState<string | number>(1); const [errors, setErrors] = useState<WaybillFormErrors>({});
+  const [submitting, setSubmitting] = useState(false); const [deletingNo, setDeletingNo] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false); const [tab, setTab] = useState<'issue' | 'manual'>('issue');
+  const addIdemRef = useRef<{ sig: string; key: string } | null>(null);
+  const deleteIdemRef = useRef<{ sig: string; key: string } | null>(null);
+  const refreshIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   useEffect(() => { setWaybills(getDisplayWaybills(shipment)); }, [shipment]);
   if (!isOpen) return null;
@@ -47,44 +46,39 @@ export function WaybillModal({ isOpen, onClose, shipment, onSuccess }: WaybillMo
     if (!v.valid) { setErrors(v.errors); return; }
     setErrors({});
     setSubmitting(true);
+    const payload = buildWaybillPayload({ carrier, tracking_number: trackingNumber, boxes });
+    const path = `/api/v2/shipments/${shipment.id}/waybill`;
+    const sig = JSON.stringify(['POST', path, payload]);
+    if (!addIdemRef.current || addIdemRef.current.sig !== sig) addIdemRef.current = { sig, key: crypto.randomUUID() };
+    const idempotencyKey = addIdemRef.current.key;
     try {
-      const res = await apiFetch(`/api/v2/shipments/${shipment.id}/waybill`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildWaybillPayload({ carrier, tracking_number: trackingNumber, boxes })),
+      const data = await v2Fetch<{ waybills?: WaybillRecord[] }>(path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(payload),
       });
-      if (res.ok) {
-        const data = await res.json();
-        toast.success(t('운송장이 등록되었습니다.'));
-        setWaybills(data.waybills || []);
-        setTrackingNumber('');
-        setBoxes(1);
-        onSuccess?.();
-      } else {
-        const body = await res.json().catch(() => ({}));
-        toast.error(waybillErrorMessage(body?.code, body?.error));
-      }
+      addIdemRef.current = null;
+      toast.success(t('운송장이 등록되었습니다.'));
+      setWaybills(data?.waybills || []); setTrackingNumber(''); setBoxes(1); onSuccess?.();
     } catch (err: any) {
-      toast.error(waybillErrorMessage(undefined, err?.message));
+      toast.error(waybillErrorMessage(err?.code, err?.message || err?.error));
     } finally { setSubmitting(false); }
   };
 
   const handleDelete = async (num: string) => {
     if (submitting || deletingNo) return;
     setDeletingNo(num);
+    const path = `/api/v2/shipments/${shipment.id}/waybill?tracking_number=${encodeURIComponent(num)}`;
+    const sig = JSON.stringify(['DELETE', path, null]);
+    if (!deleteIdemRef.current || deleteIdemRef.current.sig !== sig) deleteIdemRef.current = { sig, key: crypto.randomUUID() };
+    const idempotencyKey = deleteIdemRef.current.key;
     try {
-      const res = await apiFetch(`/api/v2/shipments/${shipment.id}/waybill?tracking_number=${encodeURIComponent(num)}`, { method: 'DELETE' });
-      if (res.ok) {
-        const data = await res.json();
-        toast.success(t('운송장이 삭제되었습니다.'));
-        setWaybills(data.waybills || []);
-        onSuccess?.();
-      } else {
-        const body = await res.json().catch(() => ({}));
-        toast.error(waybillErrorMessage(body?.code, body?.error));
-      }
+      const data = await v2Fetch<{ waybills?: WaybillRecord[] }>(path, {
+        method: 'DELETE', headers: { 'Idempotency-Key': idempotencyKey },
+      });
+      deleteIdemRef.current = null;
+      toast.success(t('운송장이 삭제되었습니다.'));
+      setWaybills(data?.waybills || []); onSuccess?.();
     } catch (err: any) {
-      toast.error(waybillErrorMessage(undefined, err?.message));
+      toast.error(waybillErrorMessage(err?.code, err?.message || err?.error));
     } finally { setDeletingNo(null); }
   };
 
@@ -96,8 +90,13 @@ export function WaybillModal({ isOpen, onClose, shipment, onSuccess }: WaybillMo
   const handleRefresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
+    const sig = JSON.stringify(['POST', `/api/v2/shipments/${shipment.id}/tracking-refresh`, null]);
+    if (!refreshIdemRef.current || refreshIdemRef.current.sig !== sig) refreshIdemRef.current = { sig, key: crypto.randomUUID() };
     try {
-      const r = await runTrackingRefresh({ shipmentId: shipment.id, waybills, t });
+      const r = await runTrackingRefresh({
+        shipmentId: shipment.id, waybills, t, idempotencyKey: refreshIdemRef.current.key,
+      });
+      if (r.status === 'DONE' || r.status === 'MANUAL') refreshIdemRef.current = null;
       if (r.waybills) { setWaybills(r.waybills as WaybillRecord[]); onSuccess?.(); }
     } finally { setRefreshing(false); }
   };

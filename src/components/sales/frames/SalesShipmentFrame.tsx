@@ -15,8 +15,7 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
   const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState("");
   const [lineQtys, setLineQtys] = useState<Record<string, Record<string, number>>>({});
-  const orderKeysRef = useRef<Record<string, string>>({});
-  const orderLinesHashRef = useRef<Record<string, string>>({});
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
   useEffect(() => {
     v2List<any>("warehouses", { limit: 100 })
       .then((res) =>
@@ -51,23 +50,23 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
       if (builtLines.length === 0) return toast.error(t('출하할 수량을 1개 이상 입력해주세요.'));
       lines = builtLines;
     }
-    const orderId = order.id;
-    const linesKey = JSON.stringify(lines ?? []);
-    if (!orderKeysRef.current[orderId] || orderLinesHashRef.current[orderId] !== linesKey) {
-      orderKeysRef.current[orderId] = crypto.randomUUID();
-      orderLinesHashRef.current[orderId] = linesKey;
+    const payload = {
+      sales_order_id: order.id,
+      from_location_id: selectedWarehouseId,
+    };
+    const sig = JSON.stringify(['POST', '/api/v2/shipments', payload]);
+    if (!idemRef.current || idemRef.current.sig !== sig) {
+      idemRef.current = { sig, key: crypto.randomUUID() };
     }
+    const idempotencyKey = idemRef.current.key;
     setSubmittingId(order.id);
     try {
       await v2Mutate('/api/v2/shipments', {
         method: 'POST',
-        body: JSON.stringify({
-          sales_order_id: order.id,
-          from_location_id: selectedWarehouseId,
-        }),
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify(payload),
       });
-      delete orderKeysRef.current[orderId];
-      delete orderLinesHashRef.current[orderId];
+      idemRef.current = null;
       toast.success(t('성공적으로 출하 처리되었습니다.'));
       if (onRefresh) onRefresh();
       asn.reload();

@@ -10,13 +10,11 @@ import { runTrackingRefresh } from './runTrackingRefresh';
 
 export function useParcelIssue(shipment: any, appUser: unknown) {
   const { t } = useLanguage();
+  const tRef = useRef(t); tRef.current = t; const refreshIdemRef = useRef<{ sig: string; key: string } | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [contracts, setContracts] = useState<Contract[]>([]); const [contractDenied, setContractDenied] = useState(false);
-  const [recipientDefault, setRecipientDefault] = useState<(RecipientForm & { source?: string }) | null>(null);
-  const [issues, setIssues] = useState<IssueItem[]>([]);
-  const [waybills, setWaybills] = useState<WaybillRecord[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [lockReason, setLockReason] = useState<'CHECKING' | 'NETWORK' | null>(null);
+  const [recipientDefault, setRecipientDefault] = useState<(RecipientForm & { source?: string }) | null>(null); const [issues, setIssues] = useState<IssueItem[]>([]); const [waybills, setWaybills] = useState<WaybillRecord[]>([]);
+  const [busy, setBusy] = useState(false); const [lockReason, setLockReason] = useState<'CHECKING' | 'NETWORK' | null>(null);
   const [lastResults, setLastResults] = useState<any[] | null>(null); const [lastErrorCode, setLastErrorCode] = useState<string | null>(null);
   const aliveRef = useRef(true); const busyActionRef = useRef<Record<string, boolean>>({}); const fallbackKeyRef = useRef('');
 
@@ -150,7 +148,7 @@ export function useParcelIssue(shipment: any, appUser: unknown) {
         await reloadIssues();
       } else if (summary.kind === 'IN_PROGRESS') {
         setLockReason('CHECKING'); pollChecking(key);
-      } else { setLastErrorCode(summary.code); toast.error(issueErrorText(summary.code, t)); }
+      } else { setLastErrorCode(summary.code); toast.error(issueErrorText(summary.code, tRef.current)); }
       if (keyAfterResponse(res.status) === 'ROTATE') rotateIdemKey();
       return summary.kind === 'DONE';
     } catch {
@@ -159,38 +157,40 @@ export function useParcelIssue(shipment: any, appUser: unknown) {
     } finally {
       if (aliveRef.current) { busyActionRef.current.issue = false; setBusy(false); }
     }
-  }, [busy, issues, lockReason, getIdemKey, contracts, shipment.id, reloadIssues, pollChecking, t, rotateIdemKey, recoverNetwork]);
+  }, [busy, issues, lockReason, getIdemKey, contracts, shipment.id, reloadIssues, pollChecking, rotateIdemKey, recoverNetwork]);
 
   const runAction = useCallback(async (k: string, url: string, opts: RequestInit, onOk?: (b: any, s: number) => void) => {
     if (busyActionRef.current[k]) return;
     busyActionRef.current[k] = true;
     try {
-      const res = await apiFetch(url, opts);
-      const b = await res.json().catch(() => null);
+      const res = await apiFetch(url, opts); const b = await res.json().catch(() => null);
       if (res.ok || res.status === 202) onOk?.(b, res.status);
-      else toast.error(issueErrorText(b?.code, t));
+      else toast.error(issueErrorText(b?.code, tRef.current));
       await reloadIssues();
-    } catch { toast.error(t('처리하지 못했습니다. 잠시 후 다시 시도하세요.')); }
+    } catch { toast.error(tRef.current('처리하지 못했습니다. 잠시 후 다시 시도하세요.')); }
     finally { busyActionRef.current[k] = false; }
-  }, [reloadIssues, t]);
+  }, [reloadIssues]);
 
   const retry = useCallback((id: string, row_version = 1) => runAction(`retry_${id}`, `/api/v2/logistics/parcel/${id}/retry`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ row_version }) }), [runAction]);
   const resolve = useCallback((id: string) => runAction(`res_${id}`, `/api/v2/logistics/parcel/${id}/retry`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ row_version: 1 }) }), [runAction]);
   const cancel = useCallback((id: string, k: string) => runAction(`can_${id}`, `/api/v2/logistics/parcel/issues/${id}/cancel`, { method: 'POST', headers: { 'Idempotency-Key': k } }, (b, s) => {
-    if (s === 200 && b?.state === 'CANCELED') toast.success(t('취소됨, 코인 반환')); else if (s === 202) toast.info(t('취소 확인 중 — 잠시 후 [결과 확인]'));
-  }), [runAction, t]);
+    if (s === 200 && b?.state === 'CANCELED') toast.success(tRef.current('취소됨, 코인 반환')); else if (s === 202) toast.info(tRef.current('취소 확인 중 — 잠시 후 [결과 확인]'));
+  }), [runAction]);
   const markFailed = useCallback((id: string, reason: string) => runAction(`mf_${id}`, `/api/v2/logistics/parcel/issues/${id}/mark-failed`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) }), [runAction]);
   const ackOrphan = useCallback((id: string, reason: string) => runAction(`ack_${id}`, `/api/v2/logistics/parcel/issues/${id}/ack-orphan`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) }), [runAction]);
 
   const refreshTracking = useCallback(async () => {
     if (busyActionRef.current.refresh) return;
     busyActionRef.current.refresh = true;
+    const sig = JSON.stringify(['POST', `/api/v2/shipments/${shipment.id}/tracking-refresh`, null]);
+    if (!refreshIdemRef.current || refreshIdemRef.current.sig !== sig) refreshIdemRef.current = { sig, key: crypto.randomUUID() };
     try {
-      const r = await runTrackingRefresh({ shipmentId: shipment.id, waybills, t });
+      const r = await runTrackingRefresh({ shipmentId: shipment.id, waybills, t: tRef.current, idempotencyKey: refreshIdemRef.current.key });
+      if (r.status === 'DONE' || r.status === 'MANUAL') refreshIdemRef.current = null;
       if (r.waybills) setWaybills(r.waybills);
       if (r.status !== 'CANCELLED') await reloadIssues();
     } finally { busyActionRef.current.refresh = false; }
-  }, [shipment.id, waybills, reloadIssues, t]);
+  }, [shipment.id, waybills, reloadIssues]);
 
   return {
     status, contracts, contractDenied, recipientDefault, issues, waybills, busy, lockReason, lastResults, lastErrorCode,

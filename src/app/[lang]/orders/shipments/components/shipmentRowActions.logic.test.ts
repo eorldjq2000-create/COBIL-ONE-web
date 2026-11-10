@@ -6,7 +6,7 @@ import { getRowActions, actionErrorMessage, kpiCounts, buildConfirmPayload, LEGA
 import ShipmentsContent from './ShipmentsContent';
 import { ShipmentRowActions } from './ShipmentRowActions';
 import { subscribeScoped } from '@/lib/branch/clientScope';
-import { v2List } from '@/lib/v2/client';
+import { v2List, v2Fetch } from '@/lib/v2/client';
 import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
 import { apiFetch } from '@/lib/apiClient';
 
@@ -54,6 +54,7 @@ vi.mock('@/lib/branch/clientScope', () => ({
 
 vi.mock('@/lib/v2/client', () => ({
   v2List: vi.fn().mockResolvedValue({ rows: [] }),
+  v2Fetch: vi.fn().mockResolvedValue({ ok: true }),
 }));
 
 vi.mock('@/hooks/v2/useV2Realtime', () => ({
@@ -158,9 +159,13 @@ describe('ShipmentRowActions v2 confirm', () => {
     const confirmBtn = getByText('한 번 더 누르면 확정');
     fireEvent.click(confirmBtn);
     await waitFor(() => {
-      expect(apiFetch).toHaveBeenCalledWith(
+      expect(v2Fetch).toHaveBeenCalledWith(
         expect.stringMatching(/\/api\/v2\/shipments\/[a-f0-9-]+\/confirm/),
-        expect.objectContaining({ method: 'POST', body: expect.stringContaining('row_version') }),
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }),
+          body: expect.stringContaining('row_version'),
+        }),
       );
     });
   });
