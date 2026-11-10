@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { POST as payrollActions } from '../../src/app/api/v2/hr/payroll-actions/route';
+import { POST as payrollRunPost } from '../../src/app/api/v2/engines/payroll/run/route';
+import { POST as withholdingFilingRunPost } from '../../src/app/api/v2/engines/withholding/filing/run/route';
+import { POST as yearEndRunPost } from '../../src/app/api/v2/engines/withholding/year-end/run/route';
+import { GET as resourceGet } from '../../src/app/api/v2/r/[resource]/route';
 import { createW4Env, destroyW4Env, hrRequest, type W4Env } from './fixtures/w4_h_env';
 import { createTestToken } from './fixtures/pgr3_0_fixture';
 
@@ -141,5 +145,30 @@ describe('W4 H payroll actions: real HTTP and isolated PostgreSQL', () => {
     const crossTenant = await payrollActions(hrRequest(env, 'hr/payroll-actions',
       { action: 'calculate', payroll_run_id: payRunId, row_version: 1 }, { token: env.tokenB }));
     expect(crossTenant.status).toBe(403);
+  });
+
+  it('should execute payroll calculation via /api/v2/engines/payroll/run and finalize withholding', async () => {
+    const engineRunId = randomUUID();
+    await env.admin.query(
+      `INSERT INTO app.payroll_run (id, company_id, branch_id, document_no, period_start, period_end, formula_version, input_snapshot, status)
+       VALUES ($1, $2, $3, $4, '2026-04-01', '2026-04-30', 'payroll-2026-v1', $5, 'DRAFT')`,
+      [engineRunId, env.seed.companyAId, env.seed.branchAId, engineRunId, JSON.stringify({ employee_ids: [employeeId] })]
+    );
+
+    const payrollRunReq = hrRequest(env, 'engines/payroll/run', { payroll_run_id: engineRunId });
+    const payrollRunRes = await payrollRunPost(payrollRunReq);
+    expect(payrollRunRes.status).toBe(200);
+
+    const withholdingReq = hrRequest(env, 'engines/withholding/filing/run', { year_month: '2026-04' });
+    const withholdingRes = await withholdingFilingRunPost(withholdingReq);
+    expect(withholdingRes.status).toBe(200);
+
+    const insReq = hrRequest(env, 'r/insurance-profiles', undefined, { method: 'GET' });
+    const insuranceListRes = await resourceGet(insReq, { params: Promise.resolve({ resource: 'insurance-profiles' }) });
+    expect(insuranceListRes.status).toBe(200);
+
+    const yearEndRunReq = hrRequest(env, 'engines/withholding/year-end/run', { tax_year: 2026 });
+    const yearEndRunRes = await yearEndRunPost(yearEndRunReq);
+    expect(yearEndRunRes.status).toBe(200);
   });
 });

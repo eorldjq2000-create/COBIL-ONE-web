@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { z } from 'zod';
+import { v2Fetch } from '@/lib/v2/client';
 import { row, useHrRows } from './useHrRows';
 
 const profileSchema = z.object({ ...row, employee_id: z.uuid(), insurance_type: z.string(),
@@ -13,6 +15,31 @@ export function useInsuranceFiling() {
   const profiles = useHrRows('insurance-profiles', profileSchema);
   const events = useHrRows('insurance-events', eventSchema);
   const ledger = useHrRows('insurance-ledgers', ledgerSchema);
-  return { profiles: profiles.data ?? [], events: events.data ?? [], ledger: ledger.data ?? [],
-    loading: profiles.loading || events.loading || ledger.loading, error: profiles.error || events.error || ledger.error };
+  const [saving, setSaving] = useState(false);
+
+  const act = async (body: Record<string, unknown>) => {
+    if (!profiles.context.enabled) throw new Error('회사·지점을 선택하세요.');
+    setSaving(true);
+    try {
+      await v2Fetch('/api/v2/hr/insurance', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        ...profiles.context,
+      });
+      await Promise.all([profiles.refetch(), events.refetch(), ledger.refetch()]);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const refetch = async () => {
+    await Promise.all([profiles.refetch(), events.refetch(), ledger.refetch()]);
+  };
+
+  return {
+    profiles: profiles.data ?? [], events: events.data ?? [], ledger: ledger.data ?? [],
+    loading: profiles.loading || events.loading || ledger.loading,
+    error: profiles.error || events.error || ledger.error,
+    saving, act, refetch, context: profiles.context,
+  };
 }
