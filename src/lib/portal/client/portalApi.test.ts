@@ -12,14 +12,20 @@ import {
   fetchPortalDeliveryNote,
   fetchPortalInvoices,
   fetchPortalLedger,
+  patchPortalMe,
   PortalApiClientError,
 } from './portalApi';
 import { auth } from '@/lib/firebase';
+import { changePassword } from '@/lib/v2/auth';
 
 vi.mock('@/lib/firebase', () => ({
   auth: {
     currentUser: null,
   },
+}));
+
+vi.mock('@/lib/v2/auth', () => ({
+  changePassword: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe('portalApi client helper', () => {
@@ -89,11 +95,22 @@ describe('portalApi client helper', () => {
     await portalLogout();
     expect(fetchSpy).toHaveBeenCalledWith('/api/portal/auth/logout', expect.anything());
 
-    await portalChangePassword({ current_password: 'old', new_password: 'new' });
-    expect(fetchSpy).toHaveBeenCalledWith('/api/portal/auth/password', expect.anything());
+    const pwdRes = await portalChangePassword({ current_password: 'old', new_password: 'new' });
+    expect(pwdRes).toEqual({ ok: true });
+    expect(changePassword).toHaveBeenCalledWith('old', 'new');
+    expect(fetchSpy).not.toHaveBeenCalledWith('/api/portal/auth/password', expect.anything());
 
     await fetchPortalMe();
     expect(fetchSpy).toHaveBeenCalledWith('/api/portal/me', expect.anything());
+
+    await patchPortalMe({ name: '홍길동' }, 'idem-me-1');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v2/portal/me',
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: expect.objectContaining({ 'Idempotency-Key': 'idem-me-1' }),
+      })
+    );
 
     await fetchPortalOrders('cur1');
     expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/orders?cursor=cur1', expect.anything());
@@ -111,6 +128,6 @@ describe('portalApi client helper', () => {
     expect(fetchSpy).toHaveBeenCalledWith('/api/portal/invoices', expect.anything());
 
     await fetchPortalLedger('2026-01-01', '2026-03-31');
-    expect(fetchSpy).toHaveBeenCalledWith('/api/portal/ledger?from=2026-01-01&to=2026-03-31', expect.anything());
+    expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/ledger?from=2026-01-01&to=2026-03-31', expect.anything());
   });
 });

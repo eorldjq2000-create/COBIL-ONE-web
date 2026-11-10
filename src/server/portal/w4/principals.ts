@@ -12,7 +12,8 @@ export async function getPrincipalProfile(
             pp.party_id,
             p.legal_name AS party_name,
             pp.auth_user_id,
-            pp.status
+            pp.status,
+            pp.display_name
      FROM app.portal_principal pp
      JOIN app.party p ON p.id = pp.party_id AND p.company_id = pp.company_id
      JOIN app.company c ON c.id = pp.company_id
@@ -30,6 +31,7 @@ export async function getPrincipalProfile(
     auth_user_id: row.auth_user_id,
     status: row.status,
     email: session.email,
+    name: row.display_name ?? '',
   };
 }
 
@@ -44,7 +46,8 @@ export async function listPrincipalsForAuthUser(
             pp.party_id,
             p.legal_name AS party_name,
             pp.auth_user_id,
-            pp.status
+            pp.status,
+            pp.display_name
      FROM app.portal_principal pp
      JOIN app.party p ON p.id = pp.party_id AND p.company_id = pp.company_id
      JOIN app.company c ON c.id = pp.company_id
@@ -60,5 +63,6 @@ export async function listPrincipalsForAuthUser(
     party_name: row.party_name || '',
     auth_user_id: row.auth_user_id,
     status: row.status,
+    name: row.display_name ?? '',
   }));
 }

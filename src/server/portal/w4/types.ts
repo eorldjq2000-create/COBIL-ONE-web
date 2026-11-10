@@ -142,6 +142,7 @@ export interface PortalMeDto {
   auth_user_id: string;
   status: string;
   email?: string;
+  name: string;
 }
 
 export interface PortalInviteCreatedDto {

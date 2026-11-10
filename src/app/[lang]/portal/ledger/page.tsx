@@ -35,7 +35,7 @@ export default function PortalLedgerPage() {
 
   useEffect(() => {
     loadLedger(dateRange.from, dateRange.to);
-  }, [loadLedger, dateRange]);
+  }, [loadLedger, dateRange.from, dateRange.to]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

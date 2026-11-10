@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { usePortal } from '@/components/portal/PortalContext';
 import { patchPortalMe } from '@/lib/portal/client/portalApi';
@@ -14,18 +14,28 @@ export default function PortalAccountPage() {
   const [name, setName] = useState(me?.name || '');
   const [nameSaving, setNameSaving] = useState(false);
   const [nameSuccess, setNameSuccess] = useState(false);
+  const work = useRef<{ signature: string; key: string } | null>(null);
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const trimmed = name.trim();
+    if (!trimmed) return;
+
+    const signature = JSON.stringify({ name: trimmed });
+    if (work.current?.signature !== signature) {
+      work.current = { signature, key: crypto.randomUUID() };
+    }
+    const idempotencyKey = work.current.key;
+
     setNameSaving(true);
     setNameSuccess(false);
     try {
-      await patchPortalMe({ name: name.trim() });
+      await patchPortalMe({ name: trimmed }, idempotencyKey);
       await refreshMe();
       setNameSuccess(true);
+      work.current = null;
     } catch {
-      // ignore
+      // Keep work.current on failure so retrying preserves Idempotency-Key
     } finally {
       setNameSaving(false);
     }
