@@ -18,6 +18,7 @@ export interface CompanyExportManifest {
   totalRows: number;
   checksum: string;
   format: 'CSV_ZIP';
+  excluded_tables: string[];
 }
 
 export interface CompanyExportJobRow {

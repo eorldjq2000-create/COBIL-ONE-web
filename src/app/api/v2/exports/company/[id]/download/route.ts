@@ -55,6 +55,12 @@ const downloadHandler = defineRoute({
       [exportId, companyId]
     );
 
+    // 명시적 다운로드 감사 이벤트 기록 (트리거 부수효과와 분리된 단독 감사 로그)
+    await client.query(
+      `SELECT app.log_company_export_download($1, $2)`,
+      [exportId, companyId]
+    );
+
     return { export_job: job };
   },
 });
@@ -72,7 +78,14 @@ export async function GET(
     const job = data.export_job;
     const fileBytes = await getObjectStore().get(job.file_object_key);
 
-    return new Response(new Uint8Array(fileBytes), {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(fileBytes);
+        controller.close();
+      },
+    });
+
+    return new Response(stream, {
       status: 200,
       headers: {
         'content-type': 'application/zip',

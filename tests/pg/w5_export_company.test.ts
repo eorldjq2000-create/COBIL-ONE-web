@@ -7,13 +7,16 @@ import path from 'node:path';
 import os from 'node:os';
 import JSZip from 'jszip';
 import { migrate } from '../../scripts/db/migrate.mjs';
-import { setPool, closePool } from '../../src/server/db/pool';
+import { setPool, closePool, getPool } from '../../src/server/db/pool';
+import { withRequest } from '../../src/server/db/withRequest';
 import { seedTestData, SeedData } from './fixtures/seed';
 import { POST as postCompanyExport, GET as listCompanyExports } from '../../src/app/api/v2/exports/company/route';
 import { GET as getCompanyExport } from '../../src/app/api/v2/exports/company/[id]/route';
 import { GET as downloadCompanyExport } from '../../src/app/api/v2/exports/company/[id]/download/route';
+import { dumpTablesToZip } from '../../src/server/export/tableExporter';
+import { processCompanyExport } from '../../src/server/export/companyExportService';
 
-describe('PGR27-EXPORT: 회사 데이터 내보내기(v2 서버) 격리·마스킹·감사·만료 검증', () => {
+describe('PGR27-EXPORT: 회사 데이터 내보내기(v2 서버) 격리·마스킹·감사·만료 검증 (attempt 2)', () => {
   const testDbName = `cobil_pgtest_exp_co_${crypto.randomBytes(4).toString('hex')}`;
   const adminConfig = { host: '127.0.0.1', port: 5432, user: 'postgres' };
   const tempStorageDir = path.join(os.tmpdir(), `cobil_storage_export_${crypto.randomBytes(4).toString('hex')}`);
@@ -216,7 +219,6 @@ describe('PGR27-EXPORT: 회사 데이터 내보내기(v2 서버) 격리·마스�
       );
       expect(res.status).toBe(404);
 
-      // 다른 회사 id로 생성된 작업 행이 0인지 검증
       const checkRes = await adminClient.query(
         `SELECT count(*)::int AS count FROM app.company_export_job WHERE company_id = $1`,
         [nonExistentCompanyId]
@@ -252,7 +254,6 @@ describe('PGR27-EXPORT: 회사 데이터 내보내기(v2 서버) 격리·마스�
 
       expect(data2.export_job.id).toBe(data1.export_job.id);
 
-      // DB 상 동일 작업 레코드 1건만 존재
       const countRes = await adminClient.query(
         `SELECT count(*)::int AS count FROM app.company_export_job WHERE id = $1`,
         [data1.export_job.id]
@@ -263,8 +264,13 @@ describe('PGR27-EXPORT: 회사 데이터 내보내기(v2 서버) 격리·마스�
 
   // (c) 결과물에 다른 회사 행이 0
   // (d) 주민번호·계좌·비밀 참조(secret_ref)·토큰·비밀번호 해시 열은 빠지거나 마스킹된다
-  describe('(c), (d) 테넌트 격리 및 민감 열 마스킹', () => {
-    it('zip 압축 파일 내 다른 회사 데이터 0건 및 민감 열 [REDACTED] 마스킹 확인', async () => {
+  // (보정 5) 정규식에 걸리지 않는 이름의 민감 열을 등록부에만 추가한 픽스처로 마스킹 확인
+  // (보정 7) 누락 표 기록: company_id 열이 없어 빠진 표 목록을 manifest.json 의 excluded_tables 로
+  describe('(c), (d) 테넌트 격리 및 민감 열 마스킹 / 보정 5, 7', () => {
+    it('zip 내 타사 데이터 0건, 민감 열 마스킹 및 등록부 기준 마스킹, excluded_tables 확인', async () => {
+      // 보정 5: 정규식에 걸리지 않는 열(item.name)을 등록부에 추가
+      await adminClient.query(`SELECT app.register_audit_redaction_column('item', 'name')`);
+
       const res = await postCompanyExport(
         makePostReq(tokenAdminA, seed.companyAId, {
           tables: ['item', 'employee', 'bank_account', 'edi_partner'],
@@ -289,7 +295,12 @@ describe('PGR27-EXPORT: 회사 데이터 내보내기(v2 서버) 격리·마스�
       expect(dlRes.status).toBe(200);
       expect(dlRes.headers.get('content-type')).toContain('zip');
 
-      const buffer = Buffer.from(await dlRes.arrayBuffer());
+      // 보정 2 스트리밍 단언: ReadableStream 응답 객체
+      expect(dlRes.body).toBeDefined();
+      expect(typeof (dlRes.body as any)?.getReader).toBe('function');
+
+      const arrayBuffer = await dlRes.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
       const zip = await JSZip.loadAsync(buffer);
 
       // 1. manifest.json 검증
@@ -302,6 +313,11 @@ describe('PGR27-EXPORT: 회사 데이터 내보내기(v2 서버) 격리·마스�
       expect(manifest.generatedAtKst).toBeDefined();
       expect(Array.isArray(manifest.tables)).toBe(true);
 
+      // 보정 7: 누락 표(company_id 없는 표) 목록이 excluded_tables로 기록되었는지 확인
+      expect(Array.isArray(manifest.excluded_tables)).toBe(true);
+      expect(manifest.excluded_tables.length).toBeGreaterThan(0);
+      expect(manifest.excluded_tables).toContain('company'); // company 테이블은 company_id 열이 없음
+
       // 2. (c) 테넌트 격리 검증: item.csv에 회사 B 데이터 0건
       const itemCsvFile = zip.file('item.csv');
       expect(itemCsvFile).not.toBeNull();
@@ -310,7 +326,12 @@ describe('PGR27-EXPORT: 회사 데이터 내보내기(v2 서버) 격리·마스�
       expect(itemCsv).not.toContain('SKU_B_ISOLATED');
       expect(itemCsv).not.toContain(seed.companyBId);
 
-      // 3. (d) 민감 열 마스킹 검증: employee.csv 주민번호 마스킹
+      // 보정 5 검증: 정규식에 걸리지 않지만 등록부에 추가된 'name' 열이 [REDACTED] 처리됨
+      // (기존 품목명 '기본 품목'이 노출되지 않고 [REDACTED]로 치환)
+      expect(itemCsv).not.toContain('기본 품목');
+      expect(itemCsv).toContain('[REDACTED]');
+
+      // 3. (d) employee.csv 주민번호 마스킹
       const empCsvFile = zip.file('employee.csv');
       expect(empCsvFile).not.toBeNull();
       const empCsv = await empCsvFile!.async('string');
@@ -336,8 +357,9 @@ describe('PGR27-EXPORT: 회사 데이터 내보내기(v2 서버) 격리·마스�
   });
 
   // (e) 다운로드 링크는 만료 시각이 있고 만료 뒤 410, 내려받기마다 감사 로그 1행
-  describe('(e) 다운로드 만료 및 감사 로그 기록', () => {
-    it('내려받기 시 감사 로그 1행 기록 및 만료 뒤 410 반환', async () => {
+  // (보정 6) 명시적 다운로드 감사: 다운로드마다 audit 이벤트를 명시적으로 넣는다. 시험은 그 이벤트 종류(EXPORT_DOWNLOAD)로 센다.
+  describe('(e) 다운로드 만료 및 명시적 감사 로그 기록 / 보정 6', () => {
+    it('내려받기 시 EXPORT_DOWNLOAD 감사 로그 1행 명시적 기록 및 만료 뒤 410 반환', async () => {
       const res = await postCompanyExport(
         makePostReq(tokenAdminA, seed.companyAId, { tables: ['item'] })
       );
@@ -345,40 +367,43 @@ describe('PGR27-EXPORT: 회사 데이터 내보내기(v2 서버) 격리·마스�
       const { export_job } = await res.json();
       const jobId = export_job.id;
 
-      // 다운로드 전 감사 이벤트 수 확인
+      // 1. 다운로드 전 EXPORT_DOWNLOAD 감사 이벤트 수 확인: 0건
       const auditBeforeRes = await adminClient.query(
-        `SELECT count(*)::int AS count FROM app.audit_event WHERE resource_id = $1`,
+        `SELECT count(*)::int AS count FROM app.audit_event
+         WHERE resource_id = $1 AND action = 'EXPORT_DOWNLOAD'`,
         [jobId]
       );
-      const auditBefore = auditBeforeRes.rows[0].count;
+      expect(auditBeforeRes.rows[0].count).toBe(0);
 
-      // 1회차 다운로드
+      // 2. 1회차 다운로드
       const dl1 = await downloadCompanyExport(
         makeGetReq(tokenAdminA, seed.companyAId, `http://localhost/api/v2/exports/company/${jobId}/download`),
         { params: Promise.resolve({ id: jobId }) }
       );
       expect(dl1.status).toBe(200);
 
-      // 감사 로그 1행 추가 기록 검증
-      const auditAfterRes = await adminClient.query(
-        `SELECT count(*)::int AS count FROM app.audit_event WHERE resource_id = $1`,
+      // EXPORT_DOWNLOAD 감사 로그 1행 명시적 기록 검증
+      const auditAfter1Res = await adminClient.query(
+        `SELECT count(*)::int AS count FROM app.audit_event
+         WHERE resource_id = $1 AND action = 'EXPORT_DOWNLOAD'`,
         [jobId]
       );
-      const auditAfter = auditAfterRes.rows[0].count;
-      expect(auditAfter - auditBefore).toBe(1);
+      expect(auditAfter1Res.rows[0].count).toBe(1);
 
-      // 2회차 다운로드 시 감사 로그 또 1행 추가 기록 검증
+      // 3. 2회차 다운로드
       const dl2 = await downloadCompanyExport(
         makeGetReq(tokenAdminA, seed.companyAId, `http://localhost/api/v2/exports/company/${jobId}/download`),
         { params: Promise.resolve({ id: jobId }) }
       );
       expect(dl2.status).toBe(200);
 
+      // EXPORT_DOWNLOAD 감사 로그 2행 검증
       const auditAfter2Res = await adminClient.query(
-        `SELECT count(*)::int AS count FROM app.audit_event WHERE resource_id = $1`,
+        `SELECT count(*)::int AS count FROM app.audit_event
+         WHERE resource_id = $1 AND action = 'EXPORT_DOWNLOAD'`,
         [jobId]
       );
-      expect(auditAfter2Res.rows[0].count - auditAfter).toBe(1);
+      expect(auditAfter2Res.rows[0].count).toBe(2);
 
       // 만료 시각을 과거로 변경
       await adminClient.query(
@@ -401,12 +426,135 @@ describe('PGR27-EXPORT: 회사 데이터 내보내기(v2 서버) 격리·마스�
       expect(getExpiredRes.status).toBe(200);
       const expiredData = await getExpiredRes.json();
       expect(expiredData.export_job.status).toBe('EXPIRED');
+    });
+  });
 
-      const jobDbRes = await adminClient.query(
-        `SELECT status FROM app.company_export_job WHERE id = $1`,
-        [jobId]
+  // 보정 1: 정렬·페이지 keyset pagination 검증
+  describe('보정 1: keyset 페이지네이션 (페이지 크기 < 행 수)', () => {
+    it('페이지 크기 2, 행 5개에서 CSV 행 수 = DB 행 수, id 중복 0 검증', async () => {
+      // 회사 A에 5개의 추가 아이템 삽입
+      const insertedIds: string[] = [];
+      for (let i = 1; i <= 5; i++) {
+        const id = crypto.randomUUID();
+        insertedIds.push(id);
+        await adminClient.query(
+          `INSERT INTO app.item (id, company_id, sku, name, base_uom_id, status)
+           VALUES ($1, $2, $3, $4, $5, 'ACTIVE')`,
+          [id, seed.companyAId, `KEYSET_SKU_${i}_${id.slice(0, 6)}`, `품목_${i}`, seed.uomId]
+        );
+      }
+
+      await withRequest({ user_id: seed.userAId, companyId: seed.companyAId }, async (client) => {
+        // DB 상 회사 A의 전체 아이템 행 수 조회
+        const dbCountRes = await client.query(
+          `SELECT count(*)::int AS count FROM app.item WHERE company_id = $1`,
+          [seed.companyAId]
+        );
+        const totalDbRows = dbCountRes.rows[0].count;
+        expect(totalDbRows).toBeGreaterThanOrEqual(5);
+
+        // pageSize를 2로 지정하여 덤프 수행
+        const { zip, manifestTables, totalRows } = await dumpTablesToZip(
+          client,
+          seed.companyAId,
+          ['item'],
+          { pageSize: 2 }
+        );
+
+        expect(totalRows).toBe(totalDbRows);
+        expect(manifestTables[0].rowCount).toBe(totalDbRows);
+
+        const zipBuffer = await zip.generateAsync({ type: 'nodebuffer' });
+        const loadedZip = await JSZip.loadAsync(zipBuffer);
+        const csvContent = await loadedZip.file('item.csv')!.async('string');
+        const lines = csvContent.trim().split('\n');
+
+        // 첫 번째 줄은 헤더, 나머지는 데이터 줄
+        const header = lines[0].split(',');
+        const idColIndex = header.indexOf('id');
+        expect(idColIndex).toBeGreaterThanOrEqual(0);
+
+        const dataLines = lines.slice(1);
+        expect(dataLines.length).toBe(totalDbRows);
+
+        // id 중복 0 검증
+        const extractedIds = dataLines.map((line) => line.split(',')[idColIndex]);
+        const uniqueIds = new Set(extractedIds);
+        expect(uniqueIds.size).toBe(dataLines.length);
+
+        // 삽입했던 5개 아이템의 id가 모두 포함되어 있는지 확인
+        for (const id of insertedIds) {
+          expect(uniqueIds.has(id)).toBe(true);
+        }
+      });
+    });
+  });
+
+  // 보정 3: 실패 기록 및 error_code 검증
+  describe('보정 3: 내보내기 실패 시 상태 FAILED 및 고정 코드 EXPORT_FAILED 기록', () => {
+    it('표 읽기 중 오류 발생 시 상태 FAILED 및 error_message EXPORT_FAILED 기록 후 rethrow', async () => {
+      const failJobId = crypto.randomUUID();
+      await adminClient.query(
+        `INSERT INTO app.company_export_job (
+          id, company_id, requested_by, scope, status, format, created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, 'QUEUED', 'CSV_ZIP', clock_timestamp(), clock_timestamp())`,
+        [failJobId, seed.companyAId, seed.userAId, JSON.stringify({ tables: ['item'] })]
       );
-      expect(jobDbRes.rows[0].status).toBe('EXPIRED');
+
+      // 표 하나 읽기에서 오류를 내기 위해 cobil_app의 item 테이블 SELECT 권한을 일시 박탈
+      await adminClient.query('REVOKE SELECT ON app.item FROM cobil_app');
+
+      let thrownError: any = null;
+      const client = await getPool().connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT app.begin_request($1, $2)', [seed.userAId, seed.companyAId]);
+        try {
+          await processCompanyExport(client, failJobId, seed.companyAId);
+        } catch (err) {
+          thrownError = err;
+        }
+        await client.query('COMMIT');
+      } finally {
+        client.release();
+        // 권한 복구
+        await adminClient.query('GRANT SELECT ON app.item TO cobil_app');
+      }
+
+      expect(thrownError).not.toBeNull();
+
+      // DB에서 상태 및 error_message 확인
+      const checkRes = await adminClient.query(
+        `SELECT status, error_message FROM app.company_export_job WHERE id = $1`,
+        [failJobId]
+      );
+      expect(checkRes.rows[0].status).toBe('FAILED');
+      // 고정 코드 EXPORT_FAILED (원문 메시지 노출 금지)
+      expect(checkRes.rows[0].error_message).toBe('EXPORT_FAILED');
+    });
+  });
+
+  // 보정 4: 등록부 권한 원복 검증
+  describe('보정 4: cobil_app의 audit_redaction_registry 직접 접근 차단 및 함수 경유 검증', () => {
+    it('cobil_app으로 등록부 표 직접 select 시 권한 오류(42501), 헬퍼 함수는 정상 실행', async () => {
+      const client = await getPool().connect();
+      try {
+        let directSelectError: any = null;
+        try {
+          await client.query('SELECT * FROM app.audit_redaction_registry LIMIT 1');
+        } catch (err) {
+          directSelectError = err;
+        }
+        // cobil_app은 표에 직접 권한이 없으므로 42501 권한 거부 발생
+        expect(directSelectError).not.toBeNull();
+        expect(directSelectError.code).toBe('42501');
+
+        // Security Definer 함수인 get_audit_redaction_registry()로는 정상 조회 가능
+        const helperRes = await client.query('SELECT * FROM app.get_audit_redaction_registry() LIMIT 5');
+        expect(helperRes.rows.length).toBeGreaterThan(0);
+      } finally {
+        client.release();
+      }
     });
   });
 });

@@ -2,10 +2,10 @@ import type { PoolClient } from 'pg';
 import crypto from 'node:crypto';
 import { getObjectStore } from '../storage/objectStore';
 import { nowKstIso } from './csvUtils';
-import { dumpTablesToZip, getEligibleCompanyTables } from './tableExporter';
+import { dumpTablesToZip, getEligibleCompanyTables, getExcludedCompanyTables, DumpTablesOptions } from './tableExporter';
 import type { CompanyExportJobRow, CompanyExportManifest, CreateCompanyExportInput } from './types';
 
-export { getEligibleCompanyTables } from './tableExporter';
+export { getEligibleCompanyTables, getExcludedCompanyTables } from './tableExporter';
 
 export async function createCompanyExportJob(
   client: PoolClient,
@@ -31,7 +31,8 @@ export async function createCompanyExportJob(
 export async function processCompanyExport(
   client: PoolClient,
   jobId: string,
-  companyId: string
+  companyId: string,
+  options?: DumpTablesOptions
 ): Promise<CompanyExportJobRow> {
   await client.query(
     `UPDATE app.company_export_job
@@ -40,7 +41,11 @@ export async function processCompanyExport(
     [jobId, companyId]
   );
 
+  let hasSavepoint = false;
   try {
+    await client.query('SAVEPOINT export_process_sp');
+    hasSavepoint = true;
+
     const jobRes = await client.query(
       `SELECT * FROM app.company_export_job WHERE id = $1 AND company_id = $2`,
       [jobId, companyId]
@@ -48,13 +53,14 @@ export async function processCompanyExport(
     const job = jobRes.rows[0];
     const scope = typeof job.scope === 'string' ? JSON.parse(job.scope) : job.scope || {};
     const eligibleTables = await getEligibleCompanyTables(client);
+    const excludedTables = await getExcludedCompanyTables(client);
 
     const targetTables: string[] =
       Array.isArray(scope.tables) && scope.tables.length > 0
         ? scope.tables.filter((t: string) => eligibleTables.includes(t))
         : eligibleTables;
 
-    const { zip, manifestTables, totalRows } = await dumpTablesToZip(client, companyId, targetTables);
+    const { zip, manifestTables, totalRows } = await dumpTablesToZip(client, companyId, targetTables, options);
 
     const manifest: CompanyExportManifest = {
       exportId: jobId,
@@ -66,11 +72,16 @@ export async function processCompanyExport(
       totalRows,
       checksum: '',
       format: 'CSV_ZIP',
+      excluded_tables: excludedTables,
     };
 
     zip.file('manifest.json', JSON.stringify(manifest, null, 2));
 
-    const zipBuffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+    const zipBuffer = await zip.generateAsync({
+      type: 'nodebuffer',
+      compression: 'DEFLATE',
+      streamFiles: true,
+    });
     const checksum = crypto.createHash('sha256').update(zipBuffer).digest('hex');
     manifest.checksum = checksum;
 
@@ -94,7 +105,21 @@ export async function processCompanyExport(
 
     return updateRes.rows[0];
   } catch (err: any) {
-    console.error('[processCompanyExport original error]', err);
+    if (hasSavepoint) {
+      await client.query('ROLLBACK TO SAVEPOINT export_process_sp').catch(() => {});
+    }
+    try {
+      await client.query(
+        `UPDATE app.company_export_job
+         SET status = 'FAILED',
+             error_message = 'EXPORT_FAILED',
+             updated_at = clock_timestamp()
+         WHERE id = $1 AND company_id = $2`,
+        [jobId, companyId]
+      );
+    } catch (updateErr) {
+      console.error('[processCompanyExport] failed to mark job as FAILED', updateErr);
+    }
     throw err;
   }
 }

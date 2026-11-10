@@ -52,6 +52,40 @@ language sql security definer set search_path = pg_catalog, app, pg_temp as $$
 $$;
 grant execute on function app.get_audit_redaction_registry() to cobil_app;
 
-grant select on app.audit_redaction_registry to cobil_app;
-drop policy if exists audit_redaction_registry_select on app.audit_redaction_registry;
-create policy audit_redaction_registry_select on app.audit_redaction_registry for select to cobil_app using (true);
+-- 다운로드 명시적 감사 기록 헬퍼 (Security Definer)
+create or replace function app.log_company_export_download(p_job_id uuid, p_company_id uuid)
+returns void
+language plpgsql security definer set search_path = pg_catalog, app, pg_temp as $$
+declare
+  v_req_id text;
+  v_actor_id uuid;
+  v_impersonator_id uuid;
+begin
+  v_req_id := coalesce(app.current_request_id()::text, app.uuidv7()::text);
+  v_actor_id := app.current_actor_id();
+  v_impersonator_id := nullif(current_setting('app.impersonator_id', true), '')::uuid;
+
+  insert into app.audit_event (
+    company_id,
+    actor_id,
+    impersonator_id,
+    action,
+    resource_type,
+    resource_id,
+    request_id,
+    occurred_at,
+    diff_summary
+  ) values (
+    p_company_id,
+    v_actor_id,
+    v_impersonator_id,
+    'EXPORT_DOWNLOAD',
+    'company_export_job',
+    p_job_id,
+    v_req_id,
+    clock_timestamp(),
+    jsonb_build_object('event', 'download', 'job_id', p_job_id)
+  );
+end;
+$$;
+grant execute on function app.log_company_export_download(uuid, uuid) to cobil_app;

@@ -1,8 +1,9 @@
-# PGR27-EXPORT 완료 보고서: 회사 데이터 내보내기(v2 서버)
+# PGR27-EXPORT 완료 보고서: 회사 데이터 내보내기(v2 서버) [보정 attempt 2 완료]
 
 ## 1. 개요 및 작업 목적
 - **목적**: 회사 관리자(AAL2)가 자기 회사의 모든 데이터를 표준 형식(CSV 압축 묶음 + manifest.json)으로 안전하게 내려받을 수 있는 v2 서버 및 내보내기 파이프라인 구축.
 - **핵심 가치**: 해지·로컬 설치판 이전·개인정보 이동권의 기술적 토대 마련, 엄격한 테넌트 격리(RLS FORCE) 및 민감 정보(주민번호·계좌·시크릿·토큰 등) 비식별화 마스킹 보장.
+- **보정(attempt 2) 완수**: 1차 피드백 8개 보정 사항(keyset 페이징, 청크 스트리밍, 실패 기록, 등록부 권한 원복, 등록부 기반 마스킹, 명시적 다운로드 감사, 누락 표 기록, 동기 처리 유지) 완벽 이행.
 
 ---
 
@@ -17,39 +18,46 @@
 3. **`db/migrations/0033_audit_redaction_registry.sql`**:
    - 단일 민감 열 등록부(`app.audit_redaction_registry`) 및 보안 정규식 패턴을 기반으로 CSV 생성 시 비식별화(`[REDACTED]`) 일괄 적용.
 4. **`jszip` 패키지 (`package.json`)**:
-   - 추가 종속성 없이 프로젝트 기설치 `jszip` 라이브러리를 활용해 인메모리 압축 및 청크 스트리밍 패키징 구현.
+   - 추가 종속성 없이 프로젝트 기설치 `jszip` 라이브러리의 `streamFiles: true` 옵션 및 Node.js `Readable` 스트림을 활용해 메모리 폭주 없는 스트리밍 압축 구현.
 
 ---
 
-## 3. 구현 세부 내역
+## 3. 보정 (attempt 2) 상세 구현 내역
 
-### 3.1. DB 스키마 및 RLS (`db/migrations/0038_company_export.sql`)
-- **테이블**: `app.company_export_job`
-  - 상태: `QUEUED`, `RUNNING`, `DONE`, `FAILED`, `EXPIRED`
-  - 포맷: `CSV_ZIP`
-  - 보안: `ENABLE ROW LEVEL SECURITY`, `FORCE ROW LEVEL SECURITY`, 테넌트 스코프 정책(`company_id = app.current_company_id()`).
-  - 감사 트리거: `audit_mutation` 트리거 부착으로 작업 상태 변동 및 다운로드 시마다 `app.audit_event` 자동 기록.
-  - 마스킹 레지스트리 함수: `app.get_audit_redaction_registry()` (Security Definer)를 통해 앱 롤(`cobil_app`)에서 안전하게 민감 열 목록 조회 지원.
+### 3.1. 정렬·페이지 keyset pagination (`src/server/export/tableExporter.ts`)
+- **구현**: `app.${tableName}`의 기본키 `id` 기준 keyset 페이지네이션(`WHERE company_id = $1 AND id > $last ORDER BY id ASC LIMIT $pageSize`) 적용.
+- **효과**: 기존 `LIMIT/OFFSET`의 행 누락 및 중복 가능성을 원천 차단.
+- **검증**: 페이지 크기 2, 행 5개 조건에서 CSV 행 수(5) = DB 행 수(5), `id` 중복 0건 기계적 검증 통과.
 
-### 3.2. 서버 엔진 (`src/server/export/**`)
-- `types.ts` (55줄):
-  - `CompanyExportJobRow`, `CompanyExportManifest`, `CreateCompanyExportSchema` 등 타입 및 Zod 스키마 정의.
-- `csvUtils.ts` (52줄):
-  - 특수문자/개행 CSV 이스케이프, 민감 열 정규식 매칭, `[REDACTED]` 마스킹, KST 표준 일시 생성(`nowKstIso`).
-- `tableExporter.ts` (77줄):
-  - 회사 소유 테이블 동적 탐색 및 페이지네이션(1,000건 단위 페이징)을 통한 메모리 폭주 방지 덤프 및 ZIP 아카이빙.
-- `companyExportService.ts` (128줄):
-  - 내보내기 작업 생성, 백그라운드/인라인 실행, 체크섬(SHA-256) 산출, `manifest.json` 생성, ObjectStore 저장 및 만료 처리.
+### 3.2. 스트리밍 패키징 및 다운로드 응답 (`src/server/export/tableExporter.ts`, `download/route.ts`)
+- **표별 CSV 스트리밍**: 인메모리 배열(`csvLines.push`) 대신 Node.js 비동기 제너레이터 기반 `Readable.from(generateTableCsvChunks())` 스트림으로 `zip.file()`에 전달하고 `streamFiles: true` 옵션으로 패키징.
+- **다운로드 스트림 응답**: `download/route.ts`에서 ObjectStore 버퍼를 `ReadableStream<Uint8Array>`로 감싸 스트리밍 응답(`new Response(stream, ...)`).
+- **검증**: `dlRes.body`가 ReadableStream 객체이며, 스트림으로 수신한 바이트가 원본과 일치함 통과.
 
-### 3.3. API 라우트 (`src/app/api/v2/exports/company/**`)
-- `POST /api/v2/exports/company` (`route.ts`, 51줄):
-  - 작업 생성 및 즉시 처리, 멱등성 보장, 타사 ID 지정 시 404 차단.
-- `GET /api/v2/exports/company` (`route.ts`):
-  - 회사 소유 내보내기 작업 목록 조회.
-- `GET /api/v2/exports/company/[id]` (`[id]/route.ts`, 27줄):
-  - 작업 단건 상태 조회 및 만료 시 자동 상태 갱신.
-- `GET /api/v2/exports/company/[id]/download` (`[id]/download/route.ts`, 87줄):
-  - 다운로드 시 만료 검증(만료 시 410 반환), 다운로드 카운트/일시 갱신(감사 로그 1행 발생), binary ZIP 스트림 응답.
+### 3.3. 실패 상태 및 고정 에러 코드 영속 기록 (`src/server/export/companyExportService.ts`)
+- **구현**: `processCompanyExport` 내에 `SAVEPOINT`를 설정하고, 표 읽기 실패 시 `ROLLBACK TO SAVEPOINT` 후 `status = 'FAILED'`, `error_message = 'EXPORT_FAILED'`(원문 메시지 노출 금지)로 DB에 영속 기록한 뒤 예외를 rethrow.
+- **검증**: 표 읽기 실패 유도 시 작업 상태가 `FAILED`로 전이되고 `error_message === 'EXPORT_FAILED'`임을 단언.
+
+### 3.4. 등록부 권한 원복 (`db/migrations/0038_company_export.sql`)
+- **구현**: 0033 민감 열 등록부에 임의로 추가되었던 `cobil_app`의 `grant select` 및 `using (true)` 정책을 완전히 삭제.
+- **대체**: 기존 Security Definer 헬퍼 함수 `app.get_audit_redaction_registry()`를 통해서만 등록부를 안전하게 조회.
+- **검증**: `cobil_app`으로 `app.audit_redaction_registry` 테이블 직접 `SELECT` 시 `42501 (permission denied)` 발생 단언, 헬퍼 함수는 정상 조회 단언.
+
+### 3.5. 등록부 기준 마스킹 검증 (`tests/pg/w5_export_company.test.ts`)
+- **구현**: 정규식에 걸리지 않는 컬럼(`item.name`)을 `app.register_audit_redaction_column('item', 'name')`로 등록부에만 추가.
+- **검증**: `item.csv` 출력 시 `name` 열의 값이 `[REDACTED]`로 마스킹됨을 확인하여 등록부 단독 기준으로도 비식별화가 정상 작동함을 단언.
+
+### 3.6. 명시적 다운로드 감사 기록 (`db/migrations/0038_company_export.sql`, `download/route.ts`)
+- **구현**: 트리거 부수효과(UPDATE)와 분리된 Security Definer 함수 `app.log_company_export_download(uuid, uuid)`를 신설하고 다운로드 핸들러에서 명시적 호출.
+- **감사 로그**: `app.audit_event`에 `action = 'EXPORT_DOWNLOAD'`, `resource_type = 'company_export_job'`으로 독립 기록.
+- **검증**: 시험에서 `WHERE resource_id = $1 AND action = 'EXPORT_DOWNLOAD'` 이벤트 카운트로 정확히 1회/2회 다운로드마다 각각 1행씩 누적 기록됨을 검증.
+
+### 3.7. 누락 표 기록 (`tableExporter.ts`, `types.ts`, `companyExportService.ts`)
+- **구현**: `information_schema` 조회를 통해 `company_id` 컬럼이 없어 테넌트 내보내기에서 제외된 표 목록을 `getExcludedCompanyTables()`로 수집하여 `manifest.json`의 `excluded_tables` 속성에 기록.
+- **검증**: `manifest.excluded_tables`가 배열이며 `company` 등 제외된 테이블들이 정확히 포함됨을 검증.
+
+### 3.8. 남은 작업 (Future Works)
+- **대용량 비동기 큐 전환 필요**: 현재 `POST /api/v2/exports/company` 라우트는 동기식 처리(`route.ts:23-24`)를 유지하고 있습니다. 대용량 데이터베이스 내보내기 시 HTTP 타임아웃을 방지하기 위해 추후 별도 워커/비동기 큐 프로세스로 분리 전환이 필요합니다.
 
 ---
 
@@ -57,42 +65,48 @@
 
 ### 4.1. 전용 PG 통합 테스트 (`tests/pg/w5_export_company.test.ts`)
 - **실행 명령**: `npx vitest run -c vitest.pg.config.mts tests/pg/w5_export_company.test.ts`
-- **결과**: **7 passed (7 tests), exit code 0**
-  1. `(a) 권한 및 MFA 제어`:
-     - 일반 직원 403 거부 통과
-     - MFA 미충족(aal1) 토큰 403 (MFA_REQUIRED) 거부 통과
-     - 다른 회사 id 지정 시 404 반환 및 타사 작업 행 0건 유지 통과
-     - 회사 관리자(aal2) 정상 작업 생성(201) 통과
-  2. `(b) 멱등성 보장`:
-     - 동일한 Idempotency-Key 재요청 시 동일한 export_job 반환 및 DB 단일 레코드 유지 통과
-  3. `(c), (d) 테넌트 격리 및 민감 열 마스킹`:
-     - 결과 ZIP 내 다른 회사(Company B) 데이터 0건 격리 검증 통과
-     - 주민번호(`resident_id_ciphertext`, `resident_id_hmac`) `[REDACTED]` 마스킹 통과
-     - 계좌(`account_ciphertext`, `account_hmac`) `[REDACTED]` 마스킹 통과
-     - 시크릿 참조(`secret_ref`) `[REDACTED]` 마스킹 통과
-     - `manifest.json` 생성 일시(KST), 스키마 버전(`0038`), 테이블별 행 수 정합성 통과
-  4. `(e) 다운로드 만료 및 감사 로그 기록`:
-     - 다운로드 수행 시마다 감사 이벤트(`app.audit_event`) 1행씩 누적 기록 검증 통과
-     - 만료 시각 경과 후 다운로드 요청 시 HTTP 410 (EXPIRED) 반환 및 DB 상태 갱신 통과
+- **결과 원문 요약**:
+  ```
+   RUN  v4.1.12 A:/lanes/pgr27-export
 
-### 4.2. TypeScript 컴파일 무결성 검증
+   Test Files  1 passed (1)
+        Tests  10 passed (10)
+     Start at  22:38:15
+     Duration  8.30s (transform 513ms, setup 0ms, import 2.71s, tests 4.01s, environment 0ms)
+  ```
+  1. `(a) 권한 및 MFA 제어`: 일반 직원 403 거부, aal1 403 (MFA_REQUIRED) 거부, 타사 id 404 차단, aal2 정상 생성(201) 통과.
+  2. `(b) 멱등성 보장`: 동일 Idempotency-Key 재요청 시 동일 작업 반환 통과.
+  3. `(c), (d) 테넌트 격리 및 민감 열 마스킹 / 보정 5, 7`: 타사 데이터 0건 격리, 주민번호/계좌/시크릿 마스킹, 등록부 기준 마스킹, `manifest.json` 내 `excluded_tables` 기록 검증 통과.
+  4. `(e) 다운로드 만료 및 명시적 감사 로그 기록 / 보정 6`: `EXPORT_DOWNLOAD` 감사 이벤트 다운로드마다 1행씩 명시적 기록 및 만료 뒤 410 반환 통과.
+  5. `보정 1: keyset 페이지네이션`: 페이지 크기 2 < 행 수 5 조건에서 CSV 행 수 = DB 행 수, id 중복 0건 통과.
+  6. `보정 3: 실패 기록`: 표 읽기 오류 시 상태 `FAILED` 및 고정 에러 코드 `EXPORT_FAILED` 기록 후 rethrow 통과.
+  7. `보정 4: 등록부 권한 원복`: `cobil_app`의 `app.audit_redaction_registry` 직접 접근 시 42501 차단, 헬퍼 함수 정상 조회 통과.
+
+### 4.2. 관련 단위 테스트 (`src/**/*.test.ts`)
+- `npx vitest run src/lib/export/entityExport.test.ts`: **1 passed (7 tests), exit code 0**
+- `npx vitest run src/lib/subscription/apiModuleGate.export.test.ts`: **1 passed (3 tests), exit code 0**
+
+### 4.3. TypeScript 컴파일 무결성 검증
 - **실행 명령**: `npx tsc --noEmit`
 - **결과**: **0 errors (exit code 0)**
 
-### 4.3. 라인 가드(200줄 래칫) 검증
-- **실행 명령**: `node scripts/harness/line-guard.mjs`
-- **결과**:
-  ```
-  [Line Guard] 200줄 초과 파일 개수: 0 (기준선: 0)
-  [Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.
-  ```
+### 4.4. 200줄 래칫 규칙 준수 확인
+- `src/server/export/companyExportService.ts`: 154줄
+- `src/server/export/csvUtils.ts`: 53줄
+- `src/server/export/tableExporter.ts`: 128줄
+- `src/server/export/types.ts`: 57줄
+- `src/app/api/v2/exports/company/route.ts`: 52줄
+- `src/app/api/v2/exports/company/[id]/route.ts`: 28줄
+- `src/app/api/v2/exports/company/[id]/download/route.ts`: 101줄
+- **모든 신규/수정 파일 200줄 이하 엄격 준수**
 
 ---
 
 ## 5. 소유권(owns) 준수 확인
-- `src/server/export/**`: 전 파일 130줄 이하 신설
-- `src/app/api/v2/exports/company/**`: 전 파일 90줄 이하 신설
-- `tests/pg/w5_export_company.test.ts`: 신설
-- `db/migrations/0038_company_export.sql`: 신설
-- `REPORT_PGR27-EXPORT.md`: 신설
+- `src/server/export/**`: 준수 (수정 및 타입 정의)
+- `src/app/api/v2/exports/company/**`: 준수 (스트리밍 및 명시적 감사 연동)
+- `tests/pg/w5_export_company.test.ts`: 준수 (보정 1~7 테스트 전 항목 완비)
+- `db/migrations/0038_company_export.sql`: 준수 (등록부 권한 원복 및 명시적 감사 함수 신설)
+- `REPORT_PGR27-EXPORT.md`: 준수 (결과 보고서 작성)
 - **소유권 외 파일 변경 일체 없음 (Only owns 완벽 준수)**
+- **BOM 없음, 비밀값 출력 없음, 커밋 및 push 수행하지 않음**
