@@ -11,7 +11,7 @@ export async function actApproval(ctx: RouteContext<ActApprovalInput>) {
   ctx = { ...ctx, input: parsed.data };
   const { client, companyId, memberId, input } = ctx;
   if (input.expected_version === undefined) throw new HttpError(400, 'VERSION_REQUIRED', '최신 결재 버전을 함께 보내 주세요');
-  if (input.comment !== undefined) throw new HttpError(503, 'APPROVAL_COMMENT_INTEGRATION_REQUIRED', '의견의 감사 로그 비공개 처리를 먼저 반영해 주세요');
+  if (input.action === 'REJECT' && !input.comment) throw new HttpError(400, 'COMMENT_REQUIRED', '반려 사유를 입력해 주세요');
   if (ctx.req.headers.has('x-impersonation-session')) throw new HttpError(403, 'FORBIDDEN', '점검 세션에서는 결재할 수 없습니다');
   const probe = await client.query<{ document_type: string; document_id: string }>(
     `SELECT document_type,document_id FROM app.approval_instance WHERE company_id=$1 AND id=$2`,
