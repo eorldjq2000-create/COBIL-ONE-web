@@ -22,7 +22,9 @@ owns:
   - "REPORT_PGR37-ZU1.md"
 owns_source: "클로드 확인(11-10) — 위 보고서의 묶음 절 owns 목록을 그대로 옮김(백틱 경로 추출). 통합 브랜치 da9e9ef3 기준."
 verify: "npx tsc --noEmit && npx vitest run && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/line-guard.mjs"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1회차는 화면 시험 파일 하나만 만든 뒤 백그라운드 작업을 기다리며 30분 멈춰 강제 종료됐다 — 시험·tsc 는 모두 포그라운드로 바로 실행하고 결과를 기다려라"
 open:
   - none
 ---
