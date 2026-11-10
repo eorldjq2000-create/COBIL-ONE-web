@@ -1,82 +1,78 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
-import { Factory, Cpu, CheckCircle2, Calendar, Loader2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Factory, CheckCircle2, Calendar, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, limit } from 'firebase/firestore';
-import { calculateMpsSchedule, SalesOrderDemand } from '@/lib/production/mpsEngine';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { calculateMpsSchedule } from '@/lib/production/mpsEngine';
 import { evaluateMoldMaintenanceSafeguard } from '@/lib/production/moldMaintenanceSafeguard';
 import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
 import { filterAndParseDemands, extractProductionLines, getPrimaryMoldData } from './mpsRealData';
 import MpsPlanRunButton from './MpsPlanRunButton';
-import { subscribeScoped } from '@/lib/branch/clientScope';
 import { MpsMoldSafeguardCard } from './MpsContent.parts';
 
 export default function MpsContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
-  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [demands, setDemands] = useState<SalesOrderDemand[]>([]);
-  const [excludedCount, setExcludedCount] = useState(0);
-  const [equipments, setEquipments] = useState<any[]>([]);
   const [confirmedPlanIds, setConfirmedPlanIds] = useState<string[]>([]);
 
-  useEffect(() => {
-    if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
+  const companyCode = appUser?.company_code;
 
-    const qOrders = query(collection(db, 'Companies', cc, 'SalesOrders'), where('status', 'in', ['CONFIRMED', 'PENDING']), limit(100));
-    const unsubOrders = subscribeScoped(qOrders, (snap) => {
-      const { validDemands, excludedCount: excluded } = filterAndParseDemands(snap.docs);
-      setDemands(validDemands);
-      setExcludedCount(excluded);
-      setLoading(false);
-    }, (err) => {
-      console.error('[MpsContent] Orders sync error:', err);
-      toast.error(t('데이터를 불러오지 못했습니다'));
-    }, { baseDisjunctions: 2, limit: 100 });
+  const { data: salesOrderRows, loading: ordersLoading } = useV2List<any>('sales-orders', { limit: 100 }, {
+    companyId: companyCode || undefined,
+  });
+  const { data: equipmentRows, loading: equipLoading } = useV2List<any>('equipment', { limit: 100 }, {
+    companyId: companyCode || undefined,
+  });
 
-    const qEquip = collection(db, 'Companies', cc, 'Equipments');
-    const unsubEquip = subscribeScoped(qEquip, (snap) => {
-      setEquipments(snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })));
-    }, (err) => {
-      console.error('[MpsContent] Equip sync error:', err);
-      toast.error(t('데이터를 불러오지 못했습니다'));
-    });
+  const loading = ordersLoading || equipLoading;
 
-    return () => {
-      unsubOrders();
-      unsubEquip();
-    };
-  }, [appUser?.company_code, t]);
+  const { validDemands, excludedCount } = useMemo(() => {
+    return filterAndParseDemands(salesOrderRows || []);
+  }, [salesOrderRows]);
 
-  const lines = extractProductionLines(equipments);
-  const scheduledPlans = calculateMpsSchedule(demands, lines);
-  const primaryMold = getPrimaryMoldData(equipments);
-  const moldResult = primaryMold ? evaluateMoldMaintenanceSafeguard(primaryMold) : null;
-  const isConfirmDisabled = submitting || lines.length === 0 || demands.length === 0;
+  const lines = useMemo(() => {
+    return extractProductionLines(equipmentRows || []);
+  }, [equipmentRows]);
+
+  const scheduledPlans = useMemo(() => {
+    return calculateMpsSchedule(validDemands, lines);
+  }, [validDemands, lines]);
+
+  const primaryMold = useMemo(() => {
+    return getPrimaryMoldData(equipmentRows || []);
+  }, [equipmentRows]);
+
+  const moldResult = useMemo(() => {
+    return primaryMold ? evaluateMoldMaintenanceSafeguard(primaryMold) : null;
+  }, [primaryMold]);
+
+  const isConfirmDisabled = submitting || lines.length === 0 || validDemands.length === 0;
 
   const handleConfirmMps = async () => {
-    if (!appUser?.company_code || isConfirmDisabled) return;
+    if (!companyCode || isConfirmDisabled) return;
     setSubmitting(true);
     try {
       const confirmedAt = new Date().toISOString();
-      const res = await apiFetch('/api/production/mps', {
+      const res = await apiFetch('/api/v2/production/forecast-mps', {
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-company-id': companyCode,
+        },
         body: JSON.stringify({
-          company_code: appUser.company_code,
-          action: 'CONFIRM_MPS',
+          company_code: companyCode,
+          action: 'confirm',
           planData: { scheduledPlans, confirmedAt },
-          payload: { plans: scheduledPlans }
-        })
+          plans: scheduledPlans,
+        }),
       });
-      const result = await res.json();
-      if (!res.ok) throw new Error(result.error || 'MPS 확정 실패');
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || t('MPS 확정 실패'));
       setConfirmedPlanIds(scheduledPlans.map((p) => p.plan_id));
       toast.success(t('MPS 주생산계획이 백엔드에 안전하게 확정 등록되었습니다!'));
     } catch (err: any) {
@@ -114,11 +110,10 @@ export default function MpsContent() {
             {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
             {t('MPS 주생산계획 확정')}
           </button>
-          <MpsPlanRunButton planIds={confirmedPlanIds} company_code={appUser?.company_code} />
+          <MpsPlanRunButton planIds={confirmedPlanIds} company_code={companyCode} />
         </div>
       </div>
 
-      {/* 1. 라인 캐파 vs MPS 주생산계획 목록 */}
       <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 space-y-3 shadow-xs">
         <h3 className="font-bold text-sm flex items-center gap-1.5">
           <Calendar className="w-4 h-4 text-purple-500" /> {t('일별 MPS 확정 생산 일정 (라인 캐파 분배)')}
@@ -134,7 +129,7 @@ export default function MpsContent() {
           <div className="p-6 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-center text-neutral-500 font-medium">
             {t('app.mpsNoLineCapacity')}
           </div>
-        ) : demands.length === 0 ? (
+        ) : validDemands.length === 0 ? (
           <div className="p-6 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-center text-neutral-500 font-medium">
             {t('app.mpsNoConfirmedOrders')}
           </div>
@@ -165,7 +160,6 @@ export default function MpsContent() {
         )}
       </div>
 
-      {/* 2. 금형 누적 타발수 & 예방 보전 알림 (설비 문서가 있을 때만 렌더) */}
       {moldResult && primaryMold && (
         <MpsMoldSafeguardCard
           moldResult={moldResult}

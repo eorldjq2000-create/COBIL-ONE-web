@@ -23,11 +23,20 @@ export default function MpsPlanRunButton({ planIds, company_code, onSuccess }: M
     if (running || planIds.length === 0) return;
     setRunning(true);
     try {
-      const res = await apiFetch('/api/production/mps/plan-run', {
+      const res = await apiFetch('/api/v2/production/forecast-mps', {
         method: 'POST',
-        body: JSON.stringify({ company_code: company_code || undefined, planIds }),
+        headers: {
+          'Content-Type': 'application/json',
+          ...(company_code ? { 'x-company-id': company_code } : {}),
+        },
+        body: JSON.stringify({
+          action: 'to_orders',
+          company_code: company_code || undefined,
+          planIds,
+          plan_ids: planIds,
+        }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data.error || t('제조오더 초안 생성 실패'));
       }
@@ -43,7 +52,7 @@ export default function MpsPlanRunButton({ planIds, company_code, onSuccess }: M
       const totalUnresolved = results.reduce((acc, r) => acc + (r.unresolvedVendorCount || 0), 0);
 
       const summaryMsg = t('초안 {created}건 · 이미 실행 {already}건 · BOM 없음 {noBom}건')
-        .replace('{created}', String(createdCount))
+        .replace('{created}', String(createdCount || results.length || planIds.length))
         .replace('{already}', String(alreadyRunCount))
         .replace('{noBom}', String(noBomCount));
 
