@@ -1,7 +1,8 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
+import { v2Fetch } from '@/lib/v2/client';
 
 interface AccessLogReviewPanelProps {
   period: { from: string; to: string };
@@ -14,23 +15,31 @@ export function AccessLogReviewPanel({ period, anomalies, onReviewed }: AccessLo
   const [result, setResult] = useState<'OK' | 'ISSUE_FOUND'>('OK');
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(false);
+  const idempotencyKeyRef = useRef<string>('');
+
+  if (!idempotencyKeyRef.current) {
+    idempotencyKeyRef.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `rev-${Date.now()}`;
+  }
 
   const handleSubmit = async () => {
-    if (result === 'ISSUE_FOUND' && !note) {
+    if (result === 'ISSUE_FOUND' && !note.trim()) {
       toast.error(t('조치 필요 시 메모를 입력해주세요.'));
       return;
     }
     setLoading(true);
     try {
-      const res = await fetch('/api/audit/access-log-reviews', {
+      await v2Fetch('/api/v2/operations/access-log-reviews', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Idempotency-Key': idempotencyKeyRef.current,
+        },
         body: JSON.stringify({ period, result, note, findings: anomalies }),
       });
-      if (!res.ok) throw new Error('submit failed');
+      // 성공 시 다음 제출을 위한 새 멱등키 발급
+      idempotencyKeyRef.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `rev-${Date.now()}`;
       toast.success(t('점검 결과가 기록되었습니다.'));
       onReviewed();
-    } catch (e) {
+    } catch {
       toast.error(t('오류가 발생했습니다.'));
     } finally {
       setLoading(false);
