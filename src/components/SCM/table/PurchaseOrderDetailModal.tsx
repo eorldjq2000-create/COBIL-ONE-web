@@ -129,7 +129,7 @@ export default function PurchaseOrderDetailModal({
                       <div className="text-right flex flex-col items-end gap-1">
                         <div className="font-bold text-neutral-900 dark:text-white font-mono">{formatCurrency((orderQty * item.unit_price))}</div>
                         <div className="text-[10px] text-neutral-400 font-mono">{t('단가:')}{formatCurrency(item.unit_price)}</div>
-                        {!isExporting && (selectedPO.status === 'APPROVED' || selectedPO.status === 'PENDING_INBOUND') && (
+                        {!isExporting && (selectedPO.status === 'APPROVED' || selectedPO.status === 'ISSUED' || selectedPO.status === 'PENDING_INBOUND' || selectedPO.status === 'PARTIALLY_RECEIVED') && (
                           <button onClick={() => onOpenTracking(item)}
                             className="mt-1 bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold px-2 py-1
                               rounded-lg text-xs flex items-center gap-1 border border-blue-200">
@@ -178,7 +178,7 @@ export default function PurchaseOrderDetailModal({
                   {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                   {isExporting ? t('PDF 저장 중...') : t('PDF 저장')}
                 </button>
-                {(selectedPO.status === 'APPROVED' || selectedPO.status === 'PENDING_INBOUND') && !isClosing && (
+                {(selectedPO.status === 'APPROVED' || selectedPO.status === 'ISSUED' || selectedPO.status === 'PENDING_INBOUND' || selectedPO.status === 'PARTIALLY_RECEIVED') && !isClosing && (
                   <button type="button" onClick={() => setIsClosing(true)}
                     className="py-2 px-3 bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100
                       rounded-xl font-bold text-xs">{t('잔량 마감')}</button>
