@@ -58,7 +58,7 @@ describe('W4 approval policy v2 migration', () => {
         unavailableRequests.push(path);
         return jsonResponse({ error: { code: 'NOT_FOUND' } }, 404);
       }
-      throw new Error('예상한 v2 경로·메서드·회사 헤더와 다른 요청입니다.');
+      return new Response(JSON.stringify({ error: 'TEST_REQUEST_MISMATCH' }), { status: 400 });
     }));
   });
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, act, renderHook, waitFor } from '@testing-library/react';
+import { render, act, renderHook, waitFor, cleanup } from '@testing-library/react';
 import { setAuthProviderForTest } from '@/lib/v2/auth';
 import { fakeAuth } from '@/lib/v2/__tests__/fixtures';
 import { useTaxFinance } from '@/hooks/useTaxFinance';
@@ -79,8 +79,8 @@ describe('F-U5: 세금계산서, 부가세, 고정자산 & 분석 v2 전환 테�
       });
     }
 
-    return new Response(JSON.stringify({ error: 'NOT_FOUND', url, method }), {
-      status: 404,
+    return new Response(JSON.stringify({ error: 'TEST_REQUEST_MISMATCH', url, method }), {
+      status: 400,
       headers: { 'content-type': 'application/json' },
     });
   });
@@ -94,6 +94,7 @@ describe('F-U5: 세금계산서, 부가세, 고정자산 & 분석 v2 전환 테�
   });
 
   afterEach(() => {
+    cleanup();
     restore?.();
     vi.unstubAllGlobals();
   });
@@ -128,12 +129,13 @@ describe('F-U5: 세금계산서, 부가세, 고정자산 & 분석 v2 전환 테�
   });
 
   it('should fetch ABC analytics from /api/v2/analytics/abc', async () => {
-    render(React.createElement(AnalyticsChartContent));
+    const { unmount } = render(React.createElement(AnalyticsChartContent));
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/v2/analytics/abc',
         expect.anything()
       );
     });
+    unmount();
   });
 });
