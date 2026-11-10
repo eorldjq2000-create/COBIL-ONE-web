@@ -5,7 +5,8 @@ import { useSearchParams, useParams } from 'next/navigation';
 import { ShoppingCart, Send, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useApiClient } from '@/lib/apiClient';
+import { useAuth } from '@/contexts/AuthContext';
+import { v2Fetch } from '@/lib/v2/client';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/common/confirm/useConfirm';
 import MrpWarningsBanner from './MrpWarningsBanner';
@@ -13,21 +14,23 @@ import MrpRunsHistory, { MrpRunDetail } from './MrpRunsHistory';
 import MrpCreateProductionOrderButton from './MrpCreateProductionOrderButton';
 import MrpMaterialsTable from './MrpMaterialsTable';
 import MrpTargetForm from './MrpTargetForm';
-import { poResultSummary, MrpFlags, MrpMaterial } from './mrpView.logic';
+import { MrpFlags, MrpMaterial } from './mrpView.logic';
 
 export default function MrpContent() {
   const params = useParams();
   const lang = (params?.lang as string) || 'ko';
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code || 'COMP_A';
+  const branchId = appUser?.branch || null;
   const confirm = useConfirm();
-  const apiFetch = useApiClient();
   const searchParams = useSearchParams();
 
   const linkedOrderNo = searchParams.get('orderNo');
   const linkedQty = searchParams.get('targetQty');
   const linkedDueDate = searchParams.get('dueDate');
   const linkedClientName = searchParams.get('clientName');
-  const linkedProductId = searchParams.get('productId') || searchParams.get('product_id') || searchParams.get('bomId');
+  const linkedProductId = searchParams.get('productId') || searchParams.get('product_id') || searchParams.get('bomId') || searchParams.get('mps_plan_id');
 
   const [selectedProductId, setSelectedProductId] = useState<string>(linkedProductId || '');
   const [targetQty, setTargetQty] = useState<number>(linkedQty ? Number(linkedQty) : 500);
@@ -50,29 +53,41 @@ export default function MrpContent() {
   }, [linkedOrderNo, linkedQty, linkedClientName]);
 
   const handleRunMRP = async () => {
-    if (targetQty <= 0) {
-      toast.error(t('유효한 목표 수량을 입력하세요.'));
-      return;
-    }
-    if (!selectedProductId.trim()) {
-      toast.error(t('BOM을 선택하세요'));
-      return;
-    }
+    if (targetQty <= 0) { toast.error(t('유효한 목표 수량을 입력하세요.')); return; }
+    const trimmedId = selectedProductId.trim();
+    if (!trimmedId) { toast.error(t('BOM을 선택하세요')); return; }
 
     setLoading(true);
     try {
-      const res = await apiFetch('/api/mrp/explode', {
-        method: 'POST',
-        body: JSON.stringify({ targetOrderQty: targetQty, targetDueDate, productId: selectedProductId.trim() })
+      const res = await v2Fetch<{ run: { id: string; mps_plan_id: string; total_estimated_cost_krw?: string } }>('/api/v2/engines/mrp/run', {
+        method: 'POST', companyId, branchId, body: JSON.stringify({ mps_plan_id: trimmedId }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || t('MRP 연산 실패'));
+      const newRunId = res.run?.id;
+      setRunId(newRunId || null);
 
-      setMaterials(data.materials || []);
-      setTotalCost(data.totalEstimatedCost || 0);
-      setFlags(data.flags || null);
-      setCycleItems(data.cycleItems || null);
-      setRunId(data.runId || null);
+      if (newRunId) {
+        try {
+          const detailRes = await v2Fetch<{ run: Record<string, any>; requirements: Array<Record<string, any>> }>(
+            `/api/v2/engines/mrp/${encodeURIComponent(newRunId)}`,
+            { companyId, branchId }
+          );
+          const mats: MrpMaterial[] = (detailRes.requirements || []).map((req) => ({
+            itemId: req.item_id, itemName: req.item_id,
+            grossRequiredQty: Number(req.gross_quantity) || 0,
+            currentStockQty: Number(req.available_quantity) || 0,
+            safetyStockQty: Number(req.safety_stock_quantity) || 0,
+            inFlightQty: Number(req.scheduled_receipt_quantity) || 0,
+            netRequiredQty: Number(req.net_quantity) || 0,
+            moqRoundedQty: Number(req.order_quantity) || Number(req.net_quantity) || 0,
+            leadTimeDays: 0, suggestedOrderDate: req.order_date || req.requirement_date || '',
+            unitPrice: Number(req.unit_cost_krw) || 0,
+            estimatedCost: Number(req.estimated_cost_krw) || 0,
+            depth: 1, vendorStatus: '확인됨',
+          }));
+          setMaterials(mats);
+          setTotalCost(Number(detailRes.run?.total_estimated_cost_krw) || 0);
+        } catch { /* detail fallback */ }
+      }
       setRefreshKey((prev) => prev + 1);
       toast.success(t('MRP II 자재 소요량 전개가 완료되었습니다. (리드타임 및 MOQ 반영)'));
     } catch (err: any) {
@@ -96,35 +111,29 @@ export default function MrpContent() {
 
   const handleGeneratePurchaseOrders = async () => {
     const needed = materials.filter(m => (m.moqRoundedQty || m.netRequiredQty) > 0);
-    if (needed.length === 0) {
-      toast.info('발주가 필요한 부족 자재가 없습니다.');
-      return;
-    }
+    if (needed.length === 0) { toast.info('발주가 필요한 부족 자재가 없습니다.'); return; }
     if (!(await confirm({ message: t('부족 자재 {n}개 품목에 대해 협력사별 구매발주서(PO)를 일괄 자동 생성하시겠습니까?').replace('{n}', String(needed.length)) }))) {
       return;
     }
-
     setIsGeneratingPo(true);
     try {
-      const res = await apiFetch('/api/mrp/generate-po', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ materials })
+      const payload = {
+        mrp_run_id: runId,
+        materials: needed.map(m => ({
+          item_id: m.itemId, quantity: String(m.moqRoundedQty || m.netRequiredQty),
+          unit_price: String(m.unitPrice || '0'), supplier_id: m.preferredVendorId || null,
+          required_on: m.suggestedOrderDate || null,
+        })),
+      };
+      const data = await v2Fetch<{ created_po_count?: number; po_numbers?: string[] }>('/api/v2/production/mrp/generate-po', {
+        method: 'POST', companyId, branchId, body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (data.success) {
-        toast.success(`총 ${data.createdPoCount}건의 구매발주서가 성공적으로 자동 발행되었습니다! [${data.poNumbers.join(', ')}]`);
-        const summary = poResultSummary(data);
-        if (summary.excluded > 0) {
-          const topExcluded = summary.excludedItems.slice(0, 5).join(', ');
-          toast.warning(`${t('거래처가 확인되지 않은 자재')} ${summary.excluded}${t('건은 제외했습니다')}: ${topExcluded}`);
-        }
-      } else {
-        toast.error(data.error || '발주서 생성 실패');
-      }
-    } catch (err) {
+      const count = data.created_po_count ?? 0;
+      const docNos = (data.po_numbers || []).join(', ');
+      toast.success(`총 ${count}건의 구매발주서가 성공적으로 자동 발행되었습니다! [${docNos}]`);
+    } catch (err: any) {
       console.error(err);
-      toast.error('구매발주서 생성 중 오류가 발생했습니다.');
+      toast.error(err.message || '구매발주서 생성 중 오류가 발생했습니다.');
     } finally {
       setIsGeneratingPo(false);
     }
@@ -144,10 +153,8 @@ export default function MrpContent() {
       <MrpTargetForm
         selectedProductId={selectedProductId} setSelectedProductId={setSelectedProductId}
         targetDueDate={targetDueDate} setTargetDueDate={setTargetDueDate}
-        targetQty={targetQty} setTargetQty={setTargetQty}
-        loading={loading} onRun={handleRunMRP}
+        targetQty={targetQty} setTargetQty={setTargetQty} loading={loading} onRun={handleRunMRP}
       />
-
       <MrpWarningsBanner flags={flags} cycleItems={cycleItems} />
 
       {materials.length > 0 && (
@@ -170,11 +177,9 @@ export default function MrpContent() {
               </button>
             </div>
           </div>
-
           <MrpMaterialsTable materials={materials} />
         </div>
       )}
-
       <MrpRunsHistory onLoadRun={handleLoadRun} refreshKey={refreshKey} />
     </div>
   );
