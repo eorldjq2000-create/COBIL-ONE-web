@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { v2Fetch } from '@/lib/v2/client';
-import { toKstWorkDateString } from '@/lib/kst';
 
 export interface BranchItem {
   id: string;
@@ -51,14 +50,13 @@ export function useClockInGps(company_code?: string, userUid?: string) {
   }, [company_code]);
 
   const executeClockIn = useCallback(
-    async (overrideReason?: string, selectedBranchId?: string) => {
+    async (selectedBranchId?: string) => {
       if (!company_code || !userUid) throw new Error('User information missing');
       setLoading(true);
-      const todayStr = toKstWorkDateString();
       const currentKey = idempotencyKeyRef.current;
 
       try {
-        await v2Fetch('/api/v2/engines/attendance/run', {
+        await v2Fetch('/api/v2/hr/me/attendance', {
           method: 'POST',
           companyId: company_code,
           branchId: selectedBranchId || null,
@@ -66,9 +64,7 @@ export function useClockInGps(company_code?: string, userUid?: string) {
             'Idempotency-Key': currentKey,
           },
           body: JSON.stringify({
-            starts_on: todayStr,
-            ends_on: todayStr,
-            override_reason: overrideReason || null,
+            event_type: 'CLOCK_IN',
           }),
         });
         // 성공 시 다음 요청을 위해 새로운 멱등키 발급

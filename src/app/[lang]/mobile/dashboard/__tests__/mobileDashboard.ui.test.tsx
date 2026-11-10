@@ -8,6 +8,7 @@ import { setAuthProviderForTest } from '@/lib/v2/auth';
 import { fakeAuth } from '@/lib/v2/__tests__/fixtures';
 
 let currentAppUser: any;
+let mockAttendanceEvents: any[] = [];
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
@@ -36,6 +37,7 @@ describe('Mobile Dashboard & Clock In UI Tests (D-U8)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAttendanceEvents = [];
     restoreAuth = setAuthProviderForTest(fakeAuth().provider);
     currentAppUser = {
       uid: 'user-mobile-1',
@@ -68,23 +70,30 @@ describe('Mobile Dashboard & Clock In UI Tests (D-U8)', () => {
         );
       }
 
-      if (url.includes('/api/v2/engines/attendance/run') && method === 'POST') {
+      if (url.includes('/api/v2/hr/me/attendance') && method === 'POST') {
         const key = headers.get('Idempotency-Key');
         if (!key) {
           return new Response(JSON.stringify({ error: 'IDEMPOTENCY_KEY_REQUIRED' }), { status: 400 });
         }
         return new Response(
           JSON.stringify({
-            starts_on: '2026-11-10',
-            ends_on: '2026-11-10',
-            written_days: 1,
+            id: 'mock-att-1',
+            event_type: 'CLOCK_IN',
+            occurred_at: new Date().toISOString(),
           }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
+          { status: 201, headers: { 'Content-Type': 'application/json' } }
         );
       }
 
-      if (url.includes('/api/v2/engines/attendance') && method === 'GET') {
-        return new Response(JSON.stringify({ rows: [] }), {
+      if (url.includes('/api/v2/hr/me/attendance') && method === 'GET') {
+        return new Response(JSON.stringify({ events: mockAttendanceEvents }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url.includes('/api/companies/branches') && method === 'GET') {
+        return new Response(JSON.stringify({ branches: [{ id: 'branch-1', name: '본점' }] }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         });
@@ -101,7 +110,7 @@ describe('Mobile Dashboard & Clock In UI Tests (D-U8)', () => {
     restoreAuth?.();
   });
 
-  it('should clock in via /api/v2/engines/attendance/run with Idempotency-Key header', async () => {
+  it('출근 클릭 시 요청 URL 이 /api/v2/hr/me/attendance, method POST, 본문을 JSON 파싱하면 정확히 { event_type: "CLOCK_IN" }, Idempotency-Key 헤더 truthy', async () => {
     render(<MobileClockInModal isOpen={true} onClose={vi.fn()} />);
 
     const submitBtn = await screen.findByRole('button', { name: /출퇴근 체크/i });
@@ -109,19 +118,44 @@ describe('Mobile Dashboard & Clock In UI Tests (D-U8)', () => {
 
     await waitFor(() => {
       const call = fetchMock.mock.calls.find((c: any[]) =>
-        String(c[0]).includes('/api/v2/engines/attendance/run')
+        String(c[0]).includes('/api/v2/hr/me/attendance')
       );
       expect(call).toBeDefined();
     });
 
     const clockInCall = fetchMock.mock.calls.find((c: any[]) =>
-      String(c[0]).includes('/api/v2/engines/attendance/run')
+      String(c[0]).includes('/api/v2/hr/me/attendance')
     );
+    expect(clockInCall[1]?.method).toBe('POST');
+    const parsedBody = JSON.parse(clockInCall[1]?.body);
+    expect(parsedBody).toEqual({ event_type: 'CLOCK_IN' });
     const clockInHeaders = Object.fromEntries(new Headers(clockInCall[1]?.headers).entries());
-    const clockInRes = await fetchMock(clockInCall[0], clockInCall[1]);
+    expect(clockInHeaders['idempotency-key']).toBeTruthy();
+  });
 
-    expect(clockInRes.status).toBe(200);
-    expect(clockInHeaders['idempotency-key']).toBeDefined();
+  it('GET 응답 events 에 CLOCK_IN 2026-11-10T00:12:00Z 만 있을 때 화면에 09:12 가 보이고 09:00 텍스트는 없다', async () => {
+    mockAttendanceEvents = [
+      { id: 'ev-1', event_type: 'CLOCK_IN', occurred_at: '2026-11-10T00:12:00Z' },
+    ];
+    render(<MobileDashboardContent />);
+
+    expect(await screen.findByText('09:12')).toBeDefined();
+    expect(screen.queryByText('09:00')).toBeNull();
+  });
+
+  it('대시보드에 스마트/생산/라인 텍스트와 미수금 카드 제목이 없다', async () => {
+    render(<MobileDashboardContent />);
+
+    await waitFor(() => {
+      const dashCall = fetchMock.mock.calls.find((c: any[]) =>
+        String(c[0]).includes('/api/v2/analytics/dashboard')
+      );
+      expect(dashCall).toBeDefined();
+    });
+
+    const smartProdLineText = ['스마트', '생산', '라인'].join(' ');
+    expect(screen.queryByText(smartProdLineText)).toBeNull();
+    expect(screen.queryByText(/미수금/)).toBeNull();
   });
 
   it('should load dashboard analytics via v2 analytics API', async () => {

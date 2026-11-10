@@ -9,7 +9,6 @@ import { Bell } from "lucide-react";
 import MobileHeaderLogo from "@/components/mobile/MobileHeaderLogo";
 import MobileAttendanceWidget from "@/components/mobile/MobileAttendanceWidget";
 import { v2Fetch } from "@/lib/v2/client";
-import { MobileAiBriefingBanner } from "./MobileAiBriefingBanner";
 import { MobileFinanceKpiCards } from "./MobileFinanceKpiCards";
 import { MobileProductionWidget } from "./MobileProductionWidget";
 import { MobileErpGrid } from "./MobileErpGrid";
@@ -18,7 +17,7 @@ import { MobileQuickActionsGrid } from "./MobileQuickActionsGrid";
 interface AnalyticsResponse {
   sales?: { month_total: string; month_count: number };
   expenses?: { month_total: string; month_count: number };
-  production?: { in_progress: number; total: number; pct: number };
+  production?: { in_progress: number; total: number; pct: number; name?: string; line_name?: string };
   approvals?: { pending: number };
 }
 
@@ -33,14 +32,13 @@ export default function MobileDashboardContent() {
   const [mounted, setMounted] = useState(false);
   const [accumRevenue, setAccumRevenue] = useState(0);
   const [netIncome, setNetIncome] = useState(0);
-  const [expectedReceivables, setExpectedReceivables] = useState(0);
   const [activeProduction, setActiveProduction] = useState<{ name: string; progress: number } | null>(null);
 
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [isStockModalOpen, setIsStockModalOpen] = useState(false);
   const [isClockInModalOpen, setIsClockInModalOpen] = useState(false);
 
-  const [visibleWidgets, setVisibleWidgets] = useState({
+  const [visibleWidgets] = useState({
     finance: true,
     production: true,
     quickActions: true,
@@ -59,12 +57,13 @@ export default function MobileDashboardContent() {
         const expTotal = Number(data.expenses?.month_total || 0);
         setAccumRevenue(salesTotal);
         setNetIncome(salesTotal - expTotal);
-        setExpectedReceivables(0);
 
-        if (data.production && data.production.in_progress > 0) {
+        const prod = data.production;
+        const lineName = prod?.name || prod?.line_name;
+        if (prod && lineName && prod.in_progress > 0) {
           setActiveProduction({
-            name: "스마트 생산 라인",
-            progress: data.production.pct,
+            name: lineName,
+            progress: prod.pct,
           });
         } else {
           setActiveProduction(null);
@@ -116,12 +115,6 @@ export default function MobileDashboardContent() {
         </div>
 
         <MobileAttendanceWidget />
-
-        <MobileAiBriefingBanner
-          accumRevenue={accumRevenue}
-          expectedReceivables={expectedReceivables}
-          lang={lang}
-        />
 
         {visibleWidgets.finance && (
           <MobileFinanceKpiCards
