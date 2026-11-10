@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { DEFAULT_APPROVAL_POLICY } from '@/types/approvalPolicy';
+import { UpdateSettingSchema } from '@/server/operations/w4/schemas';
 
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
@@ -51,6 +52,16 @@ vi.mock('@/lib/firebase-admin', () => ({
 }));
 
 import { GET, POST } from './route';
+
+describe('v2 approval policy prerequisite', () => {
+  it('accepts the company approval policy setting required by the management screen', () => {
+    const result = UpdateSettingSchema.safeParse({
+      setting_key: 'approval_policy',
+      value: DEFAULT_APPROVAL_POLICY,
+    });
+    expect(result.success).toBe(true);
+  });
+});
 
 describe('GET /api/approval/policy', () => {
   beforeEach(() => {
