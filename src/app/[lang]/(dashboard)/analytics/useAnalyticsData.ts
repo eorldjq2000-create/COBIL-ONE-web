@@ -13,7 +13,7 @@ export interface DailyTrendItem {
 }
 
 export function mapOverviewToDailyTrend(
-  daily: Array<{ date: string; sales: number; expenses: number }>,
+  daily: Array<{ date: string; sales: number | string; expenses?: number | string }>,
   currentDay: number,
   t: (k: string) => string = (k) => k
 ): DailyTrendItem[] {
@@ -89,7 +89,11 @@ export function useAnalyticsData() {
           return;
         }
 
-        const res = await apiFetch('/api/analytics/overview');
+        const res = await apiFetch('/api/v2/analytics/overview', {
+          headers: {
+            'x-company-id': company_code,
+          },
+        });
         if (res.status === 403) {
           if (isMounted) {
             setIsForbidden(true);
@@ -101,15 +105,21 @@ export function useAnalyticsData() {
         const data = await res.json();
 
         if (isMounted) {
-          setExpensesHidden(Boolean(data.expensesHidden));
-          const trend = mapOverviewToDailyTrend(data.daily || [], data.currentDay || 1, t);
+          const isExpHidden = Boolean(data.expenses_hidden ?? data.expensesHidden);
+          setExpensesHidden(isExpHidden);
+          const currentDay = Number(data.current_day ?? data.currentDay ?? 1);
+          const daysInMonth = Number(data.days_in_month ?? data.daysInMonth ?? 30);
+          const trend = mapOverviewToDailyTrend(data.daily || [], currentDay, t);
           setDailyTrend(trend);
 
+          const salesTotal = Number(data.sales?.total || 0);
+          const expTotal = isExpHidden ? 0 : Number(data.expenses?.total || 0);
+
           const result = calculateFinancialPrediction(
-            data.sales?.total || 0,
-            data.expensesHidden ? 0 : (data.expenses?.total || 0),
+            salesTotal,
+            expTotal,
             50000000,
-            { daysInMonth: data.daysInMonth, currentDay: data.currentDay }
+            { daysInMonth, currentDay }
           );
           setPrediction(result);
         }

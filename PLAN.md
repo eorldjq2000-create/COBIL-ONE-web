@@ -1,43 +1,94 @@
 ---
-intent: "PGR24-ISCR — '준비 중'으로 막힌 재고 입출고 생성 화면과 지점 간 이동 화면을 기존 v2 재고 API 로 실제 연결하고, 시스템설정 메뉴를 권한 있는 사람에게만 보이게 한다(핵심 경로 E2E 3종의 전제)."
+intent: "PGR37-DU1 — 조사 보고서(ag-inv-du/REPORT_AG-INV-DU.md)의 해당 묶음 절을 그대로 이행: 화면·서버를 v2 로 실제 연결하고 실패하는 시험부터."
 risk: medium
-bundle: "핵심 경로 E2E(stock-flow·branch-transfer·login-menu)가 기다리는 화면 3건을 한 계약으로."
+bundle: "W4 화면 연결 — 조사 보고서가 컴포넌트 3~6개 단위로 나눈 묶음 하나."
 owns:
-  - "src/utils/permissions/**"
-  - "src/locales/en.json"
-  - "src/locales/ko.json"
-  - src/components/warehouse/TransactionsContent.tsx
-  - src/components/warehouse/BranchTransferContent.tsx
-  - src/components/warehouse/StockMovementForm*.tsx
-  - src/components/warehouse/BranchTransferForm*.tsx
-  - src/components/warehouse/__tests__/**
-  - src/hooks/warehouse/**
-  - src/components/sidebar/SidebarFooterNav.tsx
-  - src/components/sidebar/__tests__/**
-  - src/i18n/**
-  - REPORT_PGR24-ISCR.md
-owns_source: "클로드 확인(11-09 20:30) — TransactionsContent.tsx:9 와 BranchTransferContent.tsx:12 가 WarehousePending('준비 중')만 그림. 서버 POST /api/v2/inventory/movements(src/app/api/v2/inventory/movements/route.ts:5)·stock-receipts 존재. SidebarFooterNav.tsx:68-79 가 시스템설정 메뉴를 권한 확인 없이 그림(E2E 검수). 핵심 경로 E2E 시험 tests/e2e/critical(레인 pgr22-e2ecp)의 기대 실패 지점 stock-flow:28·branch-transfer:16·login-menu:23."
-verify: "npx tsc --noEmit && npx vitest run && npx vitest run -c vitest.ui.config.mts"
-attempt: 2
-prior_failure:
-  - "1차: v2Mutate 에 companyId 를 안 넘겨 실서버 400 — UI 시험이 x-company-id 를 단언하지 않아 거짓 통과. i18n 키를 import 안 되는 새 파일(src/i18n/warehouseMessages.ts)에 넣음 — 실제 사전은 src/locales/*.json. 시스템설정 메뉴가 hasPermission 대신 역할 직접 비교."
+  - "src/app/[lang]/(dashboard)/analytics/page.tsx"
+  - "src/app/[lang]/(dashboard)/analytics/components/AnalyticsContent.tsx"
+  - "src/app/[lang]/(dashboard)/analytics/AnalyticsAreaChart.tsx"
+  - "src/app/[lang]/(dashboard)/analytics/useAnalyticsData.ts"
+  - "src/app/[lang]/(dashboard)/analytics/__tests__/analytics.ui.test.tsx"
+  - "tests/pg/w4_d_u1_analytics.test.ts"
+  - "src/app/api/v2/analytics/overview/route.ts"
+  - "src/app/[lang]/(dashboard)/analytics/useAnalyticsData.test.ts"
+  - "src/lib/ai/financialPredictor.test.ts"
+  - "tests/pg/w4_d_analytics.test.ts"
+  - "tests/pg/pgr7_kpi_overview.test.ts"
+  - "tests/e2e/w4/d-server.spec.ts"
+  - "REPORT_PGR37-DU1.md"
+owns_source: "클로드 확인(11-10) — 위 보고서의 묶음 절 owns 목록을 그대로 옮김(백틱 경로 추출). 통합 브랜치 da9e9ef3 기준."
+verify: "npx tsc --noEmit && npx vitest run && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/line-guard.mjs"
+attempt: 1
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 설계 문서는 읽지 마라. 비밀값 출력 금지.
-**기능을 지우거나 503 으로 바꾸거나 시험 경로를 피하게 해서 통과시키는 것 금지(사장님 지시). 서버 API 는 바꾸지 마라 — 화면을 기존 API 에 맞춘다. API 가 부족하면 파일:줄과 필요한 것을 REPORT 에 적고 그 부분만 남긴다.**
+포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 비밀값 출력 금지. 설계 문서는 읽지 마라.
+**기능을 지우거나 항상 503 으로 바꾸거나 단언을 지우거나 느슨하게 하거나 시험 제한 시간을 늘려 통과시키는 것 금지(사장님 규칙). 가짜 fetch 가 요청 내용과 상관없이 성공을 주는 시험 금지 — 목은 경로·메서드·x-company-id 헤더가 맞을 때만 성공을 돌려준다. 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
 
-## 할 일
-1. **실패하는 UI 시험 먼저**(src/components/warehouse/__tests__, src/components/sidebar/__tests__): (a) 입출고 화면에서 품목·창고·수량·유형(입고/출고) 입력 → 저장 버튼 → POST /api/v2/inventory/movements 가 멱등키 헤더와 함께 1회 호출되고 성공 후 목록이 다시 불러와진다, 수량 0·음수·빈 품목은 전송하지 않는다 (b) 지점 이동 화면에서 출발·도착 지점·품목·수량 입력 → 1회 호출, 같은 지점 선택은 막는다, 연타해도 1회 (c) 시스템설정 메뉴는 설정 권한이 없는 지점 직원에게 안 보이고 회사 관리자에게 보인다.
-2. 화면 구현: 역할·라벨로 찾을 수 있게(label 연결, button 이름) 하고, i18n 사전(ko·en)에 문구 추가. 엑셀 붙여넣기·오프라인 동기화는 이번 범위 밖 — 그 부분만 '준비 중' 안내를 남기되 입력 폼은 실제로 동작해야 한다.
-3. 메뉴 권한은 기존 권한 훅(사이드바의 다른 메뉴가 쓰는 것)을 재사용. 서버가 막는 것과 별개로 화면에서도 숨긴다.
-4. 검증: verify 원문 요약 줄을 REPORT 최종 검증 절에. 가능하면 레인 A:/lanes/pgr22-e2ecp 의 tests/e2e/critical 3 spec 이 이 화면에서 어디까지 가는지 메모(실행 환경이 없으면 미실행으로).
+## 할 일 — 아래 절이 계약 본문이다(보고서에서 그대로 옮김)
+1. 아래 "실패하는 시험 후보"를 먼저 쓰고 실패를 확인(원문을 REPORT 에).
+2. 아래 목적대로 owns 안의 화면·훅·서버를 고쳐 시험을 통과시킨다. owns 밖 파일을 고쳐야 통과하는 경우 그 파일은 고치지 말고 REPORT 에 파일:줄과 이유.
+3. 검증(포그라운드, Postgres 127.0.0.1:5432 확인 후): npx tsc --noEmit, npx vitest run, npx vitest run -c vitest.ui.config.mts, 서버 파일을 바꿨으면 npx vitest run -c vitest.pg.config.mts. 요약 줄 원문을 REPORT 최종 검증 절에.
 
-## 보정 (attempt 2) — 이 절만 하면 된다. 원인은 클로드가 확정했다
-1. **실패하는 시험 먼저**: (a) 폼 POST 시험 3곳(입고·출고·이동)에 `request.headers.get('x-company-id') === '11111111-1111-4111-8111-111111111111'`(목 /me 의 소속 회사 id — 시험 파일의 목에서 확인) 단언과 POST 건수 `filter(...).length === 1` 단언 (b) 입력 검증을 `it.each` 3건으로: 빈 품목+수량 5 / 품목+수량 0 / 품목+수량 -1 — 각각 POST 0건 (c) `Number.isFinite` 검사: 수량 '1e309' → POST 0건 (d) TransactionsContent·BranchTransferContent 시험에 "저장 성공 → /api/v2/r/stock-movements GET 횟수 증가 + 새 행 표시".
-2. `src/components/warehouse/StockMovementForm.tsx:47-64` 와 `BranchTransferForm.tsx:52-61`: `const scope = useWarehouseScope()`(src/hooks/warehouse/useWarehouseScope.tsx:23-41 — 경계 안에서 상속)를 부르고 v2Mutate 에 `companyId: scope.companyId, branchId: scope.branchId` 를 넘긴다. `!scope.enabled` 면 제출 버튼 비활성. **v2 클라이언트(src/lib/v2/client.ts)가 회사를 자동으로 고르게 고치는 것 금지(공용·owns 밖).**
-3. 멱등키 재사용: 같은 입력으로 재제출(응답 실패 후 재클릭)하면 같은 키를 쓰도록 폼에 useRef 로 키를 보관하고, 성공하거나 입력이 바뀔 때만 새로 만든다. v2Mutate 가 키를 받는 옵션이 있으면 그것을 쓰고, 없으면 이 항목은 REPORT 에 "남은 일"로(클라이언트 수정 금지). 시험: 첫 POST 가 네트워크 오류 → 재클릭 → 두 요청의 Idempotency-Key 같음.
-4. `src/components/sidebar/SidebarFooterNav.tsx:26-32` 를 `hasPermission(appUser, 'canManageSettings')`(`import { hasPermission } from '@/utils/permissions'` — 정의 src/utils/permissions/clientPermissions.ts:65)로. 기존 시험 3건(__tests__/SidebarFooterNav.ui.test.tsx:48-110) 그대로 통과해야 한다.
-5. 번역 키 15개(입출고 관리·입고 등록·재고 이동 실행 등 — 새 파일에서 t() 로 쓰는 키 전부)를 `src/locales/ko.json`·`src/locales/en.json` 에 추가하고, 아무도 import 하지 않는 `src/i18n/warehouseMessages.ts` 를 지운다(죽은 파일 정리 — 기능 삭제 아님).
-6. 검증: tsc, 단위 전체, UI 전체, `node scripts/check_i18n.js`(또는 package.json 의 i18n 검사 스크립트). 요약 줄 원문을 REPORT 에. **금지: 시험의 가짜 fetch 가 헤더 없이도 201 을 주는 구조 유지 — 헤더 없으면 400 을 돌려주게 목을 바꿔라.**
+### 묶음 1: D-U1 — 경영 분석 & BEP 예측 화면 연결 계약 (4개 파일)
+- **intent**: AI 경영 예측 대시보드를 옛 `/api/analytics/overview`에서 `GET /api/v2/analytics/overview`로 전환
+- **owns**:
+  - `src/app/[lang]/(dashboard)/analytics/page.tsx`
+  - `src/app/[lang]/(dashboard)/analytics/components/AnalyticsContent.tsx`
+  - `src/app/[lang]/(dashboard)/analytics/AnalyticsAreaChart.tsx`
+  - `src/app/[lang]/(dashboard)/analytics/useAnalyticsData.ts`
+  - `src/app/[lang]/(dashboard)/analytics/__tests__/analytics.ui.test.tsx` (신규 제안)
+  - `tests/pg/w4_d_u1_analytics.test.ts` (신규 제안)
+- **실패하는 시험 후보**:
+  - 이름: `should fetch analytics overview from /api/v2/analytics/overview and render BEP cards`
+  - 단언:
+    - `expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('/api/v2/analytics/overview'), expect.anything())`
+    - `expect(screen.getByText('AI 경영 예측 & 원가 분석 대시보드')).toBeDefined()`
+    - `expect(screen.getByText('당월 누적 매출')).toBeDefined()`
+- **서버가 "없음"이라 막히는 항목**:
+  - 없음 (`src/app/api/v2/analytics/overview/route.ts` 구현 완료).
+- **이 화면에 있는 쓰기 버튼과 지금 멱등키 처리**:
+  - 쓰기 버튼 없음 (N/A).
+- **이 화면이 쓰는 기존 시험 파일 목록**:
+  - `src/app/[lang]/(dashboard)/analytics/useAnalyticsData.test.ts` (맵핑 로직 및 옛 `/api/analytics/overview` 정적 단언이 걸려 있어 파일 수정 시 함께 갱신 필요)
+  - `src/lib/ai/financialPredictor.test.ts`
+  - `tests/pg/w4_d_analytics.test.ts`
+  - `tests/pg/pgr7_kpi_overview.test.ts`
+  - `tests/e2e/w4/d-server.spec.ts`
+
+
+## 금지
+- 기능·분기·라우트 삭제, 항상 503, 단언 삭제·완화, 시험 제한 시간 늘리기, 요청과 무관하게 성공을 주는 가짜 fetch.
+- owns 밖 파일 수정, 커밋, 공용 클라이언트 src/lib/v2/client.ts 수정.
+- 새 파일 200줄 초과(line-guard) — 시험은 새 파일로 나눈다.
+- 화면 시험을 수집 경로 밖(tests/ui, tests/finance 등)에 두는 것. vitest.ui.config.mts:10-16 이 모으는 곳은 src/components/**/__tests__/*.ui.test.tsx·src/app/**/__tests__/*.ui.test.tsx 다. 전체 UI 실행 원문에 새 시험 파일 이름이 찍혀야 한다.
+- tests/e2e 의 page.route 가 메서드·x-company-id 를 보지 않고 성공을 주는 것, route 처리기 안 expect.
+- 시험 안에서 ALTER TABLE·CREATE·DROP 로 표 구조를 바꿔 통과시키는 것, 등록부·전수 시험에서 검사 대상을 필터로 빼는 것, v2 요청이 실패하면 옛 경로(/api/... v1·Firestore)로 조용히 넘어가는 대체 동작.
+- v2 로 바꾼 쓰기 요청의 멱등키를 클릭마다 새로 만드는 것(같은 작업의 재시도는 같은 Idempotency-Key — v2Fetch 에 headers 로 넘긴다). useEffect·useCallback 의존성에 번역 함수 t 나 appUser 객체를 통째로 넣는 것(값으로 좁힌다).
+- 아래 옛 데이터 출처 줄(조사 보고서 대조표)을 그대로 남긴 채 통과시키는 것. 각 줄은 v2 엔드포인트 호출로 바뀌어야 한다:
+  | `[lang]/(dashboard)/analytics` | `src/app/[lang]/(dashboard)/analytics/components/AnalyticsContent.tsx` | 훅 호출 · `src/app/[lang]/(dashboard)/analytics/useAnalyticsData.ts:16` | 전용: `/api/v2/analytics/overview` (`src/app/api/v2/analytics/overview/route.ts:4`) | 쓰기 없음 (조회 전용) | 레거시의존 |
+  | `[lang]/(dashboard)/analytics` | `src/app/[lang]/(dashboard)/analytics/useAnalyticsData.ts` | **옛 API** · `GET /api/analytics/overview` (`src/app/[lang]/(dashboard)/analytics/useAnalyticsData.ts:92`)<br>**Firestore 직접** · `FeatureFlagContext.tsx:56` (isDemoMode) | 전용: `GET /api/v2/analytics/overview` (`src/app/api/v2/analytics/overview/route.ts:4`)<br>범용: `/api/v2/r/sales-orders` (`src/app/api/v2/r/[resource]/route.ts:11`) | 쓰기 없음 | 레거시의존 |
+  | `[lang]/ai-governance` | `src/app/[lang]/ai-governance/components/AiGovernanceContent.tsx` | **옛 API** · `GET /api/ai/usage` (`src/app/[lang]/ai-governance/components/AiGovernanceContent.tsx:38`) | 전용: `GET /api/v2/ai/usage` (`src/app/api/v2/ai/usage/route.ts:5`)<br>범용: `/api/v2/r/ai-usage-ledgers` (**readOnly**), `/api/v2/r/ai-interactions` | 쓰기 없음 (조회 전용) | 레거시의존 |
+  | `[lang]/analytics/bi` | `src/app/[lang]/analytics/bi/components/BiContent.tsx` | **옛 API** · `GET /api/analytics/bi` (`src/app/[lang]/analytics/bi/components/BiContent.tsx:36`)<br>**Firestore 직접** · `FeatureFlagContext.tsx:56` (isDemoMode) | 전용: `GET /api/v2/analytics/products` (`src/app/api/v2/analytics/products/route.ts:4`)<br>`GET /api/v2/analytics/abc` (`src/app/api/v2/analytics/abc/route.ts:4`) | ① 발주 추천 발송: 옛 `POST /api/analytics/bi` (`action: DISPATCH_PURCHASE_RECOMMENDATION`, `:81`) → 대응 v2: `POST /api/v2/purchasing/requisitions/from-shortage` 또는 `/api/v2/r/purchase-recommendation-queues` | 레거시의존 |
+  | `[lang]/dashboard` | `src/app/[lang]/dashboard/components/DashboardContent.tsx` | **옛 Firebase Auth** · `auth.signOut()` (`src/app/[lang]/dashboard/components/DashboardContent.tsx:7, 61`)<br>훅 호출 · `useMydbDashboard` (`:40`) | 전용: `/api/v2/analytics/dashboard` (`src/app/api/v2/analytics/dashboard/route.ts:4`)<br>세션: `/api/v2/me` | 로그아웃(Supabase Auth 전환 필요) 및 탭 전환 상태 관리 | 레거시의존 |
+  | `[lang]/dashboard` | `src/hooks/mydb-dashboard/useDashboardLists.ts` | **Firestore 직접** · `Companies/{company_code}/Inventory_Lists` onSnapshot (`src/hooks/mydb-dashboard/useDashboardLists.ts:27`) | 범용: `GET /api/v2/r/warehouses` (`src/app/api/v2/r/[resource]/route.ts:11`) | 쓰기 없음 | 레거시의존 |
+  | `[lang]/dashboard` | `src/hooks/mydb-dashboard/useDashboardInventorySignals.ts` | **Firestore 직접** · `Items` collectionGroup onSnapshot (`src/hooks/mydb-dashboard/useDashboardInventorySignals.ts:50`) | 범용: `GET /api/v2/r/stock-balances` (**readOnly**), `GET /api/v2/r/items` (`src/app/api/v2/r/[resource]/route.ts:11`) | 쓰기 없음 | 레거시의존 |
+  | `[lang]/dashboard` | `src/hooks/mydb-dashboard/useDashboardInventoryTable.ts` | **Firestore 직접** · `Companies/{company_code}/Lists/{id}/Items` getDocs (`src/hooks/mydb-dashboard/useDashboardInventoryTable.ts:63`) | 범용: `GET /api/v2/r/items`<br>백업: `/api/v2/exports` (`src/app/api/v2/exports/route.ts:5`) | 쓰기 없음 (클라이언트 ExcelJS 다운로드) | 레거시의존 |
+  | `[lang]/dashboard` | `src/components/DashboardCalendar.tsx` | 훅 호출 · `useCompanyEvents` (`src/hooks/useCompanyEvents.ts:34`) | 범용: `GET /api/v2/r/calendar-events` (`src/app/api/v2/r/[resource]/route.ts:11`) | 캘린더 일정 저장/삭제: `POST /api/v2/r/calendar-events` (`useV2Mutation`) | **완료 (v2 단독)** |
+  | `[lang]/dashboard` | `src/components/dashboard/custom/useCustomDashboardData.ts` | **Firestore 직접** · `Users/{uid}` getDoc (`:59`), `setDoc` (`:168`)<br>**Firestore 직접** · `Companies/{cc}/SalesOrders` (`:69`)<br>**Firestore 직접** · `Companies/{cc}/PurchaseOrders` (`:70`)<br>**Firestore 직접** · `Companies/{cc}/ProductionOrders` (`:78`)<br>**Firestore 직접** · `Companies/{cc}/Users` (`:130`)<br>옛 API · `/api/qms/inspections`, `/api/qms/ncrs` (`:110`)<br>옛 API · `/api/production/oee/records` (`:138`) | 전용: `/api/v2/analytics/dashboard` (`src/app/api/v2/analytics/dashboard/route.ts:4`)<br>위젯 설정: `/api/v2/me`<br>범용: `/api/v2/r/sales-orders`, `/api/v2/r/purchase-orders`, `/api/v2/r/employees` | 위젯 표시 설정 저장: `updateWidgetVisibility` (`:161`) → Firestore 직접 setDoc (`:168`) → 대응 v2: `PATCH /api/v2/me` | 레거시의존 |
+  | `[lang]/dashboard` | `src/components/dashboard/AiSearchTab.tsx` | **Firestore 직접** · `Companies/{company_code}/Branches` getDocs (`src/components/dashboard/AiSearchTab.tsx:46`)<br>훅 호출 · `useAiSearchSubmit` (`:43`) | 전용: `POST /api/v2/ai/execute` (`src/app/api/v2/ai/execute/route.ts:5`)<br>지점: `/api/v2/r/branches` | AI 질문 제출 및 엑셀 드롭 분석 | 레거시의존 |
+  | `[lang]/dashboard` | `src/components/dashboard/ai-search/useAiSearchSubmit.ts` | **옛 API** · `POST /api/ai/scrape` (`src/components/dashboard/ai-search/useAiSearchSubmit.ts:40`)<br>**옛 API** · `POST /api/ai/advanced` (`:64`) | 전용: `POST /api/v2/ai/execute` (`src/app/api/v2/ai/execute/route.ts:5`) | 지능형 AI 답변 스트리밍 요청: `POST /api/ai/advanced` → 대응 v2: `POST /api/v2/ai/execute` | 레거시의존 |
+  | `[lang]/dashboard` | `src/components/dashboard/LocalAiResultView.tsx` | **옛 API** · `POST /api/ai/feedback` (`src/components/dashboard/LocalAiResultView.tsx:39`) | 범용: `POST /api/v2/r/ai-feedbacks` (`src/app/api/v2/r/[resource]/route.ts:101`) | AI 답변 피드백 저장: `handleFeedback` → 옛 `POST /api/ai/feedback` | 레거시의존 |
+  | `[lang]/dashboard` | `src/hooks/useExcelUploader.ts` | **옛 API** · `POST /api/dashboard/excel-upload` (`src/hooks/useExcelUploader.ts:80`)<br>**Firestore 직접** · `Companies/{cc}/Users` (`:88`) | 전용: `POST /api/v2/imports` (`src/app/api/v2/imports/route.ts:5`) | 엑셀 파싱 데이터 일괄 등록: `uploadToFirebase` → 옛 `POST /api/dashboard/excel-upload` | 레거시의존 |
+  | `[lang]/dashboard/viewer` | `src/components/dashboard/MicroStopChart.tsx` | **Firestore 직접** · `Companies/{company_code}/MicroStops` onSnapshot (`src/components/dashboard/MicroStopChart.tsx:21`) | 범용: `GET /api/v2/r/downtime-events` (`src/app/api/v2/r/[resource]/route.ts:11`)<br>전용: `/api/v2/analytics/dashboard` | 쓰기 없음 (설비 미세 정지 실시간 차트) | 레거시의존 |
+  | `[lang]/mobile/dashboard` | `src/app/[lang]/mobile/dashboard/components/MobileDashboardContent.tsx` | **Firestore 직접** · `Users/{uid}` getDoc (`:48`)<br>**Firestore 직접** · `Companies/{cc}/ProductionOrders` getDocs (`:56`)<br>훅 호출 · `useFinanceDashboard` (`:26`) | 전용: `GET /api/v2/analytics/dashboard` (`src/app/api/v2/analytics/dashboard/route.ts:4`) | 퀵 액션 모달 오픈 트리거 | 레거시의존 |
+  | `[lang]/mobile/dashboard` | `src/hooks/useFinanceDashboard.ts` | **Firestore 직접** · `SalesOrders`, `PurchaseOrders`, `Expenses`, `FinancialRecords` onSnapshot (`src/hooks/useFinanceDashboard.ts:47-90`) | 전용: `GET /api/v2/analytics/dashboard` (`src/app/api/v2/analytics/dashboard/route.ts:4`) | 쓰기 없음 | 레거시의존 |
+  | `[lang]/mobile/dashboard` | `src/components/mobile/MobileAttendanceWidget.tsx` | **Firestore 직접** · `Companies/{cc}/Attendance` getDocs (`src/components/mobile/MobileAttendanceWidget.tsx:45`)<br>훅 호출 · `useClockInGps` (`:24`) | 전용: `/api/v2/engines/attendance/route.ts:4`<br>범용: `/api/v2/r/attendance-events` | 출퇴근 모달 오픈 | 레거시의존 |
+  | `[lang]/mobile/dashboard` | `src/hooks/useClockInGps.ts` | **Firestore 직접** · `Companies/{cc}/Branches` getDocs (`src/hooks/useClockInGps.ts:13`)<br>**옛 API** · `POST /api/hr/attendance` (`:26`) | 전용: `POST /api/v2/engines/attendance/run` (`src/app/api/v2/engines/attendance/run/route.ts:5`)<br>범용: `POST /api/v2/r/attendance-events` | 모바일 GPS 출퇴근 등록: `executeClockIn` → 옛 `POST /api/hr/attendance` | 레거시의존 |
+  | `[lang]/mobile/dashboard` | `src/components/mobile/modals/MobileQuickExpenseModal.tsx` | **옛 API** · `GET /api/finance/budget/policy` (`src/components/mobile/modals/MobileQuickExpenseModal.tsx:35`)<br>훅 호출 · `useQuickExpenseSubmit` (`:7`) | 전용: `/api/v2/engines/budget/route.ts:5`<br>범용: `/api/v2/r/expense-claims` | 간이 경비 제출: `submitExpenseDraft` | 레거시의존 |
+  | `[lang]/mobile/dashboard` | `src/hooks/useQuickExpenseSubmit.ts` | **옛 API** · `POST /api/finance/quick-expense` (`src/hooks/useQuickExpenseSubmit.ts:68`) | 범용: `POST /api/v2/r/expense-claims` (`src/app/api/v2/r/[resource]/route.ts:101`) 또는 F 도메인 경비 API | 간이 경비 등록: 옛 `POST /api/finance/quick-expense` | 레거시의존 |
+  | `[lang]/orders` | `src/app/[lang]/orders/components/OrdersDashboardContent.tsx` | **옛 API** · `GET /api/dashboard/stats?branches=...` (`src/app/[lang]/orders/components/OrdersDashboardContent.tsx:42`) | 전용: `GET /api/v2/analytics/dashboard` (`src/app/api/v2/analytics/dashboard/route.ts:4`)<br>범용: `/api/v2/r/sales-orders` | 쓰기 없음 (조회 및 링크 이동 전용) | 레거시의존 |
+  | `ai/advanced/route.ts` | `useAiSearchSubmit.ts:64` 호출; Gemini/LLM API 스트리밍 호출 및 Firestore 토큰 차감 | `POST /api/v2/ai/execute` (`src/app/api/v2/ai/execute/route.ts:5`) | **v2 엔드포인트 구현 완료** (`executeAi` 모듈). 클라이언트 훅 호출 전환 필요. |
+  | `ai/feedback/route.ts` | `LocalAiResultView.tsx:39` 호출; Firestore `AiFeedbacks` 문서 생성 | `POST /api/v2/r/ai-feedbacks` (`src/app/api/v2/r/[resource]/route.ts:101`) 또는 `POST /api/v2/ai/interactions/[id]/feedback` | 범용 자원 라우트로 대체 가능. |
+  | `ai/scrape/route.ts` | `useAiSearchSubmit.ts:40` 호출; 외부 URL 웹 스크래핑 및 마크다운 변환 | 대응 v2: **없음** (서버 내부 안전 외부 송신 경계 또는 RAG 내부 처리) | 외부 fetch를 브라우저 요청 대신 서버 사이드 RAG 파이프라인으로 캡슐화 필요. |
