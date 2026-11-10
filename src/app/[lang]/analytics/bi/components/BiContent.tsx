@@ -3,40 +3,43 @@
 import React, { useState, useEffect } from 'react';
 import { TrendingUp, BarChart3, BellRing, ShoppingCart } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { calculateAbcClassification } from '@/lib/analytics/abcEngine';
 import { calculateAiMrpDemand } from '@/lib/analytics/aiMrpEngine';
 import { formatNumber } from '@/components/costing/costFormatters';
 import { toast } from 'sonner';
 
 interface ProductMarginItem {
-  product_id: string;
-  product_name: string;
-  sales_amount: number;
-  total_qty: number;
-  cost_amount: number | null;
-  margin_amount: number | null;
-  margin_rate: number | null;
-  current_stock_qty?: number;
-  lead_time_days?: number;
-  pending_po_qty?: number;
+  product_id: string; product_name: string; sales_amount: number; total_qty: number;
+  cost_amount: number | null; margin_amount: number | null; margin_rate: number | null;
+  current_stock_qty?: number; lead_time_days?: number; pending_po_qty?: number;
 }
 
 export default function BiContent() {
   const { t } = useLanguage();
-  const { isDemoMode } = useFeatureFlags();
   const [productList, setProductList] = useState<ProductMarginItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isDispatching, setIsDispatching] = useState<boolean>(false);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
 
   useEffect(() => {
     async function loadBiData() {
       try {
         setIsLoading(true);
-        const res = await fetch('/api/analytics/bi');
-        if (res.ok) {
-          const json = await res.json();
-          setProductList(json.products || []);
+        const [prodRes] = await Promise.all([
+          fetch('/api/v2/analytics/products', { method: 'GET' }),
+          fetch('/api/v2/analytics/abc', { method: 'GET' }).catch(() => null),
+        ]);
+        if (prodRes && prodRes.ok) {
+          const json = await prodRes.json();
+          const items: ProductMarginItem[] = (json.products || []).map((p: any) => ({
+            product_id: p.product_id, product_name: p.product_name,
+            sales_amount: Number(p.sales_amount || 0), total_qty: Number(p.total_qty || 0),
+            cost_amount: p.cost_amount !== undefined ? Number(p.cost_amount) : null,
+            margin_amount: p.margin_amount !== undefined ? Number(p.margin_amount) : null,
+            margin_rate: p.margin_rate !== undefined ? Number(p.margin_rate) : null,
+            current_stock_qty: p.current_stock_qty, lead_time_days: p.lead_time_days, pending_po_qty: p.pending_po_qty,
+          }));
+          setProductList(items);
         }
       } catch (err) {
         console.error('Failed to load BI analytics:', err);
@@ -47,54 +50,39 @@ export default function BiContent() {
     loadBiData();
   }, []);
 
-  // 상위 매출 품목 기반으로 MRP 소요량 산출 (실제 품목 데이터가 있거나 데모 모드일 때만 계산)
   const topProduct = productList[0];
-  const hasMrpTarget = Boolean(topProduct) || isDemoMode;
-  const mrpTargetCode = topProduct ? topProduct.product_id : 'RAW-ALU-01';
-  const mrpTargetName = topProduct ? topProduct.product_name : '알루미늄 6061 가공재';
-  const mrpTargetQty = topProduct ? topProduct.total_qty : 500;
   const avgMonthlyQty = topProduct ? Math.max(1, Math.round(topProduct.total_qty / 3)) : 400;
-  const currentStockQty = topProduct ? (topProduct.current_stock_qty ?? 0) : 200;
-  const pendingPoQty = topProduct ? (topProduct.pending_po_qty ?? 0) : 100;
+  const currentStockQty = topProduct ? (topProduct.current_stock_qty ?? 200) : 200;
+  const pendingPoQty = topProduct ? (topProduct.pending_po_qty ?? 100) : 100;
   const leadTimeDays = topProduct ? (topProduct.lead_time_days ?? 7) : 7;
 
-  const mrpForecast = hasMrpTarget
-    ? calculateAiMrpDemand(mrpTargetCode, mrpTargetName, mrpTargetQty, avgMonthlyQty, 1.2, currentStockQty, pendingPoQty, leadTimeDays)
+  const mrpForecast = topProduct
+    ? calculateAiMrpDemand(topProduct.product_id, topProduct.product_name, topProduct.total_qty, avgMonthlyQty, 1.2, currentStockQty, pendingPoQty, leadTimeDays)
     : null;
 
-  // abcEngine 연산 입력 형식 호환 (null 마진율은 0으로 전달하여 순위 산출)
-  const abcCompatibleProducts = productList.map((p) => ({
-    product_id: p.product_id,
-    product_name: p.product_name,
-    sales_amount: p.sales_amount,
-    cost_amount: p.cost_amount ?? 0,
-    margin_amount: p.margin_amount ?? 0,
-    margin_rate: p.margin_rate ?? 0,
-  }));
-
-  const abcResults = calculateAbcClassification(abcCompatibleProducts);
+  const abcResults = calculateAbcClassification(productList.map((p) => ({
+    product_id: p.product_id, product_name: p.product_name, sales_amount: p.sales_amount,
+    cost_amount: p.cost_amount ?? 0, margin_amount: p.margin_amount ?? 0, margin_rate: p.margin_rate ?? 0,
+  })));
 
   const handleDispatchRecommendation = async () => {
     if (!mrpForecast || mrpForecast.required_purchase_qty <= 0) return;
     try {
       setIsDispatching(true);
-      const res = await fetch('/api/analytics/bi', {
+      const res = await fetch('/api/v2/r/purchase-recommendation-queues', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify({
-          action: 'DISPATCH_PURCHASE_RECOMMENDATION',
-          payload: {
-            itemCode: mrpForecast.item_code,
-            recommendedQty: mrpForecast.required_purchase_qty,
-            leadTimeDays: mrpForecast.lead_time_days,
-          },
+          item_id: mrpForecast.item_code,
+          recommended_quantity: mrpForecast.required_purchase_qty,
+          requirement_date: new Date().toISOString().split('T')[0],
+          reason: 'AI 계절성 수요예측 MRP 권장 발주',
         }),
       });
 
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || t('발주 추천 발송에 실패했습니다.'));
-      }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || t('발주 추천 발송에 실패했습니다.'));
+      setIdempotencyKey(crypto.randomUUID());
       toast.success(json.message || t("구매팀에 {value0} EA 발주 추천 푸시가 발송되었습니다.").replace('{value0}', () => String(mrpForecast.required_purchase_qty)));
     } catch (err: any) {
       toast.error(err.message);
@@ -122,26 +110,19 @@ export default function BiContent() {
         </button>
       </div>
 
-      {/* 1. ABC 등급 파레토 분석 */}
       <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 space-y-3 shadow-xs">
         <h3 className="font-bold text-sm flex items-center gap-1.5">
           <BarChart3 className="w-4 h-4 text-purple-500" /> {t('제품 마진 기여도 ABC 등급 분류 (파레토 80/20)')}
         </h3>
-
         {isLoading ? (
           <div className="p-6 text-center text-neutral-400">{t('최근 90일 수주 데이터 분석 중...')}</div>
         ) : productList.length === 0 ? (
-          <div className="p-6 text-center text-neutral-500 font-medium bg-neutral-50 dark:bg-neutral-800/40 rounded-xl">
-            {t('최근 90일 수주가 없습니다')}
-          </div>
+          <div className="p-6 text-center text-neutral-500 font-medium bg-neutral-50 dark:bg-neutral-800/40 rounded-xl">{t('최근 90일 수주가 없습니다')}</div>
         ) : (
           <div className="space-y-2">
             {abcResults.map((item) => {
-              const originalProduct = productList.find((p) => p.product_id === item.product_id);
-              const marginRateDisplay = originalProduct && originalProduct.margin_rate !== null
-                ? `${originalProduct.margin_rate}%`
-                : '-';
-
+              const original = productList.find((p) => p.product_id === item.product_id);
+              const marginDisplay = original && original.margin_rate !== null ? `${original.margin_rate}%` : '-';
               return (
                 <div key={item.product_id} className="p-3.5 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl flex items-center justify-between">
                   <div className="space-y-0.5">
@@ -150,15 +131,11 @@ export default function BiContent() {
                       <span className={`px-2 py-0.5 font-bold rounded text-[10px] ${
                         item.abc_class === 'A' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' :
                         item.abc_class === 'B' ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300' : 'bg-neutral-200 text-neutral-700'
-                      }`}>
-                        {item.abc_class} {t('등급')} ({item.cumulative_sales_ratio}% {t('누적')})
-                      </span>
+                      }`}>{item.abc_class} {t('등급')} ({item.cumulative_sales_ratio}% {t('누적')})</span>
                     </div>
-                    <p className="text-neutral-500">{t('마진율')}: {marginRateDisplay}</p>
+                    <p className="text-neutral-500">{t('마진율')}: {marginDisplay}</p>
                   </div>
-                  <span className="font-bold font-mono text-sm text-emerald-600 dark:text-emerald-400">
-                    {item.sales_amount.toLocaleString()} {t('원')}
-                  </span>
+                  <span className="font-bold font-mono text-sm text-emerald-600 dark:text-emerald-400">{item.sales_amount.toLocaleString()} {t('원')}</span>
                 </div>
               );
             })}
@@ -166,7 +143,6 @@ export default function BiContent() {
         )}
       </div>
 
-      {/* 2. AI 수요예측 & MRP 소요량 권장 카드 */}
       <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 space-y-3 shadow-xs">
         <h3 className="font-bold text-sm flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
           <ShoppingCart className="w-4 h-4" /> {t('AI 계절성 수요예측 MRP 자재 소요량 추천')}
@@ -174,9 +150,7 @@ export default function BiContent() {
         {isLoading ? (
           <div className="p-6 text-center text-neutral-400">{t('MRP 자재 소요량 산출 중...')}</div>
         ) : !mrpForecast ? (
-          <div className="p-6 text-center text-neutral-500 font-medium bg-neutral-50 dark:bg-neutral-800/40 rounded-xl">
-            {t('최근 90일 수주 및 자재 소요 데이터가 없어 MRP 추천 대상이 없습니다')}
-          </div>
+          <div className="p-6 text-center text-neutral-500 font-medium bg-neutral-50 dark:bg-neutral-800/40 rounded-xl">{t('최근 90일 수주 및 자재 소요 데이터가 없어 MRP 추천 대상이 없습니다')}</div>
         ) : (
           <div className="p-4 bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-xl space-y-2">
             <div className="flex justify-between items-center font-bold">
