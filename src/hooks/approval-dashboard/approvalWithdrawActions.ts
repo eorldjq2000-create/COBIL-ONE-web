@@ -17,16 +17,32 @@ export async function withdrawApprovalDocAction(
     toast.error("해당 결재 문서를 찾을 수 없습니다.");
     return false;
   }
-  const collectionName = target._originalCollection || "Approvals";
 
   try {
-    const res = await fetch("/api/approval/approve", {
+    const bodyData: Record<string, unknown> = {
+      instance_id: (target.instance_id as string) || id,
+      action: "WITHDRAW",
+      expected_version: (target.row_version as number) ?? ((target.version as number) ?? 1),
+    };
+    if (comment && comment.trim()) {
+      bodyData.comment = comment.trim();
+    }
+    const res = await fetch("/api/v2/engines/approval/act", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "WITHDRAW", collectionName, approvalId: id, comment }),
+      headers: {
+        "Content-Type": "application/json",
+        "x-company-id": appUser.company_code,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify(bodyData),
     });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "결재 회수에 실패했습니다.");
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err: any = new Error(json.error || json.message || "결재 회수에 실패했습니다.");
+      err.status = res.status;
+      err.code = json.code;
+      throw err;
+    }
     toast.success("결재가 회수되었습니다.");
     return true;
   } catch (e: any) {
@@ -41,7 +57,7 @@ export async function resubmitApprovalDocAction(
   updates: Record<string, any>,
   allDocs: ApprovalDocItem[],
   appUser: AppUser | null,
-  comment?: string
+  _comment?: string
 ): Promise<boolean> {
   if (!appUser?.company_code) {
     toast.error("로그인 정보 또는 회사 코드를 확인할 수 없습니다.");
@@ -52,16 +68,24 @@ export async function resubmitApprovalDocAction(
     toast.error("해당 결재 문서를 찾을 수 없습니다.");
     return false;
   }
-  const collectionName = target._originalCollection || "Approvals";
 
   try {
-    const res = await fetch("/api/approval/approve", {
+    const res = await fetch("/api/v2/engines/approval/submit", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "RESUBMIT", collectionName, approvalId: id, updates, comment }),
+      headers: {
+        "Content-Type": "application/json",
+        "x-company-id": appUser.company_code,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        document_type: (target.document_type || "PURCHASE_ORDER") as string,
+        document_id: (target.document_id || target.id) as string,
+        amount_krw: target.amount ?? 0,
+        ...(updates ? { form_data: updates } : {}),
+      }),
     });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "재상신에 실패했습니다.");
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || json.message || "재상신에 실패했습니다.");
     toast.success("결재가 재상신되었습니다.");
     return true;
   } catch (e: any) {
