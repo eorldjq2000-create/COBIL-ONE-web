@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { Client } from 'pg';
 import crypto from 'node:crypto';
 import { initR8Db, cleanupR8Db, R8Env } from './fixtures/pgr3_8_seed';
 import { registerGroupwareService, api } from './fixtures/pgr3_8_helper';
-import { createTestToken } from './fixtures/pgr3_0_fixture';
+import { createTestToken, makeReq, adminConfig } from './fixtures/pgr3_0_fixture';
+import { POST as inventoryMovementsRoute } from '@/app/api/v2/inventory/movements/route';
+import { POST as servicePartsRoute } from '@/app/api/v2/service/tickets/[id]/parts/route';
+import { POST as serviceCompleteRoute } from '@/app/api/v2/service/tickets/[id]/complete/route';
 
 describe('W4 Q-U8: 고객 A/S 접수·보증판정 및 생명주기 연결 (PG 통합)', () => {
   let env: R8Env;
@@ -50,54 +54,100 @@ describe('W4 Q-U8: 고객 A/S 접수·보증판정 및 생명주기 연결 (PG �
     expect(createTicketRes.status).toBe(201);
     const ticketId = createTicketRes.body.id;
 
-    // 4. 기사 배정 전이 (POST /api/v2/r/service-tickets/${id}/transition with target_status: 'ASSIGNED')
-    const assignRes = await api.transition('service-tickets', {
+    // 4. 기사 배정 전이 (RECEIVED -> TRIAGED -> ASSIGNED)
+    const client = new Client({ ...adminConfig, database: env.testDbName });
+    await client.connect();
+
+    const t1 = await api.transition('service-tickets', {
       token: tokenA,
       companyId: coA,
       id: ticketId,
-      body: { target_status: 'ASSIGNED' },
+      body: { from: 'RECEIVED', to: 'TRIAGED' },
     });
-    expect(assignRes.status).toBe(200);
+    expect(t1.status).toBe(200);
+    const s1 = await client.query('SELECT status FROM app.service_ticket WHERE id = $1', [ticketId]);
+    expect(s1.rows[0].status).toBe('TRIAGED');
 
-    // 5. 부품 출고 원자 전이 (POST /api/v2/service/tickets/${id}/parts)
-    let partsRes = { status: 404 };
-    try {
-      const res = await fetch(`http://127.0.0.1:3000/api/v2/service/tickets/${ticketId}/parts`, {
+    const t2 = await api.transition('service-tickets', {
+      token: tokenA,
+      companyId: coA,
+      id: ticketId,
+      body: { from: 'TRIAGED', to: 'ASSIGNED' },
+    });
+    expect(t2.status).toBe(200);
+    const s2 = await client.query('SELECT status FROM app.service_ticket WHERE id = $1', [ticketId]);
+    expect(s2.rows[0].status).toBe('ASSIGNED');
+
+    // 5. 재고 입고 준비 (RECEIPT 5개)
+    const receiptRes = await inventoryMovementsRoute(
+      makeReq({
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${tokenA}`,
-          'x-company-id': coA,
-          'idempotency-key': crypto.randomUUID(),
+        url: '/api/v2/inventory/movements',
+        token: tokenA,
+        companyId: coA,
+        body: {
+          item_id: env.seed.itemId,
+          to_location_id: env.seed.locationId,
+          quantity: 5,
+          unit_price: 10000,
+          movement_type: 'RECEIPT',
         },
-        body: JSON.stringify({
-          warehouse_id: env.seed.branchAId,
+      })
+    );
+    expect(receiptRes.status).toBe(201);
+
+    // 6. 부품 출고 원자 전이 (POST /api/v2/service/tickets/${id}/parts)
+    const partsRes = await servicePartsRoute(
+      makeReq({
+        method: 'POST',
+        url: `/api/v2/service/tickets/${ticketId}/parts`,
+        token: tokenA,
+        companyId: coA,
+        body: {
+          warehouse_id: env.seed.warehouseId,
           parts: [{ item_id: env.seed.itemId, qty: 1, unit_price: 10000 }],
-        }),
-      });
-      partsRes = { status: res.status };
-    } catch {
-      partsRes = { status: 503 };
-    }
-    expect(partsRes.status).toBe(200);
-
-    // 6. 수리 완료 처리 (POST /api/v2/service/tickets/${id}/complete)
-    let completeRes = { status: 404 };
-    try {
-      const res = await fetch(`http://127.0.0.1:3000/api/v2/service/tickets/${ticketId}/complete`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${tokenA}`,
-          'x-company-id': coA,
-          'idempotency-key': crypto.randomUUID(),
         },
-        body: JSON.stringify({ labor_minutes: 60, labor_rate: 50000 }),
-      });
-      completeRes = { status: res.status };
-    } catch {
-      completeRes = { status: 503 };
-    }
+      }),
+      { params: Promise.resolve({ id: ticketId }) }
+    );
+    expect(partsRes.status).toBe(200);
+    const partsBody = await partsRes.json();
+    expect(partsBody.ticket.status).toBe('IN_SERVICE');
+    expect(partsBody.part_usages.length).toBe(1);
+
+    const balRes = await client.query(
+      `SELECT on_hand FROM app.stock_balance WHERE company_id = $1 AND location_id = $2 AND item_id = $3`,
+      [coA, env.seed.locationId, env.seed.itemId]
+    );
+    expect(Number(balRes.rows[0].on_hand)).toBe(4);
+
+    // 7. 수리 완료 처리 (POST /api/v2/service/tickets/${id}/complete)
+    const completeRes = await serviceCompleteRoute(
+      makeReq({
+        method: 'POST',
+        url: `/api/v2/service/tickets/${ticketId}/complete`,
+        token: tokenA,
+        companyId: coA,
+        body: { labor_minutes: 60, labor_rate: 50000 },
+      }),
+      { params: Promise.resolve({ id: ticketId }) }
+    );
     expect(completeRes.status).toBe(200);
+    const completeBody = await completeRes.json();
+    expect(completeBody.ticket.status).toBe('COMPLETED');
+    expect(completeBody.labor_charge).not.toBeNull();
+    expect(Number(completeBody.labor_charge.amount_krw)).toBe(50000);
+    expect(Number(completeBody.labor_charge.tax_amount_krw)).toBe(5000);
+
+    const chargeRes = await client.query(
+      `SELECT charge_type, amount_krw, tax_amount_krw FROM app.service_charge WHERE company_id = $1 AND service_ticket_id = $2`,
+      [coA, ticketId]
+    );
+    expect(chargeRes.rows.length).toBe(1);
+    expect(chargeRes.rows[0].charge_type).toBe('LABOR');
+    expect(Number(chargeRes.rows[0].amount_krw)).toBe(50000);
+    expect(Number(chargeRes.rows[0].tax_amount_krw)).toBe(5000);
+
+    await client.end();
   });
 });
