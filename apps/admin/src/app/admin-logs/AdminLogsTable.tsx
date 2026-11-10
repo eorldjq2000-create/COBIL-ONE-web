@@ -7,9 +7,18 @@ import { getActionBadge } from './adminLogsHelper';
 interface AdminLogsTableProps {
   logs: any[];
   isLoading: boolean;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
+  isLoadingMore?: boolean;
 }
 
-export function AdminLogsTable({ logs, isLoading }: AdminLogsTableProps) {
+export function AdminLogsTable({
+  logs,
+  isLoading,
+  hasMore,
+  onLoadMore,
+  isLoadingMore,
+}: AdminLogsTableProps) {
   return (
     <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 overflow-hidden">
       <div className="overflow-x-auto min-h-[400px]">
@@ -47,16 +56,16 @@ export function AdminLogsTable({ logs, isLoading }: AdminLogsTableProps) {
                   <td className="px-6 py-4">
                     <div className="flex flex-col">
                       <span className="font-bold text-neutral-900 dark:text-white">
-                        {log.admin_email || '알 수 없음'}
+                        {log.operator_name || log.admin_email || '알 수 없음'}
                       </span>
                       <span className="text-xs text-neutral-500 dark:text-neutral-500">
-                        UID: {log.admin_uid?.substring(0, 8)}...
+                        UID: {(log.operator_id || log.admin_uid)?.substring(0, 8) || '-'}...
                       </span>
                     </div>
                   </td>
                   <td className="px-6 py-4">
-                    <span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-bold ${getActionBadge(log.action_type || '')}`}>
-                      {log.action_type || 'UNKNOWN'}
+                    <span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-bold ${getActionBadge(log.action || log.action_type || '')}`}>
+                      {log.action || log.action_type || 'UNKNOWN'}
                     </span>
                   </td>
                   <td className="px-6 py-4">
@@ -70,6 +79,17 @@ export function AdminLogsTable({ logs, isLoading }: AdminLogsTableProps) {
           </tbody>
         </table>
       </div>
+      {hasMore && onLoadMore && (
+        <div className="p-4 border-t border-neutral-200 dark:border-neutral-800 flex justify-center">
+          <button
+            onClick={onLoadMore}
+            disabled={isLoadingMore}
+            className="px-4 py-2 text-sm bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-lg text-neutral-700 dark:text-neutral-300 disabled:opacity-50 transition-colors"
+          >
+            {isLoadingMore ? '불러오는 중...' : '더 보기'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
