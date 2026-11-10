@@ -60,8 +60,8 @@ describe('PrivacyRequests UI (v2)', () => {
         if (method === 'GET') {
           return jsonResponse({
             privacy_requests: [{
-              id: 'req-uuid-01', request_no: 'PR-REQ00001', request_type: 'ACCESS', type: 'ACCESS',
-              subject_ref: 'PR-REQ00001', received_at: '2026-11-10T00:00:00.000Z', due_at: '2026-11-20T23:59:59.999Z',
+              id: 'req-uuid-01', request_no: 'PR-20261110-0000A001', request_type: 'ACCESS', type: 'ACCESS',
+              received_at: '2026-11-10T00:00:00.000Z', due_at: '2026-11-20T23:59:59.999Z',
               status: 'RECEIVED', memo: '열람 요청',
             }],
           });
@@ -77,8 +77,8 @@ describe('PrivacyRequests UI (v2)', () => {
 
           const resData = {
             privacy_request: {
-              id: 'req-uuid-02', request_no: 'PR-NEW00002', request_type: 'DELETION', type: 'DELETION',
-              subject_ref: 'PR-NEW00002', received_at: '2026-11-10T12:00:00.000Z', due_at: '2026-11-20T23:59:59.999Z',
+              id: 'req-uuid-02', request_no: 'PR-20261110-0000A002', request_type: 'DELETION', type: 'DELETION',
+              received_at: '2026-11-10T12:00:00.000Z', due_at: '2026-11-20T23:59:59.999Z',
               status: 'RECEIVED', memo: '탈퇴 회원 삭제',
             },
           };
@@ -92,7 +92,7 @@ describe('PrivacyRequests UI (v2)', () => {
     });
 
     render(<PrivacyRequestsContent />);
-    await waitFor(() => { expect(screen.getByText('PR-REQ00001')).toBeDefined(); });
+    await waitFor(() => { expect(screen.getByText('PR-20261110-0000A001')).toBeDefined(); });
 
     fireEvent.click(screen.getByText('privacy_req_new_btn'));
     fireEvent.change(screen.getByPlaceholderText('privacy_req_name_ph'), { target: { value: '홍길동' } });

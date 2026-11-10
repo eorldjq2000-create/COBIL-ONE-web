@@ -4,6 +4,7 @@ import {
   listPrivacyRequests,
 } from '@/server/operations/w4/privacy';
 import { CreatePrivacyRequestSchema } from '@/server/operations/w4/schemas';
+import { privacyRequestNo } from '@/server/privacy/requestNo';
 
 export const GET = defineRoute({
   method: 'GET',
@@ -17,12 +18,11 @@ export const GET = defineRoute({
     const requests = await listPrivacyRequests(client, companyId, status);
     return {
       privacy_requests: requests.map((r: any) => {
-        const requestNo = `PR-${String(r.id).slice(0, 8).toUpperCase()}`;
+        const requestNo = privacyRequestNo({ id: r.id, received_at: r.received_at });
         return {
           ...r,
           type: r.request_type,
           request_no: requestNo,
-          subject_ref: requestNo,
         };
       }),
     };
@@ -43,14 +43,14 @@ export const POST = defineRoute({
       memberId,
       input
     );
-    const requestNo = `PR-${String(request.id).slice(0, 8).toUpperCase()}`;
+    const requestNo = privacyRequestNo({ id: request.id, received_at: request.received_at });
     return {
       privacy_request: {
         ...request,
         type: request.request_type,
         request_no: requestNo,
-        subject_ref: requestNo,
       },
     };
   },
 });
+
