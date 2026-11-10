@@ -4,9 +4,26 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ShipmentStatusBadge } from '@/components/portal/ShipmentStatusBadge';
 import { DeliveryNoteModal } from '@/components/portal/DeliveryNoteModal';
-import { fetchPortalShipments, fetchPortalDeliveryNote } from '@/lib/portal/client/portalApi';
+import { portalFetch, fetchPortalDeliveryNote } from '@/lib/portal/client/portalApi';
+import { portalTrackingUrl } from '@/lib/portal/trackingUrl';
 import type { PortalShipmentSummaryView, PortalDeliveryNoteView } from '@/lib/portal/client/types';
 import { Truck, ExternalLink, FileText, Loader2 } from 'lucide-react';
+
+function mapShipmentRow(row: any): PortalShipmentSummaryView {
+  const carrier = row.carrier_name || row.carrier_id || '';
+  const trackingNo = row.tracking_number || row.tracking_no || '';
+  return {
+    id: row.id,
+    shipment_no: row.shipment_no || row.document_no || '',
+    order_number: row.order_number || row.sales_order_id || '',
+    created_at: row.created_at || row.shipped_at || '',
+    status: row.status || 'SHIPPED',
+    carrier_name: carrier,
+    tracking_number: trackingNo,
+    tracking_url: row.tracking_url || portalTrackingUrl(carrier, trackingNo),
+    delivered_at: row.delivered_at,
+  };
+}
 
 export default function PortalShipmentsPage() {
   const { t } = useLanguage();
@@ -23,8 +40,9 @@ export default function PortalShipmentsPage() {
   const loadShipments = useCallback(async (cursor?: string) => {
     setLoading(true);
     try {
-      const res = await fetchPortalShipments(cursor);
-      setShipments(res.shipments);
+      const url = cursor ? `/api/v2/portal/shipments?cursor=${encodeURIComponent(cursor)}` : '/api/v2/portal/shipments';
+      const res = await portalFetch<{ rows?: any[]; shipments?: any[]; next_cursor?: string }>(url);
+      setShipments((res.rows || res.shipments || []).map(mapShipmentRow));
       setNextCursor(res.next_cursor);
     } catch {
       setShipments([]);
