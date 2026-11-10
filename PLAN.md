@@ -19,10 +19,17 @@ owns:
   - "REPORT_PGR37-GU2.md"
 owns_source: "클로드 확인(11-10) — 위 보고서의 묶음 절 owns 목록을 그대로 옮김(백틱 경로 추출). 통합 브랜치 da9e9ef3 기준."
 verify: "npx tsc --noEmit && npx vitest run && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/line-guard.mjs"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1회차는 계약의 시험 후보가 버전 생성 응답을 200 으로 기대했는데 서버(src/app/api/v2/groupware/documents/[id]/versions/route.ts:10 successStatus 201)가 생성이라 201 을 돌려줘 멈췄다 — 클로드가 확인: 201 이 맞고 시험 기대가 틀렸다"
 open:
   - none
 ---
+
+## 2회차 할 일(이것만 한다 — 화면 변경은 1회차 작업 트리에 이미 있다, 지우지 마라)
+1. tests/pg/w4_g_documents.test.ts:167 의 `expect(versionRes.status).toBe(200)` 을 `toBe(201)` 로 바꾼다(생성 응답 — 클로드 확정). 다른 단언은 그대로.
+2. 그 파일을 다시 돌린다(`npx vitest run -c vitest.pg.config.mts tests/pg/w4_g_documents.test.ts`). 다음 단언 `version_no` 가 실패하면 고치지 말고 실제 값과 파일:줄을 REPORT 에 적고 멈춘다.
+3. 통과하면 verify 전체를 포그라운드로 돌려 요약 줄을 REPORT 에 덧붙인다.
 
 포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 비밀값 출력 금지. 설계 문서는 읽지 마라.
 **기능을 지우거나 항상 503 으로 바꾸거나 단언을 지우거나 느슨하게 하거나 시험 제한 시간을 늘려 통과시키는 것 금지(사장님 규칙). 가짜 fetch 가 요청 내용과 상관없이 성공을 주는 시험 금지 — 목은 경로·메서드·x-company-id 헤더가 맞을 때만 성공을 돌려준다. 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
