@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PERMISSIONS_POLICY } from './permissionsPolicy';
+import { PERMISSIONS_POLICY } from './permissionsPolicy.mjs';
 
 describe('PERMISSIONS_POLICY', () => {
   it('should allow in-use browser features with (self)', () => {
