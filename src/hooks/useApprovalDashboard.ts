@@ -52,8 +52,13 @@ export function useApprovalDashboard() {
     if (!appUser?.company_code) return;
     setLoading(true);
     try {
-      const combined = await fetchHybridApprovalDocs(appUser.company_code, targetMonth, apiFetch,
-        () => toast.info(t('대기 문서가 1000건을 넘어 일부만 표시합니다')));
+      const combined = await fetchHybridApprovalDocs(
+        appUser.company_code,
+        targetMonth,
+        apiFetch,
+        () => toast.info(t('대기 문서가 1000건을 넘어 일부만 표시합니다')),
+        { userUid: appUser.uid, userName: appUser.user_name }
+      );
       const securedDocs = filterSecuredDocs(combined, appUser);
       setAllDocs(securedDocs);
     } catch (e) {
