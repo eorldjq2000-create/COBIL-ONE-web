@@ -1,5 +1,5 @@
 import { adminDb } from '@/lib/firebase-admin';
-import { COBIL_SUPPLIER_INFO } from './supplierInfo';
+import { getSupplierInvoiceFields, supplierNotConfigured } from './supplierInfo';
 import {
   SubscriptionInvoiceDoc,
   SubscriptionInvoiceStatus,
@@ -84,6 +84,9 @@ export async function issueRefundAmendmentInvoice(
     return { ok: true, invoice_id: refund_id, status: 'ISSUED', message: 'Already issued' };
   }
 
+  const supplierFields = getSupplierInvoiceFields(deps?.env);
+  if (!supplierFields) return supplierNotConfigured(refund_id);
+
   let targetRefundAmount: number;
   if (opts?.refund_amount !== undefined) {
     targetRefundAmount = Math.abs(opts.refund_amount);
@@ -115,7 +118,7 @@ export async function issueRefundAmendmentInvoice(
   const popbillStatus = await getPopbillConfigStatus(deps);
   if (!popbillStatus.configured) {
     const unconfDoc: SubscriptionInvoiceDoc = {
-      ...orig, invoice_id: refund_id, amount: total, supply, vat,
+      ...orig, ...supplierFields, invoice_id: refund_id, amount: total, supply, vat,
       status: 'PROVIDER_NOT_CONFIGURED', issue_type: 'MODIFY', modify_code, refund_seq: currentSeq,
       org_nts_confirm_no,
       history: [{ timestamp: now, action: 'WAITING_PROVIDER_CONFIG', actor, note: '환불 수정발행 대기' }],
@@ -131,11 +134,12 @@ export async function issueRefundAmendmentInvoice(
   const exRefundData = exRefund.exists ? exRefund.data() : exRefundDoc;
   if (exRefundData && (exRefundData.status === 'PENDING' || exRefundData.status === 'FAILED' || (exRefundData.issue_attempt || 0) > 0)) {
     try {
-      const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, COBIL_SUPPLIER_INFO.corp_num);
+      const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, supplierFields.supplier_corp_num);
       if (info.ok && typeof info.stateCode === 'number' && info.stateCode >= 300 && info.stateCode < 400) {
         const confirmedRefundDoc: SubscriptionInvoiceDoc = {
           ...orig,
           ...exRefundData,
+          ...supplierFields,
           invoice_id: refund_id,
           amount: total,
           supply,
@@ -170,15 +174,13 @@ export async function issueRefundAmendmentInvoice(
     mgt_key, write_date, total_amount: total, supply_amount: supply, tax_amount: vat,
     buyer_corp_num: orig.buyer_corp_num || '', buyer_corp_name: orig.buyer_corp_name || '',
     buyer_ceo_name: orig.buyer_ceo_name || '', buyer_addr: orig.buyer_addr, buyer_email: orig.buyer_email,
-    supplier_corp_num: COBIL_SUPPLIER_INFO.corp_num, supplier_corp_name: COBIL_SUPPLIER_INFO.corp_name,
-    supplier_ceo_name: COBIL_SUPPLIER_INFO.ceo_name, supplier_addr: COBIL_SUPPLIER_INFO.addr,
-    supplier_email: COBIL_SUPPLIER_INFO.email, issue_type: 'MODIFY', modify_code,
+    ...supplierFields, issue_type: 'MODIFY', modify_code,
     org_nts_confirm_no,
   }, popbillStatus, deps);
 
   if (isPopbillDuplicate(popRes)) {
     try {
-      const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, COBIL_SUPPLIER_INFO.corp_num);
+      const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, supplierFields.supplier_corp_num);
       if (info.ok && typeof info.stateCode === 'number' && info.stateCode >= 300 && info.stateCode < 400) {
         popRes = {
           ok: true,
@@ -192,6 +194,7 @@ export async function issueRefundAmendmentInvoice(
   const status: SubscriptionInvoiceStatus = popRes.ok ? 'ISSUED' : 'FAILED';
   const refundDoc: SubscriptionInvoiceDoc = {
     ...orig,
+    ...supplierFields,
     invoice_id: refund_id,
     amount: total,
     supply,

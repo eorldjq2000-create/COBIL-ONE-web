@@ -2,7 +2,7 @@ import { adminDb } from '@/lib/firebase-admin';
 import { decryptSecret, TaxCryptoError } from '@/lib/taxCrypto';
 import { PopbillConfigStatus } from './types';
 import { getPopbillSessionToken } from './popbillAuth';
-import { COBIL_SUPPLIER_INFO } from './supplierInfo';
+import { getSupplierInfo } from './supplierInfo';
 
 export interface PopbillClientDeps {
   db?: any;
@@ -60,6 +60,8 @@ export async function getPopbillInvoiceInfo(
   deps?: PopbillClientDeps,
   corpNum?: string
 ): Promise<{ ok: boolean; stateCode?: number; ntsConfirmNum?: string; notFound?: boolean; message?: string }> {
+  const supplier = getSupplierInfo(deps?.env);
+  if (!supplier) return { ok: false, message: 'SUPPLIER_NOT_CONFIGURED' };
   if (!status.configured || !status.credentials) {
     return { ok: false, message: '키 미설정' };
   }
@@ -73,7 +75,7 @@ export async function getPopbillInvoiceInfo(
     ? 'https://popbill.linkhub.co.kr'
     : 'https://popbill-test.linkhub.co.kr';
 
-  const actualCorpNum = corpNum || COBIL_SUPPLIER_INFO.corp_num;
+  const actualCorpNum = corpNum || supplier.corp_num;
 
   try {
     const sessionToken = await getPopbillSessionToken({

@@ -1,3 +1,4 @@
+import { getBillingConfig } from '@/config/billing';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { isBillingOwner } from '@/lib/billing/billingOwner';
@@ -65,7 +66,7 @@ export async function activateAutoPay(params: AutoPayActivateParams): Promise<Au
     return { status: 400, error: 'LEASE_FAILED', message: '결제 선점에 실패했습니다.' };
   }
 
-  const orderName = (pendingData.order_name as string) || 'COBIL 정기구독 결제';
+  const orderName = (pendingData.order_name as string) || getBillingConfig().activationOrderName;
   const billRes = await payWithBillingKey(paymentId, { billingKey, orderName, customerId: uid, amount: Number(pendingData.amount) });
 
   if (!billRes.ok && billRes.error !== 'ALREADY_PAID') {
