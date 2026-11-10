@@ -1,21 +1,27 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Database, RefreshCw, Clock, ShieldAlert, Sparkles, Download } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { v2Fetch } from "@/lib/v2/client";
 
 interface BackupRecord {
   id: string;
-  status: "PROCESSING" | "SUCCESS" | "FAILED";
-  requested_by_name: string;
-  created_at: string;
-  updated_at: string;
+  status: "PROCESSING" | "SUCCESS" | "FAILED" | string;
+  requested_by_name?: string;
+  backup_type?: string;
+  created_at?: string;
+  started_at?: string;
+  completed_at?: string | null;
+  updated_at?: string;
   s3_path?: string;
   file_path?: string;
+  object_key?: string;
   total_count?: number;
   total_bytes?: number;
+  size_bytes?: number;
   download_url?: string | null;
 }
 
@@ -25,45 +31,50 @@ export default function BackupsContent() {
   const [backups, setBackups] = useState<BackupRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [triggering, setTriggering] = useState(false);
+  const companyCode = appUser?.company_code;
+  const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
 
   const isAdminOrMaster = appUser?.role === "admin" || appUser?.role === "master";
 
-  useEffect(() => {
-    if (appUser?.company_code) fetchBackupHistory();
-  }, [appUser?.company_code]);
-
-  const fetchBackupHistory = async () => {
+  const fetchBackupHistory = useCallback(async () => {
+    if (!companyCode) return;
     setLoading(true);
     try {
-      const token = localStorage.getItem("firebaseToken") || "";
-      const res = await fetch("/api/settings/backups", { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error("Failed to fetch backup history");
-      const data = await res.json();
+      const data = await v2Fetch<{ backups: BackupRecord[] }>("/api/v2/operations/backups", {
+        companyId: companyCode,
+      });
       setBackups(data.backups || []);
     } catch {
       toast.error(t("백업 기록을 불러오는 데 실패했습니다."));
     } finally {
       setLoading(false);
     }
-  };
+  }, [companyCode]);
+
+  useEffect(() => {
+    if (companyCode) fetchBackupHistory();
+  }, [companyCode, fetchBackupHistory]);
 
   const handleTriggerBackup = async () => {
-    if (triggering) return;
+    if (triggering || !companyCode) return;
     setTriggering(true);
     try {
-      const token = localStorage.getItem("firebaseToken") || "";
-      const res = await fetch("/api/settings/backups", {
+      await v2Fetch("/api/v2/operations/backups", {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` }
+        companyId: companyCode,
+        headers: {
+          "Idempotency-Key": idempotencyKeyRef.current,
+        },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || t("백업 생성에 실패했습니다."));
-      }
+      idempotencyKeyRef.current = crypto.randomUUID();
       toast.success(t("데이터베이스 백업이 성공적으로 생성되었습니다."));
       await fetchBackupHistory();
     } catch (err: any) {
-      toast.error(err.message || t("백업 요청 중 오류가 발생했습니다."));
+      if (err?.code === 'MFA_REQUIRED' || err?.status === 403) {
+        toast.error(t("백업 생성을 위해 2단계 인증(MFA)이 필요합니다."));
+      } else {
+        toast.error(err?.message || t("백업 요청 중 오류가 발생했습니다."));
+      }
     } finally {
       setTriggering(false);
     }
@@ -94,7 +105,7 @@ export default function BackupsContent() {
         <Database className="w-6 h-6 text-blue-600 dark:text-blue-400 mt-1 flex-shrink-0" />
         <div>
           <h4 className="font-bold text-blue-900 dark:text-blue-300">{t('회사 데이터 JSON 내보내기 및 클라우드 보관')}</h4>
-          <p className="text-blue-700 dark:text-blue-400 text-sm mt-1 leading-relaxed">{t('Firestore에 저장된 회사의 모든 데이터(문서 및 하위 컬렉션)를 NDJSON 형식으로 안전하게 내보냅니다. 비밀번호, 인증 토큰 및 민감 정보는 자동 마스킹 제외되며, 생성된 백업은 1시간 동안 유효한 보안 서명 링크로 다운로드할 수 있습니다. (회사당 하루 최대 3회 지원)')}</p>
+          <p className="text-blue-700 dark:text-blue-400 text-sm mt-1 leading-relaxed">{t('Postgres 백업 엔진을 통해 회사의 원장 데이터를 암호화하여 안전하게 보관합니다. 백업 생성 및 복구 드릴은 2단계 인증(MFA) 검증 후 실행됩니다.')}</p>
         </div>
       </div>
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl shadow-sm p-6">
@@ -134,17 +145,17 @@ export default function BackupsContent() {
                     <td className="p-4">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${
                         record.status === 'SUCCESS' ? 'bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400' :
-                        record.status === 'PROCESSING' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400' :
+                        record.status === 'PROCESSING' || record.status === 'PENDING' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400' :
                         'bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-400'
                       }`}>
-                        {record.status === 'SUCCESS' ? t('백업 성공') : record.status === 'PROCESSING' ? t('백업 중...') : t('백업 실패')}
+                        {record.status === 'SUCCESS' ? t('백업 성공') : record.status === 'PROCESSING' || record.status === 'PENDING' ? t('백업 중...') : t('백업 실패')}
                       </span>
                     </td>
                     <td className="p-4 text-neutral-700 dark:text-neutral-300">{new Intl.NumberFormat().format(record.total_count ?? 0)}{t('건')}</td>
-                    <td className="p-4 text-neutral-700 dark:text-neutral-300">{((record.total_bytes ?? 0) / 1024).toFixed(1)} KB</td>
-                    <td className="p-4 font-mono text-xs text-neutral-500 select-all">{record.file_path || record.s3_path || '-'}</td>
-                    <td className="p-4 text-neutral-700 dark:text-neutral-300">{record.requested_by_name}</td>
-                    <td className="p-4 text-neutral-500">{new Date(record.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
+                    <td className="p-4 text-neutral-700 dark:text-neutral-300">{(((record.size_bytes ?? record.total_bytes ?? 0)) / 1024).toFixed(1)} KB</td>
+                    <td className="p-4 font-mono text-xs text-neutral-500 select-all">{record.object_key || record.file_path || record.s3_path || '-'}</td>
+                    <td className="p-4 text-neutral-700 dark:text-neutral-300">{record.requested_by_name || record.backup_type || '-'}</td>
+                    <td className="p-4 text-neutral-500">{record.started_at || record.created_at ? new Date(record.started_at || record.created_at!).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : '-'}</td>
                     <td className="p-4 pr-6 text-right">
                       {record.status === 'SUCCESS' && record.download_url ? (
                         <a href={record.download_url} target="_blank" rel="noopener noreferrer" download className="inline-flex items-center gap-1 px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 dark:text-blue-300 rounded-lg text-xs font-bold transition-colors">

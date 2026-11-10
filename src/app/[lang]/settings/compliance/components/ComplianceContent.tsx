@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
-import { ArrowLeft, Download } from "lucide-react";
+import React, { useState, useEffect, useCallback } from 'react';
+import { ArrowLeft, Download, ShieldCheck, Scale, Database } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useAuth } from '@/contexts/AuthContext';
-import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { calculateSecurityScore, SecurityControls } from '@/lib/securityScore';
+import { v2Fetch } from '@/lib/v2/client';
 import { toast } from 'sonner';
 
 interface AuditLogEvent {
@@ -18,24 +18,23 @@ interface AuditLogEvent {
   ip: string;
 }
 
-const DEMO_INITIAL_LOGS: AuditLogEvent[] = [
-  { id: 'LOG-001', action: '보안 규정 2FA 필수 정책 갱신', actor: '정대표(Master)', timestamp: '2026-08-04 14:20:10', ip: '211.184.192.1' },
-  { id: 'LOG-002', action: '전자 근로계약서 서명 완료', actor: '김철수(Staff)', timestamp: '2026-08-04 11:05:44', ip: '112.216.48.5' },
-];
+interface ComplianceReportData {
+  company_id: string;
+  generated_at: string;
+  active_holds_count?: number;
+  retention_policies?: { total_active: number; classes: string[] };
+  legal_holds?: { total_active: number };
+  backups?: { latest_run_id: string | null; latest_status: string | null };
+  restore_drills?: { latest_drill_id: string | null; latest_status: string | null };
+}
 
 export default function ComplianceContent() {
   const params = useParams();
   const lang = (params?.lang as string) || 'ko';
   const { t } = useLanguage();
-  const messageLabels = new Map([
-    ["2단계 인증(2FA) 필수 적용 (30점)", t("2단계 인증(2FA) 필수 적용 (30점)")],
-    ["허용 IP 접근 제한 (20점)", t("허용 IP 접근 제한 (20점)")],
-    ["Firestore 필드 레벨 데이터 암호화 (20점)", t("Firestore 필드 레벨 데이터 암호화 (20점)")],
-    ["90일 주기 비밀번호 변경 강제 (15점)", t("90일 주기 비밀번호 변경 강제 (15점)")],
-    ["일일 스냅샷 자동 백업 (15점)", t("일일 스냅샷 자동 백업 (15점)")],
-  ]);
   const { appUser } = useAuth();
-  const { isDemoMode } = useFeatureFlags();
+  const companyCode = appUser?.company_code;
+
   const [controls, setControls] = useState<SecurityControls>({
     twoFactorAuth: true,
     ipRestriction: true,
@@ -44,17 +43,35 @@ export default function ComplianceContent() {
     regularBackup: true,
   });
 
-  const [auditLogs, setAuditLogs] = useState<AuditLogEvent[]>(() => isDemoMode ? DEMO_INITIAL_LOGS : []);
+  const [complianceReport, setComplianceReport] = useState<ComplianceReportData | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEvent[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
 
   const score = calculateSecurityScore(controls);
+
+  const fetchComplianceReport = useCallback(async () => {
+    if (!companyCode) return;
+    try {
+      const data = await v2Fetch<{ report: ComplianceReportData }>('/api/v2/operations/compliance', {
+        companyId: companyCode,
+      });
+      setComplianceReport(data.report);
+    } catch {
+      // 컴플라이언스 리포트 로드 에러 처리
+    }
+  }, [companyCode]);
+
+  useEffect(() => {
+    if (companyCode) {
+      fetchComplianceReport();
+    }
+  }, [companyCode, fetchComplianceReport]);
 
   const filteredLogs = auditLogs.filter(l =>
     l.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
     l.actor.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  // UTF-8 BOM (\uFEFF) 이 주입된 엑셀(CSV) 내보내기 (한글 깨짐 0% 보장)
   const exportCsv = () => {
     const headers = ['로그ID', '행위내용', '작성자', '일시', 'IP주소'];
     const rows = filteredLogs.map(l => [l.id, `"${l.action}"`, `"${l.actor}"`, l.timestamp, l.ip]);
@@ -85,6 +102,9 @@ export default function ComplianceContent() {
     toast.success(t("[{value0}] 보안 정책이 갱신되었습니다.").replace('{value0}', () => String(label)));
   };
 
+  const activeHolds = complianceReport?.active_holds_count ?? complianceReport?.legal_holds?.total_active ?? 0;
+  const activePolicies = complianceReport?.retention_policies?.total_active ?? 0;
+
   return (
     <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 p-6 space-y-6 font-jakarta">
       <header className="flex items-center justify-between">
@@ -107,18 +127,44 @@ export default function ComplianceContent() {
         </div>
       </header>
 
+      {complianceReport && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 flex items-center gap-3">
+            <Scale className="w-5 h-5 text-indigo-500" />
+            <div>
+              <div className="text-xs text-neutral-400">{t('활성 법적 보존')}</div>
+              <div className="text-lg font-bold">{activeHolds}{t('건')}</div>
+            </div>
+          </div>
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 flex items-center gap-3">
+            <ShieldCheck className="w-5 h-5 text-emerald-500" />
+            <div>
+              <div className="text-xs text-neutral-400">{t('데이터 보존 정책')}</div>
+              <div className="text-lg font-bold">{activePolicies}{t('개')}</div>
+            </div>
+          </div>
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 flex items-center gap-3">
+            <Database className="w-5 h-5 text-blue-500" />
+            <div>
+              <div className="text-xs text-neutral-400">{t('최신 백업 상태')}</div>
+              <div className="text-lg font-bold">{complianceReport.backups?.latest_status || t('미실행')}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-3 text-xs">
         <h3 className="font-bold text-sm text-neutral-800 dark:text-neutral-200 border-b border-neutral-100 dark:border-neutral-800 pb-2">{t('5대 보안 통제 항목 체크리스트')}</h3>
         <div className="space-y-2">
           {[
-            { key: 'twoFactorAuth', label: '2단계 인증(2FA) 필수 적용 (30점)' },
-            { key: 'ipRestriction', label: '허용 IP 접근 제한 (20점)' },
-            { key: 'dbEncryption', label: 'Firestore 필드 레벨 데이터 암호화 (20점)' },
-            { key: 'passwordCycle', label: '90일 주기 비밀번호 변경 강제 (15점)' },
-            { key: 'regularBackup', label: '일일 스냅샷 자동 백업 (15점)' },
+            { key: 'twoFactorAuth', label: t('2단계 인증(2FA) 필수 적용 (30점)') },
+            { key: 'ipRestriction', label: t('허용 IP 접근 제한 (20점)') },
+            { key: 'dbEncryption', label: t('Postgres 필드 레벨 데이터 암호화 (20점)') },
+            { key: 'passwordCycle', label: t('90일 주기 비밀번호 변경 강제 (15점)') },
+            { key: 'regularBackup', label: t('일일 스냅샷 자동 백업 (15점)') },
           ].map(item => (
             <label key={item.key} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-100 dark:border-neutral-800 cursor-pointer">
-              <span className="font-bold text-neutral-700 dark:text-neutral-300">{messageLabels.get(item.label) ?? t('처리 중 오류가 발생했습니다')}</span>
+              <span className="font-bold text-neutral-700 dark:text-neutral-300">{item.label}</span>
               <input type="checkbox" checked={controls[item.key as keyof SecurityControls]} onChange={() => toggleControl(item.key as keyof SecurityControls, item.label)} className="w-4 h-4 accent-blue-600 rounded" />
             </label>
           ))}
