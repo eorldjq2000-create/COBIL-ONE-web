@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { AutoPayConsentSection } from './AutoPayConsentSection';
-import { CheckoutConsentBox, CheckoutConsent } from './CheckoutConsentBox';
+import { AutoPayConsentSection } from '../AutoPayConsentSection';
+import { CheckoutConsentBox, CheckoutConsent } from '../CheckoutConsentBox';
+
+vi.mock('@/contexts/LanguageContext', () => ({
+  useLanguage: () => ({ t: (k: string) => k }),
+}));
 
 function findTextInTree(node: any, target: string): boolean {
   if (!node) return false;

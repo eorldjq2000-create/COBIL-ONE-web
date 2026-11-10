@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import EditDraftJournalModal, { submitJournalUpdate, resolveModalIdempotencyKey } from './EditDraftJournalModal';
+import EditDraftJournalModal, { submitJournalUpdate, resolveModalIdempotencyKey } from '../EditDraftJournalModal';
 
 vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ t: (k: string) => k }) }));
 vi.mock('@/lib/apiClient', () => ({ useApiClient: () => vi.fn() }));

@@ -5,7 +5,11 @@ import {
   CONSUMER_REFUND_NOTICE,
   BUSINESS_REFUND_NOTICE,
   CheckoutConsent,
-} from './CheckoutConsentBox';
+} from '../CheckoutConsentBox';
+
+vi.mock('@/contexts/LanguageContext', () => ({
+  useLanguage: () => ({ t: (k: string) => k }),
+}));
 
 function findTextInTree(node: any, target: string): boolean {
   if (!node) return false;
@@ -101,6 +105,7 @@ describe('CheckoutConsentBox', () => {
     expect(onChange).toHaveBeenCalledWith({
       agreed: false,
       buyer: { is_business: true, brn: '1234567890' },
+      refundAgreed: false,
     });
   });
 
@@ -128,6 +133,7 @@ describe('CheckoutConsentBox', () => {
     expect(onChange).toHaveBeenCalledWith({
       agreed: true,
       buyer: { is_business: true, brn: '1208147521' },
+      refundAgreed: true,
     });
   });
 });

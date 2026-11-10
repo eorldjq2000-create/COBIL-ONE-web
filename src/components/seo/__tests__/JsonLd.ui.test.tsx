@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import JsonLd, { serializeJsonLd } from './JsonLd';
+import JsonLd, { serializeJsonLd } from '../JsonLd';
 
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: vi.fn(() => ({
