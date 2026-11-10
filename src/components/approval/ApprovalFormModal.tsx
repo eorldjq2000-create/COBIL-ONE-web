@@ -10,12 +10,13 @@ import { LeaveFormSection } from './approval-form/LeaveFormSection';
 import { GeneralFormSection } from './approval-form/GeneralFormSection';
 import { useApprovalFormData } from './approval-form/useApprovalFormData';
 import { useApprovalFormSubmit } from './approval-form/useApprovalFormSubmit';
+import { createApprovalDocAction } from '@/hooks/approval-dashboard/approvalActions';
 import ModalPortal from '@/components/common/ModalPortal';
 
 interface ApprovalFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: any, approvalLine: ApprovalStep[]) => Promise<void>;
+  onSubmit?: (data: any, approvalLine: ApprovalStep[]) => Promise<void>;
   appUser: any;
 }
 
@@ -26,6 +27,9 @@ export default function ApprovalFormModal({
   appUser
 }: ApprovalFormModalProps) {
   const { t } = useLanguage();
+  const effectiveSubmit = onSubmit || (async (data: any, line: ApprovalStep[]) => {
+    await createApprovalDocAction(data, line, appUser);
+  });
 
   const {
     availableStaff,
@@ -65,7 +69,7 @@ export default function ApprovalFormModal({
     handleSubmit
   } = useApprovalFormSubmit({
     appUser,
-    onSubmit,
+    onSubmit: effectiveSubmit,
     onClose,
     availableStaff,
     selectedApproverIds,
@@ -96,7 +100,7 @@ export default function ApprovalFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 flex-1 overflow-y-auto custom-scrollbar space-y-4 max-h-[75vh]">
+        <form onSubmit={handleSubmit} aria-label="approval-form" className="p-5 flex-1 overflow-y-auto custom-scrollbar space-y-4 max-h-[75vh]">
           <div>
             <label htmlFor="approvalformmodal-select-1" className="text-xs text-gray-400 font-bold block mb-1">{t('결재 문서 양식 *')}</label>
             <select id="approvalformmodal-select-1"

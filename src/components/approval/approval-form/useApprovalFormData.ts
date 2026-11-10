@@ -1,6 +1,4 @@
 import { useEffect, useState, useCallback } from 'react';
-import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
 import { RankWeight, type RankType } from '@/constants/rankWeight';
 
 export interface ParallelFormStep {
@@ -35,20 +33,42 @@ export function useApprovalFormData(isOpen: boolean, appUser: Record<string, unk
   }, []);
 
   useEffect(() => {
-    const compCode = appUser?.company_code as string | undefined;
-    if (!isOpen || !compCode || !db) return;
+    const compCode = (appUser?.company_code || appUser?.company_id) as string | undefined;
+    if (!isOpen || !compCode) return;
     setIdempotencyKey(crypto.randomUUID());
 
     const fetchStaff = async () => {
       try {
-        const q = query(
-          collection(db, 'Users'),
-          where('company_code', '==', compCode),
-          where('is_approved', '==', true)
-        );
-        const snap = await getDocs(q);
-        const staff: Record<string, unknown>[] = snap.docs
-          .map((d): Record<string, unknown> => ({ id: d.id, ...d.data() }))
+        const res = await fetch('/api/v2/r/employees', {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-company-id': compCode,
+          },
+        });
+        if (!res.ok) {
+          console.error('Staff fetch error', res.statusText);
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        const rawStaff: Record<string, unknown>[] = Array.isArray(data)
+          ? data
+          : Array.isArray(data.rows)
+          ? data.rows
+          : Array.isArray(data.items)
+          ? data.items
+          : [];
+
+        const staff: Record<string, unknown>[] = rawStaff
+          .map((d): Record<string, unknown> => ({
+            id: d.id || d.member_id || d.employee_no,
+            user_name: d.name || d.user_name || '이름 없음',
+            name: d.name || d.user_name || '이름 없음',
+            rank: d.rank || '사원',
+            branch: d.branch || appUser?.branch || '',
+            role: d.role || 'member',
+            ...d,
+          }))
           .filter((s: Record<string, unknown>) => {
             if (s.id === appUser?.uid) return false;
             const sRank = (s.rank as RankType) || '사원';

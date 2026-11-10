@@ -23,6 +23,14 @@ export interface ApprovalFormData {
   onCancelled?: () => void;
   [key: string]: unknown;
 }
+function buildApprovalLineByAmount(amount: number) {
+  const line = [{ stepOrder: 1, approverRank: 'TIM_JANG', status: 'PENDING' }];
+  if (amount >= 5000000) line.push({ stepOrder: 2, approverRank: 'BU_JANG', status: 'PENDING' });
+  if (amount >= 30000000) line.push({ stepOrder: 3, approverRank: 'ISA', status: 'PENDING' });
+  if (amount >= 100000000) line.push({ stepOrder: 4, approverRank: 'DAE_PYO', status: 'PENDING' });
+  return line;
+}
+
 export async function createApprovalDocAction(
   formData: ApprovalFormData,
   approvalLine: ApprovalStep[],
@@ -45,9 +53,8 @@ export async function createApprovalDocAction(
     let payload: Record<string, unknown> | null = null;
 
     if (formData.is_enterprise_auto) {
-      const { buildApprovalLineByAmount } = await import('@/hooks/useWorkflowEngine');
       const amountNum = formData.amount ? Number(formData.amount) : 0;
-      const autoLine = buildApprovalLineByAmount(amountNum);
+      const autoLine = buildApprovalLineByAmount(amountNum) as unknown as ApprovalStep[];
       payload = {
         is_enterprise_auto: true, company_code: appUser.company_code,
         doc_title: formData.title || '엔터프라이즈 자동전결 기안', requester_uid: appUser.uid,
@@ -81,9 +88,36 @@ export async function createApprovalDocAction(
       };
     }
 
-    const res = await fetch("/api/approval/approve", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "CREATE", payload })
+    const docTypeMap: Record<string, string> = {
+      '기안서': 'GENERAL_DRAFT',
+      '휴가신청서': 'LEAVE_REQUEST',
+      '지출결의서': 'EXPENSE_REPORT',
+      '업무보고서': 'BUSINESS_REPORT',
+      '발주결재': 'PURCHASE_ORDER',
+      '계약승인요청': 'CONTRACT_APPROVAL',
+      '기타': 'OTHER',
+    };
+    const documentType = (formData.document_type as string) || docTypeMap[formData.doc_type || ''] || 'GENERAL_DRAFT';
+    const documentId = (formData.document_id as string) || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : '550e8400-e29b-41d4-a716-446655440000');
+    const amountKrw = formData.amount ? String(Math.round(Number(formData.amount))) : '0';
+    const idempKey = formData.idempotency_key || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'idemp-' + Date.now());
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "x-company-id": appUser.company_code,
+      "Idempotency-Key": idempKey,
+    };
+    const v2Body = {
+      document_type: documentType,
+      document_id: documentId,
+      amount_krw: amountKrw,
+      form_data: payload,
+      payload,
+    };
+
+    const res = await fetch("/api/v2/engines/approval/submit", {
+      method: "POST", headers,
+      body: JSON.stringify(v2Body)
     });
 
     const json = await res.json().catch(() => ({}));
@@ -96,9 +130,14 @@ export async function createApprovalDocAction(
           formData.onCancelled?.();
           return false;
         }
-        const retryRes = await fetch("/api/approval/approve", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "CREATE", payload: { ...payload, budget_override_request: true } })
+        const retryPayload = {
+          ...v2Body,
+          form_data: { ...payload, budget_override_request: true },
+          payload: { ...payload, budget_override_request: true },
+        };
+        const retryRes = await fetch("/api/v2/engines/approval/submit", {
+          method: "POST", headers,
+          body: JSON.stringify(retryPayload)
         });
         const retryJson = await retryRes.json().catch(() => ({}));
         if (!retryRes.ok) throw new Error(retryJson.error || t("기안 제출 실패"));
