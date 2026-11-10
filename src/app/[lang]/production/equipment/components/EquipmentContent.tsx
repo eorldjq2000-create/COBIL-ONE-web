@@ -19,7 +19,9 @@ import OeeRecordPanel from './OeeRecordPanel';
 export default function EquipmentContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const { mutate: createMwo } = useV2Mutation('maintenance-work-orders');
+  const { mutate: createMwo } = useV2Mutation('maintenance-work-orders', {
+    companyId: appUser?.company_code ?? undefined,
+  });
   const { equipments, loading, incrementShot, flushShots } = useEquipments();
 
   // 타발수 수동 입력 모달 상태
