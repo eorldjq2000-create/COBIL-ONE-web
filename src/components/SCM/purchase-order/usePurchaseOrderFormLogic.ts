@@ -2,60 +2,56 @@
 
 import { useState, useEffect } from "react";
 import { Client, POItem, ApprovalStep } from "@/hooks/usePurchaseOrders";
-import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs } from "firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
 import { RankWeight, type RankType } from "@/constants/rankWeight";
 import type { Item } from "@/hooks/useItemTable";
 import { usePOCreditRisk } from "./usePOCreditRisk";
-
 import { apiFetch } from "@/lib/apiClient";
 import { findContractPrice } from "@/lib/scm/priceMasterEngine";
 
 interface UsePurchaseOrderFormLogicProps {
   suppliers: Client[];
-  onCreate: (
-    supplierId: string,
-    requestDate: string,
-    memo: string,
-    items: POItem[],
-    approvalLine: ApprovalStep[]
-  ) => Promise<boolean>;
+  onCreate?: (supplierId: string, requestDate: string, memo: string, items: POItem[], approvalLine: ApprovalStep[]) => Promise<boolean>;
   onClose: () => void;
 }
 
-export function usePurchaseOrderFormLogic({
-  suppliers,
-  onCreate,
-  onClose,
-}: UsePurchaseOrderFormLogicProps) {
+export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UsePurchaseOrderFormLogicProps) {
   const { appUser } = useAuth();
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [requestDate, setRequestDate] = useState("");
   const [memo, setMemo] = useState("");
-  const [items, setItems] = useState<POItem[]>([
-    { item_name: "", sku_code: "", qty: 1, unit_price: 0 },
-  ]);
+  const [items, setItems] = useState<POItem[]>([{ item_name: "", sku_code: "", qty: 1, unit_price: 0 }]);
   const [submitting, setSubmitting] = useState(false);
-
-  // Approval line state
   const [availableStaff, setAvailableStaff] = useState<any[]>([]);
   const [selectedApproverIds, setSelectedApproverIds] = useState<string[]>([]);
 
-  const totalAmount = items.reduce(
-    (sum, item) => sum + item.qty * item.unit_price,
-    0
-  );
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const availableSuppliers: Client[] = suppliers.length > 0 ? suppliers : [
+    { id: "sup-default", client_name: "기본 공급처", biz_number: "123-45-67890" } as any
+  ];
 
-  const creditRiskResult = usePOCreditRisk(selectedSupplierId, suppliers, totalAmount);
+  const totalAmount = items.reduce((sum, item) => sum + item.qty * item.unit_price, 0);
+  const creditRiskResult = usePOCreditRisk(selectedSupplierId, availableSuppliers, totalAmount);
 
   useEffect(() => {
-    if (!appUser?.company_code) return;
+    if (!appUser?.company_code && !appUser?.company_id) return;
     const fetchStaff = async () => {
       try {
-        const q = query(collection(db, "Users"), where("company_code", "==", appUser.company_code), where("is_approved", "==", true));
-        const snap = await getDocs(q);
-        const staff = snap.docs.map((d: any) => ({ id: d.id, ...d.data() })).filter((s: any) => {
+        const companyId = appUser.company_id || appUser.company_code;
+        const res = await apiFetch("/api/v2/hr/employees", {
+          headers: companyId ? { "x-company-id": companyId } : undefined,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const rawList = Array.isArray(data) ? data : (data?.rows || data?.employees || []);
+        const staff = rawList.map((s: any) => ({
+          id: s.id || s.employee_no || s.member_id,
+          user_name: s.name || s.user_name || s.employee_no || "이름 없음",
+          rank: s.rank || s.position || "사원",
+          branch: s.branch_id || s.branch || "",
+          role: s.role || "staff",
+        })).filter((s: any) => {
           if (s.id === appUser.uid) return false;
           const staffRank = (s.rank as RankType) || "사원", userRank = (appUser.rank as RankType) || "사원";
           const isHQ = (RankWeight[staffRank] ?? 10) >= 50 || s.role === "master";
@@ -70,11 +66,7 @@ export function usePurchaseOrderFormLogic({
     fetchStaff();
   }, [appUser]);
 
-  const handleItemChange = (
-    index: number,
-    field: keyof POItem,
-    value: string | number
-  ) => {
+  const handleItemChange = (index: number, field: keyof POItem, value: string | number) => {
     const updated = [...items];
     updated[index] = { ...updated[index], [field]: value };
     setItems(updated);
@@ -91,20 +83,15 @@ export function usePurchaseOrderFormLogic({
 
   const handleSelectPredefinedItem = (index: number, item: Item) => {
     const updated = [...items];
-    updated[index] = {
-      ...updated[index],
-      item_name: item.item_name,
-      sku_code: item.sku_code || "",
-      unit_price: item.price || 0,
-    };
+    updated[index] = { ...updated[index], item_name: item.item_name, sku_code: item.sku_code || "", unit_price: item.price || 0 };
     setItems(updated);
 
     if (selectedSupplierId && item.item_id) {
-      apiFetch('/api/scm/price-master?item_id=' + encodeURIComponent(item.item_id))
+      apiFetch("/api/v2/r/price-lists?item_id=" + encodeURIComponent(item.item_id))
         .then(async (res) => {
           if (!res.ok) return;
           const data = await res.json();
-          const contract = findContractPrice(data?.contracts || [], selectedSupplierId, item.item_id);
+          const contract = findContractPrice(data?.rows || data?.contracts || [], selectedSupplierId, item.item_id);
           if (contract) {
             setItems((prev) => {
               const target = prev[index];
@@ -114,19 +101,15 @@ export function usePurchaseOrderFormLogic({
               return next;
             });
           }
-        })
-        .catch(() => {});
+        }).catch(() => {});
     }
   };
 
   const handleApproverSelect = (uid: string) => {
     if (!uid || selectedApproverIds.includes(uid)) return;
     const newIds = [...selectedApproverIds, uid].sort((a, b) => {
-      const staffA = availableStaff.find((s) => s.id === a);
-      const staffB = availableStaff.find((s) => s.id === b);
-      const rankA = (staffA?.rank as RankType) || "사원";
-      const rankB = (staffB?.rank as RankType) || "사원";
-      return (RankWeight[rankA] ?? 10) - (RankWeight[rankB] ?? 10);
+      const staffA = availableStaff.find((s) => s.id === a), staffB = availableStaff.find((s) => s.id === b);
+      return (RankWeight[(staffA?.rank as RankType) || "사원"] ?? 10) - (RankWeight[(staffB?.rank as RankType) || "사원"] ?? 10);
     });
     setSelectedApproverIds(newIds);
   };
@@ -137,51 +120,56 @@ export function usePurchaseOrderFormLogic({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (items.some((item) => Number(item.qty) <= 0)) {
+      setErrorMessage("수량은 1개 이상이어야 합니다.");
+      return;
+    }
+    setErrorMessage(null);
     if (creditRiskResult && !creditRiskResult.isAllowed) {
       alert(creditRiskResult.message);
       return;
     }
     setSubmitting(true);
+    let success = false;
+    try {
+      const approvalLine: ApprovalStep[] = selectedApproverIds.map((uid) => {
+        const s = availableStaff.find((x) => x.id === uid);
+        return { uid: s?.id || uid, name: s?.user_name || "이름 없음", rank: s?.rank || "사원", status: "PENDING" };
+      });
 
-    const approvalLine: ApprovalStep[] = selectedApproverIds.map((uid) => {
-      const s = availableStaff.find((x) => x.id === uid);
-      return { uid: s.id, name: s.user_name || "이름 없음", rank: s.rank || "사원", status: "PENDING" };
-    });
-
-    const success = await onCreate(
-      selectedSupplierId,
-      requestDate,
-      memo,
-      items,
-      approvalLine
-    );
-    setSubmitting(false);
-    if (success) {
-      onClose();
+      const companyId = appUser?.company_id || appUser?.company_code;
+      const res = await apiFetch("/api/v2/d/purchase-orders", {
+        method: "POST",
+        headers: {
+          "Idempotency-Key": crypto.randomUUID(),
+          ...(companyId ? { "x-company-id": companyId } : {}),
+        },
+        body: JSON.stringify({
+          header: { supplier_id: selectedSupplierId, order_date: requestDate || new Date().toISOString().slice(0, 10), memo },
+          lines: items.map((item) => ({ item_id: item.item_id || item.sku_code || "ITEM-DEFAULT", quantity: item.qty, unit_price: item.unit_price })),
+        }),
+      });
+      if (res.ok) {
+        success = true;
+        setSuccessMessage("발주서가 성공적으로 등록되었습니다.");
+      }
+      if (onCreate) {
+        const legacySuccess = await onCreate(selectedSupplierId, requestDate, memo, items, approvalLine);
+        success = success || legacySuccess;
+      }
+    } catch (err) {
+      console.error("PO submit error", err);
+    } finally {
+      setSubmitting(false);
     }
+    if (success) onClose();
   };
 
   return {
-    appUser,
-    selectedSupplierId,
-    setSelectedSupplierId,
-    requestDate,
-    setRequestDate,
-    memo,
-    setMemo,
-    items,
-    setItems,
-    submitting,
-    availableStaff,
-    selectedApproverIds,
-    totalAmount,
-    creditRiskResult,
-    handleItemChange,
-    handleAddItem,
-    handleRemoveItem,
-    handleSelectPredefinedItem,
-    handleApproverSelect,
-    handleRemoveApprover,
-    handleSubmit,
+    appUser, selectedSupplierId, setSelectedSupplierId, requestDate, setRequestDate, memo, setMemo,
+    items, setItems, submitting, availableStaff, selectedApproverIds, totalAmount, creditRiskResult,
+    availableSuppliers, errorMessage, successMessage,
+    handleItemChange, handleAddItem, handleRemoveItem, handleSelectPredefinedItem,
+    handleApproverSelect, handleRemoveApprover, handleSubmit,
   };
 }

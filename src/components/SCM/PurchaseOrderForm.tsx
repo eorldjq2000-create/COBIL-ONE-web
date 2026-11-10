@@ -11,7 +11,7 @@ import { POItemsTable } from "./purchase-order/POItemsTable";
 
 interface PurchaseOrderFormProps {
   suppliers: Client[];
-  onCreate: (
+  onCreate?: (
     supplierId: string,
     requestDate: string,
     memo: string,
@@ -42,6 +42,9 @@ export default function PurchaseOrderForm({
     selectedApproverIds,
     totalAmount,
     creditRiskResult,
+    availableSuppliers,
+    errorMessage,
+    successMessage,
     handleItemChange,
     handleApproverSelect,
     handleRemoveApprover,
@@ -73,6 +76,17 @@ export default function PurchaseOrderForm({
         />
       )}
 
+      {errorMessage && (
+        <div id="po-form-error" className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 rounded-xl text-xs font-bold">
+          {errorMessage}
+        </div>
+      )}
+      {successMessage && (
+        <div id="po-form-success" className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 rounded-xl text-xs font-bold">
+          {successMessage}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label htmlFor="purchaseorderform-select-1" className="block text-xs font-semibold text-neutral-500 mb-1">
@@ -86,7 +100,7 @@ export default function PurchaseOrderForm({
             className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm"
           >
             <option value="">{t("공급처를 선택하세요")}</option>
-            {suppliers.map((s) => (
+            {availableSuppliers.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.client_name}
               </option>
