@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { X, Send } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { v2List } from "@/lib/v2/client";
 import { useInspectionEntry } from "@/hooks/qms/useInspectionEntry";
 import type { QmsSpec } from "@/lib/qms/qmsSpecTypes";
@@ -28,6 +29,7 @@ export function QmsInspectionEntryModal({
   onRequestConcession,
 }: QmsInspectionEntryModalProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
   const confirm = useConfirm();
   const [spec, setSpec] = useState<QmsSpec | null>(null);
   const [specLoading, setSpecLoading] = useState(false);
@@ -35,9 +37,9 @@ export function QmsInspectionEntryModal({
   const [completedResult, setCompletedResult] = useState<Record<string, unknown> | null>(null);
 
   const itemData = (inspection?.item as Record<string, unknown>) || {};
-  const itemKey = String(itemData.sku_code || itemData.item_id || inspection?.item_code || "");
-  const rawLotSize = inspection?.lot_size;
-  const lotSize = rawLotSize !== undefined && rawLotSize !== null && rawLotSize !== "" ? Number(rawLotSize) : 0;
+  const itemKey = String(itemData.sku_code || itemData.item_id || inspection?.item_code || inspection?.quality_spec_id || inspection?.id || "");
+  const rawLot = inspection?.lot_size ?? inspection?.lotSize ?? (inspection?.lot as Record<string, unknown>)?.lot_size;
+  const lotSize = rawLot !== undefined && rawLot !== null && rawLot !== "" ? Number(rawLot) : 0;
   const inspectionId = String(inspection?.id || "");
 
   useEffect(() => {
@@ -46,9 +48,13 @@ export function QmsInspectionEntryModal({
     setSpecError(null);
     setCompletedResult(null);
 
-    v2List<any>('quality-specs', {})
+    const companyId = appUser?.company_code || (appUser as any)?.companyId;
+    v2List<any>('quality-specs', {}, { companyId })
       .then((data) => {
-        const found = (data.rows?.[0] as QmsSpec) || null;
+        const rows = data.rows || [];
+        const found = (inspection?.quality_spec_id
+          ? rows.find((r: any) => r.id === inspection.quality_spec_id) || rows[0]
+          : rows[0]) as QmsSpec || null;
         if (!found) {
           setSpecError(t("등록된 활성 검사 기준서가 없습니다. 기준서 관리 탭에서 먼저 기준서를 등록해 주세요."));
         }
@@ -56,7 +62,7 @@ export function QmsInspectionEntryModal({
       })
       .catch(() => setSpecError(t("기준서 조회 중 오류가 발생했습니다.")))
       .finally(() => setSpecLoading(false));
-  }, [isOpen, itemKey]);
+  }, [isOpen, itemKey, appUser, inspection?.quality_spec_id, t]);
 
   const { samples, notes, setNotes, initSamples, updateCell, preview, submitting, executeInspection } =
     useInspectionEntry(inspectionId, spec, lotSize, onCompleted);

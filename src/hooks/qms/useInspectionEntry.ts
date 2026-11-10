@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useCallback } from "react";
 import { judgeBySpec } from "@/lib/qms/judgeBySpec";
-import { apiFetch } from "@/lib/apiClient";
+import { v2Mutate } from "@/lib/v2/client";
+import { useAuth } from "@/contexts/AuthContext";
 import type { QmsSpec, QmsJudgeResult } from "@/lib/qms/qmsSpecTypes";
 
 export function useInspectionEntry(
@@ -11,6 +12,7 @@ export function useInspectionEntry(
   lotSize: number,
   onSuccess?: () => void
 ) {
+  const { appUser } = useAuth();
   const sampleCount = useMemo(() => {
     if (!spec) return 0;
     try {
@@ -88,23 +90,20 @@ export function useInspectionEntry(
         return cleaned;
       });
 
-      const res = await apiFetch(`/api/qms/inspections/${inspectionId}/execute`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          spec_id: spec.id,
-          samples: numericProcessed,
-          notes,
-        }),
-      });
+      const companyId = appUser?.company_code || (appUser as any)?.companyId;
+      const data = await v2Mutate<Record<string, unknown>>(
+        `/api/v2/qms/inspections/${inspectionId}/execute`,
+        {
+          companyId,
+          method: "POST",
+          body: JSON.stringify({
+            spec_id: spec.id,
+            samples: numericProcessed,
+            notes,
+          }),
+        }
+      );
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const err = new Error(data.error || "검사 판정 전송 실패");
-        (err as { code?: string; active_spec_id?: string }).code = data.code;
-        (err as { code?: string; active_spec_id?: string }).active_spec_id = data.active_spec_id;
-        throw err;
-      }
       onSuccess?.();
       return data;
     } finally {
