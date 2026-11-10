@@ -10,8 +10,8 @@ import ModalPortal from "@/components/common/ModalPortal";
 interface UnreceivedReportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  orders: PurchaseOrder[];
-  getPOItems: (orderId: string) => Promise<POItem[]>;
+  orders?: PurchaseOrder[];
+  getPOItems?: (orderId: string) => Promise<POItem[]>;
 }
 
 export default function UnreceivedReportModal({
