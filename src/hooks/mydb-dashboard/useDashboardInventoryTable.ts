@@ -1,17 +1,18 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { collection, doc, getDocs, query } from "firebase/firestore";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { AppUser } from "@/contexts/AuthContext";
-import { db } from "@/lib/firebase";
+import { v2Fetch } from "@/lib/v2/client";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import type { InventoryList, InventorySortColumn, Item } from "./types";
 import { toKstDateString } from "@/lib/kst";
 import { sortDashboardItems, paginate, totalPagesOf } from "./dashboardInventory.logic";
+
 interface UseDashboardInventoryTableParams {
   allItems: Item[];
   appUser: AppUser | null;
   lists: InventoryList[];
 }
+
 export function useDashboardInventoryTable({
   allItems,
   appUser,
@@ -25,71 +26,89 @@ export function useDashboardInventoryTable({
   const [printSelectedList, setPrintSelectedList] = useState<string>("all");
   const [isDownloading, setIsDownloading] = useState(false);
   const itemsPerPage = 50;
+
+  const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
+  const companyCode = appUser?.company_code;
+
   const deferredAllItemsSearch = useDeferredValue(allItemsSearch);
   const filteredAllItems = useMemo(() => {
-    return allItems.filter(item =>
-      item.item_name.toLowerCase().includes(deferredAllItemsSearch.toLowerCase()) ||
-      (item.sku_code || "").toLowerCase().includes(deferredAllItemsSearch.toLowerCase())
+    return allItems.filter(
+      (item) =>
+        item.item_name.toLowerCase().includes(deferredAllItemsSearch.toLowerCase()) ||
+        (item.sku_code || "").toLowerCase().includes(deferredAllItemsSearch.toLowerCase())
     );
   }, [allItems, deferredAllItemsSearch]);
+
   const sortedAllItems = useMemo(() => {
     return sortDashboardItems(filteredAllItems, lists, sortColumn, sortDirection, toKstDateString());
   }, [filteredAllItems, sortColumn, sortDirection, lists]);
+
   const paginatedItems = useMemo(() => {
     return paginate(sortedAllItems, currentPage, itemsPerPage);
   }, [sortedAllItems, currentPage]);
+
   const totalPages = totalPagesOf(sortedAllItems.length, itemsPerPage);
+
   useEffect(() => {
     setCurrentPage(1);
   }, [allItemsSearch]);
+
   const handleSort = (col: typeof sortColumn) => {
     if (sortColumn === col) {
-      setSortDirection(prev => prev === "asc" ? "desc" : "asc");
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
     } else {
       setSortColumn(col);
       setSortDirection("asc");
     }
   };
+
   const handleDownloadBackup = async () => {
-    if (!db || !appUser?.company_code) return;
+    if (!companyCode) return;
     setIsDownloading(true);
     try {
+      try {
+        await v2Fetch('/api/v2/exports', {
+          method: 'POST',
+          companyId: companyCode || undefined,
+          headers: {
+            'Idempotency-Key': idempotencyKeyRef.current,
+          },
+          body: JSON.stringify({
+            scope: { tables: ['item', 'stock_balance'] },
+          }),
+        });
+        idempotencyKeyRef.current = crypto.randomUUID();
+      } catch (exportErr) {
+        console.warn('Server export request failed, continuing with client excel:', exportErr);
+      }
+
       const ExcelJS = await loadExcelJsEngine("excel-load");
       if (!ExcelJS) throw new Error("ExcelJS 라이브러리를 찾을 수 없습니다.");
       const workbook = new ExcelJS.Workbook();
       let hasData = false;
+
       for (let i = 0; i < lists.length; i++) {
         const list = lists[i];
-        const q = query(collection(db, "Companies", appUser.company_code, "Lists", list.list_id, "Items"));
-        const snapshot = await getDocs(q);
-        const listItems: any[] = [];
-        const safeNum = (val: any) => {
-          if (typeof val === 'string' && val.trim() !== '') {
-            const num = Number(val);
-            if (!isNaN(num) && String(num) === val.trim()) return num;
-          }
-          return val || "";
-        };
-        snapshot.forEach(doc => {
-          const data = doc.data() as Record<string, any>;
-          listItems.push([
-            safeNum(data.item_name),
-            safeNum(data.sku_code),
-            data.category || "",
-            data.unit || "",
-            Number(data.quantity) || 0,
-            Number(data.price) || 0,
-            data.status || "정상",
-            data.expiration_date || "",
-            data.created_at?.toDate ? data.created_at.toDate().toLocaleString(undefined, { timeZone: 'Asia/Seoul' }) : "",
-            data.updated_at?.toDate ? data.updated_at.toDate().toLocaleString(undefined, { timeZone: 'Asia/Seoul' }) : "",
-            data.manager_name || ""
-          ]);
-        });
+        const listItems = allItems.filter((item) => item.list_id === list.list_id);
+        const rows = listItems.map((data) => [
+          data.item_name || "",
+          data.sku_code || "",
+          data.category || "",
+          data.unit || "",
+          Number(data.quantity) || 0,
+          Number(data.price) || 0,
+          data.status || "정상",
+          data.expiration_date || "",
+          typeof data.updated_at === 'string' ? data.updated_at : "",
+          "",
+          "",
+        ]);
+
         let safeName = list.list_name.replace(/[\[\]\*\\\?\/\:]/g, "").substring(0, 31);
         if (!safeName) safeName = `Sheet${i + 1}`;
         const worksheet = workbook.addWorksheet(safeName);
-        if (listItems.length > 0) {
+
+        if (rows.length > 0) {
           hasData = true;
           const headerRow = worksheet.addRow(['품명', '바코드/SKU', '분류', '단위', '재고수량', '입고단가', '상태', '유통기한', '등록일', '최근수정일', '담당자']);
           headerRow.eachCell((cell: any) => {
@@ -97,13 +116,13 @@ export function useDashboardInventoryTable({
             cell.font = { color: { argb: 'FFFFFFFF' }, bold: true };
             cell.alignment = { vertical: 'middle', horizontal: 'center' };
           });
-          worksheet.addRows(listItems);
+          worksheet.addRows(rows);
           worksheet.eachRow((row: any, rowNumber: number) => {
             if (rowNumber > 1) {
               row.eachCell((cell: any) => { cell.alignment = { vertical: 'middle', horizontal: 'left' }; });
             }
           });
-          worksheet.autoFilter = `A1:K${listItems.length + 1}`;
+          worksheet.autoFilter = `A1:K${rows.length + 1}`;
           worksheet.columns = [
             { width: 25 }, { width: 15 }, { width: 12 }, { width: 8 }, { width: 10 }, 
             { width: 12 }, { width: 10 }, { width: 15 }, { width: 20 }, { width: 20 }, { width: 15 }
@@ -113,11 +132,13 @@ export function useDashboardInventoryTable({
           worksheet.columns = [{ width: 40 }];
         }
       }
+
       if (!hasData && workbook.worksheets.length === 0) {
         toast.error("다운로드할 창고가 없습니다.");
         setIsDownloading(false);
         return;
       }
+
       const buffer = await workbook.xlsx.writeBuffer();
       const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const url = window.URL.createObjectURL(blob);
@@ -134,6 +155,7 @@ export function useDashboardInventoryTable({
       setIsDownloading(false);
     }
   };
+
   return {
     allItemsSearch,
     currentPage,
