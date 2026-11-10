@@ -3,26 +3,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { v2Fetch } from '@/lib/v2/client';
 import { useV2List } from '@/hooks/v2/useV2List';
 import { formatKrw, formatVarianceKrw } from './costFormatters';
 
 interface CostRunSummary {
-  id: string;
-  document_no: string;
-  status: string;
-  total_actual_cost_krw: string;
-  total_standard_cost_krw: string;
-  total_variance_krw: string;
+  id: string; document_no: string; status: string;
+  total_actual_cost_krw: string; total_standard_cost_krw: string; total_variance_krw: string;
 }
 
 interface CostComponentRow {
-  id: string;
-  item_id: string | null;
-  component_type: string;
-  amount_krw: string;
-  standard_amount_krw?: string;
-  variance_amount_krw?: string;
+  id: string; item_id: string | null; component_type: string; amount_krw: string;
+  standard_amount_krw?: string; variance_amount_krw?: string;
 }
 
 const formatAmount = (val?: string | null, variance = false): string => {
@@ -37,6 +30,8 @@ const formatAmount = (val?: string | null, variance = false): string => {
 
 export function MonthlyActualTab() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code || undefined;
   const { data: rawItems } = useV2List<{ id: string; name: string }>('items');
   const items = (rawItems || []) as Array<{ id: string; name: string }>;
   const itemMap = new Map(items.map((i) => [i.id, i.name]));
@@ -52,14 +47,14 @@ export function MonthlyActualTab() {
     setLoading(true);
     setError(null);
     try {
-      const list = await v2Fetch<{ rows: CostRunSummary[] }>(`/api/v2/engines/costing?month=${targetMonth}`);
+      const list = await v2Fetch<{ rows: CostRunSummary[] }>(`/api/v2/engines/costing?month=${targetMonth}`, { companyId });
       if (!list.rows || list.rows.length === 0) {
         setRunHead(null);
         setComponents([]);
         return;
       }
       const first = list.rows[0];
-      const detail = await v2Fetch<{ run: CostRunSummary; components: CostComponentRow[] }>(`/api/v2/engines/costing/${first.id}`);
+      const detail = await v2Fetch<{ run: CostRunSummary; components: CostComponentRow[] }>(`/api/v2/engines/costing/${first.id}`, { companyId });
       setRunHead(detail.run);
       setComponents(detail.components || []);
     } catch (err: unknown) {
@@ -69,7 +64,7 @@ export function MonthlyActualTab() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [companyId, t]);
 
   useEffect(() => {
     fetchRun(month);
@@ -80,6 +75,7 @@ export function MonthlyActualTab() {
     try {
       await v2Fetch('/api/v2/engines/costing/run', {
         method: 'POST',
+        companyId,
         body: JSON.stringify({ month }),
       });
       toast.success(t('월 실제원가 계산이 완료되었습니다.'));

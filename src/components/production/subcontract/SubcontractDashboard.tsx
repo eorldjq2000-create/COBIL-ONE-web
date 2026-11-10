@@ -22,6 +22,7 @@ interface SubcontractOrderRow {
   subcontractor_id: string;
   order_date: string;
   status: string;
+  row_version?: number | string;
 }
 
 interface PartyRow {
@@ -60,6 +61,7 @@ export function SubcontractDashboard() {
       subcontractor_name: partyMap.get(row.subcontractor_id) || row.subcontractor_id,
       order_date: row.order_date,
       status: (row.status as SubcontractOrderStatus) || 'DRAFT',
+      row_version: row.row_version ?? '1',
     }));
   }, [orderData, partyData]);
 
