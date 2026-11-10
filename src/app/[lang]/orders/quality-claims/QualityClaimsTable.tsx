@@ -45,7 +45,7 @@ export function QualityClaimsTable({
                 className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 cursor-pointer transition-colors"
               >
                 <td className="px-6 py-4 font-mono font-semibold text-slate-800 dark:text-slate-100">
-                  CLM-{claim.id.slice(0, 8).toUpperCase()}
+                  {claim.claim_no || `CLM-${claim.id.slice(0, 8).toUpperCase()}`}
                 </td>
                 <td className="px-6 py-4 font-mono">{claim.order_number}</td>
                 <td className="px-6 py-4 font-semibold">{claim.item_name}</td>
@@ -56,7 +56,7 @@ export function QualityClaimsTable({
                       ? "bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20"
                       : "bg-rose-50 text-rose-600 border-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20"
                   }`}>
-                    {claim.status === "RESOLVED" ? "해결 완료" : "심사 대기중"}
+                    {claim.status === "RESOLVED" ? t("해결 완료") : t("심사 대기중")}
                   </span>
                 </td>
               </tr>
