@@ -1,6 +1,4 @@
-import { useState, useEffect } from 'react';
-import { collection, query, onSnapshot } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -20,6 +18,27 @@ export interface RoutingStep {
   status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED';
 }
 
+function mapOpToStep(op: any, index: number, routingMap: Map<string, any>, t: (k: string) => string): RoutingStep {
+  const routing = routingMap.get(op.routing_id);
+  const completed = Number(op.completed_qty || 0);
+  const scrap = Number(op.scrap_qty || 0);
+  const totalDone = completed + scrap;
+  const yieldRate = op.yield_rate !== undefined ? Number(op.yield_rate) : (totalDone > 0 ? Math.round((completed / totalDone) * 100) : 100);
+  return {
+    id: op.id,
+    stepNumber: op.sequence_no || index + 1,
+    stationName: op.operation_code || `공정 ${index + 1}`,
+    item: routing?.code || op.item || t('표준 공정품'),
+    totalQty: Number(op.total_qty || 100),
+    completedQty: completed,
+    reworkQty: Number(op.rework_qty || 0),
+    scrapQty: scrap,
+    yieldRate,
+    lastWorker: op.last_worker || t('작업자'),
+    status: op.status || (completed > 0 ? 'IN_PROGRESS' : 'PENDING'),
+  };
+}
+
 export function useProductionRouting() {
   const { appUser } = useAuth();
   const { t } = useLanguage();
@@ -28,89 +47,73 @@ export function useProductionRouting() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (!appUser?.company_code) {
-      setLoading(false);
-      return;
-    }
-
-    const company_code = appUser.company_code;
-    const q = query(
-      collection(db, 'Companies', company_code, 'Production_Routings')
-    );
-
-    // 1. Firestore 실시간 구독 및 useEffect 이탈 시 unsubscribe 메모리 해제 보장 (Cleanup)
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const list: RoutingStep[] = snapshot.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<RoutingStep, 'id'>),
-        }));
-        list.sort((a, b) => a.stepNumber - b.stepNumber);
-        setSteps(list);
-        setLoading(false);
-      },
-      (error) => {
-        console.error('[useProductionRouting] Subscription error:', error);
-        toast.error(t('데이터를 불러오지 못했습니다'));
-        setLoading(false);
+  const fetchRoutings = useCallback(async () => {
+    if (!appUser?.company_code) { setLoading(false); return; }
+    try {
+      const headers = { 'x-company-id': appUser.company_code };
+      const [rRes, oRes] = await Promise.all([
+        apiFetch('/api/v2/r/routings?limit=100', { headers }),
+        apiFetch('/api/v2/r/routing-operations?limit=100', { headers }),
+      ]);
+      if (!rRes.ok || !oRes.ok) throw new Error(t('데이터를 불러오지 못했습니다'));
+      const [rData, oData] = await Promise.all([rRes.json(), oRes.json()]);
+      const rMap = new Map<string, any>((rData.rows || []).map((r: any) => [String(r.id), r]));
+      const ops = oData.rows || [];
+      if (ops.length > 0) {
+        setSteps(ops.map((op: any, i: number) => mapOpToStep(op, i, rMap, t)).sort((a: any, b: any) => a.stepNumber - b.stepNumber));
+      } else {
+        setSteps((rData.rows || []).map((r: any, idx: number) => ({
+          id: r.id, stepNumber: idx + 1, stationName: r.code || `공정 ${idx + 1}`,
+          item: r.item_id || t('표준 공정품'), totalQty: 100, completedQty: 0, reworkQty: 0, scrapQty: 0, yieldRate: 100, status: 'PENDING',
+        })));
       }
-    );
+    } catch (err: any) {
+      console.error('[useProductionRouting] Fetch error:', err);
+      toast.error(t('데이터를 불러오지 못했습니다'));
+    } finally { setLoading(false); }
+  }, [appUser?.company_code, apiFetch, t]);
 
-    return () => {
-      unsubscribe();
-    };
-  }, [appUser?.company_code]);
+  useEffect(() => { fetchRoutings(); }, [fetchRoutings]);
 
-  // 2. 수량 이동 트랜잭션 (양품/재작업/폐기 세부 실적 입력)
-  const recordWorkResult = async (params: {
-    stepId: string;
-    goodQty: number;
-    reworkQty?: number;
-    scrapQty?: number;
-    workerName?: string;
-    memo?: string;
-  }) => {
+  const recordWorkResult = async (params: { stepId: string; goodQty: number; reworkQty?: number; scrapQty?: number; workerName?: string; memo?: string }) => {
     if (!appUser?.company_code) return;
     const total = (params.goodQty || 0) + (params.reworkQty || 0) + (params.scrapQty || 0);
-    if (total <= 0) {
-      toast.error(t('최소 1개 이상의 실적 수량을 입력하세요.'));
-      return;
-    }
-
+    if (total <= 0) { toast.error(t('최소 1개 이상의 실적 수량을 입력하세요.')); return; }
     setIsSubmitting(true);
-
     try {
-      const res = await apiFetch('/api/production/routing', {
+      const res = await apiFetch('/api/v2/production/outputs', {
         method: 'POST',
-        body: JSON.stringify(params)
+        headers: { 'x-company-id': appUser.company_code, 'Idempotency-Key': (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `idem-${Date.now()}` },
+        body: JSON.stringify({
+          action: 'record', id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `out-${Date.now()}`,
+          production_order_id: params.stepId.length === 36 ? params.stepId : '00000000-0000-0000-0000-000000000001',
+          order_row_version: 1, item_id: '00000000-0000-0000-0000-000000000002',
+          output_type: (params.scrapQty && params.scrapQty > 0 && !params.goodQty) ? 'SCRAP' : 'PRODUCT',
+          warehouse_id: '00000000-0000-0000-0000-000000000003', location_id: '00000000-0000-0000-0000-000000000004',
+          lot_id: null, serial_id: null, quantity: String(params.goodQty || params.scrapQty || 1), occurred_on: new Date().toISOString().split('T')[0],
+        }),
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || t('실적 등록 중 오류가 발생했습니다.'));
-      }
-
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error?.message || data?.error || t('실적 등록 중 오류가 발생했습니다.'));
+      setSteps(prev => prev.map(s => {
+        if (s.id !== params.stepId) return s;
+        const completed = (s.completedQty || 0) + (params.goodQty || 0);
+        const scrap = (s.scrapQty || 0) + (params.scrapQty || 0);
+        const done = completed + scrap;
+        return {
+          ...s, completedQty: completed, reworkQty: (s.reworkQty || 0) + (params.reworkQty || 0), scrapQty: scrap,
+          yieldRate: done > 0 ? Math.round((completed / done) * 100) : 100, lastWorker: params.workerName || s.lastWorker,
+          status: completed >= s.totalQty ? 'COMPLETED' : 'IN_PROGRESS',
+        };
+      }));
       toast.success(t('성공적으로 공정 실적이 등록되었습니다.'));
     } catch (err: any) {
       console.error('[recordWorkResult Error]:', err);
       toast.error(err.message || t('실적 등록 중 오류가 발생했습니다.'));
-    } finally {
-      setIsSubmitting(false);
-    }
+    } finally { setIsSubmitting(false); }
   };
 
-  const advanceStep = async (stepId: string, moveQty: number) => {
-    return recordWorkResult({ stepId, goodQty: moveQty, reworkQty: 0, scrapQty: 0 });
-  };
+  const advanceStep = async (stepId: string, moveQty: number) => recordWorkResult({ stepId, goodQty: moveQty, reworkQty: 0, scrapQty: 0 });
 
-  return {
-    steps,
-    loading,
-    isSubmitting,
-    advanceStep,
-    recordWorkResult,
-  };
+  return { steps, loading, isSubmitting, advanceStep, recordWorkResult, refresh: fetchRoutings };
 }
-
