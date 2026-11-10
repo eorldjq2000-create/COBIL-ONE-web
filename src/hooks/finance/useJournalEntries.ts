@@ -1,115 +1,93 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useApiClient } from '@/lib/apiClient';
-import { db } from '@/lib/firebase';
-import { collection, query, orderBy, onSnapshot, limit, startAfter } from 'firebase/firestore';
-import { subscribeScoped, getScopedDocs, getClientBranchScope } from '@/lib/branch/clientScope';
 import { useJournalOcr } from './journal/useJournalOcr';
 import { useJournalApi } from './journal/useJournalApi';
 
 export const useJournalEntries = () => {
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
-  
+
   const [entries, setEntries] = useState<any[]>([]);
-  const [lastVisible, setLastVisible] = useState<any>(null);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   const { isUploading, handleFileUpload, runOcrScan } = useJournalOcr({
     company_code: appUser?.company_code ?? undefined,
-    apiFetch
+    apiFetch,
   });
 
   const {
     apiEntries,
     setApiEntries,
     isLoadingApi,
-    loadEntries,
+    loadEntries: baseLoadEntries,
     uploadJournalEntries,
-    handleStatusChange
+    handleStatusChange,
   } = useJournalApi({
     company_code: appUser?.company_code ?? undefined,
-    apiFetch
+    apiFetch,
   });
 
-  // 🚀 [Phase 6] 100건 제한 룰에 맞춘 limit(50) 쿼리 및 최초 구독
-  useEffect(() => {
+  // v2 API를 통한 전표 목록 로드
+  const loadEntries = useCallback(async () => {
     if (!appUser?.company_code) return;
-    
-    const q = query(
-      collection(db, 'Companies', appUser.company_code, 'JournalEntries'),
-      orderBy('created_at', 'desc'),
-      limit(50)
-    );
-    
-    const unsubscribe = subscribeScoped(
-      q,
-      (snapshot) => {
-        const data = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
-        setEntries(data);
-        if (snapshot.docs.length > 0) {
-          setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
-        }
-        setHasMore(snapshot.docs.length === 50);
-      },
-      undefined,
-      { orderBy: 'created_at', direction: 'desc', limit: 50 }
-    );
-    
-    return () => unsubscribe();
-  }, [appUser]);
-
-  // 🚀 [Phase 6] 무한 스크롤 / Load More 커서 페이지네이션
-  const loadMore = async () => {
-    if (!appUser?.company_code || !lastVisible || !hasMore || isLoadingMore) return;
-    
-    const scope = getClientBranchScope();
-    if (scope !== 'ALL' && scope.length > 28) {
-      console.warn("다중 지점(28개 초과) 커서 쿼리는 지원되지 않아 첫 페이지만 유지합니다.");
-      setHasMore(false);
-      return;
+    try {
+      const res = await apiFetch('/api/v2/journal-entries');
+      if (res.ok) {
+        const data = await res.json();
+        const items = data.items || data.entries || [];
+        setEntries(items);
+        setApiEntries(items);
+        setHasMore(items.length >= 50);
+      }
+    } catch (err) {
+      console.error('Failed to load v2 journal entries:', err);
     }
+  }, [appUser?.company_code, apiFetch, setApiEntries]);
 
+  // 최초 로드
+  useEffect(() => {
+    loadEntries();
+  }, [loadEntries]);
+
+  // 무한 스크롤 / Load More
+  const loadMore = useCallback(async () => {
+    if (!appUser?.company_code || !hasMore || isLoadingMore) return;
     setIsLoadingMore(true);
     try {
-      const nextQ = query(
-        collection(db, 'Companies', appUser.company_code, 'JournalEntries'),
-        orderBy('created_at', 'desc'),
-        startAfter(lastVisible),
-        limit(50)
-      );
-      
-      const snapshot = await getScopedDocs(nextQ, { orderBy: 'created_at', direction: 'desc', limit: 50 });
-      const data = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
-      
-      setEntries(prev => {
-        const newEntries = [...prev];
-        data.forEach(item => {
-          if (!newEntries.some(e => e.id === item.id)) {
-            newEntries.push(item);
-          }
+      const lastEntry = entries[entries.length - 1];
+      const toDate = lastEntry?.posting_date || lastEntry?.date;
+      const url = toDate
+        ? `/api/v2/journal-entries?to=${encodeURIComponent(toDate)}`
+        : '/api/v2/journal-entries';
+
+      const res = await apiFetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        const items = data.items || data.entries || [];
+        setEntries(prev => {
+          const existingIds = new Set(prev.map(e => e.id));
+          const appended = items.filter((item: any) => !existingIds.has(item.id));
+          return [...prev, ...appended];
         });
-        return newEntries;
-      });
-      
-      if (snapshot.docs.length > 0) {
-        setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
+        setHasMore(items.length >= 50);
+      } else {
+        setHasMore(false);
       }
-      setHasMore(snapshot.docs.length === 50);
     } catch (err) {
-      console.error("Load more failed", err);
+      console.error('Load more v2 journal entries failed:', err);
     } finally {
       setIsLoadingMore(false);
     }
-  };
+  }, [appUser?.company_code, hasMore, isLoadingMore, entries, apiFetch]);
 
   return {
     entries,
     apiEntries,
     setApiEntries,
     isLoadingApi,
-    loadEntries,
+    loadEntries: baseLoadEntries,
     uploadJournalEntries,
     runOcrScan,
     isUploading,
@@ -118,6 +96,6 @@ export const useJournalEntries = () => {
     loadMore,
     handleFileUpload,
     handleStatusChange,
-    appUser
+    appUser,
   };
 };
