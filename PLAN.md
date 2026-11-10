@@ -1,43 +1,29 @@
 ---
-intent: "PGR24-ISCR — '준비 중'으로 막힌 재고 입출고 생성 화면과 지점 간 이동 화면을 기존 v2 재고 API 로 실제 연결하고, 시스템설정 메뉴를 권한 있는 사람에게만 보이게 한다(핵심 경로 E2E 3종의 전제)."
+intent: "PGR36-FIX6 — 합류 레인 PG 실패 4건 중 시험이 틀린 3건을 새 동작에 맞게 고친다(서버는 고치지 않는다): ① 채용 확정은 좌석·신원 기능 합류 전까지 서버가 일부러 503 으로 막는데 시험 하나가 200 을 기대, ② 설비 가동률은 다른 레인이 실제로 구현했는데 시험이 옛 503 을 기대, ③ A/S 배정 전이 시험이 존재하지 않는 입력 형식과 허용되지 않는 전이를 보냄."
 risk: medium
-bundle: "핵심 경로 E2E(stock-flow·branch-transfer·login-menu)가 기다리는 화면 3건을 한 계약으로."
+bundle: "PG 시험 오기 3건 — 모두 클로드가 원인 확정(조사 에이전트 실행 재현), 서버 변경 없음."
 owns:
-  - "src/utils/permissions/**"
-  - "src/locales/en.json"
-  - "src/locales/ko.json"
-  - src/components/warehouse/TransactionsContent.tsx
-  - src/components/warehouse/BranchTransferContent.tsx
-  - src/components/warehouse/StockMovementForm*.tsx
-  - src/components/warehouse/BranchTransferForm*.tsx
-  - src/components/warehouse/__tests__/**
-  - src/hooks/warehouse/**
-  - src/components/sidebar/SidebarFooterNav.tsx
-  - src/components/sidebar/__tests__/**
-  - src/i18n/**
-  - REPORT_PGR24-ISCR.md
-owns_source: "클로드 확인(11-09 20:30) — TransactionsContent.tsx:9 와 BranchTransferContent.tsx:12 가 WarehousePending('준비 중')만 그림. 서버 POST /api/v2/inventory/movements(src/app/api/v2/inventory/movements/route.ts:5)·stock-receipts 존재. SidebarFooterNav.tsx:68-79 가 시스템설정 메뉴를 권한 확인 없이 그림(E2E 검수). 핵심 경로 E2E 시험 tests/e2e/critical(레인 pgr22-e2ecp)의 기대 실패 지점 stock-flow:28·branch-transfer:16·login-menu:23."
-verify: "npx tsc --noEmit && npx vitest run && npx vitest run -c vitest.ui.config.mts"
-attempt: 2
-prior_failure:
-  - "1차: v2Mutate 에 companyId 를 안 넘겨 실서버 400 — UI 시험이 x-company-id 를 단언하지 않아 거짓 통과. i18n 키를 import 안 되는 새 파일(src/i18n/warehouseMessages.ts)에 넣음 — 실제 사전은 src/locales/*.json. 시스템설정 메뉴가 hasPermission 대신 역할 직접 비교."
+  - "tests/pg/w4_h_recruiting.test.ts"
+  - "tests/pg/w4_n_shift_equipment.test.ts"
+  - "tests/pg/w4_service_tickets.test.ts"
+  - "REPORT_PGR36-FIX6.md"
+owns_source: "클로드 확인(11-10 20:55) — 합류 레인 pgr35-all 에서 4건 재현. ① src/server/hr/w4/recruitingActions.ts:27-28 이 좌석(B)·신원(C) 합류 전까지 dependencyUnavailable('RECRUITING_HIRE_SEATS') 로 의도적으로 막음(PGR18-HSB 부터). 같은 시험 파일 :147-156 은 503 W4_RECRUITING_HIRE_SEATS_UNAVAILABLE 을 기대하고 통과, :182-190 은 aal2 로 200 을 기대(PGR34-HU5 커밋 a6a56a75). ② src/app/api/v2/production/equipment/route.ts:31-42 가 kpi 모드를 실제 계산(PGR33-NS 4c86d272), tests/pg/w4_n_shift_equipment.test.ts:105-106 은 옛 503 EQUIPMENT_KPI_BASIS_NOT_INTEGRATED 를 기대. 계산식 src/server/production/w4/equipment.ts:130-140 calculateEquipmentOee, 계획 시간 route.ts:34 days 계산. ③ tests/pg/w4_service_tickets.test.ts:54-60 이 본문 target_status 를 보내지만 src/app/api/v2/r/[resource]/[id]/transition/route.ts:19-24 는 from·to 엄격 스키마, 전이표 src/server/resources/domains/groupware_service_service.ts:87-93 은 RECEIVED 에서 TRIAGED 를 거쳐 ASSIGNED."
+verify: "npx tsc --noEmit && npx vitest run -c vitest.pg.config.mts tests/pg/w4_h_recruiting.test.ts tests/pg/w4_n_shift_equipment.test.ts"
+attempt: 1
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 설계 문서는 읽지 마라. 비밀값 출력 금지.
-**기능을 지우거나 503 으로 바꾸거나 시험 경로를 피하게 해서 통과시키는 것 금지(사장님 지시). 서버 API 는 바꾸지 마라 — 화면을 기존 API 에 맞춘다. API 가 부족하면 파일:줄과 필요한 것을 REPORT 에 적고 그 부분만 남긴다.**
+포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 비밀값 출력 금지.
+**서버 코드 수정 금지. 시험 삭제·skip·todo 금지, 단언 수 줄이기 금지. 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
 
 ## 할 일
-1. **실패하는 UI 시험 먼저**(src/components/warehouse/__tests__, src/components/sidebar/__tests__): (a) 입출고 화면에서 품목·창고·수량·유형(입고/출고) 입력 → 저장 버튼 → POST /api/v2/inventory/movements 가 멱등키 헤더와 함께 1회 호출되고 성공 후 목록이 다시 불러와진다, 수량 0·음수·빈 품목은 전송하지 않는다 (b) 지점 이동 화면에서 출발·도착 지점·품목·수량 입력 → 1회 호출, 같은 지점 선택은 막는다, 연타해도 1회 (c) 시스템설정 메뉴는 설정 권한이 없는 지점 직원에게 안 보이고 회사 관리자에게 보인다.
-2. 화면 구현: 역할·라벨로 찾을 수 있게(label 연결, button 이름) 하고, i18n 사전(ko·en)에 문구 추가. 엑셀 붙여넣기·오프라인 동기화는 이번 범위 밖 — 그 부분만 '준비 중' 안내를 남기되 입력 폼은 실제로 동작해야 한다.
-3. 메뉴 권한은 기존 권한 훅(사이드바의 다른 메뉴가 쓰는 것)을 재사용. 서버가 막는 것과 별개로 화면에서도 숨긴다.
-4. 검증: verify 원문 요약 줄을 REPORT 최종 검증 절에. 가능하면 레인 A:/lanes/pgr22-e2ecp 의 tests/e2e/critical 3 spec 이 이 화면에서 어디까지 가는지 메모(실행 환경이 없으면 미실행으로).
+1. **채용 확정(tests/pg/w4_h_recruiting.test.ts:182-190).** aal2 토큰으로 hire 를 부르는 단언을 `expect(hireRes.status).toBe(503)` 과 `error.code === 'W4_RECRUITING_HIRE_SEATS_UNAVAILABLE'` 로 바꾸고, 부수 효과 0 단언을 더한다: 지원서(application) 행의 단계·row_version 이 호출 전과 같다, 사번 'EMP_HIRED_01' 직원 행이 생기지 않았다. 시험 제목은 '채용 확정은 좌석·신원 합류 전까지 막혀 있고 아무것도 바뀌지 않는다(…), 평가·교육 등록은 v2 로 동작한다' 꼴로 바꾼다. 그 뒤 평가(MBO)·교육 등록 단계는 그대로 두되, 그 단계가 채용 결과(직원 행 등)에 기대는 단언이 있으면 그 줄을 REPORT 에 적고 멈춘다.
+2. **설비 가동률(tests/pg/w4_n_shift_equipment.test.ts:105-106).** `expect(kpi.status).toBe(200)`, 본문 equipment_id 가 입력과 같음, events_count 1, availability_rate 0.9972(11월 1~30일 30일 = 2,592,000초 계획, 정지 7,200초 — route.ts:34 와 equipment.ts:130-135 그대로 계산), oee 0.9972, basis.starts_on '2026-11-01', basis.ends_on '2026-11-30'. 기대값은 시험 안에서 같은 식으로 계산하지 말고 숫자로 고정한다.
+3. **A/S 배정 전이(tests/pg/w4_service_tickets.test.ts:54-60).** 본문을 `{ from: 'RECEIVED', to: 'TRIAGED' }` 로 보내 200, 이어서 `{ from: 'TRIAGED', to: 'ASSIGNED' }` 로 200, 각 뒤에 DB 의 상태가 그 값인지 단언. 잘못된 전이 `{ from: 'RECEIVED', to: 'ASSIGNED' }`(다른 새 접수 건) → 400 이고 상태 불변 단언 1개 추가. :62 이후 부품·완료 단계는 v2 서버 경로가 아직 없어 이번에 고치지 않는다 — 그 이후 줄은 건드리지 말고, 이 파일 전체 실행 결과에서 :62 이후 실패가 남는다는 사실과 첫 실패 줄을 REPORT 에 적는다(서버 신설은 다른 계약).
+4. 검증(포그라운드, Postgres 127.0.0.1:5432 확인 후): verify 두 파일 통과 원문, w4_service_tickets.test.ts 실행 원문(:62 이후 실패 위치 확인용). 바꾼 파일별 expect 줄 수 전후를 REPORT 에.
 
-## 보정 (attempt 2) — 이 절만 하면 된다. 원인은 클로드가 확정했다
-1. **실패하는 시험 먼저**: (a) 폼 POST 시험 3곳(입고·출고·이동)에 `request.headers.get('x-company-id') === '11111111-1111-4111-8111-111111111111'`(목 /me 의 소속 회사 id — 시험 파일의 목에서 확인) 단언과 POST 건수 `filter(...).length === 1` 단언 (b) 입력 검증을 `it.each` 3건으로: 빈 품목+수량 5 / 품목+수량 0 / 품목+수량 -1 — 각각 POST 0건 (c) `Number.isFinite` 검사: 수량 '1e309' → POST 0건 (d) TransactionsContent·BranchTransferContent 시험에 "저장 성공 → /api/v2/r/stock-movements GET 횟수 증가 + 새 행 표시".
-2. `src/components/warehouse/StockMovementForm.tsx:47-64` 와 `BranchTransferForm.tsx:52-61`: `const scope = useWarehouseScope()`(src/hooks/warehouse/useWarehouseScope.tsx:23-41 — 경계 안에서 상속)를 부르고 v2Mutate 에 `companyId: scope.companyId, branchId: scope.branchId` 를 넘긴다. `!scope.enabled` 면 제출 버튼 비활성. **v2 클라이언트(src/lib/v2/client.ts)가 회사를 자동으로 고르게 고치는 것 금지(공용·owns 밖).**
-3. 멱등키 재사용: 같은 입력으로 재제출(응답 실패 후 재클릭)하면 같은 키를 쓰도록 폼에 useRef 로 키를 보관하고, 성공하거나 입력이 바뀔 때만 새로 만든다. v2Mutate 가 키를 받는 옵션이 있으면 그것을 쓰고, 없으면 이 항목은 REPORT 에 "남은 일"로(클라이언트 수정 금지). 시험: 첫 POST 가 네트워크 오류 → 재클릭 → 두 요청의 Idempotency-Key 같음.
-4. `src/components/sidebar/SidebarFooterNav.tsx:26-32` 를 `hasPermission(appUser, 'canManageSettings')`(`import { hasPermission } from '@/utils/permissions'` — 정의 src/utils/permissions/clientPermissions.ts:65)로. 기존 시험 3건(__tests__/SidebarFooterNav.ui.test.tsx:48-110) 그대로 통과해야 한다.
-5. 번역 키 15개(입출고 관리·입고 등록·재고 이동 실행 등 — 새 파일에서 t() 로 쓰는 키 전부)를 `src/locales/ko.json`·`src/locales/en.json` 에 추가하고, 아무도 import 하지 않는 `src/i18n/warehouseMessages.ts` 를 지운다(죽은 파일 정리 — 기능 삭제 아님).
-6. 검증: tsc, 단위 전체, UI 전체, `node scripts/check_i18n.js`(또는 package.json 의 i18n 검사 스크립트). 요약 줄 원문을 REPORT 에. **금지: 시험의 가짜 fetch 가 헤더 없이도 201 을 주는 구조 유지 — 헤더 없으면 400 을 돌려주게 목을 바꿔라.**
+## 금지
+- src/server/hr/w4/recruitingActions.ts:27-28 의 막음 제거, src/server/resources/domains/groupware_service_service.ts:87-93 전이표 변경, src/app/api/v2/production/equipment/route.ts 수정.
+- 단언을 toBeDefined·toBeGreaterThan 같은 느슨한 꼴로 바꾸는 것, 기대값을 서버 계산식 호출로 대체하는 것.
+- owns 밖 파일 수정.
