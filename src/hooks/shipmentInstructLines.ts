@@ -1,4 +1,6 @@
 export interface OrderItemInput {
+  id?: string;
+  sales_order_line_id?: string;
   item_id?: string | null;
   item_name?: string;
   qty?: number;
@@ -14,6 +16,7 @@ export interface InstructLine {
   remaining: number;
   qty: number;
   bin_location_code: string;
+  sales_order_line_id?: string;
   match?: 'EXACT' | 'AMBIGUOUS' | 'NOT_FOUND';
   available?: number;
 }
@@ -63,8 +66,10 @@ export function buildInstructLines(order: { items?: OrderItemInput[] }): Instruc
       const total = it.qty ?? it.quantity ?? 0;
       const remaining = it.remaining_qty ?? total - (it.shipped_qty ?? 0);
       const item_name = it.item_name || "";
+      const lineId = it.sales_order_line_id || it.id || it.item_id || item_name;
       return {
-        item_key: it.item_id || item_name,
+        item_key: lineId,
+        sales_order_line_id: it.sales_order_line_id || it.id,
         item_name,
         remaining,
         qty: remaining,
