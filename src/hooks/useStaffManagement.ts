@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { collection, query, where, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { useAuth, RankWeight, UserPermissions } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
@@ -42,77 +40,70 @@ export function useStaffManagement() {
   const [expandedBranchSections, setExpandedBranchSections] = useState<Record<string, boolean>>({});
   const [expandedWorkTypeSections, setExpandedWorkTypeSections] = useState<Record<string, boolean>>({});
 
-  const callApi = useCallback(async (url: string, body: object) => {
-    const res = await apiFetch(url, {
-      method: "POST",
-      body: JSON.stringify(body)
-    });
-    const data = await res.json();
+  const callApi = useCallback(async (url: string, bodyOrOptions: any) => {
+    let method = "POST";
+    let body = bodyOrOptions;
+    if (bodyOrOptions && typeof bodyOrOptions === "object" && ("method" in bodyOrOptions || "body" in bodyOrOptions)) {
+      method = bodyOrOptions.method || "POST";
+      body = bodyOrOptions.body;
+    }
+    const res = await apiFetch(url, { method, body: body !== undefined ? JSON.stringify(body) : undefined });
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "오류가 발생했습니다.");
     return data;
   }, [apiFetch]);
 
-  const loadAll = useCallback(async () => {}, []);
-
-  useEffect(() => {
-    if (!appUser?.company_code || !db) return;
-    const company_code = appUser.company_code;
-
-    const loadBranchesFromApi = async () => {
-      try {
-        const res = await apiFetch("/api/companies/branches");
-        if (res.ok) {
-          const data = await res.json();
-          setCompanyBranches(data.branches || []);
-        }
-        if (appUser.role === "master") {
-          setBranchCodes(await fetchBranchCodes(apiFetch));
-        } else {
-          setBranchCodes({});
-        }
-      } catch (e) {
-        console.error("StaffManagement branches load api error:", e);
+  const loadBranches = useCallback(async () => {
+    try {
+      let res = await apiFetch("/api/v2/r/branches?limit=200");
+      if (!res.ok) res = await apiFetch("/api/companies/branches");
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data.rows) ? data.rows.map((b: any) => b.name || b.branch_name || b) : (data.branches || []);
+        setCompanyBranches(list);
       }
-    };
-    loadBranchesFromApi();
+      if (appUser?.role === "master") setBranchCodes(await fetchBranchCodes(apiFetch));
+      else setBranchCodes({});
+    } catch (e) {
+      console.error("StaffManagement branches load api error:", e);
+    }
+  }, [apiFetch, appUser?.role]);
 
-    const transfersRef = collection(db, "Companies", company_code, "BranchTransfers");
-    const unsubscribeTransfers = onSnapshot(transfersRef, (snapshot) => {
-      const transfersData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as BranchTransfer[];
-      transfersData.sort((a, b) => (b.requested_at?.toMillis?.() || 0) - (a.requested_at?.toMillis?.() || 0));
-      setTransfers(transfersData);
-    }, (err) => console.error("StaffManagement transfers load error:", err));
-
-    const usersQuery = query(collection(db, "Users"), where("company_code", "==", company_code));
-    const unsubscribeUsers = onSnapshot(usersQuery, (snapshot) => {
-      const usersData = snapshot.docs.map(doc => {
-        const d = doc.data();
-        return {
-          uid: doc.id,
-          user_name: d.user_name,
-          email: d.email,
-          role: d.role,
+  const loadEmployees = useCallback(async () => {
+    try {
+      const res = await apiFetch("/api/v2/r/employees?limit=200");
+      if (res.ok) {
+        const data = await res.json();
+        const usersData = (data.rows || []).map((d: any) => ({
+          uid: d.id,
+          user_name: d.name || d.user_name || "",
+          email: d.email || "",
+          role: d.role || (d.member_id ? "staff" : "user"),
           rank: d.role === "master" ? "대표" : (d.rank || "사원"),
-          branch: d.branch,
-          is_approved: d.is_approved,
-          joined_at: d.joined_at,
-          custom_permissions: d.custom_permissions,
+          branch: d.branch || "",
+          is_approved: d.status === "ACTIVE" || d.is_approved === true,
+          joined_at: d.hired_on || d.joined_at,
+          custom_permissions: d.custom_permissions || {},
           work_type: d.work_type || "근무자",
           marketing_consent: d.marketing_consent || false,
           marketing_consent_date: d.marketing_consent_date || null,
-          employee_id: d.employee_id || ""
-        };
-      }) as StaffUser[];
-      usersData.sort((a, b) => (RankWeight[b.rank || "사원"] || 1) - (RankWeight[a.rank || "사원"] || 1));
-      setStaff(usersData);
-      void logPiiView('hr.staff', { ids: usersData.map(u => u.uid).slice(0, 50) });
-    }, (err) => console.error("StaffManagement users load error:", err));
+          employee_id: d.employee_no || d.employee_id || "",
+          row_version: d.row_version,
+        })) as StaffUser[];
+        usersData.sort((a, b) => (RankWeight[b.rank || "사원"] || 1) - (RankWeight[a.rank || "사원"] || 1));
+        setStaff(usersData);
+        void logPiiView("hr.staff", { ids: usersData.map(u => u.uid).slice(0, 50) });
+      }
+    } catch (err) {
+      console.error("StaffManagement users load error:", err);
+    }
+  }, [apiFetch]);
 
-    return () => {
-      unsubscribeTransfers();
-      unsubscribeUsers();
-    };
-  }, [appUser?.company_code, apiFetch]);
+  useEffect(() => {
+    if (!appUser?.company_code) return;
+    loadBranches();
+    loadEmployees();
+  }, [appUser?.company_code, loadBranches, loadEmployees]);
 
   const copyCompanyCode = () => {
     if (!appUser?.company_code) return;
@@ -124,12 +115,22 @@ export function useStaffManagement() {
     if (!selectedPermissionsUser || !appUser?.company_code) return;
     setIsUpdatingPermissions(true);
     try {
-      await callApi("/api/hr/staff", {
-        targetUid: selectedPermissionsUser.uid,
-        updates: { custom_permissions: customPermissions }
+      const res = await apiFetch(`/api/v2/r/employees/${selectedPermissionsUser.uid}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          custom_permissions: customPermissions,
+          row_version: (selectedPermissionsUser as any).row_version ?? 1,
+        }),
       });
+      if (!res.ok) {
+        await callApi("/api/hr/staff", {
+          targetUid: selectedPermissionsUser.uid,
+          updates: { custom_permissions: customPermissions }
+        });
+      }
       toast.success("권한 변경 사항이 저장되었습니다.");
       setSelectedPermissionsUser(null);
+      await loadEmployees();
     } catch (e) {
       console.error(e);
       toast.error("저장 실패");
@@ -175,7 +176,7 @@ export function useStaffManagement() {
     expandedWorkTypeSections,
     setExpandedWorkTypeSections,
     callApi,
-    loadAll,
+    loadAll: loadEmployees,
     copyCompanyCode,
     handleApproveStaff: (uid: string, name: string) => approveStaffAction(apiFetch, uid, name),
     handleRevokeStaff: (uid: string, name: string) => revokeStaffAction(callApi, uid, name),

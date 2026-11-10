@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { collection, onSnapshot } from 'firebase/firestore'
-import { db } from '@/lib/firebase'
 import { RankWeight } from '@/constants/rankWeight'
 import { Department } from './types'
 
 interface UseDepartmentsOptions {
   appUser: any
   companyBranches: string[]
+  apiFetch?: (url: string, options?: RequestInit) => Promise<Response>
 }
 
-export function useDepartments({ appUser, companyBranches }: UseDepartmentsOptions) {
+export function useDepartments({ appUser, companyBranches, apiFetch }: UseDepartmentsOptions) {
   const [departments, setDepartments] = useState<Department[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const company_code = appUser?.company_code
@@ -21,29 +20,40 @@ export function useDepartments({ appUser, companyBranches }: UseDepartmentsOptio
   useEffect(() => {
     if (!company_code) return
 
+    let cancelled = false
     setIsLoading(true)
-    return onSnapshot(
-      collection(db, 'Companies', company_code, 'Departments'),
-      snapshot => {
-        setDepartments(snapshot.docs.map(document => ({
-          id: document.id,
-          dept_name: document.data().dept_name || '',
-          branch: document.data().branch || '',
-          head_uid: document.data().head_uid || null,
-          executive_uid: document.data().executive_uid || null,
-          member_uids: document.data().member_uids || [],
-          allowed_modules: document.data().allowed_modules || [],
-          created_by: document.data().created_by,
-          created_at: document.data().created_at,
-        })))
-        setIsLoading(false)
-      },
-      error => {
-        console.error('Department snapshot error:', error)
-        setIsLoading(false)
+    const fetchDepartments = async () => {
+      try {
+        const fetcher = apiFetch || (typeof window !== 'undefined' ? window.fetch.bind(window) : fetch)
+        const res = await fetcher('/api/v2/r/departments?limit=200')
+        if (res.ok) {
+          const data = await res.json()
+          if (!cancelled) {
+            const list = (data.rows || []).map((document: any) => ({
+              id: document.id,
+              dept_name: document.dept_name || document.name || '',
+              branch: document.branch || '',
+              head_uid: document.head_member_id || document.head_uid || null,
+              executive_uid: document.executive_uid || null,
+              member_uids: document.member_uids || [],
+              allowed_modules: document.allowed_modules || [],
+              created_by: document.created_by,
+              created_at: document.created_at,
+            }))
+            setDepartments(list)
+          }
+        }
+      } catch (error) {
+        console.error('Department load error:', error)
+      } finally {
+        if (!cancelled) setIsLoading(false)
       }
-    )
-  }, [company_code])
+    }
+    fetchDepartments()
+    return () => {
+      cancelled = true
+    }
+  }, [company_code, apiFetch])
 
   const displayedDepartments = useMemo(
     () => departments.filter(department => {

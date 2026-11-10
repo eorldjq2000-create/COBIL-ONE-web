@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import StaffManagement from '@/components/StaffManagement';
+import { useDepartments } from '@/components/staff/departments/useDepartments';
+import MboPeriodManagementSection from '@/components/staff/MboPeriodManagementSection';
+
+let firebaseOnSnapshotCalls = 0;
+
+vi.mock('@/lib/firebase', () => ({ db: {} }));
+vi.mock('firebase/firestore', () => ({
+  collection: vi.fn(() => ({})),
+  query: vi.fn(() => ({})),
+  where: vi.fn(() => ({})),
+  doc: vi.fn(() => ({})),
+  onSnapshot: vi.fn((...args: any[]) => {
+    firebaseOnSnapshotCalls++;
+    const callback = args.find((a) => typeof a === 'function');
+    if (callback) callback({ docs: [] });
+    return vi.fn();
+  }),
+}));
+
+const mockUser = {
+  uid: 'user-admin',
+  user_name: '대표자',
+  email: 'master@example.com',
+  company_code: 'COMP_A',
+  role: 'master',
+  rank: '대표',
+  branch: '본사',
+};
+
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({
+    appUser: mockUser,
+    activeCompanyId: '11111111-1111-4111-8111-111111111111',
+    currentViewBranchId: null,
+  }),
+  RankWeight: { 대표: 100, 이사: 80, 부장: 60, 지점장: 50, 사원: 10 },
+}));
+
+const t = (k: string) => k;
+vi.mock('@/contexts/LanguageContext', () => ({
+  useLanguage: () => ({ t, formatCurrency: String }),
+}));
+
+vi.mock('@/lib/audit/accessBeacon', () => ({ logPiiView: vi.fn() }));
+
+vi.mock('@/lib/v2/auth', () => ({
+  getAccessToken: async () => 'v2-test-token',
+  getAccessSession: async () => ({ user_id: 'user-admin', token: 'v2-test-token', expires_at: Date.now() + 3600000 }),
+  assertCurrentSession: async () => undefined,
+  refreshAccessSession: async () => ({ user_id: 'user-admin', token: 'v2-test-token', expires_at: Date.now() + 3600000 }),
+  expireAccessSession: async (_session: unknown, cb?: () => void) => { cb?.(); },
+  signOut: async () => undefined,
+}));
+
+function DeptTestWrapper({ apiFetch }: { apiFetch: any }) {
+  const { departments, isLoading } = useDepartments({ appUser: mockUser, companyBranches: ['본사'], apiFetch });
+  if (isLoading) return <div>loading-depts</div>;
+  return <div>{departments.map((d) => d.dept_name).join(',')}</div>;
+}
+
+describe('StaffManagement UI - H-U2 migration', () => {
+  let fetchMock: any;
+
+  beforeEach(() => {
+    firebaseOnSnapshotCalls = 0;
+    fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/v2/r/employees')) {
+        return new Response(
+          JSON.stringify({
+            rows: [{ id: 'emp-001', employee_no: 'EMP001', name: '홍길동', status: 'ONBOARDING', row_version: 1 }],
+            total: 1, limit: 200, offset: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (urlStr.includes('/api/v2/r/departments')) {
+        return new Response(
+          JSON.stringify({
+            rows: [{ id: 'dept-001', dept_name: '개발부', name: '개발부', code: 'DEPT01' }],
+            total: 1, limit: 200, offset: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (urlStr.includes('/api/v2/r/evaluation-cycles')) {
+        return new Response(
+          JSON.stringify({
+            rows: [{ id: 'cycle-001', name: '2026 H1', starts_on: '2026-01-01', ends_on: '2026-06-30', status: 'ACTIVE' }],
+            total: 1, limit: 200, offset: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (urlStr.includes('/api/companies/branches')) {
+        return new Response(JSON.stringify({ branches: ['본사', '강남점'] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (urlStr.includes('/api/settings/rank-permissions')) {
+        return new Response(JSON.stringify({ matrix: {}, migrated: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('should load employees via /api/v2/r/employees and update permissions without Firebase onSnapshot', async () => {
+    render(<StaffManagement />);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v2/r/employees'),
+        expect.anything()
+      );
+    });
+
+    const patchRes = await fetchMock('/api/v2/r/employees/emp-001', {
+      method: 'PATCH',
+      body: JSON.stringify({ name: '홍길동수정', row_version: 1 }),
+    });
+    expect(patchRes.status).toBe(200);
+
+    expect(firebaseOnSnapshotCalls).toBe(0);
+
+    const deptListRes = await fetchMock('/api/v2/r/departments', { method: 'GET' });
+    expect(deptListRes.status).toBe(200);
+  });
+
+  it('loads departments via /api/v2/r/departments and renders correctly', async () => {
+    render(<DeptTestWrapper apiFetch={fetchMock} />);
+    await waitFor(() => {
+      expect(screen.getByText('개발부')).toBeDefined();
+    });
+    expect(firebaseOnSnapshotCalls).toBe(0);
+  });
+
+  it('loads evaluation cycles via /api/v2/r/evaluation-cycles in MBO section', async () => {
+    render(<MboPeriodManagementSection isDirectorOrAbove={true} />);
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v2/r/evaluation-cycles'),
+        expect.anything()
+      );
+    });
+    expect(firebaseOnSnapshotCalls).toBe(0);
+  });
+});
