@@ -1,4 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  fetchDocumentProfileCached,
+  resetDocumentProfileCacheForTest,
+} from '@/components/documents/DocumentCompanyHeader';
+import {
+  resolveClientBizNo,
+  parseDeliveryDateKst,
+} from './DeliveryNoteModal';
 import {
   lineKeysOf,
   parseLineQty,
@@ -138,6 +146,37 @@ describe('shipmentScan.logic', () => {
 
       const partialCounts: Record<string, number> = { 'doc-1': 1, 'doc-2': 1 };
       expect(isInspectionComplete(partialCounts, lines)).toBe(false);
+    });
+  });
+
+  describe('DeliveryNoteModal v2 profile & KST date alignment', () => {
+    it('DeliveryNoteModal 열람 시 옛 /api/companies/profile 호출이 차단되고 v2 프로필 정보가 바인딩된다', async () => {
+      resetDocumentProfileCacheForTest();
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          profile: {
+            company: { name: '주식회사 코빌', code: '1234567890' },
+            settings: { company_logo: 'https://example.com/logo.png', stamp_url: 'https://example.com/seal.png' },
+          },
+        }),
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        const res = await fetchDocumentProfileCached();
+        expect(fetchMock).not.toHaveBeenCalledWith('/api/companies/profile');
+        expect(fetchMock).toHaveBeenCalledWith('/api/v2/me');
+        expect(res?.company_name).toBe('주식회사 코빌');
+        expect(res?.biz_no).toBe('1234567890');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('KST 납품일자 및 고객 사업자등록번호 파싱 정합성', () => {
+      expect(resolveClientBizNo({ client_biz_no: '123-45-67890' })).toBe('123-45-67890');
+      expect(resolveClientBizNo({ client: { biz_no: '987-65-43210' } })).toBe('987-65-43210');
+      expect(parseDeliveryDateKst('2026-11-09T20:00:00Z')).toBe('2026-11-10');
     });
   });
 });
