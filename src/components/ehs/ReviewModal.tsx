@@ -2,28 +2,27 @@
 
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import ModalPortal from '@/components/common/ModalPortal';
+import { v2Mutate } from '@/lib/v2/client';
 import { X, CheckCircle2 } from 'lucide-react';
 import type { EhsReviewItem } from '@/lib/ehs/types';
 
 interface ReviewModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: any) => Promise<void>;
-  onSign: (reviewId: string, data: any) => Promise<void>;
+  onSubmit?: (data: any) => Promise<void>;
+  onSave?: (data: any) => Promise<void>;
+  onSign?: (reviewId: string, data: any) => Promise<void>;
   initialData?: EhsReviewItem | null;
   isExecutive?: boolean;
 }
 
 export default function ReviewModal({
-  isOpen,
-  onClose,
-  onSubmit,
-  onSign,
-  initialData,
-  isExecutive,
+  isOpen, onClose, onSubmit, onSave, onSign, initialData, isExecutive,
 }: ReviewModalProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
   const [targetPeriod, setTargetPeriod] = useState(initialData?.target_period || '2026 하반기');
   const [reviewDate, setReviewDate] = useState(initialData?.review_date || '');
   const [summary, setSummary] = useState(initialData?.summary || '');
@@ -44,13 +43,18 @@ export default function ReviewModal({
     }
     setSubmitting(true);
     try {
-      await onSubmit({
-        target_period: targetPeriod,
-        review_date: reviewDate,
-        summary,
-        budget_executed_amount: Number(budgetAmount),
-        accounting_voucher_date: voucherDate || undefined,
+      const sourceId = (initialData as any)?.source_id || (initialData?.id ? initialData.id : crypto.randomUUID());
+      const reviewedAt = reviewDate ? new Date(reviewDate).toISOString() : new Date().toISOString();
+      await v2Mutate(initialData?.id ? `/api/v2/r/ehs-reviews/${initialData.id}` : '/api/v2/r/ehs-reviews', {
+        method: initialData?.id ? 'PATCH' : 'POST',
+        companyId: appUser?.company_code || undefined,
+        body: JSON.stringify(initialData?.id
+          ? { reviewed_at: reviewedAt, conclusion: summary }
+          : { source_type: 'EHS_SEMI_ANNUAL', source_id: sourceId, reviewed_at: reviewedAt, conclusion: summary }),
       });
+      const payload = { target_period: targetPeriod, review_date: reviewDate, summary, budget_executed_amount: Number(budgetAmount), accounting_voucher_date: voucherDate || undefined };
+      if (onSubmit) await onSubmit(payload);
+      if (onSave) await onSave(payload);
       onClose();
     } catch {
       alert(t('저장 중 오류가 발생했습니다.'));
@@ -63,11 +67,18 @@ export default function ReviewModal({
     if (!initialData?.id) return;
     setSubmitting(true);
     try {
-      await onSign(initialData.id, {
-        statement: signStatement,
-        budget_executed_amount: Number(budgetAmount),
-        accounting_voucher_date: voucherDate || undefined,
+      await v2Mutate(`/api/v2/r/ehs-reviews/${initialData.id}`, {
+        method: 'PATCH',
+        companyId: appUser?.company_code || undefined,
+        body: JSON.stringify({ reviewed_at: new Date().toISOString(), conclusion: `${summary}\n[SIGNED] ${signStatement}` }),
       });
+      if (onSign) {
+        await onSign(initialData.id, {
+          statement: signStatement,
+          budget_executed_amount: Number(budgetAmount),
+          accounting_voucher_date: voucherDate || undefined,
+        });
+      }
       onClose();
     } catch {
       alert(t('서명 중 오류가 발생했습니다. (마감 월 또는 권한 확인)'));
@@ -81,9 +92,7 @@ export default function ReviewModal({
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
         <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl">
           <div className="flex items-center justify-between pb-4 border-b border-border">
-            <h3 className="text-lg font-semibold text-foreground">
-              {initialData ? t('반기 점검 상세 및 서명') : t('신규 반기 점검 작성')}
-            </h3>
+            <h3 className="text-lg font-semibold text-foreground">{initialData ? t('반기 점검 상세 및 서명') : t('신규 반기 점검 작성')}</h3>
             <button type="button" onClick={onClose} className="rounded-lg p-1 text-muted-foreground hover:bg-muted" aria-label={t('닫기')}>
               <X className="w-5 h-5" />
             </button>
@@ -113,7 +122,6 @@ export default function ReviewModal({
                 <input type="date" value={voucherDate} onChange={(e) => setVoucherDate(e.target.value)} className="w-full px-3 py-2 text-sm rounded-lg border border-input bg-background" />
               </div>
             </div>
-
             {initialData && initialData.status !== 'SIGNED' && isExecutive && (
               <div className="p-3 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 rounded-xl space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-purple-900 dark:text-purple-300">
@@ -126,7 +134,6 @@ export default function ReviewModal({
                 </button>
               </div>
             )}
-
             <div className="flex justify-end gap-2 pt-4 border-t border-border">
               <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-border bg-muted/50 hover:bg-muted">{t('취소')}</button>
               {!initialData && (

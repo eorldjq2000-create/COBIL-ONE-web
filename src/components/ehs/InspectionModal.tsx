@@ -2,19 +2,23 @@
 
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import ModalPortal from '@/components/common/ModalPortal';
+import { v2Mutate } from '@/lib/v2/client';
 import { X, Plus, Trash2 } from 'lucide-react';
 import type { SafetyInspectionItem, InspectionChecklistItem } from '@/lib/ehs/types';
 
 interface InspectionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: any) => Promise<void>;
+  onSubmit?: (data: any) => Promise<void>;
+  onSave?: (data: any) => Promise<void>;
   initialData?: SafetyInspectionItem | null;
 }
 
-export default function InspectionModal({ isOpen, onClose, onSubmit, initialData }: InspectionModalProps) {
+export default function InspectionModal({ isOpen, onClose, onSubmit, onSave, initialData }: InspectionModalProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
   const [title, setTitle] = useState(initialData?.title || '');
   const [inspectionDate, setInspectionDate] = useState(initialData?.inspection_date || '');
   const [inspectionType, setInspectionType] = useState(initialData?.inspection_type || 'REGULAR');
@@ -35,11 +39,9 @@ export default function InspectionModal({ isOpen, onClose, onSubmit, initialData
   const handleToggleCheck = (id: string) => {
     setChecklist((prev) => prev.map((c) => (c.id === id ? { ...c, pass: !c.pass } : c)));
   };
-
   const handleAddItem = () => {
     setChecklist((prev) => [...prev, { id: String(Date.now()), item: '', pass: true }]);
   };
-
   const handleRemoveItem = (id: string) => {
     setChecklist((prev) => prev.filter((c) => c.id !== id));
   };
@@ -52,15 +54,18 @@ export default function InspectionModal({ isOpen, onClose, onSubmit, initialData
     }
     setSubmitting(true);
     try {
-      await onSubmit({
-        title,
-        inspection_date: inspectionDate,
-        inspection_type: inspectionType,
-        target_area: targetArea,
-        checklist,
-        result,
-        action_required_note: actionNote,
+      const inspectionNo = (initialData as any)?.inspection_no || `INSP-${Date.now()}`;
+      const payloadResult = { title, inspection_type: inspectionType, target_area: targetArea, checklist, result, action_required_note: actionNote };
+      await v2Mutate(initialData?.id ? `/api/v2/r/ehs-inspections/${initialData.id}` : '/api/v2/r/ehs-inspections', {
+        method: initialData?.id ? 'PATCH' : 'POST',
+        companyId: appUser?.company_code || undefined,
+        body: JSON.stringify(initialData?.id
+          ? { inspected_on: inspectionDate, equipment_id: null, result: payloadResult }
+          : { inspection_no: inspectionNo, inspected_on: inspectionDate, equipment_id: null, result: payloadResult }),
       });
+      const payload = { inspection_no: inspectionNo, title, inspection_date: inspectionDate, inspection_type: inspectionType, target_area: targetArea, checklist, result, action_required_note: actionNote };
+      if (onSubmit) await onSubmit(payload);
+      if (onSave) await onSave(payload);
       onClose();
     } catch {
       alert(t('저장 중 오류가 발생했습니다.'));
@@ -117,15 +122,9 @@ export default function InspectionModal({ isOpen, onClose, onSubmit, initialData
                   <div key={c.id} className="flex items-center gap-2 text-xs bg-muted/40 p-2 rounded-lg">
                     <input type="checkbox" checked={c.pass} onChange={() => handleToggleCheck(c.id)} className="rounded border-input text-primary" />
                     <input
-                      type="text"
-                      value={c.item}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setChecklist((prev) => prev.map((item, i) => (i === idx ? { ...item, item: val } : item)));
-                      }}
-                      placeholder={t('점검 내용')}
-                      className="flex-1 px-2 py-1 bg-background border border-input rounded text-xs"
-                      required
+                      type="text" value={c.item}
+                      onChange={(e) => setChecklist((prev) => prev.map((item, i) => (i === idx ? { ...item, item: e.target.value } : item)))}
+                      placeholder={t('점검 내용')} className="flex-1 px-2 py-1 bg-background border border-input rounded text-xs" required
                     />
                     <button type="button" onClick={() => handleRemoveItem(c.id)} className="text-muted-foreground hover:text-red-500">
                       <Trash2 className="w-3.5 h-3.5" />
