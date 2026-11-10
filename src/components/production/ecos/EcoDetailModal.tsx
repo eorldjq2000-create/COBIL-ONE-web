@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,6 +23,8 @@ export default function EcoDetailModal({ isOpen, onClose, eco, onRefresh }: EcoD
   const reqContext = { companyId: appUser?.company_code || undefined, branchId: currentViewBranchId };
   const [isProcessing, setIsProcessing] = useState(false);
   const [msg, setMsg] = useState('');
+  const approveIdemRef = useRef<{ sig: string; key: string; approvalId?: string } | null>(null);
+  const applyIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   if (!isOpen || !eco) return null;
 
@@ -31,16 +33,17 @@ export default function EcoDetailModal({ isOpen, onClose, eco, onRefresh }: EcoD
     setMsg('');
     try {
       const v2Action = action === 'SUBMIT' ? 'review' : action === 'APPROVE' ? 'approve' : 'reject';
-      await v2Fetch('/api/v2/production/eco', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: v2Action,
-          id: eco.id,
-          row_version: '1',
-          approval_id: action === 'APPROVE' ? crypto.randomUUID() : undefined,
-        }),
-        ...reqContext,
-      });
+      const approvalId = action === 'APPROVE'
+        ? (approveIdemRef.current?.approvalId || crypto.randomUUID())
+        : undefined;
+      const method = 'POST', path = '/api/v2/production/eco';
+      const body = JSON.stringify({ action: v2Action, id: eco.id, row_version: '1', approval_id: approvalId });
+      const sig = JSON.stringify([method, path, body]);
+      if (!approveIdemRef.current || approveIdemRef.current.sig !== sig) {
+        approveIdemRef.current = { sig, key: crypto.randomUUID(), approvalId };
+      }
+      await v2Fetch(path, { method, body, headers: { 'Idempotency-Key': approveIdemRef.current.key }, ...reqContext });
+      approveIdemRef.current = null;
       onRefresh();
       onClose();
     } catch (err: any) {
@@ -54,15 +57,14 @@ export default function EcoDetailModal({ isOpen, onClose, eco, onRefresh }: EcoD
     setIsProcessing(true);
     setMsg('');
     try {
-      await v2Fetch('/api/v2/production/eco', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'apply',
-          id: eco.id,
-          row_version: '1',
-        }),
-        ...reqContext,
-      });
+      const method = 'POST', path = '/api/v2/production/eco';
+      const body = JSON.stringify({ action: 'apply', id: eco.id, row_version: '1' });
+      const sig = JSON.stringify([method, path, body]);
+      if (!applyIdemRef.current || applyIdemRef.current.sig !== sig) {
+        applyIdemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      await v2Fetch(path, { method, body, headers: { 'Idempotency-Key': applyIdemRef.current.key }, ...reqContext });
+      applyIdemRef.current = null;
       onRefresh();
       onClose();
     } catch (err: any) {
