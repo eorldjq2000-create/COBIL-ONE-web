@@ -42,26 +42,19 @@ export function useDepartmentActions({
 
     setIsSubmitting(true)
     try {
-      let res = await apiFetch('/api/v2/r/departments', {
+      const res = await apiFetch('/api/v2/r/departments', {
         method: 'POST',
         body: JSON.stringify({
-          dept_name: formValues.deptName,
           name: formValues.deptName,
           head_member_id: formValues.headUid || null,
         }),
       })
       if (!res.ok) {
-        await submitDepartment({
-          action: 'CREATE',
-          dept_name: formValues.deptName,
-          branch: formValues.branch,
-          head_uid: formValues.headUid || null,
-          executive_uid: formValues.executiveUid || null,
-          allowed_modules: formValues.allowedModules,
-        }, '부서가 성공적으로 생성되었습니다.')
-      } else {
-        toast.success(t('부서가 성공적으로 생성되었습니다.'))
+        const errorData = await res.json().catch(() => ({}))
+        const msg = errorData.error?.message || errorData.error || t('부서 저장에 실패했습니다.')
+        throw new Error(msg)
       }
+      toast.success(t('부서가 성공적으로 생성되었습니다.'))
       setShowCreateModal(false)
     } catch (error: any) {
       toast.error(error.message || t('오류가 발생했습니다.'))
@@ -80,27 +73,20 @@ export function useDepartmentActions({
 
     setIsSubmitting(true)
     try {
-      let res = await apiFetch(`/api/v2/r/departments/${editingDept.id}`, {
+      const res = await apiFetch(`/api/v2/r/departments/${editingDept.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           name: formValues.deptName,
-          dept_name: formValues.deptName,
           head_member_id: formValues.headUid || null,
           row_version: (editingDept as any).row_version ?? 1,
         }),
       })
       if (!res.ok) {
-        await submitDepartment({
-          action: 'UPDATE',
-          dept_id: editingDept.id,
-          dept_name: formValues.deptName,
-          head_uid: formValues.headUid || null,
-          executive_uid: formValues.executiveUid || null,
-          allowed_modules: formValues.allowedModules,
-        }, '부서 정보가 수정되었습니다.')
-      } else {
-        toast.success(t('부서 정보가 수정되었습니다.'))
+        const errorData = await res.json().catch(() => ({}))
+        const msg = errorData.error?.message || errorData.error || t('부서 저장에 실패했습니다.')
+        throw new Error(msg)
       }
+      toast.success(t('부서 정보가 수정되었습니다.'))
       setEditingDept(null)
     } catch (error: any) {
       toast.error(error.message || t('오류가 발생했습니다.'))

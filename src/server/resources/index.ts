@@ -42,5 +42,5 @@ export function getResource(name: string): ResourceDef | null {
 }
 
 export { registerResources, clearRegistry, getAllResources };
-export { departmentsResource } from './domains/hr_approval_hr1';
+export { departmentsResource } from './domains/master';
 export type { ResourceDef };

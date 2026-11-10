@@ -14,11 +14,6 @@ describe('W4 H server departments and recruiting resolve / staff invites import'
     env = await createW4Env();
     postingId = randomUUID();
 
-    // Ensure dept_name generated column exists on org_unit if not present
-    await env.admin.query(
-      `ALTER TABLE app.org_unit ADD COLUMN IF NOT EXISTS dept_name text GENERATED ALWAYS AS (name) STORED;`
-    );
-
     // Seed a job posting for resolve endpoint
     await env.admin.query(
       `INSERT INTO app.job_posting (id, company_id, branch_id, posting_no, title, opened_on, closes_on, privacy_notice_version, status)
@@ -34,14 +29,14 @@ describe('W4 H server departments and recruiting resolve / staff invites import'
   it('should register departments resource and manage department CRUD via /api/v2/r/departments', async () => {
     const res = await createResource(
       hrRequest(env, 'r/departments', {
-        dept_name: '개발팀',
+        name: '개발팀',
       }),
       { params: Promise.resolve({ resource: 'departments' }) }
     );
 
     expect(res.status).toBe(201);
     const body = await res.json();
-    expect(body.dept_name).toBe('개발팀');
+    expect(body.name).toBe('개발팀');
     const deptId = body.id;
 
     const listRes = await getList(
