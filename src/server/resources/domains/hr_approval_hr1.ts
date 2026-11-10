@@ -133,45 +133,7 @@ export const attendanceDaysResource: ResourceDef = {
   cancellable: true,
 };
 
-const departmentCreate = z
-  .object({
-    code: withDefault(f.rtext(50)),
-    name: withDefault(f.rtext(200)),
-    dept_name: withDefault(f.rtext(200)),
-    parent_id: nullable(f.uuid()),
-    head_member_id: nullable(f.uuid()),
-  })
-  .strict();
-
-export const departmentsResource: ResourceDef = {
-  name: 'departments',
-  table: 'org_unit',
-  resourceType: 'org_unit',
-  createSchema: departmentCreate,
-  updateSchema: departmentCreate
-    .pick({ name: true, dept_name: true, parent_id: true, head_member_id: true })
-    .partial()
-    .strict(),
-  listColumns: ['code', 'name', 'parent_id', 'head_member_id'],
-  filters: ['code', 'status', 'parent_id'],
-  cancellable: true,
-  beforeInsert: (row) => {
-    const name = row.dept_name ?? row.name ?? '미지정 부서';
-    const code =
-      row.code ??
-      `DEPT_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-    const next: Record<string, any> = {
-      ...row,
-      name,
-      code,
-    };
-    delete next.dept_name;
-    return next;
-  },
-};
-
 export const hrCoreResources: ResourceDef[] = [
-  departmentsResource,
   employeesResource,
   employmentContractsResource,
   attendanceEventsResource,

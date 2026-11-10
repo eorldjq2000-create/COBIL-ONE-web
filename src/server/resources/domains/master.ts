@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ResourceDef } from '../types';
+import { f, nullable, withDefault } from './hr_approval_fields';
 
 const stockQuantityPattern = /^\d{1,14}(\.\d{1,6})?$/;
 const safetyStockQuantity = z.union([
@@ -78,7 +79,40 @@ export const itemsResource: ResourceDef = {
   cancellable: true,
 };
 
+const departmentCreate = z
+  .object({
+    code: withDefault(f.rtext(50)),
+    name: f.rtext(200),
+    parent_id: nullable(f.uuid()),
+    head_member_id: nullable(f.uuid()),
+  })
+  .strict();
+
+export const departmentsResource: ResourceDef = {
+  name: 'departments',
+  table: 'org_unit',
+  resourceType: 'org_unit',
+  createSchema: departmentCreate,
+  updateSchema: departmentCreate
+    .pick({ name: true, parent_id: true, head_member_id: true })
+    .partial()
+    .strict(),
+  listColumns: ['code', 'name', 'parent_id', 'head_member_id'],
+  filters: ['code', 'status', 'parent_id'],
+  cancellable: true,
+  beforeInsert: (row) => {
+    const code =
+      row.code ??
+      `DEPT_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    return {
+      ...row,
+      code,
+    };
+  },
+};
+
 export const masterResources: ResourceDef[] = [
   partiesResource,
   itemsResource,
+  departmentsResource,
 ];
