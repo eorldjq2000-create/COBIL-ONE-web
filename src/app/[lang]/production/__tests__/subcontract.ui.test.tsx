@@ -122,7 +122,7 @@ describe('Subcontract UI tests (PGR9-K3)', () => {
     });
   });
 
-  it('verifies that readOnly resource modals (issue, receive, settle) have disabled action buttons and do not call server', () => {
+  it('외주 모달 3종(출고, 입고, 정산)은 준비 중 안내 대신 실제 폼을 렌더하고 취소 시 onClose를 호출하며 단순 렌더 시 서버를 호출하지 않는다', () => {
     const mockOrder = {
       id: 'sco-1',
       document_no: 'SCO-2026-0001',
@@ -132,25 +132,58 @@ describe('Subcontract UI tests (PGR9-K3)', () => {
       status: 'DRAFT' as const,
     };
 
-    const { rerender } = render(
-      <SubcontractIssueModal isOpen={true} order={mockOrder} onClose={vi.fn()} />
+    // 1. SubcontractIssueModal 검증
+    const onCloseIssue = vi.fn();
+    const { unmount: unmountIssue } = render(
+      <SubcontractIssueModal isOpen={true} order={mockOrder} onClose={onCloseIssue} />
     );
-    expect(screen.getByText(/사급 자재 출고 기능 준비 중/)).toBeDefined();
-    expect(screen.getByRole('button', { name: /출고 처리 \(준비 중\)/ }).hasAttribute('disabled')).toBe(true);
+    // (a) '준비 중' 문구가 없다
+    expect(screen.queryByText(/준비 중/)).toBeNull();
+    // (b) 제목과 입력 필드가 보인다
+    expect(screen.getByText('사급 자재 출고')).toBeDefined();
+    expect(screen.getByLabelText('출고일자')).toBeDefined();
+    expect(screen.getByLabelText('출고수량')).toBeDefined();
+    expect(screen.getByRole('button', { name: '출고 처리' })).toBeDefined();
+    // (c) 취소 클릭 시 onClose 정확히 1회
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(onCloseIssue).toHaveBeenCalledTimes(1);
+    unmountIssue();
 
-    rerender(
-      <SubcontractReceiveModal isOpen={true} order={mockOrder} onClose={vi.fn()} />
+    // 2. SubcontractReceiveModal 검증
+    const onCloseReceive = vi.fn();
+    const { unmount: unmountReceive } = render(
+      <SubcontractReceiveModal isOpen={true} order={mockOrder} onClose={onCloseReceive} />
     );
-    expect(screen.getByText(/가공품 입고 기능 준비 중/)).toBeDefined();
-    expect(screen.getByRole('button', { name: /입고 확인 \(준비 중\)/ }).hasAttribute('disabled')).toBe(true);
+    // (a) '준비 중' 문구가 없다
+    expect(screen.queryByText(/준비 중/)).toBeNull();
+    // (b) 제목과 입력 필드가 보인다
+    expect(screen.getByText('가공품 입고')).toBeDefined();
+    expect(screen.getByLabelText('입고일자')).toBeDefined();
+    expect(screen.getByLabelText('입고수량')).toBeDefined();
+    expect(screen.getByRole('button', { name: '입고 확인' })).toBeDefined();
+    // (c) 취소 클릭 시 onClose 정확히 1회
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(onCloseReceive).toHaveBeenCalledTimes(1);
+    unmountReceive();
 
-    rerender(
-      <SubcontractSettleModal isOpen={true} order={mockOrder} onClose={vi.fn()} />
+    // 3. SubcontractSettleModal 검증
+    const onCloseSettle = vi.fn();
+    const { unmount: unmountSettle } = render(
+      <SubcontractSettleModal isOpen={true} order={mockOrder} onClose={onCloseSettle} />
     );
-    expect(screen.getByText(/외주 정산 기능 준비 중/)).toBeDefined();
-    expect(screen.getByRole('button', { name: /정산 확정 \(준비 중\)/ }).hasAttribute('disabled')).toBe(true);
+    // (a) '준비 중' 문구가 없다
+    expect(screen.queryByText(/준비 중/)).toBeNull();
+    // (b) 제목과 입력 필드가 보인다
+    expect(screen.getByText('외주 가공비 정산')).toBeDefined();
+    expect(screen.getByLabelText('정산일자')).toBeDefined();
+    expect(screen.getByRole('button', { name: '정산 확정' })).toBeDefined();
+    // (c) 취소 클릭 시 onClose 정확히 1회
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(onCloseSettle).toHaveBeenCalledTimes(1);
+    unmountSettle();
 
-    // readOnly 모달 렌더 시 POST 호출이 발생하지 않음 확인
+    // (d) 렌더만으로는 서버 호출이 없다 (fetchMock 호출 0회)
     expect(fetchMock.mock.calls.length).toBe(0);
+    expect(fetchMock).toHaveBeenCalledTimes(0);
   });
 });

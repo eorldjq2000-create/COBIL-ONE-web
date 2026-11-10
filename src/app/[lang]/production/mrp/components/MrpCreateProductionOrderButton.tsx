@@ -31,6 +31,7 @@ export default function MrpCreateProductionOrderButton({
   const [loading, setLoading] = useState(false);
   const [created, setCreated] = useState(false);
   const lastRunIdRef = useRef<string | null>(runId);
+  const idempotencyRef = useRef<{ runId: string; key: string } | null>(null);
 
   useEffect(() => {
     if (lastRunIdRef.current !== runId) {
@@ -57,6 +58,11 @@ export default function MrpCreateProductionOrderButton({
 
     setLoading(true);
     try {
+      if (!idempotencyRef.current || idempotencyRef.current.runId !== runId) {
+        idempotencyRef.current = { runId, key: crypto.randomUUID() };
+      }
+      const idempotencyKey = idempotencyRef.current.key;
+
       let foundBomId = trimmedBomId;
       let itemId = trimmedBomId;
 
@@ -86,6 +92,7 @@ export default function MrpCreateProductionOrderButton({
 
       await v2Fetch('/api/v2/r/production-orders', {
         method: 'POST', companyId, branchId,
+        headers: { 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify({
           item_id: itemId,
           bom_id: foundBomId,
@@ -100,6 +107,10 @@ export default function MrpCreateProductionOrderButton({
       console.error(err);
       if (err?.status === 409) {
         toast.info(t('mrp.alreadyCreated') || '이미 생성된 생산지시입니다');
+        return;
+      }
+      if (typeof err?.code === 'string' && /^HTTP_\d+$/.test(err.code)) {
+        toast.error(t('서버 응답을 해석할 수 없습니다. 다시 시도하세요.') || '서버 응답을 해석할 수 없습니다. 다시 시도하세요.');
         return;
       }
       toast.error(err?.message || t('생산지시 등록 중 오류가 발생했습니다.'));

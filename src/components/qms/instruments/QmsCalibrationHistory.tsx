@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import ModalPortal from "@/components/common/ModalPortal";
@@ -37,6 +37,9 @@ export function QmsCalibrationHistory({ instrument, onClose, onRecordAdded }: Pr
   const [result, setResult] = useState("PASS");
   const [submitting, setSubmitting] = useState(false);
 
+  const tRef = useRef(t);
+  tRef.current = t;
+
   const fetchCalibrations = useCallback(async () => {
     if (!instrument.code) return;
     setLoading(true);
@@ -45,11 +48,11 @@ export function QmsCalibrationHistory({ instrument, onClose, onRecordAdded }: Pr
       const matched = (res.rows || []).filter((r) => r.instrument_code === instrument.code);
       setCalibrations(matched);
     } catch {
-      toast.error(t("교정 이력 조회에 실패했습니다."));
+      toast.error(tRef.current("교정 이력 조회에 실패했습니다."));
     } finally {
       setLoading(false);
     }
-  }, [instrument.code, companyId, t]);
+  }, [instrument.code, companyId]);
 
   useEffect(() => {
     fetchCalibrations();

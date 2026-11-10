@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { Wrench, CheckCircle2, AlertCircle } from "lucide-react";
@@ -25,6 +25,9 @@ export function QmsInstrumentsTab() {
   const [filter, setFilter] = useState<"all" | "ACTIVE" | "RETIRED">("all");
   const [historyTarget, setHistoryTarget] = useState<EquipmentRow | null>(null);
 
+  const tRef = useRef(t);
+  tRef.current = t;
+
   const fetchList = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -32,12 +35,12 @@ export function QmsInstrumentsTab() {
       const res = await v2List<EquipmentRow>("equipment", {}, { companyId });
       setInstruments(res.rows || []);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t("계측기 목록 조회 실패"));
+      setError(err instanceof Error ? err.message : tRef.current("계측기 목록 조회 실패"));
       setInstruments([]);
     } finally {
       setLoading(false);
     }
-  }, [companyId, t]);
+  }, [companyId]);
 
   useEffect(() => {
     fetchList();
