@@ -16,12 +16,13 @@ interface Props {
   company_code?: string; userName?: string; userRank?: string; userRole?: string; userUid?: string;
 }
 const text = z.string().trim().min(1).max(1000);
-function NoticeForm({ notice, detail, boards, canPostGlobal, onClose, onSaved }: {
-  notice?: Notice; detail?: NoticeDetail; boards: BoardRow[]; canPostGlobal: boolean; onClose: () => void; onSaved?: () => void;
+function NoticeForm({ notice, detail, boards, canPostGlobal, userRank, onClose, onSaved }: {
+  notice?: Notice; detail?: NoticeDetail; boards: BoardRow[]; canPostGlobal: boolean; userRank?: string; onClose: () => void; onSaved?: () => void;
 }) {
   const { t } = useLanguage();
   const scope = useCollaborationV2();
   const write = useV2Mutation('board-posts', scope.context);
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [board, setBoard] = useState(notice?.board_id ?? '');
   const [title, setTitle] = useState(notice?.title ?? '');
   const [body, setBody] = useState(detail?.body ?? '');
@@ -33,23 +34,30 @@ function NoticeForm({ notice, detail, boards, canPostGlobal, onClose, onSaved }:
     const titleValue = text.safeParse(title), bodyValue = text.safeParse(body);
     if (!titleValue.success || !bodyValue.success) { setFailed(true); return; }
     try {
-      if (notice) await write.mutate({ title: titleValue.data, body: bodyValue.data, row_version: notice.row_version }, { id: notice.id, method: 'PATCH' });
-      else {
+      if (notice) {
+        await write.mutate(
+          { title: titleValue.data, body: bodyValue.data, row_version: notice.row_version },
+          { id: notice.id, method: 'PATCH', headers: { 'Idempotency-Key': idempotencyKey } }
+        );
+      } else {
         if (!v2Uuid.safeParse(board).success || !boards.some(row => row.id === board) || !scope.memberId) { setFailed(true); return; }
-        await write.mutate({
-          board_id: board, author_id: scope.memberId, title: titleValue.data, body: bodyValue.data,
-          published_at: null, is_pinned: false, is_global: canPostGlobal && global, author_rank: null,
-        });
+        await write.mutate(
+          {
+            board_id: board, author_id: scope.memberId, title: titleValue.data, body: bodyValue.data,
+            published_at: null, is_pinned: false, is_global: canPostGlobal && global, author_rank: userRank || null,
+          },
+          { headers: { 'Idempotency-Key': idempotencyKey } }
+        );
       }
       onSaved?.(); onClose();
     } catch { setFailed(true); }
   }}>
     <h2>{notice ? t('공지 수정') : t('새 공지사항 작성')}</h2>
-    {!notice && <label className="block">{t('게시판')}<select required value={board} onChange={event => setBoard(event.target.value)} className="border p-2">
+    {!notice && <label className="block">{t('게시판')}<select required aria-label={t('게시판')} value={board} onChange={event => setBoard(event.target.value)} className="border p-2">
       <option value="">{t('선택하세요')}</option>{boards.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
     </select></label>}
-    <label className="block">{t('제목')}<input required maxLength={1000} value={title} onChange={event => setTitle(event.target.value)} className="block border p-2 w-full" /></label>
-    <label className="block">{t('내용')}<textarea required maxLength={1000} value={body} onChange={event => setBody(event.target.value)} className="block border p-2 w-full" /></label>
+    <label className="block">{t('제목')}<input required aria-label={t('제목')} maxLength={1000} value={title} onChange={event => setTitle(event.target.value)} className="block border p-2 w-full" /></label>
+    <label className="block">{t('내용')}<textarea required aria-label={t('내용')} maxLength={1000} value={body} onChange={event => setBody(event.target.value)} className="block border p-2 w-full" /></label>
     {!notice && canPostGlobal && <label><input type="checkbox" checked={global} onChange={event => setGlobal(event.target.checked)} />{t('전체공지')}</label>}
     {failed && <p role="alert">{t('공지 저장에 실패했습니다.')}</p>}
     <button type="button" onClick={onClose}>{t('취소')}</button>
