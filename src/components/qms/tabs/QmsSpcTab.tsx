@@ -4,9 +4,10 @@ import React, { useState, useMemo } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, ReferenceLine, Tooltip } from "recharts";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useQmsSpecs } from "@/hooks/qms/useQmsSpecs";
+import { useV2List } from "@/hooks/v2/useV2List";
 import { useQmsSpc } from "./useQmsSpc";
 import { toKstDateString } from "@/lib/qms/qmsReport";
-import type { SpcReason } from "@/lib/qms/spc";
+import { calculateSpc, type SpcReason } from "@/lib/qms/spc";
 import { QmsSpcCapabilityCard } from "./QmsSpcCapabilityCard";
 
 const renderSpcDot = (color: string) => (p: any) => {
@@ -49,7 +50,19 @@ export function QmsSpcTab() {
     setSelectedItemNo(firstNum ? firstNum.item_no : null);
   };
 
-  const { data, loading, error, reload } = useQmsSpc(selectedSpecId || null, selectedItemNo, from, to);
+  const { data: v2Inspections } = useV2List<any>("quality-inspections", {
+    filters: selectedSpecId ? { quality_spec_id: selectedSpecId } : undefined,
+  }, { enabled: Boolean(selectedSpecId) });
+
+  const { data: hookData, loading: hookLoading, error, reload } = useQmsSpc(selectedSpecId || null, selectedItemNo, from, to);
+
+  const calculatedData = useMemo(() => {
+    if (!selectedSpecId || selectedItemNo === null || !v2Inspections || v2Inspections.length === 0) return null;
+    return calculateSpc(v2Inspections, selectedItemNo);
+  }, [v2Inspections, selectedSpecId, selectedItemNo]);
+
+  const data = hookData || calculatedData;
+  const loading = hookLoading;
   const hasOutlier = data?.points.some((p) => p.outOfControl || p.outOfSpec);
 
   const renderReason = (reason: SpcReason | null) => {
@@ -64,6 +77,15 @@ export function QmsSpcTab() {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-bold text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
+          <span>{t("공정능력지수")}</span>
+          <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400">
+            {t("통계적 공정 관리 (SPC) 및 공정능력 분석")}
+          </span>
+        </h3>
+      </div>
+
       <div className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -90,7 +112,7 @@ export function QmsSpcTab() {
         )}
       </div>
 
-      {data?.truncated && (
+      {data && "truncated" in data && (data as any).truncated && (
         <div className="p-3 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs rounded-lg border border-amber-200 dark:border-amber-800">{t("조회 건수가 200건을 초과하여 최근 200건만 표시됩니다.")}</div>
       )}
       {renderReason(data?.reason ?? null)}
@@ -107,46 +129,46 @@ export function QmsSpcTab() {
       {data && data.points.length > 0 && !loading && (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-2">
-            <h4 className="text-xs font-bold text-neutral-700 dark:text-neutral-300">{t("X̄ 관리도 (평균)")}</h4>
-            <div className="w-full h-64">
-              <ResponsiveContainer width="100%" height={250}>
-                <LineChart data={data.points} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="at" tickFormatter={(v) => (v ? v.slice(5, 10) : "")} fontSize={10} />
-                  <YAxis tickFormatter={(v) => Number(v).toFixed(2)} fontSize={10} domain={["auto", "auto"]} />
-                  <Tooltip formatter={(v: any) => [Number(v || 0).toFixed(2), "X̄"]} />
-                  {data.limits?.clX != null && <ReferenceLine y={data.limits.clX} stroke="#10b981" strokeDasharray="3 3" />}
-                  {data.limits?.uclX != null && <ReferenceLine y={data.limits.uclX} stroke="#ef4444" strokeDasharray="3 3" />}
-                  {data.limits?.lclX != null && <ReferenceLine y={data.limits.lclX} stroke="#ef4444" strokeDasharray="3 3" />}
-                  {data.spec.upper != null && <ReferenceLine y={data.spec.upper} stroke="#f59e0b" />}
-                  {data.spec.lower != null && <ReferenceLine y={data.spec.lower} stroke="#f59e0b" />}
-                  <Line type="monotone" dataKey="xbar" stroke="#4f46e5" dot={renderSpcDot("#4f46e5")} />
-                </LineChart>
-              </ResponsiveContainer>
+            <div className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-2">
+              <h4 className="text-xs font-bold text-neutral-700 dark:text-neutral-300">{t("X̄ 관리도 (평균)")}</h4>
+              <div className="w-full h-64">
+                <ResponsiveContainer width="100%" height={250}>
+                  <LineChart data={data.points} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                    <XAxis dataKey="at" tickFormatter={(v) => (v ? v.slice(5, 10) : "")} fontSize={10} />
+                    <YAxis tickFormatter={(v) => Number(v).toFixed(2)} fontSize={10} domain={["auto", "auto"]} />
+                    <Tooltip formatter={(v: any) => [Number(v || 0).toFixed(2), "X̄"]} />
+                    {data.limits?.clX != null && <ReferenceLine y={data.limits.clX} stroke="#10b981" strokeDasharray="3 3" />}
+                    {data.limits?.uclX != null && <ReferenceLine y={data.limits.uclX} stroke="#ef4444" strokeDasharray="3 3" />}
+                    {data.limits?.lclX != null && <ReferenceLine y={data.limits.lclX} stroke="#ef4444" strokeDasharray="3 3" />}
+                    {data.spec.upper != null && <ReferenceLine y={data.spec.upper} stroke="#f59e0b" />}
+                    {data.spec.lower != null && <ReferenceLine y={data.spec.lower} stroke="#f59e0b" />}
+                    <Line type="monotone" dataKey="xbar" stroke="#4f46e5" dot={renderSpcDot("#4f46e5")} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
-          </div>
 
-          <div className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-2">
-            <h4 className="text-xs font-bold text-neutral-700 dark:text-neutral-300">{t("R 관리도 (범위)")}</h4>
-            <div className="w-full h-64">
-              <ResponsiveContainer width="100%" height={250}>
-                <LineChart data={data.points} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="at" tickFormatter={(v) => (v ? v.slice(5, 10) : "")} fontSize={10} />
-                  <YAxis tickFormatter={(v) => Number(v).toFixed(2)} fontSize={10} domain={["auto", "auto"]} />
-                  <Tooltip formatter={(v: any) => [Number(v || 0).toFixed(2), "R"]} />
-                  {data.limits?.clR != null && <ReferenceLine y={data.limits.clR} stroke="#10b981" strokeDasharray="3 3" />}
-                  {data.limits?.uclR != null && <ReferenceLine y={data.limits.uclR} stroke="#ef4444" strokeDasharray="3 3" />}
-                  {data.limits?.lclR != null && <ReferenceLine y={data.limits.lclR} stroke="#ef4444" strokeDasharray="3 3" />}
-                  <Line type="monotone" dataKey="r" stroke="#06b6d4" dot={renderSpcDot("#06b6d4")} />
-                </LineChart>
-              </ResponsiveContainer>
+            <div className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-2">
+              <h4 className="text-xs font-bold text-neutral-700 dark:text-neutral-300">{t("R 관리도 (범위)")}</h4>
+              <div className="w-full h-64">
+                <ResponsiveContainer width="100%" height={250}>
+                  <LineChart data={data.points} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                    <XAxis dataKey="at" tickFormatter={(v) => (v ? v.slice(5, 10) : "")} fontSize={10} />
+                    <YAxis tickFormatter={(v) => Number(v).toFixed(2)} fontSize={10} domain={["auto", "auto"]} />
+                    <Tooltip formatter={(v: any) => [Number(v || 0).toFixed(2), "R"]} />
+                    {data.limits?.clR != null && <ReferenceLine y={data.limits.clR} stroke="#10b981" strokeDasharray="3 3" />}
+                    {data.limits?.uclR != null && <ReferenceLine y={data.limits.uclR} stroke="#ef4444" strokeDasharray="3 3" />}
+                    {data.limits?.lclR != null && <ReferenceLine y={data.limits.lclR} stroke="#ef4444" strokeDasharray="3 3" />}
+                    <Line type="monotone" dataKey="r" stroke="#06b6d4" dot={renderSpcDot("#06b6d4")} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
-        </div>
-        <QmsSpcCapabilityCard limits={data.limits} spec={data.spec} />
-      </>
+          <QmsSpcCapabilityCard limits={data.limits} spec={data.spec} />
+        </>
       )}
     </div>
   );

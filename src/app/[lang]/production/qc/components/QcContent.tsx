@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, Search, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useVisionFeedback } from '@/hooks/useVisionFeedback';
 import { useV2List } from '@/hooks/v2/useV2List';
@@ -21,10 +22,16 @@ interface QcContentProps {
 
 export default function QcContent({ isEmbedded = false }: QcContentProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code || undefined;
   const { submitting: submittingVisionFeedback, handleSendFeedback } = useVisionFeedback();
 
-  const { data: rawOrders, loading, refetch } = useV2List<any>('production-orders', { filters: { status: 'COMPLETED' } });
-  const { data: rawItems } = useV2List<any>('items');
+  const { data: rawOrders, loading, refetch } = useV2List<any>(
+    'production-orders',
+    { filters: { status: 'COMPLETED' } },
+    { companyId }
+  );
+  const { data: rawItems } = useV2List<any>('items', {}, { companyId });
   const items = (rawItems || []) as Array<{ id: string; name: string }>;
   const itemMap = new Map(items.map((i) => [i.id, i.name]));
 
@@ -35,7 +42,7 @@ export default function QcContent({ isEmbedded = false }: QcContentProps) {
     bom_name: o.item_id ? (itemMap.get(o.item_id) || o.item_id) : (o.bom_name || '-'),
   }));
 
-  const { mutate: mutateInspection } = useV2Mutation('quality-inspections');
+  const { mutate: mutateInspection } = useV2Mutation('quality-inspections', { companyId });
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
@@ -44,7 +51,7 @@ export default function QcContent({ isEmbedded = false }: QcContentProps) {
   const [selectedCoa, setSelectedCoa] = useState<QmsCoaData | null>(null);
   const { data: rawSpecs, loading: specsLoading, error: specsError } = useV2List<{
     id: string; item_id: string; revision: string;
-  }>('quality-specs', { filters: { item_id: selectedOrder?.item_id } }, { enabled: Boolean(selectedOrder?.item_id) });
+  }>('quality-specs', { filters: { item_id: selectedOrder?.item_id } }, { enabled: Boolean(selectedOrder?.item_id), companyId });
   const specs = (rawSpecs ?? []).filter(spec => spec.item_id === selectedOrder?.item_id && spec.id && spec.revision);
   const selectedSpec = !specsLoading && !specsError && specs.find(spec => spec.id === selectedSpecId);
 
