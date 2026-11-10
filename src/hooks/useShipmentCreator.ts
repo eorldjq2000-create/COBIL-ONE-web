@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiFetch } from "@/lib/apiClient";
-import { v2List } from "@/lib/v2/client";
+import { v2List, v2Fetch } from "@/lib/v2/client";
 import { toast } from "sonner";
 import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import {
@@ -30,6 +30,10 @@ export interface WarehouseOption { id: string; name: string; }
 export function useShipmentCreator() {
   const { appUser } = useAuth();
   const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const userCompanyCode = appUser?.company_code;
+  const userUid = appUser?.uid;
   const router = useLocalizedRouter();
   const [orders, setOrders] = useState<SalesOrder[]>([]);
   const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
@@ -39,7 +43,7 @@ export function useShipmentCreator() {
   const [submitting, setSubmitting] = useState(false);
   const [carrier, setCarrier] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
-  const orderKeysRef = useRef<Record<string, string>>({});
+  const createIdemRef = useRef<{ sig: string; key: string } | null>(null);
   const previewSeqRef = useRef(0);
 
   useEffect(() => {
@@ -52,7 +56,7 @@ export function useShipmentCreator() {
           items: r.items || [],
         })));
       })
-      .catch(() => toast.error(t("수주 대장 목록을 불러오지 못했습니다.")));
+      .catch(() => toast.error(tRef.current("수주 대장 목록을 불러오지 못했습니다.")));
 
     v2List<any>("locations", { limit: 100 })
       .then((res) => {
@@ -63,8 +67,8 @@ export function useShipmentCreator() {
         setWarehouses(list);
         if (list.length === 1) setSelectedWarehouseId(list[0].id);
       })
-      .catch(() => toast.error(t("창고 목록을 불러오지 못했습니다.")));
-  }, [appUser, t]);
+      .catch(() => toast.error(tRef.current("창고 목록을 불러오지 못했습니다.")));
+  }, [userCompanyCode, userUid]);
 
   useEffect(() => {
     if (!selectedOrderId || !selectedWarehouseId) return;
@@ -132,44 +136,40 @@ export function useShipmentCreator() {
       toast.error(msgMap[built.reason]);
       return;
     }
-    if (!orderKeysRef.current[selectedOrderId]) {
-      orderKeysRef.current[selectedOrderId] = crypto.randomUUID();
+    const v2Payload: Record<string, unknown> = {
+      sales_order_id: selectedOrderId,
+      from_location_id: selectedWarehouseId,
+      lines: pickingList.filter((l) => l.qty > 0).map((l) => ({
+        sales_order_line_id: l.sales_order_line_id || l.item_key,
+        quantity: l.qty,
+      })),
+    };
+    if (invoiceNo?.trim() && /^[A-Za-z0-9_-]+$/.test(invoiceNo.trim())) {
+      v2Payload.tracking_no = invoiceNo.trim();
     }
-    const idempotencyKey = orderKeysRef.current[selectedOrderId];
+    const sig = JSON.stringify(['POST', '/api/v2/shipments', v2Payload]);
+    if (!createIdemRef.current || createIdemRef.current.sig !== sig) {
+      createIdemRef.current = { sig, key: crypto.randomUUID() };
+    }
+    const idempotencyKey = createIdemRef.current.key;
     setSubmitting(true);
     try {
-      const v2Payload: Record<string, unknown> = {
-        sales_order_id: selectedOrderId,
-        from_location_id: selectedWarehouseId,
-        lines: pickingList.filter((l) => l.qty > 0).map((l) => ({
-          sales_order_line_id: l.sales_order_line_id || l.item_key,
-          quantity: l.qty,
-        })),
-      };
-      if (invoiceNo?.trim() && /^[A-Za-z0-9_-]+$/.test(invoiceNo.trim())) {
-        v2Payload.tracking_no = invoiceNo.trim();
-      }
-      const res = await apiFetch("/api/v2/shipments", {
+      const data = await v2Fetch<{ stockWarnings?: { item_key: string; available: number; requested: number }[] }>("/api/v2/shipments", {
         method: "POST",
-        headers: { "Idempotency-Key": idempotencyKey },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
         body: JSON.stringify(v2Payload),
       });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        delete orderKeysRef.current[selectedOrderId];
-        const warnings: { item_key: string; available: number; requested: number }[] = data.stockWarnings || [];
-        if (warnings.length > 0) {
-          const nameOf = (k: string) => pickingList.find((l) => l.item_key === k)?.item_name || k;
-          const detail = warnings.map((w) => `${nameOf(w.item_key)} (${t("가용")} ${w.available} / ${t("요청")} ${w.requested})`).join(", ");
-          toast.warning(`${t("재고 부족 경고")}: ${detail}`);
-        }
-        toast.success(t("출하 지시가 등록되었습니다."));
-        router.push("/orders/shipments");
-      } else {
-        toast.error(data.error?.message || data.error || t("출하 처리에 실패했습니다."));
+      createIdemRef.current = null;
+      const warnings: { item_key: string; available: number; requested: number }[] = data?.stockWarnings || [];
+      if (warnings.length > 0) {
+        const nameOf = (k: string) => pickingList.find((l) => l.item_key === k)?.item_name || k;
+        const detail = warnings.map((w) => `${nameOf(w.item_key)} (${t("가용")} ${w.available} / ${t("요청")} ${w.requested})`).join(", ");
+        toast.warning(`${t("재고 부족 경고")}: ${detail}`);
       }
-    } catch {
-      toast.error(t("서버 통신 실패"));
+      toast.success(t("출하 지시가 등록되었습니다."));
+      router.push("/orders/shipments");
+    } catch (err: any) {
+      toast.error(err?.message || t("출하 처리에 실패했습니다."));
     } finally {
       setSubmitting(false);
     }

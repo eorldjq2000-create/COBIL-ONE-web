@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/apiClient';
+import { v2Fetch } from '@/lib/v2/client';
 import { hasPermission } from '@/utils/permissions/clientPermissions';
 import { getRowActions, actionErrorMessage, LEGACY_READY_NO_LINES_MSG, buildConfirmPayload, type RowAction } from './shipmentRowActions.logic';
 import { getShipmentStatus } from '@/lib/logistics/shipmentStatus';
@@ -31,6 +32,8 @@ export function ShipmentRowActions({ shipment }: { shipment: any }) {
   const [armed, setArmed] = useState<RowAction | null>(null);
   const [isWaybillOpen, setIsWaybillOpen] = useState(false);
   const [isSerialModalOpen, setIsSerialModalOpen] = useState(false);
+  const confirmIdemRef = useRef<{ sig: string; key: string } | null>(null);
+  const serialConfirmIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   const canManage = hasPermission(appUser, 'canManageWarehouse');
   const actions = getRowActions(shipment, canManage);
@@ -54,21 +57,18 @@ export function ShipmentRowActions({ shipment }: { shipment: any }) {
           toast.error(toastText(LEGACY_READY_NO_LINES_MSG));
           return;
         }
-        const res = await apiFetch(`/api/v2/shipments/${shipment.id}/confirm`, {
+        const sig = JSON.stringify(['POST', `/api/v2/shipments/${shipment.id}/confirm`, payload]);
+        if (!confirmIdemRef.current || confirmIdemRef.current.sig !== sig) {
+          confirmIdemRef.current = { sig, key: crypto.randomUUID() };
+        }
+        const idempotencyKey = confirmIdemRef.current.key;
+        await v2Fetch(`/api/v2/shipments/${shipment.id}/confirm`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
           body: JSON.stringify(payload),
         });
-        if (res.ok) {
-          toast.success(t('출하가 확정되었습니다.'));
-        } else {
-          const body = await res.json().catch(() => ({}));
-          if (body?.code === 'SERIALS_REQUIRED') {
-            setIsSerialModalOpen(true);
-            return;
-          }
-          toast.error(toastText(actionErrorMessage(body?.code, body?.error)));
-        }
+        confirmIdemRef.current = null;
+        toast.success(t('출하가 확정되었습니다.'));
       } else {
         const res = await apiFetch(`/api/logistics/shipments/${shipment.id}/${ACTION_META[action].path}`, { method: 'POST' });
         if (res.ok) {
@@ -78,8 +78,12 @@ export function ShipmentRowActions({ shipment }: { shipment: any }) {
           toast.error(toastText(actionErrorMessage(body?.code, body?.error)));
         }
       }
-    } catch (err) {
-      toast.error(toastText(actionErrorMessage(undefined, err instanceof Error ? err.message : undefined)));
+    } catch (err: any) {
+      if (err?.code === 'SERIALS_REQUIRED') {
+        setIsSerialModalOpen(true);
+        return;
+      }
+      toast.error(toastText(actionErrorMessage(err?.code, err?.message || err?.error)));
     } finally {
       setSubmitting(false);
       setArmed(null);
@@ -90,20 +94,21 @@ export function ShipmentRowActions({ shipment }: { shipment: any }) {
     setSubmitting(true);
     try {
       const payload = buildConfirmPayload(shipment, serialsMap);
-      const res = await apiFetch(`/api/v2/shipments/${shipment.id}/confirm`, {
+      const sig = JSON.stringify(['POST', `/api/v2/shipments/${shipment.id}/confirm`, payload]);
+      if (!serialConfirmIdemRef.current || serialConfirmIdemRef.current.sig !== sig) {
+        serialConfirmIdemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      const idempotencyKey = serialConfirmIdemRef.current.key;
+      await v2Fetch(`/api/v2/shipments/${shipment.id}/confirm`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify(payload),
       });
-      if (res.ok) {
-        toast.success(t('출하가 확정되었습니다.'));
-        setIsSerialModalOpen(false);
-      } else {
-        const body = await res.json().catch(() => ({}));
-        toast.error(toastText(actionErrorMessage(body?.code, body?.error)));
-      }
-    } catch (err) {
-      toast.error(toastText(actionErrorMessage(undefined, err instanceof Error ? err.message : undefined)));
+      serialConfirmIdemRef.current = null;
+      toast.success(t('출하가 확정되었습니다.'));
+      setIsSerialModalOpen(false);
+    } catch (err: any) {
+      toast.error(toastText(actionErrorMessage(err?.code, err?.message || err?.error)));
     } finally {
       setSubmitting(false);
     }

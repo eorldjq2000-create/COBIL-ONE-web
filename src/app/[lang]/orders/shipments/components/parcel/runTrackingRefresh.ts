@@ -9,6 +9,7 @@ export interface RunTrackingRefreshParams {
   shipmentId: string;
   waybills: readonly unknown[];
   t: (k: string) => string;
+  idempotencyKey?: string;
 }
 
 export interface RunTrackingRefreshResult {
@@ -58,8 +59,12 @@ export async function runTrackingRefresh(
   let res: Response;
   let body: any = null;
   try {
+    const headers: Record<string, string> = {
+      'Idempotency-Key': a.idempotencyKey || crypto.randomUUID(),
+    };
     res = await apiFetch(`/api/v2/shipments/${a.shipmentId}/tracking-refresh`, {
       method: 'POST',
+      headers,
     });
     body = await res.json().catch(() => null);
   } catch {
