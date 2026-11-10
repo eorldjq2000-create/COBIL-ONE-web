@@ -9,7 +9,7 @@ export const POST = defineRoute({
   resourceType: 'ai_interaction',
   handler: async (ctx) => {
     const { client, companyId, memberId, branchId, input, idempotencyKey } = ctx;
-    return await executeAi(
+    const result = await executeAi(
       client,
       companyId,
       memberId,
@@ -17,5 +17,9 @@ export const POST = defineRoute({
       idempotencyKey || `idem-${Date.now()}`,
       { branchId }
     );
+    return {
+      ...result,
+      reply: result.content,
+    };
   },
 });
