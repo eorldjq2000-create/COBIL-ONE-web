@@ -1,43 +1,135 @@
 ---
-intent: "PGR24-ISCR — '준비 중'으로 막힌 재고 입출고 생성 화면과 지점 간 이동 화면을 기존 v2 재고 API 로 실제 연결하고, 시스템설정 메뉴를 권한 있는 사람에게만 보이게 한다(핵심 경로 E2E 3종의 전제)."
+intent: "PGR37-ZU6 — 조사 보고서(ag-inv-zu/REPORT_AG-INV-ZU.md)의 해당 묶음 절을 그대로 이행: 화면·서버를 v2 로 실제 연결하고 실패하는 시험부터."
 risk: medium
-bundle: "핵심 경로 E2E(stock-flow·branch-transfer·login-menu)가 기다리는 화면 3건을 한 계약으로."
+bundle: "W4 화면 연결 — 조사 보고서가 컴포넌트 3~6개 단위로 나눈 묶음 하나."
 owns:
-  - "src/utils/permissions/**"
-  - "src/locales/en.json"
-  - "src/locales/ko.json"
-  - src/components/warehouse/TransactionsContent.tsx
-  - src/components/warehouse/BranchTransferContent.tsx
-  - src/components/warehouse/StockMovementForm*.tsx
-  - src/components/warehouse/BranchTransferForm*.tsx
-  - src/components/warehouse/__tests__/**
-  - src/hooks/warehouse/**
-  - src/components/sidebar/SidebarFooterNav.tsx
-  - src/components/sidebar/__tests__/**
-  - src/i18n/**
-  - REPORT_PGR24-ISCR.md
-owns_source: "클로드 확인(11-09 20:30) — TransactionsContent.tsx:9 와 BranchTransferContent.tsx:12 가 WarehousePending('준비 중')만 그림. 서버 POST /api/v2/inventory/movements(src/app/api/v2/inventory/movements/route.ts:5)·stock-receipts 존재. SidebarFooterNav.tsx:68-79 가 시스템설정 메뉴를 권한 확인 없이 그림(E2E 검수). 핵심 경로 E2E 시험 tests/e2e/critical(레인 pgr22-e2ecp)의 기대 실패 지점 stock-flow:28·branch-transfer:16·login-menu:23."
-verify: "npx tsc --noEmit && npx vitest run && npx vitest run -c vitest.ui.config.mts"
-attempt: 2
-prior_failure:
-  - "1차: v2Mutate 에 companyId 를 안 넘겨 실서버 400 — UI 시험이 x-company-id 를 단언하지 않아 거짓 통과. i18n 키를 import 안 되는 새 파일(src/i18n/warehouseMessages.ts)에 넣음 — 실제 사전은 src/locales/*.json. 시스템설정 메뉴가 hasPermission 대신 역할 직접 비교."
+  - "src/app/[lang]/settings/page.tsx"
+  - "src/app/[lang]/settings/components/SettingsPageContent.tsx"
+  - "src/components/settings/tabs/WorkspaceTabContent.tsx"
+  - "src/components/settings/tabs/IntegrationCenterCard.tsx"
+  - "src/components/settings/tabs/DataExportCard.tsx"
+  - "src/components/settings/tabs/SecurityTabContent.tsx"
+  - "src/components/settings/BranchIsolationSection.tsx"
+  - "src/components/settings/useBranchIsolation.ts"
+  - "src/components/settings/AlarmCenterSection.tsx"
+  - "src/components/settings/CapacityPolicySection.tsx"
+  - "src/components/settings/ProcurementPolicySection.tsx"
+  - "src/components/settings/integrations/ApiKeysPanel.tsx"
+  - "src/components/settings/integrations/useApiKeys.ts"
+  - "src/components/settings/integrations/WebhooksPanel.tsx"
+  - "src/components/settings/integrations/useWebhooks.ts"
+  - "src/hooks/settings/useAlarmSettings.ts"
+  - "src/hooks/settings/useCompanyProfile.ts"
+  - "src/components/settings/__tests__/workspace_settings.ui.test.tsx"
+  - "src/app/[lang]/settings/__tests__/aiSettings.ui.test.tsx"
+  - "src/components/settings/branchIsolationSection.logic.test.ts"
+  - "src/components/settings/integrations/SecretRevealModal.test.ts"
+  - "src/components/settings/integrations/WebhookCreateModal.test.ts"
+  - "src/app/api/settings/alarms/route.test.ts"
+  - "src/app/api/settings/api-keys/route.test.ts"
+  - "src/app/api/settings/webhooks/route.test.ts"
+  - "src/app/api/export/[entity]/route.test.ts"
+  - "src/lib/webhooks/webhookAdmin.test.ts"
+  - "src/lib/webhooks/webhookCrypto.test.ts"
+  - "src/lib/webhooks/webhookDelivery.test.ts"
+  - "tests/rules/settingsApisPrivate.rules.test.ts"
+  - "REPORT_PGR37-ZU6.md"
+owns_source: "클로드 확인(11-10) — 위 보고서의 묶음 절 owns 목록을 그대로 옮김(백틱 경로 추출). 통합 브랜치 da9e9ef3 기준."
+verify: "npx tsc --noEmit && npx vitest run && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/line-guard.mjs"
+attempt: 1
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 설계 문서는 읽지 마라. 비밀값 출력 금지.
-**기능을 지우거나 503 으로 바꾸거나 시험 경로를 피하게 해서 통과시키는 것 금지(사장님 지시). 서버 API 는 바꾸지 마라 — 화면을 기존 API 에 맞춘다. API 가 부족하면 파일:줄과 필요한 것을 REPORT 에 적고 그 부분만 남긴다.**
+포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 비밀값 출력 금지. 설계 문서는 읽지 마라.
+**기능을 지우거나 항상 503 으로 바꾸거나 단언을 지우거나 느슨하게 하거나 시험 제한 시간을 늘려 통과시키는 것 금지(사장님 규칙). 가짜 fetch 가 요청 내용과 상관없이 성공을 주는 시험 금지 — 목은 경로·메서드·x-company-id 헤더가 맞을 때만 성공을 돌려준다. 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
 
-## 할 일
-1. **실패하는 UI 시험 먼저**(src/components/warehouse/__tests__, src/components/sidebar/__tests__): (a) 입출고 화면에서 품목·창고·수량·유형(입고/출고) 입력 → 저장 버튼 → POST /api/v2/inventory/movements 가 멱등키 헤더와 함께 1회 호출되고 성공 후 목록이 다시 불러와진다, 수량 0·음수·빈 품목은 전송하지 않는다 (b) 지점 이동 화면에서 출발·도착 지점·품목·수량 입력 → 1회 호출, 같은 지점 선택은 막는다, 연타해도 1회 (c) 시스템설정 메뉴는 설정 권한이 없는 지점 직원에게 안 보이고 회사 관리자에게 보인다.
-2. 화면 구현: 역할·라벨로 찾을 수 있게(label 연결, button 이름) 하고, i18n 사전(ko·en)에 문구 추가. 엑셀 붙여넣기·오프라인 동기화는 이번 범위 밖 — 그 부분만 '준비 중' 안내를 남기되 입력 폼은 실제로 동작해야 한다.
-3. 메뉴 권한은 기존 권한 훅(사이드바의 다른 메뉴가 쓰는 것)을 재사용. 서버가 막는 것과 별개로 화면에서도 숨긴다.
-4. 검증: verify 원문 요약 줄을 REPORT 최종 검증 절에. 가능하면 레인 A:/lanes/pgr22-e2ecp 의 tests/e2e/critical 3 spec 이 이 화면에서 어디까지 가는지 메모(실행 환경이 없으면 미실행으로).
+## 할 일 — 아래 절이 계약 본문이다(보고서에서 그대로 옮김)
+1. 아래 "실패하는 시험 후보"를 먼저 쓰고 실패를 확인(원문을 REPORT 에).
+2. 아래 목적대로 owns 안의 화면·훅·서버를 고쳐 시험을 통과시킨다. owns 밖 파일을 고쳐야 통과하는 경우 그 파일은 고치지 말고 REPORT 에 파일:줄과 이유.
+3. 검증(포그라운드, Postgres 127.0.0.1:5432 확인 후): npx tsc --noEmit, npx vitest run, npx vitest run -c vitest.ui.config.mts, 서버 파일을 바꿨으면 npx vitest run -c vitest.pg.config.mts. 요약 줄 원문을 REPORT 최종 검증 절에.
 
-## 보정 (attempt 2) — 이 절만 하면 된다. 원인은 클로드가 확정했다
-1. **실패하는 시험 먼저**: (a) 폼 POST 시험 3곳(입고·출고·이동)에 `request.headers.get('x-company-id') === '11111111-1111-4111-8111-111111111111'`(목 /me 의 소속 회사 id — 시험 파일의 목에서 확인) 단언과 POST 건수 `filter(...).length === 1` 단언 (b) 입력 검증을 `it.each` 3건으로: 빈 품목+수량 5 / 품목+수량 0 / 품목+수량 -1 — 각각 POST 0건 (c) `Number.isFinite` 검사: 수량 '1e309' → POST 0건 (d) TransactionsContent·BranchTransferContent 시험에 "저장 성공 → /api/v2/r/stock-movements GET 횟수 증가 + 새 행 표시".
-2. `src/components/warehouse/StockMovementForm.tsx:47-64` 와 `BranchTransferForm.tsx:52-61`: `const scope = useWarehouseScope()`(src/hooks/warehouse/useWarehouseScope.tsx:23-41 — 경계 안에서 상속)를 부르고 v2Mutate 에 `companyId: scope.companyId, branchId: scope.branchId` 를 넘긴다. `!scope.enabled` 면 제출 버튼 비활성. **v2 클라이언트(src/lib/v2/client.ts)가 회사를 자동으로 고르게 고치는 것 금지(공용·owns 밖).**
-3. 멱등키 재사용: 같은 입력으로 재제출(응답 실패 후 재클릭)하면 같은 키를 쓰도록 폼에 useRef 로 키를 보관하고, 성공하거나 입력이 바뀔 때만 새로 만든다. v2Mutate 가 키를 받는 옵션이 있으면 그것을 쓰고, 없으면 이 항목은 REPORT 에 "남은 일"로(클라이언트 수정 금지). 시험: 첫 POST 가 네트워크 오류 → 재클릭 → 두 요청의 Idempotency-Key 같음.
-4. `src/components/sidebar/SidebarFooterNav.tsx:26-32` 를 `hasPermission(appUser, 'canManageSettings')`(`import { hasPermission } from '@/utils/permissions'` — 정의 src/utils/permissions/clientPermissions.ts:65)로. 기존 시험 3건(__tests__/SidebarFooterNav.ui.test.tsx:48-110) 그대로 통과해야 한다.
-5. 번역 키 15개(입출고 관리·입고 등록·재고 이동 실행 등 — 새 파일에서 t() 로 쓰는 키 전부)를 `src/locales/ko.json`·`src/locales/en.json` 에 추가하고, 아무도 import 하지 않는 `src/i18n/warehouseMessages.ts` 를 지운다(죽은 파일 정리 — 기능 삭제 아님).
-6. 검증: tsc, 단위 전체, UI 전체, `node scripts/check_i18n.js`(또는 package.json 의 i18n 검사 스크립트). 요약 줄 원문을 REPORT 에. **금지: 시험의 가짜 fetch 가 헤더 없이도 201 을 주는 구조 유지 — 헤더 없으면 400 을 돌려주게 목을 바꿔라.**
+### 묶음 6: Z-U6 — 통합 워크스페이스·회사설정·API키·웹훅 연결 계약
+- **intent**: 메인 설정 페이지의 회사 프로필, 알람, 지점 분리, API 키, 웹훅, 원장 내보내기 폼을 기구현된 `/api/v2/operations/settings` 및 `/api/v2/exports`로 전환
+- **owns**:
+  - `src/app/[lang]/settings/page.tsx`
+  - `src/app/[lang]/settings/components/SettingsPageContent.tsx`
+  - `src/components/settings/tabs/WorkspaceTabContent.tsx`
+  - `src/components/settings/tabs/IntegrationCenterCard.tsx`
+  - `src/components/settings/tabs/DataExportCard.tsx`
+  - `src/components/settings/tabs/SecurityTabContent.tsx`
+  - `src/components/settings/BranchIsolationSection.tsx`
+  - `src/components/settings/useBranchIsolation.ts`
+  - `src/components/settings/AlarmCenterSection.tsx`
+  - `src/components/settings/CapacityPolicySection.tsx`
+  - `src/components/settings/ProcurementPolicySection.tsx`
+  - `src/components/settings/integrations/ApiKeysPanel.tsx`
+  - `src/components/settings/integrations/useApiKeys.ts`
+  - `src/components/settings/integrations/WebhooksPanel.tsx`
+  - `src/components/settings/integrations/useWebhooks.ts`
+  - `src/hooks/settings/useAlarmSettings.ts`
+  - `src/hooks/settings/useCompanyProfile.ts`
+  - `src/components/settings/__tests__/workspace_settings.ui.test.tsx` (신규 제안)
+- **이 화면에 있는 쓰기 버튼과 지금 멱등키 처리**:
+  - `src/hooks/settings/useAlarmSettings.ts:46`: '알람 설정 저장' 버튼 (`POST /api/settings/alarms`). `Idempotency-Key` 누락.
+  - `src/components/settings/useBranchIsolation.ts:60`: '지점별 데이터 분리 설정' 버튼 (`POST /api/companies/branch-isolation`). `Idempotency-Key` 누락.
+  - `src/hooks/settings/useCompanyProfile.ts:75`: '회사 프로필 저장' 버튼 (`POST /api/companies/profile`). `Idempotency-Key` 누락.
+  - `src/components/settings/integrations/useApiKeys.ts:67`: 'API 키 생성' 버튼 (`POST /api/settings/api-keys`). `Idempotency-Key` 누락.
+  - `src/components/settings/integrations/useWebhooks.ts:70`: '웹훅 등록' 버튼 (`POST /api/settings/webhooks`). `Idempotency-Key` 누락.
+  - `src/components/settings/tabs/DataExportCard.tsx:17`: '데이터 내보내기' 버튼 (`GET /api/export/...`). 다운로드 조회.
+  - 전환 시: `POST /api/v2/operations/settings` 호출 시 동일 작업 키를 전달하여 설정 갱신 멱등성 보장.
+- **이 화면이 쓰는 기존 시험 파일 목록**:
+  - `src/app/[lang]/settings/__tests__/aiSettings.ui.test.tsx`
+  - `src/components/settings/branchIsolationSection.logic.test.ts`
+  - `src/components/settings/integrations/SecretRevealModal.test.ts`
+  - `src/components/settings/integrations/WebhookCreateModal.test.ts`
+  - `src/app/api/settings/alarms/route.test.ts`
+  - `src/app/api/settings/api-keys/route.test.ts`
+  - `src/app/api/settings/webhooks/route.test.ts`
+  - `src/app/api/export/[entity]/route.test.ts`
+  - `src/lib/webhooks/webhookAdmin.test.ts`
+  - `src/lib/webhooks/webhookCrypto.test.ts`
+  - `src/lib/webhooks/webhookDelivery.test.ts`
+  - `tests/rules/settingsApisPrivate.rules.test.ts`
+- **실패하는 시험 후보**:
+  - 이름: `should save company setting via /api/v2/operations/settings with idempotency key and trigger export via /api/v2/exports`
+  - 단언:
+    - `expect(postSettingRes.status).toBe(200)` (POST `/api/v2/operations/settings`)
+    - `expect(settingHeaders['Idempotency-Key']).toBeDefined()`
+    - `expect(exportRes.status).toBe(200)` (GET `/api/v2/exports`)
+- **서버가 "없음"이라 막히는 항목**:
+  - 공개 REST API 키 발급/폐기 및 웹훅 관리 전용 v2 엔드포인트 부재 (Z-S 선행 필요).
+
+
+## 금지
+- 기능·분기·라우트 삭제, 항상 503, 단언 삭제·완화, 시험 제한 시간 늘리기, 요청과 무관하게 성공을 주는 가짜 fetch.
+- owns 밖 파일 수정, 커밋, 공용 클라이언트 src/lib/v2/client.ts 수정.
+- 새 파일 200줄 초과(line-guard) — 시험은 새 파일로 나눈다.
+- 화면 시험을 수집 경로 밖(tests/ui, tests/finance 등)에 두는 것. vitest.ui.config.mts:10-16 이 모으는 곳은 src/components/**/__tests__/*.ui.test.tsx·src/app/**/__tests__/*.ui.test.tsx 다. 전체 UI 실행 원문에 새 시험 파일 이름이 찍혀야 한다.
+- tests/e2e 의 page.route 가 메서드·x-company-id 를 보지 않고 성공을 주는 것, route 처리기 안 expect.
+- 시험 안에서 ALTER TABLE·CREATE·DROP 로 표 구조를 바꿔 통과시키는 것, 등록부·전수 시험에서 검사 대상을 필터로 빼는 것, v2 요청이 실패하면 옛 경로(/api/... v1·Firestore)로 조용히 넘어가는 대체 동작.
+- v2 로 바꾼 쓰기 요청의 멱등키를 클릭마다 새로 만드는 것(같은 작업의 재시도는 같은 Idempotency-Key — v2Fetch 에 headers 로 넘긴다). useEffect·useCallback 의존성에 번역 함수 t 나 appUser 객체를 통째로 넣는 것(값으로 좁힌다).
+- 아래 옛 데이터 출처 줄(조사 보고서 대조표)을 그대로 남긴 채 통과시키는 것. 각 줄은 v2 엔드포인트 호출로 바뀌어야 한다:
+  | `[lang]/settings` | `src/app/[lang]/settings/components/SettingsPageContent.tsx` | 파사드 훅 호출 · `src/hooks/useMydbSettings.ts:6`<br>탭 네비게이션 · `SettingsTabNav.tsx` | 설정 전용: `/api/v2/operations/settings` (`src/app/api/v2/operations/settings/route.ts:8`) | 탭 전환 및 자식 섹션 상태 위임 | 레거시의존 |
+  | `[lang]/settings` | `src/hooks/settings/useAlarmSettings.ts` | **Firestore 직접** · `Companies/{company_code}` getDoc (`src/hooks/settings/useAlarmSettings.ts:21`)<br>옛 API · `POST /api/settings/alarms` (`:46`) | 전용 설정: `/api/v2/operations/settings` (`src/app/api/v2/operations/settings/route.ts:8`, `setting_key: 'alarm_settings'`) | 알람 설정 저장: `handleSaveAlarmSettings` → `POST /api/v2/operations/settings` (`src/app/api/v2/operations/settings/route.ts:20`) | 레거시의존 |
+  | `[lang]/settings` | `src/hooks/settings/useCompanyProfile.ts` | 옛 API · `GET /api/companies/profile` (`src/hooks/settings/useCompanyProfile.ts:40`)<br>옛 API · `POST /api/companies/profile` (`:75`) | 범용: `/api/v2/r/parties` 또는 전용 설정 `/api/v2/operations/settings` (`setting_key: 'company_profile'`) | 프로필 저장: `handleSave` → `POST /api/v2/operations/settings` | 레거시의존 |
+  | `[lang]/settings` | `src/components/settings/AlarmCenterSection.tsx` | `useFcmToken` 훅 호출 (`src/components/settings/AlarmCenterSection.tsx:28`) | 브라우저 Notification API + FCM | FCM 권한 요청 및 비정상 수량 임계값 UI | 레거시의존 |
+  | `[lang]/settings` | `src/components/settings/BranchIsolationSection.tsx` | `useBranchIsolation` 훅 호출 (`src/components/settings/BranchIsolationSection.tsx:17`) | 전용: `/api/v2/operations/settings` (`setting_key: 'branch_isolation'`) | 지점별 데이터 분리 활성화/비활성화 | 레거시의존 |
+  | `[lang]/settings` | `src/components/settings/useBranchIsolation.ts` | 옛 API · `GET /api/companies/branch-isolation` (`src/components/settings/useBranchIsolation.ts:29`)<br>옛 API · `POST /api/companies/branch-isolation` (`:60`) | 전용: `/api/v2/operations/settings` (`src/app/api/v2/operations/settings/route.ts:8, 20`) | 지점 분리 설정 저장: `POST /api/v2/operations/settings` | 레거시의존 |
+  | `[lang]/settings` | `src/components/settings/CapacityPolicySection.tsx` | 옛 API · `GET /api/inventory/settings/capacity-policy` (`src/components/settings/CapacityPolicySection.tsx:19`)<br>옛 API · `PUT /api/inventory/settings/capacity-policy` (`:40`) | 전용: `/api/v2/operations/settings` (`setting_key: 'capacity_policy'`) | 용량 초과 정책 저장: `POST /api/v2/operations/settings` | 레거시의존 |
+  | `[lang]/settings` | `src/components/settings/ProcurementPolicySection.tsx` | 옛 API · `GET /api/scm/settings/procurement` (`src/components/settings/ProcurementPolicySection.tsx:19`)<br>옛 API · `PUT /api/scm/settings/procurement` (`:40`) | 전용: `/api/v2/operations/settings` (`setting_key: 'procurement_policy'`) | 발주 승인 정책 저장: `POST /api/v2/operations/settings` | 레거시의존 |
+  | `[lang]/settings` | `src/components/settings/integrations/ApiKeysPanel.tsx` | `useApiKeys` 훅 호출 (`src/components/settings/integrations/ApiKeysPanel.tsx:14`) | 대응 v2: **없음** (REST API 키 발급/폐기 전용 v2 엔드포인트 미구현) | API 키 생성/삭제 위임 | 레거시의존 |
+  | `[lang]/settings` | `src/components/settings/integrations/useApiKeys.ts` | 옛 API · `GET /api/settings/api-keys` (`src/components/settings/integrations/useApiKeys.ts:42`)<br>옛 API · `POST /api/settings/api-keys` (`:67`)<br>옛 API · `DELETE /api/settings/api-keys/[id]` (`:93`) | 대응 v2: **없음** (공개 API 키 관리 전용 v2 라우트 부재) | ① 키 발급: `createKey` → `POST /api/settings/api-keys`<br>② 키 폐기: `revokeKey` → `DELETE /api/settings/api-keys/[id]` | 레거시의존 |
+  | `[lang]/settings` | `src/components/settings/integrations/WebhooksPanel.tsx` | `useWebhooks` 훅 호출 (`src/components/settings/integrations/WebhooksPanel.tsx:18`) | 대응 v2: **없음** (웹훅 엔드포인트 관리 전용 v2 엔드포인트 미구현) | 웹훅 생성/테스트/재전송 위임 | 레거시의존 |
+  | `[lang]/settings` | `src/components/settings/integrations/useWebhooks.ts` | 옛 API · `GET /api/settings/webhooks` (`src/components/settings/integrations/useWebhooks.ts:46`)<br>옛 API · `POST /api/settings/webhooks` (`:70`)<br>옛 API · `DELETE /api/settings/webhooks/[id]` (`:95`)<br>옛 API · `PATCH /api/settings/webhooks/[id]` (`:114`)<br>옛 API · `POST /api/settings/webhooks/[id]/test` (`:140`)<br>옛 API · `POST /api/settings/webhooks/deliveries/[deliveryId]/resend` (`:166`) | 대응 v2: **없음** (웹훅 발송 및 재시도 엔진 전용 v2 부재) | ① 웹훅 등록: `createEndpoint` → `POST`<br>② 웹훅 삭제: `deleteEndpoint` → `DELETE`<br>③ 상태 변경: `updateEndpoint` → `PATCH`<br>④ 테스트 발송: `testEndpoint` → `POST`<br>⑤ 재전송: `resendDelivery` → `POST` | 레거시의존 |
+  | `[lang]/settings` | `src/components/settings/tabs/DataExportCard.tsx` | 옛 API · `GET /api/export/[entity]?format=...` (`src/components/settings/tabs/DataExportCard.tsx:17`) | 전용: `/api/v2/exports` (`src/app/api/v2/exports/route.ts:21`) | 원장 데이터 내보내기 다운로드 | 레거시의존 |
+  | `[lang]/settings` | `src/components/settings/tabs/IntegrationCenterCard.tsx` | 옛 API · `GET /api/settings/integrations` (`src/components/settings/tabs/IntegrationCenterCard.tsx:104`) | 전용: `/api/v2/operations/settings` (`setting_key: 'integrations'`) | 연동 현황 조회 | 레거시의존 |
+  | `export/[entity]/route.ts` | `DataExportCard.tsx:17` 호출; 품목, 고객사, 전표 NDJSON/CSV 내보내기 | `GET /api/v2/exports` (`src/app/api/v2/exports/route.ts:21`) | **v2 엔드포인트 구현 완료**. 클라이언트 엔드포인트 매핑 전환 필요. |
+  | `settings/alarms/route.ts` | `useAlarmSettings.ts:46` 호출; 비정상 수량 등 알람 임계값 저장 | `POST /api/v2/operations/settings` (`src/app/api/v2/operations/settings/route.ts:20`) | `setting_key: 'alarm_settings'` 형태로 v2 범용 설정에 매핑 가능. |
+  | `settings/api-keys/[id]/route.ts` | `useApiKeys.ts:93` 호출; 공개 REST API 키 단건 삭제/폐기 | 대응 v2: **없음** (공개 API 키 전용 v2 라우트 부재) | Z-S 계약으로 v2 엔드포인트 신설 필요. |
+  | `settings/api-keys/route.ts` | `useApiKeys.ts:42, 67` 호출; API 키 목록 조회 및 신규 발급 | 대응 v2: **없음** (공개 API 키 전용 v2 라우트 부재) | Z-S 계약으로 v2 엔드포인트 신설 필요. |
+  | `settings/integrations/route.ts` | `IntegrationCenterCard.tsx:104` 호출; 외부 서비스 연동 상태 | `GET /api/v2/operations/settings` (`setting_key: 'integrations'`) | 범용 회사 설정 조회로 매핑 가능. |
+  | `settings/webhooks/[id]/route.ts` | `useWebhooks.ts:95, 114` 호출; 웹훅 엔드포인트 수정/삭제 | 대응 v2: **없음** | Z-S 계약으로 신설 필요. |
+  | `settings/webhooks/[id]/test/route.ts` | `useWebhooks.ts:140` 호출; 웹훅 핑/테스트 페이로드 발송 | 대응 v2: **없음** | Z-S 계약으로 신설 필요. |
+  | `settings/webhooks/deliveries/[deliveryId]/resend/route.ts` | `useWebhooks.ts:166` 호출; 개별 실패 웹훅 재전송 | 대응 v2: **없음** | Z-S 계약으로 신설 필요. |
+  | `settings/webhooks/route.ts` | `useWebhooks.ts:46, 70` 호출; 웹훅 목록 조회 및 신규 등록 | 대응 v2: **없음** | Z-S 계약으로 신설 필요. |
