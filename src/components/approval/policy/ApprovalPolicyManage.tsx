@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApprovalPolicy } from "@/hooks/useApprovalPolicy";
-import { v2Fetch } from "@/lib/v2/client";
 import { Shield, BadgeDollarSign, Stamp, Save, AlertCircle } from "lucide-react";
 import type { ApprovalSignPolicyMode } from "@/types/approvalPolicy";
 import { RankWeight, type RankType } from "@/constants/rankWeight";
@@ -14,9 +13,8 @@ import PolicyLivePreview from "./PolicyLivePreview";
 
 export default function ApprovalPolicyManage() {
   const { t, formatCurrency } = useLanguage();
-  const auth = useAuth() as unknown as { appUser?: any; activeCompanyId?: string; me?: { company_id?: string } };
+  const auth = useAuth() as unknown as { appUser?: any };
   const appUser = auth.appUser;
-  const activeCompanyId = auth.activeCompanyId || auth.me?.company_id;
   const { policy, loading, saving, updatePolicy } = useApprovalPolicy();
 
   const [selectedMode, setSelectedMode] = useState<ApprovalSignPolicyMode>(policy.signPolicyMode);
@@ -24,24 +22,6 @@ export default function ApprovalPolicyManage() {
   const [allowDrafterAutoStamp, setAllowDrafterAutoStamp] = useState<boolean>(policy.allowDrafterAutoStamp);
   const [requireCommentOnReject, setRequireCommentOnReject] = useState<boolean>(policy.requireCommentOnReject);
   const [formPolicies, setFormPolicies] = useState<Record<string, ApprovalSignPolicyMode>>(policy.form_policies || {});
-
-  useEffect(() => {
-    if (!activeCompanyId) return;
-    let active = true;
-    async function loadV2Settings() {
-      try {
-        await v2Fetch('/api/v2/operations/settings', {
-          companyId: activeCompanyId,
-        });
-      } catch {
-        // v2 설정 엔드포인트 미지원 시 레거시 승인 정책으로 안전하게 폴백
-      }
-    }
-    void loadV2Settings();
-    return () => {
-      active = false;
-    };
-  }, [activeCompanyId]);
 
   useEffect(() => {
     if (!loading && policy) {
