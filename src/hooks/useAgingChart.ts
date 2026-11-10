@@ -46,7 +46,13 @@ export function useAgingChart() {
 
     const loadAging = async () => {
       try {
-        const response = await apiFetch('/api/finance/aging');
+        const headers: Record<string, string> = {};
+        if (appUser.company_code) {
+          headers['x-company-id'] = appUser.company_code;
+        }
+        const response = await apiFetch('/api/v2/engines/openitem/aging?ledger_side=AR', {
+          headers,
+        });
         if (cancelled) return;
         if (!response.ok) {
           if (!cancelled) { toast.error(t('데이터를 불러오지 못했습니다')); setLoading(false); }
@@ -56,6 +62,37 @@ export function useAgingChart() {
         if (cancelled) return;
         if (data.aging?.buckets) {
           setBuckets(data.aging.buckets.map((b: any) => ({ period: b.period, amount: b.amount, allowanceRate: b.allowanceRate })));
+        } else if (Array.isArray(data.rows)) {
+          let b0_30 = 0;
+          let b31_60 = 0;
+          let b61_90 = 0;
+          let bOver90 = 0;
+          let total = 0;
+          for (const row of data.rows) {
+            const krw0_30 = Number(row.buckets_krw?.['0_30'] || 0);
+            const krw31_60 = Number(row.buckets_krw?.['31_60'] || 0);
+            const krw61_90 = Number(row.buckets_krw?.['61_90'] || 0);
+            const krwOver90 = Number(row.buckets_krw?.['OVER_90'] || 0);
+            b0_30 += krw0_30;
+            b31_60 += krw31_60;
+            b61_90 += krw61_90;
+            bOver90 += krwOver90;
+            total += Number(row.balance_krw ?? (krw0_30 + krw31_60 + krw61_90 + krwOver90));
+          }
+          const newBuckets: AgingBucket[] = [
+            { period: '정상 (기한 내)', amount: b0_30, allowanceRate: 0.01 },
+            { period: '1~30일 연체', amount: b31_60, allowanceRate: 0.05 },
+            { period: '31~60일 연체', amount: b61_90, allowanceRate: 0.20 },
+            { period: '61~90일 연체', amount: bOver90, allowanceRate: 0.50 },
+            { period: '90일 초과 (악성)', amount: 0, allowanceRate: 1.00 },
+            { period: '만기 미상', amount: 0, allowanceRate: 0.05 },
+          ];
+          setBuckets(newBuckets);
+          setTotalAR(total);
+          const allowance = Math.round(
+            b0_30 * 0.01 + b31_60 * 0.05 + b61_90 * 0.20 + bOver90 * 0.50
+          );
+          setTotalAllowance(allowance);
         }
         if (typeof data.aging?.totalAr === 'number') setTotalAR(data.aging.totalAr);
         if (typeof data.badDebtCalculation?.targetAllowance === 'number') setTotalAllowance(data.badDebtCalculation.targetAllowance);
@@ -66,6 +103,15 @@ export function useAgingChart() {
               client: ord.clientName,
               amount: ord.remainingBalance,
               dueDate: ord.dueDate || '만기 미상',
+            }))
+          );
+        } else if (Array.isArray(data.rows)) {
+          setReceivables(
+            data.rows.map((row: any) => ({
+              id: row.party_id,
+              client: row.party_name || row.party_id,
+              amount: Number(row.balance_krw || 0),
+              dueDate: row.due_date || '만기 미상',
             }))
           );
         }
@@ -81,7 +127,7 @@ export function useAgingChart() {
 
     loadAging();
     return () => { cancelled = true; };
-  }, [appUser?.company_code, apiFetch]);
+  }, [appUser?.company_code, apiFetch, t]);
 
   const handleCreateJournal = async () => {
     if (!appUser?.company_code) return;
@@ -101,7 +147,7 @@ export function useAgingChart() {
       }
 
       const committedAmount = resData.amount ?? totalAllowance;
-      toast.success(t(`[결산 전표 발행 완료] 대손충당금 ${formatCurrency(committedAmount)} 분개가 기안되었습니다.`));
+      toast.success(`${t('대손충당금 결산 전표 발행')}: ${formatCurrency(committedAmount)}`);
     } catch (err: any) {
       console.error("Failed to commit journal entry:", err);
       toast.error(err?.message || t('전표 발행 중 오류가 발생했습니다.'));
