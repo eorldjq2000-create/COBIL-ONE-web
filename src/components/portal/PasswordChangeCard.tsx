@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { portalChangePassword, PortalApiClientError } from '@/lib/portal/client/portalApi';
 import { KeyRound, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
@@ -14,6 +14,7 @@ export function PasswordChangeCard() {
   const [pwSaving, setPwSaving] = useState(false);
   const [pwSuccess, setPwSuccess] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
+  const work = useRef<{ signature: string; key: string } | null>(null);
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,13 +30,20 @@ export function PasswordChangeCard() {
       return;
     }
 
+    const signature = JSON.stringify({ current_password: currentPw, new_password: newPw });
+    if (work.current?.signature !== signature) {
+      work.current = { signature, key: crypto.randomUUID() };
+    }
+    const idempotencyKey = work.current.key;
+
     setPwSaving(true);
     try {
-      await portalChangePassword({ current_password: currentPw, new_password: newPw });
+      await portalChangePassword({ current_password: currentPw, new_password: newPw }, idempotencyKey);
       setPwSuccess(true);
       setCurrentPw('');
       setNewPw('');
       setConfirmPw('');
+      work.current = null;
     } catch (err: unknown) {
       if (err instanceof PortalApiClientError) {
         setPwError(err.userMessage);

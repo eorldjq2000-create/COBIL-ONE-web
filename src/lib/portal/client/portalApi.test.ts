@@ -12,6 +12,7 @@ import {
   fetchPortalDeliveryNote,
   fetchPortalInvoices,
   fetchPortalLedger,
+  patchPortalMe,
   PortalApiClientError,
 } from './portalApi';
 import { auth } from '@/lib/firebase';
@@ -89,11 +90,26 @@ describe('portalApi client helper', () => {
     await portalLogout();
     expect(fetchSpy).toHaveBeenCalledWith('/api/portal/auth/logout', expect.anything());
 
-    await portalChangePassword({ current_password: 'old', new_password: 'new' });
-    expect(fetchSpy).toHaveBeenCalledWith('/api/portal/auth/password', expect.anything());
+    await portalChangePassword({ current_password: 'old', new_password: 'new' }, 'idem-pwd-1');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/portal/auth/password',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'Idempotency-Key': 'idem-pwd-1' }),
+      })
+    );
 
     await fetchPortalMe();
     expect(fetchSpy).toHaveBeenCalledWith('/api/portal/me', expect.anything());
+
+    await patchPortalMe({ name: '홍길동' }, 'idem-me-1');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v2/portal/me',
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: expect.objectContaining({ 'Idempotency-Key': 'idem-me-1' }),
+      })
+    );
 
     await fetchPortalOrders('cur1');
     expect(fetchSpy).toHaveBeenCalledWith('/api/portal/orders?cursor=cur1', expect.anything());
@@ -111,6 +127,6 @@ describe('portalApi client helper', () => {
     expect(fetchSpy).toHaveBeenCalledWith('/api/portal/invoices', expect.anything());
 
     await fetchPortalLedger('2026-01-01', '2026-03-31');
-    expect(fetchSpy).toHaveBeenCalledWith('/api/portal/ledger?from=2026-01-01&to=2026-03-31', expect.anything());
+    expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/ledger?from=2026-01-01&to=2026-03-31', expect.anything());
   });
 });

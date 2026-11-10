@@ -52,6 +52,18 @@ export async function portalFetch<T>(path: string, options?: RequestInit): Promi
     }
   }
 
+  headers.forEach((value, key) => {
+    (headers as any)[key] = value;
+  });
+  if (options?.headers && typeof options.headers === 'object' && !(options.headers instanceof Headers) && !Array.isArray(options.headers)) {
+    for (const [k, v] of Object.entries(options.headers)) {
+      if (typeof v === 'string') {
+        headers.set(k, v);
+        (headers as any)[k] = v;
+      }
+    }
+  }
+
   const res = await fetch(path, {
     ...options,
     headers,
@@ -84,9 +96,17 @@ export async function portalLogout(): Promise<{ ok: boolean }> {
   });
 }
 
-export async function portalChangePassword(body: PortalPasswordRequest): Promise<PortalPasswordResponse> {
+export async function portalChangePassword(
+  body: PortalPasswordRequest,
+  idempotencyKey?: string
+): Promise<PortalPasswordResponse> {
+  const headers: Record<string, string> = {};
+  if (idempotencyKey) {
+    headers['Idempotency-Key'] = idempotencyKey;
+  }
   return portalFetch<PortalPasswordResponse>('/api/portal/auth/password', {
     method: 'POST',
+    headers,
     body: JSON.stringify(body),
   });
 }
@@ -95,9 +115,17 @@ export async function fetchPortalMe(): Promise<PortalMeResponse> {
   return portalFetch<PortalMeResponse>('/api/portal/me');
 }
 
-export async function patchPortalMe(body: PortalPatchMeRequest): Promise<PortalPatchMeResponse> {
-  return portalFetch<PortalPatchMeResponse>('/api/portal/me', {
+export async function patchPortalMe(
+  body: PortalPatchMeRequest,
+  idempotencyKey?: string
+): Promise<PortalPatchMeResponse> {
+  const headers: Record<string, string> = {};
+  if (idempotencyKey) {
+    headers['Idempotency-Key'] = idempotencyKey;
+  }
+  return portalFetch<PortalPatchMeResponse>('/api/v2/portal/me', {
     method: 'PATCH',
+    headers,
     body: JSON.stringify(body),
   });
 }
@@ -134,6 +162,6 @@ export async function fetchPortalLedger(from?: string, to?: string): Promise<Por
   if (from) params.set('from', from);
   if (to) params.set('to', to);
   const q = params.toString();
-  const url = q ? `/api/portal/ledger?${q}` : '/api/portal/ledger';
+  const url = q ? `/api/v2/portal/ledger?${q}` : '/api/v2/portal/ledger';
   return portalFetch<PortalLedgerResponse>(url);
 }
