@@ -30,6 +30,8 @@ export default function RequisitionContent() {
   const filtered = requisitions.filter((pr) => {
     if (statusFilter === "ALL") return true;
     const eff = (pr.effective_status || pr.status || "").toUpperCase();
+    if (statusFilter === "CANCELED") return eff === "CANCELED" || eff === "CANCELLED";
+    if (statusFilter === "PENDING_APPROVAL") return eff === "PENDING_APPROVAL" || eff === "SUBMITTED" || eff === "PENDING";
     return eff === statusFilter;
   });
 
@@ -46,7 +48,8 @@ export default function RequisitionContent() {
 
   const handleSubmitPr = async (id: string) => {
     if (!(await confirm({ message: t("구매요청서를 결재 상신하시겠습니까?") }))) return;
-    await submitRequisition(id);
+    const targetPr = requisitions.find((r) => r.id === id);
+    await submitRequisition(id, targetPr?.row_version ?? 1);
   };
 
   const handleCancelPr = async (id: string) => {
@@ -125,13 +128,13 @@ export default function RequisitionContent() {
 
                   return (
                     <tr key={pr.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/30">
-                      <td className="py-3 px-4 font-mono font-bold text-neutral-700 dark:text-neutral-300">{pr.pr_number || pr.id.slice(0, 8)}</td>
+                      <td className="py-3 px-4 font-mono font-bold text-neutral-700 dark:text-neutral-300">{pr.document_no || pr.pr_number || pr.id.slice(0, 8)}</td>
                       <td className="py-3 px-4 font-medium text-neutral-800 dark:text-neutral-200">{pr.title}</td>
                       <td className="py-3 px-4 text-neutral-600 dark:text-neutral-400">{(pr.items || []).length}{t("건")}</td>
-                      <td className="py-3 px-4 text-neutral-600 dark:text-neutral-400">{pr.needed_by}</td>
+                      <td className="py-3 px-4 text-neutral-600 dark:text-neutral-400">{pr.needed_by || pr.request_date || "-"}</td>
                       <td className="py-3 px-4">
                         <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold ${badge.colorClass}`}>
-                          {statusKey === "DRAFT" ? t("임시저장") : statusKey === "APPROVED" ? t("승인완료") : statusKey === "REJECTED" ? t("반려") : statusKey === "RFQ_OPEN" ? t("견적요청중") : statusKey === "AWARDED" ? t("발주완료") : statusKey === "CANCELED" ? t("취소") : t("결재대기")}
+                          {statusKey === "DRAFT" ? t("임시저장") : statusKey === "APPROVED" ? t("승인완료") : statusKey === "REJECTED" ? t("반려") : statusKey === "RFQ_OPEN" ? t("견적요청중") : statusKey === "AWARDED" ? t("발주완료") : statusKey === "CANCELED" || statusKey === "CANCELLED" ? t("취소") : t("결재대기")}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">

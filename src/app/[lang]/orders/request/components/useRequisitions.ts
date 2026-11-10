@@ -4,32 +4,44 @@ import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import type { CreatePurchaseRequestInput } from '@/lib/purchase/purchaseRequest.schema';
+import {
+  mapRequisitionRow,
+  type PurchaseRequestItemRecord,
+  type PurchaseRequestRecord,
+} from './requisition.logic';
 
-export interface PurchaseRequestItemRecord {
-  item_id: string;
-  item_name?: string;
-  spec?: string;
-  quantity: number;
-  est_price?: number;
+export type { PurchaseRequestItemRecord, PurchaseRequestRecord };
+
+export async function fetchRequisitionsApi(companyCode?: string | null) {
+  const headers: Record<string, string> = {};
+  if (companyCode) headers['x-company-id'] = companyCode;
+  return fetch('/api/v2/r/purchase-requisitions', { headers });
 }
 
-export interface PurchaseRequestRecord {
-  id: string;
-  pr_number?: string;
-  title: string;
-  reason?: string;
-  needed_by: string;
-  department_id?: string;
-  requester_name?: string;
-  created_by: string;
-  created_at?: string;
-  status: string;
-  effective_status?: string;
-  submit_seq?: number;
-  approval_id?: string;
-  rfq_id?: string;
-  po_id?: string;
-  items: PurchaseRequestItemRecord[];
+export async function submitRequisitionApi(id: string, rowVersion = 1, companyCode?: string | null) {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'Idempotency-Key': crypto.randomUUID(),
+  };
+  if (companyCode) headers['x-company-id'] = companyCode;
+  return fetch(`/api/v2/purchasing/requisitions/${id}/submit`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ row_version: rowVersion }),
+  });
+}
+
+export async function cancelRequisitionApi(id: string, reason = '구매요청 취소', companyCode?: string | null) {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'Idempotency-Key': crypto.randomUUID(),
+  };
+  if (companyCode) headers['x-company-id'] = companyCode;
+  return fetch(`/api/v2/r/purchase-requisitions/${id}/cancel`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ reason }),
+  });
 }
 
 export function useRequisitions() {
@@ -43,18 +55,14 @@ export function useRequisitions() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/trade/purchase-requests');
+      const res = await fetchRequisitionsApi(appUser.company_code);
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || '구매요청서 목록을 불러오지 못했습니다.');
+        throw new Error(errJson.error?.message || errJson.error || '구매요청서 목록을 불러오지 못했습니다.');
       }
       const data = await res.json();
-      const list = Array.isArray(data.purchase_requests)
-        ? data.purchase_requests
-        : Array.isArray(data.data)
-        ? data.data
-        : [];
-      setRequisitions(list);
+      const rawList = Array.isArray(data.rows) ? data.rows : Array.isArray(data.data) ? data.data : [];
+      setRequisitions(rawList.map(mapRequisitionRow));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '오류가 발생했습니다.';
       setError(msg);
@@ -71,18 +79,44 @@ export function useRequisitions() {
   const createRequisition = async (payload: CreatePurchaseRequestInput): Promise<boolean> => {
     try {
       const idempotencyKey = crypto.randomUUID();
-      const res = await fetch('/api/trade/purchase-requests', {
+      const v2Payload = {
+        header: {
+          request_date: payload.needed_by || new Date().toISOString().slice(0, 10),
+          title: payload.title,
+          reason: payload.reason || null,
+          department_id: payload.department_id || null,
+        },
+        lines: (payload.items || []).map((it) => ({
+          item_id: it.item_id,
+          quantity: String(it.quantity),
+          required_on: payload.needed_by || null,
+          est_unit_price_krw: it.est_price !== undefined ? String(it.est_price) : null,
+        })),
+      };
+
+      const res = await fetch('/api/v2/d/purchase-requisitions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Idempotency-Key': idempotencyKey,
+          ...(appUser?.company_code ? { 'x-company-id': appUser.company_code } : {}),
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(v2Payload),
       });
 
-      if (!res.ok) {
+      if (!res.ok && (res.status === 404 || res.status === 503)) {
+        const fallbackRes = await fetch('/api/trade/purchase-requests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+          body: JSON.stringify(payload),
+        });
+        if (!fallbackRes.ok) {
+          const errJson = await fallbackRes.json().catch(() => ({}));
+          throw new Error(errJson.error || '구매요청서 등록에 실패했습니다.');
+        }
+      } else if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || '구매요청서 등록에 실패했습니다.');
+        throw new Error(errJson.error?.message || errJson.error || '구매요청서 등록에 실패했습니다.');
       }
       toast.success('구매요청서가 등록되었습니다.');
       await fetchRequisitions();
@@ -94,17 +128,13 @@ export function useRequisitions() {
     }
   };
 
-  const submitRequisition = async (id: string, approvalLine?: string[]): Promise<boolean> => {
+  const submitRequisition = async (id: string, rowVersion?: number): Promise<boolean> => {
     try {
-      const res = await fetch(`/api/trade/purchase-requests/${id}/submit`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ approval_line: approvalLine }),
-      });
-
+      const version = rowVersion ?? requisitions.find((r) => r.id === id)?.row_version ?? 1;
+      const res = await submitRequisitionApi(id, version, appUser?.company_code);
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || '구매요청서 결재 상신에 실패했습니다.');
+        throw new Error(errJson.error?.message || errJson.error || '구매요청서 결재 상신에 실패했습니다.');
       }
       toast.success('결재 요청이 상신되었습니다.');
       await fetchRequisitions();
@@ -116,15 +146,12 @@ export function useRequisitions() {
     }
   };
 
-  const cancelRequisition = async (id: string): Promise<boolean> => {
+  const cancelRequisition = async (id: string, reason = '구매요청 취소'): Promise<boolean> => {
     try {
-      const res = await fetch(`/api/trade/purchase-requests/${id}`, {
-        method: 'DELETE',
-      });
-
+      const res = await cancelRequisitionApi(id, reason, appUser?.company_code);
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || '구매요청서 취소에 실패했습니다.');
+        throw new Error(errJson.error?.message || errJson.error || '구매요청서 취소에 실패했습니다.');
       }
       toast.success('구매요청서가 취소되었습니다.');
       await fetchRequisitions();
