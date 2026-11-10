@@ -2,12 +2,14 @@
 
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
 import { PieChart, TrendingUp, AlertTriangle } from 'lucide-react';
 
 export default function AnalyticsChartContent() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
   const apiFetch = useApiClient();
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -16,16 +18,27 @@ export default function AnalyticsChartContent() {
   useEffect(() => {
     async function fetchABCData() {
       try {
-        const res = await apiFetch('/api/analytics/abc');
+        const headers: Record<string, string> = {};
+        if (appUser?.company_code) headers['x-company-id'] = appUser.company_code;
+        const res = await apiFetch('/api/v2/analytics/abc', { headers });
         const result = await res.json();
         
         // Safe Fallback 응답 구조 적용
         if (!res.ok) {
           setError(true);
           toast.error(result.error || t('분석 데이터 수집 중 오류가 발생했습니다.'));
-          setData(result.data || []);
+          setData(result.data || result.items || []);
         } else {
-          setData(result.data || []);
+          const raw = result.data || result.items || [];
+          const normalized = raw.map((item: any) => ({
+            itemId: item.product_id || item.itemId || item.id,
+            itemName: item.product_name || item.itemName || item.name || '',
+            totalQty: Number(item.totalQty || item.total_qty || 0),
+            totalValue: Number(item.sales_amount || item.totalValue || item.total_value || 0),
+            cumulativeValuePct: item.cumulative_sales_ratio ?? item.cumulativeValuePct ?? 0,
+            grade: item.abc_class || item.grade || 'C',
+          }));
+          setData(normalized);
         }
       } catch (e) {
         console.error(e);
@@ -37,7 +50,7 @@ export default function AnalyticsChartContent() {
     }
 
     fetchABCData();
-  }, [t]);
+  }, [t, appUser?.company_code, apiFetch]);
 
   if (loading) return null;
 

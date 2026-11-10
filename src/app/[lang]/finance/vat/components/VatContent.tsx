@@ -7,9 +7,6 @@ import SubscriptionGuard from '@/components/SubscriptionGuard';
 import { AlertTriangle, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
-import { doc, getDoc, collection, query, orderBy } from 'firebase/firestore';
-import { subscribeScoped } from '@/lib/branch/clientScope';
-import { db } from '@/lib/firebase';
 import { TaxInvoice } from '@/hooks/useTaxFinance';
 import { hasPermission } from '@/utils/permissions';
 import { getDefaultQuarterRange, buildVatLedger } from '@/components/finance/vat/vatLedgerRows';
@@ -36,7 +33,6 @@ export default function VatContent() {
   const [from, setFrom] = useState(defaultQuarter.from);
   const [to, setTo] = useState(defaultQuarter.to);
   const [isExporting, setIsExporting] = useState(false);
-
   const [configEnabled, setConfigEnabled] = useState(false);
   const [provider, setProvider] = useState<VatProviderType>('POPBILL_HOMETAX');
   const [hasApiKey, setHasApiKey] = useState(false);
@@ -55,38 +51,50 @@ export default function VatContent() {
     async function initCheck() {
       if (!appUser?.company_code) { setIsApiConnected(false); return; }
       try {
-        const res = await apiFetch(`/api/finance/vat?company_code=${appUser.company_code}`);
+        const res = await apiFetch(`/api/v2/r/vat-returns?limit=10`, { headers: { 'x-company-id': appUser.company_code } });
         if (res.ok) {
-          const data = await res.json();
-          if (data.success && data.apiConfig) {
-            setConfigEnabled(data.apiConfig.enabled ?? false);
-            setProvider(normalizeVatProvider(data.apiConfig.provider));
-            setHasApiKey(Boolean(data.apiConfig.hasApiKey));
-            setHasSecret(Boolean(data.apiConfig.hasApiSecret));
-            setApiSecret(data.apiConfig.hasApiSecret ? '••••••••' : '');
-            setIsApiConnected(data.apiConfig.enabled && normalizeVatProvider(data.apiConfig.provider) === 'POPBILL_HOMETAX');
-          }
-        }
-        const snap = await getDoc(doc(db, 'Companies', appUser.company_code));
-        const d = snap.data();
-        if ((d?.apiKeys?.hometax || d?.hometax_api_key || d?.barobill_api_key) && isApiConnected === null) {
-          setIsApiConnected(true);
+          const data = await res.json().catch(() => ({}));
+          setIsApiConnected(Boolean(data && (data.rows || data.apiConfig)));
+        } else {
+          setIsApiConnected(false);
         }
       } catch {
         setIsApiConnected(false);
       }
     }
     initCheck();
-  }, [appUser?.company_code, apiFetch, isApiConnected]);
+  }, [appUser?.company_code, apiFetch]);
 
   useEffect(() => {
     if (!appUser?.company_code) { setTaxInvoices([]); setLoading(false); return; }
-    const q = query(collection(db, 'Companies', appUser.company_code, 'TaxInvoices'), orderBy('created_at', 'desc'));
-    return subscribeScoped(q, (s) => {
-      setTaxInvoices(s.docs.map((d) => ({ id: d.id, ...d.data() } as TaxInvoice)));
-      setLoading(false);
-    }, () => setLoading(false));
-  }, [appUser?.company_code]);
+    let cancelled = false;
+    apiFetch(`/api/v2/r/tax-invoices?limit=200`, {
+      headers: { 'x-company-id': appUser.company_code },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.rows && Array.isArray(data.rows)) {
+          setTaxInvoices(data.rows.map((r: any) => ({
+            id: r.id,
+            type: r.vat_direction === 'SALES' ? '매출' : '매입',
+            client: r.party_name || r.client || '',
+            supply_amount: Number(r.supply_amount_krw || r.supply_amount || 0),
+            tax_amount: Number(r.tax_amount_krw || r.tax_amount || 0),
+            total_amount: Number(r.total_amount_krw || r.total_amount || 0),
+            created_at: r.issue_date || r.created_at || '',
+            status: r.status,
+            ...r,
+          } as TaxInvoice)));
+          setLoading(false);
+        } else if (!cancelled) {
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [appUser?.company_code, apiFetch]);
 
   const handleFileUpload = async (file: File, selectedProvider: string) => {
     const formData = new FormData();
