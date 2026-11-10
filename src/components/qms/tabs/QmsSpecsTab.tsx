@@ -56,7 +56,10 @@ export function QmsSpecsTab({ onOpenCreateSpec, onViewSpec }: QmsSpecsTabProps) 
     try {
       await v2Mutate(`/api/v2/r/quality-specs/${spec.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ valid_to: toKstDateString() }),
+        body: JSON.stringify({
+          valid_to: toKstDateString(),
+          row_version: spec.row_version ?? 1,
+        }),
       });
       toast.success(t("기준서 사용 중지 완료"));
       await fetchSpecs();

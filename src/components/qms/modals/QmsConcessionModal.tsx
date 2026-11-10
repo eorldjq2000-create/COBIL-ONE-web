@@ -43,9 +43,13 @@ export function QmsConcessionModal({ isOpen, onClose, inspection, onSuccess }: Q
     setSubmitting(true);
     setError(null);
     try {
+      const fromStatus = (inspection.status as string) || "IN_PROGRESS";
       await v2Mutate(`/api/v2/r/quality-inspections/${inspectionId}/transition`, {
         method: "POST",
-        body: JSON.stringify({ target_status: "CONCESSION" }),
+        body: JSON.stringify({
+          from: fromStatus,
+          to: "CONCESSION",
+        }),
       });
 
       toast.success(t("특채 승인이 완료되었습니다."));
