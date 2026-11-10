@@ -37,11 +37,11 @@ export default function EnterpriseDocCard({
           <h3 className="font-extrabold text-gray-900 dark:text-white text-base mt-1">{docItem.doc_title}</h3>
         </div>
         <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${
-          docItem.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400' :
+          docItem.status === 'COMPLETED' || docItem.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400' :
           docItem.status === 'REJECTED' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400' :
           'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400 animate-pulse'
         }`}>
-          {docItem.status === 'COMPLETED' ? '최종 승인' : docItem.status === 'REJECTED' ? '반려됨' : `${docItem.current_step_order}단계 진행 중`}
+          {docItem.status === 'COMPLETED' || docItem.status === 'APPROVED' ? '최종 승인' : docItem.status === 'REJECTED' ? '반려됨' : `${docItem.current_step_order || 1}단계 진행 중`}
         </span>
       </div>
 
@@ -54,7 +54,7 @@ export default function EnterpriseDocCard({
       <div className="border border-gray-100 dark:border-neutral-800 rounded-xl p-3 bg-gray-50/50 dark:bg-neutral-800/20 space-y-2">
         <span className="text-[11px] font-bold text-gray-400 block">{t('금액 자동 반영 결재선')}</span>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {docItem.approval_line.map((step, sIdx) => {
+          {(docItem.approval_line || []).map((step, sIdx) => {
             const isCurrent = docItem.status === 'IN_PROGRESS' && docItem.current_step_order === step.stepOrder;
             const isPassed = step.status === 'APPROVED';
             const isFailed = step.status === 'REJECTED';
