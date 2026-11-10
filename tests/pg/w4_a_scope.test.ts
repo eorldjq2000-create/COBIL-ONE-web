@@ -121,4 +121,20 @@ describe('W4 A scope: source, membership, auth and generic bypass', () => {
     expect(await counts(env)).toEqual(before);
     expect(await readApprovalState(env, pending.id)).toEqual(state);
   });
+
+  it('사유 없는 REJECT는 400 COMMENT_REQUIRED이고 상태와 행 수는 불변이다', async () => {
+    const pending = await seedPending(env);
+    const before = await counts(env);
+    const state = await readApprovalState(env, pending.id);
+    const res = await callW4(env, 'act', {
+      instance_id: pending.id,
+      expected_version: 1,
+      action: 'REJECT',
+    }, { token: env.tokenB });
+    expect(res.status).toBe(400);
+    const code = res.body?.error?.code ?? res.body?.code;
+    expect(code).toBe('COMMENT_REQUIRED');
+    expect(await counts(env)).toEqual(before);
+    expect(await readApprovalState(env, pending.id)).toEqual(state);
+  });
 });

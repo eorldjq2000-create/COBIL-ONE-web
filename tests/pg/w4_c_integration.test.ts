@@ -25,13 +25,15 @@ describe('W4 company feature flags: real PG + HTTP', () => {
     [env.seed.companyAId, JSON.stringify({ isAutoScrapingReady: true, isAutoPayReady: 'true', privateSetting: true })]);
     const response = await flags();
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ flags: { isAutoScrapingReady: true }, status: 'configured' });
+    // modules 내용은 tests/pg/wl4_modules.test.ts·wl4_modules_routes.test.ts 가 검사한다
+    expect(await response.json()).toEqual({ flags: { isAutoScrapingReady: true }, status: 'configured', modules: expect.any(Object) });
     expect(response.headers.get('cache-control')).toContain('no-store');
   });
   it('부재는 빈 flags이고 DB 조회 실패와 구별된다', async () => {
     const response = await flags(env.seed.companyBId, env.seed.userBId);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ flags: {}, status: 'absent' });
+    // modules 내용은 tests/pg/wl4_modules.test.ts·wl4_modules_routes.test.ts 가 검사한다
+    expect(await response.json()).toEqual({ flags: {}, status: 'absent', modules: expect.any(Object) });
   });
 
   it('실제 DB 연결 장애를 플래그 부재나 성공으로 감추지 않고 쓰기는 0이다', async () => {

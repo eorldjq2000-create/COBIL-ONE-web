@@ -35,8 +35,13 @@ export function definitionInput(env: W4Env) {
   };
 }
 
-export function decision(instanceId: string, version = 1, action = 'APPROVE') {
-  return { instance_id: instanceId, expected_version: version, action };
+export function decision(instanceId: string, version = 1, action = 'APPROVE', comment?: string) {
+  return {
+    instance_id: instanceId,
+    expected_version: version,
+    action,
+    ...(action === 'REJECT' ? { comment: comment ?? '시험 반려 사유' } : (comment !== undefined ? { comment } : {})),
+  };
 }
 
 export function submission(env: W4Env) {
