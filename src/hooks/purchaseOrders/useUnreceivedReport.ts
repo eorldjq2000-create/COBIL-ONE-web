@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { PurchaseOrder, POItem } from "@/hooks/usePurchaseOrders";
 import { buildUnreceivedRows, buildUnreceivedRowsFromV2, UnreceivedRow } from "./unreceivedReport";
@@ -18,6 +18,8 @@ export function useUnreceivedReport(
   enabled: boolean = true
 ) {
   const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [loading, setLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [rows, setRows] = useState<UnreceivedRow[]>([]);
@@ -54,7 +56,7 @@ export function useUnreceivedReport(
 
     let sliceOrders = targets;
     if (targets.length > 200) {
-      toast.info(t('미입고 대상 발주가 200건을 넘어 최근 200건만 조회합니다.'));
+      toast.info(tRef.current('미입고 대상 발주가 200건을 넘어 최근 200건만 조회합니다.'));
       sliceOrders = targets.slice(0, 200);
     }
 
@@ -85,11 +87,11 @@ export function useUnreceivedReport(
       setRows(generatedRows);
     } catch (err) {
       console.error("Failed to build unreceived report:", err);
-      toast.error(t('미입고 보고서 생성 실패'));
+      toast.error(tRef.current('미입고 보고서 생성 실패'));
     } finally {
       setLoading(false);
     }
-  }, [orders, getPOItems, t]);
+  }, [orders, getPOItems]);
 
   useEffect(() => {
     if (enabled) {
@@ -115,24 +117,24 @@ export function useUnreceivedReport(
 
   const exportToExcel = useCallback(async () => {
     if (rows.length === 0) {
-      toast.error(t('다운로드할 미입고 데이터가 없습니다.'));
+      toast.error(tRef.current('다운로드할 미입고 데이터가 없습니다.'));
       return;
     }
     setIsExporting(true);
     try {
       const ExcelJS = await loadExcelJsEngine("unreceived-excel");
       const workbook = new ExcelJS.Workbook();
-      const worksheet = workbook.addWorksheet(t('미입고현황'));
+      const worksheet = workbook.addWorksheet(tRef.current('미입고현황'));
 
       worksheet.columns = [
-        { header: t('발주번호'), key: "po_number", width: 18 },
-        { header: t('공급업체'), key: "supplier_name", width: 22 },
-        { header: t('요청일'), key: "request_date", width: 14 },
-        { header: t('품목명'), key: "item_name", width: 26 },
-        { header: t('SKU'), key: "sku_code", width: 16 },
-        { header: t('발주수량'), key: "ordered", width: 12 },
-        { header: t('입고수량'), key: "received", width: 12 },
-        { header: t('미입고 잔량'), key: "remaining", width: 14 },
+        { header: tRef.current('발주번호'), key: "po_number", width: 18 },
+        { header: tRef.current('공급업체'), key: "supplier_name", width: 22 },
+        { header: tRef.current('요청일'), key: "request_date", width: 14 },
+        { header: tRef.current('품목명'), key: "item_name", width: 26 },
+        { header: tRef.current('SKU'), key: "sku_code", width: 16 },
+        { header: tRef.current('발주수량'), key: "ordered", width: 12 },
+        { header: tRef.current('입고수량'), key: "received", width: 12 },
+        { header: tRef.current('미입고 잔량'), key: "remaining", width: 14 },
       ];
 
       for (const r of rows) {
@@ -156,14 +158,14 @@ export function useUnreceivedReport(
       const fileName = `미입고현황_${yyyy}-${mm}-${dd}.xlsx`;
 
       await downloadWorkbook(workbook, fileName);
-      toast.success(t('엑셀 다운로드가 완료되었습니다.'));
+      toast.success(tRef.current('엑셀 다운로드가 완료되었습니다.'));
     } catch (err) {
       console.error("Excel export error:", err);
-      toast.error(t('엑셀 다운로드에 실패했습니다.'));
+      toast.error(tRef.current('엑셀 다운로드에 실패했습니다.'));
     } finally {
       setIsExporting(false);
     }
-  }, [rows, t]);
+  }, [rows]);
 
   return {
     rows,
