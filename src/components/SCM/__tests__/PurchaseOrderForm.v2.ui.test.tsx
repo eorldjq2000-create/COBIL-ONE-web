@@ -27,6 +27,10 @@ vi.mock('@/contexts/AuthContext', () => ({
 
 vi.mock('@/lib/v2/auth', () => ({
   getAccessToken: async () => 'mock-token',
+  getAccessSession: async () => ({ user_id: 'u-test', token: 'mock-token', expires_at: Date.now() + 3600000 }),
+  assertCurrentSession: async () => undefined,
+  expireAccessSession: async () => undefined,
+  refreshAccessSession: async () => null,
 }));
 
 describe('PurchaseOrderForm v2 UI Connection', () => {
