@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -8,6 +8,7 @@ import { useV2List } from '@/hooks/v2/useV2List';
 import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
 import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
 import { useCollaborationV2, v2Uuid } from '@/components/collaboration/CollaborationV2Provider';
+import { v2Fetch } from '@/lib/v2/client';
 
 interface TaskRow {
   id: string; title: string; assignee_id: string | null; due_date: string | null;
@@ -35,6 +36,7 @@ export function useCollaborationTasks() {
   const [newAssignee, setNewAssignee] = useState('');
   const [newDueDate, setNewDueDate] = useState('');
   const [newBranchId, setNewBranchId] = useState('');
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
   const members = employees.data ?? [];
   const tasks: TaskItem[] = (list.data ?? []).map(row => ({
     id: row.id, title: row.title, status: row.status, dueDate: row.due_date, created_at: row.created_at,
@@ -60,8 +62,32 @@ export function useCollaborationTasks() {
       toast.success(t('신규 Task가 등록되었습니다.'));
     } catch { toast.error(t('Task 등록 중 오류가 발생했습니다.')); }
   };
-  const handleToggleTaskStatus = async (_taskId: string, _currentStatus: string) => {
-    toast.error(t('업무 상태 변경은 준비 중입니다.'));
+  const handleToggleTaskStatus = async (taskId: string, currentStatus: string) => {
+    if (!scope.ready) return;
+    if (currentStatus === 'DONE' || currentStatus === 'CANCELLED') {
+      toast.info(t('이미 완료되거나 취소된 작업입니다.'));
+      return;
+    }
+    try {
+      const path = `/api/v2/groupware/tasks/${encodeURIComponent(taskId)}/act`;
+      const bodyStr = JSON.stringify({ action: 'COMPLETE' });
+      const sig = JSON.stringify(['POST', path, bodyStr]);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        idemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      await v2Fetch(path, {
+        method: 'POST',
+        companyId: scope.context.companyId,
+        branchId: scope.context.branchId,
+        headers: { 'Idempotency-Key': idemRef.current.key },
+        body: bodyStr,
+      });
+      idemRef.current = null;
+      await list.refetch();
+      toast.success(t('Task 상태가 변경되었습니다.'));
+    } catch {
+      toast.error(t('상태 변경 중 오류가 발생했습니다.'));
+    }
   };
   return {
     tasks, loadingTasks: scope.loading || list.loading, members,

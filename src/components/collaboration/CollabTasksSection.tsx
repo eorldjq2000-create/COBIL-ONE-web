@@ -65,8 +65,18 @@ export function CollabTasksSection({
                         <span className="flex items-center gap-1"><CalendarIcon className="w-3.5 h-3.5 text-neutral-400" />{t('마감일')}: {tItem.dueDate ?? t('미지정')}</span>
                       </div>
                     </div>
-                    <button disabled title={t('업무 상태 변경은 준비 중입니다.')} className="px-3 py-1.5 rounded-full text-xs border disabled:opacity-50">
-                      {t(tItem.status)} · {t('준비 중')}
+                    <button
+                      disabled={tItem.status === 'DONE' || tItem.status === 'COMPLETED' || tItem.status === 'CANCELLED'}
+                      onClick={() => handleToggleTaskStatus(tItem.id, tItem.status)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-black self-start sm:self-center transition ${
+                        tItem.status === 'DONE' || tItem.status === 'COMPLETED'
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 disabled:opacity-75'
+                          : 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 hover:bg-blue-200'
+                      }`}
+                    >
+                      {tItem.status === 'DONE' || tItem.status === 'COMPLETED'
+                        ? t('완료')
+                        : t('완료 처리')}
                     </button>
                   </div>
                 );
