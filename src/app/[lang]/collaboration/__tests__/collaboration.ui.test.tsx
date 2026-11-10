@@ -7,34 +7,26 @@ import { fakeAuth, jsonResponse } from '@/lib/v2/__tests__/fixtures';
 import * as realtimeModule from '@/lib/v2/realtime';
 import CollaborationContent from '../components/CollaborationContent';
 
-vi.mock('@/contexts/LanguageContext', () => ({
-  useLanguage: () => ({ t: (k: string) => k, lang: 'ko' }),
-}));
-
+vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ t: (k: string) => k, lang: 'ko' }) }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   useSearchParams: () => new URLSearchParams('tab=tasks'),
   useParams: () => ({ lang: 'ko' }),
 }));
-
-vi.mock('@/components/SubscriptionGuard', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-vi.mock('@/components/common/SnapScrollContainer', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
-
-vi.mock('@/components/common/ModalPortal', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <div data-portal="true">{children}</div>,
-}));
-
+vi.mock('@/components/SubscriptionGuard', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock('@/components/common/SnapScrollContainer', () => ({ default: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock('@/components/common/ModalPortal', () => ({ default: ({ children }: { children: React.ReactNode }) => <div data-portal="true">{children}</div> }));
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({
-    appUser: { uid: '22222222-2222-4222-8222-222222222222', role: 'admin', company_code: 'COMP' },
-    currentViewBranchId: null,
-  }),
+  useAuth: () => ({ appUser: { uid: '22222222-2222-4222-8222-222222222222', role: 'admin', company_code: 'COMP' }, currentViewBranchId: null }),
 }));
+
+const meResponse = () => jsonResponse({
+  memberships: [{
+    companyId: '11111111-1111-4111-8111-111111111111',
+    memberId: '22222222-2222-4222-8222-222222222222',
+    status: 'ACTIVE', validFrom: '2020-01-01', validTo: null,
+  }],
+});
 
 describe('Collaboration UI (v2)', () => {
   const fetchMock = vi.fn<typeof fetch>();
@@ -58,17 +50,7 @@ describe('Collaboration UI (v2)', () => {
   it('협업 태스크 및 캘린더 일정 렌더링, 지어낸 열 배제 단언', async () => {
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes('/api/v2/me')) {
-        return jsonResponse({
-          memberships: [{
-            companyId: '11111111-1111-4111-8111-111111111111',
-            memberId: '22222222-2222-4222-8222-222222222222',
-            status: 'ACTIVE',
-            validFrom: '2020-01-01',
-            validTo: null,
-          }],
-        });
-      }
+      if (url.includes('/api/v2/me')) return meResponse();
       if (url.includes('/api/v2/r/employees')) {
         return jsonResponse({
           rows: [{ id: 'e1', member_id: '22222222-2222-4222-8222-222222222222', name: '김철수' }],
@@ -125,58 +107,71 @@ describe('Collaboration UI (v2)', () => {
 
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
-      if (url.includes('/api/v2/me')) {
-        return jsonResponse({
-          memberships: [{
-            companyId: '11111111-1111-4111-8111-111111111111',
-            memberId: '22222222-2222-4222-8222-222222222222',
-            status: 'ACTIVE',
-            validFrom: '2020-01-01',
-            validTo: null,
-          }],
-        });
-      }
-      if (url.includes('/api/v2/r/employees')) {
-        return jsonResponse({ rows: [], limit: 200, offset: 0 });
-      }
+      if (url.includes('/api/v2/me')) return meResponse();
+      if (url.includes('/api/v2/r/employees')) return jsonResponse({ rows: [], limit: 200, offset: 0 });
       if (url.includes('/api/v2/r/collaboration-tasks')) {
         if (init?.method === 'POST') {
           capturedMethod = init.method;
           capturedHeaders = init.headers;
-          return jsonResponse({
-            id: '55555555-5555-4555-8555-555555555555',
-            status: 'TODO',
-            row_version: 1,
-          });
+          return jsonResponse({ id: '55555555-5555-4555-8555-555555555555', status: 'TODO', row_version: 1 });
         }
         return jsonResponse({ rows: [], limit: 200, offset: 0 });
       }
-      if (url.includes('/api/v2/r/calendar-events')) {
-        return jsonResponse({ rows: [], limit: 200, offset: 0 });
-      }
+      if (url.includes('/api/v2/r/calendar-events')) return jsonResponse({ rows: [], limit: 200, offset: 0 });
       return jsonResponse({});
     });
 
     render(<CollaborationContent />);
 
-    await waitFor(() => {
-      expect(screen.getByText('Task 추가')).toBeDefined();
-    });
-
+    await waitFor(() => { expect(screen.getByText('Task 추가')).toBeDefined(); });
     fireEvent.click(screen.getByText('Task 추가'));
-
-    await waitFor(() => {
-      expect(screen.getByLabelText('Task 업무 제목')).toBeDefined();
-    });
+    await waitFor(() => { expect(screen.getByLabelText('Task 업무 제목')).toBeDefined(); });
 
     fireEvent.change(screen.getByLabelText('Task 업무 제목'), { target: { value: '새로운 협업 태스크' } });
     fireEvent.click(screen.getByText('등록하기'));
 
-    await waitFor(() => {
-      expect(capturedMethod).toBe('POST');
+    await waitFor(() => { expect(capturedMethod).toBe('POST'); });
+    const headers = new Headers(capturedHeaders);
+    expect(headers.get('idempotency-key')).toBeTruthy();
+  });
+
+  it('Task 완료 처리 버튼 클릭 시 /api/v2/groupware/tasks/[id]/act 로 COMPLETE 요청 전송', async () => {
+    let capturedActMethod = '';
+    let capturedActBody: any = null;
+    let capturedActHeaders: HeadersInit | undefined;
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/v2/me')) return meResponse();
+      if (url.includes('/api/v2/r/employees')) return jsonResponse({ rows: [], limit: 200, offset: 0 });
+      if (url.includes('/api/v2/groupware/tasks/33333333-3333-4333-8333-333333333333/act')) {
+        capturedActMethod = init?.method ?? '';
+        capturedActHeaders = init?.headers;
+        capturedActBody = init?.body ? JSON.parse(String(init.body)) : null;
+        return jsonResponse({ id: '33333333-3333-4333-8333-333333333333', status: 'DONE' });
+      }
+      if (url.includes('/api/v2/r/collaboration-tasks')) {
+        return jsonResponse({
+          rows: [{
+            id: '33333333-3333-4333-8333-333333333333', title: '협업 대시보드 2차 릴리즈',
+            assignee_id: '22222222-2222-4222-8222-222222222222', due_date: '2026-11-30',
+            status: 'TODO', created_at: '2026-11-08T09:00:00Z',
+          }],
+          limit: 200, offset: 0,
+        });
+      }
+      if (url.includes('/api/v2/r/calendar-events')) return jsonResponse({ rows: [], limit: 200, offset: 0 });
+      return jsonResponse({});
     });
 
-    const headers = new Headers(capturedHeaders);
+    render(<CollaborationContent />);
+
+    await waitFor(() => { expect(screen.getByText('완료 처리')).toBeDefined(); });
+    fireEvent.click(screen.getByText('완료 처리'));
+
+    await waitFor(() => { expect(capturedActMethod).toBe('POST'); });
+    expect(capturedActBody?.action).toBe('COMPLETE');
+    const headers = new Headers(capturedActHeaders);
     expect(headers.get('idempotency-key')).toBeTruthy();
   });
 });

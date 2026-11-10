@@ -36,8 +36,9 @@ export function CollabBranchesSection({
             .map(b => {
               const branchTasks = tasks.filter(tItem => tItem.branch_id === b.id);
               const today = new Date().toISOString().split("T")[0];
-              const overdue = branchTasks.filter(tItem => tItem.status !== "COMPLETED" && tItem.dueDate < today).length;
-              const done = branchTasks.filter(tItem => tItem.status === "COMPLETED").length;
+              const isTaskDone = (item: any) => item.status === "COMPLETED" || item.status === "DONE";
+              const overdue = branchTasks.filter(tItem => !isTaskDone(tItem) && tItem.dueDate < today).length;
+              const done = branchTasks.filter(tItem => isTaskDone(tItem)).length;
               const inProgress = branchTasks.length - done - overdue;
               return { branch: b, branchTasks, overdue, done, inProgress, total: branchTasks.length };
             })
@@ -96,11 +97,11 @@ export function CollabBranchesSection({
                                   <p className="text-[11px] text-neutral-400 mt-0.5">{tItem.assignee} · {tItem.dueDate}</p>
                                 </div>
                                 <span className={`shrink-0 px-2 py-1 rounded-full text-[10px] font-black ${
-                                  tItem.status === "COMPLETED" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                                  tItem.status === "COMPLETED" || tItem.status === "DONE" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
                                   : isLate ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
                                   : "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
                                 }`}>
-                                  {tItem.status === "COMPLETED" ? t('완료') : isLate ? t('연체') : t('진행중')}
+                                  {tItem.status === "COMPLETED" || tItem.status === "DONE" ? t('완료') : isLate ? t('연체') : t('진행중')}
                                 </span>
                               </div>
                             );

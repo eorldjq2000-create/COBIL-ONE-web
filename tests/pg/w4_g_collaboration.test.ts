@@ -4,6 +4,7 @@ import { POST as participantRoute } from '../../src/app/api/v2/groupware/calenda
 import { POST as meetingActRoute } from '../../src/app/api/v2/groupware/meetings/[id]/act/route';
 import { POST as messageReadRoute } from '../../src/app/api/v2/groupware/messages/[id]/read/route';
 import { POST as taskActRoute } from '../../src/app/api/v2/groupware/tasks/[id]/act/route';
+import { POST as resourcePost } from '../../src/app/api/v2/r/[resource]/route';
 import { initR8Db, cleanupR8Db, R8Env } from './fixtures/pgr3_8_seed';
 import { createTestToken } from './fixtures/pgr3_0_fixture';
 import { Client } from 'pg';
@@ -11,15 +12,9 @@ import { adminConfig } from './fixtures/pgr3_0_fixture';
 
 describe('W4 G-S: 협업 기능 (일정 참석·회의 진행·쪽지 읽음·작업) 종합 검증', () => {
   let env: R8Env;
-  let tokenA: string;
-  let tokenA2: string;
-  let coA: string;
-  let eventId: string;
-  let cancelledEventId: string;
-  let meetingId: string;
-  let messageId: string;
-  let privateMsgId: string;
-  let taskId: string;
+  let tokenA: string, tokenA2: string, coA: string;
+  let eventId: string, cancelledEventId: string, meetingId: string;
+  let messageId: string, privateMsgId: string, taskId: string;
 
   beforeAll(async () => {
     env = await initR8Db();
@@ -46,28 +41,23 @@ describe('W4 G-S: 협업 기능 (일정 참석·회의 진행·쪽지 읽음·�
               ($4, $2, $3, '취소회의', clock_timestamp() + interval '1 day', clock_timestamp() + interval '2 day', 'PUBLIC', 'CANCELLED')`,
       [eventId, coA, env.seed.memberAId, cancelledEventId]
     );
-
     // 2. 회의 시드
     await c.query(
       `INSERT INTO app.meeting (id, company_id, calendar_event_id, title, status)
        VALUES ($1, $2, $3, '주간스프린트', 'SCHEDULED')`,
       [meetingId, coA, eventId]
     );
-
     // 3. 메시지 스레드 및 메시지 시드 (PUBLIC & PRIVATE)
     await c.query(
       `INSERT INTO app.message_thread (id, company_id, title, visibility)
-       VALUES ($1, $3, '일반대화', 'PUBLIC'),
-              ($2, $3, '비밀대화', 'PRIVATE')`,
+       VALUES ($1, $3, '일반대화', 'PUBLIC'), ($2, $3, '비밀대화', 'PRIVATE')`,
       [threadId, privThreadId, coA]
     );
     await c.query(
       `INSERT INTO app.message (id, company_id, thread_id, sender_id, body)
-       VALUES ($1, $3, $4, $5, '공개 쪽지'),
-              ($2, $3, $6, $5, '비밀 쪽지')`,
+       VALUES ($1, $3, $4, $5, '공개 쪽지'), ($2, $3, $6, $5, '비밀 쪽지')`,
       [messageId, privateMsgId, coA, threadId, env.seed.memberAId, privThreadId]
     );
-
     // 4. 협업 작업 시드
     await c.query(
       `INSERT INTO app.collaboration_task (id, company_id, title, status)
@@ -167,11 +157,40 @@ describe('W4 G-S: 협업 기능 (일정 참석·회의 진행·쪽지 읽음·�
 
     const reassignFail = await taskActRoute(
       req(`http://localhost/api/v2/groupware/tasks/${taskId}/act`, tokenA, coA, {
-        action: 'REASSIGN',
-        assignee_id: env.seed.memberAId,
+        action: 'REASSIGN', assignee_id: env.seed.memberAId,
       }),
       { params: Promise.resolve({ id: taskId }) }
     );
     expect(reassignFail.status).toBe(409);
+  });
+
+  it('should create collaboration task and toggle status via /api/v2/groupware/tasks/[id]/act', async () => {
+    const taskRes = await resourcePost(
+      req(`http://localhost/api/v2/r/collaboration-tasks`, tokenA, coA, {
+        title: '신규 협업 업무', assignee_id: env.seed.memberAId, due_date: '2026-11-30',
+      }),
+      { params: Promise.resolve({ resource: 'collaboration-tasks' }) }
+    );
+    expect(taskRes.status).toBe(201);
+    const createdTask = await taskRes.json();
+    const createdTaskId = createdTask.id;
+
+    const actRes = await taskActRoute(
+      req(`http://localhost/api/v2/groupware/tasks/${createdTaskId}/act`, tokenA, coA, { action: 'COMPLETE' }),
+      { params: Promise.resolve({ id: createdTaskId }) }
+    );
+    expect(actRes.status).toBe(200);
+    const actBody = await actRes.json();
+    expect(actBody.status).toBe('DONE');
+
+    const eventRes = await resourcePost(
+      req(`http://localhost/api/v2/r/calendar-events`, tokenA, coA, {
+        organizer_id: env.seed.memberAId, title: '전사 워크숍',
+        starts_at: '2026-12-01T09:00:00+09:00', ends_at: '2026-12-01T18:00:00+09:00',
+        recurrence_rule: null, visibility: 'COMPANY',
+      }),
+      { params: Promise.resolve({ resource: 'calendar-events' }) }
+    );
+    expect(eventRes.status).toBe(201);
   });
 });

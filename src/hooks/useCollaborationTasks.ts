@@ -8,6 +8,7 @@ import { useV2List } from '@/hooks/v2/useV2List';
 import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
 import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
 import { useCollaborationV2, v2Uuid } from '@/components/collaboration/CollaborationV2Provider';
+import { v2Fetch } from '@/lib/v2/client';
 
 interface TaskRow {
   id: string; title: string; assignee_id: string | null; due_date: string | null;
@@ -60,8 +61,24 @@ export function useCollaborationTasks() {
       toast.success(t('신규 Task가 등록되었습니다.'));
     } catch { toast.error(t('Task 등록 중 오류가 발생했습니다.')); }
   };
-  const handleToggleTaskStatus = async (_taskId: string, _currentStatus: string) => {
-    toast.error(t('업무 상태 변경은 준비 중입니다.'));
+  const handleToggleTaskStatus = async (taskId: string, currentStatus: string) => {
+    if (!scope.ready) return;
+    if (currentStatus === 'DONE' || currentStatus === 'CANCELLED') {
+      toast.info(t('이미 완료되거나 취소된 작업입니다.'));
+      return;
+    }
+    try {
+      await v2Fetch(`/api/v2/groupware/tasks/${encodeURIComponent(taskId)}/act`, {
+        method: 'POST',
+        companyId: scope.context.companyId,
+        branchId: scope.context.branchId,
+        body: JSON.stringify({ action: 'COMPLETE' }),
+      });
+      await list.refetch();
+      toast.success(t('Task 상태가 변경되었습니다.'));
+    } catch {
+      toast.error(t('상태 변경 중 오류가 발생했습니다.'));
+    }
   };
   return {
     tasks, loadingTasks: scope.loading || list.loading, members,
