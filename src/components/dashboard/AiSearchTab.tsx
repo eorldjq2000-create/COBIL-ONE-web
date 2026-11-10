@@ -1,9 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
-import { collection, getDocs } from 'firebase/firestore'
 import { toast } from 'sonner'
-import { db } from '@/lib/firebase'
 import { useExcelUploader } from '@/hooks/useExcelUploader'
 import { useAiContextBuilder } from '@/hooks/useAiContextBuilder'
 import { useAiSearchDownloads, useDownloadTriggers, usePermissionGuard } from '@/hooks/useAiSearchDownloads'
@@ -39,11 +37,22 @@ export default function AiSearchTab(props: AiSearchTabProps) {
   const [branches, setBranches] = useState<string[]>([])
   const dynamicSystemPrompt = useDynamicSystemPrompt(weather, appUser, branches)
   const fileDrop = useFileDrop({ parseExcelFile: excelUploader.parseExcelFile, setSearchQuery })
-  const viewableLists = useMemo(() => lists.filter((list) => isHQAuth || !list.branch_id || list.branch_id === 'common' || list.branch_id === appUser?.branch), [lists, isHQAuth, appUser])
+  const userBranch = appUser?.branch
+  const viewableLists = useMemo(() => lists.filter((list) => isHQAuth || !list.branch_id || list.branch_id === 'common' || list.branch_id === userBranch), [lists, isHQAuth, userBranch])
   const submitSearch = useAiSearchSubmit({ searchQuery, aiMode, isAiActive: localAi.isAiActive, isGenerating: localAi.isGenerating, isContextProcessing: contextBuilder.isProcessing, systemPrompt: dynamicSystemPrompt, appUser, excelData: excelUploader.excelData, excelFileName: excelUploader.fileName, matchedShortcuts, setResponse: localAi.setResponse, setIsGenerating: localAi.setIsGenerating, buildAiContext: contextBuilder.buildAiContext, askLocalAi: localAi.askLocalAi, onShortcutClick: handleShortcutClick })
 
   useEffect(() => { if (!localAi.isAiActive && aiMode !== 'off') setAiMode('off'); if (localAi.isAiActive && aiMode === 'off') setAiMode('basic') }, [localAi.isAiActive, aiMode])
-  useEffect(() => { if (!appUser?.company_code) return; getDocs(collection(db, 'Companies', appUser.company_code, 'Branches')).then((snapshot) => setBranches(snapshot.docs.filter((document) => document.data().status !== 'DELETED').map((document) => (document.data().name ?? document.data().branch_name) as string).filter(Boolean))).catch((error) => console.error('AI 지점 목록 로드 실패:', error)) }, [appUser?.company_code])
+  const companyCode = appUser?.company_code
+  useEffect(() => {
+    if (!companyCode) return
+    fetch('/api/v2/r/branches', { headers: { 'x-company-id': companyCode } })
+      .then((res) => (res.ok ? res.json() : { rows: [] }))
+      .then((data) => {
+        const rows = (data?.rows || []) as Array<{ name?: string; branch_name?: string; status?: string }>
+        setBranches(rows.filter((b) => b.status !== 'DELETED').map((b) => (b.name ?? b.branch_name) as string).filter(Boolean))
+      })
+      .catch((error) => console.error('AI 지점 목록 로드 실패:', error))
+  }, [companyCode])
   useEffect(() => { if (localAi.response && !localAi.isGenerating) { if (localAi.response.includes('자재 목록')) excelUploader.setDetectedType('items'); else if (localAi.response.includes('일반전표')) excelUploader.setDetectedType('entries'); else if (localAi.response.includes('거래처 목록')) excelUploader.setDetectedType('clients') } }, [localAi.response, localAi.isGenerating])
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
