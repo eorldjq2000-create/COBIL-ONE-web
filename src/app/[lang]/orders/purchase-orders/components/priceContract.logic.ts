@@ -1,5 +1,5 @@
 import { toKstDateString } from '@/lib/kst';
-import type { VendorItemPriceContract } from '@/types/priceMaster';
+import type { VendorItemPriceContract, BestVendorRecommendation } from '@/types/priceMaster';
 
 export interface PriceContractFormState {
   item_id: string;
@@ -93,4 +93,48 @@ export function contractStatus(
     return 'SCHEDULED';
   }
   return 'ACTIVE';
+}
+
+export function calculateBestVendorRecommendation(
+  contracts: VendorItemPriceContract[],
+  orderQuantity: number,
+  orderDateStr = toKstDateString()
+): BestVendorRecommendation {
+  const qty = Math.max(1, orderQuantity);
+  const activeContracts = contracts.filter((c) => {
+    if (c.is_active === false) return false;
+    if (c.valid_from && c.valid_from > orderDateStr) return false;
+    if (c.valid_to && c.valid_to < orderDateStr) return false;
+    return c.contract_unit_price > 0;
+  });
+
+  const eligibleContracts = activeContracts.filter((c) => qty >= (c.moq || 1));
+  const candidatePool = eligibleContracts.length > 0 ? eligibleContracts : activeContracts;
+
+  if (candidatePool.length === 0) {
+    return {
+      bestVendor: null,
+      validContracts: [],
+      orderQuantity: qty,
+      totalEstimatedCost: 0,
+      savingsVsHighest: 0,
+      recommendationReason: '현재 유효한 단가계약 공급사가 존재하지 않습니다.',
+    };
+  }
+
+  const sorted = [...candidatePool].sort((a, b) => a.contract_unit_price - b.contract_unit_price);
+  const bestVendor = sorted[0];
+  const highestVendor = sorted[sorted.length - 1];
+  const totalEstimatedCost = Math.round(qty * bestVendor.contract_unit_price);
+  const highestCost = Math.round(qty * highestVendor.contract_unit_price);
+  const savingsVsHighest = Math.max(0, highestCost - totalEstimatedCost);
+
+  return {
+    bestVendor,
+    validContracts: candidatePool,
+    orderQuantity: qty,
+    totalEstimatedCost,
+    savingsVsHighest,
+    recommendationReason: `${bestVendor.vendor_name || '공급사'}이(가) 단가 ${bestVendor.contract_unit_price} ${bestVendor.currency}로 최적 추천되었습니다.`,
+  };
 }
