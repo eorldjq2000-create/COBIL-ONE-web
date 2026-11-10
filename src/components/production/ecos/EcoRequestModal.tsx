@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -40,6 +40,8 @@ export default function EcoRequestModal({ isOpen, onClose, bom, onSuccess }: Eco
   const [isLoadingImpact, setIsLoadingImpact] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const impactIdemRef = useRef<{ sig: string; key: string } | null>(null);
+  const createIdemRef = useRef<{ sig: string; key: string; draftId?: string; impactId?: string } | null>(null);
 
   if (!isOpen) return null;
 
@@ -54,11 +56,14 @@ export default function EcoRequestModal({ isOpen, onClose, bom, onSuccess }: Eco
     setErrorMsg('');
     try {
       const itemIds = materials.map((m) => m.sku_code || m.name).filter(Boolean);
-      const data = await v2Fetch<any>('/api/v2/production/eco', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'impact_preview', bom_id: bom.id, item_ids: itemIds }),
-        ...reqContext,
-      });
+      const method = 'POST', path = '/api/v2/production/eco';
+      const body = JSON.stringify({ action: 'impact_preview', bom_id: bom.id, item_ids: itemIds });
+      const sig = JSON.stringify([method, path, body]);
+      if (!impactIdemRef.current || impactIdemRef.current.sig !== sig) {
+        impactIdemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      const data = await v2Fetch<any>(path, { method, body, headers: { 'Idempotency-Key': impactIdemRef.current.key }, ...reqContext });
+      impactIdemRef.current = null;
       if (data?.impact) setImpact(data.impact);
       else setErrorMsg(t('영향 분석 계산 실패'));
     } catch {
@@ -77,30 +82,22 @@ export default function EcoRequestModal({ isOpen, onClose, bom, onSuccess }: Eco
     setIsSubmitting(true);
     setErrorMsg('');
     try {
-      await v2Fetch('/api/v2/production/eco', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'create',
-          id: crypto.randomUUID(),
-          title: title.trim(),
-          bom_id: bom.id,
-          reason: reason.trim(),
-          from_rev: currentRev,
-          to_rev: toRev.trim().toUpperCase(),
-          effective_date: effectiveDate,
-          effective_on: effectiveDate,
-          new_materials: materials,
-          impact,
-          impacts: [{
-            id: crypto.randomUUID(),
-            resource_type: 'bom',
-            resource_id: bom.id,
-            impact: { description: reason.trim() },
-          }],
-          drawings: [],
-        }),
-        ...reqContext,
+      const draftId = createIdemRef.current?.draftId || crypto.randomUUID();
+      const impactId = createIdemRef.current?.impactId || crypto.randomUUID();
+      const method = 'POST', path = '/api/v2/production/eco';
+      const body = JSON.stringify({
+        action: 'create', id: draftId, title: title.trim(), bom_id: bom.id, reason: reason.trim(),
+        from_rev: currentRev, to_rev: toRev.trim().toUpperCase(), effective_date: effectiveDate,
+        effective_on: effectiveDate, new_materials: materials, impact,
+        impacts: [{ id: impactId, resource_type: 'bom', resource_id: bom.id, impact: { description: reason.trim() } }],
+        drawings: [],
       });
+      const sig = JSON.stringify([method, path, body]);
+      if (!createIdemRef.current || createIdemRef.current.sig !== sig) {
+        createIdemRef.current = { sig, key: crypto.randomUUID(), draftId, impactId };
+      }
+      await v2Fetch(path, { method, body, headers: { 'Idempotency-Key': createIdemRef.current.key }, ...reqContext });
+      createIdemRef.current = null;
       onSuccess();
       onClose();
     } catch (err: any) {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useParams } from 'next/navigation';
 import { ShoppingCart, Send, ArrowLeft } from "lucide-react";
 import Link from "next/link";
@@ -45,6 +45,8 @@ export default function MrpContent() {
   const [cycleItems, setCycleItems] = useState<string[] | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState<number>(0);
+  const runMrpIdemRef = useRef<{ sig: string; key: string } | null>(null);
+  const genPoIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   useEffect(() => {
     if (linkedOrderNo && linkedQty) {
@@ -59,9 +61,15 @@ export default function MrpContent() {
 
     setLoading(true);
     try {
-      const res = await v2Fetch<{ run: { id: string; mps_plan_id: string; total_estimated_cost_krw?: string } }>('/api/v2/engines/mrp/run', {
-        method: 'POST', companyId, branchId, body: JSON.stringify({ mps_plan_id: trimmedId }),
+      const method = 'POST', path = '/api/v2/engines/mrp/run', body = JSON.stringify({ mps_plan_id: trimmedId });
+      const sig = JSON.stringify([method, path, body]);
+      if (!runMrpIdemRef.current || runMrpIdemRef.current.sig !== sig) {
+        runMrpIdemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      const res = await v2Fetch<{ run: { id: string; mps_plan_id: string; total_estimated_cost_krw?: string } }>(path, {
+        method, companyId, branchId, body, headers: { 'Idempotency-Key': runMrpIdemRef.current.key },
       });
+      runMrpIdemRef.current = null;
       const newRunId = res.run?.id;
       setRunId(newRunId || null);
 
@@ -102,11 +110,8 @@ export default function MrpContent() {
     if (detail.productId) setSelectedProductId(detail.productId);
     if (detail.qty) setTargetQty(detail.qty);
     if (detail.dueDate) setTargetDueDate(detail.dueDate);
-    setMaterials(detail.materials || []);
-    setTotalCost(detail.totalEstimatedCost || 0);
-    setFlags(detail.flags || null);
-    setCycleItems(detail.cycleItems || null);
-    setRunId(detail.runId || null);
+    setMaterials(detail.materials || []); setTotalCost(detail.totalEstimatedCost || 0);
+    setFlags(detail.flags || null); setCycleItems(detail.cycleItems || null); setRunId(detail.runId || null);
   };
 
   const handleGeneratePurchaseOrders = async () => {
@@ -125,9 +130,15 @@ export default function MrpContent() {
           required_on: m.suggestedOrderDate || null,
         })),
       };
-      const data = await v2Fetch<{ created_po_count?: number; po_numbers?: string[] }>('/api/v2/production/mrp/generate-po', {
-        method: 'POST', companyId, branchId, body: JSON.stringify(payload),
+      const method = 'POST', path = '/api/v2/production/mrp/generate-po', body = JSON.stringify(payload);
+      const sig = JSON.stringify([method, path, body]);
+      if (!genPoIdemRef.current || genPoIdemRef.current.sig !== sig) {
+        genPoIdemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      const data = await v2Fetch<{ created_po_count?: number; po_numbers?: string[] }>(path, {
+        method, companyId, branchId, body, headers: { 'Idempotency-Key': genPoIdemRef.current.key },
       });
+      genPoIdemRef.current = null;
       const count = data.created_po_count ?? 0;
       const docNos = (data.po_numbers || []).join(', ');
       toast.success(`총 ${count}건의 구매발주서가 성공적으로 자동 발행되었습니다! [${docNos}]`);

@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { Factory, CheckCircle2, Calendar, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useV2List } from '@/hooks/v2/useV2List';
 import { calculateMpsSchedule } from '@/lib/production/mpsEngine';
 import { evaluateMoldMaintenanceSafeguard } from '@/lib/production/moldMaintenanceSafeguard';
-import { useApiClient } from '@/lib/apiClient';
+import { v2Fetch } from '@/lib/v2/client';
 import { toast } from 'sonner';
 import { filterAndParseDemands, extractProductionLines, getPrimaryMoldData } from './mpsRealData';
 import MpsPlanRunButton from './MpsPlanRunButton';
@@ -16,9 +16,9 @@ import { MpsMoldSafeguardCard } from './MpsContent.parts';
 export default function MpsContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const apiFetch = useApiClient();
   const [submitting, setSubmitting] = useState(false);
   const [confirmedPlanIds, setConfirmedPlanIds] = useState<string[]>([]);
+  const confirmIdemRef = useRef<{ sig: string; key: string; confirmedAt?: string } | null>(null);
 
   const companyCode = appUser?.company_code;
 
@@ -57,22 +57,29 @@ export default function MpsContent() {
     if (!companyCode || isConfirmDisabled) return;
     setSubmitting(true);
     try {
-      const confirmedAt = new Date().toISOString();
-      const res = await apiFetch('/api/v2/production/forecast-mps', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-company-id': companyCode,
-        },
-        body: JSON.stringify({
-          company_code: companyCode,
-          action: 'confirm',
-          planData: { scheduledPlans, confirmedAt },
-          plans: scheduledPlans,
-        }),
+      const confirmedAt = confirmIdemRef.current?.confirmedAt || new Date().toISOString();
+      const method = 'POST';
+      const path = '/api/v2/production/forecast-mps';
+      const body = JSON.stringify({
+        company_code: companyCode,
+        action: 'confirm',
+        planData: { scheduledPlans, confirmedAt },
+        plans: scheduledPlans,
       });
-      const result = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(result.error || t('MPS 확정 실패'));
+      const sig = JSON.stringify([method, path, body]);
+      if (!confirmIdemRef.current || confirmIdemRef.current.sig !== sig) {
+        confirmIdemRef.current = { sig, key: crypto.randomUUID(), confirmedAt };
+      }
+
+      await v2Fetch(path, {
+        method,
+        companyId: companyCode,
+        headers: {
+          'Idempotency-Key': confirmIdemRef.current.key,
+        },
+        body,
+      });
+      confirmIdemRef.current = null;
       setConfirmedPlanIds(scheduledPlans.map((p) => p.plan_id));
       toast.success(t('MPS 주생산계획이 백엔드에 안전하게 확정 등록되었습니다!'));
     } catch (err: any) {

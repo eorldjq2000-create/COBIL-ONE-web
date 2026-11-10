@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Play, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useApiClient } from '@/lib/apiClient';
+import { v2Fetch } from '@/lib/v2/client';
 import { toast } from 'sonner';
 
 interface MpsPlanRunButtonProps {
@@ -14,8 +14,8 @@ interface MpsPlanRunButtonProps {
 
 export default function MpsPlanRunButton({ planIds, company_code, onSuccess }: MpsPlanRunButtonProps) {
   const { t } = useLanguage();
-  const apiFetch = useApiClient();
   const [running, setRunning] = useState(false);
+  const runIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   if (!planIds || planIds.length === 0) return null;
 
@@ -23,25 +23,32 @@ export default function MpsPlanRunButton({ planIds, company_code, onSuccess }: M
     if (running || planIds.length === 0) return;
     setRunning(true);
     try {
-      const res = await apiFetch('/api/v2/production/forecast-mps', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(company_code ? { 'x-company-id': company_code } : {}),
-        },
-        body: JSON.stringify({
-          action: 'to_orders',
-          company_code: company_code || undefined,
-          planIds,
-          plan_ids: planIds,
-        }),
+      const method = 'POST';
+      const path = '/api/v2/production/forecast-mps';
+      const body = JSON.stringify({
+        action: 'to_orders',
+        company_code: company_code || undefined,
+        planIds,
+        plan_ids: planIds,
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || t('제조오더 초안 생성 실패'));
+      const sig = JSON.stringify([method, path, body]);
+      if (!runIdemRef.current || runIdemRef.current.sig !== sig) {
+        runIdemRef.current = { sig, key: crypto.randomUUID() };
       }
 
-      const results = (data.results || []) as Array<{
+      const data = await v2Fetch<{
+        results?: Array<{ status: string; unresolvedVendorCount?: number }>;
+      }>(path, {
+        method,
+        companyId: company_code || undefined,
+        headers: {
+          'Idempotency-Key': runIdemRef.current.key,
+        },
+        body,
+      });
+      runIdemRef.current = null;
+
+      const results = (data?.results || []) as Array<{
         status: string;
         unresolvedVendorCount?: number;
       }>;

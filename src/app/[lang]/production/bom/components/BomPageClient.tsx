@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ArrowLeft, GitPullRequest, History, FileText, RefreshCw } from 'lucide-react';
@@ -42,6 +42,7 @@ export default function BomPageClient({ initialBoms = [] }: { initialBoms?: BomI
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [selectedEco, setSelectedEco] = useState<EcoDoc | null>(null);
+  const backfillIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   const selectedBom = boms.find((b) => b.id === selectedBomId) || boms[0];
 
@@ -84,15 +85,15 @@ export default function BomPageClient({ initialBoms = [] }: { initialBoms?: BomI
 
   const handleBackfill = async () => {
     try {
-      await v2Fetch('/api/v2/production/eco', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'backfill', id: crypto.randomUUID() }),
-        ...reqContext,
-      });
+      const method = 'POST', path = '/api/v2/production/eco', body = JSON.stringify({ action: 'backfill' });
+      const sig = JSON.stringify([method, path, body]);
+      if (!backfillIdemRef.current || backfillIdemRef.current.sig !== sig) {
+        backfillIdemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      await v2Fetch(path, { method, body, headers: { 'Idempotency-Key': backfillIdemRef.current.key }, ...reqContext });
+      backfillIdemRef.current = null;
       if (selectedBom?.id) fetchVersionsAndEcos(selectedBom.id);
-    } catch {
-      // fallback
-    }
+    } catch { /* fallback */ }
   };
 
   return (
