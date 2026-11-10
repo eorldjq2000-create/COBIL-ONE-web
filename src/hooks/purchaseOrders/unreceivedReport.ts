@@ -80,3 +80,64 @@ export function buildUnreceivedRows(
 
   return rows;
 }
+
+export interface V2PurchaseOrderLike {
+  id: string;
+  document_no?: string;
+  supplier_id?: string;
+  order_date?: string;
+  expected_receipt_date?: string;
+  status?: string;
+}
+
+export interface V2PurchaseOrderLineLike {
+  purchase_order_id: string;
+  item_id: string;
+  item_name?: string;
+  sku_code?: string;
+  quantity: number | string;
+  received_quantity?: number | string;
+}
+
+export function buildUnreceivedRowsFromV2(
+  orders: V2PurchaseOrderLike[],
+  lines: V2PurchaseOrderLineLike[]
+): UnreceivedRow[] {
+  const lineMap = new Map<string, V2PurchaseOrderLineLike[]>();
+  for (const line of lines) {
+    const list = lineMap.get(line.purchase_order_id) || [];
+    list.push(line);
+    lineMap.set(line.purchase_order_id, list);
+  }
+
+  const rows: UnreceivedRow[] = [];
+  const targetOrders = orders.filter(
+    (o) =>
+      o.status === "ISSUED" ||
+      o.status === "PARTIALLY_RECEIVED" ||
+      o.status === "APPROVED" ||
+      o.status === "PENDING_INBOUND"
+  );
+
+  for (const order of targetOrders) {
+    const orderLines = lineMap.get(order.id) || [];
+    for (const line of orderLines) {
+      const ordered = Number(line.quantity || 0);
+      const received = Number(line.received_quantity || 0);
+      const remaining = ordered - received;
+      if (remaining > 0) {
+        rows.push({
+          po_number: order.document_no || order.id.slice(0, 8),
+          supplier_name: order.supplier_id || "",
+          request_date: order.expected_receipt_date || order.order_date || "",
+          item_name: line.item_name || line.item_id,
+          sku_code: line.sku_code || "",
+          ordered,
+          received,
+          remaining,
+        });
+      }
+    }
+  }
+  return rows;
+}

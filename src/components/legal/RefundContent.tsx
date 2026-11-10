@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
+import { withLegalSeller } from "@/lib/legal/sellerText";
+
 export default function RefundContent() {
   const { t } = useLanguage();
   return (
@@ -14,14 +16,14 @@ export default function RefundContent() {
           <ArrowLeft className="w-4 h-4 mr-2" />
           {t('메인으로 돌아가기')}</Link>
         
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{t('코빌원(COBIL-ONE) 결제 및 환불정책')}</h1>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{withLegalSeller(t('코빌원(COBIL-ONE) 결제 및 환불정책'))}</h1>
         <p className="text-gray-500 mb-8">{t('시행일: 2026-09-26')}</p>
         
         <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 space-y-6">
           <section>
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제1조 (결제 취소 및 당월 중도 환불 불가)')}</h2>
             <p>
-              {t('코빌원(COBIL-ONE)은 B2B 전용 ERP 솔루션으로서, 신규 고객사에게 14일간의 전체 모듈 무제한 테스트 기간(무료 체험)을 선제적으로 제공합니다.')}</p>
+              {withLegalSeller(t('코빌원(COBIL-ONE)은 B2B 전용 ERP 솔루션으로서, 신규 고객사에게 14일간의 전체 모듈 무제한 테스트 기간(무료 체험)을 선제적으로 제공합니다.'))}</p>
             <ul className="list-disc pl-5 space-y-2 mt-4">
               <li><strong>{t('청약철회(전액 환불) 조건:')}</strong> {t('결제 후 7일 이내이며 시스템 내 이용 내역(데이터 생성)이 전혀 없는 경우에 한하여 전액 환불이 가능합니다.')}</li>
               <li><strong>{t('중도 환불 및 일할 정산 불가:')}</strong> {t('결제 후 7일이 경과했거나 시스템 사용 이력이 한 건이라도 존재하는 경우, 당월 요금의 중도 환불 및 일할 정산은 전면 불가능합니다.')}</li>
@@ -85,8 +87,8 @@ export default function RefundContent() {
             <p>
               {t('환불 또는 서비스 크레딧 보상을 원하시는 고객사는 고객센터를 통해 장애 로그 또는 환불 사유와 함께 접수해 주셔야 합니다.')}</p>
             <div className="mt-2 p-4 bg-gray-50 dark:bg-neutral-800 rounded-lg">
-              <p>{t('고객센터: 010-9275-9991 (평일 10시~17시)')}</p>
-              <p>{t('이메일: eorldjq2000@gmail.com')}</p>
+              <p>{withLegalSeller(t('고객센터: 010-9275-9991 (평일 10시~17시)'))}</p>
+              <p>{withLegalSeller(t('이메일: eorldjq2000@gmail.com'))}</p>
             </div>
             <p className="mt-2">
               {t('환불 처리는 접수일로부터 평일 기준 3~5영업일이 소요될 수 있으며, 승인된 크레딧은 관리자 검토 후 계정에 즉시 충전됩니다.')}</p>

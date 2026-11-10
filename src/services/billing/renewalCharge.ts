@@ -1,3 +1,4 @@
+import { getBillingConfig } from '@/config/billing';
 import { Firestore, FieldValue } from 'firebase-admin/firestore';
 import { BillingPolicy } from '@/lib/billing/billingPolicy';
 import { planRenewalCharge, renewalPaymentId } from '@/lib/billing/renewalPlan';
@@ -102,7 +103,7 @@ export async function processDueRenewal(
   }
 
   const pgRes = await payWithBillingKey(paymentId, {
-    billingKey: priv.billing_key, orderName: 'COBIL 정기구독 갱신', customerId, amount: chargeAmount,
+    billingKey: priv.billing_key, orderName: getBillingConfig().renewalOrderName, customerId, amount: chargeAmount,
   });
 
   if (pgRes.ok || pgRes.error === 'ALREADY_PAID') {

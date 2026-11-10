@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
+import { withLegalSeller } from "@/lib/legal/sellerText";
+
 export default function TermsContent() {
   const { t } = useLanguage();
   return (
@@ -14,14 +16,14 @@ export default function TermsContent() {
           <ArrowLeft className="w-4 h-4 mr-2" />
           {t('메인으로 돌아가기')}</Link>
         
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{t('코빌원(COBIL-ONE) 서비스 이용약관')}</h1>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{withLegalSeller(t('코빌원(COBIL-ONE) 서비스 이용약관'))}</h1>
         <p className="text-gray-500 mb-8">{t('시행일: 2026-09-26')}</p>
         
         <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 space-y-6">
           <section>
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제1조 (목적)')}</h2>
             <p>
-              {t('본 약관은 코빌(COBIL) (이하 "회사"라 합니다)가 제공하는 코빌원(COBIL-ONE) B2B 엔터프라이즈 통합 ERP 서비스(이하 "서비스"라 합니다)를 이용함에 있어 "회사"와 "이용자(고객사)"의 권리, 의무 및 책임사항, 기타 필요한 사항을 규정함을 목적으로 합니다.')}</p>
+              {withLegalSeller(t('본 약관은 코빌(COBIL) (이하 "회사"라 합니다)가 제공하는 코빌원(COBIL-ONE) B2B 엔터프라이즈 통합 ERP 서비스(이하 "서비스"라 합니다)를 이용함에 있어 "회사"와 "이용자(고객사)"의 권리, 의무 및 책임사항, 기타 필요한 사항을 규정함을 목적으로 합니다.'))}</p>
           </section>
 
           <section>
@@ -86,7 +88,7 @@ export default function TermsContent() {
           <section>
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제9조 (SLA 장애 및 다운타임 정의)')}</h2>
             <ul className="list-decimal pl-5 space-y-2">
-              <li><strong>{t('"가용성(Availability)"')}</strong>{t('이란 고객사가 당사의 인증 시스템을 통해 코빌원 서비스에 정상적으로 로그인할 수 있고, 핵심 데이터베이스에 접근이 가능한 상태를 의미합니다.')}</li>
+              <li><strong>{t('"가용성(Availability)"')}</strong>{withLegalSeller(t('이란 고객사가 당사의 인증 시스템을 통해 코빌원 서비스에 정상적으로 로그인할 수 있고, 핵심 데이터베이스에 접근이 가능한 상태를 의미합니다.'))}</li>
               <li><strong>{t('"장애(Downtime)"')}</strong>{t('란 가용성 상태가 완전히 박탈된 상태를 말하며, 시스템에 대한 모든 접속 시도가 전면 실패하는 상태를 의미합니다. 단, 다음 각 호의 사유는 장애 시간 산정에서 엄격히 제외됩니다.')}<ul className="list-[lower-alpha] pl-5 mt-2 space-y-1">
                   <li>{t('가. 서비스 내 일부 개별 기능의 오류 및 오작동(부분 오류)')}</li>
                   <li>{t('나. 사전 공지된 인프라 정기 점검 및 유지보수 시간')}</li>

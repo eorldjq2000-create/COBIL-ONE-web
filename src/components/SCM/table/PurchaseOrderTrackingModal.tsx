@@ -6,8 +6,6 @@ import { PurchaseOrder, POItem } from "@/hooks/usePurchaseOrders"
 import { ParcelTrackingModal } from "@/components/common/ParcelTrackingModal"
 import { useLanguage } from "@/contexts/LanguageContext"
 import ModalPortal from "@/components/common/ModalPortal"
-import { collection, getDocs } from "firebase/firestore"
-import { db } from "@/lib/firebase"
 
 interface PurchaseOrderTrackingModalProps {
   trackingItem: { po: PurchaseOrder; item: POItem } | null
@@ -25,22 +23,25 @@ export default function PurchaseOrderTrackingModal({
   const [selectedWarehouseId, setSelectedWarehouseId] = useState("")
 
   useEffect(() => {
-    if (!trackingItem || !appUser?.company_code) return
+    if (!trackingItem) return
     const fetchWarehouses = async () => {
       try {
-        const listsRef = collection(db, "Companies", appUser.company_code, "Lists")
-        const listsSnap = await getDocs(listsRef)
-        const warehouseData = listsSnap.docs.map((d) => ({
-          id: d.id,
-          list_name: d.data().list_name || "이름 없음",
-        }))
-        setWarehouseLists(warehouseData)
+        const res = await fetch("/api/v2/r/warehouses")
+        if (res.ok) {
+          const data = await res.json()
+          const rows = Array.isArray(data.rows) ? data.rows : []
+          const warehouseData = rows.map((d: any) => ({
+            id: d.id,
+            list_name: d.name || d.code || t("이름 없음"),
+          }))
+          setWarehouseLists(warehouseData)
+        }
       } catch (err) {
         console.error("Failed to fetch warehouses:", err)
       }
     }
     fetchWarehouses()
-  }, [trackingItem, appUser?.company_code])
+  }, [trackingItem, t])
 
   if (!trackingItem) return null
 

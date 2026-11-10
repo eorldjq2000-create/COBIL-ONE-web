@@ -8,36 +8,50 @@ import ModalPortal from "@/components/common/ModalPortal";
 import { Search, Plus, X, Sparkles, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import type { VendorItemPriceContract, BestVendorRecommendation } from "@/types/priceMaster";
-import { validateContractForm, contractStatus, ContractStatus, PriceContractFormState, ALLOWED_CONTRACT_CURRENCIES } from "./priceContract.logic";
+import { toKstDateString } from "@/lib/kst";
+import { validateContractForm, contractStatus, ContractStatus, PriceContractFormState, ALLOWED_CONTRACT_CURRENCIES, calculateBestVendorRecommendation } from "./priceContract.logic";
 
 function formatNum(n: number | string | undefined | null): string {
   const num = Number(n);
-  if (!Number.isFinite(num)) return "0";
-  return new Intl.NumberFormat("ko-KR").format(num);
+  return Number.isFinite(num) ? new Intl.NumberFormat("ko-KR").format(num) : "0";
 }
 
 export default function PriceContractsPanel() {
-  const { t } = useLanguage();
-  const { appUser } = useAuth();
+  const { t } = useLanguage(), { appUser } = useAuth();
   const { serverClients } = useClientsData({ company_code: appUser?.company_code });
-
-  const [searchItemId, setSearchItemId] = useState("");
-  const [searchQty, setSearchQty] = useState<number | string>(100);
-  const [contracts, setContracts] = useState<VendorItemPriceContract[]>([]);
-  const [recommendation, setRecommendation] = useState<BestVendorRecommendation | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
+  const [searchItemId, setSearchItemId] = useState(""), [searchQty, setSearchQty] = useState<number | string>(100);
+  const [contracts, setContracts] = useState<VendorItemPriceContract[]>([]), [recommendation, setRecommendation] = useState<BestVendorRecommendation | null>(null);
+  const [loading, setLoading] = useState(false), [isModalOpen, setIsModalOpen] = useState(false), [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState<PriceContractFormState>({
-    item_id: "", item_name: "", vendor_id: "", contract_unit_price: "",
-    currency: "KRW", moq: 1, lead_time_days: 3, valid_from: "", valid_to: "",
+    item_id: "", item_name: "", vendor_id: "", contract_unit_price: "", currency: "KRW", moq: 1, lead_time_days: 3, valid_from: "", valid_to: "",
   });
 
   const fetchContracts = useCallback(async () => {
     setLoading(true);
     try {
       const q = Number(searchQty) > 0 ? Number(searchQty) : 100;
+      const v2Res = await fetch("/api/v2/r/price-lists");
+      if (v2Res.ok) {
+        const data = await v2Res.json();
+        const rows = Array.isArray(data.rows) ? data.rows : [];
+        const clientMap = new Map(serverClients.map((c) => [c.id, c.client_name]));
+        const mapped: VendorItemPriceContract[] = rows.map((r: any) => ({
+          id: r.id, item_id: r.code || r.id, item_name: r.name || r.code || '',
+          vendor_id: r.party_id || r.vendor_id || '',
+          vendor_name: clientMap.get(r.party_id || r.vendor_id) || r.party_name || r.name || '',
+          contract_unit_price: Number(r.unit_price || r.contract_unit_price || 0),
+          currency: r.currency_code || r.currency || 'KRW',
+          moq: Number(r.min_quantity || r.moq || 1), lead_time_days: Number(r.lead_time_days || 3),
+          valid_from: r.valid_from || '', valid_to: r.valid_to || '',
+          is_active: r.status !== 'EXPIRED' && r.status !== 'INACTIVE',
+        }));
+        const filtered = searchItemId.trim()
+          ? mapped.filter((c) => c.item_id.includes(searchItemId.trim()) || c.item_name.includes(searchItemId.trim()))
+          : mapped;
+        setContracts(filtered);
+        setRecommendation(calculateBestVendorRecommendation(filtered, q));
+        return;
+      }
       const url = searchItemId.trim()
         ? `/api/scm/price-master?item_id=${encodeURIComponent(searchItemId.trim())}&quantity=${q}`
         : `/api/scm/price-master?quantity=${q}`;
@@ -48,7 +62,7 @@ export default function PriceContractsPanel() {
         setRecommendation(data.recommendation || null);
       }
     } finally { setLoading(false); }
-  }, [searchItemId, searchQty]);
+  }, [searchItemId, searchQty, serverClients]);
 
   useEffect(() => { fetchContracts(); }, [fetchContracts]);
 
@@ -56,51 +70,41 @@ export default function PriceContractsPanel() {
     e.preventDefault();
     const errs = validateContractForm(form);
     if (errs.length > 0) {
-      if (errs.includes("EMPTY_ITEM_ID")) toast.error(t("품목 ID를 입력하세요."));
-      else if (errs.includes("EMPTY_VENDOR_ID")) toast.error(t("거래처를 선택하세요."));
-      else if (errs.includes("INVALID_UNIT_PRICE")) toast.error(t("계약 단가는 0보다 큰 유한수여야 합니다."));
-      else if (errs.includes("INVALID_MOQ")) toast.error(t("MOQ는 양의 정수여야 합니다."));
-      else if (errs.includes("INVALID_LEAD_TIME")) toast.error(t("리드타임은 0 이상 365 이하의 정수여야 합니다."));
-      else if (errs.includes("INVALID_DATE_RANGE")) toast.error(t("종료일은 시작일 이후여야 합니다."));
-      else toast.error(t("입력 정보를 확인하세요."));
-      return;
+      const msg = errs.includes("EMPTY_ITEM_ID") ? t("품목 ID를 입력하세요.") : errs.includes("EMPTY_VENDOR_ID") ? t("거래처를 선택하세요.") : errs.includes("INVALID_UNIT_PRICE") ? t("계약 단가는 0보다 큰 유한수여야 합니다.") : errs.includes("INVALID_MOQ") ? t("MOQ는 양의 정수여야 합니다.") : errs.includes("INVALID_LEAD_TIME") ? t("리드타임은 0 이상 365 이하의 정수여야 합니다.") : errs.includes("INVALID_DATE_RANGE") ? t("종료일은 시작일 이후여야 합니다.") : t("입력 정보를 확인하세요.");
+      toast.error(msg); return;
     }
     setSubmitting(true);
     try {
+      const code = form.item_id.trim();
+      const v2Res = await fetch("/api/v2/r/price-lists", {
+        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": `idem-pl-${Date.now()}` },
+        body: JSON.stringify({ code, name: form.item_name?.trim() || code, currency_code: (form.currency || "KRW").toUpperCase(), valid_from: form.valid_from?.trim() || toKstDateString(), valid_to: form.valid_to?.trim() || null }),
+      });
+      if (v2Res.ok || v2Res.status === 201) {
+        toast.success(t("단가 계약이 등록되었습니다.")); setIsModalOpen(false);
+        setForm({ item_id: "", item_name: "", vendor_id: "", contract_unit_price: "", currency: "KRW", moq: 1, lead_time_days: 3, valid_from: "", valid_to: "" });
+        fetchContracts(); return;
+      }
       const res = await fetch("/api/scm/price-master", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          item_id: form.item_id.trim(),
-          item_name: form.item_name?.trim() || undefined,
-          vendor_id: form.vendor_id,
-          contract_unit_price: Number(form.contract_unit_price),
-          currency: form.currency || "KRW",
-          moq: form.moq ? Number(form.moq) : 1,
-          lead_time_days: form.lead_time_days ? Number(form.lead_time_days) : 3,
-          valid_from: form.valid_from?.trim() || undefined,
-          valid_to: form.valid_to?.trim() || undefined,
-        }),
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item_id: form.item_id.trim(), item_name: form.item_name?.trim() || undefined, vendor_id: form.vendor_id, contract_unit_price: Number(form.contract_unit_price), currency: form.currency || "KRW", moq: form.moq ? Number(form.moq) : 1, lead_time_days: form.lead_time_days ? Number(form.lead_time_days) : 3, valid_from: form.valid_from?.trim() || undefined, valid_to: form.valid_to?.trim() || undefined }),
       });
       if (res.ok) {
-        toast.success(t("단가 계약이 등록되었습니다."));
-        setIsModalOpen(false);
+        toast.success(t("단가 계약이 등록되었습니다.")); setIsModalOpen(false);
         setForm({ item_id: "", item_name: "", vendor_id: "", contract_unit_price: "", currency: "KRW", moq: 1, lead_time_days: 3, valid_from: "", valid_to: "" });
         fetchContracts();
-      } else {
-        const d = await res.json();
-        toast.error(d.error || t("단가 계약 등록에 실패했습니다."));
-      }
+      } else { const d = await res.json().catch(() => ({})); toast.error(d.error || t("단가 계약 등록에 실패했습니다.")); }
     } finally { setSubmitting(false); }
   };
 
   const renderBadge = (status: ContractStatus) => {
-    switch (status) {
-      case "ACTIVE": return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">{t("ACTIVE")}</span>;
-      case "EXPIRED": return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-neutral-100 dark:bg-neutral-800 text-neutral-500">{t("EXPIRED")}</span>;
-      case "SCHEDULED": return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">{t("SCHEDULED")}</span>;
-      case "INACTIVE": return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300">{t("INACTIVE")}</span>;
-    }
+    const cls: Record<ContractStatus, string> = {
+      ACTIVE: "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300",
+      EXPIRED: "bg-neutral-100 dark:bg-neutral-800 text-neutral-500",
+      SCHEDULED: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300",
+      INACTIVE: "bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300",
+    };
+    return <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${cls[status] || cls.ACTIVE}`}>{t(status)}</span>;
   };
 
   return (

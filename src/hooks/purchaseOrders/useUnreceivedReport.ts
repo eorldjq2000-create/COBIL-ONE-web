@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { PurchaseOrder, POItem } from "@/hooks/usePurchaseOrders";
-import { buildUnreceivedRows, UnreceivedRow } from "./unreceivedReport";
+import { buildUnreceivedRows, buildUnreceivedRowsFromV2, UnreceivedRow } from "./unreceivedReport";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import { downloadWorkbook } from "@/lib/excel/downloadWorkbook";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -13,8 +13,8 @@ export interface SupplierSummary {
 }
 
 export function useUnreceivedReport(
-  orders: PurchaseOrder[],
-  getPOItems: (orderId: string) => Promise<POItem[]>,
+  orders?: PurchaseOrder[],
+  getPOItems?: (orderId: string) => Promise<POItem[]>,
   enabled: boolean = true
 ) {
   const { t } = useLanguage();
@@ -23,6 +23,26 @@ export function useUnreceivedReport(
   const [rows, setRows] = useState<UnreceivedRow[]>([]);
 
   const fetchReport = useCallback(async () => {
+    if (!orders || orders.length === 0 || !getPOItems) {
+      setLoading(true);
+      try {
+        const poRes = await fetch("/api/v2/r/purchase-orders?limit=100");
+        if (!poRes.ok) { setRows([]); return; }
+        const poData = await poRes.json();
+        const v2Orders = Array.isArray(poData.rows) ? poData.rows : [];
+        const linesRes = await fetch("/api/v2/r/purchase-order-lines?limit=200");
+        const linesData = linesRes.ok ? await linesRes.json() : { rows: [] };
+        const v2Lines = Array.isArray(linesData.rows) ? linesData.rows : [];
+        setRows(buildUnreceivedRowsFromV2(v2Orders, v2Lines));
+      } catch (err) {
+        console.error("Failed to build unreceived report via v2:", err);
+        setRows([]);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     const targets = orders.filter(
       (po) => po.status === "APPROVED" || po.status === "PENDING_INBOUND"
     );

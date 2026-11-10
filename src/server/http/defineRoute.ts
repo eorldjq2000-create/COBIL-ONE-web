@@ -10,9 +10,11 @@ import { requireAal2 } from '../auth/requireAal2';
 import { HttpError, formatErrorResponse } from './errors';
 import { computeRequestHash, acquireOrWaitIdempotentRecord, saveIdempotentRecord } from './idempotency';
 import { handleImpersonatedRoute } from '../impersonation/routeGuard';
+import { withImpersonation } from '../db/withImpersonation';
+import { assertModuleEnabled } from '../modules/checkModule';
 
 export type RouteDefinitionWithMfa<TInput = any, TOutput = any> = RouteDefinition<TInput, TOutput> & {
-  requireMfa?: boolean;
+  requireMfa?: boolean; module?: string;
 };
 
 export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefinitionWithMfa<TInput, TOutput>) {
@@ -63,34 +65,35 @@ export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefini
       const resolvedParams = context?.params ? await context.params : {};
       const impersonationSessionId = req.headers.get('x-impersonation-session');
       if (impersonationSessionId) {
-        return await handleImpersonatedRoute(
-          req, impersonationSessionId, authUser, companyId, input, resolvedParams, definition
-        );
+        if (definition.module) {
+          await withImpersonation(impersonationSessionId, client =>
+            assertModuleEnabled(client, companyId, definition.module!)
+          );
+        }
+        return await handleImpersonatedRoute(req, impersonationSessionId, authUser, companyId, input, resolvedParams, definition);
       }
       const requestHash = isWrite ? computeRequestHash(rawText) : '';
       const dbContext = { user_id: authUser.id, companyId, branchId };
       const authorize = async (client: PoolClient): Promise<string> => {
         const memberRes = await client.query(
-          `SELECT m.id AS member_id
-           FROM app.member m
+          `SELECT m.id AS member_id FROM app.member m
            JOIN app.membership ms ON ms.member_id = m.id AND ms.company_id = $1
-           WHERE m.company_id = $1
-             AND (m.id = $2 OR m.auth_user_id = $2)
+           WHERE m.company_id = $1 AND (m.id = $2 OR m.auth_user_id = $2)
              AND m.status = 'ACTIVE' AND ms.status = 'ACTIVE'
-             AND ms.valid_from <= CURRENT_DATE
-             AND (ms.valid_to IS NULL OR ms.valid_to >= CURRENT_DATE)
+             AND ms.valid_from <= CURRENT_DATE AND (ms.valid_to IS NULL OR ms.valid_to >= CURRENT_DATE)
            LIMIT 1`, [companyId, authUser.id]
         );
         if (memberRes.rows.length === 0) {
           throw new HttpError(403, 'FORBIDDEN', '활성 멤버십이 존재하지 않습니다');
         }
         const memberId = memberRes.rows[0].member_id;
+        if (definition.module) {
+          await assertModuleEnabled(client, companyId, definition.module);
+        }
         if (definition.action && definition.resourceType) {
           const grantsRes = await client.query(
-            `SELECT * FROM app.permission_grant
-             WHERE company_id = $1 AND member_id = $2
-               AND cancelled_at IS NULL
-               AND valid_from <= clock_timestamp()
+            `SELECT * FROM app.permission_grant WHERE company_id = $1 AND member_id = $2
+               AND cancelled_at IS NULL AND valid_from <= clock_timestamp()
                AND (valid_to IS NULL OR valid_to > clock_timestamp())`, [companyId, memberId]
           );
           if (!can({ id: memberId, companyId, branchId }, definition.action,
@@ -115,8 +118,7 @@ export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefini
             const memberId = await authorize(client);
             if (isWrite && idempotencyKey) {
               const existing = await client.query(
-                `SELECT status, payload FROM app.outbox_event
-                 WHERE company_id = $1 AND topic = 'idempotency' AND dedupe_key = $2`,
+                `SELECT status, payload FROM app.outbox_event WHERE company_id = $1 AND topic = 'idempotency' AND dedupe_key = $2`,
                 [companyId, idempotencyKey]
               );
               const row = existing.rows[0];
@@ -179,8 +181,7 @@ export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefini
 async function withHookSession(ctx: RequestContext, key: string | null, run: (execute: typeof withRequest) => Promise<Response>) {
   const client = await getPool().connect();
   try {
-    if (key) await client.query("SELECT pg_advisory_lock(hashtextextended($1::uuid::text || ':' || $2, 0))",
-      [ctx.companyId, key]);
+    if (key) await client.query("SELECT pg_advisory_lock(hashtextextended($1::uuid::text || ':' || $2, 0))", [ctx.companyId, key]);
     return await run(async (_ctx, fn) => {
       try {
         await client.query('BEGIN');
@@ -188,10 +189,7 @@ async function withHookSession(ctx: RequestContext, key: string | null, run: (ex
         const result = await fn(client);
         await client.query('COMMIT');
         return result;
-      } catch (error) {
-        await client.query('ROLLBACK').catch(() => {});
-        throw error;
-      }
+      } catch (error) { await client.query('ROLLBACK').catch(() => {}); throw error; }
     });
   } finally {
     client.release(true); // 세션 종료로 잠금을 확실히 해제하고 풀에 잠긴 연결을 남기지 않는다.

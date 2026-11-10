@@ -5,7 +5,7 @@ import {
   getKstDateString,
   isPaymentRefundedOrCancelled,
 } from './calculation';
-import { COBIL_SUPPLIER_INFO } from './supplierInfo';
+import { getSupplierInvoiceFields, supplierNotConfigured } from './supplierInfo';
 import {
   getPopbillConfigStatus,
   requestPopbillIssue,
@@ -65,6 +65,9 @@ export async function issueSubscriptionInvoice(
     return { ok: true, invoice_id: payment_id, status: 'ISSUED', message: 'Already issued' };
   }
 
+  const supplierFields = getSupplierInvoiceFields(deps?.env);
+  if (!supplierFields) return supplierNotConfigured(payment_id);
+
   const company_code = pData.company_code;
   const user_id = pData.user_id;
   const amount = Number(pData.amount) || 0;
@@ -83,9 +86,7 @@ export async function issueSubscriptionInvoice(
     const blockedDoc: SubscriptionInvoiceDoc = {
       invoice_id: payment_id, payment_id, company_code, user_id, amount: total, supply, vat,
       status: 'BLOCKED_NO_BIZINFO', issue_type: 'NORMAL',
-      supplier_corp_num: COBIL_SUPPLIER_INFO.corp_num, supplier_corp_name: COBIL_SUPPLIER_INFO.corp_name,
-      supplier_ceo_name: COBIL_SUPPLIER_INFO.ceo_name, supplier_addr: COBIL_SUPPLIER_INFO.addr,
-      supplier_email: COBIL_SUPPLIER_INFO.email, issue_attempt: existing.issue_attempt || 0,
+      ...supplierFields, issue_attempt: existing.issue_attempt || 0,
       last_error: '고객사 사업자등록번호 누락',
       history: [...history, { timestamp: now, action: 'BLOCKED_NO_BIZINFO', actor, note: '사업자번호 미등록' }],
       created_at: existing.created_at || now, updated_at: now,
@@ -100,9 +101,7 @@ export async function issueSubscriptionInvoice(
       invoice_id: payment_id, payment_id, company_code, user_id, amount: total, supply, vat,
       status: 'PROVIDER_NOT_CONFIGURED', issue_type: 'NORMAL', issue_attempt: existing.issue_attempt || 0,
       buyer_corp_num, buyer_corp_name, buyer_ceo_name, buyer_addr, buyer_email,
-      supplier_corp_num: COBIL_SUPPLIER_INFO.corp_num, supplier_corp_name: COBIL_SUPPLIER_INFO.corp_name,
-      supplier_ceo_name: COBIL_SUPPLIER_INFO.ceo_name, supplier_addr: COBIL_SUPPLIER_INFO.addr,
-      supplier_email: COBIL_SUPPLIER_INFO.email,
+      ...supplierFields,
       history: [...history, { timestamp: now, action: 'WAITING_PROVIDER_CONFIG', actor, note: '팝빌 키 미설정' }],
       created_at: existing.created_at || now, updated_at: now,
     };
@@ -116,16 +115,14 @@ export async function issueSubscriptionInvoice(
   // 결과 불명(PENDING/재시도) 건은 팝빌 조회를 먼저 수행하여 기발행 여부 확정
   if (existingSnap.exists && (existing.status === 'PENDING' || (existing.issue_attempt || 0) > 0)) {
     try {
-      const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps);
+      const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, supplierFields.supplier_corp_num);
       if (info.ok && typeof info.stateCode === 'number' && info.stateCode >= 300 && info.stateCode < 400) {
         const confirmedDoc: SubscriptionInvoiceDoc = {
           invoice_id: payment_id, payment_id, company_code, user_id, amount: total, supply, vat,
           status: 'ISSUED', issue_type: 'NORMAL', mgt_key, nts_status: 'WAITING',
           nts_confirm_no: info.ntsConfirmNum || existing.nts_confirm_no,
           buyer_corp_num, buyer_corp_name, buyer_ceo_name, buyer_addr, buyer_email,
-          supplier_corp_num: COBIL_SUPPLIER_INFO.corp_num, supplier_corp_name: COBIL_SUPPLIER_INFO.corp_name,
-          supplier_ceo_name: COBIL_SUPPLIER_INFO.ceo_name, supplier_addr: COBIL_SUPPLIER_INFO.addr,
-          supplier_email: COBIL_SUPPLIER_INFO.email, issue_attempt: attempt,
+          ...supplierFields, issue_attempt: attempt,
           last_error: null,
           history: [...history, { timestamp: now, action: 'ISSUED', actor, note: '팝빌 조회 결과로 기발행 확정' }],
           created_at: existing.created_at || now, updated_at: now,
@@ -144,14 +141,12 @@ export async function issueSubscriptionInvoice(
   let popRes = await requestPopbillIssue({
     mgt_key, write_date, total_amount: total, supply_amount: supply, tax_amount: vat,
     buyer_corp_num, buyer_corp_name, buyer_ceo_name, buyer_addr, buyer_email,
-    supplier_corp_num: COBIL_SUPPLIER_INFO.corp_num, supplier_corp_name: COBIL_SUPPLIER_INFO.corp_name,
-    supplier_ceo_name: COBIL_SUPPLIER_INFO.ceo_name, supplier_addr: COBIL_SUPPLIER_INFO.addr,
-    supplier_email: COBIL_SUPPLIER_INFO.email,
+    ...supplierFields,
   }, popbillStatus, deps);
 
   if (isPopbillDuplicate(popRes)) {
     try {
-      const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, COBIL_SUPPLIER_INFO.corp_num);
+      const info = await getPopbillInvoiceInfo(mgt_key, popbillStatus, deps, supplierFields.supplier_corp_num);
       if (info.ok && typeof info.stateCode === 'number' && info.stateCode >= 300 && info.stateCode < 400) {
         popRes = {
           ok: true,
@@ -169,9 +164,7 @@ export async function issueSubscriptionInvoice(
     nts_confirm_no: popRes.nts_confirm_no,
     nts_status: popRes.ok ? 'WAITING' : 'NOT_TARGET',
     buyer_corp_num, buyer_corp_name, buyer_ceo_name, buyer_addr, buyer_email,
-    supplier_corp_num: COBIL_SUPPLIER_INFO.corp_num, supplier_corp_name: COBIL_SUPPLIER_INFO.corp_name,
-    supplier_ceo_name: COBIL_SUPPLIER_INFO.ceo_name, supplier_addr: COBIL_SUPPLIER_INFO.addr,
-    supplier_email: COBIL_SUPPLIER_INFO.email, issue_attempt: attempt,
+    ...supplierFields, issue_attempt: attempt,
     last_error: popRes.ok ? null : (popRes.message || popRes.code || '발행 실패'),
     history: [...history, { timestamp: now, action: nextStatus, actor, note: `발행 ${nextStatus} (시도: ${attempt})` }],
     created_at: existing.created_at || now, updated_at: now,

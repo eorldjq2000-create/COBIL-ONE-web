@@ -10,7 +10,7 @@ PLAN.md 마지막 「W4 합류 보정」 및 그 아래 항목만 적용했다.
 새 `tests/pg/w4_ad_operator_totp.test.ts`는 본문의 “새 PG 시험 파일” 및 감사 시험 두 파일 분리 지시에 따른 추가다.
 
 - GoTrue 호출 전 단일 UPSERT로 시도를 예약한다. 현재 행의 횟수 +1, 잠금 시각 갱신, RETURNING을 같은 문장에서 실행한다.
-- 열 번째 미성공 시도 예약 시 15분 잠금. 잠금·재사용이면 GoTrue 호출 전에 거부한다. 만료된 잠금은 새 시도에서 초기화한다.
+- 열 번째 미성공 시도 예약 시 15분 잠금. 잠금·재사용이면 GoTrue 호출 전에 거부한다. CX-ADS-LOCK 보정으로 잠금 만료 뒤에도 실패 횟수를 유지하고 매 10회마다 30분·60분으로 늘리며 상한은 24시간이다.
 - 성공은 조건부 UPDATE로 스텝을 소비한다. `last_used_step >= p_step - 2`이면 거부하며 성공한 한 요청만 횟수를 0으로 만든다.
 - 공급자 호출 중 30초 경계를 넘는 경우도 재사용 창을 유지하도록, 성공 기록은 공급자 검증이 끝난 시점의 스텝을 쓴다. 지연 시험 1개가 먼저 실패했고 보정 후 관리자 전체 재실행은 exit 0이었다.
 - `complete_operator_mfa`가 스텝 소비·성공 감사·세션 승인을 한 트랜잭션에서 처리한다. 감사 실패·다른 운영자의 세션 ID 충돌이면 전부 롤백한다.
@@ -62,10 +62,11 @@ owns 경로 검색에서 연결 가능한 업무 기능을 막는 `*_REQUIRED`·
 | 항목 | 근거 | 결과 |
 |---|---|---|
 | 인증·운영자 권한·직접 GoTrue 우회 | operatorAuth.ts:94·104, w4_ad_operator.test.ts:167 | 활성 운영자 + 승인 세션만 업무 진입 |
-| RLS·최소 권한 | 0035_operator_audit.sql:156·192 | 세션 테이블 직접 접근 금지, PUBLIC 함수 실행 철회, cobil_app만 부여 |
+| GoTrue 직접 호출 무차별 대입 | operatorProfile.ts:131, 0035_operator_audit.sql:90 | GoTrue /factors/{id}/verify 직접 호출 무차별 대입은 서버 카운터에 안 잡힘 — Supabase MFA 검증 훅 필요(요금제·로컬 지원 미확인) |
+| RLS·최소 권한 | 0035_operator_audit.sql:122·154·192 | 상태 함수 읽기 전용·PUBLIC 실행 철회, record_totp_result의 cobil_app 권한 회수 및 직접 호출 거부(42501) 검증 완료 |
 | 입력·계정 전환 | operatorProfile.ts:123·139 | strict 코드·UUID 검증, 공급자 sub·session_id 일치 |
-| 남용·동시성 | 0035_operator_audit.sql:104·138 | UPSERT 예약, 조건부 UPDATE, 실제 PG 경쟁 시험 |
-| 감사·원자성 | 0035_operator_audit.sql:166 | 성공 감사·스텝·승인 원자화, 실패 롤백 |
+| 남용·동시성 | 0035_operator_audit.sql:104·143 | UPSERT 예약, 조건부 UPDATE, 실제 PG 경쟁 시험 |
+| 감사·원자성 | 0035_operator_audit.sql:167 | 성공 감사·스텝·승인 원자화, 실패 롤백 |
 | 비밀값·개인정보 | operatorAuth.ts 세션 non-enumerable, operatorProfile.ts authRequest·setSession | JWT·OTP·시크릿 로그/응답 기록 없음, 기존 공용 safeFetch 사용 |
 | 쿠키·캐시·CSRF | operatorProfile.ts setSession/noStore, operatorAuth.ts requireSameOrigin | HttpOnly·SameSite strict·운영 Secure 유지, 기존 CSRF 시험 유지 |
 | 결제·금전·UI | 변경 없음 | N/A — 인증 보정 범위 |
@@ -184,3 +185,11 @@ PLAN의 owns 밖 파일·기준선·단언·타임아웃은 변경하지 않았�
 최종 client-secret·error-leak·루트 line-guard 재실행도 exit 0. 기존 untracked 20항목과 새 PG 시험만 남겼다.
 하네스 후 slotManifest.generated.ts가 status에는 M으로 나오지만 HEAD와 바이트 동일·실제 diff 없음을 확인했다. 원인은 미확인으로 두고 내용을 건드리지 않았다.
 원문 하네스 로그: 검증 로그 폴더의 12.log(루트), 13.log(관리자). 영구 DB에는 적용하지 않았고 격리 시험 DB만 사용했다.
+
+## CX-ADS-LOCK 후속 실행
+
+기존 지수 잠금·NULL 상태 차단 보정을 유지하고 읽기 전용 `operator_totp_status`와 PG 회귀 시험을 추가했다.
+`0035_operator_audit.sql`에서 `record_totp_result`의 cobil_app 권한을 회수하여 직접 호출 거부(42501) 시험을 통과했다.
+실패 경로는 읽기 전용 `operator_totp_status`를 사용하며, owns 격리 원칙에 따라 관리자 호출부 전환 명세는 REPORT_CX-ADS-LOCK에 기록했다.
+MFA 시크릿 복호화 없음. 포그라운드 관련 단위·PG 시험 및 가드 검증 exit 0 통과.
+현재 계약의 검증 원문·미해결 파일:줄·변경 파일은 `REPORT_CX-ADS-LOCK.md`에 기록한다. 위 attempt 5의 검증 내역은 과거 실행 기록이다.
