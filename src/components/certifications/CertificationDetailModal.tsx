@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import ModalPortal from '@/components/common/ModalPortal';
 import { X } from 'lucide-react';
 import { v2Fetch, v2Mutate } from '@/lib/v2/client';
@@ -25,6 +26,8 @@ export function CertificationDetailModal({
   onRefresh,
 }: CertificationDetailModalProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code || 'COMP-A';
   const [history, setHistory] = useState<CertificationHistory[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
@@ -32,7 +35,7 @@ export function CertificationDetailModal({
   useEffect(() => {
     if (!isOpen || !cert) return;
     setLoadingHistory(true);
-    v2Fetch<any>(`/api/v2/r/quality-certificates/${cert.id}`)
+    v2Fetch<any>(`/api/v2/r/quality-certificates/${cert.id}`, { companyId })
       .then((data: any) => {
         if (data && data.history) {
           setHistory(data.history);
@@ -40,7 +43,7 @@ export function CertificationDetailModal({
       })
       .catch(() => {})
       .finally(() => setLoadingHistory(false));
-  }, [isOpen, cert]);
+  }, [isOpen, cert, companyId]);
 
   if (!isOpen || !cert) return null;
 
@@ -56,8 +59,10 @@ export function CertificationDetailModal({
     try {
       await v2Mutate(`/api/v2/r/quality-certificates/${cert.id}`, {
         method: 'PATCH',
+        companyId,
         body: JSON.stringify({
           issued_on: cert.issued,
+          row_version: (cert as any).row_version ?? 1,
         }),
       });
       onRefresh();

@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Award, Bell } from 'lucide-react';
+import { toast } from 'sonner';
 import { v2List, v2Mutate } from '@/lib/v2/client';
 import { CertificationList } from './CertificationList';
 import { CertificationModal } from './CertificationModal';
@@ -11,6 +13,8 @@ import type { CertificationWithUrgency } from './types';
 
 export default function CertificationView() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code || 'COMP-A';
   const [certifications, setCertifications] = useState<CertificationWithUrgency[]>([]);
   const [loading, setLoading] = useState(false);
   const [filterStatus, setFilterStatus] = useState('ALL');
@@ -24,11 +28,11 @@ export default function CertificationView() {
   const fetchCertifications = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await v2List<any>('quality-certificates', {});
+      const data = await v2List<any>('quality-certificates', {}, { companyId });
       const rows: CertificationWithUrgency[] = (data.rows || []).map((r: any) => ({
         id: r.id || r.certificate_no,
-        company_code: 'COMP-A',
-        branch_uid: null,
+        company_code: r.company_id || companyId,
+        branch_uid: r.branch_id || null,
         cert_no: r.certificate_no,
         name: r.certificate_no,
         type: 'ISO 9001',
@@ -41,6 +45,7 @@ export default function CertificationView() {
         ncr_ids: [],
         cost_won: 0,
         notes: '',
+        row_version: r.row_version ?? 1,
         created_at: r.created_at || '',
         created_by: 'system',
         updated_at: r.created_at || '',
@@ -52,7 +57,7 @@ export default function CertificationView() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [companyId]);
 
   useEffect(() => {
     fetchCertifications();
@@ -63,7 +68,13 @@ export default function CertificationView() {
     if (!ok) return;
 
     try {
-      await v2Mutate(`/api/v2/r/quality-certificates/${cert.id}`, { method: 'DELETE' });
+      await v2Mutate(`/api/v2/r/quality-certificates/${cert.id}/cancel`, {
+        method: 'POST',
+        companyId,
+        body: JSON.stringify({ reason: '사용자 폐기/삭제' }),
+      }).catch(async () => {
+        await v2Mutate(`/api/v2/r/quality-certificates/${cert.id}`, { method: 'DELETE', companyId });
+      });
       fetchCertifications();
     } catch {
       // 삭제 실패
@@ -72,7 +83,9 @@ export default function CertificationView() {
 
   const handleScanReminders = () => {
     setScanningReminders(true);
-    setReminderNotice(t('기한 알림 점검 기능은 v2 알림 서비스 연동 후 지원될 예정입니다. (준비 중)'));
+    const notice = t('기한 알림 점검 기능은 v2 알림 서비스 연동 후 지원될 예정입니다. (준비 중)');
+    setReminderNotice(notice);
+    toast.info(notice);
     setScanningReminders(false);
   };
 
