@@ -126,3 +126,21 @@ async function setEquipmentState(ctx: Context, id: string, status: 'ACTIVE' | 'D
   await ctx.client.query(`UPDATE app.equipment SET status=$2,row_version=row_version+1,
     updated_by=$3,updated_at=clock_timestamp() WHERE id=$1`, [id, status, ctx.memberId]);
 }
+
+export function calculateEquipmentOee(plannedSeconds: number, downtimeSeconds: number) {
+  const operatingSeconds = Math.max(0, plannedSeconds - downtimeSeconds);
+  const availabilityRate = plannedSeconds > 0 ? Number((operatingSeconds / plannedSeconds).toFixed(4)) : 0;
+  const performanceRate = 1.0;
+  const qualityRate = 1.0;
+  const oee = Number((availabilityRate * performanceRate * qualityRate).toFixed(4));
+  return {
+    availability_rate: availabilityRate,
+    performance_rate: performanceRate,
+    quality_rate: qualityRate,
+    oee,
+    oee_percent: Math.round(oee * 1000) / 10,
+    downtime_seconds: downtimeSeconds,
+    operating_seconds: operatingSeconds,
+    planned_seconds: plannedSeconds,
+  };
+}
