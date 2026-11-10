@@ -174,7 +174,12 @@ describe('W4 H recruiting HTTP boundaries with real PostgreSQL', () => {
     expect((await downloadApp(aal1Req, { params: Promise.resolve({ id: applicationId }) })).status).toBe(403);
   });
 
-  it('should transition candidate stage to HIRED and create education registration via v2', async () => {
+  it('채용 확정은 좌석·신원 합류 전까지 막혀 있고 아무것도 바뀌지 않는다(W4_RECRUITING_HIRE_SEATS_UNAVAILABLE), 평가·교육 등록은 v2 로 동작한다', async () => {
+    const appBefore = (await env.admin.query(
+      'SELECT status, row_version::text FROM app.application WHERE id = $1',
+      [applicationId]
+    )).rows[0];
+
     const aal2 = await createTestToken(env.seed.userAId, { aal: 'aal2' });
     const hireRes = await hireApp(
       hrRequest(env, `recruiting/applications/${applicationId}/hire`, {
@@ -182,7 +187,22 @@ describe('W4 H recruiting HTTP boundaries with real PostgreSQL', () => {
       }, { token: aal2 }),
       { params: Promise.resolve({ id: applicationId }) }
     );
-    expect(hireRes.status).toBe(200);
+    expect(hireRes.status).toBe(503);
+    const hireJson = await hireRes.json();
+    expect(hireJson.error?.code).toBe('W4_RECRUITING_HIRE_SEATS_UNAVAILABLE');
+
+    const appAfter = (await env.admin.query(
+      'SELECT status, row_version::text FROM app.application WHERE id = $1',
+      [applicationId]
+    )).rows[0];
+    expect(appAfter.status).toBe(appBefore.status);
+    expect(appAfter.row_version).toBe(appBefore.row_version);
+
+    const empAfter = await env.admin.query(
+      'SELECT id FROM app.employee WHERE employee_no = $1',
+      ['EMP_HIRED_01']
+    );
+    expect(empAfter.rows.length).toBe(0);
 
     const mboPatchRes = await rPatch(
       hrRequest(env, `r/evaluations/${evaluationId}`, {
