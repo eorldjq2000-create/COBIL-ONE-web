@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { collection, query, orderBy, limit } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
-import { subscribeScoped } from "@/lib/branch/clientScope";
+import { v2List } from "@/lib/v2/client";
+import { useV2Realtime } from "@/hooks/v2/useV2Realtime";
 
 import { Shipment } from "./types";
 import { ShipmentsHeader } from "./ShipmentsHeader";
@@ -20,32 +19,45 @@ export default function ShipmentsContent() {
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const fetchShipments = useCallback(async () => {
     const cc = appUser?.company_code;
-    if (!cc) return;
+    if (!cc) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const res = await v2List<any>("shipments", { limit: 200 }, { companyId: cc });
+      const rows = res?.rows || [];
+      const list: Shipment[] = rows.map((row: any) => ({
+        id: row.id,
+        document_no: row.document_no,
+        shipment_no: row.document_no || row.shipment_no,
+        sales_order_id: row.sales_order_id,
+        sales_order_no: row.sales_order_no || row.order_number,
+        client_name: row.client_name || row.party_name || row.customer_name,
+        carrier_id: row.carrier_id,
+        carrier: row.carrier_id || row.carrier,
+        carrier_name: row.carrier_name || row.carrier_id || row.carrier,
+        tracking_no: row.tracking_no,
+        tracking_number: row.tracking_no || row.tracking_number,
+        status: row.status,
+        created_at: row.created_at,
+        shipped_at: row.shipped_at,
+        ...row,
+      }));
+      setShipments(list);
+    } catch (err) {
+      console.error("출하 목록 로드 실패:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [appUser?.company_code]);
 
-    // 실시간 출하 목록 동기화
-    const q = query(
-      collection(db, "Companies", cc, "Shipments"),
-      orderBy("created_at", "desc"),
-      limit(200)
-    );
-    const unsub = subscribeScoped(
-      q,
-      (snap) => {
-        const list = snap.docs.map((doc) => ({ id: doc.id, ...(doc.data() as any) }));
-        setShipments(list);
-        setLoading(false);
-      },
-      (err) => {
-        console.error("출하 목록 로드 실패:", err);
-        setLoading(false);
-      },
-      { orderBy: "created_at", direction: "desc", limit: 200 }
-    );
+  useEffect(() => {
+    fetchShipments();
+  }, [fetchShipments]);
 
-    return () => unsub();
-  }, [appUser]);
+  useV2Realtime(appUser?.company_code, ["shipment"], fetchShipments);
 
   const handleSnapChange = (id: string) => {
     const route = id.replace("shipments-", "");

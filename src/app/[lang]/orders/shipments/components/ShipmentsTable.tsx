@@ -71,12 +71,12 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
                       onClick={() => setSelectedShipment(s)}
                       className="px-6 py-4 font-mono font-semibold text-blue-600 dark:text-blue-400 cursor-pointer hover:underline"
                     >
-                      {s.shipment_no || (s.id ? s.id.slice(0, 8).toUpperCase() : '-')}
+                      {(s as any).document_no || s.shipment_no || (s.id ? s.id.slice(0, 8).toUpperCase() : '-')}
                     </td>
                     <td className="px-6 py-4 font-mono text-xs">{getOrderNo(s) || s.sales_order_id || '-'}</td>
                     <td className="px-6 py-4 font-semibold text-xs">{s.client_name || '-'}</td>
-                    <td className="px-6 py-4 text-xs">{getCarrier(s) || '-'}</td>
-                    <td className="px-6 py-4 font-mono text-xs">{getTracking(s) || '-'}</td>
+                    <td className="px-6 py-4 text-xs">{(s as any).carrier_id || getCarrier(s) || '-'}</td>
+                    <td className="px-6 py-4 font-mono text-xs">{(s as any).tracking_no || getTracking(s) || '-'}</td>
                     <td className="px-6 py-4">
                       <ShipmentStatusBadge shipment={s} />
                     </td>
