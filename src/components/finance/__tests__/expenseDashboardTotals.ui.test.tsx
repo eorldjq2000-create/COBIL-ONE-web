@@ -103,7 +103,6 @@ describe('재무 대시보드 경비 합계 v2', () => {
     const { unmount } = render(<FinanceClientWrapper />);
 
     const totals = await screen.findAllByText('8,000 원', {}, { timeout: 10000 });
-    if (process.env.CX_FLAKY_PROFILE) console.info(`CX_PROFILE finance sum render=${(rendered - started).toFixed(1)}ms wait=${(performance.now() - rendered).toFixed(1)}ms`);
     expect(totals.length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/05000/)).toBeNull();
     expect(screen.queryByText(/50003000/)).toBeNull();
@@ -122,7 +121,6 @@ describe('재무 대시보드 경비 합계 v2', () => {
     const { unmount } = render(<FinanceClientWrapper />);
 
     const unprovided = await screen.findAllByText('금액 미제공', {}, { timeout: 10000 });
-    if (process.env.CX_FLAKY_PROFILE) console.info(`CX_PROFILE finance null render=${(rendered - started).toFixed(1)}ms wait=${(performance.now() - rendered).toFixed(1)}ms`);
     expect(unprovided.length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('8,000 원')).toBeNull();
     expect(screen.queryByText('5,000 원')).toBeNull();
