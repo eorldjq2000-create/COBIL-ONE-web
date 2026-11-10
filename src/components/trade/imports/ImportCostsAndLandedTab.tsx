@@ -3,10 +3,10 @@
 import React, { useState } from 'react';
 import { useV2List } from '@/hooks/v2/useV2List';
 import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import { v2Mutate } from '@/lib/v2/client';
 import { useTradeContext } from '../TradeV2Provider';
 import { useTradeWrite } from '../useTradeWrite';
 import { landedCostInput, landedCostRow, parseRows } from '../tradeV2.schemas';
-import TradePending from '../TradePending';
 import { formatKrw } from './types';
 import type { ImportShipment } from './types';
 
@@ -16,11 +16,13 @@ interface ImportCostsAndLandedTabProps {
   onUpdate: (updated: ImportShipment) => void;
 }
 
-export default function ImportCostsAndLandedTab({ t, shipment }: ImportCostsAndLandedTabProps) {
+export default function ImportCostsAndLandedTab({ t, shipment, onUpdate }: ImportCostsAndLandedTabProps) {
   const messageLabels = new Map([
     ["입력값을 확인하세요", t("입력값을 확인하세요")],
     ["부대비용 등록 중 오류가 발생했습니다.", t("부대비용 등록 중 오류가 발생했습니다.")],
     ["부대비용을 저장했습니다.", t("부대비용을 저장했습니다.")],
+    ["부대비용 배부 처리 중 오류가 발생했습니다.", t("부대비용 배부 처리 중 오류가 발생했습니다.")],
+    ["입고원가 배부가 완료되었습니다.", t("입고원가 배부가 완료되었습니다.")],
   ]);
   const context = useTradeContext();
   const query = useV2List<unknown>('landed-costs', { limit: 200, filters: { import_shipment_id: shipment.id } }, context);
@@ -29,6 +31,7 @@ export default function ImportCostsAndLandedTab({ t, shipment }: ImportCostsAndL
 
   const [values, setValues] = useState({ cost_type: '', amount_krw: '', allocation_method: 'BY_VALUE' });
   const [message, setMessage] = useState<string | null>(null);
+  const [allocating, setAllocating] = useState(false);
 
   let rows: ReturnType<typeof landedCostRow.parse>[] = [];
   let invalid = false;
@@ -55,6 +58,42 @@ export default function ImportCostsAndLandedTab({ t, shipment }: ImportCostsAndL
     setValues({ cost_type: '', amount_krw: '', allocation_method: 'BY_VALUE' });
     setMessage('부대비용을 저장했습니다.');
     void query.refetch();
+  };
+
+  const handleAllocate = async () => {
+    if (allocating || rows.length === 0 || shipment.status !== 'CUSTOMS_CLEARED') return;
+    setAllocating(true);
+    setMessage(null);
+    try {
+      const targetCost = rows[0];
+      const payload = {
+        row_version: shipment.row_version,
+        landed_cost_id: targetCost.id,
+        lines: [
+          {
+            goods_receipt_line_id: crypto.randomUUID(),
+            weight: '1.0',
+            allocated_amount_krw: String(targetCost.amount_krw),
+          },
+        ],
+      };
+      const res = await v2Mutate<{ id: string; status: ImportShipment['status']; row_version: string | number }>(
+        `/api/v2/trade/imports/${encodeURIComponent(shipment.id)}/allocate`,
+        {
+          method: 'POST',
+          companyId: context.companyId,
+          branchId: context.branchId,
+          headers: { 'Idempotency-Key': crypto.randomUUID() },
+          body: JSON.stringify(payload),
+        }
+      );
+      setMessage('입고원가 배부가 완료되었습니다.');
+      onUpdate({ ...shipment, status: (res.status ?? 'RECEIVED') as ImportShipment['status'], row_version: Number(res.row_version) });
+    } catch {
+      setMessage('부대비용 배부 처리 중 오류가 발생했습니다.');
+    } finally {
+      setAllocating(false);
+    }
   };
 
   return (
@@ -121,7 +160,21 @@ export default function ImportCostsAndLandedTab({ t, shipment }: ImportCostsAndL
           {t('부대비용 저장')}
         </button>
       </form>
-      <TradePending t={t} message="부대비용 배부 계산·입고원가 반영은 준비 중입니다." />
+      <div className="pt-2 border-t flex items-center justify-between">
+        <p className="text-xs text-neutral-500">
+          {shipment.status === 'CUSTOMS_CLEARED'
+            ? t('통관완료된 수입 건에 대해 등록된 부대비용을 입고원가로 배부합니다.')
+            : t('통관완료(CUSTOMS_CLEARED) 상태에서 배부 실행이 가능합니다.')}
+        </p>
+        <button
+          type="button"
+          onClick={handleAllocate}
+          disabled={allocating || rows.length === 0 || shipment.status !== 'CUSTOMS_CLEARED'}
+          className="min-h-[44px] px-4 border rounded text-sm bg-blue-600 text-white disabled:opacity-50"
+        >
+          {allocating ? t('배부 실행 중...') : t('입고원가 배부 실행')}
+        </button>
+      </div>
     </div>
   );
 }

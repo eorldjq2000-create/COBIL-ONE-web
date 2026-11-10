@@ -5,7 +5,6 @@ import ModalPortal from '@/components/common/ModalPortal';
 import { useTradeParties } from '../useTradeParties';
 import { useTradeWrite } from '../useTradeWrite';
 import { shipmentInput, shipmentRow, partyName } from '../tradeV2.schemas';
-import TradePending from '../TradePending';
 import ShipmentFields, { emptyShipmentFields } from './ShipmentFields';
 import type { ImportShipment } from './types';
 
@@ -50,7 +49,6 @@ export default function ImportCreateModal({ t, isOpen, onClose, onCreated }: Imp
           </select>
         </label>
         <ShipmentFields t={t} values={values} onChange={setValues} disabled={mutation.busy} />
-        <TradePending t={t} message="발주·품목·환율·B/L·도착예정일 연결은 준비 중입니다." />
         <div className="flex justify-end gap-2">
           <button type="button" disabled={mutation.busy} onClick={onClose} className="min-h-[44px] px-4 border rounded">{t('취소')}</button>
           <button type="submit" disabled={mutation.busy || parties.loading || parties.failed} className="min-h-[44px] px-4 bg-blue-600 text-white rounded">

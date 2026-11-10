@@ -4,6 +4,8 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setAuthProviderForTest } from '@/lib/v2/auth';
 import { fakeAuth, jsonResponse } from '@/lib/v2/__tests__/fixtures';
+import TradeV2Provider from '@/components/trade/TradeV2Provider';
+import ImportSettlementTab from '@/components/trade/imports/ImportSettlementTab';
 import ImportsPage from '../page';
 
 vi.mock('@/contexts/LanguageContext', () => ({
@@ -39,17 +41,10 @@ describe('Imports UI (v2)', () => {
   });
 
   it('renders import-shipments list with listColumns and rejects fabricated columns', async () => {
-    fetchMock.mockImplementation(async (input, init) => {
+    fetchMock.mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : (input as Request).url;
       if (url.includes('/api/v2/me')) {
-        return jsonResponse({
-          memberships: [{
-            companyId: '11111111-1111-4111-8111-111111111111',
-            status: 'ACTIVE',
-            validFrom: '2020-01-01',
-            validTo: null,
-          }],
-        });
+        return jsonResponse({ memberships: [{ companyId: '11111111-1111-4111-8111-111111111111', status: 'ACTIVE', validFrom: '2020-01-01', validTo: null }] });
       }
       if (url.includes('/api/v2/r/parties')) {
         return jsonResponse({
@@ -60,16 +55,9 @@ describe('Imports UI (v2)', () => {
       if (url.includes('/api/v2/r/import-shipments')) {
         return jsonResponse({
           rows: [{
-            id: '33333333-3333-4333-8333-333333333333',
-            row_version: 1,
-            document_no: 'IMS-2026-001',
-            supplier_id: '22222222-2222-4222-8222-222222222222',
-            incoterm: 'CIF',
-            vessel_or_flight: 'VESSEL-KOREA',
-            shipped_on: '2026-11-05',
-            arrived_on: '2026-11-15',
-            status: 'CUSTOMS_CLEARED',
-            fabricated_phantom_field: 'PHANTOM_SHIPMENT_COL',
+            id: '33333333-3333-4333-8333-333333333333', row_version: 1, document_no: 'IMS-2026-001',
+            supplier_id: '22222222-2222-4222-8222-222222222222', incoterm: 'CIF', vessel_or_flight: 'VESSEL-KOREA',
+            shipped_on: '2026-11-05', arrived_on: '2026-11-15', status: 'CUSTOMS_CLEARED', fabricated_phantom_field: 'PHANTOM_SHIPMENT_COL',
           }],
           limit: 200, offset: 0,
         });
@@ -85,8 +73,6 @@ describe('Imports UI (v2)', () => {
     expect(screen.getByText('글로벌공급사')).toBeDefined();
     expect(screen.getByText('VESSEL-KOREA')).toBeDefined();
     expect(screen.getAllByText('통관완료').length).toBeGreaterThan(1);
-
-    // 지어낸 필드 방지 단언
     expect(screen.queryByText('PHANTOM_SHIPMENT_COL')).toBeNull();
   });
 
@@ -95,14 +81,7 @@ describe('Imports UI (v2)', () => {
       const url = String(input);
       const method = init?.method?.toUpperCase() ?? 'GET';
       if (url.includes('/api/v2/me')) {
-        return jsonResponse({
-          memberships: [{
-            companyId: '11111111-1111-4111-8111-111111111111',
-            status: 'ACTIVE',
-            validFrom: '2020-01-01',
-            validTo: null,
-          }],
-        });
+        return jsonResponse({ memberships: [{ companyId: '11111111-1111-4111-8111-111111111111', status: 'ACTIVE', validFrom: '2020-01-01', validTo: null }] });
       }
       if (url.includes('/api/v2/r/parties')) {
         return jsonResponse({
@@ -112,15 +91,9 @@ describe('Imports UI (v2)', () => {
       }
       if (url.includes('/api/v2/r/import-shipments') && method === 'POST') {
         return jsonResponse({
-          id: '44444444-4444-4444-8444-444444444444',
-          row_version: 1,
-          document_no: 'IMS-2026-002',
-          supplier_id: '22222222-2222-4222-8222-222222222222',
-          incoterm: null,
-          vessel_or_flight: null,
-          shipped_on: null,
-          arrived_on: null,
-          status: 'PLANNED',
+          id: '44444444-4444-4444-8444-444444444444', row_version: 1, document_no: 'IMS-2026-002',
+          supplier_id: '22222222-2222-4222-8222-222222222222', incoterm: null, vessel_or_flight: null,
+          shipped_on: null, arrived_on: null, status: 'PLANNED',
         }, 201);
       }
       if (url.includes('/api/v2/r/import-shipments')) {
@@ -156,6 +129,53 @@ describe('Imports UI (v2)', () => {
       expect(postCall).toBeDefined();
       const headers = new Headers(postCall![1]?.headers);
       expect(headers.get('Idempotency-Key')).toBeTruthy();
+    });
+  });
+
+  it('submits FX settlement via POST /api/v2/trade/imports/[id]/settle when received', async () => {
+    const receivedShipment: any = {
+      id: '33333333-3333-4333-8333-333333333333', row_version: 3, document_no: 'IMS-2026-001',
+      supplier_id: '22222222-2222-4222-8222-222222222222', supplier_name: '공급사',
+      incoterm: 'CIF', vessel_or_flight: 'VESSEL-1', shipped_on: '2026-11-01', arrived_on: '2026-11-10', status: 'RECEIVED',
+    };
+    let settleRes: any = null;
+
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method?.toUpperCase() ?? 'GET';
+      const headers = new Headers(init?.headers);
+      const companyId = headers.get('x-company-id');
+      if (url.includes('/api/v2/me')) {
+        return jsonResponse({ memberships: [{ companyId: '11111111-1111-4111-8111-111111111111', status: 'ACTIVE', validFrom: '2020-01-01', validTo: null }] });
+      }
+      if (url.includes(`/api/v2/trade/imports/${receivedShipment.id}/settle`) && method === 'POST') {
+        if (companyId !== '11111111-1111-4111-8111-111111111111') return jsonResponse({ error: 'FORBIDDEN' }, 403);
+        settleRes = { status: 200, body: { status: 'SETTLED' } };
+        return jsonResponse({ id: receivedShipment.id, status: 'SETTLED', row_version: 4 }, 200);
+      }
+      return jsonResponse({});
+    });
+
+    render(
+      <TradeV2Provider>
+        <ImportSettlementTab t={(k: string) => k} shipment={receivedShipment} onUpdate={vi.fn()} />
+      </TradeV2Provider>
+    );
+
+    await waitFor(() => {
+      const btn = screen.getByRole('button', { name: '외화 결제 실행' }) as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+    });
+
+    const inputs = screen.getAllByRole('textbox');
+    fireEvent.change(inputs[1], { target: { value: '10000.00' } });
+    fireEvent.change(inputs[2], { target: { value: '1350.50' } });
+    fireEvent.click(screen.getByRole('button', { name: '외화 결제 실행' }));
+
+    await waitFor(() => {
+      expect(settleRes).not.toBeNull();
+      expect(settleRes.status).toBe(200);
+      expect(settleRes.body.status).toBe('SETTLED');
     });
   });
 });

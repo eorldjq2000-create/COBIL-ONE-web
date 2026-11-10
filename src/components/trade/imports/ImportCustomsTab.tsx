@@ -4,25 +4,24 @@ import React, { useState } from 'react';
 import { useV2List } from '@/hooks/v2/useV2List';
 import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
 import { toKstDateString } from '@/lib/kst';
+import { v2Mutate } from '@/lib/v2/client';
 import { useTradeContext } from '../TradeV2Provider';
-import { useTradeWrite } from '../useTradeWrite';
 import { customsInput, customsRow, parseRows } from '../tradeV2.schemas';
-import TradePending from '../TradePending';
 import type { ImportShipment } from './types';
 
 interface ImportCustomsTabProps {
   t: (key: string) => string; shipment: ImportShipment; onUpdate: (updated: ImportShipment) => void;
 }
-export default function ImportCustomsTab({ t, shipment }: ImportCustomsTabProps) {
+export default function ImportCustomsTab({ t, shipment, onUpdate }: ImportCustomsTabProps) {
   const messageLabels = new Map([
     ["입력값을 확인하세요", t("입력값을 확인하세요")],
     ["통관 정보 등록 중 오류가 발생했습니다.", t("통관 정보 등록 중 오류가 발생했습니다.")],
-    ["통관 신고를 저장했습니다. 선적 상태는 변경되지 않습니다.", t("통관 신고를 저장했습니다. 선적 상태는 변경되지 않습니다.")],
+    ["통관 신고 및 확정이 완료되었습니다.", t("통관 신고 및 확정이 완료되었습니다.")],
   ]);
   const context = useTradeContext();
   const query = useV2List<unknown>('customs-declarations', { limit: 200, filters: { import_shipment_id: shipment.id } }, context);
   useV2Realtime(context.companyId, ['customs_declaration'], query.refetch);
-  const mutation = useTradeWrite('customs-declarations');
+  const [busy, setBusy] = useState(false);
   const [values, setValues] = useState({ declaration_no: '', declared_on: toKstDateString(), hs_code: '', customs_amount_krw: '' });
   const [message, setMessage] = useState<string | null>(null);
   let rows: ReturnType<typeof customsRow.parse>[] = [];
@@ -30,15 +29,38 @@ export default function ImportCustomsTab({ t, shipment }: ImportCustomsTabProps)
   try { rows = parseRows(customsRow, query.data ?? []); } catch { invalid = true; }
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (mutation.busy) return;
+    if (busy) return;
     setMessage(null);
     const input = customsInput.safeParse({ import_shipment_id: shipment.id, ...values });
     if (!input.success) { setMessage('입력값을 확인하세요'); return; }
-    const result = await mutation.write(input.data, {}, customsRow.parse);
-    if (!result.ok) { setMessage('통관 정보 등록 중 오류가 발생했습니다.'); return; }
-    setValues({ declaration_no: '', declared_on: toKstDateString(), hs_code: '', customs_amount_krw: '' });
-    setMessage('통관 신고를 저장했습니다. 선적 상태는 변경되지 않습니다.');
-    void query.refetch();
+    setBusy(true);
+    try {
+      const payload = {
+        row_version: shipment.row_version,
+        declaration_no: values.declaration_no.trim(),
+        declared_on: values.declared_on,
+        ...(values.hs_code.trim() ? { hs_code: values.hs_code.trim() } : {}),
+        customs_amount_krw: values.customs_amount_krw.trim(),
+      };
+      const res = await v2Mutate<{ id: string; status: ImportShipment['status']; row_version: string | number }>(
+        `/api/v2/trade/imports/${encodeURIComponent(shipment.id)}/customs`,
+        {
+          method: 'POST',
+          companyId: context.companyId,
+          branchId: context.branchId,
+          headers: { 'Idempotency-Key': crypto.randomUUID() },
+          body: JSON.stringify(payload),
+        }
+      );
+      setValues({ declaration_no: '', declared_on: toKstDateString(), hs_code: '', customs_amount_krw: '' });
+      setMessage('통관 신고 및 확정이 완료되었습니다.');
+      onUpdate({ ...shipment, status: (res.status ?? 'CUSTOMS_CLEARED') as ImportShipment['status'], row_version: Number(res.row_version) });
+      void query.refetch();
+    } catch {
+      setMessage('통관 정보 등록 중 오류가 발생했습니다.');
+    } finally {
+      setBusy(false);
+    }
   };
   return <div className="p-5 border rounded-lg space-y-4">
     <h3 className="font-bold">{t('수입 통관 신고')}</h3>
@@ -57,13 +79,12 @@ export default function ImportCustomsTab({ t, shipment }: ImportCustomsTabProps)
         ['hs_code', t('HS 코드'), 'text'], ['customs_amount_krw', t('신고금액 (원)'), 'text'],
       ] as const).map(([key, label, type]) => <label key={key} className="block space-y-1">
         <span>{label}</span>
-        <input type={type} required={key !== 'hs_code'} value={values[key]} disabled={mutation.busy}
+        <input type={type} required={key !== 'hs_code'} value={values[key]} disabled={busy}
           inputMode={key === 'customs_amount_krw' ? 'numeric' : undefined}
           onChange={event => setValues(previous => ({ ...previous, [key]: event.target.value }))}
           className="w-full min-h-[44px] px-3 border rounded" />
       </label>)}
-      <button type="submit" disabled={mutation.busy || query.loading || Boolean(query.error) || invalid} className="min-h-[44px] px-4 border rounded">{t('통관 신고 저장')}</button>
+      <button type="submit" disabled={busy || query.loading || Boolean(query.error) || invalid} className="min-h-[44px] px-4 border rounded">{t('통관 신고 저장')}</button>
     </form>
-    <TradePending t={t} message="관세청 조회·세액 상세·통관 상태 확정은 준비 중입니다." />
   </div>;
 }
