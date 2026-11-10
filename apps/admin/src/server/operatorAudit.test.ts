@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { logAuditEvent, recordOperatorAudit, SYSTEM_ACTOR } from './operatorAudit';
-import { getPool } from '../../../../src/server/db/pool';
+import { getAdminPool } from '../../../../src/server/db/adminPool';
 import { resolveIdentity } from '../../../../src/server/auth/resolveIdentity';
 
-vi.mock('../../../../src/server/db/pool', () => ({
-  getPool: vi.fn(),
+vi.mock('../../../../src/server/db/adminPool', () => ({
+  getAdminPool: vi.fn(),
 }));
 
 vi.mock('../../../../src/server/auth/resolveIdentity', () => ({
@@ -29,7 +29,7 @@ describe('operatorAudit unit tests', () => {
       }),
       release: vi.fn(),
     };
-    vi.mocked(getPool).mockReturnValue({
+    vi.mocked(getAdminPool).mockReturnValue({
       connect: vi.fn().mockResolvedValue(mockClient),
     } as any);
   });
@@ -86,7 +86,7 @@ describe('operatorAudit unit tests', () => {
       const forged = { uid: 'system', email: null };
       const res = await logAuditEvent('CRON_JOB', forged as any, {});
       expect(res).toBe(false);
-      expect(getPool().connect).not.toHaveBeenCalled();
+      expect(getAdminPool().connect).not.toHaveBeenCalled();
     });
 
     it('records active operator audit with identity lookup', async () => {

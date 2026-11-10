@@ -2,14 +2,14 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { safeFetch } from '../../../../../src/server/outbound/send';
 import type { PoolClient } from 'pg';
-import { ACCESS_COOKIE, REFRESH_COOKIE, UUID, OperatorError, verifiedUser, getPool, type OperatorSession } from '../../server/operatorAuth';
+import { ACCESS_COOKIE, REFRESH_COOKIE, UUID, OperatorError, verifiedUser, getAdminPool, type OperatorSession } from '../../server/operatorAuth';
 import { authenticateOperator } from '../../server/operatorAuth';
 import { logAuditEvent } from '../../server/operatorAudit';
 
 export async function checkTotpRateLimit(operatorId: string, step: bigint): Promise<void> {
   let client: PoolClient | undefined;
   try {
-    client = await getPool().connect();
+    client = await getAdminPool().connect();
     const res = await client.query<{ status: string }>(
       'SELECT app.verify_totp_rate_limit($1::uuid, $2::bigint) AS status',
       [operatorId, step.toString()],
@@ -29,7 +29,7 @@ export async function checkTotpRateLimit(operatorId: string, step: bigint): Prom
 export async function recordTotpAttempt(operatorId: string, step: bigint, success: boolean, sessionId?: string, action?: string): Promise<string> {
   let client: PoolClient | undefined;
   try {
-    client = await getPool().connect();
+    client = await getAdminPool().connect();
     const res = await client.query<{ status: string }>(
       success ? 'SELECT app.complete_operator_mfa($1::uuid, $2::bigint, $3::uuid, $4::text) AS status'
         : 'SELECT app.record_totp_result($1::uuid, $2::bigint, $3::boolean) AS status',

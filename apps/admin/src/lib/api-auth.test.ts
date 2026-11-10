@@ -5,7 +5,7 @@ import { POST as identityPost } from '../app/api/v2/operator/me/route';
 import { verifyAdmin as sessionEntry } from './auth/verifyAdmin';
 
 const db = vi.hoisted(() => ({ query: vi.fn(), release: vi.fn(), connect: vi.fn() }));
-vi.mock('../../../../src/server/db/pool', () => ({ getPool: () => ({ connect: db.connect }) }));
+vi.mock('../../../../src/server/db/adminPool', () => ({ getAdminPool: () => ({ connect: db.connect }) }));
 const uid = '7ce67bb3-d87e-4199-b2b1-af58be569410';
 const operatorId = '1b26b3c4-e6e5-4cec-8042-9e5141ece13b';
 let privateKey: jose.KeyLike;

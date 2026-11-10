@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { migrate } from '../../scripts/db/migrate.mjs';
 import { seedTestData, type SeedData } from './fixtures/seed';
 import { setupAuthEnv, seedPlatformOperators } from './fixtures/pgr2a_seed';
-import { setPool, closePool } from '../../src/server/db/pool';
+import { setAdminPool, closeAdminPool } from '../../src/server/db/adminPool';
 import { logAuditEvent, SYSTEM_ACTOR } from '../../apps/admin/src/server/operatorAudit';
 
 describe('W4 AD-S: 0035 operator audit, context, and rate-limit functions in real PG', () => {
@@ -27,16 +27,17 @@ describe('W4 AD-S: 0035 operator audit, context, and rate-limit functions in rea
       await cluster.end();
     }
     await migrate({ database, pgConfig: config });
-    setPool({ database });
     admin = new Client({ ...config, database });
     await admin.connect();
+    await admin.query('ALTER ROLE cobil_admin LOGIN');
+    setAdminPool({ database, user: 'cobil_admin' });
     seed = await seedTestData(admin);
     operators = await seedPlatformOperators(admin);
   });
 
   afterAll(async () => {
     await admin?.end();
-    await closePool();
+    await closeAdminPool();
     process.env = originalEnv;
     if (!created) return;
     const cluster = new Client({ ...config, database: 'postgres' });
@@ -70,20 +71,20 @@ describe('W4 AD-S: 0035 operator audit, context, and rate-limit functions in rea
     await expect(admin.query('DELETE FROM app.operator_audit WHERE id = $1', [rowId]))
       .rejects.toThrow(/append-only/i);
 
-    // cobil_app 직접 SELECT 불가 단언
-    const appClient = new Client({ ...config, database, user: 'cobil_app' });
-    await appClient.connect();
+    // cobil_admin 직접 SELECT 불가 단언
+    const adminClient = new Client({ ...config, database, user: 'cobil_admin' });
+    await adminClient.connect();
     try {
-      await expect(appClient.query('SELECT * FROM app.operator_audit')).rejects.toThrow(/permission denied/i);
+      await expect(adminClient.query('SELECT * FROM app.operator_audit')).rejects.toThrow(/permission denied/i);
 
-      // 하지만 cobil_app은 함수를 통한 기록은 허용됨
-      const appRecordRes = await appClient.query<{ recorded: boolean }>(
+      // cobil_admin은 함수를 통한 기록은 허용됨
+      const adminRecordRes = await adminClient.query<{ recorded: boolean }>(
         'SELECT app.record_operator_audit($1::uuid, $2::uuid, $3::text, $4::boolean) AS recorded',
         [operators.operatorActiveId, seed.companyAId, 'COBIL_APP_ACTION', true],
       );
-      expect(appRecordRes.rows[0]?.recorded).toBe(true);
+      expect(adminRecordRes.rows[0]?.recorded).toBe(true);
     } finally {
-      await appClient.end();
+      await adminClient.end();
     }
   });
 

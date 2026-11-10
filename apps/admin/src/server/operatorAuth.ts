@@ -1,7 +1,7 @@
 import { verifyAccessToken } from '../../../../src/server/auth/verifyAccessToken';
 import { resolveIdentity } from '../../../../src/server/auth/resolveIdentity';
-import { getPool } from '../../../../src/server/db/pool';
-export { getPool } from '../../../../src/server/db/pool';
+import { getAdminPool } from '../../../../src/server/db/adminPool';
+export { getAdminPool } from '../../../../src/server/db/adminPool';
 import type { AdminMfaOutcome, AdminMfaGraceInfo } from '../lib/auth/adminMfaPolicy';
 
 export const ACCESS_COOKIE = 'cobil_operator_access';
@@ -95,7 +95,7 @@ export async function authenticateOperator(req: Request, opts?: { mfaPending?: b
   const tokenAal = user.payload.aal;
   if (tokenAal !== 'aal1' && tokenAal !== 'aal2') throw new OperatorError(403, 'AUTH_MFA_REQUIRED', 'MFA_REQUIRED');
   let aal: 'aal1' | 'aal2' = tokenAal;
-  const client = await Promise.resolve().then(() => getPool().connect())
+  const client = await Promise.resolve().then(() => getAdminPool().connect())
     .catch(() => { throw new OperatorError(503, 'AUTH_UNAVAILABLE'); });
   try {
     const identity = await resolveIdentity(client, user.id);

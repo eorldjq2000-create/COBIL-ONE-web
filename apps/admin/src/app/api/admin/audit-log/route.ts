@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { PoolClient } from 'pg';
-import { getPool, OperatorError, UUID } from '@/server/operatorAuth';
+import { getAdminPool, OperatorError, UUID } from '@/server/operatorAuth';
 import { verifyAdmin, createErrorResponse } from '@/lib/auth/verifyAdmin';
 import { recordOperatorAuditTarget, searchOperatorAudit } from '@/server/operatorAudit';
 
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
     const limit = limitParam ? parseInt(limitParam, 10) : null;
     const companyId = url.searchParams.get('companyId') || null;
 
-    client = await getPool().connect();
+    client = await getAdminPool().connect();
     await client.query('BEGIN');
 
     const rows = await searchOperatorAudit(client, {
@@ -91,7 +91,7 @@ export async function POST(req: Request) {
       return createErrorResponse('INVALID_REQUEST: invalid action format', 400);
     }
 
-    client = await getPool().connect();
+    client = await getAdminPool().connect();
     await client.query('BEGIN');
 
     const recorded = await recordOperatorAuditTarget(client, {

@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { authenticateOperator, ACCESS_COOKIE } from './operatorAuth';
 import { verifyAccessToken } from '../../../../src/server/auth/verifyAccessToken';
-import { getPool } from '../../../../src/server/db/pool';
+import { getAdminPool } from '../../../../src/server/db/adminPool';
 import { resolveIdentity } from '../../../../src/server/auth/resolveIdentity';
 
-vi.mock('../../../../src/server/db/pool', () => ({
-  getPool: vi.fn(),
+vi.mock('../../../../src/server/db/adminPool', () => ({
+  getAdminPool: vi.fn(),
 }));
 
 vi.mock('../../../../src/server/auth/resolveIdentity', () => ({
@@ -33,7 +33,7 @@ describe('operatorAuth: same-origin protection on cookie authentication', () => 
       query: vi.fn().mockResolvedValue({ rows: [{ verified_at: 1700000050 }] }),
       release: vi.fn(),
     };
-    vi.mocked(getPool).mockReturnValue({
+    vi.mocked(getAdminPool).mockReturnValue({
       connect: vi.fn().mockResolvedValue(mockClient),
     } as any);
 
@@ -67,7 +67,7 @@ describe('operatorAuth: same-origin protection on cookie authentication', () => 
 
     // 부수효과 0: 토큰 검증, DB 연결 및 신원 조회가 일체 발생하지 않아야 함
     expect(verifyAccessToken).not.toHaveBeenCalled();
-    expect(getPool).not.toHaveBeenCalled();
+    expect(getAdminPool).not.toHaveBeenCalled();
     expect(resolveIdentity).not.toHaveBeenCalled();
   });
 
@@ -87,7 +87,7 @@ describe('operatorAuth: same-origin protection on cookie authentication', () => 
     });
 
     expect(verifyAccessToken).not.toHaveBeenCalled();
-    expect(getPool).not.toHaveBeenCalled();
+    expect(getAdminPool).not.toHaveBeenCalled();
   });
 
   it('allows same-origin POST with cookie auth', async () => {
