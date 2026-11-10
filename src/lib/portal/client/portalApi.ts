@@ -1,5 +1,6 @@
 import { auth } from '@/lib/firebase';
 import { getPortalErrorMessage } from './errorMap';
+import { portalOrderStage } from '../portalOrderStage';
 import type {
   PortalLoginRequest,
   PortalLoginResponse,
@@ -10,7 +11,9 @@ import type {
   PortalPatchMeResponse,
   PortalSummaryResponse,
   PortalOrdersResponse,
+  PortalOrderSummaryView,
   PortalOrderDetailView,
+  PortalOrderStage,
   PortalShipmentsResponse,
   PortalDeliveryNoteView,
   PortalInvoicesResponse,
@@ -39,10 +42,19 @@ export async function getPortalAuthToken(): Promise<string | null> {
   return currentUser.getIdToken();
 }
 
+let testPortalCompanyId: string | null = null;
+export function setPortalCompanyIdForTest(companyId: string | null): void {
+  testPortalCompanyId = companyId;
+}
+
 export async function portalFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const headers = new Headers(options?.headers || {});
   if (!headers.has('Content-Type') && options?.body && typeof options.body === 'string') {
     headers.set('Content-Type', 'application/json');
+  }
+
+  if (!headers.has('x-company-id') && testPortalCompanyId) {
+    headers.set('x-company-id', testPortalCompanyId);
   }
 
   if (!headers.has('Authorization')) {
@@ -107,12 +119,51 @@ export async function fetchPortalSummary(): Promise<PortalSummaryResponse> {
 }
 
 export async function fetchPortalOrders(cursor?: string): Promise<PortalOrdersResponse> {
-  const url = cursor ? `/api/portal/orders?cursor=${encodeURIComponent(cursor)}` : '/api/portal/orders';
-  return portalFetch<PortalOrdersResponse>(url);
+  const url = cursor ? `/api/v2/portal/orders?cursor=${encodeURIComponent(cursor)}` : '/api/v2/portal/orders';
+  const data = await portalFetch<any>(url);
+  const rawList = Array.isArray(data?.orders)
+    ? data.orders
+    : (Array.isArray(data?.rows) ? data.rows : (Array.isArray(data) ? data : []));
+
+  const orders: PortalOrderSummaryView[] = rawList.map((row: any) => ({
+    id: String(row.id || ''),
+    order_number: String(row.order_number || row.document_no || row.order_no || row.id || ''),
+    created_at: String(row.created_at || row.order_date || ''),
+    total_amount: Number(row.total_amount ?? row.total_amount_krw ?? 0),
+    stage: (row.stage as PortalOrderStage) || portalOrderStage({ status: row.status }, row.shipments),
+    item_count: typeof row.item_count === 'number'
+      ? row.item_count
+      : (Array.isArray(row.items) ? row.items.length : (Array.isArray(row.lines) ? row.lines.length : 0)),
+  }));
+
+  return { orders, next_cursor: data?.next_cursor };
 }
 
 export async function fetchPortalOrderDetail(id: string): Promise<PortalOrderDetailView> {
-  return portalFetch<PortalOrderDetailView>(`/api/portal/orders/${encodeURIComponent(id)}`);
+  const data = await portalFetch<any>(`/api/v2/portal/orders/${encodeURIComponent(id)}`);
+  const rawItems = Array.isArray(data?.items) ? data.items : (Array.isArray(data?.lines) ? data.lines : []);
+  const rawShipments = Array.isArray(data?.shipments) ? data.shipments : [];
+
+  return {
+    id: String(data?.id || id),
+    order_number: String(data?.order_number || data?.document_no || data?.order_no || data?.id || id),
+    created_at: String(data?.created_at || data?.order_date || ''),
+    total_amount: Number(data?.total_amount ?? data?.total_amount_krw ?? 0),
+    stage: (data?.stage as PortalOrderStage) || portalOrderStage({ status: data?.status }, rawShipments),
+    items: rawItems.map((item: any) => ({
+      item_name: String(item.item_name || item.name || item.item_id || ''),
+      spec: String(item.spec || item.specification || ''),
+      qty: Number(item.qty ?? item.quantity ?? 0),
+      unit_price: Number(item.unit_price ?? item.unit_price_krw ?? 0),
+      amount: Number(item.amount ?? item.supply_amount_krw ?? (Number(item.qty ?? item.quantity ?? 0) * Number(item.unit_price ?? item.unit_price_krw ?? 0))),
+      shipped_qty: Number(item.shipped_qty ?? item.delivered_qty ?? 0),
+    })),
+    shipments: rawShipments.map((s: any) => ({
+      shipment_no: String(s.shipment_no || s.document_no || s.tracking_no || s.id || ''),
+      status: String(s.status || ''),
+      created_at: String(s.created_at || s.shipped_at || ''),
+    })),
+  };
 }
 
 export async function fetchPortalShipments(cursor?: string): Promise<PortalShipmentsResponse> {

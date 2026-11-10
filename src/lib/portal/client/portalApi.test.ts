@@ -96,10 +96,10 @@ describe('portalApi client helper', () => {
     expect(fetchSpy).toHaveBeenCalledWith('/api/portal/me', expect.anything());
 
     await fetchPortalOrders('cur1');
-    expect(fetchSpy).toHaveBeenCalledWith('/api/portal/orders?cursor=cur1', expect.anything());
+    expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/orders?cursor=cur1', expect.anything());
 
     await fetchPortalOrderDetail('ord123');
-    expect(fetchSpy).toHaveBeenCalledWith('/api/portal/orders/ord123', expect.anything());
+    expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/orders/ord123', expect.anything());
 
     await fetchPortalShipments('cur2');
     expect(fetchSpy).toHaveBeenCalledWith('/api/portal/shipments?cursor=cur2', expect.anything());
