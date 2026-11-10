@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import crypto from 'node:crypto';
 import { POST as helpdeskActRoute } from '../../src/app/api/v2/groupware/helpdesk/[id]/act/route';
 import { POST as notiReadRoute } from '../../src/app/api/v2/groupware/notifications/[id]/read/route';
+import { POST as resourcePostRoute } from '../../src/app/api/v2/r/[resource]/route';
 import { initR8Db, cleanupR8Db, R8Env } from './fixtures/pgr3_8_seed';
 import { createTestToken } from './fixtures/pgr3_0_fixture';
 import { Client } from 'pg';
@@ -163,5 +164,35 @@ describe('W4 G-S: 헬프데스크 티켓 수명주기·댓글 불변식 및 알�
       { params: Promise.resolve({ id: notiAId }) }
     );
     expect(extUrlRes.status).toBe(400);
+  });
+
+  it('should create helpdesk ticket, transition status, and append comment via v2', async () => {
+    const newNo = `HT-${Date.now()}`;
+    const ticketRes = await resourcePostRoute(
+      req('http://localhost/api/v2/r/helpdesk-tickets', tokenA, coA, {
+        ticket_no: newNo, requester_id: env.seed.memberAId,
+        subject: 'V2 티켓 접수 테스트', priority: 'NORMAL', content: '내용', sla_due_at: null,
+      }),
+      { params: Promise.resolve({ resource: 'helpdesk-tickets' }) }
+    );
+    expect(ticketRes.status).toBe(201);
+    const ticketJson = await ticketRes.json();
+    const newId = ticketJson.id;
+    const commentRes = await resourcePostRoute(
+      req('http://localhost/api/v2/r/helpdesk-comments', tokenA, coA, {
+        ticket_id: newId, author_id: env.seed.memberAId, body: '댓글 테스트', is_internal: false,
+      }),
+      { params: Promise.resolve({ resource: 'helpdesk-comments' }) }
+    );
+    expect(commentRes.status).toBe(201);
+    const actRes = await helpdeskActRoute(
+      req(`http://localhost/api/v2/groupware/helpdesk/${newId}/act`, tokenA, coA, {
+        action: 'ASSIGN', assignee_id: env.seed.memberAId,
+      }),
+      { params: Promise.resolve({ id: newId }) }
+    );
+    expect(actRes.status).toBe(200);
+    const actBody = await actRes.json();
+    expect(actBody.status).toBe('ASSIGNED');
   });
 });
