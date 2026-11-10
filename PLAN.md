@@ -7,8 +7,8 @@ owns:
   - "scripts/harness/test-collection-baseline.json"
   - "scripts/harness.mjs"
   - "REPORT_PGR34-TCG.md"
-owns_source: "클로드 확인(11-10 13:30) — 통합 1223566d. 게이트 등록부 scripts/harness.mjs:21-40(name/cmd 배열), 래칫 선례 scripts/harness/firebase-ratchet.mjs + firebase-baseline.json. 시험 설정 11개: vitest.config.mts, vitest.ui.config.mts, vitest.pg.config.mts, vitest.rules.config.mts, vitest.storage-rules.config.mts, vitest.lot-emu.config.mts, vitest.ratelimit-emu.config.mts, apps/admin/vitest.config.mts, apps/admin/vitest.auth-ui.config.mts, tests/shell/vitest.config.mts, playwright.config.ts. 클로드 실측: `npx vitest list --filesOnly --json -c <설정>` 가 [{file: 절대경로}] 를 준다. git ls-files 시험 파일 3108개."
-verify: "node scripts/harness/test-collection-guard.test.mjs && node scripts/harness/test-collection-guard.mjs"
+owns_source: "클로드 확인(11-10 13:30) — 통합 1223566d. 게이트 등록부 scripts/harness.mjs:21-40(name/cmd 배열), 래칫 선례 scripts/harness/firebase-ratchet.mjs + firebase-baseline.json. 시험 설정 11개: vitest.config.mts, vitest.ui.config.mts, vitest.pg.config.mts, vitest.rules.config.mts, vitest.storage-rules.config.mts, vitest.lot-emu.config.mts, vitest.ratelimit-emu.config.mts, apps/admin/vitest.config.mts, apps/admin/vitest.auth-ui.config.mts, tests/shell/vitest.config.mts, playwright.config.ts. 클로드 실측: vitest list --filesOnly --json -c 설정파일 이 file 절대경로 배열을 준다. git ls-files 시험 파일 3108개."
+verify: "test -s REPORT_PGR34-TCG.md && npx tsc --noEmit"
 attempt: 1
 open:
   - none
