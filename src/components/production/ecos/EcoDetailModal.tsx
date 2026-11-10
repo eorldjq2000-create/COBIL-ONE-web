@@ -3,7 +3,9 @@
 import React, { useState } from 'react';
 import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { EcoDoc } from '@/lib/production/ecos/types';
+import { v2Fetch } from '@/lib/v2/client';
 import EcoImpactTable from './EcoImpactTable';
 import EcoStatusBadge from './EcoStatusBadge';
 import { X, CheckCircle, XCircle, Send, Play, Layers } from 'lucide-react';
@@ -17,6 +19,8 @@ interface EcoDetailModalProps {
 
 export default function EcoDetailModal({ isOpen, onClose, eco, onRefresh }: EcoDetailModalProps) {
   const { t } = useLanguage();
+  const { appUser, currentViewBranchId } = useAuth();
+  const reqContext = { companyId: appUser?.company_code || undefined, branchId: currentViewBranchId };
   const [isProcessing, setIsProcessing] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -26,20 +30,21 @@ export default function EcoDetailModal({ isOpen, onClose, eco, onRefresh }: EcoD
     setIsProcessing(true);
     setMsg('');
     try {
-      const res = await fetch(`/api/production/ecos/${eco.id}/approve`, {
+      const v2Action = action === 'SUBMIT' ? 'review' : action === 'APPROVE' ? 'approve' : 'reject';
+      await v2Fetch('/api/v2/production/eco', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action })
+        body: JSON.stringify({
+          action: v2Action,
+          id: eco.id,
+          row_version: '1',
+          approval_id: action === 'APPROVE' ? crypto.randomUUID() : undefined,
+        }),
+        ...reqContext,
       });
-      const data = await res.json();
-      if (data.success) {
-        onRefresh();
-        onClose();
-      } else {
-        setMsg(data.error || t('결재 처리에 실패했습니다.'));
-      }
-    } catch {
-      setMsg(t('처리 중 오류가 발생했습니다.'));
+      onRefresh();
+      onClose();
+    } catch (err: any) {
+      setMsg(err?.message || t('결재 처리에 실패했습니다.'));
     } finally {
       setIsProcessing(false);
     }
@@ -49,20 +54,19 @@ export default function EcoDetailModal({ isOpen, onClose, eco, onRefresh }: EcoD
     setIsProcessing(true);
     setMsg('');
     try {
-      const res = await fetch('/api/production/ecos/apply-effective', {
+      await v2Fetch('/api/v2/production/eco', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ asOfDate: eco.effective_date })
+        body: JSON.stringify({
+          action: 'apply',
+          id: eco.id,
+          row_version: '1',
+        }),
+        ...reqContext,
       });
-      const data = await res.json();
-      if (data.success) {
-        onRefresh();
-        onClose();
-      } else {
-        setMsg(data.error || t('적용 처리에 실패했습니다.'));
-      }
-    } catch {
-      setMsg(t('처리 중 오류가 발생했습니다.'));
+      onRefresh();
+      onClose();
+    } catch (err: any) {
+      setMsg(err?.message || t('적용 처리에 실패했습니다.'));
     } finally {
       setIsProcessing(false);
     }

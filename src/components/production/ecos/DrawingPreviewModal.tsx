@@ -18,7 +18,8 @@ export default function DrawingPreviewModal({ isOpen, onClose, drawing }: Drawin
   if (!isOpen || !drawing) return null;
 
   const fileName = drawing.file?.name || t('도면 파일');
-  const fileUrl = drawing.file?.url;
+  const fileId = (drawing as any).file_object_id || drawing.file?.id;
+  const fileUrl = drawing.file?.url || (fileId ? `/api/v2/files/${fileId}/download` : undefined);
   const isPdf = fileName.toLowerCase().endsWith('.pdf');
 
   return (
