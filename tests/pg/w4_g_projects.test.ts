@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import crypto from 'node:crypto';
 import { POST as projectActRoute } from '../../src/app/api/v2/groupware/projects/[id]/act/route';
 import { POST as timesheetActRoute } from '../../src/app/api/v2/groupware/timesheets/[id]/act/route';
+import { POST as resourcePostRoute } from '../../src/app/api/v2/r/[resource]/route';
 import { initR8Db, cleanupR8Db, R8Env } from './fixtures/pgr3_8_seed';
 import { createTestToken } from './fixtures/pgr3_0_fixture';
 import { Client } from 'pg';
@@ -159,5 +160,40 @@ describe('W4 G-S: 프로젝트 및 공수(timesheet) 액션 불변식 검증', (
     const adjBody = await adjRes.json();
     expect(adjBody.minutes).toBe(180);
     expect(adjBody.status).toBe('SUBMITTED');
+  });
+
+  it('should create project, transition status to ACTIVE, and create project task via v2', async () => {
+    const projRes = await resourcePostRoute(
+      req('http://localhost/api/v2/r/projects', tokenA, {
+        project_code: 'PRJ-W4-V2',
+        name: 'V2 프로젝트',
+        starts_on: '2026-06-01',
+      }),
+      { params: Promise.resolve({ resource: 'projects' }) }
+    );
+    expect(projRes.status).toBe(201);
+    const projBody = await projRes.json();
+    const projId = projBody.id;
+
+    const actRes = await projectActRoute(
+      req(`http://localhost/api/v2/groupware/projects/${projId}/act`, tokenA, { action: 'ACTIVATE' }),
+      { params: Promise.resolve({ id: projId }) }
+    );
+    expect(actRes.status).toBe(200);
+    const actBody = await actRes.json();
+    expect(actBody.status).toBe('ACTIVE');
+
+    const taskRes = await resourcePostRoute(
+      req('http://localhost/api/v2/r/project-tasks', tokenA, {
+        project_id: projId,
+        parent_id: null,
+        title: '신규 v2 업무',
+        planned_minutes: 120,
+      }),
+      { params: Promise.resolve({ resource: 'project-tasks' }) }
+    );
+    expect(taskRes.status).toBe(201);
+    const taskBody = await taskRes.json();
+    expect(taskBody.planned_minutes).toBe(120);
   });
 });
