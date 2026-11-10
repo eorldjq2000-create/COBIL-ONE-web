@@ -2,9 +2,23 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { fetchPortalInvoices } from '@/lib/portal/client/portalApi';
+import { portalFetch } from '@/lib/portal/client/portalApi';
 import type { PortalInvoiceSummaryView } from '@/lib/portal/client/types';
 import { Receipt, Loader2 } from 'lucide-react';
+
+function mapInvoiceRow(row: any): PortalInvoiceSummaryView {
+  const supply = typeof row.supply_amount === 'number' ? row.supply_amount : Number(row.supply_amount_krw || 0);
+  const tax = typeof row.tax_amount === 'number' ? row.tax_amount : Number(row.tax_amount_krw || 0);
+  return {
+    id: row.id,
+    date: row.date || row.issue_date || '',
+    supply_amount: supply,
+    tax_amount: tax,
+    total: typeof row.total === 'number' ? row.total : supply + tax,
+    status: row.status === 'ISSUED' ? '발행완료' : (row.status || '발행완료'),
+    app_no: row.app_no || row.approval_no || '',
+  };
+}
 
 export default function PortalInvoicesPage() {
   const { t } = useLanguage();
@@ -17,8 +31,9 @@ export default function PortalInvoicesPage() {
   const loadInvoices = useCallback(async (cursor?: string) => {
     setLoading(true);
     try {
-      const res = await fetchPortalInvoices(cursor);
-      setInvoices(res.invoices);
+      const url = cursor ? `/api/v2/portal/invoices?cursor=${encodeURIComponent(cursor)}` : '/api/v2/portal/invoices';
+      const res = await portalFetch<{ rows?: any[]; invoices?: any[]; next_cursor?: string }>(url);
+      setInvoices((res.rows || res.invoices || []).map(mapInvoiceRow));
       setNextCursor(res.next_cursor);
     } catch {
       setInvoices([]);

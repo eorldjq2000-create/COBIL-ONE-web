@@ -30,6 +30,12 @@ const CARRIER_MAP: Record<string, keyof typeof OFFICIAL_TRACKING_URLS> = {
   fedex: 'fedex',
   fedexexpress: 'fedex',
   페덱스: 'fedex',
+  // 표준 택배사 코드 (스윗트래커/국내 표준 연동 코드)
+  '01': 'epost',
+  '04': 'cjlogistics',
+  '05': 'hanjin',
+  '06': 'logen',
+  '08': 'lotte',
 };
 
 const TRACKING_NUMBER_REGEX = /^[0-9A-Za-z-]{6,30}$/;

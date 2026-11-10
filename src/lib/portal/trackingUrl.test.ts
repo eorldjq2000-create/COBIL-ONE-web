@@ -45,6 +45,14 @@ describe('portalTrackingUrl', () => {
     expect(url).toContain(validInvoice);
   });
 
+  it('generates tracking url for carrier codes (01, 04, 05, 06, 08)', () => {
+    expect(portalTrackingUrl('01', validInvoice)).toContain('epost.go.kr');
+    expect(portalTrackingUrl('04', validInvoice)).toContain('cjlogistics.com');
+    expect(portalTrackingUrl('05', validInvoice)).toContain('hanjin.com');
+    expect(portalTrackingUrl('06', validInvoice)).toContain('ilogen.com');
+    expect(portalTrackingUrl('08', validInvoice)).toContain('lotteglogis.com');
+  });
+
   it('returns undefined for unknown carrier', () => {
     expect(portalTrackingUrl('모르는 택배사', validInvoice)).toBeUndefined();
     expect(portalTrackingUrl('RandomExpress', validInvoice)).toBeUndefined();
