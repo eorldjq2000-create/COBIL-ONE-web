@@ -19,7 +19,19 @@ vi.mock('firebase/firestore', () => ({
   getDocs: (q: any) => mockGetDocs(q),
 }))
 
-vi.mock('@/lib/firebase', () => ({ db: { app: 'mock-db' } }))
+const { mockAuth } = vi.hoisted(() => ({
+  mockAuth: {
+    currentUser: null as { getIdToken?: () => Promise<string> } | null,
+  },
+}))
+
+vi.mock('@/lib/firebase', () => ({
+  db: { app: 'mock-db' },
+  auth: mockAuth,
+}))
+
+const fetchMock = vi.fn()
+global.fetch = fetchMock as any
 
 // 2. React Hook 하네스 (Node 환경)
 let hookStates: any[] = []
@@ -102,24 +114,49 @@ describe('CompanyLogsTab 단위 테스트', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetHarness()
+    mockAuth.currentUser = null
+    fetchMock.mockReset()
+    fetchMock.mockImplementation(async (input: any) => {
+      const url = String(input)
+      if (url.includes('company-err')) {
+        throw new Error('FAILED_PRECONDITION: missing index')
+      }
+      return {
+        ok: true,
+        json: async () => ({ rows: [] }),
+      }
+    })
     mockGetDocs.mockResolvedValue({ docs: [] })
   })
 
-  it('1. 쿼리 인자에 where("target_id", "==", companyId)가 포함된다', async () => {
+  it('1. 렌더 시 GET /api/admin/audit-log?companyId=...&limit=20 정확히 1회 호출된다', async () => {
     render({ companyId: 'company-test-123', companyName: '테스트회사' })
-    expect(mockWhere).toHaveBeenCalledWith('target_id', '==', 'company-test-123')
-    expect(mockQuery.mock.calls[0]).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ type: 'where', field: 'target_id', op: '==', val: 'company-test-123' }),
-      ])
-    )
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+    const expectedUrl = `/api/admin/audit-log?companyId=${encodeURIComponent('company-test-123')}&limit=20`
+    expect(fetchMock).toHaveBeenCalledWith(expectedUrl, expect.any(Object))
+    expect(mockGetDocs).toHaveBeenCalledTimes(0)
+    expect(mockQuery).toHaveBeenCalledTimes(0)
   })
 
-  it('2. 다른 companyId로 렌더 시 where 인자가 그 값으로 바뀐다', async () => {
+  it('2. 다른 companyId로 rerender 시 마지막 요청 URL이 그 값으로 바뀐다', async () => {
     render({ companyId: 'company-first', companyName: '첫번째회사' })
-    expect(mockWhere).toHaveBeenLastCalledWith('target_id', '==', 'company-first')
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/api/admin/audit-log?companyId=${encodeURIComponent('company-first')}&limit=20`,
+        expect.any(Object)
+      )
+    })
     rerender({ companyId: 'company-second', companyName: '두번째회사' })
-    expect(mockWhere).toHaveBeenLastCalledWith('target_id', '==', 'company-second')
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        `/api/admin/audit-log?companyId=${encodeURIComponent('company-second')}&limit=20`,
+        expect.any(Object)
+      )
+    })
+    expect(mockGetDocs).toHaveBeenCalledTimes(0)
+    expect(mockQuery).toHaveBeenCalledTimes(0)
   })
 
   it('3. getDocs가 reject되면 에러 문구가 화면에 뜬다', async () => {
@@ -137,7 +174,10 @@ describe('CompanyLogsTab 단위 테스트', () => {
   })
 
   it('4. 결과 0건일 때 "로그 없음" 문구 표시 (에러 문구와 다름)', async () => {
-    mockGetDocs.mockResolvedValueOnce({ docs: [] })
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ rows: [] }),
+    })
     render({ companyId: 'company-empty', companyName: '빈로그회사' })
 
     await vi.waitFor(() => {
@@ -146,6 +186,8 @@ describe('CompanyLogsTab 단위 테스트', () => {
       expect(html).not.toContain('감사 로그를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')
     })
     expect('최근 관리자 변경 로그가 없습니다.').not.toBe('감사 로그를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')
+    expect(mockGetDocs).toHaveBeenCalledTimes(0)
+    expect(mockQuery).toHaveBeenCalledTimes(0)
   })
 
   it('5. companyId가 빈 문자열일 때 쿼리 0회 및 안내 문구 표시', async () => {
@@ -156,15 +198,31 @@ describe('CompanyLogsTab 단위 테스트', () => {
     expect(getHtml()).not.toContain('로그 불러오는 중...')
   })
 
-  it('6. orderBy("created_at", "desc")와 limit(20) 인자가 그대로 유지된다', async () => {
-    render({ companyId: 'company-order', companyName: '정렬회사' })
-    expect(mockOrderBy).toHaveBeenCalledWith('created_at', 'desc')
-    expect(mockLimit).toHaveBeenCalledWith(20)
-    expect(mockQuery.mock.calls[0]).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ type: 'orderBy', field: 'created_at', dir: 'desc' }),
-        expect.objectContaining({ type: 'limit', n: 20 }),
-      ])
-    )
+  it('6. 토큰이 있을 때 headers에 Authorization Bearer 토큰이 있고 limit=20이 URL에 있음, 토큰 없으면 Authorization 헤더 없음', async () => {
+    mockAuth.currentUser = {
+      getIdToken: vi.fn(async () => 'mock-admin-token-xyz'),
+    }
+    render({ companyId: 'company-auth', companyName: '토큰회사' })
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+    const [urlWithToken, initWithToken] = fetchMock.mock.calls[0]
+    expect(urlWithToken).toContain('limit=20')
+    expect(urlWithToken).toContain(`companyId=${encodeURIComponent('company-auth')}`)
+    expect(initWithToken?.headers?.['Authorization']).toBe('Bearer mock-admin-token-xyz')
+
+    fetchMock.mockClear()
+    mockAuth.currentUser = null
+    render({ companyId: 'company-no-auth', companyName: '무토큰회사' })
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+    const [urlNoToken, initNoToken] = fetchMock.mock.calls[0]
+    expect(urlNoToken).toContain('limit=20')
+    expect(urlNoToken).toContain(`companyId=${encodeURIComponent('company-no-auth')}`)
+    expect(initNoToken?.headers?.['Authorization']).toBeUndefined()
+
+    expect(mockGetDocs).toHaveBeenCalledTimes(0)
+    expect(mockQuery).toHaveBeenCalledTimes(0)
   })
 })

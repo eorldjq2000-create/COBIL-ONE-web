@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -43,6 +43,9 @@ export function MonthlyActualTab() {
   const [error, setError] = useState<string | null>(null);
   const [executing, setExecuting] = useState(false);
 
+  const tRef = useRef(t);
+  tRef.current = t;
+
   const fetchRun = useCallback(async (targetMonth: string) => {
     setLoading(true);
     setError(null);
@@ -58,13 +61,13 @@ export function MonthlyActualTab() {
       setRunHead(detail.run);
       setComponents(detail.components || []);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('원가 계산 결과 조회 실패'));
+      setError(err instanceof Error ? err.message : tRef.current('원가 계산 결과 조회 실패'));
       setRunHead(null);
       setComponents([]);
     } finally {
       setLoading(false);
     }
-  }, [companyId, t]);
+  }, [companyId]);
 
   useEffect(() => {
     fetchRun(month);
