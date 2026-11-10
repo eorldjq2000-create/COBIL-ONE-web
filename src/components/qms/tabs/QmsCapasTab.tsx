@@ -13,6 +13,7 @@ export interface CapaRow {
   action_plan: string | null;
   status: string;
   created_at?: string;
+  row_version?: number;
 }
 
 export function QmsCapasTab() {
@@ -46,7 +47,11 @@ export function QmsCapasTab() {
     try {
       const updated = await v2Mutate<CapaRow>(`/api/v2/r/capas/${selectedCapa.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ root_cause: rootCause, action_plan: actionPlan }),
+        body: JSON.stringify({
+          root_cause: rootCause,
+          action_plan: actionPlan,
+          row_version: selectedCapa.row_version ?? 1,
+        }),
       });
       toast.success(t("CAPA 저장 완료"));
       setSelectedCapa(updated);
@@ -65,7 +70,10 @@ export function QmsCapasTab() {
     try {
       const updated = await v2Mutate<CapaRow>(`/api/v2/r/capas/${selectedCapa.id}/transition`, {
         method: "POST",
-        body: JSON.stringify({ target_status }),
+        body: JSON.stringify({
+          from: selectedCapa.status,
+          to: target_status,
+        }),
       });
       toast.success(t("단계 변경 완료"));
       setSelectedCapa(updated);

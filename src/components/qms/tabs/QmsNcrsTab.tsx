@@ -32,10 +32,21 @@ export function QmsNcrsTab({ ncrs, onRefresh }: QmsNcrsTabProps) {
       });
       if (!capa.id) throw new Error(t("CAPA 생성 응답에 ID가 없습니다."));
       try {
-        await v2Mutate(`/api/v2/r/nonconformances/${encodeURIComponent(ncr.id)}/transition`, {
-          method: 'POST',
-          body: JSON.stringify({ from: ncr.status, to: 'CAPA' }),
-        });
+        if (ncr.status === 'OPEN') {
+          await v2Mutate(`/api/v2/r/nonconformances/${encodeURIComponent(ncr.id)}/transition`, {
+            method: 'POST',
+            body: JSON.stringify({ from: 'OPEN', to: 'INVESTIGATING' }),
+          });
+          await v2Mutate(`/api/v2/r/nonconformances/${encodeURIComponent(ncr.id)}/transition`, {
+            method: 'POST',
+            body: JSON.stringify({ from: 'INVESTIGATING', to: 'CAPA' }),
+          });
+        } else {
+          await v2Mutate(`/api/v2/r/nonconformances/${encodeURIComponent(ncr.id)}/transition`, {
+            method: 'POST',
+            body: JSON.stringify({ from: ncr.status, to: 'CAPA' }),
+          });
+        }
       } catch (transitionError) {
         try {
           await v2Mutate(`/api/v2/r/capas/${encodeURIComponent(capa.id)}/cancel`, {

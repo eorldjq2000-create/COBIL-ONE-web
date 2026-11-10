@@ -14,6 +14,8 @@ export interface QmsHoldItem {
   reason?: string;
   ncr_id?: string | null;
   status?: string;
+  released_at?: string | null;
+  row_version?: number;
   created_at?: string;
   item?: {
     itemName?: string;
@@ -96,7 +98,7 @@ export function QmsHoldsTab({ holds, ncrs, onReleaseHold, loadError }: QmsHoldsT
               const holdNumber = h.hold_number || h.id || h.ncr_number || "-";
               const qty = Number(h.hold_qty ?? h.affected_qty ?? 1);
               const reasonText = h.reason || h.defect_description || t("품질 이상 감지");
-              const isHeld = (h.status || "HELD") !== "RELEASED";
+              const isHeld = h.status ? h.status !== "RELEASED" : !h.released_at;
 
               return (
                 <tr
