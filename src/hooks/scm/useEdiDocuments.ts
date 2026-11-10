@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiFetch } from '@/lib/apiClient';
+import { v2Fetch } from '@/lib/v2/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { EdiDocumentItem, parseFilename } from '@/components/SCM/edi/ediInbox.logic';
 
@@ -20,9 +21,12 @@ function normalizeDoc(d: any): EdiDocV2 {
 
 export function useEdiDocuments(initialDocId?: string | null) {
   const isMounted = useRef(true);
-  const confirmKeys = useRef<Record<string, string>>({});
+  const relinkRef = useRef<{ sig: string; key: string } | null>(null);
+  const confirmRef = useRef<{ sig: string; key: string } | null>(null);
+  const rejectRef = useRef<{ sig: string; key: string } | null>(null);
+  const uploadRef = useRef<{ sig: string; key: string } | null>(null);
   const { appUser } = useAuth();
-  const companyId = appUser?.company_code;
+  const companyId = appUser?.company_code ?? undefined;
 
   const [documents, setDocuments] = useState<EdiDocV2[]>([]);
   const [currentDoc, setCurrentDoc] = useState<EdiDocV2 | null>(null);
@@ -115,40 +119,43 @@ export function useEdiDocuments(initialDocId?: string | null) {
   }, [initialDocId, loadDocument]);
 
   const relink = useCallback(async (id: string) => runAction(async () => {
-    const res = await apiFetch(`/api/v2/edi/documents/${id}/validate`, {
-      method: 'POST', headers: getHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ row_version: currentDoc?.row_version ?? 1 }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) { const err = data.code ?? data.error ?? 'INTERNAL_ERROR'; safeError(err); return { ok: false, error: err, ...data }; }
-    if (isMounted.current && currentDoc?.doc_id === id) setCurrentDoc((prev) => (prev ? { ...prev, status: data.status ?? prev.status } : null));
-    return { ok: true, ...data };
-  }), [runAction, getHeaders, currentDoc, safeError]);
+    const p = `/api/v2/edi/documents/${id}/validate`;
+    const b = JSON.stringify({ row_version: currentDoc?.row_version ?? 1 });
+    const s = JSON.stringify(['POST', p, b]);
+    if (!relinkRef.current || relinkRef.current.sig !== s) relinkRef.current = { sig: s, key: crypto.randomUUID() };
+    try {
+      const data = await v2Fetch<any>(p, { method: 'POST', headers: getHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': relinkRef.current.key }), body: b, companyId });
+      relinkRef.current = null;
+      if (isMounted.current && currentDoc?.doc_id === id) setCurrentDoc((prev) => (prev ? { ...prev, status: data?.status ?? prev.status } : null));
+      return { ok: true, ...data };
+    } catch (err: any) { const e = err?.code ?? err?.message ?? 'INTERNAL_ERROR'; safeError(e); return { ok: false, error: e }; }
+  }), [runAction, getHeaders, currentDoc, safeError, companyId]);
 
   const confirm = useCallback(async (id: string) => runAction(async () => {
-    if (!confirmKeys.current[id]) confirmKeys.current[id] = crypto.randomUUID();
-    const res = await apiFetch(`/api/v2/edi/documents/${id}/confirm`, {
-      method: 'POST',
-      headers: getHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': confirmKeys.current[id] }),
-      body: JSON.stringify({ row_version: currentDoc?.row_version ?? 1 }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) { const err = data.code ?? data.error ?? 'INTERNAL_ERROR'; safeError(err); return { ok: false, error: err, status: res.status, ...data }; }
-    delete confirmKeys.current[id];
-    if (isMounted.current && currentDoc?.doc_id === id) setCurrentDoc((prev) => (prev ? { ...prev, status: 'CONFIRMED', sales_order_id: data.sales_order_id } : null));
-    return { ok: true, ...data, status: res.status };
-  }), [runAction, getHeaders, currentDoc, safeError]);
+    const p = `/api/v2/edi/documents/${id}/confirm`;
+    const b = JSON.stringify({ row_version: currentDoc?.row_version ?? 1 });
+    const s = JSON.stringify(['POST', p, b]);
+    if (!confirmRef.current || confirmRef.current.sig !== s) confirmRef.current = { sig: s, key: crypto.randomUUID() };
+    try {
+      const data = await v2Fetch<any>(p, { method: 'POST', headers: getHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': confirmRef.current.key }), body: b, companyId });
+      confirmRef.current = null;
+      if (isMounted.current && currentDoc?.doc_id === id) setCurrentDoc((prev) => (prev ? { ...prev, status: 'CONFIRMED', sales_order_id: data?.sales_order_id } : null));
+      return { ok: true, ...data, status: 200 };
+    } catch (err: any) { const e = err?.code ?? err?.message ?? 'INTERNAL_ERROR'; safeError(e); return { ok: false, error: e, status: err?.status }; }
+  }), [runAction, getHeaders, currentDoc, safeError, companyId]);
 
   const reject = useCallback(async (id: string, reason: string) => runAction(async () => {
-    const res = await apiFetch(`/api/v2/r/edi-documents/${id}/cancel`, {
-      method: 'POST', headers: getHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ reason }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) { const err = data.code ?? data.error ?? 'INTERNAL_ERROR'; safeError(err); return { ok: false, error: err, ...data }; }
-    if (isMounted.current && currentDoc?.doc_id === id) setCurrentDoc((prev) => (prev ? { ...prev, status: 'REJECTED', reject_reason: reason } : null));
-    return { ok: true, ...data };
-  }), [runAction, getHeaders, currentDoc, safeError]);
+    const p = `/api/v2/r/edi-documents/${id}/cancel`;
+    const b = JSON.stringify({ reason });
+    const s = JSON.stringify(['POST', p, b]);
+    if (!rejectRef.current || rejectRef.current.sig !== s) rejectRef.current = { sig: s, key: crypto.randomUUID() };
+    try {
+      const data = await v2Fetch<any>(p, { method: 'POST', headers: getHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': rejectRef.current.key }), body: b, companyId });
+      rejectRef.current = null;
+      if (isMounted.current && currentDoc?.doc_id === id) setCurrentDoc((prev) => (prev ? { ...prev, status: 'REJECTED', reject_reason: reason } : null));
+      return { ok: true, ...data };
+    } catch (err: any) { const e = err?.code ?? err?.message ?? 'INTERNAL_ERROR'; safeError(e); return { ok: false, error: e }; }
+  }), [runAction, getHeaders, currentDoc, safeError, companyId]);
 
   const reopen = useCallback(async (_id: string) => ({ ok: false, error: 'NOT_SUPPORTED' }), []);
 
@@ -156,11 +163,15 @@ export function useEdiDocuments(initialDocId?: string | null) {
     const fd = new FormData();
     fd.append('partner_id', partnerId);
     fd.append('file', file);
-    const res = await apiFetch('/api/v2/edi/documents/receive', { method: 'POST', headers: getHeaders(), body: fd });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) { const err = data.code ?? data.error ?? 'INTERNAL_ERROR'; safeError(err); return { ok: false, error: err, ...data }; }
-    return { ok: true, ...data };
-  }), [runAction, getHeaders, safeError]);
+    const p = '/api/v2/edi/documents/receive';
+    const s = JSON.stringify(['POST', p, partnerId, file?.name, file?.size, file?.lastModified]);
+    if (!uploadRef.current || uploadRef.current.sig !== s) uploadRef.current = { sig: s, key: crypto.randomUUID() };
+    try {
+      const data = await v2Fetch<any>(p, { method: 'POST', headers: getHeaders({ 'Idempotency-Key': uploadRef.current.key }), body: fd, companyId });
+      uploadRef.current = null;
+      return { ok: true, ...data };
+    } catch (err: any) { const e = err?.code ?? err?.message ?? 'INTERNAL_ERROR'; safeError(e); return { ok: false, error: e }; }
+  }), [runAction, getHeaders, safeError, companyId]);
 
   const downloadRaw = useCallback(async (id: string) => runAction(async () => {
     const rawId = currentDoc?.raw_file_id;

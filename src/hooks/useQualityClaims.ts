@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { v2List, v2Mutate } from "@/lib/v2/client";
@@ -22,6 +22,10 @@ export function useQualityClaims() {
   const { appUser } = useAuth();
   const [claims, setClaims] = useState<QualityClaim[]>([]);
   const [loading, setLoading] = useState(true);
+  const submitClaimRef = useRef<{ sig: string; key: string; claimNo: string } | null>(null);
+  const resolve1Ref = useRef<{ sig: string; key: string } | null>(null);
+  const resolve2Ref = useRef<{ sig: string; key: string } | null>(null);
+  const resolve3Ref = useRef<{ sig: string; key: string } | null>(null);
 
   const fetchClaims = useCallback(async () => {
     const cc = appUser?.company_code;
@@ -68,10 +72,15 @@ export function useQualityClaims() {
   }) => {
     const cc = appUser?.company_code || "COBIL-DEMO";
     try {
-      const claimNo = claimData.order_number
-        ? `${claimData.order_number}-${Date.now().toString(36).toUpperCase()}`
-        : `CLM-${Date.now().toString(36).toUpperCase()}`;
+      const sig = JSON.stringify(['POST', '/api/v2/r/quality-claims', claimData]);
+      if (!submitClaimRef.current || submitClaimRef.current.sig !== sig) {
+        const generatedNo = claimData.order_number
+          ? `${claimData.order_number}-${Date.now().toString(36).toUpperCase()}`
+          : `CLM-${Date.now().toString(36).toUpperCase()}`;
+        submitClaimRef.current = { sig, key: crypto.randomUUID(), claimNo: generatedNo };
+      }
 
+      const claimNo = submitClaimRef.current.claimNo;
       const defectDescription = `${claimData.item_name}: ${claimData.reason} (${claimData.defect_qty}개)`;
       const partyId =
         claimData.party_id ||
@@ -82,6 +91,7 @@ export function useQualityClaims() {
         "/api/v2/r/quality-claims",
         {
           method: "POST",
+          headers: { 'Idempotency-Key': submitClaimRef.current.key },
           body: JSON.stringify({
             claim_no: claimNo,
             claim_type: "CUSTOMER",
@@ -92,6 +102,7 @@ export function useQualityClaims() {
         }
       );
 
+      submitClaimRef.current = null;
       toast.success("품질 결함 클레임이 상신 접수되었습니다.");
       await fetchClaims();
       return true;
@@ -109,27 +120,45 @@ export function useQualityClaims() {
       let currentStatus = claim?.rawStatus || "RECEIVED";
 
       if (currentStatus === "RECEIVED") {
-        await v2Mutate(`/api/v2/r/quality-claims/${claimId}/transition`, {
+        const p1 = `/api/v2/r/quality-claims/${claimId}/transition`;
+        const b1 = JSON.stringify({ from: "RECEIVED", to: "INVESTIGATING" });
+        const s1 = JSON.stringify(['POST', p1, b1]);
+        if (!resolve1Ref.current || resolve1Ref.current.sig !== s1) resolve1Ref.current = { sig: s1, key: crypto.randomUUID() };
+        await v2Mutate(p1, {
           method: "POST",
-          body: JSON.stringify({ from: "RECEIVED", to: "INVESTIGATING" }),
+          headers: { 'Idempotency-Key': resolve1Ref.current.key },
+          body: b1,
           companyId: cc,
         });
+        resolve1Ref.current = null;
         currentStatus = "INVESTIGATING";
       }
       if (currentStatus === "INVESTIGATING") {
-        await v2Mutate(`/api/v2/r/quality-claims/${claimId}/transition`, {
+        const p2 = `/api/v2/r/quality-claims/${claimId}/transition`;
+        const b2 = JSON.stringify({ from: "INVESTIGATING", to: "ACCEPTED" });
+        const s2 = JSON.stringify(['POST', p2, b2]);
+        if (!resolve2Ref.current || resolve2Ref.current.sig !== s2) resolve2Ref.current = { sig: s2, key: crypto.randomUUID() };
+        await v2Mutate(p2, {
           method: "POST",
-          body: JSON.stringify({ from: "INVESTIGATING", to: "ACCEPTED" }),
+          headers: { 'Idempotency-Key': resolve2Ref.current.key },
+          body: b2,
           companyId: cc,
         });
+        resolve2Ref.current = null;
         currentStatus = "ACCEPTED";
       }
       if (currentStatus === "ACCEPTED" || currentStatus === "REJECTED") {
-        await v2Mutate(`/api/v2/r/quality-claims/${claimId}/transition`, {
+        const p3 = `/api/v2/r/quality-claims/${claimId}/transition`;
+        const b3 = JSON.stringify({ from: currentStatus, to: "RESOLVED" });
+        const s3 = JSON.stringify(['POST', p3, b3]);
+        if (!resolve3Ref.current || resolve3Ref.current.sig !== s3) resolve3Ref.current = { sig: s3, key: crypto.randomUUID() };
+        await v2Mutate(p3, {
           method: "POST",
-          body: JSON.stringify({ from: currentStatus, to: "RESOLVED" }),
+          headers: { 'Idempotency-Key': resolve3Ref.current.key },
+          body: b3,
           companyId: cc,
         });
+        resolve3Ref.current = null;
       }
 
       toast.success("본 품질 클레임이 성공적으로 해결 종결되었습니다.");

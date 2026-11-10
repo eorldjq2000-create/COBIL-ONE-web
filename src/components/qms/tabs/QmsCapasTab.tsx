@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { v2List, v2Mutate } from "@/lib/v2/client";
@@ -23,6 +23,8 @@ export function QmsCapasTab() {
   const [rootCause, setRootCause] = useState("");
   const [actionPlan, setActionPlan] = useState("");
   const [saving, setSaving] = useState(false);
+  const saveIdemRef = useRef<{ sig: string; key: string } | null>(null);
+  const transitionIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   const loadCapas = async () => {
     try {
@@ -45,14 +47,23 @@ export function QmsCapasTab() {
     if (!selectedCapa) return;
     setSaving(true);
     try {
-      const updated = await v2Mutate<CapaRow>(`/api/v2/r/capas/${selectedCapa.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          root_cause: rootCause,
-          action_plan: actionPlan,
-          row_version: selectedCapa.row_version ?? 1,
-        }),
+      const path = `/api/v2/r/capas/${selectedCapa.id}`;
+      const method = "PATCH";
+      const body = JSON.stringify({
+        root_cause: rootCause,
+        action_plan: actionPlan,
+        row_version: selectedCapa.row_version ?? 1,
       });
+      const sig = JSON.stringify([method, path, body]);
+      if (!saveIdemRef.current || saveIdemRef.current.sig !== sig) {
+        saveIdemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      const updated = await v2Mutate<CapaRow>(path, {
+        method,
+        headers: { "Idempotency-Key": saveIdemRef.current.key },
+        body,
+      });
+      saveIdemRef.current = null;
       toast.success(t("CAPA 저장 완료"));
       setSelectedCapa(updated);
       setCapas((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
@@ -68,13 +79,19 @@ export function QmsCapasTab() {
     if (!selectedCapa) return;
     setSaving(true);
     try {
-      const updated = await v2Mutate<CapaRow>(`/api/v2/r/capas/${selectedCapa.id}/transition`, {
-        method: "POST",
-        body: JSON.stringify({
-          from: selectedCapa.status,
-          to: target_status,
-        }),
+      const path = `/api/v2/r/capas/${selectedCapa.id}/transition`;
+      const method = "POST";
+      const body = JSON.stringify({ from: selectedCapa.status, to: target_status });
+      const sig = JSON.stringify([method, path, body]);
+      if (!transitionIdemRef.current || transitionIdemRef.current.sig !== sig) {
+        transitionIdemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      const updated = await v2Mutate<CapaRow>(path, {
+        method,
+        headers: { "Idempotency-Key": transitionIdemRef.current.key },
+        body,
       });
+      transitionIdemRef.current = null;
       toast.success(t("단계 변경 완료"));
       setSelectedCapa(updated);
       setCapas((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));

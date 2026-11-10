@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { X, CheckCircle, AlertTriangle, ShieldCheck } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { v2Mutate } from "@/lib/v2/client";
@@ -21,6 +21,7 @@ export function QmsConcessionModal({ isOpen, onClose, inspection, onSuccess }: Q
   const [overrideReason, setOverrideReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
 
   if (!isOpen || !inspection) return null;
 
@@ -44,13 +45,19 @@ export function QmsConcessionModal({ isOpen, onClose, inspection, onSuccess }: Q
     setError(null);
     try {
       const fromStatus = (inspection.status as string) || "IN_PROGRESS";
-      await v2Mutate(`/api/v2/r/quality-inspections/${inspectionId}/transition`, {
-        method: "POST",
-        body: JSON.stringify({
-          from: fromStatus,
-          to: "CONCESSION",
-        }),
+      const path = `/api/v2/r/quality-inspections/${inspectionId}/transition`;
+      const method = "POST";
+      const body = JSON.stringify({ from: fromStatus, to: "CONCESSION" });
+      const sig = JSON.stringify([method, path, body]);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        idemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      await v2Mutate(path, {
+        method,
+        headers: { "Idempotency-Key": idemRef.current.key },
+        body,
       });
+      idemRef.current = null;
 
       toast.success(t("특채 승인이 완료되었습니다."));
       if (onSuccess) onSuccess();
