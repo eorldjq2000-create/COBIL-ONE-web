@@ -1,8 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { HeadphonesIcon, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,84 +20,124 @@ export default function SupportContent() {
   const [content, setContent] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>('');
+
+  const companyId = appUser?.company_code || '';
+
+  const fetchTickets = useCallback(async () => {
+    if (!companyId) {
+      setIsLoading(false);
+      return;
+    }
+    try {
+      setIsLoading(true);
+      const res = await fetch('/api/v2/operations/support', {
+        headers: {
+          'Content-Type': 'application/json',
+          'x-company-id': companyId,
+        },
+      });
+      if (!res.ok) throw new Error('FETCH_FAILED');
+      const data = await res.json();
+      const list = Array.isArray(data.tickets) ? data.tickets : [];
+      const mapped = list.map((ticketItem: any) => ({
+        id: ticketItem.id,
+        ticket_no: ticketItem.ticket_no,
+        title: ticketItem.subject || ticketItem.title || '',
+        content: ticketItem.content || '',
+        status: ticketItem.status || 'OPEN',
+        reply: ticketItem.reply || null,
+        created_at: ticketItem.created_at,
+      }));
+      setTickets(mapped);
+    } catch (error) {
+      console.error('Failed to fetch tickets:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [companyId]);
 
   useEffect(() => {
-    if (!appUser?.uid) return;
+    fetchTickets();
+  }, [fetchTickets]);
 
-    const q = query(
-      collection(db, 'SupportTickets'),
-      where('uid', '==', appUser.uid)
-    );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetched: any[] = [];
-      snapshot.forEach((doc) => {
-        fetched.push({ id: doc.id, ...doc.data() });
-      });
-      
-      // 복합 인덱스 오류를 피하기 위해 클라이언트(메모리)에서 정렬
-      fetched.sort((a, b) => {
-        const timeA = a.created_at?.seconds ? a.created_at.seconds * 1000 : Date.now();
-        const timeB = b.created_at?.seconds ? b.created_at.seconds * 1000 : Date.now();
-        return timeB - timeA; // 내림차순
-      });
-
-      setTickets(fetched);
-      setIsLoading(false);
-    }, (error) => {
-      console.error('Failed to fetch tickets:', error);
-      setIsLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [appUser]);
+  const handleOpenModal = () => {
+    setIdempotencyKey(crypto.randomUUID());
+    setIsModalOpen(true);
+  };
 
   const handleSubmit = async () => {
     if (!title.trim() || !content.trim()) {
-      toast.error('제목과 내용을 모두 입력해주세요.');
+      toast.error(t('제목과 내용을 모두 입력해주세요.'));
       return;
     }
 
     setIsSubmitting(true);
+    const key = idempotencyKey || crypto.randomUUID();
+    if (!idempotencyKey) setIdempotencyKey(key);
+
     try {
-      await addDoc(collection(db, 'SupportTickets'), {
-        uid: appUser?.uid,
-        email: appUser?.email,
-        company_code: appUser?.company_code || null,
-        company_name: appUser?.company_name || null,
-        user_name: appUser?.user_name,
-        title,
-        content,
-        status: 'open',
-        reply: null,
-        created_at: serverTimestamp(),
+      const res = await fetch('/api/v2/operations/support', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-company-id': companyId,
+          'Idempotency-Key': key,
+        },
+        body: JSON.stringify({
+          subject: title.trim(),
+          content: content.trim(),
+          priority: 'MEDIUM',
+        }),
       });
-      toast.success('문의가 정상적으로 접수되었습니다.');
+
+      if (!res.ok) {
+        throw new Error('SUBMIT_FAILED');
+      }
+
+      toast.success(t('문의가 정상적으로 접수되었습니다.'));
       setIsModalOpen(false);
       setTitle('');
       setContent('');
+      setIdempotencyKey('');
+      await fetchTickets();
     } catch {
-      toast.error('문의 접수에 실패했습니다.');
+      toast.error(t('문의 접수에 실패했습니다.'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation(); // 아코디언 열림/닫힘 방지
+    e.stopPropagation();
     if (!(await confirm({ message: t('이 문의 내역을 정말 삭제하시겠습니까?'), danger: true }))) return;
-    
+
     try {
-      await deleteDoc(doc(db, 'SupportTickets', id));
-      toast.success('문의가 삭제되었습니다.');
+      const res = await fetch(`/api/v2/operations/support/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-company-id': companyId,
+          'Idempotency-Key': crypto.randomUUID(),
+        },
+      });
+
+      if (res.status === 404 || res.status === 405 || res.status === 501 || res.status === 503) {
+        toast.error(t('문의 삭제 기능은 서버 지원 준비 중입니다.'));
+        return;
+      }
+
+      if (!res.ok) throw new Error('DELETE_FAILED');
+      setTickets((prev) => prev.filter((ticketItem) => ticketItem.id !== id));
+      toast.success(t('문의가 삭제되었습니다.'));
       if (expandedId === id) setExpandedId(null);
     } catch {
-      toast.error('삭제 중 오류가 발생했습니다.');
+      toast.error(t('삭제 중 오류가 발생했습니다.'));
     }
   };
 
   const toggleExpand = (id: string) => {
-    setExpandedId(prev => prev === id ? null : id);
+    setExpandedId((prev) => (prev === id ? null : id));
   };
 
   return (
@@ -113,7 +151,7 @@ export default function SupportContent() {
           <p className="text-neutral-500 mt-2 font-medium">{t('1:1 문의사항을 남겨주시면 빠르고 정확하게 답변해 드립니다.')}</p>
         </div>
         <button
-          onClick={() => setIsModalOpen(true)}
+          onClick={handleOpenModal}
           className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl font-bold transition-colors shadow-lg shadow-blue-500/20"
         >
           <Plus className="w-5 h-5" />
@@ -129,13 +167,13 @@ export default function SupportContent() {
             {t('아직 접수하신 문의 내역이 없습니다.')}
           </div>
         ) : (
-          tickets.map((ticket) => (
+          tickets.map((ticketItem) => (
             <SupportTicketCard
-              key={ticket.id}
-              ticket={ticket}
-              isExpanded={expandedId === ticket.id}
-              onToggleExpand={() => toggleExpand(ticket.id)}
-              onDelete={(e) => handleDelete(e, ticket.id)}
+              key={ticketItem.id}
+              ticket={ticketItem}
+              isExpanded={expandedId === ticketItem.id}
+              onToggleExpand={() => toggleExpand(ticketItem.id)}
+              onDelete={(e) => handleDelete(e, ticketItem.id)}
             />
           ))
         )}
