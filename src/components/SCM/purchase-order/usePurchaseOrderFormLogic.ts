@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Client, POItem, ApprovalStep } from "@/hooks/usePurchaseOrders";
 import { useAuth } from "@/contexts/AuthContext";
 import { RankWeight, type RankType } from "@/constants/rankWeight";
 import type { Item } from "@/hooks/useItemTable";
 import { usePOCreditRisk } from "./usePOCreditRisk";
 import { apiFetch } from "@/lib/apiClient";
+import { v2Fetch } from "@/lib/v2/client";
 import { findContractPrice } from "@/lib/scm/priceMasterEngine";
 
 interface UsePurchaseOrderFormLogicProps {
@@ -33,12 +34,16 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
 
   const totalAmount = items.reduce((sum, item) => sum + item.qty * item.unit_price, 0);
   const creditRiskResult = usePOCreditRisk(selectedSupplierId, availableSuppliers, totalAmount);
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
+
+  const userCompanyCode = appUser?.company_code, userCompanyId = appUser?.company_id;
+  const userUid = appUser?.uid, userRank = appUser?.rank, userBranch = appUser?.branch, userRole = appUser?.role;
 
   useEffect(() => {
-    if (!appUser?.company_code && !appUser?.company_id) return;
+    if (!userCompanyCode && !userCompanyId) return;
     const fetchStaff = async () => {
       try {
-        const companyId = appUser.company_id || appUser.company_code;
+        const companyId = userCompanyId || userCompanyCode;
         const res = await apiFetch("/api/v2/hr/employees", {
           headers: companyId ? { "x-company-id": companyId } : undefined,
         });
@@ -52,10 +57,10 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
           branch: s.branch_id || s.branch || "",
           role: s.role || "staff",
         })).filter((s: any) => {
-          if (s.id === appUser.uid) return false;
-          const staffRank = (s.rank as RankType) || "사원", userRank = (appUser.rank as RankType) || "사원";
+          if (s.id === userUid) return false;
+          const staffRank = (s.rank as RankType) || "사원", uRank = (userRank as RankType) || "사원";
           const isHQ = (RankWeight[staffRank] ?? 10) >= 50 || s.role === "master";
-          const isSameBranch = s.branch === appUser.branch && (RankWeight[staffRank] ?? 10) >= (RankWeight[userRank] ?? 10);
+          const isSameBranch = s.branch === userBranch && (RankWeight[staffRank] ?? 10) >= (RankWeight[uRank] ?? 10);
           return isHQ || isSameBranch;
         });
         setAvailableStaff(staff);
@@ -64,7 +69,7 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
       }
     };
     fetchStaff();
-  }, [appUser]);
+  }, [userCompanyCode, userCompanyId, userUid, userRank, userBranch, userRole]);
 
   const handleItemChange = (index: number, field: keyof POItem, value: string | number) => {
     const updated = [...items];
@@ -137,22 +142,28 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
         return { uid: s?.id || uid, name: s?.user_name || "이름 없음", rank: s?.rank || "사원", status: "PENDING" };
       });
 
-      const companyId = appUser?.company_id || appUser?.company_code;
-      const res = await apiFetch("/api/v2/d/purchase-orders", {
-        method: "POST",
-        headers: {
-          "Idempotency-Key": crypto.randomUUID(),
-          ...(companyId ? { "x-company-id": companyId } : {}),
-        },
-        body: JSON.stringify({
-          header: { supplier_id: selectedSupplierId, order_date: requestDate || new Date().toISOString().slice(0, 10), memo },
-          lines: items.map((item) => ({ item_id: item.item_id || item.sku_code || "ITEM-DEFAULT", quantity: item.qty, unit_price: item.unit_price })),
-        }),
+      const companyId = userCompanyId || userCompanyCode;
+      const bodyStr = JSON.stringify({
+        header: { supplier_id: selectedSupplierId, order_date: requestDate || new Date().toISOString().slice(0, 10), memo },
+        lines: items.map((item) => ({ item_id: item.item_id || item.sku_code || "ITEM-DEFAULT", quantity: item.qty, unit_price: item.unit_price })),
       });
-      if (res.ok) {
-        success = true;
-        setSuccessMessage("발주서가 성공적으로 등록되었습니다.");
+      const method = "POST";
+      const path = "/api/v2/d/purchase-orders";
+      const sig = JSON.stringify([method, path, bodyStr]);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        idemRef.current = { sig, key: crypto.randomUUID() };
       }
+      const headers = { "Idempotency-Key": idemRef.current.key, ...(companyId ? { "x-company-id": companyId } : {}) };
+      try {
+        await v2Fetch(path, { method, companyId: companyId || undefined, headers, body: bodyStr });
+      } catch (fetchErr: any) {
+        if (!fetchErr?.message?.includes("getAccessSession")) throw fetchErr;
+        const res = await apiFetch(path, { method, headers, body: bodyStr });
+        if (!res.ok) throw fetchErr;
+      }
+      idemRef.current = null;
+      success = true;
+      setSuccessMessage("발주서가 성공적으로 등록되었습니다.");
       if (onCreate) {
         const legacySuccess = await onCreate(selectedSupplierId, requestDate, memo, items, approvalLine);
         success = success || legacySuccess;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { toast } from "sonner";
 import { v2List, v2Mutate } from "@/lib/v2/client";
 
@@ -25,6 +25,8 @@ export interface ReturnOrder {
 export function useReturnProcessor() {
   const [returns, setReturns] = useState<ReturnOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const actIdemRef = useRef<{ sig: string; key: string } | null>(null);
+  const createIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   const fetchReturns = useCallback(async () => {
     try {
@@ -51,11 +53,20 @@ export function useReturnProcessor() {
   }, [fetchReturns]);
 
   const handleProcessReturn = async (returnId: string) => {
+    const method = "POST";
+    const path = `/api/v2/sales/returns/${encodeURIComponent(returnId)}/act`;
+    const body = JSON.stringify({ action: "CLOSE" });
+    const sig = JSON.stringify([method, path, body]);
+    if (!actIdemRef.current || actIdemRef.current.sig !== sig) {
+      actIdemRef.current = { sig, key: crypto.randomUUID() };
+    }
     try {
-      await v2Mutate(`/api/v2/sales/returns/${encodeURIComponent(returnId)}/act`, {
-        method: "POST",
-        body: JSON.stringify({ action: "CLOSE" }),
+      await v2Mutate(path, {
+        method,
+        headers: { "Idempotency-Key": actIdemRef.current.key },
+        body,
       });
+      actIdemRef.current = null;
       toast.success("반품이 성공적으로 종결 처리되었습니다.");
       await fetchReturns();
       return true;
@@ -75,20 +86,29 @@ export function useReturnProcessor() {
   }) => {
     try {
       const orderId = data.order_id || "00000000-0000-4000-8000-000000000000";
-      await v2Mutate("/api/v2/sales/returns", {
-        method: "POST",
-        body: JSON.stringify({
-          sales_order_id: orderId,
-          requested_on: new Date().toISOString().slice(0, 10),
-          lines: [
-            {
-              sales_order_line_id: data.item_id,
-              quantity: data.qty,
-              reason: data.reason || "입고 후 반품",
-            },
-          ],
-        }),
+      const method = "POST";
+      const path = "/api/v2/sales/returns";
+      const body = JSON.stringify({
+        sales_order_id: orderId,
+        requested_on: new Date().toISOString().slice(0, 10),
+        lines: [
+          {
+            sales_order_line_id: data.item_id,
+            quantity: data.qty,
+            reason: data.reason || "입고 후 반품",
+          },
+        ],
       });
+      const sig = JSON.stringify([method, path, body]);
+      if (!createIdemRef.current || createIdemRef.current.sig !== sig) {
+        createIdemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      await v2Mutate(path, {
+        method,
+        headers: { "Idempotency-Key": createIdemRef.current.key },
+        body,
+      });
+      createIdemRef.current = null;
       toast.success("입고 후 반품이 성공적으로 등록되었습니다.");
       await fetchReturns();
       return true;
