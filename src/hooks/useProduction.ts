@@ -30,6 +30,7 @@ export function useProduction() {
   const switchTab = (t: string) => router.push(`/production?tab=${t}`, { scroll: false });
 
   const [warehouses, setWarehouses] = useState<{ id: string; list_name: string; name?: string; branch_id?: string }[]>([]);
+  const [snapshotData, setSnapshotData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   // 생산지시 현황 필터
@@ -51,6 +52,7 @@ export function useProduction() {
         setWarehouses(data.warehouses);
         bomMgmt.setBoms(data.boms);
         orderMgmt.setOrders(data.orders);
+        setSnapshotData(data.snapshotData);
       }
     } catch (err) {
       console.error('Production loadAll error:', err);
@@ -165,6 +167,6 @@ export function useProduction() {
     downloadOrdersExcel: orderMgmt.downloadOrdersExcel,
     filteredBoms,
     myBranch,
-    snapshotData: undefined,
+    snapshotData,
   };
 }
