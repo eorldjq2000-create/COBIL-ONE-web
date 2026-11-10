@@ -5,6 +5,7 @@ import { Home, BarChart } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
 import { getErpModules } from '@/data/erpModules'
 import { getErpCategories } from '@/data/erpModules/categories'
 import { ErpModuleDef } from '@/data/erpModules/types'
@@ -12,6 +13,29 @@ import { NavItem } from './SidebarNavItem'
 import { SidebarErpSection } from './SidebarErpSection'
 import { SidebarFooterNav } from './SidebarFooterNav'
 import { findActiveCategory, isSubItemActive as checkSubItemActive } from '@/data/erpModules/activeCategory'
+
+function isGroupEnabled(catKey: string, grpKey: string, isModuleEnabled: (id: string) => boolean): boolean {
+  if (catKey === 'cat-management') return isModuleEnabled('D')
+  if (catKey === 'cat-finance') return isModuleEnabled('F')
+  if (catKey === 'cat-hr') return isModuleEnabled('H')
+  if (catKey === 'cat-approval') return isModuleEnabled('A')
+  if (catKey === 'cat-collab') return isModuleEnabled('G')
+  if (catKey === 'cat-sales-purchase') {
+    if (grpKey === 'sales') return isModuleEnabled('S')
+    if (grpKey === 'purchase') return isModuleEnabled('P')
+    if (grpKey === 'trade') return isModuleEnabled('T')
+    if (grpKey === 'clients') return isModuleEnabled('S') || isModuleEnabled('I')
+  }
+  if (catKey === 'cat-inventory') {
+    if (grpKey === 'inventory') return isModuleEnabled('I')
+    if (grpKey === 'operations') return isModuleEnabled('L')
+  }
+  if (catKey === 'cat-production') {
+    if (grpKey === 'quality') return isModuleEnabled('Q')
+    return isModuleEnabled('N')
+  }
+  return true
+}
 
 interface SidebarMenuListProps {
   appUser: any; pathname: string; onClose: () => void; lists: any[]; hasListPermission: boolean
@@ -34,6 +58,7 @@ export default function SidebarMenuList(props: SidebarMenuListProps) {
     setExpandedErpModule, globalMenus, setUpgradeFeature, handleLogout
   } = props
   const { t } = useLanguage()
+  const { isModuleEnabled } = useFeatureFlags()
   const searchParams = useSearchParams()
   const activeTab = searchParams?.get('tab') || null
 
@@ -49,8 +74,32 @@ export default function SidebarMenuList(props: SidebarMenuListProps) {
 
   const isSubItemActive = (subHref: string) => checkSubItemActive(subHref, pathname, activeTab)
 
-  const erpModules = React.useMemo(() => getErpModules(t, hasModule), [t, hasModule])
-  const categories = React.useMemo(() => getErpCategories(t, hasModule), [t, hasModule])
+  const rawErpModules = React.useMemo(() => getErpModules(t, hasModule), [t, hasModule])
+  const rawCategories = React.useMemo(() => getErpCategories(t, hasModule), [t, hasModule])
+
+  const categories = React.useMemo(() => {
+    return rawCategories
+      .map(cat => ({
+        ...cat,
+        groups: cat.groups.filter(grp => isGroupEnabled(cat.key, grp.key, isModuleEnabled))
+      }))
+      .filter(cat => cat.groups.length > 0)
+  }, [rawCategories, isModuleEnabled])
+
+  const erpModules = React.useMemo(() => {
+    return rawErpModules.filter(mod => {
+      const k = mod.key
+      if (k === 'finance') return isModuleEnabled('F')
+      if (k === 'hr') return isModuleEnabled('H')
+      if (k === 'approval') return isModuleEnabled('A')
+      if (k === 'collaboration') return isModuleEnabled('G')
+      if (k === 'sales') return isModuleEnabled('S')
+      if (k === 'scm') return isModuleEnabled('P') || isModuleEnabled('L') || isModuleEnabled('T')
+      if (k === 'warehouse') return isModuleEnabled('I')
+      if (k === 'production') return isModuleEnabled('N') || isModuleEnabled('Q')
+      return true
+    })
+  }, [rawErpModules, isModuleEnabled])
 
   const modulesByKey = React.useMemo(() => {
     const map: Record<string, ErpModuleDef> = {}
@@ -67,7 +116,6 @@ export default function SidebarMenuList(props: SidebarMenuListProps) {
 
   useEffect(() => {
     const active = findActiveCategory(categoriesRef.current, pathname, activeTab)
-
     if (active) {
       const cKey = active.categoryKey
       const gKey = active.groupKey
@@ -80,13 +128,8 @@ export default function SidebarMenuList(props: SidebarMenuListProps) {
     }
   }, [pathname, activeTab])
 
-  const onLockClick = (featureName: string) => {
-    setUpgradeFeature(featureName)
-  }
-
-  const handleLockedMenuClick = () => {
-    toast.error(t('msg.noMenuAccess'))
-  }
+  const onLockClick = (featureName: string) => { setUpgradeFeature(featureName) }
+  const handleLockedMenuClick = () => { toast.error(t('msg.noMenuAccess')) }
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -98,13 +141,15 @@ export default function SidebarMenuList(props: SidebarMenuListProps) {
           pathname={pathname} 
           onClose={onClose} 
         />
-        <NavItem 
-          href="/analytics" 
-          icon={BarChart} 
-          label={t('nav.analytics') || '경영 종합 분석'} 
-          pathname={pathname} 
-          onClose={onClose} 
-        />
+        {isModuleEnabled('D') && (
+          <NavItem 
+            href="/analytics" 
+            icon={BarChart} 
+            label={t('nav.analytics') || '경영 종합 분석'} 
+            pathname={pathname} 
+            onClose={onClose} 
+          />
+        )}
 
         {isApprovedUser && (
           <SidebarErpSection

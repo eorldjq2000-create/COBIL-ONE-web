@@ -6,6 +6,7 @@ export const POST = defineRoute({
   method: 'POST',
   action: 'create',
   resourceType: 'sales_order',
+  module: 'S',
   schema: CreateSalesOrderSchema,
   successStatus: 201,
   handler: async (ctx) => {
