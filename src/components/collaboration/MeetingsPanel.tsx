@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { z } from 'zod';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -27,13 +27,19 @@ export default function MeetingsPanel() {
   const realtimeError = useV2Realtime(scope.ready ? scope.context.companyId : null, ['meeting'], list.refetch);
   const [title, setTitle] = useState('');
   const [failed, setFailed] = useState(false);
+  const createKeyRef = useRef(crypto.randomUUID());
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const value = titleSchema.safeParse(title);
     if (!value.success || !scope.ready || write.loading) return;
     setFailed(false);
     try {
-      await write.mutate({ title: value.data, calendar_event_id: null, minutes: null });
+      await write.mutate(
+        { title: value.data, calendar_event_id: null, minutes: null },
+        { headers: { 'Idempotency-Key': createKeyRef.current } }
+      );
+      createKeyRef.current = crypto.randomUUID();
       setTitle('');
       await list.refetch();
     } catch { setFailed(true); }
