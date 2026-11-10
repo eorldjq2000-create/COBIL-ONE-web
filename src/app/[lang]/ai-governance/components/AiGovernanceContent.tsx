@@ -4,59 +4,49 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ShieldCheck, Coins, Activity, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { v2Fetch } from '@/lib/v2/client';
 
 interface AiUsageData {
   balance: number;
   currentMonth: string;
-  monthlyUsageByFeature: {
-    summarize: number;
-    ai_advanced: number;
-    journal_ocr: number;
-    card_ocr: number;
-    total: number;
-  };
-  recentLogs: Array<{
-    id: string;
-    feature: string;
-    tokens: number;
-    uid: string;
-    userName: string;
-    created_at: string | null;
-    month: string;
-    meta?: Record<string, string> | null;
-  }>;
+  monthlyUsageByFeature: { summarize: number; ai_advanced: number; journal_ocr: number; card_ocr: number; total: number };
+  recentLogs: Array<{ id: string; feature: string; tokens: number; uid?: string; userName: string; created_at: string | null; month: string; meta?: Record<string, string> | null }>;
   isCompanyWide: boolean;
 }
 
 export default function AiGovernanceContent() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyCode = appUser?.company_code;
   const [data, setData] = useState<AiUsageData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    fetch('/api/ai/usage')
-      .then((res) => (res.ok ? res.json() : null))
+    v2Fetch<AiUsageData | any>('/api/v2/ai/usage', { companyId: companyCode || undefined })
       .then((resData) => {
-        if (active && resData) setData(resData);
+        if (!active || !resData) return;
+        const normalized: AiUsageData = {
+          balance: typeof resData.balance === 'number' ? resData.balance : 10000,
+          currentMonth: resData.currentMonth || new Date().toISOString().slice(0, 7),
+          monthlyUsageByFeature: resData.monthlyUsageByFeature || {
+            summarize: 0, ai_advanced: 0, journal_ocr: 0, card_ocr: 0,
+            total: Number(resData.total_input_tokens || 0) + Number(resData.total_output_tokens || 0),
+          },
+          recentLogs: Array.isArray(resData.recentLogs) ? resData.recentLogs : [],
+          isCompanyWide: resData.isCompanyWide ?? true,
+        };
+        setData(normalized);
       })
       .catch((err) => console.error('Failed to load AI usage', err))
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [companyCode]);
 
   const getFeatureLabel = (feature: string) => {
-    switch (feature) {
-      case 'summarize': return t('스마트 요약');
-      case 'ai_advanced': return t('지능형 AI');
-      case 'journal_ocr': return t('영수증 전표 OCR');
-      case 'card_ocr': return t('명함 OCR');
-      default: return feature;
-    }
+    const map: Record<string, string> = { summarize: t('스마트 요약'), ai_advanced: t('지능형 AI'), journal_ocr: t('영수증 전표 OCR'), card_ocr: t('명함 OCR') };
+    return map[feature] || feature;
   };
 
   const formatNum = (n: number) => new Intl.NumberFormat('ko-KR').format(n);
