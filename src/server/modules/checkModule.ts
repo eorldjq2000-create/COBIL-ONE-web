@@ -13,7 +13,13 @@ export async function assertModuleEnabled(
   companyId: string,
   moduleId: string
 ): Promise<void> {
-  const enabled = await isModuleEnabled(client, companyId, moduleId);
+  let enabled: boolean;
+  try {
+    enabled = await isModuleEnabled(client, companyId, moduleId);
+  } catch (err: any) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(503, 'MODULE_CHECK_FAILED', '모듈 활성화 여부를 확인할 수 없습니다');
+  }
   if (!enabled) {
     throw new HttpError(403, 'MODULE_DISABLED', '비활성화된 모듈입니다');
   }

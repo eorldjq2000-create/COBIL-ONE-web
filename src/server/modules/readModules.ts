@@ -30,10 +30,12 @@ export async function readCompanyModules(
       }
     }
   } catch (err: any) {
-    // 마이그레이션 미적용 또는 테이블 부재(42P01) 시 안전하게 기본값 폴백
-    if (err?.code !== '42P01') {
-      // 기타 DB 에러 시에도 기본 플래그 유지
+    // 마이그레이션 미적용 또는 테이블 부재(42P01) 시에만 안전하게 기본값(전부 켜짐) 반환
+    if (err?.code === '42P01') {
+      return flags;
     }
+    // 그 밖의 모든 DB 에러는 fail-open을 방지하기 위해 상위로 throw
+    throw err;
   }
   return flags;
 }

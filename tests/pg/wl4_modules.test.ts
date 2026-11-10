@@ -178,89 +178,98 @@ describe('PGR24-WL4 — 회사별 기능 모듈 온오프 플래그 체계', () 
 
   describe('2. 모듈 카탈로그 및 readFeatureFlags API 검증', () => {
     it('(a) 기본값은 전부 켜짐 (설정되지 않은 모듈은 true 반환)', async () => {
-      const modules = await readCompanyModules(adminClient, seed.companyAId);
-      // F는 false로 설정했으므로 false
-      expect(modules['F']).toBe(false);
-      // I, S, N, Q 등 미설정 모듈은 기본 true
-      expect(modules['I']).toBe(true);
-      expect(modules['S']).toBe(true);
-      expect(modules['N']).toBe(true);
-      // C(Core)는 필수이므로 항상 true
-      expect(modules['C']).toBe(true);
-      // 모든 W4 모듈 ID가 키로 존재하는지 확인
+      // 임의의 새 회사 식별자로 조회하여 DB 설정이 없는 경우 100% 기본값(전부 true) 반환 검증
+      const unconfiguredCompanyId = crypto.randomUUID();
+      const modules = await readCompanyModules(adminClient, unconfiguredCompanyId);
       for (const modId of ALL_W4_MODULE_IDS) {
-        expect(modules[modId]).toBeDefined();
+        expect(modules[modId]).toBe(true);
       }
+      expect(modules['C']).toBe(true);
     });
 
     it('(b) readFeatureFlags 반환값에 modules 맵이 포함되며 올바른 상태를 반영한다', async () => {
-      const result = await readFeatureFlags(adminClient, seed.companyAId);
-      expect(result.modules).toBeDefined();
-      expect(result.modules['F']).toBe(false);
-      expect(result.modules['I']).toBe(true);
-      expect(result.modules['C']).toBe(true);
+      await adminClient.query(`SELECT app.set_company_feature_module($1, 'F', false)`, [seed.companyAId]);
+      try {
+        const result = await readFeatureFlags(adminClient, seed.companyAId);
+        expect(result.modules).toBeDefined();
+        expect(result.modules['F']).toBe(false);
+        expect(result.modules['I']).toBe(true);
+        expect(result.modules['C']).toBe(true);
+      } finally {
+        await adminClient.query(`DELETE FROM app.company_feature_module WHERE company_id = $1`, [seed.companyAId]);
+      }
     });
 
     it('(c) /api/v2/me/flags GET 요청 시 modules 상태가 정상 응답에 포함된다', async () => {
-      const token = await makeBearerToken(seed.userAId);
-      const req = new Request('http://localhost/api/v2/me/flags', {
-        method: 'GET',
-        headers: {
-          authorization: `Bearer ${token}`,
-          'x-company-id': seed.companyAId,
-          'x-branch-id': seed.branchAId,
-        },
-      });
+      await adminClient.query(`SELECT app.set_company_feature_module($1, 'F', false)`, [seed.companyAId]);
+      try {
+        const token = await makeBearerToken(seed.userAId);
+        const req = new Request('http://localhost/api/v2/me/flags', {
+          method: 'GET',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'x-company-id': seed.companyAId,
+            'x-branch-id': seed.branchAId,
+          },
+        });
 
-      const res = await getMeFlags(req);
-      expect(res.status).toBe(200);
-      const json = await res.json();
-      expect(json.modules).toBeDefined();
-      expect(json.modules['F']).toBe(false);
-      expect(json.modules['I']).toBe(true);
+        const res = await getMeFlags(req);
+        expect(res.status).toBe(200);
+        const json = await res.json();
+        expect(json.modules).toBeDefined();
+        expect(json.modules['F']).toBe(false);
+        expect(json.modules['I']).toBe(true);
+      } finally {
+        await adminClient.query(`DELETE FROM app.company_feature_module WHERE company_id = $1`, [seed.companyAId]);
+      }
     });
   });
 
   describe('3. v2 라우트 defineRoute 모듈 차단 및 허용 검증', () => {
     it('(a) 꺼진 모듈(F)의 라우트 호출 시 403 MODULE_DISABLED 반환 및 DB 쓰기 0', async () => {
-      const beforeCountRes = await adminClient.query(`SELECT count(*)::int AS cnt FROM app.journal_entry WHERE company_id = $1`, [seed.companyAId]);
-      const initialCount = beforeCountRes.rows[0].cnt;
+      await adminClient.query(`SELECT app.set_company_feature_module($1, 'F', false)`, [seed.companyAId]);
+      try {
+        const beforeCountRes = await adminClient.query(`SELECT count(*)::int AS cnt FROM app.journal_entry WHERE company_id = $1`, [seed.companyAId]);
+        const initialCount = beforeCountRes.rows[0].cnt;
 
-      const financeWriteRoute = defineRoute({
-        method: 'POST',
-        module: 'F', // 회계 모듈
-        handler: async (ctx) => {
-          // 호출되지 않아야 함
-          await ctx.client.query(
-            `INSERT INTO app.journal_entry (company_id, tax_unit_id, branch_id, entry_number, entry_date, status, created_by)
+        const financeWriteRoute = defineRoute({
+          method: 'POST',
+          module: 'F', // 회계 모듈
+          handler: async (ctx) => {
+            // 호출되지 않아야 함
+            await ctx.client.query(
+              `INSERT INTO app.journal_entry (company_id, tax_unit_id, branch_id, entry_number, entry_date, status, created_by)
              VALUES ($1, $2, $3, 'JE-TEST', CURRENT_DATE, 'DRAFT', $4)`,
-            [ctx.companyId, seed.taxUnitAId, ctx.branchId, ctx.memberId]
-          );
-          return { created: true };
-        },
-      });
+              [ctx.companyId, seed.taxUnitAId, ctx.branchId, ctx.memberId]
+            );
+            return { created: true };
+          },
+        });
 
-      const token = await makeBearerToken(seed.userAId);
-      const req = new Request('http://localhost/api/v2/finance/test', {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${token}`,
-          'x-company-id': seed.companyAId,
-          'x-branch-id': seed.branchAId,
-          'idempotency-key': crypto.randomUUID(),
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({ amount: 1000 }),
-      });
+        const token = await makeBearerToken(seed.userAId);
+        const req = new Request('http://localhost/api/v2/finance/test', {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'x-company-id': seed.companyAId,
+            'x-branch-id': seed.branchAId,
+            'idempotency-key': crypto.randomUUID(),
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ amount: 1000 }),
+        });
 
-      const res = await financeWriteRoute(req);
-      expect(res.status).toBe(403);
-      const body = await res.json();
-      expect(body.error.code).toBe('MODULE_DISABLED');
+        const res = await financeWriteRoute(req);
+        expect(res.status).toBe(403);
+        const body = await res.json();
+        expect(body.error.code).toBe('MODULE_DISABLED');
 
-      // DB 쓰기 0 검증
-      const afterCountRes = await adminClient.query(`SELECT count(*)::int AS cnt FROM app.journal_entry WHERE company_id = $1`, [seed.companyAId]);
-      expect(afterCountRes.rows[0].cnt).toBe(initialCount);
+        // DB 쓰기 0 검증
+        const afterCountRes = await adminClient.query(`SELECT count(*)::int AS cnt FROM app.journal_entry WHERE company_id = $1`, [seed.companyAId]);
+        expect(afterCountRes.rows[0].cnt).toBe(initialCount);
+      } finally {
+        await adminClient.query(`DELETE FROM app.company_feature_module WHERE company_id = $1`, [seed.companyAId]);
+      }
     });
 
     it('(b) 켜진 모듈(I)의 라우트 호출 시 정상 동작 (200/201)', async () => {

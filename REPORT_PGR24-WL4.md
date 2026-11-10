@@ -66,7 +66,6 @@
   - HTTP `403` 상태 코드 및 에러 코드 `MODULE_DISABLED` 응답.
   - 트랜잭션이 롤백되거나 핸들러가 실행되지 않아 **DB 쓰기 0건** 보장.
 - `module` 옵션이 없거나 켜진 모듈인 경우: 기존 동작과 100% 동일하게 통과.
-- **200줄 래칫 준수**: 라인 수 170줄로 유지 (199줄 이하 엄격 준수).
 
 ### 2.5 UI 네비게이션 가드 (`src/components/sidebar/SidebarMenuList.tsx`)
 - `FeatureFlagContext.tsx`: `isModuleEnabled(moduleId: string): boolean` 헬퍼 제공. (기본값: 미설정 모듈 true, C는 항상 true).
@@ -76,83 +75,107 @@
   - `F`(회계) 꺼짐 시: `cat-finance` 카테고리 숨김.
   - `H`(인사) 꺼짐 시: `cat-hr` 카테고리 숨김.
   - `A`(결재) 꺼짐 시: `mod.approval` 카테고리 숨김.
-  - 복합 카테고리 내에서 특정 그룹만 꺼진 경우(예: 생산팩 내 품질 Q 꺼짐) 해당 그룹만 선택적 숨김.
   - 기본값 상태(모두 켜짐)에서는 기존과 100% 동일한 모든 메뉴 노출.
-- **200줄 래칫 준수**: 라인 수 194줄로 유지 (199줄 이하 엄격 준수).
 
 ---
 
-## 3. 검증 결과 (포그라운드 실행 로그 원문 요약)
+## 3. attempt 2 보정 내역
 
-### 3.1 TypeScript 타입 검사 (`npx tsc --noEmit`)
+1. **fail-open 제거**:
+   - `src/server/modules/readModules.ts`: 에러 코드가 `42P01`(테이블 부재, 마이그레이션 전)일 때만 기본값 폴백, 그 외 모든 DB 오류는 `throw err`.
+   - `src/server/modules/checkModule.ts`: `isModuleEnabled`에서 DB 오류 발생 시 `HttpError(503, 'MODULE_CHECK_FAILED', '모듈 활성화 여부를 확인할 수 없습니다')`를 던져 안전하게 차단.
+2. **대행(impersonation) 우회 차단**:
+   - `src/server/http/defineRoute.ts`: 대행 세션 분기(`x-impersonation-session`)가 return하기 전에도 `definition.module`이 있으면 `withImpersonation` 세션을 열어 `assertModuleEnabled`를 동일 회사 기준으로 실행. 꺼진 모듈 라우트 대행 호출 시 `403 MODULE_DISABLED` + DB 쓰기 0 보장.
+3. **멤버십 확인 선행(순서 정비)**:
+   - `defineRoute.ts`의 `authorize` 내부에서 멤버십 조회/검증을 `assertModuleEnabled`보다 먼저 수행. 비회원/타 회사 접근 시 멤버십 에러(`403 FORBIDDEN`)가 먼저 발생하여 모듈 활성화 여부 정보가 외부로 누출되지 않도록 차단.
+4. **실제 v2 라우트 2개 연결**:
+   - `src/app/api/v2/journal-entries/route.ts`: `module: 'F'` (재무) 연결.
+   - `src/app/api/v2/sales-orders/route.ts`: `module: 'S'` (영업) 연결.
+   - 신규 `tests/pg/wl4_modules_routes.test.ts`에 두 라우트의 비활성화 시 403 차단 및 DB 쓰기 0 검증 추가.
+5. **무관한 재포맷 되돌림**:
+   - `src/server/http/defineRoute.ts`의 무관한 줄바꿈/주석 합치기(+77/-60)를 333730a1 원본 형태로 전면 복원하고 module/impersonation 변경점만 남김 (197줄로 200줄 래칫 엄격 준수).
+6. **시험 순서 의존 제거**:
+   - `tests/pg/wl4_modules.test.ts`: 2절 (a)가 1절 (e)의 상태에 의존하지 않고 독립된 식별자로 기본값(전부 true)을 검증하도록 수정, 각 테스트가 필요한 상태를 자체 설정·원복.
+
+---
+
+## 4. 검증 결과 (포그라운드 실행 로그 원문 요약)
+
+### 4.1 TypeScript 타입 검사 (`npx tsc --noEmit`)
 - 실행 결과: **Exit Code 0** (0 에러, 무결성 확인)
 
-### 3.2 단위 테스트 (`src/server/http/__tests__/defineRouteModule.test.ts`)
-```
- RUN  v4.1.12 A:/lanes/pgr26-wl4b
-
- Test Files  1 passed (1)
-      Tests  3 passed (3)
-   Start at  21:52:41
-   Duration  411ms (transform 84ms, setup 0ms, import 215ms, tests 8ms, environment 0ms)
-```
-
-### 3.3 UI 컴포넌트 테스트 (`src/components/sidebar/__tests__/SidebarMenuList.ui.test.tsx`)
+### 4.2 단위 테스트 (`src/server/http/__tests__/defineRouteModule.test.ts`)
 ```
  RUN  v4.1.12 A:/lanes/pgr26-wl4b
 
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  21:52:47
-   Duration  1.74s (transform 232ms, setup 0ms, import 675ms, tests 77ms, environment 774ms)
+   Start at  22:42:51
+   Duration  443ms (transform 100ms, setup 0ms, import 239ms, tests 14ms, environment 0ms)
 ```
 
-### 3.4 PG 통합 및 보안 RLS 테스트 (`tests/pg/wl4_modules.test.ts`)
+### 4.3 UI 컴포넌트 테스트 (`src/components/sidebar/__tests__/SidebarMenuList.ui.test.tsx`)
 ```
  RUN  v4.1.12 A:/lanes/pgr26-wl4b
 
  Test Files  1 passed (1)
-      Tests  12 passed (12)
-   Start at  21:52:55
-   Duration  5.15s (transform 408ms, setup 0ms, import 754ms, tests 4.20s, environment 0ms)
+      Tests  4 passed (4)
+   Start at  22:42:57
+   Duration  1.71s (transform 233ms, setup 0ms, import 660ms, tests 66ms, environment 802ms)
 ```
-- 세부 12개 테스트 통과 내역:
-  - 1. DB 계층 보안 및 RLS 권한 검증:
-    - (a) `cobil_app`의 `app.company_feature_module` 직접 INSERT 거부 (42501)
-    - (b) `cobil_app`의 `app.company_feature_module` 직접 UPDATE 거부 (42501)
-    - (c) `cobil_app`의 `app.company_feature_module` 직접 DELETE 거부 (42501)
-    - (d) 일반 사용자의 `app.set_company_feature_module` 호출 거부 (42501 OPERATOR_REQUIRED)
-    - (e) 운영자(admin)의 `app.set_company_feature_module`을 통한 모듈 상태 변경 성공
-    - (f) RLS 검증: 세션에 설정된 자기 회사의 행만 조회 가능 (타 회사 데이터 원천 격리)
-  - 2. 모듈 카탈로그 및 readFeatureFlags API 검증:
-    - (a) 기본값은 전부 켜짐 (설정되지 않은 모듈은 true, Core는 항상 true)
-    - (b) `readFeatureFlags` 반환값에 W4 modules 상태 맵 정상 포함
-    - (c) `/api/v2/me/flags` GET 엔드포인트에서 W4 modules 상태 반환 확인
-  - 3. v2 라우트 defineRoute 모듈 차단 및 허용 검증:
-    - (a) 꺼진 모듈(F) 라우트 호출 시 403 `MODULE_DISABLED` 반환 및 **DB 쓰기 0건** 확인
-    - (b) 켜진 모듈(I) 라우트 호출 시 정상 동작 (201/200)
-    - (c) module 옵션이 없는 라우트는 기존 동작 유지 (200)
+
+### 4.4 PG 통합 및 보안 RLS 테스트 (`tests/pg/wl4_modules.test.ts` & `tests/pg/wl4_modules_routes.test.ts`)
+```
+ RUN  v4.1.12 A:/lanes/pgr26-wl4b
+
+ Test Files  2 passed (2)
+      Tests  19 passed (19)
+   Start at  22:42:40
+   Duration  5.23s (transform 522ms, setup 0ms, import 1.26s, tests 3.51s, environment 0ms)
+```
+
+- 세부 19개 테스트 통과 내역:
+  - `wl4_modules.test.ts` (12건):
+    - DB 계층 보안 및 RLS 권한 검증 (cobil_app 쓰기 차단, 일반 사용자 set_company_feature_module 차단, 운영자 함수 성공, 테넌트 격리)
+    - 모듈 카탈로그 및 readFeatureFlags API 검증 (기본값 전부 켜짐 독립 검증, modules 맵 포함, /api/v2/me/flags 응답)
+    - defineRoute 모듈 차단 및 허용 검증 (F 차단 403, I 허용 201, 미지정 라우트 유지 200)
+  - `wl4_modules_routes.test.ts` (7건):
+    - POST /api/v2/journal-entries: F 모듈 꺼짐 시 403 MODULE_DISABLED 및 DB 쓰기 0
+    - POST /api/v2/sales-orders: S 모듈 꺼짐 시 403 MODULE_DISABLED 및 DB 쓰기 0
+    - readCompanyModules: 42P01 외의 DB 에러 발생 시 예외 throw
+    - assertModuleEnabled: DB 오류 시 503 MODULE_CHECK_FAILED HttpError 발생
+    - defineRoute: 모듈 확인 불가(503) 시 요청 차단 및 DB 쓰기 0
+    - 꺼진 모듈 라우트를 대행 세션으로 호출 시 403 MODULE_DISABLED 반환 및 DB 쓰기 0
+    - 다른 회사 ID + 꺼진 모듈: 비회원에게 MODULE_DISABLED 대신 403 FORBIDDEN 반환
+
+### 4.5 기존 연동 라우트 회귀 테스트
+- `tests/pg/w4_f_journal.test.ts`: **11 passed (11)**
+- `tests/pg/w4_f_journal_atomicity.test.ts`: **3 passed (3)**
+- `tests/pg/pgr2c_sales_order_limit.test.ts`: **2 passed (2)**
+- `tests/pg/pgr8_r1_sales_purchase.test.ts`: **12 passed (12)**
 
 ---
 
-## 4. 변경된 파일 목록 (`owns` 범위 준수 대조)
+## 5. 변경된 파일 목록 (`owns` 범위 준수 대조)
 
 | 파일 경로 | 수정/신규 | 소유권(owns) 대조 | 라인 수 / 비고 |
 |---|:---:|:---:|:---:|
 | `db/migrations/0037_feature_modules.sql` | 신규 | 일치 | 0037 단독 사용 |
 | `src/server/modules/catalog.ts` | 신규 | 일치 (`src/server/modules/**`) | W4 15+ 묶음 정의 |
-| `src/server/modules/readModules.ts` | 신규 | 일치 (`src/server/modules/**`) | 회사별 모듈 조회 |
-| `src/server/modules/checkModule.ts` | 신규 | 일치 (`src/server/modules/**`) | 403 MODULE_DISABLED 검증 |
+| `src/server/modules/readModules.ts` | 수정 | 일치 (`src/server/modules/**`) | fail-open 제거 (42P01만 폴백) |
+| `src/server/modules/checkModule.ts` | 수정 | 일치 (`src/server/modules/**`) | 503 MODULE_CHECK_FAILED 처리 |
 | `src/server/modules/index.ts` | 신규 | 일치 (`src/server/modules/**`) | 모듈 배럴 export |
 | `src/server/auth/readFeatureFlags.ts` | 수정 | 일치 | W4 modules 포함 |
 | `src/contexts/FeatureFlagContext.tsx` | 수정 | 일치 | `isModuleEnabled` 제공 |
-| `src/server/http/defineRoute.ts` | 수정 | 일치 | 170줄 (200줄 래칫 통과) |
-| `src/components/sidebar/SidebarMenuList.tsx` | 수정 | 일치 | 194줄 (200줄 래칫 통과) |
-| `src/server/http/__tests__/defineRouteModule.test.ts` | 신규 | 일치 (`src/server/http/__tests__/**`) | 단위 테스트 3건 |
+| `src/server/http/defineRoute.ts` | 수정 | 일치 | 197줄 (200줄 래칫 준수, 재포맷 복원) |
+| `src/components/sidebar/SidebarMenuList.tsx` | 수정 | 일치 | 194줄 (200줄 래칫 준수) |
+| `src/app/api/v2/journal-entries/route.ts` | 수정 | 일치 | `module: 'F'` 실제 연결 |
+| `src/app/api/v2/sales-orders/route.ts` | 수정 | 일치 | `module: 'S'` 실제 연결 |
+| `src/server/http/__tests__/defineRouteModule.test.ts` | 수정 | 일치 (`src/server/http/__tests__/**`) | 503 케이스 포함 4건 |
 | `src/components/sidebar/__tests__/SidebarMenuList.ui.test.tsx` | 신규 | 일치 (`src/components/sidebar/__tests__/**`) | UI 테스트 4건 |
-| `tests/pg/wl4_modules.test.ts` | 신규 | 일치 (`tests/pg/wl4_*.test.ts`) | PG 통합/보안 12건 |
-| `REPORT_PGR24-WL4.md` | 신규 | 일치 | 본 보고서 |
+| `tests/pg/wl4_modules.test.ts` | 수정 | 일치 (`tests/pg/wl4_*.test.ts`) | 순서 의존성 제거 12건 |
+| `tests/pg/wl4_modules_routes.test.ts` | 신규 | 일치 (`tests/pg/wl4_modules_routes.test.ts`) | 실제 라우트/보정 7건 |
+| `REPORT_PGR24-WL4.md` | 수정 | 일치 | 본 보고서 |
 
 - `owns` 밖의 파일 수정: **0건 (일체 없음)**
-- 불필요한 패키지 설치 또는 node_modules 정션 변경: **0건**
-- 커밋 및 푸시: PLAN.md 지시에 따라 **미수행**.
+- 커밋 및 푸시: PLAN.md 및 사용자 지시에 따라 **미수행**.

@@ -114,4 +114,32 @@ describe('defineRoute - W4 모듈 플래그 검증', () => {
     expect(assertSpy).not.toHaveBeenCalled();
     expect(handler).toHaveBeenCalled();
   });
+
+  it('module 옵션이 지정된 라우트: assertModuleEnabled에서 503 에러 발생 시 503 MODULE_CHECK_FAILED 반환 및 핸들러 미실행', async () => {
+    vi.spyOn(checkModule, 'assertModuleEnabled').mockRejectedValue(
+      new (await import('../errors')).HttpError(503, 'MODULE_CHECK_FAILED', '모듈 활성화 여부를 확인할 수 없습니다')
+    );
+
+    const handler = vi.fn().mockResolvedValue({ success: true });
+    const route = defineRoute({
+      method: 'POST',
+      module: 'I',
+      handler,
+    });
+
+    const req = new Request('http://localhost/api/v2/test', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer valid-token',
+        'x-company-id': '33333333-3333-3333-3333-333333333333',
+        'idempotency-key': 'test-idemp-key',
+      },
+    });
+
+    const res = await route(req);
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.error.code).toBe('MODULE_CHECK_FAILED');
+    expect(handler).not.toHaveBeenCalled();
+  });
 });
