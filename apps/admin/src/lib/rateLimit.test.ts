@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { checkRateLimit, _resetRateLimitStore } from './rateLimit';
 import * as rateLimitModule from './rateLimit';
+// 라우트의 실제 의존성 로딩을 요청 처리 제한 시간과 분리한다.
+import { POST as refundPOST } from '@/app/api/admin/refund/route';
 
-const mockReleaseRuleset = vi.fn();
-const mockBatchCommit = vi.fn();
-const mockGet = vi.fn();
+const { mockReleaseRuleset, mockBatchCommit, mockGet } = vi.hoisted(() => ({
+  mockReleaseRuleset: vi.fn(), mockBatchCommit: vi.fn(), mockGet: vi.fn(),
+}));
 
 vi.mock('@/lib/auth/verifyAdmin', () => ({
   verifyAdmin: vi.fn(),
@@ -114,12 +116,14 @@ describe('6~10: Route Rate Limiting Tests', () => {
   });
 
   it('7. 🔴 refund 한도 초과: 429, Firestore 쓰기 0회', async () => {
+    const started = performance.now();
     const { verifyAdmin } = await import('@/lib/auth/verifyAdmin');
     vi.mocked(verifyAdmin).mockResolvedValue({ uid: 'refund_uid', email: 'adm@cobil.kr', role: 'admin', sessionToken: 't', superAdmin: true } as any);
     for (let i = 0; i < 20; i++) await checkRateLimit('admin_refund_refund_uid', 20, 3600);
+    const prepared = performance.now();
 
-    const { POST: refundPOST } = await import('@/app/api/admin/refund/route');
     const res = await refundPOST(new Request('http://localhost:3000/api/admin/refund', { method: 'POST', body: JSON.stringify({ paymentId: 'p1' }) }));
+    if (process.env.CX_FLAKY_PROFILE) console.info(`CX_PROFILE refund prepare=${(prepared - started).toFixed(1)}ms request=${(performance.now() - prepared).toFixed(1)}ms`);
     expect(res.status).toBe(429);
     const body = await res.json();
     expect(body.error).toContain('RATE_LIMIT_EXCEEDED');
