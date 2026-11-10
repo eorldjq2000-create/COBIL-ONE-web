@@ -118,3 +118,64 @@ export async function cancelOrder(
 
   return updatedRes.rows[0];
 }
+
+export interface OrderCloseInput {
+  row_version: number;
+  reason?: string | null;
+}
+
+export async function closeOrder(
+  client: PoolClient,
+  companyId: string,
+  memberId: string,
+  orderId: string,
+  input: OrderCloseInput
+): Promise<{ id: string; status: string; row_version: number }> {
+  const poRes = await client.query<{
+    id: string;
+    status: string;
+    row_version: number;
+  }>(
+    `SELECT id, status, row_version
+     FROM app.purchase_order
+     WHERE company_id = $1 AND id = $2
+     FOR UPDATE`,
+    [companyId, orderId]
+  );
+
+  if (poRes.rows.length === 0) {
+    throw new HttpError(404, 'ORDER_NOT_FOUND', '해당 발주 문서를 찾을 수 없습니다');
+  }
+
+  const order = poRes.rows[0];
+  if (order.status === 'CANCELLED') {
+    throw new HttpError(400, 'ALREADY_CANCELLED', '이미 취소된 발주입니다');
+  }
+
+  if (order.status === 'RECEIVED') {
+    throw new HttpError(400, 'ALREADY_CLOSED', '이미 마감되었거나 완료된 발주입니다');
+  }
+
+  if (order.status === 'DRAFT') {
+    throw new HttpError(400, 'INVALID_STATUS', 'DRAFT 상태의 발주는 잔량 마감할 수 없습니다');
+  }
+
+  if (Number(order.row_version) !== Number(input.row_version)) {
+    throw new HttpError(409, 'VERSION_CONFLICT', '동시 수정 충돌이 발생했습니다');
+  }
+
+  const updatedRes = await client.query<{ id: string; status: string; row_version: number | string }>(
+    `UPDATE app.purchase_order
+     SET status = 'RECEIVED', row_version = row_version + 1, updated_at = clock_timestamp(), updated_by = $3
+     WHERE company_id = $1 AND id = $2
+     RETURNING id, status, row_version`,
+    [companyId, orderId, memberId]
+  );
+
+  const row = updatedRes.rows[0];
+  return {
+    id: row.id,
+    status: row.status,
+    row_version: Number(row.row_version),
+  };
+}
