@@ -30,7 +30,7 @@ export function PortalHeader() {
     return pathname.startsWith(href);
   };
 
-  const sellerName = me?.seller?.name || (me as any)?.company_name || t('코빌원');
+  const sellerName = me?.seller?.name || (me as any)?.company_name || '';
   const clientName = me?.client_name || (me as any)?.party_name || t('거래처');
 
   return (
@@ -50,9 +50,11 @@ export function PortalHeader() {
                 </div>
               )}
               <div className="flex flex-col">
-                <span className="font-bold text-sm text-neutral-900 dark:text-neutral-100 leading-tight">
-                  {sellerName}
-                </span>
+                {sellerName ? (
+                  <span className="font-bold text-sm text-neutral-900 dark:text-neutral-100 leading-tight">
+                    {sellerName}
+                  </span>
+                ) : null}
                 <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                   {t('거래처 조회 포털')}
                 </span>

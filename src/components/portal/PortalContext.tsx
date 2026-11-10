@@ -40,6 +40,17 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       }
       const res = await fetch('/api/v2/portal/me', { headers });
       if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          try {
+            await signOut();
+          } catch {
+            // ignore
+          }
+          setUser(null);
+          setMe(null);
+          setError('NOT_PORTAL_ACCOUNT');
+          return;
+        }
         throw new Error('FAILED_TO_LOAD_PORTAL_PROFILE');
       }
       const data = await res.json();
@@ -47,7 +58,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         name: data.name || data.party_name || '',
         email: data.email || '',
         client_name: data.client_name || data.party_name || '',
-        seller: data.seller || { name: data.company_name || '코빌원' },
+        seller: data.seller || { name: data.company_name || '' },
         settings: data.settings || { show_ledger: true },
         ...data,
       };
@@ -143,7 +154,14 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 export function usePortal() {
   const ctx = useContext(PortalContext);
   if (!ctx) {
-    throw new Error('usePortal must be used within a PortalProvider');
+    return {
+      user: null,
+      me: null,
+      loading: false,
+      error: null,
+      refreshMe: async () => {},
+      logout: async () => {},
+    } as PortalContextValue;
   }
   return ctx;
 }

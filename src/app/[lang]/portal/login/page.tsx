@@ -3,11 +3,13 @@
 import React, { useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { usePortal } from '@/components/portal/PortalContext';
 import { signInWithPassword } from '@/lib/v2/auth';
 import { Building2, AlertCircle, Loader2 } from 'lucide-react';
 
 export default function PortalLoginPage() {
   const { t } = useLanguage();
+  const { error: portalError } = usePortal();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -35,13 +37,26 @@ export default function PortalLoginPage() {
     try {
       await signInWithPassword(email.trim(), password);
       router.replace(`${prefix}/portal`);
-    } catch (_err: unknown) {
-      setErrorMsg(t('이메일 또는 비밀번호가 올바르지 않습니다.'));
+    } catch (err: any) {
+      if (
+        err?.code === 'email_not_confirmed' ||
+        (typeof err?.message === 'string' && err.message.includes('Email not confirmed'))
+      ) {
+        setErrorMsg(t('이메일 인증이 완료되지 않았습니다. 이메일을 확인해 주세요.'));
+      } else {
+        setErrorMsg(t('이메일 또는 비밀번호가 올바르지 않습니다.'));
+      }
       setIsSubmitting(false);
     } finally {
       inFlight.current = false;
     }
   };
+
+  const activeError =
+    errorMsg ||
+    (portalError === 'NOT_PORTAL_ACCOUNT'
+      ? t('포털 계정이 아닙니다. 거래처 포털 초대 메일의 계정으로 로그인해 주세요.')
+      : null);
 
   return (
     <div className="w-full max-w-md mx-auto px-4 py-8">
@@ -58,10 +73,10 @@ export default function PortalLoginPage() {
           </p>
         </div>
 
-        {errorMsg && (
+        {activeError && (
           <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-xl flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300">
             <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-            <span className="leading-relaxed">{errorMsg}</span>
+            <span className="leading-relaxed">{activeError}</span>
           </div>
         )}
 
