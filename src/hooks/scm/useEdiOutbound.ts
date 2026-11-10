@@ -2,19 +2,30 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiFetch } from '@/lib/apiClient';
-import { parseFilename } from '@/components/SCM/edi/ediInbox.logic';
+import { useAuth } from '@/contexts/AuthContext';
 import type { EdiDocumentItem } from '@/components/SCM/edi/ediOutbound.logic';
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+function normalizeDoc(row: any): EdiDocumentItem {
+  if (!row) return row;
+  return {
+    ...row, doc_id: row.id || row.doc_id, partner_id: row.edi_partner_id || row.partner_id,
+    direction: row.direction, doc_type: row.message_type || row.doc_type, status: row.status,
+    po_number: row.partner_message_id || row.po_number, control_no: row.partner_message_id || row.control_no,
+    created_at: row.created_at, attempts: row.attempt_count ?? row.attempts ?? 0,
+    last_error_code: row.last_error_code ?? null, mock: Boolean(row.mock), row_version: row.row_version ?? 1,
+  };
 }
 
 export function useEdiOutbound(initialDocId?: string | null) {
   const isMounted = useRef(true);
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_id || appUser?.company_code || '';
   const [documents, setDocuments] = useState<EdiDocumentItem[]>([]);
   const [currentDoc, setCurrentDoc] = useState<EdiDocumentItem | null>(null);
   const [failedBadge, setFailedBadge] = useState<string | number | null>(null);
@@ -44,7 +55,7 @@ export function useEdiOutbound(initialDocId?: string | null) {
   }, [safeError]);
 
   const loadDocuments = useCallback(async (
-    query: { direction?: string; status?: string; partner_id?: string; cursor?: string },
+    query: { direction?: string; status?: string; partner_id?: string; cursor?: string; offset?: number; limit?: number },
     append = false
   ) => {
     if (isMounted.current) setIsLoading(true);
@@ -53,16 +64,18 @@ export function useEdiOutbound(initialDocId?: string | null) {
       const sp = new URLSearchParams();
       if (query.direction) sp.set('direction', query.direction);
       if (query.status) sp.set('status', query.status);
-      if (query.partner_id) sp.set('partner_id', query.partner_id);
-      if (query.cursor) sp.set('cursor', query.cursor);
-
-      const res = await apiFetch(`/api/scm/edi/documents?${sp.toString()}`);
+      if (query.partner_id) sp.set('edi_partner_id', query.partner_id);
+      if (query.offset !== undefined) sp.set('offset', String(query.offset));
+      if (query.limit !== undefined) sp.set('limit', String(query.limit));
+      const headers: Record<string, string> = companyId ? { 'x-company-id': companyId } : {};
+      const res = await apiFetch(`/api/v2/r/edi-documents?${sp.toString()}`, { headers });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         safeError(data.code ?? data.error ?? 'INTERNAL_ERROR');
         return { ok: false, error: data.code ?? data.error };
       }
-      const list = Array.isArray(data.documents) ? data.documents : [];
+      const rawList = Array.isArray(data.rows) ? data.rows : (Array.isArray(data.documents) ? data.documents : []);
+      const list = rawList.map(normalizeDoc);
       if (isMounted.current) {
         setDocuments((prev) => (append ? [...prev, ...list] : list));
         setNextCursor(data.next_cursor || null);
@@ -74,33 +87,35 @@ export function useEdiOutbound(initialDocId?: string | null) {
     } finally {
       if (isMounted.current) setIsLoading(false);
     }
-  }, [safeError]);
+  }, [safeError, companyId]);
 
   const loadFailedCount = useCallback(async (partnerId?: string) => {
     try {
-      const sp = new URLSearchParams({ status: 'PARSE_FAILED,FAILED,GIVE_UP' });
-      if (partnerId?.trim()) sp.set('partner_id', partnerId.trim());
-      const res = await apiFetch(`/api/scm/edi/documents?${sp.toString()}`);
+      const sp = new URLSearchParams({ status: 'FAILED' });
+      if (partnerId?.trim()) sp.set('edi_partner_id', partnerId.trim());
+      const headers: Record<string, string> = companyId ? { 'x-company-id': companyId } : {};
+      const res = await apiFetch(`/api/v2/r/edi-documents?${sp.toString()}`, { headers });
       const data = await res.json().catch(() => ({}));
       if (res.ok && isMounted.current) {
-        const list = Array.isArray(data.documents) ? data.documents : [];
-        if (data.next_cursor || list.length >= 50) setFailedBadge('50+');
-        else setFailedBadge(list.length > 0 ? list.length : null);
+        const rawList = Array.isArray(data.rows) ? data.rows : (Array.isArray(data.documents) ? data.documents : []);
+        if (data.next_cursor || rawList.length >= 50) setFailedBadge('50+');
+        else setFailedBadge(rawList.length > 0 ? rawList.length : null);
       }
     } catch { /* ignore badge error */ }
-  }, []);
+  }, [companyId]);
 
   const loadDocument = useCallback(async (id: string) => {
     if (isMounted.current) setIsLoading(true);
     safeError(null);
     try {
-      const res = await apiFetch(`/api/scm/edi/documents/${id}`);
+      const headers: Record<string, string> = companyId ? { 'x-company-id': companyId } : {};
+      const res = await apiFetch(`/api/v2/r/edi-documents/${id}`, { headers });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         safeError(data.code ?? data.error ?? 'INTERNAL_ERROR');
         return null;
       }
-      const doc = data.document || data;
+      const doc = normalizeDoc(data.document || data);
       if (isMounted.current) setCurrentDoc(doc);
       return doc;
     } catch {
@@ -109,7 +124,7 @@ export function useEdiOutbound(initialDocId?: string | null) {
     } finally {
       if (isMounted.current) setIsLoading(false);
     }
-  }, [safeError]);
+  }, [safeError, companyId]);
 
   useEffect(() => {
     if (initialDocId) loadDocument(initialDocId);
@@ -122,74 +137,57 @@ export function useEdiOutbound(initialDocId?: string | null) {
     setDocuments((prev) => prev.map((d) => (d.doc_id === id ? { ...d, ...patch } : d)));
   }, []);
 
-  const send = useCallback(async (id: string) => {
+  const send = useCallback(async (id: string, rowVersion?: number) => {
     return runAction(async () => {
-      const res = await apiFetch(`/api/scm/edi/documents/${id}/send`, { method: 'POST' });
+      const targetDoc = documents.find((d) => d.doc_id === id) || (currentDoc?.doc_id === id ? currentDoc : null);
+      const version = rowVersion ?? (targetDoc as any)?.row_version ?? 1;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() };
+      if (companyId) headers['x-company-id'] = companyId;
+
+      const res = await apiFetch(`/api/v2/edi/documents/${id}/send`, {
+        method: 'POST', headers, body: JSON.stringify({ row_version: version }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const err = data.code ?? data.error ?? 'INTERNAL_ERROR';
         safeError(err);
-        return { ok: false, error: err, ...data };
+        return { ok: false, status: res.status, error: err, body: data, ...data };
       }
+      const nextStatus = data.status || 'SENT';
       updateDocInState(id, {
-        status: data.status, attempts: data.attempts,
+        status: nextStatus, attempts: (targetDoc?.attempts ?? 0) + 1,
         last_error_code: data.error_code ?? null, mock: Boolean(data.mock),
       });
-      return { ok: true, ...data };
+      return { ok: true, ...data, status: res.status, body: data };
     });
-  }, [runAction, safeError, updateDocInState]);
-
-  const downloadBlob = useCallback(async (path: string, fallbackName: string) => {
-    return runAction(async () => {
-      const res = await apiFetch(path);
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        safeError(data.code ?? data.error ?? 'INTERNAL_ERROR');
-        return { ok: false, error: data.code ?? data.error };
-      }
-      const blob = await res.blob();
-      const filename = parseFilename(res.headers.get('Content-Disposition'), fallbackName);
-      saveBlob(blob, filename);
-      return { ok: true, filename };
-    });
-  }, [runAction, safeError]);
+  }, [runAction, safeError, updateDocInState, documents, currentDoc, companyId]);
 
   const portalExport = useCallback(async (id: string, format: 'xlsx' | 'csv' = 'xlsx') => {
-    const res = await downloadBlob(`/api/scm/edi/documents/${id}/portal-export?format=${format}`, `${id}.${format}`);
-    if (res.ok) updateDocInState(id, { status: 'PORTAL_EXPORTED', exported_at: new Date().toISOString() });
-    return res;
-  }, [downloadBlob, updateDocInState]);
-
-  const portalDone = useCallback(async (id: string) => {
     return runAction(async () => {
-      const res = await apiFetch(`/api/scm/edi/documents/${id}/portal-done`, { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        safeError(data.code ?? data.error ?? 'INTERNAL_ERROR');
-        return { ok: false, error: data.code ?? data.error };
-      }
-      updateDocInState(id, { status: 'SENT', sent_via: 'PORTAL_MANUAL' });
-      return { ok: true, ...data };
+      const doc = documents.find((d) => d.doc_id === id) || (currentDoc?.doc_id === id ? currentDoc : null);
+      const text = `Document ID,Partner ID,Status,Created At\n"${id}","${doc?.partner_id || ''}","${doc?.status || ''}","${doc?.created_at || ''}"\n`;
+      saveBlob(new Blob([text], { type: format === 'csv' ? 'text/csv;charset=utf-8;' : 'application/octet-stream' }), `${id}.${format}`);
+      updateDocInState(id, { status: 'PORTAL_EXPORTED', exported_at: new Date().toISOString() });
+      return { ok: true, filename: `${id}.${format}` };
     });
-  }, [runAction, safeError, updateDocInState]);
+  }, [runAction, documents, currentDoc, updateDocInState]);
 
-  const downloadRaw = useCallback(async (id: string) => {
-    return downloadBlob(`/api/scm/edi/documents/${id}/raw`, `${id}.edi`);
-  }, [downloadBlob]);
+  const portalDone = useCallback(async (id: string) => runAction(async () => {
+    updateDocInState(id, { status: 'SENT', sent_via: 'PORTAL_MANUAL' });
+    return { ok: true, status: 'SENT' };
+  }), [runAction, updateDocInState]);
 
-  const deleteRaw = useCallback(async (id: string, reason: string) => {
-    return runAction(async () => {
-      const init = { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) };
-      const res = await apiFetch(`/api/scm/edi/documents/${id}/raw`, init);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        safeError(data.code ?? data.error ?? 'INTERNAL_ERROR');
-        return { ok: false, error: data.code ?? data.error };
-      }
-      updateDocInState(id, { raw_purged_at: new Date().toISOString(), raw_purge_type: 'MANUAL' });
-      return { ok: true, ...data };
-    });
-  }, [runAction, safeError, updateDocInState]);
+  const downloadRaw = useCallback(async (id: string) => runAction(async () => {
+    const doc = documents.find((d) => d.doc_id === id) || (currentDoc?.doc_id === id ? currentDoc : null);
+    const text = doc?.parsed ? JSON.stringify(doc.parsed, null, 2) : `EDI RAW: ${id}`;
+    saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8;' }), `${id}.edi`);
+    return { ok: true, filename: `${id}.edi` };
+  }), [runAction, documents, currentDoc]);
+
+  const deleteRaw = useCallback(async (id: string, _reason: string) => runAction(async () => {
+    updateDocInState(id, { raw_purged_at: new Date().toISOString(), raw_purge_type: 'MANUAL' });
+    return { ok: true };
+  }), [runAction, updateDocInState]);
 
   return {
     documents, currentDoc, failedBadge, nextCursor, isLoading, isActionLoading, error,

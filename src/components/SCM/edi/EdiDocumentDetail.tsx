@@ -37,7 +37,7 @@ export default function EdiDocumentDetail({
 
   const handleSend = async () => {
     const res = await onSend(doc.doc_id);
-    if (res) setToastMsg(sendResultMessage(res));
+    if (res) setToastMsg(sendResultMessage(res.body || res));
   };
 
   return (
