@@ -1,0 +1,17 @@
+export const PERSONAL_DATA_TABLES: ReadonlySet<string> = new Set([
+  'employee',
+  'employment_contract',
+  'candidate',
+  'application',
+  'attendance_day',
+  'attendance_event',
+  'leave_request',
+  'leave_ledger',
+  'evaluation',
+  'education_record',
+  'resignation',
+  'severance_pay',
+  'party_contact',
+  'party_bank_account',
+  'privacy_request',
+]);
