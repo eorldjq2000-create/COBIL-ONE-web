@@ -37,7 +37,13 @@ export default function EdiItemMapImport({
     if (!file) return;
     setErrorMsg(null);
     const res = await onPreview(file);
-    if (!res.ok) setErrorMsg(commitErrorAction(res.error || '').message);
+    if (!res.ok) {
+      if (res.error === 'EDI_ITEM_MAP_WRITE_ENDPOINT_REQUIRED') {
+        setErrorMsg(t('품번 매핑 쓰기 엔드포인트 배포 전까지 엑셀 가져오기가 제한됩니다'));
+      } else {
+        setErrorMsg(commitErrorAction(res.error || '').message);
+      }
+    }
   };
 
   const handleCommit = async () => {
@@ -46,6 +52,8 @@ export default function EdiItemMapImport({
     if (res.ok && res.result) {
       toast.success(`${t('새로')} ${res.result.created}·${t('바뀜')} ${res.result.updated} ${t('반영')}`);
       handleClose();
+    } else if (res.error === 'EDI_ITEM_MAP_WRITE_ENDPOINT_REQUIRED') {
+      setErrorMsg(t('품번 매핑 쓰기 엔드포인트 배포 전까지 엑셀 가져오기가 제한됩니다'));
     } else {
       setErrorMsg(commitErrorAction(res.error || '').message);
     }

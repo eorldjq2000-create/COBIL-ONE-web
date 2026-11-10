@@ -60,7 +60,11 @@ export default function EdiItemMapRowDialog({
     setErrorMsg(null);
     const res = await onSave(partnerSku, { item_id: selectedItemId, uom: uom.trim() || 'EA', active });
     if (res.ok) onClose();
-    else setErrorMsg(res.error || t('저장에 실패했습니다'));
+    else if (res.error === 'EDI_ITEM_MAP_WRITE_ENDPOINT_REQUIRED') {
+      setErrorMsg(t('품번 매핑 쓰기 엔드포인트 배포 전까지 읽기 전용으로 제한됩니다'));
+    } else {
+      setErrorMsg(res.error || t('저장에 실패했습니다'));
+    }
   };
 
   const handleSelectItem = (it: Item) => {
