@@ -10,6 +10,11 @@ export const GET = defineRoute({
   handler: async (ctx) => {
     const { client, companyId } = ctx;
     const report = await getComplianceReport(client, companyId);
-    return { report };
+    return {
+      report: {
+        ...report,
+        active_holds_count: report.legal_holds.total_active,
+      },
+    };
   },
 });
