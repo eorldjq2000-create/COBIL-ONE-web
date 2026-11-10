@@ -1,13 +1,28 @@
 import { z } from 'zod';
 import { ALLOWED_SETTING_KEYS } from './types';
+import { ApprovalPolicyValueSchema } from './approvalPolicySchema';
 
-export const UpdateSettingSchema = z.object({
-  setting_key: z.enum(ALLOWED_SETTING_KEYS, {
-    message: '허용되지 않은 설정 키입니다',
-  }),
-  value: z.unknown(),
-  effective_from: z.string().optional(),
-});
+export const UpdateSettingSchema = z
+  .object({
+    setting_key: z.enum(ALLOWED_SETTING_KEYS, {
+      message: '허용되지 않은 설정 키입니다',
+    }),
+    value: z.unknown(),
+    effective_from: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.setting_key === 'approval_policy') {
+      const parsed = ApprovalPolicyValueSchema.safeParse(data.value);
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+          ctx.addIssue({
+            ...issue,
+            path: ['value', ...issue.path],
+          });
+        }
+      }
+    }
+  });
 
 export const AuditQuerySchema = z.object({
   actor_id: z.string().uuid().optional(),

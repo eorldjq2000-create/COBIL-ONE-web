@@ -5,6 +5,7 @@ export const ALLOWED_SETTING_KEYS = [
   'vat_rate_percent',
   'session_timeout_minutes',
   'mfa_enforced',
+  'approval_policy',
 ] as const;
 
 export type AllowedSettingKey = (typeof ALLOWED_SETTING_KEYS)[number];
