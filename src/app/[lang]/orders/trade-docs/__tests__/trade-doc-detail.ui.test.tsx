@@ -70,7 +70,7 @@ describe('TradeDocDetail UI (v2)', () => {
         });
       }
 
-      if (url.includes('/api/v2/r/trade-documents/doc-123') && method === 'DELETE') {
+      if (url.includes('/api/v2/r/trade-documents/doc-123/cancel') && method === 'POST') {
         return jsonResponse({ ok: true });
       }
 
@@ -98,13 +98,13 @@ describe('TradeDocDetail UI (v2)', () => {
     fireEvent.click(deleteBtn);
 
     await waitFor(() => {
-      const deleteCall = fetchMock.mock.calls.find((call) => {
+      const cancelCall = fetchMock.mock.calls.find((call) => {
         const u = String(call[0]);
         const m = call[1]?.method?.toUpperCase();
-        return u.includes('/api/v2/r/trade-documents/doc-123') && m === 'DELETE';
+        return u.includes('/api/v2/r/trade-documents/doc-123/cancel') && m === 'POST';
       });
-      expect(deleteCall).toBeDefined();
-      const headers = new Headers(deleteCall![1]?.headers);
+      expect(cancelCall).toBeDefined();
+      const headers = new Headers(cancelCall![1]?.headers);
       expect(headers.get('Idempotency-Key')).toBeTruthy();
       expect(mockPush).toHaveBeenCalledWith('/orders/trade-docs');
     });

@@ -111,12 +111,16 @@ export function useLcRegistry(params: { access: TradeAccessView }) {
     }
   }, [access.sw, reload]);
 
-  const remove = useCallback(async (row: LcRow): Promise<{ ok: true; result: 'archived' | 'deleted' } | { ok: false; error: LcApiError }> => {
+  const remove = useCallback(async (
+    row: LcRow,
+    reason = '사용자 취소'
+  ): Promise<{ ok: true; result: 'archived' | 'deleted' } | { ok: false; error: LcApiError }> => {
     if (!access.sw) return { ok: false, error: { code: 'FORBIDDEN' } };
     setBusy(true);
     try {
-      await v2Fetch(`/api/v2/r/letter-of-credits/${encodeURIComponent(row.id)}`, {
-        method: 'DELETE',
+      await v2Fetch(`/api/v2/r/letter-of-credits/${encodeURIComponent(row.id)}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
       });
       reload();
       return { ok: true, result: 'deleted' };

@@ -4,6 +4,7 @@ import type { TradeAccessView } from './tradeDocList.logic';
 
 export interface TradeDocDetail {
   id: string;
+  row_version?: number;
   document_no: string;
   trade_type: string;
   document_type: string;
@@ -45,10 +46,13 @@ export function useTradeDoc(id: string, access: TradeAccessView, _role?: string 
     reload();
   }, [reload]);
 
-  const remove = useCallback(async () => {
+  const remove = useCallback(async (reason = '사용자 취소') => {
     setBusy(true);
     try {
-      await v2Fetch(`/api/v2/r/trade-documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await v2Fetch(`/api/v2/r/trade-documents/${encodeURIComponent(id)}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      });
       setDeleted(true);
       return true;
     } catch {
@@ -58,6 +62,44 @@ export function useTradeDoc(id: string, access: TradeAccessView, _role?: string 
     }
   }, [id]);
 
+  const extract = useCallback(async (consent = true) => {
+    setBusy(true);
+    try {
+      await v2Fetch(`/api/v2/trade/documents/${encodeURIComponent(id)}/extract`, {
+        method: 'POST',
+        body: JSON.stringify({
+          row_version: doc?.row_version ?? 1,
+          consent,
+          provider_notice_version: '2026-11-01',
+        }),
+      });
+      await reload();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [id, doc?.row_version, reload]);
+
+  const review = useCallback(async (fields: { currency_code: string; amount: string; quantity: string }, lcId?: string) => {
+    setBusy(true);
+    try {
+      const body: Record<string, unknown> = { row_version: doc?.row_version ?? 1, fields };
+      if (lcId) body.letter_of_credit_id = lcId;
+      await v2Fetch(`/api/v2/trade/documents/${encodeURIComponent(id)}/review`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      await reload();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [id, doc?.row_version, reload]);
+
   return {
     doc,
     status,
@@ -65,6 +107,8 @@ export function useTradeDoc(id: string, access: TradeAccessView, _role?: string 
     busy,
     deleted,
     remove,
+    extract,
+    review,
     reload,
   };
 }
