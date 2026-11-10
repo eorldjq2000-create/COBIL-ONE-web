@@ -1,11 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { signInWithCustomToken } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { portalLogin, PortalApiClientError } from '@/lib/portal/client/portalApi';
+import { signInWithPassword } from '@/lib/v2/auth';
 import { Building2, AlertCircle, Loader2 } from 'lucide-react';
 
 export default function PortalLoginPage() {
@@ -17,38 +15,31 @@ export default function PortalLoginPage() {
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const inFlight = useRef(false);
 
   const langMatch = pathname?.match(/^\/([a-z]{2})(?:\/|$)/);
   const prefix = langMatch ? `/${langMatch[1]}` : '/ko';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlight.current) return;
     if (!email.trim() || !password) {
       setErrorMsg(t('이메일과 비밀번호를 모두 입력해 주세요.'));
       return;
     }
 
+    inFlight.current = true;
     setIsSubmitting(true);
     setErrorMsg(null);
 
     try {
-      const res = await portalLogin({ email: email.trim(), password });
-
-      if (res.status === 'PENDING_EMAIL') {
-        setErrorMsg(t('이메일 인증이 완료되지 않았습니다. 이메일을 확인해 주세요.'));
-        setIsSubmitting(false);
-        return;
-      }
-
-      await signInWithCustomToken(auth, res.custom_token);
+      await signInWithPassword(email.trim(), password);
       router.replace(`${prefix}/portal`);
-    } catch (err: unknown) {
-      if (err instanceof PortalApiClientError) {
-        setErrorMsg(err.userMessage);
-      } else {
-        setErrorMsg(t('로그인 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'));
-      }
+    } catch (_err: unknown) {
+      setErrorMsg(t('이메일 또는 비밀번호가 올바르지 않습니다.'));
       setIsSubmitting(false);
+    } finally {
+      inFlight.current = false;
     }
   };
 

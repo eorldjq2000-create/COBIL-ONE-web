@@ -30,8 +30,8 @@ export function PortalHeader() {
     return pathname.startsWith(href);
   };
 
-  const sellerName = me?.seller?.name || t('코빌원');
-  const clientName = me?.client_name || t('거래처');
+  const sellerName = me?.seller?.name || (me as any)?.company_name || t('코빌원');
+  const clientName = me?.client_name || (me as any)?.party_name || t('거래처');
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800">
