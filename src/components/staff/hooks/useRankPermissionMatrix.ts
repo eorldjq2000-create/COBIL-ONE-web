@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { RankWeight } from "@/constants/rankWeight";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -49,7 +49,10 @@ export const MATRIX_EDIT_MIN_WEIGHT = 90;
 export function useRankPermissionMatrix() {
   const { appUser } = useAuth();
   const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const apiFetch = useApiClient();
+  const companyCode = appUser?.company_code;
 
   const [thresholds, setThresholds] = useState<Record<string, string>>({
     canWriteFinance: "부장", canWriteSales: "과장", canWriteProduction: "대리",
@@ -66,7 +69,7 @@ export function useRankPermissionMatrix() {
   const canEdit = appUser?.role === "master" || myWeight >= MATRIX_EDIT_MIN_WEIGHT;
 
   const fetchMatrix = useCallback(async () => {
-    if (!appUser?.company_code) return;
+    if (!companyCode) return;
     setIsLoading(true);
     try {
       const res = await apiFetch("/api/settings/rank-permissions");
@@ -114,11 +117,11 @@ export function useRankPermissionMatrix() {
       setHasMismatch(mismatchFound);
     } catch (err) {
       console.error("[RankPermissionMatrix] fetch error:", err);
-      toast.error(t("권한 매트릭스를 불러오는 중 오류가 발생했습니다."));
+      toast.error(tRef.current("권한 매트릭스를 불러오는 중 오류가 발생했습니다."));
     } finally {
       setIsLoading(false);
     }
-  }, [appUser?.company_code, apiFetch, t]);
+  }, [companyCode, apiFetch]);
 
   useEffect(() => {
     fetchMatrix();
@@ -163,13 +166,13 @@ export function useRankPermissionMatrix() {
       }
       setIsMigrated(true);
       setHasMismatch(false);
-      toast.success(t("직급별 권한 기준이 저장되었습니다."));
+      toast.success(tRef.current("직급별 권한 기준이 저장되었습니다."));
       if (wasClamped) {
-        toast.info(t("보기 기준을 쓰기 기준에 맞춰 낮췄습니다."));
+        toast.info(tRef.current("보기 기준을 쓰기 기준에 맞춰 낮췄습니다."));
       }
     } catch (err: any) {
       console.error("[RankPermissionMatrix] save error:", err);
-      toast.error(err.message || t("저장 중 오류가 발생했습니다."));
+      toast.error(err.message || tRef.current("저장 중 오류가 발생했습니다."));
     } finally {
       setIsSaving(false);
     }

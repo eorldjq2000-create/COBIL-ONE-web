@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth, RankWeight } from "@/contexts/AuthContext";
 import { canManageHr } from "@/utils/permissions/clientPermissions";
@@ -18,6 +18,8 @@ interface JoinDateFieldProps {
 
 export function JoinDateField({ targetUser, onJoinDateUpdated }: JoinDateFieldProps) {
   const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
 
@@ -46,16 +48,17 @@ export function JoinDateField({ targetUser, onJoinDateUpdated }: JoinDateFieldPr
     let months = tp.m - jp.m;
     if (tp.d < jp.d) months -= 1;
     if (months < 0) { years -= 1; months += 12; }
-    if (years < 0) return t("입사 예정");
-    if (years === 0 && months === 0) return t("1개월 미만");
-    if (years === 0) return `${months}${t("개월")}`;
-    return `${years}${t("년")} ${months}${t("개월")}`;
-  }, [t]);
+    if (years < 0) return tRef.current("입사 예정");
+    if (years === 0 && months === 0) return tRef.current("1개월 미만");
+    if (years === 0) return `${months}${tRef.current("개월")}`;
+    return `${years}${tRef.current("년")} ${months}${tRef.current("개월")}`;
+  }, []);
 
+  const targetUid = targetUser?.uid;
   const loadBalance = useCallback(async () => {
-    if (!targetUser?.uid) return;
+    if (!targetUid) return;
     try {
-      const res = await apiFetch(`/api/hr/leave/balance?uid=${targetUser.uid}`);
+      const res = await apiFetch(`/api/hr/leave/balance?uid=${targetUid}`);
       if (res.ok) {
         const data = await res.json();
         const jd = data.join_date || null;
@@ -64,14 +67,14 @@ export function JoinDateField({ targetUser, onJoinDateUpdated }: JoinDateFieldPr
         if (jd) {
           setTenureInfo(calculateTenure(jd));
           const totalAvail = (data.annual?.available_hours || 0) + (data.monthly?.available_hours || 0);
-          setBalanceInfo(`${t("현재 잔여 연차")} ${formatDaysAndHours(totalAvail)}`);
+          setBalanceInfo(`${tRef.current("현재 잔여 연차")} ${formatDaysAndHours(totalAvail)}`);
         } else {
           setTenureInfo("");
           setBalanceInfo("");
         }
       }
     } catch {}
-  }, [apiFetch, targetUser?.uid, calculateTenure, t]);
+  }, [apiFetch, targetUid, calculateTenure]);
 
   useEffect(() => { loadBalance(); }, [loadBalance]);
 

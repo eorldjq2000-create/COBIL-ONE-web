@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { Play, RefreshCw, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,6 +23,9 @@ interface CrpLoadItem {
 
 export default function CrpContainer() {
   const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
   const { appUser } = useAuth();
   const companyId = appUser?.company_code || 'COMP_A';
   const branchId = appUser?.branch || null;
@@ -61,27 +64,37 @@ export default function CrpContainer() {
 
   const handleCalculate = useCallback(async () => {
     if (!mrpRunId) {
-      toast.error(t('MRP 실행 이력이 없어 계산할 수 없습니다.'));
+      toast.error(tRef.current('MRP 실행 이력이 없어 계산할 수 없습니다.'));
       return;
     }
+    const method = 'POST';
+    const path = '/api/v2/engines/crp/run';
+    const bodyStr = JSON.stringify({
+      mrp_run_id: mrpRunId, start_date: startDate, end_date: endDate,
+      bucket_type: bucketType, utilization_rate: 85,
+    });
+    const sig = JSON.stringify([method, path, bodyStr]);
+    if (!idemRef.current || idemRef.current.sig !== sig) {
+      idemRef.current = { sig, key: crypto.randomUUID() };
+    }
+    const idempotencyKey = idemRef.current.key;
     setRunning(true);
     try {
-      await v2Fetch('/api/v2/engines/crp/run', {
-        method: 'POST', companyId, branchId,
-        body: JSON.stringify({
-          mrp_run_id: mrpRunId, start_date: startDate, end_date: endDate,
-          bucket_type: bucketType, utilization_rate: 85,
-        }),
+      await v2Fetch(path, {
+        method, companyId, branchId,
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: bodyStr,
       });
-      toast.success(t('능력소요계획 계산이 성공적으로 완료되었습니다.'));
+      idemRef.current = null;
+      toast.success(tRef.current('능력소요계획 계산이 성공적으로 완료되었습니다.'));
       refetch();
     } catch (err: unknown) {
       console.error(err);
-      toast.error(t('능력계획 계산 중 오류가 발생했습니다.'));
+      toast.error(tRef.current('능력계획 계산 중 오류가 발생했습니다.'));
     } finally {
       setRunning(false);
     }
-  }, [mrpRunId, companyId, branchId, startDate, endDate, bucketType, refetch, t]);
+  }, [mrpRunId, companyId, branchId, startDate, endDate, bucketType, refetch]);
 
   return (
     <div className="space-y-6">
