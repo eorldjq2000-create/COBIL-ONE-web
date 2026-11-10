@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { defineRoute } from '@/server/http/defineRoute';
 import { verifyAccessToken } from '@/server/auth/verifyAccessToken';
 import { requireAal2 } from '@/server/auth/requireAal2';
 import { resolveIdentity } from '@/server/auth/resolveIdentity';
@@ -119,3 +120,24 @@ export async function POST(req: Request): Promise<Response> {
     client.release();
   }
 }
+
+export const GET = defineRoute({
+  method: 'GET',
+  readOnly: true,
+  action: 'read',
+  resourceType: 'impersonation_approval',
+  handler: async (ctx) => {
+    const { client, companyId } = ctx;
+    const r = await client.query(
+      `SELECT id, status, starts_at, expires_at, banner_text, allowed_resources
+         FROM app.impersonation_session
+        WHERE company_id = $1 AND status IN ('PENDING_MFA','ACTIVE')
+          AND ended_at IS NULL AND expires_at > now()
+        ORDER BY starts_at DESC NULLS LAST
+        LIMIT 20`,
+      [companyId]
+    );
+    return { rows: r.rows };
+  },
+});
+

@@ -122,6 +122,21 @@ export interface PortalLedgerDto {
   created_at: string;
 }
 
+export interface PortalLedgerEntryDto {
+  date: string;
+  type: 'SALE' | 'COLLECTION';
+  amount: number;
+  balance: number;
+  ref_no: string | null;
+}
+
+export interface PortalLedgerStatementDto {
+  balance: number;
+  as_of: string;
+  opening_balance: number;
+  entries: PortalLedgerEntryDto[];
+}
+
 export interface PortalDocumentAccessDto {
   id: string;
   portal_principal_id: string;
