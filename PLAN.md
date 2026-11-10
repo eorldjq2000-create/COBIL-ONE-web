@@ -20,10 +20,17 @@ owns:
   - "REPORT_PGR37-GU4.md"
 owns_source: "클로드 확인(11-10) — 위 보고서의 묶음 절 owns 목록을 그대로 옮김(백틱 경로 추출). 통합 브랜치 da9e9ef3 기준."
 verify: "npx tsc --noEmit && npx vitest run && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/line-guard.mjs"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1회차가 새로 쓴 PG 시험 tests/pg/w4_g_collaboration.test.ts:195 가 응답 본문을 `(actRes as any).body?.status` 로 읽어 undefined 가 됐다 — Response 본문은 `await actRes.json()` 으로 읽어야 한다(클로드 확인)"
 open:
   - none
 ---
+
+## 2회차 할 일(이것만 한다 — 화면 변경은 1회차 작업 트리에 이미 있다, 지우지 마라)
+1. tests/pg/w4_g_collaboration.test.ts:195 를 `const actBody = await actRes.json(); expect(actBody.status).toBe('DONE');` 로 바꾼다. 같은 파일에서 `(xxx as any).body` 로 본문을 읽는 다른 줄이 있으면 같은 방식으로 고친다(단언 값은 바꾸지 않는다).
+2. 그 파일을 다시 돌린다(`npx vitest run -c vitest.pg.config.mts tests/pg/w4_g_collaboration.test.ts`). 그래도 status 가 'DONE' 이 아니면 고치지 말고 실제 응답 본문과 서버 src/app/api/v2/groupware/tasks/[id]/act/route.ts 의 반환 줄을 REPORT 에 적고 멈춘다.
+3. 통과하면 verify 전체를 포그라운드로 돌려 요약 줄을 REPORT 에 덧붙인다.
 
 포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 비밀값 출력 금지. 설계 문서는 읽지 마라.
 **기능을 지우거나 항상 503 으로 바꾸거나 단언을 지우거나 느슨하게 하거나 시험 제한 시간을 늘려 통과시키는 것 금지(사장님 규칙). 가짜 fetch 가 요청 내용과 상관없이 성공을 주는 시험 금지 — 목은 경로·메서드·x-company-id 헤더가 맞을 때만 성공을 돌려준다. 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
