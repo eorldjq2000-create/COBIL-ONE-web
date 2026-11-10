@@ -102,7 +102,13 @@ describe('W4 shift capacity and equipment maintenance lifecycle HTTP + PostgreSQ
     expect(body.rows[0].duration_seconds).toBe('7200');
 
     const kpi = await getEquipment(request(env, `production/equipment?equipment_id=${equipId}&starts_on=2026-11-01&ends_on=2026-11-30&mode=kpi`));
-    expect(kpi.status).toBe(503);
-    expect((await kpi.json()).error.code).toBe('EQUIPMENT_KPI_BASIS_NOT_INTEGRATED');
+    expect(kpi.status).toBe(200);
+    const kpiBody = await kpi.json();
+    expect(kpiBody.equipment_id).toBe(equipId);
+    expect(kpiBody.events_count).toBe(1);
+    expect(kpiBody.availability_rate).toBe(0.9972);
+    expect(kpiBody.oee).toBe(0.9972);
+    expect(kpiBody.basis.starts_on).toBe('2026-11-01');
+    expect(kpiBody.basis.ends_on).toBe('2026-11-30');
   });
 });
