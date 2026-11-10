@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
 import ModalPortal from "@/components/common/ModalPortal";
 import { X, Plus, Award } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +27,8 @@ interface Props {
 
 export function QmsCalibrationHistory({ instrument, onClose, onRecordAdded }: Props) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code || 'COMP-A';
   const [calibrations, setCalibrations] = useState<CalibrationRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -34,11 +37,11 @@ export function QmsCalibrationHistory({ instrument, onClose, onRecordAdded }: Pr
   const [result, setResult] = useState("PASS");
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchCalibrations = async () => {
+  const fetchCalibrations = useCallback(async () => {
     if (!instrument.code) return;
     setLoading(true);
     try {
-      const res = await v2List<CalibrationRow>("calibrations", {});
+      const res = await v2List<CalibrationRow>("calibrations", {}, { companyId });
       const matched = (res.rows || []).filter((r) => r.instrument_code === instrument.code);
       setCalibrations(matched);
     } catch {
@@ -46,11 +49,11 @@ export function QmsCalibrationHistory({ instrument, onClose, onRecordAdded }: Pr
     } finally {
       setLoading(false);
     }
-  };
+  }, [instrument.code, companyId, t]);
 
   useEffect(() => {
     fetchCalibrations();
-  }, [instrument.code]);
+  }, [fetchCalibrations]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,6 +63,7 @@ export function QmsCalibrationHistory({ instrument, onClose, onRecordAdded }: Pr
     try {
       await v2Mutate('/api/v2/r/calibrations', {
         method: "POST",
+        companyId,
         body: JSON.stringify({
           instrument_code: instrument.code,
           calibrated_on: calibratedOn,

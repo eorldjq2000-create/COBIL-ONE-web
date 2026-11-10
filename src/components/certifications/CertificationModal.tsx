@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import ModalPortal from '@/components/common/ModalPortal';
 import { X } from 'lucide-react';
 import { v2Mutate } from '@/lib/v2/client';
@@ -23,6 +24,8 @@ export function CertificationModal({
   initialData,
 }: CertificationModalProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code || 'COMP-A';
   const [formData, setFormData] = useState<CertificationFormData>({
     type: initialData?.type || 'ISO 9001',
     name: initialData?.name || '',
@@ -49,7 +52,7 @@ export function CertificationModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.expires < formData.issued) {
+    if (formData.expires && formData.issued && formData.expires < formData.issued) {
       setErrorMsg(t('만료일자는 발급일자보다 이후여야 합니다.'));
       return;
     }
@@ -60,9 +63,11 @@ export function CertificationModal({
       if (initialData) {
         await v2Mutate(`/api/v2/r/quality-certificates/${initialData.id}`, {
           method: 'PATCH',
+          companyId,
           body: JSON.stringify({
             issued_on: formData.issued || new Date().toISOString().slice(0, 10),
             file_object_id: null,
+            row_version: (initialData as any).row_version ?? 1,
           }),
         });
       } else {
@@ -72,6 +77,7 @@ export function CertificationModal({
         }
         await v2Mutate('/api/v2/r/quality-certificates', {
           method: 'POST',
+          companyId,
           body: JSON.stringify({
             certificate_no: formData.certNo.trim(),
             source_type: formData.body || 'QMS',
