@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { reportError } from '@/lib/logger';
 import { toKstDateString } from '@/lib/kst';
@@ -13,6 +13,8 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
   const { t } = useLanguage();
   const [apiEntries, setApiEntries] = useState<any[]>([]);
   const [isLoadingApi, setIsLoadingApi] = useState(true);
+  const uploadIdemRef = useRef<{ sig: string; key: string } | null>(null);
+  const reverseIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   const loadEntries = async () => {
     if (!company_code) return;
@@ -36,17 +38,26 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
         ? validEntries[0]
         : validEntries;
 
-      const res = await apiFetch('/api/v2/journal-entries', {
-        method: 'POST',
+      const method = 'POST';
+      const path = '/api/v2/journal-entries';
+      const body = JSON.stringify(payload);
+      const sig = JSON.stringify([method, path, body]);
+      if (!uploadIdemRef.current || uploadIdemRef.current.sig !== sig) {
+        uploadIdemRef.current = { sig, key: crypto.randomUUID() };
+      }
+
+      const res = await apiFetch(path, {
+        method,
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': crypto.randomUUID(),
+          'Idempotency-Key': uploadIdemRef.current.key,
         },
-        body: JSON.stringify(payload),
+        body,
       });
       const result = await res.json().catch(() => ({}));
       toast.dismiss("finance-upload");
       if (res.ok) {
+        uploadIdemRef.current = null;
         const count = Array.isArray(validEntries) ? validEntries.length : 1;
         toast.success(t('총 {count}건의 전표가 업로드되었습니다.').replace('{count}', String(count)));
         await loadEntries();
@@ -115,17 +126,24 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
     reason: string
   ): Promise<boolean> => {
     try {
-      const res = await apiFetch(`/api/v2/journal-entries/${encodeURIComponent(entryId)}/reverse`, {
-        method: 'POST',
+      const method = 'POST';
+      const path = `/api/v2/journal-entries/${encodeURIComponent(entryId)}/reverse`;
+      const body = JSON.stringify({
+        row_version: '1',
+        posting_date: toKstDateString(),
+        reason: (reason || '역분개').trim(),
+      });
+      const sig = JSON.stringify([method, path, body]);
+      if (!reverseIdemRef.current || reverseIdemRef.current.sig !== sig) {
+        reverseIdemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      const res = await apiFetch(path, {
+        method,
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': crypto.randomUUID(),
+          'Idempotency-Key': reverseIdemRef.current.key,
         },
-        body: JSON.stringify({
-          row_version: '1',
-          posting_date: toKstDateString(),
-          reason: (reason || '역분개').trim(),
-        }),
+        body,
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -140,6 +158,7 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
         }
         return false;
       }
+      reverseIdemRef.current = null;
       toast.success(t('전표가 역분개되었습니다.'));
       return true;
     } catch (err: unknown) {

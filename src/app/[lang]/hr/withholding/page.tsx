@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { z } from 'zod';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { row, useHrRows } from '@/hooks/hr/useHrRows';
@@ -16,6 +16,7 @@ export default function WithholdingPage() {
   const [month, setMonth] = useState(toKstDateString().slice(0, 7));
   const [running, setRunning] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
   const query = useHrRows('withholding-filings', filingSchema, { period_month: `${month}-01` }, /^\d{4}-\d{2}$/.test(month));
 
   const handleRunFiling = async () => {
@@ -23,11 +24,20 @@ export default function WithholdingPage() {
     setRunning(true);
     setActionError(null);
     try {
-      await v2Fetch('/api/v2/engines/withholding/filing/run', {
-        method: 'POST',
-        body: JSON.stringify({ year_month: month }),
+      const method = 'POST';
+      const path = '/api/v2/engines/withholding/filing/run';
+      const body = JSON.stringify({ year_month: month });
+      const sig = JSON.stringify([method, path, body]);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        idemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      await v2Fetch(path, {
+        method,
+        body,
+        headers: { 'Idempotency-Key': idemRef.current.key },
         ...query.context,
       });
+      idemRef.current = null;
       await query.refetch();
     } catch {
       setActionError(t('원천세 집계 실행에 실패했습니다.'));

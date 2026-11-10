@@ -42,6 +42,7 @@ export function MonthlyActualTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [executing, setExecuting] = useState(false);
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
 
   const tRef = useRef(t);
   tRef.current = t;
@@ -76,11 +77,16 @@ export function MonthlyActualTab() {
   const handleExecute = async () => {
     setExecuting(true);
     try {
-      await v2Fetch('/api/v2/engines/costing/run', {
-        method: 'POST',
-        companyId,
-        body: JSON.stringify({ month }),
+      const method = 'POST', path = '/api/v2/engines/costing/run', body = JSON.stringify({ month });
+      const sig = JSON.stringify([method, path, body]);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        idemRef.current = { sig, key: crypto.randomUUID() };
+      }
+      await v2Fetch(path, {
+        method, companyId, body,
+        headers: { 'Idempotency-Key': idemRef.current.key },
       });
+      idemRef.current = null;
       toast.success(t('월 실제원가 계산이 완료되었습니다.'));
       await fetchRun(month);
     } catch (err: unknown) {
@@ -111,18 +117,10 @@ export function MonthlyActualTab() {
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="rounded-lg border px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800"
-          />
-          <button
-            type="button"
-            onClick={handleExecute}
-            disabled={executing}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
-          >
+          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)}
+            className="rounded-lg border px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
+          <button type="button" onClick={handleExecute} disabled={executing}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
             {executing ? t('계산 중...') : t('계산')}
           </button>
           {runHead && (
