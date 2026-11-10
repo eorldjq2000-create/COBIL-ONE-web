@@ -33,7 +33,9 @@ export function ClaimDetailModal({
           <AlertOctagon className="w-6 h-6 text-rose-500" />
           <div>
             <h3 className="text-lg font-bold text-slate-800 dark:text-white">{t('품질 하자 심사')}</h3>
-            <span className="text-xs text-slate-400 font-mono">CLM-{selectedClaim.id.slice(0, 8).toUpperCase()}</span>
+            <span className="text-xs text-slate-400 font-mono">
+              {selectedClaim.claim_no || `CLM-${selectedClaim.id.slice(0, 8).toUpperCase()}`}
+            </span>
           </div>
         </div>
 
@@ -45,7 +47,7 @@ export function ClaimDetailModal({
           <div>
             <span className="text-xs text-slate-400 block">{t('하자가 상세 사유')}</span>
             <span className="text-slate-600 dark:text-slate-300 block bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl mt-1 text-xs">
-              {selectedClaim.reason}
+              {selectedClaim.reason || selectedClaim.defect_description}
             </span>
           </div>
         </div>
