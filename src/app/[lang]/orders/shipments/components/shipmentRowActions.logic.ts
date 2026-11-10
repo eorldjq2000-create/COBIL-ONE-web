@@ -31,3 +31,44 @@ export function kpiCounts(shipments: any[]): { ready: number; shipped: number; d
   }
   return counts;
 }
+
+export interface ConfirmLinePayload {
+  sales_order_line_id: string;
+  quantity: string;
+  reservation_id?: string;
+  lot_id?: string;
+  serial_id?: string;
+}
+
+export interface ConfirmShipmentPayload {
+  row_version: string;
+  lines: ConfirmLinePayload[];
+}
+
+export function buildConfirmPayload(
+  shipment: any,
+  serialsMap?: Record<string, string[]>,
+): ConfirmShipmentPayload {
+  const rawLines = Array.isArray(shipment?.lines) ? shipment.lines : [];
+  const lines: ConfirmLinePayload[] = rawLines.map((line: any) => {
+    const key = line.item_key || line.item_id || line.itemId || line.sales_order_line_id || line.id;
+    const serialList = serialsMap?.[key];
+    const payloadLine: ConfirmLinePayload = {
+      sales_order_line_id: String(line.sales_order_line_id || line.order_line_id || line.id || ''),
+      quantity: String(line.quantity || line.qty || '1'),
+    };
+    if (line.reservation_id) payloadLine.reservation_id = line.reservation_id;
+    if (line.lot_id) payloadLine.lot_id = line.lot_id;
+    if (serialList && serialList.length > 0) {
+      payloadLine.serial_id = serialList[0];
+    } else if (line.serial_id) {
+      payloadLine.serial_id = line.serial_id;
+    }
+    return payloadLine;
+  });
+
+  return {
+    row_version: String(shipment?.row_version ?? '1'),
+    lines,
+  };
+}
