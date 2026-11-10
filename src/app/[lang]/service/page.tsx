@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import ServiceStatsPanel from '@/components/service/ServiceStatsPanel';
@@ -8,6 +8,7 @@ import ServiceList from '@/components/service/ServiceList';
 import ServiceIntakeModal from '@/components/service/ServiceIntakeModal';
 import ServiceDetailModal from '@/components/service/ServiceDetailModal';
 import { ServiceTicket, ServiceTicketStatus, TicketStats } from '@/lib/service/types';
+import { v2Fetch } from '@/lib/v2/client';
 
 export default function ServicePage() {
   const { t } = useLanguage();
@@ -20,6 +21,8 @@ export default function ServicePage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTicket, setSelectedTicket] = useState<ServiceTicket | null>(null);
   const [isIntakeOpen, setIsIntakeOpen] = useState(false);
+  const partIdempotencyRef = useRef<{ attemptKey: string; key: string } | null>(null);
+  const completeIdempotencyRef = useRef<{ attemptKey: string; key: string } | null>(null);
 
   const getHeaders = (withKey = false): Record<string, string> => {
     const h: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -118,25 +121,41 @@ export default function ServicePage() {
   };
 
   const handleAddPart = async (ticketId: string, warehouseId: string, part: any) => {
-    const res = await postFallback(`/api/v2/service/tickets/${ticketId}/parts`, `/api/service/tickets/${ticketId}/parts`, { warehouse_id: warehouseId, parts: [part] });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || t('부품 출고 중 오류가 발생했습니다.'));
-      return;
+    const attemptKey = JSON.stringify({ ticketId, warehouseId, part });
+    if (!partIdempotencyRef.current || partIdempotencyRef.current.attemptKey !== attemptKey) {
+      partIdempotencyRef.current = { attemptKey, key: crypto.randomUUID() };
     }
-    setSelectedTicket((await res.json()).ticket);
-    await fetchTickets();
+    const idempotencyKey = partIdempotencyRef.current.key;
+    try {
+      const data = await v2Fetch<{ ticket: any; part_usages: any[] }>(`/api/v2/service/tickets/${ticketId}/parts`, {
+        method: 'POST', companyId, headers: { 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify({ warehouse_id: warehouseId, parts: [part] }),
+      });
+      partIdempotencyRef.current = null;
+      setSelectedTicket(mapRow(data.ticket));
+      await fetchTickets();
+    } catch (err: any) {
+      alert(err?.error?.message || err?.message || t('부품 출고 중 오류가 발생했습니다.'));
+    }
   };
 
   const handleComplete = async (ticketId: string, laborMinutes: number, laborRate: number) => {
-    const res = await postFallback(`/api/v2/service/tickets/${ticketId}/complete`, `/api/service/tickets/${ticketId}/complete`, { labor_minutes: laborMinutes, labor_rate: laborRate });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || t('수리 완료 처리 중 오류가 발생했습니다.'));
-      return;
+    const attemptKey = JSON.stringify({ ticketId, laborMinutes, laborRate });
+    if (!completeIdempotencyRef.current || completeIdempotencyRef.current.attemptKey !== attemptKey) {
+      completeIdempotencyRef.current = { attemptKey, key: crypto.randomUUID() };
     }
-    setSelectedTicket((await res.json()).ticket);
-    await fetchTickets(); await fetchStats();
+    const idempotencyKey = completeIdempotencyRef.current.key;
+    try {
+      const data = await v2Fetch<{ ticket: any; labor_charge: any }>(`/api/v2/service/tickets/${ticketId}/complete`, {
+        method: 'POST', companyId, headers: { 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify({ labor_minutes: laborMinutes, labor_rate: laborRate }),
+      });
+      completeIdempotencyRef.current = null;
+      setSelectedTicket(mapRow(data.ticket));
+      await fetchTickets(); await fetchStats();
+    } catch (err: any) {
+      alert(err?.error?.message || err?.message || t('수리 완료 처리 중 오류가 발생했습니다.'));
+    }
   };
 
   const handleCharge = async (ticketId: string) => {
