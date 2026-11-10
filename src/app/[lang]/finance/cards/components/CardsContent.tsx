@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { ArrowLeft, AlertCircle, UploadCloud } from "lucide-react";
 import Link from "next/link";
@@ -9,8 +9,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from 'sonner';
 import { ApiFallbackView } from '@/components/common/ApiFallbackView';
-import { collection, query, orderBy, onSnapshot, limit } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { CardTransactionCard } from '../CardTransactionCard';
 import { CodefCardPanel } from './CodefCardPanel';
 import { useCodefCardConnection } from '@/hooks/finance/useCodefCardConnection';
@@ -40,69 +38,55 @@ export default function CardsContent() {
   const [loading, setLoading] = useState<boolean>(true);
   const [showFallbackUpload, setShowFallbackUpload] = useState<boolean>(false);
 
-  useEffect(() => {
-    if (!appUser?.company_code) {
-      setTransactions([]);
+  const fetchCardTransactions = useCallback(async () => {
+    if (!appUser?.company_code) { setTransactions([]); setLoading(false); return; }
+    setLoading(true);
+    try {
+      const res = await fetch('/api/v2/r/card-transactions?limit=100', {
+        headers: { 'x-company-id': appUser.company_code },
+      });
+      if (!res.ok) { setTransactions([]); return; }
+      const json = await res.json();
+      const rows = json.rows || json.items || [];
+      const docs: CardTransactionItem[] = rows.map((data: any) => {
+        const merchant = data.merchant_name || '';
+        const isDeductible = !merchant.includes('스타벅스') && !merchant.includes('김밥천국');
+        return {
+          id: data.id,
+          card_no: data.card_no || data.masked_card_no || '9401-****-****-0000',
+          approved_at: data.approved_at || new Date().toISOString().replace('T', ' ').substring(0, 19),
+          merchant_name: merchant || '일반 가맹점',
+          amount: Number(data.amount_krw || data.amount || 0),
+          deductibleStatus: data.deductibleStatus || (isDeductible ? 'DEDUCTIBLE' : 'NON_DEDUCTIBLE'),
+          categoryRecommendation: data.categoryRecommendation || (isDeductible ? '복리후생비' : '사적경비'),
+          claimStatus: data.claimStatus || (data.status === 'CLAIMED' ? 'APPROVAL_PENDING' : 'APPROVAL_NEEDED'),
+          entryType: data.entryType,
+          fileObjectKey: data.fileObjectKey,
+          cancel_status: data.cancel_status,
+          cancel_amount: data.cancel_amount,
+        };
+      });
+      setTransactions(docs);
+    } catch (err) {
+      console.error('CardTransactions fetch error:', err);
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const q = query(
-      collection(db, 'Companies', appUser.company_code, 'CardTransactions'),
-      orderBy('created_at', 'desc'),
-      limit(100)
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const docs = snapshot.docs.map((d) => {
-          const data = d.data();
-          const merchant = data.merchant_name || '';
-          const isDeductible = !merchant.includes('스타벅스') && !merchant.includes('김밥천국');
-          return {
-            id: d.id,
-            card_no: data.card_no || '9401-****-****-0000',
-            approved_at: data.approved_at || new Date().toISOString().replace('T', ' ').substring(0, 19),
-            merchant_name: merchant || '일반 가맹점',
-            amount: Number(data.amount || 0),
-            deductibleStatus: data.deductibleStatus || (isDeductible ? 'DEDUCTIBLE' : 'NON_DEDUCTIBLE'),
-            categoryRecommendation: data.categoryRecommendation || (isDeductible ? '복리후생비' : '사적경비'),
-            claimStatus: data.claimStatus || 'APPROVAL_NEEDED',
-            entryType: data.entryType,
-            fileObjectKey: data.fileObjectKey,
-            cancel_status: data.cancel_status,
-            cancel_amount: data.cancel_amount,
-          } as CardTransactionItem;
-        });
-        setTransactions(docs);
-        setLoading(false);
-      },
-      (err) => {
-        console.error('CardTransactions sync error:', err);
-        setLoading(false);
-      }
-    );
-
-    return () => unsubscribe();
   }, [appUser?.company_code]);
+
+  useEffect(() => { fetchCardTransactions(); }, [fetchCardTransactions]);
 
   const handleClaimExpense = async (id: string, item: CardTransactionItem) => {
     try {
-      const res = await fetch('/api/finance/cards/claim', {
+      const res = await fetch('/api/v2/engines/approval/submit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ card_transaction_id: id })
+        headers: { 'Content-Type': 'application/json', 'x-company-id': appUser?.company_code || '' },
+        body: JSON.stringify({ document_type: 'EXPENSE_CLAIM', title: item.merchant_name, amount_krw: item.amount, source_id: id }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || t('지출결의서 기안에 실패했습니다.'));
-      }
-      setTransactions((prev) =>
-        prev.map((c) => (c.id === id ? { ...c, claimStatus: 'APPROVAL_PENDING' } : c))
-      );
-      const categoryName = item.categoryRecommendation || '지출경비';
-      toast.success(t(`[${item.merchant_name}] ${categoryName} 지출결의서 Draft 기안이 전자결재 시스템에 생성되었습니다.`));
+      if (!res.ok) throw new Error(data.error || t('지출결의서 기안에 실패했습니다.'));
+      setTransactions((prev) => prev.map((c) => (c.id === id ? { ...c, claimStatus: 'APPROVAL_PENDING' } : c)));
+      toast.success(t(`[${item.merchant_name}] 지출결의서 Draft 기안이 전자결재 시스템에 생성되었습니다.`));
     } catch (err: any) {
       toast.error(err.message || t('지출결의서 기안에 실패했습니다.'));
     }
@@ -113,17 +97,15 @@ export default function CardsContent() {
     formData.append('file', file);
     formData.append('provider', selectedProvider);
     formData.append('channelType', 'MANUAL_CARD');
-
-    const res = await fetch('/api/finance/fallback', {
+    const res = await fetch('/api/v2/finance/bank-cards', {
       method: 'POST',
+      headers: { 'x-company-id': appUser?.company_code || '' },
       body: formData,
     });
-
-    const result = await res.json();
-    if (!res.ok) {
-      throw new Error(result.error || '카드 명세서 업로드 실패');
-    }
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || '카드 명세서 업로드 실패');
     toast.success(t(`${selectedProvider} 카드 명세서 수동 업로드 완료 (WORM 감사 보존)`));
+    await fetchCardTransactions();
   };
 
   const isCodefDisabled = !codefLoading && (!codefState || !codefState.enabled || codefState.killSwitchOn);
@@ -141,10 +123,7 @@ export default function CardsContent() {
               <p className="text-xs text-neutral-400">{t('가맹점 자동 분류 및 1-클릭 전자결재 지출결의서 기안 연동')}</p>
             </div>
           </div>
-          <button
-            onClick={() => setShowFallbackUpload(!showFallbackUpload)}
-            className="px-3 py-1.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
-          >
+          <button onClick={() => setShowFallbackUpload(!showFallbackUpload)} className="px-3 py-1.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
             <UploadCloud className="w-4 h-4 text-neutral-500" />
             {showFallbackUpload ? t('업로드 창 닫기') : t('엑셀 수동 업로드')}
           </button>
@@ -184,11 +163,7 @@ export default function CardsContent() {
             </div>
           ) : (
             transactions.map((c) => (
-              <CardTransactionCard
-                key={c.id}
-                transaction={c}
-                onClaimExpense={handleClaimExpense}
-              />
+              <CardTransactionCard key={c.id} transaction={c} onClaimExpense={handleClaimExpense} />
             ))
           )}
         </div>

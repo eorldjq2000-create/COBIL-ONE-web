@@ -67,7 +67,9 @@ export function useBudgetControl() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/finance/budget?year=${encodeURIComponent(y)}&month=${encodeURIComponent(m)}`);
+      const res = await fetch(`/api/v2/engines/budget?year=${encodeURIComponent(y)}&month=${encodeURIComponent(m)}`, {
+        headers: { 'x-company-id': appUser.company_code },
+      });
       if (!activeRef.current) return;
       if (res.status === 403) {
         setIsForbidden(true); setData(null); setIsLoading(false); return;
@@ -105,7 +107,11 @@ export function useBudgetControl() {
   const allocateBudget = async (payload: any) => {
     setIsSubmitting(true);
     try {
-      const res = await fetch('/api/finance/budget', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const res = await fetch('/api/v2/finance/budget-lines', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-company-id': appUser?.company_code || '' },
+        body: JSON.stringify(payload),
+      });
       const resJson = await res.json().catch(() => ({}));
       if (!res.ok || resJson.error) { toast.error(resJson.error || t('예산 할당 중 오류가 발생했습니다.')); return false; }
       toast.success(t('예산 할당이 완료되었습니다.'));
@@ -156,10 +162,12 @@ export function useBudgetControl() {
 
   const fetchPrevYearLine = async (deptId: string, prevYear: string) => {
     try {
-      const res = await fetch(`/api/finance/budget?year=${encodeURIComponent(prevYear)}`);
+      const res = await fetch(`/api/v2/engines/budget?year=${encodeURIComponent(prevYear)}`, {
+        headers: { 'x-company-id': appUser?.company_code || '' },
+      });
       if (!res.ok) return null;
       const json: BudgetSummaryData = await res.json();
-      return json.lines.find(l => l.dept_id === deptId) || null;
+      return json.lines?.find(l => l.dept_id === deptId) || null;
     } catch {
       return null;
     }

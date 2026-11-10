@@ -28,7 +28,7 @@ export default function BudgetEntriesPanel({
   const fetchEntries = useCallback(async () => {
     if (!mode) return;
     setIsLoading(true);
-    let url = `/api/finance/budget/entries?year=${encodeURIComponent(year)}`;
+    let url = `/api/v2/r/budget-commitments?year=${encodeURIComponent(year)}`;
     if (mode === 'UNASSIGNED') url += '&unassigned=1';
     else if (mode === 'POST_REVIEW') url += '&post_review=1';
     else if (mode === 'PENDING') url += '&pending=1';
@@ -38,7 +38,7 @@ export default function BudgetEntriesPanel({
       const res = await fetch(url);
       if (res.ok) {
         const json = await res.json();
-        let list = json.entries || [];
+        let list = json.rows || json.entries || [];
         if (accountCode) list = list.filter((e: any) => e.account_code === accountCode);
         setEntries(list); setTruncated(!!json.truncated);
       }
