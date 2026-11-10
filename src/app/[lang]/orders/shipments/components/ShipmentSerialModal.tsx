@@ -35,7 +35,7 @@ export function ShipmentSerialModal({
   const handleConfirm = async () => {
     const serialsMap: Record<string, string[]> = {};
     for (const line of lines) {
-      const key = line.item_key || line.item_id || line.itemId;
+      const key = line.item_key || line.item_id || line.itemId || line.sales_order_line_id || line.id;
       const serialList = parseSerialInputList(inputs[key] || '');
       if (serialList.length > 0) {
         serialsMap[key] = serialList;
@@ -67,12 +67,20 @@ export function ShipmentSerialModal({
             </p>
 
             {lines.map((line: any) => {
-              const key = line.item_key || line.item_id || line.itemId;
+              const key = line.item_key || line.item_id || line.itemId || line.sales_order_line_id || line.id;
               const qty = Number(line.quantity || line.qty || 1);
+              const lotLabel = line.lot_no || line.lot_id;
               return (
                 <div key={key} className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-2">
                   <div className="flex justify-between items-center text-sm font-semibold">
-                    <span className="text-slate-800 dark:text-slate-200">{line.item_name || key}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-slate-800 dark:text-slate-200">{line.item_name || line.item_code || key}</span>
+                      {lotLabel && (
+                        <span className="text-[11px] text-slate-400 font-mono">
+                          LOT: {lotLabel}
+                        </span>
+                      )}
+                    </div>
                     <span className="text-xs text-indigo-600 dark:text-indigo-400 font-mono">
                       {qty}
                     </span>

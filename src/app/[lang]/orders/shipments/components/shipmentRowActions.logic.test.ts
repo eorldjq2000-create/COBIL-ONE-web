@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { render, screen, waitFor, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getRowActions, actionErrorMessage, kpiCounts, LEGACY_READY_NO_LINES_MSG } from './shipmentRowActions.logic';
+import { render, screen, waitFor, act, fireEvent, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { getRowActions, actionErrorMessage, kpiCounts, buildConfirmPayload, LEGACY_READY_NO_LINES_MSG } from './shipmentRowActions.logic';
 import ShipmentsContent from './ShipmentsContent';
+import { ShipmentRowActions } from './ShipmentRowActions';
 import { subscribeScoped } from '@/lib/branch/clientScope';
 import { v2List } from '@/lib/v2/client';
 import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
+import { apiFetch } from '@/lib/apiClient';
 
 expect.extend({
   toBeInTheDocument(received: any) {
@@ -58,6 +60,10 @@ vi.mock('@/hooks/v2/useV2Realtime', () => ({
   useV2Realtime: vi.fn(),
 }));
 
+vi.mock('@/lib/apiClient', () => ({
+  apiFetch: vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }),
+}));
+
 const hist = (status: string) => ({ status_history: [{ status: 'READY' }, { status }] });
 
 describe('getRowActions', () => {
@@ -97,6 +103,10 @@ describe('ShipmentsContent v2 migration', () => {
     vi.clearAllMocks();
   });
 
+  afterEach(() => {
+    cleanup();
+  });
+
   it('ShipmentsContent 컴포넌트 마운트 시 Firestore 구독 함수가 호출되지 않고 v2List가 호출된다', async () => {
     render(React.createElement(ShipmentsContent));
     expect(subscribeScoped).not.toHaveBeenCalled();
@@ -133,4 +143,39 @@ describe('ShipmentsContent v2 migration', () => {
     });
   });
 });
+
+describe('ShipmentRowActions v2 confirm', () => {
+  it('출하 확정 실행 시 POST /api/v2/shipments/[id]/confirm으로 row_version과 라인 데이터를 전송한다', async () => {
+    const shipment = {
+      id: 'a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d',
+      status: 'READY',
+      row_version: '1',
+      lines: [{ sales_order_line_id: 'b1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d', quantity: '5' }],
+    };
+    const { getByText } = render(React.createElement(ShipmentRowActions, { shipment }));
+    const btn = getByText('출하 확정');
+    fireEvent.click(btn);
+    const confirmBtn = getByText('한 번 더 누르면 확정');
+    fireEvent.click(confirmBtn);
+    await waitFor(() => {
+      expect(apiFetch).toHaveBeenCalledWith(
+        expect.stringMatching(/\/api\/v2\/shipments\/[a-f0-9-]+\/confirm/),
+        expect.objectContaining({ method: 'POST', body: expect.stringContaining('row_version') }),
+      );
+    });
+  });
+
+  it('buildConfirmPayload는 serialsMap과 lot_id를 v2 lines에 올바르게 매핑한다', () => {
+    const shipment = {
+      row_version: '2',
+      lines: [{ sales_order_line_id: 'sol-1', quantity: '2', lot_id: 'lot-1', item_key: 'item-1' }],
+    };
+    const payload = buildConfirmPayload(shipment, { 'item-1': ['SER-999'] });
+    expect(payload).toEqual({
+      row_version: '2',
+      lines: [{ sales_order_line_id: 'sol-1', quantity: '2', lot_id: 'lot-1', serial_id: 'SER-999' }],
+    });
+  });
+});
+
 

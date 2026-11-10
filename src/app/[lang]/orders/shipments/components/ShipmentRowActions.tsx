@@ -4,7 +4,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/apiClient';
 import { hasPermission } from '@/utils/permissions/clientPermissions';
-import { getRowActions, actionErrorMessage, LEGACY_READY_NO_LINES_MSG, type RowAction } from './shipmentRowActions.logic';
+import { getRowActions, actionErrorMessage, LEGACY_READY_NO_LINES_MSG, buildConfirmPayload, type RowAction } from './shipmentRowActions.logic';
 import { getShipmentStatus } from '@/lib/logistics/shipmentStatus';
 import { WaybillModal } from './WaybillModal';
 import { ShipmentSerialModal } from './ShipmentSerialModal';
@@ -48,16 +48,35 @@ export function ShipmentRowActions({ shipment }: { shipment: any }) {
     }
     setSubmitting(true);
     try {
-      const res = await apiFetch(`/api/logistics/shipments/${shipment.id}/${ACTION_META[action].path}`, { method: 'POST' });
-      if (res.ok) {
-        toast.success(action === 'confirm' ? t('출하가 확정되었습니다.') : t('배송 완료로 처리했습니다.'));
-      } else {
-        const body = await res.json().catch(() => ({}));
-        if (body?.code === 'SERIALS_REQUIRED') {
-          setIsSerialModalOpen(true);
+      if (action === 'confirm') {
+        const payload = buildConfirmPayload(shipment);
+        if (payload.lines.length === 0) {
+          toast.error(toastText(LEGACY_READY_NO_LINES_MSG));
           return;
         }
-        toast.error(toastText(actionErrorMessage(body?.code, body?.error)));
+        const res = await apiFetch(`/api/v2/shipments/${shipment.id}/confirm`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          toast.success(t('출하가 확정되었습니다.'));
+        } else {
+          const body = await res.json().catch(() => ({}));
+          if (body?.code === 'SERIALS_REQUIRED') {
+            setIsSerialModalOpen(true);
+            return;
+          }
+          toast.error(toastText(actionErrorMessage(body?.code, body?.error)));
+        }
+      } else {
+        const res = await apiFetch(`/api/logistics/shipments/${shipment.id}/${ACTION_META[action].path}`, { method: 'POST' });
+        if (res.ok) {
+          toast.success(t('배송 완료로 처리했습니다.'));
+        } else {
+          const body = await res.json().catch(() => ({}));
+          toast.error(toastText(actionErrorMessage(body?.code, body?.error)));
+        }
       }
     } catch (err) {
       toast.error(toastText(actionErrorMessage(undefined, err instanceof Error ? err.message : undefined)));
@@ -70,14 +89,11 @@ export function ShipmentRowActions({ shipment }: { shipment: any }) {
   const handleConfirmWithSerials = async (serialsMap: Record<string, string[]>) => {
     setSubmitting(true);
     try {
-      const serialsOverride = Object.entries(serialsMap).map(([itemKey, serials]) => ({
-        item_key: itemKey,
-        serials,
-      }));
-      const res = await apiFetch(`/api/logistics/shipments/${shipment.id}/confirm`, {
+      const payload = buildConfirmPayload(shipment, serialsMap);
+      const res = await apiFetch(`/api/v2/shipments/${shipment.id}/confirm`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serials_override: serialsOverride }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         toast.success(t('출하가 확정되었습니다.'));
