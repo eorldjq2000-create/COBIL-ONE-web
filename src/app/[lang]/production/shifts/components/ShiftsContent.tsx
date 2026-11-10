@@ -1,30 +1,50 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useLanguage } from "@/contexts/LanguageContext";
-import { collection, onSnapshot, doc, query, where } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import { useApiClient } from '@/lib/apiClient';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useV2List } from '@/hooks/v2/useV2List';
+import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
+import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
 import { toast } from 'sonner';
 import { ShiftType, SHIFT_TYPES } from '../types';
 import { ShiftHeader } from '../ShiftHeader';
 import { ShiftRosterTable } from '../ShiftRosterTable';
 
+interface EmployeeRow { id: string; name: string; employee_no?: string; status?: string }
+interface ShiftPatternRow { id: string; code: string; name: string }
+interface ShiftAssignmentRow {
+  id: string; employee_id: string; shift_pattern_id: string; work_date: string; notes?: string | null;
+}
+
 export default function ShiftsContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const apiFetch = useApiClient();
+  const context = useMemo(() => ({ companyId: appUser?.company_code ?? undefined }), [appUser?.company_code]);
 
-  const [staffList, setStaffList] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: employeesData, loading: empLoading, refetch: refetchEmployees } =
+    useV2List<EmployeeRow>('employees', { limit: 200 }, context);
+  const { data: patternsData, refetch: refetchPatterns } =
+    useV2List<ShiftPatternRow>('shift-patterns', { limit: 50 }, context);
+  const { data: assignmentsData, loading: assignLoading, refetch: refetchAssignments } =
+    useV2List<ShiftAssignmentRow>('shift-assignments', { limit: 500 }, context);
+
+  const { mutate: createAssignment } = useV2Mutation('shift-assignments', context);
+
+  const refetchAll = useCallback(() => {
+    refetchEmployees();
+    refetchPatterns();
+    refetchAssignments();
+  }, [refetchEmployees, refetchPatterns, refetchAssignments]);
+
+  useV2Realtime(appUser?.company_code, ['employee', 'shift_assignment'], refetchAll);
+
   const [selectedWeek, setSelectedWeek] = useState(() => {
     const today = new Date();
     const sunday = new Date(today.setDate(today.getDate() - today.getDay()));
     return sunday.toISOString().slice(0, 10);
   });
 
-  // 주차별 날짜 배열 (일~토 7일)
   const weekDates = useMemo(() => {
     const start = new Date(selectedWeek);
     return Array.from({ length: 7 }, (_, i) => {
@@ -34,77 +54,67 @@ export default function ShiftsContent() {
     });
   }, [selectedWeek]);
 
-  // 스케줄 그리드 상태: { [staffUid]: { [date]: ShiftType } }
+  const staffList = useMemo(() => (employeesData || []).map((emp) => ({
+    uid: emp.id, name: emp.name, user_name: emp.name, rank: emp.employee_no || '사원', branch: '본사',
+  })), [employeesData]);
+
   const [scheduleGrid, setScheduleGrid] = useState<Record<string, Record<string, ShiftType>>>({});
   const [isSaving, setIsSaving] = useState(false);
 
-  // Users 직원 목록 & ShiftSchedules 로스터 구독
+  const patternIdToType = useMemo(() => {
+    const map = new Map<string, ShiftType>();
+    (patternsData || []).forEach((p) => {
+      const code = (p.code || '').toUpperCase();
+      map.set(p.id, code.includes('NIGHT') ? 'NIGHT' : code.includes('OFF') ? 'OFF' : 'DAY');
+    });
+    return map;
+  }, [patternsData]);
+
   useEffect(() => {
-    if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
+    if (!assignmentsData) return;
+    const grid: Record<string, Record<string, ShiftType>> = {};
+    for (const a of assignmentsData) {
+      if (!grid[a.employee_id]) grid[a.employee_id] = {};
+      grid[a.employee_id][a.work_date] = patternIdToType.get(a.shift_pattern_id) || 'DAY';
+    }
+    setScheduleGrid((prev) => ({ ...grid, ...prev }));
+  }, [assignmentsData, patternIdToType]);
 
-    // 직원 목록 구독
-    const qStaff = query(collection(db, 'Users'), where('company_code', '==', cc));
-    const unsubStaff = onSnapshot(qStaff, (snap) => {
-      setStaffList(snap.docs.map(d => ({ uid: d.id, ...d.data() })).filter((u: any) => u.is_approved !== false));
-      setLoading(false);
-    }, (err) => {
-      console.error('[ShiftsContent] Staff sync error:', err);
-      toast.error(t('데이터를 불러오지 못했습니다'));
-      setLoading(false);
-    });
-
-    // 주차별 스케줄 구독
-    const unsubSchedule = onSnapshot(doc(db, "Companies", cc, "ShiftSchedules", selectedWeek), (snap) => {
-      setScheduleGrid(snap.exists() ? (snap.data()?.grid || {}) : {});
-    }, (err) => {
-      console.error('[ShiftsContent] ShiftSchedules sync error:', err);
-      toast.error(t('데이터를 불러오지 못했습니다'));
-    });
-
-    return () => {
-      unsubStaff();
-      unsubSchedule();
-    };
-  }, [appUser, selectedWeek]);
-
-  // 셀 클릭하여 주간 -> 야간 -> 휴무 순환 변경
   const handleCellClick = (staffUid: string, dateStr: string) => {
     const current = scheduleGrid[staffUid]?.[dateStr] || 'DAY';
     const next: ShiftType = current === 'DAY' ? 'NIGHT' : current === 'NIGHT' ? 'OFF' : 'DAY';
-
-    setScheduleGrid(prev => ({
-      ...prev,
-      [staffUid]: {
-        ...(prev[staffUid] || {}),
-        [dateStr]: next,
-      }
+    setScheduleGrid((prev) => ({
+      ...prev, [staffUid]: { ...(prev[staffUid] || {}), [dateStr]: next },
     }));
   };
 
-  // 교대근무 스케줄 저장 & 근태(Attendance) 연동 자동 기록 (API-First + 실제 출퇴근 보존)
   const handleSaveSchedule = async () => {
-    if (!appUser?.company_code) return;
-    if (isSaving) return;
+    if (!appUser?.company_code || isSaving) return;
     setIsSaving(true);
-
     try {
-      const res = await apiFetch('/api/production/shifts-sync', {
-        method: 'POST',
-        body: JSON.stringify({
-          selectedWeek,
-          scheduleGrid,
-        })
+      const defaultPatternId = patternsData?.[0]?.id || '00000000-0000-0000-0000-000000000001';
+      const typeToPatternId = new Map<ShiftType, string>();
+      (patternsData || []).forEach((p) => {
+        const code = (p.code || '').toUpperCase();
+        typeToPatternId.set(code.includes('NIGHT') ? 'NIGHT' : code.includes('OFF') ? 'OFF' : 'DAY', p.id);
       });
 
-      const data = await res.json();
-      if (res.ok && data.success) {
-        toast.success(data.message || '스케줄이 성공적으로 저장 및 연동되었습니다.');
-      } else {
-        toast.error(data.error || '스케줄 저장 실패');
+      const saves: Promise<unknown>[] = [];
+      for (const [staffUid, days] of Object.entries(scheduleGrid)) {
+        for (const [dateStr, shiftType] of Object.entries(days)) {
+          saves.push(createAssignment({
+            employee_id: staffUid,
+            shift_pattern_id: typeToPatternId.get(shiftType) || defaultPatternId,
+            work_date: dateStr,
+            notes: `${shiftType} 근무`,
+          }));
+        }
       }
+      await Promise.all(saves);
+      await refetchAssignments();
+      toast.success(t('스케줄이 성공적으로 저장되었습니다.'));
     } catch {
-      toast.error('스케줄 저장 중 오류가 발생했습니다.');
+      toast.error(t('스케줄 저장 중 오류가 발생했습니다.'));
     } finally {
       setIsSaving(false);
     }
@@ -118,27 +128,15 @@ export default function ShiftsContent() {
         onSaveSchedule={handleSaveSchedule}
         isSaving={isSaving}
       />
-
-      {/* 범례 헤더 */}
       <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 p-4 rounded-2xl text-xs font-bold">
         <span className="text-gray-500">{t('근무 종류 범례:')}</span>
-        <span className={`px-2.5 py-1 rounded-lg ${SHIFT_TYPES.DAY.badgeColor}`}>
-          ☀️ {SHIFT_TYPES.DAY.name}
-        </span>
-        <span className={`px-2.5 py-1 rounded-lg ${SHIFT_TYPES.NIGHT.badgeColor}`}>
-          🌙 {SHIFT_TYPES.NIGHT.name}
-        </span>
-        <span className={`px-2.5 py-1 rounded-lg ${SHIFT_TYPES.OFF.badgeColor}`}>
-          ☕ {SHIFT_TYPES.OFF.name}
-        </span>
-        <span className="text-gray-400 text-[11px] ml-auto">
-          * 그리드 셀을 클릭하면 근무 타임이 순환 변경됩니다.
-        </span>
+        <span className={`px-2.5 py-1 rounded-lg ${SHIFT_TYPES.DAY.badgeColor}`}>☀️ {SHIFT_TYPES.DAY.name}</span>
+        <span className={`px-2.5 py-1 rounded-lg ${SHIFT_TYPES.NIGHT.badgeColor}`}>🌙 {SHIFT_TYPES.NIGHT.name}</span>
+        <span className={`px-2.5 py-1 rounded-lg ${SHIFT_TYPES.OFF.badgeColor}`}>☕ {SHIFT_TYPES.OFF.name}</span>
+        <span className="text-gray-400 text-[11px] ml-auto">{t('* 그리드 셀을 클릭하면 근무 타임이 순환 변경됩니다.')}</span>
       </div>
-
-      {/* 주간 로스터 그리드 표 */}
       <ShiftRosterTable
-        loading={loading}
+        loading={empLoading || assignLoading}
         staffList={staffList}
         weekDates={weekDates}
         scheduleGrid={scheduleGrid}

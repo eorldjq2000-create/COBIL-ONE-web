@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { AlertTriangle, Clock } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useV2Mutation } from "@/hooks/v2/useV2Mutation";
 import { toast } from "sonner";
@@ -34,7 +35,10 @@ export default function MicroStopModal({
   onSuccess,
 }: MicroStopModalProps) {
   const { t } = useLanguage();
-  const { mutate: createDowntime, loading: isSubmitting } = useV2Mutation('downtime-events');
+  const { appUser } = useAuth();
+  const { mutate: createDowntime, loading: isSubmitting } = useV2Mutation('downtime-events', {
+    companyId: appUser?.company_code ?? undefined,
+  });
 
   const [lossSeconds, setLossSeconds] = useState("30");
   const [reason, setReason] = useState("원자재 공급 지연");
