@@ -1,68 +1,75 @@
 ---
-intent: "PGR40-DU8F — PGR37-DU8 보정(GPS 제외). 모바일 출퇴근이 근태 집계 엔진을 출근 API 로 잘못 부르는 것을 본인 출퇴근 전용 v2 경로로 바꾸고, 출퇴근 시각·생산 라인 이름·미수금 0 같은 하드코딩 표시를 없앤다."
-risk: medium
-bundle: "PGR37-DU8 불합격 보정 단독 계약 — 새 서버 경로 2개와 화면 4파일이라 묶을 대상 없음."
+intent: "PGR41-ACL — 개인정보 접속기록 쓰기. v2 는 app.access_log 에 한 줄도 쓰지 않아 개인정보 안전성 확보조치 기준 제8조 접속기록이 비어 있다. 개인정보 자원을 범용 v2 경로로 조회하면 접속기록 1행을 남기게 한다(ZU1 접속기록 화면 보정의 선행)."
+risk: high
 owns:
-  - "src/app/api/v2/hr/me/attendance/route*"
-  - "src/server/hr/w4/selfAttendance.ts"
-  - "src/hooks/useClockInGps.ts"
-  - "src/components/mobile/MobileAttendanceWidget.tsx"
-  - "src/components/mobile/modals/MobileClockInModal.tsx"
-  - "src/app/[lang]/mobile/dashboard/components/MobileDashboardContent.tsx"
-  - "src/app/[lang]/mobile/dashboard/__tests__/mobileDashboard.ui.test.tsx"
-  - "tests/pg/w4_d_u8_mobile_dashboard.test.ts"
-  - "REPORT_PGR40-DU8F.md"
-owns_source: "클로드 확인(11-10 23:10). 레인은 rebuild/pgr37-du8 의 56b8d6fd 에서 시작. 잘못된 호출은 src/hooks/useClockInGps.ts:61 과 src/components/mobile/MobileAttendanceWidget.tsx:78 의 POST /api/v2/engines/attendance/run. 하드코딩은 MobileAttendanceWidget.tsx:50-51 의 09:00 과 18:00, MobileDashboardContent.tsx:62 의 미수금 0 과 :66 의 스마트 생산 라인. 선례: 경로 src/app/api/v2/hr/shifts/route.ts:1-7(hrRoute 와 defineRoute, action 과 resourceType 없음 = 활성 멤버면 통과), 서버 처리 src/server/hr/w4/shifts.ts:6-8(ctx 의 client 와 companyId 와 memberId), 본인 직원 조회 쿼리 src/server/auth/readCompanyProfile.ts:29-31. 표 app.attendance_event 는 0001_init.sql:1965-1975(event_type 5종, idempotency_key not null, unique company_id 와 idempotency_key). 멱등은 defineRoute 자동(Idempotency-Key 필수). 이 화면 시험은 git grep 결과 mobileDashboard.ui.test.tsx 하나뿐."
-verify: "npx tsc --noEmit && npx vitest run && npx vitest run -c vitest.ui.config.mts && npx vitest run -c vitest.pg.config.mts tests/pg/w4_d_u8_mobile_dashboard.test.ts && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/line-guard.mjs"
-attempt: 2
-prior_failure:
-  - "출근 버튼이 근태 집계 엔진 run 경로를 불렀고 그 strict 스키마에 없는 override_reason 을 보내 실서버에서 400 이 났다. 시험 목이 스키마를 검증하지 않아 통과했다."
-  - "출퇴근 시각을 09:00 과 18:00 으로, 생산 라인 이름을 고정 문자열로, 미수금을 0 으로 박아 실제 데이터처럼 보이게 했다."
+  - "db/migrations/0046_access_log_write.sql"
+  - "src/server/audit/personalDataTables.ts"
+  - "src/server/audit/recordAccess.ts"
+  - "src/app/api/v2/r/[resource]/route*"
+  - "src/app/api/v2/r/[resource]/[id]/route*"
+  - "tests/pg/pgr41_access_log_write.test.ts"
+  - "REPORT_PGR41-ACL.md"
+owns_source: "클로드 확인(11-11 00:20, 레인은 rebuild/pgr35-all 2f3ff393). 표 app.access_log 는 db/migrations/0001_init.sql:3280-3292(access_type, resource_type, resource_id, request_id not null, occurred_at 기본값). 앱 롤 cobil_app 은 access_log 에 SELECT 만 있다(0001_init.sql:4311-4312) — 그래서 SECURITY DEFINER 함수가 필요하다. 함수 선례는 db/migrations/0038_company_export.sql:56-90 app.log_company_export_download(current_request_id, current_actor_id, app.impersonator_id 설정 사용, grant execute to cobil_app). access_log 는 감사 트리거 제외 대상이고(0001_init.sql:3885) append-only(0001_init.sql:4274). 범용 조회는 src/app/api/v2/r/[resource]/route.ts:33-60(목록 GET)과 src/app/api/v2/r/[resource]/[id]/route.ts:37-52(단건 GET), 둘 다 defineRoute 의 withRequest 트랜잭션 안에서 handler 가 돈다(src/server/http/defineRoute.ts:143-162). 시험 도우미는 tests/pg/fixtures/pgr3_2_seed.ts:67 initPg32, :120 api, :138 countRows. MFA 없는 개인정보 자원 예는 party-contacts(src/server/resources/domains/master2_party.ts:57-60)."
+verify: "npx tsc --noEmit && npx vitest run && npx vitest run -c vitest.pg.config.mts tests/pg/pgr41_access_log_write.test.ts tests/pg/aal2_sensitive.test.ts tests/pg/branch_scope_pen.test.ts tests/pg/pgr2c_retention_defaults.test.ts && node scripts/harness/line-guard.mjs"
+attempt: 1
 open:
-  - "GPS 반경 검사 방식은 사장님 보류(법 검토 후 결정). 이 계약은 GPS 관련 코드(지점 목록 조회, 거리 계산, 위치 권한 요청)를 손대지 않는다."
+  - "목록 조회는 행마다가 아니라 요청당 1행(resource_id null, access_type 'LIST')으로 남긴다 — 행 수가 많아도 기록 폭증을 막기 위한 클로드 결정. 다운로드(내보내기) 기록은 0038 이 audit_event 에 이미 남기므로 이 계약 범위 밖."
 ---
 
-# PGR40-DU8F — 본인 출퇴근 v2 경로 + 하드코딩 제거
+# PGR41-ACL — 개인정보 접속기록 쓰기
 
 ## 할 일 1 — 실패하는 PG 시험 먼저
-`tests/pg/w4_d_u8_mobile_dashboard.test.ts` 의 :25 it 블록(engines/attendance/run 호출)을 아래 새 it 블록 4개로 **교체**한다(옛 경로를 시험하는 블록은 옛 동작이 틀린 것이므로 교체가 맞다. :51 analytics 블록은 그대로 둔다). 시드는 tests/pg/fixtures/w4_h_env.ts 와 pgr5_attendance_fixture.ts 를 쓰고, 직원 행에 member_id 를 요청 멤버로 넣는다.
-1. `'POST /api/v2/hr/me/attendance CLOCK_IN 은 본인 직원으로 attendance_event 1행을 만든다'` — 응답 201 또는 200, `SELECT employee_id, event_type, source FROM app.attendance_event` 재조회 1행, employee_id 는 시드 직원 id, event_type 'CLOCK_IN', source 'MOBILE'.
-2. `'같은 Idempotency-Key 재시도는 행을 하나만 만든다'` — 같은 키로 두 번 POST, 재조회 건수 1.
-3. `'본문에 employee_id 나 occurred_at 을 넣으면 400 이고 행이 생기지 않는다'` — 응답 400, 재조회 건수 0.
-4. `'GET /api/v2/hr/me/attendance 는 오늘(KST) 본인 이벤트만 시각 순으로 돌려준다'` — 다른 직원 이벤트 1건과 어제 이벤트 1건을 시드, 응답 `events` 길이는 본인 오늘 건수와 같고 각 원소에 event_type 과 occurred_at 이 있다.
-5. `'본인 직원 행이 없는 멤버는 404 EMPLOYEE_NOT_FOUND'` — 응답 404, 행 0.
-지금 코드에서 이 블록들이 실패하는 출력 한 줄을 REPORT 에 붙인다.
+새 파일 `tests/pg/pgr41_access_log_write.test.ts`. initPg32 로 환경을 만들고(prefix 'pgr41acl'), party_contact 1행을 관리자 연결(withAdmin)로 시드한다. it 블록 5개:
+1. `'개인정보 자원 단건 조회는 access_log 에 READ 1행을 남긴다'` — `GET /api/v2/r/party-contacts/{id}` 200, 그 뒤 관리자 연결로 `SELECT access_type, resource_type, resource_id, actor_id, request_id FROM app.access_log` 재조회 결과 1행, access_type 'READ', resource_type 'party_contact', resource_id 는 시드 id, actor_id not null, request_id 빈 문자열 아님.
+2. `'개인정보 자원 목록 조회는 요청당 LIST 1행(resource_id null)을 남긴다'` — 목록 GET 200, access_log 증가분 정확히 1, resource_id null.
+3. `'개인정보가 아닌 자원 조회는 access_log 를 남기지 않는다'` — `GET /api/v2/r/items` 목록 200(파일 pgr3_2_seed 가 등록하는 자원 중 item 표 자원 이름을 src/server/resources/domains 에서 확인해 쓴다), access_log 증가분 0.
+4. `'조회가 404 로 실패하면 access_log 를 남기지 않는다'` — 없는 uuid 로 단건 GET 404, 증가분 0.
+5. `'앱 롤은 access_log 에 직접 INSERT 할 수 없다'` — 앱 롤 연결(cobil_app)에서 `INSERT INTO app.access_log ...` 가 42501 로 거부된다(이미 있는 권한 설계 확인용, 이 계약이 권한을 넓히지 않았다는 증거).
+REPORT 에 수정 전 실패 출력 한 줄을 붙인다.
 
-## 할 일 2 — 서버
-`src/server/hr/w4/selfAttendance.ts` 새 파일:
-- `selfAttendanceSchema = z.object({ event_type: z.enum(['CLOCK_IN','CLOCK_OUT']) }).strict()`
-- `findSelfEmployeeId(client, companyId, memberId)` — readCompanyProfile.ts:29-31 과 같은 쿼리(company_id, member_id, cancelled_at IS NULL, hired_on DESC, id LIMIT 1). 없으면 `HttpError(404, 'EMPLOYEE_NOT_FOUND', ...)`.
-- `recordSelfAttendance(ctx)` — employee_id 는 위 함수 결과만 쓴다. `INSERT INTO app.attendance_event (company_id, employee_id, event_type, occurred_at, source, idempotency_key) VALUES ($1,$2,$3, clock_timestamp(), 'MOBILE', $4) RETURNING id, event_type, occurred_at`. idempotency_key 는 요청 헤더 Idempotency-Key 값. branch_id 열이 _record_template 에 있으면 ctx.branchId 를 넣는다(열 실존은 0001_init.sql 의 _record_template 정의로 확인하고 REPORT 에 줄 번호를 적는다).
-- `listSelfAttendanceToday(ctx)` — 같은 직원, `occurred_at` 이 KST 오늘 0시 이상 내일 0시 미만, cancelled_at IS NULL, occurred_at 오름차순. 반환 `{ events: [{ id, event_type, occurred_at }] }`.
-`src/app/api/v2/hr/me/attendance/route.ts` 새 파일: shifts/route.ts:1-7 과 같은 모양으로 `POST = hrRoute(defineRoute({ method: 'POST', schema: selfAttendanceSchema, handler: recordSelfAttendance, successStatus: 201 }))`, `GET = hrRoute(defineRoute({ method: 'GET', handler: listSelfAttendanceToday, successStatus: 200 }))`. action 과 resourceType 은 넣지 않는다(본인 것만 다루므로 활성 멤버십이면 통과, 대상 직원은 서버가 memberId 로 정한다).
+## 할 일 2 — 마이그레이션
+`db/migrations/0046_access_log_write.sql` 새 파일:
+```sql
+create or replace function app.record_access(p_access_type text, p_resource_type text, p_resource_id uuid)
+returns void
+language plpgsql security definer set search_path = pg_catalog, app, pg_temp as $$
+begin
+  if p_access_type not in ('READ', 'LIST') then
+    raise exception 'invalid access_type %', p_access_type using errcode = '22023';
+  end if;
+  if app.current_company_id() is null then
+    raise exception 'no request context' using errcode = '42501';
+  end if;
+  insert into app.access_log (company_id, branch_id, actor_id, impersonator_id, access_type, resource_type, resource_id, request_id)
+  values (
+    app.current_company_id(),
+    nullif(current_setting('app.branch_id', true), '')::uuid,
+    app.current_actor_id(),
+    nullif(current_setting('app.impersonator_id', true), '')::uuid,
+    p_access_type, p_resource_type, p_resource_id,
+    coalesce(app.current_request_id()::text, app.uuidv7()::text)
+  );
+end $$;
+revoke all on function app.record_access(text, text, uuid) from public;
+grant execute on function app.record_access(text, text, uuid) to cobil_app;
+```
+`app.branch_id` 설정 이름이 begin_request 에서 실제로 쓰는 이름인지 0001_init.sql 의 `function app.begin_request` 본문에서 확인하고, 다르면 그 이름으로 바꾸고 REPORT 에 줄 번호를 적는다. `app.current_company_id` 함수 이름도 같은 방식으로 확인한다.
 
-## 할 일 3 — 화면
-- `src/hooks/useClockInGps.ts` executeClockIn(:61 근처): 경로를 `/api/v2/hr/me/attendance` 로, 본문을 `JSON.stringify({ event_type: 'CLOCK_IN' })` 로 바꾼다. override_reason·starts_on·ends_on 을 본문에서 뺀다. Idempotency-Key 를 쓰는 기존 ref 방식은 유지하되 성공했을 때만 새 키로 바꾼다. 지점 목록 조회(:28 /api/companies/branches)와 GPS 관련 코드는 손대지 않는다.
-- `src/components/mobile/MobileAttendanceWidget.tsx`:
-  - 조회(:40)를 `GET /api/v2/hr/me/attendance` 로 바꾸고, checkInTime 은 첫 CLOCK_IN 의 occurred_at 을 KST HH:mm 으로, checkOutTime 은 마지막 CLOCK_OUT 의 occurred_at(CLOCK_IN 보다 뒤일 때만), status 는 CLOCK_OUT 이 있으면 '퇴근완료' 아니면 '근무중'. 이벤트가 0건이면 attendance null. 조회 실패는 `.catch(() => null)` 로 삼키지 말고 오류 문구 상태를 화면에 표시한다.
-  - 버튼(:78)은 현재 상태가 근무중이면 `{ event_type: 'CLOCK_OUT' }`, 아니면 `{ event_type: 'CLOCK_IN' }` 을 같은 경로로 POST.
-  - "09:00"·"18:00" 리터럴을 파일에서 모두 없앤다.
-- `src/components/mobile/modals/MobileClockInModal.tsx`: executeClockIn 호출 인자 중 overrideReason 전달이 있으면 제거하고 나머지는 그대로.
-- `src/app/[lang]/mobile/dashboard/components/MobileDashboardContent.tsx`: "스마트 생산 라인" 고정 항목(:66 근처)을 없애고, 서버 analytics 응답에 생산 라인 데이터가 없으면 그 카드를 렌더하지 않는다. expectedReceivables 상태와 그 카드(:36, :62, :122)는 v2 에 미수금 합계가 없으므로 카드째 렌더하지 않는다(0 표시 금지).
-
-## 할 일 4 — 화면 시험
-`mobileDashboard.ui.test.tsx` :104 블록을 교체: 출근 클릭 시 요청 URL 이 `/api/v2/hr/me/attendance`, method POST, 본문을 JSON 파싱하면 정확히 `{ event_type: 'CLOCK_IN' }`(toEqual), Idempotency-Key 헤더 truthy. 새 블록 추가: GET 응답 events 에 CLOCK_IN `2026-11-10T00:12:00Z` 만 있을 때 화면에 `09:12` 가 보이고 `09:00` 텍스트는 없다(queryByText null). 새 블록 추가: 대시보드에 '스마트 생산 라인' 텍스트와 미수금 카드 제목이 없다. :127 블록은 그대로 둔다.
+## 할 일 3 — 서버
+- `src/server/audit/personalDataTables.ts` 새 파일: `export const PERSONAL_DATA_TABLES: ReadonlySet<string> = new Set(['employee','employment_contract','candidate','application','attendance_day','attendance_event','leave_request','leave_ledger','evaluation','education_record','resignation','severance_pay','party_contact','party_bank_account','privacy_request']);`
+- `src/server/audit/recordAccess.ts` 새 파일: `export async function recordAccessIfPersonal(client: PoolClient, table: string, resourceType: string, accessType: 'READ' | 'LIST', resourceId: string | null): Promise<void>` — PERSONAL_DATA_TABLES 에 없으면 바로 반환, 있으면 `SELECT app.record_access($1, $2, $3)` 를 `[accessType, resourceType, resourceId]` 로 실행. 오류는 잡지 않는다(기록 실패 시 조회도 실패해야 한다 — 기록 없는 개인정보 조회 금지).
+- `src/app/api/v2/r/[resource]/[id]/route.ts` GET handler: 행을 찾은 뒤 반환 직전에 `await recordAccessIfPersonal(ctx.client, def.table, def.resourceType, 'READ', id)`.
+- `src/app/api/v2/r/[resource]/route.ts` GET handler: 목록 조회 성공 뒤 반환 직전에 `await recordAccessIfPersonal(ctx.client, def.table, def.resourceType, 'LIST', null)`.
+- PATCH·POST·transition·cancel 은 손대지 않는다(쓰기는 audit_event 트리거가 이미 기록).
 
 ## 보고
-`REPORT_PGR40-DU8F.md` 에 할 일 1의 수정 전 실패 출력 한 줄, 수정 후 PG 시험과 화면 시험 파일별 통과 건수 줄, `git grep -n '"09:00"\|스마트 생산 라인\|engines/attendance/run' -- src/components/mobile src/hooks/useClockInGps.ts "src/app/[lang]/mobile"` 출력(0줄이어야 함), verify 각 명령 exit code.
+`REPORT_PGR41-ACL.md` 에 할 일 1 수정 전 실패 출력 한 줄, begin_request 의 지점 설정 이름 확인 줄 번호, 수정 후 PG 시험 파일별 통과 건수 줄, verify 각 명령 exit code.
 
 ## 금지
-- 출퇴근 쓰기에 /api/v2/engines/attendance/run 이나 범용 /api/v2/r/attendance-events 를 쓰는 것 금지.
-- employee_id·occurred_at 을 클라이언트 값으로 받는 것 금지(스키마 strict 로 거부).
-- defineRoute 에 action 이나 resourceType 을 넣어 일반 직원을 막는 것 금지, 반대로 hrRoute 를 빼는 것도 금지.
-- v2 실패 시 옛 /api 출퇴근 경로로 넘어가는 대체 경로 금지.
-- 시각·이름·금액을 고정 문자열이나 0 으로 표시하는 것 금지.
-- GPS·지점 목록 코드 수정 금지(사장님 보류).
-- 기존 :51·:127 시험 블록 삭제나 단언 완화 금지, 시험 안에서 ALTER·CREATE 금지.
-- 지점 목록 조회 src/hooks/useClockInGps.ts:28 수정 금지(GPS 보류).
+- access_log 에 cobil_app INSERT 권한을 grant 하는 것 금지(0001_init.sql:4311-4312 설계 유지). 쓰기는 app.record_access 함수로만.
+- recordAccessIfPersonal 안에서 try/catch 로 기록 실패를 삼키는 것 금지.
+- 개인정보 판정을 resource 이름 정규식이나 열 이름 추측으로 하는 것 금지 — PERSONAL_DATA_TABLES 표 이름 허용목록만.
+- 목록 조회에서 행마다 기록하는 것 금지(요청당 1행).
+- 기존 시험(aal2_sensitive, branch_scope_pen, pgr2c_retention_defaults)의 블록 삭제나 단언 완화 금지, 시험 안에서 ALTER·CREATE 금지.
+- 0001~0045 마이그레이션 파일 수정 금지.
 - owns 밖 수정 금지. 커밋하지 않는다.

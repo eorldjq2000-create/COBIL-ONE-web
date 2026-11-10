@@ -5,6 +5,7 @@ import { buildList, buildInsert } from '@/server/resources/sql';
 import { toResponseRow, toResponseRows } from '@/server/resources/redact';
 import { todayKst } from '@/server/time/kstDate';
 import { nextDocumentNo } from '@/server/db/documentNo';
+import { recordAccessIfPersonal } from '@/server/audit/recordAccess';
 
 const RESOURCE_NAME_REGEX = /^[a-z][a-z0-9-]{1,60}$/;
 
@@ -89,6 +90,13 @@ export async function GET(
         includeCancelled,
       });
       const res = await ctx.client.query(text, values);
+      await recordAccessIfPersonal(
+        ctx.client,
+        def.table,
+        def.resourceType,
+        'LIST',
+        null
+      );
       return {
         rows: toResponseRows(def, res.rows),
         offset,
