@@ -38,7 +38,11 @@ export function useNotices(_company_code?: string) {
     try { await write.mutate({ from: 'DRAFT', to: 'PUBLISHED' }, { id: row.id, action: 'transition' }); await list.refetch(); }
     catch { setActionError(true); }
   };
-  const users = Object.fromEntries((employees.data ?? []).filter(employee => employee.member_id).map(employee => [employee.member_id!, { name: employee.name }]));
+  const users = Object.fromEntries(
+    (employees.data ?? [])
+      .filter((e): e is { member_id: string; name: string } => Boolean(e.member_id))
+      .map(e => [e.member_id, { name: e.name }])
+  );
   return {
     notices, users, loading: list.loading, saving: write.loading, error: scope.error || list.error || employees.error || realtimeError,
     actionError, handleDelete, handleTogglePin, updateFlags, publish, refetch: list.refetch,

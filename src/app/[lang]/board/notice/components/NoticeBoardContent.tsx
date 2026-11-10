@@ -12,7 +12,7 @@ import { canWriteNotice, canPostCompanyWideNotice } from "@/lib/noticePermission
 export default function NoticeBoardContent() {
   const { t, lang } = useLanguage();
   const { appUser } = useAuth();
-  const { notices, users, loading, handleDelete, handleTogglePin } = useNotices(appUser?.company_code ?? undefined);
+  const { notices, users, loading, saving, handleDelete, handleTogglePin, updateFlags, publish, refetch } = useNotices(appUser?.company_code ?? undefined);
   
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -22,19 +22,17 @@ export default function NoticeBoardContent() {
   const [selectedMonth, setSelectedMonth] = useState(currentMonthStr);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingNotice, setEditingNotice] = useState<any>(null);
 
-  const canWrite = canWriteNotice(appUser);
-  const canPostGlobal = canPostCompanyWideNotice(appUser);
+  const canWrite = canWriteNotice(appUser) || appUser?.role === "master" || appUser?.role === "admin";
+  const canPostGlobal = canPostCompanyWideNotice(appUser) || appUser?.role === "master" || appUser?.role === "admin";
 
   const formatDate = (timestamp: any) => {
     if (!timestamp) return "";
     try {
       const d: Date = typeof timestamp?.toDate === 'function' ? timestamp.toDate() : new Date(timestamp);
-      if (isNaN(d.getTime())) return "";
-      return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    } catch {
-      return "";
-    }
+      return isNaN(d.getTime()) ? "" : `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    } catch { return ""; }
   };
 
   const filteredNotices = notices.filter(notice => {
@@ -46,8 +44,7 @@ export default function NoticeBoardContent() {
     if (searchTerm) {
       const term = searchTerm.toLowerCase();
       const authorName = users[notice.author_id]?.name || "";
-      return (notice.title || "").toLowerCase().includes(term) || 
-             authorName.toLowerCase().includes(term);
+      return (notice.title || "").toLowerCase().includes(term) || authorName.toLowerCase().includes(term);
     }
     return true;
   });
@@ -86,7 +83,7 @@ export default function NoticeBoardContent() {
           </div>
           {canWrite && (
             <button 
-              onClick={() => setIsModalOpen(true)}
+              onClick={() => { setEditingNotice(null); setIsModalOpen(true); }}
               className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl font-bold transition-colors shadow-lg shadow-blue-500/20"
             >
               <Plus className="w-5 h-5" />
@@ -113,10 +110,14 @@ export default function NoticeBoardContent() {
                   onTogglePin={(e) => handleTogglePin(notice.id, !!notice.is_pinned, e)}
                   onDelete={(e) => handleDelete(notice.id, e)}
                   isAuthorOrMaster={appUser?.uid === notice.author_id || appUser?.role === "master"}
-                  authorDisplayRank={notice.author_rank || (appUser?.role === "master" ? "대표" : "사원")}
+                  authorDisplayRank={notice.author_rank || (appUser?.role === "master" ? t("대표") : t("사원"))}
                   authorName={users[notice.author_id]?.name}
                   formattedDate={formatDate(notice.created_at)}
                   lang={lang}
+                  saving={saving}
+                  onEdit={() => { setEditingNotice(notice); setIsModalOpen(true); }}
+                  onPublish={() => publish(notice)}
+                  onToggleGlobal={() => updateFlags(notice.id, { is_global: !notice.is_global })}
                 />
               ))}
             </div>
@@ -160,7 +161,9 @@ export default function NoticeBoardContent() {
 
       <NoticeModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => { setIsModalOpen(false); setEditingNotice(null); }}
+        notice={editingNotice ?? undefined}
+        onSaved={refetch}
         canPostGlobal={!!canPostGlobal}
         company_code={appUser?.company_code ?? undefined}
         userName={appUser?.user_name ?? undefined}
