@@ -18,20 +18,9 @@ export async function reserveApprovalDocAction(id: string, allDocs: ApprovalDocI
     return false;
   }
 
-  try {
-    const res = await fetch("/api/approval/approve", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "RESERVE", collectionName: target._originalCollection || "Approvals", approvalId: id })
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "결재 예약 실패");
-    toast.success("결재 예약이 완료되었습니다. 내 차례가 오면 자동 승인됩니다.");
-    return true;
-  } catch (err: any) {
-    console.error(err);
-    toast.error(err.message || "결재 예약 실패");
-    return false;
-  }
+  // v2 엔진 미지원 (PLAN.md: 결재 예약 승인(RESERVE) v2 로직 부재로 사전 차단)
+  toast.error("v2 결재 엔진에서는 예약 승인을 지원하지 않습니다.");
+  return false;
 }
 
 export async function processApprovalDocAction(
@@ -87,16 +76,27 @@ export async function processApprovalDocAction(
   }
 
   try {
-    const bodyData = {
-      action: "PROCESS", collectionName, approvalId: id, approvalAction: action,
-      comment, isProxy, actualApproverStr, signatureDataUrl, expected_step_index: currentIndex
+    const v2Action = action === "APPROVED" ? "APPROVE" : "REJECT";
+    const bodyData: Record<string, unknown> = {
+      instance_id: (target.instance_id as string) || id,
+      action: v2Action,
+      expected_version: (target.row_version as number) ?? ((target.version as number) ?? 1),
     };
-    const res = await fetch("/api/approval/approve", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(bodyData)
+    if (comment && comment.trim()) {
+      bodyData.comment = comment.trim();
+    }
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "x-company-id": appUser.company_code,
+      "Idempotency-Key": crypto.randomUUID(),
+    };
+    const res = await fetch("/api/v2/engines/approval/act", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(bodyData),
     });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || "처리에 실패했습니다.");
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || json.message || "처리에 실패했습니다.");
     toast.success(action === "APPROVED" ? "✅ 승인 완료" : "❌ 반려 완료");
     return true;
   } catch (e: any) {

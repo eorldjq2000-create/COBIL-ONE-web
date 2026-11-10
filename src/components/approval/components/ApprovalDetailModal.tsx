@@ -42,9 +42,8 @@ export default function ApprovalDetailModal({
 
   const isApprovedOrCompleted = selectedDoc?.status === 'COMPLETED' || selectedDoc?.status === 'APPROVED';
 
-  const canReserve = selectedDoc?.status === 'PENDING' && selectedDoc?.approval_line?.some(
-    (s: any, idx: number) => idx > selectedDoc.current_step_index && s.uid === appUser?.uid && !s.is_auto_approved
-  );
+  // v2 결재 엔진 미지원 (PLAN.md): 사전 예약 승인(RESERVE) 로직 부재로 임시 숨김 처리
+  const canReserve = false;
   
   const currentStepUid = selectedDoc?.approval_line?.[selectedDoc.current_step_index]?.uid;
   const isMyTurn = currentStepUid === appUser?.uid;
@@ -136,9 +135,7 @@ export default function ApprovalDetailModal({
           onClose={onClose}
           getPrintElement={() => bodyRef.current}
           docNumber={selectedDoc.id}
-          integrity={isApprovedOrCompleted ? (
-            <ApprovalIntegrityBadge approvalId={selectedDoc.id} enabled={isApprovedOrCompleted} />
-          ) : undefined}
+          integrity={isApprovedOrCompleted ? <ApprovalIntegrityBadge approvalId={selectedDoc.id} enabled={isApprovedOrCompleted} /> : undefined}
         />
 
         <div
