@@ -48,7 +48,7 @@ export function WaybillModal({ isOpen, onClose, shipment, onSuccess }: WaybillMo
     setErrors({});
     setSubmitting(true);
     try {
-      const res = await apiFetch(`/api/logistics/shipments/${shipment.id}/waybill`, {
+      const res = await apiFetch(`/api/v2/shipments/${shipment.id}/waybill`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(buildWaybillPayload({ carrier, tracking_number: trackingNumber, boxes })),
@@ -73,7 +73,7 @@ export function WaybillModal({ isOpen, onClose, shipment, onSuccess }: WaybillMo
     if (submitting || deletingNo) return;
     setDeletingNo(num);
     try {
-      const res = await apiFetch(`/api/logistics/shipments/${shipment.id}/waybill?tracking_number=${encodeURIComponent(num)}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/v2/shipments/${shipment.id}/waybill?tracking_number=${encodeURIComponent(num)}`, { method: 'DELETE' });
       if (res.ok) {
         const data = await res.json();
         toast.success(t('운송장이 삭제되었습니다.'));

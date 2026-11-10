@@ -23,7 +23,7 @@ describe('runTrackingRefresh', () => {
 
   const mockApi = (usageJson: any, postRes: any, usageThrows = false) => {
     vi.mocked(apiFetch).mockImplementation(async (url: string) => {
-      if (url === '/api/usage/monthly') {
+      if (url === '/api/v2/usage/monthly') {
         if (usageThrows) throw new Error('Usage network error');
         return { ok: usageJson?.status !== 403, status: usageJson?.status ?? 200, json: async () => usageJson } as any;
       }
@@ -58,7 +58,7 @@ describe('runTrackingRefresh', () => {
     const res = await runTrackingRefresh({ shipmentId: 's1', waybills: [{ tracked_month: '2026-09' }], t: dummyT });
     expect(confirmChargeToast).toHaveBeenCalledWith(5, dummyT);
     expect(res.status).toBe('DONE');
-    expect(apiFetch).toHaveBeenCalledWith('/api/logistics/shipments/s1/tracking-refresh', { method: 'POST' });
+    expect(apiFetch).toHaveBeenCalledWith('/api/v2/shipments/s1/tracking-refresh', { method: 'POST' });
   });
 
   it('4. usage 403 / 5. reject / 6. exception / 7. invalid body', async () => {
@@ -126,7 +126,7 @@ describe('runTrackingRefresh', () => {
 
   it('12. POST fetch throws exception -> toast.error, FAILED', async () => {
     vi.mocked(apiFetch).mockImplementation(async (url: string) => {
-      if (url === '/api/usage/monthly') return { ok: true, status: 200, json: async () => validUsage } as any;
+      if (url === '/api/v2/usage/monthly') return { ok: true, status: 200, json: async () => validUsage } as any;
       throw new Error('Connection reset');
     });
     vi.mocked(confirmChargeToast).mockResolvedValue(true);
@@ -137,7 +137,7 @@ describe('runTrackingRefresh', () => {
 
   it('13. POST response is not JSON -> ok? DONE : FAILED', async () => {
     vi.mocked(apiFetch).mockImplementation(async (url: string) => {
-      if (url === '/api/usage/monthly') return { ok: true, status: 200, json: async () => validUsage } as any;
+      if (url === '/api/v2/usage/monthly') return { ok: true, status: 200, json: async () => validUsage } as any;
       return { ok: true, status: 200, json: async () => { throw new Error('Not JSON'); } } as any;
     });
     vi.mocked(confirmChargeToast).mockResolvedValue(true);
@@ -161,6 +161,6 @@ describe('runTrackingRefresh', () => {
     mockApi(validUsage, { body: {} });
     vi.mocked(confirmChargeToast).mockResolvedValue(true);
     await runTrackingRefresh({ shipmentId: 'ship_unique_987', waybills: [], t: dummyT });
-    expect(apiFetch).toHaveBeenCalledWith('/api/logistics/shipments/ship_unique_987/tracking-refresh', { method: 'POST' });
+    expect(apiFetch).toHaveBeenCalledWith('/api/v2/shipments/ship_unique_987/tracking-refresh', { method: 'POST' });
   });
 });
