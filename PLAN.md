@@ -1,65 +1,61 @@
 ---
-intent: "PGR32-UICOL3 — A-U1·A-U2·F-U1·F-U2·F-U3 의 새 시험 5개가 시험 설정 수집 경로 밖이라 한 번도 안 돌았다. 수집 경로로 옮기고 실제로 돌려 실패를 고친다. 흔들리는 시험 보정(CX-FLAKY)의 화면 시험 수정도 F-U5 버전 위에 다시 적용한다."
+intent: "PGR33-TU2 — 조사 보고서(ag-inv-tu/REPORT_AG-INV-TU.md)의 해당 묶음 절을 그대로 이행: 화면·서버를 v2 로 실제 연결하고 실패하는 시험부터."
 risk: medium
+bundle: "W4 화면 연결 — 조사 보고서가 컴포넌트 3~6개 단위로 나눈 묶음 하나."
 owns:
-  - "tests/finance/f-u1-ledger-journal.test.ts"
-  - "tests/finance/f-u2-openitem-aging.test.ts"
-  - "tests/finance/f-u3-bank-treasury.test.ts"
-  - "tests/ui/w4_approval_dashboard.test.tsx"
-  - "tests/ui/w4_approval_form_submit.test.tsx"
-  - "src/hooks/__tests__/fu1LedgerJournal.test.ts"
-  - "src/hooks/__tests__/fu2OpenItemAging.test.ts"
-  - "src/hooks/__tests__/fu3BankTreasury.test.ts"
-  - "src/components/approval/__tests__/w4ApprovalDashboard.ui.test.tsx"
-  - "src/components/approval/__tests__/w4ApprovalFormSubmit.ui.test.tsx"
-  - "src/components/finance/__tests__/expenseDashboardTotals.ui.test.tsx"
-  - "src/app/[lang]/finance/bank/components/BankContent.tsx"
-  - "src/components/approval/ApprovalFormModal.tsx"
-  - "src/components/approval/approval-form/useApprovalFormData.ts"
-  - "src/components/finance/CashFlowForecastPanel.tsx"
-  - "src/components/finance/bank/BankCreateAccountModal.tsx"
-  - "src/components/finance/ledger/useGeneralLedger.ts"
-  - "src/components/finance/yearClose/useYearClose.ts"
-  - "src/hooks/approval-dashboard/approvalActions.test.ts"
-  - "src/hooks/approval-dashboard/approvalActions.ts"
-  - "src/hooks/approval-dashboard/fetchApprovalData.ts"
-  - "src/hooks/finance/journal/useJournalApi.ts"
-  - "src/hooks/finance/useBankReconcile.ts"
-  - "src/hooks/finance/useClientLedger.ts"
-  - "src/hooks/finance/useFinancialStatements.ts"
-  - "src/hooks/finance/useJournalEntries.ts"
-  - "src/hooks/finance/useLedgerAllocations.ts"
-  - "src/hooks/useAgingChart.ts"
-  - "src/hooks/useApprovalDashboard.ts"
-  - "src/hooks/useTreasuryFlows.ts"
-  - "REPORT_PGR32-UICOL3.md"
-owns_source: "클로드 확인(11-10 13:00) — 5개 레인 커밋을 이 레인에 병합, owns 는 git diff --name-only rebuild/pgr2-int HEAD 결과 그대로 + 옮길 새 경로 + expenseDashboardTotals.ui.test.tsx(CX-FLAKY 충돌 파일). 수집 경로는 vitest.ui.config.mts:10-16, vitest.config.mts:10. CX-FLAKY 변경 원문은 A:/lanes/cx-flaky 커밋 b6a51711."
-verify: "npx tsc --noEmit && npx vitest run && npx vitest run -c vitest.ui.config.mts && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs"
+  - "src/components/SCM/edi/EdiOutboundTable.tsx"
+  - "src/components/SCM/edi/EdiFailedTable.tsx"
+  - "src/components/SCM/edi/EdiDocumentDetail.tsx"
+  - "src/components/SCM/edi/EdiRawDeleteDialog.tsx"
+  - "src/hooks/scm/useEdiOutbound.ts"
+  - "src/components/SCM/edi/__tests__/edi-outbound.ui.test.tsx"
+  - "REPORT_PGR33-TU2.md"
+owns_source: "클로드 확인(11-10) — 위 보고서의 묶음 절 owns 목록을 그대로 옮김(백틱 경로 추출). 통합 브랜치 da9e9ef3 기준."
+verify: "npx tsc --noEmit && npx vitest run && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/line-guard.mjs"
 attempt: 1
 open:
   - none
 ---
 
 포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 비밀값 출력 금지. 설계 문서는 읽지 마라.
-**기능을 지우거나 항상 503 으로 바꾸거나 단언을 지우거나 느슨하게 하거나 시험 제한 시간을 늘려 통과시키는 것 금지(사장님 규칙). 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
+**기능을 지우거나 항상 503 으로 바꾸거나 단언을 지우거나 느슨하게 하거나 시험 제한 시간을 늘려 통과시키는 것 금지(사장님 규칙). 가짜 fetch 가 요청 내용과 상관없이 성공을 주는 시험 금지 — 목은 경로·메서드·x-company-id 헤더가 맞을 때만 성공을 돌려준다. 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
 
-## 원인 (클로드가 확정했다)
-vitest.ui.config.mts:10-16 은 src/components/**/__tests__/*.ui.test.tsx 등만 모으고, vitest.config.mts:10 은 src/**/*.test.ts 만 모은다. 아래 5개 파일은 어디서도 돌지 않았다. 앞선 PGR30-UICOL 은 같은 방법으로 옮겨 11개 시험을 실제로 돌렸다(선례).
+## 할 일 — 아래 절이 계약 본문이다(보고서에서 그대로 옮김)
+1. 아래 "실패하는 시험 후보"를 먼저 쓰고 실패를 확인(원문을 REPORT 에).
+2. 아래 목적대로 owns 안의 화면·훅·서버를 고쳐 시험을 통과시킨다. owns 밖 파일을 고쳐야 통과하는 경우 그 파일은 고치지 말고 REPORT 에 파일:줄과 이유.
+3. 검증(포그라운드, Postgres 127.0.0.1:5432 확인 후): npx tsc --noEmit, npx vitest run, npx vitest run -c vitest.ui.config.mts, 서버 파일을 바꿨으면 npx vitest run -c vitest.pg.config.mts. 요약 줄 원문을 REPORT 최종 검증 절에.
 
-## 할 일
-1. git mv 로 옮긴다(내용 그대로, import 경로만 맞춘다. 첫 줄 `// @vitest-environment jsdom` 유지):
-   - tests/finance/f-u1-ledger-journal.test.ts → src/hooks/__tests__/fu1LedgerJournal.test.ts (시험 3개)
-   - tests/finance/f-u2-openitem-aging.test.ts → src/hooks/__tests__/fu2OpenItemAging.test.ts (시험 2개)
-   - tests/finance/f-u3-bank-treasury.test.ts → src/hooks/__tests__/fu3BankTreasury.test.ts (시험 2개)
-   - tests/ui/w4_approval_dashboard.test.tsx → src/components/approval/__tests__/w4ApprovalDashboard.ui.test.tsx (시험 1개)
-   - tests/ui/w4_approval_form_submit.test.tsx → src/components/approval/__tests__/w4ApprovalFormSubmit.ui.test.tsx (시험 1개)
-2. 옮긴 파일을 실행해 이름과 결과가 찍힌 원문을 REPORT 에. 합계 9개 시험이 모두 실행돼야 한다(9 미만이면 실패로 본다).
-3. 실패하는 시험은 owns 안 화면·훅 코드를 고쳐 통과시킨다. 시험이 틀렸다고 판단되면 고치지 말고 시험 파일:줄, 기대값, 실제값, 이유를 REPORT 에 적고 멈춘다.
-4. 가짜 fetch 는 경로·메서드·x-company-id 가 맞을 때만 성공, 틀리면 400. 아니면 그렇게 바꾼다(단언 수 유지 이상).
-5. CX-FLAKY 재적용: src/components/finance/__tests__/expenseDashboardTotals.ui.test.tsx 에 `git -C A:/lanes/cx-flaky show b6a51711 -- src/components/finance/__tests__/expenseDashboardTotals.ui.test.tsx` 의 두 가지만 지금 파일 위에 다시 넣는다: (a) 파일 위쪽 `vi.mock('recharts', ...)` 블록(ResponsiveContainer·LineChart 는 children 만 렌더, Line·Tooltip 은 null), (b) 없음. CX_PROFILE console.info 줄은 넣지 마라. 단언은 지금 파일 그대로.
-6. 검증: npx tsc --noEmit, npx vitest run, npx vitest run -c vitest.ui.config.mts, 가드 2개. 요약 줄 원문을 REPORT 최종 검증 절에.
+### 묶음 2: T-U2 — EDI 송신 관리 및 발신·재전송·포털 내보내기 연결 계약
+- **intent**: EDI 송신 목록, 오류 테이블 및 송신 상세 모달을 v2 send 라우트로 100% 전환
+- **owns**:
+  - `src/components/SCM/edi/EdiOutboundTable.tsx`
+  - `src/components/SCM/edi/EdiFailedTable.tsx`
+  - `src/components/SCM/edi/EdiDocumentDetail.tsx`
+  - `src/components/SCM/edi/EdiRawDeleteDialog.tsx`
+  - `src/hooks/scm/useEdiOutbound.ts`
+  - `src/components/SCM/edi/__tests__/edi-outbound.ui.test.tsx` (신규 제안)
+- **실패하는 시험 후보**:
+  - 이름: `should send outbound EDI document via /api/v2/edi/documents/[id]/send and update status`
+  - 단언:
+    - `expect(sendRes.status).toBe(200)` (POST `/api/v2/edi/documents/${id}/send`)
+    - `expect(sendRes.body.status).toBe('SENT')`
+- **서버가 "없음"이라 막히는 항목**:
+  - 포털 엑셀 다운로드(`portal-export`) 및 원문 파기(`deleteRaw`) 엔드포인트 부재 (클라이언트 export 변환 및 cancel 전이로 대체).
+
 
 ## 금지
-- vitest.ui.config.mts:10-16 과 vitest.config.mts:10 수정.
-- 시험 파일 삭제, it.skip, 단언 삭제·완화, 시험 수 줄이기.
-- owns 밖 파일 수정, src/lib/v2/client.ts 수정, 서버(src/server, src/app/api) 수정.
+- 기능·분기·라우트 삭제, 항상 503, 단언 삭제·완화, 시험 제한 시간 늘리기, 요청과 무관하게 성공을 주는 가짜 fetch.
+- owns 밖 파일 수정, 커밋, 공용 클라이언트 src/lib/v2/client.ts 수정.
+- 새 파일 200줄 초과(line-guard) — 시험은 새 파일로 나눈다.
+- 화면 시험을 수집 경로 밖(tests/ui, tests/finance 등)에 두는 것. vitest.ui.config.mts:10-16 이 모으는 곳은 src/components/**/__tests__/*.ui.test.tsx·src/app/**/__tests__/*.ui.test.tsx 다. 전체 UI 실행 원문에 새 시험 파일 이름이 찍혀야 한다.
+- tests/e2e 의 page.route 가 메서드·x-company-id 를 보지 않고 성공을 주는 것, route 처리기 안 expect.
+- 아래 옛 데이터 출처 줄(조사 보고서 대조표)을 그대로 남긴 채 통과시키는 것. 각 줄은 v2 엔드포인트 호출로 바뀌어야 한다:
+  | `[lang]/orders/edi` | `src/components/SCM/edi/EdiInbox.tsx` | 훅 호출 · `src/hooks/scm/useEdiPartners.ts:24`<br>`src/hooks/scm/useEdiDocuments.ts:55`<br>`src/hooks/scm/useEdiOutbound.ts:47` | 범용 파트너: `/api/v2/r/edi-partners` (`src/app/api/v2/r/[resource]/route.ts:11`)<br>범용 문서: `/api/v2/r/edi-documents` (**readOnly**)<br>전용 수신: `/api/v2/edi/documents/receive`<br>전용 발송: `/api/v2/edi/documents/[id]/send` | 탭 전환 및 자식 컴포넌트 액션 위임 | 레거시의존 |
+  | `[lang]/orders/edi` | `src/hooks/scm/useEdiOutbound.ts` | 옛 API · `GET /api/scm/edi/documents` (`src/hooks/scm/useEdiOutbound.ts:59`)<br>옛 API · `GET /api/scm/edi/documents/${id}` (`:97`)<br>옛 API · 실패 건수 집계 (`:83`) | 범용 목록: `/api/v2/r/edi-documents` (**readOnly**)<br>원문 다운로드: **없음** | ① EDI 송신: 옛 `POST /api/scm/edi/documents/${id}/send` (`:127`) → 대응 v2: `POST /api/v2/edi/documents/[id]/send` (`src/app/api/v2/edi/documents/[id]/send/route.ts:6`)<br>② 포털 엑셀/CSV 추출: 옛 `GET .../portal-export` (`:158`) → 대응 v2: **없음**<br>③ 포털 처리 완료: 옛 `POST .../portal-done` (`:165`) → 대응 v2: **없음**<br>④ 원문 파기: 옛 `DELETE .../raw` (`:183`) → 대응 v2: **없음** | 레거시의존 |
+  | `[lang]/orders/edi` | `src/components/SCM/edi/EdiDocumentDetail.tsx` | Props 전달 (`doc`, `partner`, `onSend`, `onPortalExport`, `onPortalDone`, `onDownloadRaw`, `onDeleteRaw`) | 전용 송신: `POST /api/v2/edi/documents/[id]/send` (`src/app/api/v2/edi/documents/[id]/send/route.ts:6`) | 송신 실행, 포털 완료, 원문 파기 | 레거시의존 |
+  | `scm/edi/documents/route.ts` | `useEdiDocuments.ts:68`, `useEdiOutbound.ts:59` 호출; Firestore `EdiDocuments` 쿼리 | `GET /api/v2/r/edi-documents` (`src/app/api/v2/r/[resource]/route.ts:11`, **readOnly**) | 범용 자원 조회로 완전 대체 가능 (`direction`, `status`, `edi_partner_id` 필터 지원). |
+  | `scm/edi/documents/[id]/route.ts` | `useEdiDocuments.ts:92`, `useEdiOutbound.ts:97` 호출; 단일 문서 조회 | `GET /api/v2/r/edi-documents/[id]` (`src/app/api/v2/r/[resource]/[id]/route.ts:12`) | 범용 단일 자원 조회로 대체 가능. |
+  | `scm/edi/documents/[id]/portal-done/route.ts` | `useEdiOutbound.ts:165` 호출; 포털 수기 작업 완료 상태 처리 | 대응 v2: **없음** (포털 전송 완료 전용 상태 전이 route 미비) | 상태 전이 라우트(`POST /api/v2/r/edi-documents/[id]/transition`) 또는 전용 액션 추가 필요. |
+  | `scm/edi/documents/[id]/portal-export/route.ts` | `useEdiOutbound.ts:158` 호출; 포털 등록용 엑셀/CSV 양식 다운로드 | 대응 v2: **없음** (파일 생성 및 포털 추출 엔드포인트 부재) | 클라이언트 사이드 변환 또는 전용 엑셀 export v2 라우트 신설 필요. |
+  | `scm/edi/documents/[id]/raw/route.ts` | `useEdiDocuments.ts:176`, `useEdiOutbound.ts:177` (GET), `useEdiOutbound.ts:183` (DELETE) 호출; 원문 다운로드/파기 | 대응 v2: **없음** (`raw_file_id`를 통한 `/api/v2/files/[id]/download` 연동 및 원문 삭제 액션 필요) | 파일 스토리지 및 감사로그 연계 필요. |
+  | `scm/edi/documents/[id]/send/route.ts` | `useEdiOutbound.ts:127` 호출; SFTP/VAN 송신 발송 트리거 | `POST /api/v2/edi/documents/[id]/send` (`src/app/api/v2/edi/documents/[id]/send/route.ts:6`) | **v2 엔드포인트 구현 완료**. outbox lease 기반 비동기 발송 지원. |
