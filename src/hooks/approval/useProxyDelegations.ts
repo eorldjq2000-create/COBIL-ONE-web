@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useApiClient } from '@/lib/apiClient';
+import { v2Fetch } from '@/lib/v2/client';
 import { toast } from 'sonner';
 
 export interface ProxyDelegationItem {
@@ -45,16 +46,16 @@ export function useProxyDelegations() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const companyCode = appUser?.company_code || (appUser as any)?.company_id;
+  const company_code = appUser?.company_code || (appUser as any)?.company_id;
 
   const fetchDelegations = useCallback(async () => {
-    if (!companyCode) return;
+    if (!company_code) return;
     setLoading(true);
     setError(null);
     try {
       const res = await apiFetch('/api/v2/r/approval-delegations', {
         method: 'GET',
-        headers: { 'x-company-id': companyCode },
+        headers: { 'x-company-id': company_code },
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || '위임 목록 조회 실패');
@@ -88,31 +89,22 @@ export function useProxyDelegations() {
     } finally {
       setLoading(false);
     }
-  }, [companyCode, apiFetch]);
+  }, [company_code, apiFetch]);
 
   useEffect(() => {
     fetchDelegations();
   }, [fetchDelegations]);
+
+  const createDelegationRef = useRef<{ sig: string; key: string } | null>(null);
+  const revokeDelegationRef = useRef<{ sig: string; key: string } | null>(null);
 
   const createDelegation = useCallback(
     async (payload: CreateDelegationPayload): Promise<boolean> => {
       try {
         const delegatorId = payload.delegator_id || payload.delegator_uid || appUser?.uid || '';
         const delegateId = payload.delegate_id || payload.proxy_uid || '';
-        const startsAt =
-          payload.starts_at ||
-          (payload.start_date
-            ? payload.start_date.includes('T')
-              ? payload.start_date
-              : `${payload.start_date}T00:00:00.000Z`
-            : new Date().toISOString());
-        const endsAt =
-          payload.ends_at ||
-          (payload.end_date
-            ? payload.end_date.includes('T')
-              ? payload.end_date
-              : `${payload.end_date}T23:59:59.999Z`
-            : new Date().toISOString());
+        const startsAt = payload.starts_at || (payload.start_date ? (payload.start_date.includes('T') ? payload.start_date : `${payload.start_date}T00:00:00.000Z`) : new Date().toISOString());
+        const endsAt = payload.ends_at || (payload.end_date ? (payload.end_date.includes('T') ? payload.end_date : `${payload.end_date}T23:59:59.999Z`) : new Date().toISOString());
 
         const body: Record<string, unknown> = {
           delegator_id: delegatorId,
@@ -126,16 +118,22 @@ export function useProxyDelegations() {
           },
         };
 
-        const res = await apiFetch('/api/v2/r/approval-delegations', {
-          method: 'POST',
-          headers: companyCode ? { 'x-company-id': companyCode } : undefined,
-          body: JSON.stringify(body),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          toast.error(data.error || '대결 위임 등록 실패');
-          return false;
+        const path = '/api/v2/r/approval-delegations';
+        const bodyStr = JSON.stringify(body);
+        const sig = JSON.stringify(['POST', path, bodyStr]);
+        if (!createDelegationRef.current || createDelegationRef.current.sig !== sig) {
+          createDelegationRef.current = { sig, key: crypto.randomUUID() };
         }
+        await v2Fetch(path, {
+          method: 'POST',
+          companyId: company_code,
+          headers: {
+            'Idempotency-Key': createDelegationRef.current.key,
+            ...(company_code ? { 'x-company-id': company_code } : {}),
+          },
+          body: bodyStr,
+        });
+        createDelegationRef.current = null;
         toast.success('대결 위임이 성공적으로 등록되었습니다.');
         await fetchDelegations();
         return true;
@@ -145,22 +143,28 @@ export function useProxyDelegations() {
         return false;
       }
     },
-    [apiFetch, fetchDelegations, appUser?.uid, companyCode]
+    [fetchDelegations, appUser?.uid, company_code]
   );
 
   const revokeDelegation = useCallback(
     async (id: string, reason = '결재 위임 취소'): Promise<boolean> => {
       try {
-        const res = await apiFetch(`/api/v2/r/approval-delegations/${encodeURIComponent(id)}/cancel`, {
-          method: 'POST',
-          headers: companyCode ? { 'x-company-id': companyCode } : undefined,
-          body: JSON.stringify({ reason }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          toast.error(data.error || '위임 취소 실패');
-          return false;
+        const path = `/api/v2/r/approval-delegations/${encodeURIComponent(id)}/cancel`;
+        const bodyStr = JSON.stringify({ reason });
+        const sig = JSON.stringify(['POST', path, bodyStr]);
+        if (!revokeDelegationRef.current || revokeDelegationRef.current.sig !== sig) {
+          revokeDelegationRef.current = { sig, key: crypto.randomUUID() };
         }
+        await v2Fetch(path, {
+          method: 'POST',
+          companyId: company_code,
+          headers: {
+            'Idempotency-Key': revokeDelegationRef.current.key,
+            ...(company_code ? { 'x-company-id': company_code } : {}),
+          },
+          body: bodyStr,
+        });
+        revokeDelegationRef.current = null;
         toast.success('결재 위임이 취소되었습니다.');
         await fetchDelegations();
         return true;
@@ -170,7 +174,7 @@ export function useProxyDelegations() {
         return false;
       }
     },
-    [apiFetch, fetchDelegations, companyCode]
+    [fetchDelegations, company_code]
   );
 
   return {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -79,6 +79,7 @@ export function useWorkflowEngine() {
   const [docs, setDocs] = useState<WorkflowDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
 
   // 2. v2 r/approval-instances 조회 및 15초 주기적 폴링
   const fetchInstances = useCallback(async () => {
@@ -130,19 +131,28 @@ export function useWorkflowEngine() {
         ? expectedStepIndex
         : targetDoc?.row_version;
 
+      const path = '/api/v2/engines/approval/act';
+      const bodyStr = JSON.stringify({
+        instance_id: docId,
+        action,
+        ...(comment?.trim() ? { comment: comment.trim() } : {}),
+        ...(typeof expectedVersion === 'number' ? { expected_version: expectedVersion } : {}),
+      });
+      const sig = JSON.stringify(['POST', path, bodyStr]);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        idemRef.current = { sig, key: crypto.randomUUID() };
+      }
+
       const res = await v2Mutate<{ id: string; status: string; row_version: number }>(
-        '/api/v2/engines/approval/act',
+        path,
         {
           method: 'POST',
           companyId,
-          body: JSON.stringify({
-            instance_id: docId,
-            action,
-            ...(comment?.trim() ? { comment: comment.trim() } : {}),
-            ...(typeof expectedVersion === 'number' ? { expected_version: expectedVersion } : {}),
-          }),
+          headers: { 'Idempotency-Key': idemRef.current.key },
+          body: bodyStr,
         }
       );
+      idemRef.current = null;
 
       setDocs((prev) =>
         prev.map((d) =>
