@@ -36,13 +36,25 @@ describe('useAnalyticsData tests and static assertions', () => {
     expect(mapOverviewToDailyTrend(null as any, 1)).toEqual([]);
   });
 
+  it('mapOverviewToDailyTrend handles string amounts from v2 response', () => {
+    const daily = [
+      { date: '2026-11-01', sales: '500000', expenses: '200000' },
+      { date: '2026-11-02', sales: '300000', expenses: '100000' },
+    ];
+    const result = mapOverviewToDailyTrend(daily as any, 2, (k) => k);
+    expect(result[0].revenue).toBe(500000);
+    expect(result[1].revenue).toBe(800000);
+    expect(result[1].expense).toBe(300000);
+    expect(result[1].day).toBe('오늘');
+  });
+
   it('guarantees 0 client-side collection(db calls in useAnalyticsData.ts (sec12-06 requirement)', () => {
     const filePath = path.resolve(__dirname, 'useAnalyticsData.ts');
     const content = fs.readFileSync(filePath, 'utf-8');
 
     expect(content).not.toContain('collection(db');
     expect(content).not.toContain('getDocs(');
-    expect(content).toContain('/api/analytics/overview');
+    expect(content).toContain('/api/v2/analytics/overview');
   });
 
   it('guarantees t is removed from useEffect dependencies (D7 requirement)', () => {
