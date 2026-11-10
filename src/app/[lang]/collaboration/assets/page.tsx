@@ -1,3 +1,5 @@
+'use client';
+
 import React, { Suspense } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { Car } from "lucide-react";
@@ -5,8 +7,10 @@ import { RentalAgingCard } from "./components/RentalAgingCard";
 import { VehicleLimitCard } from "./components/VehicleLimitCard";
 import { ResignationMigrationCard } from "./components/ResignationMigrationCard";
 import { AsPartsDeductCard } from "./components/AsPartsDeductCard";
+import { useLanguage } from '@/contexts/LanguageContext';
 
 function AssetsContent() {
+  const { t } = useLanguage();
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
       {/* 상단 헤더 */}
@@ -16,8 +20,8 @@ function AssetsContent() {
             <Car className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">법인 자산 및 자금 관리 Portal</h1>
-            <p className="text-xs text-gray-400 mt-0.5">대여 시효 관리, 법인차량 비용 한도 검증 및 비관적 재고 락 제어</p>
+            <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('법인 자산 및 자금 관리 Portal')}</h1>
+            <p className="text-xs text-gray-400 mt-0.5">{t('대여 시효 관리, 법인차량 비용 한도 검증 및 비관적 재고 락 제어')}</p>
           </div>
         </div>
       </div>
@@ -36,9 +40,10 @@ function AssetsContent() {
 }
 
 export default function AssetsPage() {
+  const { t } = useLanguage();
   return (
     <SubscriptionGuard moduleId="finance">
-      <Suspense fallback={<div className="p-8 text-center text-gray-500">자산 대시보드 로딩 중...</div>}>
+      <Suspense fallback={<div className="p-8 text-center text-gray-500">{t('자산 대시보드 로딩 중...')}</div>}>
         <AssetsContent />
       </Suspense>
     </SubscriptionGuard>

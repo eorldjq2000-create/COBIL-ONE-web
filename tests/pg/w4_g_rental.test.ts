@@ -4,6 +4,7 @@ import { POST as rentalActRoute } from '../../src/app/api/v2/groupware/rental-co
 import { POST as rentalBillRoute } from '../../src/app/api/v2/groupware/rental-contracts/[id]/bill/route';
 import { POST as rentalDepositRoute } from '../../src/app/api/v2/groupware/rental-contracts/[id]/deposit/route';
 import { GET as assetsOverviewRoute } from '../../src/app/api/v2/groupware/assets/overview/route';
+import { POST as resourcePost } from '../../src/app/api/v2/r/[resource]/route';
 import { initR8Db, cleanupR8Db, R8Env } from './fixtures/pgr3_8_seed';
 import { createTestToken } from './fixtures/pgr3_0_fixture';
 import { Client } from 'pg';
@@ -16,6 +17,7 @@ describe('W4 G-S: 렌탈 계약·자산 점유·청구·보증금 원장 불변�
   let coA: string;
   let coB: string;
   let assetId: string;
+  let assetId2: string;
   let contractId1: string;
   let contractId2: string;
 
@@ -27,6 +29,7 @@ describe('W4 G-S: 렌탈 계약·자산 점유·청구·보증금 원장 불변�
     tokenB = await createTestToken(env.seed.userBId);
 
     assetId = crypto.randomUUID();
+    assetId2 = crypto.randomUUID();
     contractId1 = crypto.randomUUID();
     contractId2 = crypto.randomUUID();
 
@@ -36,8 +39,9 @@ describe('W4 G-S: 렌탈 계약·자산 점유·청구·보증금 원장 불변�
     // 1. 렌탈 자산 시드
     await c.query(
       `INSERT INTO app.rental_asset (id, company_id, asset_no, item_id, status)
-       VALUES ($1, $2, 'RA-W4-01', $3, 'AVAILABLE')`,
-      [assetId, coA, env.seed.itemId]
+       VALUES ($1, $2, 'RA-W4-01', $3, 'AVAILABLE'),
+              ($4, $2, 'RA-W4-02', $3, 'AVAILABLE')`,
+      [assetId, coA, env.seed.itemId, assetId2]
     );
 
     // 2. 렌탈 계약 2건 시드 (동일 자산 대상 DRAFT)
@@ -113,6 +117,70 @@ describe('W4 G-S: 렌탈 계약·자산 점유·청구·보증금 원장 불변�
     const assetCheck = await c.query('SELECT status FROM app.rental_asset WHERE id = $1', [assetId]);
     expect(assetCheck.rows[0].status).toBe('RENTED');
     await c.end();
+  });
+
+  it('should create rental contract, activate via act endpoint, and schedule billing with deterministic idempotency key', async () => {
+    // 1. POST /api/v2/r/rental-contracts
+    const newContractNo = `RC-NEW-${crypto.randomUUID().slice(0, 8)}`;
+    const createReq = req(
+      'http://localhost/api/v2/r/rental-contracts',
+      tokenA,
+      coA,
+      'POST',
+      {
+        contract_no: newContractNo,
+        party_id: env.seed.partyId,
+        rental_asset_id: assetId2,
+        starts_on: '2025-01-01',
+        ends_on: '2025-12-31',
+        billing_cycle: 'MONTHLY',
+        periodic_amount_krw: '200000',
+        billing_day: 25,
+      }
+    );
+    const createRes = await resourcePost(createReq, {
+      params: Promise.resolve({ resource: 'rental-contracts' }),
+    });
+    expect(createRes.status).toBe(201);
+    const createBody = await createRes.json();
+    const contractId = createBody.id;
+
+    // 2. POST /api/v2/groupware/rental-contracts/${contractId}/act action: ACTIVATE
+    const actReq = req(
+      `http://localhost/api/v2/groupware/rental-contracts/${contractId}/act`,
+      tokenA,
+      coA,
+      'POST',
+      { action: 'ACTIVATE' }
+    );
+    const actRes = await rentalActRoute(actReq, {
+      params: Promise.resolve({ id: contractId }),
+    });
+    const actBody = await actRes.json();
+    const actResWithBody = { status: actRes.status, body: actBody };
+    expect(actRes.status).toBe(200);
+    expect(actResWithBody.body.status).toBe('ACTIVE');
+
+    // 3. POST /api/v2/r/rental-billing-schedules
+    const billReq = req(
+      'http://localhost/api/v2/r/rental-billing-schedules',
+      tokenA,
+      coA,
+      'POST',
+      {
+        rental_contract_id: contractId,
+        billing_date: '2025-01-25',
+        amount_krw: '200000',
+        idempotency_key: `rental-schedule:${contractId}:2025-01-25`,
+      }
+    );
+    const billRes = await resourcePost(billReq, {
+      params: Promise.resolve({ resource: 'rental-billing-schedules' }),
+    });
+    const billBody = await billRes.json();
+    const billResWithBody = { status: billRes.status, body: billBody };
+    expect(billRes.status).toBe(201);
+    expect(billResWithBody.body.idempotency_key).toBe('rental-schedule:' + contractId + ':2025-01-25');
   });
 
   it('렌탈 청구: 달력 없는 날짜 400, 동시 Promise.all 1회 성공, 멱등 재요청 1회 반영, 타사 404', async () => {
