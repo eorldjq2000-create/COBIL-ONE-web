@@ -20,6 +20,7 @@ export default function DocNewFolderModal({ folders, defaultParentId, onClose, o
   const [name, setName] = useState('');
   const [path, setPath] = useState('');
   const [failed, setFailed] = useState(false);
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   return <ModalPortal><div role="dialog" aria-modal="true" aria-label={t('새 폴더')}
     className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
     <form className="bg-white dark:bg-neutral-900 rounded-xl p-6 space-y-3 w-full max-w-lg" onSubmit={async event => {
@@ -27,7 +28,7 @@ export default function DocNewFolderModal({ folders, defaultParentId, onClose, o
       if (!scope.ready || write.loading) return;
       const input = folderSchema.safeParse({ parent_id: parent === '' ? null : parent, folder_name: name, folder_path: path });
       if (!input.success || (parent && !folders.some(folder => folder.id === parent))) { setFailed(true); return; }
-      try { await write.mutate(input.data); onSuccess(); } catch { setFailed(true); }
+      try { await write.mutate(input.data, { headers: { 'Idempotency-Key': idempotencyKey } }); onSuccess(); } catch { setFailed(true); }
     }}>
       <h2>{t('새 폴더')}</h2>
       <label className="block">{t('상위 폴더')}<select value={parent} onChange={event => setParent(event.target.value)} className="border p-2">

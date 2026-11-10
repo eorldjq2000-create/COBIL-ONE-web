@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import crypto from 'node:crypto';
 import { POST as createVersionRoute } from '../../src/app/api/v2/groupware/documents/[id]/versions/route';
+import { POST as resourcePost } from '../../src/app/api/v2/r/[resource]/route';
 import { initR8Db, cleanupR8Db, R8Env } from './fixtures/pgr3_8_seed';
 import { createTestToken } from './fixtures/pgr3_0_fixture';
 import { Client } from 'pg';
@@ -140,5 +141,31 @@ describe('W4 G-S: 전자문서 버전 동시성 및 RLS 격리 검증', () => {
       { params: Promise.resolve({ id: docId }) }
     );
     expect([403, 404]).toContain(res2.status);
+  });
+
+  it('should create folder, create document, and upload version via /api/v2/groupware/documents/[id]/versions', async () => {
+    const fReq = new Request('http://localhost/api/v2/r/doc-folders', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenA}`, 'x-company-id': coA, 'idempotency-key': crypto.randomUUID() },
+      body: JSON.stringify({ parent_id: null, folder_name: '신규 폴더', folder_path: `/f-${crypto.randomUUID()}` }),
+    });
+    const folderRes = await resourcePost(fReq, { params: Promise.resolve({ resource: 'doc-folders' }) });
+    expect(folderRes.status).toBe(201);
+    const folderBody = await folderRes.json();
+
+    const dReq = new Request('http://localhost/api/v2/r/doc-documents', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenA}`, 'x-company-id': coA, 'idempotency-key': crypto.randomUUID() },
+      body: JSON.stringify({ folder_id: folderBody.id, title: '신규 문서' }),
+    });
+    const docRes = await resourcePost(dReq, { params: Promise.resolve({ resource: 'doc-documents' }) });
+    expect(docRes.status).toBe(201);
+    const docBody = await docRes.json();
+
+    const vReq = makeReq(docBody.id, tokenA, coA, { file_object_id: fileA1, expected_version: 1, change_summary: '초기 버전' });
+    const versionRes = await createVersionRoute(vReq, { params: Promise.resolve({ id: docBody.id }) });
+    expect(versionRes.status).toBe(201);
+    const versionBody = await versionRes.json();
+    expect(versionBody.version_no).toBe(2);
   });
 });
