@@ -8,7 +8,7 @@ export const SubmitApprovalSchema = z.object({
   document_version: Version.optional(),
   form_data: z.record(z.string(), z.unknown()).optional(),
   attachment_ids: FileIds.optional(),
-  signature_id: Uuid.optional(),
+  signature_file_id: Uuid.optional(),
 }).strict();
 
 export type SubmitApprovalInput = z.infer<typeof SubmitApprovalSchema>;
@@ -18,6 +18,7 @@ export const ActApprovalSchema = z.object({
   action: z.enum(['APPROVE', 'REJECT', 'WITHDRAW']),
   comment: z.string().trim().max(1000).optional(),
   expected_version: Version.optional(),
+  signature_file_id: Uuid.optional(),
 }).strict();
 
 export type ActApprovalInput = z.infer<typeof ActApprovalSchema>;

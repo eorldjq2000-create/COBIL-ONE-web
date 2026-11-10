@@ -4,6 +4,7 @@ import { ActApprovalSchema, type ActApprovalInput, type ApprovalInstanceRow } fr
 import { processActDecision, updateInstance } from './decision';
 import { loadActor, lockSource, requirePermission } from './documentAccess';
 import { readSnapshot, verifySource } from './snapshot';
+import { requireSignatureFile, type SignatureFileResult } from './signature';
 
 export async function actApproval(ctx: RouteContext<ActApprovalInput>) {
   const parsed = ActApprovalSchema.safeParse(ctx.input);
@@ -37,6 +38,9 @@ export async function actApproval(ctx: RouteContext<ActApprovalInput>) {
     snapshot.source.id !== source.id || snapshot.source.document_type !== source.document_type) {
     throw new HttpError(409, 'APPROVAL_SNAPSHOT_INVALID', '결재 증거를 새로 생성해 주세요');
   }
+  if (input.action !== 'APPROVE' && input.signature_file_id !== undefined) {
+    throw new HttpError(400, 'VALIDATION_ERROR', '서명은 승인 시에만 제출할 수 있습니다');
+  }
   if (input.action === 'WITHDRAW') {
     const resType = (source.document_type === 'STOCKTAKE' || source.document_type === 'inventory_count') ? 'inventory_count' : 'purchase_order';
     requirePermission(actor, companyId, source.branch_id, 'submit', resType, source.owner_id);
@@ -58,6 +62,15 @@ export async function actApproval(ctx: RouteContext<ActApprovalInput>) {
   }
   if (memberId === instance.requester_id) throw new HttpError(403, 'SELF_APPROVAL_FORBIDDEN', '기안자는 자신의 문서를 결재할 수 없습니다');
   requirePermission(actor, companyId, source.branch_id, 'approve', 'approval_instance');
-  if (input.action === 'APPROVE') verifySource(snapshot, source);
-  return processActDecision(ctx, instance, snapshot, source);
+  let signature: SignatureFileResult | undefined;
+  if (input.action === 'APPROVE') {
+    if (snapshot.form.signature_required && !input.signature_file_id) {
+      throw new HttpError(400, 'SIGNATURE_REQUIRED', '서명이 필수인 결재 양식입니다');
+    }
+    verifySource(snapshot, source);
+    if (input.signature_file_id) {
+      signature = await requireSignatureFile(ctx, input.signature_file_id);
+    }
+  }
+  return processActDecision(ctx, instance, snapshot, source, signature);
 }

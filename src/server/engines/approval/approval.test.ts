@@ -87,6 +87,18 @@ describe('Approval Engine Unit Tests', () => {
     });
     expect(res.success).toBe(false);
   });
+
+  it('ActApprovalSchema: signature_file_id uuid 허용 및 형식 틀린 값 거부', () => {
+    const base = { instance_id: '123e4567-e89b-12d3-a456-426614174000', action: 'APPROVE', expected_version: 1 };
+    expect(ActApprovalSchema.safeParse({ ...base, signature_file_id: '123e4567-e89b-12d3-a456-426614174001' }).success).toBe(true);
+    expect(ActApprovalSchema.safeParse({ ...base, signature_file_id: 'not-uuid' }).success).toBe(false);
+  });
+
+  it('SubmitApprovalSchema: signature_file_id 허용 및 옛 signature_id 거부(strict)', () => {
+    const base = { document_type: 'PURCHASE_ORDER', document_id: '123e4567-e89b-12d3-a456-426614174000', amount_krw: '50000' };
+    expect(SubmitApprovalSchema.safeParse({ ...base, signature_file_id: '123e4567-e89b-12d3-a456-426614174001' }).success).toBe(true);
+    expect(SubmitApprovalSchema.safeParse({ ...base, signature_id: '123e4567-e89b-12d3-a456-426614174001' }).success).toBe(false);
+  });
 });
 
 describe('W4 strict approval contracts', () => {
@@ -147,5 +159,14 @@ describe('W4 strict approval contracts', () => {
     expect(() => validateForm(spec, { ...good, day: '2026-02-29' }, [id])).toThrow();
     expect(() => validateForm(spec, good, [])).toThrow();
     expect(() => validateForm(spec, { ...good, ignored: true }, [id])).toThrow();
+  });
+  it('PGR35-SIG: ActApprovalSchema 및 SubmitApprovalSchema 서명 필드 검증', () => {
+    const fileId = randomUUID();
+    const actValid = { instance_id: valid.document_id, action: 'APPROVE', expected_version: 1, signature_file_id: fileId };
+    expect(ActApprovalSchema.safeParse(actValid).success).toBe(true);
+    expect(ActApprovalSchema.safeParse({ ...actValid, signature_file_id: 'not-a-uuid' }).success).toBe(false);
+    expect(SubmitApprovalSchema.safeParse({ ...valid, signature_file_id: fileId }).success).toBe(true);
+    expect(SubmitApprovalSchema.safeParse({ ...valid, signature_file_id: 'not-a-uuid' }).success).toBe(false);
+    expect(SubmitApprovalSchema.safeParse({ ...valid, signature_id: fileId }).success).toBe(false);
   });
 });

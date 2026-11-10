@@ -7,6 +7,7 @@ import type { Actor, Source } from './documentAccess';
 import { Conditions, DefinitionStepSchema, FormSchema, Money, Uuid, Version } from './schema';
 import { definitionConfig, resolveApprovers } from './helpers';
 import { validateForm } from './form';
+import { requireSignatureFile, type SignatureFileResult } from './signature';
 
 const SnapshotSource = z.object({
   document_type: z.string(), id: Uuid, version: Version, branch_id: Uuid.nullable(), owner_id: Uuid.nullable(),
@@ -27,14 +28,19 @@ const SnapshotSchema = z.object({
 export type ApprovalSnapshot = z.infer<typeof SnapshotSchema>;
 
 export async function createSnapshot(ctx: RouteContext<SubmitApprovalInput>, source: Source, actor: Actor,
-  definition: { id: string; version_no: number; condition_snapshot: unknown }): Promise<ApprovalSnapshot> {
+  definition: { id: string; version_no: number; condition_snapshot: unknown }): Promise<{ snapshot: ApprovalSnapshot; signature?: SignatureFileResult }> {
   const config = definitionConfig(definition.condition_snapshot);
   const files = source.attachments.map(file => file.id);
   const supplied = ctx.input.attachment_ids;
   if (supplied && !isDeepStrictEqual([...supplied].sort(), [...new Set(files)].sort())) {
     throw new HttpError(409, 'SOURCE_ATTACHMENTS_MISMATCH', '원문에 연결된 첨부를 다시 확인해 주세요');
   }
-  if (ctx.input.signature_id) throw new HttpError(503, 'APPROVAL_SIGNATURE_INTEGRATION_REQUIRED', '서명 증거 연계가 필요합니다');
+  if (config.form.signature_required && !ctx.input.signature_file_id) {
+    throw new HttpError(400, 'SIGNATURE_REQUIRED', '서명이 필수인 결재 양식입니다');
+  }
+  const signature = ctx.input.signature_file_id
+    ? await requireSignatureFile(ctx, ctx.input.signature_file_id)
+    : undefined;
   const formData = validateForm(config.form, ctx.input.form_data ?? {}, files);
   const rows = await ctx.client.query<DefinitionStepRow>(
     `SELECT id,step_no,parallel_group,completion_rule,quorum_count,approver_rule,allow_counter_approval
@@ -60,9 +66,12 @@ export async function createSnapshot(ctx: RouteContext<SubmitApprovalInput>, sou
     steps.push({ id, definition: parsed.data, assignee_ids: assignees });
   }
   const time = await ctx.client.query<{ at: Date }>('SELECT clock_timestamp() AS at');
-  return { schema_version: 1, definition_id: definition.id, definition_version: definition.version_no,
+  const snapshot: ApprovalSnapshot = {
+    schema_version: 1, definition_id: definition.id, definition_version: definition.version_no,
     ...config, form_data: formData, source, steps, submitted_by: actor.id,
-    submitted_at: time.rows[0].at.toISOString() };
+    submitted_at: time.rows[0].at.toISOString(),
+  };
+  return { snapshot, signature };
 }
 
 export function readSnapshot(value: unknown): ApprovalSnapshot {
