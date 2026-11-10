@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { APPROVAL_POLICY } from '@/lib/approval/approvalPolicy';
+import { stampUrlToDataUrl } from '@/lib/approval/uploadSignature';
 import { Check } from 'lucide-react';
 
 interface MobileApprovalSheetActionsProps {
@@ -37,6 +38,16 @@ export default function MobileApprovalSheetActions({
     if (APPROVAL_POLICY.REQUIRE_COMMENT_ON_REJECT && !rejectReason.trim()) return;
     await onAction('REJECTED', rejectReason.trim());
     setIsRejectMode(false);
+  };
+
+  const handleApproveWithStamp = async () => {
+    if (!userStampUrl) return;
+    try {
+      const dataUrl = await stampUrlToDataUrl(userStampUrl);
+      await onAction('APPROVED', comment, dataUrl);
+    } catch {
+      await onAction('APPROVED', comment, userStampUrl);
+    }
   };
 
   return (
@@ -93,9 +104,7 @@ export default function MobileApprovalSheetActions({
                 {t('반려')}
               </button>
               <button
-                onClick={() => (
-                  userStampUrl ? onAction('APPROVED', comment, userStampUrl) : onOpenSignModal()
-                )}
+                onClick={() => (userStampUrl ? handleApproveWithStamp() : onOpenSignModal())}
                 disabled={processing}
                 className={`flex-[2] min-h-11 py-2.5 rounded-xl bg-emerald-600 text-white
                   font-bold text-xs flex items-center justify-center gap-1.5
