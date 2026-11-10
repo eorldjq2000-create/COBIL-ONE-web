@@ -29,6 +29,16 @@ export async function queryAuditEvents(
     params.push(options.to);
     where += ` AND occurred_at <= $${params.length}::timestamptz`;
   }
+  if (options.branchId) {
+    params.push(options.branchId);
+    where += ` AND branch_id = $${params.length}`;
+  }
+  if (options.q) {
+    const escaped = options.q.replace(/[\\%_]/g, '\\$&');
+    params.push(`%${escaped}%`);
+    const qIdx = params.length;
+    where += ` AND (action ILIKE $${qIdx} OR resource_type ILIKE $${qIdx} OR diff_summary::text ILIKE $${qIdx})`;
+  }
 
   const limit = options.limit ?? 50;
   const offset = options.offset ?? 0;
@@ -37,7 +47,8 @@ export async function queryAuditEvents(
   // 허용 열만 조회 (ip_hash 등 민감 원문 값 및 해시 제외)
   const res = await client.query(
     `SELECT id, actor_id, impersonator_id, action, resource_type,
-            resource_id, diff_summary, request_id, occurred_at
+            resource_id, diff_summary, request_id, occurred_at,
+            branch_id, encode(after_hash, 'hex') AS after_hash_hex
      FROM app.audit_event
      WHERE ${where}
      ORDER BY occurred_at DESC

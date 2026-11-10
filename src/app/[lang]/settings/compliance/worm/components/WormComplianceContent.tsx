@@ -9,12 +9,22 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from 'sonner';
 import { v2Fetch } from '@/lib/v2/client';
 
+interface WormAuditEvent {
+  id: string;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  actor_id: string | null;
+  occurred_at: string;
+  after_hash_hex: string | null;
+}
+
 export default function WormComplianceContent() {
   const params = useParams();
   const lang = (params?.lang as string) || 'ko';
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<WormAuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
 
   const companyCode = appUser?.company_code;
@@ -28,12 +38,13 @@ export default function WormComplianceContent() {
     let active = true;
     const fetchWormLogs = async () => {
       try {
-        const res = await v2Fetch<{ events: any[] }>('/api/v2/operations/audit?limit=50');
+        const res = await v2Fetch<{ events: WormAuditEvent[] }>('/api/v2/operations/audit?limit=50');
         if (active) {
           setLogs(res?.events || []);
         }
       } catch (error) {
         console.error('[WORM Logs] Fetch error:', error);
+        toast.error(t('감사 로그를 불러오지 못했습니다.'));
       } finally {
         if (active) setLoading(false);
       }
@@ -43,7 +54,7 @@ export default function WormComplianceContent() {
     return () => {
       active = false;
     };
-  }, [companyCode]);
+  }, [companyCode, t]);
 
   const exportWORMLogsCSV = () => {
     if (logs.length === 0) {
@@ -54,12 +65,12 @@ export default function WormComplianceContent() {
     const headers = ['로그ID', '행위유형', '대상모듈', '대상ID', '작업자UID', '시각', 'SHA256_체크섬'];
     const rows = logs.map((l) => [
       l.id,
-      l.action || l.actionType || '',
-      l.resource_type || l.targetModule || '',
-      l.resource_id || l.targetId || '',
-      l.actor_id || l.operator_uid || '',
-      l.occurred_at || l.timestamp || '',
-      l.diff_summary || l.worm_hash || l.id || '',
+      l.action || '',
+      l.resource_type || '',
+      l.resource_id || '',
+      l.actor_id || '',
+      l.occurred_at || '',
+      l.after_hash_hex || '',
     ]);
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.map((c) => `"${c || ''}"`).join(','))].join('\n');
@@ -110,7 +121,7 @@ export default function WormComplianceContent() {
                   <th className="p-3.5">{t('행위 유형')}</th>
                   <th className="p-3.5">{t('모듈 및 대상ID')}</th>
                   <th className="p-3.5">{t('작업자 UID')}</th>
-                  <th className="p-3.5">{t('SHA-256 WORM 체크섬')}</th>
+                  <th className="p-3.5">{t('SHA256_체크섬')}</th>
                   <th className="p-3.5">{t('잠금 상태')}</th>
                 </tr>
               </thead>
@@ -123,12 +134,12 @@ export default function WormComplianceContent() {
                   </tr>
                 ) : (
                   logs.map((l) => {
-                    const action = l.action || l.actionType || '-';
-                    const targetModule = l.resource_type || l.targetModule || '-';
-                    const targetId = l.resource_id || l.targetId || '-';
-                    const operatorUid = l.actor_id || l.operator_uid || '-';
-                    const checksum = l.diff_summary || l.worm_hash || l.id || '-';
-                    const time = l.occurred_at || l.timestamp || '-';
+                    const action = l.action || '-';
+                    const targetModule = l.resource_type || '-';
+                    const targetId = l.resource_id || '-';
+                    const operatorUid = l.actor_id || '-';
+                    const checksum = l.after_hash_hex || '-';
+                    const time = l.occurred_at || '-';
 
                     return (
                       <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-neutral-850">
