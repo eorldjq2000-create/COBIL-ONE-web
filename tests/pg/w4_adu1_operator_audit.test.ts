@@ -26,6 +26,7 @@ describe('W4 AD-U1: operator_audit_read and operator_audit_search in real PG', (
     await migrate({ database, pgConfig: config });
     admin = new Client({ ...config, database });
     await admin.connect();
+    await admin.query('ALTER ROLE cobil_admin LOGIN');
     seed = await seedTestData(admin);
     operators = await seedPlatformOperators(admin);
   });

@@ -13,29 +13,24 @@ describe('W4 atomic TOTP attempts and approved sessions in real PG', () => {
   const step = 12345678n;
   async function operator() { return (await seedPlatformOperators(admin)).operatorActiveId; }
   async function begin(id: string, at = step) {
-    const result = await pool.query('SELECT app.verify_totp_rate_limit($1, $2) AS status', [id, at.toString()]);
-    return result.rows[0].status;
+    return (await pool.query('SELECT app.verify_totp_rate_limit($1, $2) AS status', [id, at.toString()])).rows[0].status;
   }
   async function result(id: string, success: boolean, at = step) {
-    const res = success
+    return (success
       ? await pool.query('SELECT app.complete_operator_mfa($1, $2, $3, $4) AS status', [id, at.toString(), randomUUID(), 'ADMIN_MFA_VERIFY'])
-      : await pool.query('SELECT app.operator_totp_status($1, $2) AS status', [id, at.toString()]);
-    return res.rows[0].status;
+      : await pool.query('SELECT app.operator_totp_status($1, $2) AS status', [id, at.toString()])).rows[0].status;
   }
   async function complete(id: string, sessionId: string, action = 'ADMIN_MFA_VERIFY') {
-    const res = await pool.query('SELECT app.complete_operator_mfa($1, $2, $3, $4) AS status',
-      [id, step.toString(), sessionId, action]);
-    return res.rows[0].status;
+    return (await pool.query('SELECT app.complete_operator_mfa($1, $2, $3, $4) AS status', [id, step.toString(), sessionId, action])).rows[0].status;
   }
   beforeAll(async () => {
     const cluster = new Client({ ...config, database: 'postgres' });
     await cluster.connect();
-    try { await cluster.query(`CREATE DATABASE ${database}`); created = true; }
-    finally { await cluster.end(); }
+    try { await cluster.query(`CREATE DATABASE ${database}`); created = true; } finally { await cluster.end(); }
     await migrate({ database, pgConfig: config });
-    admin = new Client({ ...config, database });
-    await admin.connect();
-    pool = new Pool({ ...config, database, user: 'cobil_app', max: 20 });
+    admin = new Client({ ...config, database }); await admin.connect();
+    await admin.query('ALTER ROLE cobil_admin LOGIN');
+    pool = new Pool({ ...config, database, user: 'cobil_admin', max: 20 });
   });
   afterAll(async () => {
     await pool?.end();
@@ -43,8 +38,7 @@ describe('W4 atomic TOTP attempts and approved sessions in real PG', () => {
     if (!created) return;
     const cluster = new Client({ ...config, database: 'postgres' });
     await cluster.connect();
-    try { await cluster.query(`DROP DATABASE ${database} WITH (FORCE)`); }
-    finally { await cluster.end(); }
+    try { await cluster.query(`DROP DATABASE ${database} WITH (FORCE)`); } finally { await cluster.end(); }
   });
   it('preserves lockout and extends reuse protection across the accepted drift window', async () => {
     const id = await operator();
@@ -114,10 +108,14 @@ describe('W4 atomic TOTP attempts and approved sessions in real PG', () => {
   it('denies direct result writes by cobil_app without resetting reserved failures', async () => {
     const id = await operator();
     expect(await begin(id)).toBe('OK');
-    for (const success of [true, false, null]) {
-      await expect(pool.query('SELECT app.record_totp_result($1, $2, $3)', [id, step.toString(), success]))
-        .rejects.toMatchObject({ code: '42501', message: 'permission denied for function record_totp_result' });
-    }
+    const appClient = new Client({ ...config, database, user: 'cobil_app' });
+    await appClient.connect();
+    try {
+      for (const success of [true, false, null]) {
+        await expect(appClient.query('SELECT app.record_totp_result($1, $2, $3)', [id, step.toString(), success]))
+          .rejects.toMatchObject({ code: '42501', message: 'permission denied for function record_totp_result' });
+      }
+    } finally { await appClient.end(); }
     expect((await admin.query('SELECT failed_attempts, last_used_step FROM app.operator_totp_rate_limit WHERE operator_id = $1', [id])).rows)
       .toEqual([{ failed_attempts: 1, last_used_step: null }]);
     for (const table of ['operator_mfa_session', 'operator_audit']) {

@@ -4,12 +4,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { migrate } from '../../scripts/db/migrate.mjs';
 import { seedTestData, type SeedData } from './fixtures/seed';
 import { setupAuthEnv, createTestToken, seedPlatformOperators } from './fixtures/pgr2a_seed';
-import { setPool, closePool } from '../../src/server/db/pool';
+import { setAdminPool, closeAdminPool, getAdminPool } from '../../src/server/db/adminPool';
 import { verifyAdmin as resultEntry } from '../../apps/admin/src/lib/api-auth';
 import { verifyAdmin as sessionEntry } from '../../apps/admin/src/lib/auth/verifyAdmin';
 import { GET as me } from '../../apps/admin/src/app/api/v2/operator/me/route';
 import { recordOperatorAudit, logAuditEvent } from '../../apps/admin/src/server/operatorAudit';
-import { getPool } from '../../src/server/db/pool';
 import { GET as context } from '../../apps/admin/src/app/api/v2/operator/context/route';
 
 describe('W4 AD-S: signed JWT + real PG operator identity', () => {
@@ -34,9 +33,10 @@ describe('W4 AD-S: signed JWT + real PG operator identity', () => {
       await cluster.end();
     }
     await migrate({ database, pgConfig: config });
-    setPool({ database });
     admin = new Client({ ...config, database });
     await admin.connect();
+    await admin.query('ALTER ROLE cobil_admin LOGIN');
+    setAdminPool({ database, user: 'cobil_admin' });
     seed = await seedTestData(admin);
     operators = await seedPlatformOperators(admin);
     const step = Math.floor(Date.now() / 30000);
@@ -46,7 +46,7 @@ describe('W4 AD-S: signed JWT + real PG operator identity', () => {
 
   afterAll(async () => {
     await admin?.end();
-    await closePool();
+    await closeAdminPool();
     process.env = originalEnv;
     if (!created) return;
     const cluster = new Client({ ...config, database: 'postgres' });
@@ -156,7 +156,7 @@ describe('W4 AD-S: signed JWT + real PG operator identity', () => {
     const response = await context(await request(operators.operatorActiveAuthUserId, {}, `/api/v2/operator/context?companyId=${seed.companyAId}`));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ companyId: seed.companyAId });
-    const client = await getPool().connect();
+    const client = await getAdminPool().connect();
     try {
       expect(await recordOperatorAudit(client, operators.operatorActiveId, seed.companyAId, 'OPERATOR_CONTEXT', true)).toBe(true);
     } finally {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { PoolClient } from 'pg';
-import { authenticateOperator, OperatorError, UUID, getPool } from '../../../../../server/operatorAuth';
+import { authenticateOperator, OperatorError, UUID, getAdminPool } from '../../../../../server/operatorAuth';
 import { recordOperatorAudit } from '../../../../../server/operatorAudit';
 import { companySchema, noStore } from '../../../../../lib/auth/operatorProfile';
 import { createErrorResponse } from '../../../../../lib/auth/verifyAdmin';
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     if (ids.length !== 1 || !UUID.test(ids[0]) || [...params.keys()].some((key) => key !== 'companyId')) {
       throw new OperatorError(400, 'INVALID_REQUEST');
     }
-    client = await getPool().connect();
+    client = await getAdminPool().connect();
     await client.query('BEGIN');
     // C-U가 통합하는 제한 함수가 ACTIVE 운영자를 다시 검사한다. 고객 RLS는 열지 않는다.
     const result = await client.query('SELECT app.operator_company_context($1::uuid, $2::uuid) AS company', [session.uid, ids[0]]);

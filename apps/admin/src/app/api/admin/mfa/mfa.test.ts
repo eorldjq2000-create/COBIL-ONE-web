@@ -4,7 +4,7 @@ import { POST as verify } from './verify/route';
 import { POST as enroll } from './enroll/route';
 import { GET as status } from './status/route';
 const db = vi.hoisted(() => ({ connect: vi.fn(), query: vi.fn(), release: vi.fn() }));
-vi.mock('../../../../../../../src/server/db/pool', () => ({ getPool: () => ({ connect: db.connect }) }));
+vi.mock('../../../../../../../src/server/db/adminPool', () => ({ getAdminPool: () => ({ connect: db.connect }) }));
 const uid = '7ce67bb3-d87e-4199-b2b1-af58be569410';
 const operatorId = '1b26b3c4-e6e5-4cec-8042-9e5141ece13b';
 const factorId = 'ee68d920-6624-4baf-8608-a3b8fe1425b5';

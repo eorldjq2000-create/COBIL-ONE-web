@@ -5,7 +5,7 @@ import { verifyAdmin } from '@/lib/auth/verifyAdmin';
 import { OperatorError } from '@/server/operatorAuth';
 
 const mockClient = {
-  query: vi.fn(async (sql: string) => {
+  query: vi.fn(async (sql: string, params?: any[]) => {
     if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
       return { rows: [] };
     }
@@ -43,7 +43,7 @@ vi.mock('@/server/operatorAuth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/server/operatorAuth')>();
   return {
     ...actual,
-    getPool: () => mockPool,
+    getAdminPool: () => mockPool,
   };
 });
 
@@ -92,8 +92,8 @@ describe('Admin Audit Log API Route (/api/admin/audit-log)', () => {
         ([sql]) => typeof sql === 'string' && sql.includes('app.record_operator_audit_target'),
       );
       expect(recordCalls.length).toBe(1);
-      expect(recordCalls[0][1][2]).toBe('AUDIT_LOG_READ');
-      expect(recordCalls[0][1][4]).toBe('operator_audit');
+      expect((recordCalls[0] as any)[1][2]).toBe('AUDIT_LOG_READ');
+      expect((recordCalls[0] as any)[1][4]).toBe('operator_audit');
     });
   });
 
@@ -151,8 +151,8 @@ describe('Admin Audit Log API Route (/api/admin/audit-log)', () => {
         ([sql]) => typeof sql === 'string' && sql.includes('app.record_operator_audit_target'),
       );
       expect(recordCalls.length).toBe(1);
-      expect(recordCalls[0][1][2]).toBe('REFUND_PAYMENT');
-      expect(recordCalls[0][1][5]).toBe('pay_999');
+      expect((recordCalls[0] as any)[1][2]).toBe('REFUND_PAYMENT');
+      expect((recordCalls[0] as any)[1][5]).toBe('pay_999');
     });
   });
 });

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { verifyAdmin as resultEntry } from '../api-auth';
 import { verifyAdmin as sessionEntry } from './verifyAdmin';
 const db = vi.hoisted(() => ({ connect: vi.fn(), query: vi.fn(), release: vi.fn() }));
-vi.mock('../../../../../src/server/db/pool', () => ({ getPool: () => ({ connect: db.connect }) }));
+vi.mock('../../../../../src/server/db/adminPool', () => ({ getAdminPool: () => ({ connect: db.connect }) }));
 vi.mock('../../../../../src/server/auth/verifyAccessToken', () => ({ verifyAccessToken: async () => ({
   id: '7ce67bb3-d87e-4199-b2b1-af58be569410', payload: { aal: 'aal2', session_id: 'ee68d920-6624-4baf-8608-a3b8fe1425b5', role: 'admin', superAdmin: true },
 }) }));

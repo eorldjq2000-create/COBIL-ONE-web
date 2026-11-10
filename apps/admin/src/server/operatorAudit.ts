@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { getPool } from '../../../../src/server/db/pool';
+import { getAdminPool } from '../../../../src/server/db/adminPool';
 import { resolveIdentity } from '../../../../src/server/auth/resolveIdentity';
 import { UUID, type OperatorSession } from './operatorAuth';
 
@@ -28,7 +28,7 @@ export async function logAuditEvent(
   if (!isSystem && !UUID.test(session?.uid || '')) return false;
   let client: PoolClient | undefined;
   try {
-    client = await getPool().connect();
+    client = await getAdminPool().connect();
     await client.query('BEGIN');
     let operatorId: string | null = null;
     if (!isSystem) {
