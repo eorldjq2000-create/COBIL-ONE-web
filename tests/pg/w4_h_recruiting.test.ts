@@ -5,6 +5,8 @@ import { POST as uploadIntent } from '../../src/app/api/v2/recruiting/public/[to
 import { POST as publicSubmit } from '../../src/app/api/v2/recruiting/public/[token]/submit/route';
 import { POST as hireApp } from '../../src/app/api/v2/recruiting/applications/[id]/hire/route';
 import { GET as downloadApp } from '../../src/app/api/v2/recruiting/applications/[id]/download/route';
+import { PATCH as rPatch } from '../../src/app/api/v2/r/[resource]/[id]/route';
+import { POST as rPost } from '../../src/app/api/v2/r/[resource]/route';
 import { createW4Env, destroyW4Env, hrRequest, type W4Env } from './fixtures/w4_h_env';
 import { createTestToken } from './fixtures/pgr3_0_fixture';
 
@@ -14,6 +16,10 @@ describe('W4 H recruiting HTTP boundaries with real PostgreSQL', () => {
   let postingId: string;
   let applicationId: string;
   let fileId: string;
+  let employeeId: string;
+  let cycleId: string;
+  let evaluationId: string;
+  let educationId: string;
   const validToken = randomBytes(32).toString('base64url');
 
   beforeAll(async () => {
@@ -51,6 +57,34 @@ describe('W4 H recruiting HTTP boundaries with real PostgreSQL', () => {
       `INSERT INTO app.file_link (id, company_id, branch_id, file_object_id, owner_type, owner_id, purpose)
        VALUES ($1, $2, $3, $4, 'application', $5, 'resume')`,
       [randomUUID(), env.seed.companyAId, env.seed.branchAId, fileId, applicationId]
+    );
+
+    employeeId = randomUUID();
+    await env.admin.query(
+      `INSERT INTO app.employee (id, company_id, branch_id, employee_no, name, hired_on, status)
+       VALUES ($1, $2, $3, 'EMP_TEST_01', '홍길동', '2026-01-01', 'ACTIVE')`,
+      [employeeId, env.seed.companyAId, env.seed.branchAId]
+    );
+
+    cycleId = randomUUID();
+    await env.admin.query(
+      `INSERT INTO app.evaluation_cycle (id, company_id, branch_id, name, starts_on, ends_on, status)
+       VALUES ($1, $2, $3, '2026 하반기', '2026-07-01', '2026-12-31', 'OPEN')`,
+      [cycleId, env.seed.companyAId, env.seed.branchAId]
+    );
+
+    evaluationId = randomUUID();
+    await env.admin.query(
+      `INSERT INTO app.evaluation (id, company_id, branch_id, cycle_id, employee_id, evaluator_id, status, mbo_status, row_version)
+       VALUES ($1, $2, $3, $4, $5, $5, 'DRAFT', 'SELF_PENDING', 1)`,
+      [evaluationId, env.seed.companyAId, env.seed.branchAId, cycleId, employeeId]
+    );
+
+    educationId = randomUUID();
+    await env.admin.query(
+      `INSERT INTO app.statutory_education (id, company_id, branch_id, code, name, category, legal_frequency_months, target_audience, status)
+       VALUES ($1, $2, $3, 'EDU_COMP_01', '개인정보보호 교육', '법정필수', 12, '전사', 'ACTIVE')`,
+      [educationId, env.seed.companyAId, env.seed.branchAId]
     );
   });
 
@@ -138,5 +172,37 @@ describe('W4 H recruiting HTTP boundaries with real PostgreSQL', () => {
     const aal1 = await createTestToken(env.seed.userAId, { aal: 'aal1' });
     const aal1Req = hrRequest(env, `recruiting/applications/${applicationId}/download?file_id=${fileId}`, undefined, { token: aal1 });
     expect((await downloadApp(aal1Req, { params: Promise.resolve({ id: applicationId }) })).status).toBe(403);
+  });
+
+  it('should transition candidate stage to HIRED and create education registration via v2', async () => {
+    const aal2 = await createTestToken(env.seed.userAId, { aal: 'aal2' });
+    const hireRes = await hireApp(
+      hrRequest(env, `recruiting/applications/${applicationId}/hire`, {
+        row_version: 1, employee_no: 'EMP_HIRED_01', hired_on: '2026-11-01',
+      }, { token: aal2 }),
+      { params: Promise.resolve({ id: applicationId }) }
+    );
+    expect(hireRes.status).toBe(200);
+
+    const mboPatchRes = await rPatch(
+      hrRequest(env, `r/evaluations/${evaluationId}`, {
+        self_score: '85.50',
+        mbo_status: 'MANAGER_PENDING',
+        row_version: 1,
+      }, { method: 'PATCH' }),
+      { params: Promise.resolve({ resource: 'evaluations', id: evaluationId }) }
+    );
+    expect(mboPatchRes.status).toBe(200);
+
+    const eduRegRes = await rPost(
+      hrRequest(env, 'r/education-registrations', {
+        education_id: educationId,
+        employee_id: employeeId,
+        registered_at: new Date().toISOString(),
+        notes: '채용 후 법정의무교육 신청',
+      }),
+      { params: Promise.resolve({ resource: 'education-registrations' }) }
+    );
+    expect(eduRegRes.status).toBe(201);
   });
 });
