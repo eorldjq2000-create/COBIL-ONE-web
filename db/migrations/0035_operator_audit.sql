@@ -87,13 +87,9 @@ ALTER TABLE app.operator_totp_rate_limit FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE app.operator_totp_rate_limit FROM PUBLIC;
 REVOKE ALL ON TABLE app.operator_totp_rate_limit FROM cobil_app;
 
-CREATE OR REPLACE FUNCTION app.verify_totp_rate_limit(
-  p_operator_id uuid,
-  p_step bigint
-) RETURNS text
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = app, pg_temp AS $$
-DECLARE
-  v_rec record;
+CREATE OR REPLACE FUNCTION app.verify_totp_rate_limit(p_operator_id uuid, p_step bigint)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = app, pg_temp AS $$
+DECLARE v_rec record;
 BEGIN
   IF p_step IS NULL OR p_step < 0 OR NOT EXISTS (
     SELECT 1 FROM app.platform_operator WHERE id = p_operator_id AND status = 'ACTIVE'
@@ -102,9 +98,9 @@ BEGIN
   INSERT INTO app.operator_totp_rate_limit AS t (operator_id, failed_attempts)
   VALUES (p_operator_id, 1)
   ON CONFLICT (operator_id) DO UPDATE SET
-    failed_attempts = CASE WHEN t.locked_until IS NOT NULL THEN 1 ELSE t.failed_attempts + 1 END,
-    locked_until = CASE WHEN t.locked_until IS NULL AND t.failed_attempts >= 9
-      THEN clock_timestamp() + interval '15 minutes' ELSE NULL END,
+    failed_attempts = t.failed_attempts + 1,
+    locked_until = CASE WHEN (t.failed_attempts+1) % 10 = 0 THEN clock_timestamp()
+      + least(interval '24 hours', interval '15 minutes' * power(2, least((t.failed_attempts+1)/10 - 1, 7))) ELSE NULL END,
     updated_at = clock_timestamp()
   WHERE (t.locked_until IS NULL OR t.locked_until <= clock_timestamp())
     AND (t.last_used_step IS NULL OR t.last_used_step < p_step - 2)
@@ -122,14 +118,23 @@ BEGIN
   RETURN 'INVALID';
 END; $$;
 
-CREATE OR REPLACE FUNCTION app.record_totp_result(
-  p_operator_id uuid,
-  p_step bigint,
-  p_success boolean
-) RETURNS text
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = app, pg_temp AS $$
-DECLARE
-  v_rec record;
+CREATE OR REPLACE FUNCTION app.operator_totp_status(p_operator_id uuid, p_step bigint)
+RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+DECLARE v_rec record;
+BEGIN
+  IF p_step IS NULL OR p_step < 0 OR NOT EXISTS (
+    SELECT 1 FROM app.platform_operator WHERE id = p_operator_id AND status = 'ACTIVE'
+  ) THEN RETURN 'INVALID'; END IF;
+  SELECT locked_until, last_used_step INTO v_rec FROM app.operator_totp_rate_limit WHERE operator_id = p_operator_id;
+  IF NOT FOUND THEN RETURN 'INVALID'; END IF;
+  IF v_rec.locked_until > clock_timestamp() THEN RETURN 'LOCKED'; END IF;
+  IF v_rec.last_used_step >= p_step - 2 THEN RETURN 'STEP_REUSED'; END IF;
+  RETURN 'FAILED';
+END; $$;
+
+CREATE OR REPLACE FUNCTION app.record_totp_result(p_operator_id uuid, p_step bigint, p_success boolean)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = app, pg_temp AS $$
+DECLARE v_status text;
 BEGIN
   IF p_step IS NULL OR p_step < 0 OR p_success IS NULL OR NOT EXISTS (
     SELECT 1 FROM app.platform_operator WHERE id = p_operator_id AND status = 'ACTIVE'
@@ -139,19 +144,14 @@ BEGIN
       locked_until = NULL, updated_at = clock_timestamp()
     WHERE operator_id = p_operator_id AND failed_attempts > 0
       AND (locked_until IS NULL OR locked_until <= clock_timestamp())
-      AND (last_used_step IS NULL OR last_used_step < p_step - 2)
-    RETURNING * INTO v_rec;
+      AND (last_used_step IS NULL OR last_used_step < p_step - 2);
     IF FOUND THEN RETURN 'OK'; END IF;
   END IF;
-  SELECT * INTO v_rec FROM app.operator_totp_rate_limit WHERE operator_id = p_operator_id;
-  IF NOT FOUND THEN RETURN 'INVALID'; END IF;
-  IF v_rec.locked_until > clock_timestamp() THEN RETURN 'LOCKED'; END IF;
-  IF v_rec.last_used_step >= p_step - 2 THEN RETURN 'STEP_REUSED'; END IF;
-  RETURN CASE WHEN p_success THEN 'INVALID' ELSE 'FAILED' END;
+  v_status := app.operator_totp_status(p_operator_id, p_step);
+  RETURN CASE WHEN p_success AND v_status = 'FAILED' THEN 'INVALID' ELSE v_status END;
 END; $$;
 
-GRANT EXECUTE ON FUNCTION app.verify_totp_rate_limit(uuid, bigint) TO cobil_app;
-GRANT EXECUTE ON FUNCTION app.record_totp_result(uuid, bigint, boolean) TO cobil_app;
+GRANT EXECUTE ON FUNCTION app.verify_totp_rate_limit(uuid, bigint), app.operator_totp_status(uuid, bigint) TO cobil_app;
 
 CREATE TABLE IF NOT EXISTS app.operator_mfa_session (
   session_id uuid PRIMARY KEY,
@@ -172,7 +172,7 @@ BEGIN
     RAISE EXCEPTION 'INVALID_REQUEST';
   END IF;
   v_status := app.record_totp_result(p_operator_id, p_step, true);
-  IF v_status <> 'OK' THEN RETURN v_status; END IF;
+  IF v_status IS DISTINCT FROM 'OK' THEN RETURN v_status; END IF;
   IF NOT app.record_operator_audit(p_operator_id, NULL, p_action, true) THEN
     RAISE EXCEPTION 'AUDIT_UNAVAILABLE';
   END IF;
@@ -190,7 +190,7 @@ RETURNS double precision LANGUAGE sql SECURITY DEFINER SET search_path = app, pg
   WHERE s.operator_id = p_operator_id AND s.session_id = p_session_id;
 $$;
 REVOKE ALL ON FUNCTION app.record_operator_audit(uuid, uuid, text, boolean),
-  app.operator_company_context(uuid, uuid), app.verify_totp_rate_limit(uuid, bigint),
+  app.operator_company_context(uuid, uuid), app.verify_totp_rate_limit(uuid, bigint), app.operator_totp_status(uuid, bigint),
   app.record_totp_result(uuid, bigint, boolean), app.complete_operator_mfa(uuid, bigint, uuid, text),
   app.operator_mfa_session_time(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.complete_operator_mfa(uuid, bigint, uuid, text),
