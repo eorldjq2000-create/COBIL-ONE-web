@@ -86,16 +86,48 @@ describe('tradeDocsRender.test', () => {
     expect(htmlErr).not.toContain('server internal error');
   });
 
-  it('TradeUpload renders pending state with guidance, no upload button/file input, and no external transfer', () => {
+  it("TradeUpload IDLE: 업로드 폼을 렌더하고 '준비 중' 문구는 없다", () => {
     const onUpload = vi.fn();
-    const htmlSW = renderToStaticMarkup(React.createElement(TradeUpload, {
+    const html = renderToStaticMarkup(React.createElement(TradeUpload, {
       t, access: baseAccessSW, lcs: [{ id: '1', lcNumber: 'L1' }], step: 'IDLE', errorCode: null, errorMessage: null,
       estimate: null, busy: false, onUpload, onStartRead: noop, onClose: noop,
     }));
-    expect(htmlSW).toContain('무역 서류 업로드 및 AI 인식 기능은 준비 중입니다.');
-    expect(htmlSW).not.toContain('type="file"');
-    expect(htmlSW).not.toContain('서류 올리기');
-    expect(htmlSW).not.toMatch(/<button[^>]*>[^<]*업로드/);
+    expect(html).toContain('type="file"');
+    expect(html).toContain('올리기');
+    expect(html).toContain('서류 종류');
+    expect(html).not.toContain('준비 중');
+  });
+
+  it('TradeUpload IDLE: 외부 전송 고지를 보이고 렌더 중 onUpload 는 호출하지 않는다', () => {
+    const onUpload = vi.fn();
+    const html = renderToStaticMarkup(React.createElement(TradeUpload, {
+      t, access: baseAccessSW, lcs: [{ id: '1', lcNumber: 'L1' }], step: 'IDLE', errorCode: null, errorMessage: null,
+      estimate: null, busy: false, onUpload, onStartRead: noop, onClose: noop,
+    }));
+    expect(html).toContain('Google Gemini');
+    expect(html).toContain('Upstage');
     expect(onUpload).not.toHaveBeenCalled();
+  });
+
+  it('TradeUpload 파일 미선택: 올리기 버튼 disabled', () => {
+    const onUpload = vi.fn();
+    const html = renderToStaticMarkup(React.createElement(TradeUpload, {
+      t, access: baseAccessSW, lcs: [{ id: '1', lcNumber: 'L1' }], step: 'IDLE', errorCode: null, errorMessage: null,
+      estimate: null, busy: false, onUpload, onStartRead: noop, onClose: noop,
+    }));
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
+    const submitButtons = html.match(/<button[^>]*type="submit"/g) || [];
+    expect(submitButtons.length).toBe(1);
+  });
+
+  it('TradeUpload READY: 예상 요금과 읽기 시작 안내, 파일 입력 없음', () => {
+    const onUpload = vi.fn();
+    const html = renderToStaticMarkup(React.createElement(TradeUpload, {
+      t, access: baseAccessSW, lcs: [{ id: '1', lcNumber: 'L1' }], step: 'READY', errorCode: null, errorMessage: null,
+      estimate: { pageCount: 1, estimatedCoins: 10, freeTrialLeft: 0 }, busy: false, onUpload, onStartRead: noop, onClose: noop,
+    }));
+    expect(html).toContain('읽기 시작');
+    expect(html).toContain('나중에 읽기');
+    expect(html).not.toContain('type="file"');
   });
 });

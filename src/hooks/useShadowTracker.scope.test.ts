@@ -4,11 +4,28 @@ import { useAuth } from '@/contexts/AuthContext';
 import { setClientBranchScope } from '@/lib/branch/clientScope';
 import { useShadowTracker } from './useShadowTracker';
 
+const { fetchMock, setErpDbMock } = vi.hoisted(() => {
+  const fetchMock = vi.fn();
+  const setErpDbMock = vi.fn();
+  return { fetchMock, setErpDbMock };
+});
+
 vi.mock('react', () => ({
-  useState: vi.fn((init) => [init, vi.fn()]),
+  useState: vi.fn((init) => {
+    if (Array.isArray(init)) {
+      return [init, setErpDbMock];
+    }
+    return [init, vi.fn()];
+  }),
   useEffect: vi.fn((effect: () => void | (() => void)) => {
     effect();
   }),
+  useCallback: vi.fn((fn: any) => fn),
+}));
+
+vi.mock('@/lib/apiClient', () => ({
+  useApiClient: vi.fn(() => fetchMock),
+  apiFetch: vi.fn(),
 }));
 
 vi.mock('@/lib/firebase', () => ({
@@ -64,9 +81,15 @@ describe('useShadowTracker.scope - 생산 지점 스코프 실시간 구독 검�
   beforeEach(() => {
     vi.clearAllMocks();
     setClientBranchScope('ALL');
+    fetchMock.mockReset();
+    setErpDbMock.mockReset();
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ rows: [] }),
+    });
   });
 
-  it('useShadowTracker off (ALL): onSnapshot 1회 원 쿼리 (지점 where 미추가)', () => {
+  it('ALL 범위: production-orders limit=100 1회 조회', async () => {
     setClientBranchScope('ALL');
     (useAuth as any).mockReturnValue({
       appUser: {
@@ -75,22 +98,15 @@ describe('useShadowTracker.scope - 생산 지점 스코프 실시간 구독 검�
     });
 
     useShadowTracker();
+    await new Promise((r) => setTimeout(r, 10));
 
-    const calls = (firestore.onSnapshot as any).mock.calls;
-    const prodCall = calls.find((call: any[]) => {
-      const q = call[0];
-      return q?.ref?.paths?.includes('ProductionOrders');
-    });
-
-    expect(prodCall).toBeDefined();
-    const prodQ = prodCall[0];
-    const hasBranchWhere = prodQ.constraints.some(
-      (c: any) => c.field === 'branch_uid'
-    );
-    expect(hasBranchWhere).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v2/r/production-orders?limit=100');
+    expect(fetchMock.mock.calls[0][1]?.headers?.['x-company-id']).toBe('COMP_DEMO');
+    expect((firestore.onSnapshot as any).mock.calls.length).toBe(0);
   });
 
-  it("useShadowTracker on (['BR_1', '공통']): subscribeScoped 를 통해 branch_uid in where 절 추가", () => {
+  it("범위 ['BR_1','공통'] 이어도 요청에 지점 조건 없음", async () => {
     setClientBranchScope(['BR_1', '공통']);
     (useAuth as any).mockReturnValue({
       appUser: {
@@ -99,20 +115,70 @@ describe('useShadowTracker.scope - 생산 지점 스코프 실시간 구독 검�
     });
 
     useShadowTracker();
+    await new Promise((r) => setTimeout(r, 10));
 
-    const calls = (firestore.onSnapshot as any).mock.calls;
-    const prodCall = calls.find((call: any[]) => {
-      const q = call[0];
-      return q?.constraints?.some(
-        (c: any) => c.field === 'branch_uid' && c.op === 'in'
-      );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v2/r/production-orders?limit=100');
+    expect(fetchMock.mock.calls[0][0]).not.toContain('branch');
+    expect(fetchMock.mock.calls[0][1]?.headers).not.toHaveProperty('x-branch-id');
+  });
+
+  it('company_code 없으면 요청 0회', async () => {
+    (useAuth as any).mockReturnValue({
+      appUser: {},
     });
 
-    expect(prodCall).toBeDefined();
-    const prodQ = prodCall[0];
-    const branchConstraint = prodQ.constraints.find(
-      (c: any) => c.field === 'branch_uid'
-    );
-    expect(branchConstraint.val).toEqual(['BR_1', '공통']);
+    useShadowTracker();
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(fetchMock).toHaveBeenCalledTimes(0);
+  });
+
+  it('rows 매핑', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        rows: [
+          {
+            id: 'abcdef',
+            document_no: 'PRD-1',
+            planned_quantity: '500',
+            status: 'RELEASED',
+            due_date: '2026-11-05T00:00:00Z',
+          },
+        ],
+      }),
+    });
+    (useAuth as any).mockReturnValue({
+      appUser: {
+        company_code: 'COMP_DEMO',
+      },
+    });
+
+    useShadowTracker();
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(setErpDbMock).toHaveBeenCalled();
+    const mapped = setErpDbMock.mock.calls[0][0];
+    expect(mapped.length).toBe(1);
+    expect(mapped[0].processId).toBe('PRD-1');
+    expect(mapped[0].quantity).toBe(500);
+    expect(mapped[0].date).toBe('2026-11-05');
+  });
+
+  it('!ok 이면 setErpDb 미호출', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+    });
+    (useAuth as any).mockReturnValue({
+      appUser: {
+        company_code: 'COMP_DEMO',
+      },
+    });
+
+    useShadowTracker();
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(setErpDbMock).toHaveBeenCalledTimes(0);
   });
 });

@@ -45,6 +45,7 @@ export interface DrawingDoc {
   created_at?: unknown;
   created_by?: string;
   branch_uid?: string;
+  file_object_id?: string | null;
 }
 
 export interface EcoImpactOrder {

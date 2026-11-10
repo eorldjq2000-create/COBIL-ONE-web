@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as firestore from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
+import { useApiClient } from '@/lib/apiClient';
 import { setClientBranchScope } from '@/lib/branch/clientScope';
 import { setAuthProviderForTest } from '@/lib/v2/auth';
 import { useSalesOrders } from './useSalesOrders';
@@ -8,6 +9,16 @@ import { usePurchaseOrders } from './usePurchaseOrders';
 import { useSalesCatalogData } from './sales/useSalesCatalogData';
 
 const pendingEffects: (() => void)[] = [];
+
+const { fetchMock } = vi.hoisted(() => {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/v2/r/purchase-orders?limit=200' || url === '/api/v2/r/parties?limit=200') {
+      return { ok: true, json: async () => ({ rows: [] }) };
+    }
+    return { ok: false };
+  });
+  return { fetchMock };
+});
 
 vi.mock('react', () => ({
   useState: vi.fn((init) => [init, vi.fn()]),
@@ -21,7 +32,7 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuth: vi.fn(),
   RankWeight: { 대표: 100, 이사: 90, 부장: 70, 과장: 50, 대리: 30, 사원: 10 },
 }));
-vi.mock('@/lib/apiClient', () => ({ useApiClient: vi.fn(() => vi.fn()), apiFetch: vi.fn() }));
+vi.mock('@/lib/apiClient', () => ({ useApiClient: vi.fn(() => fetchMock), apiFetch: vi.fn() }));
 vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
@@ -50,6 +61,8 @@ function flushEffects() {
 describe('BRE4 영업·구매·물류 지점 스코프 쿼리 및 이름 필터 우회 검증', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    (useApiClient as any).mockReturnValue(fetchMock);
+    fetchMock.mockClear();
     pendingEffects.length = 0;
     setClientBranchScope('ALL');
     setAuthProviderForTest({
@@ -99,26 +112,24 @@ describe('BRE4 영업·구매·물류 지점 스코프 쿼리 및 이름 필터 
     expect(branchConstraint.val).toEqual(['BR_1', '공통']);
   });
 
-  it('usePurchaseOrders off (ALL): 지점 사원인 경우 기존 where branch_id 조건 적용', () => {
+  it('usePurchaseOrders: ALL 범위에서도 지점 조건을 URL 에 붙이지 않는다', () => {
     setClientBranchScope('ALL');
     (useAuth as any).mockReturnValue({
-      appUser: { role: 'staff', rank: '사원', branch_id: 'BR_OLD', company_code: 'COMP_1' },
+      appUser: { role: 'master', company_code: 'COMP_1' },
     });
 
     usePurchaseOrders();
     flushEffects();
 
-    const calls = (firestore.onSnapshot as any).mock.calls;
-    const poCall = calls.find((call: any[]) => call[0]?.ref?.paths?.includes('PurchaseOrders'));
-    expect(poCall).toBeDefined();
-    const poQ = poCall[0];
-    const hasBranchId = poQ.constraints.some((c: any) => c.field === 'branch_id' && c.val === 'BR_OLD');
-    expect(hasBranchId).toBe(true);
-    const hasBranchUid = poQ.constraints.some((c: any) => c.field === 'branch_uid');
-    expect(hasBranchUid).toBe(false);
+    const poCalls = fetchMock.mock.calls.filter(([url]) => url === '/api/v2/r/purchase-orders?limit=200');
+    expect(poCalls.length).toBe(1);
+    fetchMock.mock.calls.forEach(([url]) => {
+      expect(url).not.toContain('branch');
+    });
+    expect((firestore.onSnapshot as any).mock.calls.length).toBe(0);
   });
 
-  it("usePurchaseOrders on (['BR_1']): 기존 branch_id 조건 우회하고 branch_uid in 절 추가", () => {
+  it("usePurchaseOrders: 범위 ['BR_1'] 이어도 요청이 같다(서버 RLS 위임)", () => {
     setClientBranchScope(['BR_1']);
     (useAuth as any).mockReturnValue({
       appUser: { role: 'staff', rank: '사원', branch_id: 'BR_OLD', company_code: 'COMP_1' },
@@ -127,16 +138,38 @@ describe('BRE4 영업·구매·물류 지점 스코프 쿼리 및 이름 필터 
     usePurchaseOrders();
     flushEffects();
 
-    const calls = (firestore.onSnapshot as any).mock.calls;
-    const poCall = calls.find((call: any[]) => call[0]?.constraints?.some(
-      (c: any) => c.field === 'branch_uid' && c.op === 'in'
-    ));
-    expect(poCall).toBeDefined();
-    const poQ = poCall[0];
-    const hasBranchId = poQ.constraints.some((c: any) => c.field === 'branch_id');
-    expect(hasBranchId).toBe(false);
-    const branchUidConstraint = poQ.constraints.find((c: any) => c.field === 'branch_uid');
-    expect(branchUidConstraint.val).toEqual(['BR_1']);
+    const poCalls = fetchMock.mock.calls.filter(([url]) => url === '/api/v2/r/purchase-orders?limit=200');
+    expect(poCalls.length).toBe(1);
+    const poCall = poCalls[0];
+    expect(poCall[0]).not.toContain('branch_uid');
+    expect(poCall[0]).not.toContain('branch_id');
+    expect(poCall[1]).toBeUndefined();
+  });
+
+  it('usePurchaseOrders: 발주와 거래처 각 1회', () => {
+    setClientBranchScope('ALL');
+    (useAuth as any).mockReturnValue({
+      appUser: { role: 'master', company_code: 'COMP_1' },
+    });
+
+    usePurchaseOrders();
+    flushEffects();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v2/r/purchase-orders?limit=200');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v2/r/parties?limit=200');
+  });
+
+  it('usePurchaseOrders: company_code 없으면 요청 0회', () => {
+    setClientBranchScope('ALL');
+    (useAuth as any).mockReturnValue({
+      appUser: {},
+    });
+
+    usePurchaseOrders();
+    flushEffects();
+
+    expect(fetchMock).toHaveBeenCalledTimes(0);
   });
 
   it("useSalesCatalogData on (['BR_1']): getScopedDocs 로 Inventory_Lists 조회 시 branch_uid in 절 추가", async () => {
