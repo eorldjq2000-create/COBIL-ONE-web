@@ -10,6 +10,7 @@ export type PrivacyRequestStatus =
   | 'FORWARDED'
   | 'IN_PROGRESS'
   | 'DONE'
+  | 'COMPLETED'
   | 'REJECTED';
 
 export type ReceivedVia = 'EMAIL' | 'SUPPORT' | 'CUSTOMER_ADMIN';
@@ -23,15 +24,18 @@ export interface PrivacyHistoryItem {
 
 export interface PrivacyRequest {
   id: string;
-  company_code: string;
+  request_no?: string;
+  company_code?: string;
   type: PrivacyRequestType;
+  request_type?: PrivacyRequestType;
   subject_ref: string;
   received_at: string;
-  received_via: ReceivedVia;
+  received_via?: ReceivedVia;
   due_at: string;
   status: PrivacyRequestStatus;
-  history: PrivacyHistoryItem[];
+  history?: PrivacyHistoryItem[];
   result_note?: string;
+  memo?: string;
   created_at?: string;
   updated_at?: string;
   deadline_alert_sent?: {

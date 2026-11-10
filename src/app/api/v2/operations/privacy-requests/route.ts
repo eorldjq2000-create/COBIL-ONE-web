@@ -15,7 +15,17 @@ export const GET = defineRoute({
     const url = new URL(req.url);
     const status = url.searchParams.get('status') || undefined;
     const requests = await listPrivacyRequests(client, companyId, status);
-    return { privacy_requests: requests };
+    return {
+      privacy_requests: requests.map((r: any) => {
+        const requestNo = `PR-${String(r.id).slice(0, 8).toUpperCase()}`;
+        return {
+          ...r,
+          type: r.request_type,
+          request_no: requestNo,
+          subject_ref: requestNo,
+        };
+      }),
+    };
   },
 });
 
@@ -33,6 +43,14 @@ export const POST = defineRoute({
       memberId,
       input
     );
-    return { privacy_request: request };
+    const requestNo = `PR-${String(request.id).slice(0, 8).toUpperCase()}`;
+    return {
+      privacy_request: {
+        ...request,
+        type: request.request_type,
+        request_no: requestNo,
+        subject_ref: requestNo,
+      },
+    };
   },
 });

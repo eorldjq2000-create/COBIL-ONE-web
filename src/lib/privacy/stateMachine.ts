@@ -5,9 +5,10 @@ export const ALLOWED_TRANSITIONS: Record<
   readonly PrivacyRequestStatus[]
 > = {
   RECEIVED: ['FORWARDED', 'IN_PROGRESS', 'REJECTED'],
-  FORWARDED: ['IN_PROGRESS', 'DONE', 'REJECTED'],
-  IN_PROGRESS: ['DONE', 'REJECTED'],
+  FORWARDED: ['IN_PROGRESS', 'DONE', 'COMPLETED', 'REJECTED'],
+  IN_PROGRESS: ['DONE', 'COMPLETED', 'REJECTED'],
   DONE: [],
+  COMPLETED: [],
   REJECTED: [],
 } as const;
 

@@ -1,43 +1,50 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { PrivacyRequest } from '@/lib/privacy';
+import { useAuth } from '@/contexts/AuthContext';
+import { v2Fetch } from '@/lib/v2/client';
+import type { PrivacyRequest } from '@/lib/privacy';
 import { getRemainingDaysKST } from '@/lib/privacy/deadline';
 import { toast } from 'sonner';
 
+async function computeHash(val: string): Promise<string> {
+  if (typeof window !== 'undefined' && window.crypto?.subtle) {
+    const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(val));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return '0'.repeat(64);
+}
+
 export default function PrivacyRequestsContent() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const companyId = appUser?.company_code || undefined;
+
   const [requests, setRequests] = useState<PrivacyRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   const [type, setType] = useState('ACCESS');
   const [subjectName, setSubjectName] = useState('');
   const [subjectContact, setSubjectContact] = useState('');
   const [note, setNote] = useState('');
 
-  const loadRequests = async () => {
+  const loadRequests = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/settings/privacy-requests');
-      if (!res.ok) {
-        toast.error(t('privacy_req_toast_load_fail'));
-        return;
-      }
-      const data = await res.json();
-      setRequests(data.requests || []);
+      const data = await v2Fetch<{ privacy_requests: PrivacyRequest[] }>('/api/v2/operations/privacy-requests', { companyId });
+      setRequests(data.privacy_requests || []);
     } catch {
       toast.error(t('privacy_req_toast_load_fail'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [companyId]);
 
-  useEffect(() => {
-    loadRequests();
-  }, []);
+  useEffect(() => { loadRequests(); }, [loadRequests]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,28 +52,32 @@ export default function PrivacyRequestsContent() {
 
     try {
       setSubmitting(true);
-      const res = await fetch('/api/settings/privacy-requests', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type,
-          subject_name: subjectName.trim(),
-          subject_contact: subjectContact.trim(),
-          note: note.trim() || undefined,
-        }),
-      });
+      const contactVal = subjectContact.trim();
+      const payload: Record<string, unknown> = {
+        request_type: type === 'WITHDRAW_CONSENT' ? 'SUSPENSION' : type,
+        memo: [subjectName.trim() ? `[${subjectName.trim()}]` : '', note.trim()].filter(Boolean).join(' ') || undefined,
+      };
 
-      if (!res.ok) {
-        toast.error(t('privacy_req_toast_create_fail'));
-        return;
+      if (contactVal.includes('@')) {
+        payload.subject_email = contactVal.toLowerCase();
+      } else {
+        payload.subject_email_hash = await computeHash(contactVal.replace(/[-\s]/g, '').toLowerCase());
       }
+
+      await v2Fetch('/api/v2/operations/privacy-requests', {
+        method: 'POST',
+        companyId,
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify(payload),
+      });
 
       toast.success(t('privacy_req_toast_created'));
       setSubjectName('');
       setSubjectContact('');
       setNote('');
       setShowForm(false);
-      loadRequests();
+      setIdempotencyKey(crypto.randomUUID());
+      await loadRequests();
     } catch {
       toast.error(t('privacy_req_toast_create_fail'));
     } finally {
@@ -74,29 +85,22 @@ export default function PrivacyRequestsContent() {
     }
   };
 
-  const getTypeLabel = (k: string) => {
-    if (k === 'ACCESS') return t('privacy_req_type_access');
-    if (k === 'CORRECTION') return t('privacy_req_type_correction');
-    if (k === 'DELETION') return t('privacy_req_type_deletion');
-    if (k === 'SUSPENSION') return t('privacy_req_type_suspension');
-    return t('privacy_req_type_withdraw');
-  };
+  const getTypeLabel = (k: string) =>
+    k === 'ACCESS' ? t('privacy_req_type_access') :
+    k === 'CORRECTION' ? t('privacy_req_type_correction') :
+    k === 'DELETION' ? t('privacy_req_type_deletion') :
+    k === 'SUSPENSION' ? t('privacy_req_type_suspension') : t('privacy_req_type_withdraw');
 
-  const getStatusLabel = (k: string) => {
-    if (k === 'RECEIVED') return t('privacy_req_status_received');
-    if (k === 'FORWARDED') return t('privacy_req_status_forwarded');
-    if (k === 'IN_PROGRESS') return t('privacy_req_status_in_progress');
-    if (k === 'DONE') return t('privacy_req_status_done');
-    return t('privacy_req_status_rejected');
-  };
+  const getStatusLabel = (k: string) =>
+    k === 'RECEIVED' ? t('privacy_req_status_received') :
+    k === 'FORWARDED' ? t('privacy_req_status_forwarded') :
+    k === 'IN_PROGRESS' ? t('privacy_req_status_in_progress') :
+    k === 'DONE' || k === 'COMPLETED' ? t('privacy_req_status_done') : t('privacy_req_status_rejected');
 
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="px-4 py-2 text-xs font-semibold rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm"
-        >
+        <button onClick={() => setShowForm(!showForm)} className="px-4 py-2 text-xs font-semibold rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm">
           {t('privacy_req_new_btn')}
         </button>
       </div>
@@ -155,22 +159,26 @@ export default function PrivacyRequestsContent() {
             <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {requests.map((r) => {
                 const rem = getRemainingDaysKST(r.due_at);
-                const isOver = r.status !== 'DONE' && r.status !== 'REJECTED' && rem <= 1;
+                const isOver = r.status !== 'DONE' && r.status !== 'COMPLETED' && r.status !== 'REJECTED' && rem <= 1;
+                const ref = r.request_no || r.subject_ref || r.id;
+                const reqType = r.request_type || r.type;
                 return (
                   <tr key={r.id} className={isOver ? 'bg-red-50/40 dark:bg-red-950/20' : ''}>
-                    <td className="px-4 py-3 text-xs text-neutral-500">{new Date(r.received_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</td>
-                    <td className="px-4 py-3 font-medium">{getTypeLabel(r.type)}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-neutral-600 dark:text-neutral-400">{r.subject_ref}</td>
+                    <td className="px-4 py-3 text-xs text-neutral-500">
+                      {r.received_at ? new Date(r.received_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) : '-'}
+                    </td>
+                    <td className="px-4 py-3 font-medium">{getTypeLabel(reqType)}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-neutral-600 dark:text-neutral-400">{ref}</td>
                     <td className="px-4 py-3 text-xs">
-                      {new Date(r.due_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}
-                      {r.status !== 'DONE' && r.status !== 'REJECTED' && (
+                      {r.due_at ? new Date(r.due_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) : '-'}
+                      {r.status !== 'DONE' && r.status !== 'COMPLETED' && r.status !== 'REJECTED' && (
                         <span className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold ${rem <= 1 ? 'bg-red-500 text-white' : 'bg-neutral-200 dark:bg-neutral-800'}`}>
                           D-{rem}
                         </span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-xs font-medium">{getStatusLabel(r.status)}</td>
-                    <td className="px-4 py-3 text-xs text-neutral-500">{r.result_note || '-'}</td>
+                    <td className="px-4 py-3 text-xs text-neutral-500">{r.memo || r.result_note || '-'}</td>
                   </tr>
                 );
               })}
