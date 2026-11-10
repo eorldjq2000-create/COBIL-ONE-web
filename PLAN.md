@@ -1,79 +1,43 @@
 ---
-intent: "PGR36-AU7 — 조사 보고서(ag-inv-au/REPORT_AG-INV-AU.md)의 해당 묶음 절을 그대로 이행: 화면·서버를 v2 로 실제 연결하고 실패하는 시험부터."
+intent: "PGR24-ISCR — '준비 중'으로 막힌 재고 입출고 생성 화면과 지점 간 이동 화면을 기존 v2 재고 API 로 실제 연결하고, 시스템설정 메뉴를 권한 있는 사람에게만 보이게 한다(핵심 경로 E2E 3종의 전제)."
 risk: medium
-bundle: "W4 화면 연결 — 조사 보고서가 컴포넌트 3~6개 단위로 나눈 묶음 하나."
+bundle: "핵심 경로 E2E(stock-flow·branch-transfer·login-menu)가 기다리는 화면 3건을 한 계약으로."
 owns:
-  - "src/app/[lang]/mobile/approval/page.tsx"
-  - "src/app/[lang]/mobile/approval/components/MobileApprovalContent.tsx"
-  - "src/app/[lang]/mobile/approval/components/MobileApprovalCard.tsx"
-  - "src/app/[lang]/mobile/approval/components/MobileApprovalLine.tsx"
-  - "src/app/[lang]/mobile/approval/components/MobileApprovalSheet.tsx"
-  - "src/app/[lang]/mobile/approval/components/MobileApprovalSheetActions.tsx"
-  - "src/hooks/approval/useMobileApproval.ts"
-  - "src/app/[lang]/mobile/approval/approvalActionHelper.ts"
-  - "src/hooks/approval/useMobileApproval.test.ts"
-  - "src/app/[lang]/mobile/approval/__tests__/mobileApprovalV2.ui.test.tsx"
-  - "src/lib/approval/uploadSignature.ts"
-  - "src/lib/approval/uploadSignature.test.ts"
-  - "REPORT_PGR36-AU7.md"
-owns_source: "클로드 확인(11-10) — 위 보고서의 묶음 절 owns 목록을 그대로 옮김(백틱 경로 추출). 통합 브랜치 da9e9ef3 기준."
-verify: "npx vitest run src/lib/approval/uploadSignature.test.ts && npx tsc --noEmit && npx vitest run && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/line-guard.mjs"
-attempt: 1
+  - "src/utils/permissions/**"
+  - "src/locales/en.json"
+  - "src/locales/ko.json"
+  - src/components/warehouse/TransactionsContent.tsx
+  - src/components/warehouse/BranchTransferContent.tsx
+  - src/components/warehouse/StockMovementForm*.tsx
+  - src/components/warehouse/BranchTransferForm*.tsx
+  - src/components/warehouse/__tests__/**
+  - src/hooks/warehouse/**
+  - src/components/sidebar/SidebarFooterNav.tsx
+  - src/components/sidebar/__tests__/**
+  - src/i18n/**
+  - REPORT_PGR24-ISCR.md
+owns_source: "클로드 확인(11-09 20:30) — TransactionsContent.tsx:9 와 BranchTransferContent.tsx:12 가 WarehousePending('준비 중')만 그림. 서버 POST /api/v2/inventory/movements(src/app/api/v2/inventory/movements/route.ts:5)·stock-receipts 존재. SidebarFooterNav.tsx:68-79 가 시스템설정 메뉴를 권한 확인 없이 그림(E2E 검수). 핵심 경로 E2E 시험 tests/e2e/critical(레인 pgr22-e2ecp)의 기대 실패 지점 stock-flow:28·branch-transfer:16·login-menu:23."
+verify: "npx tsc --noEmit && npx vitest run && npx vitest run -c vitest.ui.config.mts"
+attempt: 2
+prior_failure:
+  - "1차: v2Mutate 에 companyId 를 안 넘겨 실서버 400 — UI 시험이 x-company-id 를 단언하지 않아 거짓 통과. i18n 키를 import 안 되는 새 파일(src/i18n/warehouseMessages.ts)에 넣음 — 실제 사전은 src/locales/*.json. 시스템설정 메뉴가 hasPermission 대신 역할 직접 비교."
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 비밀값 출력 금지. 설계 문서는 읽지 마라.
-**기능을 지우거나 항상 503 으로 바꾸거나 단언을 지우거나 느슨하게 하거나 시험 제한 시간을 늘려 통과시키는 것 금지(사장님 규칙). 가짜 fetch 가 요청 내용과 상관없이 성공을 주는 시험 금지 — 목은 경로·메서드·x-company-id 헤더가 맞을 때만 성공을 돌려준다. 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
+포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 설계 문서는 읽지 마라. 비밀값 출력 금지.
+**기능을 지우거나 503 으로 바꾸거나 시험 경로를 피하게 해서 통과시키는 것 금지(사장님 지시). 서버 API 는 바꾸지 마라 — 화면을 기존 API 에 맞춘다. API 가 부족하면 파일:줄과 필요한 것을 REPORT 에 적고 그 부분만 남긴다.**
 
-## 할 일 — 아래 절이 계약 본문이다(보고서에서 그대로 옮김)
-1. 아래 "실패하는 시험 후보"를 먼저 쓰고 실패를 확인(원문을 REPORT 에).
-2. 아래 목적대로 owns 안의 화면·훅·서버를 고쳐 시험을 통과시킨다. owns 밖 파일을 고쳐야 통과하는 경우 그 파일은 고치지 말고 REPORT 에 파일:줄과 이유.
-3. 검증(포그라운드, Postgres 127.0.0.1:5432 확인 후): npx tsc --noEmit, npx vitest run, npx vitest run -c vitest.ui.config.mts, 서버 파일을 바꿨으면 npx vitest run -c vitest.pg.config.mts. 요약 줄 원문을 REPORT 최종 검증 절에.
+## 할 일
+1. **실패하는 UI 시험 먼저**(src/components/warehouse/__tests__, src/components/sidebar/__tests__): (a) 입출고 화면에서 품목·창고·수량·유형(입고/출고) 입력 → 저장 버튼 → POST /api/v2/inventory/movements 가 멱등키 헤더와 함께 1회 호출되고 성공 후 목록이 다시 불러와진다, 수량 0·음수·빈 품목은 전송하지 않는다 (b) 지점 이동 화면에서 출발·도착 지점·품목·수량 입력 → 1회 호출, 같은 지점 선택은 막는다, 연타해도 1회 (c) 시스템설정 메뉴는 설정 권한이 없는 지점 직원에게 안 보이고 회사 관리자에게 보인다.
+2. 화면 구현: 역할·라벨로 찾을 수 있게(label 연결, button 이름) 하고, i18n 사전(ko·en)에 문구 추가. 엑셀 붙여넣기·오프라인 동기화는 이번 범위 밖 — 그 부분만 '준비 중' 안내를 남기되 입력 폼은 실제로 동작해야 한다.
+3. 메뉴 권한은 기존 권한 훅(사이드바의 다른 메뉴가 쓰는 것)을 재사용. 서버가 막는 것과 별개로 화면에서도 숨긴다.
+4. 검증: verify 원문 요약 줄을 REPORT 최종 검증 절에. 가능하면 레인 A:/lanes/pgr22-e2ecp 의 tests/e2e/critical 3 spec 이 이 화면에서 어디까지 가는지 메모(실행 환경이 없으면 미실행으로).
 
-### 묶음 7: A-U7 — 모바일 결재 화면 연결
-- **목적**: 모바일 결재 화면(`[lang]/mobile/approval`)에서 옛 v1 route 대신 v2 inbox 및 act 라우트를 호출하여 모바일 승인/반려 완성.
-- **owns 범위 (컴포넌트·훅 6개, 시험 2개)**:
-  - `src/app/[lang]/mobile/approval/page.tsx`
-  - `src/app/[lang]/mobile/approval/components/MobileApprovalContent.tsx`
-  - `src/app/[lang]/mobile/approval/components/MobileApprovalCard.tsx`
-  - `src/app/[lang]/mobile/approval/components/MobileApprovalLine.tsx`
-  - `src/app/[lang]/mobile/approval/components/MobileApprovalSheet.tsx`
-  - `src/app/[lang]/mobile/approval/components/MobileApprovalSheetActions.tsx`
-  - `src/hooks/approval/useMobileApproval.ts`
-  - `src/app/[lang]/mobile/approval/approvalActionHelper.ts`
-  - `src/hooks/approval/useMobileApproval.test.ts`
-  - `tests/ui/w4_mobile_approval.test.tsx` (신규 제안)
-- **실패하는 시험 후보 (이름과 단언)**:
-  - 시험명: `should load mobile approval list via v2 inbox and act via v2 act`
-  - 단언 1: `expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/v2/engines/approval/inbox'), expect.anything())`
-  - 단언 2: `expect(fetchMock).toHaveBeenCalledWith('/api/v2/engines/approval/act', expect.objectContaining({ method: 'POST' }))`
-- **서버가 "없음"이라 막히는 항목**:
-  - 모바일 단일 문서 조회 시 대역폭 절약을 위한 경량 서명 제거(`slim`) DTO 처리 로직.
-
-
-## 금지
-- 기능·분기·라우트 삭제, 항상 503, 단언 삭제·완화, 시험 제한 시간 늘리기, 요청과 무관하게 성공을 주는 가짜 fetch.
-- owns 밖 파일 수정, 커밋, 공용 클라이언트 src/lib/v2/client.ts 수정.
-- 새 파일 200줄 초과(line-guard) — 시험은 새 파일로 나눈다.
-- 화면 시험을 수집 경로 밖(tests/ui, tests/finance 등)에 두는 것. vitest.ui.config.mts:10-16 이 모으는 곳은 src/components/**/__tests__/*.ui.test.tsx·src/app/**/__tests__/*.ui.test.tsx 다. 전체 UI 실행 원문에 새 시험 파일 이름이 찍혀야 한다.
-- tests/e2e 의 page.route 가 메서드·x-company-id 를 보지 않고 성공을 주는 것, route 처리기 안 expect.
-- 시험 안에서 ALTER TABLE·CREATE·DROP 로 표 구조를 바꿔 통과시키는 것, 등록부·전수 시험에서 검사 대상을 필터로 빼는 것, v2 요청이 실패하면 옛 경로(/api/... v1·Firestore)로 조용히 넘어가는 대체 동작.
-- v2 로 바꾼 쓰기 요청의 멱등키를 클릭마다 새로 만드는 것(같은 작업의 재시도는 같은 Idempotency-Key — v2Fetch 에 headers 로 넘긴다). useEffect·useCallback 의존성에 번역 함수 t 나 appUser 객체를 통째로 넣는 것(값으로 좁힌다).
-- 아래 옛 데이터 출처 줄(조사 보고서 대조표)을 그대로 남긴 채 통과시키는 것. 각 줄은 v2 엔드포인트 호출로 바뀌어야 한다:
-  | `[lang]/mobile/approval/page.tsx` | `useMobileApproval.ts` (`src/hooks/approval/`) | 옛 API · `useMobileApproval.ts:77`<br>`GET /api/approval/docs?month=...&pending=1&slim=1`<br>옛 API · `useMobileApproval.ts:97`<br>`GET /api/approval/doc?id=...&collection=...` | `src/app/api/v2/engines/approval/inbox/route.ts`<br>`src/app/api/v2/r/[resource]/route.ts` (`approval-instances`)<br>`src/app/api/v2/r/[resource]/[id]/route.ts` | **승인/반려 액션**: `processMobileApprovalAction` 경유 `POST /api/v2/engines/approval/act/route.ts` |
-  | `[lang]/mobile/approval/page.tsx` | `approvalActionHelper.ts` (`src/app/[lang]/mobile/approval/`) | 옛 API · `approvalActionHelper.ts:25`<br>`POST /api/approval/approve` (`action: "PROCESS"`) | `src/app/api/v2/engines/approval/act/route.ts` | **모바일 승인/반려**: `POST /api/v2/engines/approval/act/route.ts` |
-
-## 서명 연결 (클로드가 확정 — 위 보고서 절보다 이 절이 우선)
-배경: 서명 서버가 합류 레인에 들어갔다(PGR35-SIG). 승인 API 는 `signature_file_id` 를 받고, 서명 파일은 owner_type 'approval_signature'·owner_id 본인 memberId·purpose 'signature' 로 올린 PNG(≤204800바이트)여야 한다(src/server/engines/approval/signature.ts). 업로드 흐름 선례는 src/components/trade/useTradeUpload.ts:46-90(upload-intent → PUT → complete), 업로드 의도 형식 src/app/api/v2/files/upload-intent/route.ts:5-13. 지금 모바일 화면은 옛 /api/approval/approve 에 signatureDataUrl 을 보낸다(src/app/[lang]/mobile/approval/approvalActionHelper.ts:25-36). 설계 근거 A:/lanes/_design_sig/DESIGN.md 6절.
-1. **실패하는 시험 먼저** src/lib/approval/uploadSignature.test.ts: (a) PNG data URL → v2Fetch 호출 순서가 upload-intent(본문 original_name 'signature.png', mime_type 'image/png', size_bytes 실제 바이트 수, sha256 실제 16진수, owner_type 'approval_signature', owner_id 입력 memberId, purpose 'signature') → PUT(upload_url) → POST /api/v2/files/<file_id>/complete, 반환값은 file_id. (b) image/jpeg data URL → 업로드 호출 0회, 오류. (c) 204801바이트 → 업로드 호출 0회, 오류. (d) complete 실패 → 오류(파일 id 를 돌려주지 않는다).
-2. src/lib/approval/uploadSignature.ts 신규: `uploadSignaturePng(dataUrl, memberId, ctx)` — 위 순서, 업로드 전에 PNG·크기 검사. PUT 경로 규칙은 useTradeUpload.ts:70-72 와 같게.
-3. approvalActionHelper.ts 를 v2 로: POST /api/v2/engines/approval/act 본문 `{ instance_id, action, comment, expected_version }`, APPROVE 이고 서명(data URL 또는 도장)이 있으면 먼저 uploadSignaturePng 로 올린 file_id 를 `signature_file_id` 로 넣는다. REJECT 에는 signature_file_id 를 넣지 않는다(서버가 400). 같은 결재·같은 동작의 재시도는 같은 Idempotency-Key(useRef 에 `${instance_id}:${action}` 별로 보관, v2Fetch 에 headers 로 전달). 409 → '이미 처리된 결재 문서입니다', 400 SIGNATURE_REQUIRED → '서명이 필요합니다', 400 COMMENT_REQUIRED → '반려 사유를 입력하세요'.
-4. 도장: MobileApprovalSheetActions.tsx:96-97 의 userStampUrl 은 URL 이다. 이미지를 불러와 canvas 에 그려 `toDataURL('image/png')` 로 바꾼 뒤 같은 uploadSignaturePng 로 올린다(서명 파일은 1회만 쓸 수 있으므로 매 승인마다 새로 올린다).
-5. 목록·상세의 데이터 출처는 위 보고서 절대로 v2 결재함으로. instance_id·row_version 은 v2 응답 값을 쓴다.
-6. 화면 시험 src/app/[lang]/mobile/approval/__tests__/mobileApprovalV2.ui.test.tsx(수집 경로 — vitest.ui.config.mts:10-16): 서명 패드로 승인 → 업로드 3단계 후 act 본문에 signature_file_id, 도장 승인도 같은 흐름, 반려 → signature_file_id 없음·comment 있음, 승인 재시도 → 두 act 요청의 Idempotency-Key 동일, 옛 /api/approval/approve 호출 0회. 가짜 응답은 경로·메서드·x-company-id 가 맞을 때만 성공.
-7. src/hooks/approval/useMobileApproval.test.ts 의 옛 v1 기대는 지우지 말고 v2 기대로 바꾼다(단언 수 유지 이상).
-
-### 서명 연결 금지
-- 서명 이미지를 data URL 그대로 act 에 보내는 것, 옛 /api/approval/approve 로 대체하는 것, 승인 실패를 삼키는 것.
-- 서버 파일(src/server/**) 수정 — 서버가 막으면 파일:줄과 이유를 REPORT 에 적고 멈춘다(근거 예: src/server/engines/approval/signature.ts:47).
+## 보정 (attempt 2) — 이 절만 하면 된다. 원인은 클로드가 확정했다
+1. **실패하는 시험 먼저**: (a) 폼 POST 시험 3곳(입고·출고·이동)에 `request.headers.get('x-company-id') === '11111111-1111-4111-8111-111111111111'`(목 /me 의 소속 회사 id — 시험 파일의 목에서 확인) 단언과 POST 건수 `filter(...).length === 1` 단언 (b) 입력 검증을 `it.each` 3건으로: 빈 품목+수량 5 / 품목+수량 0 / 품목+수량 -1 — 각각 POST 0건 (c) `Number.isFinite` 검사: 수량 '1e309' → POST 0건 (d) TransactionsContent·BranchTransferContent 시험에 "저장 성공 → /api/v2/r/stock-movements GET 횟수 증가 + 새 행 표시".
+2. `src/components/warehouse/StockMovementForm.tsx:47-64` 와 `BranchTransferForm.tsx:52-61`: `const scope = useWarehouseScope()`(src/hooks/warehouse/useWarehouseScope.tsx:23-41 — 경계 안에서 상속)를 부르고 v2Mutate 에 `companyId: scope.companyId, branchId: scope.branchId` 를 넘긴다. `!scope.enabled` 면 제출 버튼 비활성. **v2 클라이언트(src/lib/v2/client.ts)가 회사를 자동으로 고르게 고치는 것 금지(공용·owns 밖).**
+3. 멱등키 재사용: 같은 입력으로 재제출(응답 실패 후 재클릭)하면 같은 키를 쓰도록 폼에 useRef 로 키를 보관하고, 성공하거나 입력이 바뀔 때만 새로 만든다. v2Mutate 가 키를 받는 옵션이 있으면 그것을 쓰고, 없으면 이 항목은 REPORT 에 "남은 일"로(클라이언트 수정 금지). 시험: 첫 POST 가 네트워크 오류 → 재클릭 → 두 요청의 Idempotency-Key 같음.
+4. `src/components/sidebar/SidebarFooterNav.tsx:26-32` 를 `hasPermission(appUser, 'canManageSettings')`(`import { hasPermission } from '@/utils/permissions'` — 정의 src/utils/permissions/clientPermissions.ts:65)로. 기존 시험 3건(__tests__/SidebarFooterNav.ui.test.tsx:48-110) 그대로 통과해야 한다.
+5. 번역 키 15개(입출고 관리·입고 등록·재고 이동 실행 등 — 새 파일에서 t() 로 쓰는 키 전부)를 `src/locales/ko.json`·`src/locales/en.json` 에 추가하고, 아무도 import 하지 않는 `src/i18n/warehouseMessages.ts` 를 지운다(죽은 파일 정리 — 기능 삭제 아님).
+6. 검증: tsc, 단위 전체, UI 전체, `node scripts/check_i18n.js`(또는 package.json 의 i18n 검사 스크립트). 요약 줄 원문을 REPORT 에. **금지: 시험의 가짜 fetch 가 헤더 없이도 201 을 주는 구조 유지 — 헤더 없으면 400 을 돌려주게 목을 바꿔라.**
