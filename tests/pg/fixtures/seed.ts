@@ -110,9 +110,9 @@ export async function seedTestData(client: Client): Promise<SeedData> {
   // 7. Accounts for Company A (108 매출채권, 401 상품매출, 255 부가세예수금)
   await client.query(
     `INSERT INTO app.account (id, company_id, code, name, account_type, normal_side, valid_from) VALUES
-     ($1, $2, '108', '매출채권', 'ASSET', 'DEBIT', CURRENT_DATE),
-     ($3, $2, '401', '상품매출', 'REVENUE', 'CREDIT', CURRENT_DATE),
-     ($4, $2, '255', '부가세예수금', 'LIABILITY', 'CREDIT', CURRENT_DATE)`,
+     ($1, $2, '108', '매출채권', 'ASSET', 'DEBIT', '2020-01-01'),
+     ($3, $2, '401', '상품매출', 'REVENUE', 'CREDIT', '2020-01-01'),
+     ($4, $2, '255', '부가세예수금', 'LIABILITY', 'CREDIT', '2020-01-01')`,
     [arAccountId, companyAId, revAccountId, vatAccountId]
   );
 

@@ -5,6 +5,11 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { v2Mutate } from '@/lib/v2/client';
 import { useWarehouseScope } from '@/hooks/warehouse/useWarehouseScope';
 import type { ItemRow, LocationRow } from '@/hooks/warehouse/v2Types';
+import {
+  validateStockMovement,
+  resolveMovementIdempotencyKey,
+  buildMovementPayload,
+} from './stockMovementForm/helpers';
 
 export interface StockMovementFormProps {
   mode: 'RECEIPT' | 'ISSUE';
@@ -37,23 +42,14 @@ export default function StockMovementForm({
   const lastInputRef = useRef<string | null>(null);
 
   const isReceipt = mode === 'RECEIPT';
-  const numQty = Number(quantity);
-  const isValid = Boolean(
-    itemId &&
-    locationId &&
-    Number.isFinite(numQty) &&
-    numQty > 0
-  );
+  const { isValid, numQty } = validateStockMovement(itemId, locationId, quantity);
 
   const getIdempotencyKey = () => {
     const inputSig = `${mode}:${itemId}:${locationId}:${quantity}`;
-    if (idempotencyKeyRef.current && lastInputRef.current === inputSig) {
-      return idempotencyKeyRef.current;
-    }
-    const newKey = crypto.randomUUID();
-    idempotencyKeyRef.current = newKey;
+    const { key } = resolveMovementIdempotencyKey(inputSig, idempotencyKeyRef.current, lastInputRef.current);
+    idempotencyKeyRef.current = key;
     lastInputRef.current = inputSig;
-    return newKey;
+    return key;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -72,12 +68,7 @@ export default function StockMovementForm({
           companyId: scope.companyId,
           branchId: scope.branchId,
           headers: { 'Idempotency-Key': idempotencyKey },
-          body: JSON.stringify({
-            item_id: itemId,
-            [isReceipt ? 'to_location_id' : 'from_location_id']: locationId,
-            quantity: numQty,
-            movement_type: isReceipt ? 'RECEIPT' : 'ISSUE',
-          }),
+          body: JSON.stringify(buildMovementPayload(mode, itemId, locationId, numQty)),
         });
       } else {
         await v2Mutate('/api/v2/stock-receipts', {
@@ -85,11 +76,7 @@ export default function StockMovementForm({
           companyId: scope.companyId,
           branchId: scope.branchId,
           headers: { 'Idempotency-Key': idempotencyKey },
-          body: JSON.stringify({
-            item_id: itemId,
-            to_location_id: locationId,
-            quantity: numQty,
-          }),
+          body: JSON.stringify({ item_id: itemId, to_location_id: locationId, quantity: numQty }),
         });
       }
 
