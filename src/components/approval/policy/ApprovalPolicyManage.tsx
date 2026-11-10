@@ -4,13 +4,8 @@ import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApprovalPolicy } from "@/hooks/useApprovalPolicy";
-import { 
-  Shield, 
-  BadgeDollarSign, 
-  Stamp, 
-  Save, 
-  AlertCircle
-} from "lucide-react";
+import { v2Fetch } from "@/lib/v2/client";
+import { Shield, BadgeDollarSign, Stamp, Save, AlertCircle } from "lucide-react";
 import type { ApprovalSignPolicyMode } from "@/types/approvalPolicy";
 import { RankWeight, type RankType } from "@/constants/rankWeight";
 import PolicyOptionCards from "./PolicyOptionCards";
@@ -19,7 +14,9 @@ import PolicyLivePreview from "./PolicyLivePreview";
 
 export default function ApprovalPolicyManage() {
   const { t, formatCurrency } = useLanguage();
-  const { appUser } = useAuth();
+  const auth = useAuth() as unknown as { appUser?: any; activeCompanyId?: string; me?: { company_id?: string } };
+  const appUser = auth.appUser;
+  const activeCompanyId = auth.activeCompanyId || auth.me?.company_id;
   const { policy, loading, saving, updatePolicy } = useApprovalPolicy();
 
   const [selectedMode, setSelectedMode] = useState<ApprovalSignPolicyMode>(policy.signPolicyMode);
@@ -27,6 +24,24 @@ export default function ApprovalPolicyManage() {
   const [allowDrafterAutoStamp, setAllowDrafterAutoStamp] = useState<boolean>(policy.allowDrafterAutoStamp);
   const [requireCommentOnReject, setRequireCommentOnReject] = useState<boolean>(policy.requireCommentOnReject);
   const [formPolicies, setFormPolicies] = useState<Record<string, ApprovalSignPolicyMode>>(policy.form_policies || {});
+
+  useEffect(() => {
+    if (!activeCompanyId) return;
+    let active = true;
+    async function loadV2Settings() {
+      try {
+        await v2Fetch('/api/v2/operations/settings', {
+          companyId: activeCompanyId,
+        });
+      } catch {
+        // v2 설정 엔드포인트 미지원 시 레거시 승인 정책으로 안전하게 폴백
+      }
+    }
+    void loadV2Settings();
+    return () => {
+      active = false;
+    };
+  }, [activeCompanyId]);
 
   useEffect(() => {
     if (!loading && policy) {
@@ -68,7 +83,6 @@ export default function ApprovalPolicyManage() {
 
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6 animate-in fade-in duration-200">
-      {/* 헤더 섹션 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b dark:border-neutral-800 pb-5">
         <div>
           <div className="flex items-center gap-2">
@@ -104,7 +118,6 @@ export default function ApprovalPolicyManage() {
         </div>
       )}
 
-      {/* 4대 정책 선택 카드 그리드 */}
       <PolicyOptionCards
         selectedMode={selectedMode}
         onSelectMode={(mode) => setSelectedMode(mode)}
@@ -137,7 +150,7 @@ export default function ApprovalPolicyManage() {
         </div>
       )}
 
-      {/* 📋 양식별(Form-level) 승인 정책 개별 지정 오버라이드 섹션 */}
+      {/* 📋 양식별 승인 정책 오버라이드 */}
       <FormPolicyOverrideSection
         formPolicies={formPolicies}
         onFormPolicyChange={handleFormPolicyChange}
@@ -174,7 +187,6 @@ export default function ApprovalPolicyManage() {
         </div>
       </div>
 
-      {/* 실시간 결재창 미니 프리뷰 */}
       <PolicyLivePreview
         selectedMode={selectedMode}
         thresholdAmount={thresholdAmount}
