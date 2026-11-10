@@ -61,11 +61,11 @@ open:
 - 시험 하나 추가(같은 파일, 새 it): 가짜 응답이 `{ shipments: [...] }`(옛 모양)이면 출고 목록 항목이 0개로 보이는지 단언 — 옛 모양을 읽는 대체 경로가 없다는 증거.
 - 요약 응답에 as_of 가 없는 것은 page.tsx:118 이 이미 대체 문구로 처리하므로 손대지 않는다.
 
+## 보고
+REPORT_PGR39-FIX.md: 할 일마다 바뀐 파일:줄, `git grep -n 'includes("getAccessSession")' -- src` 출력, 할 일 1·3 의 실행 건수, verify 각 명령의 exit code.
+
 ## 금지할 쉬운 길
-- 대체 경로를 다른 조건(예: `err.code`, `typeof window`)으로 바꿔 남기는 것.
+- src/hooks/usePurchaseOrders.parts.ts:52 등 9곳의 대체 경로를 다른 조건(예: `err.code`, `typeof window`)으로 바꿔 남기는 것.
 - 시험에서 `process.env.VITEST` 나 전역 플래그로 운영 코드 분기를 만드는 것.
 - portal 시험 가짜 응답에 `shipments`·`rows` 를 둘 다 넣어 통과시키는 것.
 - 할 일 1 에서 include 패턴을 `src/**/*.ui.test.tsx` 처럼 넓히는 것.
-
-## 보고
-REPORT_PGR39-FIX.md: 할 일마다 바뀐 파일:줄, `git grep -n 'includes("getAccessSession")' -- src` 출력, 할 일 1·3 의 실행 건수, verify 각 명령의 exit code.
