@@ -8,22 +8,57 @@ import { usePortal } from '@/components/portal/PortalContext';
 import { PortalSummaryCards } from '@/components/portal/PortalSummaryCards';
 import { ShipmentStatusBadge } from '@/components/portal/ShipmentStatusBadge';
 import { DeliveryNoteModal } from '@/components/portal/DeliveryNoteModal';
-import {
-  fetchPortalSummary,
-  fetchPortalShipments,
-  fetchPortalDeliveryNote,
-} from '@/lib/portal/client/portalApi';
-import type {
-  PortalSummaryResponse,
-  PortalShipmentSummaryView,
-  PortalDeliveryNoteView,
-} from '@/lib/portal/client/types';
+import { getPortalAuthToken } from '@/lib/portal/client/portalApi';
+import type { PortalSummaryResponse, PortalShipmentSummaryView, PortalDeliveryNoteView } from '@/lib/portal/client/types';
 import { FileText, ArrowRight, Loader2 } from 'lucide-react';
+
+async function fetchV2PortalSummary(companyId?: string): Promise<PortalSummaryResponse | null> {
+  const token = await getPortalAuthToken().catch(() => null);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (companyId) headers['x-company-id'] = companyId;
+
+  const res = await fetch('/api/v2/portal/summary', { method: 'GET', headers });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+async function fetchV2PortalShipments(companyId?: string): Promise<PortalShipmentSummaryView[]> {
+  const token = await getPortalAuthToken().catch(() => null);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (companyId) headers['x-company-id'] = companyId;
+
+  const res = await fetch('/api/v2/portal/shipments', { method: 'GET', headers });
+  if (!res.ok) return [];
+  const data = await res.json();
+  if (!Array.isArray(data?.rows)) return [];
+  return data.rows.map((r: any) => ({
+    id: r.id, shipment_no: r.document_no, created_at: r.shipped_at ?? '',
+    status: r.status, carrier_name: '', tracking_number: r.tracking_no ?? '',
+    delivered_at: r.delivered_at ?? undefined,
+  }));
+}
+
+async function fetchV2PortalDeliveryNote(id: string, companyId?: string): Promise<PortalDeliveryNoteView | null> {
+  const token = await getPortalAuthToken().catch(() => null);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (companyId) headers['x-company-id'] = companyId;
+
+  const res = await fetch(`/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note`, {
+    method: 'GET',
+    headers,
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
 
 export default function PortalSummaryPage() {
   const { t } = useLanguage();
   const { me } = usePortal();
   const pathname = usePathname();
+  const companyId = (me as { company_id?: string } | null)?.company_id || '';
 
   const [summary, setSummary] = useState<PortalSummaryResponse | null>(null);
   const [shipments, setShipments] = useState<PortalShipmentSummaryView[]>([]);
@@ -41,12 +76,12 @@ export default function PortalSummaryPage() {
     async function loadData() {
       try {
         const [sumRes, shpRes] = await Promise.all([
-          fetchPortalSummary().catch(() => null),
-          fetchPortalShipments().catch(() => ({ shipments: [] })),
+          fetchV2PortalSummary(companyId).catch(() => null),
+          fetchV2PortalShipments(companyId).catch(() => []),
         ]);
         if (isMounted) {
           setSummary(sumRes);
-          setShipments(shpRes.shipments.slice(0, 5));
+          setShipments(shpRes.slice(0, 5));
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -56,13 +91,13 @@ export default function PortalSummaryPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [companyId]);
 
   const handleOpenDeliveryNote = async (id?: string) => {
     if (!id) return;
     setNoteLoading(true);
     try {
-      const note = await fetchPortalDeliveryNote(id);
+      const note = await fetchV2PortalDeliveryNote(id, companyId);
       setSelectedNote(note);
       setModalOpen(true);
     } catch {

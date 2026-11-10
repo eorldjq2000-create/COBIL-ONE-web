@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useApiClient } from '@/lib/apiClient';
@@ -34,6 +34,8 @@ export interface CommitResultData {
 
 export function useSalesOrderImport() {
   const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const apiFetch = useApiClient();
 
   const [file, setFile] = useState<File | null>(null);
@@ -57,7 +59,7 @@ export function useSalesOrderImport() {
 
   const runPreview = useCallback(async () => {
     if (!file) {
-      toast.error(t('가져올 엑셀 파일을 선택하세요.'));
+      toast.error(tRef.current('가져올 엑셀 파일을 선택하세요.'));
       return;
     }
     const fd = new FormData();
@@ -72,7 +74,7 @@ export function useSalesOrderImport() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(data.error || t('수주 등록에 실패했습니다.'));
+        toast.error(data.error || tRef.current('수주 등록에 실패했습니다.'));
         return;
       }
       setPreview(data);
@@ -80,11 +82,11 @@ export function useSalesOrderImport() {
       setCommitResult(null);
     } catch (err) {
       console.error(err);
-      toast.error(t('수주 등록에 실패했습니다.'));
+      toast.error(tRef.current('수주 등록에 실패했습니다.'));
     } finally {
       setIsSubmitting(false);
     }
-  }, [file, apiFetch, t]);
+  }, [file, apiFetch]);
 
   const runCommit = useCallback(
     async (onSuccess?: () => void) => {
@@ -104,7 +106,7 @@ export function useSalesOrderImport() {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          toast.error(data.error || t('수주 등록에 실패했습니다.'));
+          toast.error(data.error || tRef.current('수주 등록에 실패했습니다.'));
           if (data.errors) {
             setErrors(data.errors);
           }
@@ -112,28 +114,28 @@ export function useSalesOrderImport() {
         }
         setCommitResult(data);
         if (data.failed && data.failed.length > 0) {
-          toast.warning(t('수주 등록에 실패했습니다.'));
+          toast.warning(tRef.current('수주 등록에 실패했습니다.'));
         } else {
-          toast.success(t('등록 완료'));
+          toast.success(tRef.current('등록 완료'));
         }
         if (onSuccess) {
           onSuccess();
         }
       } catch (err) {
         console.error(err);
-        toast.error(t('수주 등록에 실패했습니다.'));
+        toast.error(tRef.current('수주 등록에 실패했습니다.'));
       } finally {
         setIsSubmitting(false);
       }
     },
-    [file, idempotencyKey, apiFetch, t]
+    [file, idempotencyKey, apiFetch]
   );
 
   const downloadErrors = useCallback(() => {
     if (errors.length === 0) return;
-    const csv = generateErrorCsv(errors, t);
+    const csv = generateErrorCsv(errors, tRef.current);
     triggerCsvDownload(csv, `sales_order_import_errors_${Date.now()}.csv`);
-  }, [errors, t]);
+  }, [errors]);
 
   const reset = useCallback(() => {
     setFile(null);

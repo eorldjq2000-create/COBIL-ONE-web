@@ -9,6 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: [
       'src/lib/v2/**/*.test.ts',
+      'src/lib/v2/**/*.ui.test.tsx',
       'src/hooks/v2/**/*.test.ts',
       'src/app/**/hr/contracts/**/*.test.tsx',
       'src/app/**/__tests__/*.ui.test.tsx',

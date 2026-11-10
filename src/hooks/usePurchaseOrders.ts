@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import { useApiClient } from "@/lib/apiClient"
+import { v2Fetch } from "@/lib/v2/client"
 import { Client, ApprovalStep, PurchaseOrder as BasePurchaseOrder, POItem } from "./purchaseOrders/types"
 import { fetchPOItems, requestClosePO, requestMarkPOPaid } from "./usePurchaseOrders.parts"
 
@@ -17,6 +18,10 @@ export function usePurchaseOrders() {
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([])
   const [suppliers, setSuppliers] = useState<Client[]>([])
   const [loading, setLoading] = useState(true)
+  const createIdemRef = useRef<{ sig: string; key: string } | null>(null)
+  const approvalIdemRef = useRef<{ sig: string; key: string } | null>(null)
+  const closeIdemRef = useRef<{ sig: string; key: string } | null>(null)
+  const paidIdemRef = useRef<{ sig: string; key: string } | null>(null)
 
   const fetchSuppliers = useCallback(async () => {
     if (!appUser?.company_code) return
@@ -71,39 +76,47 @@ export function usePurchaseOrders() {
     })
     if (mappedItems.some(i => !i.item_id || i.item_id.trim() === '')) { toast.error("유효한 품목 ID가 필요합니다."); return false; }
     const supply = mappedItems.reduce((acc, i) => acc + i.supply_amount_krw, 0), tax = mappedItems.reduce((acc, i) => acc + i.tax_amount_krw, 0)
+    const path = "/api/v2/d/purchase-orders"
+    const method = "POST"
+    const body = JSON.stringify({
+      header: { supplier_id: supplierId, order_date: reqDate, expected_receipt_date: reqDate,
+        supply_amount_krw: supply, tax_amount_krw: tax, total_amount_krw: supply + tax },
+      lines: mappedItems,
+    })
+    const sig = JSON.stringify([method, path, body])
+    if (!createIdemRef.current || createIdemRef.current.sig !== sig) {
+      createIdemRef.current = { sig, key: crypto.randomUUID() }
+    }
+    const headers = { "Idempotency-Key": createIdemRef.current.key };
     try {
-      const response = await apiFetch("/api/v2/d/purchase-orders", {
-        method: "POST",
-        body: JSON.stringify({
-          header: { supplier_id: supplierId, order_date: reqDate, expected_receipt_date: reqDate,
-            supply_amount_krw: supply, tax_amount_krw: tax, total_amount_krw: supply + tax },
-          lines: mappedItems,
-        }),
-      })
-      if (!response.ok) {
-        if (response.status === 409) { toast.error("이미 처리중인 요청입니다. (중복 방지)"); return false; }
-        const err = await response.json().catch(() => ({}))
-        throw new Error(err.error || err.message || "기안 상신 오류")
-      }
+      await v2Fetch(path, { method, headers, body });
+      createIdemRef.current = null
       toast.success("발주 기안이 성공적으로 상신되었습니다.")
       await fetchOrders(); return true
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "기안 상신 오류"); return false
+    } catch (err: any) {
+      if (err?.status === 409) { toast.error("이미 처리중인 요청입니다. (중복 방지)"); return false; }
+      toast.error(err?.message || "기안 상신 오류"); return false
     }
   }
 
   const sendApproval = async (po: PurchaseOrder, action: "approve" | "reserve") => {
     if (!appUser?.company_code) return false
+    const path = "/api/v2/engines/approval/act"
+    const method = "POST"
+    const body = JSON.stringify({ instance_id: po.approval_instance_id || po.id, action: "APPROVE", expected_version: po.row_version ?? 1 })
+    const sig = JSON.stringify([method, path, body])
+    if (!approvalIdemRef.current || approvalIdemRef.current.sig !== sig) {
+      approvalIdemRef.current = { sig, key: crypto.randomUUID() }
+    }
+    const headers = { "Idempotency-Key": approvalIdemRef.current.key };
     try {
-      const res = await apiFetch("/api/v2/engines/approval/act", {
-        method: "POST",
-        body: JSON.stringify({ instance_id: po.approval_instance_id || po.id, action: "APPROVE", expected_version: po.row_version ?? 1 }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) { toast.error(data.error || data.message || (action === "reserve" ? "결재 예약 실패" : "결재 승인 실패")); return false; }
-      toast.success(data.message || (action === "reserve" ? "사전 결재 예약이 완료되었습니다." : "결재가 처리되었습니다."))
+      const data = await v2Fetch<any>(path, { method, headers, body });
+      approvalIdemRef.current = null
+      toast.success(data?.message || (action === "reserve" ? "사전 결재 예약이 완료되었습니다." : "결재가 처리되었습니다."))
       await fetchOrders(); return true
-    } catch { toast.error(action === "reserve" ? "결재 예약 실패" : "결재 승인 실패"); return false; }
+    } catch (err: any) {
+      toast.error(err?.message || (action === "reserve" ? "결재 예약 실패" : "결재 승인 실패")); return false
+    }
   }
 
   return {
@@ -111,8 +124,28 @@ export function usePurchaseOrders() {
     approvePO: (po: PurchaseOrder) => sendApproval(po, "approve"),
     reserveApproval: (po: PurchaseOrder) => sendApproval(po, "reserve"),
     getPOItems: (poId: string) => appUser?.company_code ? fetchPOItems(appUser.company_code, poId, apiFetch) : Promise.resolve([]),
-    closePO: (orderId: string, reason: string) => appUser?.company_code && orderId ? requestClosePO(apiFetch, orderId, reason) : Promise.resolve(false),
-    markPOPaid: (orderId: string, paid: boolean, amt?: number) => appUser?.company_code && orderId ? requestMarkPOPaid(apiFetch, orderId, paid, amt) : Promise.resolve(false),
+    closePO: (orderId: string, reason: string) => {
+      if (!appUser?.company_code || !orderId) return Promise.resolve(false)
+      const sig = JSON.stringify(['POST', `/api/v2/purchasing/orders/${encodeURIComponent(orderId)}/close`, reason])
+      if (!closeIdemRef.current || closeIdemRef.current.sig !== sig) {
+        closeIdemRef.current = { sig, key: crypto.randomUUID() }
+      }
+      return requestClosePO(apiFetch, orderId, reason, closeIdemRef.current.key).then((ok) => {
+        if (ok) closeIdemRef.current = null
+        return ok
+      })
+    },
+    markPOPaid: (orderId: string, paid: boolean, amt?: number) => {
+      if (!appUser?.company_code || !orderId) return Promise.resolve(false)
+      const sig = JSON.stringify(['POST', '/api/v2/purchasing/matches', orderId, paid, amt])
+      if (!paidIdemRef.current || paidIdemRef.current.sig !== sig) {
+        paidIdemRef.current = { sig, key: crypto.randomUUID() }
+      }
+      return requestMarkPOPaid(apiFetch, orderId, paid, amt, paidIdemRef.current.key).then((ok) => {
+        if (ok) paidIdemRef.current = null
+        return ok
+      })
+    },
     refreshOrders: fetchOrders,
   }
 }
