@@ -53,10 +53,19 @@ export function useTaxInvoiceActions() {
     try {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (key) headers["Idempotency-Key"] = key;
-      const res = await fetch(`/api/finance/tax/${path}`, { method: "POST", headers, body: JSON.stringify({ invoice_id: invoiceId, ...body }) });
+      const action = path === 'issue' ? 'ISSUE' : path === 'cancel' ? 'CANCEL' : path === 'refresh' || path === 'status' ? 'STATUS' : 'SAVE';
+      const payload: Record<string, unknown> = {
+        action,
+        invoice_id: invoiceId,
+        row_version: String(body.row_version || '1'),
+        ...(action === 'ISSUE' ? { provider: 'POPBILL' } : {}),
+        ...(action === 'CANCEL' ? { reason: String(body.memo || '취소') } : {}),
+        ...body,
+      };
+      const res = await fetch('/api/v2/finance/tax-invoices', { method: "POST", headers, body: JSON.stringify(payload) });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) return { ok: true, data };
-      const code = typeof data?.code === "string" ? data.code : "UNKNOWN";
+      if (res.ok && (data?.success || data?.ok || data?.id)) return { ok: true, data };
+      const code = typeof data?.code === "string" ? data.code : typeof data?.error === "string" ? data.error : "UNKNOWN";
       const providerText = typeof data?.detail?.provider_message === "string" ? ` (${data.detail.provider_message})` : "";
       if (code === "PROVIDER_RESULT_UNKNOWN") toast.warning(messageFor(code));
       else if (code !== "DUPLICATE_SUSPECTED") toast.error(messageFor(code) + providerText);

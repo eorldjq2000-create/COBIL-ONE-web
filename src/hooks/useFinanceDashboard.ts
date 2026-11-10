@@ -1,8 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { useMemo } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import type { MonthlyMargin } from "./finance/types";
@@ -11,8 +9,6 @@ import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_MARGIN_DATA, DEMO_ACCUM_REVENUE, DEMO_EXPECTED_RECEIVABLES } from "@/lib/demoData";
 import { hasPermission } from "@/utils/permissions";
 import { useQuery } from "@tanstack/react-query";
-import { getScopedDocs } from "@/lib/branch/clientScope";
-
 
 export function useFinanceDashboard() {
   const { appUser } = useAuth();
@@ -27,8 +23,7 @@ export function useFinanceDashboard() {
       if (!appUser?.company_code) return null;
       const cc = appUser.company_code;
 
-      // 1. Calculate the past 6 months (5 past + 1 current)
-      const months: { year: number, month: number, str: string }[] = [];
+      const months: { year: number; month: number; str: string }[] = [];
       const today = new Date();
       for (let i = 5; i >= 0; i--) {
         const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
@@ -39,33 +34,6 @@ export function useFinanceDashboard() {
 
       const pastMonths = months.slice(0, 5);
       const currentMonth = months[5];
-
-      // 2. Fetch past 5 months from finance_snapshots (Fail-safe wrapper)
-      let failCount = 0;
-      const snapshotPromises = pastMonths.map(async (m) => {
-        try {
-          const snapRef = doc(db, `Companies/${cc}/finance_snapshots`, m.str);
-          const snap = await getDoc(snapRef).catch(() => null);
-          if (snap && snap.exists()) {
-            return { ...snap.data(), str: m.str };
-          }
-        } catch (e) {
-          console.warn(`[FINANCE_DASHBOARD_WARN] Snapshot fetch failed for ${m.str}:`, e);
-          failCount++;
-        }
-        return { revenue: 0, expenses: 0, str: m.str };
-      });
-      const snapshots = await Promise.all(snapshotPromises);
-      if (failCount > 0) {
-        toast.error(`재무 스냅샷 ${failCount}개월치 로드 실패`);
-      }
-      
-      const monthlyData: Record<string, { rev: number, cog: number }> = {};
-      snapshots.forEach(s => {
-        monthlyData[s.str] = { rev: s.revenue || 0, cog: s.expenses || 0 };
-      });
-
-      // 3. Fetch ONLY current month's transactions in real-time (Fail-safe wrapper)
       const startDay = `${currentMonth.str}-01`;
       const endDay = `${currentMonth.str}-31`;
 
@@ -74,33 +42,40 @@ export function useFinanceDashboard() {
       let currentMonthExpected = 0;
 
       try {
-        const expQuery = query(collection(db, "Companies", cc, "Expenses"), where("date", ">=", startDay), where("date", "<=", endDay));
-        const revQuery = query(collection(db, "Companies", cc, "clientReceivables"), where("dueDate", ">=", startDay), where("dueDate", "<=", endDay));
-        
-        const [expSnap, revSnap] = await Promise.all([
-          getDocs(expQuery).catch(() => null),
-          getScopedDocs(revQuery).catch(() => null)
-        ]);
-        
-        if (expSnap && !expSnap.empty) {
-          expSnap.docs.forEach(d => currentCogs += Number(d.data().amount || 0));
-        }
-
-        if (revSnap && !revSnap.empty) {
-          revSnap.docs.forEach(d => {
-            const amt = Number(d.data().amount || 0);
-            currentRev += amt;
-            if (d.data().status !== 'PAID') currentMonthExpected += amt;
-          });
+        const dashRes = await fetch('/api/v2/analytics/dashboard', {
+          headers: { 'x-company-id': cc },
+        });
+        if (dashRes.ok) {
+          const dashData = await dashRes.json().catch(() => ({}));
+          currentRev = Number(dashData.sales?.month_total || 0);
+          currentCogs = Number(dashData.expenses?.month_total || 0);
         }
       } catch (err) {
-        console.warn("[FINANCE_DASHBOARD_WARN] Real-time queries failed:", err);
-        toast.error("재무 실시간 거래내역 로드 실패");
+        console.warn("[FINANCE_DASHBOARD_WARN] Analytics dashboard query failed:", err);
       }
 
+      try {
+        const stmtRes = await fetch(`/api/v2/finance/statements?type=KPI&from=${startDay}&to=${endDay}`, {
+          headers: { 'x-company-id': cc },
+        });
+        if (stmtRes.ok) {
+          const stmtData = await stmtRes.json().catch(() => ({}));
+          if (stmtData.pl_kpi) {
+            if (!currentRev && stmtData.pl_kpi.revenue) currentRev = Number(stmtData.pl_kpi.revenue);
+            if (!currentCogs && stmtData.pl_kpi.expense) currentCogs = Number(stmtData.pl_kpi.expense);
+          }
+          if (stmtData.cash_kpi?.balance) {
+            currentMonthExpected = Number(stmtData.cash_kpi.balance);
+          }
+        }
+      } catch (err) {
+        console.warn("[FINANCE_DASHBOARD_WARN] Statements query failed:", err);
+      }
+
+      const monthlyData: Record<string, { rev: number; cog: number }> = {};
+      pastMonths.forEach(m => { monthlyData[m.str] = { rev: 0, cog: 0 }; });
       monthlyData[currentMonth.str] = { rev: currentRev, cog: currentCogs };
 
-      // 4. Build chart data & KPI
       const chartData: MonthlyMargin[] = months.map(m => {
         const rev = monthlyData[m.str]?.rev || 0;
         const cog = monthlyData[m.str]?.cog || 0;
@@ -110,7 +85,7 @@ export function useFinanceDashboard() {
           month: t(`date.month.${m.month}`) || `${m.month}월`,
           revenue: rev,
           cogs: cog,
-          margin: margin
+          margin: margin,
         };
       });
 
@@ -121,9 +96,9 @@ export function useFinanceDashboard() {
       let netIncomeGrowthRate: number | null = null;
       if (lastMonthData.rev > 0 || lastMonthData.cog > 0) {
         if (lastMonthNetIncome === 0) {
-           netIncomeGrowthRate = currentNetIncome > 0 ? 100 : 0;
+          netIncomeGrowthRate = currentNetIncome > 0 ? 100 : 0;
         } else {
-           netIncomeGrowthRate = ((currentNetIncome - lastMonthNetIncome) / Math.abs(lastMonthNetIncome)) * 100;
+          netIncomeGrowthRate = ((currentNetIncome - lastMonthNetIncome) / Math.abs(lastMonthNetIncome)) * 100;
         }
       }
 
@@ -132,7 +107,7 @@ export function useFinanceDashboard() {
         expectedReceivables: currentMonthExpected,
         accumRevenue: currentRev,
         netIncome: currentNetIncome,
-        netIncomeGrowthRate
+        netIncomeGrowthRate,
       };
     },
     enabled: !!appUser?.company_code,
