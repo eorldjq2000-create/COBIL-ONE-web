@@ -15,7 +15,9 @@ owns:
   - "REPORT_PGR30-PU3.md"
 owns_source: "클로드 확인(11-10) — 위 보고서의 묶음 절 owns 목록을 그대로 옮김(백틱 경로 추출). 통합 브랜치 da9e9ef3 기준."
 verify: "npx tsc --noEmit && npx vitest run && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/line-guard.mjs"
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1차: tests/e2e/w4/purchase_order_form.spec.ts 가 page.route 만 등록하고 화면을 열지도 제출하지도 않은 채 호출 0회만 단언(:58-59, :77) — 아무것도 검증하지 않는 시험. 가짜 응답은 x-company-id 를 보지 않음."
 open:
   - none
 ---
@@ -62,3 +64,11 @@ open:
   | `[lang]/orders/purchase-orders` | `src/components/SCM/purchase-order/POItemsTable.tsx` | Props 전달 (`items`, `submitting`) | 품목: `/api/v2/r/items` (`src/app/api/v2/r/[resource]/route.ts:11`) | 쓰기 없음 (품목 추가/삭제 로컬 상태) | 레거시의존 |
 - 화면 시험을 tests/ui·tests/finance 같은 수집 경로 밖에 두는 것. vitest.ui.config.mts:10-16 이 모으는 곳은 src/components/**/__tests__/*.ui.test.tsx 다 — 화면 시험은 src/components/SCM/__tests__/PurchaseOrderForm.v2.ui.test.tsx 에 쓰고 `npx vitest run -c vitest.ui.config.mts` 전체 실행 결과에 그 파일 이름이 찍힌 원문을 REPORT 에 붙인다.
 - tests/e2e 의 page.route 가짜 응답이 메서드나 x-company-id 를 보지 않고 성공을 주는 것, route 처리기 안 expect. 가짜 응답은 메서드·x-company-id 가 틀리면 400 을 주고, 요청 횟수는 시험 끝에서 바깥 변수로 단언한다.
+
+## 보정 (attempt 2) — 이 절만 한다. 화면·훅·UI·PG 시험은 그대로 둔다
+1. tests/e2e/w4/purchase_order_form.spec.ts 를 다시 쓴다(150줄 이하). 각 시험은 page.goto 로 발주서 등록 화면을 실제로 연다 — 경로는 src/components/SCM/PurchaseOrderForm.tsx 를 렌더하는 page.tsx 를 grep 해 찾는다(`grep -rln "PurchaseOrderForm" src/app`). 공급처·품목·수량을 채우고 제출 버튼을 누른다.
+2. 가짜 응답(page.route)은 메서드와 `x-company-id` 헤더가 둘 다 맞을 때만 성공, 아니면 400. 회사 id 는 이 파일의 /api/v2/me 가짜 응답이 돌려주는 값과 같게 둔다.
+3. 단언(처리기 밖, 시험 끝): 정상 제출 → `createPoCallCount === 1`, 보낸 본문 lines 길이 1·수량 5, 화면에 성공 문구. 수량 0 → `createPoCallCount === 0` 과 오류 문구. 국세청 조회 실패(:67 가짜 응답이 500) → 제출은 막히지 않고 경고 문구가 보인다(src/components/finance/CreditRiskAlarmBanner.tsx 의 문구).
+4. 검증: npx playwright test tests/e2e/w4/purchase_order_form.spec.ts (pgr30-pu2 처럼 `E2E_BASE_URL=http://127.0.0.1:3000` 로 개발 서버를 띄워서). 요약 줄 원문을 REPORT 끝 "보정 검증" 에. 서버를 못 띄우면 오류 원문을 적고 멈춘다.
+### 보정 금지
+- 화면을 열지 않는 시험, 호출 0회만 보는 단언, 처리기 안 expect, x-company-id 미검사, 시험 수 줄이기.
