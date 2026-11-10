@@ -6,12 +6,14 @@ import { toast } from 'sonner';
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { v2Fetch } from '@/lib/v2/client';
 
+interface BranchOption { id: string; name: string; }
 interface AuditLog {
   id: string;
   actor_id?: string;
   user_name?: string;
   user_rank?: string;
   branch_code?: string;
+  branch_id?: string;
   resource_type?: string;
   module?: string;
   action: string;
@@ -25,6 +27,7 @@ export default function AuditLogsContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -36,6 +39,16 @@ export default function AuditLogsContent() {
   const [searchKeyword, setSearchKeyword] = useState('');
 
   const companyCode = appUser?.company_code;
+
+  useEffect(() => {
+    let active = true;
+    v2Fetch<BranchOption[] | { rows: BranchOption[] }>('/api/v2/r/branches')
+      .then((res) => {
+        if (active) setBranches(Array.isArray(res) ? res : res?.rows || []);
+      })
+      .catch(() => { toast.error(t('지점 목록을 불러오지 못했습니다.')); });
+    return () => { active = false; };
+  }, [t]);
 
   const fetchLogs = async (reset = false) => {
     if (!companyCode) return;
@@ -51,18 +64,16 @@ export default function AuditLogsContent() {
       const params = new URLSearchParams();
       params.set('limit', '50');
       params.set('offset', String(currentOffset));
+      if (branchFilter !== 'ALL') params.set('branch_id', branchFilter);
       if (moduleFilter !== 'ALL') params.set('resource_type', moduleFilter);
       if (actionFilter !== 'ALL') params.set('action', actionFilter);
-      if (searchKeyword.trim() !== '') params.set('actor_id', searchKeyword.trim());
+      if (searchKeyword.trim() !== '') params.set('q', searchKeyword.trim());
 
       const res = await v2Fetch<{ events: AuditLog[] }>(`/api/v2/operations/audit?${params.toString()}`);
       const data = res?.events || [];
 
-      if (reset) {
-        setLogs(data);
-      } else {
-        setLogs((prev) => [...prev, ...data]);
-      }
+      if (reset) setLogs(data);
+      else setLogs((prev) => [...prev, ...data]);
 
       setOffset(currentOffset + data.length);
       setHasMore(data.length === 50);
@@ -102,8 +113,9 @@ export default function AuditLogsContent() {
           <div className="flex gap-4 mb-6 flex-wrap">
             <select className="border p-2 rounded" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
               <option value="ALL">{t('전체 지점')}</option>
-              <option value="HQ">{t('본사')}</option>
-              <option value="A지점">{t('A지점')}</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
             </select>
             <select className="border p-2 rounded" value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)}>
               <option value="ALL">{t('전체 모듈')}</option>
@@ -118,7 +130,7 @@ export default function AuditLogsContent() {
             </select>
             <input
               type="text"
-              placeholder={t('실시간 통합 검색 (이름, 전표번호 등)')}
+              placeholder={t('작업 유형·모듈·내용 검색')}
               className="border p-2 rounded flex-1 min-w-[200px]"
               value={searchKeyword}
               onChange={(e) => setSearchKeyword(e.target.value)}
@@ -140,18 +152,17 @@ export default function AuditLogsContent() {
               <tbody>
                 {logs.map((log) => {
                   const actor = log.user_name ? `${log.user_name} (${log.user_rank || '-'})` : log.actor_id || '-';
+                  const branchName = branches.find((b) => b.id === log.branch_id)?.name || '-';
+                  const badgeClass = log.action === 'DELETE' ? 'bg-red-100 text-red-800' :
+                    log.action === 'CREATE' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800 dark:text-neutral-200';
                   return (
                     <tr key={log.id} className="bg-white dark:bg-neutral-950 border-b hover:bg-gray-50">
                       <td className="px-4 py-3">{formatTime(log.occurred_at || log.created_at)}</td>
                       <td className="px-4 py-3 font-medium text-gray-900 dark:text-neutral-100">{actor}</td>
-                      <td className="px-4 py-3">{log.branch_code || '-'}</td>
+                      <td className="px-4 py-3">{branchName}</td>
                       <td className="px-4 py-3">{log.resource_type || log.module || '-'}</td>
                       <td className="px-4 py-3">
-                        <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                          log.action === 'DELETE' ? 'bg-red-100 text-red-800' :
-                          log.action === 'CREATE' ? 'bg-green-100 text-green-800' :
-                          'bg-gray-100 text-gray-800 dark:text-neutral-200'
-                        }`}>
+                        <span className={`px-2 py-1 rounded-full text-xs font-semibold ${badgeClass}`}>
                           {log.action}
                         </span>
                       </td>

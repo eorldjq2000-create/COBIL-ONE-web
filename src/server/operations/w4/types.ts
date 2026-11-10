@@ -26,6 +26,8 @@ export interface AuditQueryOptions {
   to?: string;
   limit?: number;
   offset?: number;
+  branchId?: string;
+  q?: string;
 }
 
 export interface AccessLogQueryOptions {

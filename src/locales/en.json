@@ -10684,5 +10684,9 @@
   "카드 스크래핑 자동 연동 기능이 준비 중입니다. 수동 등록을 이용해 주세요.": "Card scraping auto-link feature is in preparation. Please use manual registration.",
   "일자별 기록 상태": "Daily record status",
   "기록 없음": "No records",
-  "대상 ID": "Target ID"
+  "대상 ID": "Target ID",
+  "지점 목록을 불러오지 못했습니다.": "Failed to load branch list.",
+  "작업 유형·모듈·내용 검색": "Search action, module, or details",
+  "감사 로그를 불러오지 못했습니다.": "Failed to load audit logs.",
+  "SHA256_체크섬": "SHA-256 Checksum"
 }
