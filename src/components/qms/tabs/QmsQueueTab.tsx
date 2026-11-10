@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Play, Plus, RefreshCw, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { v2List } from "@/lib/v2/client";
 import type { QualityInspectionRow } from "../useQmsData";
 
@@ -13,6 +14,7 @@ interface QmsQueueTabProps {
 
 export function QmsQueueTab({ onSelectInspection, onOpenCreatePendingModal }: QmsQueueTabProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
   const [items, setItems] = useState<QualityInspectionRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,17 +23,19 @@ export function QmsQueueTab({ onSelectInspection, onOpenCreatePendingModal }: Qm
     setLoading(true);
     setError(null);
     try {
-      const res = await v2List<QualityInspectionRow>("quality-inspections", {
-        filters: { status: 'PLANNED' },
-        limit: 200,
-      });
+      const companyId = appUser?.company_code || (appUser as any)?.companyId;
+      const res = await v2List<QualityInspectionRow>(
+        "quality-inspections",
+        { filters: { status: 'PLANNED' }, limit: 200 },
+        { companyId }
+      );
       setItems(res.rows || []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "대기 목록 로드 중 오류 발생");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [appUser]);
 
   useEffect(() => {
     fetchQueue();
