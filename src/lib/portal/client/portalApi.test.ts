@@ -16,11 +16,16 @@ import {
   PortalApiClientError,
 } from './portalApi';
 import { auth } from '@/lib/firebase';
+import { changePassword } from '@/lib/v2/auth';
 
 vi.mock('@/lib/firebase', () => ({
   auth: {
     currentUser: null,
   },
+}));
+
+vi.mock('@/lib/v2/auth', () => ({
+  changePassword: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe('portalApi client helper', () => {
@@ -90,14 +95,10 @@ describe('portalApi client helper', () => {
     await portalLogout();
     expect(fetchSpy).toHaveBeenCalledWith('/api/portal/auth/logout', expect.anything());
 
-    await portalChangePassword({ current_password: 'old', new_password: 'new' }, 'idem-pwd-1');
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/portal/auth/password',
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({ 'Idempotency-Key': 'idem-pwd-1' }),
-      })
-    );
+    const pwdRes = await portalChangePassword({ current_password: 'old', new_password: 'new' });
+    expect(pwdRes).toEqual({ ok: true });
+    expect(changePassword).toHaveBeenCalledWith('old', 'new');
+    expect(fetchSpy).not.toHaveBeenCalledWith('/api/portal/auth/password', expect.anything());
 
     await fetchPortalMe();
     expect(fetchSpy).toHaveBeenCalledWith('/api/portal/me', expect.anything());

@@ -3,7 +3,9 @@ import { getSupabaseClient, readAuthAction } from './supabase';
 import { accessSession, clearSessionCookie, sameSession, type AccessSession } from './sessionCookie';
 import { V2Error } from './errors';
 
-export type AuthProvider = Pick<SupabaseClient['auth'], 'getSession' | 'signInWithPassword' | 'signInWithOAuth' | 'signOut'>;
+export type AuthProvider = Pick<SupabaseClient['auth'], 'getSession' | 'signInWithPassword' | 'signInWithOAuth' | 'signOut'> & {
+  updateUser?: SupabaseClient['auth']['updateUser'];
+};
 
 let override: AuthProvider | null = null;
 const provider = (): AuthProvider => override ?? getSupabaseClient().auth;
@@ -100,6 +102,16 @@ export async function signInWithKakao(redirectTo?: string) {
   });
   if (error) throw error;
   return data;
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const auth = provider();
+  if (!auth.updateUser) throw new Error('UPDATE_USER_UNAVAILABLE');
+  const { error } = await auth.updateUser({
+    password: newPassword,
+    current_password: currentPassword,
+  });
+  if (error) throw error;
 }
 
 export async function signOut(): Promise<void> {

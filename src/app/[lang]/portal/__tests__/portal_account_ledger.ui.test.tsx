@@ -4,8 +4,9 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import PortalAccountPage from '../account/page';
 import PortalLedgerPage from '../ledger/page';
 import { PasswordChangeCard } from '@/components/portal/PasswordChangeCard';
+import * as authV2 from '@/lib/v2/auth';
 
-interface CustomMatchers<R = unknown> { toBeInTheDocument(): R; }
+interface CustomMatchers<R = unknown> { toBeInTheDocument(): R; toBeDisabled(): R; }
 declare module 'vitest' {
   interface Assertion<T = any> extends CustomMatchers<T> {}
   interface AsymmetricMatchersContaining extends CustomMatchers {}
@@ -14,6 +15,10 @@ expect.extend({
   toBeInTheDocument: (el: unknown) => ({
     pass: Boolean(el && ((el as Element).ownerDocument?.contains(el as Element) ?? true)),
     message: () => 'expected element to be in document',
+  }),
+  toBeDisabled: (el: unknown) => ({
+    pass: Boolean(el && (el as HTMLButtonElement).disabled),
+    message: () => 'expected element to be disabled',
   }),
 });
 
@@ -110,17 +115,10 @@ describe('Portal Account and Ledger v2 Integration Tests', () => {
     expect(secondKey).toBe(firstKey);
   });
 
-  it('should send Idempotency-Key and preserve it on retry in PasswordChangeCard', async () => {
-    let pwCalls = 0;
-    mockFetch.mockImplementation(async (input: any, init?: any) => {
-      const url = typeof input === 'string' ? input : input.url;
-      if (url === '/api/portal/auth/password' && init?.method === 'POST') {
-        pwCalls++;
-        if (pwCalls === 1) return new Response(JSON.stringify({ code: 'BUSY' }), { status: 500 });
-        return new Response(JSON.stringify({ ok: true, custom_token: 'new-token' }), { status: 200 });
-      }
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    });
+  it('calls changePassword without /api/portal/auth/password fetch and prevents double submits', async () => {
+    let resolveChange!: () => void;
+    const pendingPromise = new Promise<void>((res) => { resolveChange = res; });
+    const changePasswordSpy = vi.spyOn(authV2, 'changePassword').mockReturnValue(pendingPromise);
 
     render(<PasswordChangeCard />);
     fireEvent.change(screen.getByPlaceholderText('현재 비밀번호'), { target: { value: 'OldPass123!' } });
@@ -129,13 +127,39 @@ describe('Portal Account and Ledger v2 Integration Tests', () => {
     const changeBtn = screen.getByRole('button', { name: '비밀번호 변경' });
 
     fireEvent.click(changeBtn);
-    await waitFor(() => { expect(pwCalls).toBe(1); });
-    const key1 = mockFetch.mock.calls[0][1]?.headers?.['Idempotency-Key'];
-    expect(key1).toBeTruthy();
+    expect(changePasswordSpy).toHaveBeenCalledTimes(1);
+    const pwFetchCalls = mockFetch.mock.calls.filter((c: any) => c[0] === '/api/portal/auth/password');
+    expect(pwFetchCalls.length).toBe(0);
 
     fireEvent.click(changeBtn);
-    await waitFor(() => { expect(pwCalls).toBe(2); });
-    const key2 = mockFetch.mock.calls[1][1]?.headers?.['Idempotency-Key'];
-    expect(key2).toBe(key1);
+    expect(changePasswordSpy).toHaveBeenCalledTimes(1);
+    expect(changeBtn).toBeDisabled();
+
+    resolveChange();
+    await waitFor(() => {
+      expect(screen.getByText('비밀번호가 안전하게 변경되었습니다.')).toBeInTheDocument();
+    });
+  });
+
+  it('displays specific error messages for auth error codes', async () => {
+    const changePasswordSpy = vi.spyOn(authV2, 'changePassword');
+    const cases: Array<[Record<string, unknown>, string]> = [
+      [{ code: 'reauthentication_needed' }, '보안을 위해 다시 로그인한 뒤 비밀번호를 바꿔 주세요.'],
+      [{ code: 'weak_password' }, '새 비밀번호가 보안 기준(12자 이상, 대·소문자·숫자·기호)에 맞지 않습니다.'],
+      [{ code: 'same_password' }, '지금 비밀번호와 다른 비밀번호를 입력해 주세요.'],
+      [{ code: 'invalid_credentials' }, '현재 비밀번호가 올바르지 않습니다.'],
+    ];
+    for (const [err, expectedMsg] of cases) {
+      changePasswordSpy.mockRejectedValueOnce(err);
+      const { unmount } = render(<PasswordChangeCard />);
+      fireEvent.change(screen.getByPlaceholderText('현재 비밀번호'), { target: { value: 'curr-pw' } });
+      fireEvent.change(screen.getByPlaceholderText('새 비밀번호'), { target: { value: 'new-pw' } });
+      fireEvent.change(screen.getByPlaceholderText('새 비밀번호 확인'), { target: { value: 'new-pw' } });
+      fireEvent.click(screen.getByRole('button', { name: '비밀번호 변경' }));
+      await waitFor(() => {
+        expect(screen.getByText(expectedMsg)).toBeInTheDocument();
+      });
+      unmount();
+    }
   });
 });

@@ -14,10 +14,11 @@ export function PasswordChangeCard() {
   const [pwSaving, setPwSaving] = useState(false);
   const [pwSuccess, setPwSuccess] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
-  const work = useRef<{ signature: string; key: string } | null>(null);
+  const savingRef = useRef(false);
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingRef.current) return;
     setPwError(null);
     setPwSuccess(false);
 
@@ -30,27 +31,33 @@ export function PasswordChangeCard() {
       return;
     }
 
-    const signature = JSON.stringify({ current_password: currentPw, new_password: newPw });
-    if (work.current?.signature !== signature) {
-      work.current = { signature, key: crypto.randomUUID() };
-    }
-    const idempotencyKey = work.current.key;
-
+    savingRef.current = true;
     setPwSaving(true);
     try {
-      await portalChangePassword({ current_password: currentPw, new_password: newPw }, idempotencyKey);
+      await portalChangePassword({ current_password: currentPw, new_password: newPw });
       setPwSuccess(true);
       setCurrentPw('');
       setNewPw('');
       setConfirmPw('');
-      work.current = null;
     } catch (err: unknown) {
-      if (err instanceof PortalApiClientError) {
+      const error = err as { code?: string; message?: string };
+      const code = error?.code;
+      const msg = String(error?.message ?? '').toLowerCase();
+      if (code === 'reauthentication_needed') {
+        setPwError(t('보안을 위해 다시 로그인한 뒤 비밀번호를 바꿔 주세요.'));
+      } else if (code === 'weak_password') {
+        setPwError(t('새 비밀번호가 보안 기준(12자 이상, 대·소문자·숫자·기호)에 맞지 않습니다.'));
+      } else if (code === 'same_password') {
+        setPwError(t('지금 비밀번호와 다른 비밀번호를 입력해 주세요.'));
+      } else if (code === 'invalid_credentials' || msg.includes('current password')) {
+        setPwError(t('현재 비밀번호가 올바르지 않습니다.'));
+      } else if (err instanceof PortalApiClientError) {
         setPwError(err.userMessage);
       } else {
         setPwError(t('비밀번호 변경 중 오류가 발생했습니다.'));
       }
     } finally {
+      savingRef.current = false;
       setPwSaving(false);
     }
   };

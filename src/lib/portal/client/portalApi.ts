@@ -1,4 +1,5 @@
 import { auth } from '@/lib/firebase';
+import { changePassword } from '@/lib/v2/auth';
 import { getPortalErrorMessage } from './errorMap';
 import type {
   PortalLoginRequest,
@@ -97,18 +98,10 @@ export async function portalLogout(): Promise<{ ok: boolean }> {
 }
 
 export async function portalChangePassword(
-  body: PortalPasswordRequest,
-  idempotencyKey?: string
-): Promise<PortalPasswordResponse> {
-  const headers: Record<string, string> = {};
-  if (idempotencyKey) {
-    headers['Idempotency-Key'] = idempotencyKey;
-  }
-  return portalFetch<PortalPasswordResponse>('/api/portal/auth/password', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-  });
+  body: PortalPasswordRequest
+): Promise<{ ok: boolean }> {
+  await changePassword(body.current_password, body.new_password);
+  return { ok: true };
 }
 
 export async function fetchPortalMe(): Promise<PortalMeResponse> {
