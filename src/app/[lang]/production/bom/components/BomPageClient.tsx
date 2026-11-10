@@ -2,10 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { ArrowLeft, GitPullRequest, History, FileText, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { BomMaterial, BomVersionDoc, DrawingDoc, EcoDoc } from '@/lib/production/ecos/types';
+import { v2Fetch } from '@/lib/v2/client';
 import EcoRequestModal from '@/components/production/ecos/EcoRequestModal';
 import BomRevisionHistoryModal from '@/components/production/ecos/BomRevisionHistoryModal';
 import DrawingPreviewModal from '@/components/production/ecos/DrawingPreviewModal';
@@ -24,6 +26,8 @@ export interface BomItem {
 
 export default function BomPageClient({ initialBoms = [] }: { initialBoms?: BomItem[] }) {
   const { t } = useLanguage();
+  const { appUser, currentViewBranchId } = useAuth();
+  const reqContext = { companyId: appUser?.company_code || undefined, branchId: currentViewBranchId };
   const params = useParams();
   const lang = (params?.lang as string) || 'ko';
 
@@ -45,14 +49,28 @@ export default function BomPageClient({ initialBoms = [] }: { initialBoms?: BomI
     if (!bomId) return;
     setLoading(true);
     try {
-      const [verRes, ecoRes, dwgRes] = await Promise.all([
-        fetch(`/api/production/ecos/versions?bomId=${bomId}`).then((r) => r.json()),
-        fetch(`/api/production/ecos?bom_id=${bomId}`).then((r) => r.json()),
-        fetch(`/api/production/ecos/drawings?itemId=${selectedBom?.product_code || bomId}`).then((r) => r.json())
+      const code = encodeURIComponent(selectedBom?.product_code || bomId);
+      const [ecoRes, dwgRes, verRes] = await Promise.all([
+        v2Fetch<{ rows: any[] }>('/api/v2/r/engineering-change-orders', reqContext).catch(() => ({ rows: [] })),
+        v2Fetch<{ rows: any[] }>(`/api/v2/r/drawing-revisions?item_id=${code}`, reqContext).catch(() => ({ rows: [] })),
+        v2Fetch<{ rows: any[] }>(`/api/v2/r/boms?item_id=${code}`, reqContext).catch(() => ({ rows: [] })),
       ]);
-      if (verRes.success) setVersions(verRes.versions || []);
-      if (ecoRes.success) setEcos(ecoRes.ecos || []);
-      if (dwgRes.success) setDrawings(dwgRes.drawings || []);
+      setEcos((ecoRes?.rows || []).map((r: any) => ({
+        id: r.id, no: r.document_no || 'ECO', title: r.title || '', bom_id: bomId,
+        item_ids: [selectedBom?.product_code || bomId], reason: r.title || '', from_rev: 'A', to_rev: 'B',
+        effective_date: r.effective_on || '', impact: { open_orders: [], stock_qty: 0, open_pos: [], summary: { openOrderCount: 0, totalStockQty: 0, openPoCount: 0, affectedParentCount: 0 } },
+        approval_doc_id: null, status: r.status === 'APPROVED' ? 'APPROVED' : r.status === 'IMPACT_REVIEW' ? 'REVIEW' : 'DRAFT', new_materials: [],
+      })));
+      setDrawings((dwgRes?.rows || []).map((r: any) => ({
+        id: r.id, item_id: r.item_id, rev: r.revision || 'A', file_object_id: r.file_object_id,
+        file: { id: r.file_object_id || r.id, name: r.drawing_no ? `${r.drawing_no}.pdf` : '도면', url: r.file_object_id ? `/api/v2/files/${r.file_object_id}/download` : undefined },
+        status: r.status === 'ACTIVE' ? 'ACTIVE' : 'SUPERSEDED',
+      })));
+      setVersions((verRes?.rows || []).map((r: any) => ({
+        id: r.id, rev: r.revision || 'A', effective_date: r.valid_from || '',
+        status: r.status === 'APPROVED' ? 'ACTIVE' : 'DRAFT', materials: selectedBom?.materials || [],
+        product_name: selectedBom?.product_name || '', product_code: selectedBom?.product_code, unit: selectedBom?.unit || 'EA',
+      })));
     } catch {
       // fallback
     } finally {
@@ -66,9 +84,12 @@ export default function BomPageClient({ initialBoms = [] }: { initialBoms?: BomI
 
   const handleBackfill = async () => {
     try {
-      const res = await fetch('/api/production/ecos/backfill', { method: 'POST' });
-      const data = await res.json();
-      if (data.success && selectedBom?.id) fetchVersionsAndEcos(selectedBom.id);
+      await v2Fetch('/api/v2/production/eco', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'backfill', id: crypto.randomUUID() }),
+        ...reqContext,
+      });
+      if (selectedBom?.id) fetchVersionsAndEcos(selectedBom.id);
     } catch {
       // fallback
     }

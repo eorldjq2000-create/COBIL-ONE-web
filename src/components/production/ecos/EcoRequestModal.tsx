@@ -3,7 +3,9 @@
 import React, { useState } from 'react';
 import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { BomMaterial, EcoImpactSummary } from '@/lib/production/ecos/types';
+import { v2Fetch } from '@/lib/v2/client';
 import EcoImpactTable from './EcoImpactTable';
 import EcoMaterialEditor from './EcoMaterialEditor';
 import { X, GitPullRequest, ArrowRight, Sparkles } from 'lucide-react';
@@ -24,6 +26,8 @@ interface EcoRequestModalProps {
 
 export default function EcoRequestModal({ isOpen, onClose, bom, onSuccess }: EcoRequestModalProps) {
   const { t } = useLanguage();
+  const { appUser, currentViewBranchId } = useAuth();
+  const reqContext = { companyId: appUser?.company_code || undefined, branchId: currentViewBranchId };
   const currentRev = bom.current_rev || 'A';
   const [title, setTitle] = useState('');
   const [reason, setReason] = useState('');
@@ -50,14 +54,13 @@ export default function EcoRequestModal({ isOpen, onClose, bom, onSuccess }: Eco
     setErrorMsg('');
     try {
       const itemIds = materials.map((m) => m.sku_code || m.name).filter(Boolean);
-      const res = await fetch('/api/production/ecos/preview/impact', {
+      const data = await v2Fetch<any>('/api/v2/production/eco', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ itemIds, bomId: bom.id })
+        body: JSON.stringify({ action: 'impact_preview', bom_id: bom.id, item_ids: itemIds }),
+        ...reqContext,
       });
-      const data = await res.json();
-      if (data.success) setImpact(data.impact);
-      else setErrorMsg(data.error || t('영향 분석 계산 실패'));
+      if (data?.impact) setImpact(data.impact);
+      else setErrorMsg(t('영향 분석 계산 실패'));
     } catch {
       setErrorMsg(t('영향 분석 중 네트워크 오류가 발생했습니다.'));
     } finally {
@@ -74,20 +77,34 @@ export default function EcoRequestModal({ isOpen, onClose, bom, onSuccess }: Eco
     setIsSubmitting(true);
     setErrorMsg('');
     try {
-      const res = await fetch('/api/production/ecos', {
+      await v2Fetch('/api/v2/production/eco', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: title.trim(), bom_id: bom.id, reason: reason.trim(),
-          from_rev: currentRev, to_rev: toRev.trim().toUpperCase(),
-          effective_date: effectiveDate, new_materials: materials, impact
-        })
+          action: 'create',
+          id: crypto.randomUUID(),
+          title: title.trim(),
+          bom_id: bom.id,
+          reason: reason.trim(),
+          from_rev: currentRev,
+          to_rev: toRev.trim().toUpperCase(),
+          effective_date: effectiveDate,
+          effective_on: effectiveDate,
+          new_materials: materials,
+          impact,
+          impacts: [{
+            id: crypto.randomUUID(),
+            resource_type: 'bom',
+            resource_id: bom.id,
+            impact: { description: reason.trim() },
+          }],
+          drawings: [],
+        }),
+        ...reqContext,
       });
-      const data = await res.json();
-      if (data.success) { onSuccess(); onClose(); }
-      else setErrorMsg(data.error || t('ECO 요청 등록에 실패했습니다.'));
-    } catch {
-      setErrorMsg(t('등록 중 네트워크 오류가 발생했습니다.'));
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      setErrorMsg(err?.message || t('ECO 요청 등록에 실패했습니다.'));
     } finally {
       setIsSubmitting(false);
     }
