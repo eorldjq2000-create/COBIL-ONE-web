@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { toKstDateString } from '@/lib/kst';
 import { v2Mutate } from '@/lib/v2/client';
 import { useTradeContext } from '../TradeV2Provider';
@@ -24,6 +24,7 @@ export default function ImportSettlementTab({ t, shipment, onUpdate }: ImportSet
     settled_on: toKstDateString(),
   });
   const [message, setMessage] = useState<string | null>(null);
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
 
   const messageLabels = new Map([
     ['입력값을 확인하세요', t('입력값을 확인하세요')],
@@ -50,16 +51,24 @@ export default function ImportSettlementTab({ t, shipment, onUpdate }: ImportSet
         exchange_rate_date: values.exchange_rate_date,
         settled_on: values.settled_on,
       };
+      const method = 'POST';
+      const path = `/api/v2/trade/imports/${encodeURIComponent(shipment.id)}/settle`;
+      const body = JSON.stringify(payload);
+      const sig = JSON.stringify([method, path, body]);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        idemRef.current = { sig, key: crypto.randomUUID() };
+      }
       const res = await v2Mutate<{ id: string; status: ImportShipment['status']; row_version: string | number }>(
-        `/api/v2/trade/imports/${encodeURIComponent(shipment.id)}/settle`,
+        path,
         {
-          method: 'POST',
+          method,
           companyId: context.companyId,
           branchId: context.branchId,
-          headers: { 'Idempotency-Key': crypto.randomUUID() },
-          body: JSON.stringify(payload),
+          headers: { 'Idempotency-Key': idemRef.current.key },
+          body,
         }
       );
+      idemRef.current = null;
       setMessage('외화 결제가 완료되었습니다.');
       onUpdate({ ...shipment, status: (res.status ?? 'SETTLED') as ImportShipment['status'], row_version: Number(res.row_version) });
     } catch {

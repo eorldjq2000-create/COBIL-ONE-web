@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import SubscriptionGuard from '@/components/SubscriptionGuard';
@@ -15,17 +15,24 @@ import TradeV2Provider from '@/components/trade/TradeV2Provider';
 
 function LcContent() {
   const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const { appUser } = useAuth();
   const [keyword, setKeyword] = useState('');
   const [form, setForm] = useState<{ editing: LcRow | null } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const role = appUser?.role;
+  const canWriteSales = hasPermission(appUser, 'canWriteSales');
+  const canManageWarehouse = hasPermission(appUser, 'canManageWarehouse');
+  const canViewSales = hasPermission(appUser, 'canViewSales');
+
   const access = useMemo(() => deriveAccess({
-    role: appUser?.role,
-    canWriteSales: hasPermission(appUser, 'canWriteSales'),
-    canManageWarehouse: hasPermission(appUser, 'canManageWarehouse'),
-    canViewSales: hasPermission(appUser, 'canViewSales'),
-  }), [appUser]);
+    role,
+    canWriteSales,
+    canManageWarehouse,
+    canViewSales,
+  }), [role, canWriteSales, canManageWarehouse, canViewSales]);
 
   const lc = useLcRegistry({ access });
 
@@ -41,15 +48,15 @@ function LcContent() {
   }, []);
 
   const closeForm = useCallback((saved: boolean) => {
-    if (saved) setNotice(t('저장했습니다'));
+    if (saved) setNotice(tRef.current('저장했습니다'));
     setForm(null);
-  }, [t]);
+  }, []);
 
   const handleDelete = useCallback(async (row: LcRow) => {
-    if (!window.confirm(`${row.lc_number} — ${t('이 신용장을 지울까요?')}`)) return;
+    if (!window.confirm(`${row.lc_number} — ${tRef.current('이 신용장을 지울까요?')}`)) return;
     const res = await lc.remove(row);
-    setNotice(res.ok ? deletedText(res.result, t) : lcErrorText(res.error, t));
-  }, [lc, t]);
+    setNotice(res.ok ? deletedText(res.result, tRef.current) : lcErrorText(res.error, tRef.current));
+  }, [lc]);
 
   return (
     <div className="container mx-auto px-4 py-6 max-w-7xl">

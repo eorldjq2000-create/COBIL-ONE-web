@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useV2List } from '@/hooks/v2/useV2List';
 import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
 import { toKstDateString } from '@/lib/kst';
@@ -24,6 +24,7 @@ export default function ImportCustomsTab({ t, shipment, onUpdate }: ImportCustom
   const [busy, setBusy] = useState(false);
   const [values, setValues] = useState({ declaration_no: '', declared_on: toKstDateString(), hs_code: '', customs_amount_krw: '' });
   const [message, setMessage] = useState<string | null>(null);
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
   let rows: ReturnType<typeof customsRow.parse>[] = [];
   let invalid = false;
   try { rows = parseRows(customsRow, query.data ?? []); } catch { invalid = true; }
@@ -42,16 +43,24 @@ export default function ImportCustomsTab({ t, shipment, onUpdate }: ImportCustom
         ...(values.hs_code.trim() ? { hs_code: values.hs_code.trim() } : {}),
         customs_amount_krw: values.customs_amount_krw.trim(),
       };
+      const method = 'POST';
+      const path = `/api/v2/trade/imports/${encodeURIComponent(shipment.id)}/customs`;
+      const body = JSON.stringify(payload);
+      const sig = JSON.stringify([method, path, body]);
+      if (!idemRef.current || idemRef.current.sig !== sig) {
+        idemRef.current = { sig, key: crypto.randomUUID() };
+      }
       const res = await v2Mutate<{ id: string; status: ImportShipment['status']; row_version: string | number }>(
-        `/api/v2/trade/imports/${encodeURIComponent(shipment.id)}/customs`,
+        path,
         {
-          method: 'POST',
+          method,
           companyId: context.companyId,
           branchId: context.branchId,
-          headers: { 'Idempotency-Key': crypto.randomUUID() },
-          body: JSON.stringify(payload),
+          headers: { 'Idempotency-Key': idemRef.current.key },
+          body,
         }
       );
+      idemRef.current = null;
       setValues({ declaration_no: '', declared_on: toKstDateString(), hs_code: '', customs_amount_krw: '' });
       setMessage('통관 신고 및 확정이 완료되었습니다.');
       onUpdate({ ...shipment, status: (res.status ?? 'CUSTOMS_CLEARED') as ImportShipment['status'], row_version: Number(res.row_version) });

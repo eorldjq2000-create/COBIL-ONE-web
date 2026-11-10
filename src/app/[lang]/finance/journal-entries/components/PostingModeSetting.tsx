@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { X, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import type { PostingMode } from '@/lib/finance/postingMode';
@@ -14,6 +14,8 @@ interface PostingModeSettingProps {
 
 export function PostingModeSetting({ isOpen, onClose, onSaved }: PostingModeSettingProps) {
   const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [mode, setMode] = useState<PostingMode>('IMPORTANT_ONLY');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -35,7 +37,7 @@ export function PostingModeSetting({ isOpen, onClose, onSaved }: PostingModeSett
       })
       .catch(() => {
         if (isMounted) {
-          setMessage({ type: 'error', text: t('저장 중 오류가 발생했습니다.') });
+          setMessage({ type: 'error', text: tRef.current('저장 중 오류가 발생했습니다.') });
         }
       })
       .finally(() => {
@@ -45,7 +47,7 @@ export function PostingModeSetting({ isOpen, onClose, onSaved }: PostingModeSett
     return () => {
       isMounted = false;
     };
-  }, [isOpen, t]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
