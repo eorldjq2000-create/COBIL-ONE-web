@@ -6,9 +6,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
-import { collection, query, onSnapshot, orderBy, limit } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { toast } from 'sonner';
+import { v2Fetch } from '@/lib/v2/client';
 
 export default function WormComplianceContent() {
   const params = useParams();
@@ -18,42 +17,34 @@ export default function WormComplianceContent() {
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // WORM 감사 로그 실시간 구독 및 useEffect 이탈 시 unsubscribe Cleanup 메모리 보호
+  const companyCode = appUser?.company_code;
+
   useEffect(() => {
-    if (!appUser?.company_code) {
+    if (!companyCode) {
       setLoading(false);
       return;
     }
 
-    const company_code = appUser.company_code;
-    const q = query(
-      collection(db, 'Companies', company_code, 'WORM_Audit_Logs'),
-      orderBy('timestamp', 'desc'),
-      limit(50)
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const list = snapshot.docs.map((d) => ({
-          id: d.id,
-          ...d.data(),
-        }));
-        setLogs(list);
-        setLoading(false);
-      },
-      (error) => {
-        console.error('[WORM Logs] Subscription error:', error);
-        setLoading(false);
+    let active = true;
+    const fetchWormLogs = async () => {
+      try {
+        const res = await v2Fetch<{ events: any[] }>('/api/v2/operations/audit?limit=50');
+        if (active) {
+          setLogs(res?.events || []);
+        }
+      } catch (error) {
+        console.error('[WORM Logs] Fetch error:', error);
+      } finally {
+        if (active) setLoading(false);
       }
-    );
-
-    return () => {
-      unsubscribe();
     };
-  }, [appUser?.company_code]);
 
-  // UTF-8 BOM CSV 아카이빙 내보내기
+    fetchWormLogs();
+    return () => {
+      active = false;
+    };
+  }, [companyCode]);
+
   const exportWORMLogsCSV = () => {
     if (logs.length === 0) {
       toast.error(t('내보낼 감사 로그 데이터가 없습니다.'));
@@ -63,12 +54,12 @@ export default function WormComplianceContent() {
     const headers = ['로그ID', '행위유형', '대상모듈', '대상ID', '작업자UID', '시각', 'SHA256_체크섬'];
     const rows = logs.map((l) => [
       l.id,
-      l.actionType,
-      l.targetModule,
-      l.targetId,
-      l.operator_uid,
-      l.timestamp,
-      l.worm_hash,
+      l.action || l.actionType || '',
+      l.resource_type || l.targetModule || '',
+      l.resource_id || l.targetId || '',
+      l.actor_id || l.operator_uid || '',
+      l.occurred_at || l.timestamp || '',
+      l.diff_summary || l.worm_hash || l.id || '',
     ]);
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.map((c) => `"${c || ''}"`).join(','))].join('\n');
@@ -131,32 +122,39 @@ export default function WormComplianceContent() {
                     </td>
                   </tr>
                 ) : (
-                  logs.map((l) => (
-                    <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-neutral-850">
-                      <td className="p-3.5 text-slate-500 font-mono">
-                        {l.timestamp}
-                      </td>
-                      <td className="p-3.5 font-bold">
-                        <span className={`px-2 py-0.5 rounded text-[11px] ${
-                          l.actionType === 'DELETE' ? 'bg-rose-100 text-rose-700' :
-                          l.actionType === 'CREATE' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'
-                        }`}>
-                          {l.actionType}
-                        </span>
-                      </td>
-                      <td className="p-3.5 font-medium text-slate-800 dark:text-white">[{l.targetModule}] {l.targetId}</td>
-                      <td className="p-3.5 text-slate-500 font-mono">{l.operator_uid}</td>
-                      <td className="p-3.5 font-mono text-[10px] text-indigo-600 dark:text-indigo-400 truncate max-w-[200px]" title={l.worm_hash}>
-                        {l.worm_hash}
-                      </td>
-                      <td className="p-3.5">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
-                          <Lock className="w-3 h-3" />
-                          {t('영구 잠금(WORM)')}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
+                  logs.map((l) => {
+                    const action = l.action || l.actionType || '-';
+                    const targetModule = l.resource_type || l.targetModule || '-';
+                    const targetId = l.resource_id || l.targetId || '-';
+                    const operatorUid = l.actor_id || l.operator_uid || '-';
+                    const checksum = l.diff_summary || l.worm_hash || l.id || '-';
+                    const time = l.occurred_at || l.timestamp || '-';
+
+                    return (
+                      <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-neutral-850">
+                        <td className="p-3.5 text-slate-500 font-mono">{time}</td>
+                        <td className="p-3.5 font-bold">
+                          <span className={`px-2 py-0.5 rounded text-[11px] ${
+                            action === 'DELETE' ? 'bg-rose-100 text-rose-700' :
+                            action === 'CREATE' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'
+                          }`}>
+                            {action}
+                          </span>
+                        </td>
+                        <td className="p-3.5 font-medium text-slate-800 dark:text-white">[{targetModule}] {targetId}</td>
+                        <td className="p-3.5 text-slate-500 font-mono">{operatorUid}</td>
+                        <td className="p-3.5 font-mono text-[10px] text-indigo-600 dark:text-indigo-400 truncate max-w-[200px]" title={checksum}>
+                          {checksum}
+                        </td>
+                        <td className="p-3.5">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
+                            <Lock className="w-3 h-3" />
+                            {t('영구 잠금(WORM)')}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
