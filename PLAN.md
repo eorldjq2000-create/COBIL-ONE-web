@@ -1,49 +1,43 @@
 ---
-intent: "PGR35-FIX4 — 부서 자원(departments, 표 app.org_unit) 실제 결함 수정과 가려진 시험 바로잡기. H-S 가 등록한 부서 자원이 표에 없는 열 dept_name 을 받아 v2 부서 생성·수정이 실패하는데, 화면은 실패하면 옛 Firestore 경로로 조용히 넘어가고, H-S 시험은 시험 안에서 표에 dept_name 열을 직접 추가해 통과했다. 서명 레인은 등록부 시험에서 org_unit 을 검사 대상에서 빼 실패를 숨겼다. 이것들을 모두 되돌리고 바르게 고친다."
-risk: high
+intent: "PGR24-ISCR — '준비 중'으로 막힌 재고 입출고 생성 화면과 지점 간 이동 화면을 기존 v2 재고 API 로 실제 연결하고, 시스템설정 메뉴를 권한 있는 사람에게만 보이게 한다(핵심 경로 E2E 3종의 전제)."
+risk: medium
+bundle: "핵심 경로 E2E(stock-flow·branch-transfer·login-menu)가 기다리는 화면 3건을 한 계약으로."
 owns:
-  - "src/server/resources/domains/hr_approval_hr1.ts"
-  - "src/server/resources/domains/master.ts"
-  - "src/server/resources/index.ts"
-  - "src/components/staff/departments/useDepartmentActions.ts"
-  - "tests/pg/w4_h_server_departments.test.ts"
-  - "tests/pg/pgr3_7_registry.test.ts"
-  - "tests/pg/pgr3_z_registry.test.ts"
-  - "tests/pg/w4_departments_resource.test.ts"
-  - "REPORT_PGR35-FIX4.md"
-owns_source: "클로드 확인(11-10 19:50) — 합류 레인 pgr35-all 12a3d99e 에서 PG 등록부 시험 실패 재현: pgr3_7_registry 3건(org_unit.dept_name 열 없음, 필수 키 code·name, 21·23절 지도에 없는 org_unit), pgr3_z_registry 2건(등록 수 237 대 238, 2~31절 지도 밖 등록 목록에 org_unit 추가). 원인 정의 src/server/resources/domains/hr_approval_hr1.ts:136-174(departmentCreate 의 dept_name, beforeInsert 가 dept_name 을 name 으로 바꿈), 등록 묶음 :174, 재수출 src/server/resources/index.ts:45. 표 db/migrations/0001_init.sql:153-161(org_unit 열 parent_id·code·name·status), 부서장 열은 0021_approval.sql:29-30 head_member_id. 화면 src/components/staff/departments/useDepartmentActions.ts:45-60(POST 본문 dept_name·name·head_member_id, 실패 시 옛 /api/hr/departments 로 대체), :83-95(PATCH 동일). H-S 시험 tests/pg/w4_h_server_departments.test.ts:17-19 가 ALTER TABLE 로 dept_name 생성 열을 시험 안에서 추가, :37·:44 가 dept_name 을 보내고 기대. 서명 레인 커밋이 tests/pg/pgr3_7_registry.test.ts:31 에 org_unit 제외 필터 targetResources 를 넣음(되돌릴 원본은 커밋 11cb09b0 의 같은 파일). 1절 자원 묶음 src/server/resources/domains/master.ts:81-84 masterResources."
-verify: "npx tsc --noEmit && npx vitest run && npx vitest run -c vitest.ui.config.mts src/components/staff && npx vitest run -c vitest.pg.config.mts tests/pg/w4_departments_resource.test.ts tests/pg/w4_h_server_departments.test.ts tests/pg/pgr3_7_registry.test.ts tests/pg/pgr3_z_registry.test.ts tests/pg/pgr3_1_registry.test.ts"
-attempt: 1
+  - "src/utils/permissions/**"
+  - "src/locales/en.json"
+  - "src/locales/ko.json"
+  - src/components/warehouse/TransactionsContent.tsx
+  - src/components/warehouse/BranchTransferContent.tsx
+  - src/components/warehouse/StockMovementForm*.tsx
+  - src/components/warehouse/BranchTransferForm*.tsx
+  - src/components/warehouse/__tests__/**
+  - src/hooks/warehouse/**
+  - src/components/sidebar/SidebarFooterNav.tsx
+  - src/components/sidebar/__tests__/**
+  - src/i18n/**
+  - REPORT_PGR24-ISCR.md
+owns_source: "클로드 확인(11-09 20:30) — TransactionsContent.tsx:9 와 BranchTransferContent.tsx:12 가 WarehousePending('준비 중')만 그림. 서버 POST /api/v2/inventory/movements(src/app/api/v2/inventory/movements/route.ts:5)·stock-receipts 존재. SidebarFooterNav.tsx:68-79 가 시스템설정 메뉴를 권한 확인 없이 그림(E2E 검수). 핵심 경로 E2E 시험 tests/e2e/critical(레인 pgr22-e2ecp)의 기대 실패 지점 stock-flow:28·branch-transfer:16·login-menu:23."
+verify: "npx tsc --noEmit && npx vitest run && npx vitest run -c vitest.ui.config.mts"
+attempt: 2
+prior_failure:
+  - "1차: v2Mutate 에 companyId 를 안 넘겨 실서버 400 — UI 시험이 x-company-id 를 단언하지 않아 거짓 통과. i18n 키를 import 안 되는 새 파일(src/i18n/warehouseMessages.ts)에 넣음 — 실제 사전은 src/locales/*.json. 시스템설정 메뉴가 hasPermission 대신 역할 직접 비교."
 open:
   - none
 ---
 
-포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 비밀값 출력 금지. 설계 문서는 읽지 마라.
-**시험이 DB 구조를 바꾸거나 검사 대상을 빼서 통과시키는 것 금지(사장님 규칙 — 이번 계약이 바로 그런 두 건을 되돌리는 일이다). 단언 삭제·완화 금지. 못 고치면 파일:줄과 이유를 REPORT 에 적고 멈춘다.**
+포그라운드로만. 하위 에이전트 금지. 커밋하지 마라. BOM 없이. 설계 문서는 읽지 마라. 비밀값 출력 금지.
+**기능을 지우거나 503 으로 바꾸거나 시험 경로를 피하게 해서 통과시키는 것 금지(사장님 지시). 서버 API 는 바꾸지 마라 — 화면을 기존 API 에 맞춘다. API 가 부족하면 파일:줄과 필요한 것을 REPORT 에 적고 그 부분만 남긴다.**
 
 ## 할 일
-1. **가려진 것부터 되돌린다(실패하는 상태 만들기).**
-   - tests/pg/pgr3_7_registry.test.ts 를 커밋 11cb09b0 의 내용으로 되돌린다(`git show 11cb09b0:tests/pg/pgr3_7_registry.test.ts` 와 같게 — targetResources 필터 제거, 검사 대상은 hrapprovalResources 전체).
-   - tests/pg/w4_h_server_departments.test.ts:17-19 의 `ALTER TABLE app.org_unit ADD COLUMN ... dept_name ...` 문을 지운다. 시험이 표 구조를 바꾸면 안 된다.
-   - 이 상태로 두 시험을 돌려 실패 원문을 REPORT 에.
-2. **부서 자원을 바르게 고친다** (src/server/resources/domains/hr_approval_hr1.ts:136-174):
-   - departmentCreate 에서 dept_name 을 없앤다. name 은 필수(`f.rtext(200)` — withDefault 없이), code 는 선택(withDefault 유지, 비면 지금처럼 beforeInsert 가 'DEPT_' 접두 코드 생성), parent_id·head_member_id 는 nullable uuid 유지(head_member_id 열은 0021_approval.sql:30 에 있다).
-   - beforeInsert 에서 dept_name 관련 줄을 지우고 code 생성만 남긴다. updateSchema 는 `pick({ name: true, parent_id: true, head_member_id: true }).partial().strict()`.
-   - 부서는 1절(조직) 표이므로 departmentsResource 정의를 src/server/resources/domains/master.ts 로 옮기고 masterResources(:81-84) 에 넣는다. hr_approval_hr1.ts:174 의 묶음에서는 뺀다. src/server/resources/index.ts:45 재수출 경로를 master 로 바꾼다. `git grep -n departmentsResource` 로 다른 참조가 있으면 전부 고친다. 자원 이름 'departments'(경로 /api/v2/r/departments)는 바꾸지 않는다.
-3. **화면을 고친다** (src/components/staff/departments/useDepartmentActions.ts):
-   - v2 POST(:45-52)와 PATCH(:83-90) 본문에서 dept_name 을 뺀다(name 만 보낸다).
-   - v2 요청이 실패하면 옛 /api/hr/departments 로 조용히 넘어가는 대체 경로(:53-60 과 PATCH 쪽 같은 블록)를 없애고, 실패를 사용자에게 오류로 보여 준다(응답 본문의 error.message 가 있으면 그것, 없으면 '부서 저장에 실패했습니다'). 옛 경로를 쓰는 다른 화면이 있는지 `git grep -n "api/hr/departments"` 로 세어 REPORT 에(그 라우트 파일은 지우지 않는다).
-   - 옛 경로에만 있던 필드(branch, executive_uid, allowed_modules)는 v2 자원에 없다 — 이번에는 보내지 않고, REPORT "남은 일"에 "부서별 지점·임원·허용 모듈은 v2 에 자리가 없음 — 별도 설계 필요"로 적는다.
-4. **시험.**
-   - tests/pg/w4_departments_resource.test.ts 신규(200줄 이하, 환경은 tests/pg/w4_h_server_departments.test.ts 의 준비 코드를 따른다): (a) POST `{ name: '개발팀' }` → 201, 행의 name '개발팀', code 가 'DEPT_' 로 시작, (b) POST `{ name: '영업팀', head_member_id: <같은 회사 구성원 id> }` → 201 이고 head_member_id 저장, (c) POST `{ dept_name: '개발팀' }` → 400(엄격 스키마, 행 수 불변), (d) POST `{}` → 400(name 필수, 행 수 불변), (e) PATCH name 변경 → 200·row_version 증가, (f) 다른 회사 사용자 GET 목록에 이 회사 부서가 없다.
-   - tests/pg/w4_h_server_departments.test.ts:37·:44 의 dept_name 을 name 으로 바꾼다(단언 수 유지).
-   - tests/pg/pgr3_z_registry.test.ts:65 의 237 을 238 로, :89 의 기대 목록에 'org_unit' 을 정렬 순서대로 넣는다(새 부서 자원이 1절 표를 정당하게 등록했기 때문 — 같은 줄 위에 이유 주석 한 줄).
-   - pgr3_7_registry.test.ts 는 1번에서 되돌린 그대로 두고, 부서 자원이 hr_approval 묶음에서 빠졌으므로 통과해야 한다. 통과하지 않으면 그 원문을 REPORT 에 적고 멈춘다(필터를 다시 넣지 마라).
-   - src/components/staff 아래 부서 화면 시험이 있으면(git ls-files src/components/staff) 함께 돌린다. 화면 시험이 옛 대체 경로를 기대해 깨지면 새 동작(오류 표시)에 맞게 고치고 단언 수를 줄이지 않는다 — 그 시험 파일은 owns 밖이므로 고치기 전에 REPORT 에 파일:줄을 적고 멈춘다.
-5. 검증(포그라운드, Postgres 127.0.0.1:5432 확인 후): verify 전체, 그다음 PG 전체 `npx vitest run -c vitest.pg.config.mts`. 요약 줄 원문을 REPORT 에.
+1. **실패하는 UI 시험 먼저**(src/components/warehouse/__tests__, src/components/sidebar/__tests__): (a) 입출고 화면에서 품목·창고·수량·유형(입고/출고) 입력 → 저장 버튼 → POST /api/v2/inventory/movements 가 멱등키 헤더와 함께 1회 호출되고 성공 후 목록이 다시 불러와진다, 수량 0·음수·빈 품목은 전송하지 않는다 (b) 지점 이동 화면에서 출발·도착 지점·품목·수량 입력 → 1회 호출, 같은 지점 선택은 막는다, 연타해도 1회 (c) 시스템설정 메뉴는 설정 권한이 없는 지점 직원에게 안 보이고 회사 관리자에게 보인다.
+2. 화면 구현: 역할·라벨로 찾을 수 있게(label 연결, button 이름) 하고, i18n 사전(ko·en)에 문구 추가. 엑셀 붙여넣기·오프라인 동기화는 이번 범위 밖 — 그 부분만 '준비 중' 안내를 남기되 입력 폼은 실제로 동작해야 한다.
+3. 메뉴 권한은 기존 권한 훅(사이드바의 다른 메뉴가 쓰는 것)을 재사용. 서버가 막는 것과 별개로 화면에서도 숨긴다.
+4. 검증: verify 원문 요약 줄을 REPORT 최종 검증 절에. 가능하면 레인 A:/lanes/pgr22-e2ecp 의 tests/e2e/critical 3 spec 이 이 화면에서 어디까지 가는지 메모(실행 환경이 없으면 미실행으로).
 
-## 금지
-- 시험 안에서 ALTER TABLE·CREATE·DROP 로 표 구조를 바꾸는 것, 등록부 시험에서 자원·표를 검사 대상에서 빼는 것(tests/pg/pgr3_7_registry.test.ts:31 같은 필터).
-- org_unit 에 dept_name 열을 추가하는 마이그레이션(이름은 name 열 하나로 충분하다).
-- 화면이 v2 실패 때 옛 경로로 조용히 넘어가는 동작을 남기는 것.
-- 자원 이름 departments 변경, owns 밖 파일 수정.
+## 보정 (attempt 2) — 이 절만 하면 된다. 원인은 클로드가 확정했다
+1. **실패하는 시험 먼저**: (a) 폼 POST 시험 3곳(입고·출고·이동)에 `request.headers.get('x-company-id') === '11111111-1111-4111-8111-111111111111'`(목 /me 의 소속 회사 id — 시험 파일의 목에서 확인) 단언과 POST 건수 `filter(...).length === 1` 단언 (b) 입력 검증을 `it.each` 3건으로: 빈 품목+수량 5 / 품목+수량 0 / 품목+수량 -1 — 각각 POST 0건 (c) `Number.isFinite` 검사: 수량 '1e309' → POST 0건 (d) TransactionsContent·BranchTransferContent 시험에 "저장 성공 → /api/v2/r/stock-movements GET 횟수 증가 + 새 행 표시".
+2. `src/components/warehouse/StockMovementForm.tsx:47-64` 와 `BranchTransferForm.tsx:52-61`: `const scope = useWarehouseScope()`(src/hooks/warehouse/useWarehouseScope.tsx:23-41 — 경계 안에서 상속)를 부르고 v2Mutate 에 `companyId: scope.companyId, branchId: scope.branchId` 를 넘긴다. `!scope.enabled` 면 제출 버튼 비활성. **v2 클라이언트(src/lib/v2/client.ts)가 회사를 자동으로 고르게 고치는 것 금지(공용·owns 밖).**
+3. 멱등키 재사용: 같은 입력으로 재제출(응답 실패 후 재클릭)하면 같은 키를 쓰도록 폼에 useRef 로 키를 보관하고, 성공하거나 입력이 바뀔 때만 새로 만든다. v2Mutate 가 키를 받는 옵션이 있으면 그것을 쓰고, 없으면 이 항목은 REPORT 에 "남은 일"로(클라이언트 수정 금지). 시험: 첫 POST 가 네트워크 오류 → 재클릭 → 두 요청의 Idempotency-Key 같음.
+4. `src/components/sidebar/SidebarFooterNav.tsx:26-32` 를 `hasPermission(appUser, 'canManageSettings')`(`import { hasPermission } from '@/utils/permissions'` — 정의 src/utils/permissions/clientPermissions.ts:65)로. 기존 시험 3건(__tests__/SidebarFooterNav.ui.test.tsx:48-110) 그대로 통과해야 한다.
+5. 번역 키 15개(입출고 관리·입고 등록·재고 이동 실행 등 — 새 파일에서 t() 로 쓰는 키 전부)를 `src/locales/ko.json`·`src/locales/en.json` 에 추가하고, 아무도 import 하지 않는 `src/i18n/warehouseMessages.ts` 를 지운다(죽은 파일 정리 — 기능 삭제 아님).
+6. 검증: tsc, 단위 전체, UI 전체, `node scripts/check_i18n.js`(또는 package.json 의 i18n 검사 스크립트). 요약 줄 원문을 REPORT 에. **금지: 시험의 가짜 fetch 가 헤더 없이도 201 을 주는 구조 유지 — 헤더 없으면 400 을 돌려주게 목을 바꿔라.**
