@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { reportError } from '@/lib/logger';
+import { toKstDateString } from '@/lib/kst';
 import { toast } from 'sonner';
 
 interface UseJournalApiProps {
@@ -17,10 +18,10 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
     if (!company_code) return;
     setIsLoadingApi(true);
     try {
-      const res = await apiFetch('/api/finance/journal-entries');
+      const res = await apiFetch('/api/v2/journal-entries');
       if (!res.ok) throw new Error('Failed to load journal entries');
       const data = await res.json();
-      setApiEntries(data.entries || []);
+      setApiEntries(data.items || data.entries || []);
     } catch (error) {
       console.error(error);
     } finally {
@@ -28,26 +29,30 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
     }
   };
 
-  const uploadJournalEntries = async (validEntries: any[], originOrOptions?: string | { origin?: string }) => {
+  const uploadJournalEntries = async (validEntries: any[], _originOrOptions?: string | { origin?: string }) => {
     toast.loading(t("데이터를 업로드하는 중입니다..."), { id: "finance-upload" });
     try {
-      const origin = typeof originOrOptions === 'string' ? originOrOptions : originOrOptions?.origin;
-      const url = origin ? `/api/finance/journal-entries?origin=${encodeURIComponent(origin)}` : '/api/finance/journal-entries';
-      const res = await apiFetch(url, {
+      const payload = Array.isArray(validEntries) && validEntries.length === 1 && validEntries[0]?.header
+        ? validEntries[0]
+        : validEntries;
+
+      const res = await apiFetch('/api/v2/journal-entries', {
         method: 'POST',
         headers: {
+          'Content-Type': 'application/json',
           'Idempotency-Key': crypto.randomUUID(),
         },
-        body: JSON.stringify(validEntries)
+        body: JSON.stringify(payload),
       });
-      const result = await res.json();
+      const result = await res.json().catch(() => ({}));
       toast.dismiss("finance-upload");
-      if (result.success) {
-        toast.success(t('총 {count}건의 전표가 업로드되었습니다.').replace('{count}', String(validEntries.length)));
+      if (res.ok) {
+        const count = Array.isArray(validEntries) ? validEntries.length : 1;
+        toast.success(t('총 {count}건의 전표가 업로드되었습니다.').replace('{count}', String(count)));
         await loadEntries();
         return true;
       } else {
-        toast.error(result.error || t("업로드 실패"));
+        toast.error(result.error?.message || result.error || t("업로드 실패"));
         return false;
       }
     } catch (e: any) {
@@ -63,25 +68,29 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
     reason?: string
   ): Promise<boolean> => {
     try {
-      const res = await apiFetch('/api/finance/journal/status', {
+      const isConfirm = newStatus === 'POSTED';
+      const endpoint = isConfirm
+        ? `/api/v2/journal-entries/${encodeURIComponent(id)}/confirm`
+        : `/api/v2/journal-entries/${encodeURIComponent(id)}/status`;
+
+      const body = isConfirm ? { row_version: '1' } : { id, status: newStatus, reason };
+
+      const res = await apiFetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Idempotency-Key': crypto.randomUUID(),
         },
-        body: JSON.stringify({
-          id,
-          status: newStatus,
-          reason,
-        }),
+        body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 409) {
-          toast.error(data.error || t('차변과 대변 합계가 일치하지 않아 확정할 수 없습니다.'));
+          toast.error(data.error?.message || data.error || t('차변과 대변 합계가 일치하지 않아 확정할 수 없습니다.'));
         } else if (res.status === 400) {
-          toast.error(data.error || t('잘못된 요청입니다.'));
+          toast.error(data.error?.message || data.error || t('잘못된 요청입니다.'));
         } else {
-          toast.error(data.error || t('상태 변경에 실패했습니다.'));
+          toast.error(data.error?.message || data.error || t('상태 변경에 실패했습니다.'));
         }
         return false;
       }
@@ -106,26 +115,28 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
     reason: string
   ): Promise<boolean> => {
     try {
-      const res = await apiFetch('/api/finance/journal/reverse', {
+      const res = await apiFetch(`/api/v2/journal-entries/${encodeURIComponent(entryId)}/reverse`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Idempotency-Key': crypto.randomUUID(),
         },
         body: JSON.stringify({
-          entryId,
-          reason,
+          row_version: '1',
+          posting_date: toKstDateString(),
+          reason: (reason || '역분개').trim(),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 409) {
-          toast.error(data.error || t('역분개할 수 없는 상태입니다.'));
+          toast.error(data.error?.message || data.error || t('역분개할 수 없는 상태입니다.'));
         } else if (res.status === 403) {
-          toast.error(data.error || t('재무/회계 수정 권한이 없습니다.'));
+          toast.error(data.error?.message || data.error || t('재무/회계 수정 권한이 없습니다.'));
         } else if (res.status === 400) {
-          toast.error(data.error || t('잘못된 요청입니다.'));
+          toast.error(data.error?.message || data.error || t('잘못된 요청입니다.'));
         } else {
-          toast.error(data.error || t('역분개 처리에 실패했습니다.'));
+          toast.error(data.error?.message || data.error || t('역분개 처리에 실패했습니다.'));
         }
         return false;
       }

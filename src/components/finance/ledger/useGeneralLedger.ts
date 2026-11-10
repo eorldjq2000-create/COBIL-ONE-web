@@ -1,29 +1,9 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { db } from '@/lib/firebase';
-import {
-  collection,
-  getDocs,
-  query,
-  where,
-  orderBy,
-  limit,
-  startAfter,
-  DocumentSnapshot,
-  QueryConstraint
-} from 'firebase/firestore';
-import { getScopedDocs, getClientBranchScope } from '@/lib/branch/clientScope';
+import { useState, useEffect, useCallback } from 'react';
 import { toKstDateString, kstDateStringAfterDays } from '@/lib/kst';
 import { AccountItem, DEFAULT_KOREAN_ACCOUNTS, LedgerCalculationResult } from './types';
 
-function buildLedgerQuery(company_code: string, start: string, end: string, afterDoc?: DocumentSnapshot | null) {
-  const constraints: QueryConstraint[] = [];
-  if (start) constraints.push(where('date', '>=', start));
-  if (end) constraints.push(where('date', '<=', end));
-  constraints.push(orderBy('date', 'asc'));
-  if (afterDoc) constraints.push(startAfter(afterDoc));
-  constraints.push(limit(100));
-  return query(collection(db, 'Companies', company_code, 'JournalEntries'), ...constraints);
-}
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEFAULT_ACCOUNT_UUID = 'a0000000-0000-0000-0000-000000000001';
 
 export function useGeneralLedger(
   company_code?: string,
@@ -35,139 +15,177 @@ export function useGeneralLedger(
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
-  const [lastDoc, setLastDoc] = useState<DocumentSnapshot | null>(null);
-  const [accounts, setAccounts] = useState<AccountItem[]>([]);
-  const [allEntries, setAllEntries] = useState<any[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<AccountItem[]>(DEFAULT_KOREAN_ACCOUNTS);
+  const [ledgerData, setLedgerData] = useState<LedgerCalculationResult | null>(null);
   const today = toKstDateString();
 
-  const filterStart = isRecentWeek ? kstDateStringAfterDays(-7) : startDate;
-  const filterEnd = isRecentWeek ? today : endDate;
+  const filterStart = isRecentWeek ? kstDateStringAfterDays(-7) : (startDate || '2000-01-01');
+  const filterEnd = isRecentWeek ? today : (endDate || today);
 
+  // 계정 목록 초기화 (initial-data 우선, 실패 시 기본 계정과목표)
   useEffect(() => {
     if (!company_code) return;
     let isMounted = true;
 
-    const loadInitialData = async () => {
+    const loadAccounts = async () => {
+      try {
+        const res = await fetch('/api/finance/initial-data', {
+          headers: { 'x-company-id': company_code },
+        });
+        if (res.ok && isMounted) {
+          const data = await res.json();
+          if (Array.isArray(data?.accounts) && data.accounts.length > 0) {
+            const valid = data.accounts.filter((a: any) => a && a.active !== false);
+            setAccounts(valid.sort((a: any, b: any) => (a.code || '').localeCompare(b.code || '')));
+            return;
+          }
+        }
+      } catch {
+        // 네트워크 또는 응답 실패 시 fallback 유지
+      }
+      if (isMounted) {
+        setAccounts(DEFAULT_KOREAN_ACCOUNTS);
+      }
+    };
+
+    loadAccounts();
+    return () => { isMounted = false; };
+  }, [company_code]);
+
+  // v2 총계정원장 데이터 로드
+  useEffect(() => {
+    if (!company_code) {
+      setIsLoading(false);
+      return;
+    }
+    let isMounted = true;
+
+    const loadLedger = async () => {
       setIsLoading(true);
       try {
-        const accPromise = accounts.length === 0
-          ? getScopedDocs(collection(db, 'Companies', company_code, 'Accounts'))
-          : Promise.resolve(null);
+        const matched = accounts.find(a => a.code === selectedAccountCode || (a as any).id === selectedAccountCode);
+        const rawId = (matched as any)?.id || selectedAccountCode;
+        const accountId = UUID_REGEX.test(rawId) ? rawId : DEFAULT_ACCOUNT_UUID;
 
-        const [accSnap, entSnap] = await Promise.all([
-          accPromise,
-          getScopedDocs(buildLedgerQuery(company_code, filterStart, filterEnd), { orderBy: 'date', direction: 'asc', limit: 100 })
-        ]);
+        const params = new URLSearchParams({
+          account_id: accountId,
+          from: filterStart,
+          to: filterEnd,
+        });
+
+        const res = await fetch(`/api/v2/ledger/general-ledger?${params.toString()}`, {
+          headers: {
+            'x-company-id': company_code,
+            'Content-Type': 'application/json',
+          },
+        });
+
         if (!isMounted) return;
 
-        if (accSnap) {
-          const loaded = (accSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as (AccountItem & { active?: boolean })[])
-            .filter(i => i.active !== false);
-          const accMap = new Map<string, AccountItem>();
-          for (const item of loaded) {
-            const existing = accMap.get(item.code);
-            if (!existing || item.id === item.code) {
-              accMap.set(item.code, item);
-            }
-          }
-          const unique = Array.from(accMap.values());
-          const finalAcc = unique.length > 0 ? unique : DEFAULT_KOREAN_ACCOUNTS;
-          setAccounts(finalAcc.sort((a, b) => a.code.localeCompare(b.code)));
-        }
+        if (res.ok) {
+          const data = await res.json();
+          const rows = Array.isArray(data.rows) ? data.rows : [];
+          const displayLines = rows.map((r: any) => ({
+            date: r.posting_date,
+            created_at: new Date(r.posting_date).getTime() || 0,
+            description: r.description || '',
+            client_name: r.client_name,
+            debit: Number(r.debit) || 0,
+            credit: Number(r.credit) || 0,
+            balance: Number(r.running_balance) || 0,
+            entryId: r.journal_entry_id,
+          }));
 
-        setAllEntries(entSnap.docs.map(d => ({ id: d.id, ...d.data() })));
-        setLastDoc(entSnap.docs.length > 0 ? entSnap.docs[entSnap.docs.length - 1] : null);
-        setHasMore(entSnap.docs.length === 100);
-      } catch (error) {
-        console.error('Error fetching general ledger data:', error);
+          const accountInfo: AccountItem = matched || {
+            id: accountId,
+            code: data.code || selectedAccountCode,
+            name: data.name || selectedAccountCode,
+            category: data.normal_side === 'CREDIT' ? '부채' : '자산',
+          };
+
+          setLedgerData({
+            accountInfo,
+            carriedForwardBalance: Number(data.opening_balance) || 0,
+            displayLines,
+            periodDebit: displayLines.reduce((s: number, l: any) => s + l.debit, 0),
+            periodCredit: displayLines.reduce((s: number, l: any) => s + l.credit, 0),
+            finalBalance: Number(data.closing_balance) || 0,
+          });
+          setNextCursor(data.next_cursor || null);
+          setHasMore(Boolean(data.next_cursor));
+        } else {
+          setLedgerData(null);
+          setHasMore(false);
+        }
+      } catch (err) {
+        console.error('Failed to load v2 general ledger:', err);
+        if (isMounted) setLedgerData(null);
       } finally {
         if (isMounted) setIsLoading(false);
       }
     };
 
-    loadInitialData();
+    loadLedger();
     return () => { isMounted = false; };
-  }, [company_code, filterStart, filterEnd]);
+  }, [company_code, selectedAccountCode, filterStart, filterEnd, accounts]);
 
   const loadMore = useCallback(async () => {
-    if (!company_code || !lastDoc || !hasMore || isLoadingMore) return;
-    const scope = getClientBranchScope();
-    if (scope !== 'ALL' && scope.length > 28) {
-      console.warn('다중 지점(28개 초과) 커서 쿼리는 지원되지 않아 첫 페이지만 유지합니다.');
-      setHasMore(false);
-      return;
-    }
+    if (!company_code || !nextCursor || !hasMore || isLoadingMore) return;
     setIsLoadingMore(true);
     try {
-      const snap = await getScopedDocs(
-        buildLedgerQuery(company_code, filterStart, filterEnd, lastDoc),
-        { orderBy: 'date', direction: 'asc', limit: 100 }
-      );
-      const moreData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setAllEntries(prev => [...prev, ...moreData]);
-      setLastDoc(snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null);
-      setHasMore(snap.docs.length === 100);
+      const matched = accounts.find(a => a.code === selectedAccountCode || (a as any).id === selectedAccountCode);
+      const rawId = (matched as any)?.id || selectedAccountCode;
+      const accountId = UUID_REGEX.test(rawId) ? rawId : DEFAULT_ACCOUNT_UUID;
+
+      const params = new URLSearchParams({
+        account_id: accountId,
+        from: filterStart,
+        to: filterEnd,
+        cursor: nextCursor,
+      });
+
+      const res = await fetch(`/api/v2/ledger/general-ledger?${params.toString()}`, {
+        headers: {
+          'x-company-id': company_code,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const rows = Array.isArray(data.rows) ? data.rows : [];
+        const newLines = rows.map((r: any) => ({
+          date: r.posting_date,
+          created_at: new Date(r.posting_date).getTime() || 0,
+          description: r.description || '',
+          client_name: r.client_name,
+          debit: Number(r.debit) || 0,
+          credit: Number(r.credit) || 0,
+          balance: Number(r.running_balance) || 0,
+          entryId: r.journal_entry_id,
+        }));
+
+        setLedgerData(prev => {
+          if (!prev) return null;
+          const merged = [...prev.displayLines, ...newLines];
+          return {
+            ...prev,
+            displayLines: merged,
+            periodDebit: merged.reduce((s, l) => s + l.debit, 0),
+            periodCredit: merged.reduce((s, l) => s + l.credit, 0),
+            finalBalance: Number(data.closing_balance) || prev.finalBalance,
+          };
+        });
+        setNextCursor(data.next_cursor || null);
+        setHasMore(Boolean(data.next_cursor));
+      }
     } catch (err) {
-      console.error('Failed to load more ledger entries:', err);
+      console.error('Failed to load more v2 general ledger lines:', err);
     } finally {
       setIsLoadingMore(false);
     }
-  }, [company_code, lastDoc, hasMore, isLoadingMore, filterStart, filterEnd]);
-
-  const ledgerData: LedgerCalculationResult | null = useMemo(() => {
-    if (!selectedAccountCode) return null;
-    const accountInfo = accounts.find(a => a.code === selectedAccountCode);
-    if (!accountInfo) return null;
-
-    // 계정 성격: 코드 첫자리 1(자산)·5(비용)·6,7,8류는 차변 잔액, 2(부채)·3(자본)·4(수익)는 대변 잔액
-    const codePrefix = accountInfo.code.charAt(0);
-    const isDebit = ['1', '5', '6', '7', '8'].includes(codePrefix) || accountInfo.category === '자산' || accountInfo.category === '비용';
-
-    const allLines: any[] = [];
-    allEntries.forEach(entry => {
-      const st = entry.status ? String(entry.status).toUpperCase() : 'POSTED';
-      if (st !== 'POSTED' && st !== 'APPROVED') return;
-      if (!entry.lines) return;
-
-      entry.lines.filter((l: any) => l.account_code === selectedAccountCode).forEach((tLine: any) => {
-        allLines.push({
-          date: entry.date,
-          created_at: new Date(entry.created_at || 0).getTime() || 0,
-          description: entry.description,
-          client_name: entry.client_name,
-          debit: Number(tLine.debit) || 0,
-          credit: Number(tLine.credit) || 0,
-          entryId: entry.id
-        });
-      });
-    });
-
-    allLines.sort((a, b) => {
-      const diff = new Date(a.date).getTime() - new Date(b.date).getTime();
-      return diff !== 0 ? diff : a.created_at - b.created_at;
-    });
-
-    let carriedDebit = 0, carriedCredit = 0;
-    const prevLines = filterStart ? allLines.filter(l => l.date < filterStart) : [];
-    prevLines.forEach(l => { carriedDebit += l.debit; carriedCredit += l.credit; });
-    const carriedForwardBalance = isDebit ? carriedDebit - carriedCredit : carriedCredit - carriedDebit;
-
-    const currentLines = allLines.filter(l => (!filterStart || l.date >= filterStart) && (!filterEnd || l.date <= filterEnd));
-    let runningBalance = carriedForwardBalance;
-    const displayLines = currentLines.map(l => {
-      runningBalance += isDebit ? (l.debit - l.credit) : (l.credit - l.debit);
-      return { ...l, balance: runningBalance };
-    });
-
-    return {
-      accountInfo,
-      carriedForwardBalance,
-      displayLines,
-      periodDebit: currentLines.reduce((s, l) => s + l.debit, 0),
-      periodCredit: currentLines.reduce((s, l) => s + l.credit, 0),
-      finalBalance: runningBalance
-    };
-  }, [selectedAccountCode, allEntries, filterStart, filterEnd, accounts]);
+  }, [company_code, selectedAccountCode, filterStart, filterEnd, nextCursor, hasMore, isLoadingMore, accounts]);
 
   return { isLoading, isLoadingMore, hasMore, loadMore, accounts, ledgerData, today };
 }
