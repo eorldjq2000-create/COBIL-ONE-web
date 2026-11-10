@@ -1,19 +1,18 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { collection, getDocs, limit, query, where } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiFetch } from "@/lib/apiClient";
+import { v2List } from "@/lib/v2/client";
 import { toast } from "sonner";
 import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
-import { getScopedDocs } from "@/lib/branch/clientScope";
 import {
   buildInstructBody,
   buildInstructLines,
   clampLineQty,
   applyPreview,
+  DEFAULT_BIN,
   type InstructLine,
   type OrderItemInput,
 } from "./shipmentInstructLines";
@@ -26,13 +25,7 @@ export interface SalesOrder {
 }
 
 export type PickingItem = InstructLine;
-
-export interface WarehouseOption {
-  id: string;
-  name: string;
-}
-
-const INSTRUCTABLE_STATUSES = ["WAITING_SHIPMENT", "PARTIALLY_SHIPPED", "APPROVED"];
+export interface WarehouseOption { id: string; name: string; }
 
 export function useShipmentCreator() {
   const { appUser } = useAuth();
@@ -44,66 +37,71 @@ export function useShipmentCreator() {
   const [selectedOrderId, setSelectedOrderId] = useState("");
   const [pickingList, setPickingList] = useState<PickingItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
-
-  // 배송 정보 상태
   const [carrier, setCarrier] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
   const orderKeysRef = useRef<Record<string, string>>({});
+  const previewSeqRef = useRef(0);
 
   useEffect(() => {
-    const cc = appUser?.company_code;
-    if (!cc) return;
+    v2List<any>("sales-orders", { limit: 100 })
+      .then((res) => {
+        setOrders((res.rows || []).map((r: any) => ({
+          id: r.id,
+          order_number: r.order_number || r.document_no || r.order_no || r.id,
+          client_name: r.client_name || r.recipient_name || r.party_name || r.party_id || "",
+          items: r.items || [],
+        })));
+      })
+      .catch(() => toast.error(t("수주 대장 목록을 불러오지 못했습니다.")));
 
-    const loadOrders = async () => {
-      try {
-        const q = query(
-          collection(db, "Companies", cc, "SalesOrders"),
-          where("status", "in", INSTRUCTABLE_STATUSES),
-          limit(100)
-        );
-        const snap = await getScopedDocs(q, { baseDisjunctions: 3, limit: 100 });
-        setOrders(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SalesOrder, "id">) })));
-      } catch {
-        toast.error(t("수주 대장 목록을 불러오지 못했습니다."));
-      }
-    };
-
-    const loadWarehouses = async () => {
-      try {
-        const q = query(collection(db, "Companies", cc, "Inventory_Lists"), where("is_deleted", "==", false));
-        const snap = await getScopedDocs(q);
-        const list = snap.docs.map((d) => {
-          const data = d.data();
-          return { id: d.id, name: `[${data.branch_id || t("공통")}] ${data.list_name || ""}` };
-        });
+    v2List<any>("locations", { limit: 100 })
+      .then((res) => {
+        const list = (res.rows || []).map((d: any) => ({
+          id: d.id,
+          name: d.name || d.code || (d.branch_id ? `[${d.branch_id}] ${d.list_name || d.name || d.id}` : d.id),
+        }));
         setWarehouses(list);
         if (list.length === 1) setSelectedWarehouseId(list[0].id);
-      } catch {
-        toast.error(t("창고 목록을 불러오지 못했습니다."));
-      }
-    };
-
-    loadOrders();
-    loadWarehouses();
-  }, [appUser]);
-
-  const previewSeqRef = useRef(0);
+      })
+      .catch(() => toast.error(t("창고 목록을 불러오지 못했습니다.")));
+  }, [appUser, t]);
 
   useEffect(() => {
     if (!selectedOrderId || !selectedWarehouseId) return;
     const seq = ++previewSeqRef.current;
-    const q = new URLSearchParams({ salesOrderId: selectedOrderId, warehouseId: selectedWarehouseId });
-    apiFetch(`/api/logistics/shipments/picking-preview?${q}`)
+    const q = new URLSearchParams({ sales_order_id: selectedOrderId, from_location_id: selectedWarehouseId });
+    apiFetch(`/api/v2/shipments/picking?${q}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (seq === previewSeqRef.current && data?.rows) {
-          setPickingList((prev) => applyPreview(prev, data.rows));
-        }
+        if (seq !== previewSeqRef.current || !data?.rows) return;
+        setPickingList((prev) => {
+          const mapped = data.rows.map((r: any) => ({
+            item_key: r.sales_order_line_id || r.item_id,
+            location_code: r.available_lots?.[0]?.lot_id || null,
+            match: r.available_lots?.length > 0 ? ('EXACT' as const) : ('NOT_FOUND' as const),
+            available: r.available_lots?.reduce((s: number, l: any) => s + Number(l.available_quantity || 0), 0) || 0,
+          }));
+          if (prev.length === 0 && data.rows.length > 0) {
+            return data.rows.map((r: any) => {
+              const rem = Number(r.remaining_quantity || r.quantity || 0);
+              return {
+                item_key: r.sales_order_line_id || r.item_id,
+                sales_order_line_id: r.sales_order_line_id,
+                item_name: r.item_name || r.item_id,
+                remaining: rem,
+                qty: rem,
+                bin_location_code: DEFAULT_BIN,
+                available: r.available_lots?.reduce((s: number, l: any) => s + Number(l.available_quantity || 0), 0) || 0,
+                match: r.available_lots?.length > 0 ? ('EXACT' as const) : ('NOT_FOUND' as const),
+              };
+            });
+          }
+          return applyPreview(prev, mapped);
+        });
       })
       .catch(() => {});
   }, [selectedOrderId, selectedWarehouseId]);
 
-  // 수주서 선택 시 남은 수량 기준 지시 행 구성 (bin_location_code 피킹 동선 정렬)
   const handleOrderChange = (orderId: string) => {
     setSelectedOrderId(orderId);
     const match = orders.find((o) => o.id === orderId);
@@ -126,26 +124,35 @@ export function useShipmentCreator() {
       invoiceNo,
     });
     if (!built.ok) {
-      const msg = {
+      const msgMap = {
         NO_ORDER: t("출하 대상 수주서를 선택해 주세요."),
         NO_WAREHOUSE: t("출하 창고를 선택해 주세요."),
         NO_LINES: t("지시할 수량을 입력해 주세요."),
-      }[built.reason];
-      toast.error(msg);
+      };
+      toast.error(msgMap[built.reason]);
       return;
     }
-
     if (!orderKeysRef.current[selectedOrderId]) {
       orderKeysRef.current[selectedOrderId] = crypto.randomUUID();
     }
     const idempotencyKey = orderKeysRef.current[selectedOrderId];
-
     setSubmitting(true);
     try {
-      const res = await apiFetch("/api/logistics/shipments/instruct", {
+      const v2Payload: Record<string, unknown> = {
+        sales_order_id: selectedOrderId,
+        from_location_id: selectedWarehouseId,
+        lines: pickingList.filter((l) => l.qty > 0).map((l) => ({
+          sales_order_line_id: l.sales_order_line_id || l.item_key,
+          quantity: l.qty,
+        })),
+      };
+      if (invoiceNo?.trim() && /^[A-Za-z0-9_-]+$/.test(invoiceNo.trim())) {
+        v2Payload.tracking_no = invoiceNo.trim();
+      }
+      const res = await apiFetch("/api/v2/shipments", {
         method: "POST",
         headers: { "Idempotency-Key": idempotencyKey },
-        body: JSON.stringify(built.body),
+        body: JSON.stringify(v2Payload),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
@@ -153,15 +160,13 @@ export function useShipmentCreator() {
         const warnings: { item_key: string; available: number; requested: number }[] = data.stockWarnings || [];
         if (warnings.length > 0) {
           const nameOf = (k: string) => pickingList.find((l) => l.item_key === k)?.item_name || k;
-          const detail = warnings
-            .map((w) => `${nameOf(w.item_key)} (${t("가용")} ${w.available} / ${t("요청")} ${w.requested})`)
-            .join(", ");
+          const detail = warnings.map((w) => `${nameOf(w.item_key)} (${t("가용")} ${w.available} / ${t("요청")} ${w.requested})`).join(", ");
           toast.warning(`${t("재고 부족 경고")}: ${detail}`);
         }
         toast.success(t("출하 지시가 등록되었습니다."));
         router.push("/orders/shipments");
       } else {
-        toast.error(data.error || t("출하 처리에 실패했습니다."));
+        toast.error(data.error?.message || data.error || t("출하 처리에 실패했습니다."));
       }
     } catch {
       toast.error(t("서버 통신 실패"));
@@ -171,19 +176,9 @@ export function useShipmentCreator() {
   };
 
   return {
-    orders,
-    warehouses,
-    selectedWarehouseId,
-    setSelectedWarehouseId,
-    selectedOrderId,
-    pickingList,
-    setLineQty,
-    submitting,
-    carrier,
-    setCarrier,
-    invoiceNo,
-    setInvoiceNo,
-    handleOrderChange,
-    handleCreateShipment,
+    orders, warehouses, selectedWarehouseId, setSelectedWarehouseId,
+    selectedOrderId, pickingList, setLineQty, submitting,
+    carrier, setCarrier, invoiceNo, setInvoiceNo,
+    handleOrderChange, handleCreateShipment,
   };
 }
