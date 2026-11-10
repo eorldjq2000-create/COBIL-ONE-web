@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { useAuth } from '@/contexts/AuthContext';
 import { useV2Realtime } from '@/hooks/v2/useV2Realtime';
 import { useInventoryV2Scope } from './inventory/useInventoryV2Scope';
 import { useInventoryV2List } from './inventory/useInventoryV2List';
@@ -29,7 +30,9 @@ export interface ExpenseDashboardSummary {
 }
 
 export function useExpenseDashboard() {
+  const { appUser } = useAuth();
   const scope = useInventoryV2Scope();
+  const companyId = scope.context.companyId || appUser?.company_code || '';
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -70,7 +73,56 @@ export function useExpenseDashboard() {
     }).sort((left, right) => left.date.localeCompare(right.date)) : [];
   const grandTotal = ready && expenses.every(expense => expense.amount !== null)
     ? sumExpenseKrw(expenses.map(expense => expense.amount!)) : null;
-  const unavailable = async () => { throw new Error('준비 중: 경비 입력·삭제 API가 필요합니다.'); };
+  const handleAddExpense = useCallback(async (payload: {
+    expense_date: string;
+    amount_krw: string;
+    account_id: string;
+    dimension_id?: string | null;
+    tax_amount_krw?: string;
+  }) => {
+    const res = await fetch('/api/v2/finance/expenses', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-company-id': companyId,
+      },
+      body: JSON.stringify({
+        action: 'SAVE',
+        expense_date: payload.expense_date,
+        lines: [
+          {
+            account_id: payload.account_id,
+            dimension_id: payload.dimension_id ?? null,
+            amount_krw: payload.amount_krw,
+            tax_amount_krw: payload.tax_amount_krw || '0',
+          },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to add expense');
+    }
+    await loadExpenses();
+    return res.json().catch(() => ({}));
+  }, [companyId, loadExpenses]);
+
+  const handleDeleteExpense = useCallback(async (expenseId: string, rowVersion = 1, reason = '사용자 삭제') => {
+    const res = await fetch('/api/v2/finance/expenses', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-company-id': companyId,
+      },
+      body: JSON.stringify({ action: 'CANCEL', expense_id: expenseId, row_version: rowVersion, reason }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to delete expense');
+    }
+    await loadExpenses();
+    return res.json().catch(() => ({}));
+  }, [companyId, loadExpenses]);
 
   return {
     loading, error, realtimeError, filterMonth, setFilterMonth, activeBranch, setActiveBranch, expenses,
@@ -81,7 +133,7 @@ export function useExpenseDashboard() {
       variableTotal: null as string | null,
       variableCount: null as number | null,
     } as ExpenseDashboardSummary,
-    handleAddExpense: unavailable, handleDeleteExpense: unavailable, loadExpenses,
+    handleAddExpense, handleDeleteExpense, loadExpenses,
     cards: cards.data ?? [], cardClaims: cardClaims.data ?? [],
     transactions: (transactions.data ?? []).filter(transaction =>
       toKstDateString(new Date(transaction.approved_at)).startsWith(`${filterMonth}-`)),
