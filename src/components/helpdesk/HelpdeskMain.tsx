@@ -33,9 +33,9 @@ function HelpdeskContent() {
   const refresh = async () => { await Promise.all([list.refetch(), faqs.refetch()]); };
   const realtimeError = useV2Realtime(scope.ready ? scope.context.companyId : null, ['helpdesk_ticket', 'helpdesk_faq'], refresh);
   const selected = list.data?.find(row => row.id === selectedId) ?? null;
-  const create = async (input: TicketCreate) => {
+  const create = async (input: TicketCreate, idempotencyKey?: string) => {
     if (!scope.ready) throw new Error('MISSING_SCOPE');
-    await write.mutate(input);
+    await write.mutate(input, { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined });
     await list.refetch();
   };
   const filtered = (list.data ?? []).filter(row => row.subject.toLowerCase().includes(search.trim().toLowerCase()));

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { z } from 'zod';
 import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -12,7 +12,11 @@ const inputSchema = z.object({
   subject: z.string().trim().min(1).max(2000), priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']),
   content: z.string().trim().min(1).max(10000), sla_due_at: z.null(),
 }).strict();
-interface Props { isOpen: boolean; onClose: () => void; onSubmit: (input: TicketCreate) => Promise<void> }
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (input: TicketCreate, idempotencyKey?: string) => Promise<void>;
+}
 
 export default function HelpdeskIntakeModal({ isOpen, onClose, onSubmit }: Props) {
   const { t } = useLanguage();
@@ -29,6 +33,7 @@ export default function HelpdeskIntakeModal({ isOpen, onClose, onSubmit }: Props
   const [priority, setPriority] = useState('NORMAL');
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const intakeKeyRef = useRef<string | null>(null);
   if (!isOpen) return null;
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -38,8 +43,10 @@ export default function HelpdeskIntakeModal({ isOpen, onClose, onSubmit }: Props
     });
     if (!input.success) { setFailed(true); return; }
     setSaving(true); setFailed(false);
+    if (!intakeKeyRef.current) intakeKeyRef.current = crypto.randomUUID();
     try {
-      await onSubmit(input.data);
+      await onSubmit(input.data, intakeKeyRef.current);
+      intakeKeyRef.current = null;
       setNumber(''); setSubject(''); setContent(''); onClose();
     } catch { setFailed(true); }
     finally { setSaving(false); }

@@ -44,7 +44,7 @@ describe('HelpdeskDetailModal UI (v2)', () => {
   });
 
   it('CLOSED 티켓은 댓글 입력 비활성화 안내 및 버튼 비활성, 지어낸 열 배제 단언', async () => {
-    fetchMock.mockImplementation(async (input) => {
+    fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.includes('/api/v2/me')) {
         return jsonResponse({
@@ -58,6 +58,10 @@ describe('HelpdeskDetailModal UI (v2)', () => {
         });
       }
       if (url.includes('/api/v2/r/helpdesk-comments')) {
+        const headers = new Headers(init?.headers);
+        if (headers.get('x-company-id') !== '11111111-1111-4111-8111-111111111111' || (init?.method && init.method !== 'GET')) {
+          return new Response(JSON.stringify({ error: 'FORBIDDEN' }), { status: 403 });
+        }
         return jsonResponse({
           rows: [{
             id: '33333333-3333-4333-8333-333333333333',
@@ -131,6 +135,10 @@ describe('HelpdeskDetailModal UI (v2)', () => {
         });
       }
       if (url.includes('/api/v2/r/helpdesk-comments')) {
+        const headers = new Headers(init?.headers);
+        if (headers.get('x-company-id') !== '11111111-1111-4111-8111-111111111111') {
+          return new Response(JSON.stringify({ error: 'FORBIDDEN' }), { status: 403 });
+        }
         if (init?.method === 'POST') {
           capturedMethod = init.method;
           capturedHeaders = init.headers;
