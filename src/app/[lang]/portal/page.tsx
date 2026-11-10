@@ -9,11 +9,7 @@ import { PortalSummaryCards } from '@/components/portal/PortalSummaryCards';
 import { ShipmentStatusBadge } from '@/components/portal/ShipmentStatusBadge';
 import { DeliveryNoteModal } from '@/components/portal/DeliveryNoteModal';
 import { getPortalAuthToken } from '@/lib/portal/client/portalApi';
-import type {
-  PortalSummaryResponse,
-  PortalShipmentSummaryView,
-  PortalDeliveryNoteView,
-} from '@/lib/portal/client/types';
+import type { PortalSummaryResponse, PortalShipmentSummaryView, PortalDeliveryNoteView } from '@/lib/portal/client/types';
 import { FileText, ArrowRight, Loader2 } from 'lucide-react';
 
 async function fetchV2PortalSummary(companyId?: string): Promise<PortalSummaryResponse | null> {
@@ -36,7 +32,12 @@ async function fetchV2PortalShipments(companyId?: string): Promise<PortalShipmen
   const res = await fetch('/api/v2/portal/shipments', { method: 'GET', headers });
   if (!res.ok) return [];
   const data = await res.json();
-  return data.shipments || data.rows || [];
+  if (!Array.isArray(data?.rows)) return [];
+  return data.rows.map((r: any) => ({
+    id: r.id, shipment_no: r.document_no, created_at: r.shipped_at ?? '',
+    status: r.status, carrier_name: '', tracking_number: r.tracking_no ?? '',
+    delivered_at: r.delivered_at ?? undefined,
+  }));
 }
 
 async function fetchV2PortalDeliveryNote(id: string, companyId?: string): Promise<PortalDeliveryNoteView | null> {

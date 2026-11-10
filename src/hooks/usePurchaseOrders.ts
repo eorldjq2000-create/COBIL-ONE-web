@@ -89,17 +89,7 @@ export function usePurchaseOrders() {
     }
     const headers = { "Idempotency-Key": createIdemRef.current.key };
     try {
-      try {
-        await v2Fetch(path, { method, headers, body });
-      } catch (fetchErr: any) {
-        if (fetchErr?.message?.includes("getAccessSession") && typeof apiFetch === 'function') {
-          const res = await apiFetch(path, { method, headers, body });
-          if (!res.ok) {
-            if (res.status === 409) { toast.error("이미 처리중인 요청입니다. (중복 방지)"); return false; }
-            throw fetchErr;
-          }
-        } else { throw fetchErr; }
-      }
+      await v2Fetch(path, { method, headers, body });
       createIdemRef.current = null
       toast.success("발주 기안이 성공적으로 상신되었습니다.")
       await fetchOrders(); return true
@@ -120,16 +110,7 @@ export function usePurchaseOrders() {
     }
     const headers = { "Idempotency-Key": approvalIdemRef.current.key };
     try {
-      let data: any;
-      try {
-        data = await v2Fetch<any>(path, { method, headers, body });
-      } catch (fetchErr: any) {
-        if (fetchErr?.message?.includes("getAccessSession") && typeof apiFetch === 'function') {
-          const res = await apiFetch(path, { method, headers, body });
-          data = await res.json().catch(() => ({}));
-          if (!res.ok) throw fetchErr;
-        } else { throw fetchErr; }
-      }
+      const data = await v2Fetch<any>(path, { method, headers, body });
       approvalIdemRef.current = null
       toast.success(data?.message || (action === "reserve" ? "사전 결재 예약이 완료되었습니다." : "결재가 처리되었습니다."))
       await fetchOrders(); return true

@@ -98,15 +98,19 @@ describe('Portal Summary Page UI (W4 U-U2 v2)', () => {
 
       if (url.includes('/api/v2/portal/shipments')) {
         return jsonResponse({
-          shipments: [
+          rows: [
             {
               id: 'shp-100',
-              shipment_no: 'SHP-2026-100',
+              document_no: 'SHP-2026-100',
+              sales_order_id: null,
+              carrier_id: null,
+              tracking_no: '',
+              shipped_at: '2026-11-10',
+              delivered_at: null,
               status: 'DELIVERED',
-              created_at: '2026-11-10',
-              order_number: 'ORD-100',
             },
           ],
+          total: 1,
         });
       }
 
@@ -147,7 +151,19 @@ describe('Portal Summary Page UI (W4 U-U2 v2)', () => {
 
       if (url.endsWith('/api/v2/portal/shipments')) {
         return jsonResponse({
-          shipments: [{ id: 'shp-200', shipment_no: 'SHP-200', status: 'SHIPPED', created_at: '2026-11-10' }],
+          rows: [
+            {
+              id: 'shp-200',
+              document_no: 'SHP-200',
+              sales_order_id: null,
+              carrier_id: null,
+              tracking_no: '',
+              shipped_at: '2026-11-10',
+              delivered_at: null,
+              status: 'SHIPPED',
+            },
+          ],
+          total: 1,
         });
       }
 
@@ -180,5 +196,53 @@ describe('Portal Summary Page UI (W4 U-U2 v2)', () => {
       expect(screen.getAllByText('거래명세서').length).toBeGreaterThan(0);
       expect(screen.getByText('테스트부품')).toBeInTheDocument();
     });
+  });
+
+  it('가짜 응답이 옛 모양({ shipments: [...] })이면 출고 목록 항목이 0개로 보인다', async () => {
+    mockFetch.mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : (input as Request).url;
+      const headers = new Headers(init?.headers);
+      const companyId = headers.get('x-company-id');
+      const method = init?.method?.toUpperCase() || 'GET';
+
+      if (companyId !== EXPECTED_COMPANY) {
+        return jsonResponse({ error: 'INVALID_COMPANY' }, 400);
+      }
+      if (method !== 'GET') {
+        return jsonResponse({ error: 'METHOD_NOT_ALLOWED' }, 405);
+      }
+
+      if (url.includes('/api/v2/portal/summary')) {
+        return jsonResponse({
+          in_progress_orders: 0,
+          shipments_this_month: 0,
+          receivable_balance: 0,
+          as_of: '2026-11-10 12:00:00',
+        });
+      }
+
+      if (url.includes('/api/v2/portal/shipments')) {
+        return jsonResponse({
+          shipments: [
+            {
+              id: 'shp-legacy',
+              shipment_no: 'SHP-LEGACY-001',
+              status: 'DELIVERED',
+              created_at: '2026-11-10',
+            },
+          ],
+        });
+      }
+
+      return jsonResponse({ error: 'NOT_FOUND' }, 404);
+    });
+
+    render(<PortalSummaryPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('최근 출하 내역이 없습니다.')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('SHP-LEGACY-001')).not.toBeInTheDocument();
   });
 });

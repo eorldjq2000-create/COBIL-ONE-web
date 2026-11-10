@@ -44,16 +44,7 @@ export function useSalesOrderActions(params: SalesOrderActionParams) {
         'Idempotency-Key': createIdemRef.current.key,
         ...(form.branch_id ? { 'x-branch-id': form.branch_id } : {}),
       };
-      try {
-        await v2Fetch(path, { method, branchId: form.branch_id || undefined, headers, body });
-      } catch (fetchErr: any) {
-        if (fetchErr?.message?.includes("getAccessSession") && typeof apiFetch === 'function') {
-          const res = await apiFetch(path, { method, headers, body });
-          if (!res.ok) throw fetchErr;
-        } else {
-          throw fetchErr;
-        }
-      }
+      await v2Fetch(path, { method, branchId: form.branch_id || undefined, headers, body });
 
       createIdemRef.current = null;
       toast.success("거래 내역이 등록되었습니다.");
@@ -81,16 +72,7 @@ export function useSalesOrderActions(params: SalesOrderActionParams) {
       }
 
       const headers = { 'Idempotency-Key': cancelIdemRef.current.key };
-      try {
-        await v2Fetch(path, { method, headers, body });
-      } catch (fetchErr: any) {
-        if (fetchErr?.message?.includes("getAccessSession") && typeof apiFetch === 'function') {
-          const res = await apiFetch(path, { method, headers, body });
-          if (!res.ok) throw fetchErr;
-        } else {
-          throw fetchErr;
-        }
-      }
+      await v2Fetch(path, { method, headers, body });
 
       cancelIdemRef.current = null;
       toast.success("삭제되었습니다.");

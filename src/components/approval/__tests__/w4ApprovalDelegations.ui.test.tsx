@@ -34,7 +34,6 @@ vi.mock('@/hooks/useStaffManagement', () => ({
 
 import { useProxyDelegations } from '@/hooks/approval/useProxyDelegations';
 import ProxyDelegationModal from '@/components/approval/ProxyDelegationModal';
-import '@/lib/v2/__tests__/idem_b4.ui.test';
 
 describe('useProxyDelegations v2 migration', () => {
   const fetchMock = vi.fn<typeof fetch>();

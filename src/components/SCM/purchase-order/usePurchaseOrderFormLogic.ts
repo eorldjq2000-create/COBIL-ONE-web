@@ -154,13 +154,7 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
         idemRef.current = { sig, key: crypto.randomUUID() };
       }
       const headers = { "Idempotency-Key": idemRef.current.key, ...(companyId ? { "x-company-id": companyId } : {}) };
-      try {
-        await v2Fetch(path, { method, companyId: companyId || undefined, headers, body: bodyStr });
-      } catch (fetchErr: any) {
-        if (!fetchErr?.message?.includes("getAccessSession")) throw fetchErr;
-        const res = await apiFetch(path, { method, headers, body: bodyStr });
-        if (!res.ok) throw fetchErr;
-      }
+      await v2Fetch(path, { method, companyId: companyId || undefined, headers, body: bodyStr });
       idemRef.current = null;
       success = true;
       setSuccessMessage("발주서가 성공적으로 등록되었습니다.");

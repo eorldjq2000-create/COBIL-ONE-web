@@ -68,7 +68,6 @@ export function useSalesReturnHistory(shipmentId: string | null | undefined) {
 }
 
 export function useSubmitSalesReturn() {
-  const apiFetch = useApiClient();
   const queryClient = useQueryClient();
   const idemRef = useRef<{ sig: string; key: string } | null>(null);
 
@@ -95,16 +94,7 @@ export function useSubmitSalesReturn() {
       }
       const headers = { 'Idempotency-Key': idemRef.current.key };
       try {
-        let data: SubmitSalesReturnResponse;
-        try {
-          data = await v2Fetch<SubmitSalesReturnResponse>(path, { method, headers, body });
-        } catch (fetchErr: any) {
-          if (fetchErr?.message?.includes("getAccessSession")) {
-            const res = await apiFetch(path, { method, headers, body });
-            data = await res.json();
-            if (!res.ok) throw new Error((data as any)?.error || 'Failed to submit sales return');
-          } else { throw fetchErr; }
-        }
+        const data = await v2Fetch<SubmitSalesReturnResponse>(path, { method, headers, body });
         idemRef.current = null;
         return data;
       } catch (err: any) {

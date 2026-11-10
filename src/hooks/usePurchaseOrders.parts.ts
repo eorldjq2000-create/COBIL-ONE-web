@@ -42,43 +42,21 @@ export async function requestClosePO(
   try {
     // P-S /api/v2/purchasing/orders/[id]/close 배포 대기 중: 미배포 시 cancel 엔드포인트 대체
     try {
-      try {
-        await v2Fetch(`/api/v2/purchasing/orders/${encodeURIComponent(orderId)}/close`, {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ reason }),
-        });
-      } catch (err: any) {
-        if (err?.message?.includes("getAccessSession") && typeof apiFetch === 'function') {
-          const res = await apiFetch(`/api/v2/purchasing/orders/${encodeURIComponent(orderId)}/close`, {
-            method: "POST", headers, body: JSON.stringify({ reason }),
-          });
-          if (!res.ok) throw Object.assign(new Error(), { status: res.status });
-        } else {
-          throw err;
-        }
-      }
+      await v2Fetch(`/api/v2/purchasing/orders/${encodeURIComponent(orderId)}/close`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ reason }),
+      });
       toast.success("발주가 잔량 마감되었습니다.");
       return true;
     } catch (err: any) {
       if (err?.status === 404 || err?.status === 405) {
         try {
-          try {
-            await v2Fetch(`/api/v2/purchasing/orders/${encodeURIComponent(orderId)}/cancel`, {
-              method: "POST",
-              headers,
-              body: JSON.stringify({ row_version: 1, reason }),
-            });
-          } catch (cancelErr: any) {
-            if (cancelErr?.message?.includes("getAccessSession") && typeof apiFetch === 'function') {
-              const res = await apiFetch(`/api/v2/purchasing/orders/${encodeURIComponent(orderId)}/cancel`, {
-                method: "POST", headers, body: JSON.stringify({ row_version: 1, reason }),
-              });
-              if (!res.ok) throw cancelErr;
-            } else {
-              throw cancelErr;
-            }
-          }
+          await v2Fetch(`/api/v2/purchasing/orders/${encodeURIComponent(orderId)}/cancel`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ row_version: 1, reason }),
+          });
           toast.success("발주가 취소/마감 처리되었습니다.");
           return true;
         } catch {
@@ -105,31 +83,15 @@ export async function requestMarkPOPaid(
   const key = idempotencyKey || (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : "");
   const headers = key ? { "Idempotency-Key": key } : undefined;
   try {
-    let data: any;
-    try {
-      data = await v2Fetch<any>("/api/v2/purchasing/matches", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          purchase_order_line_id: orderId,
-          matched_quantity: 1,
-          matched_amount_krw: payment_amount || 0,
-        }),
-      });
-    } catch (err: any) {
-      if (err?.message?.includes("getAccessSession") && typeof apiFetch === 'function') {
-        const res = await apiFetch("/api/v2/purchasing/matches", {
-          method: "POST", headers,
-          body: JSON.stringify({
-            purchase_order_line_id: orderId, matched_quantity: 1, matched_amount_krw: payment_amount || 0,
-          }),
-        });
-        data = await res.json().catch(() => ({}));
-        if (!res.ok) throw err;
-      } else {
-        throw err;
-      }
-    }
+    const data = await v2Fetch<any>("/api/v2/purchasing/matches", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        purchase_order_line_id: orderId,
+        matched_quantity: 1,
+        matched_amount_krw: payment_amount || 0,
+      }),
+    });
     if (data?.alreadyPaid) toast.info("이미 지급 완료 처리된 발주입니다.");
     else toast.success(paid ? "지급 완료 처리되었습니다." : "지급 완료가 취소되었습니다.");
     return true;
