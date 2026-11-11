@@ -9175,6 +9175,7 @@
   "참조번호": "reference number",
   "거래금액": "Transaction amount",
   "전기이월": "carryover from previous year",
+  "최근 500건까지만 표시됩니다. 기간을 좁혀 조회하세요.": "Only the latest 500 entries are shown. Narrow the date range.",
   "이메일과 비밀번호를 모두 입력해 주세요.": "Please enter both email and password.",
   "이메일 인증이 완료되지 않았습니다. 이메일을 확인해 주세요.": "Email verification has not been completed. Please check your email.",
   "로그인 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.": "An error occurred while logging in. Please try again later.",
