@@ -1,6 +1,7 @@
 import { defineRoute } from '@/server/http/defineRoute';
 import { HttpError } from '@/server/http/errors';
 import { ALLOWED_EXPORT_TABLES } from '@/app/api/v2/exports/route';
+import { recordDownload } from '@/server/audit/recordAccess';
 
 export const GET = defineRoute({
   method: 'GET',
@@ -66,6 +67,8 @@ export const GET = defineRoute({
         [exportId]
       );
     }
+
+    await recordDownload(client, 'data_export', exportId);
 
     return exportData;
   },

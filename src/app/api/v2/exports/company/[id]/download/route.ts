@@ -1,6 +1,7 @@
 import { defineRoute } from '@/server/http/defineRoute';
 import { formatErrorResponse, HttpError } from '@/server/http/errors';
 import { getObjectStore } from '@/server/storage/objectStore';
+import { recordDownload } from '@/server/audit/recordAccess';
 
 const downloadHandler = defineRoute({
   method: 'GET',
@@ -60,6 +61,8 @@ const downloadHandler = defineRoute({
       `SELECT app.log_company_export_download($1, $2)`,
       [exportId, companyId]
     );
+
+    await recordDownload(client, 'company_export', exportId);
 
     return { export_job: job };
   },
