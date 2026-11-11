@@ -1,134 +1,90 @@
 ---
-intent: "PGR63-GEM — 원가 절감. v2 명함 인식(OCR) 공급자를 범용 OCR_ENDPOINT 에서 Gemini flash 직접 호출(safeFetch 경유)로 바꾸고, 같은 회사가 같은 이미지(file_object.sha256 동일)를 다시 올리면 외부 호출 없이 이전 결과를 돌려준다(캐시 적중은 토큰 0 — 원가 0 이고 같은 명함 재업로드에 두 번 받지 않는다). 0056 의 중복 인덱스 한 줄도 같이 지운다(bundle: PGR62 검수 보정)."
-risk: high
-attempt: 1
+intent: "PGR64-MODQ: v2 모듈 합산 견적(레거시 계산 그대로) + 관리자 모듈 가격 편집 + 시험 감지 코드 제거 + w4_s_http OCR 시험 보정"
+risk: medium
 owns:
-  - src/server/outbound/hosts.ts
-  - src/server/sales/businessCardOcr.ts
-  - src/server/sales/businessCardGemini.ts
-  - src/server/sales/businessCardCache.ts
-  - db/migrations/0056_platform_setting_keys.sql
-  - tests/pg/fixtures/gemini_mock.ts
-  - tests/pg/pgr62_ocr_token.test.ts
-  - tests/pg/w4_s_ocr.test.ts
-  - tests/pg/pgr63_ocr_gemini.test.ts
-  - REPORT_PGR63-GEM.md
-owns_source: "클로드 조사: processBusinessCardOcr 호출부는 src/app/api/v2/crm/ocr/business-card/route.ts:12 하나(시그니처 안 바뀜 → 라우트 수정 없음). safeFetch 목으로 OCR 응답 형식을 가정하는 시험은 grep 'OCR_ENDPOINT' tests → tests/pg/pgr62_ocr_token.test.ts:32-33,177, tests/pg/w4_s_ocr.test.ts:35-36 두 파일(응답 목·환경변수만 교체, owns). 호스트 목록 시험 src/server/outbound/send.test.ts 는 verify 에만 넣고 수정 안 함. 기존 수정 5개 + 새 파일 5개."
-tests_checked: "tests/pg/pgr62_ocr_token.test.ts(K1~K7: 같은 fileId 반복 요청하지만 createTestFileObject 가 sha256 을 비워 캐시 안 탐 — 잔액 단언 그대로 유지), tests/pg/w4_s_ocr.test.ts(두 번째 요청이 phone 추가 — 캐시 대상 아님), tests/pg/w4_s_ocr_failure.test.ts(검증 단계 거부, 수정 금지), src/server/outbound/send.test.ts(수정 금지), tests/pg/fk_index.test.ts(0056 인덱스 줄 지워도 0055 인덱스가 덮음)."
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/pgr63_ocr_gemini.test.ts tests/pg/pgr62_ocr_token.test.ts tests/pg/w4_s_ocr.test.ts tests/pg/w4_s_ocr_failure.test.ts tests/pg/fk_index.test.ts tests/pg/pgr60_platform_setting.test.ts && npx vitest run src/server/outbound/send.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && npm run lint
+  - src/server/billing/modules/modulePrices.ts
+  - src/server/billing/modules/moduleQuote.ts
+  - src/server/billing/schemas.ts
+  - src/app/api/v2/billing/module-quote/route.ts
+  - db/migrations/0057_platform_setting_billing_keys.sql
+  - apps/admin/src/server/platformSettings.ts
+  - apps/admin/src/app/api/v2/operator/platform-settings/route.ts
+  - apps/admin/src/components/settings/ModulePriceSection.tsx
+  - apps/admin/src/components/settings/AdminPricingSection.tsx
+  - apps/admin/src/components/settings/__tests__/modulePriceSection.ui.test.tsx
+  - tests/pg/pgr64_module_quote.test.ts
+  - tests/pg/pgr64_billing_settings.test.ts
+  - tests/pg/pgr60_platform_setting.test.ts
+  - tests/pg/w4_s_http.test.ts
+  - REPORT_PGR64-MODQ.md
+owns_source: "클로드 조사: operator_set_platform_setting 호출부는 apps/admin/src/server/platformSettings.ts:40 과 tests/pg/pgr60_platform_setting.test.ts 뿐(grep operator_set_platform_setting src apps tests). PLATFORM_SETTING_DEFAULTS·platform-settings 라우트를 쓰는 곳은 apps/admin/src/server/platformSettings.ts, 라우트, tests/pg/pgr60_platform_setting.test.ts:14-15. AdminPricingSection 렌더는 apps/admin/src/app/settings/page.tsx(수정 안 함). computeSubscriptionTotal 은 src/lib/billing/subscriptionPricing.ts(수정 금지, import 만). 기존 수정 7개 + 새 파일 8개."
+tests_checked: "설정: tests/pg/pgr60_platform_setting.test.ts R2(:170-174)가 키 1개짜리 응답 전체를 toEqual — 키가 늘면 깨지므로 owns(R2 단언만 교체), P4(:97-105) 'billing.x' 거부는 그대로 유지. apps/admin/src/components/settings/__tests__/tokenCostSection.ui.test.tsx 는 TokenCostSection 을 안 바꾸므로 수정 금지(verify 에 포함). 견적: tests/pg/w4_b_quote.test.ts·w4_b_http.test.ts 는 plan_version 견적(src/server/billing/quote.ts)이라 영향 없음, 수정 금지(verify 에 포함). OCR: tests/pg/w4_s_http.test.ts:167-185 가 PGR62 이후 실패 중(가짜 결과 제거, 토큰·객체 바이트·Gemini 목 없음) — owns."
+verify: npx tsc --noEmit -p . && npx tsc --noEmit -p apps/admin && npx vitest run -c vitest.pg.config.mts tests/pg/pgr64_module_quote.test.ts tests/pg/pgr64_billing_settings.test.ts tests/pg/pgr60_platform_setting.test.ts tests/pg/w4_s_http.test.ts tests/pg/w4_b_quote.test.ts tests/pg/w4_b_http.test.ts tests/pg/pgr62_ocr_token.test.ts tests/pg/pgr63_ocr_gemini.test.ts tests/pg/fk_index.test.ts && npx vitest run src/lib/billing && cd apps/admin && npx vitest run src/components/settings/__tests__/tokenCostSection.ui.test.tsx src/components/settings/__tests__/modulePriceSection.ui.test.tsx && cd ../.. && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && npm run lint
+attempt: 1
 open:
   - none
 ---
 
-# PGR63-GEM 명함 OCR Gemini 직접 호출 + 같은 이미지 캐시
+# PGR64-MODQ 모듈 합산 견적 + 관리자 모듈 가격 + 시험 감지 제거
 
 ## 확정 사실 (클로드 조사 끝 — 다시 조사하지 마라)
-- `src/server/sales/businessCardOcr.ts`(123줄, 663505a2): 파일 AVAILABLE 확인 `:40-43`, 토큰 잠금 `:45`, 객체 읽기 `:47-53`, 매직바이트·전처리 `:55-56`(`sanitizedBuffer`), `selectedFields` `:59`, `endpoint`/`ocrKey`/503 OCR_NOT_CONFIGURED `:60-64`, safeFetch 호출~catch `:66-91`(`parsedRaw`), 마스킹 `:94`, 로그 `:97-104`, 차감 `:106-114`, return `:116-122`. 파일 조회 SELECT `:29-33` 은 `id, bucket, object_key, mime_type, size_bytes, status` 만 읽는다.
-- `safeFetch(url, { method, headers, body, allowedKeys, timeoutMs })`(`src/server/outbound/send.ts:5-8,23-26`): 호스트 허용 검사 `assertAllowedUrl`(`src/server/outbound/hosts.ts:86-92`), 허용 목록 `STATIC_ALLOWED_HOSTS`(`hosts.ts:7-11`). 본문 JSON 은 `maskPersonalInfo(parsed, allowedKeys)`(`src/server/outbound/mask.ts`) 로 **모든 깊이의 키 이름**을 검사해 allowedKeys 에 있는 키 값만 원문 통과, 나머지 문자열은 이메일·전화·카드번호 패턴을 가린다. `scripts/harness/direct-fetch-ratchet.mjs` 가 src/server/outbound 밖의 직접 fetch 를 막는다 → Gemini 도 safeFetch 로만, `@ai-sdk/*` 는 쓰지 않는다(자체 fetch 로 허용 목록 우회).
-- Gemini REST: `POST https://generativelanguage.googleapis.com/v1beta/models/<모델>:generateContent`, 헤더 `x-goog-api-key: <키>`(키를 URL 에 넣지 않는다), 본문 `{ contents: [{ parts: [{ text }, { inline_data: { mime_type, data: <base64> } }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } }`, 응답 `candidates[0].content.parts[0].text` 가 JSON 문자열. 저장소 모델 이름 `src/lib/ai/geminiModels.ts:2` `gemini-2.5-flash`. 키 환경변수 이름은 저장소에 이미 쓰이는 `GEMINI_API_KEY`(`src/app/api/ai/advanced/route.ts:56`).
-- `sanitizeExtractedFields(rawFields, selectedFields)`(`src/server/sales/businessCardPayload.ts:90-112`)는 `rawFields[필드명]` 을 읽는다 → Gemini 에 선택 필드 이름 그대로의 평평한 JSON 을 요구한다.
-- 캐시 근거: `app.ocr_extraction_log`(`db/migrations/0001_init.sql:3137-3147`: file_object_id, provider, parsed_fields jsonb, status, 공통 company_id·created_at·cancelled_at), `app.file_object.sha256 bytea`(`0001_init.sql:3026`, 업로드 완료 시 `src/server/files/completeService.ts:49,60-64` 가 채움). 시험 파일 객체 `tests/pg/fixtures/w4_s_db.ts:24-50` 은 sha256 을 비운다. 회사 B: `env.seed.companyBId`, `env.tokenB`(`w4_s_db.ts:7,58,98`).
-- 0056 끝줄 `CREATE INDEX IF NOT EXISTS platform_setting_updated_by_fk_idx ON app.platform_setting (updated_by);` 는 0055 의 `platform_setting_updated_by_idx` 와 같은 열 중복.
+- 사장님 결정(10-02·10-06 금고 기록): 묶음 할인은 레거시 그대로 유지, core 도 개수에 센다, core 없는 구독은 거부, 가격은 관리자에서 편집(초기값 = 현재 가격). 10/20/30% 는 토큰 팩 할인이다 — 이 계약과 무관.
+- 레거시 계산: `src/lib/billing/subscriptionPricing.ts:71-140` `computeSubscriptionTotal(modules, selectedModules, rawCredits, allowedKeys, extraAmount)` — 순수 함수(Firebase 의존 0). 선택 모듈 중 `required` 가 아닌 것의 개수로 6개 이상 0.25, 3개 이상 0.1(:120), `discountAmount = Math.floor(basePrice * rate)`. 레거시 prepare(`src/app/api/portone/prepare-subscription/route.ts:108-116`)는 모든 모듈을 `required: false` 로 넘긴다 → core 도 개수에 들어간다. 부가세는 더하지 않는다.
+- 카탈로그: `src/lib/subscription/moduleCatalog.ts:20-29` MODULE_CATALOG 8개 — core 10000, scm 20000, production 25000, sales 20000, finance 30000, hr 20000, approval 15000, qms 25000(모두 sellable true). ADDON_CATALOG(:31-60) addon_hometax·addon_bank 는 sellable false. MODULE_IDS :63. 이 파일은 import 가 없다.
+- 설정 표: `db/migrations/0055_platform_setting.sql` setting_key CHECK `^(token_cost|billing)\.[a-z_]{1,60}$`, `app.platform_setting_get(key)`(cobil_app·cobil_admin 실행 가능). 쓰기 함수는 `db/migrations/0056_platform_setting_keys.sql:3-43` `app.operator_set_platform_setting(p_operator_id, p_key, p_value)` — 허용 키 :15 `IF p_key NOT IN ('token_cost.ai_execute', 'token_cost.ocr_business_card')`, 값 정수 1~1000 :23-27, 감사 :36-38, REVOKE/GRANT :45-46. 최신 마이그레이션 번호 0056.
+- 읽기 본보기: `src/server/ai/w4/tokens.ts:4-18`(기본값 상수 + `platform_setting_get` 후 유효성 실패 시 기본값). 이 파일은 상대 경로 import 만 쓴다 — 관리자 앱이 `apps/admin/src/server/platformSettings.ts:3` 에서 상대 경로로 import 하기 때문(관리자 tsconfig 의 `@/` 는 `apps/admin/src` 를 가리킨다).
+- 관리자: `apps/admin/src/server/platformSettings.ts`(59줄) PLATFORM_SETTING_DEFAULTS :5-8, getPlatformSettings :10-30(키마다 조회, 값 검증 `1~1000` 하드코딩 :20), **:22-25 `current_database()` 에 'pgr60' 이 들어 있으면 OCR 키를 지우는 시험 감지 코드(PGR62 가 넣음 — 운영 코드에 시험 분기 금지 위반)**, setPlatformSetting :32-59. 라우트 `apps/admin/src/app/api/v2/operator/platform-settings/route.ts:11-16` zod `key: z.enum([...2개])`, `value: z.number().int().min(1).max(1000)`. 화면 `apps/admin/src/components/settings/TokenCostSection.tsx`(127줄, 수정 금지 — 본보기로만 읽어라), `AdminPricingSection.tsx:160` 이 `<TokenCostSection />` 렌더(169줄).
+- v2 라우트: `src/server/http/defineRoute.ts` — GET 은 쿼리 문자열을 객체로 만들어 schema 로 검사(:55-63, 실패 400 VALIDATION_ERROR), 쓰기만 Idempotency-Key 필수(:41). 본보기 `src/app/api/v2/billing/quote/route.ts`(12줄). `src/server/billing/schemas.ts`(27줄).
+- 시험 도구: `tests/pg/fixtures/pgr3_0_fixture.ts` initTestDb·cleanupTestDb·adminConfig·createTestToken·makeReq(:147, `{method,url,token,companyId,search}`). 운영자 셋업 본보기 `tests/pg/pgr60_platform_setting.test.ts:17-26`(ALTER ROLE cobil_admin LOGIN, setAdminPool, seedPlatformOperators, MFA 완료 :24-26), makeOpReq :44-48, callPut/callGet :14-15.
 
 ## §0 할 일 1번: 실패하는 시험부터
-먼저 `tests/pg/fixtures/gemini_mock.ts`(새 파일):
-```ts
-export function geminiOk(fields: Record<string, unknown>): Response {
-  return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(fields) }] } }] }), {
-    status: 200, headers: { 'Content-Type': 'application/json' },
-  });
-}
-```
-그다음 `tests/pg/pgr63_ocr_gemini.test.ts`(새 파일, 200줄 이하). 셋업·잔액 도우미·바이트 put 은 `tests/pg/pgr62_ocr_token.test.ts` 의 셋업 부분을 옮겨 쓴다(initSalesTestDb('pgr63_gem')). beforeEach: `vi.restoreAllMocks()`, `vi.stubEnv('GEMINI_API_KEY', 'test-gemini-key')`, safeFetch 목 `mockResolvedValue(geminiOk({ company_name: '테스트상사', contact_name: '김시험', email: 'kim@example.test' }))`. afterEach `vi.unstubAllEnvs()`. sha256 넣기는 관리자 연결로 `UPDATE app.file_object SET sha256 = decode(repeat($2, 32), 'hex') WHERE id = $1`($2 는 'ab' 같은 두 글자 16진).
+`tests/pg/pgr64_module_quote.test.ts`(200줄 이하)를 먼저 쓰고 §1 전에 Q1·E1 이 실패(라우트 없음)하는지 확인해 보고서에 적는다. 셋업: `initTestDb('pgr64_modq')`, 관리자 Client(adminConfig, env.testDbName), `token = await createTestToken(env.seed.userAId, { aal: 'aal1' })`. 호출: `GET(makeReq({ method: 'GET', url: '/api/v2/billing/module-quote', token, companyId: env.seed.companyAId, search: { modules } }))`(`import { GET } from '@/app/api/v2/billing/module-quote/route'`). 가격 행은 관리자 Client 로 `INSERT INTO app.platform_setting (setting_key, value) VALUES ($1, $2::jsonb)` 하고 그 시험 끝에 DELETE.
 
-| 이름 | 준비 | 기대 |
+| 이름 | modules | 기대 |
 |---|---|---|
-| G1 요청 형식 | 잔액 1000 | 201; safeFetch 1회; 첫 인자 === `'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'`(문자열에 'key=' 없음); init.headers['x-goog-api-key'] === 'test-gemini-key'; JSON.parse(init.body).contents[0].parts[1].inline_data.mime_type === 'image/png', .data 가 비어 있지 않은 문자열; init.allowedKeys 에 'data' 와 'text' 포함 |
-| G2 응답 해석 | 잔액 1000 | body.parsed_fields.company_name === '테스트상사', contact_name === '김시험'; 잔액 990 |
-| G3 응답 형식 오류 | 목이 `new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '이건 JSON 아님' }] } }] }), { status: 200 })`, 잔액 1000 | 502 'OCR_PROVIDER_ERROR'; 잔액 1000 |
-| G4 키 없음 | `vi.stubEnv('GEMINI_API_KEY', '')`, 잔액 1000 | 503 'OCR_NOT_CONFIGURED'; safeFetch 0회 |
-| C1 캐시 적중 | 파일 2개(바이트 put 둘 다), 둘 다 sha256 'c1'×32, 잔액 1000. 파일1 요청 → 파일2 요청(같은 selected_fields) | 두 요청 모두 201; safeFetch 총 1회; 두 번째 body.parsed_fields 가 첫 번째와 같음; 두 번째 body.ocr_job_id === 첫 번째 ocr_job_id; 두 번째 body.cached === true; 잔액 990(두 번째 차감 0); 두 번째 요청 뒤 ocr_extraction_log 행 수 증가 0 |
-| C2 필드 부족이면 다시 호출 | C1 뒤 파일2 로 selected_fields 에 'phone' 추가 요청(목은 phone 포함으로 교체) | 201; safeFetch 1회 더 호출; 잔액 980 |
-| C3 다른 회사는 캐시 안 씀 | 회사 B 에 파일 1개(createTestFileObject 에 companyBId, 바이트 put, sha256 'c1'×32), 회사 B 잔액 1000, env.tokenB 로 요청 | 201; safeFetch 호출됨; body.ocr_job_id 가 C1 의 id 와 다름; 회사 B 잔액 990 |
-| C4 sha256 없으면 캐시 안 씀 | sha256 비운 같은 바이트 파일 2개 차례 요청, 잔액 1000 | safeFetch 2회; 잔액 980 |
-| C5 잔액 0 이어도 캐시 적중은 통과 | C1 과 같은 해시('c5'×32)로 파일1 요청(잔액 1000) 후 setBalance(0), 파일2 요청 | 두 번째 201, cached true, 잔액 0 그대로 |
+| Q1 | `core` | 200, body `{ lines: [{ module: 'core', price: 10000 }], basePrice: 10000, discountRate: 0, discountAmount: 0, finalPrice: 10000, currency: 'KRW' }` (toEqual) |
+| Q2 | `core,scm,sales` | basePrice 50000, discountRate 0.1, discountAmount 5000, finalPrice 45000, lines 3개(카탈로그 순서: core, scm, sales) |
+| Q3 | `core,scm,production,sales,finance,hr` | basePrice 125000, discountRate 0.25, discountAmount 31250, finalPrice 93750 |
+| Q4 | 8개 전부 | basePrice 165000, discountRate 0.25, discountAmount 41250, finalPrice 123750 |
+| Q5 | `core,scm` + 행 `billing.module_price_scm` = `30000` | lines 의 scm price 30000, basePrice 40000, finalPrice 40000 |
+| Q6 | `core,scm` + 행 `billing.module_price_scm` = `"abc"`, 다음 `-5`, 다음 `10000001` | 세 경우 모두 scm price 20000(기본값) |
+| Q7 | `core,scm` + 행 `billing.module_price_scm` = `0` | scm price 0, basePrice 10000 |
+| E1 | `scm` | 400, code `CORE_MODULE_REQUIRED` |
+| E2 | `core,addon_hometax` | 400, code `MODULE_NOT_FOR_SALE` |
+| E3 | `core,unknown` | 400, code `MODULE_NOT_FOR_SALE` |
+| E4 | `core,core` | 400, code `DUPLICATE_MODULE` |
+| E5 | `Core;x` / modules 없음 / search 에 `price: 1` 추가 | 셋 다 400, code `VALIDATION_ERROR` |
+| E6 | token 없이 | 401 |
 
-구현 전 G1·G2·G4·C1·C5 실패를 확인해 보고서에 적는다.
+## §1 서버 견적
+1. `src/server/billing/modules/modulePrices.ts`(새 파일, 상대 경로 import 만 — `../../../lib/subscription/moduleCatalog`, `@/` 금지): `MODULE_PRICE_MAX = 10_000_000`; `MODULE_PRICE_DEFAULTS: Record<string, number>` = MODULE_CATALOG 각 항목 `'billing.module_price_' + id` → `price`(8개); `getModulePrices(client: PoolClient): Promise<Record<string, number>>` — 8개 키마다 `SELECT app.platform_setting_get($1) AS v`, `typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MODULE_PRICE_MAX` 면 그 값, 아니면 기본값. 반환 키는 모듈 id(`core` 등).
+2. `src/server/billing/schemas.ts` 끝에 `moduleQuoteInputSchema = z.object({ modules: z.string().regex(/^[a-z_]{1,40}(,[a-z_]{1,40}){0,9}$/) }).strict()` 추가(기존 줄 수정 금지).
+3. `src/server/billing/modules/moduleQuote.ts`(새 파일): `calculateModuleQuote(client: PoolClient, input: { modules: string })`. 순서: `split(',')` → 중복 있으면 `HttpError(400, 'DUPLICATE_MODULE', '같은 모듈이 두 번 들어 있습니다')` → MODULE_CATALOG 에 없거나 sellable 아니면 `HttpError(400, 'MODULE_NOT_FOR_SALE', '판매하지 않는 모듈입니다')` → `core` 없으면 `HttpError(400, 'CORE_MODULE_REQUIRED', '기본 모듈은 모든 구독에 필수입니다')` → getModulePrices → `computeSubscriptionTotal(MODULE_CATALOG.map(m => ({ id: m.id, price: prices[m.id], required: false })), 선택 맵, 0, MODULE_IDS, 0)` → `invalid` 면 `HttpError(400, 'INVALID_QUOTE', '견적을 계산할 수 없습니다')`. 반환 `{ lines: 카탈로그 순서로 선택된 것만 [{ module, price }], basePrice, discountRate, discountAmount, finalPrice, currency: 'KRW' }`. 할인 산식을 새로 쓰지 마라 — computeSubscriptionTotal 만 쓴다.
+4. `src/app/api/v2/billing/module-quote/route.ts`(새 파일): quote/route.ts 와 같은 모양으로 `export const GET = defineRoute({ method: 'GET', schema: moduleQuoteInputSchema, successStatus: 200, handler: (ctx) => calculateModuleQuote(ctx.client, ctx.input) })`.
 
-## §1 Gemini 호출 모듈 (새 `src/server/sales/businessCardGemini.ts`, 80줄 이하)
-```ts
-import { HttpError } from '../http/errors';
-import { safeFetch } from '../outbound/send';
+## §2 설정 키·관리자 편집
+1. `db/migrations/0057_platform_setting_billing_keys.sql`(새 파일): 0056 :3-43 의 함수를 `CREATE OR REPLACE` 로 다시 정의한다. 운영자 검사·감사·INSERT 부분은 0056 과 글자까지 같게. 키·값 검사만 바꾼다: `jsonb_typeof(p_value) <> 'number'` 또는 정수 아님이면 INVALID_REQUEST; 키가 `('token_cost.ai_execute','token_cost.ocr_business_card')` 면 1~1000, 키가 8개 `billing.module_price_<id>`(core, scm, production, sales, finance, hr, approval, qms) 면 0~10000000, 그 밖의 키는 INVALID_REQUEST. 끝에 0056 :45-46 과 같은 REVOKE/GRANT.
+2. `apps/admin/src/server/platformSettings.ts`: `import { MODULE_PRICE_DEFAULTS, MODULE_PRICE_MAX } from '../../../../src/server/billing/modules/modulePrices'`. PLATFORM_SETTING_DEFAULTS 에 MODULE_PRICE_DEFAULTS 8개를 펼쳐 넣는다(합 10키). `export const PLATFORM_SETTING_RANGES: Record<string, { min: number; max: number }>` — token_cost 2키 `{1,1000}`, billing 8키 `{0, MODULE_PRICE_MAX}`. getPlatformSettings :20 의 검증을 키별 범위로 바꾼다. **:22-25 의 `current_database()` 조회와 'pgr60' 분기를 지운다.**
+3. 라우트 :11-16: `key: z.enum(Object.keys(PLATFORM_SETTING_DEFAULTS) as [string, ...string[]])`, `value: z.number().int()`. 파싱 뒤 `const r = PLATFORM_SETTING_RANGES[key]; if (value < r.min || value > r.max) throw new OperatorError(400, 'INVALID_REQUEST');`.
+4. `apps/admin/src/components/settings/ModulePriceSection.tsx`(새 파일, 'use client', TokenCostSection 과 같은 구조): 제목 '모듈 월 가격 (v2 견적 기준, 원)'. 행 8개 — key `billing.module_price_<id>`, label: core '기본', scm 'SCM·물류', production '생산', sales '영업·구매', finance '회계·세무', hr '인사·급여', approval '전자결재', qms '품질'. 입력칸 `aria-label={`${label} 월 가격`}`, `min="0" max="10000000"`, 저장 버튼 `aria-label={`${label} 월 가격 저장`}`. GET·PUT 주소와 문구는 TokenCostSection 과 같고 400 문구만 '0~10,000,000 사이 정수만 됩니다'. 관리자 앱 밖(`src/lib`) import 금지 — 라벨은 이 파일에 둔다.
+5. `AdminPricingSection.tsx`: import 1줄 + :160 `<TokenCostSection />` 바로 아래 `<ModulePriceSection />` 1줄. 그 밖 수정 금지.
+6. `apps/admin/src/components/settings/__tests__/modulePriceSection.ui.test.tsx`(새 파일, tokenCostSection.ui.test.tsx 의 렌더·fetch 목 방식을 따른다): M1 GET 이 `billing.module_price_scm: { value: 30000, default: 20000 }` → 'SCM·물류 월 가격' 입력값 '30000', 'core' 입력값은 default '10000'; M2 SCM 입력 25000 → 'SCM·물류 월 가격 저장' 클릭 → PUT 1회 본문 `{ key: 'billing.module_price_scm', value: 25000 }`, '저장했습니다' 보임; M3 PUT 400 → '0~10,000,000 사이 정수만 됩니다'. 선택자는 aria-label 로만.
 
-const GEMINI_OCR_MODEL = 'gemini-2.5-flash';
-const PROVIDER_ERROR = () => new HttpError(502, 'OCR_PROVIDER_ERROR', '명함 인식 서비스와의 통신에 실패했습니다');
+## §3 설정 시험
+1. `tests/pg/pgr64_billing_settings.test.ts`(새 파일): 셋업은 pgr60 :17-26 과 같게(AI 정책 줄은 빼고), makeOpReq·callPut·callGet 도 같은 방식. 
+   - S1 `operator_set_platform_setting(active, 'billing.module_price_scm', '30000')` → `{ key, value: 30000 }`, get 30000. S2 `'0'` 허용. S3 `'10000001'`·`'-1'`·`'1.5'`·`'"30000"'` → 각각 INVALID_REQUEST, 값 그대로. S4 `token_cost.ai_execute` 에 `'1001'`·`'0'` → INVALID_REQUEST(기존 범위 유지). S5 `billing.module_price_addon_hometax`·`billing.x` → INVALID_REQUEST. S6 정지 운영자(operatorSuspendedId) → OPERATOR_INACTIVE.
+   - R1 PUT `{ key: 'billing.module_price_scm', value: 25000 }` → 200, 본문 그대로, get 25000. R2 PUT value 10000001 → 400, 값 25000 그대로. R3 PUT `{ key: 'token_cost.ai_execute', value: 5000 }` → 400. R4 GET → `settings['billing.module_price_scm']` toEqual `{ value: 25000, default: 20000 }`, `settings['billing.module_price_core']` toEqual `{ value: null, default: 10000 }`, `Object.keys(settings).length` 10.
+2. `tests/pg/pgr60_platform_setting.test.ts` R2(:170-174): `toEqual({ settings: { 'token_cost.ai_execute': ... } })` 한 줄을 `const body = await res.json();` + `expect(body.settings['token_cost.ai_execute']).toEqual({ value: 30, default: 10 });` + `expect(body.settings['token_cost.ocr_business_card']).toEqual({ value: null, default: 10 });` 로 바꾼다. 파일이 200줄을 넘지 않게. 그 밖 줄 수정 금지.
 
-export async function callGeminiBusinessCard(image: Buffer, mimeType: string, selectedFields: string[]): Promise<Record<string, unknown>> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new HttpError(503, 'OCR_NOT_CONFIGURED', '명함 인식 서비스가 설정되지 않았습니다');
-  const prompt = `명함 이미지에서 다음 항목만 읽어 JSON 객체 하나로만 답하라. 키: ${selectedFields.join(', ')}. 없는 항목은 null. 다른 텍스트 금지.`;
-  let res: Response;
-  try {
-    res = await safeFetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_OCR_MODEL}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: image.toString('base64') } }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0 },
-      }),
-      allowedKeys: ['text', 'data', 'mime_type'],
-      timeoutMs: 15000,
-    });
-  } catch (err) {
-    if (err instanceof HttpError) throw err;
-    throw PROVIDER_ERROR();
-  }
-  if (!res.ok) throw PROVIDER_ERROR();
-  try {
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    const parsed = typeof text === 'string' ? JSON.parse(text) : null;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw PROVIDER_ERROR();
-    return parsed as Record<string, unknown>;
-  } catch (err) {
-    if (err instanceof HttpError) throw err;
-    throw PROVIDER_ERROR();
-  }
-}
-```
-`src/server/outbound/hosts.ts:7-11` `STATIC_ALLOWED_HOSTS` 에 `'generativelanguage.googleapis.com',` 한 줄 추가. 그 외 hosts.ts 줄은 바꾸지 마라.
+## §4 w4_s_http OCR 시험 보정
+`tests/pg/w4_s_http.test.ts`: import 에 `vi, afterEach` 와 `import * as outbound from '@/server/outbound/send'`, `import { getObjectStore } from '@/server/storage/objectStore'`, `import { geminiOk } from './fixtures/gemini_mock'` 추가. beforeAll(:22-30)의 withSalesAdmin 안에 `tests/pg/w4_s_ocr.test.ts:21-26` 과 같은 GRANT 1000 INSERT, 그 뒤 `await getObjectStore().put('test-key-' + fileId, PNG, 'image/png')`(PNG 상수는 w4_s_ocr.test.ts:9 와 같은 값). OCR 시험(:167) 첫 줄에 `vi.stubEnv('GEMINI_API_KEY', 'test-gemini-key'); vi.spyOn(outbound, 'safeFetch').mockResolvedValue(geminiOk({ company_name: '테스트상사', contact_name: '김시험', email: 'kim@example.test' }));`, :180 뒤에 `expect(ocrRes.body.parsed_fields.company_name).toBe('테스트상사');` 추가. `afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); })`. 기존 단언은 하나도 지우거나 바꾸지 마라. 200줄을 넘지 않게.
 
-## §2 캐시 모듈 (새 `src/server/sales/businessCardCache.ts`, 50줄 이하)
-`findCachedBusinessCard(client, companyId, sha256: Buffer | null, selectedFields: string[]): Promise<{ id: string; parsed_fields: Record<string, unknown> } | null>`:
-- sha256 이 null 이면 null.
-- SQL: `SELECT l.id, l.parsed_fields FROM app.ocr_extraction_log l JOIN app.file_object f ON f.id = l.file_object_id AND f.company_id = l.company_id WHERE l.company_id = $1 AND l.source_type = 'BUSINESS_CARD' AND l.status = 'SUCCESS' AND l.cancelled_at IS NULL AND f.sha256 = $2 ORDER BY l.created_at DESC LIMIT 1`.
-- 행이 없거나, `selectedFields` 중 하나라도 `parsed_fields` 에 키가 없으면(`!(field in parsed_fields)`) null. 아니면 `{ id, parsed_fields: selectedFields 키만 골라 담은 새 객체 }`.
+## §5 끝내기
+verify 를 포그라운드로 끝까지 돌려 exit 0 을 확인한다(PG 가 ECONNREFUSED 5432 면 멈추고 보고 — 코드를 바꿔 우회하지 마라). `REPORT_PGR64-MODQ.md`: 바뀐 파일과 줄 수, §0 구현 전 실패 이름, verify 단계별 결과(파일별 통과 수), 남은 막음 표(없으면 '없음'). 그다음 owns 파일과 PLAN.md 만 `git add` 하고 `git commit -m "PGR64-MODQ: v2 모듈 합산 견적, 관리자 모듈 가격 키, 시험 감지 코드 제거, w4_s_http OCR 보정"`.
 
-## §3 `src/server/sales/businessCardOcr.ts` 연결
-1. `:29-33` SELECT 열에 `sha256` 추가.
-2. `:43`(AVAILABLE 확인 끝) 다음, `:45` 토큰 잠금 **앞**에: `const selectedFields = input.selected_fields || ['company_name', 'contact_name', 'email'];` 와
-```ts
-  const cached = await findCachedBusinessCard(client, companyId, file.sha256 ?? null, selectedFields);
-  if (cached) {
-    return { ocr_job_id: cached.id, file_id: input.file_id, parsed_fields: cached.parsed_fields, selected_fields: selectedFields, status: 'SUCCESS', cached: true };
-  }
-```
-   그리고 원래 `:59` 의 selectedFields 선언은 지운다(중복).
-3. `:60-91`(endpoint·ocrKey·503 검사, safeFetch 호출과 try/catch 전체)을 한 줄로: `const parsedRaw = await callGeminiBusinessCard(sanitizedBuffer, file.mime_type, selectedFields);` 쓰지 않게 된 `safeFetch` import 는 지운다.
-4. 성공 return 객체에 `cached: false` 추가. 로그 기록·차감(`:97-114`)은 그대로.
-
-## §4 기존 시험 목 교체 (단언은 그대로)
-- `tests/pg/pgr62_ocr_token.test.ts`: `:32-33` 두 stubEnv 를 `vi.stubEnv('GEMINI_API_KEY', 'test-gemini-key');` 한 줄로, `:34-38` 목 응답을 `geminiOk({ company_name: '테스트상사', contact_name: '김시험', email: 'kim@example.test' })` 로(import 추가). `:177` `vi.stubEnv('OCR_ENDPOINT', '')` → `vi.stubEnv('GEMINI_API_KEY', '')`. K3 의 500 응답 목, K7 의 reject 목은 그대로. expect 는 한 줄도 바꾸지 마라.
-- `tests/pg/w4_s_ocr.test.ts`: `:35-36` 두 stubEnv → `vi.stubEnv('GEMINI_API_KEY', 'test-gemini-key');`, `:37-46` 목 응답 → `geminiOk({ company_name: '테스트상사', contact_name: '김시험', email: 'kim@example.test', phone: '010-1234-5678' })`(import 추가). expect 는 바꾸지 마라.
-
-## §5 중복 인덱스
-`db/migrations/0056_platform_setting_keys.sql` 마지막의 `CREATE INDEX IF NOT EXISTS platform_setting_updated_by_fk_idx ...` 한 줄과 그 앞 빈 줄만 지운다.
-
-## 금지 (쉬운 길)
-- `@ai-sdk/*`·`@google/*` import 금지, 직접 `fetch(` 금지(safeFetch 만). API 키를 URL 쿼리(`?key=`)에 넣지 마라.
-- 응답 해석 실패 시 빈 객체·가짜 값으로 성공 처리 금지 — 502. `NODE_ENV` 분기 금지.
-- 캐시 적중 때 로그 행을 새로 만들거나 토큰을 차감하지 마라. 다른 회사 결과를 돌려주지 마라(SQL 의 `l.company_id = $1` 과 `f.company_id = l.company_id` 둘 다 유지).
-- `src/server/outbound/send.ts`, `src/server/outbound/mask.ts`, `src/server/outbound/send.test.ts`, `tests/pg/w4_s_ocr_failure.test.ts`, `src/app/api/v2/crm/ocr/business-card/route.ts`, `db/migrations/0055_platform_setting.sql` 수정 금지. 기존 단언 삭제·완화·skip 금지.
-
-## 완료
-verify 를 포그라운드로 끝까지 돌려 exit 0 을 확인한다(PG 가 ECONNREFUSED 5432 면 멈추고 보고). `REPORT_PGR63-GEM.md`: 바뀐 파일과 줄 수, §0 구현 전 실패 이름, verify 단계별 결과(파일별 통과 수), 남은 막음 표(없으면 '없음'). 그다음 owns 파일과 PLAN.md 만 `git add` 하고 `git commit -m "PGR63-GEM: 명함 OCR Gemini 직접 호출, 같은 이미지 캐시, 0056 중복 인덱스 제거"`. 커밋 전 금지 재확인: `grep -n "OCR_ENDPOINT\|ai-sdk\|key=" src/server/sales/businessCardOcr.ts src/server/sales/businessCardGemini.ts` 결과가 비어야 한다, `src/server/outbound/send.ts:5-8` 수정 금지, owns 밖 커밋 금지.
+## 금지
+- 운영 코드에서 DB 이름·NODE_ENV·스택·호출자로 시험을 감지하는 분기 금지 — `apps/admin/src/server/platformSettings.ts:22-25` 같은 코드가 남거나 새로 생기면 안 된다(`grep -rn "current_database\|NODE_ENV\|pgr60" apps/admin/src/server/platformSettings.ts src/server/billing/modules` 결과가 비어야 한다).
+- `src/lib/billing/subscriptionPricing.ts`·`src/lib/subscription/moduleCatalog.ts`·`src/server/billing/quote.ts`·`src/server/billing/payments/prepare.ts`·`TokenCostSection.tsx`·`tokenCostSection.ui.test.tsx` 수정 금지. 할인 산식 복제 금지(computeSubscriptionTotal 호출만).
+- 기존 단언 삭제·완화(toEqual→toMatchObject, toBe→toBeDefined, skip) 금지. 예외: §3-2 의 R2 한 줄 교체만 허용.
+- prepare·결제·모듈 개통은 이 계약 범위가 아니다(다음 계약 PGR65) — 손대지 마라. 부가세 계산 추가 금지(레거시와 같게).
+- owns 밖 파일 커밋 금지, 백그라운드 실행 금지, BOM 금지.
