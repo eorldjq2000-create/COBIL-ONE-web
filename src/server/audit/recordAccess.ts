@@ -17,3 +17,11 @@ export async function recordAccessIfPersonal(
     resourceId,
   ]);
 }
+
+export async function recordDownload(
+  client: PoolClient,
+  resourceType: string,
+  resourceId: string
+): Promise<void> {
+  await client.query('SELECT app.record_access($1, $2, $3)', ['DOWNLOAD', resourceType, resourceId]);
+}
