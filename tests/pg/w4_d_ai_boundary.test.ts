@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import crypto from 'node:crypto';
 import * as outbound from '@/server/outbound';
 import { initKpiEnv, closeKpiEnv, type KpiEnv } from './fixtures/pgr7_kpi_env';
 import { executeAi } from '@/server/ai/w4/execute';
@@ -11,6 +12,11 @@ describe('W4 AI Boundary & Policy Guard Tests (PG)', () => {
 
   beforeAll(async () => {
     env = await initKpiEnv();
+    await env.db.query(
+      `INSERT INTO app.token_ledger (id, company_id, event_type, amount, source_type, source_id, idempotency_key)
+       VALUES ($1, $2, 'GRANT', 100000, 'ADMIN', $3, $4)`,
+      [crypto.randomUUID(), env.seed.companyAId, crypto.randomUUID(), `grant-${crypto.randomUUID()}`]
+    );
   });
 
   afterAll(async () => {
