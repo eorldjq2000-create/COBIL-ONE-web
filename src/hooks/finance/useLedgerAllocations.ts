@@ -2,13 +2,14 @@
 
 import { useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { v2Fetch } from '@/lib/v2/client';
 import type { LedgerSide } from '@/services/finance/ledgerQuery';
 import type { SuggestionResult } from '@/services/finance/ledgerSuggest';
 import type { LedgerAgingResult } from '@/services/finance/ledgerAging';
 
 export function useLedgerAllocations() {
   const { appUser } = useAuth();
-  const companyCode = appUser?.company_code;
+  const company_code = appUser?.company_code || undefined;
 
   const [suggestions, setSuggestions] = useState<SuggestionResult | null>(null);
   const [agingData, setAgingData] = useState<LedgerAgingResult | null>(null);
@@ -38,37 +39,29 @@ export function useLedgerAllocations() {
   }, []);
 
   const applyAllocations = useCallback(async (
-    side: LedgerSide,
-    pairs: Array<{ debit_ref: string; credit_ref: string; amount: number }>,
+    sideOrPairs: LedgerSide | Array<any>,
+    maybePairs?: Array<any>,
     explicitCompanyId?: string
   ) => {
     setApplyingAllocations(true);
     setError(null);
     try {
-      const targetCompany = explicitCompanyId || companyCode;
+      const pairs: Array<any> = Array.isArray(sideOrPairs) ? sideOrPairs : (maybePairs || []);
+      const targetExplicitCompany = Array.isArray(sideOrPairs) ? (maybePairs as unknown as string) : explicitCompanyId;
+      const targetCompany = (targetExplicitCompany || company_code) || undefined;
       const key = `alloc-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': key,
-      };
-      if (targetCompany) {
-        headers['x-company-id'] = targetCompany;
-      }
       const allocations = pairs.map(p => ({
-        debit_journal_line_id: (p as any).debit_journal_line_id || p.debit_ref,
-        credit_journal_line_id: (p as any).credit_journal_line_id || p.credit_ref,
+        debit_journal_line_id: p.debit_journal_line_id || p.debit_ref,
+        credit_journal_line_id: p.credit_journal_line_id || p.credit_ref,
         amount_krw: String(Math.round(p.amount)),
       }));
 
-      const res = await fetch('/api/v2/engines/openitem/run', {
+      const data = await v2Fetch('/api/v2/engines/openitem/run', {
         method: 'POST',
-        headers,
-        body: JSON.stringify({
-          allocations,
-        }),
+        headers: { 'Idempotency-Key': key },
+        body: JSON.stringify({ allocations }),
+        companyId: targetCompany,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '반제 처리에 실패했습니다.');
       return data;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '반제 처리 실패';
@@ -77,14 +70,12 @@ export function useLedgerAllocations() {
     } finally {
       setApplyingAllocations(false);
     }
-  }, [companyCode]);
+  }, [company_code]);
 
   const voidAllocation = useCallback(async (allocationId: string, reason: string) => {
     setVoidingAllocation(true);
     setError(null);
     try {
-      // NOTE: v2 openitem allocation void/cancel API endpoint is currently absent on the server.
-      // Falls back to existing endpoint until /api/v2/engines/openitem/[id]/cancel is implemented.
       const res = await fetch(`/api/finance/ledger/allocations/${encodeURIComponent(allocationId)}/void`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -106,17 +97,11 @@ export function useLedgerAllocations() {
     setLoadingAging(true);
     setError(null);
     try {
-      const targetCompany = explicitCompanyId || companyCode;
-      const headers: Record<string, string> = {};
-      if (targetCompany) {
-        headers['x-company-id'] = targetCompany;
-      }
+      const targetCompany = (explicitCompanyId || company_code) || undefined;
       const query = clientId ? `&party_id=${encodeURIComponent(clientId)}` : '';
-      const res = await fetch(`/api/v2/engines/openitem/aging?ledger_side=${side}${query}`, {
-        headers,
+      const data: any = await v2Fetch(`/api/v2/engines/openitem/aging?ledger_side=${side}${query}`, {
+        companyId: targetCompany,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '연령 분석을 불러오지 못했습니다.');
 
       let resultData: LedgerAgingResult;
       if (Array.isArray(data.rows)) {
@@ -177,7 +162,7 @@ export function useLedgerAllocations() {
     } finally {
       setLoadingAging(false);
     }
-  }, [companyCode]);
+  }, [company_code]);
 
   return {
     suggestions,
