@@ -25,7 +25,7 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
   const serviceCredits = appUser?.serviceCredits ?? 0;
 
   const trialDaysLeft = useMemo(() => {
-    const endVal = appUser?.subscription_end_date || serverRights?.subscription?.ends_on;
+    const endVal = appUser?.subscription_end_date || serverRights?.subscription?.endsOn;
     if (!endVal) return 14;
     try {
       const expireDate = typeof endVal === 'string'
@@ -38,7 +38,7 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
     } catch {
       return 14;
     }
-  }, [appUser?.subscription_end_date, serverRights?.subscription?.ends_on]);
+  }, [appUser?.subscription_end_date, serverRights?.subscription?.endsOn]);
 
   useEffect(() => {
     let active = true;

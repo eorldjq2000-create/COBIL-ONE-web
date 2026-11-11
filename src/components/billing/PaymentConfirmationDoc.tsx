@@ -26,7 +26,7 @@ export function PaymentConfirmationDoc({
 
   const paidAt = payment.paid_at || payment.created_at;
   const isBusiness = payment.buyer_type === 'BUSINESS';
-  const amount = Number(payment.amount || 0);
+  const amount = Number(payment.amount_krw ?? payment.amount ?? 0);
   const supplyPrice = Math.round(amount / 1.1);
   const vat = amount - supplyPrice;
 
