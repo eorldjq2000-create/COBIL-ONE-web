@@ -9,6 +9,7 @@ export const payResources: ResourceDef[] = [
     table: 'payment',
     resourceType: 'payment',
     readOnly: true,
+    hiddenColumns: ['quote_snapshot'],
     createSchema: z
       .object({
         subscription_invoice_id: uuid().optional().nullable(),
