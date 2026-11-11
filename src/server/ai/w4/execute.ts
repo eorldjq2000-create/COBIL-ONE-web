@@ -5,6 +5,7 @@ import type { ExecuteAiInput, ExecuteAiOutput } from './types';
 import { getEffectiveAiPolicy, assertAiExecutionAllowed } from './policy';
 import { redactPrompt, containsProhibitedRawPii } from './redact';
 import { recordAiUsage } from './usage';
+import { lockAndAssertTokens, debitAiTokens } from './tokens';
 
 function sanitizeOutput(text: string): string {
   return text.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
@@ -30,6 +31,8 @@ export async function executeAi(
   }
 
   const { sanitizedPrompt, redactionSummary } = redactPrompt(input.prompt);
+
+  await lockAndAssertTokens(client, companyId);
 
   const insertInteraction = await client.query(
     `INSERT INTO app.ai_interaction (
@@ -100,6 +103,8 @@ export async function executeAi(
     `UPDATE app.ai_interaction SET status = 'COMPLETED', updated_at = clock_timestamp() WHERE id = $1`,
     [interactionId]
   );
+
+  await debitAiTokens(client, companyId, memberId, interactionId);
 
   await recordAiUsage(client, companyId, {
     interactionId,
