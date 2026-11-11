@@ -1,6 +1,7 @@
 ---
 intent: "PGR67-BILLNOTI: 결제 실패·자동결제 가격 인상 중단·환불 완료를 고객 알림함에 넣는다(지금은 outbox 에 쌓이기만 하고 아무도 못 본다)"
 risk: medium
+bundle: "결제 트랜잭션에 DB 트리거를 거는 변경이라 단독 검수 필요, 함께 묶을 계약은 모두 사장님 결정 대기(PGR65·토큰 구매)"
 owns:
   - db/migrations/0059_billing_notification_trigger.sql
   - src/server/groupware/w4/notifications.ts
