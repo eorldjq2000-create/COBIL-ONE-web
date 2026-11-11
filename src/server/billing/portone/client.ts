@@ -1,5 +1,5 @@
-import { safeFetch } from '@/server/outbound';
-import { HttpError } from '@/server/http/errors';
+import { safeFetch } from '../../outbound';
+import { HttpError } from '../../http/errors';
 
 const PORTONE_BASE_URL = 'https://api.portone.io';
 
@@ -62,4 +62,70 @@ export async function cancelPortOnePayment(paymentId: string, reason: string): P
     throw new HttpError(502, 'PORTONE_CANCEL_FAILED', '포트원 결제 취소에 실패했습니다');
   }
   if (!res.ok) throw new HttpError(502, 'PORTONE_CANCEL_FAILED', '포트원 결제 취소에 실패했습니다');
+}
+
+export type PortOneCancelResult =
+  | { kind: 'SUCCEEDED'; cancellationId: string | null }
+  | { kind: 'REJECTED'; code: string }
+  | { kind: 'UNKNOWN'; code: string };
+
+export async function cancelPortOnePaymentResult(
+  paymentId: string,
+  reason: string
+): Promise<PortOneCancelResult> {
+  const authHeader = getAuthHeader();
+  const url = `${PORTONE_BASE_URL}/payments/${encodeURIComponent(paymentId)}/cancel`;
+  let res: Response;
+  try {
+    res = await safeFetch(url, {
+      method: 'POST',
+      headers: { Authorization: authHeader, 'content-type': 'application/json' },
+      body: JSON.stringify({ reason }),
+      timeoutMs: 10000,
+    });
+  } catch {
+    return { kind: 'UNKNOWN', code: 'TIMEOUT_OR_NETWORK' };
+  }
+
+  if (res.status >= 500) {
+    return { kind: 'UNKNOWN', code: 'PG_5XX' };
+  }
+
+  if (res.status === 409) {
+    let body: any;
+    try {
+      body = await res.json();
+    } catch {
+      return { kind: 'UNKNOWN', code: 'CONFLICT' };
+    }
+    const code = typeof body?.type === 'string' && body.type ? body.type : 'CONFLICT';
+    return { kind: 'UNKNOWN', code };
+  }
+
+  if (res.status >= 400 && res.status < 500) {
+    let body: any;
+    try {
+      body = await res.json();
+    } catch {
+      return { kind: 'REJECTED', code: `HTTP_${res.status}` };
+    }
+    const code = typeof body?.type === 'string' && body.type ? body.type : `HTTP_${res.status}`;
+    return { kind: 'REJECTED', code };
+  }
+
+  let body: any;
+  try {
+    body = await res.json();
+  } catch {
+    return { kind: 'UNKNOWN', code: 'BAD_BODY' };
+  }
+
+  const cancellationStatus = body?.cancellation?.status;
+  if (cancellationStatus === 'SUCCEEDED') {
+    return { kind: 'SUCCEEDED', cancellationId: body.cancellation.id ?? null };
+  }
+  if (cancellationStatus === 'FAILED') {
+    return { kind: 'REJECTED', code: 'CANCELLATION_FAILED' };
+  }
+  return { kind: 'UNKNOWN', code: `CANCELLATION_${cancellationStatus ?? 'UNKNOWN'}` };
 }
