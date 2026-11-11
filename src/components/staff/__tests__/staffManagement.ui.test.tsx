@@ -74,8 +74,8 @@ describe('StaffManagement UI - H-U2 migration', () => {
       if (urlStr.includes('/api/v2/r/evaluation-cycles')) {
         return new Response(JSON.stringify({ rows: [{ id: 'cycle-001', name: '2026 H1', starts_on: '2026-01-01', ends_on: '2026-06-30', status: 'ACTIVE' }], total: 1, limit: 200, offset: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
-      if (urlStr.includes('/api/companies/branches')) {
-        return new Response(JSON.stringify({ branches: ['본사', '강남점'] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (urlStr.includes('/api/v2/me')) {
+        return new Response(JSON.stringify({ profile: { branches: [{ id: 'b1', code: 'HQ', name: '본사' }, { id: 'b2', code: 'GN', name: '강남점' }] } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       if (urlStr.includes('/api/settings/rank-permissions')) {
         return new Response(JSON.stringify({ matrix: {}, migrated: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -183,5 +183,17 @@ describe('StaffManagement UI - H-U2 migration', () => {
     expect(hrCalls.length).toBe(0);
     expect(toast.success).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledWith('부서가 삭제되었습니다.');
+  });
+
+  it('loads branches via /api/v2/me and not legacy routes', async () => {
+    render(<StaffManagement />);
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls.map(([u]: any) => String(u));
+      expect(urls.some((u: string) => u.includes('/api/v2/me'))).toBe(true);
+      const legacyCalls = urls.filter((u: string) =>
+        u === '/api/companies/branches' || u.startsWith('/api/companies/branches?') || u.startsWith('/api/v2/r/branches')
+      );
+      expect(legacyCalls.length).toBe(0);
+    });
   });
 });

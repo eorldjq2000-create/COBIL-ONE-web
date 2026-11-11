@@ -32,7 +32,7 @@ export async function executeAi(
 
   const { sanitizedPrompt, redactionSummary } = redactPrompt(input.prompt);
 
-  await lockAndAssertTokens(client, companyId);
+  const tokenCost = await lockAndAssertTokens(client, companyId);
 
   const insertInteraction = await client.query(
     `INSERT INTO app.ai_interaction (
@@ -104,7 +104,7 @@ export async function executeAi(
     [interactionId]
   );
 
-  await debitAiTokens(client, companyId, memberId, interactionId);
+  await debitAiTokens(client, companyId, memberId, interactionId, tokenCost);
 
   await recordAiUsage(client, companyId, {
     interactionId,

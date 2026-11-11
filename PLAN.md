@@ -1,76 +1,111 @@
 ---
-intent: "PGR59-FIN — 재무 훅 3개가 /api/v2 를 인증 없는 맨 fetch 로 불러 운영에서는 항상 401 이 나고, 그때마다 옛 Firestore 경로로 조용히 넘어간다. v2Fetch 로 바꿔 진짜 v2 를 쓰게 하고, 월 마감 잠금 쓰기 v2 라우트(app.module_closing_lock, 이미 회계 전표 검사가 읽는 표)를 만들어 월 마감 훅도 v2 로 옮긴다."
+intent: "PGR60-CFG — ① 운영자가 바꿀 수 있는 전역(플랫폼) 설정 표를 v2 에 만든다(0055) ② AI 호출 토큰 수를 코드 상수 대신 그 설정에서 읽는다(없으면 10) ③ 운영자 앱에 설정 조회·저장 라우트와 가격 화면 입력칸을 붙인다 ④ 묶음: 직원관리 지점 목록을 v2 /api/v2/me 로 읽고 옛 경로 폴백을 없앤다."
 risk: high
 attempt: 1
+bundle: "§4 직원관리 지점 목록(useStaffManagement.ts 1파일 + 그 시험)은 1~2파일 소형 수정이라 단독 계약 금지 규칙에 따라 이 계약에 묶는다."
 owns:
-  - src/hooks/finance/useClientLedger.ts
-  - src/hooks/finance/useLedgerAllocations.ts
-  - src/hooks/finance/useMonthLock.ts
-  - src/hooks/__tests__/fu2OpenItemAging.test.ts
-  - src/hooks/v2/pgr59FinanceHooks.test.ts
-  - src/server/finance/w4/monthLock.ts
-  - src/app/api/v2/finance/month-locks/route.ts
-  - tests/pg/pgr59_month_lock.test.ts
-  - REPORT_PGR59-FIN.md
-owns_source: "기존 파일 수정 4개(훅 3개의 fetch 를 v2Fetch 로, 기존 훅 시험 1개는 전송 목만 v2Fetch 목으로 교체), 새 파일 5개(월 마감 서버 함수, 라우트, PG 시험, 훅 시험, 보고서)."
-tests_checked: "useClientLedger·useLedgerAllocations 는 src/components/finance/ledger/LedgerTab.tsx:5-6, src/components/finance/ledger/LedgerAgingTable.tsx:6 이 쓰고, useMonthLock 은 src/app/[lang]/finance/journal-entries/components/MonthLockModal.tsx:8 이 쓴다(반환 형태 불변이라 수정 안 함). 훅 시험은 src/hooks/__tests__/fu2OpenItemAging.test.ts 하나(전역 fetch 목 + @/lib/v2/auth 의 getAccessToken 목이라 v2Fetch 로 바꾸면 깨진다 → 전송 목만 교체, owns 포함). module_closing_lock 을 읽는 서버(src/server/finance/w4/period.ts:24-28, src/server/engines/openitem/period.ts:22, src/server/engines/budget/loadBudget.ts:121)는 수정하지 않는다."
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/pgr59_month_lock.test.ts && npx vitest run -c vitest.ui.config.mts src/hooks/v2/pgr59FinanceHooks.test.ts && npx vitest run src/hooks/__tests__/fu2OpenItemAging.test.ts && node scripts/harness/line-guard.mjs && npm run lint
+  - db/migrations/0055_platform_setting.sql
+  - src/server/ai/w4/tokens.ts
+  - src/server/ai/w4/execute.ts
+  - src/server/ai/w4/outbound.test.ts
+  - tests/pg/pgr60_platform_setting.test.ts
+  - apps/admin/src/server/platformSettings.ts
+  - apps/admin/src/app/api/v2/operator/platform-settings/route.ts
+  - apps/admin/src/components/settings/TokenCostSection.tsx
+  - apps/admin/src/components/settings/AdminPricingSection.tsx
+  - apps/admin/src/components/settings/__tests__/tokenCostSection.ui.test.tsx
+  - src/hooks/useStaffManagement.ts
+  - src/components/staff/__tests__/staffManagement.ui.test.tsx
+  - REPORT_PGR60-CFG.md
+owns_source: "새 파일 7개(마이그레이션, PG 시험, 운영자 서버 함수, 운영자 라우트, 화면 섹션, 화면 시험, 보고서), 기존 수정 6개(tokens.ts 단가 읽기, execute.ts 호출 2줄, outbound.test.ts 목 분기 1개, AdminPricingSection.tsx 섹션 1줄 삽입, useStaffManagement.ts loadBranches, staffManagement.ui.test.tsx 목 교체)."
+tests_checked: "AI 실행 경로 시험: tests/pg/pgr56_ai_token_debit.test.ts, tests/pg/w4_d_ai_boundary.test.ts, src/server/ai/w4/outbound.test.ts(client.query 를 SQL 문자열로 분기하는 목). 운영자 시험: tests/pg/w4_bs2_refund.test.ts(운영자 셋업 본보기), tests/pg/w4_ad_operator_audit.test.ts. 직원관리: src/components/staff/__tests__/staffManagement.ui.test.tsx. pgr56·w4_d_ai_boundary·w4_ad_operator_audit·w4_bs2_refund 는 수정하지 않는다."
+verify: npx tsc --noEmit -p . && npx tsc --noEmit -p apps/admin && npx vitest run -c vitest.pg.config.mts tests/pg/pgr60_platform_setting.test.ts tests/pg/pgr56_ai_token_debit.test.ts tests/pg/w4_d_ai_boundary.test.ts tests/pg/w4_ad_operator_audit.test.ts tests/pg/w4_bs2_refund.test.ts && npx vitest run src/server/ai/w4/outbound.test.ts src/components/staff/__tests__/staffManagement.ui.test.tsx apps/admin/src/components/settings/__tests__/tokenCostSection.ui.test.tsx && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run lint
 open:
   - none
 ---
-# PGR59-FIN 재무 훅 v2Fetch 전환 + 월 마감 잠금 v2 라우트
+# PGR60-CFG 운영자 전역 설정(토큰 단가) + 직원관리 지점 목록 v2
+
+## 사장님 결정 (11-12)
+- AI 토큰 단가는 운영자(관리자) 화면에서 바꿀 수 있어야 한다. 값이 없으면 지금처럼 호출당 10.
+- 토큰 단가는 앞으로 기능별(OCR·세금계산서 발행 등)로 늘어난다 → 설정 키를 `token_cost.<기능>` 형식으로 둔다. 이번 계약은 `token_cost.ai_execute` 하나만 실제로 읽고 쓴다.
 
 ## 확정 사실 (클로드 조사 끝 — 다시 조사하지 마라)
-- `src/lib/v2/client.ts:47-112` v2Fetch: Bearer 토큰을 붙이고(`:65`), `companyId` 옵션을 `x-company-id` 로(`:66`), 쓰기 메서드에 Idempotency-Key 가 없으면 만든다(`:25-31`, 이미 있으면 그대로), 실패면 V2Error 를 던지고 성공이면 JSON 을 돌려준다. 호출 본보기 `src/hooks/approval/useMobileApproval.ts:60` `v2Fetch(path, { companyId: companyCode, branchId: branch })`.
-- `src/hooks/finance/useClientLedger.ts`: `:31` 맨 fetch 로 `/api/v2/engines/openitem/balances?ledger_side=` → 실패 시 `:41-47` 옛 `/api/finance/ledger` 로 넘어감. `:98` 맨 fetch `/api/v2/r/parties?limit=100` → 실패 시 `:109-115` 옛 `/api/finance/counterparties`. `:163-172` 맨 fetch POST `/api/v2/r/parties` → 실패 시 `:174-182` 옛 POST. 상세 `:58`, 더보기 `:80`, 수기 등록(`:145-152`)은 v2 서버가 없어 이번에 손대지 않는다. balances 응답 행은 `party_id, account_id, balance_krw`(문자열)뿐이고 이름이 없다(`src/server/engines/openitem/report.ts:43-94`). parties 행은 `id, party_code, legal_name, trade_name, tax_number`(`src/server/resources/domains/master.ts:40`).
-- `src/hooks/finance/useLedgerAllocations.ts`: `:63-69` 맨 fetch POST `/api/v2/engines/openitem/run`(헤더 `:50-56` 에 Idempotency-Key·x-company-id), `:115-117` 맨 fetch GET `/api/v2/engines/openitem/aging`. 제안 `:26`, 해제 `:88` 은 v2 서버가 없어 이번에 손대지 않는다.
-- `src/hooks/finance/useMonthLock.ts`: `:37` GET `/api/finance/settings/month-lock?month=`, `:63-67` POST 같은 경로 `{month, locked}`(옛 Firestore). 화면 `MonthLockModal.tsx` 는 `month, lockStatus.locked, lockStatus.locked_at, loading, error, setMonthLock` 만 읽는다.
-- 표 `app.module_closing_lock`(`db/migrations/0001_init.sql:1437-1446`): module_type CHECK ('SALES','PURCHASE','INVENTORY','PAYROLL','ACCOUNTING'), lock_year_month date, is_locked bool, locked_at, locked_by uuid, unique(company_id, module_type, lock_year_month), 공통 열 branch_id·updated_by·cancelled_at(`:124-138`). 회계 전표 검사 `src/server/finance/w4/period.ts:24-28` 이 `module_type='ACCOUNTING' AND is_locked AND lock_year_month=date_trunc('month', 날짜)` 로 읽는다 → 이 행을 쓰면 그 달 전표가 PERIOD_CLOSED 로 막힌다.
-- 범용 자원 `module-closing-locks` 는 readOnly(`src/server/resources/domains/quality_finance_accounts.ts:75-85`) → 쓰기 경로가 없다.
-- 재무 라우트 본보기 `src/app/api/v2/finance/periods/route.ts:1-6`(financeRoute, action, resourceType, schema, requireMfa, successStatus 200). PG 시험 도우미 `tests/pg/fixtures/pgr3_0_fixture.ts`: initTestDb, makeReq({method,url,token,companyId,body,search}), createTestToken(authUserId, { aal: 'aal2' }), env.seed.memberAId/userAId/companyAId, 읽기전용 회원 env.readOnlyUserAuthId(party read 만, `:113-130`).
-- 훅 시험 본보기 `src/app/[lang]/production/qc/__tests__/mrpResponse.ui.test.tsx:8-12`(vi.hoisted v2Fetch 목, AuthContext 목). `vitest.ui.config.mts:13` 이 `src/hooks/v2/**/*.test.ts` 를 jsdom 으로 잡는다.
+- v2 에 회사 무관 전역 설정 표가 없다(`app.company_setting` 은 회사별, `db/migrations/0001_init.sql:141-150`). 마지막 마이그레이션은 `db/migrations/0054_autopay.sql` → 새 파일 번호는 0055.
+- 운영자 표 `app.platform_operator`(`db/migrations/0003_platform_auth.sql:4-16`, status 'ACTIVE'). 운영자 함수 본보기 `db/migrations/0052_refund_operator.sql:16-35`(SECURITY DEFINER, `SET search_path = app, pg_temp`, 운영자 ACTIVE 아니면 `RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'OPERATOR_INACTIVE'`). 감사 함수 `app.record_operator_audit(p_operator_id uuid, p_company_id uuid, p_action text, p_succeeded boolean) RETURNS boolean`(`db/migrations/0035_operator_audit.sql:31-58`, company_id NULL 허용, action 형식 `^[A-Z][A-Z0-9_]{0,79}$`), false 면 `AUDIT_UNAVAILABLE`(본보기 0052:67-69). 권한 본보기 0052:183-184(`REVOKE ALL ... FROM PUBLIC; GRANT EXECUTE ... TO cobil_admin`).
+- 토큰 차감 `src/server/ai/w4/tokens.ts`: 상수 `AI_TOKENS_PER_CALL = 10`(:5), `lockAndAssertTokens(client, companyId): Promise<void>`(:7-19, 잔액 < 상수면 402 INSUFFICIENT_TOKENS), `debitAiTokens(client, companyId, memberId, interactionId)`(:21-31, amount = -상수). 호출부는 `src/server/ai/w4/execute.ts:35`(lockAndAssertTokens)와 `:107`(debitAiTokens) 두 곳뿐. 다른 사용처 없음.
+- `src/server/ai/w4/outbound.test.ts` 는 client.query 를 SQL 문자열로 분기하는 목이다(PGR56 에서 잠금·잔액 분기 추가됨). 새 SQL(`app.platform_setting_get`)을 부르면 그 목에 분기가 없어 깨질 수 있다.
+- 운영자 앱 서버 본보기 `apps/admin/src/server/refunds.ts:1-60`(getAdminPool().connect(), BEGIN/COMMIT/ROLLBACK, 오류 메시지 → OperatorError 매핑, finally release). 라우트 본보기 `apps/admin/src/app/api/v2/operator/refunds/route.ts`(authenticateOperator(req) → zod strict → 서버 함수 → `NextResponse.json(data, { headers: noStore })`, catch 에서 `createErrorResponse(...)`).
+- 운영자 PG 시험 셋업 본보기 `tests/pg/w4_bs2_refund.test.ts:23-40`(initTestDb, `ALTER ROLE cobil_admin LOGIN`, `setAdminPool({ database, user: 'cobil_admin' })`, `seedPlatformOperators(client)`, TOTP·MFA 완료 2줄, sessionId)와 `:64-70` makeOpReq(createTestToken(uid, { session_id }) → Bearer 요청). 비활성 운영자는 `tests/pg/fixtures/pgr2a_seed.ts` seedPlatformOperators 반환값의 비활성 운영자를 쓴다.
+- AI 실행 PG 시험 본보기 `tests/pg/pgr56_ai_token_debit.test.ts`(토큰 원장 시드·AI 호출·잔액 확인을 그대로 옮겨 쓴다).
+- 운영자 가격 화면 `apps/admin/src/components/settings/AdminPricingSection.tsx`(166줄, 레거시 Firestore 저장, 맨 끝 저장 버튼 영역은 `<div className="pt-4 border-t border-blue-200 ...">`). 운영자 화면 fetch 시험 본보기 `apps/admin/src/components/auth/__tests__/w4_operator.ui.test.tsx:50-70`(fetch 목을 path 로 분기).
+- 직원관리 `src/hooks/useStaffManagement.ts:55-70` loadBranches: `apiFetch("/api/v2/r/branches?limit=200")` → 실패면 `apiFetch("/api/companies/branches")` 폴백(:57-58). **`/api/v2/r/branches` 는 등록되지 않아 항상 404 → 늘 옛 경로로 떨어진다.** apiFetch(`src/lib/apiClient.ts:33-34`)는 Bearer 만 붙이고 회사 헤더는 안 붙인다. 회사 선택 본보기 `src/hooks/hr/useHrScope.ts:21`(`me?.currentCompanyId ?? auth.appUser?.company_id`).
+- `/api/v2/me` 응답 `profile.branches` 는 `{ id, code, name }[]`(`src/server/auth/readCompanyProfile.ts:17-19,54`). 회사는 `x-company-id` 헤더로 고른다(`src/lib/v2/client.ts:47`).
+- `src/components/staff/__tests__/staffManagement.ui.test.tsx:77-79` 가 `/api/companies/branches` 만 `{ branches: ['본사','강남점'] }` 로 목킹한다. 지점 이름을 단언하는 줄은 없다.
 
 ## §0 할 일 1번: 실패하는 시험부터
-두 시험 파일을 먼저 쓰고 §1 전에 실패하는지 확인한다(각 200줄 이하).
+`tests/pg/pgr60_platform_setting.test.ts`(200줄 이하)를 먼저 쓰고 P1·P5·A2·R1 이 §1 전에 실패하는지 확인한다.
 
-**tests/pg/pgr59_month_lock.test.ts** — beforeAll 에서 관리자 연결로 memberA 에 permission_grant 2행('read','module_closing_lock')·('approve','module_closing_lock') COMPANY 범위를 넣는다(본보기 `pgr3_0_fixture.ts:104-109` INSERT 문).
-
-| 이름 | 요청 | 단언 |
+| 이름 | 준비 | 단언 |
 |---|---|---|
-| M1 없음 | memberA aal2 GET /api/v2/finance/month-locks?month=2026-10 | 200, body `{ month: '2026-10', locked: false, locked_at: null, locked_by: null }` |
-| M2 잠금 | memberA aal2 POST {month:'2026-10', locked:true} | 200, body.locked true; DB 에 company A·'ACCOUNTING'·lock_year_month '2026-10-01'·is_locked true·locked_by = memberAId 인 행 1개 |
-| M3 해제 | 같은 POST locked:false(새 키) | body.locked false; 그 행 is_locked false, 행 수 1 그대로, updated_by = memberAId |
-| M4 다시 잠금 | locked:true | 행 수 1, is_locked true, locked_at 이 M2 값보다 크거나 같음 |
-| M5 권한 없음 | 읽기전용 aal2 POST locked:true | 403 FORBIDDEN; 행 상태 변화 없음 |
-| M6 MFA | memberA aal1 POST | 403 MFA_REQUIRED |
-| M7 형식 | POST month '2026-13' 과 '2026-1' | 둘 다 400 VALIDATION_ERROR |
+| P1 운영자 저장 | cobil_admin 연결에서 `SELECT app.operator_set_platform_setting($활성운영자, 'token_cost.ai_execute', '25'::jsonb)` | 반환 jsonb key='token_cost.ai_execute', value=25; `app.platform_setting_get('token_cost.ai_execute')` = 25; `app.operator_audit` 에 action 'PLATFORM_SETTING_SET', succeeded true 행 1개 증가 |
+| P2 비활성 운영자 거부 | 비활성 운영자 id 로 같은 호출 | 오류 메시지 'OPERATOR_INACTIVE'; 저장값·감사 행 수 변화 없음 |
+| P3 잘못된 값 거부 | 값 '0', '1001', '2.5', '"10"' 각각 | 넷 다 'INVALID_REQUEST'; 저장값 변화 없음 |
+| P4 모르는 키 거부 | 키 'token_cost.unknown', 'billing.x' | 둘 다 'INVALID_REQUEST' |
+| P5 앱 역할 쓰기 불가 | cobil_app 역할(SET ROLE cobil_app)로 `operator_set_platform_setting` 호출, `INSERT INTO app.platform_setting` 직접 시도 | 둘 다 SQLSTATE 42501; 행 수 변화 없음 |
+| P6 앱 역할 읽기 가능 | cobil_app 역할로 `app.platform_setting_get('token_cost.ai_execute')` | 저장값 반환(저장 전이면 NULL) |
+| A1 기본값 10 | 설정 없음, 잔액 100, AI 호출 1회(pgr56 방식) | AI_USAGE 1행 amount -10, 잔액 90 |
+| A2 설정값 적용 | 운영자 저장 25, 잔액 100, AI 호출 1회 | AI_USAGE amount -25, 잔액 75 |
+| A3 설정값 기준 부족 | 운영자 저장 25, 잔액 20, AI 호출 | 402 INSUFFICIENT_TOKENS; ai_interaction·AI_USAGE 행 수 변화 없음 |
+| R1 운영자 라우트 저장 | makeOpReq 로 PUT `/api/v2/operator/platform-settings` 본문 `{ key: 'token_cost.ai_execute', value: 30 }` | 200, 응답 `{ key: 'token_cost.ai_execute', value: 30 }`; get 함수 = 30 |
+| R2 운영자 라우트 조회 | GET 같은 경로 | 200, 응답 `{ settings: { 'token_cost.ai_execute': { value: 30, default: 10 } } }` |
+| R3 라우트 본문 검증 | PUT `{ key: 'token_cost.ai_execute', value: 0 }`, PUT `{ key: 'x', value: 5 }`, PUT 여분 필드 `{ key, value: 5, extra: 1 }` | 셋 다 400 INVALID_REQUEST; 저장값 변화 없음 |
+| R4 운영자 아님 | 일반 회사 직원 토큰(createTestToken(env.seed.userAId))으로 PUT | 401 또는 403; 저장값 변화 없음 |
 
-**src/hooks/v2/pgr59FinanceHooks.test.ts** — `// @vitest-environment jsdom` 불필요(ui 설정이 jsdom). v2Fetch 를 vi.hoisted 목으로, AuthContext 를 `{ appUser: { company_code: 'COMP-A' } }` 로, 전역 fetch 를 호출되면 throw 하는 vi.fn 으로 둔다. renderHook(@testing-library/react).
+## §1 마이그레이션 `db/migrations/0055_platform_setting.sql`
+1. 표 `app.platform_setting`: `setting_key text PRIMARY KEY CHECK (setting_key ~ '^(token_cost|billing)\.[a-z_]{1,60}$')`, `value jsonb NOT NULL`, `updated_at timestamptz NOT NULL DEFAULT clock_timestamp()`, `updated_by uuid REFERENCES app.platform_operator(id)`. `ALTER TABLE app.platform_setting ENABLE ROW LEVEL SECURITY;` 정책은 만들지 않는다. `REVOKE ALL ON app.platform_setting FROM PUBLIC;`
+2. 읽기 `app.platform_setting_get(p_key text) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, pg_temp` — `SELECT value FROM app.platform_setting WHERE setting_key = p_key`. `REVOKE ALL ON FUNCTION ... FROM PUBLIC; GRANT EXECUTE ON FUNCTION ... TO cobil_app, cobil_admin;`
+3. 쓰기 `app.operator_set_platform_setting(p_operator_id uuid, p_key text, p_value jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = app, pg_temp`:
+   - 운영자 ACTIVE 검사(0052:29-31 그대로) → 아니면 'OPERATOR_INACTIVE'.
+   - 허용 키는 정확히 `'token_cost.ai_execute'` 하나. 그 밖은 'INVALID_REQUEST'.
+   - 값: `jsonb_typeof(p_value) = 'number'` 이고 정수(`p_value::text::numeric = trunc(p_value::text::numeric)`)이며 1 이상 1000 이하. 아니면 'INVALID_REQUEST'.
+   - `INSERT ... ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value, updated_at = clock_timestamp(), updated_by = EXCLUDED.updated_by`.
+   - `IF NOT app.record_operator_audit(p_operator_id, NULL, 'PLATFORM_SETTING_SET', true) THEN RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'AUDIT_UNAVAILABLE'; END IF;`
+   - 반환 `jsonb_build_object('key', p_key, 'value', p_value)`.
+   - `REVOKE ALL ON FUNCTION ... FROM PUBLIC; GRANT EXECUTE ON FUNCTION ... TO cobil_admin;`(cobil_app 에는 주지 않는다).
 
-| 이름 | 단언 |
-|---|---|
-| H1 요약 v2 | useClientLedger 의 요약 로드에서 v2Fetch 가 `'/api/v2/engines/openitem/balances?ledger_side=AR'` 와 `expect.objectContaining({ companyId: 'COMP-A' })` 로 불림; parties 목이 `{ rows: [{ id: 'p1', legal_name: '가나상사' }] }`, balances 목이 `{ rows: [{ party_id: 'p1', balance_krw: '50000' }] }` 일 때 summaries[0] 이 `{ client_id: 'p1', name: '가나상사', net_balance: 50000 }` 를 포함; 전역 fetch 0회 |
-| H2 요약 실패 | balances 목이 reject → summaries 빈 배열, 전역 fetch 0회(옛 경로로 넘어가지 않음) |
-| H3 거래처 등록 | addCounterparty({client_name:'다라'}) → v2Fetch `'/api/v2/r/parties'`, method 'POST', body 의 legal_name '다라'; v2Fetch reject 시 addCounterparty 가 reject, 전역 fetch 0회 |
-| H4 월 마감 조회 | useMonthLock('2026-10') 조회 → v2Fetch `'/api/v2/finance/month-locks?month=2026-10'`; 목 `{month:'2026-10', locked:true, locked_at:'2026-11-01T00:00:00Z', locked_by:'m1'}` 이면 lockStatus.locked true |
-| H5 월 마감 변경 | setMonthLock('2026-10', false) → v2Fetch 같은 경로 method 'POST', body JSON `{month:'2026-10', locked:false}` |
-| H6 반제 실행 | useLedgerAllocations 의 applyAllocations([{debit_journal_line_id:'d1', credit_journal_line_id:'c1', amount:50000}]) → v2Fetch `'/api/v2/engines/openitem/run'`, headers 에 Idempotency-Key 있음, body.allocations[0].amount_krw === '50000' |
-| H7 연령 | fetchAging 이 v2Fetch `'/api/v2/engines/openitem/aging?ledger_side=AR'` 로 시작하는 경로로 불림 |
+## §2 토큰 단가 읽기 `src/server/ai/w4/tokens.ts`
+- `AI_TOKENS_PER_CALL = 10` 은 지우지 않고 기본값으로 남긴다(주석: "기본값. 운영자 설정 token_cost.ai_execute 가 있으면 그 값").
+- 새 함수 `export async function getAiTokenCost(client: PoolClient): Promise<number>` — `SELECT app.platform_setting_get('token_cost.ai_execute') AS v`. v 가 정수이고 1~1000 이면 그 값, 아니면(NULL·이상값) `AI_TOKENS_PER_CALL`.
+- `lockAndAssertTokens` 반환형을 `Promise<number>` 로: 잠금 다음 줄에 `const cost = await getAiTokenCost(client)`, `balance < cost` 면 402(문구 그대로), 마지막 `return cost`.
+- `debitAiTokens` 에 5번째 인자 `cost: number` 추가, amount 를 `-cost` 로.
+- `src/server/ai/w4/execute.ts:35` → `const tokenCost = await lockAndAssertTokens(client, companyId);`, `:107` → `await debitAiTokens(client, companyId, memberId, interactionId, tokenCost);`. 다른 줄은 바꾸지 않는다.
+- `src/server/ai/w4/outbound.test.ts`: client.query 목에 "SQL 이 `platform_setting_get` 을 포함하면 `{ rows: [{ v: null }] }`" 분기 **하나만** 추가한다. 기존 expect 는 하나도 지우거나 바꾸지 않는다.
 
-## §1 구현
-1. 새 파일 `src/server/finance/w4/monthLock.ts`(60줄 이하):
-   - `export const monthLockQuerySchema = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }).strict();`, `export const monthLockWriteSchema = monthLockQuerySchema.extend({ locked: z.boolean() }).strict();`
-   - `getMonthLock(client, companyId, month)`: `SELECT is_locked, locked_at, locked_by FROM app.module_closing_lock WHERE company_id = $1 AND module_type = 'ACCOUNTING' AND lock_year_month = ($2 || '-01')::date AND cancelled_at IS NULL` → 행 없으면 `{ month, locked: false, locked_at: null, locked_by: null }`, 있으면 `{ month, locked: row.is_locked, locked_at: row.locked_at, locked_by: row.locked_by }`.
-   - `setMonthLock(client, companyId, memberId, month, locked)`: `INSERT INTO app.module_closing_lock (company_id, created_by, module_type, lock_year_month, is_locked, locked_at, locked_by) VALUES ($1, $2, 'ACCOUNTING', ($3 || '-01')::date, $4, clock_timestamp(), $2) ON CONFLICT (company_id, module_type, lock_year_month) DO UPDATE SET is_locked = EXCLUDED.is_locked, locked_at = CASE WHEN EXCLUDED.is_locked THEN clock_timestamp() ELSE app.module_closing_lock.locked_at END, locked_by = CASE WHEN EXCLUDED.is_locked THEN EXCLUDED.locked_by ELSE app.module_closing_lock.locked_by END, updated_at = clock_timestamp(), updated_by = $2` 후 getMonthLock 결과를 돌려준다.
-2. 새 라우트 `src/app/api/v2/finance/month-locks/route.ts`: `GET = financeRoute({ method: 'GET', readOnly: true, action: 'read', resourceType: 'module_closing_lock', schema: monthLockQuerySchema, handler: ctx => getMonthLock(ctx.client, ctx.companyId, ctx.input.month) })`, `POST = financeRoute({ method: 'POST', action: 'approve', resourceType: 'module_closing_lock', schema: monthLockWriteSchema, requireMfa: true, successStatus: 200, handler: ctx => setMonthLock(ctx.client, ctx.companyId, ctx.memberId, ctx.input.month, ctx.input.locked) })`. financeRoute 에 readOnly·GET 이 안 맞으면 `defineRoute`(`@/server/http/defineRoute`)를 같은 옵션으로 쓴다.
-3. `src/hooks/finance/useMonthLock.ts`: `:37-41` 을 `const data = await v2Fetch<MonthLockStatus>(\`/api/v2/finance/month-locks?month=${encodeURIComponent(queryMonth)}\`, { companyId: companyCode })`, `:63-71` 을 `v2Fetch(같은 경로 없이 '/api/v2/finance/month-locks', { method: 'POST', body: JSON.stringify({ month: targetMonth, locked }), companyId: companyCode })`. companyCode 는 `useAuth().appUser?.company_code`(useClientLedger.ts:10-11 과 같은 방식). 오류 문구는 `err.message` 그대로.
-4. `src/hooks/finance/useClientLedger.ts`: fetchSummaries 를 `Promise.all([v2Fetch('/api/v2/engines/openitem/balances?ledger_side=' + side, { companyId: companyCode }), v2Fetch('/api/v2/r/parties?limit=100', { companyId: companyCode })])` 로 바꾸고 이름은 parties 의 `legal_name || trade_name || party_code`, 없으면 party_id. `:41-47` 옛 경로 분기 삭제(실패하면 catch 의 빈 배열). fetchCounterparties `:98` 을 v2Fetch 로, `:109-115` 삭제. addCounterparty `:163-172` 를 v2Fetch POST 로, `:174-182` 삭제(실패하면 그대로 throw). 상세·더보기·수기 등록 줄은 건드리지 마라.
-5. `src/hooks/finance/useLedgerAllocations.ts`: `:63-71` 을 `const data = await v2Fetch('/api/v2/engines/openitem/run', { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ allocations }), companyId: targetCompany })`, `:115-119` 을 `const data: any = await v2Fetch(\`/api/v2/engines/openitem/aging?ledger_side=${side}${query}\`, { companyId: targetCompany })`. 제안·해제 줄은 건드리지 마라.
-6. `src/hooks/__tests__/fu2OpenItemAging.test.ts`: 전역 fetch 목(`:36-98`)과 `@/lib/v2/auth` 목(`:24-26`)을 v2Fetch 목(mrpResponse.ui.test.tsx:8-9 방식)으로 바꾸고, 같은 응답 본문을 v2Fetch 목이 돌려주게 한다. 기존 expect 4개는 대상만 fetchMock → v2Fetch 로 바꾸고 경로·본문 기대값은 그대로 둔다. expect 개수가 줄면 안 된다.
+## §3 운영자 앱
+1. `apps/admin/src/server/platformSettings.ts`:
+   - `PLATFORM_SETTING_DEFAULTS = { 'token_cost.ai_execute': AI_TOKENS_PER_CALL }` — 상수는 `../../../../src/server/ai/w4/tokens` 에서 import(refunds.ts:3-7 이 같은 방식으로 루트 src 를 import 한다).
+   - `getPlatformSettings(session)`: getAdminPool 연결 → 키마다 `SELECT app.platform_setting_get($1) AS v` → `{ settings: { [key]: { value: number | null, default: number } } }`, finally release.
+   - `setPlatformSetting(session, key, value)`: refunds.ts:30-60 구조 그대로(BEGIN, `SELECT app.operator_set_platform_setting($1::uuid, $2::text, $3::jsonb) AS data` 에 `[session.operatorId ?? null, key, JSON.stringify(value)]`, COMMIT, 오류 메시지 매핑 OPERATOR_INACTIVE→403, INVALID_REQUEST→400, AUDIT_UNAVAILABLE→503, 그 밖 503 INTERNAL, finally release). 반환 `{ key, value }`.
+2. `apps/admin/src/app/api/v2/operator/platform-settings/route.ts`: refunds/route.ts 구조 그대로. `GET` = authenticateOperator → getPlatformSettings. `PUT` = authenticateOperator → `z.object({ key: z.enum(['token_cost.ai_execute']), value: z.number().int().min(1).max(1000) }).strict()` 실패면 `OperatorError(400, 'INVALID_REQUEST')` → setPlatformSetting. 응답 헤더 noStore.
+3. 화면 `apps/admin/src/components/settings/TokenCostSection.tsx`(120줄 이하, "use client"): 마운트 때 `fetch('/api/v2/operator/platform-settings', { credentials: 'same-origin' })` → 숫자 입력칸 1개(라벨 "AI 호출 1회당 토큰", 저장값이 없으면 placeholder 로 기본값 10) + 저장 버튼(PUT, `content-type: application/json`, 본문 `{ key: 'token_cost.ai_execute', value }`). 저장 중 버튼 비활성, 성공 "저장했습니다", 실패 응답 code 별 문구: 401·403 "권한이 없습니다", 400 "1~1000 사이 정수만 됩니다", 그 밖 "잠시 후 다시 시도해 주세요". 레거시 Firestore 는 건드리지 않는다.
+4. `AdminPricingSection.tsx`: 마지막 저장 버튼 영역 `<div className="pt-4 border-t border-blue-200 ...">` **바로 앞에** `<TokenCostSection />` 한 줄, 파일 위에 import 한 줄만 넣는다. 그 밖의 줄은 바꾸지 않는다.
+5. 화면 시험 `apps/admin/src/components/settings/__tests__/tokenCostSection.ui.test.tsx`(fetch 목은 w4_operator.ui.test.tsx 본보기): T1 GET 값 25 → 입력칸 값 25 표시. T2 입력 40 → 저장 클릭 → PUT 1회, 본문 `{ key: 'token_cost.ai_execute', value: 40 }`, "저장했습니다" 표시. T3 PUT 이 400 `{ code: 'INVALID_REQUEST' }` → "1~1000 사이 정수만 됩니다" 표시.
 
-## 금지
-- 단언 삭제·완화·skip, 기대값 변경, 옛 Firestore 경로로 넘어가는 분기 남기기, 상세·수기·제안·해제 경로 수정, `src/server/finance/w4/period.ts` 수정, 마이그레이션 추가, 범용 자원 readOnly 해제.
-- module_closing_lock INSERT/UPDATE 가 권한(42501)으로 실패하면 grant 를 열지 말고 보고서에 오류 원문과 파일:줄을 적고 멈춘다.
+## §4 묶음: 직원관리 지점 목록 (`src/hooks/useStaffManagement.ts:55-70`)
+- `:57-62` 를 바꾼다: useAuth 에서 `me` 도 꺼내고 `const companyId = me?.currentCompanyId ?? appUser?.company_id;` → `const res = await apiFetch("/api/v2/me", { headers: companyId ? { "x-company-id": companyId } : undefined });` → `res.ok` 이면 `data.profile?.branches` 배열을 `b.name` 문자열 배열로 setCompanyBranches, 아니면 `setCompanyBranches([])`.
+- `/api/v2/r/branches` 호출과 `/api/companies/branches` 폴백은 삭제한다. `:64-65` fetchBranchCodes 줄과 `:66-68` catch 는 그대로. useCallback 의존 배열에 companyId 를 만드는 값(`me?.currentCompanyId`, `appUser?.company_id`)을 넣는다.
+- `staffManagement.ui.test.tsx:77-79` 의 `/api/companies/branches` 목을 `/api/v2/me` 목(`{ profile: { branches: [{ id: 'b1', code: 'HQ', name: '본사' }, { id: 'b2', code: 'GN', name: '강남점' }] } }`)으로 바꾸고, 새 시험 1개: 화면을 띄운 뒤 fetchMock 호출 URL 중 `/api/v2/me` 가 1회 이상, `/api/companies/branches`·`/api/v2/r/branches` 는 0회. 기존 expect 는 지우지 않는다.
+
+## 금지 (쉬운 길 이름으로)
+- 금지: 시험 통과용으로 `lockAndAssertTokens`·`debitAiTokens` 를 상수 10 으로 되돌리거나 설정 읽기를 건너뛰는 분기(예: `process.env.VITEST` 검사).
+- 금지: `app.platform_setting` 에 RLS 정책을 만들거나 cobil_app 에 표 SELECT/INSERT 권한을 주는 것(읽기는 get 함수로만).
+- 금지: `operator_set_platform_setting` 을 cobil_app 에 GRANT, 운영자 검사·감사 기록 생략.
+- 금지: pgr56_ai_token_debit·w4_d_ai_boundary·w4_ad_operator_audit·w4_bs2_refund 시험 수정, outbound.test.ts 기존 expect 삭제·완화.
+- 금지: §4 에서 옛 `/api/companies/branches` 폴백을 남기는 것, AdminPricingSection 의 기존 Firestore 저장 로직 변경.
+- 모달 금지: 새 모달·팝업·다이얼로그를 만들지 않는다. 화면은 기존 가격 설정 화면(AdminPricingSection) 안에 섹션 1개만 추가한다.
+- 막히면 고친 척하지 말고 REPORT 에 파일:줄과 이유를 적고 멈춘다(예: cobil_admin 이 record_operator_audit 실행 권한이 없으면 `db/migrations/0035_operator_audit.sql:59` GRANT 상황을 적고 멈춤).
 
 ## 끝내기
-verify 를 포그라운드로 끝까지 돌려 exit 0 을 확인한다. `REPORT_PGR59-FIN.md`: 바뀐 파일과 줄 수, verify 단계별 결과, 시험 이름별 PASS, §0 에서 구현 전 실패를 확인한 시험 이름, 남은 막음 표(옛 경로가 남은 곳: useClientLedger.ts 상세·더보기·수기, useLedgerAllocations.ts 제안·해제 — 파일:줄과 기다리는 v2 서버). 그다음 owns 파일과 PLAN.md 만 `git add` 하고 `git commit -m "PGR59-FIN: 재무 훅 v2Fetch 전환, 월 마감 잠금 v2 라우트"`. 커밋 전 금지 재확인: `src/server/finance/w4/period.ts:24-28` 수정 금지, owns 밖 커밋 금지.
+1. verify 명령을 포그라운드로 실행해 exit 0 확인.
+2. `REPORT_PGR60-CFG.md`: 바꾼 파일 목록, §0 시험이 §1 전에 실패했던 출력 요약, verify 결과 끝 10줄, "남은 막음" 표(없으면 없음).
+3. 커밋 1개: `git add` 는 owns 파일만, 메시지 `PGR60-CFG 운영자 전역 설정(토큰 단가) + 직원관리 지점 v2`. 금지: owns 밖 파일 커밋(이 계약은 `src/server/ai/w4/tokens.ts:5` 단가와 지점 목록만 다룬다).
