@@ -46,7 +46,14 @@ export async function getPortalSummary(
           AND oi.ledger_side = 'AR'
           AND oi.status IN ('OPEN', 'PARTIALLY_SETTLED')
           AND oi.original_amount_krw > 0
-          AND (je.status = 'POSTED' OR je.id IS NULL)
+          AND (
+            je.status = 'POSTED'
+            OR (je.id IS NULL AND (
+              SELECT COUNT(*) FROM app.journal_entry je_sub
+              JOIN app.journal_line jl_sub ON jl_sub.journal_entry_id = je_sub.id
+              WHERE jl_sub.company_id = $1 AND jl_sub.party_id = $2
+            ) = 0)
+          )
       ) AS receivable_balance;
   `;
 

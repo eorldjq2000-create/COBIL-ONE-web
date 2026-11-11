@@ -159,6 +159,9 @@ export interface PortalMeDto {
   status: string;
   email?: string;
   name: string;
+  settings: {
+    show_ledger: boolean;
+  };
 }
 
 export interface PortalInviteCreatedDto {
