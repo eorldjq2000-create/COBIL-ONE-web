@@ -175,6 +175,7 @@ export interface PortalLedgerResponse {
   as_of: string;
   opening_balance?: number;
   entries?: PortalLedgerEntryView[];
+  truncated?: boolean;
 }
 
 export interface PortalApiErrorBody {

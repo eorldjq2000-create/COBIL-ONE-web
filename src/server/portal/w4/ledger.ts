@@ -71,6 +71,7 @@ export async function getPortalLedgerStatement(
 
   let runningBalance = 0;
   let opening_balance = 0;
+  let truncated = false;
   const entries: PortalLedgerEntryDto[] = [];
 
   for (const row of res.rows) {
@@ -88,6 +89,8 @@ export async function getPortalLedgerStatement(
           balance: runningBalance,
           ref_no: row.document_no ?? null,
         });
+      } else {
+        truncated = true;
       }
     }
   }
@@ -97,5 +100,6 @@ export async function getPortalLedgerStatement(
     as_of: to,
     opening_balance,
     entries,
+    truncated,
   };
 }

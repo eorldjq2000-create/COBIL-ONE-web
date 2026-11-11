@@ -41,6 +41,7 @@ export async function getPortalSummary(
         ) alloc ON alloc.debit_open_item_id = oi.id
         WHERE oi.company_id = $1
           AND oi.party_id = $2
+          AND oi.ledger_side = 'AR'
           AND oi.status IN ('OPEN', 'PARTIALLY_SETTLED')
           AND oi.original_amount_krw > 0
       ) AS receivable_balance;

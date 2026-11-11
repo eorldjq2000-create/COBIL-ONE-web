@@ -124,7 +124,13 @@ export default function PortalLedgerPage() {
             <p>{t('해당 기간에 거래 내역이 없습니다.')}</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {data.truncated && (
+              <p role="status" className="px-4 py-2 text-xs text-amber-700 dark:text-amber-400">
+                {t('최근 500건까지만 표시됩니다. 기간을 좁혀 조회하세요.')}
+              </p>
+            )}
+            <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-neutral-50 dark:bg-neutral-800/60 font-semibold border-b border-neutral-200 dark:border-neutral-800">
                 <tr>
@@ -163,7 +169,8 @@ export default function PortalLedgerPage() {
               </tbody>
             </table>
           </div>
-        )}
+        </>
+      )}
       </div>
     </div>
   );

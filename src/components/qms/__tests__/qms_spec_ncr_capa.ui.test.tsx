@@ -9,7 +9,6 @@ import { QmsNcrsTab } from '../tabs/QmsNcrsTab';
 import { QmsCapasTab } from '../tabs/QmsCapasTab';
 import { QmsHoldsTab } from '../tabs/QmsHoldsTab';
 import { QmsConcessionModal } from '../modals/QmsConcessionModal';
-import '@/lib/v2/__tests__/idem_b6.ui.test';
 
 vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ t: (k: string) => k }) }));
 vi.mock('@/components/common/confirm/useConfirm', () => ({

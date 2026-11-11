@@ -135,6 +135,7 @@ export interface PortalLedgerStatementDto {
   as_of: string;
   opening_balance: number;
   entries: PortalLedgerEntryDto[];
+  truncated: boolean;
 }
 
 export interface PortalDocumentAccessDto {
