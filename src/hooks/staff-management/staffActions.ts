@@ -1,5 +1,6 @@
 import { RankWeight, RankType } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { v2Fetch } from "@/lib/v2/client";
 import { StaffUser, WorkType } from "./types";
 
 export async function approveStaffAction(apiFetch: any, uid: string, name: string) {
@@ -72,21 +73,18 @@ export async function toggleApproveAction(callApi: any, user: StaffUser) {
   }
 }
 
-export async function changeWorkTypeAction(callApi: any, user: StaffUser, type: WorkType) {
+export async function changeWorkTypeAction(
+  callApi: any,
+  user: StaffUser,
+  type: WorkType,
+  companyId?: string
+) {
   try {
-    const res = await callApi(`/api/v2/r/employees/${user.uid}`, {
+    await v2Fetch(`/api/v2/hr/employees/${user.uid}/profile`, {
       method: "PATCH",
-      body: {
-        work_type: type,
-        row_version: (user as any).row_version ?? 1,
-      },
-    }).catch(() => null);
-    if (!res) {
-      await callApi("/api/hr/staff", {
-        targetUid: user.uid,
-        updates: { work_type: type },
-      });
-    }
+      companyId,
+      body: JSON.stringify({ work_type: type }),
+    });
     toast.success(`"${user.user_name}"님의 근무형태가 [${type}]로 수정되었습니다.`);
   } catch (e) {
     console.error(e);
@@ -94,7 +92,13 @@ export async function changeWorkTypeAction(callApi: any, user: StaffUser, type: 
   }
 }
 
-export async function changeRankAction(callApi: any, user: StaffUser, rank: string, appUser: any) {
+export async function changeRankAction(
+  callApi: any,
+  user: StaffUser,
+  rank: string,
+  appUser: any,
+  companyId?: string
+) {
   const myRank = (appUser?.rank as RankType) || "사원";
   const myRankWeight = RankWeight[myRank] ?? 10;
   const isMasterUser = appUser?.role === "master";
@@ -103,19 +107,11 @@ export async function changeRankAction(callApi: any, user: StaffUser, rank: stri
     return;
   }
   try {
-    const res = await callApi(`/api/v2/r/employees/${user.uid}`, {
+    await v2Fetch(`/api/v2/hr/employees/${user.uid}/profile`, {
       method: "PATCH",
-      body: {
-        rank,
-        row_version: (user as any).row_version ?? 1,
-      },
-    }).catch(() => null);
-    if (!res) {
-      await callApi("/api/hr/staff", {
-        targetUid: user.uid,
-        updates: { rank },
-      });
-    }
+      companyId,
+      body: JSON.stringify({ rank }),
+    });
     toast.success(`"${user.user_name}"님의 직급이 [${rank}]로 수정되었습니다.`);
   } catch (e) {
     console.error(e);

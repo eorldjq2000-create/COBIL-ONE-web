@@ -30,7 +30,15 @@ export const employeesResource: ResourceDef = {
     .pick({ member_id: true, name: true, hired_on: true, terminated_on: true })
     .partial()
     .strict(),
-  listColumns: ['employee_no', 'name', 'member_id', 'hired_on', 'terminated_on'],
+  listColumns: [
+    'employee_no',
+    'name',
+    'member_id',
+    'hired_on',
+    'terminated_on',
+    'rank',
+    'work_type',
+  ],
   filters: ['employee_no', 'status', 'member_id'],
   initialStatus: 'ONBOARDING',
   transitions: {

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useAuth, RankWeight, UserPermissions } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
+import { v2Fetch } from "@/lib/v2/client";
 import { logPiiView } from "@/lib/audit/accessBeacon";
 import { StaffUser, BranchTransfer, PermTab, WorkType } from "./staff-management/types";
 import { addBranchAction, renameBranchAction, deleteBranchAction, fetchBranchCodes } from "./staff-management/branchActions";
@@ -55,7 +56,7 @@ export function useStaffManagement() {
 
   const loadBranches = useCallback(async () => {
     try {
-      const companyId = me?.currentCompanyId ?? appUser?.company_id;
+      const companyId = (me?.currentCompanyId ?? appUser?.company_id) ?? undefined;
       const res = await apiFetch("/api/v2/me", { headers: companyId ? { "x-company-id": companyId } : undefined });
       if (res.ok) {
         const data = await res.json();
@@ -73,33 +74,31 @@ export function useStaffManagement() {
 
   const loadEmployees = useCallback(async () => {
     try {
-      const res = await apiFetch("/api/v2/r/employees?limit=200");
-      if (res.ok) {
-        const data = await res.json();
-        const usersData = (data.rows || []).map((d: any) => ({
-          uid: d.id,
-          user_name: d.name || d.user_name || "",
-          email: d.email || "",
-          role: d.role || (d.member_id ? "staff" : "user"),
-          rank: d.role === "master" ? "대표" : (d.rank || "사원"),
-          branch: d.branch || "",
-          is_approved: d.status === "ACTIVE" || d.is_approved === true,
-          joined_at: d.hired_on || d.joined_at,
-          custom_permissions: d.custom_permissions || {},
-          work_type: d.work_type || "근무자",
-          marketing_consent: d.marketing_consent || false,
-          marketing_consent_date: d.marketing_consent_date || null,
-          employee_id: d.employee_no || d.employee_id || "",
-          row_version: d.row_version,
-        })) as StaffUser[];
-        usersData.sort((a, b) => (RankWeight[b.rank || "사원"] || 1) - (RankWeight[a.rank || "사원"] || 1));
-        setStaff(usersData);
-        void logPiiView("hr.staff", { ids: usersData.map(u => u.uid).slice(0, 50) });
-      }
+      const companyId = (me?.currentCompanyId ?? appUser?.company_id) ?? undefined;
+      const data = await v2Fetch<{ rows: any[] }>("/api/v2/r/employees?limit=200", { companyId });
+      const usersData = (data.rows || []).map((d: any) => ({
+        uid: d.id,
+        user_name: d.name || d.user_name || "",
+        email: d.email || "",
+        role: d.role || (d.member_id ? "staff" : "user"),
+        rank: d.role === "master" ? "대표" : (d.rank || "사원"),
+        branch: d.branch || "",
+        is_approved: d.status === "ACTIVE" || d.is_approved === true,
+        joined_at: d.hired_on || d.joined_at,
+        custom_permissions: d.custom_permissions || {},
+        work_type: d.work_type || "근무자",
+        marketing_consent: d.marketing_consent || false,
+        marketing_consent_date: d.marketing_consent_date || null,
+        employee_id: d.employee_no || d.employee_id || "",
+        row_version: d.row_version,
+      })) as StaffUser[];
+      usersData.sort((a, b) => (RankWeight[b.rank || "사원"] || 1) - (RankWeight[a.rank || "사원"] || 1));
+      setStaff(usersData);
+      void logPiiView("hr.staff", { ids: usersData.map(u => u.uid).slice(0, 50) });
     } catch (err) {
       console.error("StaffManagement users load error:", err);
     }
-  }, [apiFetch]);
+  }, [me?.currentCompanyId, appUser?.company_id]);
 
   useEffect(() => {
     if (!appUser?.company_code) return;
@@ -191,8 +190,8 @@ export function useStaffManagement() {
     handleBranchChange: (user: StaffUser, target: string) => changeBranchImmediateAction(user, target, callApi),
     handleSavePermissions,
     handleToggleApprove: (user: StaffUser) => toggleApproveAction(callApi, user),
-    handleWorkTypeChange: (user: StaffUser, type: WorkType) => changeWorkTypeAction(callApi, user, type),
-    handleRankChange: (user: StaffUser, rank: string) => changeRankAction(callApi, user, rank, appUser),
+    handleWorkTypeChange: (user: StaffUser, type: WorkType) => changeWorkTypeAction(callApi, user, type, (me?.currentCompanyId ?? appUser?.company_id) ?? undefined),
+    handleRankChange: (user: StaffUser, rank: string) => changeRankAction(callApi, user, rank, appUser, (me?.currentCompanyId ?? appUser?.company_id) ?? undefined),
     handleEmployeeIdChange: (user: StaffUser, id: string) => changeEmployeeIdAction(callApi, user, id)
   };
 }

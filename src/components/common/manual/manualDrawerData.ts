@@ -114,12 +114,12 @@ export function getManualData(t: (k: string) => string): Record<ManualModuleKey,
     production: [
       {
         id: "prod-1",
-        title: t("ISO 22400 설비 종합 효율 (OEE) 관리"),
-        badge: "World Class",
-        summary: t("시간가동률 × 성능가동률 × 양품률을 실시간 연산하여 85% 이상 고효율 가동을 유지합니다."),
+        title: t("설비 종합 효율 관리"),
+        badge: t("목표 85%"),
+        summary: t("설비가 멈추지 않고, 제 속도로, 좋은 제품을 만드는 정도를 계산해 85% 이상을 지키도록 돕습니다."),
         details: [
-          t("계획 가동시간, 비가동 정지시간, 택트타임, 양품 수를 입력하여 설비 효율을 측정합니다."),
-          t("OEE 85% 이상 시 글로벌 최고 등급(World Class) 뱃지가 부여됩니다."),
+          t("계획한 가동 시간, 멈춘 시간, 제품 하나를 만드는 시간, 좋은 제품 수를 넣으면 설비 효율을 계산합니다."),
+          t("설비 효율이 85% 이상이면 '아주 좋음' 표시가 붙습니다."),
         ],
       },
       {

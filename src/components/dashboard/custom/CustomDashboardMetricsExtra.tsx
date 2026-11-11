@@ -96,12 +96,12 @@ export function CustomDashboardMetricsExtra({
                 <Gauge className="w-4 h-4 text-orange-500" />
                 {t("설비 효율 (OEE)")}
                 <HelpTooltip
-                  title={t("ISO 22400 OEE 효율")}
-                  text={t("시간가동률 × 성능가동률 × 양품률로 산출되며, 85% 이상 시 글로벌 World Class 설비 등급입니다.")}
+                  title={t("설비 종합 효율")}
+                  text={t("계획한 시간 동안 설비가 멈추지 않고, 제 속도로, 좋은 제품을 만든 정도입니다. 85% 이상이면 아주 좋은 수준입니다.")}
                 />
               </span>
               <span className="text-[10px] bg-orange-50 text-orange-600 dark:bg-orange-900/30 px-2 py-0.5 rounded-md font-semibold">
-                ISO 22400
+                {t('국제 기준')}
               </span>
             </div>
             <div className="mt-3 space-y-1">
@@ -110,9 +110,11 @@ export function CustomDashboardMetricsExtra({
                   <div className="text-2xl font-black text-neutral-900 dark:text-white">
                     {oeeSummary.oeePercent}% <span className="text-sm font-normal text-neutral-500">{t("OEE")}</span>
                   </div>
-                  <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
-                    <span>{t("World Class 고효율 가동")}</span>
-                  </div>
+                  {Number(oeeSummary.oeePercent) >= 85 && (
+                    <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                      <span>{t("아주 좋은 가동 상태")}</span>
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="text-2xl font-black text-neutral-900 dark:text-white">
