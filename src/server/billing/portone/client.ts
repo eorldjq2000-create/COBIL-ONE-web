@@ -27,6 +27,7 @@ export async function getPortOnePayment(paymentId: string): Promise<PortOnePayme
   } catch {
     throw new HttpError(502, 'PORTONE_LOOKUP_FAILED', '포트원 결제 조회에 실패했습니다');
   }
+  if (res.status === 404) throw new HttpError(404, 'PORTONE_PAYMENT_NOT_FOUND', '포트원에 결제 건이 없습니다');
   if (!res.ok) throw new HttpError(502, 'PORTONE_LOOKUP_FAILED', '포트원 결제 조회에 실패했습니다');
 
   let body: any;
