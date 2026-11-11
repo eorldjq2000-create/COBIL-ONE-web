@@ -103,6 +103,7 @@ export default function MobileAttendanceWidget() {
     } catch (err: any) {
       console.error("[ATTENDANCE_PUNCH_ERROR]", err);
       toast.error(err?.message || t("근태 처리 중 오류가 발생했습니다."));
+      void fetchTodayAttendance();
     } finally {
       setSubmitting(false);
     }
