@@ -9,6 +9,6 @@ export const POST = defineRoute({
   schema: BusinessCardOcrRequestSchema,
   successStatus: 201,
   handler: async (ctx) => {
-    return processBusinessCardOcr(ctx.client, ctx.companyId, ctx.branchId ?? null, ctx.input);
+    return processBusinessCardOcr(ctx.client, ctx.companyId, ctx.branchId ?? null, ctx.memberId, ctx.input);
   },
 });

@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 const putBodySchema = z
   .object({
-    key: z.enum(['token_cost.ai_execute']),
+    key: z.enum(['token_cost.ai_execute', 'token_cost.ocr_business_card']),
     value: z.number().int().min(1).max(1000),
   })
   .strict();

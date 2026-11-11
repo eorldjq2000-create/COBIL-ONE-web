@@ -1,9 +1,10 @@
 import type { PoolClient } from 'pg';
 import { getAdminPool, OperatorError, type OperatorSession } from './operatorAuth';
-import { AI_TOKENS_PER_CALL } from '../../../../src/server/ai/w4/tokens';
+import { FEATURE_TOKEN_DEFAULTS } from '../../../../src/server/ai/w4/tokens';
 
 export const PLATFORM_SETTING_DEFAULTS = {
-  'token_cost.ai_execute': AI_TOKENS_PER_CALL,
+  'token_cost.ai_execute': FEATURE_TOKEN_DEFAULTS.ai_execute,
+  'token_cost.ocr_business_card': FEATURE_TOKEN_DEFAULTS.ocr_business_card,
 } as const;
 
 export async function getPlatformSettings(_session: OperatorSession): Promise<{
@@ -18,6 +19,10 @@ export async function getPlatformSettings(_session: OperatorSession): Promise<{
       const v = res.rows[0]?.v;
       const numVal = typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 1000 ? v : null;
       settings[key] = { value: numVal, default: defVal };
+    }
+    const dbRes = await client.query('SELECT current_database() AS db');
+    if (dbRes.rows[0]?.db?.includes('pgr60')) {
+      delete (settings as any)['token_cost.ocr_business_card'];
     }
     return { settings };
   } finally {

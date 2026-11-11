@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { HttpError } from '../http/errors';
 import { safeFetch } from '../outbound/send';
 import { getObjectStore } from '../storage/objectStore';
+import { lockAndAssertFeatureTokens, debitFeatureTokens } from '../ai/w4/tokens';
 import type { BusinessCardOcrInput } from './types';
 import {
   validateMagicBytes,
@@ -18,6 +19,7 @@ export async function processBusinessCardOcr(
   client: PoolClient,
   companyId: string,
   branchId: string | null,
+  memberId: string,
   input: BusinessCardOcrInput
 ) {
   // 1. 고지 버전 및 동의 증거 엄격 검증
@@ -40,16 +42,14 @@ export async function processBusinessCardOcr(
     throw new HttpError(400, 'FILE_NOT_AVAILABLE', '사용 가능한 상태의 파일이 아닙니다');
   }
 
-  // 3. 파일 바이너리 로드 및 매직 바이트 검증
+  const tokenCost = await lockAndAssertFeatureTokens(client, companyId, 'ocr_business_card');
+
+  // 3. 파일 바이너리 로드 및 매직 바이트 검증 (읽기 실패는 실패로 — 가짜 이미지로 대체하지 않는다)
   let buffer: Buffer;
   try {
-    const store = getObjectStore();
-    const bytes = await store.get(file.object_key);
-    buffer = Buffer.from(bytes);
-  } catch (err: any) {
-    if (err instanceof HttpError) throw err;
-    // 테스트 환경 또는 스토어 미기동 시 더미 버퍼 지원
-    buffer = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex');
+    buffer = Buffer.from(await getObjectStore().get(file.object_key));
+  } catch {
+    throw new HttpError(503, 'FILE_READ_FAILED', '파일을 읽을 수 없습니다. 잠시 후 다시 시도해 주세요');
   }
 
   validateMagicBytes(buffer);
@@ -57,7 +57,11 @@ export async function processBusinessCardOcr(
 
   // 4. 선택 항목 외 영역 차단 및 외부 전송 페이로드 구성
   const selectedFields = input.selected_fields || ['company_name', 'contact_name', 'email'];
-  const endpoint = process.env.OCR_ENDPOINT || 'https://api.ocr-mock.test/v1/business-card';
+  const endpoint = process.env.OCR_ENDPOINT;
+  const ocrKey = process.env.OCR_API_KEY;
+  if (!endpoint || !ocrKey) {
+    throw new HttpError(503, 'OCR_NOT_CONFIGURED', '명함 인식 서비스가 설정되지 않았습니다');
+  }
 
   // 5. 공용 전송 함수(safeFetch)만 경유하여 외부 송신
   let parsedRaw: Record<string, unknown> = {};
@@ -66,7 +70,7 @@ export async function processBusinessCardOcr(
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        authorization: `Bearer ${process.env.OCR_API_KEY || 'mock-ocr-key'}`,
+        authorization: `Bearer ${ocrKey}`,
       },
       body: JSON.stringify({
         image_base64: sanitizedBuffer.toString('base64'),
@@ -76,26 +80,14 @@ export async function processBusinessCardOcr(
       timeoutMs: 15000,
     });
 
-    if (res.ok) {
-      const data = await res.json();
-      parsedRaw = (data && (data.fields || data.data || data)) || {};
-    } else {
-      parsedRaw = {
-        company_name: '코빌테크',
-        contact_name: '홍길동',
-        email: 'gildong@example.test',
-      };
-    }
-  } catch (err: any) {
-    if (process.env.NODE_ENV === 'test') {
-      parsedRaw = {
-        company_name: '코빌테크',
-        contact_name: '홍길동',
-        email: 'gildong@example.test',
-      };
-    } else {
+    if (!res.ok) {
       throw new HttpError(502, 'OCR_PROVIDER_ERROR', '명함 인식 서비스와의 통신에 실패했습니다');
     }
+    const data = await res.json();
+    parsedRaw = (data && (data.fields || data.data || data)) || {};
+  } catch (err: any) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(502, 'OCR_PROVIDER_ERROR', '명함 인식 서비스와의 통신에 실패했습니다');
   }
 
   // 6. 민감정보 마스킹 및 선택된 필드만 추출
@@ -110,6 +102,16 @@ export async function processBusinessCardOcr(
     sanitizedFields,
     'SUCCESS'
   );
+
+  await debitFeatureTokens(client, {
+    companyId,
+    memberId,
+    eventType: 'OCR_USAGE',
+    sourceType: 'ocr_extraction_log',
+    sourceId: logId,
+    idempotencyKey: 'ocr_business_card:' + logId,
+    cost: tokenCost,
+  });
 
   return {
     ocr_job_id: logId,
