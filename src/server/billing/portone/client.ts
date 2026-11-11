@@ -129,3 +129,70 @@ export async function cancelPortOnePaymentResult(
   }
   return { kind: 'UNKNOWN', code: `CANCELLATION_${cancellationStatus ?? 'UNKNOWN'}` };
 }
+
+export function assertPortOneConfigured(): void { getAuthHeader(); }
+
+export type PortOneBillingKey = { status: string; storeId: string | null; customerId: string | null };
+export async function getPortOneBillingKey(billingKey: string): Promise<PortOneBillingKey> {
+  const authHeader = getAuthHeader();
+  const storeId = process.env.NEXT_PUBLIC_PORTONE_STORE_ID ?? '';
+  const url = `${PORTONE_BASE_URL}/billing-keys/${encodeURIComponent(billingKey)}?storeId=${encodeURIComponent(storeId)}`;
+  let res: Response;
+  try {
+    res = await safeFetch(url, { method: 'GET', headers: { Authorization: authHeader }, timeoutMs: 10000 });
+  } catch {
+    throw new HttpError(502, 'PORTONE_LOOKUP_FAILED', '포트원 빌링키 조회에 실패했습니다');
+  }
+  if (!res.ok) throw new HttpError(502, 'PORTONE_LOOKUP_FAILED', '포트원 빌링키 조회에 실패했습니다');
+  let body: any;
+  try { body = await res.json(); } catch {
+    throw new HttpError(502, 'PORTONE_LOOKUP_FAILED', '포트원 빌링키 응답을 파싱할 수 없습니다');
+  }
+  return { status: body?.status, storeId: body?.storeId ?? null, customerId: body?.customer?.id ?? null };
+}
+
+export type BillingPayResult =
+  | { kind: 'ACCEPTED' } | { kind: 'ALREADY_PAID' }
+  | { kind: 'REJECTED'; code: string } | { kind: 'UNKNOWN'; code: string };
+
+export async function payWithPortOneBillingKey(
+  paymentId: string,
+  input: { billingKey: string; orderName: string; amountTotal: number; customerId: string }
+): Promise<BillingPayResult> {
+  const authHeader = getAuthHeader();
+  const url = `${PORTONE_BASE_URL}/payments/${encodeURIComponent(paymentId)}/billing-key`;
+  let res: Response;
+  try {
+    res = await safeFetch(url, {
+      method: 'POST',
+      headers: { Authorization: authHeader, 'content-type': 'application/json' },
+      body: JSON.stringify({ billingKey: input.billingKey, orderName: input.orderName, amount: { total: input.amountTotal }, currency: 'KRW', customer: { id: input.customerId } }),
+      timeoutMs: 10000,
+    });
+  } catch { return { kind: 'UNKNOWN', code: 'TIMEOUT_OR_NETWORK' }; }
+  if (res.status >= 500) return { kind: 'UNKNOWN', code: 'PG_5XX' };
+  if (res.status === 409) {
+    let body: any;
+    try { body = await res.json(); } catch { return { kind: 'UNKNOWN', code: 'CONFLICT' }; }
+    if (body?.type === 'ALREADY_PAID') return { kind: 'ALREADY_PAID' };
+    return { kind: 'UNKNOWN', code: typeof body?.type === 'string' && body.type ? body.type : 'CONFLICT' };
+  }
+  if (res.status >= 400 && res.status < 500) {
+    let body: any;
+    try { body = await res.json(); } catch { return { kind: 'REJECTED', code: `HTTP_${res.status}` }; }
+    return { kind: 'REJECTED', code: typeof body?.type === 'string' && body.type ? body.type : `HTTP_${res.status}` };
+  }
+  if (!res.ok) return { kind: 'UNKNOWN', code: `HTTP_${res.status}` };
+  return { kind: 'ACCEPTED' };
+}
+
+export async function deletePortOneBillingKey(billingKey: string): Promise<void> {
+  const authHeader = getAuthHeader();
+  const storeId = process.env.NEXT_PUBLIC_PORTONE_STORE_ID ?? '';
+  const url = `${PORTONE_BASE_URL}/billing-keys/${encodeURIComponent(billingKey)}?storeId=${encodeURIComponent(storeId)}`;
+  let res: Response;
+  try {
+    res = await safeFetch(url, { method: 'DELETE', headers: { Authorization: authHeader }, timeoutMs: 10000 });
+  } catch { throw new HttpError(502, 'PORTONE_BILLING_KEY_DELETE_FAILED', '포트원 빌링키 삭제에 실패했습니다'); }
+  if (!res.ok) throw new HttpError(502, 'PORTONE_BILLING_KEY_DELETE_FAILED', '포트원 빌링키 삭제에 실패했습니다');
+}

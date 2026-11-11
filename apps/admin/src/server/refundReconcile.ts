@@ -24,7 +24,7 @@ export async function reconcileStuckRefunds(
 
   const pool = getAdminPool();
   let client: PoolClient | undefined;
-  let rows: Array<{ refund_id: string; provider_payment_id: string; created_at: Date | string }>;
+  let rows: Array<{ refund_id: string; provider_payment_id: string; created_at: Date | string; older_than_24h: boolean }>;
 
   try {
     client = await pool.connect();
@@ -32,8 +32,9 @@ export async function reconcileStuckRefunds(
       refund_id: string;
       provider_payment_id: string;
       created_at: Date | string;
+      older_than_24h: boolean;
     }>(
-      `SELECT refund_id, provider_payment_id, created_at
+      `SELECT refund_id, provider_payment_id, created_at, older_than_24h
        FROM app.operator_refund_stuck($1 * interval '1 minute', 50)`,
       [minAgeMinutes]
     );
@@ -44,9 +45,7 @@ export async function reconcileStuckRefunds(
 
   for (const row of rows) {
     summary.checked++;
-    const createdAt = new Date(row.created_at);
-    const ageMs = now.getTime() - createdAt.getTime();
-    const isOlderThan24h = ageMs >= 24 * 60 * 60 * 1000;
+    const isOlderThan24h = row.older_than_24h;
 
     let lookupStatus: string | null = null;
     let lookupFailed = false;
@@ -56,6 +55,16 @@ export async function reconcileStuckRefunds(
       lookupStatus = payment.status;
     } catch {
       lookupFailed = true;
+    }
+
+    let markClient: PoolClient | undefined;
+    try {
+      markClient = await pool.connect();
+      await markClient.query('SELECT app.operator_refund_mark_checked($1::uuid)', [row.refund_id]);
+    } catch {
+      // 실패해도 다음 단계로 진행한다
+    } finally {
+      markClient?.release();
     }
 
     let finishOutcome: 'SUCCEEDED' | 'REJECTED' | 'STUCK' | null = null;
