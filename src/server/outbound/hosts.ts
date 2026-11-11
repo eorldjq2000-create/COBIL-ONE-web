@@ -7,6 +7,7 @@
 const STATIC_ALLOWED_HOSTS = new Set<string>([
   'www.koreaexim.go.kr',
   'koreaexim.go.kr',
+  'api.portone.io',
 ]);
 
 // R2 서브도메인 검증 정규식: <accountId>.r2.cloudflarestorage.com
