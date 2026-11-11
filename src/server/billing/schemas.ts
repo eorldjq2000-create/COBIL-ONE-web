@@ -25,3 +25,10 @@ export const releaseSeatInputSchema = z
     seatAssignmentId: z.string().uuid('유효한 좌석 할당 UUID 형식이어야 합니다'),
   })
   .strict();
+
+export const moduleQuoteInputSchema = z
+  .object({
+    modules: z.string().regex(/^[a-z_]{1,40}(,[a-z_]{1,40}){0,9}$/),
+  })
+  .strict();
+

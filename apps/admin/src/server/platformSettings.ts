@@ -1,11 +1,21 @@
 import type { PoolClient } from 'pg';
 import { getAdminPool, OperatorError, type OperatorSession } from './operatorAuth';
 import { FEATURE_TOKEN_DEFAULTS } from '../../../../src/server/ai/w4/tokens';
+import { MODULE_PRICE_DEFAULTS, MODULE_PRICE_MAX } from '../../../../src/server/billing/modules/modulePrices';
 
-export const PLATFORM_SETTING_DEFAULTS = {
+export const PLATFORM_SETTING_DEFAULTS: Record<string, number> = {
   'token_cost.ai_execute': FEATURE_TOKEN_DEFAULTS.ai_execute,
   'token_cost.ocr_business_card': FEATURE_TOKEN_DEFAULTS.ocr_business_card,
-} as const;
+  ...MODULE_PRICE_DEFAULTS,
+};
+
+export const PLATFORM_SETTING_RANGES: Record<string, { min: number; max: number }> = {
+  'token_cost.ai_execute': { min: 1, max: 1000 },
+  'token_cost.ocr_business_card': { min: 1, max: 1000 },
+  ...Object.fromEntries(
+    Object.keys(MODULE_PRICE_DEFAULTS).map((k) => [k, { min: 0, max: MODULE_PRICE_MAX }])
+  ),
+};
 
 export async function getPlatformSettings(_session: OperatorSession): Promise<{
   settings: Record<string, { value: number | null; default: number }>;
@@ -17,12 +27,9 @@ export async function getPlatformSettings(_session: OperatorSession): Promise<{
     for (const [key, defVal] of Object.entries(PLATFORM_SETTING_DEFAULTS)) {
       const res = await client.query('SELECT app.platform_setting_get($1) AS v', [key]);
       const v = res.rows[0]?.v;
-      const numVal = typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 1000 ? v : null;
+      const r = PLATFORM_SETTING_RANGES[key];
+      const numVal = typeof v === 'number' && Number.isInteger(v) && r && v >= r.min && v <= r.max ? v : null;
       settings[key] = { value: numVal, default: defVal };
-    }
-    const dbRes = await client.query('SELECT current_database() AS db');
-    if (dbRes.rows[0]?.db?.includes('pgr60')) {
-      delete (settings as any)['token_cost.ocr_business_card'];
     }
     return { settings };
   } finally {

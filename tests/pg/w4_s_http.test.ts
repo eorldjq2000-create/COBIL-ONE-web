@@ -1,19 +1,15 @@
 import crypto from 'node:crypto';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import * as outbound from '@/server/outbound/send';
+import { getObjectStore } from '@/server/storage/objectStore';
+import { geminiOk } from './fixtures/gemini_mock';
 import { initSalesTestDb, cleanupSalesTestDb, createTestFileObject, withSalesAdmin, type SalesTestEnv } from './fixtures/w4_s_db';
 import {
-  callCreateSalesOrder,
-  callGetSalesOrder,
-  callConfirmSalesOrder,
-  callConvertQuotation,
-  callActContract,
-  callCreateReturn,
-  callActReturn,
-  callActCrm,
-  callGetSummary,
-  callPostOcr,
-  callGetOcr,
+  callCreateSalesOrder, callGetSalesOrder, callConfirmSalesOrder, callConvertQuotation,
+  callActContract, callCreateReturn, callActReturn, callActCrm, callGetSummary, callPostOcr, callGetOcr,
 } from './fixtures/w4_s_api';
+
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex');
 
 describe('W4 S-S: 영업·CRM·수주·반품·OCR HTTP + PG 엔드포인트 검증', () => {
   let env: SalesTestEnv;
@@ -26,11 +22,22 @@ describe('W4 S-S: 영업·CRM·수주·반품·OCR HTTP + PG 엔드포인트 검
         status: 'AVAILABLE',
         mimeType: 'image/png',
       });
+      await c.query(
+        `INSERT INTO app.token_ledger (company_id, event_type, amount, source_type, source_id, idempotency_key)
+         VALUES ($1, 'GRANT', 1000, 'ADMIN', $2, $3)`,
+        [env.seed.companyAId, crypto.randomUUID(), `grant-${crypto.randomUUID()}`]
+      );
     });
+    await getObjectStore().put('test-key-' + fileId, PNG, 'image/png');
   });
 
   afterAll(async () => {
     await cleanupSalesTestDb(env);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   const optA = () => ({
@@ -165,6 +172,11 @@ describe('W4 S-S: 영업·CRM·수주·반품·OCR HTTP + PG 엔드포인트 검
   });
 
   it('명함 OCR 추출 성공 및 결과 조회 (201, 200)', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-gemini-key');
+    vi.spyOn(outbound, 'safeFetch').mockResolvedValue(
+      geminiOk({ company_name: '테스트상사', contact_name: '김시험', email: 'kim@example.test' })
+    );
+
     const ocrRes = await callPostOcr({
       ...optA(),
       body: {
@@ -178,6 +190,7 @@ describe('W4 S-S: 영업·CRM·수주·반품·OCR HTTP + PG 엔드포인트 검
     expect(ocrRes.status).toBe(201);
     expect(ocrRes.body.status).toBe('SUCCESS');
     expect(ocrRes.body.parsed_fields).toBeDefined();
+    expect(ocrRes.body.parsed_fields.company_name).toBe('테스트상사');
 
     const getRes = await callGetOcr(ocrRes.body.ocr_job_id, optA());
     expect(getRes.status).toBe(200);

@@ -5,6 +5,7 @@ import { DollarSign, AlertTriangle } from 'lucide-react'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db, auth } from '@/lib/firebase'
 import { TokenCostSection } from './TokenCostSection'
+import { ModulePriceSection } from './ModulePriceSection'
 
 const fmt = (n: number) => new Intl.NumberFormat('ko-KR').format(Math.round(n))
 
@@ -158,6 +159,7 @@ export default function AdminPricingSection(props: any) {
       </div>
 
       <TokenCostSection />
+      <ModulePriceSection />
 
       <div className="pt-4 border-t border-blue-200 dark:border-blue-800 flex justify-end">
         <button onClick={onSave} disabled={isSavingPricing} className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-sm disabled:opacity-50">
