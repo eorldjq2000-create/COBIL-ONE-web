@@ -44,5 +44,3 @@ $$;
 
 REVOKE ALL ON FUNCTION app.operator_set_platform_setting(uuid, text, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.operator_set_platform_setting(uuid, text, jsonb) TO cobil_admin;
-
-CREATE INDEX IF NOT EXISTS platform_setting_updated_by_fk_idx ON app.platform_setting (updated_by);

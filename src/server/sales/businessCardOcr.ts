@@ -1,6 +1,5 @@
 import type { PoolClient } from 'pg';
 import { HttpError } from '../http/errors';
-import { safeFetch } from '../outbound/send';
 import { getObjectStore } from '../storage/objectStore';
 import { lockAndAssertFeatureTokens, debitFeatureTokens } from '../ai/w4/tokens';
 import type { BusinessCardOcrInput } from './types';
@@ -14,6 +13,8 @@ import {
   recordOcrExtractionLog,
   getOcrExtractionResult,
 } from './businessCardJob';
+import { callGeminiBusinessCard } from './businessCardGemini';
+import { findCachedBusinessCard } from './businessCardCache';
 
 export async function processBusinessCardOcr(
   client: PoolClient,
@@ -27,7 +28,7 @@ export async function processBusinessCardOcr(
 
   // 2. 파일 메타데이터 및 테넌트 소유권 확인
   const fileRes = await client.query(
-    `SELECT id, bucket, object_key, mime_type, size_bytes, status
+    `SELECT id, bucket, object_key, mime_type, size_bytes, status, sha256
      FROM app.file_object
      WHERE id = $1 AND company_id = $2`,
     [input.file_id, companyId]
@@ -40,6 +41,12 @@ export async function processBusinessCardOcr(
   const file = fileRes.rows[0];
   if (file.status !== 'AVAILABLE') {
     throw new HttpError(400, 'FILE_NOT_AVAILABLE', '사용 가능한 상태의 파일이 아닙니다');
+  }
+
+  const selectedFields = input.selected_fields || ['company_name', 'contact_name', 'email'];
+  const cached = await findCachedBusinessCard(client, companyId, file.sha256 ?? null, selectedFields);
+  if (cached) {
+    return { ocr_job_id: cached.id, file_id: input.file_id, parsed_fields: cached.parsed_fields, selected_fields: selectedFields, status: 'SUCCESS', cached: true };
   }
 
   const tokenCost = await lockAndAssertFeatureTokens(client, companyId, 'ocr_business_card');
@@ -55,40 +62,7 @@ export async function processBusinessCardOcr(
   validateMagicBytes(buffer);
   const sanitizedBuffer = sanitizeMetadataAndPreprocess(buffer);
 
-  // 4. 선택 항목 외 영역 차단 및 외부 전송 페이로드 구성
-  const selectedFields = input.selected_fields || ['company_name', 'contact_name', 'email'];
-  const endpoint = process.env.OCR_ENDPOINT;
-  const ocrKey = process.env.OCR_API_KEY;
-  if (!endpoint || !ocrKey) {
-    throw new HttpError(503, 'OCR_NOT_CONFIGURED', '명함 인식 서비스가 설정되지 않았습니다');
-  }
-
-  // 5. 공용 전송 함수(safeFetch)만 경유하여 외부 송신
-  let parsedRaw: Record<string, unknown> = {};
-  try {
-    const res = await safeFetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ocrKey}`,
-      },
-      body: JSON.stringify({
-        image_base64: sanitizedBuffer.toString('base64'),
-        requested_fields: selectedFields,
-      }),
-      allowedKeys: ['image_base64', 'requested_fields'],
-      timeoutMs: 15000,
-    });
-
-    if (!res.ok) {
-      throw new HttpError(502, 'OCR_PROVIDER_ERROR', '명함 인식 서비스와의 통신에 실패했습니다');
-    }
-    const data = await res.json();
-    parsedRaw = (data && (data.fields || data.data || data)) || {};
-  } catch (err: any) {
-    if (err instanceof HttpError) throw err;
-    throw new HttpError(502, 'OCR_PROVIDER_ERROR', '명함 인식 서비스와의 통신에 실패했습니다');
-  }
+  const parsedRaw = await callGeminiBusinessCard(sanitizedBuffer, file.mime_type, selectedFields);
 
   // 6. 민감정보 마스킹 및 선택된 필드만 추출
   const sanitizedFields = sanitizeExtractedFields(parsedRaw, selectedFields);
@@ -119,6 +93,7 @@ export async function processBusinessCardOcr(
     parsed_fields: sanitizedFields,
     selected_fields: selectedFields,
     status: 'SUCCESS',
+    cached: false,
   };
 }
 

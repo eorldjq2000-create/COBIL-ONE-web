@@ -4,6 +4,7 @@ import * as outbound from '@/server/outbound/send';
 import { getObjectStore } from '@/server/storage/objectStore';
 import { initSalesTestDb, cleanupSalesTestDb, createTestFileObject, withSalesAdmin, type SalesTestEnv } from './fixtures/w4_s_db';
 import { callPostOcr } from './fixtures/w4_s_api';
+import { geminiOk } from './fixtures/gemini_mock';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex');
 
@@ -29,12 +30,9 @@ describe('PGR62 OCR Token Debit & Error Handling', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
-    vi.stubEnv('OCR_ENDPOINT', 'https://ocr.example.test/v1/business-card');
-    vi.stubEnv('OCR_API_KEY', 'test-ocr-key');
+    vi.stubEnv('GEMINI_API_KEY', 'test-gemini-key');
     safeFetchSpy = vi.spyOn(outbound, 'safeFetch').mockResolvedValue(
-      new Response(JSON.stringify({
-        fields: { company_name: '테스트상사', contact_name: '김시험', email: 'kim@example.test' },
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      geminiOk({ company_name: '테스트상사', contact_name: '김시험', email: 'kim@example.test' })
     );
   });
 
@@ -174,7 +172,7 @@ describe('PGR62 OCR Token Debit & Error Handling', () => {
   });
 
   it('K6 설정 없음', async () => {
-    vi.stubEnv('OCR_ENDPOINT', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
     await setBalance(env.seed.companyAId, 1000);
 
     const res = await callPostOcr(baseReq());
