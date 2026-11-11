@@ -38,6 +38,12 @@ const dateFieldSchema = z.string().refine(isValidCalendarDate, {
   message: 'Invalid calendar date',
 });
 
+export const portalSettingsSchema = z
+  .object({
+    show_ledger: z.boolean(),
+  })
+  .strict();
+
 export const portalLedgerQuerySchema = z
   .object({
     limit: z.coerce.number().min(1).max(100).default(20),

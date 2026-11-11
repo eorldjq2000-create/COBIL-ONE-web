@@ -5,6 +5,8 @@ import { createPortalInvite, listCompanyInvites } from '@/server/portal/w4/invit
 export const POST = defineRoute({
   method: 'POST',
   requireMfa: true,
+  action: 'update',
+  resourceType: 'party',
   schema: createInviteSchema,
   handler: async (ctx) => {
     return await createPortalInvite(
@@ -20,6 +22,8 @@ export const POST = defineRoute({
 export const GET = defineRoute({
   method: 'GET',
   readOnly: true,
+  action: 'read',
+  resourceType: 'party',
   handler: async (ctx) => {
     const partyId = ctx.input?.party_id;
     const rows = await listCompanyInvites(ctx.client, ctx.companyId, partyId);

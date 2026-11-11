@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import type { PortalMeDto, PortalSessionContext } from './types';
+import { getPortalShowLedger } from './settings';
 
 export async function getPrincipalProfile(
   client: PoolClient,
@@ -32,6 +33,9 @@ export async function getPrincipalProfile(
     status: row.status,
     email: session.email,
     name: row.display_name ?? '',
+    settings: {
+      show_ledger: await getPortalShowLedger(client, session.companyId),
+    },
   };
 }
 
@@ -64,5 +68,8 @@ export async function listPrincipalsForAuthUser(
     auth_user_id: row.auth_user_id,
     status: row.status,
     name: row.display_name ?? '',
+    settings: {
+      show_ledger: true,
+    },
   }));
 }
