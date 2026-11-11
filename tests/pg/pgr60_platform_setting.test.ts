@@ -170,7 +170,9 @@ describe('PGR60 Platform Setting (tests/pg/pgr60_platform_setting.test.ts)', () 
   it('R2 운영자 라우트 조회', async () => {
     const res = await callGet(await makeOpReq('GET'));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ settings: { 'token_cost.ai_execute': { value: 30, default: 10 } } });
+    const body = await res.json();
+    expect(body.settings['token_cost.ai_execute']).toEqual({ value: 30, default: 10 });
+    expect(body.settings['token_cost.ocr_business_card']).toEqual({ value: null, default: 10 });
   });
 
   it('R3 라우트 본문 검증', async () => {

@@ -3,15 +3,20 @@ import { z } from 'zod';
 import { authenticateOperator, OperatorError } from '../../../../../server/operatorAuth';
 import { noStore } from '../../../../../lib/auth/operatorProfile';
 import { createErrorResponse } from '../../../../../lib/auth/verifyAdmin';
-import { getPlatformSettings, setPlatformSetting } from '../../../../../server/platformSettings';
+import {
+  getPlatformSettings,
+  setPlatformSetting,
+  PLATFORM_SETTING_DEFAULTS,
+  PLATFORM_SETTING_RANGES,
+} from '../../../../../server/platformSettings';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const putBodySchema = z
   .object({
-    key: z.enum(['token_cost.ai_execute', 'token_cost.ocr_business_card']),
-    value: z.number().int().min(1).max(1000),
+    key: z.enum(Object.keys(PLATFORM_SETTING_DEFAULTS) as [string, ...string[]]),
+    value: z.number().int(),
   })
   .strict();
 
@@ -38,6 +43,11 @@ export async function PUT(req: Request) {
     }
 
     const { key, value } = parsed.data;
+    const r = PLATFORM_SETTING_RANGES[key];
+    if (!r || value < r.min || value > r.max) {
+      throw new OperatorError(400, 'INVALID_REQUEST');
+    }
+
     const result = await setPlatformSetting(session, key, value);
     return NextResponse.json(result, { status: 200, headers: noStore });
   } catch (error: any) {
