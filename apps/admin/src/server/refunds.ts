@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { getAdminPool, OperatorError, type OperatorSession } from './operatorAuth';
 import {
+  assertPortOneConfigured,
   cancelPortOnePaymentResult,
   type PortOneCancelResult,
 } from '../../../../src/server/billing/portone/client';
@@ -18,6 +19,14 @@ export async function requestRefund(
   paymentId: string,
   reason: string
 ): Promise<RefundResult> {
+  try {
+    assertPortOneConfigured();
+  } catch (e: any) {
+    if (e?.code === 'PORTONE_NOT_CONFIGURED') {
+      throw new OperatorError(503, 'PORTONE_NOT_CONFIGURED');
+    }
+    throw e;
+  }
   let client: PoolClient | undefined;
   let beginResult: { refundId: string; providerPaymentId: string; companyId: string };
 
