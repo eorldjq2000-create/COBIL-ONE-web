@@ -5,6 +5,7 @@ import { adminConfig, cleanupTestDb, createTestToken, initTestDb, makeReq, type 
 import { setPool } from '../../src/server/db/pool';
 import { GET as getSummary } from '../../src/app/api/v2/portal/summary/route';
 import { GET as getDeliveryNote } from '../../src/app/api/v2/portal/shipments/[id]/delivery-note/route';
+import { insertPostedLines } from './fixtures/portal_posted_lines';
 
 describe('W4 U-S: 포털 v2 요약 및 거래명세서 검증 (w4_u_summary_delivery)', () => {
   let env: TestEnv;
@@ -72,13 +73,14 @@ describe('W4 U-S: 포털 v2 요약 및 거래명세서 검증 (w4_u_summary_deli
     const oiPartial = crypto.randomUUID();
     const oiSettled = crypto.randomUUID();
     const oiOther = crypto.randomUUID();
+    const [jlOpen, jlPartial, jlSettled, jlOther] = await insertPostedLines(client, env.seed.companyAId, env.seed.arAccountId, [env.seed.partyId, env.seed.partyId, env.seed.partyId, otherPartyId]);
     await client.query(
       `INSERT INTO app.open_item (id, company_id, party_id, journal_line_id, account_id, ledger_side, original_amount_krw, status) VALUES
        ($1, $2, $3, $4, $9, 'AR', 100000, 'OPEN'),
        ($5, $2, $3, $10, $9, 'AR', 50000, 'PARTIALLY_SETTLED'),
        ($6, $2, $3, $11, $9, 'AR', 70000, 'SETTLED'),
        ($7, $2, $8, $12, $9, 'AR', 999, 'OPEN')`,
-      [oiOpen, env.seed.companyAId, env.seed.partyId, crypto.randomUUID(), oiPartial, oiSettled, oiOther, otherPartyId, env.seed.arAccountId, crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]
+      [oiOpen, env.seed.companyAId, env.seed.partyId, jlOpen, oiPartial, oiSettled, oiOther, otherPartyId, env.seed.arAccountId, jlPartial, jlSettled, jlOther]
     );
     await client.query(
       `INSERT INTO app.open_item_allocation (id, company_id, debit_open_item_id, credit_open_item_id, amount_krw, allocated_on, idempotency_key)

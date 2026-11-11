@@ -59,7 +59,10 @@ export async function setMonthLock(
        locked_at = CASE WHEN EXCLUDED.is_locked THEN clock_timestamp() ELSE app.module_closing_lock.locked_at END,
        locked_by = CASE WHEN EXCLUDED.is_locked THEN EXCLUDED.locked_by ELSE app.module_closing_lock.locked_by END,
        updated_at = clock_timestamp(),
-       updated_by = $2`,
+       updated_by = $2,
+       cancelled_at = NULL,
+       cancelled_by = NULL,
+       cancel_reason = NULL`,
     [companyId, memberId, month, locked]
   );
   return getMonthLock(client, companyId, month);

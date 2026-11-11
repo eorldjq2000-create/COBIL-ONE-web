@@ -5,6 +5,7 @@ import { adminConfig, cleanupTestDb, createTestToken, initTestDb, makeReq, type 
 import { setPool } from '../../src/server/db/pool';
 import { GET as getSummary } from '../../src/app/api/v2/portal/summary/route';
 import { GET as getLedger } from '../../src/app/api/v2/portal/ledger/route';
+import { insertPostedLines } from './fixtures/portal_posted_lines';
 
 describe('PGR50: 포털 잔액 AR 한정 및 원장 잘림 표시 (bundle)', () => {
   let env: TestEnv;
@@ -76,11 +77,8 @@ describe('PGR50: 포털 잔액 AR 한정 및 원장 잘림 표시 (bundle)', () 
     );
 
     await client.query("SET session_replication_role = 'replica'");
-    const oiOpen = crypto.randomUUID();
-    const oiPartial = crypto.randomUUID();
-    const oiSettled = crypto.randomUUID();
-    const oiOther = crypto.randomUUID();
-    const oiAp = crypto.randomUUID();
+    const [oiOpen, oiPartial, oiSettled, oiOther, oiAp] = Array.from({ length: 5 }, () => crypto.randomUUID());
+    const [jlOpen, jlPartial, jlSettled, jlOther, jlAp] = await insertPostedLines(client, env.seed.companyAId, env.seed.arAccountId, [env.seed.partyId, env.seed.partyId, env.seed.partyId, otherPartyId, env.seed.partyId]);
     await client.query(
       `INSERT INTO app.open_item (id, company_id, party_id, journal_line_id, account_id, ledger_side, original_amount_krw, status) VALUES
        ($1, $2, $3, $4, $10, 'AR', 100000, 'OPEN'),
@@ -89,9 +87,9 @@ describe('PGR50: 포털 잔액 AR 한정 및 원장 잘림 표시 (bundle)', () 
        ($7, $2, $8, $13, $10, 'AR', 999, 'OPEN'),
        ($9, $2, $3, $14, $10, 'AP', 40000, 'OPEN')`,
       [
-        oiOpen, env.seed.companyAId, env.seed.partyId, crypto.randomUUID(),
+        oiOpen, env.seed.companyAId, env.seed.partyId, jlOpen,
         oiPartial, oiSettled, oiOther, otherPartyId, oiAp,
-        env.seed.arAccountId, crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()
+        env.seed.arAccountId, jlPartial, jlSettled, jlOther, jlAp
       ]
     );
     await client.query(
