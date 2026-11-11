@@ -4,6 +4,9 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { useAgingChart } from '@/hooks/useAgingChart';
 import { useLedgerAllocations } from '@/hooks/finance/useLedgerAllocations';
 
+const { v2Fetch } = vi.hoisted(() => ({ v2Fetch: vi.fn() }));
+vi.mock('@/lib/v2/client', () => ({ v2Fetch }));
+
 vi.mock('@/contexts/LanguageContext', () => ({
   useLanguage: () => ({
     t: (s: string) => s,
@@ -21,8 +24,23 @@ vi.mock('@/contexts/AuthContext', () => ({
   }),
 }));
 
-vi.mock('@/lib/v2/auth', () => ({
-  getAccessToken: vi.fn(async () => 'mock-access-token'),
+vi.mock('@/lib/apiClient', () => ({
+  useApiClient: () => async (url: string, init?: any) => {
+    const data = await v2Fetch(url, init);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => data,
+    };
+  },
+  apiFetch: async (url: string, init?: any) => {
+    const data = await v2Fetch(url, init);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => data,
+    };
+  },
 }));
 
 vi.mock('sonner', () => ({
@@ -33,30 +51,29 @@ vi.mock('sonner', () => ({
 }));
 
 describe('F-U2: 채권채무 미결 & 대손분석 (Aging, Client Ledger & Allocations)', () => {
-  let fetchMock: any;
-
   beforeEach(() => {
     vi.clearAllMocks();
-    fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : (input as Request).url;
-      const method = (init?.method || 'GET').toUpperCase();
-      const headers = new Headers(init?.headers);
-      const companyId = headers.get('x-company-id');
+    v2Fetch.mockImplementation(async (path: string, init?: any) => {
+      const headers = init?.headers;
+      const headerCompany = headers instanceof Headers
+        ? headers.get('x-company-id')
+        : (headers && typeof headers === 'object' ? headers['x-company-id'] : undefined);
+      const companyId = init?.companyId || headerCompany;
 
-      // 가짜 fetch 가 요청 내용과 상관없이 성공을 주는 시험 금지
-      // 목은 경로·메서드·x-company-id 헤더가 맞을 때만 성공을 돌려준다.
       if (!companyId || companyId !== 'TEST_COMPANY_123') {
-        return new Response(JSON.stringify({ error: 'Missing or invalid x-company-id header' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        const err = new Error('Missing or invalid x-company-id header');
+        (err as any).status = 400;
+        throw err;
       }
 
-      if (url.includes('/api/v2/engines/openitem/aging')) {
+      if (path.includes('/api/v2/engines/openitem/aging')) {
+        const method = (init?.method || 'GET').toUpperCase();
         if (method !== 'GET') {
-          return new Response(JSON.stringify({ error: 'Method Not Allowed' }), { status: 400 });
+          const err = new Error('Method Not Allowed');
+          (err as any).status = 400;
+          throw err;
         }
-        return new Response(JSON.stringify({
+        return {
           as_of: '2026-11-10',
           rows: [
             {
@@ -73,29 +90,26 @@ describe('F-U2: 채권채무 미결 & 대손분석 (Aging, Client Ledger & Alloc
               },
             },
           ],
-        }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        };
       }
 
-      if (url.includes('/api/v2/engines/openitem/run')) {
+      if (path.includes('/api/v2/engines/openitem/run')) {
+        const method = (init?.method || 'POST').toUpperCase();
         if (method !== 'POST') {
-          return new Response(JSON.stringify({ error: 'Method Not Allowed' }), { status: 400 });
+          const err = new Error('Method Not Allowed');
+          (err as any).status = 400;
+          throw err;
         }
-        return new Response(JSON.stringify({
+        return {
           success: true,
           allocations_count: 1,
-        }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        };
       }
 
-      return new Response(JSON.stringify({ error: `Not Found: ${url}` }), { status: 400 });
+      const err = new Error(`Not Found: ${path}`);
+      (err as any).status = 400;
+      throw err;
     });
-
-    global.fetch = fetchMock;
   });
 
   afterEach(() => {
@@ -109,7 +123,7 @@ describe('F-U2: 채권채무 미결 & 대손분석 (Aging, Client Ledger & Alloc
       expect(result.current.loading).toBe(false);
     });
 
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(v2Fetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/v2/engines/openitem/aging'),
       expect.anything()
     );
@@ -127,7 +141,7 @@ describe('F-U2: 채권채무 미결 & 대손분석 (Aging, Client Ledger & Alloc
       },
     ]);
 
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(v2Fetch).toHaveBeenCalledWith(
       '/api/v2/engines/openitem/run',
       expect.objectContaining({ method: 'POST' })
     );

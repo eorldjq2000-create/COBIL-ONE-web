@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { v2Fetch } from '@/lib/v2/client';
 
 export interface MonthLockStatus {
   month: string;
@@ -23,6 +25,9 @@ export function getDefaultPreviousMonth(): string {
 }
 
 export function useMonthLock(initialMonth?: string) {
+  const { appUser } = useAuth();
+  const company_code = appUser?.company_code || undefined;
+
   const [month, setMonth] = useState<string>(initialMonth || getDefaultPreviousMonth());
   const [lockStatus, setLockStatus] = useState<MonthLockStatus | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -34,11 +39,9 @@ export function useMonthLock(initialMonth?: string) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/finance/settings/month-lock?month=${encodeURIComponent(queryMonth)}`);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || '마감 상태 조회에 실패했습니다.');
-      }
+      const data = await v2Fetch<MonthLockStatus>(`/api/v2/finance/month-locks?month=${encodeURIComponent(queryMonth)}`, {
+        companyId: company_code,
+      });
       setLockStatus({
         month: data.month,
         locked: Boolean(data.locked),
@@ -54,21 +57,17 @@ export function useMonthLock(initialMonth?: string) {
     } finally {
       setLoading(false);
     }
-  }, [month]);
+  }, [month, company_code]);
 
   const setMonthLock = useCallback(async (targetMonth: string, locked: boolean) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/finance/settings/month-lock', {
+      const data = await v2Fetch<MonthLockStatus>('/api/v2/finance/month-locks', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ month: targetMonth, locked }),
+        companyId: company_code,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || '마감 설정 변경에 실패했습니다.');
-      }
       setLockStatus({
         month: data.month,
         locked: Boolean(data.locked),
@@ -83,7 +82,7 @@ export function useMonthLock(initialMonth?: string) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [company_code]);
 
   useEffect(() => {
     if (month) {
