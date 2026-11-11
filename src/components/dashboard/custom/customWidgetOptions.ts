@@ -74,8 +74,8 @@ export function buildWidgetOptions(t: (key: string) => string): WidgetOption[] {
     },
     {
       key: "oee",
-      label: t("생산 설비 종합 효율 (OEE)"),
-      desc: t("ISO 22400 가동률×성능×양품률 실시간 지표"),
+      label: t("생산 설비 종합 효율"),
+      desc: t("설비가 잘 돌아가는지 한눈에 보는 지표"),
       icon: Gauge,
       color: "text-orange-500 bg-orange-50 dark:bg-orange-900/30",
     },
