@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { renderHook, waitFor, act, cleanup } from '@testing-library/react';
 import { useAgingChart } from '@/hooks/useAgingChart';
 import { useLedgerAllocations } from '@/hooks/finance/useLedgerAllocations';
 
@@ -113,6 +113,7 @@ describe('F-U2: 채권채무 미결 & 대손분석 (Aging, Client Ledger & Alloc
   });
 
   afterEach(() => {
+    cleanup();
     vi.restoreAllMocks();
   });
 
@@ -133,13 +134,15 @@ describe('F-U2: 채권채무 미결 & 대손분석 (Aging, Client Ledger & Alloc
   it('should execute allocation through v2 openitem run', async () => {
     const { result } = renderHook(() => useLedgerAllocations());
 
-    await result.current.applyAllocations('AR', [
-      {
-        debit_ref: 'a0000000-0000-4000-8000-000000000001',
-        credit_ref: 'a0000000-0000-4000-8000-000000000002',
-        amount: 50000,
-      },
-    ]);
+    await act(async () => {
+      await result.current.applyAllocations('AR', [
+        {
+          debit_ref: 'a0000000-0000-4000-8000-000000000001',
+          credit_ref: 'a0000000-0000-4000-8000-000000000002',
+          amount: 50000,
+        },
+      ]);
+    });
 
     expect(v2Fetch).toHaveBeenCalledWith(
       '/api/v2/engines/openitem/run',
