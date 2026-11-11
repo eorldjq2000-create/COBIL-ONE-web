@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS app.platform_setting (
 
 ALTER TABLE app.platform_setting ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON app.platform_setting FROM PUBLIC;
+CREATE INDEX IF NOT EXISTS platform_setting_updated_by_idx ON app.platform_setting (updated_by);
 
 -- 1. 전역 설정 읽기 (cobil_app, cobil_admin)
 CREATE OR REPLACE FUNCTION app.platform_setting_get(p_key text)

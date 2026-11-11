@@ -33,8 +33,8 @@ export async function getPortalSummary(
       (
         SELECT COALESCE(SUM(oi.original_amount_krw - COALESCE(alloc.allocated_krw, 0)), 0)::bigint
         FROM app.open_item oi
-        LEFT JOIN app.journal_line jl ON jl.id = oi.journal_line_id
-        LEFT JOIN app.journal_entry je ON je.id = jl.journal_entry_id
+        JOIN app.journal_line jl ON jl.id = oi.journal_line_id
+        JOIN app.journal_entry je ON je.id = jl.journal_entry_id
         LEFT JOIN (
           SELECT debit_open_item_id, SUM(amount_krw)::bigint AS allocated_krw
           FROM app.open_item_allocation
@@ -46,14 +46,7 @@ export async function getPortalSummary(
           AND oi.ledger_side = 'AR'
           AND oi.status IN ('OPEN', 'PARTIALLY_SETTLED')
           AND oi.original_amount_krw > 0
-          AND (
-            je.status = 'POSTED'
-            OR (je.id IS NULL AND (
-              SELECT COUNT(*) FROM app.journal_entry je_sub
-              JOIN app.journal_line jl_sub ON jl_sub.journal_entry_id = je_sub.id
-              WHERE jl_sub.company_id = $1 AND jl_sub.party_id = $2
-            ) = 0)
-          )
+          AND je.status = 'POSTED'
       ) AS receivable_balance;
   `;
 

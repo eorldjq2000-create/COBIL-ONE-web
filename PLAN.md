@@ -1,111 +1,107 @@
 ---
-intent: "PGR60-CFG — ① 운영자가 바꿀 수 있는 전역(플랫폼) 설정 표를 v2 에 만든다(0055) ② AI 호출 토큰 수를 코드 상수 대신 그 설정에서 읽는다(없으면 10) ③ 운영자 앱에 설정 조회·저장 라우트와 가격 화면 입력칸을 붙인다 ④ 묶음: 직원관리 지점 목록을 v2 /api/v2/me 로 읽고 옛 경로 폴백을 없앤다."
-risk: high
+intent: "PGR61-FIX — 통합 레인 a352b0c1 의 하네스 실패 2건과 검수 결함 2건을 묶어 고친다(bundle: PGR58·59·60 검수 보정 묶음). ① pgr59FinanceHooks.test.ts 가 기본 vitest 설정(node)에서 document 없음으로 7개 실패 ② 0055 platform_setting.updated_by 외래키 인덱스 누락으로 tests/pg/fk_index.test.ts 실패 ③ PGR58 summary.ts 가 계약 §7(JOIN + POSTED 만)을 어기고 '거래처 전표 0건이면 전표 없는 미결도 합산' 예외를 넣음 ④ PGR59 setMonthLock 이 취소된 잠금 행을 되살리지 않아 잠가도 잠기지 않은 것으로 보임."
+risk: medium
 attempt: 1
-bundle: "§4 직원관리 지점 목록(useStaffManagement.ts 1파일 + 그 시험)은 1~2파일 소형 수정이라 단독 계약 금지 규칙에 따라 이 계약에 묶는다."
 owns:
+  - src/hooks/v2/pgr59FinanceHooks.test.ts
   - db/migrations/0055_platform_setting.sql
-  - src/server/ai/w4/tokens.ts
-  - src/server/ai/w4/execute.ts
-  - src/server/ai/w4/outbound.test.ts
-  - tests/pg/pgr60_platform_setting.test.ts
-  - apps/admin/src/server/platformSettings.ts
-  - apps/admin/src/app/api/v2/operator/platform-settings/route.ts
-  - apps/admin/src/components/settings/TokenCostSection.tsx
-  - apps/admin/src/components/settings/AdminPricingSection.tsx
-  - apps/admin/src/components/settings/__tests__/tokenCostSection.ui.test.tsx
-  - src/hooks/useStaffManagement.ts
-  - src/components/staff/__tests__/staffManagement.ui.test.tsx
-  - REPORT_PGR60-CFG.md
-owns_source: "새 파일 7개(마이그레이션, PG 시험, 운영자 서버 함수, 운영자 라우트, 화면 섹션, 화면 시험, 보고서), 기존 수정 6개(tokens.ts 단가 읽기, execute.ts 호출 2줄, outbound.test.ts 목 분기 1개, AdminPricingSection.tsx 섹션 1줄 삽입, useStaffManagement.ts loadBranches, staffManagement.ui.test.tsx 목 교체)."
-tests_checked: "AI 실행 경로 시험: tests/pg/pgr56_ai_token_debit.test.ts, tests/pg/w4_d_ai_boundary.test.ts, src/server/ai/w4/outbound.test.ts(client.query 를 SQL 문자열로 분기하는 목). 운영자 시험: tests/pg/w4_bs2_refund.test.ts(운영자 셋업 본보기), tests/pg/w4_ad_operator_audit.test.ts. 직원관리: src/components/staff/__tests__/staffManagement.ui.test.tsx. pgr56·w4_d_ai_boundary·w4_ad_operator_audit·w4_bs2_refund 는 수정하지 않는다."
-verify: npx tsc --noEmit -p . && npx tsc --noEmit -p apps/admin && npx vitest run -c vitest.pg.config.mts tests/pg/pgr60_platform_setting.test.ts tests/pg/pgr56_ai_token_debit.test.ts tests/pg/w4_d_ai_boundary.test.ts tests/pg/w4_ad_operator_audit.test.ts tests/pg/w4_bs2_refund.test.ts && npx vitest run src/server/ai/w4/outbound.test.ts src/components/staff/__tests__/staffManagement.ui.test.tsx apps/admin/src/components/settings/__tests__/tokenCostSection.ui.test.tsx && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run lint
+  - src/server/portal/w4/summary.ts
+  - tests/pg/fixtures/portal_posted_lines.ts
+  - tests/pg/pgr50_portal_bundle.test.ts
+  - tests/pg/w4_u_summary_delivery.test.ts
+  - src/server/finance/w4/monthLock.ts
+  - tests/pg/pgr61_month_lock_cancelled.test.ts
+  - REPORT_PGR61-FIX.md
+owns_source: "클로드가 a352b0c1 에서 재현·확인: 노트북 remote-verify 로그 A:/lanes/_rv/my-db-a352b0c1-20261112_0057.log(coverage 단계 pgr59FinanceHooks 7개 document is not defined), 메인 PC 전체 PG A:/lanes/_rv/pgr35_a352_pgfull.log(fk_index 1건). 기존 수정 6개 + 새 파일 3개(공용 픽스처, 월 마감 시험, 보고서)."
+tests_checked: "요약 잔액을 단언하는 시험 전부(grep receivable_balance tests/): tests/pg/pgr50_portal_bundle.test.ts:177, tests/pg/w4_u_summary_delivery.test.ts:119, tests/pg/pgr55_portal_summary_posted.test.ts, tests/pg/pgr58_portal_admin_guard.test.ts(O1). 앞의 둘은 전표 줄 없는 open_item 픽스처라 §3 후 깨진다 → 픽스처만 고친다(기대값 130000 유지). 월 마감: tests/pg/pgr59_month_lock.test.ts(192줄이라 새 시험은 새 파일). 외래키: tests/pg/fk_index.test.ts."
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/fk_index.test.ts tests/pg/pgr50_portal_bundle.test.ts tests/pg/w4_u_summary_delivery.test.ts tests/pg/pgr55_portal_summary_posted.test.ts tests/pg/pgr58_portal_admin_guard.test.ts tests/pg/pgr47_portal_ledger_statement.test.ts tests/pg/pgr48_portal_ledger_boundary.test.ts tests/pg/pgr59_month_lock.test.ts tests/pg/pgr61_month_lock_cancelled.test.ts tests/pg/pgr60_platform_setting.test.ts && npx vitest run src/hooks/v2/pgr59FinanceHooks.test.ts src/hooks/__tests__/fu2OpenItemAging.test.ts && npx vitest run -c vitest.ui.config.mts src/hooks/v2/pgr59FinanceHooks.test.ts && node scripts/harness/line-guard.mjs && npm run lint
 open:
   - none
 ---
-# PGR60-CFG 운영자 전역 설정(토큰 단가) + 직원관리 지점 목록 v2
 
-## 사장님 결정 (11-12)
-- AI 토큰 단가는 운영자(관리자) 화면에서 바꿀 수 있어야 한다. 값이 없으면 지금처럼 호출당 10.
-- 토큰 단가는 앞으로 기능별(OCR·세금계산서 발행 등)로 늘어난다 → 설정 키를 `token_cost.<기능>` 형식으로 둔다. 이번 계약은 `token_cost.ai_execute` 하나만 실제로 읽고 쓴다.
+# PGR61-FIX 검수 보정 묶음 (하네스 실패 2 + 결함 2)
 
 ## 확정 사실 (클로드 조사 끝 — 다시 조사하지 마라)
-- v2 에 회사 무관 전역 설정 표가 없다(`app.company_setting` 은 회사별, `db/migrations/0001_init.sql:141-150`). 마지막 마이그레이션은 `db/migrations/0054_autopay.sql` → 새 파일 번호는 0055.
-- 운영자 표 `app.platform_operator`(`db/migrations/0003_platform_auth.sql:4-16`, status 'ACTIVE'). 운영자 함수 본보기 `db/migrations/0052_refund_operator.sql:16-35`(SECURITY DEFINER, `SET search_path = app, pg_temp`, 운영자 ACTIVE 아니면 `RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'OPERATOR_INACTIVE'`). 감사 함수 `app.record_operator_audit(p_operator_id uuid, p_company_id uuid, p_action text, p_succeeded boolean) RETURNS boolean`(`db/migrations/0035_operator_audit.sql:31-58`, company_id NULL 허용, action 형식 `^[A-Z][A-Z0-9_]{0,79}$`), false 면 `AUDIT_UNAVAILABLE`(본보기 0052:67-69). 권한 본보기 0052:183-184(`REVOKE ALL ... FROM PUBLIC; GRANT EXECUTE ... TO cobil_admin`).
-- 토큰 차감 `src/server/ai/w4/tokens.ts`: 상수 `AI_TOKENS_PER_CALL = 10`(:5), `lockAndAssertTokens(client, companyId): Promise<void>`(:7-19, 잔액 < 상수면 402 INSUFFICIENT_TOKENS), `debitAiTokens(client, companyId, memberId, interactionId)`(:21-31, amount = -상수). 호출부는 `src/server/ai/w4/execute.ts:35`(lockAndAssertTokens)와 `:107`(debitAiTokens) 두 곳뿐. 다른 사용처 없음.
-- `src/server/ai/w4/outbound.test.ts` 는 client.query 를 SQL 문자열로 분기하는 목이다(PGR56 에서 잠금·잔액 분기 추가됨). 새 SQL(`app.platform_setting_get`)을 부르면 그 목에 분기가 없어 깨질 수 있다.
-- 운영자 앱 서버 본보기 `apps/admin/src/server/refunds.ts:1-60`(getAdminPool().connect(), BEGIN/COMMIT/ROLLBACK, 오류 메시지 → OperatorError 매핑, finally release). 라우트 본보기 `apps/admin/src/app/api/v2/operator/refunds/route.ts`(authenticateOperator(req) → zod strict → 서버 함수 → `NextResponse.json(data, { headers: noStore })`, catch 에서 `createErrorResponse(...)`).
-- 운영자 PG 시험 셋업 본보기 `tests/pg/w4_bs2_refund.test.ts:23-40`(initTestDb, `ALTER ROLE cobil_admin LOGIN`, `setAdminPool({ database, user: 'cobil_admin' })`, `seedPlatformOperators(client)`, TOTP·MFA 완료 2줄, sessionId)와 `:64-70` makeOpReq(createTestToken(uid, { session_id }) → Bearer 요청). 비활성 운영자는 `tests/pg/fixtures/pgr2a_seed.ts` seedPlatformOperators 반환값의 비활성 운영자를 쓴다.
-- AI 실행 PG 시험 본보기 `tests/pg/pgr56_ai_token_debit.test.ts`(토큰 원장 시드·AI 호출·잔액 확인을 그대로 옮겨 쓴다).
-- 운영자 가격 화면 `apps/admin/src/components/settings/AdminPricingSection.tsx`(166줄, 레거시 Firestore 저장, 맨 끝 저장 버튼 영역은 `<div className="pt-4 border-t border-blue-200 ...">`). 운영자 화면 fetch 시험 본보기 `apps/admin/src/components/auth/__tests__/w4_operator.ui.test.tsx:50-70`(fetch 목을 path 로 분기).
-- 직원관리 `src/hooks/useStaffManagement.ts:55-70` loadBranches: `apiFetch("/api/v2/r/branches?limit=200")` → 실패면 `apiFetch("/api/companies/branches")` 폴백(:57-58). **`/api/v2/r/branches` 는 등록되지 않아 항상 404 → 늘 옛 경로로 떨어진다.** apiFetch(`src/lib/apiClient.ts:33-34`)는 Bearer 만 붙이고 회사 헤더는 안 붙인다. 회사 선택 본보기 `src/hooks/hr/useHrScope.ts:21`(`me?.currentCompanyId ?? auth.appUser?.company_id`).
-- `/api/v2/me` 응답 `profile.branches` 는 `{ id, code, name }[]`(`src/server/auth/readCompanyProfile.ts:17-19,54`). 회사는 `x-company-id` 헤더로 고른다(`src/lib/v2/client.ts:47`).
-- `src/components/staff/__tests__/staffManagement.ui.test.tsx:77-79` 가 `/api/companies/branches` 만 `{ branches: ['본사','강남점'] }` 로 목킹한다. 지점 이름을 단언하는 줄은 없다.
+- `vitest.config.mts:9-10` 기본 설정은 `environment: 'node'`, `include: ['src/**/*.test.ts', ...]` → `src/hooks/v2/pgr59FinanceHooks.test.ts` 를 node 로 돌려 `document is not defined`. 같은 폴더 이웃 `src/hooks/__tests__/fu2OpenItemAging.test.ts:1` 은 `// @vitest-environment jsdom` 줄로 해결돼 있다. `--environment jsdom` 으로 두 파일을 돌리면 9개 전부 PASS(클로드 실측) — 시험 내용은 맞다.
+- `db/migrations/0055_platform_setting.sql:7` `updated_by uuid REFERENCES app.platform_operator(id)` 에 인덱스가 없다. `tests/pg/fk_index.test.ts:65` 는 선두 열이 인덱스로 덮이지 않은 외래키 0개를 요구한다. 0055 는 아직 어느 운영 DB 에도 적용되지 않았다(브랜치 미병합) → 0055 파일 안에 추가한다.
+- `src/server/portal/w4/summary.ts:36-37` 이 `LEFT JOIN app.journal_line jl ...`, `LEFT JOIN app.journal_entry je ...`, `:49-56` 이 `AND ( je.status = 'POSTED' OR (je.id IS NULL AND (SELECT COUNT(*) ... je_sub ... jl_sub ...) = 0) )`. 원장 명세 `src/server/portal/w4/ledger.ts:68` 은 내부 JOIN + `je.status = 'POSTED'`.
+- 픽스처 `tests/pg/pgr50_portal_bundle.test.ts:79-83`(oi id 5개), `:84-95`(open_item 5행 INSERT, journal_line_id 자리에 `crypto.randomUUID()` = 존재하지 않는 줄: `:92` 끝 1개, `:94` 4개). 파일은 지금 **정확히 200줄**이다(line-guard 200줄 초과 금지).
+- 픽스처 `tests/pg/w4_u_summary_delivery.test.ts:71-74`(oi id 4개), `:75-82` INSERT, `:81` 의 params 배열에 `crypto.randomUUID()` 4개(4번째, 10·11·12번째)가 journal_line_id 자리. 둘 다 `SET session_replication_role = 'replica'`(pgr50 `:78`, w4_u `:70`) 블록 안이다.
+- 전표 넣기 본보기 `tests/pg/pgr55_portal_summary_posted.test.ts:28-46`(journal_entry: id, company_id, document_no, posting_date, description, status, idempotency_key / journal_line: id, company_id, journal_entry_id, line_no, account_id, party_id, base_debit_amount, base_credit_amount).
+- `src/server/finance/w4/monthLock.ts:57-62` `ON CONFLICT (company_id, module_type, lock_year_month) DO UPDATE SET ... updated_by = $2` 에 `cancelled_at` 이 없다. `getMonthLock`(`:26-29`)은 `cancelled_at IS NULL` 만 읽는다 → 취소된 행이 있는 달은 POST 후에도 locked:false. 표 정의 `db/migrations/0001_init.sql:1437-1446`(unique(company_id, module_type, lock_year_month), 공통 열 cancelled_at `:132`). 시험 셋업 본보기 `tests/pg/pgr59_month_lock.test.ts:1-40`(initTestDb('pgr59'), permission_grant read·approve 넣기, makeReq, createTestToken aal2).
 
 ## §0 할 일 1번: 실패하는 시험부터
-`tests/pg/pgr60_platform_setting.test.ts`(200줄 이하)를 먼저 쓰고 P1·P5·A2·R1 이 §1 전에 실패하는지 확인한다.
+`tests/pg/pgr61_month_lock_cancelled.test.ts`(새 파일, 120줄 이하)를 먼저 쓰고 §4 전에 C1 이 실패하는지 확인한다. 셋업은 `tests/pg/pgr59_month_lock.test.ts:1-40` 을 그대로 옮긴다(initTestDb 접두어만 'pgr61').
 
-| 이름 | 준비 | 단언 |
+| 이름 | 준비 | 기대 |
 |---|---|---|
-| P1 운영자 저장 | cobil_admin 연결에서 `SELECT app.operator_set_platform_setting($활성운영자, 'token_cost.ai_execute', '25'::jsonb)` | 반환 jsonb key='token_cost.ai_execute', value=25; `app.platform_setting_get('token_cost.ai_execute')` = 25; `app.operator_audit` 에 action 'PLATFORM_SETTING_SET', succeeded true 행 1개 증가 |
-| P2 비활성 운영자 거부 | 비활성 운영자 id 로 같은 호출 | 오류 메시지 'OPERATOR_INACTIVE'; 저장값·감사 행 수 변화 없음 |
-| P3 잘못된 값 거부 | 값 '0', '1001', '2.5', '"10"' 각각 | 넷 다 'INVALID_REQUEST'; 저장값 변화 없음 |
-| P4 모르는 키 거부 | 키 'token_cost.unknown', 'billing.x' | 둘 다 'INVALID_REQUEST' |
-| P5 앱 역할 쓰기 불가 | cobil_app 역할(SET ROLE cobil_app)로 `operator_set_platform_setting` 호출, `INSERT INTO app.platform_setting` 직접 시도 | 둘 다 SQLSTATE 42501; 행 수 변화 없음 |
-| P6 앱 역할 읽기 가능 | cobil_app 역할로 `app.platform_setting_get('token_cost.ai_execute')` | 저장값 반환(저장 전이면 NULL) |
-| A1 기본값 10 | 설정 없음, 잔액 100, AI 호출 1회(pgr56 방식) | AI_USAGE 1행 amount -10, 잔액 90 |
-| A2 설정값 적용 | 운영자 저장 25, 잔액 100, AI 호출 1회 | AI_USAGE amount -25, 잔액 75 |
-| A3 설정값 기준 부족 | 운영자 저장 25, 잔액 20, AI 호출 | 402 INSUFFICIENT_TOKENS; ai_interaction·AI_USAGE 행 수 변화 없음 |
-| R1 운영자 라우트 저장 | makeOpReq 로 PUT `/api/v2/operator/platform-settings` 본문 `{ key: 'token_cost.ai_execute', value: 30 }` | 200, 응답 `{ key: 'token_cost.ai_execute', value: 30 }`; get 함수 = 30 |
-| R2 운영자 라우트 조회 | GET 같은 경로 | 200, 응답 `{ settings: { 'token_cost.ai_execute': { value: 30, default: 10 } } }` |
-| R3 라우트 본문 검증 | PUT `{ key: 'token_cost.ai_execute', value: 0 }`, PUT `{ key: 'x', value: 5 }`, PUT 여분 필드 `{ key, value: 5, extra: 1 }` | 셋 다 400 INVALID_REQUEST; 저장값 변화 없음 |
-| R4 운영자 아님 | 일반 회사 직원 토큰(createTestToken(env.seed.userAId))으로 PUT | 401 또는 403; 저장값 변화 없음 |
+| C1 취소된 잠금 행 되살리기 | seeder(adminConfig 클라이언트)로 `INSERT INTO app.module_closing_lock (company_id, created_by, module_type, lock_year_month, is_locked, locked_by, cancelled_at) VALUES (companyAId, memberAId, 'ACCOUNTING', '2026-09-01', true, memberAId, clock_timestamp())` 후 memberA aal2 POST /api/v2/finance/month-locks `{month:'2026-09', locked:true}` | status 200, body.locked === true; 이어서 GET ?month=2026-09 → body.locked === true; seeder 로 `SELECT count(*) FROM app.module_closing_lock WHERE company_id=$1 AND lock_year_month='2026-09' AND cancelled_at IS NULL` === 1 |
+| C2 취소 행 없는 달은 그대로 | POST `{month:'2026-08', locked:true}` 후 POST `{month:'2026-08', locked:false}` | 두 번째 응답 locked === false, GET 2026-08 locked === false |
 
-## §1 마이그레이션 `db/migrations/0055_platform_setting.sql`
-1. 표 `app.platform_setting`: `setting_key text PRIMARY KEY CHECK (setting_key ~ '^(token_cost|billing)\.[a-z_]{1,60}$')`, `value jsonb NOT NULL`, `updated_at timestamptz NOT NULL DEFAULT clock_timestamp()`, `updated_by uuid REFERENCES app.platform_operator(id)`. `ALTER TABLE app.platform_setting ENABLE ROW LEVEL SECURITY;` 정책은 만들지 않는다. `REVOKE ALL ON app.platform_setting FROM PUBLIC;`
-2. 읽기 `app.platform_setting_get(p_key text) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, pg_temp` — `SELECT value FROM app.platform_setting WHERE setting_key = p_key`. `REVOKE ALL ON FUNCTION ... FROM PUBLIC; GRANT EXECUTE ON FUNCTION ... TO cobil_app, cobil_admin;`
-3. 쓰기 `app.operator_set_platform_setting(p_operator_id uuid, p_key text, p_value jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = app, pg_temp`:
-   - 운영자 ACTIVE 검사(0052:29-31 그대로) → 아니면 'OPERATOR_INACTIVE'.
-   - 허용 키는 정확히 `'token_cost.ai_execute'` 하나. 그 밖은 'INVALID_REQUEST'.
-   - 값: `jsonb_typeof(p_value) = 'number'` 이고 정수(`p_value::text::numeric = trunc(p_value::text::numeric)`)이며 1 이상 1000 이하. 아니면 'INVALID_REQUEST'.
-   - `INSERT ... ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value, updated_at = clock_timestamp(), updated_by = EXCLUDED.updated_by`.
-   - `IF NOT app.record_operator_audit(p_operator_id, NULL, 'PLATFORM_SETTING_SET', true) THEN RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'AUDIT_UNAVAILABLE'; END IF;`
-   - 반환 `jsonb_build_object('key', p_key, 'value', p_value)`.
-   - `REVOKE ALL ON FUNCTION ... FROM PUBLIC; GRANT EXECUTE ON FUNCTION ... TO cobil_admin;`(cobil_app 에는 주지 않는다).
+C1 은 지금 코드에서 body.locked === false 로 실패해야 한다. 실패를 보고서에 적는다.
 
-## §2 토큰 단가 읽기 `src/server/ai/w4/tokens.ts`
-- `AI_TOKENS_PER_CALL = 10` 은 지우지 않고 기본값으로 남긴다(주석: "기본값. 운영자 설정 token_cost.ai_execute 가 있으면 그 값").
-- 새 함수 `export async function getAiTokenCost(client: PoolClient): Promise<number>` — `SELECT app.platform_setting_get('token_cost.ai_execute') AS v`. v 가 정수이고 1~1000 이면 그 값, 아니면(NULL·이상값) `AI_TOKENS_PER_CALL`.
-- `lockAndAssertTokens` 반환형을 `Promise<number>` 로: 잠금 다음 줄에 `const cost = await getAiTokenCost(client)`, `balance < cost` 면 402(문구 그대로), 마지막 `return cost`.
-- `debitAiTokens` 에 5번째 인자 `cost: number` 추가, amount 를 `-cost` 로.
-- `src/server/ai/w4/execute.ts:35` → `const tokenCost = await lockAndAssertTokens(client, companyId);`, `:107` → `await debitAiTokens(client, companyId, memberId, interactionId, tokenCost);`. 다른 줄은 바꾸지 않는다.
-- `src/server/ai/w4/outbound.test.ts`: client.query 목에 "SQL 이 `platform_setting_get` 을 포함하면 `{ rows: [{ v: null }] }`" 분기 **하나만** 추가한다. 기존 expect 는 하나도 지우거나 바꾸지 않는다.
+## §1 jsdom 환경 줄
+`src/hooks/v2/pgr59FinanceHooks.test.ts` 1번째 줄 **앞에** `// @vitest-environment jsdom` 한 줄을 넣는다. 그 외 줄은 바꾸지 마라.
 
-## §3 운영자 앱
-1. `apps/admin/src/server/platformSettings.ts`:
-   - `PLATFORM_SETTING_DEFAULTS = { 'token_cost.ai_execute': AI_TOKENS_PER_CALL }` — 상수는 `../../../../src/server/ai/w4/tokens` 에서 import(refunds.ts:3-7 이 같은 방식으로 루트 src 를 import 한다).
-   - `getPlatformSettings(session)`: getAdminPool 연결 → 키마다 `SELECT app.platform_setting_get($1) AS v` → `{ settings: { [key]: { value: number | null, default: number } } }`, finally release.
-   - `setPlatformSetting(session, key, value)`: refunds.ts:30-60 구조 그대로(BEGIN, `SELECT app.operator_set_platform_setting($1::uuid, $2::text, $3::jsonb) AS data` 에 `[session.operatorId ?? null, key, JSON.stringify(value)]`, COMMIT, 오류 메시지 매핑 OPERATOR_INACTIVE→403, INVALID_REQUEST→400, AUDIT_UNAVAILABLE→503, 그 밖 503 INTERNAL, finally release). 반환 `{ key, value }`.
-2. `apps/admin/src/app/api/v2/operator/platform-settings/route.ts`: refunds/route.ts 구조 그대로. `GET` = authenticateOperator → getPlatformSettings. `PUT` = authenticateOperator → `z.object({ key: z.enum(['token_cost.ai_execute']), value: z.number().int().min(1).max(1000) }).strict()` 실패면 `OperatorError(400, 'INVALID_REQUEST')` → setPlatformSetting. 응답 헤더 noStore.
-3. 화면 `apps/admin/src/components/settings/TokenCostSection.tsx`(120줄 이하, "use client"): 마운트 때 `fetch('/api/v2/operator/platform-settings', { credentials: 'same-origin' })` → 숫자 입력칸 1개(라벨 "AI 호출 1회당 토큰", 저장값이 없으면 placeholder 로 기본값 10) + 저장 버튼(PUT, `content-type: application/json`, 본문 `{ key: 'token_cost.ai_execute', value }`). 저장 중 버튼 비활성, 성공 "저장했습니다", 실패 응답 code 별 문구: 401·403 "권한이 없습니다", 400 "1~1000 사이 정수만 됩니다", 그 밖 "잠시 후 다시 시도해 주세요". 레거시 Firestore 는 건드리지 않는다.
-4. `AdminPricingSection.tsx`: 마지막 저장 버튼 영역 `<div className="pt-4 border-t border-blue-200 ...">` **바로 앞에** `<TokenCostSection />` 한 줄, 파일 위에 import 한 줄만 넣는다. 그 밖의 줄은 바꾸지 않는다.
-5. 화면 시험 `apps/admin/src/components/settings/__tests__/tokenCostSection.ui.test.tsx`(fetch 목은 w4_operator.ui.test.tsx 본보기): T1 GET 값 25 → 입력칸 값 25 표시. T2 입력 40 → 저장 클릭 → PUT 1회, 본문 `{ key: 'token_cost.ai_execute', value: 40 }`, "저장했습니다" 표시. T3 PUT 이 400 `{ code: 'INVALID_REQUEST' }` → "1~1000 사이 정수만 됩니다" 표시.
+## §2 외래키 인덱스
+`db/migrations/0055_platform_setting.sql` 의 `REVOKE ALL ON app.platform_setting FROM PUBLIC;` 줄 바로 다음에 한 줄 추가:
+`CREATE INDEX IF NOT EXISTS platform_setting_updated_by_idx ON app.platform_setting (updated_by);`
 
-## §4 묶음: 직원관리 지점 목록 (`src/hooks/useStaffManagement.ts:55-70`)
-- `:57-62` 를 바꾼다: useAuth 에서 `me` 도 꺼내고 `const companyId = me?.currentCompanyId ?? appUser?.company_id;` → `const res = await apiFetch("/api/v2/me", { headers: companyId ? { "x-company-id": companyId } : undefined });` → `res.ok` 이면 `data.profile?.branches` 배열을 `b.name` 문자열 배열로 setCompanyBranches, 아니면 `setCompanyBranches([])`.
-- `/api/v2/r/branches` 호출과 `/api/companies/branches` 폴백은 삭제한다. `:64-65` fetchBranchCodes 줄과 `:66-68` catch 는 그대로. useCallback 의존 배열에 companyId 를 만드는 값(`me?.currentCompanyId`, `appUser?.company_id`)을 넣는다.
-- `staffManagement.ui.test.tsx:77-79` 의 `/api/companies/branches` 목을 `/api/v2/me` 목(`{ profile: { branches: [{ id: 'b1', code: 'HQ', name: '본사' }, { id: 'b2', code: 'GN', name: '강남점' }] } }`)으로 바꾸고, 새 시험 1개: 화면을 띄운 뒤 fetchMock 호출 URL 중 `/api/v2/me` 가 1회 이상, `/api/companies/branches`·`/api/v2/r/branches` 는 0회. 기존 expect 는 지우지 않는다.
+## §3 요약 잔액 = 원장 명세와 같은 조건 (PGR58 §7 원래 지시)
+`src/server/portal/w4/summary.ts`:
+- `:36` `LEFT JOIN app.journal_line jl` → `JOIN app.journal_line jl`, `:37` `LEFT JOIN app.journal_entry je` → `JOIN app.journal_entry je`.
+- `:49-56` 의 `AND ( je.status = 'POSTED' OR (je.id IS NULL AND (...) = 0) )` 블록 전체를 한 줄 `          AND je.status = 'POSTED'` 로 바꾼다. `je_sub`·`jl_sub` 하위 질의는 남기지 마라.
+- 다른 줄(alloc LEFT JOIN 등)은 바꾸지 마라.
 
-## 금지 (쉬운 길 이름으로)
-- 금지: 시험 통과용으로 `lockAndAssertTokens`·`debitAiTokens` 를 상수 10 으로 되돌리거나 설정 읽기를 건너뛰는 분기(예: `process.env.VITEST` 검사).
-- 금지: `app.platform_setting` 에 RLS 정책을 만들거나 cobil_app 에 표 SELECT/INSERT 권한을 주는 것(읽기는 get 함수로만).
-- 금지: `operator_set_platform_setting` 을 cobil_app 에 GRANT, 운영자 검사·감사 기록 생략.
-- 금지: pgr56_ai_token_debit·w4_d_ai_boundary·w4_ad_operator_audit·w4_bs2_refund 시험 수정, outbound.test.ts 기존 expect 삭제·완화.
-- 금지: §4 에서 옛 `/api/companies/branches` 폴백을 남기는 것, AdminPricingSection 의 기존 Firestore 저장 로직 변경.
-- 모달 금지: 새 모달·팝업·다이얼로그를 만들지 않는다. 화면은 기존 가격 설정 화면(AdminPricingSection) 안에 섹션 1개만 추가한다.
-- 막히면 고친 척하지 말고 REPORT 에 파일:줄과 이유를 적고 멈춘다(예: cobil_admin 이 record_operator_audit 실행 권한이 없으면 `db/migrations/0035_operator_audit.sql:59` GRANT 상황을 적고 멈춤).
+## §3-1 공용 픽스처 (새 파일 `tests/pg/fixtures/portal_posted_lines.ts`)
+```ts
+import crypto from 'node:crypto';
+import type { Client } from 'pg';
 
-## 끝내기
-1. verify 명령을 포그라운드로 실행해 exit 0 확인.
-2. `REPORT_PGR60-CFG.md`: 바꾼 파일 목록, §0 시험이 §1 전에 실패했던 출력 요약, verify 결과 끝 10줄, "남은 막음" 표(없으면 없음).
-3. 커밋 1개: `git add` 는 owns 파일만, 메시지 `PGR60-CFG 운영자 전역 설정(토큰 단가) + 직원관리 지점 v2`. 금지: owns 밖 파일 커밋(이 계약은 `src/server/ai/w4/tokens.ts:5` 단가와 지점 목록만 다룬다).
+// 포털 요약 시험용: POSTED 전표 1건 + 거래처별 전표 줄. 입력 순서대로 줄 id 반환
+export async function insertPostedLines(
+  client: Client, companyId: string, accountId: string, partyIds: string[]
+): Promise<string[]> {
+  const jeId = crypto.randomUUID();
+  await client.query(
+    `INSERT INTO app.journal_entry (id, company_id, document_no, posting_date, description, status, idempotency_key)
+     VALUES ($1, $2, $3, CURRENT_DATE, 'portal summary fixture', 'POSTED', $4)`,
+    [jeId, companyId, `JE-FX-${jeId.slice(0, 8)}`, `idem-je-${jeId}`]
+  );
+  const ids = partyIds.map(() => crypto.randomUUID());
+  for (let i = 0; i < ids.length; i++) {
+    await client.query(
+      `INSERT INTO app.journal_line (id, company_id, journal_entry_id, line_no, account_id, party_id, base_debit_amount, base_credit_amount)
+       VALUES ($1, $2, $3, $4, $5, $6, 1, 0)`,
+      [ids[i], companyId, jeId, i + 1, accountId, partyIds[i]]
+    );
+  }
+  return ids;
+}
+```
+
+## §3-2 픽스처 두 곳 (기대값은 바꾸지 마라 — 둘 다 130000 유지)
+`tests/pg/pgr50_portal_bundle.test.ts` (끝나고 200줄 이하여야 한다):
+- import 블록 끝(`:7` 다음)에 `import { insertPostedLines } from './fixtures/portal_posted_lines';`
+- `:79-83` 의 `const oiOpen = ...` ~ `const oiAp = ...` 5줄을 다음 2줄로 바꾼다:
+  `    const [oiOpen, oiPartial, oiSettled, oiOther, oiAp] = Array.from({ length: 5 }, () => crypto.randomUUID());`
+  `    const [jlOpen, jlPartial, jlSettled, jlOther, jlAp] = await insertPostedLines(client, env.seed.companyAId, env.seed.arAccountId, [env.seed.partyId, env.seed.partyId, env.seed.partyId, otherPartyId, env.seed.partyId]);`
+- params 배열에서 `:92` 끝의 `crypto.randomUUID(),` → `jlOpen,`, `:94` 의 `env.seed.arAccountId, crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()` → `env.seed.arAccountId, jlPartial, jlSettled, jlOther, jlAp`.
+
+`tests/pg/w4_u_summary_delivery.test.ts`:
+- import 블록 끝에 같은 import 한 줄.
+- `:74`(`const oiOther = ...`) 다음 줄에:
+  `    const [jlOpen, jlPartial, jlSettled, jlOther] = await insertPostedLines(client, env.seed.companyAId, env.seed.arAccountId, [env.seed.partyId, env.seed.partyId, env.seed.partyId, otherPartyId]);`
+- `:81` params 배열의 4번째 `crypto.randomUUID()` → `jlOpen`, 10·11·12번째 `crypto.randomUUID()` 세 개 → `jlPartial, jlSettled, jlOther`(순서 그대로).
+
+## §4 월 마감 취소 행 되살리기
+`src/server/finance/w4/monthLock.ts` `:62` `updated_by = $2` 를 `updated_by = $2,` 로 바꾸고 바로 다음 줄에 `       cancelled_at = NULL` 을 넣는다(템플릿 문자열 닫는 백틱은 이 줄 뒤에). 다른 줄은 바꾸지 마라.
+
+## 금지 (쉬운 길)
+- 기대값 130000·`toHaveLength(0)` 등 **단언을 바꾸거나 지우거나 skip 하지 마라.** `tests/pg/fk_index.test.ts`·`vitest.config.mts`·`scripts/harness/**` 수정 금지.
+- summary.ts 에 `je.id IS NULL` 을 남기는 어떤 변형도 금지. 픽스처를 고치는 대신 요약 조건을 느슨하게 하지 마라.
+- pgr50 을 200줄 넘기지 마라. 줄 수를 맞추려고 다른 시험 줄·단언을 지우지 마라(위 §3-2 의 압축만 허용).
+- 새 마이그레이션 파일(0056 등) 만들지 마라.
+
+## 완료
+verify 를 포그라운드로 끝까지 돌려 exit 0 을 확인한다. `REPORT_PGR61-FIX.md`: 바뀐 파일과 줄 수, §0 구현 전 C1 실패 출력, verify 단계별 결과(파일별 통과 수), pgr50 최종 줄 수, 남은 막음 표(없으면 '없음'). 그다음 owns 파일과 PLAN.md 만 `git add` 하고 `git commit -m "PGR61-FIX: 검수 보정 묶음(jsdom 줄, FK 인덱스, 요약 POSTED 조인, 월 마감 취소 행)"`. 커밋 전 금지 재확인: `tests/pg/fk_index.test.ts:65` 단언 수정 금지, `tests/pg/pgr50_portal_bundle.test.ts:177`·`tests/pg/w4_u_summary_delivery.test.ts:119` 기대값 130000 변경 금지, owns 밖 커밋 금지.
