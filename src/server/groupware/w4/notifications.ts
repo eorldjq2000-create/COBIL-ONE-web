@@ -74,6 +74,7 @@ export async function readNotification(
       '/tasks',
       '/helpdesk',
       '/dashboard',
+      '/billing',
     ];
     const isAllowed = ALLOWED_PREFIXES.some((p) => parsed.pathname.startsWith(p));
     if (!isAllowed) {
