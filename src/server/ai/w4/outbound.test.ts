@@ -38,6 +38,7 @@ describe('W4 AI Outbound Isolation & Security Tests', () => {
     mockClient.query.mockImplementation(async (sql: string) => {
       if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
       if (sql.includes('FROM app.token_ledger')) return { rows: [{ balance: '100000' }] };
+      if (sql.includes('platform_setting_get')) return { rows: [{ v: null }] };
       if (sql.includes('FROM app.ai_policy')) {
         return {
           rows: [
@@ -90,6 +91,7 @@ describe('W4 AI Outbound Isolation & Security Tests', () => {
     mockClient.query.mockImplementation(async (sql: string) => {
       if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
       if (sql.includes('FROM app.token_ledger')) return { rows: [{ balance: '100000' }] };
+      if (sql.includes('platform_setting_get')) return { rows: [{ v: null }] };
       if (sql.includes('FROM app.ai_policy')) {
         return {
           rows: [
@@ -138,6 +140,7 @@ describe('W4 AI Outbound Isolation & Security Tests', () => {
     mockClient.query.mockImplementation(async (sql: string) => {
       if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
       if (sql.includes('FROM app.token_ledger')) return { rows: [{ balance: '100000' }] };
+      if (sql.includes('platform_setting_get')) return { rows: [{ v: null }] };
       if (sql.includes('FROM app.ai_policy')) {
         return {
           rows: [

@@ -13,7 +13,7 @@ import { approveStaffAction, revokeStaffAction, toggleApproveAction, changeWorkT
 export type { WorkType, StaffUser, PermTab };
 
 export function useStaffManagement() {
-  const { appUser } = useAuth();
+  const { appUser, me } = useAuth();
   const apiFetch = useApiClient();
   const [staff, setStaff] = useState<StaffUser[]>([]);
   const [selectedPermissionsUser, setSelectedPermissionsUser] = useState<StaffUser | null>(null);
@@ -55,19 +55,21 @@ export function useStaffManagement() {
 
   const loadBranches = useCallback(async () => {
     try {
-      let res = await apiFetch("/api/v2/r/branches?limit=200");
-      if (!res.ok) res = await apiFetch("/api/companies/branches");
+      const companyId = me?.currentCompanyId ?? appUser?.company_id;
+      const res = await apiFetch("/api/v2/me", { headers: companyId ? { "x-company-id": companyId } : undefined });
       if (res.ok) {
         const data = await res.json();
-        const list = Array.isArray(data.rows) ? data.rows.map((b: any) => b.name || b.branch_name || b) : (data.branches || []);
+        const list = Array.isArray(data.profile?.branches) ? data.profile.branches.map((b: any) => b.name) : [];
         setCompanyBranches(list);
+      } else {
+        setCompanyBranches([]);
       }
       if (appUser?.role === "master") setBranchCodes(await fetchBranchCodes(apiFetch));
       else setBranchCodes({});
     } catch (e) {
       console.error("StaffManagement branches load api error:", e);
     }
-  }, [apiFetch, appUser?.role]);
+  }, [apiFetch, appUser?.role, me?.currentCompanyId, appUser?.company_id]);
 
   const loadEmployees = useCallback(async () => {
     try {
