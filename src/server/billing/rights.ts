@@ -25,9 +25,7 @@ export async function fetchBillingRights(
   }
 
   const tokenRes = await client.query(
-    `SELECT
-       COALESCE((SELECT SUM(amount) FROM app.token_ledger WHERE company_id = $1 AND cancelled_at IS NULL), 0)
-       - COALESCE((SELECT SUM(amount) FROM app.token_hold WHERE company_id = $1 AND status = 'HELD' AND cancelled_at IS NULL), 0) AS balance`,
+    `SELECT app.token_available($1::uuid) AS balance`,
     [companyId]
   );
   const aiTokenBalance = Number(tokenRes.rows[0]?.balance ?? 0);

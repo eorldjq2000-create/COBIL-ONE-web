@@ -28,7 +28,7 @@ export async function confirmPayment(
 ): Promise<ConfirmResult> {
   const { rows } = await client.query(
     `SELECT id, company_id, subscription_invoice_id, amount_krw::text AS amount_krw,
-            expires_at, quote_snapshot, status, failure_reason
+            kind, expires_at, quote_snapshot, status, failure_reason
      FROM app.payment
      WHERE company_id = $1 AND provider = 'PORTONE' AND provider_payment_id = $2
      FOR UPDATE`,
@@ -62,6 +62,7 @@ export async function confirmPayment(
     id: row.id,
     company_id: row.company_id,
     subscription_invoice_id: row.subscription_invoice_id,
+    kind: row.kind,
     amount_krw: row.amount_krw,
     expires_at: new Date(row.expires_at),
     quote_snapshot: quoteSnapshot,

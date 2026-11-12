@@ -24,9 +24,7 @@ export async function lockAndAssertFeatureTokens(
   await client.query(`SELECT pg_advisory_xact_lock(hashtextextended('ai_token:' || $1::text, 0))`, [companyId]);
   const cost = await getFeatureTokenCost(client, feature);
   const tokenRes = await client.query(
-    `SELECT
-       COALESCE((SELECT SUM(amount) FROM app.token_ledger WHERE company_id = $1 AND cancelled_at IS NULL), 0)
-       - COALESCE((SELECT SUM(amount) FROM app.token_hold WHERE company_id = $1 AND status = 'HELD' AND cancelled_at IS NULL), 0) AS balance`,
+    `SELECT app.token_available($1::uuid) AS balance`,
     [companyId]
   );
   if (Number(tokenRes.rows[0]?.balance ?? 0) < cost) {
@@ -48,12 +46,16 @@ export async function debitFeatureTokens(
     cost: number;
   }
 ): Promise<void> {
-  await client.query(
+  const res = await client.query(
     `INSERT INTO app.token_ledger (company_id, created_by, event_type, amount, source_type, source_id, idempotency_key)
      VALUES ($1, $2, $3, $4, $5, $6, $7)
-     ON CONFLICT (company_id, idempotency_key) DO NOTHING`,
+     ON CONFLICT (company_id, idempotency_key) DO NOTHING
+     RETURNING id`,
     [p.companyId, p.memberId, p.eventType, -p.cost, p.sourceType, p.sourceId, p.idempotencyKey]
   );
+  if (res.rowCount === 1) {
+    await client.query('SELECT app.token_lot_allocate($1::uuid, $2::bigint)', [p.companyId, p.cost]);
+  }
 }
 
 export async function getAiTokenCost(client: PoolClient): Promise<number> {
