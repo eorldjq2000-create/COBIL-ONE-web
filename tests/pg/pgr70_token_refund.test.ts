@@ -72,7 +72,7 @@ describe('PGR70 Token Refund Server (tests/pg/pgr70_token_refund.test.ts)', () =
     expect(opRes.status).toBe(200); expect((await opRes.json()).status).toBe('COMPLETED');
 
     const ref = (await client.query('SELECT * FROM app.refund WHERE payment_id = $1', [b.paymentDbId])).rows[0];
-    expect(ref.amount_krw).toBe('450'); expect(ref.token_qty).toBe('300');
+    expect(ref.amount_krw).toBe('450'); expect(ref.refund_qty).toBe('300');
     expect(ref.status).toBe('COMPLETED'); expect(ref.provider_refund_id).toBe('cx_t1');
     expect((await client.query('SELECT status FROM app.payment WHERE id = $1', [b.paymentDbId])).rows[0].status).toBe('REFUNDED');
     const lotRow = (await client.query('SELECT status, remaining_qty FROM app.token_lot WHERE payment_id = $1', [b.paymentDbId])).rows[0];

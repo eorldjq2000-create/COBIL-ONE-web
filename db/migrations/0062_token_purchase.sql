@@ -5,8 +5,8 @@ alter table app.payment add column if not exists kind text not null default 'SUB
 alter table app.payment add constraint payment_kind_check check (kind in ('SUBSCRIPTION','TOKEN'));
 alter table app.payment add constraint payment_token_no_invoice check (kind <> 'TOKEN' or subscription_invoice_id is null);
 
--- 2. app.refund 확장 (token_qty 열 추가)
-alter table app.refund add column if not exists token_qty bigint check (token_qty is null or token_qty > 0);
+-- 2. app.refund 확장 (refund_qty 열 추가)
+alter table app.refund add column if not exists refund_qty bigint check (refund_qty is null or refund_qty > 0);
 
 -- 3. app.token_lot 표 생성
 create table if not exists app.token_lot (
@@ -457,7 +457,7 @@ begin
 
   v_refund_id := gen_random_uuid();
   insert into app.refund (
-    id, company_id, payment_id, amount_krw, reason, status, requested_by, token_qty
+    id, company_id, payment_id, amount_krw, reason, status, requested_by, refund_qty
   ) values (
     v_refund_id, v_company_id, p_payment_id, v_amount_krw, btrim(p_reason), 'PG_REQUESTED', p_operator_id, v_token_qty
   );
@@ -501,7 +501,7 @@ begin
     raise exception using errcode = 'P0001', message = 'INVALID_REQUEST';
   end if;
 
-  select company_id, payment_id, amount_krw, status, token_qty
+  select company_id, payment_id, amount_krw, status, refund_qty
   into v_company_id, v_payment_id, v_amount_krw, v_refund_status, v_token_qty
   from app.refund
   where id = p_refund_id
