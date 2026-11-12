@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { HttpError } from '../http/errors';
 import { toKstDateString } from '@/lib/kst';
+import { requireLink } from '../modules/hasModules';
 import type { RequisitionFromShortageInput } from './types';
 
 export async function createRequisitionFromShortage(
@@ -9,6 +10,7 @@ export async function createRequisitionFromShortage(
   memberId: string,
   input: RequisitionFromShortageInput
 ): Promise<{ id: string; document_no: string; line_count: number; status: string }> {
+  await requireLink(client, companyId, 'L4');
   if (!input.recommendation_ids || input.recommendation_ids.length === 0) {
     throw new HttpError(400, 'NO_RECOMMENDATIONS', '추천 항목 ID 목록이 비어 있습니다');
   }

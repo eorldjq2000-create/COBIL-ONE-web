@@ -5,6 +5,7 @@ import { HttpError } from '@/server/http/errors';
 import { nextDocumentNo } from '@/server/db/documentNo';
 import { createSalesJournalEntry } from '@/server/finance/createSalesJournalEntry';
 import { todayKst } from '@/server/time/kstDate';
+import { isLinkEnabled, requireLink } from '@/server/modules/hasModules';
 import { dependencyBlocked, requirePathId, type CreateShipmentInput } from './schema';
 import {
   createPartialShipment,
@@ -23,6 +24,7 @@ type OrderLine = {
 
 export async function createShipment(ctx: RouteContext<CreateShipmentInput>) {
   const { client, companyId, memberId, input } = ctx;
+  await requireLink(client, companyId, 'L1');
   const order = await readOrder(ctx, input.sales_order_id, true);
   await requireLocation(ctx, input.from_location_id, order.branch_id);
   if (input.lines) return createPartialShipment(ctx, order, input.lines);
@@ -86,17 +88,17 @@ export async function createShipment(ctx: RouteContext<CreateShipmentInput>) {
     [crypto.randomUUID(), companyId, branch, movementNo, line.item_id, input.from_location_id,
       line.quantity, line.unit_price, line.supply_amount_krw, today, shipmentId, `${shipmentId}:sm:${line.id}`, memberId]);
   }
-  const journal = await createSalesJournalEntry({ client, companyId, branchId: branch, user_id: ctx.user_id,
+  const journal = await isLinkEnabled(client, companyId, 'L2') ? await createSalesJournalEntry({ client, companyId, branchId: branch, user_id: ctx.user_id,
     shipmentId, shipmentDocNo: documentNo, partyId: order.party_id,
     supplyAmount: Number(supply), taxAmount: Number(tax), totalAmount: Number(supply + tax),
-    idempotencyKey: ctx.idempotencyKey });
+    idempotencyKey: ctx.idempotencyKey }) : null;
   await client.query(`UPDATE app.shipment SET status='SHIPPED',shipped_at=clock_timestamp(),
     updated_at=clock_timestamp(),updated_by=$3,row_version=row_version+1 WHERE company_id=$1 AND id=$2`,
   [companyId, shipmentId, memberId]);
   await client.query(`UPDATE app.sales_order SET status='FULFILLED',updated_at=clock_timestamp(),
     updated_by=$3,row_version=row_version+1 WHERE company_id=$1 AND id=$2`, [companyId, order.id, memberId]);
   return { shipment: { id: shipmentId, document_no: documentNo, sales_order_id: order.id, status: 'SHIPPED' },
-    journal_entry: journal };
+    journal_entry: journal, ...(journal ? {} : { skippedLinks: ['L2'] }) };
 }
 
 export async function shipmentAction(ctx: RouteContext, action: 'instruct' | 'confirm' | 'cancel') {
@@ -162,12 +164,12 @@ export async function shipmentAction(ctx: RouteContext, action: 'instruct' | 'co
   const order = await readOrder(ctx, shipment.sales_order_id!, true);
   const docNo = (await ctx.client.query<{ document_no: string }>(
     `SELECT document_no FROM app.shipment WHERE id=$1`, [shipment.id])).rows[0].document_no;
-  const journal = await createSalesJournalEntry({
+  const journal = await isLinkEnabled(ctx.client, ctx.companyId, 'L2') ? await createSalesJournalEntry({
     client: ctx.client, companyId: ctx.companyId, branchId: shipment.branch_id, user_id: ctx.user_id,
     shipmentId: shipment.id, shipmentDocNo: docNo, partyId: order.party_id,
     supplyAmount: lineSupply, taxAmount: lineTax, totalAmount: lineSupply + lineTax,
     idempotencyKey: ctx.idempotencyKey,
-  });
+  }) : null;
   await ctx.client.query(
     `UPDATE app.shipment SET status='SHIPPED',shipped_at=clock_timestamp(),updated_at=clock_timestamp(),
      updated_by=$3,row_version=row_version+1 WHERE company_id=$1 AND id=$2`,
@@ -184,5 +186,5 @@ export async function shipmentAction(ctx: RouteContext, action: 'instruct' | 'co
     `UPDATE app.sales_order SET status=$3,updated_at=clock_timestamp(),updated_by=$4,
      row_version=row_version+1 WHERE company_id=$1 AND id=$2`,
     [ctx.companyId, order.id, allFulfilled ? 'FULFILLED' : 'PARTIALLY_FULFILLED', ctx.memberId]);
-  return { shipment: { id: shipment.id, status: 'SHIPPED', row_version: nextVer }, journal_entry: journal };
+  return { shipment: { id: shipment.id, status: 'SHIPPED', row_version: nextVer }, journal_entry: journal, ...(journal ? {} : { skippedLinks: ['L2'] }) };
 }

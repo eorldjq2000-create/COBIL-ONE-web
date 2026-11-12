@@ -15,6 +15,8 @@ export interface SalesJournalParams {
   taxAmount: number;
   totalAmount: number;
   idempotencyKey?: string | null;
+  postingDate?: string;
+  memoPrefix?: string;
 }
 
 export async function createSalesJournalEntry(params: SalesJournalParams) {
@@ -23,7 +25,7 @@ export async function createSalesJournalEntry(params: SalesJournalParams) {
     || totalAmount <= 0 || BigInt(supplyAmount) + BigInt(taxAmount) !== BigInt(totalAmount)) {
     reject('INVALID_SALES_AMOUNT', 400);
   }
-  const day = todayKst();
+  const day = params.postingDate ?? todayKst();
   const accounts = await client.query(`SELECT id,code,account_type,normal_side FROM app.account
     WHERE company_id=$1 AND code IN ('108','401','255') AND status='ACTIVE' AND cancelled_at IS NULL
       AND valid_from<=$2 AND (valid_to IS NULL OR valid_to>=$2)
@@ -46,7 +48,7 @@ export async function createSalesJournalEntry(params: SalesJournalParams) {
     base_debit_amount: '0', base_credit_amount: String(taxAmount) });
   const entry = await createPostedJournal({ client, companyId, branchId,
     memberId: actor.rows[0].id, idempotencyKey: params.idempotencyKey },
-  { header: { posting_date: day, description: `매출전표 (출고: ${params.shipmentDocNo})` }, lines },
+  { header: { posting_date: day, description: `${params.memoPrefix ?? ''}매출전표 (출고: ${params.shipmentDocNo})` }, lines },
   { type: 'SHIPMENT', id: params.shipmentId, key: `shipment:${params.shipmentId}:journal` });
   // Preserve the shipment response's numeric totals; inputs are safe integers.
   return { id: entry.id, document_no: entry.document_no, status: 'POSTED',

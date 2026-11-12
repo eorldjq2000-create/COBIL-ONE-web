@@ -1,242 +1,226 @@
 ---
-intent: "PGR65B-MODGATE: 서버가 v2 요청마다 경로·리소스·본문으로 W4 모듈을 판정해 산 모듈만 통과시키고(표에 없으면 403 MODULE_UNMAPPED, 행 없으면 꺼짐, READ_ONLY 는 GET 만), 묶음 보정으로 KST 날짜 경계 결함(세션 TZ 가 UTC 면 하루 경계가 KST 18:00 으로 밀림)을 고친다"
+intent: "PGR65C-MODLINK: 모듈 간 연결 L1~L4 를 관련 모듈을 모두 샀을 때만 돌게 하고(꺼지면 그 단계만 건너뜀), 연결이 새로 켜지면 과거 출하·결재를 소급 연결하고, SCM 만 산 회사도 수주 없이 직접 출하를 등록하게 한다"
 risk: high
-design: "docs/design/module-activation/PRD.md, SPEC.md(하단 '검수 반영 R1~R7' 이 앞 절보다 우선), FLOW.md, WIREFRAME.md — 이번 범위 SPEC F2 + R2 + 시험 T2-1~T2-4. F1·R1·R3·R7(Q1)·F6 은 PGR65A(병합 aea6c081), F3·F4·R4·R5·R7(Q2) 는 PGR65C, R6(me/flags access_mode·SubscriptionGuard·화면) 은 다음 계약"
+base: "aea6c081"
 owns:
-  - src/server/modules/routeModuleMap.ts
-  - src/server/modules/resourceModuleMap.ts
-  - src/server/modules/assertRouteModules.ts
-  - src/server/modules/readModules.ts
-  - src/server/modules/checkModule.ts
-  - src/server/modules/catalog.ts
-  - src/server/http/defineRoute.ts
-  - src/server/portal/w4/definePortalRoute.ts
-  - src/server/hr/w4/selfAttendance.ts
-  - src/server/analytics/w4/bi.ts
-  - src/server/modules/routeModuleMap.test.ts
-  - src/server/modules/moduleGate.test.ts
-  - src/server/http/__tests__/defineRouteModule.test.ts
-  - tests/pg/pgr65b_module_gate.test.ts
-  - tests/pg/pgr65b_kst_boundary.test.ts
-  - tests/pg/wl4_modules.test.ts
-  - tests/pg/pgr4_h_before_tx.test.ts
-  - tests/pg/wl4_modules_routes.test.ts
-  - tests/pg/auth.test.ts
-  - tests/pg/w4_c_integration.test.ts
-  - tests/pg/pgr65a_module_purchase.test.ts
-  - tests/pg/pgr65a_module_access.test.ts
-  - tests/pg/pgr65a_module_guard.test.ts
-  - tests/pg/pgr55_portal_summary_posted.test.ts
-  - tests/pg/w4_u_http.test.ts
-  - tests/pg/aal2_sensitive.test.ts
-  - tests/pg/branch_scope_pen.test.ts
-  - tests/pg/w4_purchase_order_form.test.ts
-  - tests/pg/pgr2b_party_flow.test.ts
-  - tests/pg/pgr2b_item_preset.test.ts
-  - tests/pg/pgr2c_export.test.ts
-  - tests/pg/pgr2a_read_core.test.ts
-  - tests/pg/w4_h_public_apply.test.ts
-  - tests/pg/w4_n_planning.test.ts
-  - tests/pg/w4_f_journal.test.ts
-  - tests/pg/pgr50_self_attendance_state.test.ts
-  - tests/pg/pgr55_self_attendance_noperm.test.ts
-  - tests/pg/w4_d_bi.test.ts
-  - tests/pg/w4_d_http.test.ts
-  - REPORT_PGR65B-MODGATE.md
-owns_source: "클로드 조사(레인 기준 rebuild/pgr35-all HEAD aea6c081). 바뀌는 함수와 호출부 전부: (1) defineRoute(src/server/http/defineRoute.ts:20, 시그니처 불변·동작 변경) — src/app/api/v2 아래 route.ts 250개 중 defineRoute 를 직접 import 하는 파일 200개(grep -rl \"server/http/defineRoute\" src --include=*.ts 중 test 제외), 래퍼 4곳 financeRoute src/server/finance/w4/schema.ts:67, productionRoute src/server/production/w4/schema.ts:171, publicRecruitingRoute src/server/hr/w4/recruitingPublic.ts:17(hrRoute 로 감쌈, hrRoute 사용 라우트 17개), 그리고 r/d 동적 라우트 src/app/api/v2/r/[resource]/route.ts·[id]/route.ts·[id]/cancel·[id]/transition, src/app/api/v2/d/[doc]/route.ts:16·[id]/confirm/route.ts:16·[id]/lines/route.ts — 이 라우트 파일들은 고치지 않는다(경로에서 판정). defineRoute 를 쓰지 않는 v2 라우트(me/flags, me, me/session, onboarding/*, invites/accept, impersonation/sessions/[id]/end, portal/invites/accept, billing/payments/webhook, files/upload/[token], recruiting/public/resolve, cron/* 4개)는 이번 판정 밖이다. (2) definePortalRoute(src/server/portal/w4/definePortalRoute.ts:9) — 호출부 portal 라우트 11개(documents/[id]/download, invoices, invoices/[id], ledger, me, orders, orders/[id], shipments, shipments/[id], shipments/[id]/delivery-note, summary). (3) assertModuleEnabled(src/server/modules/checkModule.ts:11, 4번째 인자 method 추가·생략 시 'POST' 로 취급) — 호출부 defineRoute.ts:70, :91(이번에 assertRouteModules 로 옮김), 새 assertRouteModules.ts, definePortalRoute.ts(새), 시험 tests/pg/wl4_modules_routes.test.ts:15,233,263, src/server/http/__tests__/defineRouteModule.test.ts:42,70,96,119. (4) isModuleEnabled(readModules.ts:46) — 호출부 checkModule.ts:18 하나(이번에 readModuleAccess 로 교체, isModuleEnabled 는 남김). (5) readCompanyModules(readModules.ts:12, 반환형 불변) — 호출부 src/server/auth/readFeatureFlags.ts:10(→ src/app/api/v2/me/flags/route.ts) 하나 + 시험 tests/pg/wl4_modules.test.ts:187, tests/pg/wl4_modules_routes.test.ts:221. (6) getDefaultModuleFlags(catalog.ts:168) — 호출부 readModules.ts:16 하나. W4_MODULES·ALL_W4_MODULE_IDS 를 import 하는 곳은 readModules.ts 와 tests/pg/wl4_modules.test.ts:16 뿐(apps/admin 0건 — 관리자 앱 정렬 영향 없음). (7) KST 보정: recordSelfAttendance·listSelfAttendanceToday(selfAttendance.ts:68,90) 호출부 src/app/api/v2/hr/me/attendance/route.ts:13,22 하나씩. getBiAnalytics(bi.ts:21) 호출부 src/app/api/v2/analytics/bi/route.ts:11, src/server/analytics/w4/exports.ts:48. 마이그레이션 없음(DB 변경 없음 — access_mode 칸은 0060, cobil_app SELECT 권한은 0037:17 의 표 단위 grant 가 새 칸까지 덮는다)."
-tests_checked: "시험 DB 전 모듈 부여: scripts/db/migrate.mjs 는 process.env.COBIL_TEST_GRANT_ALL_MODULES === '1' 이고 app.company_feature_module·app.company 가 있을 때 AFTER INSERT ON app.company 트리거 test_grant_all_modules(W4 18행 enabled=true, access_mode 기본 'ON')를 만들고, vitest.pg.config.mts test.env 에 COBIL_TEST_GRANT_ALL_MODULES: '1' 이 있다(PGR65A). 그래서 PG 시험의 시드 회사는 모두 18개 모듈이 켜진 채로 시작하고, 경로 판정이 바뀌어도 기존 라우트 시험은 통과한다. 예외(깨지는 기존 시험, 각각 §6 에서 지정한 줄만 고친다): src/server/http/__tests__/defineRouteModule.test.ts:95-116(module 없는 /api/v2/test 를 200 으로 기대 — 이제 표에 없는 경로라 403), tests/pg/wl4_modules.test.ts:184-192(행 없는 회사 전부 true 기대), :194-205·:207-229(이 파일은 :67-68 에서 트리거 변수를 꺼 I 행이 없는데 I true 기대), :279-305(I 행 없음), :307-331(/api/v2/common/test 는 표에 없음), tests/pg/pgr4_h_before_tx.test.ts:14(/api/hook 은 표에 없음, 201 기대). 안 깨지는 것 확인: tests/pg/auth.test.ts(/api/test 지만 단언 전부 401 :83,99,114,130,145 — 인증 실패가 모듈 판정보다 먼저), tests/pg/wl4_modules_routes.test.ts(모듈 끄고 403 기대·:268 은 module 선언 + 목킹 503), tests/pg/w4_c_integration.test.ts:29,36(modules: expect.any(Object)), pgr65a_* 3개(billing 경로 = B 늘 켜짐, G3 는 src 에 시험 변수 누출 금지 문자열 검사). checkModule 이름이 들어간 src/app/api/**·src/lib/**·src/services/** 시험 약 70개는 checkModuleEntitlement 등 다른 파일이라 무관(grep 원문 확인). selfAttendance·definePortalRoute 를 import 하는 시험은 없고, w4/bi 는 tests/pg/w4_d_bi.test.ts 하나. owns 의 기존 시험 중 고치는 것은 위 3개 파일의 지정 줄뿐이고 나머지는 회귀 확인용(수정 금지). 전체 PG 시험(87개 파일+)은 클로드가 검수 때 원격 검증으로 돈다."
-verify: npx tsc --noEmit -p . && npm run typecheck:strict && npx vitest run src/server/modules/routeModuleMap.test.ts src/server/modules/moduleGate.test.ts src/server/http/__tests__/defineRouteModule.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pgr65b_module_gate.test.ts tests/pg/pgr65b_kst_boundary.test.ts tests/pg/wl4_modules.test.ts tests/pg/wl4_modules_routes.test.ts tests/pg/auth.test.ts tests/pg/pgr4_h_before_tx.test.ts tests/pg/w4_c_integration.test.ts tests/pg/pgr65a_module_purchase.test.ts tests/pg/pgr65a_module_access.test.ts tests/pg/pgr65a_module_guard.test.ts tests/pg/pgr55_portal_summary_posted.test.ts tests/pg/w4_u_http.test.ts tests/pg/aal2_sensitive.test.ts tests/pg/branch_scope_pen.test.ts tests/pg/w4_purchase_order_form.test.ts tests/pg/pgr2b_party_flow.test.ts tests/pg/pgr2b_item_preset.test.ts tests/pg/pgr2c_export.test.ts tests/pg/pgr2a_read_core.test.ts tests/pg/w4_h_public_apply.test.ts tests/pg/w4_n_planning.test.ts tests/pg/w4_f_journal.test.ts tests/pg/pgr50_self_attendance_state.test.ts tests/pg/pgr55_self_attendance_noperm.test.ts tests/pg/w4_d_bi.test.ts tests/pg/w4_d_http.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/kst-guard.mjs && node scripts/harness/error-leak-guard.mjs && node scripts/harness/test-collection-guard.mjs && npm run lint
+  - db/migrations/0061_shipment_direct.sql
+  - src/lib/subscription/moduleLinks.ts
+  - src/lib/subscription/moduleLinks.test.ts
+  - src/server/modules/hasModules.ts
+  - src/server/modules/moduleBackfill.ts
+  - src/app/api/v2/cron/module-backfill/route.ts
+  - src/server/logistics/w4/directShipment.ts
+  - src/app/api/v2/shipments/direct/route.ts
+  - src/server/logistics/w4/shipment.ts
+  - src/server/logistics/w4/picking.ts
+  - src/server/engines/approval/completion.ts
+  - src/server/purchasing/shortage.ts
+  - src/server/finance/createSalesJournalEntry.ts
+  - tests/pg/fixtures/pgr65c_env.ts
+  - tests/pg/pgr65c_links.test.ts
+  - tests/pg/pgr65c_direct_shipment.test.ts
+  - tests/pg/pgr65c_backfill.test.ts
+  - tests/pg/pgr65c_purchasing.test.ts
+  - tests/pg/sec_hardening.test.ts
+  - REPORT_PGR65C-MODLINK.md
+owns_source: "클로드 조사(bdba072f): 기존 수정 5개 = shipment.ts(createShipment :24-100, shipmentAction :102-188), picking.ts(pickingPreview :8-47), completion.ts(:44-52), shortage.ts(:6-12), createSalesJournalEntry.ts(:6-54). 새 파일 14개 = 0061 마이그레이션, moduleLinks.ts·moduleLinks.test.ts, hasModules.ts, moduleBackfill.ts, cron/module-backfill/route.ts, directShipment.ts, shipments/direct/route.ts, tests/pg/fixtures/pgr65c_env.ts, pgr65c_* 시험 4개, REPORT. 호출부 grep: createShipment → src/app/api/v2/shipments/route.ts:11 하나. shipmentAction → shipments/[id]/{instruct,confirm,cancel}/route.ts:7 셋. pickingPreview → src/app/api/v2/shipments/picking/route.ts:7 하나. completeApproval → src/server/engines/approval/decision.ts:151 하나(반환값을 쓰지 않음). createRequisitionFromShortage → src/app/api/v2/purchasing/requisitions/from-shortage/route.ts:12 하나. createSalesJournalEntry → shipment.ts:89, :165 둘(+ 이번에 directShipment.ts·moduleBackfill.ts). 이 다섯 파일을 import 하거나 원문을 읽는 기존 시험은 없다(grep -rln 로 logistics/w4/shipment, w4/picking, approval/completion, purchasing/shortage, createSalesJournalEntry 를 src tests apps 의 *.test.* 에서 찾은 결과 0). PGR65B 소유(defineRoute·readModules·checkModule·routeModuleMap·catalog.ts·definePortalRoute·resources/domains)와 겹치는 파일 없음."
+tests_checked: "라우트로 바뀐 함수를 타는 PG 시험: tests/pg/w4_l_shipment.test.ts, w4_l_atomicity.test.ts, pgr3_3_flow_logistics.test.ts, e2e.test.ts, concurrency.test.ts, pgr2c_sales_order_limit.test.ts(출하), w4_p_http.test.ts(from-shortage), w4_a_atomicity.test.ts:33·w4_purchase_order_lifecycle.test.ts·w4_p_approval.test.ts(결재→발주 ISSUED), pgr3_2_registry.test.ts:92-107(shipment 칸 대조), w4_bs2_autopay_renewal.test.ts(cron 인증 본보기) — 모두 verify 포함, 수정 금지. 시험 DB 는 PGR65A 의 COBIL_TEST_GRANT_ALL_MODULES 트리거로 W4 18개가 모두 켜져 있어 연결이 켜진 상태로 돈다. src/server/logistics/w4/logistics.test.ts 는 schema.ts 만 보고 이번에 schema.ts 를 바꾸지 않으므로 verify 포함·수정 금지. src/lib/subscription/apiModuleGate.coverage.test.ts 는 새 v2 라우트 2개가 '/api/v2' EXEMPT(apiModuleGate.ts:10)로 해석되는지 보므로 verify 포함·수정 금지."
+verify: npx tsc --noEmit -p . && npm run typecheck:strict && npx vitest run src/lib/subscription/moduleLinks.test.ts src/lib/subscription/apiModuleGate.coverage.test.ts src/server/logistics/w4/logistics.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pgr65c_links.test.ts tests/pg/pgr65c_direct_shipment.test.ts tests/pg/pgr65c_backfill.test.ts tests/pg/pgr65c_purchasing.test.ts tests/pg/w4_l_shipment.test.ts tests/pg/w4_l_atomicity.test.ts tests/pg/pgr3_3_flow_logistics.test.ts tests/pg/e2e.test.ts tests/pg/concurrency.test.ts tests/pg/pgr2c_sales_order_limit.test.ts tests/pg/w4_p_http.test.ts tests/pg/w4_p_approval.test.ts tests/pg/w4_a_atomicity.test.ts tests/pg/w4_purchase_order_lifecycle.test.ts tests/pg/pgr3_2_registry.test.ts tests/pg/w4_bs2_autopay_renewal.test.ts tests/pg/sec_hardening.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/kst-guard.mjs && node scripts/harness/error-leak-guard.mjs && node scripts/harness/route-params-guard.mjs && node scripts/harness/test-collection-guard.mjs && npm run lint
 attempt: 1
 open:
-  - "포털 RLS 전제: definePortalRoute 는 begin_request 없이 app.current_company_id 만 set_config 한다(src/server/portal/w4/definePortalRoute.ts:70-72). app.company_feature_module 의 RLS(db/migrations/0037_feature_modules.sql:20-22)는 app.current_company_id() 함수(0001_init.sql:3402-3430, app.ctx_verified 필요)를 쓰므로 cobil_app 연결이면 행이 안 보여 포털 전부가 MODULE_DISABLED 가 된다. 기존 포털 쿼리(예 src/server/portal/w4/orders.ts:12-18 app.sales_order)도 같은 연결·같은 RLS 라 운영 연결 역할을 정하는 문제는 이 계약 이전부터 있다. 포털 시험은 setPool({ user: 'postgres' })로 돈다(tests/pg/pgr55_portal_summary_posted.test.ts:57). 이번 계약은 기존 포털 쿼리와 같은 연결로 판정하고, 운영 포털 DB 역할은 사장님 결정 없이 클로드가 별도 조사 건으로 남긴다."
+  - "none — 클로드 확정(aea6c081): PGR65A 는 0060 을 썼고 claim_module_activation_events 는 만들지 않았다 → 이 계약 §2 의 0061 에서 만든다. 0060 이 발행하는 modules_activated payload 키는 modules, newLinks, subscriptionId, validTo, actorId(회원 id, 0060_module_purchase.sql:106-112). app.begin_request 는 회원 id·인증 사용자 id 둘 다 받는다(0031_branch_scope.sql:94 이하, m.id = p_user_id or m.auth_user_id = p_user_id)."
 ---
 
-# PGR65B-MODGATE 서버 모듈 판정(F2·R2) + KST 날짜 경계 보정
+# PGR65C-MODLINK 모듈 간 연결 장치 + 직접 출하 + 소급 cron
+
+설계 원문: `docs/design/module-activation/PRD.md`, `SPEC.md` F3·F4 와 하단 "검수 반영" R4·R5·R7(Q2) — R 절이 F 절보다 우선한다.
 
 ## 확정 사실 (클로드 조사 끝 — 다시 조사하지 마라)
-- 판정 지점은 `src/server/http/defineRoute.ts`(197줄) 두 곳: 대리 접속 `:66-74`(지금 `definition.module` 있을 때만 `:68-72`), 일반 `:77-105` authorize 안 `:90-92`(멤버십 확인 `:78-88` 뒤, 권한 can() `:93-103` 앞). 스키마 검증 `:58-64`는 authorize 보다 먼저 돈다(그래서 쿼리 스키마가 있는 GET 은 빈 쿼리로 부르면 모듈 판정 전에 400 이 난다).
-- 지금 동작: `src/server/modules/readModules.ts:16` 기본값 전부 true(`catalog.ts` defaultEnabled 18개 전부 true), `:33-36` 표 없음(42P01)이면 전부 켜짐, `:52` 등록 안 된 모듈 키는 통과, `:56` `!== false`. `checkModule.ts:16-25` 는 HttpError 가 아닌 오류를 503 `MODULE_CHECK_FAILED` 로 바꾼다(`tests/pg/wl4_modules_routes.test.ts:224-237` 이 이것을 검사 — 유지).
-- 서버 표 `app.company_feature_module`(PK company_id·module_id, enabled, PGR65A 가 더한 `access_mode text not null default 'ON' check in ('ON','READ_ONLY')` `db/migrations/0060_module_purchase.sql:5`). cobil_app 은 자기 회사 행 SELECT 만(`0037_feature_modules.sql:17-22`).
-- W4 id 18개(`src/server/modules/catalog.ts:4-22`). 늘 켜짐 = C, B, Z, X, AD(PRD 대응표). 판매 모듈 대응: core→I,G,D / scm→L,T / production→N / sales→S,P,U / finance→F / hr→H / approval→A / qms→Q.
-- 리소스 등록부(`src/server/resources/index.ts:19-31`)는 도메인 하위 파일 46개에서 자원 이름 238개를 모은다. `bank_budget_payroll_*.ts` 는 `resource('<table>', …)` 도우미로 이름을 `<table 의 _ 를 - 로>s` 로 만든다(`bank_budget_payroll_fields.ts:15-21`). 문서 등록부 `src/server/documents/index.ts:20-31` getDocument 는 header 가 리소스 이름(`purchase-orders`, `purchase-requisitions`; `sales-quotations` 문서는 어디서도 등록되지 않는다).
-- 가져오기 대상 등록부 `src/server/import/targets/registry.ts:6-10` = party, item, journal_entry. 내보내기 표 `src/app/api/v2/exports/route.ts:5-13` ALLOWED_EXPORT_TABLES = party, item, sales_order, shipment, journal_entry, journal_line, stock_balance. `imports/route.ts` 는 POST 만(본문 target_type), `import-presets/route.ts` 는 POST(본문 target_type)·GET, `imports/[id]/{mapping,preview,validate,rollback,run}` 은 본문에 대상이 없고 `app.import_job.target_type`(`db/migrations/0001_init.sql:3074-3079`)에 있다.
-- v2 최상위 디렉터리 39개와 2단 경로 목록은 §2 표에 전부 반영했다(`find src/app/api/v2 -name route.ts` 250개).
-- 포털: `definePortalRoute.ts:68` resolvePortalPrincipal, `:70-72` set_config 3줄, catch `:113-124` 가 HttpError 를 그대로 응답으로 바꾼다. 파일 129줄.
-- 시험 DB 는 COBIL_TEST_GRANT_ALL_MODULES 트리거로 회사 INSERT 때 W4 18행이 켜진다(`scripts/db/migrate.mjs`, `vitest.pg.config.mts` test.env). `tests/pg/wl4_modules.test.ts:67-68` 만 변수를 꺼서 행이 없다.
-- 시험 도구: `tests/pg/fixtures/pgr3_0_fixture.ts` initTestDb(prefix)·createTestToken(authUserId)(aal2 토큰, `:26-39`)·makeReq({method,url,token,companyId,body,idemKey})(`:147-`)·cleanupTestDb·adminConfig. SeedData(`tests/pg/fixtures/seed.ts:4-23`) companyAId·userAId·memberAId·branchAId·companyBId·userBId·memberBId·partyId. 오류 단언 형태 `(await res.json()).error.code`.
-- KST 결함(클로드 확정): `(X)::date AT TIME ZONE 'Asia/Seoul'` 은 date → 세션 TimeZone 자정 timestamptz → 서울 지역 timestamp 로 해석돼 세션 TZ 가 UTC 이면 하루 경계가 KST 18:00 으로 밀린다. 저장소 어디에도 연결 세션 timezone 설정이 없다(운영 DB 기본 UTC). 결함 줄: `src/server/hr/w4/selfAttendance.ts:46`, `:100`, `:101`, `src/server/analytics/w4/bi.ts:94`, `:95`. 서버 함수는 client 를 인자로 받으므로(`listSelfAttendanceToday(ctx)` ctx.client `selfAttendance.ts:90-91`, `recordSelfAttendance(ctx)` `:68-69`, `getBiAnalytics(client, …)` `bi.ts:21-22`) 시험에서 `SET TIME ZONE 'UTC'` 를 건 연결을 직접 넣어 통째로 부를 수 있다.
-- 줄 수 래칫: `node scripts/harness/line-guard.mjs` 는 200줄 넘는 src 파일 수를 래칫한다. defineRoute.ts 197줄 → 수정 뒤 200줄 이하. catalog.ts 190줄, definePortalRoute.ts 129줄, selfAttendance.ts 113줄, bi.ts 174줄.
+- 판매 모듈 → W4 대응표(PRD.md:38-49, 사장님 승인): core → I,G,D / scm → L,T / production → N / sales → S,P,U / finance → F / hr → H / approval → A / qms → Q. 늘 켜짐 = C,B,Z,X,AD. 판매 모듈 id 타입은 `src/lib/subscription/moduleCatalog.ts:1` `BaseModuleId`, W4 id 목록은 `src/server/modules/catalog.ts:163` `ALL_W4_MODULE_IDS`(18개).
+- 연결(PRD.md:51-56): L1 주문→출하 = sales+scm, L2 출하→매출 전표 = scm+finance, L3 결재→발주 = approval+sales, L4 자재 부족→구매요청 = production+sales.
+- 서버 판정 표 `app.company_feature_module`(`db/migrations/0037_feature_modules.sql:4-11`, PK (company_id, module_id), cobil_app 은 자기 회사 행 SELECT 만 :17-23). PGR65A 가 `access_mode text not null default 'ON'` 칸을 더한다. **`src/server/modules/readModules.ts` 는 행이 없으면 켜짐으로 보는 옛 동작(:16, :52, :56)이고 PGR65B 가 고친다 — 연결 판정에 쓰지 마라.**
+- L1 지점: 수주 기반 출하 생성 `src/server/logistics/w4/shipment.ts:24-28`(createShipment, 부분 출하는 :28 에서 `reservation.ts:110` createPartialShipment 로 감), 피킹 `src/server/logistics/w4/picking.ts:8-11`(pickingPreview). 확정 `shipment.ts:102-188`(shipmentAction)과 수주 상태 갱신(:96-97, :183-186)은 막지 않는다(SPEC R5).
+- L2 지점: `shipment.ts:89-92`, `:165-170` 의 createSalesJournalEntry 호출 두 곳.
+- L3 지점: `src/server/engines/approval/completion.ts:44-52` processApprovedOrder 호출. 호출부는 `src/server/engines/approval/decision.ts:151` 하나이고 반환값을 버린다(:152 는 updateInstance 결과를 돌려줌).
+- L4 지점: `src/server/purchasing/shortage.ts:6-14` createRequisitionFromShortage 진입.
+- 전표 함수 `src/server/finance/createSalesJournalEntry.ts`: 날짜를 `:26` 에서 todayKst() 로 고정, 적요 `:49` `매출전표 (출고: …)`, 멱등 키 `:50` `shipment:<id>:journal`(unique `db/migrations/0001_init.sql:1519` → 중복이면 PG 23505). 마감이면 `src/server/finance/w4/period.ts:12-29` assertOpenDate 가 HttpError code `PERIOD_CLOSED`(409)를 던진다(`src/server/finance/w4/schema.ts:50-52` reject). 금액 0 이하면 `INVALID_SALES_AMOUNT`(:22-25).
+- 출하 표 `db/migrations/0001_init.sql:866-877`: **`sales_order_id uuid` 는 NULL 허용**(not null 아님), FK 없음. `shipment_line`(:880-887) 의 `sales_order_line_id uuid` 도 NULL 허용. 그러나 거래처 칸과 행 단가·금액 칸이 없다 → 직접 출하·소급 전표에 쓸 칸을 마이그레이션으로 더한다(§2).
+- 부가세 계산 `src/server/finance/tax.ts:11-15` calculateTaxAmount(client, companyId, supply) → bigint(10%, 회사 설정 반올림, 기본 버림). 수주가 같은 함수를 쓴다(`src/server/sales/pricing.ts:103`).
+- outbox 표 `db/migrations/0001_init.sql:1487-1503`: status PENDING·LEASED·RETRY·DELIVERED·DEAD, attempt_count, available_at, leased_until, last_error. cobil_app 은 SELECT·INSERT·UPDATE 가능(`0001_init.sql:4315-4322`), 회사 RLS 있음.
+- cron 본보기 `src/app/api/v2/cron/subscription-renewal/route.ts:1-24`: POST 만, `requireCronSecret(req)`(`src/server/cron/requireCronSecret.ts:9`, 헤더 `x-cron-secret`, 없거나 틀리면 401 UNAUTHORIZED, env 없으면 500 CRON_NOT_CONFIGURED), 실패는 ERROR_MESSAGES 표 + formatErrorResponse. **vercel.json 에 등록돼 있지 않다**(grep 'v2' vercel.json 0건) → 새 cron 도 vercel.json 을 건드리지 않는다. 회사 가로지르기 방식 `src/server/billing/autopay/renewal.ts:13-24`(getPool 로 목록 → 건마다 `withRequest({ user_id: <actor_member_id>, companyId }, client => …)`; begin_request 는 member id 를 받는다 `db/migrations/0031_branch_scope.sql:107-111`).
+- 결재 발주 처리 `src/server/purchasing/approval.ts:4-85` processApprovedOrder(client, companyId, memberId, orderId, approvalInstanceId): 인스턴스 APPROVED·문서 PO 확인, 발주 DRAFT 만 ISSUED, 공급사 비활성이면 400 INACTIVE_SUPPLIER(:67-69).
+- 시험 도구: `tests/pg/fixtures/w4_l_env.ts`(openLogistics, logisticsRequest, logisticsCounts, closeLogistics), `tests/pg/fixtures/w4_l_seed.ts:9-28` seedShipment(입고 20 + 수주 [3,2]×1000 + 승인, legacyBody 반환), `tests/pg/fixtures/w4_p_db.ts`(initPurchasingDb, withAdmin), `tests/pg/fixtures/w4_p_api.ts:20-32` callFromShortage·`:90` callSubmitOrder. 오류 단언 형태 `(await res.json()).error.code`(`tests/pg/w4_l_atomicity.test.ts:33`). cron 시험 본보기 `tests/pg/w4_bs2_autopay_renewal.test.ts:23,192-193`(`process.env.CRON_SECRET = cronKey`, `new Request('http://localhost/api/v2/cron/…', { method: 'POST', headers: { 'x-cron-secret': cronKey } })`). 시드 회계기간 2020-01-01~2030-12-31 OPEN(`tests/pg/fixtures/seed.ts:98-108`), 계정 108·401·255 valid_from 2020-01-01(:111-117). 월 마감은 `app.module_closing_lock`(`0001_init.sql:1437-1446`)에 `module_type='ACCOUNTING'`, `lock_year_month` 를 넣으면 assertOpenDate 가 PERIOD_CLOSED 를 던진다(period.ts:25-28).
+- 줄 수 제한: `node scripts/harness/line-guard.mjs` 는 200줄 넘는 src 파일 수를 래칫한다. shipment.ts 는 지금 188줄 — **이번 수정 뒤에도 200줄 이하**.
 
-## §0 할 일 1번: 실패하는 시험부터
-아래 새 시험 4개를 먼저 쓰고 돌려 실패를 확인한 뒤(실패 이름을 보고서에 적는다) §1 부터 구현한다.
+## §0 할 일 1번: 전제 확인 + 실패하는 시험부터
+1. 전제 확인(하나라도 0건이면 코드를 쓰지 말고 멈춰 보고서에 적는다):
+   - `grep -n "access_mode" db/migrations/*.sql` → company_feature_module 에 access_mode 를 더하는 줄.
+   - `grep -n "claim_module_activation_events" db/migrations/*.sql` → 0건이어야 한다(이 계약 §2 의 0061 에서 처음 만든다). 1건 이상이면 멈춘다.
+   - `grep -n "COBIL_TEST_GRANT_ALL_MODULES" scripts/db/migrate.mjs vitest.pg.config.mts` → 둘 다 1건 이상.
+   - `ls db/migrations` 의 최신 번호가 0060 인지 본다. 0060 이 아니면 §2 파일을 "최신 번호 +1" 로 만들고 보고서에 실제 이름을 적는다.
+2. 시험 공용 도구 `tests/pg/fixtures/pgr65c_env.ts`(새, 80줄 이하):
+   - `setW4(admin: Client, companyId: string, moduleIds: string[], enabled: boolean)` → `UPDATE app.company_feature_module SET enabled=$3, updated_at=clock_timestamp() WHERE company_id=$1 AND module_id = ANY($2::text[])`, 그 뒤 `SELECT count(*)` 로 바뀐 행 수가 moduleIds.length 와 같은지 확인하고 다르면 throw.
+   - `setAccessMode(admin, companyId, moduleIds, mode: 'ON' | 'READ_ONLY')` 같은 방식.
+   - `insertActivation(admin, companyId, actorMemberId, newLinks: string[])` → `INSERT INTO app.outbox_event (id, company_id, topic, aggregate_type, aggregate_id, dedupe_key, payload) VALUES (app.uuidv7(), $1, 'modules_activated', 'company', $1, $2, $3::jsonb) RETURNING id` (dedupe_key = crypto.randomUUID(), payload = `{ modules: [], newLinks, actorId: actorMemberId }` — 키 이름은 0060 이 발행하는 것과 같은 `actorId`), id 반환.
+   - `runBackfill(secret: string)` → `POST`(module-backfill route) 호출, `{ status, json }` 반환.
+3. 아래 시험 4개(각 200줄 이하)를 먼저 쓰고, §1 전에 돌려 실패하는 이름을 보고서에 적는다. 각 시험 파일 beforeAll 에서 모듈을 바꿨으면 그 시험 끝에 `setW4(..., true)`·`setAccessMode(..., 'ON')` 로 되돌린다.
 
-### `src/server/modules/routeModuleMap.test.ts` (기본 vitest, node — T2-1 정적·T2-2)
-1. `T2-1 정적: v2 route.ts 250개 전부 해석된다`: `fs.readdirSync` 재귀로 `src/app/api/v2` 아래 `route.ts` 를 모은다(개수 `toBeGreaterThanOrEqual(250)`). 파일 경로에서 `src/app` 을 떼고 `/route.ts` 를 뗀 것을 pathname 으로 쓴다. 대괄호 구간 치환: `[resource]` → `getAllResources()` 이름 전부(각각 따로 판정), `[doc]` → `'purchase-orders'`, `'purchase-requisitions'` 둘(`getDocument('purchase-requisitions')` 를 먼저 한 번 불러 등록), 그 밖의 `[...]` → `'00000000-0000-4000-8000-000000000001'`. input: pathname 이 `/api/v2/imports` 면 `{ target_type: 'party' }`, `/api/v2/import-presets` 면 `{ target_type: 'item' }`, `/api/v2/exports` 면 `{ scope: { tables: ['party'] } }`, 그 밖은 undefined. `resolveRouteModules({ pathname, input })` 의 kind 가 `'unmapped'` 인 pathname 목록이 `[]` 와 같다(`toEqual([])`).
-2. `리소스 표 = 등록부`: `Object.keys(RESOURCE_MODULES).sort()` 가 `getAllResources().map(r => r.name).sort()` 와 같고(`toEqual`), 값은 전부 `ALL_W4_MODULE_IDS` 안에 있다.
-3. `T2-2 표에 없는 경로`: `'/api/v2/common/test'`, `'/api/v2/test'`, `'/api/test'`, `'/api/v2/engines/unknown'`, `'/api/v2/r/no-such-resource'`, `'/api/v2/d/no-such-doc'` → kind `'unmapped'`. `'/api/v2/imports'` + input `{ target_type: 'zzz' }` → `'unmapped'`. `'/api/v2/exports'` + `{ scope: { tables: ['party', 'zzz'] } }` → `'unmapped'`.
-4. `판정 순서`: declared `'F'` + pathname `'/api/v2/inventory/x'` → `{ kind: 'modules', ids: ['F'] }`. declared 없음 + `'/api/v2/r/journal-entries'` → ids `['F']`. `'/api/v2/d/purchase-orders/00000000-0000-4000-8000-000000000001/confirm'` → ids `['P']`. `'/api/v2/engines/approval/act'` → `['A']`, `'/api/v2/engines/payroll/x'` → `['H']`, `'/api/v2/engines/mrp/x'` → `['N']`, `'/api/v2/engines/vat/x'` → `['F']`, `'/api/v2/portal/summary'` → `['U']`, `'/api/v2/billing/rights'` → `['B']`, `'/api/v2/me/test'` → `['C']`, `'/api/v2/exports'` + `{ scope: { tables: ['shipment', 'journal_entry', 'journal_line'] } }` → ids `['L', 'F']`(중복 제거, 입력 순서), `'/api/v2/exports/company'` → `['Z']`, `'/api/v2/import-presets'` + undefined → `['Z']`, `'/api/v2/imports/00000000-0000-4000-8000-000000000001/run'` → `{ kind: 'import_job', jobId: '00000000-0000-4000-8000-000000000001' }`, `'/api/v2/imports/not-a-uuid/run'` → ids `['C']`.
+### `tests/pg/pgr65c_links.test.ts` (openLogistics)
+| 이름 | 입력 | 기대 |
+|---|---|---|
+| T3-1 | seedShipment 뒤 `setW4(A, ['F'], false)`, `POST /api/v2/shipments` legacyBody(전량) | 201, `body.shipment.status` 'SHIPPED', `body.journal_entry` null, `body.skippedLinks` toEqual ['L2']; `SELECT count(*) FROM app.journal_entry WHERE source_type='SHIPMENT' AND source_id=<출하 id>` 0; stock_movement 증가 2; sales_order status 'FULFILLED' |
+| T3-1b | F 켜고 `setAccessMode(A, ['F'], 'READ_ONLY')`, 새 seedShipment 전량 출하 | T3-1 과 같음(skippedLinks ['L2'], 전표 0) |
+| T3-1c | F 끔, 부분 출하(lines 1행 수량 '1') → instruct → confirm(`tests/pg/w4_l_shipment.test.ts:131-151` 순서 그대로) | confirm 200, status 'SHIPPED', `skippedLinks` ['L2'], 그 출하 전표 0, sales_order 'PARTIALLY_FULFILLED' |
+| T3-2 | 전부 켬, 새 seedShipment 전량 출하 | 201, `body.journal_entry.status` 'POSTED', `expect(body).not.toHaveProperty('skippedLinks')`, 그 출하 전표 1 |
+| L1-a | 새 seedShipment 뒤 `setW4(A, ['S','P','U'], false)`, 전량 출하 POST | 409, error.code 'LINK_DISABLED'; logisticsCounts 의 shipments·lines·movements·journals 그대로; sales_order 'APPROVED' 그대로 |
+| L1-b | 같은 상태, 부분 출하 POST(lines 1행) | 409 LINK_DISABLED, shipments 그대로 |
+| L1-c | 같은 상태, `GET /api/v2/shipments/picking?sales_order_id=<id>&from_location_id=<loc>` | 409 LINK_DISABLED |
+| L1-d | 전부 켠 채 부분 출하 PLANNED 생성 → S,P,U 끔 → instruct → confirm | instruct 200, confirm 200, status 'SHIPPED', sales_order 'PARTIALLY_FULFILLED'(확정·수주 상태 갱신은 막지 않음) |
 
-### `src/server/modules/moduleGate.test.ts` (기본 vitest, node — 가짜 client)
-가짜 client = `{ query: vi.fn() }`. 각 시험 앞에 `vi.restoreAllMocks()`.
-1. `늘 켜짐은 조회 없이 ON`: `assertModuleEnabled(fake, 'co', 'B', 'POST')` resolve, `fake.query` 호출 0회.
-2. `행 없음 = 꺼짐`: query → `{ rows: [] }` → `assertModuleEnabled(fake, 'co', 'L', 'GET')` 가 `{ status: 403, code: 'MODULE_DISABLED' }` 로 reject.
-3. `enabled=false = 꺼짐`: rows `[{ enabled: false, access_mode: 'ON' }]` → 403 MODULE_DISABLED.
-4. `READ_ONLY`: rows `[{ enabled: true, access_mode: 'READ_ONLY' }]` → method 'GET', 'HEAD' 는 resolve, 'POST'·'PATCH'·'DELETE' 와 method 생략은 `{ status: 403, code: 'MODULE_READ_ONLY' }`.
-5. `등록 안 된 키 = 꺼짐`: `assertModuleEnabled(fake, 'co', 'NOPE', 'GET')` → 403 MODULE_DISABLED, query 0회.
-6. `표 없음(42P01) = 503`: query 가 `Object.assign(new Error('x'), { code: '42P01' })` 를 throw → `assertModuleEnabled(...'L','GET')` 는 `{ status: 503, code: 'MODULE_STATE_UNAVAILABLE' }`, `readCompanyModules(fake, 'co')` 도 같은 값으로 reject.
-7. `readCompanyModules 기본값`: rows `[]` → C·B·Z·X·AD 만 true, 나머지 13개 false. rows `[{ module_id: 'f', enabled: true, access_mode: 'READ_ONLY' }]` → F true.
-8. `getDefaultModuleFlags`: C·B·Z·X·AD 만 true, 나머지 false. `ALWAYS_ON_W4_MODULE_IDS` 가 `['C','B','Z','X','AD']`.
-9. `assertRouteModules import_job`: `vi.spyOn(checkModule, 'assertModuleEnabled').mockResolvedValue(undefined)`(`import * as checkModule from './checkModule'`). query → `{ rows: [{ target_type: 'journal_entry' }] }`, req = `new Request('http://localhost/api/v2/imports/00000000-0000-4000-8000-000000000001/run', { method: 'POST' })` → `assertRouteModules(fake, 'co', { req, input: {} })` 뒤 spy 가 `(fake, 'co', 'F', 'POST')` 로 1회 호출. rows `[]` → `'C'` 로 1회. rows `[{ target_type: 'zzz' }]` → `{ status: 403, code: 'MODULE_UNMAPPED' }` reject, spy 0회.
-10. `assertRouteModules 표 없음`: req `http://localhost/api/v2/common/x`(GET) → `{ status: 403, code: 'MODULE_UNMAPPED' }`, spy 0회.
+### `tests/pg/pgr65c_direct_shipment.test.ts` (openLogistics)
+beforeAll: 입고 `POST /api/v2/stock-receipts` `{ item_id, to_location_id: locationId, quantity: 20, unit_price: 1000 }`(w4_l_seed.ts:10-13 그대로). SCM 단독 = `setW4(A, ['S','P','U','F','N','H','A','Q'], false)`.
+본문 기본값 `body0 = { party_id: env.seed.partyId, from_location_id: env.seed.locationId, lines: [{ item_id: env.seed.itemId, quantity: '2', unit_price: 1500 }] }`.
 
-### `tests/pg/pgr65b_module_gate.test.ts` (PG — T2-1 실제 요청·T2-2·T2-3·T2-4·포털·가져오기)
-셋업: `env = await initTestDb('pgr65b_gate')`, `admin = new Client({ ...adminConfig, database: env.testDbName })` 연결, `tokenA = await createTestToken(env.seed.userAId)`, `tokenB = await createTestToken(env.seed.userBId)`. 회사 B 를 '행 없는 회사'로 만든다: `DELETE FROM app.company_feature_module WHERE company_id = $1`(companyBId). 이 파일 시간 제한 `{ timeout: 180000 }`. afterAll: admin.end, `cleanupTestDb(env.testDbName)`. 응답 코드 읽기 도우미 `codeOf(res) = (await res.clone().json().catch(() => ({})))?.error?.code`. `MODULE_CODES = ['MODULE_DISABLED', 'MODULE_UNMAPPED', 'MODULE_READ_ONLY', 'MODULE_STATE_UNAVAILABLE']`.
-1. `G1 (T2-1 실제 요청, r 전부)`: `getAllResources()` 이름마다 `GET` 함수(`src/app/api/v2/r/[resource]/route.ts`)를 `makeReq({ method: 'GET', url: '/api/v2/r/' + name, token: tokenB, companyId: companyBId })`, `{ params: Promise.resolve({ resource: name }) }` 로 부른다. `RESOURCE_MODULES[name]` 가 `ALWAYS_ON_W4_MODULE_IDS` 에 있으면 코드가 MODULE_CODES 에 없다, 아니면 status 403·코드 `MODULE_DISABLED`. 같은 이름을 tokenA·companyAId 로 부르면 코드가 MODULE_CODES 에 없다. 실패한 이름 목록을 모아 마지막에 `toEqual([])` 한 번으로 단언한다.
-2. `G2 (T2-1 실제 요청, d)`: `POST` 함수(`d/[doc]/[id]/confirm/route.ts`)를 doc `purchase-orders`·`purchase-requisitions` 마다 body `{ row_version: 1 }`, id `crypto.randomUUID()` 로 부른다. 회사 B → 403 `MODULE_DISABLED`. 회사 A → 코드가 MODULE_CODES 에 없다.
-3. `G3 (T2-2)`: `defineRoute({ method: 'GET', readOnly: true, handler: async () => { ran = true; return { ok: true }; } })` 를 `/api/v2/common/test`, tokenA·companyAId 로 부른다 → 403 `MODULE_UNMAPPED`, `ran === false`.
-4. `G4 (T2-3 READ_ONLY)`: `UPDATE app.company_feature_module SET access_mode = 'READ_ONLY' WHERE company_id = $1 AND module_id = 'I'`(companyAId). (a) GET 시험 라우트(`defineRoute({ method: 'GET', readOnly: true, handler: async () => ({ ok: true }) })`)를 `/api/v2/inventory/probe` 로 → 200 `{ ok: true }`. (b) POST 시험 라우트(`defineRoute({ method: 'POST', handler: async () => { ran = true; return { ok: true }; } })`)를 `/api/v2/inventory/probe`, idemKey `key` 로 → 403 `MODULE_READ_ONLY`, `ran === false`, `SELECT count(*)::int AS n FROM app.outbox_event WHERE company_id = $1 AND topic = 'idempotency' AND dedupe_key = $2`([companyAId, key]) 가 0. (c) 실제 라우트 `GET /api/v2/r/items`(tokenA) → 코드가 MODULE_CODES 에 없다. finally 에서 access_mode 를 'ON' 으로 되돌린다.
-5. `G5 (T2-4 행 없는 회사 + 늘 켜짐)`: `GET` 함수(`src/app/api/v2/billing/rights/route.ts`)를 `/api/v2/billing/rights`, tokenB·companyBId 로 → 코드가 MODULE_CODES 에 없다. GET 시험 라우트를 `/api/v2/me/probe`, tokenB·companyBId 로 → 200 `{ ok: true }`.
-6. `G6 (가져오기·내보내기 본문 판정)`: 회사 B 로 `POST` (`src/app/api/v2/imports/route.ts`) body `{ target_type: 'journal_entry', source_system: 'test', file_name: 'a.csv', mime: 'text/csv', content_base64: 'YQ==' }` → 403 `MODULE_DISABLED`. 회사 B 로 `POST` (`src/app/api/v2/exports/route.ts`) body `{ scope: { tables: ['shipment'] } }` → 403 `MODULE_DISABLED`. `Object.keys(EXPORT_TABLE_MODULES).sort()` 가 `[...ALLOWED_EXPORT_TABLES].sort()`(exports/route.ts 에서 import)와 같다.
-7. `G7 (포털 U)`: 맨 마지막 시험. `setPool({ database: env.testDbName, user: 'postgres' })`. pgr55 셋업(`tests/pg/pgr55_portal_summary_posted.test.ts:60-75`)과 같은 방식으로 party 1개와 portal_principal(companyAId, ACTIVE, 새 authUserId) 1개를 넣고 `portalToken = await createTestToken(authUserId)`. `GET`(`src/app/api/v2/portal/summary/route.ts`)을 `makeReq({ method: 'GET', url: '/api/v2/portal/summary', token: portalToken, companyId: companyAId })` 로 → 코드가 MODULE_CODES 에 없다. `UPDATE app.company_feature_module SET enabled = false WHERE company_id = $1 AND module_id = 'U'` 뒤 같은 요청 → 403 `MODULE_DISABLED`. `SET enabled = true, access_mode = 'READ_ONLY'` 뒤 같은 GET → 코드가 MODULE_CODES 에 없다.
+| 이름 | 입력 | 기대 |
+|---|---|---|
+| D1 | SCM 단독, `POST /api/v2/shipments/direct` body0 | 201, `body.shipment` 의 status 'SHIPPED'·sales_order_id null·party_id = partyId, `body.journal_entry` null, `body.skippedLinks` ['L2']; DB shipment 행 sales_order_id NULL·party_id·status SHIPPED·shipped_at NOT NULL; shipment_line 1행 sales_order_line_id NULL·quantity '2.000000'·unit_price '1500.0000'·supply_amount_krw '3000'·tax_amount_krw '300'; stock_movement 1행 movement_type 'ISSUE'·source_type 'SHIPMENT'·quantity '2.000000'·amount_krw '3000'; stock_balance(item, location, lot NULL) on_hand 2 감소; sales_order 수 그대로 |
+| D2 | `setW4(A, ['F'], true)`(영업은 꺼진 채), body0 | 201, `body.journal_entry.status` 'POSTED', skippedLinks 없음; journal_entry source_id = 출하 id 1행, 그 전표 journal_line 차변 합 3300·대변 합 3300 |
+| D3 | lines 수량 '1000' | 409 INSUFFICIENT_STOCK; logisticsCounts 의 shipments·lines·movements·journals 그대로 |
+| D4 | 다섯 가지: `lines: []` / 같은 item_id 2행 / unit_price 0 / unit_price -1 / body0 에 `sales_order_id` 추가 | 다섯 모두 400; counts 그대로 |
+| D5 | party_id = crypto.randomUUID() | 409 INVALID_REFERENCE; counts 그대로 |
+| D6 | D1 의 출하(전표 없음)를 두고 `setW4(A, ['F'], true)`, `insertActivation(A, memberAId, ['L2'])`, runBackfill | 200; D1 출하 전표 1행, 그 전표 차변 합 3300, posting_date = shipped_at 의 KST 날짜; 이벤트 status 'DELIVERED' |
 
-### `tests/pg/pgr65b_kst_boundary.test.ts` (PG — KST 보정)
-1. 셋업 A: `envA = await createAttendanceEnv()`(`tests/pg/fixtures/pgr5_attendance_fixture.ts:17`), `await envA.admin.query("SET TIME ZONE 'UTC'")`. 본인 직원 행을 `tests/pg/pgr50_self_attendance_state.test.ts:17-21` 과 같은 INSERT 로 넣는다(employee_no 'EMP_KST_A'). 출근 사건 1건: `INSERT INTO app.attendance_event (company_id, branch_id, employee_id, event_type, occurred_at, source, idempotency_key) VALUES ($1, $2, $3, 'CLOCK_IN', (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') + interval '1 second') AT TIME ZONE 'Asia/Seoul', 'MOBILE', $4) RETURNING id`.
-2. `K1 SQL 식`: UTC 세션에서 `SELECT ((now() AT TIME ZONE 'Asia/Seoul')::date::timestamp AT TIME ZONE 'Asia/Seoul') = (to_char(now() AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') || ' 00:00:00+09')::timestamptz AS fixed, ((now() AT TIME ZONE 'Asia/Seoul')::date AT TIME ZONE 'Asia/Seoul') = (to_char(now() AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') || ' 00:00:00+09')::timestamptz AS legacy` → fixed true, legacy false(세션이 UTC 라 옛 식이 틀린다는 것을 함께 고정).
-3. `K2 오늘 목록(selfAttendance.ts:100-101)`: `listSelfAttendanceToday({ client: envA.admin, companyId: envA.seed.companyAId, memberId: envA.seed.memberAId } as any)` 의 events 에 1번 사건 id 가 있다.
-4. `K3 중복 출근(selfAttendance.ts:46)`: `recordSelfAttendance({ client: envA.admin, companyId, memberId, branchId: envA.seed.branchAId, input: { event_type: 'CLOCK_IN' }, idempotencyKey: crypto.randomUUID() } as any)` 가 `{ status: 409, code: 'ALREADY_CLOCKED_IN' }` 로 reject.
-5. 셋업 B: `envB = await initKpiEnv()`(`tests/pg/fixtures/pgr7_kpi_env.ts:49`), `await envB.db.query("SET TIME ZONE 'UTC'")`. 매출 수 합계 도우미 `sum(params) = (await getBiAnalytics(envB.db as any, envB.seed.companyAId, envB.seed.memberAId, null, biQuerySchema.parse(params))).rows.reduce((a, r) => a + r.count, 0)`(`biQuerySchema` 는 `src/server/analytics/w4/schemas.ts`).
-6. `K4 시작 경계(bi.ts:94)`: `UPDATE app.sales_order SET created_at = '2026-03-10 00:00:01+09' WHERE company_id = $1`. `all = sum({ dimension: 'status', metric: 'order_count' })` 는 0 보다 크고, `sum({ dimension: 'status', metric: 'order_count', start_date: '2026-03-10', end_date: '2026-03-10' })` 가 all 과 같다.
-7. `K5 끝 경계(bi.ts:95)`: `UPDATE app.sales_order SET created_at = '2026-03-11 00:00:01+09' WHERE company_id = $1`. 같은 기간(2026-03-10~2026-03-10) 합계가 0.
-8. `K6 원문`: `src/server/hr/w4/selfAttendance.ts`·`src/server/analytics/w4/bi.ts` 원문에 `/::date\s+AT TIME ZONE/` 와 `/\+ 1\)\s+AT TIME ZONE/` 가 0건.
-9. afterAll: `destroyAttendanceEnv(envA)`, `closeKpiEnv(envB)`. UPDATE app.sales_order 가 트리거로 거부되면 시험을 바꾸지 말고 멈춰 오류 원문을 보고서에 적는다.
+### `tests/pg/pgr65c_backfill.test.ts` (openLogistics, `process.env.CRON_SECRET = crypto.randomUUID()`)
+준비: F 끔 → seedShipment + 전량 출하 2번(출하 X, Y: 둘 다 SHIPPED·전표 없음). 관리자로 `UPDATE app.shipment SET shipped_at='2026-01-15T10:00:00+09:00' WHERE id=X`, `shipped_at='2026-02-10T10:00:00+09:00' WHERE id=Y`, `INSERT INTO app.module_closing_lock (company_id, module_type, lock_year_month) VALUES (A, 'ACCOUNTING', '2026-01-01')`. 그다음 F 켬.
 
-## §1 판정 표 `src/server/modules/resourceModuleMap.ts` (새)
-`import type { W4ModuleId } from './catalog';` 다음, 모듈별 이름 배열 `const BY_MODULE: Record<string, readonly string[]>` 를 아래 그대로 적고, `export const RESOURCE_MODULES: Readonly<Record<string, W4ModuleId>>` 를 BY_MODULE 를 펼쳐 만든다(같은 이름이 두 번 나오면 모듈 로드 때 `throw new Error('리소스 모듈 중복: ' + name)`). 한 줄에 여러 이름을 적어 파일 200줄 이하.
-- I: parties items uoms uom-conversions item-templates item-barcodes party-sites party-contacts party-bank-accounts party-roles stock-movements stock-movement-allocations stock-balances inventory-valuation-layers abc-xyz-analyses warehouses stock-locations inventory-lots inventory-serials inventory-reservations inventory-counts inventory-count-lines
-- C: departments
-- S: crm-leads crm-activities crm-opportunities crm-stage-histories price-lists price-rules sales-targets sales-quotations sales-quotation-lines sales-contracts sample-requests sales-orders sales-order-lines sales-fulfillment-links sales-returns sales-return-lines
-- P: purchase-recommendation-queues purchase-requisitions purchase-requisition-lines request-for-quotes supplier-quotes purchase-orders purchase-order-lines goods-receipts goods-receipt-lines purchase-matches
-- L: carriers vehicles drivers shipments shipment-lines dispatch-sheets freight-costs parcel-contracts parcel-issues
-- T: trade-documents letter-of-credits import-shipments customs-declarations landed-costs landed-cost-allocations edi-partners edi-item-maps edi-documents edi-acknowledgements
-- N: subcontract-orders subcontract-order-lines subcontract-material-issues subcontract-receipts subcontract-settlements engineering-change-orders eco-impacts drawing-revisions equipment toolings maintenance-plans maintenance-work-orders downtime-events maintenance-costs demand-forecasts forecast-buckets mps-plans mps-items mrp-runs mrp-requirements crp-runs crp-loads production-orders production-operations production-materials production-outputs wip-events cost-runs cost-components boms bom-components routings routing-operations
-- Q: quality-holds calibrations quality-certificates quality-claims quality-specs quality-spec-items quality-inspections quality-results nonconformances capas ehs-incidents ehs-risks ehs-inspections ehs-reviews ehs-actions warranty-contracts service-tickets service-visits service-part-usages service-charges
-- F: bank-accounts bank-transactions bank-reconciliations fixed-assets depreciation-schedules asset-events budgets budget-lines budget-commitments cash-flow-plans cash-flow-items expense-claims expense-lines corporate-cards card-transactions card-claims fiscal-years accounting-periods module-closing-locks accounts accounting-dimensions journal-entries journal-lines open-items open-item-allocations exchange-rate-snapshots tax-invoices tax-invoice-lines tax-transmission-attempts vat-returns vat-return-lines tax-codes
-- H: insurance-profiles insurance-events insurance-ledgers withholding-filings year-end-settlements pay-components payroll-runs payroll-results payroll-result-lines employees employment-contracts attendance-events attendance-days leave-requests leave-ledgers evaluation-cycles evaluations job-postings candidates applications statutory-educations education-registrations education-records resignations severance-pays download-logs shift-patterns shift-assignments leave-policies
-- A: approval-definitions approval-definition-steps approval-instances approval-step-instances approval-actions approval-delegations
-- G: boards board-posts calendar-events calendar-participants meetings message-threads messages message-reads collaboration-tasks doc-folders doc-documents doc-versions helpdesk-tickets helpdesk-comments helpdesk-assignments helpdesk-faqs rental-assets rental-contracts rental-billing-schedules rental-invoice-links rental-deposits projects project-members project-tasks timesheets
-- Z: notification-inboxes device-tokens system-notices privacy-requests support-access
-- D: ai-policies ai-interactions ai-feedbacks ai-usage-ledgers
-- B: billing-accounts plan-versions subscriptions entitlements seat-assignments subscription-invoices payments refunds token-ledgers coupons coupon-redemptions token-holds token-refund-requests
-- U: portal-principals portal-invites portal-document-accesses
-(§0 routeModuleMap.test.ts 2번이 등록부 238개와 정확히 같은지 대조한다 — 이름이 빠지거나 남으면 이 표를 등록부 원문 이름에 맞춘다.)
+| 이름 | 입력 | 기대 |
+|---|---|---|
+| T4-1 | `insertActivation(A, memberAId, ['L2'])`, runBackfill | 200; X·Y 전표 각 1행. Y 전표 posting_date '2026-02-10', description 이 '[소급 생성]' 으로 시작하지 않음. X 전표 posting_date = `todayKst()`, description 이 '[소급 생성] 매출전표' 로 시작. 이벤트 status 'DELIVERED', attempt_count 0 |
+| T4-2 | 새 이벤트 `['L2']` 다시, runBackfill | 200; X·Y 전표 수 각 1 그대로, 전체 journal_entry 수 그대로; 새 이벤트 'DELIVERED' |
+| T4-3 | `INSERT INTO app.purchase_recommendation_queue (id, company_id, item_id, recommended_quantity, requirement_date, status) VALUES (…, 10, '2026-11-10', 'ORDERED')`, 이벤트 `['L1','L4']`, runBackfill | 200; shipment 수·purchase_requisition 수 그대로, 그 추천 status 'ORDERED' 그대로, X·Y 의 sales_order status 'FULFILLED' 그대로; 이벤트 'DELIVERED' |
+| T4-6 | 이벤트 하나 넣고 헤더 없이 POST / `x-cron-secret: 'wrong'` 으로 POST | 둘 다 401 error.code 'UNAUTHORIZED'; 그 이벤트 status 'PENDING', attempt_count 0 |
+| T4-7 | F 를 끈 채 이벤트 `['L2']`, 전표 없는 SHIPPED 출하 1건 추가 생성 뒤 runBackfill | 200; 그 출하 전표 0(isLinkEnabled 가 false 면 소급하지 않음), 이벤트 'DELIVERED' |
 
-## §2 경로 판정 `src/server/modules/routeModuleMap.ts` (새, 순수 함수 — DB·process.env 접근 금지)
-1. import: `W4ModuleId` type(`./catalog`), `RESOURCE_MODULES`(`./resourceModuleMap`), `getDocument`(`@/server/documents`).
-2. `export const ROUTE_PREFIX_MODULES: Readonly<Record<string, W4ModuleId>>` — 키는 `/api/v2/` 뒤 경로 구간(1단 또는 2단):
-   ai:D, analytics:D, billing:B, crm:S, cron:X, destruction-jobs:Z, edi:T, `engines/approval`:A, `engines/attendance`:H, `engines/payroll`:H, `engines/bankrec`:F, `engines/budget`:F, `engines/depreciation`:F, `engines/vat`:F, `engines/withholding`:F, `engines/openitem`:F, `engines/valuation`:F, `engines/mrp`:N, `engines/crp`:N, `engines/costing`:N, exchange-rates:F, files:Z, finance:F, groupware:G, hr:H, impersonation:C, inventory:I, invites:C, journal-entries:F, ledger:F, legal-holds:Z, logistics:L, me:C, onboarding:C, operations:Z, portal:U, production:N, purchasing:P, qms:Q, recruiting:H, sales:S, sales-orders:S, service:Q, shipments:L, stock-receipts:I, trade:T. (`engines` 1단 키는 넣지 않는다 — engines/<표에 없는 것> 은 표 없음.)
-3. `export const IMPORT_TARGET_MODULES: Readonly<Record<string, W4ModuleId>> = { party: 'I', item: 'I', journal_entry: 'F' }`.
-4. `export const EXPORT_TABLE_MODULES: Readonly<Record<string, W4ModuleId>> = { party: 'I', item: 'I', sales_order: 'S', shipment: 'L', journal_entry: 'F', journal_line: 'F', stock_balance: 'I' }`.
-5. `export type RouteModuleResolution = { kind: 'modules'; ids: string[] } | { kind: 'import_job'; jobId: string } | { kind: 'unmapped' }`.
-6. `export function resolveRouteModules(args: { declared?: string; pathname: string; input?: unknown }): RouteModuleResolution` 처리 순서(먼저 걸리는 것이 답):
-   1. `args.declared` 가 비어 있지 않은 문자열이면 `{ kind: 'modules', ids: [args.declared] }`(대문자로 바꾸지 않는다 — checkModule 이 정규화한다).
-   2. pathname 이 `/api/v2/` 로 시작하지 않으면 unmapped. `segs = pathname.slice('/api/v2/'.length).split('/').filter(Boolean)`. segs 가 비면 unmapped.
-   3. segs[0] === 'r': `RESOURCE_MODULES[segs[1]]` 가 있으면 그 하나, 없으면 unmapped.
-   4. segs[0] === 'd': `const doc = segs[1] ? getDocument(segs[1]) : null;` doc 이 있고 `RESOURCE_MODULES[doc.header]` 가 있으면 그 하나, 아니면 unmapped.
-   5. segs[0] === 'imports': segs.length === 1 이면 input 의 `target_type` 문자열을 IMPORT_TARGET_MODULES 로 찾아 있으면 그 하나, 없으면 unmapped. segs.length ≥ 2 이면 segs[1] 이 `/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i` 면 `{ kind: 'import_job', jobId: segs[1] }`, 아니면 ids `['C']`(핸들러가 400/404 를 낸다).
-   6. segs[0] === 'import-presets': input 에 `target_type` 문자열이 있으면 IMPORT_TARGET_MODULES 로(없는 값이면 unmapped), target_type 이 없으면 ids `['Z']`.
-   7. segs[0] === 'exports': segs.length === 1 이고 input.scope.tables 가 배열이면 원소마다 EXPORT_TABLE_MODULES 로 바꿔 순서대로 중복 제거(하나라도 없는 값이면 unmapped). segs.length === 1 인데 tables 가 배열이 아니면 unmapped. segs.length ≥ 2(company, [id], [id]/download) 이면 ids `['Z']`.
-   8. 접두어: `segs.slice(0, 2).join('/')` 키가 ROUTE_PREFIX_MODULES 에 있으면 그 값, 아니면 `segs[0]` 키, 둘 다 없으면 unmapped.
-7. 파일 200줄 이하.
+### `tests/pg/pgr65c_purchasing.test.ts` (initPurchasingDb, `process.env.CRON_SECRET = crypto.randomUUID()`)
+PO 준비는 `tests/pg/w4_p_approval.test.ts:21-44` 그대로(관리자 INSERT purchase_order DRAFT + line, `callSubmitOrder(poId, { token: env.tokenA, companyId: A, body: { row_version: 1 } })` → instanceId), 승인은 :54-58 그대로(`UPDATE app.approval_instance SET status='APPROVED'`). completeApproval 직접 호출 인자: `ctx = { client: c, companyId: A, memberId: env.seed.memberAId, idempotencyKey: crypto.randomUUID() } as any`, `instance = { id: instanceId, document_id: poId, document_type: <approval_instance.document_type 조회값>, requester_id: env.seed.memberAId, status: 'APPROVED' } as any`, `source = { id: poId, document_type: <같은 값>, branch_id: null, version: 1 } as any`, `actionId = crypto.randomUUID()`.
 
-## §3 판정 실행 `src/server/modules/assertRouteModules.ts` (새)
-```ts
-export async function assertRouteModules(
-  client: PoolClient, companyId: string,
-  args: { declared?: string; req: Request; input: unknown }
-): Promise<void>
+| 이름 | 입력 | 기대 |
+|---|---|---|
+| T3-3a | `setW4(A, ['A'], false)`, withAdmin 안에서 completeApproval | 반환 toEqual `{ skippedLinks: ['L3'] }`; purchase_order status 'DRAFT' |
+| T3-3b | `setW4(A, ['A'], true)`, 같은 PO 로 completeApproval | 반환 status 'ISSUED'; purchase_order 'ISSUED' |
+| T3-4a | 추천 2건 PENDING INSERT(`tests/pg/w4_p_http.test.ts:32-34` 그대로), `setW4(A, ['N'], false)`, `callFromShortage({ token: env.tokenA, companyId: A, body: { recommendation_ids: [q1, q2] } })` | 409, json.error.code 'LINK_DISABLED'; purchase_requisition 수 그대로; 두 추천 status 'PENDING' 그대로 |
+| T3-4b | `setW4(A, ['N'], true)`, 같은 호출 | 201(기존 동작) |
+| T4-4 | PO1 승인 + DRAFT, PO2 승인 후 processApprovedOrder 로 ISSUED. `insertActivation(A, memberAId, ['L3'])`, runBackfill | 200; PO1 'ISSUED', PO2 'ISSUED' 그대로(row_version 변화 없음); 이벤트 'DELIVERED' |
+| T4-5 | PO3 승인 + DRAFT, 관리자로 그 공급사 `UPDATE app.party SET status='INACTIVE'`. 이벤트 `['L3']` → runBackfill 1회 | 이벤트 status 'RETRY', attempt_count 1, last_error 'INACTIVE_SUPPLIER'; PO3 'DRAFT' |
+| T4-5b | 관리자로 그 이벤트 `available_at = clock_timestamp() - interval '1 second'` 로 두고 runBackfill, 한 번 더 같은 방식 | 2회 뒤 status 'RETRY' attempt_count 2, 3회 뒤 status 'DEAD' attempt_count 3; PO3 'DRAFT'. 끝나면 공급사 status 'ACTIVE' 로 되돌림 |
+
+### `src/lib/subscription/moduleLinks.test.ts` (node)
+- M1 `linkW4Modules('L1')` toEqual ['L','P','S','T','U'] / M2 'L2' → ['F','L','T'] / M3 'L3' → ['A','P','S','U'] / M4 'L4' → ['N','P','S','U'].
+- M5 `Object.keys(SALES_MODULE_W4).sort()` toEqual `[...MODULE_IDS].sort()`(`moduleCatalog.ts:63`).
+- M6 `[...Object.values(SALES_MODULE_W4).flat(), ...ALWAYS_ON_W4].sort()` toEqual `[...ALL_W4_MODULE_IDS].sort()`(`src/server/modules/catalog.ts:163`, 18개, 중복 없음).
+- M7 `MODULE_LINKS.map(l => l.id)` toEqual ['L1','L2','L3','L4'], 각 requires 는 PRD.md:51-56 표 그대로.
+
+## §1 연결 카탈로그와 판정 함수
+1. `src/lib/subscription/moduleLinks.ts`(새, 순수 — import 는 `./moduleCatalog` 의 `BaseModuleId` 타입만):
+   - `export const SALES_MODULE_W4: Readonly<Record<BaseModuleId, readonly string[]>>` = 확정 사실 첫 줄 대응표 그대로.
+   - `export const ALWAYS_ON_W4 = ['C','B','Z','X','AD'] as const`.
+   - `export type LinkId = 'L1' | 'L2' | 'L3' | 'L4'`.
+   - `export const MODULE_LINKS: readonly { id: LinkId; requires: readonly BaseModuleId[]; labelKey: string }[]` = L1 ['sales','scm'] '주문→출하 자동 연결', L2 ['scm','finance'] '출하→매출 전표 자동 연결', L3 ['approval','sales'] '결재→발주 자동 연결', L4 ['production','sales'] '자재 부족→구매요청 연결'.
+   - `export function linkW4Modules(id: LinkId): string[]` → requires 의 W4 id 를 펼쳐 중복 없이 정렬해 반환. 모르는 id 면 throw.
+2. `src/server/modules/hasModules.ts`(새):
+   - `export async function isLinkEnabled(client: Pick<PoolClient, 'query'>, companyId: string, linkId: LinkId): Promise<boolean>`: `const w4 = linkW4Modules(linkId)`; `SELECT count(DISTINCT module_id)::int AS n FROM app.company_feature_module WHERE company_id=$1 AND module_id = ANY($2::text[]) AND enabled AND access_mode='ON'`; `return rows[0].n === w4.length`. 행이 없으면 false. 오류는 삼키지 않는다(42P01 포함 그대로 throw).
+   - `export async function requireLink(client, companyId, linkId): Promise<void>`: false 면 `throw new HttpError(409, 'LINK_DISABLED', '이 기능에 필요한 모듈을 모두 보유해야 합니다')`.
+
+## §2 마이그레이션 `db/migrations/0061_shipment_direct.sql`(새, 번호는 §0 확인 1 기준)
+```sql
+-- PGR65C: 수주 없는 직접 출하(SCM 단독)와 소급 매출 전표에 쓰는 칸
+ALTER TABLE app.shipment ADD COLUMN IF NOT EXISTS party_id uuid;
+ALTER TABLE app.shipment_line ADD COLUMN IF NOT EXISTS unit_price numeric(20,4) CHECK (unit_price IS NULL OR unit_price >= 0);
+ALTER TABLE app.shipment_line ADD COLUMN IF NOT EXISTS supply_amount_krw bigint CHECK (supply_amount_krw IS NULL OR supply_amount_krw >= 0);
+ALTER TABLE app.shipment_line ADD COLUMN IF NOT EXISTS tax_amount_krw bigint CHECK (tax_amount_krw IS NULL OR tax_amount_krw >= 0);
 ```
-1. `const r = resolveRouteModules({ declared: args.declared, pathname: new URL(args.req.url).pathname, input: args.input });`
-2. `r.kind === 'unmapped'` → `throw new HttpError(403, 'MODULE_UNMAPPED', '모듈 대응표에 없는 경로입니다')`.
-3. `r.kind === 'import_job'` → `SELECT target_type FROM app.import_job WHERE id = $1 AND company_id = $2`([r.jobId, companyId]). 행이 없으면 ids `['C']`. 있으면 `IMPORT_TARGET_MODULES[target_type]` 하나, 표에 없으면 위 2 와 같은 403 MODULE_UNMAPPED.
-4. ids 마다 순서대로 `await assertModuleEnabled(client, companyId, id, args.req.method)` — `import { assertModuleEnabled } from './checkModule'` 로 부른다(시험의 vi.spyOn 이 잡도록 다른 이름으로 감싸지 마라).
+같은 0061 파일 끝에 소급 이벤트 수령 함수를 아래 그대로 넣는다(outbox_event 는 회사 RLS 라 cron 이 회사를 가로질러 집으려면 definer 함수가 필요하다. LANGUAGE sql 로 쓰는 이유: plpgsql 의 RETURNS TABLE(id …) 는 칸 이름 id 와 충돌해 ambiguous 오류가 난다):
+```sql
+create or replace function app.claim_module_activation_events(p_limit integer)
+returns table(id uuid, company_id uuid, payload jsonb, attempt_count integer)
+language sql security definer set search_path = pg_catalog, app, pg_temp as $$
+  with picked as (
+    select e.id from app.outbox_event e
+    where e.topic = 'modules_activated'
+      and ((e.status in ('PENDING','RETRY') and e.available_at <= clock_timestamp())
+           or (e.status = 'LEASED' and e.leased_until < clock_timestamp()))
+    order by e.available_at, e.id
+    limit least(greatest(coalesce(p_limit, 50), 1), 200)
+    for update skip locked
+  )
+  update app.outbox_event o
+     set status = 'LEASED', leased_until = clock_timestamp() + interval '5 minutes', updated_at = clock_timestamp()
+    from picked
+   where o.id = picked.id
+  returning o.id, o.company_id, o.payload, o.attempt_count;
+$$;
+revoke all on function app.claim_module_activation_events(integer) from public;
+grant execute on function app.claim_module_activation_events(integer) to cobil_app;
+```
+시험 추가(§0 의 `tests/pg/pgr65c_backfill.test.ts` 안): 같은 회사에 PENDING 이벤트 3개를 넣고 `claim_module_activation_events(2)` → 2행·두 행 status 'LEASED'·leased_until > now, 다시 `(10)` → 남은 1행만, 세 번째 호출 → 0행. topic 이 'other' 인 PENDING 이벤트는 집히지 않는다. 그리고 `tests/pg/sec_hardening.test.ts`(모든 SECURITY DEFINER 함수의 PUBLIC 실행 차단·search_path 고정 검사)를 verify 에 넣었다 — 수정 금지.
+그 밖의 문장(NOT NULL·CHECK 묶음 제약·기존 행 UPDATE·인덱스)은 넣지 않는다. 수주 기반 출하는 이 칸을 NULL 로 둔다(shipment.ts·reservation.ts 의 INSERT 는 바꾸지 않는다).
 
-## §4 상태 조회·판정 (`readModules.ts`, `checkModule.ts`, `catalog.ts`)
-1. `src/server/modules/catalog.ts`:
-   - defaultEnabled 를 false 로: I(:47), S(:54), P(:61), L(:68), T(:75), N(:82), Q(:89), F(:96), H(:103), A(:110), G(:117), U(:124), D(:138). C·B·Z·X·AD 는 true 그대로.
-   - `:163` 다음 줄에 `export const ALWAYS_ON_W4_MODULE_IDS: readonly W4ModuleId[] = ['C', 'B', 'Z', 'X', 'AD'];`. `:166` 주석 "모든 W4 모듈의 기본값(전부 true)" → "W4 모듈 기본값(늘 켜짐 C·B·Z·X·AD 만 true, 판매 모듈은 결제로 켜진다)".
-2. `src/server/modules/readModules.ts`:
-   - 새 함수 `export type ModuleAccess = 'ON' | 'READ_ONLY' | 'OFF';` `export async function readModuleAccess(client: PoolClient, companyId: string, moduleId: string): Promise<ModuleAccess>`: `normalizeModuleId(moduleId)` 가 null 이면 'OFF'. ALWAYS_ON 이면 조회 없이 'ON'. 아니면 `SELECT enabled, access_mode FROM app.company_feature_module WHERE company_id = $1 AND module_id = $2`([companyId, normalized]). 행 없음 또는 enabled false → 'OFF', access_mode 'READ_ONLY' → 'READ_ONLY', 그 밖 'ON'. 오류 code '42P01' → `throw new HttpError(503, 'MODULE_STATE_UNAVAILABLE', '모듈 상태를 확인할 수 없습니다')`, 그 밖 오류는 그대로 throw.
-   - `readCompanyModules`(:12-41): 반환형 `Record<W4ModuleId, boolean>` 유지. 시작값 getDefaultModuleFlags()(이제 늘 켜짐만 true). SELECT 를 `SELECT module_id, enabled FROM app.company_feature_module WHERE company_id = $1` 그대로 두고 행 반영(:22-31) 유지(C 는 true 고정 — 늘 켜짐 5개 모두 true 고정으로 넓힌다). catch(:32-39): 42P01 이면 `return flags` 대신 위와 같은 HttpError 503 MODULE_STATE_UNAVAILABLE throw, 그 밖은 그대로 throw. 주석 :9-10 을 "행이 없는 모듈은 꺼짐, 늘 켜짐 5개는 항상 켜짐" 으로.
-   - `isModuleEnabled`(:46-57): `return (await readModuleAccess(client, companyId, moduleId)) !== 'OFF';` 로 바꾼다(미등록 키 통과 :52·`!== false` :56 제거).
-3. `src/server/modules/checkModule.ts`: `assertModuleEnabled(client, companyId, moduleId, method: string = 'POST')`. try 안에서 `access = await readModuleAccess(...)`(catch 는 지금처럼 HttpError 는 그대로, 그 밖은 503 MODULE_CHECK_FAILED). `access === 'OFF'` → 403 `MODULE_DISABLED` '비활성화된 모듈입니다'(기존 문구). `access === 'READ_ONLY'` 이고 `!['GET', 'HEAD'].includes(method.toUpperCase())` → `HttpError(403, 'MODULE_READ_ONLY', '읽기 전용 모듈입니다')`.
+## §3 연결 지점 적용
+1. `src/server/logistics/w4/shipment.ts`:
+   - import 에 `import { isLinkEnabled, requireLink } from '@/server/modules/hasModules';` 한 줄.
+   - createShipment `:25` 다음 줄(readOrder 전)에 `await requireLink(client, companyId, 'L1');`. 전량·부분(:28) 모두 이 줄을 지난다.
+   - `:89-92` 를 `const journal = await isLinkEnabled(client, companyId, 'L2') ? await createSalesJournalEntry({ …인자 그대로… }) : null;` 로 바꾼다. `:98-99` 반환 객체 끝에 `...(journal ? {} : { skippedLinks: ['L2'] })`.
+   - shipmentAction `:165-170` 도 같은 방식(`ctx.client`, `ctx.companyId`), `:187` 반환에 같은 펼침. shipmentAction 에는 requireLink 를 넣지 않는다(R5).
+   - 파일 200줄 이하.
+2. `src/server/logistics/w4/picking.ts`: import 한 줄, `:10` requireSingleQuery 다음 줄에 `await requireLink(ctx.client, ctx.companyId, 'L1');`. logisticsOverview(:49-77)는 건드리지 않는다.
+3. `src/server/engines/approval/completion.ts`: import 한 줄(`'../../modules/hasModules'`), `:44` if 블록 안 첫 줄에 `if (!(await isLinkEnabled(ctx.client, evidence.company_id, 'L3'))) return { skippedLinks: ['L3'] };`. STOCKTAKE 분기(:54-66)는 바꾸지 않는다. decision.ts 는 바꾸지 않는다(반환값을 버리므로 결재는 APPROVED, 발주는 DRAFT 로 남는다).
+4. `src/server/purchasing/shortage.ts`: import 한 줄(`'../modules/hasModules'`), `:11` 함수 본문 첫 줄(:12 빈 목록 검사보다 앞)에 `await requireLink(client, companyId, 'L4');`.
+5. `src/server/finance/createSalesJournalEntry.ts`: SalesJournalParams(:6-18)에 `postingDate?: string;`, `memoPrefix?: string;` 추가. `:26` → `const day = params.postingDate ?? todayKst();`. `:49` description → `` `${params.memoPrefix ?? ''}매출전표 (출고: ${params.shipmentDocNo})` ``. 기존 호출 shipment.ts 두 곳은 새 인자를 넘기지 않는다(동작 같음).
 
-## §5 연결 (`defineRoute.ts`, `definePortalRoute.ts`)
-1. `src/server/http/defineRoute.ts`:
-   - `:14` import 를 `import { assertRouteModules } from '../modules/assertRouteModules';` 로 바꾼다(assertModuleEnabled import 는 다른 데서 안 쓰면 지운다).
-   - `:68-72` 를 if 없이 `await withImpersonation(impersonationSessionId, client => assertRouteModules(client, companyId, { declared: definition.module, req, input }));` 로.
-   - `:90-92` 를 if 없이 `await assertRouteModules(client, companyId, { declared: definition.module, req, input });` 한 줄로(멤버십 확인 뒤·can() 앞 위치 유지).
-   - 그 밖의 줄은 바꾸지 마라. 파일 200줄 이하.
-2. `src/server/portal/w4/definePortalRoute.ts`: `:72`(app.portal_party_id set_config) 다음 줄에 `await assertModuleEnabled(client, session.companyId, 'U', req.method);`, import `assertModuleEnabled` from `@/server/modules/checkModule`. 그 밖의 줄은 바꾸지 마라.
+## §4 직접 출하
+1. `src/server/logistics/w4/directShipment.ts`(새, 200줄 이하):
+   - `createDirectShipmentSchema = z.object({ party_id: idSchema, from_location_id: idSchema, carrier_id: idSchema.optional(), tracking_no: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/).optional(), lines: z.array(z.object({ item_id: idSchema, quantity: quantitySchema, unit_price: z.union([z.number().int().min(1).max(Number.MAX_SAFE_INTEGER), z.string().regex(/^[1-9]\d{0,14}$/)]).transform(String) }).strict()).min(1).max(200).superRefine(같은 item_id 두 번이면 custom issue) }).strict()`. idSchema·quantitySchema 는 `./schema`(:6-10)에서 import. schema.ts 는 바꾸지 않는다.
+   - `export async function createDirectShipment(ctx: RouteContext<z.infer<typeof createDirectShipmentSchema>>)` 순서:
+     1. `const branch = ctx.branchId ?? null;` `await requireRowPermission(ctx, branch, 'shipment', 'create')`, `await requireLocation(ctx, input.from_location_id, branch)`(reservation.ts:15, :49).
+     2. `validateItems(client, companyId, 품목 id 목록)`, `validatePartyAndCarrier(client, companyId, input.party_id, input.carrier_id, branch)`(reservation.ts:77, :63).
+     3. 번호: `const today = todayKst()`, SHP 번호 → 행마다 MOV 번호(shipment.ts:47-50 순서 그대로).
+     4. 재고 잠금·부족 검사: shipment.ts:51-61 의 쿼리·비교 그대로(부족이면 409 INSUFFICIENT_STOCK).
+     5. 금액: 행마다 `supply = BigInt(new Big(quantity).times(unit_price).round(0, Big.roundDown).toFixed(0))`, `tax = await calculateTaxAmount(client, companyId, supply)`. 합계 supply·tax·합 중 하나라도 `BigInt(Number.MAX_SAFE_INTEGER)` 초과면 `dependencyBlocked('LOGISTICS_FINANCE_DECIMAL_CONTRACT_REQUIRED')`(shipment.ts:68-70 과 같음).
+     6. INSERT: `app.shipment`(id, company_id, branch_id, document_no, carrier_id, sales_order_id NULL, party_id, tracking_no, status 'PLANNED', created_by, updated_by) → 행마다 `app.shipment_line`(sales_order_line_id NULL, item_id, quantity, unit_price, supply_amount_krw, tax_amount_krw) → `app.stock_movement`(shipment.ts:82-87 칸 그대로, unit_price = 입력 단가, amount_krw = 행 supply, idempotency_key `${shipmentId}:sm:${lineId}`).
+     7. L2: `const journal = await isLinkEnabled(client, companyId, 'L2') ? await createSalesJournalEntry({ client, companyId, branchId: branch, user_id: ctx.user_id, shipmentId, shipmentDocNo: documentNo, partyId: input.party_id, supplyAmount: Number(supply), taxAmount: Number(tax), totalAmount: Number(supply + tax), idempotencyKey: ctx.idempotencyKey }) : null;`
+     8. `UPDATE app.shipment SET status='SHIPPED', shipped_at=clock_timestamp(), updated_at=clock_timestamp(), updated_by=$3, row_version=row_version+1 WHERE company_id=$1 AND id=$2`. sales_order 는 읽지도 갱신하지도 않는다.
+     9. 반환 `{ shipment: { id, document_no, sales_order_id: null, party_id, status: 'SHIPPED' }, journal_entry: journal, ...(journal ? {} : { skippedLinks: ['L2'] }) }`.
+   - requireLink('L1') 를 부르지 않는다(SCM 단독 출하가 목적).
+2. `src/app/api/v2/shipments/direct/route.ts`(새): `src/app/api/v2/shipments/route.ts:5-12` 와 같은 형태로 `export const POST = defineRoute({ method: 'POST', action: 'create', resourceType: 'shipment', schema: createDirectShipmentSchema, successStatus: 201, handler: createDirectShipment })`.
 
-## §6 기존 시험 — 지정한 줄만 (판정이 바뀌어 옛 전제를 쓰던 곳)
-1. `src/server/http/__tests__/defineRouteModule.test.ts:95-116` 의 `it('module 옵션이 없는 라우트: assertModuleEnabled 호출 없이 정상 실행' …)` 하나를 아래 두 it 로 바꾼다. 같은 파일 :1-94, :117-145 는 그대로.
-   - `'module 옵션이 없고 표에 없는 경로(/api/v2/test): 403 MODULE_UNMAPPED, assertModuleEnabled·핸들러 미호출'`: 같은 GET 정의·요청, `res.status` 403, `body.error.code` 'MODULE_UNMAPPED', `assertSpy` not called, `handler` not called.
-   - `'module 옵션이 없고 늘 켜짐 경로(/api/v2/me/test): C 로 판정 후 200'`: URL 만 `http://localhost/api/v2/me/test`, `assertSpy`(목킹 없이 spyOn) 가 `(expect.anything(), '33333333-3333-3333-3333-333333333333', 'C', 'GET')` 로 호출, status 200, handler 호출.
-2. `tests/pg/wl4_modules.test.ts`:
-   - `:184-192` it 제목을 `'(a) 행 없는 회사는 늘 켜짐 5개(C,B,Z,X,AD)만 true'` 로, 루프 단언 `:189` 을 `expect(modules[modId]).toBe(['C', 'B', 'Z', 'X', 'AD'].includes(modId));` 로. `:191` `expect(modules['C']).toBe(true)` 그대로.
-   - `:195`(2(b) 첫 줄)·`:208`(2(c) 첫 줄) 앞에 각각 `await adminClient.query(\`SELECT app.set_company_feature_module($1, 'I', true)\`, [seed.companyAId]);` 한 줄 추가. 단언은 그대로.
-   - `:280`(3(b) defineRoute 앞)에 같은 한 줄 추가. 단언 그대로.
-   - `:317` URL `'http://localhost/api/v2/common/test'` → `'http://localhost/api/v2/me/test'`. 제목 `:307` 은 `'(c) module 옵션이 없는 라우트는 경로표로 판정한다(me → C 늘 켜짐)'`. 단언 그대로.
-3. `tests/pg/pgr4_h_before_tx.test.ts:14` URL `'http://localhost/api/hook'` → `'http://localhost/api/v2/me/hook'`. 그 밖 그대로.
+## §5 소급 cron
+1. `src/server/modules/moduleBackfill.ts`(새, 200줄 이하) `export async function runModuleBackfill(limit = 50): Promise<BackfillSummary>`(`{ claimed, delivered, retried, dead, journalsCreated, journalsSkipped, ordersIssued, failures, errors }` 모두 number):
+   1. `const { rows } = await getPool().query('SELECT id, company_id, payload, attempt_count FROM app.claim_module_activation_events($1)', [limit])`.
+   2. 이벤트마다 `withRequest({ user_id: payload.actorId, companyId: company_id }, async client => { … })`(renewal.ts:23-24 방식). 안에서 `newLinks: string[] = payload.newLinks ?? []`, 건별 실패 수 `fail = 0`, 첫 오류 코드 `firstError`.
+   3. L2(newLinks 에 'L2' 가 있고 `isLinkEnabled(client, company, 'L2')` 가 true 일 때만):
+      - 대상: `SELECT s.id, s.document_no, s.branch_id, COALESCE(s.party_id, o.party_id) AS party_id, (COALESCE(s.shipped_at, s.updated_at) AT TIME ZONE 'Asia/Seoul')::date::text AS shipped_on FROM app.shipment s LEFT JOIN app.sales_order o ON o.company_id=s.company_id AND o.id=s.sales_order_id WHERE s.company_id=$1 AND s.status='SHIPPED' AND s.cancelled_at IS NULL AND NOT EXISTS (SELECT 1 FROM app.journal_entry j WHERE j.company_id=s.company_id AND j.source_type='SHIPMENT' AND j.source_id=s.id AND j.cancelled_at IS NULL) ORDER BY s.shipped_at, s.id LIMIT 500`.
+      - 금액: `SELECT sl.quantity, sl.supply_amount_krw, sl.tax_amount_krw, ol.quantity AS order_qty, ol.supply_amount_krw AS order_supply, ol.tax_amount_krw AS order_tax FROM app.shipment_line sl LEFT JOIN app.sales_order_line ol ON ol.company_id=sl.company_id AND ol.id=sl.sales_order_line_id WHERE sl.company_id=$1 AND sl.shipment_id=$2 AND sl.cancelled_at IS NULL`. 수주행이 있으면 shipment.ts:149-151 과 같은 비율 계산(`new Big(order_supply).times(new Big(quantity).div(order_qty)).round()`), 없으면 행의 supply_amount_krw·tax_amount_krw. 합계가 0 이면 `journalsSkipped++` 하고 다음 건.
+      - 건마다 `SAVEPOINT pgr65c_bf` → `createSalesJournalEntry({ client, companyId, branchId: s.branch_id, user_id: actor, shipmentId: s.id, shipmentDocNo: s.document_no, partyId: s.party_id, supplyAmount, taxAmount, totalAmount, idempotencyKey: null, postingDate: s.shipped_on })` → 성공이면 `RELEASE SAVEPOINT pgr65c_bf`, `journalsCreated++`.
+        - HttpError 이고 code 'PERIOD_CLOSED' → `ROLLBACK TO SAVEPOINT pgr65c_bf` 뒤 같은 호출을 `postingDate: todayKst(), memoPrefix: '[소급 생성] '` 로 한 번 더(실패 처리 규칙은 아래 둘과 같음).
+        - pg 오류 code '23505' → `ROLLBACK TO SAVEPOINT pgr65c_bf`, `journalsSkipped++`.
+        - 그 밖의 오류 → `ROLLBACK TO SAVEPOINT pgr65c_bf`, `fail++`, firstError 가 비었으면 오류 code(없으면 'UNKNOWN').
+   4. L3(newLinks 에 'L3' 가 있고 isLinkEnabled 가 true 일 때만): `SELECT ai.id AS instance_id, ai.document_id FROM app.approval_instance ai JOIN app.purchase_order po ON po.company_id=ai.company_id AND po.id=ai.document_id WHERE ai.company_id=$1 AND ai.status='APPROVED' AND ai.document_type IN ('PO','PURCHASE_ORDER') AND ai.cancelled_at IS NULL AND po.status='DRAFT' AND po.cancelled_at IS NULL ORDER BY ai.id LIMIT 500`. 건마다 SAVEPOINT → `processApprovedOrder(client, company, actor, document_id, instance_id)` → 성공 `ordersIssued++` / 실패 ROLLBACK TO SAVEPOINT, `fail++`, firstError.
+   5. L1·L4 는 실행할 일이 없다(SPEC F4: 게이트가 열리면 미완료 건이 그대로 대상).
+   6. 같은 트랜잭션 끝에서 이벤트 마감:
+      - fail 0 → `UPDATE app.outbox_event SET status='DELIVERED', leased_until=NULL, last_error=NULL, updated_at=clock_timestamp() WHERE id=$1 AND company_id=$2 AND topic='modules_activated'`, `delivered++`.
+      - fail > 0 → `next = attempt_count + 1`; `UPDATE app.outbox_event SET status=$3, attempt_count=$4, available_at=clock_timestamp() + interval '10 minutes', leased_until=NULL, last_error=$5, updated_at=clock_timestamp() WHERE id=$1 AND company_id=$2 AND topic='modules_activated'`(status = next >= 3 ? 'DEAD' : 'RETRY'), retried 또는 dead +1, `failures += fail`.
+      - 모든 outbox UPDATE 에 `topic='modules_activated'` 조건을 넣는다(idempotency topic 이 같은 표를 쓴다, SPEC R4).
+   7. withRequest 자체가 throw 하면(begin_request 실패 등) 두 번째 `withRequest` 로 6 의 실패 UPDATE 를 last_error = 오류 code 로 실행한다. 그것도 throw 하면 `errors++` 하고 다음 이벤트로 간다.
+2. `src/app/api/v2/cron/module-backfill/route.ts`(새): subscription-renewal/route.ts:1-24 를 그대로 본떠 `requireCronSecret(req)` → `const summary = await runModuleBackfill()` → `Response.json(summary, { status: 200 })`, 오류 처리·ERROR_MESSAGES 도 같은 모양. GET 은 만들지 않는다. vercel.json 은 바꾸지 않는다.
 
-## §7 KST 날짜 경계 보정 (묶음)
-1. `src/server/hr/w4/selfAttendance.ts:46` `(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date AT TIME ZONE 'Asia/Seoul'` → `(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date::timestamp AT TIME ZONE 'Asia/Seoul'`.
-2. 같은 파일 `:100` 동일하게. `:101` `(((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date + 1) AT TIME ZONE 'Asia/Seoul')` → `(((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul')`.
-3. `src/server/analytics/w4/bi.ts:94` `($${pIdx}::date AT TIME ZONE 'Asia/Seoul')` → `($${pIdx}::date::timestamp AT TIME ZONE 'Asia/Seoul')`. `:95` `(($${pIdx}::date + 1) AT TIME ZONE 'Asia/Seoul')` → `(($${pIdx}::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul')`.
-4. 이 5줄 말고 두 파일의 다른 줄은 바꾸지 마라. 연결 세션 timezone 을 바꾸는 코드(`SET TIME ZONE`, pool options)를 src 에 넣지 마라 — 식 자체를 세션 TZ 와 무관하게 고친다.
-
-## 입력 변형별 기대 결과
-| 회사 W4 행 상태 | 메서드 | 경로 | 기대 |
-|---|---|---|---|
-| 해당 모듈 enabled·ON | GET | 등록 경로(예 /api/v2/r/items → I) | 모듈 판정 통과(이후 권한·핸들러 결과) |
-| 해당 모듈 enabled·ON | POST | 등록 경로 | 통과 |
-| 해당 모듈 행 없음 | GET | 등록 경로 | 403 MODULE_DISABLED, 핸들러 미실행 |
-| 해당 모듈 enabled=false | POST | 등록 경로 | 403 MODULE_DISABLED, 쓰기 0건 |
-| 해당 모듈 READ_ONLY | GET/HEAD | 등록 경로 | 통과 |
-| 해당 모듈 READ_ONLY | POST/PATCH/DELETE | 등록 경로 | 403 MODULE_READ_ONLY, 멱등 기록 포함 쓰기 0건 |
-| 행 전혀 없음 | GET/POST | 늘 켜짐 경로(billing·me·files·operations·cron 등 B/C/Z/X) | 통과 |
-| 아무 상태 | GET/POST | 표에 없는 경로(/api/v2/common/x, /api/v2/engines/unknown, 등록 안 된 r·d 이름, imports 의 모르는 target_type) | 403 MODULE_UNMAPPED(멤버십 확인 뒤), 핸들러 미실행 |
-| 아무 상태 | 아무 메서드 | 정의에 module: 선언 | 선언값 하나로 판정(경로 무시) |
-| 등록 안 된 모듈 키 선언(예 'NOPE') | 아무 메서드 | 아무 경로 | 403 MODULE_DISABLED |
-| U 행 없음/enabled=false | GET | portal/** | 403 MODULE_DISABLED |
-| U READ_ONLY | GET / POST | portal/** | GET 통과 / POST 403 MODULE_READ_ONLY |
-| 표(app.company_feature_module) 없음 42P01 | 아무 메서드 | 늘 켜짐 아닌 경로 | 503 MODULE_STATE_UNAVAILABLE |
-| DB 오류(42P01 외) | 아무 메서드 | 늘 켜짐 아닌 경로 | 503 MODULE_CHECK_FAILED |
-| 인증 토큰 없음/불량 | 아무 메서드 | 아무 경로 | 401(모듈 판정보다 먼저) |
-| 다른 회사 id(멤버십 없음) | 아무 메서드 | 아무 경로 | 403 FORBIDDEN(모듈 판정보다 먼저) |
-
-## §8 끝내기
-verify 를 포그라운드로 끝까지 돌려 exit 0 을 확인한다(PG 가 ECONNREFUSED 5432 면 멈추고 보고 — 코드를 바꿔 우회하지 마라). 실패하는 기존 시험이 owns 의 회귀 확인용 파일이면 그 시험을 고치지 말고 멈추고, 시험 이름·오류 원문을 보고서에 적는다. `REPORT_PGR65B-MODGATE.md`: 바뀐 파일과 줄 수, §0 구현 전 실패 이름, verify 단계별 결과(파일별 통과 수), 남은 막음 표(없으면 '없음'). 그다음 owns 파일과 PLAN.md 만 `git add` 하고 레인 브랜치에 커밋 1개: `git commit -m "feat(modules): PGR65B 서버 모듈 판정(경로·리소스·본문, fail-closed, 읽기 전용) + KST 날짜 경계 보정"`. push 금지.
-
-## 설계 대비 정정 (SPEC 의 파일:줄·방식을 실제 코드로 맞춘 것 — 아래 정정과 다르게 구현 금지)
-- 리소스 판정: R2 'r 리소스 정의에 module 필드(도메인 64개)' → 도메인 파일 46개를 고치지 않고 이름→모듈 표 1개(§1 resourceModuleMap.ts)로 하고, 등록부와 1:1 대조 시험(§0 routeModuleMap.test.ts 2번)으로 빠짐을 막는다. r 라우트는 경로 `/api/v2/r/<이름>` 에서 이름을 읽어 판정하므로 `src/app/api/v2/r/**` 파일은 고치지 않는다.
-- 문서 판정: R2 'd 문서 header 에 module 필드(d/[doc]/route.ts:16)' → 문서의 header 는 이미 리소스 이름(`src/server/documents/domains/sample.ts:12`, `purchase-requisition.ts:14`)이라 같은 표로 판정한다. `src/app/api/v2/d/**` 무수정.
-- imports/** 는 본문에 대상이 있는 POST /imports 만 본문으로, imports/[id]/** 는 `app.import_job.target_type` 조회로 판정한다(본문에 대상이 없다). import-presets GET·exports/company·exports/[id]/** 는 Z(설정·데이터 반출 — 해지 뒤에도 자기 데이터 반출은 열어 둔다, PRD '데이터 보존').
-- R2 표에 없던 접두어 확정: service → Q(catalog Q '품질·A/S'), operations → Z, recruiting(공개 포함) → H(공개 지원 라우트도 x-company-id 회사로 defineRoute 를 탄다 `src/server/hr/w4/recruitingPublic.ts:17`), crm → S, edi → T, groupware → G, qms → Q, exchange-rates → F, destruction-jobs·legal-holds → Z.
-- catalog 기본값: 지시 목록(I,S,P,L,N,Q,F,H,A)에 더해 T·G·U·D 도 false 로 한다. SPEC F2-5 'defaultEnabled 는 늘 켜짐 5개만 true' 와 PRD 대응표(T=scm, G·D=core, U=sales 로 모두 판매 모듈에 딸림)가 근거다. 기존 회사 이관(행 생성)은 하지 않는다(PRD '새로 시작', 성공 기준 7).
-- 미등록 모듈 키: SPEC F2-3 은 행 없음만 다뤘다 → 정의에 선언된 등록 안 된 키도 꺼짐(403 MODULE_DISABLED)으로 한다(readModules.ts:52 통과 제거).
-- READ_ONLY 판정은 checkModule 한 곳에서 한다(SPEC F2-4 그대로). method 인자를 생략한 호출은 쓰기로 본다(생략이 열림이 되지 않게).
-- T2-1 '라우트별 대표 GET 실제 요청': defineRoute 는 스키마 검증(`defineRoute.ts:58-64`)이 모듈 판정보다 먼저라 쿼리 스키마가 있는 GET 은 빈 요청이 400 으로 끝난다. 그래서 실제 요청은 스키마가 없거나 맞출 수 있는 r 등록 자원 전부(238개)·d confirm·portal·imports·exports·billing·시험 라우트로 하고, 라우트 파일 250개 전부는 정적 해석 시험(경로→모듈)으로 덮는다.
-- 마이그레이션: 지시는 0061 이었으나 이번 계약은 DB 를 바꾸지 않는다(access_mode 는 0060, 권한은 0037:17). 0061 은 PGR65C(`db/migrations/0061_shipment_direct.sql`)가 쓴다 — 번호 충돌 없음.
-- KST 묶음: 조정 지시는 bi.ts:94 한 줄이었으나 `:95` 의 끝 경계 `(($n::date + 1) AT TIME ZONE 'Asia/Seoul')` 도 같은 결함이라 함께 고친다(한쪽만 고치면 기간 필터가 비대칭으로 하루 밀린다). 시험 K5 가 이 줄을 고정한다.
-- me/flags 의 access_mode 반환(R6)은 이번 범위가 아니다. readCompanyModules 반환형은 유지하고 READ_ONLY 행은 true(켜짐)로 보인다.
+## §6 끝내기
+verify 를 포그라운드로 끝까지 돌려 exit 0 을 확인한다(PG 가 ECONNREFUSED 5432 면 멈추고 보고 — 코드를 바꿔 우회하지 마라). `REPORT_PGR65C-MODLINK.md`: §0 전제 확인 결과(grep 원문 줄), 실제 마이그레이션 파일 이름, 바뀐 파일과 줄 수(shipment.ts 최종 줄 수 포함), §0 구현 전 실패 이름, verify 단계별 결과(파일별 통과 수), 남은 막음 표(없으면 '없음'). owns 파일과 PLAN.md 만 `git add` 하고 `git commit -m "feat(modules): PGR65C 모듈 간 연결·직접 출하·소급"`. push 금지.
 
 ## 금지
-- 기능 삭제·항상 503/throw 로 바꾸기 금지. 모듈 판정을 시험 환경에서 끄는 분기(`process.env.VITEST`·`NODE_ENV`·`COBIL_TEST_GRANT_ALL_MODULES` 를 src 에서 읽기) 금지 — `tests/pg/pgr65a_module_guard.test.ts:79-128` 이 src 누출을 문자열로 검사한다.
-- 판정 우회 금지: 표에 없는 경로를 통과시키는 기본값(예 접두어 못 찾으면 'C'·'X'), 42P01 을 켜짐으로 보는 처리, 미등록 키 통과, READ_ONLY 를 GET 외에 여는 처리, 정의에 `module: 'C'` 를 붙여 기존 라우트를 늘 켜짐으로 돌리기 금지.
-- 기존 시험의 단언 삭제·완화·skip·기대값 변경 금지. 예외는 §6 에 적은 줄뿐이다: `src/server/http/__tests__/defineRouteModule.test.ts:95-116` 교체, `tests/pg/wl4_modules.test.ts:184-192`·:195·:208·:280·:307·:317, `tests/pg/pgr4_h_before_tx.test.ts:14`. owns 의 나머지 기존 시험은 회귀 확인용 — 수정 금지.
-- `src/server/modules/checkModule.ts` 의 503 MODULE_CHECK_FAILED 변환(:19-22) 제거 금지(`tests/pg/wl4_modules_routes.test.ts:224-237`).
-- 마이그레이션 추가·옛 마이그레이션(0001~0060) 수정 금지. `scripts/db/migrate.mjs`·`vitest.pg.config.mts` 수정 금지.
-- 이번 범위 밖 파일 수정 금지: `src/app/api/v2/**`(라우트 파일 전부), `src/server/resources/**`, `src/server/documents/**`, `src/server/auth/readFeatureFlags.ts`, `src/app/api/v2/me/flags/**`, `src/components/SubscriptionGuard.tsx`, `src/app/[lang]/settings/billing/**`, `apps/admin/**`, `src/server/impersonation/routeGuard.ts`, `src/server/finance/w4/schema.ts`, `src/server/production/w4/schema.ts`, `src/server/hr/w4/schema.ts`, `src/server/hr/w4/recruitingPublic.ts`, `src/lib/subscription/**`. PGR65C 소유 파일(`src/lib/subscription/moduleLinks.ts`, `src/server/modules/hasModules.ts`, `src/server/modules/moduleBackfill.ts`, `src/server/logistics/w4/shipment.ts`, `src/server/logistics/w4/picking.ts`, `src/server/engines/approval/completion.ts`, `src/server/purchasing/shortage.ts`, `src/server/finance/createSalesJournalEntry.ts`, `db/migrations/0061_shipment_direct.sql`) 생성·수정 금지.
-- 연결 세션 timezone 설정 추가 금지(§7-4). selfAttendance.ts:46,100,101 과 bi.ts:94,95 외 줄 수정 금지.
+- 연결이 꺼졌을 때 본 동작을 실패시키기 금지: L2(`shipment.ts:89-92`, `:165-170`, 직접 출하)·L3(`completion.ts:44-52`)은 건너뛰기만 한다. 409 LINK_DISABLED 는 L1(`shipment.ts:25` 다음, `picking.ts:10` 다음)과 L4(`shortage.ts:11` 다음) 세 곳에만 넣는다. shipmentAction(`shipment.ts:102-188`)의 확정·수주 상태 갱신(:96-97, :183-186)에 requireLink 를 넣지 마라.
+- 연결 판정에 `src/server/modules/readModules.ts`·`checkModule.ts`·`catalog.ts`(:168 getDefaultModuleFlags) 사용·수정 금지 — isLinkEnabled 는 company_feature_module 을 직접 읽는다. PGR65B 소유 파일(defineRoute.ts, readModules.ts, checkModule.ts, routeModuleMap.ts, catalog.ts, definePortalRoute.ts, src/server/resources/domains/**, src/server/modules/index.ts) 수정 금지.
+- `process.env` 로 연결·직접 출하·소급 동작을 바꾸는 분기 금지(cron 비밀은 기존 requireCronSecret 만 쓴다). isLinkEnabled 에서 오류를 잡아 true·false 로 바꾸기 금지.
+- 기능 삭제·무력화 금지: 수주 기반 출하·부분 출하·피킹·결재 완료·from-shortage 경로 삭제, 항상 409·503 반환, `dependencyBlocked` 새로 추가(§4-1-5 의 기존과 같은 금액 상한 1곳 제외) 금지.
+- `src/server/logistics/w4/schema.ts`(createShipmentSchema :35-42), `reservation.ts`, `src/server/purchasing/approval.ts`, `src/server/engines/approval/decision.ts`, `src/server/finance/w4/*.ts`, PGR65A 마이그레이션, `vercel.json` 수정 금지. 이미 적용된 옛 마이그레이션 수정 금지.
+- 기존 시험(tests_checked 의 파일 전부) 수정·단언 삭제·완화·`it.skip`·`it.todo` 금지. 새 시험의 기대값을 구현에 맞춰 바꾸기 금지 — 표의 값과 다르면 멈추고 보고한다.
 - owns 밖 커밋 금지, push 금지, 백그라운드 실행 금지, BOM 금지.

@@ -1,6 +1,7 @@
 import type { RouteContext } from '@/server/http/types';
 import { HttpError } from '@/server/http/errors';
 import { todayKst } from '@/server/time/kstDate';
+import { requireLink } from '@/server/modules/hasModules';
 import { pickingSchema, requireSingleQuery } from './schema';
 import { readOrder, requireLocation, requireRowPermission } from './reservation';
 import { overviewSchema } from './schema';
@@ -8,6 +9,7 @@ import { overviewSchema } from './schema';
 export async function pickingPreview(ctx: RouteContext) {
   const input = pickingSchema.parse(ctx.input);
   requireSingleQuery(ctx.req);
+  await requireLink(ctx.client, ctx.companyId, 'L1');
   const order = await readOrder(ctx, input.sales_order_id);
   await requireLocation(ctx, input.from_location_id, order.branch_id, 'read');
   const lines = await ctx.client.query(
