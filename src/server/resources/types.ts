@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { W4ModuleId } from '@/server/modules/catalog';
 
 export interface ResourceDef {
   name: string; // URL 이름, /^[a-z][a-z0-9-]{1,60}$/, 예 'parties'
@@ -7,6 +8,7 @@ export interface ResourceDef {
   readOnly?: boolean; // 읽기 전용 자원(POST/PATCH/transition/cancel 차단)
   requireMfa?: boolean; // MFA(AAL2) 추가 인증 요구 여부
   hiddenColumns?: readonly string[]; // 응답 및 멱등 저장에서 항상 숨길 열 목록
+  module?: W4ModuleId; // v2 모듈 판정용. resourceModuleMap 에 없는 자원(시험 등록 자원)만 쓴다
   createSchema: z.ZodObject<any>; // 생성 시 받는 열만, 키 = 열 이름
   updateSchema?: z.ZodObject<any>; // 없으면 수정 불가(405)
   listColumns: readonly string[]; // 목록 응답 열(id·status·row_version 은 자동 포함)

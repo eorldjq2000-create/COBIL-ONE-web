@@ -1,6 +1,7 @@
 import type { W4ModuleId } from './catalog';
 import { RESOURCE_MODULES } from './resourceModuleMap';
 import { getDocument } from '@/server/documents';
+import { getResource } from '@/server/resources';
 
 export const ROUTE_PREFIX_MODULES: Readonly<Record<string, W4ModuleId>> = Object.freeze({
   ai: 'D',
@@ -91,7 +92,8 @@ export function resolveRouteModules(args: {
   }
 
   if (segs[0] === 'r') {
-    const mod = segs[1] ? RESOURCE_MODULES[segs[1]] : undefined;
+    const name = segs[1];
+    const mod = name ? (RESOURCE_MODULES[name] ?? getResource(name)?.module) : undefined;
     return mod ? { kind: 'modules', ids: [mod] } : { kind: 'unmapped' };
   }
 

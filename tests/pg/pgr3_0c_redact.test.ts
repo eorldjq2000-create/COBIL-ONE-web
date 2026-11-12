@@ -30,6 +30,7 @@ describe('PGR3-0c: 민감 열 숨김 규칙 보강 (cipher, hmac, ssn 등)', () 
           name: 'test-bank-accounts-pgr3-0c',
           table: 'party_bank_account',
           resourceType: 'party',
+          module: 'I',
           readOnly: true,
           createSchema: z.object({}).strict(),
           listColumns: ['bank_code', 'masked_account', 'account_ciphertext', 'account_hmac'],
