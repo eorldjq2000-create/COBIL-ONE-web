@@ -13,6 +13,7 @@ import PrototypeFreeze from '@/components/PrototypeFreeze';
 import ErrorLoggingProvider from '@/components/system/ErrorLoggingProvider';
 import { CoinConfirmProvider } from '@/contexts/CoinConfirmContext';
 import DemoBadge from '@/components/common/DemoBadge';
+import ModuleAccessNotice from '@/components/common/ModuleAccessNotice';
 import QueryProvider from '@/lib/providers/QueryProvider';
 import { OfflineSyncQueueProvider } from '@/contexts/OfflineSyncQueueContext';
 import { GuideTourProvider } from '@/contexts/GuideTourContext';
@@ -42,6 +43,7 @@ export default function AppRootShell({
                           <GuideTourProvider>
                             <PrototypeFreeze />
                             <DemoBadge />
+                            <ModuleAccessNotice />
                             <MainLayout>
                               {children}
                             </MainLayout>

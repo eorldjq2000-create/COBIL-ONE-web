@@ -102,6 +102,9 @@ export async function v2Fetch<T = unknown>(path: string, init: V2RequestInit = {
     if (error.status === 403 && error.code === 'MFA_REQUIRED' && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('cobil:mfa-required'));
     }
+    if (error.status === 403 && (error.code === 'MODULE_DISABLED' || error.code === 'MODULE_READ_ONLY') && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(error.code === 'MODULE_DISABLED' ? 'cobil:module-disabled' : 'cobil:module-read-only', { detail: { path: url.pathname, method } }));
+    }
     if (response.status === 401) await expireSession(init, session);
     throw error;
   }

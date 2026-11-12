@@ -9,6 +9,7 @@ export interface FeatureFlagState {
   isAutoScrapingReady: boolean;
   isDemoMode: boolean;
   isAutoPayReady: boolean;
+  modulesReady?: boolean;
   modules: Record<string, boolean>;
   isModuleEnabled: (moduleId: string) => boolean;
 }
@@ -19,6 +20,7 @@ const defaultState: FeatureFlagState = {
   isAutoScrapingReady: false,
   isDemoMode: false,
   isAutoPayReady: false,
+  modulesReady: false,
   modules: defaultModules,
   isModuleEnabled: (modId: string) => {
     const upper = modId.toUpperCase();
@@ -58,10 +60,12 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
   const [state, setState] = useState<{
     identity: string | null;
     rawFlags: { isAutoScrapingReady: boolean; isDemoMode: boolean; isAutoPayReady: boolean };
+    modulesReady: boolean;
     modules: Record<string, boolean>;
   }>({
     identity: null,
     rawFlags: { isAutoScrapingReady: false, isDemoMode: false, isAutoPayReady: false },
+    modulesReady: false,
     modules: defaultModules,
   });
 
@@ -86,6 +90,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
           setState({
             identity,
             rawFlags: { ...defaultState, ...result.flags },
+            modulesReady: result.modules !== undefined,
             modules: result.modules || {},
           });
         }
@@ -94,6 +99,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
           setState({
             identity,
             rawFlags: defaultState,
+            modulesReady: false,
             modules: defaultModules,
           });
         }
@@ -121,6 +127,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
       isAutoScrapingReady: flags.isAutoScrapingReady,
       isDemoMode: flags.isDemoMode,
       isAutoPayReady: flags.isAutoPayReady,
+      modulesReady: isReady && state.modulesReady,
       modules,
       isModuleEnabled: (modId: string) => {
         const upper = modId.toUpperCase();

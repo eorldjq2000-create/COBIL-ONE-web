@@ -10,6 +10,9 @@ import { BillingSummaryCard, ExtraSeatDetailItem } from '../BillingSummaryCard';
 import { ExtraSeatsInput } from '../ExtraSeatsInput';
 import { AddonSubscriptionCard } from '@/components/billing/AddonSubscriptionCard';
 import { CouponInput, AppliedCoupon } from '../CouponInput';
+import { ModuleLinksBox } from '../ModuleLinksBox';
+import { ModulePurchaseResult } from '../ModulePurchaseResult';
+import { ownedModuleIds, type RightsView } from '@/lib/subscription/modulePurchaseView';
 
 interface SubscriptionModuleTabProps {
   modules: BillingModule[];
@@ -35,6 +38,7 @@ interface SubscriptionModuleTabProps {
   addonQuantities?: Record<string, number>;
   onToggleAddon?: (id: any) => void;
   onAddonQtyChange?: (id: any, qty: number) => void;
+  serverRights?: RightsView | null;
 }
 
 export function SubscriptionModuleTab(props: SubscriptionModuleTabProps) {
@@ -42,6 +46,7 @@ export function SubscriptionModuleTab(props: SubscriptionModuleTabProps) {
     modules, selectedModules, onToggleModule, subscriptionTotal, serviceCredits, agreePenalty, onAgreePenaltyChange,
     onSubscribe, formatCurrency, t, extraSeats = {}, onExtraSeatsChange, seatStatus, extraSeatAmount = 0,
     extraSeatsDetail = [], subscriptionEndDate, seatShortfall, selectedAddons, addonQuantities, onToggleAddon, onAddonQtyChange,
+    serverRights,
   } = props;
 
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
@@ -85,10 +90,12 @@ export function SubscriptionModuleTab(props: SubscriptionModuleTabProps) {
 
   const couponDiscount = appliedCoupon?.discountAmount || 0;
   const finalPriceWithCoupon = Math.max(0, subscriptionTotal.finalPrice - couponDiscount);
+  const owned: string[] = ownedModuleIds(serverRights?.modules);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
       <div className="lg:col-span-2 space-y-6">
+        <ModulePurchaseResult />
         <div className="space-y-4">
           <div className="flex items-center gap-2 mb-2">
             <Layers className="w-5 h-5 text-blue-600 dark:text-blue-400" />
@@ -103,6 +110,7 @@ export function SubscriptionModuleTab(props: SubscriptionModuleTabProps) {
             return (
               <div
                 key={module.id}
+                data-testid={`module-card-${module.id}`}
                 onClick={() => onToggleModule(module.id)}
                 className={`p-5 border-2 rounded-2xl transition-all ${
                   isReq ? 'opacity-90 bg-neutral-50 dark:bg-neutral-900/50 cursor-default' : 'cursor-pointer hover:border-blue-400'
@@ -118,6 +126,7 @@ export function SubscriptionModuleTab(props: SubscriptionModuleTabProps) {
                         <div className="text-blue-600 dark:text-blue-400">{module.icon}</div>
                         <h3 className="font-bold text-lg">{module.nameKey && t(module.nameKey) !== module.nameKey ? t(module.nameKey) : t(module.name)}</h3>
                         {isReq && <span className="px-2 py-0.5 text-xs border border-neutral-300 dark:border-neutral-600 text-neutral-500 rounded-md">{t('필수')}</span>}
+                        {owned.includes(module.id) && !isReq && <span className="px-2 py-0.5 bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300 rounded-md text-xs font-bold">{t('사용 중')}</span>}
                         {isSelected && !isReq && <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md text-xs font-bold">✓ {t('선택됨')}</span>}
                       </div>
                       <div className="flex items-center gap-2">
@@ -140,6 +149,7 @@ export function SubscriptionModuleTab(props: SubscriptionModuleTabProps) {
             );
           })}
         </div>
+        <ModuleLinksBox owned={owned} selected={selectedModules} t={t} />
 
         <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
           <AddonSubscriptionCard
