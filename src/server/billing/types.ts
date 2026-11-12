@@ -22,6 +22,8 @@ export interface QuoteInput {
   seats: number;
   startsOn: string;
   endsOn: string;
+  modules?: string[];
+  prorate?: boolean;
 }
 
 export interface QuoteOutput {
@@ -34,6 +36,9 @@ export interface QuoteOutput {
   amountKrw: string;
   taxAmountKrw: string;
   totalKrw: string;
+  modules?: string[];
+  prorate?: true;
+  recurringTotalKrw?: string;
 }
 
 export interface AssignSeatInput {

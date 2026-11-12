@@ -14,6 +14,7 @@ export default defineConfig({
     env: {
       OBJECT_STORE: 'local',
       OBJECT_STORE_DIR: objectStoreDir,
+      COBIL_TEST_GRANT_ALL_MODULES: '1',
     },
     include: ['tests/pg/**/*.test.ts'],
     exclude: ['apps/**', 'node_modules/**', '.next/**', 'src/**'],

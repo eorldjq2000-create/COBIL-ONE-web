@@ -23,6 +23,7 @@ describe('PGR24-WL4 — 회사별 기능 모듈 온오프 플래그 체계', () 
   let seed: SeedData;
   let adminClient: Client;
   let cobilClient: Client;
+  let prevGrantAll: string | undefined;
 
   let publicKeyPem: string;
   let privateKey: jose.KeyLike;
@@ -63,6 +64,8 @@ describe('PGR24-WL4 — 회사별 기능 모듈 온오프 플래그 체계', () 
     initDefaultResources();
     setPool({ database: testDbName });
 
+    prevGrantAll = process.env.COBIL_TEST_GRANT_ALL_MODULES;
+    delete process.env.COBIL_TEST_GRANT_ALL_MODULES;
     await migrate({ database: testDbName, pgConfig: adminConfig });
 
     // 2. 시드 데이터 생성
@@ -76,6 +79,7 @@ describe('PGR24-WL4 — 회사별 기능 모듈 온오프 플래그 체계', () 
   });
 
   afterAll(async () => {
+    if (prevGrantAll !== undefined) process.env.COBIL_TEST_GRANT_ALL_MODULES = prevGrantAll;
     await cobilClient?.end().catch(() => {});
     await adminClient?.end().catch(() => {});
     await closePool().catch(() => {});

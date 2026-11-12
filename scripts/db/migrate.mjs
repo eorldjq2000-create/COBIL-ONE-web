@@ -111,6 +111,20 @@ export async function migrate(options = {}) {
       }
     }
 
+    if (process.env.COBIL_TEST_GRANT_ALL_MODULES === '1') {
+      const regRes = await client.query(
+        "SELECT to_regclass('app.company_feature_module') IS NOT NULL AND to_regclass('app.company') IS NOT NULL AS ok"
+      );
+      if (regRes.rows[0]?.ok) {
+        await client.query(`
+          create or replace function app.test_grant_all_modules() returns trigger language plpgsql security definer set search_path = pg_catalog, app, pg_temp as $$ begin insert into app.company_feature_module (company_id, module_id, enabled) select new.id, m, true from unnest(array['C','I','S','P','L','T','N','Q','F','H','A','G','U','B','D','Z','X','AD']) m on conflict (company_id, module_id) do nothing; return new; end $$;
+          revoke all on function app.test_grant_all_modules() from public;
+          drop trigger if exists test_grant_all_modules on app.company;
+          create trigger test_grant_all_modules after insert on app.company for each row execute function app.test_grant_all_modules();
+        `);
+      }
+    }
+
     return { appliedCount: applied.length, applied };
   } finally {
     try {
