@@ -91,8 +91,8 @@ async function querySalesBi(
   let pIdx = 3;
 
   if (branchId) { whereParts.push(`so.branch_id = $${pIdx}`); qParams.push(branchId); pIdx++; }
-  if (p.start_date) { whereParts.push(`so.created_at >= ($${pIdx}::date AT TIME ZONE 'Asia/Seoul')`); qParams.push(p.start_date); pIdx++; }
-  if (p.end_date) { whereParts.push(`so.created_at < (($${pIdx}::date + 1) AT TIME ZONE 'Asia/Seoul')`); qParams.push(p.end_date); pIdx++; }
+  if (p.start_date) { whereParts.push(`so.created_at >= ($${pIdx}::date::timestamp AT TIME ZONE 'Asia/Seoul')`); qParams.push(p.start_date); pIdx++; }
+  if (p.end_date) { whereParts.push(`so.created_at < (($${pIdx}::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul')`); qParams.push(p.end_date); pIdx++; }
 
   const limit = Math.min(p.limit ?? 50, 1000);
   const offset = p.offset ?? 0;

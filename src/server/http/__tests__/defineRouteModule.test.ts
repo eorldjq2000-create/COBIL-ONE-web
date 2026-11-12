@@ -92,7 +92,7 @@ describe('defineRoute - W4 모듈 플래그 검증', () => {
     expect(handler).toHaveBeenCalled();
   });
 
-  it('module 옵션이 없는 라우트: assertModuleEnabled 호출 없이 정상 실행', async () => {
+  it('module 옵션이 없고 표에 없는 경로(/api/v2/test): 403 MODULE_UNMAPPED, assertModuleEnabled·핸들러 미호출', async () => {
     const assertSpy = vi.spyOn(checkModule, 'assertModuleEnabled');
     const handler = vi.fn().mockResolvedValue({ message: 'no module option' });
     const route = defineRoute({
@@ -110,8 +110,38 @@ describe('defineRoute - W4 모듈 플래그 검증', () => {
     });
 
     const res = await route(req);
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe('MODULE_UNMAPPED');
     expect(assertSpy).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('module 옵션이 없고 늘 켜짐 경로(/api/v2/me/test): C 로 판정 후 200', async () => {
+    const assertSpy = vi.spyOn(checkModule, 'assertModuleEnabled');
+    const handler = vi.fn().mockResolvedValue({ message: 'no module option' });
+    const route = defineRoute({
+      method: 'GET',
+      readOnly: true,
+      handler,
+    });
+
+    const req = new Request('http://localhost/api/v2/me/test', {
+      method: 'GET',
+      headers: {
+        authorization: 'Bearer valid-token',
+        'x-company-id': '33333333-3333-3333-3333-333333333333',
+      },
+    });
+
+    const res = await route(req);
+    expect(res.status).toBe(200);
+    expect(assertSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      '33333333-3333-3333-3333-333333333333',
+      'C',
+      'GET'
+    );
     expect(handler).toHaveBeenCalled();
   });
 

@@ -11,7 +11,7 @@ import { HttpError, formatErrorResponse } from './errors';
 import { computeRequestHash, acquireOrWaitIdempotentRecord, saveIdempotentRecord } from './idempotency';
 import { handleImpersonatedRoute } from '../impersonation/routeGuard';
 import { withImpersonation } from '../db/withImpersonation';
-import { assertModuleEnabled } from '../modules/checkModule';
+import { assertRouteModules } from '../modules/assertRouteModules';
 
 export type RouteDefinitionWithMfa<TInput = any, TOutput = any> = RouteDefinition<TInput, TOutput> & {
   requireMfa?: boolean; module?: string;
@@ -65,10 +65,12 @@ export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefini
       const resolvedParams = context?.params ? await context.params : {};
       const impersonationSessionId = req.headers.get('x-impersonation-session');
       if (impersonationSessionId) {
-        if (definition.module) {
+        try {
           await withImpersonation(impersonationSessionId, client =>
-            assertModuleEnabled(client, companyId, definition.module!)
+            assertRouteModules(client, companyId, { declared: definition.module, req, input })
           );
+        } catch (err) {
+          if (err instanceof HttpError) throw err;
         }
         return await handleImpersonatedRoute(req, impersonationSessionId, authUser, companyId, input, resolvedParams, definition);
       }
@@ -87,9 +89,7 @@ export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefini
           throw new HttpError(403, 'FORBIDDEN', '활성 멤버십이 존재하지 않습니다');
         }
         const memberId = memberRes.rows[0].member_id;
-        if (definition.module) {
-          await assertModuleEnabled(client, companyId, definition.module);
-        }
+        await assertRouteModules(client, companyId, { declared: definition.module, req, input });
         if (definition.action && definition.resourceType) {
           const grantsRes = await client.query(
             `SELECT * FROM app.permission_grant WHERE company_id = $1 AND member_id = $2
