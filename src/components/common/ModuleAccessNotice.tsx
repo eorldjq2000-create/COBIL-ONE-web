@@ -4,9 +4,11 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 
 export default function ModuleAccessNotice() {
   const { t, lang } = useLanguage();
+  const { readOnly: flagReadOnly } = useFeatureFlags();
   const base = `/${lang === 'JP' ? 'ja' : lang.toLowerCase()}`;
   const [readOnly, setReadOnly] = useState(false);
 
@@ -32,7 +34,7 @@ export default function ModuleAccessNotice() {
     };
   }, [t, base]);
 
-  if (!readOnly) return null;
+  if (!readOnly && !flagReadOnly) return null;
 
   return (
     <div

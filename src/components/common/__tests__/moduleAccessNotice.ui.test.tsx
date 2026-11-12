@@ -4,6 +4,11 @@ import { render, screen } from '@testing-library/react';
 import { toast } from 'sonner';
 import ModuleAccessNotice from '../ModuleAccessNotice';
 
+const flagState = vi.hoisted(() => ({ readOnly: false }));
+vi.mock('@/contexts/FeatureFlagContext', () => ({
+  useFeatureFlags: () => flagState,
+}));
+
 vi.mock('sonner', () => ({
   toast: { error: vi.fn() },
 }));
@@ -75,5 +80,15 @@ describe('ModuleAccessNotice', () => {
     });
 
     expect(toast.error).toHaveBeenCalledTimes(0);
+  });
+
+  it('N2 me/flags readOnly 이면 이벤트 없이도 띠를 보인다', () => {
+    vi.clearAllMocks();
+    flagState.readOnly = true;
+    const { unmount } = render(<ModuleAccessNotice />);
+    expect(screen.getByTestId('module-read-only-banner')).toBeDefined();
+    expect(toast.error).toHaveBeenCalledTimes(0);
+    flagState.readOnly = false;
+    unmount();
   });
 });

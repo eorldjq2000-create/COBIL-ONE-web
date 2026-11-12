@@ -11,7 +11,7 @@ export async function readProfileSubscription(
   companyId: string
 ): Promise<CompanyProfile['subscription']> {
   const result = await client.query(
-    `SELECT s.id, s.status, s.starts_on::text, s.ends_on::text, p.plan_code,
+    `SELECT s.id, s.status, s.plan_version_id, s.starts_on::text, s.ends_on::text, p.plan_code,
        p.features->'maxStaff' AS max_staff, p.features->'maxLists' AS max_lists,
        (SELECT pay.status FROM app.payment pay
         JOIN app.subscription_invoice inv ON inv.id = pay.subscription_invoice_id AND inv.company_id = pay.company_id
@@ -73,6 +73,7 @@ export async function readProfileSubscription(
     id: row.id,
     status,
     planCode: row.plan_code,
+    planVersionId: row.plan_version_id,
     startsOn: row.starts_on,
     endsOn: row.ends_on,
     paymentStatus: row.payment_status,

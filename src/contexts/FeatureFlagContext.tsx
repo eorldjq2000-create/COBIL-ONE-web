@@ -11,6 +11,7 @@ export interface FeatureFlagState {
   isAutoPayReady: boolean;
   modulesReady?: boolean;
   modules: Record<string, boolean>;
+  readOnly?: boolean;
   isModuleEnabled: (moduleId: string) => boolean;
 }
 
@@ -22,6 +23,7 @@ const defaultState: FeatureFlagState = {
   isAutoPayReady: false,
   modulesReady: false,
   modules: defaultModules,
+  readOnly: false,
   isModuleEnabled: (modId: string) => {
     const upper = modId.toUpperCase();
     if (upper === 'C') return true;
@@ -37,6 +39,7 @@ const responseSchema = z.object({
   }).strict(),
   status: z.enum(['configured', 'absent']),
   modules: z.record(z.string(), z.boolean()).optional(),
+  readOnly: z.boolean().optional(),
 }).passthrough();
 
 export function resolveFeatureFlags(
@@ -62,11 +65,13 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
     rawFlags: { isAutoScrapingReady: boolean; isDemoMode: boolean; isAutoPayReady: boolean };
     modulesReady: boolean;
     modules: Record<string, boolean>;
+    readOnly: boolean;
   }>({
     identity: null,
     rawFlags: { isAutoScrapingReady: false, isDemoMode: false, isAutoPayReady: false },
     modulesReady: false,
     modules: defaultModules,
+    readOnly: false,
   });
 
   useEffect(() => {
@@ -92,6 +97,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
             rawFlags: { ...defaultState, ...result.flags },
             modulesReady: result.modules !== undefined,
             modules: result.modules || {},
+            readOnly: result.readOnly === true,
           });
         }
       } catch {
@@ -101,6 +107,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
             rawFlags: defaultState,
             modulesReady: false,
             modules: defaultModules,
+            readOnly: false,
           });
         }
       } finally {
@@ -129,6 +136,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
       isAutoPayReady: flags.isAutoPayReady,
       modulesReady: isReady && state.modulesReady,
       modules,
+      readOnly: isReady && state.readOnly,
       isModuleEnabled: (modId: string) => {
         const upper = modId.toUpperCase();
         if (upper === 'C') return true;

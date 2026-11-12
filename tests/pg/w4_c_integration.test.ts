@@ -26,14 +26,37 @@ describe('W4 company feature flags: real PG + HTTP', () => {
     const response = await flags();
     expect(response.status).toBe(200);
     // modules 내용은 tests/pg/wl4_modules.test.ts·wl4_modules_routes.test.ts 가 검사한다
-    expect(await response.json()).toEqual({ flags: { isAutoScrapingReady: true }, status: 'configured', modules: expect.any(Object) });
+    expect(await response.json()).toEqual({ flags: { isAutoScrapingReady: true }, status: 'configured', modules: expect.any(Object), readOnly: false });
     expect(response.headers.get('cache-control')).toContain('no-store');
   });
   it('부재는 빈 flags이고 DB 조회 실패와 구별된다', async () => {
     const response = await flags(env.seed.companyBId, env.seed.userBId);
     expect(response.status).toBe(200);
     // modules 내용은 tests/pg/wl4_modules.test.ts·wl4_modules_routes.test.ts 가 검사한다
-    expect(await response.json()).toEqual({ flags: {}, status: 'absent', modules: expect.any(Object) });
+    expect(await response.json()).toEqual({ flags: {}, status: 'absent', modules: expect.any(Object), readOnly: false });
+  });
+
+  it('읽기 전용 모듈이 있으면 readOnly true, 늘 켜짐 모듈만이면 false', async () => {
+    try {
+      await env.admin.query(
+        "INSERT INTO app.company_feature_module (company_id, module_id, enabled, access_mode, updated_at) VALUES ($1, 'C', true, 'READ_ONLY', clock_timestamp()) ON CONFLICT (company_id, module_id) DO UPDATE SET access_mode = 'READ_ONLY'",
+        [env.seed.companyAId]
+      );
+      const res1 = await flags();
+      expect((await res1.json()).readOnly).toBe(false);
+
+      await env.admin.query(
+        "INSERT INTO app.company_feature_module (company_id, module_id, enabled, access_mode, updated_at) VALUES ($1, 'I', true, 'READ_ONLY', clock_timestamp()) ON CONFLICT (company_id, module_id) DO UPDATE SET access_mode = 'READ_ONLY'",
+        [env.seed.companyAId]
+      );
+      const res2 = await flags();
+      expect((await res2.json()).readOnly).toBe(true);
+    } finally {
+      await env.admin.query(
+        "UPDATE app.company_feature_module SET access_mode = 'ON' WHERE company_id = $1 AND module_id IN ('C', 'I')",
+        [env.seed.companyAId]
+      );
+    }
   });
 
   it('실제 DB 연결 장애를 플래그 부재나 성공으로 감추지 않고 쓰기는 0이다', async () => {

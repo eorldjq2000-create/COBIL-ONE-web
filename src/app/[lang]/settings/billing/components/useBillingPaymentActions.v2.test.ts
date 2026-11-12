@@ -161,4 +161,26 @@ describe('useBillingPaymentActions v2', () => {
     expect(toast.error).toHaveBeenCalledWith('결제 실패: 한도 초과');
     expect(mocks.v2Fetch).toHaveBeenCalledTimes(2);
   });
+
+  it('H10 rights 에 planVersionId 가 있으면 구독 행을 조회하지 않는다', async () => {
+    const { handleSubscribe } = useBillingPaymentActions({
+      ...defaultOptions,
+      serverRights: { ...R_ACTIVE, subscription: { ...R_ACTIVE.subscription, planVersionId: 'pv-9' } },
+      selectedModules: { core: true, sales: true, scm: true },
+    } as any);
+    await handleSubscribe();
+    expect(mocks.v2Fetch.mock.calls.map((c: any) => c[0])).toEqual(['/api/v2/billing/payments/prepare', '/api/v2/billing/payments/verify']);
+    const prepCall = mocks.v2Fetch.mock.calls[0];
+    expect(JSON.parse(prepCall[1].body).planVersionId).toBe('pv-9');
+  });
+
+  it('H11 확인 취소 뒤 재시도는 새 멱등 키', async () => {
+    const { handleSubscribe } = useBillingPaymentActions({ ...defaultOptions, selectedModules: { core: true, sales: true, scm: true } } as any);
+    mocks.confirm.mockReturnValueOnce(false);
+    await handleSubscribe();
+    await handleSubscribe();
+    const calls = mocks.v2Fetch.mock.calls.filter((c: any) => c[0] === '/api/v2/billing/payments/prepare');
+    expect(calls).toHaveLength(2);
+    expect(calls[0][1].headers['Idempotency-Key']).not.toBe(calls[1][1].headers['Idempotency-Key']);
+  });
 });

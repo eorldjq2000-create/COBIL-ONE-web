@@ -63,6 +63,7 @@ describe('W4-B-S Rights: 권리 및 좌석/토큰 읽기 계약 테스트', () =
     expect(rights.subscription?.planCode).toBe('STANDARD_10');
     expect(rights.subscription?.maxStaff).toBe(10);
     expect(rights.subscription?.maxLists).toBe(1000);
+    expect(rights.subscription?.planVersionId).toBe(planId);
     expect(rights.seatAssigned).toBe(true);
     expect(rights.modules.hr?.status).toBe('ACTIVE');
     expect(rights.aiTokenBalance).toBe(5000);

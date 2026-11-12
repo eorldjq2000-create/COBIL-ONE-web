@@ -15,7 +15,7 @@ export const profileSettingsSchema = z.object({
 
 export const subscriptionSchema = z.object({
   id: z.uuid(), status: z.enum(['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED', 'CANCELLED', 'EXPIRED']),
-  planCode: z.string(), startsOn: z.iso.date(), endsOn: z.iso.date().nullable(),
+  planCode: z.string(), planVersionId: z.uuid().optional(), startsOn: z.iso.date(), endsOn: z.iso.date().nullable(),
   paymentStatus: z.string().nullable(), maxStaff: z.number().nonnegative().nullable(),
   maxLists: z.number().nonnegative().nullable(),
   modules: z.record(z.string(), z.object({
