@@ -39,9 +39,7 @@ export async function readCompanyProfile(client: PoolClient, companyId: string, 
     if (parsed.success) Object.assign(settings, parsed.data);
     else settings[row.setting_key] = null;
   }
-  const tokens = await client.query(`SELECT
-    COALESCE((SELECT SUM(amount) FROM app.token_ledger WHERE company_id=$1 AND cancelled_at IS NULL),0)
-    - COALESCE((SELECT SUM(amount) FROM app.token_hold WHERE company_id=$1 AND status='HELD' AND cancelled_at IS NULL),0) AS balance`, [companyId]);
+  const tokens = await client.query(`SELECT app.token_available($1::uuid) AS balance`, [companyId]);
   const balance = Number(tokens.rows[0].balance);
   if (!Number.isSafeInteger(balance)) throw new Error('Invalid token balance');
   const subscription = await readProfileSubscription(client, companyId);

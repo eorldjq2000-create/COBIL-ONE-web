@@ -1,16 +1,21 @@
 import type { PoolClient } from 'pg';
 import { HttpError } from '@/server/http/errors';
+import { applyTokenPaid } from '@/server/billing/tokens/applyTokenPaid';
 
 export type PaymentRow = {
   id: string;
   company_id: string;
-  subscription_invoice_id: string;
+  subscription_invoice_id: string | null;
+  kind: 'SUBSCRIPTION' | 'TOKEN';
   amount_krw: string;
   expires_at: Date;
   quote_snapshot: {
-    planVersionId: string;
-    startsOn: string;
-    endsOn: string;
+    kind?: string;
+    quantity?: number;
+    totalKrw?: string;
+    planVersionId?: string;
+    startsOn?: string;
+    endsOn?: string;
     modules?: string[];
     prorate?: boolean;
     recurringTotalKrw?: string;
@@ -28,6 +33,11 @@ export async function applyPaid(client: PoolClient, row: PaymentRow, paidAt: str
   );
   if (pRes.rowCount !== 1) {
     throw new HttpError(409, 'PAYMENT_STATE_CONFLICT', '결제 상태가 올바르지 않습니다');
+  }
+
+  if (row.kind === 'TOKEN') {
+    await applyTokenPaid(client, row, paidAt);
+    return;
   }
 
   // 2. subscription_invoice ISSUED -> PAID

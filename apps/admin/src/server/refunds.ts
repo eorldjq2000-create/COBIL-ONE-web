@@ -52,6 +52,9 @@ export async function requestRefund(
     if (msg === 'PAYMENT_NOT_FOUND') throw new OperatorError(404, 'PAYMENT_NOT_FOUND');
     if (msg === 'REFUND_IN_PROGRESS') throw new OperatorError(409, 'REFUND_IN_PROGRESS');
     if (msg === 'PAYMENT_NOT_REFUNDABLE') throw new OperatorError(409, 'PAYMENT_NOT_REFUNDABLE');
+    if (msg === 'TOKEN_NOTHING_TO_REFUND') throw new OperatorError(409, 'TOKEN_NOTHING_TO_REFUND');
+    if (msg === 'TOKEN_REFUND_WINDOW_CLOSED') throw new OperatorError(409, 'TOKEN_REFUND_WINDOW_CLOSED');
+    if (msg === 'TOKEN_PARTIAL_REFUND_UNSUPPORTED') throw new OperatorError(409, 'TOKEN_PARTIAL_REFUND_UNSUPPORTED');
     if (msg === 'INVALID_REQUEST') throw new OperatorError(400, 'INVALID_REQUEST');
     if (msg === 'AUDIT_UNAVAILABLE') throw new OperatorError(503, 'AUDIT_UNAVAILABLE');
     if (error instanceof OperatorError) throw error;
