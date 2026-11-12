@@ -96,13 +96,13 @@ export function CouponInput({
           }}
           placeholder={t('쿠폰 코드 입력')}
           disabled={disabled || loading}
-          className="flex-1 px-3 py-2 text-xs border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 uppercase font-mono"
+          className="flex-1 px-3 py-2 text-xs border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 uppercase font-mono min-h-11"
         />
         <button
           type="button"
           onClick={handleApply}
           disabled={disabled || loading || !code.trim()}
-          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-neutral-200 dark:disabled:bg-neutral-800 disabled:text-neutral-400 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-1"
+          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-neutral-200 dark:disabled:bg-neutral-800 disabled:text-neutral-400 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-1 min-h-11"
         >
           {loading && <Loader2 className="w-3 h-3 animate-spin" />}
           {!loading && t('쿠폰 적용')}

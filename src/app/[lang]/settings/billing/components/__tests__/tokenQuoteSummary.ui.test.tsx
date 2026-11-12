@@ -100,4 +100,18 @@ describe('TokenQuoteSummary UI', () => {
     const loadingBtn = (await screen.findByRole('button', { name: '결제 진행 중...' })) as HTMLButtonElement;
     expect(loadingBtn.disabled).toBe(true);
   });
+
+  it('모바일 터치 크기: 바꾸기 버튼 min-h-11, 충전 버튼 w-full', async () => {
+    mockV2Fetch.mockResolvedValueOnce({ ...quoteBase, quantity: 4900, cheaperQuantity: 5000 });
+    render(
+      <TokenQuoteSummary
+        quantity={4900} balance={1200} onQuantityChange={vi.fn()} onCharge={vi.fn()}
+        isCharging={false} formatCurrency={formatCurrency} t={t}
+      />
+    );
+    const suggestBtn = await screen.findByRole('button', { name: '5,000개로 바꾸기' });
+    expect(suggestBtn.className).toContain('min-h-11');
+    const chargeBtn = screen.getByRole('button', { name: '즉시 충전하기' });
+    expect(chargeBtn.className).toContain('w-full');
+  });
 });

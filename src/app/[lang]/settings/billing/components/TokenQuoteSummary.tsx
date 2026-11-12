@@ -82,7 +82,7 @@ export function TokenQuoteSummary({
           )}
 
           {quote.cheaperQuantity != null && (
-            <div className="p-3 bg-purple-50 dark:bg-purple-950/40 rounded-xl flex items-center justify-between gap-3 text-sm">
+            <div className="p-3 bg-purple-50 dark:bg-purple-950/40 rounded-xl flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between text-sm">
               <span className="text-purple-900 dark:text-purple-200">
                 {t('{n}개를 사면 할인이 커져 오히려 더 싸요.').replace(
                   '{n}',
@@ -92,7 +92,7 @@ export function TokenQuoteSummary({
               <button
                 type="button"
                 onClick={() => onQuantityChange(quote.cheaperQuantity!)}
-                className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shrink-0"
+                className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shrink-0 min-h-11 w-full sm:w-auto"
               >
                 {t('{n}개로 바꾸기').replace(
                   '{n}',
@@ -116,7 +116,7 @@ export function TokenQuoteSummary({
         </div>
       )}
 
-      <div className="border-t border-dashed border-purple-200 dark:border-purple-800 pt-4 flex justify-between items-end">
+      <div className="border-t border-dashed border-purple-200 dark:border-purple-800 pt-4 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-end">
         <div>
           <span className="text-xs text-slate-400 block">{t('최종 결제 금액')}</span>
           <span className="text-3xl font-black text-purple-600 dark:text-purple-400">
@@ -128,7 +128,7 @@ export function TokenQuoteSummary({
           type="button"
           onClick={onCharge}
           disabled={isCharging || !quote}
-          className="px-8 py-3.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-base shadow-lg shadow-purple-500/25 transition-all disabled:opacity-50 flex items-center gap-2"
+          className="px-8 py-3.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-base shadow-lg shadow-purple-500/25 transition-all disabled:opacity-50 flex items-center gap-2 w-full sm:w-auto justify-center"
         >
           <Sparkles className="w-5 h-5" />
           {isCharging ? t('결제 진행 중...') : t('즉시 충전하기')}
