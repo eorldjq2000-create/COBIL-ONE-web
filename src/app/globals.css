@@ -138,6 +138,24 @@ body {
     display: none !important;
   }
 
+  /* 인쇄용 창(print-root)이 열려 있으면 그 창만 인쇄한다 — 위 .fixed 숨김보다 구체적이라 이긴다 */
+  body:has(> .print-root) > *:not(.print-root) {
+    display: none !important;
+  }
+  .fixed.print-root {
+    display: block !important;
+    position: static !important;
+    background: white !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .print-root * {
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+
   /* 본문 여백 제거 */
   body {
     margin: 0;

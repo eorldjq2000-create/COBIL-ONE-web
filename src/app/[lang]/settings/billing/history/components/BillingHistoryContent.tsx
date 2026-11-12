@@ -2,12 +2,14 @@
 
 import React, { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { CreditCard, Receipt, CheckCircle2, ShieldCheck, FileText } from "lucide-react";
+import { CreditCard, Receipt, CheckCircle2, ShieldCheck, FileText, Printer } from "lucide-react";
 import { formatKstDate, formatKstDateTime } from "@/lib/kst";
 import ModalPortal from "@/components/common/ModalPortal";
 import { useV2List } from "@/hooks/v2/useV2List";
 import { RefundRequestButton } from "@/components/billing/RefundRequestButton";
 import { PaymentConfirmationDoc } from "@/components/billing/PaymentConfirmationDoc";
+import { PaymentStatementPrint } from "@/components/billing/PaymentStatementPrint";
+import { BUSINESS_INFO } from "@/lib/legal/businessInfo";
 
 interface PaymentRow {
   id?: string;
@@ -26,6 +28,7 @@ export default function BillingHistoryContent() {
   const { data: rows, loading, error, refetch } = useV2List<PaymentRow>('payments', { limit: 100 });
   const [selectedReceipt, setSelectedReceipt] = useState<PaymentRow | null>(null);
   const [selectedDoc, setSelectedDoc] = useState<PaymentRow | null>(null);
+  const [showStatement, setShowStatement] = useState(false);
 
   const history = Array.isArray(rows) ? rows : [];
 
@@ -49,6 +52,14 @@ export default function BillingHistoryContent() {
             <ShieldCheck className="w-5 h-5 text-emerald-500" />
             {t('결제 승인 내역')} ({history.length}{t('건')})
           </h3>
+          <button
+            type="button"
+            onClick={() => setShowStatement(true)}
+            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            {t('기간별 내역 PDF')}
+          </button>
         </div>
 
         {loading ? (
@@ -143,7 +154,7 @@ export default function BillingHistoryContent() {
                 <div className="flex justify-between"><span className="text-neutral-400">{t('주문 번호')}</span><span className="font-mono text-xs">{selectedReceipt.provider_payment_id || selectedReceipt.id || '-'}</span></div>
                 <div className="flex justify-between"><span className="text-neutral-400">{t('주문명 / 모듈')}</span><span className="font-semibold">{t('기능 모듈 통합')}</span></div>
                 <div className="flex justify-between"><span className="text-neutral-400">{t('결제 승인일')}</span><span>{formatKstDateTime(selectedReceipt.paid_at || selectedReceipt.created_at, 'locale')}</span></div>
-                <div className="flex justify-between"><span className="text-neutral-400">{t('상호명')}</span><span>(주)코빌원 ERP</span></div>
+                <div className="flex justify-between"><span className="text-neutral-400">{t('상호명')}</span><span>{BUSINESS_INFO.companyName}</span></div>
                 <div className="flex justify-between border-t border-neutral-100 dark:border-neutral-800 pt-3"><span className="text-neutral-400">{t('공급 가액')}</span><span>{formatCurrency(Math.round(Number(selectedReceipt.amount_krw ?? selectedReceipt.amount ?? 0) / 1.1))}</span></div>
                 <div className="flex justify-between"><span className="text-neutral-400">{t('부가가치세 (VAT)')}</span><span>{formatCurrency(Number(selectedReceipt.amount_krw ?? selectedReceipt.amount ?? 0) - Math.round(Number(selectedReceipt.amount_krw ?? selectedReceipt.amount ?? 0) / 1.1))}</span></div>
                 <div className="flex justify-between text-base font-black border-t border-neutral-100 dark:border-neutral-800 pt-3 text-blue-600 dark:text-blue-400">
@@ -164,6 +175,14 @@ export default function BillingHistoryContent() {
           onClose={() => setSelectedDoc(null)}
           formatCurrency={formatCurrency}
           t={t}
+        />
+      )}
+
+      {showStatement && (
+        <PaymentStatementPrint
+          onClose={() => setShowStatement(false)}
+          t={t}
+          formatCurrency={formatCurrency}
         />
       )}
     </div>

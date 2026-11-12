@@ -36,7 +36,7 @@ export function PaymentConfirmationDoc({
 
   return (
     <ModalPortal>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
+      <div className="fixed inset-0 z-50 print-root flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
         <div className="bg-white dark:bg-neutral-900 w-full max-w-2xl rounded-3xl p-6 sm:p-8 border border-neutral-200 dark:border-neutral-800 shadow-2xl space-y-6 my-8 max-h-[90vh] overflow-y-auto">
           <div className="flex justify-between items-center border-b border-neutral-200 dark:border-neutral-800 pb-4">
             <h3 className="text-xl font-bold flex items-center gap-2 text-neutral-900 dark:text-white">
