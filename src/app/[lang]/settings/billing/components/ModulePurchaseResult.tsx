@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { catalogText } from '@/lib/subscription/catalogText';
 import { getCatalogModule } from '@/lib/subscription/moduleCatalog';
 import { MODULE_LINKS } from '@/lib/subscription/moduleLinks';
 import { PURCHASE_RESULT_KEY } from '@/lib/subscription/modulePurchaseView';
@@ -33,7 +34,7 @@ export function ModulePurchaseResult() {
   if (!result) return null;
   const name = (id: string) => {
     const m = getCatalogModule(id);
-    return m ? (t(m.nameKey) !== m.nameKey ? t(m.nameKey) : m.name) : id;
+    return m ? catalogText(t, m.nameKey, m.name) : id;
   };
   const names = result.modules.map(name).join(', ');
   const linkPath = MODULE_HOME[result.modules[0]] ?? 'dashboard';
@@ -48,7 +49,7 @@ export function ModulePurchaseResult() {
           <ul className="space-y-1">
             {result.links.map((linkId) => {
               const link = MODULE_LINKS.find((l) => l.id === linkId);
-              return link ? <li key={linkId} className="text-sm break-words">{t(link.labelKey)}</li> : null;
+              return link ? <li key={linkId} className="text-sm break-words">{catalogText(t, link.labelKey, link.labelKey)}</li> : null;
             })}
           </ul>
         </div>

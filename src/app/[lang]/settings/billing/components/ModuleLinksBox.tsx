@@ -1,4 +1,5 @@
 import React from 'react';
+import { catalogText } from '@/lib/subscription/catalogText';
 import { getCatalogModule } from '@/lib/subscription/moduleCatalog';
 import { previewLinks, selectedModuleIds } from '@/lib/subscription/modulePurchaseView';
 
@@ -16,7 +17,7 @@ export function ModuleLinksBox({
 
   const name = (id: string) => {
     const m = getCatalogModule(id);
-    return m ? (t(m.nameKey) !== m.nameKey ? t(m.nameKey) : m.name) : id;
+    return m ? catalogText(t, m.nameKey, m.name) : id;
   };
 
   return (
@@ -33,7 +34,7 @@ export function ModuleLinksBox({
           <ul className="space-y-1">
             {willEnable.map((l) => (
               <li key={l.id} className="text-sm break-words">
-                {t(l.labelKey)} ({l.requires.map(name).join(' + ')})
+                {catalogText(t, l.labelKey, l.labelKey)} ({l.requires.map(name).join(' + ')})
               </li>
             ))}
           </ul>
@@ -46,7 +47,7 @@ export function ModuleLinksBox({
           <ul className="space-y-1">
             {oneMore.map((l) => (
               <li key={l.id} className="text-sm break-words">
-                {t(l.labelKey)} — {t('{module} 모듈을 추가하면').replace('{module}', name(l.missing))}
+                {catalogText(t, l.labelKey, l.labelKey)} — {t('{module} 모듈을 추가하면').replace('{module}', name(l.missing))}
               </li>
             ))}
           </ul>
