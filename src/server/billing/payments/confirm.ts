@@ -42,7 +42,7 @@ export async function confirmPayment(
   const row = rows[0];
   if (row.status !== 'PENDING') {
     // ponytail: EXPIRED_UNPAID 는 대사 창(7일) 동안 매일 재조회된다. 건수가 많아지면 last_checked_at 열로 줄인다.
-    if (row.status === 'FAILED' && row.failure_reason === 'EXPIRED_UNPAID') {
+    if (row.status === 'FAILED' && (row.failure_reason === 'EXPIRED_UNPAID' || row.failure_reason === 'SUPERSEDED')) {
       const p = await lookupOrNull(providerPaymentId);
       if (p?.status === 'PAID') {
         await cancelPortOnePayment(providerPaymentId, 'LATE_PAYMENT_AFTER_FAILURE');

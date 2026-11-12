@@ -20,7 +20,7 @@ describe('W4-BS2 Payment Reconcile Cron', () => {
   let EXPECTED_TOTAL: string;
   let origEnv: NodeJS.ProcessEnv;
   let origFetch: typeof globalThis.fetch;
-  let cronKey: string;
+  let cronKey: string; let planB: string;
 
   beforeAll(async () => {
     origEnv = { ...process.env };
@@ -34,6 +34,9 @@ describe('W4-BS2 Payment Reconcile Cron', () => {
     await client.connect();
     await seedBillingForCompany(client, env.seed.companyAId);
     await grantPayment(client, env.seed.companyAId, env.seed.memberAId);
+    planB = crypto.randomUUID();
+    await client.query('WITH t AS (INSERT INTO app.tax_code (id, company_id, code, name, rate, deductible, valid_from, source) VALUES (gen_random_uuid(), $1, \'VAT10\', \'부가가치세 10%\', 0.1, true, \'2020-01-01\', \'system\') ON CONFLICT DO NOTHING), p AS (INSERT INTO app.plan_version (id, company_id, plan_code, version_no, price_krw, features, valid_from) VALUES ($2, $1, \'BIZ_FLAT\', 1, 100000, \'{"maxStaff":10}\', \'2026-01-01\')), b AS (INSERT INTO app.billing_account (id, company_id, status) VALUES (app.uuidv7(), $1, \'ACTIVE\') RETURNING id) INSERT INTO app.subscription (id, company_id, billing_account_id, plan_version_id, starts_on, status) SELECT app.uuidv7(), $1, b.id, $2, \'2026-01-01\', \'ACTIVE\' FROM b', [env.seed.companyBId, planB]);
+    await grantPayment(client, env.seed.companyBId, env.seed.memberBId);
     const quote = await calculateQuote(client as any, env.seed.companyAId, QUOTE_INPUT);
     EXPECTED_TOTAL = quote.totalKrw;
   });
@@ -277,7 +280,7 @@ describe('W4-BS2 Payment Reconcile Cron', () => {
   });
 
   it('8. 한 건이 포트원 500 이어도 나머지는 처리', async () => {
-    const p1 = await (await preparePOST(await prep())).json();
+    const p1 = await (await preparePOST(await makeReq('http://localhost/api/v2/billing/payments/prepare', { ...QUOTE_INPUT, planVersionId: planB }, env.seed.userBId, env.seed.companyBId, crypto.randomUUID()))).json();
     const p2 = await (await preparePOST(await prep())).json();
 
     await age(p1.paymentId, '20 minutes');
