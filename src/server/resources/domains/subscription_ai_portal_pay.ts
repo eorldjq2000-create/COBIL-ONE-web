@@ -47,6 +47,7 @@ export const payResources: ResourceDef[] = [
       .strict(),
     listColumns: ['payment_id', 'provider_refund_id', 'amount_krw', 'reason', 'status', 'created_at'],
     filters: ['payment_id', 'status'],
+    hiddenColumns: ['token_qty'],
   },
   {
     name: 'token-ledgers',

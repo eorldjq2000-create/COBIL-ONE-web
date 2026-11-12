@@ -93,3 +93,16 @@
 | 파일:줄 | 식별자 | 기다리는 기능 / 비고 |
 | :--- | :--- | :--- |
 | `db/migrations/0062_token_purchase.sql:533` | `TOKEN_PARTIAL_REFUND_UNSUPPORTED` | PortOne 부분 취소 API 사양 조사 및 부분 환불 정책 사장님 확정 대기 (현재 미사용 전액 환불만 지원) |
+
+## 6. 재시도 (attempt 2) 결과
+
+### 바꾼 파일 및 줄
+- `src/server/resources/domains/subscription_ai_portal_pay.ts`: 49행 `filters: ['payment_id', 'status'],` 바로 뒤에 `hiddenColumns: ['token_qty'],` 1줄 추가 (총 167줄, line-guard 준수).
+
+### 검증 결과
+- `npx tsc --noEmit -p .`: PASS (exit code 0)
+- `npm run typecheck:strict`: PASS (exit code 0)
+- `tests/pg/pgr3_9_registry.test.ts`: 9/9 통과 (exit code 0, ⓗ hiddenColumns 검사 정상 통과)
+- `node scripts/harness/line-guard.mjs`: PASS (200줄 초과 파일 0개)
+- `tests/pg/pgr70_token_refund.test.ts`: 8/8 통과
+
