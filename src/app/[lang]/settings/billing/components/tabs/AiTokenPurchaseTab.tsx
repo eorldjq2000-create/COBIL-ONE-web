@@ -3,8 +3,10 @@
 import React from 'react';
 import { Zap, Sparkles, ShieldCheck } from 'lucide-react';
 import type { AiPricingConfig } from '../billingData';
+import { TokenQuoteSummary } from '../TokenQuoteSummary';
 
 interface AiTokenPurchaseTabProps {
+  serverTokens?: { balance: number } | null;
   aiTokenAmount: number;
   aiTokenPrice: { discountRate: number; finalPrice: number; originalPrice: number };
   aiPricingConfig: AiPricingConfig;
@@ -17,6 +19,7 @@ interface AiTokenPurchaseTabProps {
 }
 
 export function AiTokenPurchaseTab({
+  serverTokens,
   aiTokenAmount,
   aiTokenPrice,
   aiPricingConfig,
@@ -96,46 +99,58 @@ export function AiTokenPurchaseTab({
         </div>
 
         {/* 결제 요약 및 결제 버튼 */}
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-purple-100 dark:border-purple-900/40 space-y-4">
-          <div className="flex justify-between items-center text-sm text-slate-500">
-            <span>
-              {t('총 상품 금액')} ({formatCurrency(aiPricingConfig.pricePerToken)}
-              {t('/개')})
-            </span>
-            <span className="line-through">{formatCurrency(aiTokenPrice.originalPrice)}</span>
-          </div>
-
-          <div className="flex justify-between items-center font-bold text-purple-600 dark:text-purple-400">
-            <div className="flex items-center gap-2">
-              <span>{t('실시간 구간 할인')}</span>
-              {aiTokenPrice.discountRate > 0 && (
-                <span className="bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 px-2 py-0.5 rounded-full text-xs">
-                  {aiTokenPrice.discountRate}% {t('적용')}
-                </span>
-              )}
-            </div>
-            <span>- {formatCurrency(aiTokenPrice.originalPrice - aiTokenPrice.finalPrice)}</span>
-          </div>
-
-          <div className="border-t border-dashed border-purple-200 dark:border-purple-800 pt-4 flex justify-between items-end">
-            <div>
-              <span className="text-xs text-slate-400 block">{t('최종 결제 금액')}</span>
-              <span className="text-3xl font-black text-purple-600 dark:text-purple-400">
-                {formatCurrency(aiTokenPrice.finalPrice)}
+        {serverTokens ? (
+          <TokenQuoteSummary
+            quantity={aiTokenAmount}
+            balance={serverTokens.balance}
+            onQuantityChange={onAiTokenAmountChange}
+            onCharge={onChargeTokens}
+            isCharging={isChargingTokens}
+            formatCurrency={formatCurrency}
+            t={t}
+          />
+        ) : (
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-purple-100 dark:border-purple-900/40 space-y-4">
+            <div className="flex justify-between items-center text-sm text-slate-500">
+              <span>
+                {t('총 상품 금액')} ({formatCurrency(aiPricingConfig.pricePerToken)}
+                {t('/개')})
               </span>
+              <span className="line-through">{formatCurrency(aiTokenPrice.originalPrice)}</span>
             </div>
 
-            <button
-              type="button"
-              onClick={onChargeTokens}
-              disabled={isChargingTokens || aiTokenAmount < 100}
-              className="px-8 py-3.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-base shadow-lg shadow-purple-500/25 transition-all disabled:opacity-50 flex items-center gap-2"
-            >
-              <Sparkles className="w-5 h-5" />
-              {isChargingTokens ? t('결제 진행 중...') : t('즉시 충전하기')}
-            </button>
+            <div className="flex justify-between items-center font-bold text-purple-600 dark:text-purple-400">
+              <div className="flex items-center gap-2">
+                <span>{t('실시간 구간 할인')}</span>
+                {aiTokenPrice.discountRate > 0 && (
+                  <span className="bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 px-2 py-0.5 rounded-full text-xs">
+                    {aiTokenPrice.discountRate}% {t('적용')}
+                  </span>
+                )}
+              </div>
+              <span>- {formatCurrency(aiTokenPrice.originalPrice - aiTokenPrice.finalPrice)}</span>
+            </div>
+
+            <div className="border-t border-dashed border-purple-200 dark:border-purple-800 pt-4 flex justify-between items-end">
+              <div>
+                <span className="text-xs text-slate-400 block">{t('최종 결제 금액')}</span>
+                <span className="text-3xl font-black text-purple-600 dark:text-purple-400">
+                  {formatCurrency(aiTokenPrice.finalPrice)}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onChargeTokens}
+                disabled={isChargingTokens || aiTokenAmount < 100}
+                className="px-8 py-3.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-base shadow-lg shadow-purple-500/25 transition-all disabled:opacity-50 flex items-center gap-2"
+              >
+                <Sparkles className="w-5 h-5" />
+                {isChargingTokens ? t('결제 진행 중...') : t('즉시 충전하기')}
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

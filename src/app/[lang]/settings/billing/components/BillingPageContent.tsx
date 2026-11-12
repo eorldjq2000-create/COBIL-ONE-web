@@ -177,7 +177,6 @@ export default function BillingPageContent() {
             serverRights={serverRights}
           />
         )}
-
         {activeTab === 'ai-tokens' && (
           <AiTokenPurchaseTab
             aiTokenAmount={aiTokenAmount}
@@ -186,6 +185,7 @@ export default function BillingPageContent() {
             onAiTokenAmountChange={setAiTokenAmount}
             onAiTokenAmountBlur={handleAiTokenAmountBlur}
             onChargeTokens={() => handleChargeTokens(aiTokenAmount)}
+            serverTokens={serverRights ? { balance: Number(serverRights.aiTokenBalance ?? 0) } : null}
             isChargingTokens={isChargingTokens}
             formatCurrency={formatCurrency}
             t={t}
