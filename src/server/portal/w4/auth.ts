@@ -4,6 +4,8 @@ import type { AuthUser } from '@/server/auth/types';
 import { HttpError } from '@/server/http/errors';
 import type { PortalSessionContext } from './types';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function verifyPortalAuth(token: string): Promise<AuthUser> {
   return await verifyAccessToken(token);
 }
@@ -13,53 +15,41 @@ export async function resolvePortalPrincipal(
   authUserId: string,
   req?: Request
 ): Promise<PortalSessionContext> {
-  const result = await client.query(
-    `SELECT pp.id AS principal_id,
-            pp.company_id,
-            pp.party_id,
-            pp.auth_user_id,
-            pp.status,
-            p.legal_name AS party_name,
-            c.legal_name AS company_name
-     FROM app.portal_principal pp
-     JOIN app.party p ON p.id = pp.party_id AND p.company_id = pp.company_id
-     JOIN app.company c ON c.id = pp.company_id
-     WHERE pp.auth_user_id = $1`,
-    [authUserId]
-  );
-
-  if (result.rows.length === 0) {
+  if (!authUserId || !UUID_RE.test(authUserId)) {
     throw new HttpError(403, 'FORBIDDEN', '활성 포털 계정(principal)이 없습니다');
   }
 
-  const requestedPrincipalId = req?.headers.get('x-portal-principal-id');
-  const requestedCompanyId = req?.headers.get('x-company-id');
+  const rawPrincipal = req?.headers.get('x-portal-principal-id') || null;
+  if (rawPrincipal && !UUID_RE.test(rawPrincipal)) {
+    throw new HttpError(403, 'FORBIDDEN', '지정된 포털 계정에 접근할 수 없습니다');
+  }
+  const principalId = rawPrincipal && UUID_RE.test(rawPrincipal) ? rawPrincipal : null;
 
-  let candidates = result.rows;
-  if (requestedPrincipalId) {
-    candidates = candidates.filter((r) => r.principal_id === requestedPrincipalId);
-    if (candidates.length === 0) {
-      throw new HttpError(403, 'FORBIDDEN', '지정된 포털 계정에 접근할 수 없습니다');
+  const rawCompany = req?.headers.get('x-company-id') || null;
+  const companyId = rawCompany && UUID_RE.test(rawCompany) ? rawCompany : null;
+
+  let res;
+  try {
+    res = await client.query('SELECT app.portal_begin_request($1, $2, $3) AS s', [
+      authUserId,
+      principalId,
+      companyId,
+    ]);
+  } catch (err: any) {
+    if (err?.code === '42501') {
+      const msg = String(err.message || '');
+      if (msg.includes('PORTAL_NO_PRINCIPAL')) {
+        throw new HttpError(403, 'FORBIDDEN', '활성 포털 계정(principal)이 없습니다');
+      }
+      if (msg.includes('PORTAL_PRINCIPAL_FORBIDDEN')) {
+        throw new HttpError(403, 'FORBIDDEN', '지정된 포털 계정에 접근할 수 없습니다');
+      }
+      if (msg.includes('PORTAL_PRINCIPAL_INACTIVE')) {
+        throw new HttpError(403, 'FORBIDDEN', '비활성화되었거나 정지된 포털 계정입니다');
+      }
     }
-  } else if (requestedCompanyId) {
-    const matched = candidates.filter((r) => r.company_id === requestedCompanyId);
-    if (matched.length > 0) {
-      candidates = matched;
-    }
+    throw err;
   }
 
-  const selected = candidates.find((r) => r.status === 'ACTIVE');
-  if (!selected) {
-    throw new HttpError(403, 'FORBIDDEN', '비활성화되었거나 정지된 포털 계정입니다');
-  }
-
-  return {
-    principalId: selected.principal_id,
-    companyId: selected.company_id,
-    partyId: selected.party_id,
-    authUserId: selected.auth_user_id,
-    status: selected.status,
-    partyName: selected.party_name || '',
-    companyName: selected.company_name || '',
-  };
+  return res.rows[0].s as PortalSessionContext;
 }

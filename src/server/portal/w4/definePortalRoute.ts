@@ -68,9 +68,6 @@ export function definePortalRoute<TInput = any, TOutput = any>(
 
       const session = await resolvePortalPrincipal(client, authUser.id, req);
 
-      await client.query(`SELECT set_config('app.portal_principal_id', $1, true)`, [session.principalId]);
-      await client.query(`SELECT set_config('app.current_company_id', $1, true)`, [session.companyId]);
-      await client.query(`SELECT set_config('app.portal_party_id', $1, true)`, [session.partyId]);
       await assertModuleEnabled(client, session.companyId, 'U', req.method);
 
       const requestHash = isWrite ? computeRequestHash(rawText) : '';
