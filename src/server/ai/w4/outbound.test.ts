@@ -37,7 +37,7 @@ describe('W4 AI Outbound Isolation & Security Tests', () => {
   it('AI 실행 시 오직 src/server/outbound의 safeFetch만 통과하고 직접 fetch는 호출되지 않는다', async () => {
     mockClient.query.mockImplementation(async (sql: string) => {
       if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
-      if (sql.includes('FROM app.token_ledger')) return { rows: [{ balance: '100000' }] };
+      if (sql.includes('FROM app.token_ledger') || sql.includes('app.token_available')) return { rows: [{ balance: '100000' }] };
       if (sql.includes('platform_setting_get')) return { rows: [{ v: null }] };
       if (sql.includes('FROM app.ai_policy')) {
         return {
@@ -90,7 +90,7 @@ describe('W4 AI Outbound Isolation & Security Tests', () => {
   it('프롬프트 유도 공격(URL 탈취/주소 변경 지시)에도 외부 송신 호스트는 고정 유지된다', async () => {
     mockClient.query.mockImplementation(async (sql: string) => {
       if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
-      if (sql.includes('FROM app.token_ledger')) return { rows: [{ balance: '100000' }] };
+      if (sql.includes('FROM app.token_ledger') || sql.includes('app.token_available')) return { rows: [{ balance: '100000' }] };
       if (sql.includes('platform_setting_get')) return { rows: [{ v: null }] };
       if (sql.includes('FROM app.ai_policy')) {
         return {
@@ -139,7 +139,7 @@ describe('W4 AI Outbound Isolation & Security Tests', () => {
 
     mockClient.query.mockImplementation(async (sql: string) => {
       if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
-      if (sql.includes('FROM app.token_ledger')) return { rows: [{ balance: '100000' }] };
+      if (sql.includes('FROM app.token_ledger') || sql.includes('app.token_available')) return { rows: [{ balance: '100000' }] };
       if (sql.includes('platform_setting_get')) return { rows: [{ v: null }] };
       if (sql.includes('FROM app.ai_policy')) {
         return {
