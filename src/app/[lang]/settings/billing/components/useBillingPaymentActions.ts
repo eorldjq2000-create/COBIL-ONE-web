@@ -5,6 +5,7 @@ import { payWithCredits } from './payWithCreditsFlow'
 import { useAutoPayCheckout } from './useAutoPayCheckout'
 import { CheckoutConsent } from '@/components/billing/CheckoutConsentBox'
 import { canUseV2ModulePurchase, runV2ModulePurchase } from './v2ModulePurchase'
+import { chargeTokensV2 } from './v2TokenPurchase'
 import type { RightsView } from '@/lib/subscription/modulePurchaseView'
 
 declare global {
@@ -40,6 +41,7 @@ export function useBillingPaymentActions({
 }: UseBillingPaymentActionsOptions) {
   const attemptKeyRef = useRef<string | null>(null)
   const isSubscribingRef = useRef(false)
+  const tokenKeyRef = useRef<string | null>(null)
   const autoPay = useAutoPayCheckout({ apiFetch, t })
 
   const adjustShortfall = (data: any) => {
@@ -167,6 +169,7 @@ export function useBillingPaymentActions({
 
   const handleChargeTokens = async (aiTokenAmount: number) => {
     if (aiTokenAmount < 100) { setAiTokenAmount(100); toast.error(t('낱개 충전은 최소 100개부터 가능합니다. 100개로 자동 보정되었습니다.')); return }
+    if (serverRights) { await chargeTokensV2({ quantity: aiTokenAmount, keyRef: tokenKeyRef, setIsChargingTokens, requestCardPayment, t }); return }
     setIsChargingTokens(true)
     try {
       const { finalPrice } = calculateAiTokenPrice(aiTokenAmount, aiPricingConfig)

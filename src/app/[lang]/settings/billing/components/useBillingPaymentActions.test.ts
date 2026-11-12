@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import { chargeTokensV2 } from './v2TokenPurchase'
 import { DEFAULT_AI_PRICING_CONFIG } from './billingData'
 import { useBillingPaymentActions } from './useBillingPaymentActions'
+
+vi.mock('./v2TokenPurchase', () => ({ chargeTokensV2: vi.fn(async () => {}) }))
 
 const mocks = vi.hoisted(() => ({
   requestPayment: vi.fn(),
@@ -170,5 +173,19 @@ describe('useBillingPaymentActions - handleChargeTokens', () => {
     expect(body.buyer).toEqual({ is_business: true, brn: '1208147521' })
     expect(body.is_business).toBe(true)
     expect(body.brn).toBe('1208147521')
+  })
+
+  it('PGR76: serverRights 가 있으면 옛 경로 대신 chargeTokensV2 로 산다', async () => {
+    const options = {
+      ...defaultOptions,
+      serverRights: { subscription: null, modules: {} } as any,
+    }
+    const { handleChargeTokens } = useBillingPaymentActions(options)
+    await handleChargeTokens(300)
+
+    expect(chargeTokensV2).toHaveBeenCalledTimes(1)
+    expect((vi.mocked(chargeTokensV2).mock.calls[0][0] as any).quantity).toBe(300)
+    expect(mocks.apiFetch).not.toHaveBeenCalled()
+    expect(mocks.requestPayment).not.toHaveBeenCalled()
   })
 })
