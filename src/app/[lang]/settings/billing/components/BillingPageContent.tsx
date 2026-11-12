@@ -35,7 +35,7 @@ export default function BillingPageContent() {
 
   if (!isBillingAdmin(appUser)) return <BillingAccessRestrictedView />;
 
-  const { aiPricingConfig, modules, allModules, selectedModules, serviceCredits, toggleModule, trialDaysLeft } =
+  const { aiPricingConfig, modules, allModules, selectedModules, serviceCredits, toggleModule, trialDaysLeft, serverRights } =
     useBillingPricing(appUser, isAutoScrapingReady);
 
   const [activeTab, setActiveTab] = useState<'subscription' | 'ai-tokens' | 'history'>('subscription');
@@ -111,7 +111,7 @@ export default function BillingPageContent() {
 
   const { handleChargeTokens, handleSubscribe } = useBillingPaymentActions({
     agreePenalty: consent, aiPricingConfig, apiFetch, appUser, selectedModules, extraSeats, setExtraSeats, seatStatus,
-    setAiTokenAmount, setIsChargingTokens, subscriptionTotal, t,
+    setAiTokenAmount, setIsChargingTokens, subscriptionTotal, t, serverRights,
   });
 
   const handleAiTokenAmountBlur = () => {
@@ -174,6 +174,7 @@ export default function BillingPageContent() {
             extraSeatsDetail={extraSeatsDetail}
             subscriptionEndDate={appUser?.subscription_end_date}
             seatShortfall={seatShortfall}
+            serverRights={serverRights}
           />
         )}
 

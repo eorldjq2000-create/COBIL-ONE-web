@@ -4,6 +4,8 @@ import { AiPricingConfig, calculateAiTokenPrice } from './billingData'
 import { payWithCredits } from './payWithCreditsFlow'
 import { useAutoPayCheckout } from './useAutoPayCheckout'
 import { CheckoutConsent } from '@/components/billing/CheckoutConsentBox'
+import { canUseV2ModulePurchase, runV2ModulePurchase } from './v2ModulePurchase'
+import type { RightsView } from '@/lib/subscription/modulePurchaseView'
 
 declare global {
   interface Window {
@@ -22,7 +24,7 @@ interface UseBillingPaymentActionsOptions {
   seatStatus?: { modules?: Record<string, { included?: number; unitPrice?: number }> } | null
   setAiTokenAmount: (amount: number) => void; setIsChargingTokens: (isCharging: boolean) => void
   subscriptionTotal: { appliedCredits: number; finalPrice: number; invalid: boolean; invalidReason?: string }
-  t: (key: string) => string; couponCode?: string
+  t: (key: string) => string; couponCode?: string; serverRights?: RightsView | null
 }
 
 function filterExtraSeats(modules: Record<string, boolean>, seats?: Record<string, number>) {
@@ -34,7 +36,7 @@ function filterExtraSeats(modules: Record<string, boolean>, seats?: Record<strin
 
 export function useBillingPaymentActions({
   agreePenalty, aiPricingConfig, apiFetch, appUser, selectedModules, extraSeats,
-  setExtraSeats, seatStatus, setAiTokenAmount, setIsChargingTokens, subscriptionTotal, t, couponCode: defaultCoupon,
+  setExtraSeats, seatStatus, setAiTokenAmount, setIsChargingTokens, subscriptionTotal, t, couponCode: defaultCoupon, serverRights,
 }: UseBillingPaymentActionsOptions) {
   const attemptKeyRef = useRef<string | null>(null)
   const isSubscribingRef = useRef(false)
@@ -97,6 +99,9 @@ export function useBillingPaymentActions({
       }
 
       const activeCoupon = passedCouponCode || defaultCoupon
+      if (canUseV2ModulePurchase({ serverRights, selectedModules, consent, coupon: activeCoupon, filteredSeats })) {
+        await runV2ModulePurchase({ serverRights: serverRights as RightsView, selectedModules, idempotencyKey, attemptKeyRef, requestCardPayment, t }); return
+      }
       const prepareBody: Record<string, unknown> = { selectedModules }
       if (activeCoupon) prepareBody.coupon_code = activeCoupon
       if (filteredSeats) prepareBody.extraSeats = filteredSeats
