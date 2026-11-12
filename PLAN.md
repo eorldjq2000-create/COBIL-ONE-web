@@ -45,7 +45,7 @@ open:
 - L9 `isValidPeriod`: ('2026-01-01','2026-12-31') true, ('2026-03-05','2026-03-05') true, ('2026-02-01','2026-01-31') false, ('2026-1-1','2026-12-31') false, ('','2026-12-31') false.
 
 ### `src/components/billing/__tests__/paymentStatement.ui.test.tsx` (새, vitest.ui.config.mts)
-- `vi.mock('@/lib/v2/client', () => ({ v2List: vi.fn() }))`. t 는 `(k: string) => k`, formatCurrency 는 `(v: number) => v.toLocaleString('ko-KR') + '원'`. 각 시험 뒤 `cleanup()`.
+- `vi.mock('@/lib/v2/client', () => ({ v2List: vi.fn() }))`. t 는 `(k: string) => k`, formatCurrency 는 `(v: number) => new Intl.NumberFormat('ko-KR').format(v) + '원'`. 각 시험 뒤 `cleanup()`.
 - 기본 기간을 고정하려고 `vi.useFakeTimers({ toFake: ['Date'] })` + `vi.setSystemTime(new Date('2026-11-12T03:00:00Z'))`(KST 2026-11-12) — 시작일 기본값 '2026-01-01', 종료일 '2026-11-12'. 각 시험 뒤 `vi.useRealTimers()`.
 - U1 v2List 가 `{ rows: [PAID 110000 paid_at '2026-03-02T01:00:00Z', REFUNDED 33000 paid_at '2026-04-02T01:00:00Z', FAILED 50000 paid_at '2026-05-02T01:00:00Z'], limit: 200, offset: 0 }` 을 돌려줄 때: 표 본문 행 2개(`screen.getAllByTestId('statement-row').length === 2`), 합계 칸(`getByTestId('statement-total')`) 텍스트에 '110,000원' 포함.
 - U2 시작일 입력(`getByLabelText('시작일')`)을 '2026-12-01' 로 바꾸면 '시작일이 종료일보다 늦습니다' 가 보이고 인쇄 버튼(`getByRole('button', { name: /인쇄/ })`)이 disabled.
