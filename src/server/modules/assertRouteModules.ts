@@ -8,13 +8,22 @@ export async function assertRouteModules(
   companyId: string,
   args: { declared?: string; req: Request; input: unknown }
 ): Promise<void> {
+  const pathname = new URL(args.req.url).pathname;
   const r = resolveRouteModules({
     declared: args.declared,
-    pathname: new URL(args.req.url).pathname,
+    pathname,
     input: args.input,
   });
 
   if (r.kind === 'unmapped') {
+    const targetType = (args.input as any)?.target_type;
+    if (
+      pathname === '/api/v2/imports' &&
+      typeof targetType === 'string' &&
+      !(targetType in IMPORT_TARGET_MODULES)
+    ) {
+      throw new HttpError(400, 'INVALID_TARGET_TYPE', '지원하지 않는 대상입니다');
+    }
     throw new HttpError(403, 'MODULE_UNMAPPED', '모듈 대응표에 없는 경로입니다');
   }
 

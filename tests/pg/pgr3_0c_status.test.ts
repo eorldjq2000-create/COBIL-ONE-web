@@ -24,6 +24,7 @@ describe('PGR3-0c: status 없는 테이블(uom) 목록 조회', () => {
           name: 'test-uom-pgr3-0c',
           table: 'uom',
           resourceType: 'party',
+          module: 'I',
           readOnly: true,
           createSchema: z.object({}).strict(),
           listColumns: ['code', 'name', 'dimension'],

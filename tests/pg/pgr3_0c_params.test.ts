@@ -34,6 +34,7 @@ describe('PGR3-0c: v2/r params Promise 타입 검증', () => {
           name: 'test-params-party',
           table: 'party',
           resourceType: 'party',
+          module: 'I',
           createSchema: z
             .object({
               party_code: z.string(),

@@ -37,6 +37,7 @@ describe('PGR3-0b: readOnly 자원 방어 테스트', () => {
           name: 'test-parties-ro',
           table: 'party',
           resourceType: 'party',
+          module: 'I',
           readOnly: true,
           createSchema: z.object({}).strict(),
           listColumns: ['party_code', 'legal_name'],

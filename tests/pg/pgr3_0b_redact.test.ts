@@ -29,6 +29,7 @@ describe('PGR3-0b: 민감 열 숨김 및 redactRow 검증', () => {
           name: 'test-redact-cards',
           table: 'corporate_card',
           resourceType: 'party',
+          module: 'F',
           hiddenColumns: ['masked_card_no'],
           createSchema: z.object({ card_token: z.string(), masked_card_no: z.string() }),
           updateSchema: z.object({ masked_card_no: z.string().optional() }),
