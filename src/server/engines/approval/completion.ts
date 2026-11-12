@@ -4,6 +4,7 @@ import type { ApprovalInstanceRow } from './types';
 import type { Source } from './documentAccess';
 import { processApprovedOrder } from '../../purchasing/approval';
 import { postCountAdjustment } from '../../inventory/approval';
+import { isLinkEnabled } from '../../modules/hasModules';
 
 export interface CompletionEvidence {
   company_id: string;
@@ -42,6 +43,7 @@ export async function completeApproval(ctx: RouteContext, instance: ApprovalInst
   requireApprovalIntegration(evidence.document_type);
 
   if (evidence.document_type === 'PURCHASE_ORDER' || evidence.document_type === 'PO') {
+    if (!(await isLinkEnabled(ctx.client, evidence.company_id, 'L3'))) return { skippedLinks: ['L3'] };
     return await processApprovedOrder(
       ctx.client,
       evidence.company_id,
