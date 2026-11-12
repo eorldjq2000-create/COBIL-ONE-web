@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import type { QuoteInput, QuoteOutput } from './types';
 import { quoteInputSchema } from './schemas';
 import { HttpError } from '@/server/http/errors';
+import { calculateModuleQuote, prorateAmountKrw, loadProrationBasis } from './modules/moduleQuote';
 
 export async function calculateQuote(
   client: PoolClient,
@@ -21,12 +22,10 @@ export async function calculateQuote(
     throw new HttpError(400, 'QUOTE_UNAVAILABLE', '해당 플랜 버전을 찾을 수 없습니다');
   }
 
-  // 기간 검증 (KST date)
   if (plan.valid_from > input.startsOn || (plan.valid_to && plan.valid_to < input.endsOn)) {
     throw new HttpError(400, 'QUOTE_UNAVAILABLE', '플랜의 유효 기간을 벗어난 견적 요청입니다');
   }
 
-  // 기능 한도(features) 검증
   const features = (plan.features || {}) as Record<string, unknown>;
   const maxStaff = typeof features.maxStaff === 'number' ? features.maxStaff : null;
   const minStaff = typeof features.minStaff === 'number' ? features.minStaff : null;
@@ -37,9 +36,26 @@ export async function calculateQuote(
     throw new HttpError(400, 'QUOTE_UNAVAILABLE', '요청 좌석 수가 플랜의 최소 요구 한도에 미달합니다');
   }
 
-  // 공급가액(amountKrw) 계산 - 원 단위 bigint 정수 산식
   let amountKrw: bigint;
-  if (features.per_seat_price_krw !== undefined || features.perSeatPriceKrw !== undefined) {
+  let recurringAmountKrw: bigint | null = null;
+
+  if (input.prorate === true && !input.modules) {
+    throw new HttpError(400, 'QUOTE_UNAVAILABLE', '일할 계산에는 모듈 목록이 필요합니다');
+  }
+
+  if (input.modules) {
+    const fullNew = BigInt((await calculateModuleQuote(client, { modules: input.modules.join(',') })).finalPrice);
+    recurringAmountKrw = fullNew;
+    if (input.prorate === true) {
+      const basis = await loadProrationBasis(client, companyId, input.startsOn, input.endsOn, input.modules);
+      const fullPrev = basis.prevModules.length === 0
+        ? BigInt(0)
+        : BigInt((await calculateModuleQuote(client, { modules: basis.prevModules.join(',') })).finalPrice);
+      amountKrw = prorateAmountKrw(fullNew, fullPrev, basis.remainingDays, basis.totalDays);
+    } else {
+      amountKrw = fullNew;
+    }
+  } else if (features.per_seat_price_krw !== undefined || features.perSeatPriceKrw !== undefined) {
     const perSeat = BigInt((features.per_seat_price_krw ?? features.perSeatPriceKrw) as number | string);
     amountKrw = perSeat * BigInt(input.seats);
   } else if (features.pricing_model === 'PER_SEAT') {
@@ -48,7 +64,6 @@ export async function calculateQuote(
     amountKrw = BigInt(plan.price_krw);
   }
 
-  // 부가세율(taxRate) 정책 조회
   let taxRate: number | null = null;
   if (features.tax_rate !== undefined || features.taxRate !== undefined) {
     taxRate = Number(features.tax_rate ?? features.taxRate);
@@ -74,6 +89,10 @@ export async function calculateQuote(
   const taxAmountKrw = (amountKrw * basisPoints) / BigInt(10000);
   const totalKrw = amountKrw + taxAmountKrw;
 
+  const recurringTotalKrw = recurringAmountKrw !== null
+    ? (recurringAmountKrw + (recurringAmountKrw * basisPoints) / BigInt(10000)).toString()
+    : undefined;
+
   return {
     companyId,
     planVersionId: plan.id,
@@ -84,5 +103,7 @@ export async function calculateQuote(
     amountKrw: amountKrw.toString(),
     taxAmountKrw: taxAmountKrw.toString(),
     totalKrw: totalKrw.toString(),
+    ...(input.modules ? { modules: [...input.modules], recurringTotalKrw: recurringTotalKrw! } : {}),
+    ...(input.prorate === true ? { prorate: true as const } : {}),
   };
 }

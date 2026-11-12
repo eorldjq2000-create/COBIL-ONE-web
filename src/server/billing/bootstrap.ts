@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import type { BootstrapBillingInput, BootstrapBillingOutput } from './types';
+import { MODULE_IDS } from '@/lib/subscription/moduleCatalog';
 
 export async function bootstrapCompanyBilling(
   client: PoolClient,
@@ -57,6 +58,7 @@ export async function bootstrapCompanyBilling(
   // 4. 플랜 features에 명시된 기능 권리(entitlement) 등록
   const features = (planRow.features || {}) as Record<string, unknown>;
   for (const [code, val] of Object.entries(features)) {
+    if ((MODULE_IDS as readonly string[]).includes(code)) continue; // 판매 모듈 entitlement 는 결제 확정(app.apply_module_purchase)만 쓴다
     if (code === 'maxStaff' || code === 'maxLists') {
       const limitVal = typeof val === 'number' ? val : null;
       await client.query(

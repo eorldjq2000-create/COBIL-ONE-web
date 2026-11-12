@@ -7,7 +7,14 @@ export type PaymentRow = {
   subscription_invoice_id: string;
   amount_krw: string;
   expires_at: Date;
-  quote_snapshot: { planVersionId: string; startsOn: string; endsOn: string };
+  quote_snapshot: {
+    planVersionId: string;
+    startsOn: string;
+    endsOn: string;
+    modules?: string[];
+    prorate?: boolean;
+    recurringTotalKrw?: string;
+  };
   status: string;
 };
 
@@ -35,25 +42,49 @@ export async function applyPaid(client: PoolClient, row: PaymentRow, paidAt: str
   }
 
   // 3. subscription 갱신 (값은 row.quote_snapshot 에서만)
-  const subRes = await client.query(
-    `UPDATE app.subscription
-     SET plan_version_id = $1, starts_on = $2::date, ends_on = $3::date,
-         status = 'ACTIVE', updated_at = clock_timestamp()
-     WHERE company_id = $4 AND id = (
-       SELECT subscription_id FROM app.subscription_invoice
-       WHERE id = $5 AND company_id = $4
-     )`,
-    [
-      row.quote_snapshot.planVersionId,
-      row.quote_snapshot.startsOn,
-      row.quote_snapshot.endsOn,
-      row.company_id,
-      row.subscription_invoice_id,
-    ]
-  );
+  let subRes;
+  if (row.quote_snapshot.prorate === true) {
+    subRes = await client.query(
+      `UPDATE app.subscription
+       SET updated_at = clock_timestamp()
+       WHERE company_id = $1 AND id = (
+         SELECT subscription_id FROM app.subscription_invoice
+         WHERE id = $2 AND company_id = $1
+       )
+       RETURNING id`,
+      [row.company_id, row.subscription_invoice_id]
+    );
+  } else {
+    subRes = await client.query(
+      `UPDATE app.subscription
+       SET plan_version_id = $1, starts_on = $2::date, ends_on = $3::date,
+           status = 'ACTIVE', updated_at = clock_timestamp()
+       WHERE company_id = $4 AND id = (
+         SELECT subscription_id FROM app.subscription_invoice
+         WHERE id = $5 AND company_id = $4
+       )
+       RETURNING id`,
+      [
+        row.quote_snapshot.planVersionId,
+        row.quote_snapshot.startsOn,
+        row.quote_snapshot.endsOn,
+        row.company_id,
+        row.subscription_invoice_id,
+      ]
+    );
+  }
   if (subRes.rowCount !== 1) {
     throw new HttpError(409, 'PAYMENT_STATE_CONFLICT', '구독 갱신 대상이 올바르지 않습니다');
   }
+  const subscriptionId: string = subRes.rows[0].id;
+
+  if (Array.isArray(row.quote_snapshot.modules) && row.quote_snapshot.modules.length > 0) {
+    await client.query(
+      'SELECT app.apply_module_purchase($1::uuid, $2::uuid, $3::text[], $4::date)',
+      [row.company_id, subscriptionId, row.quote_snapshot.modules, row.quote_snapshot.endsOn]
+    );
+  }
+  await client.query("SELECT app.set_company_modules_access($1::uuid, 'ON')", [row.company_id]);
 
   // 4. outbox INSERT
   await client.query(

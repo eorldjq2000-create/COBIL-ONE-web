@@ -69,14 +69,21 @@ export async function renewDueSubscriptions(): Promise<RenewalSummary> {
             [sub.ends_on]
           );
           const { starts_on: startsOn, ends_on: endsOn } = dateRes.rows[0];
-          const quote = await calculateQuote(client, route.target_company_id, { planVersionId: snap.planVersionId, seats: snap.seats, startsOn, endsOn });
+          const quote = await calculateQuote(client, route.target_company_id, {
+            planVersionId: snap.planVersionId,
+            seats: snap.seats,
+            startsOn,
+            endsOn,
+            ...(Array.isArray(snap.modules) && snap.modules.length > 0 ? { modules: snap.modules } : {}),
+          });
 
-          if (BigInt(quote.totalKrw) > BigInt(prevPay.amount_krw)) {
+          const baselineKrw = typeof snap.recurringTotalKrw === 'string' ? snap.recurringTotalKrw : prevPay.amount_krw;
+          if (BigInt(quote.totalKrw) > BigInt(baselineKrw)) {
             await client.query(
               `INSERT INTO app.outbox_event (id, company_id, topic, aggregate_type, aggregate_id, dedupe_key, payload)
                VALUES (app.uuidv7(), $1::uuid, 'renewal_price_increase', 'subscription', $2::uuid, $3, $4::jsonb)
                ON CONFLICT (company_id, topic, dedupe_key) DO NOTHING`,
-              [route.target_company_id, sub.id, `renewal_price_increase:${renewalKey}`, JSON.stringify({ subscriptionId: sub.id, previousKrw: prevPay.amount_krw, newKrw: quote.totalKrw })]
+              [route.target_company_id, sub.id, `renewal_price_increase:${renewalKey}`, JSON.stringify({ subscriptionId: sub.id, previousKrw: baselineKrw, newKrw: quote.totalKrw })]
             );
             return { kind: 'SKIPPED' as const };
           }
@@ -117,7 +124,7 @@ export async function renewDueSubscriptions(): Promise<RenewalSummary> {
           await client.query('UPDATE app.subscription SET renewal_attempts = 0, next_attempt_at = NULL, updated_at = clock_timestamp() WHERE id = $1 AND company_id = $2', [ready.subscriptionId, route.target_company_id]);
           summary.renewed++;
         } else if (confirmResult.status === 'FAILED') {
-          await client.query(
+          const failRes = await client.query(
             `UPDATE app.subscription
              SET renewal_attempts = renewal_attempts + 1,
                  status = CASE WHEN renewal_attempts + 1 >= 4 THEN 'SUSPENDED' ELSE 'PAST_DUE' END,
@@ -127,9 +134,13 @@ export async function renewDueSubscriptions(): Promise<RenewalSummary> {
                    WHEN renewal_attempts + 1 = 3 THEN clock_timestamp() + interval '7 days'
                    ELSE NULL
                  END, updated_at = clock_timestamp()
-             WHERE id = $1 AND company_id = $2`,
+             WHERE id = $1 AND company_id = $2
+             RETURNING status`,
             [ready.subscriptionId, route.target_company_id]
           );
+          if (failRes.rows[0]?.status === 'SUSPENDED') {
+            await client.query("SELECT app.set_company_modules_access($1::uuid, 'READ_ONLY')", [route.target_company_id]);
+          }
           summary.failed++;
         } else if (confirmResult.status === 'PENDING') {
           summary.pending++;
@@ -137,6 +148,24 @@ export async function renewDueSubscriptions(): Promise<RenewalSummary> {
       });
     } catch {
       summary.errors++;
+      try {
+        await withRequest({ user_id: route.actor_member_id, companyId: route.target_company_id }, async (client) => {
+          await client.query(
+            `UPDATE app.subscription
+             SET renewal_attempts = LEAST(renewal_attempts + 1, 10),
+                 next_attempt_at = clock_timestamp() + CASE
+                   WHEN renewal_attempts + 1 = 1 THEN interval '1 day'
+                   WHEN renewal_attempts + 1 = 2 THEN interval '3 days'
+                   ELSE interval '7 days'
+                 END,
+                 updated_at = clock_timestamp()
+             WHERE id = $1 AND company_id = $2 AND cancelled_at IS NULL AND status IN ('ACTIVE','PAST_DUE')`,
+            [route.subscription_id, route.target_company_id]
+          );
+        });
+      } catch {
+        // 기록 쿼리 자체 실패 시 다음 구독으로 계속
+      }
     }
   }
 
