@@ -54,7 +54,7 @@ export async function runV2TokenPurchase(a: {
   const confirmMsg = a
     .t('이번 결제 금액: {amount}원 (부가세 포함). 진행할까요?')
     .replace('{amount}', new Intl.NumberFormat('ko-KR').format(amount));
-  if (!window.confirm(confirmMsg)) return;
+  if (!window.confirm(confirmMsg)) { a.attemptKeyRef.current = null; return; }
 
   const res = await a.requestCardPayment(prep.paymentId, prep.orderName, amount);
   if (res == null) return;

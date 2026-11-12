@@ -61,12 +61,17 @@ export async function runV2ModulePurchase(a: {
 
   let prep: { paymentId: string; amountKrw: string; orderName: string };
   try {
-    const row = await v2Fetch<{ plan_version_id?: unknown }>(resourcePath('subscriptions', sub.id as string));
-    if (typeof row?.plan_version_id !== 'string') {
-      toast.error(a.t('구독 정보를 불러오지 못했습니다.'));
-      return;
+    let planVersionId: string;
+    if (typeof sub.planVersionId === 'string') {
+      planVersionId = sub.planVersionId;
+    } else {
+      const row = await v2Fetch<{ plan_version_id?: unknown }>(resourcePath('subscriptions', sub.id as string));
+      if (typeof row?.plan_version_id !== 'string') {
+        toast.error(a.t('구독 정보를 불러오지 못했습니다.'));
+        return;
+      }
+      planVersionId = row.plan_version_id;
     }
-    const planVersionId = row.plan_version_id;
     const body: Record<string, unknown> = active
       ? { planVersionId, seats: 1, startsOn: today, endsOn: sub.endsOn, modules, prorate: true }
       : { planVersionId, seats: 1, startsOn: today, endsOn: nextMonthEnd(today), modules };
@@ -90,7 +95,7 @@ export async function runV2ModulePurchase(a: {
 
   const formattedAmount = new Intl.NumberFormat('ko-KR').format(amount);
   const confirmMsg = a.t('이번 결제 금액: {amount}원 (부가세 포함). 진행할까요?').replace('{amount}', formattedAmount);
-  if (!window.confirm(confirmMsg)) return;
+  if (!window.confirm(confirmMsg)) { a.attemptKeyRef.current = null; return; }
 
   const res = await a.requestCardPayment(prep.paymentId, prep.orderName, amount);
   if (res == null) return;

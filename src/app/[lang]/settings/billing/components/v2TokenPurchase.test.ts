@@ -66,6 +66,7 @@ describe('v2TokenPurchase', () => {
 
     expect(requestCardPayment).not.toHaveBeenCalled();
     expect(mockV2Fetch).toHaveBeenCalledTimes(1);
+    expect(attemptKeyRef.current).toBeNull();
   });
 
   it('T4: 카드 결제 실패 응답 시 에러 토스트', async () => {

@@ -2,7 +2,7 @@ import { MODULE_IDS, type BaseModuleId } from './moduleCatalog';
 import { MODULE_LINKS, type LinkId } from './moduleLinks';
 
 export interface RightsView {
-  subscription?: { id?: unknown; status?: unknown; startsOn?: unknown; endsOn?: unknown } | null;
+  subscription?: { id?: unknown; status?: unknown; planVersionId?: unknown; startsOn?: unknown; endsOn?: unknown } | null;
   modules?: Record<string, unknown> | null;
 }
 
