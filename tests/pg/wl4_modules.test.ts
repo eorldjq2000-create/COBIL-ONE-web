@@ -181,17 +181,18 @@ describe('PGR24-WL4 — 회사별 기능 모듈 온오프 플래그 체계', () 
   });
 
   describe('2. 모듈 카탈로그 및 readFeatureFlags API 검증', () => {
-    it('(a) 기본값은 전부 켜짐 (설정되지 않은 모듈은 true 반환)', async () => {
+    it('(a) 행 없는 회사는 늘 켜짐 5개(C,B,Z,X,AD)만 true', async () => {
       // 임의의 새 회사 식별자로 조회하여 DB 설정이 없는 경우 100% 기본값(전부 true) 반환 검증
       const unconfiguredCompanyId = crypto.randomUUID();
       const modules = await readCompanyModules(adminClient, unconfiguredCompanyId);
       for (const modId of ALL_W4_MODULE_IDS) {
-        expect(modules[modId]).toBe(true);
+        expect(modules[modId]).toBe(['C', 'B', 'Z', 'X', 'AD'].includes(modId));
       }
       expect(modules['C']).toBe(true);
     });
 
     it('(b) readFeatureFlags 반환값에 modules 맵이 포함되며 올바른 상태를 반영한다', async () => {
+      await adminClient.query(`SELECT app.set_company_feature_module($1, 'I', true)`, [seed.companyAId]);
       await adminClient.query(`SELECT app.set_company_feature_module($1, 'F', false)`, [seed.companyAId]);
       try {
         const result = await readFeatureFlags(adminClient, seed.companyAId);
@@ -205,6 +206,7 @@ describe('PGR24-WL4 — 회사별 기능 모듈 온오프 플래그 체계', () 
     });
 
     it('(c) /api/v2/me/flags GET 요청 시 modules 상태가 정상 응답에 포함된다', async () => {
+      await adminClient.query(`SELECT app.set_company_feature_module($1, 'I', true)`, [seed.companyAId]);
       await adminClient.query(`SELECT app.set_company_feature_module($1, 'F', false)`, [seed.companyAId]);
       try {
         const token = await makeBearerToken(seed.userAId);
@@ -277,6 +279,7 @@ describe('PGR24-WL4 — 회사별 기능 모듈 온오프 플래그 체계', () 
     });
 
     it('(b) 켜진 모듈(I)의 라우트 호출 시 정상 동작 (200/201)', async () => {
+      await adminClient.query(`SELECT app.set_company_feature_module($1, 'I', true)`, [seed.companyAId]);
       const inventoryRoute = defineRoute({
         method: 'POST',
         module: 'I', // 재고 모듈 (켜져 있음)
@@ -304,7 +307,7 @@ describe('PGR24-WL4 — 회사별 기능 모듈 온오프 플래그 체계', () 
       expect(body).toEqual({ success: true, item: 'inventory-action-complete' });
     });
 
-    it('(c) module 옵션이 없는 라우트는 지금과 똑같이 통과한다', async () => {
+    it('(c) module 옵션이 없는 라우트는 경로표로 판정한다(me → C 늘 켜짐)', async () => {
       const generalRoute = defineRoute({
         method: 'GET',
         readOnly: true,
@@ -314,7 +317,7 @@ describe('PGR24-WL4 — 회사별 기능 모듈 온오프 플래그 체계', () 
       });
 
       const token = await makeBearerToken(seed.userAId);
-      const req = new Request('http://localhost/api/v2/common/test', {
+      const req = new Request('http://localhost/api/v2/me/test', {
         method: 'GET',
         headers: {
           authorization: `Bearer ${token}`,

@@ -5,6 +5,7 @@ import { formatErrorResponse, HttpError } from '@/server/http/errors';
 import { computeRequestHash, acquireOrWaitIdempotentRecord, saveIdempotentRecord } from '@/server/http/idempotency';
 import { resolvePortalPrincipal } from './auth';
 import type { PortalRouteDefinition } from './types';
+import { assertModuleEnabled } from '@/server/modules/checkModule';
 
 export function definePortalRoute<TInput = any, TOutput = any>(
   definition: PortalRouteDefinition<TInput, TOutput>
@@ -70,6 +71,7 @@ export function definePortalRoute<TInput = any, TOutput = any>(
       await client.query(`SELECT set_config('app.portal_principal_id', $1, true)`, [session.principalId]);
       await client.query(`SELECT set_config('app.current_company_id', $1, true)`, [session.companyId]);
       await client.query(`SELECT set_config('app.portal_party_id', $1, true)`, [session.partyId]);
+      await assertModuleEnabled(client, session.companyId, 'U', req.method);
 
       const requestHash = isWrite ? computeRequestHash(rawText) : '';
       if (isWrite && idempotencyKey) {

@@ -43,7 +43,7 @@ async function assertSelfPunchAllowed(
     within_24h: boolean;
   }>(
     `SELECT event_type, occurred_at,
-            (occurred_at >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date AT TIME ZONE 'Asia/Seoul') AS is_today,
+            (occurred_at >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date::timestamp AT TIME ZONE 'Asia/Seoul') AS is_today,
             (occurred_at >= clock_timestamp() - interval '24 hours') AS within_24h
      FROM app.attendance_event
      WHERE company_id = $1 AND employee_id = $2 AND cancelled_at IS NULL
@@ -97,8 +97,8 @@ export async function listSelfAttendanceToday(ctx: RouteContext<unknown>) {
      WHERE company_id = $1
        AND employee_id = $2
        AND cancelled_at IS NULL
-       AND occurred_at >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date AT TIME ZONE 'Asia/Seoul'
-       AND occurred_at < (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date + 1) AT TIME ZONE 'Asia/Seoul')
+       AND occurred_at >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date::timestamp AT TIME ZONE 'Asia/Seoul'
+       AND occurred_at < (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul')
      ORDER BY occurred_at ASC`,
     [companyId, employeeId]
   );

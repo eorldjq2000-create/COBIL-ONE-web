@@ -11,7 +11,7 @@ describe('PGR4-H: 트랜잭션 전 훅', () => {
   let root: string;
   const schema = z.object({ value: z.string().trim().min(1) });
   const request = (key: string, body: unknown = { value: ' ready ' }, token?: string) =>
-    makeRequest('http://localhost/api/hook', 'POST', token ?? env.tokenA, env.seed.companyAId, body, key);
+    makeRequest('http://localhost/api/v2/me/hook', 'POST', token ?? env.tokenA, env.seed.companyAId, body, key);
 
   beforeAll(async () => {
     env = await setupTestEnvironment('pgr4h_hook');

@@ -2,12 +2,39 @@
 // 회사별 기능 모듈 활성화 상태 조회 (PGR24-WL4)
 
 import type { PoolClient } from 'pg';
-import { getDefaultModuleFlags, W4ModuleId, normalizeModuleId } from './catalog';
+import { getDefaultModuleFlags, W4ModuleId, normalizeModuleId, ALWAYS_ON_W4_MODULE_IDS } from './catalog';
+import { HttpError } from '@/server/http/errors';
+
+export type ModuleAccess = 'ON' | 'READ_ONLY' | 'OFF';
+
+export async function readModuleAccess(
+  client: PoolClient,
+  companyId: string,
+  moduleId: string
+): Promise<ModuleAccess> {
+  const normalized = normalizeModuleId(moduleId);
+  if (!normalized) return 'OFF';
+  if (ALWAYS_ON_W4_MODULE_IDS.includes(normalized)) return 'ON';
+
+  try {
+    const res = await client.query<{ enabled: boolean; access_mode: string }>(
+      `SELECT enabled, access_mode FROM app.company_feature_module WHERE company_id = $1 AND module_id = $2`,
+      [companyId, normalized]
+    );
+    if (res.rows.length === 0 || !res.rows[0].enabled) return 'OFF';
+    if (res.rows[0].access_mode === 'READ_ONLY') return 'READ_ONLY';
+    return 'ON';
+  } catch (err: any) {
+    if (err?.code === '42P01') {
+      throw new HttpError(503, 'MODULE_STATE_UNAVAILABLE', '모듈 상태를 확인할 수 없습니다');
+    }
+    throw err;
+  }
+}
 
 /**
  * 특정 회사의 W4 모듈 활성화 상태를 조회합니다.
- * DB에 명시적 설정이 없는 모듈은 기본값(true)으로 간주됩니다.
- * 'C'(Core) 모듈은 어떤 경우에도 true(켜짐)를 유지합니다.
+ * 행이 없는 모듈은 꺼짐, 늘 켜짐 5개는 항상 켜짐.
  */
 export async function readCompanyModules(
   client: PoolClient,
@@ -22,19 +49,20 @@ export async function readCompanyModules(
     for (const row of res.rows) {
       const modId = normalizeModuleId(row.module_id);
       if (modId) {
-        if (modId === 'C') {
+        if (ALWAYS_ON_W4_MODULE_IDS.includes(modId)) {
           flags[modId] = true;
         } else {
           flags[modId] = Boolean(row.enabled);
         }
       }
     }
-  } catch (err: any) {
-    // 마이그레이션 미적용 또는 테이블 부재(42P01) 시에만 안전하게 기본값(전부 켜짐) 반환
-    if (err?.code === '42P01') {
-      return flags;
+    for (const modId of ALWAYS_ON_W4_MODULE_IDS) {
+      flags[modId] = true;
     }
-    // 그 밖의 모든 DB 에러는 fail-open을 방지하기 위해 상위로 throw
+  } catch (err: any) {
+    if (err?.code === '42P01') {
+      throw new HttpError(503, 'MODULE_STATE_UNAVAILABLE', '모듈 상태를 확인할 수 없습니다');
+    }
     throw err;
   }
   return flags;
@@ -48,10 +76,5 @@ export async function isModuleEnabled(
   companyId: string,
   moduleId: string
 ): Promise<boolean> {
-  const normalized = normalizeModuleId(moduleId);
-  if (!normalized) return true; // 등록되지 않은 모듈 키는 통과
-  if (normalized === 'C') return true; // Core는 항상 켜짐
-
-  const modules = await readCompanyModules(client, companyId);
-  return modules[normalized] !== false;
+  return (await readModuleAccess(client, companyId, moduleId)) !== 'OFF';
 }
