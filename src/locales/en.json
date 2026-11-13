@@ -6978,6 +6978,7 @@
   "한 번 더 누르면 확정": "Press again to confirm",
   "한 번 더 누르면 배송 완료": "Press again to mark delivered",
   "출하가 확정되었습니다.": "Shipment confirmed.",
+  "출하는 처리됐지만 회계 전표가 자동으로 만들어지지 않았습니다. 회계 설정을 확인하세요.": "Shipment processed, but the accounting journal entry was not created automatically. Please check your accounting settings.",
   "배송 완료로 처리했습니다.": "Marked as delivered.",
   "품목이 없는 옛 출하 지시입니다. 새 출하 지시 화면에서 다시 등록하세요.": "This is a legacy shipment order with no items. Please register it again on the new shipment order screen.",
   "처리에 실패했습니다.": "Failed to process.",

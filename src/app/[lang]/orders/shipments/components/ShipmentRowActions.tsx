@@ -62,13 +62,14 @@ export function ShipmentRowActions({ shipment }: { shipment: any }) {
           confirmIdemRef.current = { sig, key: crypto.randomUUID() };
         }
         const idempotencyKey = confirmIdemRef.current.key;
-        await v2Fetch(`/api/v2/shipments/${shipment.id}/confirm`, {
+        const res = await v2Fetch<{ skippedLinks?: string[] }>(`/api/v2/shipments/${shipment.id}/confirm`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
           body: JSON.stringify(payload),
         });
         confirmIdemRef.current = null;
         toast.success(t('출하가 확정되었습니다.'));
+        if (res?.skippedLinks?.length) toast.warning(t('출하는 처리됐지만 회계 전표가 자동으로 만들어지지 않았습니다. 회계 설정을 확인하세요.'));
       } else {
         const res = await apiFetch(`/api/logistics/shipments/${shipment.id}/${ACTION_META[action].path}`, { method: 'POST' });
         if (res.ok) {
@@ -99,13 +100,14 @@ export function ShipmentRowActions({ shipment }: { shipment: any }) {
         serialConfirmIdemRef.current = { sig, key: crypto.randomUUID() };
       }
       const idempotencyKey = serialConfirmIdemRef.current.key;
-      await v2Fetch(`/api/v2/shipments/${shipment.id}/confirm`, {
+      const res = await v2Fetch<{ skippedLinks?: string[] }>(`/api/v2/shipments/${shipment.id}/confirm`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify(payload),
       });
       serialConfirmIdemRef.current = null;
       toast.success(t('출하가 확정되었습니다.'));
+      if (res?.skippedLinks?.length) toast.warning(t('출하는 처리됐지만 회계 전표가 자동으로 만들어지지 않았습니다. 회계 설정을 확인하세요.'));
       setIsSerialModalOpen(false);
     } catch (err: any) {
       toast.error(toastText(actionErrorMessage(err?.code, err?.message || err?.error)));

@@ -146,7 +146,8 @@ export async function renewDueSubscriptions(): Promise<RenewalSummary> {
           summary.pending++;
         }
       });
-    } catch {
+    } catch (err) {
+      console.error('[autopay.renewal] renewal_error', { subscriptionId: route.subscription_id, code: String((err as { code?: unknown })?.code ?? (err instanceof Error ? err.name : 'unknown')) });
       summary.errors++;
       try {
         await withRequest({ user_id: route.actor_member_id, companyId: route.target_company_id }, async (client) => {

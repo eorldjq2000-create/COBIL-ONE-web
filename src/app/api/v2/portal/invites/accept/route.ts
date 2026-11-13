@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import { getPool } from '@/server/db/pool';
 import { verifyAccessToken } from '@/server/auth/verifyAccessToken';
-import { formatErrorResponse, httpErrorResponse } from '@/server/http/errors';
+import { formatErrorResponse, httpErrorResponse, HttpError } from '@/server/http/errors';
 import { acceptInviteSchema } from '@/server/portal/w4/schemas';
-import { acceptPortalInvite } from '@/server/portal/w4/invites';
+import { acceptPortalInvite, PORTAL_INVITE_ERROR_MESSAGES } from '@/server/portal/w4/invites';
 import { computeRequestHash, acquireOrWaitIdempotentRecord, saveIdempotentRecord } from '@/server/http/idempotency';
 
 export async function POST(req: Request): Promise<Response> {
@@ -45,40 +45,67 @@ export async function POST(req: Request): Promise<Response> {
     client = await pool.connect();
     await client.query('BEGIN');
 
-    const tokenHash = crypto.createHash('sha256').update(parseResult.data.token).digest();
-    const probeRes = await client.query(
-      `SELECT company_id FROM app.portal_invite WHERE token_hash = $1`,
-      [tokenHash]
-    );
-    const companyId = probeRes.rows[0]?.company_id;
+    const r = await acceptPortalInvite(client, parseResult.data.token, authUser.id);
     const requestHash = computeRequestHash(rawText);
 
-    if (companyId) {
-      const idempRec = await acquireOrWaitIdempotentRecord(client, companyId, idempotencyKey, requestHash);
-      if (idempRec.action === 'CACHED') {
-        await client.query('COMMIT');
-        return new Response(JSON.stringify(idempRec.body), {
-          status: idempRec.status,
+    if (r.ok) {
+      await client.query('SELECT app.portal_begin_request($1::uuid, $2::uuid, $3::uuid)', [
+        authUser.id,
+        r.principal_id,
+        r.company_id,
+      ]);
+      const idem = await acquireOrWaitIdempotentRecord(client, r.company_id, idempotencyKey, requestHash);
+      if (idem.action === 'CACHED') {
+        await client.query('ROLLBACK');
+        return new Response(JSON.stringify(idem.body), {
+          status: idem.status,
           headers: { 'content-type': 'application/json; charset=utf-8' },
         });
       }
-    }
-
-    const result = await acceptPortalInvite(client, parseResult.data.token, authUser.id);
-
-    if (result.company_id) {
-      await saveIdempotentRecord(client, result.company_id, idempotencyKey, {
+      const result = { principal_id: r.principal_id, company_id: r.company_id, party_id: r.party_id };
+      await saveIdempotentRecord(client, r.company_id, idempotencyKey, {
         requestHash,
         responseStatus: 200,
         responseBody: result,
       });
+      await client.query('COMMIT');
+      return new Response(JSON.stringify(result), {
+        status: 200,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      });
     }
-    await client.query('COMMIT');
 
-    return new Response(JSON.stringify(result), {
-      status: 200,
-      headers: { 'content-type': 'application/json; charset=utf-8' },
-    });
+    if (!r.ok && r.error === 'INVITE_ALREADY_USED' && r.company_id && r.principal_id) {
+      await client.query('SELECT app.portal_begin_request($1::uuid, $2::uuid, $3::uuid)', [
+        authUser.id,
+        r.principal_id,
+        r.company_id,
+      ]);
+      const idem = await acquireOrWaitIdempotentRecord(client, r.company_id, idempotencyKey, requestHash);
+      if (idem.action === 'CACHED') {
+        await client.query('COMMIT');
+        return new Response(JSON.stringify(idem.body), {
+          status: idem.status,
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+        });
+      }
+      await client.query('ROLLBACK');
+      return httpErrorResponse(
+        new HttpError(400, 'INVITE_ALREADY_USED', PORTAL_INVITE_ERROR_MESSAGES.INVITE_ALREADY_USED)
+      );
+    }
+
+    if (!r.ok && r.error === 'INVITE_EXPIRED') {
+      await client.query('COMMIT');
+      return httpErrorResponse(
+        new HttpError(400, 'INVITE_EXPIRED', PORTAL_INVITE_ERROR_MESSAGES.INVITE_EXPIRED)
+      );
+    }
+
+    await client.query('ROLLBACK');
+    return httpErrorResponse(
+      new HttpError(400, r.error, PORTAL_INVITE_ERROR_MESSAGES[r.error])
+    );
   } catch (error: unknown) {
     if (client) {
       try {
