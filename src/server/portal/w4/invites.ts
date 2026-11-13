@@ -48,67 +48,32 @@ export async function revokePortalInvite(
   }
 }
 
+export type PortalInviteAcceptResult =
+  | { ok: true; principal_id: string; company_id: string; party_id: string }
+  | {
+      ok: false;
+      error: 'INVALID_INVITE' | 'INVITE_ALREADY_USED' | 'INVITE_EXPIRED';
+      company_id?: string;
+      principal_id?: string;
+    };
+
+export const PORTAL_INVITE_ERROR_MESSAGES = {
+  INVALID_INVITE: '유효하지 않거나 이미 사용된 초대입니다',
+  INVITE_ALREADY_USED: '이미 처리되었거나 취소된 초대입니다',
+  INVITE_EXPIRED: '초대 유효기간이 만료되었습니다',
+} as const;
+
 export async function acceptPortalInvite(
   client: PoolClient,
   token: string,
   authUserId: string
-): Promise<{ principal_id: string; company_id: string; party_id: string }> {
+): Promise<PortalInviteAcceptResult> {
   const tokenHash = crypto.createHash('sha256').update(token).digest();
-
-  const inviteRes = await client.query(
-    `SELECT id, company_id, party_id, expires_at, status
-     FROM app.portal_invite
-     WHERE token_hash = $1
-     FOR UPDATE`,
-    [tokenHash]
+  const { rows } = await client.query(
+    'SELECT app.accept_portal_invite($1::bytea, $2::uuid) AS r',
+    [tokenHash, authUserId]
   );
-
-  if (inviteRes.rows.length === 0) {
-    throw new HttpError(400, 'INVALID_INVITE', '유효하지 않거나 이미 사용된 초대입니다');
-  }
-
-  const invite = inviteRes.rows[0];
-  if (invite.status !== 'PENDING') {
-    throw new HttpError(400, 'INVITE_ALREADY_USED', '이미 처리되었거나 취소된 초대입니다');
-  }
-
-  if (new Date(invite.expires_at).getTime() < Date.now()) {
-    await client.query(`UPDATE app.portal_invite SET status = 'EXPIRED' WHERE id = $1`, [invite.id]);
-    throw new HttpError(400, 'INVITE_EXPIRED', '초대 유효기간이 만료되었습니다');
-  }
-
-  await client.query(`UPDATE app.portal_invite SET status = 'ACCEPTED' WHERE id = $1`, [invite.id]);
-
-  const existingPrincipal = await client.query(
-    `SELECT id FROM app.portal_principal
-     WHERE company_id = $1 AND auth_user_id = $2`,
-    [invite.company_id, authUserId]
-  );
-
-  let principalId: string;
-  if (existingPrincipal.rows.length > 0) {
-    principalId = existingPrincipal.rows[0].id;
-    await client.query(
-      `UPDATE app.portal_principal
-       SET party_id = $1, status = 'ACTIVE'
-       WHERE id = $2`,
-      [invite.party_id, principalId]
-    );
-  } else {
-    principalId = crypto.randomUUID();
-    await client.query(
-      `INSERT INTO app.portal_principal (
-        id, company_id, party_id, auth_user_id, status
-      ) VALUES ($1, $2, $3, $4, 'ACTIVE')`,
-      [principalId, invite.company_id, invite.party_id, authUserId]
-    );
-  }
-
-  return {
-    principal_id: principalId,
-    company_id: invite.company_id,
-    party_id: invite.party_id,
-  };
+  return rows[0].r as PortalInviteAcceptResult;
 }
 
 export async function listCompanyInvites(

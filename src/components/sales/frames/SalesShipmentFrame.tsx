@@ -61,13 +61,14 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
     const idempotencyKey = idemRef.current.key;
     setSubmittingId(order.id);
     try {
-      await v2Mutate('/api/v2/shipments', {
+      const res = await v2Mutate<{ skippedLinks?: string[] }>('/api/v2/shipments', {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify(payload),
       });
       idemRef.current = null;
       toast.success(t('성공적으로 출하 처리되었습니다.'));
+      if (res?.skippedLinks?.length) toast.warning(t('출하는 처리됐지만 회계 전표가 자동으로 만들어지지 않았습니다. 회계 설정을 확인하세요.'));
       if (onRefresh) onRefresh();
       asn.reload();
     } catch (err: any) {
