@@ -1,62 +1,70 @@
 ---
-intent: "PGR91-HARNESSFIX: 전체 하네스에서 이번 결제 작업과 무관하게 깨진 시험 2건(날짜를 박아 둔 자금 예측 시험, 앞 시험의 가짜 응답이 넘어오는 토큰 견적 화면 시험)을 원인대로 고치고, 자금 예측 기준일을 UTC 가 아닌 KST 로 바꾼다"
-risk: low
-base: 4f1ce045
-bundle: "배포 전 전체 하네스를 막는 시험 2건과 그 원인 코드 1줄 — 진행 중인 다른 계약이 없어(PGR88B 는 사장님 결정 대기) 묶을 곳이 없고, 하네스가 녹색이어야 배포 계약을 시작할 수 있다"
+intent: "PGR92-NEXTUP: 설치된 Next.js 16.4.4 에 알려진 보안 취약점이 있어 next build 가 SecurityFatalError 로 멈춘다. 같은 16 계열 패치판 16.4.6 으로 올린다(사장님 11-18 '올려줘'). package.json·잠금 파일만 바꾸고 node_modules 는 건드리지 않는다(레인은 공유 정션이라 설치는 병합 뒤 클로드가 한다)"
+risk: medium
+base: 1c658186
 owns:
-  - tests/pg/w4_f_tax_assets.test.ts
-  - src/app/[lang]/settings/billing/components/__tests__/tokenQuoteSummary.ui.test.tsx
-  - src/server/finance/w4/treasury.ts
-  - REPORT_PGR91-HARNESSFIX.md
-owns_source: "클로드 조사(4f1ce045). 자금 예측은 flow_date 가 기준일 이상인 항목만 돌려주는데(src/server/finance/w4/treasury.ts:72-73) 시험은 항목 날짜를 2026-11-15·2026-11-20 으로 박아 두어(tests/pg/w4_f_tax_assets.test.ts:132-133) 11-16 부터 1건만 남아 :143 이 실패한다. 기준일 기본값은 treasury.ts:52 의 toISOString(UTC)이라 KST 오전 9시 전에는 하루 전 날짜가 된다. 토큰 견적 화면 시험은 :23 beforeEach 가 vi.clearAllMocks() 만 불러 U5(:92-102, isCharging 이라 견적 요청 전에 끝남)가 넣은 mockResolvedValueOnce 가 남고, 다음 시험 :104 가 그 값(cheaperQuantity null)을 받아 버튼을 못 찾는다(단독 실행하면 통과)."
+  - package.json
+  - package-lock.json
+  - apps/admin/package.json
+  - apps/admin/package-lock.json
+  - REPORT_PGR92-NEXTUP.md
+owns_source: "클로드 조사(1c658186). package.json:75 next ^16.3.1, :93 @next/bundle-analyzer ^16.3.1, apps/admin/package.json:28 next ^16.3.1. 루트 package-lock.json 의 node_modules/next 는 16.4.4(:18819-18820), apps/admin/package-lock.json 의 node_modules/next 는 16.4.5(:8081-8082). .npmrc 에 legacy-peer-deps=true. 클로드가 같은 명령을 임시 복사본에서 미리 돌려 봤다: 루트 잠금 파일 변경은 next·@next/* 11곳 16.4.4/16.3.1 → 16.4.6 뿐이고 다른 패키지 버전 변경 0건, 관리자 잠금 파일은 next 16.4.5 → 16.4.6."
 tests_checked:
-  - "treasury.ts 의 기준일을 쓰는 시험은 tests/pg/w4_f_tax_assets.test.ts 의 FORECAST·SUMMARY 호출뿐(grep 'finance/treasury'). tokenQuoteSummary.ui.test.tsx 는 TokenQuoteSummary.tsx 하나만 그린다. 둘 다 verify 에 넣는다"
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/w4_f_tax_assets.test.ts && npx vitest run -c vitest.ui.config.mts src/app/[lang]/settings/billing/components/__tests__/tokenQuoteSummary.ui.test.tsx && node scripts/harness/kst-guard.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run lint
+  - "의존성 버전만 바뀌고 소스 파일은 바뀌지 않는다. 화면·서버 시험은 병합 뒤 클로드가 새 node_modules 로 빌드·전체 하네스를 돌려 확인한다(이 레인의 node_modules 는 옛 16.4.4 정션이라 레인 안에서는 빌드 확인 불가)"
+verify: npm ls next@16.4.6 --package-lock-only && node -e "const l=require('./apps/admin/package-lock.json');process.exit(l.packages['node_modules/next'].version==='16.4.6'?0:1)" && node -e "const p=require('./package.json');process.exit(p.dependencies.next==='^16.4.6'&&p.devDependencies['@next/bundle-analyzer']==='^16.4.6'?0:1)" && node -e "const p=require('./apps/admin/package.json');process.exit(p.dependencies.next==='^16.4.6'?0:1)"
 attempt: 1
 open:
   - none
 ---
 
-# PGR91-HARNESSFIX — 하네스를 막는 시험 2건과 자금 예측 KST
+# PGR92-NEXTUP — Next.js 16.4.4 → 16.4.6 보안 패치
 
 ## 확정 사실
 
-- src/server/finance/w4/treasury.ts:52 `const asOf = input.as_of_date ?? new Date().toISOString().slice(0, 10);` — UTC 날짜. :72-73 예측 항목은 `flow_date >= $2`(asOf) 만 돌려준다. :35 `as_of_date: date.optional()` 이라 조회에서 기준일을 받을 수 있다.
-- tests/pg/w4_f_tax_assets.test.ts:122 시험 `'creates cash flow plans and provides treasury forecasts'` 는 :132-133 항목 날짜가 2026-11-15·2026-11-20 이고 :141 은 기준일 없이 `finance/treasury?kind=FORECAST` 를 부른다 → 오늘이 11-16 이후면 :143 `timeline.length >= 2` 가 1 로 실패.
-- src/lib/kst.ts:35 `toKstDateString(date = new Date())` 가 KST 'YYYY-MM-DD' 를 돌려준다(이미 있는 도우미).
-- src/app/[lang]/settings/billing/components/__tests__/tokenQuoteSummary.ui.test.tsx:23 `beforeEach(() => { vi.clearAllMocks(); });` — clearAllMocks 는 호출 기록만 지우고 `mockResolvedValueOnce` 대기열은 남긴다. U5(:92-102)는 `isCharging={true}` 로 '결제 진행 중...' 버튼을 바로 찾고 끝나, 디바운스 타이머가 돌기 전에 언마운트되어 자기 Once 값을 쓰지 않는다. 다음 시험 :104 `'모바일 터치 크기: ...'` 는 그 남은 값(cheaperQuantity null)을 먼저 받아 '5,000개로 바꾸기' 버튼이 없다. `-t "모바일"` 단독 실행은 통과(클로드 확인).
+- 1c658186 에서 `next build --webpack` 이 페이지 생성까지 끝난 뒤 `SecurityFatalError: Your version of Next.js is affected by a known security vulnerability` 로 멈춘다(로그 A:/lanes/_rv/pgr35_1c658186_buildw2.log:1095-1096). npm 최신 16 계열은 16.4.6.
+- package.json:75 `"next": "^16.3.1"`, :93 `"@next/bundle-analyzer": "^16.3.1"`(devDependencies), apps/admin/package.json:28 `"next": "^16.3.1"`.
+- 저장소 .npmrc 에 `legacy-peer-deps=true` 가 있어 아래 명령이 firebase 11/12 충돌 없이 돈다.
+- 이 레인의 node_modules·apps/admin/node_modules 는 A:/lanes/pgr6-ui0 로 가는 정션이다. `npm install`(잠금 전용 아님)·`npm ci` 를 돌리면 정션이 실폴더로 바뀌어 다른 레인이 깨진다.
 
 ## 할 일
 
-### §0 실패 확인
+### §1 루트 (레인 루트에서)
 
-verify 의 PG·UI 두 명령을 먼저 돌려 `w4_f_tax_assets` 1건·`tokenQuoteSummary` 1건 실패를 보고서에 적는다.
+```
+npm install --package-lock-only --no-audit --no-fund next@^16.4.6 @next/bundle-analyzer@^16.4.6
+```
+- 이 명령이 package.json:75·:93 과 package-lock.json 을 함께 바꾼다. 손으로 고치지 마라.
+- 그다음 apps/admin/package.json:28 의 `"next": "^16.3.1"` 한 줄만 `"next": "^16.4.6"` 으로 바꾸고, 루트에서 `npm install --package-lock-only --no-audit --no-fund` 를 한 번 더 돌려 루트 잠금 파일의 작업공간 항목(`apps/admin`)을 맞춘다.
 
-### §1 `src/server/finance/w4/treasury.ts`
+### §2 관리자 앱 자체 잠금 파일
 
-- :52 를 `const asOf = input.as_of_date ?? toKstDateString();` 로 바꾸고 `import { toKstDateString } from '@/lib/kst';` 를 더한다. 그 밖의 줄은 바꾸지 마라.
+apps/admin 은 작업공간이라 그 폴더에서 npm 을 부르면 루트에 적용된다. 그래서 임시 폴더에서 돌리고 결과만 되돌려 놓는다:
+```
+mkdir A:\lanes\_tmp_pgr92_admin
+copy apps\admin\package.json A:\lanes\_tmp_pgr92_admin\
+copy apps\admin\package-lock.json A:\lanes\_tmp_pgr92_admin\
+cd A:\lanes\_tmp_pgr92_admin
+npm install --package-lock-only --legacy-peer-deps --no-audit --no-fund next@^16.4.6
+copy /Y package-lock.json <레인>\apps\admin\package-lock.json
+```
+- apps/admin/package.json 은 §1 에서 이미 `^16.4.6` 이다. 임시 폴더의 package.json 은 되돌려 놓지 않는다(같은 값).
+- 임시 폴더 A:\lanes\_tmp_pgr92_admin 은 그대로 둔다(지우지 마라, 클로드가 정리한다).
 
-### §2 `tests/pg/w4_f_tax_assets.test.ts`
+### §3 확인·보고서·커밋
 
-- :141 의 조회 경로만 `'finance/treasury?kind=FORECAST&as_of_date=2026-11-01'` 로 바꾼다. :132-133 항목 날짜와 :143 단언(`toBeGreaterThanOrEqual(2)`)은 그대로 둔다. 기준일을 고정해 날짜가 지나도 두 항목이 모두 예측에 들어가게 하는 것이다.
-- 응답의 `as_of_date` 가 `'2026-11-01'` 인지 단언 1줄을 :143 바로 아래에 더한다: `expect(forecastJson.as_of_date).toBe('2026-11-01')` — 이를 위해 :143 의 `await forecastRes.json()` 을 `const forecastJson = await forecastRes.json();` 로 한 번 받아 두 단언에서 쓴다.
-
-### §3 `tokenQuoteSummary.ui.test.tsx`
-
-- :23 을 `beforeEach(() => { vi.clearAllMocks(); mockV2Fetch.mockReset(); });` 로 바꾼다. 다른 줄은 바꾸지 마라.
-
-### §4 보고서·커밋
-
-`REPORT_PGR91-HARNESSFIX.md`: §0 실패, 고친 뒤 두 파일 결과(시험 이름별), verify 꼬리 20줄, 남은 같은 유형 표(src/server/analytics/w4/exports.ts:45 내보내기 파일명 날짜가 UTC — 이번엔 고치지 않음. 나머지 6곳 engines/crp/calcBuckets.ts:7·:10, engines/openitem/calc.ts:61, portal/w4/schemas.ts:34, resources/domains/hr_approval_fields.ts:10, inventory_logistics_zod.ts:15, production_planning_zod.ts:34 는 날짜 문자열 형식 검사용 UTC 왕복이라 문제 없음). 커밋 1개: `fix(test): PGR91 날짜 고정 자금 예측 시험·토큰 견적 시험 격리, 자금 예측 기준일 KST`.
+- `git diff --stat` 에 바뀐 파일이 정확히 package.json·package-lock.json·apps/admin/package.json·apps/admin/package-lock.json 넷인지 본다.
+- 루트 잠금 파일에서 버전이 바뀐 줄을 `git diff package-lock.json | findstr /R "^[-+].*\"version\""` 로 뽑아 보고서에 그대로 붙인다(기대: next·@next/* 만 16.4.6).
+- `REPORT_PGR92-NEXTUP.md`: 돌린 명령과 종료 코드, 위 버전 변경 목록, verify 결과, `(Get-Item node_modules).LinkType` 이 여전히 `Junction` 인지. 커밋 1개: `fix(deps): PGR92 Next.js 16.4.6 보안 패치`.
 
 ## 허용
 
-- treasury.ts 의 import 1줄 추가.
+- §1·§2 의 npm 명령(전부 `--package-lock-only`)과 apps/admin/package.json:28 한 줄 수정.
 
 ## 금지
 
-- 시험 단언을 지우거나 완화하거나 skip 하지 마라(w4_f_tax_assets.test.ts:143 의 `>= 2` 그대로).
-- 항목 날짜(w4_f_tax_assets.test.ts:132-133)를 오늘 기준 상대 날짜로 바꾸지 마라 — 기준일 고정으로 푼다.
-- TokenQuoteSummary.tsx(화면 코드)를 고치지 마라 — 원인은 시험 격리다.
-- 보고서 표의 7곳(exports.ts:45 포함)은 고치지 마라(보고서에 적기만).
-- npm install 금지. 하네스·시험은 포그라운드로만 돌린다.
+- `npm install`·`npm ci`·`npm update` 를 `--package-lock-only` 없이 돌리지 마라(node_modules 정션이 깨진다).
+- next·@next/* 말고 다른 패키지 버전을 바꾸지 마라. `npm audit fix` 금지.
+- package-lock.json 을 손으로 고치지 마라.
+- eslint-config-next(package.json:109)는 이번에 바꾸지 마라.
+- 소스 파일(src/**, apps/admin/src/**)을 고치지 마라.
+- 하네스·시험·빌드를 돌리지 마라(레인 node_modules 는 옛 버전이라 의미가 없다 — 클로드가 병합 뒤 돌린다).
