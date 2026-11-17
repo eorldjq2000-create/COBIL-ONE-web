@@ -8,17 +8,26 @@ import {
   setPlatformSetting,
   PLATFORM_SETTING_DEFAULTS,
   PLATFORM_SETTING_RANGES,
+  PLATFORM_FLAG_DEFAULTS,
 } from '../../../../../server/platformSettings';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const putBodySchema = z
-  .object({
-    key: z.enum(Object.keys(PLATFORM_SETTING_DEFAULTS) as [string, ...string[]]),
-    value: z.number().int(),
-  })
-  .strict();
+const putBodySchema = z.union([
+  z
+    .object({
+      key: z.enum(Object.keys(PLATFORM_SETTING_DEFAULTS) as [string, ...string[]]),
+      value: z.number().int(),
+    })
+    .strict(),
+  z
+    .object({
+      key: z.enum(Object.keys(PLATFORM_FLAG_DEFAULTS) as [string, ...string[]]),
+      value: z.boolean(),
+    })
+    .strict(),
+]);
 
 export async function GET(req: Request) {
   try {
@@ -43,9 +52,11 @@ export async function PUT(req: Request) {
     }
 
     const { key, value } = parsed.data;
-    const r = PLATFORM_SETTING_RANGES[key];
-    if (!r || value < r.min || value > r.max) {
-      throw new OperatorError(400, 'INVALID_REQUEST');
+    if (typeof value === 'number') {
+      const r = PLATFORM_SETTING_RANGES[key];
+      if (!r || value < r.min || value > r.max) {
+        throw new OperatorError(400, 'INVALID_REQUEST');
+      }
     }
 
     const result = await setPlatformSetting(session, key, value);

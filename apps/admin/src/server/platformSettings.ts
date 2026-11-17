@@ -7,6 +7,7 @@ export const PLATFORM_SETTING_DEFAULTS: Record<string, number> = {
   'token_cost.ai_execute': FEATURE_TOKEN_DEFAULTS.ai_execute,
   'token_cost.ocr_business_card': FEATURE_TOKEN_DEFAULTS.ocr_business_card,
   ...MODULE_PRICE_DEFAULTS,
+  'billing.extra_seat_price': 0,
 };
 
 export const PLATFORM_SETTING_RANGES: Record<string, { min: number; max: number }> = {
@@ -15,10 +16,16 @@ export const PLATFORM_SETTING_RANGES: Record<string, { min: number; max: number 
   ...Object.fromEntries(
     Object.keys(MODULE_PRICE_DEFAULTS).map((k) => [k, { min: 0, max: MODULE_PRICE_MAX }])
   ),
+  'billing.extra_seat_price': { min: 1, max: 10000000 },
+};
+
+export const PLATFORM_FLAG_DEFAULTS: Record<string, boolean> = {
+  'billing.checkout_extended': false,
 };
 
 export async function getPlatformSettings(_session: OperatorSession): Promise<{
   settings: Record<string, { value: number | null; default: number }>;
+  flags: Record<string, { value: boolean | null; default: boolean }>;
 }> {
   let client: PoolClient | undefined;
   try {
@@ -29,9 +36,19 @@ export async function getPlatformSettings(_session: OperatorSession): Promise<{
       const v = res.rows[0]?.v;
       const r = PLATFORM_SETTING_RANGES[key];
       const numVal = typeof v === 'number' && Number.isInteger(v) && r && v >= r.min && v <= r.max ? v : null;
+      if (key === 'billing.extra_seat_price' && numVal === null) {
+        continue;
+      }
       settings[key] = { value: numVal, default: defVal };
     }
-    return { settings };
+    const flags: Record<string, { value: boolean | null; default: boolean }> = {};
+    for (const [key, defVal] of Object.entries(PLATFORM_FLAG_DEFAULTS)) {
+      const res = await client.query('SELECT app.platform_setting_get($1) AS v', [key]);
+      const v = res.rows[0]?.v;
+      const boolVal = typeof v === 'boolean' ? v : null;
+      flags[key] = { value: boolVal, default: defVal };
+    }
+    return { settings, flags };
   } finally {
     client?.release();
   }
@@ -40,8 +57,8 @@ export async function getPlatformSettings(_session: OperatorSession): Promise<{
 export async function setPlatformSetting(
   session: OperatorSession,
   key: string,
-  value: number
-): Promise<{ key: string; value: number }> {
+  value: number | boolean
+): Promise<{ key: string; value: number | boolean }> {
   let client: PoolClient | undefined;
   try {
     client = await getAdminPool().connect();
