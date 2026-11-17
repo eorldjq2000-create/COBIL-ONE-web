@@ -9,6 +9,9 @@ export const quoteInputSchema = z
     endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD 형식이어야 합니다'),
     modules: z.array(z.enum(MODULE_IDS as unknown as [string, ...string[]])).min(1).max(8).optional(),
     prorate: z.boolean().optional(),
+    couponCode: z.string().trim().min(3).max(30).regex(/^[A-Za-z0-9_-]+$/).optional(),
+    addons: z.object({ addon_hometax: z.literal(1).optional(), addon_bank: z.number().int().min(1).max(50).optional() }).strict().optional(),
+    extraSeats: z.number().int().min(1).max(500).optional(),
   })
   .strict()
   .refine((data) => data.startsOn <= data.endsOn, {

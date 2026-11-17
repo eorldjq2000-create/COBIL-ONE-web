@@ -3,6 +3,7 @@ import type { QuoteInput, QuoteOutput } from './types';
 import { quoteInputSchema } from './schemas';
 import { HttpError } from '@/server/http/errors';
 import { calculateModuleQuote, prorateAmountKrw, loadProrationBasis } from './modules/moduleQuote';
+import { assertExtendedAllowed, priceAddons, priceExtraSeats, applyCoupon } from './quoteExtras';
 
 export async function calculateQuote(
   client: PoolClient,
@@ -10,6 +11,7 @@ export async function calculateQuote(
   rawInput: QuoteInput
 ): Promise<QuoteOutput> {
   const input = quoteInputSchema.parse(rawInput);
+  await assertExtendedAllowed(client, input);
 
   const planRes = await client.query(
     `SELECT id, plan_code, version_no, price_krw, features, valid_from::text, valid_to::text
@@ -29,7 +31,7 @@ export async function calculateQuote(
   const features = (plan.features || {}) as Record<string, unknown>;
   const maxStaff = typeof features.maxStaff === 'number' ? features.maxStaff : null;
   const minStaff = typeof features.minStaff === 'number' ? features.minStaff : null;
-  if (maxStaff !== null && input.seats > maxStaff) {
+  if (maxStaff !== null && input.seats > maxStaff + (input.extraSeats ?? 0)) {
     throw new HttpError(400, 'QUOTE_UNAVAILABLE', '요청 좌석 수가 플랜의 최대 허용 한도를 초과했습니다');
   }
   if (minStaff !== null && input.seats < minStaff) {
@@ -62,6 +64,23 @@ export async function calculateQuote(
     amountKrw = BigInt(plan.price_krw) * BigInt(input.seats);
   } else {
     amountKrw = BigInt(plan.price_krw);
+  }
+
+  const perSeatPlan = !input.modules && (features.per_seat_price_krw !== undefined || features.perSeatPriceKrw !== undefined || features.pricing_model === 'PER_SEAT');
+  const extrasKrw = (await priceAddons(client, input.addons)) + (await priceExtraSeats(client, companyId, input.extraSeats, maxStaff, perSeatPlan));
+  amountKrw += extrasKrw;
+  if (input.modules) {
+    recurringAmountKrw = recurringAmountKrw! + extrasKrw;
+  }
+
+  const listAmountKrw = amountKrw;
+  let c: { couponCode: string; couponId: string; discountKrw: bigint } | undefined;
+  if (input.couponCode) {
+    c = await applyCoupon(client, input.couponCode, listAmountKrw, input.modules);
+    amountKrw = listAmountKrw - c.discountKrw;
+    if (recurringAmountKrw === null) {
+      recurringAmountKrw = listAmountKrw;
+    }
   }
 
   let taxRate: number | null = null;
@@ -105,5 +124,9 @@ export async function calculateQuote(
     totalKrw: totalKrw.toString(),
     ...(input.modules ? { modules: [...input.modules], recurringTotalKrw: recurringTotalKrw! } : {}),
     ...(input.prorate === true ? { prorate: true as const } : {}),
+    ...(c ? { listAmountKrw: listAmountKrw.toString(), discountKrw: c.discountKrw.toString(), couponCode: c.couponCode, couponId: c.couponId } : {}),
+    ...(input.addons && Object.keys(input.addons).length > 0 ? { addons: { ...input.addons } } : {}),
+    ...(input.extraSeats ? { extraSeats: input.extraSeats } : {}),
+    ...(!input.modules && c ? { recurringTotalKrw: recurringTotalKrw! } : {}),
   };
 }
