@@ -9,9 +9,7 @@ owns:
   - src/server/billing/payments/effects.ts
   - tests/pg/pgr83_paid_extras.test.ts
   - REPORT_PGR83-APPLYPAID.md
-owns_source:
-  - src/server/billing/payments/confirm.ts
-  - src/server/billing/payments/effects.ts
+owns_source: "클로드 조사(rebuild/pgr35-all db59c2dc). 바뀌는 기존 파일은 payments/confirm.ts(:109 과 :111 사이 한 줄)와 payments/effects.ts(:97 앞 호출 한 줄, 스냅샷 형 확장) 둘이고 나머지는 새 파일이다. confirmPayment·applyPaid 호출부를 덮는 시험은 tests_checked 의 grep 결과이며 verify 에 넣었다."
 tests_checked:
   - "grep -rln \"payments/confirm\\|payments/effects\\|confirmPayment\\|applyPaid\" src tests → w4_bs1_payment·w4_bs1_webhook·w4_bs2_reconcile·w4_bs2_autopay_renewal·pgr79_supersede·pgr70_token_paid·pgr65a_module_purchase 는 verify 에 넣어 그대로 통과해야 한다(수정 금지)"
 verify: npx tsc --noEmit -p . && npm run typecheck:strict && npx vitest run src/server/billing/payments && npx vitest run -c vitest.pg.config.mts tests/pg/pgr83_paid_extras.test.ts tests/pg/pgr82_quote_extended.test.ts tests/pg/pgr81_coupon_store.test.ts tests/pg/w4_bs1_payment.test.ts tests/pg/w4_bs1_webhook.test.ts tests/pg/w4_bs2_reconcile.test.ts tests/pg/w4_bs2_autopay_renewal.test.ts tests/pg/pgr79_supersede.test.ts tests/pg/pgr70_token_paid.test.ts tests/pg/pgr65a_module_purchase.test.ts tests/pg/sec_hardening.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && node scripts/harness/firebase-ratchet.mjs && npm run lint
