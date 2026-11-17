@@ -8,7 +8,7 @@ owns:
   - src/app/[lang]/settings/billing/components/__tests__/tokenQuoteSummary.ui.test.tsx
   - src/server/finance/w4/treasury.ts
   - REPORT_PGR91-HARNESSFIX.md
-owns_source: "클로드 조사(4f1ce045). 자금 예측은 flow_date >= 기준일 항목만 돌려주는데(src/server/finance/w4/treasury.ts:72-73) 시험은 항목 날짜를 2026-11-15·2026-11-20 으로 박아 두어(tests/pg/w4_f_tax_assets.test.ts:132-133) 11-16 부터 1건만 남아 :143 이 실패한다. 기준일 기본값은 treasury.ts:52 의 toISOString(UTC)이라 KST 오전 9시 전에는 하루 전 날짜가 된다. 토큰 견적 화면 시험은 :23 beforeEach 가 vi.clearAllMocks() 만 불러 U5(:92-102, isCharging 이라 견적 요청 전에 끝남)가 넣은 mockResolvedValueOnce 가 남고, 다음 시험 :104 가 그 값(cheaperQuantity null)을 받아 버튼을 못 찾는다(단독 실행하면 통과)."
+owns_source: "클로드 조사(4f1ce045). 자금 예측은 flow_date 가 기준일 이상인 항목만 돌려주는데(src/server/finance/w4/treasury.ts:72-73) 시험은 항목 날짜를 2026-11-15·2026-11-20 으로 박아 두어(tests/pg/w4_f_tax_assets.test.ts:132-133) 11-16 부터 1건만 남아 :143 이 실패한다. 기준일 기본값은 treasury.ts:52 의 toISOString(UTC)이라 KST 오전 9시 전에는 하루 전 날짜가 된다. 토큰 견적 화면 시험은 :23 beforeEach 가 vi.clearAllMocks() 만 불러 U5(:92-102, isCharging 이라 견적 요청 전에 끝남)가 넣은 mockResolvedValueOnce 가 남고, 다음 시험 :104 가 그 값(cheaperQuantity null)을 받아 버튼을 못 찾는다(단독 실행하면 통과)."
 tests_checked:
   - "treasury.ts 의 기준일을 쓰는 시험은 tests/pg/w4_f_tax_assets.test.ts 의 FORECAST·SUMMARY 호출뿐(grep 'finance/treasury'). tokenQuoteSummary.ui.test.tsx 는 TokenQuoteSummary.tsx 하나만 그린다. 둘 다 verify 에 넣는다"
 verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/w4_f_tax_assets.test.ts && npx vitest run -c vitest.ui.config.mts src/app/[lang]/settings/billing/components/__tests__/tokenQuoteSummary.ui.test.tsx && node scripts/harness/kst-guard.mjs && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run lint
