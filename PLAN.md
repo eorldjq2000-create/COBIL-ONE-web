@@ -1,108 +1,114 @@
 ---
-intent: "PGR82-QUOTEEXT: v2 견적·결제 준비 입력에 쿠폰 코드(couponCode)·부가 옵션(addons)·추가 좌석(extraSeats)을 받아 서버가 금액을 계산한다. 서버 플래그 billing.checkout_extended 가 켜지기 전에는 새 필드를 400 으로 거부한다(화면 전환은 PGR88). 쿠폰 사용 기록은 결제 확정(PGR83)에서 한다"
+intent: "PGR88A-SETTINGS: 운영자가 관리자 앱에서 v2 결제 확장 플래그(billing.checkout_extended, 참/거짓)와 추가 좌석 단가(billing.extra_seat_price, 정수)를 감사 기록과 함께 켜고 끌 수 있게 하고, v2 견적·결제 준비에서 쿠폰 코드를 넣은 요청에 사용자별 분당 10회 제한을 건다(옛 Firestore 경로 checkCouponRateLimit 과 같은 기준). 화면 전환은 PGR88B"
 risk: high
-base: "62592145"
+base: "db59c2dc"
 owns:
-  - src/server/billing/schemas.ts
-  - src/server/billing/types.ts
-  - src/server/billing/quote.ts
-  - src/server/billing/quoteExtras.ts
-  - src/server/billing/quoteExtras.test.ts
-  - tests/pg/pgr82_quote_extended.test.ts
-  - REPORT_PGR82-QUOTEEXT.md
-owns_source: "클로드 조사(rebuild/pgr35-all HEAD 39dcd9bb, 사실 원문 A:/lanes/_drafts/PGR82-QUOTEEXT/FACTS.md) + PGR81 계약의 couponStore.ts. calculateQuote 호출부는 src/app/api/v2/billing/quote/route.ts:10, src/server/billing/payments/prepare.ts:50, src/server/billing/autopay/renewal.ts:72 셋이고 셋 다 고치지 않는다(새 필드는 선택이라 기존 입력 그대로 통과). quoteInputSchema 사용처는 payments/schemas.ts:4(preparePaymentSchema 가 같은 객체), v2/billing/quote/route.ts:7. 출력 전체 toEqual 단언은 tests/pg/w4_b_quote.test.ts:46 하나(키 9개) — 새 출력 키는 값이 있을 때만 넣는다. 변조 필드 거부 시험 w4_b_quote.test.ts:82 는 price_krw·amount·discount 키라 새 키와 겹치지 않는다. 줄 수 quote.ts 109, schemas.ts 36, types.ts 71."
-tests_checked: "지킬 시험(단언 변경 금지): tests/pg/w4_b_quote.test.ts, tests/pg/w4_b_http.test.ts, tests/pg/pgr64_module_quote.test.ts, tests/pg/pgr65a_module_purchase.test.ts, tests/pg/pgr65a_module_access.test.ts, tests/pg/pgr79_supersede.test.ts, tests/pg/w4_bs1_payment.test.ts, tests/pg/w4_bs1_webhook.test.ts, tests/pg/w4_bs2_autopay_renewal.test.ts, tests/pg/w4_bs2_reconcile.test.ts, tests/pg/w4_bs2_refund.test.ts, tests/pg/w4_bs2_refund_fix.test.ts, tests/pg/w4_bs2_refund_reconcile.test.ts, tests/pg/pgr81_coupon_store.test.ts."
-verify: npx tsc --noEmit -p . && npm run typecheck:strict && npx vitest run src/server/billing && npx vitest run -c vitest.pg.config.mts tests/pg/pgr82_quote_extended.test.ts tests/pg/w4_b_quote.test.ts tests/pg/w4_b_http.test.ts tests/pg/pgr64_module_quote.test.ts tests/pg/pgr65a_module_purchase.test.ts tests/pg/pgr65a_module_access.test.ts tests/pg/pgr79_supersede.test.ts tests/pg/w4_bs1_payment.test.ts tests/pg/w4_bs1_webhook.test.ts tests/pg/w4_bs2_autopay_renewal.test.ts tests/pg/w4_bs2_reconcile.test.ts tests/pg/w4_bs2_refund.test.ts tests/pg/w4_bs2_refund_fix.test.ts tests/pg/w4_bs2_refund_reconcile.test.ts tests/pg/pgr81_coupon_store.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && node scripts/harness/kst-guard.mjs && npm run lint
+  - db/migrations/0067_platform_setting_flags.sql
+  - apps/admin/src/server/platformSettings.ts
+  - apps/admin/src/app/api/v2/operator/platform-settings/route.ts
+  - src/server/billing/coupons/couponRateLimit.ts
+  - src/app/api/v2/billing/quote/route.ts
+  - src/app/api/v2/billing/payments/prepare/route.ts
+  - tests/pg/pgr88a_settings_ratelimit.test.ts
+  - REPORT_PGR88A-SETTINGS.md
+owns_source:
+  - db/migrations/0062_token_purchase.sql
+  - apps/admin/src/server/platformSettings.ts
+  - apps/admin/src/app/api/v2/operator/platform-settings/route.ts
+  - src/app/api/v2/billing/quote/route.ts
+  - src/app/api/v2/billing/payments/prepare/route.ts
+  - src/server/http/defineRoute.ts
+  - src/lib/rateLimit.ts
+tests_checked:
+  - "operator_set_platform_setting 을 단언하는 시험은 tests/pg/pgr60_platform_setting.test.ts(P3 :84-95 '\"10\"' 문자열 거부, P4 :97-105 모르는 키 거부, R2 :170-176 settings 키별 toEqual, R3 :178-186 라우트 400)와 tests/pg/pgr64_billing_settings.test.ts(S1~S6, S5 :105-118 addon 가격 키 거부) — 둘 다 verify 에 넣어 수정 없이 통과해야 한다. 관리자 화면 시험 apps/admin/src/components/settings/__tests__/modulePriceSection.ui.test.tsx·tokenCostSection.ui.test.tsx 는 fetch 를 흉내 내므로 GET 응답에 새 최상위 키가 생겨도 영향 없음(그래도 verify 에 넣는다). 견적·결제 준비 라우트를 부르는 시험 w4_b_quote·w4_bs1_payment·pgr64_module_quote·pgr65a_module_purchase·pgr82_quote_extended 도 verify 에 넣는다"
+verify: npx tsc --noEmit -p . && npx tsc --noEmit -p apps/admin/tsconfig.json && npm run typecheck:strict && npx vitest run src/server/billing apps/admin/src/components/settings && npx vitest run -c vitest.pg.config.mts tests/pg/pgr88a_settings_ratelimit.test.ts tests/pg/pgr60_platform_setting.test.ts tests/pg/pgr64_billing_settings.test.ts tests/pg/pgr82_quote_extended.test.ts tests/pg/w4_b_quote.test.ts tests/pg/w4_bs1_payment.test.ts tests/pg/pgr64_module_quote.test.ts tests/pg/pgr65a_module_purchase.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && node scripts/harness/firebase-ratchet.mjs && npm run lint
 attempt: 1
 open:
   - none
 ---
 
-# PGR82-QUOTEEXT v2 견적에 쿠폰·부가 옵션·추가 좌석 (v2 결제 쿠폰 조각 ③)
+# PGR88A-SETTINGS — 결제 확장 플래그·좌석 단가 운영자 설정 + v2 쿠폰 요청 제한
 
-## 확정 사실 (클로드 조사 끝 — 다시 조사하지 마라)
-- `quoteInputSchema`(schemas.ts:4-17)는 `.strict()` + `.refine` 이다. 지금은 couponCode·addons·extraSeats 를 모르는 키로 400 `VALIDATION_ERROR`(defineRoute.ts:58-62) 처리한다. 스키마에 넣으면 허용되므로 **플래그 거부는 calculateQuote 안에서** 한다. `preparePaymentSchema`(payments/schemas.ts:4)는 같은 객체라 결제 준비도 자동으로 새 필드를 받는다.
-- `calculateQuote`(quote.ts:7-108): :32-37 좌석 수를 plan features `maxStaff`/`minStaff` 로만 검사, :46-57 모듈 분기(금액에 좌석 미사용), :58-65 플랜 분기, :88-90 세금 = `amountKrw * basisPoints / 10000n`(내림), :92-94 `recurringTotalKrw`(모듈 있을 때만), :96-108 반환.
-- `quote_snapshot` 은 QuoteOutput 전체 JSON(prepare.ts:111)이다. 새 출력 필드는 스냅샷에 자동으로 실린다. 결제 확정(PGR83)이 스냅샷의 `couponId`·`listAmountKrw`·`discountKrw` 로 `redeemCoupon` 을 부른다.
-- 갱신(renewal.ts:72-95)은 `recurringTotalKrw` 와 비교한다. 그래서 **`recurringTotalKrw` 에는 쿠폰 할인을 빼지 않는다**(정가 기준). 부가 옵션·추가 좌석 금액은 넣는다(갱신 유지는 PGR84).
-- 부가 옵션: `ADDON_CATALOG`(src/lib/subscription/moduleCatalog.ts:31, `ADDON_IDS` :64)의 `addon_hometax`(회사당 월 40,000원, unit COMPANY) · `addon_bank`(계좌당 월 7,000원, unit ACCOUNT). 둘 다 `sellable:false` 라 `calculateModuleQuote` 에 넣으면 `MODULE_NOT_FOR_SALE` 이다 → 모듈 목록에 넣지 말고 따로 계산한다. 가격 덮어쓰기는 모듈과 같은 키 `billing.module_price_<id>`(modulePrices.ts:10-23 과 같은 읽기·범위 규칙, 범위 밖이면 카탈로그 가격).
-- 추가 좌석: 사장님 결정 (a) 기본값 C — **회사 전체 좌석 하나**. 한도 = plan `maxStaff` + extraSeats. 단가는 플랫폼 설정 `billing.extra_seat_price`(정수 1~10,000,000). 설정이 없으면 판매하지 않는다(옛 규칙: 단가 0 이면 409 `EXTRA_SEATS_NOT_FOR_SALE`, seatPurchase.ts). 단가는 사장님이 정할 사업 값이라 이번에 기본값을 넣지 않는다.
-- 배정 인원 수: seats.ts 와 같은 조건 `SELECT COUNT(*)::int FROM app.seat_assignment WHERE company_id=$1 AND subscription_id=$2 AND cancelled_at IS NULL AND assigned_at <= clock_timestamp() AND (released_at IS NULL OR released_at > clock_timestamp())`. 구독은 `SELECT id FROM app.subscription WHERE company_id=$1 AND status='ACTIVE' AND cancelled_at IS NULL ORDER BY starts_on DESC LIMIT 1`(견적은 잠그지 않는다 — `FOR UPDATE` 금지). **ACTIVE 구독이 없으면 배정 인원은 0** 으로 보고 오류를 내지 않는다(첫 가입 견적).
-- 쿠폰 계산: PGR81 의 `evaluateCoupon(db, { code, baseAmount, selectedModules, modulePrices })`(src/server/billing/coupons/couponStore.ts). 회사 컨텍스트(`app.current_company_id()`)가 필요하다 — 라우트의 defineRoute 가 `app.begin_request` 를 이미 부른 트랜잭션 안이다. 오류 정규화는 `normalizeCouponError`(src/lib/billing/coupons/couponErrorNormalize.ts:13-31: NOT_FOUND·EXPIRED·INACTIVE·NOT_STARTED 를 `COUPON_INVALID` 하나로, status 기본 400).
-- `HttpError(status, code, message)`(src/server/http/errors.ts:1-7).
-- 줄 수 상한 200(line-guard 기준선 0). 새 로직은 `quoteExtras.ts` 로 뺀다.
+## 확정 사실 (원문 A:/lanes/_drafts/PGR88-UISWITCH/FACTS.md §4·§5, 줄 번호는 rebuild/pgr35-all 62592145 기준)
 
-## §0 할 일 1번: 실패하는 시험부터
-`tests/pg/pgr82_quote_extended.test.ts` 를 새로 만든다. 준비부는 `tests/pg/pgr64_module_quote.test.ts:1-30`(initTestDb·createTestToken·makeReq, HTTP 경유)을 따르고 `initTestDb('pgr82_quote')`. 견적은 `POST` from `@/app/api/v2/billing/quote/route`, 결제 준비는 `POST` from `@/app/api/v2/billing/payments/prepare/route`(Idempotency-Key 헤더 필요)로 부른다. 회사 A 결제 기초는 `seedBillingForCompany`(tests/pg/fixtures/bs1_payment_fixture.ts:20, plan `maxStaff:10`)로 넣고, 결제 준비 환경값은 같은 파일 `TEST_ENV`(:13)를 tests/pg/w4_bs1_payment.test.ts 와 같은 방식으로 적용하고, 결제 준비 라우트는 `payment:create` 권한이 필요하므로 beforeAll 에서 `grantPayment(admin, env.seed.companyAId, env.seed.memberAId)`(같은 파일 :49)를 부른다. 요청은 `pgr3_0_fixture.ts:147` 의 `makeReq`(객체 인자, pgr64_module_quote.test.ts:27 과 같은 형태)만 쓴다 — bs1_payment_fixture.ts:155 의 `makeReq` 는 import 하지 않는다. 플랫폼 설정·쿠폰·좌석 배정은 postgres adminClient 로 직접 INSERT 한다(`INSERT INTO app.platform_setting (setting_key, value) VALUES ($1, $2::jsonb) ON CONFLICT (setting_key) DO UPDATE SET value = excluded.value`, 쿠폰은 PGR81 시험과 같은 `app.platform_coupon` INSERT, 좌석 배정은 tests/pg/w4_b_rights.test.ts:46 의 INSERT). 모듈 견적 입력은 `{ planVersionId, seats: 1, startsOn, endsOn, modules: ['core'] }`(날짜는 w4_b_quote.test.ts 와 같은 값). 기대 금액은 시험 안에서 `core` 가격(`getModulePrices` 기본값)으로 계산해 단언한다. §1~§3 전에 돌려 실패를 보고서에 적는다.
+- 쓰기 함수 `app.operator_set_platform_setting(uuid,text,jsonb)` 최신 정의는 db/migrations/0062_token_purchase.sql:305-375. :318-320 이 `jsonb_typeof(p_value) <> 'number'` 면 모든 키를 거부하고(불리언 불가), :322-324 정수 검사, :326-352 키 화이트리스트(나머지 `else` → `INVALID_REQUEST`), :354-359 upsert, :361-363 `record_operator_audit(..., 'PLATFORM_SETTING_SET', true)`, :368-369 `revoke all ... from public; grant execute ... to cobil_admin`. 그래서 지금은 `billing.checkout_extended`·`billing.extra_seat_price` 를 운영자가 설정할 수 없다.
+- PGR82 는 `billing.checkout_extended` 를 `app.platform_setting_get` 값이 `true`(jsonb 불리언)일 때만 켠 것으로 보고, `billing.extra_seat_price` 는 정수 1~10,000,000 일 때만 판매가로 본다(quoteExtras.ts).
+- 관리자 앱: apps/admin/src/server/platformSettings.ts:6-10 `PLATFORM_SETTING_DEFAULTS: Record<string, number>`, :12-18 범위, :20-38 `getPlatformSettings`(정수·범위 안만 값 인정 :31), :40-66 `setPlatformSetting(session, key, value: number)` → SQL 함수 호출(`JSON.stringify(value)` :51) 과 오류 매핑. 라우트 apps/admin/src/app/api/v2/operator/platform-settings/route.ts:16-21 본문 스키마 `key: z.enum(숫자 키)`, `value: z.number().int()`, `.strict()`; PUT :36-59 는 :46-49 범위 검사 뒤 `setPlatformSetting`.
+- v2 라우트: src/app/api/v2/billing/quote/route.ts:5-12, src/app/api/v2/billing/payments/prepare/route.ts:5-14 둘 다 `defineRoute`. 두 라우트 모두 POST 라 Idempotency-Key 가 필수다(defineRoute.ts:39-41). `beforeTx` 는 인증·권한·멱등 재요청 확인을 마친 뒤, 본 트랜잭션 밖에서 부른다(defineRoute.ts:115-141) — 같은 키 재요청은 :136 에서 캐시 응답으로 끝나 `beforeTx` 를 부르지 않는다. 외부 저장소(레디스) 호출은 이 자리에서 하라는 주석이 :116 에 있다.
+- 레이트리밋 유틸: src/lib/rateLimit.ts:52-88 `checkRateLimit(key, limit, windowSec)` — Upstash 가 없으면 비운영은 프로세스 메모리(:33-50, `clearInMemoryStore` :29), 운영(`VERCEL_ENV==='production'`)은 거부(:60-64, :83-85). 옛 쿠폰 제한은 src/lib/billing/coupons/couponErrorNormalize.ts:33-36 `checkRateLimit('portone_coupon_limit_'+uid, 10, 60)`, 거부 응답은 429 `TOO_MANY_REQUESTS` `'요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'`(coupon-preview/route.ts:31-37).
+- 쿠폰이 있는 요청만 handler 안(트랜잭션 안)에서 레디스를 한 번 부른다 — 트랜잭션이 그만큼 길어지지만 쿠폰 요청에 한정된다(ponytail: 느려지면 defineRoute 에 조건부 beforeTx 를 따로 계약).
+- `HttpError(status, code, message)` 는 src/server/http/errors.ts:1-11, defineRoute.ts:169-171 이 그대로 응답으로 바꾼다.
 
-| 이름 | 준비·호출 | 기대 |
+## 할 일
+
+### §0 실패하는 시험 먼저
+
+`tests/pg/pgr88a_settings_ratelimit.test.ts` 를 새로 만든다. 운영자 준비부는 tests/pg/pgr60_platform_setting.test.ts:11-31(initTestDb·adminClient·`ALTER ROLE cobil_admin LOGIN`·`setAdminPool`·`seedPlatformOperators`·TOTP·`complete_operator_mfa`)과 :43-47 `makeOpReq` 를 그대로 따른다(AI 정책·outbound 흉내는 빼도 된다). 견적·결제 준비 준비부는 tests/pg/pgr82_quote_extended.test.ts 의 beforeAll(`seedBillingForCompany`·`TEST_ENV`·`grantPayment`·`makeReq`)을 그대로 따른다. `initTestDb('pgr88a_cfg')`. beforeAll 에서 `delete process.env.UPSTASH_REDIS_REST_URL; delete process.env.UPSTASH_REDIS_REST_TOKEN; delete process.env.VERCEL_ENV;`, beforeEach 에서 `clearInMemoryStore()`(from '@/lib/rateLimit').
+
+| 시험 이름 | 입력 | 기대 |
 |---|---|---|
-| Q1 `'플래그가 꺼져 있으면 새 필드 셋 다 400 CHECKOUT_FIELD_NOT_ENABLED'` | 설정 없음. couponCode / addons / extraSeats 를 하나씩 넣어 견적 3번, 결제 준비 1번(couponCode) | 넷 다 400, `error.code='CHECKOUT_FIELD_NOT_ENABLED'`; 결제 준비 뒤 adminClient `SELECT count(*)::int FROM app.payment WHERE company_id=$1` 이 호출 전과 같음 |
-| Q2 `'플래그가 켜지면 은행 2계좌는 14000 이 더해진다'` | `billing.checkout_extended=true` → `addons: { addon_bank: 2 }` | 200, `amountKrw = core + 14000`, `taxAmountKrw = floor(amount*세율)`, `recurringTotalKrw` 도 14000 포함, 본문 `addons` = `{ addon_bank: 2 }` |
-| Q3 `'홈택스는 1 만, 은행은 1~50 만 받는다'` | `addon_hometax: 2` / `addon_bank: 0` / `addon_bank: 51` / `addons: { addon_x: 1 }` | 넷 다 400 `VALIDATION_ERROR` |
-| Q4 `'부가 옵션 가격은 billing.module_price_<id> 설정을 따른다'` | `billing.module_price_addon_bank=9000` → `addon_bank: 2`; 그다음 설정을 `-1` 로 → 같은 견적 | 첫 `core + 18000`, 두 번째 카탈로그 가격 `core + 14000` |
-| Q5 `'추가 좌석 단가 설정이 없으면 409 EXTRA_SEATS_NOT_FOR_SALE'` | 플래그만 켬 → `extraSeats: 3` | 409, `EXTRA_SEATS_NOT_FOR_SALE` |
-| Q6 `'추가 좌석 3 은 단가 5000 으로 15000, 좌석 한도는 maxStaff+3'` | `billing.extra_seat_price=5000` → `extraSeats: 3, seats: 13` / `extraSeats: 3, seats: 14` | 첫 200, `amountKrw = core + 15000`, 본문 `extraSeats=3`; 두 번째 400 `QUOTE_UNAVAILABLE` |
-| Q7 `'배정 인원보다 한도가 작아지면 409 SEAT_BELOW_ASSIGNED'` | 회사 A 구독에 좌석 배정 12건 INSERT → `extraSeats: 1`(한도 11) | 409, `SEAT_BELOW_ASSIGNED` |
-| Q8 `'정률 10% 쿠폰은 목록가에서 할인하고 세금은 할인 뒤 금액에, 정가 갱신액은 할인 없이'` | PERCENTAGE 10 쿠폰 `TEN10`(modules `'{}'` = 전체 대상) → `couponCode: 'ten10', addons: { addon_bank: 1 }` | 200, `listAmountKrw = core + 7000`, `discountKrw = floor(list*0.1)`, `amountKrw = list - discount`, `taxAmountKrw = floor(amount*세율)`, `recurringTotalKrw = list + floor(list*세율)`, `couponCode='TEN10'`, `couponId` = 그 쿠폰 id |
-| Q9 `'없는 쿠폰과 만료 쿠폰은 같은 400 COUPON_INVALID 본문'` | `couponCode: 'NOPE999'` / valid_to 어제인 쿠폰 코드 | 둘 다 400, `error.code='COUPON_INVALID'`, 두 응답 본문 JSON 이 같다 |
-| Q10 `'모듈 한정 쿠폰이 선택 모듈과 안 맞으면 400 COUPON_MODULE_NOT_ELIGIBLE'` | modules `['hr']` 쿠폰 → 견적 modules `['core']` | 400, `COUPON_MODULE_NOT_ELIGIBLE` |
-| Q11 `'모듈 없는 플랜 견적에 모듈 한정 쿠폰은 400 COUPON_MODULE_NOT_ELIGIBLE'` | 같은 쿠폰 → modules 없는 견적 | 400, `COUPON_MODULE_NOT_ELIGIBLE` |
-| Q12 `'정액 쿠폰이 금액 이상이면 400 FINAL_AMOUNT_ZERO_OR_LESS'` | FIXED_AMOUNT 10,000,000 쿠폰 | 400, `FINAL_AMOUNT_ZERO_OR_LESS` |
-| Q13 `'일할 견적에 새 필드를 넣으면 400 QUOTE_UNAVAILABLE'` | 플래그 켬 → `prorate: true, couponCode: 'TEN10'` | 400, `QUOTE_UNAVAILABLE` |
-| Q14 `'결제 준비는 할인된 총액으로 결제를 만들고 스냅샷에 쿠폰을 싣되 사용 기록은 만들지 않는다'` | Q8 입력으로 결제 준비 | 201; adminClient: payment `amount_krw` = 견적 `totalKrw`, `quote_snapshot->>'couponId'` = 쿠폰 id, `quote_snapshot->>'discountKrw'` = 할인액; `app.coupon_redemption` 0행, 쿠폰 `current_uses=0` |
-| Q16 `'ACTIVE 구독이 없는 회사의 추가 좌석 견적은 배정 0 으로 계산'` | 회사 B 에 `bs1_payment_fixture.ts:29` 와 같은 plan_version(`'{"maxStaff":10}'`, price_krw 100000)만 INSERT 하고 구독은 넣지 않는다. 플래그·`billing.extra_seat_price=5000` → 회사 B 사용자 토큰으로 modules 없는 견적 `extraSeats: 2` | 200, `amountKrw = '110000'`, `extraSeats=2` |
-| Q17 `'모듈 없는 플랜 견적에 쿠폰을 쓰면 recurringTotalKrw 는 할인 전 정가로 실린다'` | FIXED_AMOUNT 10000 쿠폰 `FLAT10K`(modules `'{}'`) → 회사 A `bs1_payment_fixture.ts` 의 `QUOTE_INPUT`(modules 없음) + `couponCode: 'flat10k'` | 200, `listAmountKrw='100000'`, `discountKrw='10000'`, `amountKrw='90000'`, `recurringTotalKrw = String(100000 + floor(100000*세율))`; 본문에 `modules` 키 없음 |
-| Q15 `'새 필드가 없으면 출력 키는 그대로'` | 플래그 켬 → 새 필드 없는 모듈 견적 | 본문 키 집합에 `couponCode`·`couponId`·`listAmountKrw`·`discountKrw`·`addons`·`extraSeats` 없음 |
+| A1 `'운영자가 결제 확장 플래그를 켜고 끈다'` | `SELECT app.operator_set_platform_setting($1,'billing.checkout_extended','true'::jsonb)` 뒤 `'false'::jsonb` | 각각 뒤 `platform_setting_get('billing.checkout_extended')` 가 `true`, `false` |
+| A2 `'플래그에 숫자·문자열은 거부'` | 값 `'1'`, `'"true"'`, `'null'` | 셋 다 `INVALID_REQUEST`, 값 그대로 |
+| A3 `'추가 좌석 단가는 정수 1~10,000,000'` | `'5000'` 허용 → get 5000; `'0'`, `'10000001'`, `'2.5'`, `'true'` | 거부 넷 다 `INVALID_REQUEST`, 값 5000 그대로 |
+| A4 `'기존 숫자 키에 불리언은 거부'` | `token_cost.ai_execute`·`billing.module_price_scm` 에 `'true'` | 둘 다 `INVALID_REQUEST` |
+| A5 `'설정할 때마다 감사 기록이 남는다'` | 이 시험 안에서 직접: 전 건수 → `operator_set_platform_setting(..,'billing.checkout_extended','true')` → `(..,'billing.extra_seat_price','6000')` → 후 건수. 건수는 `SELECT count(*)::int FROM app.operator_audit WHERE action='PLATFORM_SETTING_SET'`(표는 db/migrations/0035_operator_audit.sql:2-9 `app.operator_audit`, 열 이름은 그 정의대로; 0034 의 `operator_audit_event` 아님) | 정확히 2 증가 |
+| A6 `'관리자 라우트로 플래그와 단가를 설정하고 조회'` | `PUT {key:'billing.checkout_extended', value:true}`, `PUT {key:'billing.extra_seat_price', value:5000}`, `GET` | PUT 둘 다 200; GET `body.flags['billing.checkout_extended']` `toEqual({ value: true, default: false })`, `body.settings['billing.extra_seat_price']` `toEqual({ value: 5000, default: 0 })` |
+| A7 `'관리자 라우트 본문 형 검사'` | `PUT {key:'billing.checkout_extended', value:1}`, `{key:'token_cost.ai_execute', value:true}`, `{key:'billing.extra_seat_price', value:0}`, `{key:'billing.checkout_extended', value:true, extra:1}` | 넷 다 400 `INVALID_REQUEST`, DB 값 그대로 |
+| B1 `'운영자가 켠 플래그로 쿠폰 견적이 열린다'` | A6 뒤(라우트로 켬) 회사 A 에 PGR82 시험과 같은 쿠폰 INSERT, 견적 `couponCode` | 200(`CHECKOUT_FIELD_NOT_ENABLED` 아님), `discountKrw` 있음 |
+| B2 `'쿠폰 견적은 사용자별 분당 10회, 11번째는 429'` | 플래그 켬, 없는 코드 `'NOPE999'` 로 견적 11번(매번 다른 Idempotency-Key) | 1~10번은 400 `COUPON_INVALID`, 11번째 429, `error.code='TOO_MANY_REQUESTS'`, `error.message='요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'` |
+| B3 `'쿠폰 없는 견적은 제한하지 않는다'` | 이 시험 안에서 `exhaust()`(없는 코드 견적 10번, 매번 새 키 — 파일 상단 도우미) 뒤 같은 사용자의 쿠폰 없는 견적 3번 | 셋 다 200 |
+| B4 `'제한에 걸린 결제 준비는 결제 행을 만들지 않는다'` | 이 시험 안에서 `exhaust()` 뒤 결제 준비 `couponCode:'NOPE999'` | 429, 호출 전후 `SELECT count(*)::int FROM app.payment WHERE company_id=$1` 같음 |
+| B5 `'성공해 캐시된 멱등키 재요청은 횟수를 쓰지 않는다'` | 유효 쿠폰 견적 1번(키 K, 200) → 같은 키 K·같은 본문 15번 | 16번 모두 200(재요청은 캐시 응답이라 handler 를 타지 않는다) |
+| B6 `'실패한 요청은 같은 키로 다시 보내도 횟수를 쓴다'` | 없는 코드 견적을 같은 키 K2 로 11번 | 1~10번 400 `COUPON_INVALID`, 11번째 429(실패는 롤백돼 캐시가 없다 — 쿠폰 코드 대입 방지 의도) |
 
-## §1 `schemas.ts` · `types.ts`
-- `quoteInputSchema` 의 `.object({...})` 안에 아래 세 줄을 더한다(`.strict()`·`.refine` 은 그대로).
+§1~§3 전에 돌려 실패를 보고서에 적는다.
+
+### §1 `db/migrations/0067_platform_setting_flags.sql`
+
+`app.operator_set_platform_setting(uuid,text,jsonb)` 를 0062:305-369 를 그대로 복사해 `create or replace` 로 재정의하되 다음만 바꾼다:
+1. `set search_path = pg_catalog, app, pg_temp`.
+2. 운영자 확인(:311-316) 바로 뒤에 `if p_key = 'billing.checkout_extended' then if jsonb_typeof(p_value) <> 'boolean' then raise ... 'INVALID_REQUEST'; end if;` 를 두고, 그 `else` 안에 기존 숫자 검사(:318-324)와 키 화이트리스트(:326-352)를 그대로 넣는다.
+3. 화이트리스트에 `elsif p_key = 'billing.extra_seat_price' then if (p_value::text::numeric < 1) or (p_value::text::numeric > 10000000) then raise ... 'INVALID_REQUEST'; end if;` 를 `billing.token_max_quantity` 분기 뒤에 더한다.
+4. upsert·감사·반환(:354-366)은 그대로. 끝에 `revoke all ... from public; grant execute ... to cobil_admin;` 를 명시한다.
+
+### §2 관리자 앱
+
+`apps/admin/src/server/platformSettings.ts`:
+- `PLATFORM_SETTING_DEFAULTS` 에 `'billing.extra_seat_price': 0` 을, `PLATFORM_SETTING_RANGES` 에 `'billing.extra_seat_price': { min: 1, max: 10000000 }` 를 더한다(0 = 미판매 표시용 기본값).
+- `export const PLATFORM_FLAG_DEFAULTS: Record<string, boolean> = { 'billing.checkout_extended': false };`
+- `getPlatformSettings` 반환에 `flags: Record<string, { value: boolean | null; default: boolean }>` 를 더한다(`typeof v === 'boolean' ? v : null`). 기존 `settings` 는 그대로.
+- `setPlatformSetting` 의 `value` 형을 `number | boolean` 으로 넓힌다(본문 그대로, 반환 형도 같이).
+
+`apps/admin/src/app/api/v2/operator/platform-settings/route.ts`:
+- `putBodySchema` 를 `z.union([ z.object({ key: z.enum(숫자 키), value: z.number().int() }).strict(), z.object({ key: z.enum(Object.keys(PLATFORM_FLAG_DEFAULTS) as [string, ...string[]]), value: z.boolean() }).strict() ])` 로 바꾼다.
+- 범위 검사(:46-49)는 `PLATFORM_SETTING_RANGES[key]` 조회까지 통째로 `if (typeof value === 'number') { ... }` 안에 넣는다(불리언 키는 범위 표에 없어 밖에 두면 400 이 된다).
+
+### §3 v2 쿠폰 요청 제한
+
+새 파일 `src/server/billing/coupons/couponRateLimit.ts`:
 ```ts
-    couponCode: z.string().trim().min(3).max(30).regex(/^[A-Za-z0-9_-]+$/).optional(),
-    addons: z.object({ addon_hometax: z.literal(1).optional(), addon_bank: z.number().int().min(1).max(50).optional() }).strict().optional(),
-    extraSeats: z.number().int().min(1).max(500).optional(),
+import { checkRateLimit } from '@/lib/rateLimit';
+import { HttpError } from '@/server/http/errors';
+export const COUPON_RATE_LIMIT = 10;
+export const COUPON_RATE_WINDOW_SEC = 60;
+export async function assertCouponRateLimit(ctx: { authUser: { id: string }; input: { couponCode?: string } }): Promise<void> {
+  if (ctx.input?.couponCode === undefined) return;
+  const r = await checkRateLimit(`v2_coupon_limit_${ctx.authUser.id}`, COUPON_RATE_LIMIT, COUPON_RATE_WINDOW_SEC);
+  if (!r.success) throw new HttpError(429, 'TOO_MANY_REQUESTS', '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.');
+}
 ```
-- `QuoteInput`(types.ts:20-27)에 `couponCode?: string; addons?: QuoteAddons; extraSeats?: number;` 를, `export interface QuoteAddons { addon_hometax?: 1; addon_bank?: number }` 를 더한다.
-- `QuoteOutput`(types.ts:29-42)에 `listAmountKrw?: string; discountKrw?: string; couponCode?: string; couponId?: string; addons?: QuoteAddons; extraSeats?: number;` 를 더한다.
+quote/route.ts:9-11 과 payments/prepare/route.ts:23-24 의 `handler` 첫 줄에 `await assertCouponRateLimit(ctx);` 를 더한다(prepare 는 화살표 식 본문을 블록으로 바꿔 `{ await assertCouponRateLimit(ctx); return preparePayment(...); }`). 다른 필드 그대로. `beforeTx` 를 쓰지 않는 이유: `beforeTx` 가 있으면 쿠폰 없는 요청까지 전부 `withHookSession`(defineRoute.ts:165, :181-197 — advisory lock, 트랜잭션 2번, `client.release(true)` 로 연결 폐기)으로 가서 일반 견적이 느려진다. handler 는 멱등 캐시 확인(defineRoute.ts:145-147) 뒤에 돌므로 성공해 캐시된 재요청은 횟수를 쓰지 않고, 레디스 횟수는 트랜잭션 롤백과 무관하게 남아 실패 요청도 센다(B5·B6).
 
-## §2 새 파일 `src/server/billing/quoteExtras.ts`
-아래 6개만 export 한다. 모든 금액은 `bigint`.
-1. `export const CHECKOUT_EXTENDED_KEY = 'billing.checkout_extended'`, `export const EXTRA_SEAT_PRICE_KEY = 'billing.extra_seat_price'`.
-2. `export function hasExtendedFields(input: QuoteInput): boolean` — `couponCode !== undefined || addons !== undefined || extraSeats !== undefined`.
-3. `export async function assertExtendedAllowed(client: PoolClient, input: QuoteInput): Promise<void>` — 새 필드가 없으면 바로 끝. 있으면 `SELECT app.platform_setting_get($1) AS v` 의 `v === true` 가 아니면 `throw new HttpError(400, 'CHECKOUT_FIELD_NOT_ENABLED', '아직 사용할 수 없는 결제 항목입니다')`. 켜져 있어도 `input.prorate === true` 면 `throw new HttpError(400, 'QUOTE_UNAVAILABLE', '일할 결제에는 아직 쓸 수 없는 항목입니다')`.
-4. `export async function priceAddons(client: PoolClient, addons: QuoteAddons | undefined): Promise<bigint>` — 없으면 0n. 키마다 단가 = `billing.module_price_<id>` 설정값(정수이고 0 이상 `MODULE_PRICE_MAX` 이하일 때, modulePrices.ts 와 같은 규칙) 아니면 `ADDON_CATALOG.find((a) => a.id === id)!.price`(ADDON_CATALOG 는 배열이다, moduleCatalog.ts:31). 홈택스는 단가 × 1, 은행은 단가 × 수량.
-5. `export async function priceExtraSeats(client: PoolClient, companyId: string, extraSeats: number | undefined, maxStaff: number | null, perSeatPlan: boolean): Promise<bigint>` — 없으면 0n. `maxStaff === null` 이면 `throw new HttpError(400, 'QUOTE_UNAVAILABLE', '좌석 제한이 없는 요금제입니다')`. `perSeatPlan` 이면(좌석 수로 이미 과금하는 플랜, quote.ts:58-65 의 per_seat_price_krw·perSeatPriceKrw·`pricing_model==='PER_SEAT'` 조건과 같은 판정) 이중 과금을 막기 위해 `throw new HttpError(400, 'QUOTE_UNAVAILABLE', '좌석당 요금제에는 추가 좌석을 살 수 없습니다')`. 단가 설정이 정수 1~10,000,000 이 아니면 `throw new HttpError(409, 'EXTRA_SEATS_NOT_FOR_SALE', '추가 좌석을 판매하지 않습니다')`. 회사 최신 ACTIVE 구독의 배정 인원(확정 사실의 SQL)이 `maxStaff + extraSeats` 보다 크면 `throw new HttpError(409, 'SEAT_BELOW_ASSIGNED', '배정된 인원보다 좌석을 줄일 수 없습니다')`. 반환 단가 × extraSeats.
-6. `export async function applyCoupon(client: PoolClient, code: string, listAmountKrw: bigint, modules: string[] | undefined): Promise<{ couponCode: string; couponId: string; discountKrw: bigint }>` — `evaluateCoupon(client, { code, baseAmount: Number(listAmountKrw), selectedModules: Object.fromEntries((modules ?? []).map((m) => [m, true])), modulePrices: await getModulePrices(client) })`. `selectedModules` 는 모듈이 없어도 빈 객체로 넘긴다(Q11). `valid` 가 아니면 `const n = normalizeCouponError({ error: r.errorCode, message: r.errorMessage })`(PGR81 의 evaluateCoupon 반환에 `errorMessage` 가 없으면 couponStore.ts 를 고치지 말고 `message` 없이 넘긴다) 후 `throw new HttpError(n.status, n.error, n.message)`. 성공이면 `couponCode = code.trim().toUpperCase()`, `couponId = r.couponId`, `discountKrw = BigInt(r.discountAmount)`.
+### §4 보고서·커밋
 
-## §3 `quote.ts` 연결 (이 순서 그대로)
-1. :12 parse 바로 뒤에 `await assertExtendedAllowed(client, input);`.
-2. :32-34 좌석 상한 검사를 `input.seats > maxStaff + (input.extraSeats ?? 0)` 로 바꾼다(maxStaff 가 null 이면 지금처럼 검사 안 함). :35-37 minStaff 검사는 그대로.
-3. :46-65 의 기존 금액 계산은 그대로 두고, 그 뒤에 `const extrasKrw = (await priceAddons(client, input.addons)) + (await priceExtraSeats(client, companyId, input.extraSeats, maxStaff, perSeatPlan));`(`perSeatPlan` 은 :58-65 플랜 분기의 좌석당 과금 조건을 모듈 없는 견적에서만 true 로 하는 불리언 — 모듈 견적은 false) → `amountKrw += extrasKrw;` → 모듈 분기면 `recurringAmountKrw = recurringAmountKrw! + extrasKrw;`.
-4. `const listAmountKrw = amountKrw;` → `couponCode` 가 있으면 `const c = await applyCoupon(client, input.couponCode, listAmountKrw, input.modules); amountKrw = listAmountKrw - c.discountKrw;`. 쿠폰은 `recurringAmountKrw` 를 바꾸지 않는다. 쿠폰이 있고 `recurringAmountKrw === null`(모듈 없는 플랜 견적)이면 `recurringAmountKrw = listAmountKrw;` 로 둔다 — 자동갱신(renewal.ts:80)이 `recurringTotalKrw` 가 없으면 할인된 `amount_krw` 를 기준가로 써서 다음 갱신을 가격 인상으로 오판하고 영구 건너뛰기 때문이다(Q17).
-5. 세금(:88-94)은 지금 식 그대로 바뀐 `amountKrw`·`recurringAmountKrw` 에 적용한다.
-6. 반환(:96-108)에 값이 있을 때만 스프레드로 더한다: `...(c ? { listAmountKrw: listAmountKrw.toString(), discountKrw: c.discountKrw.toString(), couponCode: c.couponCode, couponId: c.couponId } : {})`, `...(input.addons && Object.keys(input.addons).length > 0 ? { addons: { ...input.addons } } : {})`, `...(input.extraSeats ? { extraSeats: input.extraSeats } : {})`, `...(!input.modules && c ? { recurringTotalKrw: recurringTotalKrw! } : {})`(모듈 견적은 기존 :106 스프레드가 이미 싣는다).
-- quote.ts 는 200줄 이하를 지킨다.
-
-## §4 단위 시험 `src/server/billing/quoteExtras.test.ts`
-가짜 client `{ query: vi.fn() }` 로:
-- E1 `'hasExtendedFields: 새 필드 하나라도 있으면 true, 없으면 false'`.
-- E2 `'assertExtendedAllowed: 플래그 false 면 CHECKOUT_FIELD_NOT_ENABLED, 새 필드 없으면 query 0회'`.
-- E3 `'priceAddons: 설정 9000 이면 은행 2계좌 18000n, 설정 범위 밖이면 카탈로그 가격'`.
-- E4 `'priceExtraSeats: 단가 설정 없으면 409 EXTRA_SEATS_NOT_FOR_SALE, maxStaff null 이면 400'`.
-
-## §5 범위 밖 (다음 조각 — 이번에 하지 마라)
-- 결제 확정에서 쿠폰 사용 기록·재검증(PGR83), 갱신 때 부가 옵션·좌석 유지와 좌석 한도 기록(PGR83·84), 환불 때 쿠폰 복원(PGR85), 일할 결제에 새 필드(PGR86), 화면 분기 해제·플래그 켜기·쿠폰 입력 레이트리밋(PGR88).
-- **플래그 `billing.checkout_extended` 는 PGR83 이 병합되기 전에 운영에서 켜지 마라** — 켜면 할인은 되는데 사용 기록이 안 남아 한도가 무력화된다. 이번 조각은 설정 행을 만들지 않는다(시험 DB 에서만 INSERT).
-
-## 완료
-- verify 전체 exit 0.
-- `REPORT_PGR82-QUOTEEXT.md`: §0 실패 기록, 각 § 변경 파일:줄, PG 시험 Q1~Q16·단위 E1~E4 결과 숫자, 남은 막음 표(일할+새 필드 400 `QUOTE_UNAVAILABLE` — 기다리는 조각 PGR86, 플래그 기본 꺼짐 — 기다리는 조각 PGR88).
-- 커밋 1개: `feat(billing): PGR82 v2 견적에 쿠폰·부가 옵션·추가 좌석(서버 플래그 뒤)`
+`REPORT_PGR88A-SETTINGS.md`: §0 실패, 시험 이름별 결과, verify 꼬리, 줄 수, 남은 막음 표(관리자 화면 토글·단가 입력 — PGR88B, 옛 경로 키 `portone_coupon_limit_` 과 v2 키가 따로라 전환 기간에는 경로별 10회씩). 커밋: `feat(billing): PGR88A 결제 확장 플래그·좌석 단가 운영자 설정과 v2 쿠폰 요청 제한`.
 
 ## 금지
-- 기존 시험 단언 삭제·완화·skip, 기대값 변경 금지(tests_checked 목록). `tests/pg/w4_b_quote.test.ts:46` 의 출력 키 9개를 바꾸지 마라.
-- `src/server/billing/quote.ts:46-65` 의 기존 금액 식, `modules/moduleQuote.ts`, `payments/prepare.ts`, `autopay/renewal.ts`, 라우트 파일 수정 금지(owns 밖).
-- 부가 옵션을 `calculateModuleQuote` 의 모듈 목록에 넣지 마라. `ADDON_CATALOG` 의 `sellable` 을 바꾸지 마라.
-- 쿠폰 할인을 `recurringTotalKrw` 에 반영하지 마라. 프런트가 보낸 금액·할인액 필드를 받지 마라(스키마에 추가 금지).
-- 추가 좌석 단가에 기본값을 코드로 넣지 마라(설정 없으면 409). 플래그 설정 행을 마이그레이션·시드로 만들지 마라.
-- 새 필드 오류를 503 으로 바꾸지 마라. 플래그 검사를 시험 환경 분기(`NODE_ENV`, `VITEST`)로 건너뛰지 마라.
+
+- `billing.checkout_extended` 를 숫자 1/0 이나 문자열로 저장하게 하지 마라 — PGR82 는 jsonb `true` 만 켠 것으로 본다.
+- 기존 키의 범위·화이트리스트를 넓히거나 빼지 마라(pgr60 P3·P4, pgr64 S3~S5 가 고정한다). addon 가격 키(`billing.module_price_addon_*`)는 이번에도 거부.
+- 감사 기록 실패 시 `AUDIT_UNAVAILABLE` 로 되돌리는 동작을 지우지 마라.
+- 레이트리밋을 `calculateQuote`·`preparePayment` 안에 넣지 마라 — 자동갱신(renewal.ts)도 calculateQuote 를 부른다. `beforeTx` 로 붙이지도 마라(위 이유). `defineRoute.ts` 는 고치지 마라(owns 밖).
+- 쿠폰 없는 요청에 제한을 걸지 마라. 운영에서 레디스가 없을 때 거부하는 `checkRateLimit` 동작(rateLimit.ts:60-64)을 우회하지 마라.
+- 기존 시험 단언을 고치거나 지우거나 skip 하지 마라.
+- 하네스·시험은 포그라운드로만 돌린다. 백그라운드로 띄우고 기다리지 마라. WSL PG 가 꺼져 있으면 `wsl -d Ubuntu -u root -- service postgresql start` 를 포그라운드로 한 번 부르고 다시 돌린다.
