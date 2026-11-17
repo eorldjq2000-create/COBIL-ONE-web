@@ -1,292 +1,108 @@
 ---
-intent: "PGR81-COUPONSTORE: v2 결제 경로(Postgres)용 플랫폼 전역 쿠폰 저장소를 만든다 — 전역 쿠폰 표 app.platform_coupon, 사용 기록 app.coupon_redemption 열 확장, 조회·사용·복원 SECURITY DEFINER 함수 3개, 옛 계산기를 그대로 재사용하는 서버 모듈 couponStore.ts. 견적·결제 연결은 다음 조각(PGR82)이다"
+intent: "PGR82-QUOTEEXT: v2 견적·결제 준비 입력에 쿠폰 코드(couponCode)·부가 옵션(addons)·추가 좌석(extraSeats)을 받아 서버가 금액을 계산한다. 서버 플래그 billing.checkout_extended 가 켜지기 전에는 새 필드를 400 으로 거부한다(화면 전환은 PGR88). 쿠폰 사용 기록은 결제 확정(PGR83)에서 한다"
 risk: high
-base: "39dcd9bb"
+base: "62592145"
 owns:
-  - db/migrations/0065_platform_coupon.sql
-  - src/server/billing/coupons/couponStore.ts
-  - src/server/billing/coupons/couponStore.test.ts
-  - tests/pg/pgr81_coupon_store.test.ts
-  - REPORT_PGR81-COUPONSTORE.md
-owns_source: "클로드 조사(rebuild/pgr35-all HEAD 39dcd9bb, 사실 원문 A:/lanes/_drafts/PGR81-COUPONSTORE/FACTS.md). 마지막 마이그레이션 0064_portal_invite_accept.sql, 0065 비어 있음. app.coupon 과 app.coupon_redemption 은 0001_init.sql:2816-2843 에만 있고 이후 마이그레이션 언급 0건. 전역 데이터 선례는 0055_platform_setting.sql:1-22(회사 열 없는 표, RLS enable, revoke public, SECURITY DEFINER 읽기 함수). SECURITY DEFINER 선례 0064:1-44. 옛 계산기 src/lib/billing/coupons/couponCalculator.ts(142줄, import 는 ./types 하나뿐인 순수 함수). v2 코드(quote.ts, payments/prepare.ts, payments/effects.ts)의 쿠폰 언급 0건이라 이 조각이 바꾸는 기존 함수의 호출부는 없다. 새 파일만 만든다."
-tests_checked: "지킬 시험(단언 변경 금지): tests/pg/sec_hardening.test.ts(모든 app 표 RLS enable 검사 :80-87), tests/pg/pgr4_i_db.test.ts, tests/pg/begin_request.test.ts, tests/pg/pgr80_portal_accept_cobil_app.test.ts, src/lib/billing/coupons/couponCalculator.test.ts, src/lib/billing/coupons/couponCalculator.proration.test.ts, src/lib/billing/coupons/couponCalculator.midtermScope.test.ts."
-verify: npx tsc --noEmit -p . && npm run typecheck:strict && npx vitest run src/server/billing/coupons src/lib/billing/coupons && npx vitest run -c vitest.pg.config.mts tests/pg/pgr81_coupon_store.test.ts tests/pg/sec_hardening.test.ts tests/pg/pgr4_i_db.test.ts tests/pg/begin_request.test.ts tests/pg/pgr80_portal_accept_cobil_app.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && node scripts/harness/firebase-ratchet.mjs && npm run lint
-attempt: 2
-prior_failure:
-  - "1회차: 구현·시험은 다 만들었으나 시험을 백그라운드로 띄우고 기다리다 멈춰 보고서·커밋 없이 끝났다"
-  - "1회차: 새 시험 tests/pg/pgr81_coupon_store.test.ts:29,32 의 매개변수 이름 userId 가 lint 경고(no-restricted-syntax) 2건을 만들어 npm run lint 가 warnings 222 > 220 으로 실패했다"
+  - src/server/billing/schemas.ts
+  - src/server/billing/types.ts
+  - src/server/billing/quote.ts
+  - src/server/billing/quoteExtras.ts
+  - src/server/billing/quoteExtras.test.ts
+  - tests/pg/pgr82_quote_extended.test.ts
+  - REPORT_PGR82-QUOTEEXT.md
+owns_source: "클로드 조사(rebuild/pgr35-all HEAD 39dcd9bb, 사실 원문 A:/lanes/_drafts/PGR82-QUOTEEXT/FACTS.md) + PGR81 계약의 couponStore.ts. calculateQuote 호출부는 src/app/api/v2/billing/quote/route.ts:10, src/server/billing/payments/prepare.ts:50, src/server/billing/autopay/renewal.ts:72 셋이고 셋 다 고치지 않는다(새 필드는 선택이라 기존 입력 그대로 통과). quoteInputSchema 사용처는 payments/schemas.ts:4(preparePaymentSchema 가 같은 객체), v2/billing/quote/route.ts:7. 출력 전체 toEqual 단언은 tests/pg/w4_b_quote.test.ts:46 하나(키 9개) — 새 출력 키는 값이 있을 때만 넣는다. 변조 필드 거부 시험 w4_b_quote.test.ts:82 는 price_krw·amount·discount 키라 새 키와 겹치지 않는다. 줄 수 quote.ts 109, schemas.ts 36, types.ts 71."
+tests_checked: "지킬 시험(단언 변경 금지): tests/pg/w4_b_quote.test.ts, tests/pg/w4_b_http.test.ts, tests/pg/pgr64_module_quote.test.ts, tests/pg/pgr65a_module_purchase.test.ts, tests/pg/pgr65a_module_access.test.ts, tests/pg/pgr79_supersede.test.ts, tests/pg/w4_bs1_payment.test.ts, tests/pg/w4_bs1_webhook.test.ts, tests/pg/w4_bs2_autopay_renewal.test.ts, tests/pg/w4_bs2_reconcile.test.ts, tests/pg/w4_bs2_refund.test.ts, tests/pg/w4_bs2_refund_fix.test.ts, tests/pg/w4_bs2_refund_reconcile.test.ts, tests/pg/pgr81_coupon_store.test.ts."
+verify: npx tsc --noEmit -p . && npm run typecheck:strict && npx vitest run src/server/billing && npx vitest run -c vitest.pg.config.mts tests/pg/pgr82_quote_extended.test.ts tests/pg/w4_b_quote.test.ts tests/pg/w4_b_http.test.ts tests/pg/pgr64_module_quote.test.ts tests/pg/pgr65a_module_purchase.test.ts tests/pg/pgr65a_module_access.test.ts tests/pg/pgr79_supersede.test.ts tests/pg/w4_bs1_payment.test.ts tests/pg/w4_bs1_webhook.test.ts tests/pg/w4_bs2_autopay_renewal.test.ts tests/pg/w4_bs2_reconcile.test.ts tests/pg/w4_bs2_refund.test.ts tests/pg/w4_bs2_refund_fix.test.ts tests/pg/w4_bs2_refund_reconcile.test.ts tests/pg/pgr81_coupon_store.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && node scripts/harness/kst-guard.mjs && npm run lint
+attempt: 1
 open:
   - none
 ---
 
-## 2회차 할 일 (이것만 한다 — 1회차 결과물은 작업 트리에 그대로 있다)
-
-클로드가 1회차 결과를 검수했다: tsc PASS, 단위 33/33, PG `tests/pg/pgr81_coupon_store.test.ts` 18/18, line-guard·error-leak-guard·firebase-ratchet PASS. 남은 것은 아래 셋뿐이다. 0065 마이그레이션·couponStore.ts·couponStore.test.ts 는 **고치지 마라**.
-
-1. `tests/pg/pgr81_coupon_store.test.ts:29` `runWithTx` 의 매개변수 `userId: string` 을 `uid: string` 으로, :32 `[userId, companyId]` 를 `[uid, companyId]` 로 바꾼다. 이 두 군데 말고는 시험 파일을 바꾸지 마라(단언 변경 금지).
-2. verify 를 **포그라운드로** 한 번 끝까지 돌린다. `npm run lint` 출력이 `errors=0` 이고 warnings 가 220 이하인지 본다. PG 가 ECONNREFUSED 5432 면 `wsl -d Ubuntu -u root -- service postgresql start` 를 포그라운드로 한 번 부르고 다시 돌린다. 백그라운드 작업을 띄우고 기다리지 마라.
-3. 아래 본문 `## 완료`(:280 근처)대로 `REPORT_PGR81-COUPONSTORE.md` 를 쓰고(1회차 §0 실패 기록은 "1회차 기록 없음 — 클로드 검수 수치로 대신" 으로 적는다), owns 파일만 `git add` 해서 커밋 1개를 만든다. 커밋 메시지는 본문에 적힌 그대로.
-
-# PGR81-COUPONSTORE 플랫폼 전역 쿠폰 저장소 (v2 결제 쿠폰 조각 ②)
+# PGR82-QUOTEEXT v2 견적에 쿠폰·부가 옵션·추가 좌석 (v2 결제 쿠폰 조각 ③)
 
 ## 확정 사실 (클로드 조사 끝 — 다시 조사하지 마라)
-- 쿠폰은 사장님(운영자)이 발급하고 **모든 회사가 같은 코드로 쓴다**. 그런데 기존 `app.coupon`(0001_init.sql:2817-2830)은 `company_id NOT NULL` + RLS 정책 `company_id = app.current_company_id()`(0001:3888-3897, FORCE)라서 cobil_app 으로는 다른 회사 행이 안 보인다. 그래서 전역 쿠폰은 **회사 열이 없는 새 표 `app.platform_coupon`** 에 둔다(선례 0055_platform_setting.sql:3-12). 기존 `app.coupon` 은 건드리지 않는다.
-- 사용 기록은 기존 `app.coupon_redemption`(0001:2832-2843, 회사별 행, unique(company_id, coupon_id, subscription_invoice_id))을 그대로 쓰고 열만 더한다. 이 unique 가 멱등 키다(옛 Firestore 문서 id `{CODE}_{company}_{paymentId}` 대체).
-- 0001 은 이미 적용된 마이그레이션이라 고치면 `scripts/db/migrate.mjs` 체크섬 오류가 난다. 새 파일 0065 에서만 바꾼다.
-- 새 표는 0001 의 일괄 루프(0001:3855-3899)를 지나지 않으므로 RLS·권한을 이 파일에서 직접 건다. `tests/pg/sec_hardening.test.ts:80-87` 이 모든 app 표의 RLS enable 을 검사한다.
-- 옛 계산기 `src/lib/billing/coupons/couponCalculator.ts` 의 `calculateCouponDiscount(input: CouponCalculationInput)`(:66) 는 순수 함수다(import 는 `./types` 하나). **그대로 import 해서 쓴다.** 규칙: 정률 `Math.floor(eligible*value/100)`, 정액 `min(eligible, value)`, 시작 전 `COUPON_NOT_STARTED`, 만료 `COUPON_EXPIRED`, 비활성 `COUPON_INACTIVE`, 총 한도(`max_redemptions>0` 일 때만) `COUPON_MAX_REDEMPTIONS_REACHED`, 회사당 한도 `COUPON_COMPANY_LIMIT_REACHED`, 첫 결제 한정 `COUPON_FIRST_PAYMENT_ONLY`, 모듈 한정 `COUPON_MODULE_NOT_ELIGIBLE`, 할인 후 0원 이하 `FINAL_AMOUNT_ZERO_OR_LESS`.
-- 옛 타입 `Coupon`(types.ts:4-19): code, type('PERCENT'|'AMOUNT'), value, applies('FIRST'|'RECURRING'), months?, modules?, max_redemptions(0 이하 = 무제한), redemption_count, per_company_limit, starts_at, ends_at(string|Date), active.
-- 첫 결제 판정(옛: 그 회사 success 결제 0건)은 v2 에서 `app.payment.status in ('PAID','PARTIALLY_REFUNDED','REFUNDED')` 가 0건인 것으로 한다(환불했다고 다시 첫 결제가 되지 않게 — 의도한 강화).
-- PG 시험에서 cobil_app 컨텍스트는 `tests/pg/begin_request.test.ts:72` 처럼 트랜잭션 안에서 `SELECT app.begin_request($1, $2)`(사용자 id, 회사 id)로 세운다. 시드는 `env.seed.userAId/companyAId`, `env.seed.userBId/companyBId`.
-- 줄 수 상한: 모든 파일 200줄 이하(`scripts/harness/line-guard.mjs`).
+- `quoteInputSchema`(schemas.ts:4-17)는 `.strict()` + `.refine` 이다. 지금은 couponCode·addons·extraSeats 를 모르는 키로 400 `VALIDATION_ERROR`(defineRoute.ts:58-62) 처리한다. 스키마에 넣으면 허용되므로 **플래그 거부는 calculateQuote 안에서** 한다. `preparePaymentSchema`(payments/schemas.ts:4)는 같은 객체라 결제 준비도 자동으로 새 필드를 받는다.
+- `calculateQuote`(quote.ts:7-108): :32-37 좌석 수를 plan features `maxStaff`/`minStaff` 로만 검사, :46-57 모듈 분기(금액에 좌석 미사용), :58-65 플랜 분기, :88-90 세금 = `amountKrw * basisPoints / 10000n`(내림), :92-94 `recurringTotalKrw`(모듈 있을 때만), :96-108 반환.
+- `quote_snapshot` 은 QuoteOutput 전체 JSON(prepare.ts:111)이다. 새 출력 필드는 스냅샷에 자동으로 실린다. 결제 확정(PGR83)이 스냅샷의 `couponId`·`listAmountKrw`·`discountKrw` 로 `redeemCoupon` 을 부른다.
+- 갱신(renewal.ts:72-95)은 `recurringTotalKrw` 와 비교한다. 그래서 **`recurringTotalKrw` 에는 쿠폰 할인을 빼지 않는다**(정가 기준). 부가 옵션·추가 좌석 금액은 넣는다(갱신 유지는 PGR84).
+- 부가 옵션: `ADDON_CATALOG`(src/lib/subscription/moduleCatalog.ts:31, `ADDON_IDS` :64)의 `addon_hometax`(회사당 월 40,000원, unit COMPANY) · `addon_bank`(계좌당 월 7,000원, unit ACCOUNT). 둘 다 `sellable:false` 라 `calculateModuleQuote` 에 넣으면 `MODULE_NOT_FOR_SALE` 이다 → 모듈 목록에 넣지 말고 따로 계산한다. 가격 덮어쓰기는 모듈과 같은 키 `billing.module_price_<id>`(modulePrices.ts:10-23 과 같은 읽기·범위 규칙, 범위 밖이면 카탈로그 가격).
+- 추가 좌석: 사장님 결정 (a) 기본값 C — **회사 전체 좌석 하나**. 한도 = plan `maxStaff` + extraSeats. 단가는 플랫폼 설정 `billing.extra_seat_price`(정수 1~10,000,000). 설정이 없으면 판매하지 않는다(옛 규칙: 단가 0 이면 409 `EXTRA_SEATS_NOT_FOR_SALE`, seatPurchase.ts). 단가는 사장님이 정할 사업 값이라 이번에 기본값을 넣지 않는다.
+- 배정 인원 수: seats.ts 와 같은 조건 `SELECT COUNT(*)::int FROM app.seat_assignment WHERE company_id=$1 AND subscription_id=$2 AND cancelled_at IS NULL AND assigned_at <= clock_timestamp() AND (released_at IS NULL OR released_at > clock_timestamp())`. 구독은 `SELECT id FROM app.subscription WHERE company_id=$1 AND status='ACTIVE' AND cancelled_at IS NULL ORDER BY starts_on DESC LIMIT 1`(견적은 잠그지 않는다 — `FOR UPDATE` 금지). **ACTIVE 구독이 없으면 배정 인원은 0** 으로 보고 오류를 내지 않는다(첫 가입 견적).
+- 쿠폰 계산: PGR81 의 `evaluateCoupon(db, { code, baseAmount, selectedModules, modulePrices })`(src/server/billing/coupons/couponStore.ts). 회사 컨텍스트(`app.current_company_id()`)가 필요하다 — 라우트의 defineRoute 가 `app.begin_request` 를 이미 부른 트랜잭션 안이다. 오류 정규화는 `normalizeCouponError`(src/lib/billing/coupons/couponErrorNormalize.ts:13-31: NOT_FOUND·EXPIRED·INACTIVE·NOT_STARTED 를 `COUPON_INVALID` 하나로, status 기본 400).
+- `HttpError(status, code, message)`(src/server/http/errors.ts:1-7).
+- 줄 수 상한 200(line-guard 기준선 0). 새 로직은 `quoteExtras.ts` 로 뺀다.
 
 ## §0 할 일 1번: 실패하는 시험부터
-`tests/pg/pgr81_coupon_store.test.ts` 를 새로 만든다. 준비부는 `tests/pg/pgr80_portal_accept_cobil_app.test.ts:1-31` 의 import·beforeAll·afterAll 구조를 따른다. `env = await initTestDb('pgr81_coupon')` 로 시험 DB 를 만들고 afterAll 에서 `cleanupTestDb` 한다. `setPool`·`makeReq` 는 쓰지 않는다(라우트를 거치지 않는다). postgres `adminClient`(adminConfig) 1개와 cobil_app 직접 접속 `appA = new Client({ host: '127.0.0.1', port: 5432, user: 'cobil_app', database: env.testDbName })`, 같은 설정의 `appA2`, `appB` 를 연다. 각 호출은 `BEGIN` → `SELECT app.begin_request($1,$2)`(A 는 userAId·companyAId, B 는 userBId·companyBId) → 함수 호출 → `COMMIT` 이다(C3 만 begin_request 없이).
-- 결제·청구서 준비는 `tests/pg/me_profile.test.ts:44-59` 의 billing_account → plan_version → subscription → subscription_invoice → payment INSERT 를 adminClient 로 그대로 따라 한다(회사 A 청구서 3개 inv1·inv2·inv3, 회사 B 청구서 1개 invB, 청구서 상태는 `'ISSUED'`). 회사 B 도 billing_account·plan_version·subscription 을 먼저 넣는다. `invoice_no` 는 `'PGR81-A1'`·`'PGR81-A2'`·`'PGR81-A3'`·`'PGR81-B1'` 처럼 모두 다르게 한다(unique(company_id, tax_unit_id, invoice_no), 0001_init.sql). payment 는 C4·C7·C18 에서만 넣고 `provider_payment_id` 도 시험마다 다르게 한다. 회사 A 에 PAID payment 가 생기면 그 뒤 시험의 isFirstPayment 가 바뀌므로, C4·C7·C18 의 FIRST 쿠폰 판정은 각 시험 안에서만 단언한다.
-- 쿠폰은 adminClient 로 `INSERT INTO app.platform_coupon (code, name, discount_type, discount_rate, discount_amount_krw, valid_from, valid_to, max_uses, per_company_limit, status) VALUES (...) RETURNING id` 로 넣는다. 각 시험은 고유한 코드를 쓴다.
-- §1·§2 전에 돌려 실패(함수·표 없음)를 보고서에 적는다.
+`tests/pg/pgr82_quote_extended.test.ts` 를 새로 만든다. 준비부는 `tests/pg/pgr64_module_quote.test.ts:1-30`(initTestDb·createTestToken·makeReq, HTTP 경유)을 따르고 `initTestDb('pgr82_quote')`. 견적은 `POST` from `@/app/api/v2/billing/quote/route`, 결제 준비는 `POST` from `@/app/api/v2/billing/payments/prepare/route`(Idempotency-Key 헤더 필요)로 부른다. 회사 A 결제 기초는 `seedBillingForCompany`(tests/pg/fixtures/bs1_payment_fixture.ts:20, plan `maxStaff:10`)로 넣고, 결제 준비 환경값은 같은 파일 `TEST_ENV`(:13)를 tests/pg/w4_bs1_payment.test.ts 와 같은 방식으로 적용하고, 결제 준비 라우트는 `payment:create` 권한이 필요하므로 beforeAll 에서 `grantPayment(admin, env.seed.companyAId, env.seed.memberAId)`(같은 파일 :49)를 부른다. 요청은 `pgr3_0_fixture.ts:147` 의 `makeReq`(객체 인자, pgr64_module_quote.test.ts:27 과 같은 형태)만 쓴다 — bs1_payment_fixture.ts:155 의 `makeReq` 는 import 하지 않는다. 플랫폼 설정·쿠폰·좌석 배정은 postgres adminClient 로 직접 INSERT 한다(`INSERT INTO app.platform_setting (setting_key, value) VALUES ($1, $2::jsonb) ON CONFLICT (setting_key) DO UPDATE SET value = excluded.value`, 쿠폰은 PGR81 시험과 같은 `app.platform_coupon` INSERT, 좌석 배정은 tests/pg/w4_b_rights.test.ts:46 의 INSERT). 모듈 견적 입력은 `{ planVersionId, seats: 1, startsOn, endsOn, modules: ['core'] }`(날짜는 w4_b_quote.test.ts 와 같은 값). 기대 금액은 시험 안에서 `core` 가격(`getModulePrices` 기본값)으로 계산해 단언한다. §1~§3 전에 돌려 실패를 보고서에 적는다.
 
 | 이름 | 준비·호출 | 기대 |
 |---|---|---|
-| C1 `'cobil_app 회사 컨텍스트에서 전역 쿠폰을 코드로 찾는다'` | PERCENTAGE 20 쿠폰 `WELCOME20` → appA 에서 `lookupCoupon(appA, '  welcome20 ')` | `ok=true`, `coupon.code='WELCOME20'`, `coupon.discount_rate=20`, `companyActiveRedemptions=0`, `isFirstPayment=true` |
-| C2 `'cobil_app 은 platform_coupon 을 직접 읽지 못한다'` | appA 에서 `SELECT id FROM app.platform_coupon` | reject, `code='42501'` |
-| C3 `'begin_request 없이 부르면 CONTEXT_REQUIRED'` | appA 에서 BEGIN 후 begin_request 없이 lookupCoupon, redeemCoupon, restoreCoupon 각각 → ROLLBACK | 셋 다 `ok=false`, `error='CONTEXT_REQUIRED'`; adminClient 로 coupon_redemption 0행 |
-| C4 `'PAID 결제가 있으면 isFirstPayment=false'` | 회사 A 에 PAID payment 1건 → lookupCoupon | `isFirstPayment=false`; 회사 B 컨텍스트(appB) lookupCoupon 은 `isFirstPayment=true` |
-| C5 `'evaluateCoupon 정률 20% 는 100000 에서 20000 할인'` | `evaluateCoupon(appA, { code: 'WELCOME20', baseAmount: 100000 })` | `valid=true`, `discountAmount=20000`, `finalAmount=80000`, `couponId` = 그 쿠폰 id |
-| C6 `'evaluateCoupon 없는 코드는 COUPON_NOT_FOUND, 할인 0'` | 코드 `'NOPE999'` | `valid=false`, `errorCode='COUPON_NOT_FOUND'`, `discountAmount=0`, `finalAmount=100000` |
-| C7 `'redeemCoupon 이 사용 기록 1행과 사용 횟수 1 을 만든다'` | 회사 A PAID payment(inv1) → `redeemCoupon(appA, { couponId, invoiceId: inv1, paymentId, discountKrw: 20000, originalKrw: 100000, finalKrw: 80000 })` | `ok=true`, `alreadyRedeemed=false`, `redemptionId` 있음; adminClient: `current_uses=1`, 기록 행 `status='ACTIVE'`, `original_amount_krw=100000`, `final_amount_krw=80000`, `discount_applied_krw=20000`, `payment_id` = 그 payment |
-| C8 `'같은 청구서로 다시 부르면 alreadyRedeemed, 횟수 그대로'` | C7 과 같은 인자로 한 번 더 | `ok=true`, `alreadyRedeemed=true`, 같은 `redemptionId`; `current_uses=1`, 기록 1행 |
-| C9 `'총 한도 1 이 차면 다른 회사는 COUPON_LIMIT_EXCEEDED'` | max_uses 1 쿠폰 → A 가 inv2 로 사용 → B 가 invB 로 사용 | B `ok=false`, `error='COUPON_MAX_REDEMPTIONS_REACHED'`; B 기록 0행; `current_uses=1` |
-| C10 `'회사당 한도 1 이면 같은 회사 두 번째는 COUPON_COMPANY_LIMIT_REACHED'` | max_uses null, per_company_limit 1 → A inv1 사용 → A inv2 사용 | 두 번째 `ok=false`, `error='COUPON_COMPANY_LIMIT_REACHED'`; A 기록 1행 |
-| C11 `'금액이 맞지 않으면 COUPON_AMOUNT_INVALID'` | (20000, 100000, 70000), (100000, 100000, 0), (0, 100000, 100000) 세 번 | 셋 다 `error='COUPON_AMOUNT_INVALID'`; 기록 0행, `current_uses=0` |
-| C12 `'다른 회사 청구서로는 INVOICE_NOT_FOUND'` | appA 컨텍스트에서 invoiceId = invB | `error='INVOICE_NOT_FOUND'`; 기록 0행 |
-| C13 `'DISABLED 는 COUPON_INACTIVE, 기간 끝은 COUPON_EXPIRED, 시작 전은 COUPON_NOT_STARTED'` | status DISABLED 쿠폰 / valid_to = 어제 쿠폰 / valid_from = 내일 쿠폰 각각 redeemCoupon | 각각 그 코드; 기록 0행 |
-| C14 `'동시에 두 번 사용하면 한도 1 쿠폰은 정확히 한 번만 성공'` | max_uses 1 쿠폰 → appA(inv1)와 appA2(inv2)가 각자 트랜잭션으로 `Promise.all` 동시 redeemCoupon | 성공 1, `COUPON_MAX_REDEMPTIONS_REACHED` 1; `current_uses=1`, 기록 1행 |
-| C15 `'restoreCoupon 은 기록을 REFUNDED 로 바꾸고 횟수를 되돌리며 두 번째는 0'` | C7 처럼 사용 → `restoreCoupon(appA, inv1)` → 한 번 더 | 첫 `ok=true`, `restored=1`; 행 `status='REFUNDED'`, `refunded_at` not null; `current_uses=0`. 두 번째 `restored=0`, `current_uses=0` |
-| C16 `'복원하면 회사당 한도가 다시 열린다'` | per_company_limit 1 → A inv1 사용 → restore → A inv2 사용 | 마지막 `ok=true`; ACTIVE 1행, REFUNDED 1행 |
-| C17 `'회사 B 조회는 회사 A 사용 기록을 세지 않는다'` | A 가 inv1 로 사용 → appB lookupCoupon | `companyActiveRedemptions=0` |
-| C18 `'FIRST 쿠폰은 지금 결제 말고 다른 PAID 결제가 있으면 COUPON_FIRST_PAYMENT_ONLY'` | applies FIRST 쿠폰. 회사 B 에 PAID payment P1(invB) 하나 → appB 에서 `redeemCoupon(paymentId=P1)` → 성공. 그다음 같은 쿠폰을 per_company_limit 2 로 둔 상태에서 회사 B 에 두 번째 청구서 invB2·PAID payment P2 를 넣고 `redeemCoupon(invoiceId=invB2, paymentId=P2)` | 첫 번째 `ok=true`(지금 결제 P1 은 세지 않음), 두 번째 `ok=false`, `error='COUPON_FIRST_PAYMENT_ONLY'`, 기록 1행. RECURRING 쿠폰으로 같은 두 번째 호출을 하면 `ok=true` |
+| Q1 `'플래그가 꺼져 있으면 새 필드 셋 다 400 CHECKOUT_FIELD_NOT_ENABLED'` | 설정 없음. couponCode / addons / extraSeats 를 하나씩 넣어 견적 3번, 결제 준비 1번(couponCode) | 넷 다 400, `error.code='CHECKOUT_FIELD_NOT_ENABLED'`; 결제 준비 뒤 adminClient `SELECT count(*)::int FROM app.payment WHERE company_id=$1` 이 호출 전과 같음 |
+| Q2 `'플래그가 켜지면 은행 2계좌는 14000 이 더해진다'` | `billing.checkout_extended=true` → `addons: { addon_bank: 2 }` | 200, `amountKrw = core + 14000`, `taxAmountKrw = floor(amount*세율)`, `recurringTotalKrw` 도 14000 포함, 본문 `addons` = `{ addon_bank: 2 }` |
+| Q3 `'홈택스는 1 만, 은행은 1~50 만 받는다'` | `addon_hometax: 2` / `addon_bank: 0` / `addon_bank: 51` / `addons: { addon_x: 1 }` | 넷 다 400 `VALIDATION_ERROR` |
+| Q4 `'부가 옵션 가격은 billing.module_price_<id> 설정을 따른다'` | `billing.module_price_addon_bank=9000` → `addon_bank: 2`; 그다음 설정을 `-1` 로 → 같은 견적 | 첫 `core + 18000`, 두 번째 카탈로그 가격 `core + 14000` |
+| Q5 `'추가 좌석 단가 설정이 없으면 409 EXTRA_SEATS_NOT_FOR_SALE'` | 플래그만 켬 → `extraSeats: 3` | 409, `EXTRA_SEATS_NOT_FOR_SALE` |
+| Q6 `'추가 좌석 3 은 단가 5000 으로 15000, 좌석 한도는 maxStaff+3'` | `billing.extra_seat_price=5000` → `extraSeats: 3, seats: 13` / `extraSeats: 3, seats: 14` | 첫 200, `amountKrw = core + 15000`, 본문 `extraSeats=3`; 두 번째 400 `QUOTE_UNAVAILABLE` |
+| Q7 `'배정 인원보다 한도가 작아지면 409 SEAT_BELOW_ASSIGNED'` | 회사 A 구독에 좌석 배정 12건 INSERT → `extraSeats: 1`(한도 11) | 409, `SEAT_BELOW_ASSIGNED` |
+| Q8 `'정률 10% 쿠폰은 목록가에서 할인하고 세금은 할인 뒤 금액에, 정가 갱신액은 할인 없이'` | PERCENTAGE 10 쿠폰 `TEN10`(modules `'{}'` = 전체 대상) → `couponCode: 'ten10', addons: { addon_bank: 1 }` | 200, `listAmountKrw = core + 7000`, `discountKrw = floor(list*0.1)`, `amountKrw = list - discount`, `taxAmountKrw = floor(amount*세율)`, `recurringTotalKrw = list + floor(list*세율)`, `couponCode='TEN10'`, `couponId` = 그 쿠폰 id |
+| Q9 `'없는 쿠폰과 만료 쿠폰은 같은 400 COUPON_INVALID 본문'` | `couponCode: 'NOPE999'` / valid_to 어제인 쿠폰 코드 | 둘 다 400, `error.code='COUPON_INVALID'`, 두 응답 본문 JSON 이 같다 |
+| Q10 `'모듈 한정 쿠폰이 선택 모듈과 안 맞으면 400 COUPON_MODULE_NOT_ELIGIBLE'` | modules `['hr']` 쿠폰 → 견적 modules `['core']` | 400, `COUPON_MODULE_NOT_ELIGIBLE` |
+| Q11 `'모듈 없는 플랜 견적에 모듈 한정 쿠폰은 400 COUPON_MODULE_NOT_ELIGIBLE'` | 같은 쿠폰 → modules 없는 견적 | 400, `COUPON_MODULE_NOT_ELIGIBLE` |
+| Q12 `'정액 쿠폰이 금액 이상이면 400 FINAL_AMOUNT_ZERO_OR_LESS'` | FIXED_AMOUNT 10,000,000 쿠폰 | 400, `FINAL_AMOUNT_ZERO_OR_LESS` |
+| Q13 `'일할 견적에 새 필드를 넣으면 400 QUOTE_UNAVAILABLE'` | 플래그 켬 → `prorate: true, couponCode: 'TEN10'` | 400, `QUOTE_UNAVAILABLE` |
+| Q14 `'결제 준비는 할인된 총액으로 결제를 만들고 스냅샷에 쿠폰을 싣되 사용 기록은 만들지 않는다'` | Q8 입력으로 결제 준비 | 201; adminClient: payment `amount_krw` = 견적 `totalKrw`, `quote_snapshot->>'couponId'` = 쿠폰 id, `quote_snapshot->>'discountKrw'` = 할인액; `app.coupon_redemption` 0행, 쿠폰 `current_uses=0` |
+| Q16 `'ACTIVE 구독이 없는 회사의 추가 좌석 견적은 배정 0 으로 계산'` | 회사 B 에 `bs1_payment_fixture.ts:29` 와 같은 plan_version(`'{"maxStaff":10}'`, price_krw 100000)만 INSERT 하고 구독은 넣지 않는다. 플래그·`billing.extra_seat_price=5000` → 회사 B 사용자 토큰으로 modules 없는 견적 `extraSeats: 2` | 200, `amountKrw = '110000'`, `extraSeats=2` |
+| Q17 `'모듈 없는 플랜 견적에 쿠폰을 쓰면 recurringTotalKrw 는 할인 전 정가로 실린다'` | FIXED_AMOUNT 10000 쿠폰 `FLAT10K`(modules `'{}'`) → 회사 A `bs1_payment_fixture.ts` 의 `QUOTE_INPUT`(modules 없음) + `couponCode: 'flat10k'` | 200, `listAmountKrw='100000'`, `discountKrw='10000'`, `amountKrw='90000'`, `recurringTotalKrw = String(100000 + floor(100000*세율))`; 본문에 `modules` 키 없음 |
+| Q15 `'새 필드가 없으면 출력 키는 그대로'` | 플래그 켬 → 새 필드 없는 모듈 견적 | 본문 키 집합에 `couponCode`·`couponId`·`listAmountKrw`·`discountKrw`·`addons`·`extraSeats` 없음 |
 
-## §1 마이그레이션 `db/migrations/0065_platform_coupon.sql` (새 파일, 아래 그대로)
-```sql
--- 0065_platform_coupon.sql: 플랫폼 전역 쿠폰 저장소와 사용 기록·복원 함수 (PGR81)
-
-create table if not exists app.platform_coupon (
-  id uuid primary key default app.uuidv7(),
-  code text not null unique check (code ~ '^[A-Z0-9_-]{3,30}$'),
-  name text not null default '',
-  discount_type text not null check (discount_type in ('FIXED_AMOUNT','PERCENTAGE')),
-  discount_amount_krw bigint not null default 0 check (discount_amount_krw >= 0),
-  discount_rate numeric(5,2) not null default 0 check (discount_rate between 0 and 100),
-  applies text not null default 'FIRST' check (applies in ('FIRST','RECURRING')),
-  months integer check (months is null or months > 0),
-  modules text[] not null default '{}',
-  max_uses integer check (max_uses is null or max_uses > 0),
-  current_uses integer not null default 0 check (current_uses >= 0),
-  per_company_limit integer not null default 1 check (per_company_limit > 0),
-  valid_from timestamptz not null,
-  valid_to timestamptz not null,
-  status text not null default 'ACTIVE' check (status in ('ACTIVE','DISABLED')),
-  created_at timestamptz not null default clock_timestamp(),
-  created_by uuid references app.platform_operator(id),
-  updated_at timestamptz not null default clock_timestamp(),
-  updated_by uuid references app.platform_operator(id),
-  check (valid_to >= valid_from),
-  check ((discount_type = 'FIXED_AMOUNT' and discount_amount_krw > 0 and discount_rate = 0)
-      or (discount_type = 'PERCENTAGE' and discount_rate > 0 and discount_amount_krw = 0))
-);
-
-alter table app.platform_coupon enable row level security;
-revoke all on app.platform_coupon from public;
-revoke all on app.platform_coupon from cobil_app;
-create index if not exists platform_coupon_created_by_idx on app.platform_coupon (created_by);
-create index if not exists platform_coupon_updated_by_idx on app.platform_coupon (updated_by);
-
-alter table app.coupon_redemption
-  add column if not exists payment_id uuid,
-  add column if not exists original_amount_krw bigint not null default 0 check (original_amount_krw >= 0),
-  add column if not exists final_amount_krw bigint not null default 0 check (final_amount_krw >= 0),
-  add column if not exists status text not null default 'ACTIVE' check (status in ('ACTIVE','REFUNDED')),
-  add column if not exists refunded_at timestamptz;
-
-alter table app.coupon_redemption
-  add constraint coupon_redemption_refund_state check ((status = 'REFUNDED') = (refunded_at is not null)),
-  add constraint coupon_redemption_platform_coupon_fk foreign key (coupon_id) references app.platform_coupon(id),
-  add constraint coupon_redemption_payment_fk foreign key (company_id, payment_id) references app.payment(company_id, id);
-
-create index if not exists coupon_redemption_coupon_idx on app.coupon_redemption (coupon_id, company_id, status);
-create index if not exists coupon_redemption_payment_idx on app.coupon_redemption (company_id, payment_id);
-
--- 1. 조회: 현재 회사 컨텍스트에서 코드로 전역 쿠폰과 그 회사의 사용 횟수·첫 결제 여부
-create or replace function app.coupon_lookup(p_code text)
-returns jsonb language plpgsql stable security definer
-set search_path = pg_catalog, app, pg_temp as $$
-declare
-  v_company uuid := app.current_company_id();
-  v_c app.platform_coupon;
-  v_used integer;
-  v_first boolean;
-begin
-  if v_company is null then
-    return jsonb_build_object('ok', false, 'error', 'CONTEXT_REQUIRED');
-  end if;
-  select * into v_c from app.platform_coupon where code = upper(btrim(coalesce(p_code, '')));
-  if not found then
-    return jsonb_build_object('ok', false, 'error', 'COUPON_NOT_FOUND');
-  end if;
-  select count(*)::int into v_used from app.coupon_redemption
-   where company_id = v_company and coupon_id = v_c.id and status = 'ACTIVE' and cancelled_at is null;
-  select not exists (
-    select 1 from app.payment
-     where company_id = v_company and status in ('PAID','PARTIALLY_REFUNDED','REFUNDED')
-  ) into v_first;
-  return jsonb_build_object(
-    'ok', true,
-    'coupon', jsonb_build_object(
-      'id', v_c.id, 'code', v_c.code, 'discount_type', v_c.discount_type,
-      'discount_amount_krw', v_c.discount_amount_krw, 'discount_rate', v_c.discount_rate,
-      'applies', v_c.applies, 'modules', to_jsonb(v_c.modules), 'max_uses', v_c.max_uses,
-      'current_uses', v_c.current_uses, 'per_company_limit', v_c.per_company_limit,
-      'valid_from', v_c.valid_from, 'valid_to', v_c.valid_to, 'status', v_c.status),
-    'company_active_redemptions', v_used,
-    'is_first_payment', v_first);
-end $$;
-
--- 2. 사용 기록: 쿠폰 행 잠금 → 같은 청구서 기록이 있으면 멱등 반환 → 한도 재확인 → 기록 + 횟수 +1
-create or replace function app.coupon_redeem(
-  p_coupon_id uuid, p_invoice_id uuid, p_payment_id uuid,
-  p_discount_krw bigint, p_original_krw bigint, p_final_krw bigint)
-returns jsonb language plpgsql volatile security definer
-set search_path = pg_catalog, app, pg_temp as $$
-declare
-  v_company uuid := app.current_company_id();
-  v_c app.platform_coupon;
-  v_existing record;
-  v_used integer;
-  v_id uuid;
-begin
-  if v_company is null then
-    return jsonb_build_object('ok', false, 'error', 'CONTEXT_REQUIRED');
-  end if;
-  if p_invoice_id is null or p_discount_krw is null or p_original_krw is null or p_final_krw is null
-     or p_discount_krw <= 0 or p_final_krw <= 0 or p_original_krw - p_discount_krw <> p_final_krw then
-    return jsonb_build_object('ok', false, 'error', 'COUPON_AMOUNT_INVALID');
-  end if;
-  if not exists (select 1 from app.subscription_invoice where id = p_invoice_id and company_id = v_company) then
-    return jsonb_build_object('ok', false, 'error', 'INVOICE_NOT_FOUND');
-  end if;
-  select * into v_c from app.platform_coupon where id = p_coupon_id for update;
-  if not found then
-    return jsonb_build_object('ok', false, 'error', 'COUPON_NOT_FOUND');
-  end if;
-  select id, status into v_existing from app.coupon_redemption
-   where company_id = v_company and coupon_id = v_c.id and subscription_invoice_id = p_invoice_id;
-  if found then
-    return jsonb_build_object('ok', true, 'already_redeemed', true,
-      'redemption_id', v_existing.id, 'status', v_existing.status);
-  end if;
-  if v_c.status <> 'ACTIVE' then
-    return jsonb_build_object('ok', false, 'error', 'COUPON_INACTIVE');
-  end if;
-  if clock_timestamp() < v_c.valid_from then
-    return jsonb_build_object('ok', false, 'error', 'COUPON_NOT_STARTED');
-  end if;
-  if clock_timestamp() > v_c.valid_to then
-    return jsonb_build_object('ok', false, 'error', 'COUPON_EXPIRED');
-  end if;
-  if v_c.max_uses is not null and v_c.current_uses >= v_c.max_uses then
-    return jsonb_build_object('ok', false, 'error', 'COUPON_MAX_REDEMPTIONS_REACHED');
-  end if;
-  select count(*)::int into v_used from app.coupon_redemption
-   where company_id = v_company and coupon_id = v_c.id and status = 'ACTIVE' and cancelled_at is null;
-  if v_used >= v_c.per_company_limit then
-    return jsonb_build_object('ok', false, 'error', 'COUPON_COMPANY_LIMIT_REACHED');
-  end if;
-  -- 결제 완료 처리가 지금 결제를 먼저 PAID 로 바꿀 수 있으므로 지금 결제(p_payment_id)는 세지 않는다
-  if v_c.applies = 'FIRST' and exists (
-    select 1 from app.payment
-     where company_id = v_company and status in ('PAID','PARTIALLY_REFUNDED','REFUNDED')
-       and id is distinct from p_payment_id
-  ) then
-    return jsonb_build_object('ok', false, 'error', 'COUPON_FIRST_PAYMENT_ONLY');
-  end if;
-  insert into app.coupon_redemption (company_id, coupon_id, subscription_invoice_id, payment_id,
-    discount_applied_krw, original_amount_krw, final_amount_krw)
-  values (v_company, v_c.id, p_invoice_id, p_payment_id, p_discount_krw, p_original_krw, p_final_krw)
-  returning id into v_id;
-  update app.platform_coupon set current_uses = current_uses + 1, updated_at = clock_timestamp()
-   where id = v_c.id;
-  return jsonb_build_object('ok', true, 'already_redeemed', false, 'redemption_id', v_id, 'status', 'ACTIVE');
-end $$;
-
--- 3. 복원: 그 청구서의 ACTIVE 기록을 REFUNDED 로, 쿠폰 횟수 -1(0 미만 금지). 두 번째 호출은 restored 0
-create or replace function app.coupon_restore(p_invoice_id uuid)
-returns jsonb language plpgsql volatile security definer
-set search_path = pg_catalog, app, pg_temp as $$
-declare
-  v_company uuid := app.current_company_id();
-  v_r record;
-  v_n integer := 0;
-begin
-  if v_company is null then
-    return jsonb_build_object('ok', false, 'error', 'CONTEXT_REQUIRED');
-  end if;
-  for v_r in
-    select id, coupon_id from app.coupon_redemption
-     where company_id = v_company and subscription_invoice_id = p_invoice_id and status = 'ACTIVE'
-     for update
-  loop
-    update app.coupon_redemption set status = 'REFUNDED', refunded_at = clock_timestamp() where id = v_r.id;
-    update app.platform_coupon set current_uses = greatest(current_uses - 1, 0), updated_at = clock_timestamp()
-     where id = v_r.coupon_id;
-    v_n := v_n + 1;
-  end loop;
-  return jsonb_build_object('ok', true, 'restored', v_n);
-end $$;
-
-revoke all on function app.coupon_lookup(text) from public;
-revoke all on function app.coupon_redeem(uuid, uuid, uuid, bigint, bigint, bigint) from public;
-revoke all on function app.coupon_restore(uuid) from public;
-grant execute on function app.coupon_lookup(text) to cobil_app;
-grant execute on function app.coupon_redeem(uuid, uuid, uuid, bigint, bigint, bigint) to cobil_app;
-grant execute on function app.coupon_restore(uuid) to cobil_app;
+## §1 `schemas.ts` · `types.ts`
+- `quoteInputSchema` 의 `.object({...})` 안에 아래 세 줄을 더한다(`.strict()`·`.refine` 은 그대로).
+```ts
+    couponCode: z.string().trim().min(3).max(30).regex(/^[A-Za-z0-9_-]+$/).optional(),
+    addons: z.object({ addon_hometax: z.literal(1).optional(), addon_bank: z.number().int().min(1).max(50).optional() }).strict().optional(),
+    extraSeats: z.number().int().min(1).max(500).optional(),
 ```
-- 이 SQL 을 그대로 쓴다. 시험이 실패하면 SQL 을 고치기 전에 실패 메시지를 보고서에 적고, 고친 줄과 이유를 함께 적는다.
+- `QuoteInput`(types.ts:20-27)에 `couponCode?: string; addons?: QuoteAddons; extraSeats?: number;` 를, `export interface QuoteAddons { addon_hometax?: 1; addon_bank?: number }` 를 더한다.
+- `QuoteOutput`(types.ts:29-42)에 `listAmountKrw?: string; discountKrw?: string; couponCode?: string; couponId?: string; addons?: QuoteAddons; extraSeats?: number;` 를 더한다.
 
-## §2 서버 모듈 `src/server/billing/coupons/couponStore.ts` (새 파일)
-`import type { PoolClient, Client } from 'pg'` 로 `type Db = PoolClient | Client`. 아래 6개만 export 한다.
-1. `export interface PlatformCouponRow` — 필드: `id: string; code: string; discount_type: 'FIXED_AMOUNT' | 'PERCENTAGE'; discount_amount_krw: number; discount_rate: number; applies: 'FIRST' | 'RECURRING'; modules: string[]; max_uses: number | null; current_uses: number; per_company_limit: number; valid_from: string; valid_to: string; status: 'ACTIVE' | 'DISABLED'`.
-2. `export async function lookupCoupon(db: Db, code: string)` — `SELECT app.coupon_lookup($1::text) AS r`, `r.ok===false` 면 `{ ok: false, error: r.error }`, 아니면 `{ ok: true, coupon: r.coupon, companyActiveRedemptions: r.company_active_redemptions, isFirstPayment: r.is_first_payment }`. `discount_rate`·`discount_amount_krw` 는 `Number(...)` 로 바꿔 담는다.
-3. `export function toCalculatorCoupon(row: PlatformCouponRow): Coupon` — `Coupon` 은 `src/lib/billing/coupons/types.ts` 에서 type import. 대응: `code=row.code`, `type = row.discount_type === 'FIXED_AMOUNT' ? 'AMOUNT' : 'PERCENT'`, `value = FIXED 면 row.discount_amount_krw, 아니면 row.discount_rate`, `applies=row.applies`, `modules=row.modules`, `max_redemptions = row.max_uses ?? 0`, `redemption_count=row.current_uses`, `per_company_limit=row.per_company_limit`, `starts_at=row.valid_from`, `ends_at=row.valid_to`, `active = row.status === 'ACTIVE'`.
-4. `export async function evaluateCoupon(db: Db, input: { code: string; baseAmount: number; selectedModules?: Record<string, boolean>; modulePrices?: Record<string, number>; activeModules?: Record<string, unknown>; now?: Date })` — lookupCoupon 실패면 `{ valid: false, errorCode: error, discountAmount: 0, finalAmount: input.baseAmount }`. 성공이면 `calculateCouponDiscount({ ...input, coupon: toCalculatorCoupon(coupon), companyRedemptionCount: companyActiveRedemptions, isFirstPayment })`(`src/lib/billing/coupons/couponCalculator.ts` 에서 import) 결과의 `valid, errorCode, discountAmount, finalAmount` 에 `couponId: coupon.id` 를 더해 반환. 오류 문구 정규화(`normalizeCouponError`)는 하지 않는다 — 라우트에서 할 일(PGR82).
-5. `export async function redeemCoupon(db: Db, a: { couponId: string; invoiceId: string; paymentId: string | null; discountKrw: number; originalKrw: number; finalKrw: number })` — 세 금액이 `Number.isSafeInteger` 가 아니면 SQL 을 부르지 않고 `{ ok: false, error: 'COUPON_AMOUNT_INVALID' }`. SQL: `SELECT app.coupon_redeem($1::uuid, $2::uuid, $3::uuid, $4::bigint, $5::bigint, $6::bigint) AS r`, 금액은 `String(n)` 으로 넘긴다. 성공 반환 `{ ok: true, alreadyRedeemed: r.already_redeemed, redemptionId: r.redemption_id, status: r.status }`, 실패 `{ ok: false, error: r.error }`.
-6. `export async function restoreCoupon(db: Db, invoiceId: string)` — `SELECT app.coupon_restore($1::uuid) AS r`, 성공 `{ ok: true, restored: r.restored }`, 실패 `{ ok: false, error: r.error }`.
-- 트랜잭션(BEGIN/COMMIT)·begin_request 는 이 모듈에서 하지 않는다. 호출하는 쪽이 이미 연 트랜잭션 안에서 부른다.
-- 반환 타입은 `{ ok: true; ... } | { ok: false; error: string }` 판별 유니온으로 이름 붙여 export 해도 된다(위 6개에 더해 type 만 허용).
+## §2 새 파일 `src/server/billing/quoteExtras.ts`
+아래 6개만 export 한다. 모든 금액은 `bigint`.
+1. `export const CHECKOUT_EXTENDED_KEY = 'billing.checkout_extended'`, `export const EXTRA_SEAT_PRICE_KEY = 'billing.extra_seat_price'`.
+2. `export function hasExtendedFields(input: QuoteInput): boolean` — `couponCode !== undefined || addons !== undefined || extraSeats !== undefined`.
+3. `export async function assertExtendedAllowed(client: PoolClient, input: QuoteInput): Promise<void>` — 새 필드가 없으면 바로 끝. 있으면 `SELECT app.platform_setting_get($1) AS v` 의 `v === true` 가 아니면 `throw new HttpError(400, 'CHECKOUT_FIELD_NOT_ENABLED', '아직 사용할 수 없는 결제 항목입니다')`. 켜져 있어도 `input.prorate === true` 면 `throw new HttpError(400, 'QUOTE_UNAVAILABLE', '일할 결제에는 아직 쓸 수 없는 항목입니다')`.
+4. `export async function priceAddons(client: PoolClient, addons: QuoteAddons | undefined): Promise<bigint>` — 없으면 0n. 키마다 단가 = `billing.module_price_<id>` 설정값(정수이고 0 이상 `MODULE_PRICE_MAX` 이하일 때, modulePrices.ts 와 같은 규칙) 아니면 `ADDON_CATALOG.find((a) => a.id === id)!.price`(ADDON_CATALOG 는 배열이다, moduleCatalog.ts:31). 홈택스는 단가 × 1, 은행은 단가 × 수량.
+5. `export async function priceExtraSeats(client: PoolClient, companyId: string, extraSeats: number | undefined, maxStaff: number | null, perSeatPlan: boolean): Promise<bigint>` — 없으면 0n. `maxStaff === null` 이면 `throw new HttpError(400, 'QUOTE_UNAVAILABLE', '좌석 제한이 없는 요금제입니다')`. `perSeatPlan` 이면(좌석 수로 이미 과금하는 플랜, quote.ts:58-65 의 per_seat_price_krw·perSeatPriceKrw·`pricing_model==='PER_SEAT'` 조건과 같은 판정) 이중 과금을 막기 위해 `throw new HttpError(400, 'QUOTE_UNAVAILABLE', '좌석당 요금제에는 추가 좌석을 살 수 없습니다')`. 단가 설정이 정수 1~10,000,000 이 아니면 `throw new HttpError(409, 'EXTRA_SEATS_NOT_FOR_SALE', '추가 좌석을 판매하지 않습니다')`. 회사 최신 ACTIVE 구독의 배정 인원(확정 사실의 SQL)이 `maxStaff + extraSeats` 보다 크면 `throw new HttpError(409, 'SEAT_BELOW_ASSIGNED', '배정된 인원보다 좌석을 줄일 수 없습니다')`. 반환 단가 × extraSeats.
+6. `export async function applyCoupon(client: PoolClient, code: string, listAmountKrw: bigint, modules: string[] | undefined): Promise<{ couponCode: string; couponId: string; discountKrw: bigint }>` — `evaluateCoupon(client, { code, baseAmount: Number(listAmountKrw), selectedModules: Object.fromEntries((modules ?? []).map((m) => [m, true])), modulePrices: await getModulePrices(client) })`. `selectedModules` 는 모듈이 없어도 빈 객체로 넘긴다(Q11). `valid` 가 아니면 `const n = normalizeCouponError({ error: r.errorCode, message: r.errorMessage })`(PGR81 의 evaluateCoupon 반환에 `errorMessage` 가 없으면 couponStore.ts 를 고치지 말고 `message` 없이 넘긴다) 후 `throw new HttpError(n.status, n.error, n.message)`. 성공이면 `couponCode = code.trim().toUpperCase()`, `couponId = r.couponId`, `discountKrw = BigInt(r.discountAmount)`.
 
-## §3 단위 시험 `src/server/billing/coupons/couponStore.test.ts` (새 파일)
-가짜 db `{ query: vi.fn() }` 로:
-- U1 `'toCalculatorCoupon: 정액은 AMOUNT 와 원 금액, 정률은 PERCENT 와 비율'` — FIXED_AMOUNT 5000 → `type='AMOUNT'`, `value=5000`; PERCENTAGE 12.5 → `type='PERCENT'`, `value=12.5`.
-- U2 `'toCalculatorCoupon: max_uses null 은 0(무제한), DISABLED 는 active=false'`.
-- U3 `'redeemCoupon: 금액을 문자열로 넘기고 snake 결과를 camel 로 바꾼다'` — `query` 두 번째 인자 `[couponId, invoiceId, paymentId, '20000', '100000', '80000']`, 반환 `{ ok: true, alreadyRedeemed: false, redemptionId: 'r1', status: 'ACTIVE' }`.
-- U4 `'redeemCoupon: 안전 정수가 아닌 금액은 SQL 을 부르지 않는다'` — `discountKrw: 1.5` → `error='COUPON_AMOUNT_INVALID'`, `query` 호출 0회.
-- U5 `'evaluateCoupon: 조회 실패는 할인 0, 최종 금액 = 기준 금액'` — `r = { ok: false, error: 'COUPON_NOT_FOUND' }`.
-- U6 `'restoreCoupon: 실패 코드를 그대로 돌려준다'` — `r = { ok: false, error: 'CONTEXT_REQUIRED' }`.
+## §3 `quote.ts` 연결 (이 순서 그대로)
+1. :12 parse 바로 뒤에 `await assertExtendedAllowed(client, input);`.
+2. :32-34 좌석 상한 검사를 `input.seats > maxStaff + (input.extraSeats ?? 0)` 로 바꾼다(maxStaff 가 null 이면 지금처럼 검사 안 함). :35-37 minStaff 검사는 그대로.
+3. :46-65 의 기존 금액 계산은 그대로 두고, 그 뒤에 `const extrasKrw = (await priceAddons(client, input.addons)) + (await priceExtraSeats(client, companyId, input.extraSeats, maxStaff, perSeatPlan));`(`perSeatPlan` 은 :58-65 플랜 분기의 좌석당 과금 조건을 모듈 없는 견적에서만 true 로 하는 불리언 — 모듈 견적은 false) → `amountKrw += extrasKrw;` → 모듈 분기면 `recurringAmountKrw = recurringAmountKrw! + extrasKrw;`.
+4. `const listAmountKrw = amountKrw;` → `couponCode` 가 있으면 `const c = await applyCoupon(client, input.couponCode, listAmountKrw, input.modules); amountKrw = listAmountKrw - c.discountKrw;`. 쿠폰은 `recurringAmountKrw` 를 바꾸지 않는다. 쿠폰이 있고 `recurringAmountKrw === null`(모듈 없는 플랜 견적)이면 `recurringAmountKrw = listAmountKrw;` 로 둔다 — 자동갱신(renewal.ts:80)이 `recurringTotalKrw` 가 없으면 할인된 `amount_krw` 를 기준가로 써서 다음 갱신을 가격 인상으로 오판하고 영구 건너뛰기 때문이다(Q17).
+5. 세금(:88-94)은 지금 식 그대로 바뀐 `amountKrw`·`recurringAmountKrw` 에 적용한다.
+6. 반환(:96-108)에 값이 있을 때만 스프레드로 더한다: `...(c ? { listAmountKrw: listAmountKrw.toString(), discountKrw: c.discountKrw.toString(), couponCode: c.couponCode, couponId: c.couponId } : {})`, `...(input.addons && Object.keys(input.addons).length > 0 ? { addons: { ...input.addons } } : {})`, `...(input.extraSeats ? { extraSeats: input.extraSeats } : {})`, `...(!input.modules && c ? { recurringTotalKrw: recurringTotalKrw! } : {})`(모듈 견적은 기존 :106 스프레드가 이미 싣는다).
+- quote.ts 는 200줄 이하를 지킨다.
 
-## §4 범위 밖 (다음 조각 — 이번에 하지 마라)
-- 견적·결제 준비에 쿠폰 칸 연결(PGR82), applyPaid 에서 redeemCoupon 호출(PGR83), 환불에서 restoreCoupon 호출, 관리자 앱 쿠폰 화면 전환, Firestore 쿠폰 1회 이관, 옛 경로 차단.
-- 기록만: Firestore 에서 옮겨 올 회사의 옛 결제는 app.payment 에 없으므로, 이관 전까지는 그 회사가 첫 결제로 판정된다. 이관 조각에서 다룬다.
+## §4 단위 시험 `src/server/billing/quoteExtras.test.ts`
+가짜 client `{ query: vi.fn() }` 로:
+- E1 `'hasExtendedFields: 새 필드 하나라도 있으면 true, 없으면 false'`.
+- E2 `'assertExtendedAllowed: 플래그 false 면 CHECKOUT_FIELD_NOT_ENABLED, 새 필드 없으면 query 0회'`.
+- E3 `'priceAddons: 설정 9000 이면 은행 2계좌 18000n, 설정 범위 밖이면 카탈로그 가격'`.
+- E4 `'priceExtraSeats: 단가 설정 없으면 409 EXTRA_SEATS_NOT_FOR_SALE, maxStaff null 이면 400'`.
+
+## §5 범위 밖 (다음 조각 — 이번에 하지 마라)
+- 결제 확정에서 쿠폰 사용 기록·재검증(PGR83), 갱신 때 부가 옵션·좌석 유지와 좌석 한도 기록(PGR83·84), 환불 때 쿠폰 복원(PGR85), 일할 결제에 새 필드(PGR86), 화면 분기 해제·플래그 켜기·쿠폰 입력 레이트리밋(PGR88).
+- **플래그 `billing.checkout_extended` 는 PGR83 이 병합되기 전에 운영에서 켜지 마라** — 켜면 할인은 되는데 사용 기록이 안 남아 한도가 무력화된다. 이번 조각은 설정 행을 만들지 않는다(시험 DB 에서만 INSERT).
 
 ## 완료
 - verify 전체 exit 0.
-- `REPORT_PGR81-COUPONSTORE.md`: §0 실패 기록(수정 전 실패 메시지), 각 § 변경 파일:줄, PG 시험 C1~C18·단위 U1~U6 결과 숫자, SQL 을 고쳤다면 고친 줄과 이유, 남은 막음(없으면 "없음").
-- 커밋 1개: `feat(billing): PGR81 플랫폼 전역 쿠폰 저장소와 사용 기록·복원 함수`
+- `REPORT_PGR82-QUOTEEXT.md`: §0 실패 기록, 각 § 변경 파일:줄, PG 시험 Q1~Q16·단위 E1~E4 결과 숫자, 남은 막음 표(일할+새 필드 400 `QUOTE_UNAVAILABLE` — 기다리는 조각 PGR86, 플래그 기본 꺼짐 — 기다리는 조각 PGR88).
+- 커밋 1개: `feat(billing): PGR82 v2 견적에 쿠폰·부가 옵션·추가 좌석(서버 플래그 뒤)`
 
 ## 금지
-- 기존 시험 단언 삭제·완화·skip, 기대값 변경 금지(tests_checked 목록).
-- `db/migrations/0001`~`0064` 수정 금지. `app.coupon` 표 변경 금지.
-- `src/lib/billing/coupons/couponCalculator.ts:66`·`types.ts:4-19` 수정 금지 — 그대로 import 만 한다. 계산 규칙을 couponStore.ts 에 다시 쓰지 마라.
-- 새 파일에서 firebase·firebase-admin·Firestore import 금지.
-- `row_security`, `BYPASSRLS`, `set_config('app.` 를 새 코드에 쓰지 마라. couponStore.ts 를 postgres 접속으로 부르는 경로를 만들지 마라.
-- `src/server/billing/quote.ts`, `payments/*`, `autopay/*`, 라우트, 관리자 앱 파일 수정 금지(owns 밖).
-- 오류를 503 으로 바꾸거나 함수가 예외를 던지게 바꾸지 마라(jsonb `{ok:false,error}` 로 돌려준다).
+- 기존 시험 단언 삭제·완화·skip, 기대값 변경 금지(tests_checked 목록). `tests/pg/w4_b_quote.test.ts:46` 의 출력 키 9개를 바꾸지 마라.
+- `src/server/billing/quote.ts:46-65` 의 기존 금액 식, `modules/moduleQuote.ts`, `payments/prepare.ts`, `autopay/renewal.ts`, 라우트 파일 수정 금지(owns 밖).
+- 부가 옵션을 `calculateModuleQuote` 의 모듈 목록에 넣지 마라. `ADDON_CATALOG` 의 `sellable` 을 바꾸지 마라.
+- 쿠폰 할인을 `recurringTotalKrw` 에 반영하지 마라. 프런트가 보낸 금액·할인액 필드를 받지 마라(스키마에 추가 금지).
+- 추가 좌석 단가에 기본값을 코드로 넣지 마라(설정 없으면 409). 플래그 설정 행을 마이그레이션·시드로 만들지 마라.
+- 새 필드 오류를 503 으로 바꾸지 마라. 플래그 검사를 시험 환경 분기(`NODE_ENV`, `VITEST`)로 건너뛰지 마라.

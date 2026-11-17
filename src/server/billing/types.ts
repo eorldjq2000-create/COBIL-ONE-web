@@ -17,6 +17,11 @@ export interface RightsDTO {
   aiTokenBalance: number;
 }
 
+export interface QuoteAddons {
+  addon_hometax?: 1;
+  addon_bank?: number;
+}
+
 export interface QuoteInput {
   planVersionId: string;
   seats: number;
@@ -24,6 +29,9 @@ export interface QuoteInput {
   endsOn: string;
   modules?: string[];
   prorate?: boolean;
+  couponCode?: string;
+  addons?: QuoteAddons;
+  extraSeats?: number;
 }
 
 export interface QuoteOutput {
@@ -39,6 +47,12 @@ export interface QuoteOutput {
   modules?: string[];
   prorate?: true;
   recurringTotalKrw?: string;
+  listAmountKrw?: string;
+  discountKrw?: string;
+  couponCode?: string;
+  couponId?: string;
+  addons?: QuoteAddons;
+  extraSeats?: number;
 }
 
 export interface AssignSeatInput {
