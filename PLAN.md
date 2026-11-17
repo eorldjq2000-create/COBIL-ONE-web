@@ -11,14 +11,7 @@ owns:
   - src/app/api/v2/billing/payments/prepare/route.ts
   - tests/pg/pgr88a_settings_ratelimit.test.ts
   - REPORT_PGR88A-SETTINGS.md
-owns_source:
-  - db/migrations/0062_token_purchase.sql
-  - apps/admin/src/server/platformSettings.ts
-  - apps/admin/src/app/api/v2/operator/platform-settings/route.ts
-  - src/app/api/v2/billing/quote/route.ts
-  - src/app/api/v2/billing/payments/prepare/route.ts
-  - src/server/http/defineRoute.ts
-  - src/lib/rateLimit.ts
+owns_source: "클로드 조사(rebuild/pgr35-all db59c2dc, 사실 원문 A:/lanes/_drafts/PGR88-UISWITCH/FACTS.md §4·§5). 0062:305-369 함수 재정의는 새 마이그레이션 0067 하나, 관리자 앱은 platformSettings.ts·platform-settings/route.ts 둘, v2 라우트는 quote/route.ts·payments/prepare/route.ts 둘, 새 도우미 couponRateLimit.ts 하나. defineRoute.ts·rateLimit.ts·0062 는 읽기만 한다."
 tests_checked:
   - "operator_set_platform_setting 을 단언하는 시험은 tests/pg/pgr60_platform_setting.test.ts(P3 :84-95 '\"10\"' 문자열 거부, P4 :97-105 모르는 키 거부, R2 :170-176 settings 키별 toEqual, R3 :178-186 라우트 400)와 tests/pg/pgr64_billing_settings.test.ts(S1~S6, S5 :105-118 addon 가격 키 거부) — 둘 다 verify 에 넣어 수정 없이 통과해야 한다. 관리자 화면 시험 apps/admin/src/components/settings/__tests__/modulePriceSection.ui.test.tsx·tokenCostSection.ui.test.tsx 는 fetch 를 흉내 내므로 GET 응답에 새 최상위 키가 생겨도 영향 없음(그래도 verify 에 넣는다). 견적·결제 준비 라우트를 부르는 시험 w4_b_quote·w4_bs1_payment·pgr64_module_quote·pgr65a_module_purchase·pgr82_quote_extended 도 verify 에 넣는다"
 verify: npx tsc --noEmit -p . && npx tsc --noEmit -p apps/admin/tsconfig.json && npm run typecheck:strict && npx vitest run src/server/billing apps/admin/src/components/settings && npx vitest run -c vitest.pg.config.mts tests/pg/pgr88a_settings_ratelimit.test.ts tests/pg/pgr60_platform_setting.test.ts tests/pg/pgr64_billing_settings.test.ts tests/pg/pgr82_quote_extended.test.ts tests/pg/w4_b_quote.test.ts tests/pg/w4_bs1_payment.test.ts tests/pg/pgr64_module_quote.test.ts tests/pg/pgr65a_module_purchase.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && node scripts/harness/firebase-ratchet.mjs && npm run lint
