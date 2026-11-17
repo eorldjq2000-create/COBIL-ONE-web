@@ -20,7 +20,7 @@ describe('TokenQuoteSummary UI', () => {
     currency: 'KRW' as const, cheaperQuantity: null,
   };
 
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => { vi.clearAllMocks(); mockV2Fetch.mockReset(); });
   afterEach(() => { cleanup(); });
 
   it('U1: 견적 금액, 부가세, 잔액 표시 및 충전 버튼 활성화', async () => {
