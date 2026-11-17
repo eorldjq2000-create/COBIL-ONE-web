@@ -1,6 +1,7 @@
 ---
 intent: "PGR85-REFUND: v2 구독 결제가 운영자 환불로 COMPLETED 되면, 그 청구서의 쿠폰 사용 기록을 REFUNDED 로 되돌려 쿠폰 횟수를 복원하고, 그 결제로 개통된 추가 좌석·부가 옵션 entitlement(기간 끝이 그 청구서 기간 끝인 행)를 지금 끝낸다. 환불 확정 SQL 함수 한 곳에서 처리한다"
 risk: high
+bundle: "환불 SECURITY DEFINER 함수(operator_refund_finish) 재정의는 고위험 DB 변경이라 갱신 계약 PGR84 와 섞지 않고 따로 검수한다"
 base: "c1afb33a"
 owns:
   - db/migrations/0066_refund_restore_extras.sql
