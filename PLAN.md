@@ -1,76 +1,81 @@
 ---
-intent: "PGR84-RENEWEXTRAS: 자동갱신(renewDueSubscriptions)이 지난 결제 스냅샷의 부가 옵션(addons)·추가 좌석(extraSeats)을 다음 기간 견적에 그대로 싣는다. 쿠폰은 싣지 않는다(정가 갱신). 판매 플래그 billing.checkout_extended 가 나중에 꺼져도 이미 산 항목의 갱신은 막지 않는다"
+intent: "PGR85-REFUND: v2 구독 결제가 운영자 환불로 COMPLETED 되면, 그 청구서의 쿠폰 사용 기록을 REFUNDED 로 되돌려 쿠폰 횟수를 복원하고, 그 결제로 개통된 추가 좌석·부가 옵션 entitlement(기간 끝이 그 청구서 기간 끝인 행)를 지금 끝낸다. 환불 확정 SQL 함수 한 곳에서 처리한다"
 risk: high
+bundle: "환불 SECURITY DEFINER 함수(operator_refund_finish) 재정의는 고위험 DB 변경이라 갱신 계약 PGR84 와 섞지 않고 따로 검수한다"
 base: "c1afb33a"
 owns:
-  - src/server/billing/autopay/renewal.ts
-  - src/server/billing/quote.ts
-  - src/server/billing/quoteExtras.ts
-  - src/server/billing/quoteExtras.test.ts
-  - tests/pg/pgr84_renewal_extras.test.ts
-  - REPORT_PGR84-RENEWEXTRAS.md
-owns_source: "클로드 조사(PGR83 병합 기준). 바뀌는 기존 파일은 billing/quote.ts(calculateQuote 네 번째 인자 opts), billing/quoteExtras.ts(assertExtendedAllowed 의 opts.renewal), billing/autopay/renewal.ts(:72-78 스냅샷 addons·extraSeats 전달) 셋. calculateQuote 호출부는 quote/route.ts:10·payments/prepare.ts:50·autopay/renewal.ts:72 셋이고 renewal 만 고친다."
+  - db/migrations/0066_refund_restore_extras.sql
+  - tests/pg/pgr85_refund_restore.test.ts
+  - REPORT_PGR85-REFUND.md
+owns_source: "클로드 조사(PGR83 병합 기준, 사실 원문 A:/lanes/_drafts/PGR85-REFUND/FACTS.md). 새 마이그레이션 0066 하나에 coupon_restore_for_company 신설, coupon_restore 재정의, operator_refund_finish(0062:481-606 복사) 재정의를 담는다. TS 파일은 고치지 않는다. 환불 흐름 시험은 w4_bs2_refund 계열 셋과 pgr70_token_refund 를 verify 에 넣었다."
 tests_checked:
-  - "calculateQuote 호출부: src/app/api/v2/billing/quote/route.ts:10, src/server/billing/payments/prepare.ts:50, src/server/billing/autopay/renewal.ts:72 — 앞의 둘은 새 4번째 인자를 넘기지 않으므로 고치지 않는다. w4_b_quote·pgr82_quote_extended·w4_bs2_autopay_renewal·pgr83_paid_extras 는 verify 에 넣어 수정 없이 통과해야 한다"
-verify: npx tsc --noEmit -p . && npm run typecheck:strict && npx vitest run src/server/billing && npx vitest run -c vitest.pg.config.mts tests/pg/pgr84_renewal_extras.test.ts tests/pg/w4_bs2_autopay_renewal.test.ts tests/pg/pgr83_paid_extras.test.ts tests/pg/pgr82_quote_extended.test.ts tests/pg/w4_b_quote.test.ts tests/pg/pgr64_module_quote.test.ts tests/pg/pgr65a_module_purchase.test.ts tests/pg/w4_bs1_payment.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && node scripts/harness/firebase-ratchet.mjs && npm run lint
+  - "operator_refund_finish 호출부: apps/admin/src/server/refunds.ts:80-98(운영자 환불 TX2), apps/admin/src/server/refundReconcile.ts:94(크론 대사). 둘 다 TS 를 고치지 않는다. 환불 시험 w4_bs2_refund·w4_bs2_refund_fix·w4_bs2_refund_reconcile·pgr70_token_refund 와 쿠폰 시험 pgr81_coupon_store, 결제 확정 시험 pgr83_paid_extras 는 verify 에 넣어 수정 없이 통과해야 한다"
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/pgr85_refund_restore.test.ts tests/pg/w4_bs2_refund.test.ts tests/pg/w4_bs2_refund_fix.test.ts tests/pg/w4_bs2_refund_reconcile.test.ts tests/pg/pgr70_token_refund.test.ts tests/pg/pgr81_coupon_store.test.ts tests/pg/pgr83_paid_extras.test.ts tests/pg/sec_hardening.test.ts tests/pg/pgr4_i_db.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && npm run lint
 attempt: 1
 open:
   - none
 ---
 
-# PGR84-RENEWEXTRAS — 자동갱신이 부가 옵션·추가 좌석을 유지
+# PGR85-REFUND — 환불 때 쿠폰 복원, 추가 좌석·부가 옵션 종료
 
-## 확정 사실 (클로드 조사)
+## 확정 사실 (클로드·조사 에이전트, 원문 A:/lanes/_drafts/PGR85-REFUND/FACTS.md)
 
-- `renewDueSubscriptions`(src/server/billing/autopay/renewal.ts, 174줄): :56-64 직전 PAID 결제의 `quote_snapshot` 을 `snap` 으로 읽는다. :66-71 다음 기간 startsOn·endsOn 계산. :72-78 `calculateQuote(client, route.target_company_id, { planVersionId: snap.planVersionId, seats: snap.seats, startsOn, endsOn, ...(modules 있으면 { modules }) })` — **지금은 addons·extraSeats 를 넘기지 않아 갱신 때 사라진다.** :80 `const baselineKrw = typeof snap.recurringTotalKrw === 'string' ? snap.recurringTotalKrw : prevPay.amount_krw;`, :81-89 새 총액이 기준가보다 크면 outbox `renewal_price_increase` 후 SKIPPED. :91-105 청구서·결제(스냅샷 = 새 견적 전체) INSERT.
-- PGR82 이후 `calculateQuote(client, companyId, rawInput)`(quote.ts:8-12)는 parse 바로 뒤 `assertExtendedAllowed(client, input)`(quoteExtras.ts)를 부른다. 새 필드가 있고 플래그 `billing.checkout_extended` 가 true 가 아니면 400 `CHECKOUT_FIELD_NOT_ENABLED`. 갱신 루프는 이 throw 를 :149-152 `catch` 에서 `summary.errors++` 로 삼킨다 → 플래그가 꺼지면 이미 산 고객의 갱신이 매번 실패한다.
-- PGR82 이후 스냅샷의 `recurringTotalKrw` 는 쿠폰 할인 전 정가 + 부가 옵션 + 추가 좌석(세금 포함)이다. 모듈 없는 플랜 견적도 쿠폰이 있으면 실린다(PGR82 Q17). 그래서 쿠폰 없이 같은 부가 옵션·좌석으로 다시 견적하면 가격이 같을 때 기준가와 같다.
-- PGR83 이후 갱신 결제도 `confirmPayment` → `applyPaid` → `applyPaidEntitlements` 를 타므로, 새 견적 스냅샷에 addons·extraSeats 가 있으면 새 기간의 entitlement 행이 자동으로 생긴다. 쿠폰이 없으면 `redeemSnapshotCoupon` 은 아무것도 안 한다.
-- 시험 준비는 tests/pg/w4_bs2_autopay_renewal.test.ts:1-77(모킹·`setupInitialPaid`)을 따른다.
+- v2 구독 결제를 REFUNDED 로 바꾸는 곳은 SQL 함수 `app.operator_refund_finish(p_refund_id uuid, p_outcome text, p_provider_refund_id text, p_failure_reason text) returns text` 한 곳이다. 현행 정의는 db/migrations/0062_token_purchase.sql:481-606, 권한 :608-609(`revoke all ... from public; grant execute ... to cobil_admin;`). 호출부는 apps/admin/src/server/refunds.ts:80-98, apps/admin/src/server/refundReconcile.ts:94 둘이고, 둘 다 `getAdminPool()`(cobil_admin)이며 `app.begin_request` 를 부르지 않는다. 고객 앱(src/)에는 v2 환불 실행 경로가 없다.
+- 그래서 환불 경로에서 `app.current_company_id()`(0001_init.sql:3402-3430)는 NULL 이다. PGR81 의 `app.coupon_restore(p_invoice_id)`(0065_platform_coupon.sql)는 컨텍스트가 없으면 `CONTEXT_REQUIRED` 를 돌려주고, EXECUTE 도 cobil_app 에만 있다 → 환불 경로에서 그대로 부를 수 없다.
+- `operator_refund_finish` 는 SECURITY DEFINER 이고, :516-526 SUCCEEDED 분기에서 refund COMPLETED·payment REFUNDED, :528-552 TOKEN 이면 토큰 회수, :554-555 `select subscription_invoice_id into v_invoice_id`, :557-568 `if v_invoice_id is not null then` 청구서 VOID·구독 CANCELLED(구독 UPDATE 는 :562-567), :570-576 outbox `payment_refunded`, :578 `return 'COMPLETED'`. 이 함수는 FORCE RLS 표(subscription_invoice·subscription)를 회사 컨텍스트 없이 이미 고친다 — 같은 블록 안에서 coupon_redemption·entitlement 도 고칠 수 있다. 근거: 마이그레이션 러너가 슈퍼유저 `postgres`(scripts/db/migrate.mjs:19)라 SECURITY DEFINER 함수 소유자가 슈퍼유저이고, 슈퍼유저는 FORCE RLS 를 우회한다. 호출 역할 cobil_admin 자체는 `NOBYPASSRLS`(0042_operator_role_split.sql:5)다. **소유자를 비슈퍼유저로 바꾸면 이 함수의 UPDATE 가 조용히 0행이 된다.**
+- entitlement 에 결제 열이 없어서, 같은 구독·같은 청구 기간 끝을 가진 결제가 둘 이상이면(지금 v2 에는 기간 중간 추가 구매가 없다 — PGR86 범위) 하나를 환불할 때 그 기간의 추가 좌석·부가 옵션 행이 함께 끝난다. 이번 조각의 알려진 한계로 보고서에 적는다. :510-511 에서 refund 가 `PG_REQUESTED` 가 아니면 `NOOP` 이라 같은 환불로 두 번 실행되지 않는다.
+- 환불은 항상 전액이다(refund.amount_krw = payment.amount_krw). PARTIALLY_REFUNDED 로 가는 코드는 없다.
+- PGR83 이후 결제 확정은 추가 좌석·부가 옵션을 `app.entitlement` 새 행(feature_code `maxStaff`·`addon_hometax`·`addon_bank`, `valid_to = ((endsOn::date + 1)::timestamp at time zone 'Asia/Seoul')`)으로 넣는다. entitlement 에는 payment 열이 없고 `subscription_id` 만 있다. 청구서 `app.subscription_invoice.billing_period_end`(0001:2786, date) = 그 결제 견적의 endsOn 이다. 그래서 "그 결제로 개통된 행" = 같은 회사·같은 구독·위 feature_code·`valid_to = ((billing_period_end + 1)::timestamp at time zone 'Asia/Seoul')`·아직 끝나지 않은 행이다.
+- 기존 시험 단언: w4_bs2_refund.test.ts:94-96·146, w4_bs2_refund_reconcile.test.ts:83·88 이 outbox `payment_refunded` 행 수를 센다 → 새 outbox 이벤트는 만들지 않는다. entitlement·coupon_redemption 을 세는 기존 환불 단언은 없다.
+- 적용된 마이그레이션은 고치지 않는다(migrate.mjs 체크섬). 새 번호는 0066(0065 는 PGR81).
 
 ## 할 일
 
 ### §0 실패하는 시험 먼저
 
-`tests/pg/pgr84_renewal_extras.test.ts` 를 만든다. tests/pg/w4_bs2_autopay_renewal.test.ts:1-64 를 그대로 옮기되 `initTestDb('pgr84_renew')` 로 하고, beforeAll 끝에 adminClient 로 `INSERT INTO app.platform_setting (setting_key, value) VALUES ('billing.checkout_extended', 'true'::jsonb), ('billing.extra_seat_price', '5000'::jsonb) ON CONFLICT (setting_key) DO UPDATE SET value = excluded.value` 를 넣는다. `setupInitialPaid` 는 :66-76 과 같되 견적·결제 준비 입력을 인자 `body` 로 받는다(`calculateQuote(client as any, companyAId, body)` 와 prepare 본문 둘 다 `body`). `setupInitialPaid` 의 첫 정리문(:67) 맨 앞에 `DELETE FROM app.coupon_redemption; DELETE FROM app.entitlement WHERE feature_code IN ('maxStaff','addon_hometax','addon_bank') AND valid_to IS NOT NULL;` 를 더한다(coupon_redemption 은 payment 를 FK 로 물고 있어 payment 보다 먼저 지워야 하고, 앞 시험의 좌석·부가 옵션 행이 다음 시험에 남지 않게 한다). `afterEach` 에서 두 설정을 `checkout_extended=true`, `extra_seat_price=5000` 으로 되돌린다(시험 안에서 복원하지 않는다 — 단언이 실패하면 복원이 건너뛰어진다). 각 시험은 `setupInitialPaid` 로 시작한다.
+`tests/pg/pgr85_refund_restore.test.ts` 를 새로 만든다. 준비부는 tests/pg/w4_bs2_refund.test.ts:1-83 을 그대로 따르되(`ALTER ROLE cobil_admin LOGIN`, `setAdminPool`, `seedPlatformOperators`, MFA 완료, `makeOpReq`, `refundPOST` from `apps/admin/src/app/api/v2/operator/refunds/route`) `initTestDb('pgr85_rf')` 로 한다. beforeAll 에서 adminClient 로 `INSERT INTO app.platform_setting (setting_key, value) VALUES ('billing.checkout_extended', 'true'::jsonb), ('billing.extra_seat_price', '5000'::jsonb) ON CONFLICT (setting_key) DO UPDATE SET value = excluded.value`. `createPaid(body)` 는 w4_bs2_refund.test.ts:69-77 과 같되 입력 `body` 를 받고, 포트원 금액은 `calculateQuote(client as any, companyAId, body)` 의 `totalKrw` 로 한다. 환불은 구독을 CANCELLED 로 바꾸므로 **각 시험 시작에** `UPDATE app.subscription SET status='ACTIVE' WHERE company_id=$1` 를 한다. 쿠폰은 tests/pg/pgr81_coupon_store.test.ts 와 같은 `INSERT INTO app.platform_coupon` 으로 넣는다. 취소 응답은 w4_bs2_refund.test.ts:84 와 같은 `cancelHandler`.
 
 | 시험 이름 | 입력 | 기대 |
 |---|---|---|
-| R1 `'갱신 결제는 지난 결제의 부가 옵션·추가 좌석을 그대로 싣는다'` | `setupInitialPaid({ ...QUOTE_INPUT, seats: 13, extraSeats: 3, addons: { addon_bank: 2 } })` → `renewDueSubscriptions()` | `renewed=1`; 갱신 결제(`renewal_key = 'sub:'||subId||':'||oldEndsOn`) `quote_snapshot->'addons'` = `{ addon_bank: 2 }`, `(quote_snapshot->>'extraSeats')::int = 3`, `amount_krw` = 첫 결제 `amount_krw`; 갱신 결제 PAID 뒤 회사 A `feature_code='maxStaff'` 행 중 `valid_to` 가 가장 늦은 행 `limit_value::int=13`, 그 `valid_to` = `((갱신 견적 endsOn)::date + 1)::timestamp at time zone 'Asia/Seoul'`; 같은 `valid_to` 의 `feature_code='addon_bank'` 행 1개, `limit_value::int=2` |
-| R2 `'첫 결제 쿠폰은 갱신에 실리지 않고, 정가로 갱신된다'` | FIXED_AMOUNT 10000 FIRST 쿠폰 `REN10K`(modules `'{}'`, tests/pg/pgr81_coupon_store.test.ts 와 같은 INSERT) → `setupInitialPaid({ ...QUOTE_INPUT, couponCode: 'ren10k' })` → `renewDueSubscriptions()` | `renewed=1`(가격 인상 SKIPPED 아님); 갱신 결제 `amount_krw` = 첫 결제 스냅샷 `recurringTotalKrw`; 갱신 스냅샷에 `couponId`·`couponCode`·`discountKrw` 키 없음; `app.coupon_redemption` 회사 A 그 쿠폰 1행 그대로; outbox `renewal_price_increase` 0건 |
-| R3 `'판매 플래그가 꺼져도 이미 산 항목의 갱신은 된다'` | `setupInitialPaid({ ...QUOTE_INPUT, seats: 12, extraSeats: 2, addons: { addon_hometax: 1 } })` → adminClient `UPDATE app.platform_setting SET value='false'::jsonb WHERE setting_key='billing.checkout_extended'` → `renewDueSubscriptions()` | `renewed=1`, `errors=0`; 갱신 스냅샷 `addons` = `{ addon_hometax: 1 }`, `(quote_snapshot->>'extraSeats')::int = 2` |
-| R4 `'추가 좌석 단가가 오르면 갱신을 건너뛰고 가격 인상 알림'` | `setupInitialPaid({ ...QUOTE_INPUT, seats: 11, extraSeats: 1 })` → `billing.extra_seat_price` 를 6000 으로 → `renewDueSubscriptions()` | `skipped=1`, `payCallCount=0`(갱신 결제 시도 없음); outbox `topic='renewal_price_increase'` 1건 |
-| R5 `'새 필드 없는 갱신은 그대로'` | `setupInitialPaid(QUOTE_INPUT)` → `renewDueSubscriptions()` | `renewed=1`; 갱신 스냅샷에 `addons`·`extraSeats`·`couponId` 키 없음 |
+| F1 `'환불 완료면 쿠폰 사용 기록이 REFUNDED 가 되고 쿠폰 횟수가 돌아온다'` | RECURRING 정액 10000 `max_uses 1` 쿠폰 `RF10K` → `createPaid({ ...QUOTE_INPUT, couponCode: 'rf10k' })` → 환불 전 확인 → `refundPOST` (SUCCEEDED) | 환불 전: 그 결제의 `coupon_redemption` 1행 `status='ACTIVE'`, 쿠폰 `current_uses=1`. 환불 뒤: 200 `COMPLETED`; 그 행 `status='REFUNDED'`, `refunded_at IS NOT NULL`; 쿠폰 `current_uses=0` |
+| F2 `'환불 완료면 그 결제로 개통된 추가 좌석·부가 옵션이 지금 끝난다'` | `createPaid({ ...QUOTE_INPUT, seats: 13, extraSeats: 3, addons: { addon_bank: 2 } })` → 같은 구독으로 adminClient 가 다른 기간 행 1개 INSERT(`feature_code='addon_bank'`, `limit_value=1`, `valid_from=clock_timestamp()`, `valid_to='2027-03-01 00:00:00+09'`) → `refundPOST` (SUCCEEDED) | 환불 뒤: `feature_code IN ('maxStaff','addon_bank') AND valid_to <= clock_timestamp()` 이면서 환불 전 `valid_to='2027-01-01 00:00:00+09'` 이던 두 행이 끝남(조회: 환불 전에 두 행 id 를 기억해 두고 환불 뒤 별도 쿼리에서 그 id 로 `valid_to <= clock_timestamp()` 확인); 다른 기간 행은 `valid_to='2027-03-01 00:00:00+09'` 그대로 |
+| F3 `'환불 거절(REJECTED)이면 쿠폰·좌석은 그대로'` | RECURRING 정액 10000 `RF10KB`(max_uses 없음) → `createPaid({ ...QUOTE_INPUT, couponCode: 'rf10kb', extraSeats: 1, seats: 11 })` → `cancelHandler = () => new Response(JSON.stringify({ type: 'PAYMENT_NOT_PAID' }), { status: 400 })`(w4_bs2_refund.test.ts:140 과 같음) → `refundPOST` | 409 `REFUND_REJECTED`; refund `status='FAILED'`; 그 결제 기록 `status='ACTIVE'`, 쿠폰 `current_uses=1`; 그 결제의 maxStaff 행 `valid_to='2027-01-01 00:00:00+09'` 그대로 |
+| F4 `'같은 환불로 finish 를 다시 불러도 쿠폰 횟수는 한 번만 준다'` | F1 의 refundId 로 adminClient `SELECT app.operator_refund_finish($1, 'SUCCEEDED', null, null)` | 반환 `'NOOP'`; `RF10K` `current_uses=0` 그대로 |
+| F5 `'고객 컨텍스트의 coupon_restore 는 그대로 동작한다'` | RECURRING 정액 5000 `RS5K` → `createPaid({ ...QUOTE_INPUT, couponCode: 'rs5k' })` → 회사 A 로 begin_request 한 cobil_app 연결(tests/pg/pgr81_coupon_store.test.ts 의 `runWithTx` 방식)에서 `SELECT app.coupon_restore($1)`(그 청구서 id) | `{ ok: true, restored: 1 }`; 기록 `REFUNDED`; 같은 호출 두 번째는 `restored: 0` |
 
-`src/server/billing/quoteExtras.test.ts` 에 단위 시험 1개를 더한다: E5 `'assertExtendedAllowed: renewal 이면 플래그를 읽지 않는다'` — 새 필드가 있는 입력 + `{ renewal: true }` → throw 없음, `client.query` 0회; 같은 입력 + `{ renewal: true }` + `prorate: true` → 400 `QUOTE_UNAVAILABLE`.
+§1 전에 돌려 실패를 보고서에 적는다.
 
-§1~§3 전에 두 시험을 돌려 실패를 보고서에 적는다.
+### §1 `db/migrations/0066_refund_restore_extras.sql` (새 파일, 이 순서)
 
-### §1 `src/server/billing/quoteExtras.ts`
+1. 내부 함수 `app.coupon_restore_for_company(p_company_id uuid, p_invoice_id uuid) returns integer`, `language plpgsql volatile security definer set search_path = pg_catalog, app, pg_temp`. 본문은 0065 `app.coupon_restore` 의 `for v_r in ... loop ... end loop;` 를 그대로 옮기되 `v_company` 대신 `p_company_id` 를 쓰고 `return v_n;`. 뒤에 `revoke all on function app.coupon_restore_for_company(uuid, uuid) from public;` — **다른 역할에 grant 하지 않는다**(호출은 아래 두 SECURITY DEFINER 함수 안에서만).
+2. `create or replace function app.coupon_restore(p_invoice_id uuid)` 재정의: 0065 와 같은 시그니처·옵션. `v_company is null` 이면 지금처럼 `CONTEXT_REQUIRED`, 아니면 `return jsonb_build_object('ok', true, 'restored', app.coupon_restore_for_company(v_company, p_invoice_id));`. 뒤에 `revoke all on function app.coupon_restore(uuid) from public; grant execute on function app.coupon_restore(uuid) to cobil_app;` 를 명시한다.
+3. `create or replace function app.operator_refund_finish(...)`: **0062_token_purchase.sql:481-606 을 복사**한다. 바꾸는 곳은 둘뿐이다: (가) :487 `set search_path = app, pg_temp` → `set search_path = pg_catalog, app, pg_temp`, (나) 아래 두 문장 추가. 함수 위에 주석 `-- 소유자는 슈퍼유저(마이그레이션 러너 postgres)여야 한다: FORCE RLS 표를 회사 컨텍스트 없이 고친다. 소유자 변경 금지.` 를 단다. 복사한 뒤 :557 `if v_invoice_id is not null then` 블록 안 구독 CANCELLED UPDATE(:562-567) 바로 뒤, `end if;`(:568) 앞에 아래 둘만 더한다:
+   ```sql
+   perform app.coupon_restore_for_company(v_company_id, v_invoice_id);
 
-`assertExtendedAllowed(client, input)` 시그니처를 `assertExtendedAllowed(client: PoolClient, input: QuoteInput, opts?: { renewal?: boolean })` 로 바꾼다. 새 필드가 없으면 지금처럼 바로 끝. `opts?.renewal === true` 면 **플래그 조회(`platform_setting_get`)만 건너뛴다.** `prorate === true` 거부는 renewal 이어도 그대로 한다. `opts` 는 이 함수에만 넘긴다 — 단가 계산(priceAddons·priceExtraSeats)은 갱신에서도 지금 설정값을 그대로 쓴다(단가가 오르면 renewal.ts:80-89 가 가격 인상으로 건너뛴다, R4).
+   update app.entitlement e
+      set valid_to = clock_timestamp(), updated_at = clock_timestamp()
+     from app.subscription_invoice i
+    where i.id = v_invoice_id and i.company_id = v_company_id
+      and e.company_id = v_company_id and e.subscription_id = i.subscription_id
+      and e.feature_code in ('maxStaff', 'addon_hometax', 'addon_bank')
+      and e.cancelled_at is null
+      and e.valid_to = ((i.billing_period_end + 1)::timestamp at time zone 'Asia/Seoul')
+      and e.valid_to > clock_timestamp();
+   ```
+   끝에 0062:608-609 와 같은 `revoke all ... from public; grant execute ... to cobil_admin;`.
 
-### §2 `src/server/billing/quote.ts`
+### §2 보고서·커밋
 
-`calculateQuote(client, companyId, rawInput)`(:7-11)에 네 번째 인자 `opts?: { renewal?: boolean }` 를 더하고, PGR82 가 넣은 `await assertExtendedAllowed(client, input);` 를 `await assertExtendedAllowed(client, input, opts);` 로 바꾼다. 그 밖 줄은 바꾸지 않는다.
-
-### §3 `src/server/billing/autopay/renewal.ts`
-
-:72-78 `calculateQuote` 입력 객체의 modules 스프레드 뒤에 두 줄을 더하고 네 번째 인자 `{ renewal: true }` 를 넘긴다:
-```ts
-...(snap.addons && Object.keys(snap.addons).length > 0 ? { addons: snap.addons } : {}),
-...(typeof snap.extraSeats === 'number' && snap.extraSeats > 0 ? { extraSeats: snap.extraSeats } : {}),
-```
-`couponCode` 는 넘기지 않는다. :80-89 기준가 비교와 :91 이후는 바꾸지 않는다.
-
-### §4 보고서·커밋
-
-`REPORT_PGR84-RENEWEXTRAS.md`: §0 첫 실행 실패, 시험 이름별 결과, verify 꼬리, 바꾼 파일 줄 수, 남은 막음 표(RECURRING 쿠폰을 갱신에 적용할지 — 사장님 결정 대기, 지금은 정가 갱신). 커밋: `feat(billing): PGR84 자동갱신이 부가 옵션·추가 좌석을 유지`.
+`REPORT_PGR85-REFUND.md`: §0 첫 실행 실패, 시험 이름별 결과, verify 꼬리, 0062 본문과 0066 재정의의 차이(`diff` 로 search_path 한 줄·주석·더한 두 문장만 나오는지), 남은 막음 표(같은 청구 기간 결제가 둘 이상이면 entitlement 를 결제별로 구분 못 함 — PGR86 에서 다시 본다, 부분 환불 없음 — 지금 코드가 전액만 한다, 모듈 entitlement 는 환불 때 끝내지 않음 — 이번 범위 밖, 부가 옵션 접근 검사 addonGate.ts 는 Firestore 기반). 커밋: `feat(billing): PGR85 환불 완료 때 쿠폰 복원과 추가 좌석·부가 옵션 종료`.
 
 ## 금지 (쉬운 길 이름으로)
 
-- 갱신에서 플래그를 피하려고 `assertExtendedAllowed` 호출을 지우거나 플래그 검사를 통째로 없애지 마라 — 새 구매(quote 라우트·prepare)는 계속 플래그 뒤에 있어야 한다. renewal 일 때만 건너뛴다.
-- `couponCode` 를 갱신 견적에 넘기지 마라(RECURRING 적용은 사장님 결정 전).
-- renewal.ts:80 기준가 식(`recurringTotalKrw` 우선)을 바꾸지 마라. R2 가 깨지면 PGR82 의 Q17 동작(스냅샷 `recurringTotalKrw`)을 먼저 확인하고 보고한다 — quote.ts 의 recurringTotalKrw 계산을 이번에 고치지 않는다.
-- w4_bs2_autopay_renewal.test.ts 등 기존 시험의 단언을 고치거나 지우거나 skip 하지 마라.
+- 0052·0062·0065 등 적용된 마이그레이션 파일을 고치지 마라 — 새 0066 에서 create or replace 만.
+- `coupon_restore_for_company` 를 cobil_app·cobil_admin 에 grant 하지 마라(회사 id 를 인자로 받으므로 열면 남의 회사 쿠폰을 되돌릴 수 있다).
+- 운영자 환불 경로에 회사 컨텍스트를 만들려고 `app.request_context` 행을 넣거나 `set_config('app.company_id', ...)` 를 부르지 마라. 처리는 operator_refund_finish 안 SQL 로만.
+- 새 outbox 이벤트(특히 `payment_refunded` 토픽 추가 행)를 만들지 마라 — w4_bs2_refund.test.ts:94-96 이 깨진다.
+- 모듈 entitlement(core·scm 등)와 무기한(valid_to NULL) 행은 건드리지 마라. 위 feature_code 셋과 그 청구서 기간 끝 행만.
+- apps/admin/src/server/refunds.ts·refundReconcile.ts 는 고치지 마라(owns 밖).
+- 기존 시험 단언을 고치거나 지우거나 skip 하지 마라.
 - 하네스·시험은 포그라운드로만 돌린다. 백그라운드로 띄우고 기다리지 마라. WSL PG 가 꺼져 있으면(ECONNREFUSED 5432) `wsl -d Ubuntu -u root -- service postgresql start` 를 포그라운드로 한 번 부르고 다시 돌린다.
