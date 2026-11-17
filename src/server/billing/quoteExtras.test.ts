@@ -63,4 +63,24 @@ describe('quoteExtras unit tests', () => {
       priceExtraSeats(client as any, 'comp-1', 2, 10, false)
     ).rejects.toMatchObject({ status: 409, code: 'EXTRA_SEATS_NOT_FOR_SALE' });
   });
+
+  it('assertExtendedAllowed: renewal 이면 플래그를 읽지 않는다', async () => {
+    const client = { query: vi.fn() };
+    const extendedInput: QuoteInput = {
+      planVersionId: '018f0000-0000-7000-8000-000000000001',
+      seats: 1,
+      startsOn: '2026-03-01',
+      endsOn: '2026-03-31',
+      extraSeats: 2,
+    };
+
+    await expect(
+      assertExtendedAllowed(client as any, extendedInput, { renewal: true })
+    ).resolves.toBeUndefined();
+    expect(client.query).toHaveBeenCalledTimes(0);
+
+    await expect(
+      assertExtendedAllowed(client as any, { ...extendedInput, prorate: true }, { renewal: true })
+    ).rejects.toMatchObject({ status: 400, code: 'QUOTE_UNAVAILABLE' });
+  });
 });
