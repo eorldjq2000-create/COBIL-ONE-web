@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { HttpError } from '@/server/http/errors';
 import { applyTokenPaid } from '@/server/billing/tokens/applyTokenPaid';
+import { applyPaidEntitlements } from './paidExtras';
 
 export type PaymentRow = {
   id: string;
@@ -19,6 +20,13 @@ export type PaymentRow = {
     modules?: string[];
     prorate?: boolean;
     recurringTotalKrw?: string;
+    amountKrw?: string;
+    listAmountKrw?: string;
+    discountKrw?: string;
+    couponCode?: string;
+    couponId?: string;
+    addons?: { addon_hometax?: number; addon_bank?: number };
+    extraSeats?: number;
   };
   status: string;
 };
@@ -94,6 +102,7 @@ export async function applyPaid(client: PoolClient, row: PaymentRow, paidAt: str
       [row.company_id, subscriptionId, row.quote_snapshot.modules, row.quote_snapshot.endsOn]
     );
   }
+  await applyPaidEntitlements(client, row, subscriptionId);
   await client.query("SELECT app.set_company_modules_access($1::uuid, 'ON')", [row.company_id]);
 
   // 4. outbox INSERT

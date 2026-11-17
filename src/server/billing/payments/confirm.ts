@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { HttpError } from '@/server/http/errors';
 import { getPortOnePayment, cancelPortOnePayment, PortOnePayment } from '../portone/client';
 import { applyPaid, applyFailed, PaymentRow } from './effects';
+import { redeemSnapshotCoupon } from './paidExtras';
 import { PENDING_FINAL_GRACE_HOURS } from './schemas';
 
 export type ConfirmResult = {
@@ -107,6 +108,8 @@ export async function confirmPayment(
   ) {
     mismatchReason = 'EXPIRED';
   }
+
+  if (!mismatchReason && paymentRow.kind === 'SUBSCRIPTION') mismatchReason = await redeemSnapshotCoupon(client, paymentRow);
 
   if (mismatchReason) {
     await cancelPortOnePayment(providerPaymentId, mismatchReason);
