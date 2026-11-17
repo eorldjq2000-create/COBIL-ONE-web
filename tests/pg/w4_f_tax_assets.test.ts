@@ -138,9 +138,11 @@ describe('W4 Tax Invoices, Assets, Treasury, Statements, and Tools HTTP + Postgr
     const summaryRes = await treasuryGet(request(env, 'GET', 'finance/treasury?kind=SUMMARY'));
     expect(summaryRes.status).toBe(200);
 
-    const forecastRes = await treasuryGet(request(env, 'GET', 'finance/treasury?kind=FORECAST'));
+    const forecastRes = await treasuryGet(request(env, 'GET', 'finance/treasury?kind=FORECAST&as_of_date=2026-11-01'));
     expect(forecastRes.status).toBe(200);
-    expect((await forecastRes.json()).timeline.length).toBeGreaterThanOrEqual(2);
+    const forecastJson = await forecastRes.json();
+    expect(forecastJson.timeline.length).toBeGreaterThanOrEqual(2);
+    expect(forecastJson.as_of_date).toBe('2026-11-01');
   });
 
   it('generates trial balance, balance sheet, income statement, and KPI', async () => {

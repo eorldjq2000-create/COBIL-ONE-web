@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toKstDateString } from '@/lib/kst';
 import { date, financeRecord, financeScope, money, permission, positiveMoney, reject, text, uuid, version, type FinanceContext } from './schema';
 
 const cashFlowItemSchema = z.object({
@@ -49,7 +50,7 @@ export async function readTreasury(ctx: FinanceContext, input: z.infer<typeof tr
     return { plan, items: items.rows };
   }
 
-  const asOf = input.as_of_date ?? new Date().toISOString().slice(0, 10);
+  const asOf = input.as_of_date ?? toKstDateString();
   const balRes = await ctx.client.query(`SELECT COALESCE(SUM(jl.base_debit_amount - jl.base_credit_amount), 0)::text AS cash_balance
     FROM app.journal_line jl
     JOIN app.journal_entry je ON je.id = jl.journal_entry_id
