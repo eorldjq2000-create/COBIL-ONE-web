@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import type { QuoteAddons } from '../types';
 import { HttpError } from '@/server/http/errors';
 import { MODULE_CATALOG, MODULE_IDS } from '@/lib/subscription/moduleCatalog';
 import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing';
@@ -104,8 +105,16 @@ export async function loadProrationBasis(
   companyId: string,
   startsOn: string,
   endsOn: string,
-  modules: string[]
-): Promise<{ prevModules: string[]; remainingDays: number; totalDays: number }> {
+  modules: string[],
+  addons?: QuoteAddons,
+  extraSeats?: number
+): Promise<{
+  prevModules: string[];
+  remainingDays: number;
+  totalDays: number;
+  prevAddons: QuoteAddons;
+  prevExtraSeats: number;
+}> {
   const subRes = await client.query(
     `SELECT s.id, s.status, s.starts_on::text AS starts_on, s.ends_on::text AS ends_on,
             (s.ends_on - s.starts_on + 1)::int AS total_days,
@@ -139,20 +148,48 @@ export async function loadProrationBasis(
   const snapshot = typeof snapRaw === 'string' ? JSON.parse(snapRaw) : snapRaw;
   const prevModules: string[] = Array.isArray(snapshot?.modules) ? snapshot.modules : [];
 
+  const prevExtraSeats =
+    Number.isInteger(snapshot?.extraSeats) && snapshot.extraSeats > 0 ? snapshot.extraSeats : 0;
+  const prevAddons: QuoteAddons = {};
+  if (snapshot?.addons && typeof snapshot.addons === 'object') {
+    for (const k of ['addon_hometax', 'addon_bank'] as const) {
+      const val = snapshot.addons[k];
+      if (Number.isInteger(val) && val > 0) {
+        prevAddons[k] = val;
+      }
+    }
+  }
+
   for (const m of prevModules) {
     if (!modules.includes(m)) {
       throw new HttpError(400, 'QUOTE_UNAVAILABLE', '보유 모듈을 빼고 일할 결제할 수 없습니다');
     }
   }
 
-  const hasNew = modules.some((m) => !prevModules.includes(m));
-  if (!hasNew) {
-    throw new HttpError(400, 'QUOTE_UNAVAILABLE', '새로 추가하는 모듈이 없습니다');
+  if (
+    (extraSeats ?? 0) < prevExtraSeats ||
+    (['addon_hometax', 'addon_bank'] as const).some(
+      (k) => (addons?.[k] ?? 0) < (prevAddons[k] ?? 0)
+    )
+  ) {
+    throw new HttpError(400, 'QUOTE_UNAVAILABLE', '보유 항목을 줄여 일할 결제할 수 없습니다');
+  }
+
+  const hasNewModule = modules.some((m) => !prevModules.includes(m));
+  const hasNewExtraSeats = (extraSeats ?? 0) > prevExtraSeats;
+  const hasNewAddons = (['addon_hometax', 'addon_bank'] as const).some(
+    (k) => (addons?.[k] ?? 0) > (prevAddons[k] ?? 0)
+  );
+
+  if (!hasNewModule && !hasNewExtraSeats && !hasNewAddons) {
+    throw new HttpError(400, 'QUOTE_UNAVAILABLE', '새로 추가하는 항목이 없습니다');
   }
 
   return {
     prevModules,
     remainingDays: sub.remaining_days,
     totalDays: sub.total_days,
+    prevAddons,
+    prevExtraSeats,
   };
 }

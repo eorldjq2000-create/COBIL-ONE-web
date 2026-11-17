@@ -3,7 +3,7 @@ import type { QuoteInput, QuoteOutput } from './types';
 import { quoteInputSchema } from './schemas';
 import { HttpError } from '@/server/http/errors';
 import { calculateModuleQuote, prorateAmountKrw, loadProrationBasis } from './modules/moduleQuote';
-import { assertExtendedAllowed, priceAddons, priceExtraSeats, applyCoupon } from './quoteExtras';
+import { assertExtendedAllowed, priceAddons, priceExtraSeats, applyCoupon, extraSeatUnitPrice } from './quoteExtras';
 
 export async function calculateQuote(
   client: PoolClient,
@@ -46,15 +46,35 @@ export async function calculateQuote(
     throw new HttpError(400, 'QUOTE_UNAVAILABLE', '일할 계산에는 모듈 목록이 필요합니다');
   }
 
+  const perSeatPlan = !input.modules && (features.per_seat_price_krw !== undefined || features.perSeatPriceKrw !== undefined || features.pricing_model === 'PER_SEAT');
+  const extrasKrw = (await priceAddons(client, input.addons)) + (await priceExtraSeats(client, companyId, input.extraSeats, maxStaff, perSeatPlan));
+
   if (input.modules) {
     const fullNew = BigInt((await calculateModuleQuote(client, { modules: input.modules.join(',') })).finalPrice);
     recurringAmountKrw = fullNew;
     if (input.prorate === true) {
-      const basis = await loadProrationBasis(client, companyId, input.startsOn, input.endsOn, input.modules);
+      const basis = await loadProrationBasis(
+        client,
+        companyId,
+        input.startsOn,
+        input.endsOn,
+        input.modules,
+        input.addons,
+        input.extraSeats
+      );
       const fullPrev = basis.prevModules.length === 0
         ? BigInt(0)
         : BigInt((await calculateModuleQuote(client, { modules: basis.prevModules.join(',') })).finalPrice);
-      amountKrw = prorateAmountKrw(fullNew, fullPrev, basis.remainingDays, basis.totalDays);
+      const seatUnit = basis.prevExtraSeats > 0 ? await extraSeatUnitPrice(client) : BigInt(0);
+      if (seatUnit === null) {
+        throw new HttpError(409, 'EXTRA_SEATS_NOT_FOR_SALE', '추가 좌석을 판매하지 않습니다');
+      }
+      const prorateNew = fullNew + extrasKrw;
+      const proratePrev =
+        fullPrev +
+        (await priceAddons(client, basis.prevAddons)) +
+        seatUnit * BigInt(basis.prevExtraSeats);
+      amountKrw = prorateAmountKrw(prorateNew, proratePrev, basis.remainingDays, basis.totalDays);
     } else {
       amountKrw = fullNew;
     }
@@ -67,9 +87,9 @@ export async function calculateQuote(
     amountKrw = BigInt(plan.price_krw);
   }
 
-  const perSeatPlan = !input.modules && (features.per_seat_price_krw !== undefined || features.perSeatPriceKrw !== undefined || features.pricing_model === 'PER_SEAT');
-  const extrasKrw = (await priceAddons(client, input.addons)) + (await priceExtraSeats(client, companyId, input.extraSeats, maxStaff, perSeatPlan));
-  amountKrw += extrasKrw;
+  if (input.prorate !== true) {
+    amountKrw += extrasKrw;
+  }
   if (input.modules) {
     recurringAmountKrw = recurringAmountKrw! + extrasKrw;
   }

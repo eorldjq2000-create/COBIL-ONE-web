@@ -80,7 +80,39 @@ describe('quoteExtras unit tests', () => {
     expect(client.query).toHaveBeenCalledTimes(0);
 
     await expect(
-      assertExtendedAllowed(client as any, { ...extendedInput, prorate: true }, { renewal: true })
+      assertExtendedAllowed(
+        client as any,
+        { ...extendedInput, couponCode: 'TEN10', prorate: true },
+        { renewal: true }
+      )
+    ).rejects.toMatchObject({ status: 400, code: 'QUOTE_UNAVAILABLE' });
+  });
+
+  it('일할이어도 부가 옵션·추가 좌석만 오면 통과한다', async () => {
+    const client = { query: vi.fn().mockResolvedValue({ rows: [{ v: true }] }) };
+    const extendedInput: QuoteInput = {
+      planVersionId: '018f0000-0000-7000-8000-000000000001',
+      seats: 1,
+      startsOn: '2026-03-01',
+      endsOn: '2026-03-31',
+      extraSeats: 2,
+    };
+    await expect(
+      assertExtendedAllowed(client as any, { ...extendedInput, prorate: true })
+    ).resolves.toBeUndefined();
+  });
+
+  it('일할에 쿠폰이 오면 400', async () => {
+    const client = { query: vi.fn().mockResolvedValue({ rows: [{ v: true }] }) };
+    const extendedInput: QuoteInput = {
+      planVersionId: '018f0000-0000-7000-8000-000000000001',
+      seats: 1,
+      startsOn: '2026-03-01',
+      endsOn: '2026-03-31',
+      extraSeats: 2,
+    };
+    await expect(
+      assertExtendedAllowed(client as any, { ...extendedInput, couponCode: 'TEN10', prorate: true })
     ).rejects.toMatchObject({ status: 400, code: 'QUOTE_UNAVAILABLE' });
   });
 });
