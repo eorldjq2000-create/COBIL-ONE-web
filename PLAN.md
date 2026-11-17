@@ -11,10 +11,21 @@ owns:
 owns_source: "클로드 조사(rebuild/pgr35-all HEAD 39dcd9bb, 사실 원문 A:/lanes/_drafts/PGR81-COUPONSTORE/FACTS.md). 마지막 마이그레이션 0064_portal_invite_accept.sql, 0065 비어 있음. app.coupon 과 app.coupon_redemption 은 0001_init.sql:2816-2843 에만 있고 이후 마이그레이션 언급 0건. 전역 데이터 선례는 0055_platform_setting.sql:1-22(회사 열 없는 표, RLS enable, revoke public, SECURITY DEFINER 읽기 함수). SECURITY DEFINER 선례 0064:1-44. 옛 계산기 src/lib/billing/coupons/couponCalculator.ts(142줄, import 는 ./types 하나뿐인 순수 함수). v2 코드(quote.ts, payments/prepare.ts, payments/effects.ts)의 쿠폰 언급 0건이라 이 조각이 바꾸는 기존 함수의 호출부는 없다. 새 파일만 만든다."
 tests_checked: "지킬 시험(단언 변경 금지): tests/pg/sec_hardening.test.ts(모든 app 표 RLS enable 검사 :80-87), tests/pg/pgr4_i_db.test.ts, tests/pg/begin_request.test.ts, tests/pg/pgr80_portal_accept_cobil_app.test.ts, src/lib/billing/coupons/couponCalculator.test.ts, src/lib/billing/coupons/couponCalculator.proration.test.ts, src/lib/billing/coupons/couponCalculator.midtermScope.test.ts."
 verify: npx tsc --noEmit -p . && npm run typecheck:strict && npx vitest run src/server/billing/coupons src/lib/billing/coupons && npx vitest run -c vitest.pg.config.mts tests/pg/pgr81_coupon_store.test.ts tests/pg/sec_hardening.test.ts tests/pg/pgr4_i_db.test.ts tests/pg/begin_request.test.ts tests/pg/pgr80_portal_accept_cobil_app.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && node scripts/harness/firebase-ratchet.mjs && npm run lint
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1회차: 구현·시험은 다 만들었으나 시험을 백그라운드로 띄우고 기다리다 멈춰 보고서·커밋 없이 끝났다"
+  - "1회차: 새 시험 tests/pg/pgr81_coupon_store.test.ts:29,32 의 매개변수 이름 userId 가 lint 경고(no-restricted-syntax) 2건을 만들어 npm run lint 가 warnings 222 > 220 으로 실패했다"
 open:
   - none
 ---
+
+## 2회차 할 일 (이것만 한다 — 1회차 결과물은 작업 트리에 그대로 있다)
+
+클로드가 1회차 결과를 검수했다: tsc PASS, 단위 33/33, PG `tests/pg/pgr81_coupon_store.test.ts` 18/18, line-guard·error-leak-guard·firebase-ratchet PASS. 남은 것은 아래 셋뿐이다. 0065 마이그레이션·couponStore.ts·couponStore.test.ts 는 **고치지 마라**.
+
+1. `tests/pg/pgr81_coupon_store.test.ts:29` `runWithTx` 의 매개변수 `userId: string` 을 `uid: string` 으로, :32 `[userId, companyId]` 를 `[uid, companyId]` 로 바꾼다. 이 두 군데 말고는 시험 파일을 바꾸지 마라(단언 변경 금지).
+2. verify 를 **포그라운드로** 한 번 끝까지 돌린다. `npm run lint` 출력이 `errors=0` 이고 warnings 가 220 이하인지 본다. PG 가 ECONNREFUSED 5432 면 `wsl -d Ubuntu -u root -- service postgresql start` 를 포그라운드로 한 번 부르고 다시 돌린다. 백그라운드 작업을 띄우고 기다리지 마라.
+3. 아래 본문 `## 완료`(:280 근처)대로 `REPORT_PGR81-COUPONSTORE.md` 를 쓰고(1회차 §0 실패 기록은 "1회차 기록 없음 — 클로드 검수 수치로 대신" 으로 적는다), owns 파일만 `git add` 해서 커밋 1개를 만든다. 커밋 메시지는 본문에 적힌 그대로.
 
 # PGR81-COUPONSTORE 플랫폼 전역 쿠폰 저장소 (v2 결제 쿠폰 조각 ②)
 
