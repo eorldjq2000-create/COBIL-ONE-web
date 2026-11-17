@@ -27,7 +27,7 @@ export async function assertExtendedAllowed(
       throw new HttpError(400, 'CHECKOUT_FIELD_NOT_ENABLED', '아직 사용할 수 없는 결제 항목입니다');
     }
   }
-  if (input.prorate === true) {
+  if (input.prorate === true && input.couponCode !== undefined) {
     throw new HttpError(400, 'QUOTE_UNAVAILABLE', '일할 결제에는 아직 쓸 수 없는 항목입니다');
   }
 }
@@ -59,6 +59,15 @@ export async function priceAddons(client: PoolClient, addons: QuoteAddons | unde
   return total;
 }
 
+export async function extraSeatUnitPrice(client: PoolClient): Promise<bigint | null> {
+  const res = await client.query('SELECT app.platform_setting_get($1) AS v', [EXTRA_SEAT_PRICE_KEY]);
+  const v = res.rows[0]?.v;
+  if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 10_000_000) {
+    return BigInt(v);
+  }
+  return null;
+}
+
 export async function priceExtraSeats(
   client: PoolClient,
   companyId: string,
@@ -76,12 +85,10 @@ export async function priceExtraSeats(
     throw new HttpError(400, 'QUOTE_UNAVAILABLE', '좌석당 요금제에는 추가 좌석을 살 수 없습니다');
   }
 
-  const res = await client.query('SELECT app.platform_setting_get($1) AS v', [EXTRA_SEAT_PRICE_KEY]);
-  const v = res.rows[0]?.v;
-  if (!(typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 10_000_000)) {
+  const unitPrice = await extraSeatUnitPrice(client);
+  if (unitPrice === null) {
     throw new HttpError(409, 'EXTRA_SEATS_NOT_FOR_SALE', '추가 좌석을 판매하지 않습니다');
   }
-  const unitPrice = BigInt(v);
 
   const subRes = await client.query(
     `SELECT id FROM app.subscription
