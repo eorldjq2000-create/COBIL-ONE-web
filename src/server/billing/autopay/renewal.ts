@@ -69,13 +69,20 @@ export async function renewDueSubscriptions(): Promise<RenewalSummary> {
             [sub.ends_on]
           );
           const { starts_on: startsOn, ends_on: endsOn } = dateRes.rows[0];
-          const quote = await calculateQuote(client, route.target_company_id, {
-            planVersionId: snap.planVersionId,
-            seats: snap.seats,
-            startsOn,
-            endsOn,
-            ...(Array.isArray(snap.modules) && snap.modules.length > 0 ? { modules: snap.modules } : {}),
-          });
+          const quote = await calculateQuote(
+            client,
+            route.target_company_id,
+            {
+              planVersionId: snap.planVersionId,
+              seats: snap.seats,
+              startsOn,
+              endsOn,
+              ...(Array.isArray(snap.modules) && snap.modules.length > 0 ? { modules: snap.modules } : {}),
+              ...(snap.addons && Object.keys(snap.addons).length > 0 ? { addons: snap.addons } : {}),
+              ...(typeof snap.extraSeats === 'number' && snap.extraSeats > 0 ? { extraSeats: snap.extraSeats } : {}),
+            },
+            { renewal: true }
+          );
 
           const baselineKrw = typeof snap.recurringTotalKrw === 'string' ? snap.recurringTotalKrw : prevPay.amount_krw;
           if (BigInt(quote.totalKrw) > BigInt(baselineKrw)) {

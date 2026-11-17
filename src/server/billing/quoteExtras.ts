@@ -13,13 +13,19 @@ export function hasExtendedFields(input: QuoteInput): boolean {
   return input.couponCode !== undefined || input.addons !== undefined || input.extraSeats !== undefined;
 }
 
-export async function assertExtendedAllowed(client: PoolClient, input: QuoteInput): Promise<void> {
+export async function assertExtendedAllowed(
+  client: PoolClient,
+  input: QuoteInput,
+  opts?: { renewal?: boolean }
+): Promise<void> {
   if (!hasExtendedFields(input)) {
     return;
   }
-  const res = await client.query('SELECT app.platform_setting_get($1) AS v', [CHECKOUT_EXTENDED_KEY]);
-  if (res.rows[0]?.v !== true) {
-    throw new HttpError(400, 'CHECKOUT_FIELD_NOT_ENABLED', '아직 사용할 수 없는 결제 항목입니다');
+  if (!opts?.renewal) {
+    const res = await client.query('SELECT app.platform_setting_get($1) AS v', [CHECKOUT_EXTENDED_KEY]);
+    if (res.rows[0]?.v !== true) {
+      throw new HttpError(400, 'CHECKOUT_FIELD_NOT_ENABLED', '아직 사용할 수 없는 결제 항목입니다');
+    }
   }
   if (input.prorate === true) {
     throw new HttpError(400, 'QUOTE_UNAVAILABLE', '일할 결제에는 아직 쓸 수 없는 항목입니다');

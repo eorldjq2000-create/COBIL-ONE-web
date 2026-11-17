@@ -8,10 +8,11 @@ import { assertExtendedAllowed, priceAddons, priceExtraSeats, applyCoupon } from
 export async function calculateQuote(
   client: PoolClient,
   companyId: string,
-  rawInput: QuoteInput
+  rawInput: QuoteInput,
+  opts?: { renewal?: boolean }
 ): Promise<QuoteOutput> {
   const input = quoteInputSchema.parse(rawInput);
-  await assertExtendedAllowed(client, input);
+  await assertExtendedAllowed(client, input, opts);
 
   const planRes = await client.query(
     `SELECT id, plan_code, version_no, price_krw, features, valid_from::text, valid_to::text
