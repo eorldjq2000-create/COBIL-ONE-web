@@ -1,6 +1,6 @@
 ---
-intent: 서버 권한 판정(TS can)과 화면 권한 요약을 DB app.can 과 같은 규칙(admin=전부, manage=읽기·쓰기 묶음)으로 맞춘다
-risk: medium
+intent: 서버 권한 판정(TS can)과 화면 권한 요약을 DB app.can 과 같은 규칙으로 맞추고, 항상 실패하는 DB 권한 회수 함수를 고친다(직원 권한 저장의 기반)
+risk: high
 base: 114058bf
 owns:
   - src/lib/authz/actionMatches.ts
@@ -9,7 +9,9 @@ owns:
   - src/lib/v2/profilePermissions.ts
   - src/lib/v2/profilePermissions.test.ts
   - tests/pg/can.test.ts
-owns_source: "클로드 조사(rebuild/pgr35-all): 권한 행위 판정 grep 결과 두 곳(src/server/authz/can.ts:85, src/lib/v2/profilePermissions.ts:33)과 각각의 시험(tests/pg/can.test.ts, src/lib/v2/profilePermissions.test.ts), 새 공통 함수와 그 시험."
+  - db/migrations/0068_manage_permission_revoke_fix.sql
+  - tests/pg/pgr104_manage_permission_revoke.test.ts
+owns_source: "클로드 조사(rebuild/pgr35-all): 권한 행위 판정 grep 결과 두 곳(src/server/authz/can.ts:85, src/lib/v2/profilePermissions.ts:33)과 각각의 시험(tests/pg/can.test.ts, src/lib/v2/profilePermissions.test.ts), 새 공통 함수와 그 시험. 권한 회수 DB 함수(db/migrations/0002_hardening.sql:120-163)의 새 마이그레이션과 그 pg 시험(0068 번호는 모든 rebuild 브랜치에서 미사용 확인)."
 tests_checked:
   - tests/pg/pgr2a_approvals.test.ts
   - tests/pg/pgr2a_end.test.ts
@@ -19,7 +21,7 @@ tests_checked:
   - tests/pg/pgr2a_sessions_race.test.ts
   - tests/pg/pgr44_access_log_review.test.ts
   - tests/pg/pgr47_impersonation_sessions_list.test.ts
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/authz src/lib/v2/profilePermissions.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/can.test.ts tests/pg/pgr2a_approvals.test.ts tests/pg/pgr2a_end.test.ts tests/pg/pgr2a_read_authz.test.ts tests/pg/pgr2a_read_core.test.ts tests/pg/pgr2a_sessions_core.test.ts tests/pg/pgr2a_sessions_race.test.ts tests/pg/pgr44_access_log_review.test.ts tests/pg/pgr47_impersonation_sessions_list.test.ts && node scripts/harness/line-guard.mjs && npm run lint
+verify: npx tsc --noEmit -p . && npx vitest run src/lib/authz src/lib/v2/profilePermissions.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/can.test.ts tests/pg/pgr2a_approvals.test.ts tests/pg/pgr2a_end.test.ts tests/pg/pgr2a_read_authz.test.ts tests/pg/pgr2a_read_core.test.ts tests/pg/pgr2a_sessions_core.test.ts tests/pg/pgr2a_sessions_race.test.ts tests/pg/pgr44_access_log_review.test.ts tests/pg/pgr47_impersonation_sessions_list.test.ts tests/pg/pgr104_manage_permission_revoke.test.ts tests/pg/sec_hardening.test.ts && node scripts/harness/line-guard.mjs && node --test scripts/harness/auditPolicy.test.mjs && node scripts/harness/audit-guard.mjs && npm run lint
 attempt: 1
 open:
   - none
@@ -129,13 +131,52 @@ export function grantActionCovers(grantAction: string, requested: string): boole
 - `'admin 권한은 같은 자원의 모든 행위를 허용하고 다른 자원은 거부한다'`: grant action 'admin', resource_type 'sales_order'. `'approve'` true, `'delete'` true, 자원 `{ type: 'purchase_order', companyId: companyA }` 의 `'read'` false.
 - `'다른 회사의 manage 권한은 쓰이지 않는다'`: grant company_id companyB, action 'manage', resource_type 'journal_entry' → `can(actor,'read',{ type:'journal_entry', companyId: companyA }, …)` false.
 
+### 6-2. (묶음) 권한 회수 DB 함수 고치기 — 실패하는 시험 먼저
+
+확정 사실:
+- `app.manage_permission` 의 REVOKE(db/migrations/0002_hardening.sql:155-159)는 `cancelled_at`·`valid_to` 만 채운다. permission_grant 는 `like app._record_template including all`(0001_init.sql:193-194)이라 검사 제약 `(cancelled_at is null and cancelled_by is null and cancel_reason is null) or (cancelled_at is not null and cancelled_by is not null and nullif(btrim(cancel_reason), '') is not null)`(0001_init.sql:136-137)을 갖는다 → **REVOKE 는 항상 검사 제약 위반으로 실패한다.**
+- 또 REVOKE 는 `member_id` 를 보지 않아 다른 회원의 grant id 를 넘기면 그 행이 취소된다.
+- 앱 역할 cobil_app 은 permission_grant 를 SELECT 만 할 수 있다(0001_init.sql:4307-4309). 쓰기는 이 함수로만 된다.
+- 요청 문맥: `app.begin_request(auth_user_id, company_id, branch_id)`(0031_branch_scope.sql:94) 뒤 `app.current_actor_id()` 는 회원(member) id 다.
+
+(a) 새 시험 파일 `tests/pg/pgr104_manage_permission_revoke.test.ts`
+- 준비: `import { initTestDb, cleanupTestDb, TestEnv, adminConfig } from './fixtures/pgr3_0_fixture';` `env = await initTestDb('pgr104rv')`. 앱 역할 접속은 tests/pg/branch_scope_pen.test.ts:144-150 과 같게 `new Client({ host: '127.0.0.1', port: 5432, user: 'cobil_app', database: env.testDbName })`. afterAll 에서 appClient.end() 후 `cleanupTestDb(env.testDbName)`.
+- 각 시험은 `BEGIN` → `SELECT app.begin_request($1, $2, NULL)` [env.seed.userAId, env.seed.companyAId] → 본문 → `ROLLBACK` 이 아니라 **COMMIT**(다음 시험이 결과 행을 다시 읽는다). 회원 A(env.seed.memberAId)는 시드에서 `*`/`*`/COMPANY 를 가진 회사 주인이다(tests/pg/fixtures/seed.ts:91).
+- R1 `'회사 주인이 준 권한을 회수하면 취소자·사유·종료시각이 채워진다'`: `SELECT app.manage_permission('GRANT', $company, $member, 'read', 'sales_order', 'COMPANY', NULL, NULL) AS id` (member = env.readOnlyMemberId) → id 를 받는다. 같은 트랜잭션에서 `SELECT app.manage_permission('REVOKE', $company, $member, 'read', 'sales_order', 'COMPANY', NULL, $id)`. COMMIT 뒤 관리자 접속(adminConfig, database env.testDbName)으로 그 행을 읽어 `cancelled_at` not null, `valid_to` not null, `cancelled_by === env.seed.memberAId`, `cancel_reason === '권한 회수'` 단언.
+- R2 `'다른 회원의 grant id 로 회수하면 예외가 나고 그 행은 그대로다'`: 회원 A 의 시드 grant 아무것이나(관리자 접속으로 `SELECT id FROM app.permission_grant WHERE company_id=$1 AND member_id=$2 AND action='*' LIMIT 1` [companyA, memberAId]) 를 대상으로 p_member_id = env.readOnlyMemberId 로 REVOKE → `rejects.toThrow(/회수할 권한이 없습니다/)`. ROLLBACK 뒤 관리자 접속으로 그 행 `cancelled_at` 이 null 인지 단언.
+- R3 `'이미 회수된 권한을 다시 회수하면 예외가 난다'`: R1 의 id 로 다시 REVOKE → `/회수할 권한이 없습니다/`.
+- R4 `'다른 회사 문맥에서는 회수할 수 없다'`: begin_request 는 companyA 로, p_company_id 는 env.seed.companyBId → 기존 메시지 `/요청 컨텍스트가 없거나 회사가 일치하지 않습니다/`.
+- R5 `'권한 관리 권한이 없는 회원은 부여할 수 없다'`: begin_request 를 env.readOnlyUserAuthId(읽기 전용 회원, party read 만 보유)로 → GRANT 호출 `/권한 관리 권한이 없습니다/`.
+
+(b) 새 마이그레이션 `db/migrations/0068_manage_permission_revoke_fix.sql`
+- 0002_hardening.sql:120-163 의 함수를 같은 시그니처로 `create or replace function app.manage_permission(...)` 다시 정의한다. 선언·문맥 검사·권한 검사·GRANT 분기는 0002 와 글자 그대로 같게 두고, **REVOKE 분기만** 아래로 바꾼다:
+  ```sql
+    elsif p_action = 'REVOKE' then
+      update app.permission_grant
+      set cancelled_at = clock_timestamp(),
+          cancelled_by = v_cur_actor,
+          cancel_reason = '권한 회수',
+          valid_to = clock_timestamp()
+      where id = p_grant_id
+        and company_id = p_company_id
+        and member_id = p_member_id
+        and cancelled_at is null;
+      if not found then
+        raise exception '회수할 권한이 없습니다 (grant: %, member: %)', p_grant_id, p_member_id;
+      end if;
+      return p_grant_id;
+  ```
+- 함수 머리는 0002 와 같이 `language plpgsql security definer set search_path = app, pg_temp`.
+- 파일 끝에 0002_hardening.sql:21 과 같은 `grant execute on function app.manage_permission(text, uuid, uuid, text, text, text, uuid, uuid) to cobil_app;` 한 줄.
+- 파일 첫 줄 주석: `-- PGR104: manage_permission REVOKE 가 _record_template 검사 제약(취소자·사유)을 어겨 항상 실패하던 것과 member_id 미검사를 고친다.`
+
 ### 7. verify 를 포그라운드로 돌리고 통과하면 커밋
 
-커밋 메시지: `PGR104-CANALIGN: 권한 행위 판정을 DB app.can 규칙으로 통일(manage 는 grant·revoke 제외)`. REPORT_PGR104-CANALIGN.md 에 바꾼 줄과 verify 결과 끝 10줄을 적는다.
+커밋 메시지: `PGR104-CANALIGN: 권한 행위 판정을 DB app.can 규칙으로 통일(manage 는 grant·revoke 제외), 권한 회수 DB 함수 수정`. REPORT_PGR104-CANALIGN.md 에 바꾼 줄과 verify 결과 끝 10줄을 적는다.
 
 ## 금지
 
-- `db/migrations/**` 를 고치지 않는다(DB 함수는 그대로 둔다). 새 마이그레이션도 만들지 않는다.
+- 기존 `db/migrations/0001~0067` 파일을 한 글자도 고치지 않는다. 새 파일은 0068 하나만 만든다. app.can·app.manage_membership·permission_grant 표 정의는 바꾸지 않는다. 0068 에서 GRANT 분기·권한 검사·문맥 검사 문장을 바꾸지 않는다.
 - src/server/authz/can.ts:86-115 의 자원·범위(COMPANY/BRANCH/…)·유효기간·취소 판정을 바꾸지 않는다.
 - src/lib/v2/profilePermissions.ts:5-23 의 `resources` 표와 :36-60 의 summarizePermissions·isCompanyMaster·profileNeedsMfa 본문을 바꾸지 않는다. 자원 이름 정리는 다음 계약이다.
 - manage 포함 목록에 grant·revoke·approve·export 를 넣지 않는다.
