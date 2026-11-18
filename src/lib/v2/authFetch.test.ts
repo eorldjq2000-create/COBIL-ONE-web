@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAuthProviderForTest } from './auth';
+import { setRequestCompany } from './requestCompany';
 import { v2AuthFetch } from './authFetch';
 
 describe('v2AuthFetch', () => {
@@ -14,6 +15,7 @@ describe('v2AuthFetch', () => {
   });
 
   afterEach(() => {
+    setRequestCompany(null);
     restore?.();
     restore = null;
     vi.unstubAllGlobals();
@@ -118,5 +120,51 @@ describe('v2AuthFetch', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(mockFetch.mock.calls[0][1]).toBe(init);
     expect(res).toBe(mockResponse);
+  });
+
+  it('A9: adds x-company-id U to headers maintaining plain object', async () => {
+    setupSession({ access_token: 'tok' });
+    const U = '11111111-1111-4111-8111-111111111111';
+    setRequestCompany({ id: U, code: 'CO_A' });
+    const init = { method: 'POST', headers: { 'x-company-id': 'CO_A' } };
+    const res = await v2AuthFetch('/api/v2/x', init);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const passedHeaders = mockFetch.mock.calls[0][1].headers;
+    expect(passedHeaders).not.toBeInstanceOf(Headers);
+    expect(Array.isArray(passedHeaders)).toBe(false);
+    expect(passedHeaders['x-company-id']).toBe(U);
+    expect(passedHeaders.Authorization).toBe('Bearer tok');
+    expect(res).toBe(mockResponse);
+  });
+
+  it('A10: attaches Authorization and x-company-id U when session exists and init is undefined', async () => {
+    setupSession({ access_token: 'tok' });
+    const U = '11111111-1111-4111-8111-111111111111';
+    setRequestCompany({ id: U, code: 'CO_A' });
+    const res = await v2AuthFetch('/api/v2/x');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.mock.calls[0]).toEqual([
+      '/api/v2/x',
+      { headers: { Authorization: 'Bearer tok', 'x-company-id': U } },
+    ]);
+    expect(res).toBe(mockResponse);
+  });
+
+  it('A11: passes arguments as-is without attaching company header when session is null', async () => {
+    setupSession(null);
+    const U = '11111111-1111-4111-8111-111111111111';
+    setRequestCompany({ id: U, code: 'CO_A' });
+    const res1 = await v2AuthFetch('/api/v2/x');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.mock.calls[0].length).toBe(1);
+    expect(mockFetch.mock.calls[0][0]).toBe('/api/v2/x');
+    expect(res1).toBe(mockResponse);
+
+    mockFetch.mockClear();
+    const init = { method: 'POST', headers: { 'x-company-id': 'CO_A' } };
+    const res2 = await v2AuthFetch('/api/v2/x', init);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.mock.calls[0][1]).toBe(init);
+    expect(res2).toBe(mockResponse);
   });
 });
