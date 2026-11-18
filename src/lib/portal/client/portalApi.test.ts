@@ -15,17 +15,11 @@ import {
   patchPortalMe,
   PortalApiClientError,
 } from './portalApi';
-import { auth } from '@/lib/firebase';
-import { changePassword } from '@/lib/v2/auth';
-
-vi.mock('@/lib/firebase', () => ({
-  auth: {
-    currentUser: null,
-  },
-}));
+import { changePassword, getAccessToken } from '@/lib/v2/auth';
 
 vi.mock('@/lib/v2/auth', () => ({
   changePassword: vi.fn().mockResolvedValue(undefined),
+  getAccessToken: vi.fn().mockResolvedValue(null),
 }));
 
 describe('portalApi client helper', () => {
@@ -49,9 +43,7 @@ describe('portalApi client helper', () => {
   });
 
   it('인증 토큰이 있을 때 Authorization 헤더를 자동으로 추가한다', async () => {
-    (auth as any).currentUser = {
-      getIdToken: vi.fn().mockResolvedValue('valid-id-token'),
-    };
+    vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');
 
     const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
@@ -62,8 +54,30 @@ describe('portalApi client helper', () => {
     expect(fetchSpy).toHaveBeenCalled();
     const calledHeaders = fetchSpy.mock.calls[0][1]?.headers as Headers;
     expect(calledHeaders.get('Authorization')).toBe('Bearer valid-id-token');
+  });
 
-    (auth as any).currentUser = null;
+  it('getAccessToken 오류 시 Authorization 헤더 없이 요청한다', async () => {
+    vi.mocked(getAccessToken).mockRejectedValueOnce(new Error('boom'));
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ in_progress_orders: 0, shipments_this_month: 0, receivable_balance: 0 }),
+    } as Response);
+
+    await fetchPortalSummary();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const calledHeaders = fetchSpy.mock.calls[0][1]?.headers as Headers;
+    expect(calledHeaders.get('Authorization')).toBeNull();
+  });
+
+  it('fetchPortalOrders(2)는 올바른 limit/offset을 호출하고 total을 반환한다', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ rows: [], total: 41 }),
+    } as Response);
+
+    const res = await fetchPortalOrders(2);
+    expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/orders?limit=20&offset=40', expect.anything());
+    expect(res.total).toBe(41);
   });
 
   it('서버가 400/401/403/429 등 오류 응답을 주면 PortalApiClientError를 던진다', async () => {
@@ -101,7 +115,7 @@ describe('portalApi client helper', () => {
     expect(fetchSpy).not.toHaveBeenCalledWith('/api/portal/auth/password', expect.anything());
 
     await fetchPortalMe();
-    expect(fetchSpy).toHaveBeenCalledWith('/api/portal/me', expect.anything());
+    expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/me', expect.anything());
 
     await patchPortalMe({ name: '홍길동' }, 'idem-me-1');
     expect(fetchSpy).toHaveBeenCalledWith(
@@ -112,20 +126,20 @@ describe('portalApi client helper', () => {
       })
     );
 
-    await fetchPortalOrders('cur1');
-    expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/orders?cursor=cur1', expect.anything());
+    await fetchPortalOrders(1);
+    expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/orders?limit=20&offset=20', expect.anything());
 
     await fetchPortalOrderDetail('ord123');
     expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/orders/ord123', expect.anything());
 
-    await fetchPortalShipments('cur2');
-    expect(fetchSpy).toHaveBeenCalledWith('/api/portal/shipments?cursor=cur2', expect.anything());
+    await fetchPortalShipments(2);
+    expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/shipments?limit=20&offset=40', expect.anything());
 
     await fetchPortalDeliveryNote('shp123');
-    expect(fetchSpy).toHaveBeenCalledWith('/api/portal/shipments/shp123/delivery-note', expect.anything());
+    expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/shipments/shp123/delivery-note', expect.anything());
 
     await fetchPortalInvoices();
-    expect(fetchSpy).toHaveBeenCalledWith('/api/portal/invoices', expect.anything());
+    expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/invoices', expect.anything());
 
     await fetchPortalLedger('2026-01-01', '2026-03-31');
     expect(fetchSpy).toHaveBeenCalledWith('/api/v2/portal/ledger?from=2026-01-01&to=2026-03-31', expect.anything());

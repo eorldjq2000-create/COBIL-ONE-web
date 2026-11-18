@@ -1,4 +1,4 @@
-import { portalFetch } from './portalApi';
+import { portalFetch, portalPageUrl } from './portalApi';
 import type {
   PortalShipmentsResponse,
   PortalDeliveryNoteView,
@@ -6,18 +6,16 @@ import type {
   PortalLedgerResponse,
 } from './types';
 
-export async function fetchPortalShipments(cursor?: string): Promise<PortalShipmentsResponse> {
-  const url = cursor ? `/api/portal/shipments?cursor=${encodeURIComponent(cursor)}` : '/api/portal/shipments';
-  return portalFetch<PortalShipmentsResponse>(url);
+export async function fetchPortalShipments(page = 0): Promise<PortalShipmentsResponse> {
+  return portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page));
 }
 
 export async function fetchPortalDeliveryNote(id: string): Promise<PortalDeliveryNoteView> {
-  return portalFetch<PortalDeliveryNoteView>(`/api/portal/shipments/${encodeURIComponent(id)}/delivery-note`);
+  return portalFetch<PortalDeliveryNoteView>(`/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note`);
 }
 
-export async function fetchPortalInvoices(cursor?: string): Promise<PortalInvoicesResponse> {
-  const url = cursor ? `/api/portal/invoices?cursor=${encodeURIComponent(cursor)}` : '/api/portal/invoices';
-  return portalFetch<PortalInvoicesResponse>(url);
+export async function fetchPortalInvoices(page = 0): Promise<PortalInvoicesResponse> {
+  return portalFetch<PortalInvoicesResponse>(portalPageUrl('/api/v2/portal/invoices', page));
 }
 
 export async function fetchPortalLedger(from?: string, to?: string): Promise<PortalLedgerResponse> {

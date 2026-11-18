@@ -36,12 +36,9 @@ vi.mock('@/components/common/ModalPortal', () => ({
     React.createElement('div', { 'data-portal': 'true' }, children),
 }));
 
-vi.mock('@/lib/firebase', () => ({
-  auth: {
-    currentUser: {
-      getIdToken: vi.fn().mockResolvedValue('test-portal-token'),
-    },
-  },
+vi.mock('@/lib/v2/auth', () => ({
+  getAccessToken: vi.fn().mockResolvedValue('test-portal-token'),
+  changePassword: vi.fn(),
 }));
 
 describe('Portal shipments and invoices v2 route migration tests', () => {
