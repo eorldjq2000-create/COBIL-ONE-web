@@ -1,3 +1,5 @@
+import { grantActionCovers } from '@/lib/authz/actionMatches';
+
 export type ScopeType = 'COMPANY' | 'BRANCH' | 'ORG' | 'SELF';
 
 export interface PermissionGrant {
@@ -81,8 +83,8 @@ export function can(
       continue;
     }
 
-    // Action and ResourceType matching (support wildcard '*')
-    const actionMatch = grant.action === '*' || grant.action.toLowerCase() === action.toLowerCase();
+    // Action matching follows DB app.can (src/lib/authz/actionMatches.ts)
+    const actionMatch = grantActionCovers(grant.action, action);
     const resourceMatch =
       grant.resource_type === '*' ||
       grant.resource_type.toLowerCase() === resource.type.toLowerCase();

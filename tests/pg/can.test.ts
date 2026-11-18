@@ -131,4 +131,36 @@ describe('src/server/authz/can.ts', () => {
     };
     expect(can(actor, 'print', resource, cancelledGrants)).toBe(false);
   });
+
+  it('manage 권한은 read·create·cancel 을 허용하고 approve·grant 는 거부한다', () => {
+    const grants: PermissionGrant[] = [{
+      company_id: companyA, member_id: memberId, action: 'manage', resource_type: 'journal_entry',
+      scope_type: 'COMPANY', scope_id: null, valid_from: new Date(Date.now() - 60000), valid_to: null,
+    }];
+    const resource: ResourceContext = { type: 'journal_entry', companyId: companyA };
+    expect(can(actor, 'read', resource, grants)).toBe(true);
+    expect(can(actor, 'create', resource, grants)).toBe(true);
+    expect(can(actor, 'cancel', resource, grants)).toBe(true);
+    expect(can(actor, 'approve', resource, grants)).toBe(false);
+    expect(can(actor, 'grant', resource, grants)).toBe(false);
+  });
+
+  it('admin 권한은 같은 자원의 모든 행위를 허용하고 다른 자원은 거부한다', () => {
+    const grants: PermissionGrant[] = [{
+      company_id: companyA, member_id: memberId, action: 'admin', resource_type: 'sales_order',
+      scope_type: 'COMPANY', scope_id: null, valid_from: new Date(Date.now() - 60000), valid_to: null,
+    }];
+    const resource: ResourceContext = { type: 'sales_order', companyId: companyA };
+    expect(can(actor, 'approve', resource, grants)).toBe(true);
+    expect(can(actor, 'delete', resource, grants)).toBe(true);
+    expect(can(actor, 'read', { type: 'purchase_order', companyId: companyA }, grants)).toBe(false);
+  });
+
+  it('다른 회사의 manage 권한은 쓰이지 않는다', () => {
+    const grants: PermissionGrant[] = [{
+      company_id: companyB, member_id: memberId, action: 'manage', resource_type: 'journal_entry',
+      scope_type: 'COMPANY', scope_id: null, valid_from: new Date(Date.now() - 60000), valid_to: null,
+    }];
+    expect(can(actor, 'read', { type: 'journal_entry', companyId: companyA }, grants)).toBe(false);
+  });
 });
