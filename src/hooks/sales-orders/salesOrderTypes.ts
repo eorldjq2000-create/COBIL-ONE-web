@@ -31,19 +31,25 @@ export interface OrderItem {
   unit_price: number;
 }
 
-export function mapSalesOrderDoc(d: { id: string; data?: () => any; [k: string]: any }): SalesOrder {
-  const data = typeof d.data === 'function' ? d.data() : d;
+export function mapV2SalesOrderStatus(status: unknown): SalesOrder['status'] {
+  if (status === 'FULFILLED') return 'SHIPPED';
+  if (status === 'CANCELLED') return 'CANCELLED';
+  return 'PENDING';
+}
+
+export function mapV2SalesOrderRow(row: any, clientNames: ReadonlyMap<string, string>): SalesOrder {
+  const partyId = row.party_id ? String(row.party_id) : '';
   return {
-    id: d.id,
-    order_number: data.order_number || `SO-${d.id.substring(0, 8)}`,
-    client_id: data.client_id || "",
-    client_name: data.client_name || "",
-    estimate_id: data.estimate_id || null,
-    estimate_number: data.estimate_number || null,
-    total_amount: data.total_amount ?? 0,
-    delivery_date: data.delivery_date || "",
-    status: data.status || "PENDING",
-    created_at: data.created_at?.toDate ? data.created_at.toDate().toISOString() : (typeof data.created_at === 'string' ? data.created_at : new Date().toISOString()),
-    memo: data.memo || ""
+    id: String(row.id),
+    order_number: row.document_no || `SO-${String(row.id).substring(0, 8)}`,
+    client_id: partyId,
+    client_name: clientNames.get(partyId) || row.party_name || row.recipient_name || '',
+    estimate_id: row.quotation_id || null,
+    estimate_number: null,
+    total_amount: Number(row.total_amount_krw ?? row.total_amount ?? 0),
+    delivery_date: row.delivery_due_date || '',
+    status: mapV2SalesOrderStatus(row.status),
+    created_at: row.created_at || row.order_date || '',
+    memo: row.memo || '',
   };
 }

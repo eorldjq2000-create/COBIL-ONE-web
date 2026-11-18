@@ -4,7 +4,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useApiClient } from '@/lib/apiClient';
 import { setClientBranchScope } from '@/lib/branch/clientScope';
 import { setAuthProviderForTest } from '@/lib/v2/auth';
-import { useSalesOrders } from './useSalesOrders';
 import { usePurchaseOrders } from './usePurchaseOrders';
 import { useSalesCatalogData } from './sales/useSalesCatalogData';
 
@@ -75,41 +74,6 @@ describe('BRE4 영업·구매·물류 지점 스코프 쿼리 및 이름 필터 
 
   afterEach(() => {
     setAuthProviderForTest(null);
-  });
-
-  it('useSalesOrders off (ALL): onSnapshot 1회 원 쿼리 (지점 where 미추가)', () => {
-    setClientBranchScope('ALL');
-    (useAuth as any).mockReturnValue({
-      appUser: { role: 'master', company_code: 'COMP_1' },
-    });
-
-    useSalesOrders();
-    flushEffects();
-
-    const calls = (firestore.onSnapshot as any).mock.calls;
-    const soCall = calls.find((call: any[]) => call[0]?.ref?.paths?.includes('SalesOrders'));
-    expect(soCall).toBeDefined();
-    const soQ = soCall[0];
-    const hasBranchWhere = soQ.constraints.some((c: any) => c.field === 'branch_uid');
-    expect(hasBranchWhere).toBe(false);
-  });
-
-  it("useSalesOrders on (['BR_1', '공통']): subscribeScoped 를 통해 branch_uid in where 절 추가", () => {
-    setClientBranchScope(['BR_1', '공통']);
-    (useAuth as any).mockReturnValue({
-      appUser: { role: 'staff', rank: '사원', company_code: 'COMP_1' },
-    });
-
-    useSalesOrders();
-    flushEffects();
-
-    const calls = (firestore.onSnapshot as any).mock.calls;
-    const soCall = calls.find((call: any[]) => call[0]?.constraints?.some(
-      (c: any) => c.field === 'branch_uid' && c.op === 'in'
-    ));
-    expect(soCall).toBeDefined();
-    const branchConstraint = soCall[0].constraints.find((c: any) => c.field === 'branch_uid');
-    expect(branchConstraint.val).toEqual(['BR_1', '공통']);
   });
 
   it('usePurchaseOrders: ALL 범위에서도 지점 조건을 URL 에 붙이지 않는다', () => {

@@ -2,10 +2,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { v2List, v2Mutate } from "@/lib/v2/client";
-import { db } from "@/lib/firebase";
-import { collection, query, orderBy, limit } from "firebase/firestore";
-import { subscribeScoped } from "@/lib/branch/clientScope";
-import { Client, Estimate, SalesOrder, OrderItem, mapSalesOrderDoc } from "./sales-orders/salesOrderTypes";
+import { useV2Realtime } from "@/hooks/v2/useV2Realtime";
+import { Client, Estimate, SalesOrder, OrderItem, mapV2SalesOrderRow } from "./sales-orders/salesOrderTypes";
 import { fetchOrderItems } from "./useSalesOrders.parts";
 
 export type { Client, Estimate, SalesOrder, OrderItem };
@@ -18,46 +16,30 @@ export function useSalesOrders() {
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const clientNamesRef = useRef<Map<string, string>>(new Map());
   const createIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
-  useEffect(() => {
-    if (!appUser?.company_code) return;
-    const qOrders = query(
-      collection(db, "Companies", appUser.company_code, "SalesOrders"),
-      orderBy("created_at", "desc"),
-      limit(50)
-    );
-    const unsub = subscribeScoped(
-      qOrders,
-      (snapshot) => {
-        setSalesOrders(snapshot.docs.map(mapSalesOrderDoc));
-        setHasMore(snapshot.docs.length === 50);
-        setLoading(false);
-      },
-      undefined,
-      { orderBy: "created_at", direction: "desc", limit: 50 }
-    );
-    return () => unsub();
-  }, [appUser?.company_code]);
-
   const fetchOrders = useCallback(async () => {
-    if (appUser?.company_code) return;
+    const cc = appUser?.company_code;
+    if (!cc) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
-      const res = await v2List<any>("sales-orders", { limit: 50, offset: 0 });
-      const orders: SalesOrder[] = (res.rows || []).map((row: any) => ({
+      const [ordersRes, partiesRes] = await Promise.all([
+        v2List<any>("sales-orders", { limit: 50, offset: 0 }, { companyId: cc }),
+        v2List<any>("parties", { limit: 100 }, { companyId: cc }),
+      ]);
+      const mapped: Client[] = (partiesRes.rows || []).map((row: any) => ({
         id: row.id,
-        order_number: row.document_no || `SO-${row.id.substring(0, 8)}`,
-        client_id: row.party_id || "",
-        client_name: row.party_name || row.recipient_name || "",
-        estimate_id: row.quotation_id || null,
-        estimate_number: null,
-        total_amount: Number(row.total_amount ?? 0),
-        delivery_date: row.delivery_due_date || "",
-        status: row.status || "PENDING",
-        created_at: row.created_at || new Date().toISOString(),
-        memo: row.memo || "",
+        client_name: row.trade_name || row.legal_name || row.party_code || "이름 없음",
       }));
+      setClients(mapped);
+      clientNamesRef.current = new Map(mapped.map((c) => [c.id, c.client_name]));
+      const orders = (ordersRes.rows || []).map((row: any) =>
+        mapV2SalesOrderRow(row, clientNamesRef.current)
+      );
       setSalesOrders(orders);
       setOffset(orders.length);
       setHasMore(orders.length === 50);
@@ -68,24 +50,11 @@ export function useSalesOrders() {
     }
   }, [appUser?.company_code]);
 
-  const fetchClients = useCallback(async () => {
-    if (appUser?.company_code) return;
-    try {
-      const res = await v2List<any>("parties", { limit: 100 });
-      const mapped: Client[] = (res.rows || []).map((row: any) => ({
-        id: row.id,
-        client_name: row.trade_name || row.legal_name || row.party_code || "이름 없음",
-      }));
-      setClients(mapped);
-    } catch (err) {
-      console.error(err);
-    }
-  }, [appUser?.company_code]);
-
   useEffect(() => {
     fetchOrders();
-    fetchClients();
-  }, [fetchOrders, fetchClients]);
+  }, [fetchOrders]);
+
+  useV2Realtime(appUser?.company_code, ["sales_order"], fetchOrders);
 
   const createOrder = async (
     clientId: string,
@@ -147,20 +116,14 @@ export function useSalesOrders() {
     if (!hasMore || isLoadingMore) return;
     setIsLoadingMore(true);
     try {
-      const res = await v2List<any>("sales-orders", { limit: 50, offset });
-      const orders: SalesOrder[] = (res.rows || []).map((row: any) => ({
-        id: row.id,
-        order_number: row.document_no || `SO-${row.id.substring(0, 8)}`,
-        client_id: row.party_id || "",
-        client_name: row.party_name || row.recipient_name || "",
-        estimate_id: row.quotation_id || null,
-        estimate_number: null,
-        total_amount: Number(row.total_amount ?? 0),
-        delivery_date: row.delivery_due_date || "",
-        status: row.status || "PENDING",
-        created_at: row.created_at || new Date().toISOString(),
-        memo: row.memo || "",
-      }));
+      const res = await v2List<any>(
+        "sales-orders",
+        { limit: 50, offset },
+        { companyId: appUser?.company_code ?? undefined }
+      );
+      const orders: SalesOrder[] = (res.rows || []).map((row: any) =>
+        mapV2SalesOrderRow(row, clientNamesRef.current)
+      );
       setSalesOrders((prev) => [...prev, ...orders]);
       setOffset((prev) => prev + orders.length);
       setHasMore(orders.length === 50);
