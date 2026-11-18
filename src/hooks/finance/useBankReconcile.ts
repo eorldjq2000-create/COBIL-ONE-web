@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export interface BankTxRow {
   id: string; date_ymd: string | null; date: string | null; summary: string; amount: number; type: string;
@@ -23,7 +24,7 @@ async function call<T>(url: string, init?: RequestInit, companyId?: string): Pro
   const headers = new Headers(init?.headers);
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (companyId && !headers.has('x-company-id')) headers.set('x-company-id', companyId);
-  const res = await fetch(url, { ...init, headers });
+  const res = await (url.startsWith('/api/v2/') ? v2AuthFetch : fetch)(url, { ...init, headers });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || String(res.status));
   return json as T;

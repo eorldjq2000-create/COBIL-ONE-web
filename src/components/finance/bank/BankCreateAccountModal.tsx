@@ -5,6 +5,7 @@ import { Landmark } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 interface BankCreateAccountModalProps {
   onCreated: () => Promise<void>;
@@ -37,7 +38,7 @@ export default function BankCreateAccountModal({ onCreated, onClose }: BankCreat
       const cleanAcc = form.accNo.replace(/\D/g, '');
       let v2Success = false;
       try {
-        const v2Res = await fetch('/api/v2/finance/bank-cards', {
+        const v2Res = await v2AuthFetch('/api/v2/finance/bank-cards', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

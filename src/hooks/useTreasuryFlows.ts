@@ -7,6 +7,7 @@ import { db } from "@/lib/firebase";
 import { collection, query, onSnapshot, orderBy, limit } from "firebase/firestore";
 import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
+import { v2AuthFetch } from "@/lib/v2/authFetch";
 
 export interface CashFlow {
   id: string; date: string; type: "IN" | "OUT"; amount: number; category: string; memo: string; created_at?: unknown;
@@ -42,7 +43,7 @@ export function useTreasuryFlows() {
   const loadV2Plan = useCallback(async () => {
     if (!companyCode) return false;
     try {
-      const res = await fetch('/api/v2/finance/treasury?kind=PLAN', {
+      const res = await v2AuthFetch('/api/v2/finance/treasury?kind=PLAN', {
         headers: { 'Content-Type': 'application/json', 'x-company-id': companyCode },
       });
       if (res.ok) {
@@ -82,7 +83,7 @@ export function useTreasuryFlows() {
     let active = true;
     (async () => {
       try {
-        const res = await fetch('/api/v2/finance/treasury?kind=SUMMARY', {
+        const res = await v2AuthFetch('/api/v2/finance/treasury?kind=SUMMARY', {
           headers: { 'Content-Type': 'application/json', 'x-company-id': companyCode },
         });
         if (res.ok) {
@@ -129,7 +130,7 @@ export function useTreasuryFlows() {
           source_type: category.trim() || (flowType === "IN" ? "매출 수금" : "일반 지출"),
         }],
       };
-      const res = await fetch('/api/v2/finance/treasury', {
+      const res = await v2AuthFetch('/api/v2/finance/treasury', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

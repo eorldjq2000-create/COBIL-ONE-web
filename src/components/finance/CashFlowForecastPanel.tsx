@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertCircle, AlertTriangle, RefreshCw, HelpCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { v2AuthFetch } from "@/lib/v2/authFetch";
 
 interface DailyProj {
   dayIndex: number; date: string; inflow: number; outflow: number; netChange: number; closingBalance: number;
@@ -35,7 +36,7 @@ export function CashFlowForecastPanel() {
       try {
         const v2Headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (appUser?.company_code) v2Headers['x-company-id'] = appUser.company_code;
-        const v2Res = await fetch('/api/v2/finance/treasury?kind=FORECAST', { headers: v2Headers });
+        const v2Res = await v2AuthFetch('/api/v2/finance/treasury?kind=FORECAST', { headers: v2Headers });
         if (v2Res.ok) {
           const v2Json = await v2Res.json();
           if (Array.isArray(v2Json.timeline) && v2Json.timeline.length > 0) {

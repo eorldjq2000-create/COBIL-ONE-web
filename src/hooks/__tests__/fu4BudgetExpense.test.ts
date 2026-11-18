@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useBudgetControl } from '@/hooks/useBudgetControl';
 import { useExpenseDashboard } from '@/hooks/useExpenseDashboard';
+import { setAuthProviderForTest } from '@/lib/v2/auth';
+import { fakeAuth } from '@/lib/v2/__tests__/fixtures';
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
@@ -85,6 +87,27 @@ describe('F-U4: 예산 관리, 법인카드 & 경비 v2 전환 테스트', () =>
       expect.stringContaining('/api/v2/engines/budget'),
       expect.anything()
     );
+  });
+
+  it('v2 예산 조회에 Supabase Bearer 를 붙인다', async () => {
+    const restore = setAuthProviderForTest(fakeAuth('tok-a').provider);
+    try {
+      const { result } = renderHook(() => useBudgetControl());
+      await act(async () => {
+        await result.current.fetchBudget('2026', '2026-11');
+      });
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v2/engines/budget'),
+        expect.anything()
+      );
+      const budgetCall = fetchMock.mock.calls.find((call: any[]) =>
+        String(call[0]).includes('/api/v2/engines/budget')
+      );
+      expect(budgetCall).toBeDefined();
+      expect(new Headers(budgetCall[1]?.headers).get('Authorization')).toBe('Bearer tok-a');
+    } finally {
+      restore();
+    }
   });
 
   it('should submit manual expense to /api/v2/finance/expenses', async () => {

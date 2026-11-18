@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { v2AuthFetch } from "@/lib/v2/authFetch";
 
 interface UseInventoryValuationProps {
   company_code: string | undefined;
@@ -19,7 +20,7 @@ export function useInventoryValuation({ company_code, branchName, isExecutive = 
       let inventoryGrowthRate: number | null = null;
 
       try {
-        const res = await fetch('/api/v2/engines/valuation?limit=10', {
+        const res = await v2AuthFetch('/api/v2/engines/valuation?limit=10', {
           headers: { 'x-company-id': company_code },
         });
         if (res.ok) {
@@ -43,7 +44,7 @@ export function useInventoryValuation({ company_code, branchName, isExecutive = 
       }
 
       try {
-        const balRes = await fetch('/api/v2/r/stock-balances?limit=200', {
+        const balRes = await v2AuthFetch('/api/v2/r/stock-balances?limit=200', {
           headers: { 'x-company-id': company_code },
         });
         if (balRes.ok) {

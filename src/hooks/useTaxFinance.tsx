@@ -13,6 +13,7 @@ import { useApiConfigState } from "./tax-finance/useApiConfigState";
 import { useTaxSubscriptions } from "./tax-finance/useTaxSubscriptions";
 import { useTaxProviderStatus } from "./tax-finance/useTaxProviderStatus";
 import { invoiceBadge } from "@/lib/finance/taxInvoice/issueFlow/invoiceBadge";
+import { v2AuthFetch } from "@/lib/v2/authFetch";
 
 export type { TaxInvoice, CardTransaction };
 
@@ -32,7 +33,7 @@ export function useTaxFinance() {
   useEffect(() => {
     const cc = appUser?.company_code;
     if (!cc) return;
-    fetch('/api/v2/r/parties?limit=100', { headers: { 'x-company-id': cc } })
+    v2AuthFetch('/api/v2/r/parties?limit=100', { headers: { 'x-company-id': cc } })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.rows && Array.isArray(data.rows)) {
@@ -82,7 +83,7 @@ export function useTaxFinance() {
         }
       }
 
-      const response = await fetch('/api/v2/finance/tax-invoices', {
+      const response = await v2AuthFetch('/api/v2/finance/tax-invoices', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

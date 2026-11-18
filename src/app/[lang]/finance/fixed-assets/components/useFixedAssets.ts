@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { FixedAssetItem } from './fixedAssetRegister.logic';
 import type { CreateFixedAssetInput } from '@/lib/finance/fixedAssets/fixedAsset.schema';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export interface SkippedDepreciationItem { asset: string; reason: string; month: string }
 export interface DepreciationRunResult {
@@ -19,7 +20,7 @@ export function useFixedAssets() {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch('/api/v2/r/fixed-assets?limit=200', { headers: { 'Cache-Control': 'no-cache' } });
+      const res = await v2AuthFetch('/api/v2/r/fixed-assets?limit=200', { headers: { 'Cache-Control': 'no-cache' } });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '자산 목록을 불러오지 못했습니다.');
       const raw = Array.isArray(data.rows) ? data.rows : Array.isArray(data.items) ? data.items : [];
@@ -48,7 +49,7 @@ export function useFixedAssets() {
     if (submitting) return { success: false, error: '이미 처리 중입니다.' };
     setSubmitting(true);
     try {
-      const res = await fetch('/api/v2/r/fixed-assets', {
+      const res = await v2AuthFetch('/api/v2/r/fixed-assets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({
@@ -76,7 +77,7 @@ export function useFixedAssets() {
     if (submitting) return { success: false, error: '이미 처리 중입니다.' };
     setSubmitting(true);
     try {
-      const res = await fetch('/api/v2/finance/assets', {
+      const res = await v2AuthFetch('/api/v2/finance/assets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({
@@ -108,7 +109,7 @@ export function useFixedAssets() {
     try {
       let remaining = 1;
       while (remaining > 0) {
-        const res = await fetch('/api/v2/engines/depreciation/run', {
+        const res = await v2AuthFetch('/api/v2/engines/depreciation/run', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
           body: JSON.stringify({ month, fixed_asset_id: '00000000-0000-0000-0000-000000000000' }),

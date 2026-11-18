@@ -9,6 +9,7 @@ import { useInventoryV2List } from './inventory/useInventoryV2List';
 import { expenseClaimSchema, expenseLineSchema, corporateCardSchema, cardTransactionSchema,
   cardClaimSchema, sumExpenseKrw } from '@/app/[lang]/finance/expenses/expenseV2.schemas';
 import { toKstDateString } from '@/lib/kst';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export interface ExpenseItem {
   id: string;
@@ -80,7 +81,7 @@ export function useExpenseDashboard() {
     dimension_id?: string | null;
     tax_amount_krw?: string;
   }) => {
-    const res = await fetch('/api/v2/finance/expenses', {
+    const res = await v2AuthFetch('/api/v2/finance/expenses', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -108,7 +109,7 @@ export function useExpenseDashboard() {
   }, [companyId, loadExpenses]);
 
   const handleDeleteExpense = useCallback(async (expenseId: string, rowVersion = 1, reason = '사용자 삭제') => {
-    const res = await fetch('/api/v2/finance/expenses', {
+    const res = await v2AuthFetch('/api/v2/finance/expenses', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

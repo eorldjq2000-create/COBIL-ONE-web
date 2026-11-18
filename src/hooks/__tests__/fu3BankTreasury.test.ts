@@ -3,25 +3,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, cleanup } from '@testing-library/react';
 import { useBankReconcile } from '@/hooks/finance/useBankReconcile';
 import { useTreasuryFlows } from '@/hooks/useTreasuryFlows';
+import { setAuthProviderForTest } from '@/lib/v2/auth';
+import { fakeAuth } from '@/lib/v2/__tests__/fixtures';
 
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({
-    appUser: { uid: 'user-test-1', role: 'admin', company_code: 'test-company-123' },
-    currentViewBranchId: 'branch-test-1',
-  }),
+  useAuth: () => ({ appUser: { uid: 'user-test-1', role: 'admin', company_code: 'test-company-123' }, currentViewBranchId: 'branch-test-1' }),
 }));
-
 vi.mock('@/contexts/LanguageContext', () => ({
-  useLanguage: () => ({
-    t: (s: string) => s,
-    formatCurrency: (n: number) => `${n.toLocaleString()} 원`,
-    lang: 'ko',
-  }),
+  useLanguage: () => ({ t: (s: string) => s, formatCurrency: (n: number) => `${n.toLocaleString()} 원`, lang: 'ko' }),
 }));
-
-vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
-}));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(), query: vi.fn(), onSnapshot: vi.fn(() => () => {}),
@@ -31,19 +22,12 @@ vi.mock('firebase/firestore', () => ({
 
 vi.mock('@/lib/firebase', () => ({ db: {} }));
 
-vi.mock('@/lib/v2/auth', () => ({
-  getAccessToken: async () => 'test-bearer-token',
-  getAccessSession: async () => ({ user_id: 'user-test-1', token: 'test-bearer-token', expires_at: Date.now() + 3600000 }),
-  assertCurrentSession: async () => undefined,
-  refreshAccessSession: async () => ({ user_id: 'user-test-1', token: 'test-bearer-token', expires_at: Date.now() + 3600000 }),
-  expireAccessSession: async (_s: unknown, cb?: () => void) => { cb?.(); },
-  signOut: async () => undefined,
-}));
-
 describe('F-U3: Bank Reconcile & Treasury v2 transition', () => {
   const fetchMock = vi.fn<typeof fetch>();
+  let restoreAuth: () => void;
 
   beforeEach(() => {
+    restoreAuth = setAuthProviderForTest(fakeAuth('test-bearer-token').provider);
     fetchMock.mockReset();
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -137,6 +121,7 @@ describe('F-U3: Bank Reconcile & Treasury v2 transition', () => {
 
   afterEach(() => {
     cleanup();
+    restoreAuth();
     vi.unstubAllGlobals();
   });
 
@@ -151,6 +136,37 @@ describe('F-U3: Bank Reconcile & Treasury v2 transition', () => {
       expect.stringContaining('/api/v2/engines/bankrec/'),
       expect.anything()
     );
+  });
+
+  it('bankrec v2 호출에만 Bearer', async () => {
+    const restore = setAuthProviderForTest(fakeAuth('tok-b').provider);
+    try {
+      const { result } = renderHook(() => useBankReconcile('account-uuid-1', 'test-company-123'));
+
+      await act(async () => {
+        await result.current.candidates('tx-uuid-100');
+      });
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v2/engines/bankrec/'),
+        expect.anything()
+      );
+
+      const v2Call = fetchMock.mock.calls.find((call: any[]) =>
+        String(call[0]).includes('/api/v2/engines/bankrec/')
+      );
+      expect(v2Call).toBeDefined();
+      expect(new Headers(v2Call?.[1]?.headers).get('Authorization')).toBe('Bearer tok-b');
+
+      const legacyCall = fetchMock.mock.calls.find((call: any[]) =>
+        String(call[0]).includes('/api/finance/bank/transactions')
+      );
+      if (legacyCall) {
+        expect(new Headers(legacyCall?.[1]?.headers).get('Authorization')).toBeNull();
+      }
+    } finally {
+      restore();
+    }
   });
 
   it('should submit treasury cash flow plan item to /api/v2/finance/treasury', async () => {

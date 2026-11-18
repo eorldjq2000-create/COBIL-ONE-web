@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { X, ArrowRight, CheckCheck, ExternalLink } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { PanelMode } from '@/hooks/useBudgetControl';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 interface BudgetEntriesPanelProps {
   isOpen: boolean; onClose: () => void; mode: PanelMode; year: string;
@@ -35,7 +36,7 @@ export default function BudgetEntriesPanel({
     else if (mode === 'LINE_DETAIL') url += `&department_id=${encodeURIComponent(departmentId || 'COMMON')}`;
 
     try {
-      const res = await fetch(url);
+      const res = await v2AuthFetch(url);
       if (res.ok) {
         const json = await res.json();
         let list = json.rows || json.entries || [];
