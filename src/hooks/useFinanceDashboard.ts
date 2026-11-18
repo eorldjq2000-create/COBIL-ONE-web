@@ -9,6 +9,7 @@ import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_MARGIN_DATA, DEMO_ACCUM_REVENUE, DEMO_EXPECTED_RECEIVABLES } from "@/lib/demoData";
 import { hasPermission } from "@/utils/permissions";
 import { useQuery } from "@tanstack/react-query";
+import { v2AuthFetch } from "@/lib/v2/authFetch";
 
 export function useFinanceDashboard() {
   const { appUser } = useAuth();
@@ -42,7 +43,7 @@ export function useFinanceDashboard() {
       let currentMonthExpected = 0;
 
       try {
-        const dashRes = await fetch('/api/v2/analytics/dashboard', {
+        const dashRes = await v2AuthFetch('/api/v2/analytics/dashboard', {
           headers: { 'x-company-id': cc },
         });
         if (dashRes.ok) {
@@ -55,7 +56,7 @@ export function useFinanceDashboard() {
       }
 
       try {
-        const stmtRes = await fetch(`/api/v2/finance/statements?type=KPI&from=${startDay}&to=${endDay}`, {
+        const stmtRes = await v2AuthFetch(`/api/v2/finance/statements?type=KPI&from=${startDay}&to=${endDay}`, {
           headers: { 'x-company-id': cc },
         });
         if (stmtRes.ok) {

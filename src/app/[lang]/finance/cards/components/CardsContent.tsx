@@ -12,6 +12,7 @@ import { ApiFallbackView } from '@/components/common/ApiFallbackView';
 import { CardTransactionCard } from '../CardTransactionCard';
 import { CodefCardPanel } from './CodefCardPanel';
 import { useCodefCardConnection } from '@/hooks/finance/useCodefCardConnection';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export interface CardTransactionItem {
   id: string;
@@ -42,7 +43,7 @@ export default function CardsContent() {
     if (!appUser?.company_code) { setTransactions([]); setLoading(false); return; }
     setLoading(true);
     try {
-      const res = await fetch('/api/v2/r/card-transactions?limit=100', {
+      const res = await v2AuthFetch('/api/v2/r/card-transactions?limit=100', {
         headers: { 'x-company-id': appUser.company_code },
       });
       if (!res.ok) { setTransactions([]); return; }
@@ -78,7 +79,7 @@ export default function CardsContent() {
 
   const handleClaimExpense = async (id: string, item: CardTransactionItem) => {
     try {
-      const res = await fetch('/api/v2/engines/approval/submit', {
+      const res = await v2AuthFetch('/api/v2/engines/approval/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-company-id': appUser?.company_code || '' },
         body: JSON.stringify({ document_type: 'EXPENSE_CLAIM', title: item.merchant_name, amount_krw: item.amount, source_id: id }),
@@ -97,7 +98,7 @@ export default function CardsContent() {
     formData.append('file', file);
     formData.append('provider', selectedProvider);
     formData.append('channelType', 'MANUAL_CARD');
-    const res = await fetch('/api/v2/finance/bank-cards', {
+    const res = await v2AuthFetch('/api/v2/finance/bank-cards', {
       method: 'POST',
       headers: { 'x-company-id': appUser?.company_code || '' },
       body: formData,

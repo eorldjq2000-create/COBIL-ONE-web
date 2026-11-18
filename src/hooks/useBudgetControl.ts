@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toKstDateString, toKstYearMonth } from '@/lib/kst';
 import { toast } from 'sonner';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export interface BudgetAccountInfo {
   code: string; name: string; controlled: boolean; actual: number; pending: number;
@@ -67,7 +68,7 @@ export function useBudgetControl() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v2/engines/budget?year=${encodeURIComponent(y)}&month=${encodeURIComponent(m)}`, {
+      const res = await v2AuthFetch(`/api/v2/engines/budget?year=${encodeURIComponent(y)}&month=${encodeURIComponent(m)}`, {
         headers: { 'x-company-id': appUser.company_code },
       });
       if (!activeRef.current) return;
@@ -107,7 +108,7 @@ export function useBudgetControl() {
   const allocateBudget = async (payload: any) => {
     setIsSubmitting(true);
     try {
-      const res = await fetch('/api/v2/finance/budget-lines', {
+      const res = await v2AuthFetch('/api/v2/finance/budget-lines', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-company-id': appUser?.company_code || '' },
         body: JSON.stringify(payload),
@@ -162,7 +163,7 @@ export function useBudgetControl() {
 
   const fetchPrevYearLine = async (deptId: string, prevYear: string) => {
     try {
-      const res = await fetch(`/api/v2/engines/budget?year=${encodeURIComponent(prevYear)}`, {
+      const res = await v2AuthFetch(`/api/v2/engines/budget?year=${encodeURIComponent(prevYear)}`, {
         headers: { 'x-company-id': appUser?.company_code || '' },
       });
       if (!res.ok) return null;

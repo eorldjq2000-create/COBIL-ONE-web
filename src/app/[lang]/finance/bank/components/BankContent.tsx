@@ -13,6 +13,7 @@ import BankUploadResult, { BankUploadResultData } from './BankUploadResult';
 import BankReconcile from './BankReconcile';
 import BankAutoCollectPanel from '@/components/finance/bank/BankAutoCollectPanel';
 import BankCreateAccountModal from '@/components/finance/bank/BankCreateAccountModal';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 interface BankAccount {
   id: string; bankName: string; accountNumber: string; alias: string; balance: number; lastSyncedAt: string;
@@ -49,7 +50,7 @@ export default function BankContent() {
 
       let v2Found = false;
       try {
-        const res = await fetch('/api/v2/finance/bank-cards?kind=ACCOUNTS', { headers });
+        const res = await v2AuthFetch('/api/v2/finance/bank-cards?kind=ACCOUNTS', { headers });
         if (res.ok) {
           const json = await res.json();
           const items = json.items || [];

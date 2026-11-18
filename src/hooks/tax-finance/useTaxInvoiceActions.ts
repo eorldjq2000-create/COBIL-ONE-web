@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { v2AuthFetch } from "@/lib/v2/authFetch";
 
 export interface IssueForm {
   buyer: { corp_num: string; corp_name: string; ceo_name: string; addr: string; email?: string };
@@ -62,7 +63,7 @@ export function useTaxInvoiceActions() {
         ...(action === 'CANCEL' ? { reason: String(body.memo || '취소') } : {}),
         ...body,
       };
-      const res = await fetch('/api/v2/finance/tax-invoices', { method: "POST", headers, body: JSON.stringify(payload) });
+      const res = await v2AuthFetch('/api/v2/finance/tax-invoices', { method: "POST", headers, body: JSON.stringify(payload) });
       const data = await res.json().catch(() => ({}));
       if (res.ok && (data?.success || data?.ok || data?.id)) return { ok: true, data };
       const code = typeof data?.code === "string" ? data.code : typeof data?.error === "string" ? data.error : "UNKNOWN";

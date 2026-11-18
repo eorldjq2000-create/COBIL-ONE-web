@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toKstDateString, kstDateStringAfterDays } from '@/lib/kst';
 import { AccountItem, DEFAULT_KOREAN_ACCOUNTS, LedgerCalculationResult } from './types';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_ACCOUNT_UUID = 'a0000000-0000-0000-0000-000000000001';
@@ -74,7 +75,7 @@ export function useGeneralLedger(
           to: filterEnd,
         });
 
-        const res = await fetch(`/api/v2/ledger/general-ledger?${params.toString()}`, {
+        const res = await v2AuthFetch(`/api/v2/ledger/general-ledger?${params.toString()}`, {
           headers: {
             'x-company-id': company_code,
             'Content-Type': 'application/json',
@@ -145,7 +146,7 @@ export function useGeneralLedger(
         cursor: nextCursor,
       });
 
-      const res = await fetch(`/api/v2/ledger/general-ledger?${params.toString()}`, {
+      const res = await v2AuthFetch(`/api/v2/ledger/general-ledger?${params.toString()}`, {
         headers: {
           'x-company-id': company_code,
           'Content-Type': 'application/json',
