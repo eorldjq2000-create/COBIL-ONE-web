@@ -89,8 +89,31 @@ export function evaluateAudit({ full, prod, exceptions = [], today, baseline = {
         continue;
       }
 
+      if (ex.scope !== undefined && ex.scope !== 'build-only') {
+        reasons.push(`예외 scope 값이 올바르지 않습니다: ${ex.scope} (허용: build-only) (ghsa: ${ex.ghsa})`);
+        hasExceptionError = true;
+        continue;
+      }
+
+      if (
+        ex.scope === 'build-only' &&
+        (!Array.isArray(ex.allowedPackages) ||
+          ex.allowedPackages.length === 0 ||
+          !ex.allowedPackages.every((p) => typeof p === 'string' && p.trim()))
+      ) {
+        reasons.push(`빌드 전용 예외에 allowedPackages(문자열 배열)가 필요합니다 (ghsa: ${ex.ghsa})`);
+        hasExceptionError = true;
+        continue;
+      }
+
       const ghsaKey = ex.ghsa.trim().toUpperCase();
       const expires = ex.expires.trim();
+
+      if (ex.scope === 'build-only' && Date.parse(expires) - Date.parse(checkDate) > 92 * 86400000) {
+        reasons.push(`빌드 전용 예외의 만료일은 기준일로부터 92일 이내여야 합니다: ${ex.ghsa} (만료일: ${expires})`);
+        hasExceptionError = true;
+        continue;
+      }
 
       if (checkDate > expires) {
         reasons.push(`예외가 만료되었습니다: ${ex.ghsa} (만료일: ${expires}, 기준일: ${checkDate})`);
@@ -102,9 +125,16 @@ export function evaluateAudit({ full, prod, exceptions = [], today, baseline = {
         ghsa: ex.ghsa.trim(),
         reason: ex.reason.trim(),
         expires,
+        scope: ex.scope,
+        allowedPackages: ex.allowedPackages ? new Set(ex.allowedPackages) : null,
       });
     }
   }
+
+  const buildOnlyAllows = (g, pkg) => {
+    const e = validExceptionsMap.get(g);
+    return !!e && e.scope === 'build-only' && e.allowedPackages.has(pkg);
+  };
 
   // 1. prod 검증
   const prodVulns = prod?.vulnerabilities || {};
@@ -117,12 +147,44 @@ export function evaluateAudit({ full, prod, exceptions = [], today, baseline = {
   if (prodCritical === undefined) prodCritical = countedProdCritical;
   if (prodHigh === undefined) prodHigh = countedProdHigh;
 
+  let prodExceptedCritical = 0;
+  let prodExceptedHigh = 0;
+
+  for (const [pkg, vuln] of Object.entries(prodVulns)) {
+    if (vuln.severity !== 'critical' && vuln.severity !== 'high') {
+      continue;
+    }
+    const pkgGhsas = getGhsasForPackage(pkg, prodVulns, new Set(), { includeAllSeverities: false });
+    if (pkgGhsas.size === 0) {
+      continue;
+    }
+
+    const ghsaList = Array.from(pkgGhsas);
+    const allBuildOnlyAllowed = ghsaList.every((g) => buildOnlyAllows(g, pkg));
+
+    if (allBuildOnlyAllowed) {
+      if (vuln.severity === 'critical') prodExceptedCritical++;
+      if (vuln.severity === 'high') prodExceptedHigh++;
+    } else {
+      for (const g of ghsaList) {
+        const ex = validExceptionsMap.get(g);
+        if (ex && ex.scope === 'build-only' && (!ex.allowedPackages || !ex.allowedPackages.has(pkg))) {
+          reasons.push(`${pkg}: 빌드 전용 예외(${g})의 allowedPackages 밖에서 발견되어 예외를 적용할 수 없습니다.`);
+          hasExceptionError = true;
+        }
+      }
+    }
+  }
+
+  const effProdCritical = Math.max(0, prodCritical - prodExceptedCritical);
+  const effProdHigh = Math.max(0, prodHigh - prodExceptedHigh);
+
   const prodBaselineCritical = baseline?.critical ?? 0;
   const prodBaselineHigh = baseline?.high ?? 0;
 
-  if (prodCritical > prodBaselineCritical || prodHigh > prodBaselineHigh) {
+  if (effProdCritical > prodBaselineCritical || effProdHigh > prodBaselineHigh) {
     reasons.push(
-      `운영 의존성(prod) 취약점이 기준선을 초과했습니다: critical=${prodCritical} (기준: ${prodBaselineCritical}), high=${prodHigh} (기준: ${prodBaselineHigh})`
+      `운영 의존성(prod) 취약점이 기준선을 초과했습니다: critical=${effProdCritical} (기준: ${prodBaselineCritical}), high=${effProdHigh} (기준: ${prodBaselineHigh})`
     );
   }
 
@@ -154,7 +216,11 @@ export function evaluateAudit({ full, prod, exceptions = [], today, baseline = {
 
     const ghsaList = Array.from(pkgGhsas);
     const allInExceptions = ghsaList.every((g) => validExceptionsMap.has(g));
-    const noneInProd = ghsaList.every((g) => !prodGhsas.has(g));
+    const noneInProd = ghsaList.every(
+      (g) =>
+        !prodGhsas.has(g) ||
+        (validExceptionsMap.get(g)?.scope === 'build-only' && (!prodVulns[pkgName] || buildOnlyAllows(g, pkgName)))
+    );
 
     if (allInExceptions && noneInProd) {
       if (vuln.severity === 'critical') exceptedCriticalCount++;
@@ -205,7 +271,7 @@ export function evaluateAudit({ full, prod, exceptions = [], today, baseline = {
   const baselineCritical = baseline?.critical ?? 0;
   const baselineHigh = baseline?.high ?? 0;
 
-  let ok = !hasExceptionError && prodCritical <= prodBaselineCritical && prodHigh <= prodBaselineHigh;
+  let ok = !hasExceptionError && effProdCritical <= prodBaselineCritical && effProdHigh <= prodBaselineHigh;
 
   if (remainingCritical > baselineCritical || remainingHigh > baselineHigh) {
     ok = false;
