@@ -1,5 +1,6 @@
 import type { UserPermissions } from '@/contexts/auth/types';
 import type { CompanyProfile, ProfilePermission } from './profile';
+import { grantActionCovers } from '@/lib/authz/actionMatches';
 
 // v2의 자원/행위 권한을 기존 화면의 기능별 불리언으로 요약한다. 미설정은 모두 false다.
 const resources: Record<Exclude<keyof UserPermissions, 'allowedBranches'>, readonly string[]> = {
@@ -30,7 +31,7 @@ const wideKeys = new Set<keyof UserPermissions>(['canViewAllBranches', 'canViewA
 
 export function hasProfileGrant(grants: ProfilePermission[], action: string, resource: string): boolean {
   return grants.some(grant => (grant.resource === '*' || grant.resource === resource) &&
-    (grant.action === '*' || grant.action === action));
+    grantActionCovers(grant.action, action));
 }
 
 export function summarizePermissions(profile: CompanyProfile): UserPermissions {

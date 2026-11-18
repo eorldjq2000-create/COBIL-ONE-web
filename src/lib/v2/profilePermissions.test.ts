@@ -39,4 +39,35 @@ describe('v2 권한 → 기존 화면 권한 요약', () => {
     expect(isCompanyMaster(profile)).toBe(true);
     expect(summarizePermissions(profile)).toMatchObject({ canManagePermissions: true, canViewHR: true, canWriteHR: true, canViewAllPayroll: true });
   });
+  it('manage 권한은 같은 자원의 조회와 쓰기를 모두 켠다', () => {
+    const profile = companyProfileSchema.parse({
+      ...base,
+      permissions: [
+        { resource: 'employee', action: 'manage', scope: 'COMPANY', scopeId: null },
+      ],
+    });
+    expect(summarizePermissions(profile)).toMatchObject({
+      canViewHR: true,
+      canWriteHR: true,
+      canManageEmployeeId: true,
+      canViewFinance: false,
+    });
+    expect(isCompanyMaster(profile)).toBe(false);
+  });
+  it('admin 권한은 모든 행위를 켜지만 회사 주인은 아니다', () => {
+    const profile = companyProfileSchema.parse({
+      ...base,
+      permissions: [
+        { resource: 'sales_order', action: 'admin', scope: 'COMPANY', scopeId: null },
+      ],
+    });
+    expect(summarizePermissions(profile)).toMatchObject({
+      canViewOrders: true,
+      canApproveOrders: true,
+      canViewSales: true,
+      canWriteSales: true,
+      canViewHR: false,
+    });
+    expect(isCompanyMaster(profile)).toBe(false);
+  });
 });
