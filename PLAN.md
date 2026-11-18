@@ -1,84 +1,91 @@
 ---
-intent: "PGR96-V2AUTHFETCH: 화면 45개 파일이 v2 를 전역 fetch 로 부르면서 Authorization 헤더를 붙이지 않아 v2 서버가 401 을 준다. 호출부를 한 단어만 바꾸면 되도록, Supabase 접근 토큰을 Bearer 로 붙이고 Response 를 그대로 돌려주는 공통 함수 v2AuthFetch 를 만든다. 호출부 교체는 다음 계약 PGR97A~D 가 폴더별로 나눠 한다"
-risk: low
-base: "13f9623d"
-bundle: "PGR97A~D 네 레인이 모두 이 파일을 import 하므로 먼저 단독으로 병합해야 레인끼리 같은 파일을 만들지 않는다. 지금 진행 중인 계약은 포털 PGR95 하나인데 그 owns(src/lib/portal/**, src/app/[lang]/portal/**)와 겹치지 않아 묶지 않는다"
+intent: "PGR97A-AUTH-FIN: 재무 화면 15개 파일이 v2 를 전역 fetch 로 부르며 Authorization 헤더를 안 붙여 v2 서버가 401 을 준다. 표에 적은 29줄의 fetch 를 PGR96 공통 함수 v2AuthFetch 로 바꾼다"
+risk: medium
+base: "b5fe1d5e"
 owns:
-  - src/lib/v2/authFetch.ts
-  - src/lib/v2/authFetch.test.ts
-  - REPORT_PGR96-V2AUTHFETCH.md
-owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 새 파일 둘만 만든다. 토큰은 같은 폴더 auth.ts 의 getAccessToken 을 읽기만 하고, 시험은 auth.ts 의 setAuthProviderForTest 로 세션을 흉내 낸다. 기존 파일은 하나도 바꾸지 않는다."
+  - src/app/[lang]/finance/bank/components/BankContent.tsx
+  - src/app/[lang]/finance/cards/components/CardsContent.tsx
+  - src/app/[lang]/finance/fixed-assets/components/useFixedAssets.ts
+  - src/components/finance/bank/BankCreateAccountModal.tsx
+  - src/components/finance/budget/BudgetEntriesPanel.tsx
+  - src/components/finance/CashFlowForecastPanel.tsx
+  - src/components/finance/ledger/useGeneralLedger.ts
+  - src/hooks/finance/useBankReconcile.ts
+  - src/hooks/tax-finance/useTaxInvoiceActions.ts
+  - src/hooks/useBudgetControl.ts
+  - src/hooks/useExpenseDashboard.ts
+  - src/hooks/useFinanceDashboard.ts
+  - src/hooks/useInventoryValuation.ts
+  - src/hooks/useTaxFinance.tsx
+  - src/hooks/useTreasuryFlows.ts
+  - src/hooks/__tests__/fu4BudgetExpense.test.ts
+  - src/hooks/__tests__/fu3BankTreasury.test.ts
+  - REPORT_PGR97A-AUTH-FIN.md
+owns_source: "클로드 조사(Sonnet 전수 조사를 클로드가 표본 재확인, rebuild/pgr35-all). 바꾸는 줄은 아래 표의 29줄뿐이고 모두 전역 fetch 로 /api/v2 를 부르는 줄이다. 새 시험 케이스는 이 파일들을 이미 흉내 내는 fu4BudgetExpense.test.ts·fu3BankTreasury.test.ts 두 곳에 하나씩 넣는다. 공통 함수 src/lib/v2/authFetch.ts 는 읽기만 한다."
 tests_checked:
-  - "새 파일이라 기존 시험이 이 파일을 import 하지 않는다. src/lib/v2/** 시험은 vitest.config.mts(src/**/*.test.ts) 와 vitest.ui.config.mts(src/lib/v2/**/*.test.ts, jsdom) 양쪽에서 돈다 — verify 에 둘 다 넣는다"
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/v2/authFetch.test.ts && npx vitest run -c vitest.ui.config.mts src/lib/v2/authFetch.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/client-secret-guard.mjs && npm run lint
+  - "이 15개 파일을 흉내 내는 시험(두 번째 인자를 느슨히 본다): src/hooks/__tests__/fu5TaxVatAssets.test.ts:111·:125, fu1LedgerJournal.test.ts:119, fu3BankTreasury.test.ts:150·:170, fu4BudgetExpense.test.ts:84·:99·:122, src/components/finance/__tests__/expenseDashboardTotals.ui.test.tsx. fu4 :32-33·fu3 :51-52·fu1 :42-43 의 가짜 fetch 가 headers 를 일반 객체로 읽는데 v2AuthFetch 는 일반 객체를 일반 객체로 넘긴다(PGR96 §1). 전부 verify 에 넣어 기존 단언 수정 없이 통과해야 한다"
+verify: npx tsc --noEmit -p . && npx vitest run src/hooks/__tests__/fu1LedgerJournal.test.ts src/hooks/__tests__/fu3BankTreasury.test.ts src/hooks/__tests__/fu4BudgetExpense.test.ts src/hooks/__tests__/fu5TaxVatAssets.test.ts && npx vitest run -c vitest.ui.config.mts src/components/finance && node scripts/harness/line-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/modal-portal-guard.mjs && npm run lint
 attempt: 1
 open:
   - none
 ---
 
-# PGR96-V2AUTHFETCH — v2 인증 fetch 공통 함수
+# PGR97A-AUTH-FIN — 재무 화면 v2 호출에 인증 붙이기
 
-## 확정 사실 (rebuild/pgr35-all 13f9623d)
+## 확정 사실
 
-- src/server/http/defineRoute.ts:24-26: `authorization` 헤더가 없거나 `Bearer ` 로 시작하지 않으면 401 '인증 토큰이 누락되었습니다'. 미들웨어 src/proxy.ts:172-174 matcher 가 `api` 를 빼므로 쿠키를 헤더로 바꿔 주는 곳이 없다.
-- src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션 없으면 null, getSession 오류면 throw. :16-20 `setAuthProviderForTest(provider)` 가 되돌림 함수를 돌려준다. provider 는 `getSession`·`signInWithPassword`·`signInWithOAuth`·`signOut` 를 가진 객체(:6-8).
-- 호출부는 `const res = await fetch('/api/v2/...', init); if (!res.ok) ...; await res.json()` 처럼 Response 를 직접 다룬다. 그래서 JSON 을 풀어 돌려주는 기존 v2Fetch(src/lib/v2/client.ts:54-)로는 한 단어 교체가 안 된다. 새 함수는 Response 를 그대로 돌려줘야 한다.
-- 호출부 시험 일부는 `toHaveBeenCalledWith('/api/v2/x')`(두 번째 인자 없음)나 헤더를 일반 객체로 정확히 비교한다. 그래서 붙일 토큰이 없을 때는 받은 인자를 그대로(init 이 없으면 init 없이) fetch 에 넘겨야 한다.
+- v2 서버는 Authorization Bearer 헤더가 없으면 401(src/server/http/defineRoute.ts:24-26). 미들웨어는 /api 를 건너뛴다(src/proxy.ts:173). 아래 29줄은 전부 헤더 없이 보낸다(대상 파일 전체 grep 에서 Authorization 0건).
+- 공통 함수 `v2AuthFetch(input: string, init?: RequestInit): Promise<Response>`(src/lib/v2/authFetch.ts, PGR96)는 Supabase 접근 토큰을 붙이고 Response 를 그대로 돌려준다. 세션이 없으면 받은 인자를 그대로 fetch 에 넘긴다. 일반 객체 headers 는 일반 객체로 둔다.
+- 시험 도우미 `fakeAuth(token)`(src/lib/v2/__tests__/fixtures.ts:4) 의 `.provider` 를 `setAuthProviderForTest`(src/lib/v2/auth.ts:16) 에 넘기면 그 토큰의 세션이 생긴다. 되돌림 함수를 돌려준다. 사용 예: src/app/[lang]/service/__tests__/service_tickets.ui.test.tsx:24.
+
+## 바꿀 줄 (29줄, 이 줄의 `fetch(` 만 `v2AuthFetch(` 로)
+
+| 파일 | 줄 |
+|---|---|
+| src/app/[lang]/finance/bank/components/BankContent.tsx | :52 |
+| src/app/[lang]/finance/cards/components/CardsContent.tsx | :45, :81, :100 |
+| src/app/[lang]/finance/fixed-assets/components/useFixedAssets.ts | :22, :51, :79, :111 |
+| src/components/finance/bank/BankCreateAccountModal.tsx | :40 |
+| src/components/finance/budget/BudgetEntriesPanel.tsx | :38 |
+| src/components/finance/CashFlowForecastPanel.tsx | :38 |
+| src/components/finance/ledger/useGeneralLedger.ts | :77, :148 |
+| src/hooks/finance/useBankReconcile.ts | :26 (아래 §2 특례) |
+| src/hooks/tax-finance/useTaxInvoiceActions.ts | :65 |
+| src/hooks/useBudgetControl.ts | :70, :110, :165 |
+| src/hooks/useExpenseDashboard.ts | :83, :111 |
+| src/hooks/useFinanceDashboard.ts | :45, :58 |
+| src/hooks/useInventoryValuation.ts | :22, :46 |
+| src/hooks/useTaxFinance.tsx | :35, :85 |
+| src/hooks/useTreasuryFlows.ts | :45, :85, :132 |
+
+같은 파일의 옛 경로 fetch 는 바꾸지 않는다: BankContent.tsx:73·:96, BankCreateAccountModal.tsx:61, CashFlowForecastPanel.tsx:68, useGeneralLedger.ts:33, useBudgetControl.ts:95·:127·:140·:153.
 
 ## 할 일
 
-### §0 실패하는 시험 먼저 — src/lib/v2/authFetch.test.ts
+### §0 실패하는 시험 먼저
 
-`vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))` 로 fetch 를 흉내 내고, 각 시험에서 `setAuthProviderForTest({ getSession: vi.fn(async () => ({ data: { session: <세션> }, error: null })), signInWithPassword: vi.fn(), signInWithOAuth: vi.fn(), signOut: vi.fn() } as any)` 의 되돌림 함수를 afterEach 에서 부른다. `vi.unstubAllGlobals()` 도 afterEach.
+- src/hooks/__tests__/fu4BudgetExpense.test.ts 의 :79-88 시험('should query budget execution from v2 budget engine')을 복사해 바로 아래에 'v2 예산 조회에 Supabase Bearer 를 붙인다' 를 만든다. 시작에서 `const restore = setAuthProviderForTest(fakeAuth('tok-a').provider);`, 끝(finally)에서 `restore()`. 단언: `/api/v2/engines/budget` 로 간 fetch 호출의 두 번째 인자 init 에 대해 `new Headers(init.headers).get('Authorization')` 가 `'Bearer tok-a'`. 원래 시험이 보는 다른 헤더 단언은 그대로 둔다.
+- src/hooks/__tests__/fu3BankTreasury.test.ts 의 :150 단언이 있는 시험을 같은 방식으로 복사해 'bankrec v2 호출에만 Bearer' 를 만든다(토큰 'tok-b'). 단언: `/api/v2/engines/bankrec/` 로 간 호출의 Authorization 이 `'Bearer tok-b'`. 같은 시험에서 `/api/finance/bank/transactions` 로 간 호출이 있으면 그 호출의 Authorization 은 `null`.
+- 두 시험이 §1 전에 실패하는 것을 확인하고 보고서에 적는다.
 
-- A1 세션 `{ access_token: 'tok' }`, `v2AuthFetch('/api/v2/x', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })` → fetch 가 1번, 인자 `('/api/v2/x', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok' }, body: '{}' })` 와 `toEqual`. 반환값이 fetch 가 돌려준 Response 와 같은 객체(`toBe`).
-- A2 세션 null, 같은 호출 → fetch 인자의 두 번째가 넘긴 init 과 `toBe`(같은 객체, Authorization 없음).
-- A3 세션 null, `v2AuthFetch('/api/v2/x')`(init 없음) → `fetch.mock.calls[0]` 의 길이가 1.
-- A4 세션 `{ access_token: 'tok' }`, init 없음 → fetch 인자 `('/api/v2/x', { headers: { Authorization: 'Bearer tok' } })`.
-- A5 세션 `{ access_token: 'tok' }`, init.headers 에 `authorization: 'Bearer mine'`(소문자 키) → fetch 인자의 init 이 넘긴 것과 `toBe`, getSession 이 0번 불림.
-- A6 세션 `{ access_token: 'tok' }`, init.headers 가 `new Headers({ 'Content-Type': 'application/json' })` → fetch 에 넘어간 headers 가 Headers 이고 `.get('Authorization') === 'Bearer tok'`, `.get('Content-Type') === 'application/json'`. 넘긴 원래 Headers 객체에는 Authorization 이 없다(복사본에 붙인다).
-- A7 세션 `{ access_token: 'tok' }`, init.headers 가 배열 `[['Content-Type', 'application/json']]` → 넘어간 headers 가 `[['Content-Type', 'application/json'], ['Authorization', 'Bearer tok']]`.
-- A8 getSession 이 `{ data: { session: null }, error: new Error('boom') }` → 던지지 않고, fetch 인자의 init 이 넘긴 것과 `toBe`.
+### §1 표의 줄 교체
 
-### §1 src/lib/v2/authFetch.ts
+- 표의 각 줄에서 `fetch(` 를 `v2AuthFetch(` 로만 바꾼다. 인자·헤더·본문·await·then 체인은 그대로.
+- 각 파일 import 끝에 `import { v2AuthFetch } from '@/lib/v2/authFetch';` 한 줄을 넣는다.
+- 바꾼 뒤 파일마다 `v2AuthFetch(` 개수가 표의 줄 수와 같아야 한다(useBankReconcile 은 §2 의 1곳). 보고서에 파일별 개수를 적는다.
 
-```ts
-import { getAccessToken } from './auth';
+### §2 useBankReconcile.ts:26 특례
 
-function hasAuthorization(headers: HeadersInit | undefined): boolean {
-  if (!headers) return false;
-  if (headers instanceof Headers) return headers.has('Authorization');
-  if (Array.isArray(headers)) return headers.some(([key]) => key.toLowerCase() === 'authorization');
-  return Object.keys(headers).some((key) => key.toLowerCase() === 'authorization');
-}
+이 줄은 v2(:45, :76, :107)와 옛 `BASE='/api/finance/bank/transactions'` 가 같이 지나는 도우미다. `fetch(url, …)` 를 `(url.startsWith('/api/v2/') ? v2AuthFetch : fetch)(url, …)` 로 바꾼다. 옛 경로에는 Supabase 토큰을 보내지 않는다.
 
-function withAuthorization(headers: HeadersInit | undefined, value: string): HeadersInit {
-  if (headers instanceof Headers) {
-    const copy = new Headers(headers);
-    copy.set('Authorization', value);
-    return copy;
-  }
-  if (Array.isArray(headers)) return [...headers, ['Authorization', value]];
-  return { ...(headers ?? {}), Authorization: value };
-}
+### §3 보고서·커밋
 
-/** v2 라우트를 Response 그대로 받는 전역 fetch 대체. Supabase 접근 토큰을 Bearer 로 붙인다. */
-export async function v2AuthFetch(input: string, init?: RequestInit): Promise<Response> {
-  if (hasAuthorization(init?.headers)) return fetch(input, init);
-  const token = await getAccessToken().catch(() => null);
-  if (!token) return init === undefined ? fetch(input) : fetch(input, init);
-  return fetch(input, { ...init, headers: withAuthorization(init?.headers, `Bearer ${token}`) });
-}
-```
-이 코드를 그대로 쓴다. 토큰 값을 console 에 찍거나 오류 메시지에 넣지 마라.
-
-### §2 보고서·커밋
-
-REPORT_PGR96-V2AUTHFETCH.md 에 §0 시험이 §1 전에 실패한 출력 요약(모듈 없음 오류면 그렇게), verify 각 명령 결과. 그다음 세 파일을 한 커밋으로 `git commit -m "PGR96-V2AUTHFETCH: v2 인증 fetch 공통 함수"`.
+REPORT_PGR97A-AUTH-FIN.md 에 §0 실패 출력 요약, 파일별 `v2AuthFetch(` 개수, verify 각 명령 결과. 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR97A-AUTH-FIN: 재무 화면 v2 호출 Supabase 인증"`.
 
 ## 금지
 
-- src/lib/v2/auth.ts·src/lib/v2/client.ts 를 고치지 마라(src/lib/v2/auth.ts:22). 기존 v2Fetch 에 이 기능을 합치지 마라 — 반환 모양이 다르다(src/lib/v2/client.ts:54).
-- 이 계약에서 호출부(화면·훅) 파일을 바꾸지 마라 — PGR97A~D 의 일이다(src/server/http/defineRoute.ts:24).
-- 토큰이 없을 때 쿠키·localStorage 에서 토큰을 찾는 대체 경로를 만들지 마라(src/proxy.ts:173).
-- 시험을 skip 하거나 단언을 느슨하게 쓰지 마라. 백그라운드 실행·push·배포 금지(PLAN.md:1).
+- 표에 없는 줄, 특히 옛 경로 fetch(위 '바꾸지 않는다' 목록)를 바꾸지 마라(src/hooks/useBudgetControl.ts:95).
+- 호출부에서 토큰을 직접 꺼내 헤더를 손으로 만들지 마라 — v2AuthFetch 하나로만(src/lib/v2/authFetch.ts:1).
+- headers 객체를 Headers 인스턴스로 바꾸는 등 헤더 조립 방식을 바꾸지 마라 — 가짜 fetch 가 일반 객체로 읽는다(src/hooks/__tests__/fu4BudgetExpense.test.ts:32).
+- 기존 시험의 단언을 지우거나 느슨하게 바꾸지 마라. §0 의 새 케이스 추가만 허용한다(src/hooks/__tests__/fu3BankTreasury.test.ts:150).
+- src/lib/v2/** 를 고치지 마라. 백그라운드 실행·push·배포 금지(PLAN.md:1).
