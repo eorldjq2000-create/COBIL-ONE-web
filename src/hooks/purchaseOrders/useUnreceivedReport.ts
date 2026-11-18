@@ -5,6 +5,7 @@ import { buildUnreceivedRows, buildUnreceivedRowsFromV2, UnreceivedRow } from ".
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import { downloadWorkbook } from "@/lib/excel/downloadWorkbook";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export interface SupplierSummary {
   supplier_name: string;
@@ -28,11 +29,11 @@ export function useUnreceivedReport(
     if (!orders || orders.length === 0 || !getPOItems) {
       setLoading(true);
       try {
-        const poRes = await fetch("/api/v2/r/purchase-orders?limit=100");
+        const poRes = await v2AuthFetch("/api/v2/r/purchase-orders?limit=100");
         if (!poRes.ok) { setRows([]); return; }
         const poData = await poRes.json();
         const v2Orders = Array.isArray(poData.rows) ? poData.rows : [];
-        const linesRes = await fetch("/api/v2/r/purchase-order-lines?limit=200");
+        const linesRes = await v2AuthFetch("/api/v2/r/purchase-order-lines?limit=200");
         const linesData = linesRes.ok ? await linesRes.json() : { rows: [] };
         const v2Lines = Array.isArray(linesData.rows) ? linesData.rows : [];
         setRows(buildUnreceivedRowsFromV2(v2Orders, v2Lines));

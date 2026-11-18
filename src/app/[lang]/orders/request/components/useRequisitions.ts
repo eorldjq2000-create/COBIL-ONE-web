@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 import type { CreatePurchaseRequestInput } from '@/lib/purchase/purchaseRequest.schema';
 import {
   mapRequisitionRow,
@@ -15,7 +16,7 @@ export type { PurchaseRequestItemRecord, PurchaseRequestRecord };
 export async function fetchRequisitionsApi(companyCode?: string | null) {
   const headers: Record<string, string> = {};
   if (companyCode) headers['x-company-id'] = companyCode;
-  return fetch('/api/v2/r/purchase-requisitions', { headers });
+  return v2AuthFetch('/api/v2/r/purchase-requisitions', { headers });
 }
 
 export async function submitRequisitionApi(id: string, rowVersion = 1, companyCode?: string | null) {
@@ -24,7 +25,7 @@ export async function submitRequisitionApi(id: string, rowVersion = 1, companyCo
     'Idempotency-Key': crypto.randomUUID(),
   };
   if (companyCode) headers['x-company-id'] = companyCode;
-  return fetch(`/api/v2/purchasing/requisitions/${id}/submit`, {
+  return v2AuthFetch(`/api/v2/purchasing/requisitions/${id}/submit`, {
     method: 'POST',
     headers,
     body: JSON.stringify({ row_version: rowVersion }),
@@ -37,7 +38,7 @@ export async function cancelRequisitionApi(id: string, reason = '구매요청 �
     'Idempotency-Key': crypto.randomUUID(),
   };
   if (companyCode) headers['x-company-id'] = companyCode;
-  return fetch(`/api/v2/r/purchase-requisitions/${id}/cancel`, {
+  return v2AuthFetch(`/api/v2/r/purchase-requisitions/${id}/cancel`, {
     method: 'POST',
     headers,
     body: JSON.stringify({ reason }),
@@ -94,7 +95,7 @@ export function useRequisitions() {
         })),
       };
 
-      const res = await fetch('/api/v2/d/purchase-requisitions', {
+      const res = await v2AuthFetch('/api/v2/d/purchase-requisitions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -104,17 +105,7 @@ export function useRequisitions() {
         body: JSON.stringify(v2Payload),
       });
 
-      if (!res.ok && (res.status === 404 || res.status === 503)) {
-        const fallbackRes = await fetch('/api/trade/purchase-requests', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
-          body: JSON.stringify(payload),
-        });
-        if (!fallbackRes.ok) {
-          const errJson = await fallbackRes.json().catch(() => ({}));
-          throw new Error(errJson.error || '구매요청서 등록에 실패했습니다.');
-        }
-      } else if (!res.ok) {
+      if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
         throw new Error(errJson.error?.message || errJson.error || '구매요청서 등록에 실패했습니다.');
       }

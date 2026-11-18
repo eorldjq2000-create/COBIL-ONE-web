@@ -10,6 +10,7 @@ import { kstDateStringAfterDays, toKstDateString } from "@/lib/kst";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/common/confirm/useConfirm";
 import { X, RefreshCw } from "lucide-react";
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 const STATUS_FILTERS = ["PENDING", "CONVERTED", "REJECTED", "CANCELED", "ALL"] as const;
 
@@ -33,7 +34,7 @@ export default function OrderRequestsPanel() {
     setLoading(true);
     try {
       const v2Url = statusFilter === "ALL" ? "/api/v2/r/purchase-recommendation-queues" : `/api/v2/r/purchase-recommendation-queues?status=${statusFilter}`;
-      const res = await fetch(v2Url);
+      const res = await v2AuthFetch(v2Url);
       if (res.ok) {
         const data = await res.json();
         const rows = (data.rows || []).map((r: any) => ({
@@ -74,7 +75,7 @@ export default function OrderRequestsPanel() {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(selectedReq.id);
       let res: Response;
       if (isUuid) {
-        res = await fetch('/api/v2/purchasing/requisitions/from-shortage', {
+        res = await v2AuthFetch('/api/v2/purchasing/requisitions/from-shortage', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `idem-req-${selectedReq.id}` },
           body: JSON.stringify({ recommendation_ids: [selectedReq.id], request_date: expectedDate, title: `${selectedReq.item_name || '품목'} 발주 전환` }),
