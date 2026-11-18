@@ -12,6 +12,7 @@ import { ApprovalFormCard } from './form-manage/ApprovalFormCard';
 import { ApprovalFormPreviewModal } from './form-manage/ApprovalFormPreviewModal';
 import { ApprovalFormCreateModal } from './form-manage/ApprovalFormCreateModal';
 import { ApprovalFormEditLineModal } from './form-manage/ApprovalFormEditLineModal';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export default function ApprovalFormManage() {
   const { t } = useLanguage();
@@ -30,7 +31,7 @@ export default function ApprovalFormManage() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/v2/r/approval-definitions', {
+      const res = await v2AuthFetch('/api/v2/r/approval-definitions', {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -81,7 +82,7 @@ export default function ApprovalFormManage() {
     if (!(await confirm({ message: t('이 결재 양식을 삭제하시겠습니까?'), danger: true }))) return;
 
     try {
-      const res = await fetch(`/api/v2/r/approval-definitions/${encodeURIComponent(formId)}/cancel`, {
+      const res = await v2AuthFetch(`/api/v2/r/approval-definitions/${encodeURIComponent(formId)}/cancel`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -5,6 +5,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import ModalPortal from '@/components/common/ModalPortal';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 interface ApprovalFormCreateModalProps {
   isOpen: boolean;
@@ -35,7 +36,7 @@ export function ApprovalFormCreateModal({
     setIsSubmitting(true);
 
     try {
-      const res = await fetch('/api/v2/r/approval-definitions', {
+      const res = await v2AuthFetch('/api/v2/r/approval-definitions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -72,7 +73,7 @@ export function ApprovalFormCreateModal({
         }));
 
         for (const step of steps) {
-          await fetch('/api/v2/r/approval-definition-steps', {
+          await v2AuthFetch('/api/v2/r/approval-definition-steps', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

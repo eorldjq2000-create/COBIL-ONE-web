@@ -1,6 +1,7 @@
 import type { AppUser } from "@/contexts/AuthContext";
 import { ApprovalStep } from "../usePurchaseOrders";
 import { toast } from "sonner";
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 export interface ApprovalFormData {
   is_enterprise_auto?: boolean;
   amount?: string | number;
@@ -115,7 +116,7 @@ export async function createApprovalDocAction(
       payload,
     };
 
-    const res = await fetch("/api/v2/engines/approval/submit", {
+    const res = await v2AuthFetch("/api/v2/engines/approval/submit", {
       method: "POST", headers,
       body: JSON.stringify(v2Body)
     });
@@ -135,7 +136,7 @@ export async function createApprovalDocAction(
           form_data: { ...payload, budget_override_request: true },
           payload: { ...payload, budget_override_request: true },
         };
-        const retryRes = await fetch("/api/v2/engines/approval/submit", {
+        const retryRes = await v2AuthFetch("/api/v2/engines/approval/submit", {
           method: "POST", headers,
           body: JSON.stringify(retryPayload)
         });

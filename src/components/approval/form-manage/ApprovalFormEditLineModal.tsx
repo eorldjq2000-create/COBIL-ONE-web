@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { FormItem } from './types';
 import ModalPortal from '@/components/common/ModalPortal';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 interface ApprovalFormEditLineModalProps {
   form: FormItem | null;
@@ -37,7 +38,7 @@ export function ApprovalFormEditLineModal({
     setIsSubmitting(true);
     try {
       const nextVersion = ((form as any).version_no || 1) + 1;
-      const res = await fetch('/api/v2/r/approval-definitions', {
+      const res = await v2AuthFetch('/api/v2/r/approval-definitions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -74,7 +75,7 @@ export function ApprovalFormEditLineModal({
         }));
 
         for (const step of steps) {
-          await fetch('/api/v2/r/approval-definition-steps', {
+          await v2AuthFetch('/api/v2/r/approval-definition-steps', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
