@@ -1,84 +1,96 @@
 ---
-intent: "PGR96-V2AUTHFETCH: 화면 45개 파일이 v2 를 전역 fetch 로 부르면서 Authorization 헤더를 붙이지 않아 v2 서버가 401 을 준다. 호출부를 한 단어만 바꾸면 되도록, Supabase 접근 토큰을 Bearer 로 붙이고 Response 를 그대로 돌려주는 공통 함수 v2AuthFetch 를 만든다. 호출부 교체는 다음 계약 PGR97A~D 가 폴더별로 나눠 한다"
-risk: low
-base: "13f9623d"
-bundle: "PGR97A~D 네 레인이 모두 이 파일을 import 하므로 먼저 단독으로 병합해야 레인끼리 같은 파일을 만들지 않는다. 지금 진행 중인 계약은 포털 PGR95 하나인데 그 owns(src/lib/portal/**, src/app/[lang]/portal/**)와 겹치지 않아 묶지 않는다"
+intent: "PGR97C-AUTH-ORDERS: 구매·영업·SCM 8개 파일이 v2 를 전역 fetch 로 부르며 Authorization 헤더를 안 붙여 v2 서버가 401 을 준다. 표에 적은 14줄의 fetch 를 PGR96 공통 함수 v2AuthFetch 로 바꾸고, 구매요청 등록의 옛 Firestore 경로 폴백(useRequisitions.ts:107-115)을 없앤다"
+risk: medium
+base: "b5fe1d5e"
 owns:
-  - src/lib/v2/authFetch.ts
-  - src/lib/v2/authFetch.test.ts
-  - REPORT_PGR96-V2AUTHFETCH.md
-owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 새 파일 둘만 만든다. 토큰은 같은 폴더 auth.ts 의 getAccessToken 을 읽기만 하고, 시험은 auth.ts 의 setAuthProviderForTest 로 세션을 흉내 낸다. 기존 파일은 하나도 바꾸지 않는다."
+  - src/app/[lang]/orders/purchase-orders/components/OrderRequestsPanel.tsx
+  - src/app/[lang]/orders/purchase-orders/components/PriceContractsPanel.tsx
+  - src/app/[lang]/orders/request/components/useRequisitions.ts
+  - src/app/[lang]/orders/request/components/useRequisitions.auth.test.ts
+  - src/components/sales/frames/crm/CrmCustomerModal.tsx
+  - src/components/sales/frames/crm/CrmLeadModal.tsx
+  - src/components/sales/report/useSalesReport.ts
+  - src/components/SCM/table/PurchaseOrderTrackingModal.tsx
+  - src/hooks/purchaseOrders/useUnreceivedReport.ts
+  - REPORT_PGR97C-AUTH-ORDERS.md
+owns_source: "클로드 grep 재확인(rebuild/pgr35-all). 바꾸는 줄은 아래 표의 14줄과 useRequisitions.ts:107-115 폴백 블록뿐이다. 새 시험 파일 useRequisitions.auth.test.ts 하나를 만든다. 공통 함수 src/lib/v2/authFetch.ts 는 읽기만 한다."
 tests_checked:
-  - "새 파일이라 기존 시험이 이 파일을 import 하지 않는다. src/lib/v2/** 시험은 vitest.config.mts(src/**/*.test.ts) 와 vitest.ui.config.mts(src/lib/v2/**/*.test.ts, jsdom) 양쪽에서 돈다 — verify 에 둘 다 넣는다"
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/v2/authFetch.test.ts && npx vitest run -c vitest.ui.config.mts src/lib/v2/authFetch.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/client-secret-guard.mjs && npm run lint
+  - "8개 파일을 import 하는 단위·화면 시험은 grep 0건이다(tests/pg/w4_purchase_requisition.test.ts 는 이름만 언급하는 서버 PG 시험으로 이 계약의 verify 대상이 아니다). 그래서 새 시험 useRequisitions.auth.test.ts 를 만들고, 주문 폴더 화면 시험은 회귀 확인용으로 verify 에 넣는다"
+verify: npx tsc --noEmit -p . && npx vitest run src/app/[lang]/orders/request/components/useRequisitions.auth.test.ts && npx vitest run -c vitest.ui.config.mts --passWithNoTests src/app/[lang]/orders src/components/sales src/components/SCM && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/modal-portal-guard.mjs && npm run lint
 attempt: 1
 open:
   - none
 ---
 
-# PGR96-V2AUTHFETCH — v2 인증 fetch 공통 함수
+# PGR97C-AUTH-ORDERS — 구매·영업·SCM v2 호출에 인증 붙이기
 
-## 확정 사실 (rebuild/pgr35-all 13f9623d)
+## 확정 사실
 
-- src/server/http/defineRoute.ts:24-26: `authorization` 헤더가 없거나 `Bearer ` 로 시작하지 않으면 401 '인증 토큰이 누락되었습니다'. 미들웨어 src/proxy.ts:172-174 matcher 가 `api` 를 빼므로 쿠키를 헤더로 바꿔 주는 곳이 없다.
-- src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션 없으면 null, getSession 오류면 throw. :16-20 `setAuthProviderForTest(provider)` 가 되돌림 함수를 돌려준다. provider 는 `getSession`·`signInWithPassword`·`signInWithOAuth`·`signOut` 를 가진 객체(:6-8).
-- 호출부는 `const res = await fetch('/api/v2/...', init); if (!res.ok) ...; await res.json()` 처럼 Response 를 직접 다룬다. 그래서 JSON 을 풀어 돌려주는 기존 v2Fetch(src/lib/v2/client.ts:54-)로는 한 단어 교체가 안 된다. 새 함수는 Response 를 그대로 돌려줘야 한다.
-- 호출부 시험 일부는 `toHaveBeenCalledWith('/api/v2/x')`(두 번째 인자 없음)나 헤더를 일반 객체로 정확히 비교한다. 그래서 붙일 토큰이 없을 때는 받은 인자를 그대로(init 이 없으면 init 없이) fetch 에 넘겨야 한다.
+- v2 서버는 Authorization Bearer 헤더가 없으면 401(src/server/http/defineRoute.ts:24-26). 미들웨어는 /api 를 건너뛴다(src/proxy.ts:173). 아래 14줄은 헤더 없이 보낸다.
+- 공통 함수 `v2AuthFetch(input: string, init?: RequestInit): Promise<Response>`(src/lib/v2/authFetch.ts, PGR96)는 Supabase 접근 토큰을 붙이고 Response 를 그대로 돌려준다. 세션이 없으면 받은 인자를 그대로 넘긴다. 일반 객체 headers 는 일반 객체로 둔다.
+- 시험 도우미 `fakeAuth(token)`(src/lib/v2/__tests__/fixtures.ts:4) 의 `.provider` 를 `setAuthProviderForTest`(src/lib/v2/auth.ts:16) 에 넘기면 그 토큰의 세션이 생기고 되돌림 함수를 돌려준다.
+- useRequisitions.ts:106-115 는 v2 등록이 404·503 이면 옛 `/api/trade/purchase-requests`(Firestore)로 다시 보낸다. v2 로 옮긴 뒤 옛 저장소에 따로 쓰면 목록(v2 에서 읽음, :18)에 안 보이는 요청이 생긴다.
+
+## 바꿀 줄 (14줄, 이 줄의 `fetch(` 만 `v2AuthFetch(` 로)
+
+| 파일 | 줄 |
+|---|---|
+| src/app/[lang]/orders/purchase-orders/components/OrderRequestsPanel.tsx | :36, :77 |
+| src/app/[lang]/orders/purchase-orders/components/PriceContractsPanel.tsx | :33, :79 |
+| src/app/[lang]/orders/request/components/useRequisitions.ts | :18, :27, :40, :97 |
+| src/components/sales/frames/crm/CrmCustomerModal.tsx | :69 |
+| src/components/sales/frames/crm/CrmLeadModal.tsx | :55 |
+| src/components/sales/report/useSalesReport.ts | :34 |
+| src/components/SCM/table/PurchaseOrderTrackingModal.tsx | :29 |
+| src/hooks/purchaseOrders/useUnreceivedReport.ts | :31, :35 |
+
+같은 파일의 옛 경로 fetch 는 바꾸지 않는다: OrderRequestsPanel.tsx:49·:60·:83·:102, PriceContractsPanel.tsx:58·:88.
 
 ## 할 일
 
-### §0 실패하는 시험 먼저 — src/lib/v2/authFetch.test.ts
+### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/orders/request/components/useRequisitions.auth.test.ts
 
-`vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))` 로 fetch 를 흉내 내고, 각 시험에서 `setAuthProviderForTest({ getSession: vi.fn(async () => ({ data: { session: <세션> }, error: null })), signInWithPassword: vi.fn(), signInWithOAuth: vi.fn(), signOut: vi.fn() } as any)` 의 되돌림 함수를 afterEach 에서 부른다. `vi.unstubAllGlobals()` 도 afterEach.
+`vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))`, afterEach 에서 `vi.unstubAllGlobals()` 와 되돌림 함수 호출. 세션은 `setAuthProviderForTest(fakeAuth('tok-req').provider)`.
+- R1 `fetchRequisitionsApi('c1')` → fetch 1번, 첫 인자 `'/api/v2/r/purchase-requisitions'`, `new Headers(init.headers).get('Authorization') === 'Bearer tok-req'`, `.get('x-company-id') === 'c1'`.
+- R2 `submitRequisitionApi('id-1', 3, 'c1')` → 첫 인자 `'/api/v2/purchasing/requisitions/id-1/submit'`, method `'POST'`, Authorization `'Bearer tok-req'`, body 가 `JSON.stringify({ row_version: 3 })`.
+- R3 `cancelRequisitionApi('id-1', '사유', 'c1')` → 첫 인자 `'/api/v2/r/purchase-requisitions/id-1/cancel'`, Authorization `'Bearer tok-req'`.
+- R4 세션 없음(`fakeAuth` 대신 getSession 이 `{ data: { session: null }, error: null }` 인 provider) 에서 `fetchRequisitionsApi('c1')` → Authorization 이 `null`, x-company-id 는 `'c1'`.
+- §1 전에 R1~R3 이 실패하는 것을 확인하고 보고서에 적는다.
 
-- A1 세션 `{ access_token: 'tok' }`, `v2AuthFetch('/api/v2/x', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })` → fetch 가 1번, 인자 `('/api/v2/x', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok' }, body: '{}' })` 와 `toEqual`. 반환값이 fetch 가 돌려준 Response 와 같은 객체(`toBe`).
-- A2 세션 null, 같은 호출 → fetch 인자의 두 번째가 넘긴 init 과 `toBe`(같은 객체, Authorization 없음).
-- A3 세션 null, `v2AuthFetch('/api/v2/x')`(init 없음) → `fetch.mock.calls[0]` 의 길이가 1.
-- A4 세션 `{ access_token: 'tok' }`, init 없음 → fetch 인자 `('/api/v2/x', { headers: { Authorization: 'Bearer tok' } })`.
-- A5 세션 `{ access_token: 'tok' }`, init.headers 에 `authorization: 'Bearer mine'`(소문자 키) → fetch 인자의 init 이 넘긴 것과 `toBe`, getSession 이 0번 불림.
-- A6 세션 `{ access_token: 'tok' }`, init.headers 가 `new Headers({ 'Content-Type': 'application/json' })` → fetch 에 넘어간 headers 가 Headers 이고 `.get('Authorization') === 'Bearer tok'`, `.get('Content-Type') === 'application/json'`. 넘긴 원래 Headers 객체에는 Authorization 이 없다(복사본에 붙인다).
-- A7 세션 `{ access_token: 'tok' }`, init.headers 가 배열 `[['Content-Type', 'application/json']]` → 넘어간 headers 가 `[['Content-Type', 'application/json'], ['Authorization', 'Bearer tok']]`.
-- A8 getSession 이 `{ data: { session: null }, error: new Error('boom') }` → 던지지 않고, fetch 인자의 init 이 넘긴 것과 `toBe`.
+### §1 표의 줄 교체
 
-### §1 src/lib/v2/authFetch.ts
+- 표의 각 줄에서 `fetch(` 를 `v2AuthFetch(` 로만 바꾼다. 인자·헤더·본문(FormData 포함)·await·then 체인은 그대로.
+- 각 파일 import 끝에 `import { v2AuthFetch } from '@/lib/v2/authFetch';` 한 줄을 넣는다.
+- 파일마다 `v2AuthFetch(` 개수가 표의 줄 수와 같아야 한다. 보고서에 파일별 개수를 적는다.
 
+### §2 구매요청 등록 폴백 제거 — useRequisitions.ts:106-118
+
+현재:
 ```ts
-import { getAccessToken } from './auth';
-
-function hasAuthorization(headers: HeadersInit | undefined): boolean {
-  if (!headers) return false;
-  if (headers instanceof Headers) return headers.has('Authorization');
-  if (Array.isArray(headers)) return headers.some(([key]) => key.toLowerCase() === 'authorization');
-  return Object.keys(headers).some((key) => key.toLowerCase() === 'authorization');
-}
-
-function withAuthorization(headers: HeadersInit | undefined, value: string): HeadersInit {
-  if (headers instanceof Headers) {
-    const copy = new Headers(headers);
-    copy.set('Authorization', value);
-    return copy;
-  }
-  if (Array.isArray(headers)) return [...headers, ['Authorization', value]];
-  return { ...(headers ?? {}), Authorization: value };
-}
-
-/** v2 라우트를 Response 그대로 받는 전역 fetch 대체. Supabase 접근 토큰을 Bearer 로 붙인다. */
-export async function v2AuthFetch(input: string, init?: RequestInit): Promise<Response> {
-  if (hasAuthorization(init?.headers)) return fetch(input, init);
-  const token = await getAccessToken().catch(() => null);
-  if (!token) return init === undefined ? fetch(input) : fetch(input, init);
-  return fetch(input, { ...init, headers: withAuthorization(init?.headers, `Bearer ${token}`) });
-}
+      if (!res.ok && (res.status === 404 || res.status === 503)) {
+        const fallbackRes = await fetch('/api/trade/purchase-requests', { ... });
+        if (!fallbackRes.ok) { ... throw ... }
+      } else if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error?.message || errJson.error || '구매요청서 등록에 실패했습니다.');
+      }
 ```
-이 코드를 그대로 쓴다. 토큰 값을 console 에 찍거나 오류 메시지에 넣지 마라.
+바꾼 뒤:
+```ts
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error?.message || errJson.error || '구매요청서 등록에 실패했습니다.');
+      }
+```
+그 아래 toast.success·fetchRequisitions·return true 는 그대로.
 
-### §2 보고서·커밋
+### §3 보고서·커밋
 
-REPORT_PGR96-V2AUTHFETCH.md 에 §0 시험이 §1 전에 실패한 출력 요약(모듈 없음 오류면 그렇게), verify 각 명령 결과. 그다음 세 파일을 한 커밋으로 `git commit -m "PGR96-V2AUTHFETCH: v2 인증 fetch 공통 함수"`.
+REPORT_PGR97C-AUTH-ORDERS.md 에 §0 실패 출력 요약, 파일별 개수, §2 전후 코드, verify 각 명령 결과. 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR97C-AUTH-ORDERS: 구매·영업 v2 호출 Supabase 인증, 구매요청 옛 폴백 제거"`.
 
 ## 금지
 
-- src/lib/v2/auth.ts·src/lib/v2/client.ts 를 고치지 마라(src/lib/v2/auth.ts:22). 기존 v2Fetch 에 이 기능을 합치지 마라 — 반환 모양이 다르다(src/lib/v2/client.ts:54).
-- 이 계약에서 호출부(화면·훅) 파일을 바꾸지 마라 — PGR97A~D 의 일이다(src/server/http/defineRoute.ts:24).
-- 토큰이 없을 때 쿠키·localStorage 에서 토큰을 찾는 대체 경로를 만들지 마라(src/proxy.ts:173).
-- 시험을 skip 하거나 단언을 느슨하게 쓰지 마라. 백그라운드 실행·push·배포 금지(PLAN.md:1).
+- 표에 없는 줄, 특히 옛 경로 fetch(위 '바꾸지 않는다' 목록)를 바꾸지 마라(src/app/[lang]/orders/purchase-orders/components/OrderRequestsPanel.tsx:49).
+- §2 외의 폴백·분기를 지우지 마라. OrderRequestsPanel 의 v2 실패 시 옛 목록 조회(:49)는 이 계약에서 그대로 둔다(src/app/[lang]/orders/purchase-orders/components/OrderRequestsPanel.tsx:49).
+- 호출부에서 토큰을 직접 꺼내 헤더를 손으로 만들지 마라 — v2AuthFetch 하나로만(src/lib/v2/authFetch.ts:1).
+- 기존 시험을 고치거나 지우지 마라. src/lib/v2/** 를 고치지 마라. 백그라운드 실행·push·배포 금지(PLAN.md:1).
