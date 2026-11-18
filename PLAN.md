@@ -9,9 +9,7 @@ owns:
   - src/lib/v2/profilePermissions.ts
   - src/lib/v2/profilePermissions.test.ts
   - tests/pg/can.test.ts
-owns_source:
-  - src/server/authz/can.ts
-  - src/lib/v2/profilePermissions.ts
+owns_source: "클로드 조사(rebuild/pgr35-all): `git grep -n \"action === '*'\" -- src` 의 판정 두 곳(src/server/authz/can.ts:85, src/lib/v2/profilePermissions.ts:33)과 각각의 시험(tests/pg/can.test.ts, src/lib/v2/profilePermissions.test.ts), 새 공통 함수와 그 시험."
 tests_checked:
   - tests/pg/pgr2a_approvals.test.ts
   - tests/pg/pgr2a_end.test.ts
