@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { setAuthProviderForTest } from '@/lib/v2/auth';
+import { fakeAuth } from '@/lib/v2/__tests__/fixtures';
 import { processApprovalDocAction } from '@/hooks/approval-dashboard/approvalProcessActions';
 import { withdrawApprovalDocAction } from '@/hooks/approval-dashboard/approvalWithdrawActions';
 import type { ApprovalDocItem } from '@/hooks/approval-dashboard/types';
@@ -105,6 +107,35 @@ describe('W4 Approval Detail Actions via v2 Engines', () => {
         body: expect.stringContaining('"action":"WITHDRAW"'),
       })
     );
+  });
+
+  it('v2 act 호출에 Supabase Bearer 를 붙인다', async () => {
+    const restore = setAuthProviderForTest(fakeAuth('tok-appr').provider);
+    try {
+      await processApprovalDocAction(
+        sampleDoc.id,
+        'APPROVED',
+        '승인합니다.',
+        [sampleDoc],
+        approverUser
+      );
+      await withdrawApprovalDocAction(
+        sampleDoc.id,
+        [sampleDoc],
+        drafterUser,
+        '회수합니다.'
+      );
+
+      const actCalls = fetchMock.mock.calls.filter(
+        ([url]) => url === '/api/v2/engines/approval/act'
+      );
+      expect(actCalls.length).toBeGreaterThanOrEqual(2);
+      for (const [, init] of actCalls) {
+        expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer tok-appr');
+      }
+    } finally {
+      restore();
+    }
   });
 
   it('should process reject via v2 act endpoint', async () => {

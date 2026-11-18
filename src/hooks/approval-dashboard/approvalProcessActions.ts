@@ -2,6 +2,7 @@ import { RankWeight, type AppUser } from "@/contexts/AuthContext";
 import type { ApprovalDocItem } from "./types";
 import { toast } from "sonner";
 import { DEMO_APPROVAL_DOCS } from "@/lib/demoData";
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export async function reserveApprovalDocAction(id: string, allDocs: ApprovalDocItem[], appUser: AppUser | null): Promise<boolean> {
   if (id.startsWith('demo-') || DEMO_APPROVAL_DOCS.some(d => d.id === id)) {
@@ -90,7 +91,7 @@ export async function processApprovalDocAction(
       "x-company-id": appUser.company_code,
       "Idempotency-Key": crypto.randomUUID(),
     };
-    const res = await fetch("/api/v2/engines/approval/act", {
+    const res = await v2AuthFetch("/api/v2/engines/approval/act", {
       method: "POST",
       headers,
       body: JSON.stringify(bodyData),

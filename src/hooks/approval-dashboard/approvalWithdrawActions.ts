@@ -1,6 +1,7 @@
 import type { AppUser } from "@/contexts/AuthContext";
 import type { ApprovalDocItem } from "./types";
 import { toast } from "sonner";
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export async function withdrawApprovalDocAction(
   id: string,
@@ -27,7 +28,7 @@ export async function withdrawApprovalDocAction(
     if (comment && comment.trim()) {
       bodyData.comment = comment.trim();
     }
-    const res = await fetch("/api/v2/engines/approval/act", {
+    const res = await v2AuthFetch("/api/v2/engines/approval/act", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -70,7 +71,7 @@ export async function resubmitApprovalDocAction(
   }
 
   try {
-    const res = await fetch("/api/v2/engines/approval/submit", {
+    const res = await v2AuthFetch("/api/v2/engines/approval/submit", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { RankWeight, type RankType } from '@/constants/rankWeight';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export interface ParallelFormStep {
   mode: 'ALL' | 'ANY';
@@ -39,7 +40,7 @@ export function useApprovalFormData(isOpen: boolean, appUser: Record<string, unk
 
     const fetchStaff = async () => {
       try {
-        const res = await fetch('/api/v2/r/employees', {
+        const res = await v2AuthFetch('/api/v2/r/employees', {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
