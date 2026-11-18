@@ -8,6 +8,7 @@ import { fromMeProfile } from './fromMeProfile';
 import type { AppUser } from './types';
 import { clearSessionCookie } from '@/lib/v2/sessionCookie';
 import { isPortalPagePath } from '@/lib/portal/portalRouteGuard.logic';
+import { setRequestCompany } from '@/lib/v2/requestCompany';
 import { z } from 'zod';
 
 interface AuthState {
@@ -30,8 +31,10 @@ export function useAuthState() {
     const version = ++generation.current;
     controller.current?.abort();
     sessionRef.current = session;
+    if (companyId) setRequestCompany(null);
     if (!session || !sessionShape.safeParse(session).success) {
       invalidateV2Scope();
+      setRequestCompany(null);
       selection.current = null;
       sessionRef.current = null;
       if (alive.current) setState({ ...empty, loading: false,
@@ -60,10 +63,12 @@ export function useAuthState() {
         selection.current = { uid: session.user.id, companyId: me.currentCompanyId };
         try { sessionStorage.setItem(companyKey(session.user.id), me.currentCompanyId); } catch { /* 메모리 상태 유지 */ }
       }
+      setRequestCompany(me.profile ? { id: me.profile.company.id, code: me.profile.company.code } : null);
       setState({ session, currentUser: compatibleUser(session.user), appUser: fromMeProfile(session.user, me),
         me, loading: false, error: null });
       return true;
     } catch {
+      setRequestCompany(null);
       if (alive.current && generation.current === version) setState({ ...empty, session, currentUser: compatibleUser(session.user),
         loading: false, error: new Error('AUTH_PROFILE_UNAVAILABLE') });
       return false;

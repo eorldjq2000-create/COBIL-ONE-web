@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setAuthProviderForTest } from '@/lib/v2/auth';
+import { setRequestCompany } from '@/lib/v2/requestCompany';
 import { apiFetch, useApiClient } from './apiClient';
 
 describe('apiClient', () => {
@@ -19,6 +20,7 @@ describe('apiClient', () => {
   });
 
   afterEach(() => {
+    setRequestCompany(null);
     resetAuth();
     vi.unstubAllGlobals();
   });
@@ -132,5 +134,45 @@ describe('apiClient', () => {
   it('8. useApiClient() 가 apiFetch 와 같은 함수를 반환', () => {
     const client = useApiClient();
     expect(client).toBe(apiFetch);
+  });
+
+  const setupAuth = () => setAuthProviderForTest({
+    getSession: async () => ({ data: { session: { access_token: 'dummy-id-token' } as any }, error: null }),
+    signInWithPassword: vi.fn(), signInWithOAuth: vi.fn(), signOut: vi.fn(),
+  });
+
+  it('A1: 저장 후 apiFetch(\'/api/v2/r/x\', { headers: { \'x-company-id\': \'CO_A\' } }) -> fetch에 넘어간 headers의 x-company-id가 U', async () => {
+    setupAuth();
+    const U = '11111111-1111-4111-8111-111111111111';
+    setRequestCompany({ id: U, code: 'CO_A' });
+
+    await apiFetch('/api/v2/r/x', { headers: { 'x-company-id': 'CO_A' } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const calledHeaders = fetchMock.mock.calls[0][1].headers;
+    expect(calledHeaders['x-company-id']).toBe(U);
+    const companyKeys = Object.keys(calledHeaders).filter((k) => k.toLowerCase() === 'x-company-id');
+    expect(companyKeys).toEqual(['x-company-id']);
+  });
+
+  it('A2: 헤더 없이 부르면 U 가 붙는다', async () => {
+    setupAuth();
+    const U = '11111111-1111-4111-8111-111111111111';
+    setRequestCompany({ id: U, code: 'CO_A' });
+
+    await apiFetch('/api/v2/r/x');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const calledHeaders = fetchMock.mock.calls[0][1].headers;
+    expect(calledHeaders['x-company-id']).toBe(U);
+  });
+
+  it('A3: \'/api/legacy/x\' 는 헤더를 추가하지 않는다', async () => {
+    setupAuth();
+    const U = '11111111-1111-4111-8111-111111111111';
+    setRequestCompany({ id: U, code: 'CO_A' });
+
+    await apiFetch('/api/legacy/x');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const calledHeaders = fetchMock.mock.calls[0][1].headers;
+    expect(calledHeaders['x-company-id']).toBeUndefined();
   });
 });

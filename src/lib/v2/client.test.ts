@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAuthProviderForTest } from './auth';
+import { setRequestCompany } from './requestCompany';
 import { V2Error, v2Fetch, v2List, v2Mutate } from './client';
 import { fakeAuth, jsonResponse } from './__tests__/fixtures';
 
@@ -11,7 +12,7 @@ describe('v2 client requests', () => {
     fetchMock.mockReset().mockImplementation(async () => jsonResponse());
     vi.stubGlobal('fetch', fetchMock);
   });
-  afterEach(() => { restoreAuth(); vi.unstubAllGlobals(); });
+  afterEach(() => { setRequestCompany(null); restoreAuth(); vi.unstubAllGlobals(); });
 
   it('attaches the token and explicit company/branch headers without mutating caller headers', async () => {
     const headers = new Headers({ 'x-custom': 'kept', authorization: 'obsolete' });
@@ -83,5 +84,21 @@ describe('v2 client requests', () => {
     await expect(v2Fetch('https://outside.example.test/api/v2/r/items')).rejects.toMatchObject({ code: 'INVALID_PATH' });
     await expect(v2Fetch('/api/v2/../../outside')).rejects.toMatchObject({ code: 'INVALID_PATH' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('V1: 저장 후 v2Fetch(\'/api/v2/x\', {}) -> 보낸 헤더 x-company-id 가 U', async () => {
+    const U = '11111111-1111-4111-8111-111111111111';
+    setRequestCompany({ id: U, code: 'CO_A' });
+    await v2Fetch('/api/v2/x', {});
+    const sent = new Headers(fetchMock.mock.calls[0][1]?.headers);
+    expect(sent.get('x-company-id')).toBe(U);
+  });
+
+  it('V2: companyId: \'CO_A\' -> U', async () => {
+    const U = '11111111-1111-4111-8111-111111111111';
+    setRequestCompany({ id: U, code: 'CO_A' });
+    await v2Fetch('/api/v2/x', { companyId: 'CO_A' });
+    const sent = new Headers(fetchMock.mock.calls[0][1]?.headers);
+    expect(sent.get('x-company-id')).toBe(U);
   });
 });

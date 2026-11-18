@@ -1,6 +1,7 @@
 import { assertCurrentSession, expireAccessSession, getAccessSession, refreshAccessSession } from './auth';
 import type { AccessSession } from './sessionCookie';
 import { responseError, V2Error } from './errors';
+import { resolveCompanyHeader } from './requestCompany';
 
 export { V2Error } from './errors';
 
@@ -63,7 +64,7 @@ export async function v2Fetch<T = unknown>(path: string, init: V2RequestInit = {
   const method = (request.method ?? 'GET').toUpperCase();
   const headers = writeHeaders(init, method);
   headers.set('Authorization', `Bearer ${session.token}`);
-  if (companyId !== undefined) headers.set('x-company-id', companyId);
+  const company = resolveCompanyHeader(path, companyId ?? headers.get('x-company-id')); if (company) headers.set('x-company-id', company);
   if (branchId !== undefined) {
     if (branchId === null) headers.delete('x-branch-id');
     else headers.set('x-branch-id', branchId);
