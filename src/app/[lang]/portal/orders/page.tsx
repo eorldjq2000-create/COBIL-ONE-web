@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { OrderStatusBadge } from '@/components/portal/OrderStatusBadge';
-import { fetchPortalOrders } from '@/lib/portal/client/portalApi';
+import { fetchPortalOrders, PORTAL_PAGE_SIZE } from '@/lib/portal/client/portalApi';
 import type { PortalOrderSummaryView } from '@/lib/portal/client/types';
 import { ShoppingCart, ChevronRight, Loader2 } from 'lucide-react';
 
@@ -14,43 +14,39 @@ export default function PortalOrdersPage() {
   const pathname = usePathname();
 
   const [orders, setOrders] = useState<PortalOrderSummaryView[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | undefined>();
-  const [cursorHistory, setCursorHistory] = useState<string[]>([]);
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedFilter, setSelectedFilter] = useState('ALL');
 
   const langMatch = pathname?.match(/^\/([a-z]{2})(?:\/|$)/);
   const prefix = langMatch ? `/${langMatch[1]}` : '/ko';
 
-  const loadOrders = useCallback(async (cursor?: string) => {
+  const loadOrders = useCallback(async (nextPage: number) => {
     setLoading(true);
     try {
-      const res = await fetchPortalOrders(cursor);
+      const res = await fetchPortalOrders(nextPage);
       setOrders(res.orders);
-      setNextCursor(res.next_cursor);
+      setTotal(Number(res.total ?? 0));
+      setPage(nextPage);
     } catch {
       setOrders([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadOrders();
+    loadOrders(0);
   }, [loadOrders]);
 
   const handleNextPage = () => {
-    if (!nextCursor) return;
-    setCursorHistory((prev) => [...prev, nextCursor]);
-    loadOrders(nextCursor);
+    if ((page + 1) * PORTAL_PAGE_SIZE < total) loadOrders(page + 1);
   };
 
   const handlePrevPage = () => {
-    const history = [...cursorHistory];
-    history.pop();
-    const prevCursor = history[history.length - 1];
-    setCursorHistory(history);
-    loadOrders(prevCursor);
+    if (page > 0) loadOrders(page - 1);
   };
 
   const filteredOrders = orders.filter((o) => {
@@ -150,18 +146,18 @@ export default function PortalOrdersPage() {
           <button
             type="button"
             onClick={handlePrevPage}
-            disabled={cursorHistory.length === 0 || loading}
+            disabled={page === 0 || loading}
             className="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 font-medium"
           >
             {t('이전')}
           </button>
           <span className="text-neutral-400">
-            {t('페이지')} {cursorHistory.length + 1}
+            {t('페이지')} {page + 1}
           </span>
           <button
             type="button"
             onClick={handleNextPage}
-            disabled={!nextCursor || loading}
+            disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}
             className="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 font-medium"
           >
             {t('다음')}

@@ -57,7 +57,7 @@ export interface PortalSummaryResponse {
   in_progress_orders: number;
   shipments_this_month: number;
   receivable_balance: number;
-  as_of: string;
+  as_of?: string;
 }
 
 export interface PortalOrderItemView {
@@ -96,7 +96,7 @@ export interface PortalOrderDetailView {
 
 export interface PortalOrdersResponse {
   orders: PortalOrderSummaryView[];
-  next_cursor?: string;
+  total?: number;
 }
 
 export interface PortalShipmentSummaryView {
@@ -113,7 +113,7 @@ export interface PortalShipmentSummaryView {
 
 export interface PortalShipmentsResponse {
   shipments: PortalShipmentSummaryView[];
-  next_cursor?: string;
+  total?: number;
 }
 
 export interface PortalDeliveryNoteSellerView {
@@ -159,7 +159,7 @@ export interface PortalInvoiceSummaryView {
 
 export interface PortalInvoicesResponse {
   invoices: PortalInvoiceSummaryView[];
-  next_cursor?: string;
+  total?: number;
 }
 
 export interface PortalLedgerEntryView {

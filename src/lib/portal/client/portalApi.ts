@@ -1,5 +1,4 @@
-import { auth } from '@/lib/firebase';
-import { changePassword } from '@/lib/v2/auth';
+import { changePassword, getAccessToken } from '@/lib/v2/auth';
 import { getPortalErrorMessage } from './errorMap';
 import { portalOrderStage } from '../portalOrderStage';
 import type {
@@ -34,9 +33,12 @@ export class PortalApiClientError extends Error {
 }
 
 export async function getPortalAuthToken(): Promise<string | null> {
-  const currentUser = auth?.currentUser;
-  if (!currentUser) return null;
-  return currentUser.getIdToken();
+  return getAccessToken().catch(() => null);
+}
+
+export const PORTAL_PAGE_SIZE = 20;
+export function portalPageUrl(base: string, page: number): string {
+  return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
 }
 
 let testPortalCompanyId: string | null = null;
@@ -113,7 +115,7 @@ export async function portalChangePassword(
 }
 
 export async function fetchPortalMe(): Promise<PortalMeResponse> {
-  return portalFetch<PortalMeResponse>('/api/portal/me');
+  return portalFetch<PortalMeResponse>('/api/v2/portal/me');
 }
 
 export async function patchPortalMe(
@@ -132,11 +134,11 @@ export async function patchPortalMe(
 }
 
 export async function fetchPortalSummary(): Promise<PortalSummaryResponse> {
-  return portalFetch<PortalSummaryResponse>('/api/portal/summary');
+  return portalFetch<PortalSummaryResponse>('/api/v2/portal/summary');
 }
 
-export async function fetchPortalOrders(cursor?: string): Promise<PortalOrdersResponse> {
-  const url = cursor ? `/api/v2/portal/orders?cursor=${encodeURIComponent(cursor)}` : '/api/v2/portal/orders';
+export async function fetchPortalOrders(page = 0): Promise<PortalOrdersResponse> {
+  const url = portalPageUrl('/api/v2/portal/orders', page);
   const data = await portalFetch<any>(url);
   const rawList = Array.isArray(data?.orders)
     ? data.orders
@@ -153,7 +155,7 @@ export async function fetchPortalOrders(cursor?: string): Promise<PortalOrdersRe
       : (Array.isArray(row.items) ? row.items.length : (Array.isArray(row.lines) ? row.lines.length : 0)),
   }));
 
-  return { orders, next_cursor: data?.next_cursor };
+  return { orders, total: Number(data?.total ?? orders.length) };
 }
 
 export async function fetchPortalOrderDetail(id: string): Promise<PortalOrderDetailView> {

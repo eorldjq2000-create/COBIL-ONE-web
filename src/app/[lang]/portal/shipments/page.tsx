@@ -4,7 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ShipmentStatusBadge } from '@/components/portal/ShipmentStatusBadge';
 import { DeliveryNoteModal } from '@/components/portal/DeliveryNoteModal';
-import { portalFetch, fetchPortalDeliveryNote } from '@/lib/portal/client/portalApi';
+import { portalFetch, fetchPortalDeliveryNote, PORTAL_PAGE_SIZE, portalPageUrl } from '@/lib/portal/client/portalApi';
 import { portalTrackingUrl } from '@/lib/portal/trackingUrl';
 import type { PortalShipmentSummaryView, PortalDeliveryNoteView } from '@/lib/portal/client/types';
 import { Truck, ExternalLink, FileText, Loader2 } from 'lucide-react';
@@ -29,44 +29,40 @@ export default function PortalShipmentsPage() {
   const { t } = useLanguage();
 
   const [shipments, setShipments] = useState<PortalShipmentSummaryView[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | undefined>();
-  const [cursorHistory, setCursorHistory] = useState<string[]>([]);
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const [selectedNote, setSelectedNote] = useState<PortalDeliveryNoteView | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [noteLoading, setNoteLoading] = useState(false);
 
-  const loadShipments = useCallback(async (cursor?: string) => {
+  const loadShipments = useCallback(async (nextPage: number) => {
     setLoading(true);
     try {
-      const url = cursor ? `/api/v2/portal/shipments?cursor=${encodeURIComponent(cursor)}` : '/api/v2/portal/shipments';
-      const res = await portalFetch<{ rows?: any[]; shipments?: any[]; next_cursor?: string }>(url);
+      const url = portalPageUrl('/api/v2/portal/shipments', nextPage);
+      const res = await portalFetch<{ rows?: any[]; shipments?: any[]; total?: number }>(url);
       setShipments((res.rows || res.shipments || []).map(mapShipmentRow));
-      setNextCursor(res.next_cursor);
+      setTotal(Number(res.total ?? 0));
+      setPage(nextPage);
     } catch {
       setShipments([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadShipments();
+    loadShipments(0);
   }, [loadShipments]);
 
   const handleNextPage = () => {
-    if (!nextCursor) return;
-    setCursorHistory((prev) => [...prev, nextCursor]);
-    loadShipments(nextCursor);
+    if ((page + 1) * PORTAL_PAGE_SIZE < total) loadShipments(page + 1);
   };
 
   const handlePrevPage = () => {
-    const history = [...cursorHistory];
-    history.pop();
-    const prevCursor = history[history.length - 1];
-    setCursorHistory(history);
-    loadShipments(prevCursor);
+    if (page > 0) loadShipments(page - 1);
   };
 
   const handleOpenDeliveryNote = async (id?: string) => {
@@ -167,18 +163,18 @@ export default function PortalShipmentsPage() {
           <button
             type="button"
             onClick={handlePrevPage}
-            disabled={cursorHistory.length === 0 || loading}
+            disabled={page === 0 || loading}
             className="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 font-medium"
           >
             {t('이전')}
           </button>
           <span className="text-neutral-400">
-            {t('페이지')} {cursorHistory.length + 1}
+            {t('페이지')} {page + 1}
           </span>
           <button
             type="button"
             onClick={handleNextPage}
-            disabled={!nextCursor || loading}
+            disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}
             className="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 font-medium"
           >
             {t('다음')}

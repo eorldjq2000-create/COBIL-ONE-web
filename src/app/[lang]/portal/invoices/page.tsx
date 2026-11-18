@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { portalFetch } from '@/lib/portal/client/portalApi';
+import { portalFetch, PORTAL_PAGE_SIZE, portalPageUrl } from '@/lib/portal/client/portalApi';
 import type { PortalInvoiceSummaryView } from '@/lib/portal/client/types';
 import { Receipt, Loader2 } from 'lucide-react';
 
@@ -24,40 +24,36 @@ export default function PortalInvoicesPage() {
   const { t } = useLanguage();
 
   const [invoices, setInvoices] = useState<PortalInvoiceSummaryView[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | undefined>();
-  const [cursorHistory, setCursorHistory] = useState<string[]>([]);
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const loadInvoices = useCallback(async (cursor?: string) => {
+  const loadInvoices = useCallback(async (nextPage: number) => {
     setLoading(true);
     try {
-      const url = cursor ? `/api/v2/portal/invoices?cursor=${encodeURIComponent(cursor)}` : '/api/v2/portal/invoices';
-      const res = await portalFetch<{ rows?: any[]; invoices?: any[]; next_cursor?: string }>(url);
+      const url = portalPageUrl('/api/v2/portal/invoices', nextPage);
+      const res = await portalFetch<{ rows?: any[]; invoices?: any[]; total?: number }>(url);
       setInvoices((res.rows || res.invoices || []).map(mapInvoiceRow));
-      setNextCursor(res.next_cursor);
+      setTotal(Number(res.total ?? 0));
+      setPage(nextPage);
     } catch {
       setInvoices([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadInvoices();
+    loadInvoices(0);
   }, [loadInvoices]);
 
   const handleNextPage = () => {
-    if (!nextCursor) return;
-    setCursorHistory((prev) => [...prev, nextCursor]);
-    loadInvoices(nextCursor);
+    if ((page + 1) * PORTAL_PAGE_SIZE < total) loadInvoices(page + 1);
   };
 
   const handlePrevPage = () => {
-    const history = [...cursorHistory];
-    history.pop();
-    const prevCursor = history[history.length - 1];
-    setCursorHistory(history);
-    loadInvoices(prevCursor);
+    if (page > 0) loadInvoices(page - 1);
   };
 
   return (
@@ -123,18 +119,18 @@ export default function PortalInvoicesPage() {
           <button
             type="button"
             onClick={handlePrevPage}
-            disabled={cursorHistory.length === 0 || loading}
+            disabled={page === 0 || loading}
             className="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 font-medium"
           >
             {t('이전')}
           </button>
           <span className="text-neutral-400">
-            {t('페이지')} {cursorHistory.length + 1}
+            {t('페이지')} {page + 1}
           </span>
           <button
             type="button"
             onClick={handleNextPage}
-            disabled={!nextCursor || loading}
+            disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}
             className="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 font-medium"
           >
             {t('다음')}
