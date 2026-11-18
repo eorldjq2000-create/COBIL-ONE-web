@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import { getAccessSession } from "@/lib/v2/auth";
+import { v2AuthFetch } from "@/lib/v2/authFetch";
 
 export interface VisionFeedback {
   inspect_id: string;
@@ -25,28 +25,15 @@ export function useVisionFeedback() {
     }
 
     setSubmitting(true);
-    const session = await getAccessSession().catch(() => null);
-    const token =
-      session?.token ||
-      (typeof localStorage !== "undefined"
-        ? localStorage.getItem("cobil_auth_token")
-        : "") ||
-      "";
-    const companyId =
-      appUser?.company_code ||
-      (typeof localStorage !== "undefined"
-        ? localStorage.getItem("cobil_company_code")
-        : "") ||
-      "COMP-A";
+    const company_code = appUser?.company_code;
     const memberId = appUser?.uid || data.inspect_id;
 
     try {
-      const res = await fetch("/api/v2/r/ai-feedbacks", {
+      const res = await v2AuthFetch("/api/v2/r/ai-feedbacks", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-          "x-company-id": companyId,
+          ...(company_code ? { "x-company-id": company_code } : {}),
           "Idempotency-Key": crypto.randomUUID(),
         },
         body: JSON.stringify({
