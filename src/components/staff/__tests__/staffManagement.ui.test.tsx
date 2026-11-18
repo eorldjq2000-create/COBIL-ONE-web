@@ -14,10 +14,7 @@ let firebaseOnSnapshotCalls = 0;
 
 vi.mock('@/lib/firebase', () => ({ db: {} }));
 vi.mock('firebase/firestore', () => ({
-  collection: vi.fn(() => ({})),
-  query: vi.fn(() => ({})),
-  where: vi.fn(() => ({})),
-  doc: vi.fn(() => ({})),
+  collection: vi.fn(() => ({})), query: vi.fn(() => ({})), where: vi.fn(() => ({})), doc: vi.fn(() => ({})),
   onSnapshot: vi.fn((...args: any[]) => {
     firebaseOnSnapshotCalls++;
     const callback = args.find((a) => typeof a === 'function');
@@ -42,7 +39,6 @@ vi.mock('@/contexts/LanguageContext', () => ({
 }));
 
 vi.mock('@/lib/audit/accessBeacon', () => ({ logPiiView: vi.fn() }));
-
 vi.mock('@/lib/v2/auth', () => ({
   getAccessToken: async () => 'v2-test-token',
   getAccessSession: async () => ({ user_id: 'user-admin', token: 'v2-test-token', expires_at: Date.now() + 3600000 }),
@@ -62,24 +58,15 @@ describe('StaffManagement UI - H-U2 migration', () => {
   let fetchMock: any;
 
   beforeEach(() => {
+    vi.clearAllMocks();
     firebaseOnSnapshotCalls = 0;
     fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const urlStr = String(url);
-      if (urlStr.includes('/api/v2/r/employees')) {
-        return new Response(JSON.stringify({ rows: [{ id: 'emp-001', employee_no: 'EMP001', name: '홍길동', status: 'ONBOARDING', row_version: 1 }], total: 1, limit: 200, offset: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }
-      if (urlStr.includes('/api/v2/r/departments')) {
-        return new Response(JSON.stringify({ rows: [{ id: 'dept-001', dept_name: '개발부', name: '개발부', code: 'DEPT01' }], total: 1, limit: 200, offset: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }
-      if (urlStr.includes('/api/v2/r/evaluation-cycles')) {
-        return new Response(JSON.stringify({ rows: [{ id: 'cycle-001', name: '2026 H1', starts_on: '2026-01-01', ends_on: '2026-06-30', status: 'ACTIVE' }], total: 1, limit: 200, offset: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }
-      if (urlStr.includes('/api/v2/me')) {
-        return new Response(JSON.stringify({ profile: { branches: [{ id: 'b1', code: 'HQ', name: '본사' }, { id: 'b2', code: 'GN', name: '강남점' }] } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }
-      if (urlStr.includes('/api/settings/rank-permissions')) {
-        return new Response(JSON.stringify({ matrix: {}, migrated: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }
+      if (urlStr.includes('/api/v2/r/employees')) return new Response(JSON.stringify({ rows: [{ id: 'emp-001', employee_no: 'EMP001', name: '홍길동', status: 'ONBOARDING', row_version: 1 }], total: 1, limit: 200, offset: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (urlStr.includes('/api/v2/r/departments')) return new Response(JSON.stringify({ rows: [{ id: 'dept-001', dept_name: '개발부', name: '개발부', code: 'DEPT01' }], total: 1, limit: 200, offset: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (urlStr.includes('/api/v2/r/evaluation-cycles')) return new Response(JSON.stringify({ rows: [{ id: 'cycle-001', name: '2026 H1', starts_on: '2026-01-01', ends_on: '2026-06-30', status: 'ACTIVE' }], total: 1, limit: 200, offset: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (urlStr.includes('/api/v2/me')) return new Response(JSON.stringify({ profile: { branches: [{ id: 'b1', code: 'HQ', name: '본사' }, { id: 'b2', code: 'GN', name: '강남점' }] } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (urlStr.includes('/api/settings/rank-permissions')) return new Response(JSON.stringify({ matrix: {}, migrated: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -131,6 +118,22 @@ describe('StaffManagement UI - H-U2 migration', () => {
     expect(firebaseOnSnapshotCalls).toBe(0);
   });
 
+  it('v2 평가기간 조회가 실패해도 옛 /api/hr/mbo 로 가지 않는다', async () => {
+    fetchMock.mockImplementation(async (url: any) =>
+      String(url).includes('/api/v2/r/evaluation-cycles')
+        ? new Response(JSON.stringify({ error: 'Server Error' }), { status: 500 })
+        : new Response(JSON.stringify({}), { status: 200 })
+    );
+    render(<MboPeriodManagementSection isDirectorOrAbove={true} />);
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v2/r/evaluation-cycles'),
+        expect.anything()
+      );
+    });
+    expect(fetchMock.mock.calls.some(([u]: any) => String(u).includes('/api/hr/mbo'))).toBe(false);
+  });
+
   it('부서 삭제 v2 실패 시 옛 경로를 부르지 않고 오류를 보여 준다', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     fetchMock.mockImplementation(async (url: any) =>
@@ -142,11 +145,7 @@ describe('StaffManagement UI - H-U2 migration', () => {
       useDepartmentActions({
         apiFetch: fetchMock,
         formValues: { branch: '', deptName: '', headUid: '', executiveUid: '', allowedModules: [] },
-        setEditingDept: vi.fn(),
-        setIsSubmitting: vi.fn(),
-        setSelectedDeptForMembers: vi.fn(),
-        setShowCreateModal: vi.fn(),
-        t,
+        setEditingDept: vi.fn(), setIsSubmitting: vi.fn(), setSelectedDeptForMembers: vi.fn(), setShowCreateModal: vi.fn(), t,
       })
     );
     await act(async () => {
@@ -169,11 +168,7 @@ describe('StaffManagement UI - H-U2 migration', () => {
       useDepartmentActions({
         apiFetch: fetchMock,
         formValues: { branch: '', deptName: '', headUid: '', executiveUid: '', allowedModules: [] },
-        setEditingDept: vi.fn(),
-        setIsSubmitting: vi.fn(),
-        setSelectedDeptForMembers: vi.fn(),
-        setShowCreateModal: vi.fn(),
-        t,
+        setEditingDept: vi.fn(), setIsSubmitting: vi.fn(), setSelectedDeptForMembers: vi.fn(), setShowCreateModal: vi.fn(), t,
       })
     );
     await act(async () => {

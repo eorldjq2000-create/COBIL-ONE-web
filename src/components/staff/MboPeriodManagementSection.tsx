@@ -35,7 +35,7 @@ export default function MboPeriodManagementSection({
   const fetchPeriods = useCallback(async () => {
     setIsLoading(true);
     try {
-      let res = await apiFetch("/api/v2/r/evaluation-cycles?limit=200");
+      const res = await apiFetch("/api/v2/r/evaluation-cycles?limit=200");
       if (res.ok) {
         const data = await res.json();
         setPeriods((data.rows || []).map((r: any) => ({
@@ -47,8 +47,7 @@ export default function MboPeriodManagementSection({
           evaluations_count: r.evaluations_count ?? 0,
         })));
       } else {
-        const legacyRes = await apiFetch("/api/hr/mbo?type=PERIODS");
-        if (legacyRes.ok) setPeriods((await legacyRes.json()).periods || []);
+        toast.error(t("오류가 발생했습니다."));
       }
     } catch (err: any) {
       console.error("Fetch MBO periods error:", err);
@@ -67,16 +66,10 @@ export default function MboPeriodManagementSection({
     }
     setIsCreating(true);
     try {
-      let res = await apiFetch("/api/v2/r/evaluation-cycles", {
+      const res = await apiFetch("/api/v2/r/evaluation-cycles", {
         method: "POST",
         body: JSON.stringify({ name: periodName.trim(), starts_on: startDate, ends_on: endDate }),
       });
-      if (!res.ok) {
-        res = await apiFetch("/api/hr/mbo", {
-          method: "POST",
-          body: JSON.stringify({ action: "CREATE_PERIOD", payload: { name: periodName.trim(), start_date: startDate, end_date: endDate } }),
-        });
-      }
       if (!res.ok) throw new Error((await res.json()).error || t("평가기간 생성 실패"));
       toast.success(t("평가기간이 성공적으로 생성되었습니다."));
       setShowModal(false);
@@ -95,16 +88,10 @@ export default function MboPeriodManagementSection({
     if (!(await confirm({ message: t("'{name}' 평가기간을 정말 마감하시겠습니까?").replace('{name}', name), danger: true }))) return;
     setClosingId(periodId);
     try {
-      let res = await apiFetch(`/api/v2/r/evaluation-cycles/${periodId}/transition`, {
+      const res = await apiFetch(`/api/v2/r/evaluation-cycles/${periodId}/transition`, {
         method: "POST",
         body: JSON.stringify({ from: "ACTIVE", to: "CLOSED" }),
       });
-      if (!res.ok) {
-        res = await apiFetch("/api/hr/mbo", {
-          method: "POST",
-          body: JSON.stringify({ action: "CLOSE_PERIOD", payload: { period_id: periodId } }),
-        });
-      }
       if (!res.ok) throw new Error((await res.json()).error || t("평가기간 마감 실패"));
       toast.success(t("평가기간이 마감 처리되었습니다."));
       await fetchPeriods();

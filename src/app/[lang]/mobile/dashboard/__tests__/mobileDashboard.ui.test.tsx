@@ -57,6 +57,8 @@ describe('Mobile Dashboard & Clock In UI Tests (D-U8)', () => {
         return new Response(JSON.stringify({ error: 'FORBIDDEN' }), { status: 403 });
       }
 
+      if (url.includes('/api/v2/engines/approval/inbox') && method === 'GET') return new Response(JSON.stringify({ rows: [{ id: 's1' }, { id: 's2' }, { id: 's3' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
       if (url.includes('/api/v2/analytics/dashboard') && method === 'GET') {
         return new Response(
           JSON.stringify({
@@ -170,5 +172,14 @@ describe('Mobile Dashboard & Clock In UI Tests (D-U8)', () => {
 
     expect(await screen.findByText(/홍길동 대리님/)).toBeDefined();
     expect(await screen.findByText('1,245,000,000원')).toBeDefined();
+  });
+
+  it('v2 결재함 행 수가 결재 배지에 보이고 옛 결재 라우트는 부르지 않는다', async () => {
+    render(<MobileDashboardContent />);
+    expect(await screen.findByText('3')).toBeDefined();
+    expect(fetchMock.mock.calls.some(([u]: any) => String(u).includes('/api/approval/docs'))).toBe(false);
+    const inboxCall = fetchMock.mock.calls.find(([u]: any) => String(u).includes('/api/v2/engines/approval/inbox'));
+    expect(inboxCall).toBeDefined();
+    expect(new Headers(inboxCall[1]?.headers).get('Authorization')).toBeTruthy();
   });
 });

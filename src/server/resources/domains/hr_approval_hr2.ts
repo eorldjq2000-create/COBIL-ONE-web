@@ -50,26 +50,12 @@ export const leaveLedgersResource: ResourceDef = {
   resourceType: 'leave_ledger',
   readOnly: true,
   createSchema: noCreate,
-  listColumns: [
-    'employee_id',
-    'leave_policy_id',
-    'event_date',
-    'units',
-    'event_type',
-    'source_type',
-    'reversal_of_id',
-  ],
+  listColumns: ['employee_id', 'leave_policy_id', 'event_date', 'units', 'event_type', 'source_type', 'reversal_of_id'],
   filters: ['employee_id', 'leave_policy_id', 'event_date', 'source_id'],
   cancellable: false,
 };
 
-const cycleCreate = z
-  .object({
-    name: f.rtext(200),
-    starts_on: f.date(),
-    ends_on: f.date(),
-  })
-  .strict();
+const cycleCreate = z.object({ name: f.rtext(200), starts_on: f.date(), ends_on: f.date() }).strict();
 
 export const evaluationCyclesResource: ResourceDef = {
   name: 'evaluation-cycles',
@@ -79,6 +65,8 @@ export const evaluationCyclesResource: ResourceDef = {
   updateSchema: cycleCreate.partial().strict(),
   listColumns: ['name', 'starts_on', 'ends_on'],
   filters: ['status', 'starts_on'],
+  initialStatus: 'ACTIVE',
+  transitions: { ACTIVE: ['CLOSED'] },
   cancellable: true,
 };
 

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GET as getResourceList, POST as createResource } from '../../src/app/api/v2/r/[resource]/route';
 import { PATCH as updateResource } from '../../src/app/api/v2/r/[resource]/[id]/route';
+import { POST as transitionResource } from '../../src/app/api/v2/r/[resource]/[id]/transition/route';
 import { createW4Env, destroyW4Env, hrRequest, type W4Env } from './fixtures/w4_h_env';
 
 describe('W4 H staff management pg integration: employees, departments, evaluation-cycles', () => {
@@ -90,5 +91,36 @@ describe('W4 H staff management pg integration: employees, departments, evaluati
     const listBody = await listRes.json();
     expect(Array.isArray(listBody.rows)).toBe(true);
     expect(listBody.rows.some((c: any) => c.id === created.id)).toBe(true);
+  });
+
+  it('evaluation cycle 은 ACTIVE 로 생기고 CLOSED 로만 마감된다', async () => {
+    const createRes = await createResource(
+      hrRequest(env, 'r/evaluation-cycles', {
+        name: '2026 하반기 MBO',
+        starts_on: '2026-07-01',
+        ends_on: '2026-12-31',
+      }),
+      { params: Promise.resolve({ resource: 'evaluation-cycles' }) }
+    );
+    expect(createRes.status).toBe(201);
+    const body = await createRes.json();
+    expect(body.status).toBe('ACTIVE');
+
+    const transitionRes = await transitionResource(
+      hrRequest(env, `r/evaluation-cycles/${body.id}/transition`, { from: 'ACTIVE', to: 'CLOSED' }),
+      { params: Promise.resolve({ resource: 'evaluation-cycles', id: body.id }) }
+    );
+    expect(transitionRes.status).toBe(200);
+    const transitionBody = await transitionRes.json();
+    expect(transitionBody.status).toBe('CLOSED');
+
+    const revertRes = await transitionResource(
+      hrRequest(env, `r/evaluation-cycles/${body.id}/transition`, { from: 'CLOSED', to: 'ACTIVE' }),
+      { params: Promise.resolve({ resource: 'evaluation-cycles', id: body.id }) }
+    );
+    expect(revertRes.status).not.toBe(200);
+
+    const check = await env.admin.query('SELECT status FROM app.evaluation_cycle WHERE id = $1', [body.id]);
+    expect(check.rows[0].status).toBe('CLOSED');
   });
 });
