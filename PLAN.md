@@ -1,84 +1,71 @@
 ---
-intent: "PGR96-V2AUTHFETCH: 화면 45개 파일이 v2 를 전역 fetch 로 부르면서 Authorization 헤더를 붙이지 않아 v2 서버가 401 을 준다. 호출부를 한 단어만 바꾸면 되도록, Supabase 접근 토큰을 Bearer 로 붙이고 Response 를 그대로 돌려주는 공통 함수 v2AuthFetch 를 만든다. 호출부 교체는 다음 계약 PGR97A~D 가 폴더별로 나눠 한다"
-risk: low
-base: "13f9623d"
-bundle: "PGR97A~D 네 레인이 모두 이 파일을 import 하므로 먼저 단독으로 병합해야 레인끼리 같은 파일을 만들지 않는다. 지금 진행 중인 계약은 포털 PGR95 하나인데 그 owns(src/lib/portal/**, src/app/[lang]/portal/**)와 겹치지 않아 묶지 않는다"
+intent: "PGR97B-AUTH-APPROVAL: 결재 7개 파일이 v2 를 전역 fetch 로 부르며 Authorization 헤더를 안 붙여 v2 서버가 401 을 준다. 표에 적은 12줄의 fetch 를 PGR96 공통 함수 v2AuthFetch 로 바꾼다"
+risk: medium
+base: "b5fe1d5e"
 owns:
-  - src/lib/v2/authFetch.ts
-  - src/lib/v2/authFetch.test.ts
-  - REPORT_PGR96-V2AUTHFETCH.md
-owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 새 파일 둘만 만든다. 토큰은 같은 폴더 auth.ts 의 getAccessToken 을 읽기만 하고, 시험은 auth.ts 의 setAuthProviderForTest 로 세션을 흉내 낸다. 기존 파일은 하나도 바꾸지 않는다."
+  - src/components/approval/approval-form/useApprovalFormData.ts
+  - src/components/approval/ApprovalFormManage.tsx
+  - src/components/approval/form-manage/ApprovalFormCreateModal.tsx
+  - src/components/approval/form-manage/ApprovalFormEditLineModal.tsx
+  - src/hooks/approval-dashboard/approvalActions.ts
+  - src/hooks/approval-dashboard/approvalProcessActions.ts
+  - src/hooks/approval-dashboard/approvalWithdrawActions.ts
+  - src/components/approval/__tests__/w4ApprovalDetailActions.ui.test.tsx
+  - REPORT_PGR97B-AUTH-APPROVAL.md
+owns_source: "클로드 grep 재확인(rebuild/pgr35-all). 바꾸는 줄은 아래 표의 12줄뿐이고 모두 전역 fetch 로 /api/v2 를 부르는 줄이다. 새 시험 케이스는 w4ApprovalDetailActions.ui.test.tsx 하나에 넣는다. 공통 함수 src/lib/v2/authFetch.ts 는 읽기만 한다."
 tests_checked:
-  - "새 파일이라 기존 시험이 이 파일을 import 하지 않는다. src/lib/v2/** 시험은 vitest.config.mts(src/**/*.test.ts) 와 vitest.ui.config.mts(src/lib/v2/**/*.test.ts, jsdom) 양쪽에서 돈다 — verify 에 둘 다 넣는다"
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/v2/authFetch.test.ts && npx vitest run -c vitest.ui.config.mts src/lib/v2/authFetch.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/client-secret-guard.mjs && npm run lint
+  - "이 7개 파일을 import 하는 시험: src/hooks/approval-dashboard/approvalActions.test.ts(:28-29 가 headers 를 일반 객체로 읽음 — v2AuthFetch 가 일반 객체를 유지하므로 수정 없이 통과해야 함), src/hooks/approval/useApprovalWithdraw.test.ts, src/components/approval/__tests__/w4ApprovalFormSubmit.ui.test.tsx, w4ApprovalFormManage.ui.test.tsx, w4ApprovalDetailActions.ui.test.tsx. 전부 verify 에 넣는다"
+verify: npx tsc --noEmit -p . && npx vitest run src/hooks/approval-dashboard src/hooks/approval && npx vitest run -c vitest.ui.config.mts src/components/approval && node scripts/harness/line-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/modal-portal-guard.mjs && npm run lint
 attempt: 1
 open:
   - none
 ---
 
-# PGR96-V2AUTHFETCH — v2 인증 fetch 공통 함수
+# PGR97B-AUTH-APPROVAL — 결재 v2 호출에 인증 붙이기
 
-## 확정 사실 (rebuild/pgr35-all 13f9623d)
+## 확정 사실
 
-- src/server/http/defineRoute.ts:24-26: `authorization` 헤더가 없거나 `Bearer ` 로 시작하지 않으면 401 '인증 토큰이 누락되었습니다'. 미들웨어 src/proxy.ts:172-174 matcher 가 `api` 를 빼므로 쿠키를 헤더로 바꿔 주는 곳이 없다.
-- src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션 없으면 null, getSession 오류면 throw. :16-20 `setAuthProviderForTest(provider)` 가 되돌림 함수를 돌려준다. provider 는 `getSession`·`signInWithPassword`·`signInWithOAuth`·`signOut` 를 가진 객체(:6-8).
-- 호출부는 `const res = await fetch('/api/v2/...', init); if (!res.ok) ...; await res.json()` 처럼 Response 를 직접 다룬다. 그래서 JSON 을 풀어 돌려주는 기존 v2Fetch(src/lib/v2/client.ts:54-)로는 한 단어 교체가 안 된다. 새 함수는 Response 를 그대로 돌려줘야 한다.
-- 호출부 시험 일부는 `toHaveBeenCalledWith('/api/v2/x')`(두 번째 인자 없음)나 헤더를 일반 객체로 정확히 비교한다. 그래서 붙일 토큰이 없을 때는 받은 인자를 그대로(init 이 없으면 init 없이) fetch 에 넘겨야 한다.
+- v2 서버는 Authorization Bearer 헤더가 없으면 401(src/server/http/defineRoute.ts:24-26). 미들웨어는 /api 를 건너뛴다(src/proxy.ts:173). 아래 12줄은 헤더 없이 보낸다.
+- 공통 함수 `v2AuthFetch(input: string, init?: RequestInit): Promise<Response>`(src/lib/v2/authFetch.ts, PGR96)는 Supabase 접근 토큰을 붙이고 Response 를 그대로 돌려준다. 세션이 없으면 받은 인자를 그대로 넘긴다. 일반 객체 headers 는 일반 객체로 둔다.
+- 시험 도우미 `fakeAuth(token)`(src/lib/v2/__tests__/fixtures.ts:4) 의 `.provider` 를 `setAuthProviderForTest`(src/lib/v2/auth.ts:16) 에 넘기면 그 토큰의 세션이 생기고 되돌림 함수를 돌려준다.
+
+## 바꿀 줄 (12줄, 이 줄의 `fetch(` 만 `v2AuthFetch(` 로)
+
+| 파일 | 줄 |
+|---|---|
+| src/components/approval/approval-form/useApprovalFormData.ts | :42 |
+| src/components/approval/ApprovalFormManage.tsx | :33, :84 |
+| src/components/approval/form-manage/ApprovalFormCreateModal.tsx | :38, :75 |
+| src/components/approval/form-manage/ApprovalFormEditLineModal.tsx | :40, :77 |
+| src/hooks/approval-dashboard/approvalActions.ts | :118, :138 |
+| src/hooks/approval-dashboard/approvalProcessActions.ts | :93 |
+| src/hooks/approval-dashboard/approvalWithdrawActions.ts | :30, :73 |
 
 ## 할 일
 
-### §0 실패하는 시험 먼저 — src/lib/v2/authFetch.test.ts
+### §0 실패하는 시험 먼저 — src/components/approval/__tests__/w4ApprovalDetailActions.ui.test.tsx
 
-`vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))` 로 fetch 를 흉내 내고, 각 시험에서 `setAuthProviderForTest({ getSession: vi.fn(async () => ({ data: { session: <세션> }, error: null })), signInWithPassword: vi.fn(), signInWithOAuth: vi.fn(), signOut: vi.fn() } as any)` 의 되돌림 함수를 afterEach 에서 부른다. `vi.unstubAllGlobals()` 도 afterEach.
+:77 시험('should process approve and withdraw via v2 act endpoint') 바로 아래에 새 시험 'v2 act 호출에 Supabase Bearer 를 붙인다' 를 넣는다.
+- 맨 위 import 에 `import { setAuthProviderForTest } from '@/lib/v2/auth';`, `import { fakeAuth } from '@/lib/v2/__tests__/fixtures';` 추가.
+- 시작에서 `const restore = setAuthProviderForTest(fakeAuth('tok-appr').provider);`, try/finally 로 끝에서 `restore()`.
+- `processApprovalDocAction(sampleDoc.id, 'APPROVED', '승인합니다.', [sampleDoc], approverUser)` 와 `withdrawApprovalDocAction(sampleDoc.id, [sampleDoc], drafterUser, '회수합니다.')` 를 부른다.
+- 단언: `fetchMock.mock.calls` 중 첫 인자가 `'/api/v2/engines/approval/act'` 인 호출이 2개 이상이고, 각 호출의 두 번째 인자 init 에서 `new Headers(init.headers).get('Authorization')` 가 `'Bearer tok-appr'`.
+- §1 전에 이 시험이 실패하는 것을 확인하고 보고서에 적는다.
 
-- A1 세션 `{ access_token: 'tok' }`, `v2AuthFetch('/api/v2/x', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })` → fetch 가 1번, 인자 `('/api/v2/x', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok' }, body: '{}' })` 와 `toEqual`. 반환값이 fetch 가 돌려준 Response 와 같은 객체(`toBe`).
-- A2 세션 null, 같은 호출 → fetch 인자의 두 번째가 넘긴 init 과 `toBe`(같은 객체, Authorization 없음).
-- A3 세션 null, `v2AuthFetch('/api/v2/x')`(init 없음) → `fetch.mock.calls[0]` 의 길이가 1.
-- A4 세션 `{ access_token: 'tok' }`, init 없음 → fetch 인자 `('/api/v2/x', { headers: { Authorization: 'Bearer tok' } })`.
-- A5 세션 `{ access_token: 'tok' }`, init.headers 에 `authorization: 'Bearer mine'`(소문자 키) → fetch 인자의 init 이 넘긴 것과 `toBe`, getSession 이 0번 불림.
-- A6 세션 `{ access_token: 'tok' }`, init.headers 가 `new Headers({ 'Content-Type': 'application/json' })` → fetch 에 넘어간 headers 가 Headers 이고 `.get('Authorization') === 'Bearer tok'`, `.get('Content-Type') === 'application/json'`. 넘긴 원래 Headers 객체에는 Authorization 이 없다(복사본에 붙인다).
-- A7 세션 `{ access_token: 'tok' }`, init.headers 가 배열 `[['Content-Type', 'application/json']]` → 넘어간 headers 가 `[['Content-Type', 'application/json'], ['Authorization', 'Bearer tok']]`.
-- A8 getSession 이 `{ data: { session: null }, error: new Error('boom') }` → 던지지 않고, fetch 인자의 init 이 넘긴 것과 `toBe`.
+### §1 표의 줄 교체
 
-### §1 src/lib/v2/authFetch.ts
-
-```ts
-import { getAccessToken } from './auth';
-
-function hasAuthorization(headers: HeadersInit | undefined): boolean {
-  if (!headers) return false;
-  if (headers instanceof Headers) return headers.has('Authorization');
-  if (Array.isArray(headers)) return headers.some(([key]) => key.toLowerCase() === 'authorization');
-  return Object.keys(headers).some((key) => key.toLowerCase() === 'authorization');
-}
-
-function withAuthorization(headers: HeadersInit | undefined, value: string): HeadersInit {
-  if (headers instanceof Headers) {
-    const copy = new Headers(headers);
-    copy.set('Authorization', value);
-    return copy;
-  }
-  if (Array.isArray(headers)) return [...headers, ['Authorization', value]];
-  return { ...(headers ?? {}), Authorization: value };
-}
-
-/** v2 라우트를 Response 그대로 받는 전역 fetch 대체. Supabase 접근 토큰을 Bearer 로 붙인다. */
-export async function v2AuthFetch(input: string, init?: RequestInit): Promise<Response> {
-  if (hasAuthorization(init?.headers)) return fetch(input, init);
-  const token = await getAccessToken().catch(() => null);
-  if (!token) return init === undefined ? fetch(input) : fetch(input, init);
-  return fetch(input, { ...init, headers: withAuthorization(init?.headers, `Bearer ${token}`) });
-}
-```
-이 코드를 그대로 쓴다. 토큰 값을 console 에 찍거나 오류 메시지에 넣지 마라.
+- 표의 각 줄에서 `fetch(` 를 `v2AuthFetch(` 로만 바꾼다. 인자·헤더·본문·await 는 그대로. approvalActions.ts:138 은 재시도 호출이므로 :118 과 똑같이 바꾼다.
+- 각 파일 import 끝에 `import { v2AuthFetch } from '@/lib/v2/authFetch';` 한 줄을 넣는다.
+- 파일마다 `v2AuthFetch(` 개수가 표의 줄 수와 같아야 한다. 보고서에 파일별 개수를 적는다.
 
 ### §2 보고서·커밋
 
-REPORT_PGR96-V2AUTHFETCH.md 에 §0 시험이 §1 전에 실패한 출력 요약(모듈 없음 오류면 그렇게), verify 각 명령 결과. 그다음 세 파일을 한 커밋으로 `git commit -m "PGR96-V2AUTHFETCH: v2 인증 fetch 공통 함수"`.
+REPORT_PGR97B-AUTH-APPROVAL.md 에 §0 실패 출력 요약, 파일별 개수, verify 각 명령 결과. 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR97B-AUTH-APPROVAL: 결재 v2 호출 Supabase 인증"`.
 
 ## 금지
 
-- src/lib/v2/auth.ts·src/lib/v2/client.ts 를 고치지 마라(src/lib/v2/auth.ts:22). 기존 v2Fetch 에 이 기능을 합치지 마라 — 반환 모양이 다르다(src/lib/v2/client.ts:54).
-- 이 계약에서 호출부(화면·훅) 파일을 바꾸지 마라 — PGR97A~D 의 일이다(src/server/http/defineRoute.ts:24).
-- 토큰이 없을 때 쿠키·localStorage 에서 토큰을 찾는 대체 경로를 만들지 마라(src/proxy.ts:173).
-- 시험을 skip 하거나 단언을 느슨하게 쓰지 마라. 백그라운드 실행·push·배포 금지(PLAN.md:1).
+- 표에 없는 줄을 바꾸지 마라(src/hooks/approval-dashboard/approvalActions.ts:118).
+- 호출부에서 토큰을 직접 꺼내 헤더를 손으로 만들지 마라 — v2AuthFetch 하나로만(src/lib/v2/authFetch.ts:1).
+- headers 를 Headers 인스턴스로 바꾸는 등 헤더 조립 방식을 바꾸지 마라 — 시험이 일반 객체로 읽는다(src/hooks/approval-dashboard/approvalActions.test.ts:28).
+- 기존 시험의 단언을 지우거나 느슨하게 바꾸지 마라. §0 의 새 케이스 추가만 허용한다(src/components/approval/__tests__/w4ApprovalDetailActions.ui.test.tsx:77).
+- src/lib/v2/** 를 고치지 마라. 백그라운드 실행·push·배포 금지(PLAN.md:1).
