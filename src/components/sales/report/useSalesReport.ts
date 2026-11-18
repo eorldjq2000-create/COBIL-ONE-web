@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { toKstDateString } from '@/lib/kst';
 import type { SalesReportResult } from '@/lib/sales/salesReport';
 import { toBranchesParam } from '@/components/common/branchMultiSelect.logic';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export interface SalesReportResponse extends SalesReportResult {
   from: string;
@@ -31,7 +32,7 @@ export function useSalesReport(initialBranches: string[] = []) {
     try {
       const branchParam = toBranchesParam(b);
       const branchQuery = branchParam ? `&branch_id=${encodeURIComponent(branchParam)}` : '';
-      const res = await fetch(`/api/v2/sales/summary?date_from=${encodeURIComponent(f)}&date_to=${encodeURIComponent(t)}${branchQuery}`);
+      const res = await v2AuthFetch(`/api/v2/sales/summary?date_from=${encodeURIComponent(f)}&date_to=${encodeURIComponent(t)}${branchQuery}`);
       if (res.status === 403) {
         setIsForbidden(true);
         setData(null);

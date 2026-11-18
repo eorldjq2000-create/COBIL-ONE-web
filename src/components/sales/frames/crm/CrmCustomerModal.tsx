@@ -16,6 +16,7 @@ import {
   OCR_MESSAGES,
   type ExtractField,
 } from "./crmCustomer.logic";
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 interface CrmCustomerModalProps {
   isOpen: boolean;
@@ -66,7 +67,7 @@ export function CrmCustomerModal({ isOpen, onClose, customer, onSaved }: CrmCust
     const idemKey = crypto.randomUUID();
     setOcrLoading(true);
     try {
-      const res = await fetch("/api/v2/crm/ocr/business-card", {
+      const res = await v2AuthFetch("/api/v2/crm/ocr/business-card", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": idemKey },
         body: JSON.stringify({ file_id: currentFileId, selected_fields: selectedFields, notice_version: NOTICE_VERSION, consent_acknowledged: true, idempotency_key: idemKey }),

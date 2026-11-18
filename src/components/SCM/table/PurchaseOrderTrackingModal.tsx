@@ -6,6 +6,7 @@ import { PurchaseOrder, POItem } from "@/hooks/usePurchaseOrders"
 import { ParcelTrackingModal } from "@/components/common/ParcelTrackingModal"
 import { useLanguage } from "@/contexts/LanguageContext"
 import ModalPortal from "@/components/common/ModalPortal"
+import { v2AuthFetch } from '@/lib/v2/authFetch'
 
 interface PurchaseOrderTrackingModalProps {
   trackingItem: { po: PurchaseOrder; item: POItem } | null
@@ -26,7 +27,7 @@ export default function PurchaseOrderTrackingModal({
     if (!trackingItem) return
     const fetchWarehouses = async () => {
       try {
-        const res = await fetch("/api/v2/r/warehouses")
+        const res = await v2AuthFetch("/api/v2/r/warehouses")
         if (res.ok) {
           const data = await res.json()
           const rows = Array.isArray(data.rows) ? data.rows : []

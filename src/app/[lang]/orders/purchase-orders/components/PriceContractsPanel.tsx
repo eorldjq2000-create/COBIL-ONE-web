@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import type { VendorItemPriceContract, BestVendorRecommendation } from "@/types/priceMaster";
 import { toKstDateString } from "@/lib/kst";
 import { validateContractForm, contractStatus, ContractStatus, PriceContractFormState, ALLOWED_CONTRACT_CURRENCIES, calculateBestVendorRecommendation } from "./priceContract.logic";
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 function formatNum(n: number | string | undefined | null): string {
   const num = Number(n);
@@ -30,7 +31,7 @@ export default function PriceContractsPanel() {
     setLoading(true);
     try {
       const q = Number(searchQty) > 0 ? Number(searchQty) : 100;
-      const v2Res = await fetch("/api/v2/r/price-lists");
+      const v2Res = await v2AuthFetch("/api/v2/r/price-lists");
       if (v2Res.ok) {
         const data = await v2Res.json();
         const rows = Array.isArray(data.rows) ? data.rows : [];
@@ -76,7 +77,7 @@ export default function PriceContractsPanel() {
     setSubmitting(true);
     try {
       const code = form.item_id.trim();
-      const v2Res = await fetch("/api/v2/r/price-lists", {
+      const v2Res = await v2AuthFetch("/api/v2/r/price-lists", {
         method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": `idem-pl-${Date.now()}` },
         body: JSON.stringify({ code, name: form.item_name?.trim() || code, currency_code: (form.currency || "KRW").toUpperCase(), valid_from: form.valid_from?.trim() || toKstDateString(), valid_to: form.valid_to?.trim() || null }),
       });
