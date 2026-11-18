@@ -3,5 +3,12 @@
     "ghsa": "GHSA-vfj7-8cjw-p6xm",
     "reason": "braces ≤3.0.3 ReDoS, 수정 버전 없음, 개발 도구(tailwindcss 3·firebase-tools)에만 존재 — 운영 의존성 영향 없음(npm audit --omit=dev high 0)",
     "expires": "2026-12-31"
+  },
+  {
+    "ghsa": "GHSA-fc5q-39xc-vjpf",
+    "reason": "picomatch ≤4.0.7 ReDoS, 고친 판 없음(최신 4.0.7, 2026-08-24). @sentry/nextjs 의 웹팩 감싸기 로더(build/cjs/config/loaders/wrappingLoader.js)가 빌드 때만 부르는 @rollup/plugin-commonjs 경유 — 고객 요청 경로 없음, 터보팩 빌드에서는 로더가 등록되지 않음. 사장님 2026-11-18 승인(B안)",
+    "expires": "2026-12-31",
+    "scope": "build-only",
+    "allowedPackages": ["picomatch", "@rollup/pluginutils", "@rollup/plugin-commonjs", "@sentry/nextjs"]
   }
 ]

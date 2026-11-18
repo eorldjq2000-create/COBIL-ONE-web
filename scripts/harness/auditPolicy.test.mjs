@@ -220,4 +220,212 @@ describe('auditPolicy evaluateAudit', () => {
       'Should report unapproved GHSA in reasons'
     );
   });
+
+  const FC5Q = 'https://github.com/advisories/GHSA-fc5q-39xc-vjpf';
+  const chainVulns = () => ({
+    picomatch: { name: 'picomatch', severity: 'high', via: [{ url: FC5Q, severity: 'high', range: '<=4.0.7' }] },
+    '@rollup/pluginutils': { name: '@rollup/pluginutils', severity: 'high', via: ['picomatch'] },
+    '@rollup/plugin-commonjs': { name: '@rollup/plugin-commonjs', severity: 'high', via: ['@rollup/pluginutils', 'picomatch'] },
+    '@sentry/nextjs': { name: '@sentry/nextjs', severity: 'high', via: ['@rollup/plugin-commonjs', '@sentry/bundler-plugins'] },
+    '@sentry/bundler-plugins': { name: '@sentry/bundler-plugins', severity: 'moderate', via: [{ url: 'https://github.com/advisories/GHSA-3g3m-2fjr-6pw4', severity: 'moderate' }] },
+  });
+  const buildOnlyEx = {
+    ghsa: 'GHSA-fc5q-39xc-vjpf',
+    reason: 'test',
+    expires: '2026-12-31',
+    scope: 'build-only',
+    allowedPackages: ['picomatch', '@rollup/pluginutils', '@rollup/plugin-commonjs', '@sentry/nextjs'],
+  };
+
+  it('Case 7: 빌드 전용 예외, 허용 패키지 4개 안 → PASS', () => {
+    const full = {
+      vulnerabilities: chainVulns(),
+      metadata: { vulnerabilities: { critical: 0, high: 4, moderate: 1, low: 0 } },
+    };
+    const prod = {
+      vulnerabilities: chainVulns(),
+      metadata: { vulnerabilities: { critical: 0, high: 4, moderate: 1, low: 0 } },
+    };
+
+    const result = evaluateAudit({
+      full,
+      prod,
+      exceptions: [buildOnlyEx],
+      today: '2026-11-18',
+      baseline: defaultBaseline,
+    });
+
+    assert.equal(result.ok, true, 'Case 7 should pass');
+    assert.equal(result.counts.high, 0, 'High count should be 0');
+    assert.deepEqual(
+      result.excepted.map((e) => e.pkg).sort(),
+      ['picomatch', '@rollup/pluginutils', '@rollup/plugin-commonjs', '@sentry/nextjs'].sort()
+    );
+  });
+
+  it('Case 8: 허용 밖 패키지가 같은 GHSA 를 운영에 들고 오면 FAIL', () => {
+    const vFull = chainVulns();
+    vFull.foo = { name: 'foo', severity: 'high', via: ['picomatch'] };
+    const full = {
+      vulnerabilities: vFull,
+      metadata: { vulnerabilities: { critical: 0, high: 5, moderate: 1, low: 0 } },
+    };
+    const vProd = chainVulns();
+    vProd.foo = { name: 'foo', severity: 'high', via: ['picomatch'] };
+    const prod = {
+      vulnerabilities: vProd,
+      metadata: { vulnerabilities: { critical: 0, high: 5, moderate: 1, low: 0 } },
+    };
+
+    const result = evaluateAudit({
+      full,
+      prod,
+      exceptions: [buildOnlyEx],
+      today: '2026-11-18',
+      baseline: defaultBaseline,
+    });
+
+    assert.equal(result.ok, false, 'Case 8 should fail');
+    assert.ok(
+      result.reasons.some((r) => r.includes('foo') && r.includes('allowedPackages')),
+      'Should mention foo and allowedPackages in reasons'
+    );
+  });
+
+  it('Case 9: 다른 운영 high 는 그대로 FAIL', () => {
+    const vFull = chainVulns();
+    vFull.bar = {
+      name: 'bar',
+      severity: 'high',
+      via: [{ url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc', severity: 'high' }],
+    };
+    const full = {
+      vulnerabilities: vFull,
+      metadata: { vulnerabilities: { critical: 0, high: 5, moderate: 1, low: 0 } },
+    };
+    const vProd = chainVulns();
+    vProd.bar = {
+      name: 'bar',
+      severity: 'high',
+      via: [{ url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc', severity: 'high' }],
+    };
+    const prod = {
+      vulnerabilities: vProd,
+      metadata: { vulnerabilities: { critical: 0, high: 5, moderate: 1, low: 0 } },
+    };
+
+    const result = evaluateAudit({
+      full,
+      prod,
+      exceptions: [buildOnlyEx],
+      today: '2026-11-18',
+      baseline: defaultBaseline,
+    });
+
+    assert.equal(result.ok, false, 'Case 9 should fail');
+    assert.ok(
+      result.reasons.some((r) => r.includes('운영 의존성(prod)')),
+      'Should mention prod failure in reasons'
+    );
+  });
+
+  it('Case 10: build-only 인데 allowedPackages 없음 → FAIL', () => {
+    const full = {
+      vulnerabilities: chainVulns(),
+      metadata: { vulnerabilities: { critical: 0, high: 4, moderate: 1, low: 0 } },
+    };
+    const prod = {
+      vulnerabilities: chainVulns(),
+      metadata: { vulnerabilities: { critical: 0, high: 4, moderate: 1, low: 0 } },
+    };
+
+    const result = evaluateAudit({
+      full,
+      prod,
+      exceptions: [{ ...buildOnlyEx, allowedPackages: undefined }],
+      today: '2026-11-18',
+      baseline: defaultBaseline,
+    });
+
+    assert.equal(result.ok, false, 'Case 10 should fail');
+    assert.ok(
+      result.reasons.some((r) => r.includes('allowedPackages')),
+      'Should mention allowedPackages in reasons'
+    );
+  });
+
+  it('Case 11: build-only 만료일이 기준일+92일 초과 → FAIL', () => {
+    const full = {
+      vulnerabilities: chainVulns(),
+      metadata: { vulnerabilities: { critical: 0, high: 4, moderate: 1, low: 0 } },
+    };
+    const prod = {
+      vulnerabilities: chainVulns(),
+      metadata: { vulnerabilities: { critical: 0, high: 4, moderate: 1, low: 0 } },
+    };
+
+    const result = evaluateAudit({
+      full,
+      prod,
+      exceptions: [{ ...buildOnlyEx, expires: '2027-03-01' }],
+      today: '2026-11-18',
+      baseline: defaultBaseline,
+    });
+
+    assert.equal(result.ok, false, 'Case 11 should fail');
+    assert.ok(
+      result.reasons.some((r) => r.includes('92일')),
+      'Should mention 92일 in reasons'
+    );
+  });
+
+  it('Case 12: scope 값이 build-only 가 아니면 FAIL', () => {
+    const full = {
+      vulnerabilities: chainVulns(),
+      metadata: { vulnerabilities: { critical: 0, high: 4, moderate: 1, low: 0 } },
+    };
+    const prod = {
+      vulnerabilities: chainVulns(),
+      metadata: { vulnerabilities: { critical: 0, high: 4, moderate: 1, low: 0 } },
+    };
+
+    const result = evaluateAudit({
+      full,
+      prod,
+      exceptions: [{ ...buildOnlyEx, scope: 'prod' }],
+      today: '2026-11-18',
+      baseline: defaultBaseline,
+    });
+
+    assert.equal(result.ok, false, 'Case 12 should fail');
+    assert.ok(
+      result.reasons.some((r) => r.includes('scope')),
+      'Should mention scope in reasons'
+    );
+  });
+
+  it('Case 13: build-only 예외도 만료되면 FAIL', () => {
+    const full = {
+      vulnerabilities: chainVulns(),
+      metadata: { vulnerabilities: { critical: 0, high: 4, moderate: 1, low: 0 } },
+    };
+    const prod = {
+      vulnerabilities: chainVulns(),
+      metadata: { vulnerabilities: { critical: 0, high: 4, moderate: 1, low: 0 } },
+    };
+
+    const result = evaluateAudit({
+      full,
+      prod,
+      exceptions: [buildOnlyEx],
+      today: '2027-01-01',
+      baseline: defaultBaseline,
+    });
+
+    assert.equal(result.ok, false, 'Case 13 should fail');
+    assert.ok(
+      result.reasons.some((r) => r.includes('만료')),
+      'Should mention expiration in reasons'
+    );
+  });
 });
