@@ -7,6 +7,7 @@ import { calculateAbcClassification } from '@/lib/analytics/abcEngine';
 import { calculateAiMrpDemand } from '@/lib/analytics/aiMrpEngine';
 import { formatNumber } from '@/components/costing/costFormatters';
 import { toast } from 'sonner';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 interface ProductMarginItem {
   product_id: string; product_name: string; sales_amount: number; total_qty: number;
@@ -26,8 +27,8 @@ export default function BiContent() {
       try {
         setIsLoading(true);
         const [prodRes] = await Promise.all([
-          fetch('/api/v2/analytics/products', { method: 'GET' }),
-          fetch('/api/v2/analytics/abc', { method: 'GET' }).catch(() => null),
+          v2AuthFetch('/api/v2/analytics/products', { method: 'GET' }),
+          v2AuthFetch('/api/v2/analytics/abc', { method: 'GET' }).catch(() => null),
         ]);
         if (prodRes && prodRes.ok) {
           const json = await prodRes.json();
@@ -69,7 +70,7 @@ export default function BiContent() {
     if (!mrpForecast || mrpForecast.required_purchase_qty <= 0) return;
     try {
       setIsDispatching(true);
-      const res = await fetch('/api/v2/r/purchase-recommendation-queues', {
+      const res = await v2AuthFetch('/api/v2/r/purchase-recommendation-queues', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify({

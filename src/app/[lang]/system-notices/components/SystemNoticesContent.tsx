@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Megaphone } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 interface SystemNotice {
   id: string;
@@ -32,7 +33,7 @@ export default function SystemNoticesContent() {
         headers['x-company-id'] = companyId;
       }
 
-      const res = await fetch('/api/v2/operations/notices', { headers });
+      const res = await v2AuthFetch('/api/v2/operations/notices', { headers });
       if (!res.ok) throw new Error('FETCH_NOTICES_FAILED');
       const data = await res.json();
       const rawList = Array.isArray(data.notices) ? data.notices : [];

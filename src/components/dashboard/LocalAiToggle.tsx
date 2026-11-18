@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react"
 import { Sparkles, AlertCircle, HelpCircle, ChevronDown, Check } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { toast } from "sonner"
+import { v2AuthFetch } from "@/lib/v2/authFetch"
 
 interface LocalAiToggleProps {
   isAiActive: boolean
@@ -34,7 +35,7 @@ export default function LocalAiToggle({
   // v2 AI 정책 기반 활성화 감지
   useEffect(() => {
     let cancelled = false
-    fetch('/api/v2/ai/policy')
+    v2AuthFetch('/api/v2/ai/policy')
       .then((res) => (res.ok ? res.json() : null))
       .then((policy) => {
         if (!cancelled && policy) {

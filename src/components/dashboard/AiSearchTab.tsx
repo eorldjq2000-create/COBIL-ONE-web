@@ -18,6 +18,7 @@ import { useAiSearchSubmit } from './ai-search/useAiSearchSubmit'
 import { useDynamicSystemPrompt } from './ai-search/useDynamicSystemPrompt'
 import { useFileDrop, isExcelFile } from './ai-search/useFileDrop'
 import { useVoiceInput } from './ai-search/useVoiceInput'
+import { v2AuthFetch } from '@/lib/v2/authFetch'
 
 type AiMode = 'off' | 'basic' | 'advanced'
 interface WarehouseList { id?: string; list_name?: string; branch_id?: string }
@@ -45,7 +46,7 @@ export default function AiSearchTab(props: AiSearchTabProps) {
   const companyCode = appUser?.company_code
   useEffect(() => {
     if (!companyCode) return
-    fetch('/api/v2/r/branches', { headers: { 'x-company-id': companyCode } })
+    v2AuthFetch('/api/v2/r/branches', { headers: { 'x-company-id': companyCode } })
       .then((res) => (res.ok ? res.json() : { rows: [] }))
       .then((data) => {
         const rows = (data?.rows || []) as Array<{ name?: string; branch_name?: string; status?: string }>

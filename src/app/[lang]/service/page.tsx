@@ -9,6 +9,7 @@ import ServiceIntakeModal from '@/components/service/ServiceIntakeModal';
 import ServiceDetailModal from '@/components/service/ServiceDetailModal';
 import { ServiceTicket, ServiceTicketStatus, TicketStats } from '@/lib/service/types';
 import { v2Fetch } from '@/lib/v2/client';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export default function ServicePage() {
   const { t } = useLanguage();
@@ -49,7 +50,7 @@ export default function ServicePage() {
     try {
       setLoading(true);
       const q = selectedStatus !== 'ALL' ? `?status=${encodeURIComponent(selectedStatus)}` : '';
-      const res = await fetch(`/api/v2/r/service-tickets${q}`, { headers: getHeaders() });
+      const res = await v2AuthFetch(`/api/v2/r/service-tickets${q}`, { headers: getHeaders() });
       if (res.ok) {
         const data = await res.json();
         setTickets((data.rows || []).map(mapRow));
@@ -75,7 +76,7 @@ export default function ServicePage() {
   useEffect(() => { fetchStats(); }, [fetchStats]);
 
   const handleCreateTicket = async (ticketData: any) => {
-    const res = await fetch('/api/v2/r/service-tickets', {
+    const res = await v2AuthFetch('/api/v2/r/service-tickets', {
       method: 'POST',
       headers: getHeaders(true),
       body: JSON.stringify({
@@ -95,7 +96,7 @@ export default function ServicePage() {
   };
 
   const postFallback = async (v2Url: string, legacyUrl: string, body: unknown) => {
-    let res = await fetch(v2Url, { method: 'POST', headers: getHeaders(true), body: JSON.stringify(body) }).catch(() => null);
+    let res = await v2AuthFetch(v2Url, { method: 'POST', headers: getHeaders(true), body: JSON.stringify(body) }).catch(() => null);
     if (!res || !res.ok) {
       res = await fetch(legacyUrl, { method: 'POST', headers: getHeaders(true), body: JSON.stringify(body) });
     }
@@ -103,7 +104,7 @@ export default function ServicePage() {
   };
 
   const handleAssign = async (ticketId: string, assigneeUid: string, assigneeName: string) => {
-    const res = await fetch(`/api/v2/r/service-tickets/${ticketId}/transition`, {
+    const res = await v2AuthFetch(`/api/v2/r/service-tickets/${ticketId}/transition`, {
       method: 'POST', headers: getHeaders(true), body: JSON.stringify({ from: 'RECEIVED', to: 'TRIAGED' }),
     });
     if (!res.ok) {

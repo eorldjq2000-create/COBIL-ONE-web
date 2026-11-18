@@ -8,6 +8,7 @@ import { useConfirm } from '@/components/common/confirm/useConfirm';
 import { useLanguage } from "@/contexts/LanguageContext";
 import SupportTicketModal from '@/components/support/SupportTicketModal';
 import SupportTicketCard from '@/components/support/SupportTicketCard';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export default function SupportContent() {
   const { t } = useLanguage();
@@ -31,7 +32,7 @@ export default function SupportContent() {
     }
     try {
       setIsLoading(true);
-      const res = await fetch('/api/v2/operations/support', {
+      const res = await v2AuthFetch('/api/v2/operations/support', {
         headers: {
           'Content-Type': 'application/json',
           'x-company-id': companyId,
@@ -77,7 +78,7 @@ export default function SupportContent() {
     if (!idempotencyKey) setIdempotencyKey(key);
 
     try {
-      const res = await fetch('/api/v2/operations/support', {
+      const res = await v2AuthFetch('/api/v2/operations/support', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -113,7 +114,7 @@ export default function SupportContent() {
     if (!(await confirm({ message: t('이 문의 내역을 정말 삭제하시겠습니까?'), danger: true }))) return;
 
     try {
-      const res = await fetch(`/api/v2/operations/support/${id}`, {
+      const res = await v2AuthFetch(`/api/v2/operations/support/${id}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',

@@ -14,6 +14,7 @@ import {
   computeAttendanceRate,
   getInitialDashboardMetrics,
 } from "./useCustomDashboardData.parts";
+import { v2AuthFetch } from "@/lib/v2/authFetch";
 
 export {
   type DashboardWidgetVisibility,
@@ -69,7 +70,7 @@ export function useCustomDashboardData() {
 
         // 1. 위젯 가시성 설정 조회 (/api/v2/me)
         try {
-          const meRes = await fetch('/api/v2/me', { headers });
+          const meRes = await v2AuthFetch('/api/v2/me', { headers });
           if (meRes.ok) {
             const meData: MeResponse = await meRes.json().catch(() => ({}));
             if (!cancelled && meData.dashboard_widgets) {
@@ -82,7 +83,7 @@ export function useCustomDashboardData() {
 
         // 2. 대시보드 요약 메트릭 조회 (/api/v2/analytics/dashboard)
         try {
-          const dashRes = await fetch('/api/v2/analytics/dashboard', { headers });
+          const dashRes = await v2AuthFetch('/api/v2/analytics/dashboard', { headers });
           if (dashRes.ok) {
             const dashData: AnalyticsDashboardResponse = await dashRes.json().catch(() => ({}));
             if (!cancelled) {
@@ -132,7 +133,7 @@ export function useCustomDashboardData() {
 
     try {
       setIsSaving(true);
-      const res = await fetch('/api/v2/me', {
+      const res = await v2AuthFetch('/api/v2/me', {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
