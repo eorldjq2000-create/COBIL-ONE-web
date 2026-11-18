@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { toKstDateString } from '@/lib/kst';
 import type { YearCloseQueryResult, BalanceComparisonRow } from './types';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 const DEFAULT_PERIOD_UUID = 'b0000000-0000-0000-0000-000000000001';
 
@@ -15,7 +16,7 @@ function createIdempotencyKey(year: number): string {
 }
 
 export function useYearClose(initialYear?: number) {
-  const { currentUser, appUser } = useAuth();
+  const { appUser } = useAuth();
   const currentKstYear = useMemo(() => Number(toKstDateString().slice(0, 4)) || 2026, []);
 
   const [year, setYear] = useState<number>(initialYear || currentKstYear);
@@ -26,8 +27,8 @@ export function useYearClose(initialYear?: number) {
 
   const statusDataRef = useRef<YearCloseQueryResult | null>(null);
   statusDataRef.current = statusData;
-  const authRef = useRef({ currentUser, appUser });
-  authRef.current = { currentUser, appUser };
+  const authRef = useRef({ appUser });
+  authRef.current = { appUser };
 
   const isMaster = Boolean(appUser?.role === 'master');
   const isMasterOrAdmin = Boolean(isMaster || appUser?.role === 'admin');
@@ -39,14 +40,12 @@ export function useYearClose(initialYear?: number) {
     setIsLoading(true);
     setError(null);
     try {
-      const { currentUser: u, appUser: a } = authRef.current;
-      const token = await u?.getIdToken();
+      const { appUser: a } = authRef.current;
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
       if (a?.company_code) headers['x-company-id'] = a.company_code;
 
       const periodId = (statusDataRef.current as any)?.periodId || (statusDataRef.current as any)?.period_id || DEFAULT_PERIOD_UUID;
-      const res = await fetch('/api/v2/finance/periods', {
+      const res = await v2AuthFetch('/api/v2/finance/periods', {
         method: 'POST',
         headers,
         body: JSON.stringify({ action: 'CHECK', period_id: periodId, row_version: '1', reason: `${year}년도 결산 점검` }),
@@ -65,19 +64,17 @@ export function useYearClose(initialYear?: number) {
     setIsActing(true);
     setError(null);
     try {
-      const { currentUser: u, appUser: a } = authRef.current;
-      const token = await u?.getIdToken();
+      const { appUser: a } = authRef.current;
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         'Idempotency-Key': createIdempotencyKey(year),
       };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
       if (a?.company_code) headers['x-company-id'] = a.company_code;
 
       const periodId = (statusDataRef.current as any)?.periodId || (statusDataRef.current as any)?.period_id || DEFAULT_PERIOD_UUID;
       const rowVersion = (statusDataRef.current as any)?.rowVersion || '1';
 
-      const res = await fetch('/api/v2/finance/periods', {
+      const res = await v2AuthFetch('/api/v2/finance/periods', {
         method: 'POST',
         headers,
         body: JSON.stringify({ action, period_id: periodId, row_version: rowVersion, reason }),

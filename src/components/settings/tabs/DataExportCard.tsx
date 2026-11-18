@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { getAccessToken } from '@/lib/v2/auth';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 import { toast } from 'sonner';
 
 export default function DataExportCard() {
@@ -16,16 +16,12 @@ export default function DataExportCard() {
     setIsExporting(true);
 
     try {
-      const token = await getAccessToken();
       const headers: Record<string, string> = {};
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
       if (appUser?.company_code) {
         headers['x-company-id'] = appUser.company_code;
       }
 
-      const res = await fetch(
+      const res = await v2AuthFetch(
         `/api/v2/exports?entity=${encodeURIComponent(selectedEntity)}&format=${encodeURIComponent(selectedFormat)}`,
         {
           method: 'GET',

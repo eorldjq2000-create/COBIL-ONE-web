@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 import type { DashboardShortcut } from '@/app/[lang]/dashboard/components/dashboardTypes'
-import { getAccessToken } from '@/lib/v2/auth'
+import { v2AuthFetch } from '@/lib/v2/authFetch'
 
 type AiMode = 'off' | 'basic' | 'advanced'
 type ExcelRow = Record<string, unknown>
@@ -49,20 +49,18 @@ export function useAiSearchSubmit(options: UseAiSearchSubmitOptions) {
     if (options.aiMode !== 'advanced') { await options.askLocalAi(searchQuery, prompt); return }
 
     options.setIsGenerating(true)
-    const companyId = options.appUser?.company_code || 'COMP_01'
+    const company_code = options.appUser?.company_code
     const idemKey = getIdempotencyKey(searchQuery)
 
     try {
-      const token = await getAccessToken().catch(() => null)
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         'Idempotency-Key': idemKey,
-        'x-company-id': companyId,
       }
-      if (token) headers['Authorization'] = `Bearer ${token}`
+      if (company_code) headers['x-company-id'] = company_code
 
       const combinedPrompt = excelContext ? `${searchQuery}\n\n${excelContext}` : searchQuery
-      const response = await fetch('/api/v2/ai/execute', {
+      const response = await v2AuthFetch('/api/v2/ai/execute', {
         method: 'POST',
         headers,
         body: JSON.stringify({

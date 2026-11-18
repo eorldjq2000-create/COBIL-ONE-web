@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toKstDateString } from '@/lib/kst';
 import { useAuth } from '@/contexts/AuthContext';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 import {
   TrialBalanceRow,
   TrialBalanceTotals,
@@ -22,7 +23,7 @@ export interface FinancialStatementsData {
 }
 
 export function useFinancialStatements() {
-  const { currentUser, appUser } = useAuth();
+  const { appUser } = useAuth();
   const today = toKstDateString();
   const year = today.slice(0, 4);
 
@@ -37,16 +38,14 @@ export function useFinancialStatements() {
       setIsLoading(true);
       setError(null);
       try {
-        const companyCode = appUser?.company_code;
-        const token = await currentUser?.getIdToken();
+        const company_code = appUser?.company_code;
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-        if (companyCode) headers['x-company-id'] = companyCode;
+        if (company_code) headers['x-company-id'] = company_code;
 
         const [tbRes, isRes, bsRes] = await Promise.all([
-          fetch(`/api/v2/finance/statements?type=TRIAL_BALANCE&from=${fromDate}&to=${toDate}`, { headers }),
-          fetch(`/api/v2/finance/statements?type=INCOME_STATEMENT&from=${fromDate}&to=${toDate}`, { headers }),
-          fetch(`/api/v2/finance/statements?type=BALANCE_SHEET&from=${fromDate}&to=${toDate}`, { headers }),
+          v2AuthFetch(`/api/v2/finance/statements?type=TRIAL_BALANCE&from=${fromDate}&to=${toDate}`, { headers }),
+          v2AuthFetch(`/api/v2/finance/statements?type=INCOME_STATEMENT&from=${fromDate}&to=${toDate}`, { headers }),
+          v2AuthFetch(`/api/v2/finance/statements?type=BALANCE_SHEET&from=${fromDate}&to=${toDate}`, { headers }),
         ]);
 
         if (!tbRes.ok && !isRes.ok && !bsRes.ok) {
@@ -146,7 +145,7 @@ export function useFinancialStatements() {
         setIsLoading(false);
       }
     },
-    [currentUser, appUser, from, to]
+    [appUser, from, to]
   );
 
   useEffect(() => {
