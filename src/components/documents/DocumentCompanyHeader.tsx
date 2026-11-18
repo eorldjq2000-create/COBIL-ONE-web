@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { formatBizNo, DocumentProfile } from "@/lib/company/companyProfile";
 import CompanySealBox from "./CompanySealBox";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { v2AuthFetch } from "@/lib/v2/authFetch";
 
 let cachedProfile: DocumentProfile | null = null;
 let fetchPromise: Promise<DocumentProfile | null> | null = null;
@@ -16,7 +17,7 @@ export function resetDocumentProfileCacheForTest(): void {
 export async function fetchDocumentProfileCached(): Promise<DocumentProfile | null> {
   if (cachedProfile) return cachedProfile;
   if (fetchPromise) return fetchPromise;
-  fetchPromise = fetch("/api/v2/me")
+  fetchPromise = v2AuthFetch("/api/v2/me")
     .then(async (res) => {
       if (!res.ok) return null;
       const data = await res.json();

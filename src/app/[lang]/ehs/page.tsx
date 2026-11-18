@@ -19,6 +19,7 @@ import type {
   EhsReviewItem,
   EhsSummary,
 } from '@/lib/ehs/types';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export default function EhsPage() {
   const { t } = useLanguage();
@@ -50,10 +51,10 @@ export default function EhsPage() {
       const headers: Record<string, string> = companyId ? { 'x-company-id': companyId } : {};
 
       const [rRes, iRes, incRes, revRes] = await Promise.all([
-        fetch('/api/v2/r/ehs-risks?limit=200', { headers }).then((r) => r.json()).catch(() => ({ rows: [] })),
-        fetch('/api/v2/r/ehs-inspections?limit=200', { headers }).then((r) => r.json()).catch(() => ({ rows: [] })),
-        fetch('/api/v2/r/ehs-incidents?limit=200', { headers }).then((r) => r.json()).catch(() => ({ rows: [] })),
-        fetch('/api/v2/r/ehs-reviews?limit=200', { headers }).then((r) => r.json()).catch(() => ({ rows: [] })),
+        v2AuthFetch('/api/v2/r/ehs-risks?limit=200', { headers }).then((r) => r.json()).catch(() => ({ rows: [] })),
+        v2AuthFetch('/api/v2/r/ehs-inspections?limit=200', { headers }).then((r) => r.json()).catch(() => ({ rows: [] })),
+        v2AuthFetch('/api/v2/r/ehs-incidents?limit=200', { headers }).then((r) => r.json()).catch(() => ({ rows: [] })),
+        v2AuthFetch('/api/v2/r/ehs-reviews?limit=200', { headers }).then((r) => r.json()).catch(() => ({ rows: [] })),
       ]);
 
       const toArr = (res: any) => (Array.isArray(res?.rows) ? res.rows : Array.isArray(res?.items) ? res.items : []);
@@ -121,29 +122,29 @@ export default function EhsPage() {
 
   const handleSaveRisk = async (data: any) => {
     const url = selectedRisk ? `/api/v2/r/ehs-risks/${selectedRisk.id}` : '/api/v2/r/ehs-risks';
-    await fetch(url, { method: selectedRisk ? 'PATCH' : 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
+    await v2AuthFetch(url, { method: selectedRisk ? 'PATCH' : 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
     await fetchAll();
   };
 
   const handleSaveInspection = async (data: any) => {
     const url = selectedInspection ? `/api/v2/r/ehs-inspections/${selectedInspection.id}` : '/api/v2/r/ehs-inspections';
-    await fetch(url, { method: selectedInspection ? 'PATCH' : 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
+    await v2AuthFetch(url, { method: selectedInspection ? 'PATCH' : 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
     await fetchAll();
   };
 
   const handleSaveIncident = async (data: any) => {
     const url = selectedIncident ? `/api/v2/r/ehs-incidents/${selectedIncident.id}` : '/api/v2/r/ehs-incidents';
-    await fetch(url, { method: selectedIncident ? 'PATCH' : 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
+    await v2AuthFetch(url, { method: selectedIncident ? 'PATCH' : 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
     await fetchAll();
   };
 
   const handleSaveReview = async (data: any) => {
-    await fetch('/api/v2/r/ehs-reviews', { method: 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
+    await v2AuthFetch('/api/v2/r/ehs-reviews', { method: 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
     await fetchAll();
   };
 
   const handleSignReview = async (reviewId: string, data: any) => {
-    await fetch(`/api/v2/r/ehs-reviews/${reviewId}`, { method: 'PATCH', headers: writeHeaders(), body: JSON.stringify(data) });
+    await v2AuthFetch(`/api/v2/r/ehs-reviews/${reviewId}`, { method: 'PATCH', headers: writeHeaders(), body: JSON.stringify(data) });
     await fetchAll();
   };
 

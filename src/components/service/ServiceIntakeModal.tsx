@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import ModalPortal from '@/components/common/ModalPortal';
 import WarrantyBadge from './WarrantyBadge';
 import { ServiceMode, WarrantyStatus } from '@/lib/service/types';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 interface ServiceIntakeModalProps {
   isOpen: boolean;
@@ -41,7 +42,7 @@ export default function ServiceIntakeModal({ isOpen, onClose, onSubmit }: Servic
       const query = params.toString() ? `?${params.toString()}` : '';
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (appUser?.company_code) headers['x-company-id'] = appUser.company_code;
-      const res = await fetch(`/api/v2/r/warranty-contracts${query}`, { headers });
+      const res = await v2AuthFetch(`/api/v2/r/warranty-contracts${query}`, { headers });
       if (res.ok) {
         const data = await res.json();
         const rows = Array.isArray(data.rows) ? data.rows : [];

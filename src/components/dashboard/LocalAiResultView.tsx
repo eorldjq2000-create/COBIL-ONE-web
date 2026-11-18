@@ -5,6 +5,7 @@ import { Sparkles, Database, Check, Loader2 } from "lucide-react";
 import { ExcelDataType } from "@/hooks/useExcelUploader";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
+import { v2AuthFetch } from "@/lib/v2/authFetch";
 
 interface LocalAiResultViewProps {
   isGenerating: boolean;
@@ -37,7 +38,7 @@ export default function LocalAiResultView(props: LocalAiResultViewProps) {
     setIsSubmittingFeedback(true);
     const idemKey = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `idem-fb-${Date.now()}`;
     try {
-      const res = await fetch('/api/v2/r/ai-feedbacks', {
+      const res = await v2AuthFetch('/api/v2/r/ai-feedbacks', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
