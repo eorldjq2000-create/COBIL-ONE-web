@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { TrendingUp, Users, FileText, Factory, ShieldCheck, Package } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { canActOnCurrentStep } from '@/lib/approval/lineHelpers';
+import { v2Fetch } from '@/lib/v2/client';
 
 interface MobileErpGridProps {
   lang: string;
@@ -17,20 +17,12 @@ export function MobileErpGrid({ lang, t }: MobileErpGridProps) {
 
   useEffect(() => {
     if (!appUser?.company_code || !appUser?.uid) return;
-    const now = new Date();
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    fetch(`/api/approval/docs?month=${month}&pending=1&slim=1`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (Array.isArray(data?.docs)) {
-          const myPending = data.docs.filter((d: unknown) =>
-            canActOnCurrentStep(d, appUser.uid, appUser.rank ?? undefined, appUser.role ?? undefined)
-          );
-          setPendingApprovalCount(myPending.length);
-        }
-      })
-      .catch(() => {});
-  }, [appUser?.company_code, appUser?.uid, appUser?.rank, appUser?.role]);
+    let alive = true;
+    v2Fetch<{ rows?: unknown[] }>('/api/v2/engines/approval/inbox', { companyId: appUser.company_code })
+      .then((data) => { if (alive) setPendingApprovalCount(Array.isArray(data?.rows) ? data.rows.length : 0); })
+      .catch(() => { if (alive) setPendingApprovalCount(0); });
+    return () => { alive = false; };
+  }, [appUser?.company_code, appUser?.uid]);
 
   return (
     <div className="space-y-3">
