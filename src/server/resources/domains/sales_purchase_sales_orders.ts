@@ -49,7 +49,7 @@ const salesOrder: ResourceDef = {
   transitions: {
     DRAFT: ['APPROVED'],
     APPROVED: ['PARTIALLY_FULFILLED'],
-    PARTIALLY_FULFILLED: ['FULFILLED', 'CANCELLED'],
+    PARTIALLY_FULFILLED: ['FULFILLED'],
   },
   cancellable: true,
   cancelStatuses: ['DRAFT'],

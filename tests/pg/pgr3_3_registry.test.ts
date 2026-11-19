@@ -13,8 +13,12 @@ import { inventorylogisticsResources as lane } from '../../src/server/resources/
 
 // REPORT 에 적은 제외 목록: 이 레인이 등록하지 않은 지도 테이블(없음).
 const EXCLUDED_TABLES: string[] = [];
-// 지도 "- 상태:" 줄과 transitions 가 다른 자원의 예외(없음 — 모두 줄 그대로 등록).
-const EDGE_EXCEPTIONS: Record<string, string[]> = {};
+// 지도 "- 상태:" 줄과 transitions 가 다른 자원의 예외: PGR121 이 범용 전이에서 뺀 간선(양쪽에서 빼고 비교).
+const EDGE_EXCEPTIONS: Record<string, string[]> = {
+  shipment: ['SHIPPED>CANCELLED'],
+  subcontract_order: ['RECEIVED>CANCELLED'],
+  inventory_count: ['COUNTING>APPROVED', 'APPROVED>POSTED'],
+};
 
 const SERVER_COLS = [
   'id', 'company_id', 'branch_id', 'tax_unit_id', 'created_at', 'created_by',

@@ -103,7 +103,7 @@ export const logisticsResources: ResourceDef[] = [
       PLANNED: ['INSTRUCTED'],
       INSTRUCTED: ['PICKED'],
       PICKED: ['SHIPPED'],
-      SHIPPED: ['DELIVERED', 'CANCELLED'],
+      SHIPPED: ['DELIVERED'],
     },
     editableStatuses: ['PLANNED'],
     cancellable: true,

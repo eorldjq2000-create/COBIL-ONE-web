@@ -61,7 +61,7 @@ export const subcontractResources: ResourceDef[] = [
       ISSUED: ['MATERIAL_ISSUED'],
       MATERIAL_ISSUED: ['PARTIALLY_RECEIVED'],
       PARTIALLY_RECEIVED: ['RECEIVED'],
-      RECEIVED: ['SETTLED', 'CANCELLED'],
+      RECEIVED: ['SETTLED'],
     },
     editableStatuses: ['DRAFT'],
     cancellable: true,

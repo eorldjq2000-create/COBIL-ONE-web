@@ -147,8 +147,6 @@ export const stockResources: ResourceDef[] = [
     initialStatus: 'DRAFT',
     transitions: {
       DRAFT: ['COUNTING'],
-      COUNTING: ['APPROVED'],
-      APPROVED: ['POSTED'],
     },
     editableStatuses: ['DRAFT'],
     cancellable: true,

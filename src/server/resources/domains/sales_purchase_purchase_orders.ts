@@ -49,7 +49,7 @@ const purchaseOrder: ResourceDef = {
   transitions: {
     DRAFT: ['ISSUED'],
     ISSUED: ['PARTIALLY_RECEIVED'],
-    PARTIALLY_RECEIVED: ['RECEIVED', 'CANCELLED'],
+    PARTIALLY_RECEIVED: ['RECEIVED'],
   },
   cancellable: true,
   cancelStatuses: [], // 범용 취소 막음 — 발주 취소는 src/server/purchasing/order.ts cancelOrder 만

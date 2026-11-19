@@ -16,9 +16,12 @@ const MAP = fs.readFileSync(
   'utf8'
 );
 
-// REPORT 에 적은 제외 목록(없음), 지도와 간선이 다른 표의 예외(없음)
+// REPORT 에 적은 제외 목록(없음). 지도와 간선이 다른 표의 예외: PGR121 이 늦은 취소 간선을 뺀 수주·발주(값은 정렬된 전체 간선)
 const EXCLUDED_TABLES: string[] = [];
-const EDGE_EXCEPTIONS: Record<string, string[]> = {};
+const EDGE_EXCEPTIONS: Record<string, string[]> = {
+  purchase_order: ['DRAFT>ISSUED', 'ISSUED>PARTIALLY_RECEIVED', 'PARTIALLY_RECEIVED>RECEIVED'],
+  sales_order: ['APPROVED>PARTIALLY_FULFILLED', 'DRAFT>APPROVED', 'PARTIALLY_FULFILLED>FULFILLED'],
+};
 // 읽기 전용으로 둔 표(REPORT 와 같아야 한다)
 const READ_ONLY = [
   'sales_order_line',
