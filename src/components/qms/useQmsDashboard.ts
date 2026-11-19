@@ -111,7 +111,7 @@ export function useQmsDashboard(callbacks: { onSpecSaved: () => void }) {
         body: JSON.stringify({
           lot_id: lotId,
           reason: holdForm.reason,
-          placed_at: new Date().toISOString().slice(0, 10),
+          placed_at: new Date().toISOString(),
         }),
       });
       toast.success(t("LOT가 안전하게 격리 보류(Hold) 처리되었습니다."));

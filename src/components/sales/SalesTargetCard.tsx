@@ -4,7 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Target, TrendingUp, Clock, Percent, Edit3, Check, X } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { formatKstDateTime } from '@/lib/kst';
-import { v2Fetch, v2Mutate } from '@/lib/v2/client';
+import { v2Fetch, v2List, v2Mutate } from '@/lib/v2/client';
 
 interface SalesTargetCardProps {
   role?: string;
@@ -76,12 +76,12 @@ export default function SalesTargetCard({ role }: SalesTargetCardProps) {
     try {
       setSaving(true);
       setErrorMsg(null);
-      await v2Mutate('/api/v2/r/sales-targets', {
-        method: 'POST',
-        body: JSON.stringify({
-          period: data?.month || new Date().toISOString().slice(0, 7),
-          target_amount_krw: num,
-        }),
+      const period = data?.month || new Date().toISOString().slice(0, 7);
+      const found = await v2List<{ id: string; row_version: number | string }>('sales-targets', { limit: 1, filters: { target_year: Number(period.slice(0, 4)), target_period: period } });
+      const row = found.rows?.[0];
+      await v2Mutate(row ? `/api/v2/r/sales-targets/${row.id}` : '/api/v2/r/sales-targets', {
+        method: row ? 'PATCH' : 'POST',
+        body: JSON.stringify(row ? { target_amount_krw: trimmed, row_version: row.row_version } : { target_year: Number(period.slice(0, 4)), target_period: period, target_amount_krw: trimmed }),
       });
       setIsEditing(false);
       await fetchData();
