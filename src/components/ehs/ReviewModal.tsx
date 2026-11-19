@@ -71,7 +71,7 @@ export default function ReviewModal({
       await v2Mutate(`/api/v2/r/ehs-reviews/${initialData.id}`, {
         method: 'PATCH',
         companyId: appUser?.company_code || undefined,
-        body: JSON.stringify({ reviewed_at: reviewedAt, conclusion: `${summary}\n[SIGNED] ${signStatement}` }),
+        body: JSON.stringify({ reviewed_at: reviewedAt, conclusion: `${summary}\n[SIGNED] ${signStatement}`, row_version: (initialData as any)?.row_version }),
       });
       if (onSign) {
         await onSign(initialData.id, {

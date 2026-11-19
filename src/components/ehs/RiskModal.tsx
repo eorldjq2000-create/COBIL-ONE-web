@@ -44,7 +44,7 @@ export default function RiskModal({ isOpen, onClose, onSubmit, onSave, initialDa
         method: initialData?.id ? 'PATCH' : 'POST',
         companyId: appUser?.company_code || undefined,
         body: JSON.stringify(initialData?.id
-          ? { hazard: riskFactor, likelihood: Number(probability), impact: Number(severity) }
+          ? { hazard: riskFactor, likelihood: Number(probability), impact: Number(severity), row_version: (initialData as any)?.row_version }
           : { risk_no: riskNo, hazard: riskFactor, likelihood: Number(probability), impact: Number(severity) }),
       });
       const payload = {

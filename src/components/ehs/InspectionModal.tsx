@@ -60,7 +60,7 @@ export default function InspectionModal({ isOpen, onClose, onSubmit, onSave, ini
         method: initialData?.id ? 'PATCH' : 'POST',
         companyId: appUser?.company_code || undefined,
         body: JSON.stringify(initialData?.id
-          ? { inspected_on: inspectionDate, equipment_id: null, result: payloadResult }
+          ? { inspected_on: inspectionDate, equipment_id: null, result: payloadResult, row_version: (initialData as any)?.row_version }
           : { inspection_no: inspectionNo, inspected_on: inspectionDate, equipment_id: null, result: payloadResult }),
       });
       const payload = { inspection_no: inspectionNo, title, inspection_date: inspectionDate, inspection_type: inspectionType, target_area: targetArea, checklist, result, action_required_note: actionNote };

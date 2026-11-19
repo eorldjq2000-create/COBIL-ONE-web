@@ -46,7 +46,7 @@ export default function IncidentModal({ isOpen, onClose, onSubmit, onSave, initi
         method: initialData?.id ? 'PATCH' : 'POST',
         companyId: appUser?.company_code || undefined,
         body: JSON.stringify(initialData?.id
-          ? { equipment_id: null, occurred_at: occurredAt, severity: incidentType, description: `${title}: ${description}` }
+          ? { equipment_id: null, occurred_at: occurredAt, severity: incidentType, description: `${title}: ${description}`, row_version: (initialData as any)?.row_version }
           : { incident_no: incidentNo, equipment_id: null, occurred_at: occurredAt, severity: incidentType, description: `${title}: ${description}` }),
       });
       const payload = {
