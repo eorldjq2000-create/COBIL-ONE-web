@@ -8,7 +8,7 @@ owns:
   - src/app/api/companies/onboarding/route.test.ts
   - PLAN.md
   - REPORT.md
-owns_source: "클로드 조사(rebuild/pgr35-all eb0a3a1b). 가격 공지 라우트 src/app/api/billing/price-notices/[target]/route.ts:40 은 today=toKstDateString(new Date()) 이고 :45 에서 today < target 이어야 동의 창이 열린다. 시험 :50 target='2026-11-20' 이라 11-20 부터 AGREE(:108)·DECLINE(:135) 가 409. 온보딩 라우트 src/app/api/companies/onboarding/route.ts:46 nowMs=Date.now(), :62 생성일+60일(ONBOARDING_WINDOW_DAYS, src/lib/onboarding/steps.ts:4) 지나면 OUT_OF_WINDOW. 시험 :40 created_at='2026-09-20' 이라 11-19 부터 :70 visible 이 false. 두 파일만 단독 실행해도 3건 재현. 시계를 10일 앞당긴 전체 단위 시험(2049 파일)에서도 실제 날짜 실패는 이 두 파일뿐"
+owns_source: "클로드 조사(rebuild/pgr35-all eb0a3a1b). 가격 공지 라우트 src/app/api/billing/price-notices/[target]/route.ts:40 은 today=toKstDateString(new Date()) 이고 :45 에서 today 가 target 보다 앞이어야 동의 창이 열린다. 시험 :50 target='2026-11-20' 이라 11-20 부터 AGREE(:108)·DECLINE(:135) 가 409. 온보딩 라우트 src/app/api/companies/onboarding/route.ts:46 nowMs=Date.now(), :62 생성일+60일(ONBOARDING_WINDOW_DAYS, src/lib/onboarding/steps.ts:4) 지나면 OUT_OF_WINDOW. 시험 :40 created_at='2026-09-20' 이라 11-19 부터 :70 visible 이 false. 두 파일만 단독 실행해도 3건 재현. 시계를 10일 앞당긴 전체 단위 시험(2049 파일)에서도 실제 날짜 실패는 이 두 파일뿐"
 tests_checked:
   - "고치는 파일 자체가 시험이다. 라우트·steps.ts 는 바꾸지 않으므로 그것을 import 하는 다른 시험(src/lib/onboarding/steps.test.ts 등)은 영향 없음"
 verify: npx vitest run src/app/api/companies/onboarding/route.test.ts "src/app/api/billing/price-notices/[target]/route.test.ts" && npx tsc --noEmit -p . && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/lint-flat.mjs
