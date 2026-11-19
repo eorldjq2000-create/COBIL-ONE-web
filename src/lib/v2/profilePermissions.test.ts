@@ -95,4 +95,43 @@ describe('v2 권한 → 기존 화면 권한 요약', () => {
       canWriteLogistics: false,
     });
   });
+
+  it('manage 만으로는 주문 승인이 켜지지 않는다', () => {
+    const profile = companyProfileSchema.parse({
+      ...base,
+      permissions: [{ resource: 'sales_order', action: 'manage', scope: 'COMPANY', scopeId: null }],
+    });
+    expect(summarizePermissions(profile)).toMatchObject({
+      canApproveOrders: false,
+      canWriteSales: true,
+    });
+  });
+
+  it('create·write 만으로는 쓰기가 켜지지 않는다', () => {
+    const profile = companyProfileSchema.parse({
+      ...base,
+      permissions: [
+        { resource: 'sales_order', action: 'create', scope: 'COMPANY', scopeId: null },
+        { resource: 'journal_entry', action: 'write', scope: 'COMPANY', scopeId: null },
+      ],
+    });
+    expect(summarizePermissions(profile)).toMatchObject({
+      canWriteSales: false,
+      canWriteFinance: false,
+    });
+  });
+
+  it('권한 관리는 admin 이상만', () => {
+    const manageProfile = companyProfileSchema.parse({
+      ...base,
+      permissions: [{ resource: 'permission', action: 'manage', scope: 'COMPANY', scopeId: null }],
+    });
+    expect(summarizePermissions(manageProfile).canManagePermissions).toBe(false);
+
+    const adminProfile = companyProfileSchema.parse({
+      ...base,
+      permissions: [{ resource: 'permission', action: 'admin', scope: 'COMPANY', scopeId: null }],
+    });
+    expect(summarizePermissions(adminProfile).canManagePermissions).toBe(true);
+  });
 });

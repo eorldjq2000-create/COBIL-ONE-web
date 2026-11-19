@@ -16,6 +16,8 @@ export interface StaffUser {
   marketing_consent?: boolean;
   marketing_consent_date?: any;
   employee_id?: string;
+  member_id?: string | null;
+  row_version?: number;
 }
 
 export interface BranchTransfer {

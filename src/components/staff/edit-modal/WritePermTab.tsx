@@ -5,6 +5,8 @@ import { RankPermissionMatrix as MatrixType } from "@/utils/permissions"
 export const WRITE_MODULES = [
   { key: "canWriteFinance",    label: "재무/회계" },
   { key: "canWriteSales",      label: "영업/수주" },
+  { key: "canWritePurchase",   label: "구매/발주" },
+  { key: "canWriteLogistics",  label: "물류/출하" },
   { key: "canWriteProduction", label: "생산/MES" },
   { key: "canManageWarehouse", label: "창고/재고" },
   { key: "canApproveOrders",   label: "결재 승인" },

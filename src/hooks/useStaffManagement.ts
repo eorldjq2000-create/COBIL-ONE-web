@@ -10,6 +10,7 @@ import { StaffUser, BranchTransfer, PermTab, WorkType } from "./staff-management
 import { addBranchAction, renameBranchAction, deleteBranchAction, fetchBranchCodes } from "./staff-management/branchActions";
 import { requestTransferAction, acceptTransferAction, rejectTransferAction, changeBranchImmediateAction } from "./staff-management/transferActions";
 import { approveStaffAction, revokeStaffAction, toggleApproveAction, changeWorkTypeAction, changeRankAction, changeEmployeeIdAction } from "./staff-management/staffActions";
+import { useMemberPermissionsLoader, saveMemberPermissions, saveLegacyCustomPermissions, permissionSaveErrorMessage } from "./staff-management/memberPermissionsApi";
 
 export type { WorkType, StaffUser, PermTab };
 
@@ -20,9 +21,7 @@ export function useStaffManagement() {
   const [selectedPermissionsUser, setSelectedPermissionsUser] = useState<StaffUser | null>(null);
   const [customPermissions, setCustomPermissions] = useState<UserPermissions>({});
 
-  useEffect(() => {
-    setCustomPermissions({ ...(selectedPermissionsUser?.custom_permissions ?? {}) });
-  }, [selectedPermissionsUser]);
+  useMemberPermissionsLoader(selectedPermissionsUser, (me?.currentCompanyId ?? appUser?.company_id) ?? undefined, setCustomPermissions);
   const [birthDate, setBirthDate] = useState("");
   const [permTab, setPermTab] = useState<PermTab>("modules");
   const [isUpdatingPermissions, setIsUpdatingPermissions] = useState(false);
@@ -90,6 +89,7 @@ export function useStaffManagement() {
         marketing_consent: d.marketing_consent || false,
         marketing_consent_date: d.marketing_consent_date || null,
         employee_id: d.employee_no || d.employee_id || "",
+        member_id: d.member_id ?? null,
         row_version: d.row_version,
       })) as StaffUser[];
       usersData.sort((a, b) => (RankWeight[b.rank || "사원"] || 1) - (RankWeight[a.rank || "사원"] || 1));
@@ -116,25 +116,14 @@ export function useStaffManagement() {
     if (!selectedPermissionsUser || !appUser?.company_code) return;
     setIsUpdatingPermissions(true);
     try {
-      const res = await apiFetch(`/api/v2/r/employees/${selectedPermissionsUser.uid}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          custom_permissions: customPermissions,
-          row_version: (selectedPermissionsUser as any).row_version ?? 1,
-        }),
-      });
-      if (!res.ok) {
-        await callApi("/api/hr/staff", {
-          targetUid: selectedPermissionsUser.uid,
-          updates: { custom_permissions: customPermissions }
-        });
-      }
+      if (selectedPermissionsUser.member_id) await saveMemberPermissions(selectedPermissionsUser.member_id, (me?.currentCompanyId ?? appUser?.company_id) ?? undefined, customPermissions as Record<string, unknown>);
+      else await saveLegacyCustomPermissions(apiFetch, callApi, selectedPermissionsUser, customPermissions);
       toast.success("권한 변경 사항이 저장되었습니다.");
       setSelectedPermissionsUser(null);
       await loadEmployees();
     } catch (e) {
       console.error(e);
-      toast.error("저장 실패");
+      toast.error(permissionSaveErrorMessage(e));
     } finally {
       setIsUpdatingPermissions(false);
     }

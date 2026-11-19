@@ -4,7 +4,10 @@ import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Loader2, ShieldCheck } from "lucide-react";
 import { useApiClient } from "@/lib/apiClient";
+import { v2Fetch } from "@/lib/v2/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { StaffUser } from "@/hooks/useStaffManagement";
+import { memberPermissionsPath } from "@/hooks/staff-management/memberPermissionsApi";
 
 interface EffectivePermissionModalProps {
   user: StaffUser | null;
@@ -14,6 +17,8 @@ interface EffectivePermissionModalProps {
 const MODULE_LABELS: Record<string, string> = {
   canWriteFinance: "재무/회계",
   canWriteSales: "영업/수주",
+  canWritePurchase: "구매/발주",
+  canWriteLogistics: "물류/출하",
   canWriteProduction: "생산/MES",
   canManageWarehouse: "창고/재고",
   canApproveOrders: "결재 승인",
@@ -26,6 +31,7 @@ const SOURCE_LABELS: Record<string, string> = {
   legacy_threshold: "레거시 기본값",
   master: "최고관리자",
   tenant_mismatch: "소속 불일치",
+  server_grant: "부여된 권한",
 };
 
 interface PermResult {
@@ -36,6 +42,8 @@ interface PermResult {
 
 export function EffectivePermissionModal({ user, onClose }: EffectivePermissionModalProps) {
   const apiFetch = useApiClient();
+  const { appUser, me } = useAuth();
+  const companyId = (me?.currentCompanyId ?? appUser?.company_id) ?? undefined;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<PermResult[]>([]);
@@ -44,6 +52,33 @@ export function EffectivePermissionModal({ user, onClose }: EffectivePermissionM
     if (!user) return;
     setLoading(true);
     setError(null);
+
+    if (user.member_id) {
+      const controller = new AbortController();
+      v2Fetch<{ permissions?: Record<string, unknown> }>(
+        memberPermissionsPath(user.member_id),
+        { companyId, signal: controller.signal },
+      )
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          setPermissions(
+            Object.keys(MODULE_LABELS).map((moduleKey) => ({
+              moduleKey,
+              allowed: data.permissions?.[moduleKey] === true,
+              source: "server_grant",
+            })),
+          );
+        })
+        .catch((err: any) => {
+          if (controller.signal.aborted) return;
+          console.error("[EffectivePermissionModal] error:", err);
+          setError(err?.message || "실효 권한을 불러오지 못했습니다.");
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false);
+        });
+      return () => controller.abort();
+    }
 
     apiFetch(`/api/hr/staff/effective-permissions?targetUid=${user.uid}`)
       .then(async (res) => {
@@ -61,7 +96,7 @@ export function EffectivePermissionModal({ user, onClose }: EffectivePermissionM
         setError(err.message || "오류가 발생했습니다.");
       })
       .finally(() => setLoading(false));
-  }, [user, apiFetch]);
+  }, [user, apiFetch, companyId]);
 
   if (!user) return null;
 
