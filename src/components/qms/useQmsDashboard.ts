@@ -122,12 +122,13 @@ export function useQmsDashboard(callbacks: { onSpecSaved: () => void }) {
     }
   };
 
-  const handleReleaseHold = async (_lotId: string, holdId: string) => {
+  const handleReleaseHold = async (_lotId: string, holdId: string, rowVersion: number | string | undefined) => {
     try {
       await v2Mutate(`/api/v2/r/quality-holds/${holdId}`, {
         method: 'PATCH',
         body: JSON.stringify({
-          released_at: new Date().toISOString().slice(0, 10),
+          released_at: new Date().toISOString(),
+          row_version: rowVersion,
         }),
       });
       toast.success(t("LOT 보류 상태가 정상 해제되었습니다."));

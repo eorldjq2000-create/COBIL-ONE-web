@@ -137,6 +137,8 @@ describe('ApprovalFormManage (v2)', () => {
         '/api/v2/r/approval-definitions/def-custom-1/cancel',
         expect.objectContaining({ method: 'POST' })
       );
+      const cancelCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/approval-definitions/def-custom-1/cancel'));
+      expect(JSON.parse(String(cancelCall![1]?.body))).toEqual({ reason: '결재 양식 삭제' });
     });
   });
 

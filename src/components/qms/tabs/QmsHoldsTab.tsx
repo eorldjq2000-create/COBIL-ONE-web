@@ -15,7 +15,7 @@ export interface QmsHoldItem {
   ncr_id?: string | null;
   status?: string;
   released_at?: string | null;
-  row_version?: number;
+  row_version?: number | string;
   created_at?: string;
   item?: {
     itemName?: string;
@@ -33,7 +33,7 @@ export interface QmsHoldItem {
 interface QmsHoldsTabProps {
   holds?: QmsHoldItem[];
   ncrs?: any[];
-  onReleaseHold: (lotId: string, holdId: string) => void;
+  onReleaseHold: (lotId: string, holdId: string, rowVersion: number | string | undefined) => void;
   loadError?: boolean | 'forbidden' | 'unsubscribed';
 }
 
@@ -139,7 +139,7 @@ export function QmsHoldsTab({ holds, ncrs, onReleaseHold, loadError }: QmsHoldsT
                   </td>
                   <td className="p-3 text-right">
                     <button
-                      onClick={() => onReleaseHold(lotId, holdId)}
+                      onClick={() => onReleaseHold(lotId, holdId, h.row_version)}
                       disabled={!isHeld}
                       className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300 rounded text-xs font-bold transition inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
