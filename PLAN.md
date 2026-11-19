@@ -1,117 +1,164 @@
 ---
-intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
+intent: "PGR126-CRMDEPT: ① 범용 자원 경로에는 DELETE 처리가 없다(src/app/api/v2/r/[resource]/[id]/route.ts 는 GET·PATCH 만 내보낸다, 같은 폴더에 cancel·transition 하위 경로). 그런데 고객사 삭제(src/components/sales/frames/crm/CrmCustomersTab.tsx:47)와 리드 삭제(src/components/sales/frames/crm/CrmLeadsTab.tsx:63)가 DELETE 를 불러 항상 실패한다. 두 자원은 cancellable(src/server/resources/domains/master.ts:42, master2_crm.ts:60)이라 범용 취소(POST …/cancel, 본문 { reason } 1~500자 strict)로 바꾼다. ② 고객사 수정이 항상 400 이다 — CrmCustomerModal.tsx:104 가 수정 때도 party_code 를 보내는데 거래처 updateSchema(master.ts:28~37, strict)에 party_code 가 없고 row_version 도 없다. 목록 정규화 readCustomer(CrmCustomersTab.tsx:12~23)가 row_version 을 버려 모달까지 오지 않는다. ③ 부서 수정이 두 번째부터 409 다 — 부서 목록 매핑(src/components/staff/departments/useDepartments.ts:32~42)이 row_version 을 버려 useDepartmentActions.ts:81 이 항상 1 을 보낸다"
 risk: medium
-base: "13f9623d"
+base: b2e3f656
 owns:
-  - src/lib/portal/client/portalApi.ts
-  - src/lib/portal/client/portalApiDocs.ts
-  - src/lib/portal/client/types.ts
-  - src/app/[lang]/portal/shipments/page.tsx
-  - src/app/[lang]/portal/invoices/page.tsx
-  - src/app/[lang]/portal/orders/page.tsx
-  - src/lib/portal/client/portalApi.test.ts
-  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
-  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
-  - REPORT_PGR95-PORTALV2.md
-owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
+  - src/components/sales/frames/crm/CrmCustomersTab.tsx
+  - src/components/sales/frames/crm/CrmLeadsTab.tsx
+  - src/components/sales/frames/crm/CrmCustomerModal.tsx
+  - src/components/staff/departments/types.ts
+  - src/components/staff/departments/useDepartments.ts
+  - src/components/staff/departments/useDepartmentActions.ts
+  - src/components/sales/frames/crm/__tests__/crm_delete_edit.ui.test.tsx
+  - src/components/staff/__tests__/dept_row_version.ui.test.tsx
+  - PLAN.md
+  - REPORT.md
+owns_source: "클로드 조사(rebuild/pgr35-all b2e3f656). 범용 DELETE 호출부는 src grep \"method: ['\\\"]DELETE['\\\"]\" 의 /api/v2/r/ 4곳 — CertificationView.tsx:76 은 이미 cancel 을 먼저 부르고 실패 때만 DELETE 라 이 계약에서 뺀다, useClientPriceList.ts:55 는 기간·expected_rev 쿼리 형식이라 따로 조사한다. handleDelete 호출부: CrmCustomersTab.tsx 안의 삭제 버튼(title 삭제) 하나, CrmLeadsTab.tsx:155 하나. readCustomer 는 CrmCustomersTab.tsx:55 에서만 쓰이고, 수정 버튼(title 수정)이 정규화된 행을 CrmCustomerModal(CrmCustomersTab.tsx:131)의 customer 로 넘긴다. CrmCustomerModal 을 렌더하는 곳은 CrmCustomersTab 하나다. 범용 목록 행의 row_version 은 문자열이고 PGR124 로 범용 PATCH 가 문자열도 받는다. Department 타입(types.ts:3~13)을 쓰는 곳은 useDepartments·useDepartmentActions·DepartmentManagementSection 이고 필드 추가는 선택 필드라 다른 곳은 그대로 컴파일된다. 기존 시험 src/components/staff/__tests__/staffManagement.ui.test.tsx 는 부서 목록을 이름만 보고(:52~54, :101~107) 부서 삭제는 cancel 경로라 수정 없이 통과한다. CRM 세 화면을 렌더하는 기존 시험은 없다(src grep CrmCustomersTab·CrmLeadsTab·CrmCustomerModal --include=*.test.*). 화면 시험 설정 vitest.ui.config.mts:16 의 'src/components/**/__tests__/*.ui.test.tsx'"
 tests_checked:
-  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
+  - "src/components/staff/__tests__/staffManagement.ui.test.tsx 는 수정 없이 통과해야 한다"
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts src/components/sales/frames/crm/__tests__/crm_delete_edit.ui.test.tsx src/components/staff/__tests__/dept_row_version.ui.test.tsx src/components/staff/__tests__/staffManagement.ui.test.tsx && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/lint-flat.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs
 attempt: 1
 open:
   - none
 ---
 
-# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
+# PGR126-CRMDEPT — 고객사·리드 삭제를 취소 경로로, 고객사·부서 수정에 row_version 싣기
 
-## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
+이 계약의 커밋 명령: `git commit -m "PGR126-CRMDEPT: 고객사·리드 삭제를 범용 취소로 바꾸고, 고객사 수정은 party_code 대신 row_version 을, 부서 목록은 row_version 을 유지함"`
 
-- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
-- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
-- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
-- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
-- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
-  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
-  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
-  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
-  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
-- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
-- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
-- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
-- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
+## 할 일 (순서대로, 글자 그대로)
 
-## 할 일
+### §1 실패하는 시험 먼저
+아래 두 새 파일을 내용 그대로 만든다(한 글자도 바꾸지 마라). 그 뒤 `npx vitest run -c vitest.ui.config.mts src/components/sales/frames/crm/__tests__/crm_delete_edit.ui.test.tsx src/components/staff/__tests__/dept_row_version.ui.test.tsx` 를 포그라운드로 돌려 실패하는 시험 이름과 실패한 단언(expected/received)을 REPORT.md 의 "## 고치기 전" 절에 적는다. 기대: 5개 모두 실패.
 
-### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+새 파일 `src/components/sales/frames/crm/__tests__/crm_delete_edit.ui.test.tsx`:
+```tsx
+// @vitest-environment jsdom
+import React from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
+vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ t: (k: string) => k }) }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ appUser: { role: 'master' } }) }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock('@/lib/v2/client', () => ({ v2Mutate: vi.fn(async () => ({})) }));
+vi.mock('@/lib/v2/authFetch', () => ({ v2AuthFetch: vi.fn() }));
 
-- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
-- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
-- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
-- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
-- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
-- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
+import { v2Mutate } from '@/lib/v2/client';
+import { CrmCustomersTab } from '../CrmCustomersTab';
+import { CrmLeadsTab } from '../CrmLeadsTab';
 
-### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
+const customerRow = { id: 'p-1', party_code: 'PT-1', legal_name: '(주)가나', tax_number: '1234567890', row_version: '2' };
 
-- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
-- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
-- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
-- 바로 아래에 페이지 URL 도우미를 둔다:
-  ```ts
-  export const PORTAL_PAGE_SIZE = 20;
-  export function portalPageUrl(base: string, page: number): string {
-    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
-  }
-  ```
-  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
+beforeEach(() => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+});
+afterEach(() => {
+  cleanup();
+  vi.mocked(v2Mutate).mockClear();
+  vi.restoreAllMocks();
+});
 
-### §2 주문 도우미 — portalApi.ts:138-157
+describe('PGR126 CRM 삭제·수정', () => {
+  it('고객사 삭제는 범용 취소 경로에 사유를 보낸다', async () => {
+    render(<CrmCustomersTab customers={[customerRow]} canWrite onRefresh={vi.fn()} />);
+    fireEvent.click(screen.getByTitle('삭제'));
+    await waitFor(() => expect(v2Mutate).toHaveBeenCalledTimes(1));
+    expect(v2Mutate).toHaveBeenCalledWith('/api/v2/r/parties/p-1/cancel', { method: 'POST', body: JSON.stringify({ reason: '고객사 삭제' }) });
+  });
 
-- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
-- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
+  it('고객사 수정은 party_code 없이 목록 행의 row_version 을 보낸다', async () => {
+    render(<CrmCustomersTab customers={[customerRow]} canWrite onRefresh={vi.fn()} />);
+    fireEvent.click(screen.getByTitle('수정'));
+    fireEvent.click(await screen.findByRole('button', { name: '저장' }));
+    await waitFor(() => expect(v2Mutate).toHaveBeenCalledTimes(1));
+    const [url, init] = vi.mocked(v2Mutate).mock.calls[0] as unknown as [string, { method: string; body: string }];
+    expect(url).toBe('/api/v2/r/parties/p-1');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body)).toEqual({ row_version: '2', legal_name: '(주)가나', trade_name: '(주)가나', tax_number: '1234567890' });
+  });
 
-### §3 옛 경로 도우미 v2 로
+  it('리드 삭제는 범용 취소 경로에 사유를 보낸다', async () => {
+    render(
+      <CrmLeadsTab
+        leads={[{ id: 'lead-1', lead_number: 'L-1', company_name: '가나상사', contact_name: '홍길동', status: 'NEW' }]}
+        canWrite
+        onRefresh={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    await waitFor(() => expect(v2Mutate).toHaveBeenCalledTimes(1));
+    expect(v2Mutate).toHaveBeenCalledWith('/api/v2/r/crm-leads/lead-1/cancel', { method: 'POST', body: JSON.stringify({ reason: '리드 삭제' }) });
+  });
+});
+```
 
-- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
-- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
+새 파일 `src/components/staff/__tests__/dept_row_version.ui.test.tsx`:
+```tsx
+// @vitest-environment jsdom
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-### §4 타입 — src/lib/portal/client/types.ts
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-- :60 `as_of: string;` → `as_of?: string;`
-- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
+import { useDepartments } from '@/components/staff/departments/useDepartments';
+import { useDepartmentActions } from '@/components/staff/departments/useDepartmentActions';
 
-### §5 세 화면 — 같은 모양으로 바꾼다
+afterEach(() => cleanup());
 
-각 화면에서:
-- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
-- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
-- 첫 로드 `useEffect` 는 `loadX(0)`.
-- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
-- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
-- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
-- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
-- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
-### §6 기존 시험 입력 맞추기
+describe('PGR126 부서 row_version', () => {
+  it('부서 목록은 응답의 row_version 을 버리지 않는다', async () => {
+    const apiFetch = vi.fn(async () => json({ rows: [{ id: 'dept-001', name: '개발부', row_version: '3' }], total: 1, limit: 200, offset: 0 }));
+    const { result } = renderHook(() => useDepartments({ appUser: { company_code: 'C1', role: 'master' } as any, companyBranches: ['본사'], apiFetch }));
+    await waitFor(() => expect(result.current.departments).toHaveLength(1));
+    expect(result.current.departments[0].row_version).toBe('3');
+  });
 
-- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
-- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
-- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
-- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
-- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
+  it('부서 수정은 행의 row_version 을 그대로 보낸다', async () => {
+    const apiFetch = vi.fn(async () => json({ id: 'dept-001', row_version: '4' }));
+    const { result } = renderHook(() =>
+      useDepartmentActions({
+        apiFetch,
+        formValues: { branch: '', deptName: '개발2부', headUid: '', executiveUid: '', allowedModules: [] },
+        setEditingDept: vi.fn(), setIsSubmitting: vi.fn(), setSelectedDeptForMembers: vi.fn(), setShowCreateModal: vi.fn(), t: (k: string) => k,
+      })
+    );
+    await act(async () => {
+      await result.current.handleUpdateDepartment({ preventDefault: vi.fn() } as any, { id: 'dept-001', dept_name: '개발부', branch: '', head_uid: null, member_uids: [], row_version: '3' });
+    });
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = apiFetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v2/r/departments/dept-001');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(String(init.body))).toEqual({ name: '개발2부', head_member_id: null, row_version: '3' });
+  });
+});
+```
 
-### §7 보고서·커밋
+### §2 고칠 줄 (바꿀 줄만, 나머지는 그대로)
+줄 번호는 base b2e3f656 기준이다. 각 항목은 "파일:줄 의 찾을 줄 → 바꿀 줄" 이다. 한 줄을 두 줄로 늘리는 항목은 찾을 줄을 그대로 두고 그 바로 아래에 한 줄을 넣는다.
 
-REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
+1. src/components/sales/frames/crm/CrmCustomersTab.tsx:21 `    status: c.status || "ACTIVE",` 는 그대로 두고 그 바로 아래(:22 `  };` 위)에 `    row_version: c.row_version,` 한 줄을 넣는다.
+2. src/components/sales/frames/crm/CrmCustomersTab.tsx:47 `      await v2Mutate(`/api/v2/r/parties/${id}`, { method: "DELETE" });` → `      await v2Mutate(`/api/v2/r/parties/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason: "고객사 삭제" }) });`
+3. src/components/sales/frames/crm/CrmLeadsTab.tsx:63 `      await v2Mutate(`/api/v2/r/crm-leads/${leadId}`, { method: "DELETE" });` → `      await v2Mutate(`/api/v2/r/crm-leads/${leadId}/cancel`, { method: "POST", body: JSON.stringify({ reason: "리드 삭제" }) });`
+4. src/components/sales/frames/crm/CrmCustomerModal.tsx:104 `          party_code: partyCode,` → `          ...(isEdit ? { row_version: customer.row_version } : { party_code: partyCode }),`
+5. src/components/staff/departments/types.ts:12 `  created_at?: string` 는 그대로 두고 그 바로 아래(:13 `}` 위)에 `  row_version?: number | string` 한 줄을 넣는다.
+6. src/components/staff/departments/useDepartments.ts:41 `              created_at: document.created_at,` 는 그대로 두고 그 바로 아래(:42 `            }))` 위)에 `              row_version: document.row_version,` 한 줄을 넣는다.
+7. src/components/staff/departments/useDepartmentActions.ts:81 `          row_version: (editingDept as any).row_version ?? 1,` → `          row_version: editingDept.row_version,`
+
+### §3 verify 를 포그라운드로 돌려 exit 0 확인 후 커밋
+verify 를 백그라운드로 띄우지 마라. exit 0 이면:
+`git add src/components/sales/frames/crm/CrmCustomersTab.tsx src/components/sales/frames/crm/CrmLeadsTab.tsx src/components/sales/frames/crm/CrmCustomerModal.tsx src/components/staff/departments/types.ts src/components/staff/departments/useDepartments.ts src/components/staff/departments/useDepartmentActions.ts src/components/sales/frames/crm/__tests__/crm_delete_edit.ui.test.tsx src/components/staff/__tests__/dept_row_version.ui.test.tsx`
+그 다음 맨 위 "이 계약의 커밋 명령" 줄을 그대로 실행한다. REPORT.md 에 "## 고친 뒤" 절을 덧붙여 verify 출력 마지막 25줄과 두 새 시험 파일의 통과 수(5/5 기대)를 적는다. REPORT.md 는 커밋하지 마라.
+
+## 허용
+- §1 두 새 시험 파일, §2 의 일곱 곳, verify 실행, 커밋, REPORT.md 작성.
 
 ## 금지
-
-- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
-- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
-- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
-- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
-- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
-- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
-- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
+- 시험 내용 바꾸기 금지 — §1 새 시험 밖에서 기대값·단언(toBe·toEqual·toContain)을 고치거나 지우거나 skip 하지 마라. src/components/staff/__tests__/staffManagement.ui.test.tsx:1 수정 금지. 고친 뒤에도 실패하면 출력을 REPORT.md 에 적고 멈춘다.
+- row_version 을 1 로 하드코딩하거나 `?? 1`·`|| 1` 기본값을 넣지 마라(행 값을 그대로 넘긴다). 수정 본문에 party_code 를 남기지 마라. 등록(POST) 본문의 party_code 는 그대로 둔다.
+- 서버 파일 수정 금지 — src/app/api/v2/r/[resource]/[id]/route.ts:62 에 DELETE 를 더하지 마라. src/server/resources/domains/master.ts:28~37 updateSchema 를 넓히지 마라(party_code 를 더하지 마라).
+- src/components/certifications/CertificationView.tsx:76 과 src/hooks/sales/useClientPriceList.ts:55 수정 금지(이 계약 범위 밖). CrmLeadsTab.tsx:19~35 의 상태 변경(handleStatusChange) 수정 금지(사장님 결정 대기). CrmCustomerModal.tsx:100 partyCode 계산 줄과 :105~107 수정 금지.
+- 마이그레이션 추가 금지. --no-verify 금지. owns 밖 파일 수정 금지.
