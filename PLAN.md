@@ -15,6 +15,7 @@ owns:
   - src/server/members/access.ts
   - src/app/api/v2/members/[memberId]/access/route.ts
   - tests/pg/pgr106_member_access.test.ts
+  - REPORT_PGR105-MEMBERPERM.md
 owns_source: "클로드 설계(A:/lanes/_drafts/PGR103-STAFFPERM/DESIGN_DRAFT.md 의 권한 키 계산 규칙과 1·2차 적대 검수 반영 절) + Sonnet 전수 조사 2건(화면 표 자원 이름 대조, 서버 권한 검사 쌍 전수). 새 서버 파일 4개, 새 라우트 2개(권한·접근), 라우트 모듈 표 1줄, 화면 권한 타입·요약 표 정정, 각 시험."
 tests_checked:
   - "UserPermissions 키를 전수로 쓰는 곳: src/lib/v2/profilePermissions.ts:5 (Record<Exclude<keyof UserPermissions,'allowedBranches'>> — 새 키 2개를 표에 넣어야 tsc 통과). 그 밖의 keyof UserPermissions 사용처(src/components/PermissionGuard.tsx:11, src/components/common/RoleGuard.tsx:12, src/app/[lang]/dashboard/components/dashboardTypes.ts:9, src/app/api/scm/route.ts:65, src/app/api/sync/universal/route.ts:67, src/app/api/hr/staff/effective-permissions/route.ts:50, src/app/api/hr/departments/createUpdateDept.ts:26)는 선택 키 추가에 영향 없음 — tsc 로 확인. routeModuleMap 을 쓰는 시험 src/server/modules/routeModuleMap.test.ts·routeModuleMap.registered.test.ts·moduleGate.test.ts 는 verify 에 넣는다."
