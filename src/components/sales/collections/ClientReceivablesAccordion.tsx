@@ -7,6 +7,7 @@ import { usePagination } from "@/hooks/usePagination";
 import Pagination from "@/components/common/Pagination";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { v2Fetch } from "@/lib/v2/client";
+import { toReceivableEntries } from "./receivableEntries";
 
 interface LedgerEntry {
   occurred_at: string;
@@ -24,15 +25,7 @@ function ClientLedgerDetail({ clientId }: { clientId: string }) {
     queryKey: ['sales_receivables_entries', clientId],
     queryFn: async () => {
       const res = await v2Fetch<any>(`/api/v2/r/sales-orders?party_id=${encodeURIComponent(clientId)}`).catch(() => ({ rows: [] }));
-      const rows = res?.rows || [];
-      return rows.map((r: any) => ({
-        occurred_at: r.created_at || new Date().toISOString(),
-        type: 'SALE' as const,
-        amount: Number(r.total_amount || 0),
-        ref_type: 'SALES_ORDER',
-        ref_id: r.document_no || r.id,
-        balance: Number(r.total_amount || 0),
-      })) as LedgerEntry[];
+      return toReceivableEntries(res?.rows || []) as LedgerEntry[];
     },
     staleTime: 30 * 1000,
   });

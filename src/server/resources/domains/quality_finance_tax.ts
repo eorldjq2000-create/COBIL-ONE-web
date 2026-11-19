@@ -23,7 +23,7 @@ export const taxResources: ResourceDef[] = [
       modification_reason: text.nullable().optional(),
     }).strict(),
     hiddenColumns: ['legal_snapshot'],
-    listColumns: ['document_no', 'supplier_party_id', 'customer_party_id', 'issue_date', 'supply_amount_krw', 'tax_amount_krw', 'status', 'approval_no'],
+    listColumns: ['document_no', 'supplier_party_id', 'customer_party_id', 'issue_date', 'supply_amount_krw', 'tax_amount_krw', 'status', 'approval_no', 'vat_direction', 'counterparty_company_name'],
     filters: ['supplier_party_id', 'customer_party_id', 'original_invoice_id', 'status', 'issue_date'],
     documentType: 'TI',
     docDateColumn: 'issue_date',
