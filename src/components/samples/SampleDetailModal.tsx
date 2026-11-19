@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Truck, Check, Ban, AlertCircle, RotateCcw } from 'lucide-react';
+import { X, Truck, Check, Ban, AlertCircle, RotateCcw, Send } from 'lucide-react';
 import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { v2Mutate } from '@/lib/v2/client';
@@ -23,14 +23,13 @@ export default function SampleDetailModal({ sample, isOpen, onClose, onStatusCha
 
   if (!isOpen || !sample) return null;
 
-  const handleAction = async (toStatus: 'SHIPPED' | 'RETURNED' | 'CLOSED', result?: 'ACCEPTED' | 'REJECTED') => {
+  const handleAction = async (toStatus: 'REQUESTED' | 'SHIPPED' | 'RETURNED' | 'CLOSED', result?: 'ACCEPTED' | 'REJECTED') => {
     setIsProcessing(true);
     setErrorMsg('');
     try {
-      await v2Mutate(`/api/v2/r/sample-requests/${sample.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: toStatus, memo: result ? `Result: ${result}` : undefined }),
-      });
+      const path = `/api/v2/r/sample-requests/${sample.id}`;
+      const row = await v2Mutate<{ row_version?: number | string }>(`${path}/transition`, { method: 'POST', body: JSON.stringify({ from: sample.status, to: toStatus }) });
+      if (result) await v2Mutate(path, { method: 'PATCH', body: JSON.stringify({ memo: `Result: ${result}`, row_version: row.row_version }) });
       onStatusChanged();
       onClose();
     } catch {
@@ -129,6 +128,17 @@ export default function SampleDetailModal({ sample, isOpen, onClose, onStatusCha
               {sample.status === 'CLOSED' ? t('종료') : t('상태 변경')}
             </span>
             <div className="flex gap-2">
+              {sample.status === 'DRAFT' && (
+                <button
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={() => handleAction('REQUESTED')}
+                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg inline-flex items-center gap-1 font-medium"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {t('샘플 요청')}
+                </button>
+              )}
               {sample.status === 'REQUESTED' && (
                 <button
                   type="button"

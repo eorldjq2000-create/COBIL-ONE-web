@@ -12,6 +12,14 @@ interface SampleStatusBadgeProps {
 export default function SampleStatusBadge({ status, result }: SampleStatusBadgeProps) {
   const { t } = useLanguage();
 
+  if (status === 'DRAFT') {
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-neutral-100 text-neutral-700 border border-neutral-300 dark:bg-neutral-800 dark:text-neutral-300 dark:border-neutral-700">
+        {t('작성')}
+      </span>
+    );
+  }
+
   if (status === 'REQUESTED') {
     return (
       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800">
