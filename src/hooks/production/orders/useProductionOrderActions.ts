@@ -156,14 +156,14 @@ export function useProductionOrderActions({
     setProcessingOrderId(order.id);
     try {
       const method = 'POST', path = `/api/v2/r/production-orders/${encodeURIComponent(order.id)}/transition`;
-      const body = JSON.stringify({ action: 'start', status: 'IN_PROGRESS' });
+      const body = JSON.stringify({ from: 'PLANNED', to: 'IN_PROGRESS' });
       const sig = JSON.stringify([method, path, body]);
       if (!statusIdemRef.current || statusIdemRef.current.sig !== sig) {
         statusIdemRef.current = { sig, key: crypto.randomUUID() };
       }
 
       const res = await apiFetch(path, { method, headers: { 'Content-Type': 'application/json', 'x-company-id': cc, 'Idempotency-Key': statusIdemRef.current.key }, body });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || '상태 변경 실패'); }
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error?.message || '상태 변경 실패'); }
       statusIdemRef.current = null;
       toast.success('생산이 시작되었습니다.');
       await loadAll();

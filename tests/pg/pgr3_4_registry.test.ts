@@ -25,6 +25,10 @@ const STATE_LABELS: Record<number, Record<string, string[]>> = {
 };
 // 지도 11절 "실패 시 `FAILED` 후 재실행" 은 화살표 표기가 아니라 시험의 예외로 둔다(REPORT 에 근거 기재).
 const EXTRA_EDGES: Record<number, string[]> = { 11: ['RUNNING>FAILED', 'FAILED>RUNNING'] };
+// 표 단위 예외(값은 정렬된 전체 간선): PGR123 이 생산오더에 PLANNED>IN_PROGRESS 를 더하고 범용 IN_PROGRESS>COMPLETED 를 뺐다(완료는 전용 경로만).
+const TABLE_EDGES: Record<string, string[]> = {
+  production_order: ['IN_PROGRESS>CANCELLED', 'PLANNED>IN_PROGRESS', 'PLANNED>RELEASED', 'RELEASED>IN_PROGRESS'],
+};
 
 const mapText = fs.readFileSync(
   path.resolve(__dirname, '../../docs/design/pg-rebuild/01_domain_map.md'), 'utf8'
@@ -159,7 +163,7 @@ describe('PGR3-4 등록 전수 검사', () => {
         expect(want.size, `지도 ${no}절 ${label}`).toBeGreaterThan(0);
         for (const t of tables) {
           labeled.add(t);
-          expect([...resEdges(byTable.get(t)!.transitions)].sort(), t).toEqual([...want].sort());
+          expect([...resEdges(byTable.get(t)!.transitions)].sort(), t).toEqual([...(TABLE_EDGES[t] ?? want)].sort());
         }
       }
     }
