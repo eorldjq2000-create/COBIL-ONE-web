@@ -6,14 +6,17 @@ owns:
   - src/components/samples/SampleDetailModal.tsx
   - src/components/samples/SampleStatusBadge.tsx
   - src/lib/sales/samples/types.ts
+  - src/lib/sales/samples/transitions.ts
   - src/components/samples/__tests__/sample_flow.ui.test.tsx
   - PLAN.md
   - REPORT.md
 owns_source: "클로드 조사(rebuild/pgr35-all b2e3f656). 전이 경로 src/app/api/v2/r/[resource]/[id]/transition/route.ts 는 전이 뒤 행 전체(sql.ts RETURNING *, row_version 포함)를 돌려주고 v2Mutate(src/lib/v2/client.ts:134)는 그 본문을 그대로 반환하며 Idempotency-Key 를 자동으로 붙인다. SampleStatus(src/lib/sales/samples/types.ts:1)를 쓰는 곳은 page.tsx:7·19·32, SampleStatusBadge.tsx:5·8, SampleListTable.tsx:90, src/lib/sales/samples/costs.ts:55~62 이고 모두 비교·표시만 해서 DRAFT 를 더해도 타입 오류가 없다. 기존 시험 src/components/samples/sampleComponents.test.ts 와 src/app/api/sales/samples/route.test.ts 는 이 세 파일의 상태 변경 경로를 보지 않는다. 회수(SHIPPED→RETURNED)는 서버 전이에 없어 계속 거부된다(사장님 결정 목록 — 이 계약에서 버튼을 지우지 않는다). 결과(ACCEPTED·REJECTED)를 목록에서 읽어 보이는 매핑(page.tsx:28~35)은 이 계약 밖이다"
 tests_checked:
   - "src/components/samples/sampleComponents.test.ts 는 수정 없이 통과해야 한다"
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts src/components/samples/__tests__/sample_flow.ui.test.tsx && npx vitest run src/components/samples/sampleComponents.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/lint-flat.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs
-attempt: 1
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts src/components/samples/__tests__/sample_flow.ui.test.tsx && npx vitest run src/components/samples/sampleComponents.test.ts src/lib/sales/samples/transitions.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/lint-flat.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs
+attempt: 2
+prior_failure:
+  - "1차(11-20 06:4x)는 §1·§2 항목 1~6 을 계약 그대로 작업 트리에 넣었으나(클로드가 diff 대조로 확인) tsc 가 src/lib/sales/samples/transitions.ts(19,14) TS2741 'DRAFT' 누락으로 실패했고, owns 밖이라 올바르게 멈췄다. 클로드 조사 누락이다. 이번에는 transitions.ts 를 owns 에 넣고 §2 항목 7 로 한 줄만 더한다. 작업 트리에 이미 있는 항목 1~6 과 §1 시험 파일은 다시 만들지 말고 git diff 로 있는지만 확인한다"
 open:
   - none
 ---
@@ -133,17 +136,20 @@ describe('PGR128 샘플 상태 변경', () => {
                 </button>
               )}
 ```
+7. src/lib/sales/samples/transitions.ts:20 `  REQUESTED: ['SHIPPED', 'CLOSED'],` 줄 바로 위에 `  DRAFT: ['REQUESTED'],` 한 줄을 넣는다(이 파일의 다른 줄은 그대로). 이 표를 단언하는 src/lib/sales/samples/transitions.test.ts:44~47 은 DRAFT 를 보지 않아 수정 없이 통과해야 한다.
+
+**2차 시작 방법**: 작업 트리에 §1 시험 파일과 §2 항목 1~6 이 이미 들어가 있다(1차 결과, 커밋 안 됨). `git diff --stat` 로 SampleDetailModal.tsx·SampleStatusBadge.tsx·types.ts 세 파일 변경과 `src/components/samples/__tests__/sample_flow.ui.test.tsx` 존재만 확인하고 다시 고치지 마라. 항목 7 만 넣고 §3 으로 간다. REPORT.md 는 "## 2차" 절을 덧붙여 쓴다.
 
 ### §3 verify 를 포그라운드로 돌려 exit 0 확인 후 커밋
 verify 를 백그라운드로 띄우지 마라. exit 0 이면:
-`git add src/components/samples/SampleDetailModal.tsx src/components/samples/SampleStatusBadge.tsx src/lib/sales/samples/types.ts src/components/samples/__tests__/sample_flow.ui.test.tsx`
+`git add src/components/samples/SampleDetailModal.tsx src/components/samples/SampleStatusBadge.tsx src/lib/sales/samples/types.ts src/lib/sales/samples/transitions.ts src/components/samples/__tests__/sample_flow.ui.test.tsx`
 그 다음 맨 위 "이 계약의 커밋 명령" 줄을 그대로 실행한다. REPORT.md 에 "## 고친 뒤" 절을 덧붙여 verify 출력 마지막 25줄과 새 시험 파일의 통과 수(5/5 기대)를 적는다. REPORT.md 는 커밋하지 마라.
 
 ## 허용
-- §1 새 시험 파일, §2 의 항목 1~6, verify 실행, 커밋, REPORT.md 작성.
+- §1 새 시험 파일, §2 의 항목 1~7, verify 실행, 커밋, REPORT.md 작성.
 
 ## 금지
-- 시험 내용 바꾸기 금지 — §1 새 시험 밖에서 기대값·단언(toBe·toEqual·toContain)을 고치거나 지우거나 skip 하지 마라. src/components/samples/sampleComponents.test.ts:1 수정 금지. 고친 뒤에도 실패하면 출력을 REPORT.md 에 적고 멈춘다.
+- 시험 내용 바꾸기 금지 — §1 새 시험 밖에서 기대값·단언(toBe·toEqual·toContain)을 고치거나 지우거나 skip 하지 마라. src/components/samples/sampleComponents.test.ts:1 과 src/lib/sales/samples/transitions.test.ts:1 수정 금지. 고친 뒤에도 실패하면 출력을 REPORT.md 에 적고 멈춘다.
 - row_version 을 1 로 하드코딩하거나 `?? 1`·`|| 1` 기본값을 넣지 마라. 결과 메모 PATCH 에 status 키를 넣지 마라.
 - 회수 버튼(SampleDetailModal.tsx:143~153)과 확인·반려 버튼의 표시 조건(:154)을 지우거나 바꾸지 마라(회수 전이는 사장님 결정 대기).
 - 서버 파일(src/server/resources/domains/sales_purchase_sales.ts:137~171, src/app/api/v2/r/[resource]/[id]/transition/route.ts:1) 수정 금지. src/app/[lang]/sales/samples/page.tsx:1 와 src/lib/sales/samples/costs.ts:1 수정 금지.
