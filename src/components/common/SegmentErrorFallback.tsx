@@ -27,7 +27,7 @@ export function SegmentErrorFallback({ error, reset, title }: SegmentErrorProps)
         <p className="text-sm font-mono text-red-600 dark:text-red-400 break-all whitespace-pre-wrap">
           {error.message || "알 수 없는 오류가 발생했습니다."}
         </p>
-        {error.stack && (
+        {process.env.NODE_ENV !== "production" && error.stack && (
           <details className="mt-4">
             <summary className="cursor-pointer text-sm text-gray-500 hover:text-gray-700">
               {t("오류 상세 보기")}
