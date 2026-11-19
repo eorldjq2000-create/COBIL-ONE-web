@@ -24,7 +24,7 @@ export async function billRentalContract(
   const contractRes = await client.query(
     `SELECT id, contract_no, status, starts_on, ends_on, billing_cycle, periodic_amount_krw
      FROM app.rental_contract
-     WHERE id = $1::uuid AND company_id = $2::uuid
+     WHERE id = $1::uuid AND company_id = $2::uuid AND cancelled_at IS NULL
      FOR UPDATE`,
     [contractId, companyId]
   );
@@ -118,7 +118,7 @@ export async function depositRentalContract(
   // 1. 계약 유효성 및 회사 격리 검증 (타사 계약 시 404 NOT_FOUND)
   const contractRes = await client.query(
     `SELECT id, status FROM app.rental_contract
-     WHERE id = $1::uuid AND company_id = $2::uuid
+     WHERE id = $1::uuid AND company_id = $2::uuid AND cancelled_at IS NULL
      FOR UPDATE`,
     [contractId, companyId]
   );

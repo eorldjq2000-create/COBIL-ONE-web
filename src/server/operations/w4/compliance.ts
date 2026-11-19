@@ -41,7 +41,7 @@ export async function getComplianceReport(
     `SELECT status, (due_at < clock_timestamp() AND status != 'COMPLETED') as is_overdue,
             count(*) as count
      FROM app.privacy_request
-     WHERE company_id = $1
+     WHERE company_id = $1 AND cancelled_at IS NULL
      GROUP BY status, is_overdue`,
     [companyId]
   );
