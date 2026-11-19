@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { POST } from './route';
 import { NextRequest } from 'next/server';
 
@@ -52,6 +52,13 @@ describe('POST /api/billing/price-notices/[target]', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // 시계 고정: 대상일 10일 전(KST). 고정 날짜 픽스처가 실제 날짜를 지나며 깨지던 결함(11-20 push 3차 coverage)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-10T00:00:00+09:00'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('미인증 401', async () => {
@@ -88,6 +95,25 @@ describe('POST /api/billing/price-notices/[target]', () => {
     });
     const res = await POST(req, targetParams);
     expect(res.status).toBe(409);
+    expect(mockNoticeUpdate).not.toHaveBeenCalled();
+    expect(mockCompanyUpdate).not.toHaveBeenCalled();
+  });
+
+  it('대상일 당일(오늘 == target)이면 PENDING 이어도 409 CONSENT_WINDOW_CLOSED 및 쓰기 0건', async () => {
+    vi.setSystemTime(new Date('2026-11-20T09:00:00+09:00'));
+    mockVerifyUser.mockResolvedValueOnce({ uid: 'u_master', userData: { role: 'master', company_code: 'c1' } });
+    mockNoticeGet.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ status: 'PENDING', sent_on: '2020-01-01', target_charge_on: target }),
+    });
+    const req = new NextRequest(`http://localhost/api/billing/price-notices/${target}`, {
+      method: 'POST',
+      body: JSON.stringify({ decision: 'AGREE' }),
+    });
+    const res = await POST(req, targetParams);
+    const json = await res.json();
+    expect(res.status).toBe(409);
+    expect(json.error).toBe('CONSENT_WINDOW_CLOSED');
     expect(mockNoticeUpdate).not.toHaveBeenCalled();
     expect(mockCompanyUpdate).not.toHaveBeenCalled();
   });

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
@@ -42,6 +42,13 @@ describe('/api/companies/onboarding', () => {
       onboarding: {},
     };
     mocks.runAllDetectors.mockResolvedValue({});
+    // 시계 고정: 생성일(2026-09-20) 11일 뒤 — 60일 표시 창 안. 실제 날짜가 창을 지나며 깨지던 결함(11-20 push 3차 coverage)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-01T00:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   describe('GET', () => {
@@ -68,6 +75,18 @@ describe('/api/companies/onboarding', () => {
       const json = await res.json();
       expect(json.success).toBe(true);
       expect(json.visible).toBe(true);
+      expect(mocks.update).toHaveBeenCalledTimes(0);
+      expect(mocks.set).toHaveBeenCalledTimes(0);
+    });
+
+    it('생성 60일이 지나면 OUT_OF_WINDOW 로 숨기고 쓰기 0건', async () => {
+      vi.setSystemTime(new Date('2026-11-20T00:00:00Z'));
+      mocks.verifyUser.mockResolvedValue({ userData: { company_code: 'COMP-1', role: 'master' } });
+      const res = await GET(new NextRequest('http://localhost/api/companies/onboarding'));
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.visible).toBe(false);
+      expect(json.reason).toBe('OUT_OF_WINDOW');
       expect(mocks.update).toHaveBeenCalledTimes(0);
       expect(mocks.set).toHaveBeenCalledTimes(0);
     });
