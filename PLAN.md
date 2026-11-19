@@ -15,7 +15,7 @@ owns_source: "클로드 조사(rebuild/pgr35-all c7096abf) + sonnet 조사. requ
 tests_checked:
   - "tests/pg/w4_i_http.test.ts·w4_i_atomicity.test.ts·w4_i_inventory.test.ts·w4_i_scope.test.ts 는 ISSUED 발주로 입고하므로 수정 없이 통과해야 한다"
   - "src/hooks/useOrdersBranchScope.test.ts 는 usePurchaseOrders 의 목록 URL 만 보므로 수정 없이 통과해야 한다"
-verify: npx tsc --noEmit -p . && npx vitest run src/hooks/usePurchaseOrders.close.test.ts src/hooks/useOrdersBranchScope.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pgr122_cancelled_po_receipt.test.ts tests/pg/w4_i_http.test.ts tests/pg/w4_i_atomicity.test.ts tests/pg/w4_i_inventory.test.ts tests/pg/w4_i_scope.test.ts tests/pg/w4_p_http.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/lint-flat.mjs
+verify: npx tsc --noEmit -p . && npx vitest run src/hooks/usePurchaseOrders.close.test.ts src/hooks/useOrdersBranchScope.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pgr122_cancelled_po_receipt.test.ts tests/pg/w4_i_http.test.ts tests/pg/w4_i_atomicity.test.ts tests/pg/w4_i_inventory.test.ts tests/pg/w4_i_scope.test.ts tests/pg/w4_p_http.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/lint-flat.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs
 attempt: 1
 open:
   - none
