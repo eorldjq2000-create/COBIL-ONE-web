@@ -114,39 +114,16 @@ export default function EhsPage() {
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
-  const writeHeaders = () => ({
-    'Content-Type': 'application/json',
-    'Idempotency-Key': crypto.randomUUID(),
-    ...((appUser?.company_code || appUser?.company_id) ? { 'x-company-id': appUser?.company_code || appUser?.company_id || '' } : {}),
-  });
+  // PGR127: 저장·서명은 각 모달이 범용 자원 경로로 한다(row_version 포함). 페이지는 목록만 다시 읽는다.
+  const handleSaveRisk = async () => { await fetchAll(); };
 
-  const handleSaveRisk = async (data: any) => {
-    const url = selectedRisk ? `/api/v2/r/ehs-risks/${selectedRisk.id}` : '/api/v2/r/ehs-risks';
-    await v2AuthFetch(url, { method: selectedRisk ? 'PATCH' : 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
-    await fetchAll();
-  };
+  const handleSaveInspection = async () => { await fetchAll(); };
 
-  const handleSaveInspection = async (data: any) => {
-    const url = selectedInspection ? `/api/v2/r/ehs-inspections/${selectedInspection.id}` : '/api/v2/r/ehs-inspections';
-    await v2AuthFetch(url, { method: selectedInspection ? 'PATCH' : 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
-    await fetchAll();
-  };
+  const handleSaveIncident = async () => { await fetchAll(); };
 
-  const handleSaveIncident = async (data: any) => {
-    const url = selectedIncident ? `/api/v2/r/ehs-incidents/${selectedIncident.id}` : '/api/v2/r/ehs-incidents';
-    await v2AuthFetch(url, { method: selectedIncident ? 'PATCH' : 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
-    await fetchAll();
-  };
+  const handleSaveReview = async () => { await fetchAll(); };
 
-  const handleSaveReview = async (data: any) => {
-    await v2AuthFetch('/api/v2/r/ehs-reviews', { method: 'POST', headers: writeHeaders(), body: JSON.stringify(data) });
-    await fetchAll();
-  };
-
-  const handleSignReview = async (reviewId: string, data: any) => {
-    await v2AuthFetch(`/api/v2/r/ehs-reviews/${reviewId}`, { method: 'PATCH', headers: writeHeaders(), body: JSON.stringify(data) });
-    await fetchAll();
-  };
+  const handleSignReview = async () => { await fetchAll(); };
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">

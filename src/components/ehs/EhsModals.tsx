@@ -62,28 +62,24 @@ export default function EhsModals({
         isOpen={riskModalOpen}
         onClose={onCloseRisk}
         onSubmit={onSaveRisk}
-        onSave={onSaveRisk}
         initialData={selectedRisk}
       />
       <InspectionModal
         isOpen={inspectionModalOpen}
         onClose={onCloseInspection}
         onSubmit={onSaveInspection}
-        onSave={onSaveInspection}
         initialData={selectedInspection}
       />
       <IncidentModal
         isOpen={incidentModalOpen}
         onClose={onCloseIncident}
         onSubmit={onSaveIncident}
-        onSave={onSaveIncident}
         initialData={selectedIncident}
       />
       <ReviewModal
         isOpen={reviewModalOpen}
         onClose={onCloseReview}
         onSubmit={onSaveReview}
-        onSave={onSaveReview}
         onSign={onSignReview}
         initialData={selectedReview}
         isExecutive={isExecutive}
