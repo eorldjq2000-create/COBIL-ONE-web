@@ -6,6 +6,7 @@ const STATE_LABELS: Record<string, string> = {
   직원: 'employee',
   휴가: 'leave_request',
   평가: 'evaluation',
+  평가주기: 'evaluation_cycle',
   지원: 'application',
   교육신청: 'education_registration',
   퇴직: 'resignation',

@@ -75,7 +75,7 @@ describe('PGR46-AWFX: 감사로그 필터 및 WORM 무결성 쿼리 시험', () 
         id, company_id, branch_id, actor_id, action, resource_type,
         resource_id, diff_summary, request_id, occurred_at
       ) VALUES
-       ($1, $2, $3, $4, 'POST_ENTRY', 'vouchers', $5, '{"doc_no":"JE-2026-0042"}'::jsonb, 'req-q-1', clock_timestamp()),
+       ($1, $2, $3, $4, 'POST_ENTRY', 'vouchers', $5, '{"doc_no":"JE-2026-QX0042"}'::jsonb, 'req-q-1', clock_timestamp()),
        ($6, $2, $3, $4, 'UPDATE', 'journal_entries', $7, '{"note":"regular"}'::jsonb, 'req-q-2', clock_timestamp()),
        ($8, $2, $3, $4, 'DELETE', 'inventory', $9, '{"item":"none"}'::jsonb, 'req-q-3', clock_timestamp())`,
       [
@@ -85,7 +85,7 @@ describe('PGR46-AWFX: 감사로그 필터 및 WORM 무결성 쿼리 시험', () 
       ]
     );
 
-    const matchDiff = await queryAuditEvents(client, env.seed.companyAId, { q: '0042' });
+    const matchDiff = await queryAuditEvents(client, env.seed.companyAId, { q: 'QX0042' });
     expect(matchDiff).toHaveLength(1);
     expect(matchDiff[0].id).toBe(id1);
 

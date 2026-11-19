@@ -69,7 +69,7 @@ describe('W4 H recruiting HTTP boundaries with real PostgreSQL', () => {
     cycleId = randomUUID();
     await env.admin.query(
       `INSERT INTO app.evaluation_cycle (id, company_id, branch_id, name, starts_on, ends_on, status)
-       VALUES ($1, $2, $3, '2026 하반기', '2026-07-01', '2026-12-31', 'OPEN')`,
+       VALUES ($1, $2, $3, '2026 하반기', '2026-07-01', '2026-12-31', 'ACTIVE')`,
       [cycleId, env.seed.companyAId, env.seed.branchAId]
     );
 

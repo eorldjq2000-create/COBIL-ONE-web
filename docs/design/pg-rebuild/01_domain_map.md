@@ -181,7 +181,7 @@
 
 - 테이블: `employee`, `employment_contract`, `attendance_event`, `attendance_day`, `shift_pattern`, `shift_assignment`, `leave_policy`, `leave_request`, `leave_ledger`, `evaluation_cycle`, `evaluation`, `job_posting`, `candidate`, `application`, `statutory_education`, `education_registration`, `education_record`, `resignation`, `severance_pay`.
 - 관계: 직원/계약/소속 이력에 근태·휴가·교대근무·평가·채용을 연결한다. `shift_pattern`과 `shift_assignment`는 교대근무조 편성 및 일자별 근무조 배정을 관리한다. 법정의무교육은 신청(`education_registration`)과 수료 이력(`education_record`)을 명확히 분리하여 수료 전 신청 상태 저장을 보장한다. `resignation`과 `severance_pay`는 사직/퇴직 신청 및 퇴직금 정산 내역(근속일수·평균임금·정산금)을 관리한다.
-- 상태: 직원 `ONBOARDING → ACTIVE → LEAVE/TERMINATED`; 휴가 `DRAFT → SUBMITTED → APPROVED/REJECTED/CANCELLED`; 평가 `DRAFT → IN_REVIEW → FINALIZED`; 지원 `APPLIED → SCREENING → INTERVIEW → OFFERED → HIRED/REJECTED/WITHDRAWN`; 교육신청 `APPLIED → APPROVED/REJECTED/CANCELLED`; 퇴직 `REQUESTED → APPROVED → COMPLETED`; 퇴직금 `DRAFT → CALCULATED → APPROVED → PAID`.
+- 상태: 직원 `ONBOARDING → ACTIVE → LEAVE/TERMINATED`; 휴가 `DRAFT → SUBMITTED → APPROVED/REJECTED/CANCELLED`; 평가 `DRAFT → IN_REVIEW → FINALIZED`; 평가주기 `ACTIVE → CLOSED`; 지원 `APPLIED → SCREENING → INTERVIEW → OFFERED → HIRED/REJECTED/WITHDRAWN`; 교육신청 `APPLIED → APPROVED/REJECTED/CANCELLED`; 퇴직 `REQUESTED → APPROVED → COMPLETED`; 퇴직금 `DRAFT → CALCULATED → APPROVED → PAID`.
 - 불변식: 근무일은 KST `date`, 사건은 `timestamptz`. 휴가 잔액은 추가 전용 원장 합계다. 주민번호 등 고유식별정보는 별도 암호문과 접근감사를 사용한다. 채용 개인정보는 목적 종료/동의기간을 추적한다. 문서 유일키는 `(company_id, tax_unit_id, document_no)`로 관리한다.
 - 기존 근거: `src/app/api/hr/attendance/route.ts`, `src/app/api/hr/leave/route.ts`, `src/app/api/hr/evaluations/route.ts`, `src/app/api/hr/recruiting/route.ts`, `board_anti.md:12,20`.
 

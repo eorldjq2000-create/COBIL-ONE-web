@@ -115,6 +115,7 @@ describe('StaffManagement UI - H-U2 migration', () => {
         expect.anything()
       );
     });
+    await waitFor(() => expect(screen.getByText('2026 H1')).toBeDefined());
     expect(firebaseOnSnapshotCalls).toBe(0);
   });
 
@@ -131,6 +132,7 @@ describe('StaffManagement UI - H-U2 migration', () => {
         expect.anything()
       );
     });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('오류가 발생했습니다.'));
     expect(fetchMock.mock.calls.some(([u]: any) => String(u).includes('/api/hr/mbo'))).toBe(false);
   });
 
