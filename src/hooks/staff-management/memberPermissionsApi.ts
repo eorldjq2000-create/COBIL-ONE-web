@@ -76,27 +76,29 @@ export function useMemberPermissionsLoader(
   companyId: string | undefined,
   setPerms: Dispatch<SetStateAction<UserPermissions>>,
 ): PermissionsLoadState {
-  const [loadState, setLoadState] = useState<PermissionsLoadState>("ready");
+  // 어느 직원(member_id)의 읽기 상태인지 같이 둔다 — 직원이 바뀐 첫 렌더에 이전 직원의 ready 가 새지 않게(PGR117)
+  const [load, setLoad] = useState<{ memberId: string | null; state: PermissionsLoadState }>({ memberId: null, state: "ready" });
   useEffect(() => {
     setPerms({ ...(user?.custom_permissions ?? {}) });
-    if (!user?.member_id) {
-      setLoadState("ready");
-      return;
-    }
-    setLoadState("loading");
+    const memberId = user?.member_id ?? null;
+    // 같은 직원·같은 상태면 이전 객체를 그대로 둔다 — 새 객체로 렌더가 반복되지 않게(PGR117 2차)
+    const put = (state: PermissionsLoadState) =>
+      setLoad((prev) => (prev.memberId === memberId && prev.state === state ? prev : { memberId, state }));
+    if (!memberId) { put("ready"); return; }
+    put("loading");
     const controller = new AbortController();
-    v2Fetch<{ permissions?: Record<string, unknown> }>(memberPermissionsPath(user.member_id), {
+    v2Fetch<{ permissions?: Record<string, unknown> }>(memberPermissionsPath(memberId), {
       companyId,
       signal: controller.signal,
     })
       .then((data) => {
         if (controller.signal.aborted) return;
         setPerms(toMemberPermissionPayload(data?.permissions) as UserPermissions);
-        setLoadState("ready");
+        put("ready");
       })
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
-        setLoadState("error");
+        put("error");
         const code = e instanceof V2Error ? e.code : "";
         if (code === "MFA_REQUIRED") return;
         if (code === "OWNER_REQUIRED") {
@@ -111,5 +113,7 @@ export function useMemberPermissionsLoader(
       });
     return () => controller.abort();
   }, [user, companyId, setPerms]);
-  return loadState;
+  const currentMemberId = user?.member_id ?? null;
+  if (!currentMemberId) return "ready";
+  return load.memberId === currentMemberId ? load.state : "loading";
 }

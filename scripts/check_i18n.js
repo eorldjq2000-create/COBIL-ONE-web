@@ -133,6 +133,20 @@ if (corruptedKo.length > 0) {
   console.log('✅ [i18n-checker] 0 corrupted question-mark entries in ko.json.');
 }
 
+// 0-2. en/ja/zh 물음표 오염 검사 (PGR117) — ko 에 없는 ?? 키, ?? 가 든 값
+for (const lang of ['en', 'ja', 'zh']) {
+  const dict = JSON.parse(fs.readFileSync(path.join(__dirname, `../src/locales/${lang}.json`), 'utf8'));
+  const bad = Object.entries(dict).filter(([k, v]) =>
+    (k.includes('??') && !registeredKeys.has(k)) || (typeof v === 'string' && v.includes('??')));
+  if (bad.length > 0) {
+    console.error(`❌ [i18n-checker] CRITICAL: Detected ${bad.length} corrupted question-mark entries in ${lang}.json!`);
+    for (const [k] of bad) console.error(` 🚨 [CORRUPTED ENTRY] ${lang}.json "${k}"`);
+    hasError = true;
+  } else {
+    console.log(`✅ [i18n-checker] 0 corrupted question-mark entries in ${lang}.json.`);
+  }
+}
+
 // 1. 점(Dot) 노테이션 누락 검사 (Must be 0)
 if (missingDotMap.size > 0) {
   console.error(`❌ [i18n-checker] CRITICAL: Detected ${missingDotMap.size} missing DOT-NOTATION translation keys! (Must be 0)`);
