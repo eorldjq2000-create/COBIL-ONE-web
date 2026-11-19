@@ -8,7 +8,7 @@ owns:
   - tests/pg/pgr116_kpi_cancelled_lines.test.ts
   - PLAN.md
   - REPORT.md
-owns_source: "클로드 조사(rebuild/pgr35-all). statements.ts 121줄, KPI 분기는 :89~110 의 cashRes·plRes·branchRes 세 쿼리. BALANCE_SHEET :43 와 treasury.ts:58 은 'je.cancelled_at IS NULL AND jl.cancelled_at IS NULL' 을 가진다. 취소 줄은 write.ts:86~88 replaceJournal 이 line_no > 새 줄 수 에 찍고, 확정 라우트 src/app/api/v2/journal-entries/[id]/confirm/route.ts(successStatus 200)로 POSTED 가 된다. 생성 POST 는 defineRoute.ts:154 기본 201, PATCH 200. KPI 소비처는 src/hooks/useFinanceDashboard.ts:59 하나. 기존 시험 tests/pg/w4_f_tax_assets.test.ts:159 는 KPI 200 만 본다(수정 없이 통과해야 함). 시험 계정: 현금 cashId 코드 '101'(pgr7_ledger_env.ts:86), 매출 revId(seed)"
+owns_source: "클로드 조사(rebuild/pgr35-all). statements.ts 121줄, KPI 분기는 :89~110 의 cashRes·plRes·branchRes 세 쿼리. BALANCE_SHEET :43 와 treasury.ts:58 은 'je.cancelled_at IS NULL AND jl.cancelled_at IS NULL' 을 가진다. 취소 줄은 write.ts:86~88 replaceJournal 이 line_no 가 새 줄 수보다 큰 줄에 찍고, 확정 라우트 src/app/api/v2/journal-entries/[id]/confirm/route.ts(successStatus 200)로 POSTED 가 된다. 생성 POST 는 defineRoute.ts:154 기본 201, PATCH 200. KPI 소비처는 src/hooks/useFinanceDashboard.ts:59 하나. 기존 시험 tests/pg/w4_f_tax_assets.test.ts:159 는 KPI 200 만 본다(수정 없이 통과해야 함). 시험 계정: 현금 cashId 코드 '101'(pgr7_ledger_env.ts:86), 매출 revId(seed)"
 tests_checked:
   - "tests/pg/w4_f_tax_assets.test.ts(KPI 200 포함)는 수정 없이 통과해야 한다"
 verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/pgr116_kpi_cancelled_lines.test.ts tests/pg/w4_f_tax_assets.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/lint-flat.mjs
