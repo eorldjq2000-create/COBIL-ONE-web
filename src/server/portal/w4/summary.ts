@@ -19,6 +19,7 @@ export async function getPortalSummary(
         WHERE so.company_id = $1
           AND so.party_id = $2
           AND so.status IN ('APPROVED', 'PARTIALLY_FULFILLED')
+          AND so.cancelled_at IS NULL
       ) AS in_progress_orders,
       (
         SELECT COUNT(*)::int
@@ -27,6 +28,7 @@ export async function getPortalSummary(
         WHERE s.company_id = $1
           AND so.party_id = $2
           AND s.status <> 'CANCELLED'
+          AND s.cancelled_at IS NULL
           AND date_trunc('month', (COALESCE(s.shipped_at, s.created_at) AT TIME ZONE 'Asia/Seoul')) =
               date_trunc('month', (now() AT TIME ZONE 'Asia/Seoul'))
       ) AS shipments_this_month,

@@ -14,7 +14,7 @@ export async function getSalesSummary(
   const oppRes = await client.query(
     `SELECT COALESCE(SUM(expected_amount_krw), 0)::bigint AS pipeline_krw, COUNT(*)::int AS count
      FROM app.crm_opportunity
-     WHERE company_id = $1 AND status = 'OPEN' ${branchFilter}`,
+     WHERE company_id = $1 AND status = 'OPEN' AND cancelled_at IS NULL ${branchFilter}`,
     params
   );
 
@@ -22,7 +22,7 @@ export async function getSalesSummary(
   const orderRes = await client.query(
     `SELECT COALESCE(SUM(total_amount_krw), 0)::bigint AS orders_krw, COUNT(*)::int AS count
      FROM app.sales_order
-     WHERE company_id = $1 AND status IN ('APPROVED', 'PARTIALLY_FULFILLED', 'FULFILLED') ${branchFilter}`,
+     WHERE company_id = $1 AND status IN ('APPROVED', 'PARTIALLY_FULFILLED', 'FULFILLED') AND cancelled_at IS NULL ${branchFilter}`,
     params
   );
 
@@ -32,7 +32,7 @@ export async function getSalesSummary(
      FROM app.sales_return sr
      JOIN app.sales_return_line srl ON srl.sales_return_id = sr.id
      JOIN app.sales_order_line sol ON sol.id = srl.sales_order_line_id
-     WHERE sr.company_id = $1 AND sr.status IN ('APPROVED', 'RECEIVED', 'REFUNDED', 'CLOSED') ${branchFilter ? `AND sr.branch_id = $2` : ''}`,
+     WHERE sr.company_id = $1 AND sr.status IN ('APPROVED', 'RECEIVED', 'REFUNDED', 'CLOSED') AND sr.cancelled_at IS NULL AND srl.cancelled_at IS NULL ${branchFilter ? `AND sr.branch_id = $2` : ''}`,
     params
   );
 
@@ -46,7 +46,7 @@ export async function getSalesSummary(
     `SELECT COALESCE(SUM(target_amount_krw), 0)::bigint AS target_krw,
             COALESCE(SUM(achieved_amount_krw), 0)::bigint AS achieved_krw
      FROM app.sales_target
-     WHERE company_id = $1 AND status = 'ACTIVE' ${branchFilter}`,
+     WHERE company_id = $1 AND status = 'ACTIVE' AND cancelled_at IS NULL ${branchFilter}`,
     params
   );
   const target = BigInt(targetRes.rows[0]?.target_krw || 0);

@@ -83,7 +83,7 @@ export async function listCompanyInvites(
 ) {
   let query = `SELECT id, party_id, expires_at, status, created_at
                FROM app.portal_invite
-               WHERE company_id = $1`;
+               WHERE company_id = $1 AND cancelled_at IS NULL`;
   const params: any[] = [companyId];
   if (partyId) {
     params.push(partyId);

@@ -40,6 +40,7 @@ export async function listActiveSystemNotices(
      FROM app.system_notice
      WHERE company_id = $1
        AND status = 'ACTIVE'
+       AND cancelled_at IS NULL
        AND starts_at <= clock_timestamp()
        AND (ends_at IS NULL OR ends_at >= clock_timestamp())
      ORDER BY starts_at DESC`,

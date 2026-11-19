@@ -32,7 +32,7 @@ export async function listSupportTickets(
   status?: string
 ) {
   const params: unknown[] = [companyId];
-  let where = 'company_id = $1';
+  let where = 'company_id = $1 AND cancelled_at IS NULL';
 
   if (status) {
     params.push(status);

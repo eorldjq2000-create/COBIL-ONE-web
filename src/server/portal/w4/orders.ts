@@ -12,7 +12,7 @@ export async function listPortalOrders(
   const rowsRes = await client.query(
     `SELECT id, document_no, order_date, delivery_due_date, currency_code, total_amount_krw, status
      FROM app.sales_order
-     WHERE company_id = $1 AND party_id = $2
+     WHERE company_id = $1 AND party_id = $2 AND cancelled_at IS NULL
      ORDER BY order_date DESC
      LIMIT $3 OFFSET $4`,
     [session.companyId, session.partyId, limit, offset]
@@ -21,7 +21,7 @@ export async function listPortalOrders(
   const countRes = await client.query(
     `SELECT COUNT(*)::int AS count
      FROM app.sales_order
-     WHERE company_id = $1 AND party_id = $2`,
+     WHERE company_id = $1 AND party_id = $2 AND cancelled_at IS NULL`,
     [session.companyId, session.partyId]
   );
 

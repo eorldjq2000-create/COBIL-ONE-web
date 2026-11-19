@@ -76,14 +76,14 @@ export async function actRentalContract(
 export async function getAssetsOverview(client: PoolClient, companyId: string): Promise<AssetsOverviewResult> {
   const aRes = await client.query(
     `SELECT count(*)::int AS total, count(*) FILTER (WHERE status = 'AVAILABLE')::int AS available,
-            count(*) FILTER (WHERE status = 'RENTED')::int AS rented FROM app.rental_asset WHERE company_id = $1::uuid`,
+            count(*) FILTER (WHERE status = 'RENTED')::int AS rented FROM app.rental_asset WHERE company_id = $1::uuid AND cancelled_at IS NULL`,
     [companyId]
   );
   const cRes = await client.query(
     `SELECT count(*)::int AS total, count(*) FILTER (WHERE status = 'ACTIVE')::int AS active,
             count(*) FILTER (WHERE status = 'DRAFT')::int AS draft,
             COALESCE(SUM(periodic_amount_krw) FILTER (WHERE status = 'ACTIVE'), 0)::bigint AS monthly_revenue
-     FROM app.rental_contract WHERE company_id = $1::uuid`,
+     FROM app.rental_contract WHERE company_id = $1::uuid AND cancelled_at IS NULL`,
     [companyId]
   );
   const a = aRes.rows[0] ?? { total: 0, available: 0, rented: 0 };
