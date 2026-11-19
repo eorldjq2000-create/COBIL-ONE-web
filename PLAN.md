@@ -1,255 +1,117 @@
 ---
-intent: "PGR118-CANCELROWS: 범용 취소(src/app/api/v2/r/[resource]/[id]/cancel/route.ts → src/server/resources/sql.ts:126~132 buildCancel)는 status 를 그대로 두고 cancelled_at 만 찍는다. 범용 목록(sql.ts:39~40)은 취소 행을 숨기지만, 직접 쓴 집계·목록 조회 8개 파일 13곳은 취소한 행을 그대로 센다 — 승인 뒤 취소한 수주가 영업 요약·포털 진행 중 주문에 남고, 취소한 공지가 전 직원에게 계속 뜬다. 각 조회에 cancelled_at IS NULL 을 넣는다"
+intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
 risk: medium
-base: fa68ff46
+base: "13f9623d"
 owns:
-  - src/server/sales/summary.ts
-  - src/server/portal/w4/orders.ts
-  - src/server/portal/w4/summary.ts
-  - src/server/groupware/w4/rental.ts
-  - src/server/operations/w4/notices.ts
-  - src/server/operations/w4/support.ts
-  - src/server/operations/w4/privacy.ts
-  - src/server/portal/w4/invites.ts
-  - tests/pg/pgr118_cancelled_rows_hidden.test.ts
-  - PLAN.md
-  - REPORT.md
-owns_source: "클로드 조사(rebuild/pgr35-all fa68ff46). 대상 표 전부 app._record_template 로 cancelled_at 열이 있고(0001_init.sql:110~136, system_notice 0027·privacy_request 0028 은 직접 선언), CHECK 로 cancelled_at·cancelled_by·cancel_reason 이 함께 채워진다. 모든 업무 표에 강제 RLS(0001_init.sql:3889~3896)라 회사 격리는 이미 안전하다. 호출부는 각 함수당 라우트 1개(src/app/api/v2/sales/summary·portal/orders·portal/summary·groupware/assets/overview·operations/notices·operations/support·operations/privacy-requests·portal/invites 의 route.ts)뿐이다. 시험의 INSERT·취소는 클로드가 11-20 03:3x 남은 시험 DB 에서 롤백 트랜잭션으로 그대로 실행해 제약을 통과함을 확인했다. 시드(tests/pg/fixtures/seed.ts)는 대상 표에 행을 넣지 않아 기대값이 정확한 숫자다. 단건 조회(orders.ts:42 getPortalOrderById)는 범용 단건 조회(sql.ts)처럼 취소 행을 보이므로 이번에 바꾸지 않는다"
+  - src/lib/portal/client/portalApi.ts
+  - src/lib/portal/client/portalApiDocs.ts
+  - src/lib/portal/client/types.ts
+  - src/app/[lang]/portal/shipments/page.tsx
+  - src/app/[lang]/portal/invoices/page.tsx
+  - src/app/[lang]/portal/orders/page.tsx
+  - src/lib/portal/client/portalApi.test.ts
+  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
+  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+  - REPORT_PGR95-PORTALV2.md
+owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
 tests_checked:
-  - "tests/pg/w4_u_summary_delivery.test.ts(포털 요약 in_progress_orders=2·shipments_this_month=1)는 수정 없이 통과해야 한다 — 그 시험엔 취소 행이 없다"
-  - "tests/pg 중 취소 행을 만든 뒤 이 8개 함수·라우트를 부르는 시험은 없다(클로드 grep: pgr58_portal_admin_guard·w4_u_documents 는 company_setting·portal_document_access 만 취소)"
-verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/pgr118_cancelled_rows_hidden.test.ts tests/pg/w4_u_summary_delivery.test.ts && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/lint-flat.mjs
+  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
+verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
 attempt: 1
 open:
   - none
 ---
 
-# PGR118-CANCELROWS — 직접 쓴 집계·목록 조회에서 취소한 행 빼기
+# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
 
-이 계약의 커밋 명령: `git commit -m "PGR118-CANCELROWS: 영업 요약·포털 주문/요약·렌탈 현황·공지·헬프데스크·개인정보 요청·포털 초대 조회에 취소 행 제외 조건 추가"`
+## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
 
-## 할 일 (순서대로, 글자 그대로)
+- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
+- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
+- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
+- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
+- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
+  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
+  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
+  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
+  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
+- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
+- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
+- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
+- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
 
-### §1 실패하는 시험 먼저
-새 파일 `tests/pg/pgr118_cancelled_rows_hidden.test.ts` 를 아래 내용 그대로 만든다(한 글자도 바꾸지 마라). 만든 뒤 `npx vitest run -c vitest.pg.config.mts tests/pg/pgr118_cancelled_rows_hidden.test.ts` 를 포그라운드로 돌려 4개 시험이 모두 **실패**하는 것을 확인하고, 실패한 단언(expected/received) 4줄을 REPORT.md 의 "## 고치기 전" 절에 적는다. 기대: 영업 요약 pipeline_krw 가 '6000', 포털 목록 2건, 렌탈 assets.total 2, 공지 2건 등 취소 행이 더해진 값이 나온다.
+## 할 일
 
-```ts
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Client, type PoolClient } from 'pg';
-import crypto from 'node:crypto';
-import { adminConfig, cleanupTestDb, initTestDb, type TestEnv } from './fixtures/pgr3_0_fixture';
-import { getSalesSummary } from '../../src/server/sales/summary';
-import { listPortalOrders } from '../../src/server/portal/w4/orders';
-import { getPortalSummary } from '../../src/server/portal/w4/summary';
-import type { PortalSessionContext } from '../../src/server/portal/w4/types';
-import { getAssetsOverview } from '../../src/server/groupware/w4/rental';
-import { listActiveSystemNotices } from '../../src/server/operations/w4/notices';
-import { listSupportTickets } from '../../src/server/operations/w4/support';
-import { listPrivacyRequests } from '../../src/server/operations/w4/privacy';
-import { listCompanyInvites } from '../../src/server/portal/w4/invites';
+### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
 
-// PGR118: 범용 취소(/api/v2/r/[resource]/[id]/cancel)는 status 를 그대로 두고 cancelled_at 만 찍는다.
-// 직접 쓴 집계·목록 조회가 취소된 행을 빼는지 본다. 각 표에 살아 있는 행 1건과 취소된 행 1건을 넣는다.
-describe('PGR118 취소된 행은 요약·목록에서 빠진다', () => {
-  let env: TestEnv;
-  let client: Client;
-  let pc: PoolClient;
-  let C: string;
-  const id = () => crypto.randomUUID();
-  const ids = {
-    oppLive: id(), oppGone: id(),
-    soLive: id(), soGone: id(), solLive: id(),
-    srLive: id(), srGone: id(), srlLive: id(), srlGoneLine: id(), srlOfGone: id(),
-    tgLive: id(), tgGone: id(),
-    shLive: id(), shGone: id(),
-    raLive: id(), raGone: id(), rcLive: id(), rcGone: id(),
-    ntLive: id(), ntGone: id(),
-    hdLive: id(), hdGone: id(),
-    prLive: id(), prGone: id(),
-    ivLive: id(), ivGone: id(),
-  };
-  const cancel = (table: string, rowIds: string[]) =>
-    client.query(
-      `UPDATE app.${table} SET cancelled_at = clock_timestamp(), cancelled_by = $1, cancel_reason = 'PGR118 시험 취소' WHERE id = ANY($2::uuid[])`,
-      [env.seed.memberAId, rowIds]
-    );
+머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
 
-  beforeAll(async () => {
-    env = await initTestDb('pgr118_cancel');
-    client = new Client({ ...adminConfig, database: env.testDbName });
-    await client.connect();
-    pc = client as unknown as PoolClient;
-    C = env.seed.companyAId;
-    const P = env.seed.partyId;
+- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
+- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
+- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
+- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
+- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
+- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
 
-    await client.query(
-      `INSERT INTO app.crm_opportunity (id, company_id, opportunity_no, stage, status, expected_amount_krw) VALUES
-       ($1, $3, 'OPP-LIVE', 'PROPOSAL', 'OPEN', 1000), ($2, $3, 'OPP-GONE', 'PROPOSAL', 'OPEN', 5000)`,
-      [ids.oppLive, ids.oppGone, C]
-    );
-    await client.query(
-      `INSERT INTO app.sales_order (id, company_id, document_no, party_id, order_date, status, total_amount_krw) VALUES
-       ($1, $3, 'SO-LIVE', $4, CURRENT_DATE, 'APPROVED', 2000), ($2, $3, 'SO-GONE', $4, CURRENT_DATE, 'APPROVED', 7000)`,
-      [ids.soLive, ids.soGone, C, P]
-    );
-    await client.query(
-      `INSERT INTO app.sales_order_line (id, company_id, sales_order_id, line_no, item_id, quantity, unit_price)
-       VALUES ($1, $2, $3, 1, $4, 10, 100)`,
-      [ids.solLive, C, ids.soLive, env.seed.itemId]
-    );
-    await client.query(
-      `INSERT INTO app.sales_return (id, company_id, document_no, sales_order_id, requested_on, status) VALUES
-       ($1, $3, 'SR-LIVE', $4, CURRENT_DATE, 'APPROVED'), ($2, $3, 'SR-GONE', $4, CURRENT_DATE, 'APPROVED')`,
-      [ids.srLive, ids.srGone, C, ids.soLive]
-    );
-    await client.query(
-      `INSERT INTO app.sales_return_line (id, company_id, sales_return_id, sales_order_line_id, quantity, reason) VALUES
-       ($1, $4, $5, $7, 2, '불량'), ($2, $4, $5, $7, 4, '불량'), ($3, $4, $6, $7, 3, '불량')`,
-      [ids.srlLive, ids.srlGoneLine, ids.srlOfGone, C, ids.srLive, ids.srGone, ids.solLive]
-    );
-    await client.query(
-      `INSERT INTO app.sales_target (id, company_id, target_year, target_period, target_amount_krw, achieved_amount_krw, status) VALUES
-       ($1, $3, 2026, 'Y', 10000, 1000, 'ACTIVE'), ($2, $3, 2026, 'H1', 90000, 9000, 'ACTIVE')`,
-      [ids.tgLive, ids.tgGone, C]
-    );
-    await client.query(
-      `INSERT INTO app.shipment (id, company_id, document_no, sales_order_id, status, shipped_at, tracking_no) VALUES
-       ($1, $3, 'SH-LIVE', $4, 'SHIPPED', clock_timestamp(), 'TRK-118-1'), ($2, $3, 'SH-GONE', $4, 'SHIPPED', clock_timestamp(), 'TRK-118-2')`,
-      [ids.shLive, ids.shGone, C, ids.soLive]
-    );
-    await client.query(
-      `INSERT INTO app.rental_asset (id, company_id, asset_no, item_id, status) VALUES
-       ($1, $3, 'RA-LIVE', $4, 'AVAILABLE'), ($2, $3, 'RA-GONE', $4, 'AVAILABLE')`,
-      [ids.raLive, ids.raGone, C, env.seed.itemId]
-    );
-    await client.query(
-      `INSERT INTO app.rental_contract (id, company_id, contract_no, party_id, rental_asset_id, starts_on, billing_cycle, periodic_amount_krw, status) VALUES
-       ($1, $3, 'RC-LIVE', $4, $5, CURRENT_DATE, 'MONTHLY', 300, 'ACTIVE'), ($2, $3, 'RC-GONE', $4, $6, CURRENT_DATE, 'MONTHLY', 900, 'ACTIVE')`,
-      [ids.rcLive, ids.rcGone, C, P, ids.raLive, ids.raGone]
-    );
-    await client.query(
-      `INSERT INTO app.system_notice (id, company_id, title, body, severity, starts_at, status) VALUES
-       ($1, $3, '살아 있는 공지', '본문', 'INFO', clock_timestamp() - interval '1 hour', 'ACTIVE'),
-       ($2, $3, '취소한 공지', '본문', 'INFO', clock_timestamp() - interval '1 hour', 'ACTIVE')`,
-      [ids.ntLive, ids.ntGone, C]
-    );
-    await client.query(
-      `INSERT INTO app.helpdesk_ticket (id, company_id, ticket_no, requester_id, subject, priority, status) VALUES
-       ($1, $3, 'HD-LIVE', $4, '살아 있는 문의', 'NORMAL', 'OPEN'), ($2, $3, 'HD-GONE', $4, '취소한 문의', 'NORMAL', 'OPEN')`,
-      [ids.hdLive, ids.hdGone, C, env.seed.memberAId]
-    );
-    await client.query(
-      `INSERT INTO app.privacy_request (id, company_id, request_type, subject_email_hash, due_at, status) VALUES
-       ($1, $3, 'ACCESS', repeat('a', 64), clock_timestamp() + interval '30 days', 'RECEIVED'),
-       ($2, $3, 'ACCESS', repeat('b', 64), clock_timestamp() + interval '30 days', 'RECEIVED')`,
-      [ids.prLive, ids.prGone, C]
-    );
-    await client.query(
-      `INSERT INTO app.portal_invite (id, company_id, party_id, token_hash, expires_at) VALUES
-       ($1, $3, $4, $5, clock_timestamp() + interval '7 days'), ($2, $3, $4, $6, clock_timestamp() + interval '7 days')`,
-      [ids.ivLive, ids.ivGone, C, P, crypto.randomBytes(32), crypto.randomBytes(32)]
-    );
+### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
 
-    await cancel('crm_opportunity', [ids.oppGone]);
-    await cancel('sales_order', [ids.soGone]);
-    await cancel('sales_return', [ids.srGone]);
-    await cancel('sales_return_line', [ids.srlGoneLine]);
-    await cancel('sales_target', [ids.tgGone]);
-    await cancel('shipment', [ids.shGone]);
-    await cancel('rental_contract', [ids.rcGone]);
-    await cancel('rental_asset', [ids.raGone]);
-    await cancel('system_notice', [ids.ntGone]);
-    await cancel('helpdesk_ticket', [ids.hdGone]);
-    await cancel('privacy_request', [ids.prGone]);
-    await cancel('portal_invite', [ids.ivGone]);
-  }, 120_000);
+- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
+- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
+- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
+- 바로 아래에 페이지 URL 도우미를 둔다:
+  ```ts
+  export const PORTAL_PAGE_SIZE = 20;
+  export function portalPageUrl(base: string, page: number): string {
+    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
+  }
+  ```
+  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
 
-  afterAll(async () => {
-    await client?.end();
-    await cleanupTestDb(env?.testDbName);
-  });
+### §2 주문 도우미 — portalApi.ts:138-157
 
-  it('영업 요약: 취소한 기회·수주·반품·반품 줄·목표를 빼고 합한다', async () => {
-    const s = await getSalesSummary(pc, C, {} as never);
-    expect(s.pipeline_krw).toBe('1000');
-    expect(s.orders_krw).toBe('2000');
-    expect(s.returns_krw).toBe('200');
-    expect(s.net_sales_krw).toBe('1800');
-    expect(s.counts).toEqual({ opportunities: 1, orders: 1, returns: 1 });
-    expect(s.target.target_krw).toBe('10000');
-    expect(s.target.achieved_krw).toBe('1000');
-    expect(s.target.achievement_rate_percent).toBe(10);
-  });
+- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
+- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
 
-  it('포털 주문 목록·건수와 포털 요약은 취소한 주문·출하를 빼고 센다', async () => {
-    const session = { companyId: C, partyId: env.seed.partyId } as PortalSessionContext;
-    const list = await listPortalOrders(pc, session, {});
-    expect(list.rows.map((r) => r.id)).toEqual([ids.soLive]);
-    expect(list.total).toBe(1);
-    const sum = await getPortalSummary(pc, session);
-    expect(sum.in_progress_orders).toBe(1);
-    expect(sum.shipments_this_month).toBe(1);
-  });
+### §3 옛 경로 도우미 v2 로
 
-  it('렌탈 자산 현황은 취소한 자산·계약을 빼고 센다', async () => {
-    const ov = await getAssetsOverview(pc, C);
-    expect(ov.assets).toEqual({ total: 1, available: 1, rented: 0 });
-    expect(ov.contracts).toEqual({ total: 1, active: 1, draft: 0 });
-    expect(ov.monthlyRevenueKrw).toBe(300);
-  });
+- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
+- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
 
-  it('공지·헬프데스크·개인정보 요청·포털 초대 목록은 취소한 행을 보여 주지 않는다', async () => {
-    expect((await listActiveSystemNotices(client, C)).map((r) => r.id)).toEqual([ids.ntLive]);
-    expect((await listSupportTickets(client, C)).map((r) => r.id)).toEqual([ids.hdLive]);
-    expect((await listSupportTickets(client, C, 'OPEN')).map((r) => r.id)).toEqual([ids.hdLive]);
-    expect((await listPrivacyRequests(client, C)).map((r) => r.id)).toEqual([ids.prLive]);
-    expect((await listPrivacyRequests(client, C, 'RECEIVED')).map((r) => r.id)).toEqual([ids.prLive]);
-    expect((await listCompanyInvites(pc, C)).map((r) => r.id)).toEqual([ids.ivLive]);
-    expect((await listCompanyInvites(pc, C, env.seed.partyId)).map((r) => r.id)).toEqual([ids.ivLive]);
-  });
-});
-```
+### §4 타입 — src/lib/portal/client/types.ts
 
-### §2 조회 13곳 고치기 (바꿀 줄만, 나머지는 그대로)
-각 항목은 "찾을 글자 → 바꿀 글자" 다. 줄 번호는 base fa68ff46 기준이다.
+- :60 `as_of: string;` → `as_of?: string;`
+- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
 
-**src/server/sales/summary.ts**
-1. :17 `WHERE company_id = $1 AND status = 'OPEN' ${branchFilter}` → `WHERE company_id = $1 AND status = 'OPEN' AND cancelled_at IS NULL ${branchFilter}`
-2. :25 `WHERE company_id = $1 AND status IN ('APPROVED', 'PARTIALLY_FULFILLED', 'FULFILLED') ${branchFilter}` → `WHERE company_id = $1 AND status IN ('APPROVED', 'PARTIALLY_FULFILLED', 'FULFILLED') AND cancelled_at IS NULL ${branchFilter}`
-3. :35 그 줄의 `sr.status IN ('APPROVED', 'RECEIVED', 'REFUNDED', 'CLOSED')` 바로 뒤(같은 줄, 이어지는 `${branchFilter ?` 앞)에 ` AND sr.cancelled_at IS NULL AND srl.cancelled_at IS NULL` 을 넣는다. 그 줄의 나머지는 그대로.
-4. :49 `WHERE company_id = $1 AND status = 'ACTIVE' ${branchFilter}` → `WHERE company_id = $1 AND status = 'ACTIVE' AND cancelled_at IS NULL ${branchFilter}`
+### §5 세 화면 — 같은 모양으로 바꾼다
 
-**src/server/portal/w4/orders.ts** (listPortalOrders 안 두 곳만. :42 getPortalOrderById 의 `AND id = $3` 줄은 바꾸지 마라)
-5. :15 `     WHERE company_id = $1 AND party_id = $2` (다음 줄이 ORDER BY) → `     WHERE company_id = $1 AND party_id = $2 AND cancelled_at IS NULL`
-6. :24 `     WHERE company_id = $1 AND party_id = $2` 뒤(같은 줄, 줄 끝 백틱·쉼표 앞)에 ` AND cancelled_at IS NULL` 을 넣는다.
+각 화면에서:
+- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
+- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
+- 첫 로드 `useEffect` 는 `loadX(0)`.
+- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
+- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
+- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
+- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
+- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
 
-**src/server/portal/w4/summary.ts**
-7. :21 `          AND so.status IN ('APPROVED', 'PARTIALLY_FULFILLED')` 줄 바로 다음에 새 줄 `          AND so.cancelled_at IS NULL` 을 넣는다.
-8. :29 `          AND s.status <> 'CANCELLED'` 줄 바로 다음에 새 줄 `          AND s.cancelled_at IS NULL` 을 넣는다.
+### §6 기존 시험 입력 맞추기
 
-**src/server/groupware/w4/rental.ts** (getAssetsOverview 안 두 곳만. :9·:18·:34·:62 는 바꾸지 마라)
-9. :79 `FROM app.rental_asset WHERE company_id = $1::uuid` 뒤(같은 줄, 줄 끝 백틱·쉼표 앞)에 ` AND cancelled_at IS NULL` 을 넣는다.
-10. :86 `FROM app.rental_contract WHERE company_id = $1::uuid` 뒤(같은 줄, 줄 끝 백틱·쉼표 앞)에 ` AND cancelled_at IS NULL` 을 넣는다.
+- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
+- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
+- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
+- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
+- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
 
-**src/server/operations/w4/notices.ts**
-11. :42 `       AND status = 'ACTIVE'` 줄 바로 다음에 새 줄 `       AND cancelled_at IS NULL` 을 넣는다.
+### §7 보고서·커밋
 
-**src/server/operations/w4/support.ts·privacy.ts**
-12. support.ts:35 와 privacy.ts:44 의 `  let where = 'company_id = $1';` → `  let where = 'company_id = $1 AND cancelled_at IS NULL';` (두 파일 각각 한 곳)
-
-**src/server/portal/w4/invites.ts**
-13. :86 `               WHERE company_id = $1` 뒤(같은 줄, 줄 끝 백틱·세미콜론 앞)에 ` AND cancelled_at IS NULL` 을 넣는다.
-
-### §3 verify 를 포그라운드로 돌려 exit 0 확인 후 커밋
-verify 를 백그라운드로 띄우지 마라. exit 0 이면:
-`git add src/server/sales/summary.ts src/server/portal/w4/orders.ts src/server/portal/w4/summary.ts src/server/groupware/w4/rental.ts src/server/operations/w4/notices.ts src/server/operations/w4/support.ts src/server/operations/w4/privacy.ts src/server/portal/w4/invites.ts tests/pg/pgr118_cancelled_rows_hidden.test.ts`
-그 다음 맨 위 "이 계약의 커밋 명령" 줄을 그대로 실행한다. REPORT.md 에 "## 고친 뒤" 절을 덧붙여 verify 출력 마지막 20줄과 두 시험 파일의 통과 수를 적는다.
-
-## 허용
-- §1 새 시험 파일, §2 의 13곳 바꿈, verify 실행, 커밋, REPORT.md 작성.
+REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
 
 ## 금지
-- 시험 파일 내용 바꾸기 금지 — 기대값·단언(toBe·toEqual)을 고치거나 지우거나 skip 하지 마라. 시험이 고친 뒤에도 실패하면 출력을 REPORT.md 에 적고 멈춘다.
-- src/server/portal/w4/orders.ts:42(getPortalOrderById)·src/server/groupware/w4/rental.ts:9·18·34·62·src/server/operations/w4/support.ts:53(getTicketComments)·src/server/resources/sql.ts:39 수정 금지.
-- status 조건을 지우거나 바꾸지 마라(예: :17 의 `status = 'OPEN'` 은 그대로 두고 조건만 더한다).
-- tests/pg/w4_u_summary_delivery.test.ts:1 이하 기존 시험 수정 금지. --no-verify 금지. owns 밖 파일 수정 금지.
+
+- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
+- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
+- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
+- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
+- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
+- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
+- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
