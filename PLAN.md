@@ -2,6 +2,7 @@
 intent: "PGR110-PERMGUARD: 권한 부여·회수 DB 함수 app.manage_permission 에 안전장치를 넣는다(작업목록 14번). PGR105 가 이 함수의 첫 src 호출부(src/server/members/permissions.ts:165,177)가 되면서, TS 에만 있던 규칙(대표만 권한 관리·대표 권한 보호·자기 자신 금지·행위 소문자)을 DB 에도 둔다"
 risk: high
 base: d5b89eac
+bundle: "DB 함수·PG 시험만 바꾸는 보안 계약 — 다음 계약 PGR107(화면·훅)과 파일·검증 종류가 달라 묶으면 verify 가 섞이고, PGR107 전에 먼저 들어가야 한다"
 owns:
   - db/migrations/0070_manage_permission_guards.sql
   - tests/pg/pgr110_manage_permission_guards.test.ts
