@@ -7,7 +7,7 @@ export async function actRentalContract(
 ) {
   const cRes = await client.query(
     `SELECT id, contract_no, rental_asset_id, status, periodic_amount_krw FROM app.rental_contract
-     WHERE id = $1::uuid AND company_id = $2::uuid FOR UPDATE`,
+     WHERE id = $1::uuid AND company_id = $2::uuid AND cancelled_at IS NULL FOR UPDATE`,
     [contractId, companyId]
   );
   if (cRes.rows.length === 0) throw new HttpError(404, 'NOT_FOUND', '렌탈 계약을 찾을 수 없습니다');
@@ -16,7 +16,7 @@ export async function actRentalContract(
   const checkOverlap = async () => {
     const r = await client.query(
       `SELECT id FROM app.rental_contract WHERE rental_asset_id = $1::uuid AND company_id = $2::uuid
-         AND status IN ('ACTIVE', 'SUSPENDED') AND id != $3::uuid`,
+         AND status IN ('ACTIVE', 'SUSPENDED') AND cancelled_at IS NULL AND id != $3::uuid`,
       [contract.rental_asset_id, companyId, contractId]
     );
     if (r.rows.length > 0) throw new HttpError(409, 'CONFLICT', '해당 렌탈 자산에 다른 활성/중지 계약이 존재합니다');
@@ -31,7 +31,7 @@ export async function actRentalContract(
 
   if (input.action === 'ACTIVATE') {
     if (contract.status !== 'DRAFT') throw new HttpError(409, 'CONFLICT', '초안(DRAFT) 상태의 계약만 개시할 수 있습니다');
-    const aRes = await client.query(`SELECT id FROM app.rental_asset WHERE id = $1::uuid AND company_id = $2::uuid FOR UPDATE`, [contract.rental_asset_id, companyId]);
+    const aRes = await client.query(`SELECT id FROM app.rental_asset WHERE id = $1::uuid AND company_id = $2::uuid AND cancelled_at IS NULL FOR UPDATE`, [contract.rental_asset_id, companyId]);
     if (aRes.rows.length === 0) throw new HttpError(404, 'NOT_FOUND', '렌탈 자산을 찾을 수 없습니다');
     await checkOverlap();
     await client.query(`UPDATE app.rental_asset SET status = 'RENTED', updated_at = clock_timestamp() WHERE id = $1::uuid AND company_id = $2::uuid`, [contract.rental_asset_id, companyId]);

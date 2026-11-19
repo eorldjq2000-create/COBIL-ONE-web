@@ -107,6 +107,7 @@ export const logisticsResources: ResourceDef[] = [
     },
     editableStatuses: ['PLANNED'],
     cancellable: true,
+    cancelStatuses: [], // 범용 취소 막음 — 출하 취소는 src/server/logistics/w4/shipment.ts 만
   },
   {
     name: 'shipment-lines',
@@ -121,6 +122,7 @@ export const logisticsResources: ResourceDef[] = [
     listColumns: ['shipment_id', 'sales_order_line_id', 'item_id', 'quantity'],
     filters: ['shipment_id', 'item_id'],
     cancellable: true,
+    cancelStatuses: [], // 범용 취소 막음 — 출하 취소는 src/server/logistics/w4/shipment.ts 만
   },
   {
     name: 'dispatch-sheets',

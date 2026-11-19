@@ -119,14 +119,18 @@ export function buildTransition(def: ResourceDef): { text: string } {
       statusCol
     )} = $1, "row_version" = "row_version" + 1, "updated_at" = clock_timestamp(), "updated_by" = $2 WHERE "id" = $3 AND ${quoteIdent(
       statusCol
-    )} = $4 RETURNING *`,
+    )} = $4 AND "cancelled_at" IS NULL RETURNING *`,
   };
 }
 
 export function buildCancel(def: ResourceDef): { text: string } {
+  const col = quoteIdent(def.statusColumn ?? 'status');
+  const setStatus = def.cancelSetsStatus ? `, ${col} = 'CANCELLED'` : '';
+  // 상태 허용목록: 없으면 제한 없음, [] 이면 범용 취소 막음(재조회가 404·409 를 가른다), 있으면 그 상태만(PGR119)
+  const guard = !def.cancelStatuses ? '' : def.cancelStatuses.length ? ` AND ${col} = ANY($4::text[])` : ' AND false';
   return {
     text: `UPDATE app.${quoteIdent(
       def.table
-    )} SET "cancelled_at" = clock_timestamp(), "cancelled_by" = $1, "cancel_reason" = $2, "row_version" = "row_version" + 1, "updated_at" = clock_timestamp(), "updated_by" = $1 WHERE "id" = $3 AND "cancelled_at" IS NULL RETURNING *`,
+    )} SET "cancelled_at" = clock_timestamp(), "cancelled_by" = $1, "cancel_reason" = $2, "row_version" = "row_version" + 1, "updated_at" = clock_timestamp(), "updated_by" = $1${setStatus} WHERE "id" = $3 AND "cancelled_at" IS NULL${guard} RETURNING *`,
   };
 }

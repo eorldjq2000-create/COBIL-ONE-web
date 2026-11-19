@@ -31,6 +31,8 @@ describe('PGR3-2: 대표 문서 흐름(영업 5절·구매 6절·무역 19절)',
     to: string;
     badTo: string;
     filter: [string, string];
+    cancelStatus?: 200 | 409; // PGR119: 범용 취소가 막히는 상태면 409
+    table?: string; // cancelStatus 409 일 때 행을 다시 읽을 표
   }) {
     const created = await api('POST', opts.resource, { ...A, body: opts.body });
     expect(created.status, JSON.stringify(created.json)).toBe(201);
@@ -78,6 +80,15 @@ describe('PGR3-2: 대표 문서 흐름(영업 5절·구매 6절·무역 19절)',
       sub: 'cancel',
       body: { reason: '시험 취소' },
     });
+    if (opts.cancelStatus === 409) {
+      // PGR119: 이 상태에서는 범용 취소를 막는다 — 409 이고 행은 그대로
+      expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(409);
+      expect(cancelled.json.error?.code).toBe('CONFLICT');
+      const [r] = await withAdmin(env, async (c) => (await c.query(`SELECT status, cancelled_at FROM app.${opts.table} WHERE id = $1`, [id])).rows);
+      expect(r.status).toBe(opts.to);
+      expect(r.cancelled_at).toBeNull();
+      return;
+    }
     expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
     expect(cancelled.json.cancelled_at).toBeDefined();
   }
@@ -97,6 +108,8 @@ describe('PGR3-2: 대표 문서 흐름(영업 5절·구매 6절·무역 19절)',
       from: 'DRAFT',
       to: 'APPROVED',
       badTo: 'FULFILLED',
+      cancelStatus: 409,
+      table: 'sales_order',
       filter: ['party_id', env.seed.partyId],
     });
   });
@@ -114,6 +127,8 @@ describe('PGR3-2: 대표 문서 흐름(영업 5절·구매 6절·무역 19절)',
       from: 'DRAFT',
       to: 'ISSUED',
       badTo: 'RECEIVED',
+      cancelStatus: 409,
+      table: 'purchase_order',
       filter: ['supplier_id', env.seed.partyId],
     });
   });

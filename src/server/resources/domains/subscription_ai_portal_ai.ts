@@ -43,6 +43,7 @@ export const aiResources: ResourceDef[] = [
     table: 'ai_interaction',
     resourceType: 'ai_interaction',
     cancellable: true,
+    cancelStatuses: ['RECEIVED', 'REDACTED', 'SENT', 'FAILED'],
     hiddenColumns: ['prompt_ciphertext', 'response_ciphertext'],
     initialStatus: 'RECEIVED',
     transitions: {

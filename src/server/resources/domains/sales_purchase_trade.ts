@@ -108,6 +108,8 @@ const importShipment: ResourceDef = {
     RECEIVED: ['SETTLED'],
   },
   cancellable: true,
+  cancelStatuses: ['PLANNED', 'SHIPPED'],
+  cancelSetsStatus: true,
 };
 
 const customsDeclaration: ResourceDef = {

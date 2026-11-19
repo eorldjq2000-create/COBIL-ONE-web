@@ -52,6 +52,8 @@ const salesOrder: ResourceDef = {
     PARTIALLY_FULFILLED: ['FULFILLED', 'CANCELLED'],
   },
   cancellable: true,
+  cancelStatuses: ['DRAFT'],
+  cancelSetsStatus: true,
 };
 
 // 확정(APPROVED) 상태가 있는 수주의 하위 행: 부모 상태 검사가 없어 읽기 전용
@@ -124,6 +126,8 @@ const salesReturn: ResourceDef = {
     RECEIVED: ['REFUNDED', 'CLOSED'],
   },
   cancellable: true,
+  cancelStatuses: ['REQUESTED', 'APPROVED'],
+  cancelSetsStatus: true,
 };
 
 // 확정(APPROVED·CLOSED) 상태가 있는 반품의 하위 행: 읽기 전용

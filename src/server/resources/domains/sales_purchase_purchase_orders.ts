@@ -52,6 +52,7 @@ const purchaseOrder: ResourceDef = {
     PARTIALLY_RECEIVED: ['RECEIVED', 'CANCELLED'],
   },
   cancellable: true,
+  cancelStatuses: [], // 범용 취소 막음 — 발주 취소는 src/server/purchasing/order.ts cancelOrder 만
 };
 
 // 확정(ISSUED) 상태가 있는 발주의 하위 행: 읽기 전용
@@ -94,6 +95,8 @@ const goodsReceipt: ResourceDef = {
   initialStatus: 'PENDING_QC',
   transitions: { PENDING_QC: ['ACCEPTED', 'REJECTED'] },
   cancellable: true,
+  cancelStatuses: ['PENDING_QC', 'REJECTED'],
+  cancelSetsStatus: true,
 };
 
 const goodsReceiptLine: ResourceDef = {

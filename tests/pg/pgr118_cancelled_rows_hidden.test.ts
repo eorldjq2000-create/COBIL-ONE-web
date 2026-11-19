@@ -12,7 +12,7 @@ import { listSupportTickets } from '../../src/server/operations/w4/support';
 import { listPrivacyRequests } from '../../src/server/operations/w4/privacy';
 import { listCompanyInvites } from '../../src/server/portal/w4/invites';
 
-// PGR118: 범용 취소(/api/v2/r/[resource]/[id]/cancel)는 status 를 그대로 두고 cancelled_at 만 찍는다.
+// PGR118: 범용 취소(/api/v2/r/[resource]/[id]/cancel)는 자원에 따라 status 를 그대로 두고 cancelled_at 만 찍는다(PGR119 부터 일부 자원은 CANCELLED 로 바꾼다).
 // 직접 쓴 집계·목록 조회가 취소된 행을 빼는지 본다. 각 표에 살아 있는 행 1건과 취소된 행 1건을 넣는다.
 describe('PGR118 취소된 행은 요약·목록에서 빠진다', () => {
   let env: TestEnv;

@@ -74,6 +74,8 @@ export const qualityResources: ResourceDef[] = [
     transitions: { PLANNED: ['IN_PROGRESS'], IN_PROGRESS: ['PASSED', 'FAILED', 'CONCESSION'] },
     editableStatuses: ['PLANNED'],
     cancellable: true,
+    cancelStatuses: ['PLANNED', 'IN_PROGRESS'],
+    cancelSetsStatus: true,
   },
   {
     name: 'quality-results',

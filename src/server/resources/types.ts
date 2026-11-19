@@ -20,6 +20,8 @@ export interface ResourceDef {
   transitions?: Record<string, readonly string[]>; // 현재 상태 → 허용 다음 상태
   editableStatuses?: readonly string[]; // 수정 허용 상태(없으면 initialStatus 만)
   cancellable?: boolean; // 취소 허용(cancelled_at/by/reason)
+  cancelStatuses?: readonly string[]; // 있으면 범용 취소를 이 상태에서만 허용([] 이면 전용 경로만, PGR119)
+  cancelSetsStatus?: boolean; // 범용 취소 때 상태 열도 'CANCELLED' 로 바꿈(상태 CHECK 에 CANCELLED 가 있는 표만)
   beforeInsert?: (
     row: Record<string, any>
   ) => Promise<Record<string, any>> | Record<string, any>;

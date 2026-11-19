@@ -48,6 +48,7 @@ export const accountingResources: ResourceDef[] = [
     transitions: { OPEN: ['CLOSED'] },
     editableStatuses: ['OPEN'],
     cancellable: true,
+    cancelStatuses: [], // 범용 취소 막음 — 회계연도는 마감으로만 닫는다
   },
   {
     name: 'accounting-periods',

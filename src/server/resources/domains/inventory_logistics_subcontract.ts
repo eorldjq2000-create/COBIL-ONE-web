@@ -65,6 +65,8 @@ export const subcontractResources: ResourceDef[] = [
     },
     editableStatuses: ['DRAFT'],
     cancellable: true,
+    cancelStatuses: ['DRAFT', 'ISSUED'],
+    cancelSetsStatus: true,
   },
   {
     name: 'subcontract-order-lines',

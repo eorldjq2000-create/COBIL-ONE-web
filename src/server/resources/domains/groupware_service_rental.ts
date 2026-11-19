@@ -57,6 +57,7 @@ export const rentalResources: ResourceDef[] = [
     filters: ['item_id', 'status'],
     initialStatus: 'AVAILABLE',
     cancellable: true,
+    cancelStatuses: ['AVAILABLE'],
   },
   {
     name: 'rental-contracts',
@@ -90,6 +91,7 @@ export const rentalResources: ResourceDef[] = [
     },
     editableStatuses: ['DRAFT'],
     cancellable: true,
+    cancelStatuses: ['DRAFT'],
   },
   {
     name: 'rental-billing-schedules',
@@ -117,6 +119,7 @@ export const rentalResources: ResourceDef[] = [
     },
     editableStatuses: ['SCHEDULED'],
     cancellable: true,
+    cancelStatuses: ['SCHEDULED'],
   },
   {
     // rental_billing_schedule 상태에 PAID가 있어 하위 송장연결행은 readOnly (규칙 ②)

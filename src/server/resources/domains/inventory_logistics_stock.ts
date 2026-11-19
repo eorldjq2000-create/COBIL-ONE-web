@@ -105,6 +105,7 @@ export const stockResources: ResourceDef[] = [
     transitions: { AVAILABLE: ['HOLD', 'EXPIRED', 'RECALLED'] },
     editableStatuses: ['AVAILABLE'],
     cancellable: true,
+    cancelStatuses: [], // 범용 취소 막음 — 로트 취소는 재고 수량과 어긋난다
   },
   {
     name: 'inventory-serials',
@@ -151,6 +152,8 @@ export const stockResources: ResourceDef[] = [
     },
     editableStatuses: ['DRAFT'],
     cancellable: true,
+    cancelStatuses: ['DRAFT', 'COUNTING', 'APPROVED'],
+    cancelSetsStatus: true,
   },
   {
     name: 'inventory-count-lines',

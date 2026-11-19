@@ -63,7 +63,8 @@ export async function POST(
     successStatus: 200,
     handler: async (ctx) => {
       const { text } = buildCancel(def);
-      const values = [ctx.memberId, ctx.input.reason, id];
+      const values: unknown[] = [ctx.memberId, ctx.input.reason, id];
+      if (def.cancelStatuses?.length) values.push([...def.cancelStatuses]);
       const res = await ctx.client.query(text, values);
       if (res.rows.length === 0) {
         const checkRes = await ctx.client.query(
