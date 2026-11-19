@@ -100,7 +100,7 @@ export async function PATCH(
 
   const patchSchema = def.updateSchema
     .extend({
-      row_version: z.number().int().positive(),
+      row_version: z.union([z.number().int().positive().max(Number.MAX_SAFE_INTEGER), z.string().regex(/^[1-9]\d{0,14}$/).transform(Number)]),
     })
     .strict();
 
