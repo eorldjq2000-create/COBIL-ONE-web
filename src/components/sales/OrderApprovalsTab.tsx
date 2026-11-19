@@ -120,7 +120,7 @@ export default function OrderApprovalsTab({
     (o) => o.status === "APPROVED" || o.status === "REJECTED"
   );
   const pendingSalesOrders = salesOrders.filter(
-    (o) => o.status === "PENDING" || o.status === "PENDING_PRICE_APPROVAL"
+    (o) => o.status === "DRAFT" || o.status === "PENDING" || o.status === "PENDING_PRICE_APPROVAL"
   );
 
   return (
