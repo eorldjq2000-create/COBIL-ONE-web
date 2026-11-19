@@ -9,6 +9,7 @@ export function useTradeUpload(params: { access: TradeAccessView; onChanged: () 
   const { onChanged } = params;
   const [step, setStep] = useState<UploadStep>('IDLE');
   const [docId, setDocId] = useState<string | null>(null);
+  const [rowVersion, setRowVersion] = useState<number | string | null>(null);
   const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<EstimateData | null>(null);
@@ -23,6 +24,7 @@ export function useTradeUpload(params: { access: TradeAccessView; onChanged: () 
   const reset = useCallback(() => {
     setStep('IDLE');
     setDocId(null);
+    setRowVersion(null);
     setErrorCode(undefined);
     setErrorMessage(null);
     setEstimate(null);
@@ -82,13 +84,10 @@ export function useTradeUpload(params: { access: TradeAccessView; onChanged: () 
         body: JSON.stringify({}),
       });
 
-      await v2Fetch(`/api/v2/r/trade-documents/${encodeURIComponent(createdId)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          file_object_id: intentRes.file_id,
-          status: 'UPLOADED',
-        }),
-      });
+      const docUrl = `/api/v2/r/trade-documents/${encodeURIComponent(createdId)}`;
+      await v2Fetch(docUrl, { method: 'PATCH', body: JSON.stringify({ file_object_id: intentRes.file_id, row_version: docRes.row_version }) });
+      const uploaded = await v2Fetch<{ row_version: number | string }>(`${docUrl}/transition`, { method: 'POST', body: JSON.stringify({ from: 'DRAFT', to: 'UPLOADED' }) });
+      setRowVersion(uploaded.row_version);
 
       onChanged();
       setEstimate({ pageCount: 1, estimatedCoins: 10, freeTrialLeft: 0 });
@@ -113,7 +112,7 @@ export function useTradeUpload(params: { access: TradeAccessView; onChanged: () 
       await v2Fetch(`/api/v2/trade/documents/${encodeURIComponent(docId)}/extract`, {
         method: 'POST',
         body: JSON.stringify({
-          row_version: 1,
+          row_version: rowVersion === null ? 1 : Number(rowVersion), // PGR129: 재개(resume) 경로는 목록 row_version 을 아직 받지 않아 옛 값 1 을 유지
           consent: true,
           provider_notice_version: '2026-11-01',
         }),
@@ -130,7 +129,7 @@ export function useTradeUpload(params: { access: TradeAccessView; onChanged: () 
     } finally {
       if (aliveRef.current) setBusy(false);
     }
-  }, [docId, onChanged]);
+  }, [docId, rowVersion, onChanged]);
 
   const resume = useCallback(async (id?: string) => {
     if (id) setDocId(id);

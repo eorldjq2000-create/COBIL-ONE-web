@@ -76,7 +76,7 @@ export function useLcRegistry(params: { access: TradeAccessView }) {
         if (patch.applicant !== undefined) v2Patch.party_id = partyId;
         const res = await v2Fetch<unknown>(`/api/v2/r/letter-of-credits/${encodeURIComponent(editing.id)}`, {
           method: 'PATCH',
-          body: JSON.stringify(Object.keys(v2Patch).length > 0 ? v2Patch : patch),
+          body: JSON.stringify(Object.keys(v2Patch).length > 0 ? { ...v2Patch, row_version: editing.rev } : patch),
         });
         const row = parseLcSaved(res);
         reload();

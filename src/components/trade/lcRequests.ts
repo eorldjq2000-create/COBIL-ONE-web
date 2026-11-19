@@ -61,7 +61,7 @@ export function parseLcRow(raw: unknown): LcRow | null {
   const currencyStr = str(raw.currency_code) || str(raw.currency);
   const expiryDate = str(raw.expires_on) || str(raw.expiry_date);
   return {
-    id: raw.id, rev: typeof raw.rev === 'number' ? raw.rev : 1, lc_number: lcNo,
+    id: raw.id, rev: typeof raw.rev === 'number' ? raw.rev : (typeof raw.row_version === 'number' || (typeof raw.row_version === 'string' && /^[1-9]\d{0,14}$/.test(raw.row_version)) ? Number(raw.row_version) : 1), lc_number: lcNo,
     issuing_bank: str(raw.issuing_bank), applicant: str(raw.applicant) || str(raw.party_id), beneficiary: str(raw.beneficiary),
     port_of_loading: port(raw.port_of_loading), port_of_discharge: port(raw.port_of_discharge),
     latest_shipment_date: str(raw.latest_shipment_date), expiry_date: expiryDate,
