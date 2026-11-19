@@ -1,175 +1,117 @@
 ---
-intent: "PGR107-STAFFSCREEN: 직원 관리 화면의 권한 저장이 v2 직원 자원 PATCH(custom_permissions 필드가 서버 스키마에 없음, src/server/resources/domains/hr_approval_hr1.ts:9-41)와 옛 Firestore 경로로만 가서 실제 권한(permission_grant)이 바뀌지 않는다. PGR105 가 만든 GET/PUT /api/v2/members/[memberId]/permissions 를 화면에 연결해, 로그인 계정이 있는 직원(member_id 있음)은 모달을 열면 서버 권한을 읽고 저장하면 서버 권한을 바꾼다. member_id 가 없는 직원은 지금 동작 그대로"
-risk: high
-base: d5b89eac
-bundle: "작업목록 16번(화면 권한 요약과 서버 판정 불일치, profilePermissions.ts 2줄)을 §5 로 묶음"
+intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
+risk: medium
+base: "13f9623d"
 owns:
-  - src/hooks/staff-management/memberPermissionsApi.ts
-  - src/hooks/staff-management/memberPermissionsApi.test.ts
-  - src/hooks/staff-management/types.ts
-  - src/hooks/useStaffManagement.ts
-  - src/components/staff/edit-modal/WritePermTab.tsx
-  - src/components/staff/EffectivePermissionModal.tsx
-  - src/components/staff/__tests__/staffPermissionsV2.ui.test.tsx
-  - src/lib/v2/profilePermissions.ts
-  - src/lib/v2/profilePermissions.test.ts
-  - REPORT_PGR107-STAFFSCREEN.md
-owns_source: "클로드 조사(Sonnet 화면 연결 조사 A:/lanes/_rv/survey_pgr107_screen.md + 클로드 재확인, rebuild/pgr35-all). 새 모듈 1개와 시험, 직원 타입, 직원 관리 훅, 쓰기 권한 탭, 실효 권한 모달, 새 화면 시험, 보고서."
+  - src/lib/portal/client/portalApi.ts
+  - src/lib/portal/client/portalApiDocs.ts
+  - src/lib/portal/client/types.ts
+  - src/app/[lang]/portal/shipments/page.tsx
+  - src/app/[lang]/portal/invoices/page.tsx
+  - src/app/[lang]/portal/orders/page.tsx
+  - src/lib/portal/client/portalApi.test.ts
+  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
+  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+  - REPORT_PGR95-PORTALV2.md
+owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
 tests_checked:
-  - "useStaffManagement 를 쓰는 시험: src/components/staff/__tests__/staffManagement.ui.test.tsx(직원 행에 member_id 없음 → 옛 경로 그대로라 결과 불변), src/components/approval/__tests__/w4ApprovalDelegations.ui.test.tsx:31-33(훅 통째 가짜). 둘 다 verify 에 넣는다. EffectivePermissionModal·WritePermTab 전용 시험은 없다(grep EffectivePermissionModal|WritePermTab src --include=*.test.tsx 0건)"
-verify: npx tsc --noEmit -p . && npx vitest run src/hooks/staff-management src/lib/v2/profilePermissions.test.ts src/lib/authWiring.companies.test.ts tests/shell/tenantAuth.test.ts && node scripts/harness/test-collection-guard.mjs && npx vitest run -c vitest.pg.config.mts tests/pg/pgr105_member_permissions.test.ts && npx vitest run -c vitest.ui.config.mts src/components/staff src/components/approval/__tests__/w4ApprovalDelegations.ui.test.tsx && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run lint
+  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
+verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
 attempt: 1
 open:
-  - "지점 허용(allowedBranches, BranchesPermTab)은 v2 에 저장할 곳이 없다(옛 경로는 Firebase 토큰만 받아 v2 로그인에서는 401, src/lib/api-auth.ts:49-56). member_id 직원은 이번 계약 뒤에도 지점 허용이 저장되지 않는다 — 지점 이전 작업에서 처리"
-  - "대표가 아닌 이사 이상도 권한·실효권한 버튼이 보인다(StaffRowActions.tsx:52-68). 이번 계약은 서버 403 OWNER_REQUIRED 를 분명한 문구로 보여 주기만 하고 버튼 숨김은 하지 않는다(대표 판정 화면 값이 생긴 뒤 별도)"
-  - "화면의 '직급 기준' 선택지(ModulesPermTab.tsx:89, WritePermTab 'default')는 서버 권한 모델에 대응값이 없다(서버는 부여/미부여뿐). 이번 계약은 true 만 보내고 문구는 바꾸지 않는다. 문구·기본 권한은 사장님 결정 대기"
+  - none
 ---
 
-# PGR107-STAFFSCREEN — 직원 권한 화면을 서버 권한에 연결
+# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
 
-## 0. 할 일 순서
-1. **실패하는 시험 먼저**: §4 의 시험 두 파일을 먼저 쓰고 `npx vitest run src/hooks/staff-management/memberPermissionsApi.test.ts` 가 실패(모듈 없음)하는 것을 확인한다.
-2. §1 → §2 → §3 순서로 구현한다.
-3. verify 를 포그라운드로 돌려 exit 0 을 확인한다.
-4. `REPORT_PGR107-STAFFSCREEN.md` 에 바꾼 파일:줄, verify 마지막 30줄, 남은 막음 표(없으면 "없음")를 적는다.
-5. 커밋 한 번: `PGR107-STAFFSCREEN: 직원 권한 화면을 서버 권한 API 에 연결`. `--no-verify` 금지.
+## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
 
-## 확정 사실(클로드 조사, 다시 조사하지 마라)
-- 서버 GET `/api/v2/members/{memberId}/permissions` 응답: `{ member_id, membership_status, grants: [{id, action, resource_type}], permissions: UserPermissions 모양 불리언 }`. PUT 은 같은 모양 + `granted`·`revoked` 숫자. PUT 본문은 키마다 `boolean` 선택값인 strict 객체라 **모르는 키가 하나라도 있으면 400**, `canManagePermissions`·`canManageSettings` 가 true 면 400 `OWNER_ONLY_PERMISSION`. 둘 다 `x-company-id`(회사 UUID) 필수, MFA 필수(PGR105 PLAN §3·§4).
-- `v2Fetch`(src/lib/v2/client.ts:47)는 `{ companyId, signal, method, body }` 를 받고 JSON 을 돌려준다. 실패하면 `V2Error`(src/lib/v2/errors.ts:1-15)를 던지고 `message` 는 서버 `error.message`(errors.ts:17-25)다. 쓰기 요청에는 Idempotency-Key 를 스스로 붙인다.
-- 훅의 회사 값은 `(me?.currentCompanyId ?? appUser?.company_id) ?? undefined`(src/hooks/useStaffManagement.ts:77 과 같은 식).
-- 직원 목록은 `v2Fetch('/api/v2/r/employees?limit=200', { companyId })`(useStaffManagement.ts:78)로 읽고, 행에 `member_id`(uuid 또는 null)가 있다(hr_approval_hr1.ts:9,:36). 지금 변환(useStaffManagement.ts:79-95 부근 map)은 member_id 를 버린다.
-- `employees.custom_permissions` 는 v2 서버 스키마에 없다. 지금 저장(useStaffManagement.ts:115-140 `handleSavePermissions`)은 PATCH 가 실패하면 `callApi('/api/hr/staff', …)`(옛 경로)로 간다. `allowedBranches`(BranchesPermTab)는 이 옛 경로에만 저장된다. 그런데 옛 경로 `/api/hr/staff` 는 Firebase ID 토큰만 검증하고(src/lib/api-auth.ts:49-56) v2 화면은 Supabase 토큰을 보내므로 v2 로그인에서는 401 이다 → **member_id 직원에게 옛 경로를 부르면 서버 저장이 성공해도 화면이 '저장 실패'를 띄운다**. 그래서 member_id 직원은 옛 경로를 부르지 않는다.
-- useStaffManagement.ts 는 지금 197줄이고 line-guard 는 200줄 초과 파일 0개 기준선이다 → 훅에는 줄을 늘리지 말고 로직은 새 모듈에 둔다.
+- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
+- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
+- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
+- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
+- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
+  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
+  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
+  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
+  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
+- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
+- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
+- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
+- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
 
-## 1. 새 모듈 `src/hooks/staff-management/memberPermissionsApi.ts`
-`"use client";` 없이 쓴다(훅 하나를 포함하므로 React import 는 한다).
+## 할 일
 
-```ts
-import { useEffect } from "react";
-import type { Dispatch, SetStateAction } from "react";
-import { toast } from "sonner";
-import { v2Fetch } from "@/lib/v2/client";
-import { V2Error } from "@/lib/v2/errors";
-import type { UserPermissions } from "@/contexts/AuthContext";
-import type { StaffUser } from "./types";
+### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
 
-export const MEMBER_PERMISSION_KEYS = [
-  "canViewClients", "canViewOrders", "canApproveOrders", "canViewTransactions", "canViewFinance",
-  "canViewSales", "canViewProduction", "canViewLogistics", "canViewHR", "canViewApproval",
-  "canWriteFinance", "canWriteSales", "canWritePurchase", "canWriteLogistics", "canWriteProduction",
-  "canWriteHR", "canViewAllPayroll", "canViewEvaluations", "canViewAllBranches",
-  "canViewAllBranchFinance", "canManageWarehouse", "canViewWarehouse", "canManageEmployeeId",
-] as const;
-```
-(`canManagePermissions`·`canManageSettings`·`allowedBranches` 는 일부러 뺀다 — 서버가 대표 전용으로 막거나 스키마에 없다.)
+머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
 
-- `export function toMemberPermissionPayload(perms: Record<string, unknown> | null | undefined): Record<string, true>`: `MEMBER_PERMISSION_KEYS` 를 돌며 `perms?.[key] === true` 인 키만 `true` 로 담아 돌려준다. false·undefined·모르는 키는 넣지 않는다.
-- `export function memberPermissionsPath(memberId: string): string` → `` `/api/v2/members/${encodeURIComponent(memberId)}/permissions` ``.
-- `export async function saveMemberPermissions(memberId: string, companyId: string | undefined, perms: Record<string, unknown>)`: `return v2Fetch(memberPermissionsPath(memberId), { method: "PUT", companyId, body: JSON.stringify(toMemberPermissionPayload(perms)) });`
-- `export async function saveLegacyCustomPermissions(apiFetch, callApi, user: StaffUser, perms: UserPermissions)`: **지금 useStaffManagement.ts 의 PATCH + 실패 시 callApi('/api/hr/staff') 블록(:119-131)을 한 글자도 바꾸지 않고 옮긴다**(url·본문·row_version 식 그대로). apiFetch·callApi 타입은 훅에서 쓰는 그대로(`ReturnType<typeof useApiClient>`, `(url: string, body: any) => Promise<any>`).
-- `export function permissionSaveErrorMessage(e: unknown): string` → `e instanceof Error && e.message ? \`저장 실패: ${e.message}\` : "저장 실패"`.
-- `export function useMemberPermissionsLoader(user: StaffUser | null, companyId: string | undefined, setPerms: Dispatch<SetStateAction<UserPermissions>>)`:
+- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
+- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
+- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
+- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
+- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
+- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
+
+### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
+
+- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
+- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
+- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
+- 바로 아래에 페이지 URL 도우미를 둔다:
   ```ts
-  useEffect(() => {
-    const base: UserPermissions = { ...(user?.custom_permissions ?? {}) };
-    setPerms(base);
-    if (!user?.member_id) return;
-    const controller = new AbortController();
-    v2Fetch<{ permissions?: Record<string, unknown> }>(memberPermissionsPath(user.member_id), { companyId, signal: controller.signal })
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        setPerms(toMemberPermissionPayload(data?.permissions) as UserPermissions);
-      })
-      .catch((e: unknown) => {
-        if (controller.signal.aborted) return;
-        const code = e instanceof V2Error ? e.code : "";
-        if (code === "MFA_REQUIRED") return; // 2단계 인증 창이 따로 뜬다(client.ts 이벤트)
-        if (code === "OWNER_REQUIRED") { toast.error("직원 권한은 회사 대표 계정만 보고 바꿀 수 있습니다"); return; }
-        toast.error(e instanceof Error && e.message ? `현재 권한을 불러오지 못했습니다: ${e.message}` : "현재 권한을 불러오지 못했습니다");
-      });
-    return () => controller.abort();
-  }, [user, companyId, setPerms]);
+  export const PORTAL_PAGE_SIZE = 20;
+  export function portalPageUrl(base: string, page: number): string {
+    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
+  }
   ```
+  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
 
-## 2. 직원 타입·훅
-### 2-1. `src/hooks/staff-management/types.ts` StaffUser(:5-19)
-`employee_id?: string;` 아래에 두 줄 추가: `member_id?: string | null;` `row_version?: number;`
+### §2 주문 도우미 — portalApi.ts:138-157
 
-### 2-2. `src/hooks/useStaffManagement.ts`
-- import 에 `import { useMemberPermissionsLoader, saveMemberPermissions, saveLegacyCustomPermissions, permissionSaveErrorMessage } from "./staff-management/memberPermissionsApi";` 추가.
-- :23-25 의 `useEffect(() => { setCustomPermissions({ ...(selectedPermissionsUser?.custom_permissions ?? {}) }); }, [selectedPermissionsUser]);` 세 줄을 `useMemberPermissionsLoader(selectedPermissionsUser, (me?.currentCompanyId ?? appUser?.company_id) ?? undefined, setCustomPermissions);` 한 줄로 바꾼다.
-- loadEmployees map(:79-95 부근)의 `row_version: d.row_version,` 바로 위에 `member_id: d.member_id ?? null,` 추가.
-- `handleSavePermissions` 의 `try` 안 PATCH·폴백 블록(`const res = await apiFetch(...)` 부터 `if (!res.ok) { ... }` 끝까지)을 아래 두 줄로 바꾼다:
-  ```ts
-  if (selectedPermissionsUser.member_id) await saveMemberPermissions(selectedPermissionsUser.member_id, (me?.currentCompanyId ?? appUser?.company_id) ?? undefined, customPermissions as Record<string, unknown>);
-  else await saveLegacyCustomPermissions(apiFetch, callApi, selectedPermissionsUser, customPermissions);
-  ```
-  (member_id 직원은 서버 PUT 성공만으로 저장 성공이다. 옛 경로는 member_id 없는 직원만 지금처럼 탄다.)
-- `catch (e)` 의 `toast.error("저장 실패");` → `toast.error(permissionSaveErrorMessage(e));`. `console.error(e);` 와 finally 는 그대로.
-- 끝나고 `wc -l src/hooks/useStaffManagement.ts` 가 200 이하여야 한다.
+- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
+- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
 
-## 3. 화면 두 곳
-### 3-1. `src/components/staff/edit-modal/WritePermTab.tsx` WRITE_MODULES(:5-11)
-`{ key: "canWriteSales", label: "영업/수주" },` 바로 아래에 두 줄:
-`{ key: "canWritePurchase",   label: "구매/발주" },`
-`{ key: "canWriteLogistics",  label: "물류/출하" },`
-다른 줄·렌더(:58 map)는 손대지 않는다.
+### §3 옛 경로 도우미 v2 로
 
-### 3-2. `src/components/staff/EffectivePermissionModal.tsx`
-- MODULE_LABELS(:14-20)에 `canWritePurchase: "구매/발주"`, `canWriteLogistics: "물류/출하"` 추가.
-- SOURCE_LABELS(:22-29)에 `server_grant: "부여된 권한"` 추가.
-- useEffect(:44-65): `user.member_id` 가 있으면 `apiFetch` 대신 `v2Fetch<{ permissions?: Record<string, unknown> }>(memberPermissionsPath(user.member_id), { companyId, signal })` 를 쓰고, 결과를 `Object.keys(MODULE_LABELS).map(moduleKey => ({ moduleKey, allowed: data.permissions?.[moduleKey] === true, source: 'server_grant' }))` 로 `setPermissions` 한다. 실패 문구는 `err.message || "실효 권한을 불러오지 못했습니다."`. AbortController 로 정리 함수에서 abort, abort 뒤에는 setState 하지 않는다. companyId 는 `useAuth()` 에서 `(me?.currentCompanyId ?? appUser?.company_id) ?? undefined`.
-- `user.member_id` 가 없으면 지금 코드(:48 apiFetch 옛 경로)를 그대로 탄다.
-- import: `v2Fetch` from "@/lib/v2/client", `useAuth` from "@/contexts/AuthContext", `memberPermissionsPath` from "@/hooks/staff-management/memberPermissionsApi".
+- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
+- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
 
-## 4. 시험
-### 4-1. `src/hooks/staff-management/memberPermissionsApi.test.ts` (기본 vitest, node)
-`vi.mock('@/lib/v2/client', () => ({ v2Fetch: vi.fn() }))`, `vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))`.
-- P1 `'참인 아는 키만 보낸다'`: `toMemberPermissionPayload({ canViewSales: true, canWriteFinance: false, canViewHR: undefined, allowedBranches: ['a'], canManagePermissions: true, canManageSettings: true, junkKey: true, canWritePurchase: true })` `toEqual({ canViewSales: true, canWritePurchase: true })`.
-- P2 `'null 이면 빈 객체'`: `toMemberPermissionPayload(null)` `toEqual({})`.
-- P3 `'경로는 회원 id 를 인코딩한다'`: `memberPermissionsPath('a/b')` `toBe('/api/v2/members/a%2Fb/permissions')`.
-- P4 `'저장은 PUT 과 회사 id 를 보낸다'`: `saveMemberPermissions('m1', 'c1', { canViewSales: true, canViewHR: false })` 뒤 `v2Fetch` 가 `('/api/v2/members/m1/permissions', { method: 'PUT', companyId: 'c1', body: JSON.stringify({ canViewSales: true }) })` 로 1회 불렸다.
-- P5 `'오류 문구'`: `permissionSaveErrorMessage(new Error('회사 대표 계정만 직원 권한을 바꿀 수 있습니다'))` `toBe('저장 실패: 회사 대표 계정만 직원 권한을 바꿀 수 있습니다')`, `permissionSaveErrorMessage('x')` `toBe('저장 실패')`.
+### §4 타입 — src/lib/portal/client/types.ts
 
-### 4-2. `src/components/staff/__tests__/staffPermissionsV2.ui.test.tsx` (ui 설정, jsdom)
-`renderHook(() => useStaffManagement())`. 가짜:
-- `@/contexts/AuthContext`: `useAuth: () => ({ appUser: { uid: 'u-admin', company_code: 'COMP_A', company_id: CID }, me: { currentCompanyId: CID } })`, `RankWeight: { 대표: 100, 사원: 10 }`. `CID = '11111111-1111-4111-8111-111111111111'`. **useAuth 가 매 렌더 새 객체를 돌려주면 effect 가 반복되니 객체는 모듈 상수로 만들어 같은 참조를 돌려준다.**
-- `@/lib/v2/client`: `v2Fetch: vi.fn()` — 경로별로: `/api/v2/r/employees` → `{ rows: [ROW] }`, `/api/v2/members/` GET(method 없음) → `{ permissions: { canViewSales: true, canViewHR: false } }`, PUT → `{ permissions: {}, granted: 1, revoked: 0 }`.
-- `@/lib/apiClient`: `useApiClient: () => apiFetch`(모듈 상수 `vi.fn(async () => new Response(JSON.stringify({ profile: { branches: [] } }), { status: 200 }))`).
-- `sonner`, `@/lib/audit/accessBeacon`(`logPiiView: vi.fn()`), 그리고 staffManagement.ui.test.tsx:15-31 의 `@/lib/firebase`·`firebase/firestore` 가짜를 같은 모양으로.
-- `ROW = { id: 'emp-1', name: '홍길동', status: 'ACTIVE', member_id: MID, row_version: 3 }`, `MID = '22222222-2222-4222-8222-222222222222'`.
+- :60 `as_of: string;` → `as_of?: string;`
+- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
 
-시험(각각 `beforeEach` 에서 mock 초기화):
-- H1 `'로그인 계정이 있는 직원을 고르면 서버 권한을 읽어 참인 키만 보인다'`: `waitFor(staff.length === 1)` → `act(() => setSelectedPermissionsUser(staff[0]))` → `waitFor` 로 `v2Fetch` 가 `('/api/v2/members/' + MID + '/permissions', expect.objectContaining({ companyId: CID }))` 로 불렸고 `result.current.customPermissions` `toEqual({ canViewSales: true })`.
-- H2 `'로그인 계정이 있는 직원은 서버 PUT 만으로 저장 성공이고 옛 경로를 부르지 않는다'`: H1 상태에서 `await act(() => handleSavePermissions())` → `v2Fetch` PUT 호출 인자 `('/api/v2/members/' + MID + '/permissions', { method: 'PUT', companyId: CID, body: JSON.stringify({ canViewSales: true }) })`, `apiFetch` 의 `/api/v2/r/employees/emp-1` 호출 0회·`/api/hr/staff` 호출 0회, `toast.success` 1회, `toast.error` 0회, `selectedPermissionsUser` null.
-- H3 `'서버 저장이 거부되면 서버 문구를 보이고 옛 경로를 타지 않는다'`: PUT 이 `new V2Error(403, 'OWNER_REQUIRED', '회사 대표 계정만 직원 권한을 바꿀 수 있습니다')` 로 reject(V2Error 는 `@/lib/v2/errors` 에서 실물 import) → `toast.error` 가 `'저장 실패: 회사 대표 계정만 직원 권한을 바꿀 수 있습니다'` 로 불렸고, `apiFetch` 의 `/api/v2/r/employees/emp-1` 호출 0회, `toast.success` 0회, `selectedPermissionsUser` 그대로(not null).
-- H4 `'member_id 가 없는 직원은 서버 권한 API 를 부르지 않는다'`: ROW 에서 member_id 를 null 로 한 목록 → 고르고 저장 → `v2Fetch` 의 호출 중 경로에 `/api/v2/members/` 가 든 것 0건, `apiFetch` PATCH 1회, `customPermissions` 는 행의 custom_permissions(없으면 `{}`).
-- H5 `'권한 읽기가 2단계 인증 요구로 막히면 토스트를 띄우지 않는다'`: members GET 이 `new V2Error(403, 'MFA_REQUIRED', 'x')` 로 reject → 고른 뒤 `waitFor` 로 GET 호출 확인, `toast.error` 0회.
-- H6 `'대표가 아니면 권한 읽기에서 대표 전용 문구를 보인다'`: members GET 이 `new V2Error(403, 'OWNER_REQUIRED', '회사 대표 계정만 직원 권한을 바꿀 수 있습니다')` 로 reject → `toast.error` 가 `'직원 권한은 회사 대표 계정만 보고 바꿀 수 있습니다'` 로 1회.
+### §5 세 화면 — 같은 모양으로 바꾼다
 
-## 5. 화면 권한 요약을 서버 판정에 맞춘다(작업목록 16번)
-- 지금 `src/lib/v2/profilePermissions.ts:47-48`: 주문 승인 키는 `['approve','manage','admin']`, 쓰기 키는 `['create','update','write','manage','admin']` 중 하나만 덮여도 참이다. 그런데 `grantActionCovers`(src/lib/authz/actionMatches.ts:4-11)는 manage 가 approve 를 덮지 않고, 서버 쓰기는 update(또는 manage·admin·*)를 요구한다 → manage 만 가진 직원에게 승인 버튼이, create·write 만 가진 직원에게 쓰기 버튼이 켜지지만 서버는 403 이다.
-- :47-48 의 두 줄을 아래 세 줄로 바꾼다(다른 줄은 그대로).
+각 화면에서:
+- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
+- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
+- 첫 로드 `useEffect` 는 `loadX(0)`.
+- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
+- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
+- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
+- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
+- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
 
-```ts
-    const actions = key === 'canApproveOrders' ? ['approve']
-      : key === 'canManagePermissions' ? ['admin']
-      : writeKeys.has(key) ? ['update'] : ['read'];
-```
+### §6 기존 시험 입력 맞추기
 
-  (grantActionCovers 는 '*'·admin 이면 모든 행위를, manage 면 update 를 덮으므로 대표·관리자·manage 보유자는 그대로 참이다. 권한 관리는 DB 가 admin 이상만 받는다 — PGR110.)
-- `src/lib/v2/profilePermissions.test.ts` 의 describe 끝(마지막 `it('구매 쓰기 키는 발주 manage 로 켜진다'` 블록 뒤)에 시험 3개를 더한다. 기존 시험은 한 줄도 바꾸지 않는다. profile 은 기존 시험처럼 `companyProfileSchema.parse({ ...base, permissions: [...] })` 로 만든다.
-  - S1 `'manage 만으로는 주문 승인이 켜지지 않는다'`: `[{ resource: 'sales_order', action: 'manage', scope: 'COMPANY', scopeId: null }]` → `canApproveOrders` false, `canWriteSales` true.
-  - S2 `'create·write 만으로는 쓰기가 켜지지 않는다'`: `[{ resource: 'sales_order', action: 'create', scope: 'COMPANY', scopeId: null }, { resource: 'journal_entry', action: 'write', scope: 'COMPANY', scopeId: null }]` → `canWriteSales` false, `canWriteFinance` false.
-  - S3 `'권한 관리는 admin 이상만'`: `[{ resource: 'permission', action: 'manage', scope: 'COMPANY', scopeId: null }]` → `canManagePermissions` false; `[{ resource: 'permission', action: 'admin', scope: 'COMPANY', scopeId: null }]` → `canManagePermissions` true.
-- §0 의 1번(실패하는 시험 먼저)에서 S1·S2·S3 도 먼저 써서 실패를 확인한다.
+- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
+- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
+- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
+- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
+- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
+
+### §7 보고서·커밋
+
+REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
 
 ## 금지
-- `src/hooks/useStaffManagement.ts` 의 다른 함수(loadBranches·loadEmployees 의 다른 필드·직원 액션들) 변경 금지. 줄 수를 맞추려고 다른 코드를 지우거나 한 줄로 뭉개지 마라(200줄은 §1 로 옮기는 것으로 맞춘다).
-- 옛 경로(`/api/hr/staff` = useStaffManagement.ts:126-129 부근, `/api/hr/staff/effective-permissions` = EffectivePermissionModal.tsx:48) 호출 코드 삭제 금지 — member_id 없는 직원은 지금처럼 그쪽을 탄다(회귀 금지). member_id 직원에게 옛 경로를 추가로 부르지도 마라(401 로 '저장 실패'가 뜬다).
-- PUT 본문에 `canManagePermissions`·`canManageSettings`·`allowedBranches`·false 값을 넣지 마라(서버가 strict 400·대표 전용 400, PGR105 §3).
-- profilePermissions.ts 의 :47-48 밖(자원 표 :6-27, writeKeys :28-32, isCompanyMaster :60-62) 변경 금지.
-- 서버 파일(src/server/**, src/app/api/**)·ModulesPermTab.tsx·BranchesPermTab.tsx·StaffEditModal.tsx 수정 금지. 문구 '직급 기준' 변경 금지(사장님 결정 대기).
-- 기존 시험(staffManagement.ui.test.tsx, w4ApprovalDelegations.ui.test.tsx)의 단언 삭제·완화·skip 금지.
-- `--no-verify` 금지. BOM 없이 저장. 기준 줄: useStaffManagement.ts:23-25(effect), WritePermTab.tsx:5-11(목록).
+
+- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
+- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
+- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
+- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
+- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
+- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
+- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
