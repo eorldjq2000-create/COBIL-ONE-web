@@ -19,6 +19,7 @@ function readCustomer(c: any) {
     customer_grade: c.customer_grade || "C",
     retention_until: c.retention_until,
     status: c.status || "ACTIVE",
+    row_version: c.row_version,
   };
 }
 
@@ -44,7 +45,7 @@ export function CrmCustomersTab({ customers, canWrite = false, onRefresh }: CrmC
     if (!window.confirm(t("정말 이 고객사를 삭제하시겠습니까?"))) return;
     setDeletingId(id);
     try {
-      await v2Mutate(`/api/v2/r/parties/${id}`, { method: "DELETE" });
+      await v2Mutate(`/api/v2/r/parties/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason: "고객사 삭제" }) });
       toast.success(t("고객사가 성공적으로 삭제되었습니다."));
       onRefresh?.();
     } catch (err: any) {

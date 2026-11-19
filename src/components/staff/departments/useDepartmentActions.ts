@@ -78,7 +78,7 @@ export function useDepartmentActions({
         body: JSON.stringify({
           name: formValues.deptName,
           head_member_id: formValues.headUid || null,
-          row_version: (editingDept as any).row_version ?? 1,
+          row_version: editingDept.row_version,
         }),
       })
       if (!res.ok) {

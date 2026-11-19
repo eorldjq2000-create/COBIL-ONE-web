@@ -10,6 +10,7 @@ export interface Department {
   allowed_modules?: string[]
   created_by?: string
   created_at?: string
+  row_version?: number | string
 }
 
 export interface DepartmentFormValues {
