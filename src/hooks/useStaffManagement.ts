@@ -21,7 +21,7 @@ export function useStaffManagement() {
   const [selectedPermissionsUser, setSelectedPermissionsUser] = useState<StaffUser | null>(null);
   const [customPermissions, setCustomPermissions] = useState<UserPermissions>({});
 
-  useMemberPermissionsLoader(selectedPermissionsUser, (me?.currentCompanyId ?? appUser?.company_id) ?? undefined, setCustomPermissions);
+  const permissionsLoadState = useMemberPermissionsLoader(selectedPermissionsUser, (me?.currentCompanyId ?? appUser?.company_id) ?? undefined, setCustomPermissions);
   const [birthDate, setBirthDate] = useState("");
   const [permTab, setPermTab] = useState<PermTab>("modules");
   const [isUpdatingPermissions, setIsUpdatingPermissions] = useState(false);
@@ -114,6 +114,10 @@ export function useStaffManagement() {
 
   const handleSavePermissions = async () => {
     if (!selectedPermissionsUser || !appUser?.company_code) return;
+    if (selectedPermissionsUser.member_id && permissionsLoadState !== "ready") {
+      toast.error("현재 권한을 다 불러온 뒤에 저장할 수 있습니다");
+      return;
+    }
     setIsUpdatingPermissions(true);
     try {
       if (selectedPermissionsUser.member_id) await saveMemberPermissions(selectedPermissionsUser.member_id, (me?.currentCompanyId ?? appUser?.company_id) ?? undefined, customPermissions as Record<string, unknown>);
@@ -140,6 +144,7 @@ export function useStaffManagement() {
     permTab,
     setPermTab,
     isUpdatingPermissions,
+    permissionsLoadState,
     setIsUpdatingPermissions,
     companyBranches,
     setCompanyBranches,

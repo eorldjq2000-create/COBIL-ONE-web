@@ -28,6 +28,7 @@ export default function StaffManagement() {
     permTab,
     setPermTab,
     isUpdatingPermissions,
+    permissionsLoadState,
     companyBranches,
     branchCodes,
     showBranchModal,
@@ -162,6 +163,7 @@ export default function StaffManagement() {
         permTab={permTab}
         setPermTab={setPermTab}
         isUpdatingPermissions={isUpdatingPermissions}
+        permissionsLoadState={permissionsLoadState}
         handleSavePermissions={handleSavePermissions}
         companyBranches={companyBranches}
       />

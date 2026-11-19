@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const CID = "11111111-1111-4111-8111-111111111111";
@@ -21,11 +21,13 @@ vi.mock("@/lib/v2/client", () => ({ v2Fetch: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ useApiClient: () => apiFetchMock }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/audit/accessBeacon", () => ({ logPiiView: vi.fn() }));
+vi.mock("@/contexts/LanguageContext", () => ({ useLanguage: () => ({ t: (k: string) => k }) }));
 
 import { toast } from "sonner";
 import { v2Fetch } from "@/lib/v2/client";
 import { V2Error } from "@/lib/v2/errors";
 import { useStaffManagement } from "@/hooks/useStaffManagement";
+import { StaffEditModal } from "@/components/staff/StaffEditModal";
 
 function mockV2(opts: { row?: Record<string, unknown>; getErr?: V2Error; putErr?: V2Error } = {}) {
   const row = opts.row ?? ROW;
@@ -70,9 +72,7 @@ describe("useStaffManagement v2 permissions", () => {
     const { result } = await renderAndSelect();
     await waitFor(() => expect(result.current.customPermissions).toEqual({ canViewSales: true }));
 
-    await act(async () => {
-      await result.current.handleSavePermissions();
-    });
+    await act(async () => { await result.current.handleSavePermissions(); });
 
     expect(v2Fetch).toHaveBeenCalledWith(`/api/v2/members/${MID}/permissions`, {
       method: "PUT",
@@ -91,9 +91,7 @@ describe("useStaffManagement v2 permissions", () => {
     const { result } = await renderAndSelect();
     await waitFor(() => expect(result.current.customPermissions).toEqual({ canViewSales: true }));
 
-    await act(async () => {
-      await result.current.handleSavePermissions();
-    });
+    await act(async () => { await result.current.handleSavePermissions(); });
 
     expect(toast.error).toHaveBeenCalledWith("저장 실패: 회사 대표 계정만 직원 권한을 바꿀 수 있습니다");
     expect(apiFetchMock).not.toHaveBeenCalledWith(expect.stringContaining("/api/v2/r/employees/emp-1"), expect.anything());
@@ -106,9 +104,7 @@ describe("useStaffManagement v2 permissions", () => {
     const { result } = await renderAndSelect();
     expect(result.current.customPermissions).toEqual({});
 
-    await act(async () => {
-      await result.current.handleSavePermissions();
-    });
+    await act(async () => { await result.current.handleSavePermissions(); });
 
     const memberCalls = vi.mocked(v2Fetch).mock.calls.filter(([url]) => String(url).includes("/api/v2/members/"));
     expect(memberCalls).toHaveLength(0);
@@ -130,5 +126,63 @@ describe("useStaffManagement v2 permissions", () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith("직원 권한은 회사 대표 계정만 보고 바꿀 수 있습니다");
     });
+  });
+
+  it("서버 권한을 다 읽기 전에는 저장을 막고 PUT 을 보내지 않는다", async () => {
+    let release: (v: unknown) => void = () => {};
+    vi.mocked(v2Fetch).mockImplementation(async (url: string, init?: { method?: string }) => {
+      if (url.startsWith("/api/v2/r/employees")) return { rows: [ROW] } as never;
+      if (url.startsWith("/api/v2/members/") && !init?.method) {
+        return new Promise((r) => { release = r; }) as never;
+      }
+      return {} as never;
+    });
+    const { result } = await renderAndSelect();
+    await waitFor(() => expect(result.current.permissionsLoadState).toBe("loading"));
+
+    await act(async () => { await result.current.handleSavePermissions(); });
+
+    const puts = vi.mocked(v2Fetch).mock.calls.filter(([, init]) => (init as { method?: string } | undefined)?.method === "PUT");
+    expect(puts).toHaveLength(0);
+    expect(toast.error).toHaveBeenCalledWith("현재 권한을 다 불러온 뒤에 저장할 수 있습니다");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(result.current.selectedPermissionsUser).not.toBeNull();
+
+    await act(async () => { release({ permissions: { canViewSales: true } }); });
+    await waitFor(() => expect(result.current.permissionsLoadState).toBe("ready"));
+    expect(result.current.customPermissions).toEqual({ canViewSales: true });
+  });
+
+  it("서버 권한 읽기가 실패하면 저장을 막는다", async () => {
+    mockV2({ getErr: new V2Error(500, "INTERNAL", "x") });
+    const { result } = await renderAndSelect();
+    await waitFor(() => expect(result.current.permissionsLoadState).toBe("error"));
+
+    await act(async () => { await result.current.handleSavePermissions(); });
+
+    const puts = vi.mocked(v2Fetch).mock.calls.filter(([, init]) => (init as { method?: string } | undefined)?.method === "PUT");
+    expect(puts).toHaveLength(0);
+    expect(toast.error).toHaveBeenCalledWith("현재 권한을 다 불러온 뒤에 저장할 수 있습니다");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("member_id 가 없는 직원은 읽기 상태가 ready 라 옛 경로 저장이 막히지 않는다", async () => {
+    mockV2({ row: { ...ROW, member_id: null } });
+    const { result } = await renderAndSelect();
+    expect(result.current.permissionsLoadState).toBe("ready");
+  });
+
+  it("저장 버튼은 읽는 중·실패에는 잠기고 다 읽으면 열린다", () => {
+    const props = {
+      selectedPermissionsUser: { ...ROW, uid: "u-1", rank: "사원" } as never,
+      setSelectedPermissionsUser: vi.fn(), customPermissions: {}, setCustomPermissions: vi.fn(),
+      permTab: "modules" as const, setPermTab: vi.fn(), isUpdatingPermissions: false, handleSavePermissions: vi.fn(),
+    };
+    const { rerender } = render(<StaffEditModal {...props} permissionsLoadState="loading" />);
+    expect((screen.getByRole("button", { name: "권한 불러오는 중..." }) as HTMLButtonElement).disabled).toBe(true);
+    rerender(<StaffEditModal {...props} permissionsLoadState="error" />);
+    expect((screen.getByRole("button", { name: "권한 불러오기 실패" }) as HTMLButtonElement).disabled).toBe(true);
+    rerender(<StaffEditModal {...props} permissionsLoadState="ready" />);
+    expect((screen.getByRole("button", { name: "설정 저장" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
