@@ -1,84 +1,117 @@
 ---
-intent: "PGR108-PGFIX: main 푸시를 막은 pre-push pg 실패 2건을 원인대로 고친다 — ① 평가기간(evaluation_cycle)에 PGR99 가 상태 전이를 넣었는데 도메인 지도·DB 상태 제약에 그 상태가 없다 ② 감사 검색 시험의 검색어 '0042' 가 시드 감사 행의 무작위 시각·UUID 와 우연히 겹친다(실측 30회 중 1회). 같은 계약에 PGR99 화면 시험이 로딩 끝을 기다리게 하는 보강을 묶는다"
+intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
 risk: medium
-base: 5e5aea82
-bundle: "푸시 차단 pg 2건 + 작업목록 13번(PGR99 약한 화면 시험)을 한 계약으로 묶음"
+base: "13f9623d"
 owns:
-  - docs/design/pg-rebuild/01_domain_map.md
-  - tests/pg/fixtures/pgr3_7_map.ts
-  - db/migrations/0069_evaluation_cycle_status_check.sql
-  - tests/pg/w4_h_recruiting.test.ts
-  - tests/pg/pgr46_audit_query_filters.test.ts
-  - src/components/staff/__tests__/staffManagement.ui.test.tsx
-  - REPORT_PGR108-PGFIX.md
-owns_source: "클로드 조사(11-19 23:4x, base 5e5aea82). 단독 재실행: pgr3_7 는 매번 실패, pgr46 은 단독 통과. 임시 시험으로 시드 DB 30개를 만들어 보니 회사당 감사 행 평균 31개, 그중 1회에서 membership 행 created_at '…46.004224+09' 가 '0042' 와 일치(app.record_audit_event 트리거, db/migrations/0033_audit_redaction_registry.sql:192-219 가 행 전체를 diff_summary 에 넣고, 0001_init.sql:3886 가 모든 회사 테이블에 트리거를 건다). evaluation_cycle 은 0001_init.sql:2053-2061 에서 status 기본값 'DRAFT' 이고 status 검사 제약이 없다(마이그레이션 전체 grep 결과 0068 까지 추가 제약 없음). 자원 정의 src/server/resources/domains/hr_approval_hr2.ts:60-71 은 initialStatus 'ACTIVE', transitions { ACTIVE: ['CLOSED'] }."
+  - src/lib/portal/client/portalApi.ts
+  - src/lib/portal/client/portalApiDocs.ts
+  - src/lib/portal/client/types.ts
+  - src/app/[lang]/portal/shipments/page.tsx
+  - src/app/[lang]/portal/invoices/page.tsx
+  - src/app/[lang]/portal/orders/page.tsx
+  - src/lib/portal/client/portalApi.test.ts
+  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
+  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+  - REPORT_PGR95-PORTALV2.md
+owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
 tests_checked:
-  - "지도 01_domain_map.md 를 읽는 시험: tests/pg/fixtures/pgr3_7_map.ts(21·23절), pgr3_3_seed.ts(7·8·12절), pgr3_4_registry.test.ts, pgr3_5_map.ts(14·15·16절), pgr3_6_map.ts(17·18·22절), pgr3_8_map.ts(24~28절), pgr3_1_registry.test.ts(2·3·4·10·20절), pgr3_2_registry.test.ts(5·6·19절), pgr3_9_registry.test.ts(29·30·31절). 21절 상태 줄만 바꾸므로 pgr3_7 만 영향 — verify 에 pgr3_7·pgr3_4 를 넣는다"
-  - "evaluation_cycle 에 status 를 직접 넣는 시험: tests/pg/w4_h_people.test.ts:24 ('ACTIVE' — 그대로 통과), tests/pg/w4_h_recruiting.test.ts:72 ('OPEN' — 새 제약에 걸리므로 'ACTIVE' 로 바꾼다), tests/pg/fixtures/pgr8_r2_fixture.ts:62 (status 생략 → 기본 'DRAFT' — 제약에 DRAFT 를 넣어 통과). tests/pg/w4_h_staff_management.test.ts:123 은 읽기만 한다"
-verify: npx vitest run -c vitest.pg.config.mts tests/pg/pgr3_7_registry.test.ts tests/pg/pgr3_4_registry.test.ts tests/pg/pgr46_audit_query_filters.test.ts tests/pg/w4_h_recruiting.test.ts tests/pg/w4_h_people.test.ts tests/pg/w4_h_staff_management.test.ts tests/pg/pgr8_r2_res_hr.test.ts tests/pg/pgr8_r2_recruiting.test.ts && npx vitest run -c vitest.ui.config.mts src/components/staff/__tests__/staffManagement.ui.test.tsx && npx tsc --noEmit -p . && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run lint
+  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
+verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
 attempt: 1
 open:
   - none
 ---
 
-# PGR108-PGFIX — 푸시 차단 pg 시험 2건 보정 + PGR99 화면 시험 보강
+# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
 
-## 확정 사실
+## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
 
-- 실패 1: `tests/pg/pgr3_7_registry.test.ts:117` "ⓕ transitions 간선 = 지도 상태 줄" — 실제 간선에 `evaluation_cycle:ACTIVE>CLOSED` 가 있는데 지도(`docs/design/pg-rebuild/01_domain_map.md` 21절 `- 상태:` 줄의 "평가 `DRAFT → IN_REVIEW → FINALIZED`;")에 평가기간이 없다. 지도를 읽는 표 `STATE_LABELS` 는 `tests/pg/fixtures/pgr3_7_map.ts:5-15`.
-- 같은 시험 :118-135 는 transitions 가 있는 자원마다 DB 에 status 검사 제약이 있고 모든 상태가 그 안에 있는지 본다. `app.evaluation_cycle`(db/migrations/0001_init.sql:2053-2061)은 status 기본값 'DRAFT', status 검사 제약 없음 → 지도만 고치면 `evaluation_cycle status check` 단언에서 다시 실패한다.
-- 실패 2: `tests/pg/pgr46_audit_query_filters.test.ts:88-90` 는 `q: '0042'` 로 1건을 기대한다. 시드(initTestDb)가 만드는 감사 행 약 31개의 diff_summary 에 무작위 UUID·마이크로초 시각이 들어가 '0042' 가 우연히 겹칠 수 있다(실측 30회 중 1회, 예: created_at "…46.004224+09"). 검색 기능(src/server/operations/w4/audit.ts:36-40)은 맞게 동작한다 — 고칠 곳은 시험의 검색어다.
-- 화면 시험(작업목록 13번): `src/components/staff/__tests__/staffManagement.ui.test.tsx:110-119` 와 `:121-135` 는 fetch 첫 호출만 기다리고 끝난다. 로딩이 끝난 뒤의 결과(목록 표시·오류 알림)를 기다리지 않아서, 옛 /api/hr/mbo 폴백이 응답 뒤에 되살아나도 통과할 수 있다. 화면은 `src/components/staff/MboPeriodManagementSection.tsx:35-58`(성공 시 목록, 실패 시 `toast.error(t("오류가 발생했습니다."))`), 이름 표시는 `src/components/staff/mbo/MboPeriodList.tsx:58` `{period.name}`. 시험의 t 는 그대로 돌려주는 함수(:36), sonner 는 모의(:11), beforeEach 에서 vi.clearAllMocks()(:60-61).
+- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
+- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
+- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
+- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
+- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
+  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
+  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
+  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
+  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
+- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
+- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
+- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
+- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
 
 ## 할 일
 
-### §1 실패하는 시험부터 확인
+### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
 
-1. 이 폴더에서 `npx vitest run -c vitest.pg.config.mts tests/pg/pgr3_7_registry.test.ts` 를 돌려 ⓕ 가 `evaluation_cycle:ACTIVE>CLOSED` 차이로 실패하는 것을 보고서에 적는다.
+머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
 
-### §2 도메인 지도에 평가기간 상태를 넣는다
+- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
+- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
+- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
+- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
+- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
+- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
 
-- `docs/design/pg-rebuild/01_domain_map.md` 21절 `- 상태:` 줄에서 `평가 \`DRAFT → IN_REVIEW → FINALIZED\`;` 바로 뒤에 ` 평가주기 \`ACTIVE → CLOSED\`;` 를 넣는다(앞뒤 항목·구분자 `; ` 형식 그대로, 다른 줄은 건드리지 않는다).
-- `tests/pg/fixtures/pgr3_7_map.ts` 의 `STATE_LABELS` 에서 `평가: 'evaluation',` 다음 줄에 `평가주기: 'evaluation_cycle',` 한 줄을 넣는다.
+### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
 
-### §3 평가기간 status 검사 제약 마이그레이션
+- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
+- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
+- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
+- 바로 아래에 페이지 URL 도우미를 둔다:
+  ```ts
+  export const PORTAL_PAGE_SIZE = 20;
+  export function portalPageUrl(base: string, page: number): string {
+    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
+  }
+  ```
+  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
 
-- 새 파일 `db/migrations/0069_evaluation_cycle_status_check.sql`, 내용은 정확히 아래 두 줄:
+### §2 주문 도우미 — portalApi.ts:138-157
 
-```
--- PGR108: 평가기간 상태 전이(PGR99, ACTIVE→CLOSED)에 맞춰 status 검사 제약을 둔다. DRAFT 는 열 기본값이라 허용한다. 운영 DB 의 기존 행은 검사하지 않는다(NOT VALID) — 새 쓰기부터 막는다.
-alter table app.evaluation_cycle add constraint evaluation_cycle_status_check check (status in ('DRAFT', 'ACTIVE', 'CLOSED')) not valid;
-```
+- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
+- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
 
-- `tests/pg/w4_h_recruiting.test.ts:72` 의 평가기간 시드 status `'OPEN'` 을 `'ACTIVE'` 로 바꾼다(같은 파일 :40 의 채용공고 `'OPEN'` 은 다른 테이블이라 그대로 둔다). 이 파일의 단언은 하나도 바꾸지 않는다.
+### §3 옛 경로 도우미 v2 로
 
-### §4 감사 검색 시험의 검색어를 겹칠 수 없는 글자로
+- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
+- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
 
-- `tests/pg/pgr46_audit_query_filters.test.ts:78` 의 `'{"doc_no":"JE-2026-0042"}'` 를 `'{"doc_no":"JE-2026-QX0042"}'` 로, `:88` 의 `{ q: '0042' }` 를 `{ q: 'QX0042' }` 로 바꾼다. Q·X 는 16진수(UUID)·시각 문자열에 나올 수 없는 글자다.
-- `:89` `toHaveLength(1)`, `:90` `toBe(id1)` 등 단언은 그대로 둔다.
+### §4 타입 — src/lib/portal/client/types.ts
 
-### §5 PGR99 화면 시험이 로딩 끝을 기다리게 (작업목록 13번)
+- :60 `as_of: string;` → `as_of?: string;`
+- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
 
-- `staffManagement.ui.test.tsx:110-119` 시험: 지금의 waitFor(fetch 호출) 다음에 `await waitFor(() => expect(screen.getByText('2026 H1')).toBeDefined());` 를 넣는다(모의 응답 :67 의 이름). 기존 `expect(firebaseOnSnapshotCalls).toBe(0);` 는 그 뒤에 그대로 둔다.
-- `:121-135` 시험: 지금의 waitFor(fetch 호출) 다음, `/api/hr/mbo` 단언 앞에 `await waitFor(() => expect(toast.error).toHaveBeenCalledWith('오류가 발생했습니다.'));` 를 넣는다. 기존 `/api/hr/mbo` 단언(:134)은 그대로 둔다.
+### §5 세 화면 — 같은 모양으로 바꾼다
 
-### §6 확인·보고·커밋
+각 화면에서:
+- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
+- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
+- 첫 로드 `useEffect` 는 `loadX(0)`.
+- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
+- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
+- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
+- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
+- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
 
-- frontmatter 의 verify 를 이 폴더에서 포그라운드로 돌려 종료 코드를 적는다.
-- `REPORT_PGR108-PGFIX.md`: §1 실패 출력 요약, 바꾼 파일과 줄, verify 결과(통과·실패 시험 수).
-- 커밋: `git add docs/design/pg-rebuild/01_domain_map.md tests/pg/fixtures/pgr3_7_map.ts db/migrations/0069_evaluation_cycle_status_check.sql tests/pg/w4_h_recruiting.test.ts tests/pg/pgr46_audit_query_filters.test.ts src/components/staff/__tests__/staffManagement.ui.test.tsx REPORT_PGR108-PGFIX.md` 후 아래 커밋 한 번.
+### §6 기존 시험 입력 맞추기
 
-git commit -m "PGR108-PGFIX: 평가기간 상태 지도·검사 제약(0069), 감사 검색 시험 검색어 겹침 제거, PGR99 화면 시험 로딩 끝 대기"
+- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
+- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
+- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
+- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
+- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
 
-## 허용
+### §7 보고서·커밋
 
-- owns 의 7개 파일만 위 §2~§6 대로 고친다. 새 파일은 0069 마이그레이션과 REPORT 두 개뿐이다.
-- 위 커밋 한 번.
+REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
 
 ## 금지
 
-- 시험 단언 삭제·완화 금지(toBe→toBeDefined, 기대 개수 변경, skip, 시험 이름 변경). 특히 tests/pg/pgr3_7_registry.test.ts:117 의 toEqual 과 :130-134 의 제약 단언은 파일째 건드리지 않는다(owns 밖).
-- src/server/resources/domains/hr_approval_hr2.ts:68-69 의 transitions·initialStatus 삭제·변경 금지(PGR99 기능이다).
-- src/server/operations/w4/audit.ts:36-40 수정 금지(검색 기능은 정상).
-- db/migrations/0001_init.sql:2053 등 0001~0068 마이그레이션 파일 수정 금지. 운영 DB 에 마이그레이션을 적용하는 명령(supabase db push, 원격 psql 접속) 금지.
-- push·병합·리베이스 금지. owns 밖 파일 수정 금지(src/data/landing/slotManifest.generated.ts:1 포함).
+- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
+- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
+- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
+- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
+- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
+- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
+- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
