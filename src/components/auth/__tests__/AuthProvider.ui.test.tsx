@@ -26,6 +26,7 @@ vi.mock('@/lib/v2/supabase', () => ({ getSupabaseClient: () => ({ auth: {
 } }) }));
 
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { resolveCompanyHeader } from '@/lib/v2/requestCompany';
 
 const companyId = 'c0000000-0000-4000-a000-000000000001';
 const memberId = 'e1000000-0000-4000-a000-000000000001';
@@ -164,5 +165,34 @@ describe('PGR14 Supabase AuthProvider', () => {
     expect(screen.getByLabelText('w4-draft')).toBe(draft);
     expect((draft as HTMLInputElement).value).toBe('원래 문서');
     expect(document.activeElement).toBe(submit);
+  });
+
+  it('다른 사용자로 로그인하면 /me 응답 전에 이전 회사 헤더를 비운다', async () => {
+    render(<AuthProvider><Consumer /></AuthProvider>);
+    await waitFor(() => expect(resolveCompanyHeader('/api/v2/r/x', null)).toBe(companyId));
+    const before = mocks.fetchProfile.mock.calls.length;
+    mocks.fetchProfile.mockImplementation(() => new Promise(() => {}));
+    act(() => mocks.authChange!('SIGNED_IN', { ...session, access_token: 'other-session', user: { ...session.user, id: 'a2000000-0000-4000-a000-000000000002' } } as unknown as Session));
+    await waitFor(() => expect(mocks.fetchProfile.mock.calls.length).toBeGreaterThan(before));
+    expect(resolveCompanyHeader('/api/v2/r/x', null)).toBeNull();
+  });
+  it('로그아웃하면 회사 헤더를 비운다', async () => {
+    render(<AuthProvider><Consumer /></AuthProvider>);
+    await waitFor(() => expect(resolveCompanyHeader('/api/v2/r/x', null)).toBe(companyId));
+    act(() => mocks.authChange!('SIGNED_OUT', null));
+    await waitFor(() => expect(resolveCompanyHeader('/api/v2/r/x', null)).toBeNull());
+  });
+  it('늦게 실패한 옛 /me 재조회는 새 회사 헤더를 지우지 않는다', async () => {
+    render(<AuthProvider><Consumer /></AuthProvider>);
+    await waitFor(() => expect(resolveCompanyHeader('/api/v2/r/x', null)).toBe(companyId));
+    let rejectFirst!: (err: unknown) => void; let calls = 0;
+    mocks.fetchProfile.mockImplementation(() => (++calls === 1 ? new Promise((_, rej) => { rejectFirst = rej; }) : Promise.resolve(Response.json(profile))));
+    const before = mocks.fetchProfile.mock.calls.length;
+    act(() => mocks.authChange!('TOKEN_REFRESHED', { ...session, access_token: 'refresh-1' }));
+    await waitFor(() => expect(mocks.fetchProfile.mock.calls.length).toBeGreaterThan(before));
+    act(() => mocks.authChange!('TOKEN_REFRESHED', { ...session, access_token: 'refresh-2' }));
+    await waitFor(() => { expect(calls).toBeGreaterThanOrEqual(2); expect(resolveCompanyHeader('/api/v2/r/x', null)).toBe(companyId); });
+    await act(async () => { rejectFirst(new Error('late')); });
+    expect(resolveCompanyHeader('/api/v2/r/x', null)).toBe(companyId);
   });
 });

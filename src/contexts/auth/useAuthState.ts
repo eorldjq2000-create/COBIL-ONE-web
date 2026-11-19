@@ -31,7 +31,7 @@ export function useAuthState() {
     const version = ++generation.current;
     controller.current?.abort();
     sessionRef.current = session;
-    if (companyId) setRequestCompany(null);
+    if (companyId || !preserve) setRequestCompany(null);
     if (!session || !sessionShape.safeParse(session).success) {
       invalidateV2Scope();
       setRequestCompany(null);
@@ -68,7 +68,7 @@ export function useAuthState() {
         me, loading: false, error: null });
       return true;
     } catch {
-      setRequestCompany(null);
+      if (generation.current === version) setRequestCompany(null);
       if (alive.current && generation.current === version) setState({ ...empty, session, currentUser: compatibleUser(session.user),
         loading: false, error: new Error('AUTH_PROFILE_UNAVAILABLE') });
       return false;
