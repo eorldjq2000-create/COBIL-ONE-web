@@ -91,19 +91,22 @@ export async function fetchStatements(ctx: FinanceContext, query: z.infer<typeof
         COALESCE(SUM(jl.base_debit_amount - jl.base_credit_amount), 0)::text AS balance
       FROM app.journal_line jl JOIN app.journal_entry je ON je.id = jl.journal_entry_id
       JOIN app.account a ON a.id = jl.account_id
-      WHERE je.company_id=$1 AND je.status='POSTED' AND je.posting_date<=$2 AND a.code LIKE '10%'`, [ctx.companyId, query.to]);
+      WHERE je.company_id=$1 AND je.status='POSTED' AND je.posting_date<=$2 AND a.code LIKE '10%'
+        AND je.cancelled_at IS NULL AND jl.cancelled_at IS NULL AND a.cancelled_at IS NULL`, [ctx.companyId, query.to]);
     const plRes = await ctx.client.query(`SELECT
         COALESCE(SUM(CASE WHEN a.account_type='REVENUE' THEN jl.base_credit_amount - jl.base_debit_amount ELSE 0 END), 0)::text AS rev,
         COALESCE(SUM(CASE WHEN a.account_type='EXPENSE' THEN jl.base_debit_amount - jl.base_credit_amount ELSE 0 END), 0)::text AS exp
       FROM app.journal_line jl JOIN app.journal_entry je ON je.id = jl.journal_entry_id
       JOIN app.account a ON a.id = jl.account_id
-      WHERE je.company_id=$1 AND je.status='POSTED' AND je.posting_date>=$2 AND je.posting_date<=$3`, [ctx.companyId, query.from, query.to]);
+      WHERE je.company_id=$1 AND je.status='POSTED' AND je.posting_date>=$2 AND je.posting_date<=$3
+        AND je.cancelled_at IS NULL AND jl.cancelled_at IS NULL AND a.cancelled_at IS NULL`, [ctx.companyId, query.from, query.to]);
     const branchRes = await ctx.client.query(`SELECT b.code, b.name,
         COALESCE(SUM(jl.base_debit_amount), 0)::text AS debit,
         COALESCE(SUM(jl.base_credit_amount), 0)::text AS credit
       FROM app.journal_line jl JOIN app.journal_entry je ON je.id = jl.journal_entry_id
       LEFT JOIN app.branch b ON b.id = je.branch_id
       WHERE je.company_id=$1 AND je.status='POSTED' AND je.posting_date>=$2 AND je.posting_date<=$3
+        AND je.cancelled_at IS NULL AND jl.cancelled_at IS NULL
       GROUP BY b.id, b.code, b.name`, [ctx.companyId, query.from, query.to]);
     return {
       cash_kpi: { balance: cashRes.rows[0].balance },
