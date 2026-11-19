@@ -7,25 +7,28 @@ const resources: Record<Exclude<keyof UserPermissions, 'allowedBranches'>, reado
   canViewClients: ['party'], canViewOrders: ['sales_order', 'purchase_order'],
   canApproveOrders: ['sales_order', 'purchase_order'], canViewTransactions: ['journal_entry', 'stock_movement'],
   canViewFinance: ['journal_entry', 'journal_line', 'account', 'bank_transaction', 'tax_invoice'],
-  canViewSales: ['sales_order', 'quotation', 'party', 'shipment'],
-  canViewProduction: ['production_order', 'bom', 'work_order'],
+  canViewSales: ['sales_order', 'sales_quotation', 'party', 'shipment'],
+  canViewProduction: ['production_order', 'bom'],
   canViewLogistics: ['stock_movement', 'warehouse', 'shipment'],
   canViewHR: ['employee', 'employment_contract', 'payroll_run', 'payroll_result', 'attendance_event'],
   canViewApproval: ['approval_instance', 'approval_action'],
   canWriteFinance: ['journal_entry', 'journal_line', 'bank_transaction', 'tax_invoice'],
-  canWriteSales: ['sales_order', 'quotation', 'party', 'shipment'],
-  canWriteProduction: ['production_order', 'bom', 'work_order'],
+  canWriteSales: ['sales_order', 'sales_quotation', 'party', 'shipment'],
+  canWritePurchase: ['purchase_order', 'purchase_requisition', 'goods_receipt'],
+  canWriteLogistics: ['shipment', 'dispatch_sheet', 'import_shipment'],
+  canWriteProduction: ['production_order', 'bom'],
   canWriteHR: ['employee', 'employment_contract', 'payroll_run', 'payroll_result', 'attendance_event'],
-  canManagePermissions: ['permission', 'permission_grant', 'membership'],
-  canViewAllPayroll: ['payroll_run', 'payroll_result'], canViewEvaluations: ['performance_evaluation'],
+  canManagePermissions: ['permission'],
+  canViewAllPayroll: ['payroll_run', 'payroll_result'], canViewEvaluations: ['evaluation'],
   payrollAlertEnabled: ['payroll_run'], canViewAllBranches: ['branch'], canViewAllBranchFinance: ['journal_entry'],
   canManageWarehouse: ['warehouse', 'stock_location'], canViewWarehouse: ['warehouse', 'stock_location'],
   receiveStockAlerts: ['stock_balance', 'stock_movement'], canManageSettings: ['company_setting'],
   canManageEmployeeId: ['employee'],
 };
 const writeKeys = new Set<keyof UserPermissions>([
-  'canApproveOrders', 'canWriteFinance', 'canWriteSales', 'canWriteProduction', 'canWriteHR',
-  'canManagePermissions', 'canManageWarehouse', 'canManageSettings', 'canManageEmployeeId',
+  'canApproveOrders', 'canWriteFinance', 'canWriteSales', 'canWritePurchase', 'canWriteLogistics',
+  'canWriteProduction', 'canWriteHR', 'canManagePermissions', 'canManageWarehouse', 'canManageSettings',
+  'canManageEmployeeId',
 ]);
 const wideKeys = new Set<keyof UserPermissions>(['canViewAllBranches', 'canViewAllBranchFinance', 'canViewAllPayroll']);
 
@@ -34,14 +37,22 @@ export function hasProfileGrant(grants: ProfilePermission[], action: string, res
     grantActionCovers(grant.action, action));
 }
 
-export function summarizePermissions(profile: CompanyProfile): UserPermissions {
+export function summarizeGrants(
+  grants: ProfilePermission[],
+  companyWideGrants: ProfilePermission[] = grants,
+): UserPermissions {
   const result: UserPermissions = {};
   for (const key of Object.keys(resources) as (keyof typeof resources)[]) {
-    const grants = wideKeys.has(key) ? profile.permissions.filter(grant => grant.scope === 'COMPANY') : profile.permissions;
+    const targetGrants = wideKeys.has(key) ? companyWideGrants.filter(grant => grant.scope === 'COMPANY') : grants;
     const actions = key === 'canApproveOrders' ? ['approve', 'manage', 'admin']
       : writeKeys.has(key) ? ['create', 'update', 'write', 'manage', 'admin'] : ['read'];
-    result[key] = resources[key].some(resource => actions.some(action => hasProfileGrant(grants, action, resource)));
+    result[key] = resources[key].some(resource => actions.some(action => hasProfileGrant(targetGrants, action, resource)));
   }
+  return result;
+}
+
+export function summarizePermissions(profile: CompanyProfile): UserPermissions {
+  const result = summarizeGrants(profile.permissions);
   result.allowedBranches = profile.companyWide ? null : profile.branches.map(branch => branch.name);
   return result;
 }

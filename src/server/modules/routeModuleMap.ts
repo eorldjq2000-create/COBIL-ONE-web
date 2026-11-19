@@ -36,6 +36,7 @@ export const ROUTE_PREFIX_MODULES: Readonly<Record<string, W4ModuleId>> = Object
   ledger: 'F',
   'legal-holds': 'Z',
   logistics: 'L',
+  members: 'C',
   me: 'C',
   onboarding: 'C',
   operations: 'Z',

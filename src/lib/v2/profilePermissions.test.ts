@@ -70,4 +70,29 @@ describe('v2 권한 → 기존 화면 권한 요약', () => {
     });
     expect(isCompanyMaster(profile)).toBe(false);
   });
+
+  it('견적 조회 권한은 sales_quotation 으로 판정한다', () => {
+    const valid = companyProfileSchema.parse({
+      ...base,
+      permissions: [{ resource: 'sales_quotation', action: 'read', scope: 'COMPANY', scopeId: null }],
+    });
+    expect(summarizePermissions(valid).canViewSales).toBe(true);
+
+    const legacy = companyProfileSchema.parse({
+      ...base,
+      permissions: [{ resource: 'quotation', action: 'read', scope: 'COMPANY', scopeId: null }],
+    });
+    expect(summarizePermissions(legacy).canViewSales).toBe(false);
+  });
+
+  it('구매 쓰기 키는 발주 manage 로 켜진다', () => {
+    const profile = companyProfileSchema.parse({
+      ...base,
+      permissions: [{ resource: 'purchase_order', action: 'manage', scope: 'COMPANY', scopeId: null }],
+    });
+    expect(summarizePermissions(profile)).toMatchObject({
+      canWritePurchase: true,
+      canWriteLogistics: false,
+    });
+  });
 });
