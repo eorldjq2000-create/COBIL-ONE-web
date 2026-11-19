@@ -7,6 +7,8 @@ import { classifyDriverPath, newNonce, buildDriverCsp } from '@/lib/http/driverC
 const locales = ['ko', 'en', 'ja', 'zh'];
 const defaultLocale = 'ko';
 const AUTH_PATHS = ['/login', '/register', '/register-staff', '/auth', '/pending-approval', '/join-company', '/forgot-password', '/verify-email', '/apply'];
+// 토큰 없이 열리는 화면(로케일 뒤 첫 경로 조각). 여기 없는 화면은 미로그인 시 로그인으로 보낸다 — 새 화면이 조용히 열리지 않게(PGR114)
+const PUBLIC_SCREEN_SEGMENTS = ['login', 'register', 'register-staff', 'auth', 'pending-approval', 'join-company', 'forgot-password', 'verify-email', 'apply', 'mfa-recovery', 'privacy', 'terms', 'refund', 'portal'];
 
 // 서명 검증을 하지 않으므로 화면 경계도 보안 경계도 아니다 — 포털 계정을 포털로 안내하는 UX 방어일 뿐이다.
 function decodeJwtPayloadUnsafe(token: string): Record<string, unknown> | null {
@@ -141,10 +143,12 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // 4. 어드민 경로 보안 체크 (미인증 접근 시 로그인 페이지로 자동 리다이렉트)
-  const isAdminRoute = /^\/(?:ko|en|ja|zh)?\/?(warehouse|finance|hr|sales|scm|settings|production|dashboard|crm)(\/.*)?$/i.test(pathname);
+  // 4. 화면 보호 — 공개 화면 허용목록 밖은 미인증 시 로그인으로(서명 검증은 API 가 한다, 여기는 화면 껍데기 차단)
+  const localeStripped = normalizedPath.replace(/^\/(?:ko|en|ja|zh)(?=\/|$)/, '');
+  const firstSegment = localeStripped.split('/')[1] ?? '';
+  const isPublicScreen = firstSegment === '' || PUBLIC_SCREEN_SEGMENTS.includes(firstSegment);
 
-  if (isAdminRoute && !isPortalPath && !token) {
+  if (!isPublicScreen && !isPortalPath && !token) {
     const locale = getLocale(request);
     url.pathname = `/${locale}/login`;
     return NextResponse.redirect(url);
