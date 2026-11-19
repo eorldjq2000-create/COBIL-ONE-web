@@ -17,6 +17,8 @@ export interface UserPermissions {
   canViewApproval?: boolean;
   canWriteFinance?: boolean;
   canWriteSales?: boolean;
+  canWritePurchase?: boolean;
+  canWriteLogistics?: boolean;
   canWriteProduction?: boolean;
   canWriteHR?: boolean;
   canManagePermissions?: boolean;
