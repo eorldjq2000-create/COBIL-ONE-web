@@ -44,8 +44,9 @@ export function summarizeGrants(
   const result: UserPermissions = {};
   for (const key of Object.keys(resources) as (keyof typeof resources)[]) {
     const targetGrants = wideKeys.has(key) ? companyWideGrants.filter(grant => grant.scope === 'COMPANY') : grants;
-    const actions = key === 'canApproveOrders' ? ['approve', 'manage', 'admin']
-      : writeKeys.has(key) ? ['create', 'update', 'write', 'manage', 'admin'] : ['read'];
+    const actions = key === 'canApproveOrders' ? ['approve']
+      : key === 'canManagePermissions' ? ['admin']
+      : writeKeys.has(key) ? ['update'] : ['read'];
     result[key] = resources[key].some(resource => actions.some(action => hasProfileGrant(targetGrants, action, resource)));
   }
   return result;
