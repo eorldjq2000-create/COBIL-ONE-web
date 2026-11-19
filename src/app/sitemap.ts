@@ -12,8 +12,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/en/terms',
     '/ko/privacy',
     '/en/privacy',
-    '/ko/board/notice',
-    '/en/board/notice',
   ];
 
   return publicPaths.map((path) => ({
