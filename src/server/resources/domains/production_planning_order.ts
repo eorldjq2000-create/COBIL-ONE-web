@@ -26,9 +26,9 @@ export const productionOrderResource: ResourceDef = {
   listColumns: ['document_no', 'item_id', 'bom_id', 'routing_id', 'planned_quantity', 'due_date', 'status'],
   filters: ['item_id', 'bom_id', 'status', 'due_date'],
   ...stateful('PLANNED', {
-    PLANNED: ['RELEASED'],
+    PLANNED: ['RELEASED', 'IN_PROGRESS'],
     RELEASED: ['IN_PROGRESS'],
-    IN_PROGRESS: ['COMPLETED', 'CANCELLED'],
+    IN_PROGRESS: ['CANCELLED'],
   }),
   cancellable: true,
 };
