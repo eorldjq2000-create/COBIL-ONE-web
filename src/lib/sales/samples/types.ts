@@ -1,4 +1,4 @@
-export type SampleStatus = 'REQUESTED' | 'SHIPPED' | 'RETURNED' | 'CLOSED';
+export type SampleStatus = 'DRAFT' | 'REQUESTED' | 'SHIPPED' | 'RETURNED' | 'CLOSED';
 
 export type SampleResult = 'ACCEPTED' | 'REJECTED' | null;
 

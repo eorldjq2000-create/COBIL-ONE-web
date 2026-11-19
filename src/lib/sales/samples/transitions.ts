@@ -17,6 +17,7 @@ export class InvalidSampleTransitionError extends Error {
 }
 
 export const SAMPLE_TRANSITION_MAP: Record<SampleStatus, SampleStatus[]> = {
+  DRAFT: ['REQUESTED'],
   REQUESTED: ['SHIPPED', 'CLOSED'],
   SHIPPED: ['RETURNED', 'CLOSED'],
   RETURNED: ['CLOSED'],
