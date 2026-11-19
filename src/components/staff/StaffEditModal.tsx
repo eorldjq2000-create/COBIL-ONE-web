@@ -8,6 +8,7 @@ import { ModulesPermTab } from "./edit-modal/ModulesPermTab"
 import { BranchesPermTab } from "./edit-modal/BranchesPermTab"
 import { WritePermTab } from "./edit-modal/WritePermTab"
 import { JoinDateField } from "./JoinDateField"
+import type { PermissionsLoadState } from "@/hooks/staff-management/memberPermissionsApi"
 
 interface StaffEditModalProps {
   selectedPermissionsUser: StaffUser | null
@@ -17,6 +18,7 @@ interface StaffEditModalProps {
   permTab: PermTab
   setPermTab: (tab: PermTab) => void
   isUpdatingPermissions: boolean
+  permissionsLoadState?: PermissionsLoadState
   handleSavePermissions: () => void
   companyBranches?: string[]
 }
@@ -35,6 +37,7 @@ export function StaffEditModal({
   permTab,
   setPermTab,
   isUpdatingPermissions,
+  permissionsLoadState = "ready",
   handleSavePermissions,
   companyBranches = []
 }: StaffEditModalProps) {
@@ -139,10 +142,16 @@ export function StaffEditModal({
           </button>
           <button
             onClick={handleSavePermissions}
-            disabled={isUpdatingPermissions}
+            disabled={isUpdatingPermissions || permissionsLoadState !== "ready"}
             className="px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl transition-colors shadow-md shadow-indigo-500/20"
           >
-            {isUpdatingPermissions ? "저장 중..." : "설정 저장"}
+            {isUpdatingPermissions
+              ? "저장 중..."
+              : permissionsLoadState === "loading"
+                ? "권한 불러오는 중..."
+                : permissionsLoadState === "error"
+                  ? "권한 불러오기 실패"
+                  : "설정 저장"}
           </button>
         </div>
       </div>

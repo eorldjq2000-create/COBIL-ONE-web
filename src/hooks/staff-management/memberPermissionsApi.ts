@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { toast } from "sonner";
 import { v2Fetch } from "@/lib/v2/client";
@@ -68,14 +68,22 @@ export function permissionSaveErrorMessage(e: unknown): string {
   return e instanceof Error && e.message ? `저장 실패: ${e.message}` : "저장 실패";
 }
 
+// 서버 권한 읽기 상태 — ready 가 아니면 저장을 막는다(PUT 은 전체 교체라 다 읽기 전 저장하면 낡은 권한으로 덮인다, PGR107 후속)
+export type PermissionsLoadState = "ready" | "loading" | "error";
+
 export function useMemberPermissionsLoader(
   user: StaffUser | null,
   companyId: string | undefined,
   setPerms: Dispatch<SetStateAction<UserPermissions>>,
-) {
+): PermissionsLoadState {
+  const [loadState, setLoadState] = useState<PermissionsLoadState>("ready");
   useEffect(() => {
     setPerms({ ...(user?.custom_permissions ?? {}) });
-    if (!user?.member_id) return;
+    if (!user?.member_id) {
+      setLoadState("ready");
+      return;
+    }
+    setLoadState("loading");
     const controller = new AbortController();
     v2Fetch<{ permissions?: Record<string, unknown> }>(memberPermissionsPath(user.member_id), {
       companyId,
@@ -84,9 +92,11 @@ export function useMemberPermissionsLoader(
       .then((data) => {
         if (controller.signal.aborted) return;
         setPerms(toMemberPermissionPayload(data?.permissions) as UserPermissions);
+        setLoadState("ready");
       })
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
+        setLoadState("error");
         const code = e instanceof V2Error ? e.code : "";
         if (code === "MFA_REQUIRED") return;
         if (code === "OWNER_REQUIRED") {
@@ -101,4 +111,5 @@ export function useMemberPermissionsLoader(
       });
     return () => controller.abort();
   }, [user, companyId, setPerms]);
+  return loadState;
 }
