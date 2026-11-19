@@ -32,7 +32,6 @@ describe('requestCompany', () => {
       '/api/v2/invites/abc/accept',
       '/api/v2/me',
       '/api/v2/me?x=1',
-      '/api/v2/me/flags',
       '/api/v2/files/upload/tok',
     ];
     for (const path of excluded) {
@@ -54,5 +53,35 @@ describe('requestCompany', () => {
     setRequestCompany(null);
     expect(resolveCompanyHeader('/api/v2/r/x', 'CO_A')).toBe('CO_A');
     expect(resolveCompanyHeader('/api/v2/r/x', null)).toBeNull();
+  });
+
+  it('C6: 회사 헤더가 필요한 라우트는 제외하지 않는다', () => {
+    setRequestCompany({ id: U, code: 'CO_A' });
+    const scoped = [
+      '/api/v2/portal/invites',
+      '/api/v2/portal/invites?party_id=p1',
+      '/api/v2/portal/invites/abc/revoke',
+      '/api/v2/portal/settings',
+      '/api/v2/invites',
+      '/api/v2/invites/abc/revoke',
+      '/api/v2/me/flags',
+    ];
+    for (const path of scoped) {
+      expect(resolveCompanyHeader(path, null)).toBe(U);
+      expect(resolveCompanyHeader(path, 'CO_A')).toBe(U);
+    }
+    const excluded = [
+      '/api/v2/invites/accept',
+      '/api/v2/portal/invites/accept',
+      '/api/v2/portal/orders',
+      '/api/v2/me',
+      '/api/v2/me/session',
+      '/api/v2/onboarding/company',
+      '/api/v2/files/upload/tok',
+    ];
+    for (const path of excluded) {
+      expect(resolveCompanyHeader(path, 'CO_A')).toBe('CO_A');
+      expect(resolveCompanyHeader(path, null)).toBeNull();
+    }
   });
 });
