@@ -13,7 +13,9 @@ owns_source: "클로드 조사(rebuild/pgr35-all 6704e439). SalesTargetCard 를 
 tests_checked:
   - "src/components/qms/__tests__/qms_hold_release.ui.test.tsx 는 수정 없이 통과해야 한다"
 verify: npx tsc --noEmit -p . && npx vitest run -c vitest.ui.config.mts src/components/sales/__tests__/sales_target_save.ui.test.tsx src/components/qms/__tests__/qms_hold_create.ui.test.tsx src/components/qms/__tests__/qms_hold_release.ui.test.tsx && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/lint-flat.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1차(PGR130-HOLDTARGET-1)는 §2 소스 변경 세 곳을 계약대로 했으나, 클로드가 준 시험 원문 qms_hold_create.ui.test.tsx:21 이 useQmsDashboard() 를 인자 없이 불러 tsc TS2554(Expected 1 arguments)로 verify 가 실패했다. 이번 계약은 그 줄을 기존 시험(qms_hold_release.ui.test.tsx:44)과 같이 useQmsDashboard({ onSpecSaved: vi.fn() }) 로 바꿨다. 작업 트리에 1차 변경(소스 2파일·새 시험 2파일·REPORT.md)이 남아 있다 — 소스 2파일과 sales_target_save.ui.test.tsx 는 맞으니 되돌리지 말고 그대로 둔다. qms_hold_create.ui.test.tsx 는 §1 새 원문으로 통째로 덮어쓴다. REPORT.md 는 새로 쓴다. verify 는 포그라운드로 한 번 돌리고 끝날 때까지 기다린다(1차는 백그라운드 대기로 끝나 커밋이 없었다)"
 open:
   - none
 ---
@@ -106,7 +108,7 @@ afterEach(() => {
 
 describe('PGR130 LOT 보류 등록', () => {
   it('보류 등록 placed_at 은 시각대가 붙은 ISO 시각이다', async () => {
-    const { result } = renderHook(() => useQmsDashboard());
+    const { result } = renderHook(() => useQmsDashboard({ onSpecSaved: vi.fn() }));
     act(() => { result.current.setHoldForm({ lot_id: 'lot-1', hold_qty: 1, reason: '불량' }); });
     await act(async () => { await result.current.handleHoldLot({ preventDefault: () => {} } as never); });
     const [url, init] = vi.mocked(v2Mutate).mock.calls[0] as unknown as [string, { method: string; body: string }];
