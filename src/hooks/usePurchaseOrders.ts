@@ -124,13 +124,13 @@ export function usePurchaseOrders() {
     approvePO: (po: PurchaseOrder) => sendApproval(po, "approve"),
     reserveApproval: (po: PurchaseOrder) => sendApproval(po, "reserve"),
     getPOItems: (poId: string) => appUser?.company_code ? fetchPOItems(appUser.company_code, poId, apiFetch) : Promise.resolve([]),
-    closePO: (orderId: string, reason: string) => {
+    closePO: (orderId: string, reason: string, rowVersion: number) => {
       if (!appUser?.company_code || !orderId) return Promise.resolve(false)
-      const sig = JSON.stringify(['POST', `/api/v2/purchasing/orders/${encodeURIComponent(orderId)}/close`, reason])
+      const sig = JSON.stringify(['POST', `/api/v2/purchasing/orders/${encodeURIComponent(orderId)}/close`, reason, rowVersion])
       if (!closeIdemRef.current || closeIdemRef.current.sig !== sig) {
         closeIdemRef.current = { sig, key: crypto.randomUUID() }
       }
-      return requestClosePO(apiFetch, orderId, reason, closeIdemRef.current.key).then((ok) => {
+      return requestClosePO(apiFetch, orderId, reason, rowVersion, closeIdemRef.current.key).then((ok) => {
         if (ok) closeIdemRef.current = null
         return ok
       })

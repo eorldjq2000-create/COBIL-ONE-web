@@ -35,6 +35,7 @@ export async function requestClosePO(
   apiFetch: any,
   orderId: string,
   reason: string,
+  rowVersion: number,
   idempotencyKey?: string
 ): Promise<boolean> {
   const key = idempotencyKey || (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : "");
@@ -45,7 +46,7 @@ export async function requestClosePO(
       await v2Fetch(`/api/v2/purchasing/orders/${encodeURIComponent(orderId)}/close`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ row_version: rowVersion, reason }),
       });
       toast.success("발주가 잔량 마감되었습니다.");
       return true;
@@ -55,7 +56,7 @@ export async function requestClosePO(
           await v2Fetch(`/api/v2/purchasing/orders/${encodeURIComponent(orderId)}/cancel`, {
             method: "POST",
             headers,
-            body: JSON.stringify({ row_version: 1, reason }),
+            body: JSON.stringify({ row_version: rowVersion, reason }),
           });
           toast.success("발주가 취소/마감 처리되었습니다.");
           return true;

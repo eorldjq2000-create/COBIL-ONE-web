@@ -96,8 +96,9 @@ export async function executeStockReceipt(
   if (lines.length === 0) throw new HttpError(400, 'EMPTY_RECEIPT_LINES', '입고 대상 품목 행이 없습니다');
 
   if (input.purchase_order_id) {
-    const po = (await client.query(`SELECT id FROM app.purchase_order WHERE company_id = $1 AND id = $2 AND cancelled_at IS NULL FOR UPDATE`, [companyId, input.purchase_order_id])).rows[0];
+    const po = (await client.query(`SELECT id, status FROM app.purchase_order WHERE company_id = $1 AND id = $2 AND cancelled_at IS NULL FOR UPDATE`, [companyId, input.purchase_order_id])).rows[0];
     if (!po) throw new HttpError(404, 'PURCHASE_ORDER_NOT_FOUND', '발주서를 찾을 수 없습니다');
+    if (po.status === 'CANCELLED') throw new HttpError(409, 'PURCHASE_ORDER_CANCELLED', '취소된 발주서에는 입고할 수 없습니다');
   }
 
   await validateReceiptLines(client, companyId, input.purchase_order_id, lines);

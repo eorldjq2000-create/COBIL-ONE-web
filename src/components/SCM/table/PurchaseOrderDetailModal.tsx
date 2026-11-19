@@ -26,7 +26,7 @@ export default function PurchaseOrderDetailModal({
 
   const handleConfirmClose = async () => {
     if (!selectedPO) return; setActionLoading(true)
-    const success = await closePO(selectedPO.id, closeReason); setActionLoading(false)
+    const success = await closePO(selectedPO.id, closeReason, Number(selectedPO.row_version ?? 1)); setActionLoading(false)
     if (success) {
       setSelectedPO({ ...selectedPO, status: "COMPLETED", closed_reason: closeReason }); setIsClosing(false); setCloseReason("")
     }
