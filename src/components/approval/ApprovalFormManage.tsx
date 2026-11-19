@@ -88,10 +88,11 @@ export default function ApprovalFormManage() {
           'Content-Type': 'application/json',
           'x-company-id': appUser?.company_code || '',
         },
+        body: JSON.stringify({ reason: '결재 양식 삭제' }),
       });
 
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || t('삭제 실패'));
+      if (!res.ok) throw new Error(json.error?.message || t('삭제 실패'));
 
       toast.success(t('양식이 삭제되었습니다.'));
       await fetchForms();
