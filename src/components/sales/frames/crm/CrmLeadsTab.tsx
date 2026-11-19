@@ -60,7 +60,7 @@ export function CrmLeadsTab({ leads, canWrite = false, onRefresh }: CrmLeadsTabP
     if (!window.confirm(t("정말 이 리드를 삭제하시겠습니까?"))) return;
     setBusyId(leadId);
     try {
-      await v2Mutate(`/api/v2/r/crm-leads/${leadId}`, { method: "DELETE" });
+      await v2Mutate(`/api/v2/r/crm-leads/${leadId}/cancel`, { method: "POST", body: JSON.stringify({ reason: "리드 삭제" }) });
       toast.success(t("리드가 성공적으로 삭제되었습니다."));
       onRefresh?.();
     } catch (err: any) {

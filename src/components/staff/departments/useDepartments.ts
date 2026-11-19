@@ -39,6 +39,7 @@ export function useDepartments({ appUser, companyBranches, apiFetch }: UseDepart
               allowed_modules: document.allowed_modules || [],
               created_by: document.created_by,
               created_at: document.created_at,
+              row_version: document.row_version,
             }))
             setDepartments(list)
           }

@@ -101,7 +101,7 @@ export function CrmCustomerModal({ isOpen, onClose, customer, onSaved }: CrmCust
       await v2Mutate(isEdit ? `/api/v2/r/parties/${customer.id}` : "/api/v2/r/parties", {
         method: isEdit ? "PATCH" : "POST",
         body: JSON.stringify({
-          party_code: partyCode,
+          ...(isEdit ? { row_version: customer.row_version } : { party_code: partyCode }),
           legal_name: form.customer_name,
           trade_name: form.customer_name,
           tax_number: form.business_number ? form.business_number.replace(/\D/g, "").slice(0, 10) : undefined,
