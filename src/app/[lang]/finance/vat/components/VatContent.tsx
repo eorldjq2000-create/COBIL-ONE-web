@@ -10,6 +10,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { TaxInvoice } from '@/hooks/useTaxFinance';
 import { hasPermission } from '@/utils/permissions';
 import { getDefaultQuarterRange, buildVatLedger } from '@/components/finance/vat/vatLedgerRows';
+import { mapTaxInvoiceRow } from '@/components/finance/vat/mapTaxInvoiceRow';
 import { exportVatLedgerExcel } from '@/components/finance/vat/exportVatLedgerExcel';
 import { VatStatusBanner } from '../components/VatStatusBanner';
 import { VatConfigCard, normalizeVatProvider, type VatProviderType } from '../components/VatConfigCard';
@@ -74,17 +75,7 @@ export default function VatContent() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!cancelled && data?.rows && Array.isArray(data.rows)) {
-          setTaxInvoices(data.rows.map((r: any) => ({
-            id: r.id,
-            type: r.vat_direction === 'SALES' ? '매출' : '매입',
-            client: r.party_name || r.client || '',
-            supply_amount: Number(r.supply_amount_krw || r.supply_amount || 0),
-            tax_amount: Number(r.tax_amount_krw || r.tax_amount || 0),
-            total_amount: Number(r.total_amount_krw || r.total_amount || 0),
-            created_at: r.issue_date || r.created_at || '',
-            status: r.status,
-            ...r,
-          } as TaxInvoice)));
+          setTaxInvoices(data.rows.map(mapTaxInvoiceRow));
           setLoading(false);
         } else if (!cancelled) {
           setLoading(false);
