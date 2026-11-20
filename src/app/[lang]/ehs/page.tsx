@@ -85,10 +85,10 @@ export default function EhsPage() {
 
       const mappedReviews: EhsReviewItem[] = toArr(revRes).map((rev: any) => ({
         id: rev.id || crypto.randomUUID(), company_code: rev.company_id || rev.company_code || companyId,
-        branch_uid: rev.tax_unit_id || rev.branch_uid || '', target_period: rev.target_period || rev.source_type || '2026 하반기',
+        branch_uid: rev.tax_unit_id || rev.branch_uid || '', target_period: rev.target_period || rev.source_type || '',
         review_date: rev.reviewed_at || rev.review_date || rev.created_at || '', reviewer_id: rev.reviewer_id || '',
-        reviewer_name: rev.reviewer_name || '대표이사', reviewer_rank: rev.reviewer_rank || '대표이사',
-        summary: rev.summary || rev.conclusion || '안전보건 관리체계 이행 상태 점검',
+        reviewer_name: rev.reviewer_name || '', reviewer_rank: rev.reviewer_rank || '',
+        summary: rev.summary || rev.conclusion || '',
         checklist: Array.isArray(rev.checklist) ? rev.checklist : [],
         budget_executed_amount: Number(rev.budget_executed_amount || 0), status: rev.status || 'DRAFT', ...rev,
       }));

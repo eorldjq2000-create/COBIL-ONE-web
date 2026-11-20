@@ -37,13 +37,13 @@ export function QmsSqmTab() {
     setError(null);
     try {
       const [partiesRes, inspRes] = await Promise.all([
-        v2List<any>('parties', { filters: { party_type: 'SUPPLIER' }, limit: 100 }).catch(() => ({ rows: [] })),
+        v2List<any>('parties', { limit: 100 }).catch(() => ({ rows: [] })),
         v2List<any>('quality-inspections', { limit: 200 }).catch(() => ({ rows: [] })),
       ]);
       const partyRows = partiesRes.rows || [];
       const inspRows = inspRes.rows || [];
       const supplierMap = new Map<string, { name: string; total: number; passed: number }>();
-      for (const p of partyRows) supplierMap.set(p.id, { name: p.name || p.id, total: 0, passed: 0 });
+      for (const p of partyRows) supplierMap.set(p.id, { name: p.legal_name || p.trade_name || p.party_code || p.id, total: 0, passed: 0 });
 
       let unassigned = 0;
       for (const insp of inspRows) {
