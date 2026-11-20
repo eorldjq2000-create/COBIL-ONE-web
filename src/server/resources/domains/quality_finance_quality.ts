@@ -66,7 +66,7 @@ export const qualityResources: ResourceDef[] = [
     updateSchema: z.object({
       lot_id: uuid.nullable().optional(),
     }).strict(),
-    listColumns: ['document_no', 'quality_spec_id', 'source_type', 'source_id', 'lot_id', 'status'],
+    listColumns: ['document_no', 'quality_spec_id', 'source_type', 'source_id', 'lot_id', 'status', 'created_at', 'defect_count', 'notes'],
     filters: ['quality_spec_id', 'source_id', 'lot_id', 'status', 'created_at'],
     documentType: 'QI',
     docDateColumn: 'created_at',

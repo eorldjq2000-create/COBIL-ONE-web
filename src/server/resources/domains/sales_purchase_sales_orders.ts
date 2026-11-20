@@ -41,6 +41,7 @@ const salesOrder: ResourceDef = {
     'currency_code',
     'total_amount_krw',
     'status',
+    'created_at',
   ],
   filters: ['party_id', 'contract_id', 'status', 'order_date'],
   documentType: 'SO',
@@ -115,7 +116,7 @@ const salesReturn: ResourceDef = {
   ...schemas({ sales_order_id: uuid(), requested_on: date() }, [
     'sales_order_id',
   ]),
-  listColumns: ['document_no', 'sales_order_id', 'requested_on', 'status'],
+  listColumns: ['document_no', 'sales_order_id', 'requested_on', 'status', 'created_at'],
   filters: ['sales_order_id', 'status', 'requested_on'],
   documentType: 'SR',
   docDateColumn: 'requested_on',

@@ -129,6 +129,7 @@ export const ehsResources: ResourceDef[] = [
       'equipment_id',
       'status',
       'created_at',
+      'result',
     ],
     filters: ['equipment_id', 'status', 'inspected_on'],
     initialStatus: 'OPEN',

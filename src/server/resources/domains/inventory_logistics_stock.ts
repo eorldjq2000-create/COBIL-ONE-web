@@ -73,7 +73,7 @@ export const stockResources: ResourceDef[] = [
       .pick({ name: true, warehouse_type: true })
       .partial()
       .strict(),
-    listColumns: ['code', 'name', 'warehouse_type', 'status'],
+    listColumns: ['code', 'name', 'warehouse_type', 'status', 'branch_id'],
     filters: ['code', 'status'],
     cancellable: true,
   },

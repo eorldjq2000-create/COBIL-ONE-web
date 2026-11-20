@@ -74,7 +74,7 @@ export const approvalInstancesResource: ResourceDef = {
     .pick({ organization_snapshot: true, condition_snapshot: true })
     .partial()
     .strict(),
-  listColumns: ['definition_id', 'document_type', 'document_id', 'requester_id'],
+  listColumns: ['definition_id', 'document_type', 'document_id', 'requester_id', 'created_at'],
   filters: ['definition_id', 'document_type', 'document_id', 'status'],
   initialStatus: 'DRAFT',
   transitions: {},

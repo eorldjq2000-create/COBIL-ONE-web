@@ -41,7 +41,7 @@ export function useQualityClaims() {
       const mapped: QualityClaim[] = rows.map((r: any) => ({
         id: r.id,
         claim_no: r.claim_no,
-        order_number: r.source_doc_id || r.source_doc_type || "PO-2026-001",
+        order_number: r.source_doc_id || r.source_doc_type || "-",
         item_name: r.defect_description || "품질 결함 자재",
         defect_qty: 1,
         defect_description: r.defect_description,

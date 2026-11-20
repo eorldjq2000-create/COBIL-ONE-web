@@ -81,6 +81,8 @@ export const customerServiceResources: ResourceDef[] = [
       'subject',
       'status',
       'created_at',
+      'warranty_contract_id',
+      'updated_at',
     ],
     filters: ['party_id', 'item_id', 'status'],
     initialStatus: 'RECEIVED',
