@@ -6,6 +6,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { checkWritePermission } from '@/utils/permissions';
 import { apiError } from '@/lib/apiErrorResponse';
 import { getEco, updateEcoStatus } from '@/services/production/ecos/ecoService';
+import { EcoTransitionError } from '@/lib/production/ecos/ecoTransition';
 
 export async function POST(
   request: NextRequest,
@@ -44,6 +45,7 @@ export async function POST(
     if (action === 'SUBMIT') {
       const generatedApprovalId = approval_doc_id || `APP-ECO-${id}`;
       await updateEcoStatus(adminDb, company_code, id, 'REVIEW', {
+        actor_uid: uid,
         approval_doc_id: generatedApprovalId
       });
       return NextResponse.json({
@@ -55,7 +57,7 @@ export async function POST(
     }
 
     if (action === 'APPROVE') {
-      await updateEcoStatus(adminDb, company_code, id, 'APPROVED');
+      await updateEcoStatus(adminDb, company_code, id, 'APPROVED', { actor_uid: uid });
       return NextResponse.json({
         success: true,
         status: 'APPROVED',
@@ -65,6 +67,7 @@ export async function POST(
 
     if (action === 'REJECT') {
       await updateEcoStatus(adminDb, company_code, id, 'REJECTED', {
+        actor_uid: uid,
         rejection_reason: reason || '반려되었습니다.'
       });
       return NextResponse.json({
@@ -76,6 +79,6 @@ export async function POST(
 
     return NextResponse.json({ error: '올바르지 않은 action 입니다. (SUBMIT, APPROVE, REJECT 중 하나)' }, { status: 400 });
   } catch (error: unknown) {
-    return apiError(error);
+    return apiError(error, undefined, error instanceof EcoTransitionError ? error.status : 500);
   }
 }

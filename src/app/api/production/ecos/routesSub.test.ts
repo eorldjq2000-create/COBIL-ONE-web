@@ -38,6 +38,7 @@ vi.mock('@/services/production/ecos/ecoImpactLoader', () => ({
 }));
 
 import { POST as approvePost } from './[id]/approve/route';
+import { EcoTransitionError } from '@/lib/production/ecos/ecoTransition';
 import { POST as backfillPost } from './backfill/route';
 import { POST as applyPost } from './apply-effective/route';
 import { GET as versionsGet, POST as versionsPost } from './versions/route';
@@ -57,7 +58,7 @@ describe('ECO Sub Endpoints', () => {
 
   describe('POST /api/production/ecos/[id]/approve', () => {
     it('submits approval and approves when action is APPROVE', async () => {
-      mocks.getEco.mockResolvedValue({ id: 'ECO_1', status: 'DRAFT' });
+      mocks.getEco.mockResolvedValue({ id: 'ECO_1', status: 'REVIEW' });
       const res = await approvePost(
         new NextRequest('http://localhost/api/production/ecos/ECO_1/approve', {
           method: 'POST',
@@ -68,7 +69,34 @@ describe('ECO Sub Endpoints', () => {
 
       expect(res.status).toBe(200);
       expect((await res.json()).status).toBe('APPROVED');
-      expect(mocks.updateEcoStatus).toHaveBeenCalledWith(expect.anything(), 'COMP_A', 'ECO_1', 'APPROVED');
+      expect(mocks.updateEcoStatus).toHaveBeenCalledWith(expect.anything(), 'COMP_A', 'ECO_1', 'APPROVED', { actor_uid: 'u-1' });
+    });
+
+    it('전이 규칙 위반은 409 로 돌려준다', async () => {
+      mocks.getEco.mockResolvedValue({ id: 'ECO_1', status: 'DRAFT' });
+      mocks.updateEcoStatus.mockRejectedValueOnce(new EcoTransitionError('ECO_STATE_INVALID', 409));
+      const res = await approvePost(
+        new NextRequest('http://localhost/api/production/ecos/ECO_1/approve', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'APPROVE' })
+        }),
+        { params: Promise.resolve({ id: 'ECO_1' }) }
+      );
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toBe('현재 상태에서는 이 단계로 바꿀 수 없습니다.');
+    });
+
+    it('작성자 본인 승인은 403 으로 돌려준다', async () => {
+      mocks.getEco.mockResolvedValue({ id: 'ECO_1', status: 'REVIEW', created_by: 'u-1' });
+      mocks.updateEcoStatus.mockRejectedValueOnce(new EcoTransitionError('ECO_SELF_APPROVAL', 403));
+      const res = await approvePost(
+        new NextRequest('http://localhost/api/production/ecos/ECO_1/approve', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'APPROVE' })
+        }),
+        { params: Promise.resolve({ id: 'ECO_1' }) }
+      );
+      expect(res.status).toBe(403);
     });
   });
 

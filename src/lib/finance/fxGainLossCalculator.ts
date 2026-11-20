@@ -16,7 +16,7 @@ export interface FxCalculationResult {
   settlementAmountKrw: number; // 결제 시점 원화 정산액
   fxDiffKrw: number; // 차액 (원화)
   fxType: 'FX_GAIN' | 'FX_LOSS' | 'EVEN'; // 외환차익 vs 외환차손 vs 차이없음
-  fxAccountCode: string; // 회계 계정과목 코드 ('9100' 외환차익, '9400' 외환차손)
+  fxAccountCode: string; // 회계 계정과목 코드 ('907' 외환차익, '952' 외환차손 — 계정과목표 accountChart.ts)
   fxAccountName: string; // 회계 계정과목명 ('외환차익', '외환차손')
   description: string;
 }

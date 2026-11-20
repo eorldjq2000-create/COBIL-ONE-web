@@ -7,6 +7,7 @@ import { checkWritePermission } from '@/utils/permissions';
 import { apiError } from '@/lib/apiErrorResponse';
 import { getEco, updateEcoStatus } from '@/services/production/ecos/ecoService';
 import { EcoStatus } from '@/lib/production/ecos/types';
+import { EcoTransitionError } from '@/lib/production/ecos/ecoTransition';
 
 export async function GET(
   request: NextRequest,
@@ -70,12 +71,13 @@ export async function PATCH(
     }
 
     await updateEcoStatus(adminDb, company_code, id, status, {
+      actor_uid: uid,
       rejection_reason,
       approval_doc_id
     });
 
     return NextResponse.json({ success: true, message: 'ECO 상태가 변경되었습니다.' });
   } catch (error: unknown) {
-    return apiError(error);
+    return apiError(error, undefined, error instanceof EcoTransitionError ? error.status : 500);
   }
 }

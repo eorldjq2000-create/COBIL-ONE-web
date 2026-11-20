@@ -20,7 +20,7 @@ export type FxGainLossType = 'FX_GAIN' | 'FX_LOSS' | 'EVEN';
 export interface FxJournalEntryDraft {
   voucher_type: '외환차익' | '외환차손' | '대체';
   account_title: '외환차익(영업외수익)' | '외환차손(영업외비용)' | '해당없음';
-  account_code: '9100' | '9400' | '0000';
+  account_code: '907' | '952' | '0000';
   amount: number; // KRW 정산 차액 (양수)
   debit: number;
   credit: number;
@@ -47,7 +47,7 @@ export interface FxValuationResult {
   journalEntry: {
     voucher_type: '외화환산이익' | '외화환산손실' | '대체';
     account_title: '외화환산이익(영업외수익)' | '외화환산손실(영업외비용)' | '해당없음';
-    account_code: '9110' | '9410' | '0000';
+    account_code: '907' | '952' | '0000';
     amount: number;
     description: string;
   };
