@@ -10,6 +10,7 @@ import SafetyInspectionTab from '@/components/ehs/SafetyInspectionTab';
 import IncidentTab from '@/components/ehs/IncidentTab';
 import EhsReviewTab from '@/components/ehs/EhsReviewTab';
 import EducationLinkTab from '@/components/ehs/EducationLinkTab';
+import { mapInspectionRow } from '@/components/ehs/mapInspectionRow';
 import EhsModals from '@/components/ehs/EhsModals';
 import { calculateEhsSummary } from '@/lib/ehs/summary';
 import type {
@@ -70,15 +71,7 @@ export default function EhsPage() {
         status: r.status || 'IDENTIFIED', assessor_id: r.assessor_id || '', assessor_name: r.assessor_name || '', ...r,
       }));
 
-      const mappedInspections: SafetyInspectionItem[] = toArr(iRes).map((i: any) => ({
-        id: i.id || i.inspection_no || crypto.randomUUID(), company_code: i.company_id || i.company_code || companyId,
-        branch_uid: i.tax_unit_id || i.branch_uid || '', title: i.title || i.inspection_no || '안전점검',
-        inspection_date: i.inspected_on || i.inspection_date || i.created_at || '', inspection_type: i.inspection_type || 'REGULAR',
-        target_area: i.target_area || (i.equipment_id ? `설비 ${i.equipment_id}` : '전 구역'),
-        inspector_id: i.inspector_id || '', inspector_name: i.inspector_name || '점검자',
-        checklist: Array.isArray(i.checklist) ? i.checklist : [],
-        result: typeof i.result === 'string' ? i.result : (i.result?.status || 'PASS'), status: i.status || 'OPEN', ...i,
-      }));
+      const mappedInspections: SafetyInspectionItem[] = toArr(iRes).map((i: any) => mapInspectionRow(i, companyId));
 
       const mappedIncidents: IncidentEhsItem[] = toArr(incRes).map((inc: any) => ({
         id: inc.id || inc.incident_no || crypto.randomUUID(), company_code: inc.company_id || inc.company_code || companyId,

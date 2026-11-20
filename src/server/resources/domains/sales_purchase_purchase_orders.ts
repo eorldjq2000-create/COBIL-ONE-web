@@ -41,6 +41,8 @@ const purchaseOrder: ResourceDef = {
     'warehouse_id',
     'total_amount_krw',
     'status',
+    'created_at',
+    'branch_id',
   ],
   filters: ['supplier_id', 'warehouse_id', 'status', 'order_date'],
   documentType: 'PO',

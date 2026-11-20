@@ -138,6 +138,7 @@ export const ediResources: ResourceDef[] = [
       'schema_version',
       'status',
       'created_at',
+      'attempt_count',
     ],
     filters: ['edi_partner_id', 'direction', 'status'],
   },

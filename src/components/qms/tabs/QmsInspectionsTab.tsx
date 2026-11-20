@@ -119,7 +119,7 @@ export function QmsInspectionsTab({ inspections, onRequestConcession, onRefresh 
                 >
                   <td className="p-3 font-mono font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
                     {!isAccessible && <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
-                    {i.inspection_number}
+                    {i.inspection_number || i.document_no}
                   </td>
                   <td className="p-3 font-semibold">{i.inspection_type}</td>
                   <td className="p-3">

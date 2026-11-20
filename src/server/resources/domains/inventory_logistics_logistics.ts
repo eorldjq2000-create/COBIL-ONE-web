@@ -95,6 +95,7 @@ export const logisticsResources: ResourceDef[] = [
       'shipped_at',
       'delivered_at',
       'status',
+      'created_at',
     ],
     filters: ['carrier_id', 'sales_order_id', 'tracking_no', 'status'],
     documentType: 'SHP',

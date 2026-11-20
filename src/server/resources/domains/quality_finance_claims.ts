@@ -76,7 +76,7 @@ export const qualityClaimResources: ResourceDef[] = [
     resourceType: 'quality_claim',
     createSchema: claim,
     updateSchema: claim.pick({ defect_description: true }).partial().strict(),
-    listColumns: ['claim_no', 'claim_type', 'party_id', 'item_id', 'lot_id', 'defect_description', 'claimed_amount_krw', 'status'],
+    listColumns: ['claim_no', 'claim_type', 'party_id', 'item_id', 'lot_id', 'defect_description', 'claimed_amount_krw', 'status', 'source_doc_id', 'created_at'],
     filters: ['party_id', 'item_id', 'lot_id', 'source_doc_id', 'capa_id', 'status', 'created_at'],
     initialStatus: 'RECEIVED',
     transitions: {
