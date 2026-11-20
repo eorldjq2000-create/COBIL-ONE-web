@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ResourceDef } from '../types';
 import { f, nullable, noCreate } from './hr_approval_fields';
+import { afterLeaveTransition, reverseApprovedLeave } from '@/server/hr/leave/requestRules';
 
 // 인사 2/3: 휴가·평가·채용 (도메인 지도 21절)
 
@@ -41,6 +42,8 @@ export const leaveRequestsResource: ResourceDef = {
   },
   editableStatuses: ['DRAFT'],
   cancellable: true,
+  afterTransition: (ctx, row, _from, to) => afterLeaveTransition(ctx.client, ctx.companyId, row.id, to),
+  beforeCancel: (ctx, id) => reverseApprovedLeave(ctx.client, ctx.companyId, id, ctx.input.reason),
 };
 
 // 휴가 잔액은 추가 전용 원장 합계다. 정정행으로만 보정하므로 읽기 전용.
@@ -50,7 +53,7 @@ export const leaveLedgersResource: ResourceDef = {
   resourceType: 'leave_ledger',
   readOnly: true,
   createSchema: noCreate,
-  listColumns: ['employee_id', 'leave_policy_id', 'event_date', 'units', 'event_type', 'source_type', 'reversal_of_id'],
+  listColumns: ['employee_id', 'leave_policy_id', 'event_date', 'units', 'event_type', 'source_type', 'reversal_of_id', 'reason'],
   filters: ['employee_id', 'leave_policy_id', 'event_date', 'source_id'],
   cancellable: false,
 };
@@ -106,6 +109,8 @@ export const evaluationsResource: ResourceDef = {
   },
   editableStatuses: ['DRAFT'],
   cancellable: true,
+  afterTransition: (ctx, row, _from, to) => afterLeaveTransition(ctx.client, ctx.companyId, row.id, to),
+  beforeCancel: (ctx, id) => reverseApprovedLeave(ctx.client, ctx.companyId, id, ctx.input.reason),
 };
 
 const postingCreate = z

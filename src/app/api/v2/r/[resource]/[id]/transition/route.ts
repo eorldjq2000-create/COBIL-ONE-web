@@ -100,6 +100,9 @@ export async function POST(
           '현재 상태와 일치하지 않습니다'
         );
       }
+      if (def.afterTransition) {
+        await def.afterTransition(ctx, res.rows[0], ctx.input.from, ctx.input.to);
+      }
       return toResponseRow(def, res.rows[0]);
     },
   })(req, context);

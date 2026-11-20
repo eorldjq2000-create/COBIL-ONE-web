@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { W4ModuleId } from '@/server/modules/catalog';
+import type { RouteContext } from '@/server/http/types';
 
 export interface ResourceDef {
   name: string; // URL 이름, /^[a-z][a-z0-9-]{1,60}$/, 예 'parties'
@@ -26,4 +27,6 @@ export interface ResourceDef {
     row: Record<string, any>
   ) => Promise<Record<string, any>> | Record<string, any>;
   selfMemberColumn?: string; // 범용 생성 때 이 열을 요청자 회원 id(ctx.memberId)로 덮어씀(PGR138)
+  afterTransition?: (ctx: RouteContext, row: Record<string, any>, from: string, to: string) => Promise<void>; // 범용 전이 UPDATE 성공 뒤 같은 트랜잭션(PGR158)
+  beforeCancel?: (ctx: RouteContext, id: string) => Promise<void>; // 범용 취소 UPDATE 앞, 같은 트랜잭션(PGR158)
 }

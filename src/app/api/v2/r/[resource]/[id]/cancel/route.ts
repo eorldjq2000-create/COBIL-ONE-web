@@ -71,6 +71,7 @@ export async function POST(
           throw new HttpError(403, 'NOT_OWNER', '본인이 만든 항목만 취소할 수 있습니다');
         }
       }
+      if (def.beforeCancel) await def.beforeCancel(ctx, id);
       const { text } = buildCancel(def);
       const values: unknown[] = [ctx.memberId, ctx.input.reason, id];
       if (def.cancelStatuses?.length) values.push([...def.cancelStatuses]);
