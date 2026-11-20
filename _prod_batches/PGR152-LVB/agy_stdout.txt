@@ -1,0 +1,19 @@
+verify 명령을 실행 중이며 완료될 때까지 대기합니다.
+yes
+
+`PLAN.md`의 모든 단계를 완료했습니다.
+
+### 수정 및 생성 파일 (`owns` 범위)
+- [hr_approval_shift.ts](file:///A:/lanes/pgr152-lvb/src/server/resources/domains/hr_approval_shift.ts#L55): `policyCreate.accrual_rule`을 `f.rec()`에서 `z.object({}).strict()`로 변경
+- [hr_approval_shift.accrualRule.test.ts](file:///A:/lanes/pgr152-lvb/src/server/resources/domains/hr_approval_shift.accrualRule.test.ts): 생성/수정 시 `accrual_rule` 빈 객체 제한 검증 테스트 작성 (§2 적용 전 2 failed 확인)
+- [REPORT_PGR152-LVB.md](file:///A:/lanes/pgr152-lvb/REPORT_PGR152-LVB.md): 실행 결과 및 보고서 작성
+
+### 검증 결과 (`verify`, exit code 0)
+- `npx vitest run src/server/resources/domains/hr_approval_shift.accrualRule.test.ts`: `Tests  2 passed (2)`
+- `npx vitest run -c vitest.pg.config.mts tests/pg/pgr3_7_registry.test.ts tests/pg/pgr3_7_hr_flow.test.ts tests/pg/w4_h_attendance_leave.test.ts`: `Tests  14 passed (14)`
+- `npx tsc --noEmit -p tsconfig.json`: exit code 0
+- `node scripts/harness/line-guard.mjs`: `[Line Guard] PASS: 200줄 초과 파일 수 검사를 통과했습니다.`
+- `npm run lint`: `[lint-flat] errors=0 warnings=217 max=220`
+
+### 커밋
+- `9507740e` (`feat(hr): PGR152 범용 leave-policies accrual_rule 은 빈 객체만 — 법정 정책은 전용 API 로`)
