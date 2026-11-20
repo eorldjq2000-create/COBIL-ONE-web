@@ -1,117 +1,312 @@
 ---
-intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
-risk: medium
-base: "13f9623d"
+intent: "PGR159-LVG2: PG 연차(설계 pg-leave-accrual SPEC §9 조각 G 의 뒤 절반 G2, PGR158-LVG 다음) — 본인 휴가 신청 POST(바로 SUBMITTED, 직원·지점·작성자·번호는 서버 값, 관리자 전용 유형 403, 정책 기간 밖·취소 409 INVALID_LEAVE_POLICY, 법정 정책은 G1 assertSubmittable), 내 신청 최근 50건 GET, 내 SUBMITTED 철회 POST(buildTransition 재사용, 남의 것·없는 것 404·다른 상태 409 INVALID_STATE)"
+risk: high
+bundle: "PGR158-LVG 와 합치면 owns 가 8개를 넘어 오케스트레이터 지시로 나눴고, G1 의 requestRules·훅이 병합된 레인 위에서만 도는 순서 계약이라 묶지 못함"
 owns:
-  - src/lib/portal/client/portalApi.ts
-  - src/lib/portal/client/portalApiDocs.ts
-  - src/lib/portal/client/types.ts
-  - src/app/[lang]/portal/shipments/page.tsx
-  - src/app/[lang]/portal/invoices/page.tsx
-  - src/app/[lang]/portal/orders/page.tsx
-  - src/lib/portal/client/portalApi.test.ts
-  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
-  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
-  - REPORT_PGR95-PORTALV2.md
-owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
+  - src/app/api/v2/hr/me/leave-requests/route.ts
+  - src/app/api/v2/hr/me/leave-requests/[id]/cancel/route.ts
+  - tests/pg/pg_leave_self_requests.test.ts
+  - REPORT_PGR159-LVG2.md
+owns_source: "클로드 확인(A:/lanes/pgr156-lvf ff7f6b60 + lane/pgr155-lve 536d4f9c, 11-21). 전제: PGR158-LVG(G1)가 병합된 레인에서 디스패치한다(src/server/hr/leave/requestRules.ts 의 assertSubmittable 과 범용 전이·취소 훅이 있어야 한다). 본인 경로 선례 src/app/api/v2/hr/me/attendance/route.ts 와 E 의 src/app/api/v2/hr/me/leave-balance/route.ts(action 없음 = 멤버십만, ctx.client 그대로). findSelfEmployeeId src/server/hr/w4/selfAttendance.ts:12-27(직원 행이 RLS 로 안 보이면 404 EMPLOYEE_NOT_FOUND). uuid·date·lockAttendance·hrRoute src/server/hr/w4/schema.ts:7-8·52-54·87. 동적 경로 모양 src/app/api/v2/engines/payroll/[id]/route.ts:18-23(scripts/harness/route-params-guard.mjs 가 export async function 과 await context.params 를 본다). 정책 유효 조건 src/server/engines/attendance/load.ts:79-85, 관리자 전용 유형 src/lib/hr/leaveTypes.ts:71-92(E 의 readRequestablePolicies src/server/hr/leave/balance.ts:150-170 과 같은 조건). nextDocumentNo src/server/db/documentNo.ts:3-24(DocumentType 에 LR 없음, 'WHT' as DocumentType 선례 src/app/api/v2/engines/withholding/filing/run/route.ts:136, 범용 생성은 taxUnit null 로 부른다 src/app/api/v2/r/[resource]/route.ts:158-163, 번호 함수 app.next_document_no 0005_hardening2_retention.sql:27-48 은 권한을 보지 않는다). 번호 모양 LR-연도-8자리 tests/pg/pgr3_7_hr_flow.test.ts:49. buildTransition src/server/resources/sql.ts:113-124, leaveRequestsResource src/server/resources/domains/hr_approval_hr2.ts:17-44, f.num src/server/resources/domains/hr_approval_fields.ts:25-26, leave_request 표 0001_init.sql:2024-2036(units numeric(10,4), status CHECK 에 CANCELLED 있음). 권한 없는 시드 회원은 branchA BRANCH 범위 placeholder 권한이 있어 branchA 행이 보인다(tests/pg/fixtures/seed.ts:86-95, 0031_branch_scope.sql:130-176). 새 hr 라우트는 src/server/modules/routeModuleMap.ts:31 hr 접두사로 H 모듈, src/lib/subscription/apiModuleGate.ts:10 v2 EXEMPT."
 tests_checked:
-  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
+  - "src/server/modules/routeModuleMap.test.ts·src/server/modules/routeModuleMap.registered.test.ts·src/lib/subscription/apiModuleGate.coverage.test.ts — 새 라우트 두 개의 모듈 확인(hr 접두사 H, v2 EXEMPT). verify 에 넣음, 고치지 않음"
+  - "src/app/api/__tests__/no-toplevel-env-throw.test.ts·tests/pg/no-firebase.test.ts — 새 라우트 파일을 훑는다. verify 에 넣음, 고치지 않음"
+  - "tests/pg/pgr55_self_attendance_noperm.test.ts — 본인 경로 회귀(selfAttendance.ts 를 바꾸지 않음). verify 에 넣음, 고치지 않음"
+  - "tests/pg/pg_leave_request_rules.test.ts(G1)·tests/pg/pg_leave_balance.test.ts(E) — 이 계약은 assertSubmittable·readLeaveBalance 를 부르기만 한다. verify 에 넣음, 고치지 않음"
+verify: npx vitest run src/server/hr/leave/grants.test.ts src/server/modules/routeModuleMap.test.ts src/server/modules/routeModuleMap.registered.test.ts src/lib/subscription/apiModuleGate.coverage.test.ts src/app/api/__tests__/no-toplevel-env-throw.test.ts src/lib/hr/leaveEntitlement.test.ts src/lib/hr/leaveTypes.test.ts src/lib/hr/leaveTypes.attendance.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pg_leave_self_requests.test.ts tests/pg/pg_leave_request_rules.test.ts tests/pg/pgr55_self_attendance_noperm.test.ts tests/pg/pgr3_7_hr_flow.test.ts tests/pg/pgr5_attendance_flow.test.ts tests/pg/w4_h_attendance_leave.test.ts tests/pg/no-firebase.test.ts tests/pg/pg_leave_read.test.ts tests/pg/pg_leave_accrual_schema.test.ts tests/pg/pg_leave_settings_adjust.test.ts tests/pg/pg_leave_balance.test.ts tests/pg/pg_leave_accrual_cron.test.ts && npx tsc --noEmit -p tsconfig.json && npm run check-i18n && node scripts/harness/line-guard.mjs && node scripts/harness/route-params-guard.mjs && node scripts/harness/error-leak-guard.mjs && node scripts/harness/kst-guard.mjs && npm run lint
 attempt: 1
 open:
   - none
 ---
 
-# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
+# PGR159-LVG2 — 본인 휴가 신청·조회·철회
 
-## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
-
-- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
-- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
-- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
-- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
-- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
-  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
-  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
-  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
-  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
-- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
-- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
-- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
-- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
+설계: A:/lanes/_drafts/design/pg-leave-accrual/SPEC.md §5(본인 신청·철회)·§7(본인 경로는 멤버십만)·§8 G·§9 G. 사장님 승인 11-20 21:50(SPEC §10-1 법정 최소 정확히).
+순서: D(PGR154)·E(PGR155)·F(PGR156)를 합친 레인 → PGR158-LVG(G1) 병합 → 이 계약. G1 이 없으면 src/server/hr/leave/requestRules.ts 가 없어 assertSubmittable import 가 깨진다.
+i18n: 화면 문구(t())를 만들지 않는다 — 해당 없음. 오류 메시지는 서버 응답 문자열이다.
 
 ## 할 일
 
-### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+### §1 실패하는 시험 먼저 — 새 파일 tests/pg/pg_leave_self_requests.test.ts
 
-머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
+아래를 그대로 만든다. §2 전에는 라우트 파일 두 개가 없어 import 에서 빨갛다. `npx vitest run -c vitest.pg.config.mts tests/pg/pg_leave_self_requests.test.ts` 를 한 번 돌려 실패 줄(모듈을 찾을 수 없다는 줄)을 REPORT ①에 적는다. 시험 순서를 바꾸지 않는다(1번이 firstId 를 만들고, 3번이 내 신청 2건을 단언하고, 4번이 행을 더한다).
 
-- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
-- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
-- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
-- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
-- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
-- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
+```ts
+import crypto from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { POST as withdrawMine } from '../../src/app/api/v2/hr/me/leave-requests/[id]/cancel/route';
+import { GET as listMine, POST as postMine } from '../../src/app/api/v2/hr/me/leave-requests/route';
+import { readLeaveBalance } from '../../src/server/hr/leave/balance';
+import { LEAVE_ACCRUAL_KEY } from '../../src/server/hr/leave/settings';
+import { initDefaultResources } from '../../src/server/resources';
+import {
+  createLeaveEnv, destroyLeaveEnv, inRequest, seedLeaveEmployee, seedLegacyPolicy, seedSetting, seedStatutoryPolicies, type LeaveEnv,
+} from './fixtures/pg_leave_accrual_fixture';
+import { hrRequest } from './fixtures/w4_h_env';
 
-### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
+describe('PGR159 본인 휴가 신청·조회·철회', () => {
+  let env: LeaveEnv;
+  let pol: { annual: string; monthly: string };
+  let polB: { annual: string; monthly: string };
+  let legacy: string;
+  let self: string;
+  let other: string;
+  let firstId: string;
 
-- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
-- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
-- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
-- 바로 아래에 페이지 URL 도우미를 둔다:
-  ```ts
-  export const PORTAL_PAGE_SIZE = 20;
-  export function portalPageUrl(base: string, page: number): string {
-    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
+  const code = async (res: Response) => { const b = await res.json(); return b.error?.code ?? b.code; };
+  const post = (body: unknown, o: { token?: string; company?: string; key?: string } = {}) =>
+    postMine(hrRequest(env, 'hr/me/leave-requests', body, { token: env.deniedToken, ...o }));
+  const list = (query = '') => listMine(hrRequest(env, `hr/me/leave-requests${query}`, undefined, { token: env.deniedToken }));
+  const withdraw = (id: string) => withdrawMine(
+    hrRequest(env, `hr/me/leave-requests/${id}/cancel`, {}, { token: env.deniedToken }), { params: Promise.resolve({ id }) });
+  const count = async (table: 'leave_request' | 'leave_ledger') =>
+    (await env.admin.query(`SELECT count(*)::int AS n FROM app.${table}`)).rows[0].n as number;
+  const seedPolicy = async (policyCode: string, o: { validTo?: string; cancelled?: boolean } = {}) => {
+    const id = crypto.randomUUID();
+    await env.admin.query(`INSERT INTO app.leave_policy (id, company_id, branch_id, code, name, accrual_rule, valid_from, valid_to,
+        cancelled_at, cancelled_by, cancel_reason) VALUES ($1, $2, NULL, $3, $3, '{}'::jsonb, '2020-01-01', $4, $5, $6, $7)`,
+    [id, env.seed.companyAId, policyCode, o.validTo ?? null,
+      ...(o.cancelled ? [new Date().toISOString(), env.seed.memberAId, '시험 취소'] : [null, null, null])]);
+    return id;
+  };
+  const seedRequest = async (employeeId: string, status: string) => (await env.admin.query(`INSERT INTO app.leave_request
+      (company_id, branch_id, document_no, employee_id, leave_policy_id, starts_on, ends_on, units, status)
+      VALUES ($1, $2, $3, $4, $5, '2025-07-10', '2025-07-10', 1, $6) RETURNING id`,
+  [env.seed.companyAId, env.seed.branchAId, `LR-${crypto.randomUUID()}`, employeeId, legacy, status])).rows[0].id as string;
+  const stateOf = async (id: string) => (await env.admin.query(`SELECT status, cancelled_at IS NOT NULL AS cancelled
+    FROM app.leave_request WHERE id = $1`, [id])).rows[0];
+
+  beforeAll(async () => {
+    initDefaultResources();
+    env = await createLeaveEnv();
+    await seedSetting(env, LEAVE_ACCRUAL_KEY, { mode: 'HIRE_DATE' }, '2020-01-01T00:00:00Z');
+    pol = await seedStatutoryPolicies(env);
+    polB = await seedStatutoryPolicies(env, env.seed.companyBId);
+    legacy = await seedLegacyPolicy(env);
+    self = await seedLeaveEmployee(env, { hiredOn: '2025-03-15', memberId: env.seed.memberNoPermId });
+    other = await seedLeaveEmployee(env, { hiredOn: '2025-03-15' });
+    await seedLeaveEmployee(env, { hiredOn: '2025-03-15', memberId: env.seed.memberBId, companyId: env.seed.companyBId });
+  });
+  afterAll(async () => { await destroyLeaveEnv(env); });
+
+  it('신청: 201·SUBMITTED, 직원·지점·작성자는 서버 값, 번호 LR-연도-8자리, 같은 키 재요청은 행 1개, 대기 8시간', async () => {
+    const before = await count('leave_request');
+    const key = crypto.randomUUID();
+    const body = { leave_policy_id: pol.monthly, starts_on: '2025-06-20', ends_on: '2025-06-20', units: '8' };
+    const res = await post(body, { key });
+    expect(res.status).toBe(201);
+    const row = await res.json();
+    expect(row).toMatchObject({ employee_id: self, branch_id: env.seed.branchAId, leave_policy_id: pol.monthly,
+      starts_on: '2025-06-20', ends_on: '2025-06-20', units: '8.0000', status: 'SUBMITTED' });
+    expect(row.document_no).toMatch(/^LR-2025-\d{8}$/);
+    firstId = row.id;
+    expect((await post(body, { key })).status).toBe(201);
+    expect(await count('leave_request')).toBe(before + 1);
+    expect((await env.admin.query('SELECT created_by, branch_id FROM app.leave_request WHERE id = $1', [row.id])).rows[0])
+      .toEqual({ created_by: env.seed.memberNoPermId, branch_id: env.seed.branchAId });
+    const balance = await inRequest(env, (c) => readLeaveBalance(c, env.seed.companyAId, self, '2025-06-20', '2025-06-20'));
+    expect(balance.monthly).toMatchObject({ pending_hours: 8, available_hours: 16 });
+  });
+
+  it('신청 거부는 행 0: 본문 employee_id·branch_id·종료가 시작 앞·0시간 400, 관리자 전용 403, 지난·취소 정책 409, 하루 9시간 400, 잔여 부족 409, 직원 행 없음 404, 방식 끔 회사(B) 법정 409', async () => {
+    const before = await count('leave_request');
+    const day = { leave_policy_id: pol.monthly, starts_on: '2025-06-23', ends_on: '2025-06-23', units: '8' };
+    const expectReject = async (res: Response, status: number, errorCode?: string) => {
+      expect(res.status).toBe(status);
+      if (errorCode) expect(await code(res)).toBe(errorCode);
+    };
+    await expectReject(await post({ ...day, employee_id: other }), 400);
+    await expectReject(await post({ ...day, branch_id: env.seed.branchAId }), 400);
+    await expectReject(await post({ ...day, ends_on: '2025-06-22' }), 400);
+    await expectReject(await post({ ...day, units: '0' }), 400);
+    await expectReject(await post({ ...day, leave_policy_id: await seedPolicy('UNEXCUSED_ABSENCE') }), 403, 'LEAVE_TYPE_NOT_REQUESTABLE');
+    await expectReject(await post({ ...day, leave_policy_id: await seedPolicy(`OLD_${crypto.randomUUID()}`, { validTo: '2025-01-31' }) }), 409, 'INVALID_LEAVE_POLICY');
+    await expectReject(await post({ ...day, leave_policy_id: await seedPolicy(`GONE_${crypto.randomUUID()}`, { cancelled: true }) }), 409, 'INVALID_LEAVE_POLICY');
+    await expectReject(await post({ ...day, units: '9' }), 400, 'LEAVE_UNITS_INVALID');
+    await expectReject(await post({ ...day, ends_on: '2025-06-25', units: '24' }), 409, 'LEAVE_BALANCE_INSUFFICIENT');
+    await expectReject(await post(day, { token: env.token }), 404, 'EMPLOYEE_NOT_FOUND');
+    await expectReject(await post({ ...day, leave_policy_id: polB.monthly }, { token: env.tokenB, company: env.seed.companyBId }), 409, 'INVALID_LEAVE_POLICY');
+    expect(await count('leave_request')).toBe(before);
+    expect(await count('leave_ledger')).toBe(0);
+  });
+
+  it('조회: 내 신청만 최근 순, 모르는 쿼리 400', async () => {
+    const res1 = await post({ leave_policy_id: legacy, starts_on: '2025-07-01', ends_on: '2025-07-01', units: '1.5' });
+    expect(res1.status).toBe(201);
+    const latest = (await res1.json()).id as string;
+    await seedRequest(other, 'SUBMITTED');
+    const res = await list();
+    expect(res.status).toBe(200);
+    const rows = (await res.json()).rows as { id: string; units: string; status: string; cancelled: boolean }[];
+    expect(rows.map((r) => r.id)).toEqual([latest, firstId]);
+    expect(rows[0]).toMatchObject({ units: '1.5000', status: 'SUBMITTED', cancelled: false });
+    expect((await list('?foo=1')).status).toBe(400);
+  });
+
+  it('철회: 내 SUBMITTED 만 CANCELLED, 남의 것·없는 것·uuid 아님 404, 승인된 것 409 INVALID_STATE — 원장 0', async () => {
+    const mine = await post({ leave_policy_id: legacy, starts_on: '2025-07-03', ends_on: '2025-07-03', units: '2' });
+    const id = (await mine.json()).id as string;
+    const res = await withdraw(id);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id, status: 'CANCELLED' });
+    expect(await stateOf(id)).toMatchObject({ status: 'CANCELLED', cancelled: false });
+    const theirs = await seedRequest(other, 'SUBMITTED');
+    expect((await withdraw(theirs)).status).toBe(404);
+    expect((await withdraw(crypto.randomUUID())).status).toBe(404);
+    expect((await withdraw('not-a-uuid')).status).toBe(404);
+    expect(await stateOf(theirs)).toMatchObject({ status: 'SUBMITTED' });
+    const approved = await seedRequest(self, 'APPROVED');
+    const denied = await withdraw(approved);
+    expect([denied.status, await code(denied)]).toEqual([409, 'INVALID_STATE']);
+    expect(await stateOf(approved)).toMatchObject({ status: 'APPROVED' });
+    expect(await count('leave_ledger')).toBe(0);
+  });
+});
+```
+
+입력 변형별 기대값(위 시험이 고정한다, 본인 = 권한 없는 시드 회원·branchA 직원·입사 2025-03-15, 2025-06-20 기준 월차 잔여 24시간):
+
+| 경우 | 기대 |
+|---|---|
+| 본문에 employee_id·branch_id, 종료가 시작 앞, 0시간 | 400(행 0) |
+| 관리자 전용 유형(UNEXCUSED_ABSENCE) | 403 LEAVE_TYPE_NOT_REQUESTABLE(행 0) |
+| 정책 기간 밖(valid_to 2025-01-31)·취소된 정책 | 409 INVALID_LEAVE_POLICY(행 0) |
+| 법정 하루 9시간 | 400 LEAVE_UNITS_INVALID(행 0, G1 assertSubmittable) |
+| 법정 잔여 부족(대기 8 + 새 24 > 24) | 409 LEAVE_BALANCE_INSUFFICIENT(행 0) |
+| 방식 끔 회사(B)의 법정 정책 | 409 INVALID_LEAVE_POLICY(행 0, G1 bucketFor) |
+| 직원 행 없음(userA) | 404 EMPLOYEE_NOT_FOUND |
+| 같은 Idempotency-Key 재요청 | 201·행 1개 |
+| 철회: 남의 것·없는 것·uuid 아님 | 404 |
+| 철회: SUBMITTED 아님(APPROVED) | 409 INVALID_STATE |
+
+### §2 새 파일 두 개 — 그대로 만든다
+
+src/app/api/v2/hr/me/leave-requests/route.ts
+
+```ts
+import { z } from 'zod';
+import { isRequestableLeaveType, normalizeLeaveType } from '@/lib/hr/leaveTypes';
+import { type DocumentType, nextDocumentNo } from '@/server/db/documentNo';
+import { defineRoute } from '@/server/http/defineRoute';
+import { HttpError } from '@/server/http/errors';
+import type { RouteContext } from '@/server/http/types';
+import { assertSubmittable } from '@/server/hr/leave/requestRules';
+import { date, hrRoute, uuid } from '@/server/hr/w4/schema';
+import { findSelfEmployeeId } from '@/server/hr/w4/selfAttendance';
+import { f } from '@/server/resources/domains/hr_approval_fields';
+
+// 본인 휴가 신청(SPEC §5 본인 신청·§7). 직원·지점·작성자는 서버 값이고 본문으로 받지 않는다(strict)
+const createSchema = z.object({ leave_policy_id: uuid, starts_on: date, ends_on: date, units: f.num(10, 4) }).strict()
+  .refine((v) => v.ends_on >= v.starts_on && Number(v.units) > 0);
+type CreateInput = z.infer<typeof createSchema>;
+const SELF_LIST_LIMIT = 50;
+
+async function createMine(ctx: RouteContext<CreateInput>) {
+  const { client, companyId, memberId, input } = ctx;
+  const employeeId = await findSelfEmployeeId(client, companyId, memberId);
+  const branchId = (await client.query<{ branch_id: string | null }>(
+    'SELECT branch_id FROM app.employee WHERE company_id = $1 AND id = $2', [companyId, employeeId])).rows[0].branch_id;
+  const policy = (await client.query<{ code: string; valid_from: string; valid_to: string | null; branch_id: string | null }>(
+    `SELECT code, to_char(valid_from, 'YYYY-MM-DD') AS valid_from, to_char(valid_to, 'YYYY-MM-DD') AS valid_to, branch_id
+     FROM app.leave_policy WHERE company_id = $1 AND id = $2 AND cancelled_at IS NULL`, [companyId, input.leave_policy_id])).rows[0];
+  if (!policy || policy.valid_from > input.starts_on || (policy.valid_to !== null && policy.valid_to < input.ends_on) ||
+      (policy.branch_id !== null && policy.branch_id !== branchId)) {
+    throw new HttpError(409, 'INVALID_LEAVE_POLICY', '휴가 기간에 유효한 정책을 확인할 수 없습니다');
   }
-  ```
-  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
+  if (normalizeLeaveType(policy.code) !== null && !isRequestableLeaveType(policy.code)) {
+    throw new HttpError(403, 'LEAVE_TYPE_NOT_REQUESTABLE', '관리자가 등록하는 휴가 유형입니다');
+  }
+  const documentNo = await nextDocumentNo(client, 'LR' as DocumentType, null, input.starts_on);
+  const row = (await client.query(
+    `INSERT INTO app.leave_request (company_id, branch_id, created_by, document_no, employee_id, leave_policy_id,
+       starts_on, ends_on, units, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'SUBMITTED')
+     RETURNING id, document_no, employee_id, branch_id, leave_policy_id, to_char(starts_on, 'YYYY-MM-DD') AS starts_on,
+       to_char(ends_on, 'YYYY-MM-DD') AS ends_on, units::text AS units, status`,
+    [companyId, branchId, memberId, documentNo, employeeId, input.leave_policy_id, input.starts_on, input.ends_on, input.units])).rows[0];
+  await assertSubmittable(client, companyId, row);
+  return row;
+}
 
-### §2 주문 도우미 — portalApi.ts:138-157
+async function listMine(ctx: RouteContext) {
+  const employeeId = await findSelfEmployeeId(ctx.client, ctx.companyId, ctx.memberId);
+  const r = await ctx.client.query(
+    `SELECT id, document_no, leave_policy_id, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on,
+       units::text AS units, status, cancelled_at IS NOT NULL AS cancelled
+     FROM app.leave_request WHERE company_id = $1 AND employee_id = $2 ORDER BY created_at DESC, id DESC LIMIT $3`,
+    [ctx.companyId, employeeId, SELF_LIST_LIMIT]);
+  return { rows: r.rows };
+}
 
-- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
-- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
+export const POST = hrRoute(defineRoute<CreateInput>({ method: 'POST', schema: createSchema, successStatus: 201, handler: createMine }));
+export const GET = hrRoute(defineRoute({ method: 'GET', readOnly: true, schema: z.object({}).strict(), successStatus: 200, handler: listMine }));
+```
 
-### §3 옛 경로 도우미 v2 로
+src/app/api/v2/hr/me/leave-requests/[id]/cancel/route.ts
 
-- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
-- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
+```ts
+import { z } from 'zod';
+import { defineRoute } from '@/server/http/defineRoute';
+import { formatErrorResponse, HttpError } from '@/server/http/errors';
+import type { RouteContext } from '@/server/http/types';
+import { hrRoute, lockAttendance, uuid } from '@/server/hr/w4/schema';
+import { findSelfEmployeeId } from '@/server/hr/w4/selfAttendance';
+import { leaveRequestsResource } from '@/server/resources/domains/hr_approval_hr2';
+import { buildTransition } from '@/server/resources/sql';
 
-### §4 타입 — src/lib/portal/client/types.ts
+// 본인 철회(SPEC §5): 내 직원의 SUBMITTED 만 CANCELLED 로. 남의 것·없는 것 404, 다른 상태 409 INVALID_STATE
+async function withdrawMine(ctx: RouteContext) {
+  const { client, companyId, memberId } = ctx;
+  const id = ctx.params.id;
+  const employeeId = await findSelfEmployeeId(client, companyId, memberId);
+  await lockAttendance(client, companyId);
+  const found = (await client.query<{ status: string; cancelled: boolean }>(
+    `SELECT status, cancelled_at IS NOT NULL AS cancelled FROM app.leave_request
+     WHERE company_id = $1 AND id = $2 AND employee_id = $3 FOR UPDATE`, [companyId, id, employeeId])).rows[0];
+  if (!found) throw new HttpError(404, 'NOT_FOUND', '휴가 신청을 찾을 수 없습니다');
+  if (found.status !== 'SUBMITTED' || found.cancelled) {
+    throw new HttpError(409, 'INVALID_STATE', '제출 상태의 신청만 철회할 수 있습니다');
+  }
+  const updated = await client.query<{ id: string; status: string }>(
+    buildTransition(leaveRequestsResource).text, ['CANCELLED', memberId, id, 'SUBMITTED']);
+  return { id: updated.rows[0].id, status: updated.rows[0].status };
+}
 
-- :60 `as_of: string;` → `as_of?: string;`
-- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
+const route = hrRoute(defineRoute({ method: 'POST', schema: z.object({}).strict(), successStatus: 200, handler: withdrawMine }));
 
-### §5 세 화면 — 같은 모양으로 바꾼다
+export async function POST(req: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
+  const params = await context.params;
+  if (!uuid.safeParse(params.id).success) return formatErrorResponse(404, 'NOT_FOUND', '휴가 신청을 찾을 수 없습니다');
+  return route(req, context);
+}
+```
 
-각 화면에서:
-- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
-- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
-- 첫 로드 `useEffect` 는 `loadX(0)`.
-- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
-- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
-- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
-- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
-- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
+- INSERT 뒤(0015_attendance.sql:20-46 트리거가 회사 잠금을 잡은 뒤) assertSubmittable 을 부른다. 이 신청은 이미 SUBMITTED 라 pending 에 들어 있고, 거부면 defineRoute 가 ROLLBACK 해(src/server/http/defineRoute.ts:187-192) 행이 0이다.
+- 관리자 전용 판정은 E 의 readRequestablePolicies(src/server/hr/leave/balance.ts:150-170)와 같은 조건 `normalizeLeaveType(code) !== null && !isRequestableLeaveType(code)` 이다.
+- 방식 끔 회사의 법정 정책은 G1 의 bucketFor(src/server/hr/leave/requestRules.ts)가 409 INVALID_LEAVE_POLICY 로 막는다. 이 계약에서 따로 검사하지 않는다.
 
-### §6 기존 시험 입력 맞추기
+### §3 확인·보고·커밋
 
-- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
-- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
-- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
-- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
-- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
+- verify 를 포그라운드로 한 번에 돌린다(WSL Postgres 는 떠 있다). 하나라도 실패하면 고친 뒤 처음부터 다시 돌린다.
+- REPORT_PGR159-LVG2.md 에 쓴다: ① §1 시험을 §2 전에 돌렸을 때의 실패 줄(라우트 모듈을 찾을 수 없음) ② verify 명령마다 마지막 요약 줄 ③ `wc -l` 로 새 라우트 두 파일 줄 수(전부 200 이하) ④ 남은 막음: 새 막음 없음.
+- 아래 커밋을 한 번 한다(owns 세 파일 + REPORT, PLAN.md 제외). 커밋 훅(lint-staged)이 끝날 때까지 기다린다:
 
-### §7 보고서·커밋
+git commit -m "feat(hr): PGR159 본인 휴가 신청·조회·철회 — 직원·지점·번호는 서버 값, 법정 규칙 검사, 관리자 전용 유형 403"
 
-REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
+## 허용
+
+- §1 시험·§2 라우트 두 개 새로 만들기, REPORT 쓰기, §3 의 커밋 한 번.
 
 ## 금지
 
-- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
-- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
-- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
-- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
-- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
-- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
-- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
+- 본문으로 employee_id·branch_id·created_by·status·document_no 받기 금지(createSchema 는 strict 그대로). withCompanyWide 로 INSERT·조회 금지 — ctx.client(RLS) 그대로 쓴다.
+- action·resourceType 붙이기 금지(본인 경로는 멤버십만, SPEC §7, src/app/api/v2/hr/me/attendance/route.ts 선례).
+- assertSubmittable 을 INSERT 앞으로 옮기기 금지(pending 계산과 회사 잠금이 INSERT 뒤를 전제한다). 법정 규칙을 이 파일에 다시 쓰기 금지 — G1 의 src/server/hr/leave/requestRules.ts 를 부르기만 한다.
+- 관리자 전용 판정 바꾸기 금지(src/lib/hr/leaveTypes.ts:71-92 와 E 의 readRequestablePolicies 조건 그대로).
+- 철회를 cancelled_at(범용 취소 buildCancel)으로 하기 금지 — buildTransition(src/server/resources/sql.ts:113-124)을 재사용해 status 를 CANCELLED 로 바꾼다.
+- 동적 경로를 export const 로 바꿔 route-params-guard(scripts/harness/route-params-guard.mjs)를 피하기 금지.
+- DocumentType 에 'LR' 를 더하려고 src/server/db/documentNo.ts 를 고치는 것 금지 — `'LR' as DocumentType` 로 쓴다(src/app/api/v2/engines/withholding/filing/run/route.ts:136 선례).
+- src/server/hr/leave/requestRules.ts·src/server/resources/domains/hr_approval_hr2.ts·src/server/resources/sql.ts·src/server/hr/w4/selfAttendance.ts·tests/pg/fixtures 의 모든 파일 수정 금지.
+- 시험 단언을 바꾸거나 지우거나 it.skip 하는 것, 시험 순서 바꾸기 금지. 기능 삭제·503 대체 금지.
+- `as any` 금지. `--no-verify` 금지. 새 코드에 t 라는 이름의 함수 호출 금지(scripts/check_i18n.js 동적 t() 검사). 새 코드에 `userId`·`companyCode`·`createdAt`·`updatedAt`·`isDeleted` 식별자 금지(eslint.config.mjs:41-63, scripts/harness/lint-flat.mjs:8 경고 상한).
+- 운영 DB·push 금지. owns 밖 파일 수정 금지. PLAN.md:1 수정 금지. BOM 금지. 파일은 편집 도구로 UTF-8·LF 로 만든다(셸 리다이렉트 금지).
