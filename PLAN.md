@@ -22,11 +22,13 @@ owns:
   - src/components/qms/tabs/QmsInspectionsTab.tsx
   - PLAN.md
   - REPORT.md
-owns_source: "클로드 조사(59384045). 열 실존: 공통 열 branch_id·created_at·updated_at 은 db/migrations/0001_init.sql:124~138 app._record_template(모든 업무 테이블이 like 로 상속), ehs_inspection.result jsonb not null(0001_init.sql:2697), approval_instance.activated_at(0001_init.sql:2336), service_ticket.warranty_contract_id(0001_init.sql:2574), edi_document.attempt_count(0001_init.sql:3001), quality_claim.source_doc_id(0001_init.sql:1398), quality_inspection.defect_count·notes(0044_quality_inspection_execute.sql:5~6). 목록 열 상한 10개(tests/pg/pgr3_1_registry.test.ts:155, pgr3_2_registry.test.ts:144, pgr3_4_registry.test.ts:141, pgr3_6_registry.test.ts:63) — 바꾼 뒤 개수: ehs 6, 품질검사 9, 결재 6, 서비스 9, 발주 9, 클레임 10, 반품 5, 수주 8, EDI 8, 창고 5, 출하 8. 레지스트리 시험이 listColumns 열 실존과 숨김 열 배제를 검사한다(pgr3_1_registry.test.ts:131·154). 안전점검 저장 본문: src/components/ehs/InspectionModal.tsx:58 payloadResult = {title, inspection_type, target_area, checklist, result, action_required_note} 를 result jsonb 로 보낸다. 지금 화면 매핑(src/app/[lang]/ehs/page.tsx:73~81)은 i.result?.status 를 읽고 끝에 ...i 를 펼쳐서, result 를 목록에 넣기만 하면 계산한 값이 원본 객체로 덮여 배지(src/components/ehs/SafetyInspectionTab.tsx:28~36 getResultBadge 의 default)가 전부 '불합격'이 된다 — 그래서 매핑을 순수 함수로 빼고 ...i 를 맨 앞에 둔다. 클레임 목록은 8개라 source_doc_id·created_at 둘만 더한다(source_doc_type 은 넣지 않음, 상한 10). 화면 쪽 시험: src/app/[lang]/orders/quality-claims/__tests__/quality_claims.ui.test.tsx 는 'PO-2026-001' 을 단언하지 않으며 수정 없이 통과해야 한다. src/components/ehs/ehsComponents.test.ts 도 수정 없이 통과해야 한다"
+owns_source: "클로드 조사(59384045). 열 실존: 공통 열 branch_id·created_at·updated_at 은 db/migrations/0001_init.sql:124~138 app._record_template(모든 업무 테이블이 like 로 상속), ehs_inspection.result jsonb not null(0001_init.sql:2697), approval_instance 는 공통 열 created_at 만 더한다(activated_at 은 approval_step_instance 의 열 0001_init.sql:2336 이라 approval_instance 에 없다), service_ticket.warranty_contract_id(0001_init.sql:2574), edi_document.attempt_count(0001_init.sql:3001), quality_claim.source_doc_id(0001_init.sql:1398), quality_inspection.defect_count·notes(0044_quality_inspection_execute.sql:5~6). 목록 열 상한 10개(tests/pg/pgr3_1_registry.test.ts:155, pgr3_2_registry.test.ts:144, pgr3_4_registry.test.ts:141, pgr3_6_registry.test.ts:63) — 바꾼 뒤 개수: ehs 6, 품질검사 9, 결재 5, 서비스 9, 발주 9, 클레임 10, 반품 5, 수주 8, EDI 8, 창고 5, 출하 8. 레지스트리 시험이 listColumns 열 실존과 숨김 열 배제를 검사한다(pgr3_1_registry.test.ts:131·154). 안전점검 저장 본문: src/components/ehs/InspectionModal.tsx:58 payloadResult = {title, inspection_type, target_area, checklist, result, action_required_note} 를 result jsonb 로 보낸다. 지금 화면 매핑(src/app/[lang]/ehs/page.tsx:73~81)은 i.result?.status 를 읽고 끝에 ...i 를 펼쳐서, result 를 목록에 넣기만 하면 계산한 값이 원본 객체로 덮여 배지(src/components/ehs/SafetyInspectionTab.tsx:28~36 getResultBadge 의 default)가 전부 '불합격'이 된다 — 그래서 매핑을 순수 함수로 빼고 ...i 를 맨 앞에 둔다. 클레임 목록은 8개라 source_doc_id·created_at 둘만 더한다(source_doc_type 은 넣지 않음, 상한 10). 화면 쪽 시험: src/app/[lang]/orders/quality-claims/__tests__/quality_claims.ui.test.tsx 는 'PO-2026-001' 을 단언하지 않으며 수정 없이 통과해야 한다. src/components/ehs/ehsComponents.test.ts 도 수정 없이 통과해야 한다"
 tests_checked:
   - "src/app/[lang]/orders/quality-claims/__tests__/quality_claims.ui.test.tsx, src/app/[lang]/ehs/__tests__/ehs_dashboard.ui.test.tsx(점검 고정값 result 가 문자열 PASS), src/app/[lang]/service/__tests__/service_tickets.ui.test.tsx, src/components/ehs/ehsComponents.test.ts, tests/pg 의 *registry* 시험 전부 — 수정 없이 통과해야 한다"
 verify: npx tsc --noEmit -p . && npx vitest run src/components/ehs/mapInspectionRow.test.ts src/components/ehs/ehsComponents.test.ts && npx vitest run -c vitest.ui.config.mts quality_claims.ui ehs_dashboard.ui service_tickets.ui && npx vitest run -c vitest.pg.config.mts registry pgr133_list_columns && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/lint-flat.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs
-attempt: 1
+attempt: 2
+prior_failure:
+  - "1차(레인 pgr133-cols)는 클로드 계약이 approval-instances listColumns 에 approval_instance 에 없는 activated_at 을 넣으라고 해 pg 레지스트리 시험(pgr3_7_registry ⓑ·ⓖ, pgr3_z_registry)이 42703 으로 실패했고 안티는 계약대로 멈췄다. 이번 계약은 그 열을 뺐다(결재는 created_at 하나). 나머지 항목은 1차와 같다. 1차 레인의 미커밋 변경은 이 폴더에 없다 — 처음부터 계약대로 한다"
 open:
   - none
 ---
@@ -82,7 +84,7 @@ import { getResource } from '../../src/server/resources';
 const NEED: Record<string, string[]> = {
   'ehs-inspections': ['result'],
   'quality-inspections': ['created_at', 'defect_count', 'notes'],
-  'approval-instances': ['activated_at', 'created_at'],
+  'approval-instances': ['created_at'],
   'service-tickets': ['warranty_contract_id', 'updated_at'],
   'purchase-orders': ['created_at', 'branch_id'],
   'quality-claims': ['source_doc_id', 'created_at'],
@@ -110,7 +112,7 @@ describe('PGR133 화면이 읽는 열이 목록에 있다', () => {
 
 1. src/server/resources/domains/groupware_service_ehs.ts:131 (`ehs-inspections` 의 listColumns 안, `      'created_at',` 줄) 다음 줄에 `      'result',` 한 줄을 넣는다. 같은 파일의 다른 리소스 listColumns 는 건드리지 마라.
 2. src/server/resources/domains/quality_finance_quality.ts:69 `    listColumns: ['document_no', 'quality_spec_id', 'source_type', 'source_id', 'lot_id', 'status'],` → `    listColumns: ['document_no', 'quality_spec_id', 'source_type', 'source_id', 'lot_id', 'status', 'created_at', 'defect_count', 'notes'],`
-3. src/server/resources/domains/hr_approval_appr.ts:77 `  listColumns: ['definition_id', 'document_type', 'document_id', 'requester_id'],` → `  listColumns: ['definition_id', 'document_type', 'document_id', 'requester_id', 'activated_at', 'created_at'],`
+3. src/server/resources/domains/hr_approval_appr.ts:77 `  listColumns: ['definition_id', 'document_type', 'document_id', 'requester_id'],` → `  listColumns: ['definition_id', 'document_type', 'document_id', 'requester_id', 'created_at'],`
 4. src/server/resources/domains/groupware_service_service.ts:83 (`service-tickets` 의 listColumns 안, `      'created_at',` 줄) 다음 줄에 `      'warranty_contract_id',` 와 `      'updated_at',` 두 줄을 이 순서로 넣는다.
 5. src/server/resources/domains/sales_purchase_purchase_orders.ts:43 (`    'status',` 줄, 바로 다음 줄이 `  ],`) 다음 줄에 `    'created_at',` 와 `    'branch_id',` 두 줄을 이 순서로 넣는다.
 6. src/server/resources/domains/quality_finance_claims.ts:79 `    listColumns: ['claim_no', 'claim_type', 'party_id', 'item_id', 'lot_id', 'defect_description', 'claimed_amount_krw', 'status'],` → `    listColumns: ['claim_no', 'claim_type', 'party_id', 'item_id', 'lot_id', 'defect_description', 'claimed_amount_krw', 'status', 'source_doc_id', 'created_at'],`
