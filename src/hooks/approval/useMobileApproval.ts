@@ -30,7 +30,7 @@ export function classifyApprovalDocs(docs: MobileApprovalDoc[], uid: string, ran
 export function useMobileApproval(initialDocId?: string | null) {
   const { appUser } = useAuth();
   const companyCode: string | undefined = appUser?.company_code || undefined;
-  const userUid: string | undefined = appUser?.uid || undefined;
+  const userUid: string | undefined = appUser?.member_id || undefined;
   const branch: string | undefined = appUser?.branch || undefined;
   const userName = (appUser as unknown as { name?: string })?.name;
 

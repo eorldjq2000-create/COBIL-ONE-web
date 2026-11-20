@@ -57,7 +57,7 @@ export function useApprovalDashboard() {
         targetMonth,
         apiFetch,
         () => toast.info(t('대기 문서가 1000건을 넘어 일부만 표시합니다')),
-        { userUid: appUser.uid, userName: appUser.user_name }
+        { userUid: appUser.member_id || undefined, userName: appUser.user_name }
       );
       const securedDocs = filterSecuredDocs(combined, appUser);
       setAllDocs(securedDocs);

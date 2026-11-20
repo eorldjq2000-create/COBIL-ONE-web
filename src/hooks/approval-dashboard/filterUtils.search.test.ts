@@ -73,6 +73,7 @@ describe('filterUtils - search and WITHDRAWN status', () => {
   it('WITHDRAWN 문서가 my_rejected 및 my_withdrawn 에 올바르게 포함됨', () => {
     const appUser: AppUser = {
       uid: 'user-alice',
+      member_id: 'user-alice',
       email: 'alice@example.com',
       user_name: 'Alice Johnson',
       company_code: 'COMP-A',

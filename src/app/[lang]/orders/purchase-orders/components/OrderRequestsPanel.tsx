@@ -151,7 +151,7 @@ export default function OrderRequestsPanel() {
                         <button type="button" disabled={submitting} onClick={() => { setSelectedReq(item); setRejectReason(''); setModalType('reject'); }} className="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg text-xs font-bold disabled:opacity-50">{t('거절')}</button>
                       </>
                     )}
-                    {item.status === 'PENDING' && (appUser?.uid === item.created_by || isAdmin) && (
+                    {item.status === 'PENDING' && ((Boolean(appUser?.member_id) && appUser?.member_id === item.created_by) || isAdmin) && (
                       <button type="button" disabled={submitting} onClick={() => handleCancel(item.id)} className="px-3 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-600 rounded-lg text-xs font-bold disabled:opacity-50">{t('취소')}</button>
                     )}
                   </td>
