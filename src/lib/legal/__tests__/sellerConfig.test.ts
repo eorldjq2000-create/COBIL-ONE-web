@@ -37,7 +37,6 @@ describe('공개 판매자 설정', () => {
       mailOrderReportNumber: env.NEXT_PUBLIC_SELLER_MAIL_ORDER_REPORT_NUMBER,
       address: env.NEXT_PUBLIC_SELLER_ADDRESS,
       customerCenter: {
-        phone: env.NEXT_PUBLIC_SELLER_PHONE,
         email: env.NEXT_PUBLIC_SELLER_EMAIL,
         operatingHours: env.NEXT_PUBLIC_SELLER_OPERATING_HOURS,
       },
@@ -63,7 +62,7 @@ describe('공개 판매자 설정', () => {
     expect(POLICY_CONTENTS.privacy).toContain(`- 성명: ${env.NEXT_PUBLIC_SELLER_CPO_NAME} (${env.NEXT_PUBLIC_SELLER_CPO_TITLE})`);
     expect(POLICY_CONTENTS.privacy).toContain(`- 직책: ${env.NEXT_PUBLIC_SELLER_CPO_POSITION}`);
     expect(POLICY_CONTENTS.privacy).toContain(`- 이메일: ${env.NEXT_PUBLIC_SELLER_CPO_EMAIL}`);
-    expect(POLICY_CONTENTS.privacy).toContain(`- 연락처: ${env.NEXT_PUBLIC_SELLER_CPO_PHONE}`);
+    expect(POLICY_CONTENTS.privacy).not.toContain('- 연락처:');
     expect(POLICY_CONTENTS.privacy).toContain(`이메일(${env.NEXT_PUBLIC_SELLER_CPO_EMAIL})`);
     expect(POLICY_CONTENTS.privacy).not.toContain(env.NEXT_PUBLIC_SELLER_EMAIL);
     expect(POLICY_CONTENTS.terms).toContain(env.NEXT_PUBLIC_SELLER_SERVICE_SHORT_NAME);
@@ -76,12 +75,12 @@ describe('공개 판매자 설정', () => {
     expect(BUSINESS_INFO).toEqual({
       companyName: '미설정', ceoName: '미설정', businessNumber: '미설정',
       address: '미설정', mailOrderReportNumber: '미설정',
-      customerCenter: { phone: '미설정', email: '미설정', operatingHours: '미설정' },
+      customerCenter: { email: '미설정', operatingHours: '미설정' },
     });
     expect(DPA_TEXT).toContain('수탁자 미설정(대표자 미설정, 사업자등록번호 미설정, 주소 미설정, 전자우편 미설정');
     expect(POLICY_CONTENTS.privacy).toContain('- 성명: 미설정 (미설정)');
     expect(POLICY_CONTENTS.privacy).toContain('- 이메일: 미설정');
-    expect(POLICY_CONTENTS.privacy).toContain('- 연락처: 미설정');
+    expect(POLICY_CONTENTS.privacy).not.toContain('- 연락처:');
   });
 
   it('기존 BUSINESS_INFO 호출부가 공용 설정의 동일 객체를 참조한다', async () => {

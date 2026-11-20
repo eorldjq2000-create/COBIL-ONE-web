@@ -18,7 +18,7 @@ const defaultSupplier: BillingSupplierInfo = {
   corp_name: '코빌(COBIL)',
   ceo_name: '정지우',
   addr: '부산광역시 사상구 백양대로 880, 113동 501호(모라동, 우신아파트)',
-  email: 'eorldjq2000@gmail.com',
+  email: 'codingbuilder@cobil.kr',
 };
 
 function readSupplier(raw: string | undefined): BillingSupplierInfo | null {

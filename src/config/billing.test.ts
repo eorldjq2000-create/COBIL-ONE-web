@@ -16,7 +16,7 @@ describe('결제 공통 설정', () => {
     expect(config.supplierInfo?.corp_name === '코빌(COBIL)').toBe(true);
     expect(config.supplierInfo?.ceo_name === '정지우').toBe(true);
     expect(config.supplierInfo?.addr === '부산광역시 사상구 백양대로 880, 113동 501호(모라동, 우신아파트)').toBe(true);
-    expect(config.supplierInfo?.email === 'eorldjq2000@gmail.com').toBe(true);
+    expect(config.supplierInfo?.email === 'codingbuilder@cobil.kr').toBe(true);
   });
 
   it('납품 설정 하나로 두 주문명·품목·공급자를 교체한다', () => {

@@ -28,7 +28,7 @@ export function QuotationTemplate({ companyName, selectedModules, basePrice, dis
           <p>{t('사업자등록번호: 143-29-02140')}</p>
           <p>{t('대표자명: 정지우')}</p>
           <p>{t('주소: 부산광역시 사상구 백양대로 880')}</p>
-          <p>{t('전화: 010-9275-9991')}</p>
+          <p>{t('이메일: codingbuilder@cobil.kr')}</p>
         </div>
       </div>
 

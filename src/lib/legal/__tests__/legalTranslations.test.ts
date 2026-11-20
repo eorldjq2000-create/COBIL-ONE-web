@@ -30,7 +30,7 @@ describe('기존 다국어 약관의 판매자 교체', () => {
   it.each(locales)('%s 기본 번역 문구를 그대로 보존한다', async (locale) => {
     const { withLegalSeller } = await import('../sellerText');
     const entries = Object.entries(dictionaries[locale]).filter(([key]) =>
-      /^코빌원\(COBIL-ONE\) (?:서비스 이용약관|결제 및 환불정책)$|^코빌원\(COBIL-ONE\)은 B2B|^본 약관은 코빌\(COBIL\)|^이란 고객사가 당사의 인증|^고객센터: 010-|^이메일: eorldjq/.test(key));
+      /^코빌원\(COBIL-ONE\) (?:서비스 이용약관|결제 및 환불정책)$|^코빌원\(COBIL-ONE\)은 B2B|^본 약관은 코빌\(COBIL\)|^이란 고객사가 당사의 인증|^고객센터 운영시간: 평일|^이메일: codingbuilder/.test(key));
     expect(entries).toHaveLength(7);
     for (const [, translated] of entries) expect(withLegalSeller(translated)).toBe(translated);
   });
@@ -39,7 +39,7 @@ describe('기존 다국어 약관의 판매자 교체', () => {
     state.dictionary = dictionaries[locale];
     for (const name of sellerEnvNames) vi.stubEnv(name, env[name]);
     const html = await renderPages();
-    for (const field of ['COMPANY_NAME', 'SERVICE_NAME', 'SERVICE_SHORT_NAME', 'PHONE', 'EMAIL', 'OPERATING_HOURS'] as const) {
+    for (const field of ['COMPANY_NAME', 'SERVICE_NAME', 'SERVICE_SHORT_NAME', 'EMAIL', 'OPERATING_HOURS'] as const) {
       expect(html).toContain(env[`NEXT_PUBLIC_SELLER_${field}`]);
     }
     for (const previous of ['COBIL', '코빌원', 'Coville One', 'コビルワン', '010-9275-9991', 'eorldjq2000@gmail.com',
