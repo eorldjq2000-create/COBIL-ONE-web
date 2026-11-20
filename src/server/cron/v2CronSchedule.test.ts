@@ -8,6 +8,7 @@ describe('v2CronSchedule', () => {
     const allPaths = Object.values(V2_CRON_SCHEDULE).flat();
     const expected = [
       '/api/v2/cron/fx-collect',
+      '/api/v2/cron/leave-accrual',
       '/api/v2/cron/module-backfill',
       '/api/v2/cron/payment-reconcile',
       '/api/v2/cron/realtime-dispatch',
@@ -58,7 +59,7 @@ describe('v2CronSchedule', () => {
     const promise = runV2Cron('30 2 * * *', 'https://example.test', 's3cret', fetchMock);
 
     await expect(promise).rejects.toThrow();
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
 
     try {
       await promise;
@@ -79,7 +80,7 @@ describe('v2CronSchedule', () => {
     const promise = runV2Cron('30 2 * * *', 'https://example.test', 's3cret', fetchMock);
 
     await expect(promise).rejects.toThrow();
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
 
     try {
       await promise;
