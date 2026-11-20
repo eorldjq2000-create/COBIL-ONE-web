@@ -9,6 +9,7 @@ import { ClientModel, ProjectModel } from './journal-form/types'
 import { selectBestAccountCategory } from './journal-form/accountCategoryMatcher'
 import { executeJournalSubmit } from './journal-form/submitJournalEntry'
 import { resolvePaymentAccount } from './journal-form/paymentAccount'
+import { loadJournalInitialData } from '@/lib/finance/journalInitialData'
 
 export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null, initialData?: any) {
   const { appUser } = useAuth()
@@ -63,10 +64,7 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
   const loadInitialData = async () => {
     if (!appUser?.company_code) return
     try {
-      const res = await apiFetch('/api/finance/initial-data')
-      if (!res.ok) throw new Error('Failed to load initial data')
-      
-      const data = await res.json()
+      const data = await loadJournalInitialData()
       setAccounts(data.accounts || [])
       setClients(data.clients || [])
       setProjects(data.projects || [])

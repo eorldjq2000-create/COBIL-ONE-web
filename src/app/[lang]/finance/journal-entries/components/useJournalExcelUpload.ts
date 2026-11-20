@@ -4,6 +4,7 @@ import { parseExcelFile } from '@/lib/excelUtils';
 import { parseJournalRows } from '@/lib/finance/journalExcelParser';
 import { ACCOUNT_CHART } from '@/lib/finance/accountChart';
 import type { SpreadsheetRow } from './types';
+import { loadJournalInitialData } from '@/lib/finance/journalInitialData';
 
 export interface JournalUploadLine {
   account_code: string;
@@ -31,9 +32,8 @@ interface UseJournalExcelUploadOptions {
 
 async function loadKnownCodes(): Promise<Set<string>> {
   try {
-    const res = await fetch('/api/finance/initial-data');
-    if (res.ok) {
-      const data = await res.json();
+    const data = await loadJournalInitialData();
+    if (data) {
       if (Array.isArray(data?.accounts)) {
         const codes = data.accounts
           .filter((a: any) => a && a.active !== false && a.code)

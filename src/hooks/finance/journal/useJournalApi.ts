@@ -16,6 +16,14 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
   const uploadIdemRef = useRef<{ sig: string; key: string } | null>(null);
   const reverseIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
+  // PGR147: 확정·역분개는 서버의 현재 row_version 을 읽어 보낸다('1' 고정이면 수정된 전표는 409 STALE_VERSION).
+  const readRowVersion = async (id: string): Promise<string> => {
+    const res = await apiFetch(`/api/v2/journal-entries/${encodeURIComponent(id)}`);
+    if (!res.ok) throw new Error(t('전표를 불러오지 못했습니다.'));
+    const data = await res.json();
+    return String(data.row_version);
+  };
+
   const loadEntries = async () => {
     if (!company_code) return;
     setIsLoadingApi(true);
@@ -84,7 +92,7 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
         ? `/api/v2/journal-entries/${encodeURIComponent(id)}/confirm`
         : `/api/v2/journal-entries/${encodeURIComponent(id)}/status`;
 
-      const body = isConfirm ? { row_version: '1' } : { id, status: newStatus, reason };
+      const body = isConfirm ? { row_version: await readRowVersion(id) } : { id, status: newStatus, reason };
 
       const res = await apiFetch(endpoint, {
         method: 'POST',
@@ -128,8 +136,9 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
     try {
       const method = 'POST';
       const path = `/api/v2/journal-entries/${encodeURIComponent(entryId)}/reverse`;
+      const rowVersion = await readRowVersion(entryId);
       const body = JSON.stringify({
-        row_version: '1',
+        row_version: rowVersion,
         posting_date: toKstDateString(),
         reason: (reason || '역분개').trim(),
       });
