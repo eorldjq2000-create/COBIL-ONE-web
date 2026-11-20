@@ -24,7 +24,7 @@ describe('ABC 금액 정밀도 경계', () => {
       sales_amount: '9007199254740991',
       margin_rate: 100,
       cumulative_sales_ratio: 100,
-      abc_class: 'C',
+      abc_class: 'A', // PGR144 BC 방식: 앞 누적 0% 라 품목 1개는 A
     }]);
   });
 

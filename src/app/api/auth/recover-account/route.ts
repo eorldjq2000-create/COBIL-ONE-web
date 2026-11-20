@@ -6,6 +6,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { apiError } from "@/lib/apiErrorResponse";
 import { getRouteLocale } from "@/utils/locale";
 import { recordRecoverAudit } from "./recoverAudit";
+import crypto from "crypto";
 
 export async function POST(req: NextRequest) {
   try {
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
+    const sessionId = crypto.randomUUID();
 
     await adminDb.collection("Users").doc(uid).set(
       { sessionId, ...(userEmail ? { email: userEmail } : {}) },
