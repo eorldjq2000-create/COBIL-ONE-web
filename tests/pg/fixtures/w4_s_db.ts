@@ -107,3 +107,21 @@ export async function initSalesTestDb(prefix = 'w4_s'): Promise<SalesTestEnv> {
 export async function cleanupSalesTestDb(env?: { testDbName: string }): Promise<void> {
   await cleanupTestDb(env?.testDbName);
 }
+
+// PGR143: 반품 시험용 — 수주 라인 quantity 만큼 SHIPPED 출하를 남긴다(출하 흐름 자체는 tests/pg/w4_l_* 가 시험한다).
+export async function seedShippedLine(env: SalesTestEnv, orderId: string, lineId: string, quantity: number): Promise<string> {
+  const shipmentId = crypto.randomUUID();
+  await withSalesAdmin(env, async (c) => {
+    await c.query(
+      `INSERT INTO app.shipment (id, company_id, branch_id, document_no, sales_order_id, status, shipped_at, tracking_no)
+       VALUES ($1, $2, $3, $4, $5, 'SHIPPED', clock_timestamp(), $6)`,
+      [shipmentId, env.seed.companyAId, env.seed.branchAId, `SHP-T-${shipmentId.slice(0, 8)}`, orderId, shipmentId]
+    );
+    await c.query(
+      `INSERT INTO app.shipment_line (id, company_id, branch_id, shipment_id, sales_order_line_id, item_id, quantity)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [crypto.randomUUID(), env.seed.companyAId, env.seed.branchAId, shipmentId, lineId, env.seed.itemId, quantity]
+    );
+  });
+  return shipmentId;
+}

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { initSalesTestDb, cleanupSalesTestDb, withSalesAdmin, type SalesTestEnv } from './fixtures/w4_s_db';
+import { initSalesTestDb, cleanupSalesTestDb, withSalesAdmin, seedShippedLine, type SalesTestEnv } from './fixtures/w4_s_db';
 import {
   callCreateSalesOrder,
   callConfirmSalesOrder,
@@ -35,6 +35,7 @@ describe('W4 S-S: 반품 누적 수량 초과 차단 및 반품 라이프사이�
       branchId: env.seed.branchAId,
       body: {},
     });
+    await seedShippedLine(env, orderId, lineId, 10);
   });
 
   afterAll(async () => {
@@ -122,6 +123,7 @@ describe('W4 S-S: 반품 누적 수량 초과 차단 및 반품 라이프사이�
     const nOrderId = newOrder.body.order.id;
     const nLineId = newOrder.body.order.lines[0].id;
     await callConfirmSalesOrder(nOrderId, { ...optA(), body: {} });
+    await seedShippedLine(env, nOrderId, nLineId, 5);
 
     const ret = await callCreateReturn({
       ...optA(),
@@ -151,5 +153,48 @@ describe('W4 S-S: 반품 누적 수량 초과 차단 및 반품 라이프사이�
     const cloRes = await callActReturn(retId, { ...optA(), body: { action: 'CLOSE' } });
     expect(cloRes.status).toBe(200);
     expect(cloRes.body.sales_return.status).toBe('CLOSED');
+  });
+
+  const newConfirmedOrder = async (quantity: number) => {
+    const res = await callCreateSalesOrder({
+      ...optA(),
+      body: { party_id: env.seed.partyId, lines: [{ item_id: env.seed.itemId, quantity, unit_price: 10000 }] },
+    });
+    const id = res.body.order.id as string;
+    await callConfirmSalesOrder(id, { ...optA(), body: {} });
+    return { id, lineId: res.body.order.lines[0].id as string };
+  };
+  const returnQty = (order: { id: string; lineId: string }, quantity: number) =>
+    callCreateReturn({
+      ...optA(),
+      body: { sales_order_id: order.id, lines: [{ sales_order_line_id: order.lineId, quantity, reason: 'PGR143 시험' }] },
+    });
+
+  it('PGR143 출하 전 수주는 1개도 반품할 수 없다 (400 EXCESSIVE_RETURN_QUANTITY)', async () => {
+    const order = await newConfirmedOrder(5);
+    const res = await returnQty(order, 1);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('EXCESSIVE_RETURN_QUANTITY');
+  });
+
+  it('PGR143 부분 출하분까지만 반품된다 (10개 중 3개 출하 → 3개 201, 1개 더 400)', async () => {
+    const order = await newConfirmedOrder(10);
+    await seedShippedLine(env, order.id, order.lineId, 3);
+    expect((await returnQty(order, 3)).status).toBe(201);
+    const over = await returnQty(order, 1);
+    expect(over.status).toBe(400);
+    expect(over.body.error.code).toBe('EXCESSIVE_RETURN_QUANTITY');
+  });
+
+  it('PGR143 취소된 출하는 기출하량에서 빠진다', async () => {
+    const order = await newConfirmedOrder(4);
+    const shipmentId = await seedShippedLine(env, order.id, order.lineId, 4);
+    await withSalesAdmin(env, (c) => c.query(
+      `UPDATE app.shipment SET cancelled_at = clock_timestamp(), cancelled_by = $2, cancel_reason = '시험 취소' WHERE id = $1`,
+      [shipmentId, crypto.randomUUID()]
+    ));
+    const res = await returnQty(order, 1);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('EXCESSIVE_RETURN_QUANTITY');
   });
 });
