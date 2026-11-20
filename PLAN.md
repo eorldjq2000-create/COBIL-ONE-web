@@ -1,339 +1,117 @@
 ---
-intent: "PGR154-LVD: PG 연차 발생 기능(설계 pg-leave-accrual SPEC §9 조각 D)의 발생 쓰기를 만든다 — 회사마다 오늘까지 생긴 법정 부여를 부여 기록(check)·원장 ACCRUAL 로 한 번만 쓰는 함수, 매일 KST 11:30 v2 cron 라우트와 일정. 출근율 판정이 꺼진 동안(시행일 9999-12-31)은 회사를 건너뛰고 skipped_attendance_off 를 센다"
-risk: high
+intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
+risk: medium
+base: "13f9623d"
 owns:
-  - src/server/hr/leave/accrual.ts
-  - src/app/api/v2/cron/leave-accrual/route.ts
-  - src/server/cron/v2CronSchedule.ts
-  - src/server/cron/v2CronSchedule.test.ts
-  - tests/pg/pg_leave_accrual_cron.test.ts
-  - REPORT_PGR154-LVD.md
-owns_source: "클로드 확인(A:/lanes/pgr35-all 73d2e395, 11-20). 전제: 조각 A(PGR151 0073, 병합 17bee457)와 조각 C(PGR153, 커밋 6591ef9a)와 PGR157-LINT(시험 준비 RequestAs 키 userId 를 user_id 로, lane/pgr157-lint)가 병합된 뒤 디스패치한다 — 레인 기준 해시는 클로드가 정한다. 새 코드에 eslint no-restricted-syntax 식별자(userId·companyCode·createdAt·updatedAt·isDeleted, eslint.config.mjs:41-63)를 쓰지 않는다 — npm run lint 는 경고 총합 상한(scripts/harness/lint-flat.mjs:8 MAX_WARNINGS 220)을 본다. 0073: leave_entitlement_check 열(company_id·branch_id·employee_id·leave_policy_id·basis·grant_date·expire_date·granted_hours int, 취소 세 열) 과 부분 유일 색인 leave_entitlement_check_once (company_id, employee_id, leave_policy_id, grant_date) where cancelled_at is null(0073:64-65), leave_accrual_route(company_id pk, actor_member_id, cobil_app select using true, 0073:79-95). leave_ledger 열 0001_init.sql:2038-2051(units numeric(10,4), idempotency_key unique(company_id, idempotency_key)). C 모듈: src/server/hr/leave/employees.ts:55 readLeaveEmployees(statuses 필터, last_day·last_day_source), :65 withCompanyWide, grants.ts:14 grantHours, :19 employeeGrants(asOf 에 유효한 부여, last_day 뒤 제외), settings.ts:75 readLeaveSettings(mode·policies.annual·monthly·locked), :8 LEAVE_ACCRUAL_KEY. 판정 시행일 상수 src/lib/hr/leaveAttendanceRate.ts:7 LEAVE_ATTENDANCE_EFFECTIVE_FROM = '9999-12-31'. 회사 잠금 src/server/hr/w4/schema.ts:52 lockAttendance. 회사마다 실행 계정 컨텍스트 모양 src/server/billing/autopay/renewal.ts:13-25(pool 로 route 표를 읽고 withRequest({user_id: actor_member_id, companyId})). begin_request 는 멤버십이 없으면 42501(0031_branch_scope.sql:94-120). cron 라우트 모양 src/app/api/v2/cron/subscription-renewal/route.ts:1-24, requireCronSecret src/server/cron/requireCronSecret.ts:9-47(없으면 500 CRON_NOT_CONFIGURED, 헤더 없음·틀림 401). 일정 src/server/cron/v2CronSchedule.ts:9-14('30 2 * * *' 묶음), 시험 v2CronSchedule.test.ts:9-16(경로 목록)·:61·:82(toHaveBeenCalledTimes(4)). wrangler crons 키는 바뀌지 않는다(같은 '30 2 * * *'). KST 날짜 src/server/time/kstDate.ts:8 todayKst. 시험 준비 tests/pg/fixtures/pg_leave_accrual_fixture.ts(createLeaveEnv·inRequest·seedLeaveEmployee·seedContract·seedSetting·seedStatutoryPolicies). 부여 계산 basis 값 src/lib/hr/leaveEntitlement.ts:9. FISCAL 7/1 입사 1/1 비례 64시간은 grants.test.ts 가 이미 고정. 새 라우트는 routeModuleMap.ts:11 의 cron 접두사로 해석된다(routeModuleMap.test.ts:11-56 이 route.ts 전부를 해석). error-leak-guard 는 src/app/api 의 route.ts 에서 err.message 를 센다."
+  - src/lib/portal/client/portalApi.ts
+  - src/lib/portal/client/portalApiDocs.ts
+  - src/lib/portal/client/types.ts
+  - src/app/[lang]/portal/shipments/page.tsx
+  - src/app/[lang]/portal/invoices/page.tsx
+  - src/app/[lang]/portal/orders/page.tsx
+  - src/lib/portal/client/portalApi.test.ts
+  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
+  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+  - REPORT_PGR95-PORTALV2.md
+owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
 tests_checked:
-  - "src/server/modules/routeModuleMap.test.ts — v2 route.ts 를 전부 모아 해석한다. 새 cron 라우트가 해석되는지 확인용으로 verify 에 넣음(고치지 않음)"
-  - "tests/pg/pgr70_token_expiry.test.ts — token-lot-expiry 라우트만 부른다. 일정 표 변경과 무관(확인만)"
-  - "tests/pg/pg_leave_read.test.ts·pg_leave_accrual_schema.test.ts·src/server/hr/leave/grants.test.ts — 앞 조각 회귀(verify 에 넣음, 고치지 않음)"
-verify: npx vitest run src/server/cron/v2CronSchedule.test.ts src/server/hr/leave/grants.test.ts src/server/modules/routeModuleMap.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pg_leave_accrual_cron.test.ts tests/pg/pg_leave_read.test.ts tests/pg/pg_leave_accrual_schema.test.ts && npx tsc --noEmit -p tsconfig.json && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && npm run lint
+  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
+verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
 attempt: 1
 open:
   - none
 ---
 
-# PGR154-LVD — 연차 발생 쓰기(함수·cron·일정)
+# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
 
-설계: A:/lanes/_drafts/design/pg-leave-accrual/SPEC.md §0(판정 꺼진 동안 발생 건너뜀)·§2(발생 쓰기·expired_active)·§8 D·§9 D. 사장님 승인 11-20 21:50(SPEC §10-1 "딱 법만큼만").
-i18n: 화면 문구(t())를 만들지 않는다 — 해당 없음.
+## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
+
+- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
+- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
+- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
+- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
+- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
+  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
+  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
+  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
+  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
+- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
+- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
+- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
+- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
 
 ## 할 일
 
-### §1 실패하는 시험 먼저 — 새 파일 tests/pg/pg_leave_accrual_cron.test.ts
+### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
 
-아래를 그대로 만든다. §2 모듈·§3 라우트가 없으므로 import 에서 빨갛다. 한 번 돌려 실패를 확인하고 REPORT 에 실패 줄 수를 적는다. 시험 순서가 뜻이 있다(앞 시험이 쓴 행 위에서 다음 시험의 수를 단언한다). 순서를 바꾸지 않는다.
+머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
 
-```ts
-import crypto from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { POST } from '../../src/app/api/v2/cron/leave-accrual/route';
-import { runLeaveAccrual, writeCompanyAccruals } from '../../src/server/hr/leave/accrual';
-import { employeeGrants, grantHours } from '../../src/server/hr/leave/grants';
-import { LEAVE_ACCRUAL_KEY } from '../../src/server/hr/leave/settings';
-import {
-  createLeaveEnv, destroyLeaveEnv, inRequest, seedContract, seedLeaveEmployee, seedSetting, seedStatutoryPolicies, type LeaveEnv,
-} from './fixtures/pg_leave_accrual_fixture';
+- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
+- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
+- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
+- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
+- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
+- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
 
-const ON = '2000-01-01'; // 판정이 켜진 경우 — 시험에서만 effectiveFrom 인자로 넣는다
-const KEYS = ['companies', 'errors', 'expired_active', 'mismatched', 'skipped', 'skipped_attendance_off', 'written'];
+### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
 
-describe('PGR154 연차 발생 크론', () => {
-  let env: LeaveEnv;
-  let pol: { annual: string; monthly: string };
-  let emp1: string;
-  beforeAll(async () => {
-    env = await createLeaveEnv();
-    await seedSetting(env, LEAVE_ACCRUAL_KEY, { mode: 'HIRE_DATE' }, '2020-01-01T00:00:00Z');
-    pol = await seedStatutoryPolicies(env);
-    await env.admin.query('INSERT INTO app.leave_accrual_route (company_id, actor_member_id) VALUES ($1, $2)',
-      [env.seed.companyAId, env.seed.memberAId]);
-    emp1 = await seedLeaveEmployee(env, { hiredOn: '2025-03-15' });
-  });
-  afterAll(async () => { await destroyLeaveEnv(env); });
-
-  const asB = () => ({ companyId: env.seed.companyBId, user_id: env.seed.userBId });
-  const runA = (today: string, eff?: string) => inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyAId, today, eff));
-  const ledger = async (employeeId: string) => (await env.admin.query(
-    `SELECT l.leave_policy_id, l.units::text AS units, to_char(l.event_date, 'YYYY-MM-DD') AS event_date, l.branch_id,
-       l.source_type, l.source_id, l.idempotency_key, c.basis, c.granted_hours
-     FROM app.leave_ledger l LEFT JOIN app.leave_entitlement_check c ON c.id = l.source_id
-     WHERE l.employee_id = $1 AND l.event_type = 'ACCRUAL' ORDER BY l.event_date, l.leave_policy_id`, [employeeId])).rows;
-  const total = async () => (await env.admin.query(`SELECT (SELECT count(*) FROM app.leave_ledger)::int
-    + (SELECT count(*) FROM app.leave_entitlement_check)::int AS n`)).rows[0].n as number;
-
-  it('판정이 꺼진 동안(기본 시행일)은 회사를 건너뛰고 skipped_attendance_off, 쓰기 0건', async () => {
-    expect(await runA('2025-06-20')).toEqual({ kind: 'SKIPPED_ATTENDANCE_OFF', written: 0, mismatched: 0, expired_active: 0 });
-    expect(await runLeaveAccrual('2025-06-20')).toEqual({
-      companies: 1, written: 0, mismatched: 0, skipped: 0, skipped_attendance_off: 1, expired_active: 0, errors: 0 });
-    expect(await total()).toBe(0);
-  });
-
-  it('HIRE_DATE 입사 3개월 → 월차 ACCRUAL 3행(각 +8), 두 번 돌려도 3행', async () => {
-    expect(await runA('2025-06-20', ON)).toEqual({ kind: 'DONE', written: 3, mismatched: 0, expired_active: 0 });
-    expect(await runA('2025-06-20', ON)).toEqual({ kind: 'DONE', written: 0, mismatched: 0, expired_active: 0 });
-    const rows = await ledger(emp1);
-    expect(rows.map((r) => [r.event_date, r.units, r.leave_policy_id])).toEqual([
-      ['2025-04-15', '8.0000', pol.monthly], ['2025-05-15', '8.0000', pol.monthly], ['2025-06-15', '8.0000', pol.monthly]]);
-    for (const r of rows) {
-      expect(r).toMatchObject({ branch_id: env.seed.branchAId, source_type: 'ENTITLEMENT_CHECK', basis: 'MONTHLY_ACCRUAL', granted_hours: 8 });
-      expect(r.idempotency_key).toBe(`accrual:${r.source_id}`);
-    }
-  });
-
-  it('1주년 전날까지 월차 11행, 1주년 당일 연차 +120 1행·월차 그대로', async () => {
-    await runA('2026-03-14', ON);
-    expect((await ledger(emp1)).filter((r) => r.leave_policy_id === pol.monthly)).toHaveLength(11);
-    await runA('2026-03-15', ON);
-    const rows = await ledger(emp1);
-    expect(rows.filter((r) => r.leave_policy_id === pol.monthly)).toHaveLength(11);
-    expect(rows.filter((r) => r.leave_policy_id === pol.annual).map((r) => [r.event_date, r.units, r.basis]))
-      .toEqual([['2026-03-15', '120.0000', 'ANNIVERSARY']]);
-  });
-
-  it('FISCAL_JAN1: 7/1 입사는 다음 해 1/1 에 비례 연차 64시간 1행 + 월차 6행, 지점 없는 직원은 branch null', async () => {
-    await seedSetting(env, LEAVE_ACCRUAL_KEY, { mode: 'FISCAL_JAN1' }, '2020-01-01T00:00:00Z', { companyId: env.seed.companyBId });
-    const polB = await seedStatutoryPolicies(env, env.seed.companyBId);
-    const e = await seedLeaveEmployee(env, { hiredOn: '2025-07-01', companyId: env.seed.companyBId });
-    expect(await inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyBId, '2026-01-01', ON), asB()))
-      .toEqual({ kind: 'DONE', written: 7, mismatched: 0, expired_active: 0 });
-    const rows = await ledger(e);
-    expect(rows.filter((r) => r.leave_policy_id === polB.monthly)).toHaveLength(6);
-    expect(rows.filter((r) => r.leave_policy_id === polB.annual).map((r) => [r.event_date, r.units, r.basis]))
-      .toEqual([['2026-01-01', '64.0000', 'FISCAL_PRORATED']]);
-    expect(rows.every((r) => r.branch_id === null)).toBe(true);
-  });
-
-  it('ONBOARDING·TERMINATED·취소 직원 0행, LEAVE 직원은 쓴다, 지난 기간은 채우지 않고 지금 기간 부여만 쓴다', async () => {
-    const skip = [
-      await seedLeaveEmployee(env, { hiredOn: '2025-03-15', status: 'ONBOARDING' }),
-      await seedLeaveEmployee(env, { hiredOn: '2025-03-15', status: 'TERMINATED' }),
-      await seedLeaveEmployee(env, { hiredOn: '2025-03-15', cancelled: true }),
-    ];
-    const onLeave = await seedLeaveEmployee(env, { hiredOn: '2025-03-15', status: 'LEAVE' });
-    const old = await seedLeaveEmployee(env, { hiredOn: '2020-01-10' });
-    await runA('2025-06-20', ON);
-    for (const id of skip) expect(await ledger(id)).toEqual([]);
-    expect(await ledger(onLeave)).toHaveLength(3);
-    const expected = employeeGrants({ hired_on: '2020-01-10', last_day: null }, 'HIRE_DATE', '2025-06-20');
-    expect(expected).toHaveLength(1);
-    expect((await ledger(old)).map((r) => [r.event_date, Number(r.units)])).toEqual([[expected[0].grantDate, grantHours(expected[0])]]);
-  });
-
-  it('1년 계약(ends_on = 1주년 전날)은 1주년에 0행·expired_active 1, 갱신 계약을 넣으면 다음 실행에 연차 1행', async () => {
-    const e = await seedLeaveEmployee(env, { hiredOn: '2024-02-01' });
-    await seedContract(env, e, { startsOn: '2024-02-01', endsOn: '2025-01-31' });
-    await runA('2025-01-31', ON);
-    expect(await ledger(e)).toHaveLength(11);
-    expect(await runA('2025-02-01', ON)).toEqual({ kind: 'DONE', written: 0, mismatched: 0, expired_active: 1 });
-    expect(await ledger(e)).toHaveLength(11);
-    await seedContract(env, e, { startsOn: '2025-02-01', endsOn: '2026-01-31' });
-    expect(await runA('2025-02-02', ON)).toMatchObject({ kind: 'DONE', expired_active: 0 });
-    expect((await ledger(e)).filter((r) => r.basis === 'ANNIVERSARY').map((r) => [r.event_date, r.units]))
-      .toEqual([['2025-02-01', '120.0000']]);
-  });
-
-  it('저장된 부여 시간이 계산과 다르면 쓰지 않고 mismatched 1, 저장값 그대로', async () => {
-    const e = await seedLeaveEmployee(env, { hiredOn: '2025-08-10' });
-    await env.admin.query(`INSERT INTO app.leave_entitlement_check (company_id, branch_id, employee_id, leave_policy_id, basis,
-      grant_date, expire_date, granted_hours) VALUES ($1, $2, $3, $4, 'MONTHLY_ACCRUAL', '2025-09-10', '2026-08-09', 4)`,
-    [env.seed.companyAId, env.seed.branchAId, e, pol.monthly]);
-    expect(await runA('2025-09-10', ON)).toMatchObject({ kind: 'DONE', mismatched: 1 });
-    expect(await ledger(e)).toEqual([]);
-    expect((await env.admin.query('SELECT granted_hours FROM app.leave_entitlement_check WHERE employee_id = $1', [e])).rows)
-      .toEqual([{ granted_hours: 4 }]);
-  });
-
-  it('OFF 회사는 SKIPPED·쓰기 0', async () => {
-    await seedSetting(env, LEAVE_ACCRUAL_KEY, { mode: 'OFF' }, '2021-01-01T00:00:00Z', { companyId: env.seed.companyBId });
-    const before = await total();
-    expect(await inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyBId, '2026-02-01', ON), asB()))
-      .toEqual({ kind: 'SKIPPED', written: 0, mismatched: 0, expired_active: 0 });
-    expect(await total()).toBe(before);
-  });
-
-  it('실행 계정 멤버십이 없는 회사는 errors 1, 다른 회사는 그대로 돈다', async () => {
-    await env.admin.query('INSERT INTO app.leave_accrual_route (company_id, actor_member_id) VALUES ($1, $2)',
-      [env.seed.companyBId, crypto.randomUUID()]);
-    const e = await seedLeaveEmployee(env, { hiredOn: '2026-01-05' });
-    const s = await runLeaveAccrual('2026-02-05', ON);
-    expect(Object.keys(s).sort()).toEqual(KEYS);
-    expect(s).toMatchObject({ companies: 2, errors: 1, skipped_attendance_off: 0 });
-    expect(await ledger(e)).toHaveLength(1);
-    expect(await runLeaveAccrual('2026-02-05')).toMatchObject({ companies: 2, errors: 1, skipped_attendance_off: 1, written: 0 });
-  });
-
-  it('cron 라우트: 비밀이 없거나 틀리면 401·쓰기 0, 맞으면 200 요약(운영 상수로는 쓰기 0)', async () => {
-    const saved = process.env.CRON_SECRET;
-    process.env.CRON_SECRET = 'pgr154-secret';
-    try {
-      const before = await total();
-      const call = (h?: string) => POST(new Request('http://localhost/api/v2/cron/leave-accrual',
-        { method: 'POST', headers: h ? { 'x-cron-secret': h } : {} }));
-      expect((await call()).status).toBe(401);
-      expect((await call('wrong-secret!')).status).toBe(401);
-      expect(await total()).toBe(before);
-      const ok = await call('pgr154-secret');
-      expect(ok.status).toBe(200);
-      expect(Object.keys(await ok.json()).sort()).toEqual(KEYS);
-      expect(await total()).toBe(before);
-    } finally {
-      if (saved === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = saved;
-    }
-  });
-});
-```
-
-### §2 새 파일 src/server/hr/leave/accrual.ts (아래 그대로)
-
-```ts
-import type { PoolClient } from 'pg';
-import { LEAVE_ATTENDANCE_EFFECTIVE_FROM } from '@/lib/hr/leaveAttendanceRate';
-import { getPool } from '@/server/db/pool';
-import { withRequest } from '@/server/db/withRequest';
-import { lockAttendance } from '@/server/hr/w4/schema';
-import { todayKst } from '@/server/time/kstDate';
-import { readLeaveEmployees, withCompanyWide } from './employees';
-import { employeeGrants, grantHours } from './grants';
-import { readLeaveSettings } from './settings';
-
-/** 출근율 판정이 꺼져 있다는 시행일 값(leaveAttendanceRate.ts:7). 이 동안 부여하면 결근자에게 법보다 더 주므로 쓰지 않는다(SPEC §0) */
-const ATTENDANCE_RULE_OFF = '9999-12-31';
-
-export interface CompanyAccrualResult {
-  kind: 'DONE' | 'SKIPPED' | 'SKIPPED_ATTENDANCE_OFF';
-  written: number;
-  mismatched: number;
-  expired_active: number;
-}
-
-export interface AccrualSummary {
-  companies: number;
-  written: number;
-  mismatched: number;
-  skipped: number;
-  skipped_attendance_off: number;
-  expired_active: number;
-  errors: number;
-}
-
-const empty = (kind: CompanyAccrualResult['kind']): CompanyAccrualResult => ({ kind, written: 0, mismatched: 0, expired_active: 0 });
-
-const INSERT_CHECK = `INSERT INTO app.leave_entitlement_check (company_id, branch_id, employee_id, leave_policy_id, basis,
-    grant_date, expire_date, granted_hours) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-  ON CONFLICT (company_id, employee_id, leave_policy_id, grant_date) WHERE cancelled_at IS NULL DO NOTHING RETURNING id`;
-const INSERT_ACCRUAL = `INSERT INTO app.leave_ledger (company_id, branch_id, employee_id, leave_policy_id, event_date, units,
-    event_type, source_type, source_id, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, 'ACCRUAL', 'ENTITLEMENT_CHECK', $7, $8)`;
-const STORED_HOURS = `SELECT granted_hours FROM app.leave_entitlement_check
-  WHERE company_id = $1 AND employee_id = $2 AND leave_policy_id = $3 AND grant_date = $4 AND cancelled_at IS NULL`;
-
-/** 한 회사의 오늘(KST)까지 생긴 법정 부여를 한 번만 쓴다(SPEC §2). effectiveFrom 은 시험만 바꾼다 */
-export async function writeCompanyAccruals(
-  client: PoolClient,
-  companyId: string,
-  today: string,
-  effectiveFrom: string = LEAVE_ATTENDANCE_EFFECTIVE_FROM,
-): Promise<CompanyAccrualResult> {
-  await lockAttendance(client, companyId);
-  const settings = await readLeaveSettings(client, companyId);
-  if (settings.mode === 'OFF') return empty('SKIPPED');
-  if (effectiveFrom === ATTENDANCE_RULE_OFF) return empty('SKIPPED_ATTENDANCE_OFF');
-  const { annual, monthly } = settings.policies;
-  if (annual === null || monthly === null) return empty('SKIPPED');
-  const result = empty('DONE');
-  // ponytail: 회사 하나를 한 트랜잭션으로 돈다. 직원이 수천 명이면 직원 단위로 나눈다(SPEC §11)
-  await withCompanyWide(client, async () => {
-    for (const emp of await readLeaveEmployees(client, companyId, { statuses: ['ACTIVE', 'LEAVE'] })) {
-      if (emp.status === 'ACTIVE' && emp.last_day !== null && emp.last_day < today) {
-        result.expired_active += 1;
-        continue;
-      }
-      for (const g of employeeGrants(emp, settings.mode, today)) {
-        const policyId = g.bucket === 'MONTHLY' ? monthly : annual;
-        const hours = grantHours(g);
-        const ins = await client.query<{ id: string }>(INSERT_CHECK,
-          [companyId, emp.branch_id, emp.id, policyId, g.basis, g.grantDate, g.expireDate, hours]);
-        const checkId = ins.rows[0]?.id;
-        if (checkId) {
-          await client.query(INSERT_ACCRUAL, [companyId, emp.branch_id, emp.id, policyId, g.grantDate, hours, checkId, `accrual:${checkId}`]);
-          result.written += 1;
-        } else {
-          const stored = await client.query<{ granted_hours: number }>(STORED_HOURS, [companyId, emp.id, policyId, g.grantDate]);
-          if (stored.rows[0]?.granted_hours !== hours) result.mismatched += 1;
-        }
-      }
-    }
-  });
-  return result;
-}
-
-/** leave_accrual_route 의 회사마다 그 실행 계정으로 돈다(renewal.ts:13-25 모양). 한 회사가 실패해도 다음 회사를 돈다 */
-export async function runLeaveAccrual(
-  today: string = todayKst(),
-  effectiveFrom: string = LEAVE_ATTENDANCE_EFFECTIVE_FROM,
-): Promise<AccrualSummary> {
-  const { rows } = await getPool().query<{ company_id: string; actor_member_id: string }>(
-    'SELECT company_id, actor_member_id FROM app.leave_accrual_route ORDER BY company_id LIMIT 1000');
-  const summary: AccrualSummary = {
-    companies: rows.length, written: 0, mismatched: 0, skipped: 0, skipped_attendance_off: 0, expired_active: 0, errors: 0,
-  };
-  for (const route of rows) {
-    try {
-      const r = await withRequest({ user_id: route.actor_member_id, companyId: route.company_id },
-        (client) => writeCompanyAccruals(client, route.company_id, today, effectiveFrom));
-      summary.written += r.written;
-      summary.mismatched += r.mismatched;
-      summary.expired_active += r.expired_active;
-      if (r.kind === 'SKIPPED') summary.skipped += 1;
-      if (r.kind === 'SKIPPED_ATTENDANCE_OFF') summary.skipped_attendance_off += 1;
-    } catch (err: unknown) {
-      summary.errors += 1;
-      console.error('[leave-accrual] company failed', { code: (err as { code?: string } | null)?.code });
-    }
+- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
+- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
+- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
+- 바로 아래에 페이지 URL 도우미를 둔다:
+  ```ts
+  export const PORTAL_PAGE_SIZE = 20;
+  export function portalPageUrl(base: string, page: number): string {
+    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
   }
-  return summary;
-}
-```
+  ```
+  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
 
-### §3 새 파일 src/app/api/v2/cron/leave-accrual/route.ts
+### §2 주문 도우미 — portalApi.ts:138-157
 
-src/app/api/v2/cron/subscription-renewal/route.ts:1-24 를 그대로 옮기고 두 줄만 바꾼다: :2 import 를 `import { runLeaveAccrual } from '@/server/hr/leave/accrual';` 로, :13 을 `const summary = await runLeaveAccrual();` 로. ERROR_MESSAGES·catch 블록은 글자 그대로 둔다(err.message 를 응답에 넣지 않는다 — error-leak-guard).
+- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
+- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
 
-### §4 일정 표와 그 시험
+### §3 옛 경로 도우미 v2 로
 
-- src/server/cron/v2CronSchedule.ts:13 `'/api/v2/cron/module-backfill',` 다음 줄에 `'/api/v2/cron/leave-accrual',` 한 줄을 더한다(묶음 끝). 다른 줄은 바꾸지 않는다.
-- src/server/cron/v2CronSchedule.test.ts 는 세 곳만 바꾼다:
-  - :10 `'/api/v2/cron/fx-collect',` 다음 줄에 `'/api/v2/cron/leave-accrual',` 를 더한다.
-  - :61 과 :82 의 `expect(fetchMock).toHaveBeenCalledTimes(4);` 를 각각 `toHaveBeenCalledTimes(5)` 로.
-  - 시험 제목(:7 '경로 6개')과 그 밖의 단언은 바꾸지 않는다(제목 변경은 시험 이름 검사에 걸린다 — REPORT 에 "제목의 6개는 옛 수" 한 줄).
+- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
+- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
 
-### §5 확인·보고·커밋
+### §4 타입 — src/lib/portal/client/types.ts
 
-- verify 를 포그라운드로 한 번에 돌린다(WSL Postgres 는 떠 있다). 하나라도 실패하면 고친 뒤 처음부터 다시 돌린다.
-- REPORT_PGR154-LVD.md 에 쓴다: ① §1 시험을 §2 전에 돌렸을 때의 실패 수 ② verify 명령마다 마지막 요약 줄 ③ `wc -l` 로 owns 다섯 파일 줄 수(전부 200 이하) ④ "남은 막음" 표:
+- :60 `as_of: string;` → `as_of?: string;`
+- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
 
-| 파일:줄 | 막음 | 기다리는 기능 |
-|---|---|---|
-| src/server/hr/leave/accrual.ts (writeCompanyAccruals 의 ATTENDANCE_RULE_OFF 분기) | 시행일이 9999-12-31 인 동안 회사마다 SKIPPED_ATTENDANCE_OFF, 발생 0 | leave-80 ③④(출근율 입력·스냅샷) 병합 뒤 leaveAttendanceRate.ts:7 상수를 실제 날짜로 바꾸는 계약 |
+### §5 세 화면 — 같은 모양으로 바꾼다
 
-- 아래 커밋을 한 번 한다(owns 다섯 파일 + REPORT, PLAN.md 제외):
+각 화면에서:
+- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
+- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
+- 첫 로드 `useEffect` 는 `loadX(0)`.
+- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
+- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
+- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
+- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
+- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
 
-git commit -m "feat(hr): PGR154 연차 발생 쓰기 — 회사별 법정 부여 check·ACCRUAL 한 번, 매일 11:30 cron, 판정 꺼진 동안 건너뜀"
+### §6 기존 시험 입력 맞추기
 
-## 허용
+- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
+- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
+- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
+- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
+- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
 
-- §1 시험, §2 모듈, §3 라우트 새로 만들기, §4 의 두 파일 지정한 줄만 바꾸기, REPORT 쓰기, §5 의 커밋 한 번.
+### §7 보고서·커밋
+
+REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
 
 ## 금지
 
-- ATTENDANCE_RULE_OFF 분기를 지우거나 조건을 `today < effectiveFrom` 처럼 바꾸는 것 금지(설계가 정한 막음이다). 시험이 빨갛다고 effectiveFrom 기본값을 '2000-01-01' 로 바꾸는 쉬운 길 금지 — 판정 켜진 경우는 시험만 인자로 넣는다.
-- ON CONFLICT 를 빼고 미리 SELECT 로 중복을 거르는 것 금지(동시 실행에서 두 번 쓴다). 저장값과 다르면 UPDATE 로 고치는 것 금지 — mismatched 만 센다(SPEC §2 정정). EXPIRE 행·지난 기간 채우기 금지.
-- src/server/hr/leave/grants.ts·settings.ts·employees.ts·tests/pg/fixtures/pg_leave_accrual_fixture.ts·db/migrations/0073_leave_accrual.sql 수정 금지(앞 조각). workers/cron-trigger/wrangler.toml 수정 금지(키가 그대로다).
-- 시험 단언을 바꾸거나 지우거나 it.skip 하는 것, 시험 순서 바꾸기 금지(§4 의 세 곳만 예외). 기능 삭제·503 대체 금지.
-- 운영 DB·push 금지. owns 밖 파일 수정 금지. PLAN.md:1 수정 금지. BOM 금지. 파일은 편집 도구로 UTF-8·LF 로 만든다(셸 리다이렉트 금지 — 한글이 ?? 로 깨진 전례).
+- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
+- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
+- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
+- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
+- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
+- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
+- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
