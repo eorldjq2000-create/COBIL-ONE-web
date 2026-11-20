@@ -1,117 +1,272 @@
 ---
-intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
+intent: "PGR144-ABCPO: ERP 참조 분석의 최선안으로 두 약점을 고친다. ① ABC 분석(src/lib/analytics/abcEngine.ts:34-45)은 자기 포함 누적을 반올림해 판정해 단일 품목이 C, 85% 1위 품목이 B 가 된다 — Business Central Item ABC Analysis 처럼 '그 품목 직전까지의 누적'으로 판정하고, 매출이 같은 품목은 같은 등급을 준다. ② PG 입고(src/server/inventory/receipt.ts executeStockReceipt)는 발주 헤더 상태를 바꾸지 않아 발주가 ISSUED 에 머물고, 초안(DRAFT)·입고 완료(RECEIVED) 발주에도 입고가 된다 — Odoo purchase_stock _compute_receipt_status 처럼 입고 합격 수량 합으로 PARTIALLY_RECEIVED/RECEIVED 를 매번 다시 계산하고, 입고는 ISSUED·PARTIALLY_RECEIVED 발주에만 받는다"
 risk: medium
-base: "13f9623d"
+base: 78b04063
+bundle: "참조 분석 보완 2건 묶음 — owns 가 겹치지 않는 S 수정 둘을 한 계약·한 push 로 보낸다"
 owns:
-  - src/lib/portal/client/portalApi.ts
-  - src/lib/portal/client/portalApiDocs.ts
-  - src/lib/portal/client/types.ts
-  - src/app/[lang]/portal/shipments/page.tsx
-  - src/app/[lang]/portal/invoices/page.tsx
-  - src/app/[lang]/portal/orders/page.tsx
-  - src/lib/portal/client/portalApi.test.ts
-  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
-  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
-  - REPORT_PGR95-PORTALV2.md
-owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
+  - src/lib/analytics/abcEngine.ts
+  - src/lib/analytics/abcEngine.test.ts
+  - src/server/inventory/receipt.ts
+  - src/server/inventory/poReceiptStatus.ts
+  - tests/pg/pgr144_po_receipt_status.test.ts
+  - REPORT.md
+owns_source: "클로드·서브에이전트 확인(78b04063, 11-20). calculateAbcClassification 호출부: src/server/analytics/abc.ts:45, src/app/[lang]/analytics/bi/components/BiContent.tsx:64, src/server/analytics/parity.test.ts:68, tests/pg/fixtures/pgr7_kpi_legacy.ts:40. 옛 src/app/api/analytics/abc/route.ts 는 엔진을 쓰지 않고 UI 호출부가 0건이라 이 계약에서 건드리지 않는다. 참조: _research/erp_ref/src/bcapps/src/Layers/W1/BaseApp/Inventory/Reports/ItemABCAnalysis.Report.al:364-377(오름차순 누적이 C%·B+C% 를 처음 넘는 품목의 매출을 경계 금액으로 잡고, 금액이 경계 이상이면 그 등급 — 내림차순으로 보면 직전 누적이 80% 미만이면 A, 95% 미만이면 B, 같은 금액은 같은 등급). executeStockReceipt 호출부는 src/app/api/v2/stock-receipts/route.ts:13 하나(defineRoute 트랜잭션 안, 발주 헤더는 receipt.ts:99 FOR UPDATE). 발주 상태 값은 db/migrations/0001_init.sql:633 CHECK(DRAFT·ISSUED·PARTIALLY_RECEIVED·RECEIVED·CANCELLED), 헤더 UPDATE 형식은 src/server/purchasing/order.ts:167-172 closeOrder. 입고를 부르는 시험 픽스처의 발주는 ISSUED(tests/pg/fixtures/w4_i_db.ts:110, 줄1 수량 100·줄2 수량 50)"
 tests_checked:
-  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
+  - "ABC: src/server/analytics/parity.test.ts:66-76(80/15/5 → A/B/C) 는 새 규칙에서도 같다(둘째 직전 80% → B, 셋째 직전 95% → C). tests/pg/pgr7_kpi_products_abc.test.ts 는 옛·새 경로가 같은 엔진이라 함께 바뀐다. tests/pg/w4_d_u3_bi.test.ts:74-81 는 A/B/C 중 하나만 본다. src/app/api/analytics/abc/route.test.ts 는 엔진을 안 쓰는 옛 라우트라 무관. src/hooks/__tests__/fu5TaxVatAssets.test.ts:131 은 fetch 주소만 본다"
+  - "발주: tests/pg/pgr122_cancelled_po_receipt.test.ts:45-47 은 CANCELLED 발주에 409 PURCHASE_ORDER_CANCELLED 를 단언 — CANCELLED 검사를 새 검사보다 먼저 두어 그대로 통과. tests/pg/w4_i_http.test.ts:23·59 는 ISSUED 픽스처 발주에 10·5 씩 입고(잔량 안) — PARTIALLY_RECEIVED 가 되어도 계속 입고된다. 발주 status 를 ISSUED 로 단언하는 시험은 없다(grep)"
+verify: npx vitest run src/lib/analytics/abcEngine.test.ts src/server/analytics/parity.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pgr144_po_receipt_status.test.ts tests/pg/pgr122_cancelled_po_receipt.test.ts tests/pg/w4_i_http.test.ts tests/pg/pgr7_kpi_products_abc.test.ts && npx tsc --noEmit -p tsconfig.json && node scripts/harness/line-guard.mjs && npm run lint
 attempt: 1
+prior_failure:
+  - none
 open:
   - none
 ---
 
-# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
-
-## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
-
-- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
-- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
-- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
-- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
-- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
-  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
-  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
-  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
-  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
-- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
-- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
-- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
-- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
+# PGR144-ABCPO — ABC 등급 경계(BC 방식)·발주 입고 상태(Odoo 방식)
 
 ## 할 일
 
-### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+### §1 ABC 실패하는 시험 먼저 — 새 파일 `src/lib/analytics/abcEngine.test.ts`
 
-머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
+```ts
+import { describe, expect, it } from 'vitest';
+import { calculateAbcClassification, type ProductSalesMargin } from './abcEngine';
 
-- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
-- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
-- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
-- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
-- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
-- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
+const p = (id: string, sales: number): ProductSalesMargin => ({
+  product_id: id, product_name: id, sales_amount: sales, cost_amount: 0, margin_amount: sales, margin_rate: 100,
+});
+const classes = (list: ProductSalesMargin[]) => calculateAbcClassification(list).map((r) => r.abc_class);
 
-### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
+describe('PGR144 ABC 등급 — 직전 누적 기준(Business Central Item ABC Analysis)', () => {
+  it('단일 품목은 A', () => {
+    expect(classes([p('X', 1000)])).toEqual(['A']);
+  });
+  it('1위가 전체의 85% 이면 1위 A, 2위 B', () => {
+    expect(classes([p('X', 85), p('Y', 15)])).toEqual(['A', 'B']);
+  });
+  it('80/15/5 는 A/B/C', () => {
+    expect(classes([p('X', 80), p('Y', 15), p('Z', 5)])).toEqual(['A', 'B', 'C']);
+  });
+  it('직전 누적이 정확히 80% 인 품목은 B, 정확히 95% 인 품목은 C', () => {
+    expect(classes([p('W', 40), p('X', 40), p('Y', 15), p('Z', 5)])).toEqual(['A', 'A', 'B', 'C']);
+  });
+  it('직전 누적 94% 인 마지막 품목은 B (100000/17500/7500)', () => {
+    expect(classes([p('X', 100000), p('Y', 17500), p('Z', 7500)])).toEqual(['A', 'B', 'B']);
+  });
+  it('반올림으로 80.4% 가 80 으로 바뀌어 다음 품목이 A 가 되지 않는다', () => {
+    expect(classes([p('X', 804), p('Y', 196)])).toEqual(['A', 'B']);
+  });
+  it('매출이 같은 품목은 정렬 위치와 관계없이 같은 등급', () => {
+    expect(classes([p('A1', 10), p('B1', 70), p('C1', 10), p('D1', 10)])).toEqual(['A', 'A', 'A', 'A']);
+  });
+  it('매출 합이 0 이면 빈 배열', () => {
+    expect(calculateAbcClassification([p('X', 0), p('Y', 0)])).toEqual([]);
+  });
+  it('cumulative_sales_ratio 는 지금처럼 자기 포함 누적의 반올림 정수', () => {
+    const res = calculateAbcClassification([p('X', 80), p('Y', 15), p('Z', 5)]);
+    expect(res.map((r) => r.cumulative_sales_ratio)).toEqual([80, 95, 100]);
+  });
+});
+```
+- 이 상태로 verify 의 첫 vitest 를 돌려 '단일 품목은 A'·'1위가 전체의 85%'·'직전 누적 94%'·'반올림'·'매출이 같은' 이 실패하는지 먼저 본다.
 
-- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
-- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
-- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
-- 바로 아래에 페이지 URL 도우미를 둔다:
-  ```ts
-  export const PORTAL_PAGE_SIZE = 20;
-  export function portalPageUrl(base: string, page: number): string {
-    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
+### §2 ABC 엔진 — `src/lib/analytics/abcEngine.ts`
+
+- :19-24 주석 블록을 아래로 바꾼다:
+```ts
+/**
+ * 제품 매출액 파레토 누적 기반 ABC 등급 분류 엔진(Business Central Item ABC Analysis 와 같은 기준)
+ * - 매출 내림차순으로 놓고, 그 품목 "직전까지의" 누적 매출 비율이 ABC_A_LIMIT 미만이면 A, ABC_B_LIMIT 미만이면 B, 나머지 C
+ *   (누적이 경계에 처음 닿는 품목까지 그 등급 — 단일 품목은 A)
+ * - 매출이 같은 품목은 같은 등급(정렬 위치로 등급이 갈리지 않게)
+ * - 비교는 정수 곱셈(before*100 < limit*total)이라 반올림 오차가 없다
+ */
+export const ABC_A_LIMIT = 80
+export const ABC_B_LIMIT = 95
+```
+- :34-45 를 아래로 바꾼다(:47-54 의 return 객체는 그대로):
+```ts
+  let cumulativeSales = 0
+  let prevSales: number | null = null
+  let prevClass: AbcClassificationResult['abc_class'] = 'A'
+
+  return sorted.map((p) => {
+    const before = cumulativeSales
+    cumulativeSales += p.sales_amount
+    const cumulativeRatio = Math.round((cumulativeSales / totalSales) * 100)
+
+    let abcClass: AbcClassificationResult['abc_class'] = 'C'
+    if (before * 100 < ABC_A_LIMIT * totalSales) {
+      abcClass = 'A'
+    } else if (before * 100 < ABC_B_LIMIT * totalSales) {
+      abcClass = 'B'
+    }
+    if (prevSales !== null && p.sales_amount === prevSales) {
+      abcClass = prevClass
+    }
+    prevSales = p.sales_amount
+    prevClass = abcClass
+```
+- 함수 이름·인자·반환 형식(:1-17 인터페이스)은 바꾸지 않는다.
+
+### §3 발주 입고 상태 실패하는 시험 먼저 — 새 파일 `tests/pg/pgr144_po_receipt_status.test.ts`
+
+```ts
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { setupInventoryTestDb, teardownInventoryTestDb, InventoryTestFixture } from './fixtures/w4_i_db';
+import { createTestToken, callStockReceipt } from './fixtures/w4_i_api';
+
+// PGR144: 입고가 발주 헤더 상태를 입고 합격 수량 합으로 다시 계산한다(Odoo purchase_stock _compute_receipt_status 기준).
+// 입고는 ISSUED·PARTIALLY_RECEIVED 발주에만 받는다. 시험은 순서대로 같은 발주(줄1 100, 줄2 50 LOT 품목)를 쓴다.
+describe('PGR144 발주 입고 상태', () => {
+  let fix: InventoryTestFixture;
+  let token: string;
+
+  beforeAll(async () => {
+    fix = await setupInventoryTestDb('pgr144_po_status');
+    token = await createTestToken(fix.env.seed.userAId, { aal: 'aal2' });
+  });
+  afterAll(async () => {
+    await teardownInventoryTestDb(fix);
+  });
+
+  const po = async () =>
+    (await fix.client.query(`SELECT status, row_version FROM app.purchase_order WHERE id = $1`, [fix.poId])).rows[0];
+  const count = async (table: string) =>
+    (await fix.client.query(`SELECT count(*)::int AS c FROM app.${table} WHERE company_id = $1`, [fix.env.seed.companyAId]))
+      .rows[0].c;
+  const line1 = (received: number, accepted: number, rejected: number) => ({
+    purchase_order_line_id: fix.poLine1Id, item_id: fix.itemPlainId, location_id: fix.locMainId,
+    received_quantity: received, accepted_quantity: accepted, rejected_quantity: rejected,
+    ...(rejected > 0 ? { rejection_reason: 'PGR144 시험 불량' } : {}),
+  });
+  const line2 = (qty: number) => ({
+    purchase_order_line_id: fix.poLine2Id, item_id: fix.itemLotId, location_id: fix.locMainId, lot_no: 'LOT-PGR144',
+    received_quantity: qty, accepted_quantity: qty, rejected_quantity: 0,
+  });
+  const receive = (lines: unknown[]) =>
+    callStockReceipt({
+      token, companyId: fix.env.seed.companyAId,
+      body: { purchase_order_id: fix.poId, movement_date: '2026-11-20', lines },
+    });
+
+  it('1. 불량만 있고 합격 0 이면 발주 상태는 ISSUED 그대로', async () => {
+    const before = await po();
+    const res = await receive([line1(5, 0, 5)]);
+    expect(res.status).toBe(201);
+    const after = await po();
+    expect(after.status).toBe('ISSUED');
+    expect(Number(after.row_version)).toBe(Number(before.row_version));
+  });
+
+  it('2. 줄1 일부 입고 → PARTIALLY_RECEIVED, row_version 1 증가', async () => {
+    const before = await po();
+    const res = await receive([line1(30, 30, 0)]);
+    expect(res.status).toBe(201);
+    const after = await po();
+    expect(after.status).toBe('PARTIALLY_RECEIVED');
+    expect(Number(after.row_version)).toBe(Number(before.row_version) + 1);
+  });
+
+  it('3. 부분 입고 상태에서도 계속 입고되고, 전 줄 전량이면 RECEIVED', async () => {
+    const res = await receive([line1(70, 70, 0), line2(50)]);
+    expect(res.status).toBe(201);
+    expect((await po()).status).toBe('RECEIVED');
+  });
+
+  it('4. 입고 완료(RECEIVED) 발주에 입고하면 409 PURCHASE_ORDER_NOT_RECEIVABLE, 입고·수불 0건', async () => {
+    const before = { gr: await count('goods_receipt'), mv: await count('stock_movement') };
+    const res = await receive([line1(1, 1, 0)]);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error?.code).toBe('PURCHASE_ORDER_NOT_RECEIVABLE');
+    expect(await count('goods_receipt')).toBe(before.gr);
+    expect(await count('stock_movement')).toBe(before.mv);
+  });
+
+  it('5. 초안(DRAFT) 발주에 입고하면 409 PURCHASE_ORDER_NOT_RECEIVABLE, 입고·수불 0건', async () => {
+    await fix.client.query(`UPDATE app.purchase_order SET status = 'DRAFT' WHERE id = $1`, [fix.poId]);
+    const before = { gr: await count('goods_receipt'), mv: await count('stock_movement') };
+    const res = await receive([line1(1, 1, 0)]);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error?.code).toBe('PURCHASE_ORDER_NOT_RECEIVABLE');
+    expect(await count('goods_receipt')).toBe(before.gr);
+    expect(await count('stock_movement')).toBe(before.mv);
+  });
+});
+```
+- 이 상태로 verify 의 둘째 vitest 를 돌려 시험 2·3·4·5 가 실패하는지 먼저 본다.
+
+### §4 새 파일 `src/server/inventory/poReceiptStatus.ts`
+
+```ts
+import { PoolClient } from 'pg';
+
+// 발주 헤더 입고 상태를 입고 합격 수량 합에서 매번 다시 계산한다(Odoo purchase_stock _compute_receipt_status 기준).
+// 증분 계산을 하지 않아 중간에 빠진 입고가 있어도 상태가 어긋나지 않는다. 헤더는 호출 전에 FOR UPDATE 로 잠겨 있어야 한다.
+// 합계 기준은 잔량 검사(receipt.ts validateReceiptLines)와 같다: 취소되지 않은 입고 줄의 accepted_quantity.
+// ponytail: 올리는 방향만 계산한다 — 입고 취소 경로가 생기면 그때 되내리기(RECEIVED→PARTIALLY_RECEIVED)를 넣는다.
+export async function syncPurchaseOrderReceiptStatus(
+  client: PoolClient,
+  companyId: string,
+  memberId: string,
+  poId: string
+): Promise<void> {
+  const rows = (
+    await client.query<{ quantity: string; rec: string }>(
+      `SELECT pol.quantity, COALESCE(SUM(grl.accepted_quantity), 0) AS rec
+       FROM app.purchase_order_line pol
+       LEFT JOIN app.goods_receipt_line grl
+         ON grl.company_id = pol.company_id AND grl.purchase_order_line_id = pol.id AND grl.cancelled_at IS NULL
+       WHERE pol.company_id = $1 AND pol.purchase_order_id = $2 AND pol.cancelled_at IS NULL
+       GROUP BY pol.id, pol.quantity`,
+      [companyId, poId]
+    )
+  ).rows;
+  if (rows.length === 0) return;
+  const full = rows.every((r) => Number(r.rec) >= Number(r.quantity));
+  const any = rows.some((r) => Number(r.rec) > 0);
+  const next = full ? 'RECEIVED' : any ? 'PARTIALLY_RECEIVED' : null;
+  if (!next) return;
+  await client.query(
+    `UPDATE app.purchase_order
+     SET status = $3, row_version = row_version + 1, updated_at = clock_timestamp(), updated_by = $4
+     WHERE company_id = $1 AND id = $2 AND status <> $3`,
+    [companyId, poId, next, memberId]
+  );
+}
+```
+
+### §5 `src/server/inventory/receipt.ts`
+
+- :7 `import type { StockReceiptInput, ...` 줄 바로 뒤에 `import { syncPurchaseOrderReceiptStatus } from './poReceiptStatus';`
+- executeStockReceipt 안, `if (po.status === 'CANCELLED') throw new HttpError(409, 'PURCHASE_ORDER_CANCELLED', ...);`(:101) 줄 바로 뒤에:
+```ts
+    if (po.status !== 'ISSUED' && po.status !== 'PARTIALLY_RECEIVED') {
+      throw new HttpError(409, 'PURCHASE_ORDER_NOT_RECEIVABLE', '발행된 발주서에만 입고할 수 있습니다(초안·입고 완료 발주는 불가)');
+    }
+```
+- executeStockReceipt 끝의 `return { receipt_id: receiptId, document_no: receiptDocNo, status: 'ACCEPTED', lines: resultLines };`(:155) 바로 앞에:
+```ts
+  if (input.purchase_order_id) {
+    await syncPurchaseOrderReceiptStatus(client, companyId, memberId, input.purchase_order_id);
   }
-  ```
-  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
+```
+- 그 밖의 줄(:81-93 단일 입고 분기, validateReceiptLines, resolveLot)은 바꾸지 않는다.
 
-### §2 주문 도우미 — portalApi.ts:138-157
+### §6 커밋·보고서
 
-- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
-- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
+git commit -m "PGR144-ABCPO: ABC 등급 직전 누적 기준(BC 방식)·발주 입고 상태 자동 갱신(Odoo 방식)"
 
-### §3 옛 경로 도우미 v2 로
+- `git add` 는 owns 의 코드·시험 파일 5개만. REPORT.md 에 verify 출력 마지막 30줄. REPORT.md 는 커밋하지 않는다.
 
-- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
-- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
+## 허용
 
-### §4 타입 — src/lib/portal/client/types.ts
-
-- :60 `as_of: string;` → `as_of?: string;`
-- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
-
-### §5 세 화면 — 같은 모양으로 바꾼다
-
-각 화면에서:
-- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
-- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
-- 첫 로드 `useEffect` 는 `loadX(0)`.
-- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
-- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
-- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
-- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
-- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
-
-### §6 기존 시험 입력 맞추기
-
-- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
-- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
-- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
-- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
-- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
-
-### §7 보고서·커밋
-
-REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
+- §1~§6 의 변경과 커밋 1개, REPORT.md 작성.
 
 ## 금지
 
-- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
-- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
-- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
-- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
-- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
-- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
-- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
+- src/app/api/analytics/abc/route.ts 와 그 시험(route.test.ts·route.branch.test.ts)을 바꾸지 마라(엔진을 쓰지 않는 옛 경로).
+- src/server/analytics/parity.test.ts:66-76 과 tests/pg/pgr122_cancelled_po_receipt.test.ts 의 단언을 바꾸거나 지우지 마라. skip·todo·시간 제한 변경 금지.
+- src/server/purchasing/order.ts(closeOrder·cancelOrder)와 db/migrations 를 바꾸지 마라. 새 마이그레이션을 만들지 마라.
+- abcEngine.ts 의 cumulative_sales_ratio 계산(자기 포함 반올림)과 반환 필드를 바꾸지 마라.
+- `--no-verify` 금지, 백그라운드 실행 금지.
