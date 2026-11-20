@@ -5,6 +5,7 @@ import { todayKst } from '@/server/time/kstDate';
 import { nextDocumentNo } from '@/server/db/documentNo';
 import { postStockMovement } from './posting';
 import type { StockReceiptInput, StockReceiptResult, ReceiptLineInput } from './types';
+import { syncPurchaseOrderReceiptStatus } from './poReceiptStatus';
 
 async function validateReceiptLines(
   client: PoolClient,
@@ -99,6 +100,9 @@ export async function executeStockReceipt(
     const po = (await client.query(`SELECT id, status FROM app.purchase_order WHERE company_id = $1 AND id = $2 AND cancelled_at IS NULL FOR UPDATE`, [companyId, input.purchase_order_id])).rows[0];
     if (!po) throw new HttpError(404, 'PURCHASE_ORDER_NOT_FOUND', '발주서를 찾을 수 없습니다');
     if (po.status === 'CANCELLED') throw new HttpError(409, 'PURCHASE_ORDER_CANCELLED', '취소된 발주서에는 입고할 수 없습니다');
+    if (po.status !== 'ISSUED' && po.status !== 'PARTIALLY_RECEIVED') {
+      throw new HttpError(409, 'PURCHASE_ORDER_NOT_RECEIVABLE', '발행된 발주서에만 입고할 수 있습니다(초안·입고 완료 발주는 불가)');
+    }
   }
 
   await validateReceiptLines(client, companyId, input.purchase_order_id, lines);
@@ -150,6 +154,10 @@ export async function executeStockReceipt(
       stockMoveId = move.id;
     }
     resultLines.push({ id: grLineId, item_id: line.item_id, location_id: line.location_id, accepted_quantity: line.accepted_quantity, rejected_quantity: line.rejected_quantity, stock_movement_id: stockMoveId });
+  }
+
+  if (input.purchase_order_id) {
+    await syncPurchaseOrderReceiptStatus(client, companyId, memberId, input.purchase_order_id);
   }
 
   return { receipt_id: receiptId, document_no: receiptDocNo, status: 'ACCEPTED', lines: resultLines };
