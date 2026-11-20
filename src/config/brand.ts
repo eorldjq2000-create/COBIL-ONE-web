@@ -20,7 +20,6 @@ export interface BrandBusiness {
   bizNum: string;
   address: string;
   mailOrderReportNumber: string;
-  csPhone: string;
   csEmail: string;
   csHours: string;
 }
@@ -48,7 +47,6 @@ export interface BrandConfig {
   erpLabel: string;
   domain: string;
   siteUrl: string;
-  csPhone: string;
   csEmail: string;
   assets: BrandAssets;
   business: BrandBusiness;
@@ -63,8 +61,7 @@ export const DEFAULT_BRAND: BrandConfig = {
   erpLabel: 'COBIL ERP',
   domain: 'cobilone.cobil.kr',
   siteUrl: 'https://cobilone.cobil.kr',
-  csPhone: '010-9275-9991',
-  csEmail: 'eorldjq2000@gmail.com',
+  csEmail: 'codingbuilder@cobil.kr',
   assets: {
     logo: '/logo.png',
     logoTransparent: '/logo_transparent.png',
@@ -80,8 +77,7 @@ export const DEFAULT_BRAND: BrandConfig = {
     bizNum: '143-29-02140',
     address: '부산광역시 사상구 백양대로 880, 113동 501호(모라동, 우신아파트)',
     mailOrderReportNumber: '제 2026-부산사상구-0315 호',
-    csPhone: '010-9275-9991',
-    csEmail: 'eorldjq2000@gmail.com',
+    csEmail: 'codingbuilder@cobil.kr',
     csHours: '평일 10시~17시 (주말 및 공휴일 휴무)',
   },
   seo: {
@@ -136,7 +132,6 @@ export function getBrand(companyOverride?: Partial<BrandConfig>): BrandConfig {
     erpLabel: process.env.NEXT_PUBLIC_BRAND_ERP_LABEL || DEFAULT_BRAND.erpLabel,
     siteUrl,
     domain,
-    csPhone: process.env.NEXT_PUBLIC_BRAND_CS_PHONE || DEFAULT_BRAND.csPhone,
     csEmail: process.env.NEXT_PUBLIC_BRAND_CS_EMAIL || DEFAULT_BRAND.csEmail,
     assets: {
       ...DEFAULT_BRAND.assets,
@@ -148,7 +143,6 @@ export function getBrand(companyOverride?: Partial<BrandConfig>): BrandConfig {
     business: {
       ...DEFAULT_BRAND.business,
       corpName: process.env.NEXT_PUBLIC_BRAND_COMPANY_NAME || DEFAULT_BRAND.business.corpName,
-      csPhone: process.env.NEXT_PUBLIC_BRAND_CS_PHONE || DEFAULT_BRAND.business.csPhone,
       csEmail: process.env.NEXT_PUBLIC_BRAND_CS_EMAIL || DEFAULT_BRAND.business.csEmail,
     },
     seo: {

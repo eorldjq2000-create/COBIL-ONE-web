@@ -24,8 +24,8 @@ describe('Brand Configuration (src/config/brand.ts)', () => {
     expect(brand.companyName).toBe('코빌(COBIL)');
     expect(brand.siteUrl).toBe('https://cobilone.cobil.kr');
     expect(brand.domain).toBe('cobilone.cobil.kr');
-    expect(brand.csPhone).toBe('010-9275-9991');
-    expect(brand.csEmail).toBe('eorldjq2000@gmail.com');
+    expect('csPhone' in brand).toBe(false);
+    expect(brand.csEmail).toBe('codingbuilder@cobil.kr');
     expect(brand.assets.logo).toBe('/logo.png');
     expect(brand.assets.logoWhite).toBe('/logo_transparent_white.png');
     expect(brand.assets.favicon).toBe('/favicon.ico');
@@ -42,7 +42,6 @@ describe('Brand Configuration (src/config/brand.ts)', () => {
     process.env.NEXT_PUBLIC_BRAND_SHORT_NAME = 'Custom';
     process.env.NEXT_PUBLIC_BRAND_COMPANY_NAME = '주식회사 커스텀';
     process.env.NEXT_PUBLIC_BRAND_SITE_URL = 'https://erp.custom.com';
-    process.env.NEXT_PUBLIC_BRAND_CS_PHONE = '02-1234-5678';
     process.env.NEXT_PUBLIC_BRAND_CS_EMAIL = 'support@custom.com';
     process.env.NEXT_PUBLIC_BRAND_LOGO_URL = '/custom-logo.png';
     process.env.NEXT_PUBLIC_BRAND_LOGO_WHITE_URL = '/custom-logo-white.png';
@@ -55,7 +54,6 @@ describe('Brand Configuration (src/config/brand.ts)', () => {
     expect(brand.companyName).toBe('주식회사 커스텀');
     expect(brand.siteUrl).toBe('https://erp.custom.com');
     expect(brand.domain).toBe('erp.custom.com');
-    expect(brand.csPhone).toBe('02-1234-5678');
     expect(brand.csEmail).toBe('support@custom.com');
     expect(brand.assets.logo).toBe('/custom-logo.png');
     expect(brand.assets.logoWhite).toBe('/custom-logo-white.png');

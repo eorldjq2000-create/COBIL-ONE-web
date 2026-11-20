@@ -3,11 +3,10 @@ import { getBrand } from '../../config/brand';
 export interface JsonLdDataArgs {
   lang: string;
   price: number;
-  contact: string;
   email: string;
 }
 
-export function generateJsonLdData({ lang, price, contact, email }: JsonLdDataArgs) {
+export function generateJsonLdData({ lang, price, email }: JsonLdDataArgs) {
   const brand = getBrand();
   const BASE_URL = brand.siteUrl;
 
@@ -31,7 +30,6 @@ export function generateJsonLdData({ lang, price, contact, email }: JsonLdDataAr
         logo: `${BASE_URL}${brand.assets.logo}`,
         contactPoint: {
           '@type': 'ContactPoint',
-          telephone: contact,
           contactType: 'customer service',
           email: email,
         },

@@ -87,8 +87,8 @@ export default function RefundContent() {
             <p>
               {t('환불 또는 서비스 크레딧 보상을 원하시는 고객사는 고객센터를 통해 장애 로그 또는 환불 사유와 함께 접수해 주셔야 합니다.')}</p>
             <div className="mt-2 p-4 bg-gray-50 dark:bg-neutral-800 rounded-lg">
-              <p>{withLegalSeller(t('고객센터: 010-9275-9991 (평일 10시~17시)'))}</p>
-              <p>{withLegalSeller(t('이메일: eorldjq2000@gmail.com'))}</p>
+              <p>{withLegalSeller(t('고객센터 운영시간: 평일 10시~17시'))}</p>
+              <p>{withLegalSeller(t('이메일: codingbuilder@cobil.kr'))}</p>
             </div>
             <p className="mt-2">
               {t('환불 처리는 접수일로부터 평일 기준 3~5영업일이 소요될 수 있으며, 승인된 크레딧은 관리자 검토 후 계정에 즉시 충전됩니다.')}</p>

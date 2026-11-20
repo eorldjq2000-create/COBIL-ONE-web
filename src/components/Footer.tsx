@@ -28,7 +28,6 @@ export default function Footer() {
           
           <div>
             <h4 className="text-white font-bold mb-4">{t('고객센터')}</h4>
-            <p className="mb-2">{t('전화:')} {brand.csPhone || BUSINESS_INFO.customerCenter.phone}</p>
             <p className="mb-2">{t('이메일:')} {brand.csEmail || BUSINESS_INFO.customerCenter.email}</p>
             <p>{t('운영시간:')} {BUSINESS_INFO.customerCenter.operatingHours}</p>
           </div>

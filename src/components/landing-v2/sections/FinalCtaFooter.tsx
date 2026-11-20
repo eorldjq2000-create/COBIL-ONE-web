@@ -88,9 +88,6 @@ export function FinalCtaFooter({ lang }: FinalCtaFooterProps) {
             <p className="mb-1">
               {t('landing2.footer.email_label')}: {BUSINESS_INFO.customerCenter.email}
             </p>
-            <p className="mb-1">
-              {t('landing2.footer.phone_label')}: {BUSINESS_INFO.customerCenter.phone}
-            </p>
             <p className="leading-relaxed">
               {t('landing2.footer.hours_label')}: {BUSINESS_INFO.customerCenter.operatingHours}
             </p>

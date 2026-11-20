@@ -47,8 +47,7 @@ describe('SEO Brand Integration Tests', () => {
     const jsonLd = generateJsonLdData({
       lang: 'ko',
       price: 99000,
-      contact: '010-9275-9991',
-      email: 'eorldjq2000@gmail.com',
+      email: 'codingbuilder@cobil.kr',
     });
 
     expect(jsonLd['@context']).toBe('https://schema.org');
@@ -58,8 +57,8 @@ describe('SEO Brand Integration Tests', () => {
     expect(org['@type']).toBe('Organization');
     expect(org.name).toBe('COBIL-ONE');
     expect(org.url).toBe('https://cobilone.cobil.kr');
-    expect(org.contactPoint?.telephone).toBe('010-9275-9991');
-    expect(org.contactPoint?.email).toBe('eorldjq2000@gmail.com');
+    expect(Object.keys(org.contactPoint ?? {})).not.toContain('telephone');
+    expect(org.contactPoint?.email).toBe('codingbuilder@cobil.kr');
 
     expect(app['@type']).toBe('SoftwareApplication');
     expect(app.name).toBe('COBIL-ONE AI Integrated ERP');

@@ -13,8 +13,7 @@ export function serializeJsonLd(data: unknown): string {
 
 export default async function JsonLd({ lang }: JsonLdProps) {
   let price = 10000;
-  let contact = '+82-2-1234-5678';
-  let email = 'contact@cobil.kr';
+  const email = 'codingbuilder@cobil.kr';
 
   try {
     const db = getAdminDb();
@@ -22,14 +21,12 @@ export default async function JsonLd({ lang }: JsonLdProps) {
     if (docSnap.exists) {
       const data = docSnap.data();
       if (data?.priceCore) price = data.priceCore;
-      if (data?.contact) contact = data.contact;
-      if (data?.email) email = data.email;
     }
   } catch (error) {
     console.error('Failed to load SystemConfig for JSON-LD, using constants', error);
   }
 
-  const jsonLd = generateJsonLdData({ lang, price, contact, email });
+  const jsonLd = generateJsonLdData({ lang, price, email });
 
   return (
     <script

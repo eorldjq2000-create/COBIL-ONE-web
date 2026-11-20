@@ -148,7 +148,6 @@ OpenAI, Google, Upstage 등 AI 제공업체로 전송되는 데이터는 요청 
 - 성명: ${LEGAL_CONFIG.privacyOfficer.name} (${LEGAL_CONFIG.privacyOfficer.title})
 - 직책: ${LEGAL_CONFIG.privacyOfficer.position}
 - 이메일: ${LEGAL_CONFIG.privacyOfficer.email}
-- 연락처: ${LEGAL_CONFIG.privacyOfficer.phone}
 - 권익침해 구제방법 (피해구제, 상담 신청):
   * 개인정보분쟁조정위원회: (국번없이) 1833-6972 (www.kopico.go.kr)
   * 개인정보침해신고센터: (국번없이) 118 (privacy.kisa.or.kr)

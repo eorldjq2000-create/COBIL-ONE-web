@@ -34,7 +34,6 @@ describe('법무 페이지의 판매자 표시', () => {
     expect(pages.TermsContent).toContain(env.NEXT_PUBLIC_SELLER_COMPANY_NAME);
     expect(pages.TermsContent).toContain(env.NEXT_PUBLIC_SELLER_SERVICE_NAME);
     expect(pages.RefundContent).toContain(env.NEXT_PUBLIC_SELLER_SERVICE_NAME);
-    expect(pages.RefundContent).toContain(env.NEXT_PUBLIC_SELLER_PHONE);
     expect(pages.RefundContent).toContain(env.NEXT_PUBLIC_SELLER_EMAIL);
     expect(pages.RefundContent).toContain(env.NEXT_PUBLIC_SELLER_OPERATING_HOURS);
     expect(pages.PrivacyContent).toContain(env.NEXT_PUBLIC_SELLER_CPO_NAME);
@@ -49,7 +48,7 @@ describe('법무 페이지의 판매자 표시', () => {
     for (const name of sellerEnvNames) vi.stubEnv(name, ' ');
     const pages = await renderPages();
     expect(pages.TermsContent).toContain('미설정');
-    expect(pages.RefundContent).toContain('고객센터: 미설정 (미설정)');
+    expect(pages.RefundContent).toContain('고객센터 운영시간: 미설정');
     expect(pages.RefundContent).toContain('이메일: 미설정');
     expect(pages.PrivacyContent).toContain('- 성명: 미설정 (미설정)');
   });

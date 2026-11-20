@@ -70,7 +70,7 @@ export function PaymentConfirmationDoc({
                 <p><span>{t('사업자등록번호:')}</span> <span className="font-mono">{BUSINESS_INFO.businessNumber}</span></p>
                 <p><span>{t('통신판매업신고:')}</span> <span>{BUSINESS_INFO.mailOrderReportNumber}</span></p>
                 <p className="col-span-2"><span>{t('주소:')}</span> <span>{BUSINESS_INFO.address}</span></p>
-                <p className="col-span-2"><span>{t('고객센터:')}</span> <span>{BUSINESS_INFO.customerCenter.phone} | {BUSINESS_INFO.customerCenter.email}</span></p>
+                <p className="col-span-2"><span>{t('고객센터:')}</span> <span>{BUSINESS_INFO.customerCenter.email}</span></p>
               </div>
             </div>
 
@@ -114,7 +114,7 @@ export function PaymentConfirmationDoc({
 
             {/* 4. 분쟁 처리 안내 */}
             <div className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-              <p>{t('분쟁 해결: 전자상거래 등에서의 소비자보호에 관한 법률에 따라 본 거래에 관한 불만이나 분쟁은 고객센터(010-9275-9991) 또는 전자거래분쟁조정위원회를 통해 접수 및 처리될 수 있습니다.')}</p>
+              <p>{t('분쟁 해결: 전자상거래 등에서의 소비자보호에 관한 법률에 따라 본 거래에 관한 불만이나 분쟁은 고객센터(codingbuilder@cobil.kr) 또는 전자거래분쟁조정위원회를 통해 접수 및 처리될 수 있습니다.')}</p>
             </div>
           </div>
 
