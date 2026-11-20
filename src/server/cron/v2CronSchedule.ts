@@ -11,6 +11,7 @@ export const V2_CRON_SCHEDULE: Readonly<Record<string, readonly string[]>> = {
     '/api/v2/cron/subscription-renewal',
     '/api/v2/cron/token-lot-expiry',
     '/api/v2/cron/module-backfill',
+    '/api/v2/cron/leave-accrual',
   ],
 };
 
