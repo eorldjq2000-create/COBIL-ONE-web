@@ -6,7 +6,9 @@ export interface LeaveGrant {
   days: number; // 정수
   grantDate: string; // YYYY-MM-DD
   expireDate: string; // YYYY-MM-DD, 양끝 포함
-  basis: 'MONTHLY_ACCRUAL' | 'ANNIVERSARY' | 'FISCAL_PRORATED' | 'FISCAL_ANNUAL';
+  basis: 'MONTHLY_ACCRUAL' | 'ANNIVERSARY' | 'FISCAL_PRORATED' | 'FISCAL_ANNUAL' | 'LOW_ATTENDANCE_MONTHLY';
+  hours?: number; // 정수. 판례 비례로 줄었을 때만 있다. 없으면 days×8
+  projected?: boolean; // 판정 기간이 today 뒤까지 이어져 미래 날을 출근으로 가정함
 }
 
 export function isLeapYear(year: number): boolean {
@@ -85,8 +87,8 @@ export function computeCompletedYears(joinDate: string, targetDate: string): num
   return Math.max(0, years);
 }
 
-/** asOf 시점에 유효한(grantDate ≤ asOf ≤ expireDate) 부여 목록. joinDate 없음·OFF·asOf<joinDate → [] */
-export function computeLeaveGrants(p: {
+/** asOf 로 거르기 전 전체 부여 목록. joinDate 없음·OFF·asOf<joinDate → [] */
+export function computeAllLeaveGrants(p: {
   joinDate: string | null;
   asOf: string;
   mode: LeaveMode;
@@ -165,6 +167,10 @@ export function computeLeaveGrants(p: {
     }
   }
 
-  // asOf 시점에 유효한(grantDate <= asOf <= expireDate) 부여 목록만 반환
-  return allGrants.filter((g) => g.grantDate <= asOf && asOf <= g.expireDate);
+  return allGrants;
+}
+
+/** asOf 시점에 유효한(grantDate ≤ asOf ≤ expireDate) 부여 목록. joinDate 없음·OFF·asOf<joinDate → [] */
+export function computeLeaveGrants(p: { joinDate: string | null; asOf: string; mode: LeaveMode }): LeaveGrant[] {
+  return computeAllLeaveGrants(p).filter((g) => g.grantDate <= p.asOf && p.asOf <= g.expireDate);
 }
