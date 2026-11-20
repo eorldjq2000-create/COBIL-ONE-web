@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { toKstDateString, kstDateStringAfterDays } from '@/lib/kst';
 import { AccountItem, DEFAULT_KOREAN_ACCOUNTS, LedgerCalculationResult } from './types';
 import { v2AuthFetch } from '@/lib/v2/authFetch';
+import { loadJournalInitialData } from '@/lib/finance/journalInitialData';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_ACCOUNT_UUID = 'a0000000-0000-0000-0000-000000000001';
@@ -31,11 +32,8 @@ export function useGeneralLedger(
 
     const loadAccounts = async () => {
       try {
-        const res = await fetch('/api/finance/initial-data', {
-          headers: { 'x-company-id': company_code },
-        });
-        if (res.ok && isMounted) {
-          const data = await res.json();
+        const data = await loadJournalInitialData();
+        if (isMounted) {
           if (Array.isArray(data?.accounts) && data.accounts.length > 0) {
             const valid = data.accounts.filter((a: any) => a && a.active !== false);
             setAccounts(valid.sort((a: any, b: any) => (a.code || '').localeCompare(b.code || '')));
