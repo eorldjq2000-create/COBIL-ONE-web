@@ -62,6 +62,15 @@ export async function POST(
     schema: CancelSchema,
     successStatus: 200,
     handler: async (ctx) => {
+      if (def.selfMemberColumn) {
+        const ownerRes = await ctx.client.query(
+          `SELECT ${quoteIdent(def.selfMemberColumn)} AS owner FROM app.${quoteIdent(def.table)} WHERE "id" = $1`,
+          [id]
+        );
+        if (ownerRes.rows.length > 0 && ownerRes.rows[0].owner !== ctx.memberId) {
+          throw new HttpError(403, 'NOT_OWNER', '본인이 만든 항목만 취소할 수 있습니다');
+        }
+      }
       const { text } = buildCancel(def);
       const values: unknown[] = [ctx.memberId, ctx.input.reason, id];
       if (def.cancelStatuses?.length) values.push([...def.cancelStatuses]);
