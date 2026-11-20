@@ -147,6 +147,9 @@ export async function POST(
       if (def.beforeInsert) {
         data = await def.beforeInsert(data);
       }
+      if (def.selfMemberColumn) {
+        data[def.selfMemberColumn] = ctx.memberId;
+      }
       if (def.documentType) {
         const docDate =
           def.docDateColumn && data[def.docDateColumn]

@@ -7,6 +7,7 @@ import { fakeAuth } from '@/lib/v2/__tests__/fixtures';
 
 const mockAppUser = {
   uid: '11111111-1111-4111-8111-111111111111',
+  member_id: '33333333-3333-4333-8333-333333333333',
   company_code: 'COMP_A',
   company_id: 'COMP_A',
   user_name: '위임자 본인',
@@ -25,7 +26,8 @@ vi.mock('sonner', () => ({
 }));
 
 const mockStaff = [
-  { uid: '22222222-2222-4222-8222-222222222222', user_name: '대리인 동료', rank: '대리', branch: '본사', is_approved: true },
+  { uid: '22222222-2222-4222-8222-222222222222', member_id: '44444444-4444-4444-8444-444444444444', user_name: '대리인 동료', rank: '대리', branch: '본사', is_approved: true },
+  { uid: '55555555-5555-4555-8555-555555555555', user_name: '회원없는 직원', rank: '사원', branch: '본사', is_approved: true, member_id: null },
 ];
 
 vi.mock('@/hooks/useStaffManagement', () => ({
@@ -41,8 +43,8 @@ describe('useProxyDelegations v2 migration', () => {
 
   const activeRow = {
     id: 'del-uuid-1',
-    delegator_id: '11111111-1111-4111-8111-111111111111',
-    delegate_id: '22222222-2222-4222-8222-222222222222',
+    delegator_id: '33333333-3333-4333-8333-333333333333',
+    delegate_id: '44444444-4444-4444-8444-444444444444',
     starts_at: '2026-11-10T00:00:00.000Z',
     ends_at: '2026-11-17T23:59:59.999Z',
     status: 'ACTIVE',
@@ -175,5 +177,21 @@ describe('useProxyDelegations v2 migration', () => {
       expect.stringMatching(/\/api\/v2\/r\/approval-delegations\/del-uuid-1\/cancel/),
       expect.objectContaining({ method: 'POST' })
     );
+  });
+
+  it('PGR138: 위임자를 지정하지 않으면 로그인 회원 id 를 delegator_id 로 보낸다', async () => {
+    const { result } = renderHook(() => useProxyDelegations());
+    await act(async () => { await result.current.createDelegation({ proxy_uid: '44444444-4444-4444-8444-444444444444', start_date: '2026-11-10', end_date: '2026-11-17' }); });
+    const post = fetchMock.mock.calls.find(([, init]) => (init?.method || '').toUpperCase() === 'POST');
+    const body = JSON.parse(String(post?.[1]?.body || '{}'));
+    expect(body.delegator_id).toBe('33333333-3333-4333-8333-333333333333'); expect(body.delegate_id).toBe('44444444-4444-4444-8444-444444444444');
+  });
+  it('PGR138: 모달은 대리인의 회원 id 를 보내고 회원 id 없는 직원은 후보에서 뺀다', async () => {
+    render(<ProxyDelegationModal isOpen={true} onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText('대리인 동료')).toBeDefined());
+    const select = screen.getByRole('combobox') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(['44444444-4444-4444-8444-444444444444']);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '위임 등록' })); });
+    await waitFor(() => { const post = fetchMock.mock.calls.find(([, init]) => (init?.method || '').toUpperCase() === 'POST'); expect(post).toBeDefined(); const body = JSON.parse(String(post?.[1]?.body || '{}')); expect(body.delegate_id).toBe('44444444-4444-4444-8444-444444444444'); expect(body.delegator_id).toBe('33333333-3333-4333-8333-333333333333'); });
   });
 });

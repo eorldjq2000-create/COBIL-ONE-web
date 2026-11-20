@@ -146,6 +146,7 @@ export const approvalDelegationsResource: ResourceDef = {
     .strict(),
   listColumns: ['delegator_id', 'delegate_id', 'starts_at', 'ends_at'],
   filters: ['delegator_id', 'delegate_id', 'status'],
+  selfMemberColumn: 'delegator_id',
   cancellable: true,
 };
 

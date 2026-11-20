@@ -21,8 +21,8 @@ export default function ProxyDelegationModal({ isOpen, onClose }: ProxyDelegatio
   const { delegations, loading, createDelegation, revokeDelegation } = useProxyDelegations();
 
   const candidates = useMemo(
-    () => staff.filter((s) => s.uid !== appUser?.uid && s.is_approved !== false),
-    [staff, appUser?.uid]
+    () => staff.filter((s) => Boolean(s.member_id) && s.member_id !== appUser?.member_id && s.is_approved !== false),
+    [staff, appUser?.member_id]
   );
 
   const [proxyUid, setProxyUid] = useState('');
@@ -39,9 +39,9 @@ export default function ProxyDelegationModal({ isOpen, onClose }: ProxyDelegatio
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const targetUid = proxyUid || candidates[0]?.uid;
+    const targetUid = proxyUid || candidates[0]?.member_id;
     if (!targetUid) return;
-    const targetStaff = candidates.find((c) => c.uid === targetUid);
+    const targetStaff = candidates.find((c) => c.member_id === targetUid);
     setSubmitting(true);
     const ok = await createDelegation({
       proxy_uid: targetUid,
@@ -75,12 +75,12 @@ export default function ProxyDelegationModal({ isOpen, onClose }: ProxyDelegatio
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">{t("대리 결재자 선택")}</label>
               <select
-                value={proxyUid || (candidates[0]?.uid ?? '')}
+                value={proxyUid || (candidates[0]?.member_id ?? '')}
                 onChange={(e) => setProxyUid(e.target.value)}
                 className="w-full text-xs p-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-gray-900 dark:text-white"
               >
                 {candidates.map((c) => (
-                  <option key={c.uid} value={c.uid}>
+                  <option key={c.uid} value={c.member_id ?? ''}>
                     {c.user_name} ({c.rank || '사원'} · {c.branch || '본사'})
                   </option>
                 ))}
@@ -141,7 +141,7 @@ export default function ProxyDelegationModal({ isOpen, onClose }: ProxyDelegatio
                 {delegations.map((del) => {
                   const displayName =
                     del.proxy_name ||
-                    staff.find((s) => s.uid === (del.proxy_uid || del.delegate_id))?.user_name ||
+                    staff.find((s) => s.member_id === (del.proxy_uid || del.delegate_id))?.user_name ||
                     t("대리 결재자");
                   return (
                     <div key={del.id} className="p-2.5 bg-white dark:bg-neutral-800 rounded-xl border border-gray-200 dark:border-neutral-700 flex items-center justify-between text-xs">

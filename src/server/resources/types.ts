@@ -25,4 +25,5 @@ export interface ResourceDef {
   beforeInsert?: (
     row: Record<string, any>
   ) => Promise<Record<string, any>> | Record<string, any>;
+  selfMemberColumn?: string; // 범용 생성 때 이 열을 요청자 회원 id(ctx.memberId)로 덮어씀(PGR138)
 }
