@@ -1,5 +1,5 @@
 import { toast } from 'sonner';
-import { apiFetch } from '@/lib/apiClient';
+import { v2Fetch } from '@/lib/v2/client';
 import { ViewScreenId, DownloadScreenId } from '@/lib/audit/accessLogScope';
 
 export interface PiiViewOptions {
@@ -54,8 +54,9 @@ export async function logPiiView(
       payload.q = String(options.q).slice(0, 200);
     }
 
-    await apiFetch('/api/audit/access', {
+    await v2Fetch('/api/v2/operations/access-logs/client-events', {
       method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
     });
   } catch {
@@ -84,14 +85,12 @@ export async function logPiiDownload(
       payload.q = String(options.q).slice(0, 200);
     }
 
-    const res = await apiFetch('/api/audit/access', {
+    await v2Fetch('/api/v2/operations/access-logs/client-events', {
       method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
     });
-
-    if (res && res.ok) {
-      return true;
-    }
+    return true;
   } catch {
     // 네트워크 오류 등 실패 시 false 처리
   }
