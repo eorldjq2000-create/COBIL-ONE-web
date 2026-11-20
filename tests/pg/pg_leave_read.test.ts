@@ -12,7 +12,7 @@ describe('PGR153 연차 읽기 모듈', () => {
   beforeAll(async () => { env = await createLeaveEnv(); branch2 = await seedBranch(env, 'BR_A2'); });
   afterAll(async () => { await destroyLeaveEnv(env); });
 
-  const asB = () => ({ companyId: env.seed.companyBId, userId: env.seed.userBId });
+  const asB = () => ({ companyId: env.seed.companyBId, user_id: env.seed.userBId });
   const one = async (employeeId: string) =>
     (await inRequest(env, (c) => readLeaveEmployees(c, env.seed.companyAId, { employeeId })))[0];
 

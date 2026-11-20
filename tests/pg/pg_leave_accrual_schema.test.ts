@@ -121,7 +121,7 @@ describe('PGR151 연차 발생 스키마 0073', () => {
     const first = (await insert()).rows[0].id as string;
     await expect(insert()).rejects.toMatchObject({ code: '23505' });
     await expect(insert(0)).rejects.toMatchObject({ code: '23514' });
-    const seen = async (userId: string, companyId: string, branchId: string | null) => (await withRequest({ user_id: userId, companyId, branchId },
+    const seen = async (user_id: string, companyId: string, branchId: string | null) => (await withRequest({ user_id, companyId, branchId },
       c => c.query('SELECT id FROM app.leave_entitlement_check WHERE id = $1', [first]))).rows.length;
     expect(await seen(env.seed.userAId, env.seed.companyAId, null)).toBe(1);
     expect(await seen(env.seed.userAId, env.seed.companyAId, env.seed.branchAId)).toBe(0);

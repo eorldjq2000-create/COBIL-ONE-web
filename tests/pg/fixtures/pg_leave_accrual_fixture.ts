@@ -12,10 +12,10 @@ const uuid = () => crypto.randomUUID();
 const cancelCols = (env: LeaveEnv, cancelled?: boolean) =>
   (cancelled ? [new Date().toISOString(), env.seed.memberAId, '시험 취소'] : [null, null, null]);
 
-export interface RequestAs { companyId?: string; userId?: string; branchId?: string | null }
+export interface RequestAs { companyId?: string; user_id?: string; branchId?: string | null }
 
 export function inRequest<T>(env: LeaveEnv, fn: (c: PoolClient) => Promise<T>, o: RequestAs = {}): Promise<T> {
-  return withRequest({ user_id: o.userId ?? env.seed.userAId, companyId: o.companyId ?? env.seed.companyAId, branchId: o.branchId ?? null }, fn);
+  return withRequest({ user_id: o.user_id ?? env.seed.userAId, companyId: o.companyId ?? env.seed.companyAId, branchId: o.branchId ?? null }, fn);
 }
 
 export async function seedBranch(env: LeaveEnv, code: string): Promise<string> {
