@@ -378,7 +378,7 @@ git commit -m "PGR139-CONTACT: 공개 전화 삭제, 공개 이메일 codingbuil
 ## 금지
 
 - src/app/api/auth/recover-account/route.ts:84 (`userEmail === "eorldjq2000@gmail.com"`, 마스터 관리자 권한 확인용이라 공개 연락처가 아니다)는 건드리지 마라.
-- docs/legal/DPA_v1_source.md:17·:263, apps/admin 아래 전부(apps/admin/src/components/FAQChatbot.tsx:68 의 옛 이메일 포함, COBIL-admin 폐기 예정), .agents/rules/common-harness.md:41, scripts/git_push.js·scripts/git_push_quick.js·fix_bat.js 의 깃 계정 이메일, .github/dependabot.yml, REPORT_PGR24-WL1.md 는 건드리지 마라.
+- docs/legal/DPA_v1_source.md:17·:263, apps/admin 아래 전부(apps/admin/src/components/FAQChatbot.tsx:68 의 옛 이메일 포함, COBIL-admin 폐기 예정), .agents/rules/common-harness.md:41, scripts/git_push.js·scripts/git_push_quick.js·fix_bat.js 의 깃 계정 이메일, .github/dependabot.yml, 저장소 루트의 옛 PGR24-WL1 보고서 파일은 건드리지 마라.
 - 입력 예시 키 `예: 02-1234-5678`(번역 5개 파일)과 ClientAddForm 의 placeholder, `02-1234-5678` 같은 일반 전화 파싱 샘플 시험(src/lib/security/maskSensitiveText.test.ts:60 등)은 바꾸지 마라.
 - src/lib/legal/dpaText.ts·src/lib/legal/businessInfo.ts·src/lib/legal/policyVersions.ts 는 고치지 마라(dpaText 는 legal.ts 값을 따라가고, 버전 날짜는 open 의 사장님 결정 사항이다).
 - src/components/seo/JsonLd.tsx 의 DB 가격 읽기(`data?.priceCore`)를 지우지 마라. 가격 동작은 그대로여야 한다.
