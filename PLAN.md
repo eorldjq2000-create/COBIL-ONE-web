@@ -10,13 +10,18 @@ owns:
   - src/app/[lang]/finance/journal-entries/components/journalBulk.logic.test.ts
   - src/app/[lang]/finance/journal-entries/components/JournalBulkConfirmButton.tsx
   - src/app/[lang]/finance/journal-entries/components/types.ts
+  - src/locales/ko.json
+  - src/locales/en.json
+  - src/locales/ja.json
+  - src/locales/zh.json
   - REPORT_PGR150-JBULK2.md
 owns_source: "클로드 확인(64785dbc, 11-20 21:00). 단건 확정 src/app/api/v2/journal-entries/[id]/confirm/route.ts:4-6 = financeRoute(action approve, resourceType journal_entry, confirmSchema, successStatus 200) → src/server/finance/w4/confirm.ts:18 confirmJournal(ctx,id,rowVersion): :19 lockFinancePeriods(LOCK TABLE SHARE, period.ts:7-10, 같은 트랜잭션 반복 가능) → readJournal FOR UPDATE → permission → DRAFT 아니면 JOURNAL_ALREADY_POSTED → row_version 다르면 STALE_VERSION → assertOpenDate(PERIOD_CLOSED) → INVALID_LINE_SCOPE → validateLines(INVALID_JOURNAL 400) → assertApproval(APPROVAL_REQUIRED) → UPDATE POSTED. reject 는 schema.ts:60 HttpError(status,code) 를 던진다(errors.ts:1). 한 요청 = 한 트랜잭션(withRequest.ts:14-21), ctx.client 하나. 저장소 SAVEPOINT 선례 src/server/import/runJob.ts:47-61. 목록 GET /api/v2/journal-entries 항목에 row_version 문자열이 있다(read.ts headerColumns row_version::text) — 화면 entries 는 그 항목 원본(useJournalEntries.ts → JournalEntriesContent.tsx:28·91·156). 차대 지연 제약 트리거(0001_init.sql:4102-4110)는 커밋 때 돌지만 confirmJournal 이 UPDATE 전에 validateLines 로 먼저 거부한다. journalBulk.logic.ts 를 import 하는 파일은 JournalBulkConfirmButton.tsx:9 와 그 시험뿐(grep). 라우트 등록 게이트 src/server/modules/routeModuleMap.test.ts 는 v2 route.ts 를 모두 읽고 journal-entries 첫 구간을 모듈 F 로 해석한다(routeModuleMap.ts:35). apiFetch 는 Idempotency-Key 를 자동으로 붙이지 않는다(useJournalApi.ts:101 이 직접 붙임). PG 시험 헬퍼 tests/pg/fixtures/w4_f_env.ts:16 request(env,method,path,body,key), 시드 w4_f_seed.ts:3 journalBody·:14 savedJournal, 마감 방식 w4_f_period.test.ts:51"
 tests_checked:
   - "journalBulk.logic.test.ts — chunkIds 3건 그대로, bulkConfirm 6건 중 3건(불일치 재시도·재시도 409·마감월 409 중단)은 옛 응답 모양(updated·unbalanced_ids·ACCOUNTING_MONTH_LOCKED)에 묶여 있어 §3 의 새 시험으로 바꾼다. 나머지 3건은 이름 그대로 새 응답 모양으로 목만 바꾼다"
   - "옛 라우트 시험 src/app/api/finance/journal/status/route*.test.ts 는 건드리지 않는다(옛 라우트 그대로 둠)"
   - "routeModuleMap.test.ts — 새 route.ts 하나가 늘어도 통과해야 한다(verify 에 넣음)"
-verify: npx vitest run "src/app/[lang]/finance/journal-entries/components/journalBulk.logic.test.ts" src/server/modules/routeModuleMap.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pgr150_journal_bulk_confirm.test.ts tests/pg/w4_f_journal_atomicity.test.ts && npx tsc --noEmit -p tsconfig.json && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run lint
+  - "i18n 게이트(scripts/check_i18n.js) — push 21(11-20) 에서 src/hooks/finance/journal/useJournalApi.ts:22 t('전표를 불러오지 못했습니다.') 키가 ko.json 에 없어 거부됐다(나머지 21 게이트 통과). §6 으로 네 번역 파일에 키를 넣고 verify 에 npm run check-i18n 을 넣음"
+verify: npx vitest run "src/app/[lang]/finance/journal-entries/components/journalBulk.logic.test.ts" src/server/modules/routeModuleMap.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pgr150_journal_bulk_confirm.test.ts tests/pg/w4_f_journal_atomicity.test.ts && npx tsc --noEmit -p tsconfig.json && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
 attempt: 1
 open:
   - none
@@ -359,6 +364,18 @@ JournalBulkConfirmButton.tsx:
 ```
 - 그 밖의 줄(권한 확인·확인 창 문구·onDone·버튼 모양)은 그대로 둔다.
 
+### §6 번역 키 누락 1건(push 21 거부 원인)
+
+네 파일 각각에서 `"전표가 확정되었습니다.":` 로 시작하는 줄(ko.json:5388·en.json:5400·ja.json:5374·zh.json:5372) 바로 다음 줄에 한 줄을 넣는다(들여쓰기 두 칸, 끝에 쉼표):
+
+- ko.json: `  "전표를 불러오지 못했습니다.": "전표를 불러오지 못했습니다.",`
+- en.json: `  "전표를 불러오지 못했습니다.": "Failed to load the journal entry.",`
+- ja.json: `  "전표를 불러오지 못했습니다.": "伝票を読み込めませんでした。",`
+- zh.json: `  "전표를 불러오지 못했습니다.": "无法加载凭证。",`
+
+- 이 네 줄 말고 번역 파일의 다른 줄은 건드리지 않는다. 파일은 UTF-8(BOM 없이)로 저장하고, 셸 리다이렉트로 쓰지 말고 편집 도구로 넣는다(한글이 ?? 로 깨진 전례). 넣은 뒤 `npm run check-i18n` 이 "0 corrupted question-mark entries" 넷과 RATCHET EXCEEDED 0건이어야 한다.
+- scripts/harness/baseline.json 의 maxMissingI18nKeys 를 올리는 쉬운 길 금지.
+
 ### §5 확인·보고·커밋
 
 - verify 를 포그라운드로 돌린다(PG 시험은 WSL Postgres 가 떠 있어야 한다 — 이미 떠 있다).
@@ -369,7 +386,7 @@ git commit -m "feat(finance): PGR150 전표 일괄 확정 v2 라우트 — 건�
 
 ## 허용
 
-- §1~§4 의 파일 생성·수정, §3 에 적은 시험 3건 교체(옛 이름 '불일치 2건 섞인 묶음: 2건 빼고 재시도 1회 실행 후 posted 반영 및 unbalanced 2건 수집' · '재시도도 409면 그 묶음 중단하고 stoppedReason에 서버 error 설정' · '마감월 409 시 이후 묶음 post 0회 호출하고 중단' → §3 의 새 이름 셋), §5 의 커밋 한 번.
+- §1~§4 의 파일 생성·수정, §6 의 번역 파일 네 줄 추가, §3 에 적은 시험 3건 교체(옛 이름 '불일치 2건 섞인 묶음: 2건 빼고 재시도 1회 실행 후 posted 반영 및 unbalanced 2건 수집' · '재시도도 409면 그 묶음 중단하고 stoppedReason에 서버 error 설정' · '마감월 409 시 이후 묶음 post 0회 호출하고 중단' → §3 의 새 이름 셋), §5 의 커밋 한 번.
 
 ## 금지
 
