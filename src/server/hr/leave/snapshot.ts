@@ -1,0 +1,51 @@
+import type { GrantJudgement } from '@/lib/hr/leaveAttendanceGrants';
+import type { AttendanceFlag } from './attendanceInput';
+import { grantHours } from './grants';
+
+/** 판정 스냅샷 경고(0074 flags 열과 같은 목록) */
+export type SnapshotFlag = AttendanceFlag | 'UNVERIFIED' | 'PENDING_LEAVE';
+export interface PendingLeave { starts_on: string; ends_on: string }
+/** leave_entitlement_check 한 행(0074 열) */
+export interface SnapshotRow {
+  basis: string; grant_date: string; expire_date: string; granted_hours: number; status: 'FINAL' | 'PROVISIONAL';
+  reason: string | null; period_start: string | null; scheduled_days: number | null; excluded_days: number | null;
+  attended_days: number | null; perfect_months: number | null; absent_dates: string[]; flags: SnapshotFlag[]; effective_from: string;
+}
+/** 이 경고가 있으면 확정하지 않는다(SPEC §9) */
+const HOLD = new Set<SnapshotFlag>(['DATA_ERROR', 'HOLIDAYS_UNAVAILABLE', 'PENDING_LEAVE']);
+
+/** 판정 하나를 스냅샷 행으로. FINAL 은 부여일 다음 날부터, 보류 경고가 없을 때만. 판정 밖 부여는 바로 FINAL */
+export function snapshotRow(j: GrantJudgement, today: string, effectiveFrom: string, attendanceFlags: AttendanceFlag[],
+  pending: PendingLeave[]): SnapshotRow {
+  const flags = new Set<SnapshotFlag>();
+  const start = j.periodStart;
+  if (j.judged && start !== null) {
+    for (const f of attendanceFlags) flags.add(f);
+    for (const w of j.tally?.warnings ?? []) flags.add(w);
+    if (pending.some((p) => p.ends_on >= start && p.starts_on < j.source.grantDate)) flags.add('PENDING_LEAVE');
+  }
+  const final = !j.judged || (today > j.source.grantDate && ![...flags].some((f) => HOLD.has(f)));
+  const tally = j.tally;
+  return {
+    basis: (j.grant ?? j.source).basis,
+    grant_date: j.source.grantDate,
+    expire_date: j.source.expireDate,
+    granted_hours: j.grant ? grantHours(j.grant) : 0,
+    status: final ? 'FINAL' : 'PROVISIONAL',
+    reason: j.reason,
+    period_start: j.periodStart,
+    scheduled_days: tally ? tally.scheduledTotal : null,
+    excluded_days: tally ? tally.excluded : null,
+    attended_days: tally ? tally.attended : null,
+    perfect_months: j.perfectMonths,
+    absent_dates: tally ? tally.absentDates : [],
+    flags: [...flags].sort(),
+    effective_from: effectiveFrom,
+  };
+}
+
+/** INSERT·UPDATE 값 14개(열 순서는 accrual.ts COLS) */
+export function snapshotValues(s: SnapshotRow): unknown[] {
+  return [s.basis, s.grant_date, s.expire_date, s.granted_hours, s.status, s.reason, s.period_start, s.scheduled_days,
+    s.excluded_days, s.attended_days, s.perfect_months, s.absent_dates, s.flags, s.effective_from];
+}

@@ -1,7 +1,10 @@
 import type { PoolClient } from 'pg';
+import { isJudgedGrant } from '@/lib/hr/leaveAttendanceGrants';
+import { LEAVE_ATTENDANCE_EFFECTIVE_FROM } from '@/lib/hr/leaveAttendanceRate';
 import type { LeaveBucket, LeaveMode } from '@/lib/hr/leaveEntitlement';
 import { isRequestableLeaveType, normalizeLeaveType } from '@/lib/hr/leaveTypes';
 import { HttpError } from '@/server/http/errors';
+import { attendanceRange, type HolidayFetcher, readEmployeeAttendance } from './attendanceInput';
 import { type LastDaySource, readLeaveEmployees, withCompanyWide } from './employees';
 import { employeeGrants, grantHours, type LeaveWindow, leaveWindows } from './grants';
 import { readLeaveSettings } from './settings';
@@ -13,7 +16,7 @@ export interface BucketBalance {
 
 export interface GrantView {
   bucket: LeaveBucket; grant_date: string; expire_date: string; hours: number; basis: string;
-  status: 'FINAL' | 'PROJECTED'; mismatch: boolean;
+  status: 'FINAL' | 'PROVISIONAL' | 'PROJECTED'; reason: string | null; mismatch: boolean;
 }
 
 export interface LeaveBalance {
@@ -23,9 +26,14 @@ export interface LeaveBalance {
 }
 
 export interface PolicyView { id: string; code: string; name: string; accrual: string | null }
+/** 시험만 바꾼다: 시행일(기본 leaveAttendanceRate.ts:7)과 공휴일 조회 */
+export interface JudgeOptions { effectiveFrom?: string; holidays?: HolidayFetcher }
 
 interface LedgerRow { leave_policy_id: string; event_type: string; units: number; event_date: string }
-interface CheckRow { leave_policy_id: string; basis: string; grant_date: string; expire_date: string; granted_hours: number }
+interface CheckRow {
+  leave_policy_id: string; basis: string; grant_date: string; expire_date: string; granted_hours: number;
+  status: 'FINAL' | 'PROVISIONAL'; reason: string | null;
+}
 interface ReqRow { leave_policy_id: string; starts_on: string; units: number }
 
 const inWin = (w: LeaveWindow | null, d: string) => w !== null && w.from <= d && d <= w.to;
@@ -36,6 +44,7 @@ export async function readLeaveBalance(
   employeeId: string,
   asOf: string,
   today: string,
+  opts: JudgeOptions = {},
 ): Promise<LeaveBalance> {
   const visible = await readLeaveEmployees(client, companyId, { employeeId });
   if (visible.length === 0) throw new HttpError(404, 'EMPLOYEE_NOT_FOUND', '직원 정보를 찾을 수 없습니다');
@@ -67,7 +76,7 @@ export async function readLeaveBalance(
     )).rows;
     const checks = (await client.query<CheckRow>(
       `SELECT leave_policy_id, basis, to_char(grant_date, 'YYYY-MM-DD') AS grant_date,
-        to_char(expire_date, 'YYYY-MM-DD') AS expire_date, granted_hours
+        to_char(expire_date, 'YYYY-MM-DD') AS expire_date, granted_hours, status, reason
        FROM app.leave_entitlement_check
        WHERE company_id = $1 AND employee_id = $2 AND cancelled_at IS NULL AND leave_policy_id = ANY($3::uuid[])`,
       [companyId, employeeId, ids],
@@ -79,8 +88,15 @@ export async function readLeaveBalance(
       [companyId, employeeId, ids],
     )).rows;
 
-    const computed = employeeGrants(emp, settings.mode, asOf);
-    const windows = leaveWindows(emp.hired_on, computed, asOf);
+    const sources = employeeGrants(emp, settings.mode, asOf);
+    const eff = opts.effectiveFrom ?? LEAVE_ATTENDANCE_EFFECTIVE_FROM;
+    let computed = sources;
+    if (sources.some((g) => isJudgedGrant(g, eff))) {
+      const att = await readEmployeeAttendance(client, companyId, employeeId, attendanceRange(asOf), settings.basis_history, opts.holidays);
+      computed = employeeGrants(emp, settings.mode, asOf, { input: att.input, today, effectiveFrom: eff });
+    }
+    // 창은 판정 전 부여로 정한다(판정이 0 이어도 기간은 남는다)
+    const windows = leaveWindows(emp.hired_on, sources, asOf);
     const grants: GrantView[] = [];
 
     const buildBucket = (bucket: LeaveBucket, policyId: string, win: LeaveWindow | null): BucketBalance => {
@@ -89,8 +105,8 @@ export async function readLeaveBalance(
       for (const c of finals) {
         const match = computed.find((g) => g.bucket === bucket && g.grantDate === c.grant_date);
         grants.push({
-          bucket, grant_date: c.grant_date, expire_date: c.expire_date, hours: c.granted_hours,
-          basis: c.basis, status: 'FINAL', mismatch: !match || grantHours(match) !== c.granted_hours,
+          bucket, grant_date: c.grant_date, expire_date: c.expire_date, hours: c.granted_hours, basis: c.basis,
+          status: c.status, reason: c.reason, mismatch: c.status === 'FINAL' && (match ? grantHours(match) : 0) !== c.granted_hours,
         });
       }
       let projectedHours = 0;
@@ -101,7 +117,7 @@ export async function readLeaveBalance(
             projectedHours += hrs;
             grants.push({
               bucket, grant_date: g.grantDate, expire_date: g.expireDate, hours: hrs,
-              basis: g.basis, status: 'PROJECTED', mismatch: false,
+              basis: g.basis, status: 'PROJECTED', reason: null, mismatch: false,
             });
           }
         }
