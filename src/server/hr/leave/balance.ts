@@ -16,7 +16,7 @@ export interface BucketBalance {
 
 export interface GrantView {
   bucket: LeaveBucket; grant_date: string; expire_date: string; hours: number; basis: string;
-  status: 'FINAL' | 'PROJECTED'; mismatch: boolean;
+  status: 'FINAL' | 'PROVISIONAL' | 'PROJECTED'; reason: string | null; mismatch: boolean;
 }
 
 export interface LeaveBalance {
@@ -30,7 +30,10 @@ export interface PolicyView { id: string; code: string; name: string; accrual: s
 export interface JudgeOptions { effectiveFrom?: string; holidays?: HolidayFetcher }
 
 interface LedgerRow { leave_policy_id: string; event_type: string; units: number; event_date: string }
-interface CheckRow { leave_policy_id: string; basis: string; grant_date: string; expire_date: string; granted_hours: number }
+interface CheckRow {
+  leave_policy_id: string; basis: string; grant_date: string; expire_date: string; granted_hours: number;
+  status: 'FINAL' | 'PROVISIONAL'; reason: string | null;
+}
 interface ReqRow { leave_policy_id: string; starts_on: string; units: number }
 
 const inWin = (w: LeaveWindow | null, d: string) => w !== null && w.from <= d && d <= w.to;
@@ -73,7 +76,7 @@ export async function readLeaveBalance(
     )).rows;
     const checks = (await client.query<CheckRow>(
       `SELECT leave_policy_id, basis, to_char(grant_date, 'YYYY-MM-DD') AS grant_date,
-        to_char(expire_date, 'YYYY-MM-DD') AS expire_date, granted_hours
+        to_char(expire_date, 'YYYY-MM-DD') AS expire_date, granted_hours, status, reason
        FROM app.leave_entitlement_check
        WHERE company_id = $1 AND employee_id = $2 AND cancelled_at IS NULL AND leave_policy_id = ANY($3::uuid[])`,
       [companyId, employeeId, ids],
@@ -102,8 +105,8 @@ export async function readLeaveBalance(
       for (const c of finals) {
         const match = computed.find((g) => g.bucket === bucket && g.grantDate === c.grant_date);
         grants.push({
-          bucket, grant_date: c.grant_date, expire_date: c.expire_date, hours: c.granted_hours,
-          basis: c.basis, status: 'FINAL', mismatch: !match || grantHours(match) !== c.granted_hours,
+          bucket, grant_date: c.grant_date, expire_date: c.expire_date, hours: c.granted_hours, basis: c.basis,
+          status: c.status, reason: c.reason, mismatch: c.status === 'FINAL' && (match ? grantHours(match) : 0) !== c.granted_hours,
         });
       }
       let projectedHours = 0;
@@ -114,7 +117,7 @@ export async function readLeaveBalance(
             projectedHours += hrs;
             grants.push({
               bucket, grant_date: g.grantDate, expire_date: g.expireDate, hours: hrs,
-              basis: g.basis, status: 'PROJECTED', mismatch: false,
+              basis: g.basis, status: 'PROJECTED', reason: null, mismatch: false,
             });
           }
         }
