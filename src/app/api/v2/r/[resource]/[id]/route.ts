@@ -119,6 +119,9 @@ export async function PATCH(
         throw new HttpError(404, 'NOT_FOUND', '자원을 찾을 수 없습니다');
       }
       const currentRow = checkRes.rows[0];
+      if (def.selfMemberColumn && currentRow[def.selfMemberColumn] !== ctx.memberId) {
+        throw new HttpError(403, 'NOT_OWNER', '본인이 만든 항목만 바꿀 수 있습니다');
+      }
 
       const editableStatuses =
         def.editableStatuses ?? (def.initialStatus ? [def.initialStatus] : []);
