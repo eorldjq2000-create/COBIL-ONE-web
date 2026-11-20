@@ -109,8 +109,6 @@ export const evaluationsResource: ResourceDef = {
   },
   editableStatuses: ['DRAFT'],
   cancellable: true,
-  afterTransition: (ctx, row, _from, to) => afterLeaveTransition(ctx.client, ctx.companyId, row.id, to),
-  beforeCancel: (ctx, id) => reverseApprovedLeave(ctx.client, ctx.companyId, id, ctx.input.reason),
 };
 
 const postingCreate = z

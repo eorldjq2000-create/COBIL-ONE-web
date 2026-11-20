@@ -93,7 +93,6 @@ export async function afterLeaveTransition(client: PoolClient, companyId: string
 
 /** leaveRequestsResource.beforeCancel — 법정 정책 승인 휴가의 USE 를 역분개 1행으로 되돌린다(지우지 않는다) */
 export async function reverseApprovedLeave(client: PoolClient, companyId: string, id: string, reason: string): Promise<void> {
-  await lockAttendance(client, companyId);
   const req = await readLeaveRequest(client, companyId, id);
   if (!req || req.cancelled || !(await statutoryBucket(client, companyId, req.leave_policy_id))) return;
   const use = await client.query<{ id: string }>(
@@ -103,6 +102,7 @@ export async function reverseApprovedLeave(client: PoolClient, companyId: string
        AND NOT EXISTS (SELECT 1 FROM app.leave_ledger r WHERE r.company_id = l.company_id AND r.reversal_of_id = l.id)`,
     [companyId, id]);
   if (!use.rows[0]) return;
+  await lockAttendance(client, companyId);
   await assertOpen(client, req.starts_on, req.ends_on);
   await client.query(
     `INSERT INTO app.leave_ledger (company_id, branch_id, employee_id, leave_policy_id, event_date, units, event_type,
