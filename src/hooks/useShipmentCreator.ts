@@ -58,7 +58,7 @@ export function useShipmentCreator() {
       })
       .catch(() => toast.error(tRef.current("수주 대장 목록을 불러오지 못했습니다.")));
 
-    v2List<any>("locations", { limit: 100 })
+    v2List<any>("stock-locations", { limit: 100 })
       .then((res) => {
         const list = (res.rows || []).map((d: any) => ({
           id: d.id,
