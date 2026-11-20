@@ -67,6 +67,7 @@ describe('ECO Services', () => {
 
     mockDb = {
       collection: (col: string) => createColRef(col),
+      runTransaction: vi.fn(async (fn: any) => fn({ get: (ref: any) => ref.get(), update: (ref: any, data: any) => ref.update(data) })),
       batch: vi.fn(() => {
         const ops: Array<() => Promise<void>> = [];
         return {
@@ -124,13 +125,35 @@ describe('ECO Services', () => {
       const fetched = await getEco(mockDb, 'COMP_A', ecoId);
       expect(fetched?.status).toBe('DRAFT');
 
-      await updateEcoStatus(mockDb, 'COMP_A', ecoId, 'APPROVED', { approval_doc_id: 'APP_123' });
+      await expect(updateEcoStatus(mockDb, 'COMP_A', ecoId, 'APPROVED', { actor_uid: 'user2' }))
+        .rejects.toMatchObject({ code: 'ECO_STATE_INVALID', status: 409 });
+      expect((await getEco(mockDb, 'COMP_A', ecoId))?.status).toBe('DRAFT');
+
+      await updateEcoStatus(mockDb, 'COMP_A', ecoId, 'REVIEW', { actor_uid: 'user1', approval_doc_id: 'APP_123' });
+      await expect(updateEcoStatus(mockDb, 'COMP_A', ecoId, 'APPROVED', { actor_uid: 'user1' }))
+        .rejects.toMatchObject({ code: 'ECO_SELF_APPROVAL', status: 403 });
+
+      await updateEcoStatus(mockDb, 'COMP_A', ecoId, 'APPROVED', { actor_uid: 'user2' });
       const approved = await getEco(mockDb, 'COMP_A', ecoId);
       expect(approved?.status).toBe('APPROVED');
+      expect(approved?.approval_doc_id).toBe('APP_123');
 
-      await updateEcoStatus(mockDb, 'COMP_A', ecoId, 'REJECTED', { rejection_reason: '비용 초과' });
-      const rejected = await getEco(mockDb, 'COMP_A', ecoId);
-      expect(rejected?.status).toBe('REJECTED');
+      await expect(updateEcoStatus(mockDb, 'COMP_A', ecoId, 'REJECTED', { actor_uid: 'user2', rejection_reason: '비용 초과' }))
+        .rejects.toMatchObject({ code: 'ECO_STATE_INVALID' });
+      expect((await getEco(mockDb, 'COMP_A', ecoId))?.status).toBe('APPROVED');
+    });
+
+    it('결재 중인 ECO 는 반려되고 반려 사유가 남는다', async () => {
+      docStore.set('Companies/COMP_A/Ecos/ECO_R', { status: 'REVIEW', created_by: 'user1' });
+      await updateEcoStatus(mockDb, 'COMP_A', 'ECO_R', 'REJECTED', { actor_uid: 'user2', rejection_reason: '비용 초과' });
+      const rejected = docStore.get('Companies/COMP_A/Ecos/ECO_R');
+      expect(rejected.status).toBe('REJECTED');
+      expect(rejected.rejection_reason).toBe('비용 초과');
+    });
+
+    it('없는 ECO 는 404 ECO_NOT_FOUND', async () => {
+      await expect(updateEcoStatus(mockDb, 'COMP_A', 'NOPE', 'REVIEW', { actor_uid: 'user1' }))
+        .rejects.toMatchObject({ code: 'ECO_NOT_FOUND', status: 404 });
     });
   });
 

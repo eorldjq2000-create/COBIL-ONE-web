@@ -2,6 +2,7 @@ import { FieldValue, Firestore } from 'firebase-admin/firestore';
 import { EcoDoc, EcoStatus, BomMaterial, EcoImpactSummary } from '@/lib/production/ecos/types';
 import { formatEcoNumber, isEffectiveDateReached } from '@/lib/production/ecos/bomRevisionHelper';
 import { toKstDateString } from '@/lib/kst';
+import { assertEcoTransition, EcoTransitionError } from '@/lib/production/ecos/ecoTransition';
 
 export interface CreateEcoInput {
   title: string;
@@ -94,7 +95,7 @@ export async function updateEcoStatus(
   company_code: string,
   ecoId: string,
   status: EcoStatus,
-  options?: { rejection_reason?: string; approval_doc_id?: string }
+  options: { actor_uid: string; rejection_reason?: string; approval_doc_id?: string }
 ): Promise<void> {
   const docRef = adminDb.collection('Companies').doc(company_code).collection('Ecos').doc(ecoId);
   const updatePayload: Record<string, unknown> = {
@@ -107,7 +108,13 @@ export async function updateEcoStatus(
   if (options?.approval_doc_id !== undefined) {
     updatePayload.approval_doc_id = options.approval_doc_id;
   }
-  await docRef.update(updatePayload);
+  await adminDb.runTransaction(async (tx) => {
+    const snap = await tx.get(docRef);
+    if (!snap.exists) throw new EcoTransitionError('ECO_NOT_FOUND', 404);
+    const current = snap.data() as Partial<EcoDoc>;
+    assertEcoTransition({ from: current.status as EcoStatus, to: status, actorUid: options.actor_uid, createdBy: current.created_by });
+    tx.update(docRef, updatePayload);
+  });
 }
 
 export async function applyEffectiveEcos(

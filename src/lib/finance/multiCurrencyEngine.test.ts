@@ -61,7 +61,7 @@ describe('multiCurrencyEngine - Foreign Currency & FX Gain/Loss', () => {
       expect(result.fxDiffKrw).toBe(500000); // 13,500,000 - 13,000,000
       expect(result.journalEntry.voucher_type).toBe('외환차익');
       expect(result.journalEntry.account_title).toBe('외환차익(영업외수익)');
-      expect(result.journalEntry.account_code).toBe('9100');
+      expect(result.journalEntry.account_code).toBe('907');
       expect(result.journalEntry.credit).toBe(500000);
       expect(result.journalEntry.debit).toBe(0);
     });
@@ -87,7 +87,7 @@ describe('multiCurrencyEngine - Foreign Currency & FX Gain/Loss', () => {
       expect(result.fxDiffKrw).toBe(-500000); // 13,000,000 - 13,500,000
       expect(result.journalEntry.voucher_type).toBe('외환차손');
       expect(result.journalEntry.account_title).toBe('외환차손(영업외비용)');
-      expect(result.journalEntry.account_code).toBe('9400');
+      expect(result.journalEntry.account_code).toBe('952');
       expect(result.journalEntry.debit).toBe(500000);
       expect(result.journalEntry.credit).toBe(0);
     });
@@ -135,6 +135,7 @@ describe('multiCurrencyEngine - Foreign Currency & FX Gain/Loss', () => {
       expect(result.valuationDiffKrw).toBe(100000);
       expect(result.journalEntry.voucher_type).toBe('외화환산이익');
       expect(result.journalEntry.account_title).toBe('외화환산이익(영업외수익)');
+      expect(result.journalEntry.account_code).toBe('907');
     });
   });
 });

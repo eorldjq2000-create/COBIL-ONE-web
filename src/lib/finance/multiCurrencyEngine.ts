@@ -74,7 +74,7 @@ export function calculateRealizedFxGainLoss(
   const journalEntry: FxJournalEntryDraft = {
     voucher_type: fxType === 'FX_GAIN' ? '외환차익' : fxType === 'FX_LOSS' ? '외환차손' : '대체',
     account_title: fxType === 'FX_GAIN' ? '외환차익(영업외수익)' : fxType === 'FX_LOSS' ? '외환차손(영업외비용)' : '해당없음',
-    account_code: fxType === 'FX_GAIN' ? '9100' : fxType === 'FX_LOSS' ? '9400' : '0000',
+    account_code: fxType === 'FX_GAIN' ? '907' : fxType === 'FX_LOSS' ? '952' : '0000',
     amount: absDiff,
     debit: fxType === 'FX_LOSS' ? absDiff : 0,
     credit: fxType === 'FX_GAIN' ? absDiff : 0,
@@ -131,7 +131,7 @@ export function calculateValuationFxGainLoss(
     journalEntry: {
       voucher_type: valuationType === 'VALUATION_GAIN' ? '외화환산이익' : valuationType === 'VALUATION_LOSS' ? '외화환산손실' : '대체',
       account_title: valuationType === 'VALUATION_GAIN' ? '외화환산이익(영업외수익)' : valuationType === 'VALUATION_LOSS' ? '외화환산손실(영업외비용)' : '해당없음',
-      account_code: valuationType === 'VALUATION_GAIN' ? '9110' : valuationType === 'VALUATION_LOSS' ? '9410' : '0000',
+      account_code: valuationType === 'VALUATION_GAIN' ? '907' : valuationType === 'VALUATION_LOSS' ? '952' : '0000',
       amount: absDiff,
       description: `[기말 외화환산손익] ${partnerName ? `${partnerName} ` : ''}${currency} ${foreignBalance.toLocaleString()} (장부환율: ${bookRate} -> 기말환율: ${closingRate}, ${absDiff.toLocaleString()}원 ${
         valuationType === 'VALUATION_GAIN' ? '환산이익' : valuationType === 'VALUATION_LOSS' ? '환산손실' : '평가변동 없음'
