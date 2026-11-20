@@ -1,154 +1,117 @@
 ---
-intent: "PGR137-MEMBERID: 화면이 '나'를 판정할 때 로그인 사용자 id(appUser.uid)를 서버가 저장한 회원 id(member.id)와 비교해 늘 거짓이 되는 곳을 고친다. 증상: 기안자 본인인데 회수 버튼이 안 보임, 결재 상세 '내 차례'가 늘 거짓, 결재함 '내가 올린 문서·내 차례' 분류가 이름·직급 폴백에만 의존, 공지 작성자 본인이 수정·삭제 못 함, 발주요청 작성자가 취소 못 함. 회원 id 는 이미 appUser.member_id 로 들어 있다(src/contexts/auth/fromMeProfile.ts:16, 형식 src/contexts/auth/types.ts:41)"
+intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
 risk: medium
-base: c7706f73
+base: "13f9623d"
 owns:
-  - src/hooks/approval-dashboard/filterUtils.ts
-  - src/hooks/approval-dashboard/approvalProcessActions.ts
-  - src/hooks/useApprovalDashboard.ts
-  - src/components/approval/components/ApprovalDetailModal.tsx
-  - src/hooks/approval/useApprovalWithdraw.ts
-  - src/hooks/approval/useMobileApproval.ts
-  - src/app/[lang]/board/notice/components/NoticeBoardContent.tsx
-  - src/app/[lang]/orders/purchase-orders/components/OrderRequestsPanel.tsx
-  - src/hooks/approval-dashboard/memberIdIdentity.test.ts
-  - src/hooks/approval-dashboard/filterUtils.search.test.ts
-  - src/hooks/approval/useApprovalWithdraw.test.ts
-  - src/hooks/approval/useMobileApproval.test.ts
-  - src/components/approval/__tests__/w4ApprovalDetailActions.ui.test.tsx
-  - src/app/[lang]/board/notice/__tests__/notice.ui.test.tsx
-  - src/lib/v2/__tests__/idem_b4_deps.ui.test.tsx
-  - REPORT.md
-owns_source: "클로드 확인(c7706f73, 11-20). 서버가 저장하는 값: 결재 단계 assignee_id·기안자 requester_id 는 회원 id(서버 src/server/engines/approval/act.ts:47 requester_id 와 ctx.memberId 비교, inbox.ts:23~29 memberId 기준), 화면 매핑 src/hooks/approval-dashboard/fetchApprovalData.ts:40·46 이 그 값을 requester_uid·step.uid 로 옮긴다. 공지 author_id 는 src/app/[lang]/board/notice/NoticeModal.tsx:46 에서 scope.memberId 로 저장, 발주요청 created_by 는 서버 src/server/resources/sql.ts:75 가 ctx 회원 id 로 채운다. 화면 비교 줄: filterUtils.ts:15·16·21·28·30·34·42, approvalProcessActions.ts:60, useApprovalDashboard.ts:60, ApprovalDetailModal.tsx:49·102·122·123, useApprovalWithdraw.ts:25·29·92·95, useMobileApproval.ts:33, NoticeBoardContent.tsx:112, OrderRequestsPanel.tsx:154 — 전부 appUser.uid(로그인 사용자 id, src/contexts/auth/fromMeProfile.ts:16 uid: user.id)를 쓴다. 시험 목(appUser)은 uid 만 있고 member_id 가 없다: notice.ui.test.tsx:17, w4ApprovalDetailActions.ui.test.tsx:22·31, useApprovalWithdraw.test.ts:32, filterUtils.search.test.ts:75, idem_b4_deps.ui.test.tsx:29·57·58"
+  - src/lib/portal/client/portalApi.ts
+  - src/lib/portal/client/portalApiDocs.ts
+  - src/lib/portal/client/types.ts
+  - src/app/[lang]/portal/shipments/page.tsx
+  - src/app/[lang]/portal/invoices/page.tsx
+  - src/app/[lang]/portal/orders/page.tsx
+  - src/lib/portal/client/portalApi.test.ts
+  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
+  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+  - REPORT_PGR95-PORTALV2.md
+owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
 tests_checked:
-  - "src/lib/approval/lineHelpers.withdraw.test.ts 는 lineHelpers 함수에 사용자 id 를 인자로 직접 넘기므로 영향 없음 — lineHelpers.ts 는 고치지 않는다"
-  - "useMobileApproval.test.ts 는 classifyApprovalDocs 에 id 를 직접 넘긴다 — 훅이 appUser 를 쓰는 부분이 있으면 목에 member_id 만 더한다"
-  - "tests/pg/pgr7_approval_parity.test.ts 는 서버 시험이라 화면 변경 영향 없음"
-verify: npx tsc --noEmit -p . && npx vitest run src/hooks/approval-dashboard src/hooks/approval src/lib/approval && npx vitest run -c vitest.ui.config.mts src/components/approval src/app/[lang]/board/notice src/lib/v2/__tests__/idem_b4_deps.ui.test.tsx && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/modal-portal-guard.mjs && npm run lint
+  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
+verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
 attempt: 1
-prior_failure:
-  - none
 open:
   - none
 ---
 
-# PGR137-MEMBERID — '나' 판정을 회원 id 로
+# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
 
-규칙 하나: 화면에서 "현재 사용자"를 서버 데이터(기안자·결재 단계·작성자·생성자)와 비교할 때는 `appUser.uid` 가 아니라 `appUser.member_id` 를 쓴다. member_id 가 비어 있으면(null·undefined·'') 그 비교는 언제나 거짓이어야 한다(빈 값끼리 같다고 판정 금지).
+## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
+
+- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
+- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
+- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
+- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
+- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
+  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
+  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
+  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
+  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
+- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
+- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
+- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
+- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
 
 ## 할 일
 
-### §1 실패하는 시험 먼저 — 새 파일 `src/hooks/approval-dashboard/memberIdIdentity.test.ts`
+### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
 
-아래 내용 그대로 만들고 먼저 돌려 실패를 확인한다.
+머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
 
-```ts
-import { describe, it, expect } from 'vitest';
-import type { AppUser } from '@/contexts/AuthContext';
-import { computeApprovalCategories, filterSecuredDocs } from './filterUtils';
-import type { ApprovalDocItem } from './types';
+- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
+- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
+- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
+- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
+- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
+- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
 
-const me = {
-  uid: 'auth-user-1', member_id: 'member-1', user_name: '나', role: 'staff', rank: '사원', company_code: 'C1',
-} as unknown as AppUser;
+### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
 
-const doc = (over: Partial<ApprovalDocItem>): ApprovalDocItem => ({
-  id: 'd', title: 't', status: 'PENDING', current_step_index: 0, requester_name: '남', approval_line: [], ...over,
-} as unknown as ApprovalDocItem);
+- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
+- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
+- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
+- 바로 아래에 페이지 URL 도우미를 둔다:
+  ```ts
+  export const PORTAL_PAGE_SIZE = 20;
+  export function portalPageUrl(base: string, page: number): string {
+    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
+  }
+  ```
+  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
 
-describe('PGR137: 현재 사용자는 회원 id 로 판정한다', () => {
-  it('내가 올린 문서는 requester_uid 가 회원 id 인 문서다', () => {
-    const mine = doc({ id: 'mine', requester_uid: 'member-1' });
-    const byAuthId = doc({ id: 'auth', requester_uid: 'auth-user-1' });
-    const { getFilteredList } = computeApprovalCategories([mine, byAuthId], me);
-    expect(getFilteredList('my_drafts').map((d) => d.id)).toEqual(['mine']);
-  });
+### §2 주문 도우미 — portalApi.ts:138-157
 
-  it('결재 단계 uid 가 회원 id 인 문서는 보안 필터를 통과한다', () => {
-    const step = doc({ id: 'step', requester_uid: 'member-9', approval_line: [{ uid: 'member-1', status: 'PENDING' }] as never });
-    const other = doc({ id: 'other', requester_uid: 'member-9', approval_line: [{ uid: 'auth-user-1', status: 'PENDING' }] as never });
-    expect(filterSecuredDocs([step, other], me).map((d) => d.id)).toEqual(['step']);
-  });
+- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
+- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
 
-  it('회원 id 가 없으면 빈 requester_uid 문서를 내 문서로 보지 않는다', () => {
-    const noMember = { ...me, member_id: null } as unknown as AppUser;
-    const blank = doc({ id: 'blank', requester_uid: '' });
-    expect(filterSecuredDocs([blank], noMember)).toEqual([]);
-    expect(computeApprovalCategories([blank], noMember).getFilteredList('my_drafts')).toEqual([]);
-  });
-});
-```
+### §3 옛 경로 도우미 v2 로
 
-### §2 `src/hooks/approval-dashboard/filterUtils.ts`
+- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
+- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
 
-- `:11` `return combined.filter((doc) => {` 바로 위 줄에 아래 두 줄을 넣는다.
+### §4 타입 — src/lib/portal/client/types.ts
 
-```ts
-  const me = appUser.member_id || "";
-  const isMe = (v: unknown) => me !== "" && v === me;
-```
+- :60 `as_of: string;` → `as_of?: string;`
+- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
 
-- `:15` `doc.drafter_uid === appUser.uid ||` → `isMe(doc.drafter_uid) ||`
-- `:16` `doc.requester_uid === appUser.uid ||` → `isMe(doc.requester_uid) ||`
-- `:21` `doc.approver_uid === appUser.uid ||` → `isMe(doc.approver_uid) ||`
-- `:28` `aObj.approver_uid === appUser.uid ||` → `isMe(aObj.approver_uid) ||`
-- `:30` `aObj.uid === appUser.uid` → `isMe(aObj.uid)`
-- `:34` `return stepUids(a).includes(appUser.uid);` → `return stepUids(a).some(isMe);`
-- `:42` `const myUid = appUser?.uid || "";` → `const myUid = appUser?.member_id || "";`
-- `:79` `const myDrafts = allDocs.filter((d) => d.requester_uid === myUid);` → `const myDrafts = myUid ? allDocs.filter((d) => d.requester_uid === myUid) : [];`
-- `:48`·`:60`·`:71` 의 `d.requester_uid === myUid` 와 `:99`·`:103` 은 그대로 둔다(myUid 가 회원 id 로 바뀌면 맞게 동작한다).
+### §5 세 화면 — 같은 모양으로 바꾼다
 
-### §3 단일 비교 줄 — 각 줄을 아래처럼 바꾼다
+각 화면에서:
+- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
+- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
+- 첫 로드 `useEffect` 는 `loadX(0)`.
+- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
+- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
+- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
+- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
+- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
 
-- `src/hooks/approval-dashboard/approvalProcessActions.ts:60`
-  `const isMyTurn = currentStep?.uid === appUser.uid;` → `const isMyTurn = Boolean(appUser.member_id) && currentStep?.uid === appUser.member_id;`
-- `src/hooks/useApprovalDashboard.ts:60`
-  `{ userUid: appUser.uid, userName: appUser.user_name }` → `{ userUid: appUser.member_id || undefined, userName: appUser.user_name }`
-- `src/components/approval/components/ApprovalDetailModal.tsx`
-  - `:48` 위에 한 줄 추가: `const myMemberId = appUser?.member_id || null;`
-  - `:49` `const isMyTurn = currentStepUid === appUser?.uid;` → `const isMyTurn = myMemberId !== null && currentStepUid === myMemberId;`
-  - `:102`·`:122` 의 `selectedDoc.requester_uid === appUser?.uid` → `selectedDoc.requester_uid === myMemberId`
-  - `:123` 의 `step.uid === appUser?.uid` → `step.uid === myMemberId`
-  - `:77`·`:83` 의 `appUser.uid`(user_uid 전송)는 그대로 둔다.
-- `src/hooks/approval/useApprovalWithdraw.ts`
-  - `:25` `!user?.uid` → `!user?.member_id`
-  - `:29` `canWithdrawDoc(targetDoc, user.uid)` → `canWithdrawDoc(targetDoc, user.member_id)`
-  - `:92` `user?.uid && canWithdrawDoc(targetDoc, user.uid)` → `user?.member_id && canWithdrawDoc(targetDoc, user.member_id)`
-  - `:95` `const userUid = user?.uid;` → `const userUid = user?.member_id;`
-- `src/hooks/approval/useMobileApproval.ts:33`
-  `const userUid: string | undefined = appUser?.uid || undefined;` → `const userUid: string | undefined = appUser?.member_id || undefined;`
-- `src/app/[lang]/board/notice/components/NoticeBoardContent.tsx:112`
-  `isAuthorOrMaster={appUser?.uid === notice.author_id || appUser?.role === "master"}` → `isAuthorOrMaster={(Boolean(appUser?.member_id) && appUser?.member_id === notice.author_id) || appUser?.role === "master"}`
-- `src/app/[lang]/orders/purchase-orders/components/OrderRequestsPanel.tsx:154`
-  `(appUser?.uid === item.created_by || isAdmin)` → `((Boolean(appUser?.member_id) && appUser?.member_id === item.created_by) || isAdmin)`
+### §6 기존 시험 입력 맞추기
 
-### §4 기존 시험의 appUser 목에 member_id 추가(단언은 그대로)
+- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
+- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
+- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
+- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
+- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
 
-아래 목 객체에 `member_id` 를 **같은 객체의 uid 와 같은 값**으로 한 칸 더한다. 다른 줄·단언·기대값은 바꾸지 않는다.
-- `src/app/[lang]/board/notice/__tests__/notice.ui.test.tsx:17`
-- `src/components/approval/__tests__/w4ApprovalDetailActions.ui.test.tsx:22`·`:31`
-- `src/hooks/approval/useApprovalWithdraw.test.ts:32`
-- `src/hooks/approval-dashboard/filterUtils.search.test.ts:75`
-- `src/lib/v2/__tests__/idem_b4_deps.ui.test.tsx:29`·`:57`·`:58`
-- `src/hooks/approval/useMobileApproval.test.ts` 에 appUser 목이 있으면 그 목에만 같은 방식으로 더한다(없으면 손대지 않는다).
+### §7 보고서·커밋
 
-### §5 커밋·보고서
-
-- 커밋 1개(owns 안 파일만 git add) 후 아래 줄로 커밋한다.
-
-git commit -m "PGR137-MEMBERID: 현재 사용자 판정을 회원 id 로"
-
-- `REPORT.md`: §1 시험의 수정 전 실패 결과(실패한 시험 이름), verify 출력 마지막 30줄. 커밋하지 않는다.
-
-## 허용
-
-- §1 새 시험 파일, §2·§3 에 적은 줄만 교체·추가, §4 목 객체에 member_id 한 칸 추가, §5 커밋 1개와 REPORT.md.
+REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
 
 ## 금지
 
-- src/lib/approval/lineHelpers.ts:34 의 함수 시그니처·비교 로직을 바꾸지 마라(호출부에서 넘기는 값만 바뀐다).
-- 서버 파일(src/server/engines/approval/act.ts:47 등)은 고치지 마라.
-- src/hooks/approval/useProxyDelegations.ts:104 와 src/components/approval/ProxyDelegationModal.tsx:24, src/components/approval/approval-form/useApprovalFormData.ts:74 는 이번에 고치지 마라(직원 id 를 회원 id 로 바꾸는 다음 계약 범위).
-- 이름·직급 폴백(filterUtils.ts:17·20·27·29 의 user_name 비교)을 지우지 마라.
-- 기존 시험의 단언 삭제·기대값 변경·skip 금지, 시험 시간 제한 변경 금지.
-- `--no-verify` 금지, 백그라운드 실행 금지.
+- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
+- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
+- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
+- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
+- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
+- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
+- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
