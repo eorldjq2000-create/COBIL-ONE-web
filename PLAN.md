@@ -9,7 +9,7 @@ owns:
 owns_source: "클로드 확인(428dd534, 11-20). 단독 실행 결과 4건 모두 'expected vi.fn() to be called with arguments' 로 실패. src/hooks/approval/useMobileApproval.ts:33 userUid = appUser?.member_id(PGR137). 시험 src/app/[lang]/mobile/approval/__tests__/mobileApprovalV2.ui.test.tsx:40 의 가짜 사용자는 uid 'u-1' 만 있고, :54·:141 결재선 uid 도 'u-1' 이다. 회원 id 와 같은 값을 member_id 로 넣으면 결재선과 맞는다"
 tests_checked:
   - "이 파일 하나만 바뀐다. 다른 시험은 PGR94-PUSH-15 하네스에서 ui 게이트의 이 파일 4건 말고 전부 통과했다(672 통과)"
-verify: npx vitest run -c vitest.ui.config.mts "src/app/[lang]/mobile/approval/__tests__/mobileApprovalV2.ui.test.tsx" src/hooks/approval && node scripts/harness/line-guard.mjs && npm run lint
+verify: npx vitest run -c vitest.ui.config.mts "src/app/[lang]/mobile/approval/__tests__/mobileApprovalV2.ui.test.tsx" src/hooks/approval && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run lint
 attempt: 1
 prior_failure:
   - none
