@@ -14,7 +14,7 @@ vi.mock('@/contexts/LanguageContext', () => ({
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
-    appUser: { uid: '22222222-2222-4222-8222-222222222222', role: 'admin', company_code: 'COMP' },
+    appUser: { uid: '22222222-2222-4222-8222-222222222222', member_id: '22222222-2222-4222-8222-222222222222', role: 'admin', company_code: 'COMP' },
     currentViewBranchId: null,
   }),
 }));

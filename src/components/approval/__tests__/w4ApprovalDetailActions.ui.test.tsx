@@ -20,6 +20,7 @@ describe('W4 Approval Detail Actions via v2 Engines', () => {
 
   const approverUser: AppUser = {
     uid: 'user-approver-1',
+    member_id: 'user-approver-1',
     user_name: '결재자',
     company_code: testCompanyId,
     branch: '본사',
@@ -29,6 +30,7 @@ describe('W4 Approval Detail Actions via v2 Engines', () => {
 
   const drafterUser: AppUser = {
     uid: 'user-drafter-1',
+    member_id: 'user-drafter-1',
     user_name: '기안자',
     company_code: testCompanyId,
     branch: '본사',

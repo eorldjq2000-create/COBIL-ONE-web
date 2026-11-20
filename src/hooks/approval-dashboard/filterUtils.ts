@@ -8,30 +8,32 @@ export function filterSecuredDocs(combined: ApprovalDocItem[], appUser: AppUser 
   const isMasterOrAdmin = appUser?.role === "master" || appUser?.role === "admin";
   const isManager = hasPermission(appUser, "canViewHR");
 
+  const me = appUser.member_id || "";
+  const isMe = (v: unknown) => me !== "" && v === me;
   return combined.filter((doc) => {
     if (isMasterOrAdmin || isManager) return true;
 
     const isDrafter =
-      doc.drafter_uid === appUser.uid ||
-      doc.requester_uid === appUser.uid ||
+      isMe(doc.drafter_uid) ||
+      isMe(doc.requester_uid) ||
       doc.requester_name === appUser.user_name;
 
     const isApprover =
       doc.approver_name === appUser.user_name ||
-      doc.approver_uid === appUser.uid ||
+      isMe(doc.approver_uid) ||
       (Array.isArray(doc.approval_line) &&
         doc.approval_line.some((a) => {
           if (!a || typeof a !== "object") return false;
           const aObj = a as unknown as Record<string, unknown>;
           if (
             aObj.approver_name === appUser.user_name ||
-            aObj.approver_uid === appUser.uid ||
+            isMe(aObj.approver_uid) ||
             aObj.name === appUser.user_name ||
-            aObj.uid === appUser.uid
+            isMe(aObj.uid)
           ) {
             return true;
           }
-          return stepUids(a).includes(appUser.uid);
+          return stepUids(a).some(isMe);
         }));
 
     return isDrafter || isApprover;
@@ -39,7 +41,7 @@ export function filterSecuredDocs(combined: ApprovalDocItem[], appUser: AppUser 
 }
 
 export function computeApprovalCategories(allDocs: ApprovalDocItem[], appUser: AppUser | null) {
-  const myUid = appUser?.uid || "";
+  const myUid = appUser?.member_id || "";
   const rank = appUser?.rank || undefined;
   const role = appUser?.role || undefined;
 
@@ -76,7 +78,7 @@ export function computeApprovalCategories(allDocs: ApprovalDocItem[], appUser: A
   });
 
   // 4. 내 문서 - 내가 기안
-  const myDrafts = allDocs.filter((d) => d.requester_uid === myUid);
+  const myDrafts = myUid ? allDocs.filter((d) => d.requester_uid === myUid) : [];
   // 5. 내 문서 - 진행 중
   const myProgress = myDrafts.filter((d) => d.status === "PENDING");
   // 6. 내 문서 - 완료

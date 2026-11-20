@@ -22,11 +22,11 @@ export async function performApprovalWithdrawAction(
   const targetDoc = doc as ApprovalDocItem | null | undefined;
   const user = appUser as AppUser | null | undefined;
 
-  if (!targetDoc?.id || !user?.uid) {
+  if (!targetDoc?.id || !user?.member_id) {
     return false;
   }
 
-  if (!canWithdrawDoc(targetDoc, user.uid)) {
+  if (!canWithdrawDoc(targetDoc, user.member_id)) {
     return false;
   }
 
@@ -89,10 +89,10 @@ export function useApprovalWithdraw(
   const user = appUser as AppUser | null | undefined;
 
   const canWithdraw = Boolean(
-    targetDoc && user?.uid && canWithdrawDoc(targetDoc, user.uid)
+    targetDoc && user?.member_id && canWithdrawDoc(targetDoc, user.member_id)
   );
 
-  const userUid = user?.uid;
+  const userUid = user?.member_id;
   const userCompany = user?.company_code;
 
   const onWithdraw = useCallback(async () => {

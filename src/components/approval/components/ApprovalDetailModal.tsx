@@ -45,8 +45,9 @@ export default function ApprovalDetailModal({
   // v2 결재 엔진 미지원 (PLAN.md): 사전 예약 승인(RESERVE) 로직 부재로 임시 숨김 처리
   const canReserve = false;
   
+  const myMemberId = appUser?.member_id || null;
   const currentStepUid = selectedDoc?.approval_line?.[selectedDoc.current_step_index]?.uid;
-  const isMyTurn = currentStepUid === appUser?.uid;
+  const isMyTurn = myMemberId !== null && currentStepUid === myMemberId;
   const uRank = (appUser?.rank as RankType) || '사원';
   const isBranchManager = (appUser?.rank === '지점장' || (RankWeight[uRank] ?? 10) >= 50) && appUser?.branch === selectedDoc?.branch;
   const isHQAdmin = (RankWeight[uRank] ?? 10) >= 50 || appUser?.role === 'master';
@@ -99,7 +100,7 @@ export default function ApprovalDetailModal({
       role_title: '기안', approver_name: selectedDoc.requester_name || '기안자', status: 'APPROVED',
       approved_at: typeof selectedDoc.created_at === 'string' ? selectedDoc.created_at.slice(0, 10) : toKstDateString(),
       stamp_url: selectedDoc.requester_stamp_url || (
-        selectedDoc.requester_uid === appUser?.uid ? (currentUserStampUrl || appUser?.stamp_url) : undefined
+        selectedDoc.requester_uid === myMemberId ? (currentUserStampUrl || appUser?.stamp_url) : undefined
       ),
     },
     {
@@ -119,8 +120,8 @@ export default function ApprovalDetailModal({
     approved_at: step.actedAt || (step.status === 'APPROVED' ? toKstDateString() : undefined),
     stamp_url: step.stamp_url || (
       index === 0
-        ? (selectedDoc.requester_stamp_url || (selectedDoc.requester_uid === appUser?.uid ? (currentUserStampUrl || appUser?.stamp_url) : undefined))
-        : (step.uid === appUser?.uid ? (currentUserStampUrl || appUser?.stamp_url) : undefined)
+        ? (selectedDoc.requester_stamp_url || (selectedDoc.requester_uid === myMemberId ? (currentUserStampUrl || appUser?.stamp_url) : undefined))
+        : (step.uid === myMemberId ? (currentUserStampUrl || appUser?.stamp_url) : undefined)
     ),
   }));
 

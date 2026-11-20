@@ -109,7 +109,7 @@ export default function NoticeBoardContent() {
                   onToggleExpand={() => setExpanded(prev => ({ ...prev, [notice.id]: !prev[notice.id] }))}
                   onTogglePin={(e) => handleTogglePin(notice.id, !!notice.is_pinned, e)}
                   onDelete={(e) => handleDelete(notice.id, e)}
-                  isAuthorOrMaster={appUser?.uid === notice.author_id || appUser?.role === "master"}
+                  isAuthorOrMaster={(Boolean(appUser?.member_id) && appUser?.member_id === notice.author_id) || appUser?.role === "master"}
                   authorDisplayRank={notice.author_rank || (appUser?.role === "master" ? t("대표") : t("사원"))}
                   authorName={users[notice.author_id]?.name}
                   formattedDate={formatDate(notice.created_at)}

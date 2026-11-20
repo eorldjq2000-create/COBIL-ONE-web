@@ -57,7 +57,7 @@ export async function processApprovalDocAction(
   const line = [...(target.approval_line || [])];
   let currentIndex = target.current_step_index || 0;
   const currentStep = line[currentIndex];
-  const isMyTurn = currentStep?.uid === appUser.uid;
+  const isMyTurn = Boolean(appUser.member_id) && currentStep?.uid === appUser.member_id;
   const isBranchManager = (appUser.rank === '지점장' || (RankWeight[appUser.rank || '사원'] || 0) >= 50) && appUser.branch === target.branch;
   const isHQAdmin = (RankWeight[appUser.rank || '사원'] || 0) >= 50 || appUser.role === 'master';
 

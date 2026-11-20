@@ -30,6 +30,7 @@ vi.mock('sonner', () => ({
 describe('useApprovalWithdraw & performApprovalWithdrawAction', () => {
   const mockUser = {
     uid: 'user-drafter-1',
+    member_id: 'user-drafter-1',
     company_code: 'COMP_001',
     user_name: '기안자',
   };

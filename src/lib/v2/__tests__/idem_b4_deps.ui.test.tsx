@@ -27,6 +27,7 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
     appUser: {
       uid: 'user-approver-1',
+      member_id: 'user-approver-1',
       user_name: '김결재',
       company_code: 'COMP_A',
       company_id: mockCompanyId,
@@ -54,8 +55,8 @@ describe('의존성 보호: useApprovalWithdraw', () => {
       approval_line: [{ uid: 'user-2', status: 'PENDING' }],
     };
 
-    const user1 = { uid: 'user-1', company_code: 'COMP_A', user_name: '사용자1' };
-    const user2 = { uid: 'user-1', company_code: 'COMP_A', user_name: '사용자1' }; // 새로운 객체 참조
+    const user1 = { uid: 'user-1', member_id: 'user-1', company_code: 'COMP_A', user_name: '사용자1' };
+    const user2 = { uid: 'user-1', member_id: 'user-1', company_code: 'COMP_A', user_name: '사용자1' }; // 새로운 객체 참조
 
     const { result, rerender } = renderHook(
       ({ u }) => useApprovalWithdraw(doc, u),
