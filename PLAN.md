@@ -1,390 +1,117 @@
 ---
-intent: "PGR139-CONTACT: 사장님 결정(11-19)대로 공개 전화번호를 전부 지우고 공개 이메일을 codingbuilder@cobil.kr 하나로 통일한다. 설정 원천(legal.ts·brand.ts·billing.ts)·화면·법적 고지·JSON-LD·번역 6개·시험·기본 문서 스냅샷을 한 번에 맞춘다"
+intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
 risk: medium
-base: c7706f73
-bundle: "공개 연락처가 설정 원천·화면·번역·시험 스냅샷에 걸쳐 한 결정이라 나누면 스냅샷과 번역 시험이 중간에 깨진다 — 옛 연락처 레인 58cf5d8e 의 명세 시험을 그대로 쓴다"
+base: "13f9623d"
 owns:
-  - src/lib/legal/businessInfo.contact.test.ts
-  - src/config/legal.ts
-  - src/config/brand.ts
-  - src/config/billing.ts
-  - src/lib/legal/sellerText.ts
-  - src/components/Footer.tsx
-  - src/components/legal/RefundContent.tsx
-  - src/components/billing/PaymentConfirmationDoc.tsx
-  - src/components/landing-v2/sections/FinalCtaFooter.tsx
-  - src/components/PolicyModal.tsx
-  - src/components/QuotationTemplate.tsx
-  - src/components/FAQChatbot.tsx
-  - src/components/seo/JsonLd.tsx
-  - src/lib/seo/jsonld.ts
-  - src/locales/ko.json
-  - src/locales/en.json
-  - src/locales/ja.json
-  - src/locales/zh.json
-  - public/locales/en.json
-  - ko_extracted.json
-  - src/config/__tests__/brand.test.ts
-  - src/config/billing.test.ts
-  - src/lib/seo/__tests__/seoBranding.test.ts
-  - src/lib/legal/__tests__/legalPages.test.ts
-  - src/lib/legal/__tests__/legalTranslations.test.ts
-  - src/lib/legal/__tests__/sellerConfig.test.ts
-  - src/lib/legal/__tests__/sellerFixtures.ts
-  - src/lib/legal/__tests__/fixtures/defaultDocuments.json
-  - src/lib/legal/__tests__/regen.tmp.test.ts
-  - .tmp-fixture-diff.mjs
-  - REPORT.md
-owns_source: "클로드 확인(c7706f73, 11-20). git grep 로 옛 값 5종(010-9275-9991, 010-5635-7776, eorldjq2000@gmail.com, +82-2-1234-5678, contact@cobil.kr)을 전부 찾았다. src 안 원천은 legal.ts:36·37·45·46, brand.ts:66·67·83·84, billing.ts:21, sellerText.ts:13·14, 화면 RefundContent.tsx:90·91·PaymentConfirmationDoc.tsx:117·QuotationTemplate.tsx:31·FAQChatbot.tsx:70, JsonLd.tsx:16·17. 전화를 읽는 곳은 Footer.tsx:31, PaymentConfirmationDoc.tsx:73, FinalCtaFooter.tsx:92(옛 레인 58cf5d8e 가 빠뜨린 곳), PolicyModal.tsx:151, jsonld.ts:34 이고 그 밖에 없다(git grep customerCenter·privacyOfficer·csPhone·textOverrides 로 확인). 번역은 src/locales/{ko,en,ja,zh}.json·public/locales/en.json·루트 ko_extracted.json(public/locales/ko_extracted.json 은 없다). 번역 키가 한국어 원문 그대로라서 코드의 t('…') 문구를 바꾸면 키도 같이 바꿔야 한다(scripts/check_i18n.js 가 ko.json 에 없는 키를 센다). 법무 시험 3개(legalPages·legalTranslations·sellerConfig)는 전화 줄과 운영시간을 같은 줄에서 단언한다 — RefundContent.tsx:90 '고객센터: 010-9275-9991 (평일 10시~17시)' 가 환불 페이지에서 운영시간이 나오는 유일한 줄이라(TermsContent.tsx 에는 없다) 줄을 통째로 지우면 legalPages.test.ts:39·legalTranslations.test.ts:43 의 운영시간 단언이 깨진다 → 전화만 빼고 운영시간 줄로 바꾼다. 기본 문서 스냅샷 src/lib/legal/__tests__/fixtures/defaultDocuments.json 은 최상위 키 businessInfo·policies·dpa·html 한 줄 JSON(JSON.stringify(객체)+개행과 바이트 단위로 같다, 92909바이트)이고 옛 값이 이메일 10곳·010-9275-9991 2곳·010-5635-7776 2곳 들어 있으며 생성 스크립트는 저장소에 없다. 시험 설정: 기본 vitest.config.mts 는 src/**/*.test.ts 만, vitest.ui.config.mts 는 src/components/**/__tests__/*.ui.test.tsx·src/app/**/__tests__/*.ui.test.tsx 를 돈다"
+  - src/lib/portal/client/portalApi.ts
+  - src/lib/portal/client/portalApiDocs.ts
+  - src/lib/portal/client/types.ts
+  - src/app/[lang]/portal/shipments/page.tsx
+  - src/app/[lang]/portal/invoices/page.tsx
+  - src/app/[lang]/portal/orders/page.tsx
+  - src/lib/portal/client/portalApi.test.ts
+  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
+  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+  - REPORT_PGR95-PORTALV2.md
+owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
 tests_checked:
-  - "src/components/seo/__tests__/JsonLd.ui.test.tsx — JsonLd({lang}) 와 serializeJsonLd 만 본다(DB 목의 contact·email 은 안 읽는다). 고치지 않고 그대로 통과해야 한다 → verify 에 넣었다"
-  - "src/components/billing/__tests__/paymentStatement.ui.test.tsx:126~ 와 src/app/[lang]/settings/billing/__tests__/pgr55_billing_honest.ui.test.tsx:76~ 는 PaymentConfirmationDoc 을 렌더하지만 전화·이메일 단언이 없다 — 그대로 통과해야 한다 → verify 에 넣었다"
-  - "src/components/landing-v2/sections/LandingSections.test.ts:53~63 FinalCtaFooter 렌더 단언(id=footer·COBIL-ONE·143-29-02140·/ko/terms 등)은 전화와 무관하다 — 그대로 통과해야 한다 → verify 에 넣었다"
-  - "src/lib/i18n/getDictionary.test.ts 는 번역 파일을 읽는다 — verify 에 넣었다"
-  - "scripts/check_i18n.js(npm run check-i18n)가 t('이메일: codingbuilder@cobil.kr')·t('고객센터 운영시간: 평일 10시~17시') 키를 ko.json 에서 찾는다 — §5 에서 키를 바꾸므로 verify 에 넣었다"
-verify: npx tsc --noEmit -p . && npm run typecheck:strict && npx vitest run src/lib/legal/businessInfo.contact.test.ts src/lib/legal/__tests__/legalPages.test.ts src/lib/legal/__tests__/legalTranslations.test.ts src/lib/legal/__tests__/sellerConfig.test.ts src/config/__tests__/brand.test.ts src/config/billing.test.ts src/lib/seo/__tests__/seoBranding.test.ts src/components/landing-v2/sections/LandingSections.test.ts src/lib/i18n/getDictionary.test.ts && npx vitest run -c vitest.ui.config.mts src/components/seo/__tests__/JsonLd.ui.test.tsx src/components/billing/__tests__/paymentStatement.ui.test.tsx "src/app/[lang]/settings/billing/__tests__/pgr55_billing_honest.ui.test.tsx" && npm run check-i18n && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/error-leak-guard.mjs && npm run lint
+  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
+verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
 attempt: 1
-prior_failure:
-  - "옛 연락처 레인 58cf5d8e 는 FinalCtaFooter.tsx 를 빠뜨리고 legal.ts·brand.ts 원천을 안 고쳐 병합하지 못했다"
 open:
-  - "약관·개인정보 처리방침 버전 날짜(src/lib/legal/policyVersions.ts)는 이 계약에서 올리지 않는다 — 방침 문구(책임자 이메일·연락처 줄)가 바뀌므로 버전을 올릴지는 사장님 결정"
+  - none
 ---
 
-# PGR139-CONTACT — 공개 전화 삭제, 공개 이메일 codingbuilder@cobil.kr 로 통일
+# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
 
-결정(사장님 11-19): 공개 전화번호는 전부 지우고, 공개 이메일은 codingbuilder@cobil.kr 하나, 문의는 cobil.kr. 이 계약은 줄 단위로 "현재 줄 → 바꿀 줄" 을 적었다. 줄 번호는 base c7706f73 기준이므로 같은 파일에서 줄을 지운 뒤에는 번호가 밀린다 — 파일 하나를 고칠 때는 아래 줄부터 위로 고치거나 줄 원문으로 찾는다.
+## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
+
+- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
+- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
+- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
+- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
+- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
+  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
+  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
+  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
+  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
+- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
+- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
+- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
+- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
 
 ## 할 일
 
-### §1 실패하는 시험 먼저 — 새 파일 `src/lib/legal/businessInfo.contact.test.ts` (아래 그대로)
+### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
 
-옛 레인 58cf5d8e 의 명세 시험이다. 검사 대상 목록 FILES 에 `src/config/legal.ts`·`src/config/brand.ts`·`src/components/landing-v2/sections/FinalCtaFooter.tsx` 세 줄을 더했고, 마지막에 PGR139 시험 1개를 더했다. 58cf5d8e 에서 경로가 달라진 곳은 없다(15개 경로 모두 c7706f73 에 있다).
+머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
 
-```ts
-import fs from 'node:fs';
-import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
-import { BUSINESS_INFO } from '@/lib/legal/businessInfo';
-import { generateJsonLdData } from '@/lib/seo/jsonld';
-import JsonLd from '@/components/seo/JsonLd';
+- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
+- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
+- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
+- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
+- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
+- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
 
-vi.mock('@/lib/firebase-admin', () => ({
-  getAdminDb: () => ({
-    collection: () => ({
-      doc: () => ({
-        get: async () => ({
-          exists: true,
-          data: () => ({ priceCore: 99000, email: 'old@x.com', contact: '010-0000-0000' }),
-        }),
-      }),
-    }),
-  }),
-}));
+### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
 
-// 제외: src/app/api/auth/recover-account/route.ts (:84 권한 확인), src/lib/legal/dpaText.ts, docs/legal/DPA_v1_source.md
-const FILES = [
-  'src/lib/legal/businessInfo.ts',
-  'src/config/legal.ts',
-  'src/config/brand.ts',
-  'src/components/Footer.tsx',
-  'src/components/legal/RefundContent.tsx',
-  'src/components/PolicyModal.tsx',
-  'src/components/QuotationTemplate.tsx',
-  'src/components/billing/PaymentConfirmationDoc.tsx',
-  'src/components/FAQChatbot.tsx',
-  'src/components/landing-v2/sections/FinalCtaFooter.tsx',
-  'src/components/seo/JsonLd.tsx',
-  'src/lib/seo/jsonld.ts',
-  'src/locales/ko.json',
-  'src/locales/en.json',
-  'src/locales/ja.json',
-  'src/locales/zh.json',
-  'public/locales/en.json',
-  'ko_extracted.json',
-] as const;
-
-const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
-
-describe('ONE-CONTACT1-MYDB 공개 연락처 정리', () => {
-  it.each(FILES)('%s 에 전화번호·구 이메일이 없다', (rel) => {
-    const content = read(rel);
-    expect(content).not.toContain('010-9275-9991');
-    expect(content).not.toContain('010-5635-7776');
-    expect(content).not.toContain('eorldjq2000@gmail.com');
-  });
-
-  it('BUSINESS_INFO.customerCenter 는 codingbuilder@cobil.kr 만 갖고 phone 이 없다', () => {
-    expect(BUSINESS_INFO.customerCenter.email).toBe('codingbuilder@cobil.kr');
-    expect('phone' in BUSINESS_INFO.customerCenter).toBe(false);
-  });
-
-  it('JsonLd.tsx 는 codingbuilder@cobil.kr 를 쓰고 구 연락처·DB email/contact 참조가 없다', () => {
-    const src = read('src/components/seo/JsonLd.tsx');
-    expect(src).toContain('codingbuilder@cobil.kr');
-    expect(src).not.toContain('contact@cobil.kr');
-    expect(src).not.toContain('+82-2-1234-5678');
-    expect(src).not.toContain('data?.email');
-    expect(src).not.toContain('data?.contact');
-  });
-
-  it('jsonld.ts 는 telephone 이 없고 generateJsonLdData 결과에도 telephone 이 없다', () => {
-    const src = read('src/lib/seo/jsonld.ts');
-    expect(src).not.toContain('telephone');
-    const json = JSON.stringify(generateJsonLdData({ lang: 'ko', price: 10000, email: 'codingbuilder@cobil.kr' }));
-    expect(json).not.toContain('telephone');
-    expect(json).toContain('codingbuilder@cobil.kr');
-  });
-
-  it('JsonLd({ lang: "ko" }) 는 DB email/contact 를 무시하고 codingbuilder@cobil.kr 를 출력한다', async () => {
-    const jsx = await JsonLd({ lang: 'ko' });
-    const html: string = jsx.props.dangerouslySetInnerHTML.__html;
-    expect(html).toContain('codingbuilder@cobil.kr');
-    expect(html).not.toContain('old@x.com');
-    expect(html).not.toContain('010-0000-0000');
-    expect(html).not.toContain('telephone');
-  });
-
-  it('PGR139: 전화 항목이 설정·화면 원천에 남아 있지 않다', () => {
-    for (const rel of [
-      'src/config/legal.ts',
-      'src/config/brand.ts',
-      'src/lib/legal/sellerText.ts',
-      'src/components/Footer.tsx',
-      'src/components/billing/PaymentConfirmationDoc.tsx',
-      'src/components/PolicyModal.tsx',
-      'src/components/landing-v2/sections/FinalCtaFooter.tsx',
-    ]) {
-      expect(read(rel), rel).not.toMatch(/phone/i);
-    }
-    expect(read('src/components/QuotationTemplate.tsx')).not.toContain('전화');
-    expect(read('src/components/legal/RefundContent.tsx')).not.toContain('고객센터: 010');
-  });
-});
-```
-
-파일을 만든 직후 이 파일만 돌린다: `npx vitest run src/lib/legal/businessInfo.contact.test.ts`. 소스를 아직 안 고쳤으므로 아래가 **실패해야** 한다: `src/config/legal.ts`·`src/config/brand.ts`·`src/components/legal/RefundContent.tsx`·`src/components/QuotationTemplate.tsx`·`src/components/billing/PaymentConfirmationDoc.tsx`·`src/components/FAQChatbot.tsx`·`src/locales/ko.json`·`src/locales/en.json`·`src/locales/ja.json`·`src/locales/zh.json`·`public/locales/en.json`·`ko_extracted.json` 의 `it.each` 12건, "BUSINESS_INFO.customerCenter…" 1건, "JsonLd.tsx 는…" 1건, "jsonld.ts 는…" 1건, "JsonLd({ lang…" 1건, "PGR139: 전화 항목…" 1건. 위 목록의 시험이 하나라도 통과하면 코드를 고치지 말고 REPORT.md 에 그 시험 이름을 적고 멈춘다. 실패한 시험 이름 전체를 REPORT.md 에 붙여 둔다.
-
-### §2 설정 원천 (4개 파일)
-
-**`src/config/legal.ts`** — 아래부터 위로 7곳:
-
-- `:61` 지운다: `    phone: override(phone),`
-- `:46` 지운다: `    phone: publicSellerValue(process.env.NEXT_PUBLIC_SELLER_CPO_PHONE, '010-5635-7776'),`
-- `:45` `    email: publicSellerValue(process.env.NEXT_PUBLIC_SELLER_CPO_EMAIL, 'eorldjq2000@gmail.com'),` → `    email: publicSellerValue(process.env.NEXT_PUBLIC_SELLER_CPO_EMAIL, 'codingbuilder@cobil.kr'),`
-- `:37` `      email: publicSellerValue(email, 'eorldjq2000@gmail.com'),` → `      email: publicSellerValue(email, 'codingbuilder@cobil.kr'),`
-- `:36` 지운다: `      phone: publicSellerValue(phone, '010-9275-9991'),`
-- `:20` 지운다: `const phone = process.env.NEXT_PUBLIC_SELLER_PHONE;`
-- `:8` `  customerCenter: { phone: string; email: string; operatingHours: string };` → `  customerCenter: { email: string; operatingHours: string };`
-
-**`src/lib/legal/sellerText.ts`**
-
-- `:13` 지운다: `  ['010-9275-9991', configured.phone],`
-- `:14` `  ['eorldjq2000@gmail.com', configured.email],` → `  ['codingbuilder@cobil.kr', configured.email],`
-
-**`src/config/brand.ts`** — 아래부터 위로:
-
-- `:152` `      csEmail: process.env.NEXT_PUBLIC_BRAND_CS_EMAIL || DEFAULT_BRAND.business.csEmail,` 는 그대로 둔다(이메일 환경변수 유지).
-- `:151` 지운다: `      csPhone: process.env.NEXT_PUBLIC_BRAND_CS_PHONE || DEFAULT_BRAND.business.csPhone,`
-- `:139` 지운다: `    csPhone: process.env.NEXT_PUBLIC_BRAND_CS_PHONE || DEFAULT_BRAND.csPhone,`
-- `:84` `    csEmail: 'eorldjq2000@gmail.com',` → `    csEmail: 'codingbuilder@cobil.kr',`
-- `:83` 지운다: `    csPhone: '010-9275-9991',`
-- `:67` `  csEmail: 'eorldjq2000@gmail.com',` → `  csEmail: 'codingbuilder@cobil.kr',`
-- `:66` 지운다: `  csPhone: '010-9275-9991',`
-- `:51` 지운다(`BrandConfig` 안): `  csPhone: string;`
-- `:23` 지운다(`BrandBusiness` 안): `  csPhone: string;`
-- `csEmail` 타입 줄(:24·:52)은 그대로 둔다.
-
-**`src/config/billing.ts:21`** (세금계산서 공급자 기본 이메일) `  email: 'eorldjq2000@gmail.com',` → `  email: 'codingbuilder@cobil.kr',`
-
-### §3 화면·법적 고지 (7개 파일)
-
-- **`src/components/Footer.tsx:31`** 줄 전체를 지운다: `            <p className="mb-2">{t('전화:')} {brand.csPhone || BUSINESS_INFO.customerCenter.phone}</p>` (:32 이메일 줄·:33 운영시간 줄은 그대로).
-- **`src/components/legal/RefundContent.tsx`**
-  - `:90` `              <p>{withLegalSeller(t('고객센터: 010-9275-9991 (평일 10시~17시)'))}</p>` → `              <p>{withLegalSeller(t('고객센터 운영시간: 평일 10시~17시'))}</p>` (운영시간을 단언하는 시험이 있어 전화만 빼고 이 줄은 남긴다. 번역 키 이름은 §5 에서 같이 바꾼다)
-  - `:91` `              <p>{withLegalSeller(t('이메일: eorldjq2000@gmail.com'))}</p>` → `              <p>{withLegalSeller(t('이메일: codingbuilder@cobil.kr'))}</p>`
-- **`src/components/billing/PaymentConfirmationDoc.tsx`**
-  - `:73` `<p className="col-span-2"><span>{t('고객센터:')}</span> <span>{BUSINESS_INFO.customerCenter.phone} | {BUSINESS_INFO.customerCenter.email}</span></p>` → `<p className="col-span-2"><span>{t('고객센터:')}</span> <span>{BUSINESS_INFO.customerCenter.email}</span></p>` (들여쓰기 16칸 그대로)
-  - `:117` 문자열 안의 `고객센터(010-9275-9991)` 를 `고객센터(codingbuilder@cobil.kr)` 로 바꾼다. 줄의 나머지 글자는 한 글자도 바꾸지 않는다. 결과 키: `분쟁 해결: 전자상거래 등에서의 소비자보호에 관한 법률에 따라 본 거래에 관한 불만이나 분쟁은 고객센터(codingbuilder@cobil.kr) 또는 전자거래분쟁조정위원회를 통해 접수 및 처리될 수 있습니다.`
-- **`src/components/landing-v2/sections/FinalCtaFooter.tsx:91~93`** 아래 3줄을 지운다(:94 `<p className="leading-relaxed">` 운영시간 블록은 그대로):
+- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
+- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
+- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
+- 바로 아래에 페이지 URL 도우미를 둔다:
+  ```ts
+  export const PORTAL_PAGE_SIZE = 20;
+  export function portalPageUrl(base: string, page: number): string {
+    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
+  }
   ```
-              <p className="mb-1">
-                {t('landing2.footer.phone_label')}: {BUSINESS_INFO.customerCenter.phone}
-              </p>
-  ```
-- **`src/components/PolicyModal.tsx:151`** 템플릿 문자열 안의 줄 `- 연락처: ${LEGAL_CONFIG.privacyOfficer.phone}` 한 줄을 통째로 지운다(:150 `- 이메일: …privacyOfficer.email` 줄·:152 `- 권익침해 구제방법…` 줄은 그대로. 이메일 값은 §2 legal.ts 를 따라간다).
-- **`src/components/QuotationTemplate.tsx:31`** `          <p>{t('전화: 010-9275-9991')}</p>` → `          <p>{t('이메일: codingbuilder@cobil.kr')}</p>`
-- **`src/components/FAQChatbot.tsx:70`** 문자열 안의 `(eorldjq2000@gmail.com)` 를 `(codingbuilder@cobil.kr)` 로 바꾼다. 줄의 나머지 글자(이모지 포함)는 그대로.
+  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
 
-### §4 JSON-LD (2개 파일)
+### §2 주문 도우미 — portalApi.ts:138-157
 
-**`src/components/seo/JsonLd.tsx`**
+- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
+- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
 
-- `:16` 지운다: `  let contact = '+82-2-1234-5678';`
-- `:17` `  let email = 'contact@cobil.kr';` → `  const email = 'codingbuilder@cobil.kr';`
-- `:25` 지운다: `      if (data?.contact) contact = data.contact;`
-- `:26` 지운다: `      if (data?.email) email = data.email;`
-- `:32` `  const jsonLd = generateJsonLdData({ lang, price, contact, email });` → `  const jsonLd = generateJsonLdData({ lang, price, email });`
-- `:24` `if (data?.priceCore) price = data.priceCore;` 와 DB 읽기 블록은 그대로 둔다(가격은 DB 에서 읽는다).
+### §3 옛 경로 도우미 v2 로
 
-**`src/lib/seo/jsonld.ts`**
+- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
+- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
 
-- `:6` 지운다: `  contact: string;`
-- `:10` `export function generateJsonLdData({ lang, price, contact, email }: JsonLdDataArgs) {` → `export function generateJsonLdData({ lang, price, email }: JsonLdDataArgs) {`
-- `:34` 지운다: `        telephone: contact,`
+### §4 타입 — src/lib/portal/client/types.ts
 
-### §5 번역 파일 6개 — 줄 원문으로 찾아 고친다
+- :60 `as_of: string;` → `as_of?: string;`
+- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
 
-번역 키는 한국어 원문이라 코드의 `t('…')` 문구를 바꾼 만큼 키도 바꾼다. 줄 형식은 `  "키": "값",`(앞 공백 2칸, 끝 쉼표)이다. 줄 번호는 base 기준 안내이고, 실제로는 `grep -n` 으로 줄 원문을 찾아 고친다. 한 파일에서 지우는 줄이 있으므로 아래에서 위로 고친다. 키 순서는 바꾸지 않는다(이름만 제자리에서 바꾼다).
+### §5 세 화면 — 같은 모양으로 바꾼다
 
-**작업 A — 키 이름 바꾸기 (§3 RefundContent:90 에 대응)**: 키 `고객센터: 010-9275-9991 (평일 10시~17시)` → 키 `고객센터 운영시간: 평일 10시~17시`, 값은 파일마다:
+각 화면에서:
+- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
+- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
+- 첫 로드 `useEffect` 는 `loadX(0)`.
+- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
+- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
+- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
+- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
+- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
 
-| 파일 | 현재 줄 번호 | 새 값 |
-|---|---|---|
-| src/locales/ko.json | :1674 | `고객센터 운영시간: 평일 10시~17시` |
-| src/locales/en.json | :1685 | `Customer Center Hours: Weekdays 10:00 - 17:00` |
-| src/locales/ja.json | :1683 | `カスタマーセンター営業時間：平日10時～17時` |
-| src/locales/zh.json | :1682 | `客户中心营业时间：平日 10:00 - 17:00` |
-| public/locales/en.json | :1405 | `Customer Center Hours: Weekdays 10:00 - 17:00` |
-| ko_extracted.json | :1056 | `고객센터 운영시간: 평일 10시~17시` |
+### §6 기존 시험 입력 맞추기
 
-(en·ja·zh 값의 시간 표기 `Weekdays 10:00 - 17:00`·`平日10時～17時`·`平日 10:00 - 17:00` 는 src/lib/legal/sellerText.ts:16~19 의 교체 목록과 글자까지 같아야 하니 위 표 그대로 쓴다.)
+- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
+- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
+- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
+- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
+- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
 
-**작업 B — 이메일 키 이름·값 바꾸기 (§3 RefundContent:91·QuotationTemplate:31 에 대응)**: 키 `이메일: eorldjq2000@gmail.com` → 키 `이메일: codingbuilder@cobil.kr`:
+### §7 보고서·커밋
 
-| 파일 | 현재 줄 번호 | 새 값 |
-|---|---|---|
-| src/locales/ko.json | :3797 | `이메일: codingbuilder@cobil.kr` |
-| src/locales/en.json | :3826 | `Email: codingbuilder@cobil.kr` |
-| src/locales/ja.json | :3812 | `Eメール: codingbuilder@cobil.kr` |
-| src/locales/zh.json | :3810 | `电子邮件：codingbuilder@cobil.kr` |
-| public/locales/en.json | :2885 | `Email: codingbuilder@cobil.kr` |
-| ko_extracted.json | :1057 | `이메일: codingbuilder@cobil.kr` |
-
-(zh 의 쌍점은 전각 `：`, ja 는 반각 `:` 그대로다 — 현재 줄의 구두점을 바꾸지 않고 `eorldjq2000@gmail.com` 부분만 `codingbuilder@cobil.kr` 로 바꾼 결과다.)
-
-**작업 C — 줄 지우기 (키 `전화: 010-9275-9991`, QuotationTemplate 가 더는 쓰지 않는다)**: src/locales/ko.json:4190, en.json:4218, ja.json:4199, zh.json:4197, public/locales/en.json:1934, ko_extracted.json:1588 각각 `  "전화: 010-9275-9991": …,` 한 줄.
-
-**작업 D — 분쟁 해결 키 (§3 PaymentConfirmationDoc:117 에 대응, src/locales 4개만)**: 키와 값 양쪽의 `010-9275-9991` 을 `codingbuilder@cobil.kr` 로 바꾼다(다른 글자는 그대로): ko.json:6823, en.json:6835, ja.json:6809, zh.json:6807. 값에서 괄호 안이 `（codingbuilder@cobil.kr）`(ja·zh 전각)·`(codingbuilder@cobil.kr)`(ko·en)가 된다.
-
-**작업 E — 줄 지우기 (키 `landing2.footer.phone_label`, FinalCtaFooter 가 더는 쓰지 않는다)**: src/locales/ko.json:9166, en.json:8776, ja.json:8757, zh.json:9175 각각 한 줄.
-
-**그대로 두는 것**: 키 `예: 02-1234-5678`(입력 예시, 5개 파일 모두), 키 `전화:`(ko 8922·en 9097·ja 9123·zh 8949, 일반 문구), `landing2.footer.hours_label`·`운영시간:` 키.
-
-끝난 뒤 6개 파일을 각각 `node -e "JSON.parse(require('fs').readFileSync('<파일>','utf8'))"` 로 열어 JSON 이 깨지지 않았는지 확인하고(BOM 없이 저장, 줄바꿈 방식은 원래 파일 그대로), `grep -c -E "010-9275-9991|010-5635-7776|eorldjq2000@gmail.com" <파일>` 이 6개 모두 0 인지 확인한다.
-
-### §6 기존 시험 기대값 갱신 (사장님 결정으로 명세가 바뀐 것 — 아래 줄만)
-
-- **`src/config/__tests__/brand.test.ts`**: `:27` `    expect(brand.csPhone).toBe('010-9275-9991');` → `    expect('csPhone' in brand).toBe(false);` / `:28` `eorldjq2000@gmail.com` → `codingbuilder@cobil.kr` / `:45` `    process.env.NEXT_PUBLIC_BRAND_CS_PHONE = '02-1234-5678';` 줄 삭제 / `:58` `    expect(brand.csPhone).toBe('02-1234-5678');` 줄 삭제.
-- **`src/config/billing.test.ts:19`** `eorldjq2000@gmail.com` → `codingbuilder@cobil.kr`.
-- **`src/lib/seo/__tests__/seoBranding.test.ts`**: `:50` `      contact: '010-9275-9991',` 줄 삭제 / `:51` `      email: 'eorldjq2000@gmail.com',` → `      email: 'codingbuilder@cobil.kr',` / `:61` `    expect(org.contactPoint?.telephone).toBe('010-9275-9991');` → `    expect(Object.keys(org.contactPoint ?? {})).not.toContain('telephone');` / `:62` `eorldjq2000@gmail.com` → `codingbuilder@cobil.kr`.
-- **`src/lib/legal/__tests__/sellerFixtures.ts`**: `:7` `  NEXT_PUBLIC_SELLER_PHONE: '02-0000-0000',` 와 `:14` `  NEXT_PUBLIC_SELLER_CPO_PHONE: '02-0000-0001',` 두 줄 삭제.
-- **`src/lib/legal/__tests__/legalPages.test.ts`**: `:37` `    expect(pages.RefundContent).toContain(env.NEXT_PUBLIC_SELLER_PHONE);` 줄 삭제 / `:52` `    expect(pages.RefundContent).toContain('고객센터: 미설정 (미설정)');` → `    expect(pages.RefundContent).toContain('고객센터 운영시간: 미설정');`. `:42` 의 부정 단언 목록(`'코빌원', 'eorldjq2000@gmail.com', '010-9275-9991', '010-5635-7776'`)과 `:53` `이메일: 미설정` 단언은 그대로 둔다.
-- **`src/lib/legal/__tests__/legalTranslations.test.ts`**: `:33` 정규식 안의 `^고객센터: 010-|^이메일: eorldjq` 를 `^고객센터 운영시간: 평일|^이메일: codingbuilder` 로 바꾼다(정규식의 다른 부분과 `:34` `toHaveLength(7)` 는 그대로 — 키 하나가 이름만 바뀌어 일곱 개가 유지된다) / `:42` 배열 `['COMPANY_NAME', 'SERVICE_NAME', 'SERVICE_SHORT_NAME', 'PHONE', 'EMAIL', 'OPERATING_HOURS']` 에서 `'PHONE', ` 만 뺀다. `:45`·`:46` 의 부정 단언 목록은 그대로 둔다.
-- **`src/lib/legal/__tests__/sellerConfig.test.ts`**: `:40` `        phone: env.NEXT_PUBLIC_SELLER_PHONE,` 줄 삭제 / `:66` `    expect(POLICY_CONTENTS.privacy).toContain(\`- 연락처: ${env.NEXT_PUBLIC_SELLER_CPO_PHONE}\`);` → `    expect(POLICY_CONTENTS.privacy).not.toContain('- 연락처:');` / `:79` `      customerCenter: { phone: '미설정', email: '미설정', operatingHours: '미설정' },` → `      customerCenter: { email: '미설정', operatingHours: '미설정' },` / `:84` `    expect(POLICY_CONTENTS.privacy).toContain('- 연락처: 미설정');` → `    expect(POLICY_CONTENTS.privacy).not.toContain('- 연락처:');`. `:56` 부정 단언(`eorldjq2000@gmail.com`)과 `:67`·`:68` 은 그대로 둔다.
-
-### §7 기본 문서 스냅샷 `src/lib/legal/__tests__/fixtures/defaultDocuments.json` 재생성
-
-생성 스크립트가 없다. §2~§6 을 모두 끝낸 뒤에 한다(소스가 안 끝났으면 스냅샷도 틀린다).
-
-1. 현재 파일의 최상위 키는 이 순서다: `businessInfo`, `policies`, `dpa`, `html`. `policies` 의 키는 `terms`, `privacy`, `marketing`, `dpa`, `html` 의 키는 `TermsContent`, `RefundContent`, `PrivacyContent`, `businessInfo` 의 키는 `companyName`, `ceoName`, `businessNumber`, `address`, `mailOrderReportNumber`, `customerCenter` 이다. 파일은 `JSON.stringify(객체) + '\n'` 한 줄이다(들여쓰기 없음).
-2. 일회용 시험 파일 `src/lib/legal/__tests__/regen.tmp.test.ts` 를 아래 그대로 만든다(sellerConfig.test.ts:5~20·legalPages.test.ts:7~19 와 같은 방식: 같은 LanguageContext 목, 같은 환경변수 비우기 sellerEnvNames, 같은 모듈 import, 같은 renderToStaticMarkup):
-
-```ts
-import { writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, expect, it, vi } from 'vitest';
-import { sellerEnvNames } from './sellerFixtures';
-
-vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key }) }));
-
-beforeEach(() => {
-  vi.resetModules();
-  for (const name of sellerEnvNames) vi.stubEnv(name, undefined);
-});
-
-it('regen defaultDocuments.json (일회용, 커밋 금지)', async () => {
-  const { BUSINESS_INFO } = await import('../businessInfo');
-  const { DPA_TEXT } = await import('../dpaText');
-  const { POLICY_CONTENTS } = await import('@/components/PolicyModal');
-  const { default: Terms } = await import('@/components/legal/TermsContent');
-  const { default: Refund } = await import('@/components/legal/RefundContent');
-  const { default: Privacy } = await import('@/components/legal/PrivacyContent');
-  const out = {
-    businessInfo: BUSINESS_INFO,
-    policies: POLICY_CONTENTS,
-    dpa: DPA_TEXT,
-    html: {
-      TermsContent: renderToStaticMarkup(createElement(Terms)),
-      RefundContent: renderToStaticMarkup(createElement(Refund)),
-      PrivacyContent: renderToStaticMarkup(createElement(Privacy)),
-    },
-  };
-  writeFileSync(
-    fileURLToPath(new URL('./fixtures/defaultDocuments.json', import.meta.url)),
-    JSON.stringify(out) + '\n',
-  );
-  expect(Object.keys(out)).toEqual(['businessInfo', 'policies', 'dpa', 'html']);
-});
-```
-
-3. `npx vitest run src/lib/legal/__tests__/regen.tmp.test.ts` 를 한 번만 돌린다(포그라운드).
-4. 전후 차이 확인용 일회용 스크립트 `.tmp-fixture-diff.mjs`(저장소 루트)를 아래 그대로 만들고 `node .tmp-fixture-diff.mjs` 를 돌려 출력 전체를 REPORT.md 의 "스냅샷 전후 차이" 절에 붙인다(HEAD 는 아직 커밋 전이라 base c7706f73 이다):
-
-```js
-import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-
-const P = 'src/lib/legal/__tests__/fixtures/defaultDocuments.json';
-const oldJ = JSON.parse(execSync(`git show HEAD:${P}`, { maxBuffer: 1 << 28 }).toString('utf8'));
-const newJ = JSON.parse(readFileSync(P, 'utf8'));
-const flat = (o, p = '') => Object.entries(o).flatMap(([k, v]) =>
-  typeof v === 'object' && v !== null ? flat(v, `${p}${k}.`) : [[`${p}${k}`, String(v)]]);
-const oldMap = new Map(flat(oldJ));
-const newMap = new Map(flat(newJ));
-const parts = (s) => new Set(s.split(/\n|></));
-for (const [key, oldVal] of oldMap) {
-  const newVal = newMap.get(key);
-  if (newVal === undefined) { console.log(`[삭제된 키] ${key}`); continue; }
-  if (newVal === oldVal) continue;
-  const a = parts(oldVal);
-  const b = parts(newVal);
-  for (const x of a) if (!b.has(x)) console.log(`${key}\n  - ${x}`);
-  for (const x of b) if (!a.has(x)) console.log(`${key}\n  + ${x}`);
-}
-for (const key of newMap.keys()) if (!oldMap.has(key)) console.log(`[새 키] ${key}`);
-```
-
-5. 재생성 결과를 검사한다 — 모두 맞아야 한다:
-   - `node -e "const s=require('fs').readFileSync('src/lib/legal/__tests__/fixtures/defaultDocuments.json','utf8');const c=(m)=>s.split(m).length-1;console.log(c('010-9275-9991'),c('010-5635-7776'),c('eorldjq2000@gmail.com'),c('codingbuilder@cobil.kr'),c('고객센터 운영시간: 평일 10시~17시'),JSON.stringify(JSON.parse(s))+'\n'===s)"` 의 출력이 `0 0 0 10 1 true` 이다(옛 값 0건, 새 이메일은 옛 이메일 자리 10곳 그대로 10건, 환불 페이지의 운영시간 줄 1건, 한 줄 JSON 형식 유지).
-   - `.tmp-fixture-diff.mjs` 출력에서 사라진 문자열은 `eorldjq2000@gmail.com`·`010-9275-9991`·`010-5635-7776`·`고객센터: 010-9275-9991 (평일 10시~17시)`·`- 연락처: 010-5635-7776` 이 들어 있는 조각뿐이고, 새로 생긴 문자열은 `codingbuilder@cobil.kr`·`고객센터 운영시간: 평일 10시~17시` 가 들어 있는 조각뿐이다. 그 밖의 조각이 차이에 나오면 코드를 고치지 말고 그 조각을 REPORT.md 에 적고 멈춘다.
-6. `src/lib/legal/__tests__/regen.tmp.test.ts` 와 `.tmp-fixture-diff.mjs` 를 지운다(`git status` 에 둘 다 없어야 한다). 둘 다 커밋하지 않는다.
-
-### §8 검증·커밋·보고서
-
-- verify 를 포그라운드로 돌려 전부 exit 0 인지 본다. §1 의 새 시험 전체와 §6 에서 고친 시험 6개 파일, `src/components/seo/__tests__/JsonLd.ui.test.tsx`·paymentStatement·pgr55 UI 시험이 그대로 통과해야 한다.
-- 커밋 1개: 지운 일회용 파일 두 개를 뺀 owns 의 소스·시험·번역·스냅샷 파일 28개(REPORT.md 제외)를 `git add` 한 뒤 아래 줄로 커밋한다.
-
-git commit -m "PGR139-CONTACT: 공개 전화 삭제, 공개 이메일 codingbuilder@cobil.kr 로 통일"
-
-- `REPORT.md`(커밋하지 않는다): ① §1 에서 고치기 전에 실패한 시험 이름 전체 ② §7 "스냅샷 전후 차이" 절(.tmp-fixture-diff.mjs 출력 전체) ③ verify 출력 마지막 30줄 ④ 바꾼 줄 수(`git show --stat HEAD` 한 줄 요약).
-
-## 허용
-
-- §1 새 시험 파일 만들기, §2~§6 에 적은 줄만 바꾸기, §7 일회용 파일 2개 만들기·실행·삭제와 defaultDocuments.json 덮어쓰기, §8 커밋 1개와 REPORT.md 작성.
-- 시험 기대값 변경은 §6 에 적은 줄 한정이다. 이것은 사장님 결정(11-19)으로 명세가 바뀐 것이라 허용한다.
+REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
 
 ## 금지
 
-- src/app/api/auth/recover-account/route.ts:84 (`userEmail === "eorldjq2000@gmail.com"`, 마스터 관리자 권한 확인용이라 공개 연락처가 아니다)는 건드리지 마라.
-- docs/legal/DPA_v1_source.md:17·:263, apps/admin 아래 전부(apps/admin/src/components/FAQChatbot.tsx:68 의 옛 이메일 포함, COBIL-admin 폐기 예정), .agents/rules/common-harness.md:41, scripts/git_push.js·scripts/git_push_quick.js·fix_bat.js 의 깃 계정 이메일, .github/dependabot.yml, 저장소 루트의 옛 PGR24-WL1 보고서 파일은 건드리지 마라.
-- 입력 예시 키 `예: 02-1234-5678`(번역 5개 파일)과 ClientAddForm 의 placeholder, `02-1234-5678` 같은 일반 전화 파싱 샘플 시험(src/lib/security/maskSensitiveText.test.ts:60 등)은 바꾸지 마라.
-- src/lib/legal/dpaText.ts·src/lib/legal/businessInfo.ts·src/lib/legal/policyVersions.ts 는 고치지 마라(dpaText 는 legal.ts 값을 따라가고, 버전 날짜는 open 의 사장님 결정 사항이다).
-- src/components/seo/JsonLd.tsx 의 DB 가격 읽기(`data?.priceCore`)를 지우지 마라. 가격 동작은 그대로여야 한다.
-- 번역 키 `전화:`·`landing2.footer.hours_label`·`운영시간:`·`고객센터:` 는 지우지 마라. §5 에 적은 줄 밖의 번역 줄은 건드리지 마라.
-- 기존 시험 단언 삭제·완화·skip 금지. §6 에 적은 줄만 바꾸고, 부정 단언(없어야 한다는 단언 — legalPages.test.ts:42·legalTranslations.test.ts:45·sellerConfig.test.ts:56)은 그대로 두며, 시험 시간 제한 변경 금지. 새 시험 `businessInfo.contact.test.ts` 의 단언을 지우거나 FILES 에서 파일을 빼지 마라.
-- 기능 삭제로 시험을 통과시키지 마라: 이메일 줄·운영시간 줄·가격 읽기·`BUSINESS_INFO` 렌더 줄은 지우지 않는다. 지우는 것은 §2~§4 에 적은 전화 줄뿐이다.
-- 운영 환경변수(NEXT_PUBLIC_SELLER_*·NEXT_PUBLIC_BRAND_*)를 .env 파일에 쓰거나 읽지 마라. 시크릿 값은 읽지도 적지도 않는다.
-- defaultDocuments.json 을 손으로 고치지 마라(§7 의 일회용 시험으로만 만든다). 일회용 파일 2개는 커밋하지 마라.
-- `--no-verify` 금지, 백그라운드 실행 금지.
+- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
+- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
+- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
+- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
+- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
+- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
+- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
