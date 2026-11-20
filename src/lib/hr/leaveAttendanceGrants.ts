@@ -1,7 +1,6 @@
 import {
   addDaysCivil,
   addMonthsCivil,
-  computeAllLeaveGrants,
   computeLeaveGrants,
   parseDateParts,
   type LeaveGrant,
@@ -14,6 +13,7 @@ import {
   proportionalHours,
   tallyAttendance,
   type AttendanceInput,
+  type AttendanceTally,
 } from './leaveAttendanceRate';
 
 export interface LeaveAttendanceOptions {
@@ -21,6 +21,29 @@ export interface LeaveAttendanceOptions {
   today: string;
   effectiveFrom?: string;
 }
+
+/** 0 부여의 까닭(leave-attendance-80 SPEC §9). 부여가 있으면 null */
+export type GrantZeroReason = 'NO_WORKDAYS' | 'MONTH_NOT_PERFECT' | 'BELOW_80_NO_PERFECT_MONTH';
+
+/** 부여 하나의 판정. source 는 판정 전 법정 부여, grant 는 판정 뒤(null 이면 0 부여). judged=false 면 grant 는 source 그대로 */
+export interface GrantJudgement {
+  source: LeaveGrant;
+  grant: LeaveGrant | null;
+  judged: boolean;
+  periodStart: string | null;
+  tally: AttendanceTally | null;
+  perfectMonths: number | null;
+  reason: GrantZeroReason | null;
+}
+
+/** 시행일 당일·이후 부여만 판정한다. FISCAL 비례분은 판정하지 않는다(설계 §6) */
+export function isJudgedGrant(g: LeaveGrant, effectiveFrom: string): boolean {
+  return g.grantDate >= effectiveFrom && g.basis !== 'FISCAL_PRORATED';
+}
+
+const unjudged = (g: LeaveGrant): GrantJudgement => ({
+  source: g, grant: g, judged: false, periodStart: null, tally: null, perfectMonths: null, reason: null,
+});
 
 function countPerfectMonths(
   input: AttendanceInput,
@@ -37,70 +60,96 @@ function countPerfectMonths(
   return count;
 }
 
-function resolveGrant(
+/** 연차 부여의 판정 기간 시작과 개근을 셀 달(입사 기준 k번째 달). 맞는 기간이 없으면 null */
+function annualPeriod(g: LeaveGrant, joinDate: string): { start: string; months: number[] } | null {
+  const months: number[] = [];
+  if (g.basis === 'ANNIVERSARY') {
+    for (let n = 1; n <= 200; n++) {
+      if (addMonthsCivil(joinDate, n * 12) !== g.grantDate) continue;
+      for (let k = Math.max(12, 12 * (n - 1) + 1); k <= 12 * n; k++) months.push(k);
+      return { start: addMonthsCivil(joinDate, (n - 1) * 12), months };
+    }
+    return null;
+  }
+  if (g.basis === 'FISCAL_ANNUAL') {
+    const start = `${parseDateParts(g.grantDate).y - 1}-01-01`;
+    for (let k = 12; ; k++) {
+      const last = addDaysCivil(addMonthsCivil(joinDate, k), -1);
+      if (last >= g.grantDate) break;
+      if (last >= start) months.push(k);
+    }
+    return { start, months };
+  }
+  return null;
+}
+
+function judgeOne(
   g: LeaveGrant,
   joinDate: string,
   input: AttendanceInput,
   today: string,
   eff: string,
-): LeaveGrant | null {
-  if (g.grantDate < eff || g.basis === 'FISCAL_PRORATED') return g;
+): GrantJudgement {
+  if (!isJudgedGrant(g, eff)) return unjudged(g);
 
   if (g.basis === 'MONTHLY_ACCRUAL') {
     for (let k = 1; k <= 11; k++) {
-      if (addMonthsCivil(joinDate, k) === g.grantDate) {
-        const t = tallyAttendance(input, addMonthsCivil(joinDate, k - 1), g.grantDate, today);
-        if (!isPerfectMonth(t)) return null;
-        return t.projected ? { ...g, projected: true } : g;
+      if (addMonthsCivil(joinDate, k) !== g.grantDate) continue;
+      const periodStart = addMonthsCivil(joinDate, k - 1);
+      const tally = tallyAttendance(input, periodStart, g.grantDate, today);
+      const base = { source: g, judged: true, periodStart, tally };
+      if (!isPerfectMonth(tally)) {
+        return { ...base, grant: null, perfectMonths: 0, reason: tally.workdays === 0 ? 'NO_WORKDAYS' : 'MONTH_NOT_PERFECT' };
       }
+      return { ...base, grant: tally.projected ? { ...g, projected: true } : g, perfectMonths: 1, reason: null };
     }
-    return g;
+    return unjudged(g);
   }
 
-  let pStart = '';
-  const candidateMonths: number[] = [];
+  const period = annualPeriod(g, joinDate);
+  if (!period) return unjudged(g);
+  const tally = tallyAttendance(input, period.start, g.grantDate, today);
+  const base = { source: g, judged: true, periodStart: period.start, tally };
+  const pj = tally.projected ? { projected: true } : {};
+  const rate = judgeRate(tally);
 
-  if (g.basis === 'ANNIVERSARY') {
-    for (let n = 1; n <= 200; n++) {
-      if (addMonthsCivil(joinDate, n * 12) === g.grantDate) {
-        pStart = addMonthsCivil(joinDate, (n - 1) * 12);
-        const fromK = Math.max(12, 12 * (n - 1) + 1);
-        for (let k = fromK; k <= 12 * n; k++) candidateMonths.push(k);
-        break;
-      }
-    }
-  } else if (g.basis === 'FISCAL_ANNUAL') {
-    const { y } = parseDateParts(g.grantDate);
-    pStart = `${y - 1}-01-01`;
-    for (let k = 12; ; k++) {
-      const last = addDaysCivil(addMonthsCivil(joinDate, k), -1);
-      if (last >= g.grantDate) break;
-      if (last >= pStart) candidateMonths.push(k);
-    }
-  }
-
-  const t = tallyAttendance(input, pStart, g.grantDate, today);
-  const r = judgeRate(t);
-  const pj = t.projected ? { projected: true } : {};
-
-  if (r.reason === 'NO_WORKDAYS') return null;
-  if (r.passed) {
+  if (rate.reason === 'NO_WORKDAYS') return { ...base, grant: null, perfectMonths: null, reason: 'NO_WORKDAYS' };
+  if (rate.passed) {
     const full = g.days * 8;
-    const h = proportionalHours(full, t);
-    if (h < full) return { ...g, days: Math.ceil(h / 8), hours: h, ...pj };
-    return { ...g, ...pj };
+    const h = proportionalHours(full, tally);
+    const grant = h < full ? { ...g, days: Math.ceil(h / 8), hours: h, ...pj } : { ...g, ...pj };
+    return { ...base, grant, perfectMonths: null, reason: null };
   }
 
-  const c = countPerfectMonths(input, today, joinDate, candidateMonths);
-  if (c <= 0) return null;
+  const c = countPerfectMonths(input, today, joinDate, period.months);
+  if (c <= 0) return { ...base, grant: null, perfectMonths: 0, reason: 'BELOW_80_NO_PERFECT_MONTH' };
   return {
-    bucket: 'ANNUAL',
-    days: c,
-    grantDate: g.grantDate,
-    expireDate: g.expireDate,
-    basis: 'LOW_ATTENDANCE_MONTHLY',
-    ...pj,
+    ...base,
+    grant: {
+      bucket: 'ANNUAL',
+      days: c,
+      grantDate: g.grantDate,
+      expireDate: g.expireDate,
+      basis: 'LOW_ATTENDANCE_MONTHLY',
+      ...pj,
+    },
+    perfectMonths: c,
+    reason: null,
   };
+}
+
+/** asOf 에 유효한 부여마다 판정 결과(판정 밖 부여는 judged=false). 판정은 날짜를 바꾸지 않아 asOf 거르기 뒤에 해도 같다 */
+export function judgeLeaveGrants(p: {
+  joinDate: string | null;
+  asOf: string;
+  mode: LeaveMode;
+  attendance: LeaveAttendanceOptions;
+}): GrantJudgement[] {
+  const { joinDate } = p;
+  if (!joinDate) return [];
+  const { input, today, effectiveFrom } = p.attendance;
+  const eff = effectiveFrom ?? LEAVE_ATTENDANCE_EFFECTIVE_FROM;
+  return computeLeaveGrants(p).map((g) => judgeOne(g, joinDate, input, today, eff));
 }
 
 export function computeLeaveGrantsWithAttendance(p: {
@@ -110,15 +159,5 @@ export function computeLeaveGrantsWithAttendance(p: {
   attendance?: LeaveAttendanceOptions;
 }): LeaveGrant[] {
   if (!p.attendance) return computeLeaveGrants(p);
-  const { input, today, effectiveFrom } = p.attendance;
-  const eff = effectiveFrom ?? LEAVE_ATTENDANCE_EFFECTIVE_FROM;
-  const all = computeAllLeaveGrants(p);
-  if (!p.joinDate || all.length === 0) return [];
-
-  const resolved: LeaveGrant[] = [];
-  for (const g of all) {
-    const next = resolveGrant(g, p.joinDate, input, today, eff);
-    if (next) resolved.push(next);
-  }
-  return resolved.filter((g) => g.grantDate <= p.asOf && p.asOf <= g.expireDate);
+  return judgeLeaveGrants({ ...p, attendance: p.attendance }).flatMap((j) => (j.grant ? [j.grant] : []));
 }

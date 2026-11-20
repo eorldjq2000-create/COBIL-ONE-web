@@ -1,5 +1,5 @@
 import { addDaysCivil, addMonthsCivil, type LeaveGrant, type LeaveMode } from '@/lib/hr/leaveEntitlement';
-import { computeLeaveGrantsWithAttendance } from '@/lib/hr/leaveAttendanceGrants';
+import { computeLeaveGrantsWithAttendance, type LeaveAttendanceOptions } from '@/lib/hr/leaveAttendanceGrants';
 
 export interface GrantEmployee {
   hired_on: string;
@@ -15,9 +15,9 @@ export function grantHours(g: LeaveGrant): number {
   return g.hours ?? g.days * 8;
 }
 
-/** asOf 에 유효한 부여 중 마지막 재직일 뒤 부여를 뺀 것(SPEC §2 ②). 출근율 판정을 켤 때 attendance 인자는 여기서만 넘긴다 */
-export function employeeGrants(emp: GrantEmployee, mode: LeaveMode, asOf: string): LeaveGrant[] {
-  return computeLeaveGrantsWithAttendance({ joinDate: emp.hired_on, asOf, mode })
+/** asOf 에 유효한 부여 중 마지막 재직일 뒤 부여를 뺀 것(SPEC §2 ②). attendance 를 주면 시행일 당일·이후 부여를 출근율로 판정한다 */
+export function employeeGrants(emp: GrantEmployee, mode: LeaveMode, asOf: string, attendance?: LeaveAttendanceOptions): LeaveGrant[] {
+  return computeLeaveGrantsWithAttendance({ joinDate: emp.hired_on, asOf, mode, attendance })
     .filter((g) => emp.last_day === null || g.grantDate <= emp.last_day);
 }
 

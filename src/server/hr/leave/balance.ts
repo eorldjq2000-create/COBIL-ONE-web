@@ -1,7 +1,10 @@
 import type { PoolClient } from 'pg';
+import { isJudgedGrant } from '@/lib/hr/leaveAttendanceGrants';
+import { LEAVE_ATTENDANCE_EFFECTIVE_FROM } from '@/lib/hr/leaveAttendanceRate';
 import type { LeaveBucket, LeaveMode } from '@/lib/hr/leaveEntitlement';
 import { isRequestableLeaveType, normalizeLeaveType } from '@/lib/hr/leaveTypes';
 import { HttpError } from '@/server/http/errors';
+import { attendanceRange, type HolidayFetcher, readEmployeeAttendance } from './attendanceInput';
 import { type LastDaySource, readLeaveEmployees, withCompanyWide } from './employees';
 import { employeeGrants, grantHours, type LeaveWindow, leaveWindows } from './grants';
 import { readLeaveSettings } from './settings';
@@ -23,6 +26,8 @@ export interface LeaveBalance {
 }
 
 export interface PolicyView { id: string; code: string; name: string; accrual: string | null }
+/** 시험만 바꾼다: 시행일(기본 leaveAttendanceRate.ts:7)과 공휴일 조회 */
+export interface JudgeOptions { effectiveFrom?: string; holidays?: HolidayFetcher }
 
 interface LedgerRow { leave_policy_id: string; event_type: string; units: number; event_date: string }
 interface CheckRow { leave_policy_id: string; basis: string; grant_date: string; expire_date: string; granted_hours: number }
@@ -36,6 +41,7 @@ export async function readLeaveBalance(
   employeeId: string,
   asOf: string,
   today: string,
+  opts: JudgeOptions = {},
 ): Promise<LeaveBalance> {
   const visible = await readLeaveEmployees(client, companyId, { employeeId });
   if (visible.length === 0) throw new HttpError(404, 'EMPLOYEE_NOT_FOUND', '직원 정보를 찾을 수 없습니다');
@@ -79,8 +85,15 @@ export async function readLeaveBalance(
       [companyId, employeeId, ids],
     )).rows;
 
-    const computed = employeeGrants(emp, settings.mode, asOf);
-    const windows = leaveWindows(emp.hired_on, computed, asOf);
+    const sources = employeeGrants(emp, settings.mode, asOf);
+    const eff = opts.effectiveFrom ?? LEAVE_ATTENDANCE_EFFECTIVE_FROM;
+    let computed = sources;
+    if (sources.some((g) => isJudgedGrant(g, eff))) {
+      const att = await readEmployeeAttendance(client, companyId, employeeId, attendanceRange(asOf), settings.basis_history, opts.holidays);
+      computed = employeeGrants(emp, settings.mode, asOf, { input: att.input, today, effectiveFrom: eff });
+    }
+    // 창은 판정 전 부여로 정한다(판정이 0 이어도 기간은 남는다)
+    const windows = leaveWindows(emp.hired_on, sources, asOf);
     const grants: GrantView[] = [];
 
     const buildBucket = (bucket: LeaveBucket, policyId: string, win: LeaveWindow | null): BucketBalance => {
