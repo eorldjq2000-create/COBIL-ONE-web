@@ -6,10 +6,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useApiClient } from '@/lib/apiClient';
 import { hasPermission } from '@/utils/permissions';
-import { bulkConfirm } from './journalBulk.logic';
+import { bulkConfirm, describeFailures } from './journalBulk.logic';
 
 interface JournalBulkConfirmButtonProps {
-  entries: { id: string; status?: string }[];
+  entries: { id: string; status?: string; row_version?: string }[];
   visible: boolean;
   onDone: () => void | Promise<void>;
 }
@@ -30,7 +30,7 @@ export function JournalBulkConfirmButton({
   }
 
   const pendingEntries = entries.filter(
-    (e) => e.status === 'DRAFT' || e.status === 'PENDING'
+    (e) => (e.status === 'DRAFT' || e.status === 'PENDING') && typeof e.row_version === 'string'
   );
   const n = pendingEntries.length;
   if (n === 0) {
@@ -49,12 +49,12 @@ export function JournalBulkConfirmButton({
 
     setIsProcessing(true);
     try {
-      const ids = pendingEntries.map((e) => e.id);
-      const result = await bulkConfirm(ids, async (chunk) => {
-        const res = await apiFetch('/api/finance/journal/status', {
+      const items = pendingEntries.map((e) => ({ id: e.id, row_version: e.row_version as string }));
+      const result = await bulkConfirm(items, async (chunk) => {
+        const res = await apiFetch('/api/v2/journal-entries/bulk-confirm', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ids: chunk, status: 'POSTED' }),
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+          body: JSON.stringify({ items: chunk }),
         });
         let body: any = null;
         try {
@@ -71,6 +71,9 @@ export function JournalBulkConfirmButton({
       ];
       if (result.unbalanced.length > 0) {
         summaryParts.push(`차대 불일치로 제외 ${result.unbalanced.length}건`);
+      }
+      if (result.failed.length > 0) {
+        summaryParts.push(`확정 못 함 ${result.failed.length}건(${describeFailures(result.failed)})`);
       }
       toast.success(summaryParts.join(', '));
 
