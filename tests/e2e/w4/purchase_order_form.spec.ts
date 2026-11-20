@@ -45,6 +45,10 @@ async function setupRoutes(page: Page, ntsStatus = 200) {
     if (!await guard(r, 'GET')) return;
     await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) });
   });
+  await page.route('**/api/v2/r/price-rules*', async (r) => {
+    if (!await guard(r, 'GET')) return;
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) });
+  });
   await page.route('**/api/external-apis/nts', async (r) => {
     if (ntsStatus !== 200) {
       await r.fulfill({ status: ntsStatus, contentType: 'application/json', body: JSON.stringify({ error: 'NTS_FAIL' }) });
