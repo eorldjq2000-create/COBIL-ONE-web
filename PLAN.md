@@ -1,117 +1,258 @@
 ---
-intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
+intent: "PGR138-DELEGATE: 대결 위임과 부서장 지정이 회원 id(member.id) 대신 로그인 사용자 id·직원 id 를 보내 서버 결재 판정과 맞지 않는 것을 고친다. 대결 위임은 서버가 위임자(delegator_id)를 요청자 회원 id 로 덮어써 남의 이름으로 위임을 만드는 위조도 막는다"
 risk: medium
-base: "13f9623d"
+base: c7706f73
+bundle: "대결 위임·부서장 두 화면을 한 계약에 묶었다 — 같은 원인(직원 id→회원 id)이고, 진행 중 PGR137 은 이 파일들을 금지 목록에 두어 겹치지 않는다"
 owns:
-  - src/lib/portal/client/portalApi.ts
-  - src/lib/portal/client/portalApiDocs.ts
-  - src/lib/portal/client/types.ts
-  - src/app/[lang]/portal/shipments/page.tsx
-  - src/app/[lang]/portal/invoices/page.tsx
-  - src/app/[lang]/portal/orders/page.tsx
-  - src/lib/portal/client/portalApi.test.ts
-  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
-  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
-  - REPORT_PGR95-PORTALV2.md
-owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
+  - src/server/resources/types.ts
+  - src/app/api/v2/r/[resource]/route.ts
+  - src/server/resources/domains/hr_approval_appr.ts
+  - src/hooks/approval/useProxyDelegations.ts
+  - src/components/approval/ProxyDelegationModal.tsx
+  - src/components/staff/departments/DepartmentFormModal.tsx
+  - src/components/staff/DepartmentManagementSection.tsx
+  - src/components/approval/__tests__/w4ApprovalDelegations.ui.test.tsx
+  - src/components/staff/__tests__/pgr138_departmentHead.ui.test.tsx
+  - tests/pg/pgr138_delegation_self.test.ts
+  - REPORT.md
+owns_source: "클로드 확인(c7706f73, 11-20). 서버 결재 대결 판정 src/server/engines/approval/delegation.ts:23~31 은 approval_delegation.delegator_id·delegate_id 를 회원 id 로 비교한다(inbox.ts:22 도 같다). 테이블 db/migrations/0001_init.sql:2353~2362 는 두 열에 외래키가 없어 아무 uuid 나 저장된다. 서버 자원 src/server/resources/domains/hr_approval_appr.ts:128~150 은 delegator_id 를 클라이언트 값 그대로 받는다. 공통 생성 라우트 src/app/api/v2/r/[resource]/route.ts:145~149 는 beforeInsert(row) 만 있고 ctx 가 없다. 클라이언트 src/hooks/approval/useProxyDelegations.ts:104 는 위임자로 appUser.uid(로그인 사용자 id, fromMeProfile.ts:16)를, src/components/approval/ProxyDelegationModal.tsx:42·47·48 은 대리인으로 staff.uid(직원 id, src/hooks/useStaffManagement.ts:79)를 보낸다. 직원 목록은 회원 id 를 member_id 로 이미 갖고 있다(useStaffManagement.ts:92, src/hooks/staff-management/types.ts:19). appUser.member_id 는 회원 id 다(src/contexts/auth/types.ts:41). 부서장: src/components/staff/departments/DepartmentFormModal.tsx:88 option value 가 member.uid(직원 id)이고 useDepartmentActions.ts:49·80 이 그 값을 head_member_id 로 보낸다(서버 approval/helpers.ts:77~78 이 결재자 회원 id 로 씀). 화면 이름 표시 DepartmentManagementSection.tsx:90~94 getStaffName 은 staff.uid 로만 찾고, 부서장(head_member_id=회원 id)과 담당 임원(executive_uid=직원 id, 서버 저장 안 됨, DepartmentList.tsx:65·66)이 같은 함수를 쓴다"
 tests_checked:
-  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
+  - "src/components/approval/__tests__/w4ApprovalDelegations.ui.test.tsx:8~13 mockAppUser·:27~29 mockStaff 에 member_id 가 없다 — §1-2 에서 넣는다(기존 단언은 그대로)"
+  - "src/components/staff/__tests__/dept_row_version.ui.test.tsx:38 은 headUid '' → head_member_id null 을 본다 — useDepartmentActions.ts 를 고치지 않으므로 그대로 통과해야 한다"
+  - "src/components/staff/__tests__/staffManagement.ui.test.tsx:145~177 은 부서 삭제만 본다 — 그대로 통과해야 한다"
+  - "공통 생성 라우트를 쓰는 pg 시험 tests/pg/pgr124_patch_row_version_string.test.ts·tests/pg/pgr106_member_access.test.ts, 위임 판정 tests/pg/w4_a_delegation.test.ts·tests/pg/pgr7_approval_flow.test.ts, 자원 등록 검사 tests/pg/pgr3_0_registry.test.ts·tests/pg/pgr3_7_registry.test.ts·tests/pg/pgr3_8_registry.test.ts — 전부 verify 에 넣었다"
+verify: npx tsc --noEmit -p . && npx vitest run -c vitest.pg.config.mts tests/pg/pgr138_delegation_self.test.ts tests/pg/w4_a_delegation.test.ts tests/pg/pgr7_approval_flow.test.ts tests/pg/pgr124_patch_row_version_string.test.ts tests/pg/pgr106_member_access.test.ts tests/pg/pgr3_0_registry.test.ts tests/pg/pgr3_7_registry.test.ts tests/pg/pgr3_8_registry.test.ts && npx vitest run -c vitest.ui.config.mts src/components/approval/__tests__/w4ApprovalDelegations.ui.test.tsx src/components/staff/__tests__ && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/error-leak-guard.mjs && npm run lint
 attempt: 1
+prior_failure:
+  - none
 open:
   - none
 ---
 
-# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
-
-## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
-
-- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
-- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
-- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
-- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
-- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
-  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
-  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
-  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
-  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
-- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
-- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
-- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
-- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
+# PGR138-DELEGATE — 대결 위임·부서장을 회원 id 로
 
 ## 할 일
 
-### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+### §1 실패하는 시험 먼저 (세 파일)
 
-머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
+#### §1-1 새 파일 `tests/pg/pgr138_delegation_self.test.ts` — 아래 그대로
 
-- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
-- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
-- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
-- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
-- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
-- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
+```ts
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Client } from 'pg';
+import { initTestDb, cleanupTestDb, createTestToken, makeReq, adminConfig, TestEnv } from './fixtures/pgr3_0_fixture';
+import { POST as createResource } from '../../src/app/api/v2/r/[resource]/route';
 
-### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
+// PGR138: 대결 위임의 위임자는 요청자 본인(회원 id)이다. 서버 판정(delegation.ts)이 회원 id 로 비교하므로
+// 클라이언트가 로그인 사용자 id 나 남의 회원 id 를 보내도 서버가 요청자 회원 id 로 덮어쓴다.
+describe('PGR138 대결 위임 위임자는 서버가 정한다', () => {
+  let env: TestEnv;
+  let token: string;
+  let db: Client;
+  const create = (delegator_id: string, delegate_id: string) =>
+    createResource(
+      makeReq({
+        method: 'POST', url: '/api/v2/r/approval-delegations', token, companyId: env.seed.companyAId,
+        body: {
+          delegator_id, delegate_id,
+          starts_at: '2026-11-20T00:00:00.000Z', ends_at: '2026-11-27T23:59:59.999Z',
+          resource_filter: { reason: '출장' },
+        },
+      }),
+      { params: Promise.resolve({ resource: 'approval-delegations' }) }
+    );
+  const stored = async (id: string) =>
+    (await db.query('SELECT delegator_id, delegate_id FROM app.approval_delegation WHERE id = $1', [id])).rows[0];
 
-- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
-- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
-- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
-- 바로 아래에 페이지 URL 도우미를 둔다:
-  ```ts
-  export const PORTAL_PAGE_SIZE = 20;
-  export function portalPageUrl(base: string, page: number): string {
-    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
-  }
-  ```
-  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
+  beforeAll(async () => {
+    env = await initTestDb('pgr138_dlg');
+    token = await createTestToken(env.seed.userAId);
+    db = new Client({ ...adminConfig, database: env.testDbName });
+    await db.connect();
+  }, 120_000);
+  afterAll(async () => {
+    await db?.end().catch(() => {});
+    await cleanupTestDb(env?.testDbName);
+  });
 
-### §2 주문 도우미 — portalApi.ts:138-157
+  it('1. 로그인 사용자 id 를 위임자로 보내도 요청자 회원 id 로 저장된다', async () => {
+    const res = await create(env.seed.userAId, env.seed.memberNoPermId);
+    expect(res.status).toBe(201);
+    const row = await stored((await res.json()).id);
+    expect(row.delegator_id).toBe(env.seed.memberAId);
+  });
 
-- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
-- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
+  it('2. 남의 회원 id 를 위임자로 보내도 요청자 회원 id 로 저장된다(위조 차단)', async () => {
+    const res = await create(env.seed.memberNoPermId, env.seed.memberAId);
+    expect(res.status).toBe(201);
+    const row = await stored((await res.json()).id);
+    expect(row.delegator_id).toBe(env.seed.memberAId);
+  });
 
-### §3 옛 경로 도우미 v2 로
+  it('3. 대리인(delegate_id)은 보낸 값 그대로 저장된다', async () => {
+    const res = await create(env.seed.memberAId, env.seed.memberNoPermId);
+    expect(res.status).toBe(201);
+    const row = await stored((await res.json()).id);
+    expect(row.delegate_id).toBe(env.seed.memberNoPermId);
+  });
+});
+```
 
-- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
-- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
+먼저 이 시험만 돌린다. 1·2번이 `delegator_id` 값 차이로 실패하고 3번은 통과해야 한다. 1·2·3번 중 하나라도 201 이 아니면(403·400·500) 코드를 고치지 말고 그 상태 코드와 응답 본문을 REPORT.md 에 적고 멈춘다.
 
-### §4 타입 — src/lib/portal/client/types.ts
+#### §1-2 `src/components/approval/__tests__/w4ApprovalDelegations.ui.test.tsx` — 목에 회원 id 넣고 시험 2개 추가
 
-- :60 `as_of: string;` → `as_of?: string;`
-- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
+- `:8~13` mockAppUser 에 `member_id: '33333333-3333-4333-8333-333333333333',` 한 줄을 `uid` 줄 바로 아래에 넣는다.
+- `:28` mockStaff 첫 항목에 `member_id: '44444444-4444-4444-8444-444444444444',` 를 `uid` 바로 뒤에 넣는다. 그리고 그 아래에 회원 id 가 없는 둘째 항목을 넣는다:
+  `{ uid: '55555555-5555-4555-8555-555555555555', user_name: '회원없는 직원', rank: '사원', branch: '본사', is_approved: true, member_id: null },`
+- `:44` activeRow 의 `delegator_id` 를 `'33333333-3333-4333-8333-333333333333'`, `:45` `delegate_id` 를 `'44444444-4444-4444-8444-444444444444'` 로 바꾼다(서버가 돌려주는 값은 회원 id 다).
+- 기존 `it(...)` 3개의 단언은 한 글자도 바꾸지 않는다.
+- 마지막 `it(...)`(:156~179) 뒤, `describe` 를 닫는 `});` 앞에 아래 두 시험을 넣는다:
 
-### §5 세 화면 — 같은 모양으로 바꾼다
+```tsx
+  it('PGR138: 위임자를 지정하지 않으면 로그인 회원 id 를 delegator_id 로 보낸다', async () => {
+    const { result } = renderHook(() => useProxyDelegations());
+    await act(async () => {
+      await result.current.createDelegation({
+        proxy_uid: '44444444-4444-4444-8444-444444444444',
+        start_date: '2026-11-10',
+        end_date: '2026-11-17',
+      });
+    });
+    const post = fetchMock.mock.calls.find(([, init]) => (init?.method || '').toUpperCase() === 'POST');
+    const body = JSON.parse(String(post?.[1]?.body || '{}'));
+    expect(body.delegator_id).toBe('33333333-3333-4333-8333-333333333333');
+    expect(body.delegate_id).toBe('44444444-4444-4444-8444-444444444444');
+  });
 
-각 화면에서:
-- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
-- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
-- 첫 로드 `useEffect` 는 `loadX(0)`.
-- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
-- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
-- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
-- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
-- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
+  it('PGR138: 모달은 대리인의 회원 id 를 보내고 회원 id 없는 직원은 후보에서 뺀다', async () => {
+    render(<ProxyDelegationModal isOpen={true} onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText('대리인 동료')).toBeDefined());
+    const select = screen.getByRole('combobox') as HTMLSelectElement;
+    const values = Array.from(select.options).map((o) => o.value);
+    expect(values).toEqual(['44444444-4444-4444-8444-444444444444']);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '위임 등록' }));
+    });
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find(([, init]) => (init?.method || '').toUpperCase() === 'POST');
+      expect(post).toBeDefined();
+      const body = JSON.parse(String(post?.[1]?.body || '{}'));
+      expect(body.delegate_id).toBe('44444444-4444-4444-8444-444444444444');
+      expect(body.delegator_id).toBe('33333333-3333-4333-8333-333333333333');
+    });
+  });
+```
 
-### §6 기존 시험 입력 맞추기
+#### §1-3 새 파일 `src/components/staff/__tests__/pgr138_departmentHead.ui.test.tsx` — 아래 그대로
 
-- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
-- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
-- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
-- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
-- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
+```tsx
+// @vitest-environment jsdom
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { DepartmentFormModal } from '@/components/staff/departments/DepartmentFormModal';
 
-### §7 보고서·커밋
+afterEach(() => cleanup());
 
-REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
+const staff = [
+  { uid: 'emp-1', member_id: 'mem-1', user_name: '김부장', email: 'a@x.test', role: 'staff', rank: '부장', branch: '본사' },
+  { uid: 'emp-2', member_id: null, user_name: '박사원', email: 'b@x.test', role: 'user', rank: '사원', branch: '본사' },
+] as any[];
+
+const renderForm = () =>
+  render(
+    <DepartmentFormModal
+      appUser={{ role: 'master', branch: '본사' }}
+      companyBranches={['본사']}
+      department={null}
+      formValues={{ branch: '본사', deptName: '', headUid: '', executiveUid: '', allowedModules: [] }}
+      isBranchManager={false}
+      isSubmitting={false}
+      mode="create"
+      onChange={vi.fn()}
+      onClose={vi.fn()}
+      onSubmit={vi.fn()}
+      onToggleModule={vi.fn()}
+      staff={staff}
+      t={(k: string) => k}
+    />
+  );
+
+describe('PGR138 부서장 선택값은 회원 id', () => {
+  it('부서장 select 값은 회원 id 이고 회원 id 없는 직원은 빠진다', () => {
+    renderForm();
+    const head = document.getElementById('department-head-select') as HTMLSelectElement;
+    expect(Array.from(head.options).map((o) => o.value)).toEqual(['', 'mem-1']);
+  });
+
+  it('담당 임원 select 는 지금처럼 직원 id 를 쓴다(저장 안 되는 표시용)', () => {
+    renderForm();
+    const exec = document.getElementById('department-executive-select') as HTMLSelectElement;
+    expect(Array.from(exec.options).map((o) => o.value)).toEqual(['', 'emp-1', 'emp-2']);
+  });
+});
+```
+
+§1 의 세 파일을 돌려 새 시험이 실패하는 것을 확인한 뒤 §2~§3 으로 간다.
+
+### §2 서버 — 위임자를 요청자 회원 id 로 덮어쓰기
+
+- `src/server/resources/types.ts` — `beforeInsert?:` 필드(:25~27) 바로 아래에 한 줄 추가:
+  `  selfMemberColumn?: string; // 범용 생성 때 이 열을 요청자 회원 id(ctx.memberId)로 덮어씀(PGR138)`
+- `src/app/api/v2/r/[resource]/route.ts:147~149` — POST 처리 함수 안 `if (def.beforeInsert) { ... }` 블록 바로 아래에 추가:
+
+```ts
+      if (def.selfMemberColumn) {
+        data[def.selfMemberColumn] = ctx.memberId;
+      }
+```
+
+- `src/server/resources/domains/hr_approval_appr.ts:138~150` approvalDelegationsResource — `cancellable: true,` 줄 바로 위에 `  selfMemberColumn: 'delegator_id',` 한 줄을 넣는다. createSchema(:128~136)는 그대로 둔다(delegator_id 필수 유지).
+
+### §3 클라이언트 — 회원 id 로 보내고 찾기
+
+- `src/hooks/approval/useProxyDelegations.ts:104` — `appUser?.uid` 를 `appUser?.member_id` 로 바꾼다:
+  `const delegatorId = payload.delegator_id || payload.delegator_uid || appUser?.member_id || '';`
+- `src/components/approval/ProxyDelegationModal.tsx`
+  - `:24~25` candidates 를 아래로 바꾼다:
+    ```tsx
+    () => staff.filter((s) => Boolean(s.member_id) && s.member_id !== appUser?.member_id && s.is_approved !== false),
+    [staff, appUser?.member_id]
+    ```
+  - `:42` `candidates[0]?.uid` → `candidates[0]?.member_id`
+  - `:44` `c.uid === targetUid` → `c.member_id === targetUid`
+  - `:78` `candidates[0]?.uid ?? ''` → `candidates[0]?.member_id ?? ''`
+  - `:83` `<option key={c.uid} value={c.uid}>` → `<option key={c.uid} value={c.member_id ?? ''}>`
+  - `:144` `s.uid === (del.proxy_uid || del.delegate_id)` → `s.member_id === (del.proxy_uid || del.delegate_id)`
+  - `:43` 의 `if (!targetUid) return;` 와 :47·:48 의 `proxy_uid: targetUid, delegate_id: targetUid,` 는 그대로 둔다(targetUid 가 이제 회원 id 다).
+- `src/components/staff/departments/DepartmentFormModal.tsx:88` — 부서장 select 만 바꾼다:
+  `{availableStaff.filter(member => Boolean(member.member_id)).map(member => <option key={member.uid} value={member.member_id ?? ''}>{member.user_name} ({member.rank || '사원'})</option>)}`
+  `:95` 담당 임원 select 는 그대로 둔다.
+- `src/components/staff/DepartmentManagementSection.tsx:92` — getStaffName 이 부서장(회원 id)과 담당 임원(직원 id)을 둘 다 찾도록:
+  `const member = staff.find(item => item.uid === uid || item.member_id === uid)`
+
+§1 시험이 모두 통과하고 verify 의 나머지 시험이 그대로 통과하는지 확인한다.
+
+### §4 커밋·보고서
+
+- 커밋 1개: owns 의 소스·시험 파일 10개를 `git add` 한 뒤 아래 줄로 커밋한다(REPORT.md 는 빼고).
+
+git commit -m "PGR138-DELEGATE: 대결 위임·부서장을 회원 id 로, 위임자는 서버가 정함"
+
+- `REPORT.md`: §1 을 고치기 전에 돌린 실패 결과(실패한 시험 이름), 고친 뒤 verify 출력 마지막 30줄. REPORT.md 는 커밋하지 않는다.
+
+## 허용
+
+- §1 새 시험 2개 파일 만들기와 w4ApprovalDelegations.ui.test.tsx 의 목 값 변경·시험 2개 추가, §2·§3 에 적은 줄 변경, §4 커밋 1개와 REPORT.md 작성.
 
 ## 금지
 
-- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
-- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
-- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
-- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
-- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
-- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
-- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
+- src/server/engines/approval/delegation.ts:23 과 src/server/engines/approval/inbox.ts:22 의 판정 쿼리를 바꾸지 마라(판정은 맞고, 저장 값이 틀렸다).
+- src/components/staff/departments/useDepartmentActions.ts:49 와 src/components/staff/departments/useDepartments.ts:36 은 고치지 마라(선택값이 회원 id 가 되면 그대로 맞다).
+- src/components/staff/departments/DepartmentFormModal.tsx:95 담당 임원 select 와 src/components/staff/departments/DepartmentList.tsx:66 은 바꾸지 마라.
+- src/server/resources/domains/hr_approval_appr.ts:128 createSchema 에서 delegator_id 를 빼거나 optional 로 바꾸지 마라.
+- src/app/api/v2/r/[resource]/route.ts:145 의 beforeInsert 시그니처를 바꾸지 마라(다른 자원 master.ts:43 등이 쓴다). selfMemberColumn 이 없는 자원의 동작은 그대로여야 한다.
+- 기존 시험 단언 삭제·완화·skip 금지, 시험 시간 제한 변경 금지. w4ApprovalDelegations.ui.test.tsx 기존 시험 3개의 expect 줄은 바꾸지 마라.
+- src/hooks/approval/useApprovalFormData.ts:74 와 PGR137 이 만지는 파일(src/hooks/approval-dashboard/filterUtils.ts:11 등)은 건드리지 마라.
+- `--no-verify` 금지, 백그라운드 실행 금지.
