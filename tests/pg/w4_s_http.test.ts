@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest
 import * as outbound from '@/server/outbound/send';
 import { getObjectStore } from '@/server/storage/objectStore';
 import { geminiOk } from './fixtures/gemini_mock';
-import { initSalesTestDb, cleanupSalesTestDb, createTestFileObject, withSalesAdmin, type SalesTestEnv } from './fixtures/w4_s_db';
+import { initSalesTestDb, cleanupSalesTestDb, createTestFileObject, withSalesAdmin, seedShippedLine, type SalesTestEnv } from './fixtures/w4_s_db';
 import {
   callCreateSalesOrder, callGetSalesOrder, callConfirmSalesOrder, callConvertQuotation,
   callActContract, callCreateReturn, callActReturn, callActCrm, callGetSummary, callPostOcr, callGetOcr,
@@ -118,6 +118,7 @@ describe('W4 S-S: 영업·CRM·수주·반품·OCR HTTP + PG 엔드포인트 검
     const lineId = createRes.body.order.lines[0].id;
 
     await callConfirmSalesOrder(orderId, { ...optA(), body: {} });
+    await seedShippedLine(env, orderId, lineId, 10);
 
     const retRes = await callCreateReturn({
       ...optA(),

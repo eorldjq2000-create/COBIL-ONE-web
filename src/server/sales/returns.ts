@@ -52,14 +52,14 @@ export async function createSalesReturnTx(
       throw new HttpError(400, 'INVALID_ORDER_LINE', '해당 수주의 품목 행이 아닙니다');
     }
 
-    const orderLine = lineRes.rows[0];
-    const orderLineQty = Number(orderLine.quantity);
-
-    // 기출하량 확인
+    // 기출하량: 취소되지 않은 SHIPPED·DELIVERED 출하의 라인 수량 합(src/server/logistics/w4/shipment.ts:176 과 같은 기준)
     const fulfillRes = await client.query(
-      `SELECT COALESCE(SUM(fulfilled_quantity), 0)::numeric AS fulfilled
-       FROM app.sales_fulfillment_link
-       WHERE sales_order_line_id = $1 AND company_id = $2`,
+      `SELECT COALESCE(SUM(sl.quantity), 0)::numeric AS fulfilled
+       FROM app.shipment_line sl
+       JOIN app.shipment s ON s.company_id = sl.company_id AND s.id = sl.shipment_id
+       WHERE sl.sales_order_line_id = $1 AND sl.company_id = $2
+         AND sl.cancelled_at IS NULL AND s.cancelled_at IS NULL
+         AND s.status IN ('SHIPPED', 'DELIVERED')`,
       [line.sales_order_line_id, companyId]
     );
     const fulfilledQty = Number(fulfillRes.rows[0]?.fulfilled || 0);
@@ -74,11 +74,11 @@ export async function createSalesReturnTx(
     );
     const previouslyReturned = Number(returnedRes.rows[0]?.returned || 0);
 
-    const maxAllowed = fulfilledQty > 0 ? fulfilledQty : orderLineQty;
+    const maxAllowed = fulfilledQty;
     const reqQty = Number(line.quantity);
 
     if (previouslyReturned + reqQty > maxAllowed) {
-      throw new HttpError(400, 'EXCESSIVE_RETURN_QUANTITY', '반품 수량이 출하 또는 수주 잔여 수량을 초과했습니다');
+      throw new HttpError(400, 'EXCESSIVE_RETURN_QUANTITY', '반품 수량이 출하된 수량에서 이미 반품한 수량을 뺀 값을 넘습니다');
     }
 
     const lineId = crypto.randomUUID();
