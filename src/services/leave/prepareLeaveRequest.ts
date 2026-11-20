@@ -1,5 +1,5 @@
 import { getAdminDb } from '@/lib/firebase-admin';
-import { LeaveTypeId, normalizeLeaveType, isDeductibleLeaveType, countLeaveHours, resolveLeaveBucket } from '@/lib/hr/leaveTypes';
+import { LeaveTypeId, normalizeLeaveType, isDeductibleLeaveType, isRequestableLeaveType, countLeaveHours, resolveLeaveBucket } from '@/lib/hr/leaveTypes';
 import { addDaysCivil, LeaveBucket } from '@/lib/hr/leaveEntitlement';
 import { getLeaveBalance } from './leaveBalance.service';
 import { fetchKoreanHolidays } from '@/lib/holidays/koreanHolidays';
@@ -76,6 +76,7 @@ export async function prepareLeaveRequest(params: PrepareLeaveRequestParams): Pr
   if (!payload || typeof payload !== 'object') throw new LeaveRequestError(400, '잘못된 요청 데이터입니다.');
   const normalizedType = normalizeLeaveType(payload.type);
   if (!normalizedType) throw new LeaveRequestError(400, '유효하지 않은 휴가 구분입니다.');
+  if (!isRequestableLeaveType(normalizedType)) throw new LeaveRequestError(400, '관리자만 등록할 수 있는 휴가 구분입니다.', 'LEAVE_TYPE_NOT_REQUESTABLE');
   if (!isValidCalendarDate(payload.start_date || '') || !isValidCalendarDate(payload.end_date || '')) {
     throw new LeaveRequestError(400, '신청 시작일 또는 종료일이 실존하지 않는 날짜이거나 형식이 올바르지 않습니다.');
   }

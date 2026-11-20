@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ALL_LEAVE_TYPE_IDS } from '@/lib/hr/leaveTypes';
+import { REQUESTABLE_LEAVE_TYPE_IDS } from '@/lib/hr/leaveTypes';
 
 export const LeavePolicyModeSchema = z.enum(['HIRE_DATE', 'FISCAL_JAN1', 'OFF']);
 export type LeavePolicyMode = z.infer<typeof LeavePolicyModeSchema>;
@@ -41,7 +41,7 @@ export const LeaveAdjustSchema = z.object({
 export type LeaveAdjustInput = z.infer<typeof LeaveAdjustSchema>;
 
 export const LeaveRequestSchema = z.object({
-  type: z.enum(ALL_LEAVE_TYPE_IDS as [string, ...string[]]),
+  type: z.enum(REQUESTABLE_LEAVE_TYPE_IDS as [string, ...string[]]),
   start_date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, '시작일은 YYYY-MM-DD 형식이어야 합니다'),
