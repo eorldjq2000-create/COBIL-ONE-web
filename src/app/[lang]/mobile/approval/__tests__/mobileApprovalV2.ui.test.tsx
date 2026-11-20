@@ -37,7 +37,7 @@ describe('MobileApproval v2 UI', () => {
     vi.clearAllMocks();
     restoreAuth = setAuthProviderForTest(fakeAuth().provider);
     currentAppUser = {
-      uid: 'u-1', company_code: 'COMP-A', role: 'admin', name: '나',
+      uid: 'u-1', member_id: 'u-1', company_code: 'COMP-A', role: 'admin', name: '나',
       stamp_url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
     };
     fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
