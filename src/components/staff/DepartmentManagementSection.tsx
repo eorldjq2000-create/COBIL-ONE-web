@@ -89,7 +89,7 @@ export default function DepartmentManagementSection({
   }
   const getStaffName = (uid: string | null) => {
     if (!uid) return t('미지정')
-    const member = staff.find(item => item.uid === uid)
+    const member = staff.find(item => item.uid === uid || item.member_id === uid)
     return member ? `${member.user_name} (${member.rank || '사원'})` : t('알 수 없음')
   }
 

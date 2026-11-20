@@ -101,7 +101,7 @@ export function useProxyDelegations() {
   const createDelegation = useCallback(
     async (payload: CreateDelegationPayload): Promise<boolean> => {
       try {
-        const delegatorId = payload.delegator_id || payload.delegator_uid || appUser?.uid || '';
+        const delegatorId = payload.delegator_id || payload.delegator_uid || appUser?.member_id || '';
         const delegateId = payload.delegate_id || payload.proxy_uid || '';
         const startsAt = payload.starts_at || (payload.start_date ? (payload.start_date.includes('T') ? payload.start_date : `${payload.start_date}T00:00:00.000Z`) : new Date().toISOString());
         const endsAt = payload.ends_at || (payload.end_date ? (payload.end_date.includes('T') ? payload.end_date : `${payload.end_date}T23:59:59.999Z`) : new Date().toISOString());

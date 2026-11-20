@@ -85,7 +85,7 @@ export function DepartmentFormModal({
             <label htmlFor="department-head-select" className="text-xs font-bold text-neutral-600 dark:text-neutral-400">{t(isCreateMode ? '부서장 지정 (선택)' : '부서장 변경')}</label>
             <select id="department-head-select" value={formValues.headUid} onChange={event => onChange('headUid', event.target.value)} className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium">
               <option value="">-- {t('부서장 미지정')} --</option>
-              {availableStaff.map(member => <option key={member.uid} value={member.uid}>{member.user_name} ({member.rank || '사원'})</option>)}
+              {availableStaff.filter(member => Boolean(member.member_id)).map(member => <option key={member.uid} value={member.member_id ?? ''}>{member.user_name} ({member.rank || '사원'})</option>)}
             </select>
           </div>
           <div className="space-y-1">
