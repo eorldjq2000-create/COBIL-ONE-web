@@ -52,7 +52,7 @@ const policyCreate = z
   .object({
     code: f.rtext(50),
     name: f.rtext(200),
-    accrual_rule: f.rec(),
+    accrual_rule: z.object({}).strict(),
     valid_from: f.date(),
     valid_to: nullable(f.date()),
   })
