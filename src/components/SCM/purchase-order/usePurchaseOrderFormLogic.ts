@@ -9,6 +9,7 @@ import { usePOCreditRisk } from "./usePOCreditRisk";
 import { apiFetch } from "@/lib/apiClient";
 import { v2Fetch } from "@/lib/v2/client";
 import { findContractPrice } from "@/lib/scm/priceMasterEngine";
+import { toVendorContracts } from "@/lib/scm/priceRuleContracts";
 
 interface UsePurchaseOrderFormLogicProps {
   suppliers: Client[];
@@ -92,11 +93,12 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
     setItems(updated);
 
     if (selectedSupplierId && item.item_id) {
-      apiFetch("/api/v2/r/price-lists?item_id=" + encodeURIComponent(item.item_id))
-        .then(async (res) => {
-          if (!res.ok) return;
-          const data = await res.json();
-          const contract = findContractPrice(data?.rows || data?.contracts || [], selectedSupplierId, item.item_id);
+      Promise.all([
+        apiFetch("/api/v2/r/price-rules?item_id=" + encodeURIComponent(item.item_id) + "&limit=200").then((res) => (res.ok ? res.json() : null)),
+        apiFetch("/api/v2/r/price-lists?status=ACTIVE&limit=200").then((res) => (res.ok ? res.json() : null)),
+      ])
+        .then(([rules, lists]) => {
+          const contract = findContractPrice(toVendorContracts(rules?.rows || [], lists?.rows || []), selectedSupplierId, item.item_id);
           if (contract) {
             setItems((prev) => {
               const target = prev[index];
