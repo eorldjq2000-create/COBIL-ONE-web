@@ -20,12 +20,16 @@ export const POST = defineRoute({
   successStatus: 201,
   idempotencyStoreBody: false,
   handler: async (ctx) => {
+    // 서명 파일은 결재 서명 검사(signature.ts)가 회원 id 와 비교하므로 서버가 소유자를 정한다.
+    const input = ctx.input.owner_type === 'approval_signature'
+      ? { ...ctx.input, owner_id: ctx.memberId }
+      : ctx.input;
     return createUploadIntentSession(
       ctx.client,
       ctx.companyId,
       ctx.branchId ?? null,
       ctx.memberId,
-      ctx.input
+      input
     );
   },
 });
