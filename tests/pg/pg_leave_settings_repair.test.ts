@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GET as getSettings, PUT as putSettings } from '../../src/app/api/v2/hr/leave-accrual/settings/route';
 import { ATTENDANCE_BASIS_KEY, LEAVE_ACCRUAL_KEY } from '../../src/server/hr/leave/settings';
 import { initDefaultResources } from '../../src/server/resources';
-import { createLeaveEnv, destroyLeaveEnv, seedSetting, type LeaveEnv } from './fixtures/pg_leave_accrual_fixture';
+import { createLeaveEnv, destroyLeaveEnv, seedLedger, seedLeaveEmployee, seedSetting, seedStatutoryPolicies, type LeaveEnv } from './fixtures/pg_leave_accrual_fixture';
 import { hrRequest } from './fixtures/w4_h_env';
 
 describe('PGR169 깨진 연차 설정은 PUT 으로 고친다(완성점검 M7) — 시험 순서를 바꾸지 않는다', () => {
@@ -47,5 +47,21 @@ describe('PGR169 깨진 연차 설정은 PUT 으로 고친다(완성점검 M7) �
     expect(await settingRows()).toBe(before + 1);
     const g = await get();
     expect([g.status, (await g.json()).mode]).toEqual([200, 'OFF']);
+  });
+
+  it('PGR171 원장이 있는 회사도 방식 행이 깨져 OFF 로 읽히면 방식을 되살리는 PUT 은 200, 되살린 뒤 다른 방식으로 바꾸면 409', async () => {
+    const pol = await seedStatutoryPolicies(env);
+    const e = await seedLeaveEmployee(env, { hiredOn: '2025-03-15' });
+    await seedLedger(env, { employeeId: e, policyId: pol.monthly, eventType: 'ACCRUAL', units: '8', eventDate: '2025-04-15' });
+    const now = (await env.admin.query<{ t: string }>('SELECT clock_timestamp()::text AS t')).rows[0].t;
+    await seedSetting(env, LEAVE_ACCRUAL_KEY, { mode: 'WEEKLY' }, now);
+    expect((await get()).status).toBe(503);
+    const res = await put({ mode: 'HIRE_DATE', attendance_basis: 'PUNCH' });
+    expect(res.status).toBe(200);
+    expect((await res.json()).mode).toBe('HIRE_DATE');
+    const g = await get();
+    expect([g.status, (await g.json()).mode]).toEqual([200, 'HIRE_DATE']);
+    const again = await put({ mode: 'FISCAL_JAN1', attendance_basis: 'PUNCH' });
+    expect([again.status, await code(again)]).toEqual([409, 'LEAVE_MODE_LOCKED']);
   });
 });

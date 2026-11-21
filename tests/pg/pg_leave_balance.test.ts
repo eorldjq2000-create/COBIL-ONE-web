@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GET as getMine } from '../../src/app/api/v2/hr/me/leave-balance/route';
 import { GET as getAdmin } from '../../src/app/api/v2/hr/leave-balance/route';
 import { readLeaveBalance } from '../../src/server/hr/leave/balance';
+import { readLedgerBalances } from '../../src/server/hr/leave/ledgerBalances';
 import { LEAVE_ACCRUAL_KEY } from '../../src/server/hr/leave/settings';
 import { initDefaultResources } from '../../src/server/resources';
 import {
@@ -153,5 +154,20 @@ describe('PGR155 연차 잔여 조회', () => {
     const ids = body.policies.map((p: { id: string }) => p.id);
     expect(ids).toContain(legacy);
     for (const hiddenId of [strike, polB.annual, polB.monthly]) expect(ids).not.toContain(hiddenId);
+  });
+
+  it('PGR171 취소된 원장 행은 잔여에서 빠지고, 근태 엔진 잔여는 법정 정책에서 연차 잔여와 같은 숫자다', async () => {
+    const e = await seedLeaveEmployee(env, { hiredOn: '2025-03-15' });
+    await seedAccrual(e, '2025-04-15', 8, null);
+    await seedLedger(env, { employeeId: e, policyId: pol.monthly, eventType: 'USE', units: '-4', eventDate: '2025-05-01',
+      branchId: null, sourceType: 'LEAVE_REQUEST' });
+    await env.admin.query(`INSERT INTO app.leave_ledger (company_id, branch_id, employee_id, leave_policy_id, event_date, units,
+      event_type, source_type, source_id, idempotency_key, reason, cancelled_at, cancelled_by, cancel_reason)
+      VALUES ($1, NULL, $2, $3, '2025-05-02', -2, 'ADJUST', 'HR_ADJUST', $4, $5, '시험 조정', now(), $6, '시험 취소')`,
+    [env.seed.companyAId, e, pol.monthly, crypto.randomUUID(), crypto.randomUUID(), env.seed.memberAId]);
+    const b = await read(e, '2025-06-20');
+    expect(b.monthly).toMatchObject({ allocated_hours: 24, adjusted_hours: 0, used_hours: 4, balance_hours: 20 });
+    const rows = await inRequest(env, (c) => readLedgerBalances(c, env.seed.companyAId, null, { employee_id: e, as_of: '2025-06-20' }));
+    expect(rows).toEqual([{ leave_policy_id: pol.monthly, balance_units: '20.0000' }]);
   });
 });

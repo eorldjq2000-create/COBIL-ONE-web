@@ -70,7 +70,7 @@ export async function readLeaveBalance(
     const ids = [annual, monthly];
     const ledger = (await client.query<LedgerRow>(
       `SELECT leave_policy_id, event_type, units::float8 AS units, to_char(event_date, 'YYYY-MM-DD') AS event_date
-       FROM app.leave_ledger WHERE company_id = $1 AND employee_id = $2 AND leave_policy_id = ANY($3::uuid[])`,
+       FROM app.leave_ledger WHERE company_id = $1 AND employee_id = $2 AND leave_policy_id = ANY($3::uuid[]) AND cancelled_at IS NULL`,
       [companyId, employeeId, ids],
     )).rows;
     const checks = (await client.query<CheckRow>(

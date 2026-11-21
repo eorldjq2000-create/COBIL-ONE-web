@@ -39,7 +39,8 @@ export async function saveLeaveSettings(client: PoolClient, companyId: string, m
     throw new HttpError(400, 'LEAVE_BASIS_REQUIRED', '근태 기준 설정이 깨져 있어 근태 기준을 함께 저장해야 합니다');
   }
   const modeChanged = input.mode !== current.mode;
-  if (modeChanged && current.locked) {
+  // 방식 행이 깨져 OFF 로 읽히면 원래 방식을 알 수 없다 — 이때만 잠금 검사를 건너뛰어 PUT 이 방식을 되살린다(PGR169 검수 보정)
+  if (modeChanged && current.locked && !(modeBroken && current.mode === 'OFF')) {
     throw new HttpError(409, 'LEAVE_MODE_LOCKED', '연차 원장 기록이 있어 발생 방식을 바꿀 수 없습니다');
   }
   if (modeChanged || modeBroken) await setSetting(client, companyId, LEAVE_ACCRUAL_KEY, input.mode === 'OFF' ? { mode: 'OFF' } : { mode: input.mode, started_on: current.started_on ?? startedOn });
