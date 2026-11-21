@@ -1,117 +1,199 @@
 ---
-intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
+intent: "PGR167-A: 인사 휴가 탭(HrLeaveTab)을 관리자 '신청 처리' 화면으로 다시 쓴다 — 보조 탭(신청 처리·직원별 연차·연차 설정), 월 겹침 거름, 직원·종류 이름·일시간·관리자 상태 라벨, 승인·반려·옛 초안 제출, 승인 취소 창(사유 1~500자 → 범용 cancel), code 별 오류 문구. 설계 docs/design/pg-leave-h/SPEC.md §3 M4·§4, FLOW §3 M4, WIREFRAME M4"
+design: docs/design/pg-leave-h/SPEC.md
 risk: medium
-base: "13f9623d"
+base: "afd6d7d7"
 owns:
-  - src/lib/portal/client/portalApi.ts
-  - src/lib/portal/client/portalApiDocs.ts
-  - src/lib/portal/client/types.ts
-  - src/app/[lang]/portal/shipments/page.tsx
-  - src/app/[lang]/portal/invoices/page.tsx
-  - src/app/[lang]/portal/orders/page.tsx
-  - src/lib/portal/client/portalApi.test.ts
-  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
-  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
-  - REPORT_PGR95-PORTALV2.md
-owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
+  - src/components/hr/HrLeaveTab.tsx
+  - src/components/hr/leave/LeaveCancelApprovedModal.tsx
+  - src/components/hr/__tests__/hrLeaveProcess.ui.test.tsx
+  - REPORT_PGR167-A.md
+owns_source: "클로드 확인(11-21, 기준 PGR167-F 병합 위). src/components/hr/HrLeaveTab.tsx(50줄): :12-17 props(바꾸지 않는다 — src/app/[lang]/hr/components/HrLeaveFrame.tsx:18-31 이 그대로 넘김), :20-22 useHrRows leave-requests·employees + useV2Mutation, :25-34 transition = mutation.mutate({from,to},{id,action:'transition'}), :37 LeavePolicyPanel·LeaveSummaryCards 를 맨 위에 그림, :40 오류 한 줄, :41 starts_on.startsWith(달) 거름, :43 units+'단위'·원 status, :44-46 버튼, :48 HrLeaveFormModal. 기존 시험 src/components/hr/__tests__/hrLeave.ui.test.tsx:33-43(레인 R 소유, 이 레인은 안 고침) 이 HrLeaveTab 을 hrTestSupport network() 로 렌더해 DRAFT '제출'·SUBMITTED '승인'/'반려' 버튼을 찾고 /api/v2/r/leave-requests/{id}/transition 본문 {from,to} 를 단언 — 그대로 통과해야 한다. network() (src/components/hr/__tests__/hrTestSupport.ts:19-59) 는 /api/v2/me·/api/v2/r/<자원>(/id)(/transition|cancel) 만 받고, fail{resource,writesOnly,status} 면 {error:{code:'FORBIDDEN'}} 을 돌려준다. 고정 자료 src/components/hr/__tests__/hrFixtures.ts:14-15 employees 홍직원, :39-40 leave-policies 기본 연차(id projectId), :41-42 leave-requests LR-1 2026-11-08 units '1.0000' DRAFT. useAuth 목은 appUser{uid,company_code} 라 canManageHr false. 범용 cancel src/app/api/v2/r/[resource]/[id]/cancel 본문 {reason} 1~500. useV2Mutation src/hooks/v2/useV2Mutation.ts:6-12 action 'transition'|'cancel', headers 받음, 실패하면 오류를 던진다. 권한 src/utils/permissions/clientPermissions.ts:187 canManageHr(appUser). 정책 스키마 src/hooks/hr/hrSchemas.ts policySchema. 공통(F) src/lib/hr/leaveDisplay.ts adminLeaveStatusLabel·src/lib/hr/leaveErrorText.ts·src/hooks/hr/useLeaveBalance.ts formatDaysAndHours. 오류 code src/lib/v2/errors.ts V2Error.code. 모달 src/components/common/ModalPortal.tsx."
 tests_checked:
-  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
+  - "src/components/hr/__tests__/hrLeave.ui.test.tsx:33-43 — 전이 시험, 바꾸지 않고 통과"
+verify: npx vitest run -c vitest.ui.config.mts src/components/hr/__tests__/hrLeaveProcess.ui.test.tsx src/components/hr/__tests__/hrLeave.ui.test.tsx && npx tsc --noEmit -p tsconfig.json && npm run check-i18n && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/kst-guard.mjs && node scripts/harness/test-collection-guard.mjs && npm run lint
 attempt: 1
+prior_failure:
+  - none
 open:
   - none
 ---
 
-# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
-
-## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
-
-- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
-- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
-- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
-- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
-- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
-  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
-  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
-  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
-  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
-- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
-- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
-- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
-- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
+# PGR167-A — 관리자 신청 처리
 
 ## 할 일
 
-### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+### §1 실패하는 시험 먼저 — src/components/hr/__tests__/hrLeaveProcess.ui.test.tsx 를 그대로 만든다
+만든 뒤 §2 전에 `npx vitest run -c vitest.ui.config.mts src/components/hr/__tests__/hrLeaveProcess.ui.test.tsx` 로 실패를 확인하고 REPORT 에 실패한 it 이름을 적는다.
+```tsx
+import './hrTestSupport';
+import { afterEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { network } from './hrTestSupport';
+import { id } from './hrFixtures';
 
-머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
+const ui = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() }, manage: false }));
+vi.mock('sonner', () => ({ toast: ui.toast }));
+vi.mock('@/utils/permissions/clientPermissions', async (original) => ({
+  ...(await original<typeof import('@/utils/permissions/clientPermissions')>()), canManageHr: () => ui.manage,
+}));
+vi.mock('../LeaveSummaryCards', () => ({ default: () => <p>직원별 목</p> }));
+vi.mock('../LeavePolicyPanel', () => ({ LeavePolicyPanel: () => <p>설정 목</p> }));
 
-- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
-- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
-- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
-- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
-- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
-- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
+import { HrLeaveTab } from '../HrLeaveTab';
 
-### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
+afterEach(() => { cleanup(); vi.clearAllMocks(); ui.manage = false; });
+const props = {
+  leaves: [], leaveMonth: '2026-11', setLeaveMonth: () => undefined, branchFilter: '',
+  setBranchFilter: () => undefined, uniqueBranches: [], visibleBranches: [],
+  effectiveBranchFilter: null, expandedBranches: {}, toggleBranch: () => undefined, isDirectorOrAbove: true,
+};
+const gets = (api: ReturnType<typeof network>, path: string) =>
+  api.fetcher.mock.calls.filter(([url, init]) => (init?.method ?? 'GET') === 'GET' && String(url).startsWith(path)).length;
 
-- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
-- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
-- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
-- 바로 아래에 페이지 URL 도우미를 둔다:
-  ```ts
-  export const PORTAL_PAGE_SIZE = 20;
-  export function portalPageUrl(base: string, page: number): string {
-    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
-  }
-  ```
-  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
+it('행은 직원·종류 이름·기간·일시간·관리자 상태 라벨을 보이고 원 값은 보이지 않는다', async () => {
+  const api = network();
+  api.rows['leave-requests'][0].status = 'SUBMITTED';
+  render(<HrLeaveTab {...props} />);
+  const row = (await screen.findByText('홍직원')).closest('li') as HTMLElement;
+  for (const text of ['기본 연차', '2026-11-08 ~ 2026-11-08', '1시간', '제출']) expect(within(row).getByText(text)).toBeTruthy();
+  expect(within(row).queryByText(/SUBMITTED|단위/)).toBeNull();
+});
 
-### §2 주문 도우미 — portalApi.ts:138-157
+it('월 거름은 그 달에 걸친 휴가를 보이고 다른 달만 걸친 휴가는 뺀다', async () => {
+  const api = network();
+  const base = api.rows['leave-requests'][0];
+  api.rows['leave-requests'] = [
+    { ...base, id: '99999999-9999-4999-8999-999999999991', document_no: 'LR-A', starts_on: '2026-10-30', ends_on: '2026-11-02', status: 'SUBMITTED' },
+    { ...base, id: '99999999-9999-4999-8999-999999999992', document_no: 'LR-B', starts_on: '2026-12-01', ends_on: '2026-12-01', status: 'SUBMITTED' },
+  ];
+  render(<HrLeaveTab {...props} />);
+  expect(await screen.findByText('2026-10-30 ~ 2026-11-02')).toBeTruthy();
+  expect(screen.queryByText('2026-12-01 ~ 2026-12-01')).toBeNull();
+});
 
-- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
-- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
+it('이 달 신청이 없으면 빈 안내', async () => {
+  const api = network();
+  api.rows['leave-requests'][0].starts_on = '2026-09-01';
+  api.rows['leave-requests'][0].ends_on = '2026-09-01';
+  render(<HrLeaveTab {...props} />);
+  expect(await screen.findByText('이 달의 휴가 신청이 없습니다.')).toBeTruthy();
+});
 
-### §3 옛 경로 도우미 v2 로
+it('승인 성공은 토스트, 승인 권한 없음(isDirectorOrAbove false)이면 승인·반려·승인 취소 버튼이 없다', async () => {
+  const api = network();
+  api.rows['leave-requests'][0].status = 'SUBMITTED';
+  const { unmount } = render(<HrLeaveTab {...props} />);
+  fireEvent.click(await screen.findByRole('button', { name: '승인' }));
+  await waitFor(() => expect(ui.toast.success).toHaveBeenCalledWith('승인했습니다.'));
+  unmount();
+  network().rows['leave-requests'][0].status = 'SUBMITTED';
+  render(<HrLeaveTab {...props} isDirectorOrAbove={false} />);
+  await screen.findByText('홍직원');
+  expect(screen.queryByRole('button', { name: '승인' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '반려' })).toBeNull();
+});
 
-- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
-- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
+it('전이 실패는 목록 위 한 곳에 직원 이름과 code 문구를 보이고 목록을 다시 읽는다', async () => {
+  const api = network();
+  api.rows['leave-requests'][0].status = 'SUBMITTED';
+  api.fail.resource = 'leave-requests'; api.fail.writesOnly = true; api.fail.status = 403;
+  render(<HrLeaveTab {...props} />);
+  fireEvent.click(await screen.findByRole('button', { name: '승인' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toBe('홍직원: 권한이 없습니다.');
+  await waitFor(() => expect(gets(api, '/api/v2/r/leave-requests')).toBeGreaterThanOrEqual(2));
+  expect(ui.toast.success).not.toHaveBeenCalled();
+});
 
-### §4 타입 — src/lib/portal/client/types.ts
+it('승인 행의 승인 취소는 사유 창을 열고 사유를 범용 cancel 에 한 번 보낸다', async () => {
+  const api = network();
+  api.rows['leave-requests'][0].status = 'APPROVED';
+  render(<HrLeaveTab {...props} />);
+  fireEvent.click(await screen.findByRole('button', { name: '승인 취소' }));
+  const dialog = await screen.findByRole('dialog', { name: '승인 취소' });
+  expect(within(dialog).getByText('취소하면 이 신청은 목록에서 빠집니다. 법정 연차는 사용분이 되돌아갑니다.')).toBeTruthy();
+  const send = within(dialog).getByRole('button', { name: '승인 취소' }) as HTMLButtonElement;
+  expect(send.disabled).toBe(true);
+  fireEvent.change(within(dialog).getByLabelText('승인 취소 사유'), { target: { value: '  중복 신청  ' } });
+  expect(within(dialog).getByText('8/500')).toBeTruthy();
+  fireEvent.click(send);
+  await waitFor(() => expect(api.writes()).toHaveLength(1));
+  api.expectWrite('/api/v2/r/leave-requests/' + id + '/cancel', { reason: '중복 신청' });
+  await waitFor(() => expect(ui.toast.success).toHaveBeenCalledWith('승인을 취소했습니다.'));
+  expect(screen.queryByRole('dialog', { name: '승인 취소' })).toBeNull();
+});
 
-- :60 `as_of: string;` → `as_of?: string;`
-- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
+it('승인 취소 실패는 창 안 문구로 보이고 창은 남는다', async () => {
+  const api = network();
+  api.rows['leave-requests'][0].status = 'APPROVED';
+  api.fail.resource = 'leave-requests'; api.fail.writesOnly = true; api.fail.status = 403;
+  render(<HrLeaveTab {...props} />);
+  fireEvent.click(await screen.findByRole('button', { name: '승인 취소' }));
+  const dialog = await screen.findByRole('dialog', { name: '승인 취소' });
+  fireEvent.change(within(dialog).getByLabelText('승인 취소 사유'), { target: { value: '중복' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: '승인 취소' }));
+  expect((await within(dialog).findByRole('alert')).textContent).toBe('권한이 없습니다.');
+  expect(screen.getByRole('dialog', { name: '승인 취소' })).toBeTruthy();
+});
 
-### §5 세 화면 — 같은 모양으로 바꾼다
+it('보조 탭: 기본은 신청 처리, 직원별 연차로 바꾸면 직원별 화면, 연차 설정은 canManageHr 일 때만', async () => {
+  network();
+  const { unmount } = render(<HrLeaveTab {...props} />);
+  expect(screen.getByRole('tab', { name: '신청 처리' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.queryByRole('tab', { name: '연차 설정' })).toBeNull();
+  expect(screen.queryByText('직원별 목')).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: '직원별 연차' }));
+  expect(screen.getByText('직원별 목')).toBeTruthy();
+  unmount();
+  ui.manage = true;
+  network();
+  render(<HrLeaveTab {...props} />);
+  fireEvent.click(screen.getByRole('tab', { name: '연차 설정' }));
+  expect(screen.getByText('설정 목')).toBeTruthy();
+});
+```
 
-각 화면에서:
-- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
-- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
-- 첫 로드 `useEffect` 는 `loadX(0)`.
-- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
-- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
-- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
-- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
-- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
+### §2 src/components/hr/HrLeaveTab.tsx 다시 쓰기
+- :12-17 `HrLeaveTabProps` 와 named export `HrLeaveTab` 은 그대로(HrLeaveFrame.tsx:18-31 호출부 불변).
+- 보조 탭 상태 `sub: 'process' | 'staff' | 'settings'`(기본 'process'). `<div role="tablist">` 안 `role="tab"` 버튼 `aria-selected`: t('신청 처리') · t('직원별 연차') · `canManageHr(appUser)` 일 때만 t('연차 설정'). `appUser` 는 `useAuth()` 에서(`@/contexts/AuthContext`). 버튼 `min-h-[44px]`.
+- 'staff' → `<LeaveSummaryCards />`, 'settings' → `<LeavePolicyPanel />` 만(지금 :37 처럼 맨 위에 늘 그리지 않는다 — 기본 탭에서 /api/v2/hr/* 를 부르지 않게).
+- 'process':
+  - `useHrRows('leave-requests', leaveSchema)`(셋째 인자 없음 — 200건씩 끝까지 읽는다), `useHrRows('employees', employeeSchema)`, `useHrRows('leave-policies', policySchema)`.
+  - `<label>{t('조회 연월')}<input type="month" .../></label>` 지금 :39 그대로. '휴가 신청' 버튼과 `HrLeaveFormModal`(:38·:48)도 그대로 두되 `mode` 속성은 넘기지 않는다.
+  - 거름: `const first = \`${props.leaveMonth}-01\`; const last = \`${props.leaveMonth}-31\`;` → `item.starts_on <= last && item.ends_on >= first`(문자열 비교).
+  - 0건 → `<p>{t('이 달의 휴가 신청이 없습니다.')}</p>`.
+  - 행 `<li>` 하나에 칸마다 따로 `<span>`: 직원 이름(없으면 t('직원 정보 없음')) · 종류 이름(policies 에서 leave_policy_id 로, 없으면 t('지난 휴가 종류')) · `${starts_on} ~ ${ends_on}` · `formatDaysAndHours(Number(item.units))` · `adminLeaveStatusLabel(t, item.status)`. 지금 :43 의 원 status·`t('단위')` 는 없앤다. 375 는 세로, `sm:` 가로(`grid sm:grid-cols-6`).
+  - 버튼: DRAFT → t('제출')(to SUBMITTED). SUBMITTED && props.isDirectorOrAbove → t('승인')(APPROVED)·t('반려')(REJECTED). APPROVED && props.isDirectorOrAbove → t('승인 취소')(창 열기). 버튼 `min-h-[44px]`, 진행 중 disabled.
+  - transition: 지금 :30 `mutation.mutate({ from: item.status, to }, { id, action: 'transition' })` 그대로. 성공 → APPROVED 면 `toast.success(t('승인했습니다.'))`, REJECTED 면 `toast.success(t('반려했습니다.'))`(SUBMITTED 는 토스트 없음). 실패 → `setError(\`${이름}: ${leaveErrorText(t, code)}\`)`(code = `error instanceof V2Error ? error.code : null`). 성공·실패 모두 끝에 `await query.refetch(); await props.onRefresh?.();`. 다음 처리를 누르면 error 를 지운다.
+  - 오류 표시: 목록 **위** 한 곳 `<p role="alert">{error}</p>`(행 아래 아님). 목록 읽기 실패(query.error·employees.error)는 같은 자리에 leaveErrorText(t, code).
+- 승인 취소: `cancelTarget: { id: string; name: string } | null` 상태 → `<LeaveCancelApprovedModal target={cancelTarget} onClose={() => setCancelTarget(null)} onDone={async () => { setCancelTarget(null); toast.success(t('승인을 취소했습니다.')); await query.refetch(); await props.onRefresh?.(); }} />`.
+- 파일 199줄 이하.
 
-### §6 기존 시험 입력 맞추기
+### §3 src/components/hr/leave/LeaveCancelApprovedModal.tsx 새로 ('use client', named export)
+- props `{ target: { id: string; name: string } | null; onClose: () => void; onDone: () => void | Promise<void> }`. target 이 null 이면 null 렌더.
+- 열릴 때(target.id 가 바뀔 때) `key = crypto.randomUUID()` 하나, reason '' , error null 로 초기화.
+- `const scope = useHrScope(); const mutation = useV2Mutation('leave-requests', scope.context);`
+- `<ModalPortal>` 안 `<div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40">` → `<div role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-h-dvh overflow-y-auto bg-white p-4 sm:max-w-md sm:rounded">`.
+  - `<h2 id={titleId}>{t('승인 취소')}</h2>`(titleId = useId()), 그 아래 `<p>{target.name}</p>`.
+  - `<p>{t('취소하면 이 신청은 목록에서 빠집니다. 법정 연차는 사용분이 되돌아갑니다.')}</p>`.
+  - error 면 `<p role="alert">{error}</p>`.
+  - `<label htmlFor={reasonId}>{t('승인 취소 사유')}</label><textarea id={reasonId} maxLength={500} autoFocus value={reason} .../>` + `<span>{reason.trim().length}/500</span>`.
+  - 버튼 줄 `sticky bottom-0`: `<button disabled={reason.trim().length === 0 || mutation.loading}>{t('승인 취소')}</button>` · `<button onClick={onClose}>{t('닫기')}</button>`. Esc 키(keydown 'Escape')로 onClose.
+- 보내기: `await mutation.mutate({ reason: reason.trim() }, { id: target.id, action: 'cancel', headers: { 'Idempotency-Key': key }, retries: 1 })` → 성공 `await onDone()`. 실패 → `setError(leaveErrorText(t, error instanceof V2Error ? error.code : null))`, 창 유지, 같은 key 로 다시 보낼 수 있다.
+- 파일 199줄 이하.
 
-- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
-- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
-- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
-- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
-- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
+### §4 확인·보고·커밋
+- verify 를 포그라운드로 끝까지 돌려 exit 0. 실패하면 고치고 다시. §1 단언과 hrLeave.ui.test.tsx 는 바꾸지 않는다.
+- REPORT_PGR167-A.md: §1 실패 확인 it 이름, 각 § 결과, verify 마지막 20줄.
 
-### §7 보고서·커밋
-
-REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
+## 허용
+- HrLeaveTab.tsx 를 통째로 다시 쓰기(props·export 이름 유지), 새 파일 LeaveCancelApprovedModal.tsx·hrLeaveProcess.ui.test.tsx 만들기.
+- 커밋:
+git commit -m "feat(hr): PGR167-A 관리자 신청 처리 — 보조 탭, 월 겹침 거름, 이름·일시간·상태 라벨, 승인·반려·승인 취소 창, code 별 오류 문구"
 
 ## 금지
-
-- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
-- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
-- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
-- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
-- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
-- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
-- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
+- owns 밖 파일 수정 금지. 특히 src/components/hr/__tests__/hrLeave.ui.test.tsx(레인 R)·src/components/hr/__tests__/hrTestSupport.ts:19-59(공용 목)·src/components/hr/HrLeaveFormModal.tsx(레인 R)·src/components/hr/LeaveSummaryCards.tsx(레인 B)·src/components/hr/LeavePolicyPanel.tsx(레인 S)·src/locales/*.json(문구는 레인 F 가 넣음 — ko.json 에 없는 문구를 써야 할 때는 REPORT 에 적고 멈춘다).
+- HrLeaveTab.tsx:12-17 props 이름·타입 변경 금지. `useHrRows` 셋째 인자에 `limit` 넣기 금지(src/lib/v2/client.ts:128 INVALID_FILTER).
+- §1 시험 단언·기대값 변경·삭제·skip·timeout 변경 금지. 서버 message 를 화면에 보이기 금지, `t(변수)` 금지.
+- 기본 보조 탭에서 /api/v2/hr/* 호출 금지(hrTestSupport.ts:27 이 그 밖 경로를 throw).
