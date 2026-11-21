@@ -2,6 +2,7 @@
 intent: "PGR167-S: 연차 설정(LeavePolicyPanel)을 PG 설정 화면으로 만든다 — 계산 방식 라디오 3·출근 기준 라디오 2·시작일·잠김 띠, 바뀐 것이 있을 때만 저장, 켤 때 확인, PUT 응답으로 갱신, 403 이면 권한 문구만. 기존 휴가 정책 목록은 유지. 설계 docs/design/pg-leave-h/SPEC.md §3 M3, FLOW §3, WIREFRAME M3"
 design: docs/design/pg-leave-h/SPEC.md
 risk: medium
+bundle: "설계 SPEC §7 레인표대로 화면 컴포넌트별로 나눈 병렬 레인 — 묶으면 다른 레인과 owns 가 겹친다"
 base: "afd6d7d7"
 owns:
   - src/components/hr/LeavePolicyPanel.tsx
