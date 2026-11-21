@@ -86,7 +86,7 @@ status: 확정(2026-11-21). 기준 rebuild/pgr35-all 134dd3c1(PGR166 병합 뒤 
 - "연차 조정" 버튼 → M2(직원 선택·mode≠OFF 일 때만 활성).
 - props `targetUid` 가 오면 그 member 의 직원을 먼저 고른다(지금 동작 유지).
 ### M2 조정 창 (`LeaveAdjustModal`, props `{ isOpen, employee:{id,name}, onClose, onSaved }`)
-- 입력: 종류 라디오(연차 STATUTORY_ANNUAL / 월차 STATUTORY_MONTHLY, `fieldset`+`legend`), 날짜(기본 = M1 기준일, 없으면 M1 응답 today), 시간(정수, 0 금지, -2000~2000 — 계약 때 서버 스키마와 대조), 사유(1~500자, trim).
+- 입력: 종류 라디오(연차 STATUTORY_ANNUAL / 월차 STATUTORY_MONTHLY, `fieldset`+`legend`), 날짜(기본 = M1 기준일, 없으면 M1 응답 today), 시간(정수, 0 금지, -2000~2000 — 서버 adjust.ts:14 와 같음, 본문 hours 는 숫자), 사유(1~500자, trim).
 - 날짜가 정해지면 `useLeaveBalance({ employeeId, asOf: 날짜 })` 로 그 종류의 남은 시간·사용 기간을 보이고, "조정 후 남는 연차(예상)" = balance + 시간.
 - 예상이 음수면 경고 띠 + 체크박스 "음수가 되는 것을 확인했습니다"(체크해야 저장 활성).
 - 고지: D5 문구 + "저장한 조정은 지울 수 없습니다. 되돌리려면 반대 부호로 다시 조정하세요."
@@ -136,6 +136,7 @@ status: 확정(2026-11-21). 기준 rebuild/pgr35-all 134dd3c1(PGR166 병합 뒤 
 | LEAVE_MODE_LOCKED | 연차 원장 기록이 있어 방식을 바꿀 수 없습니다. 출근 기준은 바꿀 수 있습니다. |
 | LEAVE_SETTINGS_INVALID | 저장된 연차 설정을 읽을 수 없습니다. 관리자에게 문의하세요. |
 | VALIDATION_ERROR | 입력을 확인하세요. |
+| TRANSITION_NOT_ALLOWED | 이 상태에서는 할 수 없는 처리입니다. 목록을 새로 불러왔습니다. |
 | (그 밖·NETWORK) | 처리하지 못했습니다. 잠시 뒤 다시 시도하세요. |
 
 ### 5-2 상태 라벨
