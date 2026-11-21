@@ -1,13 +1,12 @@
 import type { PoolClient } from 'pg';
 import { isJudgedGrant } from '@/lib/hr/leaveAttendanceGrants';
-import { LEAVE_ATTENDANCE_EFFECTIVE_FROM } from '@/lib/hr/leaveAttendanceRate';
 import type { LeaveBucket, LeaveMode } from '@/lib/hr/leaveEntitlement';
 import { isRequestableLeaveType, normalizeLeaveType } from '@/lib/hr/leaveTypes';
 import { HttpError } from '@/server/http/errors';
 import { attendanceRange, type HolidayFetcher, readEmployeeAttendance } from './attendanceInput';
 import { type LastDaySource, readLeaveEmployees, withCompanyWide } from './employees';
 import { employeeGrants, grantHours, type LeaveWindow, leaveWindows } from './grants';
-import { readLeaveSettings } from './settings';
+import { judgementStart, readLeaveSettings } from './settings';
 
 export interface BucketBalance {
   policy_id: string; allocated_hours: number; adjusted_hours: number; used_hours: number; pending_hours: number;
@@ -26,7 +25,7 @@ export interface LeaveBalance {
 }
 
 export interface PolicyView { id: string; code: string; name: string; accrual: string | null }
-/** 시험만 바꾼다: 시행일(기본 leaveAttendanceRate.ts:7)과 공휴일 조회 */
+/** 시험만 바꾼다: 시행일(기본 = 회사 started_on, settings.ts judgementStart)과 공휴일 조회 */
 export interface JudgeOptions { effectiveFrom?: string; holidays?: HolidayFetcher }
 
 interface LedgerRow { leave_policy_id: string; event_type: string; units: number; event_date: string }
@@ -89,7 +88,7 @@ export async function readLeaveBalance(
     )).rows;
 
     const sources = employeeGrants(emp, settings.mode, asOf);
-    const eff = opts.effectiveFrom ?? LEAVE_ATTENDANCE_EFFECTIVE_FROM;
+    const eff = opts.effectiveFrom ?? judgementStart(settings);
     let computed = sources;
     if (sources.some((g) => isJudgedGrant(g, eff))) {
       const att = await readEmployeeAttendance(client, companyId, employeeId, attendanceRange(asOf), settings.basis_history, opts.holidays);

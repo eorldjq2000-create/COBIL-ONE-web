@@ -154,4 +154,9 @@ describe('PGR154 연차 발생 크론', () => {
       if (saved === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = saved;
     }
   });
+
+  it('설정에 started_on 이 있으면 인자 없이도 그 날부터 판정한다(SKIPPED_ATTENDANCE_OFF 아님)', async () => {
+    await seedSetting(env, LEAVE_ACCRUAL_KEY, { mode: 'HIRE_DATE', started_on: ON }, '2024-01-01T00:00:00Z');
+    expect((await runA('2025-06-20')).kind).toBe('DONE');
+  });
 });

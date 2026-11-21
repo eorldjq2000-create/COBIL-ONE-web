@@ -4,6 +4,7 @@ import { GET as getSettings, PUT as putSettings } from '../../src/app/api/v2/hr/
 import { POST as postAdjust } from '../../src/app/api/v2/hr/leave-adjustments/route';
 import { saveLeaveSettings, type LeaveSettingsInput } from '../../src/server/hr/leave/saveSettings';
 import type { StatutoryPolicies } from '../../src/server/hr/leave/settings';
+import { todayKst } from '../../src/server/time/kstDate';
 import { initDefaultResources } from '../../src/server/resources';
 import { createLeaveEnv, destroyLeaveEnv, inRequest, seedBranch, seedLeaveEmployee, type LeaveEnv } from './fixtures/pg_leave_accrual_fixture';
 import { hrRequest } from './fixtures/w4_h_env';
@@ -40,18 +41,13 @@ describe('PGR156 연차 방식 설정·조정', () => {
   const adjust = (body: unknown, o: As = {}) => postAdjust(hrRequest(env, 'hr/leave-adjustments', body, o));
   const ok = () => ({ employee_id: emp, accrual: 'STATUTORY_MONTHLY', event_date: '2025-06-01', hours: 8, reason: '시험 조정' });
 
-  it('설정 PUT 거부: manage 없으면 403, 본문 틀리면 400, 판정 꺼짐이면 켜기 409 ATTENDANCE_RULE_REQUIRED — 쓰기 0', async () => {
+  it('설정 PUT 거부: manage 없으면 403, 본문 틀리면 400 — 쓰기 0', async () => {
     const before = await counts();
     expect(before).toMatchObject({ settings: 0, routes: 0 });
     expect((await put({ mode: 'OFF' }, { token: env.deniedToken })).status).toBe(403);
     for (const bad of [{ mode: 'BAD' }, { mode: 'OFF', foo: 1 }, { mode: 'OFF', attendance_basis: 'NONE' }]) {
       expect((await put(bad)).status).toBe(400);
     }
-    for (const mode of ['HIRE_DATE', 'FISCAL_JAN1']) {
-      const res = await put({ mode, attendance_basis: 'PUNCH' });
-      expect([res.status, await code(res)]).toEqual([409, 'ATTENDANCE_RULE_REQUIRED']);
-    }
-    await expect(save({ mode: 'HIRE_DATE' })).rejects.toMatchObject({ status: 409, code: 'ATTENDANCE_RULE_REQUIRED' });
     expect(await counts()).toEqual(before);
   });
 
@@ -74,7 +70,7 @@ describe('PGR156 연차 방식 설정·조정', () => {
   it('판정 켜짐(주입) HIRE_DATE 저장: 설정 1행·법정 정책 2행·route 1행, 다시 저장해도 그대로, GET 은 read 권한', async () => {
     const before = await counts();
     const view = await save({ mode: 'HIRE_DATE' }, ON);
-    expect(view).toMatchObject({ mode: 'HIRE_DATE', attendance_basis: 'EXCEPTION', locked: false, route_actor_member_id: env.seed.memberAId });
+    expect(view).toMatchObject({ mode: 'HIRE_DATE', attendance_basis: 'EXCEPTION', started_on: ON, locked: false, route_actor_member_id: env.seed.memberAId });
     const after = { ...before, settings: before.settings + 1, policies: before.policies + 2, routes: before.routes + 1 };
     expect(await counts()).toEqual(after);
     await save({ mode: 'HIRE_DATE' }, ON);
@@ -142,5 +138,18 @@ describe('PGR156 연차 방식 설정·조정', () => {
     expect(await save({ mode: 'HIRE_DATE', attendance_basis: 'PUNCH' }, ON))
       .toMatchObject({ mode: 'HIRE_DATE', attendance_basis: 'PUNCH', locked: true });
     expect(await counts()).toEqual({ ...before, settings: before.settings + 1 });
+  });
+
+  it('회사 B 처음 켜기: started_on 은 켠 날(KST), 껐다 다시 켜도 첫 날 그대로, 켤 때마다 설정 1행', async () => {
+    const b = { token: env.tokenB, company: env.seed.companyBId };
+    const before = await counts();
+    const on = await put({ mode: 'HIRE_DATE' }, { ...b, key: crypto.randomUUID() });
+    expect(on.status).toBe(200);
+    expect(await on.json()).toMatchObject({ mode: 'HIRE_DATE', started_on: todayKst() });
+    expect((await put({ mode: 'OFF' }, { ...b, key: crypto.randomUUID() })).status).toBe(200);
+    const again = await put({ mode: 'FISCAL_JAN1' }, { ...b, key: crypto.randomUUID() });
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ mode: 'FISCAL_JAN1', started_on: todayKst() });
+    expect((await counts()).settings).toBe(before.settings + 3);
   });
 });
