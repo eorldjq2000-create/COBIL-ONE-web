@@ -12,7 +12,7 @@ owns:
   - tests/pg/pgr168_migrate_compat.test.ts
   - tests/pg/pgr168_realtime_usage.test.ts
   - REPORT_PGR168-DBFIX.md
-owns_source: "클로드 조사(운영 DB 실측 + lane/pgr168-dbfix 134dd3c1). Realtime 정책은 0041_realtime_channel_policy.sql:48-58 하나이고 이를 시험하는 것은 w4_realtime_channel_policy.test.ts 뿐. 실행기는 scripts/db/migrate.mjs 하나이고 이를 import 하는 시험은 migrate.test.ts·migrate_checksum_eol.test.ts·cx1_migrate_lock.test.ts(읽기만, 고치지 않음). pgcrypto 함수를 SQL 에서 쓰는 곳은 0001_init.sql:39-40 uuidv7 과 0002_hardening.sql:11 grant 뿐(grep 확인, 서버 TS 는 node:crypto). broadcast 헤더는 src/server/realtime/broadcast.ts:42-43, 단언은 tests/pg/pgr2d_signal.test.ts:89-90."
+owns_source: "클로드 조사(운영 DB 실측 + lane/pgr168-dbfix 134dd3c1). Realtime 정책은 0041_realtime_channel_policy.sql:48-58 하나이고 이를 시험하는 것은 w4_realtime_channel_policy.test.ts 뿐. 실행기는 scripts/db/migrate.mjs 하나이고 이를 import 하는 시험은 migrate.test.ts·migrate_checksum_eol.test.ts·cx1_migrate_lock.test.ts(읽기만, 고치지 않음). pgcrypto 함수를 SQL 에서 쓰는 곳은 0001_init.sql:39-40 uuidv7 과 0002_hardening.sql:11 grant 뿐(grep 확인, 서버 TS 는 내장 crypto 모듈). broadcast 헤더는 src/server/realtime/broadcast.ts:42-43, 단언은 tests/pg/pgr2d_signal.test.ts:89-90."
 tests_checked:
   - "migrate.test.ts:28-39 '빈 DB 적용 성공' 은 schema_migrations 행 수 = appliedCount 만 본다 — 0075 추가로 숫자가 늘어도 통과해야 한다. :49-60 체크섬 불일치 /checksum/i 는 110행과 무관한 85-95행 경로라 그대로 통과."
   - "w4_realtime_channel_policy.test.ts (a)~(e) 단언은 그대로 두고 준비 단계 42행만 지운다. 이 파일이 0041 을 손으로 다시 실행하므로 0075 도 뒤이어 손으로 실행해야 운영과 같은 상태가 된다."
