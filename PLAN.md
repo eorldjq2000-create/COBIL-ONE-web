@@ -1,117 +1,209 @@
 ---
-intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
-risk: medium
-base: "13f9623d"
+intent: "PGR171-LVSRV2: 연차 서버 정리 2 — 완성점검 M12(근태 엔진 잔여 라우트가 법정 연차를 원장 단순 합계로 따로 세던 것을 연차 잔여 readLeaveBalance 와 같은 숫자로, 연차 잔여 원장 조회가 취소된 원장 행을 빼지 않던 것도 함께), M14(본인 철회 라우트의 조립을 서버 모듈로 옮김, 동작 같음), 그리고 PGR169 검수 보정 1건(방식 행이 깨진 원장 있는 회사에서 방식을 되살리는 PUT 이 409 로 막히던 것)"
+risk: high
 owns:
-  - src/lib/portal/client/portalApi.ts
-  - src/lib/portal/client/portalApiDocs.ts
-  - src/lib/portal/client/types.ts
-  - src/app/[lang]/portal/shipments/page.tsx
-  - src/app/[lang]/portal/invoices/page.tsx
-  - src/app/[lang]/portal/orders/page.tsx
-  - src/lib/portal/client/portalApi.test.ts
-  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
-  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
-  - REPORT_PGR95-PORTALV2.md
-owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
+  - src/server/hr/leave/ledgerBalances.ts
+  - src/server/hr/leave/withdraw.ts
+  - src/server/hr/leave/balance.ts
+  - src/app/api/v2/engines/attendance/leave-balances/route.ts
+  - src/app/api/v2/hr/me/leave-requests/[id]/cancel/route.ts
+  - tests/pg/pg_leave_balance.test.ts
+  - src/server/hr/leave/saveSettings.ts
+  - tests/pg/pg_leave_settings_repair.test.ts
+  - REPORT_PGR171-LVSRV2.md
+owns_source: "클로드 확인(레인 lane/pgr169-lvsrv, PGR169 정리 커밋 뒤, 11-21). M12: 옛 라우트 src/app/api/v2/engines/attendance/leave-balances/route.ts:10-30 은 leave_ledger 를 정책별로 단순 합산(:23 cancelled_at IS NULL). 호출부는 tests/pg/pgr5_attendance_flow.test.ts:5·:49-54 하나(비법정 정책, 기대 8.7500). 연차 잔여 src/server/hr/leave/balance.ts:40-47 readLeaveBalance, :13 BucketBalance.balance_hours(number), :71-75 원장 조회에 cancelled_at 조건이 없다. 법정 정책 id 는 src/server/hr/leave/settings.ts:58 readStatutoryPolicies(.monthly·.annual). 공휴일 주입은 requestRules.ts:57 과 같이 cachedLeaveHolidays(holidays.ts), 오늘은 @/server/time/kstDate todayKst, 공휴일 실패 503 문구는 requestRules.ts:58. M14: src/app/api/v2/hr/me/leave-requests/[id]/cancel/route.ts:11-26 withdrawMine 이 findSelfEmployeeId→lockAttendance→SELECT FOR UPDATE→404→409→buildTransition 을 라우트 안에서 조립. 이 라우트를 import 하는 시험 tests/pg/pg_leave_self_requests.test.ts·tests/pg/pg_leave_cancel_lock_order.test.ts(원문 읽기 시험 없음 — readFileSync 0건). 시험 준비물 tests/pg/pg_leave_balance.test.ts:20-27 env·pol·seedAccrual(:32-38)·read(:30-31)·inRequest. 보정: PGR169 커밋 e752096c 뒤 src/server/hr/leave/saveSettings.ts:35 readLeaveSettingsForRepair 는 깨진 방식 행을 버리고 읽으므로, 그 앞에 성한 방식 행이 OFF 뿐이면 current.mode 가 OFF 다. :41-44 modeChanged && current.locked 이면 409 LEAVE_MODE_LOCKED 라서 원장 있는 회사(settings.ts:67-75 readLocked = 법정 정책 원장 행 존재)가 방식을 되살리는 PUT 이 막힌다(노트북 클로드 검수 [중]). 시험 tests/pg/pg_leave_settings_repair.test.ts:8-51(회사 A 를 순서대로 쓴다, :41-50 뒤 방식 OFF·근태 PUNCH 성한 행), 준비물 tests/pg/fixtures/pg_leave_accrual_fixture.ts:28 seedLeaveEmployee·:60 seedStatutoryPolicies·:70 seedSetting(effective_from 문자열)·:79 seedLedger. settings.ts readSettingRows 는 effective_from, id 순이고 현재 시각 거르기가 없다."
 tests_checked:
-  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
+  - "tests/pg/pgr5_attendance_flow.test.ts:49-54 — 비법정 정책 기대 balance_units 8.7500. 이 계약 뒤에도 그대로(비법정은 원장 합계 유지)"
+  - "tests/pg/pg_leave_balance.test.ts:87-100 — 취소 원장 행 없음, 기대값 그대로"
+  - "tests/pg/pg_leave_self_requests.test.ts·tests/pg/pg_leave_cancel_lock_order.test.ts — 철회 404·409·200 과 잠금 순서. 함수를 옮겨도 같은 순서라 그대로"
+verify: npx vitest run -c vitest.pg.config.mts tests/pg/pg_leave_balance.test.ts tests/pg/pgr5_attendance_flow.test.ts tests/pg/pg_leave_self_requests.test.ts tests/pg/pg_leave_cancel_lock_order.test.ts tests/pg/pg_leave_request_rules.test.ts tests/pg/pg_leave_holiday_lock.test.ts tests/pg/pg_leave_accrual_closing.test.ts tests/pg/pg_leave_settings_repair.test.ts && npx tsc --noEmit -p tsconfig.json && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && npm run lint
 attempt: 1
+prior_failure:
+  - none
 open:
   - none
 ---
 
-# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
-
-## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
-
-- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
-- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
-- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
-- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
-- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
-  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
-  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
-  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
-  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
-- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
-- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
-- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
-- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
+# PGR171-LVSRV2 — 엔진 잔여를 연차 잔여와 같은 숫자로(M12)·철회 조립을 서버 모듈로(M14)
 
 ## 할 일
 
-### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+줄 번호는 고치기 전 원문 기준이다(줄 텍스트로 찾는다). 적지 않은 줄은 그대로 둔다.
 
-머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
+### §0 PGR169 보정 — 깨진 방식 행 + 원장 있는 회사의 방식 복구 PUT (실패하는 시험 먼저)
 
-- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
-- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
-- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
-- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
-- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
-- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
+1. `tests/pg/pg_leave_settings_repair.test.ts` 맨 위 fixture import 줄을 `import { createLeaveEnv, destroyLeaveEnv, seedLedger, seedLeaveEmployee, seedSetting, seedStatutoryPolicies, type LeaveEnv } from './fixtures/pg_leave_accrual_fixture';` 로 바꾼다. 파일 마지막 `});`(describe 닫기) 바로 위, 셋째 `it(` 블록이 끝나는 `  });` 다음에 아래 블록을 그대로 넣는다.
 
-### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
+```ts
+  it('PGR171 원장이 있는 회사도 방식 행이 깨져 OFF 로 읽히면 방식을 되살리는 PUT 은 200, 되살린 뒤 다른 방식으로 바꾸면 409', async () => {
+    const pol = await seedStatutoryPolicies(env);
+    const e = await seedLeaveEmployee(env, { hiredOn: '2025-03-15' });
+    await seedLedger(env, { employeeId: e, policyId: pol.monthly, eventType: 'ACCRUAL', units: '8', eventDate: '2025-04-15' });
+    const now = (await env.admin.query<{ t: string }>('SELECT clock_timestamp()::text AS t')).rows[0].t;
+    await seedSetting(env, LEAVE_ACCRUAL_KEY, { mode: 'WEEKLY' }, now);
+    expect((await get()).status).toBe(503);
+    const res = await put({ mode: 'HIRE_DATE', attendance_basis: 'PUNCH' });
+    expect(res.status).toBe(200);
+    expect((await res.json()).mode).toBe('HIRE_DATE');
+    const g = await get();
+    expect([g.status, (await g.json()).mode]).toEqual([200, 'HIRE_DATE']);
+    const again = await put({ mode: 'FISCAL_JAN1', attendance_basis: 'PUNCH' });
+    expect([again.status, await code(again)]).toEqual([409, 'LEAVE_MODE_LOCKED']);
+  });
+```
 
-- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
-- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
-- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
-- 바로 아래에 페이지 URL 도우미를 둔다:
-  ```ts
-  export const PORTAL_PAGE_SIZE = 20;
-  export function portalPageUrl(base: string, page: number): string {
-    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
+고치기 전에는 첫 PUT 이 409 LEAVE_MODE_LOCKED 로 실패해야 한다.
+
+2. `src/server/hr/leave/saveSettings.ts` — `if (modeChanged && current.locked) {` 한 줄을 아래 두 줄로 바꾼다(그 아래 throw·`}` 는 그대로).
+
+```ts
+  // 방식 행이 깨져 OFF 로 읽히면 원래 방식을 알 수 없다 — 이때만 잠금 검사를 건너뛰어 PUT 이 방식을 되살린다(PGR169 검수 보정)
+  if (modeChanged && current.locked && !(modeBroken && current.mode === 'OFF')) {
+```
+
+`readLeaveSettingsForRepair`·settings.ts 는 바꾸지 않는다.
+
+### §1 실패하는 시험 먼저
+
+`tests/pg/pg_leave_balance.test.ts` 맨 위 import 에 `import { readLedgerBalances } from '../../src/server/hr/leave/ledgerBalances';` 한 줄을 `readLeaveBalance` import 줄(:5) 바로 아래에 더한다. 파일 끝 `});`(describe 닫기, 마지막 줄) 바로 위, 마지막 `it(` 블록이 끝나는 `  });` 다음에 아래 블록을 그대로 넣는다.
+
+```ts
+  it('PGR171 취소된 원장 행은 잔여에서 빠지고, 근태 엔진 잔여는 법정 정책에서 연차 잔여와 같은 숫자다', async () => {
+    const e = await seedLeaveEmployee(env, { hiredOn: '2025-03-15' });
+    await seedAccrual(e, '2025-04-15', 8, null);
+    await seedLedger(env, { employeeId: e, policyId: pol.monthly, eventType: 'USE', units: '-4', eventDate: '2025-05-01',
+      branchId: null, sourceType: 'LEAVE_REQUEST' });
+    await env.admin.query(`INSERT INTO app.leave_ledger (company_id, branch_id, employee_id, leave_policy_id, event_date, units,
+      event_type, source_type, source_id, idempotency_key, reason, cancelled_at, cancelled_by, cancel_reason)
+      VALUES ($1, NULL, $2, $3, '2025-05-02', -2, 'ADJUST', 'HR_ADJUST', $4, $5, '시험 조정', now(), $6, '시험 취소')`,
+    [env.seed.companyAId, e, pol.monthly, crypto.randomUUID(), crypto.randomUUID(), env.seed.memberAId]);
+    const b = await read(e, '2025-06-20');
+    expect(b.monthly).toMatchObject({ allocated_hours: 24, adjusted_hours: 0, used_hours: 4, balance_hours: 20 });
+    const rows = await inRequest(env, (c) => readLedgerBalances(c, env.seed.companyAId, null, { employee_id: e, as_of: '2025-06-20' }));
+    expect(rows).toEqual([{ leave_policy_id: pol.monthly, balance_units: '20.0000' }]);
+  });
+```
+
+고치기 전에는 `adjusted_hours: -2`·`balance_hours: 18` 로 실패하고, `ledgerBalances` 가 없어 import 에서 실패해야 한다.
+
+### §2 M12 — `src/server/hr/leave/balance.ts`
+
+:71-75 원장 조회의 `WHERE company_id = $1 AND employee_id = $2 AND leave_policy_id = ANY($3::uuid[])` 를 `WHERE company_id = $1 AND employee_id = $2 AND leave_policy_id = ANY($3::uuid[]) AND cancelled_at IS NULL` 로 바꾼다(같은 줄 안에서, 줄 수 그대로). 다른 줄은 건드리지 않는다.
+
+### §3 M12 — 새 파일 `src/server/hr/leave/ledgerBalances.ts`
+
+아래를 그대로 쓴다. SQL 은 옛 라우트 :12-26 을 글자 그대로 옮긴 것이다.
+
+```ts
+import type { PoolClient } from 'pg';
+import type { z } from 'zod';
+import type { balanceSchema } from '@/server/engines/attendance/schema';
+import { HttpError } from '@/server/http/errors';
+import { todayKst } from '@/server/time/kstDate';
+import { readLeaveBalance } from './balance';
+import { cachedLeaveHolidays } from './holidays';
+import { readStatutoryPolicies } from './settings';
+
+export interface LedgerBalanceRow { leave_policy_id: string; balance_units: string }
+
+/** 근태 엔진 잔여(완성점검 M12): 법정 정책은 연차 잔여(readLeaveBalance)와 같은 숫자, 비법정 정책은 원장 합계 그대로 */
+export async function readLedgerBalances(client: PoolClient, companyId: string, branchId: string | null,
+  input: z.infer<typeof balanceSchema>): Promise<LedgerBalanceRow[]> {
+  const rows = (await client.query<LedgerBalanceRow>(
+    `SELECT l.leave_policy_id,
+       to_char(coalesce(sum(l.units), 0), 'FM9999999990.0000') AS balance_units
+     FROM app.leave_ledger l
+     JOIN app.employee e
+       ON e.company_id = l.company_id AND e.id = l.employee_id
+       AND e.branch_id IS NOT DISTINCT FROM l.branch_id
+     WHERE l.company_id = $1
+       AND ($2::uuid IS NULL OR l.branch_id = $2)
+       AND l.employee_id = $3
+       AND ($4::uuid IS NULL OR l.leave_policy_id = $4)
+       AND l.event_date <= $5::date
+       AND l.cancelled_at IS NULL
+       AND e.cancelled_at IS NULL
+     GROUP BY l.leave_policy_id
+     ORDER BY l.leave_policy_id`,
+    [companyId, branchId, input.employee_id, input.leave_policy_id ?? null, input.as_of])).rows;
+  const pol = await readStatutoryPolicies(client, companyId);
+  if (!rows.some((r) => r.leave_policy_id === pol.monthly || r.leave_policy_id === pol.annual)) return rows;
+  const b = await readLeaveBalance(client, companyId, input.employee_id, input.as_of, todayKst(), { holidays: cachedLeaveHolidays });
+  if (b.holidays_unavailable) throw new HttpError(503, 'LEAVE_HOLIDAYS_UNAVAILABLE', '공휴일 정보를 잠시 가져오지 못했습니다. 잠시 뒤 다시 시도해 주세요');
+  return rows.map((r) => {
+    const bucket = r.leave_policy_id === pol.monthly ? b.monthly : r.leave_policy_id === pol.annual ? b.annual : null;
+    return bucket ? { ...r, balance_units: bucket.balance_hours.toFixed(4) } : r;
+  });
+}
+```
+
+`readStatutoryPolicies` 의 반환 필드 이름이 `monthly`·`annual` 이 아니면(settings.ts:23 `StatutoryPolicies`) 그 이름으로 바꿔 쓰고 REPORT 에 적는다. `balanceSchema` 의 필드 이름이 `employee_id`·`leave_policy_id`·`as_of` 가 아니면 멈추고 REPORT 에 적는다.
+
+### §4 M12 — `src/app/api/v2/engines/attendance/leave-balances/route.ts`
+
+:10-30 handler 를 아래 한 줄로 바꾸고, 맨 위에 `import { readLedgerBalances } from '@/server/hr/leave/ledgerBalances';` 를 더한다. :1-9 은 그대로.
+
+```ts
+  handler: async ({ client, companyId, branchId, input }) => ({ rows: await readLedgerBalances(client, companyId, branchId ?? null, input) }),
+```
+
+### §5 M14 — 새 파일 `src/server/hr/leave/withdraw.ts` 와 철회 라우트
+
+새 파일에 아래를 그대로 쓴다(본문은 cancel/route.ts:14-25 를 글자 그대로 옮긴 것).
+
+```ts
+import type { PoolClient } from 'pg';
+import { HttpError } from '@/server/http/errors';
+import { lockAttendance } from '@/server/hr/w4/schema';
+import { findSelfEmployeeId } from '@/server/hr/w4/selfAttendance';
+import { leaveRequestsResource } from '@/server/resources/domains/hr_approval_hr2';
+import { buildTransition } from '@/server/resources/sql';
+
+/** 본인 철회(SPEC §5): 내 직원의 SUBMITTED 만 CANCELLED 로. 남의 것·없는 것 404, 다른 상태 409 INVALID_STATE */
+export async function withdrawMyLeaveRequest(client: PoolClient, companyId: string, memberId: string, id: string) {
+  const employeeId = await findSelfEmployeeId(client, companyId, memberId);
+  await lockAttendance(client, companyId);
+  const found = (await client.query<{ status: string; cancelled: boolean }>(
+    `SELECT status, cancelled_at IS NOT NULL AS cancelled FROM app.leave_request
+     WHERE company_id = $1 AND id = $2 AND employee_id = $3 FOR UPDATE`, [companyId, id, employeeId])).rows[0];
+  if (!found) throw new HttpError(404, 'NOT_FOUND', '휴가 신청을 찾을 수 없습니다');
+  if (found.status !== 'SUBMITTED' || found.cancelled) {
+    throw new HttpError(409, 'INVALID_STATE', '제출 상태의 신청만 철회할 수 있습니다');
   }
-  ```
-  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
+  const updated = await client.query<{ id: string; status: string }>(
+    buildTransition(leaveRequestsResource).text, ['CANCELLED', memberId, id, 'SUBMITTED']);
+  return { id: updated.rows[0].id, status: updated.rows[0].status };
+}
+```
 
-### §2 주문 도우미 — portalApi.ts:138-157
+`src/app/api/v2/hr/me/leave-requests/[id]/cancel/route.ts`:
+- :10-26(주석과 withdrawMine 전체)를 지운다.
+- import 를 이렇게 바꾼다: :3 `import { formatErrorResponse } from '@/server/http/errors';`, :4 `import type { RouteContext } from '@/server/http/types';` 그대로, :5 `import { hrRoute, uuid } from '@/server/hr/w4/schema';`, :6·:7·:8 줄은 지우고 `import { withdrawMyLeaveRequest } from '@/server/hr/leave/withdraw';` 한 줄을 넣는다.
+- :28 의 `handler: withdrawMine` 을 `handler: (ctx: RouteContext) => withdrawMyLeaveRequest(ctx.client, ctx.companyId, ctx.memberId, ctx.params.id)` 로 바꾼다. :30-34 POST 는 그대로.
+- `ctx.memberId` 형이 string 이 아니어서 tsc 가 실패하면 withdraw.ts 의 `memberId` 형을 RouteContext['memberId'] 로 바꾼다(다른 해결 금지).
 
-- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
-- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
+### §6 REPORT
 
-### §3 옛 경로 도우미 v2 로
+`REPORT_PGR171-LVSRV2.md` 에 바꾼 파일·줄, verify 각 명령 결과(시험 수), §3·§5 의 이름 차이가 있었으면 그 내용, 아래 "남은 막음" 표를 적는다.
 
-- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
-- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
+| 남은 것 | 파일:줄 | 기다리는 일 |
+|---|---|---|
+| 엔진 잔여는 원장 행이 있는 법정 정책만 돌려준다(행 없는 법정 정책은 예전처럼 없음) | src/server/hr/leave/ledgerBalances.ts | 엔진 소비 화면이 생길 때 |
+| 방식 행이 깨져 OFF 로 읽히는 원장 있는 회사는 복구 PUT 한 번에 아무 방식이나 고를 수 있다(원래 방식 기록이 없음) | src/server/hr/leave/saveSettings.ts | 설정 복구 화면(H 화면 세션)이 원래 방식을 안내할 때 |
 
-### §4 타입 — src/lib/portal/client/types.ts
+## 허용
 
-- :60 `as_of: string;` → `as_of?: string;`
-- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
+- §3·§5 이름 차이 때문에 생기는 import 형 이름 조정(그 줄만).
+- 커밋은 verify 가 모두 통과한 뒤 한 번:
 
-### §5 세 화면 — 같은 모양으로 바꾼다
-
-각 화면에서:
-- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
-- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
-- 첫 로드 `useEffect` 는 `loadX(0)`.
-- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
-- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
-- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
-- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
-- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
-
-### §6 기존 시험 입력 맞추기
-
-- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
-- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
-- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
-- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
-- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
-
-### §7 보고서·커밋
-
-REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
+git commit -m "fix(hr): PGR171 연차 서버 정리 2 — 엔진 잔여를 연차 잔여와 같은 숫자로·취소 원장 제외(M12)·본인 철회 조립을 서버 모듈로(M14)·깨진 방식 행 복구 PUT 잠금 보정"
 
 ## 금지
 
-- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
-- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
-- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
-- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
-- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
-- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
-- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
+- §0·§1 밖의 시험 파일 수정, 기존 단언·기대값 변경, skip, timeout 변경.
+- saveSettings.ts 의 §0 두 줄 외 변경(400 LEAVE_BASIS_REQUIRED·방식/근태 SET 조건은 그대로).
+- balance.ts:71-75 원장 조회 조건 외 다른 줄 변경, readLeaveBalance 서명 변경.
+- 옛 라우트의 응답 모양(`{ rows: [{ leave_policy_id, balance_units }] }`)·권한(route.ts:4-9) 변경, 비법정 정책 숫자 변경.
+- 철회 순서(findSelfEmployeeId→lockAttendance→SELECT FOR UPDATE→404→409→전이) 변경, 404·409 코드·문구 변경.
+- grants.ts·settings.ts·requestRules.ts·accrual.ts·snapshot.ts 수정, 새 마이그레이션, components·hooks·src/services/leave 수정.
+- `--no-verify`, `--force`, push.
