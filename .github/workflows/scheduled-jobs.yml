@@ -52,7 +52,7 @@ jobs:
       - run: npm ci
       - name: Hourly encrypted Postgres backup
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
           BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
           BACKUP_R2_ACCOUNT_ID: ${{ secrets.BACKUP_R2_ACCOUNT_ID }}
           BACKUP_R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}

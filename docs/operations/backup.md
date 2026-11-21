@@ -6,8 +6,8 @@
 ## 저장 및 검증 경로
 
 1. 원본에서 읽기 전용 REPEATABLE READ 트랜잭션을 연다.
-2. 사용자 스키마 전체 테이블의 정확한 행 수를 읽고 `pg_export_snapshot()`을 내보낸다.
-3. 같은 스냅샷을 `pg_dump -Fc --snapshot=…`에 전달한다.
+2. 백업 범위(아래 "백업 범위와 실행 위치") 테이블의 정확한 행 수를 읽고 `pg_export_snapshot()`을 내보낸다.
+3. 같은 스냅샷을 `pg_dump -Fc --schema=app --schema=public --extension=pgcrypto --snapshot=…`에 전달한다.
 4. stdout → AES-256-GCM → SHA-256/크기 집계 → R2 multipart 업로드로 연결한다.
 5. 성공 객체 옆에 `<objectKey>.manifest.json`을 저장한다. 원본 DB 식별자·전체 테이블 행 수·
    크기·체크섬·실행 ID·시각을 포함한다. 초 단위 KST 시각 뒤의 실행 UUID로 동시 실행을 구별한다.
@@ -18,6 +18,15 @@
 복호화는 기존 v1도 지원하지만, 안전 리허설에는 식별자와 전체 행 수를 갖춘 새 매니페스트가 필요하다.
 기존 매니페스트에 검증 정보를 추측해 채우지 말고 새 백업을 만든다.
 
+## 백업 범위와 실행 위치
+
+- 덤프와 행 수 비교 범위는 `src/server/backup/databaseSafety.ts` 의 `BACKUP_SCHEMAS`(`app`·`public`)와 `BACKUP_EXTENSIONS`(`pgcrypto`) 한 곳에서 정한다. `app.uuidv7()` 가 `public.gen_random_bytes` 를 부르므로 pgcrypto 를 빼면 안 된다.
+- Supabase 가 관리하는 스키마(`auth`·`storage`·`realtime`·`vault`·`graphql`·`graphql_public`·`extensions`)는 넣지 않는다. 전체 덤프는 `supabase_vault` 확장과 `extensions` 스키마의 이벤트 트리거 때문에 일반 Postgres 에 복원되지 않는다(2026-11-21 운영 덤프로 확인). 그날 `auth.users`·`storage.objects`·`vault.secrets` 는 0행이었다. Supabase Auth 를 쓰기 시작하면 `BACKUP_SCHEMAS` 에 더하고 복구 연습을 다시 한다. Storage 파일 본문은 DB 밖이라 이 백업에 없다.
+- 복구 연습 샌드박스는 만든 직후 비어 있는 `public` 스키마를 지운다. 덤프가 `CREATE SCHEMA public` 을 담고 있기 때문이다.
+- 실행 위치는 GitHub Actions `.github/workflows/scheduled-jobs.yml` 의 `postgres-backup` 작업(매시 정각, `postgres:18` 컨테이너)이다. Cloudflare Workers 는 `pg_dump` 를 실행할 수 없고, 노트북 스케줄러는 노트북이 꺼지면 멈춘다.
+- 운영 접속 계정은 `cobil_backup`(마이그레이션 0077: `pg_read_all_data`+RLS 우회, 쓰기 권한 없음)이다. GitHub 비밀 `BACKUP_DATABASE_URL` 에 `cobil_backup.<프로젝트 ref>` 계정의 세션 풀러(5432) 주소를 넣고, 쿼리는 `sslmode=verify-full&sslrootcert=ops/db/supabase-prod-ca-2021.crt` 로 한다. 인증서는 저장소에 들어 있는 Supabase 공개 CA 다.
+- `cobil_backup` 은 쓰지 못하므로 `BACKUP_RECORD_COMPANY_ID` 비밀은 만들지 않는다. 값이 있으면 `app.backup_run` 기록이 권한 오류로 실패해 백업 전체가 실패한다. 성공 기록은 R2 의 매니페스트다.
+
 ## 전용 비공개 버킷과 키
 
 일반 첨부파일 버킷·키와 백업 버킷·키를 분리한다. 백업 버킷의 공개 URL·공개 액세스는 끈다.
@@ -26,7 +35,7 @@
 
 | 환경변수 | 용도 |
 |---|---|
-| `DATABASE_URL` | 원본 Postgres 접속 |
+| `DATABASE_URL` | 원본 Postgres 접속(GitHub Actions 는 비밀 `BACKUP_DATABASE_URL` 을 이 이름으로 넘긴다) |
 | `BACKUP_ENCRYPTION_KEY` | 32바이트 무작위 키의 Base64 인코딩 |
 | `BACKUP_R2_ACCOUNT_ID` | 백업 R2 계정 |
 | `BACKUP_R2_BUCKET` | 백업 전용 비공개 버킷 |
