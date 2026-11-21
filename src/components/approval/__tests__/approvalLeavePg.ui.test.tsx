@@ -22,7 +22,7 @@ vi.mock('@/hooks/approval-dashboard/approvalActions', () => ({ createApprovalDoc
 vi.mock('@/components/hr/HrLeaveFormModal', () => ({
   HrLeaveFormModal: (props: { isOpen: boolean; mode?: string; onClose: () => void; onSubmit: (data: unknown) => void }) => (
     <div role="dialog" aria-label="휴가 신청 대역">
-      <span>{'mode:' + props.mode}</span>
+      <span>{'mode:' + String(props.mode ?? 'none')}</span>
       <button type="button" onClick={() => { props.onSubmit({}); props.onClose(); }}>대역 신청 완료</button>
       <button type="button" onClick={props.onClose}>대역 닫기</button>
     </div>
@@ -41,11 +41,11 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const pickLeave = () => fireEvent.change(screen.getByLabelText('결재 문서 양식 *'), { target: { value: '휴가신청서' } });
 
-it('휴가신청서를 고르면 결재 엔진 대신 PG 본인 신청 모달(mode=submit)을 연다', () => {
+it('휴가신청서를 고르면 결재 엔진 대신 PG 본인 신청 모달(mode 속성 없음)을 연다', () => {
   render(<ApprovalFormModal isOpen onClose={vi.fn()} appUser={appUser} />);
   pickLeave();
   expect(screen.getByRole('dialog', { name: '휴가 신청 대역' })).toBeTruthy();
-  expect(screen.getByText('mode:submit')).toBeTruthy();
+  expect(screen.getByText('mode:none')).toBeTruthy();
   expect(screen.queryByRole('form', { name: 'approval-form' })).toBeNull();
   expect(submitDoc).not.toHaveBeenCalled();
 });
