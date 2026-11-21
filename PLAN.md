@@ -2,6 +2,7 @@
 intent: "PGR167-A: 인사 휴가 탭(HrLeaveTab)을 관리자 '신청 처리' 화면으로 다시 쓴다 — 보조 탭(신청 처리·직원별 연차·연차 설정), 월 겹침 거름, 직원·종류 이름·일시간·관리자 상태 라벨, 승인·반려·옛 초안 제출, 승인 취소 창(사유 1~500자 → 범용 cancel), code 별 오류 문구. 설계 docs/design/pg-leave-h/SPEC.md §3 M4·§4, FLOW §3 M4, WIREFRAME M4"
 design: docs/design/pg-leave-h/SPEC.md
 risk: medium
+bundle: "설계 SPEC §7 레인표대로 화면 컴포넌트별로 나눈 병렬 레인 — 묶으면 다른 레인과 owns 가 겹친다"
 base: "afd6d7d7"
 owns:
   - src/components/hr/HrLeaveTab.tsx
