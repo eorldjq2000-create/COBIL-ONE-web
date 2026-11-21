@@ -79,7 +79,7 @@ describe('/api/hr/leave/adjust', () => {
     expect(mocks.logWORMEvent).toHaveBeenCalledTimes(0);
   });
 
-  it('1-1. 개인 canViewHR: true -> 조정 허용 201 및 DB 쓰기 1회', async () => {
+  it('1-1. 개인 canViewHR+canWriteHR: 권한 검사는 통과하지만 PG 이관으로 410, DB 쓰기·WORM 0회', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'caller-hr',
@@ -88,9 +88,12 @@ describe('/api/hr/leave/adjust', () => {
     const { addMock } = setupDb({ company_code, branch: '본사' });
 
     const res = await POST(postReq(validPayload));
-    expect(res.status).toBe(201);
-    expect(addMock).toHaveBeenCalledTimes(1);
-    expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(410);
+    const body = await res.json();
+    expect(body.code).toBe('LEAVE_MOVED_TO_PG');
+    expect(body.moved_to).toBe('/api/v2/hr/leave-adjustments');
+    expect(addMock).toHaveBeenCalledTimes(0);
+    expect(mocks.logWORMEvent).toHaveBeenCalledTimes(0);
   });
 
   it('2. false / 개인 없음 -> 403 차단 및 DB 쓰기 0회', async () => {

@@ -102,7 +102,7 @@ describe('P1 hrWriteSplit route tests (§3-3 #29~31)', () => {
     expect(mocks.getWriteCount()).toBeGreaterThan(0);
   });
 
-  it('#29 leave/adjust POST: canViewHR 403 & 0 write / canWriteHR 201 통과', async () => {
+  it('#29 leave/adjust POST: canViewHR 403 & 0 write / canWriteHR 는 권한 통과 뒤 410(PG 이관) & 0 write', async () => {
     const payload = { uid: 'emp-1', bucket: 'ANNUAL', hours: 8, effective_date: '2026-10-07', reason: '조정' };
     mocks.verifyUser.mockResolvedValue(hvUser);
     const resHv = await leaveAdjustPost(req('/api/hr/leave/adjust', payload));
@@ -111,8 +111,9 @@ describe('P1 hrWriteSplit route tests (§3-3 #29~31)', () => {
 
     mocks.verifyUser.mockResolvedValue(hwUser);
     const resHw = await leaveAdjustPost(req('/api/hr/leave/adjust', payload));
-    expect(resHw.status).toBe(201);
-    expect(mocks.getWriteCount()).toBeGreaterThan(0);
+    expect(resHw.status).toBe(410);
+    expect((await resHw.json()).code).toBe('LEAVE_MOVED_TO_PG');
+    expect(mocks.getWriteCount()).toBe(0);
   });
 
   it('#29 recruiting POST: canViewHR 403 & 0 write / canWriteHR 200 통과', async () => {

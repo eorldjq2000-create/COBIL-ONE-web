@@ -12,6 +12,8 @@ import { useApprovalFormData } from './approval-form/useApprovalFormData';
 import { useApprovalFormSubmit } from './approval-form/useApprovalFormSubmit';
 import { createApprovalDocAction } from '@/hooks/approval-dashboard/approvalActions';
 import ModalPortal from '@/components/common/ModalPortal';
+import { HrLeaveFormModal } from '@/components/hr/HrLeaveFormModal';
+import { toast } from 'sonner';
 
 interface ApprovalFormModalProps {
   isOpen: boolean;
@@ -87,6 +89,18 @@ export default function ApprovalFormModal({
   }, [docType, leaveType, appUserName, setTitle]);
 
   if (!isOpen) return null;
+
+  // 휴가는 결재 엔진(발주·재고 전용, 휴가는 503) 대신 PG 본인 신청으로 간다. 승인·반려는 인사 > 휴가의 휴가 승인 전이(PGR166)
+  if (docType === '휴가신청서') {
+    return (
+      <HrLeaveFormModal
+        isOpen
+        mode="submit"
+        onClose={() => setDocType('기안서')}
+        onSubmit={() => { toast.success(t('휴가를 신청했습니다. 승인은 인사 > 휴가에서 진행됩니다.')); onClose(); }}
+      />
+    );
+  }
 
   return (
     <ModalPortal>
