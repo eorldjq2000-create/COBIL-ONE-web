@@ -1,6 +1,6 @@
 ---
 feature: PG 연차 H 화면 — 기능명세
-status: 확정(2026-11-21). 기준 rebuild/pgr35-all 63f7bfe3(서버) + lane/pgr166-lvfs f66d431a(화면). 서버 사실은 노트북 클로드 대조(A:/lanes/_rclaude/PGR167-SRV.md·PGR167-UI.md) + 클로드 원문 재확인
+status: 확정(2026-11-21). 기준 rebuild/pgr35-all 134dd3c1(PGR166 병합 뒤 — 서버·화면 모두). 서버 사실은 노트북 클로드 대조(A:/lanes/_rclaude/PGR167-SRV.md·PGR167-UI.md) + 클로드 원문 재확인
 선행: PRD.md(이 폴더), 상위 SPEC A:/lanes/_drafts/design/pg-leave-accrual/SPEC.md
 ---
 # SPEC — 연차 화면(H)
@@ -14,7 +14,7 @@ status: 확정(2026-11-21). 기준 rebuild/pgr35-all 63f7bfe3(서버) + lane/pgr
 | D5 | 고지 문구: "연차는 법정 기준만큼 자동으로 생깁니다. 더 주는 것은 조정으로 합니다." | 사장님 11-20 "딱 법만큼" |
 | M1 | 예정(PROJECTED) 부여가 들어간 버킷의 "남은·신청 가능" 옆에 "예상 포함" 표시 + 설명 한 줄 | balance.ts:141-149(PROJECTED 가 available 에 포함) |
 | M9 | 조정 뒤 남는 연차가 음수가 되면 창 안에 경고 띠를 띄우고 "음수가 되는 것을 확인했습니다" 체크 뒤에만 저장 버튼이 켜진다. 막지는 않는다(켜기 전에 이미 쓴 연차를 빼는 용도) | adjust.ts 음수 검사 없음, hr_approval_hr2.ts:24 문구 |
-| M11 | 신청 창의 휴가 종류는 `me/leave-balance` 의 `policies`(서버가 OFF 때 법정 정책을 뺌)만 쓴다. 사용량은 시간 하나로 입력: 하루짜리는 반차 4·하루 8 빠른 선택, 여러 날은 평일 수×8 자동 채움(고칠 수 있음, 8 단위) | balance.ts:183, requestRules.ts:79-81 |
+| M11 | 신청 창의 휴가 종류는 `me/leave-balance` 의 `policies`(서버가 OFF 때 법정 정책을 뺌)만 쓴다. 사용량은 시간 하나로 입력: 하루짜리는 반차 4·하루 8 빠른 선택, 여러 날은 평일 수×8 자동 채움. **날짜를 바꾸면 사용 시간은 다시 제안값으로 바뀐다**(반차 4 를 고른 뒤 여러 날로 늘려 400 이 나는 길을 막음). 평일이 0 이면 칸을 비우고 "고른 기간에 평일이 없습니다." | balance.ts:183, requestRules.ts:79-81 |
 | M13 | 본인 목록은 서버 `display_status` 로 라벨을 고른다. 관리자 목록은 승인 취소된 행을 서버가 기본으로 빼므로(buildList "cancelled_at" IS NULL) status 로 고르되 CANCELLED 는 "철회" | me/leave-requests/route.ts:41, resources/sql.ts:39-40 |
 | W1 | 시간 표시는 `formatDaysAndHours`("N일 M시간", 8시간=1일) 하나. 입력만 시간 정수 | useLeaveBalance.ts |
 | W2 | 폭 전환은 Tailwind `sm`(640px) 하나. 375 는 카드 세로·하단 고정 버튼, 1366 은 표·가로 배치 | — |
@@ -37,9 +37,9 @@ status: 확정(2026-11-21). 기준 rebuild/pgr35-all 63f7bfe3(서버) + lane/pgr
 
 ## 2. 공통 모듈 (레인 F 가 먼저 만든다)
 ### 2-1 `src/hooks/hr/useLeaveBalance.ts`
-- 지금 내보내는 `formatDaysAndHours`·`formatGrantBasis`·타입은 그대로 둔다(`LeaveGrantHistory.tsx:5-6` 이 씀). `formatGrantBasis` 에 W5 라벨만 더한다.
+- `formatDaysAndHours` 는 그대로(JoinDateField 가 씀). `formatGrantBasis` 에 W5 라벨만 더한다. 옛 타입 `BucketBalance`·`LeaveBalanceData`(Firestore 모양, 쓰는 곳 없음)는 아래 PG 타입으로 바꾼다.
 - `useLeaveBalance(opts: { employeeId?: string; asOf?: string; enabled?: boolean })` → `{ data, loading, errorCode, refetch }`.
-  - `employeeId` 없으면 `GET /api/v2/hr/me/leave-balance`, 있으면 `GET /api/v2/hr/leave-balance?employee_id=`. `asOf` 가 있으면 `as_of=` 를 붙인다.
+  - `employeeId` 없으면 `GET /api/v2/hr/me/leave-balance`, 있으면 `GET /api/v2/hr/leave-balance?employee_id=`. `asOf` 가 있으면 `as_of=` 를 붙인다. **첫 조회는 asOf 없이** 부르고 응답 `today` 로 날짜 칸을 채운다(화면이 오늘을 만들지 않음). 날짜 칸 값은 `YYYY-MM-DD` 완성형일 때만 asOf 로 넘긴다.
   - 범위 헤더는 `useHrScope().context`(companyId·branchId)로 `v2Fetch` 를 부른다. `context.enabled` 가 false 면 부르지 않는다.
   - 실패하면 `errorCode` = `V2Error.code`(없으면 'NETWORK').
   - `data` 타입 `LeaveBalanceView`: employee_id, as_of, today, mode('OFF'|'HIRE_DATE'|'FISCAL_JAN1'), hired_on, last_day, last_day_source('CONTRACT'|'TERMINATED_ON'|null), contract_expired, mismatch, holidays_unavailable, monthly/annual(`BucketBalance`|null), grants(`GrantView[]`), policies?(`{id,code,name,accrual}[]`, 본인 응답만).
@@ -51,8 +51,8 @@ status: 확정(2026-11-21). 기준 rebuild/pgr35-all 63f7bfe3(서버) + lane/pgr
 ### 2-3 `src/lib/hr/leaveDisplay.ts`
 - `leaveStatusLabel(t, status)` — SUBMITTED 제출 · APPROVED 승인 · REJECTED 반려 · WITHDRAWN 철회 · CANCELLED 승인 취소 · DRAFT 초안 · 그 밖은 원값.
 - `adminLeaveStatusLabel(t, status)` — 관리자 목록용: CANCELLED 는 "철회", 나머지는 위와 같음(승인 취소 행은 목록에 안 옴).
-- `weekdayCount(start, end)` — 두 날짜(포함) 사이 월~금 수(KST 날짜 문자열, Date.UTC 로 계산). 공휴일은 모른다.
-- `suggestedHours(start, end)` — 같은 날이면 8, 아니면 weekdayCount×8(0 이면 8).
+- `weekdayCount(start, end)` — 두 날짜(포함) 사이 월~금 수. `Date.UTC(y, m-1, d)` + `getUTCDay()` 로 계산(`getDay()`·`new Date('YYYY-MM-DD')` 금지). 공휴일은 모른다.
+- `suggestedHours(start, end)` — weekdayCount×8 이되 같은 날이면 최대 8(같은 평일 8, 같은 주말 0). 0 이면 화면은 칸을 비운다.
 
 ## 3. 화면별 기능
 ### E1 내 연차 (`MyLeaveClient` 의 첫 보조 탭)
@@ -65,12 +65,12 @@ status: 확정(2026-11-21). 기준 rebuild/pgr35-all 63f7bfe3(서버) + lane/pgr
 - hasProjected 면 "예상 포함" 표시 + "예정 부여가 들어 있어 확정 전 값입니다. 출근율 판정에 따라 줄 수 있습니다."
 - 띠: contract_expired, mismatch, holidays_unavailable(§5 문구).
 - admin 이면 입사일·마지막 재직일(출처: 근로계약 종료일/퇴사일) 줄.
-- 부여 내역: 기존 `LeaveGrantHistory`(grants 를 넘김).
+- 부여 내역: `LeaveGrantHistory` 를 PG `GrantView[]` 를 받도록 다시 쓴다(props `{ grants }`, 지금 렌더하는 곳 없음). 줄: 부여일 · 연차/월차 · +N일 · 근거(formatGrantBasis) · 확정/잠정/예정 · (mismatch 면 "계산과 다름") · "사용 기간 끝 {expire_date}". "소멸" 글자 없음.
 ### E2 휴가 신청 창 (`HrLeaveFormModal`, props `{ isOpen, onClose, onSubmit }` — `mode` 제거)
 - 열 때 Idempotency-Key 하나를 만든다(`crypto.randomUUID()`), 성공하면 새로 만든다. 다시 누르는 재시도는 같은 키(`v2Mutate` init.headers 로 넘김).
-- 종류: `useLeaveBalance({ asOf: 시작일 || 오늘 })` 의 `data.policies`. 법정(accrual STATUTORY_*) 은 이름 뒤에 " · 남은 {N일 M시간}"(available).
+- 종류: `useLeaveBalance({ asOf: 완성된 시작일 또는 undefined, enabled: isOpen })` 의 `data.policies`(창이 닫혀 있으면 부르지 않는다). 법정(accrual STATUTORY_*) 은 이름 뒤에 " · 남은 {N일 M시간}"(available).
 - 시작일·종료일(종료 min=시작, 시작을 바꾸면 종료가 비었거나 앞서면 시작과 같게).
-- 사용 시간: 날짜가 정해지면 `suggestedHours` 로 채운다(사용자가 고친 뒤에는 덮지 않음). 같은 날이면 "반차 4시간"·"하루 8시간" 버튼. 입력 type=number, step 1(같은 날) 또는 8(여러 날), min 1.
+- 사용 시간: 날짜가 바뀔 때마다 `suggestedHours` 로 다시 채운다(0 이면 비우고 "고른 기간에 평일이 없습니다."). 같은 날이면 "반차 4시간"·"하루 8시간" 버튼. 입력 type=number, **step 1·min 1 하나로**(브라우저 step 검사가 8·16 을 막지 않게), 단위 판정은 서버(LEAVE_UNITS_INVALID 문구).
 - 법정 정책이면 안내 "하루는 1~8시간, 여러 날은 8시간 단위입니다. 주말·공휴일은 빼고 입력하세요." + "신청 후 남는 시간(예상) {available−units}". 음수면 "남은 연차보다 많습니다" 경고(제출은 서버가 판정).
 - 제출: POST 본문은 키 4개 `{leave_policy_id, starts_on, ends_on, units}`(units 는 정수 문자열). 성공 → 토스트 "신청했습니다. 승인 전까지 제출 상태입니다." → onSubmit → 닫기.
 - 오류: code → leaveErrorText 를 창 위 `role="alert"` 로. 입력값 유지.
@@ -86,7 +86,7 @@ status: 확정(2026-11-21). 기준 rebuild/pgr35-all 63f7bfe3(서버) + lane/pgr
 - "연차 조정" 버튼 → M2(직원 선택·mode≠OFF 일 때만 활성).
 - props `targetUid` 가 오면 그 member 의 직원을 먼저 고른다(지금 동작 유지).
 ### M2 조정 창 (`LeaveAdjustModal`, props `{ isOpen, employee:{id,name}, onClose, onSaved }`)
-- 입력: 종류 라디오(연차 STATUTORY_ANNUAL / 월차 STATUTORY_MONTHLY), 날짜(기본 오늘), 시간(정수, 0 금지, -2000~2000), 사유(1~500자, trim).
+- 입력: 종류 라디오(연차 STATUTORY_ANNUAL / 월차 STATUTORY_MONTHLY, `fieldset`+`legend`), 날짜(기본 = M1 기준일, 없으면 M1 응답 today), 시간(정수, 0 금지, -2000~2000 — 계약 때 서버 스키마와 대조), 사유(1~500자, trim).
 - 날짜가 정해지면 `useLeaveBalance({ employeeId, asOf: 날짜 })` 로 그 종류의 남은 시간·사용 기간을 보이고, "조정 후 남는 연차(예상)" = balance + 시간.
 - 예상이 음수면 경고 띠 + 체크박스 "음수가 되는 것을 확인했습니다"(체크해야 저장 활성).
 - 고지: D5 문구 + "저장한 조정은 지울 수 없습니다. 되돌리려면 반대 부호로 다시 조정하세요."
@@ -99,16 +99,17 @@ status: 확정(2026-11-21). 기준 rebuild/pgr35-all 63f7bfe3(서버) + lane/pgr
 - 403(GET) → "권한이 없습니다." 만 보이고 라디오 숨김. 그 아래 기존 정책 목록은 유지.
 ### M4 신청 처리 (`HrLeaveTab`)
 - 보조 탭(버튼 role="tab"): "신청 처리"(기본) · "직원별 연차"(`LeaveSummaryCards`) · "연차 설정"(`LeavePolicyPanel`, `canManageHr(appUser)` 일 때만 보임).
-- 신청 처리: 조회 연월 + 목록(useHrRows('leave-requests', leaveSchema, { limit: 200 } 형태 — 지원 여부는 계약 때 useHrRows.ts 로 확인) → 직원 이름·종류 이름(leave-policies 와 id)·기간·시간·상태(adminLeaveStatusLabel).
-- 버튼: DRAFT "제출"(옛 행) · SUBMITTED "승인"·"반려"(isDirectorOrAbove) · APPROVED "승인 취소"(isDirectorOrAbove) → `LeaveCancelApprovedModal`(사유 1~500자) → POST cancel `{reason}`.
-- 성공 토스트: 승인 "승인했습니다." · 반려 "반려했습니다." · 승인 취소 "승인을 취소했습니다. 법정 연차는 사용분이 되돌아갑니다."
-- 오류: 행 아래 `role="alert"` 로 leaveErrorText(code), 그리고 항상 목록 재조회.
+- 신청 처리: 조회 연월 + 목록(`useHrRows('leave-requests', leaveSchema)` 가 200건씩 끝까지 읽음 → 화면에서 거름: `starts_on <= 그 달 말일 && ends_on >= 그 달 1일`, 월 경계 휴가도 보임) → 직원 이름·종류 이름(leave-policies 와 id)·기간·시간·상태(adminLeaveStatusLabel).
+- 버튼: DRAFT "제출"(옛 행) · SUBMITTED "승인"·"반려"(isDirectorOrAbove) · APPROVED "승인 취소"(isDirectorOrAbove) → `LeaveCancelApprovedModal`(사유 1~500자, 안내 "취소하면 이 신청은 목록에서 빠집니다. 법정 연차는 사용분이 되돌아갑니다.") → POST cancel `{reason}`.
+- 성공 토스트: 승인 "승인했습니다." · 반려 "반려했습니다." · 승인 취소 "승인을 취소했습니다."(비법정은 복구가 없으므로 토스트에 연차 복구를 말하지 않는다)
+- 오류: 목록 위 한 곳의 `role="alert"` 에 "{직원 이름}: {leaveErrorText(code)}"(재조회로 행이 사라져도 문구는 남는다), 그리고 항상 목록 재조회.
 - "휴가 신청" 버튼 → E2(관리자 본인 신청).
 
 ## 4. 권한
 - 화면은 숨김·비활성으로 돕기만 하고 최종 판정은 서버다(403 은 문구로 보인다).
 - 본인 경로(me/*)는 권한 선언 없이 본인 직원만(PGR167-SRV §0). 관리자 경로: leave-balance read·leave_ledger, leave-adjustments create·leave_ledger(+직원 지점), settings read/manage·company_setting, transition approve/update·leave_request, cancel cancel·leave_request.
 - 권한 판정은 공용 함수만(`canManageHr`, `hasPermission`) — view-inline-guard 가 custom_permissions 직접 읽기를 막는다.
+- 알려진 한계: 화면 권한 함수(`src/utils/permissions/clientPermissions.ts:65` hasPermission·:187 canManageHr)는 옛 custom_permissions 키를 보고, 서버의 PG 권한(leave_request approve·company_setting manage·leave_ledger)과 1:1 이 아니다. 그래서 승인 버튼은 지금처럼 `isDirectorOrAbove`, 설정 탭은 `canManageHr` 로 보이고, 어긋나면 서버 403 → "권한이 없습니다." 를 그 자리에 보인다. 화면용 PG 권한 조회는 이 H 범위 밖(후속).
 
 ## 5. 문구 표 (레인 F 가 4개 언어 파일에 넣고, 다른 레인은 글자 그대로 쓴다)
 ### 5-1 오류 (leaveErrorText)
@@ -165,19 +166,25 @@ status: 확정(2026-11-21). 기준 rebuild/pgr35-all 63f7bfe3(서버) + lane/pgr
 켜면 오늘부터 연차가 법정 기준대로 생깁니다. 첫 연차가 기록되면 방식을 바꿀 수 없습니다. 진행할까요? ·
 저장하면 연차 자동 계산 실행 계정이 지금 로그인한 계정으로 바뀝니다. ·
 승인 · 반려 · 제출 · 승인 취소 · 승인 취소 사유 · 승인했습니다. · 반려했습니다. ·
-승인을 취소했습니다. 법정 연차는 사용분이 되돌아갑니다. · 이 달의 휴가 신청이 없습니다. · 출근율 80% 미만 월 개근분 · 사용 기간 끝
+승인을 취소했습니다. · 취소하면 이 신청은 목록에서 빠집니다. 법정 연차는 사용분이 되돌아갑니다. · 고른 기간에 평일이 없습니다. ·
+이 달의 휴가 신청이 없습니다. · 출근율 80% 미만 월 개근분 · 사용 기간 끝 · 부여 내역 · 확정 · 잠정 · 예정 · 계산과 다름 · 남은 · 아직 부여된 연차가 없습니다. ·
+선택하세요 · 권한이 없습니다. · 휴가 정책 · 휴가 신청 · 휴가 신청 내역 · 조회 연월 · 처리 · 직원 정보 없음 · 휴가 원장 · 현재
+(정본은 시험 `src/lib/hr/leaveHStrings.test.ts` 의 STRINGS 배열 — 레인 F 가 만든다)
 
 ## 6. 데이터·정렬
 - 화면이 새로 저장하는 값은 없다. 서버 응답 열만 쓰고 지어내지 않는다(반려 사유·승인자·정책 이름이 없는 곳은 비운다).
 - 날짜는 서버 KST 날짜 문자열 그대로. 화면에서 `new Date().toISOString()` 으로 오늘을 만들지 않는다(기본 기준일은 응답 `today`, 조정 기본 날짜도 E1/M1 응답 today) — kst-guard.
-- 같은 데이터를 쓰는 다른 앱 없음(코빌원 단일 앱, PG). 결재 작성 모달(ApprovalFormModal)의 휴가신청서는 E2 를 그대로 연다.
+- 같은 데이터를 쓰는 다른 앱 없음(코빌원 단일 앱, PG). 결재 작성 모달(ApprovalFormModal)의 휴가신청서는 PGR166 뒤 `HrLeaveFormModal mode="submit"` 으로 E2 를 연다(ApprovalFormModal.tsx:96-98) — 레인 R 이 `mode` 속성 줄만 지운다.
 
 ## 7. 레인 (owns 겹침 없음)
 | 레인 | 맡는 파일 | 의존 |
 |---|---|---|
 | F 공통 | useLeaveBalance.ts, leaveErrorText.ts, leaveDisplay.ts, leave/LeaveBalanceCards.tsx, LeaveGrantHistory.tsx, locales 4개, docs/design/pg-leave-h/*, 시험 | 먼저 |
 | E 본인 화면 | hr/my-leave/page.tsx, leave/MyLeaveClient.tsx, leave/MyLeaveRequests.tsx, HrLayoutGate.tsx, business.ts, categories.ts, topNavBreadcrumb.ts, 시험 | F |
-| R 신청 창 | HrLeaveFormModal.tsx, ApprovalFormModal.tsx(mode 속성 한 줄), hrLeave.ui.test.tsx·hrLeaveSubmit.ui.test.tsx·approvalLeavePg.ui.test.tsx, 시험 | F |
+| R 신청 창 | HrLeaveFormModal.tsx, ApprovalFormModal.tsx(mode 속성 한 줄), hrLeave.ui.test.tsx(초안 시험 :16-31 만 바꿈 — 전이 시험 :33-43 은 손대지 않음), 새 시험 hrLeaveSubmit.ui.test.tsx | F |
 | A 신청 처리 | HrLeaveTab.tsx, leave/LeaveCancelApprovedModal.tsx, 시험 | F |
 | B 직원별·조정 | LeaveSummaryCards.tsx, leave/LeaveAdjustModal.tsx, 시험 | F |
 | S 설정 | LeavePolicyPanel.tsx, 시험 | F |
+
+- 공용 목 `src/components/hr/__tests__/hrTestSupport.ts` 는 어느 레인도 고치지 않는다(`/api/v2/me`·`/api/v2/r/*` 밖은 throw). 새 시험은 각자 `vi.stubGlobal('fetch')` 로 경로를 받는다. 그래서 **닫힌 창·기본 보조 탭은 `/api/v2/hr/*` 를 부르지 않아야 한다** — `hrLeave.ui.test.tsx` 의 전이 시험(HrLeaveTab 렌더)이 A·R·B·S 모든 레인의 verify 에 들어간다.
+- 각 레인 verify 에 `node scripts/check_i18n.js` 가 있다. F 가 문구를 먼저 넣으므로 F 병합 뒤 다른 레인을 띄운다.

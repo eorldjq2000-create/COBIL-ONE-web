@@ -28,10 +28,10 @@ status: 확정(2026-11-21). 초안(A:/lanes/_drafts/design/pg-leave-accrual/FLOW
 3. "휴가 신청" → E2. 보조 탭 "내 신청" → E3.
 
 ### E2 휴가 신청
-1. 열림 → 키 생성 → GET me/leave-balance(as_of=오늘). 종류 = policies.
+1. 열림 → 키 생성 → GET me/leave-balance(as_of 없음 — 서버가 오늘로 계산, 응답 today 를 날짜 칸 기본값으로). 종류 = policies.
    - policies 0개 → "신청할 수 있는 휴가 종류가 없습니다…", 신청 비활성.
 2. 시작일 입력 → GET 다시(as_of=시작일) → 종류·남은 시간 갱신. 종료일 비었거나 앞서면 시작일로.
-3. 날짜 확정 → 사용 시간 자동(같은 날 8 / 여러 날 평일×8). 같은 날이면 반차 4·하루 8 버튼. 사용자가 고치면 이후 자동 덮어쓰기 없음.
+3. 날짜 확정 → 사용 시간 자동(같은 평일 8 / 여러 날 평일×8 / 평일 0 이면 빈 칸 + "고른 기간에 평일이 없습니다."). 같은 날이면 반차 4·하루 8 버튼. 날짜를 다시 바꾸면 사용 시간도 다시 제안값.
 4. 법정 종류 → 안내 + "신청 후 남는 시간(예상)". 음수면 경고(제출은 막지 않음 — 서버가 판정).
 5. "신청" → POST me/leave-requests `{leave_policy_id, starts_on, ends_on, units}`.
    - 201 → 토스트 → 창 닫기 → E1·E3 재조회(신청 대기 증가). 키 새로 만듦.
@@ -54,7 +54,7 @@ status: 확정(2026-11-21). 초안(A:/lanes/_drafts/design/pg-leave-accrual/FLOW
    - 409 LEAVE_SCOPE_MISMATCH·LEAVE_CROSSES_GRANT_PERIOD·LEAVE_BALANCE_INSUFFICIENT·LEAVE_PERIOD_CLOSED·INVALID_STATE, 503 LEAVE_HOLIDAYS_UNAVAILABLE, 404, 403 → 행 아래 문구 + 재조회.
 3. SUBMITTED "반려" → transition to REJECTED → 토스트 "반려했습니다." (반려 사유 칸 없음 — 서버에 없음).
 4. APPROVED "승인 취소" → 사유 창(1~500자) → POST cancel `{reason}`.
-   - 200 → 토스트 "승인을 취소했습니다…" → 재조회(행은 목록에서 빠짐, 법정은 되돌림 1행으로 잔여 복구).
+   - 200 → 토스트 "승인을 취소했습니다." → 재조회(행은 목록에서 빠짐 — 창 안내로 미리 알림, 법정은 되돌림 1행으로 잔여 복구).
    - 409 LEAVE_PERIOD_CLOSED·ALREADY_CANCELLED·CONFLICT, 404, 403 → 창 위 문구, 창 유지.
 5. DRAFT(옛 행) "제출" → transition to SUBMITTED → 승인과 같은 오류 갈래(LEAVE_UNITS_INVALID 포함).
 6. "휴가 신청" → E2(관리자 본인).
@@ -66,7 +66,7 @@ status: 확정(2026-11-21). 초안(A:/lanes/_drafts/design/pg-leave-accrual/FLOW
 2. "연차 조정"(직원 선택·mode≠OFF) → M2.
 
 ### M2 조정
-1. 열림 → 종류 연차, 날짜 = M1 기준일 → GET leave-balance(as_of=날짜) → 남은·사용 기간.
+1. 열림 → 종류 연차, 날짜 = M1 기준일(없으면 M1 응답 today) → GET leave-balance(as_of=날짜) → 남은·사용 기간.
 2. 시간·사유 입력 → 예상 = balance + 시간. 음수 → 경고 + 확인 체크 필요.
 3. "조정 저장" → POST leave-adjustments.
    - 201 → 토스트 → 창 닫기 → M1 재조회.
