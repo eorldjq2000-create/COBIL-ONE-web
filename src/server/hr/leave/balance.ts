@@ -20,7 +20,7 @@ export interface GrantView {
 
 export interface LeaveBalance {
   employee_id: string; as_of: string; today: string; mode: LeaveMode; hired_on: string; last_day: string | null;
-  last_day_source: LastDaySource | null; contract_expired: boolean; mismatch: boolean;
+  last_day_source: LastDaySource | null; contract_expired: boolean; mismatch: boolean; holidays_unavailable: boolean;
   monthly: BucketBalance | null; annual: BucketBalance | null; grants: GrantView[];
 }
 
@@ -64,7 +64,7 @@ export async function readLeaveBalance(
     };
     const { annual, monthly } = settings.policies;
     if (settings.mode === 'OFF' || !annual || !monthly) {
-      return { ...head, mismatch: false, monthly: null, annual: null, grants: [] };
+      return { ...head, mismatch: false, holidays_unavailable: false, monthly: null, annual: null, grants: [] };
     }
 
     const ids = [annual, monthly];
@@ -90,8 +90,10 @@ export async function readLeaveBalance(
     const sources = employeeGrants(emp, settings.mode, asOf);
     const eff = opts.effectiveFrom ?? judgementStart(settings);
     let computed = sources;
+    let holidaysUnavailable = false;
     if (sources.some((g) => isJudgedGrant(g, eff))) {
       const att = await readEmployeeAttendance(client, companyId, employeeId, attendanceRange(asOf), settings.basis_history, opts.holidays);
+      holidaysUnavailable = att.flags.includes('HOLIDAYS_UNAVAILABLE');
       computed = employeeGrants(emp, settings.mode, asOf, { input: att.input, today, effectiveFrom: eff });
     }
     // 창은 판정 전 부여로 정한다(판정이 0 이어도 기간은 남는다)
@@ -155,6 +157,7 @@ export async function readLeaveBalance(
     return {
       ...head,
       mismatch: grants.some((g) => g.mismatch),
+      holidays_unavailable: holidaysUnavailable,
       monthly: monthlyBal,
       annual: annualBal,
       grants,

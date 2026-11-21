@@ -170,7 +170,8 @@ export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefini
         return formatErrorResponse(e.status, e.code, e.message);
       }
       if (e.code === '23505' || e.code === '23514' || /negative|가용량|재고/i.test(e.message)) {
-        return formatErrorResponse(409, 'CONFLICT', '재고 부족 또는 비즈니스 제약조건 위반입니다');
+        const stock = /negative|가용량|재고/i.test(e.message ?? '');
+        return formatErrorResponse(409, 'CONFLICT', stock ? '재고 부족 또는 비즈니스 제약조건 위반입니다' : '이미 처리되었거나 저장 규칙에 맞지 않는 요청입니다');
       }
       console.error('[defineRoute] unhandled', { code: e?.code });
       return formatErrorResponse(500, 'INTERNAL_SERVER_ERROR', '서버 내부 오류가 발생했습니다');

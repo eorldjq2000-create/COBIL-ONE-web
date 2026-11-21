@@ -7,6 +7,7 @@ import { HttpError } from '@/server/http/errors';
 import { todayKst } from '@/server/time/kstDate';
 import { type BucketBalance, readLeaveBalance } from './balance';
 import { readLeaveEmployees } from './employees';
+import { cachedLeaveHolidays } from './holidays';
 import { readStatutoryPolicies } from './settings';
 
 // 법정 정책(SPEC §1) 휴가 신청의 제출·승인·취소 규칙(SPEC §5). 비법정 정책은 아무것도 하지 않는다 — 근태 run 이 지금처럼 원장에 쓴다.
@@ -41,7 +42,9 @@ function validUnits(units: string, startsOn: string, endsOn: string): boolean {
 
 /** 잔여는 asOf = starts_on 으로 읽고, 기간 전체가 그 창 안이어야 한다 */
 async function bucketFor(client: PoolClient, companyId: string, req: LeaveRow, bucket: Bucket): Promise<BucketBalance> {
-  const balance = (await readLeaveBalance(client, companyId, req.employee_id, req.starts_on, todayKst()))[bucket];
+  const all = await readLeaveBalance(client, companyId, req.employee_id, req.starts_on, todayKst(), { holidays: cachedLeaveHolidays });
+  if (all.holidays_unavailable) throw new HttpError(503, 'LEAVE_HOLIDAYS_UNAVAILABLE', '공휴일 정보를 잠시 가져오지 못했습니다. 잠시 뒤 다시 시도해 주세요');
+  const balance = all[bucket];
   if (!balance) throw new HttpError(409, 'INVALID_LEAVE_POLICY', '휴가 기간에 유효한 정책을 확인할 수 없습니다');
   if (!balance.period_start || !balance.period_end || req.starts_on < balance.period_start || req.ends_on > balance.period_end) {
     throw new HttpError(409, 'LEAVE_CROSSES_GRANT_PERIOD', '휴가 기간이 연차 사용 기간을 벗어납니다');

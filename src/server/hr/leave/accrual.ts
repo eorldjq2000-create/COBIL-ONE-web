@@ -9,6 +9,7 @@ import { todayKst } from '@/server/time/kstDate';
 import { attendanceRange, type EmployeeAttendance, type HolidayFetcher, readEmployeeAttendance } from './attendanceInput';
 import { readLeaveEmployees, withCompanyWide } from './employees';
 import { employeeGrants, employeeJudgements } from './grants';
+import { prefetchLeaveHolidays } from './holidays';
 import { judgementStart, readLeaveSettings } from './settings';
 import { type PendingLeave, snapshotRow, snapshotValues } from './snapshot';
 
@@ -140,13 +141,15 @@ export async function runLeaveAccrual(
 ): Promise<AccrualSummary> {
   const { rows } = await getPool().query<{ company_id: string; actor_member_id: string }>(
     'SELECT company_id, actor_member_id FROM app.leave_accrual_route ORDER BY company_id LIMIT 1000');
+  if (rows.length === 1000) console.warn('[leave-accrual] route limit reached', { limit: 1000 });
+  const fetchYear = await prefetchLeaveHolidays(today, holidays);
   const summary: AccrualSummary = {
     companies: rows.length, written: 0, mismatched: 0, skipped: 0, skipped_attendance_off: 0, expired_active: 0, errors: 0,
   };
   for (const route of rows) {
     try {
       const r = await withRequest({ user_id: route.actor_member_id, companyId: route.company_id },
-        (client) => writeCompanyAccruals(client, route.company_id, today, effectiveFrom, holidays));
+        (client) => writeCompanyAccruals(client, route.company_id, today, effectiveFrom, fetchYear));
       summary.written += r.written;
       summary.mismatched += r.mismatched;
       summary.expired_active += r.expired_active;
@@ -154,8 +157,9 @@ export async function runLeaveAccrual(
       if (r.kind === 'SKIPPED_ATTENDANCE_OFF') summary.skipped_attendance_off += 1;
     } catch (err: unknown) {
       summary.errors += 1;
-      console.error('[leave-accrual] company failed', { code: (err as { code?: string } | null)?.code });
+      console.error('[leave-accrual] company failed', { company_id: route.company_id, code: (err as { code?: string } | null)?.code });
     }
   }
+  if (summary.errors > 0) console.error('[leave-accrual] summary', { companies: summary.companies, errors: summary.errors });
   return summary;
 }

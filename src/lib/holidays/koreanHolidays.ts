@@ -38,6 +38,18 @@ export function getHolidayCacheSize(): number {
   return holidayCache.size;
 }
 
+/** 캐시만 본다(네트워크 없음). 근태 잠금 안에서는 이것만 쓴다(PGR164) */
+export async function cachedKoreanHolidays(year: string | number): Promise<FetchKoreanHolidaysResult> {
+  const cached = holidayCache.get(String(year));
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) return { success: true, holidays: [...cached.holidays] };
+  return { success: false, holidays: [], error: '공휴일 정보가 아직 준비되지 않았습니다.', statusCode: 503 };
+}
+
+/** 시험용: 해 하나를 캐시에 직접 넣는다 */
+export function primeHolidayCache(year: string | number, holidays: KoreanHoliday[]): void {
+  holidayCache.set(String(year), { timestamp: Date.now(), holidays: [...holidays] });
+}
+
 /**
  * 한국 공휴일 조회 함수 (data.go.kr 특일 정보 API)
  * 연도별 성공 결과만 12시간 메모리 캐시하며, 실패 결과는 캐시하지 않습니다.

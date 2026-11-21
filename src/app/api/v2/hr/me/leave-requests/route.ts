@@ -5,6 +5,7 @@ import { defineRoute } from '@/server/http/defineRoute';
 import { HttpError } from '@/server/http/errors';
 import type { RouteContext } from '@/server/http/types';
 import { assertSubmittable } from '@/server/hr/leave/requestRules';
+import { warmLeaveHolidays } from '@/server/hr/leave/holidays';
 import { date, hrRoute, uuid } from '@/server/hr/w4/schema';
 import { findSelfEmployeeId } from '@/server/hr/w4/selfAttendance';
 import { f } from '@/server/resources/domains/hr_approval_fields';
@@ -52,5 +53,11 @@ async function listMine(ctx: RouteContext) {
   return { rows: r.rows };
 }
 
-export const POST = hrRoute(defineRoute<CreateInput>({ method: 'POST', schema: createSchema, successStatus: 201, handler: createMine }));
+export const POST = hrRoute(defineRoute<CreateInput>({
+  method: 'POST',
+  schema: createSchema,
+  successStatus: 201,
+  beforeTx: async (c) => { await warmLeaveHolidays(c.input.starts_on); },
+  handler: createMine,
+}));
 export const GET = hrRoute(defineRoute({ method: 'GET', readOnly: true, schema: z.object({}).strict(), successStatus: 200, handler: listMine }));

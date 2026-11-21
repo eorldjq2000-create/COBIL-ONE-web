@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ResourceDef } from '../types';
 import { f, nullable, noCreate } from './hr_approval_fields';
 import { afterLeaveTransition, reverseApprovedLeave } from '@/server/hr/leave/requestRules';
+import { warmForLeaveRequest } from '@/server/hr/leave/holidays';
 
 // 인사 2/3: 휴가·평가·채용 (도메인 지도 21절)
 
@@ -42,6 +43,7 @@ export const leaveRequestsResource: ResourceDef = {
   },
   editableStatuses: ['DRAFT'],
   cancellable: true,
+  beforeTransitionTx: (c, id) => warmForLeaveRequest(c, id),
   afterTransition: (ctx, row, _from, to) => afterLeaveTransition(ctx.client, ctx.companyId, row.id, to),
   beforeCancel: (ctx, id) => reverseApprovedLeave(ctx.client, ctx.companyId, id, ctx.input.reason),
 };

@@ -69,6 +69,7 @@ export async function POST(
     requireMfa: Boolean(def.requireMfa),
     schema: TransitionSchema,
     successStatus: 200,
+    beforeTx: def.beforeTransitionTx ? (c) => def.beforeTransitionTx!(c, id) : undefined,
     handler: async (ctx) => {
       const transitions = def.transitions || {};
       const allowedNext = transitions[ctx.input.from];
