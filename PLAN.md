@@ -1,117 +1,230 @@
 ---
-intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
-risk: medium
-base: "13f9623d"
+intent: "PGR180-BKSCOPE1: 실운영 전 조건 — 매시 암호화 백업이 실제로 복구되게 한다. 2026-11-21 운영 데이터 복구 연습에서 전체 덤프 복원이 'extension supabase_vault is not available' 로 실패했다. 덤프·행 수 비교 범위를 우리 스키마(app·public)+pgcrypto 로 한 곳에서 정하고, 복구 샌드박스는 빈 public 을 지운 뒤 복원하며, GitHub Actions 백업 작업은 읽기 전용 계정 cobil_backup 주소(비밀 BACKUP_DATABASE_URL)를 쓴다"
+risk: high
 owns:
-  - src/lib/portal/client/portalApi.ts
-  - src/lib/portal/client/portalApiDocs.ts
-  - src/lib/portal/client/types.ts
-  - src/app/[lang]/portal/shipments/page.tsx
-  - src/app/[lang]/portal/invoices/page.tsx
-  - src/app/[lang]/portal/orders/page.tsx
-  - src/lib/portal/client/portalApi.test.ts
-  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
-  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
-  - REPORT_PGR95-PORTALV2.md
-owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
+  - src/server/backup/databaseSafety.ts
+  - src/server/backup/pgCommand.ts
+  - tests/pg/pgr180_backup_scope.test.ts
+  - .github/workflows/scheduled-jobs.yml
+  - docs/operations/backup.md
+  - REPORT_PGR180-BKSCOPE1.md
+owns_source: "클로드 확인(레인 lane/pgr170-cadm, 11-21). 운영 스키마는 app·auth·extensions·graphql·graphql_public·public·realtime·storage·vault, 확장은 pg_stat_statements@extensions·pgcrypto@public·supabase_vault@vault·uuid-ossp@extensions. app 에서 다른 스키마로 가는 외래키 0개. auth.users·storage.objects·vault.secrets 0행. WSL PG 18 에서 운영 덤프를 파이프로 바로 복원해 본 결과: 전체 덤프 → supabase_vault 없음 실패. Supabase 스키마를 빼는 방식 → extensions 스키마의 이벤트 트리거(issue_graphql_placeholder) 때문에 실패. '-n app -n public --extension=pgcrypto' → 'schema public already exists' 실패. 같은 범위를 template0 로 만든 빈 DB 에서 'DROP SCHEMA public' 뒤 복원 → 성공(app 301표·public 1표·pgcrypto, schema_migrations 72행, app.uuidv7() 동작). '-n app' 만으로는 복원은 되지만 pgcrypto 가 빠져 app.uuidv7()(db/migrations/0001_init.sql:39 public.gen_random_bytes)가 깨진다. -t 를 섞으면 -n 이 무시돼 쓰지 않는다. 범위 함수 호출부: tableRowCounts 는 src/server/backup/backupService.ts:33(원본 스냅샷)·src/server/backup/restoreService.ts:56(샌드박스) 두 곳, assertEmptyDatabase 는 src/server/backup/databaseSafety.ts:52(createSandbox 의 관리용 DB 검사)·src/server/backup/pgCommand.ts:64(runPgRestore 의 샌드박스 검사) 두 곳, createSandbox 는 src/server/backup/restoreService.ts:31 한 곳, runPgDump 는 src/server/backup/backupService.ts:36 한 곳. backup_run 기록(src/server/backup/auditLog.ts:31 insertBackupRunStart)은 BACKUP_RECORD_COMPANY_ID 가 있을 때만 실행되고 src/server/backup/backupService.ts:21 은 try 밖이다."
 tests_checked:
-  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
+  - "tests/pg/backup_restore_safety.test.ts — 바꾸지 않고 통과해야 한다. :75-81 '대상에 public.keep_me 가 있으면 거부'는 assertEmptyDatabase 가 모든 스키마를 계속 보아야 통과한다. :106-118 은 app 표만 쓰므로 범위를 좁혀도 그대로다"
+  - "tests/pg/backup_restore.test.ts·tests/pg/w4_z_backup.test.ts — migrate 로 만든 원본(app·public)을 쓴다. 바꾸지 않고 통과해야 한다"
+  - "src/server/backup/*.unit.test.ts 4개(backup·cli·r2BackupStore·stream) — pg_dump 인자를 단언하지 않는다(grep \"'-Fc'\" 0건). 바꾸지 않는다"
+verify: npx vitest run src/server/backup && npx vitest run -c vitest.pg.config.mts tests/pg/pgr180_backup_scope.test.ts tests/pg/backup_restore_safety.test.ts tests/pg/backup_restore.test.ts tests/pg/w4_z_backup.test.ts && npx tsc --noEmit -p tsconfig.json && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && npm run lint
 attempt: 1
+prior_failure:
+  - none
 open:
   - none
 ---
 
-# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
-
-## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
-
-- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
-- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
-- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
-- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
-- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
-  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
-  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
-  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
-  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
-- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
-- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
-- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
-- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
+# PGR180-BKSCOPE1 — 백업 범위를 복구 가능한 범위로
 
 ## 할 일
 
-### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+### §0 실패하는 시험 먼저
+§1 의 새 시험 파일을 먼저 만든다. §2·§3 전에 `npx vitest run -c vitest.pg.config.mts tests/pg/pgr180_backup_scope.test.ts` 를 한 번 돌려 실패를 확인하고 REPORT 에 실패한 it 이름을 적는다. BACKUP_SCHEMAS 가 아직 없어 파일 전체가 실패하는 것이 정상이다.
 
-머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
+### §1 새 파일 tests/pg/pgr180_backup_scope.test.ts
+아래 원문 그대로 만든다(한 글자도 바꾸지 않는다).
 
-- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
-- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
-- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
-- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
-- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
-- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
+```ts
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Client } from 'pg';
+import crypto from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { runPgDump, runPgRestore } from '../../src/server/backup/pgCommand';
+import { runBackup } from '../../src/server/backup/backupService';
+import { runRestoreDrill } from '../../src/server/backup/restoreService';
+import { resolveStore } from '../../src/server/backup/storeHelper';
+import { withDbClient } from '../../src/server/backup/auditLog';
+import {
+  BACKUP_EXTENSIONS, BACKUP_SCHEMAS, assertEmptyDatabase, createSandbox, databaseIdentity, dropSandbox, tableRowCounts,
+} from '../../src/server/backup/databaseSafety';
 
-### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
+describe('PGR180-BKSCOPE1 backup scope', () => {
+  const suffix = crypto.randomBytes(6).toString('hex');
+  const sourceDb = `cobil_test_scope_src_${suffix}`;
+  const adminDb = `cobil_test_scope_adm_${suffix}`;
+  const sourceUrl = `postgres://postgres@127.0.0.1:5432/${sourceDb}`;
+  const adminUrl = `postgres://postgres@127.0.0.1:5432/${adminDb}`;
+  const encryptionKey = crypto.randomBytes(32).toString('base64');
+  let storageDir: string;
+  const query = async (database: string, sql: string, values: unknown[] = []) => {
+    const client = new Client({ host: '127.0.0.1', user: 'postgres', database });
+    await client.connect();
+    try { return await client.query(sql, values); } finally { await client.end(); }
+  };
+  const userSchemas = `SELECT DISTINCT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p', 'f') AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' ORDER BY 1`;
 
-- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
-- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
-- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
-- 바로 아래에 페이지 URL 도우미를 둔다:
-  ```ts
-  export const PORTAL_PAGE_SIZE = 20;
-  export function portalPageUrl(base: string, page: number): string {
-    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
-  }
-  ```
-  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
+  beforeAll(async () => {
+    storageDir = await mkdtemp(join(tmpdir(), 'cobil-scope-'));
+    await query('postgres', `CREATE DATABASE ${sourceDb}`);
+    await query('postgres', `CREATE DATABASE ${adminDb} TEMPLATE template0`);
+    await query(sourceDb, `CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
+      CREATE SCHEMA app;
+      CREATE TABLE app.ledger_probe (id int PRIMARY KEY, amount numeric);
+      INSERT INTO app.ledger_probe VALUES (1, 10), (2, 20);
+      CREATE FUNCTION app.random_hex() RETURNS text LANGUAGE sql AS 'SELECT encode(public.gen_random_bytes(4), ''hex'')';
+      CREATE TABLE public.schema_migrations (name text PRIMARY KEY);
+      INSERT INTO public.schema_migrations VALUES ('0001_init.sql'), ('0002_hardening.sql'), ('0003_more.sql');
+      CREATE SCHEMA outside_scope;
+      CREATE TABLE outside_scope.ignored (id int);
+      INSERT INTO outside_scope.ignored VALUES (1);`);
+  });
+  afterAll(async () => {
+    await query('postgres', `DROP DATABASE IF EXISTS ${sourceDb} WITH (FORCE)`);
+    await query('postgres', `DROP DATABASE IF EXISTS ${adminDb} WITH (FORCE)`);
+    if (storageDir) await rm(storageDir, { recursive: true, force: true });
+  });
 
-### §2 주문 도우미 — portalApi.ts:138-157
+  it('(a) backup scope is app and public with pgcrypto', () => {
+    expect([...BACKUP_SCHEMAS]).toEqual(['app', 'public']);
+    expect([...BACKUP_EXTENSIONS]).toEqual(['pgcrypto']);
+  });
 
-- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
-- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
+  it('(b) tableRowCounts counts only backup-scope tables', async () => {
+    expect(await withDbClient(sourceUrl, tableRowCounts))
+      .toEqual({ 'app.ledger_probe': 2, 'public.schema_migrations': 3 });
+  });
 
-### §3 옛 경로 도우미 v2 로
+  it('(c) assertEmptyDatabase still rejects a table outside the backup scope', async () => {
+    await query(adminDb, 'CREATE SCHEMA stray; CREATE TABLE stray.t (id int)');
+    try {
+      await expect(withDbClient(adminUrl, assertEmptyDatabase)).rejects.toThrow(/empty/);
+    } finally { await query(adminDb, 'DROP SCHEMA stray CASCADE'); }
+  });
 
-- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
-- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
+  it('(d) createSandbox removes the empty public schema', async () => {
+    const sandbox = await createSandbox(adminUrl, await withDbClient(sourceUrl, databaseIdentity));
+    try {
+      expect((await query(sandbox.name, "SELECT 1 FROM pg_namespace WHERE nspname = 'public'")).rowCount).toBe(0);
+    } finally { await dropSandbox(sandbox); }
+  });
 
-### §4 타입 — src/lib/portal/client/types.ts
+  it('(e) dump restores app, public and pgcrypto but not other schemas', async () => {
+    const sandbox = await createSandbox(adminUrl, await withDbClient(sourceUrl, databaseIdentity));
+    try {
+      const dump = await withDbClient(sourceUrl, async (client) => {
+        await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+        try {
+          const snapshot = (await client.query('SELECT pg_export_snapshot() AS snapshot')).rows[0].snapshot as string;
+          return await runPgDump({ databaseUrl: sourceUrl, snapshot,
+            consume: async (stream) => Buffer.concat(await stream.toArray()) });
+        } finally { await client.query('COMMIT'); }
+      });
+      await runPgRestore(dump, { targetDatabaseUrl: sandbox.url });
+      expect((await query(sandbox.name, userSchemas)).rows.map((row) => row.nspname)).toEqual(['app', 'public']);
+      expect((await query(sandbox.name, "SELECT 1 FROM pg_namespace WHERE nspname = 'outside_scope'")).rowCount).toBe(0);
+      expect((await query(sandbox.name, "SELECT 1 FROM pg_extension WHERE extname = 'pgcrypto'")).rowCount).toBe(1);
+      expect((await query(sandbox.name, 'SELECT app.random_hex() AS v')).rows[0].v).toMatch(/^[0-9a-f]{8}$/);
+      expect((await query(sandbox.name, 'SELECT count(*)::int AS n FROM public.schema_migrations')).rows[0].n).toBe(3);
+    } finally { await dropSandbox(sandbox); }
+  });
 
-- :60 `as_of: string;` → `as_of?: string;`
-- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
+  it('(f) backup and restore drill succeed and compare exactly the backup-scope tables', async () => {
+    const backup = await runBackup({ databaseUrl: sourceUrl, storageDir, encryptionKey });
+    const manifest = JSON.parse(Buffer.from(await resolveStore(storageDir).get(backup.manifestKey)).toString('utf8'));
+    expect(manifest.tableRowCounts).toEqual({ 'app.ledger_probe': 2, 'public.schema_migrations': 3 });
+    const result = await runRestoreDrill({ objectKey: backup.objectKey, storageDir, encryptionKey,
+      sourceDatabaseUrl: sourceUrl, targetDatabaseUrl: adminUrl });
+    expect(result.status, JSON.stringify(result.verificationReport)).toBe('SUCCESS');
+    expect(result.verificationReport.verifiedTables).toEqual({
+      'app.ledger_probe': { expected: 2, actual: 2, match: true },
+      'public.schema_migrations': { expected: 3, actual: 3, match: true },
+    });
+    expect((await query('postgres', 'SELECT 1 FROM pg_database WHERE datname = $1',
+      [result.targetEnvironment])).rowCount).toBe(0);
+  });
+});
+```
 
-### §5 세 화면 — 같은 모양으로 바꾼다
+### §2 src/server/backup/databaseSafety.ts 바꾸기
+1. `export const quoteIdentifier = ...`(:8) 바로 뒤에 빈 줄 하나와 아래 선언을 넣는다.
 
-각 화면에서:
-- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
-- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
-- 첫 로드 `useEffect` 는 `loadX(0)`.
-- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
-- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
-- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
-- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
-- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
+```ts
+// 백업·복구 연습 범위. Supabase 관리 스키마(auth·storage·realtime·vault·graphql·extensions)는
+// 일반 Postgres 에 복원되지 않아(supabase_vault 확장·이벤트 트리거) 넣지 않는다. Auth 를 쓰기 시작하면 더한다.
+export const BACKUP_SCHEMAS = ['app', 'public'] as const;
+export const BACKUP_EXTENSIONS = ['pgcrypto'] as const;
+```
 
-### §6 기존 시험 입력 맞추기
+2. `userTables`(:24-29)를 아래로 바꾼다. 인자가 없으면 지금처럼 모든 사용자 스키마를 본다.
 
-- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
-- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
-- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
-- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
-- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
+```ts
+export async function userTables(client: Client, schemas?: readonly string[]): Promise<Array<{ schema: string; table: string }>> {
+  return (await client.query(`SELECT n.nspname AS schema, c.relname AS table
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+      AND ($1::text[] IS NULL OR n.nspname = ANY($1::text[]))
+      AND c.relkind IN ('r', 'p', 'f') ORDER BY n.nspname, c.relname`, [schemas ? [...schemas] : null])).rows;
+}
+```
 
-### §7 보고서·커밋
+3. `assertEmptyDatabase`(:31-33)는 바꾸지 않는다(인자 없이 모든 스키마를 계속 본다).
+4. `tableRowCounts` 안의 `for (const { schema, table } of await userTables(client)) {`(:37)를 `for (const { schema, table } of await userTables(client, BACKUP_SCHEMAS)) {` 로 바꾼다. 그 밖의 줄은 그대로.
+5. `createSandbox`(:49-59)에서 `url.pathname = \`/${name}\`;`(:56)와 `return { name, url: url.toString(), adminUrl };`(:57) 사이에 아래 블록을 넣는다.
 
-REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
+```ts
+    // 덤프가 CREATE SCHEMA public 을 담고 있어서, 갓 만든 샌드박스의 빈 public 을 먼저 지운다.
+    try {
+      await withDbClient(url.toString(), (sandbox) => sandbox.query('DROP SCHEMA public'));
+    } catch (error) {
+      await client.query(`DROP DATABASE ${quoteIdentifier(name)} WITH (FORCE)`);
+      throw error;
+    }
+```
+
+### §3 src/server/backup/pgCommand.ts 바꾸기
+1. `import { assertEmptyDatabase, isSandboxName } from './databaseSafety';`(:6)를 `import { BACKUP_EXTENSIONS, BACKUP_SCHEMAS, assertEmptyDatabase, isSandboxName } from './databaseSafety';` 로 바꾼다.
+2. runPgDump 의 인자 줄 `    ['-Fc', '--no-owner', '--no-privileges', \`--snapshot=${options.snapshot}\`], async (child) => {`(:53)를 아래 두 줄로 바꾼다.
+
+```ts
+    ['-Fc', '--no-owner', '--no-privileges', ...BACKUP_SCHEMAS.map((schema) => `--schema=${schema}`),
+      ...BACKUP_EXTENSIONS.map((extension) => `--extension=${extension}`), `--snapshot=${options.snapshot}`], async (child) => {
+```
+
+runPgRestore 인자(:66)는 바꾸지 않는다.
+
+### §4 .github/workflows/scheduled-jobs.yml 한 줄
+postgres-backup 작업의 `          DATABASE_URL: ${{ secrets.DATABASE_URL }}`(:55)를 `          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}` 로 바꾼다(들여쓰기 그대로). 다른 줄(:61 BACKUP_RECORD_COMPANY_ID 포함)은 바꾸지 않는다.
+
+### §5 docs/operations/backup.md
+1. `2. 사용자 스키마 전체 테이블의 정확한 행 수를 읽고 \`pg_export_snapshot()\`을 내보낸다.` 줄을 `2. 백업 범위(아래 "백업 범위와 실행 위치") 테이블의 정확한 행 수를 읽고 \`pg_export_snapshot()\`을 내보낸다.` 로 바꾼다.
+2. `3. 같은 스냅샷을 \`pg_dump -Fc --snapshot=…\`에 전달한다.` 줄을 `3. 같은 스냅샷을 \`pg_dump -Fc --schema=app --schema=public --extension=pgcrypto --snapshot=…\`에 전달한다.` 로 바꾼다.
+3. 표의 `| \`DATABASE_URL\` | 원본 Postgres 접속 |` 줄을 `| \`DATABASE_URL\` | 원본 Postgres 접속(GitHub Actions 는 비밀 \`BACKUP_DATABASE_URL\` 을 이 이름으로 넘긴다) |` 로 바꾼다.
+4. `## 전용 비공개 버킷과 키` 줄 바로 위에 아래 절을 넣는다(절 끝에 빈 줄 하나).
+
+```md
+## 백업 범위와 실행 위치
+
+- 덤프와 행 수 비교 범위는 `src/server/backup/databaseSafety.ts` 의 `BACKUP_SCHEMAS`(`app`·`public`)와 `BACKUP_EXTENSIONS`(`pgcrypto`) 한 곳에서 정한다. `app.uuidv7()` 가 `public.gen_random_bytes` 를 부르므로 pgcrypto 를 빼면 안 된다.
+- Supabase 가 관리하는 스키마(`auth`·`storage`·`realtime`·`vault`·`graphql`·`graphql_public`·`extensions`)는 넣지 않는다. 전체 덤프는 `supabase_vault` 확장과 `extensions` 스키마의 이벤트 트리거 때문에 일반 Postgres 에 복원되지 않는다(2026-11-21 운영 덤프로 확인). 그날 `auth.users`·`storage.objects`·`vault.secrets` 는 0행이었다. Supabase Auth 를 쓰기 시작하면 `BACKUP_SCHEMAS` 에 더하고 복구 연습을 다시 한다. Storage 파일 본문은 DB 밖이라 이 백업에 없다.
+- 복구 연습 샌드박스는 만든 직후 비어 있는 `public` 스키마를 지운다. 덤프가 `CREATE SCHEMA public` 을 담고 있기 때문이다.
+- 실행 위치는 GitHub Actions `.github/workflows/scheduled-jobs.yml` 의 `postgres-backup` 작업(매시 정각, `postgres:18` 컨테이너)이다. Cloudflare Workers 는 `pg_dump` 를 실행할 수 없고, 노트북 스케줄러는 노트북이 꺼지면 멈춘다.
+- 운영 접속 계정은 `cobil_backup`(마이그레이션 0077: `pg_read_all_data`+RLS 우회, 쓰기 권한 없음)이다. GitHub 비밀 `BACKUP_DATABASE_URL` 에 `cobil_backup.<프로젝트 ref>` 계정의 세션 풀러(5432) 주소를 넣고, 쿼리는 `sslmode=verify-full&sslrootcert=ops/db/supabase-prod-ca-2021.crt` 로 한다. 인증서는 저장소에 들어 있는 Supabase 공개 CA 다.
+- `cobil_backup` 은 쓰지 못하므로 `BACKUP_RECORD_COMPANY_ID` 비밀은 만들지 않는다. 값이 있으면 `app.backup_run` 기록이 권한 오류로 실패해 백업 전체가 실패한다. 성공 기록은 R2 의 매니페스트다.
+```
+
+### §6 REPORT_PGR180-BKSCOPE1.md
+레인 루트에 만든다. 담을 것: §0 의 실패 it 이름, verify 의 각 명령 결과(통과 시험 수), 바꾼 파일과 줄 수, 아래 커밋 해시.
+
+### §7 커밋
+verify 가 exit 0 일 때만 아래 한 줄로 커밋한다. PLAN.md 는 커밋에 넣지 않는다.
+git commit -m "fix(backup): PGR180-BKSCOPE1 백업 범위를 app·public+pgcrypto 로 고정해 복구 가능하게, 샌드박스 빈 public 제거, 매시 백업은 cobil_backup 주소 사용"
 
 ## 금지
-
-- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
-- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
-- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
-- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
-- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
-- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
-- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
+- tests/pg/backup_restore_safety.test.ts·tests/pg/backup_restore.test.ts·tests/pg/w4_z_backup.test.ts·src/server/backup/*.unit.test.ts 를 고치지 않는다. 시험이 실패하면 단언을 바꾸지 말고 실패 줄을 REPORT 에 적고 멈춘다.
+- assertEmptyDatabase(src/server/backup/databaseSafety.ts:31-33)를 백업 범위로 좁히지 않는다(관리용 DB·샌드박스에 어떤 스키마든 표가 있으면 거부하는 안전장치다).
+- `DROP SCHEMA public` 에 CASCADE 를 붙이지 않는다(비어 있지 않으면 실패해야 한다). §2-5 블록의 DROP 은 createSandbox 가 방금 만든 name 에만 쓴다.
+- runPgRestore 에 `--clean`·`-L`·`--schema` 인자를 더하지 않는다. pg_dump 에 `--exclude-schema`·`-t`·`--strict-names` 를 쓰지 않는다.
+- .github/workflows/scheduled-jobs.yml 의 :55 밖 줄을 고치지 않는다(백업 보존·cron 작업 포함).
+- src/server/backup/ 아래 다른 파일(backupService.ts·restoreService.ts·auditLog.ts·pgConnection.ts 등)과 scripts/backup/ 아래 파일을 고치지 않는다.
+- ops/db/supabase-prod-ca-2021.crt 는 계약 커밋에 이미 들어 있다. 고치거나 지우지 않는다.
+- 운영 DB·.env·A:/lanes/_secrets 에 접속하거나 읽지 않는다. --no-verify·--force 를 쓰지 않는다.
