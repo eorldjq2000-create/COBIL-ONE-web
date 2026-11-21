@@ -1,117 +1,387 @@
 ---
-intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
-risk: medium
-base: "13f9623d"
+intent: "PGR170-CADM1: 실운영 전 조건 — 관리자 앱 전용 로그인 역할 cobil_operator(cobil_admin 상속)와 백업 전용 읽기 역할 cobil_backup(pg_read_all_data + RLS 우회, 쓰기 없음)을 마이그레이션 0077 로 만들고, 운영(NODE_ENV=production)에서 PG_OPERATOR_URL 계정이 cobil_operator 가 아니면 관리자 풀이 시작하지 않게 한다"
+risk: high
+base: "134dd3c1"
 owns:
-  - src/lib/portal/client/portalApi.ts
-  - src/lib/portal/client/portalApiDocs.ts
-  - src/lib/portal/client/types.ts
-  - src/app/[lang]/portal/shipments/page.tsx
-  - src/app/[lang]/portal/invoices/page.tsx
-  - src/app/[lang]/portal/orders/page.tsx
-  - src/lib/portal/client/portalApi.test.ts
-  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
-  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
-  - REPORT_PGR95-PORTALV2.md
-owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
+  - db/migrations/0077_operator_backup_roles.sql
+  - tests/pg/pgr170_operator_backup_roles.test.ts
+  - src/server/db/adminPool.ts
+  - src/server/db/adminPool.test.ts
+  - REPORT_PGR170-CADM1.md
+owns_source: "클로드 확인(레인 lane/pgr170-cadm, 기준 134dd3c1, 11-21). 운영 카탈로그 읽기 조회 결과: cobil_admin 은 NOLOGIN, 소속 멤버는 postgres 하나. 운영자 보안 정의 함수 14개 전부 cobil_app 실행 불가·cobil_admin 실행 가능, PUBLIC 실행이 열린 app 함수 0개 — 권한 회수는 0042_operator_role_split.sql 로 이미 끝났고 이 계약은 회수를 다시 하지 않는다. 운영 postgres 는 rolcreaterole·rolbypassrls·rolreplication 이 참이고 pg_read_all_data 에 admin_option 이 있다(슈퍼유저 아님 — ALTER ROLE 에 SUPERUSER·NOSUPERUSER·REPLICATION·NOREPLICATION 낱말을 쓰면 운영에서 실패한다). 운영 DATABASE_URL 은 cobil_app 계정이라 백업(pg_dump)에 쓸 수 없다 — 그래서 cobil_backup 을 만든다. 관리자 풀 호출부는 apps/admin/src/server/operatorAuth.ts:98, operatorAudit.ts:31, platformSettings.ts:32·64, refunds.ts:34·80, refundReconcile.ts:25, apps/admin/src/lib/auth/operatorProfile.ts:12·32, apps/admin/src/app/api/admin/audit-log/route.ts:22·94, apps/admin/src/app/api/v2/operator/context/route.ts:20 — 전부 cobil_admin 이 실행할 수 있는 보안 정의 함수만 부른다(직접 표 조회 0건). 이 호출부는 바꾸지 않는다. 로컬 PG 18.6 임시 DB 에서 아래 §1 마이그레이션 원문과 §2 시험의 쿼리를 미리 돌려 기대값을 확인했다(cobil_operator 실행 가능 app 함수 17개, cobil_operator 직접 표 권한 0개, cobil_backup 읽기 불가 표 0개·쓰기 가능 표 0개, app 표 301개)."
 tests_checked:
-  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
-verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
+  - "src/server/db/adminPool.test.ts — it 4개. (g)·(i)·(j) 는 그대로 통과해야 한다. (h)(:47-57)는 운영 계정 이름이 cobil_admin 인 주소를 쓰는데 cobil_admin 은 NOLOGIN 이라 실제로 접속할 수 없는 값이다. §3 원문대로 주소의 계정만 cobil_operator 로 바꾸고 단언(Pool 생성자 인자 = 그 주소, max 10)은 그대로 둔다"
+  - "tests/pg/w4_cadm_role_split.test.ts — 바꾸지 않고 그대로 통과해야 한다(cobil_admin NOLOGIN·무특권·표 권한 없음·0042 재실행)"
+  - "apps/admin 아래 시험은 src/server/db/adminPool 을 vi.mock 으로 바꿔 끼워서 이 계약의 영향이 없다(grep 'vi.mock(.*adminPool' 5건). 바꾸지 않는다"
+verify: npx vitest run src/server/db/adminPool.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pgr170_operator_backup_roles.test.ts tests/pg/w4_cadm_role_split.test.ts && npx tsc --noEmit -p tsconfig.json && node scripts/harness/line-guard.mjs && node scripts/harness/test-collection-guard.mjs && npm run lint
 attempt: 1
+prior_failure:
+  - none
 open:
   - none
 ---
 
-# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
-
-## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
-
-- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
-- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
-- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
-- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
-- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
-  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
-  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
-  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
-  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
-- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
-- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
-- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
-- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
+# PGR170-CADM1 — 관리자 앱 로그인 역할·백업 읽기 역할
 
 ## 할 일
 
-### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+### §0 실패하는 시험 먼저
+§2 의 새 시험 파일과 §3 의 adminPool.test.ts 변경을 먼저 만든다. §1·§4 전에 `npx vitest run src/server/db/adminPool.test.ts` 와 `npx vitest run -c vitest.pg.config.mts tests/pg/pgr170_operator_backup_roles.test.ts` 를 한 번씩 돌려 실패를 확인하고 REPORT 에 실패한 it 이름을 적는다. adminPool 은 (k)·(l)·(n)·(o) 가, PG 시험은 0077 파일이 없어 (k) 를 포함한 대부분이 실패하는 것이 정상이다.
 
-머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
+### §1 새 파일 db/migrations/0077_operator_backup_roles.sql
+아래 원문 그대로 만든다(한 글자도 바꾸지 않는다).
 
-- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
-- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
-- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
-- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
-- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
-- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
+```sql
+-- PGR170-CADM1: 관리자 앱 로그인 역할(cobil_operator)과 백업 읽기 역할(cobil_backup).
+-- 비밀번호는 이 파일에 두지 않는다. 적용한 뒤 운영자가 각 역할에 SCRAM 검증값으로 따로 넣는다.
+-- 비밀번호가 들어가기 전에는 두 역할 모두 로그인할 수 없다.
+-- 운영 postgres 는 슈퍼유저가 아니므로 ALTER ROLE 에 슈퍼유저·복제 속성 낱말을 쓰지 않는다.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cobil_operator') THEN
+    CREATE ROLE cobil_operator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cobil_backup') THEN
+    CREATE ROLE cobil_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS INHERIT;
+  END IF;
+END $$;
 
-### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
+-- 이미 있던 역할이어도 속성을 다시 맞춘다.
+ALTER ROLE cobil_operator LOGIN NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+ALTER ROLE cobil_backup LOGIN NOCREATEDB NOCREATEROLE BYPASSRLS INHERIT;
 
-- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
-- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
-- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
-- 바로 아래에 페이지 URL 도우미를 둔다:
-  ```ts
-  export const PORTAL_PAGE_SIZE = 20;
-  export function portalPageUrl(base: string, page: number): string {
-    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
+-- 관리자 앱: 운영자 보안 정의 함수 실행 권한만 cobil_admin 에서 물려받는다. SET ROLE 은 막는다.
+GRANT cobil_admin TO cobil_operator WITH INHERIT TRUE, SET FALSE;
+
+-- 백업(pg_dump): 모든 표·시퀀스 읽기만 물려받는다. 쓰기 권한은 주지 않는다.
+GRANT pg_read_all_data TO cobil_backup WITH INHERIT TRUE, SET FALSE;
+```
+
+### §2 새 파일 tests/pg/pgr170_operator_backup_roles.test.ts
+아래 원문 그대로 만든다(it 이름·단언 그대로).
+
+```ts
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Client } from 'pg';
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { migrate } from '../../scripts/db/migrate.mjs';
+import { seedTestData, type SeedData } from './fixtures/seed';
+import { setupAuthEnv, seedPlatformOperators } from './fixtures/pgr2a_seed';
+
+const OPERATOR_FUNCS = [
+  'app.record_operator_audit(uuid,uuid,text,boolean)',
+  'app.record_operator_audit_target(uuid,uuid,text,boolean,text,text,text)',
+  'app.operator_company_context(uuid,uuid)',
+  'app.operator_audit_search(uuid,timestamp with time zone,uuid,integer,uuid)',
+  'app.verify_totp_rate_limit(uuid,bigint)',
+  'app.operator_totp_status(uuid,bigint)',
+  'app.record_totp_result(uuid,bigint,boolean)',
+  'app.complete_operator_mfa(uuid,bigint,uuid,text)',
+  'app.operator_mfa_session_time(uuid,uuid)',
+  'app.operator_refund_begin(uuid,uuid,text)',
+  'app.operator_refund_finish(uuid,text,text,text)',
+  'app.operator_refund_mark_checked(uuid)',
+  'app.operator_refund_stuck(interval,integer)',
+  'app.operator_set_platform_setting(uuid,text,jsonb)',
+];
+
+const MEMBERSHIP_SQL = `SELECT m.rolname AS member, r.rolname AS role, am.inherit_option, am.set_option, am.admin_option
+  FROM pg_auth_members am JOIN pg_roles r ON r.oid = am.roleid JOIN pg_roles m ON m.oid = am.member
+  WHERE m.rolname IN ('cobil_operator', 'cobil_backup') ORDER BY 1, 2`;
+
+const EXPECTED_MEMBERSHIP = [
+  { member: 'cobil_backup', role: 'pg_read_all_data', inherit_option: true, set_option: false, admin_option: false },
+  { member: 'cobil_operator', role: 'cobil_admin', inherit_option: true, set_option: false, admin_option: false },
+];
+
+describe('PGR170-CADM1: 관리자 앱 로그인 역할 cobil_operator · 백업 읽기 역할 cobil_backup', () => {
+  const database = `cobil_pgtest_cadm1_${randomBytes(4).toString('hex')}`;
+  const config = { host: '127.0.0.1', port: 5432, user: 'postgres' };
+  let admin: Client;
+  let seed: SeedData;
+  let operators: Awaited<ReturnType<typeof seedPlatformOperators>>;
+  let created = false;
+
+  beforeAll(async () => {
+    await setupAuthEnv();
+    const cluster = new Client({ ...config, database: 'postgres' });
+    await cluster.connect();
+    try {
+      await cluster.query(`CREATE DATABASE ${database}`);
+      created = true;
+    } finally {
+      await cluster.end();
+    }
+    await migrate({ database, pgConfig: config });
+    admin = new Client({ ...config, database });
+    await admin.connect();
+    seed = await seedTestData(admin);
+    operators = await seedPlatformOperators(admin);
+  });
+
+  afterAll(async () => {
+    await admin?.end();
+    if (!created) return;
+    const cluster = new Client({ ...config, database: 'postgres' });
+    await cluster.connect();
+    try {
+      await cluster.query(`DROP DATABASE ${database} WITH (FORCE)`);
+    } finally {
+      await cluster.end();
+    }
+  });
+
+  it('(a) cobil_operator 는 로그인만 되고 다른 특권이 없다', async () => {
+    const res = await admin.query(
+      `SELECT rolcanlogin, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication FROM pg_roles WHERE rolname = 'cobil_operator'`,
+    );
+    expect(res.rows).toEqual([
+      { rolcanlogin: true, rolsuper: false, rolbypassrls: false, rolcreaterole: false, rolcreatedb: false, rolreplication: false },
+    ]);
+  });
+
+  it('(b) cobil_backup 은 로그인·RLS 우회만 있고 다른 특권이 없다', async () => {
+    const res = await admin.query(
+      `SELECT rolcanlogin, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication FROM pg_roles WHERE rolname = 'cobil_backup'`,
+    );
+    expect(res.rows).toEqual([
+      { rolcanlogin: true, rolsuper: false, rolbypassrls: true, rolcreaterole: false, rolcreatedb: false, rolreplication: false },
+    ]);
+  });
+
+  it('(c) 소속은 cobil_operator→cobil_admin, cobil_backup→pg_read_all_data 하나씩이고 상속만 된다', async () => {
+    const res = await admin.query(MEMBERSHIP_SQL);
+    expect(res.rows).toEqual(EXPECTED_MEMBERSHIP);
+  });
+
+  it('(d) cobil_app 은 운영자·백업 역할 어디에도 소속되지 않는다', async () => {
+    const res = await admin.query(
+      `SELECT r.rolname FROM pg_auth_members am JOIN pg_roles r ON r.oid = am.roleid JOIN pg_roles m ON m.oid = am.member
+       WHERE m.rolname = 'cobil_app' AND r.rolname IN ('cobil_admin', 'cobil_operator', 'cobil_backup', 'pg_read_all_data')`,
+    );
+    expect(res.rows).toEqual([]);
+  });
+
+  it.each(OPERATOR_FUNCS)('(e) %s: cobil_operator 만 실행할 수 있다', async (signature) => {
+    const res = await admin.query<{ op: boolean; app: boolean; backup: boolean }>(
+      `SELECT
+        has_function_privilege('cobil_operator', $1::regprocedure::oid, 'EXECUTE') AS op,
+        has_function_privilege('cobil_app', $1::regprocedure::oid, 'EXECUTE') AS app,
+        has_function_privilege('cobil_backup', $1::regprocedure::oid, 'EXECUTE') AS backup`,
+      [signature],
+    );
+    expect(res.rows[0]).toEqual({ op: true, app: false, backup: false });
+  });
+
+  it('(f) 이름에 operator·totp 가 든 app 보안 정의 함수 중 cobil_app 이 실행할 수 있는 것은 없다', async () => {
+    const res = await admin.query(
+      `SELECT p.oid::regprocedure::text AS fn FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'app' AND p.prosecdef AND (p.proname LIKE '%operator%' OR p.proname LIKE '%totp%')
+         AND has_function_privilege('cobil_app', p.oid, 'EXECUTE') ORDER BY 1`,
+    );
+    expect(res.rows).toEqual([]);
+  });
+
+  it('(g) cobil_operator 는 app 표·뷰를 직접 읽거나 쓸 수 없다', async () => {
+    const res = await admin.query(
+      `SELECT c.oid::regclass::text AS tbl FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'app' AND c.relkind IN ('r', 'p', 'v', 'm')
+         AND (has_table_privilege('cobil_operator', c.oid, 'SELECT') OR has_table_privilege('cobil_operator', c.oid, 'INSERT')
+           OR has_table_privilege('cobil_operator', c.oid, 'UPDATE') OR has_table_privilege('cobil_operator', c.oid, 'DELETE'))
+       ORDER BY 1`,
+    );
+    expect(res.rows).toEqual([]);
+  });
+
+  it('(h) cobil_backup 은 모든 app 표를 읽을 수 있고 어떤 표에도 쓸 수 없다', async () => {
+    const unreadable = await admin.query(
+      `SELECT c.oid::regclass::text AS tbl FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'app' AND c.relkind IN ('r', 'p') AND NOT has_table_privilege('cobil_backup', c.oid, 'SELECT') ORDER BY 1`,
+    );
+    expect(unreadable.rows).toEqual([]);
+    const writable = await admin.query(
+      `SELECT c.oid::regclass::text AS tbl FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'app' AND c.relkind IN ('r', 'p')
+         AND (has_table_privilege('cobil_backup', c.oid, 'INSERT') OR has_table_privilege('cobil_backup', c.oid, 'UPDATE')
+           OR has_table_privilege('cobil_backup', c.oid, 'DELETE') OR has_table_privilege('cobil_backup', c.oid, 'TRUNCATE'))
+       ORDER BY 1`,
+    );
+    expect(writable.rows).toEqual([]);
+    const total = await admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'app' AND c.relkind IN ('r', 'p')`,
+    );
+    expect(total.rows[0].n).toBeGreaterThan(100);
+  });
+
+  it('(i) SET ROLE cobil_operator: 운영자 함수는 실행되고 표 직접 읽기는 42501 로 거부된다', async () => {
+    await admin.query('BEGIN');
+    try {
+      await admin.query('SET LOCAL ROLE cobil_operator');
+      const res = await admin.query<{ company: { id: string; name: string } }>(
+        'SELECT app.operator_company_context($1, $2) AS company',
+        [operators.operatorActiveAuthUserId, seed.companyAId],
+      );
+      expect(res.rows[0].company).toMatchObject({ id: seed.companyAId, name: '테스트회사A' });
+    } finally {
+      await admin.query('ROLLBACK');
+    }
+
+    await admin.query('BEGIN');
+    try {
+      await admin.query('SET LOCAL ROLE cobil_operator');
+      let code = '';
+      try {
+        await admin.query('SELECT 1 FROM app.company LIMIT 1');
+      } catch (err: any) {
+        code = err.code;
+      }
+      expect(code).toBe('42501');
+    } finally {
+      await admin.query('ROLLBACK');
+    }
+  });
+
+  it('(j) SET ROLE cobil_backup: RLS 를 넘어 모든 회사 행을 읽고 쓰기는 42501 로 거부된다', async () => {
+    const all = await admin.query<{ n: number }>('SELECT count(*)::int AS n FROM app.company');
+    expect(all.rows[0].n).toBeGreaterThanOrEqual(2);
+
+    await admin.query('BEGIN');
+    try {
+      await admin.query('SET LOCAL ROLE cobil_backup');
+      const seen = await admin.query<{ n: number }>('SELECT count(*)::int AS n FROM app.company');
+      expect(seen.rows[0].n).toBe(all.rows[0].n);
+    } finally {
+      await admin.query('ROLLBACK');
+    }
+
+    await admin.query('BEGIN');
+    try {
+      await admin.query('SET LOCAL ROLE cobil_backup');
+      let code = '';
+      try {
+        await admin.query('UPDATE app.company SET id = id WHERE id = $1', [seed.companyAId]);
+      } catch (err: any) {
+        code = err.code;
+      }
+      expect(code).toBe('42501');
+    } finally {
+      await admin.query('ROLLBACK');
+    }
+  });
+
+  it('(k) 0077 을 다시 실행해도 오류가 없고 소속은 그대로다', async () => {
+    const migPath = path.resolve(process.cwd(), 'db/migrations/0077_operator_backup_roles.sql');
+    const sql = fs.readFileSync(migPath, 'utf8');
+    await expect(admin.query(sql)).resolves.toBeDefined();
+    const res = await admin.query(MEMBERSHIP_SQL);
+    expect(res.rows).toEqual(EXPECTED_MEMBERSHIP);
+  });
+});
+```
+
+### §3 src/server/db/adminPool.test.ts 바꾸기
+1. (h) it(:47-57)에서 주소 문자열 두 곳(:49 의 PG_OPERATOR_URL 값, :54 의 connectionString 값)을 둘 다 아래 한 값으로 바꾼다. it 이름·나머지 단언은 그대로 둔다.
+   `'postgres://cobil_operator@pg.corp:5432/cobil_prod'`
+2. (j) it 끝(:83 `  });`) 바로 뒤, describe 닫는 줄(:84 `});`) 앞에 아래 it 6개를 원문 그대로 넣는다.
+
+```ts
+  it('(k) production + cobil_app 계정 주소 -> 관리자 전용 계정이 아니라서 시작하지 않는다', () => {
+    (process.env as any).NODE_ENV = 'production';
+    process.env.PG_OPERATOR_URL = 'postgres://cobil_app@pg.corp:5432/cobil_prod';
+
+    expect(() => getAdminPool()).toThrow('PG_OPERATOR_URL 은 관리자 앱 전용 계정(cobil_operator)이어야 합니다');
+    expect(mockPoolConstructor).not.toHaveBeenCalled();
+  });
+
+  it('(l) production + Supabase 풀러의 postgres 계정 주소 -> 시작하지 않는다', () => {
+    (process.env as any).NODE_ENV = 'production';
+    process.env.PG_OPERATOR_URL = 'postgres://postgres.abcdefghijklmnop@aws-1.pooler.example.com:5432/postgres';
+
+    expect(() => getAdminPool()).toThrow('PG_OPERATOR_URL 은 관리자 앱 전용 계정(cobil_operator)이어야 합니다');
+    expect(mockPoolConstructor).not.toHaveBeenCalled();
+  });
+
+  it('(m) production + Supabase 풀러의 cobil_operator 계정 주소 -> 그 문자열로 Pool 생성', () => {
+    (process.env as any).NODE_ENV = 'production';
+    process.env.PG_OPERATOR_URL = 'postgres://cobil_operator.abcdefghijklmnop@aws-1.pooler.example.com:5432/postgres';
+
+    const pool = getAdminPool();
+    expect(pool).toBeDefined();
+    expect(mockPoolConstructor).toHaveBeenCalledWith({
+      connectionString: 'postgres://cobil_operator.abcdefghijklmnop@aws-1.pooler.example.com:5432/postgres',
+      max: 10,
+    });
+  });
+
+  it('(n) production + 주소 형식이 아닌 값 -> 시작하지 않는다', () => {
+    (process.env as any).NODE_ENV = 'production';
+    process.env.PG_OPERATOR_URL = 'cobil_operator';
+
+    expect(() => getAdminPool()).toThrow('PG_OPERATOR_URL 은 관리자 앱 전용 계정(cobil_operator)이어야 합니다');
+    expect(mockPoolConstructor).not.toHaveBeenCalled();
+  });
+
+  it('(o) production + cobil_admin 계정 주소 -> 로그인할 수 없는 권한 묶음 역할이라 시작하지 않는다', () => {
+    (process.env as any).NODE_ENV = 'production';
+    process.env.PG_OPERATOR_URL = 'postgres://cobil_admin@pg.corp:5432/cobil_prod';
+
+    expect(() => getAdminPool()).toThrow('PG_OPERATOR_URL 은 관리자 앱 전용 계정(cobil_operator)이어야 합니다');
+    expect(mockPoolConstructor).not.toHaveBeenCalled();
+  });
+
+  it('(p) development 에서는 계정 이름을 검사하지 않고 PG_OPERATOR_URL 로 Pool 생성', () => {
+    (process.env as any).NODE_ENV = 'development';
+    process.env.PG_OPERATOR_URL = 'postgres://postgres@localhost:5432/cobil_dev';
+
+    const pool = getAdminPool();
+    expect(pool).toBeDefined();
+    expect(mockPoolConstructor).toHaveBeenCalledWith({
+      connectionString: 'postgres://postgres@localhost:5432/cobil_dev',
+      max: 10,
+    });
+  });
+```
+
+### §4 src/server/db/adminPool.ts 바꾸기
+1. `DEFAULT_ADMIN_CONFIG` 블록이 끝나는 줄(:12 `};`) 바로 뒤에 빈 줄 하나와 아래 선언 두 개를 넣는다.
+
+```ts
+// 운영 관리자 앱은 cobil_operator 로만 접속한다. Supabase 풀러는 계정 뒤에 '.<프로젝트 ref>' 를 붙인다.
+const OPERATOR_DB_USER = /^cobil_operator(\.[a-z0-9]+)?$/;
+
+function operatorDbUser(url: string): string {
+  try {
+    return decodeURIComponent(new URL(url).username);
+  } catch {
+    return '';
   }
-  ```
-  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
+}
+```
 
-### §2 주문 도우미 — portalApi.ts:138-157
+2. getAdminPool 의 production 분기에서 빈 값 검사 블록(:17-19, `if (!process.env.PG_OPERATOR_URL?.trim()) { throw ... }`) 바로 뒤, `globalAdminPool = new Pool({`(:20) 앞에 아래 블록을 넣는다.
 
-- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
-- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
+```ts
+      if (!OPERATOR_DB_USER.test(operatorDbUser(process.env.PG_OPERATOR_URL.trim()))) {
+        throw new Error('PG_OPERATOR_URL 은 관리자 앱 전용 계정(cobil_operator)이어야 합니다');
+      }
+```
 
-### §3 옛 경로 도우미 v2 로
+3. 그 밖의 줄(빈 값 검사 문구, development 분기, setAdminPool, closeAdminPool, DEFAULT_ADMIN_CONFIG 값)은 바꾸지 않는다.
 
-- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
-- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
+### §5 REPORT_PGR170-CADM1.md
+레인 루트에 만든다. 담을 것: §0 의 실패 it 이름, verify 의 각 명령 결과(통과 시험 수), 바꾼 파일과 줄 수, 아래 커밋 해시.
 
-### §4 타입 — src/lib/portal/client/types.ts
-
-- :60 `as_of: string;` → `as_of?: string;`
-- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
-
-### §5 세 화면 — 같은 모양으로 바꾼다
-
-각 화면에서:
-- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
-- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
-- 첫 로드 `useEffect` 는 `loadX(0)`.
-- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
-- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
-- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
-- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
-- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
-
-### §6 기존 시험 입력 맞추기
-
-- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
-- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
-- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
-- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
-- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
-
-### §7 보고서·커밋
-
-REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
+### §6 커밋
+verify 가 exit 0 일 때만 아래 한 줄로 커밋한다. PLAN.md 는 커밋에 넣지 않는다.
+git commit -m "feat(db): PGR170-CADM1 관리자 앱 로그인 역할 cobil_operator·백업 읽기 역할 cobil_backup(0077)과 운영 관리자 풀 계정 검사"
 
 ## 금지
-
-- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
-- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
-- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
-- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
-- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
-- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
-- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
+- db/migrations/0042_operator_role_split.sql·0035_operator_audit.sql·0040_operator_audit_read.sql 등 기존 마이그레이션 파일을 고치지 않는다(이미 운영에 적용됨, 체크섬 검사 scripts/db/migrate.mjs:93). 새 마이그레이션은 0077 하나만 만든다. 0075·0076 번호는 다른 세션 몫이라 쓰지 않는다.
+- 0077 에 비밀번호(PASSWORD 낱말)를 넣지 않는다. ALTER ROLE 에 SUPERUSER·NOSUPERUSER·REPLICATION·NOREPLICATION 낱말을 넣지 않는다(운영 postgres 는 슈퍼유저가 아니어서 적용이 실패한다).
+- cobil_backup 에 INSERT·UPDATE·DELETE·TRUNCATE 권한이나 cobil_owner·cobil_admin·cobil_app 소속을 주지 않는다. cobil_operator 에 BYPASSRLS·표 권한을 주지 않는다.
+- tests/pg/w4_cadm_role_split.test.ts 를 고치지 않는다. adminPool.test.ts 의 (g)(:40-45)·(i)(:59-68)·(j)(:70-83) 단언을 지우거나 바꾸지 않는다. 시험이 실패하면 단언을 바꾸지 말고 실패 줄을 REPORT 에 적고 멈춘다.
+- 오류 문구에 PG_OPERATOR_URL 값(주소·계정·비밀번호)을 넣지 않는다(src/server/db/adminPool.ts:18 의 기존 문구처럼 고정 문자열만).
+- apps/admin 아래 파일(호출부 apps/admin/src/server/operatorAuth.ts:98 등)과 src/server/backup/ 아래 파일을 고치지 않는다.
+- 운영 DB·.env·A:/lanes/_secrets 에 접속하거나 읽지 않는다. --no-verify·--force 를 쓰지 않는다.
