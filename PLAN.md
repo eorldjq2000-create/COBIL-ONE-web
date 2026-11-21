@@ -1,5 +1,5 @@
 ---
-intent: "PGR168-DBFIX: 운영 Supabase 적용(PRODDB1)에서 찾은 결함 4건 수정 — Realtime 비공개 채널 정책이 authenticated 에 app 스키마 USAGE 를 요구해 42501, 실행기 Windows 진입 판정 실패·SQLSTATE 유실, pgcrypto 가 extensions 스키마인 Supabase 에서 0002 실패, 새 형식 secret 키를 Authorization 헤더에도 보냄"
+intent: "PGR168-DBFIX: 운영 Supabase 적용(PRODDB1)에서 찾은 결함 수정 — Realtime 정책 시험이 app USAGE 를 줘서 실제 조건을 가리던 것, 실행기 Windows 진입 판정 실패·SQLSTATE 유실, pgcrypto 가 extensions 스키마인 Supabase 에서 0002 실패, 새 형식 secret 키를 Authorization 헤더에도 보냄"
 risk: high
 base: "134dd3c1"
 owns:
@@ -15,15 +15,32 @@ owns:
 owns_source: "클로드 조사(운영 DB 실측 + lane/pgr168-dbfix 134dd3c1). Realtime 정책은 0041_realtime_channel_policy.sql:48-58 하나이고 이를 시험하는 것은 w4_realtime_channel_policy.test.ts 뿐. 실행기는 scripts/db/migrate.mjs 하나이고 이를 import 하는 시험은 migrate.test.ts·migrate_checksum_eol.test.ts·cx1_migrate_lock.test.ts(읽기만, 고치지 않음). pgcrypto 함수를 SQL 에서 쓰는 곳은 0001_init.sql:39-40 uuidv7 과 0002_hardening.sql:11 grant 뿐(grep 확인, 서버 TS 는 내장 crypto 모듈). broadcast 헤더는 src/server/realtime/broadcast.ts:42-43, 단언은 tests/pg/pgr2d_signal.test.ts:89-90."
 tests_checked:
   - "migrate.test.ts:28-39 '빈 DB 적용 성공' 은 schema_migrations 행 수 = appliedCount 만 본다 — 0075 추가로 숫자가 늘어도 통과해야 한다. :49-60 체크섬 불일치 /checksum/i 는 110행과 무관한 85-95행 경로라 그대로 통과."
-  - "w4_realtime_channel_policy.test.ts (a)~(e) 단언은 그대로 두고 준비 단계 42행만 지운다. 이 파일이 0041 을 손으로 다시 실행하므로 0075 도 뒤이어 손으로 실행해야 운영과 같은 상태가 된다."
+  - "w4_realtime_channel_policy.test.ts (a)~(e) 단언은 그대로 두고 준비 단계 42행만 지운다(운영처럼 USAGE 없는 상태에서 (d) 가 통과해야 한다). 2차에서 0075 손 실행 두 줄은 뺀다."
   - "pgr2d_signal.test.ts:89 만 사양 변경으로 바뀐다(§6)."
-verify: npx vitest run -c vitest.pg.config.mts tests/pg/pgr168_migrate_compat.test.ts tests/pg/pgr168_realtime_usage.test.ts tests/pg/w4_realtime_channel_policy.test.ts tests/pg/pgr2d_signal.test.ts tests/pg/migrate.test.ts tests/pg/migrate_checksum_eol.test.ts tests/pg/cx1_migrate_lock.test.ts && npx tsc --noEmit && node scripts/harness/line-guard.mjs && node scripts/harness/secret-guard.mjs && node scripts/harness/test-collection-guard.mjs && npm run lint
-attempt: 1
+verify: npx vitest run -c vitest.pg.config.mts tests/pg/pgr168_migrate_compat.test.ts tests/pg/w4_realtime_channel_policy.test.ts tests/pg/pgr2d_signal.test.ts tests/pg/migrate.test.ts tests/pg/migrate_checksum_eol.test.ts tests/pg/cx1_migrate_lock.test.ts && npx tsc --noEmit && node scripts/harness/line-guard.mjs && node scripts/harness/secret-guard.mjs && node scripts/harness/test-collection-guard.mjs && npm run lint
+attempt: 2
+prior_failure:
+  - "1차: 계약 배경 1(0041 정책이 app USAGE 없으면 42501)이 틀렸다 — 시험 (g)가 USAGE 없이도 0041 정책 조회 성공을 보였다(저장된 정책은 함수를 OID 로 묶어 실행 때 스키마 USAGE 를 다시 보지 않는다). 그래서 0075 의 Realtime 래퍼 (3) 블록을 통째로 뺀다"
 open:
   - none
 ---
 
 # PGR168-DBFIX 계약
+
+## ★ 2차(attempt 2) — 지금 할 일은 이 절뿐이다
+작업 트리에 1차 구현(§1~§8)이 커밋되지 않은 채 남아 있다. **그대로 두고** 아래만 바꾼 뒤 §9 대로 커밋한다.
+1. `db/migrations/0075_realtime_policy_compat.sql`: 맨 위 주석 셋째 줄 `-- (3) Realtime 비공개 채널 정책이 …` 한 줄과, `-- (3) Realtime(Supabase)이 있을 때만.` 주석부터 파일 끝 `end $$;` 까지의 (3) 블록 전체를 지운다. 남는 것은 (1) uuidv7 재정의와 (2) pgcrypto 이동 두 블록뿐이다. 파일 첫 줄 주석은 `-- PGR168-DBFIX: (1) uuidv7 의 pgcrypto 의존 제거 (2) Supabase 에서 pgcrypto 를 extensions 로 되돌림` 로 둔다.
+2. `tests/pg/pgr168_realtime_usage.test.ts` 파일을 지운다(아직 커밋된 적 없는 새 파일).
+3. `tests/pg/w4_realtime_channel_policy.test.ts`: 1차에서 0041 적용 줄 `    await client.query(sql);` 바로 아래에 넣은 두 줄(`const compatSql = …0075…` 와 `await client.query(compatSql);`)을 지운다. 42행 `grant usage on schema app to authenticated;` 삭제는 그대로 둔다. 그리고 (e) 시험(`it('(e) 정책 동작: authenticated 역할로 INSERT 시 권한 오류 발생'`) 블록이 끝나는 `  });` 바로 아래에 새 시험 하나를 넣는다:
+```ts
+  it('(f) authenticated 는 app 스키마 USAGE 없이 정책으로만 조회한다(저장된 정책은 OID 로 묶임)', async () => {
+    const { rows } = await client.query(`select has_schema_privilege('authenticated', 'app', 'USAGE') as u`);
+    expect(rows[0].u).toBe(false);
+  });
+```
+   (a)~(e) 단언은 하나도 바꾸지 않는다. (d) 가 USAGE 없이 1건을 보는 것이 이번 회귀 시험이다.
+4. `REPORT_PGR168-DBFIX.md`: Realtime 절을 "0041 정책은 USAGE 없이 동작(1차 (g) 실측) — 래퍼 불필요, 0075 에서 뺌" 으로 고치고, 아래 verify 명령 결과(통과·실패 수 그대로)를 적는다.
+5. 아래 본문 중 **§1 전체, §2 SQL 의 (3) 블록, §6 의 0075 두 줄, 금지 절의 '래퍼 함수' 줄은 무효**다(1차 기록으로만 남긴다). §3·§4·§5·§6(pgr2d 단언)·§7 은 이미 구현됐으니 다시 손대지 않는다.
 
 원인 조사는 끝났다(클로드, 운영 DB 실측 + 저장소 대조). 아래에 적힌 그대로만 고친다.
 이미 적용된 마이그레이션 0001~0074 는 한 글자도 바꾸지 않는다(운영 DB 에 체크섬이 기록돼 있다).
