@@ -1,0 +1,3 @@
+I have launched the `verify` command and am waiting for it to finish.
+Waiting for the `verify` command to finish.
+Waiting for the `verify` command to finish.

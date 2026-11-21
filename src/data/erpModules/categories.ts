@@ -101,7 +101,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
   ]],
   ['cat-hr', 'cat.hr', '인사·급여', Users, [
     ['attendance', 'catgroup.attendance', '근태·휴가', [
-      ['hr', 'dashboard'], ['hr', 'attendance'], ['hr', 'leave'], ['hr', 'compliance']
+      ['hr', 'dashboard'], ['hr', 'attendance'], ['hr', 'leave'], ['approval', 'my-leave'], ['hr', 'compliance']
     ]],
     ['payroll', 'catgroup.payroll', '급여', [
       ['hr', 'payroll'], ['hr', 'insurances'], ['hr', 'withholding'], ['hr', 'year-end']

@@ -23,31 +23,20 @@ describe('categories and menuAccess', () => {
   it('maps all 76 old (module, itemKey) pairs into new tree sources exactly once', () => {
     const oldModules = getErpModules(dummyT, allModulesEnabled)
     const oldPairs: string[] = []
-    for (const mod of oldModules) {
-      for (const grp of mod.groups || []) {
-        for (const itm of grp.items || []) {
-          oldPairs.push(`${mod.key}.${itm.key}`)
-        }
-      }
-    }
-    expect(oldPairs.length).toBe(92)
-
+    for (const mod of oldModules) for (const grp of mod.groups || []) for (const itm of grp.items || []) oldPairs.push(`${mod.key}.${itm.key}`)
+    expect(oldPairs.length).toBe(93)
     const categories = getErpCategories(dummyT, allModulesEnabled)
     const newSources: string[] = []
-    for (const cat of categories) {
-      for (const grp of cat.groups || []) {
-        for (const itm of grp.items || []) {
-          for (const src of itm.sources || []) {
-            newSources.push(`${src.module}.${src.itemKey}`)
-          }
-        }
-      }
-    }
-    expect(newSources.length).toBe(92)
-    expect(new Set(newSources).size).toBe(92)
-    for (const pair of oldPairs) {
-      expect(newSources).toContain(pair)
-    }
+    for (const cat of categories) for (const grp of cat.groups || []) for (const itm of grp.items || []) for (const src of itm.sources || []) newSources.push(`${src.module}.${src.itemKey}`)
+    expect(newSources.length).toBe(93)
+    expect(new Set(newSources).size).toBe(93)
+    for (const pair of oldPairs) expect(newSources).toContain(pair)
+  })
+
+  it('내 연차는 인사 > 근태·휴가 묶음에 결재 모듈 출처로 들어간다(사원도 보이게)', () => {
+    const group = getErpCategories(dummyT, allModulesEnabled).find(c => c.key === 'cat-hr')!.groups.find(g => g.key === 'attendance')!
+    expect(group.items.find(i => i.href === '/hr/my-leave')!.sources).toEqual([{ module: 'approval', itemKey: 'my-leave' }])
+    expect(group.items.map(i => i.key)).toEqual(['dashboard', 'attendance', 'leave', 'my-leave', 'compliance'])
   })
 
   it('ensures old href set is a subset of new href set', () => {
