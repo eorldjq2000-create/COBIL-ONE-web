@@ -70,7 +70,7 @@ open:
 레인 루트에 만든다. 담을 것: §0 의 (g) 실패 확인, verify 각 명령 결과(통과 시험 수), 1차+2차 바꾼 파일과 줄 수, 커밋 해시.
 
 ### §4 커밋
-verify 가 exit 0 일 때만 아래 한 줄로 커밋한다. 1차 변경 파일과 새 시험 파일, REPORT_PGR180-BKSCOPE2.md 를 함께 넣는다. PLAN.md 와 REPORT_PGR180-BKSCOPE1.md 는 커밋에 넣지 않는다.
+verify 가 exit 0 일 때만 아래 한 줄로 커밋한다. 1차 변경 파일과 새 시험 파일, REPORT_PGR180-BKSCOPE2.md 를 함께 넣는다. PLAN.md 는 커밋에 넣지 않는다.
 git commit -m "fix(backup): PGR180-BKSCOPE2 백업 범위를 app·public+pgcrypto 로 고정해 복구 가능하게(원본에 있는 확장만), 샌드박스 빈 public 제거, 매시 백업은 cobil_backup 주소 사용"
 
 ## 금지
