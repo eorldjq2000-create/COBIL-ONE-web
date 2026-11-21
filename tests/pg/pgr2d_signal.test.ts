@@ -86,7 +86,7 @@ describe('PGR2D: 실시간 신호 적재 및 기본 발행', () => {
 
     expect(fakeServer.requests.length).toBe(1);
     const req = fakeServer.requests[0];
-    expect(req.headers['authorization']).toBe('Bearer test-supabase-key');
+    expect(req.headers['authorization']).toBeUndefined();
     expect(req.headers['apikey']).toBe('test-supabase-key');
 
     const msg = req.json.messages[0];

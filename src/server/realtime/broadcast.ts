@@ -40,7 +40,7 @@ export async function sendBroadcast(
       method: 'POST',
       headers: {
         apikey: cfg.serviceKey,
-        Authorization: `Bearer ${cfg.serviceKey}`,
+        // 새 형식 secret 키(sb_secret_)는 JWT 가 아니므로 apikey 헤더로만 보낸다(Supabase 문서). Authorization 금지.
         'content-type': 'application/json',
       },
       body: JSON.stringify({ messages }),
