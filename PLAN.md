@@ -2,6 +2,7 @@
 intent: "PGR167-B: 직원별 연차(LeaveSummaryCards)와 조정 창(LeaveAdjustModal)을 만든다 — 직원 고르기·기준일 → PG 잔여 카드(admin), 원장 목록(발생·사용·조정·사용 되돌림, 사유), 연차 조정(종류 라디오·날짜·정수 시간·사유, 조정 후 예상, 음수 확인, 저장 → leave-adjustments). 설계 docs/design/pg-leave-h/SPEC.md §3 M1·M2, FLOW §3, WIREFRAME M1·M2"
 design: docs/design/pg-leave-h/SPEC.md
 risk: medium
+bundle: "설계 SPEC §7 레인표대로 화면 컴포넌트별로 나눈 병렬 레인 — 묶으면 다른 레인과 owns 가 겹친다"
 base: "afd6d7d7"
 owns:
   - src/components/hr/LeaveSummaryCards.tsx
