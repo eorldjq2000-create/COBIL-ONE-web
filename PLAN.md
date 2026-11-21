@@ -17,7 +17,7 @@ tests_checked:
   - "migrate.test.ts:28-39 '빈 DB 적용 성공' 은 schema_migrations 행 수 = appliedCount 만 본다 — 0075 추가로 숫자가 늘어도 통과해야 한다. :49-60 체크섬 불일치 /checksum/i 는 110행과 무관한 85-95행 경로라 그대로 통과."
   - "w4_realtime_channel_policy.test.ts (a)~(e) 단언은 그대로 두고 준비 단계 42행만 지운다. 이 파일이 0041 을 손으로 다시 실행하므로 0075 도 뒤이어 손으로 실행해야 운영과 같은 상태가 된다."
   - "pgr2d_signal.test.ts:89 만 사양 변경으로 바뀐다(§6)."
-verify: npm run harness
+verify: npx vitest run -c vitest.pg.config.mts tests/pg/pgr168_migrate_compat.test.ts tests/pg/pgr168_realtime_usage.test.ts tests/pg/w4_realtime_channel_policy.test.ts tests/pg/pgr2d_signal.test.ts tests/pg/migrate.test.ts tests/pg/migrate_checksum_eol.test.ts tests/pg/cx1_migrate_lock.test.ts && npx tsc --noEmit && node scripts/harness/line-guard.mjs && node scripts/harness/secret-guard.mjs && node scripts/harness/test-collection-guard.mjs && npm run lint
 attempt: 1
 open:
   - none
