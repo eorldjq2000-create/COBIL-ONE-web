@@ -1,9 +1,16 @@
 ---
 intent: "PGR168-DBFIX 보정: 0075 에 남은 (3) Realtime 래퍼 블록 삭제(2차 계약 1번 누락분). 0041 정책은 app USAGE 없이 동작하므로 래퍼가 필요 없다"
-risk: low
-base: "52080858"
+risk: high
+base: "134dd3c1"
 owns:
   - db/migrations/0075_realtime_policy_compat.sql
+  - scripts/db/migrate.mjs
+  - scripts/db/compat-prep.mjs
+  - src/server/realtime/broadcast.ts
+  - tests/pg/w4_realtime_channel_policy.test.ts
+  - tests/pg/pgr2d_signal.test.ts
+  - tests/pg/pgr168_migrate_compat.test.ts
+  - REPORT_PGR168-DBFIX.md
 owns_source: "클로드 확인(lane/pgr168-dbfix 52080858): 0075_realtime_policy_compat.sql:33-70 이 지울 블록. 이 파일을 읽는 시험은 pgr168_migrate_compat.test.ts(전체 마이그레이션 적용·uuidv7·pgcrypto 만 단언)뿐이고 cobil_realtime 을 단언하는 시험은 없다."
 verify: npx vitest run -c vitest.pg.config.mts tests/pg/pgr168_migrate_compat.test.ts tests/pg/w4_realtime_channel_policy.test.ts
 attempt: 3
