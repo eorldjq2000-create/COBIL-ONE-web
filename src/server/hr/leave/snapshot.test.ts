@@ -4,7 +4,7 @@ import type { AttendanceTally } from '@/lib/hr/leaveAttendanceRate';
 import type { LeaveGrant } from '@/lib/hr/leaveEntitlement';
 import type { AttendanceFlag } from './attendanceInput';
 import { employeeJudgements } from './grants';
-import { holdUntilClosed, judgementMonths, type PendingLeave, type SnapshotRow, snapshotRow, snapshotValues } from './snapshot';
+import { holdUntilClosed, judgementMonths, type PendingLeave, SNAPSHOT_COLS, type SnapshotRow, snapshotRow, snapshotValues } from './snapshot';
 
 const SRC: LeaveGrant = { bucket: 'MONTHLY', days: 1, grantDate: '2025-04-15', expireDate: '2026-03-14', basis: 'MONTHLY_ACCRUAL' };
 const ANN: LeaveGrant = { bucket: 'ANNUAL', days: 15, grantDate: '2026-03-15', expireDate: '2027-03-14', basis: 'ANNIVERSARY' };
@@ -90,5 +90,12 @@ describe('PGR169 마감 전에는 확정하지 않는다(완성점검 M3)', () =
     expect(holdUntilClosed(row(), false, open)).toEqual(row());
     expect(holdUntilClosed(row({ status: 'PROVISIONAL' }), true, open)).toEqual(row({ status: 'PROVISIONAL' }));
     expect(holdUntilClosed(row({ period_start: null }), true, open)).toEqual(row({ period_start: null }));
+  });
+});
+
+describe('PGR172 스냅샷 열 이름과 값 순서는 한 곳(완성점검 M16)', () => {
+  it('SNAPSHOT_COLS 는 0074 열 14개를 snapshotValues 와 같은 순서로 적는다', () => {
+    expect(SNAPSHOT_COLS).toBe('basis, grant_date, expire_date, granted_hours, status, reason, period_start, scheduled_days, '
+      + 'excluded_days, attended_days, perfect_months, absent_dates, flags, effective_from');
   });
 });

@@ -18,6 +18,7 @@ export async function readLedgerBalances(client: PoolClient, companyId: string, 
      FROM app.leave_ledger l
      JOIN app.employee e
        ON e.company_id = l.company_id AND e.id = l.employee_id
+       AND e.branch_id IS NOT DISTINCT FROM l.branch_id
      WHERE l.company_id = $1
        AND ($2::uuid IS NULL OR l.branch_id = $2)
        AND l.employee_id = $3

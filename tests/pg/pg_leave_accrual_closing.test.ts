@@ -20,7 +20,7 @@ describe('PGR169 근태·급여 마감 전에는 판정 부여를 확정하지 �
   });
   afterAll(async () => { await destroyLeaveEnv(env); });
 
-  const runA = (today: string) => inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyAId, today, ON, okFetcher));
+  const runA = (today: string) => inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyAId, today, { effectiveFrom: ON, holidays: okFetcher }));
   const lock = (month: string, o: { locked?: boolean; type?: string } = {}) => env.admin.query(
     `INSERT INTO app.module_closing_lock (id, company_id, branch_id, module_type, lock_year_month, is_locked) VALUES ($1, $2, NULL, $3, $4, $5)`,
     [crypto.randomUUID(), env.seed.companyAId, o.type ?? 'ATTENDANCE', month, o.locked ?? true]);

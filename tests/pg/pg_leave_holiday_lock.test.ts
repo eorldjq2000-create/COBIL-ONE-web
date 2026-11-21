@@ -72,7 +72,18 @@ describe('PGR164 공휴일 조회는 근태 잠금 밖에서만', () => {
 
   it('크론은 회사 루프 전에 판정 해마다 한 번만 묻는다(회사 수와 무관)', async () => {
     const fake = vi.fn(async (y: number) => ({ success: true, holidays: [{ date: `${y}-01-01`, isHoliday: true }] }));
-    await runLeaveAccrual('2025-04-16', '2000-01-01', fake);
+    await runLeaveAccrual('2025-04-16', { effectiveFrom: '2000-01-01', holidays: fake });
     expect(fake.mock.calls.map((c) => c[0])).toEqual([2023, 2024, 2025]);
+  });
+
+  it('PGR172 제출 판정도 LeaveRuntime 주입을 받는다(완성점검 M15) — 캐시가 비어도 주입한 공휴일로 통과, 네트워크 0번', async () => {
+    process.env.DATA_GO_KR_HOLIDAY_KEY = 'test-key';
+    const net = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network'));
+    const fake = vi.fn(async (y: number) => ({ success: true, holidays: [{ date: `${y}-01-01`, isHoliday: true }] }));
+    const id = await submitted();
+    await expect(inRequest(env, (c) => afterLeaveTransition(c, env.seed.companyAId, id, 'SUBMITTED', { holidays: fake })))
+      .resolves.toBeUndefined();
+    expect(fake).toHaveBeenCalled();
+    expect(net).not.toHaveBeenCalled();
   });
 });

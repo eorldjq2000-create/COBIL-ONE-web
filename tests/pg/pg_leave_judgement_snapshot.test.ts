@@ -29,7 +29,7 @@ describe('PGR161 연차 판정 스냅샷 — 시험 순서를 바꾸지 않는�
   afterAll(async () => { await destroyLeaveEnv(env); });
 
   const runA = (today: string, eff = ON, holidays: HolidayFetcher = okFetcher) =>
-    inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyAId, today, eff, holidays));
+    inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyAId, today, { effectiveFrom: eff, holidays }));
   const emp = () => seedLeaveEmployee(env, { hiredOn: HIRED });
   const leave = async (employeeId: string, on: string, status = 'APPROVED') => (await env.admin.query(
     `INSERT INTO app.leave_request (id, company_id, branch_id, document_no, employee_id, leave_policy_id, starts_on, ends_on, units, status)
@@ -123,7 +123,7 @@ describe('PGR161 연차 판정 스냅샷 — 시험 순서를 바꾸지 않는�
     await env.admin.query(`INSERT INTO app.attendance_event (company_id, branch_id, employee_id, event_type, occurred_at, source,
       correction_of_id, idempotency_key) VALUES ($1, NULL, $2, 'CORRECTION', '2025-04-01T09:00:00+09:00', 'FIXTURE', $3, $4)`,
     [B, e, crypto.randomUUID(), crypto.randomUUID()]);
-    expect(await inRequest(env, (c) => writeCompanyAccruals(c, B, '2025-04-16', ON, okFetcher),
+    expect(await inRequest(env, (c) => writeCompanyAccruals(c, B, '2025-04-16', { effectiveFrom: ON, holidays: okFetcher }),
       { companyId: B, user_id: env.seed.userBId })).toEqual(DONE(1));
     expect(await check(e)).toMatchObject({ granted_hours: 8, status: 'PROVISIONAL', flags: ['DATA_ERROR', 'UNVERIFIED'] });
   });

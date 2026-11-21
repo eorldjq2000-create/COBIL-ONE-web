@@ -26,7 +26,7 @@ describe('PGR154 연차 발생 크론', () => {
   afterAll(async () => { await destroyLeaveEnv(env); });
 
   const asB = () => ({ companyId: env.seed.companyBId, user_id: env.seed.userBId });
-  const runA = (today: string, eff?: string) => inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyAId, today, eff));
+  const runA = (today: string, eff?: string) => inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyAId, today, { effectiveFrom: eff }));
   const ledger = async (employeeId: string) => (await env.admin.query(
     `SELECT l.leave_policy_id, l.units::text AS units, to_char(l.event_date, 'YYYY-MM-DD') AS event_date, l.branch_id,
        l.source_type, l.source_id, l.idempotency_key, c.basis, c.granted_hours
@@ -68,7 +68,7 @@ describe('PGR154 연차 발생 크론', () => {
     await seedSetting(env, LEAVE_ACCRUAL_KEY, { mode: 'FISCAL_JAN1' }, '2020-01-01T00:00:00Z', { companyId: env.seed.companyBId });
     const polB = await seedStatutoryPolicies(env, env.seed.companyBId);
     const e = await seedLeaveEmployee(env, { hiredOn: '2025-07-01', companyId: env.seed.companyBId });
-    expect(await inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyBId, '2026-01-01', ON), asB()))
+    expect(await inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyBId, '2026-01-01', { effectiveFrom: ON }), asB()))
       .toEqual({ kind: 'DONE', written: 7, mismatched: 0, expired_active: 0 });
     const rows = await ledger(e);
     expect(rows.filter((r) => r.leave_policy_id === polB.monthly)).toHaveLength(6);
@@ -120,7 +120,7 @@ describe('PGR154 연차 발생 크론', () => {
   it('OFF 회사는 SKIPPED·쓰기 0', async () => {
     await seedSetting(env, LEAVE_ACCRUAL_KEY, { mode: 'OFF' }, '2021-01-01T00:00:00Z', { companyId: env.seed.companyBId });
     const before = await total();
-    expect(await inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyBId, '2026-02-01', ON), asB()))
+    expect(await inRequest(env, (c) => writeCompanyAccruals(c, env.seed.companyBId, '2026-02-01', { effectiveFrom: ON }), asB()))
       .toEqual({ kind: 'SKIPPED', written: 0, mismatched: 0, expired_active: 0 });
     expect(await total()).toBe(before);
   });
@@ -129,7 +129,7 @@ describe('PGR154 연차 발생 크론', () => {
     await env.admin.query('INSERT INTO app.leave_accrual_route (company_id, actor_member_id) VALUES ($1, $2)',
       [env.seed.companyBId, crypto.randomUUID()]);
     const e = await seedLeaveEmployee(env, { hiredOn: '2026-01-05' });
-    const s = await runLeaveAccrual('2026-02-05', ON);
+    const s = await runLeaveAccrual('2026-02-05', { effectiveFrom: ON });
     expect(Object.keys(s).sort()).toEqual(KEYS);
     expect(s).toMatchObject({ companies: 2, errors: 1, skipped_attendance_off: 0 });
     expect(await ledger(e)).toHaveLength(1);

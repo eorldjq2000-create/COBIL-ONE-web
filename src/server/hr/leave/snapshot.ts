@@ -44,10 +44,12 @@ export function snapshotRow(j: GrantJudgement, today: string, effectiveFrom: str
   };
 }
 
-/** INSERT·UPDATE 값 14개(열 순서는 accrual.ts COLS) */
+/** 판정 스냅샷 열 14개(0074) — INSERT·UPDATE 의 열 이름과 값 순서를 이 목록 하나에서 만든다(완성점검 M16) */
+const SNAPSHOT_KEYS = ['basis', 'grant_date', 'expire_date', 'granted_hours', 'status', 'reason', 'period_start', 'scheduled_days',
+  'excluded_days', 'attended_days', 'perfect_months', 'absent_dates', 'flags', 'effective_from'] as const satisfies readonly (keyof SnapshotRow)[];
+export const SNAPSHOT_COLS = SNAPSHOT_KEYS.join(', ');
 export function snapshotValues(s: SnapshotRow): unknown[] {
-  return [s.basis, s.grant_date, s.expire_date, s.granted_hours, s.status, s.reason, s.period_start, s.scheduled_days,
-    s.excluded_days, s.attended_days, s.perfect_months, s.absent_dates, s.flags, s.effective_from];
+  return SNAPSHOT_KEYS.map((k) => s[k]);
 }
 
 
