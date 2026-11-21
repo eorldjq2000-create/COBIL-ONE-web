@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import { fetchKoreanHolidays } from '@/lib/holidays/koreanHolidays';
 import { isJudgedGrant } from '@/lib/hr/leaveAttendanceGrants';
-import { LEAVE_ATTENDANCE_EFFECTIVE_FROM, type AttendanceInput } from '@/lib/hr/leaveAttendanceRate';
+import type { AttendanceInput } from '@/lib/hr/leaveAttendanceRate';
 import { getPool } from '@/server/db/pool';
 import { withRequest } from '@/server/db/withRequest';
 import { lockAttendance } from '@/server/hr/w4/schema';
@@ -9,7 +9,8 @@ import { todayKst } from '@/server/time/kstDate';
 import { attendanceRange, type EmployeeAttendance, type HolidayFetcher, readEmployeeAttendance } from './attendanceInput';
 import { readLeaveEmployees, withCompanyWide } from './employees';
 import { employeeGrants, employeeJudgements } from './grants';
-import { readLeaveSettings } from './settings';
+import { prefetchLeaveHolidays } from './holidays';
+import { judgementStart, readLeaveSettings } from './settings';
 import { type PendingLeave, snapshotRow, snapshotValues } from './snapshot';
 
 /** 출근율 판정이 꺼져 있다는 시행일 값(leaveAttendanceRate.ts:7). 이 동안 부여하면 결근자에게 법보다 더 주므로 쓰지 않는다(SPEC §0) */
@@ -66,18 +67,19 @@ function memoHolidays(fetcher: HolidayFetcher): HolidayFetcher {
   };
 }
 
-/** 한 회사의 오늘(KST)까지 생긴 법정 부여를 판정해 한 번만 쓴다(SPEC §2, leave-attendance-80 SPEC §9). effectiveFrom·holidays 는 시험만 바꾼다 */
+/** 한 회사의 오늘(KST)까지 생긴 법정 부여를 판정해 한 번만 쓴다(SPEC §2, leave-attendance-80 SPEC §9). effectiveFrom(기본 = 회사 started_on)·holidays 는 시험만 바꾼다 */
 export async function writeCompanyAccruals(
   client: PoolClient,
   companyId: string,
   today: string,
-  effectiveFrom: string = LEAVE_ATTENDANCE_EFFECTIVE_FROM,
+  effectiveFrom?: string,
   holidays: HolidayFetcher = fetchKoreanHolidays,
 ): Promise<CompanyAccrualResult> {
   await lockAttendance(client, companyId);
   const settings = await readLeaveSettings(client, companyId);
+  const eff = effectiveFrom ?? judgementStart(settings);
   if (settings.mode === 'OFF') return empty('SKIPPED');
-  if (effectiveFrom === ATTENDANCE_RULE_OFF) return empty('SKIPPED_ATTENDANCE_OFF');
+  if (eff === ATTENDANCE_RULE_OFF) return empty('SKIPPED_ATTENDANCE_OFF');
   const { annual, monthly } = settings.policies;
   if (annual === null || monthly === null) return empty('SKIPPED');
   const result = empty('DONE');
@@ -92,15 +94,15 @@ export async function writeCompanyAccruals(
       }
       let att: EmployeeAttendance | null = null;
       let pending: PendingLeave[] = [];
-      if (employeeGrants(emp, settings.mode, today).some((g) => isJudgedGrant(g, effectiveFrom))) {
+      if (employeeGrants(emp, settings.mode, today).some((g) => isJudgedGrant(g, eff))) {
         const range = attendanceRange(today);
         att = await readEmployeeAttendance(client, companyId, emp.id, range, settings.basis_history, fetchYear);
         pending = (await client.query<PendingLeave>(PENDING, [companyId, emp.id, range.from, range.to])).rows;
       }
-      const attendance = { input: att?.input ?? NO_ATTENDANCE, today, effectiveFrom };
+      const attendance = { input: att?.input ?? NO_ATTENDANCE, today, effectiveFrom: eff };
       for (const j of employeeJudgements(emp, settings.mode, today, attendance)) {
         const policyId = j.source.bucket === 'MONTHLY' ? monthly : annual;
-        const row = snapshotRow(j, today, effectiveFrom, att?.flags ?? [], pending);
+        const row = snapshotRow(j, today, eff, att?.flags ?? [], pending);
         const values = snapshotValues(row);
         const ins = await client.query<{ id: string }>(INSERT_CHECK, [companyId, emp.branch_id, emp.id, policyId, ...values]);
         const checkId = ins.rows[0]?.id;
@@ -134,18 +136,20 @@ export async function writeCompanyAccruals(
 /** leave_accrual_route 의 회사마다 그 실행 계정으로 돈다(renewal.ts:13-25 모양). 한 회사가 실패해도 다음 회사를 돈다 */
 export async function runLeaveAccrual(
   today: string = todayKst(),
-  effectiveFrom: string = LEAVE_ATTENDANCE_EFFECTIVE_FROM,
+  effectiveFrom?: string,
   holidays: HolidayFetcher = fetchKoreanHolidays,
 ): Promise<AccrualSummary> {
   const { rows } = await getPool().query<{ company_id: string; actor_member_id: string }>(
     'SELECT company_id, actor_member_id FROM app.leave_accrual_route ORDER BY company_id LIMIT 1000');
+  if (rows.length === 1000) console.warn('[leave-accrual] route limit reached', { limit: 1000 });
+  const fetchYear = await prefetchLeaveHolidays(today, holidays);
   const summary: AccrualSummary = {
     companies: rows.length, written: 0, mismatched: 0, skipped: 0, skipped_attendance_off: 0, expired_active: 0, errors: 0,
   };
   for (const route of rows) {
     try {
       const r = await withRequest({ user_id: route.actor_member_id, companyId: route.company_id },
-        (client) => writeCompanyAccruals(client, route.company_id, today, effectiveFrom, holidays));
+        (client) => writeCompanyAccruals(client, route.company_id, today, effectiveFrom, fetchYear));
       summary.written += r.written;
       summary.mismatched += r.mismatched;
       summary.expired_active += r.expired_active;
@@ -153,8 +157,9 @@ export async function runLeaveAccrual(
       if (r.kind === 'SKIPPED_ATTENDANCE_OFF') summary.skipped_attendance_off += 1;
     } catch (err: unknown) {
       summary.errors += 1;
-      console.error('[leave-accrual] company failed', { code: (err as { code?: string } | null)?.code });
+      console.error('[leave-accrual] company failed', { company_id: route.company_id, code: (err as { code?: string } | null)?.code });
     }
   }
+  if (summary.errors > 0) console.error('[leave-accrual] summary', { companies: summary.companies, errors: summary.errors });
   return summary;
 }

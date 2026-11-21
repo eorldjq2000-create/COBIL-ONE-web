@@ -134,6 +134,9 @@ export async function POST(
       '읽기 전용 자원입니다'
     );
   }
+  if (def.createBlocked) {
+    return formatErrorResponse(405, 'CREATE_NOT_ALLOWED', def.createBlocked);
+  }
 
   return defineRoute({
     method: 'POST',

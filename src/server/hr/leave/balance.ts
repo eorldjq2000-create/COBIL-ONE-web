@@ -1,13 +1,12 @@
 import type { PoolClient } from 'pg';
 import { isJudgedGrant } from '@/lib/hr/leaveAttendanceGrants';
-import { LEAVE_ATTENDANCE_EFFECTIVE_FROM } from '@/lib/hr/leaveAttendanceRate';
 import type { LeaveBucket, LeaveMode } from '@/lib/hr/leaveEntitlement';
-import { isRequestableLeaveType, normalizeLeaveType } from '@/lib/hr/leaveTypes';
+import { policyBlock, type RequestablePolicy } from '@/lib/hr/leaveRequestRules';
 import { HttpError } from '@/server/http/errors';
 import { attendanceRange, type HolidayFetcher, readEmployeeAttendance } from './attendanceInput';
 import { type LastDaySource, readLeaveEmployees, withCompanyWide } from './employees';
 import { employeeGrants, grantHours, type LeaveWindow, leaveWindows } from './grants';
-import { readLeaveSettings } from './settings';
+import { judgementStart, readLeaveSettings } from './settings';
 
 export interface BucketBalance {
   policy_id: string; allocated_hours: number; adjusted_hours: number; used_hours: number; pending_hours: number;
@@ -21,12 +20,12 @@ export interface GrantView {
 
 export interface LeaveBalance {
   employee_id: string; as_of: string; today: string; mode: LeaveMode; hired_on: string; last_day: string | null;
-  last_day_source: LastDaySource | null; contract_expired: boolean; mismatch: boolean;
+  last_day_source: LastDaySource | null; contract_expired: boolean; mismatch: boolean; holidays_unavailable: boolean;
   monthly: BucketBalance | null; annual: BucketBalance | null; grants: GrantView[];
 }
 
 export interface PolicyView { id: string; code: string; name: string; accrual: string | null }
-/** 시험만 바꾼다: 시행일(기본 leaveAttendanceRate.ts:7)과 공휴일 조회 */
+/** 시험만 바꾼다: 시행일(기본 = 회사 started_on, settings.ts judgementStart)과 공휴일 조회 */
 export interface JudgeOptions { effectiveFrom?: string; holidays?: HolidayFetcher }
 
 interface LedgerRow { leave_policy_id: string; event_type: string; units: number; event_date: string }
@@ -65,7 +64,7 @@ export async function readLeaveBalance(
     };
     const { annual, monthly } = settings.policies;
     if (settings.mode === 'OFF' || !annual || !monthly) {
-      return { ...head, mismatch: false, monthly: null, annual: null, grants: [] };
+      return { ...head, mismatch: false, holidays_unavailable: false, monthly: null, annual: null, grants: [] };
     }
 
     const ids = [annual, monthly];
@@ -89,10 +88,12 @@ export async function readLeaveBalance(
     )).rows;
 
     const sources = employeeGrants(emp, settings.mode, asOf);
-    const eff = opts.effectiveFrom ?? LEAVE_ATTENDANCE_EFFECTIVE_FROM;
+    const eff = opts.effectiveFrom ?? judgementStart(settings);
     let computed = sources;
+    let holidaysUnavailable = false;
     if (sources.some((g) => isJudgedGrant(g, eff))) {
       const att = await readEmployeeAttendance(client, companyId, employeeId, attendanceRange(asOf), settings.basis_history, opts.holidays);
+      holidaysUnavailable = att.flags.includes('HOLIDAYS_UNAVAILABLE');
       computed = employeeGrants(emp, settings.mode, asOf, { input: att.input, today, effectiveFrom: eff });
     }
     // 창은 판정 전 부여로 정한다(판정이 0 이어도 기간은 남는다)
@@ -156,6 +157,7 @@ export async function readLeaveBalance(
     return {
       ...head,
       mismatch: grants.some((g) => g.mismatch),
+      holidays_unavailable: holidaysUnavailable,
       monthly: monthlyBal,
       annual: annualBal,
       grants,
@@ -170,17 +172,14 @@ export async function readRequestablePolicies(
   asOf: string,
   mode: LeaveMode,
 ): Promise<PolicyView[]> {
-  const { rows } = await client.query<PolicyView>(
-    `SELECT p.id, p.code, p.name, p.accrual_rule->>'accrual' AS accrual
+  const { rows } = await client.query<PolicyView & RequestablePolicy & { employee_branch_id: string | null }>(
+    `SELECT p.id, p.code, p.name, p.accrual_rule->>'accrual' AS accrual, to_char(p.valid_from, 'YYYY-MM-DD') AS valid_from,
+       to_char(p.valid_to, 'YYYY-MM-DD') AS valid_to, p.branch_id, e.branch_id AS employee_branch_id
      FROM app.leave_policy p JOIN app.employee e ON e.company_id = p.company_id AND e.id = $2
-     WHERE p.company_id = $1 AND p.cancelled_at IS NULL AND p.valid_from <= $3::date
-       AND (p.valid_to IS NULL OR p.valid_to >= $3::date) AND (p.branch_id IS NULL OR p.branch_id = e.branch_id)
+     WHERE p.company_id = $1 AND p.cancelled_at IS NULL
      ORDER BY p.code, p.id`,
-    [companyId, employeeId, asOf],
+    [companyId, employeeId],
   );
-  return rows.filter((r) => {
-    if (mode === 'OFF' && (r.accrual === 'STATUTORY_ANNUAL' || r.accrual === 'STATUTORY_MONTHLY')) return false;
-    const norm = normalizeLeaveType(r.code);
-    return norm === null || isRequestableLeaveType(r.code);
-  });
+  return rows.filter((r) => policyBlock(r, { from: asOf, to: asOf }, mode, r.employee_branch_id) === null)
+    .map(({ id, code, name, accrual }) => ({ id, code, name, accrual }));
 }

@@ -42,7 +42,7 @@ describe('W4 H attendance, leave and contracts: HTTP endpoints', () => {
     await destroyW4Env(env);
   });
 
-  it('should request leave via /api/v2/r/leave-requests and log WBS timesheet via /api/v2/r/timesheets', async () => {
+  it('should block generic leave create (405), submit a seeded draft, and log WBS timesheet via /api/v2/r/timesheets', async () => {
     const leaveRes = await createResource(
       hrRequest(env, 'r/leave-requests', {
         employee_id: employeeId,
@@ -53,9 +53,12 @@ describe('W4 H attendance, leave and contracts: HTTP endpoints', () => {
       }, { branch: env.seed.branchAId }),
       { params: Promise.resolve({ resource: 'leave-requests' }) }
     );
-    expect(leaveRes.status).toBe(201);
+    expect(leaveRes.status).toBe(405);
 
-    const leaveData = await leaveRes.json();
+    const leaveData = (await env.admin.query(
+      `INSERT INTO app.leave_request (company_id, branch_id, document_no, employee_id, leave_policy_id, starts_on, ends_on, units, status)
+       VALUES ($1, $2, $3, $4, $5, '2026-11-10', '2026-11-12', 3, 'DRAFT') RETURNING id`,
+      [env.seed.companyAId, env.seed.branchAId, `LR-SEED-${randomUUID()}`, employeeId, policyId])).rows[0] as { id: string };
     const transitionRes = await transitionResource(
       hrRequest(env, `r/leave-requests/${leaveData.id}/transition`, {
         from: 'DRAFT',

@@ -63,7 +63,7 @@ describe('PGR153 연차 읽기 모듈', () => {
 
   it('settings: 값이 없으면 OFF·EXCEPTION·빈 이력·정책 없음·잠금 없음', async () => {
     expect(await inRequest(env, (c) => readLeaveSettings(c, env.seed.companyBId), asB()))
-      .toEqual({ mode: 'OFF', attendance_basis: 'EXCEPTION', basis_history: [], policies: { annual: null, monthly: null }, locked: false });
+      .toEqual({ mode: 'OFF', attendance_basis: 'EXCEPTION', basis_history: [], policies: { annual: null, monthly: null }, started_on: null, locked: false });
   });
 
   it('settings: mode 는 취소 안 된 마지막 행이고, 같은 요청에서 SET 한 값도 바로 보인다', async () => {

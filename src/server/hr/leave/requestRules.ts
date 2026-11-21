@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { countDaysBetweenInclusive } from '@/lib/hr/leaveEntitlement';
+import { policyBlock, requestShapeError, type RequestablePolicy, validStatutoryUnits } from '@/lib/hr/leaveRequestRules';
 import type { LeaveRow } from '@/server/engines/attendance/types';
 import { writeLeave } from '@/server/engines/attendance/write';
 import { lockAttendance } from '@/server/hr/w4/schema';
@@ -7,7 +7,8 @@ import { HttpError } from '@/server/http/errors';
 import { todayKst } from '@/server/time/kstDate';
 import { type BucketBalance, readLeaveBalance } from './balance';
 import { readLeaveEmployees } from './employees';
-import { readStatutoryPolicies } from './settings';
+import { cachedLeaveHolidays } from './holidays';
+import { readLeaveSettings, readStatutoryPolicies } from './settings';
 
 // 법정 정책(SPEC §1) 휴가 신청의 제출·승인·취소 규칙(SPEC §5). 비법정 정책은 아무것도 하지 않는다 — 근태 run 이 지금처럼 원장에 쓴다.
 type Bucket = 'monthly' | 'annual';
@@ -31,17 +32,31 @@ async function statutoryBucket(client: PoolClient, companyId: string, policyId: 
   return null;
 }
 
-/** 하루짜리는 1~8시간, 여러 날은 8의 배수이고 8×달력일수 이하(SPEC §1) */
-function validUnits(units: string, startsOn: string, endsOn: string): boolean {
-  const hours = Number(units);
-  if (!Number.isInteger(hours) || hours <= 0) return false;
-  const days = countDaysBetweenInclusive(startsOn, endsOn);
-  return days === 1 ? hours <= 8 : hours % 8 === 0 && hours <= 8 * days;
+/** 기간·시간 모양(모든 정책). 본인 신청은 INSERT 전에, 범용 제출은 assertSubmittable 이 부른다 */
+export function assertRequestShape(startsOn: string, endsOn: string, units: string | number): void {
+  const err = requestShapeError(startsOn, endsOn, units);
+  if (err === 'LEAVE_RANGE_INVALID') throw new HttpError(400, err, '종료일은 시작일과 같거나 뒤여야 합니다');
+  if (err === 'LEAVE_UNITS_INVALID') throw new HttpError(400, err, '신청 시간은 0보다 크고 하루 24시간을 넘을 수 없습니다');
+}
+
+/** 정책 유효 기간·지점·방식·신청 가능 유형(완성점검 H1·H5). 본인 신청과 범용 제출이 같은 함수를 탄다 */
+export async function assertPolicyRequestable(client: PoolClient, companyId: string,
+  req: Pick<LeaveRow, 'leave_policy_id' | 'starts_on' | 'ends_on' | 'branch_id'>): Promise<void> {
+  const policy = (await client.query<RequestablePolicy>(
+    `SELECT code, accrual_rule->>'accrual' AS accrual, to_char(valid_from, 'YYYY-MM-DD') AS valid_from,
+       to_char(valid_to, 'YYYY-MM-DD') AS valid_to, branch_id
+     FROM app.leave_policy WHERE company_id = $1 AND id = $2 AND cancelled_at IS NULL`, [companyId, req.leave_policy_id])).rows[0];
+  const { mode } = await readLeaveSettings(client, companyId);
+  const block = policy ? policyBlock(policy, { from: req.starts_on, to: req.ends_on }, mode, req.branch_id) : 'INVALID';
+  if (block === 'INVALID') throw new HttpError(409, 'INVALID_LEAVE_POLICY', '휴가 기간에 유효한 정책을 확인할 수 없습니다');
+  if (block === 'NOT_REQUESTABLE') throw new HttpError(403, 'LEAVE_TYPE_NOT_REQUESTABLE', '관리자가 등록하는 휴가 유형입니다');
 }
 
 /** 잔여는 asOf = starts_on 으로 읽고, 기간 전체가 그 창 안이어야 한다 */
 async function bucketFor(client: PoolClient, companyId: string, req: LeaveRow, bucket: Bucket): Promise<BucketBalance> {
-  const balance = (await readLeaveBalance(client, companyId, req.employee_id, req.starts_on, todayKst()))[bucket];
+  const all = await readLeaveBalance(client, companyId, req.employee_id, req.starts_on, todayKst(), { holidays: cachedLeaveHolidays });
+  if (all.holidays_unavailable) throw new HttpError(503, 'LEAVE_HOLIDAYS_UNAVAILABLE', '공휴일 정보를 잠시 가져오지 못했습니다. 잠시 뒤 다시 시도해 주세요');
+  const balance = all[bucket];
   if (!balance) throw new HttpError(409, 'INVALID_LEAVE_POLICY', '휴가 기간에 유효한 정책을 확인할 수 없습니다');
   if (!balance.period_start || !balance.period_end || req.starts_on < balance.period_start || req.ends_on > balance.period_end) {
     throw new HttpError(409, 'LEAVE_CROSSES_GRANT_PERIOD', '휴가 기간이 연차 사용 기간을 벗어납니다');
@@ -54,12 +69,14 @@ async function assertOpen(client: PoolClient, startsOn: string, endsOn: string):
   if (r.rows[0]?.v === true) throw new HttpError(409, 'LEAVE_PERIOD_CLOSED', '마감한 달의 휴가는 바꿀 수 없습니다');
 }
 
-/** SUBMITTED 로 갈 때. 이 신청은 이미 SUBMITTED 라 pending 에 들어 있다 */
+/** SUBMITTED 로 갈 때. 이 신청은 이미 SUBMITTED 라 pending 에 들어 있다 모양·정책 검사는 모든 정책, 그 뒤는 법정만 */
 export async function assertSubmittable(client: PoolClient, companyId: string, req: LeaveRow): Promise<void> {
+  assertRequestShape(req.starts_on, req.ends_on, req.units);
+  await assertPolicyRequestable(client, companyId, req);
   const bucket = await statutoryBucket(client, companyId, req.leave_policy_id);
   if (!bucket) return;
   await lockAttendance(client, companyId);
-  if (!validUnits(req.units, req.starts_on, req.ends_on)) {
+  if (!validStatutoryUnits(req.units, req.starts_on, req.ends_on)) {
     throw new HttpError(400, 'LEAVE_UNITS_INVALID', '법정 연차는 하루 1~8시간, 여러 날은 8시간 단위로 신청합니다');
   }
   const balance = await bucketFor(client, companyId, req, bucket);

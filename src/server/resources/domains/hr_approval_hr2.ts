@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ResourceDef } from '../types';
 import { f, nullable, noCreate } from './hr_approval_fields';
 import { afterLeaveTransition, reverseApprovedLeave } from '@/server/hr/leave/requestRules';
+import { warmForLeaveRequest } from '@/server/hr/leave/holidays';
 
 // 인사 2/3: 휴가·평가·채용 (도메인 지도 21절)
 
@@ -20,10 +21,7 @@ export const leaveRequestsResource: ResourceDef = {
   table: 'leave_request',
   resourceType: 'leave_request',
   createSchema: leaveRequestCreate,
-  updateSchema: leaveRequestCreate
-    .pick({ starts_on: true, ends_on: true, units: true })
-    .partial()
-    .strict(),
+  createBlocked: '휴가는 직원 본인이 신청합니다. 이미 쓴 휴가는 조정으로 넣습니다', // D3·PGR165 — 본인 신청은 /api/v2/hr/me/leave-requests
   listColumns: [
     'document_no',
     'employee_id',
@@ -42,6 +40,7 @@ export const leaveRequestsResource: ResourceDef = {
   },
   editableStatuses: ['DRAFT'],
   cancellable: true,
+  beforeTransitionTx: (c, id) => warmForLeaveRequest(c, id),
   afterTransition: (ctx, row, _from, to) => afterLeaveTransition(ctx.client, ctx.companyId, row.id, to),
   beforeCancel: (ctx, id) => reverseApprovedLeave(ctx.client, ctx.companyId, id, ctx.input.reason),
 };

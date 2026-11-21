@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
-import { LEAVE_ATTENDANCE_EFFECTIVE_FROM } from '@/lib/hr/leaveAttendanceRate';
+import { todayKst } from '@/server/time/kstDate';
 import { HttpError } from '@/server/http/errors';
 import { lockAttendance } from '@/server/hr/w4/schema';
 import {
@@ -28,19 +28,16 @@ function setSetting(client: PoolClient, companyId: string, key: string, value: u
   return client.query('SELECT app.manage_company_setting($1, $2, $3, $4::jsonb)', ['SET', companyId, key, JSON.stringify(value)]);
 }
 
-/** SPEC §3 PUT 0~5. effectiveFrom 은 판정 켜짐을 시험에서 주입하는 자리다(기본 = 상수) */
+/** SPEC §3 PUT 0~5. startedOn 은 처음 켤 때 저장할 시작일(기본 = KST 오늘, 시험만 바꾼다). 이미 시작일이 있으면 그 값을 유지한다 */
 export async function saveLeaveSettings(client: PoolClient, companyId: string, memberId: string, input: LeaveSettingsInput,
-  effectiveFrom: string = LEAVE_ATTENDANCE_EFFECTIVE_FROM): Promise<LeaveSettingsView> {
-  if (input.mode !== 'OFF' && effectiveFrom === '9999-12-31') {
-    throw new HttpError(409, 'ATTENDANCE_RULE_REQUIRED', '출근율 판정 규칙이 정해진 뒤에 연차 발생을 켤 수 있습니다');
-  }
+  startedOn: string = todayKst()): Promise<LeaveSettingsView> {
   await lockAttendance(client, companyId);
   const current = await readLeaveSettings(client, companyId);
   const modeChanged = input.mode !== current.mode;
   if (modeChanged && current.locked) {
     throw new HttpError(409, 'LEAVE_MODE_LOCKED', '연차 원장 기록이 있어 발생 방식을 바꿀 수 없습니다');
   }
-  if (modeChanged) await setSetting(client, companyId, LEAVE_ACCRUAL_KEY, { mode: input.mode });
+  if (modeChanged) await setSetting(client, companyId, LEAVE_ACCRUAL_KEY, input.mode === 'OFF' ? { mode: 'OFF' } : { mode: input.mode, started_on: current.started_on ?? startedOn });
   if (input.attendance_basis !== undefined
     && (current.basis_history.length === 0 || input.attendance_basis !== current.attendance_basis)) {
     await setSetting(client, companyId, ATTENDANCE_BASIS_KEY, { basis: input.attendance_basis });

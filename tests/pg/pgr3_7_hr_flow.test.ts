@@ -1,5 +1,7 @@
+import crypto from 'node:crypto';
+import { Client } from 'pg';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { createTestToken } from './fixtures/pgr3_0_fixture';
+import { adminConfig, createTestToken } from './fixtures/pgr3_0_fixture';
 import { initR7Db, cleanupR7Db, countRows, R7Env } from './fixtures/pgr3_7_seed';
 import { registerHrApproval, api, SERVER_KEYS } from './fixtures/pgr3_7_helper';
 
@@ -17,6 +19,16 @@ describe('PGR3-7: 인사(21절) 대표 문서 leave-requests 흐름', () => {
     ends_on: '2026-03-03',
     units: '2.5',
   });
+  // 범용 생성은 D3(본인만 신청)로 막혀 DRAFT 를 SQL 로 넣는다(PGR165)
+  const seedDraft = async () => {
+    const c = new Client({ ...adminConfig, database: env.testDbName });
+    await c.connect();
+    try {
+      return (await c.query(`INSERT INTO app.leave_request (company_id, document_no, employee_id, leave_policy_id, starts_on, ends_on, units, status)
+        VALUES ($1, $2, $3, $4, '2026-03-02', '2026-03-03', 2.5, 'DRAFT') RETURNING id`,
+      [co, `LR-SEED-${crypto.randomUUID()}`, env.ids.employee, env.ids.policy])).rows[0].id as string;
+    } finally { await c.end(); }
+  };
 
   beforeAll(async () => {
     registerHrApproval();
@@ -30,7 +42,7 @@ describe('PGR3-7: 인사(21절) 대표 문서 leave-requests 흐름', () => {
     await cleanupR7Db(env?.testDbName);
   });
 
-  it('서버 공급 열을 본문에 넣으면 400, 쓰기 0', async () => {
+  it('범용 생성은 본문과 무관하게 405, 쓰기 0 (D3 본인만 신청)', async () => {
     const before = await countRows(env, 'leave_request');
     for (const k of SERVER_KEYS) {
       const res = await api.create('leave-requests', {
@@ -38,17 +50,15 @@ describe('PGR3-7: 인사(21절) 대표 문서 leave-requests 흐름', () => {
         companyId: co,
         body: { ...body(), [k]: 'x' },
       });
-      expect(res.status, k).toBe(400);
+      expect(res.status, k).toBe(405);
     }
+    const plain = await api.create('leave-requests', { token: tokenA, companyId: co, body: body() });
+    expect([plain.status, plain.body.error.code]).toEqual([405, 'CREATE_NOT_ALLOWED']);
     expect(await countRows(env, 'leave_request')).toBe(before);
   });
 
-  it('생성 201(document_no 형식) → 목록 → 단건 → 수정 → 전이 → 불허 전이 400 → 취소', async () => {
-    const created = await api.create('leave-requests', { token: tokenA, companyId: co, body: body() });
-    expect(created.status).toBe(201);
-    expect(created.body.document_no).toMatch(/^LR-2026-\d{8}$/);
-    expect(created.body.status).toBe('DRAFT');
-    leaveId = created.body.id;
+  it('시드 DRAFT → 목록 → 단건 → 수정 405 → 불허 전이 400 → 전이 → 취소', async () => {
+    leaveId = await seedDraft();
 
     const list = await api.list('leave-requests', { token: tokenA, companyId: co, search: { employee_id: env.ids.employee } });
     expect(list.status).toBe(200);
@@ -59,8 +69,7 @@ describe('PGR3-7: 인사(21절) 대표 문서 leave-requests 흐름', () => {
     expect(one.body.units).toBe('2.5000');
 
     const patched = await api.patch('leave-requests', { token: tokenA, companyId: co, id: leaveId, body: { row_version: 1, units: '1' } });
-    expect(patched.status).toBe(200);
-    expect(patched.body.units).toBe('1.0000');
+    expect([patched.status, patched.body.error.code]).toEqual([405, 'METHOD_NOT_ALLOWED']);
 
     const bad = await api.transition('leave-requests', { token: tokenA, companyId: co, id: leaveId, body: { from: 'DRAFT', to: 'APPROVED' } });
     expect(bad.status).toBe(400);
@@ -71,19 +80,19 @@ describe('PGR3-7: 인사(21절) 대표 문서 leave-requests 흐름', () => {
     expect(ok.body.status).toBe('SUBMITTED');
 
     const edit = await api.patch('leave-requests', { token: tokenA, companyId: co, id: leaveId, body: { row_version: 3, units: '2' } });
-    expect(edit.status).toBe(409);
+    expect(edit.status).toBe(405);
 
     const cancelled = await api.cancel('leave-requests', { token: tokenA, companyId: co, id: leaveId, body: { reason: '시험 취소' } });
     expect(cancelled.status).toBe(200);
     expect(cancelled.body.cancel_reason).toBe('시험 취소');
   });
 
-  it('다른 회사 토큰은 404, 읽기 전용 멤버 POST 는 403(쓰기 0)', async () => {
+  it('다른 회사 토큰은 404, 읽기 전용 멤버 POST 도 405(쓰기 0)', async () => {
     const other = await api.get('leave-requests', { token: tokenB, companyId: env.seed.companyBId, id: leaveId });
     expect(other.status).toBe(404);
     const before = await countRows(env, 'leave_request');
     const denied = await api.create('leave-requests', { token: tokenRo, companyId: co, body: body() });
-    expect(denied.status).toBe(403);
+    expect(denied.status).toBe(405);
     expect(await countRows(env, 'leave_request')).toBe(before);
     const readOk = await api.list('leave-requests', { token: tokenRo, companyId: co });
     expect(readOk.status).toBe(200);

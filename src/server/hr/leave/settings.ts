@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import type { LeaveMode } from '@/lib/hr/leaveEntitlement';
 import type { AttendanceBasis, BasisHistoryEntry } from '@/lib/hr/leaveAttendanceRate';
+import { LEAVE_ATTENDANCE_EFFECTIVE_FROM } from '@/lib/hr/leaveAttendanceRate';
 import { HttpError } from '@/server/http/errors';
 import { withCompanyWide } from './employees';
 
@@ -16,7 +17,7 @@ export function statutoryRule(accrual: StatutoryAccrual) {
   return { v: 1, unit: 'HOUR', accrual };
 }
 
-const modeValue = z.object({ mode: z.enum(['OFF', 'HIRE_DATE', 'FISCAL_JAN1']) }).strict();
+const modeValue = z.object({ mode: z.enum(['OFF', 'HIRE_DATE', 'FISCAL_JAN1']), started_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).strict();
 const basisValue = z.object({ basis: z.enum(['PUNCH', 'EXCEPTION']) }).strict();
 
 export interface StatutoryPolicies {
@@ -29,6 +30,8 @@ export interface LeaveSettings {
   attendance_basis: AttendanceBasis;
   basis_history: BasisHistoryEntry[];
   policies: StatutoryPolicies;
+  /** 연차 자동 계산을 처음 켠 날(KST). 없으면 판정 꺼짐 */
+  started_on: string | null;
   locked: boolean;
 }
 
@@ -74,12 +77,14 @@ async function readLocked(client: PoolClient, companyId: string, policies: Statu
 
 export async function readLeaveSettings(client: PoolClient, companyId: string): Promise<LeaveSettings> {
   let mode: LeaveMode = 'OFF';
+  let startedOn: string | null = null;
   const history: BasisHistoryEntry[] = [];
   for (const row of await readSettingRows(client, companyId)) {
     if (row.setting_key === LEAVE_ACCRUAL_KEY) {
       const parsed = modeValue.safeParse(row.value);
       if (!parsed.success) throw invalid();
       mode = parsed.data.mode;
+      if (startedOn === null && parsed.data.started_on !== undefined) startedOn = parsed.data.started_on;
     } else {
       const parsed = basisValue.safeParse(row.value);
       if (!parsed.success) throw invalid();
@@ -88,5 +93,10 @@ export async function readLeaveSettings(client: PoolClient, companyId: string): 
   }
   const policies = await readStatutoryPolicies(client, companyId);
   const attendanceBasis: AttendanceBasis = history.length > 0 ? history[history.length - 1].basis : 'EXCEPTION';
-  return { mode, attendance_basis: attendanceBasis, basis_history: history, policies, locked: await readLocked(client, companyId, policies) };
+  return { mode, attendance_basis: attendanceBasis, basis_history: history, policies, started_on: startedOn, locked: await readLocked(client, companyId, policies) };
+}
+
+/** 출근율 판정 시행일 = 회사 시작일. 시작일이 없으면 상수(판정 꺼짐) */
+export function judgementStart(s: Pick<LeaveSettings, 'started_on'>): string {
+  return s.started_on ?? LEAVE_ATTENDANCE_EFFECTIVE_FROM;
 }
