@@ -5,6 +5,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth, RankWeight } from "@/contexts/AuthContext";
 import { canManageHr } from "@/utils/permissions/clientPermissions";
 import { useApiClient } from "@/lib/apiClient";
+import { v2Fetch } from "@/lib/v2/client";
+import { useHrScope } from "@/hooks/hr/useHrScope";
 import { formatDaysAndHours } from "@/hooks/hr/useLeaveBalance";
 import { parseDateParts } from "@/lib/hr/leaveEntitlement";
 import { toKstDateString } from "@/lib/kst";
@@ -15,6 +17,7 @@ interface JoinDateFieldProps {
   targetUser: { uid: string; user_name?: string; branch?: string; join_date?: string | null };
   onJoinDateUpdated?: (newDate: string | null) => void;
 }
+type BalanceView = { hired_on: string | null; mode: string; annual: { available_hours: number } | null; monthly: { available_hours: number } | null };
 
 export function JoinDateField({ targetUser, onJoinDateUpdated }: JoinDateFieldProps) {
   const { t } = useLanguage();
@@ -22,6 +25,7 @@ export function JoinDateField({ targetUser, onJoinDateUpdated }: JoinDateFieldPr
   tRef.current = t;
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
+  const { companyId, branchId, enabled: scopeReady } = useHrScope().context;
 
   const [joinDate, setJoinDate] = useState<string>("");
   const [originalDate, setOriginalDate] = useState<string | null>(null);
@@ -54,27 +58,25 @@ export function JoinDateField({ targetUser, onJoinDateUpdated }: JoinDateFieldPr
     return `${years}${tRef.current("년")} ${months}${tRef.current("개월")}`;
   }, []);
 
+  // 직원 목록이 PG employees 라 targetUser.uid 는 PG 직원 id 다(useStaffManagement). 입사일·잔여는 PG 잔여 API 로 본다(PGR166)
   const targetUid = targetUser?.uid;
   const loadBalance = useCallback(async () => {
-    if (!targetUid) return;
+    if (!targetUid || !scopeReady) return;
     try {
-      const res = await apiFetch(`/api/hr/leave/balance?uid=${targetUid}`);
-      if (res.ok) {
-        const data = await res.json();
-        const jd = data.join_date || null;
-        setJoinDate(jd || "");
-        setOriginalDate(jd);
-        if (jd) {
-          setTenureInfo(calculateTenure(jd));
-          const totalAvail = (data.annual?.available_hours || 0) + (data.monthly?.available_hours || 0);
-          setBalanceInfo(`${tRef.current("현재 잔여 연차")} ${formatDaysAndHours(totalAvail)}`);
-        } else {
-          setTenureInfo("");
-          setBalanceInfo("");
-        }
+      const data = await v2Fetch<BalanceView>(`/api/v2/hr/leave-balance?employee_id=${encodeURIComponent(targetUid)}`, { companyId, branchId });
+      const jd = data.hired_on || null;
+      setJoinDate(jd || "");
+      setOriginalDate(jd);
+      if (jd) {
+        setTenureInfo(calculateTenure(jd));
+        if (data.mode === "OFF" || (!data.annual && !data.monthly)) setBalanceInfo(tRef.current("연차 자동계산 꺼짐"));
+        else setBalanceInfo(`${tRef.current("현재 잔여 연차")} ${formatDaysAndHours((data.annual?.available_hours ?? 0) + (data.monthly?.available_hours ?? 0))}`);
+      } else {
+        setTenureInfo("");
+        setBalanceInfo("");
       }
     } catch {}
-  }, [apiFetch, targetUid, calculateTenure]);
+  }, [targetUid, scopeReady, companyId, branchId, calculateTenure]);
 
   useEffect(() => { loadBalance(); }, [loadBalance]);
 
