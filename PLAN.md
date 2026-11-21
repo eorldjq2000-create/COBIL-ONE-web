@@ -1,415 +1,117 @@
 ---
-intent: "PGR167-F: 연차 H 화면의 공통 바탕을 만든다 — PG 잔여 훅(useLeaveBalance, 지금은 '준비 중' 껍데기), 오류 code→문구(leaveErrorText), 상태 라벨·평일 시간 계산(leaveDisplay), 잔여 카드(LeaveBalanceCards, 본인·관리자 공용), PG 부여 내역 표(LeaveGrantHistory 를 PG 응답 모양으로), 화면 전체 문구를 4개 언어 파일에 넣기. 설계 docs/design/pg-leave-h/SPEC.md §2·§3 LeaveBalanceCards·§5(교차 검수 반영본). 이 레인이 병합돼야 본인 화면·신청 창·처리·조정·설정 레인이 이 위에서 돈다"
-design: docs/design/pg-leave-h/SPEC.md
+intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
 risk: medium
-base: "d00e25d4"
+base: "13f9623d"
 owns:
-  - src/hooks/hr/useLeaveBalance.ts
-  - src/lib/hr/leaveErrorText.ts
-  - src/lib/hr/leaveErrorText.test.ts
-  - src/lib/hr/leaveDisplay.ts
-  - src/lib/hr/leaveDisplay.test.ts
-  - src/lib/hr/leaveHStrings.test.ts
-  - src/components/hr/leave/LeaveBalanceCards.tsx
-  - src/components/hr/LeaveGrantHistory.tsx
-  - src/components/hr/__tests__/leaveBalanceCards.ui.test.tsx
-  - src/locales/ko.json
-  - src/locales/en.json
-  - src/locales/ja.json
-  - src/locales/zh.json
-  - REPORT_PGR167-F.md
-owns_source: "클로드 확인(11-21, 기준 63f7bfe3 + 설계 커밋). src/hooks/hr/useLeaveBalance.ts(59줄): :5-14 BucketBalance(옛 모양, policy_id 없음), :16-27 LeaveBalanceData(옛 Firestore 모양 uid·company_code — 쓰는 곳 없음), :29-38 formatDaysAndHours(JoinDateField.tsx:10 이 import, 바꾸지 않음), :40-53 formatGrantBasis(LeaveGrantHistory.tsx:6 이 import), :55-59 useLeaveBalance 껍데기(쓰는 곳 없음 — git grep useLeaveBalance 결과 이 파일과 LeaveGrantHistory 의 formatGrantBasis import 뿐). src/components/hr/LeaveGrantHistory.tsx(101줄): 옛 LeaveGrant(camelCase grantDate·days, src/lib/hr/leaveEntitlement.ts:4) 를 받고 :72 '소멸' 글자, 렌더하는 곳 없음(git grep LeaveGrantHistory 결과 자기 파일뿐). PG 잔여 응답 src/server/hr/leave/balance.ts:11-25(BucketBalance·GrantView·LeaveBalance), 본인 라우트 src/app/api/v2/hr/me/leave-balance/route.ts(policies 추가), 관리자 src/app/api/v2/hr/leave-balance/route.ts(employee_id 필수). 범위 src/hooks/hr/useHrScope.ts:43-46 context{companyId,branchId,enabled}. 클라이언트 src/lib/v2/client.ts:48 v2Fetch(path, {companyId, branchId, signal}), 오류 src/lib/v2/errors.ts V2Error(status, code). 쿼리 훅 src/hooks/v2/useV2Query.ts:10 useV2Query(load, enabled). 번역 src/locales/{ko,en,ja,zh}.json(CRLF, 한국어 원문이 키, 마지막 키 뒤에 새 키를 넣는다), 검사 scripts/check_i18n.js(ko.json 키만 등록 목록, t(변수) 금지). 화면 시험 설정 vitest.ui.config.mts(src/components/**/__tests__/*.ui.test.tsx), 단위 시험 vitest.config.mts(src/**/*.test.ts)."
+  - src/lib/portal/client/portalApi.ts
+  - src/lib/portal/client/portalApiDocs.ts
+  - src/lib/portal/client/types.ts
+  - src/app/[lang]/portal/shipments/page.tsx
+  - src/app/[lang]/portal/invoices/page.tsx
+  - src/app/[lang]/portal/orders/page.tsx
+  - src/lib/portal/client/portalApi.test.ts
+  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
+  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+  - REPORT_PGR95-PORTALV2.md
+owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
 tests_checked:
-  - "src/components/staff/__tests__/JoinDateField.ui.test.tsx(166 레인) — formatDaysAndHours 결과 문자열에 기대므로 formatDaysAndHours 는 한 글자도 바꾸지 않는다"
-  - "src/lib/hr/leaveEntitlement.test.ts — LeaveGrant 타입은 이 레인이 바꾸지 않는다"
-verify: npx vitest run src/lib/hr/leaveErrorText.test.ts src/lib/hr/leaveDisplay.test.ts src/lib/hr/leaveHStrings.test.ts && npx vitest run -c vitest.ui.config.mts src/components/hr/__tests__/leaveBalanceCards.ui.test.tsx src/components/hr/__tests__/hrLeave.ui.test.tsx && npx tsc --noEmit -p tsconfig.json && npm run check-i18n && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/test-collection-guard.mjs && npm run lint
+  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
+verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
 attempt: 1
-prior_failure:
-  - none
 open:
   - none
 ---
 
-# PGR167-F — 연차 화면 공통 바탕
+# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
+
+## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
+
+- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
+- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
+- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
+- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
+- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
+  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
+  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
+  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
+  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
+- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
+- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
+- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
+- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
 
 ## 할 일
 
-### §1 실패하는 시험 먼저 — 새 시험 파일 4개를 아래 내용 그대로 만든다
-만든 뒤 §2 전에 `npx vitest run src/lib/hr/leaveErrorText.test.ts src/lib/hr/leaveDisplay.test.ts src/lib/hr/leaveHStrings.test.ts` 와 `npx vitest run -c vitest.ui.config.mts src/components/hr/__tests__/leaveBalanceCards.ui.test.tsx` 를 한 번 돌려 실패를 확인하고, REPORT 에 실패한 it 이름을 적는다.
+### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
 
-#### §1-a src/lib/hr/leaveDisplay.test.ts
-```ts
-import { describe, expect, it } from 'vitest';
-import { adminLeaveStatusLabel, leaveStatusLabel, suggestedHours, weekdayCount } from './leaveDisplay';
+머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
 
-const t = (value: string) => value;
+- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
+- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
+- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
+- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
+- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
+- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
 
-describe('leaveDisplay', () => {
-  it('본인 표시 상태 라벨은 철회와 승인 취소를 나눈다', () => {
-    expect(['SUBMITTED', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'CANCELLED', 'DRAFT', 'ODD'].map(s => leaveStatusLabel(t, s)))
-      .toEqual(['제출', '승인', '반려', '철회', '승인 취소', '초안', 'ODD']);
-  });
-  it('관리자 목록 라벨은 CANCELLED 를 철회로 보인다', () => {
-    expect(['SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED', 'DRAFT'].map(s => adminLeaveStatusLabel(t, s)))
-      .toEqual(['제출', '승인', '반려', '철회', '초안']);
-  });
-  it('평일 수는 양 끝을 포함하고 토·일을 뺀다', () => {
-    expect(weekdayCount('2026-11-20', '2026-11-23')).toBe(2);
-    expect(weekdayCount('2026-11-21', '2026-11-22')).toBe(0);
-    expect(weekdayCount('2026-11-23', '2026-11-27')).toBe(5);
-    expect(weekdayCount('2026-11-23', '2026-11-23')).toBe(1);
-    expect(weekdayCount('2026-11-24', '2026-11-23')).toBe(0);
-  });
-  it('제안 시간은 평일 수×8 — 같은 평일 8, 주말만이면 0', () => {
-    expect(suggestedHours('2026-11-23', '2026-11-23')).toBe(8);
-    expect(suggestedHours('2026-11-20', '2026-11-23')).toBe(16);
-    expect(suggestedHours('2026-11-23', '2026-11-27')).toBe(40);
-    expect(suggestedHours('2026-11-21', '2026-11-22')).toBe(0);
-    expect(suggestedHours('2026-11-21', '2026-11-21')).toBe(0);
-    expect(suggestedHours('2026-11-24', '2026-11-23')).toBe(0);
-  });
-});
-```
+### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
 
-#### §1-b src/lib/hr/leaveErrorText.test.ts
-```ts
-import { expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { leaveErrorText } from './leaveErrorText';
-
-const t = (value: string) => `T:${value}`;
-const CODES = ['EMPLOYEE_NOT_FOUND', 'LEAVE_RANGE_INVALID', 'LEAVE_UNITS_INVALID', 'LEAVE_CROSSES_GRANT_PERIOD',
-  'LEAVE_BALANCE_INSUFFICIENT', 'LEAVE_PERIOD_CLOSED', 'INVALID_LEAVE_POLICY', 'LEAVE_TYPE_NOT_REQUESTABLE',
-  'LEAVE_HOLIDAYS_UNAVAILABLE', 'LEAVE_SCOPE_MISMATCH', 'INVALID_STATE', 'NOT_FOUND', 'ALREADY_CANCELLED', 'CONFLICT',
-  'LEAVE_ADJUST_SELF_FORBIDDEN', 'FORBIDDEN', 'LEAVE_ACCRUAL_OFF', 'LEAVE_ADJUST_OUTSIDE_PERIOD', 'LEAVE_MODE_LOCKED',
-  'LEAVE_SETTINGS_INVALID', 'VALIDATION_ERROR', 'TRANSITION_NOT_ALLOWED'];
-const FALLBACK = 'T:처리하지 못했습니다. 잠시 뒤 다시 시도하세요.';
-
-it('알려진 code 는 설계 문구를 t 로 감싸 돌려준다', () => {
-  expect(leaveErrorText(t, 'LEAVE_BALANCE_INSUFFICIENT')).toBe('T:남은 연차가 부족합니다.');
-  expect(leaveErrorText(t, 'LEAVE_SCOPE_MISMATCH')).toBe('T:신청의 지점이 직원 소속 지점과 다릅니다. 반려하고 직원이 다시 신청하게 하세요.');
-  expect(leaveErrorText(t, 'LEAVE_HOLIDAYS_UNAVAILABLE')).toBe('T:공휴일 정보를 받지 못해 지금은 처리할 수 없습니다. 잠시 뒤 다시 시도하세요.');
-  expect(leaveErrorText(t, 'LEAVE_MODE_LOCKED')).toBe('T:연차 원장 기록이 있어 방식을 바꿀 수 없습니다. 출근 기준은 바꿀 수 있습니다.');
-});
-
-it('모르는 code·없는 code 는 기본 문구', () => {
-  for (const code of ['WHATEVER', 'NETWORK', null, undefined, '']) expect(leaveErrorText(t, code)).toBe(FALLBACK);
-});
-
-it('표의 22개 code 는 모두 서로 다른 문구이고 기본 문구가 아니다', () => {
-  const texts = CODES.map(code => leaveErrorText(t, code));
-  expect(new Set(texts).size).toBe(CODES.length);
-  expect(texts).not.toContain(FALLBACK);
-});
-
-it('모든 문구는 4개 언어 파일에 키로 있다', () => {
-  const plain = (value: string) => value;
-  const keys = [...CODES.map(code => leaveErrorText(plain, code)), leaveErrorText(plain, null)];
-  for (const lang of ['ko', 'en', 'ja', 'zh']) {
-    const dict = JSON.parse(readFileSync(`src/locales/${lang}.json`, 'utf8')) as Record<string, string>;
-    expect(keys.filter(key => !(key in dict)), lang).toEqual([]);
+- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
+- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
+- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
+- 바로 아래에 페이지 URL 도우미를 둔다:
+  ```ts
+  export const PORTAL_PAGE_SIZE = 20;
+  export function portalPageUrl(base: string, page: number): string {
+    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
   }
-});
-```
+  ```
+  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
 
-#### §1-c src/lib/hr/leaveHStrings.test.ts
-```ts
-import { expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+### §2 주문 도우미 — portalApi.ts:138-157
 
-// docs/design/pg-leave-h/SPEC.md §5-2·§5-3 의 화면 문구. 다른 레인은 이 글자 그대로 t('…') 로 쓴다.
-const STRINGS = [
-  '제출', '승인', '반려', '철회', '승인 취소', '초안',
-  '내 연차', '내 신청', '신청 처리', '직원별 연차', '연차 설정', '기준일', '연차', '월차', '남은 연차', '신청 가능',
-  '발생', '조정', '사용', '신청 대기', '사용 기간', '부족', '예상 포함', '남은',
-  '예정 부여가 들어 있어 확정 전 값입니다. 출근율 판정에 따라 줄 수 있습니다.',
-  '근로계약 종료일이 지났습니다. 계약 갱신이 입력되지 않으면 연차가 더 생기지 않습니다.',
-  '계산과 저장된 부여가 다른 항목이 있습니다. 인사 담당에게 확인하세요.',
-  '공휴일 정보를 받지 못해 일부 값이 늦게 반영될 수 있습니다.',
-  '회사가 연차 자동 계산을 켜지 않았습니다. 인사 담당에게 문의하세요.',
-  '입사일', '마지막 재직일', '근로계약 종료일 기준', '퇴사일 기준', '다시 시도', '불러오는 중',
-  '부여 내역', '확정', '잠정', '예정', '계산과 다름', '사용 기간 끝', '아직 부여된 연차가 없습니다.',
-  '휴가 종류', '시작일', '종료일', '사용 시간', '반차 4시간', '하루 8시간', '신청', '닫기', '선택하세요',
-  '하루는 1~8시간, 여러 날은 8시간 단위입니다. 주말·공휴일은 빼고 입력하세요.',
-  '신청 후 남는 시간(예상)', '남은 연차보다 많습니다', '신청했습니다. 승인 전까지 제출 상태입니다.',
-  '신청할 수 있는 휴가 종류가 없습니다. 인사 담당에게 문의하세요.', '휴가 신청',
-  '문서번호', '기간', '상태', '지난 휴가 종류', '신청 내역이 없습니다.',
-  '이 신청을 철회할까요? 철회하면 다시 신청해야 합니다.', '철회했습니다.', '승인된 휴가 취소는 인사 담당에게 요청하세요.',
-  '직원', '직원을 선택하세요', '연차 조정', '사용 되돌림', '사유', '원장 기록이 없습니다.', '휴가 원장',
-  '조정 후 남는 연차(예상)', '조정 후 연차가 음수가 됩니다.', '음수가 되는 것을 확인했습니다',
-  '연차는 법정 기준만큼 자동으로 생깁니다. 더 주는 것은 조정으로 합니다.',
-  '저장한 조정은 지울 수 없습니다. 되돌리려면 반대 부호로 다시 조정하세요.',
-  '빼려면 음수, 더하려면 양수로 입력하세요.', '조정 저장', '조정했습니다.', '현재',
-  '연차 계산 방식', '끔', '입사일 기준', '1월 1일 기준', '출근 기준', '예외 기록 기준', '출퇴근 기록 기준',
-  '연차 계산 시작일', '아직 켜지 않음', '저장', '저장했습니다.', '권한이 없습니다.', '휴가 정책',
-  '켜면 오늘부터 연차가 법정 기준대로 생깁니다. 첫 연차가 기록되면 방식을 바꿀 수 없습니다. 진행할까요?',
-  '저장하면 연차 자동 계산 실행 계정이 지금 로그인한 계정으로 바뀝니다.',
-  '승인 취소 사유', '승인했습니다.', '반려했습니다.', '승인을 취소했습니다.',
-  '취소하면 이 신청은 목록에서 빠집니다. 법정 연차는 사용분이 되돌아갑니다.', '고른 기간에 평일이 없습니다.',
-  '이 달의 휴가 신청이 없습니다.', '휴가 신청 내역', '조회 연월', '처리', '직원 정보 없음',
-  '연차 원장 기록이 있어 방식을 바꿀 수 없습니다. 출근 기준은 바꿀 수 있습니다.',
-];
+- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
+- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
 
-it('H 화면 문구는 중복 없이 4개 언어 파일 모두에 키로 있다', () => {
-  expect(new Set(STRINGS).size).toBe(STRINGS.length);
-  for (const lang of ['ko', 'en', 'ja', 'zh']) {
-    const dict = JSON.parse(readFileSync(`src/locales/${lang}.json`, 'utf8')) as Record<string, string>;
-    expect(STRINGS.filter(key => !(key in dict)), lang).toEqual([]);
-    expect(STRINGS.filter(key => typeof dict[key] !== 'string' || dict[key].trim() === ''), lang).toEqual([]);
-  }
-});
-```
+### §3 옛 경로 도우미 v2 로
 
-#### §1-d src/components/hr/__tests__/leaveBalanceCards.ui.test.tsx
-```tsx
-import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
+- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
 
-const companyId = '11111111-1111-4111-8111-111111111111';
-const branchId = '22222222-2222-4222-8222-222222222222';
-const employeeId = '44444444-4444-4444-8444-444444444444';
+### §4 타입 — src/lib/portal/client/types.ts
 
-vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ t: (value: string) => value }) }));
-vi.mock('@/hooks/hr/useHrScope', () => ({
-  useHrScope: () => ({ context: { companyId, branchId, enabled: true }, memberId: 'member-1', loading: false, error: null }),
-}));
-vi.mock('@/lib/v2/auth', () => ({
-  getAccessToken: async () => 'v2-test-token',
-  getAccessSession: async () => ({ user_id: 'u1', token: 'v2-test-token', expires_at: Date.now() + 3600000 }),
-  assertCurrentSession: async () => undefined,
-  refreshAccessSession: async () => ({ user_id: 'u1', token: 'v2-test-token', expires_at: Date.now() + 3600000 }),
-  expireAccessSession: async (_session: unknown, cb?: () => void) => { cb?.(); },
-  signOut: async () => undefined,
-}));
+- :60 `as_of: string;` → `as_of?: string;`
+- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
 
-import { formatGrantBasis, useLeaveBalance, type LeaveBalanceView } from '@/hooks/hr/useLeaveBalance';
-import { LeaveBalanceCards } from '../leave/LeaveBalanceCards';
+### §5 세 화면 — 같은 모양으로 바꾼다
 
-const bucket = (over: Record<string, unknown> = {}) => ({ policy_id: companyId, allocated_hours: 120, adjusted_hours: 0,
-  used_hours: 20, pending_hours: 8, balance_hours: 100, available_hours: 92, period_start: '2026-03-01',
-  period_end: '2027-02-28', ...over });
-const view = (over: Record<string, unknown> = {}) => ({ employee_id: employeeId, as_of: '2026-11-21', today: '2026-11-21',
-  mode: 'HIRE_DATE', hired_on: '2025-03-01', last_day: null, last_day_source: null, contract_expired: false, mismatch: false,
-  holidays_unavailable: false, annual: bucket(),
-  monthly: bucket({ allocated_hours: 88, used_hours: 88, pending_hours: 0, balance_hours: 0, available_hours: 0,
-    period_start: null, period_end: null }), grants: [], ...over }) as LeaveBalanceView;
-const grant = (over: Record<string, unknown> = {}) => ({ bucket: 'ANNUAL', grant_date: '2026-03-01',
-  expire_date: '2027-02-28', hours: 120, basis: 'ANNIVERSARY', status: 'FINAL', reason: null, mismatch: false, ...over });
+각 화면에서:
+- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
+- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
+- 첫 로드 `useEffect` 는 `loadX(0)`.
+- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
+- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
+- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
+- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
+- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
 
-function Probe(props: { employeeId?: string; asOf?: string }) {
-  const result = useLeaveBalance(props);
-  return <p>{result.loading ? 'loading' : result.errorCode ?? (result.data ? `mode:${result.data.mode}` : 'none')}</p>;
-}
-const stubFetch = (status: number, body: unknown) => {
-  const fetcher = vi.fn(async () => Response.json(body, { status }));
-  vi.stubGlobal('fetch', fetcher);
-  return fetcher;
-};
-const firstUrl = (fetcher: ReturnType<typeof stubFetch>) =>
-  new URL(String((fetcher.mock.calls[0] as unknown[])[0]), 'https://example.test');
+### §6 기존 시험 입력 맞추기
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
+- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
+- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
+- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
+- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
 
-it('직원 id 가 없으면 본인 잔여 경로를 기준일과 회사 헤더로 한 번 부른다', async () => {
-  const fetcher = stubFetch(200, view());
-  render(<Probe asOf="2026-12-01" />);
-  expect(await screen.findByText('mode:HIRE_DATE')).toBeTruthy();
-  expect(fetcher).toHaveBeenCalledTimes(1);
-  expect(firstUrl(fetcher).pathname).toBe('/api/v2/hr/me/leave-balance');
-  expect(firstUrl(fetcher).searchParams.get('as_of')).toBe('2026-12-01');
-  const init = (fetcher.mock.calls[0] as unknown[])[1] as RequestInit;
-  expect(new Headers(init.headers).get('x-company-id')).toBe(companyId);
-});
+### §7 보고서·커밋
 
-it('직원 id 가 있으면 관리자 잔여 경로에 employee_id 를 붙이고 기준일이 없으면 as_of 를 보내지 않는다', async () => {
-  const fetcher = stubFetch(200, view());
-  render(<Probe employeeId={employeeId} />);
-  expect(await screen.findByText('mode:HIRE_DATE')).toBeTruthy();
-  expect(firstUrl(fetcher).pathname).toBe('/api/v2/hr/leave-balance');
-  expect(firstUrl(fetcher).searchParams.get('employee_id')).toBe(employeeId);
-  expect(firstUrl(fetcher).searchParams.has('as_of')).toBe(false);
-});
-
-it('실패하면 서버 code 를 errorCode 로 돌려준다', async () => {
-  stubFetch(404, { error: { code: 'EMPLOYEE_NOT_FOUND', message: '직원 없음' } });
-  render(<Probe />);
-  expect(await screen.findByText('EMPLOYEE_NOT_FOUND')).toBeTruthy();
-});
-
-it('연차 카드에 남은·신청 가능·발생·조정·사용·대기·사용 기간을 일·시간으로 보인다', () => {
-  render(<LeaveBalanceCards view={view()} />);
-  const annual = screen.getByRole('region', { name: '연차' });
-  for (const text of ['12일 4시간', '11일 4시간', '15일', '0일', '2일 4시간', '1일', '2026-03-01 ~ 2027-02-28']) {
-    expect(within(annual).getByText(text)).toBeTruthy();
-  }
-  expect(within(screen.getByRole('region', { name: '월차' })).getByText('-')).toBeTruthy();
-});
-
-it('예정 부여가 있는 버킷에만 예상 포함과 설명을 보인다', () => {
-  render(<LeaveBalanceCards view={view({ grants: [grant({ grant_date: '2026-11-21', hours: 8, status: 'PROJECTED' })] })} />);
-  const annual = screen.getByRole('region', { name: '연차' });
-  expect(within(annual).getByText('예상 포함')).toBeTruthy();
-  expect(within(annual).getByText('예정 부여가 들어 있어 확정 전 값입니다. 출근율 판정에 따라 줄 수 있습니다.')).toBeTruthy();
-  expect(within(screen.getByRole('region', { name: '월차' })).queryByText('예상 포함')).toBeNull();
-});
-
-it('남은 연차가 음수면 값과 함께 부족을 글자로 보인다', () => {
-  render(<LeaveBalanceCards view={view({ annual: bucket({ balance_hours: -12, available_hours: -20 }) })} />);
-  const annual = screen.getByRole('region', { name: '연차' });
-  expect(within(annual).getByText('-1일 4시간')).toBeTruthy();
-  expect(within(annual).getByText('부족')).toBeTruthy();
-  expect(within(screen.getByRole('region', { name: '월차' })).queryByText('부족')).toBeNull();
-});
-
-it('계약 종료·불일치·공휴일 띠는 값이 true 일 때만 보인다', () => {
-  const texts = ['근로계약 종료일이 지났습니다. 계약 갱신이 입력되지 않으면 연차가 더 생기지 않습니다.',
-    '계산과 저장된 부여가 다른 항목이 있습니다. 인사 담당에게 확인하세요.',
-    '공휴일 정보를 받지 못해 일부 값이 늦게 반영될 수 있습니다.'];
-  const { unmount } = render(<LeaveBalanceCards view={view()} />);
-  for (const text of texts) expect(screen.queryByText(text)).toBeNull();
-  unmount();
-  render(<LeaveBalanceCards view={view({ contract_expired: true, mismatch: true, holidays_unavailable: true })} />);
-  for (const text of texts) expect(screen.getByText(text)).toBeTruthy();
-});
-
-it('mode OFF 면 카드 대신 꺼짐 안내를 보인다', () => {
-  render(<LeaveBalanceCards view={view({ mode: 'OFF', annual: null, monthly: null })} />);
-  expect(screen.getByText('회사가 연차 자동 계산을 켜지 않았습니다. 인사 담당에게 문의하세요.')).toBeTruthy();
-  expect(screen.queryByRole('region', { name: '연차' })).toBeNull();
-});
-
-it('admin 일 때만 입사일·마지막 재직일·출처를 보인다', () => {
-  const v = view({ last_day: '2026-11-30', last_day_source: 'CONTRACT' });
-  const { unmount } = render(<LeaveBalanceCards view={v} />);
-  expect(screen.queryByText('2026-11-30')).toBeNull();
-  unmount();
-  render(<LeaveBalanceCards view={v} admin />);
-  expect(screen.getByText('2025-03-01')).toBeTruthy();
-  expect(screen.getByText('2026-11-30')).toBeTruthy();
-  expect(screen.getByText('근로계약 종료일 기준')).toBeTruthy();
-});
-
-it('부여 내역은 날짜·종류·시간·근거·상태·사용 기간 끝을 보이고 소멸 글자는 없다', () => {
-  render(<LeaveBalanceCards view={view({ grants: [grant(), grant({ bucket: 'MONTHLY', grant_date: '2026-04-01',
-    hours: 8, basis: 'LOW_ATTENDANCE_MONTHLY', status: 'PROVISIONAL', mismatch: true, expire_date: '2027-03-31' })] })} />);
-  const history = screen.getByRole('region', { name: '부여 내역' });
-  for (const text of ['2026-03-01', '+15일', '입사 주년 (근로기준법 제60조①)', '확정', '사용 기간 끝 2027-02-28',
-    '+1일', '출근율 80% 미만 월 개근분', '잠정', '계산과 다름']) {
-    expect(within(history).getByText(text)).toBeTruthy();
-  }
-  expect(screen.queryByText(/소멸/)).toBeNull();
-});
-
-it('부여 내역이 없으면 빈 안내를 보인다', () => {
-  render(<LeaveBalanceCards view={view()} />);
-  expect(screen.getByText('아직 부여된 연차가 없습니다.')).toBeTruthy();
-});
-
-it('formatGrantBasis 는 LOW_ATTENDANCE_MONTHLY 라벨을 안다', () => {
-  expect(formatGrantBasis('LOW_ATTENDANCE_MONTHLY')).toBe('출근율 80% 미만 월 개근분');
-  expect(formatGrantBasis('ANNIVERSARY')).toBe('입사 주년 (근로기준법 제60조①)');
-});
-```
-
-### §2 src/lib/hr/leaveDisplay.ts 새로 만들기 (순수 함수, 'use client' 없음)
-- `export function leaveStatusLabel(t: (k: string) => string, status: string): string` — switch: SUBMITTED→t('제출'), APPROVED→t('승인'), REJECTED→t('반려'), WITHDRAWN→t('철회'), CANCELLED→t('승인 취소'), DRAFT→t('초안'), 그 밖→status 그대로(t 를 부르지 않는다).
-- `export function adminLeaveStatusLabel(t, status)` — CANCELLED 면 t('철회'), 그 밖은 leaveStatusLabel(t, status).
-- `export function weekdayCount(start: string, end: string): number` — 'YYYY-MM-DD' 를 `Date.UTC(y, m-1, d)` 로 바꿔 하루씩(86400000ms) 더하며 `getUTCDay()` 가 1~5 인 날을 센다. end < start 면 0. `new Date('YYYY-MM-DD')`·`toISOString` 은 쓰지 않는다.
-- `export function suggestedHours(start: string, end: string): number` — `weekdayCount(start, end) * 8` 한 줄(같은 평일 8, 주말만 0 — 0 이면 화면이 칸을 비운다, 설계 SPEC §2-3·M11).
-
-### §3 src/lib/hr/leaveErrorText.ts 새로 만들기
-- `export function leaveErrorText(t: (k: string) => string, code: string | null | undefined): string` — switch(code) 로 아래 22 갈래, default 는 t('처리하지 못했습니다. 잠시 뒤 다시 시도하세요.'). 각 갈래는 `return t('…');` 로 문구를 글자 그대로 쓴다(변수에 담아 t(변수) 로 부르지 않는다 — scripts/check_i18n.js 가 동적 호출로 센다).
-
-| code | 문구 |
-|---|---|
-| EMPLOYEE_NOT_FOUND | 직원 정보가 연결되지 않았습니다. 인사 담당에게 문의하세요. |
-| LEAVE_RANGE_INVALID | 종료일이 시작일보다 앞설 수 없습니다. |
-| LEAVE_UNITS_INVALID | 하루는 1~8시간, 여러 날은 8시간 단위로 입력하세요. |
-| LEAVE_CROSSES_GRANT_PERIOD | 연차 사용 기간을 넘는 날짜입니다. 기간 안에서 나눠 신청하세요. |
-| LEAVE_BALANCE_INSUFFICIENT | 남은 연차가 부족합니다. |
-| LEAVE_PERIOD_CLOSED | 마감한 달이라 처리할 수 없습니다. |
-| INVALID_LEAVE_POLICY | 이 날짜에는 쓸 수 없는 휴가 종류입니다. |
-| LEAVE_TYPE_NOT_REQUESTABLE | 관리자가 등록하는 휴가 종류입니다. 인사 담당에게 문의하세요. |
-| LEAVE_HOLIDAYS_UNAVAILABLE | 공휴일 정보를 받지 못해 지금은 처리할 수 없습니다. 잠시 뒤 다시 시도하세요. |
-| LEAVE_SCOPE_MISMATCH | 신청의 지점이 직원 소속 지점과 다릅니다. 반려하고 직원이 다시 신청하게 하세요. |
-| INVALID_STATE | 이미 처리된 신청입니다. 목록을 새로 불러왔습니다. |
-| NOT_FOUND | 신청을 찾을 수 없습니다. 목록을 새로 불러왔습니다. |
-| ALREADY_CANCELLED | 이미 취소된 휴가입니다. |
-| CONFLICT | 처리할 수 없는 상태입니다. 이미 근태에 반영된 휴가일 수 있습니다. |
-| LEAVE_ADJUST_SELF_FORBIDDEN | 본인 연차는 직접 조정할 수 없습니다. 다른 인사 담당에게 요청하세요. |
-| FORBIDDEN | 권한이 없습니다. |
-| LEAVE_ACCRUAL_OFF | 연차 자동 계산이 꺼져 있어 조정할 수 없습니다. |
-| LEAVE_ADJUST_OUTSIDE_PERIOD | 이 날짜는 사용 기간 밖입니다. 기간 안의 날짜를 고르세요. |
-| LEAVE_MODE_LOCKED | 연차 원장 기록이 있어 방식을 바꿀 수 없습니다. 출근 기준은 바꿀 수 있습니다. |
-| LEAVE_SETTINGS_INVALID | 저장된 연차 설정을 읽을 수 없습니다. 관리자에게 문의하세요. |
-| VALIDATION_ERROR | 입력을 확인하세요. |
-| TRANSITION_NOT_ALLOWED | 이 상태에서는 할 수 없는 처리입니다. 목록을 새로 불러왔습니다. |
-
-### §4 src/hooks/hr/useLeaveBalance.ts 다시 쓰기
-- :1 "use client" 유지. :29-38 `formatDaysAndHours` 는 한 글자도 바꾸지 않는다.
-- :40-53 `formatGrantBasis` 의 switch 에 `case "LOW_ATTENDANCE_MONTHLY": return "출근율 80% 미만 월 개근분";` 를 FISCAL_ANNUAL 갈래 뒤에 더한다. 다른 갈래는 그대로.
-- :3 의 leaveEntitlement import 와 :5-27 의 옛 `BucketBalance`·`LeaveBalanceData` 를 지우고 아래 타입으로 바꾼다(옛 타입을 쓰는 곳 없음 — owns_source).
-```ts
-export interface BucketBalance { policy_id: string; allocated_hours: number; adjusted_hours: number; used_hours: number;
-  pending_hours: number; balance_hours: number; available_hours: number; period_start: string | null; period_end: string | null }
-export interface GrantView { bucket: 'MONTHLY' | 'ANNUAL'; grant_date: string; expire_date: string; hours: number; basis: string;
-  status: 'FINAL' | 'PROVISIONAL' | 'PROJECTED'; reason: string | null; mismatch: boolean }
-export interface LeavePolicyOption { id: string; code: string; name: string; accrual: string | null }
-export interface LeaveBalanceView { employee_id: string; as_of: string; today: string; mode: 'OFF' | 'HIRE_DATE' | 'FISCAL_JAN1';
-  hired_on: string; last_day: string | null; last_day_source: 'CONTRACT' | 'TERMINATED_ON' | null; contract_expired: boolean;
-  mismatch: boolean; holidays_unavailable: boolean; monthly: BucketBalance | null; annual: BucketBalance | null;
-  grants: GrantView[]; policies?: LeavePolicyOption[] }
-```
-- `export function hasProjected(view: LeaveBalanceView, bucket: 'MONTHLY' | 'ANNUAL'): boolean` — `view.grants.some(g => g.bucket === bucket && g.status === 'PROJECTED')`.
-- :55-59 껍데기를 지우고 `export function useLeaveBalance(opts: { employeeId?: string; asOf?: string; enabled?: boolean } = {})` 로:
-  - `const scope = useHrScope();` 의 `context.companyId`·`branchId`·`enabled`.
-  - `useCallback` 로 load 를 만든다: 경로 = employeeId 가 있으면 `/api/v2/hr/leave-balance`, 없으면 `/api/v2/hr/me/leave-balance`. `URLSearchParams` 에 employeeId 가 있으면 `employee_id`, asOf 가 있으면 `as_of` 를 넣고, 하나라도 있으면 `?` 로 붙인다. `v2Fetch<LeaveBalanceView>(path, { companyId, branchId, signal })`.
-  - `const query = useV2Query(load, scope.context.enabled && (opts.enabled ?? true));`
-  - 돌려주는 값: `{ data: query.data, loading: scope.loading || query.loading, errorCode, refetch: query.refetch }`. `errorCode` = query.error 가 V2Error 면 그 `.code`, 다른 Error 면 'NETWORK', 없으면 null. scope.error 가 있고 query.error 가 없으면 'NETWORK'.
-
-### §5 src/components/hr/LeaveGrantHistory.tsx 다시 쓰기 (PG 부여 모양)
-- props 를 `{ grants: GrantView[] }` 하나로 바꾼다(옛 mode·joinDate·hireDateBasisTotal 은 렌더하는 곳이 없다 — owns_source). named export `LeaveGrantHistory` 유지.
-- `<section aria-labelledby="leave-grant-history-title">` 안 `<h3 id="leave-grant-history-title">{t('부여 내역')}</h3>`. id 는 `useId()` 로 만든다.
-- grants 0개 → `<p>{t('아직 부여된 연차가 없습니다.')}</p>`.
-- 각 줄(`<li>`): `<span>{grant.grant_date}</span>` · 종류 `{grant.bucket === 'ANNUAL' ? t('연차') : t('월차')}` · `<span>+{formatDaysAndHours(grant.hours)}</span>` · `<span>{formatGrantBasis(grant.basis)}</span>` · 상태 FINAL→t('확정') PROVISIONAL→t('잠정') PROJECTED→t('예정') · `grant.mismatch` 면 `<span>{t('계산과 다름')}</span>` · `<span>{t('사용 기간 끝')} {grant.expire_date}</span>`.
-- 375 에서는 줄바꿈(flex-wrap), 숫자에 `tabular-nums`. 기존 lucide 아이콘·색 클래스는 써도 된다. "소멸" 글자는 쓰지 않는다.
-
-### §6 src/components/hr/leave/LeaveBalanceCards.tsx 새로 만들기
-- 'use client'. `export function LeaveBalanceCards({ view, admin = false }: { view: LeaveBalanceView; admin?: boolean })`.
-- view.mode === 'OFF' 또는 annual·monthly 둘 다 null → `<p>{t('회사가 연차 자동 계산을 켜지 않았습니다. 인사 담당에게 문의하세요.')}</p>` 만(카드·부여 내역 없음). 띠·admin 줄은 그 아래 그대로 보여도 된다.
-- 카드 두 개를 `grid gap-3 sm:grid-cols-2` 안에 연차(annual) 먼저, 월차(monthly) 다음. 각 카드 = `<section aria-labelledby={id}>` + `<h3 id={id}>{t('연차')}</h3>`(또는 t('월차')). bucket 이 null 이면 그 카드는 값 0, 기간 '-'.
-  - 줄: `{t('남은 연차')}` 값 formatDaysAndHours(balance_hours) — balance_hours < 0 이면 값 뒤 `<span>{t('부족')}</span>`.
-  - `{t('신청 가능')}` 값 formatDaysAndHours(available_hours).
-  - hasProjected(view, 'ANNUAL'|'MONTHLY') 면 `<span>{t('예상 포함')}</span>` 과 `<p>{t('예정 부여가 들어 있어 확정 전 값입니다. 출근율 판정에 따라 줄 수 있습니다.')}</p>`.
-  - `{t('발생')}`·`{t('조정')}`·`{t('사용')}`·`{t('신청 대기')}` 값은 각각 allocated·adjusted·used·pending 을 formatDaysAndHours 로, 값만 한 요소에(`<dd>`).
-  - `{t('사용 기간')}` 값 = period_start && period_end 면 `${period_start} ~ ${period_end}`, 아니면 '-'. 한 요소에.
-  - 값은 `<dl>`/`<dt>`/`<dd>` 로, `tabular-nums`.
-- 띠(`role="status"` 없는 `<p>`, 글자로): contract_expired → '근로계약 종료일이 지났습니다. 계약 갱신이 입력되지 않으면 연차가 더 생기지 않습니다.', mismatch → '계산과 저장된 부여가 다른 항목이 있습니다. 인사 담당에게 확인하세요.', holidays_unavailable → '공휴일 정보를 받지 못해 일부 값이 늦게 반영될 수 있습니다.' (모두 t()).
-- admin 이면: `{t('입사일')} <span>{view.hired_on}</span>` · `{t('마지막 재직일')} <span>{view.last_day ?? '-'}</span>` · last_day_source CONTRACT→`<span>{t('근로계약 종료일 기준')}</span>`, TERMINATED_ON→`<span>{t('퇴사일 기준')}</span>`. admin 이 아니면 이 줄 전체를 그리지 않는다.
-- 부여 내역: OFF 가 아니면 카드 아래 `<LeaveGrantHistory grants={view.grants} />`.
-- 파일 199줄 이하.
-
-### §7 번역 4개 파일
-- `src/locales/ko.json` 에 §1-b 의 문구 23개(22 code + 기본 문구)와 §1-c 의 STRINGS 중 **없는 키만** 더한다. 값은 키와 같은 한국어.
-- `src/locales/en.json`·`ja.json`·`zh.json` 에도 같은 키 중 없는 것만 더하고 값은 그 언어 번역(빈 문자열 금지).
-- 넣는 자리: 각 파일 마지막 키 줄(`}` 바로 앞 줄) 뒤. 앞 줄 끝에 쉼표를 붙인다. 줄바꿈은 파일의 CRLF 그대로, 들여쓰기 2칸, BOM 없이.
-- 이미 있는 키의 값은 바꾸지 않는다. 다른 키를 지우거나 순서를 바꾸지 않는다.
-- 끝나면 `node -e "for (const l of ['ko','en','ja','zh']) JSON.parse(require('fs').readFileSync('src/locales/'+l+'.json','utf8'))"` 로 네 파일이 JSON 으로 읽히는지 확인한다.
-
-### §8 확인·보고·커밋
-- verify 명령을 포그라운드로 끝까지 돌려 exit 0 을 확인한다. 실패하면 고치고 다시 돈다. 시험 파일(§1)의 단언은 바꾸지 않는다.
-- `REPORT_PGR167-F.md`: §1 실패 확인 it 이름, 각 § 결과, verify 마지막 20줄, 번역 파일별 더한 키 수.
-- 커밋:
-git commit -m "feat(hr): PGR167-F 연차 화면 공통 바탕 — PG 잔여 훅·오류 문구·상태 라벨·잔여 카드·부여 내역·H 문구 4개 언어"
-
-## 허용
-- 새 파일 src/lib/hr/leaveDisplay.ts·leaveErrorText.ts·src/components/hr/leave/LeaveBalanceCards.tsx 만들기.
-- LeaveGrantHistory 의 props 를 GrantView[] 로 바꾸기(렌더하는 곳 없음).
-- useLeaveBalance.ts 의 옛 타입 LeaveBalanceData 지우기(쓰는 곳 없음).
+REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
 
 ## 금지
-- owns 밖 파일 수정 금지. 특히 src/server/**·src/app/api/**·src/components/staff/JoinDateField.tsx:10(formatDaysAndHours import)·src/lib/hr/leaveEntitlement.ts:4.
-- src/hooks/hr/useLeaveBalance.ts:29-38 formatDaysAndHours 변경 금지. §1 시험의 단언·기대값 변경·삭제·skip 금지, 시험 timeout 변경 금지.
-- leaveErrorText·카드에서 `t(변수)` 금지(문구는 글자 그대로, scripts/check_i18n.js:71 이 동적 호출을 센다). 서버 message 를 화면에 보이는 코드 금지.
-- `new Date().toISOString()`·`new Date('YYYY-MM-DD')` 로 날짜 계산 금지(kst-guard). 화면에서 fetch 직접 호출 금지(src/lib/v2/client.ts:48 v2Fetch 사용, direct-fetch-ratchet).
-- 번역 파일의 기존 키 값 변경·삭제·재정렬 금지. scripts/check_i18n.js·scripts/harness/*baseline.json 수정 금지.
+
+- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
+- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
+- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
+- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
+- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
+- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
+- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
