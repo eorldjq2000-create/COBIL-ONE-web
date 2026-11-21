@@ -7,7 +7,7 @@ owns:
   - src/components/staff/__tests__/staffPermissionsV2.ui.test.tsx
   - REPORT_PGR166-LVFS3.md
 owns_source: 하네스 로그 A:/lanes/_rv/pgr35-all-134dd3c1-harness.log 의 i18n 실패 줄(키 2개, ko.json 만 검사 — scripts/check_i18n.js:5)과 ui 실패 시험 경로 1개에서 열거, git ls-files 로 두 파일 실존 확인
-verify: npx vitest run -c vitest.ui.config.mts src/components/staff/__tests__/staffPermissionsV2.ui.test.tsx src/components/staff/__tests__/JoinDateField.ui.test.tsx && node scripts/check_i18n.js && npx tsc --noEmit -p tsconfig.json
+verify: npx vitest run -c vitest.ui.config.mts src/components/staff/__tests__/staffPermissionsV2.ui.test.tsx src/components/staff/__tests__/JoinDateField.ui.test.tsx && npm run check-i18n && node scripts/harness/view-inline-guard.mjs && npx tsc --noEmit -p tsconfig.json
 attempt: 1
 open:
   - none
