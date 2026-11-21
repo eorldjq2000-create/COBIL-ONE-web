@@ -157,13 +157,14 @@ describe('Leave Policy Route /api/hr/leave-policy', () => {
       expect(mocks.logWORMEvent).not.toHaveBeenCalled();
     });
 
-    it('정상 변경 요청 시 정책을 저장하고 WORM 감사를 기록한다', async () => {
+    it('정상 변경 요청은 저장하지 않고 410 LEAVE_MOVED_TO_PG, 저장·WORM 0회', async () => {
       const res = await POST(postReq({ mode: 'HIRE_DATE' }));
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(410);
       const json = await res.json();
-      expect(json).toEqual({ success: true, mode: 'HIRE_DATE' });
-      expect(mocks.hrDocSet).toHaveBeenCalledTimes(1);
-      expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
+      expect(json.code).toBe('LEAVE_MOVED_TO_PG');
+      expect(json.moved_to).toBe('/api/v2/hr/leave-accrual/settings');
+      expect(mocks.hrDocSet).toHaveBeenCalledTimes(0);
+      expect(mocks.logWORMEvent).toHaveBeenCalledTimes(0);
     });
   });
 });

@@ -4,8 +4,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { apiError } from '@/lib/apiErrorResponse';
 import { LeavePolicyUpdateSchema } from '@/validators/leave.schema';
 import { getLeavePolicy, getLeaveBalance } from '@/services/leave/leaveBalance.service';
-import { logWORMEvent } from '@/lib/audit/wormLogger';
-import { FieldValue } from 'firebase-admin/firestore';
+import { leaveMovedResponse } from '@/lib/hr/leaveMoved';
 import { toKstDateString } from '@/lib/kst';
 
 export async function GET(request: NextRequest) {
@@ -118,38 +117,8 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // preview가 아닌 경우 실제 저장 + WORM 기록
-    const hrRef = adminDb.collection('Companies').doc(company_code).collection('Settings').doc('HR');
-    const currentSnap = await hrRef.get();
-    const prevMode = currentSnap.data()?.leave_policy?.mode || 'OFF';
-
-    await hrRef.set(
-      {
-        leave_policy: {
-          mode,
-          updated_at: FieldValue.serverTimestamp(),
-          updated_by: uid,
-        },
-      },
-      { merge: true }
-    );
-
-    try {
-      await logWORMEvent({
-        company_code,
-        operator_uid: uid,
-        actionType: 'UPDATE',
-        targetModule: 'LeavePolicy',
-        targetId: 'HR',
-        reason: '연차 운영 방식 변경',
-        changesBefore: { mode: prevMode },
-        changesAfter: { mode },
-      });
-    } catch (e) {
-      console.error('[WORM] LeavePolicy update log failed:', e);
-    }
-
-    return NextResponse.json({ success: true, mode });
+    // 저장은 PG /api/v2/hr/leave-accrual/settings 에서 한다(PGR166). preview 는 이관 전 기록 대조용 읽기라 남긴다
+    return leaveMovedResponse('/api/v2/hr/leave-accrual/settings');
   } catch (error: any) {
     return apiError(error);
   }

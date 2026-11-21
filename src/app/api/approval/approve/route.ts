@@ -3,6 +3,7 @@ import { approvalService } from "@/services/approval.service";
 import { verifyUser } from "@/lib/api-auth";
 import { isAllowedOrigin } from "@/lib/security/originGuard";
 import { apiError } from "@/lib/apiErrorResponse";
+import { leaveMovedResponse } from "@/lib/hr/leaveMoved";
 
 export async function POST(request: NextRequest) {
   try {
@@ -31,6 +32,11 @@ export async function POST(request: NextRequest) {
       comment, isProxy, actualApproverStr, approvalAction, signatureDataUrl, updates,
       expected_step_index,
     } = body;
+
+    // 휴가 결재는 PG 휴가 신청(/api/v2/hr/me/leave-requests)과 휴가 승인 전이로 옮겼다(PGR166). 옛 LeaveRequests 에는 새로 쓰지 않는다
+    if (collectionName === 'LeaveRequests' || (action === 'CREATE' && payload?.doc_type === '휴가신청서')) {
+      return leaveMovedResponse('/api/v2/hr/me/leave-requests');
+    }
 
     if (action === 'WITHDRAW') {
       if (!approvalId) {

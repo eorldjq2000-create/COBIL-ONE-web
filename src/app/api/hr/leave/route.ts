@@ -1,6 +1,6 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
-import { hrService } from "@/services/hr.service";
+import { leaveMovedResponse } from "@/lib/hr/leaveMoved";
 import { verifyUser } from "@/lib/api-auth";
 import { prepareLeaveRequest } from "@/services/leave/prepareLeaveRequest";
 
@@ -39,8 +39,7 @@ export async function POST(request: NextRequest) {
       }, { status: 200 });
     }
 
-    const result = await hrService.requestLeave(company_code, prepared.data);
-    return NextResponse.json({ success: true, id: result.id }, { status: 200 });
+    return leaveMovedResponse('/api/v2/hr/me/leave-requests');
   } catch (error: any) {
     const status = error?.status || error?.statusCode || 500;
     return apiError(error, '휴가 신청 처리 중 오류가 발생했습니다.', status);

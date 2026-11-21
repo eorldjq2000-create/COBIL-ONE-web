@@ -4,8 +4,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { apiError } from '@/lib/apiErrorResponse';
 import { RankWeight } from '@/constants/rankWeight';
 import { LeaveAdjustSchema } from '@/validators/leave.schema';
-import { logWORMEvent } from '@/lib/audit/wormLogger';
-import { FieldValue } from 'firebase-admin/firestore';
+import { leaveMovedResponse } from '@/lib/hr/leaveMoved';
 import { canManageHrServer } from '@/utils/permissions/serverPermissions';
 
 export async function POST(request: NextRequest) {
@@ -60,43 +59,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '다른 지점 직원의 연차를 조정할 수 없습니다.' }, { status: 403 });
     }
 
-    const adjDoc = {
-      uid: targetUid,
-      bucket,
-      hours,
-      effective_date,
-      reason,
-      created_by: callerUid,
-      created_at: FieldValue.serverTimestamp(),
-    };
-
-    const docRef = await adminDb
-      .collection('Companies')
-      .doc(company_code)
-      .collection('LeaveAdjustments')
-      .add(adjDoc);
-
-    try {
-      await logWORMEvent({
-        company_code,
-        operator_uid: callerUid,
-        actionType: 'CREATE',
-        targetModule: 'LeaveAdjustments',
-        targetId: docRef.id,
-        reason: `연차 조정: ${reason}`,
-        changesAfter: {
-          targetUid,
-          bucket,
-          hours,
-          effective_date,
-          reason,
-        },
-      });
-    } catch (e) {
-      console.error('[WORM] LeaveAdjustments log failed:', e);
-    }
-
-    return NextResponse.json({ success: true, id: docRef.id }, { status: 201 });
+    // 권한·대상 검사는 그대로 두고 저장만 막는다. 조정은 PG /api/v2/hr/leave-adjustments 에서 한다(PGR166)
+    return leaveMovedResponse('/api/v2/hr/leave-adjustments');
   } catch (error: any) {
     return apiError(error);
   }

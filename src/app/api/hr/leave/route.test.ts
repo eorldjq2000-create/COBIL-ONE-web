@@ -96,50 +96,24 @@ describe('HR Tab Route /api/hr/leave', () => {
     expect(mocks.requestLeave).toHaveBeenCalledTimes(0);
   });
 
-  it('4. 정상 신청 시 화이트리스트 필드만 전달하여 requestLeave 1회 호출 및 200 반환', async () => {
+  it('4. 정상 신청(dry_run 아님)은 저장하지 않고 410 LEAVE_MOVED_TO_PG, requestLeave 0회', async () => {
     mocks.verifyUser.mockResolvedValue({ uid, userData, status: 200 });
-    const preparedData = {
-      uid,
-      employee_name: '홍길동',
-      type: 'ANNUAL_DAY',
-      leave_bucket: 'ANNUAL',
-      leave_hours: 8,
-      start_date: '2026-10-01',
-      end_date: '2026-10-01',
-      reason: '개인 사정',
-      status: 'PENDING',
-      holiday_check: 'COMPLETED',
-    };
     mocks.prepareLeaveRequest.mockResolvedValue({
       dry_run: false,
-      data: preparedData,
+      data: { uid, type: 'ANNUAL_DAY', leave_bucket: 'ANNUAL', leave_hours: 8, start_date: '2026-10-01', end_date: '2026-10-01', status: 'PENDING' },
       summary: { bucket: 'ANNUAL', leave_hours: 8, remaining_after: 80, excluded_holidays: [], holiday_check: 'COMPLETED' },
     });
-    mocks.requestLeave.mockResolvedValue({ id: 'leave-req-999' });
 
     const req = new NextRequest('http://localhost:3000/api/hr/leave', {
       method: 'POST',
-      body: JSON.stringify({
-        type: 'ANNUAL_DAY',
-        start_date: '2026-10-01',
-        end_date: '2026-10-01',
-        reason: '개인 사정',
-        hacker_field: 'INJECTED_VALUE',
-      }),
+      body: JSON.stringify({ type: 'ANNUAL_DAY', start_date: '2026-10-01', end_date: '2026-10-01', reason: '개인 사정' }),
     });
 
     const res = await POST(req);
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(410);
     const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(body.id).toBe('leave-req-999');
-
-    expect(mocks.requestLeave).toHaveBeenCalledTimes(1);
-    expect(mocks.requestLeave).toHaveBeenCalledWith(company_code, preparedData);
-    const passedData = mocks.requestLeave.mock.calls[0][1];
-    expect(passedData.hacker_field).toBeUndefined();
-    expect(passedData.uid).toBe(uid);
-    expect(passedData.type).toBe('ANNUAL_DAY');
-    expect(passedData.holiday_check).toBe('COMPLETED');
+    expect(body.code).toBe('LEAVE_MOVED_TO_PG');
+    expect(body.moved_to).toBe('/api/v2/hr/me/leave-requests');
+    expect(mocks.requestLeave).toHaveBeenCalledTimes(0);
   });
 });
