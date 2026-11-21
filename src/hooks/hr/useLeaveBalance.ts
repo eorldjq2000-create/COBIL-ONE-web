@@ -1,8 +1,13 @@
 "use client";
 
-import { LeaveMode, LeaveBucket, LeaveGrant } from "@/lib/hr/leaveEntitlement";
+import { useCallback } from "react";
+import { useHrScope } from "@/hooks/hr/useHrScope";
+import { useV2Query } from "@/hooks/v2/useV2Query";
+import { v2Fetch } from "@/lib/v2/client";
+import { V2Error } from "@/lib/v2/errors";
 
 export interface BucketBalance {
+  policy_id: string;
   allocated_hours: number;
   adjusted_hours: number;
   used_hours: number;
@@ -13,17 +18,39 @@ export interface BucketBalance {
   period_end: string | null;
 }
 
-export interface LeaveBalanceData {
-  uid: string;
-  company_code: string;
-  asOf: string;
-  mode: LeaveMode;
-  join_date: string | null;
-  join_date_missing: boolean;
-  annual: BucketBalance;
-  monthly: BucketBalance;
-  grants: LeaveGrant[];
-  hire_date_basis_total?: { annual_days: number; monthly_days: number };
+export interface GrantView {
+  bucket: "MONTHLY" | "ANNUAL";
+  grant_date: string;
+  expire_date: string;
+  hours: number;
+  basis: string;
+  status: "FINAL" | "PROVISIONAL" | "PROJECTED";
+  reason: string | null;
+  mismatch: boolean;
+}
+
+export interface LeavePolicyOption {
+  id: string;
+  code: string;
+  name: string;
+  accrual: string | null;
+}
+
+export interface LeaveBalanceView {
+  employee_id: string;
+  as_of: string;
+  today: string;
+  mode: "OFF" | "HIRE_DATE" | "FISCAL_JAN1";
+  hired_on: string;
+  last_day: string | null;
+  last_day_source: "CONTRACT" | "TERMINATED_ON" | null;
+  contract_expired: boolean;
+  mismatch: boolean;
+  holidays_unavailable: boolean;
+  monthly: BucketBalance | null;
+  annual: BucketBalance | null;
+  grants: GrantView[];
+  policies?: LeavePolicyOption[];
 }
 
 export function formatDaysAndHours(hours: number): string {
@@ -47,13 +74,48 @@ export function formatGrantBasis(basis: string): string {
       return "회계연도 재직일수 비례 부여";
     case "FISCAL_ANNUAL":
       return "회계연도 일괄 부여";
+    case "LOW_ATTENDANCE_MONTHLY":
+      return "출근율 80% 미만 월 개근분";
     default:
       return basis;
   }
 }
 
-export function useLeaveBalance(_targetUid?: string, _asOf?: string) {
-  return { balance: null as LeaveBalanceData | null, loading: false,
-    error: '연차 잔여 계산 준비 중 · 정책 자원 보강이 필요합니다.',
-    refetch: async () => { throw new Error('HR_LEAVE_BALANCE_NOT_AVAILABLE'); } };
+export function hasProjected(view: LeaveBalanceView, bucket: "MONTHLY" | "ANNUAL"): boolean {
+  return view.grants.some((g) => g.bucket === bucket && g.status === "PROJECTED");
+}
+
+export function useLeaveBalance(opts: { employeeId?: string; asOf?: string; enabled?: boolean } = {}) {
+  const scope = useHrScope();
+  const { companyId, branchId, enabled: scopeEnabled } = scope.context;
+  const { employeeId, asOf, enabled = true } = opts;
+
+  const load = useCallback(
+    (signal: AbortSignal) => {
+      const basePath = employeeId ? "/api/v2/hr/leave-balance" : "/api/v2/hr/me/leave-balance";
+      const params = new URLSearchParams();
+      if (employeeId) params.set("employee_id", employeeId);
+      if (asOf) params.set("as_of", asOf);
+      const qs = params.toString();
+      const path = qs ? `${basePath}?${qs}` : basePath;
+      return v2Fetch<LeaveBalanceView>(path, { companyId, branchId, signal });
+    },
+    [companyId, branchId, employeeId, asOf],
+  );
+
+  const query = useV2Query(load, scopeEnabled && enabled);
+
+  let errorCode: string | null = null;
+  if (query.error) {
+    errorCode = query.error instanceof V2Error ? query.error.code : "NETWORK";
+  } else if (scope.error) {
+    errorCode = "NETWORK";
+  }
+
+  return {
+    data: query.data,
+    loading: scope.loading || query.loading,
+    errorCode,
+    refetch: query.refetch,
+  };
 }

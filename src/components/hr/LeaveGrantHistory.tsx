@@ -1,101 +1,77 @@
 "use client";
 
-import React from "react";
+import React, { useId } from "react";
+import { CalendarCheck2 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { LeaveMode, LeaveGrant } from "@/lib/hr/leaveEntitlement";
-import { formatGrantBasis } from "@/hooks/hr/useLeaveBalance";
-import { CalendarCheck2, Info } from "lucide-react";
+import { formatDaysAndHours, formatGrantBasis, type GrantView } from "@/hooks/hr/useLeaveBalance";
 
-interface LeaveGrantHistoryProps {
-  grants: LeaveGrant[];
-  mode: LeaveMode;
-  joinDate: string | null;
-  hireDateBasisTotal?: { annual_days: number; monthly_days: number };
-}
-
-export function LeaveGrantHistory({
-  grants,
-  mode,
-  joinDate,
-  hireDateBasisTotal,
-}: LeaveGrantHistoryProps) {
+export function LeaveGrantHistory({ grants }: { grants: GrantView[] }) {
   const { t } = useLanguage();
+  const titleId = useId();
 
-  const modeLabel =
-    mode === "HIRE_DATE"
-      ? t("입사일 기준")
-      : mode === "FISCAL_JAN1"
-      ? t("1월 1일 일괄")
-      : t("자동계산 끄기");
+  const statusLabel = (status: GrantView["status"]) => {
+    switch (status) {
+      case "FINAL":
+        return t("확정");
+      case "PROVISIONAL":
+        return t("잠정");
+      case "PROJECTED":
+        return t("예정");
+    }
+  };
 
   return (
-    <div className="mt-3 p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-gray-50/60 dark:bg-neutral-900/60 space-y-3 text-xs animate-in fade-in duration-150">
+    <section
+      aria-labelledby={titleId}
+      className="mt-3 p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-gray-50/60 dark:bg-neutral-900/60 space-y-3 text-xs"
+    >
       <div className="flex items-center gap-2 font-bold text-gray-700 dark:text-gray-300">
         <CalendarCheck2 className="w-4 h-4 text-indigo-500" />
-        <span>{t("법정 연차·월차 부여 내역")}</span>
+        <h3 id={titleId}>{t("부여 내역")}</h3>
       </div>
 
       {grants.length === 0 ? (
-        <p className="text-gray-400 py-2 text-center">
-          {t("현재 기준 유효한 법정 부여 내역이 없습니다.")}
-        </p>
+        <p className="text-gray-400 py-2 text-center">{t("아직 부여된 연차가 없습니다.")}</p>
       ) : (
         <ul className="divide-y divide-gray-200/70 dark:divide-neutral-800 space-y-1">
-          {grants.map((grant, idx) => {
-            const bucketName = grant.bucket === "ANNUAL" ? t("연차") : t("월차");
-            return (
-              <li
-                key={`${grant.grantDate}-${grant.bucket}-${idx}`}
-                className="pt-2 pb-1 flex flex-wrap items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-gray-500 dark:text-neutral-400">
-                    {grant.grantDate}
-                  </span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${
-                      grant.bucket === "ANNUAL"
-                        ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400"
-                        : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
-                    }`}
-                  >
-                    {bucketName}
-                  </span>
-                  <span className="font-bold text-neutral-900 dark:text-white font-mono">
-                    +{grant.days}{t("일")}
-                  </span>
-                  <span className="text-gray-500 dark:text-neutral-400">
-                    {formatGrantBasis(grant.basis)}
-                  </span>
-                </div>
-                <span className="text-gray-400 dark:text-neutral-500 font-mono text-[11px]">
-                  ({grant.expireDate} {t("소멸")})
+          {grants.map((grant, idx) => (
+            <li
+              key={`${grant.grant_date}-${grant.bucket}-${idx}`}
+              className="pt-2 pb-1 flex flex-wrap items-center justify-between gap-2"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono tabular-nums text-gray-500 dark:text-neutral-400">
+                  {grant.grant_date}
                 </span>
-              </li>
-            );
-          })}
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${
+                    grant.bucket === "ANNUAL"
+                      ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400"
+                      : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
+                  }`}
+                >
+                  {grant.bucket === "ANNUAL" ? t("연차") : t("월차")}
+                </span>
+                <span className="font-bold text-neutral-900 dark:text-white font-mono tabular-nums">
+                  +{formatDaysAndHours(grant.hours)}
+                </span>
+                <span className="text-gray-500 dark:text-neutral-400">{formatGrantBasis(grant.basis)}</span>
+                <span className="px-1.5 py-0.5 rounded bg-gray-200/70 dark:bg-neutral-800 text-gray-700 dark:text-gray-300">
+                  {statusLabel(grant.status)}
+                </span>
+                {grant.mismatch && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                    {t("계산과 다름")}
+                  </span>
+                )}
+              </div>
+              <span className="text-gray-400 dark:text-neutral-500 font-mono tabular-nums text-[11px]">
+                {t("사용 기간 끝")} {grant.expire_date}
+              </span>
+            </li>
+          ))}
         </ul>
       )}
-
-      <div className="pt-2 border-t border-gray-200 dark:border-neutral-800 text-[11px] text-gray-500 dark:text-neutral-400 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Info className="w-3.5 h-3.5 text-gray-400" />
-          <span>
-            {t("운영 방식")}: <strong className="text-gray-700 dark:text-gray-200">{modeLabel}</strong>
-            {" · "}
-            {t("입사일")}:{" "}
-            <strong className="text-gray-700 dark:text-gray-200 font-mono">
-              {joinDate || t("미등록")}
-            </strong>
-          </span>
-        </div>
-        {mode === "FISCAL_JAN1" && hireDateBasisTotal && (
-          <span className="text-gray-400">
-            {t("입사일 기준 누적 참고")}: {t("연차")} {hireDateBasisTotal.annual_days}{t("일")}{" "}
-            · {t("월차")} {hireDateBasisTotal.monthly_days}{t("일")}
-          </span>
-        )}
-      </div>
-    </div>
+    </section>
   );
 }
