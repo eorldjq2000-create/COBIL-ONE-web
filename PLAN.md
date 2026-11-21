@@ -12,6 +12,7 @@ owns:
   - tests/pg/pg_leave_judgement_snapshot.test.ts
   - src/server/hr/leave/ledgerBalances.ts
   - tests/pg/pg_leave_balance.test.ts
+  - tests/pg/pg_leave_accrual_closing.test.ts
   - REPORT_PGR172-LVSRV3.md
 owns_source: "클로드 확인(레인 lane/pgr169-lvsrv, PGR169·PGR171 뒤에 돈다 — 줄 번호는 134dd3c1 기준이라 줄 텍스트로 찾는다, 11-21). M15: src/server/hr/leave/balance.ts:28-29 JudgeOptions(effectiveFrom?, holidays?: HolidayFetcher), :46 opts: JudgeOptions = {} (JudgeOptions 는 이 두 곳뿐). src/server/hr/leave/accrual.ts:71-77 writeCompanyAccruals(client, companyId, today, effectiveFrom?, holidays = fetchKoreanHolidays), :80 eff, :86 memoHolidays(holidays), :137-141 runLeaveAccrual(today = todayKst(), effectiveFrom?, holidays = fetchKoreanHolidays), :145 prefetchLeaveHolidays(today, holidays), :152 writeCompanyAccruals(client, route.company_id, today, effectiveFrom, fetchYear). 운영 호출 src/app/api/v2/cron/leave-accrual/route.ts:13 runLeaveAccrual() (인자 없음 — 그대로). requestRules.ts:56-57 bucketFor 가 readLeaveBalance(..., todayKst(), { holidays: cachedLeaveHolidays }) 고정 — 주입을 못 받는다. 호출 사슬: hr_approval_hr2.ts:44 afterTransition → afterLeaveTransition(4인자) → assertSubmittable/applyApproval → bucketFor, 본인 신청 src/app/api/v2/hr/me/leave-requests/route.ts:32 assertSubmittable(3인자). HolidayFetcher 형은 attendanceInput.ts:11. 시험 호출(바꿀 줄): tests/pg/pg_leave_accrual_cron.test.ts:29·:71·:123·:132, tests/pg/pg_leave_holiday_lock.test.ts:75, tests/pg/pg_leave_judgement_snapshot.test.ts:32·:126. 주입을 안 넘기는 readLeaveBalance 호출(라우트 2곳·시험 4곳)은 그대로. M16: accrual.ts:39-41 COLS(주석+2줄), :42 INSERT_CHECK·:50 FINALIZE 가 ${COLS} 사용, snapshot.ts:47-51 snapshotValues(같은 14개 순서), 시험 snapshot.test.ts:57-60 이 순서를 단언. accrual.ts:17 ATTENDANCE_RULE_OFF = '9999-12-31', 같은 뜻 상수 src/lib/hr/leaveAttendanceRate.ts:7 LEAVE_ATTENDANCE_EFFECTIVE_FROM. 보정(PGR171 검수): 커밋 724454d9 의 src/server/hr/leave/ledgerBalances.ts:19-20 JOIN 에서 옛 라우트(134dd3c1 src/app/api/v2/engines/attendance/leave-balances/route.ts:15-17)의 'AND e.branch_id IS NOT DISTINCT FROM l.branch_id' 가 빠졌다. 원인은 PGR171 시험(tests/pg/pg_leave_balance.test.ts 끝 PGR171 블록)이 원장 행을 지점 NULL 로 시드했는데 seedLeaveEmployee(tests/pg/fixtures/pg_leave_accrual_fixture.ts:28-34)는 회사 A 직원을 branchAId 에 넣기 때문(클로드 계약 실수). 시험 블록 안 seedAccrual(e, '2025-04-15', 8, null)·seedLedger(... branchId: null ...)·INSERT 의 VALUES ($1, NULL, ...) 세 곳."
 tests_checked:
@@ -20,9 +21,9 @@ tests_checked:
   - "tests/pg/pg_leave_holiday_lock.test.ts:46-62 — 주입 없는 제출은 지금처럼 캐시(cachedLeaveHolidays)를 쓴다. 기본값이 그대로라 통과"
   - "tests/pg/pg_leave_attendance_input.test.ts:45-46·tests/pg/pg_leave_judgement_snapshot.test.ts:102-103 — readLeaveBalance 에 { effectiveFrom, holidays } 객체를 넘김. 모양 그대로라 바꾸지 않는다"
 verify: npx vitest run src/server/hr/leave/snapshot.test.ts src/server/hr/leave/grants.test.ts src/lib/hr/leaveAttendanceGrants.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pg_leave_holiday_lock.test.ts tests/pg/pg_leave_accrual_cron.test.ts tests/pg/pg_leave_judgement_snapshot.test.ts tests/pg/pg_leave_attendance_input.test.ts tests/pg/pg_leave_accrual_closing.test.ts tests/pg/pg_leave_balance.test.ts tests/pg/pgr5_attendance_flow.test.ts tests/pg/pg_leave_request_rules.test.ts tests/pg/pg_leave_self_requests.test.ts && npx tsc --noEmit -p tsconfig.json && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && npm run lint
-attempt: 1
+attempt: 2
 prior_failure:
-  - none
+  - "1차: §0~§6 은 다 했지만 PGR169 가 새로 만든 tests/pg/pg_leave_accrual_closing.test.ts:23 이 writeCompanyAccruals 를 위치 인자(today, ON, okFetcher)로 불러 PG 2건 실패, owns 밖이라 커밋 없이 멈춤(옳게 멈춤 — 클로드 호출부 조사 누락)"
 open:
   - none
 ---
@@ -30,6 +31,14 @@ open:
 # PGR172-LVSRV3 — 시험 주입 LeaveRuntime 하나로(M15)·스냅샷 열 순서 한 곳(M16)
 
 ## 할 일
+
+### 2차 시도 — 먼저 읽는다
+
+작업 트리에는 1차 시도가 고친 §0~§6 변경과 REPORT_PGR172-LVSRV3.md 가 커밋되지 않은 채 남아 있다. 그 변경을 되돌리거나 다시 쓰지 말고, 아래 §6b 한 줄만 더 고친 뒤 verify 전체를 다시 돌리고, 통과하면 한 번 커밋한다. 1차 변경이 아래 절과 다른 곳이 있으면 고치지 말고 REPORT 에 파일:줄로 적는다.
+
+### §6b `tests/pg/pg_leave_accrual_closing.test.ts:23`
+
+`writeCompanyAccruals(c, env.seed.companyAId, today, ON, okFetcher)` → `writeCompanyAccruals(c, env.seed.companyAId, today, { effectiveFrom: ON, holidays: okFetcher })`. 이 파일의 다른 줄은 그대로.
 
 줄 번호는 134dd3c1 기준이다. 이 레인에는 PGR169·PGR171 이 먼저 들어가 줄이 밀렸으니 반드시 줄 텍스트로 찾는다. 적지 않은 줄은 그대로 둔다.
 
@@ -151,7 +160,7 @@ git commit -m "refactor(hr): PGR172 연차 서버 정리 3 — 시험 주입 Lea
 
 ## 금지
 
-- §0·§1·§5 밖의 시험 수정, 기존 단언·기대값 변경, skip, timeout 변경.
+- §0·§1·§5·§6b 밖의 시험 수정, 기존 단언·기대값 변경, skip, timeout 변경.
 - ledgerBalances.ts 의 §0 한 줄 외 변경(JOIN 조건을 다시 빼서 시험을 통과시키는 것 금지).
 - 운영 호출부 변경: src/app/api/v2/cron/leave-accrual/route.ts:13, hr_approval_hr2.ts:44, src/app/api/v2/hr/me/leave-requests/route.ts:32, 잔여 라우트 2곳.
 - snapshotRow·holdUntilClosed·판정 로직, 기본 공휴일 동작(운영은 cachedLeaveHolidays·fetchKoreanHolidays 그대로) 변경.
