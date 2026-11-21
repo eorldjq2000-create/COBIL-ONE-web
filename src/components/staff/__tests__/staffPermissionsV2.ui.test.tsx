@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const CID = "11111111-1111-4111-8111-111111111111";
 const MID = "22222222-2222-4222-8222-222222222222";
 const ROW = { id: "emp-1", name: "홍길동", status: "ACTIVE", member_id: MID, row_version: 3 };
-const AUTH_VALUE = { appUser: { uid: "u-admin", company_code: "COMP_A", company_id: CID }, me: { currentCompanyId: CID } };
+const AUTH_VALUE = { appUser: { uid: "u-admin", company_code: "COMP_A", company_id: CID }, me: { currentCompanyId: CID, memberships: [] } };
 const apiFetchMock = vi.fn(async () => new Response(JSON.stringify({ profile: { branches: [] } }), { status: 200 }));
 
 vi.mock("@/lib/firebase", () => ({ db: {} }));
