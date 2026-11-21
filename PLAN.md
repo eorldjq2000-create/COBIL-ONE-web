@@ -13,9 +13,9 @@ owns_source: "클로드 확인(11-21, 기준 PGR167-F 병합 위). src/component
 tests_checked:
   - "src/components/hr/__tests__/hrLeave.ui.test.tsx:33-43 — 전이 시험, 바꾸지 않고 통과"
 verify: npx vitest run -c vitest.ui.config.mts src/components/hr/__tests__/hrLeaveProcess.ui.test.tsx src/components/hr/__tests__/hrLeave.ui.test.tsx && npx tsc --noEmit -p tsconfig.json && npm run check-i18n && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/kst-guard.mjs && node scripts/harness/test-collection-guard.mjs && npm run lint
-attempt: 1
+attempt: 2
 prior_failure:
-  - none
+  - 계약 §1 시험의 글자 수 기대값이 틀렸다('  중복 신청  '.trim() 은 5글자인데 '8/500' 을 기대) — 클로드가 '5/500' 으로 바로잡았다. 시험 파일의 그 한 줄만 계약대로 고치고 나머지 구현은 이미 작업 트리에 있다
 open:
   - none
 ---
@@ -23,6 +23,8 @@ open:
 # PGR167-A — 관리자 신청 처리
 
 ## 할 일
+
+### §0 재시도(attempt 2) — 작업 트리에 지난 시도의 구현(HrLeaveTab.tsx·LeaveCancelApprovedModal.tsx·hrLeaveProcess.ui.test.tsx·REPORT)이 커밋되지 않은 채 있다. 지우지 말고 이어서 한다: hrLeaveProcess.ui.test.tsx 의 `8/500` 단언 한 줄을 아래 §1 대로 `5/500` 으로 바꾼 뒤 verify 를 처음부터 끝까지 돌리고, exit 0 이면 REPORT 를 갱신하고 허용 절의 커밋을 한다.
 
 ### §1 실패하는 시험 먼저 — src/components/hr/__tests__/hrLeaveProcess.ui.test.tsx 를 그대로 만든다
 만든 뒤 §2 전에 `npx vitest run -c vitest.ui.config.mts src/components/hr/__tests__/hrLeaveProcess.ui.test.tsx` 로 실패를 확인하고 REPORT 에 실패한 it 이름을 적는다.
@@ -117,7 +119,7 @@ it('승인 행의 승인 취소는 사유 창을 열고 사유를 범용 cancel 
   const send = within(dialog).getByRole('button', { name: '승인 취소' }) as HTMLButtonElement;
   expect(send.disabled).toBe(true);
   fireEvent.change(within(dialog).getByLabelText('승인 취소 사유'), { target: { value: '  중복 신청  ' } });
-  expect(within(dialog).getByText('8/500')).toBeTruthy();
+  expect(within(dialog).getByText('5/500')).toBeTruthy();
   fireEvent.click(send);
   await waitFor(() => expect(api.writes()).toHaveLength(1));
   api.expectWrite('/api/v2/r/leave-requests/' + id + '/cancel', { reason: '중복 신청' });
