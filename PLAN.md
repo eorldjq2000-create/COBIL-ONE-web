@@ -15,9 +15,9 @@ tests_checked:
   - "src/components/hr/__tests__/hrLeave.ui.test.tsx:33-43 — 전이 시험, 바꾸지 않고 통과"
   - "src/components/approval/__tests__/approvalLeavePg.ui.test.tsx:53-78 — 바꾸지 않고 통과"
 verify: npx vitest run -c vitest.ui.config.mts src/components/hr/__tests__/hrLeaveSubmit.ui.test.tsx src/components/hr/__tests__/hrLeave.ui.test.tsx src/components/approval/__tests__/approvalLeavePg.ui.test.tsx && npx tsc --noEmit -p tsconfig.json && npm run check-i18n && node scripts/harness/line-guard.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/kst-guard.mjs && node scripts/harness/test-collection-guard.mjs && npm run lint
-attempt: 1
+attempt: 2
 prior_failure:
-  - none
+  - 시험 '거부되면 code 문구를 창 위에 보이고…' 의 알림 단언을 계약 §1(PLAN 의 그 it) 원문 '하루는 1~8시간, 여러 날은 8시간 단위로 입력하세요.' 대신 안내 문단 문구로 잘못 옮겨 적어 verify 가 1건 실패했다 — 계약 기대값이 틀린 것이 아니다
 open:
   - none
 ---
@@ -25,6 +25,8 @@ open:
 # PGR167-R — 휴가 신청 창
 
 ## 할 일
+
+### §0 재시도(attempt 2) — 작업 트리에 지난 시도의 구현(HrLeaveFormModal.tsx·ApprovalFormModal.tsx·시험 3개·REPORT)이 커밋되지 않은 채 있다. 지우지 말고 이어서 한다: `src/components/hr/__tests__/hrLeaveSubmit.ui.test.tsx` 의 it '거부되면 code 문구를 창 위에 보이고 입력을 유지, 다시 누르면 같은 멱등 키' 안의 `findByRole('alert')` 단언 한 줄(지금 :141)의 기대 문자열을 아래 §1 원문대로 `'하루는 1~8시간, 여러 날은 8시간 단위로 입력하세요.'` 로 바꾼다. 같은 파일 :105 의 안내 문단 단언(`getByText('하루는 1~8시간, 여러 날은 8시간 단위입니다. 주말·공휴일은 빼고 입력하세요.')`)과 HrLeaveFormModal.tsx 의 안내 `<p>` 는 그대로 둔다. src/lib/hr/leaveErrorText.ts 는 고치지 않는다. 그 뒤 verify 를 처음부터 끝까지 돌리고 exit 0 이면 REPORT 를 갱신하고 허용 절의 커밋을 한다.
 
 ### §1 실패하는 시험 먼저
 #### §1-a src/components/hr/__tests__/hrLeaveSubmit.ui.test.tsx 를 통째로 이 내용으로 바꾼다
