@@ -1,168 +1,117 @@
 ---
-intent: "PGR172-LVSRV3: 연차 서버 정리 3 — 완성점검 M15(연차 계산 시험 주입을 LeaveRuntime 객체 하나로: 부여 실행의 위치 인자 effectiveFrom·holidays 를 객체로, 제출·승인 판정 bucketFor 가 주입을 받게), M16(판정 스냅샷 열 14개의 이름과 값 순서를 snapshot.ts 한 곳에서 만들고, accrual.ts 의 '9999-12-31' 을 lib 상수로), 그리고 PGR171 검수 보정 1건(엔진 잔여 JOIN 의 지점 조건이 빠진 것 되살리기)"
+intent: "PGR95-PORTALV2: 거래처 포털 화면이 v2 서버에 옛 Firebase 토큰을 보내 401 을 받고, 목록 화면은 v2 가 거부하는 cursor 로 다음 페이지를 불러 20건 뒤를 못 본다. 포털 토큰을 Supabase 접근 토큰으로 바꾸고, 출하·청구서·주문 목록을 v2 의 limit/offset/total 방식으로 넘기며, 아직 옛 /api/portal 을 부르는 도우미 5개를 v2 경로로 옮긴다"
 risk: medium
+base: "13f9623d"
 owns:
-  - src/server/hr/leave/balance.ts
-  - src/server/hr/leave/accrual.ts
-  - src/server/hr/leave/requestRules.ts
-  - src/server/hr/leave/snapshot.ts
-  - src/server/hr/leave/snapshot.test.ts
-  - tests/pg/pg_leave_accrual_cron.test.ts
-  - tests/pg/pg_leave_holiday_lock.test.ts
-  - tests/pg/pg_leave_judgement_snapshot.test.ts
-  - src/server/hr/leave/ledgerBalances.ts
-  - tests/pg/pg_leave_balance.test.ts
-  - tests/pg/pg_leave_accrual_closing.test.ts
-  - REPORT_PGR172-LVSRV3.md
-owns_source: "클로드 확인(레인 lane/pgr169-lvsrv, PGR169·PGR171 뒤에 돈다 — 줄 번호는 134dd3c1 기준이라 줄 텍스트로 찾는다, 11-21). M15: src/server/hr/leave/balance.ts:28-29 JudgeOptions(effectiveFrom?, holidays?: HolidayFetcher), :46 opts: JudgeOptions = {} (JudgeOptions 는 이 두 곳뿐). src/server/hr/leave/accrual.ts:71-77 writeCompanyAccruals(client, companyId, today, effectiveFrom?, holidays = fetchKoreanHolidays), :80 eff, :86 memoHolidays(holidays), :137-141 runLeaveAccrual(today = todayKst(), effectiveFrom?, holidays = fetchKoreanHolidays), :145 prefetchLeaveHolidays(today, holidays), :152 writeCompanyAccruals(client, route.company_id, today, effectiveFrom, fetchYear). 운영 호출 src/app/api/v2/cron/leave-accrual/route.ts:13 runLeaveAccrual() (인자 없음 — 그대로). requestRules.ts:56-57 bucketFor 가 readLeaveBalance(..., todayKst(), { holidays: cachedLeaveHolidays }) 고정 — 주입을 못 받는다. 호출 사슬: hr_approval_hr2.ts:44 afterTransition → afterLeaveTransition(4인자) → assertSubmittable/applyApproval → bucketFor, 본인 신청 src/app/api/v2/hr/me/leave-requests/route.ts:32 assertSubmittable(3인자). HolidayFetcher 형은 attendanceInput.ts:11. 시험 호출(바꿀 줄): tests/pg/pg_leave_accrual_cron.test.ts:29·:71·:123·:132, tests/pg/pg_leave_holiday_lock.test.ts:75, tests/pg/pg_leave_judgement_snapshot.test.ts:32·:126. 주입을 안 넘기는 readLeaveBalance 호출(라우트 2곳·시험 4곳)은 그대로. M16: accrual.ts:39-41 COLS(주석+2줄), :42 INSERT_CHECK·:50 FINALIZE 가 ${COLS} 사용, snapshot.ts:47-51 snapshotValues(같은 14개 순서), 시험 snapshot.test.ts:57-60 이 순서를 단언. accrual.ts:17 ATTENDANCE_RULE_OFF = '9999-12-31', 같은 뜻 상수 src/lib/hr/leaveAttendanceRate.ts:7 LEAVE_ATTENDANCE_EFFECTIVE_FROM. 보정(PGR171 검수): 커밋 724454d9 의 src/server/hr/leave/ledgerBalances.ts:19-20 JOIN 에서 옛 라우트(134dd3c1 src/app/api/v2/engines/attendance/leave-balances/route.ts:15-17)의 'AND e.branch_id IS NOT DISTINCT FROM l.branch_id' 가 빠졌다. 원인은 PGR171 시험(tests/pg/pg_leave_balance.test.ts 끝 PGR171 블록)이 원장 행을 지점 NULL 로 시드했는데 seedLeaveEmployee(tests/pg/fixtures/pg_leave_accrual_fixture.ts:28-34)는 회사 A 직원을 branchAId 에 넣기 때문(클로드 계약 실수). 시험 블록 안 seedAccrual(e, '2025-04-15', 8, null)·seedLedger(... branchId: null ...)·INSERT 의 VALUES ($1, NULL, ...) 세 곳."
+  - src/lib/portal/client/portalApi.ts
+  - src/lib/portal/client/portalApiDocs.ts
+  - src/lib/portal/client/types.ts
+  - src/app/[lang]/portal/shipments/page.tsx
+  - src/app/[lang]/portal/invoices/page.tsx
+  - src/app/[lang]/portal/orders/page.tsx
+  - src/lib/portal/client/portalApi.test.ts
+  - src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx
+  - src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
+  - REPORT_PGR95-PORTALV2.md
+owns_source: "클로드 조사(rebuild/pgr35-all 13f9623d). 토큰은 portalApi.ts 한 곳(getPortalAuthToken)이 정하고 portalFetch 와 portal/page.tsx 세 함수가 그것을 쓴다. 페이지 넘김은 출하·청구서·주문 세 화면 파일과 주문 도우미 fetchPortalOrders 에 있다. 옛 경로 도우미는 portalApi.ts 의 fetchPortalMe·fetchPortalSummary 와 portalApiDocs.ts 의 fetchPortalShipments·fetchPortalDeliveryNote·fetchPortalInvoices. 응답 타입은 types.ts. 이 함수들을 부르거나 경로를 단언하는 시험은 portalApi.test.ts·portal_shipments_invoices.ui.test.tsx 이고, 새 시험 파일 portal_paging.ui.test.tsx 를 만든다. 서버 쪽 definePortalRoute.ts·schemas.ts·queries.ts 는 읽기만 한다."
 tests_checked:
-  - "src/server/hr/leave/snapshot.test.ts:57-60 — snapshotValues 14개 순서. 값 그대로 통과해야 한다"
-  - "src/lib/hr/leaveAttendanceGrants.test.ts:176 — LEAVE_ATTENDANCE_EFFECTIVE_FROM 이 '9999-12-31'. 그대로"
-  - "tests/pg/pg_leave_holiday_lock.test.ts:46-62 — 주입 없는 제출은 지금처럼 캐시(cachedLeaveHolidays)를 쓴다. 기본값이 그대로라 통과"
-  - "tests/pg/pg_leave_attendance_input.test.ts:45-46·tests/pg/pg_leave_judgement_snapshot.test.ts:102-103 — readLeaveBalance 에 { effectiveFrom, holidays } 객체를 넘김. 모양 그대로라 바꾸지 않는다"
-verify: npx vitest run src/server/hr/leave/snapshot.test.ts src/server/hr/leave/grants.test.ts src/lib/hr/leaveAttendanceGrants.test.ts && npx vitest run -c vitest.pg.config.mts tests/pg/pg_leave_holiday_lock.test.ts tests/pg/pg_leave_accrual_cron.test.ts tests/pg/pg_leave_judgement_snapshot.test.ts tests/pg/pg_leave_attendance_input.test.ts tests/pg/pg_leave_accrual_closing.test.ts tests/pg/pg_leave_balance.test.ts tests/pg/pgr5_attendance_flow.test.ts tests/pg/pg_leave_request_rules.test.ts tests/pg/pg_leave_self_requests.test.ts && npx tsc --noEmit -p tsconfig.json && node scripts/harness/line-guard.mjs && node scripts/harness/error-leak-guard.mjs && npm run lint
-attempt: 2
-prior_failure:
-  - "1차: §0~§6 은 다 했지만 PGR169 가 새로 만든 tests/pg/pg_leave_accrual_closing.test.ts:23 이 writeCompanyAccruals 를 위치 인자(today, ON, okFetcher)로 불러 PG 2건 실패, owns 밖이라 커밋 없이 멈춤(옳게 멈춤 — 클로드 호출부 조사 누락)"
+  - "경로를 정확히 단언하는 포털 시험: portal_orders.ui.test.tsx:134 '/api/v2/portal/orders', :144 '/api/v2/portal/orders/ord-123'; portal_shipments_invoices.ui.test.tsx:122 '/api/v2/portal/shipments', :131 '/api/v2/portal/invoices'; portal_summary.ui.test.tsx:113-114 summary·shipments, :185 '/api/v2/portal/shipments/shp-200/delivery-note'; portal_account_ledger.ui.test.tsx:74 me, :87 ledger; portal_auth_shell.ui.test.tsx:121 me. 첫 페이지는 쿼리 없이 부르도록 설계했으므로 이 단언들은 고치지 않고 그대로 통과해야 한다. portalApi.test.ts:104·:116·:122·:125·:128 은 옛 경로·cursor 를 단언하므로 §5 대로 입력과 기대값을 함께 바꾼다. components/portal/portalComponents.test.ts:70 은 as_of 를 넣는 쪽이라 선택 필드로 바꿔도 영향 없음(verify 에 포함)"
+verify: npx tsc --noEmit -p . && npx vitest run src/lib/portal src/components/portal && npx vitest run -c vitest.ui.config.mts src/app/[lang]/portal && node scripts/harness/line-guard.mjs && node scripts/harness/firebase-ratchet.mjs && node scripts/harness/direct-fetch-ratchet.mjs && node scripts/harness/portal-auth-points.mjs && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npm run check-i18n && npm run lint
+attempt: 1
 open:
   - none
 ---
 
-# PGR172-LVSRV3 — 시험 주입 LeaveRuntime 하나로(M15)·스냅샷 열 순서 한 곳(M16)
+# PGR95-PORTALV2 — 거래처 포털 v2 토큰·페이지 넘김 전환
+
+## 확정 사실 (줄 번호는 rebuild/pgr35-all 13f9623d 기준)
+
+- 서버: src/server/portal/w4/definePortalRoute.ts:20-30 이 `Authorization: Bearer` 를 `verifyAccessToken`(Supabase 접근 토큰 jose 검증)으로 확인한다. 헤더가 없으면 401 '인증 토큰이 누락되었습니다', 검증 실패면 401.
+- 클라이언트 토큰: src/lib/portal/client/portalApi.ts:1 `import { auth } from '@/lib/firebase';`, :36-40 `getPortalAuthToken()` 이 `auth.currentUser.getIdToken()`(Firebase ID 토큰)을 돌려준다. 그래서 v2 포털 라우트가 전부 401 이다. portalFetch(:47-) 는 :58-63 에서 이 함수로 Bearer 를 붙이고, src/app/[lang]/portal/page.tsx:16·:27·:44 도 `getPortalAuthToken().catch(() => null)` 로 쓴다.
+- Supabase 토큰 함수: src/lib/v2/auth.ts:22-26 `getAccessToken(): Promise<string | null>` — 세션이 없으면 null, getSession 오류면 throw. portalApi.ts:2 가 이미 같은 모듈에서 `changePassword` 를 가져온다.
+- 목록 쿼리: src/server/portal/w4/schemas.ts:17-25 `portalListQuerySchema` = `limit`(1~100, 기본 20)·`offset`, `.strict()` — `cursor` 를 보내면 400. 목록 응답은 `{ rows, total }`(server/portal/w4/shipments.ts:31-34, invoices.ts:29-32, orders.ts:28-31, total 은 `COUNT(*)::int`). `next_cursor` 는 없다.
+- 그래서 세 화면의 '다음' 버튼은 늘 꺼져 있고(next_cursor 가 늘 undefined) 21번째 행부터 볼 수 없다:
+  - src/app/[lang]/portal/shipments/page.tsx:32-33 `nextCursor`·`cursorHistory` 상태, :40-52 `loadShipments(cursor)` 가 `?cursor=` URL 을 만들고 :46 `setNextCursor(res.next_cursor)`, :58-70 다음/이전 처리, :166-185 버튼(:170 `disabled={cursorHistory.length === 0 || loading}`, :176 `{t('페이지')} {cursorHistory.length + 1}`, :181 `disabled={!nextCursor || loading}`). 파일 196줄.
+  - src/app/[lang]/portal/invoices/page.tsx:27-28 상태, :31-43 `loadInvoices(cursor)`(:34 URL, :37 setNextCursor), :49-61 다음/이전, :122-139 버튼(:126·:131·:136). 146줄.
+  - src/app/[lang]/portal/orders/page.tsx:17-18 상태, :25-35 `loadOrders(cursor)`(:28 `fetchPortalOrders(cursor)`, :30 setNextCursor), :41-53 다음/이전, :149-166 버튼(:153·:158·:163). 173줄.
+  - 주문 도우미 portalApi.ts:138-157 `fetchPortalOrders(cursor?)` 가 :139 에서 `?cursor=` URL, :156 `return { orders, next_cursor: data?.next_cursor }`.
+- 옛 경로 도우미(화면에서 쓰는 것은 fetchPortalDeliveryNote 하나 — shipments/page.tsx:76, 나머지는 시험만 부른다): portalApi.ts:115-117 `fetchPortalMe` → '/api/portal/me', :134-136 `fetchPortalSummary` → '/api/portal/summary'; src/lib/portal/client/portalApiDocs.ts:9-12 `fetchPortalShipments(cursor?)` → '/api/portal/shipments?cursor=', :14-16 `fetchPortalDeliveryNote` → '/api/portal/shipments/${id}/delivery-note', :18-21 `fetchPortalInvoices(cursor?)` → '/api/portal/invoices?cursor='. v2 에 같은 이름의 라우트가 모두 있다(src/app/api/v2/portal/{me,summary,shipments,shipments/[id]/delivery-note,invoices}/route.ts).
+- 타입: src/lib/portal/client/types.ts:60 `PortalSummaryResponse.as_of: string`(v2 summary 응답 server/portal/w4/summary.ts:56-60 에는 as_of 가 없다; 화면 portal/page.tsx:119 는 없으면 '실시간 거래 현황입니다' 로 대체 표시), :97-100 `PortalOrdersResponse { orders; next_cursor? }`, :114-117 `PortalShipmentsResponse { shipments; next_cursor? }`, :160-163 `PortalInvoicesResponse { invoices; next_cursor? }`. :175 `PortalLedgerResponse.as_of` 는 건드리지 않는다.
+- 시험: src/lib/portal/client/portalApi.test.ts:18 `import { auth } from '@/lib/firebase'`, :21-25 firebase 흉내, :27-29 `@/lib/v2/auth` 흉내(changePassword 만), :51-67 Bearer 시험(:52-54 currentUser 설정, :64 `'Bearer valid-id-token'`, :66 초기화), :89-132 경로 시험(:104 '/api/portal/me', :115-116 `fetchPortalOrders('cur1')`→'?cursor=cur1', :121-122 `fetchPortalShipments('cur2')`, :124-125 delivery-note 옛 경로, :127-128 '/api/portal/invoices'). src/app/[lang]/portal/__tests__/portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내(토큰 'test-portal-token').
+- 줄 수 래칫: scripts/harness/line-guard.mjs 가 200줄 초과 파일 수를 기준선과 비교한다. shipments/page.tsx 가 196줄이므로 이 파일은 200줄 이하로 끝나야 한다. portalApi.ts 는 191줄.
 
 ## 할 일
 
-### 2차 시도 — 먼저 읽는다
+### §0 실패하는 시험 먼저 — 새 파일 src/app/[lang]/portal/__tests__/portal_paging.ui.test.tsx
 
-작업 트리에는 1차 시도가 고친 §0~§6 변경과 REPORT_PGR172-LVSRV3.md 가 커밋되지 않은 채 남아 있다. 그 변경을 되돌리거나 다시 쓰지 말고, 아래 §6b 한 줄만 더 고친 뒤 verify 전체를 다시 돌리고, 통과하면 한 번 커밋한다. 1차 변경이 아래 절과 다른 곳이 있으면 고치지 말고 REPORT 에 파일:줄로 적는다.
+머리말은 portal_shipments_invoices.ui.test.tsx:1-37(React·vitest·testing-library import, toBeInTheDocument 확장, LanguageContext·next/navigation·ModalPortal 흉내)을 그대로 옮기고, `fireEvent` 를 추가로 import 하며, 화면 셋(`../shipments/page`, `../invoices/page`, `../orders/page`)을 import 한다. 토큰 흉내는 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))`. 가짜 fetch 는 URL 접두어로 응답을 고르고, 각 시험에서 `total` 값만 바꾼다(행은 1개면 충분). 아래 시험이 지금 코드에서 실패하는 것을 먼저 확인하고 보고서에 적는다.
 
-### §6b `tests/pg/pg_leave_accrual_closing.test.ts:23`
+- P1 출하 total 45: 첫 호출이 정확히 `'/api/v2/portal/shipments'`. '다음' 버튼(`screen.getByText('다음')`)이 활성. 누르면 `'/api/v2/portal/shipments?limit=20&offset=20'` 로 호출되고 `'페이지 2'` 가 보인다. '이전' 을 누르면 마지막 호출이 다시 `'/api/v2/portal/shipments'`.
+- P2 출하 total 1: '다음'·'이전' 둘 다 `disabled`.
+- P3 청구서 total 21: '다음' 한 번 → `'/api/v2/portal/invoices?limit=20&offset=20'`, 그 뒤 '다음' 이 `disabled`(2쪽이 마지막).
+- P4 주문 total 41: '다음' 두 번 → 마지막 호출 `'/api/v2/portal/orders?limit=20&offset=40'`, 그 뒤 '다음' 이 `disabled`, `'페이지 3'` 이 보인다.
+- P5 P1~P4 에서 fetch 에 넘어간 모든 URL 에 `cursor=` 가 없다(`mockFetch.mock.calls.every(([u]) => !String(u).includes('cursor='))`).
+- P6 출하 화면의 fetch 호출 헤더에 `Authorization: Bearer test-portal-token` 이 있다(portalFetch 는 Headers 객체를 넘긴다 — `(init.headers as Headers).get('Authorization')`).
 
-`writeCompanyAccruals(c, env.seed.companyAId, today, ON, okFetcher)` → `writeCompanyAccruals(c, env.seed.companyAId, today, { effectiveFrom: ON, holidays: okFetcher })`. 이 파일의 다른 줄은 그대로.
+### §1 토큰 교체 — src/lib/portal/client/portalApi.ts
 
-줄 번호는 134dd3c1 기준이다. 이 레인에는 PGR169·PGR171 이 먼저 들어가 줄이 밀렸으니 반드시 줄 텍스트로 찾는다. 적지 않은 줄은 그대로 둔다.
+- :1 의 `import { auth } from '@/lib/firebase';` 를 지운다.
+- :2 를 `import { changePassword, getAccessToken } from '@/lib/v2/auth';` 로 바꾼다.
+- :36-40 `getPortalAuthToken` 본문을 `return getAccessToken().catch(() => null);` 한 줄로 바꾼다(이름·export·반환 타입 `Promise<string | null>` 유지 — portal/page.tsx:11·:16·:27·:44 가 그대로 쓴다). 세션이 없거나 세션 조회가 실패하면 null 이고, 그러면 portalFetch 는 헤더 없이 보내 서버가 401 을 준다(지금 동작과 같은 갈래).
+- 바로 아래에 페이지 URL 도우미를 둔다:
+  ```ts
+  export const PORTAL_PAGE_SIZE = 20;
+  export function portalPageUrl(base: string, page: number): string {
+    return page > 0 ? `${base}?limit=${PORTAL_PAGE_SIZE}&offset=${page * PORTAL_PAGE_SIZE}` : base;
+  }
+  ```
+  첫 페이지(0)는 쿼리 없이 부른다 — 서버 기본값이 limit 20·offset 0 이고(server/portal/w4/queries.ts:4-5), 기존 정확 경로 단언(tests_checked)이 그대로 통과한다.
 
-### §0 PGR171 보정 — 엔진 잔여 JOIN 지점 조건 되살리기
+### §2 주문 도우미 — portalApi.ts:138-157
 
-1. `tests/pg/pg_leave_balance.test.ts` 의 `it('PGR171 취소된 원장 행은 ...` 블록 안에서만 세 곳을 바꾼다(단언·기대값은 그대로).
-   - `await seedAccrual(e, '2025-04-15', 8, null);` → `await seedAccrual(e, '2025-04-15', 8, env.seed.branchAId);`
-   - 그 아래 seedLedger 의 `branchId: null, sourceType: 'LEAVE_REQUEST' });` → `branchId: env.seed.branchAId, sourceType: 'LEAVE_REQUEST' });`
-   - INSERT 의 `VALUES ($1, NULL, $2, $3, '2025-05-02', -2, 'ADJUST', 'HR_ADJUST', $4, $5, '시험 조정', now(), $6, '시험 취소')` → `VALUES ($1, $7, $2, $3, '2025-05-02', -2, 'ADJUST', 'HR_ADJUST', $4, $5, '시험 조정', now(), $6, '시험 취소')`, 그 인자 배열 끝 `env.seed.memberAId]);` → `env.seed.memberAId, env.seed.branchAId]);`
-2. `src/server/hr/leave/ledgerBalances.ts` — `       ON e.company_id = l.company_id AND e.id = l.employee_id` 줄 바로 아래에 `       AND e.branch_id IS NOT DISTINCT FROM l.branch_id` 한 줄을 되살린다(옛 라우트 글자 그대로). 다른 줄은 그대로.
+- 시그니처를 `fetchPortalOrders(page = 0): Promise<PortalOrdersResponse>` 로 바꾸고 :139 를 `const url = portalPageUrl('/api/v2/portal/orders', page);` 로 바꾼다.
+- :156 을 `return { orders, total: Number(data?.total ?? orders.length) };` 로 바꾼다. :140-155 행 매핑은 그대로 둔다.
 
-### §1 실패하는 시험 먼저
+### §3 옛 경로 도우미 v2 로
 
-1. `tests/pg/pg_leave_holiday_lock.test.ts` — 파일 마지막 줄 `});`(describe 닫기) 바로 위에 아래 블록을 넣는다.
+- portalApi.ts:116 '/api/portal/me' → '/api/v2/portal/me'. :135 '/api/portal/summary' → '/api/v2/portal/summary'.
+- portalApiDocs.ts:9-12 → `fetchPortalShipments(page = 0)` 가 `portalFetch<PortalShipmentsResponse>(portalPageUrl('/api/v2/portal/shipments', page))`. :14-16 경로를 `/api/v2/portal/shipments/${encodeURIComponent(id)}/delivery-note` 로. :18-21 → `fetchPortalInvoices(page = 0)` 가 `portalPageUrl('/api/v2/portal/invoices', page)`. `portalPageUrl` 은 :1 의 `./portalApi` import 에 추가한다. :23-30 ledger 는 그대로.
 
-```ts
-  it('PGR172 제출 판정도 LeaveRuntime 주입을 받는다(완성점검 M15) — 캐시가 비어도 주입한 공휴일로 통과, 네트워크 0번', async () => {
-    process.env.DATA_GO_KR_HOLIDAY_KEY = 'test-key';
-    const net = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network'));
-    const fake = vi.fn(async (y: number) => ({ success: true, holidays: [{ date: `${y}-01-01`, isHoliday: true }] }));
-    const id = await submitted();
-    await expect(inRequest(env, (c) => afterLeaveTransition(c, env.seed.companyAId, id, 'SUBMITTED', { holidays: fake })))
-      .resolves.toBeUndefined();
-    expect(fake).toHaveBeenCalled();
-    expect(net).not.toHaveBeenCalled();
-  });
-```
+### §4 타입 — src/lib/portal/client/types.ts
 
-2. `src/server/hr/leave/snapshot.test.ts` — `./snapshot` import 줄에 `SNAPSHOT_COLS` 를 더한다(있는 이름은 그대로). 파일 맨 끝에 아래 블록을 붙인다.
+- :60 `as_of: string;` → `as_of?: string;`
+- :99, :116, :162 의 `next_cursor?: string;` 을 각각 `total?: number;` 로 바꾼다. 응답 본문 필드(orders/shipments/invoices)는 그대로.
 
-```ts
-describe('PGR172 스냅샷 열 이름과 값 순서는 한 곳(완성점검 M16)', () => {
-  it('SNAPSHOT_COLS 는 0074 열 14개를 snapshotValues 와 같은 순서로 적는다', () => {
-    expect(SNAPSHOT_COLS).toBe('basis, grant_date, expire_date, granted_hours, status, reason, period_start, scheduled_days, '
-      + 'excluded_days, attended_days, perfect_months, absent_dates, flags, effective_from');
-  });
-});
-```
+### §5 세 화면 — 같은 모양으로 바꾼다
 
-고치기 전에는 1번이 503 LEAVE_HOLIDAYS_UNAVAILABLE 로, 2번이 import 에서 실패해야 한다.
+각 화면에서:
+- `nextCursor`·`cursorHistory` 상태 두 줄을 `const [page, setPage] = useState(0);` `const [total, setTotal] = useState(0);` 로 바꾼다.
+- 불러오기 함수의 인자를 `(nextPage: number)` 로 바꾸고, 출하·청구서는 URL 을 `portalPageUrl('/api/v2/portal/shipments', nextPage)`(청구서는 '/api/v2/portal/invoices') 로 만든다. 응답 타입 제네릭의 `next_cursor?: string` 을 `total?: number` 로 바꾸고, `setNextCursor(...)` 를 `setTotal(Number(res.total ?? 0)); setPage(nextPage);` 로 바꾼다. 주문은 `fetchPortalOrders(nextPage)` 의 `res.total` 을 같은 식으로 쓴다. 실패(catch) 시에는 지금처럼 목록을 비우고 `setTotal(0)` 도 한다.
+- 첫 로드 `useEffect` 는 `loadX(0)`.
+- 다음/이전 처리: `const handleNextPage = () => { if ((page + 1) * PORTAL_PAGE_SIZE < total) loadX(page + 1); };` `const handlePrevPage = () => { if (page > 0) loadX(page - 1); };`
+- 버튼: 이전 `disabled={page === 0 || loading}`, 다음 `disabled={(page + 1) * PORTAL_PAGE_SIZE >= total || loading}`, 표시 `{t('페이지')} {page + 1}`. 버튼 문구·클래스·마크업은 그대로.
+- `PORTAL_PAGE_SIZE`·`portalPageUrl` 은 `@/lib/portal/client/portalApi` 에서 import 한다(shipments/page.tsx:7 의 기존 import 줄에 추가).
+- 위치: shipments/page.tsx :32-33·:40-52·:54-56·:58-70·:170·:176·:181, invoices/page.tsx :27-28·:31-43·:45-47·:49-61·:126·:131·:136, orders/page.tsx :17-18·:25-35·:37-39·:41-53·:153·:158·:163.
+- 출하 화면은 200줄 이하로 끝나야 한다. 새 줄 수는 보고서에 세 파일 모두 적는다.
 
-### §2 M15 — `src/server/hr/leave/balance.ts`
+### §6 기존 시험 입력 맞추기
 
-`/** 시험만 바꾼다: 시행일(기본 = 회사 started_on, settings.ts judgementStart)과 공휴일 조회 */` 와 그 아래 `export interface JudgeOptions { effectiveFrom?: string; holidays?: HolidayFetcher }` 두 줄을 아래 두 줄로 바꾼다.
+- portalApi.test.ts: :18 firebase import 와 :21-25 firebase 흉내를 지우고, :27-29 흉내를 `{ changePassword: vi.fn().mockResolvedValue(undefined), getAccessToken: vi.fn().mockResolvedValue(null) }` 로 바꾼다. :19 import 에 `getAccessToken` 을 추가한다.
+- :51-67 Bearer 시험: :52-54 를 `vi.mocked(getAccessToken).mockResolvedValueOnce('valid-id-token');` 로, :66 의 초기화 줄을 지운다. :64 의 `toBe('Bearer valid-id-token')` 단언은 그대로 둔다.
+- 같은 describe 안에 시험 둘 추가: (a) `getAccessToken` 이 `mockRejectedValueOnce(new Error('boom'))` 일 때 `fetchPortalSummary()` 가 fetch 를 1번 부르고 헤더 `Authorization` 이 `null`. (b) `fetchPortalOrders(2)` 가 `'/api/v2/portal/orders?limit=20&offset=40'` 을 부르고, 응답 `{ rows: [], total: 41 }` 이면 반환값 `total` 이 41.
+- :104 기대값 → '/api/v2/portal/me'. :115-116 → `fetchPortalOrders(1)` 과 '/api/v2/portal/orders?limit=20&offset=20'. :121-122 → `fetchPortalShipments(2)` 와 '/api/v2/portal/shipments?limit=20&offset=40'. :125 → '/api/v2/portal/shipments/shp123/delivery-note'. :128 → '/api/v2/portal/invoices'.
+- portal_shipments_invoices.ui.test.tsx:39-45 firebase 흉내를 `vi.mock('@/lib/v2/auth', () => ({ getAccessToken: vi.fn().mockResolvedValue('test-portal-token'), changePassword: vi.fn() }))` 로 바꾼다. :122·:131 단언은 그대로.
 
-```ts
-/** 연차 계산 주입은 이 모양 하나(완성점검 M15): 시행일(기본 = 회사 started_on, settings.ts judgementStart)과 공휴일 조회. 시험만 바꾼다 */
-export interface LeaveRuntime { effectiveFrom?: string; holidays?: HolidayFetcher }
-```
+### §7 보고서·커밋
 
-readLeaveBalance 서명의 `opts: JudgeOptions = {},` 를 `opts: LeaveRuntime = {},` 로 바꾼다. 다른 줄은 그대로.
-
-### §3 M15 — `src/server/hr/leave/accrual.ts`
-
-- import 에 `import type { LeaveRuntime } from './balance';` 를 `./attendanceInput` import 줄 바로 위에 더한다. `./attendanceInput` import 줄의 `type HolidayFetcher, ` 는 더 쓰이지 않으면 지운다(tsc·lint 가 판정).
-- writeCompanyAccruals 서명의 `  effectiveFrom?: string,` 와 `  holidays: HolidayFetcher = fetchKoreanHolidays,` 두 줄을 `  rt: LeaveRuntime = {},` 한 줄로 바꾼다.
-- 그 함수 안 `const eff = effectiveFrom ?? judgementStart(settings);` → `const eff = rt.effectiveFrom ?? judgementStart(settings);`
-- `const fetchYear = memoHolidays(holidays);` → `const fetchYear = memoHolidays(rt.holidays ?? fetchKoreanHolidays);`
-- 선언 위 주석의 `effectiveFrom(기본 = 회사 started_on)·holidays 는 시험만 바꾼다` 를 `rt(LeaveRuntime: effectiveFrom 기본 = 회사 started_on, holidays 기본 = fetchKoreanHolidays)는 시험만 바꾼다` 로 바꾼다.
-- runLeaveAccrual 서명의 `  effectiveFrom?: string,` 와 `  holidays: HolidayFetcher = fetchKoreanHolidays,` 두 줄을 `  rt: LeaveRuntime = {},` 한 줄로 바꾼다.
-- `const fetchYear = await prefetchLeaveHolidays(today, holidays);` → `const fetchYear = await prefetchLeaveHolidays(today, rt.holidays ?? fetchKoreanHolidays);`
-- `(client) => writeCompanyAccruals(client, route.company_id, today, effectiveFrom, fetchYear));` → `(client) => writeCompanyAccruals(client, route.company_id, today, { effectiveFrom: rt.effectiveFrom, holidays: fetchYear }));`
-
-### §4 M15 — `src/server/hr/leave/requestRules.ts`
-
-- `import { type BucketBalance, readLeaveBalance } from './balance';` → `import { type BucketBalance, type LeaveRuntime, readLeaveBalance } from './balance';`
-- `const insufficient = () => ...` 줄 바로 아래에 한 줄: `const LIVE: LeaveRuntime = { holidays: cachedLeaveHolidays };`
-- bucketFor 서명 끝 `bucket: Bucket): Promise<BucketBalance> {` → `bucket: Bucket, rt: LeaveRuntime): Promise<BucketBalance> {`, 그 안 `todayKst(), { holidays: cachedLeaveHolidays });` → `todayKst(), rt);`
-- assertSubmittable 서명 `req: LeaveRow): Promise<void> {` → `req: LeaveRow, rt: LeaveRuntime = LIVE): Promise<void> {`, 그 안 `bucketFor(client, companyId, req, bucket);` → `bucketFor(client, companyId, req, bucket, rt);`
-- applyApproval 도 같은 두 가지(서명에 `rt: LeaveRuntime = LIVE`, bucketFor 에 `rt`).
-- afterLeaveTransition 서명 `id: string, to: string): Promise<void> {` → `id: string, to: string, rt: LeaveRuntime = LIVE): Promise<void> {`, 그 안 `await assertSubmittable(client, companyId, req);` → `await assertSubmittable(client, companyId, req, rt);`, `else await applyApproval(client, companyId, req);` → `else await applyApproval(client, companyId, req, rt);`
-- 운영 호출부(hr_approval_hr2.ts:44, me/leave-requests/route.ts:32)는 바꾸지 않는다 — 기본값 LIVE 가 지금과 같다.
-
-### §5 M15 — 시험 호출 줄 (단언·기대값은 그대로, 인자 모양만)
-
-- `tests/pg/pg_leave_accrual_cron.test.ts:29` `writeCompanyAccruals(c, env.seed.companyAId, today, eff)` → `writeCompanyAccruals(c, env.seed.companyAId, today, { effectiveFrom: eff })`
-- `:71` `writeCompanyAccruals(c, env.seed.companyBId, '2026-01-01', ON)` → `writeCompanyAccruals(c, env.seed.companyBId, '2026-01-01', { effectiveFrom: ON })`
-- `:123` `writeCompanyAccruals(c, env.seed.companyBId, '2026-02-01', ON)` → `writeCompanyAccruals(c, env.seed.companyBId, '2026-02-01', { effectiveFrom: ON })`
-- `:132` `runLeaveAccrual('2026-02-05', ON)` → `runLeaveAccrual('2026-02-05', { effectiveFrom: ON })`
-- `tests/pg/pg_leave_holiday_lock.test.ts:75` `runLeaveAccrual('2025-04-16', '2000-01-01', fake)` → `runLeaveAccrual('2025-04-16', { effectiveFrom: '2000-01-01', holidays: fake })`
-- `tests/pg/pg_leave_judgement_snapshot.test.ts:32` `writeCompanyAccruals(c, env.seed.companyAId, today, eff, holidays)` → `writeCompanyAccruals(c, env.seed.companyAId, today, { effectiveFrom: eff, holidays })`
-- `:126` `writeCompanyAccruals(c, B, '2025-04-16', ON, okFetcher)` → `writeCompanyAccruals(c, B, '2025-04-16', { effectiveFrom: ON, holidays: okFetcher })`
-
-### §6 M16 — `src/server/hr/leave/snapshot.ts`·`accrual.ts`
-
-snapshot.ts 의 `/** INSERT·UPDATE 값 14개(열 순서는 accrual.ts COLS) */` 와 snapshotValues 함수 전체(4줄)를 아래로 바꾼다.
-
-```ts
-/** 판정 스냅샷 열 14개(0074) — INSERT·UPDATE 의 열 이름과 값 순서를 이 목록 하나에서 만든다(완성점검 M16) */
-const SNAPSHOT_KEYS = ['basis', 'grant_date', 'expire_date', 'granted_hours', 'status', 'reason', 'period_start', 'scheduled_days',
-  'excluded_days', 'attended_days', 'perfect_months', 'absent_dates', 'flags', 'effective_from'] as const satisfies readonly (keyof SnapshotRow)[];
-export const SNAPSHOT_COLS = SNAPSHOT_KEYS.join(', ');
-export function snapshotValues(s: SnapshotRow): unknown[] {
-  return SNAPSHOT_KEYS.map((k) => s[k]);
-}
-```
-
-accrual.ts:
-- `/** 판정 스냅샷 열 14개(0074). 값 순서는 snapshot.ts snapshotValues 와 같다 */` 주석과 `const COLS = ...` 두 줄(모두 3줄)을 지운다.
-- `./snapshot` import 에 `SNAPSHOT_COLS` 를 더한다.
-- INSERT_CHECK 와 FINALIZE 의 `${COLS}` 를 `${SNAPSHOT_COLS}` 로 바꾼다(두 곳).
-- `const ATTENDANCE_RULE_OFF = '9999-12-31';` → `const ATTENDANCE_RULE_OFF = LEAVE_ATTENDANCE_EFFECTIVE_FROM;` 그리고 `import type { AttendanceInput } from '@/lib/hr/leaveAttendanceRate';` 를 `import { type AttendanceInput, LEAVE_ATTENDANCE_EFFECTIVE_FROM } from '@/lib/hr/leaveAttendanceRate';` 로 바꾼다.
-
-### §7 REPORT
-
-`REPORT_PGR172-LVSRV3.md` 에 바꾼 파일·줄, verify 각 명령 결과(시험 수), 아래 표를 적는다.
-
-| 남은 것 | 파일:줄 | 기다리는 일 |
-|---|---|---|
-| saveLeaveSettings 의 startedOn 은 시작일 값이라 LeaveRuntime 에 넣지 않았다 | src/server/hr/leave/saveSettings.ts:32-33 | 없음(뜻이 다름) |
-
-## 허용
-
-- §3 의 `type HolidayFetcher` import 정리(쓰이지 않을 때만).
-- `satisfies` 가 이 저장소 TypeScript 에서 오류면 `as const` 만 남기고 바로 아래에 `const _keysCheck: readonly (keyof SnapshotRow)[] = SNAPSHOT_KEYS;` 한 줄을 둔다(다른 해결 금지).
-- 커밋은 verify 가 모두 통과한 뒤 한 번:
-
-git commit -m "refactor(hr): PGR172 연차 서버 정리 3 — 시험 주입 LeaveRuntime 하나로·제출 판정 주입(M15)·스냅샷 열 순서 한 곳·9999-12-31 상수(M16)·엔진 잔여 지점 조건 보정"
+REPORT_PGR95-PORTALV2.md 에: §0 시험이 바꾸기 전 실패한 출력 요약, 바꾼 파일과 줄 수(세 화면·portalApi.ts), verify 각 명령 결과. 그다음 바뀐 파일 전부와 보고서를 한 커밋으로 `git commit -m "PGR95-PORTALV2: 포털 Supabase 토큰·limit/offset 페이지 넘김·옛 경로 도우미 v2 전환"`.
 
 ## 금지
 
-- §0·§1·§5·§6b 밖의 시험 수정, 기존 단언·기대값 변경, skip, timeout 변경.
-- ledgerBalances.ts 의 §0 한 줄 외 변경(JOIN 조건을 다시 빼서 시험을 통과시키는 것 금지).
-- 운영 호출부 변경: src/app/api/v2/cron/leave-accrual/route.ts:13, hr_approval_hr2.ts:44, src/app/api/v2/hr/me/leave-requests/route.ts:32, 잔여 라우트 2곳.
-- snapshotRow·holdUntilClosed·판정 로직, 기본 공휴일 동작(운영은 cachedLeaveHolidays·fetchKoreanHolidays 그대로) 변경.
-- saveSettings.ts·settings.ts·grants.ts·leaveAttendanceRate.ts·마이그레이션·components·hooks·src/services/leave 수정.
-- `--no-verify`, `--force`, push.
+- portalApi.ts:95-106 `portalLogin`·`portalLogout`(옛 /api/portal/auth/*) 를 고치거나 지우지 마라 — 이 계약 범위 밖이다. portalApi.test.ts:36-50·:69-87·:95-96 의 login/logout 시험도 그대로 둔다.
+- 어떤 시험의 단언도 지우거나 느슨하게(toBeDefined·expect.anything 으로 경로 대체·skip) 바꾸지 마라. §6 에 적은 입력·기대값 변경만 허용한다. portal_orders.ui.test.tsx·portal_summary.ui.test.tsx·portal_account_ledger.ui.test.tsx·portal_auth_shell*.ui.test.tsx 는 수정하지 마라(src/app/[lang]/portal/__tests__/portal_orders.ui.test.tsx:134).
+- getPortalAuthToken 이 Firebase 토큰을 대신 돌려주는 대체 경로(firebase 가 있으면 그것을 쓰는 분기)를 만들지 마라 — v2 서버는 Firebase 토큰을 받지 않는다(src/server/portal/w4/definePortalRoute.ts:26-30).
+- 서버 파일(src/server/portal/**, src/app/api/v2/portal/**)과 portalListQuerySchema 를 고쳐 cursor 를 받게 하지 마라(src/server/portal/w4/schemas.ts:17).
+- shipments/page.tsx 가 200줄을 넘게 하지 마라. 줄을 줄이려고 기존 기능(배송 확인서 모달, 상태 표시, 빈 목록 문구)을 지우지 마라(src/app/[lang]/portal/shipments/page.tsx:72).
+- src/lib/v2/auth.ts 를 고치지 마라(src/lib/v2/auth.ts:22).
+- 백그라운드 실행·push·배포 금지. 하네스·시험은 포그라운드로만(PLAN.md:1).
