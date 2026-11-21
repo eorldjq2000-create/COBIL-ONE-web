@@ -77,5 +77,5 @@ git commit -m "fix(backup): PGR180-BKSCOPE2 백업 범위를 app·public+pgcrypt
 - 1차 변경을 되돌리거나 다르게 다시 쓰지 않는다. databaseSafety.ts·scheduled-jobs.yml·backup.md 는 이번에 고치지 않는다(owns 에 있는 것은 1차 미커밋 변경을 커밋에 넣기 위해서다).
 - tests/pg/backup_restore_safety.test.ts·tests/pg/backup_restore.test.ts·tests/pg/w4_z_backup.test.ts·src/server/backup/*.unit.test.ts 를 고치지 않는다. pgr180_backup_scope.test.ts 의 (a)~(f) 를 고치지 않는다. 시험이 실패하면 단언을 바꾸지 말고 실패 줄을 REPORT 에 적고 멈춘다.
 - BACKUP_EXTENSIONS 에서 pgcrypto 를 빼거나, `--extension` 인자를 통째로 없애지 않는다(운영 덤프에서 pgcrypto 가 빠져 app.uuidv7() 가 깨진다).
-- pg_dump 에 `--exclude-schema`·`-t`·`--strict-names` 를 쓰지 않는다. runPgRestore 인자를 바꾸지 않는다.
+- pg_dump 에 `--exclude-schema`·`-t`·`--strict-names` 를 쓰지 않는다. runPgRestore 인자(src/server/backup/pgCommand.ts:67 근처 `['--dbname', ...]` 줄)를 바꾸지 않는다. 호출부 src/server/backup/backupService.ts:36 은 고치지 않는다.
 - 운영 DB·.env·A:/lanes/_secrets 에 접속하거나 읽지 않는다. --no-verify·--force 를 쓰지 않는다.
