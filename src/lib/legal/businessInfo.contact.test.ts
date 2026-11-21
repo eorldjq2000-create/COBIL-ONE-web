@@ -29,6 +29,7 @@ const FILES = [
   'src/components/QuotationTemplate.tsx',
   'src/components/billing/PaymentConfirmationDoc.tsx',
   'src/components/FAQChatbot.tsx',
+  'apps/admin/src/components/FAQChatbot.tsx',
   'src/components/landing-v2/sections/FinalCtaFooter.tsx',
   'src/components/seo/JsonLd.tsx',
   'src/lib/seo/jsonld.ts',

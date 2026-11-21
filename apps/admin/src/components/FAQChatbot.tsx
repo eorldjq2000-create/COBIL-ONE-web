@@ -65,7 +65,7 @@ export default function FAQChatbot() {
           { 
             id: Date.now().toString(), 
             type: "bot", 
-            text: "죄송합니다, 입력하신 내용에 대한 답변을 찾지 못했어요. 😢 더 자세한 문의는 고객센터 이메일(eorldjq2000@gmail.com)로 연락해 주시면 빠르게 도와드리겠습니다!" 
+            text: "죄송합니다, 입력하신 내용에 대한 답변을 찾지 못했어요. 😢 더 자세한 문의는 고객센터 이메일(codingbuilder@cobil.kr)로 연락해 주시면 빠르게 도와드리겠습니다!" 
           }
         ]);
       }
