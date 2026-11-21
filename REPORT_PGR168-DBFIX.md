@@ -27,3 +27,11 @@
 - `node scripts/harness/secret-guard.mjs`: 통과 (`미허용 시크릿 발견 건수: 0`)
 - `node scripts/harness/test-collection-guard.mjs`: 통과 (`미수집 4개(기준선 4개)`)
 - `npm run lint`: 통과 (`errors=0 warnings=217 max=220`)
+
+## 3. 클로드 검수 (11-22)
+- 위 cx1_migrate_lock 실패는 공유 WSL Postgres 에 다른 레인 잠금이 있던 때의 결과다. land verify 재실행 PASS, 전체 하네스 `pg` 게이트(cx1 포함) PASS(1406.5s).
+- 전체 하네스(메인, d03fe012): 18/22. 실패 4개는 이번 diff 밖 — i18n 누락 키 2개(PGR166 휴가 모달, 기준 커밋 4857719c), ui `staffPermissionsV2` 1건, build 는 레인 node_modules 정션에서 Turbopack 이 `next` 를 못 찾음(환경), api-smoke 는 build 실패로 미실행. pgr35-all 병합 뒤 그쪽 하네스로 다시 본다.
+- 지운 단언: `pgr2d_signal.test.ts:89` 한 줄(사양 변경, 계약 허용). 새 단언 +29, 사라진 시험 0, skip 0, BOM 0.
+- 로컬 검수 [높] 4건은 오판: 범위(134dd3c1..HEAD)를 보정 계약(owns 1개)만으로 읽음 — 1·2차 owns(9270a453)에 변경 파일 전부 포함. 안티 검수 합격, 노트북 클로드 2대는 HOST_BUSY.
+- 원래 [높] ①(0041 정책 42501)은 클로드 오판이었다: 1차 시험 (g) 에서 app USAGE 없이 0041 정책 조회 성공. 운영 Realtime 정책은 정상, 0075 에 래퍼 없음.
+- 운영 적용 시 0075 는 uuidv7 재정의 + pgcrypto public→extensions 이동만 한다(운영 postgres 가 앞서 extensions→public 이동을 했으므로 권한 있음).
