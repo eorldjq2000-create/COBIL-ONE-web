@@ -11,7 +11,7 @@ import { readLeaveEmployees, withCompanyWide } from './employees';
 import { employeeGrants, employeeJudgements } from './grants';
 import { prefetchLeaveHolidays } from './holidays';
 import { judgementStart, readLeaveSettings } from './settings';
-import { type PendingLeave, snapshotRow, snapshotValues } from './snapshot';
+import { holdUntilClosed, type PendingLeave, snapshotRow, snapshotValues } from './snapshot';
 
 /** 출근율 판정이 꺼져 있다는 시행일 값(leaveAttendanceRate.ts:7). 이 동안 부여하면 결근자에게 법보다 더 주므로 쓰지 않는다(SPEC §0) */
 const ATTENDANCE_RULE_OFF = '9999-12-31';
@@ -54,6 +54,8 @@ const FINALIZE = `UPDATE app.leave_entitlement_check SET (${COLS})
 const PENDING = `SELECT to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on
   FROM app.leave_request WHERE company_id = $1 AND employee_id = $2 AND status = 'SUBMITTED' AND cancelled_at IS NULL
     AND starts_on < $4::date AND ends_on >= $3::date`;
+/** 근태·급여 마감 월(0076 app.leave_closed_months, 다른 지점 행 포함) */
+const CLOSED_MONTHS = 'SELECT app.leave_closed_months() AS ym';
 
 /** 한 실행 안에서 해마다 공휴일을 한 번만 묻는다 */
 function memoHolidays(fetcher: HolidayFetcher): HolidayFetcher {
@@ -87,6 +89,7 @@ export async function writeCompanyAccruals(
   // ponytail: 회사 하나를 한 트랜잭션으로 돈다. 직원이 수천 명이면 직원 단위로 나눈다(SPEC §11)
   // ponytail: 판정 대상 직원마다 26개월 근태를 매일 다시 읽는다. 느려지면 PROVISIONAL 부여가 있는 직원만 읽는다
   await withCompanyWide(client, async () => {
+    const closedMonths = new Set((await client.query<{ ym: string }>(CLOSED_MONTHS)).rows.map((r) => r.ym));
     for (const emp of await readLeaveEmployees(client, companyId, { statuses: ['ACTIVE', 'LEAVE'] })) {
       if (emp.status === 'ACTIVE' && emp.last_day !== null && emp.last_day < today) {
         result.expired_active += 1;
@@ -102,7 +105,7 @@ export async function writeCompanyAccruals(
       const attendance = { input: att?.input ?? NO_ATTENDANCE, today, effectiveFrom: eff };
       for (const j of employeeJudgements(emp, settings.mode, today, attendance)) {
         const policyId = j.source.bucket === 'MONTHLY' ? monthly : annual;
-        const row = snapshotRow(j, today, eff, att?.flags ?? [], pending);
+        const row = holdUntilClosed(snapshotRow(j, today, eff, att?.flags ?? [], pending), j.judged, closedMonths);
         const values = snapshotValues(row);
         const ins = await client.query<{ id: string }>(INSERT_CHECK, [companyId, emp.branch_id, emp.id, policyId, ...values]);
         const checkId = ins.rows[0]?.id;

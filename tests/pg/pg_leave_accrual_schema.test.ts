@@ -140,7 +140,7 @@ describe('PGR151 연차 발생 스키마 0073', () => {
     await ledger(s, { units: '8', type: 'ACCRUAL', source: crypto.randomUUID(), sourceType: 'ENTITLEMENT_CHECK' });
   });
 
-  it('실행 주체 표: 자기 회사 upsert 는 되고 다른 회사 id INSERT 는 42501, 다른 회사 사용자도 읽는다(select using true)', async () => {
+  it('실행 주체 표: 자기 회사 upsert 는 되고 다른 회사 id INSERT 는 42501, 다른 회사 요청은 못 읽고 요청 컨텍스트 없는 연결(크론)만 모두 읽는다(PGR169 M5)', async () => {
     const upsert = `INSERT INTO app.leave_accrual_route (company_id, actor_member_id) VALUES ($1, $2)
       ON CONFLICT (company_id) DO UPDATE SET actor_member_id = excluded.actor_member_id, updated_at = clock_timestamp()`;
     await asA(c => c.query(upsert, [env.seed.companyAId, env.seed.memberAId]));
@@ -149,7 +149,10 @@ describe('PGR151 연차 발생 스키마 0073', () => {
       [env.seed.companyBId, env.seed.memberAId]))).rejects.toMatchObject({ code: '42501' });
     const read = await withRequest({ user_id: env.seed.userBId, companyId: env.seed.companyBId },
       c => c.query('SELECT company_id FROM app.leave_accrual_route'));
-    expect(read.rows.map(r => r.company_id)).toEqual([env.seed.companyAId]);
+    expect(read.rows).toEqual([]);
+    expect((await asA(c => c.query('SELECT company_id FROM app.leave_accrual_route'))).rows.map(r => r.company_id)).toEqual([env.seed.companyAId]);
+    const cron = await getPool().query('SELECT company_id FROM app.leave_accrual_route');
+    expect(cron.rows.map(r => r.company_id)).toEqual([env.seed.companyAId]);
   });
 
   it('새 표 두 개는 FORCE RLS 이고 PUBLIC 은 leave_period_closed 를 실행할 수 없다', async () => {
