@@ -27,6 +27,7 @@ export interface ResourceDef {
     row: Record<string, any>
   ) => Promise<Record<string, any>> | Record<string, any>;
   selfMemberColumn?: string; // 범용 생성 때 이 열을 요청자 회원 id(ctx.memberId)로 덮어씀(PGR138)
+  createBlocked?: string; // 있으면 범용 생성(POST)을 인증 전에 405 CREATE_NOT_ALLOWED 와 이 문구로 막는다 — 전용 경로만(PGR165)
   beforeTransitionTx?: (ctx: BeforeTxContext, id: string) => Promise<void>; // 범용 전이 트랜잭션 전, 잠금 밖(외부 조회 데우기, PGR164)
   afterTransition?: (ctx: RouteContext, row: Record<string, any>, from: string, to: string) => Promise<void>; // 범용 전이 UPDATE 성공 뒤 같은 트랜잭션(PGR158)
   beforeCancel?: (ctx: RouteContext, id: string) => Promise<void>; // 범용 취소 UPDATE 앞, 같은 트랜잭션(PGR158)

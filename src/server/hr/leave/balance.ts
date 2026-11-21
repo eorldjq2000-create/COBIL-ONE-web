@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import { isJudgedGrant } from '@/lib/hr/leaveAttendanceGrants';
 import type { LeaveBucket, LeaveMode } from '@/lib/hr/leaveEntitlement';
-import { isRequestableLeaveType, normalizeLeaveType } from '@/lib/hr/leaveTypes';
+import { policyBlock, type RequestablePolicy } from '@/lib/hr/leaveRequestRules';
 import { HttpError } from '@/server/http/errors';
 import { attendanceRange, type HolidayFetcher, readEmployeeAttendance } from './attendanceInput';
 import { type LastDaySource, readLeaveEmployees, withCompanyWide } from './employees';
@@ -172,17 +172,14 @@ export async function readRequestablePolicies(
   asOf: string,
   mode: LeaveMode,
 ): Promise<PolicyView[]> {
-  const { rows } = await client.query<PolicyView>(
-    `SELECT p.id, p.code, p.name, p.accrual_rule->>'accrual' AS accrual
+  const { rows } = await client.query<PolicyView & RequestablePolicy & { employee_branch_id: string | null }>(
+    `SELECT p.id, p.code, p.name, p.accrual_rule->>'accrual' AS accrual, to_char(p.valid_from, 'YYYY-MM-DD') AS valid_from,
+       to_char(p.valid_to, 'YYYY-MM-DD') AS valid_to, p.branch_id, e.branch_id AS employee_branch_id
      FROM app.leave_policy p JOIN app.employee e ON e.company_id = p.company_id AND e.id = $2
-     WHERE p.company_id = $1 AND p.cancelled_at IS NULL AND p.valid_from <= $3::date
-       AND (p.valid_to IS NULL OR p.valid_to >= $3::date) AND (p.branch_id IS NULL OR p.branch_id = e.branch_id)
+     WHERE p.company_id = $1 AND p.cancelled_at IS NULL
      ORDER BY p.code, p.id`,
-    [companyId, employeeId, asOf],
+    [companyId, employeeId],
   );
-  return rows.filter((r) => {
-    if (mode === 'OFF' && (r.accrual === 'STATUTORY_ANNUAL' || r.accrual === 'STATUTORY_MONTHLY')) return false;
-    const norm = normalizeLeaveType(r.code);
-    return norm === null || isRequestableLeaveType(r.code);
-  });
+  return rows.filter((r) => policyBlock(r, { from: asOf, to: asOf }, mode, r.employee_branch_id) === null)
+    .map(({ id, code, name, accrual }) => ({ id, code, name, accrual }));
 }

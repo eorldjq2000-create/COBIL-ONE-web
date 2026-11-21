@@ -21,10 +21,7 @@ export const leaveRequestsResource: ResourceDef = {
   table: 'leave_request',
   resourceType: 'leave_request',
   createSchema: leaveRequestCreate,
-  updateSchema: leaveRequestCreate
-    .pick({ starts_on: true, ends_on: true, units: true })
-    .partial()
-    .strict(),
+  createBlocked: '휴가는 직원 본인이 신청합니다. 이미 쓴 휴가는 조정으로 넣습니다', // D3·PGR165 — 본인 신청은 /api/v2/hr/me/leave-requests
   listColumns: [
     'document_no',
     'employee_id',
