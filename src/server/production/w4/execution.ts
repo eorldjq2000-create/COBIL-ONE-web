@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { HttpError } from '@/server/http/errors';
 import { quantity, SCALE } from '@/server/engines/mrp/calcNumeric';
 import { uuid, version, date, assertOpenPeriod, conflict, lockRow, permission,
-  unavailable, type Context } from './schema';
+  type Context } from './schema';
 
 export const completeSchema = z.object({ row_version: version, completed_on: date }).strict();
 
@@ -42,6 +42,31 @@ export async function completeProduction(ctx: Context & { input: z.infer<typeof 
   if (outputs.some((row) => row.branch_id !== (ctx.branchId ?? null))) conflict('OUTPUT_SCOPE_MISMATCH');
   if (outputs.some((row) => row.output_type === 'PRODUCT' && row.item_id !== order.item_id)) conflict('OUTPUT_ITEM_MISMATCH');
   if (!outputs.length) conflict('OUTPUT_REQUIRED');
-  // No ledger writes are attempted until I/F/C provide snapshot + posting services on this client.
-  unavailable('PRODUCTION_POSTING_NOT_INTEGRATED');
+
+  const bomRes = await ctx.client.query<{ yield_rate: string }>(
+    `SELECT yield_rate::text FROM app.bom WHERE company_id=$1 AND id=$2`,
+    [ctx.companyId, order.bom_id]
+  );
+  const yieldRate = bomRes.rows[0]?.yield_rate ?? '1';
+  const sumBy = (type: string) =>
+    outputs.filter((r) => r.output_type === type).reduce((acc, r) => acc + quantity(String(r.quantity)), BigInt(0));
+  const fmt = (v: bigint) =>
+    v % SCALE === BigInt(0)
+      ? (v / SCALE).toString()
+      : `${v / SCALE}.${(v % SCALE).toString().padStart(6, '0').replace(/0+$/, '')}`;
+  validateCompletion({
+    planned: order.planned_quantity,
+    yield_rate: yieldRate,
+    good: fmt(sumBy('PRODUCT')),
+    scrap: fmt(sumBy('SCRAP')),
+  });
+
+  const updated = await ctx.client.query(
+    `UPDATE app.production_order
+     SET status = 'COMPLETED', updated_by = $3, updated_at = clock_timestamp(), row_version = row_version + 1
+     WHERE company_id = $1 AND id = $2
+     RETURNING id, status, row_version::text`,
+    [ctx.companyId, id.data, ctx.memberId]
+  );
+  return updated.rows[0];
 }

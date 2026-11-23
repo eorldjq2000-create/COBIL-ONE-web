@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { vatOf } from "@/lib/sales/orderAmounts";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
@@ -62,25 +61,22 @@ export function useTaxFinance() {
     setIsSubmitting(true);
     try {
       const sup = Number(supplyAmount);
-      const tax = vatOf(sup);
       const dateStr = toKstDateString();
       let resolvedClientId: string | undefined = undefined;
       let resolvedClientName = client.trim();
 
-      if (invoiceType === '매입') {
-        const matched = clients.find((c) => c.id === client.trim() || c.client_name === client.trim());
-        if (matched) {
-          resolvedClientId = matched.id;
-          resolvedClientName = matched.client_name;
-        } else {
-          try {
-            const snap = await getDoc(doc(db, "Companies", appUser.company_code, "Clients", client.trim()));
-            if (snap.exists()) {
-              resolvedClientId = snap.id;
-              resolvedClientName = snap.data()?.client_name || client.trim();
-            }
-          } catch {}
-        }
+      const matched = clients.find((c) => c.id === client.trim() || c.client_name === client.trim());
+      if (matched) {
+        resolvedClientId = matched.id;
+        resolvedClientName = matched.client_name;
+      } else if (invoiceType === '매입') {
+        try {
+          const snap = await getDoc(doc(db, "Companies", appUser.company_code, "Clients", client.trim()));
+          if (snap.exists()) {
+            resolvedClientId = snap.id;
+            resolvedClientName = snap.data()?.client_name || client.trim();
+          }
+        } catch {}
       }
 
       const response = await v2AuthFetch('/api/v2/finance/tax-invoices', {
@@ -93,19 +89,12 @@ export function useTaxFinance() {
         body: JSON.stringify({
           action: 'SAVE',
           issue_date: dateStr,
-          supplier_party_id: resolvedClientId || appUser.company_code,
-          customer_party_id: resolvedClientId || appUser.company_code,
-          tax_code_id: '00000000-0000-0000-0000-000000000000',
+          supplier_party_id: invoiceType === '매출' ? appUser.company_code : resolvedClientId,
+          customer_party_id: invoiceType === '매출' ? resolvedClientId : appUser.company_code,
+          counterparty_name: resolvedClientName,
           vat_direction: invoiceType === '매출' ? 'SALES' : 'PURCHASE',
           vat_tax_type: 'TAXABLE',
           lines: [{ description: resolvedClientName || '세금계산서', quantity: '1', unit_price_krw: String(sup) }],
-          type: invoiceType,
-          client: resolvedClientName,
-          client_id: resolvedClientId || (invoiceType === '매입' ? client.trim() : undefined),
-          supply_amount: sup,
-          tax_amount: tax,
-          date: dateStr,
-          app_no: '',
         }),
       });
 

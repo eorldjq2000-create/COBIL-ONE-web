@@ -3,12 +3,14 @@ import { calculateTaxAmount } from '@/server/finance/tax';
 import { date, financeRecord, financeScope, money, permission, reject, text, uuid, version,
   type FinanceContext } from './schema';
 import { assertOpenDate, lockFinancePeriods } from './period';
+import { resolveTaxUnit, resolveInvoicePartiesAndCode } from './taxDefaults';
 
 const taxLine = z.object({ description: text, quantity: z.string().regex(/^[1-9]\d{0,13}(\.\d{1,6})?$/),
   unit_price_krw: money }).strict();
 export const taxInvoiceSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('SAVE'), issue_date: date, supplier_party_id: uuid, customer_party_id: uuid,
-    tax_code_id: uuid, vat_direction: z.enum(['SALES','PURCHASE']),
+  z.object({ action: z.literal('SAVE'), issue_date: date, supplier_party_id: uuid.optional(),
+    customer_party_id: uuid.optional(), counterparty_name: text.optional(),
+    tax_code_id: uuid.optional(), vat_direction: z.enum(['SALES','PURCHASE']),
     vat_tax_type: z.enum(['TAXABLE','ZERO_RATE','EXEMPT']), lines: z.array(taxLine).min(1).max(500),
     original_invoice_id: uuid.optional(), modification_reason: text.optional() }).strict()
     .refine(input => Boolean(input.original_invoice_id) === Boolean(input.modification_reason)),
@@ -48,18 +50,17 @@ export async function manageInvoice(ctx: FinanceContext, input: z.infer<typeof t
     return readInvoice(ctx, invoice.id);
   }
   await permission(ctx, 'create', 'tax_invoice');
-  const scope = await financeScope(ctx);
-  if (!scope.taxUnit) reject('TAX_UNIT_REQUIRED', 400);
-  if (input.supplier_party_id === input.customer_party_id) reject('INVALID_TAX_PARTIES', 400);
+  const scope = await resolveTaxUnit(ctx, await financeScope(ctx));
+  const { supplierId, customerId, taxCodeId } = await resolveInvoicePartiesAndCode(ctx, scope.branch, input);
   await assertOpenDate(ctx.client, ctx.companyId, input.issue_date, scope.branch);
   const parties = await ctx.client.query(`SELECT id FROM app.party WHERE company_id=$1 AND id=ANY($2::uuid[])
     AND status='ACTIVE' AND cancelled_at IS NULL AND (branch_id IS NULL OR branch_id=$3)
-    ORDER BY id FOR SHARE`, [ctx.companyId, [input.supplier_party_id, input.customer_party_id], scope.branch]);
+    ORDER BY id FOR SHARE`, [ctx.companyId, [supplierId, customerId], scope.branch]);
   if (parties.rowCount !== 2) reject('INVALID_TAX_PARTIES', 400);
   const codes = await ctx.client.query(`SELECT rate::text,deductible FROM app.tax_code
     WHERE company_id=$1 AND id=$2 AND valid_from<=$3 AND (valid_to IS NULL OR valid_to>=$3)
     AND (branch_id IS NULL OR branch_id=$4) FOR SHARE`,
-  [ctx.companyId, input.tax_code_id, input.issue_date, scope.branch]);
+  [ctx.companyId, taxCodeId, input.issue_date, scope.branch]);
   const code = codes.rows[0];
   const expectedRate = input.vat_tax_type === 'TAXABLE' ? '0.100000' : '0.000000';
   if (!code || code.rate !== expectedRate) reject('INVALID_TAX_CODE', 400);
@@ -68,8 +69,8 @@ export async function manageInvoice(ctx: FinanceContext, input: z.infer<typeof t
     original = await readInvoice(ctx, input.original_invoice_id);
     if (!['ISSUED','TRANSMITTED'].includes(original.status) || original.tax_unit_id !== scope.taxUnit
       || original.branch_id !== scope.branch || original.original_invoice_id
-      || original.supplier_party_id !== input.supplier_party_id || original.customer_party_id !== input.customer_party_id
-      || original.vat_direction !== input.vat_direction || original.vat_tax_code_id !== input.tax_code_id) {
+      || original.supplier_party_id !== supplierId || original.customer_party_id !== customerId
+      || original.vat_direction !== input.vat_direction || original.vat_tax_code_id !== taxCodeId) {
       reject('INVALID_CORRECTION');
     }
     const prior = await ctx.client.query(`SELECT id FROM app.tax_invoice WHERE company_id=$1
@@ -101,10 +102,10 @@ export async function manageInvoice(ctx: FinanceContext, input: z.infer<typeof t
       supply_amount_krw,tax_amount_krw,original_invoice_id,modification_reason,
       vat_direction,vat_tax_type,vat_deductible,vat_tax_code_id,created_by)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
-  [ctx.companyId, scope.branch, scope.taxUnit, number.rows[0].number, input.supplier_party_id,
-    input.customer_party_id, input.issue_date, (supply * sign).toString(), (tax * sign).toString(),
+  [ctx.companyId, scope.branch, scope.taxUnit, number.rows[0].number, supplierId,
+    customerId, input.issue_date, (supply * sign).toString(), (tax * sign).toString(),
     original?.id ?? null, input.modification_reason ?? null, input.vat_direction, input.vat_tax_type,
-    code.deductible, input.tax_code_id, ctx.memberId]);
+    code.deductible, taxCodeId, ctx.memberId]);
   const id = inserted.rows[0].id as string;
   for (const [index, line] of lines.entries()) {
     await ctx.client.query(`INSERT INTO app.tax_invoice_line
@@ -112,7 +113,7 @@ export async function manageInvoice(ctx: FinanceContext, input: z.infer<typeof t
         supply_amount_krw,tax_amount_krw,tax_code_id,created_by)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [ctx.companyId, scope.branch, scope.taxUnit, id, index + 1, line.description, line.quantity,
-      line.unit_price_krw, line.supply, line.tax, input.tax_code_id, ctx.memberId]);
+      line.unit_price_krw, line.supply, line.tax, taxCodeId, ctx.memberId]);
   }
   return readInvoice(ctx, id);
 }

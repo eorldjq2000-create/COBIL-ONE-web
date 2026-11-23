@@ -88,16 +88,15 @@ export function useProductionOrderActions({
     }
   };
 
-  const handleProductionComplete = async (orderId: string, goodQty?: number, defectQty?: number) => {
+  const handleProductionComplete = async (orderId: string, _goodQty?: number, _defectQty?: number, rowVersion: number | string = 1) => {
     if (!cc) { toast.error('회사 코드를 찾을 수 없습니다.'); return { status: 400, body: { error: 'NO_COMPANY' } }; }
     setProcessingOrderId(orderId);
     toast.loading('서버에서 재고 검증 및 생산 처리 중...', { id: 'production_process' });
     try {
       const method = 'POST', path = `/api/v2/production/${encodeURIComponent(orderId)}/complete`;
       const body = JSON.stringify({
-        row_version: 1, completed_on: dayjs().format('YYYY-MM-DD'),
-        ...(goodQty !== undefined ? { good_qty: goodQty } : {}),
-        ...(defectQty !== undefined ? { defect_qty: defectQty } : {}),
+        row_version: rowVersion,
+        completed_on: dayjs().format('YYYY-MM-DD'),
       });
       const sig = JSON.stringify([method, path, body]);
       if (!completeIdemRef.current || completeIdemRef.current.sig !== sig) {
@@ -149,7 +148,7 @@ export function useProductionOrderActions({
   const handleStatusChange = async (order: any, currentStatus: string) => {
     if (currentStatus === 'IN_PROGRESS') {
       const p = Number(order.planned_qty ?? order.target_qty ?? order.quantity ?? 0);
-      await handleProductionComplete(order.id, p, 0);
+      await handleProductionComplete(order.id, p, 0, order.row_version ?? 1);
       return;
     }
     if (currentStatus !== 'PLANNED' || !cc) return;

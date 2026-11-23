@@ -88,7 +88,7 @@ export const productionOutputResource: ResourceDef = {
     output_type: z.enum(['PRODUCT', 'BYPRODUCT', 'SCRAP']),
     quantity: numericStr(20, 6, 'pos'),
   }).strict(),
-  listColumns: ['production_order_id', 'item_id', 'output_type', 'quantity', 'stock_movement_id'],
+  listColumns: ['production_order_id', 'item_id', 'output_type', 'quantity', 'stock_movement_id', 'equipment_id', 'routing_operation_id', 'produced_at'],
   filters: ['production_order_id', 'item_id', 'output_type'],
   cancellable: false,
 };

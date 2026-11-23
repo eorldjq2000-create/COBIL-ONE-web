@@ -3,6 +3,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useApiClient } from '@/lib/apiClient';
+import { toKstDateString } from '@/lib/kst';
 
 export interface RoutingStep {
   id?: string;
@@ -75,22 +76,46 @@ export function useProductionRouting() {
 
   useEffect(() => { fetchRoutings(); }, [fetchRoutings]);
 
-  const recordWorkResult = async (params: { stepId: string; goodQty: number; reworkQty?: number; scrapQty?: number; workerName?: string; memo?: string }) => {
+  const recordWorkResult = async (params: {
+    stepId: string; goodQty: number; reworkQty?: number; scrapQty?: number; workerName?: string; memo?: string;
+    productionOrderId?: string; orderRowVersion?: number | string; itemId?: string; warehouseId?: string; locationId?: string;
+  }) => {
     if (!appUser?.company_code) return;
     const total = (params.goodQty || 0) + (params.reworkQty || 0) + (params.scrapQty || 0);
     if (total <= 0) { toast.error(t('최소 1개 이상의 실적 수량을 입력하세요.')); return; }
     setIsSubmitting(true);
     try {
+      const headers = { 'x-company-id': appUser.company_code };
+      let order: any = null;
+      let loc: any = null;
+      if (!params.productionOrderId || !params.itemId || !params.warehouseId || !params.locationId) {
+        const [oRes, lRes] = await Promise.all([
+          apiFetch('/api/v2/r/production-orders?limit=20', { headers }).catch(() => null),
+          apiFetch('/api/v2/r/stock-locations?limit=20', { headers }).catch(() => null),
+        ]);
+        const oData = oRes?.ok ? await oRes.json().catch(() => ({})) : {};
+        const lData = lRes?.ok ? await lRes.json().catch(() => ({})) : {};
+        const orders = Array.isArray(oData.rows) ? oData.rows : [];
+        const locs = Array.isArray(lData.rows) ? lData.rows : [];
+        order = orders.find((o: any) => o.status === 'IN_PROGRESS') ?? orders[0] ?? null;
+        loc = locs[0] ?? null;
+      }
       const res = await apiFetch('/api/v2/production/outputs', {
         method: 'POST',
-        headers: { 'x-company-id': appUser.company_code, 'Idempotency-Key': (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `idem-${Date.now()}` },
+        headers: { ...headers, 'Idempotency-Key': (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `idem-${Date.now()}` },
         body: JSON.stringify({
-          action: 'record', id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `out-${Date.now()}`,
-          production_order_id: params.stepId.length === 36 ? params.stepId : '00000000-0000-0000-0000-000000000001',
-          order_row_version: 1, item_id: '00000000-0000-0000-0000-000000000002',
+          action: 'record',
+          id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `out-${Date.now()}`,
+          production_order_id: params.productionOrderId || order?.id || params.stepId,
+          order_row_version: params.orderRowVersion ?? order?.row_version ?? 1,
+          item_id: params.itemId || order?.item_id,
           output_type: (params.scrapQty && params.scrapQty > 0 && !params.goodQty) ? 'SCRAP' : 'PRODUCT',
-          warehouse_id: '00000000-0000-0000-0000-000000000003', location_id: '00000000-0000-0000-0000-000000000004',
-          lot_id: null, serial_id: null, quantity: String(params.goodQty || params.scrapQty || 1), occurred_on: new Date().toISOString().split('T')[0],
+          warehouse_id: params.warehouseId || loc?.warehouse_id,
+          location_id: params.locationId || loc?.id,
+          lot_id: null,
+          serial_id: null,
+          quantity: String(params.goodQty || params.scrapQty || 1),
+          occurred_on: toKstDateString(),
         }),
       });
       const data = await res.json().catch(() => ({}));
