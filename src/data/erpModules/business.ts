@@ -130,7 +130,8 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
           label: t('group.approval.box') || "결재함 & 기안",
           items: [
             { key: "box", href: "/approval", label: t('sub.approval.box') || '전자결재함' },
-            { key: "enterprise", href: "/approval/enterprise", label: t('sub.approval.enterprise') || '엔터프라이즈 결재선' }
+            { key: "enterprise", href: "/approval/enterprise", label: t('sub.approval.enterprise') || '엔터프라이즈 결재선' },
+            { key: "my-leave", href: "/hr/my-leave", label: t('내 연차') }
           ]
         }
       ]

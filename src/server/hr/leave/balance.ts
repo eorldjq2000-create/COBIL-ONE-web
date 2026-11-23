@@ -25,8 +25,8 @@ export interface LeaveBalance {
 }
 
 export interface PolicyView { id: string; code: string; name: string; accrual: string | null }
-/** 시험만 바꾼다: 시행일(기본 = 회사 started_on, settings.ts judgementStart)과 공휴일 조회 */
-export interface JudgeOptions { effectiveFrom?: string; holidays?: HolidayFetcher }
+/** 연차 계산 주입은 이 모양 하나(완성점검 M15): 시행일(기본 = 회사 started_on, settings.ts judgementStart)과 공휴일 조회. 시험만 바꾼다 */
+export interface LeaveRuntime { effectiveFrom?: string; holidays?: HolidayFetcher }
 
 interface LedgerRow { leave_policy_id: string; event_type: string; units: number; event_date: string }
 interface CheckRow {
@@ -43,7 +43,7 @@ export async function readLeaveBalance(
   employeeId: string,
   asOf: string,
   today: string,
-  opts: JudgeOptions = {},
+  opts: LeaveRuntime = {},
 ): Promise<LeaveBalance> {
   const visible = await readLeaveEmployees(client, companyId, { employeeId });
   if (visible.length === 0) throw new HttpError(404, 'EMPLOYEE_NOT_FOUND', '직원 정보를 찾을 수 없습니다');
@@ -70,7 +70,7 @@ export async function readLeaveBalance(
     const ids = [annual, monthly];
     const ledger = (await client.query<LedgerRow>(
       `SELECT leave_policy_id, event_type, units::float8 AS units, to_char(event_date, 'YYYY-MM-DD') AS event_date
-       FROM app.leave_ledger WHERE company_id = $1 AND employee_id = $2 AND leave_policy_id = ANY($3::uuid[])`,
+       FROM app.leave_ledger WHERE company_id = $1 AND employee_id = $2 AND leave_policy_id = ANY($3::uuid[]) AND cancelled_at IS NULL`,
       [companyId, employeeId, ids],
     )).rows;
     const checks = (await client.query<CheckRow>(

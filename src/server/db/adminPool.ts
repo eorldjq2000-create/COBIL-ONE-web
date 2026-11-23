@@ -11,11 +11,25 @@ export const DEFAULT_ADMIN_CONFIG: PoolConfig = {
   connectionTimeoutMillis: 5000,
 };
 
+// 운영 관리자 앱은 cobil_operator 로만 접속한다. Supabase 풀러는 계정 뒤에 '.<프로젝트 ref>' 를 붙인다.
+const OPERATOR_DB_USER = /^cobil_operator(\.[a-z0-9]+)?$/;
+
+function operatorDbUser(url: string): string {
+  try {
+    return decodeURIComponent(new URL(url).username);
+  } catch {
+    return '';
+  }
+}
+
 export function getAdminPool(): Pool {
   if (!globalAdminPool) {
     if (process.env.NODE_ENV === 'production') {
       if (!process.env.PG_OPERATOR_URL?.trim()) {
         throw new Error('PG_OPERATOR_URL 환경변수가 설정되지 않았습니다 (관리자 전용 DB 계정 필요)');
+      }
+      if (!OPERATOR_DB_USER.test(operatorDbUser(process.env.PG_OPERATOR_URL.trim()))) {
+        throw new Error('PG_OPERATOR_URL 은 관리자 앱 전용 계정(cobil_operator)이어야 합니다');
       }
       globalAdminPool = new Pool({
         connectionString: process.env.PG_OPERATOR_URL,

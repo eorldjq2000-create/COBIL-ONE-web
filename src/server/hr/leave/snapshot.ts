@@ -44,8 +44,33 @@ export function snapshotRow(j: GrantJudgement, today: string, effectiveFrom: str
   };
 }
 
-/** INSERT·UPDATE 값 14개(열 순서는 accrual.ts COLS) */
+/** 판정 스냅샷 열 14개(0074) — INSERT·UPDATE 의 열 이름과 값 순서를 이 목록 하나에서 만든다(완성점검 M16) */
+const SNAPSHOT_KEYS = ['basis', 'grant_date', 'expire_date', 'granted_hours', 'status', 'reason', 'period_start', 'scheduled_days',
+  'excluded_days', 'attended_days', 'perfect_months', 'absent_dates', 'flags', 'effective_from'] as const satisfies readonly (keyof SnapshotRow)[];
+export const SNAPSHOT_COLS = SNAPSHOT_KEYS.join(', ');
 export function snapshotValues(s: SnapshotRow): unknown[] {
-  return [s.basis, s.grant_date, s.expire_date, s.granted_hours, s.status, s.reason, s.period_start, s.scheduled_days,
-    s.excluded_days, s.attended_days, s.perfect_months, s.absent_dates, s.flags, s.effective_from];
+  return SNAPSHOT_KEYS.map((k) => s[k]);
+}
+
+
+/** 판정 기간의 달(YYYY-MM) — 시작 달부터 부여일 전날의 달까지 */
+export function judgementMonths(periodStart: string, grantDate: string): string[] {
+  const end = new Date(`${grantDate}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() - 1);
+  const last = end.toISOString().slice(0, 7);
+  const out: string[] = [];
+  let [y, m] = periodStart.slice(0, 7).split('-').map(Number);
+  for (let ym = periodStart.slice(0, 7); ym <= last; ym = `${y}-${String(m).padStart(2, '0')}`) {
+    out.push(ym);
+    m += 1;
+    if (m === 13) { m = 1; y += 1; }
+  }
+  return out;
+}
+
+/** 근태·급여 마감을 쓰는 회사(마감 월이 하나라도 있음)는 판정 기간의 모든 달이 마감된 뒤에만 FINAL 이다(완성점검 M3).
+ * 마감을 안 쓰는 회사·판정 밖 부여는 그대로 — 마감 뒤 출퇴근 정정이 FINAL 을 어긋나게 하지 않도록 */
+export function holdUntilClosed(row: SnapshotRow, judged: boolean, closedMonths: ReadonlySet<string>): SnapshotRow {
+  if (!judged || row.status !== 'FINAL' || row.period_start === null || closedMonths.size === 0) return row;
+  return judgementMonths(row.period_start, row.grant_date).every((ym) => closedMonths.has(ym)) ? row : { ...row, status: 'PROVISIONAL' };
 }

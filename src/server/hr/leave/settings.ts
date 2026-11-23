@@ -75,25 +75,41 @@ async function readLocked(client: PoolClient, companyId: string, policies: Statu
   });
 }
 
-export async function readLeaveSettings(client: PoolClient, companyId: string): Promise<LeaveSettings> {
+/** 깨진 행은 뒤에 같은 키의 성한 행이 있으면 건너뛴다(완성점검 M7 — PUT 이 새 행으로 덮어 고친다). 뒤에 성한 행이 없는 키는 brokenKeys */
+async function readSettingsCore(client: PoolClient, companyId: string, repair: boolean): Promise<{ settings: LeaveSettings; brokenKeys: string[] }> {
+  const rows = await readSettingRows(client, companyId);
+  const ok = rows.map((row) => (row.setting_key === LEAVE_ACCRUAL_KEY ? modeValue : basisValue).safeParse(row.value).success);
+  const brokenKeys = [...new Set(rows.filter((row, i) => !ok[i]
+    && !rows.some((later, j) => j > i && ok[j] && later.setting_key === row.setting_key)).map((row) => row.setting_key))];
+  if (brokenKeys.length > 0 && !repair) throw invalid();
   let mode: LeaveMode = 'OFF';
   let startedOn: string | null = null;
   const history: BasisHistoryEntry[] = [];
-  for (const row of await readSettingRows(client, companyId)) {
+  for (const [i, row] of rows.entries()) {
+    if (!ok[i]) continue;
     if (row.setting_key === LEAVE_ACCRUAL_KEY) {
-      const parsed = modeValue.safeParse(row.value);
-      if (!parsed.success) throw invalid();
-      mode = parsed.data.mode;
-      if (startedOn === null && parsed.data.started_on !== undefined) startedOn = parsed.data.started_on;
+      const v = modeValue.parse(row.value);
+      mode = v.mode;
+      if (startedOn === null && v.started_on !== undefined) startedOn = v.started_on;
     } else {
-      const parsed = basisValue.safeParse(row.value);
-      if (!parsed.success) throw invalid();
-      history.push({ basis: parsed.data.basis, from: row.from_kst, at: row.at_utc });
+      history.push({ basis: basisValue.parse(row.value).basis, from: row.from_kst, at: row.at_utc });
     }
   }
   const policies = await readStatutoryPolicies(client, companyId);
   const attendanceBasis: AttendanceBasis = history.length > 0 ? history[history.length - 1].basis : 'EXCEPTION';
-  return { mode, attendance_basis: attendanceBasis, basis_history: history, policies, started_on: startedOn, locked: await readLocked(client, companyId, policies) };
+  return {
+    settings: { mode, attendance_basis: attendanceBasis, basis_history: history, policies, started_on: startedOn, locked: await readLocked(client, companyId, policies) },
+    brokenKeys,
+  };
+}
+
+export async function readLeaveSettings(client: PoolClient, companyId: string): Promise<LeaveSettings> {
+  return (await readSettingsCore(client, companyId, false)).settings;
+}
+
+/** 설정 PUT 만 쓴다: 뒤에 성한 행이 없는 깨진 키를 버리고 읽어, PUT 이 그 키를 새 행으로 덮을 수 있게 한다 */
+export function readLeaveSettingsForRepair(client: PoolClient, companyId: string): Promise<{ settings: LeaveSettings; brokenKeys: string[] }> {
+  return readSettingsCore(client, companyId, true);
 }
 
 /** 출근율 판정 시행일 = 회사 시작일. 시작일이 없으면 상수(판정 꺼짐) */

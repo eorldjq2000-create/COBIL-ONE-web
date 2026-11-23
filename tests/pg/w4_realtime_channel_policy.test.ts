@@ -39,7 +39,6 @@ describe('PGR34-RT: realtime channel policy (w4_realtime_channel_policy)', () =>
       grant select, insert on realtime.messages to authenticated;
       grant execute on function realtime.topic() to authenticated;
       grant execute on function auth.uid() to authenticated;
-      grant usage on schema app to authenticated;
     `);
 
     // 2. 0041 마이그레이션 적용 (정책 생성)
@@ -169,5 +168,10 @@ describe('PGR34-RT: realtime channel policy (w4_realtime_channel_policy)', () =>
     } finally {
       await client.query('ROLLBACK');
     }
+  });
+
+  it('(f) authenticated 는 app 스키마 USAGE 없이 정책으로만 조회한다(저장된 정책은 OID 로 묶임)', async () => {
+    const { rows } = await client.query(`select has_schema_privilege('authenticated', 'app', 'USAGE') as u`);
+    expect(rows[0].u).toBe(false);
   });
 });

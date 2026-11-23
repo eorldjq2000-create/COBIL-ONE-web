@@ -4,7 +4,7 @@ import type { AttendanceTally } from '@/lib/hr/leaveAttendanceRate';
 import type { LeaveGrant } from '@/lib/hr/leaveEntitlement';
 import type { AttendanceFlag } from './attendanceInput';
 import { employeeJudgements } from './grants';
-import { type PendingLeave, type SnapshotRow, snapshotRow, snapshotValues } from './snapshot';
+import { holdUntilClosed, judgementMonths, type PendingLeave, SNAPSHOT_COLS, type SnapshotRow, snapshotRow, snapshotValues } from './snapshot';
 
 const SRC: LeaveGrant = { bucket: 'MONTHLY', days: 1, grantDate: '2025-04-15', expireDate: '2026-03-14', basis: 'MONTHLY_ACCRUAL' };
 const ANN: LeaveGrant = { bucket: 'ANNUAL', days: 15, grantDate: '2026-03-15', expireDate: '2027-03-14', basis: 'ANNIVERSARY' };
@@ -66,5 +66,36 @@ describe('snapshotRow — 판정 결과를 스냅샷 행으로(PGR161)', () => {
     const list = employeeJudgements({ hired_on: '2025-03-15', last_day: '2025-05-01' }, 'HIRE_DATE', '2025-06-20',
       { input: { days: {}, basisHistory: [], firstPunchDate: null }, today: '2025-06-20', effectiveFrom: '2025-01-01' });
     expect(list.map((j) => [j.source.grantDate, j.judged])).toEqual([['2025-04-15', true]]);
+  });
+});
+
+
+describe('PGR169 마감 전에는 확정하지 않는다(완성점검 M3)', () => {
+  const row = (o: Partial<SnapshotRow> = {}): SnapshotRow => ({ basis: 'MONTHLY_ACCRUAL', grant_date: '2025-04-15', expire_date: '2026-04-14',
+    granted_hours: 8, status: 'FINAL', reason: null, period_start: '2025-03-15', scheduled_days: 21, excluded_days: 0, attended_days: 21,
+    perfect_months: null, absent_dates: [], flags: [], effective_from: '2000-01-01', ...o });
+  it('판정 기간 달은 시작 달부터 부여일 전날 달까지', () => {
+    expect(judgementMonths('2025-03-15', '2025-04-15')).toEqual(['2025-03', '2025-04']);
+    expect(judgementMonths('2024-12-01', '2025-01-01')).toEqual(['2024-12']);
+    expect(judgementMonths('2024-03-15', '2025-03-15')).toHaveLength(13);
+  });
+  it('마감 월이 없는 회사는 그대로, 판정 기간 달이 다 마감됐으면 그대로, 하나라도 비면 PROVISIONAL', () => {
+    expect(holdUntilClosed(row(), true, new Set())).toEqual(row());
+    expect(holdUntilClosed(row(), true, new Set(['2025-03', '2025-04']))).toEqual(row());
+    expect(holdUntilClosed(row(), true, new Set(['2025-03']))).toEqual(row({ status: 'PROVISIONAL' }));
+    expect(holdUntilClosed(row(), true, new Set(['2025-04', '2025-05']))).toEqual(row({ status: 'PROVISIONAL' }));
+  });
+  it('판정 밖 부여·이미 PROVISIONAL·판정 기간 없음은 건드리지 않는다', () => {
+    const open = new Set(['2025-01']);
+    expect(holdUntilClosed(row(), false, open)).toEqual(row());
+    expect(holdUntilClosed(row({ status: 'PROVISIONAL' }), true, open)).toEqual(row({ status: 'PROVISIONAL' }));
+    expect(holdUntilClosed(row({ period_start: null }), true, open)).toEqual(row({ period_start: null }));
+  });
+});
+
+describe('PGR172 스냅샷 열 이름과 값 순서는 한 곳(완성점검 M16)', () => {
+  it('SNAPSHOT_COLS 는 0074 열 14개를 snapshotValues 와 같은 순서로 적는다', () => {
+    expect(SNAPSHOT_COLS).toBe('basis, grant_date, expire_date, granted_hours, status, reason, period_start, scheduled_days, '
+      + 'excluded_days, attended_days, perfect_months, absent_dates, flags, effective_from');
   });
 });

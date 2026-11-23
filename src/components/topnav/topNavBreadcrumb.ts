@@ -100,6 +100,7 @@ export function getBreadcrumb(path: string, tab: string | null, safeT: SafeT): s
     if (tab === 'staff' || path.startsWith('/staff')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.staff', '임직원권한')];
     if (path.includes('/hr/recruiting/logs')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.recruiting_logs', '감사 로그')];
     if (path.includes('/hr/recruiting')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.recruiting', '채용교육 컴플라이언스')];
+    if (path.includes('/hr/my-leave')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('내 연차', '내 연차')];
     if (path.includes('/hr/contracts')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.contracts', '근로계약서')];
     if (path.includes('/hr/evaluation')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.evaluation', '인사 평가')];
     if (path.includes('/hr/mbo')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.mbo', 'MBO 성과관리')];

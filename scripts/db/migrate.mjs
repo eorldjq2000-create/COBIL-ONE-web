@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import pg from 'pg';
+import { fileURLToPath } from 'node:url';
+import { prepareCompat } from './compat-prep.mjs';
 
 const { Client } = pg;
 
@@ -72,6 +74,8 @@ export async function migrate(options = {}) {
       .filter((f) => f.endsWith('.sql'))
       .sort((a, b) => a.localeCompare(b));
 
+    const pending = files.filter((f) => !existing.has(f));
+    if (pending.length > 0) await prepareCompat(client, { pending });
     const applied = [];
 
     for (const file of files) {
@@ -107,7 +111,10 @@ export async function migrate(options = {}) {
         applied.push(file);
       } catch (err) {
         await client.query('ROLLBACK');
-        throw new Error(`Failed to apply migration ${file}: ${err.message}`);
+        const wrapped = new Error(`Failed to apply migration ${file}: ${err.message}`, { cause: err });
+        wrapped.code = err.code;
+        wrapped.file = file;
+        throw wrapped;
       }
     }
 
@@ -145,7 +152,14 @@ export async function migrate(options = {}) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+export function isMainModule(argv1, metaUrl, windows = process.platform === 'win32') {
+  if (!argv1) return false;
+  const p = windows ? path.win32 : path.posix;
+  const norm = (s) => (windows ? p.resolve(s).toLowerCase() : p.resolve(s));
+  return norm(argv1) === norm(fileURLToPath(metaUrl, { windows }));
+}
+
+if (isMainModule(process.argv[1], import.meta.url)) {
   const targetDb = process.argv[2];
   migrate({ database: targetDb })
     .then((res) => {

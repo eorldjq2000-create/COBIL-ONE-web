@@ -107,4 +107,10 @@ describe('PGR153 연차 읽기 모듈', () => {
     await expect(inRequest(env, (c) => readLeaveSettings(c, env.seed.companyBId), asB()))
       .rejects.toMatchObject({ status: 503, code: 'LEAVE_SETTINGS_INVALID' });
   });
+
+  it('settings: 깨진 행 뒤에 같은 키의 성한 행이 있으면 깨진 행을 건너뛴다(PGR169 M7)', async () => {
+    await seedSetting(env, LEAVE_ACCRUAL_KEY, { mode: 'HIRE_DATE', started_on: '2024-01-01' }, '2021-01-01T00:00:00Z', { companyId: env.seed.companyBId });
+    expect(await inRequest(env, (c) => readLeaveSettings(c, env.seed.companyBId), asB()))
+      .toMatchObject({ mode: 'HIRE_DATE', started_on: '2024-01-01' });
+  });
 });

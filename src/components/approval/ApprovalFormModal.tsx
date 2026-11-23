@@ -95,7 +95,6 @@ export default function ApprovalFormModal({
     return (
       <HrLeaveFormModal
         isOpen
-        mode="submit"
         onClose={() => setDocType('기안서')}
         onSubmit={() => { toast.success(t('휴가를 신청했습니다. 승인은 인사 > 휴가에서 진행됩니다.')); onClose(); }}
       />
