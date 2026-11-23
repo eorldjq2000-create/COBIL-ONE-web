@@ -11,7 +11,8 @@ export async function POST(req: Request): Promise<Response> {
   try {
     requireCronSecret(req);
     const summary = await runLeaveAccrual();
-    return Response.json(summary, { status: 200 });
+    const status = summary.companies > 0 && summary.errors === summary.companies ? 500 : 200;
+    return Response.json(summary, { status });
   } catch (err: unknown) {
     if (err instanceof HttpError) {
       if (Object.hasOwn(ERROR_MESSAGES, err.code)) {

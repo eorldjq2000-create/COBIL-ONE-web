@@ -17,6 +17,7 @@ const PUBLIC = [
   '/ko', '/ko/login', '/ko/register', '/ko/register-staff', '/ko/forgot-password', '/ko/verify-email',
   '/ko/join-company', '/ko/pending-approval', '/ko/apply', '/ko/mfa-recovery', '/ko/privacy',
   '/ko/terms', '/ko/refund', '/ko/portal/login', '/ko/auth/action', '/en/login',
+  '/ko/forbidden', '/ko/unauthorized',
 ];
 
 describe('proxy 공개 화면 허용목록 (PGR114, 작업목록 A2)', () => {

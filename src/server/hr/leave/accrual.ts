@@ -138,26 +138,38 @@ export async function runLeaveAccrual(
   today: string = todayKst(),
   rt: LeaveRuntime = {},
 ): Promise<AccrualSummary> {
-  const { rows } = await getPool().query<{ company_id: string; actor_member_id: string }>(
-    'SELECT company_id, actor_member_id FROM app.leave_accrual_route ORDER BY company_id LIMIT 1000');
-  if (rows.length === 1000) console.warn('[leave-accrual] route limit reached', { limit: 1000 });
+  const BATCH_SIZE = 500;
+  const MAX_BATCHES = 200;
   const fetchYear = await prefetchLeaveHolidays(today, rt.holidays ?? fetchKoreanHolidays);
   const summary: AccrualSummary = {
-    companies: rows.length, written: 0, mismatched: 0, skipped: 0, skipped_attendance_off: 0, expired_active: 0, errors: 0,
+    companies: 0, written: 0, mismatched: 0, skipped: 0, skipped_attendance_off: 0, expired_active: 0, errors: 0,
   };
-  for (const route of rows) {
-    try {
-      const r = await withRequest({ user_id: route.actor_member_id, companyId: route.company_id },
-        (client) => writeCompanyAccruals(client, route.company_id, today, { effectiveFrom: rt.effectiveFrom, holidays: fetchYear }));
-      summary.written += r.written;
-      summary.mismatched += r.mismatched;
-      summary.expired_active += r.expired_active;
-      if (r.kind === 'SKIPPED') summary.skipped += 1;
-      if (r.kind === 'SKIPPED_ATTENDANCE_OFF') summary.skipped_attendance_off += 1;
-    } catch (err: unknown) {
-      summary.errors += 1;
-      console.error('[leave-accrual] company failed', { company_id: route.company_id, code: (err as { code?: string } | null)?.code });
+  let cursor: string | null = null;
+  for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
+    const batchRes: { rows: { company_id: string; actor_member_id: string }[] } = await getPool().query(
+      'SELECT company_id, actor_member_id FROM app.leave_accrual_route WHERE ($1::uuid IS NULL OR company_id > $1) ORDER BY company_id LIMIT $2',
+      [cursor, BATCH_SIZE],
+    );
+    const { rows } = batchRes;
+    if (rows.length === 0) break;
+    summary.companies += rows.length;
+    for (const route of rows) {
+      try {
+        const r = await withRequest({ user_id: route.actor_member_id, companyId: route.company_id },
+          (client) => writeCompanyAccruals(client, route.company_id, today, { effectiveFrom: rt.effectiveFrom, holidays: fetchYear }));
+        summary.written += r.written;
+        summary.mismatched += r.mismatched;
+        summary.expired_active += r.expired_active;
+        if (r.kind === 'SKIPPED') summary.skipped += 1;
+        if (r.kind === 'SKIPPED_ATTENDANCE_OFF') summary.skipped_attendance_off += 1;
+      } catch (err: unknown) {
+        summary.errors += 1;
+        console.error('[leave-accrual] company failed', { company_id: route.company_id, code: (err as { code?: string } | null)?.code });
+      }
     }
+    cursor = rows[rows.length - 1].company_id;
+    if (rows.length < BATCH_SIZE) break;
+    if (batch === MAX_BATCHES - 1) console.warn('[leave-accrual] route limit reached', { limit: BATCH_SIZE * MAX_BATCHES });
   }
   if (summary.errors > 0) console.error('[leave-accrual] summary', { companies: summary.companies, errors: summary.errors });
   return summary;

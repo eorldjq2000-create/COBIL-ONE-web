@@ -7,6 +7,7 @@ export const PERSONAL_DATA_TABLES: ReadonlySet<string> = new Set([
   'attendance_event',
   'leave_request',
   'leave_ledger',
+  'leave_entitlement_check',
   'evaluation',
   'education_record',
   'resignation',

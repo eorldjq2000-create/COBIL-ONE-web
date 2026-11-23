@@ -1,4 +1,6 @@
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export interface OpeningBalanceRow {
   account_code: string;
@@ -9,36 +11,25 @@ export interface OpeningBalanceRow {
 }
 
 export interface ExistingOpeningEntry {
-  id: string;
-  date: string;
-  total_amount: number;
-  description: string;
-  created_at?: string;
-  created_by?: string;
-  lines?: Array<{
-    account_code: string;
-    account_name?: string | null;
-    debit: number;
-    credit: number;
-  }>;
+  id: string; date: string; total_amount: number; description: string;
+  created_at?: string; created_by?: string;
+  lines?: Array<{ account_code: string; account_name?: string | null; debit: number; credit: number }>;
 }
 
 export const fmt = (n: number) => new Intl.NumberFormat('ko-KR').format(n);
 
 export function getDefaultBaseDate(): string {
   const now = new Date();
-  const utc = now.getTime() + now.getTimezoneOffset() * 60000;
-  const kst = new Date(utc + 9 * 3600000);
-  const year = kst.getFullYear();
-  const month = kst.getMonth();
-  const lastDayPrevMonth = new Date(year, month, 0);
-  const y = lastDayPrevMonth.getFullYear();
-  const m = String(lastDayPrevMonth.getMonth() + 1).padStart(2, '0');
-  const d = String(lastDayPrevMonth.getDate()).padStart(2, '0');
+  const kst = new Date(now.getTime() + now.getTimezoneOffset() * 60000 + 9 * 3600000);
+  const lastDay = new Date(kst.getFullYear(), kst.getMonth(), 0);
+  const y = lastDay.getFullYear();
+  const m = String(lastDay.getMonth() + 1).padStart(2, '0');
+  const d = String(lastDay.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
 export function useOpeningBalance(isOpen: boolean) {
+  const { appUser } = useAuth();
   const [baseDate, setBaseDate] = useState<string>(getDefaultBaseDate());
   const [lines, setLines] = useState<OpeningBalanceRow[]>([]);
   const [existingOpening, setExistingOpening] = useState<ExistingOpeningEntry | null>(null);
@@ -46,14 +37,22 @@ export function useOpeningBalance(isOpen: boolean) {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [ackBalancing, setAckBalancing] = useState<boolean>(false);
+  const idemRef = useRef<{ sig: string; key: string } | null>(null);
+
+  const companyId = appUser?.company_code || '';
 
   const fetchExisting = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/finance/opening-balance');
+      const headers: Record<string, string> = {};
+      if (companyId) headers['x-company-id'] = companyId;
+      const res = await v2AuthFetch('/api/v2/finance/opening-balance', { headers });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '기초잔액 조회 실패');
+      if (!res.ok) {
+        const msg = typeof data?.error === 'string' ? data.error : data?.error?.message;
+        throw new Error(msg || '기초잔액 조회 실패');
+      }
       setExistingOpening(data.exists ? data.entry : null);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '기초잔액 조회 실패';
@@ -61,7 +60,7 @@ export function useOpeningBalance(isOpen: boolean) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [companyId]);
 
   useEffect(() => {
     if (isOpen) void fetchExisting();
@@ -118,26 +117,45 @@ export function useOpeningBalance(isOpen: boolean) {
         throw new Error('차액을 이월이익잉여금(375)으로 대체하는 것에 동의해야 합니다.');
       }
 
+      const cleanLines = validLines.map((l) => ({
+        account_code: l.account_code,
+        ...(l.account_name ? { account_name: l.account_name } : {}),
+        debit: l.debit,
+        credit: l.credit,
+        ...(l.memo?.trim() ? { memo: l.memo.trim() } : {}),
+      }));
       const payload: Record<string, unknown> = {
         base_date: baseDate,
-        lines: validLines,
-        ...(balancingAmount > 0
-          ? {
-              acknowledgeBalancingTo375: true,
-              expectedBalancingAmount: balancingAmount,
-              expectedBalancingSide: balancingSide,
-            }
-          : {}),
+        lines: cleanLines,
+        ...(balancingAmount > 0 ? {
+          acknowledgeBalancingTo375: true,
+          expectedBalancingAmount: balancingAmount,
+          expectedBalancingSide: balancingSide,
+        } : {}),
       };
 
-      const res = await fetch('/api/finance/opening-balance', {
+      const body = JSON.stringify(payload);
+      if (!idemRef.current || idemRef.current.sig !== body) {
+        idemRef.current = { sig: body, key: crypto.randomUUID() };
+      }
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idemRef.current.key,
+      };
+      if (companyId) headers['x-company-id'] = companyId;
+
+      const res = await v2AuthFetch('/api/v2/finance/opening-balance', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        headers,
+        body,
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '기초잔액 등록에 실패했습니다.');
+      if (!res.ok) {
+        const msg = typeof data?.error === 'string' ? data.error : data?.error?.message;
+        throw new Error(msg || '기초잔액 등록에 실패했습니다.');
+      }
+      idemRef.current = null;
 
       await fetchExisting();
       return { success: true, data };
@@ -148,7 +166,7 @@ export function useOpeningBalance(isOpen: boolean) {
     } finally {
       setSubmitting(false);
     }
-  }, [baseDate, lines, balancingAmount, ackBalancing, balancingSide, fetchExisting]);
+  }, [baseDate, lines, balancingAmount, ackBalancing, balancingSide, companyId, fetchExisting]);
 
   return {
     baseDate, setBaseDate, lines, existingOpening, loading, submitting, error,

@@ -8,7 +8,7 @@ const locales = ['ko', 'en', 'ja', 'zh'];
 const defaultLocale = 'ko';
 const AUTH_PATHS = ['/login', '/register', '/register-staff', '/auth', '/pending-approval', '/join-company', '/forgot-password', '/verify-email', '/apply'];
 // 토큰 없이 열리는 화면(로케일 뒤 첫 경로 조각). 여기 없는 화면은 미로그인 시 로그인으로 보낸다 — 새 화면이 조용히 열리지 않게(PGR114)
-const PUBLIC_SCREEN_SEGMENTS = ['login', 'register', 'register-staff', 'auth', 'pending-approval', 'join-company', 'forgot-password', 'verify-email', 'apply', 'mfa-recovery', 'privacy', 'terms', 'refund', 'portal'];
+const PUBLIC_SCREEN_SEGMENTS = ['login', 'register', 'register-staff', 'auth', 'pending-approval', 'join-company', 'forgot-password', 'verify-email', 'apply', 'mfa-recovery', 'privacy', 'terms', 'refund', 'portal', 'forbidden', 'unauthorized'];
 
 // 서명 검증을 하지 않으므로 화면 경계도 보안 경계도 아니다 — 포털 계정을 포털로 안내하는 UX 방어일 뿐이다.
 function decodeJwtPayloadUnsafe(token: string): Record<string, unknown> | null {

@@ -112,21 +112,21 @@ describe('PGR38-ID5: 멱등키 고정 및 의존성 보호 (idem_b5)', () => {
     });
   });
 
-  describe('의존성 보호: PostingModeSetting (/api/finance/settings/posting-mode)', () => {
+  describe('의존성 보호: PostingModeSetting (/api/v2/finance/posting-mode)', () => {
     it('(d) 같은 props 로 다시 렌더해도 조회 fetch 호출 수가 늘지 않는다', async () => {
       fetchMock.mockImplementation(async (input) => {
-        if (String(input).includes('/api/finance/settings/posting-mode')) return jsonResponse({ mode: 'IMPORTANT_ONLY' });
+        if (String(input).includes('/api/v2/finance/posting-mode')) return jsonResponse({ mode: 'IMPORTANT_ONLY' });
         return jsonResponse({});
       });
 
       const onClose = vi.fn();
       let res: any;
       await act(async () => { res = render(<PostingModeSetting isOpen={true} onClose={onClose} />); });
-      const getCalls1 = fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/finance/settings/posting-mode'));
+      const getCalls1 = fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/v2/finance/posting-mode'));
       expect(getCalls1.length).toBe(1);
 
       await act(async () => { res.rerender(<PostingModeSetting isOpen={true} onClose={onClose} />); });
-      const getCalls2 = fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/finance/settings/posting-mode'));
+      const getCalls2 = fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/v2/finance/posting-mode'));
       expect(getCalls2.length).toBe(1); // (d) 같은 props 로 다시 렌더해도 fetch 호출 수 유지
     });
   });
