@@ -123,7 +123,7 @@ export const master2ItemResources: ResourceDef[] = [
       'valid_to',
       'created_at',
     ],
-    filters: ['price_list_id', 'item_id', 'valid_from'],
+    filters: ['price_list_id', 'item_id', 'party_id', 'valid_from'],
     cancellable: true,
   },
   {

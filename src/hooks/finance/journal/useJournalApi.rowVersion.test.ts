@@ -52,4 +52,26 @@ describe('PGR147 전표 확정·역분개는 서버 row_version 을 보낸다', 
     expect(ok).toBe(false);
     expect(apiFetch).toHaveBeenCalledTimes(1);
   });
+
+  it('4. 임시 전표 수정(updateJournalEntry)은 row_version을 읽어 PATCH /api/v2/journal-entries/[id]로 보낸다', async () => {
+    apiFetch
+      .mockResolvedValueOnce(json({ id: ID, row_version: '7', status: 'DRAFT' }))
+      .mockResolvedValueOnce(json({ id: ID, row_version: '8', status: 'DRAFT' }));
+    const r = hook();
+    let ok = false;
+    await act(async () => {
+      ok = await r.current.updateJournalEntry(ID, {
+        header: { posting_date: '2026-11-23', description: '수정 전표' },
+        lines: [],
+      });
+    });
+    expect(ok).toBe(true);
+    expect(apiFetch.mock.calls[0][0]).toBe(`/api/v2/journal-entries/${ID}`);
+    expect(apiFetch.mock.calls[1][0]).toBe(`/api/v2/journal-entries/${ID}`);
+    expect(apiFetch.mock.calls[1][1].method).toBe('PATCH');
+    expect(JSON.parse(apiFetch.mock.calls[1][1].body)).toMatchObject({
+      row_version: '7',
+      header: { posting_date: '2026-11-23', description: '수정 전표' },
+    });
+  });
 });

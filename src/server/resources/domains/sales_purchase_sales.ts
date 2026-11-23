@@ -165,7 +165,8 @@ export const sampleRequest: ResourceDef = {
   transitions: {
     DRAFT: ['REQUESTED'],
     REQUESTED: ['SHIPPED'],
-    SHIPPED: ['CLOSED'],
+    SHIPPED: ['RETURNED', 'CLOSED'],
+    RETURNED: ['CLOSED'],
   },
   cancellable: true,
 };

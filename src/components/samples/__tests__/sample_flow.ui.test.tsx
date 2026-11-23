@@ -59,6 +59,16 @@ describe('PGR128 샘플 상태 변경', () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
+  it('출고 상태에서 회수 버튼은 SHIPPED→RETURNED 전이를 보낸다', async () => {
+    const changed = open('SHIPPED');
+    fireEvent.click(screen.getByRole('button', { name: '회수' }));
+    await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+    expect(v2Mutate).toHaveBeenCalledWith('/api/v2/r/sample-requests/s-1/transition', {
+      method: 'POST',
+      body: JSON.stringify({ from: 'SHIPPED', to: 'RETURNED' }),
+    });
+  });
+
   it('작성 상태 뱃지는 작성으로 보인다', () => {
     render(<SampleStatusBadge status={'DRAFT' as any} />);
     expect(screen.getByText('작성')).toBeTruthy();

@@ -71,7 +71,17 @@ export const qualityResources: ResourceDef[] = [
     documentType: 'QI',
     docDateColumn: 'created_at',
     initialStatus: 'PLANNED',
-    transitions: { PLANNED: ['IN_PROGRESS'], IN_PROGRESS: ['PASSED', 'FAILED', 'CONCESSION'] },
+    transitions: { PLANNED: ['IN_PROGRESS'], IN_PROGRESS: ['PASSED', 'FAILED', 'CONCESSION'], FAILED: ['CONCESSION'] },
+    afterTransition: async (ctx, row, _from, to) => {
+      if (to === 'CONCESSION' && row.lot_id) {
+        await ctx.client.query(
+          `UPDATE app.quality_hold
+           SET released_at = clock_timestamp(), released_by = $3, updated_by = $3
+           WHERE company_id = $1 AND lot_id = $2 AND released_at IS NULL AND cancelled_at IS NULL`,
+          [ctx.companyId, row.lot_id, ctx.memberId]
+        );
+      }
+    },
     editableStatuses: ['PLANNED'],
     cancellable: true,
     cancelStatuses: ['PLANNED', 'IN_PROGRESS'],

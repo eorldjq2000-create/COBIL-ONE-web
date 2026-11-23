@@ -104,22 +104,10 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (res.status === 409) {
-          toast.error(data.error?.message || data.error || t('차변과 대변 합계가 일치하지 않아 확정할 수 없습니다.'));
-        } else if (res.status === 400) {
-          toast.error(data.error?.message || data.error || t('잘못된 요청입니다.'));
-        } else {
-          toast.error(data.error?.message || data.error || t('상태 변경에 실패했습니다.'));
-        }
+        showApiErr(res.status, data, t('차변과 대변 합계가 일치하지 않아 확정할 수 없습니다.'), t('상태 변경에 실패했습니다.'));
         return false;
       }
-      if (newStatus === 'POSTED') {
-        toast.success(t('전표가 확정되었습니다.'));
-      } else if (newStatus === 'REJECTED') {
-        toast.success(t('전표가 반려되었습니다.'));
-      } else {
-        toast.success(t('상태가 변경되었습니다.'));
-      }
+      toast.success(newStatus === 'POSTED' ? t('전표가 확정되었습니다.') : newStatus === 'REJECTED' ? t('전표가 반려되었습니다.') : t('상태가 변경되었습니다.'));
       return true;
     } catch (err: any) {
       console.error(err);
@@ -129,63 +117,61 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
     }
   };
 
-  const handleReverse = async (
-    entryId: string,
-    reason: string
+  const showApiErr = (status: number, data: any, conflictMsg: string, fallback: string) => {
+    const msg = data.error?.message || data.error;
+    if (status === 409) toast.error(msg || conflictMsg);
+    else if (status === 403) toast.error(msg || t('재무/회계 수정 권한이 없습니다.'));
+    else if (status === 400) toast.error(msg || t('잘못된 요청입니다.'));
+    else toast.error(msg || fallback);
+  };
+
+  const updateJournalEntry = async (
+    id: string,
+    input: { header: { posting_date: string; description: string }; lines: any[] }
   ): Promise<boolean> => {
+    try {
+      const rowVersion = await readRowVersion(id);
+      const res = await apiFetch(`/api/v2/journal-entries/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({ row_version: rowVersion, ...input }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showApiErr(res.status, data, t('전표 수정에 실패했습니다.'), t('전표 수정에 실패했습니다.'));
+        return false;
+      }
+      toast.success(t('전표가 수정되었습니다.'));
+      return true;
+    } catch (err: unknown) {
+      console.error(err);
+      reportError(err, { action: 'journal_update', severity: 'ERROR' });
+      toast.error(err instanceof Error ? err.message : t('전표 수정에 실패했습니다.'));
+      return false;
+    }
+  };
+
+  const handleReverse = async (entryId: string, reason: string): Promise<boolean> => {
     try {
       const method = 'POST';
       const path = `/api/v2/journal-entries/${encodeURIComponent(entryId)}/reverse`;
       const rowVersion = await readRowVersion(entryId);
-      const body = JSON.stringify({
-        row_version: rowVersion,
-        posting_date: toKstDateString(),
-        reason: (reason || '역분개').trim(),
-      });
+      const body = JSON.stringify({ row_version: rowVersion, posting_date: toKstDateString(), reason: (reason || '역분개').trim() });
       const sig = JSON.stringify([method, path, body]);
-      if (!reverseIdemRef.current || reverseIdemRef.current.sig !== sig) {
-        reverseIdemRef.current = { sig, key: crypto.randomUUID() };
-      }
-      const res = await apiFetch(path, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          'Idempotency-Key': reverseIdemRef.current.key,
-        },
-        body,
-      });
+      if (!reverseIdemRef.current || reverseIdemRef.current.sig !== sig) reverseIdemRef.current = { sig, key: crypto.randomUUID() };
+      const res = await apiFetch(path, { method, headers: { 'Content-Type': 'application/json', 'Idempotency-Key': reverseIdemRef.current.key }, body });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (res.status === 409) {
-          toast.error(data.error?.message || data.error || t('역분개할 수 없는 상태입니다.'));
-        } else if (res.status === 403) {
-          toast.error(data.error?.message || data.error || t('재무/회계 수정 권한이 없습니다.'));
-        } else if (res.status === 400) {
-          toast.error(data.error?.message || data.error || t('잘못된 요청입니다.'));
-        } else {
-          toast.error(data.error?.message || data.error || t('역분개 처리에 실패했습니다.'));
-        }
-        return false;
-      }
+      if (!res.ok) { showApiErr(res.status, data, t('역분개할 수 없는 상태입니다.'), t('역분개 처리에 실패했습니다.')); return false; }
       reverseIdemRef.current = null;
       toast.success(t('전표가 역분개되었습니다.'));
       return true;
     } catch (err: unknown) {
       console.error(err);
       reportError(err, { action: 'journal_reverse', severity: 'ERROR' });
-      const message = err instanceof Error ? err.message : t('역분개 처리에 실패했습니다.');
-      toast.error(message);
+      toast.error(err instanceof Error ? err.message : t('역분개 처리에 실패했습니다.'));
       return false;
     }
   };
 
-  return {
-    apiEntries,
-    setApiEntries,
-    isLoadingApi,
-    loadEntries,
-    uploadJournalEntries,
-    handleStatusChange,
-    handleReverse,
-  };
+  return { apiEntries, setApiEntries, isLoadingApi, loadEntries, uploadJournalEntries, handleStatusChange, updateJournalEntry, handleReverse };
 }

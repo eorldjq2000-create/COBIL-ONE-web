@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 
 export const excludedTables: string[] = [];
-export const transitionExceptions: Record<string, string[]> = {};
+export const transitionExceptions: Record<string, string[]> = {
+  quality_inspection: [
+    'FAILED->CONCESSION',
+    'IN_PROGRESS->CONCESSION',
+    'IN_PROGRESS->FAILED',
+    'IN_PROGRESS->PASSED',
+    'PLANNED->IN_PROGRESS',
+  ],
+};
 
 const entities: Record<string, string[]> = {
   검사: ['quality_inspection'],
