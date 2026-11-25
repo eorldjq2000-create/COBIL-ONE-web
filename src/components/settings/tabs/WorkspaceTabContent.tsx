@@ -73,7 +73,7 @@ export function WorkspaceTabContent({
           <button type="button" onClick={() => router.push(`/${lang}/settings/edi`)} className="px-3.5 py-2 min-h-[44px] text-xs font-medium rounded-lg border transition shrink-0 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 border-indigo-200 dark:border-indigo-800/80 hover:bg-indigo-50 dark:hover:bg-indigo-950/30">{t('설정')}</button>
         </div>
       )}
-      {isMasterOrAdmin && (
+      {isMasterOrAdmin && !localMode && (
         <div className={[
           'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4',
           'rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800',

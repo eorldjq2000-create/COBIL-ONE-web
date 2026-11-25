@@ -1,3 +1,5 @@
+import { isLocalInstallMode } from '@/lib/local/localMode';
+
 /** Breadcrumb [module, sub] for TopNav by pathname + ?tab (moved verbatim from TopNav). */
 export type SafeT = (key: string, fallback: string) => string;
 
@@ -132,6 +134,7 @@ export function getBreadcrumb(path: string, tab: string | null, safeT: SafeT): s
   if (path.startsWith('/system-notices')) return ['COBIL ERP', safeT('nav.system_notices', '시스템공지사항')];
   if (path.startsWith('/support')) return ['COBIL ERP', safeT('nav.support', '고객지원 / 문의')];
   if (path.startsWith('/manual')) return ['COBIL ERP', safeT('nav.manual', '사용자 매뉴얼')];
+  if (isLocalInstallMode() && (path.startsWith('/billing') || path.startsWith('/settings/billing'))) return [safeT('local.license.title', '로컬 라이선스'), safeT('local.license.title', '로컬 라이선스')];
   if (path.startsWith('/billing') || path.startsWith('/settings/billing')) return [safeT('nav.billing', '구독 및 결제 관리'), safeT('nav.billing', '구독 및 결제 관리')];
   if (path.startsWith('/settings')) return [safeT('nav.settings', '시스템설정'), safeT('nav.settings', '시스템설정')];
 

@@ -1,5 +1,5 @@
 import React, { act } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { toast } from 'sonner';
 import ModuleAccessNotice from '../ModuleAccessNotice';
@@ -89,6 +89,34 @@ describe('ModuleAccessNotice', () => {
     expect(screen.getByTestId('module-read-only-banner')).toBeDefined();
     expect(toast.error).toHaveBeenCalledTimes(0);
     flagState.readOnly = false;
+    unmount();
+  });
+});
+
+describe('ModuleAccessNotice 로컬 모드', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    flagState.readOnly = false;
+  });
+
+  it('N5 로컬 모드 module-disabled 토스트에는 결제 화면 버튼이 없다', () => {
+    vi.clearAllMocks();
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    const { unmount } = render(<ModuleAccessNotice />);
+    act(() => {
+      window.dispatchEvent(new CustomEvent('cobil:module-disabled', { detail: { path: '/api/v2/r/items', method: 'GET' } }));
+    });
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.error).mock.calls[0]).toEqual(['이 기능은 사용 중인 모듈에 포함되어 있지 않아요.']);
+    unmount();
+  });
+
+  it('N6 로컬 모드 조회 전용 띠에는 결제 화면 링크가 없다', () => {
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    flagState.readOnly = true;
+    const { unmount } = render(<ModuleAccessNotice />);
+    expect(screen.getByTestId('module-read-only-banner')).toBeDefined();
+    expect(screen.queryByRole('link', { name: '결제 화면' })).toBeNull();
     unmount();
   });
 });
