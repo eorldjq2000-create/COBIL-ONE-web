@@ -1,0 +1,94 @@
+
+ RUN  v4.1.12 A:/lanes/_red_seed2
+
+ ❯ src/lib/local/__tests__/localBillingHidden.test.ts (7 tests | 4 failed) 33ms
+     × L1 로컬 모드 결제 화면 이동 경로는 로컬 라이선스다 7ms
+     × L3 로컬 모드 검색 색인에 결제 메뉴가 없다 11ms
+     × L5 로컬 모드 /billing 은 설정 결제 화면(로컬 라이선스)으로 보낸다 1ms
+     × L6 로컬 모드 회사 식별 코드는 업그레이드 안내 없이 보인다 12ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/local/__tests__/localBillingHidden.test.ts > 로컬 모드 결제 진입점 숨김 > L1 로컬 모드 결제 화면 이동 경로는 로컬 라이선스다
+AssertionError: expected [ '구독 및 결제 관리', '구독 및 결제 관리' ] to deeply equal [ '로컬 라이선스', '로컬 라이선스' ]
+
+- Expected
++ Received
+
+  [
+-   "로컬 라이선스",
+-   "로컬 라이선스",
++   "구독 및 결제 관리",
++   "구독 및 결제 관리",
+  ]
+
+ ❯ src/lib/local/__tests__/localBillingHidden.test.ts:29:64
+     27|   it('L1 로컬 모드 결제 화면 이동 경로는 로컬 라이선스다', () => {
+     28|     vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+     29|     expect(getBreadcrumb('/settings/billing', null, fallback)).toEqual…
+       |                                                                ^
+     30|     expect(getBreadcrumb('/billing', null, fallback)).toEqual(['로컬 라이선…
+     31|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/lib/local/__tests__/localBillingHidden.test.ts > 로컬 모드 결제 진입점 숨김 > L3 로컬 모드 검색 색인에 결제 메뉴가 없다
+AssertionError: expected [ { name: '구독 & 결제 관리', …(4) } ] to have a length of +0 but got 1
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ src/lib/local/__tests__/localBillingHidden.test.ts:41:79
+     39|     vi.resetModules();
+     40|     const { searchableShortcuts } = await import('@/data/searchableSho…
+     41|     expect(searchableShortcuts.filter((s) => s.path === '/settings/bil…
+       |                                                                               ^
+     42|     expect(searchableShortcuts.some((s) => s.path === '/settings')).to…
+     43|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/lib/local/__tests__/localBillingHidden.test.ts > 로컬 모드 결제 진입점 숨김 > L5 로컬 모드 /billing 은 설정 결제 화면(로컬 라이선스)으로 보낸다
+AssertionError: src/app/[lang]/billing/layout.tsx 없음: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/lib/local/__tests__/localBillingHidden.test.ts:52:75
+     50|
+     51|   it('L5 로컬 모드 /billing 은 설정 결제 화면(로컬 라이선스)으로 보낸다', async () => {
+     52|     expect(fs.existsSync(LAYOUT), 'src/app/[lang]/billing/layout.tsx 없…
+       |                                                                           ^
+     53|     const { default: BillingLayout } = await import(/* @vite-ignore */…
+     54|     vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/lib/local/__tests__/localBillingHidden.test.ts > 로컬 모드 결제 진입점 숨김 > L6 로컬 모드 회사 식별 코드는 업그레이드 안내 없이 보인다
+AssertionError: expected '<section class="bg-white dark:bg-neut…' not to contain '요금제를 업그레이드하고 회사 식별 코드를 잠금 해제하세요.'
+
+Expected: "요금제를 업그레이드하고 회사 식별 코드를 잠금 해제하세요."
+Received: "<section class="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm"><h2 class="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-building2 w-5 h-5 text-blue-500"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"></path><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"></path><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"></path><path d="M10 6h4"></path><path d="M10 10h4"></path><path d="M10 14h4"></path><path d="M10 18h4"></path></svg>회사 정보 및 식별 코드</h2><div class="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-4"><p class="text-neutral-600 dark:text-neutral-400 text-sm">직원들이 회원가입 시 아래의<strong>회사 식별 코드</strong>를 입력하면, 자동으로 같은 회사 작업 공간에 연결됩니다. 코드를 복사하여 직원들에게 공유해 주세요.</p><div class="flex flex-col md:flex-row gap-4 md:items-center"><div class="flex-1"><label class="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-1 block">회사명</label><div class="text-lg font-medium text-neutral-900 dark:text-white">CO-1</div></div><div class="flex-2"><label class="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-1 block">회사 식별 코드</label><div class="relative overflow-hidden rounded-xl bg-gradient-to-r from-neutral-100 to-neutral-50 dark:from-neutral-800/50 dark:to-neutral-900/50 border border-neutral-200 dark:border-neutral-800 p-4 flex flex-col sm:flex-row items-center justify-between gap-4"><div class="flex items-center gap-3"><div class="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg text-blue-600 dark:text-blue-400"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lock w-5 h-5"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></div><div><p class="font-semibold text-neutral-900 dark:text-white text-sm">직원 초대는 유료 플랜부터 가능합니다.</p><p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">요금제를 업그레이드하고 회사 식별 코드를 잠금 해제하세요.</p></div></div><button class="whitespace-nowrap flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors w-full sm:w-auto justify-center">결제하고 잠금 해제<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right w-4 h-4"><path d="m9 18 6-6-6-6"></path></svg></button></div></div></div></div></section>"
+
+ ❯ src/lib/local/__tests__/localBillingHidden.test.ts:66:22
+     64|     const html = renderToStaticMarkup(React.createElement(CompanyCodeS…
+     65|     expect(html).toContain('CO-1');
+     66|     expect(html).not.toContain('요금제를 업그레이드하고 회사 식별 코드를 잠금 해제하세요.');
+       |                      ^
+     67|   });
+     68|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 3 passed (7)
+   Start at  07:56:49
+   Duration  419ms (transform 58ms, setup 0ms, import 145ms, tests 33ms, environment 0ms)
+

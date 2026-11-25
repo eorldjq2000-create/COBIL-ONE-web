@@ -1,90 +1,303 @@
 ---
-intent: E2E-C1 재시도 3 — 2차 커밋 677c2f3b 검수에서 남은 2건 보정. 빨간 토스트를 화면마다 한 번만 페이지 배열에서 꺼내므로 꺼낸 뒤 다음 이동까지 뜬 토스트와 새로고침·리다이렉트로 지워진 기록을 놓친다. 그리고 계약 5번의 REPORT attempt 2 절이 빠졌다.
+intent: SEED-2 — 로컬판 기준선 크롤(2026-11-26)에서 SaaS 잔재가 93화면이었다(결제 링크 86, 문구 7). 로컬판에는 결제·구독이 없으므로, /settings/billing·/billing 으로 보내는 링크·버튼·검색 항목·업그레이드 안내를 로컬 모드에서만 숨긴다(지우지 않음, 사장님 결정 O2). SaaS 동작은 그대로 둔다.
 risk: medium
 manual: contract-v1
 owns:
-  - tests/e2e/crawl/crawlLib.mjs
-  - tests/e2e/crawl/crawl-lib.test.mjs
-  - tests/e2e/crawl/egressLog.mjs
-  - tests/e2e/crawl/run-crawl.mjs
-  - tests/e2e/crawl/crawl.spec.ts
-  - playwright.crawl.config.ts
-  - playwright.config.ts
-  - package.json
+  - src/components/SubscriptionGuard.tsx
+  - src/components/common/ModuleAccessNotice.tsx
+  - src/components/settings/CompanyCodeSection.tsx
+  - src/components/settings/tabs/WorkspaceTabContent.tsx
+  - src/data/searchableShortcuts.ts
+  - src/components/topnav/topNavBreadcrumb.ts
+  - src/app/[lang]/billing/layout.tsx
+  - src/components/common/__tests__/subscriptionGuardFlags.ui.test.tsx
+  - src/components/common/__tests__/moduleAccessNotice.ui.test.tsx
+  - src/lib/local/__tests__/localBillingHidden.test.ts
   - PLAN.md
-  - REPORT_E2E-C1.md
-owns_source: git ls-files tests/e2e/crawl playwright.crawl.config.ts playwright.config.ts package.json
-impact_source: grep -rl --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=.git --exclude-dir=_prod_batches -e crawlLib.mjs -e run-crawl .
-tests_checked: grep -rl --exclude-dir=node_modules -e package.json -e playwright.config tests scripts ops src
-verify: node --test tests/e2e/crawl/crawl-lib.test.mjs && npx eslint tests/e2e/crawl/crawlLib.mjs tests/e2e/crawl/crawl-lib.test.mjs tests/e2e/crawl/egressLog.mjs tests/e2e/crawl/run-crawl.mjs tests/e2e/crawl/crawl.spec.ts playwright.crawl.config.ts playwright.config.ts --max-warnings 0 && npx playwright test --config playwright.crawl.config.ts --list
-attempt: 3
-prior_failure: 2차 계약이 토스트를 페이지 안 배열에 모았다가 화면마다 한 번 꺼내라고 지시해 꺼낸 뒤·새로고침 뒤 토스트가 빠지고, 보고서 절 쓰기를 검사할 장치가 없어 빠졌다([조사]).
+  - REPORT_SEED-2.md
+owns_source: git ls-files src/components/SubscriptionGuard.tsx src/components/common/ModuleAccessNotice.tsx src/components/settings/CompanyCodeSection.tsx src/components/settings/tabs/WorkspaceTabContent.tsx src/data/searchableShortcuts.ts src/components/topnav/topNavBreadcrumb.ts src/components/common/__tests__/subscriptionGuardFlags.ui.test.tsx src/components/common/__tests__/moduleAccessNotice.ui.test.tsx
+impact_source: grep -rl --exclude-dir=node_modules --exclude-dir=.next --include=*.test.ts --include=*.test.tsx -e "모듈 보기" -e "auth.manageSubscription" -e "settings/billing" -e "구독 및 결제 관리" -e "구독 . 결제" -e "요금제를 업그레이드" -e "첫 설정 가이드" -e "결제 화면" src tests
+tests_checked: grep -rl --exclude-dir=node_modules --include=*.test.ts --include=*.test.tsx -e searchableShortcuts -e topNavBreadcrumb -e CompanyCodeSection -e WorkspaceTabContent -e ModuleAccessNotice src tests
+verify: npx vitest run -c vitest.ui.config.mts src/components/common/__tests__/subscriptionGuardFlags.ui.test.tsx src/components/common/__tests__/moduleAccessNotice.ui.test.tsx src/components/sidebar/__tests__/SidebarFooterNav.ui.test.tsx && npx vitest run src/lib/local/__tests__/localBillingHidden.test.ts && npx eslint src/components/SubscriptionGuard.tsx src/components/common/ModuleAccessNotice.tsx src/components/settings/CompanyCodeSection.tsx src/components/settings/tabs/WorkspaceTabContent.tsx src/data/searchableShortcuts.ts src/components/topnav/topNavBreadcrumb.ts src/app/[lang]/billing/layout.tsx src/lib/local/__tests__/localBillingHidden.test.ts src/components/common/__tests__/subscriptionGuardFlags.ui.test.tsx src/components/common/__tests__/moduleAccessNotice.ui.test.tsx --max-warnings 0 && node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs
+attempt: 1
 open:
   - none
 ---
 
-# E2E-C1 — 빨간 토스트 즉시 전달·보고서 절(attempt 3)
+# SEED-2 — 로컬 모드에서 결제 화면으로 보내는 링크·안내 숨김
 
-이 계약은 tests/e2e/crawl/crawl.spec.ts·tests/e2e/crawl/crawl-lib.test.mjs·REPORT_E2E-C1.md 만 고친다. 앱 코드(`src/**`)는 한 줄도 고치지 않는다.
-BOM 없이 UTF-8, 각 파일 199줄 이하, 한글은 파일 편집 도구로(셸 echo 금지).
-기존 시험 14개는 이름·단언을 그대로 둔다. 이 계약은 시험 1개를 더해 15개가 된다.
+이 계약은 owns 에 적은 파일만 고친다. 기존 화면은 SaaS(로컬 env 없음)에서 지금과 똑같이 그려져야 한다. 숨김은 모두 `isLocalInstallMode()` 조건으로만 한다. 줄이나 컴포넌트를 지우지 않는다.
+BOM 없이 UTF-8로 쓰고, 한글은 파일 편집 도구로 넣는다(셸 echo 금지). 기존 파일은 CRLF 줄끝이니 그대로 유지한다. 새 번역 키를 만들지 않는다(`src/locales/**` 는 다른 세션 몫).
+시험 수: subscriptionGuardFlags 5→7, moduleAccessNotice 4→6, 새 파일 localBillingHidden 7개. 기존 시험 이름·단언은 그대로 둔다.
 
 ## 할 일 (순서대로)
 
 ### 0. 먼저 한 줄로 답하라: 이 작업이 파일 편집 + CLI 만으로 가능한가 yes/no
 
-### 1. 실패하는 시험 먼저 — tests/e2e/crawl/crawl-lib.test.mjs 끝에 붙인다
-파일 마지막 시험 `test('renderReport: 이동 실패 절과 요약 행', () => {` 블록이 끝난 `});` 줄 뒤에 빈 줄 하나와 아래 시험을 글자 그대로 붙인다.
-```js
-test('crawl.spec.ts 는 빨간 토스트를 뜨는 즉시 Node 로 넘긴다', () => {
-  const text = fs.readFileSync(path.join(here, 'crawl.spec.ts'), 'utf8');
-  assert.ok(text.includes("await page.exposeFunction('__crawlErrToast',"), '즉시 전달 바인딩 없음');
-  assert.ok(!text.includes('__crawlErrToasts'), '옛 화면별 배열 수집이 남아 있음');
-  assert.ok(text.includes('errorToastCount: result.errorToasts.filter((r) => r.screen === target).length,'), '화면별 토스트 수가 기록 기준이 아님');
+### 1. 실패하는 시험 먼저
+1-1. src/components/common/__tests__/subscriptionGuardFlags.ui.test.tsx 파일 맨 끝, `describe('SubscriptionGuard Flags', () => {` 블록을 닫는 마지막 `});` 뒤에 빈 줄 하나를 두고, 그 뒤에 아래를 글자 그대로 붙인다.
+```tsx
+describe('SubscriptionGuard 로컬 모드', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllEnvs();
+  });
+
+  it('G6 로컬 모드 잠금 화면에는 결제 화면 링크가 없다', () => {
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    mockFlags = { modulesReady: true, modules: w4([]) };
+    mockUser = { role: 'master', subscriptionStatus: 'ACTIVE', activeModules: {} };
+    render(
+      <SubscriptionGuard moduleId="scm">
+        <div data-testid="c" />
+      </SubscriptionGuard>,
+    );
+    expect(screen.getByTestId('module-locked')).toBeDefined();
+    expect(screen.queryByRole('link', { name: '모듈 보기' })).toBeNull();
+  });
+
+  it('G7 로컬 모드 구독 안내에는 구독 관리 링크가 없다', () => {
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    mockFlags = { modulesReady: false, modules: {} };
+    mockUser = { role: 'master', subscriptionStatus: 'SUSPENDED', activeModules: {} };
+    render(
+      <SubscriptionGuard moduleId="scm">
+        <div data-testid="c" />
+      </SubscriptionGuard>,
+    );
+    expect(screen.queryByTestId('c')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'auth.manageSubscription' })).toBeNull();
+  });
+});
+```
+1-2. src/components/common/__tests__/moduleAccessNotice.ui.test.tsx:2 `import { describe, expect, it, vi } from 'vitest';` 를 `import { afterEach, describe, expect, it, vi } from 'vitest';` 로 바꾼다.
+1-3. 같은 파일 맨 끝, `describe('ModuleAccessNotice', () => {` 블록을 닫는 마지막 `});` 뒤에 빈 줄 하나를 두고, 그 뒤에 아래를 글자 그대로 붙인다.
+```tsx
+describe('ModuleAccessNotice 로컬 모드', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    flagState.readOnly = false;
+  });
+
+  it('N5 로컬 모드 module-disabled 토스트에는 결제 화면 버튼이 없다', () => {
+    vi.clearAllMocks();
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    const { unmount } = render(<ModuleAccessNotice />);
+    act(() => {
+      window.dispatchEvent(new CustomEvent('cobil:module-disabled', { detail: { path: '/api/v2/r/items', method: 'GET' } }));
+    });
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.error).mock.calls[0]).toEqual(['이 기능은 사용 중인 모듈에 포함되어 있지 않아요.']);
+    unmount();
+  });
+
+  it('N6 로컬 모드 조회 전용 띠에는 결제 화면 링크가 없다', () => {
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    flagState.readOnly = true;
+    const { unmount } = render(<ModuleAccessNotice />);
+    expect(screen.getByTestId('module-read-only-banner')).toBeDefined();
+    expect(screen.queryByRole('link', { name: '결제 화면' })).toBeNull();
+    unmount();
+  });
+});
+```
+1-4. 새 파일 src/lib/local/__tests__/localBillingHidden.test.ts 를 아래 글자 그대로 만든다.
+```ts
+import fs from 'fs';
+import path from 'path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getBreadcrumb } from '@/components/topnav/topNavBreadcrumb';
+import CompanyCodeSection from '@/components/settings/CompanyCodeSection';
+
+vi.mock('@/contexts/LanguageContext', () => ({
+  useLanguage: () => ({ t: (k: string) => k, lang: 'KO' }),
+}));
+
+const redirectMock = vi.hoisted(() => vi.fn((url: string) => { throw new Error(`NEXT_REDIRECT:${url}`); }));
+vi.mock('next/navigation', () => ({ redirect: redirectMock }));
+
+const ROOT = path.resolve(__dirname, '../../../..');
+const LAYOUT = path.join(ROOT, 'src/app/[lang]/billing/layout.tsx');
+const fallback = (_k: string, f: string) => f;
+const codeProps = { appUser: { role: 'master', planType: 'FREE', company_code: 'CO-1' }, copied: false, handleCopyCode: () => {}, router: { push: () => {} } };
+
+describe('로컬 모드 결제 진입점 숨김', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    redirectMock.mockClear();
+  });
+
+  it('L1 로컬 모드 결제 화면 이동 경로는 로컬 라이선스다', () => {
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    expect(getBreadcrumb('/settings/billing', null, fallback)).toEqual(['로컬 라이선스', '로컬 라이선스']);
+    expect(getBreadcrumb('/billing', null, fallback)).toEqual(['로컬 라이선스', '로컬 라이선스']);
+  });
+
+  it('L2 SaaS 결제 화면 이동 경로는 그대로다', () => {
+    expect(getBreadcrumb('/settings/billing', null, fallback)).toEqual(['구독 및 결제 관리', '구독 및 결제 관리']);
+  });
+
+  it('L3 로컬 모드 검색 색인에 결제 메뉴가 없다', async () => {
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    vi.resetModules();
+    const { searchableShortcuts } = await import('@/data/searchableShortcuts');
+    expect(searchableShortcuts.filter((s) => s.path === '/settings/billing')).toHaveLength(0);
+    expect(searchableShortcuts.some((s) => s.path === '/settings')).toBe(true);
+  });
+
+  it('L4 SaaS 검색 색인에는 결제 메뉴가 있다', async () => {
+    vi.resetModules();
+    const { searchableShortcuts } = await import('@/data/searchableShortcuts');
+    expect(searchableShortcuts.filter((s) => s.path === '/settings/billing')).toHaveLength(1);
+  });
+
+  it('L5 로컬 모드 /billing 은 설정 결제 화면(로컬 라이선스)으로 보낸다', async () => {
+    expect(fs.existsSync(LAYOUT), 'src/app/[lang]/billing/layout.tsx 없음').toBe(true);
+    const { default: BillingLayout } = await import(/* @vite-ignore */ LAYOUT);
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    await expect(BillingLayout({ children: null, params: Promise.resolve({ lang: 'ko' }) })).rejects.toThrow('NEXT_REDIRECT:/ko/settings/billing');
+    expect(redirectMock).toHaveBeenCalledWith('/ko/settings/billing');
+    vi.unstubAllEnvs();
+    const child = React.createElement('div', { id: 'pay' });
+    await expect(BillingLayout({ children: child, params: Promise.resolve({ lang: 'ko' }) })).resolves.toBe(child);
+  });
+
+  it('L6 로컬 모드 회사 식별 코드는 업그레이드 안내 없이 보인다', () => {
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    const html = renderToStaticMarkup(React.createElement(CompanyCodeSection, codeProps));
+    expect(html).toContain('CO-1');
+    expect(html).not.toContain('요금제를 업그레이드하고 회사 식별 코드를 잠금 해제하세요.');
+  });
+
+  it('L7 SaaS FREE 요금제는 업그레이드 안내가 그대로다', () => {
+    const html = renderToStaticMarkup(React.createElement(CompanyCodeSection, codeProps));
+    expect(html).toContain('요금제를 업그레이드하고 회사 식별 코드를 잠금 해제하세요.');
+  });
 });
 ```
 
-### 2. tests/e2e/crawl/crawl.spec.ts:54 블록 바꾸기
-tests/e2e/crawl/crawl.spec.ts:54 `  await page.addInitScript(() => {` 로 시작해 그 블록의 닫는 줄(66번 줄, `new MutationObserver(scan).observe(` 줄 바로 다음 줄)로 끝나는 13줄, `__crawlErrToasts` 를 쓰는 블록 전체를 아래로 바꾼다.
-```ts
-  await page.exposeFunction('__crawlErrToast', (text: string) => {
-    result.errorToasts.push({ screen: current, text });
-  });
-  await page.addInitScript(() => {
-    const w = window as unknown as { __crawlErrToast?: (t: string) => void };
-    const seen = new WeakSet<Element>();
-    const scan = () => {
-      document.querySelectorAll('[data-sonner-toast][data-type="error"]').forEach((el) => {
-        if (seen.has(el)) return;
-        seen.add(el);
-        w.__crawlErrToast?.((el.textContent || '').trim().slice(0, 200));
-      });
-    };
-    new MutationObserver(scan).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-type'] });
-  });
+### 2. src/components/SubscriptionGuard.tsx
+2-1. src/components/SubscriptionGuard.tsx:9 `import { isBillingAdmin } from '@/components/billing/billingAccessGuard';` 바로 아래에 `import { isLocalInstallMode } from '@/lib/local/localMode';` 한 줄을 넣는다.
+2-2. src/components/SubscriptionGuard.tsx:56 (잠금 화면 section 안, `{t('모듈 보기')}` 가 있는 줄) 지금 글자:
+```tsx
+        {isBillingAdmin(appUser) && <Link href={`/${lang === 'JP' ? 'ja' : lang.toLowerCase()}/settings/billing`} className="inline-block rounded bg-blue-600 p-3 text-white hover:bg-blue-700 focus-visible:ring-2">{t('모듈 보기')}</Link>}
+```
+이 줄의 맨 앞 `{isBillingAdmin(appUser) &&` 를 `{!isLocalInstallMode() && isBillingAdmin(appUser) &&` 로 바꾼다. 나머지 글자는 그대로 둔다.
+2-3. src/components/SubscriptionGuard.tsx:65 (마지막 return 의 section 안, `{t('auth.manageSubscription')}` 가 있는 줄) 지금 글자:
+```tsx
+      {isBillingAdmin(appUser) && <Link href={`/${lang === 'JP' ? 'ja' : lang.toLowerCase()}/settings/billing`} className="inline-block rounded bg-blue-600 p-3 text-white hover:bg-blue-700 focus-visible:ring-2">{t('auth.manageSubscription')}</Link>}
+```
+이 줄도 같은 방식으로 맨 앞 `{isBillingAdmin(appUser) &&` 를 `{!isLocalInstallMode() && isBillingAdmin(appUser) &&` 로 바꾼다.
+
+### 3. src/components/common/ModuleAccessNotice.tsx
+3-1. src/components/common/ModuleAccessNotice.tsx:7 `import { useFeatureFlags } from '@/contexts/FeatureFlagContext';` 바로 아래에 `import { isLocalInstallMode } from '@/lib/local/localMode';` 한 줄을 넣는다.
+3-2. src/components/common/ModuleAccessNotice.tsx:20 `    const onDisabled = () => {` 바로 아래(onDisabled 함수 첫 줄)에 아래 네 줄을 넣는다. 그 아래 기존 `toast.error(..., { action: ... })` 호출은 그대로 둔다.
+```tsx
+      if (isLocalInstallMode()) {
+        toast.error(t('이 기능은 사용 중인 모듈에 포함되어 있지 않아요.'));
+        return;
+      }
+```
+3-3. 띠의 결제 화면 링크 세 줄(:46 `      <Link href={`${base}/settings/billing`} className="font-bold underline focus-visible:ring-2">` 부터 :48 `      </Link>` 까지)을 아래로 바꾼다. 링크 글자는 그대로 두고 `{!isLocalInstallMode() && (` … `)}` 로 감싸기만 한다.
+```tsx
+      {!isLocalInstallMode() && (
+        <Link href={`${base}/settings/billing`} className="font-bold underline focus-visible:ring-2">
+          {t('결제 화면')}
+        </Link>
+      )}
 ```
 
-### 3. tests/e2e/crawl/crawl.spec.ts:95 화면별 꺼내기 지우기
-tests/e2e/crawl/crawl.spec.ts:95 `      const toasts: string[] = await page.evaluate(() => {` 부터 tests/e2e/crawl/crawl.spec.ts:99 `      for (const t of toasts) result.errorToasts.push({ screen: target, text: t });` 까지 5줄을 지운다(토스트는 2번 바인딩이 이미 result.errorToasts 에 넣는다). 그 아래 빈 줄 하나도 지운다.
+### 4. src/components/settings/CompanyCodeSection.tsx
+4-1. src/components/settings/CompanyCodeSection.tsx:5 `import { useLanguage } from "@/contexts/LanguageContext";` 바로 아래에 `import { isLocalInstallMode } from "@/lib/local/localMode";` 한 줄을 넣는다.
+4-2. src/components/settings/CompanyCodeSection.tsx:44 `            {(appUser?.planType as any) !== 'FREE' ? (` 를 `            {isLocalInstallMode() || (appUser?.planType as any) !== 'FREE' ? (` 로 바꾼다.
 
-### 4. tests/e2e/crawl/crawl.spec.ts:130 화면별 토스트 수
-tests/e2e/crawl/crawl.spec.ts:130 `        errorToastCount: toasts.length,` 를 `        errorToastCount: result.errorToasts.filter((r) => r.screen === target).length,` 로 바꾼다.
+### 5. src/components/settings/tabs/WorkspaceTabContent.tsx
+src/components/settings/tabs/WorkspaceTabContent.tsx:83 `              {t('첫 설정 가이드')}` 가 들어 있는 블록을 여는 줄(그 7줄 위, 76번 줄)을 바꾼다. 지금 글자:
+```tsx
+      {isMasterOrAdmin && (
+```
+바꿀 글자:
+```tsx
+      {isMasterOrAdmin && !localMode && (
+```
+같은 글자가 67번 줄에도 있다. 바꿀 것은 첫 설정 가이드 블록을 여는 76번 줄 하나뿐이고, 67번 줄은 그대로 둔다. `localMode` 변수는 src/components/settings/tabs/WorkspaceTabContent.tsx:34 `  const localMode = isLocalInstallMode()` 에 이미 있다.
 
-### 5. REPORT_E2E-C1.md 끝에 절 두 개를 붙인다
-`## attempt 2` 절(2차 커밋 677c2f3b 가 바꾼 파일 4개 이름과 각 파일 줄 수 — `wc -l` 결과)과 `## attempt 3` 절(이번에 바꾼 파일과 줄 수, verify 결과 마지막 10줄)을 붙인다. 이 파일을 커밋에 반드시 넣는다.
+### 6. src/data/searchableShortcuts.ts
+6-1. src/data/searchableShortcuts.ts:1 `export interface SearchItem {` 바로 위에 아래 두 줄(import 한 줄과 빈 줄 하나)을 넣는다.
+```ts
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
-### 6. verify 를 포그라운드로 돌려 exit 0(시험 15개 통과) 확인 후 커밋
-`git add tests/e2e/crawl PLAN.md REPORT_E2E-C1.md`
-git commit -m "E2E-C1: 빨간 토스트 즉시 전달(exposeFunction)·보고서 attempt 2·3 절"
+```
+6-2. src/data/searchableShortcuts.ts:69 지금 글자:
+```ts
+  { name: "구독 & 결제 관리", path: "/settings/billing", desc: "플랜 변경 및 결제 수단 관리", moduleId: "core", keywords: ["구독", "결제", "플랜", "요금", "빌링"] },
+```
+이 줄을 아래 한 줄로 바꾼다. 객체 글자는 그대로 두고 감싸기만 한다.
+```ts
+  ...(isLocalInstallMode() ? [] : [{ name: "구독 & 결제 관리", path: "/settings/billing", desc: "플랜 변경 및 결제 수단 관리", moduleId: "core", keywords: ["구독", "결제", "플랜", "요금", "빌링"] }]),
+```
+
+### 7. src/components/topnav/topNavBreadcrumb.ts
+7-1. src/components/topnav/topNavBreadcrumb.ts:1 `/** Breadcrumb [module, sub] for TopNav by pathname + ?tab (moved verbatim from TopNav). */` 바로 위에 아래 두 줄(import 한 줄과 빈 줄 하나)을 넣는다.
+```ts
+import { isLocalInstallMode } from '@/lib/local/localMode';
+
+```
+7-2. src/components/topnav/topNavBreadcrumb.ts:135 지금 글자:
+```ts
+  if (path.startsWith('/billing') || path.startsWith('/settings/billing')) return [safeT('nav.billing', '구독 및 결제 관리'), safeT('nav.billing', '구독 및 결제 관리')];
+```
+이 줄 바로 위에 아래 한 줄을 넣는다. 기존 줄은 그대로 둔다.
+```ts
+  if (isLocalInstallMode() && (path.startsWith('/billing') || path.startsWith('/settings/billing'))) return [safeT('local.license.title', '로컬 라이선스'), safeT('local.license.title', '로컬 라이선스')];
+```
+
+### 8. 새 파일 src/app/[lang]/billing/layout.tsx
+아래 글자 그대로 만든다. 같은 폴더의 src/app/[lang]/settings/layout.tsx 와 같은 방식(서버 컴포넌트, params Promise)이다.
+```tsx
+import { redirect } from 'next/navigation';
+import { isLocalInstallMode } from '@/lib/local/localMode';
+
+export default async function BillingLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ lang: string }>;
+}) {
+  if (isLocalInstallMode()) {
+    const { lang } = await params;
+    const safeLang = /^[a-z]{2}(?:-[a-zA-Z]{2})?$/.test(lang) ? lang : 'ko';
+    redirect(`/${safeLang}/settings/billing`);
+  }
+  return children;
+}
+```
+
+| 상황 | 기대 결과 |
+|---|---|
+| 로컬 모드, 잠긴 모듈 화면 | 잠금 안내는 보이고 "모듈 보기" 링크만 없다 |
+| 로컬 모드, module-disabled 이벤트 | 토스트 메시지만 뜨고 버튼은 없다 |
+| 로컬 모드, /billing·/billing/success·/billing/fail | /{lang}/settings/billing(로컬 라이선스 화면)으로 이동한다 |
+| 로컬 모드, 설정 > 워크스페이스 | 회사 식별 코드가 보이고 업그레이드 안내·첫 설정 가이드는 없다 |
+| SaaS(env 없음) | 지금과 똑같다(L2·L4·L7·기존 시험) |
+
+### 9. REPORT_SEED-2.md 를 만들고 verify 를 포그라운드로 돌린다
+REPORT_SEED-2.md 에 바꾼 파일, 파일마다 줄 수(`wc -l`), 시험 수(subscriptionGuardFlags 7, moduleAccessNotice 6, localBillingHidden 7, SidebarFooterNav 3), verify 결과 마지막 10줄을 적는다. verify 가 exit 0 이어야 커밋한다.
+`git add src/components/SubscriptionGuard.tsx src/components/common/ModuleAccessNotice.tsx src/components/settings/CompanyCodeSection.tsx src/components/settings/tabs/WorkspaceTabContent.tsx src/data/searchableShortcuts.ts src/components/topnav/topNavBreadcrumb.ts "src/app/[lang]/billing/layout.tsx" src/components/common/__tests__/subscriptionGuardFlags.ui.test.tsx src/components/common/__tests__/moduleAccessNotice.ui.test.tsx src/lib/local/__tests__/localBillingHidden.test.ts PLAN.md REPORT_SEED-2.md`
+git commit -m "SEED-2: 로컬 모드에서 결제 화면 링크·검색 항목·업그레이드 안내 숨김, /billing 은 로컬 라이선스로 이동"
 
 ## 허용
-- REPORT_E2E-C1.md 에 절을 덧붙이는 것.
+- REPORT_SEED-2.md, src/lib/local/__tests__/localBillingHidden.test.ts, src/app/[lang]/billing/layout.tsx 를 새로 만드는 것.
 - 위 블록을 넣으며 들여쓰기를 주변 코드에 맞추는 것.
 
 ## 금지
-- owns 밖 파일 수정 금지 — 특히 `scripts/db/migrate.mjs:121`, `ops/local-installer/launcher.mjs:24`, `src/**` 전부, `package-lock.json`, 기존 `tests/e2e/**/*.spec.ts`(crawl 폴더 밖), 옛 보고서(커밋 전 `git diff --quiet -- REPORT_E2E-0.md` 가 exit 0 이어야 한다).
-- 이번에 고치지 않는 파일(crawlLib.mjs·egressLog.mjs·run-crawl.mjs·playwright 설정·package.json)은 한 글자도 바꾸지 않는다.
-- 기존 시험 14개와 새 시험 1개의 이름·단언 삭제·완화·skip 금지. 기대값을 구현에 맞춰 바꾸지 않는다.
-- 시험 감지 분기 금지(`process.env.NODE_TEST`·스택 검사로 다른 값 내기).
-- 수집 모드에서 결함을 이유로 시험을 실패시키는 것, 단언 모드(`CRAWL_ASSERT`)의 두 expect 를 빼는 것 금지.
-- 실제 외부 주소로 요청하는 코드 금지. 크롤·개발 서버·next build 를 띄우지 않는다.
+- owns 밖 파일은 고치지 않는다. 특히 `src/locales/**`(새 번역 키 금지), `src/components/settings/SubscriptionSection.tsx`, `src/components/sidebar/SidebarFooterNav.tsx`, `src/app/[lang]/settings/billing/components/BillingPageContent.tsx`, `src/lib/local/localMode.ts`, `src/lib/local/__tests__/localModeAndCutover.test.ts`, `src/components/sidebar/__tests__/SidebarFooterNav.ui.test.tsx`, `src/app/[lang]/settings/billing/components/useBillingPaymentActions.test.ts`, `src/app/[lang]/settings/billing/components/useBillingPaymentActions.v2.test.ts`, `src/lib/billing/testing/billing.fix6.test.ts`, `src/app/[lang]/mobile/search/components/MobileSearchContent.tsx`, `src/app/[lang]/mobile/search/MobileSearchLockModal.tsx`, `src/app/[lang]/settings/components/SettingsPageContent.tsx`, `src/components/command-palette/CommandPaletteResultList.tsx`, `src/components/layout/AppRootShell.tsx`, `src/components/LocalAiCommandPalette.tsx`, `src/components/TopNav.tsx`, `src/components/__tests__/TopNavBrand.ui.test.tsx`, `package-lock.json`.
+- src/components/settings/tabs/WorkspaceTabContent.tsx:67 의 첫 번째 `isMasterOrAdmin` 블록, src/components/settings/tabs/WorkspaceTabContent.tsx:60 의 `UsageMonthlyCard` 줄은 바꾸지 않는다.
+- 링크·컴포넌트·검색 항목을 지우지 않는다. 숨김은 `isLocalInstallMode()` 조건으로만 한다. SubscriptionSection(로컬 라이선스 카드)은 숨기지 않는다.
+- SaaS 경로의 동작을 바꾸지 않는다. 결제 화면 href·글자·className 은 그대로 둔다.
+- 기존 시험(subscriptionGuardFlags G1~G5, moduleAccessNotice N1~N4, SidebarFooterNav 3개)의 이름을 바꾸거나 단언을 삭제·완화·skip 하지 않는다. 새 시험의 단언도 구현에 맞춰 바꾸지 않는다.
+- 시험을 감지해 분기하지 않는다(`process.env.VITEST`·스택 검사).
+- 개발 서버·next build·playwright 를 띄우지 않는다.

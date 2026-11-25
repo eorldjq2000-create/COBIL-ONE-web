@@ -1,0 +1,6 @@
+1 plan-lint --strict --repo . : exit 0 (1차 4건 지적 → 화면 가드 2개 verify 추가, 금지 절 파일:줄, 76번 줄을 83번 줄 기준으로, impact '&' 제거 후 통과)
+2 check-handoff --lint-only : exit 0
+3 HEAD verify : ui 3파일(subscriptionGuardFlags 5·moduleAccessNotice 4·SidebarFooterNav 3) pass, eslint exit 0, modal-portal-guard PASS, view-inline-guard PASS
+  - 기존 실패(범위 밖): src/lib/local/__tests__/localModeAndCutover.test.ts "short-circuits external paid integrations..." 1건이 HEAD 1c599eb1 에서 실패(requestApprovalAiSummary 가 '로컬 AI 요약 요청에 실패했습니다' 반환, 기대 local.integrations.firstLaunchLocked). 로컬 AI 경로 몫이라 verify 에서 제외, 결정사항표 §4 에 적음
+4 RED 증명 : 버리는 worktree(HEAD)에 할 일 1만 넣음 → ui 13개 중 G6·G7·N5·N6 4개가 단언으로 실패(red-ui.txt), node 7개 중 L1·L3·L5·L6 4개가 단언으로 실패, L2·L4·L7(SaaS) 통과(red-node.txt)
+5 확인 불가 : Next 서버에서 billing/layout.tsx redirect 실제 동작 → 병합 뒤 재크롤에서 /billing 이 /settings/billing 으로 가는지 확인
