@@ -4,11 +4,11 @@ export interface EditLockEntry {
   companyId: string;
   resourceKey: string;
   memberId: string;
-  userId: string;
+  user_id: string;
   userName: string;
   tabId: string;
   acquiredAt: number;
-  updatedAt: number;
+  updated_at: number;
   expiresAt: number;
 }
 
@@ -64,7 +64,7 @@ export interface AcquireEditLockArgs {
   companyId: string;
   resourceKey: string;
   memberId: string;
-  userId: string;
+  user_id: string;
   userName: string;
   tabId: string;
   force?: boolean;
@@ -96,11 +96,11 @@ export function acquireEditLock(args: AcquireEditLockArgs): EditLockResult {
     companyId: args.companyId,
     resourceKey: args.resourceKey,
     memberId: args.memberId,
-    userId: args.userId,
+    user_id: args.user_id,
     userName: args.userName,
     tabId: args.tabId,
     acquiredAt: sameHolder && existing ? existing.acquiredAt : now,
-    updatedAt: now,
+    updated_at: now,
     expiresAt: now + EDIT_LOCK_TTL_MS,
   };
   store.locks.set(key, next);
@@ -122,7 +122,7 @@ export function heartbeatEditLock(args: {
   const takeover = store.takeovers.get(tKey);
 
   if (existing && existing.memberId === args.memberId && existing.tabId === args.tabId) {
-    existing.updatedAt = now;
+    existing.updated_at = now;
     existing.expiresAt = now + EDIT_LOCK_TTL_MS;
     return { acquired: true, lockedByOther: false, lock: existing, takenOverFrom: null, takenOverBy: null };
   }
