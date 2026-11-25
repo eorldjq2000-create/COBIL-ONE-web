@@ -1,7 +1,9 @@
 import { findRegionByName, DEFAULT_WEATHER_REGION } from '@/lib/weather/regions';
 import { apiFetch } from '@/lib/apiClient';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
 export async function fetchExternalContext(userQuery: string): Promise<string> {
+  if (isLocalInstallMode()) return "";
   let externalContext = "";
   const promises: Promise<void>[] = [];
 
