@@ -25,12 +25,33 @@ vi.mock('firebase/firestore', () => {
   };
 });
 
+vi.mock('@/lib/firebase', () => ({ db: {} }));
+
 describe('clientScope - 클라이언트 지점 스코프 헬퍼', () => {
   const mockQ = { _isQuery: true, constraints: [] } as any;
 
   beforeEach(() => {
     vi.clearAllMocks();
     setClientBranchScope('ALL');
+  });
+
+  it('로컬 설치형이면 Firestore 를 부르지 않고 빈 결과를 준다', async () => {
+    const prev = process.env.NEXT_PUBLIC_COBIL_LOCAL_MODE;
+    process.env.NEXT_PUBLIC_COBIL_LOCAL_MODE = 'true';
+    try {
+      setClientBranchScope('ALL');
+      const result = await getScopedDocs(mockQ);
+      expect(firestore.getDocs).not.toHaveBeenCalled();
+      expect(result.docs).toEqual([]);
+      const onNext = vi.fn();
+      const unsub = subscribeScoped(mockQ, onNext);
+      expect(firestore.onSnapshot).not.toHaveBeenCalled();
+      expect(onNext).toHaveBeenCalledTimes(1);
+      expect(typeof unsub).toBe('function');
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_COBIL_LOCAL_MODE;
+      else process.env.NEXT_PUBLIC_COBIL_LOCAL_MODE = prev;
+    }
   });
 
   it('기본 스코프는 ALL 이며, null 전달 시 ALL 로 리셋된다', () => {

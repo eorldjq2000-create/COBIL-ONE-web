@@ -40,7 +40,7 @@ describe('qmsDashboardData', () => {
   describe('buildDispositionRequest', () => {
     it('builds correct PATCH request for REWORK disposition_type', () => {
       const req = buildDispositionRequest('ncr-101', 'REWORK', 5, '재작업 진행');
-      expect(req.url).toBe('/api/qms/ncrs');
+      expect(req.url).toBe('/api/v2/r/nonconformances');
       expect(req.method).toBe('PATCH');
       expect(req.body).toEqual({
         ncrId: 'ncr-101',
@@ -54,7 +54,7 @@ describe('qmsDashboardData', () => {
 
     it('builds correct PATCH request for SCRAP disposition_type', () => {
       const req = buildDispositionRequest('ncr-102', 'SCRAP', 10, '폐기 처분 승인');
-      expect(req.url).toBe('/api/qms/ncrs');
+      expect(req.url).toBe('/api/v2/r/nonconformances');
       expect(req.method).toBe('PATCH');
       expect(req.body).toEqual({
         ncrId: 'ncr-102',
@@ -68,7 +68,7 @@ describe('qmsDashboardData', () => {
 
     it('builds correct PATCH request for RETURN disposition_type', () => {
       const req = buildDispositionRequest('ncr-103', 'RETURN', 2, '공급업체 반품');
-      expect(req.url).toBe('/api/qms/ncrs');
+      expect(req.url).toBe('/api/v2/r/nonconformances');
       expect(req.method).toBe('PATCH');
       expect(req.body).toEqual({
         ncrId: 'ncr-103',
@@ -99,7 +99,7 @@ describe('qmsDashboardData', () => {
         notes: '외관 검사 양호',
       });
 
-      expect(req.url).toBe('/api/qms/inspections');
+      expect(req.url).toBe('/api/v2/r/quality-inspections');
       expect(req.method).toBe('POST');
       expect(req.body).toEqual({
         inspection_type: 'INCOMING',
@@ -149,7 +149,7 @@ describe('qmsDashboardData', () => {
   describe('buildReleaseHoldRequest', () => {
     it('builds valid POST request with lot_id and hold_id', () => {
       const req = buildReleaseHoldRequest('LOT-999', 'hold-doc-123');
-      expect(req.url).toBe('/api/qms/lots/holds');
+      expect(req.url).toBe('/api/v2/r/quality-holds');
       expect(req.method).toBe('POST');
       expect(req.body).toEqual({
         lot_id: 'LOT-999',

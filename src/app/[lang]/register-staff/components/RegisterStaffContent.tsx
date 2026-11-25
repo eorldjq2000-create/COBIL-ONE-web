@@ -6,6 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import StaffHeader from "./StaffHeader";
 import StaffEmailInput from "./StaffEmailInput";
 import StaffTermsSection from "./StaffTermsSection";
+import StaffPasswordInput from "./StaffPasswordInput";
 import { useRegisterStaffForm } from "../hooks/useRegisterStaffForm";
 
 const inputCls = [
@@ -135,24 +136,7 @@ export default function RegisterStaffContent() {
             setIsDomainDropdownOpen={setIsDomainDropdownOpen}
           />
 
-          <div>
-            <label htmlFor="staff-password" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              {t('auth.passwordHelp')}
-            </label>
-            <input
-              id="staff-password"
-              name="password"
-              autoComplete="new-password"
-              type="password"
-              required
-              minLength={8}
-              maxLength={128}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputCls}
-              placeholder="••••••••"
-            />
-          </div>
+          <StaffPasswordInput password={password} setPassword={setPassword} inputCls={inputCls} />
 
           <StaffTermsSection
             agreeTerms={agreeTerms}

@@ -2,6 +2,7 @@ import React from 'react';
 import { getAdminDb } from '@/lib/firebase-admin';
 
 import { generateJsonLdData } from '@/lib/seo/jsonld';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
 interface JsonLdProps {
   lang: string;
@@ -15,7 +16,7 @@ export default async function JsonLd({ lang }: JsonLdProps) {
   let price = 10000;
   const email = 'codingbuilder@cobil.kr';
 
-  if (process.env.COBIL_LOCAL_MODE !== 'true') {
+  if (!isLocalInstallMode()) {
     try {
       const db = getAdminDb();
       const docSnap = await db.collection('SystemConfig').doc('Pricing').get();
