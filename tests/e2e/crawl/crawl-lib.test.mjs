@@ -149,3 +149,10 @@ test('renderReport: 이동 실패 절과 요약 행', () => {
   assert.ok(md.includes('## 이동 실패\n\n| 대상 | 최종 경로 | 이유 |'), '이동 실패 표 머리 없음');
   assert.ok(md.includes('| /x | /ko/login | 로그인으로 돌아감 |'), '이동 실패 행 없음');
 });
+
+test('crawl.spec.ts 는 빨간 토스트를 뜨는 즉시 Node 로 넘긴다', () => {
+  const text = fs.readFileSync(path.join(here, 'crawl.spec.ts'), 'utf8');
+  assert.ok(text.includes("await page.exposeFunction('__crawlErrToast',"), '즉시 전달 바인딩 없음');
+  assert.ok(!text.includes('__crawlErrToasts'), '옛 화면별 배열 수집이 남아 있음');
+  assert.ok(text.includes('errorToastCount: result.errorToasts.filter((r) => r.screen === target).length,'), '화면별 토스트 수가 기록 기준이 아님');
+});

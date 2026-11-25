@@ -51,15 +51,17 @@ test('로컬판 전 화면 크롤', async ({ page }) => {
     result.pageErrors.push({ screen: current, message: String(err.message || err).slice(0, 300) });
   });
 
+  await page.exposeFunction('__crawlErrToast', (text: string) => {
+    result.errorToasts.push({ screen: current, text });
+  });
   await page.addInitScript(() => {
-    const w = window as unknown as { __crawlErrToasts: string[] };
-    w.__crawlErrToasts = [];
+    const w = window as unknown as { __crawlErrToast?: (t: string) => void };
     const seen = new WeakSet<Element>();
     const scan = () => {
       document.querySelectorAll('[data-sonner-toast][data-type="error"]').forEach((el) => {
         if (seen.has(el)) return;
         seen.add(el);
-        w.__crawlErrToasts.push((el.textContent || '').trim().slice(0, 200));
+        w.__crawlErrToast?.((el.textContent || '').trim().slice(0, 200));
       });
     };
     new MutationObserver(scan).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-type'] });
@@ -92,12 +94,6 @@ test('로컬판 전 화면 크롤', async ({ page }) => {
       await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(1500);
 
-      const toasts: string[] = await page.evaluate(() => {
-        const w = window as unknown as { __crawlErrToasts?: string[] };
-        return (w.__crawlErrToasts ?? []).splice(0);
-      }).catch(() => []);
-      for (const t of toasts) result.errorToasts.push({ screen: target, text: t });
-
       const bodyText = await page.locator('body').innerText().catch(() => '');
       const phrases = findSaasPhrases(bodyText);
       const billingLinks = await page.locator('a[href*="/settings/billing"]').count().catch(() => 0);
@@ -127,7 +123,7 @@ test('로컬판 전 화면 크롤', async ({ page }) => {
         finalPath: curUrl.pathname + curUrl.search,
         status: resp?.status() ?? null,
         mainTextLength: mainText.trim().length,
-        errorToastCount: toasts.length,
+        errorToastCount: result.errorToasts.filter((r) => r.screen === target).length,
         blockedCount: result.blockedResponses.filter((r) => r.screen === target).length,
       });
     });
