@@ -137,3 +137,15 @@ export function getLocalAuthClient() {
   cachedLocalClient = { auth };
   return cachedLocalClient;
 }
+
+/** 온보딩 뒤 라이선스 티켓 쿠키를 받는다. 가입은 이미 끝났으므로 실패해도 false 만 돌려준다. */
+export async function requestLocalLicenseLogin(consents: Array<{ type: string; version: string }>): Promise<boolean> {
+  const token = readStoredSession()?.access_token;
+  if (!token) return false;
+  try {
+    const { ok, json } = await callLocalAuth({ action: 'license_login', consents }, token);
+    return ok && json.licensed === true;
+  } catch {
+    return false;
+  }
+}

@@ -1,0 +1,2 @@
+RED 증명 FAIL 13건 — 기대된 실패, 막지 않음
+[OK] lint-only 통과 — a:/lanes/lv1-license/PLAN.md

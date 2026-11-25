@@ -12,6 +12,8 @@ import { getSupabaseClient } from '@/lib/v2/supabase';
 import { v2Fetch, V2Error } from '@/lib/v2/client';
 import { isLocalInstallMode } from '@/lib/local/localMode';
 import { getRouteLocale } from '@/utils/locale';
+import { requestLocalLicenseLogin } from '@/lib/v2/localAuthClient';
+import { DPA_VERSION, PRIVACY_VERSION, TERMS_VERSION } from '@/lib/legal/policyVersions';
 
 export const signupSchema = z.object({
   email: z.email().max(254), password: z.string().min(8).max(128).regex(/[^\p{L}\p{N}\s]/u),
@@ -92,6 +94,7 @@ export function useRegisterMasterForm() {
             license_code: trimmedLicense,
           }),
         });
+        await requestLocalLicenseLogin([{ type: 'TERMS', version: TERMS_VERSION }, { type: 'PRIVACY', version: PRIVACY_VERSION }, { type: 'DPA', version: DPA_VERSION }]);
         try { sessionStorage.removeItem('w4:onboarding'); } catch {}
         await reloadProfile();
         setPassword('');

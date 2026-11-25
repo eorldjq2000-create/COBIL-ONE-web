@@ -1,0 +1,7 @@
+C-LIC3 완료의 정의 (2026-11-26 KST)
+1. plan-lint --strict : PASS (planlint.txt)
+2. check-handoff --lint-only : PASS (lintonly.txt)
+3. HEAD verify : 8d4cc83b 에서 기존 시험(licenseClientContract·localRuntime·licenseWriteGuard·LicenseStatusBanner.ui·LicenseStatusBanner.license.ui) 포함 메인 재검증 exit 0 (A:/lanes/_rv/C-LIC2-main-verify.txt), 새 시험 2개는 아직 없음
+4. RED (worktree A:/lanes/_red/C-LIC3, 브랜치 red-c-lic3, 기록 A:/lanes/_red/C-LIC3-red.txt): tsc 통과
+   - 오프라인 지문: "promise resolved ... instead of rejecting" (다른 기기 티켓 거부 시험), 같은 기기 허용 시험은 통과(회귀 방지)
+   - 모달: "expected "vi.fn()" to be called 1 times, but got 0 times" (등록 성공 뒤 티켓), 실패 시 미호출 시험은 통과(회귀 방지)

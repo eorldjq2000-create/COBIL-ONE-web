@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { apiFetch } from '@/lib/apiClient';
+import { requestLocalLicenseLogin } from '@/lib/v2/localAuthClient';
 import LicenseCodeInput from './LicenseCodeInput';
 
 export interface LicenseActivationModalProps {
@@ -39,6 +40,7 @@ export default function LicenseActivationModal({
         return;
       }
       toast.success(t('local.modal.codeSuccess'));
+      await requestLocalLicenseLogin([]);
       setCode('');
       await onSuccess();
       onClose();

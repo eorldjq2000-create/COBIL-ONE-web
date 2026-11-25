@@ -6,6 +6,7 @@ import { AlertTriangle, KeyRound, ShieldAlert, Wrench } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { apiFetch } from '@/lib/apiClient';
+import { signOut } from '@/lib/v2/auth';
 import LicenseActivationModal from './LicenseActivationModal';
 
 interface RawLicensePayload {
@@ -17,6 +18,7 @@ interface RawLicensePayload {
   remaining_days?: number;
   expiresAt?: string | number | null;
   expires_at?: string | number | null;
+  daysRemaining?: number; licenseExpiresAt?: string | null;
   salesChannel?: string | null;
   sales_channel?: string | null;
   readOnly?: boolean;
@@ -35,11 +37,11 @@ function normalizeLicense(raw: RawLicensePayload | null): NormalizedLicense | nu
   if (!raw || raw.enabled === false || raw.configured === false || raw.status === 'UNCONFIGURED') {
     return null;
   }
-  const rawExp = raw.expiresAt ?? raw.expires_at ?? null;
+  const rawExp = raw.licenseExpiresAt ?? raw.expiresAt ?? raw.expires_at ?? null;
   const expMs = typeof rawExp === 'number' ? rawExp : rawExp ? Date.parse(String(rawExp)) : NaN;
   const expiresDateLabel = Number.isFinite(expMs) ? new Date(expMs).toISOString().slice(0, 10) : '-';
 
-  const rawDays = typeof raw.remainingDays === 'number'
+  const rawDays = typeof raw.daysRemaining === 'number' ? raw.daysRemaining : typeof raw.remainingDays === 'number'
     ? raw.remainingDays
     : typeof raw.remaining_days === 'number'
       ? raw.remaining_days
@@ -96,6 +98,9 @@ export default function LicenseStatusBanner({ onLicenseUpdated }: LicenseStatusB
     }
     try {
       const res = await apiFetch('/api/v2/me/license', { headers: { 'x-company-id': companyId } });
+      if (res.status === 409) {
+        setLicense(null); await signOut().catch(() => undefined); window.location.assign(`/${routeLang}/login`); return;
+      }
       if (!res.ok) {
         setLicense(null);
         return;
@@ -105,7 +110,7 @@ export default function LicenseStatusBanner({ onLicenseUpdated }: LicenseStatusB
     } catch {
       setLicense(null);
     }
-  }, [authLoading, companyId]);
+  }, [authLoading, companyId, routeLang]);
 
   useEffect(() => {
     void loadLicense();

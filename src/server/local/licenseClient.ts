@@ -43,6 +43,9 @@ const PUBLIC_MESSAGES: Record<string, string> = {
   USER_NOT_FOUND: '대상 라이선스 정보를 찾을 수 없습니다',
   SESSION_KICKED_BY_NEW_DEVICE: '다른 기기에서 로그인되어 현재 세션이 종료되었습니다',
   INVALID_TOKEN: '유효하지 않거나 만료된 라이선스 티켓입니다',
+  SESSION_SUPERSEDED: '다른 PC에서 로그인되어 이 PC의 라이선스 세션이 종료되었습니다',
+  LICENSE_INACTIVE: '라이선스를 찾을 수 없거나 사용할 수 없습니다',
+  DEVICE_MISMATCH: '이 PC에 발급된 라이선스 티켓이 아닙니다',
 };
 
 export function computeDaysRemaining(expiresAtMs: number, nowMs: number): number {
@@ -138,18 +141,23 @@ export async function getLicenseStatus(params: {
         };
       }
       const code = String(json?.error?.code ?? '');
+      const reason = String(json?.error?.details?.reason ?? '');
       if (code === 'SESSION_KICKED_BY_NEW_DEVICE') throw new LicenseClientError(code, 401, PUBLIC_MESSAGES[code]);
-      if (code === 'LICENSE_SUSPENDED') throw new LicenseClientError(code, 403, PUBLIC_MESSAGES[code]);
-      if (code === 'LICENSE_EXPIRED') {
+      if (code === 'LICENSE_SUSPENDED' || (code === 'LICENSE_INACTIVE' && reason === 'suspended')) throw new LicenseClientError('LICENSE_SUSPENDED', 403, PUBLIC_MESSAGES.LICENSE_SUSPENDED);
+      if (code === 'LICENSE_EXPIRED' || (code === 'LICENSE_INACTIVE' && reason === 'expired')) {
         const days = Number(json?.error?.details?.daysRemaining ?? -1);
         return { active: false, valid: false, source: 'ONLINE', daysRemaining: days, dDayLabel: formatDDayLabel(days), readOnly: true, alertStage: 'EXPIRED' };
       }
       if (res.status === 401) throw new LicenseClientError('INVALID_TOKEN', 401, PUBLIC_MESSAGES.INVALID_TOKEN);
+      if (res.status >= 400 && res.status < 500) {
+        throw new LicenseClientError(code || 'LICENSE_REJECTED', res.status, PUBLIC_MESSAGES[code] ?? '라이선스 서버가 요청을 거절했습니다');
+      }
     } catch (err) {
       if (err instanceof LicenseClientError) throw err;
     }
   }
   const claims = await verifyOfflineTicketToken(params.ticket, nowMs);
+  if (params.deviceFingerprint && claims.device_fingerprint !== params.deviceFingerprint) throw new LicenseClientError('DEVICE_MISMATCH', 403, '이 PC 에서 발급된 라이선스 티켓이 아닙니다');
   const licExpMs = Date.parse(claims.license_expires_at);
   const readOnly = Number.isNaN(licExpMs) || licExpMs <= nowMs;
   const daysRemaining = Number.isNaN(licExpMs) ? -1 : computeDaysRemaining(licExpMs, nowMs);
@@ -161,7 +169,7 @@ export async function getLicenseStatus(params: {
   };
 }
 
-async function postLicenseServer<T>(path: string, body: Record<string, unknown>, fetchImpl: typeof fetch = fetch): Promise<T> {
+export async function postLicenseServer<T>(path: string, body: Record<string, unknown>, fetchImpl: typeof fetch = fetch): Promise<T> {
   const serverUrl = process.env.LICENSE_SERVER_URL?.replace(/\/+$/, '');
   if (!serverUrl) throw new LicenseClientError('LICENSE_SERVER_UNAVAILABLE', 503, '라이선스 서버 주소가 설정되지 않았습니다');
   let res: Response;
@@ -185,5 +193,5 @@ export const activateLicenseCode = (input: { user_id: string; code: string; comp
   postLicenseServer('/api/v1/license/activate', { ['userId']: input.user_id, code: input.code, companyHint: input.companyHint, deviceFingerprint: input.deviceFingerprint }, f);
 export const startLicenseTrial = (input: { user_id: string; companyHint?: string; deviceFingerprint?: string }, f?: typeof fetch) =>
   postLicenseServer('/api/v1/license/trial', { ['userId']: input.user_id, companyHint: input.companyHint, deviceFingerprint: input.deviceFingerprint }, f);
-export const transferLicenseSeat = (input: { fromUserId: string; toUserId: string; reason: string; operatorId: string; companyHint?: string }, f?: typeof fetch) =>
+export const transferLicenseSeat = (input: { token: string; fromUserId: string; toUserId: string; reason: string }, f?: typeof fetch) =>
   postLicenseServer('/api/v1/license/transfer-seat', input, f);

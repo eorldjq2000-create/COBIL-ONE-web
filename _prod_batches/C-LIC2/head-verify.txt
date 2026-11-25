@@ -1,0 +1,22 @@
+[Modal Portal] PASS: 1494 files scanned, 0 unportaled modal elements (allowed baseline: 8 in 7 files)
+PASS view-inline guard: 0 violations found
+
+ RUN  v4.1.12 A:/lanes/lv1-license
+
+✔ hashLocalPassword and verifyLocalPassword validate matching and reject wrong passwords (109.3341ms)
+✔ verifyAccessToken accepts HS256 local JWT only when COBIL_LOCAL_MODE=true (4.5969ms)
+ ❯ src/server/auth/__tests__/localAuthToken.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/server/auth/__tests__/localAuthToken.test.ts [ src/server/auth/__tests__/localAuthToken.test.ts ]
+Error: No test suite found in file A:/lanes/lv1-license/src/server/auth/__tests__/localAuthToken.test.ts
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 6 passed (7)
+      Tests  25 passed (25)
+   Start at  07:01:40
+   Duration  580ms (transform 224ms, setup 0ms, import 1.44s, tests 117ms, environment 1ms)
+
+exit=1

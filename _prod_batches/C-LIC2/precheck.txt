@@ -1,0 +1,11 @@
+C-LIC2 완료의 정의 (2026-11-26 KST)
+1. plan-lint --strict --repo A:/lanes/lv1-license : PASS (planlint.txt)
+2. check-handoff --lint-only : PASS (lintonly.txt)
+3. HEAD verify : 가드 2종 PASS, tsc 0, node 시험 6파일 25 통과, UI 시험 2파일 18 통과 (head-verify.txt; 아직 없는 새 시험 파일은 제외)
+4. RED 증명 (worktree A:/lanes/_red/C-LIC2, 브랜치 red-c-lic2):
+   - 배너 UI 시험: VERIFY_FAIL — D-40 waitFor 실패, "expected "vi.fn()" to be called 1 times, but got 0 times" (A:/lanes/_red/C-LIC2-banner.log)
+   - local-auth 시험: VERIFY_FAIL, tsc 통과, 4 실패 1 통과 (A:/lanes/_lagy/RED-C-LIC2b.log)
+     logout: "expected undefined to be defined" / login 티켓: "expected undefined to be defined"
+     license_login: "expected 400 to be 200" / 거부: "expected 400 to be 401"
+     통과 1건 = 라이선스 서버 다운 시 로그인 유지(회귀 방지 시험, HEAD 에서도 성립이 맞음)
+5. 확인 불가: localAuthToken.test.ts 는 node:test 라 vitest verify 에 넣지 않음(기존 파일, 수정 금지)
