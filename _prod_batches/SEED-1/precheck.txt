@@ -1,0 +1,5 @@
+1 plan-lint --strict --repo . : exit 0 ([PASS] 계약서 형식 검증 통과)
+2 check-handoff --lint-only : exit 0
+3 HEAD verify : node --test 3파일 21/21 pass, eslint 4파일 exit 0 (research.md ③)
+4 RED 증명 : 버리는 worktree(HEAD 1c599eb1)에 할 일 1만 넣음 → tests 7 pass 5 fail 2, 메시지 "18개 모듈 배열이 catalog.ts 순서와 다름" / "launcher applyMigrations 에서 시드 실행 없음" (red.txt). ids.length 18 단언은 통과(catalog 정규식 정상)
+5 확인 불가 : 실제 PG 에서 트리거가 cobil_app 온보딩 insert 때 도는지 → 병합 뒤 노트북 재크롤 seed.json 으로 확인
