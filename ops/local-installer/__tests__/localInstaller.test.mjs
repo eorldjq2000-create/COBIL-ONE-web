@@ -13,6 +13,7 @@ import {
   isAllowedUpdateUrl,
   swapWithRollback,
 } from '../updater.mjs';
+import * as pgRuntime from '../pgRuntime.mjs';
 
 test('selectPrimaryLanIp prefers private LAN IPv4 over loopback, link-local, and IPv6', () => {
   const interfaces = {
@@ -142,4 +143,29 @@ test('checkForUpdate, isAllowedUpdateUrl, and swapWithRollback enforce update sa
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+const repoRoot = path.resolve(import.meta.dirname, '../../..');
+const seedSql = pgRuntime.LOCAL_MODULE_SEED_SQL ?? '';
+
+test('LOCAL_MODULE_SEED_SQL 은 catalog.ts 18개 모듈을 ON 으로 시드하고 이미 있으면 건너뛴다', () => {
+  const catalog = fs.readFileSync(path.join(repoRoot, 'src/server/modules/catalog.ts'), 'utf8');
+  const ids = [...catalog.matchAll(/^    id: '([A-Z]+)',\r?$/gm)].map((m) => m[1]);
+  assert.equal(ids.length, 18);
+  assert.ok(seedSql.includes(`array[${ids.map((id) => `'${id}'`).join(',')}]`), '18개 모듈 배열이 catalog.ts 순서와 다름');
+  assert.equal((seedSql.match(/on conflict \(company_id, module_id\) do nothing/g) || []).length, 2, '이미 있는 행 건너뛰기 2곳(트리거·기존 회사) 아님');
+  assert.ok(seedSql.includes('after insert on app.company for each row execute function app.local_seed_all_modules()'), '회사 생성 트리거 없음');
+  assert.ok(seedSql.includes("true, 'ON'"), 'enabled true·access_mode ON 아님');
+  assert.ok(!/do update/i.test(seedSql), '기존 행을 덮어씀');
+});
+
+test('설치기 두 마이그레이션 경로가 LOCAL_MODULE_SEED_SQL 을 실행하고 SaaS 마이그레이션에는 없다', () => {
+  const launcher = fs.readFileSync(path.join(repoRoot, 'ops/local-installer/launcher.mjs'), 'utf8');
+  const pg = fs.readFileSync(path.join(repoRoot, 'ops/local-installer/pgRuntime.mjs'), 'utf8');
+  assert.ok(launcher.includes('    await client.query(LOCAL_MODULE_SEED_SQL);'), 'launcher applyMigrations 에서 시드 실행 없음');
+  assert.ok(pg.includes('sql: LOCAL_MODULE_SEED_SQL'), 'applyMigrationsWithPsql 에서 시드 실행 없음');
+  const migDir = path.join(repoRoot, 'db/migrations');
+  const leaked = fs.readdirSync(migDir).filter((f) => fs.readFileSync(path.join(migDir, f), 'utf8').includes('local_seed_all_modules'));
+  assert.deepEqual(leaked, [], 'SaaS 마이그레이션에 로컬 시드가 들어감');
+  assert.ok(!fs.readFileSync(path.join(repoRoot, 'scripts/db/migrate.mjs'), 'utf8').includes('local_seed_all_modules'), 'SaaS migrate.mjs 에 로컬 시드가 들어감');
 });

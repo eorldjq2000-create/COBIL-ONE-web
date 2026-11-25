@@ -45,7 +45,8 @@ try {
   await adminClient.connect();
   await adminClient.query(`ALTER ROLE cobil_app WITH LOGIN PASSWORD ${adminClient.escapeLiteral(appPass)}`);
   const trig = await adminClient.query("SELECT count(*)::int AS n FROM pg_trigger WHERE tgname = 'test_grant_all_modules'");
-  const seed = { grantAllTrigger: trig.rows[0].n, companyId: null, modules: [] };
+  const localTrig = await adminClient.query("SELECT count(*)::int AS n FROM pg_trigger WHERE tgname = 'local_seed_all_modules'");
+  const seed = { grantAllTrigger: trig.rows[0].n, localSeedTrigger: localTrig.rows[0].n, companyId: null, modules: [] };
 
   fakeSrv = await startFakeLicenseServer({ logFile: path.join(OUT, 'license-calls.jsonl') });
 
@@ -110,6 +111,9 @@ try {
   if (cRes.status !== 201) throw new Error(`회사 등록 실패(${cRes.status}): ${cText.slice(0, 300)}`);
   seed.companyId = JSON.parse(cText).company_id;
   seed.modules = (await adminClient.query('SELECT * FROM app.company_feature_module WHERE company_id = $1 ORDER BY module_id', [seed.companyId])).rows;
+  const fRes = await fetch(`${baseUrl}/api/v2/me/flags`, { headers: { authorization: `Bearer ${token}`, 'x-company-id': seed.companyId } });
+  seed.flagsStatus = fRes.status;
+  seed.flagModules = fRes.ok ? (await fRes.json()).modules : null;
   const seedJsonPath = path.join(OUT, 'seed.json');
   fs.writeFileSync(seedJsonPath, JSON.stringify(seed, null, 2));
 
