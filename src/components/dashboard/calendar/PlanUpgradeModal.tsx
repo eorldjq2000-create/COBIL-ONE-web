@@ -22,7 +22,7 @@ export function PlanUpgradeModal({ isOpen, onClose }: PlanUpgradeModalProps) {
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 border border-neutral-200 dark:border-neutral-800 relative">
         <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 text-center relative overflow-hidden">
-          <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] mix-blend-overlay"></div>
+          <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle,rgba(255,255,255,0.35)_1px,transparent_1px)] bg-[length:12px_12px] mix-blend-overlay"></div>
           <Lock className="w-12 h-12 text-blue-200 mx-auto mb-4" />
           <h3 className="text-xl font-extrabold text-white mb-2 relative z-10">
             {t("지점 캘린더 기능")}

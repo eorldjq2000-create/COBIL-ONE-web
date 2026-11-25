@@ -4,6 +4,10 @@ import { pickSentryConfig } from '@/lib/observability/sentryRuntime';
 export const onRequestError = Sentry.captureRequestError;
 
 export async function register() {
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { installLocalEgressGuard } = await import('@/server/outbound/localEgressGuard');
+    installLocalEgressGuard();
+  }
   const target = pickSentryConfig(process.env.NEXT_RUNTIME);
 
   if (target === 'server') {
