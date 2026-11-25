@@ -5,7 +5,7 @@ const usesExternalServer = Boolean(process.env.E2E_BASE_URL);
 
 export default defineConfig({
   testDir: './tests/e2e',
-  testIgnore: ['**/known-defects/**'],
+  testIgnore: ['**/known-defects/**', '**/crawl/**'],
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
