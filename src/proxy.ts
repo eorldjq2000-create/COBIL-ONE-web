@@ -4,6 +4,7 @@ import { sendSecurityAlert } from '@/utils/alertWebhook';
 import { isPortalClaim } from '@/lib/portal/portalClaim';
 import { classifyDriverPath, newNonce, buildDriverCsp } from '@/lib/http/driverCsp';
 import { enforceLocalProxyGuard } from '@/server/local/lanGuard';
+import { withLocalCsp } from '@/lib/http/localCsp';
 
 const locales = ['ko', 'en', 'ja', 'zh'];
 const defaultLocale = 'ko';
@@ -43,7 +44,7 @@ function getLocale(request: NextRequest): string {
   return defaultLocale;
 }
 
-export async function proxy(request: NextRequest) {
+async function routeRequest(request: NextRequest) {
   const localBlocked = enforceLocalProxyGuard(request);
   if (localBlocked) {
     return localBlocked;
@@ -176,6 +177,10 @@ export async function proxy(request: NextRequest) {
   const locale = getLocale(request);
   request.nextUrl.pathname = `/${locale}${pathname}`;
   return NextResponse.redirect(request.nextUrl);
+}
+
+export async function proxy(request: NextRequest) {
+  return withLocalCsp(await routeRequest(request));
 }
 
 export const config = {

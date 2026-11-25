@@ -64,7 +64,7 @@ export function WorkspaceTabContent({
       {appUser?.role === 'master' && <BranchIsolationSection />}
       {isMasterOrAdmin && <ProcurementPolicySection />}
       {isMasterOrAdmin && <CapacityPolicySection />}
-      {isMasterOrAdmin && (
+      {isMasterOrAdmin && !localMode && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800">
           <div>
             <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('EDI 거래처')}</h3>
