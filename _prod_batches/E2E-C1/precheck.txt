@@ -4,3 +4,10 @@ E2E-C1 사전 점검 (2026-11-26 클로드, HEAD 3e37f071)
 3. HEAD verify : eslint playwright.config.ts exit 0. 나머지 verify 명령은 새 파일 대상이라 HEAD 해당 없음. 기본 설정 playwright --list 는 HEAD 에서 이미 exit 1(spike_auth .env.spike.local·w4/t-server describe 안 test.use) — 기존 결함이라 verify 에 넣지 않음
 4. RED 증명 : 해당 없음 — 할 일 1번 시험은 새 모듈(crawlLib.mjs·egressLog.mjs)을 import 하므로 HEAD 에서는 import 오류로만 실패한다. 단언 메시지로 실패시킬 기존 구현이 없다
 5. 확인 불가 : 크롤 실제 실행(리눅스 노트북 전용) — 커밋 뒤 클로드가 고정형 노트북에서 돌린다
+
+## attempt 2 (2026-11-26 클로드, HEAD 200c8a2e)
+1. plan-lint --strict : exit 0
+2. check-handoff --lint-only : exit 0
+3. HEAD verify : 1차 land 기계 검수에서 verify 녹색(시험 12/12, eslint, --list)
+4. RED 증명 : 새 시험 두 개의 본문을 HEAD crawlLib 에 대고 실행 → fail 2, 메시지 "navFailureReason 없음"·"이동 실패 절 없음"(계약에 적은 단언 메시지) — 합격
+5. 확인 불가 : 토스트 MutationObserver·비동기 spawn 은 실제 크롤에서만 확인된다(노트북 실행 때 클로드가 본다)
