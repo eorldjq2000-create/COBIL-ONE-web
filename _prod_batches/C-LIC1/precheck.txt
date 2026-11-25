@@ -1,0 +1,10 @@
+C-LIC1 완료의 정의 (11-26 KST)
+1. plan-lint --strict --repo A:/lanes/lv1-license : exit 0 PASS
+2. check-handoff --lint-only : exit 0 PASS
+3. HEAD verify(3e37f071, 새 시험 3개 제외) : exit 0 — tsc 0, 2 files 9 passed (head-verify.txt)
+4. RED 증명(A:/lanes/_red/C-LIC1, local-agy RED-C-LIC1) : VERIFY_FAIL — licenseClientContract.test.ts 3 tests | 2 failed
+   - 'rejects every 4xx verify answer instead of falling back to the offline ticket' → AssertionError: promise resolved "{ active: true, valid: true, …}" instead of rejecting
+   - 'turns LICENSE_INACTIVE reason expired into an online read-only result' → expected source OFFLINE_TICKET/readOnly false, 계약은 ONLINE/readOnly true
+   - 'keeps the 48h offline ticket only for network errors and 5xx' → 통과(지금 동작 유지 시험, 의도대로)
+   로그 A:/lanes/_red/C-LIC1.log
+5. 확인 불가: 없음

@@ -1,0 +1,16 @@
+portable: 휴대용 — 무거운 명령(npx tsc --noEmit && npx vitest run src/server/local/__tests__/localRuntime.test.ts src/server/onboarding/__tests__/localOnboardingLicense.test.ts)은 램 여유가 없어 건너뛴다(노트북 안티 실행 중(ragy 잠금))
+fixed: 노트북 안티 실행 중(ragy 잠금) — 메인 PC 여유 램 47.4GB 라 메인에서 돌린다
+로컬 폴백: 원격 호스트에 연결할 수 없거나 local-only 설정으로 로컬에서 실행합니다.
+경고: 로컬 폴백은 작업 트리에서 돈다 — 미커밋 변경이 검증에 포함된다
+
+ RUN  v4.1.12 A:/lanes/lv1-license
+
+
+ Test Files  2 passed (2)
+      Tests  9 passed (9)
+   Start at  06:00:26
+   Duration  554ms (transform 88ms, setup 0ms, import 470ms, tests 38ms, environment 0ms)
+
+
+{"mode":"local","host":null,"name":"my-db","sha":"3e37f0714c62e4b3842e2729495ff030b63a9f0a","exit":0,"seconds":70,"log":"A:\\lanes\\_rv\\my-db-3e37f071-20261126_0559.log","dirty":true,"reason":"fixed: 노트북 안티 실행 중(ragy 잠금); 메인 여유 램 47.4GB"}
+EXIT=0
