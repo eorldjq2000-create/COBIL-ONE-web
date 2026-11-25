@@ -141,3 +141,36 @@ describe('SubscriptionGuard Flags', () => {
     expect(screen.getByTestId('c')).toBeDefined();
   });
 });
+
+describe('SubscriptionGuard 로컬 모드', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllEnvs();
+  });
+
+  it('G6 로컬 모드 잠금 화면에는 결제 화면 링크가 없다', () => {
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    mockFlags = { modulesReady: true, modules: w4([]) };
+    mockUser = { role: 'master', subscriptionStatus: 'ACTIVE', activeModules: {} };
+    render(
+      <SubscriptionGuard moduleId="scm">
+        <div data-testid="c" />
+      </SubscriptionGuard>,
+    );
+    expect(screen.getByTestId('module-locked')).toBeDefined();
+    expect(screen.queryByRole('link', { name: '모듈 보기' })).toBeNull();
+  });
+
+  it('G7 로컬 모드 구독 안내에는 구독 관리 링크가 없다', () => {
+    vi.stubEnv('NEXT_PUBLIC_COBIL_LOCAL_MODE', 'true');
+    mockFlags = { modulesReady: false, modules: {} };
+    mockUser = { role: 'master', subscriptionStatus: 'SUSPENDED', activeModules: {} };
+    render(
+      <SubscriptionGuard moduleId="scm">
+        <div data-testid="c" />
+      </SubscriptionGuard>,
+    );
+    expect(screen.queryByTestId('c')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'auth.manageSubscription' })).toBeNull();
+  });
+});

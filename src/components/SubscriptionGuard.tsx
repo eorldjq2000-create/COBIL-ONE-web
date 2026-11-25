@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { isBillingAdmin } from '@/components/billing/billingAccessGuard';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import { catalogText } from '@/lib/subscription/catalogText';
 import { getCatalogModule, type BaseModuleId, type ModuleId } from '@/lib/subscription/moduleCatalog';
 import { SALES_MODULE_W4 } from '@/lib/subscription/moduleLinks';
@@ -53,7 +54,7 @@ export default function SubscriptionGuard({ children, moduleId, feature, fallbac
         <Lock aria-hidden="true" className="mx-auto h-8 w-8 text-neutral-500" />
         <h2 className="text-xl font-bold text-balance">{t('이 기능은 {module} 모듈에 포함돼요').replace('{module}', modName)}</h2>
         <p>{m ? catalogText(t, m.descKey, m.desc) : ''}</p>
-        {isBillingAdmin(appUser) && <Link href={`/${lang === 'JP' ? 'ja' : lang.toLowerCase()}/settings/billing`} className="inline-block rounded bg-blue-600 p-3 text-white hover:bg-blue-700 focus-visible:ring-2">{t('모듈 보기')}</Link>}
+        {!isLocalInstallMode() && isBillingAdmin(appUser) && <Link href={`/${lang === 'JP' ? 'ja' : lang.toLowerCase()}/settings/billing`} className="inline-block rounded bg-blue-600 p-3 text-white hover:bg-blue-700 focus-visible:ring-2">{t('모듈 보기')}</Link>}
       </section>
     );
   }
@@ -62,7 +63,7 @@ export default function SubscriptionGuard({ children, moduleId, feature, fallbac
     <section className="max-w-lg mx-auto m-6 rounded-xl border p-6 text-center space-y-4" role="status">
       <h2 className="text-xl font-bold text-balance">{notAssigned ? t('auth.moduleNotAssigned') : t('auth.subscriptionRequired')}</h2>
       <p>{t('auth.subscriptionHelp')}</p>
-      {isBillingAdmin(appUser) && <Link href={`/${lang === 'JP' ? 'ja' : lang.toLowerCase()}/settings/billing`} className="inline-block rounded bg-blue-600 p-3 text-white hover:bg-blue-700 focus-visible:ring-2">{t('auth.manageSubscription')}</Link>}
+      {!isLocalInstallMode() && isBillingAdmin(appUser) && <Link href={`/${lang === 'JP' ? 'ja' : lang.toLowerCase()}/settings/billing`} className="inline-block rounded bg-blue-600 p-3 text-white hover:bg-blue-700 focus-visible:ring-2">{t('auth.manageSubscription')}</Link>}
     </section>
   );
 }
