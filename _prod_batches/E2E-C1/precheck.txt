@@ -11,3 +11,6 @@ E2E-C1 사전 점검 (2026-11-26 클로드, HEAD 3e37f071)
 3. HEAD verify : 1차 land 기계 검수에서 verify 녹색(시험 12/12, eslint, --list)
 4. RED 증명 : 새 시험 두 개의 본문을 HEAD crawlLib 에 대고 실행 → fail 2, 메시지 "navFailureReason 없음"·"이동 실패 절 없음"(계약에 적은 단언 메시지) — 합격
 5. 확인 불가 : 토스트 MutationObserver·비동기 spawn 은 실제 크롤에서만 확인된다(노트북 실행 때 클로드가 본다)
+
+## attempt 3 (클로드, HEAD 677c2f3b)
+1. plan-lint --strict exit 0 2. check-handoff --lint-only exit 0 3. HEAD verify: 시험 14/14·eslint exit 0(클로드 재실행) 4. RED: 새 시험 첫 단언이 HEAD 에서 "즉시 전달 바인딩 없음" 으로 실패 — 합격
