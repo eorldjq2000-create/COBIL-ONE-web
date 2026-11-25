@@ -15,6 +15,7 @@ import { withImpersonation } from '../db/withImpersonation';
 import { assertRouteModules } from '../modules/assertRouteModules';
 import { summarizeGrants } from '@/lib/v2/profilePermissions';
 import type { ProfilePermission } from '@/lib/v2/profile';
+import { assertLocalLicenseWritable } from '../local/licenseWriteGuard';
 
 export type RouteDefinitionWithMfa<TInput = any, TOutput = any> = RouteDefinition<TInput, TOutput> & {
   requireMfa?: boolean; module?: string;
@@ -73,6 +74,7 @@ export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefini
       if (!companyId) return formatErrorResponse(400, 'BAD_REQUEST', '회사 식별자(x-company-id)가 누락되었습니다');
       const branchId = req.headers.get('x-branch-id') || null;
       const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
+      if (isWrite) await assertLocalLicenseWritable(req, authUser.id);
       const idempotencyKey = req.headers.get('idempotency-key') || req.headers.get('Idempotency-Key');
       if (isWrite && !idempotencyKey) return formatErrorResponse(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key 헤더가 필요합니다');
       let rawText = '';

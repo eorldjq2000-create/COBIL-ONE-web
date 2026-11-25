@@ -8,6 +8,7 @@ import {
   verifyLocalPassword,
   signLocalAccessToken,
 } from '@/server/auth/localAuthToken';
+import { issueLicenseTicketCookie, licenseConsentsSchema } from '@/server/local/licenseSession';
 
 export const runtime = 'nodejs';
 
@@ -31,11 +32,17 @@ const updatePasswordSchema = z.object({
 }).strict();
 
 const logoutSchema = z.object({ action: z.literal('logout') }).strict();
+// 온보딩(라이선스 활성화) 뒤 티켓을 받는다. 약관 동의 기록은 Worker 로그인에 함께 보낸다.
+const licenseLoginSchema = z.object({
+  action: z.literal('license_login'),
+  consents: licenseConsentsSchema.optional(),
+}).strict();
 const payloadSchema = z.discriminatedUnion('action', [
   signupSchema,
   loginSchema,
   logoutSchema,
   updatePasswordSchema,
+  licenseLoginSchema,
 ]);
 
 function buildSessionPayload(
@@ -115,7 +122,11 @@ export async function POST(req: Request): Promise<Response> {
     const signed = await signLocalAccessToken({ id: account.id, email: account.email });
     const session = buildSessionPayload({ id: account.id, email: account.email }, signed);
     const authUser = { id: account.id, email: account.email, role: 'authenticated', payload: { exp: signed.expiresAt } };
-    return attachBrowserSession(Response.json({ session }), req, signed.token, authUser);
+    const response = attachBrowserSession(Response.json({ session }), req, signed.token, authUser);
+    // 라이선스 서버가 안 되면 티켓 없이 로그인만 된다 — 쓰기는 licenseWriteGuard 가 막는다.
+    const ticketCookie = await issueLicenseTicketCookie(req, account.id);
+    if (ticketCookie) response.headers.append('Set-Cookie', ticketCookie);
+    return response;
   }
 
   const authHeader = req.headers.get('authorization');
@@ -127,6 +138,13 @@ export async function POST(req: Request): Promise<Response> {
     authUser = await verifyAccessToken(authHeader.slice(7).trim());
   } catch {
     return formatErrorResponse(401, 'UNAUTHORIZED', '유효하지 않거나 만료된 토큰입니다');
+  }
+
+  if (data.action === 'license_login') {
+    const ticketCookie = await issueLicenseTicketCookie(req, authUser.id, data.consents);
+    const response = Response.json({ ok: true, licensed: ticketCookie !== null });
+    if (ticketCookie) response.headers.append('Set-Cookie', ticketCookie);
+    return response;
   }
 
   const found = await getPool().query<{ id: string; password_hash: string }>(

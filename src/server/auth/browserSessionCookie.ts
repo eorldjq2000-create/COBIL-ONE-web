@@ -18,7 +18,7 @@ export function attachBrowserSession(response: Response, request: Request, token
 }
 export function clearBrowserSession(response: Response, request: Request): Response {
   const secure = isCookieSecure(request);
-  for (const name of ['cobil_auth_token', 'session', 'session_token', 'next-auth.session-token']) {
+  for (const name of ['cobil_auth_token', 'session', 'session_token', 'next-auth.session-token', 'cobil_license_ticket']) {
     response.headers.append('Set-Cookie', cookie(name, '', 0, secure));
   }
   return response;

@@ -192,5 +192,5 @@ export const activateLicenseCode = (input: { user_id: string; code: string; comp
   postLicenseServer('/api/v1/license/activate', { ['userId']: input.user_id, code: input.code, companyHint: input.companyHint, deviceFingerprint: input.deviceFingerprint }, f);
 export const startLicenseTrial = (input: { user_id: string; companyHint?: string; deviceFingerprint?: string }, f?: typeof fetch) =>
   postLicenseServer('/api/v1/license/trial', { ['userId']: input.user_id, companyHint: input.companyHint, deviceFingerprint: input.deviceFingerprint }, f);
-export const transferLicenseSeat = (input: { fromUserId: string; toUserId: string; reason: string; operatorId: string; companyHint?: string }, f?: typeof fetch) =>
+export const transferLicenseSeat = (input: { token: string; fromUserId: string; toUserId: string; reason: string }, f?: typeof fetch) =>
   postLicenseServer('/api/v1/license/transfer-seat', input, f);

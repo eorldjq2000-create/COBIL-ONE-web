@@ -8,9 +8,11 @@ import {
   LicenseClientError,
   transferLicenseSeat,
 } from '@/server/local/licenseClient';
+import { computeDeviceFingerprint, readLicenseTicket } from '@/server/local/licenseSession';
 
 export const runtime = 'nodejs';
 
+// companyHint·deviceFingerprint 는 옛 화면 호환으로 받기만 한다 — 회사 이름·기기 지문은 서버가 정한다(위조 방지).
 const postLicenseSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('ACTIVATE'),
@@ -27,13 +29,12 @@ const postLicenseSchema = z.discriminatedUnion('action', [
   }),
 ]);
 
-function readCookieValue(cookieHeader: string | null, name: string): string | undefined {
-  if (!cookieHeader) return undefined;
-  for (const part of cookieHeader.split(';')) {
-    const [k, ...rest] = part.trim().split('=');
-    if (k === name && rest.length > 0) return decodeURIComponent(rest.join('='));
-  }
-  return undefined;
+// 온보딩도 같은 값(company_name = legal_name)을 Worker 에 넘긴다 — 좌석 이관 권한이 이 값을 대조한다.
+async function readCompanyLegalName(client: PoolClient, companyId: string): Promise<string> {
+  const res = await client.query<{ legal_name: string | null }>('SELECT legal_name FROM app.company WHERE id = $1', [companyId]);
+  const name = res.rows[0]?.legal_name?.trim();
+  if (!name) throw new HttpError(404, 'COMPANY_NOT_FOUND', '회사 정보를 찾을 수 없습니다');
+  return name;
 }
 
 async function assertOwnerOrAdmin(
@@ -74,12 +75,8 @@ export const GET = defineRoute({
   readOnly: true,
   successStatus: 200,
   handler: async (ctx) => {
-    const ticket =
-      ctx.req.headers.get('x-license-ticket')?.trim() ||
-      readCookieValue(ctx.req.headers.get('cookie'), 'cobil_license_ticket');
-    const deviceFingerprint = ctx.req.headers.get('x-device-fingerprint')?.trim() || undefined;
     try {
-      return await getLicenseStatus({ ticket, deviceFingerprint });
+      return await getLicenseStatus({ ticket: readLicenseTicket(ctx.req), deviceFingerprint: computeDeviceFingerprint() });
     } catch (err) {
       rethrowLicenseError(err);
     }
@@ -97,18 +94,14 @@ export const POST = defineRoute({
         return await activateLicenseCode({
           user_id: ctx.authUser.id,
           code: input.code,
-          companyHint: input.companyHint ?? ctx.companyId,
-          deviceFingerprint: input.deviceFingerprint,
+          companyHint: await readCompanyLegalName(ctx.client, ctx.companyId),
+          deviceFingerprint: computeDeviceFingerprint(),
         });
       }
       await assertOwnerOrAdmin(ctx.client, ctx.companyId, ctx.memberId);
-      return await transferLicenseSeat({
-        fromUserId: input.fromUserId,
-        toUserId: input.toUserId,
-        reason: input.reason,
-        operatorId: ctx.authUser.id,
-        companyHint: input.companyHint ?? ctx.companyId,
-      });
+      const token = readLicenseTicket(ctx.req);
+      if (!token) throw new HttpError(403, 'LICENSE_TICKET_REQUIRED', '라이선스 로그인이 필요합니다. 다시 로그인해 주세요');
+      return await transferLicenseSeat({ token, fromUserId: input.fromUserId, toUserId: input.toUserId, reason: input.reason });
     } catch (err) {
       rethrowLicenseError(err);
     }
