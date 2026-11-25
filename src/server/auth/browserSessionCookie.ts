@@ -1,6 +1,6 @@
 import type { AuthUser } from './types';
 
-function isCookieSecure(request: Request): boolean {
+export function isCookieSecure(request: Request): boolean {
   const protocol = new URL(request.url).protocol;
   if (process.env.COBIL_LOCAL_MODE === 'true' && protocol === 'http:') return false;
   return protocol === 'https:' || process.env.NODE_ENV === 'production';
