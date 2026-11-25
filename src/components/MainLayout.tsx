@@ -2,9 +2,10 @@
 
 import { usePathname } from "next/navigation"
 import Sidebar from "./Sidebar"
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import NoticeBanner from "./NoticeBanner"
 import SyncCenterBanner from "./common/SyncCenterBanner"
+import { DocumentEditLockBanner } from "./common/DocumentEditLockBanner"
 import LimitWarningBanner from "./LimitWarningBanner"
 import MessengerWidget from "./MessengerWidget"
 import Footer from "./Footer"
@@ -17,11 +18,14 @@ import ModuleAccessGuard from "./common/ModuleAccessGuard"
 import PwaInstallPrompt from "./PwaInstallPrompt"
 import BlockedScreen from "./layout/BlockedScreen"
 import { useSidebarSwipe } from "./layout/useSidebarSwipe"
+import { isLocalInstallMode } from "@/lib/local/localMode"
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
+  const localMode = isLocalInstallMode()
   const { t } = useLanguage()
   const pathname = usePathname()
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const [editLocked, setEditLocked] = useState(false)
 
   useEffect(() => {
     // 기본적으로 데스크탑에서는 열려있고, 모바일에서는 닫혀있도록 설정
@@ -102,9 +106,15 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
           <div className="flex-shrink-0">
             <NoticeBanner />
             <SyncCenterBanner />
-            <LimitWarningBanner />
+            <Suspense fallback={null}>
+              <DocumentEditLockBanner cleanPath={cleanPath} onLockChange={setEditLocked} />
+            </Suspense>
+            {!localMode && <LimitWarningBanner />}
           </div>
-          <main className="flex-1 w-full max-w-[95%] mx-auto space-y-6 pt-4 md:pt-6 pb-24 pb-[calc(6rem+env(safe-area-inset-bottom))]">
+          <main
+            aria-disabled={editLocked || undefined}
+            className={`flex-1 w-full max-w-[95%] mx-auto space-y-6 pt-4 md:pt-6 pb-24 pb-[calc(6rem+env(safe-area-inset-bottom))] transition-opacity ${editLocked ? 'pointer-events-none select-none opacity-75' : ''}`}
+          >
             <ModuleAccessGuard>
               {children}
             </ModuleAccessGuard>
@@ -115,7 +125,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         </div>
       </div>
 
-      <MessengerWidget />
+      {!localMode && <MessengerWidget />}
       <CommandPalette />
       <MobileSwipeDrawer />
       <PwaInstallPrompt />

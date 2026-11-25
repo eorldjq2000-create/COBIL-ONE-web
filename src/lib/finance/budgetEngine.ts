@@ -1,5 +1,6 @@
 import { doc, getDoc, setDoc, updateDoc, runTransaction } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
+import { isLocalInstallMode } from '@/lib/local/localMode'
 
 export interface DepartmentBudget {
   department_id: string
@@ -71,6 +72,7 @@ export async function reserveBudgetCommitment(
   yearMonth: string,
   amount: number
 ): Promise<boolean> {
+  if (isLocalInstallMode() || !db) return false
   const budgetRef = doc(db, 'Companies', company_code, 'Budgets', `${deptId}_${yearMonth}`)
   try {
     await runTransaction(db, async (transaction) => {
@@ -106,6 +108,7 @@ export async function finalizeBudgetCommitment(
   amount: number,
   approved: boolean
 ): Promise<void> {
+  if (isLocalInstallMode() || !db) return
   const budgetRef = doc(db, 'Companies', company_code, 'Budgets', `${deptId}_${yearMonth}`)
   await runTransaction(db, async (transaction) => {
     const snap = await transaction.get(budgetRef)

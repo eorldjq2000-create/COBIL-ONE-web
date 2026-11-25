@@ -1,5 +1,6 @@
 import { CategoryItem, ErpModuleDef, ItemAccessResult } from './types'
 import { MENU_ITEM_FEATURE, modulesForFeature } from '@/lib/subscription/featureAccess'
+import { isLocalInstallMode } from '@/lib/local/localMode'
 
 export interface ResolveItemAccessContext {
   modulesByKey: Record<string, ErpModuleDef>
@@ -51,7 +52,8 @@ export function resolveItemAccess(
     return false
   }
 
-  const billingSources = aliveSources.filter(isSourceEnabled)
+  const localMode = isLocalInstallMode()
+  const billingSources = localMode ? aliveSources : aliveSources.filter(isSourceEnabled)
 
   if (billingSources.length === 0) {
     const firstModule = modulesByKey[aliveSources[0].module]

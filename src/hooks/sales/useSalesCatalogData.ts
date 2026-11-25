@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { v2List } from '@/lib/v2/client';
 import { db } from '@/lib/firebase';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import { collection, query, where } from 'firebase/firestore';
 import { getScopedDocs } from '@/lib/branch/clientScope';
 
@@ -15,7 +16,7 @@ export function useSalesCatalogData({ appUser, currentViewBranchId }: UseSalesCa
   const [collections, setCollections] = useState<any[]>([]);
 
   const loadCollections = useCallback(async () => {
-    if (appUser?.company_code) return;
+    if (!isLocalInstallMode() && db && appUser?.company_code) return;
     try {
       const res = await v2List<any>('sales-orders', { limit: 50 });
       setCollections(res.rows || []);
@@ -28,7 +29,7 @@ export function useSalesCatalogData({ appUser, currentViewBranchId }: UseSalesCa
     let active = true;
 
     async function loadData() {
-      if (appUser?.company_code) {
+      if (!isLocalInstallMode() && db && appUser?.company_code) {
         try {
           const listsSnapshot = await getScopedDocs(
             query(

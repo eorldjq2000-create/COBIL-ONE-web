@@ -3,6 +3,7 @@
 import { Lock } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext";
 import ModalPortal from '@/components/common/ModalPortal';
+import { isLocalInstallMode } from "@/lib/local/localMode";
 
 interface LockedModuleModalProps {
   lockedModule: { id: string; name: string } | null
@@ -16,7 +17,7 @@ export default function LockedModuleModal({
   routerPush
 }: LockedModuleModalProps) {
     const { t } = useLanguage();
-  if (!lockedModule) return null
+  if (isLocalInstallMode() || !lockedModule) return null
 
   return (
     <ModalPortal>

@@ -1,5 +1,6 @@
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import { logPiiDownload } from "@/lib/audit/accessBeacon";
@@ -9,6 +10,10 @@ export async function exportPayrollsData(
   m: number,
   setIsExporting: (val: string | null) => void
 ) {
+  if (isLocalInstallMode() || !db) {
+    toast.info("로컬 백업은 설정 > 백업 관리에서 내려받을 수 있습니다.");
+    return;
+  }
   setIsExporting("payroll");
   try {
     interface PayrollItem {
@@ -78,6 +83,10 @@ export async function exportAttendanceData(
   m: number,
   setIsExporting: (val: string | null) => void
 ) {
+  if (isLocalInstallMode() || !db) {
+    toast.info("로컬 백업은 설정 > 백업 관리에서 내려받을 수 있습니다.");
+    return;
+  }
   setIsExporting("attendance");
   try {
     interface AttendanceItem {
@@ -138,6 +147,10 @@ export async function exportLeavesData(
   cc: string,
   setIsExporting: (val: string | null) => void
 ) {
+  if (isLocalInstallMode() || !db) {
+    toast.info("로컬 백업은 설정 > 백업 관리에서 내려받을 수 있습니다.");
+    return;
+  }
   setIsExporting("leave");
   try {
     interface LeaveItem {

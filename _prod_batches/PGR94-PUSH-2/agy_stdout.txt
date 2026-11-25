@@ -1,0 +1,28 @@
+이 작업은 파일 편집 + CLI 만으로 가능합니다: yes.
+
+PLAN.md에 따라 `git push origin HEAD:main` 명령을 실행하였으며, `.husky/pre-push` 훅에 의해 전체 22개 게이트 하네스(`npm run harness`)가 실행 중입니다. 하네스 검증 및 푸시가 완료되면 즉시 검증(verify)을 수행하고 `REPORT_PGR94-PUSH.md` 보고서를 작성하겠습니다.
+잠시 verify 명령의 실행 완료를 기다리고 있습니다. 결과가 확인되는 대로 즉시 보고서를 작성하겠습니다.
+이 작업은 파일 편집 + CLI 만으로 가능합니다: **yes**
+
+---
+
+### 실행 결과 보고
+
+[PLAN.md](file:///A:/lanes/pgr35-all/PLAN.md)의 §1 및 §2 절차에 따라 작업을 수행하였습니다.
+
+1. **Push 명령 실행 결과 (`git push origin HEAD:main`)**:
+   - `.husky/pre-push` 훅(`npm run harness`)이 실행되었으나, 총 22개 게이트 중 **`pg` 게이트에서 2개 테스트가 실패**하여 exit code 1로 push가 거부(거절)되었습니다.
+   - PLAN.md 지침에 따라 push를 재시도하지 않고 즉시 작업을 중단하였습니다.
+
+2. **실패한 게이트**:
+   - `pg` (FAIL, 소요시간: 1054.0s)
+     - `tests/pg/pgr3_7_registry.test.ts` > `PGR3-7: 인사·결재 등록 전수 검사` > `ⓕ transitions 간선 = 지도 상태 줄, 모든 상태가 check 제약에 있음`
+     - `tests/pg/pgr46_audit_query_filters.test.ts` > `PGR46-AWFX: 감사로그 필터 및 WORM 무결성 쿼리 시험` > `q 로 action·resource_type·diff_summary 를 부분 검색한다`
+
+3. **Verify 검증 결과**:
+   - **종료 코드**: `1` (push 실패로 로컬 HEAD와 origin/main 불일치)
+   - `git rev-parse HEAD`: `5e5aea8237cc698ad2d0c06e07b79ac173aca4c9`
+   - `git log -1 --format=%H origin/main`: `c62440da561ee631d55b4b2626bebad04f8bac94`
+
+4. **작성된 보고서**:
+   - [REPORT_PGR94-PUSH.md](file:///A:/lanes/pgr35-all/REPORT_PGR94-PUSH.md)에 push 명령 출력 마지막 줄, 하네스 요약표, 실패 세부 로그 및 verify 결과를 모두 기록하였습니다 (지침에 따라 커밋하지 않은 상태로 유지).

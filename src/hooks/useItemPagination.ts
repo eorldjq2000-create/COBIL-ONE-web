@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { collection, query, where, orderBy, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import type { Item } from "./item/types";
 import { toast } from "sonner";
 
@@ -12,7 +13,11 @@ export function useItemPagination(company_code: string | undefined, listId: stri
   const [indexError, setIndexError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!company_code || !listId || !folderId) return;
+    if (isLocalInstallMode() || !db || !company_code || !listId || !folderId) {
+      setItems([]);
+      setLoading(false);
+      return;
+    }
 
     setLoading(true);
     setIndexError(null);

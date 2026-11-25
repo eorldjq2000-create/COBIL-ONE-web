@@ -1,0 +1,12 @@
+yes
+
+`git push origin HEAD:main`을 실행했으며, `.husky/pre-push` 하네스(`npm run harness`, 22게이트)가 완료될 때까지 대기 중입니다.
+`verify` 및 커밋 해시 확인 중입니다.
+`git push origin HEAD:main` 실행 중 `.husky/pre-push` 하네스(`npm run harness`)의 **`ui` 게이트가 실패**하여 push가 거부되었습니다. `PLAN.md` 지침에 따라 재시도하지 않고 중단했으며, 보고서를 작성했습니다.
+
+- **보고서**: [REPORT_PGR94-PUSH.md](file:///A:/lanes/pgr35-all/REPORT_PGR94-PUSH.md) (커밋하지 않음)
+- **하네스 결과**: `21/22` 통과, `ui` 1건 실패 (총 소요시간 `3144.4s`)
+  - 실패 파일: `src/app/[lang]/mobile/approval/__tests__/mobileApprovalV2.ui.test.tsx` (4 tests | 4 failed)
+- **verify 결과**: 종료 코드 `1`
+  - `HEAD`: `428dd53472be709b2800415df6f666541b12ef48`
+  - `origin/main`: `c7706f73edc91a87cc8f0b8f1eb86af4d61670e4`

@@ -1,0 +1,10 @@
+yes
+
+`git push origin HEAD:main` (pre-push 하네스 포함)을 실행했으며, 완료될 때까지 대기합니다.
+`git push origin HEAD:main` 실행 중 pre-push 하네스(`npm run harness`)의 `i18n` 게이트 실패로 push가 거부되어 `PLAN.md` 지침에 따라 재시도 없이 중단했습니다.
+
+- **실패 게이트**: `i18n` (21/22 통과, 1 실패 — `src/hooks/finance/journal/useJournalApi.ts`의 누락된 번역 키 `"전표를 불러오지 못했습니다."`)
+- **verify 종료 코드**: `1`
+  - `origin/main`: `489977ad2a948030a9d7f8904e8e3ed400037dd0`
+  - `HEAD`: `64785dbc160bd6d6bdbea6b3c3635cdf9253d04e`
+- **보고서**: [REPORT_PGR94-PUSH.md](file:///A:/lanes/pgr35-all/REPORT_PGR94-PUSH.md) (커밋하지 않음)

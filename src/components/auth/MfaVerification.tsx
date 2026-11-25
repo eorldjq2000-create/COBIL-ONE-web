@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { getSupabaseClient } from '@/lib/v2/supabase';
 import { signOut } from '@/lib/v2/auth';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 export function MfaVerification({ onVerified, onCancel }: { onVerified: () => Promise<void>; onCancel?: () => Promise<void> }) {
@@ -19,6 +20,10 @@ export function MfaVerification({ onVerified, onCancel }: { onVerified: () => Pr
   const input = useRef<HTMLInputElement>(null);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
+    if (isLocalInstallMode()) {
+      void onVerified().catch(() => { setPhase('error'); });
+      return;
+    }
     let active = true;
     void getSupabaseClient().auth.mfa.listFactors().then(({ data, error: failure }) => {
       if (!active) return;

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"
 import { doc, onSnapshot } from "firebase/firestore"
 import { db } from "@/lib/firebase"
+import { isLocalInstallMode } from "@/lib/local/localMode"
 import { signOut } from "@/lib/v2/auth"
 import { useAuth } from "@/contexts/AuthContext"
 import { hasPermission } from "@/utils/permissions"
@@ -14,6 +15,7 @@ export function useSidebarAuth() {
   const [globalMenus, setGlobalMenus] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
+    if (isLocalInstallMode() || !db) return
     const unsub = onSnapshot(doc(db, "system_config", "menus"), (docSnap) => {
       if (docSnap.exists()) setGlobalMenus(docSnap.data() as Record<string, boolean>)
     })
@@ -21,7 +23,7 @@ export function useSidebarAuth() {
   }, [])
 
   useEffect(() => {
-    if (!appUser?.company_code) return
+    if (isLocalInstallMode() || !appUser?.company_code) return
     const isHQAuth = appUser.role === 'master' || appUser.custom_permissions?.canViewAllBranches
     if (!isHQAuth) return
 
@@ -47,7 +49,7 @@ export function useSidebarAuth() {
   const handleLogout = async () => {
     try {
       const token = localStorage.getItem('cobil_fcm_token');
-      if (token && appUser?.uid) {
+      if (!isLocalInstallMode() && db && token && appUser?.uid) {
         const { deleteDoc, doc: fdoc } = await import("firebase/firestore");
         await deleteDoc(fdoc(db, "Users", appUser.uid, "fcmTokens", token));
         localStorage.removeItem('cobil_fcm_token');

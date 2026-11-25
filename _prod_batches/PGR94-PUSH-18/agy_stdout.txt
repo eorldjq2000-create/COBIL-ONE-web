@@ -1,0 +1,12 @@
+yes
+
+`git push origin HEAD:main` 명령을 실행했습니다. `pre-push` 훅(`npm run harness`)이 완료될 때까지 대기합니다.
+`verify` 명령 및 커밋 해시 확인을 실행 중입니다. 완료될 때까지 대기합니다.
+`git push origin HEAD:main` 실행 중 `pre-push` 하네스(`coverage` 게이트)가 실패하여 push가 거부되었습니다. [PLAN.md](file:///A:/lanes/pgr35-all/PLAN.md) 지침에 따라 재시도하지 않고 중단했으며, 결과를 [REPORT_PGR94-PUSH.md](file:///A:/lanes/pgr35-all/REPORT_PGR94-PUSH.md)에 기록했습니다(커밋하지 않음).
+
+### 요약
+- **하네스 결과**: 21/22 통과, 1 실패 (`coverage` — 490.1s)
+- **실패 테스트**: `src/server/analytics/abc.test.ts` > `ABC 금액 정밀도 경계` > `Number.MAX_SAFE_INTEGER 금액을 반올림 없이 문자열로 응답` (`abc_class` 기대값 `"C"`, 실제값 `"A"`)
+- **verify**: exit code `1`
+  - `origin/main`: `78b04063bc0637fda478e847939e520708d81b0a`
+  - `HEAD`: `5366e37636de952419785f8e1b95f8cf7f1ec22a`

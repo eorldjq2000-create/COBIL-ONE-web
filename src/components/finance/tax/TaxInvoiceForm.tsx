@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vatOf } from "@/lib/sales/orderAmounts"; import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { collection, query, limit, getDocs } from "firebase/firestore";
 
 interface TaxInvoiceFormProps {
@@ -44,7 +45,7 @@ export default function TaxInvoiceForm({
       setClientList(clients);
       return;
     }
-    if (!appUser?.company_code) return;
+    if (isLocalInstallMode() || !db || !appUser?.company_code) return;
     getDocs(query(collection(db, "Companies", appUser.company_code, "Clients"), limit(100)))
       .then((snap) => {
         setClientList(snap.docs.map((d) => ({ id: d.id, client_name: d.data().client_name || "" })));

@@ -31,36 +31,26 @@ export default function PriceContractsPanel() {
     setLoading(true);
     try {
       const q = Number(searchQty) > 0 ? Number(searchQty) : 100;
-      const v2Res = await v2AuthFetch("/api/v2/r/price-lists");
-      if (v2Res.ok) {
-        const data = await v2Res.json();
-        const rows = Array.isArray(data.rows) ? data.rows : [];
+      const [rulesRes, listsRes] = await Promise.all([v2AuthFetch("/api/v2/r/price-rules?limit=200"), v2AuthFetch("/api/v2/r/price-lists?limit=200")]);
+      if (rulesRes.ok) {
+        const rulesData = await rulesRes.json();
+        const listsData = listsRes.ok ? await listsRes.json() : { rows: [] };
+        const listMap = new Map<string, any>((Array.isArray(listsData.rows) ? listsData.rows : []).map((l: any) => [l.id, l]));
         const clientMap = new Map(serverClients.map((c) => [c.id, c.client_name]));
-        const mapped: VendorItemPriceContract[] = rows.map((r: any) => ({
-          id: r.id, item_id: r.code || r.id, item_name: r.name || r.code || '',
-          vendor_id: r.party_id || r.vendor_id || '',
-          vendor_name: clientMap.get(r.party_id || r.vendor_id) || r.party_name || r.name || '',
-          contract_unit_price: Number(r.unit_price || r.contract_unit_price || 0),
-          currency: r.currency_code || r.currency || 'KRW',
-          moq: Number(r.min_quantity || r.moq || 1), lead_time_days: Number(r.lead_time_days || 3),
-          valid_from: r.valid_from || '', valid_to: r.valid_to || '',
-          is_active: r.status !== 'EXPIRED' && r.status !== 'INACTIVE',
-        }));
-        const filtered = searchItemId.trim()
-          ? mapped.filter((c) => c.item_id.includes(searchItemId.trim()) || c.item_name.includes(searchItemId.trim()))
-          : mapped;
+        const mapped: VendorItemPriceContract[] = (Array.isArray(rulesData.rows) ? rulesData.rows : []).map((r: any) => {
+          const list = listMap.get(r.price_list_id);
+          return {
+            id: r.id, item_id: r.item_id || r.id, item_name: list?.name || r.item_id || "", vendor_id: r.party_id || "",
+            vendor_name: clientMap.get(r.party_id) || r.party_id || "-", contract_unit_price: Number(r.unit_price || 0),
+            currency: (list?.currency_code || "KRW") as VendorItemPriceContract["currency"], moq: Number(r.min_quantity || 1), lead_time_days: 3,
+            valid_from: r.valid_from ? String(r.valid_from).slice(0, 10) : "", valid_to: r.valid_to ? String(r.valid_to).slice(0, 10) : "",
+            is_active: list?.status !== "EXPIRED",
+          };
+        });
+        const keyword = searchItemId.trim();
+        const filtered = keyword ? mapped.filter((c) => c.item_id.includes(keyword) || c.item_name.includes(keyword)) : mapped;
         setContracts(filtered);
         setRecommendation(calculateBestVendorRecommendation(filtered, q));
-        return;
-      }
-      const url = searchItemId.trim()
-        ? `/api/scm/price-master?item_id=${encodeURIComponent(searchItemId.trim())}&quantity=${q}`
-        : `/api/scm/price-master?quantity=${q}`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = await res.json();
-        setContracts(data.contracts || []);
-        setRecommendation(data.recommendation || null);
       }
     } finally { setLoading(false); }
   }, [searchItemId, searchQty, serverClients]);
@@ -76,25 +66,28 @@ export default function PriceContractsPanel() {
     }
     setSubmitting(true);
     try {
-      const code = form.item_id.trim();
-      const v2Res = await v2AuthFetch("/api/v2/r/price-lists", {
-        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": `idem-pl-${Date.now()}` },
-        body: JSON.stringify({ code, name: form.item_name?.trim() || code, currency_code: (form.currency || "KRW").toUpperCase(), valid_from: form.valid_from?.trim() || toKstDateString(), valid_to: form.valid_to?.trim() || null }),
-      });
-      if (v2Res.ok || v2Res.status === 201) {
-        toast.success(t("단가 계약이 등록되었습니다.")); setIsModalOpen(false);
-        setForm({ item_id: "", item_name: "", vendor_id: "", contract_unit_price: "", currency: "KRW", moq: 1, lead_time_days: 3, valid_from: "", valid_to: "" });
-        fetchContracts(); return;
+      const currency = (form.currency || "KRW").toUpperCase(), validFrom = form.valid_from?.trim() || toKstDateString(), validTo = form.valid_to?.trim() || null;
+      const listRes = await v2AuthFetch("/api/v2/r/price-lists?limit=50");
+      const listData = listRes.ok ? await listRes.json() : { rows: [] };
+      let priceListId = (listData.rows || []).find((l: any) => l.currency_code === currency)?.id;
+      if (!priceListId) {
+        const createdRes = await v2AuthFetch("/api/v2/r/price-lists", {
+          method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+          body: JSON.stringify({ code: `PL-${Date.now()}`, name: form.item_name?.trim() || form.item_id.trim(), currency_code: currency, valid_from: validFrom, valid_to: validTo }),
+        });
+        const created = await createdRes.json().catch(() => ({}));
+        if (!createdRes.ok || !created.id) { toast.error(created.error?.message || created.error || t("단가 계약 등록에 실패했습니다.")); return; }
+        priceListId = created.id;
       }
-      const res = await fetch("/api/scm/price-master", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ item_id: form.item_id.trim(), item_name: form.item_name?.trim() || undefined, vendor_id: form.vendor_id, contract_unit_price: Number(form.contract_unit_price), currency: form.currency || "KRW", moq: form.moq ? Number(form.moq) : 1, lead_time_days: form.lead_time_days ? Number(form.lead_time_days) : 3, valid_from: form.valid_from?.trim() || undefined, valid_to: form.valid_to?.trim() || undefined }),
+      const ruleRes = await v2AuthFetch("/api/v2/r/price-rules", {
+        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ price_list_id: priceListId, item_id: form.item_id.trim(), party_id: form.vendor_id, min_quantity: String(form.moq ? Number(form.moq) : 1), unit_price: String(Number(form.contract_unit_price)), valid_from: validFrom, valid_to: validTo }),
       });
-      if (res.ok) {
+      if (ruleRes.ok || ruleRes.status === 201) {
         toast.success(t("단가 계약이 등록되었습니다.")); setIsModalOpen(false);
         setForm({ item_id: "", item_name: "", vendor_id: "", contract_unit_price: "", currency: "KRW", moq: 1, lead_time_days: 3, valid_from: "", valid_to: "" });
         fetchContracts();
-      } else { const d = await res.json().catch(() => ({})); toast.error(d.error || t("단가 계약 등록에 실패했습니다.")); }
+      } else { const d = await ruleRes.json().catch(() => ({})); toast.error(d.error?.message || d.error || t("단가 계약 등록에 실패했습니다.")); }
     } finally { setSubmitting(false); }
   };
 

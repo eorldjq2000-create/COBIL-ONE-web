@@ -8,6 +8,8 @@ import { compressOcrImage } from '@/utils/ocrCompressor';
 import { cleanAmount, sanitizeDate, sanitizeBusinessNumber } from '@/utils/ocrSanitizer';
 import { OcrScannerResultView } from './OcrScannerResultView';
 import { toast } from 'sonner';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { isIntegrationEnabled, isLocalInstallMode } from '@/lib/local/localMode';
 
 interface OcrDocumentScannerModalProps {
   lang?: string;
@@ -16,6 +18,8 @@ interface OcrDocumentScannerModalProps {
 }
 
 export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDocumentScannerModalProps) {
+  const { t } = useLanguage();
+  const isOcrLocked = isLocalInstallMode() && !isIntegrationEnabled('ai_assistant');
   const [docType, setDocType] = useState<'TAX_INVOICE' | 'RECEIPT' | 'BUSINESS_CARD'>('RECEIPT');
   const [loading, setLoading] = useState(false);
   const [ocrData, setOcrData] = useState<OcrResultData | null>(null);
@@ -59,7 +63,7 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
     },
   };
 
-  const t = lang === 'en' ? texts.en : texts.ko;
+  const labels = lang === 'en' ? texts.en : texts.ko;
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -69,6 +73,10 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
   };
 
   const handleRunOcr = async () => {
+    if (isOcrLocked) {
+      toast.info(t('local.integrations.firstLaunchLocked'));
+      return;
+    }
     setLoading(true);
     try {
       const targetFile = selectedFile;
@@ -110,7 +118,7 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
     <div className="p-6 bg-slate-900 border border-slate-700/80 rounded-2xl max-w-lg w-full text-slate-100 space-y-4 shadow-2xl backdrop-blur-xl">
       <div className="flex items-center justify-between border-b border-slate-800 pb-3">
         <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-          <span>📷</span> {t.title}
+          <span>📷</span> {labels.title}
         </h3>
         {onClose && (
           <button onClick={onClose} className="text-slate-400 hover:text-white text-sm">
@@ -120,7 +128,7 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
       </div>
 
       <div className="space-y-3">
-        <label className="block text-xs text-slate-400 font-medium">{t.selectType}</label>
+        <label className="block text-xs text-slate-400 font-medium">{labels.selectType}</label>
         <div className="grid grid-cols-3 gap-2">
           <button
             onClick={() => setDocType('RECEIPT')}
@@ -130,7 +138,7 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
                 : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
             }`}
           >
-            {t.typeReceipt}
+            {labels.typeReceipt}
           </button>
           <button
             onClick={() => setDocType('TAX_INVOICE')}
@@ -140,7 +148,7 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
                 : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
             }`}
           >
-            {t.typeTax}
+            {labels.typeTax}
           </button>
           <button
             onClick={() => setDocType('BUSINESS_CARD')}
@@ -150,17 +158,23 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
                 : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
             }`}
           >
-            {t.typeBiz}
+            {labels.typeBiz}
           </button>
         </div>
 
-        <button
-          onClick={handleRunOcr}
-          disabled={loading}
-          className="w-full py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-xs font-bold rounded-lg text-white transition-all shadow-md disabled:opacity-50"
-        >
-          {loading ? t.scanning : t.btnScan}
-        </button>
+        {isOcrLocked ? (
+          <div className="w-full py-2.5 px-3 bg-slate-800 border border-slate-700 text-xs font-semibold rounded-lg text-slate-300 text-center">
+            {t('local.integrations.firstLaunchLocked')}
+          </div>
+        ) : (
+          <button
+            onClick={handleRunOcr}
+            disabled={loading}
+            className="w-full py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-xs font-bold rounded-lg text-white transition-all shadow-md disabled:opacity-50"
+          >
+            {loading ? labels.scanning : labels.btnScan}
+          </button>
+        )}
       </div>
 
       {ocrData && (
@@ -168,7 +182,7 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
           ocrData={ocrData}
           syncStatus={syncStatus}
           onApply={onApply}
-          t={t}
+          t={labels}
         />
       )}
     </div>

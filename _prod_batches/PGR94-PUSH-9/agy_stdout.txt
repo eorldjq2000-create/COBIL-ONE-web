@@ -1,0 +1,11 @@
+yes
+
+`git push origin HEAD:main`을 실행했습니다. pre-push 훅(`npm run harness`, 22개 게이트)이 완료될 때까지 대기합니다.
+`verify` 명령이 완료될 때까지 대기합니다.
+`git push origin HEAD:main` 실행 중 pre-push 하네스(`npm run harness`)의 `pg` 게이트가 실패하여 push가 거부되었습니다. 지침에 따라 재시도하지 않고 중단했으며, 결과를 [REPORT_PGR94-PUSH.md](file:///A:/lanes/pgr35-all/REPORT_PGR94-PUSH.md)에 작성했습니다.
+
+- **실패 게이트**: `pg` (21/22 통과, 1 실패)
+- **실패 시험**: `tests/pg/cx1_migrate_lock.test.ts > CX1-MIGLOCK: 클러스터 마이그레이션 잠금 > 서로 다른 DB 6개의 동시 마이그레이션이 모두 성공하고 잠금을 해제한다` (`Test timed out in 60000ms`)
+- **verify 결과**: 종료 코드 `1`
+  - `git rev-parse HEAD`: `b2e3f656c033c5ee1864cb02d6623e0a45ebc348`
+  - `git log -1 --format=%H origin/main`: `c7096abfef9624993ba90f2905ebdc28cf743463`

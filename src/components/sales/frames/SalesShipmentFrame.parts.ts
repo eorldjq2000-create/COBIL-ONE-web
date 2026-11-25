@@ -7,18 +7,19 @@ export interface ApiResult<T> {
   code: string | null;
 }
 
-export const SHIPMENTS_URL = '/api/logistics/shipments';
-export const EDI_PARTNERS_URL = '/api/scm/edi/partners';
-export const ASN_PREVIEW_URL = '/api/scm/edi/outbound/preview';
-export const ASN_GENERATE_URL = '/api/scm/edi/outbound';
+export const SHIPMENTS_URL = '/api/v2/r/shipments';
+export const EDI_PARTNERS_URL = '/api/v2/r/edi-partners';
+export const ASN_PREVIEW_URL = '/api/v2/r/edi-documents';
+export const ASN_GENERATE_URL = '/api/v2/edi/documents/send';
 
-async function parseResponse<T>(res: Response): Promise<ApiResult<T>> {
+async function parseResponse<T>(res: Response, normalize?: (body: any) => T): Promise<ApiResult<T>> {
   try {
     const body = await res.json().catch(() => ({}));
     if (res.ok) {
-      return { ok: true, status: res.status, data: body as T, code: null };
+      const data = normalize ? normalize(body) : (body as T);
+      return { ok: true, status: res.status, data, code: null };
     }
-    const code = body.code ?? body.error ?? 'INTERNAL_ERROR';
+    const code = body.code ?? body.error?.code ?? body.error ?? 'INTERNAL_ERROR';
     return { ok: false, status: res.status, data: null, code: String(code) };
   } catch {
     return { ok: false, status: res.status, data: null, code: 'INTERNAL_ERROR' };
@@ -28,7 +29,11 @@ async function parseResponse<T>(res: Response): Promise<ApiResult<T>> {
 export async function fetchShipments(apiFetch: ApiFetch): Promise<ApiResult<{ shipments: any[] }>> {
   try {
     const res = await apiFetch(SHIPMENTS_URL);
-    return await parseResponse<{ shipments: any[] }>(res);
+    return await parseResponse<{ shipments: any[] }>(res, (body) =>
+      Array.isArray(body?.shipments)
+        ? body
+        : { shipments: Array.isArray(body?.rows) ? body.rows : [] }
+    );
   } catch {
     return { ok: false, status: 0, data: null, code: 'NETWORK_ERROR' };
   }
@@ -37,7 +42,11 @@ export async function fetchShipments(apiFetch: ApiFetch): Promise<ApiResult<{ sh
 export async function fetchEdiPartners(apiFetch: ApiFetch): Promise<ApiResult<{ partners: any[] }>> {
   try {
     const res = await apiFetch(EDI_PARTNERS_URL);
-    return await parseResponse<{ partners: any[] }>(res);
+    return await parseResponse<{ partners: any[] }>(res, (body) =>
+      Array.isArray(body?.partners)
+        ? body
+        : { partners: Array.isArray(body?.rows) ? body.rows : [] }
+    );
   } catch {
     return { ok: false, status: 0, data: null, code: 'NETWORK_ERROR' };
   }

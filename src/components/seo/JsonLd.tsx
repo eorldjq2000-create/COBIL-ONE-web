@@ -15,15 +15,17 @@ export default async function JsonLd({ lang }: JsonLdProps) {
   let price = 10000;
   const email = 'codingbuilder@cobil.kr';
 
-  try {
-    const db = getAdminDb();
-    const docSnap = await db.collection('SystemConfig').doc('Pricing').get();
-    if (docSnap.exists) {
-      const data = docSnap.data();
-      if (data?.priceCore) price = data.priceCore;
+  if (process.env.COBIL_LOCAL_MODE !== 'true') {
+    try {
+      const db = getAdminDb();
+      const docSnap = await db.collection('SystemConfig').doc('Pricing').get();
+      if (docSnap.exists) {
+        const data = docSnap.data();
+        if (data?.priceCore) price = data.priceCore;
+      }
+    } catch (error) {
+      console.error('Failed to load SystemConfig for JSON-LD, using constants', error);
     }
-  } catch (error) {
-    console.error('Failed to load SystemConfig for JSON-LD, using constants', error);
   }
 
   const jsonLd = generateJsonLdData({ lang, price, email });

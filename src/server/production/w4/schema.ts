@@ -165,8 +165,15 @@ export function productionRoute<T>(definition: RouteDefinition<T> & {
     const key = headers.get('idempotency-key');
     if (key) headers.set('idempotency-key', `${req.method}:${new URL(req.url).pathname}:${
       branch?.success ? branch.data : 'HQ'}:${key}`);
-    const raw = req.method === 'GET' ? Object.fromEntries(new URL(req.url).searchParams) :
-      await req.clone().json().catch(() => undefined);
+    const hasBody = !['GET', 'HEAD'].includes(req.method);
+    const bodyText = hasBody ? await req.text() : undefined;
+    let raw: unknown = hasBody ? undefined : Object.fromEntries(new URL(req.url).searchParams);
+    if (hasBody) {
+      if (!bodyText?.trim()) raw = {};
+      else {
+        try { raw = JSON.parse(bodyText); } catch { raw = undefined; }
+      }
+    }
     const parsed = base.schema.safeParse(raw);
     const handler = defineRoute({
       ...base, ...(parsed.success ? access(parsed.data) : {}),
@@ -180,6 +187,6 @@ export function productionRoute<T>(definition: RouteDefinition<T> & {
         }
       },
     });
-    return handler(new Request(req, { headers }), context);
+    return handler(new Request(req.url, { method: req.method, headers, ...(hasBody ? { body: bodyText } : {}) }), context);
   };
 }

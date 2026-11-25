@@ -4,9 +4,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { collection, query, onSnapshot, orderBy, limit } from "firebase/firestore";
 import { toast } from "sonner";
-import { useApiClient } from "@/lib/apiClient";
 import { v2AuthFetch } from "@/lib/v2/authFetch";
 
 export interface CashFlow {
@@ -25,7 +25,6 @@ export function calculateTreasuryBalance(openingBalance: number | null, totalIn:
 export function useTreasuryFlows() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const apiFetch = useApiClient();
   const [flows, setFlows] = useState<CashFlow[]>([]);
   const [flowsLoading, setFlowsLoading] = useState(true);
   const [openingBalance, setOpeningBalance] = useState<number | null>(null);
@@ -38,13 +37,13 @@ export function useTreasuryFlows() {
   const [memo, setMemo] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const companyCode = appUser?.company_code ?? '';
+  const company_code = appUser?.company_code ?? '';
 
   const loadV2Plan = useCallback(async () => {
-    if (!companyCode) return false;
+    if (!company_code) return false;
     try {
       const res = await v2AuthFetch('/api/v2/finance/treasury?kind=PLAN', {
-        headers: { 'Content-Type': 'application/json', 'x-company-id': companyCode },
+        headers: { 'Content-Type': 'application/json', 'x-company-id': company_code },
       });
       if (res.ok) {
         const json = await res.json();
@@ -62,29 +61,32 @@ export function useTreasuryFlows() {
       }
     } catch { /* fallback */ }
     return false;
-  }, [companyCode]);
+  }, [company_code]);
 
   useEffect(() => {
-    if (!companyCode) { setFlowsLoading(false); return; }
+    if (!company_code) { setFlowsLoading(false); return; }
     let unsub: (() => void) | undefined;
     loadV2Plan().then((loaded) => {
-      if (loaded) return;
-      const q = query(collection(db, "Companies", companyCode, "CashFlows"), orderBy("created_at", "desc"), limit(200));
+      if (loaded || isLocalInstallMode() || !db) {
+        setFlowsLoading(false);
+        return;
+      }
+      const q = query(collection(db, "Companies", company_code, "CashFlows"), orderBy("created_at", "desc"), limit(200));
       unsub = onSnapshot(q, (snap) => {
         setFlows(snap.docs.map((d) => ({ ...(d.data() as CashFlow), id: d.id })));
         setFlowsLoading(false);
       }, () => setFlowsLoading(false));
     });
     return () => unsub?.();
-  }, [companyCode, loadV2Plan]);
+  }, [company_code, loadV2Plan]);
 
   useEffect(() => {
-    if (!companyCode) { setOpeningLoaded(true); return; }
+    if (!company_code) { setOpeningLoaded(true); return; }
     let active = true;
     (async () => {
       try {
         const res = await v2AuthFetch('/api/v2/finance/treasury?kind=SUMMARY', {
-          headers: { 'Content-Type': 'application/json', 'x-company-id': companyCode },
+          headers: { 'Content-Type': 'application/json', 'x-company-id': company_code },
         });
         if (res.ok) {
           const json = await res.json();
@@ -95,17 +97,19 @@ export function useTreasuryFlows() {
         }
       } catch { /* fallback */ }
       try {
-        const legRes = await apiFetch('/api/finance/cash-flows?summary=opening');
+        const planRes = await v2AuthFetch('/api/v2/r/cash-flow-plans', {
+          headers: { 'Content-Type': 'application/json', 'x-company-id': company_code },
+        });
         if (!active) return;
-        if (legRes.ok) {
-          const data = (await legRes.json().catch(() => null)) as { openingBalance?: number | null } | null;
+        if (planRes.ok) {
+          const data = (await planRes.json().catch(() => null)) as { openingBalance?: number | null } | null;
           if (active && data && typeof data.openingBalance === 'number') setOpeningBalance(data.openingBalance);
           else if (active) setOpeningBalance(null);
         } else if (active) setOpeningBalance(null);
       } catch { if (active) setOpeningBalance(null); }
     })().finally(() => { if (active) setOpeningLoaded(true); });
     return () => { active = false; };
-  }, [companyCode, apiFetch]);
+  }, [company_code]);
 
   const totalIn = flows.filter((f) => f.type === "IN").reduce((acc, curr) => acc + (curr.amount || 0), 0);
   const totalOut = flows.filter((f) => f.type === "OUT").reduce((acc, curr) => acc + (curr.amount || 0), 0);
@@ -113,7 +117,7 @@ export function useTreasuryFlows() {
 
   const handleCreateCashFlow = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!companyCode || !amount || Number(amount) <= 0) {
+    if (!company_code || !amount || Number(amount) <= 0) {
       toast.error(t('올바른 금액을 입력해 주세요.'));
       return;
     }
@@ -134,25 +138,33 @@ export function useTreasuryFlows() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-company-id': companyCode,
+          'x-company-id': company_code,
           'Idempotency-Key': crypto.randomUUID(),
         },
         body: JSON.stringify(itemPayload),
       });
 
       if (!res.ok) {
-        const legacyRes = await apiFetch('/api/finance/cash-flows', {
+        const fallbackRes = await v2AuthFetch('/api/v2/r/cash-flow-items', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-company-id': company_code,
+            'Idempotency-Key': crypto.randomUUID(),
+          },
           body: JSON.stringify({
-            type: flowType, amount: Number(amount),
-            category: category.trim() || (flowType === "IN" ? "매출 수금" : "일반 지출"),
-            memo: memo.trim(), idempotencyKey: crypto.randomUUID(),
+            cash_flow_plan_id: planId,
+            flow_date: today,
+            direction: flowType,
+            certainty: 'FORECAST',
+            amount_krw: String(Math.round(Number(amount))),
+            source_type: category.trim() || (flowType === "IN" ? "매출 수금" : "일반 지출"),
           }),
         });
-        if (!legacyRes.ok) {
-          const errData = (await legacyRes.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(errData?.error || 'Failed to save cash flow');
+        if (!fallbackRes.ok) {
+          const errData = (await fallbackRes.json().catch(() => null)) as { error?: string | { message?: string } } | null;
+          const msg = typeof errData?.error === 'string' ? errData.error : errData?.error?.message || 'Failed to save cash flow';
+          throw new Error(msg);
         }
       }
 

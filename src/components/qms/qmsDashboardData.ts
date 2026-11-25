@@ -62,14 +62,21 @@ export interface ReleaseHoldRequest {
 }
 
 /**
- * Safely extracts items array from QMS API responses ({ success: true, items: [...] })
+ * Safely extracts items array from QMS API responses ({ items / rows / data })
  */
 export function parseQmsList(data: unknown): unknown[] {
-  if (typeof data === 'object' && data !== null && 'items' in data) {
-    const items = (data as { items: unknown }).items;
-    if (Array.isArray(items)) {
-      return items;
-    }
+  if (typeof data !== 'object' || data === null) {
+    return [];
+  }
+  const obj = data as Record<string, unknown>;
+  if (Array.isArray(obj.items)) {
+    return obj.items;
+  }
+  if (Array.isArray(obj.rows)) {
+    return obj.rows;
+  }
+  if (Array.isArray(obj.data)) {
+    return obj.data;
   }
   return [];
 }
@@ -86,7 +93,7 @@ export function buildDispositionRequest(
   const dispositionType = action ? action.toUpperCase() : action;
 
   return {
-    url: '/api/qms/ncrs',
+    url: '/api/v2/r/nonconformances',
     method: 'PATCH',
     body: {
       ncrId,
@@ -109,7 +116,7 @@ export function buildInspectionRequest(formData: InspectionFormData): Inspection
   }
 
   return {
-    url: '/api/qms/inspections',
+    url: '/api/v2/r/quality-inspections',
     method: 'POST',
     body: {
       inspection_type: formData.inspection_type || 'INCOMING',
@@ -137,7 +144,7 @@ export function buildReleaseHoldRequest(lotId: string, holdId: string): ReleaseH
   }
 
   return {
-    url: '/api/qms/lots/holds',
+    url: '/api/v2/r/quality-holds',
     method: 'POST',
     body: {
       lot_id: lotId,

@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { apiFetch } from "@/lib/apiClient";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import type { LocalAiManager } from "@/lib/webllm";
 
 export function useLocalAi() {
+  const localMode = isLocalInstallMode();
   const [isAiActive, setIsAiActive] = useState<boolean>(false);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
@@ -12,7 +15,6 @@ export function useLocalAi() {
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [response, setResponse] = useState<string>("");
 
-  // 강력한 상태 동기화 스킬: 이중 초기화 잠금 (double-init lock)
   const isInitializingRef = useRef<boolean>(false);
   const aiManagerRef = useRef<LocalAiManager | null>(null);
 
@@ -24,8 +26,53 @@ export function useLocalAi() {
     return aiManagerRef.current;
   }, []);
 
+  const syncLocalRuntimeStatus = useCallback(async () => {
+    try {
+      const res = await apiFetch("/api/v2/local-ai");
+      if (!res.ok) return;
+      const data = await res.json();
+      setIsSupported(Boolean(data.binaryAvailable));
+      setIsAiActive(Boolean(data.running));
+      setIsDownloading(data.installProgress?.state === "downloading");
+      setProgress(Number(data.installProgress?.percent || 0));
+      setStatusText(
+        data.running
+          ? `로컬 AI 실행 중 (${data.activeModel || "GGUF"})`
+          : data.models?.length
+            ? "로컬 AI 대기 중 (127.0.0.1 오프라인)"
+            : "설정 > 로컬 AI에서 2~4GB 모델을 설치하세요"
+      );
+    } catch {
+      // ignore unauthenticated mount before login
+    }
+  }, []);
+
   const handleActivate = useCallback(async () => {
     if (typeof window === "undefined") return;
+    if (localMode) {
+      if (isInitializingRef.current) return;
+      isInitializingRef.current = true;
+      setIsDownloading(true);
+      setStatusText("오프라인 로컬 AI 엔진 시작 중...");
+      try {
+        const res = await apiFetch("/api/v2/local-ai", {
+          method: "POST",
+          body: JSON.stringify({ action: "start" }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setIsAiActive(false);
+          setStatusText(data?.error?.message || "설치된 GGUF 모델이 없습니다. 설정 > 로컬 AI를 확인하세요.");
+          return;
+        }
+        setIsAiActive(Boolean(data.running));
+        setStatusText(`로컬 AI 실행 중 (${data.activeModel || "GGUF"})`);
+      } finally {
+        setIsDownloading(false);
+        isInitializingRef.current = false;
+      }
+      return;
+    }
 
     const aiManager = await getAiManager();
     if (!aiManager.isWebGPUSupported()) {
@@ -37,7 +84,6 @@ export function useLocalAi() {
 
     if (isInitializingRef.current) return;
     isInitializingRef.current = true;
-
     setIsDownloading(true);
     setProgress(0);
     setStatusText("AI 엔진을 준비 중입니다...");
@@ -45,17 +91,13 @@ export function useLocalAi() {
     try {
       await aiManager.initEngine(undefined, (prog, text) => {
         const percent = Math.round(prog * 100);
-        setProgress(prev => {
-          if (prev !== percent) return percent;
-          return prev;
-        });
+        setProgress((prev) => (prev !== percent ? percent : prev));
         setStatusText(text);
       });
       setIsAiActive(true);
       setIsDownloading(false);
       try { localStorage.setItem("cobil_local_ai_active", "true"); } catch {}
-    } catch (err: any) {
-      console.warn("LocalAI GPU 초기화 우회 (서버 AI 가동):", err?.message || err);
+    } catch {
       setIsDownloading(false);
       setIsAiActive(false);
       setStatusText("로컬 GPU 로드 우회: 클라우드 AI 서버 모드로 가동합니다.");
@@ -63,41 +105,44 @@ export function useLocalAi() {
     } finally {
       isInitializingRef.current = false;
     }
-  }, [getAiManager]);
+  }, [getAiManager, localMode]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (localMode) {
+      void syncLocalRuntimeStatus();
+      return;
+    }
 
     let isMounted = true;
     getAiManager().then((aiManager) => {
       if (!isMounted) return;
       const supported = aiManager.isWebGPUSupported();
       setIsSupported(supported);
-
-      // SSR 수화 불일치 방지: useEffect 내부에서만 localStorage 접근
       try {
-        const savedState = localStorage.getItem("cobil_local_ai_active");
-        if (savedState === "true" && supported) {
-          handleActivate();
+        if (localStorage.getItem("cobil_local_ai_active") === "true" && supported) {
+          void handleActivate();
         }
       } catch {
-        // localStorage 접근 실패 시 무시 (private 브라우징 등)
+        // ignore storage error
       }
     });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [getAiManager, handleActivate]);
+    return () => { isMounted = false; };
+  }, [getAiManager, handleActivate, localMode, syncLocalRuntimeStatus]);
 
   const handleDeactivate = async () => {
     setIsAiActive(false);
     setIsDownloading(false);
     setProgress(0);
-    setStatusText("");
     setResponse("");
+    if (localMode) {
+      setStatusText("로컬 AI 종료 완료 (메모리 해제됨)");
+      await apiFetch("/api/v2/local-ai", { method: "POST", body: JSON.stringify({ action: "stop" }) }).catch(() => {});
+      isInitializingRef.current = false;
+      return;
+    }
+    setStatusText("");
     try { localStorage.setItem("cobil_local_ai_active", "false"); } catch {}
-    // 싱글톤 명시적 해제 - 메모리 OS 반환
     if (aiManagerRef.current) {
       aiManagerRef.current.clearHistory();
       await aiManagerRef.current.unloadEngine();
@@ -107,25 +152,28 @@ export function useLocalAi() {
 
   const toggleAi = async () => {
     if (!isSupported) return;
-    // 다운로드 중이거나 이미 켜진 경우 → 비활성화
-    if (isAiActive || isDownloading) {
-      await handleDeactivate();
-    } else {
-      await handleActivate();
-    }
+    if (isAiActive || isDownloading) await handleDeactivate();
+    else await handleActivate();
   };
 
   const askLocalAi = async (prompt: string, systemPrompt?: string) => {
-    if (!isAiActive || isGenerating) return; // 생성 중 재진입 방지
+    if (!isAiActive || isGenerating) return;
     setIsGenerating(true);
     setResponse("");
-
     try {
+      if (localMode) {
+        const res = await apiFetch("/api/v2/local-ai", {
+          method: "POST",
+          body: JSON.stringify({ action: "chat", prompt, systemPrompt }),
+        });
+        const data = await res.json().catch(() => ({}));
+        setResponse(res.ok ? (data.reply || "") : (data?.error?.message || "로컬 AI 응답 오류"));
+        return;
+      }
       const aiManager = await getAiManager();
       const res = await aiManager.generateResponse(prompt, systemPrompt);
       setResponse(res);
-    } catch (err) {
-      console.error(err);
+    } catch {
       setResponse("답변 생성 중 오류가 발생했습니다. AI 엔진을 다시 로드해보세요.");
     } finally {
       setIsGenerating(false);
@@ -133,16 +181,7 @@ export function useLocalAi() {
   };
 
   return {
-    isAiActive,
-    isDownloading,
-    progress,
-    statusText,
-    isSupported,
-    isGenerating,
-    setIsGenerating,
-    response,
-    setResponse,
-    toggleAi,
-    askLocalAi,
+    isAiActive, isDownloading, progress, statusText, isSupported,
+    isGenerating, setIsGenerating, response, setResponse, toggleAi, askLocalAi,
   };
 }

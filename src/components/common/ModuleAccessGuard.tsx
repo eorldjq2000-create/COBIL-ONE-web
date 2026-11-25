@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
+import { isLocalInstallMode } from '@/lib/local/localMode'
 import { useNormalizedPathname } from '@/hooks/useNormalizedPathname'
 import UnderMaintenance from './UnderMaintenance'
 
@@ -13,6 +14,10 @@ export default function ModuleAccessGuard({ children }: { children: React.ReactN
   const [globalMenus, setGlobalMenus] = useState<Record<string, boolean> | null>(null)
 
   useEffect(() => {
+    if (isLocalInstallMode() || !db) {
+      setGlobalMenus({});
+      return;
+    }
     const unsub = onSnapshot(doc(db, "system_config", "menus"), (docSnap) => {
       if (docSnap.exists()) {
         setGlobalMenus(docSnap.data() as Record<string, boolean>)

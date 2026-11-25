@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { verifyAccessToken } from '@/server/auth/verifyAccessToken';
+import { getPool } from '@/server/db/pool';
 import { safeFetch } from '@/server/outbound/send';
 import { HttpError, formatErrorResponse } from '@/server/http/errors';
 import { onboardingKeySchema } from './schema';
@@ -15,6 +16,15 @@ export async function requireOnboardingIdentity(req: Request): Promise<Onboardin
   catch { throw new HttpError(401, 'UNAUTHORIZED', '인증이 필요합니다'); }
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (process.env.COBIL_LOCAL_MODE === 'true' && !url?.trim()) {
+    const res = await getPool().query<{ id: string; email: string }>(
+      'SELECT id, email FROM app.local_auth_account WHERE id = $1::uuid LIMIT 1',
+      [actor.id],
+    );
+    const row = res.rows[0];
+    if (!row) throw new HttpError(401, 'UNAUTHORIZED', '로컬 계정을 확인할 수 없습니다');
+    return { id: row.id, email: row.email };
+  }
   if (!url || !key) throw new HttpError(503, 'AUTH_PROVIDER_UNAVAILABLE', '인증 상태를 확인할 수 없습니다');
   const endpoint = new URL(url);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);

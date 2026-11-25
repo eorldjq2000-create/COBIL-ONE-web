@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { User, signOut } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { AppUser } from "./types";
 import { buildAppUserFromData } from "./buildAppUser";
 import {
@@ -25,8 +26,9 @@ export function useUserDocSubscription({
   setLoading,
 }: UseUserDocSubscriptionParams) {
   useEffect(() => {
-    if (!currentUser?.uid) {
-      setAppUser(null);
+    if (isLocalInstallMode() || !db || !currentUser?.uid) {
+      if (!currentUser?.uid) setAppUser(null);
+      setLoading(false);
       return;
     }
 

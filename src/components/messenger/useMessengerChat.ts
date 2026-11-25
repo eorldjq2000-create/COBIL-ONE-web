@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react"
 import { collection, query, onSnapshot, where, getDocs } from "firebase/firestore"
 import { db } from "@/lib/firebase"
+import { isLocalInstallMode } from "@/lib/local/localMode"
 import type { AppUser } from "@/contexts/AuthContext"
 import type { Message, ChatUser } from "./types"
 
@@ -30,7 +31,7 @@ export function useMessengerChat({
 
   // Fetch users when widget opens
   useEffect(() => {
-    if (!isOpen || !appUser?.company_code) return
+    if (isLocalInstallMode() || !db || !isOpen || !appUser?.company_code) return
     const fetchUsers = async () => {
       try {
         const q = query(collection(db, "Users"), where("company_code", "==", appUser.company_code))
@@ -46,7 +47,7 @@ export function useMessengerChat({
 
   // Fetch messages for selected chat
   useEffect(() => {
-    if (view !== 'chat' || !selectedChat || !db || !appUser?.company_code) return
+    if (isLocalInstallMode() || view !== 'chat' || !selectedChat || !db || !appUser?.company_code) return
     const company_code = appUser.company_code
     
     let chatId = "global"

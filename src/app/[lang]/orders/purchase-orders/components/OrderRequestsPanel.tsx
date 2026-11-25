@@ -33,36 +33,37 @@ export default function OrderRequestsPanel() {
   const fetchRequests = useCallback(async () => {
     setLoading(true);
     try {
-      const v2Url = statusFilter === "ALL" ? "/api/v2/r/purchase-recommendation-queues" : `/api/v2/r/purchase-recommendation-queues?status=${statusFilter}`;
-      const res = await v2AuthFetch(v2Url);
+      const qs = statusFilter === "ALL" || statusFilter === "CANCELED" ? "?include_cancelled=true"
+        : statusFilter === "CONVERTED" ? "?status=APPROVED" : statusFilter === "REJECTED" ? "?status=REJECTED" : "";
+      const res = await v2AuthFetch(`/api/v2/r/purchase-requisitions${qs}`);
       if (res.ok) {
         const data = await res.json();
-        const rows = (data.rows || []).map((r: any) => ({
-          id: r.id, item_id: r.item_id, item_name: r.item_name || r.item_id,
-          quantity: r.recommended_quantity ?? r.quantity ?? 0, unit: r.unit || '개',
-          manager_name: r.manager_name, created_by: r.created_by,
-          client_name: r.recommended_supplier_id || r.client_name,
-          created_at: r.requirement_date || r.created_at, status: r.status,
-        }));
-        setRequests(rows); return;
+        const mapped = (data.rows || []).map((r: any) => {
+          const uiStatus = r.cancelled_at ? "CANCELED" : r.status === "APPROVED" ? "CONVERTED" : (r.status === "DRAFT" || r.status === "SUBMITTED") ? "PENDING" : r.status;
+          return {
+            id: r.id, item_id: r.document_no || r.id, item_name: r.title || r.document_no || r.id, sku_code: r.document_no || "",
+            quantity: 1, unit: "건", manager_name: r.department_id || r.created_by || "-", created_by: r.created_by,
+            client_name: r.reason || "-", created_at: r.request_date || r.created_at, status: uiStatus, raw_status: r.status, row_version: r.row_version ?? 1,
+          };
+        });
+        setRequests(statusFilter === "ALL" ? mapped : mapped.filter((m: any) => m.status === statusFilter));
       }
-      const legacyUrl = statusFilter === "ALL" ? "/api/inventory/orders/requests" : `/api/inventory/orders/requests?status=${statusFilter}`;
-      const legacyRes = await fetch(legacyUrl);
-      if (legacyRes.ok) { const data = await legacyRes.json(); setRequests(data.requests || []); }
     } finally { setLoading(false); }
   }, [statusFilter]);
 
   useEffect(() => { fetchRequests(); }, [fetchRequests]);
 
+  const v2Post = (path: string, body: Record<string, unknown>) => v2AuthFetch(path, {
+    method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify(body),
+  });
+
   const handleCancel = async (id: string) => {
     if (!(await confirm({ message: t("발주 요청을 취소하시겠습니까?"), danger: true }))) return;
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/inventory/orders/requests/${id}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel" }),
-      });
+      const res = await v2Post(`/api/v2/r/purchase-requisitions/${id}/cancel`, { reason: "USER_CANCEL" });
       if (res.ok) { toast.success(t("발주 요청이 취소되었습니다.")); fetchRequests(); }
-      else { const d = await res.json(); toast.error(d.error || t("취소 처리에 실패했습니다.")); }
+      else { const d = await res.json().catch(() => ({})); toast.error(d.error?.message || d.error || t("취소 처리에 실패했습니다.")); }
     } finally { setSubmitting(false); }
   };
 
@@ -72,25 +73,14 @@ export default function OrderRequestsPanel() {
     if (!expectedDate) { toast.error(t("입고 예정일을 입력해주세요.")); return; }
     setSubmitting(true);
     try {
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(selectedReq.id);
-      let res: Response;
-      if (isUuid) {
-        res = await v2AuthFetch('/api/v2/purchasing/requisitions/from-shortage', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `idem-req-${selectedReq.id}` },
-          body: JSON.stringify({ recommendation_ids: [selectedReq.id], request_date: expectedDate, title: `${selectedReq.item_name || '품목'} 발주 전환` }),
-        });
-      } else {
-        res = await fetch(`/api/inventory/orders/requests/${selectedReq.id}`, {
-          method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "convert", vendorId, expectedDate }),
-        });
+      let currentStatus = selectedReq.raw_status || "DRAFT";
+      if (currentStatus === "DRAFT") {
+        const subRes = await v2Post(`/api/v2/purchasing/requisitions/${selectedReq.id}/submit`, { row_version: selectedReq.row_version ?? 1 });
+        if (!subRes.ok) { const d = await subRes.json().catch(() => ({})); toast.error(d.error?.message || d.error || t("전환 처리에 실패했습니다.")); return; }
+        currentStatus = "SUBMITTED";
       }
-      const data = await res.json();
-      if (res.status === 409 && data.error === "CONVERT_UNCERTAIN") {
-        toast.error(data.message || t("이전 전환 시도에서 발주서가 이미 만들어졌을 수 있습니다. 발주 목록을 확인하세요."));
-        setModalType(null); fetchRequests(); return;
-      }
+      const res = await v2Post(`/api/v2/r/purchase-requisitions/${selectedReq.id}/transition`, { from: currentStatus, to: "APPROVED" });
+      const data = await res.json().catch(() => ({}));
       if (res.ok || res.status === 201) { toast.success(t("발주서로 전환되었습니다.")); setModalType(null); fetchRequests(); }
       else { toast.error(data.error?.message || data.error || t("전환 처리에 실패했습니다.")); }
     } finally { setSubmitting(false); }
@@ -100,15 +90,12 @@ export default function OrderRequestsPanel() {
     if (!selectedReq) return;
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/inventory/orders/requests/${selectedReq.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reject", reason: rejectReason }),
-      });
-      if (res.ok) {
-        toast.success(t("발주 요청이 거절되었습니다."));
-        setModalType(null); setRejectReason(""); fetchRequests();
-      } else { const d = await res.json(); toast.error(d.error || t("거절 처리에 실패했습니다.")); }
+      const rawStatus = selectedReq.raw_status || "DRAFT";
+      const res = rawStatus === "DRAFT"
+        ? await v2Post(`/api/v2/r/purchase-requisitions/${selectedReq.id}/cancel`, { reason: rejectReason.trim() || "REJECTED" })
+        : await v2Post(`/api/v2/r/purchase-requisitions/${selectedReq.id}/transition`, { from: rawStatus, to: "REJECTED" });
+      if (res.ok) { toast.success(t("발주 요청이 거절되었습니다.")); setModalType(null); setRejectReason(""); fetchRequests(); }
+      else { const d = await res.json().catch(() => ({})); toast.error(d.error?.message || d.error || t("거절 처리에 실패했습니다.")); }
     } finally { setSubmitting(false); }
   };
 

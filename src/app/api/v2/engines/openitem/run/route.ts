@@ -19,5 +19,6 @@ export async function POST(req: Request) {
     const scope = ['openitem', headers.get('x-branch-id')?.toLowerCase() ?? null, key];
     headers.set('idempotency-key', `openitem:${crypto.createHash('sha256').update(JSON.stringify(scope)).digest('hex')}`);
   }
-  return execute(new Request(req, { headers }));
+  const bodyText = await req.text();
+  return execute(new Request(req.url, { method: req.method, headers, body: bodyText }));
 }

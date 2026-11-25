@@ -1,0 +1,10 @@
+{
+  "name": "@cobil/license-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run -c vitest.config.mts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}

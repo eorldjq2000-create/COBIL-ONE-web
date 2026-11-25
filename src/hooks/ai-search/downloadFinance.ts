@@ -1,5 +1,6 @@
 import { collection, getDocs, limit, query } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import { findAccount } from "@/lib/finance/accountChart";
@@ -9,6 +10,10 @@ export async function exportExpensesData(
   cc: string,
   setIsExporting: (val: string | null) => void
 ) {
+  if (isLocalInstallMode() || !db) {
+    toast.info("로컬 백업은 설정 > 백업 관리에서 내려받을 수 있습니다.");
+    return;
+  }
   setIsExporting("expenses");
   try {
     const snap = await getDocs(collection(db, "Companies", cc, "Expenses"));
@@ -59,6 +64,10 @@ export async function exportJournalEntriesData(
   endM: number,
   setIsExporting: (val: string | null) => void
 ) {
+  if (isLocalInstallMode() || !db) {
+    toast.info("로컬 백업은 설정 > 백업 관리에서 내려받을 수 있습니다.");
+    return;
+  }
   setIsExporting("journal");
   try {
     interface JournalLineItem {

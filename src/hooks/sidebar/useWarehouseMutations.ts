@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { db } from "@/lib/firebase"
+import { isLocalInstallMode } from "@/lib/local/localMode"
 import { HQ_BRANCH_UID, COMMON_BRANCH, normalizeBranchValue } from "@/lib/branch/branchScope"
 import { isHqBranch } from "@/lib/branch/isHqBranch"
 import { warehouseQueryKeys } from "./warehouseQueryKeys"
@@ -35,6 +36,7 @@ export function useWarehouseMutations(company_code: string | undefined, appUser?
 
   const createListMutation = useMutation({
     mutationFn: async (payload: { company_code: string, list_name: string, branch_id?: string | null, branch_uid?: string | null, capacity_pallets?: number | null, appUser?: any }) => {
+      if (isLocalInstallMode() || !db) throw new Error("로컬 모드에서는 지원되지 않는 구형 창고 작업입니다.")
       const parseResult = ListSchema.safeParse(payload)
       if (!parseResult.success) {
         console.error("Validation Error:", parseResult.error.issues)
@@ -96,6 +98,7 @@ export function useWarehouseMutations(company_code: string | undefined, appUser?
 
   const updateListMutation = useMutation({
     mutationFn: async (payload: { company_code: string, listId: string, list_name: string, branch_id?: string | null, branch_uid?: string | null, capacity_pallets?: number | null }) => {
+      if (isLocalInstallMode() || !db) throw new Error("로컬 모드에서는 지원되지 않는 구형 창고 작업입니다.")
       const parseResult = ListSchema.safeParse(payload)
       if (!parseResult.success) {
         console.error("Validation Error:", parseResult.error.issues)
@@ -150,6 +153,7 @@ export function useWarehouseMutations(company_code: string | undefined, appUser?
 
   const deleteListMutation = useMutation({
     mutationFn: async (payload: { company_code: string, listId: string }) => {
+      if (isLocalInstallMode() || !db) throw new Error("로컬 모드에서는 지원되지 않는 구형 창고 작업입니다.")
       const { updateDoc, doc, increment } = await import("firebase/firestore")
       return updateDoc(doc(db, "Companies", payload.company_code, "Inventory_Lists", payload.listId), {
         is_deleted: true,

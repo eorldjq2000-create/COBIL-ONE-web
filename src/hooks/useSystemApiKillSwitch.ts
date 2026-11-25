@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { db } from '@/lib/firebase'
 import { doc, onSnapshot } from 'firebase/firestore'
+import { isLocalInstallMode } from '@/lib/local/localMode'
 
 export interface KillSwitchState {
   ml_demand_sensing: boolean
@@ -23,6 +24,10 @@ export function useSystemApiKillSwitch() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    if (isLocalInstallMode() || !db) {
+      setLoading(false);
+      return;
+    }
     // System_Config/MasterAPIs 실시간 구독 (Cleanup 보장)
     const masterDocRef = doc(db, 'System_Config', 'MasterAPIs')
     const unsubscribe = onSnapshot(

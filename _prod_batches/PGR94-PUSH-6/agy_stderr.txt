@@ -1,0 +1,2 @@
+2026/11/20 03:14:24 protocol error: received DATA after END_STREAM
+root agent idle; waiting up to 1h40m0s for 1 background task(s)

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { defineRoute } from '@/server/http/defineRoute';
 import { todayKst } from '@/server/time/kstDate';
 import { HttpError } from '@/server/http/errors';
-import { nextDocumentNo } from '@/server/db/documentNo';
+import { nextDocumentNo, type DocumentType } from '@/server/db/documentNo';
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
@@ -31,6 +31,26 @@ export const POST = defineRoute({
   handler: async (ctx) => {
     const { client, companyId, branchId, memberId, input } = ctx;
     const orderDate = input.order_date ?? todayKst();
+    const normalizedBranch = branchId?.toLowerCase() ?? null;
+
+    if (input.mrp_run_id) {
+      const runRes = await client.query<{ id: string; status: string; branch_id: string | null }>(
+        `SELECT id, status, branch_id FROM app.mrp_run
+         WHERE company_id = $1 AND id = $2 AND cancelled_at IS NULL
+         FOR SHARE`,
+        [companyId, input.mrp_run_id],
+      );
+      if (runRes.rows.length === 0) {
+        throw new HttpError(404, 'MRP_RUN_NOT_FOUND', 'MRP 실행 기록을 찾을 수 없습니다');
+      }
+      const mrpRun = runRes.rows[0];
+      if ((mrpRun.branch_id?.toLowerCase() ?? null) !== normalizedBranch) {
+        throw new HttpError(403, 'FORBIDDEN', '현재 지점과 MRP 실행 지점이 일치하지 않습니다');
+      }
+      if (mrpRun.status !== 'FROZEN') {
+        throw new HttpError(409, 'MRP_NOT_FROZEN', '확정(FROZEN)된 MRP 실행에서만 발주를 생성할 수 있습니다');
+      }
+    }
 
     let itemsToProcess = [...input.materials];
 
@@ -39,7 +59,7 @@ export const POST = defineRoute({
         `SELECT id, item_id, net_quantity::text FROM app.mrp_requirement
          WHERE company_id=$1 AND mrp_run_id=$2 AND proposed_action='PURCHASE'
          AND cancelled_at IS NULL AND net_quantity > 0`,
-        [companyId, input.mrp_run_id]
+        [companyId, input.mrp_run_id],
       );
       itemsToProcess = reqRows.rows.map((r) => ({
         item_id: r.item_id,
@@ -57,9 +77,11 @@ export const POST = defineRoute({
     let fallbackSupplierId = input.supplier_id;
     if (!fallbackSupplierId) {
       const partyRes = await client.query<{ id: string }>(
-        `SELECT id FROM app.party WHERE company_id=$1 AND party_type IN ('SUPPLIER', 'VENDOR', 'BOTH')
-         AND cancelled_at IS NULL LIMIT 1`,
-        [companyId]
+        `SELECT id FROM app.party
+         WHERE company_id=$1 AND party_type IN ('SUPPLIER', 'VENDOR', 'BOTH')
+           AND status='ACTIVE' AND cancelled_at IS NULL
+         LIMIT 1`,
+        [companyId],
       );
       fallbackSupplierId = partyRes.rows[0]?.id ?? null;
     }
@@ -80,7 +102,15 @@ export const POST = defineRoute({
     const createdPoNumbers: string[] = [];
 
     for (const [supplierId, groupItems] of grouped.entries()) {
-      const docNo = await nextDocumentNo(client, 'PO' as any, null, orderDate);
+      const activeParty = await client.query<{ id: string }>(
+        `SELECT id FROM app.party WHERE company_id=$1 AND id=$2 AND status='ACTIVE' AND cancelled_at IS NULL`,
+        [companyId, supplierId],
+      );
+      if (activeParty.rows.length === 0) {
+        throw new HttpError(400, 'INACTIVE_SUPPLIER', '활성화된 거래처만 발주할 수 있습니다');
+      }
+
+      const docNo = await nextDocumentNo(client, 'PO' as DocumentType, null, orderDate);
 
       let supplyTotal = BigInt(0);
       for (const line of groupItems) {
@@ -95,7 +125,7 @@ export const POST = defineRoute({
         `INSERT INTO app.purchase_order
          (company_id, branch_id, document_no, supplier_id, order_date,
           warehouse_id, supply_amount_krw, tax_amount_krw, total_amount_krw, status, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, 'ISSUED', $10, $10)
+         VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, 'DRAFT', $10, $10)
          RETURNING id, document_no`,
         [
           companyId,
@@ -108,7 +138,7 @@ export const POST = defineRoute({
           taxTotal.toString(),
           grandTotal.toString(),
           memberId,
-        ]
+        ],
       );
       const po = poRes.rows[0];
       createdPoIds.push(po.id);
@@ -134,7 +164,7 @@ export const POST = defineRoute({
             lineSupply.toString(),
             lineTax.toString(),
             memberId,
-          ]
+          ],
         );
       }
     }
@@ -144,6 +174,7 @@ export const POST = defineRoute({
       po_ids: createdPoIds,
       po_numbers: createdPoNumbers,
       order_date: orderDate,
+      status: 'DRAFT',
     };
   },
 });

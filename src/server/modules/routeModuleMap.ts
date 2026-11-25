@@ -10,6 +10,7 @@ export const ROUTE_PREFIX_MODULES: Readonly<Record<string, W4ModuleId>> = Object
   crm: 'S',
   cron: 'X',
   'destruction-jobs': 'Z',
+  documents: 'Z',
   edi: 'T',
   'engines/approval': 'A',
   'engines/attendance': 'H',

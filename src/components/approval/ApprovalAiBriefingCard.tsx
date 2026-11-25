@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { Sparkles, FileText, AlertCircle, Loader2 } from "lucide-react";
+import { Sparkles, FileText, AlertCircle, Loader2, Lock } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiFetch } from "@/lib/apiClient";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 
 export interface ApprovalAiBriefingCardProps {
   docTitle?: string;
@@ -36,6 +37,27 @@ export async function requestApprovalAiSummary({
   apiFetchFn = apiFetch,
   t = (k: string) => k,
 }: RequestAiSummaryOptions): Promise<RequestAiSummaryResult> {
+  if (isLocalInstallMode()) {
+    try {
+      const textToSummarize = content || docTitle || "";
+      const res = await apiFetchFn("/api/v2/local-ai", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "chat",
+          systemPrompt: "다음 결재 문서를 3줄 이내로 핵심만 요약하세요.",
+          prompt: `제목: ${docTitle}\n내용: ${textToSummarize}`,
+          maxTokens: 256,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { success: false, errorMessage: data?.error?.message || "로컬 AI가 꺼져 있습니다. 설정 > 로컬 AI에서 켜 주세요." };
+      }
+      return data?.reply ? { success: true, summary: data.reply } : { success: false, errorMessage: "요약을 만들지 못했습니다" };
+    } catch {
+      return { success: false, errorMessage: "로컬 AI 요약 요청에 실패했습니다" };
+    }
+  }
   try {
     const textToSummarize = content || docTitle || "";
     const res = await apiFetchFn("/api/summarize", {
@@ -81,9 +103,11 @@ export default function ApprovalAiBriefingCard({
 
   const activeSummary = (aiSummary && aiSummary.trim()) || generatedSummary || "";
   const hasRealSummary = Boolean(activeSummary.trim());
+  const localMode = isLocalInstallMode();
+  const isAiLocked = false;
 
   const handleGenerateAiSummary = async () => {
-    if (isLoading) return;
+    if (isLoading || isAiLocked) return;
     setIsLoading(true);
     setErrorMessage(null);
     try {
@@ -142,24 +166,15 @@ export default function ApprovalAiBriefingCard({
         {/* 요약이 없을 때: AI 요약 생성 버튼 및 에러 메시지 */}
         {!hasRealSummary && (
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={handleGenerateAiSummary}
-              disabled={isLoading}
-              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  {t('app.generatingAiSummary') || "요약 생성 중..."}
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {t('app.generateAiSummary') || "AI 요약 생성 (10토큰)"}
-                </>
-              )}
-            </button>
+            {isAiLocked ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 text-xs font-semibold">
+                <Lock className="w-3.5 h-3.5" />{t("local.integrations.firstLaunchLocked")}
+              </span>
+            ) : (
+              <button type="button" onClick={handleGenerateAiSummary} disabled={isLoading} className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer">
+                {isLoading ? (<><Loader2 className="w-3.5 h-3.5 animate-spin" />{t('app.generatingAiSummary') || "요약 생성 중..."}</>) : (<><Sparkles className="w-3.5 h-3.5" />{localMode ? "로컬 AI 요약 생성" : (t('app.generateAiSummary') || "AI 요약 생성 (10토큰)")}</>)}
+              </button>
+            )}
             {errorMessage && (
               <span role="alert" className="text-xs text-rose-600 dark:text-rose-400 font-medium">
                 {errorMessage}

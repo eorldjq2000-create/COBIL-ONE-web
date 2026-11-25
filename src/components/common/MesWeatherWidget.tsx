@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { MesWeatherData } from '@/app/api/external-apis/weather/route';
 import { SyncStatus } from '@/lib/external-apis/apiProxy';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
 interface MesWeatherWidgetProps {
   lang?: string;
@@ -44,6 +45,10 @@ export function MesWeatherWidget({ lang = 'ko', location = '화성 스마트공�
   }, [onDataFetched]);
 
   useEffect(() => {
+    if (isLocalInstallMode()) {
+      setSyncStatus('MOCK_ACTIVE');
+      return;
+    }
     async function loadEnvData() {
       try {
         const res = await fetch(`/api/external-apis/weather?location=${encodeURIComponent(location)}`);

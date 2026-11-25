@@ -1,8 +1,6 @@
 import { useState, useEffect, useDeferredValue, useMemo, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { collection, query, getDocs } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import type { Item } from "./types";
 import { calculateItemStatus } from "@/lib/inventory/itemStatus";
 import { useItemTableSubmitActions } from "./useItemTableSubmitActions";

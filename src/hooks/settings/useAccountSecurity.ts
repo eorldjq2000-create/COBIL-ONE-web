@@ -5,6 +5,8 @@ import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
 import { updatePassword, updateEmail, reauthenticateWithCredential, EmailAuthProvider } from "firebase/auth"
 import { auth, db } from "@/lib/firebase"
+import { isLocalInstallMode } from "@/lib/local/localMode"
+import { changePassword } from "@/lib/v2/auth"
 import { doc, updateDoc, deleteDoc, writeBatch } from "firebase/firestore"
 import { useRouter } from "next/navigation"
 
@@ -30,6 +32,10 @@ export function useAccountSecurity() {
 
   const handleChangePin = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isLocalInstallMode() || !db) {
+      toast.info("로컬 설치형에서는 로그인 계정 비밀번호로 통합 인증합니다.")
+      return
+    }
     if (pinNew !== pinConfirm) {
       toast.error("새 PIN 번호가 일치하지 않습니다.")
       return
@@ -88,6 +94,14 @@ export function useAccountSecurity() {
     
     setIsChangingPassword(true)
     try {
+      if (isLocalInstallMode() || !db) {
+        await changePassword(currentPassword, newPassword)
+        toast.success("비밀번호가 성공적으로 변경되었습니다.")
+        setCurrentPassword("")
+        setNewPassword("")
+        setConfirmPassword("")
+        return
+      }
       await reauthenticate(currentPassword)
       const user = auth.currentUser
       if (user) {
@@ -111,6 +125,10 @@ export function useAccountSecurity() {
 
   const handleChangeEmail = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isLocalInstallMode() || !db) {
+      toast.info("로컬 설치형에서는 관리자 메뉴에서 계정을 새로 초대하여 변경해 주세요.")
+      return
+    }
     if (!newEmail) return
     
     setIsChangingEmail(true)
@@ -139,6 +157,11 @@ export function useAccountSecurity() {
   }
 
   const executeWithdraw = async () => {
+    if (isLocalInstallMode() || !db) {
+      toast.info("로컬 설치형에서는 직원 관리 메뉴에서 계정 비활성화를 진행해 주세요.")
+      setIsWithdrawModalOpen(false)
+      return
+    }
     if (!appUser?.uid || !appUser?.company_code) return
     setIsWithdrawing(true)
 

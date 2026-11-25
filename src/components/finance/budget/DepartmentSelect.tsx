@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
 
 export interface DepartmentSelectProps {
   value?: string;
@@ -30,17 +31,26 @@ export function DepartmentSelect({
 
   useEffect(() => {
     let active = true;
-    fetch('/api/finance/budget/policy')
+    v2AuthFetch('/api/v2/r/departments')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!active || !data?.me) return;
-        const depts: Array<{ id: string; name: string; branch: string | null }> = data.me.departments || [];
+        if (!active || !data) return;
+        const depts: Array<{ id: string; name: string; branch: string | null }> =
+          Array.isArray(data.me?.departments)
+            ? data.me.departments
+            : Array.isArray(data.rows)
+              ? data.rows.map((r: { id: string; name?: string; code?: string; branch?: string | null }) => ({
+                  id: r.id,
+                  name: r.name || r.code || r.id,
+                  branch: r.branch ?? null,
+                }))
+              : [];
         setDepartments(depts);
         setLoaded(true);
 
         if (depts.length === 1 && value !== depts[0].id) {
           onChange(depts[0].id);
-        } else if (depts.length >= 2 && !value && data.me.suggested_id) {
+        } else if (depts.length >= 2 && !value && data.me?.suggested_id) {
           onChange(data.me.suggested_id);
         }
       })

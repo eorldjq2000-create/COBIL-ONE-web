@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
 export function useModuleGuard(modId: string) {
   const { appUser } = useAuth();
@@ -7,6 +8,12 @@ export function useModuleGuard(modId: string) {
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
 
   const checkGuard = (action?: () => void) => {
+    // Local all-in-one install mode unlocks all 8 ERP modules without SaaS trial prompts
+    if (isLocalInstallMode()) {
+      if (action) action();
+      return false;
+    }
+
     if (!appUser?.activeModules || !appUser.activeModules[modId]) {
       return false;
     }
@@ -35,6 +42,14 @@ export function useModuleGuard(modId: string) {
   };
 
   const confirmUsage = async () => {
+    if (isLocalInstallMode()) {
+      setShowWarning(false);
+      if (pendingAction) {
+        pendingAction();
+        setPendingAction(null);
+      }
+      return;
+    }
     if (!appUser?.company_code) return;
 
     try {

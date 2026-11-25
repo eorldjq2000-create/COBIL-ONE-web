@@ -1,9 +1,11 @@
 import { User } from "firebase/auth";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 
 /**
  * Synchronizes the Firebase Auth token with backend session cookies.
  */
 export async function syncUserSession(user: User, retry = false): Promise<void> {
+  if (isLocalInstallMode()) return;
   try {
     const token = await user.getIdToken(retry);
 
@@ -36,6 +38,7 @@ export function clearUserSession(): void {
   if (typeof window !== "undefined") {
     localStorage.removeItem("cachedAppUser");
   }
+  if (isLocalInstallMode()) return;
   fetch("/api/auth/session", { method: "DELETE" }).catch((err) =>
     console.error("Session delete error:", err)
   );

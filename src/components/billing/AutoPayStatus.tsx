@@ -8,6 +8,7 @@ import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
 import ModalPortal from '@/components/common/ModalPortal';
 import { BILLING_CONSENT_VERSION } from '@/lib/legal/policyVersions';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
 interface AutoPayInfo {
   auto_pay?: boolean;
@@ -49,13 +50,15 @@ export function AutoPayStatus({ appUser: propUser }: { appUser?: any }) {
     }
   }, [apiFetch]);
 
+  const localMode = isLocalInstallMode();
+
   useEffect(() => {
-    if (isAutoPayReady) {
+    if (!localMode && isAutoPayReady) {
       fetchData();
     }
-  }, [isAutoPayReady, fetchData]);
+  }, [localMode, isAutoPayReady, fetchData]);
 
-  if (!isAutoPayReady || loading || !data) return null;
+  if (localMode || !isAutoPayReady || loading || !data) return null;
 
   const isAutoPayOn = Boolean(data.auto_pay);
   const hasActiveKey = Boolean(data.has_active_billing_key);

@@ -7,6 +7,7 @@ import { resolveWarehouseBranchUid } from "./sidebar/useWarehouseMutations"
 import { getPlanLimits } from "@/lib/planLimits"
 import { addDoc, collection, serverTimestamp } from "firebase/firestore"
 import { db } from "@/lib/firebase"
+import { isLocalInstallMode } from "@/lib/local/localMode"
 import { toast } from "sonner"
 
 export interface InventoryList {
@@ -89,7 +90,7 @@ export function useSidebarMenu(onClose: () => void) {
 
   // Folder mutation (kept simple as it was less critical)
   const handleCreateFolder = async () => {
-    if (!ui.newFolderName.trim() || !auth.appUser?.company_code) return
+    if (isLocalInstallMode() || !db || !ui.newFolderName.trim() || !auth.appUser?.company_code) return
     try {
       const folderBranchUid = resolveWarehouseBranchUid(auth.appUser)
       await addDoc(collection(db, "Companies", auth.appUser.company_code, "Inventory_Folders"), {

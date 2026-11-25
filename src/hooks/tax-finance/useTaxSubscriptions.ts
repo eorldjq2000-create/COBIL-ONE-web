@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { collection, query, onSnapshot, orderBy } from "firebase/firestore";
 import { subscribeScoped } from "@/lib/branch/clientScope";
 import { TaxInvoice, CardTransaction } from "./types";
@@ -13,7 +14,7 @@ export function useTaxSubscriptions(company_code?: string) {
 
   // 1. TaxInvoices 실시간 구독
   useEffect(() => {
-    if (!company_code) {
+    if (isLocalInstallMode() || !db || !company_code) {
       setLoading(false);
       return;
     }
@@ -36,7 +37,7 @@ export function useTaxSubscriptions(company_code?: string) {
 
   // 2. CardTransactions 실시간 구독
   useEffect(() => {
-    if (!company_code) return;
+    if (isLocalInstallMode() || !db || !company_code) return;
     const q = query(
       collection(db, "Companies", company_code, "CardTransactions"),
       orderBy("created_at", "desc")

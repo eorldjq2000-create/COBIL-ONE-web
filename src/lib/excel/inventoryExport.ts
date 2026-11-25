@@ -1,5 +1,6 @@
 import { collection, query, where, getDocs, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "./excelEngine";
 
@@ -11,7 +12,7 @@ export const exportToExcel = async (
   company_code: string | null = null
 ) => {
   try {
-    if (!company_code || !db) {
+    if (isLocalInstallMode() || !company_code || !db) {
       toast.error("회사 코드가 필요합니다.");
       return;
     }

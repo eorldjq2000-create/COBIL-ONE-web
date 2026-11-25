@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Coins, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 
 interface RequestData {
   amount: number;
@@ -43,6 +44,9 @@ export function CoinConfirmProvider({ children }: { children: ReactNode }) {
   const isInsufficient = requestData ? currentBalance < requestData.amount : false;
 
   const requestPayment = (amount: number, description: string): Promise<boolean> => {
+    if (isLocalInstallMode()) {
+      return Promise.resolve(true);
+    }
     setRequestData({ amount, description });
     setIsOpen(true);
     return new Promise((resolve) => {
@@ -69,7 +73,8 @@ export function CoinConfirmProvider({ children }: { children: ReactNode }) {
   return (
     <CoinConfirmContext.Provider value={{ requestPayment }}>
       {children}
-      
+
+      {!isLocalInstallMode() && (
       <Dialog open={isOpen} onOpenChange={(open) => !open && handleCancel()}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
@@ -119,6 +124,7 @@ export function CoinConfirmProvider({ children }: { children: ReactNode }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      )}
     </CoinConfirmContext.Provider>
   );
 }

@@ -8,6 +8,8 @@ import {
   type DocumentData,
   type Unsubscribe,
 } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
 export interface ScopedQueryOptions {
   baseDisjunctions?: number;
@@ -97,6 +99,9 @@ export async function getScopedDocs<T = DocumentData>(
   q: Query<T>,
   opts?: ScopedQueryOptions
 ): Promise<QuerySnapshot<T> | MergedQuerySnapshot<T>> {
+  if (isLocalInstallMode() || !db) {
+    return mergeDocs([], opts);
+  }
   const scope = getClientBranchScope();
   if (scope === 'ALL') {
     return getDocs(q);
@@ -127,6 +132,10 @@ export function subscribeScoped<T = DocumentData>(
   onError?: (error: any) => void,
   opts?: ScopedQueryOptions
 ): Unsubscribe {
+  if (isLocalInstallMode() || !db) {
+    onNext(mergeDocs([], opts));
+    return () => {};
+  }
   const scope = getClientBranchScope();
   if (scope === 'ALL') {
     return onSnapshot(q, onNext, onError);

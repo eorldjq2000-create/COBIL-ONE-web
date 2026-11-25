@@ -1,5 +1,6 @@
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 
@@ -24,6 +25,10 @@ export async function exportWarehouseData(
   listName: string,
   setIsExporting: (val: string | null) => void
 ) {
+  if (isLocalInstallMode() || !db) {
+    toast.info("로컬 백업은 설정 > 백업 관리에서 내려받을 수 있습니다.");
+    return;
+  }
   setIsExporting(listId);
   try {
     const snap = await getDocs(collection(db, "Companies", cc, "Lists", listId, "Items"));
@@ -74,7 +79,7 @@ export async function exportAllWarehousesData(
   targetLists: { id?: string; list_id?: string; list_name?: string }[],
   setIsExporting: (val: string | null) => void
 ) {
-  if (targetLists.length === 0) return;
+  if (isLocalInstallMode() || !db || targetLists.length === 0) return;
   setIsExporting("all_warehouses");
   try {
     const ExcelJS = await loadExcelJsEngine("excel-export-all-wh");

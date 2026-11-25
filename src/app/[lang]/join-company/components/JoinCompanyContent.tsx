@@ -6,9 +6,15 @@ import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { v2Fetch } from '@/lib/v2/client';
+import { isLocalInstallMode } from '@/lib/local/localMode';
+import { getRouteLocale } from '@/utils/locale';
+import LicenseCodeInput from '@/components/local/LicenseCodeInput';
+import { v2Fetch, V2Error } from '@/lib/v2/client';
 
-const consent = { agree_terms: z.literal(true), agree_privacy: z.literal(true), agree_marketing: z.boolean() };
+const consent = {
+  agree_terms: z.literal(true), agree_privacy: z.literal(true), agree_marketing: z.boolean(),
+  license_code: z.string().trim().min(4).max(64).optional(),
+};
 const companySchema = z.object({ ...consent, agree_dpa: z.literal(true),
   display_name: z.string().trim().min(1).max(100), company_name: z.string().trim().min(1).max(200) }).strict();
 const joinSchema = z.object({ ...consent, display_name: z.string().trim().min(1).max(100),
@@ -28,18 +34,22 @@ export default function JoinCompanyContent() {
 function JoinCompanyForm() {
   const { currentUser, me, reloadProfile, selectCompany } = useAuth();
   const { t, lang } = useLanguage();
+  const routeLang = getRouteLocale(lang);
   const router = useRouter();
   const [kind, setKind] = useState<'company' | 'join'>('join');
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [token, setToken] = useState('');
   const [company_code, setCompanyCode] = useState('');
+  const [licenseCode, setLicenseCode] = useState('');
+  const localMode = isLocalInstallMode();
   const [terms, setTerms] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   const [dpa, setDpa] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'input' | 'pending' | 'request' | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [completedCompany, setCompletedCompany] = useState<string | null>(null);
   const active = useRef(false);
   const work = useRef<{ signature: string; key: string } | null>(null);
@@ -76,23 +86,29 @@ function JoinCompanyForm() {
     setCompletedCompany(null);
     void selectCompany(completedCompany).then(() => {
       if (!mounted.current) return;
-      router.replace(`/${lang}/dashboard`);
+      router.replace(`/${routeLang}/dashboard`);
     }).catch(() => { if (mounted.current) { setError('request'); setBusy(false); active.current = false; } });
-  }, [completedCompany, me?.companies, selectCompany, lang, router]);
+  }, [completedCompany, me?.companies, selectCompany, routeLang, router]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (active.current || !currentUser?.emailVerified) return;
-    const common = { display_name: name, agree_terms: terms, agree_privacy: privacy, agree_marketing: marketing };
+    const trimmedLicense = licenseCode.trim();
+    const needsLicense = localMode && kind === 'company';
+    if (needsLicense && trimmedLicense.length < 4) { setError('input'); setErrorMessage(null); return; }
+    const common = {
+      display_name: name, agree_terms: terms, agree_privacy: privacy, agree_marketing: marketing,
+      ...(needsLicense ? { license_code: trimmedLicense } : {}),
+    };
     const parsed = kind === 'company'
       ? companySchema.safeParse({ ...common, company_name: companyName, agree_dpa: dpa })
       : joinSchema.safeParse({ ...common, token, ...(company_code.trim() ? { company_code } : {}) });
     if (!parsed.success) {
-      setError('input'); form.current?.querySelector<HTMLElement>('input:invalid, input')?.focus(); return;
+      setError('input'); setErrorMessage(null); form.current?.querySelector<HTMLElement>('input:invalid, input')?.focus(); return;
     }
     const signature = JSON.stringify({ actor: currentUser.id, kind, ...parsed.data });
     if (work.current?.signature !== signature) work.current = { signature, key: crypto.randomUUID() };
-    active.current = true; setBusy(true); setError(null);
+    active.current = true; setBusy(true); setError(null); setErrorMessage(null);
     const controller = new AbortController();
     request.current = controller;
     try {
@@ -116,7 +132,9 @@ function JoinCompanyForm() {
     } catch (failure) {
       if (!mounted.current) return;
       const code = failure && typeof failure === 'object' && 'code' in failure ? failure.code : null;
+      const msg = failure instanceof V2Error && /[가-힣]/.test(failure.message) ? failure.message : null;
       setError(code === 'ONBOARDING_POLICY_PENDING' ? 'pending' : 'request');
+      setErrorMessage(msg);
       setBusy(false); active.current = false;
     }
   }
@@ -125,7 +143,7 @@ function JoinCompanyForm() {
       <h1 className="text-2xl font-bold text-balance">{t('auth.onboardingTitle')}</h1>
       {!currentUser?.emailVerified ? <>
         <p role="status">{t('auth.emailUnverified')}</p>
-        <Link href={`/${lang}/verify-email`} className="block p-3 text-blue-600 hover:underline focus-visible:ring-2">{t('auth.checkEmail')}</Link>
+        <Link href={`/${routeLang}/verify-email`} className="block p-3 text-blue-600 hover:underline focus-visible:ring-2">{t('auth.checkEmail')}</Link>
       </> : <form ref={form} onSubmit={submit} aria-describedby={error ? 'onboarding-error' : undefined} className="space-y-4">
         <label htmlFor="onboarding-kind" className="block">{t('auth.onboardingKind')}</label>
         <select id="onboarding-kind" name="kind" value={kind} disabled={busy}
@@ -150,18 +168,22 @@ function JoinCompanyForm() {
           <input id="onboarding-code" name="company_code" autoComplete="off" spellCheck={false} maxLength={100}
             value={company_code} disabled={busy} onChange={event => setCompanyCode(event.target.value)} className={inputClass} />
         </>}
+        {localMode && kind === 'company' && <>
+          <label htmlFor="onboarding-license-code" className="block">{t('local.modal.codeLabel')}</label>
+          <LicenseCodeInput id="onboarding-license-code" name="license_code" value={licenseCode} onChange={setLicenseCode} disabled={busy} required />
+        </>}
         <label className="flex items-center gap-3 min-h-11"><input type="checkbox" required checked={terms} disabled={busy}
           onChange={event => setTerms(event.target.checked)} />{t('이용약관 동의 (필수)')}</label>
-        <Link href={`/${lang}/terms`} className="inline-block p-3 text-blue-600 hover:underline focus-visible:ring-2">{t('이용약관')}</Link>
+        <Link href={`/${routeLang}/terms`} className="inline-block p-3 text-blue-600 hover:underline focus-visible:ring-2">{t('이용약관')}</Link>
         <label className="flex items-center gap-3 min-h-11"><input type="checkbox" required checked={privacy} disabled={busy}
           onChange={event => setPrivacy(event.target.checked)} />{t('개인정보 처리방침 동의 (필수)')}</label>
-        <Link href={`/${lang}/privacy`} className="inline-block p-3 text-blue-600 hover:underline focus-visible:ring-2">{t('개인정보 처리방침')}</Link>
+        <Link href={`/${routeLang}/privacy`} className="inline-block p-3 text-blue-600 hover:underline focus-visible:ring-2">{t('개인정보 처리방침')}</Link>
         {kind === 'company' && <label className="flex items-center gap-3 min-h-11"><input type="checkbox" required checked={dpa}
           disabled={busy} onChange={event => setDpa(event.target.checked)} />{t('auth.dpaConsent')}</label>}
         <label className="flex items-center gap-3 min-h-11"><input type="checkbox" checked={marketing} disabled={busy}
           onChange={event => setMarketing(event.target.checked)} />{t('마케팅 정보 수신 동의 (선택)')}</label>
-        {error && <p id="onboarding-error" role="alert">{error === 'input' ? t('auth.signupInvalid')
-          : error === 'pending' ? t('auth.companyPolicyPending') : t('auth.onboardingError')}</p>}
+        {error && <p id="onboarding-error" role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{errorMessage ?? (error === 'input' ? t('auth.signupInvalid')
+          : error === 'pending' ? t('auth.companyPolicyPending') : t('auth.onboardingError'))}</p>}
         <button type="submit" disabled={busy} className="w-full rounded bg-blue-600 p-3 text-white hover:bg-blue-700 focus-visible:ring-2">
           {busy ? t('auth.loading') : kind === 'company' ? t('auth.createCompany') : t('auth.acceptInvite')}
         </button>

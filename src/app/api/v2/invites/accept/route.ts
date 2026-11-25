@@ -1,6 +1,7 @@
 import { formatErrorResponse, HttpError, httpErrorResponse } from '@/server/http/errors';
 import { acceptInviteSchema } from '@/server/invites/schema';
 import { acceptInvite } from '@/server/invites/service';
+import { applyDefaultMemberPermissions } from '@/server/members/defaultPermissions';
 import { requireOnboardingIdentity } from '@/server/onboarding/bootstrap';
 
 export const runtime = 'nodejs';
@@ -26,6 +27,7 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const result = await acceptInvite(parsed.data, identity);
     if (!result.ok) return formatErrorResponse(400, 'INVITE_INVALID', '유효하지 않은 초대입니다');
+    await applyDefaultMemberPermissions(result.company_id, result.member_id);
     return Response.json(result, { status: 201, headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return formatErrorResponse(500, 'INTERNAL_SERVER_ERROR', '서버 내부 오류가 발생했습니다');

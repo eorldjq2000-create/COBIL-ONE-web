@@ -10,7 +10,7 @@ const EXCLUDED = ['/api/v2/portal/', '/api/v2/onboarding/', '/api/v2/invites/', 
 /** 접두어 제외 아래에 있지만 defineRoute(회사 헤더 필수)·me/flags 라서 보정해야 하는 정확한 경로 */
 const COMPANY_SCOPED = [
   /^\/api\/v2\/portal\/invites$/, /^\/api\/v2\/portal\/invites\/[^/]+\/revoke$/, /^\/api\/v2\/portal\/settings$/,
-  /^\/api\/v2\/invites$/, /^\/api\/v2\/invites\/[^/]+\/revoke$/, /^\/api\/v2\/me\/flags$/,
+  /^\/api\/v2\/invites$/, /^\/api\/v2\/invites\/[^/]+\/revoke$/, /^\/api\/v2\/me\/flags$/, /^\/api\/v2\/me\/license$/,
 ];
 
 function excluded(url: string): boolean {

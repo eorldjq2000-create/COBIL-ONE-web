@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { collection, getDocs, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
+import { isLocalInstallMode } from '@/lib/local/localMode'
 import { AttendanceStats, emptyAttendanceStats } from './types'
 import { logPiiView } from '@/lib/audit/accessBeacon'
 
@@ -20,7 +21,7 @@ export function usePayStubAttendance({
   const [attStats, setAttStats] = useState<AttendanceStats>(emptyAttendanceStats)
 
   useEffect(() => {
-    if (!isOpen || !payroll || !company_code) return
+    if (isLocalInstallMode() || !db || !isOpen || !payroll || !company_code) return
 
     const fetchAttendance = async () => {
       setLoadingAtt(true)

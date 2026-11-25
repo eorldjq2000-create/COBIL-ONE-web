@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 
 export interface TaxProviderStatus {
   loaded: boolean;
@@ -13,7 +14,10 @@ export function useTaxProviderStatus(company_code?: string): TaxProviderStatus {
   const [status, setStatus] = useState<TaxProviderStatus>({ loaded: false, configured: false, testMode: false });
 
   useEffect(() => {
-    if (!company_code) return;
+    if (isLocalInstallMode() || !company_code) {
+      if (isLocalInstallMode()) setStatus({ loaded: true, configured: false, testMode: false });
+      return;
+    }
     const controller = new AbortController();
     fetch("/api/finance/tax/provider-status", { signal: controller.signal })
       .then(async (res) => {

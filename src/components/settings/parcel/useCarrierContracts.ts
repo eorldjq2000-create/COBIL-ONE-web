@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useApiClient } from '@/lib/apiClient';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import { toast } from 'sonner';
 import {
   type Contract,
@@ -29,6 +30,11 @@ export function useCarrierContracts() {
   }, []);
 
   const reload = useCallback(async () => {
+    if (isLocalInstallMode()) {
+      setContracts([]);
+      setStatus('ready');
+      return;
+    }
     try {
       const res = await apiFetch('/api/logistics/parcel/contracts', { method: 'GET' });
       const json = await res.json().catch(() => null);

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
@@ -17,7 +18,10 @@ export function useMarketingConsentList() {
   const [statusFilter, setStatusFilter] = useState<MarketingFilterStatus>("ALL");
 
   useEffect(() => {
-    if (!appUser?.company_code) return;
+    if (isLocalInstallMode() || !db || !appUser?.company_code) {
+      setLoading(false);
+      return;
+    }
 
     setLoading(true);
     const q = query(

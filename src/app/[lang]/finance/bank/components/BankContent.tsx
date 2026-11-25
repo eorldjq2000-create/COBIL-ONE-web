@@ -71,11 +71,20 @@ export default function BankContent() {
       } catch { /* proceed to legacy */ }
 
       if (!v2Found) {
-        const res = await fetch('/api/finance/bank/accounts');
+        const res = await v2AuthFetch('/api/v2/r/bank-accounts', { headers });
         if (res.ok) {
-          const data = (await res.json()).accounts || [];
-          setAccounts(data);
-          if (data.length > 0) setSelectedAccountId(prev => prev || data[0].id);
+          const data = await res.json().catch(() => ({}));
+          const rawList = data.accounts || data.rows || [];
+          const mapped: BankAccount[] = rawList.map((it: any) => ({
+            id: it.id,
+            bankName: it.bankName || BANK_CODE_NAMES[it.bank_code] || it.bank_code || '법인은행',
+            accountNumber: it.accountNumber || it.masked_account || '****',
+            alias: it.alias || it.masked_account || '법인계좌',
+            balance: Number(it.balance || 0),
+            lastSyncedAt: it.lastSyncedAt || (it.row_version ? 'v2' : '-'),
+          }));
+          setAccounts(mapped);
+          if (mapped.length > 0) setSelectedAccountId(prev => prev || mapped[0].id);
         }
       }
     } catch (e) { console.error(e); } finally { setLoading(false); }
@@ -94,9 +103,14 @@ export default function BankContent() {
     formData.append('provider', provider);
     formData.append('channelType', 'MANUAL_BANK');
     if (selectedAccountId) formData.append('account_id', selectedAccountId);
-    const res = await fetch('/api/finance/fallback', { method: 'POST', body: formData });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || t('업로드 실패'));
+    const headers: Record<string, string> = { 'Idempotency-Key': crypto.randomUUID() };
+    if (appUser?.company_code) headers['x-company-id'] = appUser.company_code;
+    const res = await v2AuthFetch('/api/v2/r/bank-transactions', { method: 'POST', headers, body: formData });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = typeof json.error === 'string' ? json.error : json.error?.message || t('업로드 실패');
+      throw new Error(msg);
+    }
     setUploadResult({
       newCount: json.newCount ?? 0, skippedCount: json.skippedCount ?? 0,
       invalidDateCount: json.invalidDateCount ?? 0, duplicateOccurrenceCount: json.duplicateOccurrenceCount ?? 0,

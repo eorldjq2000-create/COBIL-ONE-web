@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useCallback } from 'react';
+import { v2AuthFetch } from '@/lib/v2/authFetch';
+import { toKstDateString } from '@/lib/kst';
 
 export interface QmsCoaTestItem {
   item_name?: string;
@@ -34,6 +36,18 @@ export interface IssueCoaParams {
   remarks?: string;
 }
 
+function normalizeCoaRow(raw: Record<string, unknown>, fallback?: Partial<IssueCoaParams>): QmsCoaData {
+  return {
+    ...(raw as QmsCoaData),
+    coa_number: (raw.coa_number as string) || (raw.certificate_no as string),
+    inspection_id: (raw.inspection_id as string) || (raw.source_id as string) || fallback?.inspection_id,
+    issued_at: (raw.issued_at as string) || (raw.issued_on as string) || (raw.created_at as string),
+    customer_name: (raw.customer_name as string) || fallback?.customer_name,
+    test_items: (raw.test_items as QmsCoaTestItem[]) || fallback?.test_items,
+    remarks: (raw.remarks as string) || fallback?.remarks,
+  };
+}
+
 export function useQmsCoa() {
   const [coa, setCoa] = useState<QmsCoaData | null>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -55,8 +69,8 @@ export function useQmsCoa() {
     async (inspectionId: string): Promise<QmsCoaData | null> => {
       setLoading(true);
       try {
-        const queryUrl = `/api/qms/coa?inspection_id=${encodeURIComponent(inspectionId)}`;
-        const res = await fetch(queryUrl);
+        const queryUrl = `/api/v2/r/quality-certificates?source_id=${encodeURIComponent(inspectionId)}`;
+        const res = await v2AuthFetch(queryUrl);
         if (res.status === 404) {
           return null;
         }
@@ -64,7 +78,8 @@ export function useQmsCoa() {
           throw new Error('성적서 조회 실패');
         }
         const data = await res.json();
-        return (data.coa as QmsCoaData) || null;
+        const row = data.coa ?? (Array.isArray(data.rows) ? data.rows[0] : data.id ? data : null);
+        return row ? normalizeCoaRow(row as Record<string, unknown>, { inspection_id: inspectionId }) : null;
       } finally {
         setLoading(false);
       }
@@ -76,16 +91,26 @@ export function useQmsCoa() {
     async (params: IssueCoaParams): Promise<QmsCoaData | null> => {
       setLoading(true);
       try {
-        const res = await fetch('/api/qms/coa', {
+        const res = await v2AuthFetch('/api/v2/r/quality-certificates', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(params),
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': crypto.randomUUID(),
+          },
+          body: JSON.stringify({
+            certificate_no: `COA-${Date.now().toString().slice(-8)}`,
+            source_type: 'QUALITY_INSPECTION',
+            source_id: params.inspection_id,
+            issued_on: toKstDateString(),
+          }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          throw new Error(data.error || '성적서 발행 실패');
+          const msg = typeof data.error === 'string' ? data.error : data.error?.message || '성적서 발행 실패';
+          throw new Error(msg);
         }
-        const issuedCoa = (data.coa as QmsCoaData) || null;
+        const row = data.coa ?? (data.id ? data : null);
+        const issuedCoa = row ? normalizeCoaRow(row as Record<string, unknown>, params) : null;
         if (issuedCoa) {
           setCoa(issuedCoa);
         }

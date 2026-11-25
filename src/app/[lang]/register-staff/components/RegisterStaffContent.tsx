@@ -15,7 +15,7 @@ const inputCls = [
 const codeInputCls = `${inputCls} font-mono text-center tracking-widest uppercase`;
 
 export default function RegisterStaffContent() {
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const {
     name,
     setName,
@@ -46,6 +46,8 @@ export default function RegisterStaffContent() {
     modalType,
     handleRegister,
     handleOpenPolicyModal,
+    localMode,
+    routeLang,
   } = useRegisterStaffForm();
 
   return (
@@ -162,20 +164,27 @@ export default function RegisterStaffContent() {
             onOpenPolicyModal={handleOpenPolicyModal}
           />
 
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/50 dark:border-red-800 px-3.5 py-2.5 text-sm text-red-700 dark:text-red-300"
+            >
+              {error}
+            </p>
+          )}
           <button
             type="submit"
             disabled={loading}
             className="w-full py-3 mt-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
           >
-            {loading ? t('auth.loading') : t('auth.createIdentity')}
+            {loading ? t('auth.loading') : localMode ? t('초대 수락 및 직원 가입') : t('auth.createIdentity')}
           </button>
         </form>
 
         <div className="mt-6 pt-6 border-t border-neutral-100 dark:border-neutral-800 text-center">
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
             {t('이미 계정이 있으신가요?')}{" "}
-            <Link href={`/${lang}/login`} className="text-blue-600 dark:text-blue-400 font-medium hover:underline focus-visible:ring-2">
+            <Link href={`/${routeLang}/login`} className="text-blue-600 dark:text-blue-400 font-medium hover:underline focus-visible:ring-2">
               {t('로그인하기')}
             </Link>
           </p>

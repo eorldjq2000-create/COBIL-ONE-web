@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { ModuleId } from '@/lib/billing/seatTypes';
 import { StaffUser } from '@/hooks/useStaffManagement';
 import { toast } from 'sonner';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
 export interface ModuleSeatDetail {
   included: number;
@@ -70,6 +71,7 @@ export function useStaffModuleSeats(staff: StaffUser[], isMasterUser: boolean) {
   const [initialAssignments, setInitialAssignments] = useState<Record<string, ModuleId[]>>({});
 
   const loadSeatStatus = useCallback(async () => {
+    if (isLocalInstallMode()) return;
     try {
       setLoading(true);
       const res = await fetch('/api/company/seat-status');

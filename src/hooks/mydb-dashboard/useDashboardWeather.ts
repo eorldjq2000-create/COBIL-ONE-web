@@ -3,6 +3,7 @@ import {
   findWeatherRegion,
   DEFAULT_WEATHER_REGION,
 } from "@/lib/weather/regions";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 
 export interface DashboardWeather {
   temp: number;
@@ -60,6 +61,11 @@ export function useDashboardWeather() {
     const regionInfo = findWeatherRegion(code) || findWeatherRegion(DEFAULT_WEATHER_REGION)!;
     const fallbackLocation = regionInfo.name;
     const cacheKey = `cobil_last_weather:${regionInfo.code}`;
+
+    if (isLocalInstallMode()) {
+      setWeather({ ...FALLBACK_WEATHER, location: fallbackLocation });
+      return;
+    }
 
     setWeatherLoading(true);
     try {

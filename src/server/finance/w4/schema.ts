@@ -83,9 +83,12 @@ export function financeRoute<I, O>(definition: RouteDefinition<I, O> & { require
       return formatErrorResponse(400, 'INVALID_QUERY', '중복 조회 조건을 확인하세요');
     }
     if (key) {
-      const scoped = new Request(req);
-      scoped.headers.set('idempotency-key',
+      const hasBody = !['GET', 'HEAD'].includes(req.method);
+      const bodyText = hasBody ? await req.text() : undefined;
+      const headers = new Headers(req.headers);
+      headers.set('idempotency-key',
         `finance:${req.method}:${new URL(req.url).pathname}:${req.headers.get('x-branch-id') ?? 'company'}:${key}`);
+      const scoped = new Request(req.url, { method: req.method, headers, ...(hasBody ? { body: bodyText } : {}) });
       return handler(scoped, ctx);
     }
     return handler(req, ctx);

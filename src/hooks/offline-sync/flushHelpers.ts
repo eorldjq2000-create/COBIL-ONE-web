@@ -1,4 +1,5 @@
-import { auth } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { getAccessToken } from "@/lib/v2/auth";
 import type { PendingAction } from "./types";
 import { resolveServerTs, isServerNewer } from "./flushClassify.logic";
@@ -18,6 +19,7 @@ export async function checkServerWinsConflict(
   ref: any,
   action: PendingAction
 ): Promise<boolean> {
+  if (isLocalInstallMode() || !db) return false;
   if (!action.docId || action.type === "CREATE") return false;
   if (!ref) return false;
   try {

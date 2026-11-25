@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import { X, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -36,6 +37,10 @@ export default function PayrollSettingsModal({ company_code, isOpen, onClose, on
 
   useEffect(() => {
     if (!isOpen) return;
+    if (isLocalInstallMode() || !db) {
+      setLoading(false);
+      return;
+    }
     const load = async () => {
       setLoading(true);
       try {

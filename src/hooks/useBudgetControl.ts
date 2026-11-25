@@ -93,8 +93,24 @@ export function useBudgetControl() {
   const fetchPolicy = useCallback(async () => {
     if (!appUser?.company_code) return;
     try {
-      const res = await fetch('/api/finance/budget/policy');
-      if (res.ok && activeRef.current) setPolicyData(await res.json());
+      const res = await v2AuthFetch('/api/v2/r/budgets', {
+        headers: { 'x-company-id': appUser.company_code },
+      });
+      if (!res.ok || !activeRef.current) return;
+      const json = await res.json().catch(() => null);
+      if (!json || !activeRef.current) return;
+      if (json.policy) {
+        setPolicyData(json as BudgetPolicyData);
+      } else {
+        setPolicyData({
+          policy: {
+            controlled_accounts: [],
+            quick_expense: { single_max: 50000, monthly_max: 300000 },
+            is_default: true,
+          },
+          me: { departments: [], can_choose_any: false, suggested_id: null },
+        });
+      }
     } catch (err) {
       console.error('fetchPolicy error:', err);
     }
@@ -105,61 +121,52 @@ export function useBudgetControl() {
     fetchPolicy();
   }, [fetchBudget, fetchPolicy]);
 
-  const allocateBudget = async (payload: any) => {
+  const postBudgetOp = async (url: string, body: unknown, okText: string, errText: string, onOk?: () => void) => {
     setIsSubmitting(true);
     try {
-      const res = await v2AuthFetch('/api/v2/finance/budget-lines', {
+      const res = await v2AuthFetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-company-id': appUser?.company_code || '' },
-        body: JSON.stringify(payload),
+        headers: { 'Content-Type': 'application/json', 'x-company-id': appUser?.company_code || '', 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify(body),
       });
       const resJson = await res.json().catch(() => ({}));
-      if (!res.ok || resJson.error) { toast.error(resJson.error || t('예산 할당 중 오류가 발생했습니다.')); return false; }
-      toast.success(t('예산 할당이 완료되었습니다.'));
-      await fetchBudget(); setShowAllocateModal(false); setEditingLine(null); return true;
+      if (!res.ok || resJson.error) {
+        const msg = typeof resJson.error === 'string' ? resJson.error : resJson.error?.message || errText;
+        toast.error(msg); return false;
+      }
+      toast.success(okText);
+      onOk?.();
+      await fetchBudget();
+      return true;
     } catch (err: any) {
-      toast.error(err.message || t('예산 할당 중 오류가 발생했습니다.')); return false;
+      toast.error(err.message || errText); return false;
     } finally { setIsSubmitting(false); }
   };
+
+  const allocateBudget = (payload: any) => postBudgetOp(
+    '/api/v2/finance/budget-lines', payload,
+    t('예산 할당이 완료되었습니다.'), t('예산 할당 중 오류가 발생했습니다.'),
+    () => { setShowAllocateModal(false); setEditingLine(null); }
+  );
 
   const updatePolicy = async (payload: any) => {
-    setIsSubmitting(true);
-    try {
-      const res = await fetch('/api/finance/budget/policy', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const resJson = await res.json().catch(() => ({}));
-      if (!res.ok || resJson.error) { toast.error(resJson.error || t('예산 설정 저장 중 오류가 발생했습니다.')); return false; }
-      toast.success(t('예산 설정이 저장되었습니다.'));
-      await fetchPolicy(); await fetchBudget(); setShowPolicyModal(false); return true;
-    } catch (err: any) {
-      toast.error(err.message || t('예산 설정 저장 중 오류가 발생했습니다.')); return false;
-    } finally { setIsSubmitting(false); }
+    const ok = await postBudgetOp('/api/v2/r/budgets', payload,
+      t('예산 설정이 저장되었습니다.'), t('예산 설정 저장 중 오류가 발생했습니다.'),
+      () => setShowPolicyModal(false)
+    );
+    if (ok) await fetchPolicy();
+    return ok;
   };
 
-  const assignEntries = async (journal_ids: string[], department_id: string | null) => {
-    setIsSubmitting(true);
-    try {
-      const res = await fetch('/api/finance/budget/entries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ASSIGN', journal_ids, department_id }) });
-      const resJson = await res.json().catch(() => ({}));
-      if (!res.ok || resJson.error) { toast.error(resJson.error || t('전표 재배정 중 오류가 발생했습니다.')); return false; }
-      toast.success(t('전표가 재배정되었습니다.'));
-      await fetchBudget(); return true;
-    } catch (err: any) {
-      toast.error(err.message || t('전표 재배정 중 오류가 발생했습니다.')); return false;
-    } finally { setIsSubmitting(false); }
-  };
+  const assignEntries = (journal_ids: string[], department_id: string | null) => postBudgetOp(
+    '/api/v2/r/budget-lines', { action: 'ASSIGN', journal_ids, department_id },
+    t('전표가 재배정되었습니다.'), t('전표 재배정 중 오류가 발생했습니다.')
+  );
 
-  const markReviewedEntries = async (journal_ids: string[]) => {
-    setIsSubmitting(true);
-    try {
-      const res = await fetch('/api/finance/budget/entries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'MARK_REVIEWED', journal_ids }) });
-      const resJson = await res.json().catch(() => ({}));
-      if (!res.ok || resJson.error) { toast.error(resJson.error || t('사후 검토 처리 중 오류가 발생했습니다.')); return false; }
-      toast.success(t('사후 검토가 완료되었습니다.'));
-      await fetchBudget(); return true;
-    } catch (err: any) {
-      toast.error(err.message || t('사후 검토 처리 중 오류가 발생했습니다.')); return false;
-    } finally { setIsSubmitting(false); }
-  };
+  const markReviewedEntries = (journal_ids: string[]) => postBudgetOp(
+    '/api/v2/r/budget-lines', { action: 'MARK_REVIEWED', journal_ids },
+    t('사후 검토가 완료되었습니다.'), t('사후 검토 처리 중 오류가 발생했습니다.')
+  );
 
   const fetchPrevYearLine = async (deptId: string, prevYear: string) => {
     try {

@@ -6,6 +6,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { getRouteLocale } from '@/utils/locale';
 import { apiFetch } from '@/lib/apiClient';
 import { toast } from 'sonner';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import type { StepId, OnboardingComputationResult, ComputedStep } from '@/lib/onboarding/steps';
 
 const FOCUS_REFETCH_STALE_MS = 60_000;
@@ -49,7 +50,7 @@ export function useOnboarding() {
   const [error, setError] = useState<string | null>(null);
   const lastFetchedRef = useRef<number>(0);
 
-  const isEligible = isUserEligible(appUser?.role);
+  const isEligible = !isLocalInstallMode() && isUserEligible(appUser?.role);
   const routeLocale = getRouteLocale(lang);
 
   const fetchOnboarding = useCallback(async () => {

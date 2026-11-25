@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Lock, CreditCard } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
 import ModalPortal from '@/components/common/ModalPortal';
+import { isLocalInstallMode } from "@/lib/local/localMode";
 
 interface PlanUpgradeModalProps {
   isOpen: boolean
@@ -14,7 +15,7 @@ interface PlanUpgradeModalProps {
 export function PlanUpgradeModal({ isOpen, onClose }: PlanUpgradeModalProps) {
   const { t } = useLanguage()
 
-  if (!isOpen) return null
+  if (isLocalInstallMode() || !isOpen) return null
 
   return (
     <ModalPortal>

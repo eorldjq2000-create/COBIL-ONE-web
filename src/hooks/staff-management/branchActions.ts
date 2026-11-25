@@ -1,55 +1,48 @@
 import { toast } from "sonner";
 
-export async function addBranchAction(apiFetch: any, company_code: string | undefined, branchName: string) {
+const BRANCH_V2_PENDING_MESSAGE = "지점 관리 v2 API가 아직 준비되지 않았습니다 (BRANCH_V2_REQUIRED).";
+
+export async function addBranchAction(
+  _apiFetch: unknown,
+  company_code: string | undefined,
+  branchName: string,
+) {
   if (!branchName.trim() || !company_code) return;
-  try {
-    const res = await apiFetch("/api/companies/branches", {
-      method: "POST",
-      body: JSON.stringify({ action: "create", company_code, branchName })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error);
-    toast.success("새 지점이 추가되고 인증코드가 발급되었습니다.");
-  } catch (error: any) {
-    toast.error(error.message || "지점 추가 실패");
-  }
+  toast.error(BRANCH_V2_PENDING_MESSAGE);
 }
 
-export async function renameBranchAction(apiFetch: any, company_code: string | undefined, oldName: string, newName: string) {
+export async function renameBranchAction(
+  _apiFetch: unknown,
+  company_code: string | undefined,
+  _oldName: string,
+  newName: string,
+) {
   if (!newName.trim() || !company_code) return;
-  try {
-    const res = await apiFetch("/api/companies/branches", {
-      method: "POST",
-      body: JSON.stringify({ action: "rename", company_code, oldBranchName: oldName, newBranchName: newName })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error);
-    toast.success(`'${oldName}' → '${newName}' 지점명이 성공적으로 변경되었습니다.`);
-  } catch (error: any) {
-    toast.error(error.message || "이름 변경 실패");
-  }
+  toast.error(BRANCH_V2_PENDING_MESSAGE);
 }
 
-export async function deleteBranchAction(apiFetch: any, company_code: string | undefined, branch: string) {
+export async function deleteBranchAction(
+  _apiFetch: unknown,
+  company_code: string | undefined,
+  branch: string,
+) {
   if (!confirm(`'${branch}' 지점을 삭제하시겠습니까?`) || !company_code) return;
-  try {
-    const res = await apiFetch("/api/companies/branches", {
-      method: "POST",
-      body: JSON.stringify({ action: "delete", company_code, branchName: branch })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error);
-    toast.success(`'${branch}' 지점이 삭제되었습니다.`);
-  } catch (error: any) {
-    toast.error(error.message || "지점 삭제 실패");
-  }
+  toast.error(BRANCH_V2_PENDING_MESSAGE);
 }
 
-export async function fetchBranchCodes(apiFetch: any): Promise<Record<string, string>> {
-  const res = await apiFetch("/api/companies/branches/codes");
+export async function fetchBranchCodes(
+  apiFetch: (url: string, init?: RequestInit) => Promise<Response>,
+): Promise<Record<string, string>> {
+  const res = await apiFetch("/api/v2/me");
   if (!res.ok) return {};
-  const { codes } = await res.json();
+  const data = (await res.json().catch(() => null)) as {
+    profile?: { branches?: Array<{ name?: string; code?: string }> };
+  } | null;
   const map: Record<string, string> = {};
-  (codes || []).forEach((c: any) => { if (c.branch_name) map[c.branch_name] = c.code; });
+  for (const branch of data?.profile?.branches ?? []) {
+    if (branch?.name && branch?.code) {
+      map[branch.name] = branch.code;
+    }
+  }
   return map;
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/lib/apiClient";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 
 export interface CompanyLimitCheckResult {
   isBlocked: boolean;
@@ -50,6 +51,7 @@ export function useCompanyLimitCheck(
   useEffect(() => {
     const checkLimit = async () => {
       if (
+        isLocalInstallMode() ||
         isAuthPage ||
         !appUser ||
         !appUser.company_code ||

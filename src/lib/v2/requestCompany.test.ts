@@ -65,6 +65,7 @@ describe('requestCompany', () => {
       '/api/v2/invites',
       '/api/v2/invites/abc/revoke',
       '/api/v2/me/flags',
+      '/api/v2/me/license',
     ];
     for (const path of scoped) {
       expect(resolveCompanyHeader(path, null)).toBe(U);

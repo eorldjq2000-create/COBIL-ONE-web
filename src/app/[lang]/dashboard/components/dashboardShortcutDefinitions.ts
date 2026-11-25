@@ -1,6 +1,7 @@
 import type { DashboardShortcut } from './dashboardTypes'
+import { isLocalInstallMode } from '@/lib/local/localMode'
 
-export const defaultDashboardShortcuts: DashboardShortcut[] = [
+const allDashboardShortcuts: DashboardShortcut[] = [
   { name: '대시보드 홈 / AI 검색', path: '/dashboard?tab=ai', desc: '메인 대시보드 홈 및 AI 검색', moduleId: 'core', keywords: ['홈', '메인', 'home', 'main'] },
   { name: '일정 / 캘린더', path: '/dashboard?tab=calendar', desc: '회사 일정 및 캘린더', moduleId: 'core', keywords: ['달력', '스케줄', '스케쥴', '일정', '약속', 'calendar', 'schedule'] },
   { name: '재고 대시보드', path: '/dashboard?tab=inventory', desc: '자재 총괄 현황 및 요약 대시보드', moduleId: 'core', keywords: ['재고', '수량', '자재현황', '현황판', '대시보드', '요약'] },
@@ -35,3 +36,7 @@ export const defaultDashboardShortcuts: DashboardShortcut[] = [
   { name: '시스템설정', path: '/settings', desc: '회사 정보 및 사용자 권한 설정', moduleId: 'core', keywords: ['설정', '환경', '옵션', '권한', '회사정보', 'settings'] },
   { name: '채용교육 컴플라이언스', path: '/hr/recruiting', desc: '채용, 교육 및 규정 준수 관리', moduleId: 'hr', keywords: ['채용', '교육', '컴플라이언스', '규정'] },
 ]
+
+export const defaultDashboardShortcuts: DashboardShortcut[] = isLocalInstallMode()
+  ? allDashboardShortcuts.filter((s) => !s.path.startsWith('/settings/billing') && s.path !== '/billing')
+  : allDashboardShortcuts

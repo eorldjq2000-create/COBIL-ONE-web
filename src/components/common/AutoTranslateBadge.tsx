@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { SyncStatus } from '@/lib/external-apis/apiProxy';
 import { apiFetch } from '@/lib/apiClient';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { isIntegrationEnabled, isLocalInstallMode } from '@/lib/local/localMode';
 
 interface AutoTranslateBadgeProps {
   text: string;
@@ -17,12 +19,14 @@ export function AutoTranslateBadge({
   targetLang = 'en',
   className = '',
 }: AutoTranslateBadgeProps) {
+  const { t } = useLanguage();
+  const isTranslateLocked = isLocalInstallMode() && !isIntegrationEnabled('ai_assistant');
   const [translated, setTranslated] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('SYNCED');
 
   const handleTranslate = async () => {
-    if (!text || loading) return;
+    if (isTranslateLocked || !text || loading) return;
     setLoading(true);
     try {
       const res = await apiFetch('/api/external-apis/translate', {
@@ -45,14 +49,20 @@ export function AutoTranslateBadge({
   return (
     <div className={`inline-flex items-center gap-1.5 text-xs ${className}`}>
       <span className="text-slate-200">{translated || text}</span>
-      <button
-        onClick={handleTranslate}
-        disabled={loading}
-        title="DeepL / Papago i18n Auto Translate"
-        className="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-blue-400 rounded border border-slate-700 text-[10px] transition-colors"
-      >
-        {loading ? '...' : translated ? '🌐 ' + targetLang.toUpperCase() : '🌐 i18n'}
-      </button>
+      {isTranslateLocked ? (
+        <span className="px-1.5 py-0.5 bg-slate-800 text-slate-400 rounded border border-slate-700 text-[10px]">
+          {t('local.integrations.firstLaunchLocked')}
+        </span>
+      ) : (
+        <button
+          onClick={handleTranslate}
+          disabled={loading}
+          title="DeepL / Papago i18n Auto Translate"
+          className="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-blue-400 rounded border border-slate-700 text-[10px] transition-colors"
+        >
+          {loading ? '...' : translated ? '🌐 ' + targetLang.toUpperCase() : '🌐 i18n'}
+        </button>
+      )}
 
       {translated && (
         <span

@@ -1,5 +1,6 @@
 import { collection, getDocs, limit, query } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import { downloadWorkbook } from "@/lib/excel/downloadWorkbook";
@@ -11,6 +12,10 @@ export async function exportSalesOrdersData(
   cc: string,
   setIsExporting: (val: string | null) => void
 ) {
+  if (isLocalInstallMode() || !db) {
+    toast.info("로컬 백업은 설정 > 백업 관리에서 내려받을 수 있습니다.");
+    return;
+  }
   setIsExporting("sales");
   try {
     const [salesSnap, ordersSnap] = await Promise.all([
@@ -83,6 +88,10 @@ export async function exportClientsData(
   cc: string,
   setIsExporting: (val: string | null) => void
 ) {
+  if (isLocalInstallMode() || !db) {
+    toast.info("로컬 백업은 설정 > 백업 관리에서 내려받을 수 있습니다.");
+    return;
+  }
   setIsExporting("client");
   try {
     interface ClientItem {

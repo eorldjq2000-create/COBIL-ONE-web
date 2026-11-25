@@ -6,6 +6,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { X, ArrowLeft } from 'lucide-react';
 import { collection, query, where, getDocs, onSnapshot, orderBy, limit } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import { useApiClient } from '@/lib/apiClient';
 import FAQChatbot from '@/components/FAQChatbot';
 import { ChatUser, MessageItem } from './drawer/types';
@@ -40,14 +41,14 @@ export default function MobileRightDrawer() {
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen || !appUser?.company_code) return;
+    if (isLocalInstallMode() || !db || !isOpen || !appUser?.company_code) return;
     getDocs(query(collection(db, "Users"), where("company_code", "==", appUser.company_code)))
       .then(snap => setUsers(snap.docs.map(d => d.data() as ChatUser).filter(u => u.uid !== appUser.uid)))
       .catch(console.error);
   }, [isOpen, appUser?.company_code]);
 
   useEffect(() => {
-    if (!isOpen || view !== 'chat' || !selectedChat || !appUser?.company_code) return;
+    if (isLocalInstallMode() || !db || !isOpen || view !== 'chat' || !selectedChat || !appUser?.company_code) return;
     let chatId = "global";
     if (selectedChat !== 'global' && selectedChat !== 'faq') {
       chatId = [appUser.uid, selectedChat.uid].sort().join('_');

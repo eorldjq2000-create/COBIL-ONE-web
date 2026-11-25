@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { useLoginFlow } from "../hooks/useLoginFlow";
 import { LoginHeader } from "./LoginHeader";
 import { LoginForm } from "./LoginForm";
@@ -46,10 +47,12 @@ export function LoginCard() {
       </div>
 
       <LoginSignupActions />
-      <button type="button" disabled={loading} onClick={() => { void handleKakao(); }}
-        className="w-full mt-4 rounded-xl p-3 bg-yellow-300 text-neutral-900 hover:bg-yellow-400 focus-visible:ring-2 disabled:opacity-50">
-        {t('auth.kakao')}
-      </button>
+      {!isLocalInstallMode() && (
+        <button type="button" disabled={loading} onClick={() => { void handleKakao(); }}
+          className="w-full mt-4 rounded-xl p-3 bg-yellow-300 text-neutral-900 hover:bg-yellow-400 focus-visible:ring-2 disabled:opacity-50">
+          {t('auth.kakao')}
+        </button>
+      )}
     </div>
   );
 }

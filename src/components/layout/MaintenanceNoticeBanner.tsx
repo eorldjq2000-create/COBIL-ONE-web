@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Clock, X } from "lucide-react";
 
@@ -75,6 +76,11 @@ export default function MaintenanceNoticeBanner({
   useEffect(() => {
     if (previewSchedule) {
       setActiveSchedule(previewSchedule);
+      return;
+    }
+
+    if (isLocalInstallMode() || !db) {
+      setActiveSchedule(null);
       return;
     }
 

@@ -1,4 +1,5 @@
 import { db } from '@/lib/firebase';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 /**
@@ -16,6 +17,7 @@ export async function logAdminAction(
   targetId: string,
   details: string
 ) {
+  if (isLocalInstallMode() || !db) return;
   try {
     await addDoc(collection(db, 'AdminLogs'), {
       admin_uid: adminUid,

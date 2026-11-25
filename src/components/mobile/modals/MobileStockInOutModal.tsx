@@ -11,6 +11,7 @@ import { useUnifiedScan } from '@/hooks/scan/useUnifiedScan';
 import type { ScanResolveItem } from '@/lib/barcode/resolveScan';
 import { toast } from 'sonner';
 import { db } from '@/lib/firebase';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import { collection, query, where } from 'firebase/firestore';
 import { getScopedDocs } from '@/lib/branch/clientScope';
 
@@ -42,7 +43,7 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
 
   useEffect(() => {
     const cc = appUser?.company_code;
-    if (!isOpen || !cc) return;
+    if (isLocalInstallMode() || !db || !isOpen || !cc) return;
     let isMounted = true;
     setLoadingWarehouses(true);
     const q = query(collection(db, "Companies", cc, "Inventory_Lists"), where("is_deleted", "==", false));

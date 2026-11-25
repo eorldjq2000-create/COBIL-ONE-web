@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Download, CreditCard, ExternalLink, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { Download, CreditCard, ExternalLink, AlertCircle, CheckCircle2, Loader2, Lock } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
+import { isIntegrationEnabled, isLocalInstallMode } from '@/lib/local/localMode';
 
 interface VatCollectTriggerCardProps {
   quarter: string;
@@ -13,6 +14,7 @@ interface VatCollectTriggerCardProps {
 
 export function VatCollectTriggerCard({ quarter, isApiConnected, onRefresh }: VatCollectTriggerCardProps) {
   const { t } = useLanguage();
+  const isIntegrationLocked = isLocalInstallMode() && !isIntegrationEnabled('popbill_tax_invoice');
   const [certInfo, setCertInfo] = useState<{ registered?: boolean; popupUrl?: string } | null>(null);
   const [loadingCert, setLoadingCert] = useState(false);
   const [isCollectingSales, setIsCollectingSales] = useState(false);
@@ -21,7 +23,7 @@ export function VatCollectTriggerCard({ quarter, isApiConnected, onRefresh }: Va
   const [lastResult, setLastResult] = useState<string | null>(null);
 
   const checkCertificate = useCallback(async () => {
-    if (!isApiConnected) return;
+    if (isIntegrationLocked || !isApiConnected) return;
     setLoadingCert(true);
     try {
       const res = await fetch('/api/finance/vat/hometax/certificate');
@@ -34,13 +36,17 @@ export function VatCollectTriggerCard({ quarter, isApiConnected, onRefresh }: Va
     } finally {
       setLoadingCert(false);
     }
-  }, [isApiConnected]);
+  }, [isApiConnected, isIntegrationLocked]);
 
   useEffect(() => {
     checkCertificate();
   }, [checkCertificate]);
 
   const handleCollect = async (kind: 'SALES' | 'PURCHASE') => {
+    if (isIntegrationLocked) {
+      toast.info(t('local.integrations.firstLaunchLocked'));
+      return;
+    }
     const isSales = kind === 'SALES';
     if (isSales) setIsCollectingSales(true);
     else setIsCollectingPurchase(true);
@@ -76,6 +82,10 @@ export function VatCollectTriggerCard({ quarter, isApiConnected, onRefresh }: Va
   };
 
   const handleCardSummary = async () => {
+    if (isIntegrationLocked) {
+      toast.info(t('local.integrations.firstLaunchLocked'));
+      return;
+    }
     setIsSummarizingCard(true);
     try {
       const res = await fetch('/api/finance/vat/card-summary', {
@@ -113,6 +123,13 @@ export function VatCollectTriggerCard({ quarter, isApiConnected, onRefresh }: Va
         </div>
       </div>
 
+      {isIntegrationLocked ? (
+        <div className="p-3 bg-neutral-100 dark:bg-neutral-800/70 border border-neutral-200 dark:border-neutral-700 rounded-xl flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 font-semibold">
+          <Lock className="w-4 h-4 shrink-0" />
+          <span>{t('local.integrations.firstLaunchLocked')}</span>
+        </div>
+      ) : (
+      <>
       {isApiConnected && certInfo && certInfo.registered === false && (
         <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-xl flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-300">
           <div className="flex items-center gap-2">
@@ -161,6 +178,8 @@ export function VatCollectTriggerCard({ quarter, isApiConnected, onRefresh }: Va
           <span>{t('카드 매입 반영')}</span>
         </button>
       </div>
+      </>
+      )}
 
       {lastResult && (
         <div className="text-xs text-neutral-500 dark:text-neutral-400">

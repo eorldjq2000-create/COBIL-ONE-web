@@ -1,4 +1,5 @@
 import { isModuleAllowed } from '@/lib/subscription/trialRule';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import type { AppUser } from '@/contexts/AuthContext';
 import type { ModuleId } from '@/lib/billing/seatTypes';
 
@@ -24,6 +25,7 @@ export function checkModuleAccess(
   appUser: AppUser | AppUserForModuleCheck | null | undefined,
   id: string
 ): ModuleAccessCheckResult {
+  if (isLocalInstallMode()) return { allowed: true };
   if (id === 'collaboration') return { allowed: true };
   if (appUser?.role === 'admin') return { allowed: true };
 

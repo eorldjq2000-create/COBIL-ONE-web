@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
 export function useLandingPrice(): number {
   const [basePrice, setBasePrice] = useState(10000);
 
   useEffect(() => {
+    if (isLocalInstallMode()) return;
     let alive = true;
 
     async function fetchPrice() {

@@ -5,6 +5,7 @@ import { MessageSquare, Bell, CreditCard, Settings, LogOut } from 'lucide-react'
 import { useLocalizedRouter } from '@/hooks/useLocalizedRouter'
 import { useAuth } from '@/contexts/AuthContext'
 import { isBillingAdmin } from '@/components/billing/billingAccessGuard'
+import { isLocalInstallMode } from '@/lib/local/localMode'
 import { hasPermission } from '@/utils/permissions'
 import { NavItem } from './SidebarNavItem'
 
@@ -23,7 +24,7 @@ export function SidebarFooterNav({
 }: SidebarFooterNavProps) {
   const localizedRouter = useLocalizedRouter()
   const { appUser } = useAuth()
-  const canManageBilling = isBillingAdmin(appUser)
+  const canManageBilling = !isLocalInstallMode() && isBillingAdmin(appUser)
   const canManageSettings = hasPermission(appUser, 'canManageSettings')
 
   return (

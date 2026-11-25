@@ -1,5 +1,6 @@
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { getPlanLimits } from "@/lib/planLimits";
 import type { AppUser } from "@/contexts/AuthContext";
 import { logPiiView } from "@/lib/audit/accessBeacon";
@@ -8,6 +9,7 @@ import { getScopedDocs } from "@/lib/branch/clientScope";
 const formatCurrency = (val: number | string | null | undefined) => Number(val || 0).toLocaleString();
 
 export async function fetchInventoryContext(cc: string, hasPermission: (module: string) => boolean): Promise<string> {
+  if (isLocalInstallMode() || !db) return "";
   if (!hasPermission("warehouse")) {
     return "* [권한 거부] 재고/창고 데이터 열람 권한이 없습니다.\n";
   }
@@ -26,6 +28,7 @@ export async function fetchInventoryContext(cc: string, hasPermission: (module: 
 }
 
 export async function fetchApprovalsContext(cc: string, appUser: AppUser | null): Promise<string> {
+  if (isLocalInstallMode() || !db) return "";
   try {
     const appSnap = await getScopedDocs(collection(db, "Companies", cc, "Approvals"));
     const allApprovals = appSnap.docs.map(d => d.data() as { status?: string; approver_name?: string; drafter_uid?: string; drafter_name?: string; title?: string });
@@ -45,6 +48,7 @@ export async function fetchApprovalsContext(cc: string, appUser: AppUser | null)
 }
 
 export async function fetchHrContext(cc: string, appUser: AppUser | null, hasPermission: (module: string) => boolean): Promise<string> {
+  if (isLocalInstallMode() || !db) return "";
   try {
     const [payRes, leaveRes] = await Promise.allSettled([
       getDocs(collection(db, "Companies", cc, "Payrolls")),

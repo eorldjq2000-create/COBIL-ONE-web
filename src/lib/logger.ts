@@ -1,6 +1,9 @@
+import { isLocalInstallMode } from '@/lib/local/localMode';
+
 export const reportError = (error: unknown, context?: { action?: string; severity?: 'WARN' | 'ERROR' }) => {
   // 1. 콘솔 출력
   console.error(`[Handled Error - ${context?.action || 'Unknown'}]:`, error);
+  if (isLocalInstallMode()) return;
 
   // 2. 유저 정보 추출 (가능한 경우)
   let user_id = "anonymous";

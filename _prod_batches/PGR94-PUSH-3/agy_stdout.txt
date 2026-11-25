@@ -1,0 +1,8 @@
+yes
+
+`git push origin HEAD:main`을 실행했으며, `.husky/pre-push` 훅의 `npm run harness`(22개 게이트)가 완료될 때까지 대기 중입니다.
+`git push origin HEAD:main` 실행 중 `.husky/pre-push` 하네스(`npm run harness`)에서 **`coverage` 게이트가 실패(21/22 통과, 1 실패)**하여 push가 거부되었습니다. `PLAN.md` 지침에 따라 재시도 없이 중단하고 보고서를 작성했습니다.
+
+- **보고서**: [REPORT_PGR94-PUSH.md](file:///A:/lanes/pgr35-all/REPORT_PGR94-PUSH.md) (커밋하지 않음)
+- **실패 게이트**: `coverage` (테스트 3건 실패: `src/app/api/companies/onboarding/route.test.ts` 1건, `src/app/api/billing/price-notices/[target]/route.test.ts` 2건)
+- **verify 결과**: 종료 코드 `1` (`HEAD`: `d5b89eac13ee394f3263198b326b0e86b3f29fa4` / `origin/main`: `c62440da561ee631d55b4b2626bebad04f8bac94`)

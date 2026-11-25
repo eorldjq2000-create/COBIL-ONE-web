@@ -13,6 +13,7 @@ import WebhooksPanel from "@/components/settings/integrations/WebhooksPanel"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { getRouteLocale } from "@/utils/locale"
 import { apiFetch } from "@/lib/apiClient"
+import { isLocalInstallMode } from "@/lib/local/localMode"
 
 interface WorkspaceTabContentProps {
   appUser: any
@@ -30,6 +31,7 @@ export function WorkspaceTabContent({
   router
 }: WorkspaceTabContentProps) {
   const { lang, t } = useLanguage()
+  const localMode = isLocalInstallMode()
   const isMasterOrAdmin = appUser?.role === 'master' || appUser?.role === 'admin'
   const routeLocale = getRouteLocale(lang)
 
@@ -55,9 +57,9 @@ export function WorkspaceTabContent({
       />
       <CompanyProfileSection appUser={appUser} />
       <IntegrationCenterCard />
-      <UsageMonthlyCard />
-      <ApiKeysPanel />
-      <WebhooksPanel />
+      {!localMode && <UsageMonthlyCard />}
+      {!localMode && <ApiKeysPanel />}
+      {!localMode && <WebhooksPanel />}
       <DataExportCard />
       {appUser?.role === 'master' && <BranchIsolationSection />}
       {isMasterOrAdmin && <ProcurementPolicySection />}

@@ -3,6 +3,7 @@ import { withSentryConfig } from '@sentry/nextjs';
 import { PERMISSIONS_POLICY } from './src/lib/security/permissionsPolicy.mjs';
 
 const nextConfig: NextConfig = {
+  output: process.env.COBIL_LOCAL_BUILD === 'true' ? 'standalone' : undefined,
   images: {
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
@@ -28,7 +29,7 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  serverExternalPackages: ['better-sqlite3', 'pg', 'pdfjs-dist'],
+  serverExternalPackages: ['better-sqlite3', 'pg', 'pdfjs-dist', 'kordoc'],
   outputFileTracingIncludes: {
     '/api/trade/documents/\\[id\\]/uploaded': ['./node_modules/pdfjs-dist/legacy/build/**/*'],
   },

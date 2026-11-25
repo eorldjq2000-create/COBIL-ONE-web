@@ -8,6 +8,8 @@ import { useMydbSettings } from "@/hooks/useMydbSettings";
 import AiGovernanceAccordionSection from "@/components/settings/AiGovernanceAccordionSection";
 import AiTokenLotsSection from "@/components/settings/AiTokenLotsSection";
 import AiCoinHistorySection from "@/components/settings/AiCoinHistorySection";
+import LocalAiSettingsCard from "@/components/local/LocalAiSettingsCard";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import DashboardSettings from "@/components/settings/DashboardSettings";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { SettingsTabNav } from "@/components/settings/tabs/SettingsTabNav";
@@ -28,10 +30,11 @@ function SettingsInnerContent() {
   };
 
   const s = useMydbSettings();
+  const localMode = isLocalInstallMode();
 
   const TABS = [
     { id: "workspace", label: t("내 워크스페이스") },
-    { id: "ai", label: t("AI 가버넌스") },
+    { id: "ai", label: localMode ? "로컬 AI (오프라인)" : t("AI 가버넌스") },
     { id: "security", label: t("알림 및 보안") },
     { id: "device", label: t("기기 설정") },
     { id: "dashboard", label: t("대시보드 설정") },
@@ -65,11 +68,17 @@ function SettingsInnerContent() {
           )}
 
           {currentTab === 'ai' && (
-            <div className="space-y-8 animate-in fade-in duration-300">
-              <AiGovernanceAccordionSection />
-              <AiTokenLotsSection />
-              <AiCoinHistorySection appUser={s.appUser} />
-            </div>
+            localMode ? (
+              <div className="space-y-8 animate-in fade-in duration-300">
+                <LocalAiSettingsCard />
+              </div>
+            ) : (
+              <div className="space-y-8 animate-in fade-in duration-300">
+                <AiGovernanceAccordionSection />
+                <AiTokenLotsSection />
+                <AiCoinHistorySection appUser={s.appUser} />
+              </div>
+            )
           )}
 
           {currentTab === 'security' && (

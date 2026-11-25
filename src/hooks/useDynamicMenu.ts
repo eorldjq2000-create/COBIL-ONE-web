@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -25,7 +26,7 @@ export function useDynamicMenu() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (!appUser?.company_code) {
+    if (isLocalInstallMode() || !db || !appUser?.company_code) {
       setMenus([]);
       setIsLoading(false);
       return;

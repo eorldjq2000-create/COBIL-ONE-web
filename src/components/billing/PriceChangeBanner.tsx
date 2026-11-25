@@ -3,6 +3,7 @@ import { AlertCircle, Check, X } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
 interface PriceNotice {
   id: string;
@@ -24,7 +25,10 @@ export function PriceChangeBanner({ appUser, onRefresh }: PriceChangeBannerProps
   const [activeNotice, setActiveNotice] = useState<PriceNotice | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const localMode = isLocalInstallMode();
+
   useEffect(() => {
+    if (localMode) return;
     let mounted = true;
     async function fetchNotices() {
       try {
@@ -41,9 +45,9 @@ export function PriceChangeBanner({ appUser, onRefresh }: PriceChangeBannerProps
     }
     if (appUser?.uid) fetchNotices();
     return () => { mounted = false; };
-  }, [appUser?.uid, apiFetch]);
+  }, [localMode, appUser?.uid, apiFetch]);
 
-  if (!activeNotice) return null;
+  if (localMode || !activeNotice) return null;
 
   const handleDecision = async (decision: 'AGREE' | 'DECLINE') => {
     if (decision === 'DECLINE') {

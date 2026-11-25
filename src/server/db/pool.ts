@@ -1,22 +1,26 @@
 import { Pool, PoolConfig } from 'pg';
 
 let globalPool: Pool | null = null;
+const POOL_MAX = Math.min(Math.max(Number(process.env.PG_POOL_MAX) || 30, 5), 100);
 
 export const DEFAULT_APP_CONFIG: PoolConfig = {
   host: '127.0.0.1',
   port: 5432,
   user: 'cobil_app',
-  max: 10,
+  max: POOL_MAX,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
+  connectionTimeoutMillis: 10000,
 };
 
 export function getPool(): Pool {
   if (!globalPool) {
-    if (process.env.PG_APP_URL) {
+    const connStr = process.env.PG_APP_URL || process.env.DATABASE_URL;
+    if (connStr) {
       globalPool = new Pool({
-        connectionString: process.env.PG_APP_URL,
-        max: 10,
+        connectionString: connStr,
+        max: POOL_MAX,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 10000,
       });
     } else {
       globalPool = new Pool(DEFAULT_APP_CONFIG);

@@ -34,7 +34,9 @@ export default async function LangLayout({
     <html lang="ko" translate="no" className="notranslate" suppressHydrationWarning>
       <head>
         <meta name="google" content="notranslate" />
-        <Script src="https://cdn.portone.io/v2/browser-sdk.js" strategy="beforeInteractive" />
+        {process.env.COBIL_LOCAL_MODE !== 'true' && (
+          <Script src="https://cdn.portone.io/v2/browser-sdk.js" strategy="beforeInteractive" />
+        )}
       </head>
       <body className={`notranslate font-sans min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-50 antialiased ${chosunGu.variable}`}>
         <AppRootShell>

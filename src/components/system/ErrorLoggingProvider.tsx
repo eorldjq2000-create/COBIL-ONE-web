@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { createErrorLogGate } from "./errorLogDedupe";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 
 // 로그 내 민감 정보(PII/Token) 자동 정제 (Sanitization)
 const PII_REGEX = /(password|token|secret|auth|rrn|jumin|social|key|credential)["'\s:=]+([^"'\s,&}]+)/gi;
@@ -31,7 +32,7 @@ export default function ErrorLoggingProvider({
       colno?: number,
       errorObj?: Error | null
     ) => {
-      if (isHandlingError) return;
+      if (isHandlingError || isLocalInstallMode()) return;
       
       // 오프라인이거나 ChunkLoadError인 경우에만 릴레이 바이패스 (401/403 진단 위해 허용)
       if (!window.navigator.onLine) return; 

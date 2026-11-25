@@ -9,25 +9,55 @@ import type { RestoreDrillOptions, RestoreDrillResult, VerificationReport } from
 import { getEncryptionKey } from './crypto';
 import { decryptStream, streamMeter } from './cryptoStream';
 import { runPgRestore } from './pgCommand';
+import { validateRestoreDatabaseUrl } from './pgConnection';
 import { resolveStore } from './storeHelper';
 import { withDbClient, recordRestoreDrill } from './auditLog';
 import { createSandbox, dropSandbox, databaseIdentity, sameDatabase, tableRowCounts } from './databaseSafety';
 import { readManifest } from './manifest';
 
+export function assertBackupObjectKeyOwnership(objectKey: string, companyId?: string): void {
+  const trimmed = objectKey?.trim() || '';
+  if (!trimmed || trimmed.startsWith('/') || trimmed.includes('\\') || trimmed.includes('\0')) {
+    throw new Error('Invalid backup object key');
+  }
+  const segments = trimmed.split('/');
+  if (segments.some((seg) => !seg || seg === '.' || seg === '..')) {
+    throw new Error('Invalid backup object key');
+  }
+  if (!trimmed.startsWith('backups/')) {
+    throw new Error('Backup object key must reside under backups/');
+  }
+  if (companyId) {
+    const trimmedCompany = companyId.trim();
+    if (!trimmed.startsWith(`backups/${trimmedCompany}/`)) {
+      throw new Error('Backup object key does not belong to the specified company');
+    }
+  }
+}
+
 export async function runRestoreDrill(options: RestoreDrillOptions): Promise<RestoreDrillResult> {
   const started = Date.now();
   const drilledAt = new Date();
+  const explicitCompanyId = options.companyId?.trim() || process.env.BACKUP_RECORD_COMPANY_ID?.trim() || undefined;
+  assertBackupObjectKeyOwnership(options.objectKey, explicitCompanyId);
+  validateRestoreDatabaseUrl(options.targetDatabaseUrl);
+
   const key = getEncryptionKey(options.encryptionKey);
   const store = resolveStore(options.storageDir);
   const manifest = await readManifest(store, options.objectKey);
+  if (explicitCompanyId && manifest.companyId && manifest.companyId !== explicitCompanyId) {
+    throw new Error('Backup manifest does not belong to the specified company');
+  }
+
   const sourceUrl = options.sourceDatabaseUrl || process.env.DATABASE_URL;
   if (sourceUrl) {
     const source = await withDbClient(sourceUrl, databaseIdentity);
     if (!sameDatabase(source, manifest.sourceIdentity)) throw new Error('Source database identity differs from manifest');
   }
-  const companyId = options.companyId?.trim() || process.env.BACKUP_RECORD_COMPANY_ID?.trim() || manifest.companyId || undefined;
+  const companyId = explicitCompanyId || manifest.companyId || undefined;
   if (companyId && !sourceUrl) throw new Error('Source database is required for durable restore audit');
   if (options.backupRunId && options.backupRunId !== manifest.runId) throw new Error('Backup run differs from manifest');
+
   const sandbox = await createSandbox(options.targetDatabaseUrl, manifest.sourceIdentity);
   const verificationReport: VerificationReport = { targetDatabase: sandbox.name, verifiedTables: {}, allMatched: false };
   let status: RestoreDrillResult['status'] = 'FAILED';
@@ -38,10 +68,15 @@ export async function runRestoreDrill(options: RestoreDrillOptions): Promise<Res
     temporary = await mkdtemp(join(tmpdir(), 'cobil-restore-'));
     const encryptedFile = join(temporary, 'backup.enc');
     const meter = streamMeter();
-    await pipeline(await store.download(options.objectKey), meter.stream,
-      createWriteStream(encryptedFile, { flags: 'wx', mode: 0o600, highWaterMark: 65536 }));
+    await pipeline(
+      await store.download(options.objectKey),
+      meter.stream,
+      createWriteStream(encryptedFile, { flags: 'wx', mode: 0o600, highWaterMark: 65536 }),
+    );
     const actual = meter.result();
-    if (actual.sizeBytes !== manifest.sizeBytes || actual.checksum !== manifest.checksum) throw new Error('Backup integrity mismatch');
+    if (actual.sizeBytes !== manifest.sizeBytes || actual.checksum !== manifest.checksum) {
+      throw new Error('Backup integrity mismatch');
+    }
     stage = 'authentication';
     // Verify the whole GCM tag before any SQL executes; only ciphertext is staged on disk.
     await pipeline(decryptStream(createReadStream(encryptedFile), key), new Writable({
@@ -57,9 +92,9 @@ export async function runRestoreDrill(options: RestoreDrillOptions): Promise<Res
     const tables = new Set([...Object.keys(manifest.tableRowCounts), ...Object.keys(counts)]);
     for (const table of tables) {
       const expected = manifest.tableRowCounts[table] ?? -1;
-      const actual = counts[table] ?? -1;
-      verificationReport.verifiedTables[table] = { expected, actual, match: expected >= 0 && expected === actual };
-      restoredRowCount += Math.max(0, actual);
+      const foundCount = counts[table] ?? -1;
+      verificationReport.verifiedTables[table] = { expected, actual: foundCount, match: expected >= 0 && expected === foundCount };
+      restoredRowCount += Math.max(0, foundCount);
     }
     verificationReport.allMatched = Object.values(verificationReport.verifiedTables).every((table) => table.match);
     if (verificationReport.allMatched) status = 'SUCCESS';
@@ -67,23 +102,27 @@ export async function runRestoreDrill(options: RestoreDrillOptions): Promise<Res
   } catch {
     verificationReport.notes = `Restore drill failed during ${stage}`;
   } finally {
-    const cleanup = await Promise.allSettled([dropSandbox(sandbox),
-      temporary ? rm(temporary, { recursive: true, force: true }) : Promise.resolve()]);
-    if (cleanup.some((result) => result.status === 'rejected')) {
+    const cleanup = await Promise.allSettled([
+      dropSandbox(sandbox),
+      temporary ? rm(temporary, { recursive: true, force: true }) : Promise.resolve(),
+    ]);
+    if (cleanup.some((res) => res.status === 'rejected')) {
       status = 'FAILED';
       verificationReport.allMatched = false;
       verificationReport.notes = 'Restore drill cleanup failed';
     }
   }
-  const result: RestoreDrillResult = { drillId: randomUUID(), backupRunId: manifest.runId, status,
-    targetEnvironment: sandbox.name, restoredRowCount, elapsedSeconds: Math.max(1, Math.round((Date.now() - started) / 1000)),
-    drilledAt, verificationReport };
-  // Persist outside the disposable database, including platform-wide drills without a company.
+  const result: RestoreDrillResult = {
+    drillId: randomUUID(), backupRunId: manifest.runId, status, targetEnvironment: sandbox.name,
+    restoredRowCount, elapsedSeconds: Math.max(1, Math.round((Date.now() - started) / 1000)),
+    drilledAt, verificationReport,
+  };
   if (companyId && sourceUrl) {
     try {
       await withDbClient(sourceUrl, (client) => recordRestoreDrill({
-        id: result.drillId, client, companyId, backupRunId: manifest.runId, targetEnvironment: sandbox.name, status,
-        restoredRowCount, elapsedSeconds: result.elapsedSeconds, drilledAt, drilledBy: options.drilledBy, verificationReport,
+        id: result.drillId, client, companyId, backupRunId: manifest.runId, targetEnvironment: sandbox.name,
+        status, restoredRowCount, elapsedSeconds: result.elapsedSeconds, drilledAt,
+        drilledBy: options.drilledBy, verificationReport,
       }));
     } catch {
       result.status = 'FAILED';

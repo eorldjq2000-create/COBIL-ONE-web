@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import { getSupabaseClient, readAuthAction } from './supabase';
 import { accessSession, clearSessionCookie, sameSession, type AccessSession } from './sessionCookie';
 import { V2Error } from './errors';
@@ -74,6 +75,9 @@ export function expireAccessSession(expected: AccessSession, navigate: () => voi
 export async function signUp(email: string, password: string, lang: string): Promise<void> {
   const { error } = await getSupabaseClient().auth.signUp({ email, password,
     options: { emailRedirectTo: `${window.location.origin}/${lang}/auth/action?type=signup` } });
+  if (isLocalInstallMode() && error && ['user_already_exists', 'email_exists'].includes(error.code ?? '')) {
+    throw Object.assign(new Error(error.message || 'USER_ALREADY_EXISTS'), { code: 'user_already_exists' });
+  }
   // 공급자의 중복 계정 응답으로 계정 존재를 드러내지 않는다.
   if (error && !['user_already_exists', 'email_exists'].includes(error.code ?? '')) throw new Error('AUTH_SIGNUP_FAILED');
 }

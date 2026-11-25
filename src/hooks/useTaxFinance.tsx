@@ -6,6 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
 import { toKstDateString } from "@/lib/kst";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { collection, query, limit, getDocs, doc, getDoc } from "firebase/firestore";
 import { TaxInvoice, CardTransaction } from "./tax-finance/types";
 import { useApiConfigState } from "./tax-finance/useApiConfigState";
@@ -37,7 +38,7 @@ export function useTaxFinance() {
       .then((data) => {
         if (data?.rows && Array.isArray(data.rows)) {
           setClients(data.rows.map((d: any) => ({ id: d.id, client_name: d.legal_name || d.trade_name || d.name || '' })));
-        } else {
+        } else if (!isLocalInstallMode() && db) {
           getDocs(query(collection(db, "Companies", cc, "Clients"), limit(100)))
             .then((snap) => setClients(snap.docs.map((d) => ({ id: d.id, client_name: d.data().client_name || "" }))))
             .catch(() => {});
@@ -69,7 +70,7 @@ export function useTaxFinance() {
       if (matched) {
         resolvedClientId = matched.id;
         resolvedClientName = matched.client_name;
-      } else if (invoiceType === '매입') {
+      } else if (invoiceType === '매입' && !isLocalInstallMode() && db) {
         try {
           const snap = await getDoc(doc(db, "Companies", appUser.company_code, "Clients", client.trim()));
           if (snap.exists()) {

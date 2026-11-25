@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { app, db, auth } from '@/lib/firebase';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
 export function useFcmToken() {
   const [token, setToken] = useState<string | null>(null);
@@ -15,6 +16,7 @@ export function useFcmToken() {
   }, []);
 
   const requestPermission = async () => {
+    if (isLocalInstallMode()) return null;
     try {
       if (typeof window !== 'undefined' && 'Notification' in window) {
         const permission = await Notification.requestPermission();

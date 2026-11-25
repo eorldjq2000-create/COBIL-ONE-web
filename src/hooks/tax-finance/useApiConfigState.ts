@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { db, auth } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { safeOnSnapshot } from "@/utils/firestoreUtils";
 
 export function useApiConfigState(company_code?: string) {
@@ -9,6 +10,11 @@ export function useApiConfigState(company_code?: string) {
   const [isCodefCardEnabled, setIsCodefCardEnabled] = useState(false);
 
   useEffect(() => {
+    if (isLocalInstallMode() || !db) {
+      setIsPopbillEnabled(false);
+      setIsCodefCardEnabled(false);
+      return;
+    }
     let isCancelled = false;
     let tenantUnsub = () => {};
     const abortController = new AbortController();

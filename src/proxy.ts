@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { sendSecurityAlert } from '@/utils/alertWebhook';
 import { isPortalClaim } from '@/lib/portal/portalClaim';
 import { classifyDriverPath, newNonce, buildDriverCsp } from '@/lib/http/driverCsp';
+import { enforceLocalProxyGuard } from '@/server/local/lanGuard';
 
 const locales = ['ko', 'en', 'ja', 'zh'];
 const defaultLocale = 'ko';
@@ -43,6 +44,11 @@ function getLocale(request: NextRequest): string {
 }
 
 export async function proxy(request: NextRequest) {
+  const localBlocked = enforceLocalProxyGuard(request);
+  if (localBlocked) {
+    return localBlocked;
+  }
+
   const url = request.nextUrl.clone();
   const { pathname } = request.nextUrl;
 
@@ -174,6 +180,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next|api|.*\\.).*)',
+    '/((?!_next|.*\\.).*)',
+    '/api/:path*',
   ],
 };

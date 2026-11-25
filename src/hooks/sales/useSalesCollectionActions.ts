@@ -54,11 +54,30 @@ export function useSalesCollectionActions(params: SalesCollectionActionParams) {
 
     setIsSubmittingCollection(true);
     try {
-      const res = await apiFetch('/api/trade/collections', {
+      let openItemId = colForm.debit_open_item_id || colForm.client_id || '';
+      if (!colForm.debit_open_item_id && colForm.client_id) {
+        const oiRes = await apiFetch(`/api/v2/r/open-items?party_id=${encodeURIComponent(colForm.client_id)}`).catch(() => null);
+        if (oiRes?.ok) {
+          const oiData = await oiRes.json().catch(() => ({}));
+          if (Array.isArray(oiData.rows) && oiData.rows[0]?.id) {
+            openItemId = oiData.rows[0].id;
+          }
+        }
+      }
+
+      const res = await apiFetch('/api/v2/r/open-item-allocations', {
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKeyRef.current,
+        },
         body: JSON.stringify({
+          debit_open_item_id: openItemId,
+          credit_open_item_id: colForm.credit_open_item_id || openItemId,
+          amount_krw: String(Math.round(Number(colForm.amount))),
+          allocated_on: colForm.date,
+          idempotency_key: idempotencyKeyRef.current,
           payload,
-          idempotencyKey: idempotencyKeyRef.current,
         }),
       });
 
@@ -71,10 +90,14 @@ export function useSalesCollectionActions(params: SalesCollectionActionParams) {
           return;
         }
         if (res.status === 403) {
-          toast.error(resData.error || '접근 권한이 없습니다.');
+          toast.error(typeof resData.error === 'string' ? resData.error : resData.error?.message || '접근 권한이 없습니다.');
           return;
         }
-        throw new Error(resData.error || '수금 처리 중 오류가 발생했습니다.');
+        throw new Error(typeof resData.error === 'string' ? resData.error : resData.error?.message || '수금 처리 중 오류가 발생했습니다.');
+      }
+
+      if (typeof loadCollections === 'function') {
+        await loadCollections();
       }
 
       idempotencyKeyRef.current = null;

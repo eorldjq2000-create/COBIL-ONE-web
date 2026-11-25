@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 import { useAuth } from '@/contexts/AuthContext';
 import { getSupabaseClient } from '@/lib/v2/supabase';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 
 export type MfaRecoveryStatus = 'verifying' | 'ready' | 'success' | 'unavailable' | 'error';
 
@@ -25,7 +26,7 @@ export function useMfaRecovery() {
     setCode(''); setFactor(null); setFailed(false);
     window.history.replaceState(null, '', window.location.pathname);
     try { localStorage.removeItem('mfaRecoveryEmail'); } catch { /* 저장소 없이 진행 */ }
-    if (!currentUser) { setStatus('unavailable'); return; }
+    if (!currentUser || isLocalInstallMode()) { setStatus('unavailable'); return; }
     setStatus('verifying');
     void getSupabaseClient().auth.mfa.listFactors().then(({ data, error }) => {
       if (!active) return;

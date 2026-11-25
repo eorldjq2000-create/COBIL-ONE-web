@@ -1,6 +1,7 @@
 "use client";
 
 import { db } from '@/lib/firebase';
+import { isLocalInstallMode } from '@/lib/local/localMode';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 export interface PendingTransaction {
@@ -50,7 +51,7 @@ export class OfflineSyncEngine {
   }
 
   public static async processQueue(): Promise<{ successCount: number; failCount: number; summary: Record<string, number> }> {
-    if (!navigator.onLine) return { successCount: 0, failCount: 0, summary: {} };
+    if (isLocalInstallMode() || !db || !navigator.onLine) return { successCount: 0, failCount: 0, summary: {} };
     const queue = this.getQueue();
     if (queue.length === 0) return { successCount: 0, failCount: 0, summary: {} };
 

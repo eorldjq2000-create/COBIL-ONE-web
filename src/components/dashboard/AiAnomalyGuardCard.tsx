@@ -5,6 +5,7 @@ import { ShieldAlert, AlertTriangle, CheckCircle2, TrendingDown } from "lucide-r
 import { useLanguage } from "@/contexts/LanguageContext";
 import { collection, collectionGroup, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isLocalInstallMode } from "@/lib/local/localMode";
 import { useAuth } from "@/contexts/AuthContext";
 
 interface AnomalyItem {
@@ -22,7 +23,7 @@ export default function AiAnomalyGuardCard() {
   const [liveAnomalies, setLiveAnomalies] = useState<AnomalyItem[]>([]);
 
   useEffect(() => {
-    if (!appUser?.company_code) return;
+    if (isLocalInstallMode() || !db || !appUser?.company_code) return;
     const compCode = appUser.company_code;
 
     // 1. 재고 미달 감지

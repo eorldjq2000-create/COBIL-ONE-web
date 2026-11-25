@@ -46,30 +46,39 @@ export default function ServicePage() {
     is_recurrent: r.is_recurrent,
   });
 
+  const computeTicketStats = (rows: any[]): TicketStats => {
+    const status_counts: Record<ServiceTicketStatus, number> = { RECEIVED: 0, ASSIGNED: 0, IN_REPAIR: 0, DONE: 0, CLOSED: 0, CANCELLED: 0 };
+    const statusAlias: Record<string, ServiceTicketStatus> = { TRIAGED: 'ASSIGNED', IN_SERVICE: 'IN_REPAIR', COMPLETED: 'DONE' };
+    const symptomMap = new Map<string, number>();
+    let recurrent_count = 0;
+    for (const r of rows) {
+      const raw = String(r.status || 'RECEIVED');
+      const key = statusAlias[raw] || (raw in status_counts ? (raw as ServiceTicketStatus) : 'RECEIVED');
+      status_counts[key] += 1;
+      if (r.is_recurrent) recurrent_count += 1;
+      const symptom = String(r.subject || r.symptom || '').trim();
+      if (symptom) symptomMap.set(symptom, (symptomMap.get(symptom) || 0) + 1);
+    }
+    const total_count = rows.length;
+    const recurrent_rate = total_count > 0 ? Math.round((recurrent_count / total_count) * 1000) / 10 : 0;
+    const symptom_breakdown = Array.from(symptomMap.entries()).map(([symptom, count]) => ({ symptom, count })).sort((a, b) => b.count - a.count).slice(0, 5);
+    return { total_count, recurrent_count, recurrent_rate, status_counts, symptom_breakdown };
+  };
+
   const fetchTickets = useCallback(async () => {
     try {
       setLoading(true);
       const q = selectedStatus !== 'ALL' ? `?status=${encodeURIComponent(selectedStatus)}` : '';
       const res = await v2AuthFetch(`/api/v2/r/service-tickets${q}`, { headers: getHeaders() });
-      if (res.ok) {
-        const data = await res.json();
-        setTickets((data.rows || []).map(mapRow));
-      }
-    } catch (err) {
-      console.error('[SERVICE_PAGE] fetch tickets error:', err);
-    } finally {
-      setLoading(false);
-    }
+      if (res.ok) setTickets(((await res.json()).rows || []).map(mapRow));
+    } catch (err) { console.error('[SERVICE_PAGE] fetch tickets error:', err); } finally { setLoading(false); }
   }, [selectedStatus, companyId]);
 
   const fetchStats = useCallback(async () => {
     try {
-      const res = await fetch('/api/service/tickets/stats', { headers: getHeaders() });
-      const data = await res.json();
-      if (data.success && data.stats) setStats(data.stats);
-    } catch (err) {
-      console.error('[SERVICE_PAGE] fetch stats error:', err);
-    }
+      const res = await v2AuthFetch('/api/v2/r/service-tickets?limit=200', { headers: getHeaders() });
+      if (res.ok) setStats(computeTicketStats((await res.json()).rows || []));
+    } catch (err) { console.error('[SERVICE_PAGE] fetch stats error:', err); }
   }, [companyId]);
 
   useEffect(() => { fetchTickets(); }, [fetchTickets]);
@@ -77,47 +86,24 @@ export default function ServicePage() {
 
   const handleCreateTicket = async (ticketData: any) => {
     const res = await v2AuthFetch('/api/v2/r/service-tickets', {
-      method: 'POST',
-      headers: getHeaders(true),
+      method: 'POST', headers: getHeaders(true),
       body: JSON.stringify({
-        ticket_no: `ST-${Date.now().toString().slice(-6)}`,
-        party_id: ticketData.client_id, item_id: ticketData.item_id,
-        serial_id: ticketData.serial || null, warranty_contract_id: null,
-        subject: ticketData.symptom,
+        ticket_no: `ST-${Date.now().toString().slice(-6)}`, party_id: ticketData.client_id, item_id: ticketData.item_id,
+        serial_id: ticketData.serial || null, warranty_contract_id: null, subject: ticketData.symptom,
         warranty_decision: ticketData.warranty ? { status: ticketData.warranty } : null,
       }),
     });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || t('AS 접수 등록 중 오류가 발생했습니다.'));
-      return;
-    }
+    if (!res.ok) { const err = await res.json().catch(() => ({})); alert(err.error || t('AS 접수 등록 중 오류가 발생했습니다.')); return; }
     await fetchTickets(); await fetchStats();
   };
 
-  const postFallback = async (v2Url: string, legacyUrl: string, body: unknown) => {
-    let res = await v2AuthFetch(v2Url, { method: 'POST', headers: getHeaders(true), body: JSON.stringify(body) }).catch(() => null);
-    if (!res || !res.ok) {
-      res = await fetch(legacyUrl, { method: 'POST', headers: getHeaders(true), body: JSON.stringify(body) });
-    }
-    return res;
-  };
-
-  const handleAssign = async (ticketId: string, assigneeUid: string, assigneeName: string) => {
+  const handleAssign = async (ticketId: string, _assigneeUid: string, _assigneeName: string) => {
     const res = await v2AuthFetch(`/api/v2/r/service-tickets/${ticketId}/transition`, {
       method: 'POST', headers: getHeaders(true), body: JSON.stringify({ from: 'RECEIVED', to: 'TRIAGED' }),
     });
-    if (!res.ok) {
-      const fallback = await fetch(`/api/service/tickets/${ticketId}/assign`, {
-        method: 'POST', headers: getHeaders(true), body: JSON.stringify({ assignee_uid: assigneeUid, assignee_name: assigneeName }),
-      });
-      if (!fallback.ok) {
-        const err = await fallback.json().catch(() => ({}));
-        alert(err.error || t('배정 처리 중 오류가 발생했습니다.'));
-        return;
-      }
-      setSelectedTicket((await fallback.json()).ticket);
-    }
+    if (!res.ok) { const err = await res.json().catch(() => ({})); alert(err?.error?.message || err?.error || t('배정 처리 중 오류가 발생했습니다.')); return; }
+    const updated = await res.json().catch(() => null);
+    if (updated) setSelectedTicket(mapRow(updated));
     await fetchTickets(); await fetchStats();
   };
 
@@ -160,13 +146,16 @@ export default function ServicePage() {
   };
 
   const handleCharge = async (ticketId: string) => {
-    const res = await postFallback(`/api/v2/service/tickets/${ticketId}/charge`, `/api/service/tickets/${ticketId}/charge`, {});
+    const res = await v2AuthFetch(`/api/v2/service/tickets/${ticketId}/charge`, {
+      method: 'POST', headers: getHeaders(true), body: JSON.stringify({}),
+    });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      alert(res.status === 409 ? t('해당 월의 회계 장부가 마감되어 청구할 수 없습니다.') : err.error || t('청구 처리 중 오류가 발생했습니다.'));
+      alert(res.status === 409 ? t('해당 월의 회계 장부가 마감되어 청구할 수 없습니다.') : err?.error?.message || err?.error || t('청구 처리 중 오류가 발생했습니다.'));
       return;
     }
-    setSelectedTicket((await res.json()).ticket);
+    const data = await res.json().catch(() => null);
+    if (data?.ticket) setSelectedTicket(mapRow(data.ticket));
     await fetchTickets(); await fetchStats();
   };
 

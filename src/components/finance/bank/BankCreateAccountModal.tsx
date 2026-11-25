@@ -59,21 +59,24 @@ export default function BankCreateAccountModal({ onCreated, onClose }: BankCreat
       }
 
       if (!v2Success) {
-        const res = await fetch('/api/finance/bank/accounts', {
+        const res = await v2AuthFetch('/api/v2/r/bank-accounts', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(appUser?.company_code ? { 'x-company-id': appUser.company_code } : {}),
+            'Idempotency-Key': crypto.randomUUID(),
+          },
           body: JSON.stringify({
-            action: 'CREATE',
-            payload: {
-              bankName: form.bankName,
-              accountNumber: form.accNo.trim(),
-              alias: form.alias.trim(),
-              initialBalance: Number(form.initBal) || 0,
-            },
+            bank_code: BANK_CODES[form.bankName] || '004',
+            masked_account: cleanAcc.length >= 4 ? `****${cleanAcc.slice(-4)}` : '****',
+            currency_code: 'KRW',
           }),
         });
         const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json.error || t('계좌 등록에 실패했습니다.'));
+        if (!res.ok) {
+          const msg = typeof json.error === 'string' ? json.error : json.error?.message || t('계좌 등록에 실패했습니다.');
+          throw new Error(msg);
+        }
       }
 
       toast.success(t('신규 계좌가 성공적으로 등록되었습니다.'));

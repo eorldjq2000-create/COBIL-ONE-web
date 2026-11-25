@@ -36,31 +36,40 @@ export async function saveMemberPermissions(
   companyId: string | undefined,
   perms: Record<string, unknown>,
 ) {
+  const payload: Record<string, unknown> = toMemberPermissionPayload(perms);
+  if (Array.isArray(perms?.allowedBranches)) {
+    payload.allowedBranches = perms.allowedBranches;
+  }
   return v2Fetch(memberPermissionsPath(memberId), {
     method: "PUT",
     companyId,
-    body: JSON.stringify(toMemberPermissionPayload(perms)),
+    body: JSON.stringify(payload),
   });
 }
 
 export async function saveLegacyCustomPermissions(
   apiFetch: ReturnType<typeof useApiClient>,
-  callApi: (url: string, body: any) => Promise<any>,
+  _callApi: (url: string, body: unknown) => Promise<unknown>,
   user: StaffUser,
   perms: UserPermissions,
 ) {
-  const res = await apiFetch(`/api/v2/r/employees/${user.uid}`, {
+  if (user.member_id) {
+    await saveMemberPermissions(user.member_id, undefined, perms as Record<string, unknown>);
+    return;
+  }
+  const res = await apiFetch(`/api/v2/r/employees/${encodeURIComponent(user.uid)}`, {
     method: "PATCH",
     body: JSON.stringify({
       custom_permissions: perms,
-      row_version: (user as any).row_version ?? 1,
+      row_version: user.row_version ?? 1,
     }),
   });
   if (!res.ok) {
-    await callApi("/api/hr/staff", {
-      targetUid: user.uid,
-      updates: { custom_permissions: perms },
-    });
+    const errBody = await res.json().catch(() => null) as { error?: string | { message?: string } } | null;
+    const msg = typeof errBody?.error === "string"
+      ? errBody.error
+      : errBody?.error?.message ?? "권한 저장에 실패했습니다";
+    throw new Error(msg);
   }
 }
 
@@ -76,24 +85,43 @@ export function useMemberPermissionsLoader(
   companyId: string | undefined,
   setPerms: Dispatch<SetStateAction<UserPermissions>>,
 ): PermissionsLoadState {
-  // 어느 직원(member_id)의 읽기 상태인지 같이 둔다 — 직원이 바뀐 첫 렌더에 이전 직원의 ready 가 새지 않게(PGR117)
-  const [load, setLoad] = useState<{ memberId: string | null; state: PermissionsLoadState }>({ memberId: null, state: "ready" });
+  // 어느 직원(member_id)·회사(companyId)의 읽기 상태인지 같이 둔다 — 첫 렌더에 이전 상태가 새지 않게(B-17)
+  const [load, setLoad] = useState<{
+    memberId: string | null;
+    companyId: string | null;
+    state: PermissionsLoadState;
+  }>({ memberId: null, companyId: null, state: "ready" });
+
   useEffect(() => {
     setPerms({ ...(user?.custom_permissions ?? {}) });
     const memberId = user?.member_id ?? null;
-    // 같은 직원·같은 상태면 이전 객체를 그대로 둔다 — 새 객체로 렌더가 반복되지 않게(PGR117 2차)
+    const cid = companyId ?? null;
     const put = (state: PermissionsLoadState) =>
-      setLoad((prev) => (prev.memberId === memberId && prev.state === state ? prev : { memberId, state }));
-    if (!memberId) { put("ready"); return; }
+      setLoad((prev) =>
+        prev.memberId === memberId && prev.companyId === cid && prev.state === state
+          ? prev
+          : { memberId, companyId: cid, state },
+      );
+    if (!memberId) {
+      put("ready");
+      return;
+    }
     put("loading");
     const controller = new AbortController();
-    v2Fetch<{ permissions?: Record<string, unknown> }>(memberPermissionsPath(memberId), {
-      companyId,
-      signal: controller.signal,
-    })
+    v2Fetch<{ permissions?: Record<string, unknown>; allowedBranches?: string[] }>(
+      memberPermissionsPath(memberId),
+      {
+        companyId,
+        signal: controller.signal,
+      },
+    )
       .then((data) => {
         if (controller.signal.aborted) return;
-        setPerms(toMemberPermissionPayload(data?.permissions) as UserPermissions);
+        const nextPerms: UserPermissions = toMemberPermissionPayload(data?.permissions);
+        if (Array.isArray(data?.allowedBranches)) {
+          nextPerms.allowedBranches = data.allowedBranches;
+        }
+        setPerms(nextPerms);
         put("ready");
       })
       .catch((e: unknown) => {
@@ -113,7 +141,11 @@ export function useMemberPermissionsLoader(
       });
     return () => controller.abort();
   }, [user, companyId, setPerms]);
+
   const currentMemberId = user?.member_id ?? null;
+  const currentCompanyId = companyId ?? null;
   if (!currentMemberId) return "ready";
-  return load.memberId === currentMemberId ? load.state : "loading";
+  return load.memberId === currentMemberId && load.companyId === currentCompanyId
+    ? load.state
+    : "loading";
 }

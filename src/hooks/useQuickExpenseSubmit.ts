@@ -65,18 +65,26 @@ export function useQuickExpenseSubmit() {
       if (params.date) body.date = params.date;
       if (params.department_id) body.department_id = params.department_id;
 
-      const res = await apiFetch('/api/finance/quick-expense', {
+      const res = await apiFetch('/api/v2/r/expense-claims', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': key,
+        },
         body: JSON.stringify(body),
       });
 
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json.error || '간이지출 등록 중 오류가 발생했습니다.');
+        const msg = typeof json.error === 'string' ? json.error : json.error?.message || '간이지출 등록 중 오류가 발생했습니다.';
+        throw new Error(msg);
       }
       resetIdempotencyKey();
-      return json;
+      return {
+        ...json,
+        success: json.success ?? true,
+        expense_id: json.expense_id ?? json.id,
+      };
     } finally {
       setSubmitting(false);
     }

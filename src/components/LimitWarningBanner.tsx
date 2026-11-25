@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
 import { db } from "@/lib/firebase"
 import { collection, query, where, onSnapshot } from "firebase/firestore"
+import { isLocalInstallMode } from "@/lib/local/localMode"
 import { AlertCircle, X, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -17,7 +18,7 @@ export default function LimitWarningBanner() {
   const [warningMessage, setWarningMessage] = useState("")
 
   useEffect(() => {
-    if (!appUser || !appUser.company_code || appUser.planType === 'COMPANY_UNLIMITED') return
+    if (isLocalInstallMode() || !db || !appUser || !appUser.company_code || appUser.planType === 'COMPANY_UNLIMITED') return
 
     const { maxLists, maxStaff } = getPlanLimits(appUser)
     
