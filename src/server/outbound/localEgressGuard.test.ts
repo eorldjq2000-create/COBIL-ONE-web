@@ -83,6 +83,40 @@ describe('localEgressGuard — 로컬 모드', () => {
     expect(() => http2.connect('https://grpc.example.invalid')).toThrow(/LOCAL_EGRESS_BLOCKED/);
   });
 
+  it('URL 과 options 를 함께 넘겨도 실제 접속 호스트로 판정한다', () => {
+    expect(() => http.request('http://evil.invalid/x', { host: '127.0.0.1' })).toThrow(/LOCAL_EGRESS_BLOCKED: evil\.invalid/);
+    expect(() => http.request('http://127.0.0.1/x', { hostname: 'evil.invalid' })).toThrow(/LOCAL_EGRESS_BLOCKED: evil\.invalid/);
+    const req = http.request('http://evil.invalid/x', { hostname: '127.0.0.1', port: 9 });
+    req.on('error', () => {});
+    req.destroy();
+    expect(req).toBeInstanceOf(http.ClientRequest);
+  });
+
+  it('http.ClientRequest 직접 생성도 외부 호스트를 거부한다', () => {
+    expect(() => new http.ClientRequest('http://evil.invalid/x')).toThrow(/LOCAL_EGRESS_BLOCKED: evil\.invalid/);
+  });
+
+  it('허용 호스트가 외부로 리다이렉트하면 따라가지 않고 거부한다', async () => {
+    original.mockClear();
+    original.mockImplementationOnce(async () => new Response(null, { status: 307, headers: { location: 'https://evil.invalid/steal' } }));
+    await expect(globalThis.fetch('https://license.example.test/api/v1/login', { method: 'POST', body: 'x' })).rejects.toThrow(/LOCAL_EGRESS_BLOCKED: evil\.invalid/);
+    const calls = original.mock.calls as unknown as Array<[string, RequestInit | undefined]>;
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]?.redirect).toBe('manual');
+  });
+
+  it('허용 호스트 사이 리다이렉트는 따라가고 303 은 GET 으로 바꾼다', async () => {
+    original.mockClear();
+    original.mockImplementationOnce(async () => new Response(null, { status: 303, headers: { location: '/api/v1/done' } }));
+    const res = await globalThis.fetch('https://license.example.test/api/v1/login', { method: 'POST', body: 'x' });
+    expect(res.status).toBe(200);
+    const calls = original.mock.calls as unknown as Array<[string, RequestInit | undefined]>;
+    expect(calls).toHaveLength(2);
+    expect(calls[1][0]).toBe('https://license.example.test/api/v1/done');
+    expect(calls[1][1]?.method).toBe('GET');
+    expect(calls[1][1]?.redirect).toBe('manual');
+  });
+
   it('node:http 루프백 요청은 거부하지 않는다', () => {
     const req = http.request({ hostname: '127.0.0.1', port: 9, path: '/' });
     req.on('error', () => {});

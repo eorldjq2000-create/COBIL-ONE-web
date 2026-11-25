@@ -1,7 +1,7 @@
 /**
  * 로컬 설치판 송신 차단 — 허용: 루프백 + LICENSE_SERVER_URL 호스트 (+ data:/blob:).
  * fetch·node:http·node:https·node:http2 를 한 곳에서 감싼다(SDK 생성부는 그대로 둔다).
- * ponytail: net·tls 직접 소켓과 undici 패키지 직접 import 는 못 막는다. 쓰기 시작하면 여기에 감싸기를 더한다.
+ * ponytail: net·tls 직접 소켓, undici 패키지 직접 import, http2 connect 의 createConnection 으로 넘긴 사용자 소켓, 설치 전에 떼어 간 함수 참조(const { request } = http)는 못 막는다. 쓰기 시작하면 여기에 감싸기를 더한다.
  */
 import http from 'node:http';
 import https from 'node:https';
@@ -50,23 +50,45 @@ function urlOf(input: RequestInfo | URL): string {
   return input.url;
 }
 
+const MAX_REDIRECTS = 20;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+function assertEgressAllowed(rawUrl: string, method: string, env: Env): void {
+  if (isLocalEgressAllowed(rawUrl, env)) return;
+  let host = 'invalid-url';
+  try {
+    host = new URL(rawUrl).hostname;
+  } catch {
+    // 잘못된 주소도 거부한다
+  }
+  blockEgress(host, '/', method);
+}
+
 export function createGuardedFetch(original: typeof fetch, env: Env = process.env): typeof fetch {
   const guarded = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const rawUrl = urlOf(input);
-    if (!isLocalEgressAllowed(rawUrl, env)) {
-      let host = 'invalid-url';
-      let path = '/';
-      try {
-        const u = new URL(rawUrl);
-        host = u.hostname;
-        path = u.pathname;
-      } catch {
-        // 잘못된 주소도 거부한다
+    let url = urlOf(input);
+    let method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    assertEgressAllowed(url, method, env);
+    const mode = init?.redirect ?? (input instanceof Request ? input.redirect : 'follow');
+    if (mode !== 'follow') return original(input, init);
+    // 리다이렉트는 가드가 한 단계씩 따라간다 — 대상 주소마다 같은 허용 판정을 거친다.
+    let res = await original(input, { ...init, redirect: 'manual' });
+    let nextInit: RequestInit = { ...init, method, redirect: 'manual' };
+    if (input instanceof Request && !init?.headers) nextInit.headers = input.headers;
+    for (let hop = 0; REDIRECT_STATUSES.has(res.status); hop++) {
+      const location = res.headers.get('location');
+      if (!location) return res;
+      if (hop >= MAX_REDIRECTS) throw new Error('LOCAL_EGRESS_REDIRECT_LIMIT');
+      url = new URL(location, url).href;
+      const toGet = (res.status === 303 && method !== 'HEAD') || ((res.status === 301 || res.status === 302) && method === 'POST');
+      if (toGet) {
+        method = 'GET';
+        nextInit = { ...nextInit, method, body: undefined };
       }
-      const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
-      blockEgress(host, path, method.toUpperCase());
+      assertEgressAllowed(url, method, env);
+      res = await original(url, nextInit);
     }
-    return original(input, init);
+    return res;
   };
   return Object.assign(guarded, original) as typeof fetch;
 }
@@ -74,18 +96,19 @@ export function createGuardedFetch(original: typeof fetch, env: Env = process.en
 function hostOfRequestArgs(args: unknown[]): string {
   const [first, second] = args;
   const urlArg = typeof first === 'string' ? first : first instanceof URL ? first.href : null;
+  let merged: { hostname?: unknown; host?: unknown } = {};
+  if (urlArg !== null) {
+    try {
+      merged = { hostname: new URL(urlArg).hostname };
+    } catch {
+      return 'invalid-url';
+    }
+  }
   const opts = urlArg === null ? first : second;
-  if (opts && typeof opts === 'object') {
-    const o = opts as { hostname?: unknown; host?: unknown };
-    if (typeof o.hostname === 'string' && o.hostname) return o.hostname;
-    if (typeof o.host === 'string' && o.host) return o.host;
-  }
-  if (urlArg === null) return 'localhost';
-  try {
-    return new URL(urlArg).hostname;
-  } catch {
-    return 'invalid-url';
-  }
+  if (opts && typeof opts === 'object') merged = { ...merged, ...(opts as object) };
+  if (typeof merged.hostname === 'string' && merged.hostname) return merged.hostname;
+  if (typeof merged.host === 'string' && merged.host) return merged.host;
+  return 'localhost';
 }
 
 function guardRequest(fn: AnyFn, label: string): AnyFn {
@@ -122,6 +145,13 @@ export function installLocalEgressGuard(): boolean {
   httpsMod.request = guardRequest(httpsMod.request, 'HTTPS_REQUEST');
   httpsMod.get = guardRequest(httpsMod.get, 'HTTPS_GET');
   http2Mod.connect = guardConnect(http2Mod.connect);
+  (http as unknown as { ClientRequest: typeof http.ClientRequest }).ClientRequest = new Proxy(http.ClientRequest, {
+    construct(target, ctorArgs, newTarget) {
+      const host = hostOfRequestArgs(ctorArgs);
+      if (!isLocalEgressHostAllowed(host)) blockEgress(host, '/', 'HTTP_CLIENT_REQUEST');
+      return Reflect.construct(target, ctorArgs, newTarget) as object;
+    },
+  });
   syncBuiltinESMExports();
   return true;
 }
