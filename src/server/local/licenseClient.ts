@@ -157,6 +157,7 @@ export async function getLicenseStatus(params: {
     }
   }
   const claims = await verifyOfflineTicketToken(params.ticket, nowMs);
+  if (params.deviceFingerprint && claims.device_fingerprint !== params.deviceFingerprint) throw new LicenseClientError('DEVICE_MISMATCH', 403, '이 PC 에서 발급된 라이선스 티켓이 아닙니다');
   const licExpMs = Date.parse(claims.license_expires_at);
   const readOnly = Number.isNaN(licExpMs) || licExpMs <= nowMs;
   const daysRemaining = Number.isNaN(licExpMs) ? -1 : computeDaysRemaining(licExpMs, nowMs);
