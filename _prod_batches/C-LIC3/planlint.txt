@@ -1,0 +1,2 @@
+[INFO] owns 에 없는 관련 시험: src/components/local/__tests__/LicenseStatusBanner.ui.test.tsx, src/server/local/__tests__/licenseClientContract.test.ts, src/server/local/__tests__/licenseWriteGuard.test.ts, src/server/local/__tests__/localRuntime.test.ts, src/server/onboarding/__tests__/localOnboardingLicense.test.ts
+[PASS] PLAN.md 계약서 형식 검증 통과
